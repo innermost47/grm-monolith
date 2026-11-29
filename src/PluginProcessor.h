@@ -6,12 +6,15 @@
 #include "SolverThread.hpp"
 #include "models/model.hpp"
 #include "core/engine.hpp"
+#include "widgets/Sequencer.hpp" 
 
 class GrmOpenLabsAudioProcessor : public juce::AudioProcessor
 {
 public:
 	GrmOpenLabsAudioProcessor();
 	~GrmOpenLabsAudioProcessor() override;
+
+	instrument::SequencerData& getSequencerData() { return sequencer; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -43,6 +46,9 @@ private:
 	std::unique_ptr<SolverThread> solver;
 	instrument::Engine engine;
 	juce::MidiKeyboardState keyboardState;
+	instrument::SequencerData sequencer;
+	double sequencerSampleCounter = 0.0;
+	int lastProcessedStep = -1;
 
 	static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmOpenLabsAudioProcessor)

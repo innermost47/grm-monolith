@@ -5,6 +5,7 @@
 #include <vector>
 #include <memory>
 #include "style/Theme.hpp"
+#include "widgets/Sequencer.hpp"
 
 class GrmOpenLabsAudioProcessor;
 
@@ -21,6 +22,7 @@ private:
 	GrmOpenLabsAudioProcessor& processor;
 	juce::MidiKeyboardComponent keyboard;
 	grm::CustomLookAndFeel customLookAndFeel;
+	StepSequencerComponent sequencerComponent;
 
 	const Palette palette{};
 

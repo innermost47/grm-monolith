@@ -7,7 +7,8 @@
 GrmOpenLabsPluginEditor::GrmOpenLabsPluginEditor(GrmOpenLabsAudioProcessor& p)
 	: AudioProcessorEditor(&p),
 	processor(p),
-	keyboard(p.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
+	keyboard(p.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard),
+	sequencerComponent(p.getSequencerData())
 {
 	buildColumnLayout();
 
@@ -18,9 +19,14 @@ GrmOpenLabsPluginEditor::GrmOpenLabsPluginEditor(GrmOpenLabsAudioProcessor& p)
 	keyboard.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, juce::Colour(palette.amber));
 	keyboard.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, juce::Colour(palette.emerald).withAlpha(0.25f));
 	addAndMakeVisible(keyboard);
+
+	addAndMakeVisible(sequencerComponent);
+
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
-	setSize(1380, 680);
+
+	setSize(1380, 840);
 	setResizable(true, true);
+	setResizeLimits(1200, 750, 2560, 1440);
 }
 
 GrmOpenLabsPluginEditor::~GrmOpenLabsPluginEditor()
@@ -121,7 +127,7 @@ void GrmOpenLabsPluginEditor::paint(juce::Graphics& g)
 	g.fillAll(juce::Colour(palette.obsidian));
 
 	auto bounds = getLocalBounds();
-	bounds.removeFromBottom(90);
+	bounds.removeFromBottom(285);
 	const int colWidth = bounds.getWidth() / static_cast<int>(columns.size());
 	constexpr int headerHeight = 30;
 
@@ -147,13 +153,18 @@ void GrmOpenLabsPluginEditor::paint(juce::Graphics& g)
 void GrmOpenLabsPluginEditor::resized()
 {
 	auto bounds = getLocalBounds();
-	auto keyboardArea = bounds.removeFromBottom(90);
-	keyboard.setBounds(keyboardArea);
 
+	auto keyboardArea = bounds.removeFromBottom(80);
+	keyboard.setBounds(keyboardArea);
 	const int numWhiteKeys = 52;
 	keyboard.setKeyWidth(static_cast<float>(keyboardArea.getWidth()) / static_cast<float>(numWhiteKeys));
 
+	auto sequencerArea = bounds.removeFromBottom(190);
+	sequencerComponent.setBounds(sequencerArea);
+
 	constexpr int headerHeight = 30;
+	bounds.removeFromTop(headerHeight);
+
 	constexpr int columnPadding = 8;
 	constexpr int rowGap = 6;
 	constexpr int colGap = 6;
@@ -161,8 +172,6 @@ void GrmOpenLabsPluginEditor::resized()
 	constexpr int sliderHeight = 64;
 	constexpr int comboHeight = 26;
 	constexpr int labelHeight = 18;
-
-	bounds.removeFromTop(headerHeight);
 
 	juce::FlexBox columnsRow;
 	columnsRow.flexDirection = juce::FlexBox::Direction::row;
@@ -450,6 +459,14 @@ void GrmOpenLabsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 {
 	solver->setSampleRate(sampleRate);
 	engine.prepare(sampleRate, samplesPerBlock);
+
+	grm::Settings initialSettings;
+	for (const auto& def : instrument::get_model_parameters())
+		initialSettings.values[def.id] = *apvts.getRawParameterValue(def.id);
+
+	instrument::Model initialModel;
+	instrument::solve_network(initialSettings, sampleRate, initialModel);
+	engine.updateModel(initialModel);
 }
 
 void GrmOpenLabsAudioProcessor::releaseResources() {}
@@ -461,21 +478,86 @@ void GrmOpenLabsAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	keyboardState.processNextMidiBuffer(midiMessages, 0, buffer.getNumSamples(), true);
 
 	if (auto* newModel = mailbox.take())
-	{
 		engine.updateModel(*newModel);
+
+	if (sequencer.isPlaying.load())
+	{
+		double currentBpm = sequencer.bpm.load();
+		bool hostIsPlaying = false;
+		bool synced = false;
+
+		if (auto* playHead = getPlayHead())
+		{
+			if (auto posOpt = playHead->getPosition())
+			{
+				auto pos = *posOpt;
+				if (pos.getBpm().hasValue())
+				{
+					currentBpm = *pos.getBpm();
+					sequencer.bpm.store(static_cast<float>(currentBpm));
+				}
+
+				hostIsPlaying = pos.getIsPlaying();
+
+				if (sequencer.syncToHost.load() && pos.getPpqPosition().hasValue() && hostIsPlaying)
+				{
+					synced = true;
+					double ppq = *pos.getPpqPosition();
+					int step = static_cast<int>(std::floor(ppq / 0.25)) % instrument::SEQ_STEPS;
+					if (step < 0) step += instrument::SEQ_STEPS;
+
+					if (step != lastProcessedStep)
+					{
+						lastProcessedStep = step;
+						sequencer.currentStep.store(step);
+
+						for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+						{
+							if (!sequencer.tracks[t].mute.load() && sequencer.tracks[t].steps[step].gate.load())
+							{
+								float vel = sequencer.tracks[t].steps[step].velocity.load();
+								int excType = sequencer.tracks[t].exciterType.load();
+								int note = sequencer.tracks[t].steps[step].note.load();
+								engine.triggerSequencerModule(t, excType, note, vel);
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if (!synced)
+		{
+			double samplesPerStep = (getSampleRate() * 60.0) / (currentBpm * 4.0);
+			sequencerSampleCounter += buffer.getNumSamples();
+
+			if (sequencerSampleCounter >= samplesPerStep)
+			{
+				sequencerSampleCounter = std::fmod(sequencerSampleCounter, samplesPerStep);
+				int nextStep = (sequencer.currentStep.load() + 1) % instrument::SEQ_STEPS;
+				sequencer.currentStep.store(nextStep);
+
+				for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+				{
+					if (!sequencer.tracks[t].mute.load() && sequencer.tracks[t].steps[nextStep].gate.load())
+					{
+						float vel = sequencer.tracks[t].steps[nextStep].velocity.load();
+						int excType = sequencer.tracks[t].exciterType.load();
+						int note = sequencer.tracks[t].steps[nextStep].note.load();
+						engine.triggerSequencerModule(t, excType, note, vel);
+					}
+				}
+			}
+		}
 	}
 
 	for (const auto metadata : midiMessages)
 	{
 		auto msg = metadata.getMessage();
 		if (msg.isNoteOn())
-		{
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
-		}
 		else if (msg.isNoteOff())
-		{
 			engine.noteOff(msg.getNoteNumber());
-		}
 	}
 
 	buffer.clear();

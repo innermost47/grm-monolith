@@ -84,6 +84,7 @@ target_sources(GrmMonolith PRIVATE
     src/models/model.hpp
     src/models/parameters.hpp
     src/widgets/IconButton.cpp
+    src/widgets/Sequencer.hpp
     src/style/Theme.hpp
     src/style/Assets.cpp
     src/style/IconLibrary.cpp
