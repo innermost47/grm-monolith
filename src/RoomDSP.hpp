@@ -30,6 +30,8 @@ namespace grmg
 			{
 				line[i].assign(MAX_DELAY, 0.0);
 				pos[i] = 0;
+				smoothed_len[i] = static_cast<double>(cfg.line_lens[i]);
+				smoothed_g[i] = cfg.g[i];
 				lp[i] = 0.0;
 				hp[i] = 0.0;
 				dc_loop[i] = 0.0;
@@ -60,7 +62,7 @@ namespace grmg
 			dc_in_x = in_m;
 			dc_in_y = in_clean;
 
-			smoothed_ddelay += 0.005 * (cfg.ddelay - smoothed_ddelay);
+			smoothed_ddelay += 0.002 * (cfg.ddelay - smoothed_ddelay);
 			double ddel = std::clamp(smoothed_ddelay, 1.0, (double)(MAX_DELAY - 2));
 			int ddel_int = static_cast<int>(ddel);
 			double frac = ddel - ddel_int;
@@ -84,7 +86,20 @@ namespace grmg
 			double o[RoomConfig::LINES];
 			for (int i = 0; i < RoomConfig::LINES; ++i)
 			{
-				lp[i] += 0.7 * (line[i][pos[i]] - lp[i]);
+				double targetLen = std::clamp(static_cast<double>(cfg.line_lens[i]), 64.0, static_cast<double>(MAX_DELAY - 2));
+				smoothed_len[i] += 0.0005 * (targetLen - smoothed_len[i]);
+
+				int lenInt = static_cast<int>(smoothed_len[i]);
+				double lenFrac = smoothed_len[i] - lenInt;
+
+				int r1 = pos[i] - lenInt;
+				while (r1 < 0) r1 += MAX_DELAY;
+				int r2 = r1 - 1;
+				if (r2 < 0) r2 += MAX_DELAY;
+
+				double tap = line[i][r1] * (1.0 - lenFrac) + line[i][r2] * lenFrac;
+
+				lp[i] += 0.7 * (tap - lp[i]);
 				hp[i] = lp[i] - dc_loop[i];
 				dc_loop[i] += 0.01 * hp[i];
 				o[i] = hp[i];
@@ -101,11 +116,12 @@ namespace grmg
 
 			for (int i = 0; i < RoomConfig::LINES; ++i)
 			{
-				int lineLen = std::clamp(cfg.line_lens[i], 64, MAX_DELAY - 1);
-				pos[i] = pos[i] % lineLen;
-				double nextSample = std::min(cfg.g[i], 0.985) * y[i] + B_IN[i] * air_lp_m;
+				double targetG = std::min(cfg.g[i], 0.985);
+				smoothed_g[i] += 0.001 * (targetG - smoothed_g[i]);
+
+				double nextSample = smoothed_g[i] * y[i] + B_IN[i] * air_lp_m;
 				line[i][pos[i]] = std::clamp(nextSample, -3.0, 3.0);
-				pos[i] = (pos[i] + 1) % lineLen;
+				pos[i] = (pos[i] + 1) % MAX_DELAY;
 			}
 
 			double dry_l = cfg.direct_gain * air_lp_l;
@@ -119,6 +135,8 @@ namespace grmg
 		RoomConfig cfg;
 		std::vector<double> line[RoomConfig::LINES];
 		int pos[RoomConfig::LINES] = { 0, 0, 0, 0 };
+		double smoothed_len[RoomConfig::LINES] = { 1499.0, 1951.0, 2551.0, 3187.0 };
+		double smoothed_g[RoomConfig::LINES] = { 0.85, 0.85, 0.85, 0.85 };
 		double lp[RoomConfig::LINES] = { 0, 0, 0, 0 };
 		double hp[RoomConfig::LINES] = { 0, 0, 0, 0 };
 		double dc_loop[RoomConfig::LINES] = { 0, 0, 0, 0 };
