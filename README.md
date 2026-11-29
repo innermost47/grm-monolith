@@ -6,7 +6,7 @@ Driven by relational physics and modal synthesis: **GRM Monolith solves coupled 
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot.png)
+![GRM Monolith UI](docs/screenshot1.png)
 
 ## Video demo
 
