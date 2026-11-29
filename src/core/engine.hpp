@@ -16,6 +16,12 @@ namespace instrument
 		double f, at_e, at_p;
 	};
 
+	struct StereoOutput
+	{
+		double left = 0.0;
+		double right = 0.0;
+	};
+
 	inline double bar_shape(int n, double beta, double x)
 	{
 		double s = (n % 2 == 1) ? 1.0 : -1.0;
@@ -257,10 +263,10 @@ namespace instrument
 			held = false;
 		}
 
-		double tick(const Model& m)
+		StereoOutput tick(const Model& m)
 		{
 			if (!active)
-				return 0.0;
+				return { 0.0, 0.0 };
 			age += dt;
 
 			double f_mod[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
@@ -294,14 +300,23 @@ namespace instrument
 			f_mod[3] += v[2] * m.coupling.c34 * 2.0;
 			v[3] = bodies[3].tick(f_mod[3], dt) * (held ? 1.0 : 0.85);
 
-			double mixOut = 0.0;
+			StereoOutput out{ 0.0, 0.0 };
 			for (int i = 0; i < NUM_MODULES; ++i)
-				mixOut += v[i] * m.modules[i].outMix;
+			{
+				double panClamped = std::clamp(m.modules[i].pan, -1.0, 1.0);
+				double angle = (panClamped + 1.0) * (PI * 0.25);
+				double gainL = std::cos(angle);
+				double gainR = std::sin(angle);
+				double sig = v[i] * m.modules[i].outMix;
 
-			if (age > 30.0 || (!held && age > 0.1 && std::fabs(mixOut) < 1e-5))
+				out.left += sig * gainL;
+				out.right += sig * gainR;
+			}
+
+			if (age > 30.0 || (!held && age > 0.1 && (std::fabs(out.left) + std::fabs(out.right)) < 1e-5))
 				active = false;
 
-			return mixOut;
+			return out;
 		}
 
 	private:
@@ -394,15 +409,20 @@ namespace instrument
 
 			for (int i = 0; i < frames; ++i)
 			{
-				double s = 0.0;
+				double s_left = 0.0;
+				double s_right = 0.0;
 				for (auto& v : voices)
 				{
 					if (v.active)
-						s += v.tick(model);
+					{
+						auto out = v.tick(model);
+						s_left += out.left;
+						s_right += out.right;
+					}
 				}
 
 				double l, r;
-				room.process(s, l, r);
+				room.process(s_left, s_right, l, r);
 
 				double currentPeak = std::max(std::fabs(l), std::fabs(r));
 				peak = std::max(currentPeak, peak * peakRelease);

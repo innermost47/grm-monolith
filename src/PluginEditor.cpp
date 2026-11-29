@@ -271,7 +271,7 @@ void GrmMonolithPluginEditor::resized()
 {
 	auto bounds = getLocalBounds();
 
-	auto keyboardArea = bounds.removeFromBottom(80);
+	auto keyboardArea = bounds.removeFromBottom(70);
 	keyboard.setBounds(keyboardArea);
 	const int numWhiteKeys = 52;
 	keyboard.setKeyWidth(static_cast<float>(keyboardArea.getWidth()) / static_cast<float>(numWhiteKeys));
@@ -279,16 +279,16 @@ void GrmMonolithPluginEditor::resized()
 	auto sequencerArea = bounds.removeFromBottom(190);
 	sequencerComponent.setBounds(sequencerArea);
 
-	constexpr int headerHeight = 30;
+	constexpr int headerHeight = 24;
 	bounds.removeFromTop(headerHeight);
 
-	constexpr int columnPadding = 8;
-	constexpr int rowGap = 6;
-	constexpr int colGap = 6;
-	constexpr int boolHeight = 28;
-	constexpr int sliderHeight = 64;
-	constexpr int comboHeight = 26;
-	constexpr int labelHeight = 18;
+	constexpr int columnPadding = 6;
+	constexpr int rowGap = 4;
+	constexpr int colGap = 4;
+	constexpr int boolHeight = 22;
+	constexpr int sliderHeight = 56;
+	constexpr int comboHeight = 22;
+	constexpr int labelHeight = 16;
 
 	juce::FlexBox columnsRow;
 	columnsRow.flexDirection = juce::FlexBox::Direction::row;

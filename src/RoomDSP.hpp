@@ -24,7 +24,7 @@ namespace grmg
 	public:
 		static constexpr int MAX_DELAY = 192000;
 
-		void prepare(double /*sr*/)
+		void prepare(double)
 		{
 			for (int i = 0; i < RoomConfig::LINES; ++i)
 			{
@@ -34,27 +34,30 @@ namespace grmg
 				hp[i] = 0.0;
 				dc_loop[i] = 0.0;
 			}
-			direct.assign(MAX_DELAY, 0.0);
+			direct_l.assign(MAX_DELAY, 0.0);
+			direct_r.assign(MAX_DELAY, 0.0);
 			dpos = 0;
 			smoothed_ddelay = 280.0;
-			air_lp = 0.0;
+			air_lp_l = 0.0;
+			air_lp_r = 0.0;
 			dc_in_x = 0.0;
 			dc_in_y = 0.0;
 		}
 
 		void applyConfig(const RoomConfig& c) { cfg = c; }
 
-		void process(double in, double& l, double& r)
+		void process(double in_l, double in_r, double& l, double& r)
 		{
-			if (direct.empty())
+			if (direct_l.empty())
 			{
-				l = in;
-				r = in;
+				l = in_l;
+				r = in_r;
 				return;
 			}
 
-			double in_clean = in - dc_in_x + 0.997 * dc_in_y;
-			dc_in_x = in;
+			double in_m = 0.5 * (in_l + in_r);
+			double in_clean = in_m - dc_in_x + 0.997 * dc_in_y;
+			dc_in_x = in_m;
 			dc_in_y = in_clean;
 
 			smoothed_ddelay += 0.005 * (cfg.ddelay - smoothed_ddelay);
@@ -62,16 +65,21 @@ namespace grmg
 			int ddel_int = static_cast<int>(ddel);
 			double frac = ddel - ddel_int;
 
-			direct[dpos] = in_clean;
+			direct_l[dpos] = in_l;
+			direct_r[dpos] = in_r;
+
 			int rd1 = dpos - ddel_int;
-			if (rd1 < 0) rd1 += (int)direct.size();
+			if (rd1 < 0) rd1 += (int)direct_l.size();
 			int rd2 = rd1 - 1;
-			if (rd2 < 0) rd2 += (int)direct.size();
+			if (rd2 < 0) rd2 += (int)direct_l.size();
 
-			double d = direct[rd1] * (1.0 - frac) + direct[rd2] * frac;
-			dpos = (dpos + 1) % (int)direct.size();
+			double dl = direct_l[rd1] * (1.0 - frac) + direct_l[rd2] * frac;
+			double dr = direct_r[rd1] * (1.0 - frac) + direct_r[rd2] * frac;
+			dpos = (dpos + 1) % (int)direct_l.size();
 
-			air_lp = (1.0 - cfg.air_a) * d + cfg.air_a * air_lp;
+			air_lp_l = (1.0 - cfg.air_a) * dl + cfg.air_a * air_lp_l;
+			air_lp_r = (1.0 - cfg.air_a) * dr + cfg.air_a * air_lp_r;
+			double air_lp_m = 0.5 * (air_lp_l + air_lp_r);
 
 			double o[RoomConfig::LINES];
 			for (int i = 0; i < RoomConfig::LINES; ++i)
@@ -95,17 +103,16 @@ namespace grmg
 			{
 				int lineLen = std::clamp(cfg.line_lens[i], 64, MAX_DELAY - 1);
 				pos[i] = pos[i] % lineLen;
-
-				double nextSample = std::min(cfg.g[i], 0.985) * y[i] + B_IN[i] * air_lp;
+				double nextSample = std::min(cfg.g[i], 0.985) * y[i] + B_IN[i] * air_lp_m;
 				line[i][pos[i]] = std::clamp(nextSample, -3.0, 3.0);
-
 				pos[i] = (pos[i] + 1) % lineLen;
 			}
 
-			double dry = cfg.direct_gain * air_lp;
+			double dry_l = cfg.direct_gain * air_lp_l;
+			double dry_r = cfg.direct_gain * air_lp_r;
 			double safeWet = std::min(cfg.wet, 1.0);
-			l = dry + safeWet * (o[0] + o[2]);
-			r = dry + safeWet * (o[1] + o[3]);
+			l = dry_l + safeWet * (o[0] + o[2]);
+			r = dry_r + safeWet * (o[1] + o[3]);
 		}
 
 	private:
@@ -115,10 +122,12 @@ namespace grmg
 		double lp[RoomConfig::LINES] = { 0, 0, 0, 0 };
 		double hp[RoomConfig::LINES] = { 0, 0, 0, 0 };
 		double dc_loop[RoomConfig::LINES] = { 0, 0, 0, 0 };
-		std::vector<double> direct;
+		std::vector<double> direct_l;
+		std::vector<double> direct_r;
 		int dpos = 0;
 		double smoothed_ddelay = 280.0;
-		double air_lp = 0.0;
+		double air_lp_l = 0.0;
+		double air_lp_r = 0.0;
 		double dc_in_x = 0.0, dc_in_y = 0.0;
 	};
-} // namespace grmg
+}

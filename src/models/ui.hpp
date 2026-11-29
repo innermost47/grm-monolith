@@ -259,6 +259,18 @@ namespace ui {
 
 	inline juce::String formatCompactSliderValue(double value, const juce::String& unit)
 	{
+		const auto trimmedUnit = unit.trim();
+
+		if (trimmedUnit == "L/R")
+		{
+			int percent = static_cast<int>(std::round(value * 100.0));
+			if (std::abs(percent) < 2)
+				return "C";
+			if (percent < 0)
+				return juce::String(-percent) + "% L";
+			return juce::String(percent) + "% R";
+		}
+
 		const double absVal = std::abs(value);
 		juce::String numStr;
 
@@ -291,7 +303,6 @@ namespace ui {
 			numStr = juce::String(value, 1);
 		}
 
-		const auto trimmedUnit = unit.trim();
 		return trimmedUnit.isEmpty() ? numStr : (numStr + " " + trimmedUnit);
 	}
 

@@ -6,7 +6,6 @@
 
 namespace instrument
 {
-
 	inline const std::vector<grm::ParamDef>& get_model_parameters()
 	{
 		static const std::vector<grm::ParamDef> defs = []
@@ -40,6 +39,7 @@ namespace instrument
 					p.push_back(grm::ParamDef::Float(prefix + "pos", "In Position", 0.01f, 0.99f, 0.15f, ""));
 					p.push_back(grm::ParamDef::Float(prefix + "pickup", "Out Pickup", 0.01f, 0.99f, 0.80f, ""));
 					p.push_back(grm::ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, (i == 1 || i == 2) ? 0.7f : 0.0f, ""));
+					p.push_back(grm::ParamDef::Float(prefix + "pan", "Pan", -1.0f, 1.0f, 0.0f, "L/R"));
 				}
 
 				p.push_back(grm::ParamDef::Float("coup_1_2", "Coupling 1 -> 2", 0.0f, 1.0f, 0.0f, ""));
@@ -56,5 +56,4 @@ namespace instrument
 
 		return defs;
 	}
-
-} // namespace instrument
+}
