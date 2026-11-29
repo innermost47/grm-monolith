@@ -2,7 +2,7 @@
 
 VST3 and Standalone modular physical modeling synthesizer built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
-Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, arranges synthesis parameters into a multi-column rack, includes an interactive 88-key piano keyboard, and runs the audio engine safely on a dedicated real-time thread.**
+Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, features a live 16-step poly-acoustic modular sequencer with per-track exciter selection, provides universal MIDI Learn across all parameters, arranges synthesis controls into a multi-column rack, includes an interactive 88-key piano keyboard, and runs the audio engine safely on a dedicated real-time thread.**
 
 Free software under the AGPL-3.0.
 
@@ -26,44 +26,54 @@ Free software under the AGPL-3.0.
 
 ## Features
 
-* **4-Module Acoustic Assembly**: Couple up to four independent physical vibrating bodies (*Strings, Bars, Membranes, Thin Discs, Plates, Acoustic Tubes*) through an impedance transfer network.
+* **4-Module Acoustic Assembly**: Couple up to four independent physical vibrating bodies (*Strings, Bars, Membranes, Thin Discs, Plates, Acoustic Tubes*) through an impedance transfer matrix.
+* **Poly-Acoustic 16-Step Modular Sequencer**:
+  * **4 Independent Tracks (`MODULE 1` to `MODULE 4`)**: Arranged in an ergonomic 2×2 grid right above the keyboard.
+  * **Per-Step Gate, Note & Velocity**:
+    * **Interactive Gate**: Click to toggle step on/off.
+    * **Pitch Dropdown Menu**: Click any note box to open an instant pop-up menu featuring direct 1-click access to the current octave's 12 chromatic notes, plus submenus spanning Octaves 1 to 6.
+    * **Dynamic Velocity Bar**: Interactive vertical fader per step to adjust impact and timbre dynamics.
+  * **User-Selected Exciters per Track**: Choose between **Strike** (percussive hammer), **Pluck** (sharp plectrum release), or **Bow** (continuous non-linear friction stroke) independently for each track.
+  * **Simultaneous Inter-Body Coupling**: Firing individual exciters on different modules does *not* disable coupling; vibrating bodies continue to exchange energy, creating complex sympathetic resonances and organic acoustic textures.
+  * **Live Transport & Interactive BPM**:
+    * Seamless switching between **DAW Sync** (sample-accurate host PPQ alignment) and **Free BPM** (autonomous internal clock).
+    * Smooth tempo editing via dedicated `[-]` / `[+]` stepping buttons, continuous vertical click-and-drag, or mouse wheel scrolling (20 to 300 BPM).
+    * Musical **Randomize** (generates riffs locked to pentatonic/minor scales) and **Clear** controls per track and globally.
+    * Real-time luminous playhead tracker.
+* **Universal MIDI Learn**:
+  * **Contextual Right-Click**: Right-click any knob, toggle button, or combo box to open a context menu (`MIDI Learn`, `Unmap CC`, `Clear All`).
+  * **Zero-Overhead Audio Processing**: 100% lock-free, zero-allocation MIDI CC processing on the real-time audio thread.
+  * **Visual Feedback**: Real-time pulsing amber indicator (`[ LEARN CC... ]`) while waiting for controller input, followed by a bright cyan badge (`[CC xx]`) once assigned.
+  * **Session Persistence**: Full automatic XML serialization and restoration of MIDI CC mappings inside your DAW project or preset state.
+* **Real-Time Parameter Tweaking**:
+  * Continuous coefficient updates without resetting modal states (`keepState = true`), allowing knobs (*loss, tension, thickness, density, Young's modulus, geometry, shape_z*) to be swept live while sequences loop without clicks or voice drops.
 * **3D Shape Profiling (`shape_z`)**: Continuous morphological transformation—morph a flat plate into a dome, bowl, or bell (shallow spherical shell behavior), flare a cylindrical tube into a cone or horn, or curve a bar into an arch.
 * **Multi-Column Modular Rack UI**: Organizes synthesis controls into 6 dedicated columns (`EXCITER`, `MODULE 1` to `MODULE 4`, and `COUPLING & ROOM`).
 * **Full-Width 88-Key Piano**: Built-in responsive MIDI keyboard spanning A0 to C8, playable with mouse input or external MIDI controllers.
-* **Room & Space Acoustics (`RoomDSP.hpp`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage for placing coupled physical models into virtual acoustic spaces.
+* **Room & Space Acoustics (`RoomDSP.hpp`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage with fractional delay smoothing and soft-saturation feedback protection.
 
 ---
 
 ## 4-Body Modular Physical Synthesizer
 
-The synthesizer models a coupled acoustic system where excitation and inter-body transfer shape timbre and resonance physically rather than via samples:
+The synthesizer models a coupled acoustic system where excitation and inter-body transfer shape timbre and resonance physically rather than via samples.
+
+In sequencer mode, each module can receive its own independent excitation while acoustic coupling remains fully active:
 
 ```text
-       EXCITER (Strike / Pluck / Bow)
-                      │
-                      ▼
-               ┌──────────────┐
-               │   MODULE 1   │ (e.g. 1D String, 2D Skin, etc.)
-               └──────┬───────┘
-                      │
-                      ▼  ◄── Coupling 1->2 (Bridge / Contact transfer)
-               ┌──────────────┐
-               │   MODULE 2   │ (e.g. 2D Soundboard, Drum Shell...)
-               └──────┬───────┘
-                      │
-                      ▼  ◄── Coupling 2->3 & Direct 1->3
-               ┌──────────────┐
-               │   MODULE 3   │ (e.g. Acoustic Tube / Cavity)
-               └──────┬───────┘
-                      │
-                      ▼  ◄── Coupling 3->4
-               ┌──────────────┐
-               │   MODULE 4   │ (e.g. Resonating Cymbal / Bell)
-               └──────┬───────┘
-                      │
-                      ▼
-            SABINE ROOM & MASTER
-
+  SEQUENCER TRACK 1           SEQUENCER TRACK 2           SEQUENCER TRACK 3           SEQUENCER TRACK 4
+(Strike / Pluck / Bow)      (Strike / Pluck / Bow)      (Strike / Pluck / Bow)      (Strike / Pluck / Bow)
+          │                           │                           │                           │
+          ▼                           ▼                           ▼                           ▼
+   ┌──────────────┐            ┌──────────────┐            ┌──────────────┐            ┌──────────────┐
+   │   MODULE 1   │──Coupling─►│   MODULE 2   │──Coupling─►│   MODULE 3   │──Coupling─►│   MODULE 4   │
+   │ (e.g. String)│    1->2    │  (e.g. Bar)  │ 2->3 & 1->3│  (e.g. Disc) │    3->4    │ (e.g. Plate) │
+   └──────┬───────┘            └──────┬───────┘            └──────┬───────┘            └──────┬───────┘
+          │                           │                           │                           │
+          └───────────────────────────┴─────────────┬─────────────┴───────────────────────────┘
+                                                    │ Out Mix
+                                                    ▼
+                                           SABINE ROOM & MASTER
 ```
 
 ### Supported Topologies per Module
@@ -79,29 +89,33 @@ The synthesizer models a coupled acoustic system where excitation and inter-body
 
 ## Architecture
 
-The engine uses a split-thread design so relational solving and modal matrix updates never block or allocate on the real-time audio thread:
+The engine uses a split-thread design combined with an atomic lock-free communication pipeline:
 
 ```text
-  Parameter / MIDI Changes
-                │
-                ▼
-   ┌─── Message Thread (JUCE UI) ────────────────────────────────────────┐
-   │  APVTS / Multi-Column Rack Editor + Full-Width 88-Key Piano         │
-   └──────────────────────────────────┬───────────────────────────────────┘
-                                      │ atomics / dirty flag
-                                      ▼
-   ┌─── Background Worker Thread (SolverThread) ──────────────────────────┐
-   │  Calls solve_network(Settings, sampleRate, Model)                     │
-   │  Solves cppgrm relational physics and computes modal matrices        │
-   └──────────────────────────────────┬───────────────────────────────────┘
+  Incoming MIDI (Notes / CC) & DAW Transport (PPQ / BPM)
+                           │
+                           ▼
+   ┌─── Real-Time Audio Thread (processBlock) ───────────────────────────┐
+   │  • MidiLearnManager: lock-free CC dispatcher & parameter controller │
+   │  • SequencerEngine: sample-accurate 16-step clock (Sync / Free)     │
+   │  • Mailbox::take: lock-free pointer swap, zero allocation           │
+   │  • Engine::updateModel: live modal coefficient update (keepState)   │
+   │  • Engine::triggerSequencerModule: per-track excitation & note pitch │
+   │  • 4 coupled modal resonator banks with inter-body transfer         │
+   │  • Sabine FDN RoomDSP + Master Soft Limiter                         │
+   └──────────────────────────────────▲──────────────────────────────────┘
                                       │ Mailbox::post (lock-free)
-                                      ▼
-   ┌─── Real-Time Audio Thread (processBlock) ────────────────────────────┐
-   │  Mailbox::take (lock-free pointer swap, zero allocation)            │
-   │  Engine::updateModel(Model)                                          │
-   │  Engine::noteOn / noteOff / render (4 coupled modal resonator banks) │
-   └──────────────────────────────────────────────────────────────────────┘
-
+   ┌─── Background Worker Thread (SolverThread) ─────────────────────────┐
+   │  • Solves cppgrm relational equations on parameter changes          │
+   │  • Computes physical tension, mass, and modal frequencies           │
+   └──────────────────────────────────▲──────────────────────────────────┘
+                                      │ atomic dirty flag
+   ┌─── Message Thread (JUCE UI) ────────────────────────────────────────┐
+   │  • Multi-Column Rack Editor (Tool physics, Modules 1-4, Coupling)   │
+   │  • StepSequencerComponent: 2x2 grid, note dropdowns, velocity bars  │
+   │  • MIDI Learn popup menu handler & visual CC feedback               │
+   │  • Interactive 88-key piano keyboard                                │
+   └─────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -113,11 +127,9 @@ The engine uses a split-thread design so relational solving and modal matrix upd
 * **CMake 3.22+**
 * **Git**
 * A **C++17** compatible compiler:
-* Windows: **Visual Studio 2022** (Desktop development with C++) or MSVC Build Tools + Ninja
-* macOS: **Xcode 13+** / Clang
-* Linux: **GCC 9+** or **Clang 10+** (with ALSA, X11, and FreeType packages)
-
-
+  * Windows: **Visual Studio 2022** (Desktop development with C++) or MSVC Build Tools + Ninja
+  * macOS: **Xcode 13+** / Clang
+  * Linux: **GCC 9+** or **Clang 10+** (with ALSA, X11, and FreeType packages)
 
 CMake automatically fetches [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
@@ -128,7 +140,6 @@ git clone https://github.com/innermost47/grm-monolith.git
 cd grm-monolith
 cmake -B build -G "Visual Studio 17 2022"
 cmake --build build --config Release
-
 ```
 
 ### Linux & macOS
@@ -138,7 +149,6 @@ git clone https://github.com/innermost47/grm-monolith.git
 cd grm-monolith
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-
 ```
 
 ### Build Artifacts
@@ -150,6 +160,6 @@ cmake --build build -j
 
 ## License
 
-This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0-or-later), matching the licensing of [cppgrm](https://github.com/innermost47/cppgrm) and [GRM Guitar](https://github.com/innermost47/grm-guitar-vst). See [LICENSE](https://www.google.com/search?q=LICENSE) for details.
+This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0-or-later), matching the licensing of [cppgrm](https://github.com/innermost47/cppgrm) and [GRM Guitar](https://github.com/innermost47/grm-guitar-vst). See [LICENSE](LICENSE) for details.
 
 JUCE is subject to its own licensing terms (GPLv3 or commercial license from Raw Material Software).
