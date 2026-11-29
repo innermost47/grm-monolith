@@ -7,20 +7,20 @@
 #include "style/Theme.hpp"
 #include "widgets/Sequencer.hpp"
 
-class GrmOpenLabsAudioProcessor;
+class GrmMonolithAudioProcessor;
 
-class GrmOpenLabsPluginEditor : public juce::AudioProcessorEditor, private juce::Timer
+class GrmMonolithPluginEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-	GrmOpenLabsPluginEditor(GrmOpenLabsAudioProcessor& p);
-	~GrmOpenLabsPluginEditor() override;
+	GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p);
+	~GrmMonolithPluginEditor() override;
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent& e) override;
 
 private:
-	GrmOpenLabsAudioProcessor& processor;
+	GrmMonolithAudioProcessor& processor;
 	juce::MidiKeyboardComponent keyboard;
 	grm::CustomLookAndFeel customLookAndFeel;
 	StepSequencerComponent sequencerComponent;
@@ -55,5 +55,5 @@ private:
 	void showMidiLearnMenu(int paramIndex, juce::Component* target);
 	void updateMidiLabels();
 
-	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmOpenLabsPluginEditor)
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithPluginEditor)
 };

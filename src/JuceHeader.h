@@ -1,3 +1,5 @@
+// SPDX - License - Identifier : AGPL - 3.0 - or -later
+// Copyright(C) 2026 Anthony Charretier
 #pragma once
 #define JUCE_USE_WIN_ACCESSIBILITY_BACKEND 0
 #include <juce_audio_basics/juce_audio_basics.h>

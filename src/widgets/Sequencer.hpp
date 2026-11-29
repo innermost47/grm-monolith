@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Anthony Charretier
+// SPDX - License - Identifier : AGPL - 3.0 - or -later
+// Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
 #include <array>
@@ -56,6 +56,66 @@ namespace instrument
 				tracks[1].steps[i].note.store(60);
 				tracks[2].steps[i].note.store(67);
 				tracks[3].steps[i].note.store(72);
+			}
+		}
+
+		void saveToXml(juce::XmlElement& xml) const
+		{
+			auto* seqXml = xml.createNewChildElement("SEQUENCER");
+			seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
+			seqXml->setAttribute("syncToHost", syncToHost.load() ? 1 : 0);
+
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+			{
+				auto* trackXml = seqXml->createNewChildElement("TRACK");
+				trackXml->setAttribute("index", t);
+				trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
+				trackXml->setAttribute("exciter", tracks[t].exciterType.load());
+
+				for (int s = 0; s < SEQ_STEPS; ++s)
+				{
+					auto* stepXml = trackXml->createNewChildElement("STEP");
+					stepXml->setAttribute("index", s);
+					stepXml->setAttribute("gate", tracks[t].steps[s].gate.load() ? 1 : 0);
+					stepXml->setAttribute("vel", static_cast<double>(tracks[t].steps[s].velocity.load()));
+					stepXml->setAttribute("note", tracks[t].steps[s].note.load());
+				}
+			}
+		}
+
+		void loadFromXml(const juce::XmlElement& xml)
+		{
+			if (auto* seqXml = xml.getChildByName("SEQUENCER"))
+			{
+				bpm.store(static_cast<float>(seqXml->getDoubleAttribute("bpm", 120.0)));
+				syncToHost.store(seqXml->getIntAttribute("syncToHost", 1) != 0);
+
+				for (auto* trackXml : seqXml->getChildIterator())
+				{
+					if (trackXml->hasTagName("TRACK"))
+					{
+						int t = trackXml->getIntAttribute("index", -1);
+						if (t >= 0 && t < SEQ_TRACKS)
+						{
+							tracks[t].mute.store(trackXml->getIntAttribute("mute", 0) != 0);
+							tracks[t].exciterType.store(trackXml->getIntAttribute("exciter", 0));
+
+							for (auto* stepXml : trackXml->getChildIterator())
+							{
+								if (stepXml->hasTagName("STEP"))
+								{
+									int s = stepXml->getIntAttribute("index", -1);
+									if (s >= 0 && s < SEQ_STEPS)
+									{
+										tracks[t].steps[s].gate.store(stepXml->getIntAttribute("gate", 0) != 0);
+										tracks[t].steps[s].velocity.store(static_cast<float>(stepXml->getDoubleAttribute("vel", 0.8)));
+										tracks[t].steps[s].note.store(stepXml->getIntAttribute("note", 60));
+									}
+								}
+							}
+						}
+					}
+				}
 			}
 		}
 

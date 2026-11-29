@@ -9,11 +9,11 @@
 #include "core/MidiLearn.hpp"
 #include "widgets/Sequencer.hpp" 
 
-class GrmOpenLabsAudioProcessor : public juce::AudioProcessor
+class GrmMonolithAudioProcessor : public juce::AudioProcessor
 {
 public:
-	GrmOpenLabsAudioProcessor();
-	~GrmOpenLabsAudioProcessor() override;
+	GrmMonolithAudioProcessor();
+	~GrmMonolithAudioProcessor() override;
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
 	MidiLearnManager& getMidiLearnManager() { return midiLearn; }
@@ -54,5 +54,5 @@ private:
 	int lastProcessedStep = -1;
 
 	static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmOpenLabsAudioProcessor)
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithAudioProcessor)
 };

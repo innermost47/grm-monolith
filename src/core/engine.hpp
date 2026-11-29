@@ -1,7 +1,7 @@
 // SPDX - License - Identifier : AGPL - 3.0 - or -later
 // Copyright(C) 2026 Anthony Charretier
 #pragma once
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <JuceHeader.h>
 #include <vector>
 #include <cmath>
 #include <algorithm>
@@ -9,7 +9,6 @@
 
 namespace instrument
 {
-
 	static constexpr double SQRT2 = 1.41421356237309504880;
 
 	struct RawMode
@@ -29,11 +28,8 @@ namespace instrument
 		double a1[MODES_PER_MODULE], a2[MODES_PER_MODULE], b[MODES_PER_MODULE];
 		double q[MODES_PER_MODULE], q1[MODES_PER_MODULE];
 		double at_e[MODES_PER_MODULE], at_p[MODES_PER_MODULE];
+		double at_p_cur[MODES_PER_MODULE];
 		double mass = 1.0;
-		double y_p_prev = 0.0;
-
-		double bow_v = 0.0;
-		double bow_dv = 0.0;
 
 		void reset()
 		{
@@ -42,10 +38,8 @@ namespace instrument
 			{
 				q[k] = q1[k] = 0.0;
 				a1[k] = a2[k] = b[k] = 0.0;
+				at_e[k] = at_p[k] = at_p_cur[k] = 0.0;
 			}
-			y_p_prev = 0.0;
-			bow_v = 0.0;
-			bow_dv = 0.0;
 		}
 
 		void setup(const BodyModuleParams& p, double f0, double sr, bool keepState = false)
@@ -141,6 +135,8 @@ namespace instrument
 				int k = newCount++;
 				at_e[k] = r.at_e;
 				at_p[k] = r.at_p;
+				if (!keepState)
+					at_p_cur[k] = r.at_p;
 
 				double sigma = PI * r.f * p.loss + 1.0;
 				double w = 2.0 * PI * r.f;
@@ -158,18 +154,21 @@ namespace instrument
 		{
 			if (count == 0)
 				return 0.0;
-			double y_p = 0.0;
+
+			double v_p = 0.0;
 			for (int k = 0; k < count; ++k)
 			{
 				double free = a1[k] * q[k] - a2[k] * q1[k];
+				double q_next = free + b[k] * at_e[k] * inputForce;
+				double v_k = (q_next - q[k]) / dt;
 				q1[k] = q[k];
-				q[k] = free + b[k] * at_e[k] * inputForce;
-				y_p += at_p[k] * q[k];
-			}
-			double v = (y_p - y_p_prev) / dt;
-			y_p_prev = y_p;
+				q[k] = q_next;
 
-			return std::clamp(v, -8.0, 8.0);
+				at_p_cur[k] += 0.005 * (at_p[k] - at_p_cur[k]);
+				v_p += at_p_cur[k] * v_k;
+			}
+
+			return std::clamp(v_p, -8.0, 8.0);
 		}
 	};
 
@@ -275,7 +274,7 @@ namespace instrument
 				{
 					bowActiveSamples[i]--;
 					double targetV = 0.25;
-					double curV = (bodies[i].count > 0) ? (bodies[i].y_p_prev / dt) : 0.0;
+					double curV = (bodies[i].count > 0) ? ((bodies[i].q[0] - bodies[i].q1[0]) / dt) : 0.0;
 					double dv = targetV - curV;
 					double fric = bowForce[i] * (dv / (0.1 + std::fabs(dv))) * std::exp(-2.0 * dv * dv);
 					f_mod[i] += fric;
@@ -309,13 +308,12 @@ namespace instrument
 		double dt = 1.0 / 48000.0;
 		ExciterParams exciter;
 		double velocity = 1.0;
-		double strikeForce = 0.0;
 	};
 
 	class Engine
 	{
 	public:
-		void prepare(double sr, int /*samplesPerBlock*/)
+		void prepare(double sr, int)
 		{
 			sampleRate = sr;
 			room.prepare(sr);
@@ -333,6 +331,27 @@ namespace instrument
 				if (v.active)
 					v.updateLiveParams(m, sampleRate);
 			}
+		}
+
+		void triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity)
+		{
+			int targetVoice = -1;
+			for (int i = 0; i < MAX_VOICES; ++i)
+			{
+				if (voices[i].active)
+				{
+					targetVoice = i;
+					break;
+				}
+			}
+
+			if (targetVoice == -1)
+			{
+				targetVoice = 0;
+				voices[0].start(model, noteNum, 0.0, sampleRate);
+			}
+
+			voices[targetVoice].triggerModule(moduleIdx, exciterType, noteNum, static_cast<double>(velocity), model, sampleRate);
 		}
 
 		void noteOn(int note, float velocity)
@@ -362,27 +381,6 @@ namespace instrument
 			}
 		}
 
-		void triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity)
-		{
-			int targetVoice = -1;
-			for (int i = 0; i < MAX_VOICES; ++i)
-			{
-				if (voices[i].active)
-				{
-					targetVoice = i;
-					break;
-				}
-			}
-
-			if (targetVoice == -1)
-			{
-				targetVoice = 0;
-				voices[0].start(model, noteNum, 0.0, sampleRate);
-			}
-
-			voices[targetVoice].triggerModule(moduleIdx, exciterType, noteNum, static_cast<double>(velocity), model, sampleRate);
-		}
-
 		void render(juce::AudioBuffer<float>& buffer)
 		{
 			auto* left = buffer.getWritePointer(0);
@@ -390,9 +388,7 @@ namespace instrument
 			const int frames = buffer.getNumSamples();
 
 			double level = std::pow(10.0, model.masterLevel / 20.0);
-
 			double peakRelease = std::exp(-1.0 / (0.080 * sampleRate));
-
 			const double gainAttack = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
 			const double gainRelease = 1.0 - std::exp(-1.0 / (0.080 * sampleRate));
 
@@ -430,4 +426,4 @@ namespace instrument
 		double smoothGain = 1.0;
 	};
 
-} // namespace instrument
+}
