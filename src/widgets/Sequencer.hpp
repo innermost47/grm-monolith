@@ -170,7 +170,45 @@ public:
 
 	void mouseDrag(const juce::MouseEvent& e) override
 	{
+		if (isDraggingBpm)
+		{
+			float delta = dragStartY - e.position.y;
+			float newBpm = juce::jlimit(20.0f, 300.0f, dragStartBpm + delta * 0.4f);
+			seqData.bpm.store(newBpm);
+			seqData.syncToHost.store(false);
+			repaint();
+			return;
+		}
+
 		handleMouse(e, false);
+	}
+
+	void mouseUp(const juce::MouseEvent&) override
+	{
+		isDraggingBpm = false;
+	}
+
+	void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
+	{
+		auto bounds = getLocalBounds().toFloat();
+		auto headerArea = bounds.removeFromTop(32.0f);
+		if (headerArea.contains(e.position))
+		{
+			float delta = (wheel.deltaY > 0.0f) ? 1.0f : ((wheel.deltaY < 0.0f) ? -1.0f : 0.0f);
+			seqData.bpm.store(juce::jlimit(20.0f, 300.0f, seqData.bpm.load() + delta));
+			seqData.syncToHost.store(false);
+			repaint();
+			return;
+		}
+
+		auto [t, stepIdx, zone, targetArea] = hitTestStep(e.position);
+		if (t >= 0 && stepIdx >= 0 && zone == ClickZone::Note)
+		{
+			int delta = (wheel.deltaY > 0.0f) ? 1 : ((wheel.deltaY < 0.0f) ? -1 : 0);
+			int cur = seqData.tracks[t].steps[stepIdx].note.load();
+			seqData.tracks[t].steps[stepIdx].note.store(juce::jlimit(24, 96, cur + delta));
+			repaint();
+		}
 	}
 
 private:
@@ -180,6 +218,10 @@ private:
 	ui::Palette palette{};
 	ui::Borders borders{};
 	int lastDrawnStep = -1;
+
+	float dragStartBpm = 120.0f;
+	float dragStartY = 0.0f;
+	bool isDraggingBpm = false;
 
 	void drawHeader(juce::Graphics& g, juce::Rectangle<float> area)
 	{
@@ -213,10 +255,29 @@ private:
 
 		r.removeFromLeft(10.0f);
 
-		auto bpmArea = r.removeFromLeft(90.0f);
-		g.setColour(juce::Colour(palette.mediumGrey));
-		g.setFont(juce::FontOptions(11.0f));
-		g.drawText("BPM: " + juce::String(seqData.bpm.load(), 1), bpmArea, juce::Justification::centredLeft);
+		auto bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
+		g.setColour(juce::Colour(palette.charcoalDark));
+		g.fillRoundedRectangle(bpmBox, 3.0f);
+		g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.35f));
+		g.drawRoundedRectangle(bpmBox, 3.0f, 0.8f);
+
+		auto minusBtn = bpmBox.removeFromLeft(22.0f);
+		auto plusBtn = bpmBox.removeFromRight(22.0f);
+
+		g.setColour(juce::Colour(palette.charcoalLight));
+		g.fillRoundedRectangle(minusBtn.reduced(1.5f), 2.0f);
+		g.setColour(juce::Colour(palette.warmWhite));
+		g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+		g.drawText("-", minusBtn, juce::Justification::centred);
+
+		g.setColour(juce::Colour(palette.charcoalLight));
+		g.fillRoundedRectangle(plusBtn.reduced(1.5f), 2.0f);
+		g.setColour(juce::Colour(palette.warmWhite));
+		g.drawText("+", plusBtn, juce::Justification::centred);
+
+		g.setColour(sync ? juce::Colour(palette.amber) : juce::Colour(palette.warmWhite));
+		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+		g.drawText(juce::String(seqData.bpm.load(), 1) + " BPM", bpmBox, juce::Justification::centred);
 
 		auto clearBtn = r.removeFromRight(65.0f).reduced(2.0f);
 		g.setColour(juce::Colour(palette.charcoalLight));
@@ -256,7 +317,6 @@ private:
 		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
 		g.drawText(name, topRow, juce::Justification::centredLeft);
 
-		// Ligne 2 : Sélecteur d'excitateur
 		auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
 		int excType = seqData.tracks[trackIdx].exciterType.load();
 		juce::String excName = (excType == instrument::ExciterPluck) ? "PLUCK" : ((excType == instrument::ExciterBow) ? "BOW" : "STRIKE");
@@ -465,6 +525,33 @@ private:
 			if (syncBtn.contains(e.position))
 			{
 				seqData.syncToHost.store(!seqData.syncToHost.load());
+				repaint();
+				return;
+			}
+
+			r.removeFromLeft(10.0f);
+			auto bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
+			if (bpmBox.contains(e.position))
+			{
+				auto minusBtn = bpmBox.removeFromLeft(22.0f);
+				auto plusBtn = bpmBox.removeFromRight(22.0f);
+
+				if (minusBtn.contains(e.position))
+				{
+					seqData.bpm.store(std::max(20.0f, seqData.bpm.load() - 1.0f));
+					seqData.syncToHost.store(false);
+				}
+				else if (plusBtn.contains(e.position))
+				{
+					seqData.bpm.store(std::min(300.0f, seqData.bpm.load() + 1.0f));
+					seqData.syncToHost.store(false);
+				}
+				else
+				{
+					isDraggingBpm = true;
+					dragStartY = e.position.y;
+					dragStartBpm = seqData.bpm.load();
+				}
 				repaint();
 				return;
 			}

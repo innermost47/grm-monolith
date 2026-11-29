@@ -24,6 +24,7 @@ GrmOpenLabsPluginEditor::GrmOpenLabsPluginEditor(GrmOpenLabsAudioProcessor& p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
+	startTimerHz(15);
 	setSize(1380, 840);
 	setResizable(true, true);
 	setResizeLimits(1200, 750, 2560, 1440);
@@ -59,6 +60,8 @@ void GrmOpenLabsPluginEditor::buildColumnLayout()
 
 	auto& apvts = processor.getAPVTS();
 
+	int globalParamIdx = 0;
+
 	for (const auto& def : defs)
 	{
 		int targetCol = 5;
@@ -74,12 +77,16 @@ void GrmOpenLabsPluginEditor::buildColumnLayout()
 			targetCol = 4;
 
 		auto& col = columns[static_cast<size_t>(targetCol)];
+
 		auto pCtrl = std::make_unique<ParamControl>();
+		pCtrl->paramIndex = globalParamIdx++;
+		pCtrl->baseName = def.name;
 
 		pCtrl->label = std::make_unique<juce::Label>("", def.name);
 		pCtrl->label->setFont(juce::FontOptions(12.0f, juce::Font::bold));
 		pCtrl->label->setJustificationType(juce::Justification::centred);
 		pCtrl->label->setColour(juce::Label::textColourId, juce::Colour(210, 215, 220));
+		pCtrl->label->addMouseListener(this, true);
 		col->container.addAndMakeVisible(*pCtrl->label);
 
 		if (def.type == grm::ParamType::Choice)
@@ -118,7 +125,117 @@ void GrmOpenLabsPluginEditor::buildColumnLayout()
 			pCtrl->control = std::move(slider);
 		}
 
+		pCtrl->control->addMouseListener(this, true);
 		col->controls.push_back(std::move(pCtrl));
+	}
+}
+
+void GrmOpenLabsPluginEditor::mouseDown(const juce::MouseEvent& e)
+{
+	if (e.mods.isPopupMenu())
+	{
+		for (auto& col : columns)
+		{
+			for (auto& ctrl : col->controls)
+			{
+				if (ctrl->control->contains(ctrl->control->getLocalPoint(e.eventComponent, e.position)) ||
+					ctrl->label->contains(ctrl->label->getLocalPoint(e.eventComponent, e.position)))
+				{
+					showMidiLearnMenu(ctrl->paramIndex, ctrl->control.get());
+					return;
+				}
+			}
+		}
+	}
+}
+
+void GrmOpenLabsPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component* target)
+{
+	auto& ml = processor.getMidiLearnManager();
+	const auto& defs = instrument::get_model_parameters();
+	if (paramIndex < 0 || paramIndex >= static_cast<int>(defs.size()))
+		return;
+
+	juce::PopupMenu menu;
+	menu.addSectionHeader(defs[paramIndex].name);
+
+	if (ml.isLearning(paramIndex))
+	{
+		menu.addItem(1, "Cancel MIDI Learn");
+	}
+	else
+	{
+		menu.addItem(1, "MIDI Learn");
+	}
+
+	int currentCC = ml.getMappedCC(paramIndex);
+	if (currentCC >= 0)
+	{
+		menu.addItem(2, "Unmap CC " + juce::String(currentCC));
+	}
+
+	menu.addSeparator();
+	menu.addItem(3, "Clear All MIDI Mappings");
+
+	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+		[this, paramIndex](int result)
+		{
+			auto& mLearn = processor.getMidiLearnManager();
+			if (result == 1)
+			{
+				if (mLearn.isLearning(paramIndex))
+					mLearn.cancelLearn();
+				else
+					mLearn.startLearn(paramIndex);
+			}
+			else if (result == 2)
+			{
+				mLearn.clearMapping(paramIndex);
+			}
+			else if (result == 3)
+			{
+				mLearn.clearAll();
+			}
+			updateMidiLabels();
+		});
+}
+
+void GrmOpenLabsPluginEditor::timerCallback()
+{
+	updateMidiLabels();
+}
+
+void GrmOpenLabsPluginEditor::updateMidiLabels()
+{
+	auto& ml = processor.getMidiLearnManager();
+	static bool blink = false;
+	blink = !blink;
+
+	for (auto& col : columns)
+	{
+		for (auto& ctrl : col->controls)
+		{
+			int idx = ctrl->paramIndex;
+			if (ml.isLearning(idx))
+			{
+				ctrl->label->setText(blink ? "[ LEARN CC... ]" : "", juce::dontSendNotification);
+				ctrl->label->setColour(juce::Label::textColourId, juce::Colour(palette.amber));
+			}
+			else
+			{
+				int cc = ml.getMappedCC(idx);
+				if (cc >= 0)
+				{
+					ctrl->label->setText(ctrl->baseName + " [CC " + juce::String(cc) + "]", juce::dontSendNotification);
+					ctrl->label->setColour(juce::Label::textColourId, juce::Colour(palette.cyan));
+				}
+				else
+				{
+					ctrl->label->setText(ctrl->baseName, juce::dontSendNotification);
+					ctrl->label->setColour(juce::Label::textColourId, juce::Colour(210, 215, 220));
+				}
+			}
+		}
 	}
 }
 
@@ -480,6 +597,18 @@ void GrmOpenLabsAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	if (auto* newModel = mailbox.take())
 		engine.updateModel(*newModel);
 
+	for (const auto metadata : midiMessages)
+	{
+		auto msg = metadata.getMessage();
+
+		midiLearn.processMidiMessage(msg, apvts);
+
+		if (msg.isNoteOn())
+			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
+		else if (msg.isNoteOff())
+			engine.noteOff(msg.getNoteNumber());
+	}
+
 	if (sequencer.isPlaying.load())
 	{
 		double currentBpm = sequencer.bpm.load();
@@ -551,15 +680,6 @@ void GrmOpenLabsAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		}
 	}
 
-	for (const auto metadata : midiMessages)
-	{
-		auto msg = metadata.getMessage();
-		if (msg.isNoteOn())
-			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
-		else if (msg.isNoteOff())
-			engine.noteOff(msg.getNoteNumber());
-	}
-
 	buffer.clear();
 	engine.render(buffer);
 }
@@ -573,6 +693,7 @@ void GrmOpenLabsAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
 	auto state = apvts.copyState();
 	std::unique_ptr<juce::XmlElement> xml(state.createXml());
+	midiLearn.saveToXml(*xml);
 	copyXmlToBinary(*xml, destData);
 }
 
@@ -582,6 +703,7 @@ void GrmOpenLabsAudioProcessor::setStateInformation(const void* data, int sizeIn
 	if (xmlState && xmlState->hasTagName(apvts.state.getType()))
 	{
 		apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+		midiLearn.loadFromXml(*xmlState);
 	}
 }
 

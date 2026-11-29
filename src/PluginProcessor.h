@@ -6,6 +6,7 @@
 #include "SolverThread.hpp"
 #include "models/model.hpp"
 #include "core/engine.hpp"
+#include "core/MidiLearn.hpp"
 #include "widgets/Sequencer.hpp" 
 
 class GrmOpenLabsAudioProcessor : public juce::AudioProcessor
@@ -15,6 +16,7 @@ public:
 	~GrmOpenLabsAudioProcessor() override;
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
+	MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -47,6 +49,7 @@ private:
 	instrument::Engine engine;
 	juce::MidiKeyboardState keyboardState;
 	instrument::SequencerData sequencer;
+	MidiLearnManager midiLearn;
 	double sequencerSampleCounter = 0.0;
 	int lastProcessedStep = -1;
 

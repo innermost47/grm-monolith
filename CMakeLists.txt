@@ -81,6 +81,7 @@ target_sources(GrmMonolith PRIVATE
     src/Mailbox.hpp
     src/core/engine.hpp
     src/core/networks.hpp
+    src/core/MidiLearn.hpp
     src/models/model.hpp
     src/models/parameters.hpp
     src/widgets/IconButton.cpp

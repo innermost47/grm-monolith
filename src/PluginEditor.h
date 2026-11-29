@@ -9,7 +9,7 @@
 
 class GrmOpenLabsAudioProcessor;
 
-class GrmOpenLabsPluginEditor : public juce::AudioProcessorEditor
+class GrmOpenLabsPluginEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
 	GrmOpenLabsPluginEditor(GrmOpenLabsAudioProcessor& p);
@@ -17,6 +17,7 @@ public:
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
+	void mouseDown(const juce::MouseEvent& e) override;
 
 private:
 	GrmOpenLabsAudioProcessor& processor;
@@ -28,6 +29,8 @@ private:
 
 	struct ParamControl
 	{
+		int paramIndex = -1;
+		juce::String baseName;
 		std::unique_ptr<juce::Label> label;
 		std::unique_ptr<juce::Component> control;
 		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sliderAttach;
@@ -48,6 +51,9 @@ private:
 	bool useColumns = false;
 
 	void buildColumnLayout();
+	void timerCallback() override;
+	void showMidiLearnMenu(int paramIndex, juce::Component* target);
+	void updateMidiLabels();
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmOpenLabsPluginEditor)
 };
