@@ -8,7 +8,9 @@ Free software under the AGPL-3.0.
 
 ![GRM Monolith UI](docs/screenshot3.png)
 
-## Videos demos
+## Videos demos (headphones recommended for low frequencies)
+
+https://github.com/user-attachments/assets/8ab353e1-26dd-4b88-b067-2cb9c74c6cab
 
 https://github.com/user-attachments/assets/61572cf1-47b5-4b03-bde9-a2a0af752970
 
