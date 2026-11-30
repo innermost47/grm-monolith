@@ -10,6 +10,8 @@ Free software under the AGPL-3.0.
 
 ## Video demo
 
+https://github.com/user-attachments/assets/61572cf1-47b5-4b03-bde9-a2a0af752970
+
 [![Watch the GRM Monolith Kick Drum demo on YouTube](https://img.youtube.com/vi/yJy1Jk9otZs/maxresdefault.jpg)](https://www.youtube.com/watch?v=yJy1Jk9otZs)  
 
 
