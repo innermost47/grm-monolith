@@ -40,6 +40,10 @@ namespace instrument
 					p.push_back(grm::ParamDef::Float(prefix + "pickup", "Out Pickup", 0.01f, 0.99f, 0.80f, ""));
 					p.push_back(grm::ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, (i == 1 || i == 2) ? 0.7f : 0.0f, ""));
 					p.push_back(grm::ParamDef::Float(prefix + "pan", "Pan", -1.0f, 1.0f, 0.0f, "L/R"));
+					p.push_back(grm::ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", { "Sine", "Triangle", "Saw", "Square", "Chaos" }, 0));
+					p.push_back(grm::ParamDef::Choice(prefix + "lfo_target", "LFO Target", { "None", "Tension", "Loss", "Shape Z", "Pickup" }, 0));
+					p.push_back(grm::ParamDef::Float(prefix + "lfo_rate", "LFO Rate", 0.05f, 20.0f, 2.0f, "Hz"));
+					p.push_back(grm::ParamDef::Float(prefix + "lfo_depth", "LFO Depth", 0.0f, 1.0f, 0.0f, ""));
 				}
 
 				p.push_back(grm::ParamDef::Float("coup_1_2", "Coupling 1 -> 2", 0.0f, 1.0f, 0.0f, ""));

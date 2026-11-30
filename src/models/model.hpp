@@ -20,6 +20,14 @@ namespace instrument
 		GEOM_TUBE
 	};
 
+	struct LfoParams
+	{
+		int wave = 0;
+		int target = 0;
+		double rate = 2.0;
+		double depth = 0.0;
+	};
+
 	struct BodyModuleParams
 	{
 		int geom = GEOM_OFF;
@@ -34,6 +42,7 @@ namespace instrument
 		double pickup = 0.8;
 		double outMix = 0.0;
 		double pan = 0.0;
+		LfoParams lfo;
 	};
 
 	struct ExciterParams

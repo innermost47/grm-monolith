@@ -288,7 +288,17 @@ namespace ui {
 		}
 		else if (absVal >= 1.0e3)
 		{
-			numStr = juce::String(value / 1.0e3, 1) + "k";
+			numStr = juce::String(value / 1.0e3, (absVal >= 10.0e3 ? 0 : 1)) + "k";
+		}
+		else if (absVal >= 1.0e8)
+		{
+			char buf[32];
+			std::snprintf(buf, sizeof(buf), "%.1e", value);
+			numStr = juce::String(buf);
+		}
+		else if (absVal < 0.001)
+		{
+			numStr = "0";
 		}
 		else if (absVal < 0.01)
 		{
@@ -298,9 +308,13 @@ namespace ui {
 		{
 			numStr = juce::String(value, 2);
 		}
-		else
+		else if (absVal < 100.0)
 		{
 			numStr = juce::String(value, 1);
+		}
+		else
+		{
+			numStr = juce::String(std::round(value));
 		}
 
 		return trimmedUnit.isEmpty() ? numStr : (numStr + " " + trimmedUnit);

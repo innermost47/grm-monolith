@@ -6,10 +6,11 @@
 #include <memory>
 #include "style/Theme.hpp"
 #include "widgets/Sequencer.hpp"
+#include "widgets/ParamPanel.hpp"
 
 class GrmMonolithAudioProcessor;
 
-class GrmMonolithPluginEditor : public juce::AudioProcessorEditor, private juce::Timer
+class GrmMonolithPluginEditor : public juce::AudioProcessorEditor
 {
 public:
 	GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p);
@@ -30,6 +31,7 @@ private:
 	struct ParamControl
 	{
 		int paramIndex = -1;
+		juce::String paramId;
 		juce::String baseName;
 		std::unique_ptr<juce::Label> label;
 		std::unique_ptr<juce::Component> control;
@@ -43,17 +45,39 @@ private:
 		juce::String title;
 		juce::Viewport viewport;
 		juce::Component container;
-		std::vector<std::unique_ptr<ParamControl>> controls;
+		std::unique_ptr<ParamPanel> panel;
+	};
+
+	enum class BlockKind
+	{
+		ComboFull,
+		ComboPair,
+		BoolPair,
+		SliderPair,
+		LfoGrid
+	};
+
+	struct LayoutBlock
+	{
+		BlockKind kind = BlockKind::ComboFull;
+		int height = 0;
+		ParamControl* first = nullptr;
+		ParamControl* second = nullptr;
+		ParamControl* third = nullptr;
+		ParamControl* fourth = nullptr;
 	};
 
 	std::vector<std::unique_ptr<Column>> columns;
 	std::unique_ptr<juce::GenericAudioProcessorEditor> fallbackEditor;
+	juce::VBlankAttachment vblankAttachment;
 	bool useColumns = false;
 
 	void buildColumnLayout();
-	void timerCallback() override;
 	void showMidiLearnMenu(int paramIndex, juce::Component* target);
 	void updateMidiLabels();
+	void updateLfoAnimations(double timestampSec);
+
+	void layoutBottomPanels(juce::Rectangle<int>& bounds);
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithPluginEditor)
 };

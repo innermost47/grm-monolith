@@ -163,19 +163,23 @@ namespace instrument
 	};
 }
 
-class StepSequencerComponent : public juce::Component, private juce::Timer
+class StepSequencerComponent : public juce::Component
 {
 public:
 	StepSequencerComponent(instrument::SequencerData& data)
 		: seqData(data)
 	{
-		startTimerHz(30);
+		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
+			int step = seqData.currentStep.load();
+			if (step != lastDrawnStep)
+			{
+				lastDrawnStep = step;
+				repaint();
+			}
+			});
 	}
 
-	~StepSequencerComponent() override
-	{
-		stopTimer();
-	}
+	~StepSequencerComponent() override = default;
 
 	static juce::String formatMidiNote(int midiNote)
 	{
@@ -183,16 +187,6 @@ public:
 		int clamped = juce::jlimit(12, 108, midiNote);
 		int oct = (clamped / 12) - 2;
 		return juce::String(noteNames[clamped % 12]) + juce::String(oct);
-	}
-
-	void timerCallback() override
-	{
-		int step = seqData.currentStep.load();
-		if (step != lastDrawnStep)
-		{
-			lastDrawnStep = step;
-			repaint();
-		}
 	}
 
 	void paint(juce::Graphics& g) override
@@ -278,6 +272,7 @@ private:
 	ui::Palette palette{};
 	ui::Borders borders{};
 	int lastDrawnStep = -1;
+	juce::VBlankAttachment vblankAttachment;
 
 	float dragStartBpm = 120.0f;
 	float dragStartY = 0.0f;

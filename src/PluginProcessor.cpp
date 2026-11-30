@@ -89,53 +89,55 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			engine.noteOff(msg.getNoteNumber());
 	}
 
-	if (sequencer.isPlaying.load())
+	double currentBpm = sequencer.bpm.load();
+	bool dawIsPlaying = false;
+	bool synced = false;
+
+	if (auto* playHead = getPlayHead())
 	{
-		double currentBpm = sequencer.bpm.load();
-		bool hostIsPlaying = false;
-		bool synced = false;
-
-		if (auto* playHead = getPlayHead())
+		if (auto posOpt = playHead->getPosition())
 		{
-			if (auto posOpt = playHead->getPosition())
+			auto pos = *posOpt;
+			if (pos.getBpm().hasValue())
 			{
-				auto pos = *posOpt;
-				if (pos.getBpm().hasValue())
+				currentBpm = *pos.getBpm();
+				sequencer.bpm.store(static_cast<float>(currentBpm));
+			}
+
+			dawIsPlaying = pos.getIsPlaying();
+
+			if (sequencer.syncToHost.load() && pos.getPpqPosition().hasValue() && dawIsPlaying)
+			{
+				synced = true;
+				double ppq = *pos.getPpqPosition();
+				int step = static_cast<int>(std::floor(ppq / 0.25)) % instrument::SEQ_STEPS;
+				if (step < 0) step += instrument::SEQ_STEPS;
+
+				if (step != lastProcessedStep)
 				{
-					currentBpm = *pos.getBpm();
-					sequencer.bpm.store(static_cast<float>(currentBpm));
-				}
+					lastProcessedStep = step;
+					sequencer.currentStep.store(step);
 
-				hostIsPlaying = pos.getIsPlaying();
-
-				if (sequencer.syncToHost.load() && pos.getPpqPosition().hasValue() && hostIsPlaying)
-				{
-					synced = true;
-					double ppq = *pos.getPpqPosition();
-					int step = static_cast<int>(std::floor(ppq / 0.25)) % instrument::SEQ_STEPS;
-					if (step < 0) step += instrument::SEQ_STEPS;
-
-					if (step != lastProcessedStep)
+					for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
 					{
-						lastProcessedStep = step;
-						sequencer.currentStep.store(step);
-
-						for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+						if (!sequencer.tracks[t].mute.load() && sequencer.tracks[t].steps[step].gate.load())
 						{
-							if (!sequencer.tracks[t].mute.load() && sequencer.tracks[t].steps[step].gate.load())
-							{
-								float vel = sequencer.tracks[t].steps[step].velocity.load();
-								int excType = sequencer.tracks[t].exciterType.load();
-								int note = sequencer.tracks[t].steps[step].note.load();
-								engine.triggerSequencerModule(t, excType, note, vel);
-							}
+							float vel = sequencer.tracks[t].steps[step].velocity.load();
+							int excType = sequencer.tracks[t].exciterType.load();
+							int note = sequencer.tracks[t].steps[step].note.load();
+							engine.triggerSequencerModule(t, excType, note, vel);
 						}
 					}
 				}
 			}
 		}
+	}
 
-		if (!synced)
+	bool shouldPlay = sequencer.isPlaying.load() || dawIsPlaying;
+
+	if (shouldPlay)
+	{
+		if (!sequencer.syncToHost.load() || !synced)
 		{
 			double samplesPerStep = (getSampleRate() * 60.0) / (currentBpm * 4.0);
 			sequencerSampleCounter += buffer.getNumSamples();
@@ -158,6 +160,12 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 				}
 			}
 		}
+	}
+	else
+	{
+		sequencerSampleCounter = 0.0;
+		sequencer.currentStep.store(-1);
+		lastProcessedStep = -1;
 	}
 
 	buffer.clear();

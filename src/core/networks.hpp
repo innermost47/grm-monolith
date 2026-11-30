@@ -78,6 +78,10 @@ namespace instrument
 			m.pickup = s[p + "pickup"];
 			m.outMix = s[p + "out_mix"];
 			m.pan = s[p + "pan"];
+			m.lfo.wave = static_cast<int>(std::lround(s[p + "lfo_wave"]));
+			m.lfo.target = static_cast<int>(std::lround(s[p + "lfo_target"]));
+			m.lfo.rate = s[p + "lfo_rate"];
+			m.lfo.depth = s[p + "lfo_depth"];
 
 			double rawUserParam = s[p + "tension"];
 

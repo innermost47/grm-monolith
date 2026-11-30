@@ -5,6 +5,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <random>
 #include "models/model.hpp"
 
 namespace instrument
@@ -178,6 +179,53 @@ namespace instrument
 		}
 	};
 
+	class LfoGenerator
+	{
+	public:
+		void reset() { phase = 0.0; chaosVal = 0.0; }
+
+		double tick(const LfoParams& p, double dt)
+		{
+			if (p.target == 0 || p.depth <= 0.001)
+				return 0.0;
+
+			phase += p.rate * dt;
+			if (phase >= 1.0) phase -= 1.0;
+
+			double val = 0.0;
+			if (p.wave == 0)
+			{
+				val = std::sin(phase * 2.0 * PI);
+			}
+			else if (p.wave == 1)
+			{
+				val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
+			}
+			else if (p.wave == 2)
+			{
+				val = 2.0 * (phase - 0.5);
+			}
+			else if (p.wave == 3)
+			{
+				val = (phase < 0.5) ? 1.0 : -1.0;
+			}
+			else if (p.wave == 4)
+			{
+				static std::mt19937 rng(1337);
+				static std::uniform_real_distribution<double> dist(-1.0, 1.0);
+				if (phase < p.rate * dt)
+					chaosVal = dist(rng);
+				val = chaosVal;
+			}
+
+			return val * p.depth;
+		}
+
+	private:
+		double phase = 0.0;
+		double chaosVal = 0.0;
+	};
+
 	class ModularVoice
 	{
 	public:
@@ -186,6 +234,7 @@ namespace instrument
 		int note = -1;
 		double age = 0.0;
 		ResonatorBank bodies[NUM_MODULES];
+		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = { 440.0, 440.0, 440.0, 440.0 };
 
 		double strikeForces[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
@@ -284,6 +333,22 @@ namespace instrument
 					double dv = targetV - curV;
 					double fric = bowForce[i] * (dv / (0.1 + std::fabs(dv))) * std::exp(-2.0 * dv * dv);
 					f_mod[i] += fric;
+				}
+
+				double lfoVal = lfos[i].tick(m.modules[i].lfo, dt);
+				if (m.modules[i].lfo.target != 0 && std::abs(lfoVal) > 0.0001)
+				{
+					BodyModuleParams modParams = m.modules[i];
+					if (m.modules[i].lfo.target == 1)
+						modParams.tension = std::max(1.0, modParams.tension * (1.0 + lfoVal * 0.5));
+					else if (m.modules[i].lfo.target == 2)
+						modParams.loss = std::clamp(modParams.loss * (1.0 + lfoVal), 1e-5, 0.05);
+					else if (m.modules[i].lfo.target == 3)
+						modParams.shape_z = std::clamp(modParams.shape_z + lfoVal * 0.5, 0.0, 1.0);
+					else if (m.modules[i].lfo.target == 4)
+						modParams.pickup = std::clamp(modParams.pickup + lfoVal * 0.3, 0.01, 0.99);
+
+					bodies[i].setup(modParams, moduleF0[i], 1.0 / dt, true);
 				}
 			}
 

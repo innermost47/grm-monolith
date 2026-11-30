@@ -610,10 +610,10 @@ namespace grm
 				? slider.findColour(juce::Slider::rotarySliderFillColourId)
 				: juce::Colour(palette.terracotta);
 
-			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height).reduced(8.0f);
+			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height).reduced(6.0f);
 			auto radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) / 2.0f;
 			auto toAngle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
-			auto lineW = radius * 0.2f;
+			auto lineW = radius * 0.18f;
 			auto arcRadius = radius - lineW * 0.5f;
 
 			juce::Path backgroundArc;
@@ -645,7 +645,7 @@ namespace grm
 				modTrack.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), modRingRadius, modRingRadius, 0.0f,
 					rotaryStartAngle, rotaryEndAngle, true);
 
-				g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.18f));
+				g.setColour(accentColour.withAlpha(0.18f));
 				g.strokePath(modTrack,
 					juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
@@ -655,7 +655,7 @@ namespace grm
 					modArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), modRingRadius, modRingRadius, 0.0f,
 						juce::jmin(toAngle, modAngle), juce::jmax(toAngle, modAngle), true);
 
-					g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.75f));
+					g.setColour(accentColour.withAlpha(0.75f));
 					g.strokePath(modArc,
 						juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 				}
@@ -666,19 +666,34 @@ namespace grm
 				modDot.applyTransform(
 					juce::AffineTransform::rotation(modAngle).translated(bounds.getCentreX(), bounds.getCentreY()));
 
-				g.setColour(juce::Colour(palette.steelGrey));
+				g.setColour(accentColour);
 				g.fillPath(modDot);
 			}
 
 			juce::Path pointer;
-			auto pointerLength = radius * 0.6f;
-			auto pointerThickness = lineW * 1.5f;
-			pointer.addRectangle(-pointerThickness * 0.5f, -radius, pointerThickness, pointerLength);
+			auto pointerLength = radius * 0.55f;
+			auto pointerThickness = lineW * 1.3f;
+			pointer.addRectangle(-pointerThickness * 0.5f, -radius * 0.9f, pointerThickness, pointerLength);
 			pointer.applyTransform(
 				juce::AffineTransform::rotation(toAngle).translated(bounds.getCentreX(), bounds.getCentreY()));
 
 			g.setColour(accentColour);
 			g.fillPath(pointer);
+
+			if (slider.isMouseOverOrDragging())
+			{
+				g.setColour(juce::Colour(palette.warmWhite));
+				g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+
+				juce::String valStr;
+				double val = slider.getValue();
+				if (val >= 1e6) valStr = juce::String(val / 1e6, 1) + "M";
+				else if (val >= 1e3) valStr = juce::String(val / 1e3, 1) + "k";
+				else if (val < 10.0) valStr = juce::String(val, 2);
+				else valStr = juce::String(val, 1);
+
+				g.drawText(valStr, bounds, juce::Justification::centred, true);
+			}
 		}
 
 		void drawScrollbar(juce::Graphics& g, juce::ScrollBar& scrollbar, int x, int y, int width,

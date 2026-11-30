@@ -76,18 +76,8 @@ juce_add_plugin(GrmMonolith
 
 target_sources(GrmMonolith PRIVATE
     src/PluginProcessor.cpp
-    src/PluginProcessor.h
     src/PluginEditor.cpp
-    src/SolverThread.hpp
-    src/Mailbox.hpp
-    src/core/engine.hpp
-    src/core/networks.hpp
-    src/core/MidiLearn.hpp
-    src/models/model.hpp
-    src/models/parameters.hpp
     src/widgets/IconButton.cpp
-    src/widgets/Sequencer.hpp
-    src/style/Theme.hpp
     src/style/Assets.cpp
     src/style/IconLibrary.cpp
 )
