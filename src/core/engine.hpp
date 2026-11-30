@@ -434,6 +434,7 @@ namespace instrument
 			voices[targetVoice].triggerModule(moduleIdx, exciterType, noteNum, static_cast<double>(velocity), model, sampleRate);
 		}
 
+
 		void noteOn(int note, float velocity)
 		{
 			int chosen = 0;
