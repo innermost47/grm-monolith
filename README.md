@@ -8,9 +8,11 @@ Free software under the AGPL-3.0.
 
 ![GRM Monolith UI](docs/screenshot3.png)
 
-## Video demo
+## Videos demos
 
 https://github.com/user-attachments/assets/61572cf1-47b5-4b03-bde9-a2a0af752970
+
+https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
 
 ## The GRM Family
 
