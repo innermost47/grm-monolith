@@ -12,6 +12,8 @@ Free software under the AGPL-3.0.
 
 https://github.com/user-attachments/assets/8ab353e1-26dd-4b88-b067-2cb9c74c6cab
 
+https://github.com/user-attachments/assets/64c8c598-e7ec-4ce7-a754-1fc55ff63f31
+
 https://github.com/user-attachments/assets/61572cf1-47b5-4b03-bde9-a2a0af752970
 
 https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
