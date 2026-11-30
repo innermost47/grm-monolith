@@ -10,7 +10,7 @@ Free software under the AGPL-3.0.
 
 ## Video demo
 
-[![Watch the GRM Monolith Kick Drum demo on YouTube](https://img.youtube.com/vi/NsT_WNuOTHU/maxresdefault.jpg)](https://www.youtube.com/watch?v=NsT_WNuOTHU)  
+[![Watch the GRM Monolith Kick Drum demo on YouTube](https://img.youtube.com/vi/yJy1Jk9otZs/maxresdefault.jpg)](https://www.youtube.com/watch?v=yJy1Jk9otZs)  
 
 
 ## The GRM Family
