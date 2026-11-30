@@ -679,21 +679,6 @@ namespace grm
 
 			g.setColour(accentColour);
 			g.fillPath(pointer);
-
-			if (slider.isMouseOverOrDragging())
-			{
-				g.setColour(juce::Colour(palette.warmWhite));
-				g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-
-				juce::String valStr;
-				double val = slider.getValue();
-				if (val >= 1e6) valStr = juce::String(val / 1e6, 1) + "M";
-				else if (val >= 1e3) valStr = juce::String(val / 1e3, 1) + "k";
-				else if (val < 10.0) valStr = juce::String(val, 2);
-				else valStr = juce::String(val, 1);
-
-				g.drawText(valStr, bounds, juce::Justification::centred, true);
-			}
 		}
 
 		void drawScrollbar(juce::Graphics& g, juce::ScrollBar& scrollbar, int x, int y, int width,

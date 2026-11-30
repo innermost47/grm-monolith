@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "models/parameters.hpp"
 #include "widgets/ParamPanel.hpp"
+#include "widgets/LfoComponent.hpp"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
 	: AudioProcessorEditor(&p),
@@ -29,7 +30,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1380, 840);
+	setSize(1380, 782);
 	setResizable(true, true);
 	setResizeLimits(1200, 750, 2560, 1440);
 }
@@ -52,10 +53,10 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 
 	std::vector<ColSetup> colSetups = {
 		{"exc_", "EXCITER", palette.amber, false},
-		{"m1_", "MODULE 1", palette.terracotta, true},
-		{"m2_", "MODULE 2", palette.teal, true},
-		{"m3_", "MODULE 3", palette.emerald, true},
-		{"m4_", "MODULE 4", palette.mauve, true},
+		{"m1_", "ALPHA", palette.terracotta, true},
+		{"m2_", "BETA", palette.teal, true},
+		{"m3_", "GAMMA", palette.emerald, true},
+		{"m4_", "DELTA", palette.mauve, true},
 		{"coup_", "COUPLING & ROOM", palette.gold, false}
 	};
 
@@ -64,16 +65,83 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto col = std::make_unique<Column>();
 		col->title = cs.title;
 
-		auto panel = std::make_unique<ParamPanel>(apvts, cs.prefix, cs.title, juce::Colour(cs.colour), cs.hasLfo);
-		col->panel = std::move(panel);
+		auto mainPanel = std::make_unique<ParamPanel>(apvts, cs.prefix, cs.title, juce::Colour(cs.colour));
+		col->mainPanel = std::move(mainPanel);
+		col->container.addAndMakeVisible(*col->mainPanel);
 
-		col->container.addAndMakeVisible(*col->panel);
-		col->container.setSize(220, 760);
+		if (cs.hasLfo)
+		{
+			auto lfoPanel = std::make_unique<LfoComponent>(apvts, cs.prefix);
+			col->lfoPanel = std::move(lfoPanel);
+			col->container.addAndMakeVisible(*col->lfoPanel);
+		}
+		else if (cs.prefix == "exc_")
+		{
+			col->bottomPanel = std::make_unique<SvgPanel>("grm-equations.svg");
+			col->container.addAndMakeVisible(*col->bottomPanel);
+		}
+		else if (cs.prefix == "coup_")
+		{
+			col->bottomPanel = std::make_unique<LogoPanel>("GRM Monolith");
+			col->container.addAndMakeVisible(*col->bottomPanel);
+		}
 
-		col->viewport.setViewedComponent(&col->container, false);
-		col->viewport.setScrollBarsShown(false, false);
-		addAndMakeVisible(col->viewport);
+		addAndMakeVisible(col->container);
 		columns.push_back(std::move(col));
+	}
+}
+
+void GrmMonolithPluginEditor::resized()
+{
+	auto bounds = getLocalBounds();
+	layoutBottomPanels(bounds);
+
+	juce::FlexBox columnsRow;
+	columnsRow.flexDirection = juce::FlexBox::Direction::row;
+	columnsRow.alignItems = juce::FlexBox::AlignItems::stretch;
+
+	for (auto& col : columns)
+	{
+		juce::FlexItem item(col->container);
+		item.flexGrow = 1.0f;
+		item.flexShrink = 1.0f;
+		item.flexBasis = 0.0f;
+		item.margin = juce::FlexItem::Margin(0.0f, 2.0f, 0.0f, 2.0f);
+		columnsRow.items.add(item);
+	}
+
+	columnsRow.performLayout(bounds);
+
+	for (auto& col : columns)
+	{
+		const int viewWidth = col->container.getWidth();
+		int contentWidth = viewWidth;
+
+		int y = 0;
+		int uniformGap = 4;
+
+		if (col->mainPanel)
+		{
+			int mainH = col->mainPanel->getRequiredHeight();
+			col->mainPanel->setBounds(0, y, contentWidth, mainH);
+			y += mainH + uniformGap;
+		}
+
+		if (col->lfoPanel)
+		{
+			int lfoH = 120;
+			col->lfoPanel->setBounds(0, y, contentWidth, lfoH);
+			y += lfoH + uniformGap;
+		}
+
+		if (col->bottomPanel)
+		{
+			int botH = juce::jmax(140, bounds.getHeight() - y - uniformGap);
+			col->bottomPanel->setBounds(0, y, contentWidth, botH);
+			y += botH + uniformGap;
+		}
+
+		col->container.setSize(viewWidth, y);
 	}
 }
 
@@ -83,9 +151,9 @@ void GrmMonolithPluginEditor::mouseDown(const juce::MouseEvent& e)
 	{
 		for (auto& col : columns)
 		{
-			if (col->panel)
+			if (col->mainPanel)
 			{
-				for (auto& ctrl : col->panel->getControls())
+				for (auto& ctrl : col->mainPanel->getControls())
 				{
 					if (ctrl->control->contains(ctrl->control->getLocalPoint(e.eventComponent, e.position)) ||
 						ctrl->label->contains(ctrl->label->getLocalPoint(e.eventComponent, e.position)))
@@ -147,8 +215,8 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 
 	for (auto& col : columns)
 	{
-		if (!col->panel) continue;
-		for (auto& ctrl : col->panel->getControls())
+		if (!col->mainPanel) continue;
+		for (auto& ctrl : col->mainPanel->getControls())
 		{
 			if (auto* slider = dynamic_cast<juce::Slider*>(ctrl->control.get()))
 			{
@@ -214,8 +282,8 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 
 	for (auto& col : columns)
 	{
-		if (!col->panel) continue;
-		for (auto& ctrl : col->panel->getControls())
+		if (!col->mainPanel) continue;
+		for (auto& ctrl : col->mainPanel->getControls())
 		{
 			int idx = 0;
 			for (size_t d = 0; d < defs.size(); ++d) {
@@ -248,36 +316,6 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 void GrmMonolithPluginEditor::paint(juce::Graphics& g)
 {
 	g.fillAll(juce::Colour(palette.obsidian));
-}
-
-void GrmMonolithPluginEditor::resized()
-{
-	auto bounds = getLocalBounds();
-	layoutBottomPanels(bounds);
-
-	juce::FlexBox columnsRow;
-	columnsRow.flexDirection = juce::FlexBox::Direction::row;
-	columnsRow.alignItems = juce::FlexBox::AlignItems::stretch;
-
-	for (auto& col : columns)
-	{
-		juce::FlexItem item(col->viewport);
-		item.flexGrow = 1.0f;
-		item.flexShrink = 1.0f;
-		item.flexBasis = 0.0f;
-		item.margin = juce::FlexItem::Margin(2.0f);
-		columnsRow.items.add(item);
-	}
-
-	columnsRow.performLayout(bounds);
-
-	for (auto& col : columns)
-	{
-		const int viewWidth = col->viewport.getWidth();
-		col->container.setSize(viewWidth, bounds.getHeight());
-		if (col->panel)
-			col->panel->setBounds(col->container.getLocalBounds());
-	}
 }
 
 void GrmMonolithPluginEditor::layoutBottomPanels(juce::Rectangle<int>& bounds)

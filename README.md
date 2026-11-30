@@ -2,11 +2,11 @@
 
 VST3 and Standalone modular physical modeling synthesizer built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
-Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, features a live 16-step poly-acoustic modular sequencer with per-track exciter selection, provides universal MIDI Learn across all parameters, arranges synthesis controls into a multi-column rack, includes an interactive 88-key piano keyboard, and runs the audio engine safely on a dedicated real-time thread.**
+Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, features independent per-module LFO modulators with real-time animated visual rings, a live 16-step poly-acoustic modular sequencer with per-track exciter selection, universal MIDI Learn across all parameters, a redesigned multi-card modular UI, an interactive 88-key piano keyboard, and runs the audio engine safely on a dedicated real-time thread.**
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot2.png)
+![GRM Monolith UI](docs/screenshot3.png)
 
 ## Video demo
 
@@ -27,8 +27,13 @@ Free software under the AGPL-3.0.
 ## Features
 
 * **4-Module Acoustic Assembly**: Couple up to four independent physical vibrating bodies (*Strings, Bars, Membranes, Thin Discs, Plates, Acoustic Tubes*) through an impedance transfer matrix.
+* **Independent Per-Module LFO Modulators**:
+  * **Stacked Modular Sub-Cards**: Each sound module (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) features its own dedicated LFO card stacked neatly beneath it.
+  * **Waveforms**: Sine, Triangle, Saw, Square, and organic Chaos noise.
+  * **Physical Targets**: Modulate structural properties in real time (*Tension, Loss, Shape Z, Pickup*).
+  * **Visual Feedback**: Glowing modulation rings track LFO motion around target parameter knobs using matching accent colors.
 * **Poly-Acoustic 16-Step Modular Sequencer**:
-  * **4 Independent Tracks (`MODULE 1` to `MODULE 4`)**: Arranged in an ergonomic 2×2 grid right above the keyboard.
+  * **4 Independent Tracks (`ALPHA` to `DELTA`)**: Arranged in an ergonomic 2×2 grid right above the keyboard.
   * **Per-Step Gate, Note & Velocity**:
     * **Interactive Gate**: Click to toggle step on/off.
     * **Pitch Dropdown Menu**: Click any note box to open an instant pop-up menu featuring direct 1-click access to the current octave's 12 chromatic notes, plus submenus spanning Octaves 1 to 6.
@@ -36,7 +41,7 @@ Free software under the AGPL-3.0.
   * **User-Selected Exciters per Track**: Choose between **Strike** (percussive hammer), **Pluck** (sharp plectrum release), or **Bow** (continuous non-linear friction stroke) independently for each track.
   * **Simultaneous Inter-Body Coupling**: Firing individual exciters on different modules does *not* disable coupling; vibrating bodies continue to exchange energy, creating complex sympathetic resonances and organic acoustic textures.
   * **Live Transport & Interactive BPM**:
-    * Seamless switching between **DAW Sync** (sample-accurate host PPQ alignment) and **Free BPM** (autonomous internal clock).
+    * Seamless switching between **DAW Sync** (sample-accurate host PPQ alignment) and **Free BPM** (autonomous internal clock, fully responding to host Play/Stop transport).
     * Smooth tempo editing via dedicated `[-]` / `[+]` stepping buttons, continuous vertical click-and-drag, or mouse wheel scrolling (20 to 300 BPM).
     * Musical **Randomize** (generates riffs locked to pentatonic/minor scales) and **Clear** controls per track and globally.
     * Real-time luminous playhead tracker.
@@ -48,7 +53,7 @@ Free software under the AGPL-3.0.
 * **Real-Time Parameter Tweaking**:
   * Continuous coefficient updates without resetting modal states (`keepState = true`), allowing knobs (*loss, tension, thickness, density, Young's modulus, geometry, shape_z*) to be swept live while sequences loop without clicks or voice drops.
 * **3D Shape Profiling (`shape_z`)**: Continuous morphological transformation—morph a flat plate into a dome, bowl, or bell (shallow spherical shell behavior), flare a cylindrical tube into a cone or horn, or curve a bar into an arch.
-* **Multi-Column Modular Rack UI**: Organizes synthesis controls into 6 dedicated columns (`EXCITER`, `MODULE 1` to `MODULE 4`, and `COUPLING & ROOM`).
+* **Multi-Card Modular Rack UI**: Organizes synthesis controls into distinct modular cards (`EXCITER`, `ALPHA`, `BETA`, `GAMMA`, `DELTA`, and `COUPLING & ROOM`) with uniform grid spacing and clean minimal rotary knobs.
 * **Full-Width 88-Key Piano**: Built-in responsive MIDI keyboard spanning A0 to C8, playable with mouse input or external MIDI controllers.
 * **Room & Space Acoustics (`RoomDSP.hpp`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage with fractional delay smoothing and soft-saturation feedback protection.
 
@@ -66,7 +71,7 @@ In sequencer mode, each module can receive its own independent excitation while 
           │                           │                           │                           │
           ▼                           ▼                           ▼                           ▼
    ┌──────────────┐            ┌──────────────┐            ┌──────────────┐            ┌──────────────┐
-   │   MODULE 1   │──Coupling─►│   MODULE 2   │──Coupling─►│   MODULE 3   │──Coupling─►│   MODULE 4   │
+   │    ALPHA     │──Coupling─►│     BETA     │──Coupling─►│    GAMMA     │──Coupling─►│    DELTA     │
    │ (e.g. String)│    1->2    │  (e.g. Bar)  │ 2->3 & 1->3│  (e.g. Disc) │    3->4    │ (e.g. Plate) │
    └──────┬───────┘            └──────┬───────┘            └──────┬───────┘            └──────┬───────┘
           │                           │                           │                           │
@@ -111,7 +116,7 @@ The engine uses a split-thread design combined with an atomic lock-free communic
    └──────────────────────────────────▲──────────────────────────────────┘
                                       │ atomic dirty flag
    ┌─── Message Thread (JUCE UI) ────────────────────────────────────────┐
-   │  • Multi-Column Rack Editor (Tool physics, Modules 1-4, Coupling)   │
+   │  • Multi-Card Modular Rack Editor (Tool physics, Alpha-Delta, Coupling)│
    │  • StepSequencerComponent: 2x2 grid, note dropdowns, velocity bars  │
    │  • MIDI Learn popup menu handler & visual CC feedback               │
    │  • Interactive 88-key piano keyboard                                │

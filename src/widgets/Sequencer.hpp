@@ -211,10 +211,10 @@ public:
 		auto rM3 = juce::Rectangle<float>(gridArea.getX() + colW + gap, gridArea.getY(), colW, rowH);
 		auto rM4 = juce::Rectangle<float>(gridArea.getX() + colW + gap, gridArea.getY() + rowH + gap, colW, rowH);
 
-		drawTrack(g, 0, "MODULE 1", juce::Colour(palette.terracotta), rM1);
-		drawTrack(g, 1, "MODULE 2", juce::Colour(palette.teal), rM2);
-		drawTrack(g, 2, "MODULE 3", juce::Colour(palette.emerald), rM3);
-		drawTrack(g, 3, "MODULE 4", juce::Colour(palette.mauve), rM4);
+		drawTrack(g, 0, "ALPHA", juce::Colour(palette.terracotta), rM1);
+		drawTrack(g, 1, "BETA", juce::Colour(palette.teal), rM2);
+		drawTrack(g, 2, "GAMMA", juce::Colour(palette.emerald), rM3);
+		drawTrack(g, 3, "DELTA", juce::Colour(palette.mauve), rM4);
 	}
 
 	void mouseDown(const juce::MouseEvent& e) override

@@ -18,7 +18,7 @@ public:
 		waveAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_wave", waveCombo);
 		addAndMakeVisible(waveCombo);
 		waveLabel.setText("LFO Wave", juce::dontSendNotification);
-		waveLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+		waveLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
 		waveLabel.setJustificationType(juce::Justification::centredLeft);
 		addAndMakeVisible(waveLabel);
 
@@ -30,7 +30,7 @@ public:
 		targetAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_target", targetCombo);
 		addAndMakeVisible(targetCombo);
 		targetLabel.setText("LFO Target", juce::dontSendNotification);
-		targetLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+		targetLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
 		targetLabel.setJustificationType(juce::Justification::centredLeft);
 		addAndMakeVisible(targetLabel);
 
@@ -39,7 +39,7 @@ public:
 		rateAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, prefix + "lfo_rate", rateSlider);
 		addAndMakeVisible(rateSlider);
 		rateLabel.setText("LFO Rate", juce::dontSendNotification);
-		rateLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+		rateLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
 		rateLabel.setJustificationType(juce::Justification::centred);
 		addAndMakeVisible(rateLabel);
 
@@ -48,42 +48,59 @@ public:
 		depthAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, prefix + "lfo_depth", depthSlider);
 		addAndMakeVisible(depthSlider);
 		depthLabel.setText("LFO Depth", juce::dontSendNotification);
-		depthLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+		depthLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
 		depthLabel.setJustificationType(juce::Justification::centred);
 		addAndMakeVisible(depthLabel);
 	}
 
 	void paint(juce::Graphics& g) override
 	{
-		g.setColour(juce::Colour(45, 45, 50));
-		g.drawLine(4.0f, 0.0f, (float)getWidth() - 4.0f, 0.0f, 1.0f);
+		auto bounds = getLocalBounds().toFloat();
+		ui::Palette palette;
+
+		g.setColour(juce::Colour(palette.charcoalDark));
+		g.fillRoundedRectangle(bounds, 4.0f);
+
+		g.setColour(juce::Colour(palette.darkGrey).withAlpha(0.8f));
+		g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
+
+		auto headerArea = bounds.removeFromTop(18.0f);
+		g.setColour(juce::Colour(palette.charcoal));
+		g.fillRoundedRectangle(headerArea.reduced(1.0f), 3.0f);
+
+		g.setColour(juce::Colour(palette.warmWhite).withAlpha(0.85f));
+		g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+		g.drawText("LFO MODULATOR", headerArea, juce::Justification::centred);
 	}
 
 	void resized() override
 	{
-		auto bounds = getLocalBounds().reduced(6, 4);
+		auto bounds = getLocalBounds().reduced(5, 3);
+		bounds.removeFromTop(18.0f);
+		bounds.removeFromTop(2.0f);
+
 		float halfW = (bounds.getWidth() - 4.0f) * 0.5f;
 
 		auto colA = bounds.removeFromLeft(halfW);
 		bounds.removeFromLeft(4.0f);
 
-		auto waveArea = colA.removeFromTop(36.0f);
-		waveLabel.setBounds(waveArea.removeFromTop(14.0f));
+		auto waveArea = colA.removeFromTop(31.0f);
+		waveLabel.setBounds(waveArea.removeFromTop(12.0f));
 		waveCombo.setBounds(waveArea);
 
-		colA.removeFromTop(4.0f);
-		auto targetArea = colA.removeFromTop(36.0f);
-		targetLabel.setBounds(targetArea.removeFromTop(14.0f));
+		colA.removeFromTop(2.0f);
+		auto targetArea = colA.removeFromTop(31.0f);
+		targetLabel.setBounds(targetArea.removeFromTop(12.0f));
 		targetCombo.setBounds(targetArea);
 
 		auto colB = bounds;
-		auto rateArea = colB.removeFromTop(54.0f);
-		rateLabel.setBounds(rateArea.removeFromTop(14.0f));
+		auto rateArea = colB.removeFromTop(44.0f);
+		rateLabel.setBounds(rateArea.removeFromTop(12.0f));
 		rateSlider.setBounds(rateArea);
 
-		colB.removeFromTop(4.0f);
-		auto depthArea = colB.removeFromTop(54.0f);
-		depthLabel.setBounds(depthArea.removeFromTop(14.0f));
+		colB.removeFromTop(2.0f);
+		auto depthArea = colB.removeFromTop(44.0f);
+		depthLabel.setBounds(depthArea.removeFromTop(12.0f));
 		depthSlider.setBounds(depthArea);
 	}
 

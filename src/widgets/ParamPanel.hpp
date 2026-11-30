@@ -3,13 +3,11 @@
 #pragma once
 #include <JuceHeader.h>
 #include "../models/ui.hpp"
-#include "LfoComponent.hpp"
 
 class ParamPanel : public juce::Component
 {
 public:
-	ParamPanel(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, const juce::String& title, juce::Colour accentColour, bool includeLfo = false)
-		: lfoComp(includeLfo ? std::make_unique<LfoComponent>(apvts, prefix) : nullptr)
+	ParamPanel(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, const juce::String& title, juce::Colour accentColour)
 	{
 		moduleTitle = title;
 		headerColour = accentColour;
@@ -63,8 +61,15 @@ public:
 			}
 		}
 
-		if (lfoComp)
-			addAndMakeVisible(*lfoComp);
+		auto it = std::find_if(controls.begin(), controls.end(), [](const auto& c) {
+			return c->paramId.endsWith("_geom");
+			});
+		if (it != controls.end())
+		{
+			auto geomCtrl = std::move(*it);
+			controls.erase(it);
+			controls.push_back(std::move(geomCtrl));
+		}
 	}
 
 	void paint(juce::Graphics& g) override
@@ -89,16 +94,8 @@ public:
 
 	void resized() override
 	{
-		auto bounds = getLocalBounds().reduced(6);
+		auto bounds = getLocalBounds().reduced(6, 6);
 		bounds.removeFromTop(30.0f);
-
-		if (lfoComp)
-		{
-			int lfoHeight = 112;
-			auto lfoArea = bounds.removeFromBottom(lfoHeight);
-			lfoComp->setBounds(lfoArea);
-			bounds.removeFromBottom(4.0f);
-		}
 
 		int y = bounds.getY();
 		int x = bounds.getX();
@@ -107,39 +104,105 @@ public:
 		for (size_t i = 0; i < controls.size(); ++i)
 		{
 			auto& ctrl = controls[i];
-			if (dynamic_cast<juce::ComboBox*>(ctrl->control.get()) != nullptr)
+			bool isCombo = (dynamic_cast<juce::ComboBox*>(ctrl->control.get()) != nullptr);
+			bool isSlider = (dynamic_cast<juce::Slider*>(ctrl->control.get()) != nullptr);
+
+			if (isCombo)
 			{
-				ctrl->label->setBounds(x, y, w, 14);
-				y += 15;
-				ctrl->control->setBounds(x, y, w, 22);
-				y += 26;
+				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox*>(controls[i + 1]->control.get()) != nullptr)
+				{
+					float halfW = (w - 4.0f) * 0.5f;
+
+					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
+					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 22);
+
+					auto& ctrlR = controls[i + 1];
+					int xR = static_cast<int>(x + halfW + 4.0f);
+					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
+					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 22);
+
+					y += 40;
+					i++;
+				}
+				else
+				{
+					ctrl->label->setBounds(x, y, w, 13);
+					y += 14;
+					ctrl->control->setBounds(x, y, w, 22);
+					y += 24;
+				}
 			}
-			else
+			else if (isSlider)
 			{
 				if (i + 1 < controls.size() && dynamic_cast<juce::Slider*>(controls[i + 1]->control.get()) != nullptr)
 				{
 					float halfW = (w - 4.0f) * 0.5f;
 
-					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 14);
-					ctrl->control->setBounds(x, y + 15, static_cast<int>(halfW), 42);
+					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
+					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 36);
 
 					auto& ctrlR = controls[i + 1];
 					int xR = static_cast<int>(x + halfW + 4.0f);
-					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 14);
-					ctrlR->control->setBounds(xR, y + 15, static_cast<int>(halfW), 42);
+					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
+					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 36);
 
-					y += 58;
+					y += 52;
 					i++;
 				}
 				else
 				{
-					ctrl->label->setBounds(x, y, w, 14);
-					y += 15;
-					ctrl->control->setBounds(x, y, w, 42);
-					y += 46;
+					ctrl->label->setBounds(x, y, w, 13);
+					y += 14;
+					ctrl->control->setBounds(x, y, w, 36);
+					y += 42;
 				}
 			}
+			else
+			{
+				ctrl->label->setBounds(x, y, w, 13);
+				y += 14;
+				ctrl->control->setBounds(x, y, w, 24);
+				y += 26;
+			}
 		}
+	}
+
+	int getRequiredHeight() const
+	{
+		int h = 32 + 10;
+		for (size_t i = 0; i < controls.size(); ++i)
+		{
+			auto& ctrl = controls[i];
+			if (dynamic_cast<juce::ComboBox*>(ctrl->control.get()) != nullptr)
+			{
+				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox*>(controls[i + 1]->control.get()) != nullptr)
+				{
+					h += 36 + 3;
+					i++;
+				}
+				else
+				{
+					h += 36 + 3;
+				}
+			}
+			else if (dynamic_cast<juce::Slider*>(ctrl->control.get()) != nullptr)
+			{
+				if (i + 1 < controls.size() && dynamic_cast<juce::Slider*>(controls[i + 1]->control.get()) != nullptr)
+				{
+					h += 50 + 3;
+					i++;
+				}
+				else
+				{
+					h += 50 + 3;
+				}
+			}
+			else
+			{
+				h += 38 + 3;
+			}
+		}
+		return h;
 	}
 
 	struct ParamControl
@@ -157,7 +220,6 @@ public:
 
 private:
 	std::vector<std::unique_ptr<ParamControl>> controls;
-	std::unique_ptr<LfoComponent> lfoComp;
 	juce::String moduleTitle;
 	juce::Colour headerColour;
 };

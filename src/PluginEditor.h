@@ -7,6 +7,9 @@
 #include "style/Theme.hpp"
 #include "widgets/Sequencer.hpp"
 #include "widgets/ParamPanel.hpp"
+#include "widgets/LfoComponent.hpp"
+#include "widgets/SvgPanel.hpp"
+#include "widgets/LogoPanel.hpp"
 
 class GrmMonolithAudioProcessor;
 
@@ -43,9 +46,11 @@ private:
 	struct Column
 	{
 		juce::String title;
-		juce::Viewport viewport;
 		juce::Component container;
-		std::unique_ptr<ParamPanel> panel;
+		std::unique_ptr<ParamPanel> mainPanel;
+		std::unique_ptr<LfoComponent> lfoPanel;
+		std::unique_ptr<SvgPanel> svgPanel;
+		std::unique_ptr<juce::Component> bottomPanel;
 	};
 
 	enum class BlockKind
