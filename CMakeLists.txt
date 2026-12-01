@@ -84,6 +84,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ParameterRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BarTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/DiscTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/MembraneTopology.cpp
@@ -95,8 +96,8 @@ set(GRM_CORE_SOURCES
 
 target_sources(GrmMonolith PRIVATE
     ${GRM_CORE_SOURCES}
+    src/core/ApvtsParameterSource.cpp
     src/core/MidiLearnManager.cpp
-    src/core/SolverThread.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/widgets/IconButton.cpp

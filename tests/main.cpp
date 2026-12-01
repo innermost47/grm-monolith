@@ -1,19 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include <cstdio>
 #include <cstring>
-#include "GoldenRenderTest.h"
-#include "support/ScenarioCatalog.h"
+#include <memory>
+#include "TestRunner.h"
+#include "cases/GoldenRenderTest.h"
+#include "cases/PanLfoTest.h"
+#include "cases/RealtimeAllocationTest.h"
+#include "cases/RoomColorationTest.h"
+#include "cases/RoomStereoBalanceTest.h"
+#include "cases/SolverRobustnessTest.h"
+#include "cases/SolverThreadTest.h"
+#include "cases/TripleBufferStressTest.h"
 
 int main(int argc, char **argv)
 {
+	using namespace grmtest;
+
 	const bool record = argc > 1 && std::strcmp(argv[1], "--record") == 0;
 
-	grmtest::GoldenRenderTest goldenTest(
-		grmtest::GoldenStore(GRM_GOLDEN_DIR),
-		record ? grmtest::GoldenRenderTest::Mode::Record : grmtest::GoldenRenderTest::Mode::Compare);
+	TestRunner runner;
+	runner.add(std::make_unique<GoldenRenderTest>(
+		GoldenStore(GRM_GOLDEN_DIR), record ? GoldenRenderTest::Mode::Record : GoldenRenderTest::Mode::Compare));
 
-	const bool passed = goldenTest.run(grmtest::ScenarioCatalog::build());
-	std::printf("\n%s\n", passed ? "ALL TESTS PASSED" : "TESTS FAILED");
-	return passed ? 0 : 1;
+	if (!record)
+	{
+		runner.add(std::make_unique<TripleBufferStressTest>());
+		runner.add(std::make_unique<SolverRobustnessTest>());
+		runner.add(std::make_unique<SolverThreadTest>());
+		runner.add(std::make_unique<RealtimeAllocationTest>());
+		runner.add(std::make_unique<PanLfoTest>());
+		runner.add(std::make_unique<RoomStereoBalanceTest>());
+		runner.add(std::make_unique<RoomColorationTest>());
+	}
+
+	return runner.runAll() ? 0 : 1;
 }

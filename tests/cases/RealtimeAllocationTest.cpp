@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/RealtimeAllocationTest.h"
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <juce_audio_basics/juce_audio_basics.h>
+#include "core/Engine.h"
+#include "core/NetworkSolver.h"
+#include "core/ParameterRegistry.h"
+#include "core/TripleBuffer.hpp"
+#include "models/ExciterType.hpp"
+#include "support/AllocationTracker.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	namespace
+	{
+		constexpr int LFO_TARGET_COUNT = 11;
+		constexpr int LFO_WAVE_COUNT = 5;
+		constexpr int BLOCKS_PER_PHASE = 64;
+
+		// All four modules on, every module LFO active with a different target and wave.
+		instrument::Settings modulatedRack(int targetOffset)
+		{
+			auto s = instrument::ParameterRegistry::defaults();
+			for (int m = 1; m <= instrument::NUM_MODULES; ++m)
+			{
+				const std::string p = "m" + std::to_string(m) + "_";
+				const int target = 1 + (m - 1 + targetOffset) % LFO_TARGET_COUNT;
+				s.values[p + "geom"] = static_cast<float>(m);
+				s.values[p + "out_mix"] = 0.5f;
+				s.values[p + "lfo_target"] = static_cast<float>(target);
+				s.values[p + "lfo_wave"] = static_cast<float>(target % LFO_WAVE_COUNT);
+				s.values[p + "lfo_rate"] = 7.0f;
+				s.values[p + "lfo_depth"] = 0.8f;
+			}
+			s.values["coup_2_3"] = 0.3f;
+			s.values["coup_3_4"] = 0.3f;
+			return s;
+		}
+	}
+
+	bool RealtimeAllocationTest::run()
+	{
+		// Everything below this line until begin() is setup that legitimately allocates.
+		auto engine = std::make_unique<instrument::Engine>();
+		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+
+		auto exchange = std::make_unique<instrument::TripleBuffer<instrument::Model>>();
+		instrument::Model initial;
+		instrument::NetworkSolver::solve(modulatedRack(0), DEFAULT_SAMPLE_RATE, initial);
+		engine->updateModel(initial);
+
+		juce::AudioBuffer<float> buffer(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
+		std::size_t total = 0;
+		bool ok = true;
+
+		auto renderBlocks = [&](int count)
+		{
+			for (int b = 0; b < count; ++b)
+			{
+				buffer.clear();
+				engine->render(buffer);
+			}
+		};
+
+		auto check = [&](const char *phase, std::size_t count)
+		{
+			std::printf("[%s] %-48s %zu allocation(s)\n", count == 0 ? "PASS" : "FAIL", phase, count);
+			total += count;
+			ok &= count == 0;
+		};
+
+		AllocationTracker::begin();
+		for (int n = 0; n < instrument::MAX_VOICES + 2; ++n)
+			engine->noteOn(48 + n * 3, 0.9f);
+		renderBlocks(BLOCKS_PER_PHASE);
+		check("notes (with voice stealing) + modulated render", AllocationTracker::end());
+
+		AllocationTracker::begin();
+		for (int e = 0; e < instrument::EXCITER_TYPE_COUNT; ++e)
+		{
+			for (int m = 0; m < instrument::NUM_MODULES; ++m)
+				engine->triggerSequencerModule(m, e, 60 + e, 0.8f);
+			renderBlocks(BLOCKS_PER_PHASE / 4);
+		}
+		check("sequencer triggers of every exciter + render", AllocationTracker::end());
+
+		for (int offset = 1; offset < LFO_TARGET_COUNT; offset += 3)
+		{
+			instrument::NetworkSolver::solve(modulatedRack(offset), DEFAULT_SAMPLE_RATE, exchange->writeSlot());
+			exchange->publish();
+
+			AllocationTracker::begin();
+			if (const auto *model = exchange->consume())
+				engine->updateModel(*model);
+			renderBlocks(BLOCKS_PER_PHASE / 2);
+			const std::size_t count = AllocationTracker::end();
+			check(("model exchange + update, LFO target offset " + std::to_string(offset)).c_str(), count);
+		}
+
+		AllocationTracker::begin();
+		for (int n = 0; n < instrument::MAX_VOICES + 2; ++n)
+			engine->noteOff(48 + n * 3);
+		renderBlocks(BLOCKS_PER_PHASE);
+		check("note offs + release render", AllocationTracker::end());
+
+		std::printf("total allocations on the audio path: %zu\n", total);
+		return ok;
+	}
+}

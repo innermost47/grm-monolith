@@ -2,15 +2,16 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
+#include "TestCase.h"
 #include "models/RenderScenario.hpp"
 #include "support/GoldenStore.h"
 #include "support/OfflineRenderer.h"
 
 namespace grmtest
 {
-	// Non-regression test: renders every scenario and compares it to the recorded reference,
+	// Non-regression test: renders every catalog scenario and compares it to the recorded reference,
 	// or records the references when running in Record mode.
-	class GoldenRenderTest
+	class GoldenRenderTest final : public TestCase
 	{
 	public:
 		enum class Mode
@@ -21,7 +22,8 @@ namespace grmtest
 
 		GoldenRenderTest(GoldenStore store, Mode mode);
 
-		bool run(const std::vector<RenderScenario> &scenarios) const;
+		const char *name() const override { return "GoldenRender"; }
+		bool run() override;
 
 	private:
 		bool compare(const RenderScenario &scenario, const std::vector<float> &rendered) const;

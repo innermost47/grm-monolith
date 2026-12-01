@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "GoldenRenderTest.h"
+#include "cases/GoldenRenderTest.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "support/ScenarioCatalog.h"
 
 namespace grmtest
 {
 	GoldenRenderTest::GoldenRenderTest(GoldenStore s, Mode m) : store(std::move(s)), mode(m) {}
 
-	bool GoldenRenderTest::run(const std::vector<RenderScenario> &scenarios) const
+	bool GoldenRenderTest::run()
 	{
 		bool allPassed = true;
-		for (const auto &scenario : scenarios)
+		for (const auto &scenario : ScenarioCatalog::build())
 		{
 			const auto rendered = renderer.render(scenario);
 			if (mode == Mode::Record)

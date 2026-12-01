@@ -3,12 +3,14 @@
 #include "core/NetworkSolver.h"
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
 #include "grm.hpp"
 #include "core/CoreConstants.hpp"
+#include "core/ParameterRegistry.h"
 
 namespace instrument
 {
@@ -66,8 +68,57 @@ namespace instrument
 		}
 	}
 
-	void NetworkSolver::solve(const Settings &s, double sampleRate, Model &outModel)
+	bool NetworkSolver::solve(const Settings &s, double sampleRate, Model &outModel) noexcept
 	{
+		try
+		{
+			Settings sanitized;
+			if (!(sampleRate > 0.0) || !std::isfinite(sampleRate) || !ParameterRegistry::sanitize(s, sanitized))
+				return false;
+
+			Model result;
+			solveInto(sanitized, sampleRate, result);
+			if (!hasOnlyFiniteValues(result))
+				return false;
+			outModel = result;
+			return true;
+		}
+		catch (...)
+		{
+			return false;
+		}
+	}
+
+	bool NetworkSolver::hasOnlyFiniteValues(const Model &model)
+	{
+		auto finite = [](std::initializer_list<double> values)
+		{
+			for (double v : values)
+			{
+				if (!std::isfinite(v))
+					return false;
+			}
+			return true;
+		};
+
+		for (const auto &m : model.modules)
+		{
+			if (!finite({m.body_size, m.pitchOffset, m.shape_z, m.shape_x, m.shape_y, m.thickness, m.density, m.young,
+						 m.loss, m.tension, m.pos, m.pickup, m.outMix, m.pan, m.autoGain,
+						 m.strike_f, m.pluck_f, m.bow_f, m.blow_f, m.break_f, m.lfo.rate, m.lfo.depth}))
+				return false;
+		}
+
+		const auto &c = model.coupling;
+		const auto &r = model.room;
+		return finite({c.c12, c.c23, c.c34, c.c13,
+					   r.g[0], r.g[1], r.g[2], r.g[3], r.direct_gain, r.wet, r.air_a,
+					   model.masterLevel, model.masterAutoGain, model.solvedSampleRate});
+	}
+
+	void NetworkSolver::solveInto(const Settings &s, double sampleRate, Model &outModel)
+	{
+		outModel.solvedSampleRate = sampleRate;
 		readModuleParameters(s, outModel);
 
 		// The relations below are rewritten with sourced physics in CORE-3.

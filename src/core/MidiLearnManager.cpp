@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/MidiLearnManager.h"
+#include <algorithm>
 #include "core/ParameterRegistry.h"
 
 namespace instrument
@@ -10,10 +11,16 @@ namespace instrument
 		constexpr float MIDI_CC_MAX_VALUE = 127.0f;
 	}
 
-	MidiLearnManager::MidiLearnManager()
+	MidiLearnManager::MidiLearnManager(juce::AudioProcessorValueTreeState &apvts)
 	{
 		for (auto &cc : paramToCC)
 			cc.store(-1);
+
+		const auto &defs = ParameterRegistry::definitions();
+		jassert(defs.size() <= static_cast<size_t>(MAX_PARAMS));
+		parameterCount = static_cast<int>(std::min(defs.size(), static_cast<size_t>(MAX_PARAMS)));
+		for (int i = 0; i < parameterCount; ++i)
+			parameters[i] = apvts.getParameter(defs[i].id);
 	}
 
 	int MidiLearnManager::getMappedCC(int paramIndex) const
@@ -39,7 +46,7 @@ namespace instrument
 		learningParamIndex.store(-1);
 	}
 
-	void MidiLearnManager::processMidiMessage(const juce::MidiMessage &msg, juce::AudioProcessorValueTreeState &apvts)
+	void MidiLearnManager::processMidiMessage(const juce::MidiMessage &msg)
 	{
 		if (!msg.isController())
 			return;
@@ -60,14 +67,10 @@ namespace instrument
 			learningParamIndex.store(-1);
 		}
 
-		const auto &defs = ParameterRegistry::definitions();
-		for (size_t i = 0; i < defs.size() && i < MAX_PARAMS; ++i)
+		for (int i = 0; i < parameterCount; ++i)
 		{
-			if (paramToCC[i].load() == cc)
-			{
-				if (auto *param = apvts.getParameter(defs[i].id))
-					param->setValueNotifyingHost(normVal);
-			}
+			if (paramToCC[i].load() == cc && parameters[i] != nullptr)
+				parameters[i]->setValueNotifyingHost(normVal);
 		}
 	}
 

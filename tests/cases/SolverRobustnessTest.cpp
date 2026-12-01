@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/SolverRobustnessTest.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <memory>
+#include <vector>
+#include <juce_audio_basics/juce_audio_basics.h>
+#include "core/Engine.h"
+#include "core/NetworkSolver.h"
+#include "core/ParameterRegistry.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	namespace
+	{
+		constexpr int RENDER_BLOCKS = 8;
+		constexpr double SENTINEL_LEVEL = 12345.0;
+
+		bool rendersFinite(const instrument::Model &model)
+		{
+			auto engine = std::make_unique<instrument::Engine>();
+			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+			if (!engine->updateModel(model))
+				return false;
+
+			engine->noteOn(60, 1.0f);
+			for (int m = 0; m < instrument::NUM_MODULES; ++m)
+				engine->triggerSequencerModule(m, m % 5, 60, 1.0f);
+
+			juce::AudioBuffer<float> buffer(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
+			for (int b = 0; b < RENDER_BLOCKS; ++b)
+			{
+				buffer.clear();
+				engine->render(buffer);
+				for (int ch = 0; ch < RENDER_CHANNELS; ++ch)
+				{
+					const float *data = buffer.getReadPointer(ch);
+					for (int i = 0; i < RENDER_BLOCK_SIZE; ++i)
+					{
+						if (!std::isfinite(data[i]))
+							return false;
+					}
+				}
+			}
+			return true;
+		}
+	}
+
+	bool SolverRobustnessTest::run()
+	{
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+
+		int accepted = 0;
+		int rejected = 0;
+		int failures = 0;
+
+		for (const auto &def : instrument::ParameterRegistry::definitions())
+		{
+			const std::vector<float> probes = {def.min, def.max, 0.0f, -1.0f, 1.0e30f, nan, inf, -inf};
+			for (float probe : probes)
+			{
+				auto settings = instrument::ParameterRegistry::defaults();
+				// Turn every module on so the probe always reaches the relational network.
+				for (int m = 1; m <= instrument::NUM_MODULES; ++m)
+					settings.values["m" + std::to_string(m) + "_geom"] = static_cast<float>(m);
+				settings.values[def.id] = probe;
+
+				instrument::Model model;
+				model.masterLevel = SENTINEL_LEVEL;
+
+				if (instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, model))
+				{
+					++accepted;
+					if (!rendersFinite(model))
+					{
+						++failures;
+						std::printf("[FAIL] %s = %g accepted but renders non-finite audio\n", def.id.c_str(), probe);
+					}
+				}
+				else
+				{
+					++rejected;
+					if (model.masterLevel != SENTINEL_LEVEL)
+					{
+						++failures;
+						std::printf("[FAIL] %s = %g rejected but the output model was modified\n", def.id.c_str(), probe);
+					}
+				}
+			}
+		}
+
+		std::printf("%d probes accepted, %d rejected, %d failures\n", accepted, rejected, failures);
+		return failures == 0;
+	}
+}

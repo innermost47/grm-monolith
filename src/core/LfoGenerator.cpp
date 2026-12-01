@@ -2,50 +2,65 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/LfoGenerator.h"
 #include <cmath>
-#include <random>
 #include "core/CoreConstants.hpp"
 
 namespace instrument
 {
+	namespace
+	{
+		enum LfoWave
+		{
+			WaveSine = 0,
+			WaveTriangle,
+			WaveSaw,
+			WaveSquare,
+			WaveChaos
+		};
+	}
+
+	void LfoGenerator::seed(unsigned value)
+	{
+		rng.seed(value);
+	}
+
 	void LfoGenerator::reset()
 	{
 		phase = 0.0;
-		chaosVal = 0.0;
+		chaosVal = chaosDist(rng);
 	}
 
-	double LfoGenerator::tick(const LfoParams &p, double dt)
+	bool LfoGenerator::isActive(const LfoParams &p)
 	{
-		if (p.target == 0 || p.depth <= LFO_MIN_DEPTH)
-			return 0.0;
+		return p.target != 0 && p.depth > LFO_MIN_DEPTH;
+	}
 
-		phase += p.rate * dt;
-		if (phase >= 1.0)
-			phase -= 1.0;
+	double LfoGenerator::advance(const LfoParams &p, double elapsedSeconds)
+	{
+		phase += p.rate * elapsedSeconds;
+		const bool wrapped = phase >= 1.0;
+		if (wrapped)
+			phase -= std::floor(phase);
 
 		double val = 0.0;
 		switch (p.wave)
 		{
-		case 0:
+		case WaveSine:
 			val = std::sin(phase * 2.0 * PI);
 			break;
-		case 1:
+		case WaveTriangle:
 			val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
 			break;
-		case 2:
+		case WaveSaw:
 			val = 2.0 * (phase - 0.5);
 			break;
-		case 3:
+		case WaveSquare:
 			val = (phase < 0.5) ? 1.0 : -1.0;
 			break;
-		case 4:
-		{
-			static std::mt19937 rng(LFO_CHAOS_SEED);
-			static std::uniform_real_distribution<double> dist(-1.0, 1.0);
-			if (phase < p.rate * dt)
-				chaosVal = dist(rng);
+		case WaveChaos:
+			if (wrapped)
+				chaosVal = chaosDist(rng);
 			val = chaosVal;
 			break;
-		}
 		default:
 			break;
 		}

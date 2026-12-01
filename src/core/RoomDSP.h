@@ -30,6 +30,5 @@ namespace instrument
 		double smoothed_ddelay = ROOM_DEFAULT_DIRECT_DELAY;
 		double air_lp_l = 0.0;
 		double air_lp_r = 0.0;
-		double dc_in_x = 0.0, dc_in_y = 0.0;
 	};
 }

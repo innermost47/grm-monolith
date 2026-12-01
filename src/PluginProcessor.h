@@ -2,10 +2,11 @@
 // Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include "core/ApvtsParameterSource.h"
 #include "core/Engine.h"
-#include "core/Mailbox.hpp"
 #include "core/MidiLearnManager.h"
 #include "core/SolverThread.h"
+#include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
 #include "models/SequencerData.h"
 
@@ -40,7 +41,6 @@ public:
 	void setStateInformation(const void* data, int sizeInBytes) override;
 
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
-	juce::MidiKeyboardState& getKeyboardState() { return keyboardState; }
 
 	float getModulePeakL(int i) const { return engine.getModulePeakL(i); }
 	float getModulePeakR(int i) const { return engine.getModulePeakR(i); }
@@ -49,10 +49,10 @@ public:
 
 private:
 	juce::AudioProcessorValueTreeState apvts;
-	instrument::Mailbox<instrument::Model> mailbox;
+	instrument::ApvtsParameterSource parameterSource;
+	instrument::TripleBuffer<instrument::Model> modelExchange;
 	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;
-	juce::MidiKeyboardState keyboardState;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
 	double sequencerSampleCounter = 0.0;

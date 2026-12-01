@@ -24,8 +24,6 @@ namespace instrument
 		smoothed_ddelay = ROOM_DEFAULT_DIRECT_DELAY;
 		air_lp_l = 0.0;
 		air_lp_r = 0.0;
-		dc_in_x = 0.0;
-		dc_in_y = 0.0;
 	}
 
 	void RoomDSP::process(double in_l, double in_r, double &l, double &r)
@@ -36,11 +34,6 @@ namespace instrument
 			r = in_r;
 			return;
 		}
-
-		double in_m = 0.5 * (in_l + in_r);
-		double in_clean = in_m - dc_in_x + ROOM_INPUT_DC_POLE * dc_in_y;
-		dc_in_x = in_m;
-		dc_in_y = in_clean;
 
 		smoothed_ddelay += ROOM_DIRECT_DELAY_SMOOTHING * (cfg.ddelay - smoothed_ddelay);
 		double ddel = std::clamp(smoothed_ddelay, 1.0, (double)(ROOM_MAX_DELAY - 2));
@@ -96,14 +89,16 @@ namespace instrument
 			0.5 * (o[0] + o[1] - o[2] - o[3]),
 			0.5 * (o[0] - o[1] - o[2] + o[3])};
 
-		static const double B_IN[ROOM_LINES] = {1.0, -1.0, 1.0, -1.0};
-
+		double wetL = 0.0, wetR = 0.0;
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
+			wetL += ROOM_LEFT_TAPS[i] * o[i];
+			wetR += ROOM_RIGHT_TAPS[i] * o[i];
+
 			double targetG = std::min(cfg.g[i], ROOM_MAX_FEEDBACK);
 			smoothed_g[i] += ROOM_FEEDBACK_SMOOTHING * (targetG - smoothed_g[i]);
 
-			double nextSample = smoothed_g[i] * y[i] + B_IN[i] * air_lp_m;
+			double nextSample = smoothed_g[i] * y[i] + ROOM_INPUT_GAINS[i] * air_lp_m;
 			line[i][pos[i]] = std::clamp(nextSample, -ROOM_LINE_LIMIT, ROOM_LINE_LIMIT);
 			pos[i] = (pos[i] + 1) % ROOM_MAX_DELAY;
 		}
@@ -111,7 +106,7 @@ namespace instrument
 		double dry_l = cfg.direct_gain * air_lp_l;
 		double dry_r = cfg.direct_gain * air_lp_r;
 		double safeWet = std::min(cfg.wet, ROOM_MAX_WET);
-		l = dry_l + safeWet * (o[0] + o[2]);
-		r = dry_r + safeWet * (o[1] + o[3]);
+		l = dry_l + safeWet * wetL;
+		r = dry_r + safeWet * wetR;
 	}
 }

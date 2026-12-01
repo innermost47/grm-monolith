@@ -3,7 +3,6 @@
 #include "core/Engine.h"
 #include <algorithm>
 #include <cmath>
-#include "core/PanLaw.h"
 
 namespace instrument
 {
@@ -14,8 +13,11 @@ namespace instrument
 		smoothGain = 1.0;
 	}
 
-	void Engine::updateModel(const Model &m)
+	bool Engine::updateModel(const Model &m)
 	{
+		if (m.solvedSampleRate != sampleRate)
+			return false;
+
 		model = m;
 		room.applyConfig(m.room);
 
@@ -24,6 +26,7 @@ namespace instrument
 			if (v.isActive())
 				v.updateLiveParams(m, sampleRate);
 		}
+		return true;
 	}
 
 	void Engine::triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity)
@@ -84,15 +87,6 @@ namespace instrument
 		const double release = 1.0 - std::exp(-1.0 / (LIMITER_RELEASE_SECONDS * sampleRate));
 		const double softClipNorm = std::tanh(SOFT_CLIP_DRIVE);
 
-		float meterGainL[NUM_MODULES], meterGainR[NUM_MODULES];
-		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			double gainL, gainR;
-			PanLaw::gains(model.modules[m].pan, gainL, gainR);
-			meterGainL[m] = static_cast<float>(gainL);
-			meterGainR[m] = static_cast<float>(gainR);
-		}
-
 		float maxModL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		float maxModR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		float maxL = 0.0f, maxR = 0.0f;
@@ -112,9 +106,8 @@ namespace instrument
 
 				for (int m = 0; m < NUM_MODULES; ++m)
 				{
-					float sig = static_cast<float>(std::abs(v.getModuleOutput(m)));
-					maxModL[m] = std::max(maxModL[m], sig * meterGainL[m]);
-					maxModR[m] = std::max(maxModR[m], sig * meterGainR[m]);
+					maxModL[m] = std::max(maxModL[m], static_cast<float>(std::abs(v.getModuleOutputLeft(m))));
+					maxModR[m] = std::max(maxModR[m], static_cast<float>(std::abs(v.getModuleOutputRight(m))));
 				}
 			}
 

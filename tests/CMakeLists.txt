@@ -8,7 +8,17 @@ juce_add_console_app(GrmMonolithTests
 target_sources(GrmMonolithTests PRIVATE
     ${GRM_CORE_SOURCES}
     main.cpp
-    GoldenRenderTest.cpp
+    TestRunner.cpp
+    cases/GoldenRenderTest.cpp
+    cases/PanLfoTest.cpp
+    cases/RealtimeAllocationTest.cpp
+    cases/RoomColorationTest.cpp
+    cases/RoomStereoBalanceTest.cpp
+    cases/SolverRobustnessTest.cpp
+    cases/SolverThreadTest.cpp
+    cases/TripleBufferStressTest.cpp
+    support/AllocationTracker.cpp
+    support/FakeParameterSource.cpp
     support/GoldenStore.cpp
     support/OfflineRenderer.cpp
     support/ScenarioCatalog.cpp

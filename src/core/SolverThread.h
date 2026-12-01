@@ -3,29 +3,33 @@
 #pragma once
 #include <atomic>
 #include <thread>
-#include <juce_audio_processors/juce_audio_processors.h>
-#include "core/Mailbox.hpp"
+#include "core/ParameterSource.h"
+#include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
 
 namespace instrument
 {
-	// Background worker: watches the parameter tree, solves the GRM network on change
-	// and posts the resulting model to the audio thread.
+	// Background worker: polls the parameters, solves the GRM network when they or the sample rate
+	// change, and publishes the resulting model to the audio thread through a triple buffer.
+	// A failed solve publishes nothing, so the audio thread keeps the last valid model.
 	class SolverThread
 	{
 	public:
-		SolverThread(juce::AudioProcessorValueTreeState &apvts, Mailbox<Model> &box);
+		SolverThread(const ParameterSource &source, TripleBuffer<Model> &output);
 		~SolverThread();
+
+		SolverThread(const SolverThread &) = delete;
+		SolverThread &operator=(const SolverThread &) = delete;
 
 		void setSampleRate(double sr) { sampleRate.store(sr); }
 
 	private:
 		void run();
 
-		juce::AudioProcessorValueTreeState &tree;
-		Mailbox<Model> &mailbox;
+		const ParameterSource &source;
+		TripleBuffer<Model> &output;
 		std::atomic<bool> shouldStop{false};
-		std::atomic<double> sampleRate{44100.0};
+		std::atomic<double> sampleRate{0.0};
 		std::thread worker;
 	};
 }

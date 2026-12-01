@@ -4,7 +4,6 @@
 #include "PluginEditor.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
-#include "models/Settings.hpp"
 
 juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::createLayout()
 {
@@ -38,7 +37,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 				def.name,
 				juce::NormalisableRange<float>(def.min, def.max),
 				def.defaultValue,
-				def.unit));
+				juce::AudioParameterFloatAttributes().withLabel(def.unit)));
 		}
 	}
 	return { params.begin(), params.end() };
@@ -46,9 +45,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 
 GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
 	: AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-	apvts(*this, nullptr, "PARAMS", createLayout())
+	apvts(*this, nullptr, "PARAMS", createLayout()),
+	parameterSource(apvts),
+	midiLearn(apvts)
 {
-	solver = std::make_unique<instrument::SolverThread>(apvts, mailbox);
+	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange);
 }
 
 GrmMonolithAudioProcessor::~GrmMonolithAudioProcessor()
@@ -61,13 +62,9 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	solver->setSampleRate(sampleRate);
 	engine.prepare(sampleRate, samplesPerBlock);
 
-	instrument::Settings initialSettings;
-	for (const auto& def : instrument::ParameterRegistry::definitions())
-		initialSettings.values[def.id] = *apvts.getRawParameterValue(def.id);
-
 	instrument::Model initialModel;
-	instrument::NetworkSolver::solve(initialSettings, sampleRate, initialModel);
-	engine.updateModel(initialModel);
+	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, initialModel))
+		engine.updateModel(initialModel);
 }
 
 void GrmMonolithAudioProcessor::releaseResources() {}
@@ -76,15 +73,13 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 {
 	juce::ScopedNoDenormals noDenormals;
 
-	keyboardState.processNextMidiBuffer(midiMessages, 0, buffer.getNumSamples(), true);
-
-	if (auto* newModel = mailbox.take())
+	if (const auto* newModel = modelExchange.consume())
 		engine.updateModel(*newModel);
 
 	for (const auto metadata : midiMessages)
 	{
 		auto msg = metadata.getMessage();
-		midiLearn.processMidiMessage(msg, apvts);
+		midiLearn.processMidiMessage(msg);
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())

@@ -11,11 +11,16 @@ namespace instrument
 	class NetworkSolver
 	{
 	public:
-		static void solve(const Settings &settings, double sampleRate, Model &outModel);
+		// Never throws. Inputs are clamped to their declared ranges first. On success writes a fully finite
+		// model into `outModel` and returns true; on failure (non-finite input, solver exception or
+		// non-finite result) leaves `outModel` untouched and returns false.
+		static bool solve(const Settings &settings, double sampleRate, Model &outModel) noexcept;
 
 	private:
+		static void solveInto(const Settings &settings, double sampleRate, Model &outModel);
 		static void readModuleParameters(const Settings &settings, Model &outModel);
 		static void solveRoom(const Settings &settings, double sampleRate, Model &outModel);
 		static void solveMasterGain(Model &outModel);
+		static bool hasOnlyFiniteValues(const Model &model);
 	};
 }

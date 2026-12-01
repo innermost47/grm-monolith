@@ -15,7 +15,8 @@ namespace instrument
 	{
 	public:
 		void prepare(double sampleRate, int samplesPerBlock);
-		void updateModel(const Model &model);
+		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
+		bool updateModel(const Model &model);
 		void triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity);
 		void noteOn(int note, float velocity);
 		void noteOff(int note);

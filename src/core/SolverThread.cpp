@@ -13,12 +13,11 @@ namespace instrument
 	namespace
 	{
 		constexpr float PARAMETER_CHANGE_EPSILON = 1e-5f;
-		constexpr float UNSET_PARAMETER_VALUE = -9999.0f;
 		constexpr auto POLL_INTERVAL = std::chrono::milliseconds(5);
 	}
 
-	SolverThread::SolverThread(juce::AudioProcessorValueTreeState &apvts, Mailbox<Model> &box)
-		: tree(apvts), mailbox(box)
+	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out)
+		: source(src), output(out)
 	{
 		worker = std::thread(&SolverThread::run, this);
 	}
@@ -33,33 +32,34 @@ namespace instrument
 	void SolverThread::run()
 	{
 		const auto &defs = ParameterRegistry::definitions();
-		std::vector<float> lastValues(defs.size(), UNSET_PARAMETER_VALUE);
-		bool hasModel = false;
+		Settings settings = ParameterRegistry::snapshot(source);
+		std::vector<float> lastValues(defs.size());
+		for (std::size_t i = 0; i < defs.size(); ++i)
+			lastValues[i] = settings.values[defs[i].id];
+
+		double solvedRate = 0.0;
+		bool dirty = true;
 
 		while (!shouldStop.load())
 		{
-			mailbox.collect();
-
-			bool changed = false;
-			Settings settings;
-
-			for (size_t i = 0; i < defs.size(); ++i)
+			for (std::size_t i = 0; i < defs.size(); ++i)
 			{
-				float val = *tree.getRawParameterValue(defs[i].id);
+				const float val = source.valueAt(i);
 				if (std::abs(val - lastValues[i]) > PARAMETER_CHANGE_EPSILON)
 				{
-					changed = true;
 					lastValues[i] = val;
+					settings.values[defs[i].id] = val;
+					dirty = true;
 				}
-				settings.values[defs[i].id] = val;
 			}
 
-			if (changed || !hasModel)
+			const double rate = sampleRate.load();
+			if (rate > 0.0 && (dirty || rate != solvedRate))
 			{
-				auto *newModel = new Model();
-				NetworkSolver::solve(settings, sampleRate.load(), *newModel);
-				hasModel = true;
-				mailbox.post(newModel);
+				if (NetworkSolver::solve(settings, rate, output.writeSlot()))
+					output.publish();
+				solvedRate = rate;
+				dirty = false;
 			}
 
 			std::this_thread::sleep_for(POLL_INTERVAL);

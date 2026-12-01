@@ -33,14 +33,27 @@ namespace instrument
 		};
 	}
 
+	ModularVoice::ModularVoice()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+			lfos[i].seed(LFO_CHAOS_SEED + static_cast<unsigned>(i));
+	}
+
+	void ModularVoice::setTiming(double sr)
+	{
+		sampleRate = sr;
+		dt = 1.0 / sr;
+	}
+
 	void ModularVoice::start(const Model &m, int n, double vel, double sr)
 	{
 		note = n;
 		age = 0.0;
 		active = true;
 		held = true;
-		dt = 1.0 / sr;
+		setTiming(sr);
 		velocity = vel;
+		controlCountdown = 0;
 
 		double f0 = noteFrequency(n);
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -51,6 +64,9 @@ namespace instrument
 			bowActiveSamples[i] = 0;
 			activeExciterType[i] = 0;
 			lfos[i].reset();
+			lfoForce[i] = 0.0;
+			panOffset[i] = 0.0;
+			bodyModulated[i] = false;
 
 			if (m.modules[i].geom != GEOM_OFF)
 				strikeForces[i] = m.modules[i].strike_f * velocity * STRIKE_GAIN;
@@ -60,7 +76,11 @@ namespace instrument
 	void ModularVoice::updateLiveParams(const Model &m, double sr)
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
 			bodies[i].setup(m.modules[i], moduleF0[i], sr, true);
+			bodyModulated[i] = false;
+		}
+		controlCountdown = 0;
 	}
 
 	void ModularVoice::triggerModule(int moduleIdx, int exciterType, int noteNum, double vel, const Model &m, double sr)
@@ -71,11 +91,12 @@ namespace instrument
 		active = true;
 		held = true;
 		age = 0.0;
-		dt = 1.0 / sr;
+		setTiming(sr);
 
 		double f0 = noteFrequency(noteNum);
 		moduleF0[moduleIdx] = f0;
 		bodies[moduleIdx].setup(m.modules[moduleIdx], f0, sr, true);
+		bodyModulated[moduleIdx] = false;
 
 		activeExciterType[moduleIdx] = exciterType;
 		const auto &mod = m.modules[moduleIdx];
@@ -126,6 +147,7 @@ namespace instrument
 		}
 		case ExciterBlow:
 		{
+			// Process-wide generator: replaced by per-instance exciters in CORE-5.
 			static std::mt19937 noiseRng(BLOW_NOISE_SEED + i);
 			std::uniform_real_distribution<double> noiseDist(-1.0, 1.0);
 			return noiseDist(noiseRng) * bowForce[i] * BLOW_NOISE_GAIN;
@@ -141,9 +163,36 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::applyLfoModulation(int i, const Model &m, double lfoVal, double f_mod[])
+	void ModularVoice::restoreBody(int i, const Model &m)
 	{
-		bool needsResonatorUpdate = true;
+		if (!bodyModulated[i])
+			return;
+		bodies[i].setup(m.modules[i], moduleF0[i], sampleRate, true);
+		bodyModulated[i] = false;
+	}
+
+	void ModularVoice::updateModulation(const Model &m)
+	{
+		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
+
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			lfoForce[i] = 0.0;
+			panOffset[i] = 0.0;
+
+			const auto &lfo = m.modules[i].lfo;
+			if (!LfoGenerator::isActive(lfo))
+			{
+				restoreBody(i, m);
+				continue;
+			}
+
+			applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed));
+		}
+	}
+
+	void ModularVoice::applyLfoModulation(int i, const Model &m, double lfoVal)
+	{
 		BodyModuleParams modParams = m.modules[i];
 
 		switch (m.modules[i].lfo.target)
@@ -176,21 +225,20 @@ namespace instrument
 			modParams.pos = std::clamp(modParams.pos + lfoVal * LFO_POSITION_DEPTH, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
 			break;
 		case LfoPan:
-			// Known audit bug (fixed in CORE-2): the modulated pan is never read by the output stage.
-			modParams.pan = std::clamp(modParams.pan + lfoVal * LFO_PAN_DEPTH, PARAM_PAN_MIN, PARAM_PAN_MAX);
-			needsResonatorUpdate = false;
-			break;
+			restoreBody(i, m);
+			panOffset[i] = lfoVal * LFO_PAN_DEPTH;
+			return;
 		case LfoStrikeForce:
-			f_mod[i] += lfoVal * modParams.strike_f * velocity * LFO_STRIKE_DEPTH;
-			needsResonatorUpdate = false;
-			break;
+			restoreBody(i, m);
+			lfoForce[i] = lfoVal * modParams.strike_f * velocity * LFO_STRIKE_DEPTH;
+			return;
 		default:
-			needsResonatorUpdate = false;
-			break;
+			restoreBody(i, m);
+			return;
 		}
 
-		if (needsResonatorUpdate)
-			bodies[i].setup(modParams, moduleF0[i], 1.0 / dt, true);
+		bodies[i].setup(modParams, moduleF0[i], sampleRate, true);
+		bodyModulated[i] = true;
 	}
 
 	double ModularVoice::tickBody(int i, double force)
@@ -204,6 +252,13 @@ namespace instrument
 			return {0.0, 0.0};
 		age += dt;
 
+		if (controlCountdown <= 0)
+		{
+			updateModulation(m);
+			controlCountdown = LFO_CONTROL_INTERVAL_SAMPLES;
+		}
+		--controlCountdown;
+
 		double f_mod[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -214,9 +269,7 @@ namespace instrument
 			if (bowActiveSamples[i] > 0)
 				f_mod[i] += computeSustainedExcitation(i);
 
-			double lfoVal = lfos[i].tick(m.modules[i].lfo, dt);
-			if (m.modules[i].lfo.target != LfoNone && std::abs(lfoVal) > LFO_MIN_OUTPUT)
-				applyLfoModulation(i, m, lfoVal, f_mod);
+			f_mod[i] += lfoForce[i];
 		}
 
 		double v[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
@@ -236,13 +289,14 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			double gainL, gainR;
-			PanLaw::gains(m.modules[i].pan, gainL, gainR);
+			PanLaw::gains(m.modules[i].pan + panOffset[i], gainL, gainR);
 
 			double sig = v[i] * m.modules[i].outMix * m.modules[i].autoGain;
-			modOut[i] = sig;
+			modOutL[i] = sig * gainL;
+			modOutR[i] = sig * gainR;
 
-			out.left += sig * gainL;
-			out.right += sig * gainR;
+			out.left += modOutL[i];
+			out.right += modOutR[i];
 		}
 
 		if (age > MAX_VOICE_AGE_SECONDS || (!held && age > SILENCE_MIN_AGE_SECONDS && (std::fabs(out.left) + std::fabs(out.right)) < SILENCE_THRESHOLD))

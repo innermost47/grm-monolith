@@ -8,12 +8,13 @@
 namespace instrument
 {
 	// Lock-free CC -> parameter mapping, driven from the audio thread.
+	// Parameter pointers are resolved once at construction: no string lookup or allocation per message.
 	class MidiLearnManager
 	{
 	public:
 		static constexpr int MAX_PARAMS = 128;
 
-		MidiLearnManager();
+		explicit MidiLearnManager(juce::AudioProcessorValueTreeState &apvts);
 
 		void startLearn(int paramIndex) { learningParamIndex.store(paramIndex); }
 		void cancelLearn() { learningParamIndex.store(-1); }
@@ -25,7 +26,7 @@ namespace instrument
 		void clearMapping(int paramIndex);
 		void clearAll();
 
-		void processMidiMessage(const juce::MidiMessage &msg, juce::AudioProcessorValueTreeState &apvts);
+		void processMidiMessage(const juce::MidiMessage &msg);
 
 		void saveToXml(juce::XmlElement &xml) const;
 		void loadFromXml(const juce::XmlElement &xml);
@@ -35,5 +36,7 @@ namespace instrument
 
 		std::atomic<int> learningParamIndex{-1};
 		std::array<std::atomic<int>, MAX_PARAMS> paramToCC;
+		std::array<juce::RangedAudioParameter *, MAX_PARAMS> parameters{};
+		int parameterCount = 0;
 	};
 }

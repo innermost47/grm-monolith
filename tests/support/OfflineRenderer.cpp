@@ -44,9 +44,7 @@ namespace grmtest
 
 	std::vector<float> OfflineRenderer::render(const RenderScenario &scenario) const
 	{
-		instrument::Settings settings;
-		for (const auto &def : instrument::ParameterRegistry::definitions())
-			settings.values[def.id] = def.defaultValue;
+		instrument::Settings settings = instrument::ParameterRegistry::defaults();
 		for (const auto &[id, value] : scenario.parameterOverrides)
 			settings.values[id] = value;
 

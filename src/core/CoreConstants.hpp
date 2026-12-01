@@ -90,7 +90,7 @@ namespace instrument
 
 	// ---- LFO -----------------------------------------------------------------------
 	constexpr double LFO_MIN_DEPTH = 0.001;
-	constexpr double LFO_MIN_OUTPUT = 0.0001;
+	constexpr int LFO_CONTROL_INTERVAL_SAMPLES = 32;
 	constexpr unsigned LFO_CHAOS_SEED = 1337;
 	constexpr double LFO_TENSION_DEPTH = 0.5;
 	constexpr double LFO_SHAPE_DEPTH = 0.5;
@@ -125,10 +125,16 @@ namespace instrument
 	constexpr int ROOM_MIN_LINE_LENGTH = 17;
 	constexpr double ROOM_RT60_DECADES = 3.0;
 	constexpr double ROOM_LINE_SPREAD[ROOM_LINES] = {1.0, 1.31, 1.71, 2.13};
+	// Input distribution: equal magnitude on every line and an eigenvector of the 4x4 Hadamard feedback
+	// matrix (H * b = b), so the energy stays evenly spread over all lines at every recirculation.
+	// Output taps follow the input signs so both channels sum their lines coherently (orthogonal, equal norm),
+	// and pair a short with a long line on each side so both channels see the same total delay length.
+	constexpr double ROOM_INPUT_GAINS[ROOM_LINES] = {1.0, 1.0, 1.0, -1.0};
+	constexpr double ROOM_LEFT_TAPS[ROOM_LINES] = {1.0, 0.0, 0.0, -1.0};
+	constexpr double ROOM_RIGHT_TAPS[ROOM_LINES] = {0.0, 1.0, 1.0, 0.0};
 	constexpr double ROOM_DIRECT_DELAY_SMOOTHING = 0.002;
 	constexpr double ROOM_LINE_LENGTH_SMOOTHING = 0.0005;
 	constexpr double ROOM_FEEDBACK_SMOOTHING = 0.001;
-	constexpr double ROOM_INPUT_DC_POLE = 0.997;
 	constexpr double ROOM_LOOP_LOWPASS = 0.7;
 	constexpr double ROOM_LOOP_DC_RATE = 0.01;
 	constexpr double ROOM_MIN_SMOOTHED_LENGTH = 64.0;

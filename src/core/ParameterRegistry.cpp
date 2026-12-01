@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ParameterRegistry.h"
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include "core/CoreConstants.hpp"
 #include "models/ModuleGeom.hpp"
@@ -80,5 +82,34 @@ namespace instrument
 		}();
 
 		return defs;
+	}
+
+	Settings ParameterRegistry::defaults()
+	{
+		Settings settings;
+		for (const auto &def : definitions())
+			settings.values[def.id] = def.defaultValue;
+		return settings;
+	}
+
+	bool ParameterRegistry::sanitize(const Settings &in, Settings &out)
+	{
+		for (const auto &def : definitions())
+		{
+			const float value = in.get(def.id, def.defaultValue);
+			if (!std::isfinite(value))
+				return false;
+			out.values[def.id] = std::clamp(value, def.min, def.max);
+		}
+		return true;
+	}
+
+	Settings ParameterRegistry::snapshot(const ParameterSource &source)
+	{
+		const auto &defs = definitions();
+		Settings settings;
+		for (std::size_t i = 0; i < defs.size(); ++i)
+			settings.values[defs[i].id] = source.valueAt(i);
+		return settings;
 	}
 }

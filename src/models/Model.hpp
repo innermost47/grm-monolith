@@ -15,5 +15,6 @@ namespace instrument
 		RoomConfig room;
 		double masterLevel = 0.0;
 		double masterAutoGain = 1.0;
+		double solvedSampleRate = 0.0;
 	};
 }
