@@ -18,9 +18,9 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1380, 836);
+	setSize(1380, 810);
 	setResizable(true, true);
-	setResizeLimits(1200, 680, 2560, 1440);
+	setResizeLimits(1200, 810, 2560, 1440);
 }
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
