@@ -40,7 +40,7 @@ namespace instrument
 		double pickup = 0.8;
 		double outMix = 0.0;
 		double pan = 0.0;
-
+		double autoGain = 1.0;
 		double strike_f = 3.0;
 		double pluck_f = 5.0;
 		double bow_f = 0.5;
@@ -62,5 +62,6 @@ namespace instrument
 		CouplingMatrix coupling;
 		grmg::RoomConfig room;
 		double masterLevel = 0.0;
+		double masterAutoGain = 1.0;
 	};
 }

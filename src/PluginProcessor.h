@@ -42,6 +42,11 @@ public:
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
 	juce::MidiKeyboardState& getKeyboardState() { return keyboardState; }
 
+	float getModulePeakL(int i) const { return engine.getModulePeakL(i); }
+	float getModulePeakR(int i) const { return engine.getModulePeakR(i); }
+	float getMasterPeakL() const { return engine.getMasterPeakL(); }
+	float getMasterPeakR() const { return engine.getMasterPeakR(); }
+
 private:
 	juce::AudioProcessorValueTreeState apvts;
 	grmg::Mailbox<instrument::Model> mailbox;

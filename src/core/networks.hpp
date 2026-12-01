@@ -63,6 +63,7 @@ namespace instrument
 				const double loss_val = pos_or(m.loss, 1e-5);
 				const double pitch_hz = 440.0 * std::pow(2.0, m.pitchOffset / 12.0);
 				const double shape_factor = 1.0 + std::max(0.0, m.shape_z);
+				const double approx_impedance = std::max(1.0, std::sqrt(young_val * m.density) * m.thickness);
 
 				globalNet.add_node("thick_" + id, m.thickness);
 				globalNet.add_node("dens_" + id, m.density);
@@ -71,6 +72,7 @@ namespace instrument
 				globalNet.add_node("pitch_hz_" + id, pitch_hz);
 				globalNet.add_node("shape_z_" + id, shape_factor);
 				globalNet.add_node("loss_" + id, loss_val);
+				globalNet.add_node("impedance_" + id, approx_impedance);
 
 				if (m.geom == GEOM_STRING || m.geom == GEOM_MEMBRANE)
 				{
@@ -95,12 +97,18 @@ namespace instrument
 					std::log10(loss_val * std::pow(young_val, 0.05) * std::pow(m.thickness, 0.05)),
 					1e-1);
 
+				globalNet.add_node("auto_gain_" + id, 1.0);
+				globalNet.add_log("auto_gain_law_" + id,
+					{ { "auto_gain_" + id, 1.0 }, { "impedance_" + id, 0.5 }, { "pitch_hz_" + id, 0.5 } },
+					4.0, 1e-1);
+
 				measurements["dens_" + id] = { m.density, one_percent };
 				measurements["thick_" + id] = { m.thickness, one_percent };
 				measurements["young_" + id] = { young_val, one_percent };
 				measurements["pitch_hz_" + id] = { pitch_hz, one_percent };
 				measurements["shape_z_" + id] = { shape_factor, one_percent };
 				measurements["loss_" + id] = { loss_val, one_percent * 10.0 };
+				measurements["impedance_" + id] = { approx_impedance, one_percent * 10.0 };
 			}
 		}
 
@@ -157,10 +165,17 @@ namespace instrument
 				std::string id = std::to_string(i);
 				outModel.modules[i].tension = solvedResult["force_param_" + id];
 				outModel.modules[i].loss = solvedResult["loss_" + id];
+
+				double relational_gain = solvedResult["auto_gain_" + id];
+				if (std::isfinite(relational_gain) && relational_gain > 0.0)
+				{
+					outModel.modules[i].autoGain = std::clamp(relational_gain, 0.2, 5.0);
+				}
 			}
 			else
 			{
 				outModel.modules[i].tension = s["m" + std::to_string(i + 1) + "_tension"];
+				outModel.modules[i].autoGain = 1.0;
 			}
 		}
 
@@ -198,6 +213,19 @@ namespace instrument
 		double g_mean = 0.25 * (outModel.room.g[0] + outModel.room.g[1] + outModel.room.g[2] + outModel.room.g[3]);
 		outModel.room.wet = std::sqrt(std::max(1.0 - g_mean * g_mean, 1e-6)) / critical;
 		outModel.room.air_a = std::exp(-2.0 * PI * 10000.0 / sampleRate);
+
+		double total_energy_factor = 0.0;
+		int active_mods = 0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			if (outModel.modules[i].geom != GEOM_OFF)
+			{
+				total_energy_factor += outModel.modules[i].autoGain;
+				active_mods++;
+			}
+		}
+
+		outModel.masterAutoGain = active_mods > 0 ? std::clamp(1.0 / std::sqrt(static_cast<double>(active_mods) * 0.75 + 0.25), 0.4, 1.0) : 1.0;
 	}
 
 } // namespace instrument

@@ -1,3 +1,5 @@
+// SPDX - License - Identifier : AGPL - 3.0 - or -later
+// Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
 #include <vector>
@@ -7,6 +9,7 @@
 #include "widgets/ParamPanel.hpp"
 #include "widgets/LfoComponent.hpp"
 #include "widgets/LogoPanel.hpp"
+#include "widgets/MixerPanel.h"
 
 class GrmMonolithAudioProcessor;
 
@@ -18,7 +21,6 @@ public:
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
-	void mouseDown(const juce::MouseEvent& e) override;
 
 private:
 	GrmMonolithAudioProcessor& processor;
@@ -34,6 +36,7 @@ private:
 		juce::Component container;
 		std::unique_ptr<ParamPanel> mainPanel;
 		std::vector<std::unique_ptr<LfoComponent>> lfoPanels;
+		std::unique_ptr<MixerPanel> mixerPanel;
 		std::unique_ptr<LogoPanel> logoPanel;
 	};
 

@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "MixerPanel.h"
+#include "../PluginProcessor.h"
+
+MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAudioProcessor& p)
+	: processor(p)
+{
+	const std::vector<std::tuple<juce::String, juce::String, juce::Colour>> modChannels = {
+		{ "m1_", "ALP", juce::Colour(palette.terracotta) },
+		{ "m2_", "BET", juce::Colour(palette.teal) },
+		{ "m3_", "GAM", juce::Colour(palette.emerald) },
+		{ "m4_", "DEL", juce::Colour(palette.mauve) }
+	};
+
+	auto& lf = grm::CustomLookAndFeel::getInstance();
+
+	for (const auto& [prefix, title, col] : modChannels)
+	{
+		auto ch = std::make_unique<ChannelStrip>();
+		ch->name = title;
+		ch->colour = col;
+		ch->panParam = apvts.getRawParameterValue(prefix + "pan");
+
+		ch->panKnob = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
+		ch->panKnob->setColour(juce::Slider::rotarySliderFillColourId, col);
+		ch->panAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, prefix + "pan", *ch->panKnob);
+		addAndMakeVisible(*ch->panKnob);
+
+		ch->panLabel = std::make_unique<juce::Label>("", "PAN");
+		ch->panLabel->setFont(juce::FontOptions(8.5f, juce::Font::bold));
+		ch->panLabel->setJustificationType(juce::Justification::centred);
+		ch->panLabel->setColour(juce::Label::textColourId, col.withAlpha(0.7f));
+		addAndMakeVisible(*ch->panLabel);
+
+		ch->fader = std::make_unique<juce::Slider>(juce::Slider::LinearVertical, juce::Slider::NoTextBox);
+		ch->fader->setColour(juce::Slider::thumbColourId, col);
+		ch->fader->getProperties().set(lf.getDrawTicksPropertyId(), 9);
+		ch->fader->getProperties().set(lf.getDrawTicksSmallPropertyId(), true);
+		ch->faderAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, prefix + "out_mix", *ch->fader);
+		addAndMakeVisible(*ch->fader);
+
+		ch->meter = std::make_unique<VuMeter>();
+		addAndMakeVisible(*ch->meter);
+
+		ch->label = std::make_unique<juce::Label>("", title);
+		ch->label->setFont(juce::FontOptions(10.0f, juce::Font::bold));
+		ch->label->setJustificationType(juce::Justification::centred);
+		ch->label->setColour(juce::Label::textColourId, col);
+		addAndMakeVisible(*ch->label);
+
+		channels.push_back(std::move(ch));
+	}
+
+	masterChannel = std::make_unique<ChannelStrip>();
+	masterChannel->name = "MST";
+	masterChannel->colour = juce::Colour(palette.gold);
+
+	masterChannel->fader = std::make_unique<juce::Slider>(juce::Slider::LinearVertical, juce::Slider::NoTextBox);
+	masterChannel->fader->setColour(juce::Slider::thumbColourId, juce::Colour(palette.gold));
+	masterChannel->fader->getProperties().set(lf.getDrawTicksPropertyId(), 9);
+	masterChannel->fader->getProperties().set(lf.getDrawTicksSmallPropertyId(), true);
+	masterChannel->faderAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, "coup_level", *masterChannel->fader);
+	addAndMakeVisible(*masterChannel->fader);
+
+	masterChannel->meter = std::make_unique<VuMeter>();
+	addAndMakeVisible(*masterChannel->meter);
+
+	masterChannel->label = std::make_unique<juce::Label>("", "MST");
+	masterChannel->label->setFont(juce::FontOptions(10.0f, juce::Font::bold));
+	masterChannel->label->setJustificationType(juce::Justification::centred);
+	masterChannel->label->setColour(juce::Label::textColourId, juce::Colour(palette.gold));
+	addAndMakeVisible(*masterChannel->label);
+}
+
+void MixerPanel::updateMeters()
+{
+	for (size_t i = 0; i < channels.size(); ++i)
+	{
+		float pL = processor.getModulePeakL(static_cast<int>(i));
+		float pR = processor.getModulePeakR(static_cast<int>(i));
+		channels[i]->meter->setPeaks(pL, pR);
+	}
+
+	masterChannel->meter->setPeaks(processor.getMasterPeakL(), processor.getMasterPeakR());
+}
+
+void MixerPanel::paint(juce::Graphics& g)
+{
+	auto bounds = getLocalBounds().toFloat();
+
+	g.setColour(juce::Colour(palette.charcoal));
+	g.fillRoundedRectangle(bounds, 4.0f);
+
+	g.setColour(juce::Colour(palette.darkGrey).withAlpha(0.7f));
+	g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
+
+	auto headerArea = bounds.removeFromTop(20.0f);
+	g.setColour(juce::Colour(palette.charcoalDark));
+	g.fillRoundedRectangle(headerArea.reduced(1.0f), 3.0f);
+
+	g.setColour(juce::Colour(palette.gold));
+	g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+	g.drawText("MIXER", headerArea, juce::Justification::centred);
+}
+
+void MixerPanel::resized()
+{
+	auto bounds = getLocalBounds().reduced(4);
+	bounds.removeFromTop(22.0f);
+
+	const int numStrips = 5;
+	float stripW = bounds.getWidth() / static_cast<float>(numStrips);
+
+	for (int i = 0; i < 4; ++i)
+	{
+		auto r = bounds.removeFromLeft(stripW).reduced(1.0f, 0.0f);
+
+		channels[i]->panLabel->setBounds(r.removeFromBottom(12.0f).toNearestInt());
+		r.removeFromBottom(2.0f);
+
+		auto panArea = r.removeFromBottom(24.0f);
+		channels[i]->panKnob->setBounds(panArea.withSizeKeepingCentre(24, 24).toNearestInt());
+		r.removeFromBottom(4.0f);
+
+		channels[i]->label->setBounds(r.removeFromBottom(16.0f).toNearestInt());
+		r.removeFromBottom(2.0f);
+
+		float faderW = r.getWidth() * 0.58f;
+		channels[i]->fader->setBounds(r.removeFromLeft(faderW).toNearestInt());
+		r.removeFromLeft(2.0f);
+
+		auto meterArea = r.reduced(0.0f, 4.0f);
+		channels[i]->meter->setBounds(meterArea.toNearestInt());
+	}
+
+	auto rM = bounds.reduced(1.0f, 0.0f);
+	masterChannel->label->setBounds(rM.removeFromBottom(16.0f).toNearestInt());
+	rM.removeFromBottom(2.0f);
+
+	float faderW = rM.getWidth() * 0.55f;
+	masterChannel->fader->setBounds(rM.removeFromLeft(faderW).toNearestInt());
+	rM.removeFromLeft(2.0f);
+
+	auto masterMeterArea = rM.reduced(0.0f, 4.0f);
+	masterChannel->meter->setBounds(masterMeterArea.toNearestInt());
+}

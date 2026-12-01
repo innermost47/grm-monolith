@@ -18,7 +18,6 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	// Hauteur optimisée sans clavier (760 px de haut)
 	setSize(1380, 760);
 	setResizable(true, true);
 	setResizeLimits(1200, 680, 2560, 1440);
@@ -33,15 +32,23 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 {
 	auto& apvts = processor.getAPVTS();
 
-	// Colonne 0 : LES 4 LFOS EMPILÉS (à la place d'Exciter et du SVG)
+	auto rightClickCb = [this](const juce::String& paramId, juce::Component* target) {
+		int idx = 0;
+		const auto& defs = instrument::get_model_parameters();
+		for (size_t d = 0; d < defs.size(); ++d) {
+			if (defs[d].id == paramId) { idx = static_cast<int>(d); break; }
+		}
+		showMidiLearnMenu(idx, target);
+		};
+
 	{
 		auto colLfo = std::make_unique<Column>();
 		colLfo->title = "LFO MODULATORS";
 
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m1_", "LFO ALPHA", juce::Colour(palette.terracotta)));
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m2_", "LFO BETA", juce::Colour(palette.teal)));
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m3_", "LFO GAMMA", juce::Colour(palette.emerald)));
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m4_", "LFO DELTA", juce::Colour(palette.mauve)));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m1_", "LFO ALPHA", juce::Colour(palette.terracotta), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m2_", "LFO BETA", juce::Colour(palette.teal), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m3_", "LFO GAMMA", juce::Colour(palette.emerald), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m4_", "LFO DELTA", juce::Colour(palette.mauve), rightClickCb));
 
 		for (auto& lfo : colLfo->lfoPanels)
 			colLfo->container.addAndMakeVisible(*lfo);
@@ -50,18 +57,18 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		columns.push_back(std::move(colLfo));
 	}
 
-	// Colonnes 1 à 4 : MODULES ALPHA, BETA, GAMMA, DELTA
 	struct ModSetup {
 		juce::String prefix;
 		juce::String title;
 		std::uint32_t colour;
+		std::vector<std::pair<juce::String, juce::String>> extraCouplings;
 	};
 
 	std::vector<ModSetup> modSetups = {
-		{"m1_", "ALPHA", palette.terracotta},
-		{"m2_", "BETA", palette.teal},
-		{"m3_", "GAMMA", palette.emerald},
-		{"m4_", "DELTA", palette.mauve}
+		{ "m1_", "ALPHA", palette.terracotta, { { "coup_1_2", "Coup -> Beta" }, { "coup_1_3", "Coup -> Gamma" } } },
+		{ "m2_", "BETA",  palette.teal,       { { "coup_2_3", "Coup -> Gamma" } } },
+		{ "m3_", "GAMMA", palette.emerald,    { { "coup_3_4", "Coup -> Delta" } } },
+		{ "m4_", "DELTA", palette.mauve,      {} }
 	};
 
 	for (const auto& ms : modSetups)
@@ -69,7 +76,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto col = std::make_unique<Column>();
 		col->title = ms.title;
 
-		auto mainPanel = std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour));
+		auto mainPanel = std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour), rightClickCb, ms.extraCouplings);
 		col->mainPanel = std::move(mainPanel);
 		col->container.addAndMakeVisible(*col->mainPanel);
 
@@ -77,47 +84,22 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		columns.push_back(std::move(col));
 	}
 
-	// Colonne 5 : COUPLING & ROOM + LOGO MONOLITH EN BAS
 	{
-		auto colCoup = std::make_unique<Column>();
-		colCoup->title = "COUPLING & ROOM";
+		auto colRight = std::make_unique<Column>();
+		colRight->title = "ROOM ACOUSTICS";
 
-		auto coupPanel = std::make_unique<ParamPanel>(apvts, "coup_", "COUPLING & ROOM", juce::Colour(palette.gold));
-		colCoup->mainPanel = std::move(coupPanel);
-		colCoup->container.addAndMakeVisible(*colCoup->mainPanel);
+		auto roomPanel = std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold), rightClickCb);
+		colRight->mainPanel = std::move(roomPanel);
+		colRight->container.addAndMakeVisible(*colRight->mainPanel);
 
-		colCoup->logoPanel = std::make_unique<LogoPanel>("GRM Monolith");
-		colCoup->container.addAndMakeVisible(*colCoup->logoPanel);
+		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
+		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 
-		addAndMakeVisible(colCoup->container);
-		columns.push_back(std::move(colCoup));
-	}
-}
+		colRight->logoPanel = std::make_unique<LogoPanel>("GRM Monolith");
+		colRight->container.addAndMakeVisible(*colRight->logoPanel);
 
-void GrmMonolithPluginEditor::mouseDown(const juce::MouseEvent& e)
-{
-	if (e.mods.isPopupMenu())
-	{
-		for (auto& col : columns)
-		{
-			if (col->mainPanel)
-			{
-				for (auto& ctrl : col->mainPanel->getControls())
-				{
-					if (ctrl->control->contains(ctrl->control->getLocalPoint(e.eventComponent, e.position)) ||
-						ctrl->label->contains(ctrl->label->getLocalPoint(e.eventComponent, e.position)))
-					{
-						int idx = 0;
-						const auto& defs = instrument::get_model_parameters();
-						for (size_t d = 0; d < defs.size(); ++d) {
-							if (defs[d].id == ctrl->paramId) { idx = static_cast<int>(d); break; }
-						}
-						showMidiLearnMenu(idx, ctrl->control.get());
-						return;
-					}
-				}
-			}
-		}
+		addAndMakeVisible(colRight->container);
+		columns.push_back(std::move(colRight));
 	}
 }
 
@@ -164,6 +146,9 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 
 	for (auto& col : columns)
 	{
+		if (col->mixerPanel)
+			col->mixerPanel->updateMeters();
+
 		if (!col->mainPanel) continue;
 		for (auto& ctrl : col->mainPanel->getControls())
 		{
@@ -271,11 +256,10 @@ void GrmMonolithPluginEditor::resized()
 {
 	auto bounds = getLocalBounds();
 
-	// Le séquenceur est collé directement tout en bas (plus de clavier)
 	auto sequencerArea = bounds.removeFromBottom(185);
 	sequencerComponent.setBounds(sequencerArea);
 
-	bounds.removeFromBottom(4); // Marge uniforme au-dessus du séquenceur
+	bounds.removeFromBottom(4);
 
 	juce::FlexBox columnsRow;
 	columnsRow.flexDirection = juce::FlexBox::Direction::row;
@@ -300,33 +284,39 @@ void GrmMonolithPluginEditor::resized()
 		int contentWidth = viewWidth;
 
 		int y = 0;
-		int gap = 4;
+		int uniformGap = 4;
 
-		// Colonne 0 : Placement des 4 LFOs empilés
 		if (colIdx == 0 && !col->lfoPanels.empty())
 		{
-			int lfoCardHeight = (bounds.getHeight() - (3 * gap)) / 4;
+			int totalH = bounds.getHeight();
+			int lfoCardHeight = (totalH - (static_cast<int>(col->lfoPanels.size()) - 1) * uniformGap) / static_cast<int>(col->lfoPanels.size());
 			for (auto& lfo : col->lfoPanels)
 			{
 				lfo->setBounds(0, y, contentWidth, lfoCardHeight);
-				y += lfoCardHeight + gap;
+				y += lfoCardHeight + uniformGap;
 			}
 		}
+
 		else
 		{
 			if (col->mainPanel)
 			{
-				int mainH = bounds.getHeight();
-				if (col->logoPanel)
-					mainH = bounds.getHeight() - 140 - gap;
-
+				int mainH = col->mainPanel->getRequiredHeight();
 				col->mainPanel->setBounds(0, y, contentWidth, mainH);
-				y += mainH + gap;
+				y += mainH + uniformGap;
+			}
+
+			if (col->mixerPanel)
+			{
+				int mixH = 285;
+				col->mixerPanel->setBounds(0, y, contentWidth, mixH);
+				y += mixH + uniformGap;
 			}
 
 			if (col->logoPanel)
 			{
 				int logoH = bounds.getHeight() - y;
+				if (logoH < 60) logoH = 60;
 				col->logoPanel->setBounds(0, y, contentWidth, logoH);
 			}
 		}

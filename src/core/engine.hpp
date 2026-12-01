@@ -240,6 +240,7 @@ namespace instrument
 		double strikeForces[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
 		int bowActiveSamples[NUM_MODULES] = { 0, 0, 0, 0 };
 		double bowForce[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
+		double modOut[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
 
 		void start(const Model& m, int n, double vel, double sr)
 		{
@@ -347,13 +348,13 @@ namespace instrument
 
 			v[0] = bodies[0].tick(f_mod[0], dt) * (held ? 1.0 : 0.85);
 
-			f_mod[1] += v[0] * m.coupling.c12 * 2.0;
+			f_mod[1] += v[0] * m.coupling.c12 * 3.0;
 			v[1] = bodies[1].tick(f_mod[1], dt) * (held ? 1.0 : 0.85);
 
-			f_mod[2] += v[1] * m.coupling.c23 * 2.0 + v[0] * m.coupling.c13 * 1.5;
+			f_mod[2] += v[1] * m.coupling.c23 * 3.0 + v[0] * m.coupling.c13 * 3.0;
 			v[2] = bodies[2].tick(f_mod[2], dt) * (held ? 1.0 : 0.85);
 
-			f_mod[3] += v[2] * m.coupling.c34 * 2.0;
+			f_mod[3] += v[2] * m.coupling.c34 * 3.0;
 			v[3] = bodies[3].tick(f_mod[3], dt) * (held ? 1.0 : 0.85);
 
 			StereoOutput out{ 0.0, 0.0 };
@@ -363,7 +364,10 @@ namespace instrument
 				double angle = (panClamped + 1.0) * (PI * 0.25);
 				double gainL = std::cos(angle);
 				double gainR = std::sin(angle);
-				double sig = v[i] * m.modules[i].outMix;
+
+				double sig = v[i] * m.modules[i].outMix * m.modules[i].autoGain;
+
+				modOut[i] = sig;
 
 				out.left += sig * gainL;
 				out.right += sig * gainR;
@@ -383,6 +387,11 @@ namespace instrument
 	class Engine
 	{
 	public:
+		float getModulePeakL(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksL[i].load() : 0.0f; }
+		float getModulePeakR(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksR[i].load() : 0.0f; }
+		float getMasterPeakL() const { return masterPeakL.load(); }
+		float getMasterPeakR() const { return masterPeakR.load(); }
+
 		void prepare(double sr, int)
 		{
 			sampleRate = sr;
@@ -418,12 +427,11 @@ namespace instrument
 			if (targetVoice == -1)
 			{
 				targetVoice = 0;
-				voices[0].start(model, noteNum, 0.0, sampleRate);
+				voices[0].start(model, noteNum, static_cast<double>(velocity), sampleRate);
 			}
 
 			voices[targetVoice].triggerModule(moduleIdx, exciterType, noteNum, static_cast<double>(velocity), model, sampleRate);
 		}
-
 
 		void noteOn(int note, float velocity)
 		{
@@ -458,10 +466,14 @@ namespace instrument
 			auto* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
 			const int frames = buffer.getNumSamples();
 
-			double level = std::pow(10.0, model.masterLevel / 20.0);
-			double peakRelease = std::exp(-1.0 / (0.080 * sampleRate));
-			const double gainAttack = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
-			const double gainRelease = 1.0 - std::exp(-1.0 / (0.080 * sampleRate));
+			double masterGain = std::pow(10.0, model.masterLevel / 20.0) * model.masterAutoGain;
+
+			const double attack = 1.0 - std::exp(-1.0 / (0.0005 * sampleRate));
+			const double release = 1.0 - std::exp(-1.0 / (0.100 * sampleRate));
+
+			float maxModL[NUM_MODULES] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			float maxModR[NUM_MODULES] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			float maxL = 0.0f, maxR = 0.0f;
 
 			for (int i = 0; i < frames; ++i)
 			{
@@ -474,23 +486,56 @@ namespace instrument
 						auto out = v.tick(model);
 						s_left += out.left;
 						s_right += out.right;
+
+						for (int m = 0; m < NUM_MODULES; ++m)
+						{
+							double panClamped = std::clamp(model.modules[m].pan, -1.0, 1.0);
+							double angle = (panClamped + 1.0) * (PI * 0.25);
+							float gainL = static_cast<float>(std::cos(angle));
+							float gainR = static_cast<float>(std::sin(angle));
+
+							float sig = static_cast<float>(std::abs(v.modOut[m]));
+							float sigL = sig * gainL;
+							float sigR = sig * gainR;
+
+							if (sigL > maxModL[m]) maxModL[m] = sigL;
+							if (sigR > maxModR[m]) maxModR[m] = sigR;
+						}
 					}
 				}
 
 				double l, r;
 				room.process(s_left, s_right, l, r);
 
-				double currentPeak = std::max(std::fabs(l), std::fabs(r));
-				peak = std::max(currentPeak, peak * peakRelease);
+				l *= masterGain;
+				r *= masterGain;
 
-				double targetGain = (peak > 0.6) ? (0.6 / peak) : 1.0;
-				double coeff = (targetGain < smoothGain) ? gainAttack : gainRelease;
+				double currentPeak = std::max(std::fabs(l), std::fabs(r));
+				double targetGain = (currentPeak > 0.95) ? (0.95 / currentPeak) : 1.0;
+
+				double coeff = (targetGain < smoothGain) ? attack : release;
 				smoothGain += coeff * (targetGain - smoothGain);
 
-				left[i] = (float)std::tanh(l * smoothGain * level);
-				if (right)
-					right[i] = (float)std::tanh(r * smoothGain * level);
+				double outL = l * smoothGain;
+				double outR = r * smoothGain;
+
+				float finalL = (float)(std::tanh(outL * 1.2) / std::tanh(1.2));
+				float finalR = right ? (float)(std::tanh(outR * 1.2) / std::tanh(1.2)) : finalL;
+
+				left[i] = finalL;
+				if (right) right[i] = finalR;
+
+				if (std::abs(finalL) > maxL) maxL = std::abs(finalL);
+				if (std::abs(finalR) > maxR) maxR = std::abs(finalR);
 			}
+
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				modulePeaksL[m].store(maxModL[m]);
+				modulePeaksR[m].store(maxModR[m]);
+			}
+			masterPeakL.store(maxL);
+			masterPeakR.store(maxR);
 		}
 
 	private:
@@ -498,8 +543,13 @@ namespace instrument
 		Model model;
 		ModularVoice voices[MAX_VOICES];
 		grmg::RoomDSP room;
-		double peak = 0.0;
 		double smoothGain = 1.0;
+		double peak = 0.0;
+
+		std::atomic<float> modulePeaksL[NUM_MODULES]{ 0.0f, 0.0f, 0.0f, 0.0f };
+		std::atomic<float> modulePeaksR[NUM_MODULES]{ 0.0f, 0.0f, 0.0f, 0.0f };
+		std::atomic<float> masterPeakL{ 0.0f };
+		std::atomic<float> masterPeakR{ 0.0f };
 	};
 
 }
