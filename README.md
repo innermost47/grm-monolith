@@ -2,11 +2,11 @@
 
 VST3 and Standalone modular physical modeling synthesizer built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
-Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, features independent per-module LFO modulators with real-time animated visual rings, a live 16-step poly-acoustic modular sequencer with per-track exciter selection, universal MIDI Learn across all parameters, a redesigned multi-card modular UI, an interactive 88-key piano keyboard, and runs the audio engine safely on a dedicated real-time thread.**
+Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, features independent per-module LFO modulators with real-time animated visual rings, a live 16-step poly-acoustic modular sequencer with 5 exciter types per track, an integrated 5-channel mixer console with true stereo VU-meters and GRM auto-gain staging, universal MIDI Learn across all parameters, a streamlined multi-card modular UI, and runs the audio engine safely on a dedicated real-time thread.**
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot3.png)
+![GRM Monolith UI](docs/screenshot4.png)
 
 ## Videos demos (headphones recommended for low frequencies)
 
@@ -37,28 +37,33 @@ https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
   * **Physical Targets**: Modulate structural properties in real time (*Tension, Loss, Shape Z, Pickup*).
   * **Visual Feedback**: Glowing modulation rings track LFO motion around target parameter knobs using matching accent colors.
 * **Poly-Acoustic 16-Step Modular Sequencer**:
-  * **4 Independent Tracks (`ALPHA` to `DELTA`)**: Arranged in an ergonomic 2×2 grid right above the keyboard.
+  * **4 Independent Tracks (`ALPHA` to `DELTA`)**: Arranged in an ergonomic 2×2 grid above the rack.
   * **Per-Step Gate, Note & Velocity**:
     * **Interactive Gate**: Click to toggle step on/off.
     * **Pitch Dropdown Menu**: Click any note box to open an instant pop-up menu featuring direct 1-click access to the current octave's 12 chromatic notes, plus submenus spanning Octaves 1 to 6.
     * **Dynamic Velocity Bar**: Interactive vertical fader per step to adjust impact and timbre dynamics.
-  * **User-Selected Exciters per Track**: Choose between **Strike** (percussive hammer), **Pluck** (sharp plectrum release), or **Bow** (continuous non-linear friction stroke) independently for each track.
+  * **User-Selected Exciters per Track (5 Types)**: Choose independently between **Strike** (percussive hammer), **Pluck** (sharp plectrum release), **Bow** (continuous friction stroke), **Blow** (air jet turbulence), or **Break** (structural fracture/snap).
   * **Simultaneous Inter-Body Coupling**: Firing individual exciters on different modules does *not* disable coupling; vibrating bodies continue to exchange energy, creating complex sympathetic resonances and organic acoustic textures.
   * **Live Transport & Interactive BPM**:
     * Seamless switching between **DAW Sync** (sample-accurate host PPQ alignment) and **Free BPM** (autonomous internal clock, fully responding to host Play/Stop transport).
-    * Smooth tempo editing via dedicated `[-]` / `[+]` stepping buttons, continuous vertical click-and-drag, or mouse wheel scrolling (20 to 300 BPM).
+    * Smooth tempo editing via dedicated `[-]` / `[+]` stepping buttons with hold-to-repeat auto-acceleration, continuous vertical click-and-drag, or mouse wheel scrolling (20 to 300 BPM).
     * Musical **Randomize** (generates riffs locked to pentatonic/minor scales) and **Clear** controls per track and globally.
     * Real-time luminous playhead tracker.
+* **Integrated 5-Channel Mixer Console**:
+  * **Dedicated Channel Strips**: Individual vertical faders with tick marks, stereo panning knobs (`Pan`), and independent channel labeling for `ALP`, `BET`, `GAMMA`, `DEL`, and `MST`.
+  * **True Stereo VU-Meters**: Real-time peak level monitoring that accurately reflects stereo panned positioning across left and right channels.
+  * **GRM Relational Auto-Gain Staging**: Automatically balances output gain staging across active modules to prevent volume spikes when layering physical bodies.
+* **Smart Parameter State Management**:
+  * Dynamic GUI state listener that automatically disables, grays out, and locks irrelevant or inactive controls (e.g., disabling all parameters when a module is set to **"Off"**, or graying out **Tension** on rigid beams/plates that rely purely on bending stiffness).
 * **Universal MIDI Learn**:
   * **Contextual Right-Click**: Right-click any knob, toggle button, or combo box to open a context menu (`MIDI Learn`, `Unmap CC`, `Clear All`).
   * **Zero-Overhead Audio Processing**: 100% lock-free, zero-allocation MIDI CC processing on the real-time audio thread.
   * **Visual Feedback**: Real-time pulsing amber indicator (`[ LEARN CC... ]`) while waiting for controller input, followed by a bright cyan badge (`[CC xx]`) once assigned.
   * **Session Persistence**: Full automatic XML serialization and restoration of MIDI CC mappings inside your DAW project or preset state.
 * **Real-Time Parameter Tweaking**:
-  * Continuous coefficient updates without resetting modal states (`keepState = true`), allowing knobs (*loss, tension, thickness, density, Young's modulus, geometry, shape_z*) to be swept live while sequences loop without clicks or voice drops.
-* **3D Shape Profiling (`shape_z`)**: Continuous morphological transformation—morph a flat plate into a dome, bowl, or bell (shallow spherical shell behavior), flare a cylindrical tube into a cone or horn, or curve a bar into an arch.
-* **Multi-Card Modular Rack UI**: Organizes synthesis controls into distinct modular cards (`EXCITER`, `ALPHA`, `BETA`, `GAMMA`, `DELTA`, and `COUPLING & ROOM`) with uniform grid spacing and clean minimal rotary knobs.
-* **Full-Width 88-Key Piano**: Built-in responsive MIDI keyboard spanning A0 to C8, playable with mouse input or external MIDI controllers.
+  * Continuous coefficient updates without resetting modal states (`keepState = true`), allowing knobs (*loss, tension, thickness, density, Young's modulus, geometry, shape_z, shape_x, shape_y*) to be swept live while sequences loop without clicks or voice drops.
+* **Advanced 3D Shape Profiling (`shape_z`, `shape_x`, `shape_y`)**: Continuous morphological transformation—warp plate geometry into domes or elliptical profiles, flare acoustic tubes, or curve structural beams along multiple axes.
+* **Multi-Card Modular Rack UI**: Organizes synthesis controls into distinct modular cards (`ALPHA`, `BETA`, `GAMMA`, `DELTA`, `COUPLING & ROOM`, and the `MIXER`) with uniform grid spacing and clean minimal rotary knobs.
 * **Room & Space Acoustics (`RoomDSP.hpp`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage with fractional delay smoothing and soft-saturation feedback protection.
 
 ---
@@ -71,7 +76,7 @@ In sequencer mode, each module can receive its own independent excitation while 
 
 ```text
   SEQUENCER TRACK 1           SEQUENCER TRACK 2           SEQUENCER TRACK 3           SEQUENCER TRACK 4
-(Strike / Pluck / Bow)      (Strike / Pluck / Bow)      (Strike / Pluck / Bow)      (Strike / Pluck / Bow)
+(Strike/Pluck/Bow/Blow/Break)(Strike/Pluck/Bow/Blow/Break)(Strike/Pluck/Bow/Blow/Break)(Strike/Pluck/Bow/Blow/Break)
           │                           │                           │                           │
           ▼                           ▼                           ▼                           ▼
    ┌──────────────┐            ┌──────────────┐            ┌──────────────┐            ┌──────────────┐
@@ -80,9 +85,9 @@ In sequencer mode, each module can receive its own independent excitation while 
    └──────┬───────┘            └──────┬───────┘            └──────┬───────┘            └──────┬───────┘
           │                           │                           │                           │
           └───────────────────────────┴─────────────┬─────────────┴───────────────────────────┘
-                                                    │ Out Mix
+                                                    │ Out Mix & Auto-Gain
                                                     ▼
-                                           SABINE ROOM & MASTER
+                                           MIXER, ROOM & MASTER
 ```
 
 ### Supported Topologies per Module
@@ -111,7 +116,8 @@ The engine uses a split-thread design combined with an atomic lock-free communic
    │  • Engine::updateModel: live modal coefficient update (keepState)   │
    │  • Engine::triggerSequencerModule: per-track excitation & note pitch │
    │  • 4 coupled modal resonator banks with inter-body transfer         │
-   │  • Sabine FDN RoomDSP + Master Soft Limiter                         │
+   │  • 5-Channel Mixer Console + True Stereo VU-Meters + GRM Auto-Gain  │
+   │  • Sabine FDN RoomDSP + Master Transparent Brickwall Limiter        │
    └──────────────────────────────────▲──────────────────────────────────┘
                                       │ Mailbox::post (lock-free)
    ┌─── Background Worker Thread (SolverThread) ─────────────────────────┐
@@ -120,10 +126,9 @@ The engine uses a split-thread design combined with an atomic lock-free communic
    └──────────────────────────────────▲──────────────────────────────────┘
                                       │ atomic dirty flag
    ┌─── Message Thread (JUCE UI) ────────────────────────────────────────┐
-   │  • Multi-Card Modular Rack Editor (Tool physics, Alpha-Delta, Coupling)│
+   │  • Multi-Card Modular Rack Editor (Alpha-Delta, LFOs, Mixer, Room)  │
    │  • StepSequencerComponent: 2x2 grid, note dropdowns, velocity bars  │
    │  • MIDI Learn popup menu handler & visual CC feedback               │
-   │  • Interactive 88-key piano keyboard                                │
    └─────────────────────────────────────────────────────────────────────┘
 ```
 

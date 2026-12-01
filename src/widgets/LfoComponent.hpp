@@ -6,11 +6,11 @@
 #include "../style/Theme.hpp"
 #include <functional>
 
-class LfoComponent : public juce::Component, public juce::MouseListener
+class LfoComponent : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
 public:
 	LfoComponent(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, const juce::String& title, juce::Colour accentColour, std::function<void(const juce::String&, juce::Component*)> rightClickCb = {})
-		: cardTitle(title), cardColour(accentColour), modPrefix(prefix), onRightClick(rightClickCb)
+		: cardTitle(title), cardColour(accentColour), modPrefix(prefix), apvtsRef(apvts), onRightClick(rightClickCb)
 	{
 		waveCombo.addItem("Sine", 1);
 		waveCombo.addItem("Triangle", 2);
@@ -67,6 +67,44 @@ public:
 		depthLabel.setJustificationType(juce::Justification::centred);
 		depthLabel.addMouseListener(this, true);
 		addAndMakeVisible(depthLabel);
+
+		if (apvts.getParameter(prefix + "geom") != nullptr)
+		{
+			apvts.addParameterListener(prefix + "geom", this);
+		}
+		updateEnabledState();
+	}
+
+	~LfoComponent() override
+	{
+		if (apvtsRef.getParameter(modPrefix + "geom") != nullptr)
+		{
+			apvtsRef.removeParameterListener(modPrefix + "geom", this);
+		}
+	}
+
+	void parameterChanged(const juce::String&, float) override
+	{
+		juce::MessageManager::callAsync([this]() {
+			updateEnabledState();
+			});
+	}
+
+	void updateEnabledState()
+	{
+		auto* param = apvtsRef.getRawParameterValue(modPrefix + "geom");
+		int geom = param ? static_cast<int>(std::lround(param->load())) : 1;
+		bool enabled = (geom != 0);
+
+		waveCombo.setEnabled(enabled);
+		targetCombo.setEnabled(enabled);
+		rateSlider.setEnabled(enabled);
+		depthSlider.setEnabled(enabled);
+		waveLabel.setEnabled(enabled);
+		targetLabel.setEnabled(enabled);
+		rateLabel.setEnabled(enabled);
+		depthLabel.setEnabled(enabled);
+		repaint();
 	}
 
 	void paint(juce::Graphics& g) override
@@ -147,5 +185,6 @@ private:
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> waveAttach, targetAttach;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, depthAttach;
+	juce::AudioProcessorValueTreeState& apvtsRef;
 	std::function<void(const juce::String&, juce::Component*)> onRightClick;
 };

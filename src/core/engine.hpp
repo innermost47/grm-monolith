@@ -60,19 +60,20 @@ namespace instrument
 				return;
 			}
 
-			double noteFreq = f0 * std::pow(2.0, p.pitchOffset / 12.0);
+			double effectiveScale = juce::jmax(0.1, p.body_size);
+			double noteFreq = (f0 * std::pow(2.0, p.pitchOffset / 12.0)) / effectiveScale;
 			std::vector<RawMode> raw;
 
 			if (p.geom == GEOM_STRING)
 			{
 				double r = p.thickness, T = p.tension;
 				double mu = p.density * PI * r * r, c = std::sqrt(T / mu);
-				double L = c / (2.0 * noteFreq);
+				double L = (c / (2.0 * noteFreq)) * effectiveScale;
 				mass = mu * L;
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
-					double f = (n * c / (2.0 * L)) * (1.0 + p.shape_z * 0.05 * n);
-					raw.push_back({ f, SQRT2 * std::sin(n * PI * p.pos), SQRT2 * std::sin(n * PI * p.pickup) });
+					double f = (n * c / (2.0 * L)) * (1.0 + p.shape_z * 0.05 * n + 0.02 * p.shape_x - 0.02 * p.shape_y);
+					raw.push_back({ f, SQRT2 * std::sin(n * PI * (p.pos + 0.03 * p.shape_x)), SQRT2 * std::sin(n * PI * (p.pickup + 0.03 * p.shape_y)) });
 				}
 			}
 			else if (p.geom == GEOM_BAR)
@@ -80,40 +81,40 @@ namespace instrument
 				static const double BETA[4] = { 4.73, 7.85, 11.0, 14.14 };
 				double K = std::sqrt(p.young * p.thickness * p.thickness / (12.0 * p.density));
 				double L = std::sqrt(BETA[0] * BETA[0] * K / (2.0 * PI * noteFreq));
-				mass = p.density * p.thickness * p.thickness * 1.5 * L;
+				mass = p.density * p.thickness * p.thickness * 1.5 * L * effectiveScale;
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
 					double beta = n <= 4 ? BETA[n - 1] : (2 * n + 1) * PI / 2.0;
-					double arch = (n == 2) ? (1.0 - 0.25 * p.shape_z) : 1.0;
+					double arch = (n == 2) ? (1.0 - 0.25 * p.shape_z + 0.1 * p.shape_x) : (1.0 + 0.05 * p.shape_y);
 					double f = (beta * beta * K / (2.0 * PI * L * L)) * arch;
-					raw.push_back({ f, bar_shape(n, beta, p.pos), bar_shape(n, beta, p.pickup) });
+					raw.push_back({ f, bar_shape(n, beta, p.pos + 0.05 * p.shape_x), bar_shape(n, beta, p.pickup + 0.05 * p.shape_y) });
 				}
 			}
 			else if (p.geom == GEOM_MEMBRANE)
 			{
 				double sigma = p.density * p.thickness;
 				double c = std::sqrt(p.tension / sigma);
-				double R = 2.4048 * c / (2.0 * PI * noteFreq);
+				double R = (2.4048 * c / (2.0 * PI * noteFreq)) * effectiveScale;
 				mass = sigma * PI * R * R;
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
-					double f = noteFreq * std::sqrt((double)n);
-					raw.push_back({ f, std::sin(n * PI * p.pos), std::sin(n * PI * p.pickup) });
+					double f = noteFreq * std::sqrt((double)n) * (1.0 + 0.03 * p.shape_x - 0.03 * p.shape_y);
+					raw.push_back({ f, std::sin(n * PI * (p.pos + p.shape_z * 0.1)), std::sin(n * PI * (p.pickup + p.shape_z * 0.1)) });
 				}
 			}
 			else if (p.geom == GEOM_DISC)
 			{
 				double h = p.thickness;
 				double K = std::sqrt(p.young * h * h / (12.0 * p.density));
-				double R = std::sqrt(2.0 * PI * K / noteFreq);
+				double R = std::sqrt(2.0 * PI * K / noteFreq) * effectiveScale;
 				mass = juce::jmax(0.001, p.density * PI * R * R * h * 0.1);
-				double domeShift = p.shape_z * 800.0;
+				double domeShift = p.shape_z * 800.0 / effectiveScale;
 				for (int m_d = 0; m_d <= 5; ++m_d)
 				{
 					for (int n_c = 0; n_c <= 3; ++n_c)
 					{
 						if (m_d == 0 && n_c == 0) continue;
-						double beta = (2.0 * n_c + m_d);
+						double beta = (2.0 * n_c + m_d) * (1.0 + 0.08 * p.shape_x * m_d - 0.08 * p.shape_y * n_c);
 						double f = std::sqrt(std::pow((beta * beta * PI / (2.0 * R * R)) * K, 2.0) + domeShift * domeShift);
 						raw.push_back({ f, SQRT2 * std::cos(m_d * PI * p.pos), SQRT2 * std::cos(m_d * PI * p.pickup) });
 					}
@@ -122,11 +123,11 @@ namespace instrument
 			else
 			{
 				double c = 343.0;
-				double L = c / (2.0 * noteFreq);
-				mass = 0.01;
+				double L = (c / (2.0 * noteFreq)) * effectiveScale;
+				mass = 0.01 * effectiveScale;
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
-					double f = n * noteFreq * (1.0 + p.shape_z * 0.08 * n);
+					double f = (n * noteFreq / effectiveScale) * (1.0 + p.shape_z * 0.08 * n + 0.03 * p.shape_x);
 					raw.push_back({ f, SQRT2 * std::sin(n * PI * p.pos), SQRT2 * std::sin(n * PI * p.pickup) });
 				}
 			}
@@ -145,7 +146,17 @@ namespace instrument
 				if (!keepState)
 					at_p_cur[k] = r.at_p;
 
-				double sigma = PI * r.f * p.loss + 1.0;
+				double bodyLossMultiplier = 1.0;
+				if (p.body == 1)
+					bodyLossMultiplier = (k <= 3) ? 0.75 : 1.1;
+				else if (p.body == 2)
+					bodyLossMultiplier = (k <= 2) ? 1.3 : 0.95;
+				else if (p.body == 3)
+					bodyLossMultiplier = 0.85;
+				else if (p.body == 4)
+					bodyLossMultiplier = 1.05;
+
+				double sigma = PI * r.f * p.loss * bodyLossMultiplier + 1.0;
 				double w = 2.0 * PI * r.f;
 				double wd = std::sqrt(std::max(w * w - sigma * sigma, 1e-6));
 				double radius = std::exp(-sigma * dt);
@@ -238,6 +249,7 @@ namespace instrument
 		double moduleF0[NUM_MODULES] = { 440.0, 440.0, 440.0, 440.0 };
 
 		double strikeForces[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
+		int activeExciterType[NUM_MODULES] = { 0, 0, 0, 0 };
 		int bowActiveSamples[NUM_MODULES] = { 0, 0, 0, 0 };
 		double bowForce[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
 		double modOut[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
@@ -258,6 +270,7 @@ namespace instrument
 				bodies[i].setup(m.modules[i], f0, sr, false);
 				strikeForces[i] = 0.0;
 				bowActiveSamples[i] = 0;
+				activeExciterType[i] = 0;
 				lfos[i].reset();
 
 				if (m.modules[i].geom != GEOM_OFF)
@@ -287,15 +300,32 @@ namespace instrument
 			moduleF0[moduleIdx] = f0;
 			bodies[moduleIdx].setup(m.modules[moduleIdx], f0, sr, true);
 
+			activeExciterType[moduleIdx] = exciterType;
 			const auto& mod = m.modules[moduleIdx];
+
 			if (exciterType == 0)
+			{
 				strikeForces[moduleIdx] += mod.strike_f * vel * 2.5;
+			}
 			else if (exciterType == 1)
+			{
 				strikeForces[moduleIdx] += mod.pluck_f * vel * 1.2;
+			}
 			else if (exciterType == 2)
 			{
 				bowActiveSamples[moduleIdx] = static_cast<int>(0.070 / dt);
 				bowForce[moduleIdx] = mod.bow_f * vel * 5.0;
+			}
+			else if (exciterType == 3)
+			{
+				bowActiveSamples[moduleIdx] = static_cast<int>(0.150 / dt);
+				bowForce[moduleIdx] = mod.blow_f * vel * 4.0;
+			}
+			else if (exciterType == 4)
+			{
+				strikeForces[moduleIdx] += mod.break_f * vel * 4.0;
+				bowActiveSamples[moduleIdx] = static_cast<int>(0.025 / dt);
+				bowForce[moduleIdx] = mod.break_f * vel * 8.0;
 			}
 		}
 
@@ -320,11 +350,29 @@ namespace instrument
 				if (bowActiveSamples[i] > 0)
 				{
 					bowActiveSamples[i]--;
-					double targetV = 0.25;
-					double curV = (bodies[i].count > 0) ? ((bodies[i].q[0] - bodies[i].q1[0]) / dt) : 0.0;
-					double dv = targetV - curV;
-					double fric = bowForce[i] * (dv / (0.1 + std::fabs(dv))) * std::exp(-2.0 * dv * dv);
-					f_mod[i] += fric;
+
+					if (activeExciterType[i] == 2)
+					{
+						double targetV = 0.25;
+						double curV = (bodies[i].count > 0) ? ((bodies[i].q[0] - bodies[i].q1[0]) / dt) : 0.0;
+						double dv = targetV - curV;
+						double fric = bowForce[i] * (dv / (0.1 + std::fabs(dv))) * std::exp(-2.0 * dv * dv);
+						f_mod[i] += fric;
+					}
+					else if (activeExciterType[i] == 3)
+					{
+						static std::mt19937 noiseRng(1337 + i);
+						std::uniform_real_distribution<double> noiseDist(-1.0, 1.0);
+						double breath = noiseDist(noiseRng) * bowForce[i] * 0.4;
+						f_mod[i] += breath;
+					}
+					else if (activeExciterType[i] == 4)
+					{
+						static std::mt19937 breakRng(777 + i);
+						std::uniform_real_distribution<double> bDist(-1.0, 1.0);
+						double snap = bDist(breakRng) * bowForce[i] * std::exp(-(0.025 - bowActiveSamples[i] * dt) * 80.0);
+						f_mod[i] += snap;
+					}
 				}
 
 				double lfoVal = lfos[i].tick(m.modules[i].lfo, dt);

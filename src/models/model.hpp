@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "InstrumentContract.hpp"
 
@@ -29,8 +31,12 @@ namespace instrument
 	struct BodyModuleParams
 	{
 		int geom = GEOM_OFF;
+		int body = 0;
+		double body_size = 1.0;
 		double pitchOffset = 0.0;
 		double shape_z = 0.0;
+		double shape_x = 0.0;
+		double shape_y = 0.0;
 		double thickness = 0.001;
 		double density = 7850.0;
 		double young = 2e11;
@@ -44,6 +50,8 @@ namespace instrument
 		double strike_f = 3.0;
 		double pluck_f = 5.0;
 		double bow_f = 0.5;
+		double blow_f = 0.5;
+		double break_f = 2.0;
 
 		LfoParams lfo;
 	};

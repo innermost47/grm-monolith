@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "InstrumentContract.hpp"
 #include <vector>
@@ -19,9 +21,13 @@ namespace instrument
 					int defGeom = (i == 1) ? 1 : ((i == 2) ? 5 : 0);
 
 					p.push_back(grm::ParamDef::Choice(prefix + "geom", "Topology", geoms, defGeom));
+					const std::vector<std::string> bodyTypes = { "Standard", "Dreadnought", "Archtop", "Jumbo", "Concert" };
+					p.push_back(grm::ParamDef::Choice(prefix + "body", "Resonator Body", bodyTypes, 0));
+					p.push_back(grm::ParamDef::Float(prefix + "body_size", "Body Size", 0.5f, 2.0f, 1.0f, "x"));
 					p.push_back(grm::ParamDef::Float(prefix + "pitch", "Semitones", -24.0f, 24.0f, 0.0f, "st"));
 					p.push_back(grm::ParamDef::Float(prefix + "shape_z", "Shape Z", 0.0f, 1.0f, 0.0f, ""));
-
+					p.push_back(grm::ParamDef::Float(prefix + "shape_x", "Shape X", -1.0f, 1.0f, 0.0f, ""));
+					p.push_back(grm::ParamDef::Float(prefix + "shape_y", "Shape Y", -1.0f, 1.0f, 0.0f, ""));
 					p.push_back(grm::ParamDef::Float(prefix + "thickness", "Thickness", 0.0005f, 0.010f, 0.001f, "m"));
 					p.push_back(grm::ParamDef::Float(prefix + "density", "Density", 500.0f, 15000.0f, 7850.0f, "kg/m³"));
 					p.push_back(grm::ParamDef::Float(prefix + "young", "Young Mod.", 1e8f, 4e11f, 2e11f, "Pa"));
@@ -35,6 +41,8 @@ namespace instrument
 					p.push_back(grm::ParamDef::Float(prefix + "strike_f", "Strike Force", 0.1f, 15.0f, 3.0f, "m/s"));
 					p.push_back(grm::ParamDef::Float(prefix + "pluck_f", "Pluck Force", 0.1f, 50.0f, 5.0f, "N"));
 					p.push_back(grm::ParamDef::Float(prefix + "bow_f", "Bow Force", 0.01f, 5.0f, 0.5f, "N"));
+					p.push_back(grm::ParamDef::Float(prefix + "blow_f", "Blow Force", 0.01f, 5.0f, 0.5f, "N"));
+					p.push_back(grm::ParamDef::Float(prefix + "break_f", "Break Force", 0.1f, 50.0f, 5.0f, "N"));
 
 					p.push_back(grm::ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", { "Sine", "Triangle", "Saw", "Square", "Chaos" }, 0));
 					p.push_back(grm::ParamDef::Choice(prefix + "lfo_target", "LFO Target", { "None", "Tension", "Loss", "Shape Z", "Pickup" }, 0));

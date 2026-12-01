@@ -32,8 +32,12 @@ namespace instrument
 			auto& m = outModel.modules[i];
 
 			m.geom = (int)std::lround(s[p + "geom"]);
+			m.body = (int)std::lround(s[p + "body"]);
+			m.body_size = pos_or(s[p + "body_size"], 1.0);
 			m.pitchOffset = s[p + "pitch"];
 			m.shape_z = s[p + "shape_z"];
+			m.shape_x = s[p + "shape_x"];
+			m.shape_y = s[p + "shape_y"];
 			m.thickness = s[p + "thickness"];
 			m.density = s[p + "density"];
 			m.young = s[p + "young"];
@@ -46,6 +50,8 @@ namespace instrument
 			m.strike_f = pos_or(s[p + "strike_f"], 3.0);
 			m.pluck_f = pos_or(s[p + "pluck_f"], 5.0);
 			m.bow_f = pos_or(s[p + "bow_f"], 0.5);
+			m.blow_f = pos_or(s[p + "blow_f"], 0.5);
+			m.break_f = pos_or(s[p + "break_f"], 2.0);
 
 			m.lfo.wave = static_cast<int>(std::lround(s[p + "lfo_wave"]));
 			m.lfo.target = static_cast<int>(std::lround(s[p + "lfo_target"]));

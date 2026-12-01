@@ -610,6 +610,12 @@ namespace grm
 				? slider.findColour(juce::Slider::rotarySliderFillColourId)
 				: juce::Colour(palette.terracotta);
 
+
+			if (!slider.isEnabled())
+			{
+				accentColour = juce::Colour(palette.darkGrey);
+			}
+
 			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height).reduced(6.0f);
 			auto radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) / 2.0f;
 			auto toAngle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);

@@ -18,7 +18,9 @@ namespace instrument
 	{
 		ExciterStrike = 0,
 		ExciterPluck = 1,
-		ExciterBow = 2
+		ExciterBow = 2,
+		ExciterBlow = 3,
+		ExciterBreak = 4
 	};
 
 	struct StepState
@@ -163,7 +165,7 @@ namespace instrument
 	};
 }
 
-class StepSequencerComponent : public juce::Component
+class StepSequencerComponent : public juce::Component, private juce::Timer
 {
 public:
 	StepSequencerComponent(instrument::SequencerData& data)
@@ -239,8 +241,12 @@ public:
 
 	void mouseUp(const juce::MouseEvent&) override
 	{
+		holdingAction = 0;
+		holdCounter = 0;
+		stopTimer();
 		isDraggingBpm = false;
 	}
+
 
 	void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
 	{
@@ -277,6 +283,30 @@ private:
 	float dragStartBpm = 120.0f;
 	float dragStartY = 0.0f;
 	bool isDraggingBpm = false;
+	int holdingAction = 0;
+	int holdCounter = 0;
+
+	void timerCallback() override
+	{
+		if (holdingAction != 0)
+		{
+			holdCounter++;
+			if (holdCounter == 1)
+			{
+				startTimer(70);
+			}
+
+			float stepAmt = 1.0f;
+			if (holdCounter > 10) stepAmt = 2.0f;
+			if (holdCounter > 25) stepAmt = 5.0f;
+
+			float cur = seqData.bpm.load();
+			float next = juce::jlimit(20.0f, 300.0f, cur + (float)holdingAction * stepAmt);
+			seqData.bpm.store(next);
+			seqData.syncToHost.store(false);
+			repaint();
+		}
+	}
 
 	void drawHeader(juce::Graphics& g, juce::Rectangle<float> area)
 	{
@@ -374,8 +404,12 @@ private:
 
 		auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
 		int excType = seqData.tracks[trackIdx].exciterType.load();
-		juce::String excName = (excType == instrument::ExciterPluck) ? "PLUCK" : ((excType == instrument::ExciterBow) ? "BOW" : "STRIKE");
-		juce::Colour excColour = (excType == instrument::ExciterPluck) ? juce::Colour(palette.cyan) : ((excType == instrument::ExciterBow) ? juce::Colour(palette.rose) : juce::Colour(palette.amber));
+		juce::String excName = "STRIKE";
+		juce::Colour excColour = juce::Colour(palette.amber);
+		if (excType == instrument::ExciterPluck) { excName = "PLUCK"; excColour = juce::Colour(palette.cyan); }
+		else if (excType == instrument::ExciterBow) { excName = "BOW"; excColour = juce::Colour(palette.rose); }
+		else if (excType == instrument::ExciterBlow) { excName = "BLOW"; excColour = juce::Colour(palette.teal); }
+		else if (excType == instrument::ExciterBreak) { excName = "BREAK"; excColour = juce::Colour(palette.terracotta); }
 
 		g.setColour(juce::Colour(palette.charcoalDark));
 		g.fillRoundedRectangle(exciterBox, 3.0f);
@@ -593,13 +627,19 @@ private:
 
 				if (minusBtn.contains(e.position))
 				{
+					holdingAction = -1;
+					holdCounter = 0;
 					seqData.bpm.store(std::max(20.0f, seqData.bpm.load() - 1.0f));
 					seqData.syncToHost.store(false);
+					startTimer(400);
 				}
 				else if (plusBtn.contains(e.position))
 				{
+					holdingAction = 1;
+					holdCounter = 0;
 					seqData.bpm.store(std::min(300.0f, seqData.bpm.load() + 1.0f));
 					seqData.syncToHost.store(false);
+					startTimer(400);
 				}
 				else
 				{
@@ -663,7 +703,7 @@ private:
 					if (exciterBox.contains(e.position))
 					{
 						int currentType = seqData.tracks[t].exciterType.load();
-						seqData.tracks[t].exciterType.store((currentType + 1) % 3);
+						seqData.tracks[t].exciterType.store((currentType + 1) % 5);
 						repaint();
 						return;
 					}

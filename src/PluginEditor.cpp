@@ -18,7 +18,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1380, 760);
+	setSize(1380, 836);
 	setResizable(true, true);
 	setResizeLimits(1200, 680, 2560, 1440);
 }
@@ -88,14 +88,14 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto colRight = std::make_unique<Column>();
 		colRight->title = "ROOM ACOUSTICS";
 
-		auto roomPanel = std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold), rightClickCb);
+		auto roomPanel = std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold));
 		colRight->mainPanel = std::move(roomPanel);
 		colRight->container.addAndMakeVisible(*colRight->mainPanel);
 
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 
-		colRight->logoPanel = std::make_unique<LogoPanel>("GRM Monolith");
+		colRight->logoPanel = std::make_unique<LogoPanel>("GRM Monolith", "grm-equations.svg");
 		colRight->container.addAndMakeVisible(*colRight->logoPanel);
 
 		addAndMakeVisible(colRight->container);
