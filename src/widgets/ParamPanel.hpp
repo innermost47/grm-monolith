@@ -8,20 +8,20 @@
 class ParamPanel : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
 public:
-	ParamPanel(juce::AudioProcessorValueTreeState& apvts,
-		const juce::String& prefix,
-		const juce::String& title,
-		juce::Colour accentColour,
-		std::function<void(const juce::String&, juce::Component*)> rightClickCb = {},
-		const std::vector<std::pair<juce::String, juce::String>>& extraCouplings = {})
+	ParamPanel(juce::AudioProcessorValueTreeState &apvts,
+			   const juce::String &prefix,
+			   const juce::String &title,
+			   juce::Colour accentColour,
+			   std::function<void(const juce::String &, juce::Component *)> rightClickCb = {},
+			   const std::vector<std::pair<juce::String, juce::String>> &extraCouplings = {})
 		: apvtsRef(apvts), modPrefix(prefix), onRightClick(rightClickCb)
 	{
 		moduleTitle = title;
 		headerColour = accentColour;
 
-		const auto& defs = instrument::get_model_parameters();
+		const auto &defs = instrument::get_model_parameters();
 
-		for (const auto& def : defs)
+		for (const auto &def : defs)
 		{
 			juce::String idStr(def.id);
 			if (idStr.startsWith(prefix))
@@ -36,9 +36,9 @@ public:
 			}
 		}
 
-		for (const auto& [paramId, customLabel] : extraCouplings)
+		for (const auto &[paramId, customLabel] : extraCouplings)
 		{
-			for (const auto& def : defs)
+			for (const auto &def : defs)
 			{
 				if (def.id == paramId)
 				{
@@ -49,9 +49,8 @@ public:
 			}
 		}
 
-		auto it = std::find_if(controls.begin(), controls.end(), [](const auto& c) {
-			return c->paramId.endsWith("_geom");
-			});
+		auto it = std::find_if(controls.begin(), controls.end(), [](const auto &c)
+							   { return c->paramId.endsWith("_geom"); });
 		if (it != controls.end())
 		{
 			auto geomCtrl = std::move(*it);
@@ -74,44 +73,46 @@ public:
 		}
 	}
 
-	void parameterChanged(const juce::String&, float) override
+	void parameterChanged(const juce::String &, float) override
 	{
-		juce::MessageManager::callAsync([this]() {
-			updateEnabledStates();
-			});
+		juce::MessageManager::callAsync([this]()
+										{ updateEnabledStates(); });
 	}
 
 	void updateEnabledStates()
 	{
-		auto* param = apvtsRef.getRawParameterValue(modPrefix + "geom");
+		auto *param = apvtsRef.getRawParameterValue(modPrefix + "geom");
 		int geom = param ? static_cast<int>(std::lround(param->load())) : 1;
 		bool isOff = (geom == 0);
 
 		bool usesTension = (geom == 1 || geom == 3 || geom == 6);
 
-		for (auto& ctrl : controls)
+		for (auto &ctrl : controls)
 		{
 			if (ctrl->paramId.endsWith("_geom"))
 			{
 				ctrl->control->setEnabled(true);
-				if (ctrl->label) ctrl->label->setEnabled(true);
+				if (ctrl->label)
+					ctrl->label->setEnabled(true);
 			}
 			else if (ctrl->paramId.endsWith("_tension"))
 			{
 				bool enabled = !isOff && usesTension;
 				ctrl->control->setEnabled(enabled);
-				if (ctrl->label) ctrl->label->setEnabled(enabled);
+				if (ctrl->label)
+					ctrl->label->setEnabled(enabled);
 			}
 			else
 			{
 				ctrl->control->setEnabled(!isOff);
-				if (ctrl->label) ctrl->label->setEnabled(!isOff);
+				if (ctrl->label)
+					ctrl->label->setEnabled(!isOff);
 			}
 		}
 		repaint();
 	}
 
-	void paint(juce::Graphics& g) override
+	void paint(juce::Graphics &g) override
 	{
 		auto bounds = getLocalBounds().toFloat();
 		ui::Palette palette;
@@ -137,18 +138,58 @@ public:
 		bounds.removeFromTop(30.0f);
 
 		int y = bounds.getY();
-		int x = bounds.getX();
-		int w = bounds.getWidth();
+		const int x = bounds.getX();
+		const int w = bounds.getWidth();
 
-		ParamControl* geomCtrl = nullptr;
-		ParamControl* bodyCtrl = nullptr;
+		ParamControl *geomCtrl = nullptr;
+		ParamControl *bodyCtrl = nullptr;
+		std::vector<ParamControl *> couplingCtrls;
 
-		for (auto& ctrl : controls)
+		for (auto &ctrl : controls)
 		{
 			if (ctrl->paramId.endsWith("_geom"))
 				geomCtrl = ctrl.get();
 			else if (ctrl->paramId.endsWith("_body"))
 				bodyCtrl = ctrl.get();
+			else if (modPrefix != "coup_" && ctrl->paramId.startsWith("coup_"))
+				couplingCtrls.push_back(ctrl.get());
+		}
+
+		int bottomY = bounds.getBottom();
+		for (size_t i = couplingCtrls.size(); i > 0; --i)
+		{
+			ParamControl *ctrlR = couplingCtrls[i - 1];
+			ParamControl *ctrlL = nullptr;
+
+			if (i >= 2)
+			{
+				ctrlL = couplingCtrls[i - 2];
+				i--;
+			}
+
+			if (ctrlL != nullptr)
+			{
+				const float halfW = (w - 4.0f) * 0.5f;
+				const int leftW = static_cast<int>(halfW);
+				const int rightX = static_cast<int>(x + halfW + 4.0f);
+				const int rightW = static_cast<int>(halfW);
+
+				const int rowTop = bottomY - 50;
+				ctrlL->label->setBounds(x, rowTop, leftW, 13);
+				ctrlL->control->setBounds(x, rowTop + 14, leftW, 36);
+
+				ctrlR->label->setBounds(rightX, rowTop, rightW, 13);
+				ctrlR->control->setBounds(rightX, rowTop + 14, rightW, 36);
+
+				bottomY = rowTop - 4;
+			}
+			else
+			{
+				const int rowTop = bottomY - 50;
+				ctrlR->label->setBounds(x, rowTop, w, 13);
+				ctrlR->control->setBounds(x, rowTop + 14, w, 36);
+				bottomY = rowTop - 4;
+			}
 		}
 
 		if (geomCtrl != nullptr && bodyCtrl != nullptr)
@@ -181,28 +222,32 @@ public:
 			y += 24;
 		}
 
+		auto isExcluded = [&](const ParamControl *candidate)
+		{
+			if (candidate == geomCtrl || candidate == bodyCtrl)
+				return true;
+			return std::find(couplingCtrls.begin(), couplingCtrls.end(), candidate) != couplingCtrls.end();
+		};
+
 		for (size_t i = 0; i < controls.size(); ++i)
 		{
-			auto& ctrl = controls[i];
-			if (ctrl.get() == geomCtrl || ctrl.get() == bodyCtrl)
+			auto &ctrl = controls[i];
+			if (isExcluded(ctrl.get()))
 				continue;
 
-			bool isCombo = (dynamic_cast<juce::ComboBox*>(ctrl->control.get()) != nullptr);
-			bool isSlider = (dynamic_cast<juce::Slider*>(ctrl->control.get()) != nullptr);
+			bool isCombo = (dynamic_cast<juce::ComboBox *>(ctrl->control.get()) != nullptr);
+			bool isSlider = (dynamic_cast<juce::Slider *>(ctrl->control.get()) != nullptr);
 
 			if (isCombo)
 			{
-				if (i + 1 < controls.size()
-					&& controls[i + 1].get() != geomCtrl
-					&& controls[i + 1].get() != bodyCtrl
-					&& dynamic_cast<juce::ComboBox*>(controls[i + 1]->control.get()) != nullptr)
+				if (i + 1 < controls.size() && !isExcluded(controls[i + 1].get()) && dynamic_cast<juce::ComboBox *>(controls[i + 1]->control.get()) != nullptr)
 				{
 					float halfW = (w - 4.0f) * 0.5f;
 
 					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
 					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 22);
 
-					auto& ctrlR = controls[i + 1];
+					auto &ctrlR = controls[i + 1];
 					int xR = static_cast<int>(x + halfW + 4.0f);
 					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
 					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 22);
@@ -220,17 +265,14 @@ public:
 			}
 			else if (isSlider)
 			{
-				if (i + 1 < controls.size()
-					&& controls[i + 1].get() != geomCtrl
-					&& controls[i + 1].get() != bodyCtrl
-					&& dynamic_cast<juce::Slider*>(controls[i + 1]->control.get()) != nullptr)
+				if (i + 1 < controls.size() && !isExcluded(controls[i + 1].get()) && dynamic_cast<juce::Slider *>(controls[i + 1]->control.get()) != nullptr)
 				{
 					float halfW = (w - 4.0f) * 0.5f;
 
 					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
 					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 36);
 
-					auto& ctrlR = controls[i + 1];
+					auto &ctrlR = controls[i + 1];
 					int xR = static_cast<int>(x + halfW + 4.0f);
 					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
 					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 36);
@@ -256,11 +298,11 @@ public:
 		}
 	}
 
-	void mouseDown(const juce::MouseEvent& e) override
+	void mouseDown(const juce::MouseEvent &e) override
 	{
 		if (e.mods.isPopupMenu())
 		{
-			for (auto& ctrl : controls)
+			for (auto &ctrl : controls)
 			{
 				if (e.eventComponent == ctrl->label.get() || e.eventComponent == ctrl->control.get() ||
 					ctrl->control->isParentOf(e.eventComponent) || ctrl->label->isParentOf(e.eventComponent))
@@ -278,10 +320,10 @@ public:
 		int h = 30 + 8;
 		for (size_t i = 0; i < controls.size(); ++i)
 		{
-			auto& ctrl = controls[i];
-			if (dynamic_cast<juce::ComboBox*>(ctrl->control.get()) != nullptr)
+			auto &ctrl = controls[i];
+			if (dynamic_cast<juce::ComboBox *>(ctrl->control.get()) != nullptr)
 			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox*>(controls[i + 1]->control.get()) != nullptr)
+				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox *>(controls[i + 1]->control.get()) != nullptr)
 				{
 					h += 36 + 3;
 					i++;
@@ -291,9 +333,9 @@ public:
 					h += 36 + 3;
 				}
 			}
-			else if (dynamic_cast<juce::Slider*>(ctrl->control.get()) != nullptr)
+			else if (dynamic_cast<juce::Slider *>(ctrl->control.get()) != nullptr)
 			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::Slider*>(controls[i + 1]->control.get()) != nullptr)
+				if (i + 1 < controls.size() && dynamic_cast<juce::Slider *>(controls[i + 1]->control.get()) != nullptr)
 				{
 					h += 50 + 3;
 					i++;
@@ -322,10 +364,10 @@ public:
 		std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> buttonAttach;
 	};
 
-	const std::vector<std::unique_ptr<ParamControl>>& getControls() const { return controls; }
+	const std::vector<std::unique_ptr<ParamControl>> &getControls() const { return controls; }
 
 private:
-	void addControl(juce::AudioProcessorValueTreeState& apvts, const grm::ParamDef& def, const juce::String& displayName, juce::Colour knobColour)
+	void addControl(juce::AudioProcessorValueTreeState &apvts, const grm::ParamDef &def, const juce::String &displayName, juce::Colour knobColour)
 	{
 		auto ctrl = std::make_unique<ParamControl>();
 		ctrl->paramId = def.id;
@@ -361,9 +403,10 @@ private:
 			auto slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
 			slider->setColour(juce::Slider::rotarySliderFillColourId, knobColour);
 			const juce::String unitCopy = def.unit;
-			slider->textFromValueFunction = [unitCopy](double v) {
+			slider->textFromValueFunction = [unitCopy](double v)
+			{
 				return ui::formatCompactSliderValue(v, unitCopy);
-				};
+			};
 			slider->updateText();
 			ctrl->sliderAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, def.id, *slider);
 			slider->addMouseListener(this, true);
@@ -374,10 +417,10 @@ private:
 		controls.push_back(std::move(ctrl));
 	}
 
-	juce::AudioProcessorValueTreeState& apvtsRef;
+	juce::AudioProcessorValueTreeState &apvtsRef;
 	juce::String modPrefix;
 	std::vector<std::unique_ptr<ParamControl>> controls;
 	juce::String moduleTitle;
 	juce::Colour headerColour;
-	std::function<void(const juce::String&, juce::Component*)> onRightClick;
+	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 };

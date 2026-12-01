@@ -49,7 +49,7 @@ namespace instrument
 			}
 		}
 
-		void setup(const BodyModuleParams& p, double f0, double sr, bool keepState = false)
+		void setup(const BodyModuleParams &p, double f0, double sr, bool keepState = false)
 		{
 			if (!keepState)
 				reset();
@@ -73,12 +73,12 @@ namespace instrument
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
 					double f = (n * c / (2.0 * L)) * (1.0 + p.shape_z * 0.05 * n + 0.02 * p.shape_x - 0.02 * p.shape_y);
-					raw.push_back({ f, SQRT2 * std::sin(n * PI * (p.pos + 0.03 * p.shape_x)), SQRT2 * std::sin(n * PI * (p.pickup + 0.03 * p.shape_y)) });
+					raw.push_back({f, SQRT2 * std::sin(n * PI * (p.pos + 0.03 * p.shape_x)), SQRT2 * std::sin(n * PI * (p.pickup + 0.03 * p.shape_y))});
 				}
 			}
 			else if (p.geom == GEOM_BAR)
 			{
-				static const double BETA[4] = { 4.73, 7.85, 11.0, 14.14 };
+				static const double BETA[4] = {4.73, 7.85, 11.0, 14.14};
 				double K = std::sqrt(p.young * p.thickness * p.thickness / (12.0 * p.density));
 				double L = std::sqrt(BETA[0] * BETA[0] * K / (2.0 * PI * noteFreq));
 				mass = p.density * p.thickness * p.thickness * 1.5 * L * effectiveScale;
@@ -87,7 +87,7 @@ namespace instrument
 					double beta = n <= 4 ? BETA[n - 1] : (2 * n + 1) * PI / 2.0;
 					double arch = (n == 2) ? (1.0 - 0.25 * p.shape_z + 0.1 * p.shape_x) : (1.0 + 0.05 * p.shape_y);
 					double f = (beta * beta * K / (2.0 * PI * L * L)) * arch;
-					raw.push_back({ f, bar_shape(n, beta, p.pos + 0.05 * p.shape_x), bar_shape(n, beta, p.pickup + 0.05 * p.shape_y) });
+					raw.push_back({f, bar_shape(n, beta, p.pos + 0.05 * p.shape_x), bar_shape(n, beta, p.pickup + 0.05 * p.shape_y)});
 				}
 			}
 			else if (p.geom == GEOM_MEMBRANE)
@@ -99,7 +99,7 @@ namespace instrument
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
 					double f = noteFreq * std::sqrt((double)n) * (1.0 + 0.03 * p.shape_x - 0.03 * p.shape_y);
-					raw.push_back({ f, std::sin(n * PI * (p.pos + p.shape_z * 0.1)), std::sin(n * PI * (p.pickup + p.shape_z * 0.1)) });
+					raw.push_back({f, std::sin(n * PI * (p.pos + p.shape_z * 0.1)), std::sin(n * PI * (p.pickup + p.shape_z * 0.1))});
 				}
 			}
 			else if (p.geom == GEOM_DISC)
@@ -113,10 +113,11 @@ namespace instrument
 				{
 					for (int n_c = 0; n_c <= 3; ++n_c)
 					{
-						if (m_d == 0 && n_c == 0) continue;
+						if (m_d == 0 && n_c == 0)
+							continue;
 						double beta = (2.0 * n_c + m_d) * (1.0 + 0.08 * p.shape_x * m_d - 0.08 * p.shape_y * n_c);
 						double f = std::sqrt(std::pow((beta * beta * PI / (2.0 * R * R)) * K, 2.0) + domeShift * domeShift);
-						raw.push_back({ f, SQRT2 * std::cos(m_d * PI * p.pos), SQRT2 * std::cos(m_d * PI * p.pickup) });
+						raw.push_back({f, SQRT2 * std::cos(m_d * PI * p.pos), SQRT2 * std::cos(m_d * PI * p.pickup)});
 					}
 				}
 			}
@@ -128,15 +129,16 @@ namespace instrument
 				for (int n = 1; n <= MODES_PER_MODULE; ++n)
 				{
 					double f = (n * noteFreq / effectiveScale) * (1.0 + p.shape_z * 0.08 * n + 0.03 * p.shape_x);
-					raw.push_back({ f, SQRT2 * std::sin(n * PI * p.pos), SQRT2 * std::sin(n * PI * p.pickup) });
+					raw.push_back({f, SQRT2 * std::sin(n * PI * p.pos), SQRT2 * std::sin(n * PI * p.pickup)});
 				}
 			}
 
-			std::sort(raw.begin(), raw.end(), [](const RawMode& a, const RawMode& b) { return a.f < b.f; });
+			std::sort(raw.begin(), raw.end(), [](const RawMode &a, const RawMode &b)
+					  { return a.f < b.f; });
 			double dt = 1.0 / sr;
 
 			int newCount = 0;
-			for (const auto& r : raw)
+			for (const auto &r : raw)
 			{
 				if (newCount >= MODES_PER_MODULE || r.f >= 0.45 * sr)
 					break;
@@ -193,15 +195,20 @@ namespace instrument
 	class LfoGenerator
 	{
 	public:
-		void reset() { phase = 0.0; chaosVal = 0.0; }
+		void reset()
+		{
+			phase = 0.0;
+			chaosVal = 0.0;
+		}
 
-		double tick(const LfoParams& p, double dt)
+		double tick(const LfoParams &p, double dt)
 		{
 			if (p.target == 0 || p.depth <= 0.001)
 				return 0.0;
 
 			phase += p.rate * dt;
-			if (phase >= 1.0) phase -= 1.0;
+			if (phase >= 1.0)
+				phase -= 1.0;
 
 			double val = 0.0;
 			if (p.wave == 0)
@@ -246,15 +253,15 @@ namespace instrument
 		double age = 0.0;
 		ResonatorBank bodies[NUM_MODULES];
 		LfoGenerator lfos[NUM_MODULES];
-		double moduleF0[NUM_MODULES] = { 440.0, 440.0, 440.0, 440.0 };
+		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 
-		double strikeForces[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
-		int activeExciterType[NUM_MODULES] = { 0, 0, 0, 0 };
-		int bowActiveSamples[NUM_MODULES] = { 0, 0, 0, 0 };
-		double bowForce[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
-		double modOut[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
+		double strikeForces[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		int activeExciterType[NUM_MODULES] = {0, 0, 0, 0};
+		int bowActiveSamples[NUM_MODULES] = {0, 0, 0, 0};
+		double bowForce[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		double modOut[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
-		void start(const Model& m, int n, double vel, double sr)
+		void start(const Model &m, int n, double vel, double sr)
 		{
 			note = n;
 			age = 0.0;
@@ -278,7 +285,7 @@ namespace instrument
 			}
 		}
 
-		void updateLiveParams(const Model& m, double sr)
+		void updateLiveParams(const Model &m, double sr)
 		{
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
@@ -286,7 +293,7 @@ namespace instrument
 			}
 		}
 
-		void triggerModule(int moduleIdx, int exciterType, int noteNum, double vel, const Model& m, double sr)
+		void triggerModule(int moduleIdx, int exciterType, int noteNum, double vel, const Model &m, double sr)
 		{
 			if (moduleIdx < 0 || moduleIdx >= NUM_MODULES)
 				return;
@@ -301,7 +308,7 @@ namespace instrument
 			bodies[moduleIdx].setup(m.modules[moduleIdx], f0, sr, true);
 
 			activeExciterType[moduleIdx] = exciterType;
-			const auto& mod = m.modules[moduleIdx];
+			const auto &mod = m.modules[moduleIdx];
 
 			if (exciterType == 0)
 			{
@@ -334,13 +341,13 @@ namespace instrument
 			held = false;
 		}
 
-		StereoOutput tick(const Model& m)
+		StereoOutput tick(const Model &m)
 		{
 			if (!active)
-				return { 0.0, 0.0 };
+				return {0.0, 0.0};
 			age += dt;
 
-			double f_mod[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
+			double f_mod[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
@@ -376,23 +383,67 @@ namespace instrument
 				}
 
 				double lfoVal = lfos[i].tick(m.modules[i].lfo, dt);
+				bool needsResonatorUpdate = false;
+				BodyModuleParams modParams = m.modules[i];
+
 				if (m.modules[i].lfo.target != 0 && std::abs(lfoVal) > 0.0001)
 				{
-					BodyModuleParams modParams = m.modules[i];
-					if (m.modules[i].lfo.target == 1)
-						modParams.tension = std::max(1.0, modParams.tension * (1.0 + lfoVal * 0.5));
-					else if (m.modules[i].lfo.target == 2)
+					switch (m.modules[i].lfo.target)
+					{
+					case 1:
+						modParams.tension = std::clamp(modParams.tension * (1.0 + lfoVal * 0.5), 5.0, 5000.0);
+						needsResonatorUpdate = true;
+						break;
+					case 2:
 						modParams.loss = std::clamp(modParams.loss * (1.0 + lfoVal), 1e-5, 0.05);
-					else if (m.modules[i].lfo.target == 3)
+						needsResonatorUpdate = true;
+						break;
+					case 3:
 						modParams.shape_z = std::clamp(modParams.shape_z + lfoVal * 0.5, 0.0, 1.0);
-					else if (m.modules[i].lfo.target == 4)
+						needsResonatorUpdate = true;
+						break;
+					case 4:
 						modParams.pickup = std::clamp(modParams.pickup + lfoVal * 0.3, 0.01, 0.99);
+						needsResonatorUpdate = true;
+						break;
+					case 5:
+						modParams.pitchOffset = std::clamp(modParams.pitchOffset + lfoVal * 12.0, -24.0, 24.0);
+						needsResonatorUpdate = true;
+						break;
+					case 6:
+						modParams.body_size = std::clamp(modParams.body_size * (1.0 + lfoVal * 0.35), 0.5, 2.0);
+						needsResonatorUpdate = true;
+						break;
+					case 7:
+						modParams.shape_x = std::clamp(modParams.shape_x + lfoVal * 0.5, -1.0, 1.0);
+						needsResonatorUpdate = true;
+						break;
+					case 8:
+						modParams.shape_y = std::clamp(modParams.shape_y + lfoVal * 0.5, -1.0, 1.0);
+						needsResonatorUpdate = true;
+						break;
+					case 9:
+						modParams.pos = std::clamp(modParams.pos + lfoVal * 0.3, 0.01, 0.99);
+						needsResonatorUpdate = true;
+						break;
+					case 10:
+						modParams.pan = std::clamp(modParams.pan + lfoVal * 0.8, -1.0, 1.0);
+						break;
+					case 11:
+						f_mod[i] += lfoVal * modParams.strike_f * velocity * 0.5;
+						break;
+					default:
+						break;
+					}
 
-					bodies[i].setup(modParams, moduleF0[i], 1.0 / dt, true);
+					if (needsResonatorUpdate)
+					{
+						bodies[i].setup(modParams, moduleF0[i], 1.0 / dt, true);
+					}
 				}
 			}
 
-			double v[NUM_MODULES] = { 0.0, 0.0, 0.0, 0.0 };
+			double v[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
 			v[0] = bodies[0].tick(f_mod[0], dt) * (held ? 1.0 : 0.85);
 
@@ -405,7 +456,7 @@ namespace instrument
 			f_mod[3] += v[2] * m.coupling.c34 * 3.0;
 			v[3] = bodies[3].tick(f_mod[3], dt) * (held ? 1.0 : 0.85);
 
-			StereoOutput out{ 0.0, 0.0 };
+			StereoOutput out{0.0, 0.0};
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
 				double panClamped = std::clamp(m.modules[i].pan, -1.0, 1.0);
@@ -448,12 +499,12 @@ namespace instrument
 			peak = 0.0;
 		}
 
-		void updateModel(const Model& m)
+		void updateModel(const Model &m)
 		{
 			model = m;
 			room.applyConfig(m.room);
 
-			for (auto& v : voices)
+			for (auto &v : voices)
 			{
 				if (v.active)
 					v.updateLiveParams(m, sampleRate);
@@ -508,10 +559,10 @@ namespace instrument
 			}
 		}
 
-		void render(juce::AudioBuffer<float>& buffer)
+		void render(juce::AudioBuffer<float> &buffer)
 		{
-			auto* left = buffer.getWritePointer(0);
-			auto* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+			auto *left = buffer.getWritePointer(0);
+			auto *right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
 			const int frames = buffer.getNumSamples();
 
 			double masterGain = std::pow(10.0, model.masterLevel / 20.0) * model.masterAutoGain;
@@ -519,15 +570,15 @@ namespace instrument
 			const double attack = 1.0 - std::exp(-1.0 / (0.0005 * sampleRate));
 			const double release = 1.0 - std::exp(-1.0 / (0.100 * sampleRate));
 
-			float maxModL[NUM_MODULES] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			float maxModR[NUM_MODULES] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			float maxModL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
+			float maxModR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 			float maxL = 0.0f, maxR = 0.0f;
 
 			for (int i = 0; i < frames; ++i)
 			{
 				double s_left = 0.0;
 				double s_right = 0.0;
-				for (auto& v : voices)
+				for (auto &v : voices)
 				{
 					if (v.active)
 					{
@@ -546,8 +597,10 @@ namespace instrument
 							float sigL = sig * gainL;
 							float sigR = sig * gainR;
 
-							if (sigL > maxModL[m]) maxModL[m] = sigL;
-							if (sigR > maxModR[m]) maxModR[m] = sigR;
+							if (sigL > maxModL[m])
+								maxModL[m] = sigL;
+							if (sigR > maxModR[m])
+								maxModR[m] = sigR;
 						}
 					}
 				}
@@ -571,10 +624,13 @@ namespace instrument
 				float finalR = right ? (float)(std::tanh(outR * 1.2) / std::tanh(1.2)) : finalL;
 
 				left[i] = finalL;
-				if (right) right[i] = finalR;
+				if (right)
+					right[i] = finalR;
 
-				if (std::abs(finalL) > maxL) maxL = std::abs(finalL);
-				if (std::abs(finalR) > maxR) maxR = std::abs(finalR);
+				if (std::abs(finalL) > maxL)
+					maxL = std::abs(finalL);
+				if (std::abs(finalR) > maxR)
+					maxR = std::abs(finalR);
 			}
 
 			for (int m = 0; m < NUM_MODULES; ++m)
@@ -594,10 +650,10 @@ namespace instrument
 		double smoothGain = 1.0;
 		double peak = 0.0;
 
-		std::atomic<float> modulePeaksL[NUM_MODULES]{ 0.0f, 0.0f, 0.0f, 0.0f };
-		std::atomic<float> modulePeaksR[NUM_MODULES]{ 0.0f, 0.0f, 0.0f, 0.0f };
-		std::atomic<float> masterPeakL{ 0.0f };
-		std::atomic<float> masterPeakR{ 0.0f };
+		std::atomic<float> modulePeaksL[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};
+		std::atomic<float> modulePeaksR[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};
+		std::atomic<float> masterPeakL{0.0f};
+		std::atomic<float> masterPeakR{0.0f};
 	};
 
 }

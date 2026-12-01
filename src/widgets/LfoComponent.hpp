@@ -9,7 +9,7 @@
 class LfoComponent : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
 public:
-	LfoComponent(juce::AudioProcessorValueTreeState& apvts, const juce::String& prefix, const juce::String& title, juce::Colour accentColour, std::function<void(const juce::String&, juce::Component*)> rightClickCb = {})
+	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
 		: cardTitle(title), cardColour(accentColour), modPrefix(prefix), apvtsRef(apvts), onRightClick(rightClickCb)
 	{
 		waveCombo.addItem("Sine", 1);
@@ -32,6 +32,13 @@ public:
 		targetCombo.addItem("Loss", 3);
 		targetCombo.addItem("Shape Z", 4);
 		targetCombo.addItem("Pickup", 5);
+		targetCombo.addItem("Pitch", 6);
+		targetCombo.addItem("Body Size", 7);
+		targetCombo.addItem("Shape X", 8);
+		targetCombo.addItem("Shape Y", 9);
+		targetCombo.addItem("In Position", 10);
+		targetCombo.addItem("Pan", 11);
+		targetCombo.addItem("Strike Force", 12);
 		targetAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_target", targetCombo);
 		targetCombo.addMouseListener(this, true);
 		addAndMakeVisible(targetCombo);
@@ -83,16 +90,15 @@ public:
 		}
 	}
 
-	void parameterChanged(const juce::String&, float) override
+	void parameterChanged(const juce::String &, float) override
 	{
-		juce::MessageManager::callAsync([this]() {
-			updateEnabledState();
-			});
+		juce::MessageManager::callAsync([this]()
+										{ updateEnabledState(); });
 	}
 
 	void updateEnabledState()
 	{
-		auto* param = apvtsRef.getRawParameterValue(modPrefix + "geom");
+		auto *param = apvtsRef.getRawParameterValue(modPrefix + "geom");
 		int geom = param ? static_cast<int>(std::lround(param->load())) : 1;
 		bool enabled = (geom != 0);
 
@@ -107,7 +113,7 @@ public:
 		repaint();
 	}
 
-	void paint(juce::Graphics& g) override
+	void paint(juce::Graphics &g) override
 	{
 		auto bounds = getLocalBounds().toFloat();
 		ui::Palette palette;
@@ -158,17 +164,33 @@ public:
 		depthSlider.setBounds(depthArea);
 	}
 
-	void mouseDown(const juce::MouseEvent& e) override
+	void mouseDown(const juce::MouseEvent &e) override
 	{
 		if (e.mods.isPopupMenu())
 		{
 			juce::String paramId = "";
-			juce::Component* target = nullptr;
+			juce::Component *target = nullptr;
 
-			if (e.eventComponent == &waveCombo || e.eventComponent == &waveLabel) { paramId = modPrefix + "lfo_wave"; target = &waveCombo; }
-			else if (e.eventComponent == &targetCombo || e.eventComponent == &targetLabel) { paramId = modPrefix + "lfo_target"; target = &targetCombo; }
-			else if (e.eventComponent == &rateSlider || e.eventComponent == &rateLabel) { paramId = modPrefix + "lfo_rate"; target = &rateSlider; }
-			else if (e.eventComponent == &depthSlider || e.eventComponent == &depthLabel) { paramId = modPrefix + "lfo_depth"; target = &depthSlider; }
+			if (e.eventComponent == &waveCombo || e.eventComponent == &waveLabel)
+			{
+				paramId = modPrefix + "lfo_wave";
+				target = &waveCombo;
+			}
+			else if (e.eventComponent == &targetCombo || e.eventComponent == &targetLabel)
+			{
+				paramId = modPrefix + "lfo_target";
+				target = &targetCombo;
+			}
+			else if (e.eventComponent == &rateSlider || e.eventComponent == &rateLabel)
+			{
+				paramId = modPrefix + "lfo_rate";
+				target = &rateSlider;
+			}
+			else if (e.eventComponent == &depthSlider || e.eventComponent == &depthLabel)
+			{
+				paramId = modPrefix + "lfo_depth";
+				target = &depthSlider;
+			}
 
 			if (paramId.isNotEmpty() && onRightClick)
 			{
@@ -185,6 +207,6 @@ private:
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> waveAttach, targetAttach;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, depthAttach;
-	juce::AudioProcessorValueTreeState& apvtsRef;
-	std::function<void(const juce::String&, juce::Component*)> onRightClick;
+	juce::AudioProcessorValueTreeState &apvtsRef;
+	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 };

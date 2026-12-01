@@ -4,14 +4,14 @@
 #include "PluginEditor.h"
 #include "models/parameters.hpp"
 
-GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
+GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
-	processor(p),
-	sequencerComponent(p.getSequencerData()),
-	vblankAttachment(this, [this](double timestampSec) {
+	  processor(p),
+	  sequencerComponent(p.getSequencerData()),
+	  vblankAttachment(this, [this](double timestampSec)
+					   {
 	updateMidiLabels();
-	updateLfoAnimations(timestampSec);
-		})
+	updateLfoAnimations(timestampSec); })
 {
 	buildColumnLayout();
 	addAndMakeVisible(sequencerComponent);
@@ -30,16 +30,22 @@ GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 
 void GrmMonolithPluginEditor::buildColumnLayout()
 {
-	auto& apvts = processor.getAPVTS();
+	auto &apvts = processor.getAPVTS();
 
-	auto rightClickCb = [this](const juce::String& paramId, juce::Component* target) {
+	auto rightClickCb = [this](const juce::String &paramId, juce::Component *target)
+	{
 		int idx = 0;
-		const auto& defs = instrument::get_model_parameters();
-		for (size_t d = 0; d < defs.size(); ++d) {
-			if (defs[d].id == paramId) { idx = static_cast<int>(d); break; }
+		const auto &defs = instrument::get_model_parameters();
+		for (size_t d = 0; d < defs.size(); ++d)
+		{
+			if (defs[d].id == paramId)
+			{
+				idx = static_cast<int>(d);
+				break;
+			}
 		}
 		showMidiLearnMenu(idx, target);
-		};
+	};
 
 	{
 		auto colLfo = std::make_unique<Column>();
@@ -50,14 +56,15 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m3_", "LFO GAMMA", juce::Colour(palette.emerald), rightClickCb));
 		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m4_", "LFO DELTA", juce::Colour(palette.mauve), rightClickCb));
 
-		for (auto& lfo : colLfo->lfoPanels)
+		for (auto &lfo : colLfo->lfoPanels)
 			colLfo->container.addAndMakeVisible(*lfo);
 
 		addAndMakeVisible(colLfo->container);
 		columns.push_back(std::move(colLfo));
 	}
 
-	struct ModSetup {
+	struct ModSetup
+	{
 		juce::String prefix;
 		juce::String title;
 		std::uint32_t colour;
@@ -65,13 +72,12 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 	};
 
 	std::vector<ModSetup> modSetups = {
-		{ "m1_", "ALPHA", palette.terracotta, { { "coup_1_2", "Coup -> Beta" }, { "coup_1_3", "Coup -> Gamma" } } },
-		{ "m2_", "BETA",  palette.teal,       { { "coup_2_3", "Coup -> Gamma" } } },
-		{ "m3_", "GAMMA", palette.emerald,    { { "coup_3_4", "Coup -> Delta" } } },
-		{ "m4_", "DELTA", palette.mauve,      {} }
-	};
+		{"m1_", "ALPHA", palette.terracotta, {{"coup_1_2", "Coup -> Beta"}, {"coup_1_3", "Coup -> Gamma"}}},
+		{"m2_", "BETA", palette.teal, {{"coup_2_3", "Coup -> Gamma"}}},
+		{"m3_", "GAMMA", palette.emerald, {{"coup_3_4", "Coup -> Delta"}}},
+		{"m4_", "DELTA", palette.mauve, {}}};
 
-	for (const auto& ms : modSetups)
+	for (const auto &ms : modSetups)
 	{
 		auto col = std::make_unique<Column>();
 		col->title = ms.title;
@@ -103,10 +109,10 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 	}
 }
 
-void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component* target)
+void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component *target)
 {
-	auto& ml = processor.getMidiLearnManager();
-	const auto& defs = instrument::get_model_parameters();
+	auto &ml = processor.getMidiLearnManager();
+	const auto &defs = instrument::get_model_parameters();
 	if (paramIndex < 0 || paramIndex >= static_cast<int>(defs.size()))
 		return;
 
@@ -126,33 +132,38 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component*
 	menu.addItem(3, "Clear All MIDI Mappings");
 
 	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
-		[this, paramIndex](int result)
-		{
-			auto& mLearn = processor.getMidiLearnManager();
-			if (result == 1)
-			{
-				if (mLearn.isLearning(paramIndex)) mLearn.cancelLearn();
-				else mLearn.startLearn(paramIndex);
-			}
-			else if (result == 2) mLearn.clearMapping(paramIndex);
-			else if (result == 3) mLearn.clearAll();
-			updateMidiLabels();
-		});
+					   [this, paramIndex](int result)
+					   {
+						   auto &mLearn = processor.getMidiLearnManager();
+						   if (result == 1)
+						   {
+							   if (mLearn.isLearning(paramIndex))
+								   mLearn.cancelLearn();
+							   else
+								   mLearn.startLearn(paramIndex);
+						   }
+						   else if (result == 2)
+							   mLearn.clearMapping(paramIndex);
+						   else if (result == 3)
+							   mLearn.clearAll();
+						   updateMidiLabels();
+					   });
 }
 
 void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 {
-	auto& apvts = processor.getAPVTS();
+	auto &apvts = processor.getAPVTS();
 
-	for (auto& col : columns)
+	for (auto &col : columns)
 	{
 		if (col->mixerPanel)
 			col->mixerPanel->updateMeters();
 
-		if (!col->mainPanel) continue;
-		for (auto& ctrl : col->mainPanel->getControls())
+		if (!col->mainPanel)
+			continue;
+		for (auto &ctrl : col->mainPanel->getControls())
 		{
-			if (auto* slider = dynamic_cast<juce::Slider*>(ctrl->control.get()))
+			if (auto *slider = dynamic_cast<juce::Slider *>(ctrl->control.get()))
 			{
 				bool isModulated = false;
 				float modVal = 0.0f;
@@ -160,23 +171,28 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 				for (int i = 1; i <= 4; ++i)
 				{
 					juce::String prefix = "m" + juce::String(i) + "_";
-					auto* rateParam = apvts.getRawParameterValue(prefix + "lfo_rate");
-					auto* depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
-					auto* targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
-					auto* waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
+					auto *rateParam = apvts.getRawParameterValue(prefix + "lfo_rate");
+					auto *depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
+					auto *targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
+					auto *waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
 
 					float rate = rateParam ? rateParam->load() : 2.0f;
 					float depth = depthParam ? depthParam->load() : 0.0f;
 					int target = targetParam ? static_cast<int>(targetParam->load()) : 0;
 					int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;
 
-					if (target == 0 || depth < 0.001f) continue;
+					if (target == 0 || depth < 0.001f)
+						continue;
 
 					juce::String targetParamId = "";
-					if (target == 1) targetParamId = prefix + "tension";
-					else if (target == 2) targetParamId = prefix + "loss";
-					else if (target == 3) targetParamId = prefix + "shape_z";
-					else if (target == 4) targetParamId = prefix + "pickup";
+					if (target == 1)
+						targetParamId = prefix + "tension";
+					else if (target == 2)
+						targetParamId = prefix + "loss";
+					else if (target == 3)
+						targetParamId = prefix + "shape_z";
+					else if (target == 4)
+						targetParamId = prefix + "pickup";
 
 					if (ctrl->paramId == targetParamId)
 					{
@@ -184,11 +200,16 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 						double phase = std::fmod(timestampSec * rate, 1.0);
 						double val = 0.0;
 
-						if (wave == 0)      val = std::sin(phase * 2.0 * 3.141592653589793);
-						else if (wave == 1) val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
-						else if (wave == 2) val = 2.0 * (phase - 0.5);
-						else if (wave == 3) val = (phase < 0.5) ? 1.0 : -1.0;
-						else                val = std::sin(phase * 13.0) * std::cos(phase * 19.0);
+						if (wave == 0)
+							val = std::sin(phase * 2.0 * 3.141592653589793);
+						else if (wave == 1)
+							val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
+						else if (wave == 2)
+							val = 2.0 * (phase - 0.5);
+						else if (wave == 3)
+							val = (phase < 0.5) ? 1.0 : -1.0;
+						else
+							val = std::sin(phase * 13.0) * std::cos(phase * 19.0);
 
 						modVal = static_cast<float>(val * depth * 0.35);
 						break;
@@ -208,20 +229,26 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 
 void GrmMonolithPluginEditor::updateMidiLabels()
 {
-	auto& ml = processor.getMidiLearnManager();
+	auto &ml = processor.getMidiLearnManager();
 	static bool blink = false;
 	blink = !blink;
 
-	const auto& defs = instrument::get_model_parameters();
+	const auto &defs = instrument::get_model_parameters();
 
-	for (auto& col : columns)
+	for (auto &col : columns)
 	{
-		if (!col->mainPanel) continue;
-		for (auto& ctrl : col->mainPanel->getControls())
+		if (!col->mainPanel)
+			continue;
+		for (auto &ctrl : col->mainPanel->getControls())
 		{
 			int idx = 0;
-			for (size_t d = 0; d < defs.size(); ++d) {
-				if (defs[d].id == ctrl->paramId) { idx = static_cast<int>(d); break; }
+			for (size_t d = 0; d < defs.size(); ++d)
+			{
+				if (defs[d].id == ctrl->paramId)
+				{
+					idx = static_cast<int>(d);
+					break;
+				}
 			}
 
 			if (ml.isLearning(idx))
@@ -247,7 +274,7 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 	}
 }
 
-void GrmMonolithPluginEditor::paint(juce::Graphics& g)
+void GrmMonolithPluginEditor::paint(juce::Graphics &g)
 {
 	g.fillAll(juce::Colour(palette.obsidian));
 }
@@ -256,7 +283,7 @@ void GrmMonolithPluginEditor::resized()
 {
 	auto bounds = getLocalBounds();
 
-	auto sequencerArea = bounds.removeFromBottom(185);
+	auto sequencerArea = bounds.removeFromBottom(200);
 	sequencerComponent.setBounds(sequencerArea);
 
 	bounds.removeFromBottom(4);
@@ -265,7 +292,7 @@ void GrmMonolithPluginEditor::resized()
 	columnsRow.flexDirection = juce::FlexBox::Direction::row;
 	columnsRow.alignItems = juce::FlexBox::AlignItems::stretch;
 
-	for (auto& col : columns)
+	for (auto &col : columns)
 	{
 		juce::FlexItem item(col->container);
 		item.flexGrow = 1.0f;
@@ -277,48 +304,67 @@ void GrmMonolithPluginEditor::resized()
 
 	columnsRow.performLayout(bounds);
 
+	const float uniformGap = 4.0f;
+
 	for (size_t colIdx = 0; colIdx < columns.size(); ++colIdx)
 	{
-		auto& col = columns[colIdx];
-		const int viewWidth = col->container.getWidth();
-		int contentWidth = viewWidth;
+		auto &col = columns[colIdx];
+		auto colBounds = col->container.getLocalBounds();
 
-		int y = 0;
-		int uniformGap = 4;
+		juce::FlexBox colBox;
+		colBox.flexDirection = juce::FlexBox::Direction::column;
+		colBox.alignItems = juce::FlexBox::AlignItems::stretch;
 
 		if (colIdx == 0 && !col->lfoPanels.empty())
 		{
-			int totalH = bounds.getHeight();
-			int lfoCardHeight = (totalH - (static_cast<int>(col->lfoPanels.size()) - 1) * uniformGap) / static_cast<int>(col->lfoPanels.size());
-			for (auto& lfo : col->lfoPanels)
+			for (size_t i = 0; i < col->lfoPanels.size(); ++i)
 			{
-				lfo->setBounds(0, y, contentWidth, lfoCardHeight);
-				y += lfoCardHeight + uniformGap;
+				juce::FlexItem lfoItem(*col->lfoPanels[i]);
+				lfoItem.flexGrow = 1.0f;
+				lfoItem.flexShrink = 1.0f;
+				lfoItem.flexBasis = 0.0f;
+				if (i + 1 < col->lfoPanels.size())
+					lfoItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);
+				colBox.items.add(lfoItem);
 			}
 		}
-
 		else
 		{
 			if (col->mainPanel)
 			{
-				int mainH = col->mainPanel->getRequiredHeight();
-				col->mainPanel->setBounds(0, y, contentWidth, mainH);
-				y += mainH + uniformGap;
+				juce::FlexItem mainItem(*col->mainPanel);
+				mainItem.flexGrow = 0.5f;
+				mainItem.flexShrink = 1.0f;
+				mainItem.flexBasis = 100.0f;
+				mainItem.minHeight = 80.0f;
+				if (col->mixerPanel || col->logoPanel)
+					mainItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);
+				colBox.items.add(mainItem);
 			}
 
 			if (col->mixerPanel)
 			{
-				int mixH = 285;
-				col->mixerPanel->setBounds(0, y, contentWidth, mixH);
-				y += mixH + uniformGap;
+				juce::FlexItem mixItem(*col->mixerPanel);
+				mixItem.flexGrow = 0.0f;
+				mixItem.flexShrink = 1.0f;
+				mixItem.flexBasis = 255.0f;
+				mixItem.minHeight = 140.0f;
+				if (col->logoPanel)
+					mixItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);
+				colBox.items.add(mixItem);
 			}
 
 			if (col->logoPanel)
 			{
-				int logoH = bounds.getHeight() - y;
-				if (logoH < 60) logoH = 60;
-				col->logoPanel->setBounds(0, y, contentWidth, logoH);
+				juce::FlexItem logoItem(*col->logoPanel);
+				logoItem.flexGrow = 1.0f;
+				logoItem.flexShrink = 1.0f;
+				logoItem.flexBasis = 160.0f;
+				logoItem.minHeight = 110.0f;
+				colBox.items.add(logoItem);
 			}
 		}
+
+		colBox.performLayout(colBounds);
 	}
 }
