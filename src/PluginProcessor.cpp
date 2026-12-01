@@ -2,15 +2,17 @@
 // Copyright(C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "models/parameters.hpp"
+#include "core/NetworkSolver.h"
+#include "core/ParameterRegistry.h"
+#include "models/Settings.hpp"
 
 juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::createLayout()
 {
 	std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-	for (const auto& def : instrument::get_model_parameters())
+	for (const auto& def : instrument::ParameterRegistry::definitions())
 	{
-		if (def.type == grm::ParamType::Choice)
+		if (def.type == instrument::ParamType::Choice)
 		{
 			juce::StringArray choiceArray;
 			for (const auto& c : def.choices)
@@ -22,7 +24,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 				choiceArray,
 				(int)def.defaultValue));
 		}
-		else if (def.type == grm::ParamType::Bool)
+		else if (def.type == instrument::ParamType::Bool)
 		{
 			params.push_back(std::make_unique<juce::AudioParameterBool>(
 				juce::ParameterID(def.id, 1),
@@ -46,7 +48,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
 	: AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
 	apvts(*this, nullptr, "PARAMS", createLayout())
 {
-	solver = std::make_unique<SolverThread>(apvts, mailbox);
+	solver = std::make_unique<instrument::SolverThread>(apvts, mailbox);
 }
 
 GrmMonolithAudioProcessor::~GrmMonolithAudioProcessor()
@@ -59,12 +61,12 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	solver->setSampleRate(sampleRate);
 	engine.prepare(sampleRate, samplesPerBlock);
 
-	grm::Settings initialSettings;
-	for (const auto& def : instrument::get_model_parameters())
+	instrument::Settings initialSettings;
+	for (const auto& def : instrument::ParameterRegistry::definitions())
 		initialSettings.values[def.id] = *apvts.getRawParameterValue(def.id);
 
 	instrument::Model initialModel;
-	instrument::solve_network(initialSettings, sampleRate, initialModel);
+	instrument::NetworkSolver::solve(initialSettings, sampleRate, initialModel);
 	engine.updateModel(initialModel);
 }
 
@@ -110,7 +112,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			{
 				synced = true;
 				double ppq = *pos.getPpqPosition();
-				int step = static_cast<int>(std::floor(ppq / 0.25)) % instrument::SEQ_STEPS;
+				int step = static_cast<int>(std::floor(ppq / instrument::SEQ_STEP_IN_QUARTERS)) % instrument::SEQ_STEPS;
 				if (step < 0) step += instrument::SEQ_STEPS;
 
 				if (step != lastProcessedStep)
@@ -139,7 +141,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	{
 		if (!sequencer.syncToHost.load() || !synced)
 		{
-			double samplesPerStep = (getSampleRate() * 60.0) / (currentBpm * 4.0);
+			double samplesPerStep = (getSampleRate() * instrument::SECONDS_PER_MINUTE) / (currentBpm * instrument::SEQ_STEPS_PER_QUARTER);
 			sequencerSampleCounter += buffer.getNumSamples();
 
 			if (sequencerSampleCounter >= samplesPerStep)

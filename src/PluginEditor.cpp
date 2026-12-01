@@ -2,7 +2,7 @@
 // Copyright(C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "models/parameters.hpp"
+#include "core/ParameterRegistry.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
@@ -35,7 +35,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 	auto rightClickCb = [this](const juce::String &paramId, juce::Component *target)
 	{
 		int idx = 0;
-		const auto &defs = instrument::get_model_parameters();
+		const auto &defs = instrument::ParameterRegistry::definitions();
 		for (size_t d = 0; d < defs.size(); ++d)
 		{
 			if (defs[d].id == paramId)
@@ -112,7 +112,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component *target)
 {
 	auto &ml = processor.getMidiLearnManager();
-	const auto &defs = instrument::get_model_parameters();
+	const auto &defs = instrument::ParameterRegistry::definitions();
 	if (paramIndex < 0 || paramIndex >= static_cast<int>(defs.size()))
 		return;
 
@@ -263,7 +263,7 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 	static bool blink = false;
 	blink = !blink;
 
-	const auto &defs = instrument::get_model_parameters();
+	const auto &defs = instrument::ParameterRegistry::definitions();
 
 	for (auto &col : columns)
 	{

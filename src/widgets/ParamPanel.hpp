@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../models/ui.hpp"
 #include <functional>
+#include "../core/ParameterRegistry.h"
+#include "../models/ui.hpp"
 
 class ParamPanel : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
@@ -19,7 +20,7 @@ public:
 		moduleTitle = title;
 		headerColour = accentColour;
 
-		const auto &defs = instrument::get_model_parameters();
+		const auto &defs = instrument::ParameterRegistry::definitions();
 
 		for (const auto &def : defs)
 		{
@@ -367,7 +368,7 @@ public:
 	const std::vector<std::unique_ptr<ParamControl>> &getControls() const { return controls; }
 
 private:
-	void addControl(juce::AudioProcessorValueTreeState &apvts, const grm::ParamDef &def, const juce::String &displayName, juce::Colour knobColour)
+	void addControl(juce::AudioProcessorValueTreeState &apvts, const instrument::ParamDef &def, const juce::String &displayName, juce::Colour knobColour)
 	{
 		auto ctrl = std::make_unique<ParamControl>();
 		ctrl->paramId = def.id;
@@ -380,7 +381,7 @@ private:
 		ctrl->label->addMouseListener(this, true);
 		addAndMakeVisible(*ctrl->label);
 
-		if (def.type == grm::ParamType::Choice)
+		if (def.type == instrument::ParamType::Choice)
 		{
 			auto combo = std::make_unique<juce::ComboBox>();
 			for (int i = 0; i < static_cast<int>(def.choices.size()); ++i)
@@ -390,7 +391,7 @@ private:
 			addAndMakeVisible(*combo);
 			ctrl->control = std::move(combo);
 		}
-		else if (def.type == grm::ParamType::Bool)
+		else if (def.type == instrument::ParamType::Bool)
 		{
 			auto btn = std::make_unique<juce::ToggleButton>(displayName);
 			ctrl->buttonAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, def.id, *btn);

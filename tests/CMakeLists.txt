@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Anthony Charretier
+
+juce_add_console_app(GrmMonolithTests
+    PRODUCT_NAME "GrmMonolithTests"
+)
+
+target_sources(GrmMonolithTests PRIVATE
+    ${GRM_CORE_SOURCES}
+    main.cpp
+    GoldenRenderTest.cpp
+    support/GoldenStore.cpp
+    support/OfflineRenderer.cpp
+    support/ScenarioCatalog.cpp
+)
+
+target_include_directories(GrmMonolithTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${PROJECT_SOURCE_DIR}/src"
+)
+
+target_compile_definitions(GrmMonolithTests PRIVATE
+    JUCE_USE_CURL=0
+    JUCE_WEB_BROWSER=0
+    JUCE_STANDALONE_APPLICATION=1
+    GRM_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
+)
+
+target_link_libraries(GrmMonolithTests PRIVATE
+    juce::juce_core
+    juce::juce_audio_basics
+    juce::juce_recommended_config_flags
+    cppgrm
+)
+
+add_test(NAME golden_render COMMAND GrmMonolithTests)

@@ -64,7 +64,7 @@ https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
   * Continuous coefficient updates without resetting modal states (`keepState = true`), allowing knobs (*loss, tension, thickness, density, Young's modulus, geometry, shape_z, shape_x, shape_y*) to be swept live while sequences loop without clicks or voice drops.
 * **Advanced 3D Shape Profiling (`shape_z`, `shape_x`, `shape_y`)**: Continuous morphological transformation—warp plate geometry into domes or elliptical profiles, flare acoustic tubes, or curve structural beams along multiple axes.
 * **Multi-Card Modular Rack UI**: Organizes synthesis controls into distinct modular cards (`ALPHA`, `BETA`, `GAMMA`, `DELTA`, `COUPLING & ROOM`, and the `MIXER`) with uniform grid spacing and clean minimal rotary knobs.
-* **Room & Space Acoustics (`RoomDSP.hpp`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage with fractional delay smoothing and soft-saturation feedback protection.
+* **Room & Space Acoustics (`core/RoomDSP`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage with fractional delay smoothing and soft-saturation feedback protection.
 
 ---
 

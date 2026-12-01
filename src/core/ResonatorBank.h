@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/CoreConstants.hpp"
+#include "models/BodyModuleParams.hpp"
+
+namespace instrument
+{
+	// Bank of second-order modal resonators representing one vibrating body.
+	class ResonatorBank
+	{
+	public:
+		void reset();
+		void setup(const BodyModuleParams &params, double f0, double sampleRate, bool keepState = false);
+		double tick(double inputForce, double dt);
+
+		int getModeCount() const { return count; }
+		double getFundamentalVelocity(double dt) const;
+
+	private:
+		static double bodyLossMultiplier(int body, int modeIndex);
+
+		int count = 0;
+		double a1[MODES_PER_MODULE], a2[MODES_PER_MODULE], b[MODES_PER_MODULE];
+		double q[MODES_PER_MODULE], q1[MODES_PER_MODULE];
+		double at_e[MODES_PER_MODULE], at_p[MODES_PER_MODULE];
+		double at_p_cur[MODES_PER_MODULE];
+		double mass = 1.0;
+	};
+}

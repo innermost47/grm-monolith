@@ -2,12 +2,12 @@
 // Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "Mailbox.hpp"
-#include "SolverThread.hpp"
-#include "models/model.hpp"
-#include "core/engine.hpp"
-#include "core/MidiLearn.hpp"
-#include "widgets/Sequencer.hpp" 
+#include "core/Engine.h"
+#include "core/Mailbox.hpp"
+#include "core/MidiLearnManager.h"
+#include "core/SolverThread.h"
+#include "models/Model.hpp"
+#include "models/SequencerData.h"
 
 class GrmMonolithAudioProcessor : public juce::AudioProcessor
 {
@@ -16,7 +16,7 @@ public:
 	~GrmMonolithAudioProcessor() override;
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
-	MidiLearnManager& getMidiLearnManager() { return midiLearn; }
+	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -25,7 +25,7 @@ public:
 	juce::AudioProcessorEditor* createEditor() override;
 	bool hasEditor() const override { return true; }
 
-	const juce::String getName() const override { return "GRM Open Labs"; }
+	const juce::String getName() const override { return JucePlugin_Name; }
 	bool acceptsMidi() const override { return true; }
 	bool producesMidi() const override { return false; }
 	double getTailLengthSeconds() const override { return 0.0; }
@@ -49,12 +49,12 @@ public:
 
 private:
 	juce::AudioProcessorValueTreeState apvts;
-	grmg::Mailbox<instrument::Model> mailbox;
-	std::unique_ptr<SolverThread> solver;
+	instrument::Mailbox<instrument::Model> mailbox;
+	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;
 	juce::MidiKeyboardState keyboardState;
 	instrument::SequencerData sequencer;
-	MidiLearnManager midiLearn;
+	instrument::MidiLearnManager midiLearn;
 	double sequencerSampleCounter = 0.0;
 	int lastProcessedStep = -1;
 

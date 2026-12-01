@@ -74,7 +74,29 @@ juce_add_plugin(GrmMonolith
             assets/icons/trash.svg
     )
 
+# Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
+set(GRM_CORE_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NetworkSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PanLaw.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ParameterRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BarTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/DiscTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/MembraneTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/StringTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/TopologyRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/TubeTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/models/SequencerData.cpp
+)
+
 target_sources(GrmMonolith PRIVATE
+    ${GRM_CORE_SOURCES}
+    src/core/MidiLearnManager.cpp
+    src/core/SolverThread.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/widgets/IconButton.cpp
@@ -97,3 +119,9 @@ target_link_libraries(GrmMonolith PRIVATE
 )
 
 juce_generate_juce_header(GrmMonolith)
+
+option(GRM_BUILD_TESTS "Build the GRM Monolith test suite" ON)
+if(GRM_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

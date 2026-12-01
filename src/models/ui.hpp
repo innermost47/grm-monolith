@@ -130,62 +130,7 @@ namespace ui {
 
 	struct Dimensions
 	{
-		int baseModalWidth = 600;
-		int baseModalHeight = 400;
-		int modalSideWidth = 150;
-		int modalMinHeight = 300;
-		int modalPadding = 18;
-		int modalTitleHeight = 30;
-		int modalRowHeight = 24;
-		int modalButtonWidth = 110;
-		int modalButtonHeight = 28;
-		int presetBarWidth = 320;
-		int tensionViewHeight = 66;
-		int editorWidth = 1600;
-		int editorHeight = 820;
-		int editorMinWidth = 1480;
-		int editorMinHeight = 760;
-		int sidebarPercent = 25;
-		int sideTabWidth = 108;
-		int sideTabHeight = 30;
-		int presetRowHeight = 34;
-		int mixerStripWidth = 120;
-		int vuMeterWidth = 16;
-		int feelLaneHeight = 34;
-		int topLineHeight = 44;
-		int titleWidth = 300;
-		int networksHeight = 200;
-		int mixerPercent = 34;
-		int neckPercent = 42;
-		int neckHeight = 160;
-		int minSmallBtnWidth = 24;
-		int minSmallBtnHeight = 24;
-		int iconButton = 24;
 		int iconButtonPadding = 5;
-		int sampleDetailHeightVst = 122;
-		int sampleDetailHeightStandalone = 94;
-		int sampleRowHeight = 64;
-		int mixerChannelKnob = 32;
-		int comboBoxBaseHeight = 20;
-		int trackBaseHeight = 80;
-		int waveformHeight = 45;
-		int sequencerHeight = 45;
-		int pageButtonSize = 16;
-		int tabBarHeight = 20;
-		int titlePanelHeight = 28;
-		int infoPanelHeight = 32;
-		int scaleAndDurationHeight = 114;
-		int configAreaHeight = 138;
-		int gateHeight = 70;
-		int distortionHeight = 82;
-		int bitcrusherHeight = 70;
-		int eqHeight = 130;
-		int filterHeight = 80;
-		int chorusHeight = 70;
-		int flangerHeight = 70;
-		int phaserHeight = 70;
-		int compressorHeight = 70;
-		int limiterHeight = 70;
 	};
 
 	struct FontFamily
