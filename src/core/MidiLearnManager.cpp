@@ -74,9 +74,9 @@ namespace instrument
 		}
 	}
 
-	void MidiLearnManager::saveToXml(juce::XmlElement &xml) const
+	std::unique_ptr<juce::XmlElement> MidiLearnManager::toXml() const
 	{
-		auto *learnXml = xml.createNewChildElement("MIDI_LEARN");
+		auto learnXml = std::make_unique<juce::XmlElement>("MIDI_LEARN");
 		const auto &defs = ParameterRegistry::definitions();
 		for (size_t i = 0; i < defs.size() && i < MAX_PARAMS; ++i)
 		{
@@ -88,17 +88,14 @@ namespace instrument
 				mapXml->setAttribute("cc", cc);
 			}
 		}
+		return learnXml;
 	}
 
-	void MidiLearnManager::loadFromXml(const juce::XmlElement &xml)
+	void MidiLearnManager::fromXml(const juce::XmlElement &learnXml)
 	{
 		clearAll();
-		auto *learnXml = xml.getChildByName("MIDI_LEARN");
-		if (learnXml == nullptr)
-			return;
-
 		const auto &defs = ParameterRegistry::definitions();
-		for (auto *mapXml : learnXml->getChildIterator())
+		for (auto *mapXml : learnXml.getChildIterator())
 		{
 			if (!mapXml->hasTagName("MAP"))
 				continue;

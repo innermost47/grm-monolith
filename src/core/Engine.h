@@ -20,7 +20,13 @@ namespace instrument
 		void triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity);
 		void noteOn(int note, float velocity);
 		void noteOff(int note);
+		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);
+
+		// Sample-accurate rendering: a block is rendered in ranges split at its events.
+		void beginBlock();
+		void renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples);
+		void endBlock();
 
 		float getModulePeakL(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksL[i].load() : 0.0f; }
 		float getModulePeakR(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksR[i].load() : 0.0f; }
@@ -33,6 +39,11 @@ namespace instrument
 		ModularVoice voices[MAX_VOICES];
 		RoomDSP room;
 		double smoothGain = 1.0;
+
+		float blockModulePeakL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
+		float blockModulePeakR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
+		float blockPeakL = 0.0f;
+		float blockPeakR = 0.0f;
 
 		std::atomic<float> modulePeaksL[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};
 		std::atomic<float> modulePeaksR[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};

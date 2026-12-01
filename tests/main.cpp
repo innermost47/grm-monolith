@@ -8,6 +8,8 @@
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
 #include "cases/RoomStereoBalanceTest.h"
+#include "cases/SessionStateTest.h"
+#include "cases/StepSchedulerTest.h"
 #include "cases/SolverRobustnessTest.h"
 #include "cases/SolverThreadTest.h"
 #include "cases/TripleBufferStressTest.h"
@@ -31,6 +33,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PanLfoTest>());
 		runner.add(std::make_unique<RoomStereoBalanceTest>());
 		runner.add(std::make_unique<RoomColorationTest>());
+		runner.add(std::make_unique<StepSchedulerTest>());
+		runner.add(std::make_unique<SessionStateTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

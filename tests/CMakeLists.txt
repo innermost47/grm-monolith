@@ -14,6 +14,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RealtimeAllocationTest.cpp
     cases/RoomColorationTest.cpp
     cases/RoomStereoBalanceTest.cpp
+    cases/SessionStateTest.cpp
+    cases/StepSchedulerTest.cpp
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp
     cases/TripleBufferStressTest.cpp

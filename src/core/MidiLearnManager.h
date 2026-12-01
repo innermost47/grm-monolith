@@ -28,8 +28,8 @@ namespace instrument
 
 		void processMidiMessage(const juce::MidiMessage &msg);
 
-		void saveToXml(juce::XmlElement &xml) const;
-		void loadFromXml(const juce::XmlElement &xml);
+		std::unique_ptr<juce::XmlElement> toXml() const;
+		void fromXml(const juce::XmlElement &midiLearnElement);
 
 	private:
 		static bool isValidIndex(int paramIndex) { return paramIndex >= 0 && paramIndex < MAX_PARAMS; }

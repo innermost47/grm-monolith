@@ -21,11 +21,10 @@ namespace instrument
 		}
 	}
 
-	void SequencerData::saveToXml(juce::XmlElement &xml) const
+	std::unique_ptr<juce::XmlElement> SequencerData::toXml() const
 	{
-		auto *seqXml = xml.createNewChildElement("SEQUENCER");
+		auto seqXml = std::make_unique<juce::XmlElement>("SEQUENCER");
 		seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
-		seqXml->setAttribute("syncToHost", syncToHost.load() ? 1 : 0);
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -43,18 +42,14 @@ namespace instrument
 				stepXml->setAttribute("note", tracks[t].steps[s].note.load());
 			}
 		}
+		return seqXml;
 	}
 
-	void SequencerData::loadFromXml(const juce::XmlElement &xml)
+	void SequencerData::fromXml(const juce::XmlElement &seqXml)
 	{
-		auto *seqXml = xml.getChildByName("SEQUENCER");
-		if (seqXml == nullptr)
-			return;
+		bpm.store(juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, static_cast<float>(seqXml.getDoubleAttribute("bpm", 120.0))));
 
-		bpm.store(static_cast<float>(seqXml->getDoubleAttribute("bpm", 120.0)));
-		syncToHost.store(seqXml->getIntAttribute("syncToHost", 1) != 0);
-
-		for (auto *trackXml : seqXml->getChildIterator())
+		for (auto *trackXml : seqXml.getChildIterator())
 		{
 			if (!trackXml->hasTagName("TRACK"))
 				continue;

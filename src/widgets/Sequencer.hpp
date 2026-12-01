@@ -11,8 +11,9 @@
 class StepSequencerComponent : public juce::Component, private juce::Timer
 {
 public:
-	StepSequencerComponent(instrument::SequencerData& data)
-		: seqData(data)
+	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
+	StepSequencerComponent(instrument::SequencerData& data, bool hostDriven)
+		: seqData(data), followsHost(hostDriven)
 	{
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
 			int step = seqData.currentStep.load();
@@ -72,10 +73,7 @@ public:
 		if (isDraggingBpm)
 		{
 			float delta = dragStartY - e.position.y;
-			float newBpm = juce::jlimit(20.0f, 300.0f, dragStartBpm + delta * 0.4f);
-			seqData.bpm.store(newBpm);
-			seqData.syncToHost.store(false);
-			repaint();
+			setBpm(dragStartBpm + delta * 0.4f);
 			return;
 		}
 
@@ -97,10 +95,11 @@ public:
 		auto headerArea = bounds.removeFromTop(32.0f);
 		if (headerArea.contains(e.position))
 		{
-			float delta = (wheel.deltaY > 0.0f) ? 1.0f : ((wheel.deltaY < 0.0f) ? -1.0f : 0.0f);
-			seqData.bpm.store(juce::jlimit(20.0f, 300.0f, seqData.bpm.load() + delta));
-			seqData.syncToHost.store(false);
-			repaint();
+			if (!followsHost)
+			{
+				float delta = (wheel.deltaY > 0.0f) ? 1.0f : ((wheel.deltaY < 0.0f) ? -1.0f : 0.0f);
+				setBpm(seqData.bpm.load() + delta);
+			}
 			return;
 		}
 
@@ -117,7 +116,37 @@ public:
 private:
 	enum class ClickZone { None, Gate, Note, Velocity };
 
+	struct HeaderLayout
+	{
+		juce::Rectangle<float> title, transport, bpmBox, minus, plus, random, clear;
+	};
+
+	// Single source of the header geometry, shared by painting and hit-testing.
+	HeaderLayout headerLayout(juce::Rectangle<float> area) const
+	{
+		HeaderLayout h;
+		auto r = area.reduced(8.0f, 3.0f);
+		h.title = r.removeFromLeft(270.0f);
+		h.transport = r.removeFromLeft(followsHost ? 120.0f : 68.0f).reduced(2.0f);
+		r.removeFromLeft(10.0f);
+		h.bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
+		auto inner = h.bpmBox;
+		h.minus = inner.removeFromLeft(22.0f);
+		h.plus = inner.removeFromRight(22.0f);
+		h.clear = r.removeFromRight(65.0f).reduced(2.0f);
+		r.removeFromRight(6.0f);
+		h.random = r.removeFromRight(68.0f).reduced(2.0f);
+		return h;
+	}
+
+	void setBpm(float value)
+	{
+		seqData.bpm.store(juce::jlimit(instrument::SEQ_MIN_BPM, instrument::SEQ_MAX_BPM, value));
+		repaint();
+	}
+
 	instrument::SequencerData& seqData;
+	const bool followsHost;
 	ui::Palette palette{};
 	ui::Borders borders{};
 	int lastDrawnStep = -1;
@@ -143,11 +172,7 @@ private:
 			if (holdCounter > 10) stepAmt = 2.0f;
 			if (holdCounter > 25) stepAmt = 5.0f;
 
-			float cur = seqData.bpm.load();
-			float next = juce::jlimit(20.0f, 300.0f, cur + (float)holdingAction * stepAmt);
-			seqData.bpm.store(next);
-			seqData.syncToHost.store(false);
-			repaint();
+			setBpm(seqData.bpm.load() + (float)holdingAction * stepAmt);
 		}
 	}
 
@@ -158,67 +183,59 @@ private:
 		g.setColour(juce::Colour(palette.charcoalLight));
 		g.drawLine(area.getX(), area.getBottom(), area.getRight(), area.getBottom(), 1.0f);
 
-		auto r = area.reduced(8.0f, 3.0f);
+		const auto h = headerLayout(area);
 
 		g.setColour(juce::Colour(palette.warmWhite));
 		g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-		g.drawText("POLY-ACOUSTIC MODULAR SEQUENCER", r.removeFromLeft(270.0f), juce::Justification::centredLeft);
+		g.drawText("POLY-ACOUSTIC MODULAR SEQUENCER", h.title, juce::Justification::centredLeft);
 
-		bool playing = seqData.isPlaying.load();
-		auto playBtn = r.removeFromLeft(68.0f).reduced(2.0f);
-		g.setColour(playing ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(playBtn, 3.0f);
-		g.setColour(juce::Colour(palette.warmWhite));
+		const bool running = seqData.currentStep.load() >= 0;
 		g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-		g.drawText(playing ? "STOP" : "PLAY", playBtn, juce::Justification::centred);
+		if (followsHost)
+		{
+			g.setColour(running ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight));
+			g.fillRoundedRectangle(h.transport, 3.0f);
+			g.setColour(juce::Colour(palette.warmWhite));
+			g.drawText(running ? "HOST PLAYING" : "FOLLOWS HOST", h.transport, juce::Justification::centred);
+		}
+		else
+		{
+			const bool playing = seqData.isPlaying.load();
+			g.setColour(playing ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight));
+			g.fillRoundedRectangle(h.transport, 3.0f);
+			g.setColour(juce::Colour(palette.warmWhite));
+			g.drawText(playing ? "STOP" : "PLAY", h.transport, juce::Justification::centred);
+		}
 
-		r.removeFromLeft(10.0f);
-
-		bool sync = seqData.syncToHost.load();
-		auto syncBtn = r.removeFromLeft(80.0f).reduced(2.0f);
-		g.setColour(sync ? juce::Colour(palette.amber) : juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(syncBtn, 3.0f);
-		g.setColour(sync ? juce::Colour(palette.obsidian) : juce::Colour(palette.warmWhite));
-		g.drawText(sync ? "DAW SYNC" : "FREE BPM", syncBtn, juce::Justification::centred);
-
-		r.removeFromLeft(10.0f);
-
-		auto bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
 		g.setColour(juce::Colour(palette.charcoalDark));
-		g.fillRoundedRectangle(bpmBox, 3.0f);
+		g.fillRoundedRectangle(h.bpmBox, 3.0f);
 		g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.35f));
-		g.drawRoundedRectangle(bpmBox, 3.0f, 0.8f);
+		g.drawRoundedRectangle(h.bpmBox, 3.0f, 0.8f);
 
-		auto minusBtn = bpmBox.removeFromLeft(22.0f);
-		auto plusBtn = bpmBox.removeFromRight(22.0f);
+		if (!followsHost)
+		{
+			for (auto [button, glyph] : {std::pair{h.minus, "-"}, std::pair{h.plus, "+"}})
+			{
+				g.setColour(juce::Colour(palette.charcoalLight));
+				g.fillRoundedRectangle(button.reduced(1.5f), 2.0f);
+				g.setColour(juce::Colour(palette.warmWhite));
+				g.drawText(glyph, button, juce::Justification::centred);
+			}
+		}
 
-		g.setColour(juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(minusBtn.reduced(1.5f), 2.0f);
-		g.setColour(juce::Colour(palette.warmWhite));
-		g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-		g.drawText("-", minusBtn, juce::Justification::centred);
-
-		g.setColour(juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(plusBtn.reduced(1.5f), 2.0f);
-		g.setColour(juce::Colour(palette.warmWhite));
-		g.drawText("+", plusBtn, juce::Justification::centred);
-
-		g.setColour(sync ? juce::Colour(palette.amber) : juce::Colour(palette.warmWhite));
+		g.setColour(followsHost ? juce::Colour(palette.amber) : juce::Colour(palette.warmWhite));
 		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
-		g.drawText(juce::String(seqData.bpm.load(), 1) + " BPM", bpmBox, juce::Justification::centred);
+		g.drawText(juce::String(seqData.bpm.load(), 1) + " BPM", h.bpmBox, juce::Justification::centred);
 
-		auto clearBtn = r.removeFromRight(65.0f).reduced(2.0f);
 		g.setColour(juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(clearBtn, 3.0f);
+		g.fillRoundedRectangle(h.clear, 3.0f);
 		g.setColour(juce::Colour(palette.warmWhite));
-		g.drawText("CLEAR", clearBtn, juce::Justification::centred);
+		g.drawText("CLEAR", h.clear, juce::Justification::centred);
 
-		r.removeFromRight(6.0f);
-		auto diceBtn = r.removeFromRight(68.0f).reduced(2.0f);
 		g.setColour(juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(diceBtn, 3.0f);
+		g.fillRoundedRectangle(h.random, 3.0f);
 		g.setColour(juce::Colour(palette.gold));
-		g.drawText("RANDOM", diceBtn, juce::Justification::centred);
+		g.drawText("RANDOM", h.random, juce::Justification::centred);
 	}
 
 	void drawTrack(juce::Graphics& g, int trackIdx, const juce::String& name, juce::Colour accent, juce::Rectangle<float> area)
@@ -441,73 +458,40 @@ private:
 		if (headerArea.contains(e.position))
 		{
 			if (!isClick) return;
-			auto r = headerArea.reduced(8.0f, 3.0f);
-			r.removeFromLeft(270.0f);
+			const auto h = headerLayout(headerArea);
 
-			auto playBtn = r.removeFromLeft(68.0f).reduced(2.0f);
-			if (playBtn.contains(e.position))
-			{
-				seqData.isPlaying.store(!seqData.isPlaying.load());
-				repaint();
-				return;
-			}
-			r.removeFromLeft(10.0f);
-
-			auto syncBtn = r.removeFromLeft(80.0f).reduced(2.0f);
-			if (syncBtn.contains(e.position))
-			{
-				seqData.syncToHost.store(!seqData.syncToHost.load());
-				repaint();
-				return;
-			}
-
-			r.removeFromLeft(10.0f);
-			auto bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
-			if (bpmBox.contains(e.position))
-			{
-				auto minusBtn = bpmBox.removeFromLeft(22.0f);
-				auto plusBtn = bpmBox.removeFromRight(22.0f);
-
-				if (minusBtn.contains(e.position))
-				{
-					holdingAction = -1;
-					holdCounter = 0;
-					seqData.bpm.store(std::max(20.0f, seqData.bpm.load() - 1.0f));
-					seqData.syncToHost.store(false);
-					startTimer(400);
-				}
-				else if (plusBtn.contains(e.position))
-				{
-					holdingAction = 1;
-					holdCounter = 0;
-					seqData.bpm.store(std::min(300.0f, seqData.bpm.load() + 1.0f));
-					seqData.syncToHost.store(false);
-					startTimer(400);
-				}
-				else
-				{
-					isDraggingBpm = true;
-					dragStartY = e.position.y;
-					dragStartBpm = seqData.bpm.load();
-				}
-				repaint();
-				return;
-			}
-
-			auto clearBtn = headerArea.reduced(8.0f, 3.0f).removeFromRight(65.0f);
-			if (clearBtn.contains(e.position))
+			if (h.clear.contains(e.position))
 			{
 				seqData.clearAll();
 				repaint();
 				return;
 			}
-
-			auto diceBtn = headerArea.reduced(8.0f, 3.0f).removeFromRight(139.0f).removeFromLeft(68.0f);
-			if (diceBtn.contains(e.position))
+			if (h.random.contains(e.position))
 			{
 				seqData.randomizeAll();
 				repaint();
 				return;
+			}
+			if (followsHost)
+				return;
+
+			if (h.transport.contains(e.position))
+			{
+				seqData.isPlaying.store(!seqData.isPlaying.load());
+				repaint();
+			}
+			else if (h.minus.contains(e.position) || h.plus.contains(e.position))
+			{
+				holdingAction = h.minus.contains(e.position) ? -1 : 1;
+				holdCounter = 0;
+				setBpm(seqData.bpm.load() + static_cast<float>(holdingAction));
+				startTimer(400);
+			}
+			else if (h.bpmBox.contains(e.position))
+			{
+				isDraggingBpm = true;
+				dragStartY = e.position.y;
+				dragStartBpm = seqData.bpm.load();
 			}
 			return;
 		}

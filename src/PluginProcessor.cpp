@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
+#include "core/SessionState.h"
 
 juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::createLayout()
 {
@@ -76,9 +77,43 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	if (const auto* newModel = modelExchange.consume())
 		engine.updateModel(*newModel);
 
+	const int numSamples = buffer.getNumSamples();
+	const auto transport = readTransport(numSamples);
+	const int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples);
+	if (!transport.playing)
+		sequencer.currentStep.store(-1);
+
+	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
+	buffer.clear();
+	engine.beginBlock();
+	int cursor = 0;
+	int nextStep = 0;
+
+	auto renderUntil = [&](int position)
+	{
+		if (position > cursor)
+		{
+			engine.renderRange(buffer, cursor, position - cursor);
+			cursor = position;
+		}
+	};
+	auto playStepsUntil = [&](int position)
+	{
+		while (nextStep < stepCount && sequencerPlayer.event(nextStep).sampleOffset <= position)
+		{
+			const auto& e = sequencerPlayer.event(nextStep++);
+			renderUntil(e.sampleOffset);
+			sequencerPlayer.playStep(sequencer, engine, e.step);
+		}
+	};
+
 	for (const auto metadata : midiMessages)
 	{
-		auto msg = metadata.getMessage();
+		const int position = juce::jlimit(0, numSamples - 1, metadata.samplePosition);
+		playStepsUntil(position);
+		renderUntil(position);
+
+		const auto msg = metadata.getMessage();
 		midiLearn.processMidiMessage(msg);
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
@@ -86,87 +121,41 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			engine.noteOff(msg.getNoteNumber());
 	}
 
-	double currentBpm = sequencer.bpm.load();
-	bool dawIsPlaying = false;
-	bool synced = false;
+	playStepsUntil(numSamples - 1);
+	renderUntil(numSamples);
+	engine.endBlock();
+}
 
+bool GrmMonolithAudioProcessor::isHostDriven() const
+{
+	return wrapperType != wrapperType_Standalone;
+}
+
+instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSamples)
+{
+	if (!isHostDriven())
+		return internalClock.advance(sequencer.isPlaying.load(), sequencer.bpm.load(), getSampleRate(), numSamples);
+
+	// Inside a host the host's transport is the only master of the sequencer.
+	instrument::TransportState state;
+	state.bpm = sequencer.bpm.load();
 	if (auto* playHead = getPlayHead())
 	{
-		if (auto posOpt = playHead->getPosition())
+		if (const auto position = playHead->getPosition())
 		{
-			auto pos = *posOpt;
-			if (pos.getBpm().hasValue())
+			if (const auto bpm = position->getBpm())
 			{
-				currentBpm = *pos.getBpm();
-				sequencer.bpm.store(static_cast<float>(currentBpm));
+				state.bpm = *bpm;
+				sequencer.bpm.store(static_cast<float>(*bpm));
 			}
-
-			dawIsPlaying = pos.getIsPlaying();
-
-			if (sequencer.syncToHost.load() && pos.getPpqPosition().hasValue() && dawIsPlaying)
+			if (const auto ppq = position->getPpqPosition())
 			{
-				synced = true;
-				double ppq = *pos.getPpqPosition();
-				int step = static_cast<int>(std::floor(ppq / instrument::SEQ_STEP_IN_QUARTERS)) % instrument::SEQ_STEPS;
-				if (step < 0) step += instrument::SEQ_STEPS;
-
-				if (step != lastProcessedStep)
-				{
-					lastProcessedStep = step;
-					sequencer.currentStep.store(step);
-
-					for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
-					{
-						if (!sequencer.tracks[t].mute.load() && sequencer.tracks[t].steps[step].gate.load())
-						{
-							float vel = sequencer.tracks[t].steps[step].velocity.load();
-							int excType = sequencer.tracks[t].exciterType.load();
-							int note = sequencer.tracks[t].steps[step].note.load();
-							engine.triggerSequencerModule(t, excType, note, vel);
-						}
-					}
-				}
+				state.ppq = *ppq;
+				state.playing = position->getIsPlaying();
 			}
 		}
 	}
-
-	bool shouldPlay = sequencer.isPlaying.load() || dawIsPlaying;
-
-	if (shouldPlay)
-	{
-		if (!sequencer.syncToHost.load() || !synced)
-		{
-			double samplesPerStep = (getSampleRate() * instrument::SECONDS_PER_MINUTE) / (currentBpm * instrument::SEQ_STEPS_PER_QUARTER);
-			sequencerSampleCounter += buffer.getNumSamples();
-
-			if (sequencerSampleCounter >= samplesPerStep)
-			{
-				sequencerSampleCounter = std::fmod(sequencerSampleCounter, samplesPerStep);
-				int nextStep = (sequencer.currentStep.load() + 1) % instrument::SEQ_STEPS;
-				sequencer.currentStep.store(nextStep);
-
-				for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
-				{
-					if (!sequencer.tracks[t].mute.load() && sequencer.tracks[t].steps[nextStep].gate.load())
-					{
-						float vel = sequencer.tracks[t].steps[nextStep].velocity.load();
-						int excType = sequencer.tracks[t].exciterType.load();
-						int note = sequencer.tracks[t].steps[nextStep].note.load();
-						engine.triggerSequencerModule(t, excType, note, vel);
-					}
-				}
-			}
-		}
-	}
-	else
-	{
-		sequencerSampleCounter = 0.0;
-		sequencer.currentStep.store(-1);
-		lastProcessedStep = -1;
-	}
-
-	buffer.clear();
-	engine.render(buffer);
+	return state;
 }
 
 juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
@@ -176,22 +165,26 @@ juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
 
 void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
-	auto state = apvts.copyState();
-	std::unique_ptr<juce::XmlElement> xml(state.createXml());
-	midiLearn.saveToXml(*xml);
-	sequencer.saveToXml(*xml);
+	const auto parameters = apvts.copyState().createXml();
+	const auto xml = instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml());
 	copyXmlToBinary(*xml, destData);
 }
 
 void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
-	std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
-	if (xmlState && xmlState->hasTagName(apvts.state.getType()))
-	{
-		apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
-		midiLearn.loadFromXml(*xmlState);
-		sequencer.loadFromXml(*xmlState);
-	}
+	const std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	if (xmlState == nullptr)
+		return;
+
+	const auto parts = instrument::SessionState::decompose(*xmlState, apvts.state.getType().toString());
+	if (parts.parameters)
+		apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
+	if (parts.sequencer)
+		sequencer.fromXml(*parts.sequencer);
+	if (parts.midiLearn)
+		midiLearn.fromXml(*parts.midiLearn);
+	else
+		midiLearn.clearAll();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

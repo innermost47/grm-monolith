@@ -4,6 +4,9 @@
 #include <JuceHeader.h>
 #include "core/ApvtsParameterSource.h"
 #include "core/Engine.h"
+#include "core/InternalClock.h"
+#include "core/SequencerPlayer.h"
+#include "models/TransportState.hpp"
 #include "core/MidiLearnManager.h"
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
@@ -17,6 +20,9 @@ public:
 	~GrmMonolithAudioProcessor() override;
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
+
+	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
+	bool isHostDriven() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -55,8 +61,10 @@ private:
 	instrument::Engine engine;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
-	double sequencerSampleCounter = 0.0;
-	int lastProcessedStep = -1;
+	instrument::SequencerPlayer sequencerPlayer;
+	instrument::InternalClock internalClock;
+
+	instrument::TransportState readTransport(int numSamples);
 
 	static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithAudioProcessor)

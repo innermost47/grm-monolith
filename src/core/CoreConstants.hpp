@@ -20,6 +20,10 @@ namespace instrument
 	constexpr double SEQ_STEP_IN_QUARTERS = 0.25;
 	constexpr double SEQ_STEPS_PER_QUARTER = 4.0;
 	constexpr double SECONDS_PER_MINUTE = 60.0;
+	constexpr double SCHEDULER_JUMP_TOLERANCE_SAMPLES = 1.0;
+	constexpr int MAX_STEP_EVENTS_PER_BLOCK = 64;
+	constexpr float SEQ_MIN_BPM = 20.0f;
+	constexpr float SEQ_MAX_BPM = 300.0f;
 
 	// ---- Tuning --------------------------------------------------------------------
 	constexpr double A4_FREQUENCY = 440.0;

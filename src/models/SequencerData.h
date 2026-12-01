@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <memory>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
 #include "models/ExciterType.hpp"
@@ -11,18 +12,19 @@
 namespace instrument
 {
 	// Lock-free sequencer state shared between the UI thread and the audio thread.
+	// `isPlaying` and `bpm` drive the standalone application's own clock; inside a host the host's
+	// transport is the master and `bpm` only mirrors its tempo for display.
 	struct SequencerData
 	{
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<bool> isPlaying{false};
-		std::atomic<bool> syncToHost{true};
 		std::atomic<float> bpm{120.0f};
 		std::atomic<int> currentStep{-1};
 
 		SequencerData();
 
-		void saveToXml(juce::XmlElement &xml) const;
-		void loadFromXml(const juce::XmlElement &xml);
+		std::unique_ptr<juce::XmlElement> toXml() const;
+		void fromXml(const juce::XmlElement &sequencerElement);
 
 		void randomizeTrack(int trackIdx);
 		void clearTrack(int trackIdx);

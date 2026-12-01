@@ -7,7 +7,7 @@
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
 	  processor(p),
-	  sequencerComponent(p.getSequencerData()),
+	  sequencerComponent(p.getSequencerData(), p.isHostDriven()),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
 	updateMidiLabels();

@@ -77,9 +77,34 @@ namespace instrument
 
 	void Engine::render(juce::AudioBuffer<float> &buffer)
 	{
-		auto *left = buffer.getWritePointer(0);
-		auto *right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
-		const int frames = buffer.getNumSamples();
+		beginBlock();
+		renderRange(buffer, 0, buffer.getNumSamples());
+		endBlock();
+	}
+
+	void Engine::beginBlock()
+	{
+		for (int m = 0; m < NUM_MODULES; ++m)
+			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
+		blockPeakL = blockPeakR = 0.0f;
+	}
+
+	void Engine::endBlock()
+	{
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			modulePeaksL[m].store(blockModulePeakL[m]);
+			modulePeaksR[m].store(blockModulePeakR[m]);
+		}
+		masterPeakL.store(blockPeakL);
+		masterPeakR.store(blockPeakR);
+	}
+
+	void Engine::renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples)
+	{
+		auto *left = buffer.getWritePointer(0, startSample);
+		auto *right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
+		const int frames = numSamples;
 
 		double masterGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
 
@@ -87,9 +112,10 @@ namespace instrument
 		const double release = 1.0 - std::exp(-1.0 / (LIMITER_RELEASE_SECONDS * sampleRate));
 		const double softClipNorm = std::tanh(SOFT_CLIP_DRIVE);
 
-		float maxModL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
-		float maxModR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
-		float maxL = 0.0f, maxR = 0.0f;
+		float *maxModL = blockModulePeakL;
+		float *maxModR = blockModulePeakR;
+		float &maxL = blockPeakL;
+		float &maxR = blockPeakR;
 
 		for (int i = 0; i < frames; ++i)
 		{
@@ -136,13 +162,5 @@ namespace instrument
 			maxL = std::max(maxL, std::abs(finalL));
 			maxR = std::max(maxR, std::abs(finalR));
 		}
-
-		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			modulePeaksL[m].store(maxModL[m]);
-			modulePeaksR[m].store(maxModR[m]);
-		}
-		masterPeakL.store(maxL);
-		masterPeakR.store(maxR);
 	}
 }

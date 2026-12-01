@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/SessionStateTest.h"
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "core/SessionState.h"
+#include "models/SequencerData.h"
+
+namespace grmtest
+{
+	namespace
+	{
+		const juce::String PARAMS_TAG = "PARAMS";
+
+		bool expect(bool condition, const char *message)
+		{
+			std::printf("[%s] %s\n", condition ? "PASS" : "FAIL", message);
+			return condition;
+		}
+
+		void fillPattern(instrument::SequencerData &data, int seed)
+		{
+			data.bpm.store(97.0f + static_cast<float>(seed));
+			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+			{
+				data.tracks[t].mute.store((t + seed) % 3 == 0);
+				data.tracks[t].exciterType.store((t + seed) % instrument::EXCITER_TYPE_COUNT);
+				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
+				{
+					data.tracks[t].steps[s].gate.store((s * 7 + t + seed) % 3 == 0);
+					data.tracks[t].steps[s].note.store(36 + (s * 5 + t + seed) % 48);
+					data.tracks[t].steps[s].velocity.store(0.1f * static_cast<float>(1 + (s + seed) % 9));
+				}
+			}
+		}
+
+		bool samePattern(const instrument::SequencerData &a, const instrument::SequencerData &b)
+		{
+			if (a.bpm.load() != b.bpm.load())
+				return false;
+			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+			{
+				if (a.tracks[t].mute.load() != b.tracks[t].mute.load() || a.tracks[t].exciterType.load() != b.tracks[t].exciterType.load())
+					return false;
+				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
+				{
+					const auto &x = a.tracks[t].steps[s];
+					const auto &y = b.tracks[t].steps[s];
+					if (x.gate.load() != y.gate.load() || x.note.load() != y.note.load() || std::abs(x.velocity.load() - y.velocity.load()) > 1e-6f)
+						return false;
+				}
+			}
+			return true;
+		}
+
+		std::unique_ptr<juce::XmlElement> parameterTree(float level)
+		{
+			auto params = std::make_unique<juce::XmlElement>(PARAMS_TAG);
+			auto *p = params->createNewChildElement("PARAM");
+			p->setAttribute("id", "coup_level");
+			p->setAttribute("value", level);
+			return params;
+		}
+
+		// Saves `data` as the plugin does, reloads it into a fresh sequencer and returns that sequencer.
+		std::unique_ptr<instrument::SequencerData> saveAndReload(const juce::XmlElement &params, const instrument::SequencerData &data, juce::XmlElement &savedOut)
+		{
+			const juce::XmlElement midi("MIDI_LEARN");
+			auto saved = instrument::SessionState::compose(params, *data.toXml(), midi);
+			savedOut = *saved;
+
+			auto restored = std::make_unique<instrument::SequencerData>();
+			const auto parts = instrument::SessionState::decompose(*juce::parseXML(saved->toString()), PARAMS_TAG);
+			if (parts.sequencer)
+				restored->fromXml(*parts.sequencer);
+			return restored;
+		}
+	}
+
+	bool SessionStateTest::run()
+	{
+		bool ok = true;
+
+		instrument::SequencerData original;
+		fillPattern(original, 1);
+		juce::XmlElement saved("EMPTY");
+		auto restored = saveAndReload(*parameterTree(-3.0f), original, saved);
+		ok &= expect(samePattern(original, *restored), "pattern, notes, velocities, mutes, exciters and tempo survive a save/reload");
+
+		// Several sessions in a row: edit, save, reload, edit again... the latest edit must always win.
+		auto params = parameterTree(-3.0f);
+		bool latestWins = true;
+		for (int session = 2; session < 6; ++session)
+		{
+			fillPattern(original, session);
+			auto reloaded = saveAndReload(*params, original, saved);
+			latestWins &= samePattern(original, *reloaded);
+			params = instrument::SessionState::decompose(saved, PARAMS_TAG).parameters;
+		}
+		ok &= expect(latestWins, "after several save/reload cycles the latest pattern is always the one restored");
+		ok &= expect(params->getChildByName("SEQUENCER") == nullptr, "the parameter tree never carries a sequencer copy");
+
+		// A 0.1 session: parameters at the root, an outdated SEQUENCER first, the newest one last.
+		instrument::SequencerData outdated, newest;
+		fillPattern(outdated, 7);
+		fillPattern(newest, 8);
+		auto legacy = parameterTree(2.0f);
+		legacy->addChildElement(outdated.toXml().release());
+		legacy->addChildElement(newest.toXml().release());
+		const auto parts = instrument::SessionState::decompose(*legacy, PARAMS_TAG);
+		instrument::SequencerData fromLegacy;
+		if (parts.sequencer)
+			fromLegacy.fromXml(*parts.sequencer);
+		ok &= expect(samePattern(newest, fromLegacy), "a 0.1 session with stale copies restores its newest pattern");
+		ok &= expect(parts.parameters && parts.parameters->getChildByName("SEQUENCER") == nullptr &&
+						 parts.parameters->getChildByName("PARAM") != nullptr,
+					 "a 0.1 session's parameters are kept and cleaned of the stale copies");
+
+		return ok;
+	}
+}
