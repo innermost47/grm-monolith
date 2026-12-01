@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/MembraneBassTest.h"
+#include <cmath>
+#include <cstdio>
+#include "core/CoreConstants.hpp"
+#include "models/RenderScenario.hpp"
+#include "support/OfflineRenderer.h"
+
+namespace grmtest
+{
+	namespace
+	{
+		constexpr double LOWPASS_HZ = 120.0;
+		constexpr double MAX_LOSS_DB = 1.0;
+		constexpr int NOTES[] = {24, 28, 33, 36, 40};
+		// Low-frequency energy (dB) of the 0.1 engine for NOTES, measured on 02/12/2026 before CORE-3.
+		constexpr double REFERENCE_DB[] = {38.55, 38.05, 38.18, 38.83, 35.77};
+
+		// Energy (dB) below LOWPASS_HZ: second-order Butterworth low-pass applied twice (24 dB/oct).
+		double lowFrequencyEnergyDb(const std::vector<float> &samples, double sampleRate)
+		{
+			const double w0 = 2.0 * instrument::PI * LOWPASS_HZ / sampleRate;
+			const double butterworthQ = 1.0 / instrument::SQRT2;
+			const double alpha = std::sin(w0) / (2.0 * butterworthQ);
+			const double cosw = std::cos(w0);
+			const double a0 = 1.0 + alpha;
+			const double b0 = (1.0 - cosw) / 2.0 / a0, b1 = (1.0 - cosw) / a0, b2 = b0;
+			const double a1 = -2.0 * cosw / a0, a2 = (1.0 - alpha) / a0;
+
+			double z[2][2][2] = {};
+			double energy = 0.0;
+			const size_t frames = samples.size() / 2;
+			for (size_t f = 0; f < frames; ++f)
+			{
+				for (int ch = 0; ch < 2; ++ch)
+				{
+					double x = samples[f * 2 + ch];
+					for (int stage = 0; stage < 2; ++stage)
+					{
+						auto &s = z[ch][stage];
+						const double y = b0 * x + s[0];
+						s[0] = b1 * x - a1 * y + s[1];
+						s[1] = b2 * x - a2 * y;
+						x = y;
+					}
+					energy += x * x;
+				}
+			}
+			return 10.0 * std::log10(energy + 1e-30);
+		}
+	}
+
+	bool MembraneBassTest::run()
+	{
+		bool ok = true;
+		OfflineRenderer renderer;
+		for (size_t i = 0; i < sizeof(NOTES) / sizeof(NOTES[0]); ++i)
+		{
+			RenderScenario s;
+			s.durationSeconds = 2.0;
+			s.parameterOverrides = {{"m1_geom", 3.0f}, {"m2_geom", 0.0f}, {"m1_out_mix", 0.7f}};
+			s.events = {ScenarioEvent::noteOn(0.0, NOTES[i], 1.0f), ScenarioEvent::noteOff(1.5, NOTES[i])};
+			const double db = lowFrequencyEnergyDb(renderer.render(s), s.sampleRate);
+			const bool passed = db >= REFERENCE_DB[i] - MAX_LOSS_DB;
+			ok &= passed;
+			std::printf("[%s] membrane note %d: energy below %.0f Hz %.2f dB (0.1 engine %.2f dB)\n",
+						passed ? "PASS" : "FAIL", NOTES[i], LOWPASS_HZ, db, REFERENCE_DB[i]);
+		}
+		return ok;
+	}
+}

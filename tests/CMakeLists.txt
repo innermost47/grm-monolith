@@ -10,6 +10,7 @@ target_sources(GrmMonolithTests PRIVATE
     main.cpp
     TestRunner.cpp
     cases/GoldenRenderTest.cpp
+    cases/MembraneBassTest.cpp
     cases/PanLfoTest.cpp
     cases/RealtimeAllocationTest.cpp
     cases/RoomColorationTest.cpp

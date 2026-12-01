@@ -4,6 +4,7 @@
 #include <memory>
 #include "TestRunner.h"
 #include "cases/GoldenRenderTest.h"
+#include "cases/MembraneBassTest.h"
 #include "cases/PanLfoTest.h"
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
@@ -35,6 +36,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<RoomColorationTest>());
 		runner.add(std::make_unique<StepSchedulerTest>());
 		runner.add(std::make_unique<SessionStateTest>());
+		runner.add(std::make_unique<MembraneBassTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;
