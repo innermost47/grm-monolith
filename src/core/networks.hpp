@@ -17,14 +17,6 @@ namespace instrument
 
 	inline void solve_network(const grm::Settings& s, double sampleRate, Model& outModel)
 	{
-		outModel.exciter.type = (int)std::lround(s["exc_type"]);
-		outModel.exciter.target = (int)std::lround(s["exc_target"]);
-		outModel.exciter.speed = s["exc_speed"];
-		outModel.exciter.stiffness = s["exc_stiff"];
-		outModel.exciter.mass = s["exc_mass"];
-		outModel.exciter.pluck_f = s["exc_pluck_f"];
-		outModel.exciter.bow_f = s["exc_bow_f"];
-
 		grm::Network globalNet;
 		const double one_percent = 0.01 / grm::LN10;
 		std::map<std::string, grm::Measurement> measurements;
@@ -33,34 +25,6 @@ namespace instrument
 			{
 				return (std::isfinite(v) && v > 0.0) ? v : fallback;
 			};
-
-		const double exc_speed = pos_or(std::abs(outModel.exciter.speed), 0.1);
-		const double exc_stiff = pos_or(outModel.exciter.stiffness, 1e3);
-		const double exc_mass = pos_or(outModel.exciter.mass, 1e-3);
-		const double exc_pluck = pos_or(outModel.exciter.pluck_f, 0.1);
-		const double exc_bow = pos_or(outModel.exciter.bow_f, 0.01);
-
-		globalNet.add_node("exc_speed", exc_speed);
-		globalNet.add_node("exc_stiff", exc_stiff);
-		globalNet.add_node("exc_mass", exc_mass);
-		globalNet.add_node("exc_pluck_f", exc_pluck);
-		globalNet.add_node("exc_bow_f", exc_bow);
-
-		measurements["exc_speed"] = { exc_speed, one_percent };
-		measurements["exc_stiff"] = { exc_stiff, one_percent };
-		measurements["exc_mass"] = { exc_mass, one_percent };
-		measurements["exc_pluck_f"] = { exc_pluck, one_percent * 10.0 };
-		measurements["exc_bow_f"] = { exc_bow, one_percent * 10.0 };
-
-		globalNet.add_log("exc_impulse_balance",
-			{ { "exc_pluck_f", 1.0 }, { "exc_speed", -0.5 }, { "exc_stiff", -0.25 }, { "exc_mass", 0.25 } },
-			std::log10(std::max(exc_pluck / (std::sqrt(exc_speed) * std::pow(exc_stiff / exc_mass, 0.25)), 1e-6)),
-			1e-1);
-
-		globalNet.add_log("exc_bow_balance",
-			{ { "exc_bow_f", 1.0 }, { "exc_pluck_f", -1.0 } },
-			std::log10(std::max(exc_bow / exc_pluck, 1e-6)),
-			1e-1);
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -78,6 +42,11 @@ namespace instrument
 			m.pickup = s[p + "pickup"];
 			m.outMix = s[p + "out_mix"];
 			m.pan = s[p + "pan"];
+
+			m.strike_f = pos_or(s[p + "strike_f"], 3.0);
+			m.pluck_f = pos_or(s[p + "pluck_f"], 5.0);
+			m.bow_f = pos_or(s[p + "bow_f"], 0.5);
+
 			m.lfo.wave = static_cast<int>(std::lround(s[p + "lfo_wave"]));
 			m.lfo.target = static_cast<int>(std::lround(s[p + "lfo_target"]));
 			m.lfo.rate = s[p + "lfo_rate"];
@@ -203,11 +172,6 @@ namespace instrument
 			outModel.coupling.c34 = std::clamp(solvedResult["coup_3_4"], 0.0, 1.0);
 		if (has_c13)
 			outModel.coupling.c13 = std::clamp(solvedResult["coup_1_3"], 0.0, 1.0);
-
-		outModel.exciter.mass = solvedResult["exc_mass"];
-		outModel.exciter.stiffness = solvedResult["exc_stiff"];
-		outModel.exciter.pluck_f = solvedResult["exc_pluck_f"];
-		outModel.exciter.bow_f = solvedResult["exc_bow_f"];
 
 		double rSize = s["coup_room"];
 		double rAbs = s["coup_absorp"];

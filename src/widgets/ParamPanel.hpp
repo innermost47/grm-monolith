@@ -109,28 +109,10 @@ public:
 
 			if (isCombo)
 			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox*>(controls[i + 1]->control.get()) != nullptr)
-				{
-					float halfW = (w - 4.0f) * 0.5f;
-
-					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
-					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 22);
-
-					auto& ctrlR = controls[i + 1];
-					int xR = static_cast<int>(x + halfW + 4.0f);
-					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
-					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 22);
-
-					y += 40;
-					i++;
-				}
-				else
-				{
-					ctrl->label->setBounds(x, y, w, 13);
-					y += 14;
-					ctrl->control->setBounds(x, y, w, 22);
-					y += 24;
-				}
+				ctrl->label->setBounds(x, y, w, 13);
+				y += 14;
+				ctrl->control->setBounds(x, y, w, 22);
+				y += 24;
 			}
 			else if (isSlider)
 			{
@@ -165,44 +147,6 @@ public:
 				y += 26;
 			}
 		}
-	}
-
-	int getRequiredHeight() const
-	{
-		int h = 32 + 10;
-		for (size_t i = 0; i < controls.size(); ++i)
-		{
-			auto& ctrl = controls[i];
-			if (dynamic_cast<juce::ComboBox*>(ctrl->control.get()) != nullptr)
-			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox*>(controls[i + 1]->control.get()) != nullptr)
-				{
-					h += 36 + 3;
-					i++;
-				}
-				else
-				{
-					h += 36 + 3;
-				}
-			}
-			else if (dynamic_cast<juce::Slider*>(ctrl->control.get()) != nullptr)
-			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::Slider*>(controls[i + 1]->control.get()) != nullptr)
-				{
-					h += 50 + 3;
-					i++;
-				}
-				else
-				{
-					h += 50 + 3;
-				}
-			}
-			else
-			{
-				h += 38 + 3;
-			}
-		}
-		return h;
 	}
 
 	struct ParamControl

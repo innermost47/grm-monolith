@@ -3,13 +3,10 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "models/parameters.hpp"
-#include "widgets/ParamPanel.hpp"
-#include "widgets/LfoComponent.hpp"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
 	: AudioProcessorEditor(&p),
 	processor(p),
-	keyboard(p.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard),
 	sequencerComponent(p.getSequencerData()),
 	vblankAttachment(this, [this](double timestampSec) {
 	updateMidiLabels();
@@ -17,22 +14,14 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p)
 		})
 {
 	buildColumnLayout();
-
-	keyboard.setAvailableRange(21, 108);
-	keyboard.setScrollButtonsVisible(false);
-	keyboard.setColour(juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour(palette.warmWhite));
-	keyboard.setColour(juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour(palette.obsidian));
-	keyboard.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, juce::Colour(palette.amber));
-	keyboard.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, juce::Colour(palette.emerald).withAlpha(0.25f));
-	addAndMakeVisible(keyboard);
-
 	addAndMakeVisible(sequencerComponent);
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1380, 782);
+	// Hauteur optimisée sans clavier (760 px de haut)
+	setSize(1380, 760);
 	setResizable(true, true);
-	setResizeLimits(1200, 750, 2560, 1440);
+	setResizeLimits(1200, 680, 2560, 1440);
 }
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
@@ -44,104 +33,64 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 {
 	auto& apvts = processor.getAPVTS();
 
-	struct ColSetup {
+	// Colonne 0 : LES 4 LFOS EMPILÉS (à la place d'Exciter et du SVG)
+	{
+		auto colLfo = std::make_unique<Column>();
+		colLfo->title = "LFO MODULATORS";
+
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m1_", "LFO ALPHA", juce::Colour(palette.terracotta)));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m2_", "LFO BETA", juce::Colour(palette.teal)));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m3_", "LFO GAMMA", juce::Colour(palette.emerald)));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m4_", "LFO DELTA", juce::Colour(palette.mauve)));
+
+		for (auto& lfo : colLfo->lfoPanels)
+			colLfo->container.addAndMakeVisible(*lfo);
+
+		addAndMakeVisible(colLfo->container);
+		columns.push_back(std::move(colLfo));
+	}
+
+	// Colonnes 1 à 4 : MODULES ALPHA, BETA, GAMMA, DELTA
+	struct ModSetup {
 		juce::String prefix;
 		juce::String title;
 		std::uint32_t colour;
-		bool hasLfo;
 	};
 
-	std::vector<ColSetup> colSetups = {
-		{"exc_", "EXCITER", palette.amber, false},
-		{"m1_", "ALPHA", palette.terracotta, true},
-		{"m2_", "BETA", palette.teal, true},
-		{"m3_", "GAMMA", palette.emerald, true},
-		{"m4_", "DELTA", palette.mauve, true},
-		{"coup_", "COUPLING & ROOM", palette.gold, false}
+	std::vector<ModSetup> modSetups = {
+		{"m1_", "ALPHA", palette.terracotta},
+		{"m2_", "BETA", palette.teal},
+		{"m3_", "GAMMA", palette.emerald},
+		{"m4_", "DELTA", palette.mauve}
 	};
 
-	for (const auto& cs : colSetups)
+	for (const auto& ms : modSetups)
 	{
 		auto col = std::make_unique<Column>();
-		col->title = cs.title;
+		col->title = ms.title;
 
-		auto mainPanel = std::make_unique<ParamPanel>(apvts, cs.prefix, cs.title, juce::Colour(cs.colour));
+		auto mainPanel = std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour));
 		col->mainPanel = std::move(mainPanel);
 		col->container.addAndMakeVisible(*col->mainPanel);
-
-		if (cs.hasLfo)
-		{
-			auto lfoPanel = std::make_unique<LfoComponent>(apvts, cs.prefix);
-			col->lfoPanel = std::move(lfoPanel);
-			col->container.addAndMakeVisible(*col->lfoPanel);
-		}
-		else if (cs.prefix == "exc_")
-		{
-			col->bottomPanel = std::make_unique<SvgPanel>("grm-equations.svg");
-			col->container.addAndMakeVisible(*col->bottomPanel);
-		}
-		else if (cs.prefix == "coup_")
-		{
-			col->bottomPanel = std::make_unique<LogoPanel>("GRM Monolith");
-			col->container.addAndMakeVisible(*col->bottomPanel);
-		}
 
 		addAndMakeVisible(col->container);
 		columns.push_back(std::move(col));
 	}
-}
 
-void GrmMonolithPluginEditor::resized()
-{
-	auto bounds = getLocalBounds();
-	layoutBottomPanels(bounds);
-
-	juce::FlexBox columnsRow;
-	columnsRow.flexDirection = juce::FlexBox::Direction::row;
-	columnsRow.alignItems = juce::FlexBox::AlignItems::stretch;
-
-	for (auto& col : columns)
+	// Colonne 5 : COUPLING & ROOM + LOGO MONOLITH EN BAS
 	{
-		juce::FlexItem item(col->container);
-		item.flexGrow = 1.0f;
-		item.flexShrink = 1.0f;
-		item.flexBasis = 0.0f;
-		item.margin = juce::FlexItem::Margin(0.0f, 2.0f, 0.0f, 2.0f);
-		columnsRow.items.add(item);
-	}
+		auto colCoup = std::make_unique<Column>();
+		colCoup->title = "COUPLING & ROOM";
 
-	columnsRow.performLayout(bounds);
+		auto coupPanel = std::make_unique<ParamPanel>(apvts, "coup_", "COUPLING & ROOM", juce::Colour(palette.gold));
+		colCoup->mainPanel = std::move(coupPanel);
+		colCoup->container.addAndMakeVisible(*colCoup->mainPanel);
 
-	for (auto& col : columns)
-	{
-		const int viewWidth = col->container.getWidth();
-		int contentWidth = viewWidth;
+		colCoup->logoPanel = std::make_unique<LogoPanel>("GRM Monolith");
+		colCoup->container.addAndMakeVisible(*colCoup->logoPanel);
 
-		int y = 0;
-		int uniformGap = 4;
-
-		if (col->mainPanel)
-		{
-			int mainH = col->mainPanel->getRequiredHeight();
-			col->mainPanel->setBounds(0, y, contentWidth, mainH);
-			y += mainH + uniformGap;
-		}
-
-		if (col->lfoPanel)
-		{
-			int lfoH = 120;
-			col->lfoPanel->setBounds(0, y, contentWidth, lfoH);
-			y += lfoH + uniformGap;
-		}
-
-		if (col->bottomPanel)
-		{
-			int botH = juce::jmax(140, bounds.getHeight() - y - uniformGap);
-			col->bottomPanel->setBounds(0, y, contentWidth, botH);
-			y += botH + uniformGap;
-		}
-
-		col->container.setSize(viewWidth, y);
+		addAndMakeVisible(colCoup->container);
+		columns.push_back(std::move(colCoup));
 	}
 }
 
@@ -318,13 +267,68 @@ void GrmMonolithPluginEditor::paint(juce::Graphics& g)
 	g.fillAll(juce::Colour(palette.obsidian));
 }
 
-void GrmMonolithPluginEditor::layoutBottomPanels(juce::Rectangle<int>& bounds)
+void GrmMonolithPluginEditor::resized()
 {
-	auto keyboardArea = bounds.removeFromBottom(70);
-	keyboard.setBounds(keyboardArea);
-	const int numWhiteKeys = 52;
-	keyboard.setKeyWidth(static_cast<float>(keyboardArea.getWidth()) / static_cast<float>(numWhiteKeys));
+	auto bounds = getLocalBounds();
 
+	// Le séquenceur est collé directement tout en bas (plus de clavier)
 	auto sequencerArea = bounds.removeFromBottom(185);
 	sequencerComponent.setBounds(sequencerArea);
+
+	bounds.removeFromBottom(4); // Marge uniforme au-dessus du séquenceur
+
+	juce::FlexBox columnsRow;
+	columnsRow.flexDirection = juce::FlexBox::Direction::row;
+	columnsRow.alignItems = juce::FlexBox::AlignItems::stretch;
+
+	for (auto& col : columns)
+	{
+		juce::FlexItem item(col->container);
+		item.flexGrow = 1.0f;
+		item.flexShrink = 1.0f;
+		item.flexBasis = 0.0f;
+		item.margin = juce::FlexItem::Margin(0.0f, 1.5f, 0.0f, 1.5f);
+		columnsRow.items.add(item);
+	}
+
+	columnsRow.performLayout(bounds);
+
+	for (size_t colIdx = 0; colIdx < columns.size(); ++colIdx)
+	{
+		auto& col = columns[colIdx];
+		const int viewWidth = col->container.getWidth();
+		int contentWidth = viewWidth;
+
+		int y = 0;
+		int gap = 4;
+
+		// Colonne 0 : Placement des 4 LFOs empilés
+		if (colIdx == 0 && !col->lfoPanels.empty())
+		{
+			int lfoCardHeight = (bounds.getHeight() - (3 * gap)) / 4;
+			for (auto& lfo : col->lfoPanels)
+			{
+				lfo->setBounds(0, y, contentWidth, lfoCardHeight);
+				y += lfoCardHeight + gap;
+			}
+		}
+		else
+		{
+			if (col->mainPanel)
+			{
+				int mainH = bounds.getHeight();
+				if (col->logoPanel)
+					mainH = bounds.getHeight() - 140 - gap;
+
+				col->mainPanel->setBounds(0, y, contentWidth, mainH);
+				y += mainH + gap;
+			}
+
+			if (col->logoPanel)
+			{
+				int logoH = bounds.getHeight() - y;
+				col->logoPanel->setBounds(0, y, contentWidth, logoH);
+			}
+		}
+	}
 }

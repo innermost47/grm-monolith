@@ -1,5 +1,3 @@
-// SPDX - License - Identifier : AGPL - 3.0 - or -later
-// Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include "InstrumentContract.hpp"
 
@@ -42,18 +40,12 @@ namespace instrument
 		double pickup = 0.8;
 		double outMix = 0.0;
 		double pan = 0.0;
-		LfoParams lfo;
-	};
 
-	struct ExciterParams
-	{
-		int type = 0;
-		int target = 0;
-		double speed = 3.0;
-		double stiffness = 5e9;
-		double mass = 0.01;
+		double strike_f = 3.0;
 		double pluck_f = 5.0;
 		double bow_f = 0.5;
+
+		LfoParams lfo;
 	};
 
 	struct CouplingMatrix
@@ -66,7 +58,6 @@ namespace instrument
 
 	struct Model
 	{
-		ExciterParams exciter;
 		BodyModuleParams modules[NUM_MODULES];
 		CouplingMatrix coupling;
 		grmg::RoomConfig room;

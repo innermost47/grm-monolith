@@ -332,4 +332,22 @@ namespace ui {
 		default: return pal.gold;
 		}
 	}
+
+	constexpr int SEGMENTS = 20;
+	constexpr float FLOOR_DB = -60.0f;
+	constexpr float ORANGE_FROM = 0.67f, RED_FROM = 0.90f;
+	constexpr float CLIP_FROM = 0.95f;
+	constexpr float RELEASE = 0.92f;
+	constexpr int PEAK_HOLD_FRAMES = 45;
+	constexpr float PEAK_FALL = 0.9f;
+	constexpr float UNLIT_ALPHA = 0.1f;
+
+	inline constexpr Palette defaultPalette{};
+
+	inline const juce::Colour VU_GREEN{ juce::Colour(defaultPalette.sageGreen) };
+	inline const juce::Colour VU_ORANGE{ juce::Colour(defaultPalette.amber) };
+	inline const juce::Colour VU_RED{ juce::Colour(defaultPalette.terracotta) };
+	inline const juce::Colour VU_PEAK{ juce::Colour(defaultPalette.warmWhite) };
+	inline const juce::Colour VU_CASE{ juce::Colour(defaultPalette.obsidian) };
+	inline const juce::Colour GRID{ juce::Colour(defaultPalette.charcoalLight) };
 }

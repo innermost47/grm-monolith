@@ -78,6 +78,7 @@ target_sources(GrmMonolith PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/widgets/IconButton.cpp
+    src/widgets/VuMeter.cpp
     src/style/Assets.cpp
     src/style/IconLibrary.cpp
 )

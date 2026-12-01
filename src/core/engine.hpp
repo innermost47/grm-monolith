@@ -248,7 +248,6 @@ namespace instrument
 			active = true;
 			held = true;
 			dt = 1.0 / sr;
-			exciter = m.exciter;
 			velocity = vel;
 
 			double f0 = 440.0 * std::pow(2.0, (n - 69) / 12.0);
@@ -258,24 +257,15 @@ namespace instrument
 				bodies[i].setup(m.modules[i], f0, sr, false);
 				strikeForces[i] = 0.0;
 				bowActiveSamples[i] = 0;
-			}
+				lfos[i].reset();
 
-			double f = (exciter.type == 0) ? (exciter.speed * velocity * 2.5) : (exciter.pluck_f * velocity * 0.8);
-			if (exciter.target == 4)
-			{
-				for (int i = 0; i < NUM_MODULES; ++i)
-					strikeForces[i] = f;
-			}
-			else
-			{
-				int targetMod = (exciter.target >= 0 && exciter.target < NUM_MODULES) ? exciter.target : 0;
-				strikeForces[targetMod] = f;
+				if (m.modules[i].geom != GEOM_OFF)
+					strikeForces[i] = m.modules[i].strike_f * velocity * 2.5;
 			}
 		}
 
 		void updateLiveParams(const Model& m, double sr)
 		{
-			exciter = m.exciter;
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
 				bodies[i].setup(m.modules[i], moduleF0[i], sr, true);
@@ -296,14 +286,15 @@ namespace instrument
 			moduleF0[moduleIdx] = f0;
 			bodies[moduleIdx].setup(m.modules[moduleIdx], f0, sr, true);
 
+			const auto& mod = m.modules[moduleIdx];
 			if (exciterType == 0)
-				strikeForces[moduleIdx] += m.exciter.speed * vel * 2.5;
+				strikeForces[moduleIdx] += mod.strike_f * vel * 2.5;
 			else if (exciterType == 1)
-				strikeForces[moduleIdx] += m.exciter.pluck_f * vel * 1.2;
+				strikeForces[moduleIdx] += mod.pluck_f * vel * 1.2;
 			else if (exciterType == 2)
 			{
 				bowActiveSamples[moduleIdx] = static_cast<int>(0.070 / dt);
-				bowForce[moduleIdx] = m.exciter.bow_f * vel * 5.0;
+				bowForce[moduleIdx] = mod.bow_f * vel * 5.0;
 			}
 		}
 
@@ -386,7 +377,6 @@ namespace instrument
 
 	private:
 		double dt = 1.0 / 48000.0;
-		ExciterParams exciter;
 		double velocity = 1.0;
 	};
 
