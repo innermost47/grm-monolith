@@ -76,7 +76,12 @@ namespace instrument
 			m.loss = s[p + "loss"];
 			m.tilt = s[p + "tilt"];
 			m.detune = s[p + "detune"];
-			m.snares = s[p + "snares"];
+			const auto &snare = ParameterRegistry::snareUnitSuffixes();
+			m.snare.strainer = s[p + snare[0]];
+			m.snare.headTension = s[p + snare[1]];
+			m.snare.coupling = s[p + snare[2]];
+			m.snare.strands = SNARE_STRAND_COUNTS[std::clamp(readChoice(s, p + snare[3]), 0, SNARE_STRAND_COUNT_CHOICES - 1)];
+			m.snare.level = s[p + snare[4]];
 			m.force = s[p + "force"];
 			m.hardness = s[p + "hardness"];
 			m.release = s[p + "release"];
@@ -236,7 +241,7 @@ namespace instrument
 
 		for (const auto &m : model.modules)
 		{
-			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snares,
+			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.release, m.outMix, m.pan, m.density, m.young, m.poisson, m.physicalF0,
 						 m.impedance, m.lfo.rate, m.lfo.depth}))
 				return false;

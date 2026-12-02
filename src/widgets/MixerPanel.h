@@ -16,6 +16,8 @@ public:
 	void paint(juce::Graphics& g) override;
 	void resized() override;
 	void updateMeters();
+	// The knobs an LFO may modulate (the pans), with their parameter ids.
+	std::vector<std::pair<juce::String, juce::Slider *>> modulatableSliders() const;
 
 private:
 	GrmMonolithAudioProcessor& processor;
@@ -30,7 +32,7 @@ private:
 		std::unique_ptr<VuMeter> meter;
 		std::unique_ptr<juce::Label> label;
 		std::unique_ptr<juce::Label> panLabel;
-		std::atomic<float>* panParam = nullptr;
+		juce::String panId;
 		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> faderAttach;
 		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> panAttach;
 	};

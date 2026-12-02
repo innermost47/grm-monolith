@@ -171,28 +171,68 @@ namespace instrument
 	// grows with size and softness, Johnson, Contact Mechanics, 1985).
 	constexpr double SHAKE_COLLISION_SECONDS = 0.0001;
 
-	// ---- Snare wires (strands held by the strainer against the snare-side head) ------------------
-	// A standard set for a 14 in drum has 20 coiled steel strands. Each strand is a mass on the strainer's spring,
-	// pressed against the head; the head throws it off when it accelerates away faster than the spring can follow
-	// (Rossing, Bork, Zhao & Fystrom, "Acoustics of snare drums", JASA 92(1), 1992), and it slams back: the rattle.
+	// ---- Snare unit: snare-side head, strands, and the shell's air between the body and the head -----
+	// The body a module plays is the batter head; the strands lie on the snare-side head, which the air enclosed
+	// by the shell pushes (Rossing, "The acoustics of percussion instruments", Physics Today 45(3), 1992: the
+	// two heads coupled by the air spring). The unit is driven by the body and never acts back on it.
+	// Values from Torin & Newton, "Collisions in drum membranes: a preliminary study on a simplified system"
+	// (University of Edinburgh, 2014), table 1, unless marked as estimates.
+	constexpr double SNARE_HEAD_DIAMETER = 0.3556;	   // m, the standard 14 in snare drum
+	constexpr double SNARE_SHELL_DEPTH = 0.1397;	   // m, the standard 5.5 in shell
+	constexpr double SNARE_HEAD_THICKNESS = 76e-6;	   // m, 3 mil Mylar, a common snare-side head
+	constexpr double SNARE_HEAD_TENSION_DEFAULT = 3000.0; // N/m, Torin & Newton
+	constexpr double SNARE_HEAD_TENSION_MIN = 1500.0;	  // N/m, half (estimate of a slack head)
+	constexpr double SNARE_HEAD_TENSION_MAX = 6000.0;	  // N/m, double (estimate of a cranked head)
+	constexpr double SNARE_HEAD_DECAY = 20.0;			  // 1/s, frequency independent loss, Torin & Newton
+	constexpr double SNARE_HEAD_SHAPE = 0.5;			  // the exact ideal membrane (MembraneTopology)
+	constexpr double SNARE_HEAD_LOSS_TILT = -1.0;		  // loss slope that makes 1/Q x f constant: one decay for all modes
+	constexpr double SNARE_HEAD_LISTEN_POINT = 0.5;
+	// The shell's air spring between two pistons: rho c^2 A^2 / V (Fletcher & Rossing, The Physics of Musical
+	// Instruments, ch. 18, two-mass model of a two-headed drum), between the mean displacements of the two heads
+	// (the volume each sweeps over its area): only their breathing modes move the air. Coupling 1 joins the body
+	// with all of it.
+	constexpr double SNARE_HEAD_AREA = PI * 0.25 * SNARE_HEAD_DIAMETER * SNARE_HEAD_DIAMETER;
+	constexpr double SNARE_SHELL_AIR_STIFFNESS =
+		AIR_DENSITY * SPEED_OF_SOUND * SPEED_OF_SOUND * SNARE_HEAD_AREA / SNARE_SHELL_DEPTH; // N/m: A^2 / (A depth)
+	constexpr double SNARE_COUPLING_DEFAULT = 1.0; // the drum as built
+	constexpr double SNARE_LEVEL_DEFAULT = 1.0;	   // the head as loud as the air drives it
+
+	// Strands: steel strings across the head (Torin & Newton model one as a stiff string): density 7800 kg/m^3,
+	// radius 0.18-0.29 mm, tension 0.2-2 N, loss 2 1/s. A string held at its ends resists a point load with
+	// 4 T / L; the part of a strand that follows one contact point is its share of the strand's mass.
+	constexpr int SNARE_STRAND_COUNTS[] = {8, 12, 16, 20, 24, 30, 42}; // sets on the market
+	constexpr int SNARE_STRAND_COUNT_CHOICES = 7;
+	constexpr int SNARE_STRAND_DEFAULT_CHOICE = 3; // 20 strands, the usual set for a 14 in drum
+	constexpr int SNARE_STRANDS_MAX = 42;
+	constexpr double SNARE_STRAND_DENSITY = 7800.0;		 // kg/m^3
+	constexpr double SNARE_STRAND_RADIUS = 0.235e-3;	 // m, middle of the range
+	constexpr double SNARE_STRAND_LENGTH = 0.33;		 // m, 13 in strands under a 14 in head (estimate)
+	constexpr double SNARE_STRAND_TENSION_MIN = 0.2;	 // N, strainer eased
+	constexpr double SNARE_STRAND_TENSION_MAX = 2.0;	 // N, strainer tight
+	constexpr double SNARE_STRAND_DECAY = 2.0;			 // 1/s
+	constexpr double SNARE_STRAND_TENSION_SPREAD = 0.25; // strands of a set differ by +/- this (estimate)
+	constexpr double SNARE_PRELOAD_MAX = 0.001;			 // m: the strainer lifts the strands this far into the head at full tension (estimate)
 	// Contact: one-sided power law F = K eta^alpha (Hertz, alpha = 3/2), as in the collision models of Bilbao,
 	// Torin & Chatziioannou, "Numerical modeling of collisions in musical instruments", Acta Acustica 101(1), 2015.
-	// Steel strands barely sink into the head: K is set so a strand at full strainer load sinks about 5 um.
-	// Set mass, strand frequencies, losses, preload and K are estimates (no published measurement found).
-	constexpr int SNARE_WIRE_COUNT = 20;
-	constexpr double SNARE_SET_MASS = 0.01;				  // kg of strands moving with the head, estimate
-	// Strands on the strainer's soft springs are pulled back at a few g at most: the lightest stroke throws them.
-	constexpr double SNARE_WIRE_FREQUENCY_MIN = 20.0;	  // Hz, estimate
-	constexpr double SNARE_WIRE_FREQUENCY_MAX = 35.0;	  // Hz
-	constexpr double SNARE_WIRE_DECAY = 40.0;			  // 1/s, coil friction, estimate
-	constexpr double SNARE_CONTACT_STIFFNESS = 4.5e7;	  // N/m^alpha, estimate (a few um under full load)
-	constexpr double SNARE_CONTACT_EXPONENT = 1.5;		  // Hertz
-	constexpr double SNARE_PRELOAD_MAX = 0.001;			  // m of strainer spring compression at full tension, estimate
-	constexpr double SNARE_CONTACT_STABILITY = 0.5;		  // contact stiffness capped at m (0.5 / dt)^2
-	// The strands' impacts ring the head's high modes, above the MODES_PER_MODULE the bank keeps (a snare head's
-	// bank stops near 1-2 kHz): the strands' motion relative to the head stands for that broadband rattle.
-	constexpr double SNARE_RADIATION = 1.0;
+	constexpr double SNARE_CONTACT_STIFFNESS = 4.5e7; // N/m^alpha, estimate (a few um under full load)
+	constexpr double SNARE_CONTACT_EXPONENT = 1.5;	  // Hertz
+	// The strands lie across the head and touch it along their whole length (Torin, Hamilton & Bilbao,
+	// "An energy conserving finite difference scheme for the simulation of collisions in snare drums", DAFx 2014):
+	// each strand touches the head at one of these points of its listening line, where the head moves its own way.
+	// Their first slap is almost coherent, then their motion turns chaotic.
+	constexpr int SNARE_CONTACT_POINTS = 4;
+	// A strainer's lever travels its full throw in a fraction of a second: the strainer follows the knob at this
+	// speed, the strands keeping their place, so turning it never slaps them into the head (estimate).
+	constexpr double SNARE_STRAINER_SECONDS = 0.05;
+	// The unit fades in when its strainer leaves 0 and out when it comes back to it, so it never cuts its head off.
+	constexpr double SNARE_UNIT_FADE_SECONDS = SNARE_STRAINER_SECONDS;
 	constexpr int SNARE_REST_ITERATIONS = 32;
+	constexpr int SNARE_REST_REFINE_ITERATIONS = 3; // Newton steps from the last rest penetration while it moves
+	// Implicit contact solve (Newton): a few iterations from the warm start; the tolerance sits far below the
+	// strands' rest penetration (a fraction of a micrometre).
+	constexpr int SNARE_SOLVER_ITERATIONS = 12;
+	constexpr double SNARE_SOLVER_TOLERANCE = 1e-13;  // m
+	constexpr double SNARE_GRADIENT_MIN_STEP = 1e-14; // m: below, the discrete gradient is taken at the midpoint
 
 	// ---- Self-sustained drive: the player adapts to the instrument --------------------------------
 	// Jet, reed and voice aim at the velocity a strike of the same force would give the body, and drive it

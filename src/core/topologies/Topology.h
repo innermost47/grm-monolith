@@ -23,6 +23,10 @@ namespace instrument
 		// Appends the body's raw modes when it sounds the fundamental f0 (Hz) and returns its modal mass (kg).
 		virtual double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const = 0;
 
+		// Area (m^2) the body pushes air with as a piston when it sounds f0, the surface its modes' mean shapes
+		// (RawMode::at_v) are taken over; 0 for bodies that do not.
+		virtual double surfaceArea(const BodyModuleParams &, double) const { return 0.0; }
+
 		// False for bodies whose pitch comes from the exciter (a vocal tract only shapes formants).
 		virtual bool followsNote() const { return true; }
 	};

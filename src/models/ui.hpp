@@ -43,6 +43,9 @@ namespace ui {
 
 	inline constexpr std::size_t ICON_COUNT = static_cast<std::size_t>(IconId::count);
 
+	// Between the two parts of a label ("Body · Membrane"), UTF-8.
+	inline constexpr const char *LABEL_SEPARATOR = " \xc2\xb7 ";
+
 	struct Palette
 	{
 		std::uint32_t obsidian = 0xff0D0D0E;
@@ -304,4 +307,18 @@ namespace ui {
 	inline const juce::Colour VU_PEAK{ juce::Colour(defaultPalette.warmWhite) };
 	inline const juce::Colour VU_CASE{ juce::Colour(defaultPalette.obsidian) };
 	inline const juce::Colour GRID{ juce::Colour(defaultPalette.charcoalLight) };
+}
+namespace ui
+{
+	inline constexpr float PANEL_CORNER = 4.0f;
+	inline constexpr float PANEL_BORDER_ALPHA = 0.7f;
+
+	// The frame every panel of the window shares, so they read as one instrument: charcoal, a thin grey border.
+	inline void drawPanelFrame(juce::Graphics &g, juce::Rectangle<float> bounds)
+	{
+		g.setColour(juce::Colour(defaultPalette.charcoal));
+		g.fillRoundedRectangle(bounds, PANEL_CORNER);
+		g.setColour(juce::Colour(defaultPalette.darkGrey).withAlpha(PANEL_BORDER_ALPHA));
+		g.drawRoundedRectangle(bounds.reduced(0.5f), PANEL_CORNER, 1.0f);
+	}
 }

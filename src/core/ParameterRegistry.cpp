@@ -70,7 +70,17 @@ namespace instrument
 			p.push_back(ParamDef::LogFloat(prefix + "loss", "Loss (1/Q)", toFloat(PARAM_LOSS_MIN), toFloat(PARAM_LOSS_MAX), 5e-4f, ""));
 			p.push_back(ParamDef::Float(prefix + "tilt", "Brightness", toFloat(PARAM_TILT_MIN), toFloat(PARAM_TILT_MAX), 0.0f, ""));
 			p.push_back(ParamDef::Float(prefix + "detune", "Beating", 0.0f, toFloat(PARAM_DETUNE_MAX_CENTS), 0.0f, "ct"));
-			p.push_back(ParamDef::Float(prefix + "snares", "Snares", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.0f, ""));
+
+			// Snare unit (its own head and strands, driven by the body)
+			std::vector<std::string> strandCounts;
+			for (int count : SNARE_STRAND_COUNTS)
+				strandCounts.push_back(std::to_string(count));
+			const auto &snare = ParameterRegistry::snareUnitSuffixes();
+			p.push_back(ParamDef::Float(prefix + snare[0], "Snares", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.0f, ""));
+			p.push_back(ParamDef::LogFloat(prefix + snare[1], "Head", toFloat(SNARE_HEAD_TENSION_MIN), toFloat(SNARE_HEAD_TENSION_MAX), toFloat(SNARE_HEAD_TENSION_DEFAULT), "N/m"));
+			p.push_back(ParamDef::Float(prefix + snare[2], "Coupling", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), toFloat(SNARE_COUPLING_DEFAULT), ""));
+			p.push_back(ParamDef::Choice(prefix + snare[3], "Strands", strandCounts, SNARE_STRAND_DEFAULT_CHOICE));
+			p.push_back(ParamDef::Float(prefix + snare[4], "Level", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), toFloat(SNARE_LEVEL_DEFAULT), ""));
 
 			// Excitation
 			p.push_back(ParamDef::Choice(prefix + "exciter", "Exciter", EXCITER_NAMES, ExciterStrike));
@@ -98,6 +108,12 @@ namespace instrument
 	std::string ParameterRegistry::lfoTargetSuffix(int target)
 	{
 		return (target > LfoNone && target < LFO_TARGET_COUNT) ? LFO_TARGETS[target].suffix : "";
+	}
+
+	const std::vector<std::string> &ParameterRegistry::snareUnitSuffixes()
+	{
+		static const std::vector<std::string> suffixes = {"snares", "snare_head", "snare_coupling", "snare_strands", "snare_level"};
+		return suffixes;
 	}
 
 	std::string ParameterRegistry::couplingId(int a, int b)

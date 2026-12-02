@@ -20,9 +20,9 @@ namespace instrument
 		GEOM_COUNT
 	};
 
-	// Snare wires can lie under a head, a plate or a disc.
-	constexpr bool holdsSnareWires(int geom)
+	// A snare unit (snare-side head and wires) can be driven by a drum head.
+	constexpr bool drivesSnareUnit(int geom)
 	{
-		return geom == GEOM_MEMBRANE || geom == GEOM_PLATE || geom == GEOM_BELL;
+		return geom == GEOM_MEMBRANE;
 	}
 }

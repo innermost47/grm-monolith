@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 #include "core/CoreConstants.hpp"
 #include "models/ExciterType.hpp"
@@ -50,14 +51,21 @@ namespace grmtest
 			const char *label;
 			int geom;
 			int exciter;
+			float snares = 0.0f; // the snare unit's strainer
+			std::vector<std::pair<std::string, float>> body = {};
 		};
 
-		RenderScenario single(int geom, int exciter)
+		// A 14 in Mylar batter head at its own pitch: the air a real snare drum moves.
+		const std::vector<std::pair<std::string, float>> SNARE_DRUM = {
+			{"m1_material", 8.0f}, {"m1_keytrack", 0.0f}, {"m1_size", 0.356f}, {"m1_thickness", 0.000076f}, {"m1_tension", 3000.0f}, {"m1_shape", 0.5f}};
+
+		RenderScenario single(const Played &p)
 		{
 			RenderScenario s;
 			s.durationSeconds = 1.0;
-			s.parameterOverrides = {{"m1_geom", static_cast<float>(geom)}, {"m1_exciter", static_cast<float>(exciter)},
-									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+			s.parameterOverrides = {{"m1_geom", static_cast<float>(p.geom)}, {"m1_exciter", static_cast<float>(p.exciter)},
+									{"m1_snares", p.snares}, {"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+			s.parameterOverrides.insert(s.parameterOverrides.end(), p.body.begin(), p.body.end());
 			s.events = {ScenarioEvent::noteOn(0.0, NOTE, 1.0f), ScenarioEvent::noteOff(0.8, NOTE)};
 			return s;
 		}
@@ -73,10 +81,14 @@ namespace grmtest
 								  {"bell strike", GEOM_BELL, ExciterStrike}, {"plate strike", GEOM_PLATE, ExciterStrike},
 								  {"plate shake", GEOM_PLATE, ExciterShake}, {"open tube blow", GEOM_OPEN_TUBE, ExciterBlow},
 								  {"closed tube reed", GEOM_CLOSED_TUBE, ExciterReed}, {"cone reed", GEOM_CONE, ExciterReed},
-								  {"vocal tract voice", GEOM_VOCAL_TRACT, ExciterVoice}};
+								  {"vocal tract voice", GEOM_VOCAL_TRACT, ExciterVoice},
+								  // the snare unit at full strainer tension (its level and air coupling at their maximum), under a
+								  // snare drum's batter head (far more air than a keytracked membrane moves)
+								  {"snare drum", GEOM_MEMBRANE, ExciterStrike, 0.0f, SNARE_DRUM},
+								  {"snare drum + snares", GEOM_MEMBRANE, ExciterStrike, 1.0f, SNARE_DRUM}};
 		for (const auto &p : natural)
 		{
-			const auto out = renderer.render(single(p.geom, p.exciter));
+			const auto out = renderer.render(single(p));
 			double energy = 0.0;
 			for (float x : out)
 				energy += static_cast<double>(x) * x;
@@ -84,7 +96,7 @@ namespace grmtest
 			const double rmsDb = 10.0 * std::log10(energy / static_cast<double>(out.size()) + 1e-24);
 			const bool passed = peakDb < db(OUTPUT_COMPRESSOR_THRESHOLD) && rmsDb > MIN_RMS_DB;
 			ok &= passed;
-			std::printf("    [%s] %-18s default force: peak %+6.1f dBFS (need < %+.1f), rms %+6.1f dBFS (need > %+.0f)\n",
+			std::printf("    [%s] %-20s default force: peak %+6.1f dBFS (need < %+.1f), rms %+6.1f dBFS (need > %+.0f)\n",
 						passed ? "ok" : "FAIL", p.label, peakDb, db(OUTPUT_COMPRESSOR_THRESHOLD), rmsDb, MIN_RMS_DB);
 		}
 

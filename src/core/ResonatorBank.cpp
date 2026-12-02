@@ -3,6 +3,7 @@
 #include "core/ResonatorBank.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include "core/topologies/TopologyRegistry.h"
 
 namespace instrument
@@ -10,11 +11,14 @@ namespace instrument
 	void ResonatorBank::reset()
 	{
 		count = 0;
+		contactCount = 0;
+		for (auto &r : contactResidual)
+			r = ContactResidual{};
 		for (int k = 0; k < MODES_PER_MODULE; ++k)
 		{
 			q[k] = q1[k] = 0.0;
 			a1[k] = a2[k] = b[k] = 0.0;
-			at_e[k] = at_p[k] = at_p_cur[k] = 0.0;
+			at_e[k] = at_p[k] = at_p_cur[k] = at_v[k] = 0.0;
 		}
 	}
 
@@ -25,9 +29,45 @@ namespace instrument
 		const double up = std::pow(2.0, 0.5 * cents / CENTS_PER_OCTAVE);
 		for (const auto &m : in)
 		{
-			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay});
-			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay});
+			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2});
+			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2});
 		}
+	}
+
+	double ResonatorBank::collectModes(const Topology &topology, const BodyModuleParams &params, double f0, ModeBuffer &sorted)
+	{
+		auto byFrequency = [](const RawMode &x, const RawMode &y)
+		{ return x.f < y.f; };
+		if (params.detune <= 0.0)
+		{
+			const double mass = topology.computeModes(params, f0, sorted);
+			std::stable_sort(sorted.begin(), sorted.end(), byFrequency);
+			return mass;
+		}
+		// Doublets are built from the lowest modes first, so the bank keeps the lowest pairs.
+		ModeBuffer raw;
+		const double mass = topology.computeModes(params, f0, raw);
+		std::stable_sort(raw.begin(), raw.end(), byFrequency);
+		addDoublets(raw, params.detune, sorted);
+		std::stable_sort(sorted.begin(), sorted.end(), byFrequency);
+		return mass;
+	}
+
+	// The shapes along the pickup line, one point per segment of the snare set: the same modes listened to
+	// elsewhere, so the same order, frequencies and kept indices.
+	void ResonatorBank::computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0,
+											 const int (&kept)[MODES_PER_MODULE])
+	{
+		BodyModuleParams atPoint = params;
+		for (int g = 0; g < SNARE_CONTACT_POINTS; ++g)
+		{
+			atPoint.pickup = (g + 0.5) / SNARE_CONTACT_POINTS;
+			ModeBuffer sorted;
+			collectModes(topology, atPoint, f0, sorted);
+			for (int k = 0; k < count; ++k)
+				at_c[g][k] = sorted.items[kept[k]].at_p;
+		}
+		contactCount = SNARE_CONTACT_POINTS;
 	}
 
 	void ResonatorBank::setup(const BodyModuleParams &p, double noteF0, double sr, bool keepState)
@@ -50,36 +90,28 @@ namespace instrument
 		double previousOmega[MODES_PER_MODULE];
 		std::copy(std::begin(omega), std::end(omega), std::begin(previousOmega));
 
-		ModeBuffer raw;
-		mass = topology->computeModes(p, f0, raw);
+		ModeBuffer sorted;
+		mass = collectModes(*topology, p, f0, sorted);
+		surfaceArea = topology->surfaceArea(p, f0);
 		outputGain = std::clamp(mass / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
-
-		auto byFrequency = [](const RawMode &x, const RawMode &y)
-		{ return x.f < y.f; };
-		std::sort(raw.begin(), raw.end(), byFrequency);
-
-		// Doublets are built from the lowest modes first, so the bank keeps the lowest pairs.
-		ModeBuffer doubled;
-		if (p.detune > 0.0)
-		{
-			addDoublets(raw, p.detune, doubled);
-			std::sort(doubled.begin(), doubled.end(), byFrequency);
-		}
-		const ModeBuffer &sorted = p.detune > 0.0 ? doubled : raw;
 
 		const double dt = 1.0 / sr;
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
 		lowestFrequency = lowest;
 
 		int newCount = 0;
-		for (const auto &r : sorted)
+		int kept[MODES_PER_MODULE] = {}; // index in sorted of each mode the bank keeps
+		for (int index = 0; index < sorted.count; ++index)
 		{
+			const RawMode &r = sorted.items[index];
 			if (newCount >= MODES_PER_MODULE || r.f >= MODE_NYQUIST_RATIO * sr)
 				break;
 			if (!(r.f > 0.0))
 				continue;
 			const int k = newCount++;
-			at_e[k] = r.at_e;
+			kept[k] = index;
+			at_e[k] = pressureDriven ? r.at_v : r.at_e;
+			at_v[k] = r.at_v;
 			at_p[k] = r.at_p;
 			if (!keepState)
 				at_p_cur[k] = r.at_p;
@@ -100,6 +132,10 @@ namespace instrument
 		for (int k = newCount; k < count; ++k)
 			q[k] = q1[k] = 0.0;
 		count = newCount;
+		if (contactPointsEnabled)
+			computeContactShapes(*topology, p, f0, kept);
+		else
+			contactCount = 0;
 		computeResidual(sr);
 		if (!keepState)
 			residualInput = residualOutput = 0.0;
@@ -112,7 +148,7 @@ namespace instrument
 		const int span = std::min(RESIDUAL_DENSITY_MODES, count);
 		if (span < 2)
 		{
-			residualAdmittance = 0.0;
+			residualAdmittance = contactResidualAdmittance = 0.0;
 			return;
 		}
 		const double topHz = omega[count - 1] / (2.0 * PI);
@@ -124,6 +160,13 @@ namespace instrument
 		const double density = bandHz > 0.0 ? (span - 1) / bandHz : 0.0;
 		residualAdmittance = density * shape / (4.0 * mass);
 		residualPole = std::exp(-2.0 * PI * topHz / sampleRate);
+
+		// at the contact points, the same density through their own shapes
+		double contactShape = 0.0;
+		for (int g = 0; g < contactCount; ++g)
+			for (int k = count - span; k < count; ++k)
+				contactShape += at_c[g][k] * at_c[g][k];
+		contactResidualAdmittance = contactCount > 0 ? density * contactShape / (span * contactCount * 4.0 * mass) : 0.0;
 	}
 
 	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
@@ -150,6 +193,14 @@ namespace instrument
 		return y;
 	}
 
+	double ResonatorBank::volumeDisplacement() const
+	{
+		double y = 0.0;
+		for (int k = 0; k < count; ++k)
+			y += at_v[k] * q[k];
+		return surfaceArea * y;
+	}
+
 	// q_next = a1 q - a2 q1 + b at_e F: the free part gives the free velocity, b at_e^2 / dt the admittance.
 	DrivePoint ResonatorBank::drivePoint(double dt) const
 	{
@@ -164,6 +215,41 @@ namespace instrument
 		return point;
 	}
 
+	// Same step as tick (q_next = free + b (at_e Fe + at_p Fc + sum at_c Fg)), read at the contact points and at
+	// the drive point, Fe and Fg left to solve.
+	ContactPoints ResonatorBank::contactPoints(double couplingForce, double dt) const
+	{
+		ContactPoints points;
+		points.count = contactCount;
+		// Each point also yields through the modes above the bank, a resistance (residual admittance) the
+		// high-passed force drives: it bounds how hard a contact can hit the head.
+		const double residualStep = dt * contactResidualAdmittance;
+		for (int g = 0; g < contactCount; ++g)
+		{
+			points.displacement[g] = contactResidual[g].displacement;
+			points.freeDisplacement[g] = contactResidual[g].displacement + residualStep * residualPole * (contactResidual[g].output - contactResidual[g].input);
+			points.compliance[g][g] = residualStep * residualPole;
+		}
+		for (int k = 0; k < count; ++k)
+		{
+			const double next = freeDisplacement(k) + b[k] * at_p_cur[k] * couplingForce;
+			points.driveFreeDisplacement += at_e[k] * next;
+			points.driveCompliance += at_e[k] * at_e[k] * b[k];
+			for (int g = 0; g < contactCount; ++g)
+			{
+				points.driveContactCompliance[g] += at_e[k] * at_c[g][k] * b[k];
+				points.displacement[g] += at_c[g][k] * q[k];
+				points.freeDisplacement[g] += at_c[g][k] * next;
+				for (int h = 0; h <= g; ++h)
+					points.compliance[g][h] += at_c[g][k] * at_c[h][k] * b[k];
+			}
+		}
+		for (int g = 0; g < contactCount; ++g)
+			for (int h = 0; h < g; ++h)
+				points.compliance[h][g] = points.compliance[g][h];
+		return points;
+	}
+
 	double ResonatorBank::fundamentalStiffness() const
 	{
 		if (count == 0)
@@ -172,15 +258,20 @@ namespace instrument
 		return mass * w * w;
 	}
 
-	double ResonatorBank::tick(double exciterForce, double couplingForce, double dt)
+	double ResonatorBank::tick(double exciterForce, double couplingForce, double dt, const double *contactForces)
 	{
 		if (count == 0)
 			return 0.0;
 
+		const int contacts = contactForces != nullptr ? contactCount : 0;
+
 		double v_p = 0.0;
 		for (int k = 0; k < count; ++k)
 		{
-			double q_next = freeDisplacement(k) + b[k] * (at_e[k] * exciterForce + at_p_cur[k] * couplingForce);
+			double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
+			for (int g = 0; g < contacts; ++g)
+				drive += at_c[g][k] * contactForces[g];
+			double q_next = freeDisplacement(k) + b[k] * drive;
 			double v_k = (q_next - q[k]) / dt;
 			q1[k] = q[k];
 			q[k] = q_next;
@@ -189,10 +280,20 @@ namespace instrument
 			v_p += at_p_cur[k] * v_k;
 		}
 
-		// The force, above the bank's top mode, through the residual admittance.
-		residualOutput = residualPole * (residualOutput + exciterForce - residualInput);
-		residualInput = exciterForce;
+		// The forces, above the bank's top mode, through the residual admittance.
+		const double drive = exciterForce + couplingForce;
+		residualOutput = residualPole * (residualOutput + drive - residualInput);
+		residualInput = drive;
 		v_p += residualOutput * residualAdmittance;
+		// each contact point through its own (the high modes under distant points ring independently)
+		for (int g = 0; g < contacts; ++g)
+		{
+			auto &r = contactResidual[g];
+			r.output = residualPole * (r.output + contactForces[g] - r.input);
+			r.input = contactForces[g];
+			r.displacement += dt * contactResidualAdmittance * r.output;
+			v_p += r.output * contactResidualAdmittance;
+		}
 
 		return std::clamp(v_p * outputGain, -RESONATOR_SAFETY_LIMIT, RESONATOR_SAFETY_LIMIT);
 	}

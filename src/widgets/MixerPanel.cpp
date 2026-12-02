@@ -20,7 +20,7 @@ MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAud
 		auto ch = std::make_unique<ChannelStrip>();
 		ch->name = title;
 		ch->colour = col;
-		ch->panParam = apvts.getRawParameterValue(prefix + "pan");
+		ch->panId = prefix + "pan";
 
 		ch->panKnob = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
 		ch->panKnob->setColour(juce::Slider::rotarySliderFillColourId, col);
@@ -73,6 +73,14 @@ MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAud
 	addAndMakeVisible(*masterChannel->label);
 }
 
+std::vector<std::pair<juce::String, juce::Slider *>> MixerPanel::modulatableSliders() const
+{
+	std::vector<std::pair<juce::String, juce::Slider *>> sliders;
+	for (const auto &ch : channels)
+		sliders.push_back({ch->panId, ch->panKnob.get()});
+	return sliders;
+}
+
 void MixerPanel::updateMeters()
 {
 	for (size_t i = 0; i < channels.size(); ++i)
@@ -89,11 +97,7 @@ void MixerPanel::paint(juce::Graphics& g)
 {
 	auto bounds = getLocalBounds().toFloat();
 
-	g.setColour(juce::Colour(palette.charcoal));
-	g.fillRoundedRectangle(bounds, 4.0f);
-
-	g.setColour(juce::Colour(palette.darkGrey).withAlpha(0.7f));
-	g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
+	ui::drawPanelFrame(g, bounds);
 
 	auto headerArea = bounds.removeFromTop(20.0f);
 	g.setColour(juce::Colour(palette.charcoalDark));

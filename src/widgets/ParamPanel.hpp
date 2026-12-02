@@ -65,23 +65,34 @@ public:
 		}
 	}
 
-	// The standard sections of a module panel; `couplings` are the sympathy pairs shown on this module.
-	static std::vector<SectionSpec> moduleSections(const juce::String &prefix, const std::vector<std::pair<juce::String, juce::String>> &couplings)
+	// The standard sections of a module panel.
+	static std::vector<SectionSpec> moduleSections(const juce::String &prefix)
 	{
-		auto ids = [&](std::initializer_list<const char *> suffixes)
+		auto ids = [&](const std::vector<std::string> &suffixes)
 		{
 			std::vector<std::pair<juce::String, juce::String>> list;
-			for (const auto *s : suffixes)
-				list.push_back({prefix + s, ""});
+			for (const auto &s : suffixes)
+				list.push_back({prefix + juce::String(s), ""});
 			return list;
 		};
 		std::vector<SectionSpec> specs = {
 			{"BODY", ids({"geom", "material", "keytrack", "pitch", "size", "thickness", "tension", "shape"})},
-			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "snares"})},
-			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})}};
-		if (!couplings.empty())
-			specs.push_back({"SYMPATHY", couplings});
+			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune"})},
+			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
+			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;
+	}
+
+	// Every sympathy pair of modules, named after both ("Alpha · Beta").
+	static std::vector<SectionSpec> sympathySections()
+	{
+		std::vector<std::pair<juce::String, juce::String>> pairs;
+		for (int a = 0; a < instrument::NUM_MODULES; ++a)
+			for (int b = a + 1; b < instrument::NUM_MODULES; ++b)
+				pairs.push_back({instrument::ParameterRegistry::couplingId(a, b),
+								 juce::String(instrument::MODULE_NAMES[a]) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) +
+									 instrument::MODULE_NAMES[b]});
+		return {{"BRIDGES", pairs}};
 	}
 
 	void parameterChanged(const juce::String &, float) override
@@ -96,10 +107,7 @@ public:
 		auto bounds = getLocalBounds().toFloat();
 		ui::Palette palette;
 
-		g.setColour(juce::Colour(palette.charcoal));
-		g.fillRoundedRectangle(bounds, 4.0f);
-		g.setColour(juce::Colour(palette.darkGrey).withAlpha(0.7f));
-		g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
+		ui::drawPanelFrame(g, bounds);
 
 		auto headerArea = bounds.removeFromTop(HEADER_HEIGHT);
 		g.setColour(juce::Colour(palette.charcoalDark));
@@ -285,7 +293,8 @@ private:
 		setState("thickness", !vocal, geom == GEOM_STRING ? "Diameter" : (air ? "Bore Radius" : "Thickness"));
 		setState("size", vocal || !keytrack, vocal ? "Tract Length" : "Size");
 		setState("keytrack", !vocal);
-		setState("snares", holdsSnareWires(geom));
+		for (const auto &id : instrument::ParameterRegistry::snareUnitSuffixes())
+			setState(id.c_str(), instrument::drivesSnareUnit(geom));
 		repaint();
 	}
 

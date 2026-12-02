@@ -21,6 +21,9 @@ namespace instrument
 		// Id suffix of the module parameter an LFO target modulates ("" for none, "pan" for pan...).
 		static std::string lfoTargetSuffix(int target);
 
+		// Id suffixes of a module's snare unit settings, strainer first.
+		static const std::vector<std::string> &snareUnitSuffixes();
+
 		// Id of the sympathy parameter between two modules (order free), e.g. "coup_1_3".
 		static std::string couplingId(int moduleA, int moduleB);
 

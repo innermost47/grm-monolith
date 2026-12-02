@@ -53,9 +53,20 @@ namespace instrument
 		return std::sqrt(p.tension * p.density * p.thickness) * p.size;
 	}
 
+	// f_01 = j_01 c / (2 pi a)
+	double MembraneTopology::radius(const BodyModuleParams &p, double f0)
+	{
+		return J01 * waveSpeed(p) / (2.0 * PI * f0);
+	}
+
+	double MembraneTopology::surfaceArea(const BodyModuleParams &p, double f0) const
+	{
+		const double a = radius(p, f0);
+		return PI * a * a;
+	}
+
 	double MembraneTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
-		const double radius = J01 * waveSpeed(p) / (2.0 * PI * f0);
 		const double f11 = f0 * MODES[1].j / J01;
 		const double weylWeight = std::max(0.0, 1.0 - p.shape / BESSEL_SHAPE);
 		const double kettleWeight = std::max(0.0, (p.shape - BESSEL_SHAPE) / (1.0 - BESSEL_SHAPE));
@@ -69,6 +80,8 @@ namespace instrument
 			const double norm = std::sqrt(angularMean) * std::abs(std::cyl_bessel_j(mode.m + 1, mode.j));
 			double atE = std::cyl_bessel_j(mode.m, mode.j * p.pos) / norm;
 			double atP = std::cyl_bessel_j(mode.m, mode.j * p.pickup) * std::cos(mode.m * PICKUP_ANGLE) / norm;
+			// Mean over the disc: only the axisymmetric modes sweep a volume, int J_0(j r) 2 r dr = 2 J_1(j) / j.
+			double atV = mode.m == 0 ? 2.0 * std::cyl_bessel_j(1, mode.j) / mode.j / norm : 0.0;
 
 			// Towards the dense membrane: the k-th mode at f0 sqrt(k) (Weyl's asymptotic law), every mode reached.
 			const int k = ++index;
@@ -76,6 +89,7 @@ namespace instrument
 			f = std::exp((1.0 - weylWeight) * std::log(f) + weylWeight * std::log(weylF));
 			atE = (1.0 - weylWeight) * atE + weylWeight * std::sin(k * PI * p.pos);
 			atP = (1.0 - weylWeight) * atP + weylWeight * std::sin(k * PI * p.pickup);
+			atV = (1.0 - weylWeight) * atV + weylWeight * (k % 2 == 1 ? 2.0 / (k * PI) : 0.0); // mean of sin(k pi x)
 
 			// Towards the kettledrum: (m,1) modes pulled to near-harmonic ratios of the (1,1) mode.
 			if (mode.n == 1 && mode.m >= 1)
@@ -83,8 +97,8 @@ namespace instrument
 				const double kettle = f11 * (1.0 + KETTLE_RATIO_STEP * (mode.m - 1));
 				f = std::exp((1.0 - kettleWeight) * std::log(f) + kettleWeight * std::log(kettle));
 			}
-			modes.push({f, atE, atP, 0.0});
+			modes.push({f, atE, atP, 0.0, atV});
 		}
-		return p.density * p.thickness * PI * radius * radius;
+		return p.density * p.thickness * surfaceArea(p, f0);
 	}
 }

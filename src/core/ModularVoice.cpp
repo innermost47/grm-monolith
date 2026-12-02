@@ -25,9 +25,13 @@ namespace instrument
 			return std::clamp(value + lfoVal * depth, min, max);
 		}
 
-		double snareEngagement(const BodyModuleParams &p)
+		// The module's snare unit, switched off under bodies that do not drive one.
+		SnareParams snareUnit(const BodyModuleParams &p)
 		{
-			return holdsSnareWires(p.geom) ? p.snares : 0.0;
+			SnareParams unit = p.snare;
+			if (!drivesSnareUnit(p.geom))
+				unit.strainer = 0.0;
+			return unit;
 		}
 	}
 
@@ -80,8 +84,8 @@ namespace instrument
 			bodyModulated[i] = false;
 			moduleHeld[i] = false;
 			bodies[i].setExtraDamping(0.0, dt);
-			snareWires[i].configure(snareEngagement(m.modules[i]), sr);
-			snareWires[i].reset();
+			snareBeds[i].configure(snareUnit(m.modules[i]), sr);
+			snareBeds[i].reset();
 		}
 	}
 
@@ -196,7 +200,7 @@ namespace instrument
 				restoreBody(i, m);
 
 			exciters[i].update(excitation(i, m.modules[i]));
-			snareWires[i].configure(snareEngagement(m.modules[i]), sampleRate);
+			snareBeds[i].configure(snareUnit(m.modules[i]), sampleRate);
 		}
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
@@ -287,9 +291,10 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const double excitationForce = exciters[i].next(bodies[i].drivePoint(dt));
-			const double wireForce = snareWires[i].tick(bodies[i].couplingDisplacement(), dt);
-			v[i] = bodies[i].tick(excitationForce, coupling[i] + wireForce, dt) +
-				   snareWires[i].rattleVelocity() * SNARE_RADIATION * bodies[i].getOutputGain();
+			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
+			// the snare unit under the body, driven by the air the body has just pushed
+			if (snareBeds[i].isActive())
+				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);
 		}
 
 		if (fadeStep > 0.0)

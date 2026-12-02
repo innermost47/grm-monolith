@@ -5,6 +5,7 @@
 #include "models/LfoParams.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
+#include "models/SnareParams.hpp"
 
 namespace instrument
 {
@@ -25,7 +26,6 @@ namespace instrument
 		double loss = 5e-4;		 // 1/Q of the fundamental
 		double tilt = 0.0;		 // loss slope: <0 duller highs, >0 longer highs
 		double detune = 0.0;	 // cents between the two halves of each mode doublet
-		double snares = 0.0;	 // 0 snare wires off, else strainer tension 0..1 (see SnareWires)
 		double force = 3.0;		 // excitation strength
 		double hardness = 0.5;	 // 0..1, exciter specific (mallet hardness, plectrum, bow pressure...)
 		double release = 0.5;	 // 0..1 damping applied when the note is released
@@ -42,5 +42,6 @@ namespace instrument
 		double impedance = 1.0;	 // drive-point impedance (N.s/m), used for sympathetic coupling
 
 		LfoParams lfo;
+		SnareParams snare; // the snare unit the body drives (membranes only)
 	};
 }

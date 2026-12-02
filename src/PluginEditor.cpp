@@ -17,6 +17,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 {
 	buildColumnLayout();
 	addAndMakeVisible(presetBar);
+	addAndMakeVisible(logo);
 	addAndMakeVisible(sequencerComponent);
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
@@ -89,29 +90,25 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		juce::String prefix;
 		juce::String title;
 		std::uint32_t colour;
-		std::vector<std::pair<juce::String, juce::String>> extraCouplings;
 	};
 
 	const auto &names = instrument::MODULE_NAMES;
 	const auto title = [&names](int module)
 	{ return juce::String(names[module]).toUpperCase(); };
 
-	// Each sympathy pair is shown once, on the lower-numbered module.
-	std::vector<ModSetup> modSetups = {
-		{"m1_", title(0), palette.terracotta, {{"coup_1_2", names[1]}, {"coup_1_3", names[2]}, {"coup_1_4", names[3]}}},
-		{"m2_", title(1), palette.teal, {{"coup_2_3", names[2]}, {"coup_2_4", names[3]}}},
-		{"m3_", title(2), palette.emerald, {{"coup_3_4", names[3]}}},
-		{"m4_", title(3), palette.mauve, {}}};
+	const std::vector<ModSetup> modSetups = {
+		{"m1_", title(0), palette.terracotta},
+		{"m2_", title(1), palette.teal},
+		{"m3_", title(2), palette.emerald},
+		{"m4_", title(3), palette.mauve}};
 
 	for (const auto &ms : modSetups)
 	{
 		auto col = std::make_unique<Column>();
 		col->title = ms.title;
 
-		auto mainPanel = std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour),
-													  ParamPanel::moduleSections(ms.prefix, ms.extraCouplings), rightClickCb);
-		col->mainPanel = std::move(mainPanel);
-		col->container.addAndMakeVisible(*col->mainPanel);
+		col->panels.push_back(std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour),
+														   ParamPanel::moduleSections(ms.prefix), rightClickCb));
 
 		addAndMakeVisible(col->container);
 		columns.push_back(std::move(col));
@@ -121,20 +118,20 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto colRight = std::make_unique<Column>();
 		colRight->title = "ROOM ACOUSTICS";
 
-		auto roomPanel = std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
-													  std::vector<ParamPanel::SectionSpec>{{"ROOM", {{"coup_room", ""}, {"coup_absorp", ""}}}}, rightClickCb);
-		colRight->mainPanel = std::move(roomPanel);
-		colRight->container.addAndMakeVisible(*colRight->mainPanel);
-
+		colRight->panels.push_back(std::make_unique<ParamPanel>(apvts, "coup_", "SYMPATHY", juce::Colour(palette.gold),
+																ParamPanel::sympathySections(), rightClickCb));
+		colRight->panels.push_back(std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
+																std::vector<ParamPanel::SectionSpec>{{"ROOM", {{"coup_room", ""}, {"coup_absorp", ""}}}}, rightClickCb));
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
-
-		colRight->logoPanel = std::make_unique<LogoPanel>("GRM Monolith", "grm-equations.svg");
-		colRight->container.addAndMakeVisible(*colRight->logoPanel);
 
 		addAndMakeVisible(colRight->container);
 		columns.push_back(std::move(colRight));
 	}
+
+	for (auto &col : columns)
+		for (auto &panel : col->panels)
+			col->container.addAndMakeVisible(*panel);
 }
 
 void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component *target)
@@ -180,71 +177,75 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component 
 
 void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 {
-	auto &apvts = processor.getAPVTS();
-
 	for (auto &col : columns)
 	{
 		if (col->mixerPanel)
-			col->mixerPanel->updateMeters();
-
-		if (!col->mainPanel)
-			continue;
-		for (auto &ctrl : col->mainPanel->getControls())
 		{
-			if (auto *slider = dynamic_cast<juce::Slider *>(ctrl->control.get()))
-			{
-				bool isModulated = false;
-				float modVal = 0.0f;
+			col->mixerPanel->updateMeters();
+			for (const auto &[paramId, slider] : col->mixerPanel->modulatableSliders())
+				showModulation(paramId, *slider, timestampSec);
+		}
+		for (auto &panel : col->panels)
+			for (auto &ctrl : panel->getControls())
+				if (auto *slider = dynamic_cast<juce::Slider *>(ctrl->control.get()))
+					showModulation(ctrl->paramId, *slider, timestampSec);
+	}
+}
 
-				for (int i = 1; i <= 4; ++i)
-				{
-					juce::String prefix = "m" + juce::String(i) + "_";
-					auto *rateParam = apvts.getRawParameterValue(prefix + "lfo_rate");
-					auto *depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
-					auto *targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
-					auto *waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
+// The LFO's swing around a knob it modulates (any module's LFO may target it).
+void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::Slider &slider, double timestampSec)
+{
+	auto &apvts = processor.getAPVTS();
+	bool isModulated = false;
+	float modVal = 0.0f;
 
-					float rate = rateParam ? rateParam->load() : 2.0f;
-					float depth = depthParam ? depthParam->load() : 0.0f;
-					int target = targetParam ? static_cast<int>(targetParam->load()) : 0;
-					int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;
+	for (int i = 1; i <= 4; ++i)
+	{
+		juce::String prefix = "m" + juce::String(i) + "_";
+		auto *rateParam = apvts.getRawParameterValue(prefix + "lfo_rate");
+		auto *depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
+		auto *targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
+		auto *waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
 
-					if (target == 0 || depth < 0.001f)
-						continue;
+		float rate = rateParam ? rateParam->load() : 2.0f;
+		float depth = depthParam ? depthParam->load() : 0.0f;
+		int target = targetParam ? static_cast<int>(targetParam->load()) : 0;
+		int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;
 
-					const juce::String targetParamId = prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(target));
+		if (target == 0 || depth < 0.001f)
+			continue;
 
-					if (ctrl->paramId == targetParamId)
-					{
-						isModulated = true;
-						double phase = std::fmod(timestampSec * rate, 1.0);
-						double val = 0.0;
+		const juce::String targetParamId = prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(target));
 
-						if (wave == 0)
-							val = std::sin(phase * 2.0 * 3.141592653589793);
-						else if (wave == 1)
-							val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
-						else if (wave == 2)
-							val = 2.0 * (phase - 0.5);
-						else if (wave == 3)
-							val = (phase < 0.5) ? 1.0 : -1.0;
-						else
-							val = std::sin(phase * 13.0) * std::cos(phase * 19.0);
+		if (paramId == targetParamId)
+		{
+			isModulated = true;
+			double phase = std::fmod(timestampSec * rate, 1.0);
+			double val = 0.0;
 
-						modVal = static_cast<float>(val * depth * 0.35);
-						break;
-					}
-				}
+			if (wave == 0)
+				val = std::sin(phase * 2.0 * 3.141592653589793);
+			else if (wave == 1)
+				val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
+			else if (wave == 2)
+				val = 2.0 * (phase - 0.5);
+			else if (wave == 3)
+				val = (phase < 0.5) ? 1.0 : -1.0;
+			else
+				val = std::sin(phase * 13.0) * std::cos(phase * 19.0);
 
-				bool oldMod = static_cast<bool>(slider->getProperties().getWithDefault(grm::CustomLookAndFeel::getInstance().getModActivePropertyId(), false));
-				slider->getProperties().set(grm::CustomLookAndFeel::getInstance().getModActivePropertyId(), isModulated);
-				slider->getProperties().set(grm::CustomLookAndFeel::getInstance().getModAmountPropertyId(), modVal);
-
-				if (isModulated || oldMod)
-					slider->repaint();
-			}
+			modVal = static_cast<float>(val * depth * 0.35);
+			break;
 		}
 	}
+
+	auto &lf = grm::CustomLookAndFeel::getInstance();
+	bool oldMod = static_cast<bool>(slider.getProperties().getWithDefault(lf.getModActivePropertyId(), false));
+	slider.getProperties().set(lf.getModActivePropertyId(), isModulated);
+	slider.getProperties().set(lf.getModAmountPropertyId(), modVal);
+
+	if (isModulated || oldMod)
+		slider.repaint();
 }
 
 void GrmMonolithPluginEditor::updateMidiLabels()
@@ -257,9 +258,8 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 
 	for (auto &col : columns)
 	{
-		if (!col->mainPanel)
-			continue;
-		for (auto &ctrl : col->mainPanel->getControls())
+		for (auto &panel : col->panels)
+		for (auto &ctrl : panel->getControls())
 		{
 			int idx = 0;
 			for (size_t d = 0; d < defs.size(); ++d)
@@ -331,6 +331,8 @@ void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 void GrmMonolithPluginEditor::paint(juce::Graphics &g)
 {
 	g.fillAll(juce::Colour(palette.obsidian));
+	// the logo and the presets share one bar, framed like every panel
+	ui::drawPanelFrame(g, getLocalBounds().removeFromTop(PRESET_BAR_HEIGHT).reduced(TOP_BAR_MARGIN, 0).toFloat());
 }
 
 void GrmMonolithPluginEditor::resized()
@@ -340,7 +342,9 @@ void GrmMonolithPluginEditor::resized()
 	if (dialog != nullptr)
 		dialog->setBounds(bounds);
 
-	presetBar.setBounds(bounds.removeFromTop(PRESET_BAR_HEIGHT));
+	auto topBar = bounds.removeFromTop(PRESET_BAR_HEIGHT).reduced(TOP_BAR_MARGIN, 0);
+	logo.setBounds(topBar.removeFromLeft(LOGO_WIDTH));
+	presetBar.setBounds(topBar);
 	bounds.removeFromTop(4);
 
 	auto sequencerArea = bounds.removeFromBottom(SEQUENCER_HEIGHT);
@@ -390,38 +394,26 @@ void GrmMonolithPluginEditor::resized()
 		}
 		else
 		{
-			if (col->mainPanel)
+			// the panels share the height the mixer leaves, each in proportion to its content
+			for (size_t i = 0; i < col->panels.size(); ++i)
 			{
-				juce::FlexItem mainItem(*col->mainPanel);
-				mainItem.flexGrow = 0.5f;
-				mainItem.flexShrink = 1.0f;
-				mainItem.flexBasis = 100.0f;
-				mainItem.minHeight = 80.0f;
-				if (col->mixerPanel || col->logoPanel)
-					mainItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);
-				colBox.items.add(mainItem);
+				juce::FlexItem panelItem(*col->panels[i]);
+				panelItem.flexGrow = static_cast<float>(col->panels[i]->getControls().size());
+				panelItem.flexShrink = 1.0f;
+				panelItem.flexBasis = 0.0f;
+				panelItem.minHeight = 80.0f;
+				if (i + 1 < col->panels.size() || col->mixerPanel)
+					panelItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);
+				colBox.items.add(panelItem);
 			}
 
 			if (col->mixerPanel)
 			{
 				juce::FlexItem mixItem(*col->mixerPanel);
 				mixItem.flexGrow = 0.0f;
-				mixItem.flexShrink = 1.0f;
-				mixItem.flexBasis = 255.0f;
-				mixItem.minHeight = 140.0f;
-				if (col->logoPanel)
-					mixItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);
+				mixItem.flexShrink = 0.0f;
+				mixItem.height = MIXER_HEIGHT;
 				colBox.items.add(mixItem);
-			}
-
-			if (col->logoPanel)
-			{
-				juce::FlexItem logoItem(*col->logoPanel);
-				logoItem.flexGrow = 1.0f;
-				logoItem.flexShrink = 1.0f;
-				logoItem.flexBasis = 160.0f;
-				logoItem.minHeight = 110.0f;
-				colBox.items.add(logoItem);
 			}
 		}
 

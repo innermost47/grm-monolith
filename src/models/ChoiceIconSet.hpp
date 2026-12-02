@@ -26,6 +26,8 @@ namespace ui
 			{"lfo_target", {"target-none.svg", "target-pitch.svg", "target-tension.svg", "target-size.svg", "target-thickness.svg",
 							"target-shape.svg", "target-position.svg", "target-pickup.svg", "target-loss.svg", "target-tilt.svg",
 							"target-pan.svg", "target-force.svg", "target-hardness.svg"}},
+			{"snare_strands", {"snare-strands-8.svg", "snare-strands-12.svg", "snare-strands-16.svg", "snare-strands-20.svg",
+							   "snare-strands-24.svg", "snare-strands-30.svg", "snare-strands-42.svg"}},
 		};
 		return sets;
 	}

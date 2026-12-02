@@ -13,8 +13,11 @@ namespace instrument
 		double fundamental(const BodyModuleParams &params) const override;
 		double impedance(const BodyModuleParams &params) const override;
 		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
+		double surfaceArea(const BodyModuleParams &params, double f0) const override;
 
 	private:
 		static double waveSpeed(const BodyModuleParams &params);
+		// Radius (m) of the membrane sounding f0.
+		static double radius(const BodyModuleParams &params, double f0);
 	};
 }

@@ -11,7 +11,7 @@ target_sources(GrmMonolithTests PRIVATE
     TestRunner.cpp
     cases/ChoiceIconTest.cpp
     cases/ReleaseVersionTest.cpp
-    cases/SnareWiresTest.cpp
+    cases/SnareUnitTest.cpp
     cases/HostTailTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp

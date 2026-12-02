@@ -5,12 +5,15 @@
 namespace instrument
 {
 	// One vibration mode before discretisation: frequency, modal amplitudes at the excitation and pickup
-	// points, and an extra decay rate (1/s) for losses the topology models itself (walls, formant bandwidth).
+	// points, an extra decay rate (1/s) for losses the topology models itself (walls, formant bandwidth), and the
+	// mode's mean over the body's surface (Topology::surfaceArea): times that area, the volume it sweeps per metre
+	// of modal displacement (0 where the topology does not push air as a piston).
 	struct RawMode
 	{
 		double f = 0.0;
 		double at_e = 0.0;
 		double at_p = 0.0;
 		double extraDecay = 0.0;
+		double at_v = 0.0;
 	};
 }

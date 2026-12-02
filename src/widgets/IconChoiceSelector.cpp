@@ -33,7 +33,7 @@ juce::String IconChoiceSelector::getSelectedName() const
 
 juce::String IconChoiceSelector::caption(const juce::String &parameterName) const
 {
-	return parameterName + juce::String(juce::CharPointer_UTF8(" \xc2\xb7 ")) + getSelectedName();
+	return parameterName + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) + getSelectedName();
 }
 
 void IconChoiceSelector::showSelection(float value)
