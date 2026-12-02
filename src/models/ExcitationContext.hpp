@@ -22,5 +22,8 @@ namespace instrument
 		// Damping resistance of the body's lowest mode as felt at the excitation point, R = 2 sigma M / phi^2
 		// (N.s/m): a self-sustained exciter needs the same loop gain wherever it plays the body.
 		double resistance() const;
+		// How hard the player plays, 0..1: the force knob on its own logarithmic scale, times the velocity. The
+		// default force is a medium effort, as it is a medium strike.
+		double effort() const;
 	};
 }

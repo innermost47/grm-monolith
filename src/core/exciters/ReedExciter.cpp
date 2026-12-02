@@ -15,10 +15,10 @@ namespace instrument
 
 	void ReedExciter::update(const ExcitationContext &c)
 	{
-		const double blowing = std::clamp(c.force / PARAM_FORCE_MAX * c.velocity, 0.0, 1.0);
+		const double blowing = c.effort();
 		gamma = REED_GAMMA_MIN + (REED_GAMMA_MAX - REED_GAMMA_MIN) * std::sqrt(blowing);
 		zeta = REED_ZETA_MIN + (REED_ZETA_MAX - REED_ZETA_MIN) * std::clamp(c.hardness, 0.0, 1.0);
-		velocityScale = std::max(c.targetVelocity(), 1e-12);
+		velocityScale = std::max(c.targetVelocity() * REED_LEVEL_CALIBRATION, 1e-12);
 		drive = velocityScale * c.resistance() * REED_LOOP_GAIN;
 	}
 

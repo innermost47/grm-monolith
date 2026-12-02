@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/LevelCalibrationTest.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "core/CoreConstants.hpp"
+#include "models/ExciterType.hpp"
+#include "models/MaterialId.hpp"
+#include "models/ModuleGeom.hpp"
+#include "models/RenderScenario.hpp"
+#include "support/OfflineRenderer.h"
+
+namespace grmtest
+{
+	namespace
+	{
+		using namespace instrument;
+
+		constexpr int NOTE = 48;
+		constexpr double MIN_RMS_DB = -40.0;  // quieter than this sounds weak in a mix
+		constexpr double MAX_JUMP_DB = 1.0;	  // a body changed while ringing may not get louder than this
+		constexpr double CHANGE_SECONDS = 0.3;
+		constexpr double WINDOW_SECONDS = 0.02;
+
+		double db(double amplitude) { return 20.0 * std::log10(amplitude + 1e-12); }
+
+		double rmsBetween(const std::vector<float> &samples, double from, double to)
+		{
+			double energy = 0.0;
+			const auto first = static_cast<size_t>(from * DEFAULT_SAMPLE_RATE) * 2, last = std::min(static_cast<size_t>(to * DEFAULT_SAMPLE_RATE) * 2, samples.size());
+			for (size_t i = first; i < last; ++i)
+				energy += static_cast<double>(samples[i]) * samples[i];
+			return std::sqrt(energy / static_cast<double>(std::max<size_t>(1, last - first)));
+		}
+
+		double peakBetween(const std::vector<float> &samples, double from, double to)
+		{
+			double peak = 0.0;
+			const auto first = static_cast<size_t>(from * DEFAULT_SAMPLE_RATE) * 2, last = static_cast<size_t>(to * DEFAULT_SAMPLE_RATE) * 2;
+			for (size_t i = first; i < std::min(last, samples.size()); ++i)
+				peak = std::max(peak, static_cast<double>(std::abs(samples[i])));
+			return peak;
+		}
+
+		struct Played
+		{
+			const char *label;
+			int geom;
+			int exciter;
+		};
+
+		RenderScenario single(int geom, int exciter)
+		{
+			RenderScenario s;
+			s.durationSeconds = 1.0;
+			s.parameterOverrides = {{"m1_geom", static_cast<float>(geom)}, {"m1_exciter", static_cast<float>(exciter)},
+									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+			s.events = {ScenarioEvent::noteOn(0.0, NOTE, 1.0f), ScenarioEvent::noteOff(0.8, NOTE)};
+			return s;
+		}
+	}
+
+	bool LevelCalibrationTest::run()
+	{
+		OfflineRenderer renderer;
+		bool ok = true;
+
+		const Played natural[] = {{"string pluck", GEOM_STRING, ExciterPluck}, {"string bow", GEOM_STRING, ExciterBow},
+								  {"bar strike", GEOM_BAR, ExciterStrike}, {"membrane strike", GEOM_MEMBRANE, ExciterStrike},
+								  {"bell strike", GEOM_BELL, ExciterStrike}, {"plate strike", GEOM_PLATE, ExciterStrike},
+								  {"plate shake", GEOM_PLATE, ExciterShake}, {"open tube blow", GEOM_OPEN_TUBE, ExciterBlow},
+								  {"closed tube reed", GEOM_CLOSED_TUBE, ExciterReed}, {"cone reed", GEOM_CONE, ExciterReed},
+								  {"vocal tract voice", GEOM_VOCAL_TRACT, ExciterVoice}};
+		for (const auto &p : natural)
+		{
+			const auto out = renderer.render(single(p.geom, p.exciter));
+			double energy = 0.0;
+			for (float x : out)
+				energy += static_cast<double>(x) * x;
+			const double peakDb = db(peakBetween(out, 0.0, 1.0));
+			const double rmsDb = 10.0 * std::log10(energy / static_cast<double>(out.size()) + 1e-24);
+			const bool passed = peakDb < db(OUTPUT_COMPRESSOR_THRESHOLD) && rmsDb > MIN_RMS_DB;
+			ok &= passed;
+			std::printf("    [%s] %-18s default force: peak %+6.1f dBFS (need < %+.1f), rms %+6.1f dBFS (need > %+.0f)\n",
+						passed ? "ok" : "FAIL", p.label, peakDb, db(OUTPUT_COMPRESSOR_THRESHOLD), rmsDb, MIN_RMS_DB);
+		}
+
+		struct Change
+		{
+			const char *label;
+			int geom, from, to;
+		};
+		const Change changes[] = {{"string nylon -> steel", GEOM_STRING, MATERIAL_NYLON, MATERIAL_STEEL},
+								  {"bar rosewood -> steel", GEOM_BAR, MATERIAL_ROSEWOOD, MATERIAL_STEEL},
+								  {"membrane mylar -> steel", GEOM_MEMBRANE, MATERIAL_MYLAR, MATERIAL_STEEL},
+								  {"plate glass -> brass", GEOM_PLATE, MATERIAL_GLASS, MATERIAL_BRASS}};
+		for (const auto &c : changes)
+		{
+			RenderScenario s;
+			s.durationSeconds = CHANGE_SECONDS + 2.0 * WINDOW_SECONDS;
+			s.parameterOverrides = {{"m1_geom", static_cast<float>(c.geom)}, {"m1_material", static_cast<float>(c.from)},
+									{"m1_loss", 0.0002f}, {"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+			s.events = {ScenarioEvent::noteOn(0.0, NOTE, 0.5f), ScenarioEvent::parameterChange(CHANGE_SECONDS, "m1_material", static_cast<float>(c.to))};
+			const auto out = renderer.render(s);
+			// Energy, not peaks: the peak of a sum of modes moves with their phases when their frequencies change.
+			const double before = db(rmsBetween(out, CHANGE_SECONDS - WINDOW_SECONDS, CHANGE_SECONDS));
+			const double after = db(rmsBetween(out, CHANGE_SECONDS, CHANGE_SECONDS + WINDOW_SECONDS));
+			const bool passed = after - before < MAX_JUMP_DB;
+			ok &= passed;
+			std::printf("    [%s] %-24s while ringing: %+5.1f dB (need < %+.0f)\n", passed ? "ok" : "FAIL", c.label, after - before, MAX_JUMP_DB);
+		}
+		return ok;
+	}
+}

@@ -42,6 +42,7 @@ namespace instrument
 
 	private:
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
+		void keepOutputContinuous(int previousCount, const double (&previousOmega)[MODES_PER_MODULE], double previousGain);
 		double freeDisplacement(int k) const;
 
 		int count = 0;
@@ -49,6 +50,7 @@ namespace instrument
 		double q[MODES_PER_MODULE], q1[MODES_PER_MODULE];
 		double at_e[MODES_PER_MODULE], at_p[MODES_PER_MODULE];
 		double at_p_cur[MODES_PER_MODULE];
+		double omega[MODES_PER_MODULE] = {}; // rad/s of each mode
 		double mass = 1.0;
 		double outputGain = 1.0;
 		double lowestFrequency = 0.0;

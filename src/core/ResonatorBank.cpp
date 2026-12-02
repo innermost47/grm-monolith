@@ -45,6 +45,11 @@ namespace instrument
 		const double baseF0 = (p.keytrack && topology->followsNote()) ? noteF0 : topology->fundamental(p);
 		const double f0 = baseF0 * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 
+		const int previousCount = count;
+		const double previousGain = outputGain;
+		double previousOmega[MODES_PER_MODULE];
+		std::copy(std::begin(omega), std::end(omega), std::begin(previousOmega));
+
 		ModeBuffer raw;
 		mass = topology->computeModes(p, f0, raw);
 		outputGain = std::clamp(mass / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
@@ -84,6 +89,7 @@ namespace instrument
 			if (k == 0)
 				lowestDamping = sigma;
 			const double w = 2.0 * PI * r.f;
+			omega[k] = w;
 			const double wd = std::sqrt(std::max(w * w - sigma * sigma, MIN_DAMPED_OMEGA_SQUARED));
 			const double radius = std::exp(-sigma * dt);
 
@@ -94,6 +100,24 @@ namespace instrument
 		for (int k = newCount; k < count; ++k)
 			q[k] = q1[k] = 0.0;
 		count = newCount;
+		if (keepState)
+			keepOutputContinuous(previousCount, previousOmega, previousGain);
+	}
+
+	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
+	// the output, so the sound changes colour without a jump; the new body's own level comes with the next strike.
+	// Velocity amplitude is omega x displacement amplitude, the output is outputGain x velocity.
+	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[MODES_PER_MODULE], double previousGain)
+	{
+		const int kept = std::min(previousCount, count);
+		for (int k = 0; k < kept; ++k)
+		{
+			const double scale = (previousOmega[k] * previousGain) / (omega[k] * outputGain);
+			if (!std::isfinite(scale))
+				continue;
+			q[k] *= scale;
+			q1[k] *= scale;
+		}
 	}
 
 	double ResonatorBank::couplingDisplacement() const

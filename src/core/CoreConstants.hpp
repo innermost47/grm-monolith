@@ -129,6 +129,9 @@ namespace instrument
 	constexpr double REED_GAMMA_MAX = 0.8;
 	constexpr double REED_ZETA_MIN = 0.15;
 	constexpr double REED_ZETA_MAX = 0.6;
+	// The valve's dynamics live in units of the target velocity, so this scale sets the level and nothing else:
+	// calibrated so a reed sounds a tube as loud as Blow at the same force (LevelCalibration test, 02/12/2026).
+	constexpr double REED_LEVEL_CALIBRATION = 5.0;
 	constexpr double REED_ATTACK_SECONDS = 0.03;
 	constexpr double REED_RELEASE_SECONDS = 0.05;
 
@@ -220,8 +223,10 @@ namespace instrument
 
 	// ---- Master stage --------------------------------------------------------------
 	// Headroom before the master stage, so a typical note lives in the transparent region and only big
-	// hits and dense chords lean into the warm saturation.
-	constexpr double MASTER_HEADROOM_DB = -6.0;
+	// hits and dense chords lean into the warm saturation. Measured on 02/12/2026 (LevelCalibration test): a
+	// single note at the default force and full velocity peaked between +3 and +16 dBFS before this stage with
+	// -6 dB, so everything was crushed; -30 dB brings the loudest bodies (plate, bell) near -8 dBFS.
+	constexpr double MASTER_HEADROOM_DB = -30.0;
 	constexpr double OUTPUT_COMPRESSOR_THRESHOLD = 0.7; // -3 dBFS
 	constexpr double OUTPUT_COMPRESSOR_RATIO = 2.0;
 	constexpr double OUTPUT_COMPRESSOR_ATTACK_SECONDS = 0.005;
