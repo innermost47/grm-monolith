@@ -9,6 +9,7 @@ target_sources(GrmMonolithTests PRIVATE
     ${GRM_CORE_SOURCES}
     main.cpp
     TestRunner.cpp
+    cases/BesselTest.cpp
     cases/ChoiceIconTest.cpp
     cases/ReleaseVersionTest.cpp
     cases/SnareUnitTest.cpp

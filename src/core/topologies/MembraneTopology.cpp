@@ -3,6 +3,7 @@
 #include "core/topologies/MembraneTopology.h"
 #include <algorithm>
 #include <cmath>
+#include "core/Bessel.h"
 #include "core/CoreConstants.hpp"
 
 namespace instrument
@@ -77,11 +78,11 @@ namespace instrument
 			// Exact Bessel mode: normalised shape J_m(j r) cos(m theta) / sqrt(<J_m^2 cos^2>), mean square 1.
 			double f = f0 * mode.j / J01;
 			const double angularMean = mode.m == 0 ? 1.0 : 0.5;
-			const double norm = std::sqrt(angularMean) * std::abs(std::cyl_bessel_j(mode.m + 1, mode.j));
-			double atE = std::cyl_bessel_j(mode.m, mode.j * p.pos) / norm;
-			double atP = std::cyl_bessel_j(mode.m, mode.j * p.pickup) * std::cos(mode.m * PICKUP_ANGLE) / norm;
+			const double norm = std::sqrt(angularMean) * std::abs(Bessel::firstKind(mode.m + 1, mode.j));
+			double atE = Bessel::firstKind(mode.m, mode.j * p.pos) / norm;
+			double atP = Bessel::firstKind(mode.m, mode.j * p.pickup) * std::cos(mode.m * PICKUP_ANGLE) / norm;
 			// Mean over the disc: only the axisymmetric modes sweep a volume, int J_0(j r) 2 r dr = 2 J_1(j) / j.
-			double atV = mode.m == 0 ? 2.0 * std::cyl_bessel_j(1, mode.j) / mode.j / norm : 0.0;
+			double atV = mode.m == 0 ? 2.0 * Bessel::firstKind(1, mode.j) / mode.j / norm : 0.0;
 
 			// Towards the dense membrane: the k-th mode at f0 sqrt(k) (Weyl's asymptotic law), every mode reached.
 			const int k = ++index;

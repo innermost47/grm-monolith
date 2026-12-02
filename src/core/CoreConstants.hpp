@@ -7,6 +7,9 @@ namespace instrument
 {
 	// ---- Mathematics ---------------------------------------------------------------
 	constexpr double PI = 3.14159265358979323846;
+	// Bessel functions (core/Bessel.h): trapezoidal points of Bessel's integral, exact to double precision up to
+	// order 10 and argument 15 (the membrane's modes).
+	constexpr int BESSEL_QUADRATURE_POINTS = 32;
 	constexpr double SQRT2 = 1.41421356237309504880;
 
 	// ---- Engine layout -------------------------------------------------------------
