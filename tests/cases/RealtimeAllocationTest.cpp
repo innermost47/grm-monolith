@@ -80,14 +80,25 @@ namespace grmtest
 		renderBlocks(BLOCKS_PER_PHASE);
 		check("notes (with voice stealing) + modulated render", AllocationTracker::end());
 
-		AllocationTracker::begin();
 		for (int e = 0; e < instrument::EXCITER_TYPE_COUNT; ++e)
 		{
+			auto settings = modulatedRack(0);
+			for (int m = 1; m <= instrument::NUM_MODULES; ++m)
+				settings.values["m" + std::to_string(m) + "_exciter"] = static_cast<float>(e);
+			instrument::Model withExciter;
+			instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, withExciter);
+
+			AllocationTracker::begin();
+			engine->updateModel(withExciter);
 			for (int m = 0; m < instrument::NUM_MODULES; ++m)
-				engine->triggerSequencerModule(m, e, 60 + e, 0.8f);
+				engine->triggerSequencerModule(m, 60 + e, 0.8f);
 			renderBlocks(BLOCKS_PER_PHASE / 4);
+			for (int m = 0; m < instrument::NUM_MODULES; ++m)
+				engine->releaseSequencerModule(m);
+			renderBlocks(BLOCKS_PER_PHASE / 8);
+			const std::size_t count = AllocationTracker::end();
+			check(("sequencer trigger/release, exciter " + std::to_string(e)).c_str(), count);
 		}
-		check("sequencer triggers of every exciter + render", AllocationTracker::end());
 
 		for (int offset = 1; offset < LFO_TARGET_COUNT; offset += 3)
 		{

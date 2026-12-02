@@ -81,6 +81,8 @@ namespace instrument
 
 			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
 			const double sigma = PI * r.f * p.loss * std::pow(r.f / lowest, p.tilt) + MODE_BASE_DAMPING + r.extraDecay;
+			if (k == 0)
+				lowestDamping = sigma;
 			const double w = 2.0 * PI * r.f;
 			const double wd = std::sqrt(std::max(w * w - sigma * sigma, MIN_DAMPED_OMEGA_SQUARED));
 			const double radius = std::exp(-sigma * dt);
@@ -100,6 +102,21 @@ namespace instrument
 		for (int k = 0; k < count; ++k)
 			y += at_p_cur[k] * q[k];
 		return y;
+	}
+
+	// q_next = a1 q - a2 q1 + b at_e F: the free part gives the free velocity, b at_e^2 / dt the admittance.
+	DrivePoint ResonatorBank::drivePoint(double dt) const
+	{
+		DrivePoint point;
+		for (int k = 0; k < count; ++k)
+		{
+			const double free = a1[k] * q[k] - a2[k] * q1[k];
+			point.freeVelocity += at_e[k] * (free - q[k]);
+			point.admittance += at_e[k] * at_e[k] * b[k];
+		}
+		point.freeVelocity /= dt;
+		point.admittance /= dt;
+		return point;
 	}
 
 	double ResonatorBank::fundamentalStiffness() const

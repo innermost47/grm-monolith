@@ -5,23 +5,27 @@
 #include "core/LfoGenerator.h"
 #include "core/ResonatorBank.h"
 #include "core/SympatheticCoupling.h"
-#include "core/exciters/StrikePulse.h"
+#include "core/exciters/ExciterRack.h"
+#include "models/ExcitationContext.hpp"
 #include "models/Model.hpp"
 #include "models/StereoOutput.hpp"
 
 namespace instrument
 {
-	// One polyphonic voice: the four coupled bodies, their exciters and their LFOs.
-	// LFO modulation runs at control rate (every LFO_CONTROL_INTERVAL_SAMPLES samples).
+	// One voice: the four sympathetically coupled bodies, each with its exciter and its LFO.
+	// Modulation runs at control rate (every LFO_CONTROL_INTERVAL_SAMPLES samples).
 	class ModularVoice
 	{
 	public:
 		ModularVoice();
 
+		// Plays `note` on every module (each with its own exciter).
 		void start(const Model &model, int note, double velocity, double sampleRate);
-		void updateLiveParams(const Model &model, double sampleRate);
-		void triggerModule(int moduleIdx, int exciterType, int noteNum, double velocity, const Model &model, double sampleRate);
+		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
+		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate);
+		void releaseModule(int moduleIdx);
 		void release();
+		void updateLiveParams(const Model &model, double sampleRate);
 		StereoOutput tick(const Model &model);
 
 		bool isActive() const { return active; }
@@ -32,12 +36,11 @@ namespace instrument
 
 	private:
 		void setTiming(double sampleRate);
-		void strike(int moduleIdx, double force, double hardness, double velocity);
-		double computeSustainedExcitation(int moduleIdx);
+		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model);
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
 		void restoreBody(int moduleIdx, const Model &model);
-		double tickBody(int moduleIdx, double exciterForce, double couplingForce);
+		bool anyExciterActive() const;
 
 		bool active = false;
 		bool held = true;
@@ -50,14 +53,13 @@ namespace instrument
 
 		ResonatorBank bodies[NUM_MODULES];
 		SympatheticCoupling sympathy;
+		ExciterRack exciters[NUM_MODULES];
 		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
-		StrikePulse strikes[NUM_MODULES];
-		int activeExciterType[NUM_MODULES] = {0, 0, 0, 0};
-		int bowActiveSamples[NUM_MODULES] = {0, 0, 0, 0};
-		double bowForce[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 
-		double lfoForce[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		double forceScale[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
+		double hardnessOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double panOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		bool bodyModulated[NUM_MODULES] = {false, false, false, false};
 

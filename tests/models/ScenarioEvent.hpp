@@ -10,6 +10,7 @@ namespace grmtest
 		NoteOn,
 		NoteOff,
 		SequencerTrigger,
+		SequencerRelease,
 		ParameterChange
 	};
 
@@ -20,7 +21,6 @@ namespace grmtest
 		int note = 60;
 		float velocity = 0.8f;
 		int moduleIndex = 0;
-		int exciterType = 0;
 		std::string parameterId;
 		float parameterValue = 0.0f;
 
@@ -43,15 +43,23 @@ namespace grmtest
 			return e;
 		}
 
-		static ScenarioEvent sequencerTrigger(double timeSeconds, int moduleIndex, int exciterType, int note, float velocity)
+		static ScenarioEvent sequencerTrigger(double timeSeconds, int moduleIndex, int note, float velocity)
 		{
 			ScenarioEvent e;
 			e.timeSeconds = timeSeconds;
 			e.type = ScenarioEventType::SequencerTrigger;
 			e.moduleIndex = moduleIndex;
-			e.exciterType = exciterType;
 			e.note = note;
 			e.velocity = velocity;
+			return e;
+		}
+
+		static ScenarioEvent sequencerRelease(double timeSeconds, int moduleIndex)
+		{
+			ScenarioEvent e;
+			e.timeSeconds = timeSeconds;
+			e.type = ScenarioEventType::SequencerRelease;
+			e.moduleIndex = moduleIndex;
 			return e;
 		}
 

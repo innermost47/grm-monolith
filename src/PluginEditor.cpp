@@ -7,7 +7,7 @@
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
 	  processor(p),
-	  sequencerComponent(p.getSequencerData(), p.isHostDriven()),
+	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS())),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
 	updateMidiLabels();
@@ -21,6 +21,24 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	setSize(1380, 810);
 	setResizable(true, true);
 	setResizeLimits(1200, 810, 2560, 1440);
+}
+
+StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess(juce::AudioProcessorValueTreeState &apvts)
+{
+	auto exciterId = [](int track)
+	{ return juce::String(instrument::ParameterRegistry::modulePrefix(track) + "exciter"); };
+
+	StepSequencerComponent::ExciterAccess access;
+	access.exciterOf = [&apvts, exciterId](int track)
+	{
+		return static_cast<int>(std::lround(apvts.getRawParameterValue(exciterId(track))->load()));
+	};
+	access.cycleExciter = [&apvts, exciterId, read = access.exciterOf](int track)
+	{
+		if (auto *param = apvts.getParameter(exciterId(track)))
+			param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>((read(track) + 1) % instrument::EXCITER_TYPE_COUNT)));
+	};
+	return access;
 }
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()

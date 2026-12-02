@@ -25,7 +25,6 @@ namespace grmtest
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
 			{
 				data.tracks[t].mute.store((t + seed) % 3 == 0);
-				data.tracks[t].exciterType.store((t + seed) % instrument::EXCITER_TYPE_COUNT);
 				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 				{
 					data.tracks[t].steps[s].gate.store((s * 7 + t + seed) % 3 == 0);
@@ -41,7 +40,7 @@ namespace grmtest
 				return false;
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
 			{
-				if (a.tracks[t].mute.load() != b.tracks[t].mute.load() || a.tracks[t].exciterType.load() != b.tracks[t].exciterType.load())
+				if (a.tracks[t].mute.load() != b.tracks[t].mute.load())
 					return false;
 				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 				{
@@ -86,7 +85,7 @@ namespace grmtest
 		fillPattern(original, 1);
 		juce::XmlElement saved("EMPTY");
 		auto restored = saveAndReload(*parameterTree(-3.0f), original, saved);
-		ok &= expect(samePattern(original, *restored), "pattern, notes, velocities, mutes, exciters and tempo survive a save/reload");
+		ok &= expect(samePattern(original, *restored), "pattern, notes, velocities, mutes and tempo survive a save/reload");
 
 		// Several sessions in a row: edit, save, reload, edit again... the latest edit must always win.
 		auto params = parameterTree(-3.0f);

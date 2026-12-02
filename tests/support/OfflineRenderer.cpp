@@ -32,7 +32,10 @@ namespace grmtest
 				engine.noteOff(event.note);
 				break;
 			case ScenarioEventType::SequencerTrigger:
-				engine.triggerSequencerModule(event.moduleIndex, event.exciterType, event.note, event.velocity);
+				engine.triggerSequencerModule(event.moduleIndex, event.note, event.velocity);
+				break;
+			case ScenarioEventType::SequencerRelease:
+				engine.releaseSequencerModule(event.moduleIndex);
 				break;
 			case ScenarioEventType::ParameterChange:
 				settings.values[event.parameterId] = event.parameterValue;

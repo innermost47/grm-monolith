@@ -14,15 +14,29 @@ namespace instrument
 		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK);
 	}
 
-	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step) const
+	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step)
 	{
+		releaseAll(engine);
 		data.currentStep.store(step);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto &track = data.tracks[t];
 			const auto &s = track.steps[step];
 			if (!track.mute.load() && s.gate.load())
-				engine.triggerSequencerModule(t, track.exciterType.load(), s.note.load(), s.velocity.load());
+			{
+				engine.triggerSequencerModule(t, s.note.load(), s.velocity.load());
+				sounding[t] = true;
+			}
+		}
+	}
+
+	void SequencerPlayer::releaseAll(Engine &engine)
+	{
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			if (sounding[t])
+				engine.releaseSequencerModule(t);
+			sounding[t] = false;
 		}
 	}
 }

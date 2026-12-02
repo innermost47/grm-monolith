@@ -91,8 +91,18 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/BowExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ContactModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ExciterRack.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/JetExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/PluckExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ReedExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ShakeExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/StrikeExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/StrikePulse.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/SustainEnvelope.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/VoiceExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/models/ExcitationContext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/AirColumn.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BarTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BellTopology.cpp

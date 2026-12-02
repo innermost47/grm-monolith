@@ -42,6 +42,7 @@ private:
 
 	std::vector<std::unique_ptr<Column>> columns;
 
+	static StepSequencerComponent::ExciterAccess makeExciterAccess(juce::AudioProcessorValueTreeState& apvts);
 	void buildColumnLayout();
 	void updateLfoAnimations(double timestampSec);
 	void updateMidiLabels();

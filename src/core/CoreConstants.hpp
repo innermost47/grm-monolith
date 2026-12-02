@@ -86,18 +86,84 @@ namespace instrument
 	// Impulse (N.s) per unit of force knob and velocity; matches the 0.1 engine's strike at 48 kHz.
 	constexpr double STRIKE_IMPULSE_SECONDS = 4.34e-4;
 
-	// ---- Exciters ------------------------------------------------------------------
-	constexpr double STRIKE_GAIN = 2.5;
-	constexpr double PLUCK_GAIN = 1.2;
-	constexpr double BOW_DURATION_SECONDS = 0.070;
-	constexpr double BOW_GAIN = 5.0;
-	constexpr double BOW_TARGET_VELOCITY = 0.25;
-	constexpr double BOW_FRICTION_SOFTNESS = 0.1;
-	constexpr double BOW_FRICTION_FALLOFF = 2.0;
-	constexpr double BLOW_DURATION_SECONDS = 0.150;
-	constexpr double BLOW_GAIN = 4.0;
-	constexpr double BLOW_NOISE_GAIN = 0.4;
-	constexpr unsigned BLOW_NOISE_SEED = 1337;
+	// ---- Pluck (finger or plectrum pushes, then lets go) ----------------------------------
+	// The push builds the static deflection; its quick release excites every mode. A finger's flesh rolls off
+	// in about a millisecond, a plectrum in tens of microseconds (Fletcher & Rossing §9.3 and §10.2).
+	constexpr double PLUCK_PUSH_SOFT_SECONDS = 0.012;
+	constexpr double PLUCK_PUSH_HARD_SECONDS = 0.003;
+	constexpr double PLUCK_RELEASE_SOFT_SECONDS = 0.0015;
+	constexpr double PLUCK_RELEASE_HARD_SECONDS = 0.00005;
+
+	// ---- Bow (stick-slip friction) ------------------------------------------------------
+	// Rosin friction falls from static to dynamic with sliding speed: mu = mu_d + (mu_s - mu_d) v0 / (v0 + |dv|)
+	// (Smith & Woodhouse, "The tribology of rosin", J. Mech. Phys. Solids 48, 2000). Bow force of a violinist
+	// about 0.1-2 N, bow speed 0.05-0.5 m/s (Askenfelt, "Measurement of the bowing parameters", JASA 86, 1989).
+	constexpr double BOW_STATIC_FRICTION = 0.8;
+	constexpr double BOW_DYNAMIC_FRICTION = 0.35;
+	constexpr double BOW_FRICTION_VELOCITY = 0.2;
+	constexpr double BOW_NORMAL_FORCE_PER_UNIT = 0.3; // N per unit of the force knob
+	constexpr double BOW_SPEED_MIN = 0.05;
+	constexpr double BOW_SPEED_MAX = 0.5;
+	constexpr double BOW_ATTACK_SECONDS = 0.03;
+	constexpr double BOW_RELEASE_SECONDS = 0.06;
+
+	// ---- Jet (flute) -----------------------------------------------------------------------
+	// The jet reaches the edge after a delay of about half a period on the fundamental and less to overblow
+	// (Coltman, "Jet drive mechanisms in edge tones and organ pipes", JASA 60, 1976; McIntyre, Schumacher &
+	// Woodhouse, "On the oscillations of musical instruments", JASA 74, 1983).
+	constexpr double JET_DELAY_PERIODS_LOW = 0.5;
+	constexpr double JET_DELAY_PERIODS_HIGH = 0.25; // half a period of the octave: overblown
+	constexpr int JET_MAX_DELAY_SAMPLES = 4096;
+	constexpr double JET_ATTACK_SECONDS = 0.04;
+	constexpr double JET_RELEASE_SECONDS = 0.06;
+	constexpr double JET_NOISE = 0.08;
+
+	// ---- Reed / lips (pressure-controlled valve) -----------------------------------------------
+	// Dimensionless valve: u = zeta (1 - gamma + p) sqrt(|gamma - p|) sign(gamma - p), closed when 1 - gamma + p < 0
+	// (Kergomard, "Elementary considerations on reed-instrument oscillations", 1995; Chaigne & Kergomard,
+	// Acoustics of Musical Instruments, 2016, ch. 9). Oscillation starts above gamma = 1/3.
+	constexpr double REED_GAMMA_MIN = 0.36;
+	constexpr double REED_GAMMA_MAX = 0.8;
+	constexpr double REED_ZETA_MIN = 0.15;
+	constexpr double REED_ZETA_MAX = 0.6;
+	constexpr double REED_ATTACK_SECONDS = 0.03;
+	constexpr double REED_RELEASE_SECONDS = 0.05;
+
+	// ---- Voice (glottis) -------------------------------------------------------------------------
+	// Rosenberg glottal pulse: opening 40 % of the period, closing 8-25 % (pressed to breathy)
+	// (Rosenberg, "Effect of glottal pulse shape on the quality of natural vowels", JASA 49, 1971).
+	// A choir section sings in unison within about +/-10 cents (Ternstrom, "Choir acoustics", 2003), with
+	// vibrato near 5.5 Hz (Sundberg, The Science of the Singing Voice, 1987) and cycle jitter below 1 %.
+	constexpr double GLOTTAL_OPENING = 0.40;
+	constexpr double GLOTTAL_CLOSING_BREATHY = 0.25;
+	constexpr double GLOTTAL_CLOSING_PRESSED = 0.08;
+	constexpr int CHOIR_VOICES = 3;
+	constexpr double CHOIR_SPREAD_CENTS = 10.0;
+	constexpr double VIBRATO_RATE_HZ = 5.5;
+	constexpr double VIBRATO_DEPTH_CENTS = 25.0;
+	constexpr double GLOTTAL_JITTER = 0.005;
+	constexpr double ASPIRATION_NOISE = 0.04;
+	constexpr double VOICE_ATTACK_SECONDS = 0.06;
+	constexpr double VOICE_RELEASE_SECONDS = 0.12;
+
+	// ---- Shake (stochastic particle collisions) ----------------------------------------------------
+	// PhISEM (Cook, "Physically Informed Sonic Modeling (PhISM)", Computer Music Journal 21(3), 1997): the
+	// shaker's energy decays (about 45 ms for a maraca), each grain collides at about 21.5 Hz at full energy.
+	constexpr double SHAKE_ENERGY_DECAY_SECONDS = 0.045;
+	constexpr double SHAKE_COLLISIONS_PER_GRAIN_HZ = 21.5;
+	constexpr int SHAKE_GRAINS_MIN = 4;
+	constexpr int SHAKE_GRAINS_MAX = 64;
+	constexpr double SHAKE_RESHAKE_HZ = 6.0;
+	constexpr double SHAKE_COLLISION_SECONDS = 0.0002;
+
+	// ---- Self-sustained drive: the player adapts to the instrument --------------------------------
+	// Jet, reed and voice aim at the velocity a strike of the same force would give the body, and drive it
+	// with a loop gain above one against the damping resistance of its lowest mode, so they speak on any body.
+	constexpr double JET_LOOP_GAIN = 4.0;
+	constexpr double REED_LOOP_GAIN = 8.0;
+	constexpr double VOICE_DRIVE_GAIN = 2.0;
+	constexpr double BOW_SLIP_SMOOTHING_VELOCITY = 0.002; // m/s over which friction reverses
+	constexpr unsigned EXCITER_NOISE_SEED = 7919;
 
 	// ---- LFO -----------------------------------------------------------------------
 	constexpr double LFO_MIN_DEPTH = 0.001;

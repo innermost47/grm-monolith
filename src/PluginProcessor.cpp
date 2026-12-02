@@ -85,7 +85,10 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	const auto transport = readTransport(numSamples);
 	const int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples);
 	if (!transport.playing)
+	{
 		sequencer.currentStep.store(-1);
+		sequencerPlayer.releaseAll(engine);
+	}
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();

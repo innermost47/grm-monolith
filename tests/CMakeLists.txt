@@ -9,6 +9,7 @@ target_sources(GrmMonolithTests PRIVATE
     ${GRM_CORE_SOURCES}
     main.cpp
     TestRunner.cpp
+    cases/ExciterTest.cpp
     cases/GoldenRenderTest.cpp
     cases/MembraneBassTest.cpp
     cases/PanLfoTest.cpp
@@ -26,6 +27,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/FakeParameterSource.cpp
     support/GoldenStore.cpp
     support/OfflineRenderer.cpp
+    support/PitchDetector.cpp
     support/ScenarioCatalog.cpp
 )
 

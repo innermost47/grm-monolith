@@ -8,10 +8,10 @@
 
 namespace instrument
 {
+	// One sequencer track: it plays its module, with that module's exciter.
 	struct TrackState
 	{
 		std::array<StepState, SEQ_STEPS> steps;
 		std::atomic<bool> mute{false};
-		std::atomic<int> exciterType{0};
 	};
 }

@@ -2,6 +2,7 @@
 // Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <functional>
 #include <tuple>
 #include "../core/ParameterRegistry.h"
 #include "../models/SequencerData.h"
@@ -12,17 +13,34 @@
 class StepSequencerComponent : public juce::Component, private juce::Timer
 {
 public:
+	// Each track plays its module with that module's exciter: `exciterOf(track)` reads it, `cycleExciter(track)`
+	// moves the module to its next exciter.
+	struct ExciterAccess
+	{
+		std::function<int(int)> exciterOf;
+		std::function<void(int)> cycleExciter;
+	};
+
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
-	StepSequencerComponent(instrument::SequencerData& data, bool hostDriven)
-		: seqData(data), followsHost(hostDriven)
+	StepSequencerComponent(instrument::SequencerData& data, bool hostDriven, ExciterAccess exciters)
+		: seqData(data), followsHost(hostDriven), exciterAccess(std::move(exciters))
 	{
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
-			int step = seqData.currentStep.load();
+			bool changed = false;
+			const int step = seqData.currentStep.load();
 			if (step != lastDrawnStep)
 			{
 				lastDrawnStep = step;
-				repaint();
+				changed = true;
 			}
+			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+			{
+				const int exciter = exciterAccess.exciterOf(t);
+				changed |= exciter != drawnExciter[t];
+				drawnExciter[t] = exciter;
+			}
+			if (changed)
+				repaint();
 			});
 	}
 
@@ -158,6 +176,8 @@ private:
 
 	instrument::SequencerData& seqData;
 	const bool followsHost;
+	ExciterAccess exciterAccess;
+	int drawnExciter[instrument::SEQ_TRACKS] = {-1, -1, -1, -1};
 	ui::Palette palette{};
 	ui::Borders borders{};
 	int lastDrawnStep = -1;
@@ -274,7 +294,7 @@ private:
 		g.drawText(name, topRow, juce::Justification::centredLeft);
 
 		auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
-		const int excType = juce::jlimit(0, instrument::EXCITER_TYPE_COUNT - 1, seqData.tracks[trackIdx].exciterType.load());
+		const int excType = juce::jlimit(0, instrument::EXCITER_TYPE_COUNT - 1, exciterAccess.exciterOf(trackIdx));
 		const std::uint32_t exciterColours[instrument::EXCITER_TYPE_COUNT] = {
 			palette.amber, palette.cyan, palette.rose, palette.teal, palette.terracotta, palette.mauve, palette.gold};
 		const juce::String excName = exciterName(excType).toUpperCase();
@@ -538,8 +558,7 @@ private:
 					auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
 					if (exciterBox.contains(e.position))
 					{
-						int currentType = seqData.tracks[t].exciterType.load();
-						seqData.tracks[t].exciterType.store((currentType + 1) % instrument::EXCITER_TYPE_COUNT);
+						exciterAccess.cycleExciter(t);
 						repaint();
 						return;
 					}

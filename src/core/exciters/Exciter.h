@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "models/DrivePoint.hpp"
+#include "models/ExcitationContext.hpp"
+
+namespace instrument
+{
+	// Something that sets a body into vibration. Forces are in newtons, applied at the body's excitation
+	// point; self-sustained exciters (bow, jet, reed) read the body's velocity at that point (m/s).
+	// Implementations never allocate and are sample-rate independent.
+	class Exciter
+	{
+	public:
+		virtual ~Exciter() = default;
+
+		virtual void noteOn(const ExcitationContext &context) = 0;
+		virtual void noteOff() {}
+		// Control-rate update of the knobs (force, hardness) while the note lasts.
+		virtual void update(const ExcitationContext &context) { (void)context; }
+		virtual double next(const DrivePoint &point) = 0;
+		virtual bool isActive() const = 0;
+		virtual void stop() = 0;
+	};
+}

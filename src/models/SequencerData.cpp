@@ -7,10 +7,6 @@ namespace instrument
 {
 	SequencerData::SequencerData()
 	{
-		tracks[0].exciterType.store(ExciterStrike);
-		tracks[1].exciterType.store(ExciterPluck);
-		tracks[2].exciterType.store(ExciterStrike);
-		tracks[3].exciterType.store(ExciterBow);
 
 		for (int i = 0; i < SEQ_STEPS; ++i)
 		{
@@ -31,7 +27,6 @@ namespace instrument
 			auto *trackXml = seqXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
 			trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
-			trackXml->setAttribute("exciter", tracks[t].exciterType.load());
 
 			for (int s = 0; s < SEQ_STEPS; ++s)
 			{
@@ -59,7 +54,6 @@ namespace instrument
 				continue;
 
 			tracks[t].mute.store(trackXml->getIntAttribute("mute", 0) != 0);
-			tracks[t].exciterType.store(trackXml->getIntAttribute("exciter", 0));
 
 			for (auto *stepXml : trackXml->getChildIterator())
 			{

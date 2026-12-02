@@ -3,6 +3,7 @@
 #include <cstring>
 #include <memory>
 #include "TestRunner.h"
+#include "cases/ExciterTest.h"
 #include "cases/GoldenRenderTest.h"
 #include "cases/MembraneBassTest.h"
 #include "cases/PanLfoTest.h"
@@ -41,6 +42,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<MembraneBassTest>());
 		runner.add(std::make_unique<TopologyTest>());
 		runner.add(std::make_unique<SympathyTest>());
+		runner.add(std::make_unique<ExciterTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

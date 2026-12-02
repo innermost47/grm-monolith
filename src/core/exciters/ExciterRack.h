@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/exciters/BowExciter.h"
+#include "core/exciters/JetExciter.h"
+#include "core/exciters/PluckExciter.h"
+#include "core/exciters/ReedExciter.h"
+#include "core/exciters/ShakeExciter.h"
+#include "core/exciters/StrikeExciter.h"
+#include "core/exciters/VoiceExciter.h"
+#include "models/ExcitationContext.hpp"
+
+namespace instrument
+{
+	// One instance of every exciter for a module of a voice, preallocated: switching exciters never allocates.
+	// Only the exciter of the latest note sounds; the others are stopped.
+	class ExciterRack
+	{
+	public:
+		void noteOn(int exciterType, const ExcitationContext &context);
+		void noteOff();
+		void update(const ExcitationContext &context);
+		void stop();
+		double next(const DrivePoint &point);
+		bool isActive() const;
+
+	private:
+		Exciter *select(int exciterType);
+
+		StrikeExciter strike;
+		PluckExciter pluck;
+		BowExciter bow;
+		JetExciter jet;
+		ReedExciter reed;
+		VoiceExciter voice;
+		ShakeExciter shake;
+		Exciter *current = nullptr;
+	};
+}

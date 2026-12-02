@@ -29,7 +29,7 @@ namespace grmtest
 
 			engine->noteOn(60, 1.0f);
 			for (int m = 0; m < instrument::NUM_MODULES; ++m)
-				engine->triggerSequencerModule(m, m % 5, 60, 1.0f);
+				engine->triggerSequencerModule(m, 60, 1.0f);
 
 			juce::AudioBuffer<float> buffer(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
 			for (int b = 0; b < RENDER_BLOCKS; ++b)

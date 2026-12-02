@@ -29,7 +29,7 @@ namespace instrument
 		return true;
 	}
 
-	void Engine::triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity)
+	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity)
 	{
 		int targetVoice = -1;
 		for (int i = 0; i < MAX_VOICES; ++i)
@@ -47,7 +47,16 @@ namespace instrument
 			voices[0].start(model, noteNum, static_cast<double>(velocity), sampleRate);
 		}
 
-		voices[targetVoice].triggerModule(moduleIdx, exciterType, noteNum, static_cast<double>(velocity), model, sampleRate);
+		voices[targetVoice].triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate);
+	}
+
+	void Engine::releaseSequencerModule(int moduleIdx)
+	{
+		for (auto &v : voices)
+		{
+			if (v.isActive())
+				v.releaseModule(moduleIdx);
+		}
 	}
 
 	void Engine::noteOn(int note, float velocity)

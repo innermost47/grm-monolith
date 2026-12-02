@@ -17,7 +17,9 @@ namespace instrument
 		void prepare(double sampleRate, int samplesPerBlock);
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
 		bool updateModel(const Model &model);
-		void triggerSequencerModule(int moduleIdx, int exciterType, int noteNum, float velocity);
+		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
+		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity);
+		void releaseSequencerModule(int moduleIdx);
 		void noteOn(int note, float velocity);
 		void noteOff(int note);
 		// Renders a whole block (beginBlock + renderRange + endBlock).

@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/BodyModuleParams.hpp"
+#include "models/DrivePoint.hpp"
 #include "models/ModeBuffer.hpp"
 
 namespace instrument
@@ -24,6 +25,13 @@ namespace instrument
 		// Displacement of the coupling point (m), where sympathetic springs attach.
 		double couplingDisplacement() const;
 
+		// The excitation point for the coming sample, felt by self-sustained exciters.
+		DrivePoint drivePoint(double dt) const;
+
+		double getMass() const { return mass; }
+		// Decay rate (1/s) of the lowest mode.
+		double getLowestDamping() const { return lowestDamping; }
+
 		// Stiffness M (2 pi f1)^2 of the lowest mode (N/m), 0 when silent.
 		double fundamentalStiffness() const;
 
@@ -38,5 +46,6 @@ namespace instrument
 		double mass = 1.0;
 		double outputGain = 1.0;
 		double lowestFrequency = 0.0;
+		double lowestDamping = 1.0;
 	};
 }

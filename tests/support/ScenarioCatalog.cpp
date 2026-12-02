@@ -61,9 +61,13 @@ namespace grmtest
 		{
 			auto s = fullRack("sequencer_exciter_" + std::to_string(e));
 			s.durationSeconds = 1.0;
+			for (int m = 1; m <= 4; ++m)
+				s.parameterOverrides.push_back({"m" + std::to_string(m) + "_exciter", static_cast<float>(e)});
 			s.events = {
-				ScenarioEvent::sequencerTrigger(0.0, e % 4, e, 60 + e, 0.9f),
-				ScenarioEvent::sequencerTrigger(0.25, (e + 1) % 4, e, 48 + e, 0.6f)};
+				ScenarioEvent::sequencerTrigger(0.0, e % 4, 60 + e, 0.9f),
+				ScenarioEvent::sequencerTrigger(0.25, (e + 1) % 4, 48 + e, 0.6f),
+				ScenarioEvent::sequencerRelease(0.5, e % 4),
+				ScenarioEvent::sequencerRelease(0.6, (e + 1) % 4)};
 			list.push_back(s);
 		}
 
