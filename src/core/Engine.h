@@ -8,10 +8,12 @@
 #include "core/OutputStage.h"
 #include "core/RoomDSP.h"
 #include "models/Model.hpp"
+#include "models/OutputBuses.hpp"
 
 namespace instrument
 {
-	// Real-time audio engine: voice allocation, mixing, room and master stage.
+	// Real-time audio engine: voice allocation, mixing, room and master stage; each module's own stem for the
+	// host's extra outputs (dry, panned, through its own never-clipping stage).
 	class Engine
 	{
 	public:
@@ -29,6 +31,7 @@ namespace instrument
 		// Sample-accurate rendering: a block is rendered in ranges split at its events.
 		void beginBlock();
 		void renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples);
+		void renderRange(const OutputBuses &buses, int startSample, int numSamples);
 		void endBlock();
 
 		float getModulePeakL(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksL[i].load() : 0.0f; }
@@ -37,7 +40,7 @@ namespace instrument
 		float getMasterPeakR() const { return masterPeakR.load(); }
 
 	private:
-		void mixVoice(ModularVoice &voice, double &left, double &right);
+		void mixVoice(ModularVoice &voice, double &left, double &right, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES]);
 
 		double sampleRate = 48000.0;
 		Model model;
@@ -45,6 +48,7 @@ namespace instrument
 		ModularVoice sequencerVoice;
 		RoomDSP room;
 		OutputStage output;
+		OutputStage stemOutputs[NUM_MODULES];
 
 		float blockModulePeakL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		float blockModulePeakR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};

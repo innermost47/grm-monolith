@@ -77,10 +77,10 @@ public:
 		auto rM3 = juce::Rectangle<float>(gridArea.getX() + colW + gap, gridArea.getY(), colW, rowH);
 		auto rM4 = juce::Rectangle<float>(gridArea.getX() + colW + gap, gridArea.getY() + rowH + gap, colW, rowH);
 
-		drawTrack(g, 0, "ALPHA", juce::Colour(palette.terracotta), rM1);
-		drawTrack(g, 1, "BETA", juce::Colour(palette.teal), rM2);
-		drawTrack(g, 2, "GAMMA", juce::Colour(palette.emerald), rM3);
-		drawTrack(g, 3, "DELTA", juce::Colour(palette.mauve), rM4);
+		const juce::Rectangle<float> areas[instrument::NUM_MODULES] = {rM1, rM2, rM3, rM4};
+		const std::uint32_t colours[instrument::NUM_MODULES] = {palette.terracotta, palette.teal, palette.emerald, palette.mauve};
+		for (int t = 0; t < instrument::NUM_MODULES; ++t)
+			drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), juce::Colour(colours[t]), areas[t]);
 	}
 
 	void mouseDown(const juce::MouseEvent& e) override

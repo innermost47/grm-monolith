@@ -92,12 +92,16 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		std::vector<std::pair<juce::String, juce::String>> extraCouplings;
 	};
 
+	const auto &names = instrument::MODULE_NAMES;
+	const auto title = [&names](int module)
+	{ return juce::String(names[module]).toUpperCase(); };
+
 	// Each sympathy pair is shown once, on the lower-numbered module.
 	std::vector<ModSetup> modSetups = {
-		{"m1_", "ALPHA", palette.terracotta, {{"coup_1_2", "Beta"}, {"coup_1_3", "Gamma"}, {"coup_1_4", "Delta"}}},
-		{"m2_", "BETA", palette.teal, {{"coup_2_3", "Gamma"}, {"coup_2_4", "Delta"}}},
-		{"m3_", "GAMMA", palette.emerald, {{"coup_3_4", "Delta"}}},
-		{"m4_", "DELTA", palette.mauve, {}}};
+		{"m1_", title(0), palette.terracotta, {{"coup_1_2", names[1]}, {"coup_1_3", names[2]}, {"coup_1_4", names[3]}}},
+		{"m2_", title(1), palette.teal, {{"coup_2_3", names[2]}, {"coup_2_4", names[3]}}},
+		{"m3_", title(2), palette.emerald, {{"coup_3_4", names[3]}}},
+		{"m4_", title(3), palette.mauve, {}}};
 
 	for (const auto &ms : modSetups)
 	{

@@ -11,6 +11,8 @@ namespace instrument
 		sampleRate = sr;
 		room.prepare(sr);
 		output.prepare(sr);
+		for (auto &stem : stemOutputs)
+			stem.prepare(sr);
 	}
 
 	bool Engine::updateModel(const Model &m)
@@ -110,7 +112,7 @@ namespace instrument
 		masterPeakR.store(blockPeakR);
 	}
 
-	void Engine::mixVoice(ModularVoice &v, double &left, double &right)
+	void Engine::mixVoice(ModularVoice &v, double &left, double &right, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES])
 	{
 		if (!v.isActive())
 			return;
@@ -120,6 +122,8 @@ namespace instrument
 		right += out.right;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
+			moduleLeft[m] += v.getModuleOutputLeft(m);
+			moduleRight[m] += v.getModuleOutputRight(m);
 			blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(v.getModuleOutputLeft(m))));
 			blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(v.getModuleOutputRight(m))));
 		}
@@ -127,16 +131,36 @@ namespace instrument
 
 	void Engine::renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples)
 	{
-		auto *left = buffer.getWritePointer(0, startSample);
-		auto *right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
+		OutputBuses buses;
+		buses.mainLeft = buffer.getWritePointer(0);
+		buses.mainRight = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+		renderRange(buses, startSample, numSamples);
+	}
+
+	void Engine::renderRange(const OutputBuses &buses, int startSample, int numSamples)
+	{
+		auto *left = buses.mainLeft + startSample;
+		auto *right = buses.mainRight != nullptr ? buses.mainRight + startSample : nullptr;
 		const double masterGain = std::pow(10.0, (model.masterLevel + MASTER_HEADROOM_DB) / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
 
 		for (int i = 0; i < numSamples; ++i)
 		{
 			double dryL = 0.0, dryR = 0.0;
+			double moduleL[NUM_MODULES] = {}, moduleR[NUM_MODULES] = {};
 			for (auto &v : voices)
-				mixVoice(v, dryL, dryR);
-			mixVoice(sequencerVoice, dryL, dryR);
+				mixVoice(v, dryL, dryR, moduleL, moduleR);
+			mixVoice(sequencerVoice, dryL, dryR, moduleL, moduleR);
+
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				if (!buses.hasStem(m))
+					continue;
+				double stemL, stemR;
+				stemOutputs[m].process(moduleL[m] * masterGain, moduleR[m] * masterGain, stemL, stemR);
+				buses.moduleLeft[m][startSample + i] = static_cast<float>(stemL);
+				if (buses.moduleRight[m] != nullptr)
+					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);
+			}
 
 			double l, r;
 			room.process(dryL, dryR, l, r);

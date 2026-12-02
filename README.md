@@ -80,6 +80,7 @@ On the solver thread, cppgrm builds one relational network for the instrument: e
 * **Room**: Sabine 4-line feedback delay network, stereo-balanced (Hadamard eigenvector input, paired output taps).
 * **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**. A note at the default force peaks well below the compressor (about -20 to -7 dBFS depending on the body), so only very hard hits and dense chords lean into the warm saturation.
 * **No jumps**: changing a body while it rings (material, size, an LFO...) keeps the output continuous; the new body's own level comes with the next note.
+* **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper.
 
 ### Modulation

@@ -11,6 +11,7 @@ namespace instrument
 
 	// ---- Engine layout -------------------------------------------------------------
 	constexpr int NUM_MODULES = 4;
+	inline constexpr const char *MODULE_NAMES[NUM_MODULES] = {"Alpha", "Beta", "Gamma", "Delta"};
 	constexpr int MODES_PER_MODULE = 32;
 	constexpr int MAX_RAW_MODES = 64;
 	constexpr int MAX_VOICES = 8;	   // polyphony

@@ -48,8 +48,48 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 	return { params.begin(), params.end() };
 }
 
+// The main stereo mix, then one stereo stem per module (off until the host enables it), named after the module.
+juce::AudioProcessor::BusesProperties GrmMonolithAudioProcessor::makeBuses()
+{
+	auto buses = BusesProperties().withOutput("Main", juce::AudioChannelSet::stereo(), true);
+	for (const auto *name : instrument::MODULE_NAMES)
+		buses = buses.withOutput(name, juce::AudioChannelSet::stereo(), false);
+	return buses;
+}
+
+bool GrmMonolithAudioProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+	if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+		return false;
+	for (int bus = 1; bus < layouts.outputBuses.size(); ++bus)
+	{
+		const auto &set = layouts.outputBuses.getReference(bus);
+		if (!set.isDisabled() && set != juce::AudioChannelSet::stereo())
+			return false;
+	}
+	return layouts.inputBuses.isEmpty();
+}
+
+instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer<float> &buffer)
+{
+	instrument::OutputBuses buses;
+	auto main = getBusBuffer(buffer, false, 0);
+	buses.mainLeft = main.getWritePointer(0);
+	buses.mainRight = main.getNumChannels() > 1 ? main.getWritePointer(1) : nullptr;
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		auto *bus = getBus(false, m + 1);
+		if (bus == nullptr || !bus->isEnabled() || bus->getNumberOfChannels() == 0)
+			continue;
+		auto stem = getBusBuffer(buffer, false, m + 1);
+		buses.moduleLeft[m] = stem.getWritePointer(0);
+		buses.moduleRight[m] = stem.getNumChannels() > 1 ? stem.getWritePointer(1) : nullptr;
+	}
+	return buses;
+}
+
 GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
-	: AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+	: AudioProcessor(makeBuses()),
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
 	midiLearn(apvts),
@@ -93,6 +133,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();
+	const auto buses = outputBuses(buffer);
 	engine.beginBlock();
 	int cursor = 0;
 	int nextStep = 0;
@@ -101,7 +142,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	{
 		if (position > cursor)
 		{
-			engine.renderRange(buffer, cursor, position - cursor);
+			engine.renderRange(buses, cursor, position - cursor);
 			cursor = position;
 		}
 	};

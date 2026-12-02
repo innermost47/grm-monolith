@@ -30,6 +30,7 @@ public:
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
 	void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+	bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
 
 	juce::AudioProcessorEditor* createEditor() override;
 	bool hasEditor() const override { return true; }
@@ -56,6 +57,8 @@ public:
 	float getMasterPeakR() const { return engine.getMasterPeakR(); }
 
 private:
+	static BusesProperties makeBuses();
+	instrument::OutputBuses outputBuses(juce::AudioBuffer<float>& buffer);
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
 	instrument::TripleBuffer<instrument::Model> modelExchange;
