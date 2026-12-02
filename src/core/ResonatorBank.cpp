@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include "core/topologies/TopologyRegistry.h"
-#include "models/ModeBuffer.hpp"
 
 namespace instrument
 {
@@ -19,24 +18,19 @@ namespace instrument
 		}
 	}
 
-	double ResonatorBank::bodyLossMultiplier(int body, int k)
+	// Splits each mode into two halves detuned by +/- cents/2: the beating of degenerate modes in real drums,
+	// bells and plates, or of the unison strings of a piano course.
+	void ResonatorBank::addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out)
 	{
-		switch (body)
+		const double up = std::pow(2.0, 0.5 * cents / CENTS_PER_OCTAVE);
+		for (const auto &m : in)
 		{
-		case 1:
-			return (k <= DREADNOUGHT_LOW_MODES) ? DREADNOUGHT_LOW_LOSS : DREADNOUGHT_HIGH_LOSS;
-		case 2:
-			return (k <= ARCHTOP_LOW_MODES) ? ARCHTOP_LOW_LOSS : ARCHTOP_HIGH_LOSS;
-		case 3:
-			return JUMBO_LOSS;
-		case 4:
-			return CONCERT_LOSS;
-		default:
-			return 1.0;
+			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay});
+			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay});
 		}
 	}
 
-	void ResonatorBank::setup(const BodyModuleParams &p, double f0, double sr, bool keepState)
+	void ResonatorBank::setup(const BodyModuleParams &p, double noteF0, double sr, bool keepState)
 	{
 		if (!keepState)
 			reset();
@@ -48,36 +42,54 @@ namespace instrument
 			return;
 		}
 
-		double effectiveScale = std::max(MIN_BODY_SCALE, p.body_size);
-		double noteFreq = (f0 * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE)) / effectiveScale;
+		const double baseF0 = (p.keytrack && topology->followsNote()) ? noteF0 : topology->fundamental(p);
+		const double f0 = baseF0 * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 
 		ModeBuffer raw;
-		mass = topology->computeModes(p, noteFreq, effectiveScale, raw);
+		mass = topology->computeModes(p, f0, raw);
+		outputGain = std::clamp(mass / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
 
-		std::sort(raw.begin(), raw.end(), [](const RawMode &x, const RawMode &y)
-				  { return x.f < y.f; });
-		double dt = 1.0 / sr;
+		auto byFrequency = [](const RawMode &x, const RawMode &y)
+		{ return x.f < y.f; };
+		std::sort(raw.begin(), raw.end(), byFrequency);
+
+		// Doublets are built from the lowest modes first, so the bank keeps the lowest pairs.
+		ModeBuffer doubled;
+		if (p.detune > 0.0)
+		{
+			addDoublets(raw, p.detune, doubled);
+			std::sort(doubled.begin(), doubled.end(), byFrequency);
+		}
+		const ModeBuffer &sorted = p.detune > 0.0 ? doubled : raw;
+
+		const double dt = 1.0 / sr;
+		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
 
 		int newCount = 0;
-		for (const auto &r : raw)
+		for (const auto &r : sorted)
 		{
 			if (newCount >= MODES_PER_MODULE || r.f >= MODE_NYQUIST_RATIO * sr)
 				break;
-			int k = newCount++;
+			if (!(r.f > 0.0))
+				continue;
+			const int k = newCount++;
 			at_e[k] = r.at_e;
 			at_p[k] = r.at_p;
 			if (!keepState)
 				at_p_cur[k] = r.at_p;
 
-			double sigma = PI * r.f * p.loss * bodyLossMultiplier(p.body, k) + MODE_BASE_DAMPING;
-			double w = 2.0 * PI * r.f;
-			double wd = std::sqrt(std::max(w * w - sigma * sigma, MIN_DAMPED_OMEGA_SQUARED));
-			double radius = std::exp(-sigma * dt);
+			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
+			const double sigma = PI * r.f * p.loss * std::pow(r.f / lowest, p.tilt) + MODE_BASE_DAMPING + r.extraDecay;
+			const double w = 2.0 * PI * r.f;
+			const double wd = std::sqrt(std::max(w * w - sigma * sigma, MIN_DAMPED_OMEGA_SQUARED));
+			const double radius = std::exp(-sigma * dt);
 
 			a1[k] = 2.0 * radius * std::cos(wd * dt);
 			a2[k] = radius * radius;
 			b[k] = (dt * dt) / mass;
 		}
+		for (int k = newCount; k < count; ++k)
+			q[k] = q1[k] = 0.0;
 		count = newCount;
 	}
 
@@ -99,7 +111,7 @@ namespace instrument
 			v_p += at_p_cur[k] * v_k;
 		}
 
-		return std::clamp(v_p, -RESONATOR_OUTPUT_LIMIT, RESONATOR_OUTPUT_LIMIT);
+		return std::clamp(v_p * outputGain, -RESONATOR_OUTPUT_LIMIT, RESONATOR_OUTPUT_LIMIT);
 	}
 
 	double ResonatorBank::getFundamentalVelocity(double dt) const

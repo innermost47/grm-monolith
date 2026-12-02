@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/topologies/OpenTubeTopology.h"
+#include <cmath>
+#include "core/CoreConstants.hpp"
+#include "core/topologies/AirColumn.h"
+
+namespace instrument
+{
+	// f_1 = c / (2 (L + 2 * end correction))  (Fletcher & Rossing, §8.3)
+	double OpenTubeTopology::fundamental(const BodyModuleParams &p) const
+	{
+		return SPEED_OF_SOUND / (2.0 * (p.size + 2.0 * AirColumn::endCorrection(p.thickness)));
+	}
+
+	double OpenTubeTopology::impedance(const BodyModuleParams &p) const
+	{
+		return AirColumn::impedance(p.thickness);
+	}
+
+	// All harmonics; acoustic velocity is maximal at the open ends, where the jet drives and the sound radiates.
+	double OpenTubeTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
+	{
+		for (int n = 1; n <= MODES_PER_MODULE; ++n)
+		{
+			const double f = n * f0;
+			modes.push({f, SQRT2 * std::cos(n * PI * p.pos), SQRT2 * std::cos(n * PI * p.pickup), AirColumn::wallDecay(f, p.thickness)});
+		}
+		return AirColumn::mass(p.thickness, SPEED_OF_SOUND / (2.0 * f0));
+	}
+}

@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/LfoGenerator.h"
 #include "core/ResonatorBank.h"
+#include "core/exciters/StrikePulse.h"
 #include "models/Model.hpp"
 #include "models/StereoOutput.hpp"
 
@@ -30,6 +31,7 @@ namespace instrument
 
 	private:
 		void setTiming(double sampleRate);
+		void strike(int moduleIdx, double force, double hardness, double velocity);
 		double computeSustainedExcitation(int moduleIdx);
 		void updateModulation(const Model &model);
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
@@ -48,7 +50,7 @@ namespace instrument
 		ResonatorBank bodies[NUM_MODULES];
 		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
-		double strikeForces[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		StrikePulse strikes[NUM_MODULES];
 		int activeExciterType[NUM_MODULES] = {0, 0, 0, 0};
 		int bowActiveSamples[NUM_MODULES] = {0, 0, 0, 0};
 		double bowForce[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};

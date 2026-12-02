@@ -4,14 +4,19 @@
 
 namespace instrument
 {
+	// Vibrating body of a module. Values are stored in sessions: append only, never reorder.
 	enum ModuleGeom
 	{
 		GEOM_OFF = 0,
 		GEOM_STRING,
 		GEOM_BAR,
 		GEOM_MEMBRANE,
-		GEOM_DISC,
+		GEOM_BELL,
 		GEOM_PLATE,
-		GEOM_TUBE
+		GEOM_OPEN_TUBE,
+		GEOM_CLOSED_TUBE,
+		GEOM_CONE,
+		GEOM_VOCAL_TRACT,
+		GEOM_COUNT
 	};
 }

@@ -2,15 +2,15 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "support/ScenarioCatalog.h"
 #include <string>
+#include "models/ExciterType.hpp"
+#include "models/LfoTarget.hpp"
+#include "models/MaterialId.hpp"
+#include "models/ModuleGeom.hpp"
 
 namespace grmtest
 {
 	namespace
 	{
-		constexpr int GEOMETRY_COUNT = 6;
-		constexpr int BODY_TYPE_COUNT = 4;
-		constexpr int EXCITER_COUNT = 5;
-		constexpr int LFO_TARGET_COUNT = 11;
 		constexpr int LFO_WAVE_COUNT = 5;
 
 		RenderScenario singleModule(const std::string &name, int geometry)
@@ -47,17 +47,17 @@ namespace grmtest
 			list.push_back(s);
 		}
 
-		for (int g = 1; g <= GEOMETRY_COUNT; ++g)
+		for (int g = 1; g < instrument::GEOM_COUNT; ++g)
 			list.push_back(singleModule("geometry_" + std::to_string(g), g));
 
-		for (int b = 1; b <= BODY_TYPE_COUNT; ++b)
+		for (int b = 0; b < instrument::MATERIAL_COUNT; ++b)
 		{
-			auto s = singleModule("body_" + std::to_string(b), 2);
-			s.parameterOverrides.push_back({"m1_body", static_cast<float>(b)});
+			auto s = singleModule("material_" + std::to_string(b), instrument::GEOM_BAR);
+			s.parameterOverrides.push_back({"m1_material", static_cast<float>(b)});
 			list.push_back(s);
 		}
 
-		for (int e = 0; e < EXCITER_COUNT; ++e)
+		for (int e = 0; e < instrument::EXCITER_TYPE_COUNT; ++e)
 		{
 			auto s = fullRack("sequencer_exciter_" + std::to_string(e));
 			s.durationSeconds = 1.0;
@@ -67,7 +67,7 @@ namespace grmtest
 			list.push_back(s);
 		}
 
-		for (int t = 1; t <= LFO_TARGET_COUNT; ++t)
+		for (int t = 1; t < instrument::LFO_TARGET_COUNT; ++t)
 		{
 			auto s = singleModule("lfo_target_" + std::to_string(t), 1);
 			s.durationSeconds = 0.6;
@@ -108,7 +108,7 @@ namespace grmtest
 				ScenarioEvent::parameterChange(0.4, "m1_pitch", 7.0f),
 				ScenarioEvent::parameterChange(0.5, "coup_1_2", 0.9f),
 				ScenarioEvent::parameterChange(0.6, "coup_room", 35.0f),
-				ScenarioEvent::parameterChange(0.7, "m2_young", 7.0e10f),
+				ScenarioEvent::parameterChange(0.7, "m2_material", 3.0f),
 				ScenarioEvent::noteOff(0.9, 60)};
 			list.push_back(s);
 		}

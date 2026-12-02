@@ -33,10 +33,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 		}
 		else
 		{
+			juce::NormalisableRange<float> range(def.min, def.max);
+			if (def.logScale)
+				range.setSkewForCentre(std::sqrt(def.min * def.max));
+
 			params.push_back(std::make_unique<juce::AudioParameterFloat>(
 				juce::ParameterID(def.id, 1),
 				def.name,
-				juce::NormalisableRange<float>(def.min, def.max),
+				range,
 				def.defaultValue,
 				juce::AudioParameterFloatAttributes().withLabel(def.unit)));
 		}

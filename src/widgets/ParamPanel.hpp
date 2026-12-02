@@ -5,6 +5,7 @@
 #include <functional>
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
+#include "ChoiceList.h"
 
 class ParamPanel : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
@@ -384,8 +385,7 @@ private:
 		if (def.type == instrument::ParamType::Choice)
 		{
 			auto combo = std::make_unique<juce::ComboBox>();
-			for (int i = 0; i < static_cast<int>(def.choices.size()); ++i)
-				combo->addItem(def.choices[i], i + 1);
+			ChoiceList::fill(*combo, def.id);
 			ctrl->comboAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, def.id, *combo);
 			combo->addMouseListener(this, true);
 			addAndMakeVisible(*combo);

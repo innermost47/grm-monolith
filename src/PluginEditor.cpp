@@ -184,45 +184,7 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 					if (target == 0 || depth < 0.001f)
 						continue;
 
-					juce::String targetParamId = "";
-					switch (target)
-					{
-					case 1:
-						targetParamId = prefix + "tension";
-						break;
-					case 2:
-						targetParamId = prefix + "loss";
-						break;
-					case 3:
-						targetParamId = prefix + "shape_z";
-						break;
-					case 4:
-						targetParamId = prefix + "pickup";
-						break;
-					case 5:
-						targetParamId = prefix + "pitch";
-						break;
-					case 6:
-						targetParamId = prefix + "body_size";
-						break;
-					case 7:
-						targetParamId = prefix + "shape_x";
-						break;
-					case 8:
-						targetParamId = prefix + "shape_y";
-						break;
-					case 9:
-						targetParamId = prefix + "pos";
-						break;
-					case 10:
-						targetParamId = prefix + "pan";
-						break;
-					case 11:
-						targetParamId = prefix + "strike_f";
-						break;
-					default:
-						break;
-					}
+					const juce::String targetParamId = prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(target));
 
 					if (ctrl->paramId == targetParamId)
 					{

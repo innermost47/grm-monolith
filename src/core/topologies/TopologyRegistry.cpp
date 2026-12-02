@@ -2,10 +2,14 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/topologies/TopologyRegistry.h"
 #include "core/topologies/BarTopology.h"
-#include "core/topologies/DiscTopology.h"
+#include "core/topologies/BellTopology.h"
+#include "core/topologies/ClosedTubeTopology.h"
+#include "core/topologies/ConeTopology.h"
 #include "core/topologies/MembraneTopology.h"
+#include "core/topologies/OpenTubeTopology.h"
+#include "core/topologies/PlateTopology.h"
 #include "core/topologies/StringTopology.h"
-#include "core/topologies/TubeTopology.h"
+#include "core/topologies/VocalTractTopology.h"
 #include "models/ModuleGeom.hpp"
 
 namespace instrument
@@ -15,24 +19,35 @@ namespace instrument
 		static const StringTopology stringTopology;
 		static const BarTopology barTopology;
 		static const MembraneTopology membraneTopology;
-		static const DiscTopology discTopology;
-		static const TubeTopology tubeTopology;
+		static const BellTopology bellTopology;
+		static const PlateTopology plateTopology;
+		static const OpenTubeTopology openTubeTopology;
+		static const ClosedTubeTopology closedTubeTopology;
+		static const ConeTopology coneTopology;
+		static const VocalTractTopology vocalTractTopology;
 
 		switch (geom)
 		{
-		case GEOM_OFF:
-			return nullptr;
 		case GEOM_STRING:
 			return &stringTopology;
 		case GEOM_BAR:
 			return &barTopology;
 		case GEOM_MEMBRANE:
 			return &membraneTopology;
-		case GEOM_DISC:
-			return &discTopology;
+		case GEOM_BELL:
+			return &bellTopology;
+		case GEOM_PLATE:
+			return &plateTopology;
+		case GEOM_OPEN_TUBE:
+			return &openTubeTopology;
+		case GEOM_CLOSED_TUBE:
+			return &closedTubeTopology;
+		case GEOM_CONE:
+			return &coneTopology;
+		case GEOM_VOCAL_TRACT:
+			return &vocalTractTopology;
 		default:
-			// GEOM_PLATE has no dedicated model yet and resolves to the tube (audit finding, fixed in CORE-3).
-			return &tubeTopology;
+			return nullptr;
 		}
 	}
 }

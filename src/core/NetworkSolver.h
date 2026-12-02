@@ -6,8 +6,9 @@
 
 namespace instrument
 {
-	// Builds the GRM relational network from raw parameter values and solves it into an engine model.
-	// Runs on the solver thread only (allocates).
+	// Builds the GRM relational network of the instrument from raw parameter values and solves it into an
+	// engine model. Each body's own laws (Topology) are the relations; published material properties, with
+	// their spread, are the measurements. Runs on the solver thread only (allocates).
 	class NetworkSolver
 	{
 	public:
@@ -19,6 +20,8 @@ namespace instrument
 	private:
 		static void solveInto(const Settings &settings, double sampleRate, Model &outModel);
 		static void readModuleParameters(const Settings &settings, Model &outModel);
+		static void solveBodies(Model &outModel);
+		static void readCoupling(const Settings &settings, Model &outModel);
 		static void solveRoom(const Settings &settings, double sampleRate, Model &outModel);
 		static void solveMasterGain(Model &outModel);
 		static bool hasOnlyFiniteValues(const Model &model);

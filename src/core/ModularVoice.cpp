@@ -5,7 +5,9 @@
 #include <cmath>
 #include <random>
 #include "core/PanLaw.h"
+#include "core/exciters/ContactModel.h"
 #include "models/ExciterType.hpp"
+#include "models/LfoTarget.hpp"
 
 namespace instrument
 {
@@ -16,21 +18,15 @@ namespace instrument
 			return A4_FREQUENCY * std::pow(2.0, (midiNote - A4_MIDI_NOTE) / SEMITONES_PER_OCTAVE);
 		}
 
-		enum LfoTarget
+		double scaled(double value, double lfoVal, double min, double max)
 		{
-			LfoNone = 0,
-			LfoTension,
-			LfoLoss,
-			LfoShapeZ,
-			LfoPickup,
-			LfoPitch,
-			LfoBodySize,
-			LfoShapeX,
-			LfoShapeY,
-			LfoInPosition,
-			LfoPan,
-			LfoStrikeForce
-		};
+			return std::clamp(value * (1.0 + lfoVal * LFO_RATIO_DEPTH), min, max);
+		}
+
+		double shifted(double value, double lfoVal, double depth, double min, double max)
+		{
+			return std::clamp(value + lfoVal * depth, min, max);
+		}
 	}
 
 	ModularVoice::ModularVoice()
@@ -60,7 +56,7 @@ namespace instrument
 		{
 			moduleF0[i] = f0;
 			bodies[i].setup(m.modules[i], f0, sr, false);
-			strikeForces[i] = 0.0;
+			strikes[i].stop();
 			bowActiveSamples[i] = 0;
 			activeExciterType[i] = 0;
 			lfos[i].reset();
@@ -69,8 +65,13 @@ namespace instrument
 			bodyModulated[i] = false;
 
 			if (m.modules[i].geom != GEOM_OFF)
-				strikeForces[i] = m.modules[i].strike_f * velocity * STRIKE_GAIN;
+				strike(i, m.modules[i].force, m.modules[i].hardness, velocity);
 		}
+	}
+
+	void ModularVoice::strike(int i, double force, double hardness, double vel)
+	{
+		strikes[i].trigger(force * vel * STRIKE_IMPULSE_SECONDS, ContactModel::contactTime(hardness, vel), dt);
 	}
 
 	void ModularVoice::updateLiveParams(const Model &m, double sr)
@@ -103,26 +104,22 @@ namespace instrument
 
 		switch (exciterType)
 		{
-		case ExciterStrike:
-			strikeForces[moduleIdx] += mod.strike_f * vel * STRIKE_GAIN;
-			break;
 		case ExciterPluck:
-			strikeForces[moduleIdx] += mod.pluck_f * vel * PLUCK_GAIN;
+			strike(moduleIdx, mod.force * PLUCK_GAIN / STRIKE_GAIN, 1.0, vel);
 			break;
 		case ExciterBow:
 			bowActiveSamples[moduleIdx] = static_cast<int>(BOW_DURATION_SECONDS / dt);
-			bowForce[moduleIdx] = mod.bow_f * vel * BOW_GAIN;
+			bowForce[moduleIdx] = mod.force * vel * BOW_GAIN;
 			break;
 		case ExciterBlow:
+		case ExciterReed:
+		case ExciterVoice:
+			activeExciterType[moduleIdx] = ExciterBlow;
 			bowActiveSamples[moduleIdx] = static_cast<int>(BLOW_DURATION_SECONDS / dt);
-			bowForce[moduleIdx] = mod.blow_f * vel * BLOW_GAIN;
-			break;
-		case ExciterBreak:
-			strikeForces[moduleIdx] += mod.break_f * vel * BREAK_STRIKE_GAIN;
-			bowActiveSamples[moduleIdx] = static_cast<int>(BREAK_DURATION_SECONDS / dt);
-			bowForce[moduleIdx] = mod.break_f * vel * BREAK_GAIN;
+			bowForce[moduleIdx] = mod.force * vel * BLOW_GAIN;
 			break;
 		default:
+			strike(moduleIdx, mod.force, mod.hardness, vel);
 			break;
 		}
 	}
@@ -151,12 +148,6 @@ namespace instrument
 			static std::mt19937 noiseRng(BLOW_NOISE_SEED + i);
 			std::uniform_real_distribution<double> noiseDist(-1.0, 1.0);
 			return noiseDist(noiseRng) * bowForce[i] * BLOW_NOISE_GAIN;
-		}
-		case ExciterBreak:
-		{
-			static std::mt19937 breakRng(BREAK_NOISE_SEED + i);
-			std::uniform_real_distribution<double> bDist(-1.0, 1.0);
-			return bDist(breakRng) * bowForce[i] * std::exp(-(BREAK_DURATION_SECONDS - bowActiveSamples[i] * dt) * BREAK_SNAP_DECAY);
 		}
 		default:
 			return 0.0;
@@ -197,40 +188,40 @@ namespace instrument
 
 		switch (m.modules[i].lfo.target)
 		{
+		case LfoPitch:
+			modParams.pitchOffset = shifted(modParams.pitchOffset, lfoVal, LFO_PITCH_DEPTH_SEMITONES, PARAM_PITCH_MIN, PARAM_PITCH_MAX);
+			break;
 		case LfoTension:
-			modParams.tension = std::clamp(modParams.tension * (1.0 + lfoVal * LFO_TENSION_DEPTH), PARAM_TENSION_MIN, PARAM_TENSION_MAX);
+			modParams.tension = scaled(modParams.tension, lfoVal, PARAM_TENSION_MIN, PARAM_TENSION_MAX);
 			break;
-		case LfoLoss:
-			modParams.loss = std::clamp(modParams.loss * (1.0 + lfoVal), PARAM_LOSS_MIN, PARAM_LOSS_MAX);
+		case LfoSize:
+			modParams.size = scaled(modParams.size, lfoVal, PARAM_SIZE_MIN, PARAM_SIZE_MAX);
 			break;
-		case LfoShapeZ:
-			modParams.shape_z = std::clamp(modParams.shape_z + lfoVal * LFO_SHAPE_DEPTH, PARAM_SHAPE_Z_MIN, PARAM_SHAPE_Z_MAX);
+		case LfoThickness:
+			modParams.thickness = scaled(modParams.thickness, lfoVal, PARAM_THICKNESS_MIN, PARAM_THICKNESS_MAX);
+			break;
+		case LfoShape:
+			modParams.shape = shifted(modParams.shape, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
+			break;
+		case LfoPosition:
+			modParams.pos = shifted(modParams.pos, lfoVal, LFO_POSITION_DEPTH, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
 			break;
 		case LfoPickup:
-			modParams.pickup = std::clamp(modParams.pickup + lfoVal * LFO_POSITION_DEPTH, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
+			modParams.pickup = shifted(modParams.pickup, lfoVal, LFO_POSITION_DEPTH, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
 			break;
-		case LfoPitch:
-			modParams.pitchOffset = std::clamp(modParams.pitchOffset + lfoVal * LFO_PITCH_DEPTH_SEMITONES, PARAM_PITCH_MIN, PARAM_PITCH_MAX);
+		case LfoLoss:
+			modParams.loss = scaled(modParams.loss, lfoVal, PARAM_LOSS_MIN, PARAM_LOSS_MAX);
 			break;
-		case LfoBodySize:
-			modParams.body_size = std::clamp(modParams.body_size * (1.0 + lfoVal * LFO_BODY_SIZE_DEPTH), PARAM_BODY_SIZE_MIN, PARAM_BODY_SIZE_MAX);
-			break;
-		case LfoShapeX:
-			modParams.shape_x = std::clamp(modParams.shape_x + lfoVal * LFO_SHAPE_DEPTH, PARAM_SHAPE_XY_MIN, PARAM_SHAPE_XY_MAX);
-			break;
-		case LfoShapeY:
-			modParams.shape_y = std::clamp(modParams.shape_y + lfoVal * LFO_SHAPE_DEPTH, PARAM_SHAPE_XY_MIN, PARAM_SHAPE_XY_MAX);
-			break;
-		case LfoInPosition:
-			modParams.pos = std::clamp(modParams.pos + lfoVal * LFO_POSITION_DEPTH, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
+		case LfoTilt:
+			modParams.tilt = shifted(modParams.tilt, lfoVal, LFO_TILT_DEPTH, PARAM_TILT_MIN, PARAM_TILT_MAX);
 			break;
 		case LfoPan:
 			restoreBody(i, m);
 			panOffset[i] = lfoVal * LFO_PAN_DEPTH;
 			return;
-		case LfoStrikeForce:
+		case LfoForce:
 			restoreBody(i, m);
-			lfoForce[i] = lfoVal * modParams.strike_f * velocity * LFO_STRIKE_DEPTH;
+			lfoForce[i] = lfoVal * modParams.force * velocity * LFO_RATIO_DEPTH;
 			return;
 		default:
 			restoreBody(i, m);
@@ -263,8 +254,7 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			f_mod[i] += strikeForces[i];
-			strikeForces[i] *= STRIKE_FORCE_DECAY;
+			f_mod[i] += strikes[i].next();
 
 			if (bowActiveSamples[i] > 0)
 				f_mod[i] += computeSustainedExcitation(i);
@@ -276,13 +266,14 @@ namespace instrument
 
 		v[0] = tickBody(0, f_mod[0]);
 
-		f_mod[1] += v[0] * m.coupling.c12 * COUPLING_GAIN;
+		const auto &c = m.coupling.strength;
+		f_mod[1] += v[0] * c[0][1] * COUPLING_GAIN;
 		v[1] = tickBody(1, f_mod[1]);
 
-		f_mod[2] += v[1] * m.coupling.c23 * COUPLING_GAIN + v[0] * m.coupling.c13 * COUPLING_GAIN;
+		f_mod[2] += v[1] * c[1][2] * COUPLING_GAIN + v[0] * c[0][2] * COUPLING_GAIN;
 		v[2] = tickBody(2, f_mod[2]);
 
-		f_mod[3] += v[2] * m.coupling.c34 * COUPLING_GAIN;
+		f_mod[3] += v[2] * c[2][3] * COUPLING_GAIN;
 		v[3] = tickBody(3, f_mod[3]);
 
 		StereoOutput out{0.0, 0.0};
@@ -291,7 +282,7 @@ namespace instrument
 			double gainL, gainR;
 			PanLaw::gains(m.modules[i].pan + panOffset[i], gainL, gainR);
 
-			double sig = v[i] * m.modules[i].outMix * m.modules[i].autoGain;
+			double sig = v[i] * m.modules[i].outMix;
 			modOutL[i] = sig * gainL;
 			modOutR[i] = sig * gainR;
 

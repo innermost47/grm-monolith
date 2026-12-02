@@ -5,9 +5,16 @@
 
 namespace instrument
 {
+	// Circular membrane under uniform tension (drum heads). Shape morphs from the dense membrane (Weyl's law,
+	// the deep 0.1 sound) through the exact ideal membrane (0.5) to the air-loaded kettledrum (1).
 	class MembraneTopology final : public Topology
 	{
 	public:
-		double computeModes(const BodyModuleParams &params, double noteFreq, double effectiveScale, ModeBuffer &modes) const override;
+		double fundamental(const BodyModuleParams &params) const override;
+		double impedance(const BodyModuleParams &params) const override;
+		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
+
+	private:
+		static double waveSpeed(const BodyModuleParams &params);
 	};
 }

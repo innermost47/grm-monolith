@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/BodyModuleParams.hpp"
+#include "models/ModeBuffer.hpp"
 
 namespace instrument
 {
@@ -11,14 +12,16 @@ namespace instrument
 	{
 	public:
 		void reset();
-		void setup(const BodyModuleParams &params, double f0, double sampleRate, bool keepState = false);
+
+		// noteF0: frequency of the played note (Hz). The body sounds it when keytracked, its own pitch otherwise.
+		void setup(const BodyModuleParams &params, double noteF0, double sampleRate, bool keepState = false);
 		double tick(double inputForce, double dt);
 
 		int getModeCount() const { return count; }
 		double getFundamentalVelocity(double dt) const;
 
 	private:
-		static double bodyLossMultiplier(int body, int modeIndex);
+		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
 
 		int count = 0;
 		double a1[MODES_PER_MODULE], a2[MODES_PER_MODULE], b[MODES_PER_MODULE];
@@ -26,5 +29,6 @@ namespace instrument
 		double at_e[MODES_PER_MODULE], at_p[MODES_PER_MODULE];
 		double at_p_cur[MODES_PER_MODULE];
 		double mass = 1.0;
+		double outputGain = 1.0;
 	};
 }

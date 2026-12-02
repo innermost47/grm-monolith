@@ -3,6 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <tuple>
+#include "../core/ParameterRegistry.h"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
@@ -139,6 +140,16 @@ private:
 		return h;
 	}
 
+	static juce::String exciterName(int exciterType)
+	{
+		for (const auto &def : instrument::ParameterRegistry::definitions())
+		{
+			if (def.id == "m1_exciter")
+				return juce::String(def.choices[static_cast<size_t>(exciterType)]);
+		}
+		return {};
+	}
+
 	void setBpm(float value)
 	{
 		seqData.bpm.store(juce::jlimit(instrument::SEQ_MIN_BPM, instrument::SEQ_MAX_BPM, value));
@@ -263,13 +274,11 @@ private:
 		g.drawText(name, topRow, juce::Justification::centredLeft);
 
 		auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
-		int excType = seqData.tracks[trackIdx].exciterType.load();
-		juce::String excName = "STRIKE";
-		juce::Colour excColour = juce::Colour(palette.amber);
-		if (excType == instrument::ExciterPluck) { excName = "PLUCK"; excColour = juce::Colour(palette.cyan); }
-		else if (excType == instrument::ExciterBow) { excName = "BOW"; excColour = juce::Colour(palette.rose); }
-		else if (excType == instrument::ExciterBlow) { excName = "BLOW"; excColour = juce::Colour(palette.teal); }
-		else if (excType == instrument::ExciterBreak) { excName = "BREAK"; excColour = juce::Colour(palette.terracotta); }
+		const int excType = juce::jlimit(0, instrument::EXCITER_TYPE_COUNT - 1, seqData.tracks[trackIdx].exciterType.load());
+		const std::uint32_t exciterColours[instrument::EXCITER_TYPE_COUNT] = {
+			palette.amber, palette.cyan, palette.rose, palette.teal, palette.terracotta, palette.mauve, palette.gold};
+		const juce::String excName = exciterName(excType).toUpperCase();
+		const juce::Colour excColour(exciterColours[excType]);
 
 		g.setColour(juce::Colour(palette.charcoalDark));
 		g.fillRoundedRectangle(exciterBox, 3.0f);

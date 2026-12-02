@@ -4,14 +4,17 @@
 
 namespace instrument
 {
+	// How a module's body is set into vibration. Values are stored in sessions: append only, never reorder.
 	enum ExciterType
 	{
-		ExciterStrike = 0,
-		ExciterPluck = 1,
-		ExciterBow = 2,
-		ExciterBlow = 3,
-		ExciterBreak = 4
+		ExciterStrike = 0, // mallet, stick or hammer: nonlinear contact
+		ExciterPluck = 1,  // finger or plectrum: initial displacement
+		ExciterBow = 2,	   // stick-slip friction, sustained while held
+		ExciterBlow = 3,   // air jet (flute), sustained while held
+		ExciterReed = 4,   // pressure-controlled valve: reed or lips, sustained while held
+		ExciterVoice = 5,  // glottal source (choir ensemble), sustained while held
+		ExciterShake = 6   // stochastic particle collisions (shakers, rattles)
 	};
 
-	constexpr int EXCITER_TYPE_COUNT = 5;
+	constexpr int EXCITER_TYPE_COUNT = 7;
 }

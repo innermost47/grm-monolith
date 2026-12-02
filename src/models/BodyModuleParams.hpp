@@ -1,35 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/ExciterType.hpp"
 #include "models/LfoParams.hpp"
+#include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 
 namespace instrument
 {
 	struct BodyModuleParams
 	{
+		// User settings
 		int geom = GEOM_OFF;
-		int body = 0;
-		double body_size = 1.0;
-		double pitchOffset = 0.0;
-		double shape_z = 0.0;
-		double shape_x = 0.0;
-		double shape_y = 0.0;
-		double thickness = 0.001;
-		double density = 7850.0;
-		double young = 2e11;
-		double loss = 1e-4;
-		double tension = 80.0;
-		double pos = 0.15;
-		double pickup = 0.8;
+		int material = MATERIAL_STEEL;
+		int exciter = ExciterStrike;
+		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
+		double pitchOffset = 0.0; // semitones
+		double size = 0.65;		 // m: string/bar length, membrane/plate/bell diameter, tube or vocal tract length
+		double thickness = 0.001; // m: string diameter, bar/plate/membrane thickness, tube bore radius
+		double tension = 80.0;	 // N (string) or N/m (membrane)
+		double shape = 0.0;		 // 0..1, topology specific morph
+		double pos = 0.15;		 // excitation point, 0..1
+		double pickup = 0.8;	 // listening point, 0..1
+		double loss = 5e-4;		 // 1/Q of the fundamental
+		double tilt = 0.0;		 // loss slope: <0 duller highs, >0 longer highs
+		double detune = 0.0;	 // cents between the two halves of each mode doublet
+		double force = 3.0;		 // excitation strength
+		double hardness = 0.5;	 // 0..1, exciter specific (mallet hardness, plectrum, bow pressure...)
+		double release = 0.5;	 // 0..1 damping applied when the note is released
 		double outMix = 0.0;
 		double pan = 0.0;
-		double autoGain = 1.0;
-		double strike_f = 3.0;
-		double pluck_f = 5.0;
-		double bow_f = 0.5;
-		double blow_f = 0.5;
-		double break_f = 2.0;
+
+		// Material properties (from MaterialLibrary)
+		double density = 7850.0;
+		double young = 2e11;
+		double poisson = 0.3;
+
+		// Solved by the GRM network
+		double physicalF0 = 0.0; // Hz, fundamental of the body at its own size
+		double impedance = 1.0;	 // drive-point impedance (N.s/m), used for sympathetic coupling
 
 		LfoParams lfo;
 	};

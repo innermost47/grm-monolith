@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/MembraneBassTest.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include "core/CoreConstants.hpp"
@@ -61,11 +62,18 @@ namespace grmtest
 			s.durationSeconds = 2.0;
 			s.parameterOverrides = {{"m1_geom", 3.0f}, {"m2_geom", 0.0f}, {"m1_out_mix", 0.7f}};
 			s.events = {ScenarioEvent::noteOn(0.0, NOTES[i], 1.0f), ScenarioEvent::noteOff(1.5, NOTES[i])};
-			const double db = lowFrequencyEnergyDb(renderer.render(s), s.sampleRate);
+			const auto samples = renderer.render(s);
+			const double db = lowFrequencyEnergyDb(samples, s.sampleRate);
+			double total = 0.0, peak = 0.0;
+			for (float x : samples)
+			{
+				total += static_cast<double>(x) * x;
+				peak = std::max(peak, static_cast<double>(std::abs(x)));
+			}
 			const bool passed = db >= REFERENCE_DB[i] - MAX_LOSS_DB;
 			ok &= passed;
-			std::printf("[%s] membrane note %d: energy below %.0f Hz %.2f dB (0.1 engine %.2f dB)\n",
-						passed ? "PASS" : "FAIL", NOTES[i], LOWPASS_HZ, db, REFERENCE_DB[i]);
+			std::printf("[%s] membrane note %d: energy below %.0f Hz %.2f dB (0.1 engine %.2f dB) | total %.2f dB, peak %.3f\n",
+						passed ? "PASS" : "FAIL", NOTES[i], LOWPASS_HZ, db, REFERENCE_DB[i], 10.0 * std::log10(total + 1e-30), peak);
 		}
 		return ok;
 	}

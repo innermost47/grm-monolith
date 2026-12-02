@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+
+namespace instrument
+{
+	// Acoustics shared by every air column (open tube, closed tube, cone).
+	class AirColumn
+	{
+	public:
+		// End correction of an unflanged open end, 0.6133 a (Levine & Schwinger, Phys. Rev. 73, 1948).
+		static double endCorrection(double radius);
+
+		// Amplitude decay rate (1/s) from viscous and thermal losses at the walls,
+		// alpha = 2.95e-5 sqrt(f) / a per metre (Fletcher & Rossing, §8.2), times the speed of sound.
+		static double wallDecay(double frequency, double radius);
+
+		// Characteristic acoustic impedance rho c / S of a bore of radius a.
+		static double impedance(double radius);
+
+		// Mass of the air in a bore of radius a and length L.
+		static double mass(double radius, double length);
+	};
+}

@@ -10,6 +10,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/TripleBuffer.hpp"
 #include "models/ExciterType.hpp"
+#include "models/LfoTarget.hpp"
 #include "support/AllocationTracker.h"
 #include "support/TestConstants.hpp"
 
@@ -17,7 +18,7 @@ namespace grmtest
 {
 	namespace
 	{
-		constexpr int LFO_TARGET_COUNT = 11;
+		constexpr int LFO_TARGET_COUNT = instrument::LFO_TARGET_COUNT - 1; // every target but None
 		constexpr int LFO_WAVE_COUNT = 5;
 		constexpr int BLOCKS_PER_PHASE = 64;
 

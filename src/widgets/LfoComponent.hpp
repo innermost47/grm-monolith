@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <functional>
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
-#include <functional>
+#include "ChoiceList.h"
 
 class LfoComponent : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
@@ -12,11 +13,7 @@ public:
 	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
 		: cardTitle(title), cardColour(accentColour), modPrefix(prefix), apvtsRef(apvts), onRightClick(rightClickCb)
 	{
-		waveCombo.addItem("Sine", 1);
-		waveCombo.addItem("Triangle", 2);
-		waveCombo.addItem("Saw", 3);
-		waveCombo.addItem("Square", 4);
-		waveCombo.addItem("Chaos", 5);
+		ChoiceList::fill(waveCombo, prefix + "lfo_wave");
 		waveAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_wave", waveCombo);
 		waveCombo.addMouseListener(this, true);
 		addAndMakeVisible(waveCombo);
@@ -27,18 +24,7 @@ public:
 		waveLabel.addMouseListener(this, true);
 		addAndMakeVisible(waveLabel);
 
-		targetCombo.addItem("None", 1);
-		targetCombo.addItem("Tension", 2);
-		targetCombo.addItem("Loss", 3);
-		targetCombo.addItem("Shape Z", 4);
-		targetCombo.addItem("Pickup", 5);
-		targetCombo.addItem("Pitch", 6);
-		targetCombo.addItem("Body Size", 7);
-		targetCombo.addItem("Shape X", 8);
-		targetCombo.addItem("Shape Y", 9);
-		targetCombo.addItem("In Position", 10);
-		targetCombo.addItem("Pan", 11);
-		targetCombo.addItem("Strike Force", 12);
+		ChoiceList::fill(targetCombo, prefix + "lfo_target");
 		targetAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_target", targetCombo);
 		targetCombo.addMouseListener(this, true);
 		addAndMakeVisible(targetCombo);

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/topologies/Topology.h"
+
+namespace instrument
+{
+	// Human vocal tract seen through its formants. Shape morphs the vowel a - e - i - o - u, size is the tract
+	// length (about 0.17 m for men, 0.145 m for women). The pitch comes from the exciter (glottis), not the note.
+	class VocalTractTopology final : public Topology
+	{
+	public:
+		double fundamental(const BodyModuleParams &params) const override;
+		double impedance(const BodyModuleParams &params) const override;
+		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
+		bool followsNote() const override { return false; }
+
+		static constexpr int FORMANT_COUNT = 5;
+		// Formant frequencies (Hz) of the vowel at `shape` for a tract of length `size`.
+		static void formants(double shape, double size, double out[FORMANT_COUNT]);
+	};
+}

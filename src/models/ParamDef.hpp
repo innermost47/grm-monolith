@@ -23,20 +23,26 @@ namespace instrument
 		float defaultValue = 0.0f;
 		std::string unit = "";
 		std::vector<std::string> choices = {};
+		bool logScale = false; // knob travel is logarithmic (for ranges spanning decades)
 
 		static ParamDef Float(std::string id, std::string name, float min, float max, float def, std::string unit = "")
 		{
-			return {id, name, ParamType::Float, min, max, def, unit, {}};
+			return {id, name, ParamType::Float, min, max, def, unit, {}, false};
+		}
+
+		static ParamDef LogFloat(std::string id, std::string name, float min, float max, float def, std::string unit = "")
+		{
+			return {id, name, ParamType::Float, min, max, def, unit, {}, true};
 		}
 
 		static ParamDef Choice(std::string id, std::string name, std::vector<std::string> choices, int defaultIndex = 0)
 		{
-			return {id, name, ParamType::Choice, 0.0f, (float)(choices.empty() ? 0 : choices.size() - 1), (float)defaultIndex, "", choices};
+			return {id, name, ParamType::Choice, 0.0f, (float)(choices.empty() ? 0 : choices.size() - 1), (float)defaultIndex, "", choices, false};
 		}
 
 		static ParamDef Bool(std::string id, std::string name, bool defaultVal = false)
 		{
-			return {id, name, ParamType::Bool, 0.0f, 1.0f, defaultVal ? 1.0f : 0.0f, "", {}};
+			return {id, name, ParamType::Bool, 0.0f, 1.0f, defaultVal ? 1.0f : 0.0f, "", {}, false};
 		}
 	};
 }

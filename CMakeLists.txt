@@ -89,12 +89,21 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ContactModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/StrikePulse.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/AirColumn.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BarTopology.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/DiscTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BellTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/ClosedTubeTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/ConeTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/MembraneTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/OpenTubeTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/PlateMechanics.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/PlateTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/StringTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/TopologyRegistry.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/TubeTopology.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/VocalTractTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/SequencerData.cpp
 )
 

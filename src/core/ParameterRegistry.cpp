@@ -5,6 +5,10 @@
 #include <cmath>
 #include <string>
 #include "core/CoreConstants.hpp"
+#include "core/MaterialLibrary.h"
+#include "models/ExciterType.hpp"
+#include "models/LfoTarget.hpp"
+#include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 
 namespace instrument
@@ -13,51 +17,91 @@ namespace instrument
 	{
 		constexpr float toFloat(double v) { return static_cast<float>(v); }
 
-		// Shared ranges must convert to the exact float values the parameter layout always used.
-		static_assert(toFloat(PARAM_LOSS_MIN) == 1e-5f && toFloat(PARAM_LOSS_MAX) == 0.05f, "loss range drift");
-		static_assert(toFloat(PARAM_POSITION_MIN) == 0.01f && toFloat(PARAM_POSITION_MAX) == 0.99f, "position range drift");
+		const std::vector<std::string> GEOMETRY_NAMES = {
+			"Off", "String", "Bar", "Membrane", "Bell / Disc", "Plate", "Open Tube", "Closed Tube", "Cone", "Vocal Tract"};
+		const std::vector<std::string> EXCITER_NAMES = {"Strike", "Pluck", "Bow", "Blow", "Reed / Lips", "Voice", "Shake"};
+		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos"};
 
-		void addModuleParameters(std::vector<ParamDef> &p, int moduleNumber)
+		struct LfoTargetEntry
 		{
-			static const std::vector<std::string> geoms = {
-				"Off", "String (1D)", "Bar (Beam)", "Membrane", "Disc (Cymbal/Bell)", "Plate (2D)", "Acoustic Tube"};
-			static const std::vector<std::string> bodyTypes = {"Standard", "Dreadnought", "Archtop", "Jumbo", "Concert"};
-			static const std::vector<std::string> lfoWaves = {"Sine", "Triangle", "Saw", "Square", "Chaos"};
-			static const std::vector<std::string> lfoTargets = {
-				"None", "Tension", "Loss", "Shape Z", "Pickup", "Pitch", "Body Size", "Shape X", "Shape Y", "In Position", "Pan", "Strike Force"};
+			const char *name;
+			const char *suffix;
+		};
+		constexpr LfoTargetEntry LFO_TARGETS[LFO_TARGET_COUNT] = {
+			{"None", ""}, {"Pitch", "pitch"}, {"Tension", "tension"}, {"Size", "size"}, {"Thickness", "thickness"},
+			{"Shape", "shape"}, {"Position", "pos"}, {"Pickup", "pickup"}, {"Loss", "loss"}, {"Tilt", "tilt"},
+			{"Pan", "pan"}, {"Force", "force"}, {"Hardness", "hardness"}};
 
-			const int i = moduleNumber;
-			const std::string prefix = "m" + std::to_string(i) + "_";
-			const int defGeom = (i == 1) ? GEOM_STRING : ((i == 2) ? GEOM_PLATE : GEOM_OFF);
+		struct ModuleDefaults
+		{
+			int geom;
+			int material;
+			float outMix;
+			float pan;
+		};
+		constexpr ModuleDefaults MODULE_DEFAULTS[NUM_MODULES] = {
+			{GEOM_STRING, MATERIAL_STEEL, 0.7f, -0.35f},
+			{GEOM_PLATE, MATERIAL_STEEL, 0.7f, 0.35f},
+			{GEOM_OFF, MATERIAL_STEEL, 0.0f, 0.0f},
+			{GEOM_OFF, MATERIAL_STEEL, 0.0f, 0.0f}};
 
-			p.push_back(ParamDef::Choice(prefix + "geom", "Topology", geoms, defGeom));
-			p.push_back(ParamDef::Choice(prefix + "body", "Resonator Body", bodyTypes, 0));
-			p.push_back(ParamDef::Float(prefix + "body_size", "Body Size", toFloat(PARAM_BODY_SIZE_MIN), toFloat(PARAM_BODY_SIZE_MAX), 1.0f, "x"));
-			p.push_back(ParamDef::Float(prefix + "pitch", "Semitones", toFloat(PARAM_PITCH_MIN), toFloat(PARAM_PITCH_MAX), 0.0f, "st"));
-			p.push_back(ParamDef::Float(prefix + "shape_z", "Shape Z", toFloat(PARAM_SHAPE_Z_MIN), toFloat(PARAM_SHAPE_Z_MAX), 0.0f, ""));
-			p.push_back(ParamDef::Float(prefix + "shape_x", "Shape X", toFloat(PARAM_SHAPE_XY_MIN), toFloat(PARAM_SHAPE_XY_MAX), 0.0f, ""));
-			p.push_back(ParamDef::Float(prefix + "shape_y", "Shape Y", toFloat(PARAM_SHAPE_XY_MIN), toFloat(PARAM_SHAPE_XY_MAX), 0.0f, ""));
-			p.push_back(ParamDef::Float(prefix + "thickness", "Thickness", 0.0005f, 0.010f, 0.001f, "m"));
-			p.push_back(ParamDef::Float(prefix + "density", "Density", 500.0f, 15000.0f, 7850.0f, "kg/m³"));
-			p.push_back(ParamDef::Float(prefix + "young", "Young Mod.", 1e8f, 4e11f, 2e11f, "Pa"));
-			p.push_back(ParamDef::Float(prefix + "loss", "Loss (1/Q)", toFloat(PARAM_LOSS_MIN), toFloat(PARAM_LOSS_MAX), 5e-4f, ""));
-			p.push_back(ParamDef::Float(prefix + "tension", "Tension", toFloat(PARAM_TENSION_MIN), toFloat(PARAM_TENSION_MAX), 80.0f, "N"));
-			p.push_back(ParamDef::Float(prefix + "pos", "In Position", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), 0.15f, ""));
-			p.push_back(ParamDef::Float(prefix + "pickup", "Out Pickup", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), 0.80f, ""));
-			p.push_back(ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, (i == 1 || i == 2) ? 0.7f : 0.0f, ""));
-			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), (i == 1) ? -0.35f : ((i == 2) ? 0.35f : 0.0f), "L/R"));
+		void addModuleParameters(std::vector<ParamDef> &p, int moduleIndex)
+		{
+			const std::string prefix = ParameterRegistry::modulePrefix(moduleIndex);
+			const auto &d = MODULE_DEFAULTS[moduleIndex];
 
-			p.push_back(ParamDef::Float(prefix + "strike_f", "Strike Force", 0.1f, 15.0f, 3.0f, "m/s"));
-			p.push_back(ParamDef::Float(prefix + "pluck_f", "Pluck Force", 0.1f, 50.0f, 5.0f, "N"));
-			p.push_back(ParamDef::Float(prefix + "bow_f", "Bow Force", 0.01f, 5.0f, 0.5f, "N"));
-			p.push_back(ParamDef::Float(prefix + "blow_f", "Blow Force", 0.01f, 5.0f, 0.5f, "N"));
-			p.push_back(ParamDef::Float(prefix + "break_f", "Break Force", 0.1f, 50.0f, 5.0f, "N"));
+			std::vector<std::string> lfoTargetNames;
+			for (const auto &t : LFO_TARGETS)
+				lfoTargetNames.emplace_back(t.name);
 
-			p.push_back(ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", lfoWaves, 0));
-			p.push_back(ParamDef::Choice(prefix + "lfo_target", "LFO Target", lfoTargets, 0));
-			p.push_back(ParamDef::Float(prefix + "lfo_rate", "LFO Rate", 0.05f, 20.0f, 2.0f, "Hz"));
+			// Body
+			p.push_back(ParamDef::Choice(prefix + "geom", "Body", GEOMETRY_NAMES, d.geom));
+			p.push_back(ParamDef::Choice(prefix + "material", "Material", MaterialLibrary::names(), d.material));
+			p.push_back(ParamDef::Bool(prefix + "keytrack", "Keytrack", true));
+			p.push_back(ParamDef::Float(prefix + "pitch", "Tune", toFloat(PARAM_PITCH_MIN), toFloat(PARAM_PITCH_MAX), 0.0f, "st"));
+			p.push_back(ParamDef::LogFloat(prefix + "size", "Size", toFloat(PARAM_SIZE_MIN), toFloat(PARAM_SIZE_MAX), 0.65f, "m"));
+			p.push_back(ParamDef::LogFloat(prefix + "thickness", "Thickness", toFloat(PARAM_THICKNESS_MIN), toFloat(PARAM_THICKNESS_MAX), 0.001f, "m"));
+			p.push_back(ParamDef::LogFloat(prefix + "tension", "Tension", toFloat(PARAM_TENSION_MIN), toFloat(PARAM_TENSION_MAX), 80.0f, "N"));
+			p.push_back(ParamDef::Float(prefix + "shape", "Shape", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.0f, ""));
+
+			// Resonance
+			p.push_back(ParamDef::Float(prefix + "pos", "Strike Point", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), 0.15f, ""));
+			p.push_back(ParamDef::Float(prefix + "pickup", "Listen Point", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), 0.80f, ""));
+			p.push_back(ParamDef::LogFloat(prefix + "loss", "Loss (1/Q)", toFloat(PARAM_LOSS_MIN), toFloat(PARAM_LOSS_MAX), 5e-4f, ""));
+			p.push_back(ParamDef::Float(prefix + "tilt", "Brightness", toFloat(PARAM_TILT_MIN), toFloat(PARAM_TILT_MAX), 0.0f, ""));
+			p.push_back(ParamDef::Float(prefix + "detune", "Beating", 0.0f, toFloat(PARAM_DETUNE_MAX_CENTS), 0.0f, "ct"));
+
+			// Excitation
+			p.push_back(ParamDef::Choice(prefix + "exciter", "Exciter", EXCITER_NAMES, ExciterStrike));
+			p.push_back(ParamDef::LogFloat(prefix + "force", "Force", toFloat(PARAM_FORCE_MIN), toFloat(PARAM_FORCE_MAX), 3.0f, ""));
+			p.push_back(ParamDef::Float(prefix + "hardness", "Hardness", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.5f, ""));
+			p.push_back(ParamDef::Float(prefix + "release", "Damper", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.5f, ""));
+
+			// Mix
+			p.push_back(ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, d.outMix, ""));
+			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), d.pan, "L/R"));
+
+			// LFO
+			p.push_back(ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", LFO_WAVE_NAMES, 0));
+			p.push_back(ParamDef::Choice(prefix + "lfo_target", "LFO Target", lfoTargetNames, LfoNone));
+			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", "LFO Rate", 0.05f, 20.0f, 2.0f, "Hz"));
 			p.push_back(ParamDef::Float(prefix + "lfo_depth", "LFO Depth", 0.0f, 1.0f, 0.0f, ""));
 		}
+	}
+
+	std::string ParameterRegistry::modulePrefix(int moduleIndex)
+	{
+		return "m" + std::to_string(moduleIndex + 1) + "_";
+	}
+
+	std::string ParameterRegistry::lfoTargetSuffix(int target)
+	{
+		return (target > LfoNone && target < LFO_TARGET_COUNT) ? LFO_TARGETS[target].suffix : "";
+	}
+
+	std::string ParameterRegistry::couplingId(int a, int b)
+	{
+		return "coup_" + std::to_string(std::min(a, b) + 1) + "_" + std::to_string(std::max(a, b) + 1);
 	}
 
 	const std::vector<ParamDef> &ParameterRegistry::definitions()
@@ -66,16 +110,20 @@ namespace instrument
 		{
 			std::vector<ParamDef> p;
 
-			for (int i = 1; i <= NUM_MODULES; ++i)
+			for (int i = 0; i < NUM_MODULES; ++i)
 				addModuleParameters(p, i);
 
-			p.push_back(ParamDef::Float("coup_1_2", "Coupling 1 -> 2", 0.0f, 1.0f, 0.5f, ""));
-			p.push_back(ParamDef::Float("coup_2_3", "Coupling 2 -> 3", 0.0f, 1.0f, 0.0f, ""));
-			p.push_back(ParamDef::Float("coup_3_4", "Coupling 3 -> 4", 0.0f, 1.0f, 0.0f, ""));
-			p.push_back(ParamDef::Float("coup_1_3", "Direct 1 -> 3", 0.0f, 1.0f, 0.0f, ""));
+			for (int a = 0; a < NUM_MODULES; ++a)
+			{
+				for (int b = a + 1; b < NUM_MODULES; ++b)
+				{
+					const std::string label = "Sympathy " + std::to_string(a + 1) + "-" + std::to_string(b + 1);
+					p.push_back(ParamDef::Float(couplingId(a, b), label, 0.0f, 1.0f, (a == 0 && b == 1) ? 0.5f : 0.0f, ""));
+				}
+			}
 
-			p.push_back(ParamDef::Float("coup_room", "Room Size", 2.0f, 50.0f, 8.0f, "m"));
-			p.push_back(ParamDef::Float("coup_absorp", "Absorption", 0.01f, 1.0f, 0.25f, ""));
+			p.push_back(ParamDef::LogFloat("coup_room", "Room Size", 2.0f, 50.0f, 8.0f, "m"));
+			p.push_back(ParamDef::LogFloat("coup_absorp", "Absorption", 0.01f, 1.0f, 0.25f, ""));
 			p.push_back(ParamDef::Float("coup_level", "Master Level", -30.0f, 12.0f, 0.0f, "dB"));
 
 			return p;

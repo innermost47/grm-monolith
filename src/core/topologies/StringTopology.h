@@ -5,9 +5,15 @@
 
 namespace instrument
 {
+	// Stiff string fixed at both ends (piano, harp, guitar, violin strings).
 	class StringTopology final : public Topology
 	{
 	public:
-		double computeModes(const BodyModuleParams &params, double noteFreq, double effectiveScale, ModeBuffer &modes) const override;
+		double fundamental(const BodyModuleParams &params) const override;
+		double impedance(const BodyModuleParams &params) const override;
+		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
+
+	private:
+		static double linearDensity(const BodyModuleParams &params);
 	};
 }

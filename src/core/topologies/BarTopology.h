@@ -5,12 +5,18 @@
 
 namespace instrument
 {
+	// Free-free Euler-Bernoulli bar (marimba, xylophone, vibraphone, glockenspiel). Shape is the undercut that
+	// tunes the overtones of mallet-instrument bars.
 	class BarTopology final : public Topology
 	{
 	public:
-		double computeModes(const BodyModuleParams &params, double noteFreq, double effectiveScale, ModeBuffer &modes) const override;
+		double fundamental(const BodyModuleParams &params) const override;
+		double impedance(const BodyModuleParams &params) const override;
+		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
 
 	private:
-		static double modeShape(int n, double beta, double x);
+		static double beta(int n);
+		static double modeShape(int n, double x);
+		static double bendingFactor(const BodyModuleParams &params);
 	};
 }

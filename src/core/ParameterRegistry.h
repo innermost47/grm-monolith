@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <string>
 #include <vector>
 #include "core/ParameterSource.h"
 #include "models/ParamDef.hpp"
@@ -8,11 +9,20 @@
 
 namespace instrument
 {
-	// Single source of truth for every automatable parameter (ids, ranges, defaults).
+	// Single source of truth for every automatable parameter (ids, ranges, defaults, choice lists).
 	class ParameterRegistry
 	{
 	public:
 		static const std::vector<ParamDef> &definitions();
+
+		// "m1_" .. "m4_" for module index 0..3.
+		static std::string modulePrefix(int moduleIndex);
+
+		// Id suffix of the module parameter an LFO target modulates ("" for none, "pan" for pan...).
+		static std::string lfoTargetSuffix(int target);
+
+		// Id of the sympathy parameter between two modules (order free), e.g. "coup_1_3".
+		static std::string couplingId(int moduleA, int moduleB);
 
 		// Settings filled with every parameter's default value.
 		static Settings defaults();

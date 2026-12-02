@@ -10,8 +10,8 @@ namespace instrument
 
 	// ---- Engine layout -------------------------------------------------------------
 	constexpr int NUM_MODULES = 4;
-	constexpr int MODES_PER_MODULE = 24;
-	constexpr int MAX_RAW_MODES = 32;
+	constexpr int MODES_PER_MODULE = 32;
+	constexpr int MAX_RAW_MODES = 64;
 	constexpr int MAX_VOICES = 8;
 
 	// ---- Sequencer -----------------------------------------------------------------
@@ -31,22 +31,28 @@ namespace instrument
 	constexpr double SEMITONES_PER_OCTAVE = 12.0;
 
 	// ---- Physics -------------------------------------------------------------------
-	constexpr double SPEED_OF_SOUND = 343.0;
+	constexpr double SPEED_OF_SOUND = 343.0; // m/s, dry air at 20 degC
+	constexpr double AIR_DENSITY = 1.204;	 // kg/m^3, dry air at 20 degC, 1 atm
 	constexpr double SABINE_CONSTANT = 0.161;
 
 	// ---- Parameter ranges shared by the parameter layout and the modulation clamps -----
-	constexpr double PARAM_BODY_SIZE_MIN = 0.5;
-	constexpr double PARAM_BODY_SIZE_MAX = 2.0;
 	constexpr double PARAM_PITCH_MIN = -24.0;
 	constexpr double PARAM_PITCH_MAX = 24.0;
-	constexpr double PARAM_SHAPE_Z_MIN = 0.0;
-	constexpr double PARAM_SHAPE_Z_MAX = 1.0;
-	constexpr double PARAM_SHAPE_XY_MIN = -1.0;
-	constexpr double PARAM_SHAPE_XY_MAX = 1.0;
+	constexpr double PARAM_SIZE_MIN = 0.02;
+	constexpr double PARAM_SIZE_MAX = 3.0;
+	constexpr double PARAM_THICKNESS_MIN = 0.0001;
+	constexpr double PARAM_THICKNESS_MAX = 0.05;
+	constexpr double PARAM_TENSION_MIN = 1.0;
+	constexpr double PARAM_TENSION_MAX = 20000.0;
+	constexpr double PARAM_UNIT_MIN = 0.0;
+	constexpr double PARAM_UNIT_MAX = 1.0;
 	constexpr double PARAM_LOSS_MIN = 1e-5;
 	constexpr double PARAM_LOSS_MAX = 0.05;
-	constexpr double PARAM_TENSION_MIN = 5.0;
-	constexpr double PARAM_TENSION_MAX = 5000.0;
+	constexpr double PARAM_TILT_MIN = -1.0;
+	constexpr double PARAM_TILT_MAX = 1.0;
+	constexpr double PARAM_DETUNE_MAX_CENTS = 30.0;
+	constexpr double PARAM_FORCE_MIN = 0.1;
+	constexpr double PARAM_FORCE_MAX = 20.0;
 	constexpr double PARAM_POSITION_MIN = 0.01;
 	constexpr double PARAM_POSITION_MAX = 0.99;
 	constexpr double PARAM_PAN_MIN = -1.0;
@@ -56,26 +62,32 @@ namespace instrument
 	constexpr double DB_PER_AMPLITUDE_DECADE = 20.0;
 
 	// ---- Resonator bank ------------------------------------------------------------
-	constexpr double MIN_BODY_SCALE = 0.1;
 	constexpr double MODE_NYQUIST_RATIO = 0.45;
-	constexpr double MODE_BASE_DAMPING = 1.0;
+	constexpr double MODE_BASE_DAMPING = 1.0; // 1/s, supports and air
 	constexpr double MIN_DAMPED_OMEGA_SQUARED = 1e-6;
 	constexpr double PICKUP_SMOOTHING = 0.005;
 	constexpr double RESONATOR_OUTPUT_LIMIT = 8.0;
+	constexpr double CENTS_PER_OCTAVE = 1200.0;
+	// Output level compensation: a body's velocity is scaled by its modal mass over a reference, so every body
+	// answers a given impulse at the same level whatever its size or material (the role of the 0.1 auto-gain).
+	// The reference is the effective mass of the 0.1 engine's bodies (about 3e-4 kg after its auto-gain).
+	constexpr double OUTPUT_REFERENCE_MASS = 3.0e-4;
+	constexpr double OUTPUT_GAIN_MIN = 1e-3;
+	constexpr double OUTPUT_GAIN_MAX = 1e6;
 
-	// ---- Resonator body loss multipliers (Standard, Dreadnought, Archtop, Jumbo, Concert)
-	constexpr int DREADNOUGHT_LOW_MODES = 3;
-	constexpr double DREADNOUGHT_LOW_LOSS = 0.75;
-	constexpr double DREADNOUGHT_HIGH_LOSS = 1.1;
-	constexpr int ARCHTOP_LOW_MODES = 2;
-	constexpr double ARCHTOP_LOW_LOSS = 1.3;
-	constexpr double ARCHTOP_HIGH_LOSS = 0.95;
-	constexpr double JUMBO_LOSS = 0.85;
-	constexpr double CONCERT_LOSS = 1.05;
+	// ---- Strike (mallet / stick / hammer contact) ----------------------------------------
+	// Contact time from a hard stick to a soft felt beater: a fraction of a millisecond to several milliseconds
+	// (Fletcher & Rossing, The Physics of Musical Instruments, §19.5; Chaigne & Doutaut, "Numerical simulations
+	// of xylophones", JASA 101, 1997). Hertzian impact: contact time ~ v^(-1/5) (Johnson, Contact Mechanics, 1985).
+	constexpr double STRIKE_CONTACT_SOFT_SECONDS = 0.006;
+	constexpr double STRIKE_CONTACT_HARD_SECONDS = 0.0003;
+	constexpr double STRIKE_HERTZ_VELOCITY_EXPONENT = -0.2;
+	constexpr double STRIKE_MIN_VELOCITY = 0.05;
+	// Impulse (N.s) per unit of force knob and velocity; matches the 0.1 engine's strike at 48 kHz.
+	constexpr double STRIKE_IMPULSE_SECONDS = 4.34e-4;
 
 	// ---- Exciters ------------------------------------------------------------------
 	constexpr double STRIKE_GAIN = 2.5;
-	constexpr double STRIKE_FORCE_DECAY = 0.88;
 	constexpr double PLUCK_GAIN = 1.2;
 	constexpr double BOW_DURATION_SECONDS = 0.070;
 	constexpr double BOW_GAIN = 5.0;
@@ -85,24 +97,18 @@ namespace instrument
 	constexpr double BLOW_DURATION_SECONDS = 0.150;
 	constexpr double BLOW_GAIN = 4.0;
 	constexpr double BLOW_NOISE_GAIN = 0.4;
-	constexpr double BREAK_STRIKE_GAIN = 4.0;
-	constexpr double BREAK_DURATION_SECONDS = 0.025;
-	constexpr double BREAK_GAIN = 8.0;
-	constexpr double BREAK_SNAP_DECAY = 80.0;
 	constexpr unsigned BLOW_NOISE_SEED = 1337;
-	constexpr unsigned BREAK_NOISE_SEED = 777;
 
 	// ---- LFO -----------------------------------------------------------------------
 	constexpr double LFO_MIN_DEPTH = 0.001;
 	constexpr int LFO_CONTROL_INTERVAL_SAMPLES = 32;
 	constexpr unsigned LFO_CHAOS_SEED = 1337;
-	constexpr double LFO_TENSION_DEPTH = 0.5;
-	constexpr double LFO_SHAPE_DEPTH = 0.5;
+	constexpr double LFO_RATIO_DEPTH = 0.5;	   // multiplicative targets (tension, size, thickness, loss, force)
+	constexpr double LFO_UNIT_DEPTH = 0.5;	   // 0..1 targets (shape, hardness)
 	constexpr double LFO_POSITION_DEPTH = 0.3;
 	constexpr double LFO_PITCH_DEPTH_SEMITONES = 12.0;
-	constexpr double LFO_BODY_SIZE_DEPTH = 0.35;
+	constexpr double LFO_TILT_DEPTH = 1.0;
 	constexpr double LFO_PAN_DEPTH = 0.8;
-	constexpr double LFO_STRIKE_DEPTH = 0.5;
 
 	// ---- Voice ---------------------------------------------------------------------
 	constexpr double COUPLING_GAIN = 3.0;

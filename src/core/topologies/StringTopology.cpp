@@ -6,17 +6,39 @@
 
 namespace instrument
 {
-	double StringTopology::computeModes(const BodyModuleParams &p, double noteFreq, double effectiveScale, ModeBuffer &modes) const
+	// mu = rho * pi * d^2 / 4 (solid round string of diameter d = thickness)
+	double StringTopology::linearDensity(const BodyModuleParams &p)
 	{
-		double r = p.thickness, T = p.tension;
-		double mu = p.density * PI * r * r, c = std::sqrt(T / mu);
-		double L = (c / (2.0 * noteFreq)) * effectiveScale;
+		return p.density * PI * p.thickness * p.thickness / 4.0;
+	}
+
+	// Ideal string: f1 = c / 2L, c = sqrt(T / mu).
+	double StringTopology::fundamental(const BodyModuleParams &p)const
+	{
+		return std::sqrt(p.tension / linearDensity(p)) / (2.0 * p.size);
+	}
+
+	// Characteristic impedance Z = sqrt(T * mu).
+	double StringTopology::impedance(const BodyModuleParams &p) const
+	{
+		return std::sqrt(p.tension * linearDensity(p));
+	}
+
+	// Stiff string (Fletcher, "Normal vibration frequencies of a stiff piano string", JASA 36, 1964):
+	// f_n = n f_ideal sqrt(1 + B n^2), B = pi^3 E d^4 / (64 T L^2). Normalised so that f_1 = f0 exactly.
+	double StringTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
+	{
+		const double mu = linearDensity(p);
+		const double c = std::sqrt(p.tension / mu);
+		const double length = c / (2.0 * f0);
+		const double d2 = p.thickness * p.thickness;
+		const double b = PI * PI * PI * p.young * d2 * d2 / (64.0 * p.tension * length * length);
 
 		for (int n = 1; n <= MODES_PER_MODULE; ++n)
 		{
-			double f = (n * c / (2.0 * L)) * (1.0 + p.shape_z * 0.05 * n + 0.02 * p.shape_x - 0.02 * p.shape_y);
-			modes.push({f, SQRT2 * std::sin(n * PI * (p.pos + 0.03 * p.shape_x)), SQRT2 * std::sin(n * PI * (p.pickup + 0.03 * p.shape_y))});
+			const double f = n * f0 * std::sqrt((1.0 + b * n * n) / (1.0 + b));
+			modes.push({f, SQRT2 * std::sin(n * PI * p.pos), SQRT2 * std::sin(n * PI * p.pickup), 0.0});
 		}
-		return mu * L;
+		return mu * length;
 	}
 }
