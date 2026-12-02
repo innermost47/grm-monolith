@@ -131,6 +131,15 @@ namespace ui {
 	struct Dimensions
 	{
 		int iconButtonPadding = 5;
+		int buttonHeight = 26;
+		int modalWidth = 620;
+		int modalSide = 170;
+		int modalPadding = 24;
+		int modalTitle = 34;
+		int modalRow = 28;
+		int modalButtonWidth = 110;
+		int modalMinHeight = 240;
+		int modalMaxHeight = 440;
 	};
 
 	struct FontFamily

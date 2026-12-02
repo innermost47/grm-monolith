@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <JuceHeader.h>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "../models/ui.hpp"
+#include "EquationsPanel.h"
+
+// A dialog inside the plugin's window, in the style of the GRM family: it darkens the window, shows the GRM's
+// equations on its left, a title, a message, rows (a link, a checkbox) and buttons. Escape or a button closes it
+// (it hides) and calls onDismiss once; its owner frees it later, never from onDismiss (the click still runs).
+class Modal : public juce::Component
+{
+public:
+	explicit Modal(const juce::String &titleText);
+
+	void setMessage(const juce::String &text);
+	// Rows under the message, from the top (the dialog owns them).
+	juce::HyperlinkButton &addLink(const juce::String &text, const juce::URL &url);
+	juce::ToggleButton &addCheckbox(const juce::String &text);
+	// A button of the bottom row, from left to right: onClick runs, then the dialog closes.
+	juce::TextButton &addButton(const juce::String &text, std::function<void()> onClick = nullptr);
+
+	// Covers `parent` and takes the keyboard.
+	void show(juce::Component &parent);
+	void dismiss();
+
+	std::function<void()> onDismiss;
+	bool isDismissed() const { return dismissed; }
+
+	void paint(juce::Graphics &g) override;
+	void resized() override;
+	bool keyPressed(const juce::KeyPress &key) override;
+
+private:
+	juce::Rectangle<int> panelBounds() const;
+	int messageHeight(int width) const;
+	template <class Row>
+	Row &addRow(std::unique_ptr<Row> row)
+	{
+		auto &added = *row;
+		addAndMakeVisible(added);
+		rows.push_back(std::move(row));
+		resized();
+		return added;
+	}
+
+	EquationsPanel side;
+	juce::Label title, message;
+	std::vector<std::unique_ptr<juce::Component>> rows;
+	std::vector<std::unique_ptr<juce::TextButton>> buttons;
+	bool dismissed = false;
+	ui::Palette palette;
+	ui::Typography typography;
+	ui::Spacing spacing;
+	ui::Borders borders;
+	ui::Opacity opacity;
+	ui::Dimensions dimensions;
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Modal)
+};

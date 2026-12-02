@@ -12,7 +12,8 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
 	updateMidiLabels();
-	updateLfoAnimations(timestampSec); })
+	updateLfoAnimations(timestampSec);
+	refreshDialog(); })
 {
 	buildColumnLayout();
 	addAndMakeVisible(presetBar);
@@ -289,6 +290,40 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 	}
 }
 
+// At every frame: a closed dialog is freed (never from its own button, still running), a newer release shown once.
+void GrmMonolithPluginEditor::refreshDialog()
+{
+	retiredDialog.reset();
+	if (dialog != nullptr && dialog->isDismissed())
+		retiredDialog = std::move(dialog);
+	if (dialog == nullptr)
+		if (const auto release = updates->take())
+			showUpdate(*release);
+}
+
+void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
+{
+	const juce::String version(release.version);
+	auto shown = std::make_unique<Modal>("A new GRM Monolith is out");
+	shown->setMessage("GRM Monolith " + version + " is available (this one is " + juce::String(UpdateChecker::currentVersion()) +
+					  "). Its release page tells what is new and has the downloads for every system.");
+	shown->addLink("Get GRM Monolith " + version, juce::URL(release.url));
+	auto &again = shown->addCheckbox("Don't ask me again for this version");
+	shown->addButton("Close");
+	shown->onDismiss = [this, &again, version]
+	{
+		if (again.getToggleState())
+			updates->skip(version.toStdString());
+	};
+	if (dialog != nullptr)
+	{
+		dialog->dismiss();
+		retiredDialog = std::move(dialog);
+	}
+	dialog = std::move(shown);
+	dialog->show(*this);
+}
+
 void GrmMonolithPluginEditor::paint(juce::Graphics &g)
 {
 	g.fillAll(juce::Colour(palette.obsidian));
@@ -297,6 +332,9 @@ void GrmMonolithPluginEditor::paint(juce::Graphics &g)
 void GrmMonolithPluginEditor::resized()
 {
 	auto bounds = getLocalBounds();
+
+	if (dialog != nullptr)
+		dialog->setBounds(bounds);
 
 	presetBar.setBounds(bounds.removeFromTop(PRESET_BAR_HEIGHT));
 	bounds.removeFromTop(4);

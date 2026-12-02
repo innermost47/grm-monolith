@@ -4,6 +4,7 @@
 #include <memory>
 #include "TestRunner.h"
 #include "cases/ChoiceIconTest.h"
+#include "cases/ReleaseVersionTest.h"
 #include "cases/ExciterTest.h"
 #include "cases/GoldenRenderTest.h"
 #include "cases/MembraneBassTest.h"
@@ -51,6 +52,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<VoiceAllocationTest>());
 		runner.add(std::make_unique<PresetTest>());
 		runner.add(std::make_unique<ChoiceIconTest>());
+		runner.add(std::make_unique<ReleaseVersionTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

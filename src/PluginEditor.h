@@ -11,6 +11,8 @@
 #include "widgets/LogoPanel.hpp"
 #include "widgets/MixerPanel.h"
 #include "widgets/PresetBar.h"
+#include "widgets/Modal.h"
+#include "services/UpdateChecker.h"
 
 class GrmMonolithAudioProcessor;
 
@@ -23,6 +25,9 @@ public:
 	void paint(juce::Graphics& g) override;
 	void resized() override;
 
+	// A newer release of the plugin, told in a dialog over the window (UpdateChecker finds it, once per host).
+	void showUpdate(const instrument::Release& release);
+
 private:
 	GrmMonolithAudioProcessor& processor;
 	static constexpr int PRESET_BAR_HEIGHT = 34;
@@ -34,6 +39,8 @@ private:
 	grm::CustomLookAndFeel customLookAndFeel;
 	juce::VBlankAttachment vblankAttachment;
 	juce::TooltipWindow tooltipWindow{this, TOOLTIP_DELAY_MS};
+	juce::SharedResourcePointer<UpdateChecker> updates;
+	std::unique_ptr<Modal> dialog, retiredDialog; // the dialog shown; one closed, freed at the next frame
 
 	const Palette palette{};
 
@@ -53,6 +60,7 @@ private:
 	void buildColumnLayout();
 	void updateLfoAnimations(double timestampSec);
 	void updateMidiLabels();
+	void refreshDialog();
 	void showMidiLearnMenu(int paramIndex, juce::Component* target);
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithPluginEditor)

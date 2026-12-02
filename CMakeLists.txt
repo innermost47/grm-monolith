@@ -100,10 +100,14 @@ target_sources(GrmMonolith PRIVATE
     src/core/PresetManager.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/services/ReleaseVersion.cpp
+    src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
+    src/widgets/EquationsPanel.cpp
     src/widgets/IconButton.cpp
     src/widgets/IconChoiceSelector.cpp
     src/widgets/MixerPanel.cpp
+    src/widgets/Modal.cpp
     src/widgets/PresetBar.cpp
     src/widgets/VuMeter.cpp
     src/style/Assets.cpp
