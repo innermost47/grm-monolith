@@ -42,6 +42,7 @@ namespace instrument
 
 	private:
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
+		void computeResidual(double sampleRate);
 		void keepOutputContinuous(int previousCount, const double (&previousOmega)[MODES_PER_MODULE], double previousGain);
 		double freeDisplacement(int k) const;
 
@@ -51,6 +52,9 @@ namespace instrument
 		double at_e[MODES_PER_MODULE], at_p[MODES_PER_MODULE];
 		double at_p_cur[MODES_PER_MODULE];
 		double omega[MODES_PER_MODULE] = {}; // rad/s of each mode
+		double residualAdmittance = 0.0;	  // m/(N.s): modes above the bank, at the drive point
+		double residualPole = 0.0;			  // one-pole high-pass at the bank's top frequency
+		double residualInput = 0.0, residualOutput = 0.0;
 		double mass = 1.0;
 		double outputGain = 1.0;
 		double lowestFrequency = 0.0;

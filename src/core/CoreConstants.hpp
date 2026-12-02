@@ -50,7 +50,7 @@ namespace instrument
 	constexpr double PARAM_UNIT_MIN = 0.0;
 	constexpr double PARAM_UNIT_MAX = 1.0;
 	constexpr double PARAM_LOSS_MIN = 1e-5;
-	constexpr double PARAM_LOSS_MAX = 0.05;
+	constexpr double PARAM_LOSS_MAX = 0.5; // Q = 2: a pillow-stuffed kick, a hand-muted head
 	constexpr double PARAM_TILT_MIN = -1.0;
 	constexpr double PARAM_TILT_MAX = 1.0;
 	constexpr double PARAM_DETUNE_MAX_CENTS = 30.0;
@@ -78,6 +78,12 @@ namespace instrument
 	constexpr double OUTPUT_REFERENCE_MASS = 3.0e-4;
 	constexpr double OUTPUT_GAIN_MIN = 1e-3;
 	constexpr double OUTPUT_GAIN_MAX = 1e6;
+	// Modal truncation residual: the modes above the bank answer a force almost at once, as the body's mean
+	// drive-point admittance Re Y = n(f) <phi^2> / (4 M), n the modal density per Hz (for a plate it gives
+	// 1 / (8 sqrt(D rho h)); Cremer, Heckl &
+	// Petersson, Structure-Borne Sound, 2005, ch. 5). Estimated over the bank's top modes, high-passed at its
+	// top frequency so it adds only what the bank leaves out: the click of a beater, the edge of a pluck.
+	constexpr int RESIDUAL_DENSITY_MODES = 8;
 
 	// ---- Strike (mallet / stick / hammer contact) ----------------------------------------
 	// Contact time from a hard stick to a soft felt beater: a fraction of a millisecond to several milliseconds

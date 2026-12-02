@@ -51,7 +51,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 * **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
 * **Keytrack**: on, the body is scaled to play the note (a family of instruments); off, it plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
-* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano.
+* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano.
 
 ### Exciters
 
@@ -65,7 +65,7 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Voice**: a small choir of Rosenberg glottal pulses with vibrato, jitter and breath.
 * **Shake**: stochastic grain collisions, PhISEM (Cook 1997).
 
-Self-sustained exciters adapt to the body they play (level and loop gain from the body's mass, damping and drive point), and all exciters are sample-rate independent.
+Every exciter also drives the body's modes above its bank of resonators, through the body's mean admittance (modal truncation residual, Cremer & Heckl): the click of a hard beater on a kick, the edge of a pluck. Self-sustained exciters adapt to the body they play (level and loop gain from the body's mass, damping and drive point), and all exciters are sample-rate independent.
 
 ### Sympathy
 

@@ -100,8 +100,30 @@ namespace instrument
 		for (int k = newCount; k < count; ++k)
 			q[k] = q1[k] = 0.0;
 		count = newCount;
+		computeResidual(sr);
+		if (!keepState)
+			residualInput = residualOutput = 0.0;
 		if (keepState)
 			keepOutputContinuous(previousCount, previousOmega, previousGain);
+	}
+
+	void ResonatorBank::computeResidual(double sampleRate)
+	{
+		const int span = std::min(RESIDUAL_DENSITY_MODES, count);
+		if (span < 2)
+		{
+			residualAdmittance = 0.0;
+			return;
+		}
+		const double topHz = omega[count - 1] / (2.0 * PI);
+		const double bandHz = (omega[count - 1] - omega[count - span]) / (2.0 * PI);
+		double shape = 0.0;
+		for (int k = count - span; k < count; ++k)
+			shape += at_e[k] * at_e[k];
+		shape /= span;
+		const double density = bandHz > 0.0 ? (span - 1) / bandHz : 0.0;
+		residualAdmittance = density * shape / (4.0 * mass);
+		residualPole = std::exp(-2.0 * PI * topHz / sampleRate);
 	}
 
 	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
@@ -166,6 +188,11 @@ namespace instrument
 			at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
 			v_p += at_p_cur[k] * v_k;
 		}
+
+		// The force, above the bank's top mode, through the residual admittance.
+		residualOutput = residualPole * (residualOutput + exciterForce - residualInput);
+		residualInput = exciterForce;
+		v_p += residualOutput * residualAdmittance;
 
 		return std::clamp(v_p * outputGain, -RESONATOR_SAFETY_LIMIT, RESONATOR_SAFETY_LIMIT);
 	}
