@@ -158,6 +158,29 @@ namespace instrument
 	constexpr double SHAKE_RESHAKE_HZ = 6.0;
 	constexpr double SHAKE_COLLISION_SECONDS = 0.0002;
 
+	// ---- Snare wires (strands held by the strainer against the snare-side head) ------------------
+	// A standard set for a 14 in drum has 20 coiled steel strands. Each strand is a mass on the strainer's spring,
+	// pressed against the head; the head throws it off when it accelerates away faster than the spring can follow
+	// (Rossing, Bork, Zhao & Fystrom, "Acoustics of snare drums", JASA 92(1), 1992), and it slams back: the rattle.
+	// Contact: one-sided power law F = K eta^alpha (Hertz, alpha = 3/2), as in the collision models of Bilbao,
+	// Torin & Chatziioannou, "Numerical modeling of collisions in musical instruments", Acta Acustica 101(1), 2015.
+	// Steel strands barely sink into the head: K is set so a strand at full strainer load sinks about 5 um.
+	// Set mass, strand frequencies, losses, preload and K are estimates (no published measurement found).
+	constexpr int SNARE_WIRE_COUNT = 20;
+	constexpr double SNARE_SET_MASS = 0.01;				  // kg of strands moving with the head, estimate
+	// Strands on the strainer's soft springs are pulled back at a few g at most: the lightest stroke throws them.
+	constexpr double SNARE_WIRE_FREQUENCY_MIN = 20.0;	  // Hz, estimate
+	constexpr double SNARE_WIRE_FREQUENCY_MAX = 35.0;	  // Hz
+	constexpr double SNARE_WIRE_DECAY = 40.0;			  // 1/s, coil friction, estimate
+	constexpr double SNARE_CONTACT_STIFFNESS = 4.5e7;	  // N/m^alpha, estimate (a few um under full load)
+	constexpr double SNARE_CONTACT_EXPONENT = 1.5;		  // Hertz
+	constexpr double SNARE_PRELOAD_MAX = 0.001;			  // m of strainer spring compression at full tension, estimate
+	constexpr double SNARE_CONTACT_STABILITY = 0.5;		  // contact stiffness capped at m (0.5 / dt)^2
+	// The strands' impacts ring the head's high modes, above the MODES_PER_MODULE the bank keeps (a snare head's
+	// bank stops near 1-2 kHz): the strands' motion relative to the head stands for that broadband rattle.
+	constexpr double SNARE_RADIATION = 1.0;
+	constexpr int SNARE_REST_ITERATIONS = 32;
+
 	// ---- Self-sustained drive: the player adapts to the instrument --------------------------------
 	// Jet, reed and voice aim at the velocity a strike of the same force would give the body, and drive it
 	// with a loop gain above one against the damping resistance of its lowest mode, so they speak on any body.

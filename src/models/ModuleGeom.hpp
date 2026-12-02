@@ -19,4 +19,10 @@ namespace instrument
 		GEOM_VOCAL_TRACT,
 		GEOM_COUNT
 	};
+
+	// Snare wires can lie under a head, a plate or a disc.
+	constexpr bool holdsSnareWires(int geom)
+	{
+		return geom == GEOM_MEMBRANE || geom == GEOM_PLATE || geom == GEOM_BELL;
+	}
 }

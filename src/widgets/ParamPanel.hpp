@@ -77,7 +77,7 @@ public:
 		};
 		std::vector<SectionSpec> specs = {
 			{"BODY", ids({"geom", "material", "keytrack", "pitch", "size", "thickness", "tension", "shape"})},
-			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune"})},
+			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "snares"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})}};
 		if (!couplings.empty())
 			specs.push_back({"SYMPATHY", couplings});
@@ -285,6 +285,7 @@ private:
 		setState("thickness", !vocal, geom == GEOM_STRING ? "Diameter" : (air ? "Bore Radius" : "Thickness"));
 		setState("size", vocal || !keytrack, vocal ? "Tract Length" : "Size");
 		setState("keytrack", !vocal);
+		setState("snares", holdsSnareWires(geom));
 		repaint();
 	}
 

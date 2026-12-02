@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/LfoGenerator.h"
 #include "core/ResonatorBank.h"
+#include "core/SnareWires.h"
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
 #include "models/ExcitationContext.hpp"
@@ -62,6 +63,7 @@ namespace instrument
 
 		ResonatorBank bodies[NUM_MODULES];
 		SympatheticCoupling sympathy;
+		SnareWires snareWires[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];
 		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};

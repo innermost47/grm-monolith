@@ -24,6 +24,11 @@ namespace instrument
 		{
 			return std::clamp(value + lfoVal * depth, min, max);
 		}
+
+		double snareEngagement(const BodyModuleParams &p)
+		{
+			return holdsSnareWires(p.geom) ? p.snares : 0.0;
+		}
 	}
 
 	ModularVoice::ModularVoice()
@@ -75,6 +80,8 @@ namespace instrument
 			bodyModulated[i] = false;
 			moduleHeld[i] = false;
 			bodies[i].setExtraDamping(0.0, dt);
+			snareWires[i].configure(snareEngagement(m.modules[i]), sr);
+			snareWires[i].reset();
 		}
 	}
 
@@ -189,6 +196,7 @@ namespace instrument
 				restoreBody(i, m);
 
 			exciters[i].update(excitation(i, m.modules[i]));
+			snareWires[i].configure(snareEngagement(m.modules[i]), sampleRate);
 		}
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
@@ -279,7 +287,9 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const double excitationForce = exciters[i].next(bodies[i].drivePoint(dt));
-			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
+			const double wireForce = snareWires[i].tick(bodies[i].couplingDisplacement(), dt);
+			v[i] = bodies[i].tick(excitationForce, coupling[i] + wireForce, dt) +
+				   snareWires[i].rattleVelocity() * SNARE_RADIATION * bodies[i].getOutputGain();
 		}
 
 		if (fadeStep > 0.0)

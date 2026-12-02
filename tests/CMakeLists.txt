@@ -11,6 +11,7 @@ target_sources(GrmMonolithTests PRIVATE
     TestRunner.cpp
     cases/ChoiceIconTest.cpp
     cases/ReleaseVersionTest.cpp
+    cases/SnareWiresTest.cpp
     ${PROJECT_SOURCE_DIR}/src/services/ReleaseVersion.cpp
     cases/ExciterTest.cpp
     cases/GoldenRenderTest.cpp
@@ -30,6 +31,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SolverThreadTest.cpp
     cases/TripleBufferStressTest.cpp
     support/AllocationTracker.cpp
+    support/BandEnergy.cpp
     support/FakeParameterSource.cpp
     support/GoldenStore.cpp
     support/OfflineRenderer.cpp

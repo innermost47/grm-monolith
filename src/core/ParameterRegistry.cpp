@@ -70,6 +70,7 @@ namespace instrument
 			p.push_back(ParamDef::LogFloat(prefix + "loss", "Loss (1/Q)", toFloat(PARAM_LOSS_MIN), toFloat(PARAM_LOSS_MAX), 5e-4f, ""));
 			p.push_back(ParamDef::Float(prefix + "tilt", "Brightness", toFloat(PARAM_TILT_MIN), toFloat(PARAM_TILT_MAX), 0.0f, ""));
 			p.push_back(ParamDef::Float(prefix + "detune", "Beating", 0.0f, toFloat(PARAM_DETUNE_MAX_CENTS), 0.0f, "ct"));
+			p.push_back(ParamDef::Float(prefix + "snares", "Snares", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.0f, ""));
 
 			// Excitation
 			p.push_back(ParamDef::Choice(prefix + "exciter", "Exciter", EXCITER_NAMES, ExciterStrike));
