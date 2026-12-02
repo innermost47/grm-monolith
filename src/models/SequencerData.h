@@ -26,6 +26,9 @@ namespace instrument
 		std::unique_ptr<juce::XmlElement> toXml() const;
 		void fromXml(const juce::XmlElement &sequencerElement);
 
+		// A track plays unless muted, or unless another track is soloed and it is not.
+		bool isAudible(int trackIdx) const;
+
 		void randomizeTrack(int trackIdx);
 		void clearTrack(int trackIdx);
 		void randomizeAll();

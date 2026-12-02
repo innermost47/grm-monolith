@@ -22,7 +22,7 @@ namespace instrument
 		int schedule(const TransportState &transport, double sampleRate, int numSamples);
 		const StepEvent &event(int index) const { return events[index]; }
 
-		// Releases the previous step's notes, then triggers every unmuted, gated track of `step`.
+		// Releases the previous step's notes, then triggers every audible (see SequencerData), gated track of `step`.
 		void playStep(SequencerData &data, Engine &engine, int step);
 
 		// Releases every sounding step note (transport stopped).

@@ -2,6 +2,8 @@
 // Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <algorithm>
+#include <array>
 #include <functional>
 #include <tuple>
 #include "../core/ParameterRegistry.h"
@@ -58,26 +60,10 @@ public:
 	void paint(juce::Graphics& g) override
 	{
 		auto bounds = getLocalBounds().toFloat();
+		ui::drawPanelFrame(g, bounds);
+		drawHeader(g, bounds.removeFromTop(HEADER_HEIGHT));
 
-		g.setColour(juce::Colour(palette.charcoalDark));
-		g.fillRoundedRectangle(bounds, borders.corner);
-		g.setColour(juce::Colour(palette.darkGrey).withAlpha(0.5f));
-		g.drawRoundedRectangle(bounds, borders.corner, 1.0f);
-
-		auto headerArea = bounds.removeFromTop(32.0f);
-		drawHeader(g, headerArea);
-
-		const float gap = 6.0f;
-		auto gridArea = bounds.reduced(6.0f);
-		float colW = (gridArea.getWidth() - gap) * 0.5f;
-		float rowH = (gridArea.getHeight() - gap) * 0.5f;
-
-		auto rM1 = juce::Rectangle<float>(gridArea.getX(), gridArea.getY(), colW, rowH);
-		auto rM2 = juce::Rectangle<float>(gridArea.getX(), gridArea.getY() + rowH + gap, colW, rowH);
-		auto rM3 = juce::Rectangle<float>(gridArea.getX() + colW + gap, gridArea.getY(), colW, rowH);
-		auto rM4 = juce::Rectangle<float>(gridArea.getX() + colW + gap, gridArea.getY() + rowH + gap, colW, rowH);
-
-		const juce::Rectangle<float> areas[instrument::NUM_MODULES] = {rM1, rM2, rM3, rM4};
+		const auto areas = trackAreas();
 		const std::uint32_t colours[instrument::NUM_MODULES] = {palette.terracotta, palette.teal, palette.emerald, palette.mauve};
 		for (int t = 0; t < instrument::NUM_MODULES; ++t)
 			drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), juce::Colour(colours[t]), areas[t]);
@@ -111,9 +97,7 @@ public:
 
 	void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
 	{
-		auto bounds = getLocalBounds().toFloat();
-		auto headerArea = bounds.removeFromTop(32.0f);
-		if (headerArea.contains(e.position))
+		if (getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT).contains(e.position))
 		{
 			if (!followsHost)
 			{
@@ -136,10 +120,56 @@ public:
 private:
 	enum class ClickZone { None, Gate, Note, Velocity };
 
+	static constexpr float HEADER_HEIGHT = 32.0f;
+	static constexpr float GRID_GAP = 6.0f;
+	static constexpr float TRACK_HEADER_WIDTH = 98.0f;
+	static constexpr float HEADER_BUTTON_WIDTH = 34.0f;
+	static constexpr float ICON_PADDING = 4.0f;
+
 	struct HeaderLayout
 	{
 		juce::Rectangle<float> title, transport, bpmBox, minus, plus, random, clear;
 	};
+
+	struct TrackHeaderLayout
+	{
+		juce::Rectangle<float> name, solo, mute, exciter, random, clear;
+	};
+
+	// The four tracks' areas, Alpha and Beta on the left, Gamma and Delta on the right.
+	std::array<juce::Rectangle<float>, instrument::NUM_MODULES> trackAreas() const
+	{
+		auto grid = getLocalBounds().toFloat().withTrimmedTop(HEADER_HEIGHT).reduced(GRID_GAP);
+		const float w = (grid.getWidth() - GRID_GAP) * 0.5f, h = (grid.getHeight() - GRID_GAP) * 0.5f;
+		const float left = grid.getX(), right = grid.getX() + w + GRID_GAP, top = grid.getY(), bottom = grid.getY() + h + GRID_GAP;
+		return {juce::Rectangle<float>(left, top, w, h), juce::Rectangle<float>(left, bottom, w, h),
+				juce::Rectangle<float>(right, top, w, h), juce::Rectangle<float>(right, bottom, w, h)};
+	}
+
+	// Single source of a track's header geometry, shared by painting and hit-testing.
+	static TrackHeaderLayout trackHeaderLayout(juce::Rectangle<float> trackArea)
+	{
+		TrackHeaderLayout l;
+		auto header = trackArea.reduced(4.0f).removeFromLeft(TRACK_HEADER_WIDTH);
+		auto topRow = header.removeFromTop(19.0f);
+		l.mute = topRow.removeFromRight(20.0f).reduced(1.0f);
+		l.solo = topRow.removeFromRight(20.0f).reduced(1.0f);
+		l.name = topRow;
+		l.exciter = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
+		auto buttons = header.removeFromTop(18.0f);
+		l.random = buttons.removeFromLeft(buttons.getWidth() * 0.5f).reduced(1.0f);
+		l.clear = buttons.reduced(1.0f);
+		return l;
+	}
+
+	// A button drawn as an icon on its own background.
+	static void drawIconBox(juce::Graphics &g, juce::Rectangle<float> box, ui::IconId icon, juce::Colour fill, juce::Colour iconColour)
+	{
+		g.setColour(fill);
+		g.fillRoundedRectangle(box, 3.0f);
+		const float side = std::min(box.getWidth(), box.getHeight()) - ICON_PADDING;
+		IconLibrary::getInstance().draw(g, icon, box.withSizeKeepingCentre(side, side), iconColour);
+	}
 
 	// Single source of the header geometry, shared by painting and hit-testing.
 	HeaderLayout headerLayout(juce::Rectangle<float> area) const
@@ -147,15 +177,15 @@ private:
 		HeaderLayout h;
 		auto r = area.reduced(8.0f, 3.0f);
 		h.title = r.removeFromLeft(270.0f);
-		h.transport = r.removeFromLeft(followsHost ? 120.0f : 68.0f).reduced(2.0f);
+		h.transport = r.removeFromLeft(followsHost ? 120.0f : HEADER_BUTTON_WIDTH).reduced(2.0f);
 		r.removeFromLeft(10.0f);
 		h.bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
 		auto inner = h.bpmBox;
 		h.minus = inner.removeFromLeft(22.0f);
 		h.plus = inner.removeFromRight(22.0f);
-		h.clear = r.removeFromRight(65.0f).reduced(2.0f);
+		h.clear = r.removeFromRight(HEADER_BUTTON_WIDTH).reduced(2.0f);
 		r.removeFromRight(6.0f);
-		h.random = r.removeFromRight(68.0f).reduced(2.0f);
+		h.random = r.removeFromRight(HEADER_BUTTON_WIDTH).reduced(2.0f);
 		return h;
 	}
 
@@ -180,7 +210,6 @@ private:
 	ExciterAccess exciterAccess;
 	int drawnExciter[instrument::SEQ_TRACKS] = {-1, -1, -1, -1};
 	ui::Palette palette{};
-	ui::Borders borders{};
 	int lastDrawnStep = -1;
 	juce::VBlankAttachment vblankAttachment;
 
@@ -233,10 +262,8 @@ private:
 		else
 		{
 			const bool playing = seqData.isPlaying.load();
-			g.setColour(playing ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight));
-			g.fillRoundedRectangle(h.transport, 3.0f);
-			g.setColour(juce::Colour(palette.warmWhite));
-			g.drawText(playing ? "STOP" : "PLAY", h.transport, juce::Justification::centred);
+			drawIconBox(g, h.transport, playing ? ui::IconId::stop : ui::IconId::play,
+						playing ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight), juce::Colour(palette.warmWhite));
 		}
 
 		g.setColour(juce::Colour(palette.charcoalDark));
@@ -259,42 +286,30 @@ private:
 		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
 		g.drawText(juce::String(seqData.bpm.load(), 1) + " BPM", h.bpmBox, juce::Justification::centred);
 
-		g.setColour(juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(h.clear, 3.0f);
-		g.setColour(juce::Colour(palette.warmWhite));
-		g.drawText("CLEAR", h.clear, juce::Justification::centred);
-
-		g.setColour(juce::Colour(palette.charcoalLight));
-		g.fillRoundedRectangle(h.random, 3.0f);
-		g.setColour(juce::Colour(palette.gold));
-		g.drawText("RANDOM", h.random, juce::Justification::centred);
+		drawIconBox(g, h.clear, ui::IconId::eraser, juce::Colour(palette.charcoalLight), juce::Colour(palette.warmWhite));
+		drawIconBox(g, h.random, ui::IconId::stepsDice, juce::Colour(palette.charcoalLight), juce::Colour(palette.gold));
 	}
 
 	void drawTrack(juce::Graphics& g, int trackIdx, const juce::String& name, juce::Colour accent, juce::Rectangle<float> area)
 	{
-		g.setColour(juce::Colour(palette.charcoal));
-		g.fillRoundedRectangle(area, 4.0f);
-		g.setColour(juce::Colour(palette.charcoalLight));
-		g.drawRoundedRectangle(area, 4.0f, 1.0f);
+		ui::drawPanelFrame(g, area);
 
 		auto r = area.reduced(4.0f);
-		auto header = r.removeFromLeft(98.0f);
+		r.removeFromLeft(TRACK_HEADER_WIDTH);
+		const auto layout = trackHeaderLayout(area);
 
-		auto topRow = header.removeFromTop(19.0f);
-		auto muteBox = topRow.removeFromRight(20.0f).reduced(1.0f);
-
-		bool isMuted = seqData.tracks[trackIdx].mute.load();
-		g.setColour(isMuted ? juce::Colour(palette.terracotta) : juce::Colour(palette.charcoalDark));
-		g.fillRoundedRectangle(muteBox, 2.0f);
-		g.setColour(juce::Colour(palette.warmWhite));
-		g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
-		g.drawText("M", muteBox, juce::Justification::centred);
+		const auto &track = seqData.tracks[trackIdx];
+		const bool isMuted = !seqData.isAudible(trackIdx);
+		const bool solo = track.solo.load(), mute = track.mute.load();
+		const juce::Colour off(palette.charcoalDark), unlit(palette.steelGrey);
+		drawIconBox(g, layout.solo, ui::IconId::headphones, solo ? juce::Colour(palette.gold) : off, solo ? juce::Colour(palette.obsidian) : unlit);
+		drawIconBox(g, layout.mute, ui::IconId::speakerSlash, mute ? juce::Colour(palette.terracotta) : off, mute ? juce::Colour(palette.warmWhite) : unlit);
 
 		g.setColour(isMuted ? juce::Colour(palette.darkGrey) : accent);
 		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
-		g.drawText(name, topRow, juce::Justification::centredLeft);
+		g.drawText(name, layout.name, juce::Justification::centredLeft);
 
-		auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
+		auto exciterBox = layout.exciter;
 		const int excType = juce::jlimit(0, instrument::EXCITER_TYPE_COUNT - 1, exciterAccess.exciterOf(trackIdx));
 		const std::uint32_t exciterColours[instrument::EXCITER_TYPE_COUNT] = {
 			palette.amber, palette.cyan, palette.rose, palette.teal, palette.terracotta, palette.mauve, palette.gold};
@@ -312,19 +327,8 @@ private:
 			IconLibrary::getInstance().draw(g, icons->files[static_cast<size_t>(excType)], excContent.removeFromLeft(excContent.getHeight()), excColour);
 		g.drawText(excName, excContent, juce::Justification::centred);
 
-		auto btns = header.removeFromTop(18.0f);
-		auto rndBox = btns.removeFromLeft(46.0f).reduced(1.0f);
-		g.setColour(juce::Colour(palette.charcoalDark));
-		g.fillRoundedRectangle(rndBox, 2.0f);
-		g.setColour(juce::Colour(palette.steelGrey));
-		g.setFont(juce::FontOptions(8.0f));
-		g.drawText("RND", rndBox, juce::Justification::centred);
-
-		auto clrTrackBox = btns.reduced(1.0f);
-		g.setColour(juce::Colour(palette.charcoalDark));
-		g.fillRoundedRectangle(clrTrackBox, 2.0f);
-		g.setColour(juce::Colour(palette.steelGrey));
-		g.drawText("CLR", clrTrackBox, juce::Justification::centred);
+		drawIconBox(g, layout.random, ui::IconId::stepsDice, off, unlit);
+		drawIconBox(g, layout.clear, ui::IconId::eraser, off, unlit);
 
 		int currentPlayingStep = seqData.currentStep.load();
 		float stepW = r.getWidth() / 16.0f;
@@ -398,26 +402,13 @@ private:
 
 	std::tuple<int, int, ClickZone, juce::Rectangle<float>> hitTestStep(juce::Point<float> pos)
 	{
-		auto bounds = getLocalBounds().toFloat();
-		bounds.removeFromTop(32.0f);
-		const float gap = 6.0f;
-		auto gridArea = bounds.reduced(6.0f);
-		float colW = (gridArea.getWidth() - gap) * 0.5f;
-		float rowH = (gridArea.getHeight() - gap) * 0.5f;
-
-		juce::Rectangle<float> rects[4] = {
-			{ gridArea.getX(), gridArea.getY(), colW, rowH },
-			{ gridArea.getX(), gridArea.getY() + rowH + gap, colW, rowH },
-			{ gridArea.getX() + colW + gap, gridArea.getY(), colW, rowH },
-			{ gridArea.getX() + colW + gap, gridArea.getY() + rowH + gap, colW, rowH }
-		};
-
-		for (int t = 0; t < 4; ++t)
+		const auto rects = trackAreas();
+		for (int t = 0; t < instrument::NUM_MODULES; ++t)
 		{
 			if (rects[t].contains(pos))
 			{
 				auto r = rects[t].reduced(4.0f);
-				r.removeFromLeft(98.0f);
+				r.removeFromLeft(TRACK_HEADER_WIDTH);
 				float stepW = r.getWidth() / 16.0f;
 				int stepIdx = static_cast<int>((pos.x - r.getX()) / stepW);
 
@@ -485,8 +476,7 @@ private:
 
 	void handleMouse(const juce::MouseEvent& e, bool isClick)
 	{
-		auto bounds = getLocalBounds().toFloat();
-		auto headerArea = bounds.removeFromTop(32.0f);
+		const auto headerArea = getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT);
 
 		if (headerArea.contains(e.position))
 		{
@@ -529,60 +519,27 @@ private:
 			return;
 		}
 
-		const float gap = 6.0f;
-		auto gridArea = bounds.reduced(6.0f);
-		float colW = (gridArea.getWidth() - gap) * 0.5f;
-		float rowH = (gridArea.getHeight() - gap) * 0.5f;
-
-		juce::Rectangle<float> rects[4] = {
-			{ gridArea.getX(), gridArea.getY(), colW, rowH },
-			{ gridArea.getX(), gridArea.getY() + rowH + gap, colW, rowH },
-			{ gridArea.getX() + colW + gap, gridArea.getY(), colW, rowH },
-			{ gridArea.getX() + colW + gap, gridArea.getY() + rowH + gap, colW, rowH }
-		};
-
-		for (int t = 0; t < 4; ++t)
+		const auto rects = trackAreas();
+		for (int t = 0; t < instrument::NUM_MODULES && isClick; ++t)
 		{
-			if (rects[t].contains(e.position))
-			{
-				auto r = rects[t].reduced(4.0f);
-				auto header = r.removeFromLeft(98.0f);
-
-				if (isClick && header.contains(e.position))
-				{
-					auto topRow = header.removeFromTop(19.0f);
-					auto muteBox = topRow.removeFromRight(20.0f).reduced(1.0f);
-					if (muteBox.contains(e.position))
-					{
-						seqData.tracks[t].mute.store(!seqData.tracks[t].mute.load());
-						repaint();
-						return;
-					}
-
-					auto exciterBox = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
-					if (exciterBox.contains(e.position))
-					{
-						exciterAccess.cycleExciter(t);
-						repaint();
-						return;
-					}
-
-					auto btns = header.removeFromTop(18.0f);
-					if (btns.removeFromLeft(46.0f).reduced(1.0f).contains(e.position))
-					{
-						seqData.randomizeTrack(t);
-						repaint();
-						return;
-					}
-
-					if (btns.reduced(1.0f).contains(e.position))
-					{
-						seqData.clearTrack(t);
-						repaint();
-						return;
-					}
-				}
-			}
+			if (!rects[t].contains(e.position))
+				continue;
+			const auto layout = trackHeaderLayout(rects[t]);
+			auto &track = seqData.tracks[t];
+			if (layout.mute.contains(e.position))
+				track.mute.store(!track.mute.load());
+			else if (layout.solo.contains(e.position))
+				track.solo.store(!track.solo.load());
+			else if (layout.exciter.contains(e.position))
+				exciterAccess.cycleExciter(t);
+			else if (layout.random.contains(e.position))
+				seqData.randomizeTrack(t);
+			else if (layout.clear.contains(e.position))
+				seqData.clearTrack(t);
+			else
+				continue;
+			repaint();
+			return;
 		}
 
 		auto [t, stepIdx, zone, targetArea] = hitTestStep(e.position);
@@ -611,7 +568,7 @@ private:
 			else
 			{
 				auto boundsLocal = rects[t].reduced(4.0f);
-				boundsLocal.removeFromLeft(98.0f);
+				boundsLocal.removeFromLeft(TRACK_HEADER_WIDTH);
 				float stepW = boundsLocal.getWidth() / 16.0f;
 				auto stepBox = juce::Rectangle<float>(boundsLocal.getX() + stepIdx * stepW, boundsLocal.getY(), stepW, boundsLocal.getHeight()).reduced(1.0f, 1.0f);
 				stepBox.removeFromTop(18.0f + 2.0f + 19.0f + 2.0f);

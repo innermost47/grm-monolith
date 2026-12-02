@@ -20,9 +20,8 @@ namespace instrument
 		data.currentStep.store(step);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			const auto &track = data.tracks[t];
-			const auto &s = track.steps[step];
-			if (!track.mute.load() && s.gate.load())
+			const auto &s = data.tracks[t].steps[step];
+			if (data.isAudible(t) && s.gate.load())
 			{
 				engine.triggerSequencerModule(t, s.note.load(), s.velocity.load());
 				sounding[t] = true;

@@ -13,5 +13,6 @@ namespace instrument
 	{
 		std::array<StepState, SEQ_STEPS> steps;
 		std::atomic<bool> mute{false};
+		std::atomic<bool> solo{false}; // while any track is soloed, only soloed tracks play
 	};
 }

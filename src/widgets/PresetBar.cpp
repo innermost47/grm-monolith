@@ -50,14 +50,8 @@ void PresetBar::askNameAndSave()
 
 void PresetBar::resized()
 {
-	auto area = getLocalBounds().reduced(6, 4);
-	saveButton.setBounds(area.removeFromRight(70));
-	area.removeFromRight(6);
-	selector.setBounds(area.removeFromRight(260));
-}
-
-void PresetBar::paint(juce::Graphics &g)
-{
-	g.setColour(juce::Colour(palette.charcoalDark));
-	g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.0f);
+	auto area = getLocalBounds().reduced(GAP, 4);
+	saveButton.setBounds(area.removeFromRight(SAVE_BUTTON_SIZE).withSizeKeepingCentre(SAVE_BUTTON_SIZE, SAVE_BUTTON_SIZE));
+	area.removeFromRight(GAP);
+	selector.setBounds(area.removeFromRight(SELECTOR_WIDTH));
 }

@@ -17,6 +17,19 @@ namespace instrument
 		}
 	}
 
+	bool SequencerData::isAudible(int trackIdx) const
+	{
+		const auto &track = tracks[static_cast<size_t>(trackIdx)];
+		if (track.mute.load())
+			return false;
+		if (track.solo.load())
+			return true;
+		for (const auto &other : tracks)
+			if (other.solo.load())
+				return false;
+		return true;
+	}
+
 	std::unique_ptr<juce::XmlElement> SequencerData::toXml() const
 	{
 		auto seqXml = std::make_unique<juce::XmlElement>("SEQUENCER");
@@ -27,6 +40,7 @@ namespace instrument
 			auto *trackXml = seqXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
 			trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
+			trackXml->setAttribute("solo", tracks[t].solo.load() ? 1 : 0);
 
 			for (int s = 0; s < SEQ_STEPS; ++s)
 			{
@@ -54,6 +68,7 @@ namespace instrument
 				continue;
 
 			tracks[t].mute.store(trackXml->getIntAttribute("mute", 0) != 0);
+			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
 
 			for (auto *stepXml : trackXml->getChildIterator())
 			{

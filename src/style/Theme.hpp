@@ -12,7 +12,7 @@ using namespace ui;
 
 namespace grm
 {
-	class CustomLookAndFeel : public juce::LookAndFeel_V4
+	class CustomLookAndFeel : public juce::LookAndFeel_V4, public IconButton::LookAndFeelMethods
 	{
 	public:
 		static CustomLookAndFeel& getInstance()
@@ -218,7 +218,7 @@ namespace grm
 		}
 
 		void drawIconButton(juce::Graphics& g, IconButton& button, bool shouldDrawButtonAsHighlighted,
-			bool shouldDrawButtonAsDown)
+			bool shouldDrawButtonAsDown) override
 		{
 			const bool isOn = button.getToggleState();
 			drawButtonBackground(g, button,

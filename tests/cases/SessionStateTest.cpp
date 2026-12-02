@@ -25,6 +25,7 @@ namespace grmtest
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
 			{
 				data.tracks[t].mute.store((t + seed) % 3 == 0);
+				data.tracks[t].solo.store((t + seed) % 4 == 1);
 				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 				{
 					data.tracks[t].steps[s].gate.store((s * 7 + t + seed) % 3 == 0);
@@ -40,7 +41,7 @@ namespace grmtest
 				return false;
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
 			{
-				if (a.tracks[t].mute.load() != b.tracks[t].mute.load())
+				if (a.tracks[t].mute.load() != b.tracks[t].mute.load() || a.tracks[t].solo.load() != b.tracks[t].solo.load())
 					return false;
 				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 				{
@@ -85,7 +86,7 @@ namespace grmtest
 		fillPattern(original, 1);
 		juce::XmlElement saved("EMPTY");
 		auto restored = saveAndReload(*parameterTree(-3.0f), original, saved);
-		ok &= expect(samePattern(original, *restored), "pattern, notes, velocities, mutes and tempo survive a save/reload");
+		ok &= expect(samePattern(original, *restored), "pattern, notes, velocities, mutes, solos and tempo survive a save/reload");
 
 		// Several sessions in a row: edit, save, reload, edit again... the latest edit must always win.
 		auto params = parameterTree(-3.0f);
@@ -115,6 +116,17 @@ namespace grmtest
 		ok &= expect(parts.parameters && parts.parameters->getChildByName("SEQUENCER") == nullptr &&
 						 parts.parameters->getChildByName("PARAM") != nullptr,
 					 "a 0.1 session's parameters are kept and cleaned of the stale copies");
+
+		// Solo: with no solo every unmuted track plays; with solos only the soloed, unmuted ones do.
+		instrument::SequencerData mixer;
+		bool soloRule = mixer.isAudible(0) && mixer.isAudible(3);
+		mixer.tracks[1].mute.store(true);
+		soloRule &= !mixer.isAudible(1) && mixer.isAudible(2);
+		mixer.tracks[2].solo.store(true);
+		soloRule &= mixer.isAudible(2) && !mixer.isAudible(0) && !mixer.isAudible(3);
+		mixer.tracks[2].mute.store(true);
+		soloRule &= !mixer.isAudible(2);
+		ok &= expect(soloRule, "solo: only soloed tracks play while any is soloed, and a mute always silences");
 
 		return ok;
 	}
