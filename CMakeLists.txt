@@ -1,10 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-cmake_minimum_required(VERSION 3.17)
+cmake_minimum_required(VERSION 3.22)
 project(GRM_MONOLITH VERSION 0.2.0 LANGUAGES C CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the build type" FORCE)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(GRM_BUILD_TESTS "Build the GRM Monolith test suite" ON)
+# Link-time optimisation makes every link generate the code of the whole plugin and JUCE again: worth it for a
+# release, too slow for a development build.
+if(GRM_BUILD_TESTS)
+    set(GRM_LTO_DEFAULT OFF)
+else()
+    set(GRM_LTO_DEFAULT ON)
+endif()
+option(GRM_LTO "Link-time optimisation of the plugin (release builds)" ${GRM_LTO_DEFAULT})
 
 include(FetchContent)
 
@@ -22,17 +36,29 @@ FetchContent_Declare(juce
 )
 FetchContent_MakeAvailable(juce)
 
+set(GRM_FORMATS VST3 Standalone)
+if(APPLE)
+    list(APPEND GRM_FORMATS AU)
+endif()
+
 juce_add_plugin(GrmMonolith
     COMPANY_NAME "InnerMost47"
+    BUNDLE_ID "com.innermost47.grm-monolith"
     PLUGIN_MANUFACTURER_CODE GrmM
     PLUGIN_CODE GrmM
-    FORMATS VST3 Standalone
+    FORMATS ${GRM_FORMATS}
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     PRODUCT_NAME "GRM Monolith"
+    # the update check reads the GitHub API over HTTPS: on Linux only curl provides it
+    NEEDS_CURL TRUE
+    COPY_PLUGIN_AFTER_BUILD FALSE
 )
+
+target_compile_definitions(GrmMonolith PUBLIC
+    JUCE_WEB_BROWSER=0)
 
 # Every icon in assets/icons is embedded: a new icon needs no CMake edit.
 file(GLOB GRM_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.svg")
@@ -125,11 +151,15 @@ target_link_libraries(GrmMonolith PRIVATE
     juce::juce_audio_processors
     cppgrm
     GrmMonolithBinaryData
+PUBLIC
+    juce::juce_recommended_config_flags
 )
+if(GRM_LTO)
+    target_link_libraries(GrmMonolith PUBLIC juce::juce_recommended_lto_flags)
+endif()
 
 juce_generate_juce_header(GrmMonolith)
 
-option(GRM_BUILD_TESTS "Build the GRM Monolith test suite" ON)
 if(GRM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

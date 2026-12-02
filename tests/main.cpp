@@ -29,15 +29,29 @@
 #include "cases/SolverThreadTest.h"
 #include "cases/TripleBufferStressTest.h"
 
+namespace
+{
+	bool hasFlag(int argc, char **argv, const char *flag)
+	{
+		for (int i = 1; i < argc; ++i)
+			if (std::strcmp(argv[i], flag) == 0)
+				return true;
+		return false;
+	}
+}
+
 int main(int argc, char **argv)
 {
 	using namespace grmtest;
 
-	const bool record = argc > 1 && std::strcmp(argv[1], "--record") == 0;
+	const bool record = hasFlag(argc, argv, "--record");
+	// the golden references are local (not tracked by git): a fresh clone, such as the CI, has none to compare with
+	const bool skipGolden = hasFlag(argc, argv, "--skip-golden");
 
 	TestRunner runner;
-	runner.add(std::make_unique<GoldenRenderTest>(
-		GoldenStore(GRM_GOLDEN_DIR), record ? GoldenRenderTest::Mode::Record : GoldenRenderTest::Mode::Compare));
+	if (!skipGolden)
+		runner.add(std::make_unique<GoldenRenderTest>(
+			GoldenStore(GRM_GOLDEN_DIR), record ? GoldenRenderTest::Mode::Record : GoldenRenderTest::Mode::Compare));
 
 	if (!record)
 	{
