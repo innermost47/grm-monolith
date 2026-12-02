@@ -1,68 +1,57 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PresetManager.h"
-#include "core/FactoryPresetLibrary.h"
 #include "core/ParameterRegistry.h"
 
 namespace instrument
 {
 	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state) : apvts(state) {}
 
-	int PresetManager::factoryCount() const
+	int PresetManager::programCount() const
 	{
-		return static_cast<int>(FactoryPresetLibrary::presets().size());
+		return 1 + library.names().size();
 	}
 
-	juce::String PresetManager::factoryName(int index) const
+	juce::String PresetManager::programName(int index) const
 	{
-		return FactoryPresetLibrary::presets()[static_cast<size_t>(juce::jlimit(0, factoryCount() - 1, index))].name;
+		const auto names = library.names();
+		return juce::isPositiveAndBelow(index - 1, names.size()) ? names[index - 1] : juce::String(INIT_NAME);
 	}
 
-	juce::String PresetManager::factoryCategory(int index) const
+	void PresetManager::loadProgram(int index)
 	{
-		return FactoryPresetLibrary::presets()[static_cast<size_t>(juce::jlimit(0, factoryCount() - 1, index))].category;
+		const auto names = library.names();
+		if (juce::isPositiveAndBelow(index - 1, names.size()) && loadUser(names[index - 1]))
+			return;
+		applyDefaults();
+		current = 0;
 	}
 
-	void PresetManager::applyFactory(int index)
+	void PresetManager::applyDefaults()
 	{
-		current = juce::jlimit(0, factoryCount() - 1, index);
-		const auto settings = FactoryPresetLibrary::settingsOf(FactoryPresetLibrary::presets()[static_cast<size_t>(current)]);
 		for (const auto &def : ParameterRegistry::definitions())
 		{
 			if (auto *param = apvts.getParameter(def.id))
-				param->setValueNotifyingHost(param->convertTo0to1(settings.get(def.id, def.defaultValue)));
+				param->setValueNotifyingHost(param->convertTo0to1(def.defaultValue));
 		}
-	}
-
-	juce::File PresetManager::userDirectory()
-	{
-		return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("GRM Monolith").getChildFile("Presets");
-	}
-
-	juce::StringArray PresetManager::userPresetNames() const
-	{
-		juce::StringArray names;
-		for (const auto &file : userDirectory().findChildFiles(juce::File::findFiles, false, juce::String("*") + FILE_EXTENSION))
-			names.add(file.getFileNameWithoutExtension());
-		names.sort(true);
-		return names;
 	}
 
 	bool PresetManager::saveUser(const juce::String &name)
 	{
-		const auto clean = juce::File::createLegalFileName(name.trim());
-		if (clean.isEmpty() || !userDirectory().createDirectory())
-			return false;
 		const auto xml = apvts.copyState().createXml();
-		return xml != nullptr && xml->writeTo(userDirectory().getChildFile(clean + FILE_EXTENSION));
+		if (xml == nullptr || !library.write(name, *xml))
+			return false;
+		current = 1 + library.names().indexOf(juce::File::createLegalFileName(name.trim()));
+		return true;
 	}
 
 	bool PresetManager::loadUser(const juce::String &name)
 	{
-		const auto xml = juce::XmlDocument::parse(userDirectory().getChildFile(name + FILE_EXTENSION));
+		const auto xml = library.read(name);
 		if (xml == nullptr || !xml->hasTagName(apvts.state.getType()))
 			return false;
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
+		current = 1 + library.names().indexOf(name);
 		return true;
 	}
 }

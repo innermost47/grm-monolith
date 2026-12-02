@@ -39,10 +39,10 @@ public:
 	bool producesMidi() const override { return false; }
 	double getTailLengthSeconds() const override { return instrument::HOST_TAIL_SECONDS; }
 
-	int getNumPrograms() override { return presets.factoryCount(); }
-	int getCurrentProgram() override { return presets.currentFactory(); }
-	void setCurrentProgram(int index) override { presets.applyFactory(index); }
-	const juce::String getProgramName(int index) override { return presets.factoryName(index); }
+	int getNumPrograms() override { return presets.programCount(); }
+	int getCurrentProgram() override { return presets.currentProgram(); }
+	void setCurrentProgram(int index) override { presets.loadProgram(index); }
+	const juce::String getProgramName(int index) override { return presets.programName(index); }
 	void changeProgramName(int, const juce::String&) override {}
 
 	void getStateInformation(juce::MemoryBlock& destData) override;

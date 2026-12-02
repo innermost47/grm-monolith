@@ -5,7 +5,7 @@
 #include "../core/PresetManager.h"
 #include "../models/ui.hpp"
 
-// Preset selector: factory sounds grouped by category, the user's own presets, and Save.
+// Preset selector: Init and the user's own presets, and Save.
 class PresetBar : public juce::Component
 {
 public:
@@ -15,8 +15,6 @@ public:
 	void paint(juce::Graphics &g) override;
 
 private:
-	static constexpr int USER_ID_OFFSET = 1000;
-
 	void refresh();
 	void choose();
 	void askNameAndSave();

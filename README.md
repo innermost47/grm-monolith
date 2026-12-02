@@ -94,7 +94,7 @@ One LFO per module (sine, triangle, saw, square, chaos) on pitch, tension, size,
 
 ### Presets
 
-23 factory sounds built from real instruments (kick 22", toms, snare, timpani, shaker, marimba, vibraphone, glockenspiel, church bell, gong, grand piano, harp, violin, cello, flute, clarinet, didgeridoo, choirs, pads), each with its sources; they are also the host's program list. User presets are saved in the user's application data folder (`GRM Monolith/Presets`).
+No factory sounds: the instrument is yours to shape. **Init** sets every control to its default; **Save** keeps the whole instrument as a preset in the user's application data folder (`GRM Monolith/Presets`, one `.grmpreset` file each, easy to share). Init and the user's presets are also the host's program list.
 
 ### MIDI and sessions
 
@@ -178,8 +178,8 @@ build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # rec
 The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
 exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
 sample accuracy, session save and reload, the real-time path (no allocation, lock-free exchange), the output
-stage (never full scale), the membrane's deep bass, every factory preset, and golden renders of the whole
-engine. Golden renders are local (`tests/golden`, not versioned).
+stage (never full scale), the membrane's deep bass, the snare wires, user presets, the update check, and
+golden renders of the whole engine. Golden renders are local (`tests/golden`, not versioned).
 
 ---
 

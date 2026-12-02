@@ -19,34 +19,20 @@ PresetBar::PresetBar(instrument::PresetManager &manager) : presets(manager)
 void PresetBar::refresh()
 {
 	selector.clear(juce::dontSendNotification);
-	juce::String category;
-	for (int i = 0; i < presets.factoryCount(); ++i)
+	for (int i = 0; i < presets.programCount(); ++i)
 	{
-		if (presets.factoryCategory(i) != category)
-		{
-			category = presets.factoryCategory(i);
-			selector.addSectionHeading(category);
-		}
-		selector.addItem(presets.factoryName(i), i + 1);
+		if (i == 1)
+			selector.addSeparator();
+		selector.addItem(presets.programName(i), i + 1);
 	}
-
-	const auto userNames = presets.userPresetNames();
-	if (!userNames.isEmpty())
-	{
-		selector.addSectionHeading("User");
-		for (int i = 0; i < userNames.size(); ++i)
-			selector.addItem(userNames[i], USER_ID_OFFSET + i);
-	}
-	selector.setSelectedId(presets.currentFactory() + 1, juce::dontSendNotification);
+	selector.setSelectedId(presets.currentProgram() + 1, juce::dontSendNotification);
 }
 
 void PresetBar::choose()
 {
 	const int id = selector.getSelectedId();
-	if (id >= USER_ID_OFFSET)
-		presets.loadUser(selector.getText());
-	else if (id > 0)
-		presets.applyFactory(id - 1);
+	if (id > 0)
+		presets.loadProgram(id - 1);
 }
 
 void PresetBar::askNameAndSave()

@@ -2,32 +2,33 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "core/PresetLibrary.h"
 
 namespace instrument
 {
-	// Factory and user presets of the whole instrument (every parameter). Message thread only.
-	// User presets are XML files in the user's application data folder, "GRM Monolith/Presets".
+	// The instrument's presets as the host and the preset bar see them: program 0 is Init (every parameter at
+	// its default), then the user's presets (PresetLibrary). There are no factory sounds. Message thread only.
 	class PresetManager
 	{
 	public:
 		explicit PresetManager(juce::AudioProcessorValueTreeState &apvts);
 
-		int factoryCount() const;
-		juce::String factoryName(int index) const;
-		juce::String factoryCategory(int index) const;
-		void applyFactory(int index);
-		int currentFactory() const { return current; }
+		int programCount() const;
+		juce::String programName(int index) const;
+		void loadProgram(int index);
+		int currentProgram() const { return current; }
 
-		juce::StringArray userPresetNames() const;
+		juce::StringArray userPresetNames() const { return library.names(); }
 		bool saveUser(const juce::String &name);
 		bool loadUser(const juce::String &name);
 
-		static juce::File userDirectory();
+		static constexpr const char *INIT_NAME = "Init";
 
 	private:
-		static constexpr const char *FILE_EXTENSION = ".grmpreset";
+		void applyDefaults();
 
 		juce::AudioProcessorValueTreeState &apvts;
+		PresetLibrary library;
 		int current = 0;
 	};
 }

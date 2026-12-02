@@ -19,7 +19,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/MembraneBassTest.cpp
     cases/OutputStageTest.cpp
     cases/PanLfoTest.cpp
-    cases/PresetTest.cpp
+    cases/PresetLibraryTest.cpp
     cases/RealtimeAllocationTest.cpp
     cases/RoomColorationTest.cpp
     cases/RoomStereoBalanceTest.cpp

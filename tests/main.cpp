@@ -12,7 +12,7 @@
 #include "cases/MembraneBassTest.h"
 #include "cases/OutputStageTest.h"
 #include "cases/PanLfoTest.h"
-#include "cases/PresetTest.h"
+#include "cases/PresetLibraryTest.h"
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
 #include "cases/RoomStereoBalanceTest.h"
@@ -52,7 +52,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());
 		runner.add(std::make_unique<VoiceAllocationTest>());
-		runner.add(std::make_unique<PresetTest>());
+		runner.add(std::make_unique<PresetLibraryTest>());
 		runner.add(std::make_unique<ChoiceIconTest>());
 		runner.add(std::make_unique<ReleaseVersionTest>());
 		runner.add(std::make_unique<SnareWiresTest>());

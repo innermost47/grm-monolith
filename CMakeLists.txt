@@ -51,7 +51,7 @@ juce_add_binary_data(GrmMonolithBinaryData
 set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareWires.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FactoryPresetLibrary.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InternalClock.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
