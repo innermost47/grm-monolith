@@ -4,8 +4,8 @@ VST3 and Standalone physical modelling synthesizer built on [cppgrm](https://git
 
 Four vibrating bodies, each struck, plucked, bowed, blown or sung, ring together in a room. Every body is
 made of a real material and obeys its own laws; a GRM network solves its fundamental, its impedance and how
-much energy it shares with the others. No samples: drums, mallets, bells, piano, harp, violin, flute,
-clarinet, didgeridoo, choirs and pads all come out of the same physics.
+much energy it shares with the others. No samples, no factory sounds: drums, snares, mallets, bells, strings,
+winds, voices and deep pads are yours to build from the same physics.
 
 Free software under the AGPL-3.0.
 
