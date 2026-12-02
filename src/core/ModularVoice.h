@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/LfoGenerator.h"
 #include "core/ResonatorBank.h"
+#include "core/SympatheticCoupling.h"
 #include "core/exciters/StrikePulse.h"
 #include "models/Model.hpp"
 #include "models/StereoOutput.hpp"
@@ -36,7 +37,7 @@ namespace instrument
 		void updateModulation(const Model &model);
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
 		void restoreBody(int moduleIdx, const Model &model);
-		double tickBody(int moduleIdx, double force);
+		double tickBody(int moduleIdx, double exciterForce, double couplingForce);
 
 		bool active = false;
 		bool held = true;
@@ -48,6 +49,7 @@ namespace instrument
 		int controlCountdown = 0;
 
 		ResonatorBank bodies[NUM_MODULES];
+		SympatheticCoupling sympathy;
 		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		StrikePulse strikes[NUM_MODULES];

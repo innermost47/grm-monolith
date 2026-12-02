@@ -64,6 +64,7 @@ namespace instrument
 
 		const double dt = 1.0 / sr;
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
+		lowestFrequency = lowest;
 
 		int newCount = 0;
 		for (const auto &r : sorted)
@@ -93,7 +94,23 @@ namespace instrument
 		count = newCount;
 	}
 
-	double ResonatorBank::tick(double inputForce, double dt)
+	double ResonatorBank::couplingDisplacement() const
+	{
+		double y = 0.0;
+		for (int k = 0; k < count; ++k)
+			y += at_p_cur[k] * q[k];
+		return y;
+	}
+
+	double ResonatorBank::fundamentalStiffness() const
+	{
+		if (count == 0)
+			return 0.0;
+		const double w = 2.0 * PI * lowestFrequency;
+		return mass * w * w;
+	}
+
+	double ResonatorBank::tick(double exciterForce, double couplingForce, double dt)
 	{
 		if (count == 0)
 			return 0.0;
@@ -102,7 +119,7 @@ namespace instrument
 		for (int k = 0; k < count; ++k)
 		{
 			double free = a1[k] * q[k] - a2[k] * q1[k];
-			double q_next = free + b[k] * at_e[k] * inputForce;
+			double q_next = free + b[k] * (at_e[k] * exciterForce + at_p_cur[k] * couplingForce);
 			double v_k = (q_next - q[k]) / dt;
 			q1[k] = q[k];
 			q[k] = q_next;

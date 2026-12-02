@@ -89,6 +89,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ContactModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/StrikePulse.cpp

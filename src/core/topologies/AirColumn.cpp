@@ -24,7 +24,7 @@ namespace instrument
 
 	double AirColumn::impedance(double radius)
 	{
-		return AIR_DENSITY * SPEED_OF_SOUND / (PI * radius * radius);
+		return AIR_DENSITY * SPEED_OF_SOUND * PI * radius * radius;
 	}
 
 	double AirColumn::mass(double radius, double length)

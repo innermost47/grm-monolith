@@ -32,6 +32,11 @@ namespace instrument
 			return std::log10(1.0 + relative);
 		}
 
+		std::string transmissionNode(int a, int b)
+		{
+			return "transmission_" + std::to_string(a) + "_" + std::to_string(b);
+		}
+
 		// Network-wide indices of one body's primitive nodes (grm::Values holds every node by global index).
 		struct PrimitiveNodes
 		{
@@ -144,7 +149,37 @@ namespace instrument
 		if (!any)
 			return;
 
+		// Impedance transmission of every pair of active bodies: tau = 4 Za Zb / (Za + Zb)^2
+		// (fraction of the power a wave carries across a junction of impedances Za and Zb; Cremer & Heckl §5).
+		bool paired[NUM_MODULES][NUM_MODULES] = {};
+		for (int a = 0; a < NUM_MODULES; ++a)
+		{
+			for (int b = a + 1; b < NUM_MODULES; ++b)
+			{
+				if (TopologyRegistry::forGeometry(outModel.modules[a].geom) == nullptr || TopologyRegistry::forGeometry(outModel.modules[b].geom) == nullptr)
+					continue;
+				paired[a][b] = true;
+				const std::string za = "impedance_" + std::to_string(a), zb = "impedance_" + std::to_string(b);
+				const std::string tau = transmissionNode(a, b);
+				net.add_node(tau, 0.5);
+				const int nodeA = net.index(za), nodeB = net.index(zb), nodeTau = net.index(tau);
+				net.add_fn(tau + "_law", {tau, za, zb}, [nodeA, nodeB, nodeTau](const grm::Values &v)
+						   {
+							   const double sum = v[nodeA] + v[nodeB];
+							   return std::log10(std::max(v[nodeTau], 1e-30)) - std::log10(std::max(4.0 * v[nodeA] * v[nodeB] / (sum * sum), 1e-30)); },
+						   LAW_SIGMA);
+			}
+		}
+
 		const auto result = net.solve(measurements);
+		for (int a = 0; a < NUM_MODULES; ++a)
+		{
+			for (int b = a + 1; b < NUM_MODULES; ++b)
+			{
+				const double value = paired[a][b] ? result[transmissionNode(a, b)] : 0.0;
+				outModel.coupling.transmission[a][b] = outModel.coupling.transmission[b][a] = value;
+			}
+		}
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			auto &m = outModel.modules[i];
@@ -206,11 +241,11 @@ namespace instrument
 				return false;
 		}
 
-		for (const auto &row : model.coupling.strength)
+		for (int a = 0; a < NUM_MODULES; ++a)
 		{
-			for (double c : row)
+			for (int b = 0; b < NUM_MODULES; ++b)
 			{
-				if (!std::isfinite(c))
+				if (!finite({model.coupling.strength[a][b], model.coupling.transmission[a][b]}))
 					return false;
 			}
 		}

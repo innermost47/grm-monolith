@@ -98,6 +98,7 @@ namespace instrument
 		moduleF0[moduleIdx] = f0;
 		bodies[moduleIdx].setup(m.modules[moduleIdx], f0, sr, true);
 		bodyModulated[moduleIdx] = false;
+		controlCountdown = 0;
 
 		activeExciterType[moduleIdx] = exciterType;
 		const auto &mod = m.modules[moduleIdx];
@@ -180,6 +181,9 @@ namespace instrument
 
 			applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed));
 		}
+
+		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
+		sympathy.configure(m.coupling, bodies);
 	}
 
 	void ModularVoice::applyLfoModulation(int i, const Model &m, double lfoVal)
@@ -232,9 +236,9 @@ namespace instrument
 		bodyModulated[i] = true;
 	}
 
-	double ModularVoice::tickBody(int i, double force)
+	double ModularVoice::tickBody(int i, double exciterForce, double couplingForce)
 	{
-		return bodies[i].tick(force, dt) * (held ? 1.0 : RELEASED_OUTPUT_GAIN);
+		return bodies[i].tick(exciterForce, couplingForce, dt) * (held ? 1.0 : RELEASED_OUTPUT_GAIN);
 	}
 
 	StereoOutput ModularVoice::tick(const Model &m)
@@ -262,19 +266,12 @@ namespace instrument
 			f_mod[i] += lfoForce[i];
 		}
 
-		double v[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		double coupling[NUM_MODULES];
+		sympathy.computeForces(bodies, coupling);
 
-		v[0] = tickBody(0, f_mod[0]);
-
-		const auto &c = m.coupling.strength;
-		f_mod[1] += v[0] * c[0][1] * COUPLING_GAIN;
-		v[1] = tickBody(1, f_mod[1]);
-
-		f_mod[2] += v[1] * c[1][2] * COUPLING_GAIN + v[0] * c[0][2] * COUPLING_GAIN;
-		v[2] = tickBody(2, f_mod[2]);
-
-		f_mod[3] += v[2] * c[2][3] * COUPLING_GAIN;
-		v[3] = tickBody(3, f_mod[3]);
+		double v[NUM_MODULES];
+		for (int i = 0; i < NUM_MODULES; ++i)
+			v[i] = tickBody(i, f_mod[i], coupling[i]);
 
 		StereoOutput out{0.0, 0.0};
 		for (int i = 0; i < NUM_MODULES; ++i)

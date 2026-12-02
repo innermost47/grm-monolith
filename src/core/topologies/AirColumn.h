@@ -15,7 +15,8 @@ namespace instrument
 		// alpha = 2.95e-5 sqrt(f) / a per metre (Fletcher & Rossing, §8.2), times the speed of sound.
 		static double wallDecay(double frequency, double radius);
 
-		// Characteristic acoustic impedance rho c / S of a bore of radius a.
+		// Characteristic impedance of a bore of radius a, as a mechanical impedance rho c S (N.s/m),
+		// so it compares with the impedances of solid bodies.
 		static double impedance(double radius);
 
 		// Mass of the air in a bore of radius a and length L.

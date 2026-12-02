@@ -11,6 +11,7 @@
 #include "cases/RoomStereoBalanceTest.h"
 #include "cases/SessionStateTest.h"
 #include "cases/StepSchedulerTest.h"
+#include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
 #include "cases/SolverRobustnessTest.h"
 #include "cases/SolverThreadTest.h"
@@ -39,6 +40,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<SessionStateTest>());
 		runner.add(std::make_unique<MembraneBassTest>());
 		runner.add(std::make_unique<TopologyTest>());
+		runner.add(std::make_unique<SympathyTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

@@ -111,7 +111,9 @@ namespace instrument
 	constexpr double LFO_PAN_DEPTH = 0.8;
 
 	// ---- Voice ---------------------------------------------------------------------
-	constexpr double COUPLING_GAIN = 3.0;
+	// Bridge spring stiffness at full sympathy and perfect impedance match, as a fraction of the softer body's
+	// fundamental stiffness: well below 1 so the explicitly coupled bodies stay stable.
+	constexpr double SYMPATHY_STIFFNESS_RATIO = 0.05;
 	constexpr double RELEASED_OUTPUT_GAIN = 0.85;
 	constexpr double MAX_VOICE_AGE_SECONDS = 30.0;
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;

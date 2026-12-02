@@ -15,10 +15,17 @@ namespace instrument
 
 		// noteF0: frequency of the played note (Hz). The body sounds it when keytracked, its own pitch otherwise.
 		void setup(const BodyModuleParams &params, double noteF0, double sampleRate, bool keepState = false);
-		double tick(double inputForce, double dt);
+		// exciterForce acts at the excitation point; couplingForce at the coupling (listening) point.
+		double tick(double exciterForce, double couplingForce, double dt);
 
 		int getModeCount() const { return count; }
 		double getFundamentalVelocity(double dt) const;
+
+		// Displacement of the coupling point (m), where sympathetic springs attach.
+		double couplingDisplacement() const;
+
+		// Stiffness M (2 pi f1)^2 of the lowest mode (N/m), 0 when silent.
+		double fundamentalStiffness() const;
 
 	private:
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
@@ -30,5 +37,6 @@ namespace instrument
 		double at_p_cur[MODES_PER_MODULE];
 		double mass = 1.0;
 		double outputGain = 1.0;
+		double lowestFrequency = 0.0;
 	};
 }
