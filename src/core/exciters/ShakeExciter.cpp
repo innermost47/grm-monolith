@@ -46,25 +46,27 @@ namespace instrument
 		if (uniform(rng) < collisionProbability * std::min(1.0, energy))
 		{
 			const double impulse = impulseScale * std::sqrt(energy) * uniform(rng);
-			// Exponential contact of time constant tau carries impulse J with initial force J / tau.
-			contactForce += impulse / SHAKE_COLLISION_SECONDS;
+			// The contact rises and falls smoothly (t e^(-t/tau) / tau^2 carries the impulse J): a grain does not
+			// jump to its full force, so a collision is not a step of white noise.
+			contactRise += impulse / SHAKE_COLLISION_SECONDS;
 		}
 
+		contactRise *= contactDecay;
+		contactForce = contactDecay * contactForce + (1.0 - contactDecay) * contactRise;
 		const double force = contactForce;
-		contactForce *= contactDecay;
 		energy *= energyDecay;
 		return force;
 	}
 
 	bool ShakeExciter::isActive() const
 	{
-		return held || energy > SILENT_ENERGY || std::abs(contactForce) > SILENT_FORCE;
+		return held || energy > SILENT_ENERGY || std::abs(contactForce) + std::abs(contactRise) > SILENT_FORCE;
 	}
 
 	void ShakeExciter::stop()
 	{
 		energy = 0.0;
-		contactForce = 0.0;
+		contactForce = contactRise = 0.0;
 		held = false;
 	}
 }

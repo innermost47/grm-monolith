@@ -24,6 +24,7 @@ namespace instrument
 		double energyDecay = 0.0;
 		double collisionProbability = 0.0;
 		double impulseScale = 0.0;
+		double contactRise = 0.0; // with contactForce, two cascaded decays: a smooth contact t e^(-t/tau) / tau^2
 		double contactForce = 0.0;
 		double contactDecay = 0.0;
 		double sampleRate = 48000.0;

@@ -167,7 +167,9 @@ namespace instrument
 	constexpr int SHAKE_GRAINS_MIN = 4;
 	constexpr int SHAKE_GRAINS_MAX = 64;
 	constexpr double SHAKE_RESHAKE_HZ = 6.0;
-	constexpr double SHAKE_COLLISION_SECONDS = 0.0002;
+	// A small grain's Hertzian contact lasts some tens of microseconds to a tenth of a millisecond (contact time
+	// grows with size and softness, Johnson, Contact Mechanics, 1985).
+	constexpr double SHAKE_COLLISION_SECONDS = 0.0001;
 
 	// ---- Snare wires (strands held by the strainer against the snare-side head) ------------------
 	// A standard set for a 14 in drum has 20 coiled steel strands. Each strand is a mass on the strainer's spring,

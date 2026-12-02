@@ -63,7 +63,7 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
 * **Reed / Lips**: a pressure-controlled valve (Kergomard): clarinet, brass, didgeridoo.
 * **Voice**: a small choir of Rosenberg glottal pulses with vibrato, jitter and breath.
-* **Shake**: stochastic grain collisions, PhISEM (Cook 1997).
+* **Shake**: stochastic grain collisions, PhISEM (Cook 1997), each grain a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
 
 Every exciter also drives the body's modes above its bank of resonators, through the body's mean admittance (modal truncation residual, Cremer & Heckl): the click of a hard beater on a kick, the edge of a pluck. Self-sustained exciters adapt to the body they play (level and loop gain from the body's mass, damping and drive point), and all exciters are sample-rate independent.
 

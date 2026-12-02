@@ -10,6 +10,7 @@
 #include "cases/LevelCalibrationTest.h"
 #include "cases/MultiOutputTest.h"
 #include "cases/KickImpactTest.h"
+#include "cases/ShakerTest.h"
 #include "cases/ExciterTest.h"
 #include "cases/GoldenRenderTest.h"
 #include "cases/MembraneBassTest.h"
@@ -63,6 +64,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<LevelCalibrationTest>());
 		runner.add(std::make_unique<MultiOutputTest>());
 		runner.add(std::make_unique<KickImpactTest>());
+		runner.add(std::make_unique<ShakerTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;
