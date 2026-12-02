@@ -12,7 +12,8 @@ namespace instrument
 	constexpr int NUM_MODULES = 4;
 	constexpr int MODES_PER_MODULE = 32;
 	constexpr int MAX_RAW_MODES = 64;
-	constexpr int MAX_VOICES = 8;
+	constexpr int MAX_VOICES = 8;	   // polyphony
+	constexpr int VOICE_POOL_SIZE = 10; // spare voices let a stolen voice fade out instead of clicking
 
 	// ---- Sequencer -----------------------------------------------------------------
 	constexpr int SEQ_STEPS = 16;
@@ -66,7 +67,8 @@ namespace instrument
 	constexpr double MODE_BASE_DAMPING = 1.0; // 1/s, supports and air
 	constexpr double MIN_DAMPED_OMEGA_SQUARED = 1e-6;
 	constexpr double PICKUP_SMOOTHING = 0.005;
-	constexpr double RESONATOR_OUTPUT_LIMIT = 8.0;
+	// Numerical safety net only (never reached by sound): the tone is shaped by the output stage.
+	constexpr double RESONATOR_SAFETY_LIMIT = 1.0e3;
 	constexpr double CENTS_PER_OCTAVE = 1200.0;
 	// Output level compensation: a body's velocity is scaled by its modal mass over a reference, so every body
 	// answers a given impulse at the same level whatever its size or material (the role of the 0.1 auto-gain).
@@ -180,16 +182,23 @@ namespace instrument
 	// Bridge spring stiffness at full sympathy and perfect impedance match, as a fraction of the softer body's
 	// fundamental stiffness: well below 1 so the explicitly coupled bodies stay stable.
 	constexpr double SYMPATHY_STIFFNESS_RATIO = 0.05;
-	constexpr double RELEASED_OUTPUT_GAIN = 0.85;
-	constexpr double MAX_VOICE_AGE_SECONDS = 30.0;
+	// Damper on release at Damper = 1: about -60 dB in 0.14 s, a piano damper felt (Fletcher & Rossing §12.6).
+	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s
+	constexpr double VOICE_STEAL_FADE_SECONDS = 0.003;
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
+	constexpr double TAIL_SECONDS = 10.0; // reported to the host: room and long-ringing bodies
 	constexpr double SILENCE_THRESHOLD = 1e-5;
 
 	// ---- Master stage --------------------------------------------------------------
-	constexpr double LIMITER_ATTACK_SECONDS = 0.0005;
-	constexpr double LIMITER_RELEASE_SECONDS = 0.100;
-	constexpr double LIMITER_THRESHOLD = 0.95;
-	constexpr double SOFT_CLIP_DRIVE = 1.2;
+	constexpr double OUTPUT_COMPRESSOR_THRESHOLD = 0.7; // -3 dBFS
+	constexpr double OUTPUT_COMPRESSOR_RATIO = 2.0;
+	constexpr double OUTPUT_COMPRESSOR_ATTACK_SECONDS = 0.005;
+	constexpr double OUTPUT_COMPRESSOR_RELEASE_SECONDS = 0.150;
+	constexpr double OUTPUT_TUBE_DRIVE = 0.6;  // curvature of the saturation
+	constexpr double OUTPUT_TUBE_BIAS = 0.25;  // operating point offset: asymmetry, even harmonics
+	constexpr double OUTPUT_DC_CUTOFF_HZ = 5.0;
+	constexpr double OUTPUT_CEILING_KNEE = 0.7; // transparent below
+	constexpr double OUTPUT_CEILING = 0.98;	   // the output approaches it, never reaches it
 
 	// ---- Room ----------------------------------------------------------------------
 	constexpr int ROOM_LINES = 4;

@@ -20,13 +20,15 @@ namespace instrument
 		double tick(double exciterForce, double couplingForce, double dt);
 
 		int getModeCount() const { return count; }
-		double getFundamentalVelocity(double dt) const;
 
 		// Displacement of the coupling point (m), where sympathetic springs attach.
 		double couplingDisplacement() const;
 
 		// The excitation point for the coming sample, felt by self-sustained exciters.
 		DrivePoint drivePoint(double dt) const;
+
+		// Extra decay (1/s) on every mode, e.g. a damper touching the body when the note is released.
+		void setExtraDamping(double decayPerSecond, double dt);
 
 		double getMass() const { return mass; }
 		// Decay rate (1/s) of the lowest mode.
@@ -37,6 +39,7 @@ namespace instrument
 
 	private:
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
+		double freeDisplacement(int k) const;
 
 		int count = 0;
 		double a1[MODES_PER_MODULE], a2[MODES_PER_MODULE], b[MODES_PER_MODULE];
@@ -47,5 +50,6 @@ namespace instrument
 		double outputGain = 1.0;
 		double lowestFrequency = 0.0;
 		double lowestDamping = 1.0;
+		double damperRadius = 1.0; // exp(-extra decay * dt)
 	};
 }

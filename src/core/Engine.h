@@ -5,6 +5,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/ModularVoice.h"
+#include "core/OutputStage.h"
 #include "core/RoomDSP.h"
 #include "models/Model.hpp"
 
@@ -36,11 +37,14 @@ namespace instrument
 		float getMasterPeakR() const { return masterPeakR.load(); }
 
 	private:
+		void mixVoice(ModularVoice &voice, double &left, double &right);
+
 		double sampleRate = 48000.0;
 		Model model;
-		ModularVoice voices[MAX_VOICES];
+		ModularVoice voices[VOICE_POOL_SIZE];
+		ModularVoice sequencerVoice;
 		RoomDSP room;
-		double smoothGain = 1.0;
+		OutputStage output;
 
 		float blockModulePeakL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		float blockModulePeakR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};

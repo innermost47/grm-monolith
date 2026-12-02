@@ -12,6 +12,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/ExciterTest.cpp
     cases/GoldenRenderTest.cpp
     cases/MembraneBassTest.cpp
+    cases/OutputStageTest.cpp
     cases/PanLfoTest.cpp
     cases/RealtimeAllocationTest.cpp
     cases/RoomColorationTest.cpp
@@ -20,6 +21,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/StepSchedulerTest.cpp
     cases/SympathyTest.cpp
     cases/TopologyTest.cpp
+    cases/VoiceAllocationTest.cpp
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp
     cases/TripleBufferStressTest.cpp

@@ -6,6 +6,7 @@
 #include "cases/ExciterTest.h"
 #include "cases/GoldenRenderTest.h"
 #include "cases/MembraneBassTest.h"
+#include "cases/OutputStageTest.h"
 #include "cases/PanLfoTest.h"
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
@@ -14,6 +15,7 @@
 #include "cases/StepSchedulerTest.h"
 #include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
+#include "cases/VoiceAllocationTest.h"
 #include "cases/SolverRobustnessTest.h"
 #include "cases/SolverThreadTest.h"
 #include "cases/TripleBufferStressTest.h"
@@ -43,6 +45,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<TopologyTest>());
 		runner.add(std::make_unique<SympathyTest>());
 		runner.add(std::make_unique<ExciterTest>());
+		runner.add(std::make_unique<OutputStageTest>());
+		runner.add(std::make_unique<VoiceAllocationTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

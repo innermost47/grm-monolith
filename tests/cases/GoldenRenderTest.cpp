@@ -54,7 +54,10 @@ namespace grmtest
 			peak = std::max(peak, std::abs(rendered[i]));
 		}
 
-		const bool passed = maxDiff <= GOLDEN_TOLERANCE;
+		const bool clipped = peak >= 1.0f;
+		if (clipped)
+			std::printf("[FAIL]   %-28s reaches full scale (peak %.4f)\n", scenario.name.c_str(), peak);
+		const bool passed = maxDiff <= GOLDEN_TOLERANCE && !clipped;
 		std::printf("[%s]   %-28s max diff %.3e  peak %.4f\n", passed ? "PASS" : "FAIL", scenario.name.c_str(), maxDiff, peak);
 		return passed;
 	}

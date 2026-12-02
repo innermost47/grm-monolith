@@ -110,8 +110,7 @@ namespace instrument
 		DrivePoint point;
 		for (int k = 0; k < count; ++k)
 		{
-			const double free = a1[k] * q[k] - a2[k] * q1[k];
-			point.freeVelocity += at_e[k] * (free - q[k]);
+			point.freeVelocity += at_e[k] * (freeDisplacement(k) - q[k]);
 			point.admittance += at_e[k] * at_e[k] * b[k];
 		}
 		point.freeVelocity /= dt;
@@ -135,8 +134,7 @@ namespace instrument
 		double v_p = 0.0;
 		for (int k = 0; k < count; ++k)
 		{
-			double free = a1[k] * q[k] - a2[k] * q1[k];
-			double q_next = free + b[k] * (at_e[k] * exciterForce + at_p_cur[k] * couplingForce);
+			double q_next = freeDisplacement(k) + b[k] * (at_e[k] * exciterForce + at_p_cur[k] * couplingForce);
 			double v_k = (q_next - q[k]) / dt;
 			q1[k] = q[k];
 			q[k] = q_next;
@@ -145,11 +143,17 @@ namespace instrument
 			v_p += at_p_cur[k] * v_k;
 		}
 
-		return std::clamp(v_p * outputGain, -RESONATOR_OUTPUT_LIMIT, RESONATOR_OUTPUT_LIMIT);
+		return std::clamp(v_p * outputGain, -RESONATOR_SAFETY_LIMIT, RESONATOR_SAFETY_LIMIT);
 	}
 
-	double ResonatorBank::getFundamentalVelocity(double dt) const
+	// Next displacement of mode k without new force: a damped radius r becomes r * damperRadius.
+	double ResonatorBank::freeDisplacement(int k) const
 	{
-		return (count > 0) ? ((q[0] - q1[0]) / dt) : 0.0;
+		return damperRadius * (a1[k] * q[k] - damperRadius * a2[k] * q1[k]);
+	}
+
+	void ResonatorBank::setExtraDamping(double decayPerSecond, double dt)
+	{
+		damperRadius = std::exp(-decayPerSecond * dt);
 	}
 }

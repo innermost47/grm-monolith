@@ -75,7 +75,7 @@ namespace instrument
 			p.push_back(ParamDef::Choice(prefix + "exciter", "Exciter", EXCITER_NAMES, ExciterStrike));
 			p.push_back(ParamDef::LogFloat(prefix + "force", "Force", toFloat(PARAM_FORCE_MIN), toFloat(PARAM_FORCE_MAX), 3.0f, ""));
 			p.push_back(ParamDef::Float(prefix + "hardness", "Hardness", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.5f, ""));
-			p.push_back(ParamDef::Float(prefix + "release", "Damper", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.5f, ""));
+			p.push_back(ParamDef::Float(prefix + "release", "Damper", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.25f, ""));
 
 			// Mix
 			p.push_back(ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, d.outMix, ""));

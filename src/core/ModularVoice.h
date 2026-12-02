@@ -21,6 +21,11 @@ namespace instrument
 
 		// Plays `note` on every module (each with its own exciter).
 		void start(const Model &model, int note, double velocity, double sampleRate);
+		// Sets up silent bodies, ready for triggerModule (the sequencer's voice).
+		void arm(const Model &model, double sampleRate);
+		// Fades the voice out within VOICE_STEAL_FADE_SECONDS (stolen by a new note).
+		void fadeOut(double sampleRate);
+		bool isFading() const { return fadeStep > 0.0; }
 		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
 		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate);
 		void releaseModule(int moduleIdx);
@@ -40,10 +45,14 @@ namespace instrument
 		void updateModulation(const Model &model);
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
 		void restoreBody(int moduleIdx, const Model &model);
+		void holdModule(int moduleIdx, bool held, const Model &model);
 		bool anyExciterActive() const;
+		bool anyModuleHeld() const;
 
 		bool active = false;
-		bool held = true;
+		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
+		double fadeGain = 1.0;
+		double fadeStep = 0.0;
 		int note = -1;
 		double age = 0.0;
 		double sampleRate = 48000.0;
@@ -57,6 +66,7 @@ namespace instrument
 		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
+		double moduleDamper[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
 		double forceScale[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		double hardnessOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};

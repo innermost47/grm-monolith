@@ -10,7 +10,7 @@ namespace instrument
 	{
 		sampleRate = sr;
 		room.prepare(sr);
-		smoothGain = 1.0;
+		output.prepare(sr);
 	}
 
 	bool Engine::updateModel(const Model &m)
@@ -26,60 +26,61 @@ namespace instrument
 			if (v.isActive())
 				v.updateLiveParams(m, sampleRate);
 		}
+		if (sequencerVoice.isActive())
+			sequencerVoice.updateLiveParams(m, sampleRate);
 		return true;
 	}
 
+	// The sequencer has its own voice: it never steals a played note, and each track only excites its module
+	// while the four bodies keep ringing and singing together.
 	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity)
 	{
-		int targetVoice = -1;
-		for (int i = 0; i < MAX_VOICES; ++i)
-		{
-			if (voices[i].isActive())
-			{
-				targetVoice = i;
-				break;
-			}
-		}
-
-		if (targetVoice == -1)
-		{
-			targetVoice = 0;
-			voices[0].start(model, noteNum, static_cast<double>(velocity), sampleRate);
-		}
-
-		voices[targetVoice].triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate);
+		if (!sequencerVoice.isActive())
+			sequencerVoice.arm(model, sampleRate);
+		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate);
 	}
 
 	void Engine::releaseSequencerModule(int moduleIdx)
 	{
-		for (auto &v : voices)
-		{
-			if (v.isActive())
-				v.releaseModule(moduleIdx);
-		}
+		if (sequencerVoice.isActive())
+			sequencerVoice.releaseModule(moduleIdx);
 	}
 
+	// Polyphony is MAX_VOICES; the pool holds a few more so a stolen voice can fade out instead of clicking.
 	void Engine::noteOn(int note, float velocity)
 	{
-		int chosen = 0;
-		for (int i = 0; i < MAX_VOICES; ++i)
+		int sounding = 0;
+		int oldest = -1;
+		int freeVoice = -1;
+		for (int i = 0; i < VOICE_POOL_SIZE; ++i)
 		{
-			if (!voices[i].isActive())
+			const auto &v = voices[i];
+			if (!v.isActive())
 			{
-				chosen = i;
-				break;
+				if (freeVoice < 0)
+					freeVoice = i;
+				continue;
 			}
-			if (voices[i].getAge() > voices[chosen].getAge())
-				chosen = i;
+			if (v.isFading())
+				continue;
+			++sounding;
+			if (oldest < 0 || v.getAge() > voices[oldest].getAge())
+				oldest = i;
 		}
-		voices[chosen].start(model, note, (double)velocity, sampleRate);
+
+		if (sounding >= MAX_VOICES && oldest >= 0)
+			voices[oldest].fadeOut(sampleRate);
+		if (freeVoice < 0)
+			freeVoice = oldest >= 0 ? oldest : 0;
+
+		voices[freeVoice].start(model, note, static_cast<double>(velocity), sampleRate);
 	}
 
 	void Engine::noteOff(int note)
 	{
 		for (auto &v : voices)
 		{
-			if (v.isActive() && v.getNote() == note)
+			if (v.isActive() && !v.isFading() && v.getNote() == note)
 				v.release();
 		}
 	}
@@ -109,67 +110,46 @@ namespace instrument
 		masterPeakR.store(blockPeakR);
 	}
 
+	void Engine::mixVoice(ModularVoice &v, double &left, double &right)
+	{
+		if (!v.isActive())
+			return;
+
+		const auto out = v.tick(model);
+		left += out.left;
+		right += out.right;
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(v.getModuleOutputLeft(m))));
+			blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(v.getModuleOutputRight(m))));
+		}
+	}
+
 	void Engine::renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples)
 	{
 		auto *left = buffer.getWritePointer(0, startSample);
 		auto *right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
-		const int frames = numSamples;
+		const double masterGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
 
-		double masterGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
-
-		const double attack = 1.0 - std::exp(-1.0 / (LIMITER_ATTACK_SECONDS * sampleRate));
-		const double release = 1.0 - std::exp(-1.0 / (LIMITER_RELEASE_SECONDS * sampleRate));
-		const double softClipNorm = std::tanh(SOFT_CLIP_DRIVE);
-
-		float *maxModL = blockModulePeakL;
-		float *maxModR = blockModulePeakR;
-		float &maxL = blockPeakL;
-		float &maxR = blockPeakR;
-
-		for (int i = 0; i < frames; ++i)
+		for (int i = 0; i < numSamples; ++i)
 		{
-			double s_left = 0.0;
-			double s_right = 0.0;
+			double dryL = 0.0, dryR = 0.0;
 			for (auto &v : voices)
-			{
-				if (!v.isActive())
-					continue;
-
-				auto out = v.tick(model);
-				s_left += out.left;
-				s_right += out.right;
-
-				for (int m = 0; m < NUM_MODULES; ++m)
-				{
-					maxModL[m] = std::max(maxModL[m], static_cast<float>(std::abs(v.getModuleOutputLeft(m))));
-					maxModR[m] = std::max(maxModR[m], static_cast<float>(std::abs(v.getModuleOutputRight(m))));
-				}
-			}
+				mixVoice(v, dryL, dryR);
+			mixVoice(sequencerVoice, dryL, dryR);
 
 			double l, r;
-			room.process(s_left, s_right, l, r);
+			room.process(dryL, dryR, l, r);
 
-			l *= masterGain;
-			r *= masterGain;
+			double outL, outR;
+			output.process(l * masterGain, r * masterGain, outL, outR);
 
-			double currentPeak = std::max(std::fabs(l), std::fabs(r));
-			double targetGain = (currentPeak > LIMITER_THRESHOLD) ? (LIMITER_THRESHOLD / currentPeak) : 1.0;
-
-			double coeff = (targetGain < smoothGain) ? attack : release;
-			smoothGain += coeff * (targetGain - smoothGain);
-
-			double outL = l * smoothGain;
-			double outR = r * smoothGain;
-
-			float finalL = (float)(std::tanh(outL * SOFT_CLIP_DRIVE) / softClipNorm);
-			float finalR = right ? (float)(std::tanh(outR * SOFT_CLIP_DRIVE) / softClipNorm) : finalL;
-
-			left[i] = finalL;
+			left[i] = static_cast<float>(outL);
 			if (right)
-				right[i] = finalR;
+				right[i] = static_cast<float>(outR);
 
-			maxL = std::max(maxL, std::abs(finalL));
-			maxR = std::max(maxR, std::abs(finalR));
+			blockPeakL = std::max(blockPeakL, std::abs(left[i]));
+			blockPeakR = std::max(blockPeakR, std::abs(right ? right[i] : left[i]));
 		}
 	}
 }

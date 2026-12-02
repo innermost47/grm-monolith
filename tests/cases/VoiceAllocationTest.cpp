@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/VoiceAllocationTest.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "core/CoreConstants.hpp"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
+#include "models/RenderScenario.hpp"
+#include "support/OfflineRenderer.h"
+
+namespace grmtest
+{
+	namespace
+	{
+		using Overrides = std::vector<std::pair<std::string, float>>;
+
+		RenderScenario scenario(double seconds, Overrides overrides, std::vector<ScenarioEvent> events)
+		{
+			RenderScenario s;
+			s.durationSeconds = seconds;
+			s.parameterOverrides = std::move(overrides);
+			s.events = std::move(events);
+			return s;
+		}
+
+		// Left channel between two times.
+		std::vector<double> window(const std::vector<float> &x, double sampleRate, double from, double to)
+		{
+			std::vector<double> out;
+			for (size_t f = static_cast<size_t>(from * sampleRate); f < static_cast<size_t>(to * sampleRate) && 2 * f < x.size(); ++f)
+				out.push_back(x[2 * f]);
+			return out;
+		}
+
+		double rmsDb(const std::vector<double> &x)
+		{
+			double e = 0.0;
+			for (double v : x)
+				e += v * v;
+			return 10.0 * std::log10(e / std::max<size_t>(1, x.size()) + 1e-30);
+		}
+
+		double maxStep(const std::vector<double> &x)
+		{
+			double m = 0.0;
+			for (size_t i = 1; i < x.size(); ++i)
+				m = std::max(m, std::abs(x[i] - x[i - 1]));
+			return m;
+		}
+
+		const Overrides SOLO_STRING = {{"m1_geom", static_cast<float>(instrument::GEOM_STRING)}, {"m2_geom", 0.0f}, {"m1_out_mix", 0.7f}, {"coup_1_2", 0.0f}};
+	}
+
+	bool VoiceAllocationTest::run()
+	{
+		const double sr = DEFAULT_SAMPLE_RATE;
+		OfflineRenderer renderer;
+		bool ok = true;
+
+		{
+			// Only module 2 is heard; the sequencer plays module 1: nothing may sound.
+			const auto out = renderer.render(scenario(0.5, {{"m1_out_mix", 0.0f}, {"m2_out_mix", 0.7f}, {"coup_1_2", 0.0f}},
+													  {ScenarioEvent::sequencerTrigger(0.0, 0, 60, 1.0f)}));
+			const double level = rmsDb(window(out, sr, 0.0, 0.5));
+			const bool isolated = level < -150.0;
+			std::printf("[%s] a sequencer track excites its module only (other module: %.0f dB)\n", isolated ? "PASS" : "FAIL", level);
+			ok &= isolated;
+		}
+
+		{
+			// Nine bowed notes on eight voices: the ninth steals the oldest, which must fade, not click.
+			Overrides bowed = SOLO_STRING;
+			bowed.push_back({"m1_exciter", static_cast<float>(instrument::ExciterBow)});
+			std::vector<ScenarioEvent> events;
+			for (int n = 0; n <= instrument::MAX_VOICES; ++n)
+				events.push_back(ScenarioEvent::noteOn(0.05 * n, 48 + 2 * n, 0.8f));
+			const auto out = renderer.render(scenario(0.6, bowed, events));
+			const double stealTime = 0.05 * instrument::MAX_VOICES;
+			const double before = maxStep(window(out, sr, stealTime - 0.04, stealTime - 0.001));
+			const double during = maxStep(window(out, sr, stealTime, stealTime + 0.02));
+			const bool smooth = during <= 2.0 * before;
+			std::printf("[%s] stealing a voice fades it out (largest step %.4f vs %.4f before)\n", smooth ? "PASS" : "FAIL", during, before);
+			ok &= smooth;
+		}
+
+		{
+			auto released = [&](float damper)
+			{
+				Overrides o = SOLO_STRING;
+				o.push_back({"m1_release", damper});
+				const auto out = renderer.render(scenario(0.8, o, {ScenarioEvent::noteOn(0.0, 57, 1.0f), ScenarioEvent::noteOff(0.3, 57)}));
+				return rmsDb(window(out, sr, 0.5, 0.8));
+			};
+			const double drop = released(0.0f) - released(1.0f);
+			const bool damped = drop >= 20.0;
+			std::printf("[%s] the damper shortens a released note (%.1f dB quieter 0.2 s after release)\n", damped ? "PASS" : "FAIL", drop);
+			ok &= damped;
+		}
+
+		{
+			Overrides held = SOLO_STRING;
+			held.push_back({"m1_exciter", static_cast<float>(instrument::ExciterBow)});
+			const auto out = renderer.render(scenario(32.0, held, {ScenarioEvent::noteOn(0.0, 57, 0.8f)}));
+			const double level = rmsDb(window(out, sr, 31.5, 32.0));
+			const bool sustained = level > -60.0;
+			std::printf("[%s] a held bowed note still sounds after 31.5 s (%.1f dB)\n", sustained ? "PASS" : "FAIL", level);
+			ok &= sustained;
+		}
+
+		return ok;
+	}
+}

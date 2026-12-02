@@ -51,29 +51,45 @@ namespace instrument
 		return c;
 	}
 
-	void ModularVoice::start(const Model &m, int n, double vel, double sr)
+	void ModularVoice::arm(const Model &m, double sr)
 	{
-		note = n;
+		note = -1;
 		age = 0.0;
 		active = true;
-		held = true;
 		setTiming(sr);
-		velocity = vel;
+		velocity = 0.0;
 		controlCountdown = 0;
+		fadeGain = 1.0;
+		fadeStep = 0.0;
 
-		const double f0 = noteFrequency(n);
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			moduleF0[i] = f0;
-			moduleVelocity[i] = vel;
-			bodies[i].setup(m.modules[i], f0, sr, false);
+			moduleVelocity[i] = 0.0;
+			bodies[i].setup(m.modules[i], moduleF0[i], sr, false);
 			exciters[i].stop();
 			lfos[i].reset();
 			forceScale[i] = 1.0;
 			hardnessOffset[i] = 0.0;
 			panOffset[i] = 0.0;
 			bodyModulated[i] = false;
+			moduleHeld[i] = false;
+			bodies[i].setExtraDamping(0.0, dt);
+		}
+	}
 
+	void ModularVoice::start(const Model &m, int n, double vel, double sr)
+	{
+		const double f0 = noteFrequency(n);
+		for (double &f : moduleF0)
+			f = f0;
+		arm(m, sr);
+		note = n;
+		velocity = vel;
+
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			moduleVelocity[i] = vel;
+			holdModule(i, true, m);
 			if (m.modules[i].geom != GEOM_OFF)
 				exciters[i].noteOn(m.modules[i].exciter, excitation(i, m.modules[i]));
 		}
@@ -85,7 +101,6 @@ namespace instrument
 			return;
 
 		active = true;
-		held = true;
 		age = 0.0;
 		setTiming(sr);
 
@@ -93,23 +108,49 @@ namespace instrument
 		moduleVelocity[moduleIdx] = vel;
 		bodies[moduleIdx].setup(m.modules[moduleIdx], moduleF0[moduleIdx], sr, true);
 		bodyModulated[moduleIdx] = false;
+		holdModule(moduleIdx, true, m);
 		controlCountdown = 0;
 
 		if (m.modules[moduleIdx].geom != GEOM_OFF)
 			exciters[moduleIdx].noteOn(m.modules[moduleIdx].exciter, excitation(moduleIdx, m.modules[moduleIdx]));
 	}
 
+	// A held module rings freely; a released one stops being driven and its damper touches it.
+	void ModularVoice::holdModule(int i, bool held, const Model &m)
+	{
+		moduleHeld[i] = held;
+		moduleDamper[i] = m.modules[i].release * DAMPER_MAX_DECAY;
+		bodies[i].setExtraDamping(held ? 0.0 : moduleDamper[i], dt);
+	}
+
 	void ModularVoice::releaseModule(int moduleIdx)
 	{
-		if (moduleIdx >= 0 && moduleIdx < NUM_MODULES)
-			exciters[moduleIdx].noteOff();
+		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES)
+			return;
+		exciters[moduleIdx].noteOff();
+		moduleHeld[moduleIdx] = false;
+		bodies[moduleIdx].setExtraDamping(moduleDamper[moduleIdx], dt);
 	}
 
 	void ModularVoice::release()
 	{
-		held = false;
-		for (auto &e : exciters)
-			e.noteOff();
+		for (int i = 0; i < NUM_MODULES; ++i)
+			releaseModule(i);
+	}
+
+	void ModularVoice::fadeOut(double sr)
+	{
+		fadeStep = 1.0 / std::max(1.0, VOICE_STEAL_FADE_SECONDS * sr);
+	}
+
+	bool ModularVoice::anyModuleHeld() const
+	{
+		for (bool h : moduleHeld)
+		{
+			if (h)
+				return true;
+		}
+		return false;
 	}
 
 	void ModularVoice::updateLiveParams(const Model &m, double sr)
@@ -237,8 +278,11 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const double excitationForce = exciters[i].next(bodies[i].drivePoint(dt));
-			v[i] = bodies[i].tick(excitationForce, coupling[i], dt) * (held ? 1.0 : RELEASED_OUTPUT_GAIN);
+			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 		}
+
+		if (fadeStep > 0.0)
+			fadeGain = std::max(0.0, fadeGain - fadeStep);
 
 		StereoOutput out{0.0, 0.0};
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -246,7 +290,7 @@ namespace instrument
 			double gainL, gainR;
 			PanLaw::gains(m.modules[i].pan + panOffset[i], gainL, gainR);
 
-			double sig = v[i] * m.modules[i].outMix;
+			double sig = v[i] * m.modules[i].outMix * fadeGain;
 			modOutL[i] = sig * gainL;
 			modOutR[i] = sig * gainR;
 
@@ -254,9 +298,15 @@ namespace instrument
 			out.right += modOutR[i];
 		}
 
+		// A voice ends when it has faded out, or when nothing holds, drives or sounds in it any more.
 		const bool silent = (std::fabs(out.left) + std::fabs(out.right)) < SILENCE_THRESHOLD;
-		if (age > MAX_VOICE_AGE_SECONDS || (!held && age > SILENCE_MIN_AGE_SECONDS && silent && !anyExciterActive()))
+		if ((fadeStep > 0.0 && fadeGain <= 0.0) ||
+			(!anyModuleHeld() && age > SILENCE_MIN_AGE_SECONDS && silent && !anyExciterActive()))
+		{
 			active = false;
+			fadeStep = 0.0;
+			fadeGain = 1.0;
+		}
 
 		return out;
 	}
