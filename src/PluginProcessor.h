@@ -37,7 +37,7 @@ public:
 	const juce::String getName() const override { return JucePlugin_Name; }
 	bool acceptsMidi() const override { return true; }
 	bool producesMidi() const override { return false; }
-	double getTailLengthSeconds() const override { return instrument::TAIL_SECONDS; }
+	double getTailLengthSeconds() const override { return instrument::HOST_TAIL_SECONDS; }
 
 	int getNumPrograms() override { return presets.factoryCount(); }
 	int getCurrentProgram() override { return presets.currentFactory(); }

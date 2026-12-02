@@ -6,6 +6,7 @@
 #include "cases/ChoiceIconTest.h"
 #include "cases/ReleaseVersionTest.h"
 #include "cases/SnareWiresTest.h"
+#include "cases/HostTailTest.h"
 #include "cases/ExciterTest.h"
 #include "cases/GoldenRenderTest.h"
 #include "cases/MembraneBassTest.h"
@@ -55,6 +56,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ChoiceIconTest>());
 		runner.add(std::make_unique<ReleaseVersionTest>());
 		runner.add(std::make_unique<SnareWiresTest>());
+		runner.add(std::make_unique<HostTailTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

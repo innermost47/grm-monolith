@@ -12,6 +12,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/ChoiceIconTest.cpp
     cases/ReleaseVersionTest.cpp
     cases/SnareWiresTest.cpp
+    cases/HostTailTest.cpp
     ${PROJECT_SOURCE_DIR}/src/services/ReleaseVersion.cpp
     cases/ExciterTest.cpp
     cases/GoldenRenderTest.cpp

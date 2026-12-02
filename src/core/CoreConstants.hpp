@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <limits>
 
 namespace instrument
 {
@@ -211,7 +212,10 @@ namespace instrument
 	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s
 	constexpr double VOICE_STEAL_FADE_SECONDS = 0.003;
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
-	constexpr double TAIL_SECONDS = 10.0; // reported to the host: room and long-ringing bodies
+	// The tail told to the host: endless. The plugin plays its own sequencer on the host's transport, which no
+	// input of the host wakes, and Bitwig suspends an instrument silent past its tail until its track is clicked
+	// (as GRM Hand Pan and GRM Guitar).
+	constexpr double HOST_TAIL_SECONDS = std::numeric_limits<double>::infinity();
 	constexpr double SILENCE_THRESHOLD = 1e-5;
 
 	// ---- Master stage --------------------------------------------------------------
