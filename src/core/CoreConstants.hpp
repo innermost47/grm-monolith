@@ -161,8 +161,10 @@ namespace instrument
 	// ---- Self-sustained drive: the player adapts to the instrument --------------------------------
 	// Jet, reed and voice aim at the velocity a strike of the same force would give the body, and drive it
 	// with a loop gain above one against the damping resistance of its lowest mode, so they speak on any body.
+	constexpr double SUSTAINED_LEVEL_RATIO = 0.25; // -12 dB below a strike's crest
+	constexpr double MIN_DRIVE_COUPLING = 0.01;	   // an exciter on a node of the lowest mode still speaks
 	constexpr double JET_LOOP_GAIN = 4.0;
-	constexpr double REED_LOOP_GAIN = 8.0;
+	constexpr double REED_LOOP_GAIN = 12.0;
 	constexpr double VOICE_DRIVE_GAIN = 2.0;
 	constexpr double BOW_SLIP_SMOOTHING_VELOCITY = 0.002; // m/s over which friction reverses
 	constexpr unsigned EXCITER_NOISE_SEED = 7919;
@@ -190,6 +192,9 @@ namespace instrument
 	constexpr double SILENCE_THRESHOLD = 1e-5;
 
 	// ---- Master stage --------------------------------------------------------------
+	// Headroom before the master stage, so a typical note lives in the transparent region and only big
+	// hits and dense chords lean into the warm saturation.
+	constexpr double MASTER_HEADROOM_DB = -6.0;
 	constexpr double OUTPUT_COMPRESSOR_THRESHOLD = 0.7; // -3 dBFS
 	constexpr double OUTPUT_COMPRESSOR_RATIO = 2.0;
 	constexpr double OUTPUT_COMPRESSOR_ATTACK_SECONDS = 0.005;

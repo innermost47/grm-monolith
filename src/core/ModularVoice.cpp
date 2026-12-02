@@ -48,6 +48,7 @@ namespace instrument
 		c.hardness = std::clamp(p.hardness + hardnessOffset[i], PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
+		c.coupling = bodies[i].getLowestDriveCoupling();
 		return c;
 	}
 

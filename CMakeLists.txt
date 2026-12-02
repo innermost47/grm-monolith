@@ -77,6 +77,7 @@ juce_add_plugin(GrmMonolith
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
 set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FactoryPresetLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InternalClock.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
@@ -123,6 +124,7 @@ target_sources(GrmMonolith PRIVATE
     ${GRM_CORE_SOURCES}
     src/core/ApvtsParameterSource.cpp
     src/core/MidiLearnManager.cpp
+    src/core/PresetManager.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/widgets/IconButton.cpp

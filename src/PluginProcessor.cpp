@@ -52,7 +52,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
 	: AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
-	midiLearn(apvts)
+	midiLearn(apvts),
+	presets(apvts)
 {
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange);
 }

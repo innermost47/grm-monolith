@@ -62,14 +62,21 @@ namespace instrument
 		for (int n = 1; n <= MODES_PER_MODULE; ++n)
 		{
 			const double y = root(n, apex);
-			// Spherical-wave pressure sin(k r) / (k r), r measured from the virtual apex (bounded by 1).
+			// Spherical wave from the virtual apex, r in units of the cone length: the lips drive the pressure
+			// sin(kr) / kr, the bell radiates the acoustic velocity, proportional to its gradient
+			// (kr cos kr - sin kr) / (kr)^2 (both bounded by 1).
 			auto pressure = [&](double xi)
 			{
 				const double kr = y * (xi + apex);
 				return std::sin(kr) / kr;
 			};
+			auto velocity = [&](double xi)
+			{
+				const double kr = y * (xi + apex);
+				return (kr * std::cos(kr) - std::sin(kr)) / (kr * kr);
+			};
 			const double f = f0 * y / first;
-			modes.push({f, pressure(p.pos), pressure(p.pickup), AirColumn::wallDecay(f, p.thickness)});
+			modes.push({f, pressure(p.pos), velocity(p.pickup), AirColumn::wallDecay(f, p.thickness)});
 		}
 		return AirColumn::mass(p.thickness, SPEED_OF_SOUND * first / (2.0 * PI * f0));
 	}

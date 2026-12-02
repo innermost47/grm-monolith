@@ -14,10 +14,13 @@ namespace instrument
 		double hardness = 0.5;	   // module hardness knob, 0..1
 		double modalMass = 1.0;	   // kg, of the driven body
 		double damping = 1.0;	   // 1/s, decay rate of the body's lowest mode
+		double coupling = 1.0;	   // squared shape of the lowest mode at the excitation point
 
-		// The velocity a strike of the same force gives this body (m/s): the level every exciter aims for.
+		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives
+		// this body at its peak, so a held tone sits at a playing level, not at the strike's crest.
 		double targetVelocity() const;
-		// Velocity damping resistance of the body's lowest mode, R = 2 sigma M (N.s/m).
-		double resistance() const { return 2.0 * damping * modalMass; }
+		// Damping resistance of the body's lowest mode as felt at the excitation point, R = 2 sigma M / phi^2
+		// (N.s/m): a self-sustained exciter needs the same loop gain wherever it plays the body.
+		double resistance() const;
 	};
 }

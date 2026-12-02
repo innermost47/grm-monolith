@@ -63,6 +63,7 @@ namespace grmtest
 			c.hardness = p.hardness;
 			c.modalMass = bank.getMass();
 			c.damping = bank.getLowestDamping();
+			c.coupling = bank.getLowestDriveCoupling();
 
 			instrument::ExciterRack rack;
 			rack.noteOn(n.exciter, c);
@@ -182,6 +183,7 @@ namespace grmtest
 
 		ok &= expect(sustains("bowed nylon string (0.8 mm, 50 N)", {GEOM_STRING, MATERIAL_NYLON, ExciterBow, 196.0, 1.5, 2.5, 0.0, 0.65, 5e-4, 0.0008, 50.0}, 0.03), "bow sustains a string at its pitch and stops on release", 0.0);
 		ok &= expect(sustains("reed on a closed tube", {GEOM_CLOSED_TUBE, MATERIAL_STEEL, ExciterReed, 147.0, 1.5, 2.5}, 0.03), "reed sustains a closed tube at its pitch and stops on release", 0.0);
+		ok &= expect(sustains("lips on a cone (didgeridoo taper)", {GEOM_CONE, MATERIAL_STEEL, ExciterReed, 73.0, 1.5, 2.5, 0.33, 1.3, 5e-4, 0.045}, 0.03), "lips sustain a cone at its pitch and stop on release", 0.0);
 		ok &= expect(sustains("jet on an open tube", {GEOM_OPEN_TUBE, MATERIAL_STEEL, ExciterBlow, 440.0, 1.5, 2.5}, 0.03), "jet sustains an open tube at its pitch and stops on release", 0.0);
 
 		{

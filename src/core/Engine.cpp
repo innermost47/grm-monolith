@@ -129,7 +129,7 @@ namespace instrument
 	{
 		auto *left = buffer.getWritePointer(0, startSample);
 		auto *right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
-		const double masterGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
+		const double masterGain = std::pow(10.0, (model.masterLevel + MASTER_HEADROOM_DB) / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
 
 		for (int i = 0; i < numSamples; ++i)
 		{

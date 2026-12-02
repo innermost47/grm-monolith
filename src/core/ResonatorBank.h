@@ -33,6 +33,8 @@ namespace instrument
 		double getMass() const { return mass; }
 		// Decay rate (1/s) of the lowest mode.
 		double getLowestDamping() const { return lowestDamping; }
+		// Squared shape of the lowest mode at the excitation point.
+		double getLowestDriveCoupling() const { return count > 0 ? at_e[0] * at_e[0] : 0.0; }
 
 		// Stiffness M (2 pi f1)^2 of the lowest mode (N/m), 0 when silent.
 		double fundamentalStiffness() const;

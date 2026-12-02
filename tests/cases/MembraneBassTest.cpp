@@ -17,6 +17,8 @@ namespace grmtest
 		constexpr int NOTES[] = {24, 28, 33, 36, 40};
 		// Low-frequency energy (dB) of the 0.1 engine for NOTES, measured on 02/12/2026 before CORE-3.
 		constexpr double REFERENCE_DB[] = {38.55, 38.05, 38.18, 38.83, 35.77};
+		// Share of that energy in the whole spectrum (low-frequency minus total, dB), same renders.
+		constexpr double REFERENCE_SHARE_DB[] = {-5.19, -7.87, -8.17, -7.93, -11.57};
 
 		// Energy (dB) below LOWPASS_HZ: second-order Butterworth low-pass applied twice (24 dB/oct).
 		double lowFrequencyEnergyDb(const std::vector<float> &samples, double sampleRate)
@@ -70,10 +72,14 @@ namespace grmtest
 				total += static_cast<double>(x) * x;
 				peak = std::max(peak, static_cast<double>(std::abs(x)));
 			}
-			const bool passed = db >= REFERENCE_DB[i] - MAX_LOSS_DB;
+			// The 0.1 engine drove its output into saturation; the 0.2 engine keeps MASTER_HEADROOM_DB of headroom.
+			const double share = db - 10.0 * std::log10(total + 1e-30);
+			const bool character = share >= REFERENCE_SHARE_DB[i] - MAX_LOSS_DB;
+			const bool level = db >= REFERENCE_DB[i] + instrument::MASTER_HEADROOM_DB - MAX_LOSS_DB;
+			const bool passed = character && level;
 			ok &= passed;
-			std::printf("[%s] membrane note %d: energy below %.0f Hz %.2f dB (0.1 engine %.2f dB) | total %.2f dB, peak %.3f\n",
-						passed ? "PASS" : "FAIL", NOTES[i], LOWPASS_HZ, db, REFERENCE_DB[i], 10.0 * std::log10(total + 1e-30), peak);
+			std::printf("[%s] membrane note %d: below %.0f Hz %.2f dB (0.1: %.2f dB, minus %.0f dB headroom), bass share %.2f dB (0.1: %.2f dB), peak %.3f\n",
+						passed ? "PASS" : "FAIL", NOTES[i], LOWPASS_HZ, db, REFERENCE_DB[i], -instrument::MASTER_HEADROOM_DB, share, REFERENCE_SHARE_DB[i], peak);
 		}
 		return ok;
 	}

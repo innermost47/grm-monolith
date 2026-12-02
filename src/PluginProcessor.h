@@ -8,6 +8,7 @@
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
 #include "core/MidiLearnManager.h"
+#include "core/PresetManager.h"
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
@@ -24,6 +25,7 @@ public:
 	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
 	bool isHostDriven() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
+	instrument::PresetManager& getPresetManager() { return presets; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -37,10 +39,10 @@ public:
 	bool producesMidi() const override { return false; }
 	double getTailLengthSeconds() const override { return instrument::TAIL_SECONDS; }
 
-	int getNumPrograms() override { return 1; }
-	int getCurrentProgram() override { return 0; }
-	void setCurrentProgram(int) override {}
-	const juce::String getProgramName(int) override { return {}; }
+	int getNumPrograms() override { return presets.factoryCount(); }
+	int getCurrentProgram() override { return presets.currentFactory(); }
+	void setCurrentProgram(int index) override { presets.applyFactory(index); }
+	const juce::String getProgramName(int index) override { return presets.factoryName(index); }
 	void changeProgramName(int, const juce::String&) override {}
 
 	void getStateInformation(juce::MemoryBlock& destData) override;
@@ -61,6 +63,7 @@ private:
 	instrument::Engine engine;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
+	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::InternalClock internalClock;
 
