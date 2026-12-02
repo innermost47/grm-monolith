@@ -8,11 +8,12 @@
 #include "../core/ParameterRegistry.h"
 #include "../models/ModuleGeom.hpp"
 #include "../models/ui.hpp"
-#include "ChoiceList.h"
+#include "AnalogSwitch.h"
+#include "IconChoiceSelector.h"
 #include "SectionDivider.h"
 
-// A module (or the room) as a front panel: sections titled like an analog synth, choices in pairs, knobs in
-// three columns. Controls that mean nothing for the current body are greyed, and relabelled when their
+// A module (or the room) as a front panel: sections titled like an analog synth, choices as rows of icons
+// (the label names the selected one), switches, knobs in three columns. Controls that mean nothing for the current body are greyed, and relabelled when their
 // meaning changes with the body (shape, thickness, size).
 class ParamPanel : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
@@ -119,20 +120,24 @@ public:
 		{
 			section.divider->setBounds(area.removeFromTop(DIVIDER_HEIGHT));
 
-			std::vector<ParamControl *> choices, knobs;
+			std::vector<ParamControl *> choices, switches, knobs;
 			for (auto *c : section.members)
-				(dynamic_cast<juce::Slider *>(c->control.get()) != nullptr ? knobs : choices).push_back(c);
+				(c->selector != nullptr ? choices : (dynamic_cast<AnalogSwitch *>(c->control.get()) != nullptr ? switches : knobs)).push_back(c);
 
-			for (size_t i = 0; i < choices.size(); i += 2)
+			for (auto *choice : choices)
 			{
 				auto row = area.removeFromTop(LABEL_HEIGHT + CHOICE_HEIGHT);
-				for (size_t j = i; j < std::min(i + 2, choices.size()); ++j)
-				{
-					auto cell = row.removeFromLeft(pairWidth);
-					row.removeFromLeft(GAP);
-					choices[j]->label->setBounds(cell.removeFromTop(LABEL_HEIGHT));
-					choices[j]->control->setBounds(cell);
-				}
+				choice->label->setBounds(row.removeFromTop(LABEL_HEIGHT));
+				choice->control->setBounds(row.withSizeKeepingCentre(juce::jmin(row.getWidth(), maxSelectorWidth(*choice->selector)), row.getHeight()));
+				area.removeFromTop(ROW_GAP);
+			}
+
+			for (auto *toggle : switches)
+			{
+				auto row = area.removeFromTop(SWITCH_HEIGHT);
+				toggle->label->setBounds(row.removeFromLeft(pairWidth));
+				row.removeFromLeft(GAP);
+				toggle->control->setBounds(row.withWidth(juce::jmin(row.getWidth(), SWITCH_WIDTH)));
 				area.removeFromTop(ROW_GAP);
 			}
 
@@ -174,7 +179,10 @@ public:
 		std::unique_ptr<juce::Label> label;
 		std::unique_ptr<juce::Component> control;
 		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sliderAttach;
-		std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> comboAttach;
+		IconChoiceSelector *selector = nullptr; // set for choice parameters, owned by `control`
+
+		// The label's text: the name, followed by the selected choice for a choice parameter.
+		juce::String displayName() const { return selector != nullptr ? selector->caption(baseName) : baseName; }
 		std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> buttonAttach;
 	};
 
@@ -191,11 +199,25 @@ private:
 	static constexpr float HEADER_HEIGHT = 28.0f;
 	static constexpr int DIVIDER_HEIGHT = 16;
 	static constexpr int LABEL_HEIGHT = 13;
-	static constexpr int CHOICE_HEIGHT = 22;
+	static constexpr int CHOICE_HEIGHT = 24;
+	static constexpr int MAX_CHOICE_CELL = 30; // icon cells stay square-ish when few choices share a wide row
+	static constexpr int SWITCH_HEIGHT = 18;
+	static constexpr int SWITCH_WIDTH = 64;
 	static constexpr int KNOB_HEIGHT = 34;
 	static constexpr int KNOB_COLUMNS = 3;
 	static constexpr int GAP = 4;
 	static constexpr int ROW_GAP = 3;
+
+	static int maxSelectorWidth(const IconChoiceSelector &selector)
+	{
+		const int count = selector.getNumChoices();
+		return count * MAX_CHOICE_CELL + (count - 1) * GAP;
+	}
+
+	static void refreshLabel(ParamControl &c)
+	{
+		c.label->setText(c.displayName(), juce::dontSendNotification);
+	}
 
 	static const instrument::ParamDef *findDefinition(const juce::String &id)
 	{
@@ -231,7 +253,7 @@ private:
 			c->label->setEnabled(enabled);
 			if (label.isNotEmpty())
 				c->baseName = label;
-			c->label->setText(c->baseName, juce::dontSendNotification);
+			refreshLabel(*c);
 		}
 	}
 
@@ -281,16 +303,18 @@ private:
 
 		if (def.type == instrument::ParamType::Choice)
 		{
-			auto combo = std::make_unique<juce::ComboBox>();
-			ChoiceList::fill(*combo, def.id);
-			ctrl->comboAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, def.id, *combo);
-			combo->addMouseListener(this, true);
-			addAndMakeVisible(*combo);
-			ctrl->control = std::move(combo);
+			auto selector = std::make_unique<IconChoiceSelector>(apvts, def.id, knobColour);
+			ctrl->selector = selector.get();
+			selector->onChange = [c = ctrl.get()]
+			{ refreshLabel(*c); };
+			selector->addMouseListener(this, true);
+			addAndMakeVisible(*selector);
+			ctrl->control = std::move(selector);
+			refreshLabel(*ctrl);
 		}
 		else if (def.type == instrument::ParamType::Bool)
 		{
-			auto btn = std::make_unique<juce::ToggleButton>(); // the label above names it
+			auto btn = std::make_unique<AnalogSwitch>(knobColour); // the label beside it names it
 			ctrl->buttonAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, def.id, *btn);
 			btn->addMouseListener(this, true);
 			addAndMakeVisible(*btn);

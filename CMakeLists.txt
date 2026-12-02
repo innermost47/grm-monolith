@@ -34,45 +34,18 @@ juce_add_plugin(GrmMonolith
     PRODUCT_NAME "GRM Monolith"
 )
 
-    juce_add_binary_data(GrmMonolithBinaryData
-        SOURCES
-            assets/fonts/michroma.ttf
-            assets/fonts/noto-bold.ttf
-            assets/fonts/noto-italic.ttf
-            assets/fonts/noto-regular.ttf
-            assets/images/grm-equations.svg
-            assets/icons/arpeggio.svg
-            assets/icons/arrow-clockwise.svg
-            assets/icons/arrow-counter-clockwise.svg
-            assets/icons/arrows-clockwise.svg
-            assets/icons/caret-down.svg
-            assets/icons/caret-left.svg
-            assets/icons/caret-right.svg
-            assets/icons/caret-up.svg
-            assets/icons/clipboard.svg
-            assets/icons/copy-simple.svg
-            assets/icons/copy.svg
-            assets/icons/crosshair.svg
-            assets/icons/eraser.svg
-            assets/icons/export.svg
-            assets/icons/file-plus.svg
-            assets/icons/floppy-disk.svg
-            assets/icons/ghost.svg
-            assets/icons/headphones.svg
-            assets/icons/minus.svg
-            assets/icons/music-notes.svg
-            assets/icons/play.svg
-            assets/icons/plus.svg
-            assets/icons/speaker-slash.svg
-            assets/icons/stop.svg
-            assets/icons/strum.svg
-            assets/icons/steps-clone.svg
-            assets/icons/steps-vary.svg
-            assets/icons/steps-dice.svg
-            assets/icons/loop.svg
-            assets/icons/corners-out.svg
-            assets/icons/trash.svg
-    )
+# Every icon in assets/icons is embedded: a new icon needs no CMake edit.
+file(GLOB GRM_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.svg")
+
+juce_add_binary_data(GrmMonolithBinaryData
+    SOURCES
+        assets/fonts/michroma.ttf
+        assets/fonts/noto-bold.ttf
+        assets/fonts/noto-italic.ttf
+        assets/fonts/noto-regular.ttf
+        assets/images/grm-equations.svg
+        ${GRM_ICON_FILES}
+)
 
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
 set(GRM_CORE_SOURCES
@@ -127,7 +100,9 @@ target_sources(GrmMonolith PRIVATE
     src/core/PresetManager.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/widgets/AnalogSwitch.cpp
     src/widgets/IconButton.cpp
+    src/widgets/IconChoiceSelector.cpp
     src/widgets/MixerPanel.cpp
     src/widgets/PresetBar.cpp
     src/widgets/VuMeter.cpp

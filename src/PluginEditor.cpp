@@ -276,12 +276,12 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 				int cc = ml.getMappedCC(idx);
 				if (cc >= 0)
 				{
-					ctrl->label->setText(ctrl->baseName + " [CC " + juce::String(cc) + "]", juce::dontSendNotification);
+					ctrl->label->setText(ctrl->displayName() + " [CC " + juce::String(cc) + "]", juce::dontSendNotification);
 					ctrl->label->setColour(juce::Label::textColourId, juce::Colour(palette.cyan));
 				}
 				else
 				{
-					ctrl->label->setText(ctrl->baseName, juce::dontSendNotification);
+					ctrl->label->setText(ctrl->displayName(), juce::dontSendNotification);
 					ctrl->label->setColour(juce::Label::textColourId, juce::Colour(210, 215, 220));
 				}
 			}

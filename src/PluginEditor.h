@@ -27,11 +27,13 @@ private:
 	GrmMonolithAudioProcessor& processor;
 	static constexpr int PRESET_BAR_HEIGHT = 34;
 	static constexpr int SEQUENCER_HEIGHT = 190;
+	static constexpr int TOOLTIP_DELAY_MS = 400;
 
 	StepSequencerComponent sequencerComponent;
 	PresetBar presetBar;
 	grm::CustomLookAndFeel customLookAndFeel;
 	juce::VBlankAttachment vblankAttachment;
+	juce::TooltipWindow tooltipWindow{this, TOOLTIP_DELAY_MS};
 
 	const Palette palette{};
 

@@ -74,7 +74,4 @@ void PresetBar::paint(juce::Graphics &g)
 {
 	g.setColour(juce::Colour(palette.charcoalDark));
 	g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.0f);
-	g.setColour(juce::Colour(palette.warmWhite));
-	g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
-	g.drawText("GRM MONOLITH", getLocalBounds().reduced(10, 0), juce::Justification::centredLeft);
 }

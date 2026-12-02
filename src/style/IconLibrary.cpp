@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "IconLibrary.h"
 #include "Assets.h"
+#include "../models/ChoiceIconSet.hpp"
 
 const IconLibrary& IconLibrary::getInstance()
 {
@@ -13,6 +14,9 @@ IconLibrary::IconLibrary()
 {
 	for (const auto& entry : ICON_FILES)
 		icons[static_cast<std::size_t>(entry.id)] = load(entry.file);
+	for (const auto& set : ui::choiceIconSets())
+		for (const auto* file : set.files)
+			choiceIcons.emplace(file, load(file));
 }
 
 Icon IconLibrary::load(const char* file)
@@ -51,7 +55,23 @@ bool IconLibrary::isLoaded(IconId id) const
 
 void IconLibrary::draw(juce::Graphics& g, IconId id, juce::Rectangle<float> area, juce::Colour colour) const
 {
-	const auto& icon = get(id);
+	drawIcon(g, get(id), area, colour);
+}
+
+bool IconLibrary::isLoaded(const std::string& file) const
+{
+	const auto found = choiceIcons.find(file);
+	return found != choiceIcons.end() && !found->second.outline.isEmpty() && !found->second.canvas.isEmpty();
+}
+
+void IconLibrary::draw(juce::Graphics& g, const std::string& file, juce::Rectangle<float> area, juce::Colour colour) const
+{
+	if (const auto found = choiceIcons.find(file); found != choiceIcons.end())
+		drawIcon(g, found->second, area, colour);
+}
+
+void IconLibrary::drawIcon(juce::Graphics& g, const Icon& icon, juce::Rectangle<float> area, juce::Colour colour)
+{
 	if (icon.outline.isEmpty() || icon.canvas.isEmpty() || area.isEmpty())
 		return;
 

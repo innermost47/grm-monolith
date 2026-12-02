@@ -5,6 +5,7 @@
 #include <functional>
 #include <tuple>
 #include "../core/ParameterRegistry.h"
+#include "../models/ChoiceIconSet.hpp"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
@@ -306,7 +307,10 @@ private:
 		g.drawRoundedRectangle(exciterBox, 3.0f, 1.0f);
 		g.setColour(excColour);
 		g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-		g.drawText(excName, exciterBox, juce::Justification::centred);
+		auto excContent = exciterBox.reduced(4.0f, 2.0f);
+		if (const auto *icons = ui::findChoiceIconSet(instrument::ParameterRegistry::modulePrefix(trackIdx) + "exciter"))
+			IconLibrary::getInstance().draw(g, icons->files[static_cast<size_t>(excType)], excContent.removeFromLeft(excContent.getHeight()), excColour);
+		g.drawText(excName, excContent, juce::Justification::centred);
 
 		auto btns = header.removeFromTop(18.0f);
 		auto rndBox = btns.removeFromLeft(46.0f).reduced(1.0f);

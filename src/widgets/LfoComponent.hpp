@@ -5,35 +5,19 @@
 #include <functional>
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
-#include "ChoiceList.h"
+#include "IconChoiceSelector.h"
 
+// A module's LFO card: wave and target as rows of icons (their labels name the selection), rate and depth knobs.
 class LfoComponent : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
 public:
 	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
-		: cardTitle(title), cardColour(accentColour), modPrefix(prefix), apvtsRef(apvts), onRightClick(rightClickCb)
+		: cardTitle(title), modPrefix(prefix), cardColour(accentColour),
+		  waveSelector(apvts, prefix + "lfo_wave", accentColour), targetSelector(apvts, prefix + "lfo_target", accentColour),
+		  apvtsRef(apvts), onRightClick(rightClickCb)
 	{
-		ChoiceList::fill(waveCombo, prefix + "lfo_wave");
-		waveAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_wave", waveCombo);
-		waveCombo.addMouseListener(this, true);
-		addAndMakeVisible(waveCombo);
-
-		waveLabel.setText("LFO Wave", juce::dontSendNotification);
-		waveLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-		waveLabel.setJustificationType(juce::Justification::centredLeft);
-		waveLabel.addMouseListener(this, true);
-		addAndMakeVisible(waveLabel);
-
-		ChoiceList::fill(targetCombo, prefix + "lfo_target");
-		targetAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, prefix + "lfo_target", targetCombo);
-		targetCombo.addMouseListener(this, true);
-		addAndMakeVisible(targetCombo);
-
-		targetLabel.setText("LFO Target", juce::dontSendNotification);
-		targetLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-		targetLabel.setJustificationType(juce::Justification::centredLeft);
-		targetLabel.addMouseListener(this, true);
-		addAndMakeVisible(targetLabel);
+		setupChoice(waveSelector, waveLabel, "Wave");
+		setupChoice(targetSelector, targetLabel, "Target");
 
 		rateSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
 		rateSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -78,8 +62,9 @@ public:
 
 	void parameterChanged(const juce::String &, float) override
 	{
-		juce::MessageManager::callAsync([this]()
-										{ updateEnabledState(); });
+		juce::Component::SafePointer<LfoComponent> safe(this);
+		juce::MessageManager::callAsync([safe]()
+										{ if (safe != nullptr) safe->updateEnabledState(); });
 	}
 
 	void updateEnabledState()
@@ -88,8 +73,8 @@ public:
 		int geom = param ? static_cast<int>(std::lround(param->load())) : 1;
 		bool enabled = (geom != 0);
 
-		waveCombo.setEnabled(enabled);
-		targetCombo.setEnabled(enabled);
+		waveSelector.setEnabled(enabled);
+		targetSelector.setEnabled(enabled);
 		rateSlider.setEnabled(enabled);
 		depthSlider.setEnabled(enabled);
 		waveLabel.setEnabled(enabled);
@@ -122,32 +107,21 @@ public:
 	void resized() override
 	{
 		auto bounds = getLocalBounds().reduced(5, 3);
-		bounds.removeFromTop(18.0f);
-		bounds.removeFromTop(2.0f);
+		bounds.removeFromTop(HEADER_HEIGHT + 2);
 
-		float halfW = (bounds.getWidth() - 4.0f) * 0.5f;
+		for (auto [selector, label] : {std::pair{&waveSelector, &waveLabel}, std::pair{&targetSelector, &targetLabel}})
+		{
+			label->setBounds(bounds.removeFromTop(LABEL_HEIGHT));
+			selector->setBounds(bounds.removeFromTop(CHOICE_HEIGHT));
+			bounds.removeFromTop(ROW_GAP);
+		}
 
-		auto colA = bounds.removeFromLeft(halfW);
-		bounds.removeFromLeft(4.0f);
-
-		auto waveArea = colA.removeFromTop(31.0f);
-		waveLabel.setBounds(waveArea.removeFromTop(12.0f));
-		waveCombo.setBounds(waveArea);
-
-		colA.removeFromTop(2.0f);
-		auto targetArea = colA.removeFromTop(31.0f);
-		targetLabel.setBounds(targetArea.removeFromTop(12.0f));
-		targetCombo.setBounds(targetArea);
-
-		auto colB = bounds;
-		auto rateArea = colB.removeFromTop(44.0f);
-		rateLabel.setBounds(rateArea.removeFromTop(12.0f));
+		auto rateArea = bounds.removeFromLeft((bounds.getWidth() - ROW_GAP) / 2);
+		bounds.removeFromLeft(ROW_GAP);
+		rateLabel.setBounds(rateArea.removeFromTop(LABEL_HEIGHT));
 		rateSlider.setBounds(rateArea);
-
-		colB.removeFromTop(2.0f);
-		auto depthArea = colB.removeFromTop(44.0f);
-		depthLabel.setBounds(depthArea.removeFromTop(12.0f));
-		depthSlider.setBounds(depthArea);
+		depthLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
+		depthSlider.setBounds(bounds);
 	}
 
 	void mouseDown(const juce::MouseEvent &e) override
@@ -157,15 +131,15 @@ public:
 			juce::String paramId = "";
 			juce::Component *target = nullptr;
 
-			if (e.eventComponent == &waveCombo || e.eventComponent == &waveLabel)
+			if (e.eventComponent == &waveSelector || e.eventComponent == &waveLabel)
 			{
 				paramId = modPrefix + "lfo_wave";
-				target = &waveCombo;
+				target = &waveSelector;
 			}
-			else if (e.eventComponent == &targetCombo || e.eventComponent == &targetLabel)
+			else if (e.eventComponent == &targetSelector || e.eventComponent == &targetLabel)
 			{
 				paramId = modPrefix + "lfo_target";
-				target = &targetCombo;
+				target = &targetSelector;
 			}
 			else if (e.eventComponent == &rateSlider || e.eventComponent == &rateLabel)
 			{
@@ -186,12 +160,31 @@ public:
 	}
 
 private:
+	static constexpr int HEADER_HEIGHT = 18;
+	static constexpr int LABEL_HEIGHT = 12;
+	static constexpr int CHOICE_HEIGHT = 20;
+	static constexpr int ROW_GAP = 3;
+
+	void setupChoice(IconChoiceSelector &selector, juce::Label &label, const juce::String &name)
+	{
+		const auto refresh = [&selector, &label, name]
+		{ label.setText(selector.caption(name), juce::dontSendNotification); };
+		selector.onChange = refresh;
+		selector.addMouseListener(this, true);
+		addAndMakeVisible(selector);
+
+		label.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+		label.setJustificationType(juce::Justification::centredLeft);
+		label.addMouseListener(this, true);
+		addAndMakeVisible(label);
+		refresh();
+	}
+
 	juce::String cardTitle, modPrefix;
 	juce::Colour cardColour;
-	juce::ComboBox waveCombo, targetCombo;
+	IconChoiceSelector waveSelector, targetSelector;
 	juce::Slider rateSlider, depthSlider;
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel;
-	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> waveAttach, targetAttach;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, depthAttach;
 	juce::AudioProcessorValueTreeState &apvtsRef;
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;

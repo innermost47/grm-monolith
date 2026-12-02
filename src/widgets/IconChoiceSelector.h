@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <JuceHeader.h>
+#include <functional>
+#include <string>
+#include <vector>
+#include "../models/ui.hpp"
+
+// A choice parameter as a row of SVG icons, one per choice: a click selects, the selected icon is lit in the
+// accent colour, every icon names its choice in a tooltip. Right clicks are left to the parent (MIDI learn).
+class IconChoiceSelector : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+	IconChoiceSelector(juce::AudioProcessorValueTreeState &apvts, const juce::String &paramId, juce::Colour accentColour);
+
+	int getSelectedIndex() const { return selected; }
+	int getNumChoices() const { return names.size(); }
+	juce::String getSelectedName() const;
+	// A label naming the parameter and its selected choice, joined by a middle dot ("Body - Membrane").
+	juce::String caption(const juce::String &parameterName) const;
+
+	// Called on the message thread whenever the selection changes (by a click, the host or a preset).
+	std::function<void()> onChange;
+
+	void paint(juce::Graphics &g) override;
+	void mouseMove(const juce::MouseEvent &e) override;
+	void mouseExit(const juce::MouseEvent &e) override;
+	void mouseDown(const juce::MouseEvent &e) override;
+	void enablementChanged() override { repaint(); }
+
+private:
+	int cellAt(juce::Point<float> position) const;
+	juce::Rectangle<float> cellBounds(int index) const;
+	void setHovered(int index);
+	void showSelection(float value);
+
+	juce::StringArray names;
+	std::vector<std::string> files;
+	juce::Colour accent;
+	ui::Palette palette;
+	int selected = 0;
+	int hovered = -1;
+	std::unique_ptr<juce::ParameterAttachment> attachment;
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(IconChoiceSelector)
+};
