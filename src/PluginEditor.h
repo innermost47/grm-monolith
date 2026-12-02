@@ -10,6 +10,7 @@
 #include "widgets/LfoComponent.hpp"
 #include "widgets/LogoPanel.hpp"
 #include "widgets/MixerPanel.h"
+#include "widgets/PresetBar.h"
 
 class GrmMonolithAudioProcessor;
 
@@ -24,7 +25,11 @@ public:
 
 private:
 	GrmMonolithAudioProcessor& processor;
+	static constexpr int PRESET_BAR_HEIGHT = 34;
+	static constexpr int SEQUENCER_HEIGHT = 190;
+
 	StepSequencerComponent sequencerComponent;
+	PresetBar presetBar;
 	grm::CustomLookAndFeel customLookAndFeel;
 	juce::VBlankAttachment vblankAttachment;
 

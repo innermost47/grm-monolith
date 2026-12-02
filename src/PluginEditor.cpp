@@ -8,12 +8,14 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
 	  processor(p),
 	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS())),
+	  presetBar(p.getPresetManager()),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
 	updateMidiLabels();
 	updateLfoAnimations(timestampSec); })
 {
 	buildColumnLayout();
+	addAndMakeVisible(presetBar);
 	addAndMakeVisible(sequencerComponent);
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
@@ -89,10 +91,11 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		std::vector<std::pair<juce::String, juce::String>> extraCouplings;
 	};
 
+	// Each sympathy pair is shown once, on the lower-numbered module.
 	std::vector<ModSetup> modSetups = {
-		{"m1_", "ALPHA", palette.terracotta, {{"coup_1_2", "Coup -> Beta"}, {"coup_1_3", "Coup -> Gamma"}}},
-		{"m2_", "BETA", palette.teal, {{"coup_2_3", "Coup -> Gamma"}}},
-		{"m3_", "GAMMA", palette.emerald, {{"coup_3_4", "Coup -> Delta"}}},
+		{"m1_", "ALPHA", palette.terracotta, {{"coup_1_2", "Beta"}, {"coup_1_3", "Gamma"}, {"coup_1_4", "Delta"}}},
+		{"m2_", "BETA", palette.teal, {{"coup_2_3", "Gamma"}, {"coup_2_4", "Delta"}}},
+		{"m3_", "GAMMA", palette.emerald, {{"coup_3_4", "Delta"}}},
 		{"m4_", "DELTA", palette.mauve, {}}};
 
 	for (const auto &ms : modSetups)
@@ -100,7 +103,8 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto col = std::make_unique<Column>();
 		col->title = ms.title;
 
-		auto mainPanel = std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour), rightClickCb, ms.extraCouplings);
+		auto mainPanel = std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour),
+													  ParamPanel::moduleSections(ms.prefix, ms.extraCouplings), rightClickCb);
 		col->mainPanel = std::move(mainPanel);
 		col->container.addAndMakeVisible(*col->mainPanel);
 
@@ -112,7 +116,8 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto colRight = std::make_unique<Column>();
 		colRight->title = "ROOM ACOUSTICS";
 
-		auto roomPanel = std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold));
+		auto roomPanel = std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
+													  std::vector<ParamPanel::SectionSpec>{{"ROOM", {{"coup_room", ""}, {"coup_absorp", ""}}}}, rightClickCb);
 		colRight->mainPanel = std::move(roomPanel);
 		colRight->container.addAndMakeVisible(*colRight->mainPanel);
 
@@ -293,7 +298,10 @@ void GrmMonolithPluginEditor::resized()
 {
 	auto bounds = getLocalBounds();
 
-	auto sequencerArea = bounds.removeFromBottom(200);
+	presetBar.setBounds(bounds.removeFromTop(PRESET_BAR_HEIGHT));
+	bounds.removeFromTop(4);
+
+	auto sequencerArea = bounds.removeFromBottom(SEQUENCER_HEIGHT);
 	sequencerComponent.setBounds(sequencerArea);
 
 	bounds.removeFromBottom(4);

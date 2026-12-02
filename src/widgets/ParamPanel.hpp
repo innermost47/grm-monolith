@@ -3,115 +3,91 @@
 #pragma once
 #include <JuceHeader.h>
 #include <functional>
+#include <memory>
+#include <vector>
 #include "../core/ParameterRegistry.h"
+#include "../models/ModuleGeom.hpp"
 #include "../models/ui.hpp"
 #include "ChoiceList.h"
+#include "SectionDivider.h"
 
+// A module (or the room) as a front panel: sections titled like an analog synth, choices in pairs, knobs in
+// three columns. Controls that mean nothing for the current body are greyed, and relabelled when their
+// meaning changes with the body (shape, thickness, size).
 class ParamPanel : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
 {
 public:
+	struct SectionSpec
+	{
+		juce::String title;
+		std::vector<std::pair<juce::String, juce::String>> parameters; // id, label ("" = registry name)
+	};
+
 	ParamPanel(juce::AudioProcessorValueTreeState &apvts,
 			   const juce::String &prefix,
 			   const juce::String &title,
 			   juce::Colour accentColour,
-			   std::function<void(const juce::String &, juce::Component *)> rightClickCb = {},
-			   const std::vector<std::pair<juce::String, juce::String>> &extraCouplings = {})
-		: apvtsRef(apvts), modPrefix(prefix), onRightClick(rightClickCb)
+			   std::vector<SectionSpec> sectionSpecs,
+			   std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
+		: apvtsRef(apvts), modPrefix(prefix), moduleTitle(title), headerColour(accentColour), onRightClick(rightClickCb)
 	{
-		moduleTitle = title;
-		headerColour = accentColour;
-
-		const auto &defs = instrument::ParameterRegistry::definitions();
-
-		for (const auto &def : defs)
+		for (const auto &spec : sectionSpecs)
 		{
-			juce::String idStr(def.id);
-			if (idStr.startsWith(prefix))
+			Section section;
+			section.divider = std::make_unique<SectionDivider>(spec.title, accentColour);
+			addAndMakeVisible(*section.divider);
+			for (const auto &[id, label] : spec.parameters)
 			{
-				if (idStr.contains("lfo_") || idStr.endsWith("_out_mix") || idStr.endsWith("_pan") || idStr == "coup_level")
-					continue;
-
-				if (prefix == "coup_" && (idStr.startsWith("coup_1_") || idStr.startsWith("coup_2_") || idStr.startsWith("coup_3_")))
-					continue;
-
-				addControl(apvts, def, def.name, accentColour);
-			}
-		}
-
-		for (const auto &[paramId, customLabel] : extraCouplings)
-		{
-			for (const auto &def : defs)
-			{
-				if (def.id == paramId)
+				if (const auto *def = findDefinition(id))
 				{
-					ui::Palette pal;
-					addControl(apvts, def, customLabel, juce::Colour(pal.gold));
-					break;
+					addControl(apvts, *def, label.isEmpty() ? juce::String(def->name) : label, accentColour);
+					section.members.push_back(controls.back().get());
 				}
 			}
+			sections.push_back(std::move(section));
 		}
 
-		auto it = std::find_if(controls.begin(), controls.end(), [](const auto &c)
-							   { return c->paramId.endsWith("_geom"); });
-		if (it != controls.end())
+		for (const auto *watched : {"geom", "keytrack"})
 		{
-			auto geomCtrl = std::move(*it);
-			controls.erase(it);
-			controls.push_back(std::move(geomCtrl));
-		}
-
-		if (apvts.getParameter(prefix + "geom") != nullptr)
-		{
-			apvts.addParameterListener(prefix + "geom", this);
+			if (apvts.getParameter(prefix + watched) != nullptr)
+				apvts.addParameterListener(prefix + watched, this);
 		}
 		updateEnabledStates();
 	}
 
 	~ParamPanel() override
 	{
-		if (apvtsRef.getParameter(modPrefix + "geom") != nullptr)
+		for (const auto *watched : {"geom", "keytrack"})
 		{
-			apvtsRef.removeParameterListener(modPrefix + "geom", this);
+			if (apvtsRef.getParameter(modPrefix + watched) != nullptr)
+				apvtsRef.removeParameterListener(modPrefix + watched, this);
 		}
+	}
+
+	// The standard sections of a module panel; `couplings` are the sympathy pairs shown on this module.
+	static std::vector<SectionSpec> moduleSections(const juce::String &prefix, const std::vector<std::pair<juce::String, juce::String>> &couplings)
+	{
+		auto ids = [&](std::initializer_list<const char *> suffixes)
+		{
+			std::vector<std::pair<juce::String, juce::String>> list;
+			for (const auto *s : suffixes)
+				list.push_back({prefix + s, ""});
+			return list;
+		};
+		std::vector<SectionSpec> specs = {
+			{"BODY", ids({"geom", "material", "keytrack", "pitch", "size", "thickness", "tension", "shape"})},
+			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune"})},
+			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})}};
+		if (!couplings.empty())
+			specs.push_back({"SYMPATHY", couplings});
+		return specs;
 	}
 
 	void parameterChanged(const juce::String &, float) override
 	{
-		juce::MessageManager::callAsync([this]()
-										{ updateEnabledStates(); });
-	}
-
-	void updateEnabledStates()
-	{
-		auto *param = apvtsRef.getRawParameterValue(modPrefix + "geom");
-		int geom = param ? static_cast<int>(std::lround(param->load())) : 1;
-		bool isOff = (geom == 0);
-
-		bool usesTension = (geom == 1 || geom == 3 || geom == 6);
-
-		for (auto &ctrl : controls)
-		{
-			if (ctrl->paramId.endsWith("_geom"))
-			{
-				ctrl->control->setEnabled(true);
-				if (ctrl->label)
-					ctrl->label->setEnabled(true);
-			}
-			else if (ctrl->paramId.endsWith("_tension"))
-			{
-				bool enabled = !isOff && usesTension;
-				ctrl->control->setEnabled(enabled);
-				if (ctrl->label)
-					ctrl->label->setEnabled(enabled);
-			}
-			else
-			{
-				ctrl->control->setEnabled(!isOff);
-				if (ctrl->label)
-					ctrl->label->setEnabled(!isOff);
-			}
-		}
-		repaint();
+		juce::Component::SafePointer<ParamPanel> safe(this);
+		juce::MessageManager::callAsync([safe]()
+										{ if (safe != nullptr) safe->updateEnabledStates(); });
 	}
 
 	void paint(juce::Graphics &g) override
@@ -121,14 +97,12 @@ public:
 
 		g.setColour(juce::Colour(palette.charcoal));
 		g.fillRoundedRectangle(bounds, 4.0f);
-
 		g.setColour(juce::Colour(palette.darkGrey).withAlpha(0.7f));
 		g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
 
-		auto headerArea = bounds.removeFromTop(28.0f);
+		auto headerArea = bounds.removeFromTop(HEADER_HEIGHT);
 		g.setColour(juce::Colour(palette.charcoalDark));
 		g.fillRoundedRectangle(headerArea.reduced(1.0f), 4.0f);
-
 		g.setColour(headerColour);
 		g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
 		g.drawText(moduleTitle, headerArea, juce::Justification::centred);
@@ -136,223 +110,61 @@ public:
 
 	void resized() override
 	{
-		auto bounds = getLocalBounds().reduced(6, 6);
-		bounds.removeFromTop(30.0f);
+		auto area = getLocalBounds().reduced(PADDING);
+		area.removeFromTop(HEADER_HEIGHT);
+		const int columnWidth = (area.getWidth() - (KNOB_COLUMNS - 1) * GAP) / KNOB_COLUMNS;
+		const int pairWidth = (area.getWidth() - GAP) / 2;
 
-		int y = bounds.getY();
-		const int x = bounds.getX();
-		const int w = bounds.getWidth();
-
-		ParamControl *geomCtrl = nullptr;
-		ParamControl *bodyCtrl = nullptr;
-		std::vector<ParamControl *> couplingCtrls;
-
-		for (auto &ctrl : controls)
+		for (auto &section : sections)
 		{
-			if (ctrl->paramId.endsWith("_geom"))
-				geomCtrl = ctrl.get();
-			else if (ctrl->paramId.endsWith("_body"))
-				bodyCtrl = ctrl.get();
-			else if (modPrefix != "coup_" && ctrl->paramId.startsWith("coup_"))
-				couplingCtrls.push_back(ctrl.get());
-		}
+			section.divider->setBounds(area.removeFromTop(DIVIDER_HEIGHT));
 
-		int bottomY = bounds.getBottom();
-		for (size_t i = couplingCtrls.size(); i > 0; --i)
-		{
-			ParamControl *ctrlR = couplingCtrls[i - 1];
-			ParamControl *ctrlL = nullptr;
+			std::vector<ParamControl *> choices, knobs;
+			for (auto *c : section.members)
+				(dynamic_cast<juce::Slider *>(c->control.get()) != nullptr ? knobs : choices).push_back(c);
 
-			if (i >= 2)
+			for (size_t i = 0; i < choices.size(); i += 2)
 			{
-				ctrlL = couplingCtrls[i - 2];
-				i--;
-			}
-
-			if (ctrlL != nullptr)
-			{
-				const float halfW = (w - 4.0f) * 0.5f;
-				const int leftW = static_cast<int>(halfW);
-				const int rightX = static_cast<int>(x + halfW + 4.0f);
-				const int rightW = static_cast<int>(halfW);
-
-				const int rowTop = bottomY - 50;
-				ctrlL->label->setBounds(x, rowTop, leftW, 13);
-				ctrlL->control->setBounds(x, rowTop + 14, leftW, 36);
-
-				ctrlR->label->setBounds(rightX, rowTop, rightW, 13);
-				ctrlR->control->setBounds(rightX, rowTop + 14, rightW, 36);
-
-				bottomY = rowTop - 4;
-			}
-			else
-			{
-				const int rowTop = bottomY - 50;
-				ctrlR->label->setBounds(x, rowTop, w, 13);
-				ctrlR->control->setBounds(x, rowTop + 14, w, 36);
-				bottomY = rowTop - 4;
-			}
-		}
-
-		if (geomCtrl != nullptr && bodyCtrl != nullptr)
-		{
-			const float halfW = (w - 4.0f) * 0.5f;
-			const int leftW = static_cast<int>(halfW);
-			const int rightX = static_cast<int>(x + halfW + 4.0f);
-			const int rightW = static_cast<int>(halfW);
-
-			geomCtrl->label->setBounds(x, y, leftW, 13);
-			geomCtrl->control->setBounds(x, y + 14, leftW, 22);
-
-			bodyCtrl->label->setBounds(rightX, y, rightW, 13);
-			bodyCtrl->control->setBounds(rightX, y + 14, rightW, 22);
-
-			y += 40;
-		}
-		else if (geomCtrl != nullptr)
-		{
-			geomCtrl->label->setBounds(x, y, w, 13);
-			y += 14;
-			geomCtrl->control->setBounds(x, y, w, 22);
-			y += 24;
-		}
-		else if (bodyCtrl != nullptr)
-		{
-			bodyCtrl->label->setBounds(x, y, w, 13);
-			y += 14;
-			bodyCtrl->control->setBounds(x, y, w, 22);
-			y += 24;
-		}
-
-		auto isExcluded = [&](const ParamControl *candidate)
-		{
-			if (candidate == geomCtrl || candidate == bodyCtrl)
-				return true;
-			return std::find(couplingCtrls.begin(), couplingCtrls.end(), candidate) != couplingCtrls.end();
-		};
-
-		for (size_t i = 0; i < controls.size(); ++i)
-		{
-			auto &ctrl = controls[i];
-			if (isExcluded(ctrl.get()))
-				continue;
-
-			bool isCombo = (dynamic_cast<juce::ComboBox *>(ctrl->control.get()) != nullptr);
-			bool isSlider = (dynamic_cast<juce::Slider *>(ctrl->control.get()) != nullptr);
-
-			if (isCombo)
-			{
-				if (i + 1 < controls.size() && !isExcluded(controls[i + 1].get()) && dynamic_cast<juce::ComboBox *>(controls[i + 1]->control.get()) != nullptr)
+				auto row = area.removeFromTop(LABEL_HEIGHT + CHOICE_HEIGHT);
+				for (size_t j = i; j < std::min(i + 2, choices.size()); ++j)
 				{
-					float halfW = (w - 4.0f) * 0.5f;
-
-					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
-					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 22);
-
-					auto &ctrlR = controls[i + 1];
-					int xR = static_cast<int>(x + halfW + 4.0f);
-					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
-					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 22);
-
-					y += 40;
-					i++;
+					auto cell = row.removeFromLeft(pairWidth);
+					row.removeFromLeft(GAP);
+					choices[j]->label->setBounds(cell.removeFromTop(LABEL_HEIGHT));
+					choices[j]->control->setBounds(cell);
 				}
-				else
-				{
-					ctrl->label->setBounds(x, y, w, 13);
-					y += 14;
-					ctrl->control->setBounds(x, y, w, 22);
-					y += 24;
-				}
+				area.removeFromTop(ROW_GAP);
 			}
-			else if (isSlider)
+
+			for (size_t i = 0; i < knobs.size(); i += KNOB_COLUMNS)
 			{
-				if (i + 1 < controls.size() && !isExcluded(controls[i + 1].get()) && dynamic_cast<juce::Slider *>(controls[i + 1]->control.get()) != nullptr)
+				auto row = area.removeFromTop(LABEL_HEIGHT + KNOB_HEIGHT);
+				for (size_t j = i; j < std::min(i + KNOB_COLUMNS, knobs.size()); ++j)
 				{
-					float halfW = (w - 4.0f) * 0.5f;
-
-					ctrl->label->setBounds(x, y, static_cast<int>(halfW), 13);
-					ctrl->control->setBounds(x, y + 14, static_cast<int>(halfW), 36);
-
-					auto &ctrlR = controls[i + 1];
-					int xR = static_cast<int>(x + halfW + 4.0f);
-					ctrlR->label->setBounds(xR, y, static_cast<int>(halfW), 13);
-					ctrlR->control->setBounds(xR, y + 14, static_cast<int>(halfW), 36);
-
-					y += 52;
-					i++;
+					auto cell = row.removeFromLeft(columnWidth);
+					row.removeFromLeft(GAP);
+					knobs[j]->label->setBounds(cell.removeFromTop(LABEL_HEIGHT));
+					knobs[j]->control->setBounds(cell);
 				}
-				else
-				{
-					ctrl->label->setBounds(x, y, w, 13);
-					y += 14;
-					ctrl->control->setBounds(x, y, w, 36);
-					y += 42;
-				}
-			}
-			else
-			{
-				ctrl->label->setBounds(x, y, w, 13);
-				y += 14;
-				ctrl->control->setBounds(x, y, w, 24);
-				y += 26;
+				area.removeFromTop(ROW_GAP);
 			}
 		}
 	}
 
 	void mouseDown(const juce::MouseEvent &e) override
 	{
-		if (e.mods.isPopupMenu())
+		if (!e.mods.isPopupMenu())
+			return;
+		for (auto &ctrl : controls)
 		{
-			for (auto &ctrl : controls)
+			if (e.eventComponent == ctrl->label.get() || e.eventComponent == ctrl->control.get() ||
+				ctrl->control->isParentOf(e.eventComponent) || ctrl->label->isParentOf(e.eventComponent))
 			{
-				if (e.eventComponent == ctrl->label.get() || e.eventComponent == ctrl->control.get() ||
-					ctrl->control->isParentOf(e.eventComponent) || ctrl->label->isParentOf(e.eventComponent))
-				{
-					if (onRightClick)
-						onRightClick(ctrl->paramId, ctrl->control.get());
-					return;
-				}
+				if (onRightClick)
+					onRightClick(ctrl->paramId, ctrl->control.get());
+				return;
 			}
 		}
-	}
-
-	int getRequiredHeight() const
-	{
-		int h = 30 + 8;
-		for (size_t i = 0; i < controls.size(); ++i)
-		{
-			auto &ctrl = controls[i];
-			if (dynamic_cast<juce::ComboBox *>(ctrl->control.get()) != nullptr)
-			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::ComboBox *>(controls[i + 1]->control.get()) != nullptr)
-				{
-					h += 36 + 3;
-					i++;
-				}
-				else
-				{
-					h += 36 + 3;
-				}
-			}
-			else if (dynamic_cast<juce::Slider *>(ctrl->control.get()) != nullptr)
-			{
-				if (i + 1 < controls.size() && dynamic_cast<juce::Slider *>(controls[i + 1]->control.get()) != nullptr)
-				{
-					h += 50 + 3;
-					i++;
-				}
-				else
-				{
-					h += 50 + 3;
-				}
-			}
-			else
-			{
-				h += 38 + 3;
-			}
-		}
-		return h;
 	}
 
 	struct ParamControl
@@ -369,6 +181,91 @@ public:
 	const std::vector<std::unique_ptr<ParamControl>> &getControls() const { return controls; }
 
 private:
+	struct Section
+	{
+		std::unique_ptr<SectionDivider> divider;
+		std::vector<ParamControl *> members;
+	};
+
+	static constexpr int PADDING = 6;
+	static constexpr float HEADER_HEIGHT = 28.0f;
+	static constexpr int DIVIDER_HEIGHT = 16;
+	static constexpr int LABEL_HEIGHT = 13;
+	static constexpr int CHOICE_HEIGHT = 22;
+	static constexpr int KNOB_HEIGHT = 34;
+	static constexpr int KNOB_COLUMNS = 3;
+	static constexpr int GAP = 4;
+	static constexpr int ROW_GAP = 3;
+
+	static const instrument::ParamDef *findDefinition(const juce::String &id)
+	{
+		for (const auto &def : instrument::ParameterRegistry::definitions())
+		{
+			if (id == juce::String(def.id))
+				return &def;
+		}
+		return nullptr;
+	}
+
+	int readChoice(const char *suffix) const
+	{
+		auto *param = apvtsRef.getRawParameterValue(modPrefix + suffix);
+		return param ? static_cast<int>(std::lround(param->load())) : 0;
+	}
+
+	ParamControl *control(const char *suffix) const
+	{
+		for (auto &c : controls)
+		{
+			if (c->paramId == modPrefix + suffix)
+				return c.get();
+		}
+		return nullptr;
+	}
+
+	void setState(const char *suffix, bool enabled, const juce::String &label = {})
+	{
+		if (auto *c = control(suffix))
+		{
+			c->control->setEnabled(enabled);
+			c->label->setEnabled(enabled);
+			if (label.isNotEmpty())
+				c->baseName = label;
+			c->label->setText(c->baseName, juce::dontSendNotification);
+		}
+	}
+
+	// What each knob means for the current body.
+	void updateEnabledStates()
+	{
+		using namespace instrument;
+		const int geom = readChoice("geom");
+		const bool off = geom == GEOM_OFF;
+		const bool keytrack = readChoice("keytrack") != 0;
+		const bool air = geom == GEOM_OPEN_TUBE || geom == GEOM_CLOSED_TUBE || geom == GEOM_CONE;
+		const bool vocal = geom == GEOM_VOCAL_TRACT;
+
+		for (auto &c : controls)
+		{
+			const bool always = c->paramId.endsWith("_geom") || c->paramId.startsWith("coup_");
+			c->control->setEnabled(always || !off);
+			c->label->setEnabled(always || !off);
+		}
+		if (off)
+			return;
+
+		static const char *SHAPE_LABELS[GEOM_COUNT] = {"Shape", "Shape", "Undercut", "Dense / Kettle", "Flat / Bell", "Aspect",
+													   "Shape", "Shape", "Taper", "Vowel a-e-i-o-u"};
+		const bool hasShape = geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE;
+		setState("shape", hasShape, SHAPE_LABELS[juce::jlimit(0, GEOM_COUNT - 1, geom)]);
+		setState("material", !air && !vocal);
+		setState("tension", geom == GEOM_STRING || geom == GEOM_MEMBRANE, geom == GEOM_MEMBRANE ? "Tension N/m" : "Tension N");
+		setState("thickness", !vocal, geom == GEOM_STRING ? "Diameter" : (air ? "Bore Radius" : "Thickness"));
+		setState("size", vocal || !keytrack, vocal ? "Tract Length" : "Size");
+		setState("keytrack", !vocal);
+		repaint();
+	}
+
 	void addControl(juce::AudioProcessorValueTreeState &apvts, const instrument::ParamDef &def, const juce::String &displayName, juce::Colour knobColour)
 	{
 		auto ctrl = std::make_unique<ParamControl>();
@@ -376,7 +273,7 @@ private:
 		ctrl->baseName = displayName;
 
 		ctrl->label = std::make_unique<juce::Label>("", displayName);
-		ctrl->label->setFont(juce::FontOptions(11.0f, juce::Font::bold));
+		ctrl->label->setFont(juce::FontOptions(10.5f, juce::Font::bold));
 		ctrl->label->setJustificationType(juce::Justification::centred);
 		ctrl->label->setColour(juce::Label::textColourId, juce::Colour(210, 215, 220));
 		ctrl->label->addMouseListener(this, true);
@@ -393,7 +290,7 @@ private:
 		}
 		else if (def.type == instrument::ParamType::Bool)
 		{
-			auto btn = std::make_unique<juce::ToggleButton>(displayName);
+			auto btn = std::make_unique<juce::ToggleButton>(); // the label above names it
 			ctrl->buttonAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, def.id, *btn);
 			btn->addMouseListener(this, true);
 			addAndMakeVisible(*btn);
@@ -405,9 +302,7 @@ private:
 			slider->setColour(juce::Slider::rotarySliderFillColourId, knobColour);
 			const juce::String unitCopy = def.unit;
 			slider->textFromValueFunction = [unitCopy](double v)
-			{
-				return ui::formatCompactSliderValue(v, unitCopy);
-			};
+			{ return ui::formatCompactSliderValue(v, unitCopy); };
 			slider->updateText();
 			ctrl->sliderAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, def.id, *slider);
 			slider->addMouseListener(this, true);
@@ -420,8 +315,9 @@ private:
 
 	juce::AudioProcessorValueTreeState &apvtsRef;
 	juce::String modPrefix;
-	std::vector<std::unique_ptr<ParamControl>> controls;
 	juce::String moduleTitle;
 	juce::Colour headerColour;
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
+	std::vector<std::unique_ptr<ParamControl>> controls;
+	std::vector<Section> sections;
 };

@@ -129,6 +129,7 @@ target_sources(GrmMonolith PRIVATE
     src/PluginEditor.cpp
     src/widgets/IconButton.cpp
     src/widgets/MixerPanel.cpp
+    src/widgets/PresetBar.cpp
     src/widgets/VuMeter.cpp
     src/style/Assets.cpp
     src/style/IconLibrary.cpp
