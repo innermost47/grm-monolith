@@ -1,12 +1,15 @@
 # GRM Monolith
 
-VST3 and Standalone modular physical modeling synthesizer built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
+VST3 and Standalone physical modelling synthesizer built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
-Driven by relational physics and modal synthesis: **GRM Monolith solves coupled vibrating bodies in real time, features independent per-module LFO modulators with real-time animated visual rings, a live 16-step poly-acoustic modular sequencer with 5 exciter types per track, an integrated 5-channel mixer console with true stereo VU-meters and GRM auto-gain staging, universal MIDI Learn across all parameters, a streamlined multi-card modular UI, and runs the audio engine safely on a dedicated real-time thread.**
+Four vibrating bodies, each struck, plucked, bowed, blown or sung, ring together in a room. Every body is
+made of a real material and obeys its own laws; a GRM network solves its fundamental, its impedance and how
+much energy it shares with the others. No samples: drums, mallets, bells, piano, harp, violin, flute,
+clarinet, didgeridoo, choirs and pads all come out of the same physics.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot5.png)
+![GRM Monolith UI](docs/screenshot-0.2.0.png)
 
 ## Videos demos (headphones recommended for low frequencies)
 
@@ -30,107 +33,101 @@ https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
 
 ## Features
 
-* **4-Module Acoustic Assembly**: Couple up to four independent physical vibrating bodies (*Strings, Bars, Membranes, Thin Discs, Plates, Acoustic Tubes*) through an impedance transfer matrix.
-* **Independent Per-Module LFO Modulators**:
-  * **Stacked Modular Sub-Cards**: Each sound module (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) features its own dedicated LFO card stacked neatly beneath it.
-  * **Waveforms**: Sine, Triangle, Saw, Square, and organic Chaos noise.
-  * **Physical Targets**: Modulate structural properties in real time (*Tension, Loss, Shape Z, Pickup*).
-  * **Visual Feedback**: Glowing modulation rings track LFO motion around target parameter knobs using matching accent colors.
-* **Poly-Acoustic 16-Step Modular Sequencer**:
-  * **4 Independent Tracks (`ALPHA` to `DELTA`)**: Arranged in an ergonomic 2×2 grid above the rack.
-  * **Per-Step Gate, Note & Velocity**:
-    * **Interactive Gate**: Click to toggle step on/off.
-    * **Pitch Dropdown Menu**: Click any note box to open an instant pop-up menu featuring direct 1-click access to the current octave's 12 chromatic notes, plus submenus spanning Octaves 1 to 6.
-    * **Dynamic Velocity Bar**: Interactive vertical fader per step to adjust impact and timbre dynamics.
-  * **User-Selected Exciters per Track (5 Types)**: Choose independently between **Strike** (percussive hammer), **Pluck** (sharp plectrum release), **Bow** (continuous friction stroke), **Blow** (air jet turbulence), or **Break** (structural fracture/snap).
-  * **Simultaneous Inter-Body Coupling**: Firing individual exciters on different modules does *not* disable coupling; vibrating bodies continue to exchange energy, creating complex sympathetic resonances and organic acoustic textures.
-  * **Live Transport & Interactive BPM**:
-    * Seamless switching between **DAW Sync** (sample-accurate host PPQ alignment) and **Free BPM** (autonomous internal clock, fully responding to host Play/Stop transport).
-    * Smooth tempo editing via dedicated `[-]` / `[+]` stepping buttons with hold-to-repeat auto-acceleration, continuous vertical click-and-drag, or mouse wheel scrolling (20 to 300 BPM).
-    * Musical **Randomize** (generates riffs locked to pentatonic/minor scales) and **Clear** controls per track and globally.
-    * Real-time luminous playhead tracker.
-* **Integrated 5-Channel Mixer Console**:
-  * **Dedicated Channel Strips**: Individual vertical faders with tick marks, stereo panning knobs (`Pan`), and independent channel labeling for `ALP`, `BET`, `GAMMA`, `DEL`, and `MST`.
-  * **True Stereo VU-Meters**: Real-time peak level monitoring that accurately reflects stereo panned positioning across left and right channels.
-  * **GRM Relational Auto-Gain Staging**: Automatically balances output gain staging across active modules to prevent volume spikes when layering physical bodies.
-* **Smart Parameter State Management**:
-  * Dynamic GUI state listener that automatically disables, grays out, and locks irrelevant or inactive controls (e.g., disabling all parameters when a module is set to **"Off"**, or graying out **Tension** on rigid beams/plates that rely purely on bending stiffness).
-* **Universal MIDI Learn**:
-  * **Contextual Right-Click**: Right-click any knob, toggle button, or combo box to open a context menu (`MIDI Learn`, `Unmap CC`, `Clear All`).
-  * **Zero-Overhead Audio Processing**: 100% lock-free, zero-allocation MIDI CC processing on the real-time audio thread.
-  * **Visual Feedback**: Real-time pulsing amber indicator (`[ LEARN CC... ]`) while waiting for controller input, followed by a bright cyan badge (`[CC xx]`) once assigned.
-  * **Session Persistence**: Full automatic XML serialization and restoration of MIDI CC mappings inside your DAW project or preset state.
-* **Real-Time Parameter Tweaking**:
-  * Continuous coefficient updates without resetting modal states (`keepState = true`), allowing knobs (*loss, tension, thickness, density, Young's modulus, geometry, shape_z, shape_x, shape_y*) to be swept live while sequences loop without clicks or voice drops.
-* **Advanced 3D Shape Profiling (`shape_z`, `shape_x`, `shape_y`)**: Continuous morphological transformation—warp plate geometry into domes or elliptical profiles, flare acoustic tubes, or curve structural beams along multiple axes.
-* **Multi-Card Modular Rack UI**: Organizes synthesis controls into distinct modular cards (`ALPHA`, `BETA`, `GAMMA`, `DELTA`, `COUPLING & ROOM`, and the `MIXER`) with uniform grid spacing and clean minimal rotary knobs.
-* **Room & Space Acoustics (`core/RoomDSP`)**: Sabine 4-line Feedback Delay Network (FDN) reverberation stage with fractional delay smoothing and soft-saturation feedback protection.
+### Bodies
 
----
+Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its modes come from the body's own law:
 
-## 4-Body Modular Physical Synthesizer
+| Body | Model | Shape knob |
+|---|---|---|
+| **String** | Stiff string, `f_n = n f0 sqrt(1 + B n^2)`, `B = pi^3 E d^4 / (64 T L^2)` (Fletcher 1964) | - |
+| **Bar** | Free-free Euler-Bernoulli beam (`beta L` = 4.730, 7.853...) | Undercut: free bar to marimba tuning 1:4:10 (Bork 1995) |
+| **Membrane** | Circular membrane, Bessel zeros (Abramowitz & Stegun 9.5) | Dense (Weyl's law `f1 sqrt(k)`, the deep 0.1 sound) / ideal membrane / air-loaded kettledrum |
+| **Bell / Disc** | Free circular plate, Chladni's law (Rossing 1982), `lambda^2 = 5.253` (Leissa 1969) | Flat disc to minor-third church bell partials (Rossing & Perrin 1987) |
+| **Plate** | Simply supported Kirchhoff plate (Leissa 1969) | Aspect ratio 1:1 to 1:3 |
+| **Open Tube** | Air column open at both ends, end corrections (Levine & Schwinger 1948), wall losses | - |
+| **Closed Tube** | Air column closed at the mouthpiece: odd harmonics | - |
+| **Cone** | Truncated cone closed at its narrow end, `tan(kL) = -k x1` (Fletcher 1983) | Taper: complete cone (all harmonics) to cylinder (odd), didgeridoo in between |
+| **Vocal Tract** | Formants of Peterson & Barney (1952), scaled by the tract length | Vowel a - e - i - o - u |
 
-The synthesizer models a coupled acoustic system where excitation and inter-body transfer shape timbre and resonance physically rather than via samples.
+* **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
+* **Keytrack**: on, the body is scaled to play the note (a family of instruments); off, it plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
+* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano.
 
-In sequencer mode, each module can receive its own independent excitation while acoustic coupling remains fully active:
+### Exciters
 
-```text
-  SEQUENCER TRACK 1           SEQUENCER TRACK 2           SEQUENCER TRACK 3           SEQUENCER TRACK 4
-(Strike/Pluck/Bow/Blow/Break)(Strike/Pluck/Bow/Blow/Break)(Strike/Pluck/Bow/Blow/Break)(Strike/Pluck/Bow/Blow/Break)
-          │                           │                           │                           │
-          ▼                           ▼                           ▼                           ▼
-   ┌──────────────┐            ┌──────────────┐            ┌──────────────┐            ┌──────────────┐
-   │    ALPHA     │──Coupling─►│     BETA     │──Coupling─►│    GAMMA     │──Coupling─►│    DELTA     │
-   │ (e.g. String)│    1->2    │  (e.g. Bar)  │ 2->3 & 1->3│  (e.g. Disc) │    3->4    │ (e.g. Plate) │
-   └──────┬───────┘            └──────┬───────┘            └──────┬───────┘            └──────┬───────┘
-          │                           │                           │                           │
-          └───────────────────────────┴─────────────┬─────────────┴───────────────────────────┘
-                                                    │ Out Mix & Auto-Gain
-                                                    ▼
-                                           MIXER, ROOM & MASTER
-```
+One exciter per module, used by MIDI notes and by its sequencer track:
 
-### Supported Topologies per Module
+* **Strike**: Hertzian contact pulse; the contact time follows the mallet hardness (0.3 to 6 ms) and the velocity.
+* **Pluck**: the finger or plectrum pushes the body, then lets go.
+* **Bow**: rosin friction (Smith & Woodhouse 2000) solved implicitly against the body: true stick-slip at the body's pitch, sustained while the note is held.
+* **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
+* **Reed / Lips**: a pressure-controlled valve (Kergomard): clarinet, brass, didgeridoo.
+* **Voice**: a small choir of Rosenberg glottal pulses with vibrato, jitter and breath.
+* **Shake**: stochastic grain collisions, PhISEM (Cook 1997).
 
-1. **1D String**: Clamped inharmonic string with stiffness.
-2. **1D Bar**: Free-free Euler-Bernoulli beam (marimba, xylophone, chime).
-3. **2D Membrane**: Circular tensioned membrane (drum skins, toms, kicks).
-4. **2D Disc**: Free-edge circular plate with Chladni modes (cymbals, gongs, handpans, bells).
-5. **2D Plate**: Rectangular Kirchhoff plate (metal plates, soundboards).
-6. **Acoustic Tube**: Longitudinal fluid column with viscothermal and radiation losses.
+Self-sustained exciters adapt to the body they play (level and loop gain from the body's mass, damping and drive point), and all exciters are sample-rate independent.
+
+### Sympathy
+
+Six sympathy knobs couple every pair of modules. Bridge springs act both ways between the bodies; their stiffness follows the impedance transmission `4 Za Zb / (Za + Zb)^2` that the GRM network solves, so energy flows naturally where the modes of two bodies meet.
+
+### The GRM network
+
+On the solver thread, cppgrm builds one relational network for the instrument: each body's fundamental and impedance are relations written by the body itself, the material properties are measurements with their uncertainty, and the coupling transmissions tie the bodies together. The solved model reaches the audio thread through a lock-free triple buffer.
+
+### Room and output
+
+* **Room**: Sabine 4-line feedback delay network, stereo-balanced (Hadamard eigenvector input, paired output taps).
+* **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**, with 6 dB of headroom before it.
+* **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper.
+
+### Modulation
+
+One LFO per module (sine, triangle, saw, square, chaos) on pitch, tension, size, thickness, shape, strike or listening point, loss, brightness, pan, force or hardness, computed at control rate.
+
+### Sequencer
+
+* Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain).
+* **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. No play button, no tempo to set.
+* **Standalone**: its own clock, play / stop and tempo.
+* The pattern is saved with the session.
+
+### Presets
+
+23 factory sounds built from real instruments (kick 22", toms, snare, timpani, shaker, marimba, vibraphone, glockenspiel, church bell, gong, grand piano, harp, violin, cello, flute, clarinet, didgeridoo, choirs, pads), each with its sources; they are also the host's program list. User presets are saved in the user's application data folder (`GRM Monolith/Presets`).
+
+### MIDI and sessions
+
+* **MIDI Learn** on every control (right-click), saved with the session.
+* The whole state (parameters, sequencer, MIDI mappings) is saved and restored by the host; sessions from 0.1 are read.
 
 ---
 
 ## Architecture
 
-The engine uses a split-thread design combined with an atomic lock-free communication pipeline:
-
 ```text
-  Incoming MIDI (Notes / CC) & DAW Transport (PPQ / BPM)
-                           │
-                           ▼
-   ┌─── Real-Time Audio Thread (processBlock) ───────────────────────────┐
-   │  • MidiLearnManager: lock-free CC dispatcher & parameter controller │
-   │  • SequencerEngine: sample-accurate 16-step clock (Sync / Free)     │
-   │  • Mailbox::take: lock-free pointer swap, zero allocation           │
-   │  • Engine::updateModel: live modal coefficient update (keepState)   │
-   │  • Engine::triggerSequencerModule: per-track excitation & note pitch │
-   │  • 4 coupled modal resonator banks with inter-body transfer         │
-   │  • 5-Channel Mixer Console + True Stereo VU-Meters + GRM Auto-Gain  │
-   │  • Sabine FDN RoomDSP + Master Transparent Brickwall Limiter        │
-   └──────────────────────────────────▲──────────────────────────────────┘
-                                      │ Mailbox::post (lock-free)
-   ┌─── Background Worker Thread (SolverThread) ─────────────────────────┐
-   │  • Solves cppgrm relational equations on parameter changes          │
-   │  • Computes physical tension, mass, and modal frequencies           │
-   └──────────────────────────────────▲──────────────────────────────────┘
-                                      │ atomic dirty flag
-   ┌─── Message Thread (JUCE UI) ────────────────────────────────────────┐
-   │  • Multi-Card Modular Rack Editor (Alpha-Delta, LFOs, Mixer, Room)  │
-   │  • StepSequencerComponent: 2x2 grid, note dropdowns, velocity bars  │
-   │  • MIDI Learn popup menu handler & visual CC feedback               │
-   └─────────────────────────────────────────────────────────────────────┘
+  MIDI and host transport
+            |
+            v
+  +-- Audio thread (processBlock) --------------------------------------+
+  |  StepScheduler: step boundaries on their exact sample              |
+  |  block rendered in ranges split at every MIDI event and step        |
+  |  Engine: 8-note polyphony (+ fading spares) and a sequencer voice    |
+  |    ModularVoice: 4 ResonatorBanks, their ExciterRacks, LFOs,        |
+  |                  SympatheticCoupling                                 |
+  |  RoomDSP -> OutputStage                                             |
+  +----------------------------^----------------------------------------+
+                               | TripleBuffer (lock-free, no allocation)
+  +-- Solver thread -----------+----------------------------------------+
+  |  NetworkSolver: GRM network of bodies, materials and couplings      |
+  +----------------------------^----------------------------------------+
+                               | ParameterSource
+  +-- Message thread (UI) -----+----------------------------------------+
+  |  Front panels, LFO cards, mixer, sequencer, presets, MIDI learn     |
+  +---------------------------------------------------------------------+
 ```
+
+The audio thread never allocates and never locks (checked by the test suite).
 
 ---
 
@@ -167,8 +164,22 @@ cmake --build build -j
 
 ### Build Artifacts
 
-* **VST3**: `build/GrmOpenLabs_artefacts/Release/VST3/GRM Monolith.vst3`
-* **Standalone**: `build/GrmOpenLabs_artefacts/Release/Standalone/GRM Monolith.exe`
+* **VST3**: `build/GrmMonolith_artefacts/Release/VST3/GRM Monolith.vst3`
+* **Standalone**: `build/GrmMonolith_artefacts/Release/Standalone/GRM Monolith.exe`
+
+### Tests
+
+```sh
+cmake --build build --config Release --target GrmMonolithTests
+build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests            # run every test
+build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # record new golden renders
+```
+
+The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
+exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
+sample accuracy, session save and reload, the real-time path (no allocation, lock-free exchange), the output
+stage (never full scale), the membrane's deep bass, every factory preset, and golden renders of the whole
+engine. Golden renders are local (`tests/golden`, not versioned).
 
 ---
 
