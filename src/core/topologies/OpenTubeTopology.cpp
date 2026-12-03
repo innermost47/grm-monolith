@@ -28,4 +28,12 @@ namespace instrument
 		}
 		return AirColumn::mass(p.thickness, SPEED_OF_SOUND / (2.0 * f0));
 	}
+
+	// An organ rank: the bore follows Toepfer's normal scale, the length gives what the law asks.
+	ScalingLaw OpenTubeTopology::scaling() const
+	{
+		ScalingLaw law;
+		law.thickness = DimensionScaling::scaled(SCALING_TUBE_BORE_EXPONENT, SCALING_TUBE_BORE_SPREAD);
+		return law;
+	}
 }

@@ -41,6 +41,50 @@ namespace instrument
 	constexpr double AIR_DENSITY = 1.204;	 // kg/m^3, dry air at 20 degC, 1 atm
 	constexpr double SABINE_CONSTANT = 0.161;
 
+	// ---- Family scaling: how instrument makers spread a change of note over a body's dimensions ----------
+	// A keytracked body is solved by the GRM network for every note (NoteMapSolver): the body's law plays the note
+	// exactly, the knobs set the body at its own pitch, and each dimension follows its instrument family as
+	// x ~ f^exponent, held as a measurement whose sigma (dex) is spread x |log10(f / f_own)|, the spread being the
+	// half-range of the published values. A free dimension gives what the law asks; a pinned one keeps its knob.
+	// Piano strings: length x1.88 to x1.94 per octave down, tensions kept comparable, longer strings thicker
+	// (HyperPhysics, "Piano strings"; Conklin, KTH lectures on piano design, "Strings").
+	constexpr double SCALING_STRING_SIZE_EXPONENT = -0.933;
+	constexpr double SCALING_STRING_SIZE_SPREAD = 0.023;
+	// Timpani: a standard set of 32/29/26/23 in drums plays D2-A3, each drum a fifth by its head tension; a 33 in drum
+	// reaches C2 and a 20 in piccolo C4 (Wikipedia, "Timpani"): diameter ~ f^-0.48 (set) and f^-0.36 (extremes).
+	constexpr double SCALING_MEMBRANE_SIZE_EXPONENT = -0.42;
+	constexpr double SCALING_MEMBRANE_SIZE_SPREAD = 0.06;
+	// Marimba and xylophone bars, measured (La Favre, "Marimba bar dimensions", lafavre.us): length ~ f^-0.320 (5-octave
+	// rosewood marimba), f^-0.317 (padauk marimba), f^-0.399 (Deagan xylophone); thickness ~ f^-0.040, f^-0.213 and
+	// f^0. Real bars are undercut, which lowers their note: the network reconciles them with the uniform bar's law.
+	constexpr double SCALING_BAR_SIZE_EXPONENT = -0.345;
+	constexpr double SCALING_BAR_SIZE_SPREAD = 0.041;
+	constexpr double SCALING_BAR_THICKNESS_EXPONENT = -0.084;
+	constexpr double SCALING_BAR_THICKNESS_SPREAD = 0.107;
+	// Bells of similar profiles: f R = k, every dimension ~ 1/f (Hibbert, "Bell weights, sizes and frequencies";
+	// Rossing & Sathoff, ASA 1993).
+	constexpr double SCALING_BELL_EXPONENT = -1.0;
+	constexpr double SCALING_BELL_SPREAD = 0.0;
+	// Organ flue pipes, Toepfer's normal scale: the diameter halves in 16 to 17 semitones (Wikipedia, "Organ flue pipe
+	// scaling"; Acta Acustica 2025, aacus240117; Pykett, "Pipe scales and harmonic spectra"): bore ~ f^-0.706 to f^-0.75.
+	constexpr double SCALING_TUBE_BORE_EXPONENT = -0.728;
+	constexpr double SCALING_TUBE_BORE_SPREAD = 0.022;
+	// Saxophones: cone half-angle 1.74 deg (soprano) and 1.52 deg (tenor, an octave lower) (Wolfe, UNSW, "Bore angle
+	// of woodwinds"): the bore follows the length but for the angle, ~ f^-0.805; spread: half of its departure
+	// from exact similarity (estimate, one family measured).
+	constexpr double SCALING_CONE_BORE_EXPONENT = -0.805;
+	constexpr double SCALING_CONE_BORE_SPREAD = 0.1;
+	// Sigma (dex) of what holds exactly in a GRM network: a body's law, a knob value, a scaled dimension at the
+	// body's own pitch.
+	constexpr double GRM_EXACT_SIGMA_DEX = 1e-9;
+
+	// ---- Note map: one solved body per semitone, wide enough for every note, pitch knob and pitch LFO ------
+	constexpr int MIDI_NOTE_MIN = 0;
+	constexpr int MIDI_NOTE_MAX = 127;
+	constexpr int NOTE_MAP_MARGIN_SEMITONES = 36; // the pitch knob and the pitch LFO together (checked below)
+	constexpr int NOTE_MAP_LOWEST_NOTE = MIDI_NOTE_MIN - NOTE_MAP_MARGIN_SEMITONES;
+	constexpr int NOTE_MAP_SIZE = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 2 * NOTE_MAP_MARGIN_SEMITONES + 1;
+
 	// ---- Parameter ranges shared by the parameter layout and the modulation clamps -----
 	constexpr double PARAM_PITCH_MIN = -24.0;
 	constexpr double PARAM_PITCH_MAX = 24.0;
@@ -256,6 +300,9 @@ namespace instrument
 	constexpr double LFO_UNIT_DEPTH = 0.5;	   // 0..1 targets (shape, hardness)
 	constexpr double LFO_POSITION_DEPTH = 0.3;
 	constexpr double LFO_PITCH_DEPTH_SEMITONES = 12.0;
+	static_assert(NOTE_MAP_MARGIN_SEMITONES >= PARAM_PITCH_MAX + LFO_PITCH_DEPTH_SEMITONES &&
+					  NOTE_MAP_MARGIN_SEMITONES >= -PARAM_PITCH_MIN + LFO_PITCH_DEPTH_SEMITONES,
+				  "the note map must cover every note shifted by the pitch knob and the pitch LFO");
 	constexpr double LFO_TILT_DEPTH = 1.0;
 	constexpr double LFO_PAN_DEPTH = 0.8;
 

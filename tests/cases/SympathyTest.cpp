@@ -5,11 +5,11 @@
 #include <cmath>
 #include <cstdio>
 #include "core/CoreConstants.hpp"
-#include "core/MaterialLibrary.h"
 #include "core/ParameterRegistry.h"
 #include "core/ResonatorBank.h"
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/StrikePulse.h"
+#include "support/TestBodies.h"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -30,13 +30,7 @@ namespace grmtest
 
 		instrument::BodyModuleParams body(int geom)
 		{
-			instrument::BodyModuleParams p;
-			p.geom = geom;
-			p.material = geom == instrument::GEOM_MEMBRANE ? instrument::MATERIAL_MYLAR : instrument::MATERIAL_STEEL;
-			const auto &m = instrument::MaterialLibrary::get(p.material);
-			p.density = m.density;
-			p.young = m.young;
-			p.poisson = m.poisson;
+			auto p = TestBodies::make(geom, geom == instrument::GEOM_MEMBRANE ? instrument::MATERIAL_MYLAR : instrument::MATERIAL_STEEL);
 			p.thickness = geom == instrument::GEOM_MEMBRANE ? 0.00025 : 0.001;
 			p.tension = geom == instrument::GEOM_MEMBRANE ? 2000.0 : 80.0;
 			return p;

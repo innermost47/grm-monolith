@@ -13,5 +13,6 @@ namespace instrument
 		double fundamental(const BodyModuleParams &params) const override;
 		double impedance(const BodyModuleParams &params) const override;
 		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
+		ScalingLaw scaling() const override;
 	};
 }

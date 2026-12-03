@@ -7,6 +7,7 @@
 #include "models/ContactResidual.hpp"
 #include "models/DrivePoint.hpp"
 #include "models/ModeBuffer.hpp"
+#include "models/NoteMap.hpp"
 #include "core/topologies/Topology.h"
 
 namespace instrument
@@ -18,7 +19,9 @@ namespace instrument
 		void reset();
 
 		// noteF0: frequency of the played note (Hz). The body sounds it when keytracked, its own pitch otherwise.
-		void setup(const BodyModuleParams &params, double noteF0, double sampleRate, bool keepState = false);
+		// A keytracked body takes the shape the note map gives for its note (none: the knobs as they are).
+		void setup(const BodyModuleParams &params, double noteF0, double sampleRate, bool keepState = false,
+				   const NoteMap *noteMap = nullptr);
 		// exciterForce acts at the excitation point, couplingForce at the coupling (listening) point, and
 		// contactForces (one per contact point, or none) at the contact points. All also drive the modes above
 		// the bank (modal truncation residual).

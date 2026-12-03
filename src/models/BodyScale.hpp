@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+
+namespace instrument
+{
+	// The body that plays one note, relative to the knobs: natural logarithms of the factors applied to the size,
+	// thickness and tension (0: the knob value). Kept as logarithms so notes in between interpolate geometrically.
+	struct BodyScale
+	{
+		double logSize = 0.0;
+		double logThickness = 0.0;
+		double logTension = 0.0;
+	};
+}

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include "core/NoteScaling.h"
 #include "core/topologies/TopologyRegistry.h"
 
 namespace instrument
@@ -70,20 +71,23 @@ namespace instrument
 		contactCount = SNARE_CONTACT_POINTS;
 	}
 
-	void ResonatorBank::setup(const BodyModuleParams &p, double noteF0, double sr, bool keepState)
+	void ResonatorBank::setup(const BodyModuleParams &knobs, double noteF0, double sr, bool keepState, const NoteMap *noteMap)
 	{
 		if (!keepState)
 			reset();
 
-		const Topology *topology = TopologyRegistry::forGeometry(p.geom);
+		const Topology *topology = TopologyRegistry::forGeometry(knobs.geom);
 		if (topology == nullptr)
 		{
 			count = 0;
 			return;
 		}
 
-		const double baseF0 = (p.keytrack && topology->followsNote()) ? noteF0 : topology->fundamental(p);
-		const double f0 = baseF0 * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
+		const bool keytracked = knobs.keytrack && topology->followsNote();
+		const double baseF0 = keytracked ? noteF0 : topology->fundamental(knobs);
+		const double f0 = baseF0 * std::pow(2.0, knobs.pitchOffset / SEMITONES_PER_OCTAVE);
+		// A keytracked body is the one the GRM network solved for this note.
+		const BodyModuleParams p = (keytracked && noteMap != nullptr) ? NoteScaling::apply(knobs, *noteMap, f0) : knobs;
 
 		const int previousCount = count;
 		const double previousGain = outputGain;

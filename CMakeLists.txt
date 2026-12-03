@@ -87,6 +87,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NetworkSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteMapSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteScaling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Tuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OutputStage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PanLaw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ParameterRegistry.cpp

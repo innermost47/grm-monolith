@@ -6,30 +6,17 @@
 #include <cstdio>
 #include <vector>
 #include "core/CoreConstants.hpp"
-#include "core/MaterialLibrary.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/topologies/TopologyRegistry.h"
 #include "core/topologies/VocalTractTopology.h"
+#include "support/TestBodies.h"
 
 namespace grmtest
 {
 	namespace
 	{
 		constexpr double F0 = 110.0;
-
-		instrument::BodyModuleParams body(int geom, int material, double shape)
-		{
-			instrument::BodyModuleParams p;
-			p.geom = geom;
-			p.material = material;
-			p.shape = shape;
-			const auto &m = instrument::MaterialLibrary::get(material);
-			p.density = m.density;
-			p.young = m.young;
-			p.poisson = m.poisson;
-			return p;
-		}
 
 		std::vector<double> ratios(const instrument::BodyModuleParams &p)
 		{
@@ -66,26 +53,26 @@ namespace grmtest
 		bool ok = true;
 
 		{
-			auto p = body(GEOM_STRING, MATERIAL_STEEL, 0.0);
+			auto p = TestBodies::make(GEOM_STRING, MATERIAL_STEEL, 0.0);
 			const double length = std::sqrt(p.tension / (p.density * PI * p.thickness * p.thickness / 4.0)) / (2.0 * F0);
 			const double d2 = p.thickness * p.thickness;
 			const double b = PI * PI * PI * p.young * d2 * d2 / (64.0 * p.tension * length * length);
 			ok &= expectRatios("stiff string (Fletcher 1964)", ratios(p),
 							   {1.0, 2.0 * std::sqrt((1 + 4 * b) / (1 + b)), 3.0 * std::sqrt((1 + 9 * b) / (1 + b))}, 1e-9);
 		}
-		ok &= expectRatios("ideal membrane: Bessel zeros (A&S 9.5)", ratios(body(GEOM_MEMBRANE, MATERIAL_MYLAR, 0.5)),
+		ok &= expectRatios("ideal membrane: Bessel zeros (A&S 9.5)", ratios(TestBodies::make(GEOM_MEMBRANE, MATERIAL_MYLAR, 0.5)),
 						   {1.0, 3.8317 / 2.4048, 5.1356 / 2.4048, 5.5201 / 2.4048, 6.3802 / 2.4048}, 1e-6);
-		ok &= expectRatios("dense membrane: Weyl sqrt(k) (0.1 sound)", ratios(body(GEOM_MEMBRANE, MATERIAL_MYLAR, 0.0)),
+		ok &= expectRatios("dense membrane: Weyl sqrt(k) (0.1 sound)", ratios(TestBodies::make(GEOM_MEMBRANE, MATERIAL_MYLAR, 0.0)),
 						   {1.0, std::sqrt(2.0), std::sqrt(3.0), 2.0}, 1e-9);
-		ok &= expectRatios("free-free bar (F&R 2.15)", ratios(body(GEOM_BAR, MATERIAL_ROSEWOOD, 0.0)), {1.0, 2.7565, 5.4039}, 1e-3);
-		ok &= expectRatios("undercut marimba bar 1:4:10 (Bork 1995)", ratios(body(GEOM_BAR, MATERIAL_ROSEWOOD, 1.0)), {1.0, 4.0, 10.0}, 1e-9);
-		ok &= expectRatios("square Kirchhoff plate (Leissa 1969)", ratios(body(GEOM_PLATE, MATERIAL_STEEL, 0.0)), {1.0, 2.5, 2.5, 4.0}, 1e-9);
-		ok &= expectRatios("church bell partials (Rossing & Perrin 1987)", ratios(body(GEOM_BELL, MATERIAL_BELL_BRONZE, 1.0)),
+		ok &= expectRatios("free-free bar (F&R 2.15)", ratios(TestBodies::make(GEOM_BAR, MATERIAL_ROSEWOOD, 0.0)), {1.0, 2.7565, 5.4039}, 1e-3);
+		ok &= expectRatios("undercut marimba bar 1:4:10 (Bork 1995)", ratios(TestBodies::make(GEOM_BAR, MATERIAL_ROSEWOOD, 1.0)), {1.0, 4.0, 10.0}, 1e-9);
+		ok &= expectRatios("square Kirchhoff plate (Leissa 1969)", ratios(TestBodies::make(GEOM_PLATE, MATERIAL_STEEL, 0.0)), {1.0, 2.5, 2.5, 4.0}, 1e-9);
+		ok &= expectRatios("church bell partials (Rossing & Perrin 1987)", ratios(TestBodies::make(GEOM_BELL, MATERIAL_BELL_BRONZE, 1.0)),
 						   {0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 2.667, 3.0, 4.0}, 1e-9);
-		ok &= expectRatios("open tube: all harmonics", ratios(body(GEOM_OPEN_TUBE, MATERIAL_STEEL, 0.0)), {1.0, 2.0, 3.0, 4.0}, 1e-9);
-		ok &= expectRatios("closed tube: odd harmonics", ratios(body(GEOM_CLOSED_TUBE, MATERIAL_STEEL, 0.0)), {1.0, 3.0, 5.0, 7.0}, 1e-9);
-		ok &= expectRatios("cone, small taper: towards all harmonics", ratios(body(GEOM_CONE, MATERIAL_STEEL, 0.0)), {1.0, 2.0}, 0.1);
-		ok &= expectRatios("cone, large taper: towards odd harmonics", ratios(body(GEOM_CONE, MATERIAL_STEEL, 1.0)), {1.0, 3.0}, 0.1);
+		ok &= expectRatios("open tube: all harmonics", ratios(TestBodies::make(GEOM_OPEN_TUBE, MATERIAL_STEEL, 0.0)), {1.0, 2.0, 3.0, 4.0}, 1e-9);
+		ok &= expectRatios("closed tube: odd harmonics", ratios(TestBodies::make(GEOM_CLOSED_TUBE, MATERIAL_STEEL, 0.0)), {1.0, 3.0, 5.0, 7.0}, 1e-9);
+		ok &= expectRatios("cone, small taper: towards all harmonics", ratios(TestBodies::make(GEOM_CONE, MATERIAL_STEEL, 0.0)), {1.0, 2.0}, 0.1);
+		ok &= expectRatios("cone, large taper: towards odd harmonics", ratios(TestBodies::make(GEOM_CONE, MATERIAL_STEEL, 1.0)), {1.0, 3.0}, 0.1);
 
 		{
 			double f[VocalTractTopology::FORMANT_COUNT];

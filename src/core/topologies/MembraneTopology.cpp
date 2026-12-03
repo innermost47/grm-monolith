@@ -102,4 +102,13 @@ namespace instrument
 		}
 		return p.density * p.thickness * surfaceArea(p, f0);
 	}
+
+	// A set of timpani: the diameter follows the set, the head tension gives what the law asks, the film stays.
+	ScalingLaw MembraneTopology::scaling() const
+	{
+		ScalingLaw law;
+		law.size = DimensionScaling::scaled(SCALING_MEMBRANE_SIZE_EXPONENT, SCALING_MEMBRANE_SIZE_SPREAD);
+		law.tension = DimensionScaling::free();
+		return law;
+	}
 }

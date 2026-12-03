@@ -80,4 +80,12 @@ namespace instrument
 		}
 		return AirColumn::mass(p.thickness, SPEED_OF_SOUND * first / (2.0 * PI * f0));
 	}
+
+	// The saxophone family: the bore follows the length but for the cone angle, the length gives what the law asks.
+	ScalingLaw ConeTopology::scaling() const
+	{
+		ScalingLaw law;
+		law.thickness = DimensionScaling::scaled(SCALING_CONE_BORE_EXPONENT, SCALING_CONE_BORE_SPREAD);
+		return law;
+	}
 }

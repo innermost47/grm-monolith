@@ -76,4 +76,14 @@ namespace instrument
 		}
 		return p.density * p.thickness * WIDTH_TO_THICKNESS * p.thickness * length;
 	}
+
+	// Measured marimbas and xylophones: length and thickness both follow the family, the network reconciles them
+	// with the uniform bar's law (real bars are undercut).
+	ScalingLaw BarTopology::scaling() const
+	{
+		ScalingLaw law;
+		law.size = DimensionScaling::scaled(SCALING_BAR_SIZE_EXPONENT, SCALING_BAR_SIZE_SPREAD);
+		law.thickness = DimensionScaling::scaled(SCALING_BAR_THICKNESS_EXPONENT, SCALING_BAR_THICKNESS_SPREAD);
+		return law;
+	}
 }

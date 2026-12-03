@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "models/BodyModuleParams.hpp"
 #include "models/CouplingMatrix.hpp"
+#include "models/NoteMap.hpp"
 #include "models/RoomConfig.hpp"
 
 namespace instrument
@@ -11,6 +12,7 @@ namespace instrument
 	struct Model
 	{
 		BodyModuleParams modules[NUM_MODULES];
+		NoteMap noteMaps[NUM_MODULES]; // the body each module plays on every note (keytracked modules only)
 		CouplingMatrix coupling;
 		RoomConfig room;
 		double masterLevel = 0.0;

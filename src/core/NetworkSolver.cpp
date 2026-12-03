@@ -9,6 +9,7 @@
 #include "grm.hpp"
 #include "core/CoreConstants.hpp"
 #include "core/MaterialLibrary.h"
+#include "core/NoteMapSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/topologies/TopologyRegistry.h"
 
@@ -16,11 +17,6 @@ namespace instrument
 {
 	namespace
 	{
-		// Knob values are exact: pinned measurements.
-		constexpr double PINNED_SIGMA_DEX = 1e-9;
-		// Body laws hold exactly.
-		constexpr double LAW_SIGMA = 1e-9;
-
 		int readChoice(const Settings &s, const std::string &id)
 		{
 			return static_cast<int>(std::lround(s[id]));
@@ -128,9 +124,9 @@ namespace instrument
 			net.add_node(primitives[4], m.tension);
 			measurements[primitives[0]] = {m.density, relativeToDex(material.densitySpread)};
 			measurements[primitives[1]] = {m.young, relativeToDex(material.youngSpread)};
-			measurements[primitives[2]] = {m.thickness, PINNED_SIGMA_DEX};
-			measurements[primitives[3]] = {m.size, PINNED_SIGMA_DEX};
-			measurements[primitives[4]] = {m.tension, PINNED_SIGMA_DEX};
+			measurements[primitives[2]] = {m.thickness, GRM_EXACT_SIGMA_DEX};
+			measurements[primitives[3]] = {m.size, GRM_EXACT_SIGMA_DEX};
+			measurements[primitives[4]] = {m.tension, GRM_EXACT_SIGMA_DEX};
 
 			const PrimitiveNodes nodes{net.index(primitives[0]), net.index(primitives[1]), net.index(primitives[2]),
 									   net.index(primitives[3]), net.index(primitives[4])};
@@ -146,7 +142,7 @@ namespace instrument
 							   const double value = (topology->*law)(withPrimitives(base, nodes, v));
 							   return std::log10(std::max(v[outputNode], 1e-30)) - std::log10(std::max(value, 1e-30));
 						   },
-						   LAW_SIGMA);
+						   GRM_EXACT_SIGMA_DEX);
 			};
 			addLaw("fundamental_" + id, topology->fundamental(m), &Topology::fundamental);
 			addLaw("impedance_" + id, topology->impedance(m), &Topology::impedance);
@@ -173,7 +169,7 @@ namespace instrument
 						   {
 							   const double sum = v[nodeA] + v[nodeB];
 							   return std::log10(std::max(v[nodeTau], 1e-30)) - std::log10(std::max(4.0 * v[nodeA] * v[nodeB] / (sum * sum), 1e-30)); },
-						   LAW_SIGMA);
+						   GRM_EXACT_SIGMA_DEX);
 			}
 		}
 
@@ -194,6 +190,18 @@ namespace instrument
 			const std::string id = std::to_string(i);
 			m.physicalF0 = result["fundamental_" + id];
 			m.impedance = result["impedance_" + id];
+		}
+	}
+
+	// Every keytracked body gets, from its own network, the body it is on every note (NoteMapSolver).
+	void NetworkSolver::solveNoteMaps(Model &outModel)
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			const auto &m = outModel.modules[i];
+			const Topology *topology = TopologyRegistry::forGeometry(m.geom);
+			if (topology != nullptr && m.keytrack && topology->followsNote())
+				NoteMapSolver::solve(*topology, m, outModel.noteMaps[i]);
 		}
 	}
 
@@ -247,6 +255,15 @@ namespace instrument
 				return false;
 		}
 
+		for (const auto &map : model.noteMaps)
+		{
+			for (const auto &n : map.notes)
+			{
+				if (!finite({n.logSize, n.logThickness, n.logTension}))
+					return false;
+			}
+		}
+
 		for (int a = 0; a < NUM_MODULES; ++a)
 		{
 			for (int b = 0; b < NUM_MODULES; ++b)
@@ -266,6 +283,7 @@ namespace instrument
 		outModel.solvedSampleRate = sampleRate;
 		readModuleParameters(s, outModel);
 		solveBodies(outModel);
+		solveNoteMaps(outModel);
 		readCoupling(s, outModel);
 		solveRoom(s, sampleRate, outModel);
 		solveMasterGain(outModel);

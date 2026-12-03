@@ -3,6 +3,7 @@
 #pragma once
 #include "models/BodyModuleParams.hpp"
 #include "models/ModeBuffer.hpp"
+#include "models/ScalingLaw.hpp"
 
 namespace instrument
 {
@@ -29,5 +30,9 @@ namespace instrument
 
 		// False for bodies whose pitch comes from the exciter (a vocal tract only shapes formants).
 		virtual bool followsNote() const { return true; }
+
+		// How the body's instrument family changes it from note to note (see CoreConstants, family scaling).
+		// By default only the size follows the note: the family's practice has not been measured.
+		virtual ScalingLaw scaling() const { return {}; }
 	};
 }

@@ -68,4 +68,13 @@ namespace instrument
 		const double radius = std::sqrt(LAMBDA2_20 * PlateMechanics::flexuralFactor(p) / (2.0 * PI * f0));
 		return p.density * p.thickness * PI * radius * radius;
 	}
+
+	// Bells of similar profiles: diameter and wall both ~ 1/f.
+	ScalingLaw BellTopology::scaling() const
+	{
+		ScalingLaw law;
+		law.size = DimensionScaling::scaled(SCALING_BELL_EXPONENT, SCALING_BELL_SPREAD);
+		law.thickness = DimensionScaling::scaled(SCALING_BELL_EXPONENT, SCALING_BELL_SPREAD);
+		return law;
+	}
 }

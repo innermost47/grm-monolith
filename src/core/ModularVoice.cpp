@@ -4,17 +4,13 @@
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
+#include "core/Tuning.h"
 #include "models/LfoTarget.hpp"
 
 namespace instrument
 {
 	namespace
 	{
-		double noteFrequency(int midiNote)
-		{
-			return A4_FREQUENCY * std::pow(2.0, (midiNote - A4_MIDI_NOTE) / SEMITONES_PER_OCTAVE);
-		}
-
 		double scaled(double value, double lfoVal, double min, double max)
 		{
 			return std::clamp(value * (1.0 + lfoVal * LFO_RATIO_DEPTH), min, max);
@@ -75,7 +71,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			moduleVelocity[i] = 0.0;
-			bodies[i].setup(m.modules[i], moduleF0[i], sr, false);
+			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
 			lfos[i].reset();
 			forceScale[i] = 1.0;
@@ -91,7 +87,7 @@ namespace instrument
 
 	void ModularVoice::start(const Model &m, int n, double vel, double sr)
 	{
-		const double f0 = noteFrequency(n);
+		const double f0 = Tuning::noteFrequency(n);
 		for (double &f : moduleF0)
 			f = f0;
 		arm(m, sr);
@@ -116,9 +112,9 @@ namespace instrument
 		age = 0.0;
 		setTiming(sr);
 
-		moduleF0[moduleIdx] = noteFrequency(noteNum);
+		moduleF0[moduleIdx] = Tuning::noteFrequency(noteNum);
 		moduleVelocity[moduleIdx] = vel;
-		bodies[moduleIdx].setup(m.modules[moduleIdx], moduleF0[moduleIdx], sr, true);
+		bodies[moduleIdx].setup(m.modules[moduleIdx], moduleF0[moduleIdx], sr, true, &m.noteMaps[moduleIdx]);
 		bodyModulated[moduleIdx] = false;
 		holdModule(moduleIdx, true, m);
 		controlCountdown = 0;
@@ -169,7 +165,7 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			bodies[i].setup(m.modules[i], moduleF0[i], sr, true);
+			bodies[i].setup(m.modules[i], moduleF0[i], sr, true, &m.noteMaps[i]);
 			bodyModulated[i] = false;
 		}
 		controlCountdown = 0;
@@ -179,7 +175,7 @@ namespace instrument
 	{
 		if (!bodyModulated[i])
 			return;
-		bodies[i].setup(m.modules[i], moduleF0[i], sampleRate, true);
+		bodies[i].setup(m.modules[i], moduleF0[i], sampleRate, true, &m.noteMaps[i]);
 		bodyModulated[i] = false;
 	}
 
@@ -257,7 +253,7 @@ namespace instrument
 			return;
 		}
 
-		bodies[i].setup(modParams, moduleF0[i], sampleRate, true);
+		bodies[i].setup(modParams, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
 		bodyModulated[i] = true;
 	}
 

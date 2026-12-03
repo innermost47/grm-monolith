@@ -41,4 +41,13 @@ namespace instrument
 		}
 		return mu * length;
 	}
+
+	// A piano: the length follows the scale, the tension stays, the diameter gives what the law asks.
+	ScalingLaw StringTopology::scaling() const
+	{
+		ScalingLaw law;
+		law.size = DimensionScaling::scaled(SCALING_STRING_SIZE_EXPONENT, SCALING_STRING_SIZE_SPREAD);
+		law.thickness = DimensionScaling::free();
+		return law;
+	}
 }

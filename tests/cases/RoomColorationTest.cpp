@@ -8,6 +8,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomDSP.h"
+#include "core/Tuning.h"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -48,7 +49,7 @@ namespace grmtest
 			std::vector<double> levelsL, levelsR;
 			for (int n = FIRST_NOTE; n < FIRST_NOTE + NOTE_COUNT; ++n)
 			{
-				const double freq = instrument::A4_FREQUENCY * std::pow(2.0, (n - instrument::A4_MIDI_NOTE) / instrument::SEMITONES_PER_OCTAVE);
+				const double freq = instrument::Tuning::noteFrequency(n);
 				instrument::RoomDSP room;
 				room.applyConfig(model.room);
 				room.prepare(DEFAULT_SAMPLE_RATE);

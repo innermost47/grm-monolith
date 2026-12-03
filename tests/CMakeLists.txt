@@ -32,6 +32,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/StepSchedulerTest.cpp
     cases/SympathyTest.cpp
     cases/TopologyTest.cpp
+    cases/NoteMapTest.cpp
     cases/VoiceAllocationTest.cpp
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp
@@ -43,6 +44,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/OfflineRenderer.cpp
     support/PitchDetector.cpp
     support/ScenarioCatalog.cpp
+    support/TestBodies.cpp
 )
 
 target_include_directories(GrmMonolithTests PRIVATE

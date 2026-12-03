@@ -23,6 +23,7 @@
 #include "cases/RoomStereoBalanceTest.h"
 #include "cases/SessionStateTest.h"
 #include "cases/StepSchedulerTest.h"
+#include "cases/NoteMapTest.h"
 #include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
 #include "cases/VoiceAllocationTest.h"
@@ -67,6 +68,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<SessionStateTest>());
 		runner.add(std::make_unique<MembraneBassTest>());
 		runner.add(std::make_unique<TopologyTest>());
+		runner.add(std::make_unique<NoteMapTest>());
 		runner.add(std::make_unique<SympathyTest>());
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());
