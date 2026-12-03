@@ -143,6 +143,7 @@ namespace ui {
 		int modalButtonWidth = 110;
 		int modalMinHeight = 240;
 		int modalMaxHeight = 440;
+		int notePickerPadding = 6;
 	};
 
 	struct FontFamily

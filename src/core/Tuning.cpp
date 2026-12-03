@@ -15,4 +15,21 @@ namespace instrument
 	{
 		return A4_MIDI_NOTE + SEMITONES_PER_OCTAVE * std::log2(frequency / A4_FREQUENCY);
 	}
+
+	std::string Tuning::pitchClassName(int midiNote)
+	{
+		static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+		return names[((midiNote % OCTAVE_SEMITONES) + OCTAVE_SEMITONES) % OCTAVE_SEMITONES];
+	}
+
+	int Tuning::octaveOf(int midiNote)
+	{
+		const int octave = midiNote >= 0 ? midiNote / OCTAVE_SEMITONES : -((OCTAVE_SEMITONES - 1 - midiNote) / OCTAVE_SEMITONES);
+		return octave - NOTE_NAME_OCTAVE_OFFSET;
+	}
+
+	std::string Tuning::noteName(int midiNote)
+	{
+		return pitchClassName(midiNote) + std::to_string(octaveOf(midiNote));
+	}
 }

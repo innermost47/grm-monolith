@@ -7,11 +7,13 @@
 #include <functional>
 #include <tuple>
 #include "../core/ParameterRegistry.h"
+#include "../core/Tuning.h"
 #include "../models/ChoiceIconSet.hpp"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
 #include "../style/IconLibrary.h"
+#include "NoteGridPicker.h"
 
 class StepSequencerComponent : public juce::Component, private juce::Timer
 {
@@ -49,14 +51,6 @@ public:
 
 	~StepSequencerComponent() override = default;
 
-	static juce::String formatMidiNote(int midiNote)
-	{
-		static const char* noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-		int clamped = juce::jlimit(12, 108, midiNote);
-		int oct = (clamped / 12) - 2;
-		return juce::String(noteNames[clamped % 12]) + juce::String(oct);
-	}
-
 	void paint(juce::Graphics& g) override
 	{
 		auto bounds = getLocalBounds().toFloat();
@@ -64,9 +58,8 @@ public:
 		drawHeader(g, bounds.removeFromTop(HEADER_HEIGHT));
 
 		const auto areas = trackAreas();
-		const std::uint32_t colours[instrument::NUM_MODULES] = {palette.terracotta, palette.teal, palette.emerald, palette.mauve};
 		for (int t = 0; t < instrument::NUM_MODULES; ++t)
-			drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), juce::Colour(colours[t]), areas[t]);
+			drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), trackColour(t), areas[t]);
 	}
 
 	void mouseDown(const juce::MouseEvent& e) override
@@ -112,7 +105,7 @@ public:
 		{
 			int delta = (wheel.deltaY > 0.0f) ? 1 : ((wheel.deltaY < 0.0f) ? -1 : 0);
 			int cur = seqData.tracks[t].steps[stepIdx].note.load();
-			seqData.tracks[t].steps[stepIdx].note.store(juce::jlimit(24, 96, cur + delta));
+			seqData.tracks[t].steps[stepIdx].note.store(juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, cur + delta));
 			repaint();
 		}
 	}
@@ -125,6 +118,13 @@ private:
 	static constexpr float TRACK_HEADER_WIDTH = 98.0f;
 	static constexpr float HEADER_BUTTON_WIDTH = 34.0f;
 	static constexpr float ICON_PADDING = 4.0f;
+	static constexpr float SLIDE_TIE_HEIGHT = 3.0f; // the tie under the gates of a slide and its next step
+
+	juce::Colour trackColour(int trackIdx) const
+	{
+		const std::uint32_t colours[instrument::NUM_MODULES] = {palette.terracotta, palette.teal, palette.emerald, palette.mauve};
+		return juce::Colour(colours[trackIdx]);
+	}
 
 	struct HeaderLayout
 	{
@@ -133,7 +133,7 @@ private:
 
 	struct TrackHeaderLayout
 	{
-		juce::Rectangle<float> name, solo, mute, exciter, random, clear;
+		juce::Rectangle<float> name, solo, mute, exciter, random, clear, transposeDown, transposeUp;
 	};
 
 	// The four tracks' areas, Alpha and Beta on the left, Gamma and Delta on the right.
@@ -157,8 +157,11 @@ private:
 		l.name = topRow;
 		l.exciter = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
 		auto buttons = header.removeFromTop(18.0f);
-		l.random = buttons.removeFromLeft(buttons.getWidth() * 0.5f).reduced(1.0f);
-		l.clear = buttons.reduced(1.0f);
+		const float buttonWidth = buttons.getWidth() / 4.0f;
+		l.random = buttons.removeFromLeft(buttonWidth).reduced(1.0f);
+		l.clear = buttons.removeFromLeft(buttonWidth).reduced(1.0f);
+		l.transposeDown = buttons.removeFromLeft(buttonWidth).reduced(1.0f);
+		l.transposeUp = buttons.reduced(1.0f);
 		return l;
 	}
 
@@ -329,9 +332,12 @@ private:
 
 		drawIconBox(g, layout.random, ui::IconId::stepsDice, off, unlit);
 		drawIconBox(g, layout.clear, ui::IconId::eraser, off, unlit);
+		drawIconBox(g, layout.transposeDown, ui::IconId::minus, off, unlit);
+		drawIconBox(g, layout.transposeUp, ui::IconId::plus, off, unlit);
 
 		int currentPlayingStep = seqData.currentStep.load();
 		float stepW = r.getWidth() / 16.0f;
+		std::array<juce::Rectangle<float>, instrument::SEQ_STEPS> gateAreas;
 
 		for (int i = 0; i < 16; ++i)
 		{
@@ -345,6 +351,7 @@ private:
 			bool isCurrent = (currentPlayingStep == i);
 
 			auto gateArea = stepBox.removeFromTop(18.0f);
+			gateAreas[static_cast<size_t>(i)] = gateArea;
 			if (gate)
 			{
 				g.setColour(isMuted ? juce::Colour(palette.darkGrey) : accent);
@@ -369,7 +376,7 @@ private:
 
 			g.setColour(gate ? juce::Colour(palette.warmWhite) : juce::Colour(palette.steelGrey));
 			g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
-			g.drawText(formatMidiNote(note), noteArea.reduced(2.0f, 0.0f), juce::Justification::centred);
+			g.drawText(juce::String(instrument::Tuning::noteName(note)), noteArea.reduced(2.0f, 0.0f), juce::Justification::centred);
 
 			auto caretArea = noteArea.removeFromRight(6.0f).removeFromBottom(6.0f).translated(-1.0f, -1.0f);
 			juce::Path caret;
@@ -397,6 +404,25 @@ private:
 				g.setColour(juce::Colour(palette.warmWhite));
 				g.drawRoundedRectangle(gateArea.expanded(1.0f), 2.5f, 1.5f);
 			}
+		}
+
+		drawSlideTies(g, trackIdx, gateAreas);
+	}
+
+	// A slid step is tied to the next one, as on a score: a bar from its gate's centre to the next gate's centre
+	// (the last step's tie leaves to the right, towards the first step of the next bar).
+	void drawSlideTies(juce::Graphics& g, int trackIdx, const std::array<juce::Rectangle<float>, instrument::SEQ_STEPS>& gateAreas)
+	{
+		g.setColour(juce::Colour(palette.warmWhite).withAlpha(0.85f));
+		for (int i = 0; i < instrument::SEQ_STEPS; ++i)
+		{
+			const auto& step = seqData.tracks[trackIdx].steps[static_cast<size_t>(i)];
+			if (!step.gate.load() || !step.slide.load())
+				continue;
+			const auto& gate = gateAreas[static_cast<size_t>(i)];
+			const float end = i + 1 < instrument::SEQ_STEPS ? gateAreas[static_cast<size_t>(i + 1)].getCentreX() : gate.getRight() + 2.0f;
+			const auto tie = juce::Rectangle<float>(gate.getCentreX(), gate.getBottom() - SLIDE_TIE_HEIGHT - 1.0f, end - gate.getCentreX(), SLIDE_TIE_HEIGHT);
+			g.fillRoundedRectangle(tie, SLIDE_TIE_HEIGHT * 0.5f);
 		}
 	}
 
@@ -435,43 +461,23 @@ private:
 
 	void openNoteMenu(int trackIdx, int stepIdx, juce::Rectangle<float> targetArea)
 	{
-		int currentNote = seqData.tracks[trackIdx].steps[stepIdx].note.load();
-		int currentOct = (currentNote / 12) - 2;
-
-		juce::PopupMenu menu;
-
-		menu.addSectionHeader("Octave " + juce::String(currentOct) + " (Direct)");
-		for (int s = 0; s < 12; ++s)
-		{
-			int n = (currentOct + 2) * 12 + s;
-			menu.addItem(n, formatMidiNote(n), true, (n == currentNote));
-		}
-
-		menu.addSeparator();
-
-		for (int oct = 1; oct <= 6; ++oct)
-		{
-			juce::PopupMenu octMenu;
-			for (int s = 0; s < 12; ++s)
+		auto& step = seqData.tracks[trackIdx].steps[stepIdx];
+		juce::Component::SafePointer<StepSequencerComponent> self(this);
+		NoteGridPicker::show(*this, targetArea.toNearestInt(), targetArea.getWidth(), step.note.load(), trackColour(trackIdx),
+			[self, &step](int note)
 			{
-				int n = (oct + 2) * 12 + s;
-				octMenu.addItem(n, formatMidiNote(n), true, (n == currentNote));
-			}
-			juce::String label = "Octave " + juce::String(oct) + " (" + formatMidiNote((oct + 2) * 12) + " - " + formatMidiNote((oct + 2) * 12 + 11) + ")";
-			menu.addSubMenu(label, octMenu);
-		}
-
-		auto screenRect = localAreaToGlobal(targetArea.toNearestInt());
-		menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screenRect),
-			[this, trackIdx, stepIdx](int result)
-			{
-				if (result > 0)
-				{
-					seqData.tracks[trackIdx].steps[stepIdx].note.store(result);
-					seqData.tracks[trackIdx].steps[stepIdx].gate.store(true);
-					repaint();
-				}
+				if (self == nullptr)
+					return;
+				step.note.store(note);
+				step.gate.store(true);
+				self->repaint();
 			});
+	}
+
+	// Shift moves the melody by an octave.
+	void transposeTrack(int trackIdx, int direction, const juce::ModifierKeys& mods)
+	{
+		seqData.transposeTrack(trackIdx, direction * (mods.isShiftDown() ? instrument::OCTAVE_SEMITONES : 1));
 	}
 
 	void handleMouse(const juce::MouseEvent& e, bool isClick)
@@ -536,6 +542,10 @@ private:
 				seqData.randomizeTrack(t);
 			else if (layout.clear.contains(e.position))
 				seqData.clearTrack(t);
+			else if (layout.transposeDown.contains(e.position))
+				transposeTrack(t, -1, e.mods);
+			else if (layout.transposeUp.contains(e.position))
+				transposeTrack(t, 1, e.mods);
 			else
 				continue;
 			repaint();
@@ -549,8 +559,7 @@ private:
 			{
 				if (zone == ClickZone::Gate)
 				{
-					bool cur = seqData.tracks[t].steps[stepIdx].gate.load();
-					seqData.tracks[t].steps[stepIdx].gate.store(!cur);
+					seqData.cycleStep(t, stepIdx);
 					repaint();
 				}
 				else if (zone == ClickZone::Note)

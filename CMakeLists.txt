@@ -138,6 +138,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/EquationsPanel.cpp
     src/widgets/IconButton.cpp
     src/widgets/IconChoiceSelector.cpp
+    src/widgets/NoteGridPicker.cpp
     src/widgets/MixerPanel.cpp
     src/widgets/Modal.cpp
     src/widgets/PresetBar.cpp
