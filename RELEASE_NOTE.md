@@ -1,50 +1,52 @@
-# GRM Monolith 0.3.0: a real snare, and Mac and Linux
+# GRM Monolith 0.4.0: acid slides, and a body for every note
 
-GRM Monolith now runs on Windows, macOS (VST3 and AU, Intel and Apple silicon) and Linux. The snare wires
-become a small instrument of their own under every membrane, with a head, air and strands, and the interface
-is reorganised.
+Acid bass lines with no oscillator: a step of the sequencer can now slide into the next one, as on a TB-303,
+and the body that sounds glides there by changing shape. Keytrack now asks the GRM network which real body
+would play each note. And the plugin no longer falls silent when a setting is pushed to its limit.
 
-![GRM Monolith 0.3.0](https://github.com/innermost47/grm-monolith/raw/v0.3.0/docs/screenshot-0.3.0.png)
-
-## Sound
-
-- **A snare unit under every membrane**: the snare-side head of a real 14 in drum (3 mil Mylar), pushed by
-  the air in the shell, with its steel strands lying on it. The body you play pushes the air, the air pushes
-  the head, and the strands rattle on it. The strands no longer load the body itself, so the pitch stays put,
-  and the rattle no longer changes with the body's tension, density or listening point.
-- **Five settings of its own**, in a SNARES section:
-  - **Snares**: the strainer, from off to tight;
-  - **Head**: the tension of the snare-side head;
-  - **Coupling**: how much of the shell's air joins the body to the head;
-  - **Strands**: 8 to 42, as sold;
-  - **Level**: the unit's share of the module's output.
-- **More air, more rattle**: a large head moves more air than a small one, as on a real drum. A small,
-  keytracked membrane barely moves the snares: for a snare drum, turn Keytrack off and give the head a real
-  size.
-- **No clicks**: turning the strainer while the drum rings, or switching it on and off, is smooth.
+![GRM Monolith 0.4.0](https://github.com/innermost47/grm-monolith/raw/v0.4.0/docs/screenshot-0.4.0.png)
 
 ## Sequencer
 
-- **Solo** on every track, next to the mute: while any track is soloed, only the soloed tracks play. Solos are
-  saved with the project.
-- Play/stop, random and clear are icons now, on each track too.
+- **Slide**: click a lit step again and it slides into the next one (a third click clears it). A bar under
+  the two steps shows the tie. The note is not released and not struck again: the body keeps ringing, its
+  exciter keeps driving it, and its pitch glides to the next note with the TB-303's fixed time (a 22 ms
+  time constant, about 60 ms to get there, whatever the interval). On the way the body really changes:
+  a string gets shorter like under a bottleneck, a membrane tighter like a talking drum. Try a bowed string
+  or a reed on a closed tube, a few slides, and the random button.
+- **Transpose** a whole track with the new - and + buttons in its header (hold Shift for an octave). A
+  transposition that would push a note out of range is refused, so the melody is never squashed.
+- **Note picker**: the long note menu becomes a compact grid, one row per octave, that opens inside the
+  plugin window. In a DAW that scales the plugin (Bitwig on a high-DPI screen), it is no longer cut or tiny.
+- Random patterns tie about one step in five.
+- Slides are saved with the project; older projects open without them.
+
+## Sound
+
+- **Keytrack by the GRM network**: with Keytrack on, each note used to shrink or stretch the body until it
+  played the note (a C4 steel drum head was about 1 cm wide and moved almost no air). Now, for every
+  semitone, the GRM network finds the plausible body that plays it, the way real instrument families do it:
+  timpani, marimba bars, piano strings, bells, flutes and organ pipes, saxophones, each with its measured
+  scaling and spread. The note is always exact; the body around it is believable (the same C4 head: 11 cm).
+- **Reed / Lips** no longer runs away on a heavily damped body: pushing Loss up on a reed used to silence
+  the whole plugin.
+- **Safety net**: if a module ever runs away, it alone is silenced and the others keep playing at their
+  level; a broken value can no longer leave the plugin mute.
+- **Loud strikes ring on**: a body struck at full force and hardness with minimum loss now rings as it
+  should. Before, its attack was clipped.
 
 ## Interface
 
-- **Sympathy** has its own panel above Room Acoustics, with all six pairs of modules named in full
-  (Alpha · Beta…).
-- The **mixer** moves to the bottom right, and its pan knobs show an LFO's swing like every other knob.
-- The name sits at the top left; the preset bar, panels and sequencer share one frame; Save is an icon.
+- **Meters**: each module's meter now shows the level it brings to the output, like its own output does,
+  instead of sitting in the red.
 
 ## Platforms
 
-- **Windows, macOS and Linux** builds, published automatically for every release: VST3 and Standalone
-  everywhere, plus AU on macOS (one universal build for Intel and Apple silicon).
+- Windows, macOS (VST3 and AU, Intel and Apple silicon) and Linux, as for 0.3.0.
 
 ## Good to know
 
-- Snares are for membranes only now: a plate or a bell with snares from 0.2.0 opens without them.
-- A 0.2.0 membrane with snares opens with the new unit at the same strainer setting; it sounds different (the
-  rattle comes from the snare-side head).
+- Keytracked bodies sound different from 0.3.0 at the same settings: their size, thickness and tension now
+  follow their instrument family.
 - macOS builds are not notarised: the first time, right-click the plugin or the app and choose Open, or allow
   it in System Settings > Privacy & Security.

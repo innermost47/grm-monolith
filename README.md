@@ -9,7 +9,7 @@ winds, voices and deep pads are yours to build from the same physics.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot-0.3.0.png)
+![GRM Monolith UI](docs/screenshot-0.4.0.png)
 
 ## Videos demos (headphones recommended for low frequencies)
 
@@ -50,7 +50,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 | **Vocal Tract** | Formants of Peterson & Barney (1952), scaled by the tract length | Vowel a - e - i - o - u |
 
 * **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
-* **Keytrack**: on, the body is scaled to play the note (a family of instruments); off, it plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
+* **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
 * **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano.
 
 ### Exciters
@@ -73,7 +73,7 @@ Six sympathy knobs couple every pair of modules. Bridge springs act both ways be
 
 ### The GRM network
 
-On the solver thread, cppgrm builds one relational network for the instrument: each body's fundamental and impedance are relations written by the body itself, the material properties are measurements with their uncertainty, and the coupling transmissions tie the bodies together. The solved model reaches the audio thread through a lock-free triple buffer.
+On the solver thread, cppgrm builds one relational network for the instrument: each body's fundamental and impedance are relations written by the body itself, the material properties are measurements with their uncertainty, and the coupling transmissions tie the bodies together. For keytracked bodies, one more network per semitone reconciles the note (exact), the knobs and the instrument family's measured scaling (within its published spread) into the body that plays it. The solved model reaches the audio thread through a lock-free triple buffer.
 
 ### Room and output
 
@@ -90,6 +90,8 @@ One LFO per module (sine, triangle, saw, square, chaos) on pitch, tension, size,
 ### Sequencer
 
 * Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain).
+* **Slide**, as on a TB-303 but with no oscillator: click a step again to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way. Click once more to clear the step.
+* **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. No play button, no tempo to set.
 * **Standalone**: its own clock, play / stop and tempo.
 * The pattern is saved with the session.
