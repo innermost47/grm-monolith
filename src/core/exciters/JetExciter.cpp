@@ -3,6 +3,7 @@
 #include "core/exciters/JetExciter.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace instrument
 {

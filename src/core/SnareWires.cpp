@@ -3,6 +3,7 @@
 #include "core/SnareWires.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 #include "models/GradientForce.hpp"
 
