@@ -33,6 +33,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SympathyTest.cpp
     cases/TopologyTest.cpp
     cases/NoteMapTest.cpp
+    cases/ExtremeSettingsTest.cpp
     cases/VoiceAllocationTest.cpp
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp

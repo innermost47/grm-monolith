@@ -7,7 +7,8 @@
 namespace instrument
 {
 	// Reed or lips: a valve controlled by the pressure difference across it (clarinet, saxophone, brass,
-	// didgeridoo). Force sets the blowing pressure, hardness the embouchure.
+	// didgeridoo). Force sets the blowing pressure, hardness the embouchure. The valve is solved implicitly
+	// against the body it drives, so it stays stable however heavily the body is damped.
 	class ReedExciter final : public Exciter
 	{
 	public:
@@ -19,10 +20,18 @@ namespace instrument
 		void stop() override { envelope.stop(); }
 
 	private:
+		// Dimensionless flow through the valve at mouth pressure g and body velocity p (in target velocities).
+		double flow(double g, double p) const;
+		// d flow / d p, infinite where the pressure difference vanishes.
+		double flowSlope(double g, double p) const;
+		// The body velocity p after this sample: p = p0 + k flow(g, p) (valve on the load line).
+		double solve(double g, double p0, double k);
+
 		SustainEnvelope envelope;
 		double gamma = 0.5;
 		double zeta = 0.3;
 		double velocityScale = 1.0;
 		double drive = 0.0;
+		double lastVelocity = 0.0; // the previous sample's solution, where the next search starts
 	};
 }

@@ -188,6 +188,12 @@ namespace instrument
 	constexpr double REED_LEVEL_CALIBRATION = 5.0;
 	constexpr double REED_ATTACK_SECONDS = 0.03;
 	constexpr double REED_RELEASE_SECONDS = 0.05;
+	// The valve is solved against the body's drive point in the same sample (the intersection of the valve
+	// characteristic with the load line, as Guillemain, Kergomard & Voinier, "Real-time synthesis of clarinet-like
+	// instruments using digital impedance models", JASA 118, 2005): safeguarded Newton inside a bracket that always
+	// holds a root. An explicit valve diverges on a heavily damped body.
+	constexpr int REED_SOLVER_ITERATIONS = 40;
+	constexpr double REED_SOLVER_TOLERANCE = 1e-12; // in units of the target velocity
 
 	// ---- Voice (glottis) -------------------------------------------------------------------------
 	// Rosenberg glottal pulse: opening 40 % of the period, closing 8-25 % (pressed to breathy)
