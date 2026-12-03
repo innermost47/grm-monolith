@@ -45,6 +45,7 @@ namespace instrument
 	private:
 		void mixVoice(ModularVoice &voice, double &left, double &right, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES]);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
+		void clearAfterDivergence();
 
 		double sampleRate = 48000.0;
 		Model model;
@@ -53,6 +54,7 @@ namespace instrument
 		RoomDSP room;
 		OutputStage output;
 		OutputStage stemOutputs[NUM_MODULES];
+		bool divergence = false; // a module diverged during this sample
 
 		float blockModulePeakL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		float blockModulePeakR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};

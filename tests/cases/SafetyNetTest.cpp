@@ -9,8 +9,11 @@
 #include <memory>
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
+#include "core/ModularVoice.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -26,6 +29,11 @@ namespace grmtest
 		constexpr int HEALTHY_MODULE = 0; // the default string
 		constexpr int BROKEN_MODULE = 1;  // the default plate, broken on purpose
 		constexpr float AUDIBLE = 1e-3f;
+		constexpr float MIN_SHARE_OF_HEALTHY = 0.5f; // the others' level against the healthy chord: never ducked
+		constexpr double LOUD_STRIKE_SECONDS = 0.5;
+		constexpr double LOUD_TAIL_SECONDS = 0.1;
+		constexpr double FORMER_LIMIT = 1.0e3; // the limit that silenced loud, healthy strikes (preset "Broken")
+		constexpr double LOUD_AUDIBLE = 1.0;	  // module output, the strike peaks four decades above
 
 		struct Listening
 		{
@@ -63,20 +71,62 @@ namespace grmtest
 			return l;
 		}
 
-		// Plays the chord on a model broken by `breakIt` in a way the solver never lets through.
-		bool brokenModule(const char *what, const std::function<void(BodyModuleParams &)> &breakIt)
+		Listening playChord(const Model &model)
 		{
-			Model model = defaultModel();
-			breakIt(model.modules[BROKEN_MODULE]);
 			auto engine = std::make_unique<Engine>();
 			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 			engine->updateModel(model);
 			for (int note : CHORD)
 				engine->noteOn(note, VELOCITY);
-			const Listening l = listen(*engine, RENDER_SECONDS);
-			const bool ok = l.finite && l.tailMaster > AUDIBLE && l.tailBroken == 0.0f;
-			std::printf("[%s] %s: output %s, the others still play (%.3f), the broken module silenced (%.1e)\n", ok ? "PASS" : "FAIL",
-						what, l.finite ? "finite" : "NOT FINITE", l.tailMaster, l.tailBroken);
+			return listen(*engine, RENDER_SECONDS);
+		}
+
+		// Plays the chord on a model broken by `breakIt` in a way the solver never lets through: the others play on
+		// at their level (what the broken module fed the room and the output stage is cleared, nothing ducks them).
+		bool brokenModule(const char *what, const std::function<void(BodyModuleParams &)> &breakIt)
+		{
+			const float healthy = playChord(defaultModel()).tailMaster;
+			Model model = defaultModel();
+			breakIt(model.modules[BROKEN_MODULE]);
+			const Listening l = playChord(model);
+			const bool ok = l.finite && l.tailMaster > MIN_SHARE_OF_HEALTHY * healthy && l.tailBroken == 0.0f;
+			std::printf("[%s] %s: output %s, the others still play (%.3f, healthy chord %.3f), the broken module silenced (%.1e)\n",
+						ok ? "PASS" : "FAIL", what, l.finite ? "finite" : "NOT FINITE", l.tailMaster, healthy, l.tailBroken);
+			return ok;
+		}
+
+		// A healthy body struck as hard as the knobs allow (full force and hardness, minimum loss, snares on, velocity
+		// 1) is far louder than any other note, yet it must ring on: the net only catches divergence.
+		bool loudStrikeRingsOn()
+		{
+			auto settings = ParameterRegistry::defaults();
+			settings.values["m1_geom"] = static_cast<float>(GEOM_MEMBRANE);
+			settings.values["m1_exciter"] = static_cast<float>(ExciterStrike);
+			settings.values["m1_keytrack"] = 0.0f;
+			settings.values["m1_force"] = static_cast<float>(PARAM_FORCE_MAX);
+			settings.values["m1_hardness"] = 1.0f;
+			settings.values["m1_loss"] = static_cast<float>(PARAM_LOSS_MIN);
+			settings.values["m1_snares"] = 1.0f;
+			auto model = std::make_unique<Model>();
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+				return false;
+			auto voice = std::make_unique<ModularVoice>();
+			voice->arm(*model, DEFAULT_SAMPLE_RATE);
+			voice->triggerModule(0, CHORD[0], 1.0, *model, DEFAULT_SAMPLE_RATE);
+			const int samples = static_cast<int>(LOUD_STRIKE_SECONDS * DEFAULT_SAMPLE_RATE);
+			const int tailFrom = samples - static_cast<int>(LOUD_TAIL_SECONDS * DEFAULT_SAMPLE_RATE);
+			double peak = 0.0, tail = 0.0;
+			for (int i = 0; i < samples; ++i)
+			{
+				voice->tick(*model);
+				const double out = std::abs(voice->getModuleOutputLeft(0));
+				peak = std::max(peak, out);
+				if (i >= tailFrom)
+					tail = std::max(tail, out);
+			}
+			const bool ok = peak > FORMER_LIMIT && tail > LOUD_AUDIBLE;
+			std::printf("[%s] loudest healthy strike: peak %.3g (beyond the former limit %.0f), still ringing after %.1f s (%.3g)\n",
+						ok ? "PASS" : "FAIL", peak, FORMER_LIMIT, LOUD_STRIKE_SECONDS, tail);
 			return ok;
 		}
 
@@ -110,6 +160,7 @@ namespace grmtest
 		ok &= brokenModule("exciter force not a number", [](BodyModuleParams &p)
 						   { p.force = std::numeric_limits<double>::quiet_NaN(); });
 		ok &= poisonedRoom();
+		ok &= loudStrikeRingsOn();
 		return ok;
 	}
 }

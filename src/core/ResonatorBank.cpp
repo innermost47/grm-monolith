@@ -299,7 +299,7 @@ namespace instrument
 			v_p += r.output * contactResidualAdmittance;
 		}
 
-		return std::clamp(v_p * outputGain, -RESONATOR_SAFETY_LIMIT, RESONATOR_SAFETY_LIMIT);
+		return v_p * outputGain;
 	}
 
 	// Next displacement of mode k without new force: a damped radius r becomes r * damperRadius.

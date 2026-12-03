@@ -42,6 +42,8 @@ namespace instrument
 		double getAge() const { return age; }
 		double getModuleOutputLeft(int moduleIdx) const { return modOutL[moduleIdx]; }
 		double getModuleOutputRight(int moduleIdx) const { return modOutR[moduleIdx]; }
+		// True once after a module of this voice diverged and was silenced (the engine clears what it fed).
+		bool takeDivergence();
 		// The frequency the module plays now (on its way, while it glides).
 		double getModuleFrequency(int moduleIdx) const { return moduleF0[moduleIdx]; }
 
@@ -59,6 +61,7 @@ namespace instrument
 		bool anyModuleHeld() const;
 
 		bool active = false;
+		bool diverged = false;
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		double fadeGain = 1.0;
 		double fadeStep = 0.0;

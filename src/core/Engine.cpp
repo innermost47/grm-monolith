@@ -124,6 +124,7 @@ namespace instrument
 			return;
 
 		const auto out = v.tick(model);
+		divergence |= v.takeDivergence();
 		left += out.left;
 		right += out.right;
 		for (int m = 0; m < NUM_MODULES; ++m)
@@ -143,6 +144,17 @@ namespace instrument
 		if (feedingRoom != nullptr)
 			feedingRoom->reset();
 		left = right = 0.0;
+	}
+
+	// A diverged module has been silenced in its voice, but the room and the output stages still hold what it fed
+	// them before reaching the limit: cleared at once, the other modules sound again instead of being ducked.
+	void Engine::clearAfterDivergence()
+	{
+		room.reset();
+		output.reset();
+		for (auto &stem : stemOutputs)
+			stem.reset();
+		divergence = false;
 	}
 
 	void Engine::renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples)
@@ -166,6 +178,8 @@ namespace instrument
 			for (auto &v : voices)
 				mixVoice(v, dryL, dryR, moduleL, moduleR);
 			mixVoice(sequencerVoice, dryL, dryR, moduleL, moduleR);
+			if (divergence)
+				clearAfterDivergence();
 
 			// Each module at the level it brings to the output: what its meter shows and its stem receives.
 			for (int m = 0; m < NUM_MODULES; ++m)

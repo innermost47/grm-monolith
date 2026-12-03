@@ -133,6 +133,13 @@ namespace instrument
 		bodies[i].setExtraDamping(held ? 0.0 : moduleDamper[i], dt);
 	}
 
+	bool ModularVoice::takeDivergence()
+	{
+		const bool happened = diverged;
+		diverged = false;
+		return happened;
+	}
+
 	bool ModularVoice::glideModule(int moduleIdx, int noteNum)
 	{
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx])
@@ -337,9 +344,10 @@ namespace instrument
 			if (snareBeds[i].isActive())
 				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);
 			// Safety net: a module that diverges is silenced alone, before it reaches the others or the output.
-			if (!(std::abs(v[i]) < RESONATOR_SAFETY_LIMIT))
+			if (!(std::abs(v[i]) < MODULE_DIVERGENCE_LIMIT))
 			{
 				silenceModule(i);
+				diverged = true;
 				v[i] = 0.0;
 			}
 		}

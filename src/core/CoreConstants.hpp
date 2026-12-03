@@ -130,9 +130,12 @@ namespace instrument
 	constexpr double MODE_BASE_DAMPING = 1.0; // 1/s, supports and air
 	constexpr double MIN_DAMPED_OMEGA_SQUARED = 1e-6;
 	constexpr double PICKUP_SMOOTHING = 0.005;
-	// Numerical safety net only (never reached by sound): the tone is shaped by the output stage. A module whose
-	// output reaches it (or is not finite) has diverged and is silenced alone (ModularVoice).
-	constexpr double RESONATOR_SAFETY_LIMIT = 1.0e3;
+	// Safety net (ModularVoice): a module whose output is not finite or reaches this limit has diverged and is
+	// silenced alone, and the engine clears the room and the output stage it has filled. It must detect a
+	// divergence, never a loud note: the loudest healthy module measured, every body and exciter at full force,
+	// full hardness, minimum loss and velocity 1, gives 7.9e4 (a plucked membrane high up), two decades below.
+	// The level itself is the output stage's business.
+	constexpr double MODULE_DIVERGENCE_LIMIT = 1.0e7;
 	constexpr double CENTS_PER_OCTAVE = 1200.0;
 	// Output level compensation: a body's velocity is scaled by its modal mass over a reference, so every body
 	// answers a given impulse at the same level whatever its size or material (the role of the 0.1 auto-gain).
