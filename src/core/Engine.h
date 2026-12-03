@@ -41,6 +41,7 @@ namespace instrument
 
 	private:
 		void mixVoice(ModularVoice &voice, double &left, double &right, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES]);
+		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 
 		double sampleRate = 48000.0;
 		Model model;

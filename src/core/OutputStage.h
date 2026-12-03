@@ -11,6 +11,8 @@ namespace instrument
 	{
 	public:
 		void prepare(double sampleRate);
+		// Clears the compressor and DC filter state (the audio thread's safety net uses it).
+		void reset();
 		void process(double inLeft, double inRight, double &outLeft, double &outRight);
 
 	private:

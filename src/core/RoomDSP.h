@@ -11,7 +11,10 @@ namespace instrument
 	class RoomDSP
 	{
 	public:
+		// Allocates the delay lines (never on the audio thread), then resets.
 		void prepare(double sampleRate);
+		// Silences the room without allocating (the audio thread's safety net uses it).
+		void reset();
 		void applyConfig(const RoomConfig &config) { cfg = config; }
 		void process(double in_l, double in_r, double &l, double &r);
 

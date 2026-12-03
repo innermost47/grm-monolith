@@ -127,6 +127,18 @@ namespace instrument
 		}
 	}
 
+	// Safety net behind the modules' own: a value that is not finite never stays in the room or the output stage,
+	// it costs one silent sample instead of silencing the plugin for good.
+	void Engine::silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right)
+	{
+		if (std::isfinite(left) && std::isfinite(right))
+			return;
+		stage.reset();
+		if (feedingRoom != nullptr)
+			feedingRoom->reset();
+		left = right = 0.0;
+	}
+
 	void Engine::renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples)
 	{
 		OutputBuses buses;
@@ -159,6 +171,7 @@ namespace instrument
 					continue;
 				double stemL, stemR;
 				stemOutputs[m].process(atOutputL, atOutputR, stemL, stemR);
+				silenceIfBroken(stemOutputs[m], nullptr, stemL, stemR);
 				buses.moduleLeft[m][startSample + i] = static_cast<float>(stemL);
 				if (buses.moduleRight[m] != nullptr)
 					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);
@@ -169,6 +182,7 @@ namespace instrument
 
 			double outL, outR;
 			output.process(l * masterGain, r * masterGain, outL, outR);
+			silenceIfBroken(output, &room, outL, outR);
 
 			left[i] = static_cast<float>(outL);
 			if (right)

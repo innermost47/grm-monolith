@@ -8,9 +8,18 @@ namespace instrument
 {
 	void RoomDSP::prepare(double)
 	{
+		for (auto &l : line)
+			l.assign(ROOM_MAX_DELAY, 0.0);
+		direct_l.assign(ROOM_MAX_DELAY, 0.0);
+		direct_r.assign(ROOM_MAX_DELAY, 0.0);
+		reset();
+	}
+
+	void RoomDSP::reset()
+	{
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
-			line[i].assign(ROOM_MAX_DELAY, 0.0);
+			std::fill(line[i].begin(), line[i].end(), 0.0);
 			pos[i] = 0;
 			smoothed_len[i] = static_cast<double>(cfg.line_lens[i]);
 			smoothed_g[i] = cfg.g[i];
@@ -18,8 +27,8 @@ namespace instrument
 			hp[i] = 0.0;
 			dc_loop[i] = 0.0;
 		}
-		direct_l.assign(ROOM_MAX_DELAY, 0.0);
-		direct_r.assign(ROOM_MAX_DELAY, 0.0);
+		std::fill(direct_l.begin(), direct_l.end(), 0.0);
+		std::fill(direct_r.begin(), direct_r.end(), 0.0);
 		dpos = 0;
 		smoothed_ddelay = ROOM_DEFAULT_DIRECT_DELAY;
 		air_lp_l = 0.0;

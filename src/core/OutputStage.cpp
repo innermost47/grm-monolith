@@ -12,6 +12,11 @@ namespace instrument
 		attack = 1.0 - std::exp(-1.0 / (OUTPUT_COMPRESSOR_ATTACK_SECONDS * sampleRate));
 		release = 1.0 - std::exp(-1.0 / (OUTPUT_COMPRESSOR_RELEASE_SECONDS * sampleRate));
 		dcCoefficient = std::exp(-2.0 * PI * OUTPUT_DC_CUTOFF_HZ / sampleRate);
+		reset();
+	}
+
+	void OutputStage::reset()
+	{
 		envelope = 0.0;
 		dcInput[0] = dcInput[1] = dcOutput[0] = dcOutput[1] = 0.0;
 	}

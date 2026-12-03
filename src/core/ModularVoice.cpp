@@ -140,6 +140,17 @@ namespace instrument
 		bodies[moduleIdx].setExtraDamping(moduleDamper[moduleIdx], dt);
 	}
 
+	// Everything the module holds goes back to rest; it sounds again from its next note.
+	void ModularVoice::silenceModule(int moduleIdx)
+	{
+		exciters[moduleIdx].stop();
+		bodies[moduleIdx].reset();
+		snareBeds[moduleIdx].reset();
+		moduleHeld[moduleIdx] = false;
+		bodyModulated[moduleIdx] = false;
+		modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
+	}
+
 	void ModularVoice::release()
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -291,6 +302,12 @@ namespace instrument
 			// the snare unit under the body, driven by the air the body has just pushed
 			if (snareBeds[i].isActive())
 				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);
+			// Safety net: a module that diverges is silenced alone, before it reaches the others or the output.
+			if (!(std::abs(v[i]) < RESONATOR_SAFETY_LIMIT))
+			{
+				silenceModule(i);
+				v[i] = 0.0;
+			}
 		}
 
 		if (fadeStep > 0.0)

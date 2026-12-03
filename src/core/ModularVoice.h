@@ -47,6 +47,7 @@ namespace instrument
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
 		void restoreBody(int moduleIdx, const Model &model);
 		void holdModule(int moduleIdx, bool held, const Model &model);
+		void silenceModule(int moduleIdx);
 		bool anyExciterActive() const;
 		bool anyModuleHeld() const;
 
