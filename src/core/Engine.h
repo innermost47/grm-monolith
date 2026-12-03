@@ -23,6 +23,9 @@ namespace instrument
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity);
 		void releaseSequencerModule(int moduleIdx);
+		// The note sounding on sequencer track `moduleIdx` slides to `noteNum` without a new attack; a module that no
+		// longer sounds (silenced by the safety net) plays `noteNum` afresh instead.
+		void glideSequencerModule(int moduleIdx, int noteNum, float velocity);
 		void noteOn(int note, float velocity);
 		void noteOff(int note);
 		// Renders a whole block (beginBlock + renderRange + endBlock).

@@ -42,6 +42,12 @@ namespace instrument
 		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate);
 	}
 
+	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity)
+	{
+		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(moduleIdx, noteNum))
+			triggerSequencerModule(moduleIdx, noteNum, velocity);
+	}
+
 	void Engine::releaseSequencerModule(int moduleIdx)
 	{
 		if (sequencerVoice.isActive())

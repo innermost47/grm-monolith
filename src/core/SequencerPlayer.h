@@ -11,7 +11,8 @@
 namespace instrument
 {
 	// Turns the transport into sample-accurate sequencer steps and plays them on the engine. A step's note
-	// lasts until the next step boundary (bowed, blown and sung notes sustain for the whole step).
+	// lasts until the next step boundary (bowed, blown and sung notes sustain for the whole step); a slide ties it
+	// to the next played note, which glides in without a new attack.
 	// Audio thread only, never allocates.
 	class SequencerPlayer
 	{
@@ -22,7 +23,8 @@ namespace instrument
 		int schedule(const TransportState &transport, double sampleRate, int numSamples);
 		const StepEvent &event(int index) const { return events[index]; }
 
-		// Releases the previous step's notes, then triggers every audible (see SequencerData), gated track of `step`.
+		// Plays every audible (see SequencerData), gated track of `step`: a track tied by the previous step's slide
+		// glides to its new note, the others release their note and trigger the new one.
 		void playStep(SequencerData &data, Engine &engine, int step);
 
 		// Releases every sounding step note (transport stopped).
@@ -32,5 +34,6 @@ namespace instrument
 		StepScheduler scheduler;
 		StepEvent events[MAX_STEP_EVENTS_PER_BLOCK];
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
+		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one
 	};
 }

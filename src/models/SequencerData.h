@@ -29,6 +29,11 @@ namespace instrument
 		// A track plays unless muted, or unless another track is soloed and it is not.
 		bool isAudible(int trackIdx) const;
 
+		// A step's gate cycles Off -> Note -> Slide -> Off.
+		void cycleStep(int trackIdx, int stepIdx);
+		// Shifts the whole melody of a track; refused (returns false) when a note would leave SEQ_NOTE_MIN..SEQ_NOTE_MAX.
+		bool transposeTrack(int trackIdx, int semitones);
+
 		void randomizeTrack(int trackIdx);
 		void clearTrack(int trackIdx);
 		void randomizeAll();

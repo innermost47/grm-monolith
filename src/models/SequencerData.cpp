@@ -47,6 +47,7 @@ namespace instrument
 				auto *stepXml = trackXml->createNewChildElement("STEP");
 				stepXml->setAttribute("index", s);
 				stepXml->setAttribute("gate", tracks[t].steps[s].gate.load() ? 1 : 0);
+				stepXml->setAttribute("slide", tracks[t].steps[s].slide.load() ? 1 : 0);
 				stepXml->setAttribute("vel", static_cast<double>(tracks[t].steps[s].velocity.load()));
 				stepXml->setAttribute("note", tracks[t].steps[s].note.load());
 			}
@@ -80,10 +81,39 @@ namespace instrument
 					continue;
 
 				tracks[t].steps[s].gate.store(stepXml->getIntAttribute("gate", 0) != 0);
+				tracks[t].steps[s].slide.store(stepXml->getIntAttribute("slide", 0) != 0); // older projects: no slide
 				tracks[t].steps[s].velocity.store(static_cast<float>(stepXml->getDoubleAttribute("vel", 0.8)));
 				tracks[t].steps[s].note.store(stepXml->getIntAttribute("note", 60));
 			}
 		}
+	}
+
+	void SequencerData::cycleStep(int trackIdx, int stepIdx)
+	{
+		if (trackIdx < 0 || trackIdx >= SEQ_TRACKS || stepIdx < 0 || stepIdx >= SEQ_STEPS)
+			return;
+
+		auto &s = tracks[trackIdx].steps[stepIdx];
+		const bool gate = s.gate.load(), slide = s.slide.load();
+		s.slide.store(gate && !slide);
+		s.gate.store(!(gate && slide));
+	}
+
+	bool SequencerData::transposeTrack(int trackIdx, int semitones)
+	{
+		if (trackIdx < 0 || trackIdx >= SEQ_TRACKS)
+			return false;
+
+		auto &steps = tracks[trackIdx].steps;
+		for (const auto &s : steps)
+		{
+			const int shifted = s.note.load() + semitones;
+			if (shifted < SEQ_NOTE_MIN || shifted > SEQ_NOTE_MAX)
+				return false;
+		}
+		for (auto &s : steps)
+			s.note.store(s.note.load() + semitones);
+		return true;
 	}
 
 	void SequencerData::randomizeTrack(int trackIdx)
@@ -95,6 +125,7 @@ namespace instrument
 		std::mt19937 gen(rd());
 		std::uniform_int_distribution<> gateDist(0, 100);
 		std::uniform_real_distribution<float> velDist(0.4f, 1.0f);
+		std::bernoulli_distribution slideDist(SEQ_RANDOM_SLIDE_CHANCE);
 
 		static const int scaleIntervals[] = {0, 3, 5, 7, 10, 12, 15, 17, 19, 24};
 		std::uniform_int_distribution<> scaleDist(0, 9);
@@ -103,6 +134,7 @@ namespace instrument
 		for (auto &s : tracks[trackIdx].steps)
 		{
 			s.gate.store(gateDist(gen) < 45);
+			s.slide.store(s.gate.load() && slideDist(gen));
 			s.velocity.store(velDist(gen));
 			s.note.store(baseNote + scaleIntervals[scaleDist(gen)]);
 		}
@@ -116,6 +148,7 @@ namespace instrument
 		for (auto &s : tracks[trackIdx].steps)
 		{
 			s.gate.store(false);
+			s.slide.store(false);
 			s.velocity.store(0.8f);
 		}
 	}

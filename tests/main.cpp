@@ -27,6 +27,7 @@
 #include "cases/ExtremeSettingsTest.h"
 #include "cases/MeterScaleTest.h"
 #include "cases/SafetyNetTest.h"
+#include "cases/SlideTest.h"
 #include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
 #include "cases/VoiceAllocationTest.h"
@@ -75,6 +76,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ExtremeSettingsTest>());
 		runner.add(std::make_unique<MeterScaleTest>());
 		runner.add(std::make_unique<SafetyNetTest>());
+		runner.add(std::make_unique<SlideTest>());
 		runner.add(std::make_unique<SympathyTest>());
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());

@@ -30,11 +30,25 @@ namespace instrument
 	constexpr int MAX_STEP_EVENTS_PER_BLOCK = 64;
 	constexpr float SEQ_MIN_BPM = 20.0f;
 	constexpr float SEQ_MAX_BPM = 300.0f;
+	constexpr int SEQ_NOTE_MIN = 24;  // C0 (C3 = 60): the notes a step can hold, from the grid, the wheel or a transposition
+	constexpr int SEQ_NOTE_MAX = 107; // B5
+	constexpr double SEQ_RANDOM_SLIDE_CHANCE = 0.2; // share of the gated steps a random pattern ties to the next one
+
+	// Slide (TB-303 style): the pitch glides exponentially, with a fixed time whatever the interval. The 303 slides
+	// its pitch voltage through an RC before the exponential converter: 100 kOhm (DAC) x 220 nF (C35) = 22 ms
+	// (synth-diy list, 2012), 95 % of the way in 3 tau = 66 ms; Open303 (R. Schmidt): "The TB-303 had a slide
+	// time of 60 ms". Semantics (R. Whittle, firstpr.com.au/rwi/dfish/303-slide.html): a slide on a step ties it
+	// to the next one, the gate stays high, no new attack.
+	constexpr double SLIDE_TIME_CONSTANT_SECONDS = 0.022;
+	constexpr double SLIDE_SETTLED_SEMITONES = 1e-3; // closer than this, the glide lands on its note
+
 
 	// ---- Tuning --------------------------------------------------------------------
 	constexpr double A4_FREQUENCY = 440.0;
 	constexpr int A4_MIDI_NOTE = 69;
-	constexpr double SEMITONES_PER_OCTAVE = 12.0;
+	constexpr int OCTAVE_SEMITONES = 12;
+	constexpr double SEMITONES_PER_OCTAVE = OCTAVE_SEMITONES;
+	constexpr int NOTE_NAME_OCTAVE_OFFSET = 2; // C3 = MIDI 60, as Bitwig, Ableton and Yamaha name notes
 
 	// ---- Physics -------------------------------------------------------------------
 	constexpr double SPEED_OF_SOUND = 343.0; // m/s, dry air at 20 degC

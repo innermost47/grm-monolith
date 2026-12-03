@@ -16,16 +16,22 @@ namespace instrument
 
 	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step)
 	{
-		releaseAll(engine);
 		data.currentStep.store(step);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto &s = data.tracks[t].steps[step];
-			if (data.isAudible(t) && s.gate.load())
+			const bool plays = data.isAudible(t) && s.gate.load();
+			if (plays && sounding[t] && tied[t])
+				engine.glideSequencerModule(t, s.note.load(), s.velocity.load());
+			else
 			{
-				engine.triggerSequencerModule(t, s.note.load(), s.velocity.load());
-				sounding[t] = true;
+				if (sounding[t])
+					engine.releaseSequencerModule(t);
+				if (plays)
+					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load());
 			}
+			sounding[t] = plays;
+			tied[t] = plays && s.slide.load();
 		}
 	}
 
@@ -36,6 +42,7 @@ namespace instrument
 			if (sounding[t])
 				engine.releaseSequencerModule(t);
 			sounding[t] = false;
+			tied[t] = false;
 		}
 	}
 }

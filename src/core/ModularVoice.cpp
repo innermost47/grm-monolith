@@ -41,6 +41,7 @@ namespace instrument
 	{
 		sampleRate = sr;
 		dt = 1.0 / sr;
+		glideKeep = std::exp(-LFO_CONTROL_INTERVAL_SAMPLES * dt / SLIDE_TIME_CONSTANT_SECONDS);
 	}
 
 	ExcitationContext ModularVoice::excitation(int i, const BodyModuleParams &p) const
@@ -77,8 +78,9 @@ namespace instrument
 			forceScale[i] = 1.0;
 			hardnessOffset[i] = 0.0;
 			panOffset[i] = 0.0;
-			bodyModulated[i] = false;
+			bodyStale[i] = false;
 			moduleHeld[i] = false;
+			gliding[i] = false;
 			bodies[i].setExtraDamping(0.0, dt);
 			snareBeds[i].configure(snareUnit(m.modules[i]), sr);
 			snareBeds[i].reset();
@@ -113,9 +115,9 @@ namespace instrument
 		setTiming(sr);
 
 		moduleF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		gliding[moduleIdx] = false;
 		moduleVelocity[moduleIdx] = vel;
-		bodies[moduleIdx].setup(m.modules[moduleIdx], moduleF0[moduleIdx], sr, true, &m.noteMaps[moduleIdx]);
-		bodyModulated[moduleIdx] = false;
+		rebuildBody(moduleIdx, m);
 		holdModule(moduleIdx, true, m);
 		controlCountdown = 0;
 
@@ -129,6 +131,32 @@ namespace instrument
 		moduleHeld[i] = held;
 		moduleDamper[i] = m.modules[i].release * DAMPER_MAX_DECAY;
 		bodies[i].setExtraDamping(held ? 0.0 : moduleDamper[i], dt);
+	}
+
+	bool ModularVoice::glideModule(int moduleIdx, int noteNum)
+	{
+		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx])
+			return false;
+		glideTargetF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		gliding[moduleIdx] = true;
+		return true;
+	}
+
+	// One control interval of the glide: the remaining interval (in pitch) decays exponentially, like the 303's
+	// pitch voltage through its RC. Returns true when the module's frequency moved.
+	bool ModularVoice::advanceGlide(int i)
+	{
+		if (!gliding[i])
+			return false;
+		const double remaining = SEMITONES_PER_OCTAVE * std::log2(glideTargetF0[i] / moduleF0[i]) * glideKeep;
+		if (std::abs(remaining) < SLIDE_SETTLED_SEMITONES)
+		{
+			moduleF0[i] = glideTargetF0[i];
+			gliding[i] = false;
+		}
+		else
+			moduleF0[i] = glideTargetF0[i] * std::pow(2.0, -remaining / SEMITONES_PER_OCTAVE);
+		return true;
 	}
 
 	void ModularVoice::releaseModule(int moduleIdx)
@@ -147,7 +175,7 @@ namespace instrument
 		bodies[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
 		moduleHeld[moduleIdx] = false;
-		bodyModulated[moduleIdx] = false;
+		bodyStale[moduleIdx] = false;
 		modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
 	}
 
@@ -174,20 +202,23 @@ namespace instrument
 
 	void ModularVoice::updateLiveParams(const Model &m, double sr)
 	{
+		setTiming(sr);
 		for (int i = 0; i < NUM_MODULES; ++i)
-		{
-			bodies[i].setup(m.modules[i], moduleF0[i], sr, true, &m.noteMaps[i]);
-			bodyModulated[i] = false;
-		}
+			rebuildBody(i, m);
 		controlCountdown = 0;
+	}
+
+	// The body as its knobs and its note make it (the network's note map), without modulation.
+	void ModularVoice::rebuildBody(int i, const Model &m)
+	{
+		bodies[i].setup(m.modules[i], moduleF0[i], sampleRate, true, &m.noteMaps[i]);
+		bodyStale[i] = false;
 	}
 
 	void ModularVoice::restoreBody(int i, const Model &m)
 	{
-		if (!bodyModulated[i])
-			return;
-		bodies[i].setup(m.modules[i], moduleF0[i], sampleRate, true, &m.noteMaps[i]);
-		bodyModulated[i] = false;
+		if (bodyStale[i])
+			rebuildBody(i, m);
 	}
 
 	void ModularVoice::updateModulation(const Model &m)
@@ -200,6 +231,9 @@ namespace instrument
 			hardnessOffset[i] = 0.0;
 			panOffset[i] = 0.0;
 
+			// A gliding module changes body on its way.
+			if (advanceGlide(i))
+				bodyStale[i] = true;
 			const auto &lfo = m.modules[i].lfo;
 			if (LfoGenerator::isActive(lfo))
 				applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed));
@@ -265,7 +299,7 @@ namespace instrument
 		}
 
 		bodies[i].setup(modParams, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
-		bodyModulated[i] = true;
+		bodyStale[i] = true;
 	}
 
 	bool ModularVoice::anyExciterActive() const

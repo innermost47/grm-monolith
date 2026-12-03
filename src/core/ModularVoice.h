@@ -29,6 +29,9 @@ namespace instrument
 		bool isFading() const { return fadeStep > 0.0; }
 		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
 		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate);
+		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS), its exciter keeps driving it
+		// and its body follows the network's note map on the way. Returns false when the module holds no note.
+		bool glideModule(int moduleIdx, int noteNum);
 		void releaseModule(int moduleIdx);
 		void release();
 		void updateLiveParams(const Model &model, double sampleRate);
@@ -39,12 +42,16 @@ namespace instrument
 		double getAge() const { return age; }
 		double getModuleOutputLeft(int moduleIdx) const { return modOutL[moduleIdx]; }
 		double getModuleOutputRight(int moduleIdx) const { return modOutR[moduleIdx]; }
+		// The frequency the module plays now (on its way, while it glides).
+		double getModuleFrequency(int moduleIdx) const { return moduleF0[moduleIdx]; }
 
 	private:
 		void setTiming(double sampleRate);
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model);
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
+		bool advanceGlide(int moduleIdx);
+		void rebuildBody(int moduleIdx, const Model &model);
 		void restoreBody(int moduleIdx, const Model &model);
 		void holdModule(int moduleIdx, bool held, const Model &model);
 		void silenceModule(int moduleIdx);
@@ -59,6 +66,7 @@ namespace instrument
 		double age = 0.0;
 		double sampleRate = 48000.0;
 		double dt = 1.0 / 48000.0;
+		double glideKeep = 0.0; // share of a glide's remaining interval left after one control interval
 		double velocity = 1.0;
 		int controlCountdown = 0;
 
@@ -68,13 +76,15 @@ namespace instrument
 		ExciterRack exciters[NUM_MODULES];
 		LfoGenerator lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
+		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
+		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		double moduleDamper[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
 		double forceScale[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		double hardnessOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double panOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
-		bool bodyModulated[NUM_MODULES] = {false, false, false, false};
+		bool bodyStale[NUM_MODULES] = {false, false, false, false}; // set up for an LFO, or for a note it glided away from
 
 		double modOutL[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double modOutR[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
