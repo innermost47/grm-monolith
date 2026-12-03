@@ -124,8 +124,6 @@ namespace instrument
 		{
 			moduleLeft[m] += v.getModuleOutputLeft(m);
 			moduleRight[m] += v.getModuleOutputRight(m);
-			blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(v.getModuleOutputLeft(m))));
-			blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(v.getModuleOutputRight(m))));
 		}
 	}
 
@@ -151,12 +149,16 @@ namespace instrument
 				mixVoice(v, dryL, dryR, moduleL, moduleR);
 			mixVoice(sequencerVoice, dryL, dryR, moduleL, moduleR);
 
+			// Each module at the level it brings to the output: what its meter shows and its stem receives.
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
+				const double atOutputL = moduleL[m] * masterGain, atOutputR = moduleR[m] * masterGain;
+				blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(atOutputL)));
+				blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(atOutputR)));
 				if (!buses.hasStem(m))
 					continue;
 				double stemL, stemR;
-				stemOutputs[m].process(moduleL[m] * masterGain, moduleR[m] * masterGain, stemL, stemR);
+				stemOutputs[m].process(atOutputL, atOutputR, stemL, stemR);
 				buses.moduleLeft[m][startSample + i] = static_cast<float>(stemL);
 				if (buses.moduleRight[m] != nullptr)
 					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);
