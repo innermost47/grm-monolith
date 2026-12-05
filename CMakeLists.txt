@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
 cmake_minimum_required(VERSION 3.22)
-project(GRM_MONOLITH VERSION 0.4.0 LANGUAGES C CXX)
+project(GRM_MONOLITH VERSION 0.4.1 LANGUAGES C CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the build type" FORCE)
@@ -36,9 +36,18 @@ FetchContent_Declare(juce
 )
 FetchContent_MakeAvailable(juce)
 
+FetchContent_Declare(
+    clap-juce-extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG main
+)
+FetchContent_MakeAvailable(clap-juce-extensions)
+
 set(GRM_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND GRM_FORMATS AU)
+elseif(UNIX AND NOT APPLE)
+    list(APPEND GRM_FORMATS LV2)
 endif()
 
 juce_add_plugin(GrmMonolith
@@ -47,6 +56,8 @@ juce_add_plugin(GrmMonolith
     PLUGIN_MANUFACTURER_CODE GrmM
     PLUGIN_CODE GrmM
     FORMATS ${GRM_FORMATS}
+    LV2URI "https://github.com/innermost47/grm-monolith"
+    LV2_SHARED_LIBRARY_NAME "grm_monolith"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -55,6 +66,11 @@ juce_add_plugin(GrmMonolith
     # the update check reads the GitHub API over HTTPS: on Linux only curl provides it
     NEEDS_CURL TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
+)
+
+clap_juce_extensions_plugin(TARGET GrmMonolith
+    CLAP_ID "com.innermost47.grm-monolith"
+    CLAP_FEATURES "instrument" "synthesizer"
 )
 
 target_compile_definitions(GrmMonolith PUBLIC

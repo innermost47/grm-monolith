@@ -48,17 +48,17 @@ jobs:
           - platform: windows
             os: windows-latest
             configure: -A x64
-            targets: GrmMonolith_VST3 GrmMonolith_Standalone
+            targets: GrmMonolith_VST3 GrmMonolith_Standalone GrmMonolith_CLAP
           - platform: linux
             os: ubuntu-latest
             # built on Ubuntu 22.04: its glibc is old enough for the binaries to load on older distributions
             container: ubuntu:22.04
             configure: -G Ninja -DCMAKE_BUILD_TYPE=Release
-            targets: GrmMonolith_VST3 GrmMonolith_Standalone
+            targets: GrmMonolith_VST3 GrmMonolith_LV2 GrmMonolith_CLAP GrmMonolith_Standalone
           - platform: macos
             os: macos-latest
             configure: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-            targets: GrmMonolith_VST3 GrmMonolith_AU GrmMonolith_Standalone
+            targets: GrmMonolith_VST3 GrmMonolith_AU GrmMonolith_Standalone GrmMonolith_CLAP
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     defaults:
@@ -71,9 +71,9 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
-          apt-get install -y git cmake ninja-build g++ zip pkg-config libasound2-dev libx11-dev libxext-dev \
-            libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libfreetype6-dev libfontconfig1-dev \
-            libgl1-mesa-dev libcurl4-openssl-dev
+          apt-get install -y git cmake ninja-build g++ zip pkg-config libxml2-utils lv2-dev \
+            libasound2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxcomposite-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev
       - uses: actions/checkout@v4
       - name: macOS tools
         if: matrix.platform == 'macos'
