@@ -33,6 +33,25 @@ namespace instrument
 	constexpr int SEQ_NOTE_MIN = 24;  // C0 (C3 = 60): the notes a step can hold, from the grid, the wheel or a transposition
 	constexpr int SEQ_NOTE_MAX = 107; // B5
 	constexpr double SEQ_RANDOM_SLIDE_CHANCE = 0.2; // share of the gated steps a random pattern ties to the next one
+	// A step's values before any edit: off, no slide, this velocity, and each track's own note.
+	constexpr float SEQ_DEFAULT_VELOCITY = 0.8f;
+	constexpr int SEQ_DEFAULT_NOTES[SEQ_TRACKS] = {48, 60, 67, 72};
+	// Patterns: the four tracks' steps, one bar each, in banks A to D (as GRM Hand Pan). In the patterns' MIDI mode,
+	// key SEQ_PATTERN_KEY_FIRST (C1, C3 = 60) plays the first pattern of bank A and the next keys the following
+	// ones, bank after bank (A: C1-D#2, B: E2-G3, C: G#3-B4, D: C5-D#6).
+	constexpr int SEQ_PATTERN_BANKS = 4;
+	constexpr int SEQ_PATTERNS_PER_BANK = 16;
+	constexpr int SEQ_PATTERNS = SEQ_PATTERN_BANKS * SEQ_PATTERNS_PER_BANK;
+	constexpr int SEQ_PATTERN_KEY_FIRST = 36;
+	// A parameter in the JUCE value tree's XML (AudioProcessorValueTreeState): <PARAM id value/>.
+	constexpr const char *APVTS_PARAM_TAG = "PARAM";
+	constexpr const char *APVTS_PARAM_ID = "id";
+	constexpr const char *APVTS_PARAM_VALUE = "value";
+
+	// What the MIDI keys play: the automatable session parameter SEQ_MIDI_MODE_ID.
+	constexpr const char *SEQ_MIDI_MODE_ID = "seq_midi_mode";
+	constexpr int SEQ_MIDI_MODE_NOTES = 0;
+	constexpr int SEQ_MIDI_MODE_PATTERNS = 1;
 
 	// Slide (TB-303 style): the pitch glides exponentially, with a fixed time whatever the interval. The 303 slides
 	// its pitch voltage through an RC before the exponential converter: 100 kOhm (DAC) x 220 nF (C35) = 22 ms

@@ -6,7 +6,7 @@
 #include <memory>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
-#include "models/ExciterType.hpp"
+#include "models/PatternState.hpp"
 #include "models/TrackState.hpp"
 
 namespace instrument
@@ -16,7 +16,12 @@ namespace instrument
 	// transport is the master and `bpm` only mirrors its tempo for display.
 	struct SequencerData
 	{
+		using TrackSteps = PatternState::TrackSteps;
+
+		std::array<PatternState, SEQ_PATTERNS> patterns;
 		std::array<TrackState, SEQ_TRACKS> tracks;
+		std::atomic<int> editedPattern{0};	// the pattern the grid shows, and plays in the notes' MIDI mode
+		std::atomic<int> playingPattern{-1}; // the pattern the audio thread plays (-1: none), for the interface
 		std::atomic<bool> isPlaying{false};
 		std::atomic<float> bpm{120.0f};
 		std::atomic<int> currentStep{-1};
@@ -26,9 +31,16 @@ namespace instrument
 		std::unique_ptr<juce::XmlElement> toXml() const;
 		void fromXml(const juce::XmlElement &sequencerElement);
 
+		// A track's steps in a pattern, or in the edited one.
+		TrackSteps &steps(int pattern, int trackIdx);
+		const TrackSteps &steps(int pattern, int trackIdx) const;
+		TrackSteps &steps(int trackIdx);
+		const TrackSteps &steps(int trackIdx) const;
+
 		// A track plays unless muted, or unless another track is soloed and it is not.
 		bool isAudible(int trackIdx) const;
 
+		// The edits below change the edited pattern.
 		// A step's gate cycles Off -> Note -> Slide -> Off.
 		void cycleStep(int trackIdx, int stepIdx);
 		// Shifts the whole melody of a track; refused (returns false) when a note would leave SEQ_NOTE_MIN..SEQ_NOTE_MAX.
@@ -38,5 +50,16 @@ namespace instrument
 		void clearTrack(int trackIdx);
 		void randomizeAll();
 		void clearAll();
+
+		// A whole pattern back to its untouched state: no step on, every note at its track's default.
+		void resetPattern(int pattern);
+		// Whether a pattern differs from its untouched state (what the interface marks and a session saves).
+		bool isEdited(int pattern) const;
+
+	private:
+		static void resetStep(StepState &step, int trackIdx);
+		static bool isUntouched(const StepState &step, int trackIdx);
+		void writePatternXml(juce::XmlElement &parent, int pattern) const;
+		void readTracksXml(const juce::XmlElement &parent, int pattern);
 	};
 }

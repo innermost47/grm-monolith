@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
+#include "core/PatternLauncher.h"
 #include "core/StepScheduler.h"
 #include "models/SequencerData.h"
 #include "models/StepEvent.hpp"
@@ -12,7 +13,8 @@ namespace instrument
 {
 	// Turns the transport into sample-accurate sequencer steps and plays them on the engine. A step's note
 	// lasts until the next step boundary (bowed, blown and sung notes sustain for the whole step); a slide ties it
-	// to the next played note, which glides in without a new attack.
+	// to the next played note, which glides in without a new attack. In the notes' MIDI mode it plays the edited
+	// pattern; in the patterns' mode, the one the held keys ask for (PatternLauncher).
 	// Audio thread only, never allocates.
 	class SequencerPlayer
 	{
@@ -23,15 +25,19 @@ namespace instrument
 		int schedule(const TransportState &transport, double sampleRate, int numSamples);
 		const StepEvent &event(int index) const { return events[index]; }
 
-		// Plays every audible (see SequencerData), gated track of `step`: a track tied by the previous step's slide
-		// glides to its new note, the others release their note and trigger the new one.
-		void playStep(SequencerData &data, Engine &engine, int step);
+		// Plays every audible (see SequencerData), gated track of `step` in the pattern of the MIDI mode: a track tied
+		// by the previous step's slide glides to its new note, the others release their note and trigger the new one.
+		void playStep(SequencerData &data, Engine &engine, int step, bool patternsMode);
+
+		// The patterns' mode: a key of a pattern pressed or let go (notes outside the patterns are ignored).
+		void patternKey(int note, bool pressed, Engine &engine);
 
 		// Releases every sounding step note (transport stopped).
 		void releaseAll(Engine &engine);
 
 	private:
 		StepScheduler scheduler;
+		PatternLauncher launcher;
 		StepEvent events[MAX_STEP_EVENTS_PER_BLOCK];
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
 		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one

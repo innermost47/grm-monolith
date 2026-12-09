@@ -24,6 +24,8 @@ namespace instrument
 		std::string unit = "";
 		std::vector<std::string> choices = {};
 		bool logScale = false; // knob travel is logarithmic (for ranges spanning decades)
+		// Belongs to the session (how the song is played), not to the sound: a preset neither saves nor changes it.
+		bool session = false;
 
 		static ParamDef Float(std::string id, std::string name, float min, float max, float def, std::string unit = "")
 		{

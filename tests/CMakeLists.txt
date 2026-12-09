@@ -37,6 +37,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomReverbTimeTest.cpp
     cases/GraphicEqualizerTest.cpp
     cases/RoomStereoBalanceTest.cpp
+    cases/PatternTest.cpp
     cases/SessionStateTest.cpp
     cases/StepSchedulerTest.cpp
     cases/SympathyTest.cpp
@@ -56,6 +57,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/RoomComparison.cpp
     support/FakeParameterSource.cpp
     support/GoldenStore.cpp
+    support/LegacySession.cpp
     support/LevelStatistics.cpp
     support/OfflineRenderer.cpp
     support/PitchDetector.cpp

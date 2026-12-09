@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/PatternBank.h"
+
+namespace instrument
+{
+	std::string PatternBank::name(int pattern)
+	{
+		return std::string(1, static_cast<char>('A' + bankOf(pattern))) + std::to_string(slotOf(pattern) + 1);
+	}
+
+	PatternSnapshot PatternBank::copy(const SequencerData &data, int pattern)
+	{
+		PatternSnapshot snapshot;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			for (int s = 0; s < SEQ_STEPS; ++s)
+			{
+				const auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
+				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load()};
+			}
+		}
+		return snapshot;
+	}
+
+	void PatternBank::paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot)
+	{
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			for (int s = 0; s < SEQ_STEPS; ++s)
+			{
+				const auto &values = snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)];
+				auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
+				step.note.store(values.note);
+				step.velocity.store(values.velocity);
+				step.slide.store(values.slide);
+				step.gate.store(values.gate);
+			}
+		}
+	}
+
+	int PatternBank::clone(SequencerData &data, int pattern)
+	{
+		const int bank = bankOf(pattern);
+		for (int offset = 1; offset < SEQ_PATTERNS_PER_BANK; ++offset)
+		{
+			const int target = index(bank, (slotOf(pattern) + offset) % SEQ_PATTERNS_PER_BANK);
+			if (!data.isEdited(target))
+			{
+				paste(data, target, copy(data, pattern));
+				return target;
+			}
+		}
+		return -1;
+	}
+}

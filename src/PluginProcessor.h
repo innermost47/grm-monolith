@@ -68,6 +68,7 @@ private:
 	instrument::MidiLearnManager midiLearn;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
+	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
 	instrument::InternalClock internalClock;
 
 	instrument::TransportState readTransport(int numSamples);

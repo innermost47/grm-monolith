@@ -36,6 +36,7 @@
 #include "cases/ExtremeSettingsTest.h"
 #include "cases/MeterScaleTest.h"
 #include "cases/SafetyNetTest.h"
+#include "cases/PatternTest.h"
 #include "cases/SlideTest.h"
 #include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
@@ -106,6 +107,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<MeterScaleTest>());
 		runner.add(std::make_unique<SafetyNetTest>());
 		runner.add(std::make_unique<SlideTest>());
+		runner.add(std::make_unique<PatternTest>());
 		runner.add(std::make_unique<SympathyTest>());
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());

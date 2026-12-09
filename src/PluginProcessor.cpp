@@ -93,7 +93,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
 	midiLearn(apvts),
-	presets(apvts)
+	presets(apvts),
+	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange);
 }
@@ -128,7 +129,21 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	if (!transport.playing)
 	{
 		sequencer.currentStep.store(-1);
+		sequencer.playingPattern.store(-1);
 		sequencerPlayer.releaseAll(engine);
+	}
+
+	// The patterns' keys are read for the whole block first (as GRM Hand Pan): a key the host places on a bar line
+	// starts its pattern on that very bar, and a key let go on one stops it before it plays again.
+	const bool patternsMode = static_cast<int>(midiModeParam->load()) == instrument::SEQ_MIDI_MODE_PATTERNS;
+	if (patternsMode)
+	{
+		for (const auto metadata : midiMessages)
+		{
+			const auto msg = metadata.getMessage();
+			if (msg.isNoteOn() || msg.isNoteOff())
+				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), engine);
+		}
 	}
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
@@ -152,7 +167,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		{
 			const auto& e = sequencerPlayer.event(nextStep++);
 			renderUntil(e.sampleOffset);
-			sequencerPlayer.playStep(sequencer, engine, e.step);
+			sequencerPlayer.playStep(sequencer, engine, e.step, patternsMode);
 		}
 	};
 
@@ -164,6 +179,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
 		const auto msg = metadata.getMessage();
 		midiLearn.processMidiMessage(msg);
+		if (patternsMode)
+			continue; // the keys play the patterns, never notes
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())

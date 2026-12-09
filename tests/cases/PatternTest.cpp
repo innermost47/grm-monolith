@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/PatternTest.h"
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "core/CoreConstants.hpp"
+#include "core/Engine.h"
+#include "core/PatternBank.h"
+#include "core/SequencerPlayer.h"
+#include "models/SequencerData.h"
+#include "support/LegacySession.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	namespace
+	{
+		using namespace instrument;
+
+		constexpr int BAR_LINE = 0;
+		constexpr int MID_BAR = SEQ_STEPS / 2;
+
+		bool check(bool ok, const char *what)
+		{
+			std::printf("    [%s] %s\n", ok ? "ok" : "FAIL", what);
+			return ok;
+		}
+
+		int key(int pattern) { return SEQ_PATTERN_KEY_FIRST + pattern; }
+
+		// Gives a pattern a recognisable melody: every `stride`-th step on, notes from `firstNote`.
+		void writeMelody(SequencerData &data, int pattern, int stride, int firstNote)
+		{
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+			{
+				for (int s = 0; s < SEQ_STEPS; ++s)
+				{
+					auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
+					step.gate.store(s % stride == 0);
+					step.slide.store(s % (2 * stride) == 0);
+					step.velocity.store(0.1f * static_cast<float>(1 + (s + t) % 9));
+					step.note.store(firstNote + s + t);
+				}
+			}
+		}
+
+		bool samePattern(const SequencerData &a, int pa, const SequencerData &b, int pb)
+		{
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+			{
+				for (int s = 0; s < SEQ_STEPS; ++s)
+				{
+					const auto &x = a.steps(pa, t)[static_cast<size_t>(s)];
+					const auto &y = b.steps(pb, t)[static_cast<size_t>(s)];
+					if (x.gate.load() != y.gate.load() || x.slide.load() != y.slide.load() || x.note.load() != y.note.load() ||
+						std::abs(x.velocity.load() - y.velocity.load()) > 1e-6f)
+						return false;
+				}
+			}
+			return true;
+		}
+
+		bool bankOperations()
+		{
+			bool ok = check(PatternBank::name(0) == "A1" && PatternBank::name(SEQ_PATTERNS_PER_BANK + 4) == "B5" &&
+								PatternBank::name(SEQ_PATTERNS - 1) == "D16",
+							"64 patterns named A1 to D16");
+
+			auto data = std::make_unique<SequencerData>();
+			bool untouched = true;
+			for (int p = 0; p < SEQ_PATTERNS; ++p)
+				untouched &= !data->isEdited(p);
+			ok &= check(untouched, "a new session holds 64 untouched patterns");
+
+			data->editedPattern.store(3);
+			data->cycleStep(1, 5);
+			data->transposeTrack(2, 4);
+			ok &= check(data->isEdited(3) && !data->isEdited(0) && data->steps(3, 1)[5].gate.load(),
+						"the grid's edits change the edited pattern only");
+
+			writeMelody(*data, 0, 3, 40);
+			PatternBank::paste(*data, 9, PatternBank::copy(*data, 0));
+			ok &= check(samePattern(*data, 0, *data, 9), "a pasted pattern is the copied one");
+			data->steps(9, 0)[0].gate.store(false);
+			ok &= check(data->steps(0, 0)[0].gate.load(), "editing the pasted pattern leaves its source alone");
+
+			const int first = PatternBank::clone(*data, 0);
+			const int second = PatternBank::clone(*data, 0);
+			ok &= check(first == 1 && second == 2 && samePattern(*data, 0, *data, 2),
+						"a clone goes to the first untouched pattern after its source");
+			const int last = PatternBank::index(0, SEQ_PATTERNS_PER_BANK - 1);
+			writeMelody(*data, last, 2, 50);
+			ok &= check(PatternBank::clone(*data, last) == 4, "a clone from the bank's end goes round to its start");
+			for (int s = 0; s < SEQ_PATTERNS_PER_BANK; ++s)
+				writeMelody(*data, PatternBank::index(0, s), 2, 50);
+			ok &= check(PatternBank::clone(*data, 0) == -1, "a full bank refuses a clone (no pattern overwritten)");
+
+			data->resetPattern(9);
+			ok &= check(!data->isEdited(9), "a cleared pattern is untouched again (notes back to their defaults)");
+			return ok;
+		}
+
+		bool sessionKeepsPatterns()
+		{
+			auto data = std::make_unique<SequencerData>();
+			writeMelody(*data, 0, 2, 40);
+			writeMelody(*data, 17, 3, 45);
+			writeMelody(*data, SEQ_PATTERNS - 1, 5, 50);
+			data->tracks[2].mute.store(true);
+			data->editedPattern.store(17);
+
+			const auto xml = data->toXml();
+			int written = 0;
+			for (auto *child : xml->getChildWithTagNameIterator("PATTERN"))
+				written += child != nullptr ? 1 : 0;
+			auto copy = std::make_unique<SequencerData>();
+			copy->fromXml(*xml);
+			bool same = true;
+			for (int p = 0; p < SEQ_PATTERNS; ++p)
+				same &= samePattern(*data, p, *copy, p);
+			bool ok = check(same, "every pattern is saved with the session");
+			ok &= check(written == 3, "only the edited patterns are written");
+			ok &= check(copy->editedPattern.load() == 17 && copy->tracks[2].mute.load(), "the edited pattern and the mixer are restored");
+
+			auto older = std::make_unique<SequencerData>();
+			older->fromXml(*LegacySession::sequencerXml(*data, true)); // the edited pattern (17), as saved before P
+			bool othersUntouched = true;
+			for (int p = 1; p < SEQ_PATTERNS; ++p)
+				othersUntouched &= !older->isEdited(p);
+			ok &= check(samePattern(*data, 17, *older, 0) && othersUntouched && older->tracks[2].mute.load(),
+						"a session from before the bank is read into A1");
+			return ok;
+		}
+
+		// The pattern each step plays, through the sequencer player in a MIDI mode.
+		struct Launch
+		{
+			std::unique_ptr<Engine> engine = std::make_unique<Engine>();
+			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
+			SequencerPlayer player;
+
+			Launch() { engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE); }
+			int play(int step, bool patternsMode)
+			{
+				player.playStep(*data, *engine, step, patternsMode);
+				return data->playingPattern.load();
+			}
+			void keyDown(int note) { player.patternKey(note, true, *engine); }
+			void keyUp(int note) { player.patternKey(note, false, *engine); }
+		};
+
+		bool keysLaunchPatterns()
+		{
+			Launch l;
+			l.keyDown(key(2));
+			bool ok = check(l.play(MID_BAR, true) == -1, "a key pressed mid-bar waits for the bar line");
+			ok &= check(l.play(BAR_LINE, true) == 2 && l.play(MID_BAR, true) == 2, "at the bar line its pattern starts");
+
+			l.keyDown(key(7));
+			ok &= check(l.play(MID_BAR, true) == 2, "a second key lets the playing pattern finish its bar");
+			ok &= check(l.play(BAR_LINE, true) == 7, "the last key pressed wins at the bar line");
+
+			l.keyUp(key(2));
+			ok &= check(l.play(MID_BAR + 1, true) == 7, "letting go a key that is not playing changes nothing");
+			l.keyUp(key(7));
+			ok &= check(l.play(MID_BAR + 2, true) == -1, "letting go the playing pattern's key stops it at once");
+			ok &= check(l.play(BAR_LINE, true) == -1, "no key held: nothing starts at the bar line");
+
+			l.keyDown(key(4));
+			l.keyDown(key(9));
+			l.play(BAR_LINE, true);
+			l.keyUp(key(9));
+			ok &= check(l.play(MID_BAR, true) == -1 && l.play(BAR_LINE, true) == 4,
+						"let go, the key still held takes over at the next bar line");
+
+			Launch outside;
+			outside.keyDown(SEQ_PATTERN_KEY_FIRST - 1);
+			outside.keyDown(SEQ_PATTERN_KEY_FIRST + SEQ_PATTERNS);
+			ok &= check(outside.play(BAR_LINE, true) == -1, "the keys outside C1 to D#6 launch nothing");
+			outside.keyDown(key(SEQ_PATTERNS - 1));
+			ok &= check(outside.play(BAR_LINE, true) == SEQ_PATTERNS - 1, "D#6 launches D16");
+			return ok;
+		}
+
+		bool notesModePlaysEditedPattern()
+		{
+			Launch l;
+			l.data->editedPattern.store(5);
+			l.keyDown(key(2));
+			bool ok = check(l.play(BAR_LINE, false) == 5 && l.play(MID_BAR, false) == 5,
+							"in the notes' mode the edited pattern plays, whatever the keys");
+			l.data->editedPattern.store(6);
+			ok &= check(l.play(MID_BAR + 1, false) == 6, "choosing another pattern to edit plays it from the next step");
+			return ok;
+		}
+	}
+
+	bool PatternTest::run()
+	{
+		bool ok = bankOperations();
+		ok &= sessionKeepsPatterns();
+		ok &= keysLaunchPatterns();
+		ok &= notesModePlaysEditedPattern();
+		return ok;
+	}
+}

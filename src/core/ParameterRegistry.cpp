@@ -150,6 +150,10 @@ namespace instrument
 			p.push_back(ParamDef::Float("coup_furnish", "Furnishing", toFloat(ROOM_FURNISHING_MIN), toFloat(ROOM_FURNISHING_MAX), toFloat(ROOM_FURNISHING_DEFAULT), ""));
 			p.push_back(ParamDef::Float("coup_level", "Master Level", -30.0f, 12.0f, 0.0f, "dB"));
 
+			auto midiMode = ParamDef::Choice(SEQ_MIDI_MODE_ID, "MIDI Mode", {"Keys play notes", "Keys play patterns"}, SEQ_MIDI_MODE_NOTES);
+			midiMode.session = true;
+			p.push_back(midiMode);
+
 			return p;
 		}();
 
@@ -160,6 +164,14 @@ namespace instrument
 	{
 		static const char *const IDS[ROOM_SURFACE_COUNT] = {"coup_walls", "coup_floor", "coup_ceiling"};
 		return IDS[std::clamp(static_cast<int>(surface), 0, ROOM_SURFACE_COUNT - 1)];
+	}
+
+	bool ParameterRegistry::isSession(const std::string &id)
+	{
+		for (const auto &def : definitions())
+			if (def.id == id)
+				return def.session;
+		return false;
 	}
 
 	Settings ParameterRegistry::defaults()

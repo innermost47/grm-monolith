@@ -17,6 +17,7 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/SequencerData.h"
+#include "support/LegacySession.h"
 #include "support/PitchDetector.h"
 #include "support/TestConstants.hpp"
 
@@ -61,7 +62,7 @@ namespace grmtest
 		{
 			bool ok = true;
 			auto data = std::make_unique<SequencerData>();
-			auto &step = data->tracks[0].steps[3];
+			auto &step = data->steps(0)[3];
 			const auto state = [&] { return step.gate.load() ? (step.slide.load() ? 2 : 1) : 0; };
 			data->cycleStep(0, 3);
 			const int first = state();
@@ -74,27 +75,23 @@ namespace grmtest
 			data->cycleStep(0, 3);
 			auto copy = std::make_unique<SequencerData>();
 			copy->fromXml(*data->toXml());
-			ok &= check(copy->tracks[0].steps[3].slide.load() && copy->tracks[0].steps[3].gate.load(), "a slide is saved with the project");
+			ok &= check(copy->steps(0)[3].slide.load() && copy->steps(0)[3].gate.load(), "a slide is saved with the project");
 
-			auto older = data->toXml();
-			for (auto *trackXml : older->getChildIterator())
-				for (auto *stepXml : trackXml->getChildIterator())
-					stepXml->removeAttribute("slide");
-			copy->fromXml(*older);
-			ok &= check(!copy->tracks[0].steps[3].slide.load() && copy->tracks[0].steps[3].gate.load(), "an older project is read without slides");
+			copy->fromXml(*LegacySession::sequencerXml(*data, false));
+			ok &= check(!copy->steps(0)[3].slide.load() && copy->steps(0)[3].gate.load(), "an older project is read without slides");
 
 			data->clearTrack(0);
 			ok &= check(!step.slide.load(), "clearing a track clears its slides");
 
 			for (int s = 0; s < SEQ_STEPS; ++s)
-				data->tracks[1].steps[s].note.store(60 + s);
+				data->steps(1)[s].note.store(60 + s);
 			const bool up = data->transposeTrack(1, 5);
 			bool shifted = up;
 			for (int s = 0; s < SEQ_STEPS; ++s)
-				shifted &= data->tracks[1].steps[s].note.load() == 65 + s;
+				shifted &= data->steps(1)[s].note.load() == 65 + s;
 			ok &= check(shifted, "+5 transposes the whole melody");
 			const bool refused = !data->transposeTrack(1, SEQ_NOTE_MAX - 65 - SEQ_STEPS + 2);
-			ok &= check(refused && data->tracks[1].steps[0].note.load() == 65, "a transposition past the note range is refused, the melody kept");
+			ok &= check(refused && data->steps(1)[0].note.load() == 65, "a transposition past the note range is refused, the melody kept");
 			return ok;
 		}
 
@@ -163,10 +160,10 @@ namespace grmtest
 			auto data = std::make_unique<SequencerData>();
 			for (int s = 0; s < 2; ++s)
 			{
-				data->tracks[0].steps[s].gate.store(true);
-				data->tracks[0].steps[s].note.store(s == 0 ? FROM_NOTE : TO_NOTE);
+				data->steps(0)[s].gate.store(true);
+				data->steps(0)[s].note.store(s == 0 ? FROM_NOTE : TO_NOTE);
 			}
-			data->tracks[0].steps[0].slide.store(slide);
+			data->steps(0)[0].slide.store(slide);
 			SequencerPlayer player;
 
 			const int stepSamples = static_cast<int>(STEP_SECONDS * DEFAULT_SAMPLE_RATE);
@@ -175,7 +172,7 @@ namespace grmtest
 			float before = 0.0f, after = 0.0f;
 			for (int step = 0; step < 2; ++step)
 			{
-				player.playStep(*data, *engine, step);
+				player.playStep(*data, *engine, step, false);
 				buffer.clear();
 				engine->render(buffer);
 				const int from = step == 0 ? stepSamples - window : 0;

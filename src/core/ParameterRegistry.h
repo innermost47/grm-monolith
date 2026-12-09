@@ -32,6 +32,9 @@ namespace instrument
 		static std::string roomSurfaceId(RoomSurface surface);
 
 		// Settings filled with every parameter's default value.
+		// Whether a parameter belongs to the session rather than to the sound (ParamDef::session).
+		static bool isSession(const std::string &id);
+
 		static Settings defaults();
 
 		// Settings filled with the current value of every parameter of `source`.

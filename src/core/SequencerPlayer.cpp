@@ -7,6 +7,7 @@ namespace instrument
 	void SequencerPlayer::reset()
 	{
 		scheduler.reset();
+		launcher.reset();
 	}
 
 	int SequencerPlayer::schedule(const TransportState &transport, double sampleRate, int numSamples)
@@ -14,12 +15,30 @@ namespace instrument
 		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK);
 	}
 
-	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step)
+	void SequencerPlayer::patternKey(int note, bool pressed, Engine &engine)
+	{
+		const int pattern = note - SEQ_PATTERN_KEY_FIRST;
+		if (pattern < 0 || pattern >= SEQ_PATTERNS)
+			return;
+		if (pressed)
+			launcher.press(pattern);
+		else if (launcher.release(pattern))
+			releaseAll(engine);
+	}
+
+	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step, bool patternsMode)
 	{
 		data.currentStep.store(step);
+		const int pattern = !patternsMode ? data.editedPattern.load() : step == 0 ? launcher.atBarLine() : launcher.playing();
+		data.playingPattern.store(pattern);
+		if (pattern < 0)
+		{
+			releaseAll(engine);
+			return;
+		}
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			const auto &s = data.tracks[t].steps[step];
+			const auto &s = data.steps(pattern, t)[static_cast<size_t>(step)];
 			const bool plays = data.isAudible(t) && s.gate.load();
 			if (plays && sounding[t] && tied[t])
 				engine.glideSequencerModule(t, s.note.load(), s.velocity.load());

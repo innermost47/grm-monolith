@@ -3,7 +3,10 @@
 #include "cases/PresetLibraryTest.h"
 #include <cstdio>
 #include <juce_core/juce_core.h>
+#include "core/CoreConstants.hpp"
+#include "core/ParameterRegistry.h"
 #include "core/PresetLibrary.h"
+#include "core/PresetState.h"
 
 namespace grmtest
 {
@@ -15,13 +18,48 @@ namespace grmtest
 			return condition;
 		}
 
+		void addParam(juce::XmlElement &xml, const char *id, float value)
+		{
+			auto *param = xml.createNewChildElement(instrument::APVTS_PARAM_TAG);
+			param->setAttribute(instrument::APVTS_PARAM_ID, id);
+			param->setAttribute(instrument::APVTS_PARAM_VALUE, value);
+		}
+
 		juce::XmlElement state(float tension)
 		{
 			juce::XmlElement xml("PARAMETERS");
-			auto *param = xml.createNewChildElement("PARAM");
-			param->setAttribute("id", "m1_tension");
-			param->setAttribute("value", tension);
+			addParam(xml, "m1_tension", tension);
 			return xml;
+		}
+
+		float valueOf(const juce::XmlElement &xml, const char *id, float missing)
+		{
+			const auto *param = xml.getChildByAttribute(instrument::APVTS_PARAM_ID, id);
+			return param != nullptr ? static_cast<float>(param->getDoubleAttribute(instrument::APVTS_PARAM_VALUE)) : missing;
+		}
+
+		bool presetLeavesSession()
+		{
+			using namespace instrument;
+			bool automatable = false;
+			for (const auto &def : ParameterRegistry::definitions())
+				automatable |= def.id == SEQ_MIDI_MODE_ID && def.type == ParamType::Choice && def.session;
+			bool ok = expect(automatable && !ParameterRegistry::isSession("m1_tension"),
+							 "the MIDI mode is a parameter (automatable) of the session, a body's tension of the sound");
+
+			auto playing = state(80.0f);
+			addParam(playing, SEQ_MIDI_MODE_ID, static_cast<float>(SEQ_MIDI_MODE_PATTERNS));
+			const auto saved = PresetState::sound(playing);
+			ok &= expect(valueOf(*saved, "m1_tension", -1.0f) == 80.0f && valueOf(*saved, SEQ_MIDI_MODE_ID, -1.0f) == -1.0f,
+						 "a saved preset keeps the sound, not the MIDI mode");
+
+			auto older = state(3048.0f);
+			addParam(older, SEQ_MIDI_MODE_ID, static_cast<float>(SEQ_MIDI_MODE_NOTES)); // a preset saved before the filter
+			PresetState::keepSession(older, playing);
+			ok &= expect(valueOf(older, "m1_tension", -1.0f) == 3048.0f &&
+							 valueOf(older, SEQ_MIDI_MODE_ID, -1.0f) == static_cast<float>(SEQ_MIDI_MODE_PATTERNS),
+						 "loading a preset changes the sound and leaves the MIDI mode as it is");
+			return ok;
 		}
 	}
 
@@ -45,6 +83,7 @@ namespace grmtest
 		ok &= expect(library.read("Nothing") == nullptr, "a missing preset gives nothing");
 
 		folder.deleteRecursively();
+		ok &= presetLeavesSession();
 		return ok;
 	}
 }

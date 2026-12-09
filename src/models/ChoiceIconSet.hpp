@@ -49,6 +49,7 @@ namespace ui
 							"target-pan.svg", "target-force.svg", "target-hardness.svg"}},
 			{"snare_strands", {"snare-strands-8.svg", "snare-strands-12.svg", "snare-strands-16.svg", "snare-strands-20.svg",
 							   "snare-strands-24.svg", "snare-strands-30.svg", "snare-strands-42.svg"}},
+			{"midi_mode", {"music-notes.svg", "loop.svg"}},
 			surfaceIconSet("walls", instrument::ROOM_SURFACE_WALLS),
 			surfaceIconSet("floor", instrument::ROOM_SURFACE_FLOOR),
 			surfaceIconSet("ceiling", instrument::ROOM_SURFACE_CEILING),

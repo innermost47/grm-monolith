@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PresetManager.h"
 #include "core/ParameterRegistry.h"
+#include "core/PresetState.h"
 
 namespace instrument
 {
@@ -31,6 +32,8 @@ namespace instrument
 	{
 		for (const auto &def : ParameterRegistry::definitions())
 		{
+			if (def.session)
+				continue;
 			if (auto *param = apvts.getParameter(def.id))
 				param->setValueNotifyingHost(param->convertTo0to1(def.defaultValue));
 		}
@@ -38,8 +41,8 @@ namespace instrument
 
 	bool PresetManager::saveUser(const juce::String &name)
 	{
-		const auto xml = apvts.copyState().createXml();
-		if (xml == nullptr || !library.write(name, *xml))
+		const auto parameters = apvts.copyState().createXml();
+		if (parameters == nullptr || !library.write(name, *PresetState::sound(*parameters)))
 			return false;
 		current = 1 + library.names().indexOf(juce::File::createLegalFileName(name.trim()));
 		return true;
@@ -50,6 +53,8 @@ namespace instrument
 		const auto xml = library.read(name);
 		if (xml == nullptr || !xml->hasTagName(apvts.state.getType()))
 			return false;
+		if (const auto now = apvts.copyState().createXml())
+			PresetState::keepSession(*xml, *now);
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
 		current = 1 + library.names().indexOf(name);
 		return true;

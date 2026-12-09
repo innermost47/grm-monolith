@@ -28,9 +28,9 @@ namespace grmtest
 				data.tracks[t].solo.store((t + seed) % 4 == 1);
 				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 				{
-					data.tracks[t].steps[s].gate.store((s * 7 + t + seed) % 3 == 0);
-					data.tracks[t].steps[s].note.store(36 + (s * 5 + t + seed) % 48);
-					data.tracks[t].steps[s].velocity.store(0.1f * static_cast<float>(1 + (s + seed) % 9));
+					data.steps(t)[s].gate.store((s * 7 + t + seed) % 3 == 0);
+					data.steps(t)[s].note.store(36 + (s * 5 + t + seed) % 48);
+					data.steps(t)[s].velocity.store(0.1f * static_cast<float>(1 + (s + seed) % 9));
 				}
 			}
 		}
@@ -45,8 +45,8 @@ namespace grmtest
 					return false;
 				for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 				{
-					const auto &x = a.tracks[t].steps[s];
-					const auto &y = b.tracks[t].steps[s];
+					const auto &x = a.steps(t)[s];
+					const auto &y = b.steps(t)[s];
 					if (x.gate.load() != y.gate.load() || x.note.load() != y.note.load() || std::abs(x.velocity.load() - y.velocity.load()) > 1e-6f)
 						return false;
 				}

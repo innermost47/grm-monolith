@@ -7,7 +7,8 @@
 namespace instrument
 {
 	// The instrument's presets as the host and the preset bar see them: program 0 is Init (every parameter at
-	// its default), then the user's presets (PresetLibrary). There are no factory sounds. Message thread only.
+	// its default), then the user's presets (PresetLibrary). There are no factory sounds. A preset is a sound
+	// (PresetState): the session's parameters are neither saved in it nor changed by it. Message thread only.
 	class PresetManager
 	{
 	public:

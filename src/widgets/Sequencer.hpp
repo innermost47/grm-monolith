@@ -104,8 +104,8 @@ public:
 		if (t >= 0 && stepIdx >= 0 && zone == ClickZone::Note)
 		{
 			int delta = (wheel.deltaY > 0.0f) ? 1 : ((wheel.deltaY < 0.0f) ? -1 : 0);
-			int cur = seqData.tracks[t].steps[stepIdx].note.load();
-			seqData.tracks[t].steps[stepIdx].note.store(juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, cur + delta));
+			int cur = seqData.steps(t)[stepIdx].note.load();
+			seqData.steps(t)[stepIdx].note.store(juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, cur + delta));
 			repaint();
 		}
 	}
@@ -345,9 +345,9 @@ private:
 			if (i % 4 == 0)
 				stepBox = stepBox.withTrimmedLeft(2.0f);
 
-			bool gate = seqData.tracks[trackIdx].steps[i].gate.load();
-			float vel = seqData.tracks[trackIdx].steps[i].velocity.load();
-			int note = seqData.tracks[trackIdx].steps[i].note.load();
+			bool gate = seqData.steps(trackIdx)[i].gate.load();
+			float vel = seqData.steps(trackIdx)[i].velocity.load();
+			int note = seqData.steps(trackIdx)[i].note.load();
 			bool isCurrent = (currentPlayingStep == i);
 
 			auto gateArea = stepBox.removeFromTop(18.0f);
@@ -416,7 +416,7 @@ private:
 		g.setColour(juce::Colour(palette.warmWhite).withAlpha(0.85f));
 		for (int i = 0; i < instrument::SEQ_STEPS; ++i)
 		{
-			const auto& step = seqData.tracks[trackIdx].steps[static_cast<size_t>(i)];
+			const auto& step = seqData.steps(trackIdx)[static_cast<size_t>(i)];
 			if (!step.gate.load() || !step.slide.load())
 				continue;
 			const auto& gate = gateAreas[static_cast<size_t>(i)];
@@ -461,7 +461,7 @@ private:
 
 	void openNoteMenu(int trackIdx, int stepIdx, juce::Rectangle<float> targetArea)
 	{
-		auto& step = seqData.tracks[trackIdx].steps[stepIdx];
+		auto& step = seqData.steps(trackIdx)[stepIdx];
 		juce::Component::SafePointer<StepSequencerComponent> self(this);
 		NoteGridPicker::show(*this, targetArea.toNearestInt(), targetArea.getWidth(), step.note.load(), trackColour(trackIdx),
 			[self, &step](int note)
@@ -568,9 +568,9 @@ private:
 				}
 				else if (zone == ClickZone::Velocity)
 				{
-					seqData.tracks[t].steps[stepIdx].gate.store(true);
+					seqData.steps(t)[stepIdx].gate.store(true);
 					float v = juce::jlimit(0.05f, 1.0f, (targetArea.getBottom() - e.position.y) / targetArea.getHeight());
-					seqData.tracks[t].steps[stepIdx].velocity.store(v);
+					seqData.steps(t)[stepIdx].velocity.store(v);
 					repaint();
 				}
 			}
@@ -583,7 +583,7 @@ private:
 				stepBox.removeFromTop(18.0f + 2.0f + 19.0f + 2.0f);
 
 				float v = juce::jlimit(0.05f, 1.0f, (stepBox.getBottom() - e.position.y) / stepBox.getHeight());
-				seqData.tracks[t].steps[stepIdx].velocity.store(v);
+				seqData.steps(t)[stepIdx].velocity.store(v);
 				repaint();
 			}
 		}

@@ -128,6 +128,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflectionDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflections.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDesignCache.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternLauncher.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomNetworkDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DirectPathDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SurfaceMaterialLibrary.cpp

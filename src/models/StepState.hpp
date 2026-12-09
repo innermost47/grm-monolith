@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <atomic>
+#include "core/CoreConstants.hpp"
 
 namespace instrument
 {
@@ -11,7 +12,7 @@ namespace instrument
 	{
 		std::atomic<bool> gate{false};
 		std::atomic<bool> slide{false};
-		std::atomic<float> velocity{0.8f};
+		std::atomic<float> velocity{SEQ_DEFAULT_VELOCITY};
 		std::atomic<int> note{60};
 	};
 }
