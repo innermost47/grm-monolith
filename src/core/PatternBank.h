@@ -20,8 +20,10 @@ namespace instrument
 
 		static PatternSnapshot copy(const SequencerData &data, int pattern);
 		static void paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot);
-		// Copies a pattern into the first untouched one after it in its bank (going round to the bank's start) and
-		// returns it; -1 when every other pattern of the bank is in use.
+		// The first untouched pattern after `pattern` in its bank (going round to the bank's start); -1 when every
+		// other pattern of the bank is in use.
+		static int cloneTarget(const SequencerData &data, int pattern);
+		// Copies a pattern into its cloneTarget and returns it (-1: the bank is full, nothing is written).
 		static int clone(SequencerData &data, int pattern);
 	};
 }

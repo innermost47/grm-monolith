@@ -178,6 +178,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/IconButton.cpp
     src/widgets/IconChoiceSelector.cpp
     src/widgets/NoteGridPicker.cpp
+    src/widgets/PatternSelector.cpp
     src/widgets/MixerPanel.cpp
     src/widgets/MixerKnob.cpp
     src/widgets/Modal.cpp

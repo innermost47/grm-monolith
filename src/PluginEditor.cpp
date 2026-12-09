@@ -8,6 +8,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
 	  processor(p),
 	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS())),
+	  patternSelector(p.getSequencerData(), p.getAPVTS()),
 	  presetBar(p.getPresetManager()),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
@@ -19,6 +20,8 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	addAndMakeVisible(presetBar);
 	addAndMakeVisible(logo);
 	addAndMakeVisible(sequencerComponent);
+	sequencerComponent.setHeaderCentre(patternSelector);
+	patternSelector.onPatternsChanged = [this] { sequencerComponent.repaint(); };
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 

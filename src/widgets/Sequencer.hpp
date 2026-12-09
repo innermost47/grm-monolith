@@ -32,10 +32,11 @@ public:
 	{
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
 			bool changed = false;
-			const int step = seqData.currentStep.load();
-			if (step != lastDrawnStep)
+			const int step = seqData.currentStep.load(), pattern = seqData.editedPattern.load();
+			if (step != lastDrawnStep || pattern != lastDrawnPattern)
 			{
 				lastDrawnStep = step;
+				lastDrawnPattern = pattern;
 				changed = true;
 			}
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
@@ -50,6 +51,20 @@ public:
 	}
 
 	~StepSequencerComponent() override = default;
+
+	// Places `component` in the header, between the tempo and the dice / eraser buttons (the pattern bank).
+	void setHeaderCentre(juce::Component &component)
+	{
+		headerCentre = &component;
+		addAndMakeVisible(component);
+		resized();
+	}
+
+	void resized() override
+	{
+		if (headerCentre != nullptr)
+			headerCentre->setBounds(headerLayout(getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT)).centre.toNearestInt());
+	}
 
 	void paint(juce::Graphics& g) override
 	{
@@ -119,6 +134,7 @@ private:
 	static constexpr float HEADER_BUTTON_WIDTH = 34.0f;
 	static constexpr float ICON_PADDING = 4.0f;
 	static constexpr float SLIDE_TIE_HEIGHT = 3.0f; // the tie under the gates of a slide and its next step
+	static constexpr float HEADER_CENTRE_MARGIN = 14.0f;
 
 	juce::Colour trackColour(int trackIdx) const
 	{
@@ -128,7 +144,7 @@ private:
 
 	struct HeaderLayout
 	{
-		juce::Rectangle<float> title, transport, bpmBox, minus, plus, random, clear;
+		juce::Rectangle<float> title, transport, bpmBox, minus, plus, random, clear, centre;
 	};
 
 	struct TrackHeaderLayout
@@ -189,6 +205,7 @@ private:
 		h.clear = r.removeFromRight(HEADER_BUTTON_WIDTH).reduced(2.0f);
 		r.removeFromRight(6.0f);
 		h.random = r.removeFromRight(HEADER_BUTTON_WIDTH).reduced(2.0f);
+		h.centre = r.reduced(HEADER_CENTRE_MARGIN, 2.0f);
 		return h;
 	}
 
@@ -214,6 +231,8 @@ private:
 	int drawnExciter[instrument::SEQ_TRACKS] = {-1, -1, -1, -1};
 	ui::Palette palette{};
 	int lastDrawnStep = -1;
+	int lastDrawnPattern = -1;
+	juce::Component *headerCentre = nullptr;
 	juce::VBlankAttachment vblankAttachment;
 
 	float dragStartBpm = 120.0f;

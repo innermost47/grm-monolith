@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "PatternSelector.h"
+#include "../core/PatternBank.h"
+#include "../core/Tuning.h"
+
+namespace
+{
+	constexpr float MODE_WIDTH = 50.0f;
+	constexpr float BANK_WIDTH = 20.0f;
+	constexpr float CELL_GAP = 2.0f;
+	constexpr float SECTION_GAP = 10.0f;
+	constexpr float CELL_CORNER = 3.0f;
+	constexpr float USED_MARK_SIZE = 3.0f;
+	constexpr float BANK_MARK_HEIGHT = 2.0f;
+	constexpr float LABEL_FONT = 10.5f;
+
+	enum MenuItem
+	{
+		COPY = 1,
+		PASTE,
+		CLONE,
+		CLEAR
+	};
+
+	// The i-th of `count` cells sharing `area`, with CELL_GAP between them.
+	juce::Rectangle<float> cellOf(juce::Rectangle<float> area, int index, int count)
+	{
+		const float width = (area.getWidth() - CELL_GAP * static_cast<float>(count - 1)) / static_cast<float>(count);
+		return {area.getX() + static_cast<float>(index) * (width + CELL_GAP), area.getY(), width, area.getHeight()};
+	}
+
+	int cellIndexAt(juce::Rectangle<float> area, int count, juce::Point<float> position)
+	{
+		for (int i = 0; i < count; ++i)
+			if (cellOf(area, i, count).contains(position))
+				return i;
+		return -1;
+	}
+}
+
+PatternSelector::PatternSelector(instrument::SequencerData &data, juce::AudioProcessorValueTreeState &apvts)
+	: seqData(data), midiMode(apvts, instrument::SEQ_MIDI_MODE_ID, juce::Colour(ui::defaultPalette.gold))
+{
+	addAndMakeVisible(midiMode);
+	shownBank = instrument::PatternBank::bankOf(seqData.editedPattern.load());
+	vblankAttachment = juce::VBlankAttachment(this, [this](double)
+											  {
+		const auto now = current();
+		if (now == drawn)
+			return;
+		drawn = now;
+		repaint(); });
+}
+
+PatternSelector::Shown PatternSelector::current() const
+{
+	Shown s;
+	s.edited = seqData.editedPattern.load();
+	s.playing = seqData.playingPattern.load();
+	s.bank = shownBank;
+	for (int slot = 0; slot < instrument::SEQ_PATTERNS_PER_BANK; ++slot)
+		if (seqData.isEdited(instrument::PatternBank::index(shownBank, slot)))
+			s.used = static_cast<std::uint16_t>(s.used | (1u << slot));
+	return s;
+}
+
+void PatternSelector::resized()
+{
+	auto area = getLocalBounds().toFloat();
+	midiMode.setBounds(area.removeFromLeft(MODE_WIDTH).toNearestInt());
+	area.removeFromLeft(SECTION_GAP);
+	const float banksWidth = BANK_WIDTH * instrument::SEQ_PATTERN_BANKS + CELL_GAP * (instrument::SEQ_PATTERN_BANKS - 1);
+	banksArea = area.removeFromLeft(banksWidth);
+	area.removeFromLeft(SECTION_GAP);
+	slotsArea = area;
+}
+
+juce::Rectangle<float> PatternSelector::bankBounds(int bank) const
+{
+	return cellOf(banksArea, bank, instrument::SEQ_PATTERN_BANKS);
+}
+
+juce::Rectangle<float> PatternSelector::slotBounds(int slot) const
+{
+	return cellOf(slotsArea, slot, instrument::SEQ_PATTERNS_PER_BANK);
+}
+
+int PatternSelector::bankAt(juce::Point<float> position) const
+{
+	return cellIndexAt(banksArea, instrument::SEQ_PATTERN_BANKS, position);
+}
+
+int PatternSelector::slotAt(juce::Point<float> position) const
+{
+	return cellIndexAt(slotsArea, instrument::SEQ_PATTERNS_PER_BANK, position);
+}
+
+void PatternSelector::paint(juce::Graphics &g)
+{
+	using instrument::PatternBank;
+	const int edited = seqData.editedPattern.load(), playing = seqData.playingPattern.load();
+	const juce::Colour accent(palette.gold), live(palette.sageGreen);
+	g.setFont(juce::FontOptions(LABEL_FONT, juce::Font::bold));
+
+	for (int bank = 0; bank < instrument::SEQ_PATTERN_BANKS; ++bank)
+	{
+		const auto cell = bankBounds(bank);
+		const bool shown = bank == shownBank;
+		g.setColour(juce::Colour(shown ? palette.charcoalLight : palette.charcoalDark));
+		g.fillRoundedRectangle(cell, CELL_CORNER);
+		g.setColour(juce::Colour(shown ? palette.warmWhite : palette.mediumGrey));
+		g.drawText(juce::String::charToString(static_cast<juce::juce_wchar>('A' + bank)), cell, juce::Justification::centred);
+		// The banks holding the edited and the playing patterns, marked under their letter.
+		if (bank == PatternBank::bankOf(edited))
+		{
+			g.setColour(accent);
+			g.fillRect(cell.withTop(cell.getBottom() - BANK_MARK_HEIGHT).reduced(cell.getWidth() * 0.25f, 0.0f));
+		}
+		if (playing >= 0 && bank == PatternBank::bankOf(playing))
+		{
+			g.setColour(live);
+			g.drawRoundedRectangle(bankBounds(bank).reduced(0.5f), CELL_CORNER, 1.2f);
+		}
+	}
+
+	for (int slot = 0; slot < instrument::SEQ_PATTERNS_PER_BANK; ++slot)
+	{
+		const int pattern = PatternBank::index(shownBank, slot);
+		const auto cell = slotBounds(slot);
+		const bool isEdited = pattern == edited, isUsed = seqData.isEdited(pattern);
+		g.setColour(isEdited ? accent : juce::Colour(slot == hoveredSlot ? palette.charcoalLight : palette.charcoalDark));
+		g.fillRoundedRectangle(cell, CELL_CORNER);
+		if (pattern == playing)
+		{
+			g.setColour(live);
+			g.drawRoundedRectangle(cell.reduced(0.75f), CELL_CORNER, 1.5f);
+		}
+		g.setColour(isEdited ? juce::Colour(palette.obsidian) : juce::Colour(isUsed ? palette.warmWhite : palette.darkGrey));
+		g.drawText(juce::String(slot + 1), cell, juce::Justification::centred);
+		if (isUsed && !isEdited)
+		{
+			g.setColour(accent);
+			g.fillEllipse(juce::Rectangle<float>(USED_MARK_SIZE, USED_MARK_SIZE)
+							  .withCentre({cell.getCentreX(), cell.getBottom() - USED_MARK_SIZE}));
+		}
+	}
+}
+
+void PatternSelector::mouseDown(const juce::MouseEvent &e)
+{
+	if (const int bank = bankAt(e.position); bank >= 0)
+	{
+		shownBank = bank;
+		repaint();
+		return;
+	}
+	const int slot = slotAt(e.position);
+	if (slot < 0)
+		return;
+	const int pattern = instrument::PatternBank::index(shownBank, slot);
+	if (e.mods.isPopupMenu())
+		showMenu(pattern);
+	else
+		edit(pattern);
+}
+
+void PatternSelector::mouseMove(const juce::MouseEvent &e)
+{
+	const int slot = slotAt(e.position);
+	if (slot == hoveredSlot)
+		return;
+	hoveredSlot = slot;
+	if (slot >= 0)
+	{
+		const int pattern = instrument::PatternBank::index(shownBank, slot);
+		setTooltip(juce::String(instrument::PatternBank::name(pattern)) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) +
+				   "key " + juce::String(instrument::Tuning::noteName(instrument::SEQ_PATTERN_KEY_FIRST + pattern)));
+	}
+	else
+		setTooltip({});
+	repaint();
+}
+
+void PatternSelector::mouseExit(const juce::MouseEvent &)
+{
+	hoveredSlot = -1;
+	setTooltip({});
+	repaint();
+}
+
+void PatternSelector::edit(int pattern)
+{
+	if (pattern == seqData.editedPattern.load())
+		return;
+	seqData.editedPattern.store(pattern);
+	patternsChanged();
+}
+
+void PatternSelector::showMenu(int pattern)
+{
+	using instrument::PatternBank;
+	juce::PopupMenu menu;
+	menu.addSectionHeader("Pattern " + juce::String(PatternBank::name(pattern)));
+	menu.addItem(COPY, "Copy");
+	menu.addItem(PASTE, "Paste", clipboard.has_value());
+	menu.addItem(CLONE, "Clone to next free slot", PatternBank::cloneTarget(seqData, pattern) >= 0);
+	menu.addSeparator();
+	menu.addItem(CLEAR, "Clear", seqData.isEdited(pattern));
+
+	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(
+						   localAreaToGlobal(slotBounds(instrument::PatternBank::slotOf(pattern)).toNearestInt())),
+					   [safe = juce::Component::SafePointer<PatternSelector>(this), pattern](int result)
+					   {
+						   if (safe == nullptr)
+							   return;
+						   auto &self = *safe;
+						   switch (result)
+						   {
+						   case COPY:
+							   self.clipboard = PatternBank::copy(self.seqData, pattern);
+							   return;
+						   case PASTE:
+							   PatternBank::paste(self.seqData, pattern, *self.clipboard);
+							   break;
+						   case CLONE:
+							   if (const int target = PatternBank::clone(self.seqData, pattern); target >= 0)
+								   self.edit(target);
+							   break;
+						   case CLEAR:
+							   self.seqData.resetPattern(pattern);
+							   break;
+						   default:
+							   return;
+						   }
+						   self.patternsChanged();
+					   });
+}
+
+void PatternSelector::patternsChanged()
+{
+	repaint();
+	if (onPatternsChanged)
+		onPatternsChanged();
+}

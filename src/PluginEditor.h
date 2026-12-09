@@ -10,6 +10,7 @@
 #include "widgets/LfoComponent.hpp"
 #include "widgets/LogoPanel.hpp"
 #include "widgets/MixerPanel.h"
+#include "widgets/PatternSelector.h"
 #include "widgets/PresetBar.h"
 #include "widgets/Modal.h"
 #include "services/UpdateChecker.h"
@@ -38,6 +39,7 @@ private:
 	static constexpr int TOOLTIP_DELAY_MS = 400;
 
 	StepSequencerComponent sequencerComponent;
+	PatternSelector patternSelector;
 	PresetBar presetBar;
 	LogoPanel logo{"GRM Monolith"};
 	grm::CustomLookAndFeel customLookAndFeel;

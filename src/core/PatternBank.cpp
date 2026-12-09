@@ -39,18 +39,23 @@ namespace instrument
 		}
 	}
 
-	int PatternBank::clone(SequencerData &data, int pattern)
+	int PatternBank::cloneTarget(const SequencerData &data, int pattern)
 	{
 		const int bank = bankOf(pattern);
 		for (int offset = 1; offset < SEQ_PATTERNS_PER_BANK; ++offset)
 		{
 			const int target = index(bank, (slotOf(pattern) + offset) % SEQ_PATTERNS_PER_BANK);
 			if (!data.isEdited(target))
-			{
-				paste(data, target, copy(data, pattern));
 				return target;
-			}
 		}
 		return -1;
+	}
+
+	int PatternBank::clone(SequencerData &data, int pattern)
+	{
+		const int target = cloneTarget(data, pattern);
+		if (target >= 0)
+			paste(data, target, copy(data, pattern));
+		return target;
 	}
 }
