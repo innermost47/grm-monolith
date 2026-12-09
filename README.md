@@ -1,6 +1,6 @@
 # GRM Monolith
 
-VST3, AU (macOS) and Standalone physical modelling synthesizer for Windows, macOS and Linux, built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
+VST3, CLAP, AU (macOS), LV2 (Linux) and Standalone physical modelling synthesizer for Windows, macOS and Linux, built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
 Four vibrating bodies, each struck, plucked, bowed, blown or sung, ring together in a room. Every body is
 made of a real material and obeys its own laws; a GRM network solves its fundamental, its impedance and how
@@ -9,7 +9,7 @@ winds, voices and deep pads are yours to build from the same physics.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot-0.4.0.png)
+![GRM Monolith UI](docs/screenshot-0.5.0.png)
 
 ## Videos demos (headphones recommended for low frequencies)
 
@@ -51,7 +51,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 * **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
-* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano.
+* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone).
 
 ### Exciters
 
@@ -63,7 +63,9 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
 * **Reed / Lips**: a pressure-controlled valve (Kergomard): clarinet, brass, didgeridoo.
 * **Voice**: a small choir of Rosenberg glottal pulses with vibrato, jitter and breath.
-* **Shake**: stochastic grain collisions, PhISEM (Cook 1997), each grain a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
+* **Shake**: stochastic grain collisions, PhISEM (Cook 1997): the grains keep hitting at their own rate while the shake fades, only softer (as in Cook's simulated maraca), from 4 seeds to a cabasa's 512 beads; each grain is a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
+
+**Knobs that say what they do**: a module's knobs are named after what they set on its exciter and body (a bow's Pressure and Bow Speed, a reed's Breath and Embouchure, a voice's Pressed phonation, a shaker's Shake and Grains; Pluck, Bow, Drive or Hit Point; a string's Diameter, a tube's Bore Radius...). A knob is greyed only where turning it is not heard: every one is measured on every body and exciter by the test suite (less than 1 dB of change, about the smallest a listener hears).
 
 Every exciter also drives the body's modes above its bank of resonators, through the body's mean admittance (modal truncation residual, Cremer & Heckl): the click of a hard beater on a kick, the edge of a pluck. Self-sustained exciters adapt to the body they play (level and loop gain from the body's mass, damping and drive point), and all exciters are sample-rate independent.
 
@@ -77,28 +79,32 @@ On the solver thread, cppgrm builds one relational network for the instrument: e
 
 ### Room and output
 
-* **Room**: Sabine 4-line feedback delay network, stereo-balanced (Hadamard eigenvector input, paired output taps).
+* **Room**: a physical room. Choose the material of the walls, floor and ceiling (19 measured materials, Vorländer 2008) and how much of the floor is furnished; the room's size sets its volume. Its reverberation time per frequency band follows Sabine plus the absorption of the air (ISO 9613-1), rendered by a 16-line feedback delay network with Jot's per-band losses (accurate graphic equalizer, Välimäki & Rämö). Each module has its own **Distance** from the listener: direct sound delayed and attenuated by the air, and first- and second-order early reflections from image sources (Allen & Berkley 1979).
 * **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**. A note at the default force peaks well below the compressor (about -20 to -7 dBFS depending on the body), so only very hard hits and dense chords lean into the warm saturation.
 * **No jumps**: changing a body while it rings (material, size, an LFO...) keeps the output continuous; the new body's own level comes with the next note.
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
+* **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper.
 
 ### Modulation
 
-One LFO per module (sine, triangle, saw, square, chaos) on pitch, tension, size, thickness, shape, strike or listening point, loss, brightness, pan, force or hardness, computed at control rate.
+One LFO per module (sine, triangle, saw, square, chaos) on tune, tension, size, thickness, shape, excitation or listening point, loss, brightness, pan, force or hardness, computed at control rate. Each target carries the name and icon of the knob it moves, following the module's body and exciter (a bowed module's LFO moves Pressure and Bow Speed), and a target that would not be heard is greyed.
 
 ### Sequencer
 
 * Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain).
+* **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
+* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. A held key starts its pattern at the next bar line and stops it when released; the last key held wins.
+* **A sound per pattern**: each pattern keeps its own sound, saved with the project (patterns 1 to 3 on one preset, pattern 4 on another). In notes mode, editing a pattern brings its sound to the panels; in patterns mode, each pattern switches to its sound exactly at its bar line, solved in advance so the switch is seamless. Build a whole live set in one instance.
 * **Slide**, as on a TB-303 but with no oscillator: click a step again to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way. Click once more to clear the step.
 * **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. No play button, no tempo to set.
-* **Standalone**: its own clock, play / stop and tempo.
-* The pattern is saved with the session.
+* **Standalone**: its own clock, play / stop (button or space bar) and tempo.
+* Patterns are saved with the session; projects from before the patterns open as pattern A1.
 
 ### Presets
 
-No factory sounds: the instrument is yours to shape. **Init** sets every control to its default; **Save** keeps the whole instrument as a preset in the user's application data folder (`GRM Monolith/Presets`, one `.grmpreset` file each, easy to share). Init and the user's presets are also the host's program list.
+No factory sounds: the instrument is yours to shape. **Init** sets every control to its default; the save menu keeps the whole sound as a preset (save over it, save as, rename, delete) in the user's application data folder (`GRM Monolith/Presets`, one `.grmpreset` file each, easy to share). A preset is a sound: it never changes how the song is played (the MIDI mode). Init and the user's presets are also the host's program list.
 
 ### MIDI and sessions
 
@@ -169,6 +175,8 @@ cmake --build build -j
 ### Build Artifacts
 
 * **VST3**: `build/GrmMonolith_artefacts/Release/VST3/GRM Monolith.vst3`
+* **CLAP**: `build/GrmMonolith_artefacts/Release/CLAP/GRM Monolith.clap`
+* **LV2** (Linux): `build/GrmMonolith_artefacts/Release/LV2/GRM Monolith.lv2`
 * **Standalone**: `build/GrmMonolith_artefacts/Release/Standalone/GRM Monolith.exe`
 
 ### Tests
@@ -181,9 +189,11 @@ build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # rec
 
 The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
 exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
-sample accuracy, session save and reload, the real-time path (no allocation, lock-free exchange), the output
-stage (never full scale), the membrane's deep bass, the snare wires, user presets, the update check, and
-golden renders of the whole engine. Golden renders are local (`tests/golden`, not versioned).
+sample accuracy, patterns (bank, launch at the bar line, a sound per pattern), session save and reload, the
+real-time path (no allocation, lock-free exchange), the room (reverberation time against Sabine, echo density,
+materials, early reflections), the output stage (never full scale), the membrane's deep bass, the snare wires,
+the shaker's grains, that every greyed knob is inaudible and every named one heard, user presets, the update
+check, and golden renders of the whole engine. Golden renders are local (`tests/golden`, not versioned).
 
 ---
 
