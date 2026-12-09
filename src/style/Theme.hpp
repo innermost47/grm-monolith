@@ -350,6 +350,12 @@ namespace grm
 				.withStandardItemHeight(juce::jmax(24, label.getHeight()));
 		}
 
+		// How far a label's text may narrow to fit: its own setting, or not at all (cut with an ellipsis) when it has none.
+		static float minimumHorizontalScale(const juce::Label& label)
+		{
+			return label.getMinimumHorizontalScale() > 0.0f ? label.getMinimumHorizontalScale() : 1.0f;
+		}
+
 		void drawLabel(juce::Graphics& g, juce::Label& label)
 		{
 			bool isSliderTextBox = (dynamic_cast<juce::Slider*>(label.getParentComponent()) != nullptr);
@@ -392,7 +398,7 @@ namespace grm
 					g.setColour(label.findColour(juce::Label::textColourId).withMultipliedAlpha(alpha));
 					auto textArea = getLabelBorderSize(label).subtractedFrom(label.getLocalBounds());
 					g.drawFittedText(label.getText(), textArea, label.getJustificationType(),
-						juce::jmax(1, (int)((float)textArea.getHeight() / label.getFont().getHeight())), 1.0f);
+						juce::jmax(1, (int)((float)textArea.getHeight() / label.getFont().getHeight())), minimumHorizontalScale(label));
 				}
 				return;
 			}
@@ -410,7 +416,7 @@ namespace grm
 					return;
 
 				g.drawFittedText(label.getText(), textArea, label.getJustificationType(),
-					juce::jmax(1, (int)((float)textArea.getHeight() / fontHeight)), 1.0f);
+					juce::jmax(1, (int)((float)textArea.getHeight() / fontHeight)), minimumHorizontalScale(label));
 			}
 			else if (label.isEnabled())
 			{

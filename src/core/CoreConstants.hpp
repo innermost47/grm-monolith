@@ -349,6 +349,8 @@ namespace instrument
 	// hits and dense chords lean into the warm saturation. Measured on 02/12/2026 (LevelCalibration test): a
 	// single note at the default force and full velocity peaked between +3 and +16 dBFS before this stage with
 	// -6 dB, so everything was crushed; -30 dB brings the loudest bodies (plate, bell) near -8 dBFS.
+	// Applied before the room, which then works at the output's scale (the room is linear, so the order does not
+	// change the sound); the master level, applied after it, still moves the whole tail at once.
 	constexpr double MASTER_HEADROOM_DB = -30.0;
 	constexpr double OUTPUT_COMPRESSOR_THRESHOLD = 0.7; // -3 dBFS
 	constexpr double OUTPUT_COMPRESSOR_RATIO = 2.0;
@@ -361,32 +363,138 @@ namespace instrument
 	constexpr double OUTPUT_CEILING = 0.98;	   // the output approaches it, never reaches it
 
 	// ---- Room ----------------------------------------------------------------------
-	constexpr int ROOM_LINES = 4;
-	constexpr int ROOM_MAX_DELAY = 192000;
+	constexpr double ROOM_SIZE_MIN = 2.0;	   // m, width of the smallest room (coup_room)
+	constexpr double ROOM_SIZE_MAX = 50.0;	   // m, width of the largest room
+	constexpr double ROOM_SIZE_DEFAULT = 8.0; // m
+	// Bounds of a surface's absorption coefficient. No material in SurfaceMaterialLibrary absorbs less than the
+	// minimum (RoomMaterials test): the decay all-passes' memory is allocated for the longest reverberation it allows.
+	constexpr double ROOM_ABSORPTION_MIN = 0.01;
+	constexpr double ROOM_ABSORPTION_MAX = 1.0;
+	// Share of the floor covered by furnishing (coup_furnish), absorbing in place of the floor's material.
+	constexpr double ROOM_FURNISHING_MIN = 0.0;
+	constexpr double ROOM_FURNISHING_MAX = 1.0;
+	constexpr double ROOM_FURNISHING_DEFAULT = 0.3;
+	// Each module's distance from the listener (mN_distance), in metres. The source stays inside the room: the solver
+	// holds it ROOM_SOURCE_WALL_CLEARANCE short of the wall it faces (RoomGeometry::sourceDistanceLimit).
+	constexpr double ROOM_SOURCE_DISTANCE_MIN = 0.25;
+	constexpr double ROOM_SOURCE_DISTANCE_MAX = 30.0; // beyond the farthest wall of the largest room
+	constexpr double ROOM_SOURCE_DISTANCE_DEFAULT = 0.5;
+	constexpr double ROOM_SOURCE_WALL_CLEARANCE = 0.25;
+	// The listener sits in the middle of the room's width (left and right are mirror images), a quarter of its depth
+	// from the back wall, facing the rest of it. A module's pan is its azimuth: -1 hard left (-90 degrees), +1 hard
+	// right.
+	constexpr double ROOM_LISTENER_DEPTH_SHARE = 0.25;
+	constexpr double ROOM_PAN_AZIMUTH_DEGREES = 90.0;
 	constexpr double ROOM_DEPTH_RATIO = 0.75;
 	constexpr double ROOM_MIN_HEIGHT = 2.4;
 	constexpr double ROOM_HEIGHT_RATIO = 0.35;
-	constexpr double ROOM_LISTENER_DISTANCE = 2.0;
 	constexpr double ROOM_CRITICAL_DISTANCE_CONSTANT = 0.057;
-	constexpr double ROOM_AIR_CUTOFF_HZ = 10000.0;
-	constexpr int ROOM_MIN_LINE_LENGTH = 17;
 	constexpr double ROOM_RT60_DECADES = 3.0;
-	constexpr double ROOM_LINE_SPREAD[ROOM_LINES] = {1.0, 1.31, 1.71, 2.13};
-	// Input distribution: equal magnitude on every line and an eigenvector of the 4x4 Hadamard feedback
-	// matrix (H * b = b), so the energy stays evenly spread over all lines at every recirculation.
-	// Output taps follow the input signs so both channels sum their lines coherently (orthogonal, equal norm),
-	// and pair a short with a long line on each side so both channels see the same total delay length.
-	constexpr double ROOM_INPUT_GAINS[ROOM_LINES] = {1.0, 1.0, 1.0, -1.0};
-	constexpr double ROOM_LEFT_TAPS[ROOM_LINES] = {1.0, 0.0, 0.0, -1.0};
-	constexpr double ROOM_RIGHT_TAPS[ROOM_LINES] = {0.0, 1.0, 1.0, 0.0};
-	constexpr double ROOM_DIRECT_DELAY_SMOOTHING = 0.002;
+	// Feedback delay network: with fewer than about 16 lines the reflections build up too slowly and the tail
+	// sounds grainy or metallic (Dal Santo et al., EURASIP J. Audio Speech Music Process. 2025; Schlecht & Habets,
+	// "Scattering in feedback delay networks", 2020). Measured on 08/12/2026 with the former 4 lines: 220
+	// reflections/s at 200-300 ms in the 50 m room, where a real room has about 1400/s (4 pi c^3 t^2 / V).
+	constexpr int ROOM_LINES = 16;
+	constexpr double ROOM_INPUT_GAIN = 0.25; // 1 / sqrt(ROOM_LINES): the input's energy split evenly over the lines
+	static_assert(ROOM_LINES == 16, "ROOM_INPUT_GAIN and the fast Hadamard transform assume 16 lines");
+	// One line stands for one free path between two walls: lengths average the mean free path 4V/S, spread
+	// geometrically over this ratio (longest / shortest). Shorter lines would ring metallic (Fagerstrom et al.,
+	// DAFx 2020), a narrower spread would let the lines' echoes coincide.
+	constexpr double ROOM_LINE_SPAN = 3.0;
+	constexpr int ROOM_LINE_MARGIN = 4; // samples beyond the longest line: interpolation and the prime search
+	// Input diffusion: four Schroeder all-pass filters decorrelate the input before the network, so the recirculation
+	// is never heard as cyclic events on percussive sounds (Dattorro, "Effect Design Part 1", J. Audio Eng. Soc. 45(9),
+	// 1997, section 1.3.1, Fig. 1 and Table 1: delays at 29 761 Hz, input diffusion 1 = 0.750, 2 = 0.625).
+	constexpr int ROOM_DIFFUSERS = 4;
+	constexpr double ROOM_DIFFUSER_REFERENCE_RATE = 29761.0;
+	constexpr double ROOM_DIFFUSER_DELAYS[ROOM_DIFFUSERS] = {142.0, 107.0, 379.0, 277.0};
+	constexpr double ROOM_DIFFUSER_GAINS[ROOM_DIFFUSERS] = {0.750, 0.750, 0.625, 0.625};
+	// Dattorro's diffusers ring for about 0.2 s, made for a long plate: in a short room they would outlast it
+	// (measured on 08/12/2026, RoomReverbTime test: 0.16-0.21 s instead of 0.05 s in the 2 m room at absorption 1).
+	// Each diffuser's own decay is held to this share of the room's shortest reverberation time.
+	constexpr double ROOM_DIFFUSER_DECAY_SHARE = 0.25;
+	// Modal density: a reverberator sounds natural only with at least 0.15 T60 modes per Hz, so the delays of its
+	// loops must sum to 0.15 T60 fs samples (Schroeder & Logan, "Colorless artificial reverberation", JAES 9,
+	// pp. 192-197, 1961, as given by J. O. Smith, Physical Audio Signal Processing, "Mode Density Requirement"). Sixteen lines of the mean
+	// free path give 7.7 alpha times that: too few below alpha = 0.13 (measured on 09/12/2026, RoomColoration test:
+	// 9.1 dB of pure-tone spread in the live 2 m room). Each line's decay all-pass adds the order that is missing,
+	// as dense echoes rather than a longer, grainier line (Dattorro, "Effect Design Part 1", 1997, sect. 1.3.1:
+	// the tank's decay diffusers).
+	constexpr double ROOM_MODAL_DENSITY_SECONDS = 0.15;
+	constexpr double ROOM_DECAY_DIFFUSER_GAIN = 0.50; // Dattorro's "decay diffusion 2"
+	// Shortest decay all-pass, as a share of its line: Dattorro's smallest, 672 / 4453 samples (decay diffuser 1).
+	constexpr double ROOM_DECAY_DIFFUSER_MIN_RATIO = 672.0 / 4453.0;
+	constexpr double ROOM_DECAY_DIFFUSER_MIN_LENGTH = 1.0; // samples: the all-pass's feedback is never delay-free
 	constexpr double ROOM_LINE_LENGTH_SMOOTHING = 0.0005;
-	constexpr double ROOM_FEEDBACK_SMOOTHING = 0.001;
-	constexpr double ROOM_LOOP_LOWPASS = 0.7;
-	constexpr double ROOM_LOOP_DC_RATE = 0.01;
+	constexpr double ROOM_LOSS_SMOOTHING = 0.001;
 	constexpr double ROOM_MIN_SMOOTHED_LENGTH = 64.0;
-	constexpr double ROOM_MAX_FEEDBACK = 0.985;
-	constexpr double ROOM_LINE_LIMIT = 3.0;
-	constexpr double ROOM_MAX_WET = 1.0;
-	constexpr double ROOM_DEFAULT_DIRECT_DELAY = 280.0;
+	// Below one, the feedback alone keeps the network stable: no clipping inside the loop, the room stays linear
+	// (measured on 08/12/2026, RoomLinearity test: the former clamp at 3.0 turned the tail of loud notes into
+	// distortion, residual -2 to -10 dB). A value that is not finite is still caught by the engine's safety net.
+	// The loop gain per pass stays this far below one at every frequency, verified on a dense grid after design.
+	// The former 0.985 (-0.131 dB) capped a short line's reverberation (97 samples: 0.93 s at most), 10 % short in the
+	// live 2 m room (measured on 08/12/2026); stability only needs the gain below one, with a margin for the
+	// equalizer between the checked frequencies.
+	constexpr double ROOM_MAX_LOOP_GAIN_DB = -0.01;
+	constexpr int ROOM_STABILITY_CHECK_POINTS = 1024; // log-spaced, 10 Hz to Nyquist: about 80 per octave
+
+	// ---- Room absorption per octave band ---------------------------------------------
+	// Each line's loss follows the room's reverberation time per band, -60 L / (fs T60(f)) dB per pass (Jot &
+	// Chaigne, AES Convention 90, 1991), with an accurate cascade graphic equalizer: one modified Orfanidis
+	// band filter per octave (Valimaki & Liski 2017, as given by Valimaki & Ramo, IEEE/ACM TASLP 27(12), 2019,
+	// eq. 2-10: centres, bandwidths, 30 % leakage, 17 dB prototype), with the dense design grid, high shelf and
+	// T60-relative weighting of Prawda, Valimaki & Schlecht (DAFx 2019).
+	constexpr int ROOM_BANDS = 10;
+	constexpr double ROOM_BAND_CENTRES_HZ[ROOM_BANDS] = {31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0};
+	constexpr double ROOM_BAND_WIDTH_RATIOS[ROOM_BANDS] = {1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.395, 1.170, 0.760};
+	constexpr double GEQ_EDGE_GAIN_PROPORTION = 0.30; // c: share of a band's dB gain at its neighbours' centres
+	constexpr double GEQ_PROTOTYPE_GAIN_DB = 17.0;
+	// ACGE's first estimate is accurate to about 1 dB; Gauss-Newton steps on the actual responses refine it. A
+	// line's loss per pass is only a few dB, so 1 dB would be up to 30 % of its reverberation time; 10 steps bring
+	// every line within 3 % (measured on 09/12/2026, GraphicEqualizer test).
+	constexpr int GEQ_ITERATIONS = 10;
+	// Design points per octave, from the lowest band centre to the highest. ACGE uses 2 (centres and midpoints);
+	// a dense grid (Prawda, Valimaki & Schlecht, DAFx 2019: 100 points) also holds the response between them.
+	constexpr int GEQ_POINTS_PER_OCTAVE = 6;
+	// Design points beyond the highest band centre (a third of an octave): without them nothing holds the response
+	// between 16 kHz and Nyquist, where it may rise above the stability ceiling. Points at or above Nyquist are
+	// left out of the fit.
+	constexpr int GEQ_POINTS_ABOVE_TOP = 2;
+	// After the band filters, a first-order high shelf (Prawda, Valimaki & Schlecht, DAFx 2019, sect. 2.2): the
+	// air's loss grows as f^2 in dB, steeper at the top than any band filter's flank can follow. Its gain is fitted
+	// with the bands'.
+	constexpr int ROOM_EQ_SECTIONS = ROOM_BANDS + 1;
+	constexpr double GEQ_SHELF_CROSSOVER_HZ = 20200.0; // found experimentally by Prawda et al. (sect. 2.2)
+	constexpr int ROOM_REFERENCE_BAND = 5; // 1 kHz: the band the reverberant level is scaled at
+	// The equalizer is accurate to about 1-2 % of its range: in a very live room a line loses only tenths of a dB
+	// per pass at low frequencies while the air takes 12 dB at 16 kHz, so 0.1 dB of error became 28 % of the bass
+	// reverberation time (measured on 08/12/2026). A one-pole low-pass per line (Jot & Chaigne's own absorption
+	// filter) takes the steep high-frequency slope, fitted between these two bands; the equalizer corrects the rest.
+	constexpr int ROOM_LOWPASS_LOW_BAND = 2;  // 125 Hz
+	constexpr int ROOM_LOWPASS_HIGH_BAND = 8; // 8 kHz
+
+	// ---- Room surface materials (SurfaceMaterialLibrary) ------------------------------
+	// Published tables give octave bands from 125 Hz to 8 kHz (sometimes 4 kHz): they start at this room band. Below
+	// it, and above a material's last measured band, the nearest measured value is held.
+	constexpr int SURFACE_TABLE_BANDS = 7;
+	constexpr int SURFACE_TABLE_FIRST_ROOM_BAND = 2; // 125 Hz
+	static_assert(SURFACE_TABLE_FIRST_ROOM_BAND + SURFACE_TABLE_BANDS <= ROOM_BANDS, "the table must fit in the room's bands");
+
+	// ---- Air absorption (ISO 9613-1:1993, as given by Sengpiel, sengpielaudio.com/AirdampingFormula.htm) --------
+	// Pure-tone attenuation in dB/m; at 20 degC, 50 % RH it gives 4.66 dB/km at 1 kHz, 29.7 at 4 kHz, 105 at 8 kHz.
+	constexpr double AIR_TEMPERATURE_K = 293.15;		 // 20 degC
+	constexpr double AIR_RELATIVE_HUMIDITY = 50.0;		 // %
+	constexpr double AIR_PRESSURE_KPA = 101.325;		 // 1 atm
+	constexpr double AIR_REFERENCE_TEMPERATURE_K = 293.15; // To
+	constexpr double AIR_TRIPLE_POINT_K = 273.16;		 // To1
+	constexpr double AIR_REFERENCE_PRESSURE_KPA = 101.325; // pr
+	constexpr double AIR_SATURATION_A = -6.8346, AIR_SATURATION_EXPONENT = 1.261, AIR_SATURATION_B = 4.6151;
+	constexpr double AIR_OXYGEN_BASE = 24.0, AIR_OXYGEN_SCALE = 4.04e4, AIR_OXYGEN_NUM = 0.02, AIR_OXYGEN_DEN = 0.391;
+	constexpr double AIR_NITROGEN_BASE = 9.0, AIR_NITROGEN_SCALE = 280.0, AIR_NITROGEN_EXPONENT = -4.170;
+	constexpr double AIR_CLASSICAL = 1.84e-11;
+	constexpr double AIR_OXYGEN_STRENGTH = 0.01275, AIR_OXYGEN_TEMPERATURE = 2239.1;
+	constexpr double AIR_NITROGEN_STRENGTH = 0.1068, AIR_NITROGEN_TEMPERATURE = 3352.0;
+	constexpr double AIR_DB_PER_NEPER = 8.686;
+	// Intensity attenuation m (1/m) from a level attenuation a (dB/m): m = a / (10 log10 e).
+	constexpr double DB_PER_INTENSITY_NEPER = 4.343;
 }

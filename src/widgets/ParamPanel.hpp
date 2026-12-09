@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <limits>
 #include <JuceHeader.h>
 #include <functional>
 #include <memory>
@@ -119,49 +120,13 @@ public:
 
 	void resized() override
 	{
-		auto area = getLocalBounds().reduced(PADDING);
-		area.removeFromTop(HEADER_HEIGHT);
-		const int columnWidth = (area.getWidth() - (KNOB_COLUMNS - 1) * GAP) / KNOB_COLUMNS;
-		const int pairWidth = (area.getWidth() - GAP) / 2;
+		layOut(true);
+	}
 
-		for (auto &section : sections)
-		{
-			section.divider->setBounds(area.removeFromTop(DIVIDER_HEIGHT));
-
-			std::vector<ParamControl *> choices, switches, knobs;
-			for (auto *c : section.members)
-				(c->selector != nullptr ? choices : (dynamic_cast<AnalogSwitch *>(c->control.get()) != nullptr ? switches : knobs)).push_back(c);
-
-			for (auto *choice : choices)
-			{
-				auto row = area.removeFromTop(LABEL_HEIGHT + CHOICE_HEIGHT);
-				choice->label->setBounds(row.removeFromTop(LABEL_HEIGHT));
-				choice->control->setBounds(row.withSizeKeepingCentre(juce::jmin(row.getWidth(), maxSelectorWidth(*choice->selector)), row.getHeight()));
-				area.removeFromTop(ROW_GAP);
-			}
-
-			for (auto *toggle : switches)
-			{
-				auto row = area.removeFromTop(SWITCH_HEIGHT);
-				toggle->label->setBounds(row.removeFromLeft(pairWidth));
-				row.removeFromLeft(GAP);
-				toggle->control->setBounds(row.withWidth(juce::jmin(row.getWidth(), SWITCH_WIDTH)));
-				area.removeFromTop(ROW_GAP);
-			}
-
-			for (size_t i = 0; i < knobs.size(); i += KNOB_COLUMNS)
-			{
-				auto row = area.removeFromTop(LABEL_HEIGHT + KNOB_HEIGHT);
-				for (size_t j = i; j < std::min(i + KNOB_COLUMNS, knobs.size()); ++j)
-				{
-					auto cell = row.removeFromLeft(columnWidth);
-					row.removeFromLeft(GAP);
-					knobs[j]->label->setBounds(cell.removeFromTop(LABEL_HEIGHT));
-					knobs[j]->control->setBounds(cell);
-				}
-				area.removeFromTop(ROW_GAP);
-			}
-		}
+	// The height the panel needs to show all its controls, measured by the same pass that places them.
+	int contentHeight()
+	{
+		return layOut(false);
 	}
 
 	void mouseDown(const juce::MouseEvent &e) override
@@ -197,6 +162,61 @@ public:
 	const std::vector<std::unique_ptr<ParamControl>> &getControls() const { return controls; }
 
 private:
+	// Places every section's controls from the top (when `apply`) and returns the height they take.
+	int layOut(bool apply)
+	{
+		auto area = getLocalBounds().reduced(PADDING).withHeight(std::numeric_limits<int>::max() / 2);
+		const int top = getLocalBounds().getY();
+		area.removeFromTop(static_cast<int>(HEADER_HEIGHT));
+		const int columnWidth = (area.getWidth() - (KNOB_COLUMNS - 1) * GAP) / KNOB_COLUMNS;
+		const int pairWidth = (area.getWidth() - GAP) / 2;
+		const auto place = [apply](juce::Component &component, juce::Rectangle<int> bounds)
+		{
+			if (apply)
+				component.setBounds(bounds);
+		};
+
+		for (auto &section : sections)
+		{
+			place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
+
+			std::vector<ParamControl *> choices, switches, knobs;
+			for (auto *c : section.members)
+				(c->selector != nullptr ? choices : (dynamic_cast<AnalogSwitch *>(c->control.get()) != nullptr ? switches : knobs)).push_back(c);
+
+			for (auto *choice : choices)
+			{
+				auto row = area.removeFromTop(LABEL_HEIGHT + CHOICE_HEIGHT);
+				place(*choice->label, row.removeFromTop(LABEL_HEIGHT));
+				place(*choice->control, row.withSizeKeepingCentre(juce::jmin(row.getWidth(), maxSelectorWidth(*choice->selector)), row.getHeight()));
+				area.removeFromTop(ROW_GAP);
+			}
+
+			for (auto *toggle : switches)
+			{
+				auto row = area.removeFromTop(SWITCH_HEIGHT);
+				place(*toggle->label, row.removeFromLeft(pairWidth));
+				row.removeFromLeft(GAP);
+				place(*toggle->control, row.withWidth(juce::jmin(row.getWidth(), SWITCH_WIDTH)));
+				area.removeFromTop(ROW_GAP);
+			}
+
+			for (size_t i = 0; i < knobs.size(); i += KNOB_COLUMNS)
+			{
+				auto row = area.removeFromTop(LABEL_HEIGHT + KNOB_HEIGHT);
+				for (size_t j = i; j < std::min(i + KNOB_COLUMNS, knobs.size()); ++j)
+				{
+					auto cell = row.removeFromLeft(columnWidth);
+					row.removeFromLeft(GAP);
+					place(*knobs[j]->label, cell.removeFromTop(LABEL_HEIGHT));
+					place(*knobs[j]->control, cell);
+				}
+				area.removeFromTop(ROW_GAP);
+			}
+		}
+		return area.getY() - top + PADDING;
+	}
+
 	struct Section
 	{
 		std::unique_ptr<SectionDivider> divider;

@@ -5,6 +5,7 @@
 #include <vector>
 #include "core/ParameterSource.h"
 #include "models/ParamDef.hpp"
+#include "models/RoomSurface.hpp"
 #include "models/Settings.hpp"
 
 namespace instrument
@@ -26,6 +27,9 @@ namespace instrument
 
 		// Id of the sympathy parameter between two modules (order free), e.g. "coup_1_3".
 		static std::string couplingId(int moduleA, int moduleB);
+
+		// Id of the material choice of a room surface ("coup_walls", "coup_floor", "coup_ceiling").
+		static std::string roomSurfaceId(RoomSurface surface);
 
 		// Settings filled with every parameter's default value.
 		static Settings defaults();

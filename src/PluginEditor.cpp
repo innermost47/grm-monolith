@@ -121,7 +121,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		colRight->panels.push_back(std::make_unique<ParamPanel>(apvts, "coup_", "SYMPATHY", juce::Colour(palette.gold),
 																ParamPanel::sympathySections(), rightClickCb));
 		colRight->panels.push_back(std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
-																std::vector<ParamPanel::SectionSpec>{{"ROOM", {{"coup_room", ""}, {"coup_absorp", ""}}}}, rightClickCb));
+																std::vector<ParamPanel::SectionSpec>{{"ROOM", {{"coup_room", ""}, {"coup_walls", ""}, {"coup_floor", ""}, {"coup_ceiling", ""}, {"coup_furnish", ""}}}}, rightClickCb));
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 
@@ -394,13 +394,13 @@ void GrmMonolithPluginEditor::resized()
 		}
 		else
 		{
-			// the panels share the height the mixer leaves, each in proportion to its content
+			// each panel first gets the height of its content, then the panels share what the mixer leaves
 			for (size_t i = 0; i < col->panels.size(); ++i)
 			{
 				juce::FlexItem panelItem(*col->panels[i]);
-				panelItem.flexGrow = static_cast<float>(col->panels[i]->getControls().size());
+				panelItem.flexGrow = 1.0f;
 				panelItem.flexShrink = 1.0f;
-				panelItem.flexBasis = 0.0f;
+				panelItem.flexBasis = static_cast<float>(col->panels[i]->contentHeight());
 				panelItem.minHeight = 80.0f;
 				if (i + 1 < col->panels.size() || col->mixerPanel)
 					panelItem.margin = juce::FlexItem::Margin(0.0f, 0.0f, uniformGap, 0.0f);

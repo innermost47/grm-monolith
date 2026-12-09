@@ -10,3 +10,4 @@ TO-DO.md
 ARCHIVES.md
 examples
 tests/golden
+__pycache__/

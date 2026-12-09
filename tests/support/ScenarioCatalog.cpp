@@ -6,6 +6,8 @@
 #include "models/LfoTarget.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
+#include "models/SurfaceMaterialId.hpp"
+#include "support/RoomFinishOverrides.h"
 
 namespace grmtest
 {
@@ -86,7 +88,8 @@ namespace grmtest
 			auto s = fullRack("full_rack_polyphony");
 			s.durationSeconds = 2.0;
 			s.parameterOverrides.push_back({"coup_room", 20.0f});
-			s.parameterOverrides.push_back({"coup_absorp", 0.1f});
+			// A bare stone hall.
+			RoomFinishOverrides::append(s.parameterOverrides, instrument::SURFACE_LIMESTONE, instrument::SURFACE_MARBLE, instrument::SURFACE_HARD_PLASTER, 0.0);
 			s.parameterOverrides.push_back({"coup_level", 6.0f});
 			const int notes[] = {48, 52, 55, 60, 64, 67, 71, 72, 76, 79};
 			double t = 0.0;

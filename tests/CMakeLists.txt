@@ -27,6 +27,13 @@ target_sources(GrmMonolithTests PRIVATE
     cases/PresetLibraryTest.cpp
     cases/RealtimeAllocationTest.cpp
     cases/RoomColorationTest.cpp
+    cases/RoomMaterialsTest.cpp
+    cases/DirectPathTest.cpp
+    cases/RoomLinearityTest.cpp
+    cases/RoomEchoDensityTest.cpp
+    cases/RoomDirectToReverberantTest.cpp
+    cases/RoomReverbTimeTest.cpp
+    cases/GraphicEqualizerTest.cpp
     cases/RoomStereoBalanceTest.cpp
     cases/SessionStateTest.cpp
     cases/StepSchedulerTest.cpp
@@ -43,11 +50,15 @@ target_sources(GrmMonolithTests PRIVATE
     cases/TripleBufferStressTest.cpp
     support/AllocationTracker.cpp
     support/BandEnergy.cpp
+    support/DryMixRenderer.cpp
     support/FakeParameterSource.cpp
     support/GoldenStore.cpp
+    support/LevelStatistics.cpp
     support/OfflineRenderer.cpp
     support/PitchDetector.cpp
+    support/RoomFinishOverrides.cpp
     support/ScenarioCatalog.cpp
+    support/SolvedRoom.cpp
     support/TestBodies.cpp
 )
 

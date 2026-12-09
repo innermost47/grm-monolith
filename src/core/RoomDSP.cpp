@@ -3,15 +3,78 @@
 #include "core/RoomDSP.h"
 #include <algorithm>
 #include <cmath>
+#include "core/DirectPathDesign.h"
+#include "core/RoomDecayDiffusion.h"
+#include "core/RoomGeometry.h"
+#include "core/RoomLossDesign.h"
 
 namespace instrument
 {
-	void RoomDSP::prepare(double)
+	namespace
 	{
-		for (auto &l : line)
-			l.assign(ROOM_MAX_DELAY, 0.0);
-		direct_l.assign(ROOM_MAX_DELAY, 0.0);
-		direct_r.assign(ROOM_MAX_DELAY, 0.0);
+		constexpr int parity(int bits)
+		{
+			int odd = 0;
+			for (; bits != 0; bits &= bits - 1)
+				odd ^= 1;
+			return odd;
+		}
+
+		// Row `row` of the 16x16 Sylvester Hadamard matrix, at column k: +1 or -1.
+		constexpr double walshSign(int row, int k) { return parity(row & k) != 0 ? -1.0 : 1.0; }
+
+		// Input signs: v (x) v with v = (1, 1, 1, -1), an eigenvector of the normalised 4x4 Hadamard matrix, so of
+		// H16 = H4 (x) H4 too: the input stays evenly spread over the lines at every recirculation.
+		constexpr double inputSign(int k)
+		{
+			constexpr double v[4] = {1.0, 1.0, 1.0, -1.0};
+			return v[k >> 2] * v[k & 3];
+		}
+
+		// Output taps: the input signs times two different Walsh rows, so the channels are orthogonal to each other
+		// and each sums every line once (equal energy, the network's whole reverberant energy).
+		constexpr int LEFT_WALSH_ROW = 1;
+		constexpr int RIGHT_WALSH_ROW = 2;
+
+		// In-place fast Walsh-Hadamard transform, normalised (orthogonal: energy preserving).
+		void hadamard(std::array<double, ROOM_LINES> &y)
+		{
+			for (int half = 1; half < ROOM_LINES; half *= 2)
+			{
+				for (int start = 0; start < ROOM_LINES; start += 2 * half)
+				{
+					for (int j = start; j < start + half; ++j)
+					{
+						const double a = y[static_cast<size_t>(j)], b = y[static_cast<size_t>(j + half)];
+						y[static_cast<size_t>(j)] = a + b;
+						y[static_cast<size_t>(j + half)] = a - b;
+					}
+				}
+			}
+			for (double &v : y)
+				v *= ROOM_INPUT_GAIN; // 1 / sqrt(16)
+		}
+	}
+
+	void RoomDSP::prepare(double sampleRate)
+	{
+		const int longestLine = RoomGeometry::longestLine(sampleRate);
+		int decayCapacities[ROOM_LINES];
+		RoomDecayDiffusion::capacities(sampleRate, decayCapacities);
+		for (int i = 0; i < ROOM_LINES; ++i)
+		{
+			lines[i].prepare(longestLine, ROOM_MIN_SMOOTHED_LENGTH);
+			decays[i].prepare(decayCapacities[i]);
+		}
+		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
+			diffusers[d].prepare(RoomLossDesign::diffuserDelay(d, sampleRate));
+		const int directCapacity = DirectPathDesign::capacity(sampleRate);
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			directLeft[m].prepare(directCapacity, 1.0);
+			directRight[m].prepare(directCapacity, 1.0);
+		}
+		prepared = true;
 		reset();
 	}
 
@@ -19,103 +82,84 @@ namespace instrument
 	{
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
-			std::fill(line[i].begin(), line[i].end(), 0.0);
-			pos[i] = 0;
-			smoothed_len[i] = static_cast<double>(cfg.line_lens[i]);
-			smoothed_g[i] = cfg.g[i];
-			lp[i] = 0.0;
-			hp[i] = 0.0;
-			dc_loop[i] = 0.0;
+			lines[i].reset(cfg.line_lens[i], cfg.loss[i].gain);
+			decays[i].reset(cfg.decay_lens[i], cfg.decay_loss[i].gain);
 		}
-		std::fill(direct_l.begin(), direct_l.end(), 0.0);
-		std::fill(direct_r.begin(), direct_r.end(), 0.0);
-		dpos = 0;
-		smoothed_ddelay = ROOM_DEFAULT_DIRECT_DELAY;
-		air_lp_l = 0.0;
-		air_lp_r = 0.0;
+		for (auto &d : diffusers)
+			d.reset();
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			directLeft[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
+			directRight[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
+			smoothedDirectGain[m] = cfg.direct_gain[m];
+		}
+		silentSinceReset = true;
 	}
 
-	void RoomDSP::process(double in_l, double in_r, double &l, double &r)
+	void RoomDSP::applyConfig(const RoomConfig &config)
 	{
-		if (direct_l.empty())
+		cfg = config;
+		if (prepared && silentSinceReset)
+			reset();
+	}
+
+	void RoomDSP::readLines(LineValues &out)
+	{
+		for (int i = 0; i < ROOM_LINES; ++i)
 		{
-			l = in_l;
-			r = in_r;
+			const double lost = lines[i].read(cfg.line_lens[i], cfg.loss[i]);
+			out[static_cast<size_t>(i)] = decays[i].process(lost, cfg.decay_lens[i], ROOM_DECAY_DIFFUSER_GAIN, cfg.decay_loss[i]);
+		}
+	}
+
+	void RoomDSP::process(const ModuleSignals &in, double &l, double &r)
+	{
+		if (!prepared)
+		{
+			l = r = 0.0;
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				l += in.left[m];
+				r += in.right[m];
+			}
 			return;
 		}
 
-		smoothed_ddelay += ROOM_DIRECT_DELAY_SMOOTHING * (cfg.ddelay - smoothed_ddelay);
-		double ddel = std::clamp(smoothed_ddelay, 1.0, (double)(ROOM_MAX_DELAY - 2));
-		int ddel_int = static_cast<int>(ddel);
-		double frac = ddel - ddel_int;
-
-		direct_l[dpos] = in_l;
-		direct_r[dpos] = in_r;
-
-		const int directSize = static_cast<int>(direct_l.size());
-		int rd1 = dpos - ddel_int;
-		if (rd1 < 0)
-			rd1 += directSize;
-		int rd2 = rd1 - 1;
-		if (rd2 < 0)
-			rd2 += directSize;
-
-		double dl = direct_l[rd1] * (1.0 - frac) + direct_l[rd2] * frac;
-		double dr = direct_r[rd1] * (1.0 - frac) + direct_r[rd2] * frac;
-		dpos = (dpos + 1) % directSize;
-
-		air_lp_l = (1.0 - cfg.air_a) * dl + cfg.air_a * air_lp_l;
-		air_lp_r = (1.0 - cfg.air_a) * dr + cfg.air_a * air_lp_r;
-		double air_lp_m = 0.5 * (air_lp_l + air_lp_r);
-
-		double o[ROOM_LINES];
-		for (int i = 0; i < ROOM_LINES; ++i)
+		silentSinceReset = false;
+		// Each module reaches the listener after its own travel, through the air; the reverberant field it feeds
+		// does not depend on where it stands (a diffuse field depends on the source's power alone).
+		double directL = 0.0, directR = 0.0, fed = 0.0;
+		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			double targetLen = std::clamp(static_cast<double>(cfg.line_lens[i]), ROOM_MIN_SMOOTHED_LENGTH, static_cast<double>(ROOM_MAX_DELAY - 2));
-			smoothed_len[i] += ROOM_LINE_LENGTH_SMOOTHING * (targetLen - smoothed_len[i]);
-
-			int lenInt = static_cast<int>(smoothed_len[i]);
-			double lenFrac = smoothed_len[i] - lenInt;
-
-			int r1 = pos[i] - lenInt;
-			while (r1 < 0)
-				r1 += ROOM_MAX_DELAY;
-			int r2 = r1 - 1;
-			if (r2 < 0)
-				r2 += ROOM_MAX_DELAY;
-
-			double tap = line[i][r1] * (1.0 - lenFrac) + line[i][r2] * lenFrac;
-
-			lp[i] += ROOM_LOOP_LOWPASS * (tap - lp[i]);
-			hp[i] = lp[i] - dc_loop[i];
-			dc_loop[i] += ROOM_LOOP_DC_RATE * hp[i];
-			o[i] = hp[i];
+			const double arrivedL = directLeft[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
+			const double arrivedR = directRight[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
+			directLeft[m].write(in.left[m]);
+			directRight[m].write(in.right[m]);
+			smoothedDirectGain[m] += ROOM_LOSS_SMOOTHING * (cfg.direct_gain[m] - smoothedDirectGain[m]);
+			directL += smoothedDirectGain[m] * arrivedL;
+			directR += smoothedDirectGain[m] * arrivedR;
+			fed += 0.5 * (arrivedL + arrivedR);
 		}
 
-		double y[ROOM_LINES] = {
-			0.5 * (o[0] + o[1] + o[2] + o[3]),
-			0.5 * (o[0] - o[1] + o[2] - o[3]),
-			0.5 * (o[0] + o[1] - o[2] - o[3]),
-			0.5 * (o[0] - o[1] - o[2] + o[3])};
+		double diffused = fed;
+		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
+			diffused = diffusers[d].process(diffused, cfg.diffuser_gain[d]);
+
+		LineValues o;
+		readLines(o);
+		LineValues y = o;
+		hadamard(y);
 
 		double wetL = 0.0, wetR = 0.0;
-		for (int i = 0; i < ROOM_LINES; ++i)
+		for (size_t i = 0; i < ROOM_LINES; ++i)
 		{
-			wetL += ROOM_LEFT_TAPS[i] * o[i];
-			wetR += ROOM_RIGHT_TAPS[i] * o[i];
-
-			double targetG = std::min(cfg.g[i], ROOM_MAX_FEEDBACK);
-			smoothed_g[i] += ROOM_FEEDBACK_SMOOTHING * (targetG - smoothed_g[i]);
-
-			double nextSample = smoothed_g[i] * y[i] + ROOM_INPUT_GAINS[i] * air_lp_m;
-			line[i][pos[i]] = std::clamp(nextSample, -ROOM_LINE_LIMIT, ROOM_LINE_LIMIT);
-			pos[i] = (pos[i] + 1) % ROOM_MAX_DELAY;
+			const int k = static_cast<int>(i);
+			wetL += inputSign(k) * walshSign(LEFT_WALSH_ROW, k) * o[i];
+			wetR += inputSign(k) * walshSign(RIGHT_WALSH_ROW, k) * o[i];
+			lines[i].write(y[i] + inputSign(k) * ROOM_INPUT_GAIN * diffused);
 		}
 
-		double dry_l = cfg.direct_gain * air_lp_l;
-		double dry_r = cfg.direct_gain * air_lp_r;
-		double safeWet = std::min(cfg.wet, ROOM_MAX_WET);
-		l = dry_l + safeWet * wetL;
-		r = dry_r + safeWet * wetR;
+		l = directL + cfg.wet * wetL;
+		r = directR + cfg.wet * wetR;
 	}
 }

@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+
+namespace instrument
+{
+	// Material of a room surface (SurfaceMaterialLibrary). Append only, never reorder: each surface's choices refer
+	// to these ids.
+	enum SurfaceMaterialId
+	{
+		SURFACE_CONCRETE = 0,
+		SURFACE_CONCRETE_FLOOR,
+		SURFACE_BRICK,
+		SURFACE_LIMESTONE,
+		SURFACE_TILES,
+		SURFACE_MARBLE,
+		SURFACE_HARD_PLASTER,
+		SURFACE_PLASTERBOARD,
+		SURFACE_PLASTERBOARD_CEILING,
+		SURFACE_WOOD_LINING,
+		SURFACE_WOOD_FLOOR,
+		SURFACE_LINOLEUM,
+		SURFACE_GLASS,
+		SURFACE_CARPET,
+		SURFACE_CURTAINS,
+		SURFACE_ABSORBER_PANELS,
+		SURFACE_ACOUSTIC_TILES,
+		SURFACE_CEILING_ABSORBER,
+		SURFACE_UPHOLSTERED_SEATS,
+		SURFACE_MATERIAL_COUNT
+	};
+}

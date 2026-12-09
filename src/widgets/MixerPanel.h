@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
+#include "MixerKnob.h"
 #include "VuMeter.h"
 
 class GrmMonolithAudioProcessor;
@@ -16,7 +17,7 @@ public:
 	void paint(juce::Graphics& g) override;
 	void resized() override;
 	void updateMeters();
-	// The knobs an LFO may modulate (the pans), with their parameter ids.
+	// The knobs an LFO may modulate (a module's place in the room: pan, distance), with their parameter ids.
 	std::vector<std::pair<juce::String, juce::Slider *>> modulatableSliders() const;
 
 private:
@@ -28,13 +29,11 @@ private:
 		juce::String name;
 		juce::Colour colour;
 		std::unique_ptr<juce::Slider> fader;
-		std::unique_ptr<juce::Slider> panKnob;
 		std::unique_ptr<VuMeter> meter;
 		std::unique_ptr<juce::Label> label;
-		std::unique_ptr<juce::Label> panLabel;
-		juce::String panId;
 		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> faderAttach;
-		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> panAttach;
+		// Where the module stands in the room, under its fader.
+		std::vector<std::unique_ptr<MixerKnob>> place;
 	};
 
 	std::vector<std::unique_ptr<ChannelStrip>> channels;

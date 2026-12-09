@@ -20,6 +20,13 @@
 #include "cases/PresetLibraryTest.h"
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
+#include "cases/RoomMaterialsTest.h"
+#include "cases/DirectPathTest.h"
+#include "cases/RoomLinearityTest.h"
+#include "cases/RoomEchoDensityTest.h"
+#include "cases/RoomDirectToReverberantTest.h"
+#include "cases/RoomReverbTimeTest.h"
+#include "cases/GraphicEqualizerTest.h"
 #include "cases/RoomStereoBalanceTest.h"
 #include "cases/SessionStateTest.h"
 #include "cases/StepSchedulerTest.h"
@@ -44,6 +51,15 @@ namespace
 				return true;
 		return false;
 	}
+
+	// The value following `flag`, or an empty string.
+	const char *flagValue(int argc, char **argv, const char *flag)
+	{
+		for (int i = 1; i + 1 < argc; ++i)
+			if (std::strcmp(argv[i], flag) == 0)
+				return argv[i + 1];
+		return "";
+	}
 }
 
 int main(int argc, char **argv)
@@ -55,6 +71,8 @@ int main(int argc, char **argv)
 	const bool skipGolden = hasFlag(argc, argv, "--skip-golden");
 
 	TestRunner runner;
+	// --only Name1,Name2: run just these test cases
+	runner.select(flagValue(argc, argv, "--only"));
 	if (!skipGolden)
 		runner.add(std::make_unique<GoldenRenderTest>(
 			GoldenStore(GRM_GOLDEN_DIR), record ? GoldenRenderTest::Mode::Record : GoldenRenderTest::Mode::Compare));
@@ -68,6 +86,13 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PanLfoTest>());
 		runner.add(std::make_unique<RoomStereoBalanceTest>());
 		runner.add(std::make_unique<RoomColorationTest>());
+		runner.add(std::make_unique<RoomMaterialsTest>());
+		runner.add(std::make_unique<DirectPathTest>());
+		runner.add(std::make_unique<RoomLinearityTest>());
+		runner.add(std::make_unique<RoomEchoDensityTest>());
+		runner.add(std::make_unique<RoomDirectToReverberantTest>());
+		runner.add(std::make_unique<GraphicEqualizerTest>());
+		runner.add(std::make_unique<RoomReverbTimeTest>());
 		runner.add(std::make_unique<StepSchedulerTest>());
 		runner.add(std::make_unique<SessionStateTest>());
 		runner.add(std::make_unique<MembraneBassTest>());

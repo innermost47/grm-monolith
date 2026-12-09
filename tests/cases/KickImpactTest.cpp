@@ -11,6 +11,7 @@
 #include "models/RenderScenario.hpp"
 #include "support/BandEnergy.h"
 #include "support/OfflineRenderer.h"
+#include "support/RoomFinishOverrides.h"
 
 namespace grmtest
 {
@@ -33,7 +34,8 @@ namespace grmtest
 			s.parameterOverrides = {{"m1_geom", static_cast<float>(GEOM_MEMBRANE)}, {"m1_material", static_cast<float>(MATERIAL_MYLAR)},
 									{"m1_keytrack", 0.0f}, {"m1_size", 0.56f}, {"m1_thickness", 0.000254f}, {"m1_tension", 569.0f},
 									{"m1_pos", 0.1f}, {"m1_pickup", 0.3f}, {"m1_loss", loss}, {"m1_hardness", hardness},
-									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}, {"coup_room", 2.0f}, {"coup_absorp", 1.0f}}; // the smallest, deadest room: the head alone
+									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}, {"coup_room", 2.0f}};
+			RoomFinishOverrides::appendDeadest(s.parameterOverrides); // the smallest, deadest room: the head alone
 			s.events = {ScenarioEvent::noteOn(0.0, 36, 1.0f)};
 			return s;
 		}

@@ -118,15 +118,13 @@ namespace instrument
 		masterPeakR.store(blockPeakR);
 	}
 
-	void Engine::mixVoice(ModularVoice &v, double &left, double &right, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES])
+	void Engine::mixVoice(ModularVoice &v, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES])
 	{
 		if (!v.isActive())
 			return;
 
-		const auto out = v.tick(model);
+		v.tick(model);
 		divergence |= v.takeDivergence();
-		left += out.left;
-		right += out.right;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			moduleLeft[m] += v.getModuleOutputLeft(m);
@@ -169,15 +167,16 @@ namespace instrument
 	{
 		auto *left = buses.mainLeft + startSample;
 		auto *right = buses.mainRight != nullptr ? buses.mainRight + startSample : nullptr;
-		const double masterGain = std::pow(10.0, (model.masterLevel + MASTER_HEADROOM_DB) / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
+		const double headroomGain = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
+		const double levelGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
+		const double masterGain = headroomGain * levelGain;
 
 		for (int i = 0; i < numSamples; ++i)
 		{
-			double dryL = 0.0, dryR = 0.0;
 			double moduleL[NUM_MODULES] = {}, moduleR[NUM_MODULES] = {};
 			for (auto &v : voices)
-				mixVoice(v, dryL, dryR, moduleL, moduleR);
-			mixVoice(sequencerVoice, dryL, dryR, moduleL, moduleR);
+				mixVoice(v, moduleL, moduleR);
+			mixVoice(sequencerVoice, moduleL, moduleR);
 			if (divergence)
 				clearAfterDivergence();
 
@@ -197,11 +196,17 @@ namespace instrument
 					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);
 			}
 
+			ModuleSignals atSource;
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				atSource.left[m] = moduleL[m] * headroomGain;
+				atSource.right[m] = moduleR[m] * headroomGain;
+			}
 			double l, r;
-			room.process(dryL, dryR, l, r);
+			room.process(atSource, l, r);
 
 			double outL, outR;
-			output.process(l * masterGain, r * masterGain, outL, outR);
+			output.process(l * levelGain, r * levelGain, outL, outR);
 			silenceIfBroken(output, &room, outL, outR);
 
 			left[i] = static_cast<float>(outL);

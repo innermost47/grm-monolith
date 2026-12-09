@@ -4,13 +4,20 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <string>
 #include "grm.hpp"
 #include "core/CoreConstants.hpp"
+#include "core/DirectPathDesign.h"
 #include "core/MaterialLibrary.h"
 #include "core/NoteMapSolver.h"
 #include "core/ParameterRegistry.h"
+#include "core/RoomAbsorption.h"
+#include "core/RoomAcoustics.h"
+#include "core/RoomGeometry.h"
+#include "core/RoomNetworkDesign.h"
+#include "core/SurfaceMaterialLibrary.h"
 #include "core/topologies/TopologyRegistry.h"
 
 namespace instrument
@@ -83,6 +90,7 @@ namespace instrument
 			m.release = s[p + "release"];
 			m.outMix = s[p + "out_mix"];
 			m.pan = s[p + "pan"];
+			m.distance = s[p + "distance"];
 
 			const auto &material = MaterialLibrary::get(m.material);
 			m.density = material.density;
@@ -273,9 +281,35 @@ namespace instrument
 			}
 		}
 
+		auto finiteLoss = [&finite](const LineLoss &loss)
+		{
+			if (!finite({loss.gain, loss.pole}))
+				return false;
+			for (const auto &c : loss.eq)
+			{
+				if (!finite({c.b0, c.b1, c.b2, c.a1, c.a2}))
+					return false;
+			}
+			return true;
+		};
+
 		const auto &r = model.room;
-		return finite({r.g[0], r.g[1], r.g[2], r.g[3], r.direct_gain, r.wet, r.air_a,
-					   model.masterLevel, model.masterAutoGain, model.solvedSampleRate});
+		for (int i = 0; i < ROOM_LINES; ++i)
+		{
+			if (!finiteLoss(r.loss[i]) || !finiteLoss(r.decay_loss[i]))
+				return false;
+		}
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			if (!finiteLoss(r.direct_loss[m]) || !finite({r.direct_len[m], r.direct_gain[m]}))
+				return false;
+		}
+		for (double g : r.diffuser_gain)
+		{
+			if (!std::isfinite(g))
+				return false;
+		}
+		return finite({r.wet, model.masterLevel, model.masterAutoGain, model.solvedSampleRate});
 	}
 
 	void NetworkSolver::solveInto(const Settings &s, double sampleRate, Model &outModel)
@@ -291,30 +325,29 @@ namespace instrument
 
 	void NetworkSolver::solveRoom(const Settings &s, double sampleRate, Model &outModel)
 	{
-		double rSize = s["coup_room"];
-		double rAbs = s["coup_absorp"];
 		outModel.masterLevel = s["coup_level"];
 
-		// Shoebox room derived from its width, Sabine reverberation time and mean free path 4V/S.
-		double W = rSize, D = ROOM_DEPTH_RATIO * W, H = std::max(ROOM_MIN_HEIGHT, ROOM_HEIGHT_RATIO * W);
-		double V = W * D * H, S = 2.0 * (W * D + W * H + D * H);
-		double rt60 = SABINE_CONSTANT * V / (S * rAbs);
-		double mean_free_path = 4.0 * V / S;
-
-		auto &room = outModel.room;
-		for (int i = 0; i < ROOM_LINES; ++i)
+		// Shoebox room derived from its width, its surfaces' materials and its furnishing: a reverberation time per
+		// octave band (Sabine, the surfaces' absorption and the air's), then the network that reproduces it.
+		const RoomGeometry geometry(s["coup_room"]);
+		RoomFinish finish;
+		for (int surface = 0; surface < ROOM_SURFACE_COUNT; ++surface)
 		{
-			int len = std::max(ROOM_MIN_LINE_LENGTH, (int)(mean_free_path / SPEED_OF_SOUND * sampleRate * ROOM_LINE_SPREAD[i])) | 1;
-			room.line_lens[i] = len;
-			room.g[i] = std::pow(10.0, -ROOM_RT60_DECADES * len / (rt60 * sampleRate));
+			const auto rs = static_cast<RoomSurface>(surface);
+			finish.material[surface] = SurfaceMaterialLibrary::materialOf(rs, readChoice(s, ParameterRegistry::roomSurfaceId(rs)));
 		}
+		finish.furnishedShare = s["coup_furnish"];
+		BandAbsorption absorption;
+		RoomAbsorption::mean(geometry, finish, absorption);
+		RoomNetworkDesign::design(RoomAcoustics(geometry, absorption), sampleRate, outModel.room);
 
-		room.ddelay = std::max(1, (int)(ROOM_LISTENER_DISTANCE / SPEED_OF_SOUND * sampleRate));
-		room.direct_gain = 1.0 / ROOM_LISTENER_DISTANCE;
-		double critical = ROOM_CRITICAL_DISTANCE_CONSTANT * std::sqrt(V / rt60);
-		double g_mean = 0.25 * (room.g[0] + room.g[1] + room.g[2] + room.g[3]);
-		room.wet = std::sqrt(std::max(1.0 - g_mean * g_mean, 1e-6)) / critical;
-		room.air_a = std::exp(-2.0 * PI * ROOM_AIR_CUTOFF_HZ / sampleRate);
+		double distances[NUM_MODULES], pans[NUM_MODULES];
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			distances[m] = outModel.modules[static_cast<size_t>(m)].distance;
+			pans[m] = outModel.modules[static_cast<size_t>(m)].pan;
+		}
+		DirectPathDesign::design(geometry, distances, pans, sampleRate, outModel.room);
 	}
 
 	void NetworkSolver::solveMasterGain(Model &outModel)

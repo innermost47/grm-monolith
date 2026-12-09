@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/CoreConstants.hpp"
+#include "core/RoomGeometry.h"
+#include "models/RoomConfig.hpp"
+
+namespace instrument
+{
+	// Each module's direct sound, from where it stands: it arrives r/c later, spread over a sphere (1/r, the
+	// reverberant level of Hopkins-Stryker being set against 1/r^2) and through what the air takes along r
+	// (ISO 9613-1). Runs on the solver thread.
+	class DirectPathDesign
+	{
+	public:
+		// The distance a module plays at: the one asked for, held inside the room in the direction of its pan.
+		static double distance(const RoomGeometry &geometry, double askedDistance, double pan);
+		static void design(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES], const double (&pans)[NUM_MODULES],
+						   double sampleRate, RoomConfig &room);
+		// What a direct path's delay must hold at this sample rate: the farthest a source may stand.
+		static int capacity(double sampleRate);
+	};
+}

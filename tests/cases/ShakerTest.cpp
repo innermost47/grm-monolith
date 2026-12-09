@@ -9,6 +9,7 @@
 #include "models/RenderScenario.hpp"
 #include "support/BandEnergy.h"
 #include "support/OfflineRenderer.h"
+#include "support/RoomFinishOverrides.h"
 
 namespace grmtest
 {
@@ -29,7 +30,8 @@ namespace grmtest
 		s.parameterOverrides = {{"m1_geom", static_cast<float>(GEOM_PLATE)}, {"m1_material", static_cast<float>(MATERIAL_SPRUCE)},
 								{"m1_keytrack", 0.0f}, {"m1_size", 0.08f}, {"m1_thickness", 0.003f}, {"m1_shape", 0.3f},
 								{"m1_loss", 0.02f}, {"m1_exciter", static_cast<float>(ExciterShake)}, {"m1_hardness", 0.5f},
-								{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+								{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}, {"coup_room", 2.0f}};
+		RoomFinishOverrides::appendDeadest(s.parameterOverrides); // the smallest, deadest room: the shaker alone
 		s.events = {ScenarioEvent::noteOn(0.0, 60, 1.0f), ScenarioEvent::noteOff(1.0, 60)};
 		const auto out = OfflineRenderer().render(s);
 

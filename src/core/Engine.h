@@ -43,7 +43,7 @@ namespace instrument
 		float getMasterPeakR() const { return masterPeakR.load(); }
 
 	private:
-		void mixVoice(ModularVoice &voice, double &left, double &right, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES]);
+		void mixVoice(ModularVoice &voice, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES]);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 		void clearAfterDivergence();
 

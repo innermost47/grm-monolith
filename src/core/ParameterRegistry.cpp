@@ -6,6 +6,7 @@
 #include <string>
 #include "core/CoreConstants.hpp"
 #include "core/MaterialLibrary.h"
+#include "core/SurfaceMaterialLibrary.h"
 #include "models/ExciterType.hpp"
 #include "models/LfoTarget.hpp"
 #include "models/MaterialId.hpp"
@@ -20,6 +21,7 @@ namespace instrument
 		const std::vector<std::string> GEOMETRY_NAMES = {
 			"Off", "String", "Bar", "Membrane", "Bell / Disc", "Plate", "Open Tube", "Closed Tube", "Cone", "Vocal Tract"};
 		const std::vector<std::string> EXCITER_NAMES = {"Strike", "Pluck", "Bow", "Blow", "Reed / Lips", "Voice", "Shake"};
+		const char *const ROOM_SURFACE_NAMES[ROOM_SURFACE_COUNT] = {"Walls", "Floor", "Ceiling"};
 		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos"};
 
 		struct LfoTargetEntry
@@ -91,6 +93,7 @@ namespace instrument
 			// Mix
 			p.push_back(ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, d.outMix, ""));
 			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), d.pan, "L/R"));
+			p.push_back(ParamDef::LogFloat(prefix + "distance", "Distance", toFloat(ROOM_SOURCE_DISTANCE_MIN), toFloat(ROOM_SOURCE_DISTANCE_MAX), toFloat(ROOM_SOURCE_DISTANCE_DEFAULT), "m"));
 
 			// LFO
 			p.push_back(ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", LFO_WAVE_NAMES, 0));
@@ -139,14 +142,25 @@ namespace instrument
 				}
 			}
 
-			p.push_back(ParamDef::LogFloat("coup_room", "Room Size", 2.0f, 50.0f, 8.0f, "m"));
-			p.push_back(ParamDef::LogFloat("coup_absorp", "Absorption", 0.01f, 1.0f, 0.25f, ""));
+			p.push_back(ParamDef::LogFloat("coup_room", "Room Size", toFloat(ROOM_SIZE_MIN), toFloat(ROOM_SIZE_MAX), toFloat(ROOM_SIZE_DEFAULT), "m"));
+			for (int surface = 0; surface < ROOM_SURFACE_COUNT; ++surface)
+			{
+				const auto rs = static_cast<RoomSurface>(surface);
+				p.push_back(ParamDef::Choice(roomSurfaceId(rs), ROOM_SURFACE_NAMES[surface], SurfaceMaterialLibrary::names(rs), SurfaceMaterialLibrary::defaultChoice(rs)));
+			}
+			p.push_back(ParamDef::Float("coup_furnish", "Furnishing", toFloat(ROOM_FURNISHING_MIN), toFloat(ROOM_FURNISHING_MAX), toFloat(ROOM_FURNISHING_DEFAULT), ""));
 			p.push_back(ParamDef::Float("coup_level", "Master Level", -30.0f, 12.0f, 0.0f, "dB"));
 
 			return p;
 		}();
 
 		return defs;
+	}
+
+	std::string ParameterRegistry::roomSurfaceId(RoomSurface surface)
+	{
+		static const char *const IDS[ROOM_SURFACE_COUNT] = {"coup_walls", "coup_floor", "coup_ceiling"};
+		return IDS[std::clamp(static_cast<int>(surface), 0, ROOM_SURFACE_COUNT - 1)];
 	}
 
 	Settings ParameterRegistry::defaults()

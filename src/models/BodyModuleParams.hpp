@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/CoreConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "models/LfoParams.hpp"
 #include "models/MaterialId.hpp"
@@ -31,6 +32,7 @@ namespace instrument
 		double release = 0.5;	 // 0..1 damping applied when the note is released
 		double outMix = 0.0;
 		double pan = 0.0;
+		double distance = ROOM_SOURCE_DISTANCE_DEFAULT; // m, from the listener (asked: DirectPathDesign holds it in the room)
 
 		// Material properties (from MaterialLibrary)
 		double density = 7850.0;

@@ -33,7 +33,7 @@ private:
 	static constexpr int PRESET_BAR_HEIGHT = 34;
 	static constexpr int LOGO_WIDTH = 300;
 	static constexpr int TOP_BAR_MARGIN = 2; // aligned with the columns' outer edges
-	static constexpr float MIXER_HEIGHT = 255.0f;
+	static constexpr float MIXER_HEIGHT = 185.0f;
 	static constexpr int SEQUENCER_HEIGHT = 190;
 	static constexpr int TOOLTIP_DELAY_MS = 400;
 

@@ -5,8 +5,9 @@
 
 namespace grmtest
 {
-	// Measures how unevenly the room colours steady tones: level of each channel for one sine per
-	// semitone over four octaves, reported as the standard deviation in dB. Guards against regressions.
+	// A reverberator colours steady tones when its modes are too sparse: its delays must sum to at least
+	// 0.15 T60 fs samples (Schroeder & Logan, 1961). Checks the network's order (lines plus decay all-passes) in
+	// every room from dead to the most live, and that each all-pass fits the memory allocated for it.
 	class RoomColorationTest final : public TestCase
 	{
 	public:

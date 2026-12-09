@@ -20,19 +20,11 @@ MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAud
 		auto ch = std::make_unique<ChannelStrip>();
 		ch->name = title;
 		ch->colour = col;
-		ch->panId = prefix + "pan";
-
-		ch->panKnob = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
-		ch->panKnob->setColour(juce::Slider::rotarySliderFillColourId, col);
-		ch->panAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, prefix + "pan", *ch->panKnob);
-		addAndMakeVisible(*ch->panKnob);
-
-		ch->panLabel = std::make_unique<juce::Label>("", "PAN");
-		ch->panLabel->setFont(juce::FontOptions(8.5f, juce::Font::bold));
-		ch->panLabel->setJustificationType(juce::Justification::centred);
-		ch->panLabel->setColour(juce::Label::textColourId, col.withAlpha(0.7f));
-		addAndMakeVisible(*ch->panLabel);
-
+		for (const auto &[suffix, shortName] : {std::pair<const char *, const char *>{"pan", "PAN"}, {"distance", "DIST"}})
+		{
+			ch->place.push_back(std::make_unique<MixerKnob>(apvts, prefix + suffix, shortName, col));
+			addAndMakeVisible(*ch->place.back());
+		}
 		ch->fader = std::make_unique<juce::Slider>(juce::Slider::LinearVertical, juce::Slider::NoTextBox);
 		ch->fader->setColour(juce::Slider::thumbColourId, col);
 		ch->fader->getProperties().set(lf.getDrawTicksPropertyId(), 9);
@@ -77,7 +69,8 @@ std::vector<std::pair<juce::String, juce::Slider *>> MixerPanel::modulatableSlid
 {
 	std::vector<std::pair<juce::String, juce::Slider *>> sliders;
 	for (const auto &ch : channels)
-		sliders.push_back({ch->panId, ch->panKnob.get()});
+		for (const auto &knob : ch->place)
+			sliders.push_back({knob->getParameterId(), &knob->getSlider()});
 	return sliders;
 }
 
@@ -120,11 +113,10 @@ void MixerPanel::resized()
 	{
 		auto r = bounds.removeFromLeft(stripW).reduced(1.0f, 0.0f);
 
-		channels[i]->panLabel->setBounds(r.removeFromBottom(12.0f).toNearestInt());
-		r.removeFromBottom(2.0f);
-
-		auto panArea = r.removeFromBottom(24.0f);
-		channels[i]->panKnob->setBounds(panArea.withSizeKeepingCentre(24, 24).toNearestInt());
+		auto placeRow = r.removeFromBottom(static_cast<float>(MixerKnob::PREFERRED_HEIGHT));
+		const float knobW = placeRow.getWidth() / static_cast<float>(channels[i]->place.size());
+		for (auto &knob : channels[i]->place)
+			knob->setBounds(placeRow.removeFromLeft(knobW).toNearestInt());
 		r.removeFromBottom(4.0f);
 
 		channels[i]->label->setBounds(r.removeFromBottom(16.0f).toNearestInt());

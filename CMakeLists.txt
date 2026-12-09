@@ -111,6 +111,21 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ParameterRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomGeometry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Primes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorbentDelay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorbentAllpass.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDecayDiffusion.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AllpassDiffuser.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorptionFilter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AirAbsorption.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GraphicEqualizerDesign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomLossDesign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomAcoustics.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomAbsorption.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomNetworkDesign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DirectPathDesign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SurfaceMaterialLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
@@ -156,6 +171,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/IconChoiceSelector.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/MixerPanel.cpp
+    src/widgets/MixerKnob.cpp
     src/widgets/Modal.cpp
     src/widgets/PresetBar.cpp
     src/widgets/VuMeter.cpp
