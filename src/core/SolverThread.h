@@ -3,19 +3,25 @@
 #pragma once
 #include <atomic>
 #include <thread>
+#include <memory>
 #include "core/ParameterSource.h"
+#include "core/PatternSoundSolver.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
+#include "models/PatternModel.hpp"
+#include "models/SequencerData.h"
 
 namespace instrument
 {
 	// Background worker: polls the parameters, solves the GRM network when they or the sample rate
 	// change, and publishes the resulting model to the audio thread through a triple buffer.
-	// A failed solve publishes nothing, so the audio thread keeps the last valid model.
+	// A failed solve publishes nothing, so the audio thread keeps the last valid model. With the sequencer, it also
+	// stamps each model with the sound generation and solves the patterns' sounds ahead (PatternSoundSolver).
 	class SolverThread
 	{
 	public:
-		SolverThread(const ParameterSource &source, TripleBuffer<Model> &output);
+		SolverThread(const ParameterSource &source, TripleBuffer<Model> &output, const SequencerData *sequencer = nullptr,
+					 TripleBuffer<PatternModel> *patternOutput = nullptr);
 		~SolverThread();
 
 		SolverThread(const SolverThread &) = delete;
@@ -28,6 +34,8 @@ namespace instrument
 
 		const ParameterSource &source;
 		TripleBuffer<Model> &output;
+		const SequencerData *sequencer;
+		std::unique_ptr<PatternSoundSolver> patternSounds;
 		std::atomic<bool> shouldStop{false};
 		std::atomic<double> sampleRate{0.0};
 		std::thread worker;

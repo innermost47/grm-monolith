@@ -20,6 +20,7 @@ namespace instrument
 				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load()};
 			}
 		}
+		snapshot.sound = data.sounds.get(pattern);
 		return snapshot;
 	}
 
@@ -37,6 +38,10 @@ namespace instrument
 				step.gate.store(values.gate);
 			}
 		}
+		if (snapshot.sound)
+			data.sounds.set(pattern, *snapshot.sound);
+		else
+			data.sounds.clear(pattern);
 	}
 
 	int PatternBank::cloneTarget(const SequencerData &data, int pattern)

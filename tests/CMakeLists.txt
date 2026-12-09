@@ -38,6 +38,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/GraphicEqualizerTest.cpp
     cases/RoomStereoBalanceTest.cpp
     cases/PatternTest.cpp
+    cases/PatternSoundTest.cpp
     cases/SessionStateTest.cpp
     cases/StepSchedulerTest.cpp
     cases/SympathyTest.cpp

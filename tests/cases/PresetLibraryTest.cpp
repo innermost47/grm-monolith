@@ -66,7 +66,7 @@ namespace grmtest
 	bool PresetLibraryTest::run()
 	{
 		const auto folder = juce::File::createTempFile("grm-presets");
-		const instrument::PresetLibrary library(folder);
+		const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
 		bool ok = true;
 
 		ok &= expect(library.names().isEmpty(), "a new folder holds no preset (there are no factory sounds)");
@@ -81,6 +81,23 @@ namespace grmtest
 					 "a name the file system refuses is made legal, and found again by the same name");
 		ok &= expect(!library.write("   ", state(1.0f)), "an empty name is refused");
 		ok &= expect(library.read("Nothing") == nullptr, "a missing preset gives nothing");
+
+		ok &= expect(library.rename("Snare", "Tight Snare") && !library.exists("Snare") && library.exists("Tight Snare") &&
+						 library.read("Tight Snare")->isEquivalentTo(&expected, false),
+					 "a renamed preset keeps its sound under its new name only");
+		ok &= expect(!library.rename("Tight Snare", "Deep Pad") && library.exists("Tight Snare"),
+					 "a rename onto another preset's name is refused, both kept");
+		ok &= expect(library.rename("Tight Snare", "TIGHT SNARE") && library.names().contains("TIGHT SNARE"),
+					 "a change of case alone renames");
+		ok &= expect(!library.rename("Nothing", "Something") && !library.rename("Deep Pad", "  "),
+					 "a missing preset or an empty name cannot be renamed");
+		const auto replaced = state(120.0f);
+		ok &= expect(library.write("Deep Pad", replaced) && library.read("Deep Pad")->isEquivalentTo(&replaced, false) &&
+						 library.names().size() == 3,
+					 "saving under an existing name replaces that preset");
+		ok &= expect(library.remove("Deep Pad") && !library.exists("Deep Pad") && library.names().size() == 2,
+					 "a deleted preset leaves the list");
+		ok &= expect(!library.remove("Deep Pad"), "a missing preset cannot be deleted");
 
 		folder.deleteRecursively();
 		ok &= presetLeavesSession();

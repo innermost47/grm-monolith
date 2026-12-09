@@ -51,6 +51,8 @@ namespace instrument
 	// What the MIDI keys play: the automatable session parameter SEQ_MIDI_MODE_ID.
 	constexpr const char *SEQ_MIDI_MODE_ID = "seq_midi_mode";
 	constexpr int SEQ_MIDI_MODE_NOTES = 0;
+	// How often the parameters follow the active pattern's sound (PatternSoundSync), on the interface's thread.
+	constexpr int PATTERN_SOUND_SYNC_HZ = 60;
 	constexpr int SEQ_MIDI_MODE_PATTERNS = 1;
 
 	// Slide (TB-303 style): the pitch glides exponentially, with a fixed time whatever the interval. The 303 slides

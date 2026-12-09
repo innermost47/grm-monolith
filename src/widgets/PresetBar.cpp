@@ -2,7 +2,24 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PresetBar.h"
 
-PresetBar::PresetBar(instrument::PresetManager &manager) : presets(manager)
+namespace
+{
+	enum MenuItem
+	{
+		SAVE = 1,
+		SAVE_AS,
+		RENAME,
+		DELETE_PRESET
+	};
+
+	juce::String quoted(const juce::String &name)
+	{
+		return "\"" + name + "\"";
+	}
+}
+
+PresetBar::PresetBar(instrument::PresetManager &manager, DialogPresenter present)
+	: presets(manager), presentDialog(std::move(present))
 {
 	selector.setTextWhenNothingSelected("Presets");
 	selector.onChange = [this]
@@ -10,14 +27,20 @@ PresetBar::PresetBar(instrument::PresetManager &manager) : presets(manager)
 	addAndMakeVisible(selector);
 
 	saveButton.onClick = [this]
-	{ askNameAndSave(); };
+	{ showMenu(); };
 	addAndMakeVisible(saveButton);
 
 	refresh();
+	vblankAttachment = juce::VBlankAttachment(this, [this](double)
+											  {
+		if (presets.currentProgram() != shownProgram || presets.programCount() != shownCount)
+			refresh(); });
 }
 
 void PresetBar::refresh()
 {
+	shownProgram = presets.currentProgram();
+	shownCount = presets.programCount();
 	selector.clear(juce::dontSendNotification);
 	for (int i = 0; i < presets.programCount(); ++i)
 	{
@@ -35,17 +58,127 @@ void PresetBar::choose()
 		presets.loadProgram(id - 1);
 }
 
-void PresetBar::askNameAndSave()
+void PresetBar::showMenu()
 {
-	saveDialog = std::make_unique<juce::AlertWindow>("Save preset", "Name of the preset:", juce::MessageBoxIconType::NoIcon);
-	saveDialog->addTextEditor("name", selector.getText());
-	saveDialog->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
-	saveDialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-	saveDialog->enterModalState(true, juce::ModalCallbackFunction::create([this](int result)
-																	  {
-		if (result == 1 && saveDialog != nullptr && presets.saveUser(saveDialog->getTextEditorContents("name")))
+	const bool user = presets.isUserPreset();
+	const auto name = quoted(presets.currentName());
+	juce::PopupMenu menu;
+	menu.addItem(SAVE, user ? "Save " + name : juce::String("Save"), user);
+	menu.addItem(SAVE_AS, "Save as...");
+	menu.addSeparator();
+	menu.addItem(RENAME, user ? "Rename " + name + "..." : juce::String("Rename..."), user);
+	menu.addItem(DELETE_PRESET, user ? "Delete " + name + "..." : juce::String("Delete..."), user);
+
+	// Under the whole bar, as wide as it: the button sits at the window's right edge.
+	const auto bar = selector.getBounds().getUnion(saveButton.getBounds());
+	menu.showMenuAsync(juce::PopupMenu::Options()
+						   .withTargetComponent(this)
+						   .withTargetScreenArea(localAreaToGlobal(bar))
+						   .withMinimumWidth(bar.getWidth()),
+					   [safe = juce::Component::SafePointer<PresetBar>(this)](int result)
+					   {
+						   if (safe == nullptr)
+							   return;
+						   switch (result)
+						   {
+						   case SAVE:
+							   if (safe->presets.saveCurrent())
+								   safe->refresh();
+							   break;
+						   case SAVE_AS:
+							   safe->saveAs();
+							   break;
+						   case RENAME:
+							   safe->renameCurrent();
+							   break;
+						   case DELETE_PRESET:
+							   safe->deleteCurrent();
+							   break;
+						   default:
+							   break;
+						   }
+					   });
+}
+
+void PresetBar::saveAs()
+{
+	askName("Save preset", "Save", presets.isUserPreset() ? presets.currentName() : juce::String(), [this](const juce::String &name)
+			{
+		const bool replacesAnother = presets.hasUserPreset(name) &&
+									 instrument::PresetLibrary::legalName(name) != presets.currentName();
+		if (!replacesAnother)
+		{
+			saveReplacing(name);
+			return;
+		}
+		confirm("Replace preset", "A preset named " + quoted(instrument::PresetLibrary::legalName(name)) +
+									  " already exists. Replace it with the current sound?",
+				"Replace", [this, name]
+				{ saveReplacing(name); }); });
+}
+
+void PresetBar::saveReplacing(const juce::String &name)
+{
+	if (presets.saveUser(name))
+		refresh();
+	else
+		tell("Save preset", "The preset could not be saved under " + quoted(name) + ".");
+}
+
+void PresetBar::renameCurrent()
+{
+	askName("Rename preset", "Rename", presets.currentName(), [this](const juce::String &name)
+			{
+		if (presets.renameCurrent(name))
 			refresh();
-		saveDialog.reset(); }));
+		else if (presets.hasUserPreset(name))
+			tell("Rename preset", "A preset named " + quoted(instrument::PresetLibrary::legalName(name)) + " already exists.");
+		else
+			tell("Rename preset", "The preset could not be renamed " + quoted(name) + "."); });
+}
+
+void PresetBar::deleteCurrent()
+{
+	confirm("Delete preset", "Delete the preset " + quoted(presets.currentName()) +
+								 "? It goes to the trash; the current sound stays as it is.",
+			"Delete", [this]
+			{
+		if (presets.removeCurrent())
+			refresh();
+		else
+			tell("Delete preset", "The preset could not be deleted."); });
+}
+
+void PresetBar::askName(const juce::String &title, const juce::String &button, const juce::String &initial,
+						std::function<void(const juce::String &)> then)
+{
+	auto shown = std::make_unique<Modal>(title);
+	shown->setMessage("Name of the preset:");
+	auto &field = shown->addTextField(initial);
+	shown->addButton(button, [&field, then = std::move(then)]
+					 {
+		const auto name = field.getText();
+		if (instrument::PresetLibrary::legalName(name).isNotEmpty())
+			then(name); });
+	shown->addButton("Cancel");
+	presentDialog(std::move(shown));
+}
+
+void PresetBar::confirm(const juce::String &title, const juce::String &message, const juce::String &button, std::function<void()> then)
+{
+	auto shown = std::make_unique<Modal>(title);
+	shown->setMessage(message);
+	shown->addButton(button, std::move(then));
+	shown->addButton("Cancel");
+	presentDialog(std::move(shown));
+}
+
+void PresetBar::tell(const juce::String &title, const juce::String &message)
+{
+	auto shown = std::make_unique<Modal>(title);
+	shown->setMessage(message);
+	shown->addButton("OK");
+	presentDialog(std::move(shown));
 }
 
 void PresetBar::resized()

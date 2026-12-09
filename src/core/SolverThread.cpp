@@ -16,9 +16,12 @@ namespace instrument
 		constexpr auto POLL_INTERVAL = std::chrono::milliseconds(5);
 	}
 
-	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out)
-		: source(src), output(out)
+	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out, const SequencerData *sequencerData,
+							   TripleBuffer<PatternModel> *patternOutput)
+		: source(src), output(out), sequencer(sequencerData)
 	{
+		if (sequencer != nullptr && patternOutput != nullptr)
+			patternSounds = std::make_unique<PatternSoundSolver>(*sequencer, *patternOutput);
 		worker = std::thread(&SolverThread::run, this);
 	}
 
@@ -43,6 +46,8 @@ namespace instrument
 
 		while (!shouldStop.load())
 		{
+			// Read before the parameters (PatternSoundSync writes them, then raises it).
+			const std::uint32_t generation = sequencer != nullptr ? sequencer->soundGeneration.load() : 0;
 			for (std::size_t i = 0; i < defs.size(); ++i)
 			{
 				const float val = source.valueAt(i);
@@ -57,11 +62,17 @@ namespace instrument
 			const double rate = sampleRate.load();
 			if (rate > 0.0 && (dirty || rate != solvedRate))
 			{
-				if (NetworkSolver::solve(settings, rate, output.writeSlot(), &roomCache))
+				auto &slot = output.writeSlot();
+				if (NetworkSolver::solve(settings, rate, slot, &roomCache))
+				{
+					slot.generation = generation;
 					output.publish();
+				}
 				solvedRate = rate;
 				dirty = false;
 			}
+			if (patternSounds != nullptr)
+				patternSounds->update(rate, &roomCache);
 
 			std::this_thread::sleep_for(POLL_INTERVAL);
 		}

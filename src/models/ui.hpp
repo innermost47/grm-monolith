@@ -65,6 +65,7 @@ namespace ui {
 		std::uint32_t amber = 0xffE8A860;
 		std::uint32_t amberWarm = 0xffE8A35E;
 		std::uint32_t gold = 0xffD9A54E;
+		std::uint32_t goldLight = 0xffF2D58C; // the playing pattern's fill, bordered in gold
 		std::uint32_t mauve = 0xff8B6AB5;
 		std::uint32_t teal = 0xff4DA3B3;
 		std::uint32_t cyan = 0xff4DC4D4;

@@ -131,6 +131,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternLauncher.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetState.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSounds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSoundSync.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSoundSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSoundSwitch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomNetworkDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DirectPathDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SurfaceMaterialLibrary.cpp

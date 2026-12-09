@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
 #include "core/PatternLauncher.h"
+#include "core/PatternSoundSwitch.h"
 #include "core/StepScheduler.h"
 #include "models/SequencerData.h"
 #include "models/StepEvent.hpp"
@@ -20,6 +21,8 @@ namespace instrument
 	{
 	public:
 		void reset();
+		// The patterns' own sounds, switched at their bar line (none: every pattern plays the current sound).
+		void attachSounds(PatternSoundSwitch *soundSwitch) { sounds = soundSwitch; }
 
 		// Finds this block's step boundaries; returns how many there are.
 		int schedule(const TransportState &transport, double sampleRate, int numSamples);
@@ -38,6 +41,7 @@ namespace instrument
 	private:
 		StepScheduler scheduler;
 		PatternLauncher launcher;
+		PatternSoundSwitch *sounds = nullptr;
 		StepEvent events[MAX_STEP_EVENTS_PER_BLOCK];
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
 		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <cstdint>
 #include "core/CoreConstants.hpp"
 #include "models/BodyModuleParams.hpp"
 #include "models/CouplingMatrix.hpp"
@@ -18,5 +19,8 @@ namespace instrument
 		double masterLevel = 0.0;
 		double masterAutoGain = 1.0;
 		double solvedSampleRate = 0.0;
+		// SequencerData::soundGeneration when the parameters were read: a model older than the last pattern sound
+		// written into them is stale (PatternSoundSwitch).
+		std::uint32_t generation = 0;
 	};
 }

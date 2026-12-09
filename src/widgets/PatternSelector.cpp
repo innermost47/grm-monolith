@@ -14,6 +14,7 @@ namespace
 	constexpr float USED_MARK_SIZE = 3.0f;
 	constexpr float BANK_MARK_HEIGHT = 2.0f;
 	constexpr float LABEL_FONT = 10.5f;
+	constexpr float PLAYING_BORDER = 1.5f;
 
 	enum MenuItem
 	{
@@ -100,7 +101,7 @@ void PatternSelector::paint(juce::Graphics &g)
 {
 	using instrument::PatternBank;
 	const int edited = seqData.editedPattern.load(), playing = seqData.playingPattern.load();
-	const juce::Colour accent(palette.gold), live(palette.sageGreen);
+	const juce::Colour accent(palette.gold), live(palette.goldLight);
 	g.setFont(juce::FontOptions(LABEL_FONT, juce::Font::bold));
 
 	for (int bank = 0; bank < instrument::SEQ_PATTERN_BANKS; ++bank)
@@ -119,8 +120,8 @@ void PatternSelector::paint(juce::Graphics &g)
 		}
 		if (playing >= 0 && bank == PatternBank::bankOf(playing))
 		{
-			g.setColour(live);
-			g.drawRoundedRectangle(bankBounds(bank).reduced(0.5f), CELL_CORNER, 1.2f);
+			g.setColour(accent);
+			g.drawRoundedRectangle(bankBounds(bank).reduced(0.5f), CELL_CORNER, PLAYING_BORDER);
 		}
 	}
 
@@ -128,17 +129,19 @@ void PatternSelector::paint(juce::Graphics &g)
 	{
 		const int pattern = PatternBank::index(shownBank, slot);
 		const auto cell = slotBounds(slot);
-		const bool isEdited = pattern == edited, isUsed = seqData.isEdited(pattern);
-		g.setColour(isEdited ? accent : juce::Colour(slot == hoveredSlot ? palette.charcoalLight : palette.charcoalDark));
+		const bool isEdited = pattern == edited, isUsed = seqData.isEdited(pattern), isPlaying = pattern == playing;
+		const auto idle = juce::Colour(slot == hoveredSlot ? palette.charcoalLight : palette.charcoalDark);
+		g.setColour(isPlaying ? live : isEdited ? accent : idle);
 		g.fillRoundedRectangle(cell, CELL_CORNER);
-		if (pattern == playing)
+		if (isPlaying)
 		{
-			g.setColour(live);
-			g.drawRoundedRectangle(cell.reduced(0.75f), CELL_CORNER, 1.5f);
+			g.setColour(accent);
+			g.drawRoundedRectangle(cell.reduced(PLAYING_BORDER * 0.5f), CELL_CORNER, PLAYING_BORDER);
 		}
-		g.setColour(isEdited ? juce::Colour(palette.obsidian) : juce::Colour(isUsed ? palette.warmWhite : palette.darkGrey));
+		const bool lit = isEdited || isPlaying;
+		g.setColour(lit ? juce::Colour(palette.obsidian) : juce::Colour(isUsed ? palette.warmWhite : palette.darkGrey));
 		g.drawText(juce::String(slot + 1), cell, juce::Justification::centred);
-		if (isUsed && !isEdited)
+		if (isUsed && !lit)
 		{
 			g.setColour(accent);
 			g.fillEllipse(juce::Rectangle<float>(USED_MARK_SIZE, USED_MARK_SIZE)

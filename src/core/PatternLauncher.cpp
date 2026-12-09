@@ -29,7 +29,7 @@ namespace instrument
 
 	int PatternLauncher::atBarLine()
 	{
-		current = heldCount > 0 ? held[heldCount - 1] : -1;
+		current = next();
 		return current;
 	}
 

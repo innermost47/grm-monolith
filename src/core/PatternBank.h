@@ -7,7 +7,8 @@
 
 namespace instrument
 {
-	// The patterns as the interface handles them: where each lies (bank, slot, name), and copying one onto another.
+	// The patterns as the interface handles them: where each lies (bank, slot, name), and copying one onto another
+	// (its steps and its sound).
 	// Interface thread: every step is written atomically, the audio thread may play a pattern while it changes.
 	class PatternBank
 	{

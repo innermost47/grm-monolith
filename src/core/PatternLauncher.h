@@ -17,6 +17,8 @@ namespace instrument
 		// At a bar line the last pressed key still held becomes the playing pattern (-1: none); returns it.
 		int atBarLine();
 		int playing() const { return current; }
+		// The pattern the next bar line would start: the last pressed key still held (-1: none).
+		int next() const { return heldCount > 0 ? held[heldCount - 1] : -1; }
 
 	private:
 		int held[SEQ_PATTERNS] = {}; // the held keys' patterns, in the order they were pressed

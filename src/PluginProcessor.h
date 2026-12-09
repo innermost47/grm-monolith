@@ -8,13 +8,17 @@
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
 #include "core/MidiLearnManager.h"
+#include "core/PatternSoundSwitch.h"
+#include "core/PatternSoundSync.h"
 #include "core/PresetManager.h"
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
+#include "models/PatternModel.hpp"
 #include "models/SequencerData.h"
 
-class GrmMonolithAudioProcessor : public juce::AudioProcessor
+// The timer keeps the parameters on the active pattern's sound (PatternSoundSync): it runs editor or not.
+class GrmMonolithAudioProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
 	GrmMonolithAudioProcessor();
@@ -41,7 +45,7 @@ public:
 	double getTailLengthSeconds() const override { return instrument::HOST_TAIL_SECONDS; }
 
 	int getNumPrograms() override { return presets.programCount(); }
-	int getCurrentProgram() override { return presets.currentProgram(); }
+	int getCurrentProgram() override { return juce::jmax(0, presets.currentProgram()); }
 	void setCurrentProgram(int index) override { presets.loadProgram(index); }
 	const juce::String getProgramName(int index) override { return presets.programName(index); }
 	void changeProgramName(int, const juce::String&) override {}
@@ -59,6 +63,9 @@ public:
 private:
 	static BusesProperties makeBuses();
 	instrument::OutputBuses outputBuses(juce::AudioBuffer<float>& buffer);
+	bool keysPlayPatterns() const;
+	void timerCallback() override;
+	void writeSound(const std::vector<float>& values);
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
 	instrument::TripleBuffer<instrument::Model> modelExchange;
@@ -69,6 +76,9 @@ private:
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
+	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;
+	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};
+	std::unique_ptr<instrument::PatternSoundSync> soundSync;
 	instrument::InternalClock internalClock;
 
 	instrument::TransportState readTransport(int numSamples);

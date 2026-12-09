@@ -28,6 +28,8 @@ public:
 
 	// A newer release of the plugin, told in a dialog over the window (UpdateChecker finds it, once per host).
 	void showUpdate(const instrument::Release& release);
+	// Shows a dialog over the window, in place of the one shown (freed at the next frame, never from its button).
+	void presentDialog(std::unique_ptr<Modal> shown);
 
 private:
 	GrmMonolithAudioProcessor& processor;

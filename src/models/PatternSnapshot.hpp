@@ -2,14 +2,17 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include <optional>
 #include "core/CoreConstants.hpp"
+#include "models/PatternSound.hpp"
 #include "models/StepValues.hpp"
 
 namespace instrument
 {
-	// A pattern's steps copied out of the shared state: what the clipboard holds.
+	// A pattern copied out of the shared state, its steps and its sound: what the clipboard holds.
 	struct PatternSnapshot
 	{
 		std::array<std::array<StepValues, SEQ_STEPS>, SEQ_TRACKS> tracks;
+		std::optional<PatternSound> sound;
 	};
 }

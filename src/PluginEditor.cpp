@@ -9,7 +9,8 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	  processor(p),
 	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS())),
 	  patternSelector(p.getSequencerData(), p.getAPVTS()),
-	  presetBar(p.getPresetManager()),
+	  presetBar(p.getPresetManager(), [this](std::unique_ptr<Modal> shown)
+				{ presentDialog(std::move(shown)); }),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
 	updateMidiLabels();
@@ -322,6 +323,11 @@ void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 		if (again.getToggleState())
 			updates->skip(version.toStdString());
 	};
+	presentDialog(std::move(shown));
+}
+
+void GrmMonolithPluginEditor::presentDialog(std::unique_ptr<Modal> shown)
+{
 	if (dialog != nullptr)
 	{
 		dialog->dismiss();

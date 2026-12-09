@@ -20,6 +20,8 @@ public:
 	// Rows under the message, from the top (the dialog owns them).
 	juce::HyperlinkButton &addLink(const juce::String &text, const juce::URL &url);
 	juce::ToggleButton &addCheckbox(const juce::String &text);
+	// A text to type, focused when the dialog shows: Return clicks the first button, Escape closes the dialog.
+	juce::TextEditor &addTextField(const juce::String &text);
 	// A button of the bottom row, from left to right: onClick runs, then the dialog closes.
 	juce::TextButton &addButton(const juce::String &text, std::function<void()> onClick = nullptr);
 
@@ -51,6 +53,7 @@ private:
 	juce::Label title, message;
 	std::vector<std::unique_ptr<juce::Component>> rows;
 	std::vector<std::unique_ptr<juce::TextButton>> buttons;
+	juce::TextEditor *field = nullptr;
 	bool dismissed = false;
 	ui::Palette palette;
 	ui::Typography typography;

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "models/SequencerData.h"
 #include <random>
+#include "core/CoreConstants.hpp"
+#include "core/ParameterRegistry.h"
 
 namespace instrument
 {
@@ -65,6 +67,7 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			for (auto &s : steps(pattern, t))
 				resetStep(s, t);
+		sounds.clear(pattern);
 	}
 
 	bool SequencerData::isEdited(int pattern) const
@@ -79,7 +82,8 @@ namespace instrument
 	}
 
 	// <SEQUENCER bpm edited> <TRACK index mute solo/>... <PATTERN index> <TRACK index> <STEP .../>... </TRACK>...
-	// </PATTERN>... </SEQUENCER>. Only the edited patterns are written; the others are untouched.
+	// [<SOUND preset> <PARAM id value/>... </SOUND>] </PATTERN>... </SEQUENCER>. Only the patterns edited or
+	// holding a sound are written; the others are untouched.
 	std::unique_ptr<juce::XmlElement> SequencerData::toXml() const
 	{
 		auto seqXml = std::make_unique<juce::XmlElement>("SEQUENCER");
@@ -95,7 +99,7 @@ namespace instrument
 		}
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
 		{
-			if (isEdited(p))
+			if (isEdited(p) || sounds.has(p))
 				writePatternXml(*seqXml, p);
 		}
 		return seqXml;
@@ -120,6 +124,37 @@ namespace instrument
 				stepXml->setAttribute("note", step.note.load());
 			}
 		}
+		if (const auto sound = sounds.get(pattern))
+			writeSoundXml(*patternXml, *sound);
+	}
+
+	void SequencerData::writeSoundXml(juce::XmlElement &parent, const PatternSound &sound)
+	{
+		const auto &defs = ParameterRegistry::definitions();
+		auto *soundXml = parent.createNewChildElement("SOUND");
+		soundXml->setAttribute("preset", sound.preset);
+		for (size_t i = 0; i < defs.size(); ++i)
+		{
+			auto *param = soundXml->createNewChildElement(APVTS_PARAM_TAG);
+			param->setAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
+			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(sound.values[i]));
+		}
+	}
+
+	// Every parameter missing from a saved sound (one added since) takes its default.
+	PatternSound SequencerData::readSoundXml(const juce::XmlElement &soundXml)
+	{
+		const auto &defs = ParameterRegistry::definitions();
+		PatternSound sound;
+		sound.preset = soundXml.getStringAttribute("preset");
+		sound.values.resize(defs.size());
+		for (size_t i = 0; i < defs.size(); ++i)
+		{
+			const auto *param = soundXml.getChildByAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
+			sound.values[i] = param != nullptr ? static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE, defs[i].defaultValue))
+											   : defs[i].defaultValue;
+		}
+		return sound;
 	}
 
 	void SequencerData::fromXml(const juce::XmlElement &seqXml)
@@ -142,8 +177,11 @@ namespace instrument
 		for (auto *patternXml : seqXml.getChildWithTagNameIterator("PATTERN"))
 		{
 			const int p = patternXml->getIntAttribute("index", -1);
-			if (isPattern(p))
-				readTracksXml(*patternXml, p);
+			if (!isPattern(p))
+				continue;
+			readTracksXml(*patternXml, p);
+			if (const auto *soundXml = patternXml->getChildByName("SOUND"))
+				sounds.set(p, readSoundXml(*soundXml));
 		}
 	}
 

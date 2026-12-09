@@ -6,6 +6,7 @@
 #include <memory>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
+#include "core/PatternSounds.h"
 #include "models/PatternState.hpp"
 #include "models/TrackState.hpp"
 
@@ -22,6 +23,15 @@ namespace instrument
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<int> editedPattern{0};	// the pattern the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingPattern{-1}; // the pattern the audio thread plays (-1: none), for the interface
+
+		// Each pattern's own sound (PatternSounds): the sound of the active pattern (the edited one in the notes'
+		// MIDI mode, the playing one in the patterns' mode) is the parameters' (PatternSoundSync).
+		PatternSounds sounds;
+		std::atomic<int> soundPattern{-1};	// patterns' mode: the pattern whose sound the audio plays (-1: none yet)
+		std::atomic<int> requestedSound{-1}; // patterns' mode: the pattern a held key asks for, solved ahead
+		// Raised each time a pattern's sound is written into the parameters: models solved from the parameters
+		// before that are stale (PatternSoundSwitch).
+		std::atomic<std::uint32_t> soundGeneration{0};
 		std::atomic<bool> isPlaying{false};
 		std::atomic<float> bpm{120.0f};
 		std::atomic<int> currentStep{-1};
@@ -51,7 +61,7 @@ namespace instrument
 		void randomizeAll();
 		void clearAll();
 
-		// A whole pattern back to its untouched state: no step on, every note at its track's default.
+		// A whole pattern back to its untouched state: no step on, every note at its track's default, no sound.
 		void resetPattern(int pattern);
 		// Whether a pattern differs from its untouched state (what the interface marks and a session saves).
 		bool isEdited(int pattern) const;
@@ -61,5 +71,7 @@ namespace instrument
 		static bool isUntouched(const StepState &step, int trackIdx);
 		void writePatternXml(juce::XmlElement &parent, int pattern) const;
 		void readTracksXml(const juce::XmlElement &parent, int pattern);
+		static void writeSoundXml(juce::XmlElement &parent, const PatternSound &sound);
+		static PatternSound readSoundXml(const juce::XmlElement &soundXml);
 	};
 }

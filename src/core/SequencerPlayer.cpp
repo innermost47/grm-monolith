@@ -8,6 +8,8 @@ namespace instrument
 	{
 		scheduler.reset();
 		launcher.reset();
+		if (sounds != nullptr)
+			sounds->reset();
 	}
 
 	int SequencerPlayer::schedule(const TransportState &transport, double sampleRate, int numSamples)
@@ -24,6 +26,8 @@ namespace instrument
 			launcher.press(pattern);
 		else if (launcher.release(pattern))
 			releaseAll(engine);
+		if (sounds != nullptr)
+			sounds->request(launcher.next()); // solved before the bar line where it may start
 	}
 
 	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step, bool patternsMode)
@@ -31,6 +35,8 @@ namespace instrument
 		data.currentStep.store(step);
 		const int pattern = !patternsMode ? data.editedPattern.load() : step == 0 ? launcher.atBarLine() : launcher.playing();
 		data.playingPattern.store(pattern);
+		if (patternsMode && step == 0 && sounds != nullptr)
+			sounds->startPattern(pattern, engine); // its own sound, before its first note
 		if (pattern < 0)
 		{
 			releaseAll(engine);

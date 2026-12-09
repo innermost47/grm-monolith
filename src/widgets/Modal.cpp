@@ -38,6 +38,26 @@ juce::ToggleButton &Modal::addCheckbox(const juce::String &text)
 	return addRow(std::make_unique<juce::ToggleButton>(text));
 }
 
+juce::TextEditor &Modal::addTextField(const juce::String &text)
+{
+	auto &editor = addRow(std::make_unique<juce::TextEditor>());
+	editor.setFont(juce::FontOptions(typography.regular));
+	editor.setColour(juce::TextEditor::backgroundColourId, juce::Colour(palette.charcoal));
+	editor.setColour(juce::TextEditor::textColourId, juce::Colour(palette.warmWhite));
+	editor.setColour(juce::TextEditor::outlineColourId, juce::Colour(palette.darkGrey));
+	editor.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colour(palette.terracotta));
+	editor.setText(text, false);
+	editor.onReturnKey = [this]
+	{
+		if (!buttons.empty())
+			buttons.front()->triggerClick();
+	};
+	editor.onEscapeKey = [this]
+	{ dismiss(); };
+	field = &editor;
+	return editor;
+}
+
 juce::TextButton &Modal::addButton(const juce::String &text, std::function<void()> onClick)
 {
 	auto button = std::make_unique<juce::TextButton>(text);
@@ -59,7 +79,13 @@ void Modal::show(juce::Component &parent)
 	parent.addAndMakeVisible(this);
 	setBounds(parent.getLocalBounds());
 	toFront(true);
-	grabKeyboardFocus();
+	if (field != nullptr)
+	{
+		field->grabKeyboardFocus();
+		field->selectAll();
+	}
+	else
+		grabKeyboardFocus();
 }
 
 void Modal::dismiss()

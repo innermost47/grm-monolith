@@ -10,9 +10,9 @@
 #include "IconChoiceSelector.h"
 
 // The pattern bank in the sequencer's header: the MIDI mode (keys play notes or patterns), the banks A to D and
-// the shown bank's 16 patterns. The edited pattern is lit, the patterns in use are marked, the one the audio plays
-// is outlined (its bank too, when another is shown). A click edits a pattern; a right click copies, pastes, clones
-// or clears it. Refreshed by VBlankAttachment.
+// the shown bank's 16 patterns. The edited pattern is lit in gold, the patterns in use are marked, the one the
+// audio plays is lit in light gold with a gold border (its bank outlined in gold, when another is shown). A click
+// edits a pattern; a right click copies, pastes, clones or clears it. Refreshed by VBlankAttachment.
 class PatternSelector : public juce::Component, public juce::SettableTooltipClient
 {
 public:

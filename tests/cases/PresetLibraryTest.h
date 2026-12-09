@@ -6,7 +6,7 @@
 namespace grmtest
 {
 	// User presets (the only presets): saved and read back unchanged, listed sorted, names made legal for the file
-	// system, an empty name or a missing preset refused. A preset is a sound: the MIDI mode, an automatable session
+	// system, an empty name or a missing preset refused; renamed (never onto another preset), replaced, deleted. A preset is a sound: the MIDI mode, an automatable session
 	// parameter, is neither saved in it nor changed by loading it.
 	class PresetLibraryTest final : public TestCase
 	{
