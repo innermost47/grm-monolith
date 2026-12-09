@@ -254,11 +254,14 @@ namespace instrument
 
 	// ---- Shake (stochastic particle collisions) ----------------------------------------------------
 	// PhISEM (Cook, "Physically Informed Sonic Modeling (PhISM)", Computer Music Journal 21(3), 1997): the
-	// shaker's energy decays (about 45 ms for a maraca), each grain collides at about 21.5 Hz at full energy.
+	// shaker's energy decays (about 45 ms for a maraca) and sets how hard the grains hit, while each grain keeps
+	// colliding at about 21.5 Hz until the grains stop: Cook's simulated maraca kept a roughly constant chance of
+	// an audible hit (STK Shakers: a 1/1024 chance per grain and per sample at 22.05 kHz, the hit's level is the
+	// shake energy). Grain counts span STK's maraca (25), sekere (64) and cabasa (512).
 	constexpr double SHAKE_ENERGY_DECAY_SECONDS = 0.045;
 	constexpr double SHAKE_COLLISIONS_PER_GRAIN_HZ = 21.5;
 	constexpr int SHAKE_GRAINS_MIN = 4;
-	constexpr int SHAKE_GRAINS_MAX = 64;
+	constexpr int SHAKE_GRAINS_MAX = 512;
 	constexpr double SHAKE_RESHAKE_HZ = 6.0;
 	// A small grain's Hertzian contact lasts some tens of microseconds to a tenth of a millisecond (contact time
 	// grows with size and softness, Johnson, Contact Mechanics, 1985).
