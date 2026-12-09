@@ -52,6 +52,17 @@ public:
 
 	~StepSequencerComponent() override = default;
 
+	// Starts or stops the internal clock (the play button, the space bar); false inside a DAW, whose transport
+	// is the master.
+	bool togglePlay()
+	{
+		if (followsHost)
+			return false;
+		seqData.isPlaying.store(!seqData.isPlaying.load());
+		repaint();
+		return true;
+	}
+
 	// Places `component` in the header, between the tempo and the dice / eraser buttons (the pattern bank).
 	void setHeaderCentre(juce::Component &component)
 	{
@@ -524,10 +535,7 @@ private:
 				return;
 
 			if (h.transport.contains(e.position))
-			{
-				seqData.isPlaying.store(!seqData.isPlaying.load());
-				repaint();
-			}
+				togglePlay();
 			else if (h.minus.contains(e.position) || h.plus.contains(e.position))
 			{
 				holdingAction = h.minus.contains(e.position) ? -1 : 1;

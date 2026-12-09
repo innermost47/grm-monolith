@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/ModuleControls.h"
+#include <algorithm>
+#include <map>
+#include <set>
+#include "core/ParameterRegistry.h"
+#include "core/topologies/TopologyRegistry.h"
+#include "models/ExciterType.hpp"
+#include "models/LfoTarget.hpp"
+#include "models/ModuleGeom.hpp"
+
+namespace instrument
+{
+	namespace
+	{
+		struct Naming
+		{
+			const char *label;
+			const char *meaning;
+		};
+
+		// What the force and hardness knobs set for each exciter (see the exciters' noteOn / update).
+		constexpr Naming FORCE[EXCITER_TYPE_COUNT] = {{"Force", "force"},	{"Force", "force"},	  {"Pressure", "pressure"},
+													  {"Breath", "breath"}, {"Breath", "breath"}, {"Breath", "breath"},
+													  {"Shake", "shake"}};
+		constexpr Naming HARDNESS[EXCITER_TYPE_COUNT] = {{"Hardness", "hardness"},	   {"Hardness", "hardness"},
+														 {"Bow Speed", "bow-speed"},   {"Overblow", "overblow"},
+														 {"Embouchure", "embouchure"}, {"Pressed", "pressed"},
+														 {"Grains", "grains"}};
+		// Where the exciter drives the body.
+		constexpr Naming DRIVE_POINT[EXCITER_TYPE_COUNT] = {{"Strike Point", "position"},  {"Pluck Point", "pluck-point"},
+															{"Bow Point", "bow-point"},	   {"Drive Point", "drive-point"},
+															{"Drive Point", "drive-point"}, {"Drive Point", "drive-point"},
+															{"Hit Point", "hit-point"}};
+		// What the shape knob changes on each body.
+		constexpr Naming SHAPE[GEOM_COUNT] = {{"Shape", "shape"},	  {"Shape", "shape"},		  {"Undercut", "undercut"},
+											  {"Dense / Kettle", "kettle"}, {"Flat / Bell", "bell"}, {"Aspect", "aspect"},
+											  {"Shape", "shape"},	  {"Shape", "shape"},		  {"Taper", "taper"},
+											  {"Vowel a-e-i-o-u", "vowel"}};
+
+		// The icon of each knob that is an LFO target, when its meaning does not change.
+		const std::map<std::string, std::string> &meanings()
+		{
+			static const std::map<std::string, std::string> m = {{"pos", "position"}};
+			return m;
+		}
+
+		std::string registryName(const std::string &suffix)
+		{
+			const std::string id = ParameterRegistry::modulePrefix(0) + suffix;
+			for (const auto &d : ParameterRegistry::definitions())
+				if (d.id == id)
+					return d.name;
+			return suffix;
+		}
+
+		ControlView named(const Naming &n, bool heard) { return {n.label, n.meaning, heard}; }
+	}
+
+	ControlView ModuleControls::view(const std::string &suffix, int geom, int exciter, bool keytrack)
+	{
+		const auto known = meanings().find(suffix);
+		ControlView v{registryName(suffix), known != meanings().end() ? known->second : suffix, true};
+		const Topology *topology = TopologyRegistry::forGeometry(geom);
+		if (topology == nullptr)
+		{
+			v.heard = suffix == "geom";
+			return v;
+		}
+
+		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
+		const bool air = isAirColumn(geom);
+		const bool vocal = geom == GEOM_VOCAL_TRACT;
+		// On a keytracked solid, the network keeps the note by trading one dimension for another: the modes keep
+		// their ratios, and only a bow (which feels the body's mobility) hears the trade.
+		const bool tradedAway = keytrack && topology->followsNote() && !air && geom != GEOM_STRING && e != ExciterBow;
+
+		if (suffix == "force")
+			return named(FORCE[e], true);
+		if (suffix == "hardness")
+			return named(HARDNESS[e], true);
+		if (suffix == "pos")
+			return named(DRIVE_POINT[e], !vocal); // the tract is driven at the glottis and heard at the lips
+		if (suffix == "shape")
+			return named(SHAPE[std::clamp(geom, 0, GEOM_COUNT - 1)], geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE);
+		if (suffix == "thickness")
+		{
+			if (geom == GEOM_STRING)
+				return {"Diameter", "diameter", true};
+			if (air)
+				return {"Bore Radius", "bore-radius", true};
+			v.heard = !vocal && !tradedAway;
+		}
+		else if (suffix == "tension")
+		{
+			v.label = geom == GEOM_MEMBRANE ? "Tension N/m" : "Tension N";
+			v.heard = geom == GEOM_STRING || (geom == GEOM_MEMBRANE && !tradedAway);
+		}
+		else if (suffix == "size" && vocal)
+			return {"Tract Length", "tract-length", true};
+		// A keytracked size still counts: the network scales every note from it (the instrument's scale).
+		else if (suffix == "pitch") // a vocal tract keeps its formants: only an exciter that plays the note follows
+			v.heard = topology->followsNote() || readsNoteFrequency(e);
+		else if (suffix == "keytrack")
+			v.heard = topology->followsNote();
+		else if (suffix == "material")
+			v.heard = !air && !vocal;
+		else if (suffix == "pickup")
+			v.heard = !vocal;
+		else if (suffix == "tilt") // a column's wall losses outweigh the loss the tilt shapes
+			v.heard = !air && !vocal;
+		else if (suffix == "detune")
+			v.heard = topology->hasDoublets();
+		else if (suffix == "release") // a column's wall losses end a struck sound before the damper acts
+			v.heard = !((air || vocal) && isImpulsive(e));
+		else
+		{
+			const auto &snare = ParameterRegistry::snareUnitSuffixes();
+			if (std::find(snare.begin(), snare.end(), suffix) != snare.end())
+				v.heard = drivesSnareUnit(geom);
+		}
+		return v;
+	}
+
+	const std::vector<std::string> &ModuleControls::targetMeanings()
+	{
+		static const std::vector<std::string> all = []
+		{
+			std::set<std::string> found;
+			for (int geom = GEOM_OFF; geom < GEOM_COUNT; ++geom)
+				for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
+					for (bool keytrack : {false, true})
+						for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
+							found.insert(view(ParameterRegistry::lfoTargetSuffix(t), geom, exciter, keytrack).meaning);
+			return std::vector<std::string>(found.begin(), found.end());
+		}();
+		return all;
+	}
+}

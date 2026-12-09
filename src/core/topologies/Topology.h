@@ -31,6 +31,10 @@ namespace instrument
 		// False for bodies whose pitch comes from the exciter (a vocal tract only shapes formants).
 		virtual bool followsNote() const { return true; }
 
+		// False for bodies without degenerate mode pairs to beat (a column of air carries plane waves along one
+		// axis): the Beating knob, which splits every mode into a doublet, means nothing for them.
+		virtual bool hasDoublets() const { return true; }
+
 		// How the body's instrument family changes it from note to note (see CoreConstants, family scaling).
 		// By default only the size follows the note: the family's practice has not been measured.
 		virtual ScalingLaw scaling() const { return {}; }

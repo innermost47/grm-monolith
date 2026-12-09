@@ -57,6 +57,15 @@ namespace ui
 		return sets;
 	}
 
+	inline constexpr const char *TARGET_ICON_PREFIX = "target-";
+	inline constexpr const char *ICON_EXTENSION = ".svg";
+
+	// The icon of what a knob acts on (ControlView::meaning): "pressure" is target-pressure.svg.
+	inline std::string targetIcon(const std::string &meaning)
+	{
+		return TARGET_ICON_PREFIX + meaning + ICON_EXTENSION;
+	}
+
 	// The icon set of a parameter id ("m2_exciter"), or nullptr when the parameter has none.
 	inline const ChoiceIconSet *findChoiceIconSet(const std::string &paramId)
 	{

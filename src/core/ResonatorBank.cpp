@@ -39,7 +39,7 @@ namespace instrument
 	{
 		auto byFrequency = [](const RawMode &x, const RawMode &y)
 		{ return x.f < y.f; };
-		if (params.detune <= 0.0)
+		if (params.detune <= 0.0 || !topology.hasDoublets())
 		{
 			const double mass = topology.computeModes(params, f0, sorted);
 			std::stable_sort(sorted.begin(), sorted.end(), byFrequency);

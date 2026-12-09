@@ -109,6 +109,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OutputStage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PanLaw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ParameterRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleControls.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomGeometry.cpp
@@ -183,6 +184,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/IconChoiceSelector.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/PatternSelector.cpp
+    src/widgets/ModuleControlWatcher.cpp
     src/widgets/MixerPanel.cpp
     src/widgets/MixerKnob.cpp
     src/widgets/Modal.cpp

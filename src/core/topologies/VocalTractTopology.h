@@ -13,6 +13,7 @@ namespace instrument
 		double fundamental(const BodyModuleParams &params) const override;
 		double impedance(const BodyModuleParams &params) const override;
 		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
+		bool hasDoublets() const override { return false; }
 		bool followsNote() const override { return false; }
 
 		static constexpr int FORMANT_COUNT = 5;

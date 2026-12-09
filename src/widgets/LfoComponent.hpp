@@ -5,16 +5,21 @@
 #include <functional>
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
+#include "../core/ParameterRegistry.h"
+#include "../models/ChoiceIconSet.hpp"
+#include "../models/LfoTarget.hpp"
 #include "IconChoiceSelector.h"
+#include "ModuleControlWatcher.h"
 
 // A module's LFO card: wave and target as rows of icons (their labels name the selection), rate and depth knobs.
-class LfoComponent : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
+class LfoComponent : public juce::Component
 {
 public:
 	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
 		: cardTitle(title), modPrefix(prefix), cardColour(accentColour),
 		  waveSelector(apvts, prefix + "lfo_wave", accentColour), targetSelector(apvts, prefix + "lfo_target", accentColour),
-		  apvtsRef(apvts), onRightClick(rightClickCb)
+		  onRightClick(rightClickCb), watcher(apvts, prefix, [this]
+											  { updateEnabledState(); })
 	{
 		setupChoice(waveSelector, waveLabel, "Wave");
 		setupChoice(targetSelector, targetLabel, "Target");
@@ -45,33 +50,14 @@ public:
 		depthLabel.addMouseListener(this, true);
 		addAndMakeVisible(depthLabel);
 
-		if (apvts.getParameter(prefix + "geom") != nullptr)
-		{
-			apvts.addParameterListener(prefix + "geom", this);
-		}
 		updateEnabledState();
 	}
 
-	~LfoComponent() override
-	{
-		if (apvtsRef.getParameter(modPrefix + "geom") != nullptr)
-		{
-			apvtsRef.removeParameterListener(modPrefix + "geom", this);
-		}
-	}
-
-	void parameterChanged(const juce::String &, float) override
-	{
-		juce::Component::SafePointer<LfoComponent> safe(this);
-		juce::MessageManager::callAsync([safe]()
-										{ if (safe != nullptr) safe->updateEnabledState(); });
-	}
-
+	// The card follows its module: greyed with no body, each target named, drawn and dimmed as the knob it moves.
 	void updateEnabledState()
 	{
-		auto *param = apvtsRef.getRawParameterValue(modPrefix + "geom");
-		int geom = param ? static_cast<int>(std::lround(param->load())) : 1;
-		bool enabled = (geom != 0);
+		const bool enabled = !watcher.bodyOff();
+		refreshTargets();
 
 		waveSelector.setEnabled(enabled);
 		targetSelector.setEnabled(enabled);
@@ -165,6 +151,17 @@ private:
 	static constexpr int CHOICE_HEIGHT = 20;
 	static constexpr int ROW_GAP = 3;
 
+	void refreshTargets()
+	{
+		auto targets = targetSelector.getChoices();
+		for (int t = instrument::LfoNone + 1; t < static_cast<int>(targets.size()); ++t)
+		{
+			const auto view = watcher.view(instrument::ParameterRegistry::lfoTargetSuffix(t));
+			targets[static_cast<size_t>(t)] = {juce::String(view.label), ui::targetIcon(view.meaning), view.heard};
+		}
+		targetSelector.setChoices(std::move(targets));
+	}
+
 	void setupChoice(IconChoiceSelector &selector, juce::Label &label, const juce::String &name)
 	{
 		const auto refresh = [&selector, &label, name]
@@ -186,6 +183,6 @@ private:
 	juce::Slider rateSlider, depthSlider;
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, depthAttach;
-	juce::AudioProcessorValueTreeState &apvtsRef;
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
+	ModuleControlWatcher watcher;
 };

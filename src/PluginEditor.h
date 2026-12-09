@@ -25,6 +25,9 @@ public:
 
 	void paint(juce::Graphics& g) override;
 	void resized() override;
+	// The Standalone's space bar plays and stops, as in a DAW (the editor takes the keyboard there only).
+	bool keyPressed(const juce::KeyPress& key) override;
+	void parentHierarchyChanged() override;
 
 	// A newer release of the plugin, told in a dialog over the window (UpdateChecker finds it, once per host).
 	void showUpdate(const instrument::Release& release);

@@ -24,15 +24,10 @@ namespace instrument
 		const char *const ROOM_SURFACE_NAMES[ROOM_SURFACE_COUNT] = {"Walls", "Floor", "Ceiling"};
 		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos"};
 
-		struct LfoTargetEntry
-		{
-			const char *name;
-			const char *suffix;
-		};
-		constexpr LfoTargetEntry LFO_TARGETS[LFO_TARGET_COUNT] = {
-			{"None", ""}, {"Pitch", "pitch"}, {"Tension", "tension"}, {"Size", "size"}, {"Thickness", "thickness"},
-			{"Shape", "shape"}, {"Position", "pos"}, {"Pickup", "pickup"}, {"Loss", "loss"}, {"Tilt", "tilt"},
-			{"Pan", "pan"}, {"Force", "force"}, {"Hardness", "hardness"}};
+		// The knob each LFO target moves; a target is named as its knob.
+		constexpr const char *LFO_TARGET_SUFFIXES[LFO_TARGET_COUNT] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
+																	   "pickup", "loss", "tilt", "pan", "force", "hardness"};
+		constexpr const char *LFO_TARGET_NONE = "None";
 
 		struct ModuleDefaults
 		{
@@ -50,10 +45,6 @@ namespace instrument
 		{
 			const std::string prefix = ParameterRegistry::modulePrefix(moduleIndex);
 			const auto &d = MODULE_DEFAULTS[moduleIndex];
-
-			std::vector<std::string> lfoTargetNames;
-			for (const auto &t : LFO_TARGETS)
-				lfoTargetNames.emplace_back(t.name);
 
 			// Body
 			p.push_back(ParamDef::Choice(prefix + "geom", "Body", GEOMETRY_NAMES, d.geom));
@@ -94,7 +85,14 @@ namespace instrument
 			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), toFloat(PARAM_PAN_DEFAULT), "L/R"));
 			p.push_back(ParamDef::LogFloat(prefix + "distance", "Distance", toFloat(ROOM_SOURCE_DISTANCE_MIN), toFloat(ROOM_SOURCE_DISTANCE_MAX), toFloat(ROOM_SOURCE_DISTANCE_DEFAULT), "m"));
 
-			// LFO
+			// LFO: its targets carry the names of the knobs they move.
+			std::vector<std::string> lfoTargetNames = {LFO_TARGET_NONE};
+			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
+			{
+				const std::string id = prefix + LFO_TARGET_SUFFIXES[t];
+				const auto knob = std::find_if(p.begin(), p.end(), [&id](const ParamDef &d) { return d.id == id; });
+				lfoTargetNames.push_back(knob != p.end() ? knob->name : LFO_TARGET_SUFFIXES[t]);
+			}
 			p.push_back(ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", LFO_WAVE_NAMES, 0));
 			p.push_back(ParamDef::Choice(prefix + "lfo_target", "LFO Target", lfoTargetNames, LfoNone));
 			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", "LFO Rate", 0.05f, 20.0f, 2.0f, "Hz"));
@@ -109,7 +107,7 @@ namespace instrument
 
 	std::string ParameterRegistry::lfoTargetSuffix(int target)
 	{
-		return (target > LfoNone && target < LFO_TARGET_COUNT) ? LFO_TARGETS[target].suffix : "";
+		return (target > LfoNone && target < LFO_TARGET_COUNT) ? LFO_TARGET_SUFFIXES[target] : "";
 	}
 
 	const std::vector<std::string> &ParameterRegistry::snareUnitSuffixes()

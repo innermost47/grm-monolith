@@ -20,6 +20,12 @@ namespace instrument
 		GEOM_COUNT
 	};
 
+	// A column of air (its bore, not a solid, vibrates).
+	constexpr bool isAirColumn(int geom)
+	{
+		return geom == GEOM_OPEN_TUBE || geom == GEOM_CLOSED_TUBE || geom == GEOM_CONE;
+	}
+
 	// A snare unit (snare-side head and wires) can be driven by a drum head.
 	constexpr bool drivesSnareUnit(int geom)
 	{

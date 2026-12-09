@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <JuceHeader.h>
+#include <functional>
+#include <string>
+#include "../models/ControlView.hpp"
+
+// Watches what decides a module's knobs (its body, exciter and keytrack) and tells, on the message thread, when
+// they change; then says what any knob of the module means (ModuleControls).
+class ModuleControlWatcher : private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+{
+public:
+	ModuleControlWatcher(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, std::function<void()> onChange);
+	~ModuleControlWatcher() override;
+
+	// False for a panel prefix that names no module (the room, the bridges).
+	bool isModule() const { return module; }
+	bool bodyOff() const;
+	instrument::ControlView view(const std::string &suffix) const;
+
+private:
+	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
+	void handleAsyncUpdate() override;
+	int read(const char *suffix) const;
+
+	juce::AudioProcessorValueTreeState &apvts;
+	juce::String prefix;
+	std::function<void()> onChange;
+	bool module = false;
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModuleControlWatcher)
+};

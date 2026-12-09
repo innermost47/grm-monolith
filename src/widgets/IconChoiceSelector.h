@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "../models/IconChoice.hpp"
 #include "../models/ui.hpp"
 
 // A choice parameter as a row of SVG icons, one per choice: a click selects, the selected icon is lit in the
@@ -15,10 +16,14 @@ public:
 	IconChoiceSelector(juce::AudioProcessorValueTreeState &apvts, const juce::String &paramId, juce::Colour accentColour);
 
 	int getSelectedIndex() const { return selected; }
-	int getNumChoices() const { return names.size(); }
+	int getNumChoices() const { return static_cast<int>(choices.size()); }
+	const std::vector<ui::IconChoice> &getChoices() const { return choices; }
 	juce::String getSelectedName() const;
 	// A label naming the parameter and its selected choice, joined by a middle dot ("Body - Membrane").
 	juce::String caption(const juce::String &parameterName) const;
+
+	// Renames, redraws or dims the choices when what they stand for changes (an LFO target follows its knob).
+	void setChoices(std::vector<ui::IconChoice> updated);
 
 	// Called on the message thread whenever the selection changes (by a click, the host or a preset).
 	std::function<void()> onChange;
@@ -35,8 +40,7 @@ private:
 	void setHovered(int index);
 	void showSelection(float value);
 
-	juce::StringArray names;
-	std::vector<std::string> files;
+	std::vector<ui::IconChoice> choices;
 	juce::Colour accent;
 	ui::Palette palette;
 	int selected = 0;

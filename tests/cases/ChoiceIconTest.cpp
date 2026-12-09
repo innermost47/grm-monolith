@@ -1,31 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/ChoiceIconTest.h"
-#include <juce_core/juce_core.h>
 #include <cstdio>
 #include <set>
 #include <string>
 #include "core/ParameterRegistry.h"
 #include "models/ChoiceIconSet.hpp"
+#include "support/IconFiles.h"
 
 namespace grmtest
 {
-	namespace
-	{
-		bool isDrawableSvg(const juce::File &file)
-		{
-			const auto svg = juce::XmlDocument::parse(file);
-			if (svg == nullptr || !svg->hasTagName("svg") || svg->getStringAttribute("viewBox") != "0 0 256 256")
-				return false;
-			const auto *path = svg->getChildByName("path");
-			return path != nullptr && path->getStringAttribute("d").isNotEmpty();
-		}
-	}
-
 	bool ChoiceIconTest::run()
 	{
 		bool ok = true;
-		const juce::File iconDir(GRM_ICONS_DIR);
 		std::set<std::string> covered;
 
 		for (const auto &def : instrument::ParameterRegistry::definitions())
@@ -56,7 +43,7 @@ namespace grmtest
 			}
 			for (const auto *file : set.files)
 			{
-				if (!isDrawableSvg(iconDir.getChildFile(file)))
+				if (!IconFiles::isDrawable(file))
 				{
 					std::printf("    %s: missing or not a drawable 256-unit SVG\n", file);
 					ok = false;

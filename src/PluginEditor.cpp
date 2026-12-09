@@ -29,6 +29,19 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	setSize(1380, 810);
 	setResizable(true, true);
 	setResizeLimits(1200, 810, 2560, 1440);
+	setWantsKeyboardFocus(!p.isHostDriven()); // inside a DAW the space bar stays the host's
+}
+
+bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
+{
+	return key == juce::KeyPress::spaceKey && sequencerComponent.togglePlay();
+}
+
+void GrmMonolithPluginEditor::parentHierarchyChanged()
+{
+	AudioProcessorEditor::parentHierarchyChanged();
+	if (getWantsKeyboardFocus() && isShowing() && !hasKeyboardFocus(true))
+		grabKeyboardFocus();
 }
 
 StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess(juce::AudioProcessorValueTreeState &apvts)

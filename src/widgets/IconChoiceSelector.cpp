@@ -16,10 +16,11 @@ IconChoiceSelector::IconChoiceSelector(juce::AudioProcessorValueTreeState &apvts
 {
 	auto *parameter = apvts.getParameter(paramId);
 	jassert(parameter != nullptr);
-	names = parameter->getAllValueStrings();
-	if (const auto *set = ui::findChoiceIconSet(paramId.toStdString()))
-		files.assign(set->files.begin(), set->files.end());
-	jassert(static_cast<int>(files.size()) == names.size());
+	const auto names = parameter->getAllValueStrings();
+	const auto *set = ui::findChoiceIconSet(paramId.toStdString());
+	jassert(set != nullptr && static_cast<int>(set->files.size()) == names.size());
+	for (int i = 0; i < names.size(); ++i)
+		choices.push_back({names[i], set != nullptr && i < static_cast<int>(set->files.size()) ? set->files[static_cast<size_t>(i)] : std::string()});
 
 	attachment = std::make_unique<juce::ParameterAttachment>(*parameter, [this](float value)
 															 { showSelection(value); });
@@ -28,7 +29,19 @@ IconChoiceSelector::IconChoiceSelector(juce::AudioProcessorValueTreeState &apvts
 
 juce::String IconChoiceSelector::getSelectedName() const
 {
-	return juce::isPositiveAndBelow(selected, names.size()) ? names[selected] : juce::String();
+	return juce::isPositiveAndBelow(selected, getNumChoices()) ? choices[static_cast<size_t>(selected)].name : juce::String();
+}
+
+void IconChoiceSelector::setChoices(std::vector<ui::IconChoice> updated)
+{
+	jassert(updated.size() == choices.size());
+	if (updated.size() != choices.size())
+		return;
+	choices = std::move(updated);
+	setHovered(-1);
+	repaint();
+	if (onChange)
+		onChange();
 }
 
 juce::String IconChoiceSelector::caption(const juce::String &parameterName) const
@@ -38,7 +51,7 @@ juce::String IconChoiceSelector::caption(const juce::String &parameterName) cons
 
 void IconChoiceSelector::showSelection(float value)
 {
-	const int index = juce::jlimit(0, juce::jmax(0, names.size() - 1), juce::roundToInt(value));
+	const int index = juce::jlimit(0, juce::jmax(0, getNumChoices() - 1), juce::roundToInt(value));
 	if (index == selected)
 		return;
 	selected = index;
@@ -49,7 +62,7 @@ void IconChoiceSelector::showSelection(float value)
 
 juce::Rectangle<float> IconChoiceSelector::cellBounds(int index) const
 {
-	const int count = juce::jmax(1, names.size());
+	const int count = juce::jmax(1, getNumChoices());
 	const auto area = getLocalBounds().toFloat();
 	const float width = (area.getWidth() - CELL_GAP * static_cast<float>(count - 1)) / static_cast<float>(count);
 	return {area.getX() + static_cast<float>(index) * (width + CELL_GAP), area.getY(), width, area.getHeight()};
@@ -57,7 +70,7 @@ juce::Rectangle<float> IconChoiceSelector::cellBounds(int index) const
 
 int IconChoiceSelector::cellAt(juce::Point<float> position) const
 {
-	for (int i = 0; i < names.size(); ++i)
+	for (int i = 0; i < getNumChoices(); ++i)
 	{
 		if (cellBounds(i).contains(position))
 			return i;
@@ -67,9 +80,10 @@ int IconChoiceSelector::cellAt(juce::Point<float> position) const
 
 void IconChoiceSelector::paint(juce::Graphics &g)
 {
-	const bool enabled = isEnabled();
-	for (int i = 0; i < names.size(); ++i)
+	for (int i = 0; i < getNumChoices(); ++i)
 	{
+		const auto &choice = choices[static_cast<size_t>(i)];
+		const bool enabled = isEnabled() && choice.active;
 		const auto cell = cellBounds(i);
 		const bool isSelected = i == selected;
 		const bool isHovered = i == hovered && enabled;
@@ -84,8 +98,8 @@ void IconChoiceSelector::paint(juce::Graphics &g)
 			glyph = glyph.withAlpha(0.35f);
 		const float side = juce::jmin(cell.getWidth(), cell.getHeight());
 		const auto glyphArea = cell.withSizeKeepingCentre(side, side).reduced(side * ICON_INSET);
-		if (juce::isPositiveAndBelow(i, static_cast<int>(files.size())))
-			IconLibrary::getInstance().draw(g, files[static_cast<size_t>(i)], glyphArea, glyph);
+		if (!choice.file.empty())
+			IconLibrary::getInstance().draw(g, choice.file, glyphArea, glyph);
 	}
 }
 
@@ -94,7 +108,7 @@ void IconChoiceSelector::setHovered(int index)
 	if (index == hovered)
 		return;
 	hovered = index;
-	setTooltip(juce::isPositiveAndBelow(index, names.size()) ? names[index] : juce::String());
+	setTooltip(juce::isPositiveAndBelow(index, getNumChoices()) ? choices[static_cast<size_t>(index)].name : juce::String());
 	repaint();
 }
 
@@ -113,6 +127,6 @@ void IconChoiceSelector::mouseDown(const juce::MouseEvent &e)
 	if (e.mods.isPopupMenu() || !isEnabled())
 		return;
 	const int index = cellAt(e.position);
-	if (index >= 0 && index != selected)
+	if (index >= 0 && index != selected && choices[static_cast<size_t>(index)].active)
 		attachment->setValueAsCompleteGesture(static_cast<float>(index));
 }

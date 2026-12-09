@@ -7,16 +7,16 @@
 #include <memory>
 #include <vector>
 #include "../core/ParameterRegistry.h"
-#include "../models/ModuleGeom.hpp"
 #include "../models/ui.hpp"
 #include "AnalogSwitch.h"
 #include "IconChoiceSelector.h"
+#include "ModuleControlWatcher.h"
 #include "SectionDivider.h"
 
 // A module (or the room) as a front panel: sections titled like an analog synth, choices as rows of icons
-// (the label names the selected one), switches, knobs in three columns. Controls that mean nothing for the current body are greyed, and relabelled when their
-// meaning changes with the body (shape, thickness, size).
-class ParamPanel : public juce::Component, public juce::AudioProcessorValueTreeState::Listener
+// (the label names the selected one), switches, knobs in three columns. A module's knobs are named for its body
+// and exciter, and greyed where turning them is not heard (ModuleControls).
+class ParamPanel : public juce::Component
 {
 public:
 	struct SectionSpec
@@ -31,7 +31,9 @@ public:
 			   juce::Colour accentColour,
 			   std::vector<SectionSpec> sectionSpecs,
 			   std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
-		: apvtsRef(apvts), modPrefix(prefix), moduleTitle(title), headerColour(accentColour), onRightClick(rightClickCb)
+		: apvtsRef(apvts), modPrefix(prefix), moduleTitle(title), headerColour(accentColour), onRightClick(rightClickCb),
+		  watcher(apvts, prefix, [this]
+				  { updateEnabledStates(); })
 	{
 		for (const auto &spec : sectionSpecs)
 		{
@@ -49,21 +51,7 @@ public:
 			sections.push_back(std::move(section));
 		}
 
-		for (const auto *watched : {"geom", "keytrack"})
-		{
-			if (apvts.getParameter(prefix + watched) != nullptr)
-				apvts.addParameterListener(prefix + watched, this);
-		}
 		updateEnabledStates();
-	}
-
-	~ParamPanel() override
-	{
-		for (const auto *watched : {"geom", "keytrack"})
-		{
-			if (apvtsRef.getParameter(modPrefix + watched) != nullptr)
-				apvtsRef.removeParameterListener(modPrefix + watched, this);
-		}
 	}
 
 	// The standard sections of a module panel.
@@ -94,13 +82,6 @@ public:
 								 juce::String(instrument::MODULE_NAMES[a]) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) +
 									 instrument::MODULE_NAMES[b]});
 		return {{"BRIDGES", pairs}};
-	}
-
-	void parameterChanged(const juce::String &, float) override
-	{
-		juce::Component::SafePointer<ParamPanel> safe(this);
-		juce::MessageManager::callAsync([safe]()
-										{ if (safe != nullptr) safe->updateEnabledStates(); });
 	}
 
 	void paint(juce::Graphics &g) override
@@ -257,64 +238,21 @@ private:
 		return nullptr;
 	}
 
-	int readChoice(const char *suffix) const
-	{
-		auto *param = apvtsRef.getRawParameterValue(modPrefix + suffix);
-		return param ? static_cast<int>(std::lround(param->load())) : 0;
-	}
-
-	ParamControl *control(const char *suffix) const
-	{
-		for (auto &c : controls)
-		{
-			if (c->paramId == modPrefix + suffix)
-				return c.get();
-		}
-		return nullptr;
-	}
-
-	void setState(const char *suffix, bool enabled, const juce::String &label = {})
-	{
-		if (auto *c = control(suffix))
-		{
-			c->control->setEnabled(enabled);
-			c->label->setEnabled(enabled);
-			if (label.isNotEmpty())
-				c->baseName = label;
-			refreshLabel(*c);
-		}
-	}
-
-	// What each knob means for the current body.
+	// Names and greys every knob of the module for its body, exciter and keytrack.
 	void updateEnabledStates()
 	{
-		using namespace instrument;
-		const int geom = readChoice("geom");
-		const bool off = geom == GEOM_OFF;
-		const bool keytrack = readChoice("keytrack") != 0;
-		const bool air = geom == GEOM_OPEN_TUBE || geom == GEOM_CLOSED_TUBE || geom == GEOM_CONE;
-		const bool vocal = geom == GEOM_VOCAL_TRACT;
-
+		if (!watcher.isModule())
+			return;
 		for (auto &c : controls)
 		{
-			const bool always = c->paramId.endsWith("_geom") || c->paramId.startsWith("coup_");
-			c->control->setEnabled(always || !off);
-			c->label->setEnabled(always || !off);
+			if (!c->paramId.startsWith(modPrefix))
+				continue;
+			const auto view = watcher.view(c->paramId.substring(modPrefix.length()).toStdString());
+			c->control->setEnabled(view.heard);
+			c->label->setEnabled(view.heard);
+			c->baseName = juce::String(view.label);
+			refreshLabel(*c);
 		}
-		if (off)
-			return;
-
-		static const char *SHAPE_LABELS[GEOM_COUNT] = {"Shape", "Shape", "Undercut", "Dense / Kettle", "Flat / Bell", "Aspect",
-													   "Shape", "Shape", "Taper", "Vowel a-e-i-o-u"};
-		const bool hasShape = geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE;
-		setState("shape", hasShape, SHAPE_LABELS[juce::jlimit(0, GEOM_COUNT - 1, geom)]);
-		setState("material", !air && !vocal);
-		setState("tension", geom == GEOM_STRING || geom == GEOM_MEMBRANE, geom == GEOM_MEMBRANE ? "Tension N/m" : "Tension N");
-		setState("thickness", !vocal, geom == GEOM_STRING ? "Diameter" : (air ? "Bore Radius" : "Thickness"));
-		setState("size", vocal || !keytrack, vocal ? "Tract Length" : "Size");
-		setState("keytrack", !vocal);
-		for (const auto &id : instrument::ParameterRegistry::snareUnitSuffixes())
-			setState(id.c_str(), instrument::drivesSnareUnit(geom));
 		repaint();
 	}
 
@@ -374,4 +312,5 @@ private:
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 	std::vector<std::unique_ptr<ParamControl>> controls;
 	std::vector<Section> sections;
+	ModuleControlWatcher watcher;
 };

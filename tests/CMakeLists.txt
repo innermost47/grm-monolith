@@ -18,6 +18,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/MultiOutputTest.cpp
     cases/KickImpactTest.cpp
     cases/ShakerTest.cpp
+    cases/ControlEffectTest.cpp
+    cases/ModuleControlsTest.cpp
     ${PROJECT_SOURCE_DIR}/src/services/ReleaseVersion.cpp
     cases/ExciterTest.cpp
     cases/GoldenRenderTest.cpp
@@ -54,6 +56,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/TripleBufferStressTest.cpp
     support/AllocationTracker.cpp
     support/BandEnergy.cpp
+    support/IconFiles.cpp
+    support/OctaveProfile.cpp
     support/DryMixRenderer.cpp
     support/RoomComparison.cpp
     support/FakeParameterSource.cpp

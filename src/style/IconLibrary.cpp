@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "IconLibrary.h"
 #include "Assets.h"
+#include "../core/ModuleControls.h"
 #include "../models/ChoiceIconSet.hpp"
 
 const IconLibrary& IconLibrary::getInstance()
@@ -17,6 +18,11 @@ IconLibrary::IconLibrary()
 	for (const auto& set : ui::choiceIconSets())
 		for (const auto* file : set.files)
 			choiceIcons.emplace(file, load(file));
+	for (const auto& meaning : instrument::ModuleControls::targetMeanings())
+	{
+		const auto file = ui::targetIcon(meaning);
+		choiceIcons.emplace(file, load(file.c_str()));
+	}
 }
 
 Icon IconLibrary::load(const char* file)
