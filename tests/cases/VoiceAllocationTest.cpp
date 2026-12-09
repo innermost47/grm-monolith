@@ -10,6 +10,7 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/RenderScenario.hpp"
+#include "support/RoomFinishOverrides.h"
 #include "support/OfflineRenderer.h"
 
 namespace grmtest
@@ -92,6 +93,9 @@ namespace grmtest
 			{
 				Overrides o = SOLO_STRING;
 				o.push_back({"m1_release", damper});
+				// The smallest, deadest room: the string's own decay, not the room's tail.
+				o.push_back({"coup_room", static_cast<float>(instrument::ROOM_SIZE_MIN)});
+				RoomFinishOverrides::appendDeadest(o);
 				const auto out = renderer.render(scenario(0.8, o, {ScenarioEvent::noteOn(0.0, 57, 1.0f), ScenarioEvent::noteOff(0.3, 57)}));
 				return rmsDb(window(out, sr, 0.5, 0.8));
 			};

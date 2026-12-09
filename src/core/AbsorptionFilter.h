@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/OnePoleLowpass.h"
 #include "models/BiquadCoefficients.hpp"
 
 namespace instrument
@@ -23,7 +24,7 @@ namespace instrument
 		static double responseDb(double pole, const Sections &sections, double frequency, double sampleRate);
 
 	private:
-		double lowpassState = 0.0;
+		OnePoleLowpass lowpass;
 		double x1[ROOM_EQ_SECTIONS] = {}, x2[ROOM_EQ_SECTIONS] = {};
 		double y1[ROOM_EQ_SECTIONS] = {}, y2[ROOM_EQ_SECTIONS] = {};
 	};

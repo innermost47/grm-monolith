@@ -32,10 +32,8 @@ namespace grmtest
 		// The first module's direct sound alone, for a unit impulse.
 		std::vector<double> impulseResponse(const instrument::RoomConfig &config, int length)
 		{
-			auto directOnly = config;
-			directOnly.wet = 0.0;
 			instrument::RoomDSP room;
-			room.applyConfig(directOnly);
+			room.applyConfig(SolvedRoom::directOnly(config));
 			room.prepare(DEFAULT_SAMPLE_RATE);
 			std::vector<double> response;
 			for (int i = 0; i < length; ++i)

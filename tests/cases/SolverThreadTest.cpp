@@ -11,6 +11,7 @@
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
 #include "support/FakeParameterSource.h"
+#include "support/RoomComparison.h"
 
 namespace grmtest
 {
@@ -37,22 +38,7 @@ namespace grmtest
 			return false;
 		}
 
-		bool sameRoom(const instrument::Model &a, const instrument::Model &b)
-		{
-			const auto &x = a.room;
-			const auto &y = b.room;
-			for (int i = 0; i < instrument::ROOM_LINES; ++i)
-			{
-				if (x.line_lens[i] != y.line_lens[i] || x.loss[i].gain != y.loss[i].gain || x.decay_lens[i] != y.decay_lens[i])
-					return false;
-			}
-			for (int m = 0; m < instrument::NUM_MODULES; ++m)
-			{
-				if (x.direct_len[m] != y.direct_len[m] || x.direct_gain[m] != y.direct_gain[m] || x.direct_loss[m].gain != y.direct_loss[m].gain)
-					return false;
-			}
-			return x.wet == y.wet;
-		}
+		bool sameRoom(const instrument::Model &a, const instrument::Model &b) { return RoomComparison::same(a.room, b.room); }
 
 		bool expect(bool condition, const char *message)
 		{

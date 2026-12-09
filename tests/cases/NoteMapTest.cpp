@@ -26,7 +26,7 @@ namespace grmtest
 		constexpr int LOWER_NOTE = 48; // C3
 		constexpr int UPPER_NOTE = 60; // C4
 		constexpr double MIN_STEEL_HEAD_AT_C4 = 0.05; // m: a head that pushes air, not the 9 mm of the old keytrack
-		constexpr double MAX_SOLVE_SECONDS = 0.05;	   // four keytracked modules, on the solver thread
+		constexpr double MAX_SOLVE_SECONDS = 0.05;	   // four keytracked modules re-solved on the solver thread, the room designed
 
 		struct Case
 		{
@@ -186,9 +186,13 @@ namespace grmtest
 			for (int i = 0; i < NUM_MODULES; ++i)
 				settings.values[ParameterRegistry::modulePrefix(i) + "geom"] = static_cast<float>(geoms[i]);
 
+			// As on the solver thread when a module's knob turns: the room is already designed (RoomDesignCache).
 			Model model;
+			RoomDesignCache roomCache;
+			NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, model, &roomCache);
+			settings.values[ParameterRegistry::modulePrefix(0) + "loss"] = 0.01f;
 			const auto start = std::chrono::steady_clock::now();
-			const bool solved = NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, model);
+			const bool solved = NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, model, &roomCache);
 			const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 			bool active = true;
 			for (const auto &map : model.noteMaps)

@@ -26,7 +26,7 @@ namespace grmtest
 		// Wet impulse response of the left channel (direct path removed).
 		std::vector<double> impulseResponse(double size, double seconds)
 		{
-			const auto config = SolvedRoom::withoutDirect(SolvedRoom::make(size, ABSORPTION));
+			const auto config = SolvedRoom::lateOnly(SolvedRoom::make(size, ABSORPTION));
 			instrument::RoomDSP room;
 			room.applyConfig(config);
 			room.prepare(DEFAULT_SAMPLE_RATE);

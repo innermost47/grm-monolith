@@ -39,6 +39,7 @@ namespace instrument
 
 		double solvedRate = 0.0;
 		bool dirty = true;
+		RoomDesignCache roomCache;
 
 		while (!shouldStop.load())
 		{
@@ -56,7 +57,7 @@ namespace instrument
 			const double rate = sampleRate.load();
 			if (rate > 0.0 && (dirty || rate != solvedRate))
 			{
-				if (NetworkSolver::solve(settings, rate, output.writeSlot()))
+				if (NetworkSolver::solve(settings, rate, output.writeSlot(), &roomCache))
 					output.publish();
 				solvedRate = rate;
 				dirty = false;

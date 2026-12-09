@@ -47,8 +47,7 @@ namespace instrument
 	void RoomLossDesign::design(const RoomAcoustics &acoustics, double sampleRate, RoomConfig &room)
 	{
 		DesignTimes reverbTimes;
-		for (int k = 0; k < GraphicEqualizerDesign::DESIGN_POINTS; ++k)
-			reverbTimes[k] = acoustics.reverbTime(GraphicEqualizerDesign::designFrequency(k));
+		reverbTimesOf(acoustics, reverbTimes);
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
 			designDelay(reverbTimes, room.line_lens[i], sampleRate, ROOM_MAX_LOOP_GAIN_DB, room.loss[i]);
@@ -64,6 +63,28 @@ namespace instrument
 		for (int k = 0; k < GraphicEqualizerDesign::DESIGN_POINTS; ++k)
 			airTimes[k] = SABINE_CONSTANT / (4.0 * AirAbsorption::intensityCoefficient(GraphicEqualizerDesign::designFrequency(k)));
 		designDelay(airTimes, lengthSamples, sampleRate, 0.0, out);
+	}
+
+	void RoomLossDesign::designAirTap(double metres, double sampleRate, double &gain, double &pole)
+	{
+		const double lowDb = AirAbsorption::decibelsPerMetre(ROOM_BAND_CENTRES_HZ[ROOM_LOWPASS_LOW_BAND]) * metres;
+		const double highDb = AirAbsorption::decibelsPerMetre(ROOM_BAND_CENTRES_HZ[ROOM_LOWPASS_HIGH_BAND]) * metres;
+		gain = std::pow(10.0, -lowDb / DB_PER_AMPLITUDE_DECADE);
+		pole = lowpassPole(lowDb - highDb, sampleRate);
+	}
+
+	void RoomLossDesign::reverbTimesOf(const RoomAcoustics &acoustics, DesignTimes &out)
+	{
+		for (int k = 0; k < GraphicEqualizerDesign::DESIGN_POINTS; ++k)
+			out[k] = acoustics.reverbTime(GraphicEqualizerDesign::designFrequency(k));
+	}
+
+	void RoomLossDesign::designLateFeed(const RoomAcoustics &acoustics, double sampleRate, LineLoss &out)
+	{
+		DesignTimes reverbTimes;
+		reverbTimesOf(acoustics, reverbTimes);
+		const double earlySeconds = ROOM_REFLECTION_ORDER * acoustics.geometry().meanFreePath() / SPEED_OF_SOUND;
+		designDelay(reverbTimes, static_cast<int>(std::lround(earlySeconds * sampleRate)), sampleRate, 0.0, out);
 	}
 
 	void RoomLossDesign::designDelay(const DesignTimes &reverbTimes, int lengthSamples, double sampleRate, double ceilingDb, LineLoss &out)

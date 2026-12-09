@@ -37,6 +37,7 @@ namespace grmtest
 		constexpr double DISTANCES[] = {instrument::ROOM_SOURCE_DISTANCE_DEFAULT, 2.0};
 		constexpr double OCTAVE_Q = 1.4142; // an octave-wide band-pass, applied twice
 		constexpr unsigned NOISE_SEED = 7;
+		constexpr double DECAY_DB = 60.0;
 
 		// Energy of the room's two outputs (summed) for white noise in one octave band, once the reverberation has
 		// built up.
@@ -89,16 +90,19 @@ namespace grmtest
 					const instrument::RoomGeometry geometry(size);
 					const double r = instrument::DirectPathDesign::distance(geometry, distance, 0.0);
 					const auto config = SolvedRoom::make(size, absorption, distance);
-					auto directOnly = config;
-					directOnly.wet = 0.0;
-					const auto wetOnly = SolvedRoom::withoutDirect(config);
+					const auto directOnly = SolvedRoom::directOnly(config);
+					const auto lateOnly = SolvedRoom::lateOnly(config);
+					// The network carries the diffuse field from the end of the image sources' time on.
+					const double earlySeconds = instrument::ROOM_REFLECTION_ORDER * geometry.meanFreePath() / instrument::SPEED_OF_SOUND;
 					for (double bandHz : BANDS_HZ)
 					{
 						const double rt60 = geometry.sabineReverbTime(absorption, instrument::AirAbsorption::intensityCoefficient(bandHz));
-						// Hopkins-Stryker, the direct sound also losing what the air takes along r (ISO 9613-1).
-						const double theoryDb = 20.0 * std::log10(geometry.criticalDistance(rt60) / r) - instrument::AirAbsorption::decibelsPerMetre(bandHz) * r;
+						// Hopkins-Stryker, the direct sound also losing what the air takes along r (ISO 9613-1), the
+						// diffuse field what it has lost by the end of the image sources (-60 dB per T60).
+						const double theoryDb = 20.0 * std::log10(geometry.criticalDistance(rt60) / r) - instrument::AirAbsorption::decibelsPerMetre(bandHz) * r +
+												DECAY_DB * earlySeconds / rt60;
 						const double settle = 1.5 * rt60;
-						const double measuredDb = 10.0 * std::log10(steadyEnergy(directOnly, settle, bandHz) / steadyEnergy(wetOnly, settle, bandHz));
+						const double measuredDb = 10.0 * std::log10(steadyEnergy(directOnly, settle, bandHz) / steadyEnergy(lateOnly, settle, bandHz));
 						const double bandwidth = LevelStatistics::statisticalBandwidth(DEFAULT_SAMPLE_RATE, bandHz, OCTAVE_Q);
 						const double variance = LevelStatistics::relativeVariance(bandwidth, rt60) / POSITIONS + 1.0 / (bandwidth * MEASURE_SECONDS);
 						const double scatterDb = LevelStatistics::levelDeviationDb(variance);

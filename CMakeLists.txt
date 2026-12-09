@@ -123,6 +123,11 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomLossDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomAcoustics.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomAbsorption.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DelayBuffer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GlidingTap.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflectionDesign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflections.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDesignCache.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomNetworkDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DirectPathDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SurfaceMaterialLibrary.cpp

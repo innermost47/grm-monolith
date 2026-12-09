@@ -40,6 +40,8 @@ namespace instrument
 		bool isActive() const { return active; }
 		int getNote() const { return note; }
 		double getAge() const { return age; }
+		// What a module radiates (before its pan), and its panned output.
+		double getModuleOutput(int moduleIdx) const { return modOut[moduleIdx]; }
 		double getModuleOutputLeft(int moduleIdx) const { return modOutL[moduleIdx]; }
 		double getModuleOutputRight(int moduleIdx) const { return modOutR[moduleIdx]; }
 		// True once after a module of this voice diverged and was silenced (the engine clears what it fed).
@@ -89,6 +91,7 @@ namespace instrument
 		double panOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		bool bodyStale[NUM_MODULES] = {false, false, false, false}; // set up for an LFO, or for a note it glided away from
 
+		double modOut[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double modOutL[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double modOutR[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 	};

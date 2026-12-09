@@ -10,13 +10,11 @@
 #include "grm.hpp"
 #include "core/CoreConstants.hpp"
 #include "core/DirectPathDesign.h"
+#include "core/EarlyReflectionDesign.h"
 #include "core/MaterialLibrary.h"
 #include "core/NoteMapSolver.h"
 #include "core/ParameterRegistry.h"
-#include "core/RoomAbsorption.h"
-#include "core/RoomAcoustics.h"
 #include "core/RoomGeometry.h"
-#include "core/RoomNetworkDesign.h"
 #include "core/SurfaceMaterialLibrary.h"
 #include "core/topologies/TopologyRegistry.h"
 
@@ -222,7 +220,7 @@ namespace instrument
 		}
 	}
 
-	bool NetworkSolver::solve(const Settings &s, double sampleRate, Model &outModel) noexcept
+	bool NetworkSolver::solve(const Settings &s, double sampleRate, Model &outModel, RoomDesignCache *roomCache) noexcept
 	{
 		try
 		{
@@ -231,7 +229,8 @@ namespace instrument
 				return false;
 
 			Model result;
-			solveInto(sanitized, sampleRate, result);
+			RoomDesignCache uncached;
+			solveInto(sanitized, sampleRate, roomCache != nullptr ? *roomCache : uncached, result);
 			if (!hasOnlyFiniteValues(result))
 				return false;
 			outModel = result;
@@ -303,7 +302,19 @@ namespace instrument
 		{
 			if (!finiteLoss(r.direct_loss[m]) || !finite({r.direct_len[m], r.direct_gain[m]}))
 				return false;
+			for (const ImageTap &tap : r.images[m])
+			{
+				if (!finite({tap.length, tap.gainLeft, tap.gainRight, tap.airPole}))
+					return false;
+			}
 		}
+		for (const LineLoss &loss : r.surface_loss)
+		{
+			if (!finiteLoss(loss))
+				return false;
+		}
+		if (!finiteLoss(r.late_loss))
+			return false;
 		for (double g : r.diffuser_gain)
 		{
 			if (!std::isfinite(g))
@@ -312,24 +323,24 @@ namespace instrument
 		return finite({r.wet, model.masterLevel, model.masterAutoGain, model.solvedSampleRate});
 	}
 
-	void NetworkSolver::solveInto(const Settings &s, double sampleRate, Model &outModel)
+	void NetworkSolver::solveInto(const Settings &s, double sampleRate, RoomDesignCache &roomCache, Model &outModel)
 	{
 		outModel.solvedSampleRate = sampleRate;
 		readModuleParameters(s, outModel);
 		solveBodies(outModel);
 		solveNoteMaps(outModel);
 		readCoupling(s, outModel);
-		solveRoom(s, sampleRate, outModel);
+		solveRoom(s, sampleRate, roomCache, outModel);
 		solveMasterGain(outModel);
 	}
 
-	void NetworkSolver::solveRoom(const Settings &s, double sampleRate, Model &outModel)
+	void NetworkSolver::solveRoom(const Settings &s, double sampleRate, RoomDesignCache &roomCache, Model &outModel)
 	{
 		outModel.masterLevel = s["coup_level"];
 
-		// Shoebox room derived from its width, its surfaces' materials and its furnishing: a reverberation time per
-		// octave band (Sabine, the surfaces' absorption and the air's), then the network that reproduces it.
-		const RoomGeometry geometry(s["coup_room"]);
+		// The room's own design comes from the cache (RoomDesignCache: only its size, finish or the sample rate
+		// changes it); each module's direct sound and image sources from where it stands.
+		const double size = s["coup_room"];
 		RoomFinish finish;
 		for (int surface = 0; surface < ROOM_SURFACE_COUNT; ++surface)
 		{
@@ -337,9 +348,9 @@ namespace instrument
 			finish.material[surface] = SurfaceMaterialLibrary::materialOf(rs, readChoice(s, ParameterRegistry::roomSurfaceId(rs)));
 		}
 		finish.furnishedShare = s["coup_furnish"];
-		BandAbsorption absorption;
-		RoomAbsorption::mean(geometry, finish, absorption);
-		RoomNetworkDesign::design(RoomAcoustics(geometry, absorption), sampleRate, outModel.room);
+		outModel.room = roomCache.design(size, finish, sampleRate);
+
+		const RoomGeometry geometry(size);
 
 		double distances[NUM_MODULES], pans[NUM_MODULES];
 		for (int m = 0; m < NUM_MODULES; ++m)
@@ -348,6 +359,7 @@ namespace instrument
 			pans[m] = outModel.modules[static_cast<size_t>(m)].pan;
 		}
 		DirectPathDesign::design(geometry, distances, pans, sampleRate, outModel.room);
+		EarlyReflectionDesign::designImages(geometry, distances, pans, sampleRate, outModel.room);
 	}
 
 	void NetworkSolver::solveMasterGain(Model &outModel)

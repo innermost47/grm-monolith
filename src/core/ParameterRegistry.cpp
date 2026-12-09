@@ -39,13 +39,12 @@ namespace instrument
 			int geom;
 			int material;
 			float outMix;
-			float pan;
 		};
 		constexpr ModuleDefaults MODULE_DEFAULTS[NUM_MODULES] = {
-			{GEOM_STRING, MATERIAL_STEEL, 0.7f, -0.35f},
-			{GEOM_PLATE, MATERIAL_STEEL, 0.7f, 0.35f},
-			{GEOM_OFF, MATERIAL_STEEL, 0.0f, 0.0f},
-			{GEOM_OFF, MATERIAL_STEEL, 0.0f, 0.0f}};
+			{GEOM_STRING, MATERIAL_STEEL, 0.7f},
+			{GEOM_PLATE, MATERIAL_STEEL, 0.7f},
+			{GEOM_OFF, MATERIAL_STEEL, 0.0f},
+			{GEOM_OFF, MATERIAL_STEEL, 0.0f}};
 
 		void addModuleParameters(std::vector<ParamDef> &p, int moduleIndex)
 		{
@@ -92,7 +91,7 @@ namespace instrument
 
 			// Mix
 			p.push_back(ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, d.outMix, ""));
-			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), d.pan, "L/R"));
+			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), toFloat(PARAM_PAN_DEFAULT), "L/R"));
 			p.push_back(ParamDef::LogFloat(prefix + "distance", "Distance", toFloat(ROOM_SOURCE_DISTANCE_MIN), toFloat(ROOM_SOURCE_DISTANCE_MAX), toFloat(ROOM_SOURCE_DISTANCE_DEFAULT), "m"));
 
 			// LFO

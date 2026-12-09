@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "models/ImageTap.hpp"
 #include "models/LineLoss.hpp"
+#include "models/ReflectionClass.hpp"
 
 namespace instrument
 {
@@ -21,6 +23,13 @@ namespace instrument
 		double direct_len[NUM_MODULES] = {};
 		double direct_gain[NUM_MODULES] = {};
 		LineLoss direct_loss[NUM_MODULES] = {};
+		// Each module's early reflections (EarlyReflectionDesign) and what one reflection from each kind of surface
+		// takes from them.
+		ImageTap images[NUM_MODULES][ROOM_IMAGE_SOURCES] = {};
+		LineLoss surface_loss[ROOM_SURFACE_COUNT] = {};
+		// What the network's feed loses: the diffuse field's decay over the time the early reflections cover, so the
+		// network carries the reflections that come after theirs (RoomLossDesign::designLateFeed).
+		LineLoss late_loss = {};
 		double wet = 0.0;
 	};
 }

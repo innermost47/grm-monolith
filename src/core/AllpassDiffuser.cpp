@@ -7,22 +7,20 @@ namespace instrument
 {
 	void AllpassDiffuser::prepare(int delaySamples)
 	{
-		buffer.assign(static_cast<size_t>(std::max(1, delaySamples)), 0.0);
-		reset();
+		delay = std::max(1, delaySamples);
+		buffer.prepare(delay);
 	}
 
 	void AllpassDiffuser::reset()
 	{
-		std::fill(buffer.begin(), buffer.end(), 0.0);
-		pos = 0;
+		buffer.clear();
 	}
 
 	double AllpassDiffuser::process(double x, double gain)
 	{
-		const double delayed = buffer[static_cast<size_t>(pos)];
+		const double delayed = buffer.read(delay);
 		const double fed = x + gain * delayed;
-		buffer[static_cast<size_t>(pos)] = fed;
-		pos = (pos + 1) % static_cast<int>(buffer.size());
+		buffer.write(fed);
 		return delayed - gain * fed;
 	}
 }

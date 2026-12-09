@@ -22,6 +22,8 @@
 #include "cases/RoomColorationTest.h"
 #include "cases/RoomMaterialsTest.h"
 #include "cases/DirectPathTest.h"
+#include "cases/EarlyReflectionsTest.h"
+#include "cases/RoomDesignCacheTest.h"
 #include "cases/RoomLinearityTest.h"
 #include "cases/RoomEchoDensityTest.h"
 #include "cases/RoomDirectToReverberantTest.h"
@@ -88,6 +90,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<RoomColorationTest>());
 		runner.add(std::make_unique<RoomMaterialsTest>());
 		runner.add(std::make_unique<DirectPathTest>());
+		runner.add(std::make_unique<EarlyReflectionsTest>());
+		runner.add(std::make_unique<RoomDesignCacheTest>());
 		runner.add(std::make_unique<RoomLinearityTest>());
 		runner.add(std::make_unique<RoomEchoDensityTest>());
 		runner.add(std::make_unique<RoomDirectToReverberantTest>());

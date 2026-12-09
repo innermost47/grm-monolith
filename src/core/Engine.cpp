@@ -118,7 +118,7 @@ namespace instrument
 		masterPeakR.store(blockPeakR);
 	}
 
-	void Engine::mixVoice(ModularVoice &v, double (&moduleLeft)[NUM_MODULES], double (&moduleRight)[NUM_MODULES])
+	void Engine::mixVoice(ModularVoice &v, ModuleSignals &modules)
 	{
 		if (!v.isActive())
 			return;
@@ -127,8 +127,9 @@ namespace instrument
 		divergence |= v.takeDivergence();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			moduleLeft[m] += v.getModuleOutputLeft(m);
-			moduleRight[m] += v.getModuleOutputRight(m);
+			modules.source[m] += v.getModuleOutput(m);
+			modules.left[m] += v.getModuleOutputLeft(m);
+			modules.right[m] += v.getModuleOutputRight(m);
 		}
 	}
 
@@ -173,17 +174,17 @@ namespace instrument
 
 		for (int i = 0; i < numSamples; ++i)
 		{
-			double moduleL[NUM_MODULES] = {}, moduleR[NUM_MODULES] = {};
+			ModuleSignals modules;
 			for (auto &v : voices)
-				mixVoice(v, moduleL, moduleR);
-			mixVoice(sequencerVoice, moduleL, moduleR);
+				mixVoice(v, modules);
+			mixVoice(sequencerVoice, modules);
 			if (divergence)
 				clearAfterDivergence();
 
 			// Each module at the level it brings to the output: what its meter shows and its stem receives.
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				const double atOutputL = moduleL[m] * masterGain, atOutputR = moduleR[m] * masterGain;
+				const double atOutputL = modules.left[m] * masterGain, atOutputR = modules.right[m] * masterGain;
 				blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(atOutputL)));
 				blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(atOutputR)));
 				if (!buses.hasStem(m))
@@ -196,14 +197,14 @@ namespace instrument
 					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);
 			}
 
-			ModuleSignals atSource;
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				atSource.left[m] = moduleL[m] * headroomGain;
-				atSource.right[m] = moduleR[m] * headroomGain;
+				modules.source[m] *= headroomGain;
+				modules.left[m] *= headroomGain;
+				modules.right[m] *= headroomGain;
 			}
 			double l, r;
-			room.process(atSource, l, r);
+			room.process(modules, l, r);
 
 			double outL, outR;
 			output.process(l * levelGain, r * levelGain, outL, outR);

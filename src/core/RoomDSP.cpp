@@ -74,6 +74,7 @@ namespace instrument
 			directLeft[m].prepare(directCapacity, 1.0);
 			directRight[m].prepare(directCapacity, 1.0);
 		}
+		early.prepare(sampleRate);
 		prepared = true;
 		reset();
 	}
@@ -91,8 +92,9 @@ namespace instrument
 		{
 			directLeft[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
 			directRight[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
-			smoothedDirectGain[m] = cfg.direct_gain[m];
+			directGain[m].snap(cfg.direct_gain[m]);
 		}
+		early.reset(cfg);
 		silentSinceReset = true;
 	}
 
@@ -126,20 +128,20 @@ namespace instrument
 		}
 
 		silentSinceReset = false;
-		// Each module reaches the listener after its own travel, through the air; the reverberant field it feeds
-		// does not depend on where it stands (a diffuse field depends on the source's power alone).
-		double directL = 0.0, directR = 0.0, fed = 0.0;
+		// Each module reaches the listener after its own travel, through the air.
+		double directL = 0.0, directR = 0.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const double arrivedL = directLeft[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
-			const double arrivedR = directRight[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
+			const double gain = directGain[m].toward(cfg.direct_gain[m], ROOM_LOSS_SMOOTHING);
+			directL += gain * directLeft[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
+			directR += gain * directRight[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
 			directLeft[m].write(in.left[m]);
 			directRight[m].write(in.right[m]);
-			smoothedDirectGain[m] += ROOM_LOSS_SMOOTHING * (cfg.direct_gain[m] - smoothedDirectGain[m]);
-			directL += smoothedDirectGain[m] * arrivedL;
-			directR += smoothedDirectGain[m] * arrivedR;
-			fed += 0.5 * (arrivedL + arrivedR);
 		}
+		// Then its reflections from the walls, the floor and the ceiling; the diffuse field it feeds from the moment
+		// it is heard does not depend on where it stands (it depends on the source's power alone).
+		double earlyL, earlyR, fed;
+		early.process(in.source, cfg, earlyL, earlyR, fed);
 
 		double diffused = fed;
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
@@ -159,7 +161,7 @@ namespace instrument
 			lines[i].write(y[i] + inputSign(k) * ROOM_INPUT_GAIN * diffused);
 		}
 
-		l = directL + cfg.wet * wetL;
-		r = directR + cfg.wet * wetR;
+		l = directL + earlyL + cfg.wet * wetL;
+		r = directR + earlyR + cfg.wet * wetR;
 	}
 }

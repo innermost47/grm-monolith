@@ -7,10 +7,19 @@
 
 namespace instrument
 {
+	double DirectPathDesign::azimuth(double pan)
+	{
+		return std::clamp(pan, -1.0, 1.0) * ROOM_PAN_AZIMUTH_DEGREES * PI / 180.0;
+	}
+
+	double DirectPathDesign::pan(double azimuth)
+	{
+		return std::asin(std::sin(azimuth)) * 180.0 / (PI * ROOM_PAN_AZIMUTH_DEGREES);
+	}
+
 	double DirectPathDesign::distance(const RoomGeometry &geometry, double askedDistance, double pan)
 	{
-		const double azimuth = std::clamp(pan, -1.0, 1.0) * ROOM_PAN_AZIMUTH_DEGREES * PI / 180.0;
-		return std::clamp(askedDistance, ROOM_SOURCE_DISTANCE_MIN, geometry.sourceDistanceLimit(azimuth));
+		return std::clamp(askedDistance, ROOM_SOURCE_DISTANCE_MIN, geometry.sourceDistanceLimit(azimuth(pan)));
 	}
 
 	void DirectPathDesign::design(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES], const double (&pans)[NUM_MODULES],

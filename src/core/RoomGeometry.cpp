@@ -9,13 +9,13 @@
 namespace instrument
 {
 	RoomGeometry::RoomGeometry(double w)
-		: width(w), depth(ROOM_DEPTH_RATIO * w), height(std::max(ROOM_MIN_HEIGHT, ROOM_HEIGHT_RATIO * w))
+		: roomWidth(w), roomDepth(ROOM_DEPTH_RATIO * w), roomHeight(std::max(ROOM_MIN_HEIGHT, ROOM_HEIGHT_RATIO * w))
 	{
 	}
 
 	double RoomGeometry::surfaceArea(RoomSurface surface) const
 	{
-		return surface == ROOM_SURFACE_WALLS ? 2.0 * (width + depth) * height : width * depth;
+		return surface == ROOM_SURFACE_WALLS ? 2.0 * (roomWidth + roomDepth) * roomHeight : roomWidth * roomDepth;
 	}
 
 	double RoomGeometry::sourceDistanceLimit(double azimuth) const
@@ -23,12 +23,23 @@ namespace instrument
 		const double across = std::abs(std::sin(azimuth)), ahead = std::cos(azimuth);
 		double wall = std::numeric_limits<double>::max();
 		if (across > 0.0)
-			wall = std::min(wall, 0.5 * width / across);
+			wall = std::min(wall, 0.5 * roomWidth / across);
 		if (ahead > 0.0)
-			wall = std::min(wall, (1.0 - ROOM_LISTENER_DEPTH_SHARE) * depth / ahead);
+			wall = std::min(wall, (1.0 - ROOM_LISTENER_DEPTH_SHARE) * roomDepth / ahead);
 		else if (ahead < 0.0)
-			wall = std::min(wall, ROOM_LISTENER_DEPTH_SHARE * depth / -ahead);
+			wall = std::min(wall, ROOM_LISTENER_DEPTH_SHARE * roomDepth / -ahead);
 		return std::max(ROOM_SOURCE_DISTANCE_MIN, wall - ROOM_SOURCE_WALL_CLEARANCE);
+	}
+
+	RoomPoint RoomGeometry::listener() const
+	{
+		return {0.5 * roomWidth, ROOM_LISTENER_DEPTH_SHARE * roomDepth, ROOM_EAR_HEIGHT};
+	}
+
+	RoomPoint RoomGeometry::source(double distance, double azimuth) const
+	{
+		const RoomPoint head = listener();
+		return {head.x + distance * std::sin(azimuth), head.y + distance * std::cos(azimuth), head.z};
 	}
 
 	double RoomGeometry::sabineReverbTime(double meanAbsorption, double airIntensityCoefficient) const

@@ -13,6 +13,10 @@ namespace instrument
 	class DirectPathDesign
 	{
 	public:
+		// A module's pan as the direction it stands in: radians, 0 straight ahead, positive to the right.
+		static double azimuth(double pan);
+		// The pan a direction is heard at: its azimuth, folded from behind to the front (a pan has no depth).
+		static double pan(double azimuth);
 		// The distance a module plays at: the one asked for, held inside the room in the direction of its pan.
 		static double distance(const RoomGeometry &geometry, double askedDistance, double pan);
 		static void design(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES], const double (&pans)[NUM_MODULES],

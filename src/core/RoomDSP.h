@@ -5,16 +5,19 @@
 #include "core/AbsorbentAllpass.h"
 #include "core/AbsorbentDelay.h"
 #include "core/AllpassDiffuser.h"
+#include "core/EarlyReflections.h"
+#include "core/GlidingValue.h"
 #include "core/CoreConstants.hpp"
 #include "models/ModuleSignals.hpp"
 #include "models/RoomConfig.hpp"
 
 namespace instrument
 {
-	// Sixteen-line feedback delay network (orthogonal Hadamard feedback, diffused input, a decay all-pass in each
-	// line, every delay losing per band what the room's reverberation time takes), fed by every module, and each
-	// module's own direct sound: delayed by its distance, spread in 1/r, through the air. Linear: it never clips in
-	// its loop.
+	// What the listener hears of every module in the room: its direct sound (delayed by its distance, spread in 1/r,
+	// through the air), its early reflections (image sources, EarlyReflections), then the diffuse field of a
+	// sixteen-line feedback delay network (orthogonal Hadamard feedback, diffused input, a decay all-pass in each
+	// line, every delay losing per band what the room's reverberation time takes). Linear: it never clips in its
+	// loop.
 	class RoomDSP
 	{
 	public:
@@ -39,7 +42,8 @@ namespace instrument
 		AllpassDiffuser diffusers[ROOM_DIFFUSERS];
 		AbsorbentDelay directLeft[NUM_MODULES];
 		AbsorbentDelay directRight[NUM_MODULES];
-		double smoothedDirectGain[NUM_MODULES] = {};
+		GlidingValue directGain[NUM_MODULES];
+		EarlyReflections early;
 		bool prepared = false;
 		bool silentSinceReset = true;
 	};

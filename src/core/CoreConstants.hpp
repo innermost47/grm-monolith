@@ -121,6 +121,7 @@ namespace instrument
 	constexpr double PARAM_POSITION_MAX = 0.99;
 	constexpr double PARAM_PAN_MIN = -1.0;
 	constexpr double PARAM_PAN_MAX = 1.0;
+	constexpr double PARAM_PAN_DEFAULT = 0.0; // every module straight ahead of the listener (Anthony's choice, 08/12/2026)
 
 	// ---- Decibels ------------------------------------------------------------------
 	constexpr double DB_PER_AMPLITUDE_DECADE = 20.0;
@@ -351,7 +352,7 @@ namespace instrument
 	// -6 dB, so everything was crushed; -30 dB brings the loudest bodies (plate, bell) near -8 dBFS.
 	// Applied before the room, which then works at the output's scale (the room is linear, so the order does not
 	// change the sound); the master level, applied after it, still moves the whole tail at once.
-	constexpr double MASTER_HEADROOM_DB = -30.0;
+	constexpr double MASTER_HEADROOM_DB = -40.0;
 	constexpr double OUTPUT_COMPRESSOR_THRESHOLD = 0.7; // -3 dBFS
 	constexpr double OUTPUT_COMPRESSOR_RATIO = 2.0;
 	constexpr double OUTPUT_COMPRESSOR_ATTACK_SECONDS = 0.005;
@@ -385,6 +386,17 @@ namespace instrument
 	// right.
 	constexpr double ROOM_LISTENER_DEPTH_SHARE = 0.25;
 	constexpr double ROOM_PAN_AZIMUTH_DEGREES = 90.0;
+	// Ears and sources at the receiver height of ISO 3382-1:2009 (sect. 5.2.3: 1.2 m, a seated listener's ears); the
+	// sources share it, so a module's distance stays the horizontal one its pan points along.
+	constexpr double ROOM_EAR_HEIGHT = 1.2;
+	// Early reflections: the image sources of a rectangular room (Allen & Berkley, JASA 65(4), 1979) up to this
+	// order. A shoebox has 6 images of order 1 and 18 of order 2 (two reflections on one axis: 2 per axis; one on
+	// each of two axes: 4 per pair of axes). Beyond, the feedback delay network's diffuse field takes over.
+	constexpr int ROOM_REFLECTION_ORDER = 2;
+	constexpr int ROOM_IMAGE_SOURCES = 24;
+	// What a source feeds the network: the network's level (wet) is scaled for the mean of a centred module's two
+	// outputs, s / sqrt(2) for a source s; a source feeds it at that level wherever it is panned.
+	constexpr double ROOM_LATE_FEED_GAIN = 1.0 / SQRT2;
 	constexpr double ROOM_DEPTH_RATIO = 0.75;
 	constexpr double ROOM_MIN_HEIGHT = 2.4;
 	constexpr double ROOM_HEIGHT_RATIO = 0.35;

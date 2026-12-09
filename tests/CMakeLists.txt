@@ -29,6 +29,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomColorationTest.cpp
     cases/RoomMaterialsTest.cpp
     cases/DirectPathTest.cpp
+    cases/EarlyReflectionsTest.cpp
+    cases/RoomDesignCacheTest.cpp
     cases/RoomLinearityTest.cpp
     cases/RoomEchoDensityTest.cpp
     cases/RoomDirectToReverberantTest.cpp
@@ -51,6 +53,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/AllocationTracker.cpp
     support/BandEnergy.cpp
     support/DryMixRenderer.cpp
+    support/RoomComparison.cpp
     support/FakeParameterSource.cpp
     support/GoldenStore.cpp
     support/LevelStatistics.cpp

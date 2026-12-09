@@ -102,7 +102,7 @@ namespace grmtest
 			for (double size : SIZES)
 			{
 				const instrument::RoomGeometry geometry(size);
-				auto config = SolvedRoom::withoutDirect(SolvedRoom::make(size, absorption));
+				auto config = SolvedRoom::lateOnly(SolvedRoom::make(size, absorption));
 				for (double bandHz : BANDS_HZ)
 				{
 					const double target = geometry.sabineReverbTime(absorption, instrument::AirAbsorption::intensityCoefficient(bandHz));

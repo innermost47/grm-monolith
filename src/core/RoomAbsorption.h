@@ -4,15 +4,23 @@
 #include "core/RoomGeometry.h"
 #include "models/BandAbsorption.hpp"
 #include "models/RoomFinish.hpp"
+#include "models/RoomSurface.hpp"
 
 namespace instrument
 {
-	// A room's mean absorption coefficient per band, the one Sabine's formula takes: the equivalent absorption area
-	// sum(S_i alpha_i) over the total surface (Kuttruff, Room Acoustics). The furnishing covers a share of the floor
-	// and absorbs there in place of the floor's material.
+	// What a room's surfaces absorb per band. The furnishing covers a share of the floor and absorbs there in place
+	// of the floor's material.
 	class RoomAbsorption
 	{
 	public:
+		using SurfaceAbsorption = BandAbsorption[ROOM_SURFACE_COUNT];
+
+		// Each kind of surface's absorption coefficient, the floor's averaged over its furnished share: what an early
+		// reflection from it loses.
+		static void surfaces(const RoomFinish &finish, SurfaceAbsorption &out);
+		// The mean absorption coefficient Sabine's formula takes: the equivalent absorption area sum(S_i alpha_i)
+		// over the total surface (Kuttruff, Room Acoustics).
+		static void mean(const RoomGeometry &geometry, const SurfaceAbsorption &surfaceAlpha, BandAbsorption &out);
 		static void mean(const RoomGeometry &geometry, const RoomFinish &finish, BandAbsorption &out);
 	};
 }

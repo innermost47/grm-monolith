@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <vector>
+#include "core/DelayBuffer.h"
 
 namespace instrument
 {
@@ -16,7 +16,7 @@ namespace instrument
 		double process(double x, double gain);
 
 	private:
-		std::vector<double> buffer;
-		int pos = 0;
+		DelayBuffer buffer;
+		int delay = 1;
 	};
 }

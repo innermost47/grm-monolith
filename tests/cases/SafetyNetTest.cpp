@@ -29,7 +29,7 @@ namespace grmtest
 		constexpr int HEALTHY_MODULE = 0; // the default string
 		constexpr int BROKEN_MODULE = 1;  // the default plate, broken on purpose
 		constexpr float AUDIBLE = 1e-3f;
-		constexpr float MIN_SHARE_OF_HEALTHY = 0.5f; // the others' level against the healthy chord: never ducked
+		constexpr float MIN_SHARE_OF_HEALTHY = 0.89f; // the others' level against their own without the broken module: within 1 dB, never ducked
 		constexpr double LOUD_STRIKE_SECONDS = 0.5;
 		constexpr double LOUD_TAIL_SECONDS = 0.1;
 		constexpr double FORMER_LIMIT = 1.0e3; // the limit that silenced loud, healthy strikes (preset "Broken")
@@ -85,12 +85,15 @@ namespace grmtest
 		// at their level (what the broken module fed the room and the output stage is cleared, nothing ducks them).
 		bool brokenModule(const char *what, const std::function<void(BodyModuleParams &)> &breakIt)
 		{
-			const float healthy = playChord(defaultModel()).tailMaster;
+			// What the others play without the broken module: their level, which nothing may duck.
+			Model alone = defaultModel();
+			alone.modules[BROKEN_MODULE].outMix = 0.0;
+			const float healthy = playChord(alone).tailMaster;
 			Model model = defaultModel();
 			breakIt(model.modules[BROKEN_MODULE]);
 			const Listening l = playChord(model);
 			const bool ok = l.finite && l.tailMaster > MIN_SHARE_OF_HEALTHY * healthy && l.tailBroken == 0.0f;
-			std::printf("[%s] %s: output %s, the others still play (%.3f, healthy chord %.3f), the broken module silenced (%.1e)\n",
+			std::printf("[%s] %s: output %s, the others still play (%.3f, %.3f without the broken module), the broken module silenced (%.1e)\n",
 						ok ? "PASS" : "FAIL", what, l.finite ? "finite" : "NOT FINITE", l.tailMaster, healthy, l.tailBroken);
 			return ok;
 		}

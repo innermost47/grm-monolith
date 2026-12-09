@@ -10,7 +10,7 @@ namespace instrument
 {
 	void AbsorptionFilter::reset()
 	{
-		lowpassState = 0.0;
+		lowpass.reset();
 		std::fill(std::begin(x1), std::end(x1), 0.0);
 		std::fill(std::begin(x2), std::end(x2), 0.0);
 		std::fill(std::begin(y1), std::end(y1), 0.0);
@@ -19,8 +19,7 @@ namespace instrument
 
 	double AbsorptionFilter::process(double x, double pole, const Sections &sections)
 	{
-		lowpassState = (1.0 - pole) * x + pole * lowpassState;
-		x = lowpassState;
+		x = lowpass.process(x, pole);
 		for (int b = 0; b < ROOM_EQ_SECTIONS; ++b)
 		{
 			const auto &c = sections[b];

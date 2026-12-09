@@ -183,7 +183,7 @@ namespace instrument
 		snareBeds[moduleIdx].reset();
 		moduleHeld[moduleIdx] = false;
 		bodyStale[moduleIdx] = false;
-		modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
+		modOut[moduleIdx] = modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
 	}
 
 	void ModularVoice::release()
@@ -362,6 +362,7 @@ namespace instrument
 			PanLaw::gains(m.modules[i].pan + panOffset[i], gainL, gainR);
 
 			double sig = v[i] * m.modules[i].outMix * fadeGain;
+			modOut[i] = sig;
 			modOutL[i] = sig * gainL;
 			modOutR[i] = sig * gainR;
 

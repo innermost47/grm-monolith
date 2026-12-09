@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <vector>
 #include "core/AbsorptionFilter.h"
+#include "core/DelayBuffer.h"
+#include "core/GlidingValue.h"
 #include "models/LineLoss.hpp"
 
 namespace instrument
@@ -22,11 +23,9 @@ namespace instrument
 		void write(double x);
 
 	private:
-		std::vector<double> buffer;
-		int pos = 0;
+		DelayBuffer buffer;
 		double shortest = 1.0;
-		double smoothedLength = 0.0;
-		double smoothedGain = 0.0;
+		GlidingValue smoothedLength, smoothedGain;
 		AbsorptionFilter filter;
 	};
 }
