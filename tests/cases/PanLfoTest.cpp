@@ -31,6 +31,7 @@ namespace grmtest
 		settings.values["m2_geom"] = 0.0f;
 		settings.values["m1_out_mix"] = 0.7f;
 		settings.values["m1_pan"] = 0.0f;
+		settings.values["m1_key_spread"] = 0.0f; // isolate the LFO from the keyboard's per-note pan
 		settings.values["m1_lfo_target"] = LFO_PAN_TARGET;
 		settings.values["m1_lfo_wave"] = LFO_SQUARE_WAVE;
 		settings.values["m1_lfo_rate"] = LFO_RATE_HZ;

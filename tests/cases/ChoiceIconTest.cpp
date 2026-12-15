@@ -22,6 +22,11 @@ namespace grmtest
 			const auto *set = ui::findChoiceIconSet(def.id);
 			if (set == nullptr)
 			{
+				// The tempo-synced rate is a discrete rotary control, not an icon selector.
+				constexpr char nonIconSuffix[] = "_lfo_sync_division";
+				const auto suffixLength = sizeof(nonIconSuffix) - 1;
+				if (def.id.size() >= suffixLength && def.id.compare(def.id.size() - suffixLength, suffixLength, nonIconSuffix) == 0)
+					continue;
 				std::printf("    %s: no icon set\n", def.id.c_str());
 				ok = false;
 				continue;
@@ -51,7 +56,7 @@ namespace grmtest
 			}
 		}
 
-		std::printf("    %zu choice parameters with icons, %zu icon sets checked\n", covered.size(), ui::choiceIconSets().size());
+		std::printf("    %zu icon-backed choice parameters, %zu icon sets checked\n", covered.size(), ui::choiceIconSets().size());
 		return ok;
 	}
 }

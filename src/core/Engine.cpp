@@ -182,7 +182,13 @@ namespace instrument
 			return;
 
 		v.tick(model, transportPpq, bpm);
-		divergence |= v.takeDivergence();
+		if (v.takeDivergence())
+		{
+			// A diverged module may have driven this note's compressor envelope hard before it was silenced.
+			// Reset this voice alone so its healthy modules are not kept ducked by the broken one.
+			compressor.reset();
+			divergence = true;
+		}
 		double voiceLeft = 0.0, voiceRight = 0.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{

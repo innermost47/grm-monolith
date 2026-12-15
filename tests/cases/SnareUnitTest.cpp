@@ -101,7 +101,6 @@ namespace grmtest
 			host.setup(body, 0.0, rate);
 			SnareBed unit;
 			unit.configure({0.6, SNARE_HEAD_TENSION_DEFAULT, SNARE_COUPLING_DEFAULT, SNARE_STRAND_COUNTS[SNARE_STRAND_DEFAULT_CHOICE], SNARE_LEVEL_DEFAULT}, rate);
-			unit.reset();
 
 			std::vector<float> out(static_cast<std::size_t>(UNIT_SECONDS * rate));
 			for (std::size_t n = 0; n < out.size(); ++n)
