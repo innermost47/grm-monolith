@@ -138,8 +138,11 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 
 		colRight->panels.push_back(std::make_unique<ParamPanel>(apvts, "coup_", "SYMPATHY", juce::Colour(palette.gold),
 																ParamPanel::sympathySections(), rightClickCb));
-		colRight->panels.push_back(std::make_unique<ParamPanel>(apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
-																std::vector<ParamPanel::SectionSpec>{{"ROOM", {{"coup_room", ""}, {"coup_walls", ""}, {"coup_floor", ""}, {"coup_ceiling", ""}, {"coup_furnish", ""}}}}, rightClickCb));
+		colRight->panels.push_back(std::make_unique<ParamPanel>(
+			apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
+			std::vector<ParamPanel::SectionSpec>{
+				{"ROOM", {{"coup_room", ""}, {"coup_walls", ""}, {"coup_floor", ""}, {"coup_ceiling", ""}, {"coup_furnish", ""}}}},
+			rightClickCb));
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 

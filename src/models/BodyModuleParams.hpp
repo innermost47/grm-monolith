@@ -32,6 +32,7 @@ namespace instrument
 		double release = 0.5;	 // 0..1 damping applied when the note is released
 		double outMix = 0.0;
 		double pan = 0.0;
+		double keySpread = 0.15; // signed keyboard pitch pan: -1 reverses, +1 follows low-left/high-right
 		double distance = ROOM_SOURCE_DISTANCE_DEFAULT; // m, from the listener (asked: DirectPathDesign holds it in the room)
 
 		// Material properties (from MaterialLibrary)

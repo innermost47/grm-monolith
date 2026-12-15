@@ -6,7 +6,7 @@
 namespace grmtest
 {
 	// Gain staging: every body played by its natural exciter at the default force and full velocity stays below
-	// the master compressor (nothing is crushed) yet well above a weak level; and changing a ringing body
+	// the per-voice compressor (nothing is crushed) yet well above a weak level; and changing a ringing body
 	// (material) never makes the output jump.
 	class LevelCalibrationTest final : public TestCase
 	{

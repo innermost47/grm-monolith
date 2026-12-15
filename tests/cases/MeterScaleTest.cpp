@@ -21,7 +21,7 @@ namespace grmtest
 		constexpr double DURATION_SECONDS = 1.0;
 		constexpr int CHORD[] = {48, 55, 60, 64};
 		constexpr float DEFAULT_VELOCITY = 0.8f;
-		// A module may read a little above the master: the output stage compresses the sum.
+		// A module may read a little above the master: the master compressor and soft ceiling shape their combined peak.
 		constexpr double MAX_MODULE_OVER_MASTER_DB = 6.0;
 
 		double decibels(double peak)

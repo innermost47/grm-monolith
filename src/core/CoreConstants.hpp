@@ -54,6 +54,7 @@ namespace instrument
 	// How often the parameters follow the selected pattern's sound (PatternSoundSync), on the interface's thread.
 	constexpr int PATTERN_SOUND_SYNC_HZ = 60;
 	constexpr int SEQ_MIDI_MODE_PATTERNS = 1;
+	constexpr int MIDI_NOTE_NUMBER_MAX = 127;
 
 	// Slide (TB-303 style): the pitch glides exponentially, with a fixed time whatever the interval. The 303 slides
 	// its pitch voltage through an RC before the exponential converter: 100 kOhm (DAC) x 220 nF (C35) = 22 ms
@@ -140,6 +141,7 @@ namespace instrument
 	constexpr double PARAM_FORCE_MAX = 20.0;
 	constexpr double PARAM_POSITION_MIN = 0.01;
 	constexpr double PARAM_POSITION_MAX = 0.99;
+	constexpr double MIDI_VELOCITY_HARDNESS_CURVE = 0.75; // hardness rises progressively toward the knob's limit
 	constexpr double PARAM_PAN_MIN = -1.0;
 	constexpr double PARAM_PAN_MAX = 1.0;
 	constexpr double PARAM_PAN_DEFAULT = 0.0; // every module straight ahead of the listener (Anthony's choice, 08/12/2026)

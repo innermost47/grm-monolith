@@ -64,6 +64,7 @@ namespace instrument
 			head.setup(headParams(headTension), 0.0, sampleRate, false);
 		wires.reset();
 		presence = 0.0;
+		targetPresence = 0.0;
 	}
 
 	double SnareBed::tick(double bodyVolume, double dt)

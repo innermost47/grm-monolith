@@ -128,6 +128,7 @@ GrmMonolithAudioProcessor::~GrmMonolithAudioProcessor()
 {
 	stopTimer();
 	solver.reset();
+	releaseResources();
 }
 
 bool GrmMonolithAudioProcessor::keysPlayPatterns() const
@@ -165,7 +166,15 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 		engine.updateModel(initialModel);
 }
 
-void GrmMonolithAudioProcessor::releaseResources() {}
+void GrmMonolithAudioProcessor::releaseResources()
+{
+	engine.reset();
+	sequencerPlayer.reset();
+	sequencer.hostPlaying.store(false);
+	sequencer.isPlaying.store(false);
+	sequencer.currentStep.store(-1);
+	sequencer.playingPattern.store(-1);
+}
 
 void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {

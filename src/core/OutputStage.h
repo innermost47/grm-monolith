@@ -4,7 +4,7 @@
 
 namespace instrument
 {
-	// The master stage: a gentle program compressor, an asymmetric tube-like saturation (warm even harmonics)
+	// The master stage: a gentle program compressor, asymmetric tube-like saturation (warm even harmonics),
 	// and a soft ceiling. By construction the output never reaches full scale: it approaches the ceiling
 	// asymptotically, so the instrument can brush against distortion without ever clipping.
 	class OutputStage

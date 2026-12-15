@@ -44,7 +44,7 @@ namespace instrument
 
 	void OutputStage::process(double inLeft, double inRight, double &outLeft, double &outRight)
 	{
-		// Program compressor: soft knee above the threshold, peak envelope with fast attack, slow release.
+		// Compress the combined mix after each voice has had its own independent dynamics.
 		const double level = std::max(std::abs(inLeft), std::abs(inRight));
 		envelope += (level > envelope ? attack : release) * (level - envelope);
 		const double over = envelope / OUTPUT_COMPRESSOR_THRESHOLD;

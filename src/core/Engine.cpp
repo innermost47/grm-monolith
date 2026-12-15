@@ -13,6 +13,36 @@ namespace instrument
 		output.prepare(sr);
 		for (auto &stem : stemOutputs)
 			stem.prepare(sr);
+		for (auto &compressor : voiceCompressors)
+			compressor.prepare(sr);
+		roomPrepared = true;
+	}
+
+	void Engine::reset()
+	{
+		for (auto &voice : voices)
+			voice.reset();
+		sequencerVoice.reset();
+		for (auto &compressor : voiceCompressors)
+			compressor.reset();
+		if (roomPrepared)
+			room.reset();
+		output.reset();
+		for (auto &stem : stemOutputs)
+			stem.reset();
+		blockTransport = {};
+		sustainPedalDown = false;
+		divergence = false;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
+		blockPeakL = blockPeakR = 0.0f;
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			modulePeaksL[m].store(0.0f);
+			modulePeaksR[m].store(0.0f);
+		}
+		masterPeakL.store(0.0f);
+		masterPeakR.store(0.0f);
 	}
 
 	bool Engine::updateModel(const Model &m)
@@ -38,7 +68,10 @@ namespace instrument
 	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity)
 	{
 		if (!sequencerVoice.isActive())
+		{
+			voiceCompressors[VOICE_POOL_SIZE].reset();
 			sequencerVoice.arm(model, sampleRate);
+		}
 		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate);
 	}
 
@@ -60,6 +93,7 @@ namespace instrument
 		int sounding = 0;
 		int oldestReleased = -1;
 		int oldestHeld = -1;
+		int oldestFading = -1;
 		int freeVoice = -1;
 		for (int i = 0; i < VOICE_POOL_SIZE; ++i)
 		{
@@ -71,7 +105,11 @@ namespace instrument
 				continue;
 			}
 			if (v.isFading())
+			{
+				if (oldestFading < 0 || v.getAge() > voices[oldestFading].getAge())
+					oldestFading = i;
 				continue;
+			}
 			++sounding;
 			int &candidate = v.isKeyDown() ? oldestHeld : oldestReleased;
 			if (candidate < 0 || v.getAge() > voices[candidate].getAge())
@@ -82,9 +120,10 @@ namespace instrument
 		if (sounding >= MAX_VOICES && oldest >= 0)
 			voices[oldest].fadeOut(sampleRate);
 		if (freeVoice < 0)
-			freeVoice = oldest >= 0 ? oldest : 0;
+			freeVoice = oldestFading >= 0 ? oldestFading : (oldest >= 0 ? oldest : 0);
 
 		voices[freeVoice].start(model, note, static_cast<double>(velocity), sampleRate);
+		voiceCompressors[freeVoice].reset();
 	}
 
 	void Engine::noteOff(int note)
@@ -136,18 +175,26 @@ namespace instrument
 		masterPeakR.store(blockPeakR);
 	}
 
-	void Engine::mixVoice(ModularVoice &v, ModuleSignals &modules, double transportPpq, double bpm)
+	void Engine::mixVoice(ModularVoice &v, VoiceCompressor &compressor, ModuleSignals &modules,
+					  double transportPpq, double bpm, double masterGain)
 	{
 		if (!v.isActive())
 			return;
 
 		v.tick(model, transportPpq, bpm);
 		divergence |= v.takeDivergence();
+		double voiceLeft = 0.0, voiceRight = 0.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			modules.source[m] += v.getModuleOutput(m);
-			modules.left[m] += v.getModuleOutputLeft(m);
-			modules.right[m] += v.getModuleOutputRight(m);
+			voiceLeft += v.getModuleOutputLeft(m);
+			voiceRight += v.getModuleOutputRight(m);
+		}
+		const double voiceGain = compressor.gainFor(voiceLeft * masterGain, voiceRight * masterGain);
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			modules.source[m] += v.getModuleOutput(m) * voiceGain;
+			modules.left[m] += v.getModuleOutputLeft(m) * voiceGain;
+			modules.right[m] += v.getModuleOutputRight(m) * voiceGain;
 		}
 	}
 
@@ -197,9 +244,10 @@ namespace instrument
 		{
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
-			for (auto &v : voices)
-				mixVoice(v, modules, transportPpq, blockTransport.bpm);
-			mixVoice(sequencerVoice, modules, transportPpq, blockTransport.bpm);
+			for (int voice = 0; voice < VOICE_POOL_SIZE; ++voice)
+				mixVoice(voices[voice], voiceCompressors[voice], modules, transportPpq, blockTransport.bpm, masterGain);
+			mixVoice(sequencerVoice, voiceCompressors[VOICE_POOL_SIZE], modules,
+				 transportPpq, blockTransport.bpm, masterGain);
 			if (divergence)
 				clearAfterDivergence();
 

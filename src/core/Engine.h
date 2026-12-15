@@ -7,6 +7,7 @@
 #include "core/ModularVoice.h"
 #include "core/OutputStage.h"
 #include "core/RoomDSP.h"
+#include "core/VoiceCompressor.h"
 #include "models/Model.hpp"
 #include "models/OutputBuses.hpp"
 #include "models/TransportState.hpp"
@@ -19,6 +20,8 @@ namespace instrument
 	{
 	public:
 		void prepare(double sampleRate, int samplesPerBlock);
+		// Immediately silences every voice and clears all room, compressor and meter state.
+		void reset();
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
 		bool updateModel(const Model &model);
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
@@ -46,7 +49,8 @@ namespace instrument
 		float getMasterPeakR() const { return masterPeakR.load(); }
 
 	private:
-		void mixVoice(ModularVoice &voice, ModuleSignals &modules, double transportPpq, double bpm);
+		void mixVoice(ModularVoice &voice, VoiceCompressor &compressor, ModuleSignals &modules,
+				  double transportPpq, double bpm, double masterGain);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 		void clearAfterDivergence();
 
@@ -56,7 +60,9 @@ namespace instrument
 		bool sustainPedalDown = false;
 		ModularVoice voices[VOICE_POOL_SIZE];
 		ModularVoice sequencerVoice;
+		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
 		RoomDSP room;
+		bool roomPrepared = false;
 		OutputStage output;
 		OutputStage stemOutputs[NUM_MODULES];
 		bool divergence = false; // a module diverged during this sample

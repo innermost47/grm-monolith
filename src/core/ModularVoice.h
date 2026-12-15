@@ -19,6 +19,8 @@ namespace instrument
 	{
 	public:
 		ModularVoice();
+		// Immediately clears every resonator, exciter and modulation state in this voice.
+		void reset();
 
 		// Plays `note` on every module (each with its own exciter).
 		void start(const Model &model, int note, double velocity, double sampleRate);
@@ -70,6 +72,7 @@ namespace instrument
 		bool keyDown = false;
 		bool pedalSustained = false;
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
+		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};
 		double fadeGain = 1.0;
 		double fadeStep = 0.0;
 		int note = -1;
@@ -91,6 +94,7 @@ namespace instrument
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		double moduleDamper[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		double moduleKeyboardPosition[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
 		double forceScale[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		double hardnessOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};

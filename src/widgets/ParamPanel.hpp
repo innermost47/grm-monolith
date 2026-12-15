@@ -67,7 +67,7 @@ public:
 		};
 		std::vector<SectionSpec> specs = {
 			{"BODY", ids({"geom", "material", "keytrack", "pitch", "size", "thickness", "tension", "shape"})},
-			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune"})},
+			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;

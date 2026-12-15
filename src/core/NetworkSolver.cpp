@@ -88,6 +88,7 @@ namespace instrument
 			m.release = s[p + "release"];
 			m.outMix = s[p + "out_mix"];
 			m.pan = s[p + "pan"];
+			m.keySpread = s[p + "key_spread"];
 			m.distance = s[p + "distance"];
 
 			const auto &material = MaterialLibrary::get(m.material);
@@ -259,7 +260,7 @@ namespace instrument
 		for (const auto &m : model.modules)
 		{
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
-						 m.force, m.hardness, m.release, m.outMix, m.pan, m.density, m.young, m.poisson, m.physicalF0,
+						 m.force, m.hardness, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
 						 m.impedance, m.lfo.rate, m.lfo.depth}))
 				return false;
 		}

@@ -21,6 +21,11 @@ namespace instrument
 			return std::clamp(value + lfoVal * depth, min, max);
 		}
 
+		double keyboardPosition(double midiNote)
+		{
+			return 2.0 * std::clamp(midiNote / MIDI_NOTE_NUMBER_MAX, 0.0, 1.0) - 1.0;
+		}
+
 		// The module's snare unit, switched off under bodies that do not drive one.
 		SnareParams snareUnit(const BodyModuleParams &p)
 		{
@@ -37,6 +42,35 @@ namespace instrument
 			lfos[i].seed(LFO_CHAOS_SEED + static_cast<unsigned>(i));
 	}
 
+	void ModularVoice::reset()
+	{
+		active = diverged = keyDown = pedalSustained = false;
+		fadeGain = 1.0;
+		fadeStep = 0.0;
+		note = -1;
+		age = silenceTime = 0.0;
+		glideKeep = velocity = 0.0;
+		controlCountdown = 0;
+
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			moduleHeld[i] = false;
+			moduleHasNote[i] = false;
+			moduleF0[i] = glideTargetF0[i] = 440.0;
+			gliding[i] = false;
+			moduleVelocity[i] = moduleDamper[i] = 0.0;
+			moduleKeyboardPosition[i] = 0.0;
+			forceScale[i] = 1.0;
+			hardnessOffset[i] = panOffset[i] = 0.0;
+			bodyStale[i] = false;
+			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
+			bodies[i].reset();
+			exciters[i].stop();
+			lfos[i].reset();
+			snareBeds[i].reset();
+		}
+	}
+
 	void ModularVoice::setTiming(double sr)
 	{
 		sampleRate = sr;
@@ -51,7 +85,10 @@ namespace instrument
 		c.frequency = moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
 		c.force = std::clamp(p.force * forceScale[i], PARAM_FORCE_MIN, PARAM_FORCE_MAX);
-		c.hardness = std::clamp(p.hardness + hardnessOffset[i], PARAM_UNIT_MIN, PARAM_UNIT_MAX);
+		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
+		const double hardnessMaximum = std::clamp(p.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
+		const double velocityHardness = hardnessMaximum * std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
+		c.hardness = std::clamp(velocityHardness + hardnessOffset[i], PARAM_UNIT_MIN, hardnessMaximum);
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
 		c.coupling = bodies[i].getLowestDriveCoupling();
@@ -75,6 +112,8 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			moduleVelocity[i] = 0.0;
+			moduleHasNote[i] = false;
+			moduleKeyboardPosition[i] = 0.0;
 			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
 			lfos[i].reset();
@@ -106,6 +145,8 @@ namespace instrument
 			holdModule(i, true, m);
 			if (m.modules[i].geom != GEOM_OFF)
 				exciters[i].noteOn(m.modules[i].exciter, excitation(i, m.modules[i]));
+			moduleHasNote[i] = true;
+			moduleKeyboardPosition[i] = keyboardPosition(n);
 		}
 	}
 
@@ -120,6 +161,8 @@ namespace instrument
 		setTiming(sr);
 
 		moduleF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		moduleHasNote[moduleIdx] = true;
+		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
 		gliding[moduleIdx] = false;
 		moduleVelocity[moduleIdx] = vel;
 		rebuildBody(moduleIdx, m);
@@ -168,6 +211,7 @@ namespace instrument
 		}
 		else
 			moduleF0[i] = glideTargetF0[i] * std::pow(2.0, -remaining / SEMITONES_PER_OCTAVE);
+		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(moduleF0[i]));
 		return true;
 	}
 
@@ -188,6 +232,8 @@ namespace instrument
 		snareBeds[moduleIdx].reset();
 		moduleHeld[moduleIdx] = false;
 		bodyStale[moduleIdx] = false;
+		moduleHasNote[moduleIdx] = false;
+		moduleKeyboardPosition[moduleIdx] = 0.0;
 		modOut[moduleIdx] = modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
 	}
 
@@ -376,10 +422,17 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			double gainL, gainR;
-			PanLaw::gains(m.modules[i].pan + panOffset[i], gainL, gainR);
+			double pan = std::clamp(m.modules[i].pan + panOffset[i], -1.0, 1.0);
+			if (moduleHasNote[i])
+			{
+				const double direction = std::clamp(m.modules[i].keySpread, -1.0, 1.0) * moduleKeyboardPosition[i];
+				const double availablePan = direction < 0.0 ? pan + 1.0 : 1.0 - pan;
+				pan += direction * availablePan;
+			}
+			PanLaw::gains(pan, gainL, gainR);
 
 			double sig = v[i] * m.modules[i].outMix * fadeGain;
-			modOut[i] = sig;
+			modOut[i] = sig; // The mono source that feeds room reflections stays unpanned by keyboard pitch.
 			modOutL[i] = sig * gainL;
 			modOutR[i] = sig * gainR;
 
