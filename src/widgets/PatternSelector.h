@@ -10,10 +10,10 @@
 #include "IconChoiceSelector.h"
 
 // The pattern bank in the sequencer's header: the MIDI mode (keys play notes or patterns), the banks A to D and
-// the shown bank's 16 patterns. The edited pattern is lit in gold, the patterns in use are marked, the one the
-// audio plays is lit in light gold with a gold border (its bank outlined in gold, when another is shown). A click
-// edits a pattern; a right click copies, pastes, clones or clears it. Refreshed by VBlankAttachment.
-class PatternSelector : public juce::Component, public juce::SettableTooltipClient
+// the shown bank's 16 patterns. The edited pattern is lit in gold, the patterns in use are marked, and the audio
+// pattern is lit in light gold. In Live mode a click queues a bar-boundary launch; the pending slot blinks gold.
+// A right click copies, pastes, clones or clears a pattern. Refreshed by VBlankAttachment.
+class PatternSelector : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
 	PatternSelector(instrument::SequencerData &data, juce::AudioProcessorValueTreeState &apvts);
@@ -26,17 +26,20 @@ public:
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;
+	void timerCallback() override;
 
 private:
 	// What the selector last drew: a frame repaints only when one of them changes.
 	struct Shown
 	{
-		int edited = -1, playing = -1, bank = -1;
+		int edited = -1, playing = -1, bank = -1, pending = -1;
+		bool liveMode = false;
 		std::uint16_t used = 0; // one bit per pattern of the shown bank
 
 		bool operator==(const Shown &other) const
 		{
-			return edited == other.edited && playing == other.playing && bank == other.bank && used == other.used;
+			return edited == other.edited && playing == other.playing && bank == other.bank && pending == other.pending &&
+				   liveMode == other.liveMode && used == other.used;
 		}
 	};
 
@@ -46,14 +49,17 @@ private:
 	int slotAt(juce::Point<float> position) const;
 	Shown current() const;
 	void edit(int pattern);
+	void queueLaunch(int pattern);
 	void showMenu(int pattern);
 	void patternsChanged();
 
 	instrument::SequencerData &seqData;
 	IconChoiceSelector midiMode;
+	juce::TextButton liveButton{"LIVE"};
 	ui::Palette palette;
 	int shownBank = 0;
 	int hoveredSlot = -1;
+	bool blinkOn = true;
 	Shown drawn;
 	std::optional<instrument::PatternSnapshot> clipboard;
 	juce::Rectangle<float> banksArea, slotsArea;

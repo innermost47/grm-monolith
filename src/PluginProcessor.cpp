@@ -194,7 +194,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		engine.setSustainPedal(false);
 		sequencer.currentStep.store(-1);
 		sequencer.playingPattern.store(-1);
-		sequencerPlayer.releaseAll(engine);
+		sequencerPlayer.transportStopped(sequencer, engine);
 	}
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
@@ -236,7 +236,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			if (msg.isController() && msg.getControllerNumber() == 64)
 				engine.setSustainPedal(msg.getControllerValue() >= 64);
 			if (msg.isNoteOn() || msg.isNoteOff())
-				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), engine);
+				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
 			continue; // the keys play the patterns, never notes
 		}
 

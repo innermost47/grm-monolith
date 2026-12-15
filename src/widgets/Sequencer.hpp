@@ -267,7 +267,10 @@ private:
 
 	bool shouldShowPlayhead() const
 	{
-		return midiMode == nullptr || static_cast<int>(std::lround(midiMode->load())) == instrument::SEQ_MIDI_MODE_PATTERNS;
+		const bool patternKeys = midiMode == nullptr ||
+			static_cast<int>(std::lround(midiMode->load())) == instrument::SEQ_MIDI_MODE_PATTERNS;
+		// Keyboard mode hides the step cursor; the standalone sequencer still shows it while its own clock runs.
+		return patternKeys || (!followsHost && seqData.isPlaying.load());
 	}
 
 	float dragStartBpm = 120.0f;

@@ -32,11 +32,15 @@ namespace instrument
 		// by the previous step's slide glides to its new note, the others release their note and trigger the new one.
 		void playStep(SequencerData &data, Engine &engine, int step, bool patternsMode);
 
-		// The patterns' mode: a key of a pattern pressed or let go (notes outside the patterns are ignored).
+		// The patterns' mode: a key launches immediately, or queues for the next bar in Live mode.
+		void patternKey(int note, bool pressed, SequencerData &data, Engine &engine);
+		// Immediate-launch overload for callers that do not provide sequencer state.
 		void patternKey(int note, bool pressed, Engine &engine);
 
 		// Releases every sounding step note (transport stopped).
 		void releaseAll(Engine &engine);
+		// Stops Live playback and applies any queued pattern as the new selection.
+		void transportStopped(SequencerData &data, Engine &engine);
 
 	private:
 		StepScheduler scheduler;
@@ -46,5 +50,7 @@ namespace instrument
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
 		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one
 		int patternStep = 0;
+		int livePattern = -1;
+		int liveStep = 0;
 	};
 }

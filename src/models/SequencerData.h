@@ -23,6 +23,8 @@ namespace instrument
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<int> editedPattern{0};	// the pattern the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingPattern{-1}; // the pattern the audio thread plays (-1: none), for the interface
+		std::atomic<bool> liveMode{false};	// clicking a pattern queues it for the next bar
+		std::atomic<int> livePendingPattern{-1}; // UI -> audio thread; -1: no queued launch
 
 		// Each pattern's own sound (PatternSounds). PatternSoundSync keeps the selected pattern in the parameters
 		// for the interface; PatternSoundSwitch changes the audio sound at pattern boundaries.

@@ -7,6 +7,7 @@
 namespace
 {
 	constexpr float MODE_WIDTH = 50.0f;
+	constexpr float LIVE_WIDTH = 42.0f;
 	constexpr float BANK_WIDTH = 20.0f;
 	constexpr float CELL_GAP = 2.0f;
 	constexpr float SECTION_GAP = 10.0f;
@@ -44,10 +45,40 @@ PatternSelector::PatternSelector(instrument::SequencerData &data, juce::AudioPro
 	: seqData(data), midiMode(apvts, instrument::SEQ_MIDI_MODE_ID, juce::Colour(ui::defaultPalette.gold))
 {
 	addAndMakeVisible(midiMode);
+	addAndMakeVisible(liveButton);
+	liveButton.setClickingTogglesState(true);
+	liveButton.setToggleState(seqData.liveMode.load(), juce::dontSendNotification);
+	liveButton.setTooltip("Live: launch at the next bar; click the queued pattern again to cancel");
+	liveButton.setColour(juce::TextButton::buttonColourId, juce::Colour(ui::defaultPalette.charcoalDark));
+	liveButton.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::defaultPalette.gold).withAlpha(0.9f));
+	liveButton.setColour(juce::TextButton::textColourOffId, juce::Colour(ui::defaultPalette.mediumGrey));
+	liveButton.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::defaultPalette.obsidian));
+	liveButton.onClick = [this]
+	{
+		const bool enabled = liveButton.getToggleState();
+		seqData.liveMode.store(enabled);
+		if (!enabled)
+		{
+			seqData.livePendingPattern.store(-1);
+			seqData.requestedSound.store(seqData.soundPattern.load());
+		}
+	};
 	shownBank = instrument::PatternBank::bankOf(seqData.editedPattern.load());
 	vblankAttachment = juce::VBlankAttachment(this, [this](double)
 											  {
 		const auto now = current();
+		if (liveButton.getToggleState() != now.liveMode)
+			liveButton.setToggleState(now.liveMode, juce::dontSendNotification);
+		if (now.pending >= 0 && !isTimerRunning())
+		{
+			blinkOn = true;
+			startTimerHz(3);
+		}
+		else if (now.pending < 0 && isTimerRunning())
+		{
+			stopTimer();
+			blinkOn = true;
+		}
 		if (now == drawn)
 			return;
 		drawn = now;
@@ -60,6 +91,8 @@ PatternSelector::Shown PatternSelector::current() const
 	s.edited = seqData.editedPattern.load();
 	s.playing = seqData.playingPattern.load();
 	s.bank = shownBank;
+	s.pending = seqData.livePendingPattern.load();
+	s.liveMode = seqData.liveMode.load();
 	for (int slot = 0; slot < instrument::SEQ_PATTERNS_PER_BANK; ++slot)
 		if (seqData.isEdited(instrument::PatternBank::index(shownBank, slot)))
 			s.used = static_cast<std::uint16_t>(s.used | (1u << slot));
@@ -70,6 +103,8 @@ void PatternSelector::resized()
 {
 	auto area = getLocalBounds().toFloat();
 	midiMode.setBounds(area.removeFromLeft(MODE_WIDTH).toNearestInt());
+	area.removeFromLeft(SECTION_GAP);
+	liveButton.setBounds(area.removeFromLeft(LIVE_WIDTH).toNearestInt().reduced(1, 3));
 	area.removeFromLeft(SECTION_GAP);
 	const float banksWidth = BANK_WIDTH * instrument::SEQ_PATTERN_BANKS + CELL_GAP * (instrument::SEQ_PATTERN_BANKS - 1);
 	banksArea = area.removeFromLeft(banksWidth);
@@ -101,6 +136,7 @@ void PatternSelector::paint(juce::Graphics &g)
 {
 	using instrument::PatternBank;
 	const int edited = seqData.editedPattern.load(), playing = seqData.playingPattern.load();
+	const int pending = seqData.livePendingPattern.load();
 	const juce::Colour accent(palette.gold), live(palette.goldLight);
 	g.setFont(juce::FontOptions(LABEL_FONT, juce::Font::bold));
 
@@ -133,10 +169,15 @@ void PatternSelector::paint(juce::Graphics &g)
 		const auto idle = juce::Colour(slot == hoveredSlot ? palette.charcoalLight : palette.charcoalDark);
 		g.setColour(isPlaying ? live : isEdited ? accent : idle);
 		g.fillRoundedRectangle(cell, CELL_CORNER);
-		if (isPlaying)
+		if (isPlaying && pattern != pending)
 		{
 			g.setColour(accent);
 			g.drawRoundedRectangle(cell.reduced(PLAYING_BORDER * 0.5f), CELL_CORNER, PLAYING_BORDER);
+		}
+		if (pattern == pending && blinkOn)
+		{
+			g.setColour(accent);
+			g.drawRoundedRectangle(cell.reduced(0.8f), CELL_CORNER, 2.0f);
 		}
 		const bool lit = isEdited || isPlaying;
 		g.setColour(lit ? juce::Colour(palette.obsidian) : juce::Colour(isUsed ? palette.warmWhite : palette.darkGrey));
@@ -164,8 +205,35 @@ void PatternSelector::mouseDown(const juce::MouseEvent &e)
 	const int pattern = instrument::PatternBank::index(shownBank, slot);
 	if (e.mods.isPopupMenu())
 		showMenu(pattern);
+	else if (seqData.liveMode.load())
+		queueLaunch(pattern);
 	else
 		edit(pattern);
+}
+
+void PatternSelector::queueLaunch(int pattern)
+{
+	if (!seqData.isPlaying.load() && !seqData.hostPlaying.load())
+	{
+		seqData.livePendingPattern.store(-1);
+		seqData.requestedSound.store(pattern);
+		seqData.editedPattern.store(pattern);
+		blinkOn = true;
+		stopTimer();
+		patternsChanged();
+		return;
+	}
+
+	const int pending = seqData.livePendingPattern.load();
+	const int next = pending == pattern ? -1 : pattern;
+	seqData.requestedSound.store(next >= 0 ? next : seqData.soundPattern.load());
+	seqData.livePendingPattern.store(next);
+	blinkOn = true;
+	if (next >= 0)
+		startTimerHz(3);
+	else
+		stopTimer();
+	repaint();
 }
 
 void PatternSelector::mouseMove(const juce::MouseEvent &e)
@@ -189,6 +257,19 @@ void PatternSelector::mouseExit(const juce::MouseEvent &)
 {
 	hoveredSlot = -1;
 	setTooltip({});
+	repaint();
+}
+
+void PatternSelector::timerCallback()
+{
+	if (seqData.livePendingPattern.load() < 0)
+	{
+		stopTimer();
+		blinkOn = true;
+		repaint();
+		return;
+	}
+	blinkOn = !blinkOn;
 	repaint();
 }
 
