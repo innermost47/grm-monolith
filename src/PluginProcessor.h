@@ -80,6 +80,8 @@ private:
 	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};
 	std::unique_ptr<instrument::PatternSoundSync> soundSync;
 	instrument::InternalClock internalClock;
+	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge
+	bool expectedHostPpqValid = false;
 
 	instrument::TransportState readTransport(int numSamples);
 

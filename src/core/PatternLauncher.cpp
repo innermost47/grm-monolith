@@ -16,6 +16,7 @@ namespace instrument
 			return;
 		forget(pattern); // a key pressed again moves to the top
 		held[heldCount++] = pattern;
+		current = pattern;
 	}
 
 	bool PatternLauncher::release(int pattern)
@@ -23,14 +24,8 @@ namespace instrument
 		forget(pattern);
 		if (pattern != current)
 			return false;
-		current = -1;
-		return true;
-	}
-
-	int PatternLauncher::atBarLine()
-	{
 		current = next();
-		return current;
+		return true;
 	}
 
 	void PatternLauncher::forget(int pattern)

@@ -15,13 +15,13 @@ namespace instrument
 	// Turns the transport into sample-accurate sequencer steps and plays them on the engine. A step's note
 	// lasts until the next step boundary (bowed, blown and sung notes sustain for the whole step); a slide ties it
 	// to the next played note, which glides in without a new attack. In the notes' MIDI mode it plays the edited
-	// pattern; in the patterns' mode, the one the held keys ask for (PatternLauncher).
+	// pattern; in the patterns' mode, a key launches immediately and step 0 plays at the next transport step.
 	// Audio thread only, never allocates.
 	class SequencerPlayer
 	{
 	public:
 		void reset();
-		// The patterns' own sounds, switched at their bar line (none: every pattern plays the current sound).
+		// The patterns' own sounds, switched at their first step (none: every pattern plays the current sound).
 		void attachSounds(PatternSoundSwitch *soundSwitch) { sounds = soundSwitch; }
 
 		// Finds this block's step boundaries; returns how many there are.
@@ -45,5 +45,6 @@ namespace instrument
 		StepEvent events[MAX_STEP_EVENTS_PER_BLOCK];
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
 		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one
+		int patternStep = 0;
 	};
 }

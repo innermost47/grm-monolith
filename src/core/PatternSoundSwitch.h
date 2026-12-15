@@ -10,9 +10,9 @@
 
 namespace instrument
 {
-	// The patterns' MIDI mode, on the audio thread: a pattern starting at a bar line brings its own sound, solved
-	// ahead by PatternSoundSolver, before its first note. A sound not solved in time (a key pressed just before the
-	// bar) is applied as soon as it is: the pattern always starts on time. Never allocates.
+	// The patterns' MIDI mode, on the audio thread: a pattern brings its own sound, solved ahead by
+	// PatternSoundSolver, before its first note. A sound not solved in time is applied as soon as it is: the pattern
+	// always starts on time. Never allocates.
 	class PatternSoundSwitch
 	{
 	public:
@@ -23,7 +23,7 @@ namespace instrument
 		void request(int pattern);
 		// At each block's start: takes the newest solved sound, and applies a late one.
 		void beginBlock(Engine &engine);
-		// At the bar line where `pattern` starts (-1: none).
+		// At the pattern's first step (-1: none).
 		void startPattern(int pattern, Engine &engine);
 		// Whether a model solved from the parameters is current: those read before the last pattern sound was
 		// written into them would bring the previous pattern's sound back.

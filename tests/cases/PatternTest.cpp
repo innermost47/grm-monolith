@@ -154,12 +154,12 @@ namespace grmtest
 		{
 			Launch l;
 			l.keyDown(key(2));
-			bool ok = check(l.play(MID_BAR, true) == -1, "a key pressed mid-bar waits for the bar line");
-			ok &= check(l.play(BAR_LINE, true) == 2 && l.play(MID_BAR, true) == 2, "at the bar line its pattern starts");
+			bool ok = check(l.play(MID_BAR, true) == 2, "a key pressed mid-bar launches its pattern at the next step");
+			ok &= check(l.play(BAR_LINE, true) == 2 && l.play(MID_BAR, true) == 2, "the launched pattern keeps playing");
 
 			l.keyDown(key(7));
-			ok &= check(l.play(MID_BAR, true) == 2, "a second key lets the playing pattern finish its bar");
-			ok &= check(l.play(BAR_LINE, true) == 7, "the last key pressed wins at the bar line");
+			ok &= check(l.play(MID_BAR, true) == 7, "a second key launches its pattern without waiting for the bar line");
+			ok &= check(l.play(BAR_LINE, true) == 7, "the last key pressed keeps playing");
 
 			l.keyUp(key(2));
 			ok &= check(l.play(MID_BAR + 1, true) == 7, "letting go a key that is not playing changes nothing");
@@ -171,8 +171,8 @@ namespace grmtest
 			l.keyDown(key(9));
 			l.play(BAR_LINE, true);
 			l.keyUp(key(9));
-			ok &= check(l.play(MID_BAR, true) == -1 && l.play(BAR_LINE, true) == 4,
-						"let go, the key still held takes over at the next bar line");
+			ok &= check(l.play(MID_BAR, true) == 4 && l.play(BAR_LINE, true) == 4,
+						"let go, the previous held key takes over at the next step");
 
 			Launch outside;
 			outside.keyDown(SEQ_PATTERN_KEY_FIRST - 1);

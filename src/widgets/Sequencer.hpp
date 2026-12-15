@@ -33,10 +33,16 @@ public:
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
 			bool changed = false;
 			const int step = seqData.currentStep.load(), pattern = seqData.editedPattern.load();
+			const bool hostPlaying = seqData.hostPlaying.load();
 			if (step != lastDrawnStep || pattern != lastDrawnPattern)
 			{
 				lastDrawnStep = step;
 				lastDrawnPattern = pattern;
+				changed = true;
+			}
+			if (hostPlaying != lastDrawnHostPlaying)
+			{
+				lastDrawnHostPlaying = hostPlaying;
 				changed = true;
 			}
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
@@ -243,6 +249,7 @@ private:
 	ui::Palette palette{};
 	int lastDrawnStep = -1;
 	int lastDrawnPattern = -1;
+	bool lastDrawnHostPlaying = false;
 	juce::Component *headerCentre = nullptr;
 	juce::VBlankAttachment vblankAttachment;
 
@@ -283,14 +290,14 @@ private:
 		g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
 		g.drawText("POLY-ACOUSTIC MODULAR SEQUENCER", h.title, juce::Justification::centredLeft);
 
-		const bool running = seqData.currentStep.load() >= 0;
 		g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
 		if (followsHost)
 		{
-			g.setColour(running ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight));
+			const bool hostPlaying = seqData.hostPlaying.load();
+			g.setColour(hostPlaying ? juce::Colour(palette.sageGreen) : juce::Colour(palette.charcoalLight));
 			g.fillRoundedRectangle(h.transport, 3.0f);
 			g.setColour(juce::Colour(palette.warmWhite));
-			g.drawText(running ? "HOST PLAYING" : "FOLLOWS HOST", h.transport, juce::Justification::centred);
+			g.drawText(hostPlaying ? "HOST PLAYING" : "FOLLOWS HOST", h.transport, juce::Justification::centred);
 		}
 		else
 		{

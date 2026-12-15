@@ -11,7 +11,7 @@
 namespace instrument
 {
 	// The patterns' MIDI mode, on the solver's thread: solves the sound of the pattern a held key asks for
-	// (SequencerData::requestedSound) before its bar line, and publishes it for PatternSoundSwitch.
+	// (SequencerData::requestedSound) before its next step, and publishes it for PatternSoundSwitch.
 	class PatternSoundSolver
 	{
 	public:

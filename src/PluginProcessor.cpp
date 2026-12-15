@@ -187,18 +187,6 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		sequencerPlayer.releaseAll(engine);
 	}
 
-	// The patterns' keys are read for the whole block first (as GRM Hand Pan): a key the host places on a bar line
-	// starts its pattern on that very bar, and a key let go on one stops it before it plays again.
-	if (patternsMode)
-	{
-		for (const auto metadata : midiMessages)
-		{
-			const auto msg = metadata.getMessage();
-			if (msg.isNoteOn() || msg.isNoteOff())
-				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), engine);
-		}
-	}
-
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();
 	const auto buses = outputBuses(buffer);
@@ -227,13 +215,22 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	for (const auto metadata : midiMessages)
 	{
 		const int position = juce::jlimit(0, numSamples - 1, metadata.samplePosition);
+		const auto msg = metadata.getMessage();
+		if (patternsMode)
+		{
+			// Run earlier steps first, then apply keys at their exact sample. Defer a step on that same sample until
+			// every MIDI event there is handled, so a loop's note-off/note-on pair cannot create a one-step gap.
+			playStepsUntil(position - 1);
+			renderUntil(position);
+			midiLearn.processMidiMessage(msg);
+			if (msg.isNoteOn() || msg.isNoteOff())
+				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), engine);
+			continue; // the keys play the patterns, never notes
+		}
+
 		playStepsUntil(position);
 		renderUntil(position);
-
-		const auto msg = metadata.getMessage();
 		midiLearn.processMidiMessage(msg);
-		if (patternsMode)
-			continue; // the keys play the patterns, never notes
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())
@@ -253,7 +250,11 @@ bool GrmMonolithAudioProcessor::isHostDriven() const
 instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSamples)
 {
 	if (!isHostDriven())
+	{
+		sequencer.hostPlaying.store(false);
+		expectedHostPpqValid = false;
 		return internalClock.advance(sequencer.isPlaying.load(), sequencer.bpm.load(), getSampleRate(), numSamples);
+	}
 
 	// Inside a host the host's transport is the only master of the sequencer.
 	instrument::TransportState state;
@@ -262,17 +263,39 @@ instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSampl
 	{
 		if (const auto position = playHead->getPosition())
 		{
+			const bool hostPlaying = position->getIsPlaying();
+			sequencer.hostPlaying.store(hostPlaying);
 			if (const auto bpm = position->getBpm())
 			{
 				state.bpm = *bpm;
 				sequencer.bpm.store(static_cast<float>(*bpm));
 			}
-			if (const auto ppq = position->getPpqPosition())
-			{
+			const auto ppq = position->getPpqPosition();
+			const double sampleRate = getSampleRate();
+			if (ppq)
 				state.ppq = *ppq;
-				state.playing = position->getIsPlaying();
+			else if (hostPlaying && expectedHostPpqValid)
+				state.ppq = expectedHostPpq;
+
+			if (hostPlaying && sampleRate > 0.0 && (ppq || expectedHostPpqValid))
+			{
+				state.playing = hostPlaying;
+				expectedHostPpq = state.ppq + state.bpm / (instrument::SECONDS_PER_MINUTE * sampleRate) * numSamples;
+				expectedHostPpqValid = true;
 			}
+			else
+				expectedHostPpqValid = false;
 		}
+		else
+		{
+			sequencer.hostPlaying.store(false);
+			expectedHostPpqValid = false;
+		}
+	}
+	else
+	{
+		sequencer.hostPlaying.store(false);
+		expectedHostPpqValid = false;
 	}
 	return state;
 }

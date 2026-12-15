@@ -33,6 +33,7 @@ namespace instrument
 		// before that are stale (PatternSoundSwitch).
 		std::atomic<std::uint32_t> soundGeneration{0};
 		std::atomic<bool> isPlaying{false};
+		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a pattern is launched
 		std::atomic<float> bpm{120.0f};
 		std::atomic<int> currentStep{-1};
 
