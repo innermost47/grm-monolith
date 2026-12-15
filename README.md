@@ -32,15 +32,9 @@ Free software under the AGPL-3.0.
 - Released strings ring more naturally with the damper open, and the sustain pedal can hold their decay. Per-voice compression reduces new notes' effect on the high harmonics of notes already sounding.
 - Closing the processor clears active audio state before another DAW session opens. MIDI Learn reserves 256 parameter slots for the current 145-parameter registry.
 
-## Videos demos (headphones recommended for low frequencies)
+## Video demo 
 
-https://github.com/user-attachments/assets/8ab353e1-26dd-4b88-b067-2cb9c74c6cab
-
-https://github.com/user-attachments/assets/64c8c598-e7ec-4ce7-a754-1fc55ff63f31
-
-https://github.com/user-attachments/assets/61572cf1-47b5-4b03-bde9-a2a0af752970
-
-https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
+[![GRM Monolith VST - 4 Cinematic Ambient Pads (Physical Modeling, No Samples)](https://img.youtube.com/vi/0BL2BksePQo/maxresdefault.jpg)](https://www.youtube.com/watch?v=0BL2BksePQo)
 
 ## The GRM Family
 
