@@ -1,59 +1,60 @@
-# GRM Monolith 0.5.0: patterns with their own sound, a real room, and knobs that say what they do
+# GRM Monolith 0.5.1: shared patterns, expressive keys, and sympathetic modules
 
-A whole live set in one instance: 64 patterns, launched from the keys at the bar line, each with its own
-sound. The room becomes a real room, with walls, floor and ceiling of real materials and every module at its
-own distance. The shaker no longer crackles. And every knob now tells what it sets on the body and the exciter
-you chose, greyed only where it would not be heard.
+Patterns can now share one evolving preset: edits are shared as they happen, and saving from any pattern writes
+that shared state. Short patterns can be relaunched anywhere in a bar, LFOs can lock to tempo, and held notes
+ring more naturally. Each module can also be left to respond sympathetically without being played directly
+from the keyboard.
 
-![GRM Monolith 0.5.0](https://github.com/innermost47/grm-monolith/raw/v0.5.0/docs/screenshot-0.5.0.png)
+## Patterns and transport
 
-## Patterns and live sets
+- **A live sound shared by patterns**: patterns using the same preset share edits immediately, before saving.
+  Saving from any of those patterns writes the shared state back to the preset for all of them. Selecting a
+  pattern updates its sound in the panels and preset list without changing the engine sound of the pattern
+  currently playing in the DAW.
+- **Launch from anywhere in the bar**: in pattern-launch mode, a key can relaunch a sequence from any point in
+  the measure. Patterns shorter than a bar no longer have to wait for the next bar line.
+- The playhead is hidden in **Keys play notes** mode and shown for launched patterns.
+- **Host status follows the DAW transport**: the Host Playing indicator no longer depends on whether a
+  sequencer note is sounding. It stays steady across clip-loop boundaries and clears when the DAW stops, even
+  between notes.
 
-- **64 patterns** in four banks (A to D), chosen in the sequencer's header. Right-click a pattern to copy,
-  paste, clone it to the next free slot or clear it; a dot marks the patterns in use.
-- **MIDI mode** (a switch in the header, automatable): the keys play notes, as before, or they **launch
-  patterns** from C1. A held key starts its pattern at the next bar line and stops it when released.
-- **A sound per pattern**: each pattern keeps its own sound, saved with the project. Patterns 1 to 3 can play
-  one preset and pattern 4 another. In patterns mode, the sound switches exactly at the bar line, solved in
-  advance so the change is seamless. In notes mode, editing a pattern brings its sound to the panels.
-- Older projects open with their sequence as pattern A1.
+## Keyboard, modules, and stereo
 
-## Presets
+- Each module has a **Keyboard** switch. Turn it off to leave the module as a sympathetic resonator; sequencer
+  triggering remains independent. The module's LFO is disabled too, its selected target stays visible but
+  inactive, and its modulation ring disappears from the target knob.
+- **Key Spread** is now a signed control on each module in Resonance, defaulting to **+15%**. It moves low
+  notes left and high notes right, works for keyboard and sequencer notes, and can be reversed with a negative
+  value. It does not pan the room.
+- The compact **KT** and **KB** labels keep Keytrack and Keyboard switches aligned on one row.
 
-- The save menu now **saves over** the current preset, **saves as**, **renames** and **deletes** (to the
-  recycle bin). A preset is a sound: loading one never changes the MIDI mode.
+## LFOs and controls
 
-## Sound
+- Optional **BPM sync** for each LFO. With sync off, the rate remains in hertz; with sync on, choose a stepped
+  division from **8 bars to 1/32**. The rate knob has tick marks, the current rate or division appears above it,
+  and sync uses the same lever switch as the module controls.
+- **Tune** knobs mark octaves and label them 0, ±1 and ±2. They snap to each octave with a firm detent that
+  stops the knob until the next drag, with a little more space around the labels.
 
-- **A physical room**: pick the material of the walls, the floor and the ceiling (19 measured materials,
-  from concrete and marble to curtains and acoustic panels) and how furnished the room is. Its reverberation
-  follows Sabine's law and the absorption of the air, band by band, with a much denser tail (16 delay lines
-  instead of 4) and no metallic grain. The room is linear and neutral: it colours nothing it should not.
-- **Distance** per module (in the mixer): its direct sound arrives later and darker through the air, with
-  first and second early reflections from the walls. Pans now start centred.
-- **Shaker**: the grains keep hitting while a shake fades, only softer, as in Perry Cook's model of a
-  maraca: no more "crrr crrr". Its Grains knob goes from 4 seeds to the 512 beads of a cabasa.
-- **Beating** no longer splits the modes of tubes and of the vocal tract: a column of air has no mode pairs
-  to beat.
+## Sound and dynamics
 
-## Knobs that say what they do
+- **Longer, natural releases**: released strings continue to ring with the damper at 0, and the sustain pedal
+  can hold their tails naturally.
+- **Velocity shapes each note's excitation**: keyboard velocity affects the hardness and response of the
+  selected exciter. The hardness contribution stays within the knob's setting, and each note keeps its own
+  velocity so a new attack does not reshape notes already ringing.
+- **Compression across the voice and output**: each voice has its own compressor before the final output
+  stage. A new note no longer ducks the high harmonics of previously held notes, while the final stage still
+  controls the overall output.
 
-- Knobs are named for the exciter: a bow's **Pressure** and **Bow Speed**, a flute's **Breath** and
-  **Overblow**, a reed's **Embouchure**, a voice's **Pressed** phonation, a shaker's **Shake** and
-  **Grains**; the excitation point becomes a **Pluck, Bow, Drive or Hit Point**.
-- A knob is greyed only where turning it is not heard on the current body and exciter. Every knob was measured
-  on every body and exciter, and the test suite keeps it that way. **Size** is active again under keytrack: it
-  sets the scale of the whole instrument.
-- The LFO targets carry the names and icons of the knobs they move (21 new icons), in the plugin and in the
-  host's automation list, and a target that would not be heard is greyed.
+## Reliability
 
-## Standalone
-
-- The **space bar** plays and stops the sequencer (inside a DAW it stays the host's).
+- Closing the processor clears voices, the sequencer, compressors, room and output state before another DAW
+  session opens, preventing lingering long notes from taking down Bitwig's audio engine.
+- MIDI Learn now reserves **256 parameter slots** for the current 145-parameter registry, avoiding the Debug
+  startup assertion and keeping the newly added parameters available for MIDI mapping.
 
 ## Good to know
 
-- Presets made before 0.5.0 load as before. Sounds using a room, the shaker or Beating on a tube sound
-  different: the room is now physical and was recalibrated.
-- macOS builds are not notarised: the first time, right-click the plugin or the app and choose Open, or allow
-  it in System Settings > Privacy & Security.
+- The new per-module Key Spread starts at +15%. Existing LFOs retain their free-running rate unless BPM sync
+  is enabled.

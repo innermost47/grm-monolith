@@ -9,7 +9,7 @@ winds, voices and deep pads are yours to build from the same physics.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot-0.5.0.png)
+![GRM Monolith UI](docs/screenshot-0.5.1.png)
 
 ## Videos demos (headphones recommended for low frequencies)
 
@@ -37,17 +37,17 @@ https://github.com/user-attachments/assets/c42e2256-9a13-40dc-ad24-62b1b0a5fbe6
 
 Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its modes come from the body's own law:
 
-| Body | Model | Shape knob |
-|---|---|---|
-| **String** | Stiff string, `f_n = n f0 sqrt(1 + B n^2)`, `B = pi^3 E d^4 / (64 T L^2)` (Fletcher 1964) | - |
-| **Bar** | Free-free Euler-Bernoulli beam (`beta L` = 4.730, 7.853...) | Undercut: free bar to marimba tuning 1:4:10 (Bork 1995) |
-| **Membrane** | Circular membrane, Bessel zeros (Abramowitz & Stegun 9.5) | Dense (Weyl's law `f1 sqrt(k)`, the deep 0.1 sound) / ideal membrane / air-loaded kettledrum |
-| **Bell / Disc** | Free circular plate, Chladni's law (Rossing 1982), `lambda^2 = 5.253` (Leissa 1969) | Flat disc to minor-third church bell partials (Rossing & Perrin 1987) |
-| **Plate** | Simply supported Kirchhoff plate (Leissa 1969) | Aspect ratio 1:1 to 1:3 |
-| **Open Tube** | Air column open at both ends, end corrections (Levine & Schwinger 1948), wall losses | - |
-| **Closed Tube** | Air column closed at the mouthpiece: odd harmonics | - |
-| **Cone** | Truncated cone closed at its narrow end, `tan(kL) = -k x1` (Fletcher 1983) | Taper: complete cone (all harmonics) to cylinder (odd), didgeridoo in between |
-| **Vocal Tract** | Formants of Peterson & Barney (1952), scaled by the tract length | Vowel a - e - i - o - u |
+| Body            | Model                                                                                     | Shape knob                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **String**      | Stiff string, `f_n = n f0 sqrt(1 + B n^2)`, `B = pi^3 E d^4 / (64 T L^2)` (Fletcher 1964) | -                                                                                            |
+| **Bar**         | Free-free Euler-Bernoulli beam (`beta L` = 4.730, 7.853...)                               | Undercut: free bar to marimba tuning 1:4:10 (Bork 1995)                                      |
+| **Membrane**    | Circular membrane, Bessel zeros (Abramowitz & Stegun 9.5)                                 | Dense (Weyl's law `f1 sqrt(k)`, the deep 0.1 sound) / ideal membrane / air-loaded kettledrum |
+| **Bell / Disc** | Free circular plate, Chladni's law (Rossing 1982), `lambda^2 = 5.253` (Leissa 1969)       | Flat disc to minor-third church bell partials (Rossing & Perrin 1987)                        |
+| **Plate**       | Simply supported Kirchhoff plate (Leissa 1969)                                            | Aspect ratio 1:1 to 1:3                                                                      |
+| **Open Tube**   | Air column open at both ends, end corrections (Levine & Schwinger 1948), wall losses      | -                                                                                            |
+| **Closed Tube** | Air column closed at the mouthpiece: odd harmonics                                        | -                                                                                            |
+| **Cone**        | Truncated cone closed at its narrow end, `tan(kL) = -k x1` (Fletcher 1983)                | Taper: complete cone (all harmonics) to cylinder (odd), didgeridoo in between                |
+| **Vocal Tract** | Formants of Peterson & Barney (1952), scaled by the tract length                          | Vowel a - e - i - o - u                                                                      |
 
 * **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
