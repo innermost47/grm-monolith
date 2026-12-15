@@ -12,6 +12,7 @@
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
 #include "SectionDivider.h"
+#include "TuneSlider.h"
 
 // A module (or the room) as a front panel: sections titled like an analog synth, choices as rows of icons
 // (the label names the selected one), switches, knobs in three columns. A module's knobs are named for its body
@@ -290,7 +291,11 @@ private:
 		}
 		else
 		{
-			auto slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
+			std::unique_ptr<juce::Slider> slider;
+			if (juce::String(def.id).endsWith("_pitch"))
+				slider = std::make_unique<TuneSlider>();
+			else
+				slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
 			slider->setColour(juce::Slider::rotarySliderFillColourId, knobColour);
 			const juce::String unitCopy = def.unit;
 			slider->textFromValueFunction = [unitCopy](double v)

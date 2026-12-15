@@ -15,7 +15,7 @@ namespace grm
 	class CustomLookAndFeel : public juce::LookAndFeel_V4, public IconButton::LookAndFeelMethods
 	{
 	public:
-		static CustomLookAndFeel& getInstance()
+		static CustomLookAndFeel &getInstance()
 		{
 			static CustomLookAndFeel instance;
 			return instance;
@@ -50,7 +50,7 @@ namespace grm
 			setColour(juce::HyperlinkButton::textColourId, juce::Colour(palette.gold));
 		}
 
-		juce::Typeface::Ptr getTypefaceForFont(const juce::Font& font)
+		juce::Typeface::Ptr getTypefaceForFont(const juce::Font &font)
 		{
 			const auto requestedName = font.getTypefaceName();
 
@@ -72,12 +72,12 @@ namespace grm
 			return fontFamily.notoRegular;
 		}
 
-		juce::Colour soften(const juce::Colour& colour)
+		juce::Colour soften(const juce::Colour &colour)
 		{
 			return colour.withSaturation(colour.getSaturation() * 0.85f).brighter(0.05f);
 		}
 
-		juce::TextLayout layoutTooltipText(const juce::String& text, juce::Colour colour)
+		juce::TextLayout layoutTooltipText(const juce::String &text, juce::Colour colour)
 		{
 			const float tooltipFontSize = 12.0f;
 			const int maxToolTipWidth = 400;
@@ -92,18 +92,18 @@ namespace grm
 			return tl;
 		}
 
-		juce::Rectangle<int> getTooltipBounds(const juce::String& tipText, juce::Point<int> screenPos,
-			juce::Rectangle<int> parentArea)
+		juce::Rectangle<int> getTooltipBounds(const juce::String &tipText, juce::Point<int> screenPos,
+											  juce::Rectangle<int> parentArea)
 		{
 			const juce::TextLayout tl(layoutTooltipText(tipText, juce::Colour(warmWhite)));
 			auto w = (int)(tl.getWidth() + 16.0f);
 			auto h = (int)(tl.getHeight() + 10.0f);
 			return juce::Rectangle<int>(screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 24,
-				screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 6) : screenPos.y + 6, w, h)
+										screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 6) : screenPos.y + 6, w, h)
 				.constrainedWithin(parentArea);
 		}
 
-		void drawTooltip(juce::Graphics& graphics, const juce::String& text, int width, int height)
+		void drawTooltip(juce::Graphics &graphics, const juce::String &text, int width, int height)
 		{
 			const float corner = static_cast<float>(borders.corner);
 			juce::Rectangle<float> bounds(0.5f, 0.5f, static_cast<float>(width) - 1.0f, static_cast<float>(height) - 1.0f);
@@ -118,9 +118,9 @@ namespace grm
 				.draw(graphics, bounds.reduced(static_cast<float>(spacing.lg), static_cast<float>(spacing.base)));
 		}
 
-		void drawButtonBackground(juce::Graphics& g, juce::Button& button,
-			const juce::Colour& backgroundColour, bool shouldDrawButtonAsHighlighted,
-			bool shouldDrawButtonAsDown)
+		void drawButtonBackground(juce::Graphics &g, juce::Button &button,
+								  const juce::Colour &backgroundColour, bool shouldDrawButtonAsHighlighted,
+								  bool shouldDrawButtonAsDown)
 		{
 			auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
 			auto baseColour = soften(backgroundColour).withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.5f);
@@ -143,11 +143,11 @@ namespace grm
 			g.drawRoundedRectangle(bounds, borders.corner, borders.sm);
 		}
 
-		void drawButtonText(juce::Graphics& g, juce::TextButton& button,
-			bool /*shouldDrawButtonAsHighlighted*/, bool /*shouldDrawButtonAsDown*/)
+		void drawButtonText(juce::Graphics &g, juce::TextButton &button,
+							bool /*shouldDrawButtonAsHighlighted*/, bool /*shouldDrawButtonAsDown*/)
 		{
 			auto textColour = button.findColour(button.getToggleState() ? juce::TextButton::textColourOnId
-				: juce::TextButton::textColourOffId);
+																		: juce::TextButton::textColourOffId);
 
 			if (!button.isEnabled())
 				textColour = textColour.withAlpha(0.5f);
@@ -158,8 +158,8 @@ namespace grm
 			g.drawFittedText(button.getButtonText(), button.getLocalBounds(), juce::Justification::centred, 2, 0.8f);
 		}
 
-		void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
-			bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+		void drawToggleButton(juce::Graphics &g, juce::ToggleButton &button,
+							  bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 		{
 			const bool isChecked = button.getToggleState();
 			const bool isEnabled = button.isEnabled();
@@ -170,11 +170,11 @@ namespace grm
 			const float corner = static_cast<float>(borders.corner);
 
 			auto boxBounds = juce::Rectangle<float>(boxSize, boxSize)
-				.withCentre({ bounds.getX() + 6.0f + boxSize * 0.5f, bounds.getCentreY() });
+								 .withCentre({bounds.getX() + 6.0f + boxSize * 0.5f, bounds.getCentreY()});
 
 			auto fillColour = isChecked
-				? button.findColour(juce::ToggleButton::tickColourId)
-				: juce::Colour(palette.charcoal);
+								  ? button.findColour(juce::ToggleButton::tickColourId)
+								  : juce::Colour(palette.charcoal);
 
 			if (shouldDrawButtonAsDown)
 				fillColour = fillColour.darker(0.15f);
@@ -185,8 +185,8 @@ namespace grm
 			g.fillRoundedRectangle(boxBounds, corner);
 
 			auto borderColour = isChecked
-				? fillColour.brighter(0.25f)
-				: juce::Colour(palette.steelGrey).withAlpha(shouldDrawButtonAsHighlighted ? 0.7f : 0.45f);
+									? fillColour.brighter(0.25f)
+									: juce::Colour(palette.steelGrey).withAlpha(shouldDrawButtonAsHighlighted ? 0.7f : 0.45f);
 			g.setColour(borderColour.withMultipliedAlpha(alpha));
 			g.drawRoundedRectangle(boxBounds, corner, borders.base);
 
@@ -217,13 +217,13 @@ namespace grm
 			g.drawFittedText(button.getButtonText(), textBounds.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
 		}
 
-		void drawIconButton(juce::Graphics& g, IconButton& button, bool shouldDrawButtonAsHighlighted,
-			bool shouldDrawButtonAsDown) override
+		void drawIconButton(juce::Graphics &g, IconButton &button, bool shouldDrawButtonAsHighlighted,
+							bool shouldDrawButtonAsDown) override
 		{
 			const bool isOn = button.getToggleState();
 			drawButtonBackground(g, button,
-				button.findColour(isOn ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId),
-				shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+								 button.findColour(isOn ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId),
+								 shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
 
 			float alpha = (isOn || shouldDrawButtonAsHighlighted) ? 1.0f : opacity.alpha08;
 			if (!button.isEnabled())
@@ -233,14 +233,14 @@ namespace grm
 			IconLibrary::getInstance().draw(g, button.getShownIcon(), glyphArea, juce::Colour(palette.warmWhite).withAlpha(alpha));
 		}
 
-		juce::AlertWindow* createAlertWindow(const juce::String& title, const juce::String& message,
-			const juce::String& /*button1*/,
-			const juce::String& /*button2*/,
-			const juce::String& /*button3*/,
-			juce::MessageBoxIconType iconType, int /*numButtons*/,
-			juce::Component* associatedComponent)
+		juce::AlertWindow *createAlertWindow(const juce::String &title, const juce::String &message,
+											 const juce::String & /*button1*/,
+											 const juce::String & /*button2*/,
+											 const juce::String & /*button3*/,
+											 juce::MessageBoxIconType iconType, int /*numButtons*/,
+											 juce::Component *associatedComponent)
 		{
-			auto* aw = new juce::AlertWindow(title, message, iconType, associatedComponent);
+			auto *aw = new juce::AlertWindow(title, message, iconType, associatedComponent);
 
 			aw->setColour(juce::AlertWindow::backgroundColourId, juce::Colour(palette.charcoalDark));
 			aw->setColour(juce::AlertWindow::textColourId, juce::Colour(palette.warmWhite));
@@ -249,8 +249,8 @@ namespace grm
 			return aw;
 		}
 
-		void drawAlertBox(juce::Graphics& g, juce::AlertWindow& alert, const juce::Rectangle<int>& textArea,
-			juce::TextLayout& textLayout)
+		void drawAlertBox(juce::Graphics &g, juce::AlertWindow &alert, const juce::Rectangle<int> &textArea,
+						  juce::TextLayout &textLayout)
 		{
 			g.fillAll(juce::Colour(palette.charcoalDark));
 
@@ -263,7 +263,7 @@ namespace grm
 
 			g.setColour(juce::Colour(palette.terracotta).withAlpha(0.5f));
 			g.drawLine(titleBar.getBottomLeft().x, titleBar.getBottom(), titleBar.getBottomRight().x, titleBar.getBottom(),
-				1.0f);
+					   1.0f);
 
 			textLayout.draw(g, textArea.toFloat());
 		}
@@ -283,8 +283,8 @@ namespace grm
 			return juce::Font(juce::FontOptions(fontFamily.notoRegular).withHeight(typography.regular));
 		}
 
-		void drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown, int buttonX,
-			int buttonY, int buttonW, int buttonH, juce::ComboBox& box)
+		void drawComboBox(juce::Graphics &g, int width, int height, bool isButtonDown, int buttonX,
+						  int buttonY, int buttonW, int buttonH, juce::ComboBox &box)
 		{
 			auto bounds = juce::Rectangle<float>(0.5f, 0.5f, (float)width - 1.0f, (float)height - 1.0f);
 			const float corner = borders.corner;
@@ -318,16 +318,16 @@ namespace grm
 			auto arrowZone = juce::Rectangle<float>((float)buttonX, (float)buttonY, (float)buttonW, (float)buttonH);
 
 			IconLibrary::getInstance().draw(g, IconId::caretDown, arrowZone.reduced(4.0f),
-				juce::Colour(palette.warmWhite).withAlpha(opacity.alpha04));
+											juce::Colour(palette.warmWhite).withAlpha(opacity.alpha04));
 		}
 
-		juce::Font getComboBoxFont(juce::ComboBox& /*box*/)
+		juce::Font getComboBoxFont(juce::ComboBox & /*box*/)
 		{
 			auto fontSize = typography.regular;
 			return juce::Font(juce::FontOptions(fontFamily.notoRegular).withHeight(fontSize));
 		}
 
-		void positionComboBoxText(juce::ComboBox& box, juce::Label& label)
+		void positionComboBoxText(juce::ComboBox &box, juce::Label &label)
 		{
 			auto buttonWidth = juce::jmin(box.getHeight(), 24);
 
@@ -339,7 +339,7 @@ namespace grm
 			label.setBorderSize(juce::BorderSize<int>(0, 0, 0, 0));
 		}
 
-		juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox& box, juce::Label& label)
+		juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox &box, juce::Label &label)
 		{
 			return juce::PopupMenu::Options()
 				.withTargetComponent(&box)
@@ -351,14 +351,14 @@ namespace grm
 		}
 
 		// How far a label's text may narrow to fit: its own setting, or not at all (cut with an ellipsis) when it has none.
-		static float minimumHorizontalScale(const juce::Label& label)
+		static float minimumHorizontalScale(const juce::Label &label)
 		{
 			return label.getMinimumHorizontalScale() > 0.0f ? label.getMinimumHorizontalScale() : 1.0f;
 		}
 
-		void drawLabel(juce::Graphics& g, juce::Label& label)
+		void drawLabel(juce::Graphics &g, juce::Label &label)
 		{
-			bool isSliderTextBox = (dynamic_cast<juce::Slider*>(label.getParentComponent()) != nullptr);
+			bool isSliderTextBox = (dynamic_cast<juce::Slider *>(label.getParentComponent()) != nullptr);
 
 			float currentSize = label.getFont().getHeight();
 			auto currentFont = label.getFont();
@@ -398,7 +398,7 @@ namespace grm
 					g.setColour(label.findColour(juce::Label::textColourId).withMultipliedAlpha(alpha));
 					auto textArea = getLabelBorderSize(label).subtractedFrom(label.getLocalBounds());
 					g.drawFittedText(label.getText(), textArea, label.getJustificationType(),
-						juce::jmax(1, (int)((float)textArea.getHeight() / label.getFont().getHeight())), minimumHorizontalScale(label));
+									 juce::jmax(1, (int)((float)textArea.getHeight() / label.getFont().getHeight())), minimumHorizontalScale(label));
 				}
 				return;
 			}
@@ -416,7 +416,7 @@ namespace grm
 					return;
 
 				g.drawFittedText(label.getText(), textArea, label.getJustificationType(),
-					juce::jmax(1, (int)((float)textArea.getHeight() / fontHeight)), minimumHorizontalScale(label));
+								 juce::jmax(1, (int)((float)textArea.getHeight() / fontHeight)), minimumHorizontalScale(label));
 			}
 			else if (label.isEnabled())
 			{
@@ -424,30 +424,30 @@ namespace grm
 			}
 		}
 
-		juce::BorderSize<int> getLabelBorderSize(juce::Label& /*label*/)
+		juce::BorderSize<int> getLabelBorderSize(juce::Label & /*label*/)
 		{
 			return juce::BorderSize<int>(1, 5, 1, 5);
 		}
 
-		const juce::Identifier& getDrawTicksPropertyId()
+		const juce::Identifier &getDrawTicksPropertyId()
 		{
 			static const juce::Identifier id("drawTicks");
 			return id;
 		}
 
-		const juce::Identifier& getDrawTicksSmallPropertyId()
+		const juce::Identifier &getDrawTicksSmallPropertyId()
 		{
 			static const juce::Identifier id("drawTicksSmall");
 			return id;
 		}
 
-		void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
-			float /*minSliderPos*/, float /*maxSliderPos*/,
-			const juce::Slider::SliderStyle style, juce::Slider& slider)
+		void drawLinearSlider(juce::Graphics &g, int x, int y, int width, int height, float sliderPos,
+							  float /*minSliderPos*/, float /*maxSliderPos*/,
+							  const juce::Slider::SliderStyle style, juce::Slider &slider)
 		{
 			auto accentColour = slider.isColourSpecified(juce::Slider::thumbColourId)
-				? slider.findColour(juce::Slider::thumbColourId)
-				: juce::Colour(palette.terracotta);
+									? slider.findColour(juce::Slider::thumbColourId)
+									: juce::Colour(palette.terracotta);
 
 			if (style == juce::Slider::LinearVertical || style == juce::Slider::LinearHorizontal)
 			{
@@ -458,19 +458,19 @@ namespace grm
 				if (isVertical)
 				{
 					auto cx = (float)x + (float)width * 0.5f;
-					startPoint = { cx, (float)y };
-					endPoint = { cx, (float)(y + height) };
+					startPoint = {cx, (float)y};
+					endPoint = {cx, (float)(y + height)};
 				}
 				else
 				{
 					auto cy = (float)y + (float)height * 0.5f;
-					startPoint = { (float)x, cy };
-					endPoint = { (float)(x + width), cy };
+					startPoint = {(float)x, cy};
+					endPoint = {(float)(x + width), cy};
 				}
 
 				auto trackRect = juce::Rectangle<float>(startPoint, endPoint).expanded(trackWidth * 0.5f);
 
-				const auto& props = slider.getProperties();
+				const auto &props = slider.getProperties();
 				int numTicks = props[getDrawTicksPropertyId()];
 				if (numTicks >= 2)
 				{
@@ -506,10 +506,10 @@ namespace grm
 				juce::Rectangle<float> capsule;
 				if (isVertical)
 					capsule =
-					juce::Rectangle<float>(capsuleW, capsuleH).withCentre({ (float)x + (float)width * 0.5f, sliderPos });
+						juce::Rectangle<float>(capsuleW, capsuleH).withCentre({(float)x + (float)width * 0.5f, sliderPos});
 				else
 					capsule =
-					juce::Rectangle<float>(capsuleW, capsuleH).withCentre({ sliderPos, (float)y + (float)height * 0.5f });
+						juce::Rectangle<float>(capsuleW, capsuleH).withCentre({sliderPos, (float)y + (float)height * 0.5f});
 
 				g.setColour(juce::Colours::black.withAlpha(0.5f));
 				g.fillRoundedRectangle(capsule.translated(0, 2.0f), capsuleR);
@@ -517,8 +517,8 @@ namespace grm
 				g.fillRoundedRectangle(capsule.translated(0, 1.0f), capsuleR);
 
 				juce::ColourGradient bodyGradient(juce::Colour(palette.charcoalLight).brighter(0.15f), capsule.getX(),
-					capsule.getY(), juce::Colour(palette.charcoal).darker(0.2f), capsule.getX(),
-					capsule.getBottom(), false);
+												  capsule.getY(), juce::Colour(palette.charcoal).darker(0.2f), capsule.getX(),
+												  capsule.getBottom(), false);
 				bodyGradient.addColour(0.5, juce::Colour(palette.charcoalLight).darker(0.05f));
 				g.setGradientFill(bodyGradient);
 				g.fillRoundedRectangle(capsule, capsuleR);
@@ -528,7 +528,7 @@ namespace grm
 
 				bool isActive = slider.isMouseOverOrDragging();
 				g.setColour(isActive ? juce::Colour(palette.charcoalLight).withAlpha(0.95f)
-					: juce::Colour(palette.charcoalLight).withAlpha(0.55f));
+									 : juce::Colour(palette.charcoalLight).withAlpha(0.55f));
 				g.drawRoundedRectangle(capsule.reduced(0.5f), capsuleR, 0.8f);
 
 				if (isVertical)
@@ -558,8 +558,8 @@ namespace grm
 			}
 		}
 
-		void drawGraduationTicks(juce::Graphics& g, juce::Rectangle<float> trackRect, int numTicks,
-			bool isVertical, bool small)
+		void drawGraduationTicks(juce::Graphics &g, juce::Rectangle<float> trackRect, int numTicks,
+								 bool isVertical, bool small)
 		{
 			const float majorLen = small ? 5.0f : 9.0f;
 			const float minorLen = small ? 3.0f : 5.0f;
@@ -608,21 +608,22 @@ namespace grm
 			}
 		}
 
-		void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
-			float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
-			juce::Slider& slider)
+		void drawRotarySlider(juce::Graphics &g, int x, int y, int width, int height,
+							  float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
+							  juce::Slider &slider)
 		{
 			auto accentColour = slider.isColourSpecified(juce::Slider::rotarySliderFillColourId)
-				? slider.findColour(juce::Slider::rotarySliderFillColourId)
-				: juce::Colour(palette.terracotta);
-
+									? slider.findColour(juce::Slider::rotarySliderFillColourId)
+									: juce::Colour(palette.terracotta);
 
 			if (!slider.isEnabled())
 			{
 				accentColour = juce::Colour(palette.darkGrey);
 			}
 
-			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height).reduced(6.0f);
+			const bool hasOctaveStops = (bool)slider.getProperties().getWithDefault(getOctaveTunePropertyId(), false);
+			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height)
+							  .reduced(hasOctaveStops ? 8.5f : 6.0f);
 			auto radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) / 2.0f;
 			auto toAngle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
 			auto lineW = radius * 0.18f;
@@ -630,20 +631,55 @@ namespace grm
 
 			juce::Path backgroundArc;
 			backgroundArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), arcRadius, arcRadius, 0.0f, rotaryStartAngle,
-				rotaryEndAngle, true);
+										rotaryEndAngle, true);
 
 			g.setColour(juce::Colour(palette.charcoalLight));
 			g.strokePath(backgroundArc,
-				juce::PathStrokeType(lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+						 juce::PathStrokeType(lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+			if (hasOctaveStops)
+			{
+				const float minimum = static_cast<float>(slider.getMinimum());
+				const float maximum = static_cast<float>(slider.getMaximum());
+				if (maximum > minimum)
+				{
+					const float firstOctave = std::ceil(minimum / 12.0f) * 12.0f;
+					const auto previousFont = g.getCurrentFont();
+					g.setFont(juce::FontOptions(8.0f, juce::Font::bold));
+					for (float semitones = firstOctave; semitones <= maximum; semitones += 12.0f)
+					{
+						const float proportion = (semitones - minimum) / (maximum - minimum);
+						const float angle = rotaryStartAngle + proportion * (rotaryEndAngle - rotaryStartAngle);
+						const float directionX = std::sin(angle), directionY = -std::cos(angle);
+						const float innerRadius = radius + lineW * 0.15f;
+						const bool referenceOctave = std::abs(semitones) < 0.001f;
+						const float outerRadius = radius + lineW * (referenceOctave ? 1.7f : 1.35f);
+						g.setColour(accentColour.withAlpha(referenceOctave ? 1.0f : 0.8f));
+						g.drawLine(bounds.getCentreX() + directionX * innerRadius,
+								   bounds.getCentreY() + directionY * innerRadius,
+								   bounds.getCentreX() + directionX * outerRadius,
+								   bounds.getCentreY() + directionY * outerRadius,
+								   referenceOctave ? 1.25f : 1.0f);
+
+						const int octave = static_cast<int>(std::lround(semitones / 12.0f));
+						const juce::String label = octave > 0 ? juce::String("+") + juce::String(octave) : juce::String(octave);
+						const float labelRadius = radius + 6.0f;
+						const auto labelBounds = juce::Rectangle<float>(20.0f, 12.0f).withCentre(juce::Point<float>(bounds.getCentreX() + directionX * labelRadius, bounds.getCentreY() + directionY * labelRadius));
+						g.setColour(accentColour.withAlpha(referenceOctave ? 1.0f : 0.85f));
+						g.drawText(label, labelBounds, juce::Justification::centred);
+					}
+					g.setFont(previousFont);
+				}
+			}
 
 			juce::Path valueArc;
 			valueArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), arcRadius, arcRadius, 0.0f, rotaryStartAngle,
-				toAngle, true);
+								   toAngle, true);
 
 			g.setColour(accentColour);
 			g.strokePath(valueArc, juce::PathStrokeType(lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-			const auto& props = slider.getProperties();
+			const auto &props = slider.getProperties();
 			if ((bool)props[getModActivePropertyId()])
 			{
 				const float modAmount = juce::jlimit(-1.0f, 1.0f, (float)props[getModAmountPropertyId()]);
@@ -655,21 +691,21 @@ namespace grm
 
 				juce::Path modTrack;
 				modTrack.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), modRingRadius, modRingRadius, 0.0f,
-					rotaryStartAngle, rotaryEndAngle, true);
+									   rotaryStartAngle, rotaryEndAngle, true);
 
 				g.setColour(accentColour.withAlpha(0.18f));
 				g.strokePath(modTrack,
-					juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+							 juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
 				if (std::abs(modAngle - toAngle) > 0.001f)
 				{
 					juce::Path modArc;
 					modArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), modRingRadius, modRingRadius, 0.0f,
-						juce::jmin(toAngle, modAngle), juce::jmax(toAngle, modAngle), true);
+										 juce::jmin(toAngle, modAngle), juce::jmax(toAngle, modAngle), true);
 
 					g.setColour(accentColour.withAlpha(0.75f));
 					g.strokePath(modArc,
-						juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+								 juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 				}
 
 				juce::Path modDot;
@@ -693,9 +729,9 @@ namespace grm
 			g.fillPath(pointer);
 		}
 
-		void drawScrollbar(juce::Graphics& g, juce::ScrollBar& scrollbar, int x, int y, int width,
-			int height, bool isScrollbarVertical, int thumbStartPosition, int thumbSize,
-			bool isMouseOver, bool isMouseDown)
+		void drawScrollbar(juce::Graphics &g, juce::ScrollBar &scrollbar, int x, int y, int width,
+						   int height, bool isScrollbarVertical, int thumbStartPosition, int thumbSize,
+						   bool isMouseOver, bool isMouseDown)
 		{
 			g.setColour(scrollbar.findColour(juce::ScrollBar::backgroundColourId));
 			g.fillRect((float)x, (float)y, (float)width, (float)height);
@@ -718,7 +754,7 @@ namespace grm
 			g.fillRoundedRectangle(thumbBounds, borders.corner);
 		}
 
-		void drawPopupMenuBackground(juce::Graphics& g, int width, int height)
+		void drawPopupMenuBackground(juce::Graphics &g, int width, int height)
 		{
 			g.setColour(juce::Colour(palette.charcoalDark));
 			g.fillRect(0, 0, width, height);
@@ -726,17 +762,17 @@ namespace grm
 			g.drawRect(0, 0, width, height, 1);
 		}
 
-		void drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator,
-			bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
-			const juce::String& text, const juce::String& /*shortcutKeyText*/,
-			const juce::Drawable* /*icon*/, const juce::Colour* textColourToUse)
+		void drawPopupMenuItem(juce::Graphics &g, const juce::Rectangle<int> &area, bool isSeparator,
+							   bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+							   const juce::String &text, const juce::String & /*shortcutKeyText*/,
+							   const juce::Drawable * /*icon*/, const juce::Colour *textColourToUse)
 		{
 			if (isSeparator)
 			{
 				auto separatorBounds = area.reduced(5, 0);
 				g.setColour(juce::Colour(palette.charcoalLight).withAlpha(0.5f));
 				g.drawLine(static_cast<float>(separatorBounds.getX()), static_cast<float>(separatorBounds.getCentreY()),
-					static_cast<float>(separatorBounds.getRight()), static_cast<float>(separatorBounds.getCentreY()), 0.5f);
+						   static_cast<float>(separatorBounds.getRight()), static_cast<float>(separatorBounds.getCentreY()), 0.5f);
 				return;
 			}
 
@@ -764,15 +800,15 @@ namespace grm
 			{
 				auto subMenuArea = itemBounds.removeFromRight(14).toFloat().translated(2.0f, 0.0f);
 				IconLibrary::getInstance().draw(g, IconId::caretRight, subMenuArea.reduced(5.0f),
-					juce::Colour(palette.warmWhite)
-					.withAlpha(isActive ? opacity.alpha04 : opacity.alpha04 * 0.4f));
+												juce::Colour(palette.warmWhite)
+													.withAlpha(isActive ? opacity.alpha04 : opacity.alpha04 * 0.4f));
 			}
 
 			g.setColour(textColour);
 			g.drawText(text, itemBounds, juce::Justification::centredLeft, true);
 		}
 
-		void fillTextEditorBackground(juce::Graphics& g, int width, int height, juce::TextEditor& textEditor)
+		void fillTextEditorBackground(juce::Graphics &g, int width, int height, juce::TextEditor &textEditor)
 		{
 			auto bounds = juce::Rectangle<float>(0.5f, 0.5f, (float)width - 1.0f, (float)height - 1.0f);
 			const float corner = borders.corner;
@@ -791,7 +827,7 @@ namespace grm
 			g.fillRoundedRectangle(bounds, corner);
 		}
 
-		void drawTextEditorOutline(juce::Graphics& g, int width, int height, juce::TextEditor& textEditor)
+		void drawTextEditorOutline(juce::Graphics &g, int width, int height, juce::TextEditor &textEditor)
 		{
 			if (!textEditor.isEnabled())
 				return;
@@ -819,8 +855,8 @@ namespace grm
 			}
 		}
 
-		void drawProgressBar(juce::Graphics& g, juce::ProgressBar& bar, int width, int height,
-			double progress, const juce::String& textToShow)
+		void drawProgressBar(juce::Graphics &g, juce::ProgressBar &bar, int width, int height,
+							 double progress, const juce::String &textToShow)
 		{
 			const auto background = bar.findColour(juce::ProgressBar::backgroundColourId);
 			const auto foreground = bar.findColour(juce::ProgressBar::foregroundColourId);
@@ -881,22 +917,28 @@ namespace grm
 			}
 		}
 
-		juce::CaretComponent* createCaretComponent(juce::Component* keyFocusOwner)
+		juce::CaretComponent *createCaretComponent(juce::Component *keyFocusOwner)
 		{
-			auto* caret = new juce::CaretComponent(keyFocusOwner);
+			auto *caret = new juce::CaretComponent(keyFocusOwner);
 			caret->setColour(juce::CaretComponent::caretColourId, juce::Colour(palette.steelGrey));
 			return caret;
 		}
 
-		const juce::Identifier& getModAmountPropertyId()
+		const juce::Identifier &getModAmountPropertyId()
 		{
 			static const juce::Identifier id("modAmount");
 			return id;
 		}
 
-		const juce::Identifier& getModActivePropertyId()
+		const juce::Identifier &getModActivePropertyId()
 		{
 			static const juce::Identifier id("modActive");
+			return id;
+		}
+
+		const juce::Identifier &getOctaveTunePropertyId()
+		{
+			static const juce::Identifier id("octaveTune");
 			return id;
 		}
 
@@ -910,15 +952,14 @@ namespace grm
 
 		FontFamily fontFamily;
 
-		const juce::Colour backgroundDeep{ palette.obsidian };
-		const juce::Colour backgroundDark{ palette.charcoalDark };
-		const juce::Colour backgroundLight{ palette.charcoalLight };
-		const juce::Colour textPrimary{ palette.warmWhite };
-		const juce::Colour lightGrey{ palette.mediumGrey };
-		const juce::Colour buttonPrimary{ palette.cyan };
-		const juce::Colour buttonSuccess{ palette.sageGreen };
-		const juce::Colour scrollbarThumb{ palette.teal };
-		const juce::Colour warmWhite{ palette.warmWhite };
-
+		const juce::Colour backgroundDeep{palette.obsidian};
+		const juce::Colour backgroundDark{palette.charcoalDark};
+		const juce::Colour backgroundLight{palette.charcoalLight};
+		const juce::Colour textPrimary{palette.warmWhite};
+		const juce::Colour lightGrey{palette.mediumGrey};
+		const juce::Colour buttonPrimary{palette.cyan};
+		const juce::Colour buttonSuccess{palette.sageGreen};
+		const juce::Colour scrollbarThumb{palette.teal};
+		const juce::Colour warmWhite{palette.warmWhite};
 	};
 } // namespace grm
