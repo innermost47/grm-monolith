@@ -220,6 +220,13 @@ private:
 		switch (zone)
 		{
 		case ClickZone::Velocity:
+			// Preserve the current velocity-shaped hardness the first time velocity is edited, then let
+			// the two step lanes vary independently. Right-clicking Hardness restores this linked response.
+			if (step.hardness.load() < 0.0f)
+			{
+				const float previousVelocity = juce::jlimit(0.0f, 1.0f, step.velocity.load());
+				step.hardness.store(static_cast<float>(std::pow(previousVelocity, instrument::MIDI_VELOCITY_HARDNESS_CURVE)));
+			}
 			step.velocity.store(juce::jlimit(0.05f, 1.0f, normalized));
 			break;
 		case ClickZone::StrikeZone:
