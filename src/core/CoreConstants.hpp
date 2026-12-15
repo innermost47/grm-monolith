@@ -363,6 +363,7 @@ namespace instrument
 	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s
 	constexpr double VOICE_STEAL_FADE_SECONDS = 0.003;
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
+	constexpr double SILENCE_HOLD_SECONDS = 0.12; // continuous silence, not a waveform's zero crossing
 	// The tail told to the host: endless. The plugin plays its own sequencer on the host's transport, which no
 	// input of the host wakes, and Bitwig suspends an instrument silent past its tail until its track is clicked
 	// (as GRM Hand Pan and GRM Guitar).

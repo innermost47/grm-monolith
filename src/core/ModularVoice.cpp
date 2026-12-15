@@ -61,7 +61,10 @@ namespace instrument
 	void ModularVoice::arm(const Model &m, double sr)
 	{
 		note = -1;
+		keyDown = false;
+		pedalSustained = false;
 		age = 0.0;
+		silenceTime = 0.0;
 		active = true;
 		setTiming(sr);
 		velocity = 0.0;
@@ -94,6 +97,7 @@ namespace instrument
 			f = f0;
 		arm(m, sr);
 		note = n;
+		keyDown = true;
 		velocity = vel;
 
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -112,6 +116,7 @@ namespace instrument
 
 		active = true;
 		age = 0.0;
+		silenceTime = 0.0;
 		setTiming(sr);
 
 		moduleF0[moduleIdx] = Tuning::noteFrequency(noteNum);
@@ -188,8 +193,20 @@ namespace instrument
 
 	void ModularVoice::release()
 	{
+		keyDown = false;
+		pedalSustained = false;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			releaseModule(i);
+	}
+
+	void ModularVoice::sustainRelease()
+	{
+		if (!keyDown)
+			return;
+		keyDown = false;
+		pedalSustained = true;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			exciters[i].noteOff();
 	}
 
 	void ModularVoice::fadeOut(double sr)
@@ -372,8 +389,10 @@ namespace instrument
 
 		// A voice ends when it has faded out, or when nothing holds, drives or sounds in it any more.
 		const bool silent = (std::fabs(out.left) + std::fabs(out.right)) < SILENCE_THRESHOLD;
+		const bool canRetire = !anyModuleHeld() && age > SILENCE_MIN_AGE_SECONDS && !anyExciterActive();
+		silenceTime = canRetire && silent ? silenceTime + dt : 0.0;
 		if ((fadeStep > 0.0 && fadeGain <= 0.0) ||
-			(!anyModuleHeld() && age > SILENCE_MIN_AGE_SECONDS && silent && !anyExciterActive()))
+			silenceTime >= SILENCE_HOLD_SECONDS)
 		{
 			active = false;
 			fadeStep = 0.0;

@@ -29,6 +29,8 @@ namespace instrument
 		void glideSequencerModule(int moduleIdx, int noteNum, float velocity);
 		void noteOn(int note, float velocity);
 		void noteOff(int note);
+		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
+		void setSustainPedal(bool down);
 		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);
 
@@ -51,6 +53,7 @@ namespace instrument
 		double sampleRate = 48000.0;
 		Model model;
 		TransportState blockTransport;
+		bool sustainPedalDown = false;
 		ModularVoice voices[VOICE_POOL_SIZE];
 		ModularVoice sequencerVoice;
 		RoomDSP room;

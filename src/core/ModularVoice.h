@@ -34,11 +34,14 @@ namespace instrument
 		bool glideModule(int moduleIdx, int noteNum);
 		void releaseModule(int moduleIdx);
 		void release();
+		void sustainRelease();
 		void updateLiveParams(const Model &model, double sampleRate);
 		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0);
 
 		bool isActive() const { return active; }
 		int getNote() const { return note; }
+		bool isKeyDown() const { return keyDown; }
+		bool isSustainedByPedal() const { return pedalSustained; }
 		double getAge() const { return age; }
 		// What a module radiates (before its pan), and its panned output.
 		double getModuleOutput(int moduleIdx) const { return modOut[moduleIdx]; }
@@ -64,11 +67,14 @@ namespace instrument
 
 		bool active = false;
 		bool diverged = false;
+		bool keyDown = false;
+		bool pedalSustained = false;
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		double fadeGain = 1.0;
 		double fadeStep = 0.0;
 		int note = -1;
 		double age = 0.0;
+		double silenceTime = 0.0;
 		double sampleRate = 48000.0;
 		double dt = 1.0 / 48000.0;
 		double glideKeep = 0.0; // share of a glide's remaining interval left after one control interval

@@ -58,7 +58,8 @@ namespace instrument
 	void Engine::noteOn(int note, float velocity)
 	{
 		int sounding = 0;
-		int oldest = -1;
+		int oldestReleased = -1;
+		int oldestHeld = -1;
 		int freeVoice = -1;
 		for (int i = 0; i < VOICE_POOL_SIZE; ++i)
 		{
@@ -72,10 +73,12 @@ namespace instrument
 			if (v.isFading())
 				continue;
 			++sounding;
-			if (oldest < 0 || v.getAge() > voices[oldest].getAge())
-				oldest = i;
+			int &candidate = v.isKeyDown() ? oldestHeld : oldestReleased;
+			if (candidate < 0 || v.getAge() > voices[candidate].getAge())
+				candidate = i;
 		}
 
+		const int oldest = oldestReleased >= 0 ? oldestReleased : oldestHeld;
 		if (sounding >= MAX_VOICES && oldest >= 0)
 			voices[oldest].fadeOut(sampleRate);
 		if (freeVoice < 0)
@@ -88,9 +91,23 @@ namespace instrument
 	{
 		for (auto &v : voices)
 		{
-			if (v.isActive() && !v.isFading() && v.getNote() == note)
-				v.release();
+			if (v.isActive() && !v.isFading() && v.getNote() == note && v.isKeyDown())
+			{
+				if (sustainPedalDown)
+					v.sustainRelease();
+				else
+					v.release();
+			}
 		}
+	}
+
+	void Engine::setSustainPedal(bool down)
+	{
+		if (sustainPedalDown && !down)
+			for (auto &v : voices)
+				if (v.isActive() && !v.isFading() && v.isSustainedByPedal())
+					v.release();
+		sustainPedalDown = down;
 	}
 
 	void Engine::render(juce::AudioBuffer<float> &buffer)

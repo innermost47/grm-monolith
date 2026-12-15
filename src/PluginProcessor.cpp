@@ -182,6 +182,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	const int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples);
 	if (!transport.playing)
 	{
+		engine.setSustainPedal(false);
 		sequencer.currentStep.store(-1);
 		sequencer.playingPattern.store(-1);
 		sequencerPlayer.releaseAll(engine);
@@ -223,6 +224,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			playStepsUntil(position - 1);
 			renderUntil(position);
 			midiLearn.processMidiMessage(msg);
+			if (msg.isController() && msg.getControllerNumber() == 64)
+				engine.setSustainPedal(msg.getControllerValue() >= 64);
 			if (msg.isNoteOn() || msg.isNoteOff())
 				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), engine);
 			continue; // the keys play the patterns, never notes
@@ -231,6 +234,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		playStepsUntil(position);
 		renderUntil(position);
 		midiLearn.processMidiMessage(msg);
+		if (msg.isController() && msg.getControllerNumber() == 64)
+			engine.setSustainPedal(msg.getControllerValue() >= 64);
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())
