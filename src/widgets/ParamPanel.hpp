@@ -66,7 +66,9 @@ public:
 			return list;
 		};
 		std::vector<SectionSpec> specs = {
-			{"BODY", ids({"geom", "material", "keytrack", "pitch", "size", "thickness", "tension", "shape"})},
+			{"BODY", {{prefix + "geom", ""}, {prefix + "material", ""}, {prefix + "keytrack", "KT"},
+					  {prefix + "keyboard", "KB"}, {prefix + "pitch", ""}, {prefix + "size", ""},
+					  {prefix + "thickness", ""}, {prefix + "tension", ""}, {prefix + "shape", ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
@@ -174,12 +176,16 @@ private:
 				area.removeFromTop(ROW_GAP);
 			}
 
-			for (auto *toggle : switches)
+			for (size_t i = 0; i < switches.size(); i += 2)
 			{
 				auto row = area.removeFromTop(SWITCH_HEIGHT);
-				place(*toggle->label, row.removeFromLeft(pairWidth));
-				row.removeFromLeft(GAP);
-				place(*toggle->control, row.withWidth(juce::jmin(row.getWidth(), SWITCH_WIDTH)));
+				for (size_t j = i; j < std::min(i + 2, switches.size()); ++j)
+				{
+					auto cell = row.removeFromLeft(pairWidth);
+					row.removeFromLeft(GAP);
+					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - SWITCH_WIDTH));
+					place(*switches[j]->control, cell.withWidth(juce::jmin(cell.getWidth(), SWITCH_WIDTH)));
+				}
 				area.removeFromTop(ROW_GAP);
 			}
 
@@ -251,7 +257,12 @@ private:
 			const auto view = watcher.view(c->paramId.substring(modPrefix.length()).toStdString());
 			c->control->setEnabled(view.heard);
 			c->label->setEnabled(view.heard);
-			c->baseName = juce::String(view.label);
+			if (c->paramId == modPrefix + "keytrack")
+				c->baseName = "KT";
+			else if (c->paramId == modPrefix + "keyboard")
+				c->baseName = "KB";
+			else
+				c->baseName = juce::String(view.label);
 			refreshLabel(*c);
 		}
 		repaint();
@@ -267,6 +278,8 @@ private:
 		ctrl->label->setFont(juce::FontOptions(10.5f, juce::Font::bold));
 		ctrl->label->setJustificationType(juce::Justification::centred);
 		ctrl->label->setColour(juce::Label::textColourId, juce::Colour(210, 215, 220));
+		if (displayName != juce::String(def.name))
+			ctrl->label->setTooltip(juce::String(def.name));
 		ctrl->label->addMouseListener(this, true);
 		addAndMakeVisible(*ctrl->label);
 

@@ -67,6 +67,7 @@ namespace instrument
 			m.material = readChoice(s, p + "material");
 			m.exciter = readChoice(s, p + "exciter");
 			m.keytrack = s[p + "keytrack"] >= 0.5f;
+			m.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
 			m.pitchOffset = s[p + "pitch"];
 			m.size = s[p + "size"];
 			m.thickness = s[p + "thickness"];

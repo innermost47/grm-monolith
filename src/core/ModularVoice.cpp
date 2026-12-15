@@ -142,11 +142,14 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			moduleVelocity[i] = vel;
-			holdModule(i, true, m);
-			if (m.modules[i].geom != GEOM_OFF)
-				exciters[i].noteOn(m.modules[i].exciter, excitation(i, m.modules[i]));
 			moduleHasNote[i] = true;
 			moduleKeyboardPosition[i] = keyboardPosition(n);
+			if (m.modules[i].keyboardEnabled)
+			{
+				holdModule(i, true, m);
+				if (m.modules[i].geom != GEOM_OFF)
+					exciters[i].noteOn(m.modules[i].exciter, excitation(i, m.modules[i]));
+			}
 		}
 	}
 
@@ -217,7 +220,7 @@ namespace instrument
 
 	void ModularVoice::releaseModule(int moduleIdx)
 	{
-		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES)
+		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx])
 			return;
 		exciters[moduleIdx].noteOff();
 		moduleHeld[moduleIdx] = false;
