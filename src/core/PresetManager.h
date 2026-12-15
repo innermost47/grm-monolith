@@ -39,6 +39,9 @@ namespace instrument
 
 		// Called when the list of programs or the selected one changes by a save, a rename or a deletion.
 		std::function<void()> onProgramsChanged;
+		// Called after a preset is saved or renamed, so patterns attached to it follow the saved preset.
+		std::function<void(const juce::String &)> onPresetSaved;
+		std::function<void(const juce::String &, const juce::String &)> onPresetRenamed;
 
 		static constexpr const char *INIT_NAME = "Init";
 		static constexpr int NO_PRESET = -1;

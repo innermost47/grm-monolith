@@ -99,6 +99,17 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange);
 	presets.onProgramsChanged = [this]
 	{ updateHostDisplay(ChangeDetails().withProgramChanged(true)); };
+	presets.onPresetSaved = [this](const juce::String &name)
+	{
+		std::vector<float> values;
+		const auto &defs = instrument::ParameterRegistry::definitions();
+		values.reserve(defs.size());
+		for (std::size_t i = 0; i < defs.size(); ++i)
+			values.push_back(parameterSource.valueAt(i));
+		sequencer.sounds.replacePreset(name, values);
+	};
+	presets.onPresetRenamed = [this](const juce::String &oldName, const juce::String &newName)
+	{ sequencer.sounds.renamePreset(oldName, newName); };
 
 	sequencerPlayer.attachSounds(&soundSwitch);
 	instrument::PatternSoundSync::Live live;
@@ -124,10 +135,12 @@ bool GrmMonolithAudioProcessor::keysPlayPatterns() const
 	return static_cast<int>(midiModeParam->load()) == instrument::SEQ_MIDI_MODE_PATTERNS;
 }
 
-// The active pattern: the playing one when the keys launch the patterns, the edited one when they play notes.
 void GrmMonolithAudioProcessor::timerCallback()
 {
-	soundSync->update(keysPlayPatterns() ? sequencer.soundPattern.load() : sequencer.editedPattern.load());
+	// The parameters and preset bar follow the pattern selected in the interface. In patterns mode, processBlock
+	// deliberately ignores the solver models from these parameters so selecting another pattern cannot replace the
+	// sound that the DAW is currently playing.
+	soundSync->update(sequencer.editedPattern.load());
 }
 
 void GrmMonolithAudioProcessor::writeSound(const std::vector<float>& values)
@@ -157,9 +170,10 @@ void GrmMonolithAudioProcessor::releaseResources() {}
 void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
 	juce::ScopedNoDenormals noDenormals;
+	const bool patternsMode = keysPlayPatterns();
 
 	if (const auto* newModel = modelExchange.consume())
-		if (soundSwitch.accepts(*newModel))
+		if (!patternsMode && soundSwitch.accepts(*newModel))
 			engine.updateModel(*newModel);
 	soundSwitch.beginBlock(engine);
 
@@ -175,7 +189,6 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
 	// The patterns' keys are read for the whole block first (as GRM Hand Pan): a key the host places on a bar line
 	// starts its pattern on that very bar, and a key let go on one stops it before it plays again.
-	const bool patternsMode = keysPlayPatterns();
 	if (patternsMode)
 	{
 		for (const auto metadata : midiMessages)

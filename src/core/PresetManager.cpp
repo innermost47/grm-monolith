@@ -45,6 +45,8 @@ namespace instrument
 		if (parameters == nullptr || !library.write(name, *PresetState::sound(*parameters)))
 			return false;
 		select(name);
+		if (onPresetSaved)
+			onPresetSaved(currentName());
 		return true;
 	}
 
@@ -72,9 +74,12 @@ namespace instrument
 
 	bool PresetManager::renameCurrent(const juce::String &name)
 	{
-		if (!isUserPreset() || !library.rename(currentName(), name))
+		const auto oldName = currentName();
+		if (!isUserPreset() || !library.rename(oldName, name))
 			return false;
 		select(name);
+		if (onPresetRenamed)
+			onPresetRenamed(oldName, currentName());
 		return true;
 	}
 

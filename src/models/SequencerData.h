@@ -24,8 +24,8 @@ namespace instrument
 		std::atomic<int> editedPattern{0};	// the pattern the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingPattern{-1}; // the pattern the audio thread plays (-1: none), for the interface
 
-		// Each pattern's own sound (PatternSounds): the sound of the active pattern (the edited one in the notes'
-		// MIDI mode, the playing one in the patterns' mode) is the parameters' (PatternSoundSync).
+		// Each pattern's own sound (PatternSounds). PatternSoundSync keeps the selected pattern in the parameters
+		// for the interface; PatternSoundSwitch changes the audio sound at pattern boundaries.
 		PatternSounds sounds;
 		std::atomic<int> soundPattern{-1};	// patterns' mode: the pattern whose sound the audio plays (-1: none yet)
 		std::atomic<int> requestedSound{-1}; // patterns' mode: the pattern a held key asks for, solved ahead

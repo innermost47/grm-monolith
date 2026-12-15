@@ -37,5 +37,6 @@ namespace instrument
 		const PatternModel *latest = nullptr;
 		int waiting = -1; // a started pattern whose sound is not solved yet
 		std::uint32_t minimumGeneration = 0;
+		std::uint32_t appliedVersion = 0;
 	};
 }

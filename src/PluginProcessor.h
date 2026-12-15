@@ -17,7 +17,7 @@
 #include "models/PatternModel.hpp"
 #include "models/SequencerData.h"
 
-// The timer keeps the parameters on the active pattern's sound (PatternSoundSync): it runs editor or not.
+// The timer keeps the parameters and preset bar on the selected pattern's sound (PatternSoundSync): it runs editor or not.
 class GrmMonolithAudioProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:

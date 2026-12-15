@@ -10,11 +10,10 @@
 
 namespace instrument
 {
-	// Keeps the parameters and the active pattern's sound one and the same (interface's thread). The active
-	// pattern is the edited one in the notes' MIDI mode, the playing one in the patterns' mode. While a pattern is
-	// active and in use (steps or a sound), the live sound is its sound: knobs and presets included. When another
-	// becomes active, the one left keeps the live sound, then the new one's sound is written into the parameters
-	// (the session's excepted) with its preset's name; a pattern without a sound keeps the sound playing.
+	// Keeps the parameters and the selected pattern's sound in sync on the interface's thread. The selected
+	// pattern's sound is shown in the controls and preset bar even while another pattern plays in the DAW. When
+	// selection changes, the pattern left keeps the live sound and the selected pattern's sound is loaded into the
+	// parameters (the session's excepted); a pattern without a sound keeps the current controls.
 	class PatternSoundSync
 	{
 	public:
@@ -29,9 +28,9 @@ namespace instrument
 
 		PatternSoundSync(SequencerData &data, Live live);
 
-		// Called often (a timer of the interface's thread) with the active pattern (-1: none).
-		void update(int activePattern);
-		int activePattern() const { return active; }
+		// Called often (a timer of the interface's thread) with the selected pattern (-1: none).
+		void update(int selectedPattern);
+		int selectedPattern() const { return selected; }
 
 	private:
 		PatternSound liveSound() const;
@@ -39,7 +38,7 @@ namespace instrument
 
 		SequencerData &data;
 		Live live;
-		int active = -1;
+		int selected = -1;
 		int lastHeard = -1; // SequencerData::soundPattern last seen
 	};
 }

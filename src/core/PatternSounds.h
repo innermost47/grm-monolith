@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <vector>
 #include "core/CoreConstants.hpp"
 #include "models/PatternSound.hpp"
 #include "models/Settings.hpp"
@@ -22,8 +23,13 @@ namespace instrument
 		bool has(int pattern) const { return version(pattern) != 0; }
 
 		std::optional<PatternSound> get(int pattern) const;
-		// Gives a pattern this sound; a sound equal to the one it has changes nothing (same version).
+		// Gives a pattern this sound and shares its unsaved values with patterns using the same preset name.
+		// Patterns whose sound does not change keep their version.
 		void set(int pattern, const PatternSound &sound);
+		// Replaces a saved preset's sound in every pattern that uses it. Session parameters are kept per pattern.
+		void replacePreset(const juce::String &preset, const std::vector<float> &values);
+		// Renames the preset attached to every matching pattern without changing its sound version.
+		void renamePreset(const juce::String &oldName, const juce::String &newName);
 		void clear(int pattern);
 		void clearAll();
 

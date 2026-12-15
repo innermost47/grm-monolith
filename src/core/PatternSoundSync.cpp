@@ -21,19 +21,19 @@ namespace instrument
 
 	void PatternSoundSync::keepLiveSound()
 	{
-		if (active >= 0 && (data.isEdited(active) || data.sounds.has(active)))
-			data.sounds.set(active, liveSound());
+		if (selected >= 0 && (data.isEdited(selected) || data.sounds.has(selected)))
+			data.sounds.set(selected, liveSound());
 	}
 
-	void PatternSoundSync::update(int activePattern)
+	void PatternSoundSync::update(int selectedPattern)
 	{
 		const int heard = data.soundPattern.load();
-		const bool switched = activePattern != active || heard != lastHeard;
-		if (activePattern != active)
+		const bool switched = selectedPattern != selected || heard != lastHeard;
+		if (selectedPattern != selected)
 		{
 			keepLiveSound(); // what was tweaked since the last call stays with the pattern left
-			active = activePattern;
-			if (const auto sound = data.sounds.get(active))
+			selected = selectedPattern;
+			if (const auto sound = data.sounds.get(selected))
 			{
 				live.write(sound->values);
 				live.showPreset(sound->preset);
