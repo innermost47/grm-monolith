@@ -25,11 +25,13 @@ namespace instrument
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
 		bool updateModel(const Model &model);
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
-		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity);
+		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity,
+			float strikeZone = SEQ_ARTICULATION_INHERIT, float hardness = SEQ_ARTICULATION_INHERIT);
 		void releaseSequencerModule(int moduleIdx);
 		// The note sounding on sequencer track `moduleIdx` slides to `noteNum` without a new attack; a module that no
 		// longer sounds (silenced by the safety net) plays `noteNum` afresh instead.
-		void glideSequencerModule(int moduleIdx, int noteNum, float velocity);
+		void glideSequencerModule(int moduleIdx, int noteNum, float velocity,
+			float strikeZone = SEQ_ARTICULATION_INHERIT, float hardness = SEQ_ARTICULATION_INHERIT);
 		void noteOn(int note, float velocity);
 		void noteOff(int note);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.

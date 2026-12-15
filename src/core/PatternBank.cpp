@@ -17,7 +17,8 @@ namespace instrument
 			for (int s = 0; s < SEQ_STEPS; ++s)
 			{
 				const auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
-				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load()};
+				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {
+					step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load(), step.strikeZone.load(), step.hardness.load()};
 			}
 		}
 		snapshot.sound = data.sounds.get(pattern);
@@ -36,6 +37,8 @@ namespace instrument
 				step.velocity.store(values.velocity);
 				step.slide.store(values.slide);
 				step.gate.store(values.gate);
+				step.strikeZone.store(values.strikeZone);
+				step.hardness.store(values.hardness);
 			}
 		}
 		if (snapshot.sound)

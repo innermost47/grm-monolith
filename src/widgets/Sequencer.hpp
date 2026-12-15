@@ -17,7 +17,7 @@
 #include "../style/IconLibrary.h"
 #include "NoteGridPicker.h"
 
-class StepSequencerComponent : public juce::Component, private juce::Timer
+class StepSequencerComponent : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
 	// Each track plays its module with that module's exciter: `exciterOf(track)` reads it, `cycleExciter(track)`
@@ -26,6 +26,7 @@ public:
 	{
 		std::function<int(int)> exciterOf;
 		std::function<void(int)> cycleExciter;
+		std::function<float(int)> strikePositionOf; // normalized 0 (centre) .. 1 (edge)
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
@@ -60,6 +61,9 @@ public:
 				const int exciter = exciterAccess.exciterOf(t);
 				changed |= exciter != drawnExciter[t];
 				drawnExciter[t] = exciter;
+				const float strikePosition = exciterAccess.strikePositionOf ? exciterAccess.strikePositionOf(t) : 0.14f;
+				changed |= std::abs(strikePosition - drawnStrikePosition[t]) > 1.0e-4f;
+				drawnStrikePosition[t] = strikePosition;
 			}
 			if (changed)
 				repaint();
@@ -152,16 +156,82 @@ public:
 		}
 	}
 
+	void mouseMove(const juce::MouseEvent &e) override
+	{
+		const auto hit = hitTestStep(e.position);
+		switch (std::get<2>(hit))
+		{
+		case ClickZone::Velocity:
+			setTooltip("Velocity");
+			break;
+		case ClickZone::StrikeZone:
+			setTooltip("Zone: right-click to use module control");
+			break;
+		case ClickZone::Hardness:
+			setTooltip("Hardness: right-click for velocity response; module control sets maximum");
+			break;
+		default:
+			setTooltip({});
+			break;
+		}
+	}
+
+	void mouseExit(const juce::MouseEvent &) override { setTooltip({}); }
+
 private:
-	enum class ClickZone { None, Gate, Note, Velocity };
+	enum class ClickZone { None, Gate, Note, Velocity, StrikeZone, Hardness };
 
 	static constexpr float HEADER_HEIGHT = 32.0f;
 	static constexpr float GRID_GAP = 6.0f;
 	static constexpr float TRACK_HEADER_WIDTH = 98.0f;
+	static constexpr float STEP_NUMBER_HEIGHT = 16.0f;
+	static constexpr float NOTE_CHOICE_HEIGHT = 17.0f;
 	static constexpr float HEADER_BUTTON_WIDTH = 34.0f;
 	static constexpr float ICON_PADDING = 4.0f;
 	static constexpr float SLIDE_TIE_HEIGHT = 3.0f; // the tie under the gates of a slide and its next step
 	static constexpr float HEADER_CENTRE_MARGIN = 14.0f;
+	static constexpr float ARTICULATION_LANE_GAP = 1.0f;
+	static constexpr float ARTICULATION_LABEL_HEIGHT = 6.0f;
+	static constexpr const char *ARTICULATION_LABELS[3] = {"V", "Z", "H"};
+
+	static std::array<juce::Rectangle<float>, 3> articulationLanes(juce::Rectangle<float> area)
+	{
+		const float width = (area.getWidth() - 2.0f * ARTICULATION_LANE_GAP) / 3.0f;
+		auto velocity = area.removeFromLeft(width);
+		area.removeFromLeft(ARTICULATION_LANE_GAP);
+		auto strikeZone = area.removeFromLeft(width);
+		area.removeFromLeft(ARTICULATION_LANE_GAP);
+		auto hardness = area.removeFromLeft(width);
+		return {velocity, strikeZone, hardness};
+	}
+
+	static juce::Colour articulationColour(int lane)
+	{
+		constexpr std::uint32_t colours[3] = {0xffB4B4B7, 0xffD0D0D2, 0xffECECEE};
+		return juce::Colour(colours[juce::jlimit(0, 2, lane)]);
+	}
+
+	void setArticulationValue(int track, int stepIndex, ClickZone zone, juce::Point<float> position,
+		juce::Rectangle<float> laneArea)
+	{
+		auto &step = seqData.steps(track)[static_cast<size_t>(stepIndex)];
+		const float normalized = juce::jlimit(0.0f, 1.0f, (laneArea.getBottom() - position.y) / juce::jmax(1.0f, laneArea.getHeight()));
+		step.gate.store(true);
+		switch (zone)
+		{
+		case ClickZone::Velocity:
+			step.velocity.store(juce::jlimit(0.05f, 1.0f, normalized));
+			break;
+		case ClickZone::StrikeZone:
+			step.strikeZone.store(normalized);
+			break;
+		case ClickZone::Hardness:
+			step.hardness.store(normalized);
+			break;
+		default:
+			return;
+		}
+	}
 
 	juce::Colour trackColour(int trackIdx) const
 	{
@@ -257,6 +327,7 @@ private:
 	ExciterAccess exciterAccess;
 	const std::atomic<float>* midiMode;
 	int drawnExciter[instrument::SEQ_TRACKS] = {-1, -1, -1, -1};
+	float drawnStrikePosition[instrument::SEQ_TRACKS] = {-1.0f, -1.0f, -1.0f, -1.0f};
 	ui::Palette palette{};
 	int lastDrawnStep = -1;
 	int lastDrawnPattern = -1;
@@ -394,6 +465,7 @@ private:
 
 		int currentPlayingStep = shouldShowPlayhead() ? seqData.currentStep.load() : -1;
 		float stepW = r.getWidth() / 16.0f;
+		const float inheritedZone = exciterAccess.strikePositionOf ? exciterAccess.strikePositionOf(trackIdx) : 0.14f;
 		std::array<juce::Rectangle<float>, instrument::SEQ_STEPS> gateAreas;
 
 		for (int i = 0; i < 16; ++i)
@@ -407,7 +479,7 @@ private:
 			int note = seqData.steps(trackIdx)[i].note.load();
 			bool isCurrent = (currentPlayingStep == i);
 
-			auto gateArea = stepBox.removeFromTop(18.0f);
+			auto gateArea = stepBox.removeFromTop(STEP_NUMBER_HEIGHT);
 			gateAreas[static_cast<size_t>(i)] = gateArea;
 			if (gate)
 			{
@@ -425,7 +497,7 @@ private:
 			g.drawText(juce::String(i + 1), gateArea, juce::Justification::centred);
 
 			stepBox.removeFromTop(2.0f);
-			auto noteArea = stepBox.removeFromTop(19.0f);
+			auto noteArea = stepBox.removeFromTop(NOTE_CHOICE_HEIGHT);
 			g.setColour(juce::Colour(palette.charcoalDark));
 			g.fillRoundedRectangle(noteArea, 2.0f);
 			g.setColour(gate ? accent.withAlpha(0.5f) : juce::Colour(palette.charcoalLight));
@@ -445,15 +517,32 @@ private:
 			g.fillPath(caret);
 
 			stepBox.removeFromTop(2.0f);
-			auto velTrack = stepBox;
-			g.setColour(juce::Colour(palette.charcoalDark));
-			g.fillRoundedRectangle(velTrack, 1.5f);
-
-			if (gate)
+			const auto laneLabels = articulationLanes(stepBox.removeFromBottom(ARTICULATION_LABEL_HEIGHT));
+			const auto lanes = articulationLanes(stepBox);
+			const auto &step = seqData.steps(trackIdx)[static_cast<size_t>(i)];
+			const float zone = juce::jlimit(0.0f, 1.0f,
+				step.strikeZone.load() >= 0.0f ? step.strikeZone.load() : inheritedZone);
+			const float velocityHardness = static_cast<float>(std::pow(vel, instrument::MIDI_VELOCITY_HARDNESS_CURVE));
+			const float hardness = juce::jlimit(0.0f, 1.0f,
+				step.hardness.load() >= 0.0f ? step.hardness.load() : velocityHardness);
+			const float values[3] = {vel, zone, hardness};
+			for (int lane = 0; lane < 3; ++lane)
 			{
-				auto velFill = velTrack.withTop(velTrack.getBottom() - velTrack.getHeight() * vel);
-				g.setColour(isMuted ? juce::Colour(palette.steelGrey) : accent.brighter(0.15f));
-				g.fillRoundedRectangle(velFill, 1.5f);
+				const auto laneArea = lanes[static_cast<size_t>(lane)];
+				g.setColour(juce::Colour(palette.charcoalDark));
+				g.fillRoundedRectangle(laneArea, 1.0f);
+				if (gate)
+				{
+					const auto fill = laneArea.withTop(laneArea.getBottom() - laneArea.getHeight() * values[lane]);
+					g.setColour(articulationColour(lane).withAlpha(isMuted ? 0.45f : 1.0f));
+					g.fillRoundedRectangle(fill, 1.0f);
+				}
+			}
+			g.setFont(juce::FontOptions(6.5f, juce::Font::bold));
+			for (int lane = 0; lane < 3; ++lane)
+			{
+				g.setColour(articulationColour(lane));
+				g.drawText(ARTICULATION_LABELS[lane], laneLabels[static_cast<size_t>(lane)], juce::Justification::centred);
 			}
 
 			if (isCurrent)
@@ -498,18 +587,24 @@ private:
 				if (stepIdx >= 0 && stepIdx < 16)
 				{
 					auto stepBox = juce::Rectangle<float>(r.getX() + stepIdx * stepW, r.getY(), stepW, r.getHeight()).reduced(1.0f, 1.0f);
-					auto gateArea = stepBox.removeFromTop(18.0f);
+					auto gateArea = stepBox.removeFromTop(STEP_NUMBER_HEIGHT);
 					if (gateArea.contains(pos))
 						return { t, stepIdx, ClickZone::Gate, gateArea };
 
 					stepBox.removeFromTop(2.0f);
-					auto noteArea = stepBox.removeFromTop(19.0f);
+					auto noteArea = stepBox.removeFromTop(NOTE_CHOICE_HEIGHT);
 					if (noteArea.contains(pos))
 						return { t, stepIdx, ClickZone::Note, noteArea };
 
 					stepBox.removeFromTop(2.0f);
-					if (stepBox.contains(pos))
-						return { t, stepIdx, ClickZone::Velocity, stepBox };
+					stepBox.removeFromBottom(ARTICULATION_LABEL_HEIGHT);
+					const auto lanes = articulationLanes(stepBox);
+					if (lanes[0].contains(pos))
+						return { t, stepIdx, ClickZone::Velocity, lanes[0] };
+					if (lanes[1].contains(pos))
+						return { t, stepIdx, ClickZone::StrikeZone, lanes[1] };
+					if (lanes[2].contains(pos))
+						return { t, stepIdx, ClickZone::Hardness, lanes[2] };
 				}
 			}
 		}
@@ -609,6 +704,15 @@ private:
 		auto [t, stepIdx, zone, targetArea] = hitTestStep(e.position);
 		if (t >= 0 && stepIdx >= 0)
 		{
+			if (isClick && e.mods.isPopupMenu() && (zone == ClickZone::StrikeZone || zone == ClickZone::Hardness))
+			{
+				if (zone == ClickZone::StrikeZone)
+					seqData.steps(t)[stepIdx].strikeZone.store(instrument::SEQ_ARTICULATION_INHERIT);
+				else
+					seqData.steps(t)[stepIdx].hardness.store(instrument::SEQ_ARTICULATION_INHERIT);
+				repaint();
+				return;
+			}
 			if (isClick)
 			{
 				if (zone == ClickZone::Gate)
@@ -620,24 +724,15 @@ private:
 				{
 					openNoteMenu(t, stepIdx, targetArea);
 				}
-				else if (zone == ClickZone::Velocity)
+				else if (zone == ClickZone::Velocity || zone == ClickZone::StrikeZone || zone == ClickZone::Hardness)
 				{
-					seqData.steps(t)[stepIdx].gate.store(true);
-					float v = juce::jlimit(0.05f, 1.0f, (targetArea.getBottom() - e.position.y) / targetArea.getHeight());
-					seqData.steps(t)[stepIdx].velocity.store(v);
+					setArticulationValue(t, stepIdx, zone, e.position, targetArea);
 					repaint();
 				}
 			}
-			else
+			else if (zone == ClickZone::Velocity || zone == ClickZone::StrikeZone || zone == ClickZone::Hardness)
 			{
-				auto boundsLocal = rects[t].reduced(4.0f);
-				boundsLocal.removeFromLeft(TRACK_HEADER_WIDTH);
-				float stepW = boundsLocal.getWidth() / 16.0f;
-				auto stepBox = juce::Rectangle<float>(boundsLocal.getX() + stepIdx * stepW, boundsLocal.getY(), stepW, boundsLocal.getHeight()).reduced(1.0f, 1.0f);
-				stepBox.removeFromTop(18.0f + 2.0f + 19.0f + 2.0f);
-
-				float v = juce::jlimit(0.05f, 1.0f, (stepBox.getBottom() - e.position.y) / stepBox.getHeight());
-				seqData.steps(t)[stepIdx].velocity.store(v);
+				setArticulationValue(t, stepIdx, zone, e.position, targetArea);
 				repaint();
 			}
 		}

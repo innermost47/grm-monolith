@@ -9,7 +9,28 @@ winds, voices and deep pads are yours to build from the same physics.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot-0.5.1.png)
+![GRM Monolith UI](docs/screenshot-0.5.2.png)
+
+## Recent releases
+
+### 0.5.2
+
+- **Live pattern launch** queues the selected pattern until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, pattern changes are immediate.
+- Each step has three vertical bars for **V**elocity, strike **Z**one and **H**ardness; previously, only velocity was editable per step. Right-click Zone to restore the module's Strike Point, or Hardness to restore velocity-shaped hardness.
+- The sequencer's step and note cells are slightly shorter to leave more room beneath them.
+- The four Snare controls fit on one row, keeping **Level** visible.
+
+### 0.5.1
+
+- Patterns that use the same preset share edits immediately, including unsaved edits. Saving from any of them updates that preset for every linked pattern. Selecting a pattern updates the interface and preset list without changing the sound of the pattern currently playing in the DAW.
+- Pattern launch can retrigger from anywhere in a measure, including for patterns shorter than one bar.
+- The sequencer playhead is hidden in **Keys play notes** mode. In a DAW, the **Host Playing** indicator follows the transport, including loop boundaries and stops between notes.
+- Each module has a **Keyboard** switch for keyboard mode. A module with Keyboard off can resonate sympathetically; its LFO, selected target and modulation ring are disabled while off, while sequencer triggering remains independent.
+- Each module has a signed **Key Spread** control, initially set to +15%, for stereo placement by note. It works with keyboard and sequencer notes, can be reversed independently per module, and does not affect the room.
+- LFOs can optionally sync to the BPM, with divisions from 8 bars to 1/32; with sync off, the rate remains in hertz. The speed knob has tick marks and displays its current rate or division above it. Tune controls show octave labels (0, ±1, ±2) and have firm detents at each octave. Compact **KT** and **KB** labels keep the Keytrack and Keyboard switches aligned on one row.
+- Keyboard velocity shapes each note's exciter hardness and response without changing notes already ringing; the velocity contribution stays within the module's Hardness setting.
+- Released strings ring more naturally with the damper open, and the sustain pedal can hold their decay. Per-voice compression reduces new notes' effect on the high harmonics of notes already sounding.
+- Closing the processor clears active audio state before another DAW session opens. MIDI Learn reserves 256 parameter slots for the current 145-parameter registry.
 
 ## Videos demos (headphones recommended for low frequencies)
 
@@ -51,7 +72,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 * **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
-* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone).
+* **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone). **Key Spread** independently places low and high notes across the stereo field for each module; its default is +15%, and negative values reverse the direction.
 
 ### Exciters
 
@@ -84,22 +105,26 @@ On the solver thread, cppgrm builds one relational network for the instrument: e
 * **No jumps**: changing a body while it rings (material, size, an LFO...) keeps the output continuous; the new body's own level comes with the next note.
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
-* **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper.
+* **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
+* **Keyboard switch**: in keyboard mode, disable direct keyboard excitation on a module to leave it ringing sympathetically. Its LFO and selected target modulation are disabled with it. Sequencer triggering remains independent.
 
 ### Modulation
 
-One LFO per module (sine, triangle, saw, square, chaos) on tune, tension, size, thickness, shape, excitation or listening point, loss, brightness, pan, force or hardness, computed at control rate. Each target carries the name and icon of the knob it moves, following the module's body and exciter (a bowed module's LFO moves Pressure and Bow Speed), and a target that would not be heard is greyed.
+One LFO per module (sine, triangle, saw, square, chaos) on tune, tension, size, thickness, shape, excitation or listening point, loss, brightness, pan, force or hardness, computed at control rate. Each target carries the name and icon of the knob it moves, following the module's body and exciter (a bowed module's LFO moves Pressure and Bow Speed), and a target that would not be heard is greyed. LFO rate can run freely in hertz or sync to the host BPM from 8 bars to 1/32. Tune knobs mark octaves and have firm detents at each octave.
 
 ### Sequencer
 
-* Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain).
+* Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain). Three narrow per-step lanes control velocity (**V**), strike zone (**Z**) and hardness (**H**) independently; right-click strike zone or hardness to inherit the module setting or velocity response.
 * **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
-* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. A held key starts its pattern at the next bar line and stops it when released; the last key held wins.
-* **A sound per pattern**: each pattern keeps its own sound, saved with the project (patterns 1 to 3 on one preset, pattern 4 on another). In notes mode, editing a pattern brings its sound to the panels; in patterns mode, each pattern switches to its sound exactly at its bar line, solved in advance so the switch is seamless. Build a whole live set in one instance.
+* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. Pattern launch can start from anywhere in a measure. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
+* **Shared preset state**: patterns can reference different presets, and patterns using the same preset share edits immediately, before saving. Saving from any linked pattern updates the preset for all of them. Selecting a pattern updates the panels and preset list without changing the sound of the pattern currently playing in the DAW. In patterns mode, a pattern's sound is switched at its launch point and solved in advance for a seamless change.
+* In **Keys play notes** mode, the sequencer playhead is hidden. In a DAW, the **Host Playing** indicator reflects the host transport even when no sequencer note is sounding, and stays steady across clip-loop boundaries.
+* **Velocity, strike zone and hardness**: each step can override the module's strike position and the velocity-shaped hardness, in addition to its velocity. Keyboard velocity also shapes each note's exciter response without changing notes already ringing.
+* **Tune** knobs mark octaves and have a firm detent at each octave. In the snare section, all four controls, including **Level**, fit on one row.
 * **Slide**, as on a TB-303 but with no oscillator: click a step again to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way. Click once more to clear the step.
 * **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. No play button, no tempo to set.
-* **Standalone**: its own clock, play / stop (button or space bar) and tempo.
+* **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live pattern changes apply immediately while stopped.
 * Patterns are saved with the session; projects from before the patterns open as pattern A1.
 
 ### Presets

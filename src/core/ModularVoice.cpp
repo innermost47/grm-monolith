@@ -59,6 +59,7 @@ namespace instrument
 			moduleF0[i] = glideTargetF0[i] = 440.0;
 			gliding[i] = false;
 			moduleVelocity[i] = moduleDamper[i] = 0.0;
+			moduleStrikeZone[i] = moduleHardnessAmount[i] = SEQ_ARTICULATION_INHERIT;
 			moduleKeyboardPosition[i] = 0.0;
 			forceScale[i] = 1.0;
 			hardnessOffset[i] = panOffset[i] = 0.0;
@@ -88,7 +89,10 @@ namespace instrument
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double velocityHardness = hardnessMaximum * std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
-		c.hardness = std::clamp(velocityHardness + hardnessOffset[i], PARAM_UNIT_MIN, hardnessMaximum);
+		const double stepHardness = moduleHardnessAmount[i] >= 0.0
+			? hardnessMaximum * std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
+			: velocityHardness;
+		c.hardness = std::clamp(stepHardness + hardnessOffset[i], PARAM_UNIT_MIN, hardnessMaximum);
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
 		c.coupling = bodies[i].getLowestDriveCoupling();
@@ -112,6 +116,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			moduleVelocity[i] = 0.0;
+			moduleStrikeZone[i] = moduleHardnessAmount[i] = SEQ_ARTICULATION_INHERIT;
 			moduleHasNote[i] = false;
 			moduleKeyboardPosition[i] = 0.0;
 			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
@@ -153,7 +158,8 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::triggerModule(int moduleIdx, int noteNum, double vel, const Model &m, double sr)
+	void ModularVoice::triggerModule(int moduleIdx, int noteNum, double vel, const Model &m, double sr,
+		double strikeZone, double hardness)
 	{
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES)
 			return;
@@ -168,6 +174,8 @@ namespace instrument
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
 		gliding[moduleIdx] = false;
 		moduleVelocity[moduleIdx] = vel;
+		moduleStrikeZone[moduleIdx] = strikeZone;
+		moduleHardnessAmount[moduleIdx] = hardness;
 		rebuildBody(moduleIdx, m);
 		holdModule(moduleIdx, true, m);
 		controlCountdown = 0;
@@ -191,12 +199,15 @@ namespace instrument
 		return happened;
 	}
 
-	bool ModularVoice::glideModule(int moduleIdx, int noteNum)
+	bool ModularVoice::glideModule(int moduleIdx, int noteNum, double strikeZone, double hardness)
 	{
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx])
 			return false;
 		glideTargetF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		moduleStrikeZone[moduleIdx] = strikeZone;
+		moduleHardnessAmount[moduleIdx] = hardness;
 		gliding[moduleIdx] = true;
+		bodyStale[moduleIdx] = true;
 		return true;
 	}
 
@@ -237,6 +248,7 @@ namespace instrument
 		bodyStale[moduleIdx] = false;
 		moduleHasNote[moduleIdx] = false;
 		moduleKeyboardPosition[moduleIdx] = 0.0;
+		moduleStrikeZone[moduleIdx] = moduleHardnessAmount[moduleIdx] = SEQ_ARTICULATION_INHERIT;
 		modOut[moduleIdx] = modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
 	}
 
@@ -284,7 +296,10 @@ namespace instrument
 	// The body as its knobs and its note make it (the network's note map), without modulation.
 	void ModularVoice::rebuildBody(int i, const Model &m)
 	{
-		bodies[i].setup(m.modules[i], moduleF0[i], sampleRate, true, &m.noteMaps[i]);
+		BodyModuleParams params = m.modules[i];
+		if (moduleStrikeZone[i] >= 0.0)
+			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
+		bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
 		bodyStale[i] = false;
 	}
 
@@ -324,6 +339,8 @@ namespace instrument
 	void ModularVoice::applyLfoModulation(int i, const Model &m, double lfoVal)
 	{
 		BodyModuleParams modParams = m.modules[i];
+		if (moduleStrikeZone[i] >= 0.0)
+			modParams.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
 
 		switch (m.modules[i].lfo.target)
 		{

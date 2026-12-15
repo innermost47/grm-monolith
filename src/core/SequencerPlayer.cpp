@@ -108,13 +108,13 @@ namespace instrument
 			const auto &s = data.steps(pattern, t)[static_cast<size_t>(patternPosition)];
 			const bool plays = data.isAudible(t) && s.gate.load();
 			if (plays && sounding[t] && tied[t])
-				engine.glideSequencerModule(t, s.note.load(), s.velocity.load());
+				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), s.strikeZone.load(), s.hardness.load());
 			else
 			{
 				if (sounding[t])
 					engine.releaseSequencerModule(t);
 				if (plays)
-					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load());
+					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), s.strikeZone.load(), s.hardness.load());
 			}
 			sounding[t] = plays;
 			tied[t] = plays && s.slide.load();

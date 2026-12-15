@@ -39,6 +39,7 @@ public:
 		for (const auto &spec : sectionSpecs)
 		{
 			Section section;
+			section.title = spec.title;
 			section.divider = std::make_unique<SectionDivider>(spec.title, accentColour);
 			addAndMakeVisible(*section.divider);
 			for (const auto &[id, label] : spec.parameters)
@@ -152,7 +153,6 @@ private:
 		auto area = getLocalBounds().reduced(PADDING).withHeight(std::numeric_limits<int>::max() / 2);
 		const int top = getLocalBounds().getY();
 		area.removeFromTop(static_cast<int>(HEADER_HEIGHT));
-		const int columnWidth = (area.getWidth() - (KNOB_COLUMNS - 1) * GAP) / KNOB_COLUMNS;
 		const int pairWidth = (area.getWidth() - GAP) / 2;
 		const auto place = [apply](juce::Component &component, juce::Rectangle<int> bounds)
 		{
@@ -163,6 +163,8 @@ private:
 		for (auto &section : sections)
 		{
 			place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
+			const int knobColumns = section.title == "SNARES" ? 4 : KNOB_COLUMNS;
+			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
 			std::vector<ParamControl *> choices, switches, knobs;
 			for (auto *c : section.members)
@@ -189,10 +191,10 @@ private:
 				area.removeFromTop(ROW_GAP);
 			}
 
-			for (size_t i = 0; i < knobs.size(); i += KNOB_COLUMNS)
+			for (size_t i = 0; i < knobs.size(); i += static_cast<size_t>(knobColumns))
 			{
 				auto row = area.removeFromTop(LABEL_HEIGHT + KNOB_HEIGHT);
-				for (size_t j = i; j < std::min(i + KNOB_COLUMNS, knobs.size()); ++j)
+				for (size_t j = i; j < std::min(i + static_cast<size_t>(knobColumns), knobs.size()); ++j)
 				{
 					auto cell = row.removeFromLeft(columnWidth);
 					row.removeFromLeft(GAP);
@@ -207,6 +209,7 @@ private:
 
 	struct Section
 	{
+		juce::String title;
 		std::unique_ptr<SectionDivider> divider;
 		std::vector<ParamControl *> members;
 	};

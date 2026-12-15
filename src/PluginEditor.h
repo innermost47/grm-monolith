@@ -42,6 +42,7 @@ private:
 	static constexpr float MIXER_HEIGHT = 185.0f;
 	static constexpr int SEQUENCER_HEIGHT = 190;
 	static constexpr int TOOLTIP_DELAY_MS = 400;
+	static constexpr double MIDI_LEARN_BLINK_INTERVAL_MS = 700.0;
 
 	StepSequencerComponent sequencerComponent;
 	PatternSelector patternSelector;
@@ -54,6 +55,9 @@ private:
 	std::unique_ptr<Modal> dialog, retiredDialog; // the dialog shown; one closed, freed at the next frame
 
 	const Palette palette{};
+	bool midiLearnActive = false;
+	bool midiLearnBlinkOn = true;
+	double midiLearnBlinkChangedAtMs = 0.0;
 
 	struct Column
 	{

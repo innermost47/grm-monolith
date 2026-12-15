@@ -52,12 +52,16 @@ namespace instrument
 		step.slide.store(false);
 		step.velocity.store(SEQ_DEFAULT_VELOCITY);
 		step.note.store(SEQ_DEFAULT_NOTES[trackIdx]);
+		step.strikeZone.store(SEQ_ARTICULATION_INHERIT);
+		step.hardness.store(SEQ_ARTICULATION_INHERIT);
 	}
 
 	bool SequencerData::isUntouched(const StepState &step, int trackIdx)
 	{
 		return !step.gate.load() && !step.slide.load() && step.velocity.load() == SEQ_DEFAULT_VELOCITY &&
-			   step.note.load() == SEQ_DEFAULT_NOTES[trackIdx];
+			   step.note.load() == SEQ_DEFAULT_NOTES[trackIdx] &&
+			   step.strikeZone.load() == SEQ_ARTICULATION_INHERIT &&
+			   step.hardness.load() == SEQ_ARTICULATION_INHERIT;
 	}
 
 	void SequencerData::resetPattern(int pattern)
@@ -123,6 +127,10 @@ namespace instrument
 				stepXml->setAttribute("slide", step.slide.load() ? 1 : 0);
 				stepXml->setAttribute("vel", static_cast<double>(step.velocity.load()));
 				stepXml->setAttribute("note", step.note.load());
+				if (step.strikeZone.load() >= 0.0f)
+					stepXml->setAttribute("zone", static_cast<double>(step.strikeZone.load()));
+				if (step.hardness.load() >= 0.0f)
+					stepXml->setAttribute("hard", static_cast<double>(step.hardness.load()));
 			}
 		}
 		if (const auto sound = sounds.get(pattern))
@@ -205,6 +213,10 @@ namespace instrument
 				step.slide.store(stepXml->getIntAttribute("slide", 0) != 0); // older projects: no slide
 				step.velocity.store(static_cast<float>(stepXml->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)));
 				step.note.store(stepXml->getIntAttribute("note", SEQ_DEFAULT_NOTES[t]));
+				const float zone = static_cast<float>(stepXml->getDoubleAttribute("zone", SEQ_ARTICULATION_INHERIT));
+				const float hard = static_cast<float>(stepXml->getDoubleAttribute("hard", SEQ_ARTICULATION_INHERIT));
+				step.strikeZone.store(zone < 0.0f ? SEQ_ARTICULATION_INHERIT : juce::jlimit(0.0f, 1.0f, zone));
+				step.hardness.store(hard < 0.0f ? SEQ_ARTICULATION_INHERIT : juce::jlimit(0.0f, 1.0f, hard));
 			}
 		}
 	}
@@ -258,6 +270,8 @@ namespace instrument
 			s.slide.store(s.gate.load() && slideDist(gen));
 			s.velocity.store(velDist(gen));
 			s.note.store(baseNote + scaleIntervals[scaleDist(gen)]);
+			s.strikeZone.store(SEQ_ARTICULATION_INHERIT);
+			s.hardness.store(SEQ_ARTICULATION_INHERIT);
 		}
 	}
 
@@ -272,6 +286,8 @@ namespace instrument
 			s.gate.store(false);
 			s.slide.store(false);
 			s.velocity.store(SEQ_DEFAULT_VELOCITY);
+			s.strikeZone.store(SEQ_ARTICULATION_INHERIT);
+			s.hardness.store(SEQ_ARTICULATION_INHERIT);
 		}
 	}
 

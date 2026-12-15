@@ -65,20 +65,20 @@ namespace instrument
 
 	// The sequencer has its own voice: it never steals a played note, and each track only excites its module
 	// while the four bodies keep ringing and singing together.
-	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity)
+	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
 	{
 		if (!sequencerVoice.isActive())
 		{
 			voiceCompressors[VOICE_POOL_SIZE].reset();
 			sequencerVoice.arm(model, sampleRate);
 		}
-		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate);
+		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, strikeZone, hardness);
 	}
 
-	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity)
+	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
 	{
-		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(moduleIdx, noteNum))
-			triggerSequencerModule(moduleIdx, noteNum, velocity);
+		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(moduleIdx, noteNum, strikeZone, hardness))
+			triggerSequencerModule(moduleIdx, noteNum, velocity, strikeZone, hardness);
 	}
 
 	void Engine::releaseSequencerModule(int moduleIdx)

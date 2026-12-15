@@ -30,10 +30,12 @@ namespace instrument
 		void fadeOut(double sampleRate);
 		bool isFading() const { return fadeStep > 0.0; }
 		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
-		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate);
+		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate,
+			double strikeZone = SEQ_ARTICULATION_INHERIT, double hardness = SEQ_ARTICULATION_INHERIT);
 		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS), its exciter keeps driving it
 		// and its body follows the network's note map on the way. Returns false when the module holds no note.
-		bool glideModule(int moduleIdx, int noteNum);
+		bool glideModule(int moduleIdx, int noteNum, double strikeZone = SEQ_ARTICULATION_INHERIT,
+			double hardness = SEQ_ARTICULATION_INHERIT);
 		void releaseModule(int moduleIdx);
 		void release();
 		void sustainRelease();
@@ -93,6 +95,10 @@ namespace instrument
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
+		double moduleStrikeZone[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,
+			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
+		double moduleHardnessAmount[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,
+			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
 		double moduleDamper[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double moduleKeyboardPosition[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 

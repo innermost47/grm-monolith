@@ -14,5 +14,7 @@ namespace instrument
 		std::atomic<bool> slide{false};
 		std::atomic<float> velocity{SEQ_DEFAULT_VELOCITY};
 		std::atomic<int> note{60};
+		std::atomic<float> strikeZone{SEQ_ARTICULATION_INHERIT}; // normalized centre-to-edge; inherit module control
+		std::atomic<float> hardness{SEQ_ARTICULATION_INHERIT}; // fraction of module Hardness maximum; inherit velocity response
 	};
 }

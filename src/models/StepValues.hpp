@@ -11,5 +11,7 @@ namespace instrument
 		bool slide = false;
 		float velocity = 0.0f;
 		int note = 0;
+		float strikeZone = -1.0f;
+		float hardness = -1.0f;
 	};
 }

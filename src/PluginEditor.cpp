@@ -61,6 +61,14 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 		if (auto *param = apvts.getParameter(exciterId(track)))
 			param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>((read(track) + 1) % instrument::EXCITER_TYPE_COUNT)));
 	};
+	access.strikePositionOf = [&apvts](int track)
+	{
+		const juce::String id(instrument::ParameterRegistry::modulePrefix(track) + "pos");
+		const auto *value = apvts.getRawParameterValue(id);
+		const float position = value != nullptr ? value->load() : 0.15f;
+		return juce::jlimit(0.0f, 1.0f, (position - static_cast<float>(instrument::PARAM_POSITION_MIN)) /
+			(static_cast<float>(instrument::PARAM_POSITION_MAX) - static_cast<float>(instrument::PARAM_POSITION_MIN)));
+	};
 	return access;
 }
 
@@ -283,8 +291,26 @@ void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::
 void GrmMonolithPluginEditor::updateMidiLabels()
 {
 	auto &ml = processor.getMidiLearnManager();
-	static bool blink = false;
-	blink = !blink;
+	const double nowMs = juce::Time::getMillisecondCounterHiRes();
+	const bool learning = ml.getLearningParamIndex() >= 0;
+	if (learning)
+	{
+		if (!midiLearnActive)
+		{
+			midiLearnBlinkOn = true;
+			midiLearnBlinkChangedAtMs = nowMs;
+		}
+		else if (nowMs - midiLearnBlinkChangedAtMs >= MIDI_LEARN_BLINK_INTERVAL_MS)
+		{
+			midiLearnBlinkOn = !midiLearnBlinkOn;
+			midiLearnBlinkChangedAtMs = nowMs;
+		}
+	}
+	else
+	{
+		midiLearnBlinkOn = true;
+	}
+	midiLearnActive = learning;
 
 	const auto &defs = instrument::ParameterRegistry::definitions();
 
@@ -305,7 +331,7 @@ void GrmMonolithPluginEditor::updateMidiLabels()
 
 			if (ml.isLearning(idx))
 			{
-				ctrl->label->setText(blink ? "[ LEARN CC... ]" : "", juce::dontSendNotification);
+				ctrl->label->setText(midiLearnBlinkOn ? "[ LEARN CC... ]" : "", juce::dontSendNotification);
 				ctrl->label->setColour(juce::Label::textColourId, juce::Colour(palette.amber));
 			}
 			else
