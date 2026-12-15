@@ -16,7 +16,7 @@ Free software under the AGPL-3.0.
 ### 0.5.2
 
 - **Live pattern launch** queues the selected pattern until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, pattern changes are immediate.
-- Each step has three vertical bars for **V**elocity, strike **Z**one and **H**ardness; previously, only velocity was editable per step. Right-click Zone to restore the module's Strike Point, or Hardness to restore velocity-shaped hardness.
+- Each step has three vertical bars for velocity, the exciter's drive point and its hardness control; the last two labels adapt to the selected exciter, with full names available on hover. Previously, only velocity was editable per step. Right-click the drive-point lane to restore the module setting or the hardness lane to restore velocity-shaped hardness.
 - The sequencer's step and note cells are slightly shorter to leave more room beneath them.
 - The four Snare controls fit on one row, keeping **Level** visible.
 
@@ -114,7 +114,7 @@ One LFO per module (sine, triangle, saw, square, chaos) on tune, tension, size, 
 
 ### Sequencer
 
-* Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain). Three narrow per-step lanes control velocity (**V**), strike zone (**Z**) and hardness (**H**) independently; right-click strike zone or hardness to inherit the module setting or velocity response.
+* Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain). Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
 * **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
 * **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. Pattern launch can start from anywhere in a measure. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
 * **Shared preset state**: patterns can reference different presets, and patterns using the same preset share edits immediately, before saving. Saving from any linked pattern updates the preset for all of them. Selecting a pattern updates the panels and preset list without changing the sound of the pattern currently playing in the DAW. In patterns mode, a pattern's sound is switched at its launch point and solved in advance for a seamless change.

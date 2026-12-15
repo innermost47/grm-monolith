@@ -2,6 +2,7 @@
 // Copyright(C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/ModuleControls.h"
 #include "core/ParameterRegistry.h"
 #include "models/LfoParams.hpp"
 
@@ -61,6 +62,22 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 		if (auto *param = apvts.getParameter(exciterId(track)))
 			param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>((read(track) + 1) % instrument::EXCITER_TYPE_COUNT)));
 	};
+	auto controlLabel = [&apvts](int track, const char *suffix)
+	{
+		const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
+		const auto read = [&apvts, &prefix](const char *parameter, float fallback)
+		{
+			if (const auto *value = apvts.getRawParameterValue(prefix + parameter))
+				return value->load();
+			return fallback;
+		};
+		const int geom = static_cast<int>(std::lround(read("geom", 0.0f)));
+		const int exciter = static_cast<int>(std::lround(read("exciter", 0.0f)));
+		const bool keytrack = read("keytrack", 1.0f) >= 0.5f;
+		return juce::String(instrument::ModuleControls::view(suffix, geom, exciter, keytrack).label);
+	};
+	access.strikePointLabelOf = [controlLabel](int track) { return controlLabel(track, "pos"); };
+	access.hardnessLabelOf = [controlLabel](int track) { return controlLabel(track, "hardness"); };
 	access.strikePositionOf = [&apvts](int track)
 	{
 		const juce::String id(instrument::ParameterRegistry::modulePrefix(track) + "pos");

@@ -169,6 +169,8 @@ void PatternSelector::paint(juce::Graphics &g)
 		const auto idle = juce::Colour(slot == hoveredSlot ? palette.charcoalLight : palette.charcoalDark);
 		g.setColour(isPlaying ? live : isEdited ? accent : idle);
 		g.fillRoundedRectangle(cell, CELL_CORNER);
+		g.setColour(juce::Colour(palette.darkGrey));
+		g.drawRoundedRectangle(cell.reduced(0.5f), CELL_CORNER, 1.0f);
 		if (isPlaying && pattern != pending)
 		{
 			g.setColour(accent);

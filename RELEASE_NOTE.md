@@ -8,7 +8,7 @@
 
 ## Per-step articulation
 
-- Each sequencer step now has three vertical control bars: **V**elocity, strike **Z**one and **H**ardness. Previously, only velocity could be set per step.
+- Each sequencer step now has three vertical control bars: velocity plus the exciter's drive point and hardness controls. Their short labels adapt to the selected exciter, and hovering shows the full parameter names. Previously, only velocity could be set per step.
 - Right-click a strike-zone bar to use the module's Strike Point again. Right-click a hardness bar to restore velocity-shaped hardness, capped by the module's Hardness control.
 
 ## Interface refinements

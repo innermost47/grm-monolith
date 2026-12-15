@@ -27,6 +27,8 @@ public:
 		std::function<int(int)> exciterOf;
 		std::function<void(int)> cycleExciter;
 		std::function<float(int)> strikePositionOf; // normalized 0 (centre) .. 1 (edge)
+		std::function<juce::String(int)> strikePointLabelOf;
+		std::function<juce::String(int)> hardnessLabelOf;
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
@@ -159,16 +161,17 @@ public:
 	void mouseMove(const juce::MouseEvent &e) override
 	{
 		const auto hit = hitTestStep(e.position);
+		const int track = std::get<0>(hit);
 		switch (std::get<2>(hit))
 		{
 		case ClickZone::Velocity:
-			setTooltip("Velocity");
+			setTooltip(articulationName(track, 0));
 			break;
 		case ClickZone::StrikeZone:
-			setTooltip("Zone: right-click to use module control");
+			setTooltip(articulationName(track, 1) + ": right-click to use module setting");
 			break;
 		case ClickZone::Hardness:
-			setTooltip("Hardness: right-click for velocity response; module control sets maximum");
+			setTooltip(articulationName(track, 2) + ": right-click for velocity response; module control sets maximum");
 			break;
 		default:
 			setTooltip({});
@@ -192,7 +195,22 @@ private:
 	static constexpr float HEADER_CENTRE_MARGIN = 14.0f;
 	static constexpr float ARTICULATION_LANE_GAP = 1.0f;
 	static constexpr float ARTICULATION_LABEL_HEIGHT = 6.0f;
-	static constexpr const char *ARTICULATION_LABELS[3] = {"V", "Z", "H"};
+
+	juce::String articulationName(int track, int lane) const
+	{
+		if (lane == 0)
+			return "Velocity";
+		const auto &nameOf = lane == 1 ? exciterAccess.strikePointLabelOf : exciterAccess.hardnessLabelOf;
+		if (nameOf)
+			return nameOf(track);
+		return lane == 1 ? "Strike Point" : "Hardness";
+	}
+
+	juce::String articulationLabel(int track, int lane) const
+	{
+		const auto name = articulationName(track, lane).trim();
+		return name.substring(0, 1).toUpperCase();
+	}
 
 	static std::array<juce::Rectangle<float>, 3> articulationLanes(juce::Rectangle<float> area)
 	{
@@ -472,6 +490,11 @@ private:
 
 		int currentPlayingStep = shouldShowPlayhead() ? seqData.currentStep.load() : -1;
 		float stepW = r.getWidth() / 16.0f;
+		const std::array<juce::String, 3> articulationLabels = {
+			articulationLabel(trackIdx, 0), articulationLabel(trackIdx, 1), articulationLabel(trackIdx, 2)};
+		const juce::Colour stepBackgrounds[2] = {
+			juce::Colour(palette.charcoalDark),
+			juce::Colour(palette.charcoalDark).interpolatedWith(juce::Colour(palette.charcoalLight), 0.6f)};
 		const float inheritedZone = exciterAccess.strikePositionOf ? exciterAccess.strikePositionOf(trackIdx) : 0.14f;
 		std::array<juce::Rectangle<float>, instrument::SEQ_STEPS> gateAreas;
 
@@ -482,6 +505,7 @@ private:
 				stepBox = stepBox.withTrimmedLeft(2.0f);
 
 			bool gate = seqData.steps(trackIdx)[i].gate.load();
+			const auto stepBackground = stepBackgrounds[(i / 4) % 2];
 			float vel = seqData.steps(trackIdx)[i].velocity.load();
 			int note = seqData.steps(trackIdx)[i].note.load();
 			bool isCurrent = (currentPlayingStep == i);
@@ -496,19 +520,21 @@ private:
 			}
 			else
 			{
-				g.setColour(juce::Colour(palette.charcoalDark));
+				g.setColour(stepBackground);
 				g.fillRoundedRectangle(gateArea, 2.0f);
 				g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.6f));
 			}
 			g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
 			g.drawText(juce::String(i + 1), gateArea, juce::Justification::centred);
+			g.setColour(juce::Colour(palette.darkGrey));
+			g.drawRoundedRectangle(gateArea.reduced(0.5f, 0.5f), 2.0f, 1.0f);
 
 			stepBox.removeFromTop(2.0f);
 			auto noteArea = stepBox.removeFromTop(NOTE_CHOICE_HEIGHT);
-			g.setColour(juce::Colour(palette.charcoalDark));
+			g.setColour(stepBackground);
 			g.fillRoundedRectangle(noteArea, 2.0f);
-			g.setColour(gate ? accent.withAlpha(0.5f) : juce::Colour(palette.charcoalLight));
-			g.drawRoundedRectangle(noteArea, 2.0f, 0.8f);
+			g.setColour(juce::Colour(palette.darkGrey));
+			g.drawRoundedRectangle(noteArea.reduced(0.5f, 0.5f), 2.0f, 1.0f);
 
 			g.setColour(gate ? juce::Colour(palette.warmWhite) : juce::Colour(palette.steelGrey));
 			g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
@@ -524,6 +550,7 @@ private:
 			g.fillPath(caret);
 
 			stepBox.removeFromTop(2.0f);
+			const auto articulationArea = stepBox;
 			const auto laneLabels = articulationLanes(stepBox.removeFromBottom(ARTICULATION_LABEL_HEIGHT));
 			const auto lanes = articulationLanes(stepBox);
 			const auto &step = seqData.steps(trackIdx)[static_cast<size_t>(i)];
@@ -536,7 +563,7 @@ private:
 			for (int lane = 0; lane < 3; ++lane)
 			{
 				const auto laneArea = lanes[static_cast<size_t>(lane)];
-				g.setColour(juce::Colour(palette.charcoalDark));
+				g.setColour(stepBackground);
 				g.fillRoundedRectangle(laneArea, 1.0f);
 				if (gate)
 				{
@@ -549,8 +576,10 @@ private:
 			for (int lane = 0; lane < 3; ++lane)
 			{
 				g.setColour(articulationColour(lane));
-				g.drawText(ARTICULATION_LABELS[lane], laneLabels[static_cast<size_t>(lane)], juce::Justification::centred);
+				g.drawText(articulationLabels[static_cast<size_t>(lane)], laneLabels[static_cast<size_t>(lane)], juce::Justification::centred);
 			}
+			g.setColour(juce::Colour(palette.darkGrey));
+			g.drawRoundedRectangle(articulationArea.reduced(0.5f, 0.5f), 2.0f, 1.0f);
 
 			if (isCurrent)
 			{
