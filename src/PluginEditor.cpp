@@ -8,7 +8,8 @@
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
 	  processor(p),
-	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS())),
+	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
+						 p.getAPVTS().getRawParameterValue(instrument::SEQ_MIDI_MODE_ID)),
 	  patternSelector(p.getSequencerData(), p.getAPVTS()),
 	  presetBar(p.getPresetManager(), [this](std::unique_ptr<Modal> shown)
 				{ presentDialog(std::move(shown)); }),
@@ -227,6 +228,7 @@ void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::
 		auto *depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
 		auto *targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
 		auto *waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
+		auto *keyboardParam = apvts.getRawParameterValue(prefix + "keyboard");
 		auto *syncParam = apvts.getRawParameterValue(prefix + "lfo_sync");
 		auto *divisionParam = apvts.getRawParameterValue(prefix + "lfo_sync_division");
 
@@ -241,7 +243,8 @@ void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::
 		int target = targetParam ? static_cast<int>(targetParam->load()) : 0;
 		int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;
 
-		if (target == 0 || depth < 0.001f)
+		const bool keyboardEnabled = keyboardParam == nullptr || keyboardParam->load() >= 0.5f;
+		if (!keyboardEnabled || target == 0 || depth < 0.001f)
 			continue;
 
 		const juce::String targetParamId = prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(target));

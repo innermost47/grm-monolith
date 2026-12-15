@@ -4,6 +4,8 @@
 #include <JuceHeader.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cmath>
 #include <functional>
 #include <tuple>
 #include "../core/ParameterRegistry.h"
@@ -27,12 +29,15 @@ public:
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
-	StepSequencerComponent(instrument::SequencerData& data, bool hostDriven, ExciterAccess exciters)
-		: seqData(data), followsHost(hostDriven), exciterAccess(std::move(exciters))
+	StepSequencerComponent(instrument::SequencerData& data, bool hostDriven, ExciterAccess exciters,
+		const std::atomic<float>* midiModeParameter)
+		: seqData(data), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter)
 	{
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
 			bool changed = false;
-			const int step = seqData.currentStep.load(), pattern = seqData.editedPattern.load();
+			const bool playheadVisible = shouldShowPlayhead();
+			const int step = playheadVisible ? seqData.currentStep.load() : -1;
+			const int pattern = seqData.editedPattern.load();
 			const bool hostPlaying = seqData.hostPlaying.load();
 			if (step != lastDrawnStep || pattern != lastDrawnPattern)
 			{
@@ -43,6 +48,11 @@ public:
 			if (hostPlaying != lastDrawnHostPlaying)
 			{
 				lastDrawnHostPlaying = hostPlaying;
+				changed = true;
+			}
+			if (playheadVisible != lastDrawnPlayheadVisible)
+			{
+				lastDrawnPlayheadVisible = playheadVisible;
 				changed = true;
 			}
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
@@ -245,13 +255,20 @@ private:
 	instrument::SequencerData& seqData;
 	const bool followsHost;
 	ExciterAccess exciterAccess;
+	const std::atomic<float>* midiMode;
 	int drawnExciter[instrument::SEQ_TRACKS] = {-1, -1, -1, -1};
 	ui::Palette palette{};
 	int lastDrawnStep = -1;
 	int lastDrawnPattern = -1;
 	bool lastDrawnHostPlaying = false;
+	bool lastDrawnPlayheadVisible = true;
 	juce::Component *headerCentre = nullptr;
 	juce::VBlankAttachment vblankAttachment;
+
+	bool shouldShowPlayhead() const
+	{
+		return midiMode == nullptr || static_cast<int>(std::lround(midiMode->load())) == instrument::SEQ_MIDI_MODE_PATTERNS;
+	}
 
 	float dragStartBpm = 120.0f;
 	float dragStartY = 0.0f;
@@ -372,7 +389,7 @@ private:
 		drawIconBox(g, layout.transposeDown, ui::IconId::minus, off, unlit);
 		drawIconBox(g, layout.transposeUp, ui::IconId::plus, off, unlit);
 
-		int currentPlayingStep = seqData.currentStep.load();
+		int currentPlayingStep = shouldShowPlayhead() ? seqData.currentStep.load() : -1;
 		float stepW = r.getWidth() / 16.0f;
 		std::array<juce::Rectangle<float>, instrument::SEQ_STEPS> gateAreas;
 

@@ -308,7 +308,7 @@ namespace instrument
 			if (advanceGlide(i))
 				bodyStale[i] = true;
 			const auto &lfo = m.modules[i].lfo;
-			if (LfoGenerator::isActive(lfo))
+			if (m.modules[i].keyboardEnabled && LfoGenerator::isActive(lfo))
 				applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed, transportPpq, bpm));
 			else
 				restoreBody(i, m);

@@ -83,7 +83,8 @@ public:
 	// The card follows its module: greyed with no body, each target named, drawn and dimmed as the knob it moves.
 	void updateEnabledState()
 	{
-		const bool enabled = !watcher.bodyOff();
+		const bool enabled = !watcher.bodyOff() && watcher.keyboardEnabled();
+		moduleEnabled = enabled;
 		refreshTargets();
 
 		waveSelector.setEnabled(enabled);
@@ -115,7 +116,7 @@ public:
 		g.setColour(juce::Colour(palette.charcoal));
 		g.fillRoundedRectangle(headerArea.reduced(1.0f), 3.0f);
 
-		g.setColour(cardColour);
+		g.setColour(moduleEnabled ? cardColour : cardColour.withAlpha(0.35f));
 		g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
 		g.drawText(cardTitle, headerArea, juce::Justification::centred);
 	}
@@ -265,4 +266,5 @@ private:
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 	ModuleControlWatcher watcher;
 	bool lastSyncState = false;
+	bool moduleEnabled = true;
 };

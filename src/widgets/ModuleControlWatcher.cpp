@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack"};
+	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard"};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -37,6 +37,11 @@ int ModuleControlWatcher::read(const char *suffix) const
 bool ModuleControlWatcher::bodyOff() const
 {
 	return read("geom") == instrument::GEOM_OFF;
+}
+
+bool ModuleControlWatcher::keyboardEnabled() const
+{
+	return read("keyboard") != 0;
 }
 
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
