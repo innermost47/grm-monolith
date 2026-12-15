@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <cstdint>
 #include <random>
 #include "models/LfoParams.hpp"
 
@@ -16,12 +17,15 @@ namespace instrument
 
 		static bool isActive(const LfoParams &params);
 
-		// Advances the phase by `elapsedSeconds` and returns the output in [-depth, depth].
-		double advance(const LfoParams &params, double elapsedSeconds);
+		// Advances a free-running phase by `elapsedSeconds`, or reads a tempo-locked phase from transport PPQ.
+		// Returns the output in [-depth, depth].
+		double advance(const LfoParams &params, double elapsedSeconds, double transportPpq = 0.0, double bpm = 120.0);
 
 	private:
 		double phase = 0.0;
 		double chaosVal = 0.0;
+		std::int64_t lastSyncCycle = 0;
+		bool syncCycleInitialized = false;
 		std::minstd_rand rng;
 		std::uniform_real_distribution<double> chaosDist{-1.0, 1.0};
 	};

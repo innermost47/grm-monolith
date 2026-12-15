@@ -99,6 +99,8 @@ namespace instrument
 			m.lfo.target = readChoice(s, p + "lfo_target");
 			m.lfo.rate = s[p + "lfo_rate"];
 			m.lfo.depth = s[p + "lfo_depth"];
+			m.lfo.syncToBpm = s[p + "lfo_sync"] >= 0.5f;
+			m.lfo.syncDivision = readChoice(s, p + "lfo_sync_division");
 		}
 	}
 

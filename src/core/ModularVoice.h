@@ -35,7 +35,7 @@ namespace instrument
 		void releaseModule(int moduleIdx);
 		void release();
 		void updateLiveParams(const Model &model, double sampleRate);
-		StereoOutput tick(const Model &model);
+		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0);
 
 		bool isActive() const { return active; }
 		int getNote() const { return note; }
@@ -52,7 +52,7 @@ namespace instrument
 	private:
 		void setTiming(double sampleRate);
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
-		void updateModulation(const Model &model);
+		void updateModulation(const Model &model, double transportPpq, double bpm);
 		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
 		bool advanceGlide(int moduleIdx);
 		void rebuildBody(int moduleIdx, const Model &model);

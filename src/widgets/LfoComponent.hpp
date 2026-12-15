@@ -3,6 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <functional>
+#include <cmath>
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
 #include "../core/ParameterRegistry.h"
@@ -11,8 +12,30 @@
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
 
-// A module's LFO card: wave and target as rows of icons (their labels name the selection), rate and depth knobs.
-class LfoComponent : public juce::Component
+class LfoSyncButtonLookAndFeel final : public grm::CustomLookAndFeel
+{
+public:
+	void drawButtonText(juce::Graphics &g, juce::TextButton &button,
+		bool /*shouldDrawButtonAsHighlighted*/, bool /*shouldDrawButtonAsDown*/) override
+	{
+		auto textColour = button.findColour(button.getToggleState() ? juce::TextButton::textColourOnId
+			: juce::TextButton::textColourOffId);
+		if (!button.isEnabled())
+			textColour = textColour.withAlpha(0.5f);
+		g.setColour(textColour);
+		g.setFont(juce::FontOptions(7.5f, juce::Font::bold));
+		g.drawFittedText(button.getButtonText(), button.getLocalBounds(), juce::Justification::centred, 1, 0.8f);
+	}
+
+	static LfoSyncButtonLookAndFeel &getInstance()
+	{
+		static LfoSyncButtonLookAndFeel instance;
+		return instance;
+	}
+};
+
+// A module's LFO card: wave and target selectors, a free or BPM-synced rate, and modulation depth.
+class LfoComponent : public juce::Component, private juce::Timer
 {
 public:
 	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
@@ -24,6 +47,24 @@ public:
 		setupChoice(waveSelector, waveLabel, "Wave");
 		setupChoice(targetSelector, targetLabel, "Target");
 
+		rateLabel.setText("Rate", juce::dontSendNotification);
+		rateLabel.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+		rateLabel.setJustificationType(juce::Justification::centred);
+		rateLabel.addMouseListener(this, true);
+		addAndMakeVisible(rateLabel);
+
+		syncButton.setClickingTogglesState(true);
+		syncButton.setTooltip("Synchronize the LFO to the DAW tempo");
+		syncButton.setColour(juce::TextButton::buttonColourId, juce::Colour(ui::Palette{}.charcoal));
+		syncButton.setColour(juce::TextButton::buttonOnColourId, cardColour.withAlpha(0.35f));
+		syncButton.setColour(juce::TextButton::textColourOffId, juce::Colour(ui::Palette{}.mediumGrey));
+		syncButton.setColour(juce::TextButton::textColourOnId, cardColour.brighter(0.25f));
+		syncButton.setLookAndFeel(&LfoSyncButtonLookAndFeel::getInstance());
+		syncButton.onClick = [this] { updateRateModeVisibility(); };
+		syncButton.addMouseListener(this, true);
+		syncAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, prefix + "lfo_sync", syncButton);
+		addAndMakeVisible(syncButton);
+
 		rateSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
 		rateSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
 		rateSlider.setColour(juce::Slider::rotarySliderFillColourId, cardColour);
@@ -31,11 +72,16 @@ public:
 		rateSlider.addMouseListener(this, true);
 		addAndMakeVisible(rateSlider);
 
-		rateLabel.setText("LFO Rate", juce::dontSendNotification);
-		rateLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-		rateLabel.setJustificationType(juce::Justification::centred);
-		rateLabel.addMouseListener(this, true);
-		addAndMakeVisible(rateLabel);
+		syncRateSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+		syncRateSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+		syncRateSlider.setColour(juce::Slider::rotarySliderFillColourId, cardColour);
+		syncRateSlider.setRange(0, instrument::LFO_SYNC_DIVISION_COUNT - 1, 1);
+		syncRateSlider.getProperties().set(juce::Identifier("lfoSyncRate"), true);
+		syncRateAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, prefix + "lfo_sync_division", syncRateSlider);
+		syncRateSlider.addMouseListener(this, true);
+		addAndMakeVisible(syncRateSlider);
+		rateSlider.onValueChange = [this] { refreshRateText(); };
+		syncRateSlider.onValueChange = [this] { refreshRateText(); };
 
 		depthSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
 		depthSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -51,6 +97,8 @@ public:
 		addAndMakeVisible(depthLabel);
 
 		updateEnabledState();
+		updateRateModeVisibility();
+		startTimerHz(15); // follow host automation of the sync switch as well as clicks
 	}
 
 	// The card follows its module: greyed with no body, each target named, drawn and dimmed as the knob it moves.
@@ -62,6 +110,8 @@ public:
 		waveSelector.setEnabled(enabled);
 		targetSelector.setEnabled(enabled);
 		rateSlider.setEnabled(enabled);
+		syncRateSlider.setEnabled(enabled);
+		syncButton.setEnabled(enabled);
 		depthSlider.setEnabled(enabled);
 		waveLabel.setEnabled(enabled);
 		targetLabel.setEnabled(enabled);
@@ -102,12 +152,18 @@ public:
 			bounds.removeFromTop(ROW_GAP);
 		}
 
-		auto rateArea = bounds.removeFromLeft((bounds.getWidth() - ROW_GAP) / 2);
+		const int columnWidth = (bounds.getWidth() - ROW_GAP * 2) / 3;
+		auto rateArea = bounds.removeFromLeft(columnWidth);
 		bounds.removeFromLeft(ROW_GAP);
-		rateLabel.setBounds(rateArea.removeFromTop(LABEL_HEIGHT));
+		auto syncArea = bounds.removeFromLeft(columnWidth);
+		bounds.removeFromLeft(ROW_GAP);
+		auto depthArea = bounds;
+		rateLabel.setBounds(rateArea.removeFromTop(RATE_HEADER_HEIGHT));
 		rateSlider.setBounds(rateArea);
-		depthLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
-		depthSlider.setBounds(bounds);
+		syncRateSlider.setBounds(rateArea);
+		syncButton.setBounds(syncArea.withSizeKeepingCentre(SYNC_BUTTON_WIDTH, SYNC_BUTTON_HEIGHT));
+		depthLabel.setBounds(depthArea.removeFromTop(LABEL_HEIGHT));
+		depthSlider.setBounds(depthArea);
 	}
 
 	void mouseDown(const juce::MouseEvent &e) override
@@ -127,10 +183,16 @@ public:
 				paramId = modPrefix + "lfo_target";
 				target = &targetSelector;
 			}
-			else if (e.eventComponent == &rateSlider || e.eventComponent == &rateLabel)
+			else if (e.eventComponent == &syncButton)
 			{
-				paramId = modPrefix + "lfo_rate";
-				target = &rateSlider;
+				paramId = modPrefix + "lfo_sync";
+				target = &syncButton;
+			}
+			else if (e.eventComponent == &rateSlider || e.eventComponent == &syncRateSlider || e.eventComponent == &rateLabel)
+			{
+				const bool isSync = syncButton.getToggleState();
+				paramId = modPrefix + (isSync ? "lfo_sync_division" : "lfo_rate");
+				target = isSync ? static_cast<juce::Component *>(&syncRateSlider) : static_cast<juce::Component *>(&rateSlider);
 			}
 			else if (e.eventComponent == &depthSlider || e.eventComponent == &depthLabel)
 			{
@@ -150,6 +212,36 @@ private:
 	static constexpr int LABEL_HEIGHT = 12;
 	static constexpr int CHOICE_HEIGHT = 20;
 	static constexpr int ROW_GAP = 3;
+	static constexpr int RATE_HEADER_HEIGHT = 14;
+	static constexpr int SYNC_BUTTON_WIDTH = 42;
+	static constexpr int SYNC_BUTTON_HEIGHT = 16;
+
+	void refreshRateText()
+	{
+		const juce::String valueText = syncButton.getToggleState()
+			? juce::String(instrument::lfoSyncDivisionLabel(static_cast<int>(std::lround(syncRateSlider.getValue()))))
+			: juce::String(rateSlider.getValue(), 2) + " Hz";
+		if (rateLabel.getText() != valueText)
+			rateLabel.setText(valueText, juce::dontSendNotification);
+	}
+
+	void updateRateModeVisibility()
+	{
+		const bool sync = syncButton.getToggleState();
+		rateSlider.setVisible(!sync);
+		syncRateSlider.setVisible(sync);
+		lastSyncState = sync;
+		refreshRateText();
+	}
+
+	void timerCallback() override
+	{
+		const bool sync = syncButton.getToggleState();
+		if (sync != lastSyncState)
+			updateRateModeVisibility();
+		else
+			refreshRateText();
+	}
 
 	void refreshTargets()
 	{
@@ -180,9 +272,12 @@ private:
 	juce::String cardTitle, modPrefix;
 	juce::Colour cardColour;
 	IconChoiceSelector waveSelector, targetSelector;
-	juce::Slider rateSlider, depthSlider;
+	juce::Slider rateSlider, syncRateSlider, depthSlider;
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel;
-	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, depthAttach;
+	juce::TextButton syncButton{"SYNC"};
+	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, syncRateAttach, depthAttach;
+	std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> syncAttach;
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 	ModuleControlWatcher watcher;
+	bool lastSyncState = false;
 };

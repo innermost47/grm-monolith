@@ -190,7 +190,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();
 	const auto buses = outputBuses(buffer);
-	engine.beginBlock();
+	engine.beginBlock(transport);
 	int cursor = 0;
 	int nextStep = 0;
 

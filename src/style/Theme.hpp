@@ -622,6 +622,7 @@ namespace grm
 			}
 
 			const bool hasOctaveStops = (bool)slider.getProperties().getWithDefault(getOctaveTunePropertyId(), false);
+			const bool hasLfoSyncStops = (bool)slider.getProperties().getWithDefault(getLfoSyncRatePropertyId(), false);
 			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height)
 							  .reduced(hasOctaveStops ? 8.5f : 6.0f);
 			auto radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) / 2.0f;
@@ -669,6 +670,25 @@ namespace grm
 						g.drawText(label, labelBounds, juce::Justification::centred);
 					}
 					g.setFont(previousFont);
+				}
+			}
+			else if (hasLfoSyncStops)
+			{
+				constexpr int SYNC_DIVISIONS = 9;
+				for (int tick = 0; tick < SYNC_DIVISIONS; ++tick)
+				{
+					const float proportion = static_cast<float>(tick) / static_cast<float>(SYNC_DIVISIONS - 1);
+					const float angle = rotaryStartAngle + proportion * (rotaryEndAngle - rotaryStartAngle);
+					const float directionX = std::sin(angle), directionY = -std::cos(angle);
+					const bool selectedTick = std::abs(proportion - sliderPosProportional) < 0.001f;
+					const float innerRadius = radius + lineW * 0.15f;
+					const float outerRadius = radius + lineW * (selectedTick ? 1.45f : 1.0f);
+					g.setColour(accentColour.withAlpha(selectedTick ? 1.0f : 0.72f));
+					g.drawLine(bounds.getCentreX() + directionX * innerRadius,
+						bounds.getCentreY() + directionY * innerRadius,
+						bounds.getCentreX() + directionX * outerRadius,
+						bounds.getCentreY() + directionY * outerRadius,
+						selectedTick ? 1.1f : 0.8f);
 				}
 			}
 
@@ -939,6 +959,12 @@ namespace grm
 		const juce::Identifier &getOctaveTunePropertyId()
 		{
 			static const juce::Identifier id("octaveTune");
+			return id;
+		}
+
+		const juce::Identifier &getLfoSyncRatePropertyId()
+		{
+			static const juce::Identifier id("lfoSyncRate");
 			return id;
 		}
 

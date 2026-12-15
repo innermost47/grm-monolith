@@ -228,7 +228,7 @@ namespace instrument
 			rebuildBody(i, m);
 	}
 
-	void ModularVoice::updateModulation(const Model &m)
+	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm)
 	{
 		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
 
@@ -243,7 +243,7 @@ namespace instrument
 				bodyStale[i] = true;
 			const auto &lfo = m.modules[i].lfo;
 			if (LfoGenerator::isActive(lfo))
-				applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed));
+				applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed, transportPpq, bpm));
 			else
 				restoreBody(i, m);
 
@@ -319,7 +319,7 @@ namespace instrument
 		return false;
 	}
 
-	StereoOutput ModularVoice::tick(const Model &m)
+	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm)
 	{
 		if (!active)
 			return {0.0, 0.0};
@@ -327,7 +327,7 @@ namespace instrument
 
 		if (controlCountdown <= 0)
 		{
-			updateModulation(m);
+			updateModulation(m, transportPpq, bpm);
 			controlCountdown = LFO_CONTROL_INTERVAL_SAMPLES;
 		}
 		--controlCountdown;

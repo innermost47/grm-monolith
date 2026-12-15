@@ -9,6 +9,7 @@
 #include "core/RoomDSP.h"
 #include "models/Model.hpp"
 #include "models/OutputBuses.hpp"
+#include "models/TransportState.hpp"
 
 namespace instrument
 {
@@ -32,7 +33,7 @@ namespace instrument
 		void render(juce::AudioBuffer<float> &buffer);
 
 		// Sample-accurate rendering: a block is rendered in ranges split at its events.
-		void beginBlock();
+		void beginBlock(const TransportState &transport = {});
 		void renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples);
 		void renderRange(const OutputBuses &buses, int startSample, int numSamples);
 		void endBlock();
@@ -43,12 +44,13 @@ namespace instrument
 		float getMasterPeakR() const { return masterPeakR.load(); }
 
 	private:
-		void mixVoice(ModularVoice &voice, ModuleSignals &modules);
+		void mixVoice(ModularVoice &voice, ModuleSignals &modules, double transportPpq, double bpm);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 		void clearAfterDivergence();
 
 		double sampleRate = 48000.0;
 		Model model;
+		TransportState blockTransport;
 		ModularVoice voices[VOICE_POOL_SIZE];
 		ModularVoice sequencerVoice;
 		RoomDSP room;

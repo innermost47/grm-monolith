@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/ParameterRegistry.h"
+#include "models/LfoParams.hpp"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
@@ -223,8 +224,16 @@ void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::
 		auto *depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
 		auto *targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
 		auto *waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
+		auto *syncParam = apvts.getRawParameterValue(prefix + "lfo_sync");
+		auto *divisionParam = apvts.getRawParameterValue(prefix + "lfo_sync_division");
 
 		float rate = rateParam ? rateParam->load() : 2.0f;
+		const bool syncToBpm = syncParam && syncParam->load() >= 0.5f;
+		if (syncToBpm)
+		{
+			const int division = divisionParam ? static_cast<int>(std::lround(divisionParam->load())) : 5;
+			rate = static_cast<float>(instrument::lfoSyncRateHz(division, processor.getSequencerData().bpm.load()));
+		}
 		float depth = depthParam ? depthParam->load() : 0.0f;
 		int target = targetParam ? static_cast<int>(targetParam->load()) : 0;
 		int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;

@@ -27,6 +27,7 @@ namespace instrument
 	{
 		phase = 0.0;
 		chaosVal = chaosDist(rng);
+		syncCycleInitialized = false;
 	}
 
 	bool LfoGenerator::isActive(const LfoParams &p)
@@ -34,12 +35,27 @@ namespace instrument
 		return p.target != 0 && p.depth > LFO_MIN_DEPTH;
 	}
 
-	double LfoGenerator::advance(const LfoParams &p, double elapsedSeconds)
+	double LfoGenerator::advance(const LfoParams &p, double elapsedSeconds, double transportPpq, double bpm)
 	{
-		phase += p.rate * elapsedSeconds;
-		const bool wrapped = phase >= 1.0;
-		if (wrapped)
-			phase -= std::floor(phase);
+		bool wrapped = false;
+		if (p.syncToBpm && bpm > 0.0)
+		{
+			const double cycles = transportPpq / lfoSyncQuarterNotes(p.syncDivision);
+			const double cycle = std::floor(cycles);
+			phase = cycles - cycle;
+			const auto syncCycle = static_cast<std::int64_t>(cycle);
+			wrapped = !syncCycleInitialized || syncCycle != lastSyncCycle;
+			lastSyncCycle = syncCycle;
+			syncCycleInitialized = true;
+		}
+		else
+		{
+			syncCycleInitialized = false;
+			phase += p.rate * elapsedSeconds;
+			wrapped = phase >= 1.0;
+			if (wrapped)
+				phase -= std::floor(phase);
+		}
 
 		double val = 0.0;
 		switch (p.wave)

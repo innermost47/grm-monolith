@@ -4,10 +4,12 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include "core/CoreConstants.hpp"
 #include "core/MaterialLibrary.h"
 #include "core/SurfaceMaterialLibrary.h"
 #include "models/ExciterType.hpp"
+#include "models/LfoParams.hpp"
 #include "models/LfoTarget.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
@@ -97,6 +99,11 @@ namespace instrument
 			p.push_back(ParamDef::Choice(prefix + "lfo_target", "LFO Target", lfoTargetNames, LfoNone));
 			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", "LFO Rate", 0.05f, 20.0f, 2.0f, "Hz"));
 			p.push_back(ParamDef::Float(prefix + "lfo_depth", "LFO Depth", 0.0f, 1.0f, 0.0f, ""));
+			p.push_back(ParamDef::Bool(prefix + "lfo_sync", "LFO BPM Sync", false));
+			std::vector<std::string> lfoSyncDivisions;
+			for (int division = 0; division < LFO_SYNC_DIVISION_COUNT; ++division)
+				lfoSyncDivisions.emplace_back(lfoSyncDivisionLabel(division));
+			p.push_back(ParamDef::Choice(prefix + "lfo_sync_division", "LFO Sync Division", std::move(lfoSyncDivisions), 5));
 		}
 	}
 

@@ -100,8 +100,9 @@ namespace instrument
 		endBlock();
 	}
 
-	void Engine::beginBlock()
+	void Engine::beginBlock(const TransportState &transport)
 	{
+		blockTransport = transport;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
 		blockPeakL = blockPeakR = 0.0f;
@@ -118,12 +119,12 @@ namespace instrument
 		masterPeakR.store(blockPeakR);
 	}
 
-	void Engine::mixVoice(ModularVoice &v, ModuleSignals &modules)
+	void Engine::mixVoice(ModularVoice &v, ModuleSignals &modules, double transportPpq, double bpm)
 	{
 		if (!v.isActive())
 			return;
 
-		v.tick(model);
+		v.tick(model, transportPpq, bpm);
 		divergence |= v.takeDivergence();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
@@ -171,13 +172,17 @@ namespace instrument
 		const double headroomGain = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
 		const double levelGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
 		const double masterGain = headroomGain * levelGain;
+		const double ppqPerSample = blockTransport.playing && blockTransport.bpm > 0.0 && sampleRate > 0.0
+			? blockTransport.bpm / (60.0 * sampleRate)
+			: 0.0;
 
 		for (int i = 0; i < numSamples; ++i)
 		{
+			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
 			for (auto &v : voices)
-				mixVoice(v, modules);
-			mixVoice(sequencerVoice, modules);
+				mixVoice(v, modules, transportPpq, blockTransport.bpm);
+			mixVoice(sequencerVoice, modules, transportPpq, blockTransport.bpm);
 			if (divergence)
 				clearAfterDivergence();
 
