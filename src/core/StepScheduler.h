@@ -15,7 +15,8 @@ namespace instrument
 		void reset();
 
 		// Writes at most `capacity` events, sorted by sample offset, and returns how many were written.
-		int process(const TransportState &transport, double sampleRate, int numSamples, StepEvent *events, int capacity);
+		int process(const TransportState &transport, double sampleRate, int numSamples, StepEvent *events, int capacity,
+					bool allowLateKey = false);
 
 	private:
 		bool running = false;

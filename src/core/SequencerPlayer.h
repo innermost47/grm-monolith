@@ -25,7 +25,7 @@ namespace instrument
 		void attachSounds(PatternSoundSwitch *soundSwitch) { sounds = soundSwitch; }
 
 		// Finds this block's step boundaries; returns how many there are.
-		int schedule(const TransportState &transport, double sampleRate, int numSamples);
+		int schedule(const TransportState &transport, double sampleRate, int numSamples, bool allowLateKey);
 		const StepEvent &event(int index) const { return events[index]; }
 
 		// Plays every audible (see SequencerData), gated track of `step` in the pattern of the MIDI mode: a track tied

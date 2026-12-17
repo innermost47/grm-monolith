@@ -225,7 +225,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
 	const int numSamples = buffer.getNumSamples();
 	const auto transport = readTransport(numSamples);
-	const int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples);
+	const bool allowLateKey = patternsMode && !sequencer.liveMode.load() && isHostDriven();
+	const int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples, allowLateKey);
 	if (!transport.playing)
 	{
 		engine.setSustainPedal(false);
@@ -265,9 +266,9 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		const auto msg = metadata.getMessage();
 		if (patternsMode)
 		{
-			// Run earlier steps first, then apply keys at their exact sample. Defer a step on that same sample until
-			// every MIDI event there is handled, so a loop's note-off/note-on pair cannot create a one-step gap.
-			playStepsUntil(position - 1);
+			// PPQ and MIDI can round the same boundary to adjacent samples. Finish the MIDI
+			// group before triggering that step, including a loop's note-off/note-on pair.
+			playStepsUntil(position - 1 - (allowLateKey ? 1 : 0));
 			renderUntil(position);
 			midiLearn.processMidiMessage(msg);
 			if (msg.isController() && msg.getControllerNumber() == 64)

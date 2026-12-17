@@ -183,6 +183,43 @@ namespace grmtest
 			return ok;
 		}
 
+		bool heldPatternTiming()
+		{
+			Launch l;
+			const auto press = [&](bool down)
+			{
+				l.player.patternKey(key(2), down, *l.data, *l.engine);
+			};
+			const auto step = [&](int grid, int position)
+			{
+				return l.play(grid, true) == 2 && l.data->currentStep.load() == position;
+			};
+			press(true);
+			bool continuous = true;
+			for (int i = 0; i < 2 * SEQ_STEPS; ++i)
+				continuous &= step((MID_BAR + i) % SEQ_STEPS, i % SEQ_STEPS);
+			bool ok = check(continuous, "a held key plays two complete cycles from a mid-bar start");
+			press(false);
+			press(true);
+			ok &= check(step(0, 0), "a new attack starts at the first step");
+			press(true);
+			ok &= check(step(1, 1), "a duplicate note-on while held does not replay the first step");
+			press(false);
+			press(true);
+			ok &= check(step(2, 0) && step(3, 1), "a real note-off/on pair retriggers at the same boundary");
+			l.player.transportStopped(*l.data, *l.engine);
+			ok &= check(step(0, 0), "a key held across a transport restart starts from the first step");
+			press(false);
+			ok &= check(l.play(1, true) == -1, "key release stops playback");
+			l.data->liveMode.store(true);
+			l.data->editedPattern.store(4);
+			press(true);
+			press(false);
+			ok &= check(l.play(MID_BAR, true) == 4 && step(0, 0) && step(1, 1),
+						"Live still queues a momentary launch for the next bar");
+			return ok;
+		}
+
 		bool notesModePlaysEditedPattern()
 		{
 			Launch l;
@@ -201,6 +238,7 @@ namespace grmtest
 		bool ok = bankOperations();
 		ok &= sessionKeepsPatterns();
 		ok &= keysLaunchPatterns();
+		ok &= heldPatternTiming();
 		ok &= notesModePlaysEditedPattern();
 		return ok;
 	}

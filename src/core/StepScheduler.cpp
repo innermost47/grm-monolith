@@ -14,7 +14,8 @@ namespace instrument
 		nextBoundary = 0.0;
 	}
 
-	int StepScheduler::process(const TransportState &t, double sampleRate, int numSamples, StepEvent *events, int capacity)
+	int StepScheduler::process(const TransportState &t, double sampleRate, int numSamples, StepEvent *events, int capacity,
+							   bool allowLateKey)
 	{
 		if (!t.playing || t.bpm <= 0.0 || sampleRate <= 0.0 || numSamples <= 0)
 		{
@@ -37,7 +38,9 @@ namespace instrument
 		while (count < capacity)
 		{
 			const double offset = std::floor((nextBoundary * SEQ_STEP_IN_QUARTERS - t.ppq) / quartersPerSample + 0.5);
-			if (offset >= numSamples)
+			// A pattern key may be rounded to the next sample by the host. At the block edge
+			// leave this boundary pending until the next block's MIDI is available.
+			if (offset >= numSamples || (allowLateKey && offset == numSamples - 1))
 				break;
 			const long long index = static_cast<long long>(nextBoundary);
 			events[count].sampleOffset = std::max(0, static_cast<int>(offset));

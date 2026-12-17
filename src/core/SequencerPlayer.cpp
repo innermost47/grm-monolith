@@ -15,9 +15,9 @@ namespace instrument
 			sounds->reset();
 	}
 
-	int SequencerPlayer::schedule(const TransportState &transport, double sampleRate, int numSamples)
+	int SequencerPlayer::schedule(const TransportState &transport, double sampleRate, int numSamples, bool allowLateKey)
 	{
-		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK);
+		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK, allowLateKey);
 	}
 
 	void SequencerPlayer::patternKey(int note, bool pressed, SequencerData &data, Engine &engine)
@@ -45,6 +45,9 @@ namespace instrument
 			return;
 		if (pressed)
 		{
+			// A repeated note-on for the active key must not rewind the running pattern.
+			if (pattern == launcher.playing())
+				return;
 			launcher.press(pattern);
 			patternStep = 0;
 			releaseAll(engine);
@@ -135,6 +138,7 @@ namespace instrument
 	void SequencerPlayer::transportStopped(SequencerData &data, Engine &engine)
 	{
 		releaseAll(engine);
+		patternStep = 0;
 		livePattern = -1;
 		liveStep = 0;
 
