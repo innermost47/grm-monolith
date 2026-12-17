@@ -9,9 +9,17 @@ winds, voices and deep pads are yours to build from the same physics.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith UI](docs/screenshot-0.5.2.png)
+![GRM Monolith with eight LFO tabs per module, Lips controls and keyboard distance curves](docs/screenshot-0.5.3.png)
 
 ## Recent releases
+
+### [0.5.3](https://github.com/innermost47/grm-monolith/releases/tag/v0.5.3)
+
+- Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
+- Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
+- Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**.
+- Undo and redo edits across sounds, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
+- MIDI pattern loops stay on the beat when a DAW rounds a launch note one sample past the grid.
 
 ### 0.5.2
 
@@ -76,7 +84,8 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Pluck**: the finger or plectrum pushes the body, then lets go.
 * **Bow**: rosin friction (Smith & Woodhouse 2000) solved implicitly against the body: true stick-slip at the body's pitch, sustained while the note is held.
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
-* **Reed / Lips**: a pressure-controlled valve (Kergomard): clarinet, brass, didgeridoo.
+* **Reed** uses a pressure-controlled valve for clarinet-like sounds. Existing presets keep the original Reed model.
+* **Lips** couples an outward-moving lip valve to the vocal tract and the vibrating body. Try a low held note on **Closed Tube** or **Cone**. Set **Breath** and **Tension**, sweep **Vowel** through A, E, I, O and U, then adjust **Amount** to blend the vowel into the breath. At zero, changing the vowel has no effect. Turn up **Call** to sing over the drone. **Pitch** sets the call interval in semitones. **Toot** selects a higher resonance and **Nose** simulates an inhalation while the cheeks sustain the sound. On a membrane, the bottom section switches between Lips and Snares.
 * **Voice**: a small choir of Rosenberg glottal pulses with vibrato, jitter and breath.
 * **Shake**: stochastic grain collisions, PhISEM (Cook 1997): the grains keep hitting at their own rate while the shake fades, only softer (as in Cook's simulated maraca), from 4 seeds to a cabasa's 512 beads; each grain is a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
 
@@ -92,7 +101,11 @@ Six sympathy knobs couple every pair of modules. Bridge springs act both ways be
 
 On the solver thread, cppgrm builds one relational network for the instrument: each body's fundamental and impedance are relations written by the body itself, the material properties are measurements with their uncertainty, and the coupling transmissions tie the bodies together. For keytracked bodies, one more network per semitone reconciles the note (exact), the knobs and the instrument family's measured scaling (within its published spread) into the body that plays it. The solved model reaches the audio thread through a lock-free triple buffer.
 
+For Lips, cppgrm solves the acoustic elements of five vocal cavities for each vowel. The engine interpolates those shapes as the tongue moves. At every sample, the pressure across the lips depends on both the tract and the body. The same airflow drives the body and shapes the breath.
+
 ### Room and output
+
+* Enable **Key Dist** to spread Alpha, Beta, Gamma and Delta over the full MIDI range (0–127). Each module sounds closest near the middle of its range. **Depth** controls how far it recedes away from that centre. **Phase** shifts all four curves together, wrapping at the ends of the keyboard. The graph shows the distances of active notes. Switch Key Dist off to return to the manual mixer distances.
 
 * **Room**: a physical room. Choose the material of the walls, floor and ceiling (19 measured materials, Vorländer 2008) and how much of the floor is furnished; the room's size sets its volume. Its reverberation time per frequency band follows Sabine plus the absorption of the air (ISO 9613-1), rendered by a 16-line feedback delay network with Jot's per-band losses (accurate graphic equalizer, Välimäki & Rämö). Each module has its own **Distance** from the listener: direct sound delayed and attenuated by the air, and first- and second-order early reflections from image sources (Allen & Berkley 1979).
 * **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**. A note at the default force peaks well below the compressor (about -20 to -7 dBFS depending on the body), so only very hard hits and dense chords lean into the warm saturation.
@@ -100,17 +113,27 @@ On the solver thread, cppgrm builds one relational network for the instrument: e
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
-* **Keyboard switch**: in keyboard mode, disable direct keyboard excitation on a module to leave it ringing sympathetically. Its LFO and selected target modulation are disabled with it. Sequencer triggering remains independent.
+* **Keyboard switch**: in keyboard mode, disable direct keyboard excitation on a module to leave it ringing sympathetically. Its LFOs and modulation indicators switch off with it. Sequencer triggering remains independent.
 
 ### Modulation
 
-One LFO per module (sine, triangle, saw, square, chaos) on tune, tension, size, thickness, shape, excitation or listening point, loss, brightness, pan, force or hardness, computed at control rate. Each target carries the name and icon of the knob it moves, following the module's body and exciter (a bowed module's LFO moves Pressure and Bow Speed), and a target that would not be heard is greyed. LFO rate can run freely in hertz or sync to the host BPM from 8 bars to 1/32. Tune knobs mark octaves and have firm detents at each octave.
+Each module has **eight independent LFOs**. Tabs 1–8 select the LFO to edit. The others keep running. Choose sine, triangle, saw, square, **Chaos** for stepped sample and hold, or **Smooth S&H** for curved transitions between random values.
+
+Use **Body** for module controls, including pan and the Lips gestures. Target labels follow the body and exciter. **None** releases a destination. Each parameter accepts one LFO per module. Occupied targets, self-modulation and connections that would create a feedback loop are unavailable. If an old preset or host automation assigns several LFOs to one target, the lowest numbered valid assignment takes priority.
+
+Use **LFO** to modulate another oscillator in the same module. **R1–R8** control speed in hertz or the rhythmic division when Sync is on. **D1–D8** control depth. To try a moving vowel on a held note, select Lips and set Amount above zero, then follow these steps.
+
+1. On LFO 2, select **Body → Vowel** and raise Depth halfway.
+2. On LFO 3, select **LFO → D2**. Raise Depth to vary how far the vowel moves.
+3. On LFO 4, choose **Smooth S&H**, select **LFO → R3** and raise Depth. LFO 3 now speeds up and slows down as it changes LFO 2's depth.
+
+Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars down to a thirty-second note. Modulation rings preview the movement. Individual voices can run at different phases.
 
 ### Sequencer
 
 * Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain). Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
 * **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
-* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. Pattern launch can start from anywhere in a measure. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
+* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. With **Live** off, hold a key to launch its pattern on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the pattern running. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
 * **Shared preset state**: patterns can reference different presets, and patterns using the same preset share edits immediately, before saving. Saving from any linked pattern updates the preset for all of them. Selecting a pattern updates the panels and preset list without changing the sound of the pattern currently playing in the DAW. In patterns mode, a pattern's sound is switched at its launch point and solved in advance for a seamless change.
 * In **Keys play notes** mode, the sequencer playhead is hidden. In a DAW, the **Host Playing** indicator reflects the host transport even when no sequencer note is sounding, and stays steady across clip-loop boundaries.
 * **Velocity, strike zone and hardness**: each step can override the module's strike position and the velocity-shaped hardness, in addition to its velocity. Keyboard velocity also shapes each note's exciter response without changing notes already ringing.
@@ -123,7 +146,12 @@ One LFO per module (sine, triangle, saw, square, chaos) on tune, tension, size, 
 
 ### Presets
 
-No factory sounds: the instrument is yours to shape. **Init** sets every control to its default; the save menu keeps the whole sound as a preset (save over it, save as, rename, delete) in the user's application data folder (`GRM Monolith/Presets`, one `.grmpreset` file each, easy to share). A preset is a sound: it never changes how the song is played (the MIDI mode). Init and the user's presets are also the host's program list.
+**Init** restores the default sound. The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grmpreset` file under `GRM Monolith/Presets` in the user application data folder. Presets leave the MIDI mode unchanged. The session remembers the selected preset and the edited sound.
+
+- **Standalone** marks edited presets with an asterisk. Ctrl+S saves changes to an existing edited preset and opens Save As for Init or a clean sound. Closing with unsaved edits offers Save, Discard or Cancel for a named preset.
+- **In a DAW**, Ctrl+S stays with the host and the preset bar hides the asterisk. Saving the project preserves its sound. Use the disk menu explicitly to update a shared preset file.
+
+**Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
 
 ### MIDI and sessions
 
@@ -202,13 +230,13 @@ cmake --build build -j
 
 ```sh
 cmake --build build --config Release --target GrmMonolithTests
-build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests            # run every test
+build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --skip-golden  # run without local audio references
 build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # record new golden renders
 ```
 
 The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
 exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
-sample accuracy, patterns (bank, launch at the bar line, a sound per pattern), session save and reload, the
+sample accuracy, patterns (bank, MIDI retriggering, Live launches and a sound per pattern), session save and reload, the
 real-time path (no allocation, lock-free exchange), the room (reverberation time against Sabine, echo density,
 materials, early reflections), the output stage (never full scale), the membrane's deep bass, the snare wires,
 the shaker's grains, that every greyed knob is inaudible and every named one heard, user presets, the update

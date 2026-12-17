@@ -1,17 +1,31 @@
-# GRM Monolith 0.5.2: live pattern launch and per-step articulation
+# GRM Monolith 0.5.3 — Lips, eight LFOs per module and keyboard distance
 
-## Live pattern launch
+## Play a vowel with the breath
 
-- Enable **Live** to queue a pattern change until the next measure while the sequencer is playing.
-- The pending pattern's border blinks gold while it waits. Click it again to cancel the queued change.
-- When playback is stopped, pattern changes happen immediately without waiting for a measure boundary.
+Choose **Lips** on a closed tube or cone and hold a low note. Adjust **Tension** until the drone settles. Sweep **Vowel** and set **Amount** to control how strongly the shape of the mouth colours the breath. **Call** brings in the sung voice, and **Pitch** sets its interval above or below the drone. **Toot** changes register and **Nose** simulates a breath.
 
-## Per-step articulation
+Lips works across the instrument’s bodies. Older Reed presets keep their original excitation model.
 
-- Each sequencer step now has three vertical control bars: velocity plus the exciter's drive point and hardness controls. Their short labels adapt to the selected exciter, and hovering shows the full parameter names. Previously, only velocity could be set per step.
-- Right-click a strike-zone bar to use the module's Strike Point again. Right-click a hardness bar to restore velocity-shaped hardness, capped by the module's Hardness control.
+## Chain up to eight LFOs per module
 
-## Interface refinements
+- Edit one oscillator at a time with tabs 1–8. All 32 oscillators can run together.
+- Choose **Chaos** for stepped sample and hold or **Smooth S&H** for curved transitions.
+- Try LFO 2 on **Vowel**, LFO 3 on **D2** and LFO 4 on **R3**. The fourth LFO changes the speed of the third, which changes the depth of the second. With Sync enabled, speed modulation steps through rhythmic divisions.
+- Each target accepts one source. The editor blocks feedback loops and greys out occupied targets. Select **Body → None** to free a target.
+- Modulation now follows held notes and attacks more consistently. Disabled controls no longer show moving modulation rings.
 
-- Step number and note selector areas are slightly shorter to leave more room beneath them.
-- The four Snare controls now share one row, so the **Level** knob remains visible in the module panel.
+## Place notes in the room
+
+**Key Dist** gives each module a region of the keyboard where it sounds closest. **Depth** sets the distance contrast and **Phase** moves the four curves together across MIDI notes 0–127. The graph shows where active notes sit. Turning Key Dist off restores manual distances.
+
+## Keep MIDI loops in time
+
+With **Live** off, a DAW could repeat step 1 and skip step 16 when a MIDI launch landed one sample after the grid. The sequencer now handles that timing difference even across audio blocks. Releasing and pressing the key still restarts the pattern. Live launches remain queued for the next measure.
+
+## Save and undo
+
+Sessions restore the selected preset along with its sound. Standalone marks unsaved edits with an asterisk and asks what to do on close. Ctrl+S saves an edited user preset or opens Save As. In a DAW, Ctrl+S stays with the host and the disk menu handles preset writes.
+
+Use Ctrl+Z to undo and Ctrl+Y or Ctrl+Shift+Z to redo edits to sounds, patterns and MIDI mappings. On macOS, use Command instead of Ctrl.
+
+![GRM Monolith 0.5.3](https://github.com/innermost47/grm-monolith/raw/v0.5.3/docs/screenshot-0.5.3.png)
