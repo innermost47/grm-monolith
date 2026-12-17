@@ -94,3 +94,9 @@ target_link_libraries(GrmMonolithTests PRIVATE
 )
 
 add_test(NAME golden_render COMMAND GrmMonolithTests)
+
+# Explicit integration target: uses the actual editor controls and processor, without opening a device.
+add_executable(GrmPresetCloseTests EXCLUDE_FROM_ALL PresetCloseTests.cpp)
+target_link_libraries(GrmPresetCloseTests PRIVATE GrmMonolith)
+target_include_directories(GrmPresetCloseTests PRIVATE $<TARGET_PROPERTY:GrmMonolith,INCLUDE_DIRECTORIES>)
+target_compile_definitions(GrmPresetCloseTests PRIVATE $<TARGET_PROPERTY:GrmMonolith,COMPILE_DEFINITIONS>)

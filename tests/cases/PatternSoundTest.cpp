@@ -129,6 +129,7 @@ namespace grmtest
 			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
 			FakeParameterSource parameters;
 			juce::String preset = "A";
+			bool dirty = false;
 			std::unique_ptr<PatternSoundSync> sync;
 
 			Live()
@@ -144,13 +145,45 @@ namespace grmtest
 				};
 				live.presetName = [this]
 				{ return preset; };
-				live.showPreset = [this](const juce::String &name)
-				{ preset = name; };
+				live.presetDirty = [this]
+				{ return dirty; };
+				live.showPreset = [this](const juce::String &name, bool edited)
+				{
+					preset = name;
+					dirty = edited;
+				};
 				sync = std::make_unique<PatternSoundSync>(*data, std::move(live));
 			}
 			float tension() const { return parameters.valueAt(indexOf("m1_tension")); }
 			float storedTension(int pattern) const { return data->sounds.get(pattern)->values[indexOf("m1_tension")]; }
 		};
+
+		bool sessionKeepsLiveEdits()
+		{
+			Live live;
+			live.sync->update(PATTERN_A);
+			live.data->sounds.set(PATTERN_B, stringSound(0.0f, "Old"));
+			live.data->editedPattern.store(PATTERN_B);
+			live.parameters.set("m1_tension", 152.0f);
+			live.sync->restoreSession(juce::String("Keys"), true);
+			live.sync->update(PATTERN_B);
+			bool ok = check(live.preset == "Keys" && live.dirty && live.tension() == 152.0f &&
+							live.storedTension(PATTERN_B) == live.tension() && !live.data->sounds.has(PATTERN_A),
+							"session edits win over the older pattern snapshot on the first timer tick");
+
+			Live restored;
+			restored.data->fromXml(*live.data->toXml());
+			restored.sync->restoreSession(std::nullopt, false);
+			ok &= check(restored.preset == "Keys" && restored.dirty, "an older session can recover the pattern's preset");
+			const auto edited = *restored.data->sounds.get(PATTERN_B);
+			restored.data->sounds.set(PATTERN_A, edited);
+			restored.data->sounds.replacePreset("Keys", edited.values);
+			ok &= check(!restored.data->sounds.get(PATTERN_A)->dirty && !restored.data->sounds.get(PATTERN_B)->dirty,
+						"saving clears the edit mark on every linked pattern");
+			restored.sync->restoreSession(juce::String(), false);
+			ok &= check(restored.preset.isEmpty() && !restored.dirty, "an unnamed session stays unnamed");
+			return ok;
+		}
 
 		bool activePatternOwnsTheSound()
 		{
@@ -284,6 +317,7 @@ namespace grmtest
 	bool PatternSoundTest::run()
 	{
 		bool ok = soundsAreKept();
+		ok &= sessionKeepsLiveEdits();
 		ok &= activePatternOwnsTheSound();
 		ok &= soundSwitchesAtTheBar();
 		return ok;

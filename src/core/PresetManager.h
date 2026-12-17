@@ -3,6 +3,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
+#include <atomic>
 #include "core/PresetLibrary.h"
 
 namespace instrument
@@ -10,16 +11,21 @@ namespace instrument
 	// The instrument's presets as the host and the preset bar see them: program 0 is Init (every parameter at
 	// its default), then the user's presets (PresetLibrary). There are no factory sounds. A preset is a sound
 	// (PresetState): the session's parameters are neither saved in it nor changed by it. Message thread only.
-	class PresetManager
+	class PresetManager : private juce::AudioProcessorValueTreeState::Listener
 	{
 	public:
-		explicit PresetManager(juce::AudioProcessorValueTreeState &apvts);
+		PresetManager(juce::AudioProcessorValueTreeState &apvts, juce::File presetFolder);
+		~PresetManager() override;
+		bool isDirty() const { return dirty.load(); }
+		void restoreDirty(bool edited) { dirty.store(edited); }
+		bool discardChanges();
 
 		int programCount() const;
 		juce::String programName(int index) const;
 		void loadProgram(int index);
 		// The loaded program, or NO_PRESET once the loaded preset is deleted (the sound stays, under no name).
 		int currentProgram() const { return current; }
+		// Cached by name so a host snapshot needs no directory scan and survives changes in file order.
 		juce::String currentName() const;
 		bool isUserPreset() const { return current > 0; }
 		bool hasUserPreset(const juce::String &name) const { return library.exists(name); }
@@ -47,11 +53,17 @@ namespace instrument
 		static constexpr int NO_PRESET = -1;
 
 	private:
+		void parameterChanged(const juce::String &, float) override { dirty.store(true); }
+		void listen(bool enable);
 		void applyDefaults();
-		void select(const juce::String &name);
+		void setSelection(int index, const juce::String &name);
+		void select(const juce::String &name, bool notify = true);
 
 		juce::AudioProcessorValueTreeState &apvts;
 		PresetLibrary library;
 		int current = 0;
+		mutable juce::CriticalSection nameLock;
+		juce::String selectedName{INIT_NAME};
+		std::atomic<bool> dirty{false};
 	};
 }

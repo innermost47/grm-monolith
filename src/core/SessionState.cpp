@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SessionState.h"
+#include "core/CoreConstants.hpp"
 
 namespace instrument
 {
@@ -37,10 +38,13 @@ namespace instrument
 		}
 	}
 
-	std::unique_ptr<juce::XmlElement> SessionState::compose(const juce::XmlElement &parameters, const juce::XmlElement &sequencer, const juce::XmlElement &midiLearn)
+	std::unique_ptr<juce::XmlElement> SessionState::compose(const juce::XmlElement &parameters, const juce::XmlElement &sequencer,
+														 const juce::XmlElement &midiLearn, const juce::String &preset, bool dirty)
 	{
 		auto root = std::make_unique<juce::XmlElement>(ROOT_TAG);
 		root->setAttribute("version", FORMAT_VERSION);
+		root->setAttribute(PRESET_NAME_ATTRIBUTE, preset);
+		root->setAttribute(PRESET_DIRTY_ATTRIBUTE, dirty);
 		root->addChildElement(strippedParameters(parameters).release());
 		root->addChildElement(new juce::XmlElement(sequencer));
 		root->addChildElement(new juce::XmlElement(midiLearn));
@@ -52,6 +56,9 @@ namespace instrument
 		Parts parts;
 		if (root.hasTagName(ROOT_TAG))
 		{
+			if (root.hasAttribute(PRESET_NAME_ATTRIBUTE))
+				parts.preset = root.getStringAttribute(PRESET_NAME_ATTRIBUTE);
+			parts.presetDirty = root.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
 			if (const auto *params = root.getChildByName(parametersTag))
 				parts.parameters = strippedParameters(*params);
 			parts.sequencer = copyOf(root.getChildByName(SEQUENCER_TAG));

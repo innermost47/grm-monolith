@@ -16,6 +16,7 @@ namespace instrument
 		for (std::size_t i = 0; i < count; ++i)
 			sound.values[i] = live.parameters->valueAt(i);
 		sound.preset = live.presetName();
+		sound.dirty = live.presetDirty();
 		return sound;
 	}
 
@@ -23,6 +24,19 @@ namespace instrument
 	{
 		if (selected >= 0 && (data.isEdited(selected) || data.sounds.has(selected)))
 			data.sounds.set(selected, liveSound());
+	}
+
+	void PatternSoundSync::restoreSession(const std::optional<juce::String> &preset, bool dirty)
+	{
+		selected = data.editedPattern.load();
+		lastHeard = data.soundPattern.load();
+		if (preset)
+			live.showPreset(*preset, dirty);
+		else if (const auto sound = data.sounds.get(selected))
+			live.showPreset(sound->preset, sound->dirty);
+		else
+			live.showPreset({}, false);
+		data.soundGeneration.fetch_add(1);
 	}
 
 	void PatternSoundSync::update(int selectedPattern)
@@ -36,7 +50,7 @@ namespace instrument
 			if (const auto sound = data.sounds.get(selected))
 			{
 				live.write(sound->values);
-				live.showPreset(sound->preset);
+				live.showPreset(sound->preset, sound->dirty);
 			}
 		}
 		// Once the parameters hold the new sound (or the audio switched sounds on its own), the models solved from

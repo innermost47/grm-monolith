@@ -18,15 +18,16 @@ public:
 	PresetBar(instrument::PresetManager &manager, DialogPresenter present);
 
 	void resized() override;
+	void requestClose(std::function<void()> finish);
 
 private:
 	void refresh();
 	void choose();
 	void showMenu();
-	void saveAs();
+	void saveAs(std::function<void()> afterSave = {});
 	void renameCurrent();
 	void deleteCurrent();
-	void saveReplacing(const juce::String &name);
+	void saveReplacing(const juce::String &name, const std::function<void()> &afterSave = {});
 	// One dialog at a time: a name to type, or a choice to confirm; `then` runs once it is accepted.
 	void askName(const juce::String &title, const juce::String &button, const juce::String &initial,
 				 std::function<void(const juce::String &)> then);
@@ -38,6 +39,7 @@ private:
 	IconButton saveButton{ui::IconId::floppyDisk, "Save, rename or delete the preset"};
 	DialogPresenter presentDialog;
 	int shownProgram = 0, shownCount = 0;
+	bool shownDirty = false;
 	juce::VBlankAttachment vblankAttachment;
 	static constexpr int SAVE_BUTTON_SIZE = 26;
 	static constexpr int SELECTOR_WIDTH = 260;

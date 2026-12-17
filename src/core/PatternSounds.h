@@ -37,6 +37,7 @@ namespace instrument
 		bool settingsOf(int pattern, Settings &settings) const;
 
 	private:
+		void updateLinked(const juce::String &preset, const std::vector<float> &values, bool dirty, int except);
 		mutable std::mutex lock;
 		std::array<PatternSound, SEQ_PATTERNS> sounds;
 		std::array<std::atomic<std::uint32_t>, SEQ_PATTERNS> versions{};

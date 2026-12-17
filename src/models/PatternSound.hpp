@@ -12,5 +12,6 @@ namespace instrument
 	{
 		std::vector<float> values;
 		juce::String preset;
+		bool dirty = false;
 	};
 }

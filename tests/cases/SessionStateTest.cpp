@@ -67,7 +67,7 @@ namespace grmtest
 		std::unique_ptr<instrument::SequencerData> saveAndReload(const juce::XmlElement &params, const instrument::SequencerData &data, juce::XmlElement &savedOut)
 		{
 			const juce::XmlElement midi("MIDI_LEARN");
-			auto saved = instrument::SessionState::compose(params, *data.toXml(), midi);
+			auto saved = instrument::SessionState::compose(params, *data.toXml(), midi, "Init", false);
 			savedOut = *saved;
 
 			auto restored = std::make_unique<instrument::SequencerData>();
@@ -81,6 +81,19 @@ namespace grmtest
 	bool SessionStateTest::run()
 	{
 		bool ok = true;
+
+		// An untouched sequencer has no pattern sound to carry the preset name.
+		const juce::String name("Keys & Bells");
+		const juce::XmlElement empty("SEQUENCER"), midi("MIDI_LEARN");
+		for (bool dirty : {false, true})
+		{
+			const auto knobs = parameterTree(-9.0f);
+			const auto xml = instrument::SessionState::compose(*knobs, empty, midi, name, dirty);
+			const auto session = instrument::SessionState::decompose(*juce::parseXML(xml->toString()), PARAMS_TAG);
+			ok &= expect(session.preset && *session.preset == name && session.presetDirty == dirty &&
+						 session.parameters && session.parameters->isEquivalentTo(knobs.get(), false),
+						 "preset name and edit flag survive a standalone snapshot without altering the sound");
+		}
 
 		instrument::SequencerData original;
 		fillPattern(original, 1);
@@ -109,6 +122,7 @@ namespace grmtest
 		legacy->addChildElement(outdated.toXml().release());
 		legacy->addChildElement(newest.toXml().release());
 		const auto parts = instrument::SessionState::decompose(*legacy, PARAMS_TAG);
+		ok &= expect(!parts.preset && !parts.presetDirty, "legacy sessions do not invent a preset or edits");
 		instrument::SequencerData fromLegacy;
 		if (parts.sequencer)
 			fromLegacy.fromXml(*parts.sequencer);

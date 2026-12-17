@@ -141,7 +141,8 @@ namespace instrument
 	{
 		const auto &defs = ParameterRegistry::definitions();
 		auto *soundXml = parent.createNewChildElement("SOUND");
-		soundXml->setAttribute("preset", sound.preset);
+		soundXml->setAttribute(PRESET_NAME_ATTRIBUTE, sound.preset);
+		soundXml->setAttribute(PRESET_DIRTY_ATTRIBUTE, sound.dirty);
 		for (size_t i = 0; i < defs.size(); ++i)
 		{
 			auto *param = soundXml->createNewChildElement(APVTS_PARAM_TAG);
@@ -155,7 +156,8 @@ namespace instrument
 	{
 		const auto &defs = ParameterRegistry::definitions();
 		PatternSound sound;
-		sound.preset = soundXml.getStringAttribute("preset");
+		sound.preset = soundXml.getStringAttribute(PRESET_NAME_ATTRIBUTE);
+		sound.dirty = soundXml.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
 		sound.values.resize(defs.size());
 		for (size_t i = 0; i < defs.size(); ++i)
 		{

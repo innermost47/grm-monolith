@@ -6,7 +6,29 @@
 
 namespace instrument
 {
-	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state) : apvts(state) {}
+	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, juce::File presetFolder)
+		: apvts(state), library(std::move(presetFolder))
+	{
+		listen(true);
+	}
+
+	PresetManager::~PresetManager()
+	{
+		listen(false);
+	}
+
+	void PresetManager::listen(bool enable)
+	{
+		for (const auto &def : ParameterRegistry::definitions())
+		{
+			if (def.session)
+				continue;
+			if (enable)
+				apvts.addParameterListener(def.id, this);
+			else
+				apvts.removeParameterListener(def.id, this);
+		}
+	}
 
 	int PresetManager::programCount() const
 	{
@@ -25,7 +47,8 @@ namespace instrument
 		if (juce::isPositiveAndBelow(index - 1, names.size()) && loadUser(names[index - 1]))
 			return;
 		applyDefaults();
-		current = 0;
+		dirty.store(false);
+		setSelection(0, INIT_NAME);
 	}
 
 	void PresetManager::applyDefaults()
@@ -41,9 +64,14 @@ namespace instrument
 
 	bool PresetManager::saveUser(const juce::String &name)
 	{
+		const bool edited = dirty.exchange(false);
 		const auto parameters = apvts.copyState().createXml();
 		if (parameters == nullptr || !library.write(name, *PresetState::sound(*parameters)))
+		{
+			if (edited)
+				dirty.store(true);
 			return false;
+		}
 		select(name);
 		if (onPresetSaved)
 			onPresetSaved(currentName());
@@ -58,18 +86,37 @@ namespace instrument
 		if (const auto now = apvts.copyState().createXml())
 			PresetState::keepSession(*xml, *now);
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
-		current = 1 + library.names().indexOf(PresetLibrary::legalName(name));
+		dirty.store(false);
+		select(name, false);
 		return true;
 	}
 
 	juce::String PresetManager::currentName() const
 	{
-		return current >= 0 ? programName(current) : juce::String();
+		const juce::ScopedLock guard(nameLock);
+		return selectedName;
+	}
+
+	void PresetManager::setSelection(int index, const juce::String &name)
+	{
+		const juce::ScopedLock guard(nameLock);
+		current = index;
+		selectedName = name;
 	}
 
 	bool PresetManager::saveCurrent()
 	{
 		return isUserPreset() && saveUser(currentName());
+	}
+
+	bool PresetManager::discardChanges()
+	{
+		if (current == 0)
+		{
+			loadProgram(0);
+			return true;
+		}
+		return isUserPreset() && loadUser(currentName());
 	}
 
 	bool PresetManager::renameCurrent(const juce::String &name)
@@ -87,7 +134,7 @@ namespace instrument
 	{
 		if (!isUserPreset() || !library.remove(currentName()))
 			return false;
-		current = NO_PRESET; // the sound stays as it is, saved under no name
+		setSelection(NO_PRESET, {});
 		if (onProgramsChanged)
 			onProgramsChanged();
 		return true;
@@ -95,19 +142,25 @@ namespace instrument
 
 	void PresetManager::showLoaded(const juce::String &name)
 	{
-		const int index = library.names().indexOf(PresetLibrary::legalName(name));
-		const int shown = name == INIT_NAME ? 0 : index >= 0 ? 1 + index : NO_PRESET;
-		if (shown == current)
+		if (name.isNotEmpty() && name != INIT_NAME)
+		{
+			select(name);
 			return;
-		current = shown;
+		}
+		const int shown = name.isEmpty() ? NO_PRESET : 0;
+		if (current == shown)
+			return;
+		setSelection(shown, name);
 		if (onProgramsChanged)
 			onProgramsChanged();
 	}
 
-	void PresetManager::select(const juce::String &name)
+	void PresetManager::select(const juce::String &name, bool notify)
 	{
-		current = 1 + library.names().indexOf(PresetLibrary::legalName(name));
-		if (onProgramsChanged)
+		const auto legal = PresetLibrary::legalName(name);
+		const int index = library.names().indexOf(legal);
+		setSelection(index >= 0 ? 1 + index : NO_PRESET, index >= 0 ? legal : juce::String());
+		if (notify && onProgramsChanged)
 			onProgramsChanged();
 	}
 }

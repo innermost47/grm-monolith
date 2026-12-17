@@ -8,6 +8,7 @@
 #include "../core/ParameterRegistry.h"
 #include "../models/ChoiceIconSet.hpp"
 #include "../models/LfoTarget.hpp"
+#include "../models/LfoParams.hpp"
 #include "AnalogSwitch.h"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"

@@ -76,6 +76,10 @@ clap_juce_extensions_plugin(TARGET GrmMonolith
 target_compile_definitions(GrmMonolith PUBLIC
     JUCE_WEB_BROWSER=0)
 
+target_compile_definitions(GrmMonolith_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+target_sources(GrmMonolith_Standalone PRIVATE src/StandaloneApp.cpp)
+target_include_directories(GrmMonolith_Standalone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+
 # Every icon in assets/icons is embedded: a new icon needs no CMake edit.
 file(GLOB GRM_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.svg")
 

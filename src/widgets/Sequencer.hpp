@@ -11,6 +11,7 @@
 #include "../core/ParameterRegistry.h"
 #include "../core/Tuning.h"
 #include "../models/ChoiceIconSet.hpp"
+#include "../models/ExciterType.hpp"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"

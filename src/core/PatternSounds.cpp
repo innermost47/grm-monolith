@@ -29,10 +29,10 @@ namespace instrument
 	{
 		if (!isPattern(pattern) || sound.values.size() != ParameterRegistry::definitions().size())
 			return;
-		const auto &defs = ParameterRegistry::definitions();
 		const std::lock_guard<std::mutex> guard(lock);
 
 		auto &target = sounds[static_cast<size_t>(pattern)];
+		target.dirty = sound.dirty;
 		auto &targetVersion = versions[static_cast<size_t>(pattern)];
 		if (targetVersion.load() == 0 || target.values != sound.values || target.preset != sound.preset)
 		{
@@ -42,41 +42,29 @@ namespace instrument
 
 		// A pattern edit is an unsaved edit to its loaded preset. Keep every other pattern using that preset on the
 		// same sound immediately; session parameters remain local to each pattern.
-		if (sound.preset.isEmpty())
-			return;
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
-		{
-			if (p == pattern || !has(p))
-				continue;
-			auto &linked = sounds[static_cast<size_t>(p)];
-			if (linked.preset != sound.preset)
-				continue;
-			bool changed = false;
-			for (size_t i = 0; i < defs.size(); ++i)
-			{
-				if (defs[i].session || linked.values[i] == sound.values[i])
-					continue;
-				linked.values[i] = sound.values[i];
-				changed = true;
-			}
-			if (changed)
-				versions[static_cast<size_t>(p)].store(++lastVersion);
-		}
+		if (sound.preset.isNotEmpty())
+			updateLinked(sound.preset, sound.values, sound.dirty, pattern);
 	}
 
 	void PatternSounds::replacePreset(const juce::String &preset, const std::vector<float> &values)
 	{
-		const auto &defs = ParameterRegistry::definitions();
-		if (preset.isEmpty() || values.size() != defs.size())
+		if (preset.isEmpty() || values.size() != ParameterRegistry::definitions().size())
 			return;
 		const std::lock_guard<std::mutex> guard(lock);
+		updateLinked(preset, values, false, -1);
+	}
+
+	void PatternSounds::updateLinked(const juce::String &preset, const std::vector<float> &values, bool dirty, int except)
+	{
+		const auto &defs = ParameterRegistry::definitions();
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
 		{
-			if (!has(p))
+			if (p == except || !has(p))
 				continue;
 			auto &held = sounds[static_cast<size_t>(p)];
 			if (held.preset != preset)
 				continue;
+			held.dirty = dirty;
 			bool changed = false;
 			for (size_t i = 0; i < defs.size(); ++i)
 			{

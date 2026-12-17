@@ -21,7 +21,7 @@ namespace
 PresetBar::PresetBar(instrument::PresetManager &manager, DialogPresenter present)
 	: presets(manager), presentDialog(std::move(present))
 {
-	selector.setTextWhenNothingSelected("Presets");
+	selector.setComponentID("presetSelector");
 	selector.onChange = [this]
 	{ choose(); };
 	addAndMakeVisible(selector);
@@ -33,20 +33,26 @@ PresetBar::PresetBar(instrument::PresetManager &manager, DialogPresenter present
 	refresh();
 	vblankAttachment = juce::VBlankAttachment(this, [this](double)
 											  {
-		if (presets.currentProgram() != shownProgram || presets.programCount() != shownCount)
+		if (presets.currentProgram() != shownProgram || presets.programCount() != shownCount || presets.isDirty() != shownDirty)
 			refresh(); });
 }
 
 void PresetBar::refresh()
 {
 	shownProgram = presets.currentProgram();
-	shownCount = presets.programCount();
+	const auto names = presets.userPresetNames();
+	shownCount = names.size() + 1;
+	shownDirty = presets.isDirty();
+	selector.setTextWhenNothingSelected(shownDirty ? "Presets *" : "Presets");
 	selector.clear(juce::dontSendNotification);
-	for (int i = 0; i < presets.programCount(); ++i)
+	for (int i = 0; i <= names.size(); ++i)
 	{
 		if (i == 1)
 			selector.addSeparator();
-		selector.addItem(presets.programName(i), i + 1);
+		auto label = i == 0 ? juce::String(instrument::PresetManager::INIT_NAME) : names[i - 1];
+		if (shownDirty && i == shownProgram)
+			label += " *";
+		selector.addItem(label, i + 1);
 	}
 	selector.setSelectedId(presets.currentProgram() + 1, juce::dontSendNotification);
 }
@@ -82,8 +88,7 @@ void PresetBar::showMenu()
 						   switch (result)
 						   {
 						   case SAVE:
-							   if (safe->presets.saveCurrent())
-								   safe->refresh();
+							   safe->saveReplacing(safe->presets.currentName());
 							   break;
 						   case SAVE_AS:
 							   safe->saveAs();
@@ -100,27 +105,62 @@ void PresetBar::showMenu()
 					   });
 }
 
-void PresetBar::saveAs()
+void PresetBar::requestClose(std::function<void()> finish)
 {
-	askName("Save preset", "Save", presets.isUserPreset() ? presets.currentName() : juce::String(), [this](const juce::String &name)
+	if (!presets.isDirty())
+	{
+		finish();
+		return;
+	}
+
+	const auto name = presets.currentName();
+	const bool unnamed = name.isEmpty();
+	auto shown = std::make_unique<Modal>("Unsaved changes");
+	shown->setMessage(unnamed ? "Save this sound as a preset before closing?" :
+		"Save changes to " + quoted(name) + " before closing? Discard restores the original sound.");
+	shown->addButton(presets.isUserPreset() ? "Save" : "Save as...", [this, finish]
+	{
+		if (presets.isUserPreset())
+			saveReplacing(presets.currentName(), finish);
+		else
+			saveAs(finish);
+	});
+	shown->addButton(unnamed ? "Keep sound" : "Discard", [this, finish, unnamed]
+	{
+		if (unnamed || presets.discardChanges())
+			finish();
+		else
+			tell("Restore preset", "The original preset could not be loaded. The current sound has been kept.");
+	});
+	shown->addButton("Cancel");
+	presentDialog(std::move(shown));
+}
+
+void PresetBar::saveAs(std::function<void()> afterSave)
+{
+	askName("Save preset", "Save", presets.isUserPreset() ? presets.currentName() : juce::String(), [this, afterSave](const juce::String &name)
 			{
 		const bool replacesAnother = presets.hasUserPreset(name) &&
 									 instrument::PresetLibrary::legalName(name) != presets.currentName();
 		if (!replacesAnother)
 		{
-			saveReplacing(name);
+			saveReplacing(name, afterSave);
 			return;
 		}
 		confirm("Replace preset", "A preset named " + quoted(instrument::PresetLibrary::legalName(name)) +
 									  " already exists. Replace it with the current sound?",
-				"Replace", [this, name]
-				{ saveReplacing(name); }); });
+				"Replace", [this, name, afterSave]
+				{ saveReplacing(name, afterSave); }); });
 }
 
-void PresetBar::saveReplacing(const juce::String &name)
+void PresetBar::saveReplacing(const juce::String &name, const std::function<void()> &afterSave)
 {
 	if (presets.saveUser(name))
+	{
 		refresh();
+		if (afterSave)
+			afterSave();
+	}
 	else
 		tell("Save preset", "The preset could not be saved under " + quoted(name) + ".");
 }

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <functional>
-#include <vector>
+#include <optional>
 #include <juce_core/juce_core.h>
-#include "core/ParameterSource.h"
+#include "models/LiveSoundAccess.hpp"
 #include "models/PatternSound.hpp"
 #include "models/SequencerData.h"
 
@@ -17,16 +16,12 @@ namespace instrument
 	class PatternSoundSync
 	{
 	public:
-		struct Live
-		{
-			const ParameterSource *parameters = nullptr;
-			// Writes a sound's values into the parameters, the session's excepted.
-			std::function<void(const std::vector<float> &)> write;
-			std::function<juce::String()> presetName;
-			std::function<void(const juce::String &)> showPreset;
-		};
+		using Live = LiveSoundAccess;
 
 		PatternSoundSync(SequencerData &data, Live live);
+
+		// The restored parameters already contain the latest edits, even if the last timer tick missed them.
+		void restoreSession(const std::optional<juce::String> &preset, bool dirty);
 
 		// Called often (a timer of the interface's thread) with the selected pattern (-1: none).
 		void update(int selectedPattern);

@@ -397,6 +397,15 @@ void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 	presentDialog(std::move(shown));
 }
 
+void GrmMonolithPluginEditor::requestStandaloneClose(std::function<void()> finish)
+{
+	presetBar.requestClose([this, finish = std::move(finish)]
+	{
+		processor.syncPatternSound();
+		finish();
+	});
+}
+
 void GrmMonolithPluginEditor::presentDialog(std::unique_ptr<Modal> shown)
 {
 	if (dialog != nullptr)

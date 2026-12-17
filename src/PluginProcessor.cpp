@@ -88,12 +88,12 @@ instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer
 	return buses;
 }
 
-GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
+GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	: AudioProcessor(makeBuses()),
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
 	midiLearn(apvts),
-	presets(apvts),
+	presets(apvts, std::move(presetFolder)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange);
@@ -118,8 +118,20 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor()
 	{ writeSound(values); };
 	live.presetName = [this]
 	{ return presets.currentName(); };
-	live.showPreset = [this](const juce::String& name)
-	{ presets.showLoaded(name); };
+	live.presetDirty = [this]
+	{ return presets.isDirty(); };
+	live.showPreset = [this](const juce::String& name, bool dirty)
+	{
+		presets.restoreDirty(dirty);
+		// A host may restore state off the message thread. Resolve the file list on the UI thread.
+		if (juce::MessageManager::getInstance()->isThisTheMessageThread())
+		{
+			pendingPreset.reset();
+			presets.showLoaded(name);
+		}
+		else
+			pendingPreset = name;
+	};
 	soundSync = std::make_unique<instrument::PatternSoundSync>(sequencer, std::move(live));
 	startTimerHz(instrument::PATTERN_SOUND_SYNC_HZ);
 }
@@ -138,6 +150,18 @@ bool GrmMonolithAudioProcessor::keysPlayPatterns() const
 
 void GrmMonolithAudioProcessor::timerCallback()
 {
+	syncPatternSound();
+}
+
+void GrmMonolithAudioProcessor::syncPatternSound()
+{
+	const juce::ScopedLock guard(sessionLock);
+	if (pendingPreset)
+	{
+		const auto name = *pendingPreset;
+		pendingPreset.reset();
+		presets.showLoaded(name);
+	}
 	// The parameters and preset bar follow the pattern selected in the interface. In patterns mode, processBlock
 	// deliberately ignores the solver models from these parameters so selecting another pattern cannot replace the
 	// sound that the DAW is currently playing.
@@ -321,8 +345,10 @@ juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
 
 void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
+	const juce::ScopedLock guard(sessionLock);
 	const auto parameters = apvts.copyState().createXml();
-	const auto xml = instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml());
+	const auto xml = instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(),
+													  pendingPreset.value_or(presets.currentName()), presets.isDirty());
 	copyXmlToBinary(*xml, destData);
 }
 
@@ -333,10 +359,13 @@ void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeIn
 		return;
 
 	const auto parts = instrument::SessionState::decompose(*xmlState, apvts.state.getType().toString());
+	const juce::ScopedLock guard(sessionLock);
 	if (parts.parameters)
 		apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
 	if (parts.sequencer)
 		sequencer.fromXml(*parts.sequencer);
+	if (parts.parameters)
+		soundSync->restoreSession(parts.preset, parts.presetDirty);
 	if (parts.midiLearn)
 		midiLearn.fromXml(*parts.midiLearn);
 	else

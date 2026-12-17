@@ -46,6 +46,8 @@ namespace instrument
 	constexpr int SEQ_PATTERN_KEY_FIRST = 36;
 	// A parameter in the JUCE value tree's XML (AudioProcessorValueTreeState): <PARAM id value/>.
 	constexpr const char *APVTS_PARAM_TAG = "PARAM";
+	constexpr const char *PRESET_NAME_ATTRIBUTE = "preset";
+	constexpr const char *PRESET_DIRTY_ATTRIBUTE = "presetDirty";
 	constexpr const char *APVTS_PARAM_ID = "id";
 	constexpr const char *APVTS_PARAM_VALUE = "value";
 

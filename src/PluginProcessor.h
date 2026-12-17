@@ -2,6 +2,7 @@
 // Copyright(C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <optional>
 #include "core/ApvtsParameterSource.h"
 #include "core/Engine.h"
 #include "core/InternalClock.h"
@@ -21,7 +22,7 @@
 class GrmMonolithAudioProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
-	GrmMonolithAudioProcessor();
+	explicit GrmMonolithAudioProcessor(juce::File presetFolder = instrument::PresetLibrary::defaultFolder());
 	~GrmMonolithAudioProcessor() override;
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
@@ -52,6 +53,7 @@ public:
 
 	void getStateInformation(juce::MemoryBlock& destData) override;
 	void setStateInformation(const void* data, int sizeInBytes) override;
+	void syncPatternSound();
 
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
 
@@ -79,6 +81,8 @@ private:
 	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;
 	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};
 	std::unique_ptr<instrument::PatternSoundSync> soundSync;
+	juce::CriticalSection sessionLock;
+	std::optional<juce::String> pendingPreset;
 	instrument::InternalClock internalClock;
 	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge
 	bool expectedHostPpqValid = false;
