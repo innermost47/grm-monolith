@@ -18,8 +18,8 @@ namespace
 	}
 }
 
-PresetBar::PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, DialogPresenter present)
-	: presets(manager), edits(history), presentDialog(std::move(present))
+PresetBar::PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, bool standalone, DialogPresenter present)
+	: presets(manager), edits(history), presentDialog(std::move(present)), showEdits(standalone)
 {
 	selector.setComponentID("presetSelector");
 	selector.onChange = [this]
@@ -33,7 +33,7 @@ PresetBar::PresetBar(instrument::PresetManager &manager, instrument::EditHistory
 	refresh();
 	vblankAttachment = juce::VBlankAttachment(this, [this](double)
 											  {
-		if (presets.currentProgram() != shownProgram || presets.programCount() != shownCount || presets.isDirty() != shownDirty)
+		if (presets.currentProgram() != shownProgram || presets.programCount() != shownCount || (showEdits && presets.isDirty() != shownDirty))
 			refresh(); });
 }
 
@@ -42,7 +42,7 @@ void PresetBar::refresh()
 	shownProgram = presets.currentProgram();
 	const auto names = presets.userPresetNames();
 	shownCount = names.size() + 1;
-	shownDirty = presets.isDirty();
+	shownDirty = showEdits && presets.isDirty();
 	selector.setTextWhenNothingSelected(shownDirty ? "Presets *" : "Presets");
 	selector.clear(juce::dontSendNotification);
 	for (int i = 0; i <= names.size(); ++i)

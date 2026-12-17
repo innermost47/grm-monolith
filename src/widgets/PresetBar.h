@@ -16,7 +16,7 @@ class PresetBar : public juce::Component
 public:
 	// `present` shows a dialog over the window (the editor owns it).
 	using DialogPresenter = std::function<void(std::unique_ptr<Modal>)>;
-	PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, DialogPresenter present);
+	PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, bool standalone, DialogPresenter present);
 
 	void resized() override;
 	void saveShortcut();
@@ -42,6 +42,7 @@ private:
 	IconButton saveButton{ui::IconId::floppyDisk, "Save, rename or delete the preset"};
 	DialogPresenter presentDialog;
 	int shownProgram = 0, shownCount = 0;
+	const bool showEdits;
 	bool shownDirty = false;
 	juce::VBlankAttachment vblankAttachment;
 	static constexpr int SAVE_BUTTON_SIZE = 26;

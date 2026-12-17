@@ -12,7 +12,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	  sequencerComponent(p.getSequencerData(), p.edits(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
 						 p.getAPVTS().getRawParameterValue(instrument::SEQ_MIDI_MODE_ID)),
 	  patternSelector(p.getSequencerData(), p.edits(), p.getAPVTS()),
-	  presetBar(p.getPresetManager(), p.edits(), [this](std::unique_ptr<Modal> shown)
+	  presetBar(p.getPresetManager(), p.edits(), !p.isHostDriven(), [this](std::unique_ptr<Modal> shown)
 				{ presentDialog(std::move(shown)); }),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
@@ -41,10 +41,13 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 
 bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 {
+	const auto command = juce::ModifierKeys::commandModifier;
+	const bool save = key == juce::KeyPress('S', command, 0);
+	if (save && processor.isHostDriven())
+		return false;
 	if (dialog && !dialog->isDismissed())
 		return true;
-	const auto command = juce::ModifierKeys::commandModifier;
-	if (key == juce::KeyPress('S', command, 0))
+	if (save)
 	{
 		presetBar.saveShortcut();
 		return true;

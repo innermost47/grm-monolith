@@ -44,6 +44,27 @@ namespace
 		return presets.loadUser(name) && knob->getValue() == 0.75f && saveAs();
 	}
 
+	bool dawSave(const juce::File &folder, const juce::String &name)
+	{
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+		auto &presets = processor->getPresetManager();
+		if (!processor->isHostDriven() || !presets.loadUser(name))
+			return false;
+		auto *knob = processor->getAPVTS().getParameter("m1_hardness");
+		const auto saved = knob->getValue();
+		knob->setValueNotifyingHost(0.125f);
+		GrmMonolithPluginEditor editor(*processor);
+		if (editor.keyPressed(juce::KeyPress('S', juce::ModifierKeys::commandModifier, 0)) || !presets.isDirty())
+			return false;
+		for (auto *child : editor.getChildren())
+			if (auto *bar = dynamic_cast<PresetBar *>(child))
+			{
+				auto *box = dynamic_cast<juce::ComboBox *>(bar->findChildWithID("presetSelector"));
+				return box && box->getText() == name && presets.loadUser(name) && knob->getValue() == saved;
+			}
+		return false;
+	}
+
 	bool roundTrip(const juce::File &folder, const juce::String &name, const juce::String &choice)
 	{
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
@@ -65,7 +86,7 @@ namespace
 		juce::MemoryBlock snapshot;
 		{
 			std::unique_ptr<Modal> dialog;
-			PresetBar bar(presets, processor->edits(), [&](std::unique_ptr<Modal> shown) { dialog = std::move(shown); });
+			PresetBar bar(presets, processor->edits(), true, [&](std::unique_ptr<Modal> shown) { dialog = std::move(shown); });
 			auto *selector = bar.findChildWithID("presetSelector");
 			auto *combo = dynamic_cast<juce::ComboBox *>(selector);
 			if (combo == nullptr || combo->getText() != name + " *")
@@ -112,7 +133,13 @@ int main()
 	const auto folder = juce::File::createTempFile("grm-close");
 	const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
 	const juce::String name("Test & Keys");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	bool ok = shortcut(folder, name);
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
+	const bool daw = dawSave(folder, name);
+	std::printf("[%s] hosted Ctrl+S passes through without a star or overwrite\n", daw ? "PASS" : "FAIL");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+	ok &= daw;
 	std::printf("[%s] Save shortcut for Init, edited and clean presets\n", ok ? "PASS" : "FAIL");
 	for (const auto *choice : {"Cancel", "Discard", "Save"})
 	{
