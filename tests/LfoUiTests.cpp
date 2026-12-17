@@ -7,6 +7,48 @@
 
 namespace
 {
+	bool layoutFits(LfoBank &bank, int width, int height)
+	{
+		bank.setSize(width, height);
+		for (auto *page : bank.getChildren())
+		{
+			auto *card = dynamic_cast<LfoComponent *>(page);
+			if (!card)
+				continue;
+			auto *targets = card->findChildWithID("destinations");
+			if (!targets)
+				return false;
+			int waveBottom = 0, centre = 0, knobs = 0, tabs = 0;
+			for (auto *child : card->getChildren())
+			{
+				if (!card->getLocalBounds().contains(child->getBounds()))
+					return false;
+				if (dynamic_cast<IconChoiceSelector *>(child) && child != targets)
+					waveBottom = child->getBottom();
+				if (dynamic_cast<AnalogSwitch *>(child))
+					centre = child->getBounds().getCentreY();
+			}
+			for (auto *child : card->getChildren())
+			{
+				if (dynamic_cast<LfoTab *>(child))
+				{
+					++tabs;
+					if (child->getY() - waveBottom < 4 || targets->getY() - child->getBottom() < 4)
+						return false;
+				}
+				if (dynamic_cast<juce::Slider *>(child))
+				{
+					++knobs;
+					if (child->getHeight() != ui::PANEL_KNOB_HEIGHT || child->getBounds().getCentreY() != centre)
+						return false;
+				}
+			}
+			if (waveBottom == 0 || tabs != 2 || knobs != 3)
+				return false;
+		}
+		return true;
+	}
+
 	bool eightTabs()
 	{
 		const auto folder = juce::File::createTempFile("grm-tabs");
@@ -19,8 +61,8 @@ namespace
 			return false;
 		legacy->removeChildElement(missing, true);
 		LfoBank bank(state, 0, "LFO ALPHA", juce::Colours::gold, {});
-		bank.setSize(195, 142);
-		bool ok = true;
+		bool ok = layoutFits(bank, 195, 142) && layoutFits(bank, 310, 164) && layoutFits(bank, 515, 299);
+		std::printf("[%s] shared knob height, sync alignment and tab spacing at three sizes\n", ok ? "PASS" : "FAIL");
 		int count = 0;
 		for (auto *child : bank.getChildren())
 			if (auto *tab = dynamic_cast<juce::TextButton *>(child))

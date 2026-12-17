@@ -5,6 +5,8 @@
 #include <BinaryData.h>
 
 namespace ui {
+	inline constexpr int PANEL_KNOB_HEIGHT = 34;
+
 	enum class IconId
 	{
 		play,

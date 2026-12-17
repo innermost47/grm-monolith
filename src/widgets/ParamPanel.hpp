@@ -274,7 +274,7 @@ private:
 
 			for (size_t i = 0; i < knobs.size(); i += static_cast<size_t>(knobColumns))
 			{
-				auto row = area.removeFromTop(LABEL_HEIGHT + KNOB_HEIGHT);
+				auto row = area.removeFromTop(LABEL_HEIGHT + ui::PANEL_KNOB_HEIGHT);
 				for (size_t j = i; j < std::min(i + static_cast<size_t>(knobColumns), knobs.size()); ++j)
 				{
 					auto cell = row.removeFromLeft(columnWidth);
@@ -331,7 +331,6 @@ private:
 	static constexpr int COMPACT_SWITCH_HEIGHT = 14;
 	static constexpr int LIP_SWITCH_WIDTH = 48;
 	static constexpr int SWITCH_WIDTH = 64;
-	static constexpr int KNOB_HEIGHT = 34;
 	static constexpr int KNOB_COLUMNS = 3;
 	static constexpr int GAP = 4;
 	static constexpr int ROW_GAP = 3;

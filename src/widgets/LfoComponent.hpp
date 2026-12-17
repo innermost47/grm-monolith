@@ -43,7 +43,7 @@ public:
 		addAndMakeVisible(syncButton);
 		syncLabel.setText("SYNC", juce::dontSendNotification);
 		syncLabel.setFont(juce::FontOptions(8.5f, juce::Font::bold));
-		syncLabel.setJustificationType(juce::Justification::centredRight);
+		syncLabel.setJustificationType(juce::Justification::centred);
 		syncLabel.setColour(juce::Label::textColourId, cardColour.brighter(0.25f));
 		syncLabel.addMouseListener(this, true);
 		addAndMakeVisible(syncLabel);
@@ -182,32 +182,40 @@ public:
 
 	void resized() override
 	{
-		auto bounds = getLocalBounds().reduced(5, 3);
-		bounds.removeFromTop(HEADER_HEIGHT + 2);
+		auto bounds = getLocalBounds().reduced(5, 1);
+		bounds.removeFromTop(HEADER_HEIGHT);
 
+		// Keep the control row fixed and share extra height between the icon rows.
+		const int controlHeight = LABEL_HEIGHT + ui::PANEL_KNOB_HEIGHT;
+		const int fixedHeight = LABEL_HEIGHT + TAB_HEIGHT + 2 * TAB_GAP + controlHeight;
+		const int iconSpace = bounds.getHeight() - fixedHeight;
+		if (iconSpace <= 0)
+			return;
+		const int extra = juce::jmax(0, iconSpace - MAX_WAVE_HEIGHT - MAX_TARGET_HEIGHT);
+		bounds.removeFromTop(extra / 3);
 		waveLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
-		waveSelector.setBounds(bounds.removeFromTop(WAVE_HEIGHT));
-		auto destinations = bounds.removeFromTop(LABEL_HEIGHT + ROW_GAP);
+		waveSelector.setBounds(bounds.removeFromTop(juce::jmin(MAX_WAVE_HEIGHT, (iconSpace + 2) / 3)));
+		bounds.removeFromTop(TAB_GAP);
+		auto destinations = bounds.removeFromTop(TAB_HEIGHT);
 		modTab.setBounds(destinations.removeFromRight(32).reduced(1, 0));
 		bodyTab.setBounds(destinations.removeFromRight(36).reduced(1, 0));
 		targetLabel.setBounds(destinations);
-		targetSelector.setBounds(bounds.removeFromTop(TARGET_HEIGHT).reduced(0, 1));
+		bounds.removeFromTop(TAB_GAP);
+		targetSelector.setBounds(bounds.removeFromTop(juce::jmin(MAX_TARGET_HEIGHT, bounds.getHeight() - controlHeight)));
+		bounds = bounds.withSizeKeepingCentre(bounds.getWidth(), controlHeight);
 
 		const int columnWidth = (bounds.getWidth() - ROW_GAP * 2) / 3;
 		auto rateArea = bounds.removeFromLeft(columnWidth);
 		bounds.removeFromLeft(ROW_GAP);
 		auto syncArea = bounds.removeFromLeft(columnWidth);
 		bounds.removeFromLeft(ROW_GAP);
-		auto depthArea = bounds;
-		rateLabel.setBounds(rateArea.removeFromTop(RATE_HEADER_HEIGHT));
+		rateLabel.setBounds(rateArea.removeFromTop(LABEL_HEIGHT));
 		rateSlider.setBounds(rateArea);
 		syncRateSlider.setBounds(rateArea);
-		auto syncControls = syncArea.withSizeKeepingCentre(SYNC_LABEL_WIDTH + SYNC_CONTROL_GAP + SYNC_SWITCH_WIDTH, SYNC_CONTROL_HEIGHT);
-		syncLabel.setBounds(syncControls.removeFromLeft(SYNC_LABEL_WIDTH));
-		syncControls.removeFromLeft(SYNC_CONTROL_GAP);
-		syncButton.setBounds(syncControls.withSizeKeepingCentre(SYNC_SWITCH_WIDTH, SYNC_CONTROL_HEIGHT));
-		depthLabel.setBounds(depthArea.removeFromTop(LABEL_HEIGHT));
-		depthSlider.setBounds(depthArea);
+		syncLabel.setBounds(syncArea.removeFromTop(LABEL_HEIGHT));
+		syncButton.setBounds(syncArea.withSizeKeepingCentre(SYNC_SWITCH_WIDTH, SYNC_CONTROL_HEIGHT));
+		depthLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
+		depthSlider.setBounds(bounds);
 	}
 
 	void mouseDown(const juce::MouseEvent &e) override
@@ -254,12 +262,11 @@ public:
 private:
 	static constexpr int HEADER_HEIGHT = 18;
 	static constexpr int LABEL_HEIGHT = 12;
-	static constexpr int WAVE_HEIGHT = 17;
-	static constexpr int TARGET_HEIGHT = 32;
+	static constexpr int MAX_WAVE_HEIGHT = 24;
+	static constexpr int MAX_TARGET_HEIGHT = 48;
 	static constexpr int ROW_GAP = 3;
-	static constexpr int RATE_HEADER_HEIGHT = 14;
-	static constexpr int SYNC_LABEL_WIDTH = 38;
-	static constexpr int SYNC_CONTROL_GAP = 3;
+	static constexpr int TAB_HEIGHT = 13;
+	static constexpr int TAB_GAP = 4;
 	static constexpr int SYNC_SWITCH_WIDTH = 54;
 	static constexpr int SYNC_CONTROL_HEIGHT = 18;
 
