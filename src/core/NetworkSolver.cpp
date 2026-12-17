@@ -319,7 +319,7 @@ namespace instrument
 		}
 		if (model.roomKeys.enabled)
 		{
-			if (!std::isfinite(model.roomKeys.depth))
+			if (!finite({model.roomKeys.depth, model.roomKeys.phaseDegrees}))
 				return false;
 			for (const auto &paths : model.roomKeys.paths)
 				for (const auto &path : paths)
@@ -381,6 +381,7 @@ namespace instrument
 		auto &keys = outModel.roomKeys;
 		keys.enabled = s[ROOM_KEY_ID] >= 0.5f;
 		keys.depth = s[ROOM_KEY_DEPTH_ID];
+		keys.phaseDegrees = s[ROOM_KEY_PHASE_ID];
 		if (keys.enabled)
 			RoomKeyDesign::design(geometry, pans, sampleRate, keys);
 	}

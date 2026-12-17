@@ -167,6 +167,8 @@ namespace instrument
 			p.push_back(ParamDef::Bool(ROOM_KEY_ID, "Key Distance", false));
 			p.push_back(ParamDef::Float(ROOM_KEY_DEPTH_ID, "Depth", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX),
 									   toFloat(ROOM_KEY_DEPTH_DEFAULT), ""));
+			p.push_back(ParamDef::Float(ROOM_KEY_PHASE_ID, "Phase", toFloat(-ROOM_KEY_HALF_TURN),
+									   toFloat(ROOM_KEY_HALF_TURN), 0.0f, "deg"));
 
 			return p;
 		}();

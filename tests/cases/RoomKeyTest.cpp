@@ -36,6 +36,21 @@ namespace grmtest
 			return true;
 		}
 
+		bool phaseRotation()
+		{
+			using instrument::RoomKeyDesign;
+			for (int m = 0; m < instrument::NUM_MODULES; ++m)
+				for (int n = 0; n < 128; ++n)
+				{
+					const double reference = RoomKeyDesign::proximity(m, n);
+					if (RoomKeyDesign::proximity(m, (n + 32) % 128, 90) != reference ||
+						RoomKeyDesign::proximity(m, (n + 96) % 128, -90) != reference ||
+						RoomKeyDesign::proximity(m, n, -180) != RoomKeyDesign::proximity(m, n, 180))
+						return false;
+				}
+			return RoomKeyDesign::proximity(3, 0, 45) == RoomKeyDesign::proximity(3, 127, 45);
+		}
+
 		bool arrivals()
 		{
 			auto settings = instrument::ParameterRegistry::defaults();
@@ -116,13 +131,13 @@ namespace grmtest
 			return manual.ok && keyed.ok && !manual.left.empty() && manual.left == keyed.left && manual.right == keyed.right;
 		}
 
-		int onset(int note, float depth, bool enabled, float distance, bool sequencer)
+		int onset(int note, float depth, bool enabled, float distance, bool sequencer, float phase = 0.0f)
 		{
 			RenderScenario scenario;
 			scenario.durationSeconds = 0.08;
 			scenario.parameterOverrides = {{"m1_geom", 1.0f}, {"m2_geom", 0.0f}, {"m3_geom", 0.0f}, {"m4_geom", 0.0f},
 				{"m1_distance", distance}, {"coup_room", 8.0f}, {instrument::ROOM_KEY_ID, enabled ? 1.0f : 0.0f},
-				{instrument::ROOM_KEY_DEPTH_ID, depth}};
+				{instrument::ROOM_KEY_DEPTH_ID, depth}, {instrument::ROOM_KEY_PHASE_ID, phase}};
 			scenario.events.push_back(sequencer ? ScenarioEvent::sequencerTrigger(0, 0, note, 1) : ScenarioEvent::noteOn(0, note, 1));
 			const auto audio = OfflineRenderer().render(scenario);
 			for (size_t i = 0; i < audio.size(); ++i)
@@ -134,12 +149,15 @@ namespace grmtest
 
 	bool RoomKeyTest::run()
 	{
-		bool ok = zones() && arrivals() && unchangedStems() && noteMarkers();
+		bool ok = zones() && phaseRotation() && arrivals() && unchangedStems() && noteMarkers();
 		for (bool seq : {false, true})
 		{
 			const int centre = onset(16, 1, true, 3, seq), farTime = onset(70, 1, true, 3, seq);
 			const int flat = onset(70, 0, true, 3, seq), middle = onset(70, 0.5f, true, 3, seq);
 			const int manual = onset(70, 0, false, 3, seq);
+			const int shifted = onset(112, 1, true, 3, seq, -90);
+			ok &= shifted > 0 && shifted < middle && onset(112, 1, true, 3, seq) > middle &&
+				  onset(70, 0, false, 3, seq, 90) == manual;
 			std::printf("RoomKey %s centre %d, depth 0/50/100 %d/%d/%d, manual %d samples\n",
 						seq ? "sequencer" : "keyboard", centre, flat, middle, farTime, manual);
 			ok &= centre > 0 && centre < middle && flat > 0 && flat < middle && middle < farTime && manual > flat &&

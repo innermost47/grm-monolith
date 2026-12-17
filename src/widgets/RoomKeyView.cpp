@@ -10,11 +10,17 @@ RoomKeyView::RoomKeyView(juce::AudioProcessorValueTreeState &state)
 		{
 			depth = value;
 			repaint();
+		}),
+	  phaseLink(*state.getParameter(instrument::ROOM_KEY_PHASE_ID), [this](float value)
+		{
+			phaseDegrees = value;
+			repaint();
 		})
 {
 	for (auto &row : notes)
 		std::fill_n(row, instrument::VOICE_POOL_SIZE + 1, -1.0f);
 	depthLink.sendInitialUpdate();
+	phaseLink.sendInitialUpdate();
 }
 
 void RoomKeyView::updateNotes(const GrmMonolithAudioProcessor &processor)
@@ -40,7 +46,7 @@ juce::Point<float> RoomKeyView::point(int module, double note) const
 {
 	const auto area = plot();
 	return {area.getX() + area.getWidth() * static_cast<float>(note / instrument::MIDI_NOTE_NUMBER_MAX),
-			area.getY() + area.getHeight() * static_cast<float>(instrument::RoomKeyDesign::position(module, note, depth))};
+			area.getY() + area.getHeight() * static_cast<float>(instrument::RoomKeyDesign::position(module, note, depth, phaseDegrees))};
 }
 
 void RoomKeyView::mouseMove(const juce::MouseEvent &event)

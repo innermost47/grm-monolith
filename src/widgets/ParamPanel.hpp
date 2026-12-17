@@ -60,11 +60,16 @@ public:
 				roomView = std::make_unique<RoomKeyView>(apvts);
 				addAndMakeVisible(*roomView);
 				keyMode = std::make_unique<juce::ParameterAttachment>(*apvts.getParameter(instrument::ROOM_KEY_ID),
-					[this, depth = c.get()](float value)
+					[this](float value)
 					{
-						roomView->setEnabled(value >= 0.5f);
-						depth->control->setEnabled(value >= 0.5f);
-						depth->label->setEnabled(value >= 0.5f);
+						const bool active = value >= 0.5f;
+						roomView->setEnabled(active);
+						for (auto &item : controls)
+							if (item->paramId == instrument::ROOM_KEY_DEPTH_ID || item->paramId == instrument::ROOM_KEY_PHASE_ID)
+							{
+								item->control->setEnabled(active);
+								item->label->setEnabled(active);
+							}
 					});
 				keyMode->sendInitialUpdate();
 			}
@@ -79,8 +84,9 @@ public:
 
 	static std::vector<SectionSpec> roomSections()
 	{
-		return {{"", {{instrument::ROOM_KEY_ID, "Key Dist"}, {"coup_room", ""}, {"coup_walls", ""}, {"coup_floor", ""},
-					  {"coup_ceiling", ""}, {"coup_furnish", ""}, {instrument::ROOM_KEY_DEPTH_ID, ""}}}};
+		return {{"", {{instrument::ROOM_KEY_ID, "Key Dist"}, {"coup_room", "Size"}, {"coup_walls", ""}, {"coup_floor", ""},
+					  {"coup_ceiling", ""}, {"coup_furnish", "Furnish"}, {instrument::ROOM_KEY_PHASE_ID, ""},
+					  {instrument::ROOM_KEY_DEPTH_ID, ""}}}};
 	}
 
 	// The standard sections of a module panel.
@@ -192,7 +198,7 @@ private:
 		{
 			if (section.title.isNotEmpty())
 				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
-			const int knobColumns = section.title == "SNARES" ? 4 : KNOB_COLUMNS;
+			const int knobColumns = roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS;
 			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
 			std::vector<ParamControl *> choices, switches, knobs;
@@ -235,10 +241,10 @@ private:
 			if (roomView && !switches.empty())
 			{
 				auto row = area.removeFromTop(RoomKeyView::HEIGHT);
-				place(*roomView, row.removeFromLeft(2 * columnWidth + GAP));
+				place(*roomView, row.removeFromLeft((knobColumns - 1) * (columnWidth + GAP) - GAP));
 				row.removeFromLeft(GAP);
 				auto cell = row.removeFromLeft(columnWidth);
-				place(*switches.front()->control, cell.removeFromTop(SWITCH_HEIGHT));
+				place(*switches.front()->control, cell.removeFromTop(columnWidth < SWITCH_WIDTH ? COMPACT_SWITCH_HEIGHT : SWITCH_HEIGHT));
 				place(*switches.front()->label, cell.removeFromTop(LABEL_HEIGHT));
 			}
 		}
@@ -261,6 +267,7 @@ private:
 	static constexpr int CHOICE_HEIGHT = 24;
 	static constexpr int MAX_CHOICE_CELL = 30; // icon cells stay square-ish when few choices share a wide row
 	static constexpr int SWITCH_HEIGHT = 18;
+	static constexpr int COMPACT_SWITCH_HEIGHT = 14;
 	static constexpr int SWITCH_WIDTH = 64;
 	static constexpr int KNOB_HEIGHT = 34;
 	static constexpr int KNOB_COLUMNS = 3;

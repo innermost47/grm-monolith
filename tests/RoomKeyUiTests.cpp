@@ -25,6 +25,7 @@ int main(int argc, char **argv)
 	if (argc == 2 && juce::String(argv[1]) == "--preview")
 	{
 		state.getParameter(instrument::ROOM_KEY_ID)->setValueNotifyingHost(1.0f);
+		state.getParameter(instrument::ROOM_KEY_PHASE_ID)->setValueNotifyingHost(0.625f);
 		GrmMonolithPluginEditor editor(*processor);
 		for (auto *column : editor.getChildren())
 			for (auto *child : column->getChildren())
@@ -61,7 +62,7 @@ int main(int argc, char **argv)
 			ok &= knob->isEnabled() == !(active && isDistance);
 		}
 		ok &= count == instrument::NUM_MODULES && distance->getValue() == original;
-		bool foundDepth = false, foundSwitch = false;
+		bool foundDepth = false, foundSwitch = false, foundPhase = false;
 		for (auto &item : room.getControls())
 		{
 			auto bounds = item->control->getBounds();
@@ -76,10 +77,12 @@ int main(int argc, char **argv)
 					ok &= !bounds.intersects(other->control->getBounds()) && !bounds.intersects(other->label->getBounds());
 			if (item->paramId == instrument::ROOM_KEY_DEPTH_ID)
 				foundDepth = item->control->isEnabled() == active && item->label->isEnabled() == active;
+			if (item->paramId == instrument::ROOM_KEY_PHASE_ID)
+				foundPhase = item->control->isEnabled() == active && item->label->isEnabled() == active;
 			if (item->paramId == instrument::ROOM_KEY_ID)
 				foundSwitch = item->control->isEnabled();
 		}
-		ok &= foundDepth && foundSwitch;
+		ok &= foundDepth && foundSwitch && foundPhase;
 	}
 	ok &= toggle.getCentreX() == depthKnob.getCentreX() && toggle.getY() - depthKnob.getBottom() == 3;
 	{
@@ -109,14 +112,17 @@ int main(int argc, char **argv)
 	std::printf("[%s] Room controls, bounds and manual distances\n", ok ? "PASS" : "FAIL");
 	auto &presets = processor->getPresetManager();
 	auto *depth = state.getParameter(instrument::ROOM_KEY_DEPTH_ID);
+	auto *phase = state.getParameter(instrument::ROOM_KEY_PHASE_ID);
 	auto legacy = state.copyState().createXml();
-	for (const auto *id : {instrument::ROOM_KEY_ID, instrument::ROOM_KEY_DEPTH_ID})
+	for (const auto *id : {instrument::ROOM_KEY_ID, instrument::ROOM_KEY_DEPTH_ID, instrument::ROOM_KEY_PHASE_ID})
 		legacy->removeChildElement(legacy->getChildByAttribute(instrument::APVTS_PARAM_ID, id), true);
 	mode->setValueNotifyingHost(1.0f);
 	depth->setValueNotifyingHost(0.25f);
+	phase->setValueNotifyingHost(0.75f);
 	bool restored = library.write("Legacy", *legacy) && presets.saveUser("Keys") && presets.loadUser("Legacy");
-	restored &= mode->getValue() == 0 && depth->getValue() == depth->getDefaultValue();
+	restored &= mode->getValue() == 0 && depth->getValue() == depth->getDefaultValue() && phase->getValue() == 0.5f;
 	restored &= presets.loadUser("Keys") && mode->getValue() == 1 && depth->getValue() == 0.25f && !presets.isDirty();
+	restored &= phase->getValue() == 0.75f;
 	std::printf("[%s] Legacy and current room presets\n", restored ? "PASS" : "FAIL");
 	library.remove("Keys");
 	library.remove("Legacy");

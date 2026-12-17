@@ -412,8 +412,11 @@ namespace instrument
 	constexpr double ROOM_SOURCE_DISTANCE_DEFAULT = 0.5;
 	constexpr const char *ROOM_KEY_ID = "coup_room_key";
 	constexpr const char *ROOM_KEY_DEPTH_ID = "coup_room_key_depth";
+	constexpr const char *ROOM_KEY_PHASE_ID = "coup_room_key_phase";
+	constexpr double ROOM_KEY_HALF_TURN = 180.0;
+	constexpr int ROOM_KEY_PERIOD = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1;
 	constexpr double ROOM_KEY_DEPTH_DEFAULT = 0.65;
-	constexpr double ROOM_KEY_SPAN = static_cast<double>(MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1) / NUM_MODULES;
+	constexpr double ROOM_KEY_SPAN = static_cast<double>(ROOM_KEY_PERIOD) / NUM_MODULES;
 	// Blend quadratic and quartic exponents for a gently rounded plateau, half height at each zone boundary.
 	constexpr double ROOM_KEY_CURVATURE = 0.15;
 	constexpr int ROOM_KEY_INTERVALS = 12; // Log-spaced source positions between the listener and the wall.

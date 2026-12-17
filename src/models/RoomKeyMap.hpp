@@ -9,6 +9,7 @@ namespace instrument
 	{
 		bool enabled = false;
 		double depth = 0.0;
+		double phaseDegrees = 0.0;
 		RoomKeyPath paths[NUM_MODULES][ROOM_KEY_INTERVALS + 1];
 	};
 }
