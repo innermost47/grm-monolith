@@ -21,7 +21,6 @@ namespace instrument
 			{270.0, 2290.0, 3010.0, 3530.0, 4540.0},
 			{570.0, 840.0, 2410.0, 3530.0, 4540.0},
 			{300.0, 870.0, 2240.0, 3530.0, 4540.0}};
-		constexpr double REFERENCE_LENGTH = 0.17; // m, the tract length of the Peterson & Barney men
 		// Formant bandwidth B = B0 + slope * F, about 50-200 Hz over the vowel range (Fant 1960; Hawks & Miller,
 		// "A formant bandwidth estimation procedure for vowel synthesis", JASA 97, 1995).
 		constexpr double BANDWIDTH_BASE_HZ = 50.0;
@@ -55,6 +54,11 @@ namespace instrument
 		return AirColumn::impedance(TRACT_RADIUS);
 	}
 
+	double VocalTractTopology::bandwidthHz(double frequency)
+	{
+		return BANDWIDTH_BASE_HZ + BANDWIDTH_SLOPE * frequency;
+	}
+
 	// Each formant is a resonance of the given bandwidth; the loss knob adds on top.
 	double VocalTractTopology::computeModes(const BodyModuleParams &p, double, ModeBuffer &modes) const
 	{
@@ -62,7 +66,7 @@ namespace instrument
 		formants(p.shape, p.size, f);
 		for (int k = 0; k < FORMANT_COUNT; ++k)
 		{
-			const double bandwidth = BANDWIDTH_BASE_HZ + BANDWIDTH_SLOPE * f[k];
+			const double bandwidth = bandwidthHz(f[k]);
 			modes.push({f[k], 1.0, 1.0, PI * bandwidth});
 		}
 		return AirColumn::mass(TRACT_RADIUS, p.size);

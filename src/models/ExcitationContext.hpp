@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/LipGesture.hpp"
 
 namespace instrument
 {
@@ -15,6 +16,8 @@ namespace instrument
 		double modalMass = 1.0;	   // kg, of the driven body
 		double damping = 1.0;	   // 1/s, decay rate of the body's lowest mode
 		double coupling = 1.0;	   // squared shape of the lowest mode at the excitation point
+		LipGesture lips;
+		double lipFrequency = 0.0;
 
 		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives
 		// this body at its peak, so a held tone sits at a playing level, not at the strike's crest.

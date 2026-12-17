@@ -212,6 +212,17 @@ namespace instrument
 		return surfaceArea * y;
 	}
 
+	double ResonatorBank::lipResonance(bool overblow, double fallback) const
+	{
+		if (!count)
+			return fallback;
+		if (overblow)
+			for (int k = 1; k < count; ++k)
+				if (omega[k] > omega[0] * LIPS_MIN_MODE_RATIO)
+					return omega[k] / (2.0 * PI);
+		return omega[0] / (2.0 * PI);
+	}
+
 	// q_next = a1 q - a2 q1 + b at_e F: the free part gives the free velocity, b at_e^2 / dt the admittance.
 	DrivePoint ResonatorBank::drivePoint(double dt) const
 	{

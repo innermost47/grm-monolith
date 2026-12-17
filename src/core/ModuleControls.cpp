@@ -23,16 +23,16 @@ namespace instrument
 		// What the force and hardness knobs set for each exciter (see the exciters' noteOn / update).
 		constexpr Naming FORCE[EXCITER_TYPE_COUNT] = {{"Force", "force"},	{"Force", "force"},	  {"Pressure", "pressure"},
 													  {"Breath", "breath"}, {"Breath", "breath"}, {"Breath", "breath"},
-													  {"Shake", "shake"}};
+													  {"Shake", "shake"}, {"Breath", "breath"}};
 		constexpr Naming HARDNESS[EXCITER_TYPE_COUNT] = {{"Hardness", "hardness"},	   {"Hardness", "hardness"},
 														 {"Bow Speed", "bow-speed"},   {"Overblow", "overblow"},
 														 {"Embouchure", "embouchure"}, {"Pressed", "pressed"},
-														 {"Grains", "grains"}};
+														 {"Grains", "grains"}, {"Lip Tension", "embouchure"}};
 		// Where the exciter drives the body.
 		constexpr Naming DRIVE_POINT[EXCITER_TYPE_COUNT] = {{"Strike Point", "position"},  {"Pluck Point", "pluck-point"},
 															{"Bow Point", "bow-point"},	   {"Drive Point", "drive-point"},
 															{"Drive Point", "drive-point"}, {"Drive Point", "drive-point"},
-															{"Hit Point", "hit-point"}};
+															{"Hit Point", "hit-point"}, {"Drive Point", "drive-point"}};
 		// What the shape knob changes on each body.
 		constexpr Naming SHAPE[GEOM_COUNT] = {{"Shape", "shape"},	  {"Shape", "shape"},		  {"Undercut", "undercut"},
 											  {"Dense / Kettle", "kettle"}, {"Flat / Bell", "bell"}, {"Aspect", "aspect"},
@@ -42,7 +42,8 @@ namespace instrument
 		// The icon of each knob that is an LFO target, when its meaning does not change.
 		const std::map<std::string, std::string> &meanings()
 		{
-			static const std::map<std::string, std::string> m = {{"pos", "position"}};
+			static const std::map<std::string, std::string> m = {{"pos", "position"}, {"lip_vowel", "vowel"},
+				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"}};
 			return m;
 		}
 
@@ -70,6 +71,11 @@ namespace instrument
 		}
 
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
+		if (suffix.rfind("lip_", 0) == 0)
+		{
+			v.heard = e == ExciterLips;
+			return v;
+		}
 		const bool air = isAirColumn(geom);
 		const bool vocal = geom == GEOM_VOCAL_TRACT;
 		// On a keytracked solid, the network keeps the note by trading one dimension for another: the modes keep

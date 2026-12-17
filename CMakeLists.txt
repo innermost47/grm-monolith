@@ -152,6 +152,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ContactModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ExciterRack.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/JetExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/LipsExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/LipTract.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/PluckExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ReedExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ShakeExciter.cpp

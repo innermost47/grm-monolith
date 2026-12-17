@@ -33,7 +33,7 @@ namespace instrument
 	}
 
 	// Rosenberg pulse over one period: raised-cosine opening, quarter-cosine closing, then closed.
-	double VoiceExciter::glottalFlow(double p) const
+	double VoiceExciter::glottalFlow(double p, double closing)
 	{
 		if (p < GLOTTAL_OPENING)
 			return 0.5 * (1.0 - std::cos(PI * p / GLOTTAL_OPENING));
@@ -58,7 +58,7 @@ namespace instrument
 			const double jitter = 1.0 + GLOTTAL_JITTER * noise(rng);
 			phase[v] += frequency * detune[v] * vibrato * jitter / sampleRate;
 			phase[v] -= std::floor(phase[v]);
-			flow += glottalFlow(phase[v]);
+			flow += glottalFlow(phase[v], closing);
 		}
 		flow = flow / CHOIR_VOICES + ASPIRATION_NOISE * noise(rng);
 

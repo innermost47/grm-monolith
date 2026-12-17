@@ -28,6 +28,7 @@ namespace instrument
 		double tick(double exciterForce, double couplingForce, double dt, const double *contactForces = nullptr);
 
 		int getModeCount() const { return count; }
+		double lipResonance(bool overblow, double fallback) const;
 
 		// Displacement of the coupling point (m), where sympathetic springs attach.
 		double couplingDisplacement() const;

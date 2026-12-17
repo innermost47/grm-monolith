@@ -22,13 +22,15 @@ namespace instrument
 
 		const std::vector<std::string> GEOMETRY_NAMES = {
 			"Off", "String", "Bar", "Membrane", "Bell / Disc", "Plate", "Open Tube", "Closed Tube", "Cone", "Vocal Tract"};
-		const std::vector<std::string> EXCITER_NAMES = {"Strike", "Pluck", "Bow", "Blow", "Reed / Lips", "Voice", "Shake"};
+		const std::vector<std::string> EXCITER_NAMES = {"Strike", "Pluck", "Bow", "Blow", "Reed", "Voice", "Shake", "Lips"};
 		const char *const ROOM_SURFACE_NAMES[ROOM_SURFACE_COUNT] = {"Walls", "Floor", "Ceiling"};
 		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos"};
 
 		// The knob each LFO target moves; a target is named as its knob.
 		constexpr const char *LFO_TARGET_SUFFIXES[LFO_TARGET_COUNT] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
-																	   "pickup", "loss", "tilt", "pan", "force", "hardness"};
+																	   "pickup", "loss", "tilt", "pan", "force", "hardness",
+																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose"};
+		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose"};
 		constexpr const char *LFO_TARGET_NONE = "None";
 
 		struct ModuleDefaults
@@ -91,6 +93,11 @@ namespace instrument
 			std::vector<std::string> lfoTargetNames = {LFO_TARGET_NONE};
 			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
 			{
+				if (t >= LfoVowel)
+				{
+					lfoTargetNames.emplace_back(LIP_NAMES[t - LfoVowel]);
+					continue;
+				}
 				const std::string id = prefix + LFO_TARGET_SUFFIXES[t];
 				const auto knob = std::find_if(p.begin(), p.end(), [&id](const ParamDef &d) { return d.id == id; });
 				lfoTargetNames.push_back(knob != p.end() ? knob->name : LFO_TARGET_SUFFIXES[t]);
@@ -170,6 +177,16 @@ namespace instrument
 			p.push_back(ParamDef::Float(ROOM_KEY_PHASE_ID, "Phase", toFloat(-ROOM_KEY_HALF_TURN),
 									   toFloat(ROOM_KEY_HALF_TURN), 0.0f, "deg"));
 
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto id = [i](int t) { return modulePrefix(i) + lfoTargetSuffix(t); };
+				const auto label = [](int t) { return LIP_NAMES[t - LfoVowel]; };
+				p.push_back(ParamDef::Float(id(LfoVowel), label(LfoVowel), 0.0f, 1.0f, toFloat(LIPS_VOWEL_DEFAULT)));
+				p.push_back(ParamDef::Float(id(LfoCall), label(LfoCall), 0.0f, 1.0f, 0.0f));
+				p.push_back(ParamDef::Float(id(LfoCallPitch), label(LfoCallPitch), toFloat(-LIPS_CALL_MAX), toFloat(LIPS_CALL_MAX), toFloat(LIPS_CALL_INTERVAL), "st"));
+				p.push_back(ParamDef::Bool(id(LfoToot), label(LfoToot), false));
+				p.push_back(ParamDef::Bool(id(LfoNose), label(LfoNose), false));
+			}
 			return p;
 		}();
 

@@ -41,7 +41,7 @@ namespace grmtest
 		constexpr Played PLAYED[EXCITER_TYPE_COUNT] = {{"strike", ExciterStrike, GEOM_BAR},	   {"pluck", ExciterPluck, GEOM_STRING},
 									 {"bow", ExciterBow, GEOM_STRING},		   {"blow", ExciterBlow, GEOM_OPEN_TUBE},
 									 {"reed", ExciterReed, GEOM_CLOSED_TUBE}, {"voice", ExciterVoice, GEOM_VOCAL_TRACT},
-									 {"shake", ExciterShake, GEOM_PLATE}};
+									 {"shake", ExciterShake, GEOM_PLATE}, {"lips", ExciterLips, GEOM_CLOSED_TUBE}};
 
 		// About the smallest change of level a listener hears (Zwicker & Fastl, Psychoacoustics, 2007, ch. 7).
 		constexpr double JUST_AUDIBLE_DB = 1.0;
@@ -71,6 +71,8 @@ namespace grmtest
 			s.durationSeconds = END;
 			s.parameterOverrides = {{"m1_geom", static_cast<float>(p.geom)}, {"m1_exciter", static_cast<float>(p.exciter)},
 									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+			if (knob == "lip_interval")
+				s.parameterOverrides.push_back({"m1_lip_call", 0.8f});
 			RoomFinishOverrides::appendDeadest(s.parameterOverrides);
 			s.parameterOverrides.push_back({"m1_" + knob, value});
 			s.events = {ScenarioEvent::noteOn(0.0, NOTE, 1.0f), ScenarioEvent::noteOff(RELEASE_AT, NOTE)};
@@ -205,6 +207,20 @@ namespace grmtest
 					ok ? "ok" : "FAIL", greyed, loudestGreyed, checks.size() - greyed, softestHeard, JUST_AUDIBLE_DB);
 		for (const auto &p : PLAYED)
 			ok = keyboardVelocity(p) && ok;
+		for (auto knob : {"lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_vowel"})
+		{
+			const auto low = render(PLAYED[ExciterLips], knob, 0.0f);
+			const auto high = render(PLAYED[ExciterLips], knob, 1.0f);
+			double delta = 0.0, energy = 0.0;
+			for (size_t i = 0; i < low.size(); ++i)
+			{
+				delta += std::pow(low[i] - high[i], 2);
+				energy += low[i] * low[i];
+			}
+			const bool changed = std::isfinite(delta) && energy > 0.0 && delta > 0.0001 * energy;
+			std::printf("    [%s] %s relative difference %.3f\n", changed ? "ok" : "FAIL", knob, std::sqrt(delta / energy));
+			ok &= changed;
+		}
 		return ok;
 	}
 }

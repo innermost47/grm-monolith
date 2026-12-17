@@ -22,9 +22,9 @@ namespace instrument
 		bool isActive() const override { return envelope.isActive(); }
 		void stop() override { envelope.stop(); }
 
-	private:
-		double glottalFlow(double phase) const;
+		static double glottalFlow(double phase, double closing);
 
+	private:
 		SustainEnvelope envelope;
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};

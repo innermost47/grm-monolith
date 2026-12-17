@@ -82,6 +82,7 @@ namespace grmtest
 								  {"plate shake", GEOM_PLATE, ExciterShake}, {"open tube blow", GEOM_OPEN_TUBE, ExciterBlow},
 								  {"closed tube reed", GEOM_CLOSED_TUBE, ExciterReed}, {"cone reed", GEOM_CONE, ExciterReed},
 								  {"vocal tract voice", GEOM_VOCAL_TRACT, ExciterVoice},
+								  {"closed tube lips", GEOM_CLOSED_TUBE, ExciterLips}, {"cone lips", GEOM_CONE, ExciterLips},
 								  // the snare unit at full strainer tension (its level and air coupling at their maximum), under a
 								  // snare drum's batter head (far more air than a keytracked membrane moves)
 								  {"snare drum", GEOM_MEMBRANE, ExciterStrike, 0.0f, SNARE_DRUM},

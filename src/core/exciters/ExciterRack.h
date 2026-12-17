@@ -3,6 +3,7 @@
 #pragma once
 #include "core/exciters/BowExciter.h"
 #include "core/exciters/JetExciter.h"
+#include "core/exciters/LipsExciter.h"
 #include "core/exciters/PluckExciter.h"
 #include "core/exciters/ReedExciter.h"
 #include "core/exciters/ShakeExciter.h"
@@ -31,6 +32,7 @@ namespace instrument
 		PluckExciter pluck;
 		BowExciter bow;
 		JetExciter jet;
+		LipsExciter lips;
 		ReedExciter reed;
 		VoiceExciter voice;
 		ShakeExciter shake;

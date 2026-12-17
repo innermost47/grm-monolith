@@ -16,6 +16,8 @@ public:
 
 	// False for a panel prefix that names no module (the room, the bridges).
 	bool isModule() const { return module; }
+	bool usesLips() const;
+	bool hasSnares() const;
 	bool bodyOff() const;
 	bool keyboardEnabled() const;
 	instrument::ControlView view(const std::string &suffix) const;

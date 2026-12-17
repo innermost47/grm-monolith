@@ -475,7 +475,7 @@ private:
 		auto exciterBox = layout.exciter;
 		const int excType = juce::jlimit(0, instrument::EXCITER_TYPE_COUNT - 1, exciterAccess.exciterOf(trackIdx));
 		const std::uint32_t exciterColours[instrument::EXCITER_TYPE_COUNT] = {
-			palette.amber, palette.cyan, palette.rose, palette.teal, palette.terracotta, palette.mauve, palette.gold};
+			palette.amber, palette.cyan, palette.rose, palette.teal, palette.terracotta, palette.mauve, palette.gold, palette.emerald};
 		const juce::String excName = exciterName(excType).toUpperCase();
 		const juce::Colour excColour(exciterColours[excType]);
 

@@ -73,6 +73,12 @@ public:
 					});
 				keyMode->sendInitialUpdate();
 			}
+		addChildComponent(page);
+		page.onClick = [this]
+		{
+			showSnares = !showSnares;
+			resized();
+		};
 		updateEnabledStates();
 	}
 
@@ -105,6 +111,7 @@ public:
 					  {prefix + "thickness", ""}, {prefix + "tension", ""}, {prefix + "shape", ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
+			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", "lip_call", "lip_interval"})},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;
 	}
@@ -194,8 +201,34 @@ private:
 				component.setBounds(bounds);
 		};
 
+		// Share the bottom bay without changing panel height or hiding membrane controls.
+		const bool lips = apply && watcher.usesLips();
+		const bool both = lips && watcher.hasSnares();
+		if (apply)
+		{
+			showSnares &= both;
+			page.setVisible(both);
+			page.setButtonText(showSnares ? "SNARES    /    Lips" : "LIPS    /    Snares");
+		}
 		for (auto &section : sections)
 		{
+			if (section.title == "SNARES" || section.title == "LIPS")
+			{
+				const bool visible = (section.title == "LIPS") == (lips && !showSnares);
+				if (apply)
+				{
+					section.divider->setVisible(visible && !both);
+					for (auto *c : section.members)
+					{
+						c->label->setVisible(visible);
+						c->control->setVisible(visible);
+					}
+				}
+				if (!visible)
+					continue;
+				if (both)
+					place(page, area.withHeight(DIVIDER_HEIGHT));
+			}
 			if (section.title.isNotEmpty())
 				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
 			const int knobColumns = roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS;
@@ -220,7 +253,7 @@ private:
 				{
 					auto cell = row.removeFromLeft(pairWidth);
 					row.removeFromLeft(GAP);
-					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - SWITCH_WIDTH));
+					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - (section.title == "LIPS" ? LIP_SWITCH_WIDTH : SWITCH_WIDTH)));
 					place(*switches[j]->control, cell.withWidth(juce::jmin(cell.getWidth(), SWITCH_WIDTH)));
 				}
 				area.removeFromTop(ROW_GAP);
@@ -268,6 +301,7 @@ private:
 	static constexpr int MAX_CHOICE_CELL = 30; // icon cells stay square-ish when few choices share a wide row
 	static constexpr int SWITCH_HEIGHT = 18;
 	static constexpr int COMPACT_SWITCH_HEIGHT = 14;
+	static constexpr int LIP_SWITCH_WIDTH = 48;
 	static constexpr int SWITCH_WIDTH = 64;
 	static constexpr int KNOB_HEIGHT = 34;
 	static constexpr int KNOB_COLUMNS = 3;
@@ -315,6 +349,7 @@ private:
 				c->baseName = juce::String(view.label);
 			refreshLabel(*c);
 		}
+		resized();
 		repaint();
 	}
 
@@ -380,6 +415,8 @@ private:
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 	std::vector<std::unique_ptr<ParamControl>> controls;
 	std::vector<Section> sections;
+	juce::TextButton page;
+	bool showSnares = false;
 	ModuleControlWatcher watcher;
 	std::unique_ptr<RoomKeyView> roomView;
 	std::unique_ptr<juce::ParameterAttachment> keyMode;

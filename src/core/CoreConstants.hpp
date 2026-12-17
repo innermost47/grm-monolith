@@ -343,6 +343,24 @@ namespace instrument
 	constexpr double MIN_DRIVE_COUPLING = 0.01;	   // an exciter on a node of the lowest mode still speaks
 	constexpr double JET_LOOP_GAIN = 4.0;
 	constexpr double REED_LOOP_GAIN = 12.0;
+	// Normalised outward lip valve. Musical calibration for Monolith's mechanical load,
+	// not measured lip dimensions. One unit of flow drives the body at its modal resistance.
+	constexpr double LIPS_LEVEL = 5.0;
+	constexpr double LIPS_DRIVE = 7.0;
+	constexpr double LIPS_QUALITY = 5.0;
+	constexpr double LIPS_REST = 0.08;
+	constexpr double LIPS_FEEDBACK = 0.47;
+	constexpr double LIPS_TRACT_GAIN = 0.55;
+	constexpr double LIPS_VOWEL_DEFAULT = 0.25;
+	constexpr double LIPS_CALL_INTERVAL = 7.0;
+	constexpr double LIPS_CALL_MAX = 24.0;
+	constexpr double LIPS_MOTION_SECONDS = 0.015;
+	constexpr double LIPS_INHALE_SECONDS = 0.38;
+	constexpr double LIPS_NOISE = 0.025;
+	constexpr double LIPS_NASAL_NOISE = 0.28;
+	constexpr double LIPS_PRESSURE_LIMIT = 2.0;
+	constexpr double LIPS_MAX_RATE = 0.33;
+	constexpr double LIPS_MIN_MODE_RATIO = 1.1; // skip detuned members of the first doublet
 	constexpr double VOICE_DRIVE_GAIN = 2.0;
 	constexpr double BOW_SLIP_SMOOTHING_VELOCITY = 0.002; // m/s over which friction reverses
 	constexpr unsigned EXCITER_NOISE_SEED = 7919;

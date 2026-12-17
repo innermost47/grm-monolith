@@ -20,6 +20,11 @@ namespace instrument
 		LfoPan,
 		LfoForce,
 		LfoHardness,
+		LfoVowel,
+		LfoCall,
+		LfoCallPitch,
+		LfoToot,
+		LfoNose,
 		LFO_TARGET_COUNT
 	};
 }

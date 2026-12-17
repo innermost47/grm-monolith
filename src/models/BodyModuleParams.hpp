@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "models/LfoParams.hpp"
+#include "models/LipGesture.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/SnareParams.hpp"
@@ -16,6 +17,7 @@ namespace instrument
 		int geom = GEOM_OFF;
 		int material = MATERIAL_STEEL;
 		int exciter = ExciterStrike;
+		LipGesture lips;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly
 		double pitchOffset = 0.0; // semitones

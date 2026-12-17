@@ -3,6 +3,7 @@
 #include "ModuleControlWatcher.h"
 #include "../core/ModuleControls.h"
 #include "../models/ModuleGeom.hpp"
+#include "../models/ExciterType.hpp"
 
 namespace
 {
@@ -32,6 +33,16 @@ int ModuleControlWatcher::read(const char *suffix) const
 {
 	const auto *value = apvts.getRawParameterValue(prefix + suffix);
 	return value != nullptr ? static_cast<int>(std::lround(value->load())) : 0;
+}
+
+bool ModuleControlWatcher::usesLips() const
+{
+	return module && read("exciter") == instrument::ExciterLips;
+}
+
+bool ModuleControlWatcher::hasSnares() const
+{
+	return module && instrument::drivesSnareUnit(read("geom"));
 }
 
 bool ModuleControlWatcher::bodyOff() const

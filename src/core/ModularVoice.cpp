@@ -93,6 +93,12 @@ namespace instrument
 			? hardnessMaximum * std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
 			: velocityHardness;
 		c.hardness = stepHardness;
+		if (p.exciter == ExciterLips)
+		{
+			c.lips = p.lips;
+			c.lipFrequency = p.geom == GEOM_VOCAL_TRACT ? c.frequency * (p.lips.toot ? 2.0 : 1.0)
+				: bodies[i].lipResonance(p.lips.toot, c.frequency);
+		}
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
 		c.coupling = bodies[i].getLowestDriveCoupling();
@@ -384,6 +390,14 @@ namespace instrument
 		case LfoHardness:
 			restoreBody(i, m);
 			modParams.hardness = shifted(modParams.hardness, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
+			return;
+		case LfoVowel:
+		case LfoCall:
+		case LfoCallPitch:
+		case LfoToot:
+		case LfoNose:
+			restoreBody(i, m);
+			modParams.lips.modulate(modParams.lfo.target, lfoVal);
 			return;
 		default:
 			restoreBody(i, m);

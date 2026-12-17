@@ -21,6 +21,8 @@ namespace instrument
 			return &voice;
 		case ExciterShake:
 			return &shake;
+		case ExciterLips:
+			return &lips;
 		default:
 			return &strike;
 		}

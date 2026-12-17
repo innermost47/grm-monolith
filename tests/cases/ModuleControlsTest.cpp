@@ -30,7 +30,8 @@ namespace grmtest
 										 {ExciterBlow, "Breath", "Overblow", "Drive Point"},
 										 {ExciterReed, "Breath", "Embouchure", "Drive Point"},
 										 {ExciterVoice, "Breath", "Pressed", "Drive Point"},
-										 {ExciterShake, "Shake", "Grains", "Hit Point"}};
+										 {ExciterShake, "Shake", "Grains", "Hit Point"},
+										 {ExciterLips, "Breath", "Lip Tension", "Drive Point"}};
 
 		const ParamDef *definition(const std::string &id)
 		{

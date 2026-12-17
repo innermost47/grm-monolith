@@ -13,10 +13,11 @@ namespace instrument
 		ExciterBlow = 3,   // air jet (flute), sustained while held
 		ExciterReed = 4,   // pressure-controlled valve: reed or lips, sustained while held
 		ExciterVoice = 5,  // glottal source (choir ensemble), sustained while held
-		ExciterShake = 6   // stochastic particle collisions (shakers, rattles)
+		ExciterShake = 6,  // stochastic particle collisions (shakers, rattles)
+		ExciterLips = 7    // outward lip valve with vocal tract and sung calls
 	};
 
-	constexpr int EXCITER_TYPE_COUNT = 7;
+	constexpr int EXCITER_TYPE_COUNT = 8;
 
 	// Gives the body one impulse per hit (strike, pluck, each grain of a shake) and leaves it ringing.
 	constexpr bool isImpulsive(int exciter)
@@ -27,6 +28,6 @@ namespace instrument
 	// Plays the note itself: the pluck's push, the jet's delay and the glottis follow the note's frequency.
 	constexpr bool readsNoteFrequency(int exciter)
 	{
-		return exciter == ExciterPluck || exciter == ExciterBlow || exciter == ExciterVoice;
+		return exciter == ExciterPluck || exciter == ExciterBlow || exciter == ExciterVoice || exciter == ExciterLips;
 	}
 }

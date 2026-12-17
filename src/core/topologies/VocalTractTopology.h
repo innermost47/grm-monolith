@@ -17,6 +17,8 @@ namespace instrument
 		bool followsNote() const override { return false; }
 
 		static constexpr int FORMANT_COUNT = 5;
+		static constexpr double REFERENCE_LENGTH = 0.17; // Peterson & Barney reference tract, metres
+		static double bandwidthHz(double frequency);
 		// Formant frequencies (Hz) of the vowel at `shape` for a tract of length `size`.
 		static void formants(double shape, double size, double out[FORMANT_COUNT]);
 	};
