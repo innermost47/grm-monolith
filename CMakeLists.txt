@@ -180,6 +180,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/ApvtsParameterSource.cpp
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
+    src/core/EditHistory.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/services/ReleaseVersion.cpp

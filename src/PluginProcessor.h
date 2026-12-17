@@ -5,6 +5,7 @@
 #include <optional>
 #include "core/ApvtsParameterSource.h"
 #include "core/Engine.h"
+#include "core/EditHistory.h"
 #include "core/InternalClock.h"
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
@@ -31,6 +32,7 @@ public:
 	bool isHostDriven() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 	instrument::PresetManager& getPresetManager() { return presets; }
+	instrument::EditHistory& edits() { return history; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -47,13 +49,15 @@ public:
 
 	int getNumPrograms() override { return presets.programCount(); }
 	int getCurrentProgram() override { return juce::jmax(0, presets.currentProgram()); }
-	void setCurrentProgram(int index) override { presets.loadProgram(index); }
+	void setCurrentProgram(int index) override { presets.loadProgram(index); history.invalidate(); }
 	const juce::String getProgramName(int index) override { return presets.programName(index); }
 	void changeProgramName(int, const juce::String&) override {}
 
 	void getStateInformation(juce::MemoryBlock& destData) override;
 	void setStateInformation(const void* data, int sizeInBytes) override;
 	void syncPatternSound();
+	void recallPatternSound();
+	instrument::PatternSound currentSound() const { return soundSync->liveSound(); }
 
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
 
@@ -84,6 +88,7 @@ private:
 	std::unique_ptr<instrument::PatternSoundSync> soundSync;
 	juce::CriticalSection sessionLock;
 	std::optional<juce::String> pendingPreset;
+	instrument::EditHistory history{*this};
 	instrument::InternalClock internalClock;
 	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge
 	bool expectedHostPpqValid = false;

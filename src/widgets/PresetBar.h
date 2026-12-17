@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include <functional>
 #include "../core/PresetManager.h"
+#include "../core/EditHistory.h"
 #include "../models/ui.hpp"
 #include "IconButton.h"
 #include "Modal.h"
@@ -15,7 +16,7 @@ class PresetBar : public juce::Component
 public:
 	// `present` shows a dialog over the window (the editor owns it).
 	using DialogPresenter = std::function<void(std::unique_ptr<Modal>)>;
-	PresetBar(instrument::PresetManager &manager, DialogPresenter present);
+	PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, DialogPresenter present);
 
 	void resized() override;
 	void saveShortcut();
@@ -36,6 +37,7 @@ private:
 	void tell(const juce::String &title, const juce::String &message);
 
 	instrument::PresetManager &presets;
+	instrument::EditHistory &edits;
 	juce::ComboBox selector;
 	IconButton saveButton{ui::IconId::floppyDisk, "Save, rename or delete the preset"};
 	DialogPresenter presentDialog;

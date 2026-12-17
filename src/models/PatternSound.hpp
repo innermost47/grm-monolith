@@ -13,5 +13,9 @@ namespace instrument
 		std::vector<float> values;
 		juce::String preset;
 		bool dirty = false;
+		bool operator==(const PatternSound &other) const
+		{
+			return values == other.values && preset == other.preset && dirty == other.dirty;
+		}
 	};
 }

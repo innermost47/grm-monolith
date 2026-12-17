@@ -41,8 +41,8 @@ namespace
 	}
 }
 
-PatternSelector::PatternSelector(instrument::SequencerData &data, juce::AudioProcessorValueTreeState &apvts)
-	: seqData(data), midiMode(apvts, instrument::SEQ_MIDI_MODE_ID, juce::Colour(ui::defaultPalette.gold))
+PatternSelector::PatternSelector(instrument::SequencerData &data, instrument::EditHistory &history, juce::AudioProcessorValueTreeState &apvts)
+	: seqData(data), edits(history), midiMode(apvts, instrument::SEQ_MIDI_MODE_ID, juce::Colour(ui::defaultPalette.gold))
 {
 	addAndMakeVisible(midiMode);
 	addAndMakeVisible(liveButton);
@@ -56,12 +56,14 @@ PatternSelector::PatternSelector(instrument::SequencerData &data, juce::AudioPro
 	liveButton.onClick = [this]
 	{
 		const bool enabled = liveButton.getToggleState();
+		edits.beginSequence();
 		seqData.liveMode.store(enabled);
 		if (!enabled)
 		{
 			seqData.livePendingPattern.store(-1);
 			seqData.requestedSound.store(seqData.soundPattern.load());
 		}
+		edits.endSequence();
 	};
 	shownBank = instrument::PatternBank::bankOf(seqData.editedPattern.load());
 	vblankAttachment = juce::VBlankAttachment(this, [this](double)
@@ -275,6 +277,12 @@ void PatternSelector::timerCallback()
 	repaint();
 }
 
+void PatternSelector::showSelectedBank()
+{
+	shownBank = instrument::PatternBank::bankOf(seqData.editedPattern.load());
+	repaint();
+}
+
 void PatternSelector::edit(int pattern)
 {
 	if (pattern == seqData.editedPattern.load())
@@ -307,18 +315,27 @@ void PatternSelector::showMenu(int pattern)
 							   self.clipboard = PatternBank::copy(self.seqData, pattern);
 							   return;
 						   case PASTE:
+							   self.edits.beginSequence(pattern);
 							   PatternBank::paste(self.seqData, pattern, *self.clipboard);
 							   break;
 						   case CLONE:
-							   if (const int target = PatternBank::clone(self.seqData, pattern); target >= 0)
-								   self.edit(target);
+							   if (const int target = PatternBank::cloneTarget(self.seqData, pattern); target >= 0)
+							   {
+								   self.edits.beginSequence(target);
+								   PatternBank::clone(self.seqData, pattern);
+								   self.seqData.editedPattern.store(target);
+							   }
+							   else
+								   return;
 							   break;
 						   case CLEAR:
+							   self.edits.beginSequence(pattern);
 							   self.seqData.resetPattern(pattern);
 							   break;
 						   default:
 							   return;
 						   }
+						   self.edits.endSequence();
 						   self.patternsChanged();
 					   });
 }

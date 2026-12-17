@@ -21,6 +21,7 @@ namespace instrument
 
 		static PatternSnapshot copy(const SequencerData &data, int pattern);
 		static void paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot);
+		static void pasteSteps(SequencerData &data, int pattern, const PatternSnapshot &snapshot);
 		// The first untouched pattern after `pattern` in its bank (going round to the bank's start); -1 when every
 		// other pattern of the bank is in use.
 		static int cloneTarget(const SequencerData &data, int pattern);

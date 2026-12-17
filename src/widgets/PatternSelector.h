@@ -5,6 +5,7 @@
 #include <functional>
 #include <optional>
 #include "../models/PatternSnapshot.hpp"
+#include "../core/EditHistory.h"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
 #include "IconChoiceSelector.h"
@@ -16,7 +17,8 @@
 class PatternSelector : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
-	PatternSelector(instrument::SequencerData &data, juce::AudioProcessorValueTreeState &apvts);
+	PatternSelector(instrument::SequencerData &data, instrument::EditHistory &history, juce::AudioProcessorValueTreeState &apvts);
+	void showSelectedBank();
 
 	// Called when the steps the grid shows may have changed (another pattern edited, pasted or cleared).
 	std::function<void()> onPatternsChanged;
@@ -54,6 +56,7 @@ private:
 	void patternsChanged();
 
 	instrument::SequencerData &seqData;
+	instrument::EditHistory &edits;
 	IconChoiceSelector midiMode;
 	juce::TextButton liveButton{"LIVE"};
 	ui::Palette palette;

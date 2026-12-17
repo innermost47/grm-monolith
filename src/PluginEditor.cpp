@@ -9,10 +9,10 @@
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
 	  processor(p),
-	  sequencerComponent(p.getSequencerData(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
+	  sequencerComponent(p.getSequencerData(), p.edits(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
 						 p.getAPVTS().getRawParameterValue(instrument::SEQ_MIDI_MODE_ID)),
-	  patternSelector(p.getSequencerData(), p.getAPVTS()),
-	  presetBar(p.getPresetManager(), [this](std::unique_ptr<Modal> shown)
+	  patternSelector(p.getSequencerData(), p.edits(), p.getAPVTS()),
+	  presetBar(p.getPresetManager(), p.edits(), [this](std::unique_ptr<Modal> shown)
 				{ presentDialog(std::move(shown)); }),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
@@ -25,7 +25,11 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	addAndMakeVisible(logo);
 	addAndMakeVisible(sequencerComponent);
 	sequencerComponent.setHeaderCentre(patternSelector);
-	patternSelector.onPatternsChanged = [this] { sequencerComponent.repaint(); };
+	patternSelector.onPatternsChanged = [this]
+	{
+		processor.syncPatternSound();
+		sequencerComponent.repaint();
+	};
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
@@ -39,9 +43,22 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 {
 	if (dialog && !dialog->isDismissed())
 		return true;
-	if (key == juce::KeyPress('S', juce::ModifierKeys::commandModifier, 0))
+	const auto command = juce::ModifierKeys::commandModifier;
+	if (key == juce::KeyPress('S', command, 0))
 	{
 		presetBar.saveShortcut();
+		return true;
+	}
+	const bool redo = key == juce::KeyPress('Y', command, 0) ||
+		key == juce::KeyPress('Z', command | juce::ModifierKeys::shiftModifier, 0);
+	if (redo || key == juce::KeyPress('Z', command, 0))
+	{
+		if (processor.edits().move(redo))
+		{
+			patternSelector.showSelectedBank();
+			sequencerComponent.repaint();
+			updateMidiLabels();
+		}
 		return true;
 	}
 	return !processor.isHostDriven() && key == juce::KeyPress::spaceKey && sequencerComponent.togglePlay();
@@ -67,7 +84,11 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 	access.cycleExciter = [&apvts, exciterId, read = access.exciterOf](int track)
 	{
 		if (auto *param = apvts.getParameter(exciterId(track)))
+		{
+			param->beginChangeGesture();
 			param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>((read(track) + 1) % instrument::EXCITER_TYPE_COUNT)));
+			param->endChangeGesture();
+		}
 	};
 	auto controlLabel = [&apvts](int track, const char *suffix)
 	{
@@ -98,6 +119,7 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 {
+	processor.edits().endSequence();
 	setLookAndFeel(nullptr);
 }
 
@@ -223,6 +245,7 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component 
 							   mLearn.clearMapping(paramIndex);
 						   else if (result == 3)
 							   mLearn.clearAll();
+						   processor.edits().captureMappings();
 						   updateMidiLabels();
 					   });
 }

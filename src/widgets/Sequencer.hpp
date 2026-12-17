@@ -9,6 +9,7 @@
 #include <functional>
 #include <tuple>
 #include "../core/ParameterRegistry.h"
+#include "../core/EditHistory.h"
 #include "../core/Tuning.h"
 #include "../models/ChoiceIconSet.hpp"
 #include "../models/ExciterType.hpp"
@@ -33,9 +34,9 @@ public:
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
-	StepSequencerComponent(instrument::SequencerData& data, bool hostDriven, ExciterAccess exciters,
+	StepSequencerComponent(instrument::SequencerData& data, instrument::EditHistory& history, bool hostDriven, ExciterAccess exciters,
 		const std::atomic<float>* midiModeParameter)
-		: seqData(data), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter)
+		: seqData(data), edits(history), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter)
 	{
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
 			bool changed = false;
@@ -113,6 +114,7 @@ public:
 
 	void mouseDown(const juce::MouseEvent& e) override
 	{
+		edits.beginSequence();
 		handleMouse(e, true);
 	}
 
@@ -134,11 +136,14 @@ public:
 		holdCounter = 0;
 		stopTimer();
 		isDraggingBpm = false;
+		edits.endSequence();
 	}
 
 
 	void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
 	{
+		edits.beginSequence();
+		const juce::ScopeGuard finish{[this] { edits.endSequence(); }};
 		if (getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT).contains(e.position))
 		{
 			if (!followsHost)
@@ -349,6 +354,7 @@ private:
 	}
 
 	instrument::SequencerData& seqData;
+	instrument::EditHistory& edits;
 	const bool followsHost;
 	ExciterAccess exciterAccess;
 	const std::atomic<float>* midiMode;
@@ -657,8 +663,10 @@ private:
 			{
 				if (self == nullptr)
 					return;
+				self->edits.beginSequence();
 				step.note.store(note);
 				step.gate.store(true);
+				self->edits.endSequence();
 				self->repaint();
 			});
 	}

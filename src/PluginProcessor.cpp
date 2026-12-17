@@ -107,6 +107,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 		for (std::size_t i = 0; i < defs.size(); ++i)
 			values.push_back(parameterSource.valueAt(i));
 		sequencer.sounds.replacePreset(name, values);
+		history.saved();
 	};
 	presets.onPresetRenamed = [this](const juce::String &oldName, const juce::String &newName)
 	{ sequencer.sounds.renamePreset(oldName, newName); };
@@ -151,6 +152,17 @@ bool GrmMonolithAudioProcessor::keysPlayPatterns() const
 void GrmMonolithAudioProcessor::timerCallback()
 {
 	syncPatternSound();
+	history.captureMappings();
+}
+
+void GrmMonolithAudioProcessor::recallPatternSound()
+{
+	const juce::ScopedLock guard(sessionLock);
+	if (const auto sound = sequencer.sounds.get(sequencer.editedPattern.load()))
+	{
+		writeSound(sound->values);
+		soundSync->restoreSession(sound->preset, sound->dirty);
+	}
 }
 
 void GrmMonolithAudioProcessor::syncPatternSound()
@@ -370,6 +382,7 @@ void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeIn
 		midiLearn.fromXml(*parts.midiLearn);
 	else
 		midiLearn.clearAll();
+	history.invalidate();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

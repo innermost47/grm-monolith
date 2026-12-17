@@ -13,5 +13,10 @@ namespace instrument
 		int note = 0;
 		float strikeZone = -1.0f;
 		float hardness = -1.0f;
+		bool operator==(const StepValues &other) const
+		{
+			return gate == other.gate && slide == other.slide && velocity == other.velocity &&
+				note == other.note && strikeZone == other.strikeZone && hardness == other.hardness;
+		}
 	};
 }

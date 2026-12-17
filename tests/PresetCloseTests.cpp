@@ -65,7 +65,7 @@ namespace
 		juce::MemoryBlock snapshot;
 		{
 			std::unique_ptr<Modal> dialog;
-			PresetBar bar(presets, [&](std::unique_ptr<Modal> shown) { dialog = std::move(shown); });
+			PresetBar bar(presets, processor->edits(), [&](std::unique_ptr<Modal> shown) { dialog = std::move(shown); });
 			auto *selector = bar.findChildWithID("presetSelector");
 			auto *combo = dynamic_cast<juce::ComboBox *>(selector);
 			if (combo == nullptr || combo->getText() != name + " *")

@@ -14,6 +14,7 @@ namespace instrument
 
 	// ---- Engine layout -------------------------------------------------------------
 	constexpr int NUM_MODULES = 4;
+	constexpr int EDIT_HISTORY_LIMIT = 128;
 	inline constexpr const char *MODULE_NAMES[NUM_MODULES] = {"Alpha", "Beta", "Gamma", "Delta"};
 	constexpr int MODES_PER_MODULE = 32;
 	constexpr int MAX_RAW_MODES = 64;

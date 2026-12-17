@@ -26,9 +26,9 @@ namespace instrument
 		// Called often (a timer of the interface's thread) with the selected pattern (-1: none).
 		void update(int selectedPattern);
 		int selectedPattern() const { return selected; }
+		PatternSound liveSound() const;
 
 	private:
-		PatternSound liveSound() const;
 		void keepLiveSound();
 
 		SequencerData &data;

@@ -18,8 +18,8 @@ namespace
 	}
 }
 
-PresetBar::PresetBar(instrument::PresetManager &manager, DialogPresenter present)
-	: presets(manager), presentDialog(std::move(present))
+PresetBar::PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, DialogPresenter present)
+	: presets(manager), edits(history), presentDialog(std::move(present))
 {
 	selector.setComponentID("presetSelector");
 	selector.onChange = [this]
@@ -61,7 +61,7 @@ void PresetBar::choose()
 {
 	const int id = selector.getSelectedId();
 	if (id > 0)
-		presets.loadProgram(id - 1);
+		edits.choosePreset(id - 1);
 }
 
 void PresetBar::showMenu()

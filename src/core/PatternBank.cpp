@@ -25,7 +25,7 @@ namespace instrument
 		return snapshot;
 	}
 
-	void PatternBank::paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot)
+	void PatternBank::pasteSteps(SequencerData &data, int pattern, const PatternSnapshot &snapshot)
 	{
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -41,6 +41,11 @@ namespace instrument
 				step.hardness.store(values.hardness);
 			}
 		}
+	}
+
+	void PatternBank::paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot)
+	{
+		pasteSteps(data, pattern, snapshot);
 		if (snapshot.sound)
 			data.sounds.set(pattern, *snapshot.sound);
 		else
