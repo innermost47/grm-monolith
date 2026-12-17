@@ -9,8 +9,8 @@ namespace instrument
 {
 	void LipsExciter::noteOn(const ExcitationContext &c)
 	{
-		tract = {};
-		opening = speed = backPressure = phase = 0.0;
+		tract.reset();
+		opening = speed = phase = 0.0;
 		breathing = false;
 		cheeks = inhalation = 0.0;
 		update(c);
@@ -54,15 +54,19 @@ namespace instrument
 		const double area = std::max(0.0, opening + LIPS_REST) * (1.0 - call * (1.0 - folds));
 		const double inhale = breathing && inhalation < 1.0 ? std::sin(PI * inhalation) : 0.0;
 		inhalation = std::min(1.0, inhalation + inhaleStep);
-		const double jet = (LIPS_NOISE * area + LIPS_NASAL_NOISE * inhale) * noise(rng);
-		const double mouth = gain * blowing * (1.0 - 0.35 * cheeks + jet) - backPressure;
+		const double turbulence = noise(rng);
+		const double jet = (LIPS_NOISE * area + LIPS_NASAL_NOISE * inhale) * turbulence
+			+ LIPS_ASPIRATION * tract.aspiration(area * turbulence);
+		// Both ports see this sample's flow U. Their pressure drops are affine in U,
+		// so eliminate both before solving Bernoulli (Fletcher 2006, eqs. 14-16).
+		const double mouth = gain * blowing * (1.0 - 0.35 * cheeks + jet) - tract.history();
 		const double known = mouth - point.freeVelocity / scale;
-		const double load = std::max(0.0, point.admittance) * gain * drive / scale;
+		const double load = tract.impedance() + std::max(0.0, point.admittance) * gain * drive / scale;
 		// Solve flow^2 = area^2 (known - load * flow), including reversed flow.
 		const double half = 0.5 * area * load;
 		const double root = std::sqrt(half * half + std::abs(known)) + half;
 		const double flow = root > 0.0 ? area * known / root : 0.0;
-		backPressure = LIPS_TRACT_GAIN * tract.push(flow);
+		tract.advance(flow);
 
 		// Outward spring with bounded aerodynamic feedback. Integrate the damped rotation
 		// by the trapezoidal rule, retaining displacement and speed through register changes.

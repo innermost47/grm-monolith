@@ -345,18 +345,23 @@ namespace instrument
 	constexpr double REED_LOOP_GAIN = 12.0;
 	// Normalised outward lip valve. Musical calibration for Monolith's mechanical load,
 	// not measured lip dimensions. One unit of flow drives the body at its modal resistance.
-	constexpr double LIPS_LEVEL = 5.0;
+	constexpr double LIPS_LEVEL = 6.5;
 	constexpr double LIPS_DRIVE = 7.0;
 	constexpr double LIPS_QUALITY = 5.0;
 	constexpr double LIPS_REST = 0.08;
 	constexpr double LIPS_FEEDBACK = 0.47;
-	constexpr double LIPS_TRACT_GAIN = 0.55;
+	// Fletcher et al., JASA 119 (2006), Fig. 2(d), Table I and II A, as in GRM Studio.
+	constexpr double LIPS_BRANCH_IMPEDANCE = 4.0e6; // sqrt(L/C), Pa s/m^3
+	constexpr double LIPS_LUNG_RESISTANCE = 2.0e6; // Pa s/m^3
+	constexpr double LIPS_GLOTTAL_INERTANCE = AIR_DENSITY * 0.005 / 20e-6; // rho length / area
+	constexpr double LIPS_TRACT_GAIN = 0.55; // normalised pressure per unit flow at lung resistance
 	constexpr double LIPS_VOWEL_DEFAULT = 0.25;
 	constexpr double LIPS_CALL_INTERVAL = 7.0;
 	constexpr double LIPS_CALL_MAX = 24.0;
 	constexpr double LIPS_MOTION_SECONDS = 0.015;
 	constexpr double LIPS_INHALE_SECONDS = 0.38;
 	constexpr double LIPS_NOISE = 0.025;
+	constexpr double LIPS_ASPIRATION = 1.6; // breath pressure at the tract resonances
 	constexpr double LIPS_NASAL_NOISE = 0.28;
 	constexpr double LIPS_PRESSURE_LIMIT = 2.0;
 	constexpr double LIPS_MAX_RATE = 0.33;

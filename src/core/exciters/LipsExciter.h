@@ -24,7 +24,7 @@ namespace instrument
 		std::minstd_rand rng{EXCITER_NOISE_SEED + 2};
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
 		double scale = 1.0, drive = 0.0, blowing = 0.0;
-		double opening = 0.0, speed = 0.0, backPressure = 0.0;
+		double opening = 0.0, speed = 0.0;
 		double rotation = 0.0, targetRotation = 0.0, smoothing = 0.0;
 		double call = 0.0, targetCall = 0.0, phase = 0.0, phaseStep = 0.0;
 		double cheeks = 0.0, inhalation = 0.0, inhaleStep = 0.0;

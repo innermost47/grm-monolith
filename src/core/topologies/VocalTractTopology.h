@@ -16,6 +16,7 @@ namespace instrument
 		bool hasDoublets() const override { return false; }
 		bool followsNote() const override { return false; }
 
+		static constexpr int VOWEL_COUNT = 5;
 		static constexpr int FORMANT_COUNT = 5;
 		static constexpr double REFERENCE_LENGTH = 0.17; // Peterson & Barney reference tract, metres
 		static double bandwidthHz(double frequency);

@@ -10,12 +10,11 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr int VOWEL_COUNT = 5;
 		// F1-F3 of American English vowels, mean of 33 men (Peterson & Barney, "Control methods used in a study
 		// of the vowels", JASA 24, 1952): /a/ (father), /e/ (bet), /i/ (beet), /o/ (bought), /u/ (boot).
 		// F4 and F5 are those of a uniform 17 cm tube closed at the glottis, (2n - 1) c / 4L (Fant, Acoustic
 		// Theory of Speech Production, 1960).
-		constexpr double VOWELS[VOWEL_COUNT][VocalTractTopology::FORMANT_COUNT] = {
+		constexpr double VOWELS[VocalTractTopology::VOWEL_COUNT][VocalTractTopology::FORMANT_COUNT] = {
 			{730.0, 1090.0, 2440.0, 3530.0, 4540.0},
 			{530.0, 1840.0, 2480.0, 3530.0, 4540.0},
 			{270.0, 2290.0, 3010.0, 3530.0, 4540.0},
