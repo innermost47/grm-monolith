@@ -7,7 +7,7 @@
 #include "style/Theme.hpp"
 #include "widgets/Sequencer.hpp"
 #include "widgets/ParamPanel.hpp"
-#include "widgets/LfoComponent.hpp"
+#include "widgets/LfoBank.hpp"
 #include "widgets/LogoPanel.hpp"
 #include "widgets/MixerPanel.h"
 #include "widgets/PatternSelector.h"
@@ -66,7 +66,7 @@ private:
 		juce::String title;
 		juce::Component container;
 		std::vector<std::unique_ptr<ParamPanel>> panels; // top to bottom
-		std::vector<std::unique_ptr<LfoComponent>> lfoPanels;
+		std::vector<std::unique_ptr<LfoBank>> lfoPanels;
 		std::unique_ptr<MixerPanel> mixerPanel; // at the bottom, at its own height
 	};
 
@@ -75,7 +75,7 @@ private:
 	static StepSequencerComponent::ExciterAccess makeExciterAccess(juce::AudioProcessorValueTreeState& apvts);
 	void buildColumnLayout();
 	void updateLfoAnimations(double timestampSec);
-	void showModulation(const juce::String &paramId, juce::Slider &slider, double timestampSec);
+	double lastLfoFrame = 0.0;
 	void updateMidiLabels();
 	void refreshDialog();
 	void showMidiLearnMenu(int paramIndex, juce::Component* target);

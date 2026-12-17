@@ -20,6 +20,7 @@ namespace instrument
 		static std::string modulePrefix(int moduleIndex);
 
 		// Id suffix of the module parameter an LFO target modulates ("" for none, "pan" for pan...).
+		static std::string lfoPrefix(const std::string &module, int slot);
 		static std::string lfoTargetSuffix(int target);
 
 		// Id suffixes of a module's snare unit settings, strainer first.

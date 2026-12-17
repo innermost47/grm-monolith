@@ -12,7 +12,7 @@ namespace instrument
 	class MidiLearnManager
 	{
 	public:
-		static constexpr int MAX_PARAMS = 256; // Leave room for ParameterRegistry growth beyond its current 145 entries.
+		static constexpr int MAX_PARAMS = 512; // Includes all four LFO slots per module.
 
 		explicit MidiLearnManager(juce::AudioProcessorValueTreeState &apvts);
 

@@ -39,7 +39,8 @@ namespace instrument
 	ModularVoice::ModularVoice()
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
-			lfos[i].seed(LFO_CHAOS_SEED + static_cast<unsigned>(i));
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				lfos[i][slot].seed(LFO_CHAOS_SEED + static_cast<unsigned>(i + slot * NUM_MODULES));
 	}
 
 	void ModularVoice::reset()
@@ -67,7 +68,8 @@ namespace instrument
 			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
 			bodies[i].reset();
 			exciters[i].stop();
-			lfos[i].reset();
+			for (auto &oscillator : lfos[i])
+				oscillator.reset();
 			snareBeds[i].reset();
 		}
 	}
@@ -127,7 +129,8 @@ namespace instrument
 			moduleKeyboardPosition[i] = 0.0;
 			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
-			lfos[i].reset();
+			for (auto &oscillator : lfos[i])
+				oscillator.reset();
 			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
 			bodyStale[i] = false;
@@ -325,9 +328,29 @@ namespace instrument
 			// A gliding module changes body on its way.
 			if (advanceGlide(i))
 				bodyStale[i] = true;
-			const auto &lfo = m.modules[i].lfo;
-			if (m.modules[i].keyboardEnabled && LfoGenerator::isActive(lfo))
-				applyLfoModulation(i, m, params, lfos[i].advance(lfo, elapsed, transportPpq, bpm));
+			double amounts[LFO_TARGET_COUNT]{};
+			bool activeTargets[LFO_TARGET_COUNT]{};
+			if (params.keyboardEnabled)
+				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				{
+					const auto &lfo = params.lfoAt(slot);
+					if (LfoGenerator::isActive(lfo) && lfo.target > LfoNone && lfo.target < LFO_TARGET_COUNT)
+					{
+						amounts[lfo.target] += lfos[i][slot].advance(lfo, elapsed, transportPpq, bpm);
+						activeTargets[lfo.target] = true;
+					}
+				}
+
+			// Sum before clipping so opposing oscillators cancel regardless of slot order.
+			bool bodyChanged = false;
+			for (int target = LfoNone + 1; target < LFO_TARGET_COUNT; ++target)
+				if (activeTargets[target])
+					bodyChanged |= applyLfoModulation(i, target, params, std::clamp(amounts[target], -1.0, 1.0));
+			if (bodyChanged)
+			{
+				bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
+				bodyStale[i] = true;
+			}
 			else
 				restoreBody(i, m);
 
@@ -348,9 +371,9 @@ namespace instrument
 		sympathy.configure(m.coupling, bodies);
 	}
 
-	void ModularVoice::applyLfoModulation(int i, const Model &m, BodyModuleParams &modParams, double lfoVal)
+	bool ModularVoice::applyLfoModulation(int i, int target, BodyModuleParams &modParams, double lfoVal)
 	{
-		switch (modParams.lfo.target)
+		switch (target)
 		{
 		case LfoPitch:
 			modParams.pitchOffset = shifted(modParams.pitchOffset, lfoVal, LFO_PITCH_DEPTH_SEMITONES, PARAM_PITCH_MIN, PARAM_PITCH_MAX);
@@ -380,32 +403,26 @@ namespace instrument
 			modParams.tilt = shifted(modParams.tilt, lfoVal, LFO_TILT_DEPTH, PARAM_TILT_MIN, PARAM_TILT_MAX);
 			break;
 		case LfoPan:
-			restoreBody(i, m);
 			panOffset[i] = lfoVal * LFO_PAN_DEPTH;
-			return;
+			return false;
 		case LfoForce:
-			restoreBody(i, m);
 			modParams.force = scaled(modParams.force, lfoVal, PARAM_FORCE_MIN, PARAM_FORCE_MAX);
-			return;
+			return false;
 		case LfoHardness:
-			restoreBody(i, m);
 			modParams.hardness = shifted(modParams.hardness, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
-			return;
+			return false;
 		case LfoVowel:
 		case LfoCall:
 		case LfoCallPitch:
 		case LfoToot:
 		case LfoNose:
-			restoreBody(i, m);
-			modParams.lips.modulate(modParams.lfo.target, lfoVal);
-			return;
+			modParams.lips.modulate(target, lfoVal);
+			return false;
 		default:
-			restoreBody(i, m);
-			return;
+			return false;
 		}
 
-		bodies[i].setup(modParams, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
-		bodyStale[i] = true;
+		return true;
 	}
 
 	bool ModularVoice::anyExciterActive() const

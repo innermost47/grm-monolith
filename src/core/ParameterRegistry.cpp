@@ -45,6 +45,34 @@ namespace instrument
 			{GEOM_OFF, MATERIAL_STEEL, 0.0f},
 			{GEOM_OFF, MATERIAL_STEEL, 0.0f}};
 
+		void addLfoParameters(std::vector<ParamDef> &p, const std::string &module, int slot)
+		{
+			const auto prefix = ParameterRegistry::lfoPrefix(module, slot);
+			const std::string name = slot == 0 ? "LFO " : "LFO " + std::to_string(slot + 1) + " ";
+			// LFO: its targets carry the names of the knobs they move.
+			std::vector<std::string> lfoTargetNames = {LFO_TARGET_NONE};
+			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
+			{
+				if (t >= LfoVowel)
+				{
+					lfoTargetNames.emplace_back(LIP_NAMES[t - LfoVowel]);
+					continue;
+				}
+				const std::string id = module + LFO_TARGET_SUFFIXES[t];
+				const auto knob = std::find_if(p.begin(), p.end(), [&id](const ParamDef &d) { return d.id == id; });
+				lfoTargetNames.push_back(knob != p.end() ? knob->name : LFO_TARGET_SUFFIXES[t]);
+			}
+			p.push_back(ParamDef::Choice(prefix + "lfo_wave", name + "Wave", LFO_WAVE_NAMES, 0));
+			p.push_back(ParamDef::Choice(prefix + "lfo_target", name + "Target", lfoTargetNames, LfoNone));
+			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", name + "Rate", 0.05f, 20.0f, 2.0f, "Hz"));
+			p.push_back(ParamDef::Float(prefix + "lfo_depth", name + "Depth", 0.0f, 1.0f, 0.0f, ""));
+			p.push_back(ParamDef::Bool(prefix + "lfo_sync", name + "BPM Sync", false));
+			std::vector<std::string> lfoSyncDivisions;
+			for (int division = 0; division < LFO_SYNC_DIVISION_COUNT; ++division)
+				lfoSyncDivisions.emplace_back(lfoSyncDivisionLabel(division));
+			p.push_back(ParamDef::Choice(prefix + "lfo_sync_division", name + "Sync Division", std::move(lfoSyncDivisions), 5));
+		}
+
 		void addModuleParameters(std::vector<ParamDef> &p, int moduleIndex)
 		{
 			const std::string prefix = ParameterRegistry::modulePrefix(moduleIndex);
@@ -89,34 +117,18 @@ namespace instrument
 			p.push_back(ParamDef::Float(prefix + "pan", "Pan", toFloat(PARAM_PAN_MIN), toFloat(PARAM_PAN_MAX), toFloat(PARAM_PAN_DEFAULT), "L/R"));
 			p.push_back(ParamDef::LogFloat(prefix + "distance", "Distance", toFloat(ROOM_SOURCE_DISTANCE_MIN), toFloat(ROOM_SOURCE_DISTANCE_MAX), toFloat(ROOM_SOURCE_DISTANCE_DEFAULT), "m"));
 
-			// LFO: its targets carry the names of the knobs they move.
-			std::vector<std::string> lfoTargetNames = {LFO_TARGET_NONE};
-			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
-			{
-				if (t >= LfoVowel)
-				{
-					lfoTargetNames.emplace_back(LIP_NAMES[t - LfoVowel]);
-					continue;
-				}
-				const std::string id = prefix + LFO_TARGET_SUFFIXES[t];
-				const auto knob = std::find_if(p.begin(), p.end(), [&id](const ParamDef &d) { return d.id == id; });
-				lfoTargetNames.push_back(knob != p.end() ? knob->name : LFO_TARGET_SUFFIXES[t]);
-			}
-			p.push_back(ParamDef::Choice(prefix + "lfo_wave", "LFO Wave", LFO_WAVE_NAMES, 0));
-			p.push_back(ParamDef::Choice(prefix + "lfo_target", "LFO Target", lfoTargetNames, LfoNone));
-			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", "LFO Rate", 0.05f, 20.0f, 2.0f, "Hz"));
-			p.push_back(ParamDef::Float(prefix + "lfo_depth", "LFO Depth", 0.0f, 1.0f, 0.0f, ""));
-			p.push_back(ParamDef::Bool(prefix + "lfo_sync", "LFO BPM Sync", false));
-			std::vector<std::string> lfoSyncDivisions;
-			for (int division = 0; division < LFO_SYNC_DIVISION_COUNT; ++division)
-				lfoSyncDivisions.emplace_back(lfoSyncDivisionLabel(division));
-			p.push_back(ParamDef::Choice(prefix + "lfo_sync_division", "LFO Sync Division", std::move(lfoSyncDivisions), 5));
+			addLfoParameters(p, prefix, 0);
 		}
 	}
 
 	std::string ParameterRegistry::modulePrefix(int moduleIndex)
 	{
 		return "m" + std::to_string(moduleIndex + 1) + "_";
+	}
+
+	std::string ParameterRegistry::lfoPrefix(const std::string &module, int slot)
+	{
+		return slot == 0 ? module : module + std::to_string(slot + 1) + "_";
 	}
 
 	std::string ParameterRegistry::lfoTargetSuffix(int target)
@@ -187,6 +199,10 @@ namespace instrument
 				p.push_back(ParamDef::Bool(id(LfoToot), label(LfoToot), false));
 				p.push_back(ParamDef::Bool(id(LfoNose), label(LfoNose), false));
 			}
+			// Append slots to preserve all existing MIDI Learn indices.
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int slot = 1; slot < LFOS_PER_MODULE; ++slot)
+					addLfoParameters(p, modulePrefix(i), slot);
 			return p;
 		}();
 

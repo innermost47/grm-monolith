@@ -103,12 +103,17 @@ namespace instrument
 			m.young = material.young;
 			m.poisson = material.poisson;
 
-			m.lfo.wave = readChoice(s, p + "lfo_wave");
-			m.lfo.target = readChoice(s, p + "lfo_target");
-			m.lfo.rate = s[p + "lfo_rate"];
-			m.lfo.depth = s[p + "lfo_depth"];
-			m.lfo.syncToBpm = s[p + "lfo_sync"] >= 0.5f;
-			m.lfo.syncDivision = readChoice(s, p + "lfo_sync_division");
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			{
+				auto &lfo = m.lfoAt(slot);
+				const auto prefix = ParameterRegistry::lfoPrefix(p, slot);
+				lfo.wave = readChoice(s, prefix + "lfo_wave");
+				lfo.target = readChoice(s, prefix + "lfo_target");
+				lfo.rate = s[prefix + "lfo_rate"];
+				lfo.depth = s[prefix + "lfo_depth"];
+				lfo.syncToBpm = s[prefix + "lfo_sync"] >= 0.5f;
+				lfo.syncDivision = readChoice(s, prefix + "lfo_sync_division");
+			}
 		}
 	}
 
@@ -266,9 +271,12 @@ namespace instrument
 
 		for (const auto &m : model.modules)
 		{
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				if (!finite({m.lfoAt(slot).rate, m.lfoAt(slot).depth}))
+					return false;
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
-						 m.impedance, m.lfo.rate, m.lfo.depth, m.lips.vowel, m.lips.call, m.lips.interval}))
+						 m.impedance, m.lips.vowel, m.lips.call, m.lips.interval}))
 				return false;
 		}
 

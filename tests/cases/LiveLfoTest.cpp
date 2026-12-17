@@ -25,6 +25,54 @@ namespace grmtest
 				NoteMapSolver::solve(topology, p, m.noteMaps[0]);
 		}
 
+		bool simultaneous(bool shared)
+		{
+			auto model = std::make_unique<Model>();
+			auto &p = model->modules[0];
+			p.geom = GEOM_CLOSED_TUBE;
+			p.exciter = ExciterLips;
+			p.outMix = 1.0;
+			solveMap(*model);
+			auto reference = std::make_unique<Model>(*model);
+			auto &q = reference->modules[0];
+			const int targets[] = {LfoPickup, LfoCall, LfoPan, LfoVowel};
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			{
+				auto &lfo = p.lfoAt(slot);
+				lfo.target = shared ? LfoCall : targets[slot];
+				lfo.wave = LFO_SQUARE_WAVE;
+				lfo.depth = 0.25;
+			}
+			if (shared)
+				q.lips.call = LFO_UNIT_DEPTH;
+			else
+			{
+				q.lips.call = LFO_UNIT_DEPTH * 0.25;
+				q.pan = LFO_PAN_DEPTH * 0.25;
+				q.lips.vowel += LFO_UNIT_DEPTH * 0.25;
+			}
+			auto a = std::make_unique<ModularVoice>();
+			auto b = std::make_unique<ModularVoice>();
+			a->start(*model, A4_MIDI_NOTE, 1.0, DEFAULT_SAMPLE_RATE);
+			b->start(*reference, A4_MIDI_NOTE, 1.0, DEFAULT_SAMPLE_RATE);
+			// Start at the same pickup position. Both changes then follow the bank's pickup slew.
+			if (!shared)
+			{
+				q.pickup += LFO_POSITION_DEPTH * 0.25;
+				b->updateLiveParams(*reference, DEFAULT_SAMPLE_RATE);
+			}
+			double energy = 0.0, error = 0.0;
+			for (int i = 0; i < 2048; ++i)
+			{
+				const auto x = a->tick(*model), y = b->tick(*reference);
+				energy += y.left * y.left;
+				error += std::pow(x.left - y.left, 2) + std::pow(x.right - y.right, 2);
+			}
+			const bool ok = energy > 0.0 && std::sqrt(error / energy) < GOLDEN_TOLERANCE;
+			std::printf("    [%s] four LFOs on %s targets, error %.6g\n", ok ? "ok" : "FAIL", shared ? "shared" : "different", error);
+			return ok;
+		}
+
 		// Compare a square wave with the same knob change, including a fresh solve.
 		bool matchesKnob(int target, double BodyModuleParams::*field, double depth, bool ratio,
 						 int geom, int exciter, bool attack = false, bool sequenced = false, bool negative = false)
@@ -95,6 +143,8 @@ namespace grmtest
 	{
 		using P = BodyModuleParams;
 		bool ok = matchesKnob(LfoPitch, &P::pitchOffset, LFO_PITCH_DEPTH_SEMITONES, false, GEOM_VOCAL_TRACT, ExciterVoice);
+		ok &= simultaneous(true);
+		ok &= simultaneous(false);
 		ok &= matchesKnob(LfoSize, &P::size, LFO_RATIO_DEPTH, true, GEOM_STRING, ExciterStrike);
 		ok &= matchesKnob(LfoTension, &P::tension, LFO_RATIO_DEPTH, true, GEOM_STRING, ExciterStrike);
 		ok &= matchesKnob(LfoThickness, &P::thickness, LFO_RATIO_DEPTH, true, GEOM_STRING, ExciterStrike);

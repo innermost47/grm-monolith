@@ -32,10 +32,14 @@ namespace grmtest
 				const int target = 1 + (m - 1 + targetOffset) % LFO_TARGET_COUNT;
 				s.values[p + "geom"] = static_cast<float>(m);
 				s.values[p + "out_mix"] = 0.5f;
-				s.values[p + "lfo_target"] = static_cast<float>(target);
-				s.values[p + "lfo_wave"] = static_cast<float>(target % LFO_WAVE_COUNT);
-				s.values[p + "lfo_rate"] = 7.0f;
-				s.values[p + "lfo_depth"] = 0.8f;
+				for (int slot = 0; slot < instrument::LFOS_PER_MODULE; ++slot)
+				{
+					const auto prefix = instrument::ParameterRegistry::lfoPrefix(p, slot);
+					s.values[prefix + "lfo_target"] = static_cast<float>(1 + (target - 1 + slot) % LFO_TARGET_COUNT);
+					s.values[prefix + "lfo_wave"] = static_cast<float>((target + slot) % LFO_WAVE_COUNT);
+					s.values[prefix + "lfo_rate"] = 7.0f;
+					s.values[prefix + "lfo_depth"] = 0.8f;
+				}
 			}
 			s.values["coup_2_3"] = 0.3f;
 			s.values["coup_3_4"] = 0.3f;

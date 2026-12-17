@@ -48,6 +48,9 @@ namespace instrument
 		double impedance = 1.0;	 // drive-point impedance (N.s/m), used for sympathetic coupling
 
 		LfoParams lfo;
+		LfoParams extraLfos[LFOS_PER_MODULE - 1];
+		LfoParams &lfoAt(int slot) { return slot == 0 ? lfo : extraLfos[slot - 1]; }
+		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
 	};
 }

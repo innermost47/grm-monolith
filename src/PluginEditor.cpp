@@ -146,10 +146,10 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		auto colLfo = std::make_unique<Column>();
 		colLfo->title = "LFO MODULATORS";
 
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m1_", "LFO ALPHA", juce::Colour(palette.terracotta), rightClickCb));
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m2_", "LFO BETA", juce::Colour(palette.teal), rightClickCb));
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m3_", "LFO GAMMA", juce::Colour(palette.emerald), rightClickCb));
-		colLfo->lfoPanels.push_back(std::make_unique<LfoComponent>(apvts, "m4_", "LFO DELTA", juce::Colour(palette.mauve), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoBank>(apvts, 0, "LFO ALPHA", juce::Colour(palette.terracotta), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoBank>(apvts, 1, "LFO BETA", juce::Colour(palette.teal), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoBank>(apvts, 2, "LFO GAMMA", juce::Colour(palette.emerald), rightClickCb));
+		colLfo->lfoPanels.push_back(std::make_unique<LfoBank>(apvts, 3, "LFO DELTA", juce::Colour(palette.mauve), rightClickCb));
 
 		for (auto &lfo : colLfo->lfoPanels)
 			colLfo->container.addAndMakeVisible(*lfo);
@@ -252,79 +252,36 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component 
 
 void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 {
+	const double elapsed = lastLfoFrame > 0.0 ? juce::jmax(0.0, timestampSec - lastLfoFrame) : 0.0;
+	lastLfoFrame = timestampSec;
+	std::map<juce::String, double> amounts;
+	for (auto &col : columns)
+		for (auto &bank : col->lfoPanels)
+			bank->animate(elapsed, processor.getSequencerData().bpm.load(), amounts);
+	const auto showModulation = [&amounts](const juce::String &paramId, juce::Slider &slider)
+	{
+		const auto it = amounts.find(paramId);
+		std::optional<float> swing;
+		if (slider.isEnabled() && it != amounts.end())
+			swing = 0.35f * static_cast<float>(std::clamp(it->second, -1.0, 1.0));
+		grm::CustomLookAndFeel::setModulation(slider, swing);
+	};
 	for (auto &col : columns)
 	{
 		if (col->mixerPanel)
 		{
 			col->mixerPanel->updateMeters();
 			for (const auto &[paramId, slider] : col->mixerPanel->modulatableSliders())
-				showModulation(paramId, *slider, timestampSec);
+				showModulation(paramId, *slider);
 		}
 		for (auto &panel : col->panels)
 		{
 			panel->updateRoomNotes(processor);
 			for (auto &ctrl : panel->getControls())
 				if (auto *slider = dynamic_cast<juce::Slider *>(ctrl->control.get()))
-					showModulation(ctrl->paramId, *slider, timestampSec);
+					showModulation(ctrl->paramId, *slider);
 		}
 	}
-}
-
-// The LFO's swing around a knob it modulates (any module's LFO may target it).
-void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::Slider &slider, double timestampSec)
-{
-	auto &apvts = processor.getAPVTS();
-	const int moduleCount = slider.isEnabled() ? instrument::NUM_MODULES : 0;
-	for (int i = 1; i <= moduleCount; ++i)
-	{
-		juce::String prefix = "m" + juce::String(i) + "_";
-		auto *rateParam = apvts.getRawParameterValue(prefix + "lfo_rate");
-		auto *depthParam = apvts.getRawParameterValue(prefix + "lfo_depth");
-		auto *targetParam = apvts.getRawParameterValue(prefix + "lfo_target");
-		auto *waveParam = apvts.getRawParameterValue(prefix + "lfo_wave");
-		auto *keyboardParam = apvts.getRawParameterValue(prefix + "keyboard");
-		auto *syncParam = apvts.getRawParameterValue(prefix + "lfo_sync");
-		auto *divisionParam = apvts.getRawParameterValue(prefix + "lfo_sync_division");
-
-		float rate = rateParam ? rateParam->load() : 2.0f;
-		const bool syncToBpm = syncParam && syncParam->load() >= 0.5f;
-		if (syncToBpm)
-		{
-			const int division = divisionParam ? static_cast<int>(std::lround(divisionParam->load())) : 5;
-			rate = static_cast<float>(instrument::lfoSyncRateHz(division, processor.getSequencerData().bpm.load()));
-		}
-		float depth = depthParam ? depthParam->load() : 0.0f;
-		int target = targetParam ? static_cast<int>(targetParam->load()) : 0;
-		int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;
-
-		const bool keyboardEnabled = keyboardParam == nullptr || keyboardParam->load() >= 0.5f;
-		if (!keyboardEnabled || target == 0 || depth <= instrument::LFO_MIN_DEPTH)
-			continue;
-
-		const juce::String targetParamId = prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(target));
-
-		if (paramId == targetParamId)
-		{
-			double phase = std::fmod(timestampSec * rate, 1.0);
-			double val = 0.0;
-
-			if (wave == 0)
-				val = std::sin(phase * 2.0 * 3.141592653589793);
-			else if (wave == 1)
-				val = 2.0 * std::abs(2.0 * phase - 1.0) - 1.0;
-			else if (wave == 2)
-				val = 2.0 * (phase - 0.5);
-			else if (wave == 3)
-				val = (phase < 0.5) ? 1.0 : -1.0;
-			else
-				val = std::sin(phase * 13.0) * std::cos(phase * 19.0);
-
-			grm::CustomLookAndFeel::setModulation(slider, static_cast<float>(val * depth * 0.35));
-			return;
-		}
-	}
-
-	grm::CustomLookAndFeel::setModulation(slider, std::nullopt);
 }
 
 void GrmMonolithPluginEditor::updateMidiLabels()

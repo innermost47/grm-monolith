@@ -62,10 +62,12 @@ void IconChoiceSelector::showSelection(float value)
 
 juce::Rectangle<float> IconChoiceSelector::cellBounds(int index) const
 {
-	const int count = juce::jmax(1, getNumChoices());
+	const int count = juce::jmax(1, (getNumChoices() + rows - 1) / rows);
 	const auto area = getLocalBounds().toFloat();
 	const float width = (area.getWidth() - CELL_GAP * static_cast<float>(count - 1)) / static_cast<float>(count);
-	return {area.getX() + static_cast<float>(index) * (width + CELL_GAP), area.getY(), width, area.getHeight()};
+	const float height = (area.getHeight() - CELL_GAP * static_cast<float>(rows - 1)) / static_cast<float>(rows);
+	return {area.getX() + static_cast<float>(index % count) * (width + CELL_GAP),
+			area.getY() + static_cast<float>(index / count) * (height + CELL_GAP), width, height};
 }
 
 int IconChoiceSelector::cellAt(juce::Point<float> position) const

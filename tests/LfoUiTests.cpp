@@ -1,10 +1,55 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "style/Theme.hpp"
+#include "PluginProcessor.h"
+#include "widgets/LfoBank.hpp"
 #include <cstdio>
 
 namespace
 {
+	bool fourTabs()
+	{
+		const auto folder = juce::File::createTempFile("grm-tabs");
+		const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+		auto &state = processor->getAPVTS();
+		auto legacy = state.copyState().createXml();
+		auto *missing = legacy->getChildByAttribute("id", "m1_4_lfo_depth");
+		if (!missing)
+			return false;
+		legacy->removeChildElement(missing, true);
+		LfoBank bank(state, 0, "LFO ALPHA", juce::Colours::gold, {});
+		bank.setSize(195, 142);
+		bool ok = true;
+		int count = 0;
+		for (auto *child : bank.getChildren())
+			if (auto *tab = dynamic_cast<juce::TextButton *>(child))
+			{
+				tab->onClick();
+				const auto slot = tab->getButtonText().getIntValue() - 1;
+				const auto prefix = instrument::ParameterRegistry::lfoPrefix("m1_", slot);
+				state.getParameter(prefix + "lfo_depth")->setValueNotifyingHost(0.25f * (slot + 1));
+				int visible = 0;
+				for (auto *page : bank.getChildren())
+					if (auto *card = dynamic_cast<LfoComponent *>(page); card && card->isVisible())
+					{
+						++visible;
+						ok &= card->settings().depth == 0.25 * (slot + 1);
+					}
+				ok &= visible == 1 && tab->getToggleState();
+				++count;
+			}
+		juce::MemoryBlock snapshot;
+		processor->getStateInformation(snapshot);
+		ok &= library.write("Legacy", *legacy) && processor->getPresetManager().loadUser("Legacy");
+		auto *fourth = state.getParameter("m1_4_lfo_depth");
+		ok &= fourth->getValue() == 0.0f;
+		processor->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
+		ok &= fourth->getValue() == 1.0f && state.getParameter("m1_lfo_depth")->getValue() == 0.25f;
+		library.remove("Legacy");
+		return folder.deleteFile() && ok && count == instrument::LFOS_PER_MODULE;
+	}
+
 	bool modulationCycle(juce::Slider &knob, juce::Component &control)
 	{
 		using Theme = grm::CustomLookAndFeel;
@@ -46,5 +91,7 @@ int main()
 	const bool inherited = modulationCycle(knob, panel);
 	std::printf("[%s] disable and restore the knob\n", direct ? "PASS" : "FAIL");
 	std::printf("[%s] disable and restore the parent panel\n", inherited ? "PASS" : "FAIL");
-	return direct && inherited ? 0 : 1;
+	const bool tabs = fourTabs();
+	std::printf("[%s] four tabs, legacy preset and session restore\n", tabs ? "PASS" : "FAIL");
+	return direct && inherited && tabs ? 0 : 1;
 }

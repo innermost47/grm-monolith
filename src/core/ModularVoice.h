@@ -63,7 +63,7 @@ namespace instrument
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model, double transportPpq, double bpm);
 		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
-		void applyLfoModulation(int moduleIdx, const Model &model, BodyModuleParams &modParams, double lfoVal);
+		bool applyLfoModulation(int moduleIdx, int target, BodyModuleParams &modParams, double lfoVal);
 		bool advanceGlide(int moduleIdx);
 		void rebuildBody(int moduleIdx, const Model &model);
 		void restoreBody(int moduleIdx, const Model &model);
@@ -93,7 +93,7 @@ namespace instrument
 		SympatheticCoupling sympathy;
 		SnareBed snareBeds[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];
-		LfoGenerator lfos[NUM_MODULES];
+		LfoGenerator lfos[NUM_MODULES][LFOS_PER_MODULE];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};

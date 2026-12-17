@@ -14,14 +14,14 @@
 #include "ModuleControlWatcher.h"
 
 // A module's LFO card: wave and target selectors, a free or BPM-synced rate, and modulation depth.
-class LfoComponent : public juce::Component, private juce::Timer
+class LfoComponent : public juce::Component
 {
 public:
-	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
+	LfoComponent(juce::AudioProcessorValueTreeState &apvts, const juce::String &module, const juce::String &prefix, const juce::String &title, juce::Colour accentColour, std::function<void(const juce::String &, juce::Component *)> rightClickCb = {})
 		: cardTitle(title), modPrefix(prefix), cardColour(accentColour),
 		  waveSelector(apvts, prefix + "lfo_wave", accentColour), targetSelector(apvts, prefix + "lfo_target", accentColour),
 		  syncButton(accentColour),
-		  onRightClick(rightClickCb), watcher(apvts, prefix, [this]
+		  onRightClick(rightClickCb), watcher(apvts, module, [this]
 											  { updateEnabledState(); })
 	{
 		setupChoice(waveSelector, waveLabel, "Wave");
@@ -34,7 +34,7 @@ public:
 		addAndMakeVisible(rateLabel);
 
 		syncButton.setTooltip("Synchronize the LFO to the DAW tempo");
-		syncButton.onClick = [this] { updateRateModeVisibility(); };
+		syncButton.onStateChange = [this] { updateRateModeVisibility(); };
 		syncButton.addMouseListener(this, true);
 		syncAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, prefix + "lfo_sync", syncButton);
 		addAndMakeVisible(syncButton);
@@ -78,7 +78,7 @@ public:
 
 		updateEnabledState();
 		updateRateModeVisibility();
-		startTimerHz(15); // follow host automation of the sync switch as well as clicks
+		targetSelector.setRows(2);
 	}
 
 	// The card follows its module: greyed with no body, each target named, drawn and dimmed as the knob it moves.
@@ -102,6 +102,18 @@ public:
 		repaint();
 	}
 
+	instrument::LfoParams settings() const
+	{
+		instrument::LfoParams p;
+		p.target = moduleEnabled ? targetSelector.getSelectedIndex() : instrument::LfoNone;
+		p.wave = waveSelector.getSelectedIndex();
+		p.depth = depthSlider.getValue();
+		p.rate = rateSlider.getValue();
+		p.syncToBpm = syncButton.getToggleState();
+		p.syncDivision = juce::roundToInt(syncRateSlider.getValue());
+		return p;
+	}
+
 	void paint(juce::Graphics &g) override
 	{
 		auto bounds = getLocalBounds().toFloat();
@@ -119,7 +131,7 @@ public:
 
 		g.setColour(moduleEnabled ? cardColour : cardColour.withAlpha(0.35f));
 		g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-		g.drawText(cardTitle, headerArea, juce::Justification::centred);
+		g.drawText(cardTitle, headerArea.reduced(6.0f, 0.0f), juce::Justification::centredLeft);
 	}
 
 	void resized() override
@@ -127,12 +139,11 @@ public:
 		auto bounds = getLocalBounds().reduced(5, 3);
 		bounds.removeFromTop(HEADER_HEIGHT + 2);
 
-		for (auto [selector, label] : {std::pair{&waveSelector, &waveLabel}, std::pair{&targetSelector, &targetLabel}})
-		{
-			label->setBounds(bounds.removeFromTop(LABEL_HEIGHT));
-			selector->setBounds(bounds.removeFromTop(CHOICE_HEIGHT));
-			bounds.removeFromTop(ROW_GAP);
-		}
+		waveLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
+		waveSelector.setBounds(bounds.removeFromTop(WAVE_HEIGHT));
+		targetLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
+		targetSelector.setBounds(bounds.removeFromTop(TARGET_HEIGHT));
+		bounds.removeFromTop(ROW_GAP);
 
 		const int columnWidth = (bounds.getWidth() - ROW_GAP * 2) / 3;
 		auto rateArea = bounds.removeFromLeft(columnWidth);
@@ -195,7 +206,8 @@ public:
 private:
 	static constexpr int HEADER_HEIGHT = 18;
 	static constexpr int LABEL_HEIGHT = 12;
-	static constexpr int CHOICE_HEIGHT = 20;
+	static constexpr int WAVE_HEIGHT = 17;
+	static constexpr int TARGET_HEIGHT = 32;
 	static constexpr int ROW_GAP = 3;
 	static constexpr int RATE_HEADER_HEIGHT = 14;
 	static constexpr int SYNC_LABEL_WIDTH = 38;
@@ -217,17 +229,7 @@ private:
 		const bool sync = syncButton.getToggleState();
 		rateSlider.setVisible(!sync);
 		syncRateSlider.setVisible(sync);
-		lastSyncState = sync;
 		refreshRateText();
-	}
-
-	void timerCallback() override
-	{
-		const bool sync = syncButton.getToggleState();
-		if (sync != lastSyncState)
-			updateRateModeVisibility();
-		else
-			refreshRateText();
 	}
 
 	void refreshTargets()
@@ -266,6 +268,5 @@ private:
 	std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> syncAttach;
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 	ModuleControlWatcher watcher;
-	bool lastSyncState = false;
 	bool moduleEnabled = true;
 };

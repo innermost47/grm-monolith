@@ -5,6 +5,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
+#include "core/PresetState.h"
 
 juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::createLayout()
 {
@@ -373,7 +374,10 @@ void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeIn
 	const auto parts = instrument::SessionState::decompose(*xmlState, apvts.state.getType().toString());
 	const juce::ScopedLock guard(sessionLock);
 	if (parts.parameters)
+	{
+		instrument::PresetState::fillMissingSoundParameters(*parts.parameters);
 		apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
+	}
 	if (parts.sequencer)
 		sequencer.fromXml(*parts.sequencer);
 	if (parts.parameters)

@@ -18,6 +18,18 @@ namespace instrument
 		return xml;
 	}
 
+	void PresetState::fillMissingSoundParameters(juce::XmlElement &parameters)
+	{
+		for (const auto &def : ParameterRegistry::definitions())
+		{
+			if (def.session || parameters.getChildByAttribute(APVTS_PARAM_ID, def.id) != nullptr)
+				continue;
+			auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
+			param->setAttribute(APVTS_PARAM_ID, def.id);
+			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(def.defaultValue));
+		}
+	}
+
 	void PresetState::keepSession(juce::XmlElement &preset, const juce::XmlElement &current)
 	{
 		for (const auto &def : ParameterRegistry::definitions())
