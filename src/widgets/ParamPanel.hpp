@@ -173,14 +173,19 @@ public:
 	struct ParamControl
 	{
 		juce::String paramId;
-		juce::String baseName;
+		juce::String baseName, compactName;
 		std::unique_ptr<juce::Label> label;
 		std::unique_ptr<juce::Component> control;
 		std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sliderAttach;
 		IconChoiceSelector *selector = nullptr; // set for choice parameters, owned by `control`
 
 		// The label's text: the name, followed by the selected choice for a choice parameter.
-		juce::String displayName() const { return selector != nullptr ? selector->caption(baseName) : baseName; }
+		juce::String displayName() const
+		{
+			if (compactName.isNotEmpty())
+				return compactName;
+			return selector != nullptr ? selector->caption(baseName) : baseName;
+		}
 		std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> buttonAttach;
 	};
 
@@ -266,11 +271,14 @@ private:
 				{
 					auto cell = row.removeFromLeft(pairWidth);
 					row.removeFromLeft(GAP);
-					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - (section.title == "LIPS" ? LIP_SWITCH_WIDTH : SWITCH_WIDTH)));
+					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - (lipRow ? LIP_SWITCH_WIDTH : SWITCH_WIDTH)));
 					place(*switches[j]->control, cell.withWidth(juce::jmin(cell.getWidth(), SWITCH_WIDTH)));
 				}
 				area.removeFromTop(ROW_GAP);
 			}
+
+			if (lipRow)
+				area.removeFromTop(GAP);
 
 			for (size_t i = 0; i < knobs.size(); i += static_cast<size_t>(knobColumns))
 			{
@@ -282,16 +290,16 @@ private:
 					if (apply && (lipRow || knobs[j]->paramId == modPrefix + "hardness"))
 					{
 						auto &knob = *knobs[j];
-						auto text = knob.baseName;
-						if (lipRow && knob.paramId == modPrefix + "lip_amount")
-							text = "Amount";
-						if (lipRow && columnWidth < 54)
+						knob.compactName.clear();
+						if (lipRow)
 						{
-							if (knob.paramId == modPrefix + "hardness") text = "Tension";
-							if (knob.paramId == modPrefix + "lip_interval") text = "Pitch";
+							if (knob.paramId == modPrefix + "hardness") knob.compactName = "Tension";
+							if (knob.paramId == modPrefix + "lip_amount") knob.compactName = "Amount";
+							if (knob.paramId == modPrefix + "lip_interval") knob.compactName = "Pitch";
 						}
+						knob.label->setMinimumHorizontalScale(lipRow ? 0.75f : 1.0f);
 						knob.label->setBorderSize(juce::BorderSize<int>(0));
-						knob.label->setText(text, juce::dontSendNotification);
+						refreshLabel(knob);
 						knob.label->setTooltip(knob.baseName);
 					}
 					place(*knobs[j]->label, cell.removeFromTop(LABEL_HEIGHT));

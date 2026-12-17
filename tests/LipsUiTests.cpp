@@ -36,10 +36,21 @@ int main()
 		for (int width : {195, 247, 310})
 		{
 			panel.setSize(width, panel.contentHeight());
+			int switchBottom = 0;
+			for (auto &item : panel.getControls())
+				if (item->paramId == "m1_lip_toot" || item->paramId == "m1_lip_nose")
+					switchBottom = juce::jmax(switchBottom, item->control->getBottom());
+			ok &= switchBottom > 0;
 			std::vector<juce::Rectangle<int>> row;
 			for (auto &item : panel.getControls())
 				if (item->paramId == "m1_hardness" || (item->paramId.startsWith("m1_lip_") && dynamic_cast<juce::Slider *>(item->control.get())))
 				{
+					// The editor restores displayName() after MIDI Learn and during idle refresh.
+					const auto name = item->displayName();
+					ok &= item->label->getText() == name && item->label->getY() >= switchBottom + 7;
+					if (item->paramId == "m1_hardness") ok &= name == "Tension";
+					if (item->paramId == "m1_lip_amount") ok &= name == "Amount";
+					if (item->paramId == "m1_lip_interval") ok &= name == "Pitch";
 					const auto box = item->control->getBounds();
 					ok &= box.getWidth() >= 32 && panel.getLocalBounds().contains(box);
 					for (const auto other : row)
