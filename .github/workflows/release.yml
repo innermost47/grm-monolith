@@ -56,7 +56,8 @@ jobs:
             configure: -G Ninja -DCMAKE_BUILD_TYPE=Release
             targets: GrmMonolith_VST3 GrmMonolith_LV2 GrmMonolith_CLAP GrmMonolith_Standalone
           - platform: macos
-            os: macos-latest
+            # Use the Intel runner pool when hosted arm64 machines are at capacity.
+            os: macos-15-intel
             configure: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
             targets: GrmMonolith_VST3 GrmMonolith_AU GrmMonolith_Standalone GrmMonolith_CLAP
     runs-on: ${{ matrix.os }}
