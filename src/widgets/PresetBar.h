@@ -18,6 +18,7 @@ public:
 	PresetBar(instrument::PresetManager &manager, DialogPresenter present);
 
 	void resized() override;
+	void saveShortcut();
 	void requestClose(std::function<void()> finish);
 
 private:

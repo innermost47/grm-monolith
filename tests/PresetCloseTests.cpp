@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include "widgets/PresetBar.h"
 #include <cstdio>
 
@@ -15,6 +16,32 @@ namespace
 				return true;
 			}
 		return false;
+	}
+
+	bool shortcut(const juce::File &folder, const juce::String &name)
+	{
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+		auto &presets = processor->getPresetManager();
+		auto *knob = processor->getAPVTS().getParameter("m1_hardness");
+		GrmMonolithPluginEditor editor(*processor);
+		const juce::KeyPress save('s', juce::ModifierKeys::commandModifier, 0);
+		auto saveAs = [&]
+		{
+			if (!editor.keyPressed(save))
+				return false;
+			for (auto *child : editor.getChildren())
+				if (auto *modal = dynamic_cast<Modal *>(child); modal && !modal->isDismissed())
+					return click(*modal, "Cancel");
+			return false;
+		};
+		knob->setValueNotifyingHost(0.1f);
+		if (!saveAs() || !presets.isDirty() || !presets.saveUser(name))
+			return false;
+		knob->setValueNotifyingHost(0.75f);
+		if (editor.keyPressed(juce::KeyPress('S')) || !editor.keyPressed(save) || presets.isDirty())
+			return false;
+		knob->setValueNotifyingHost(0.25f);
+		return presets.loadUser(name) && knob->getValue() == 0.75f && saveAs();
 	}
 
 	bool roundTrip(const juce::File &folder, const juce::String &name, const juce::String &choice)
@@ -85,7 +112,8 @@ int main()
 	const auto folder = juce::File::createTempFile("grm-close");
 	const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
 	const juce::String name("Test & Keys");
-	bool ok = true;
+	bool ok = shortcut(folder, name);
+	std::printf("[%s] Save shortcut for Init, edited and clean presets\n", ok ? "PASS" : "FAIL");
 	for (const auto *choice : {"Cancel", "Discard", "Save"})
 	{
 		const bool passed = roundTrip(folder, name, choice);

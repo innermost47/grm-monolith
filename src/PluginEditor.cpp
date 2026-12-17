@@ -32,18 +32,25 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	setSize(1380, MIN_EDITOR_HEIGHT);
 	setResizable(true, true);
 	setResizeLimits(1200, MIN_EDITOR_HEIGHT, 2560, 1440);
-	setWantsKeyboardFocus(!p.isHostDriven()); // inside a DAW the space bar stays the host's
+	setWantsKeyboardFocus(true);
 }
 
 bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 {
-	return key == juce::KeyPress::spaceKey && sequencerComponent.togglePlay();
+	if (dialog && !dialog->isDismissed())
+		return true;
+	if (key == juce::KeyPress('S', juce::ModifierKeys::commandModifier, 0))
+	{
+		presetBar.saveShortcut();
+		return true;
+	}
+	return !processor.isHostDriven() && key == juce::KeyPress::spaceKey && sequencerComponent.togglePlay();
 }
 
 void GrmMonolithPluginEditor::parentHierarchyChanged()
 {
 	AudioProcessorEditor::parentHierarchyChanged();
-	if (getWantsKeyboardFocus() && isShowing() && !hasKeyboardFocus(true))
+	if (!processor.isHostDriven() && isShowing() && !hasKeyboardFocus(true))
 		grabKeyboardFocus();
 }
 

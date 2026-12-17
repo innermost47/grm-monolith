@@ -105,6 +105,14 @@ void PresetBar::showMenu()
 					   });
 }
 
+void PresetBar::saveShortcut()
+{
+	if (presets.isDirty() && presets.isUserPreset() && presets.hasUserPreset(presets.currentName()))
+		saveReplacing(presets.currentName());
+	else
+		saveAs();
+}
+
 void PresetBar::requestClose(std::function<void()> finish)
 {
 	if (!presets.isDirty())
