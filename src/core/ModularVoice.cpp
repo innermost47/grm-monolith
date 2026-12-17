@@ -328,24 +328,18 @@ namespace instrument
 			// A gliding module changes body on its way.
 			if (advanceGlide(i))
 				bodyStale[i] = true;
-			double amounts[LFO_TARGET_COUNT]{};
-			bool activeTargets[LFO_TARGET_COUNT]{};
-			if (params.keyboardEnabled)
-				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
-				{
-					const auto &lfo = params.lfoAt(slot);
-					if (LfoGenerator::isActive(lfo) && lfo.target > LfoNone && lfo.target < LFO_TARGET_COUNT)
-					{
-						amounts[lfo.target] += lfos[i][slot].advance(lfo, elapsed, transportPpq, bpm);
-						activeTargets[lfo.target] = true;
-					}
-				}
-
-			// Sum before clipping so opposing oscillators cancel regardless of slot order.
 			bool bodyChanged = false;
-			for (int target = LfoNone + 1; target < LFO_TARGET_COUNT; ++target)
-				if (activeTargets[target])
-					bodyChanged |= applyLfoModulation(i, target, params, std::clamp(amounts[target], -1.0, 1.0));
+			if (params.keyboardEnabled)
+			{
+				LfoRouting::Settings slots;
+				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+					slots[slot] = params.lfoAt(slot);
+				LfoRouting routing(slots);
+				routing.advance(slots, lfos[i], elapsed, transportPpq, bpm);
+				for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+					if (routing.active(target))
+						bodyChanged |= applyLfoModulation(i, target, params, routing.amount(target));
+			}
 			if (bodyChanged)
 			{
 				bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);

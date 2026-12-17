@@ -10,6 +10,9 @@
 #include "../models/LfoTarget.hpp"
 #include "../models/LfoParams.hpp"
 #include "AnalogSwitch.h"
+#include "LfoTab.hpp"
+#include "../core/LfoRouting.hpp"
+#include "../style/Theme.hpp"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
 
@@ -79,6 +82,49 @@ public:
 		updateEnabledState();
 		updateRateModeVisibility();
 		targetSelector.setRows(2);
+		targetSelector.setComponentID("destinations");
+		for (auto *button : {&bodyTab, &modTab})
+		{
+			button->setColour(juce::TextButton::buttonOnColourId, cardColour);
+			button->setColour(juce::TextButton::textColourOnId, juce::Colours::black);
+			addAndMakeVisible(button);
+		}
+		bodyTab.setButtonText("Body");
+		modTab.setButtonText("LFO");
+		bodyTab.setTooltip("Module targets and None");
+		modTab.setTooltip("R = rate or synced division, D = depth");
+		bodyTab.onClick = [this] { showModTargets(false); };
+		modTab.onClick = [this] { showModTargets(true); };
+		showModTargets(targetSelector.getSelectedIndex() >= instrument::LfoRateBase);
+	}
+
+	void listen(std::function<void()> changed)
+	{
+		targetSelector.onSelection = [this, changed]
+		{
+			showModTargets(targetSelector.getSelectedIndex() >= instrument::LfoRateBase);
+			changed();
+		};
+	}
+
+	void setRouting(const instrument::LfoRouting &routing, int slot)
+	{
+		for (int t = 0; t < instrument::LFO_TARGET_COUNT; ++t)
+			blocked[t] = !routing.available(slot, t);
+		refreshTargets();
+	}
+
+	void showInputs(const instrument::LfoRouting &routing, int slot)
+	{
+		const auto swing = [&](int t) -> std::optional<float>
+		{
+			if (!routing.active(t))
+				return std::nullopt;
+			return static_cast<float>(routing.amount(t)) * 0.35f;
+		};
+		auto &speed = syncButton.getToggleState() ? syncRateSlider : rateSlider;
+		grm::CustomLookAndFeel::setModulation(speed, swing(instrument::LfoRateBase + slot));
+		grm::CustomLookAndFeel::setModulation(depthSlider, swing(instrument::LfoDepthBase + slot));
 	}
 
 	// The card follows its module: greyed with no body, each target named, drawn and dimmed as the knob it moves.
@@ -105,9 +151,9 @@ public:
 	instrument::LfoParams settings() const
 	{
 		instrument::LfoParams p;
-		p.target = moduleEnabled ? targetSelector.getSelectedIndex() : instrument::LfoNone;
+		p.target = targetSelector.getSelectedIndex();
 		p.wave = waveSelector.getSelectedIndex();
-		p.depth = depthSlider.getValue();
+		p.depth = moduleEnabled ? depthSlider.getValue() : 0.0;
 		p.rate = rateSlider.getValue();
 		p.syncToBpm = syncButton.getToggleState();
 		p.syncDivision = juce::roundToInt(syncRateSlider.getValue());
@@ -141,9 +187,11 @@ public:
 
 		waveLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
 		waveSelector.setBounds(bounds.removeFromTop(WAVE_HEIGHT));
-		targetLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
-		targetSelector.setBounds(bounds.removeFromTop(TARGET_HEIGHT));
-		bounds.removeFromTop(ROW_GAP);
+		auto destinations = bounds.removeFromTop(LABEL_HEIGHT + ROW_GAP);
+		modTab.setBounds(destinations.removeFromRight(32).reduced(1, 0));
+		bodyTab.setBounds(destinations.removeFromRight(36).reduced(1, 0));
+		targetLabel.setBounds(destinations);
+		targetSelector.setBounds(bounds.removeFromTop(TARGET_HEIGHT).reduced(0, 1));
 
 		const int columnWidth = (bounds.getWidth() - ROW_GAP * 2) / 3;
 		auto rateArea = bounds.removeFromLeft(columnWidth);
@@ -232,13 +280,33 @@ private:
 		refreshRateText();
 	}
 
+	void showModTargets(bool mods)
+	{
+		bodyTab.setToggleState(!mods, juce::dontSendNotification);
+		modTab.setToggleState(mods, juce::dontSendNotification);
+		targetSelector.setRange(mods ? instrument::LfoRateBase : 0,
+			mods ? instrument::LFO_TARGET_COUNT : instrument::LfoRateBase);
+	}
+
 	void refreshTargets()
 	{
 		auto targets = targetSelector.getChoices();
 		for (int t = instrument::LfoNone + 1; t < static_cast<int>(targets.size()); ++t)
 		{
-			const auto view = watcher.view(instrument::ParameterRegistry::lfoTargetSuffix(t));
-			targets[static_cast<size_t>(t)] = {juce::String(view.label), ui::targetIcon(view.meaning), view.heard};
+			auto &item = targets[static_cast<size_t>(t)];
+			if (t >= instrument::LfoRateBase)
+			{
+				const bool speed = t < instrument::LfoDepthBase;
+				const juce::String number(1 + (t - instrument::LfoRateBase) % instrument::LFOS_PER_MODULE);
+				item.symbol = (speed ? "R" : "D") + number;
+				item.name = "LFO " + number + (speed ? " Rate / Division" : " Depth");
+				item.active = !blocked[t];
+			}
+			else
+			{
+				const auto view = watcher.view(instrument::ParameterRegistry::lfoTargetSuffix(t));
+				item = {juce::String(view.label), ui::targetIcon(view.meaning), view.heard && !blocked[t]};
+			}
 		}
 		targetSelector.setChoices(std::move(targets));
 	}
@@ -261,6 +329,8 @@ private:
 	juce::String cardTitle, modPrefix;
 	juce::Colour cardColour;
 	IconChoiceSelector waveSelector, targetSelector;
+	LfoTab bodyTab, modTab;
+	bool blocked[instrument::LFO_TARGET_COUNT]{};
 	AnalogSwitch syncButton;
 	juce::Slider rateSlider, syncRateSlider, depthSlider;
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel, syncLabel;

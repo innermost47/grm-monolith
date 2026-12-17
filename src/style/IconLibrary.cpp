@@ -17,7 +17,8 @@ IconLibrary::IconLibrary()
 		icons[static_cast<std::size_t>(entry.id)] = load(entry.file);
 	for (const auto& set : ui::choiceIconSets())
 		for (const auto* file : set.files)
-			choiceIcons.emplace(file, load(file));
+			if (*file != 0)
+				choiceIcons.emplace(file, load(file));
 	for (const auto& meaning : instrument::ModuleControls::targetMeanings())
 	{
 		const auto file = ui::targetIcon(meaning);

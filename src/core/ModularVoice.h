@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
-#include "core/LfoGenerator.h"
+#include "core/LfoRouting.hpp"
 #include "core/ResonatorBank.h"
 #include "core/SnareBed.h"
 #include "core/SympatheticCoupling.h"
@@ -93,7 +93,7 @@ namespace instrument
 		SympatheticCoupling sympathy;
 		SnareBed snareBeds[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];
-		LfoGenerator lfos[NUM_MODULES][LFOS_PER_MODULE];
+		LfoRouting::Oscillators lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};

@@ -46,8 +46,11 @@ namespace grmtest
 				std::printf("    icon set '%s' matches no choice parameter\n", set.suffix);
 				ok = false;
 			}
-			for (const auto *file : set.files)
+			for (size_t i = 0; i < set.files.size(); ++i)
 			{
+				const auto *file = set.files[i];
+				if (std::string(set.suffix) == "lfo_target" && i >= instrument::LfoRateBase && *file == 0)
+					continue;
 				if (!IconFiles::isDrawable(file))
 				{
 					std::printf("    %s: missing or not a drawable 256-unit SVG\n", file);

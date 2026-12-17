@@ -372,7 +372,11 @@ namespace instrument
 	constexpr unsigned EXCITER_NOISE_SEED = 7919;
 
 	// ---- LFO -----------------------------------------------------------------------
-	constexpr int LFOS_PER_MODULE = 4;
+	constexpr int LEGACY_LFO_SLOTS = 4;
+	constexpr int LFOS_PER_MODULE = 8;
+	constexpr double LFO_RATE_MIN = 0.05, LFO_RATE_MAX = 20.0;
+	constexpr double LFO_RATE_OCTAVES = 3.0;
+	constexpr int LFO_DIVISION_SWING = 4;
 	constexpr double LFO_MIN_DEPTH = 0.001;
 	constexpr int LFO_CONTROL_INTERVAL_SAMPLES = 32;
 	constexpr unsigned LFO_CHAOS_SEED = 1337;

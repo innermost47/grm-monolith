@@ -27,7 +27,7 @@ namespace instrument
 		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos", "Smooth S&H"};
 
 		// The knob each LFO target moves; a target is named as its knob.
-		constexpr const char *LFO_TARGET_SUFFIXES[LFO_TARGET_COUNT] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
+		constexpr const char *LFO_TARGET_SUFFIXES[LfoRateBase] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
 																	   "pickup", "loss", "tilt", "pan", "force", "hardness",
 																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount"};
 		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose", "Vowel Amount"};
@@ -53,6 +53,13 @@ namespace instrument
 			std::vector<std::string> lfoTargetNames = {LFO_TARGET_NONE};
 			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
 			{
+				if (t >= LfoRateBase)
+				{
+					const int index = (t - LfoRateBase) % LFOS_PER_MODULE;
+					lfoTargetNames.push_back(std::string("LFO ") + (index == 0 ? "" : std::to_string(index + 1) + " ")
+						+ (t < LfoDepthBase ? "Rate" : "Depth"));
+					continue;
+				}
 				if (t >= LfoVowel)
 				{
 					lfoTargetNames.emplace_back(LIP_NAMES[t - LfoVowel]);
@@ -64,7 +71,7 @@ namespace instrument
 			}
 			p.push_back(ParamDef::Choice(prefix + "lfo_wave", name + "Wave", LFO_WAVE_NAMES, 0));
 			p.push_back(ParamDef::Choice(prefix + "lfo_target", name + "Target", lfoTargetNames, LfoNone));
-			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", name + "Rate", 0.05f, 20.0f, 2.0f, "Hz"));
+			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", name + "Rate", toFloat(LFO_RATE_MIN), toFloat(LFO_RATE_MAX), 2.0f, "Hz"));
 			p.push_back(ParamDef::Float(prefix + "lfo_depth", name + "Depth", 0.0f, 1.0f, 0.0f, ""));
 			p.push_back(ParamDef::Bool(prefix + "lfo_sync", name + "BPM Sync", false));
 			std::vector<std::string> lfoSyncDivisions;
@@ -133,7 +140,11 @@ namespace instrument
 
 	std::string ParameterRegistry::lfoTargetSuffix(int target)
 	{
-		return (target > LfoNone && target < LFO_TARGET_COUNT) ? LFO_TARGET_SUFFIXES[target] : "";
+		if (target <= LfoNone || target >= LFO_TARGET_COUNT)
+			return "";
+		if (target < LfoRateBase)
+			return LFO_TARGET_SUFFIXES[target];
+		return lfoPrefix("", (target - LfoRateBase) % LFOS_PER_MODULE) + (target < LfoDepthBase ? "lfo_rate" : "lfo_depth");
 	}
 
 	const std::vector<std::string> &ParameterRegistry::snareUnitSuffixes()
@@ -201,11 +212,14 @@ namespace instrument
 			}
 			// Append slots to preserve all existing MIDI Learn indices.
 			for (int i = 0; i < NUM_MODULES; ++i)
-				for (int slot = 1; slot < LFOS_PER_MODULE; ++slot)
+				for (int slot = 1; slot < LEGACY_LFO_SLOTS; ++slot)
 					addLfoParameters(p, modulePrefix(i), slot);
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Float(modulePrefix(i) + lfoTargetSuffix(LfoVowelAmount),
 					LIP_NAMES[LfoVowelAmount - LfoVowel], 0.0f, 1.0f, toFloat(LIPS_AMOUNT_DEFAULT)));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int slot = LEGACY_LFO_SLOTS; slot < LFOS_PER_MODULE; ++slot)
+					addLfoParameters(p, modulePrefix(i), slot);
 			return p;
 		}();
 

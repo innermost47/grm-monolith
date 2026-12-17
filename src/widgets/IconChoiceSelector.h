@@ -23,11 +23,18 @@ public:
 	juce::String caption(const juce::String &parameterName) const;
 
 	// Renames, redraws or dims the choices when what they stand for changes (an LFO target follows its knob).
+	void setRange(int first, int end)
+	{
+		firstChoice = first;
+		endChoice = end;
+		setHovered(-1);
+		repaint();
+	}
 	void setRows(int count) { rows = juce::jmax(1, count); repaint(); }
 	void setChoices(std::vector<ui::IconChoice> updated);
 
 	// Called on the message thread whenever the selection changes (by a click, the host or a preset).
-	std::function<void()> onChange;
+	std::function<void()> onChange, onSelection;
 
 	void paint(juce::Graphics &g) override;
 	void mouseMove(const juce::MouseEvent &e) override;
@@ -47,6 +54,7 @@ private:
 	int selected = 0;
 	int hovered = -1;
 	int rows = 1;
+	int firstChoice = 0, endChoice = 0;
 	std::unique_ptr<juce::ParameterAttachment> attachment;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(IconChoiceSelector)

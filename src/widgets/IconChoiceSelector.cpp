@@ -22,6 +22,7 @@ IconChoiceSelector::IconChoiceSelector(juce::AudioProcessorValueTreeState &apvts
 	for (int i = 0; i < names.size(); ++i)
 		choices.push_back({names[i], set != nullptr && i < static_cast<int>(set->files.size()) ? set->files[static_cast<size_t>(i)] : std::string()});
 
+	endChoice = getNumChoices();
 	attachment = std::make_unique<juce::ParameterAttachment>(*parameter, [this](float value)
 															 { showSelection(value); });
 	attachment->sendInitialUpdate();
@@ -55,6 +56,8 @@ void IconChoiceSelector::showSelection(float value)
 	if (index == selected)
 		return;
 	selected = index;
+	if (onSelection)
+		onSelection();
 	repaint();
 	if (onChange)
 		onChange();
@@ -62,7 +65,8 @@ void IconChoiceSelector::showSelection(float value)
 
 juce::Rectangle<float> IconChoiceSelector::cellBounds(int index) const
 {
-	const int count = juce::jmax(1, (getNumChoices() + rows - 1) / rows);
+	index -= firstChoice;
+	const int count = juce::jmax(1, (endChoice - firstChoice + rows - 1) / rows);
 	const auto area = getLocalBounds().toFloat();
 	const float width = (area.getWidth() - CELL_GAP * static_cast<float>(count - 1)) / static_cast<float>(count);
 	const float height = (area.getHeight() - CELL_GAP * static_cast<float>(rows - 1)) / static_cast<float>(rows);
@@ -72,7 +76,7 @@ juce::Rectangle<float> IconChoiceSelector::cellBounds(int index) const
 
 int IconChoiceSelector::cellAt(juce::Point<float> position) const
 {
-	for (int i = 0; i < getNumChoices(); ++i)
+	for (int i = firstChoice; i < endChoice; ++i)
 	{
 		if (cellBounds(i).contains(position))
 			return i;
@@ -82,7 +86,7 @@ int IconChoiceSelector::cellAt(juce::Point<float> position) const
 
 void IconChoiceSelector::paint(juce::Graphics &g)
 {
-	for (int i = 0; i < getNumChoices(); ++i)
+	for (int i = firstChoice; i < endChoice; ++i)
 	{
 		const auto &choice = choices[static_cast<size_t>(i)];
 		const bool enabled = isEnabled() && choice.active;
@@ -100,7 +104,13 @@ void IconChoiceSelector::paint(juce::Graphics &g)
 			glyph = glyph.withAlpha(0.35f);
 		const float side = juce::jmin(cell.getWidth(), cell.getHeight());
 		const auto glyphArea = cell.withSizeKeepingCentre(side, side).reduced(side * ICON_INSET);
-		if (!choice.file.empty())
+		if (choice.symbol.isNotEmpty())
+		{
+			g.setColour(glyph);
+			g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+			g.drawText(choice.symbol, cell, juce::Justification::centred);
+		}
+		else if (!choice.file.empty())
 			IconLibrary::getInstance().draw(g, choice.file, glyphArea, glyph);
 	}
 }

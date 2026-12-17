@@ -137,7 +137,7 @@ namespace instrument
 			for (int geom = GEOM_OFF; geom < GEOM_COUNT; ++geom)
 				for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
 					for (bool keytrack : {false, true})
-						for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
+						for (int t = LfoNone + 1; t < LfoRateBase; ++t)
 							found.insert(view(ParameterRegistry::lfoTargetSuffix(t), geom, exciter, keytrack).meaning);
 			return std::vector<std::string>(found.begin(), found.end());
 		}();

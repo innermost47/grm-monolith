@@ -430,7 +430,7 @@ void GrmMonolithPluginEditor::resized()
 	for (auto &col : columns)
 	{
 		juce::FlexItem item(col->container);
-		item.flexGrow = 1.0f;
+		item.flexGrow = col->lfoPanels.empty() ? 1.0f : 1.28f;
 		item.flexShrink = 1.0f;
 		item.flexBasis = 0.0f;
 		item.margin = juce::FlexItem::Margin(0.0f, 1.5f, 0.0f, 1.5f);

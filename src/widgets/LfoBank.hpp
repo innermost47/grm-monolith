@@ -6,7 +6,7 @@
 #include <array>
 #include <map>
 
-// Tabs only select the editor. All four attachments and oscillators remain live.
+// Tabs only select the editor. All attachments and oscillators remain live.
 class LfoBank : public juce::Component
 {
 public:
@@ -32,6 +32,9 @@ public:
 			tab.onClick = [this, slot] { select(slot); };
 			addAndMakeVisible(tab);
 		}
+		for (auto &page : pages)
+			page->listen([this] { refreshRouting(); });
+		refreshRouting();
 		select(0);
 	}
 
@@ -39,7 +42,7 @@ public:
 	{
 		for (auto &page : pages)
 			page->setBounds(getLocalBounds());
-		const int width = juce::jmin(MAX_TAB_WIDTH, getWidth() / 7);
+		const int width = juce::jlimit(1, MAX_TAB_WIDTH, (getWidth() - TITLE_WIDTH) / instrument::LFOS_PER_MODULE);
 		auto strip = getLocalBounds().reduced(3, 1).removeFromTop(TAB_HEIGHT);
 		strip = strip.removeFromRight(width * instrument::LFOS_PER_MODULE);
 		for (auto &tab : tabs)
@@ -50,21 +53,38 @@ public:
 	void animate(double elapsed, double bpm, std::map<juce::String, double> &amounts)
 	{
 		beats += elapsed * bpm / 60.0;
-		for (int slot = 0; slot < instrument::LFOS_PER_MODULE; ++slot)
-		{
-			const auto p = pages[slot]->settings();
-			if (instrument::LfoGenerator::isActive(p))
-				amounts[juce::String(prefix + instrument::ParameterRegistry::lfoTargetSuffix(p.target))]
-					+= preview[slot].advance(p, elapsed, beats, bpm);
-		}
+		const auto params = settings();
+		instrument::LfoRouting routing(params);
+		routing.advance(params, preview, elapsed, beats, bpm);
+		for (int target = instrument::LfoNone + 1; target < instrument::LfoRateBase; ++target)
+			if (routing.active(target))
+				amounts[juce::String(prefix + instrument::ParameterRegistry::lfoTargetSuffix(target))] = routing.amount(target);
+		pages[selected]->showInputs(routing, selected);
 	}
 
 private:
+	instrument::LfoRouting::Settings settings() const
+	{
+		instrument::LfoRouting::Settings slots;
+		for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
+			slots[s] = pages[s]->settings();
+		return slots;
+	}
+
+	void refreshRouting()
+	{
+		const instrument::LfoRouting routing(settings());
+		for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
+			pages[s]->setRouting(routing, s);
+	}
+
+	static constexpr int TITLE_WIDTH = 74;
 	static constexpr int TAB_HEIGHT = 16;
 	static constexpr int MAX_TAB_WIDTH = 32;
 
 	void select(int index)
 	{
+		selected = index;
 		for (int slot = 0; slot < instrument::LFOS_PER_MODULE; ++slot)
 		{
 			tabs[slot].setToggleState(slot == index, juce::dontSendNotification);
@@ -75,6 +95,7 @@ private:
 	std::string prefix;
 	double beats = 0.0;
 	std::array<std::unique_ptr<LfoComponent>, instrument::LFOS_PER_MODULE> pages;
-	std::array<juce::TextButton, instrument::LFOS_PER_MODULE> tabs;
-	std::array<instrument::LfoGenerator, instrument::LFOS_PER_MODULE> preview;
+	std::array<LfoTab, instrument::LFOS_PER_MODULE> tabs;
+	int selected = 0;
+	instrument::LfoRouting::Oscillators preview;
 };

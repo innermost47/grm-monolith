@@ -13,5 +13,6 @@ namespace ui
 		juce::String name;
 		std::string file;
 		bool active = true;
+		juce::String symbol;
 	};
 }

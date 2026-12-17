@@ -71,6 +71,41 @@ namespace grmtest
 			return ok;
 		}
 
+		bool cascade()
+		{
+			LfoRouting::Settings slots;
+			LfoRouting::Oscillators generators;
+			for (int s = 0; s < LFOS_PER_MODULE; ++s)
+			{
+				slots[s].wave = LFO_SQUARE_WAVE;
+				slots[s].depth = 1.0;
+				generators[s].reset();
+			}
+			// Slot 8 raises 3 from 1 to 8 Hz, 3 lowers 2 to quarter depth, 2 moves pan.
+			slots[7].target = LfoRateBase + 2;
+			slots[7].rate = 1.0;
+			slots[2].rate = 1.0;
+			slots[2].target = LfoDepthBase + 1;
+			slots[1].depth = 0.75;
+			slots[1].target = LfoPan;
+			LfoRouting routing(slots);
+			routing.advance(slots, generators, 0.08, 0.0, 120.0);
+			bool ok = routing.amount(LfoPan) == 0.25 && !routing.available(0, LfoPan)
+				&& !routing.available(0, LfoRateBase + 2) && !routing.available(1, LfoDepthBase + 7)
+				&& !routing.available(5, LfoRateBase + 5) && routing.available(0, LfoDepthBase + 2);
+			slots[2].syncToBpm = true;
+			slots[2].syncDivision = 4;
+			routing.advance(slots, generators, 0.0, 0.08, 120.0);
+			ok &= routing.amount(LfoPan) == 0.25;
+			slots[1].target = LfoDepthBase + 7;
+			LfoRouting cycle(slots);
+			ok &= !cycle.assigned(LfoRateBase + 2);
+			slots[1].target = LfoNone;
+			ok &= LfoRouting(slots).available(0, LfoPan);
+			std::printf("    [%s] eight LFOs, cascades, sync, ownership and feedback rejection\n", ok ? "ok" : "FAIL");
+			return ok;
+		}
+
 		bool amountControl()
 		{
 			ExcitationContext c;
@@ -106,7 +141,7 @@ namespace grmtest
 			auto reference = std::make_unique<Model>(*model);
 			auto &q = reference->modules[0];
 			const int targets[] = {LfoPickup, LfoCall, LfoPan, LfoVowel};
-			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			for (int slot = 0; slot < 4; ++slot)
 			{
 				auto &lfo = p.lfoAt(slot);
 				lfo.target = shared ? LfoCall : targets[slot];
@@ -114,7 +149,7 @@ namespace grmtest
 				lfo.depth = 0.25;
 			}
 			if (shared)
-				q.lips.call = LFO_UNIT_DEPTH;
+				q.lips.call = LFO_UNIT_DEPTH * 0.25;
 			else
 			{
 				q.lips.call = LFO_UNIT_DEPTH * 0.25;
@@ -139,7 +174,7 @@ namespace grmtest
 				error += std::pow(x.left - y.left, 2) + std::pow(x.right - y.right, 2);
 			}
 			const bool ok = energy > 0.0 && std::sqrt(error / energy) < GOLDEN_TOLERANCE;
-			std::printf("    [%s] four LFOs on %s targets, error %.6g\n", ok ? "ok" : "FAIL", shared ? "shared" : "different", error);
+			std::printf("    [%s] exclusive routing on %s targets, error %.6g\n", ok ? "ok" : "FAIL", shared ? "shared" : "different", error);
 			return ok;
 		}
 
@@ -213,6 +248,7 @@ namespace grmtest
 	{
 		using P = BodyModuleParams;
 		bool ok = matchesKnob(LfoPitch, &P::pitchOffset, LFO_PITCH_DEPTH_SEMITONES, false, GEOM_VOCAL_TRACT, ExciterVoice);
+		ok &= cascade();
 		ok &= amountControl();
 		ok &= smoothHold(false);
 		ok &= smoothHold(true);

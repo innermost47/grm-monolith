@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/CoreConstants.hpp"
 
 namespace instrument
 {
@@ -26,6 +27,8 @@ namespace instrument
 		LfoToot,
 		LfoNose,
 		LfoVowelAmount,
-		LFO_TARGET_COUNT
+		LfoRateBase,
+		LfoDepthBase = LfoRateBase + LFOS_PER_MODULE,
+		LFO_TARGET_COUNT = LfoDepthBase + LFOS_PER_MODULE
 	};
 }

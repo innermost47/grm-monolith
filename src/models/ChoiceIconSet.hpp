@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "core/SurfaceMaterialLibrary.h"
+#include "models/LfoTarget.hpp"
 
 namespace ui
 {
@@ -35,6 +36,17 @@ namespace ui
 		return set;
 	}
 
+	inline ChoiceIconSet lfoTargetIconSet()
+	{
+		ChoiceIconSet set{"lfo_target", {"target-none.svg", "target-pitch.svg", "target-tension.svg", "target-size.svg", "target-thickness.svg",
+							"target-shape.svg", "target-position.svg", "target-pickup.svg", "target-loss.svg", "target-tilt.svg",
+							"target-pan.svg", "target-force.svg", "target-hardness.svg", "target-vowel.svg", "target-pressed.svg",
+							"target-pitch.svg", "target-overblow.svg", "target-breath.svg", "target-force.svg"}};
+		// Inter-LFO destinations use numbered text cells in the selector.
+		set.files.resize(instrument::LFO_TARGET_COUNT, "");
+		return set;
+	}
+
 	inline const std::vector<ChoiceIconSet> &choiceIconSets()
 	{
 		static const std::vector<ChoiceIconSet> sets = {
@@ -44,10 +56,7 @@ namespace ui
 						  "mat-rosewood.svg", "mat-spruce.svg", "mat-nylon.svg", "mat-mylar.svg"}},
 			{"exciter", {"exc-strike.svg", "exc-pluck.svg", "exc-bow.svg", "exc-blow.svg", "exc-reed.svg", "exc-voice.svg", "exc-shake.svg", "exc-lips.svg"}},
 			{"lfo_wave", {"wave-sine.svg", "wave-triangle.svg", "wave-saw.svg", "wave-square.svg", "wave-chaos.svg", "wave-smooth-hold.svg"}},
-			{"lfo_target", {"target-none.svg", "target-pitch.svg", "target-tension.svg", "target-size.svg", "target-thickness.svg",
-							"target-shape.svg", "target-position.svg", "target-pickup.svg", "target-loss.svg", "target-tilt.svg",
-							"target-pan.svg", "target-force.svg", "target-hardness.svg", "target-vowel.svg", "target-pressed.svg",
-							"target-pitch.svg", "target-overblow.svg", "target-breath.svg", "target-force.svg"}},
+			lfoTargetIconSet(),
 			{"snare_strands", {"snare-strands-8.svg", "snare-strands-12.svg", "snare-strands-16.svg", "snare-strands-20.svg",
 							   "snare-strands-24.svg", "snare-strands-30.svg", "snare-strands-42.svg"}},
 			{"midi_mode", {"music-notes.svg", "loop.svg"}},
