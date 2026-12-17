@@ -11,20 +11,19 @@
 #include "core/NetworkSolver.h"
 #include "core/PanLaw.h"
 #include "core/ParameterRegistry.h"
+#include "models/LfoTarget.hpp"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
 {
 	namespace
 	{
-		constexpr float LFO_PAN_TARGET = 10.0f;
-		constexpr float LFO_SQUARE_WAVE = 3.0f;
 		constexpr float LFO_RATE_HZ = 2.0f;
 		constexpr double DURATION_SECONDS = 1.5;
 		constexpr double RATIO_TOLERANCE = 0.9;
 	}
 
-	bool PanLfoTest::run()
+	static bool swingsBothWays(bool synced)
 	{
 		auto settings = instrument::ParameterRegistry::defaults();
 		settings.values["m1_geom"] = 1.0f;
@@ -32,10 +31,11 @@ namespace grmtest
 		settings.values["m1_out_mix"] = 0.7f;
 		settings.values["m1_pan"] = 0.0f;
 		settings.values["m1_key_spread"] = 0.0f; // isolate the LFO from the keyboard's per-note pan
-		settings.values["m1_lfo_target"] = LFO_PAN_TARGET;
+		settings.values["m1_lfo_target"] = instrument::LfoPan;
 		settings.values["m1_lfo_wave"] = LFO_SQUARE_WAVE;
 		settings.values["m1_lfo_rate"] = LFO_RATE_HZ;
 		settings.values["m1_lfo_depth"] = 1.0f;
+		settings.values["m1_lfo_sync"] = synced ? 1.0f : 0.0f;
 
 		instrument::Model model;
 		auto engine = std::make_unique<instrument::Engine>();
@@ -75,5 +75,11 @@ namespace grmtest
 		std::printf("[%s] LFO swings the module to the left\n", reachesLeft ? "PASS" : "FAIL");
 		std::printf("[%s] LFO swings the module to the right\n", reachesRight ? "PASS" : "FAIL");
 		return reachesLeft && reachesRight;
+	}
+
+	bool PanLfoTest::run()
+	{
+		// A stopped transport must still clock tempo-synced live keyboard notes.
+		return swingsBothWays(false) && swingsBothWays(true);
 	}
 }

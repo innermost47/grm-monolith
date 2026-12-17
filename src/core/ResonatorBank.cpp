@@ -86,8 +86,15 @@ namespace instrument
 		const bool keytracked = knobs.keytrack && topology->followsNote();
 		const double baseF0 = keytracked ? noteF0 : topology->fundamental(knobs);
 		const double f0 = baseF0 * std::pow(2.0, knobs.pitchOffset / SEMITONES_PER_OCTAVE);
-		// A keytracked body is the one the GRM network solved for this note.
-		const BodyModuleParams p = (keytracked && noteMap != nullptr) ? NoteScaling::apply(knobs, *noteMap, f0) : knobs;
+		// The solver scales dimensions by the interval from the body's own pitch. A geometry LFO
+		// moves that origin, so read the equivalent interval without changing the played frequency.
+		BodyModuleParams p = knobs;
+		if (keytracked && noteMap != nullptr && noteMap->active)
+		{
+			const double ownF0 = topology->fundamental(knobs);
+			const double ratio = ownF0 > 0.0 && noteMap->referenceF0 > 0.0 ? noteMap->referenceF0 / ownF0 : 1.0;
+			p = NoteScaling::apply(knobs, *noteMap, f0 * ratio);
+		}
 
 		const int previousCount = count;
 		const double previousGain = outputGain;

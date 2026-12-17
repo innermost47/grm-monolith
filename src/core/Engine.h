@@ -59,6 +59,7 @@ namespace instrument
 		double sampleRate = 48000.0;
 		Model model;
 		TransportState blockTransport;
+		double nextLfoPpq = 0.0;
 		bool sustainPedalDown = false;
 		ModularVoice voices[VOICE_POOL_SIZE];
 		ModularVoice sequencerVoice;

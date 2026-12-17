@@ -61,8 +61,8 @@ namespace instrument
 			moduleVelocity[i] = moduleDamper[i] = 0.0;
 			moduleStrikeZone[i] = moduleHardnessAmount[i] = SEQ_ARTICULATION_INHERIT;
 			moduleKeyboardPosition[i] = 0.0;
-			forceScale[i] = 1.0;
-			hardnessOffset[i] = panOffset[i] = 0.0;
+			pendingAttack[i] = false;
+			panOffset[i] = 0.0;
 			bodyStale[i] = false;
 			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
 			bodies[i].reset();
@@ -85,14 +85,14 @@ namespace instrument
 		c.sampleRate = sampleRate;
 		c.frequency = moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
-		c.force = std::clamp(p.force * forceScale[i], PARAM_FORCE_MIN, PARAM_FORCE_MAX);
+		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX);
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double velocityHardness = hardnessMaximum * std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
 		const double stepHardness = moduleHardnessAmount[i] >= 0.0
 			? hardnessMaximum * std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
 			: velocityHardness;
-		c.hardness = std::clamp(stepHardness + hardnessOffset[i], PARAM_UNIT_MIN, hardnessMaximum);
+		c.hardness = stepHardness;
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
 		c.coupling = bodies[i].getLowestDriveCoupling();
@@ -122,8 +122,7 @@ namespace instrument
 			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
 			lfos[i].reset();
-			forceScale[i] = 1.0;
-			hardnessOffset[i] = 0.0;
+			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
 			bodyStale[i] = false;
 			moduleHeld[i] = false;
@@ -150,11 +149,7 @@ namespace instrument
 			moduleHasNote[i] = true;
 			moduleKeyboardPosition[i] = keyboardPosition(n);
 			if (m.modules[i].keyboardEnabled)
-			{
-				holdModule(i, true, m);
-				if (m.modules[i].geom != GEOM_OFF)
-					exciters[i].noteOn(m.modules[i].exciter, excitation(i, m.modules[i]));
-			}
+				beginAttack(i, m);
 		}
 	}
 
@@ -177,19 +172,17 @@ namespace instrument
 		moduleStrikeZone[moduleIdx] = strikeZone;
 		moduleHardnessAmount[moduleIdx] = hardness;
 		rebuildBody(moduleIdx, m);
-		holdModule(moduleIdx, true, m);
-		controlCountdown = 0;
-
-		if (m.modules[moduleIdx].geom != GEOM_OFF)
-			exciters[moduleIdx].noteOn(m.modules[moduleIdx].exciter, excitation(moduleIdx, m.modules[moduleIdx]));
+		beginAttack(moduleIdx, m);
 	}
 
-	// A held module rings freely; a released one stops being driven and its damper touches it.
-	void ModularVoice::holdModule(int i, bool held, const Model &m)
+	// The first control tick knows the transport phase before the first sample of the attack.
+	void ModularVoice::beginAttack(int i, const Model &m)
 	{
-		moduleHeld[i] = held;
+		controlCountdown = 0;
+		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
+		moduleHeld[i] = true;
 		moduleDamper[i] = m.modules[i].release * DAMPER_MAX_DECAY;
-		bodies[i].setExtraDamping(held ? 0.0 : moduleDamper[i], dt);
+		bodies[i].setExtraDamping(0.0, dt);
 	}
 
 	bool ModularVoice::takeDivergence()
@@ -244,6 +237,7 @@ namespace instrument
 		exciters[moduleIdx].stop();
 		bodies[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
+		pendingAttack[moduleIdx] = false;
 		moduleHeld[moduleIdx] = false;
 		bodyStale[moduleIdx] = false;
 		moduleHasNote[moduleIdx] = false;
@@ -293,13 +287,17 @@ namespace instrument
 		controlCountdown = 0;
 	}
 
-	// The body as its knobs and its note make it (the network's note map), without modulation.
-	void ModularVoice::rebuildBody(int i, const Model &m)
+	BodyModuleParams ModularVoice::moduleParams(int i, const Model &m) const
 	{
 		BodyModuleParams params = m.modules[i];
 		if (moduleStrikeZone[i] >= 0.0)
 			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
-		bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
+		return params;
+	}
+
+	void ModularVoice::rebuildBody(int i, const Model &m)
+	{
+		bodies[i].setup(moduleParams(i, m), moduleF0[i], sampleRate, true, &m.noteMaps[i]);
 		bodyStale[i] = false;
 	}
 
@@ -315,8 +313,7 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			forceScale[i] = 1.0;
-			hardnessOffset[i] = 0.0;
+			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 
 			// A gliding module changes body on its way.
@@ -324,11 +321,20 @@ namespace instrument
 				bodyStale[i] = true;
 			const auto &lfo = m.modules[i].lfo;
 			if (m.modules[i].keyboardEnabled && LfoGenerator::isActive(lfo))
-				applyLfoModulation(i, m, lfos[i].advance(lfo, elapsed, transportPpq, bpm));
+				applyLfoModulation(i, m, params, lfos[i].advance(lfo, elapsed, transportPpq, bpm));
 			else
 				restoreBody(i, m);
 
-			exciters[i].update(excitation(i, m.modules[i]));
+			const auto context = excitation(i, params);
+			if (pendingAttack[i])
+			{
+				pendingAttack[i] = false;
+				exciters[i].noteOn(params.exciter, context);
+				if (!moduleHeld[i] || pedalSustained)
+					exciters[i].noteOff();
+			}
+			else
+				exciters[i].update(context);
 			snareBeds[i].configure(snareUnit(m.modules[i]), sampleRate);
 		}
 
@@ -336,13 +342,9 @@ namespace instrument
 		sympathy.configure(m.coupling, bodies);
 	}
 
-	void ModularVoice::applyLfoModulation(int i, const Model &m, double lfoVal)
+	void ModularVoice::applyLfoModulation(int i, const Model &m, BodyModuleParams &modParams, double lfoVal)
 	{
-		BodyModuleParams modParams = m.modules[i];
-		if (moduleStrikeZone[i] >= 0.0)
-			modParams.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
-
-		switch (m.modules[i].lfo.target)
+		switch (modParams.lfo.target)
 		{
 		case LfoPitch:
 			modParams.pitchOffset = shifted(modParams.pitchOffset, lfoVal, LFO_PITCH_DEPTH_SEMITONES, PARAM_PITCH_MIN, PARAM_PITCH_MAX);
@@ -377,11 +379,11 @@ namespace instrument
 			return;
 		case LfoForce:
 			restoreBody(i, m);
-			forceScale[i] = 1.0 + lfoVal * LFO_RATIO_DEPTH;
+			modParams.force = scaled(modParams.force, lfoVal, PARAM_FORCE_MIN, PARAM_FORCE_MAX);
 			return;
 		case LfoHardness:
 			restoreBody(i, m);
-			hardnessOffset[i] = lfoVal * LFO_UNIT_DEPTH;
+			modParams.hardness = shifted(modParams.hardness, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 			return;
 		default:
 			restoreBody(i, m);

@@ -19,6 +19,7 @@
 #include "cases/MembraneBassTest.h"
 #include "cases/OutputStageTest.h"
 #include "cases/PanLfoTest.h"
+#include "cases/LiveLfoTest.h"
 #include "cases/PresetLibraryTest.h"
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
@@ -90,6 +91,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<SolverThreadTest>());
 		runner.add(std::make_unique<RealtimeAllocationTest>());
 		runner.add(std::make_unique<PanLfoTest>());
+		runner.add(std::make_unique<LiveLfoTest>());
 		runner.add(std::make_unique<RoomStereoBalanceTest>());
 		runner.add(std::make_unique<RoomColorationTest>());
 		runner.add(std::make_unique<RoomMaterialsTest>());

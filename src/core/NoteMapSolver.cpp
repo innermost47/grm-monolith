@@ -78,6 +78,7 @@ namespace instrument
 				guess[d] = solved; // the next semitone starts from this body
 			}
 		}
+		outMap.referenceF0 = ownF0;
 		outMap.active = true;
 	}
 }

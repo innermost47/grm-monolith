@@ -31,6 +31,7 @@ namespace instrument
 		for (auto &stem : stemOutputs)
 			stem.reset();
 		blockTransport = {};
+		nextLfoPpq = 0.0;
 		sustainPedalDown = false;
 		divergence = false;
 		for (int m = 0; m < NUM_MODULES; ++m)
@@ -159,6 +160,9 @@ namespace instrument
 	void Engine::beginBlock(const TransportState &transport)
 	{
 		blockTransport = transport;
+		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
+		if (!transport.playing)
+			blockTransport.ppq = nextLfoPpq;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
 		blockPeakL = blockPeakR = 0.0f;
@@ -242,9 +246,10 @@ namespace instrument
 		const double headroomGain = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
 		const double levelGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
 		const double masterGain = headroomGain * levelGain;
-		const double ppqPerSample = blockTransport.playing && blockTransport.bpm > 0.0 && sampleRate > 0.0
-			? blockTransport.bpm / (60.0 * sampleRate)
+		const double ppqPerSample = blockTransport.bpm > 0.0 && sampleRate > 0.0
+			? blockTransport.bpm / (SECONDS_PER_MINUTE * sampleRate)
 			: 0.0;
+		nextLfoPpq = blockTransport.ppq + static_cast<double>(startSample + numSamples) * ppqPerSample;
 
 		for (int i = 0; i < numSamples; ++i)
 		{

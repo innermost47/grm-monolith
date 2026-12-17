@@ -60,11 +60,12 @@ namespace instrument
 		void setTiming(double sampleRate);
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model, double transportPpq, double bpm);
-		void applyLfoModulation(int moduleIdx, const Model &model, double lfoVal);
+		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
+		void applyLfoModulation(int moduleIdx, const Model &model, BodyModuleParams &modParams, double lfoVal);
 		bool advanceGlide(int moduleIdx);
 		void rebuildBody(int moduleIdx, const Model &model);
 		void restoreBody(int moduleIdx, const Model &model);
-		void holdModule(int moduleIdx, bool held, const Model &model);
+		void beginAttack(int moduleIdx, const Model &model);
 		void silenceModule(int moduleIdx);
 		bool anyExciterActive() const;
 		bool anyModuleHeld() const;
@@ -102,8 +103,7 @@ namespace instrument
 		double moduleDamper[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double moduleKeyboardPosition[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
-		double forceScale[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
-		double hardnessOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		bool pendingAttack[NUM_MODULES] = {};
 		double panOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		bool bodyStale[NUM_MODULES] = {false, false, false, false}; // set up for an LFO, or for a note it glided away from
 
