@@ -117,6 +117,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ResonatorBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDSP.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomGeometry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomKeyDesign.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomKeyRenderer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Primes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorbentDelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorbentAllpass.cpp
@@ -190,6 +192,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PatternSelector.cpp
     src/widgets/ModuleControlWatcher.cpp
     src/widgets/MixerPanel.cpp
+    src/widgets/RoomKeyView.cpp
     src/widgets/MixerKnob.cpp
     src/widgets/Modal.cpp
     src/widgets/PresetBar.cpp

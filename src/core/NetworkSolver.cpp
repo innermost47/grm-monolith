@@ -15,6 +15,7 @@
 #include "core/NoteMapSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
+#include "core/RoomKeyDesign.h"
 #include "core/SurfaceMaterialLibrary.h"
 #include "core/topologies/TopologyRegistry.h"
 
@@ -296,6 +297,13 @@ namespace instrument
 			return true;
 		};
 
+		const auto finiteImages = [&](const ImageTap (&images)[ROOM_IMAGE_SOURCES])
+		{
+			for (const auto &tap : images)
+				if (!finite({tap.length, tap.gainLeft, tap.gainRight, tap.airPole}))
+					return false;
+			return true;
+		};
 		const auto &r = model.room;
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
@@ -306,11 +314,17 @@ namespace instrument
 		{
 			if (!finiteLoss(r.direct_loss[m]) || !finite({r.direct_len[m], r.direct_gain[m]}))
 				return false;
-			for (const ImageTap &tap : r.images[m])
-			{
-				if (!finite({tap.length, tap.gainLeft, tap.gainRight, tap.airPole}))
-					return false;
-			}
+			if (!finiteImages(r.images[m]))
+				return false;
+		}
+		if (model.roomKeys.enabled)
+		{
+			if (!std::isfinite(model.roomKeys.depth))
+				return false;
+			for (const auto &paths : model.roomKeys.paths)
+				for (const auto &path : paths)
+					if (!finite({path.length, path.gain, path.pole}) || !finiteImages(path.images))
+						return false;
 		}
 		for (const LineLoss &loss : r.surface_loss)
 		{
@@ -364,6 +378,11 @@ namespace instrument
 		}
 		DirectPathDesign::design(geometry, distances, pans, sampleRate, outModel.room);
 		EarlyReflectionDesign::designImages(geometry, distances, pans, sampleRate, outModel.room);
+		auto &keys = outModel.roomKeys;
+		keys.enabled = s[ROOM_KEY_ID] >= 0.5f;
+		keys.depth = s[ROOM_KEY_DEPTH_ID];
+		if (keys.enabled)
+			RoomKeyDesign::design(geometry, pans, sampleRate, keys);
 	}
 
 	void NetworkSolver::solveMasterGain(Model &outModel)

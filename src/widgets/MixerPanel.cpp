@@ -63,6 +63,16 @@ MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAud
 	masterChannel->label->setJustificationType(juce::Justification::centred);
 	masterChannel->label->setColour(juce::Label::textColourId, juce::Colour(palette.gold));
 	addAndMakeVisible(*masterChannel->label);
+
+	keyMode = std::make_unique<juce::ParameterAttachment>(*apvts.getParameter(instrument::ROOM_KEY_ID),
+		[this](float value)
+		{
+			for (auto &channel : channels)
+				for (auto &knob : channel->place)
+					if (knob->getParameterId().endsWith("_distance"))
+						knob->setEnabled(value < 0.5f);
+		});
+	keyMode->sendInitialUpdate();
 }
 
 std::vector<std::pair<juce::String, juce::Slider *>> MixerPanel::modulatableSliders() const

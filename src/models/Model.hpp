@@ -7,6 +7,7 @@
 #include "models/CouplingMatrix.hpp"
 #include "models/NoteMap.hpp"
 #include "models/RoomConfig.hpp"
+#include "models/RoomKeyMap.hpp"
 
 namespace instrument
 {
@@ -16,6 +17,7 @@ namespace instrument
 		NoteMap noteMaps[NUM_MODULES]; // the body each module plays on every note (keytracked modules only)
 		CouplingMatrix coupling;
 		RoomConfig room;
+		RoomKeyMap roomKeys;
 		double masterLevel = 0.0;
 		double masterAutoGain = 1.0;
 		double solvedSampleRate = 0.0;

@@ -410,6 +410,14 @@ namespace instrument
 	constexpr double ROOM_SOURCE_DISTANCE_MIN = 0.25;
 	constexpr double ROOM_SOURCE_DISTANCE_MAX = 30.0; // beyond the farthest wall of the largest room
 	constexpr double ROOM_SOURCE_DISTANCE_DEFAULT = 0.5;
+	constexpr const char *ROOM_KEY_ID = "coup_room_key";
+	constexpr const char *ROOM_KEY_DEPTH_ID = "coup_room_key_depth";
+	constexpr double ROOM_KEY_DEPTH_DEFAULT = 0.65;
+	constexpr double ROOM_KEY_SPAN = static_cast<double>(MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1) / NUM_MODULES;
+	// Blend quadratic and quartic exponents for a gently rounded plateau, half height at each zone boundary.
+	constexpr double ROOM_KEY_CURVATURE = 0.15;
+	constexpr int ROOM_KEY_INTERVALS = 12; // Log-spaced source positions between the listener and the wall.
+	constexpr double ROOM_KEY_FADE_SECONDS = 0.02;
 	constexpr double ROOM_SOURCE_WALL_CLEARANCE = 0.25;
 	// The listener sits in the middle of the room's width (left and right are mirror images), a quarter of its depth
 	// from the back wall, facing the rest of it. A module's pan is its azimuth: -1 hard left (-90 degrees), +1 hard

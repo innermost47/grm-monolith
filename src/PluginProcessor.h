@@ -61,6 +61,7 @@ public:
 	float getModulePeakR(int i) const { return engine.getModulePeakR(i); }
 	float getMasterPeakL() const { return engine.getMasterPeakL(); }
 	float getMasterPeakR() const { return engine.getMasterPeakR(); }
+	float roomNote(int module, int voice) const { return engine.roomNote(module, voice); }
 
 private:
 	static BusesProperties makeBuses();

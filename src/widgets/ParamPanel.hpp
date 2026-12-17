@@ -11,6 +11,7 @@
 #include "AnalogSwitch.h"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
+#include "RoomKeyView.h"
 #include "SectionDivider.h"
 #include "TuneSlider.h"
 
@@ -53,7 +54,33 @@ public:
 			sections.push_back(std::move(section));
 		}
 
+		for (auto &c : controls)
+			if (c->paramId == instrument::ROOM_KEY_DEPTH_ID)
+			{
+				roomView = std::make_unique<RoomKeyView>(apvts);
+				addAndMakeVisible(*roomView);
+				keyMode = std::make_unique<juce::ParameterAttachment>(*apvts.getParameter(instrument::ROOM_KEY_ID),
+					[this, depth = c.get()](float value)
+					{
+						roomView->setEnabled(value >= 0.5f);
+						depth->control->setEnabled(value >= 0.5f);
+						depth->label->setEnabled(value >= 0.5f);
+					});
+				keyMode->sendInitialUpdate();
+			}
 		updateEnabledStates();
+	}
+
+	void updateRoomNotes(const GrmMonolithAudioProcessor &processor)
+	{
+		if (roomView)
+			roomView->updateNotes(processor);
+	}
+
+	static std::vector<SectionSpec> roomSections()
+	{
+		return {{"", {{instrument::ROOM_KEY_ID, "Key Dist"}, {"coup_room", ""}, {"coup_walls", ""}, {"coup_floor", ""},
+					  {"coup_ceiling", ""}, {"coup_furnish", ""}, {instrument::ROOM_KEY_DEPTH_ID, ""}}}};
 	}
 
 	// The standard sections of a module panel.
@@ -85,7 +112,7 @@ public:
 				pairs.push_back({instrument::ParameterRegistry::couplingId(a, b),
 								 juce::String(instrument::MODULE_NAMES[a]) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) +
 									 instrument::MODULE_NAMES[b]});
-		return {{"BRIDGES", pairs}};
+		return {{BRIDGES_TITLE, pairs}};
 	}
 
 	void paint(juce::Graphics &g) override
@@ -150,7 +177,8 @@ private:
 	// Places every section's controls from the top (when `apply`) and returns the height they take.
 	int layOut(bool apply)
 	{
-		auto area = getLocalBounds().reduced(PADDING).withHeight(std::numeric_limits<int>::max() / 2);
+		const int verticalPadding = sections.size() == 1 && sections.front().title == BRIDGES_TITLE ? BRIDGES_PADDING : PADDING;
+		auto area = getLocalBounds().reduced(PADDING, verticalPadding).withHeight(std::numeric_limits<int>::max() / 2);
 		const int top = getLocalBounds().getY();
 		area.removeFromTop(static_cast<int>(HEADER_HEIGHT));
 		const int pairWidth = (area.getWidth() - GAP) / 2;
@@ -162,7 +190,8 @@ private:
 
 		for (auto &section : sections)
 		{
-			place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
+			if (section.title.isNotEmpty())
+				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
 			const int knobColumns = section.title == "SNARES" ? 4 : KNOB_COLUMNS;
 			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
@@ -178,7 +207,7 @@ private:
 				area.removeFromTop(ROW_GAP);
 			}
 
-			for (size_t i = 0; i < switches.size(); i += 2)
+			for (size_t i = 0; !roomView && i < switches.size(); i += 2)
 			{
 				auto row = area.removeFromTop(SWITCH_HEIGHT);
 				for (size_t j = i; j < std::min(i + 2, switches.size()); ++j)
@@ -203,8 +232,17 @@ private:
 				}
 				area.removeFromTop(ROW_GAP);
 			}
+			if (roomView && !switches.empty())
+			{
+				auto row = area.removeFromTop(RoomKeyView::HEIGHT);
+				place(*roomView, row.removeFromLeft(2 * columnWidth + GAP));
+				row.removeFromLeft(GAP);
+				auto cell = row.removeFromLeft(columnWidth);
+				place(*switches.front()->control, cell.removeFromTop(SWITCH_HEIGHT));
+				place(*switches.front()->label, cell.removeFromTop(LABEL_HEIGHT));
+			}
 		}
-		return area.getY() - top + PADDING;
+		return area.getY() - top + verticalPadding;
 	}
 
 	struct Section
@@ -215,6 +253,8 @@ private:
 	};
 
 	static constexpr int PADDING = 6;
+	static constexpr const char *BRIDGES_TITLE = "BRIDGES";
+	static constexpr int BRIDGES_PADDING = 3;
 	static constexpr float HEADER_HEIGHT = 28.0f;
 	static constexpr int DIVIDER_HEIGHT = 16;
 	static constexpr int LABEL_HEIGHT = 13;
@@ -334,4 +374,6 @@ private:
 	std::vector<std::unique_ptr<ParamControl>> controls;
 	std::vector<Section> sections;
 	ModuleControlWatcher watcher;
+	std::unique_ptr<RoomKeyView> roomView;
+	std::unique_ptr<juce::ParameterAttachment> keyMode;
 };

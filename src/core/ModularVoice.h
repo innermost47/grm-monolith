@@ -43,6 +43,7 @@ namespace instrument
 		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0);
 
 		bool isActive() const { return active; }
+		bool holdsModule(int moduleIdx) const { return active && moduleHeld[moduleIdx] && !isFading(); }
 		int getNote() const { return note; }
 		bool isKeyDown() const { return keyDown; }
 		bool isSustainedByPedal() const { return pedalSustained; }
@@ -55,6 +56,7 @@ namespace instrument
 		bool takeDivergence();
 		// The frequency the module plays now (on its way, while it glides).
 		double getModuleFrequency(int moduleIdx) const { return moduleF0[moduleIdx]; }
+		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:
 		void setTiming(double sampleRate);

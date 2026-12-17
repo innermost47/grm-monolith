@@ -37,10 +37,11 @@ namespace instrument
 		}
 	}
 
-	void EarlyReflections::process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed)
+	void EarlyReflections::process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed,
+								   RoomArrivals arrivals)
 	{
-		GlidingTap::ClassSums left = {}, right = {};
-		double arrived = 0.0;
+		auto &left = arrivals.left, &right = arrivals.right;
+		double arrived = arrivals.feed;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			DelayBuffer &delay = delays[m];

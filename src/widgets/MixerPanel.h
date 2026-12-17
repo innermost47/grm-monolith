@@ -38,5 +38,6 @@ private:
 
 	std::vector<std::unique_ptr<ChannelStrip>> channels;
 	std::unique_ptr<ChannelStrip> masterChannel;
+	std::unique_ptr<juce::ParameterAttachment> keyMode;
 };
 

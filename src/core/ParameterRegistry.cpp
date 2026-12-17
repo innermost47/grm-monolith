@@ -164,6 +164,9 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + "key_spread", "Key Spread", -1.0f, 1.0f, 0.15f, "L/R"));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Bool(modulePrefix(i) + "keyboard", "Keyboard", true));
+			p.push_back(ParamDef::Bool(ROOM_KEY_ID, "Key Distance", false));
+			p.push_back(ParamDef::Float(ROOM_KEY_DEPTH_ID, "Depth", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX),
+									   toFloat(ROOM_KEY_DEPTH_DEFAULT), ""));
 
 			return p;
 		}();

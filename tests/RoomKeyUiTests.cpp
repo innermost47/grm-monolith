@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "widgets/MixerPanel.h"
+#include "widgets/ParamPanel.hpp"
+#include <cstdio>
+
+template <typename T>
+static T *childOf(juce::Component &parent)
+{
+	for (auto *child : parent.getChildren())
+		if (auto *match = dynamic_cast<T *>(child))
+			return match;
+	return nullptr;
+}
+
+int main(int argc, char **argv)
+{
+	juce::ScopedJuceInitialiser_GUI runtime;
+	const auto folder = juce::File::createTempFile("grm-room");
+	const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
+	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+	auto &state = processor->getAPVTS();
+	if (argc == 2 && juce::String(argv[1]) == "--preview")
+	{
+		state.getParameter(instrument::ROOM_KEY_ID)->setValueNotifyingHost(1.0f);
+		GrmMonolithPluginEditor editor(*processor);
+		for (auto *column : editor.getChildren())
+			for (auto *child : column->getChildren())
+				if (auto *panel = dynamic_cast<ParamPanel *>(child); panel && childOf<RoomKeyView>(*panel))
+				{
+					const auto image = column->createComponentSnapshot(column->getLocalBounds(), true, 2.0f);
+					juce::MemoryOutputStream png;
+					const auto file = juce::File::getCurrentWorkingDirectory().getChildFile("room-preview.png");
+					return juce::PNGImageFormat().writeImageToStream(image, png) && file.replaceWithData(png.getData(), png.getDataSize()) ? 0 : 1;
+				}
+		return 1;
+	}
+	MixerPanel mixer(state, *processor);
+	ParamPanel room(state, "coup_", "ROOM ACOUSTICS", juce::Colours::gold, ParamPanel::roomSections());
+	room.setSize(195, room.contentHeight());
+	auto *mode = state.getParameter(instrument::ROOM_KEY_ID);
+	auto *distance = state.getParameter("m1_distance");
+	distance->setValueNotifyingHost(0.7f);
+	const float original = distance->getValue();
+	bool ok = mode->getValue() == 0;
+	auto *view = childOf<RoomKeyView>(room);
+	if (!view)
+		return 1;
+	juce::Rectangle<int> toggle, depthKnob;
+	for (bool active : {false, true, false})
+	{
+		mode->setValueNotifyingHost(active ? 1.0f : 0.0f);
+		ok &= view->isEnabled() == active && room.getLocalBounds().contains(view->getBounds());
+		int count = 0;
+		for (auto &[id, knob] : mixer.modulatableSliders())
+		{
+			const bool isDistance = id.endsWith("_distance");
+			count += isDistance ? 1 : 0;
+			ok &= knob->isEnabled() == !(active && isDistance);
+		}
+		ok &= count == instrument::NUM_MODULES && distance->getValue() == original;
+		bool foundDepth = false, foundSwitch = false;
+		for (auto &item : room.getControls())
+		{
+			auto bounds = item->control->getBounds();
+			ok &= !view->getBounds().intersects(bounds) && !view->getBounds().intersects(item->label->getBounds());
+			if (item->paramId == instrument::ROOM_KEY_ID)
+				toggle = bounds;
+			if (item->paramId == instrument::ROOM_KEY_DEPTH_ID)
+				depthKnob = bounds;
+			ok &= !bounds.isEmpty() && room.getLocalBounds().contains(bounds);
+			for (auto &other : room.getControls())
+				if (item != other)
+					ok &= !bounds.intersects(other->control->getBounds()) && !bounds.intersects(other->label->getBounds());
+			if (item->paramId == instrument::ROOM_KEY_DEPTH_ID)
+				foundDepth = item->control->isEnabled() == active && item->label->isEnabled() == active;
+			if (item->paramId == instrument::ROOM_KEY_ID)
+				foundSwitch = item->control->isEnabled();
+		}
+		ok &= foundDepth && foundSwitch;
+	}
+	ok &= toggle.getCentreX() == depthKnob.getCentreX() && toggle.getY() - depthKnob.getBottom() == 3;
+	{
+		GrmMonolithPluginEditor editor(*processor);
+		ok &= editor.getHeight() == 822;
+		for (auto size : {juce::Point<int>(1200, 822), juce::Point<int>(1380, 822), juce::Point<int>(1920, 1080)})
+		{
+			editor.setSize(size.x, size.y);
+			bool fits = false;
+			for (auto *column : editor.getChildren())
+				for (auto *child : column->getChildren())
+					if (auto *panel = dynamic_cast<ParamPanel *>(child); panel && childOf<RoomKeyView>(*panel))
+					{
+						auto *strip = childOf<MixerPanel>(*column);
+						auto *sympathy = childOf<ParamPanel>(*column);
+						fits = strip && sympathy && sympathy->getHeight() >= sympathy->contentHeight()
+							&& sympathy->getBottom() <= panel->getY() && panel->getHeight() >= panel->contentHeight()
+							&& panel->getBottom() <= strip->getY() && strip->getHeight() >= 166
+							&& strip->getBottom() <= column->getHeight();
+						if (strip && sympathy)
+							std::printf("%dx%d Sympathy %d Room %d Mixer %d\n", size.x, size.y,
+										sympathy->getHeight(), panel->getHeight(), strip->getHeight());
+					}
+			ok &= fits;
+		}
+	}
+	std::printf("[%s] Room controls, bounds and manual distances\n", ok ? "PASS" : "FAIL");
+	auto &presets = processor->getPresetManager();
+	auto *depth = state.getParameter(instrument::ROOM_KEY_DEPTH_ID);
+	auto legacy = state.copyState().createXml();
+	for (const auto *id : {instrument::ROOM_KEY_ID, instrument::ROOM_KEY_DEPTH_ID})
+		legacy->removeChildElement(legacy->getChildByAttribute(instrument::APVTS_PARAM_ID, id), true);
+	mode->setValueNotifyingHost(1.0f);
+	depth->setValueNotifyingHost(0.25f);
+	bool restored = library.write("Legacy", *legacy) && presets.saveUser("Keys") && presets.loadUser("Legacy");
+	restored &= mode->getValue() == 0 && depth->getValue() == depth->getDefaultValue();
+	restored &= presets.loadUser("Keys") && mode->getValue() == 1 && depth->getValue() == 0.25f && !presets.isDirty();
+	std::printf("[%s] Legacy and current room presets\n", restored ? "PASS" : "FAIL");
+	library.remove("Keys");
+	library.remove("Legacy");
+	return folder.deleteFile() && ok && restored ? 0 : 1;
+}

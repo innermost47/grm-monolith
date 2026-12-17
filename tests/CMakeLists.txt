@@ -26,6 +26,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/MembraneBassTest.cpp
     cases/OutputStageTest.cpp
     cases/PanLfoTest.cpp
+    cases/RoomKeyTest.cpp
     cases/LiveLfoTest.cpp
     cases/PresetLibraryTest.cpp
     cases/RealtimeAllocationTest.cpp
@@ -106,3 +107,4 @@ endfunction()
 
 grm_add_editor_test(PresetClose)
 grm_add_editor_test(LfoUi)
+grm_add_editor_test(RoomKeyUi)

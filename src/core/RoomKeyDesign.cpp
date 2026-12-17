@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/RoomKeyDesign.h"
+#include <algorithm>
+#include <cmath>
+#include "core/DirectPathDesign.h"
+#include "core/EarlyReflectionDesign.h"
+#include "core/RoomLossDesign.h"
+
+namespace instrument
+{
+	double RoomKeyDesign::proximity(int module, double note)
+	{
+		const double centre = MIDI_NOTE_MIN - 0.5 + (module + 0.5) * ROOM_KEY_SPAN;
+		const double x = (note - centre) / (0.5 * ROOM_KEY_SPAN);
+		const double square = x * x;
+		return std::exp2(-square * (ROOM_KEY_CURVATURE + (1.0 - ROOM_KEY_CURVATURE) * square));
+	}
+
+	void RoomKeyDesign::design(const RoomGeometry &geometry, const double (&pans)[NUM_MODULES], double sampleRate, RoomKeyMap &map)
+	{
+		RoomConfig scratch;
+		for (int k = 0; k <= ROOM_KEY_INTERVALS; ++k)
+		{
+			double distances[NUM_MODULES];
+			const double fraction = static_cast<double>(k) / ROOM_KEY_INTERVALS;
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const double far = DirectPathDesign::distance(geometry, ROOM_SOURCE_DISTANCE_MAX, pans[m]);
+				const double nearDistance = std::min(ROOM_SOURCE_DISTANCE_DEFAULT, far);
+				const double distance = nearDistance * std::pow(far / nearDistance, fraction);
+				distances[m] = distance;
+				auto &path = map.paths[m][k];
+				path.length = distance / SPEED_OF_SOUND * sampleRate;
+				RoomLossDesign::designAirTap(distance, sampleRate, path.gain, path.pole);
+				path.gain /= distance;
+			}
+			EarlyReflectionDesign::designImages(geometry, distances, pans, sampleRate, scratch);
+			for (int m = 0; m < NUM_MODULES; ++m)
+				std::copy_n(scratch.images[m], ROOM_IMAGE_SOURCES, map.paths[m][k].images);
+		}
+	}
+
+	void RoomKeyDesign::interpolate(const RoomKeyMap &map, int module, double position, RoomKeyPath &out)
+	{
+		const double index = std::clamp(position, 0.0, 1.0) * ROOM_KEY_INTERVALS;
+		const int k = std::min(static_cast<int>(index), ROOM_KEY_INTERVALS - 1);
+		blend(map.paths[module][k], map.paths[module][k + 1], index - k, out);
+	}
+
+	void RoomKeyDesign::blend(const RoomKeyPath &a, const RoomKeyPath &b, double fraction, RoomKeyPath &out)
+	{
+		const auto mix = [fraction](double x, double y) { return x + fraction * (y - x); };
+		out.length = mix(a.length, b.length);
+		out.gain = mix(a.gain, b.gain);
+		out.pole = mix(a.pole, b.pole);
+		for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
+		{
+			const auto &x = a.images[i], &y = b.images[i];
+			auto &tap = out.images[i];
+			tap.length = mix(x.length, y.length);
+			tap.gainLeft = mix(x.gainLeft, y.gainLeft);
+			tap.gainRight = mix(x.gainRight, y.gainRight);
+			tap.airPole = mix(x.airPole, y.airPole);
+			tap.reflection = x.reflection;
+		}
+	}
+}

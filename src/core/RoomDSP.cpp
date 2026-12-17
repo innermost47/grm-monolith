@@ -75,6 +75,7 @@ namespace instrument
 			directRight[m].prepare(directCapacity, 1.0);
 		}
 		early.prepare(sampleRate);
+		keys.prepare(sampleRate);
 		prepared = true;
 		reset();
 	}
@@ -95,6 +96,7 @@ namespace instrument
 			directGain[m].snap(cfg.direct_gain[m]);
 		}
 		early.reset(cfg);
+		keys.reset();
 		silentSinceReset = true;
 	}
 
@@ -129,7 +131,8 @@ namespace instrument
 
 		silentSinceReset = false;
 		// Each module reaches the listener after its own travel, through the air.
-		double directL = 0.0, directR = 0.0;
+		const auto arrivals = keys.take();
+		double directL = arrivals.directLeft, directR = arrivals.directRight;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const double gain = directGain[m].toward(cfg.direct_gain[m], ROOM_LOSS_SMOOTHING);
@@ -141,7 +144,7 @@ namespace instrument
 		// Then its reflections from the walls, the floor and the ceiling; the diffuse field it feeds from the moment
 		// it is heard does not depend on where it stands (it depends on the source's power alone).
 		double earlyL, earlyR, fed;
-		early.process(in.source, cfg, earlyL, earlyR, fed);
+		early.process(in.source, cfg, earlyL, earlyR, fed, arrivals);
 
 		double diffused = fed;
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)

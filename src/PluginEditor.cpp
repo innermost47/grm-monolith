@@ -29,9 +29,9 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1380, 810);
+	setSize(1380, MIN_EDITOR_HEIGHT);
 	setResizable(true, true);
-	setResizeLimits(1200, 810, 2560, 1440);
+	setResizeLimits(1200, MIN_EDITOR_HEIGHT, 2560, 1440);
 	setWantsKeyboardFocus(!p.isHostDriven()); // inside a DAW the space bar stays the host's
 }
 
@@ -166,9 +166,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 																ParamPanel::sympathySections(), rightClickCb));
 		colRight->panels.push_back(std::make_unique<ParamPanel>(
 			apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
-			std::vector<ParamPanel::SectionSpec>{
-				{"ROOM", {{"coup_room", ""}, {"coup_walls", ""}, {"coup_floor", ""}, {"coup_ceiling", ""}, {"coup_furnish", ""}}}},
-			rightClickCb));
+			ParamPanel::roomSections(), rightClickCb));
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 
@@ -233,9 +231,12 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 				showModulation(paramId, *slider, timestampSec);
 		}
 		for (auto &panel : col->panels)
+		{
+			panel->updateRoomNotes(processor);
 			for (auto &ctrl : panel->getControls())
 				if (auto *slider = dynamic_cast<juce::Slider *>(ctrl->control.get()))
 					showModulation(ctrl->paramId, *slider, timestampSec);
+		}
 	}
 }
 
@@ -479,7 +480,7 @@ void GrmMonolithPluginEditor::resized()
 			{
 				juce::FlexItem panelItem(*col->panels[i]);
 				panelItem.flexGrow = 1.0f;
-				panelItem.flexShrink = 1.0f;
+				panelItem.flexShrink = col->mixerPanel ? 0.0f : 1.0f;
 				panelItem.flexBasis = static_cast<float>(col->panels[i]->contentHeight());
 				panelItem.minHeight = 80.0f;
 				if (i + 1 < col->panels.size() || col->mixerPanel)
@@ -491,8 +492,8 @@ void GrmMonolithPluginEditor::resized()
 			{
 				juce::FlexItem mixItem(*col->mixerPanel);
 				mixItem.flexGrow = 0.0f;
-				mixItem.flexShrink = 0.0f;
-				mixItem.height = MIXER_HEIGHT;
+				mixItem.flexShrink = 1.0f;
+				mixItem.flexBasis = MIXER_HEIGHT;
 				colBox.items.add(mixItem);
 			}
 		}

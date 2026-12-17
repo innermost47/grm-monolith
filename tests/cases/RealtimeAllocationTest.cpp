@@ -83,6 +83,7 @@ namespace grmtest
 		for (int e = 0; e < instrument::EXCITER_TYPE_COUNT; ++e)
 		{
 			auto settings = modulatedRack(0);
+			settings.values[instrument::ROOM_KEY_ID] = static_cast<float>(e % 2);
 			for (int m = 1; m <= instrument::NUM_MODULES; ++m)
 				settings.values["m" + std::to_string(m) + "_exciter"] = static_cast<float>(e);
 			instrument::Model withExciter;

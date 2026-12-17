@@ -7,6 +7,7 @@
 #include "core/GlidingTap.h"
 #include "core/GlidingValue.h"
 #include "models/RoomConfig.hpp"
+#include "models/RoomArrivals.hpp"
 
 namespace instrument
 {
@@ -22,7 +23,8 @@ namespace instrument
 		// Silences the reflections and sets their glides at this configuration, without allocating.
 		void reset(const RoomConfig &config);
 		// One sample: the reflections in l and r, and what the modules feed the network.
-		void process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed);
+		void process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed,
+					 RoomArrivals arrivals = {});
 
 	private:
 		DelayBuffer delays[NUM_MODULES];

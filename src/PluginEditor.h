@@ -37,6 +37,7 @@ public:
 
 private:
 	GrmMonolithAudioProcessor& processor;
+	static constexpr int MIN_EDITOR_HEIGHT = 822;
 	static constexpr int PRESET_BAR_HEIGHT = 34;
 	static constexpr int LOGO_WIDTH = 300;
 	static constexpr int TOP_BAR_MARGIN = 2; // aligned with the columns' outer edges

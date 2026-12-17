@@ -10,6 +10,7 @@ namespace instrument
 	{
 		sampleRate = sr;
 		room.prepare(sr);
+		room.keyRenderer().configure(model.roomKeys);
 		output.prepare(sr);
 		for (auto &stem : stemOutputs)
 			stem.prepare(sr);
@@ -41,6 +42,8 @@ namespace instrument
 		{
 			modulePeaksL[m].store(0.0f);
 			modulePeaksR[m].store(0.0f);
+			for (auto &note : roomNotes[m])
+				note.store(0.0f, std::memory_order_relaxed);
 		}
 		masterPeakL.store(0.0f);
 		masterPeakR.store(0.0f);
@@ -53,6 +56,7 @@ namespace instrument
 
 		model = m;
 		room.applyConfig(m.room);
+		room.keyRenderer().configure(m.roomKeys);
 
 		for (auto &v : voices)
 		{
@@ -74,6 +78,8 @@ namespace instrument
 			sequencerVoice.arm(model, sampleRate);
 		}
 		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, strikeZone, hardness);
+		if (moduleIdx >= 0 && moduleIdx < NUM_MODULES)
+			room.keyRenderer().attack(VOICE_POOL_SIZE, moduleIdx);
 	}
 
 	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
@@ -124,6 +130,8 @@ namespace instrument
 			freeVoice = oldestFading >= 0 ? oldestFading : (oldest >= 0 ? oldest : 0);
 
 		voices[freeVoice].start(model, note, static_cast<double>(velocity), sampleRate);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			room.keyRenderer().attack(freeVoice, m);
 		voiceCompressors[freeVoice].reset();
 	}
 
@@ -174,17 +182,24 @@ namespace instrument
 		{
 			modulePeaksL[m].store(blockModulePeakL[m]);
 			modulePeaksR[m].store(blockModulePeakR[m]);
+			for (int i = 0; i <= VOICE_POOL_SIZE; ++i)
+			{
+				const auto &voice = i == VOICE_POOL_SIZE ? sequencerVoice : voices[i];
+				const bool playing = model.roomKeys.enabled && model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
+				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
+			}
 		}
 		masterPeakL.store(blockPeakL);
 		masterPeakR.store(blockPeakR);
 	}
 
-	void Engine::mixVoice(ModularVoice &v, VoiceCompressor &compressor, ModuleSignals &modules,
-					  double transportPpq, double bpm, double masterGain)
+	void Engine::mixVoice(ModularVoice &v, int index, ModuleSignals &modules,
+					  double transportPpq, double bpm, double masterGain, double keyGain)
 	{
 		if (!v.isActive())
 			return;
 
+		auto &compressor = voiceCompressors[index];
 		v.tick(model, transportPpq, bpm);
 		if (v.takeDivergence())
 		{
@@ -202,9 +217,13 @@ namespace instrument
 		const double voiceGain = compressor.gainFor(voiceLeft * masterGain, voiceRight * masterGain);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			modules.source[m] += v.getModuleOutput(m) * voiceGain;
-			modules.left[m] += v.getModuleOutputLeft(m) * voiceGain;
-			modules.right[m] += v.getModuleOutputRight(m) * voiceGain;
+			const double mono = v.getModuleOutput(m) * voiceGain;
+			const double left = v.getModuleOutputLeft(m) * voiceGain, right = v.getModuleOutputRight(m) * voiceGain;
+			modules.source[m] += mono;
+			modules.left[m] += left;
+			modules.right[m] += right;
+			if (roomPrepared && keyGain > 0.0 && model.modules[m].geom != GEOM_OFF)
+				room.keyRenderer().emit(index, m, v.getModuleNote(m), mono * keyGain, left * keyGain, right * keyGain);
 		}
 	}
 
@@ -255,10 +274,11 @@ namespace instrument
 		{
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
+			const double keyMix = room.keyRenderer().beginSample();
+			const double keyGain = headroomGain * keyMix;
 			for (int voice = 0; voice < VOICE_POOL_SIZE; ++voice)
-				mixVoice(voices[voice], voiceCompressors[voice], modules, transportPpq, blockTransport.bpm, masterGain);
-			mixVoice(sequencerVoice, voiceCompressors[VOICE_POOL_SIZE], modules,
-				 transportPpq, blockTransport.bpm, masterGain);
+				mixVoice(voices[voice], voice, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
+			mixVoice(sequencerVoice, VOICE_POOL_SIZE, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			if (divergence)
 				clearAfterDivergence();
 
@@ -278,11 +298,12 @@ namespace instrument
 					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);
 			}
 
+			const double manualGain = headroomGain * (1.0 - keyMix);
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				modules.source[m] *= headroomGain;
-				modules.left[m] *= headroomGain;
-				modules.right[m] *= headroomGain;
+				modules.source[m] *= manualGain;
+				modules.left[m] *= manualGain;
+				modules.right[m] *= manualGain;
 			}
 			double l, r;
 			room.process(modules, l, r);

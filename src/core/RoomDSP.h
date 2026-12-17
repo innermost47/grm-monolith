@@ -7,6 +7,7 @@
 #include "core/AllpassDiffuser.h"
 #include "core/EarlyReflections.h"
 #include "core/GlidingValue.h"
+#include "core/RoomKeyRenderer.h"
 #include "core/CoreConstants.hpp"
 #include "models/ModuleSignals.hpp"
 #include "models/RoomConfig.hpp"
@@ -29,6 +30,7 @@ namespace instrument
 		// (lengths, losses and distances: a source that moves is heard moving).
 		void applyConfig(const RoomConfig &config);
 		void process(const ModuleSignals &in, double &l, double &r);
+		RoomKeyRenderer &keyRenderer() { return keys; }
 
 	private:
 		using LineValues = std::array<double, ROOM_LINES>;
@@ -44,6 +46,7 @@ namespace instrument
 		AbsorbentDelay directRight[NUM_MODULES];
 		GlidingValue directGain[NUM_MODULES];
 		EarlyReflections early;
+		RoomKeyRenderer keys;
 		bool prepared = false;
 		bool silentSinceReset = true;
 	};
