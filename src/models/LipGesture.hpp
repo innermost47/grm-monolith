@@ -10,6 +10,7 @@ namespace instrument
 	struct LipGesture
 	{
 		double vowel = LIPS_VOWEL_DEFAULT;
+		double vowelAmount = LIPS_AMOUNT_DEFAULT;
 		double call = 0.0;
 		double interval = LIPS_CALL_INTERVAL;
 		bool toot = false;
@@ -19,6 +20,8 @@ namespace instrument
 		{
 			if (target == LfoVowel)
 				vowel = std::clamp(vowel + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
+			else if (target == LfoVowelAmount)
+				vowelAmount = std::clamp(vowelAmount + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoCall)
 				call = std::clamp(call + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoCallPitch)

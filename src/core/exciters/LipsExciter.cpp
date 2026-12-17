@@ -16,6 +16,7 @@ namespace instrument
 		update(c);
 		rotation = targetRotation;
 		call = targetCall;
+		amount = targetAmount;
 		envelope.start(REED_ATTACK_SECONDS, REED_RELEASE_SECONDS, c.sampleRate);
 	}
 
@@ -28,6 +29,7 @@ namespace instrument
 		const double tension = std::exp2((c.hardness - 0.5) / SEMITONES_PER_OCTAVE);
 		targetRotation = 2.0 * std::tan(PI * std::min(drone * tension / c.sampleRate, LIPS_MAX_RATE));
 		targetCall = c.lips.call;
+		targetAmount = c.lips.vowelAmount;
 		phaseStep = std::min(c.frequency * std::exp2(c.lips.interval / SEMITONES_PER_OCTAVE) / c.sampleRate, LIPS_MAX_RATE);
 		smoothing = -std::expm1(-1.0 / (c.sampleRate * LIPS_MOTION_SECONDS));
 		inhaleStep = 1.0 / (c.sampleRate * LIPS_INHALE_SECONDS);
@@ -47,6 +49,7 @@ namespace instrument
 			return 0.0;
 		rotation += smoothing * (targetRotation - rotation);
 		call += smoothing * (targetCall - call);
+		amount += smoothing * (targetAmount - amount);
 		cheeks += smoothing * ((breathing ? 1.0 : 0.0) - cheeks);
 		phase += phaseStep;
 		phase -= std::floor(phase);
@@ -56,12 +59,12 @@ namespace instrument
 		inhalation = std::min(1.0, inhalation + inhaleStep);
 		const double turbulence = noise(rng);
 		const double jet = (LIPS_NOISE * area + LIPS_NASAL_NOISE * inhale) * turbulence
-			+ LIPS_ASPIRATION * tract.aspiration(area * turbulence);
+			+ amount * LIPS_ASPIRATION * tract.aspiration(area * turbulence);
 		// Both ports see this sample's flow U. Their pressure drops are affine in U,
 		// so eliminate both before solving Bernoulli (Fletcher 2006, eqs. 14-16).
-		const double mouth = gain * blowing * (1.0 - 0.35 * cheeks + jet) - tract.history();
+		const double mouth = gain * blowing * (1.0 - 0.35 * cheeks + jet) - amount * tract.history();
 		const double known = mouth - point.freeVelocity / scale;
-		const double load = tract.impedance() + std::max(0.0, point.admittance) * gain * drive / scale;
+		const double load = amount * tract.impedance() + std::max(0.0, point.admittance) * gain * drive / scale;
 		// Solve flow^2 = area^2 (known - load * flow), including reversed flow.
 		const double half = 0.5 * area * load;
 		const double root = std::sqrt(half * half + std::abs(known)) + half;

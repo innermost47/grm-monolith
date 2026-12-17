@@ -32,7 +32,22 @@ int main()
 				ok &= item->control->isVisible() && item->control->isEnabled()
 					&& panel.getLocalBounds().contains(item->control->getBounds()) && item->label->getWidth() >= 32;
 			}
-		ok &= count == 5;
+		ok &= count == 6;
+		for (int width : {195, 247, 310})
+		{
+			panel.setSize(width, panel.contentHeight());
+			std::vector<juce::Rectangle<int>> row;
+			for (auto &item : panel.getControls())
+				if (item->paramId == "m1_hardness" || (item->paramId.startsWith("m1_lip_") && dynamic_cast<juce::Slider *>(item->control.get())))
+				{
+					const auto box = item->control->getBounds();
+					ok &= box.getWidth() >= 32 && panel.getLocalBounds().contains(box);
+					for (const auto other : row)
+						ok &= other.getY() == box.getY() && !other.intersects(box);
+					row.push_back(box);
+				}
+			ok &= row.size() == 5;
+		}
 		for (auto *child : panel.getChildren())
 			if (auto *page = dynamic_cast<juce::TextButton *>(child))
 			{

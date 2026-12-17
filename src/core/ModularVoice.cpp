@@ -412,6 +412,7 @@ namespace instrument
 			modParams.hardness = shifted(modParams.hardness, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 			return false;
 		case LfoVowel:
+		case LfoVowelAmount:
 		case LfoCall:
 		case LfoCallPitch:
 		case LfoToot:

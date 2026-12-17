@@ -26,6 +26,7 @@ namespace instrument
 		double scale = 1.0, drive = 0.0, blowing = 0.0;
 		double opening = 0.0, speed = 0.0;
 		double rotation = 0.0, targetRotation = 0.0, smoothing = 0.0;
+		double amount = 0.0, targetAmount = 0.0;
 		double call = 0.0, targetCall = 0.0, phase = 0.0, phaseStep = 0.0;
 		double cheeks = 0.0, inhalation = 0.0, inhaleStep = 0.0;
 		bool breathing = false;

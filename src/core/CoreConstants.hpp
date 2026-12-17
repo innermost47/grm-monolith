@@ -355,6 +355,7 @@ namespace instrument
 	constexpr double LIPS_LUNG_RESISTANCE = 2.0e6; // Pa s/m^3
 	constexpr double LIPS_GLOTTAL_INERTANCE = AIR_DENSITY * 0.005 / 20e-6; // rho length / area
 	constexpr double LIPS_TRACT_GAIN = 0.55; // normalised pressure per unit flow at lung resistance
+	constexpr double LIPS_AMOUNT_DEFAULT = 0.6;
 	constexpr double LIPS_VOWEL_DEFAULT = 0.25;
 	constexpr double LIPS_CALL_INTERVAL = 7.0;
 	constexpr double LIPS_CALL_MAX = 24.0;

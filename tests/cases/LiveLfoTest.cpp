@@ -71,6 +71,30 @@ namespace grmtest
 			return ok;
 		}
 
+		bool amountControl()
+		{
+			ExcitationContext c;
+			c.frequency = 110.0;
+			c.lips.vowelAmount = 0.0;
+			auto b = c;
+			b.lips.vowel = 1.0;
+			auto mod = b;
+			mod.lips.modulate(LfoVowelAmount, 1.0);
+			LipsExciter dry, other, wet;
+			dry.noteOn(c);
+			other.noteOn(b);
+			wet.noteOn(mod);
+			double delta = 0.0;
+			for (int i = 0; i < 4096; ++i)
+			{
+				const double x = dry.next({});
+				if (x != other.next({}))
+					return false;
+				delta += std::abs(wet.next({}) - x);
+			}
+			return std::isfinite(delta) && delta > 0.0;
+		}
+
 		bool simultaneous(bool shared)
 		{
 			auto model = std::make_unique<Model>();
@@ -189,6 +213,7 @@ namespace grmtest
 	{
 		using P = BodyModuleParams;
 		bool ok = matchesKnob(LfoPitch, &P::pitchOffset, LFO_PITCH_DEPTH_SEMITONES, false, GEOM_VOCAL_TRACT, ExciterVoice);
+		ok &= amountControl();
 		ok &= smoothHold(false);
 		ok &= smoothHold(true);
 		ok &= simultaneous(true);

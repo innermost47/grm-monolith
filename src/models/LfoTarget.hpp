@@ -25,6 +25,7 @@ namespace instrument
 		LfoCallPitch,
 		LfoToot,
 		LfoNose,
+		LfoVowelAmount,
 		LFO_TARGET_COUNT
 	};
 }

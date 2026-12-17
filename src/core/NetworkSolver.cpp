@@ -88,6 +88,7 @@ namespace instrument
 			m.force = s[p + "force"];
 			m.hardness = s[p + "hardness"];
 			m.lips.vowel = s[p + "lip_vowel"];
+			m.lips.vowelAmount = s[p + "lip_amount"];
 			m.lips.call = s[p + "lip_call"];
 			m.lips.interval = s[p + "lip_interval"];
 			m.lips.toot = s[p + "lip_toot"] >= 0.5f;
@@ -276,7 +277,7 @@ namespace instrument
 					return false;
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
-						 m.impedance, m.lips.vowel, m.lips.call, m.lips.interval}))
+						 m.impedance, m.lips.vowel, m.lips.vowelAmount, m.lips.call, m.lips.interval}))
 				return false;
 		}
 

@@ -111,7 +111,7 @@ public:
 					  {prefix + "thickness", ""}, {prefix + "tension", ""}, {prefix + "shape", ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
-			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", "lip_call", "lip_interval"})},
+			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", "lip_amount", "lip_call", "lip_interval"})},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;
 	}
@@ -210,6 +210,7 @@ private:
 			page.setVisible(both);
 			page.setButtonText(showSnares ? "SNARES    /    Lips" : "LIPS    /    Snares");
 		}
+		ParamControl *lipTension = nullptr;
 		for (auto &section : sections)
 		{
 			if (section.title == "SNARES" || section.title == "LIPS")
@@ -231,12 +232,24 @@ private:
 			}
 			if (section.title.isNotEmpty())
 				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
-			const int knobColumns = roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS;
+			const bool lipRow = section.title == "LIPS";
+			const bool moveTension = lips && !showSnares && section.title == "EXCITATION";
+			const int knobColumns = lipRow ? 5 : moveTension ? 2 : (roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS);
 			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
 			std::vector<ParamControl *> choices, switches, knobs;
+			// Reuse the same attachment, including MIDI learn and gesture history.
+			if (lipRow && lipTension)
+				knobs.push_back(lipTension);
 			for (auto *c : section.members)
+			{
+				if (moveTension && c->paramId == modPrefix + "hardness")
+				{
+					lipTension = c;
+					continue;
+				}
 				(c->selector != nullptr ? choices : (dynamic_cast<AnalogSwitch *>(c->control.get()) != nullptr ? switches : knobs)).push_back(c);
+			}
 
 			for (auto *choice : choices)
 			{
@@ -266,6 +279,21 @@ private:
 				{
 					auto cell = row.removeFromLeft(columnWidth);
 					row.removeFromLeft(GAP);
+					if (apply && (lipRow || knobs[j]->paramId == modPrefix + "hardness"))
+					{
+						auto &knob = *knobs[j];
+						auto text = knob.baseName;
+						if (lipRow && knob.paramId == modPrefix + "lip_amount")
+							text = "Amount";
+						if (lipRow && columnWidth < 54)
+						{
+							if (knob.paramId == modPrefix + "hardness") text = "Tension";
+							if (knob.paramId == modPrefix + "lip_interval") text = "Pitch";
+						}
+						knob.label->setBorderSize(juce::BorderSize<int>(0));
+						knob.label->setText(text, juce::dontSendNotification);
+						knob.label->setTooltip(knob.baseName);
+					}
 					place(*knobs[j]->label, cell.removeFromTop(LABEL_HEIGHT));
 					place(*knobs[j]->control, cell);
 				}

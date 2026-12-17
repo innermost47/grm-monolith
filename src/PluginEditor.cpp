@@ -33,7 +33,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1380, MIN_EDITOR_HEIGHT);
+	setSize(1560, MIN_EDITOR_HEIGHT);
 	setResizable(true, true);
 	setResizeLimits(1200, MIN_EDITOR_HEIGHT, 2560, 1440);
 	setWantsKeyboardFocus(true);

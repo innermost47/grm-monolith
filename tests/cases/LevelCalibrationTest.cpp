@@ -76,7 +76,7 @@ namespace grmtest
 			RenderScenario s;
 			s.durationSeconds = 2.5;
 			s.parameterOverrides = {{"m1_geom", static_cast<float>(geom)}, {"m1_exciter", static_cast<float>(ExciterLips)},
-				{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}, {"m1_lip_vowel", 0.0f}};
+				{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}, {"m1_lip_vowel", 0.0f}, {"m1_lip_amount", 1.0f}};
 			s.events = {ScenarioEvent::noteOn(0, 45, 1.0f),
 				ScenarioEvent::parameterChange(0.5, "m1_lip_vowel", 0.5f),
 				ScenarioEvent::parameterChange(1.0, "m1_lip_call", 1.0f),

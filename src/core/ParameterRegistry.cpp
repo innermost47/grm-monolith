@@ -29,8 +29,8 @@ namespace instrument
 		// The knob each LFO target moves; a target is named as its knob.
 		constexpr const char *LFO_TARGET_SUFFIXES[LFO_TARGET_COUNT] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
 																	   "pickup", "loss", "tilt", "pan", "force", "hardness",
-																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose"};
-		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose"};
+																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount"};
+		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose", "Vowel Amount"};
 		constexpr const char *LFO_TARGET_NONE = "None";
 
 		struct ModuleDefaults
@@ -203,6 +203,9 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				for (int slot = 1; slot < LFOS_PER_MODULE; ++slot)
 					addLfoParameters(p, modulePrefix(i), slot);
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Float(modulePrefix(i) + lfoTargetSuffix(LfoVowelAmount),
+					LIP_NAMES[LfoVowelAmount - LfoVowel], 0.0f, 1.0f, toFloat(LIPS_AMOUNT_DEFAULT)));
 			return p;
 		}();
 
