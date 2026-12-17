@@ -243,10 +243,8 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::Slider &slider, double timestampSec)
 {
 	auto &apvts = processor.getAPVTS();
-	bool isModulated = false;
-	float modVal = 0.0f;
-
-	for (int i = 1; i <= 4; ++i)
+	const int moduleCount = slider.isEnabled() ? instrument::NUM_MODULES : 0;
+	for (int i = 1; i <= moduleCount; ++i)
 	{
 		juce::String prefix = "m" + juce::String(i) + "_";
 		auto *rateParam = apvts.getRawParameterValue(prefix + "lfo_rate");
@@ -269,14 +267,13 @@ void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::
 		int wave = waveParam ? static_cast<int>(waveParam->load()) : 0;
 
 		const bool keyboardEnabled = keyboardParam == nullptr || keyboardParam->load() >= 0.5f;
-		if (!keyboardEnabled || target == 0 || depth < 0.001f)
+		if (!keyboardEnabled || target == 0 || depth <= instrument::LFO_MIN_DEPTH)
 			continue;
 
 		const juce::String targetParamId = prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(target));
 
 		if (paramId == targetParamId)
 		{
-			isModulated = true;
 			double phase = std::fmod(timestampSec * rate, 1.0);
 			double val = 0.0;
 
@@ -291,18 +288,12 @@ void GrmMonolithPluginEditor::showModulation(const juce::String &paramId, juce::
 			else
 				val = std::sin(phase * 13.0) * std::cos(phase * 19.0);
 
-			modVal = static_cast<float>(val * depth * 0.35);
-			break;
+			grm::CustomLookAndFeel::setModulation(slider, static_cast<float>(val * depth * 0.35));
+			return;
 		}
 	}
 
-	auto &lf = grm::CustomLookAndFeel::getInstance();
-	bool oldMod = static_cast<bool>(slider.getProperties().getWithDefault(lf.getModActivePropertyId(), false));
-	slider.getProperties().set(lf.getModActivePropertyId(), isModulated);
-	slider.getProperties().set(lf.getModAmountPropertyId(), modVal);
-
-	if (isModulated || oldMod)
-		slider.repaint();
+	grm::CustomLookAndFeel::setModulation(slider, std::nullopt);
 }
 
 void GrmMonolithPluginEditor::updateMidiLabels()

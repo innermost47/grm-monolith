@@ -3,6 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <cmath>
+#include <optional>
 #include <BinaryData.h>
 #include "IconLibrary.h"
 #include "../widgets/IconButton.h"
@@ -699,10 +700,9 @@ namespace grm
 			g.setColour(accentColour);
 			g.strokePath(valueArc, juce::PathStrokeType(lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-			const auto &props = slider.getProperties();
-			if ((bool)props[getModActivePropertyId()])
+			if (const auto amount = modulation(slider))
 			{
-				const float modAmount = juce::jlimit(-1.0f, 1.0f, (float)props[getModAmountPropertyId()]);
+				const float modAmount = juce::jlimit(-1.0f, 1.0f, *amount);
 				const float modPos = juce::jlimit(0.0f, 1.0f, sliderPosProportional + modAmount);
 				const float modAngle = rotaryStartAngle + modPos * (rotaryEndAngle - rotaryStartAngle);
 
@@ -944,16 +944,29 @@ namespace grm
 			return caret;
 		}
 
-		const juce::Identifier &getModAmountPropertyId()
+		static const juce::Identifier &getModAmountPropertyId()
 		{
 			static const juce::Identifier id("modAmount");
 			return id;
 		}
 
-		const juce::Identifier &getModActivePropertyId()
+		// A zero crossing still shows the ring. Only an absent value hides it.
+		static void setModulation(juce::Slider &slider, std::optional<float> amount)
 		{
-			static const juce::Identifier id("modActive");
-			return id;
+			auto &props = slider.getProperties();
+			const auto &id = getModAmountPropertyId();
+			const bool changed = amount && slider.isEnabled() ? props.set(id, *amount) : props.remove(id);
+			if (changed)
+				slider.repaint();
+		}
+
+		static std::optional<float> modulation(const juce::Slider &slider)
+		{
+			// A control or its parent may be disabled between the last VBlank and this paint.
+			if (slider.isEnabled())
+				if (const auto *value = slider.getProperties().getVarPointer(getModAmountPropertyId()))
+					return static_cast<float>(*value);
+			return std::nullopt;
 		}
 
 		const juce::Identifier &getOctaveTunePropertyId()
