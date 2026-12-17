@@ -19,7 +19,6 @@ namespace grmtest
 	namespace
 	{
 		constexpr int LFO_TARGET_COUNT = instrument::LFO_TARGET_COUNT - 1; // every target but None
-		constexpr int LFO_WAVE_COUNT = 5;
 		constexpr int BLOCKS_PER_PHASE = 64;
 
 		// All four modules on, every module LFO active with a different target and wave.
@@ -36,7 +35,7 @@ namespace grmtest
 				{
 					const auto prefix = instrument::ParameterRegistry::lfoPrefix(p, slot);
 					s.values[prefix + "lfo_target"] = static_cast<float>(1 + (target - 1 + slot) % LFO_TARGET_COUNT);
-					s.values[prefix + "lfo_wave"] = static_cast<float>((target + slot) % LFO_WAVE_COUNT);
+					s.values[prefix + "lfo_wave"] = static_cast<float>((target + slot) % instrument::LFO_WAVE_COUNT);
 					s.values[prefix + "lfo_rate"] = 7.0f;
 					s.values[prefix + "lfo_depth"] = 0.8f;
 				}

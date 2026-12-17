@@ -25,6 +25,52 @@ namespace grmtest
 				NoteMapSolver::solve(topology, p, m.noteMaps[0]);
 		}
 
+		bool smoothHold(bool sync)
+		{
+			LfoGenerator stepped, curved;
+			stepped.seed(LFO_CHAOS_SEED);
+			curved.seed(LFO_CHAOS_SEED);
+			stepped.reset();
+			curved.reset();
+			LfoParams p;
+			p.rate = 2.0;
+			p.depth = 0.75;
+			p.syncToBpm = sync;
+			p.syncDivision = 6;
+			constexpr int steps = 128;
+			bool ok = true;
+			double start = 0.0, previous = 0.0;
+			for (int i = 0; i <= 8 * steps; ++i)
+			{
+				const double ppq = i * lfoSyncQuarterNotes(p.syncDivision) / steps;
+				const double elapsed = i == 0 ? 0.0 : 1.0 / (steps * p.rate);
+				p.wave = WaveChaos;
+				const double held = stepped.advance(p, elapsed, ppq);
+				p.wave = WaveSmoothHold;
+				const double value = curved.advance(p, elapsed, ppq);
+				ok &= std::isfinite(value) && std::abs(value) <= p.depth;
+				if (i % steps == 0)
+				{
+					ok &= value == held && (i == 0 || held != start);
+					start = held;
+				}
+				else
+					ok &= held == start;
+				if (i > 0 && (i % steps == 0 || i % steps == 1))
+					ok &= std::abs(value - previous) <= 6.0 * p.depth / (steps * steps);
+				if (i % steps == steps / 2)
+				{
+					auto ahead = stepped;
+					p.wave = WaveChaos;
+					const double end = ahead.advance(p, 0.5 / p.rate, ppq + 0.5 * lfoSyncQuarterNotes(p.syncDivision));
+					ok &= std::abs(value - 0.5 * (start + end)) < 1e-12;
+				}
+				previous = value;
+			}
+			std::printf("    [%s] stepped and smooth hold, %s knots and slopes\n", ok ? "ok" : "FAIL", sync ? "synced" : "free");
+			return ok;
+		}
+
 		bool simultaneous(bool shared)
 		{
 			auto model = std::make_unique<Model>();
@@ -143,6 +189,8 @@ namespace grmtest
 	{
 		using P = BodyModuleParams;
 		bool ok = matchesKnob(LfoPitch, &P::pitchOffset, LFO_PITCH_DEPTH_SEMITONES, false, GEOM_VOCAL_TRACT, ExciterVoice);
+		ok &= smoothHold(false);
+		ok &= smoothHold(true);
 		ok &= simultaneous(true);
 		ok &= simultaneous(false);
 		ok &= matchesKnob(LfoSize, &P::size, LFO_RATIO_DEPTH, true, GEOM_STRING, ExciterStrike);

@@ -6,18 +6,6 @@
 
 namespace instrument
 {
-	namespace
-	{
-		enum LfoWave
-		{
-			WaveSine = 0,
-			WaveTriangle,
-			WaveSaw,
-			WaveSquare,
-			WaveChaos
-		};
-	}
-
 	void LfoGenerator::seed(unsigned value)
 	{
 		rng.seed(value);
@@ -27,7 +15,15 @@ namespace instrument
 	{
 		phase = 0.0;
 		chaosVal = chaosDist(rng);
+		previewNextValue();
 		syncCycleInitialized = false;
+	}
+
+	// Peek with a copy so reset and stepped Chaos consume exactly the original random stream.
+	void LfoGenerator::previewNextValue()
+	{
+		auto next = rng;
+		nextChaos = chaosDist(next);
 	}
 
 	bool LfoGenerator::isActive(const LfoParams &p)
@@ -73,9 +69,19 @@ namespace instrument
 			val = (phase < 0.5) ? 1.0 : -1.0;
 			break;
 		case WaveChaos:
+		case WaveSmoothHold:
 			if (wrapped)
+			{
 				chaosVal = chaosDist(rng);
+				previewNextValue();
+			}
 			val = chaosVal;
+			if (p.wave == WaveSmoothHold)
+			{
+				// Cubic Hermite with zero slope at both random knots.
+				const double blend = phase * phase * (3.0 - 2.0 * phase);
+				val += (nextChaos - chaosVal) * blend;
+			}
 			break;
 		default:
 			break;

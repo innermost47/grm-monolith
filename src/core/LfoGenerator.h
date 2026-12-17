@@ -23,7 +23,8 @@ namespace instrument
 
 	private:
 		double phase = 0.0;
-		double chaosVal = 0.0;
+		void previewNextValue();
+		double chaosVal = 0.0, nextChaos = 0.0;
 		std::int64_t lastSyncCycle = 0;
 		bool syncCycleInitialized = false;
 		std::minstd_rand rng;

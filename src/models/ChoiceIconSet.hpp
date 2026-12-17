@@ -43,7 +43,7 @@ namespace ui
 			{"material", {"mat-steel.svg", "mat-brass.svg", "mat-bell-bronze.svg", "mat-aluminium.svg", "mat-glass.svg",
 						  "mat-rosewood.svg", "mat-spruce.svg", "mat-nylon.svg", "mat-mylar.svg"}},
 			{"exciter", {"exc-strike.svg", "exc-pluck.svg", "exc-bow.svg", "exc-blow.svg", "exc-reed.svg", "exc-voice.svg", "exc-shake.svg", "exc-lips.svg"}},
-			{"lfo_wave", {"wave-sine.svg", "wave-triangle.svg", "wave-saw.svg", "wave-square.svg", "wave-chaos.svg"}},
+			{"lfo_wave", {"wave-sine.svg", "wave-triangle.svg", "wave-saw.svg", "wave-square.svg", "wave-chaos.svg", "wave-smooth-hold.svg"}},
 			{"lfo_target", {"target-none.svg", "target-pitch.svg", "target-tension.svg", "target-size.svg", "target-thickness.svg",
 							"target-shape.svg", "target-position.svg", "target-pickup.svg", "target-loss.svg", "target-tilt.svg",
 							"target-pan.svg", "target-force.svg", "target-hardness.svg", "target-vowel.svg", "target-pressed.svg",

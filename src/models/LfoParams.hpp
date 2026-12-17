@@ -4,6 +4,18 @@
 
 namespace instrument
 {
+	// Stored choice indices. Append new waveforms after existing ones.
+	enum LfoWave
+	{
+		WaveSine = 0,
+		WaveTriangle,
+		WaveSaw,
+		WaveSquare,
+		WaveChaos,
+		WaveSmoothHold,
+		LFO_WAVE_COUNT
+	};
+
 	constexpr int LFO_SYNC_DIVISION_COUNT = 9;
 
 	constexpr double lfoSyncQuarterNotes(int division)

@@ -24,7 +24,7 @@ namespace instrument
 			"Off", "String", "Bar", "Membrane", "Bell / Disc", "Plate", "Open Tube", "Closed Tube", "Cone", "Vocal Tract"};
 		const std::vector<std::string> EXCITER_NAMES = {"Strike", "Pluck", "Bow", "Blow", "Reed", "Voice", "Shake", "Lips"};
 		const char *const ROOM_SURFACE_NAMES[ROOM_SURFACE_COUNT] = {"Walls", "Floor", "Ceiling"};
-		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos"};
+		const std::vector<std::string> LFO_WAVE_NAMES = {"Sine", "Triangle", "Saw", "Square", "Chaos", "Smooth S&H"};
 
 		// The knob each LFO target moves; a target is named as its knob.
 		constexpr const char *LFO_TARGET_SUFFIXES[LFO_TARGET_COUNT] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
