@@ -5,7 +5,11 @@
 #include <cmath>
 #include <cstdio>
 #include <future>
+#include <iterator>
+#include <limits>
+#include <memory>
 #include <string>
+#include "core/ModularVoice.h"
 #include "core/ModuleControls.h"
 #include "core/ParameterRegistry.h"
 #include "models/ExciterType.hpp"
@@ -14,6 +18,7 @@
 #include "support/OctaveProfile.h"
 #include "support/OfflineRenderer.h"
 #include "support/RoomFinishOverrides.h"
+#include "support/TestConstants.hpp"
 
 namespace grmtest
 {
@@ -70,6 +75,64 @@ namespace grmtest
 			s.parameterOverrides.push_back({"m1_" + knob, value});
 			s.events = {ScenarioEvent::noteOn(0.0, NOTE, 1.0f), ScenarioEvent::noteOff(RELEASE_AT, NOTE)};
 			return OfflineRenderer().render(s);
+		}
+
+		// An explicit step hardness gives an independent reference for the keyboard curve.
+		std::vector<double> playNote(const Model &model, double velocity, double hardness = SEQ_ARTICULATION_INHERIT)
+		{
+			// Start at the armed voice's pitch so a pitch transition cannot affect the comparison.
+			auto voice = std::make_unique<ModularVoice>();
+			if (hardness == SEQ_ARTICULATION_INHERIT)
+				voice->start(model, A4_MIDI_NOTE, velocity, DEFAULT_SAMPLE_RATE);
+			else
+			{
+				voice->arm(model, DEFAULT_SAMPLE_RATE);
+				voice->triggerModule(0, A4_MIDI_NOTE, velocity, model, DEFAULT_SAMPLE_RATE, SEQ_ARTICULATION_INHERIT, hardness);
+			}
+			std::vector<double> samples(static_cast<std::size_t>(DEFAULT_SAMPLE_RATE * RELEASE_AT));
+			for (auto &sample : samples)
+			{
+				voice->tick(model);
+				sample = voice->getModuleOutput(0);
+			}
+			return samples;
+		}
+
+		bool keyboardVelocity(const Played &p)
+		{
+			auto model = std::make_unique<Model>();
+			auto &body = model->modules[0];
+			body.geom = p.geom;
+			body.exciter = p.exciter;
+			body.outMix = 1.0;
+			body.hardness = TRAVELS[std::size(TRAVELS) - 1]; // Cross the jet's overblow threshold.
+
+			constexpr float soft = 64.0f / 127.0f;
+			const double amount = std::pow(soft, MIDI_VELOCITY_HARDNESS_CURVE);
+			const auto keyboard = playNote(*model, soft);
+			const auto reference = playNote(*model, soft, amount);
+			const auto harder = playNote(*model, soft, 1.0);
+			const auto stronger = playNote(*model, 1.0, amount);
+			const auto full = playNote(*model, 1.0);
+			const auto difference = [](const auto &a, const auto &b) {
+				double energy = 0.0, error = 0.0;
+				for (std::size_t i = 0; i < a.size(); ++i)
+				{
+					energy += a[i] * a[i];
+					const double delta = a[i] - b[i];
+					error += delta * delta;
+				}
+				return energy > 0.0 ? std::sqrt(error / energy) : std::numeric_limits<double>::quiet_NaN();
+			};
+			const double midError = difference(keyboard, reference);
+			const double fullError = difference(full, playNote(*model, 1.0, 1.0));
+			const double hardness = difference(keyboard, harder);
+			const double force = difference(keyboard, stronger);
+			const bool ok = midError < GOLDEN_TOLERANCE && fullError < GOLDEN_TOLERANCE
+				&& std::isfinite(hardness) && hardness > GOLDEN_TOLERANCE && std::isfinite(force) && force > GOLDEN_TOLERANCE;
+			std::printf("    [%s] %s velocity relative RMS errors (64, 127): %.3g, %.3g; force delta %.3g, hardness delta %.3g\n",
+						ok ? "ok" : "FAIL", p.name, midError, fullError, force, hardness);
+			return ok;
 		}
 
 		double effect(const Played &p, const std::string &knob)
@@ -140,6 +203,8 @@ namespace grmtest
 		}
 		std::printf("    [%s] %d greyed knobs, the loudest changes %.1f dB; %zu named knobs, the softest changes %.1f dB (heard from %.0f dB)\n",
 					ok ? "ok" : "FAIL", greyed, loudestGreyed, checks.size() - greyed, softestHeard, JUST_AUDIBLE_DB);
+		for (const auto &p : PLAYED)
+			ok = keyboardVelocity(p) && ok;
 		return ok;
 	}
 }
