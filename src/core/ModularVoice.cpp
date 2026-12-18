@@ -94,13 +94,16 @@ namespace instrument
 		const double stepHardness = moduleHardnessAmount[i] >= 0.0
 			? hardnessMaximum * std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
 			: velocityHardness;
-		c.hardness = stepHardness;
+		c.hardness = moduleHardnessAmount[i] >= 0.0 && bodies[i].hammerSpec().mass > 0.0 ? hardnessMaximum : stepHardness;
 		if (p.exciter == ExciterLips)
 		{
 			c.lips = p.lips;
 			c.lipFrequency = p.geom == GEOM_VOCAL_TRACT ? c.frequency * (p.lips.toot ? 2.0 : 1.0)
 				: bodies[i].lipResonance(p.lips.toot, c.frequency);
 		}
+		c.hammer = bodies[i].hammerSpec();
+		c.pianoAmount = c.hammer.mass > 0.0 ? p.shape : 0.0;
+		c.strings = bodies[i].getCourseSize();
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
 		c.coupling = bodies[i].getLowestDriveCoupling();
@@ -316,6 +319,8 @@ namespace instrument
 		BodyModuleParams params = m.modules[i];
 		if (moduleStrikeZone[i] >= 0.0)
 			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
+		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
+			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
 		return params;
 	}
 
@@ -482,7 +487,7 @@ namespace instrument
 				v[i] = 0.0;
 				continue;
 			}
-			const double excitationForce = exciters[i].next(exciters[i].needsDrivePoint() ? bodies[i].drivePoint(dt) : DrivePoint{});
+			const double excitationForce = exciters[i].next(exciters[i].needsDrivePoint() ? bodies[i].drivePoint(dt, exciters[i].usesHammer() ? coupling[i] : 0.0) : DrivePoint{});
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 			// the snare unit under the body, driven by the air the body has just pushed
 			if (snareBeds[i].isActive())

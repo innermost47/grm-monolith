@@ -45,6 +45,18 @@ namespace instrument
 			const double loss = amount * params.loss / DEFAULT_BODY_LOSS;
 			const auto &course = key - index < 0.5 ? lo.response : hi.response;
 			q.piano.strings = course.strings;
+			q.piano.hammer = course.hammer;
+			// The center setting uses this key's measured felt. The extremes
+			// borrow the softest and hardest fits while retaining the key's mass.
+			const double bias = (params.hardness - DEFAULT_HARDNESS) / DEFAULT_HARDNESS;
+			const auto &other = map.pianoKeys[bias < 0.0 ? 0 : piano::KEY_COUNT - 1].response.hammer;
+			auto &felt = q.piano.hammer;
+			auto morph = [t = std::abs(bias)](double x, double y) { return x + t * (y - x); };
+			felt.stiffness = std::exp(morph(std::log(felt.stiffness), std::log(other.stiffness)));
+			felt.memory = morph(felt.memory, other.memory);
+			felt.exponent = morph(felt.exponent, other.exponent);
+			felt.relaxation = morph(felt.relaxation, other.relaxation);
+			felt.widthFraction *= amount;
 			q.piano.halfSpan = std::pow(course.halfSpan, amount);
 			q.piano.sharedDecay = loss * blend(lo.response.sharedDecay, hi.response.sharedDecay);
 			q.piano.decay = loss * blend(lo.response.decay, hi.response.decay);

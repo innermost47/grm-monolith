@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/topologies/StringTopology.h"
+#include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
 
@@ -48,6 +49,8 @@ namespace instrument
 		f0 *= p.piano.stretch;
 
 		const bool piano = p.piano.decay > 0.0;
+		// Uniform felt patch clipped symmetrically at a support.
+		const double halfWidth = std::min({0.5 * p.piano.hammer.widthFraction, p.pos, 1.0 - p.pos});
 		const int limit = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
 		for (int n = 1; n <= limit; ++n)
 		{
@@ -57,7 +60,9 @@ namespace instrument
 			// Fade the extra modes in with the profile. Both ports share the weight.
 			const double scale = n > MODES_PER_MODULE ? SQRT2 * std::sqrt(p.shape) : SQRT2;
 			const double decay = p.piano.decay + p.piano.quadraticDecay * n * n;
-			modes.push({f, scale * std::sin(n * PI * p.pos), scale * std::sin(n * PI * p.pickup), decay});
+			const double angle = n * PI * halfWidth;
+			const double patch = angle > 0.0 ? std::sin(angle) / angle : 1.0;
+			modes.push({f, scale * std::sin(n * PI * p.pos) * patch, scale * std::sin(n * PI * p.pickup), decay});
 		}
 		return mass;
 	}

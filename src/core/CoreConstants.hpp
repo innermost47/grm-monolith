@@ -125,6 +125,8 @@ namespace instrument
 	constexpr float DEFAULT_BODY_SIZE = 0.65f;
 	constexpr float DEFAULT_BODY_THICKNESS = 0.001f;
 	constexpr float DEFAULT_BODY_TENSION = 80.0f;
+	constexpr float DEFAULT_STRIKE_FORCE = 3.0f;
+	constexpr float DEFAULT_HARDNESS = 0.5f;
 	constexpr float DEFAULT_STRIKE_POSITION = 0.15f;
 	constexpr float DEFAULT_BODY_LOSS = 5e-4f;
 

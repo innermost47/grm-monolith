@@ -46,7 +46,8 @@ namespace instrument
 		double volumeDisplacement() const;
 
 		// The excitation point for the coming sample, felt by self-sustained exciters.
-		DrivePoint drivePoint(double dt) const;
+		DrivePoint drivePoint(double dt, double couplingForce = 0.0) const;
+		const HammerSpec &hammerSpec() const { return hammer; }
 
 		// Contact points along the listening line, set up with the modes from the next setup on (snare wires).
 		void enableContactPoints(bool enabled) { contactPointsEnabled = enabled; }
@@ -92,6 +93,7 @@ namespace instrument
 		double tickCourse(double *now, double *previous, double force, double coupling, double dt, bool smooth);
 		bool steadyPickup = true;
 		bool piano = false;
+		HammerSpec hammer{};
 		double horizontal[BANK_MODE_CAPACITY] = {}, previousHorizontal[BANK_MODE_CAPACITY] = {};
 		double tickPlane(double *now, double *previous, double force, double dt) const;
 		double a1[BANK_MODE_CAPACITY], a2[BANK_MODE_CAPACITY], b[BANK_MODE_CAPACITY];

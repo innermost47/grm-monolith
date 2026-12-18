@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/LipGesture.hpp"
+#include "models/HammerSpec.hpp"
 
 namespace instrument
 {
@@ -17,6 +18,9 @@ namespace instrument
 		double damping = 1.0;	   // 1/s, decay rate of the body's lowest mode
 		double coupling = 1.0;	   // squared shape of the lowest mode at the excitation point
 		LipGesture lips;
+		HammerSpec hammer{};
+		double pianoAmount = 0.0;
+		int strings = 1;
 		double lipFrequency = 0.0;
 
 		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives

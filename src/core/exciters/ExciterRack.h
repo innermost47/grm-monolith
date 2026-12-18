@@ -23,7 +23,8 @@ namespace instrument
 		void update(const ExcitationContext &context);
 		void stop();
 		double next(const DrivePoint &point);
-		bool needsDrivePoint() const { return current != nullptr && current != &strike; }
+		bool usesHammer() const { return current == &strike && strike.usesHammer(); }
+		bool needsDrivePoint() const { return current != nullptr && (current != &strike || usesHammer()); }
 		bool isActive() const;
 
 	private:

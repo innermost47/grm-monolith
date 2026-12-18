@@ -14,6 +14,7 @@ namespace instrument
 	{
 		count = 0;
 		piano = false;
+		hammer = {};
 		courseSize = 1;
 		terminationWeight = 0.0;
 		terminationCount = 0;
@@ -132,6 +133,7 @@ namespace instrument
 			count = PianoUnison::remap(count, courseSize, p.piano.strings, omega, at_p_cur, q, q1,
 									   horizontal, previousHorizontal);
 		courseSize = p.piano.strings;
+		hammer = p.piano.hammer;
 		const int previousCount = count;
 		const double previousGain = outputGain;
 		double previousOmega[BANK_MODE_CAPACITY];
@@ -327,13 +329,23 @@ namespace instrument
 	}
 
 	// q_next = a1 q - a2 q1 + b at_e F: the free part gives the free velocity, b at_e^2 / dt the admittance.
-	DrivePoint ResonatorBank::drivePoint(double dt) const
+	DrivePoint ResonatorBank::drivePoint(double dt, double couplingForce) const
 	{
 		DrivePoint point;
-		for (int k = 0; k < count; ++k)
+		for (int k = 0; k < count; k += courseSize)
 		{
-			point.freeVelocity += at_e[k] * (freeDisplacement(k) - q[k]);
-			point.admittance += at_e[k] * at_e[k] * b[k];
+			double free = 0.0, sum = 0.0, compliance = 0.0;
+			for (int j = k; j < k + courseSize; ++j)
+			{
+				const double next = freeDisplacement(j) + b[j] * at_p_cur[j] * couplingForce;
+				free += next - q[j];
+				sum += next - damperRadius * damperRadius * q1[j];
+				compliance += b[j];
+				point.displacement += at_e[j] * q[j];
+			}
+			const double feedback = courseSize > 1 ? courseSize * projection[k / courseSize] : 0.0;
+			point.freeVelocity += at_e[k] * (free - feedback * sum);
+			point.admittance += at_e[k] * at_e[k] * compliance * (1.0 - feedback);
 		}
 		point.freeVelocity /= dt;
 		point.admittance /= dt;

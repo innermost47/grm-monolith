@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include "grm.hpp"
 #include "core/MaterialLibrary.h"
+#include "core/HammerSolver.h"
 #include "core/NoteMapSolver.h"
 #include "core/NoteScaling.h"
 #include "core/Tuning.h"
@@ -101,6 +102,7 @@ namespace instrument
 			const double baseMass = StringTopology::modalProperties(neutral, equalHz, baseB);
 			PianoResponse response{mu * length / baseMass, solved["B"] / baseB, solved["first"] / equalHz,
 										 solved["b1"], solved["b2"] * PI * PI / (length * length)};
+			response.hammer = HammerSolver::solve(key, length);
 			response.strings = strings;
 			response.sharedDecay = std::min(response.decay, solved["shared"]);
 			if (strings > 1)

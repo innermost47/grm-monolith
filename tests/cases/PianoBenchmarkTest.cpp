@@ -18,6 +18,8 @@
 #include "core/PianoUnison.h"
 #include "core/ResonatorBank.h"
 #include "core/SharedBridge.h"
+#include "core/HammerConstants.hpp"
+#include "core/exciters/FeltHammer.h"
 #include "core/topologies/StringTopology.h"
 #include "support/BandEnergy.h"
 #include "support/PianoReference.hpp"
@@ -56,7 +58,10 @@ namespace grmtest
 				const double loss = wire.response.decay + wire.response.quadraticDecay * n * n;
 				const double omega = 2.0 * PI * f;
 				const double wd = std::sqrt(omega * omega - loss * loss);
-				const double ports = 2.0 * std::sin(n * PI * wire.strikeFraction) * std::sin(n * PI * model.modules[0].pickup);
+				const double width = std::min(wire.response.hammer.widthFraction, 2.0 * wire.strikeFraction);
+				const double average = (std::cos(n * PI * (wire.strikeFraction - width / 2.0)) -
+										std::cos(n * PI * (wire.strikeFraction + width / 2.0))) / (n * PI * width);
+				const double ports = 2.0 * average * std::sin(n * PI * model.modules[0].pickup);
 				const double gain = bank.getOutputGain() * ports / (bank.getMass() * wd);
 				double previous = 0.0;
 				for (int i = 0; i < IMPULSE_FRAMES; ++i)
@@ -107,6 +112,64 @@ namespace grmtest
 				common = total;
 			}
 			return common < 1.0 && energy(now[1], prev[1]) > 0.0;
+		}
+
+		// Independent GRM contact at the first rigid impact. During playback
+		// the same monotone relation is inverted with a bounded scalar solve.
+		bool verifyFirstContact(const HammerSpec &spec, double rate)
+		{
+			const double dt = 1.0 / rate;
+			const double depth = (hammer::REFERENCE_SPEED - hammer::GRAVITY * dt) * dt / instrument::piano::MILLI;
+			const double compliance = dt * dt / (instrument::piano::MILLI * spec.mass);
+			const double weight = -std::expm1(-dt / spec.relaxation) * spec.relaxation / dt;
+			const double effective = spec.stiffness * (1.0 - spec.memory * (1.0 - weight));
+			grm::Network network;
+			network.add_node("depth", depth);
+			network.add_node("force", effective * std::pow(depth, spec.exponent));
+			network.add_sum("motion", {{"depth", 1.0}, {"force", compliance}}, depth, GRM_EXACT_SIGMA_DEX * depth);
+			network.add_log("felt", {{"force", 1.0}, {"depth", -spec.exponent}}, std::log10(effective), GRM_EXACT_SIGMA_DEX);
+			const auto solved = network.solve();
+			FeltHammer mallet;
+			mallet.strike(spec, 1, hammer::REFERENCE_SPEED, rate);
+			const double force = mallet.next({});
+			return solved.converged && solved.cost <= 1.0 && std::abs(force / solved["force"] - 1.0) < GOLDEN_TOLERANCE;
+		}
+
+		bool verifyHammers()
+		{
+			const auto &keys = PianoScaleSolver::reference();
+			for (double rate : MODAL_RATES)
+			{
+				for (const auto &wire : keys)
+				{
+					const auto &spec = wire.response.hammer;
+					if (!verifyFirstContact(spec, rate))
+						return false;
+					FeltHammer mallet;
+					double previousPeak = 0.0;
+					for (double speed : {hammer::REFERENCE_SPEED, hammer::MAX_SPEED})
+					{
+						mallet.strike(spec, 1, speed, rate);
+						double peak = 0.0, work = 0.0, depth = 0.0;
+						bool rebound = false;
+						for (int i = 0; i < rate && mallet.isActive(); ++i)
+						{
+							const double force = mallet.next({});
+							if (!(force >= 0.0 && std::isfinite(force)))
+								return false;
+							peak = std::max(peak, force);
+							work += force * (mallet.compressionMm() - depth);
+							depth = mallet.compressionMm();
+							rebound |= mallet.speed() < 0.0 && force == 0.0;
+						}
+						if (!rebound || mallet.isActive() || !(work > 0.0 && peak > previousPeak))
+							return false;
+						previousPeak = peak;
+					}
+				}
+			}
+			std::printf("Hammer GRM and hysteresis verified on %zu keys at %zu rates\n", keys.size(), MODAL_RATES.size());
+			return true;
 		}
 
 		bool verifyBridge(const Model &model)
@@ -516,7 +579,7 @@ namespace grmtest
 		settings.values.at("m1_shape") = 1.0f;
 		auto model = std::make_unique<instrument::Model>();
 		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->noteMaps[0].active ||
-			!verifyScale(*model) || !verifyCourses(*model) || !verifyBridge(*model))
+			!verifyScale(*model) || !verifyCourses(*model) || !verifyBridge(*model) || !verifyHammers())
 			return false;
 		for (size_t row = 0; row < NOTES.size(); ++row)
 			if (!comparePartials(*model, row))

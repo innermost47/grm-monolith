@@ -134,6 +134,7 @@ namespace grmtest
 		bool ok = true;
 
 		const Played natural[] = {{"string pluck", GEOM_STRING, ExciterPluck}, {"string bow", GEOM_STRING, ExciterBow},
+								  {"piano felt hammer", GEOM_STRING, ExciterStrike, 0.0f, {{"m1_shape", 1.0f}}},
 								  {"bar strike", GEOM_BAR, ExciterStrike}, {"membrane strike", GEOM_MEMBRANE, ExciterStrike},
 								  {"bell strike", GEOM_BELL, ExciterStrike}, {"plate strike", GEOM_PLATE, ExciterStrike},
 								  {"plate shake", GEOM_PLATE, ExciterShake}, {"open tube blow", GEOM_OPEN_TUBE, ExciterBlow},

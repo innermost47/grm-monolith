@@ -10,5 +10,6 @@ namespace instrument
 	{
 		double freeVelocity = 0.0;
 		double admittance = 0.0;
+		double displacement = 0.0; // m, before the next force sample
 	};
 }

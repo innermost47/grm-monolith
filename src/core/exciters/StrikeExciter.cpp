@@ -1,18 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/StrikeExciter.h"
+#include <cmath>
 #include "core/CoreConstants.hpp"
+#include "core/HammerConstants.hpp"
 #include "core/exciters/ContactModel.h"
 
 namespace instrument
 {
 	void StrikeExciter::noteOn(const ExcitationContext &c)
 	{
-		pulse.trigger(c.force * c.velocity * STRIKE_IMPULSE_SECONDS, ContactModel::contactTime(c.hardness, c.velocity), 1.0 / c.sampleRate);
+		stop();
+		amount = c.pianoAmount;
+		if (amount > 0.0)
+		{
+			// A power law maps the reference and maximum control positions
+			// to the two documented speeds without a dead zone at the top.
+			const double exponent = std::log(instrument::hammer::MAX_SPEED / instrument::hammer::REFERENCE_SPEED)
+								  / std::log(PARAM_FORCE_MAX / DEFAULT_STRIKE_FORCE);
+			const double speed = instrument::hammer::REFERENCE_SPEED * std::pow(c.force / DEFAULT_STRIKE_FORCE, exponent);
+			hammer.strike(c.hammer, c.strings, speed * c.velocity, c.sampleRate);
+		}
+		if (amount < 1.0)
+			pulse.trigger(c.force * c.velocity * STRIKE_IMPULSE_SECONDS, ContactModel::contactTime(c.hardness, c.velocity), 1.0 / c.sampleRate);
 	}
 
-	double StrikeExciter::next(const DrivePoint &)
+	double StrikeExciter::next(const DrivePoint &point)
 	{
-		return pulse.next();
+		if (amount == 0.0)
+			return pulse.next();
+		const double pulseForce = (1.0 - amount) * pulse.next();
+		DrivePoint contact = point;
+		contact.freeVelocity += point.admittance * pulseForce;
+		contact.admittance *= amount;
+		return pulseForce + amount * hammer.next(contact);
 	}
 }
