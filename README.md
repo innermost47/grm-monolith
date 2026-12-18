@@ -13,6 +13,13 @@ Free software under the AGPL-3.0.
 
 ## Recent releases
 
+### [0.6.0](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.0)
+
+- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
+- Pick a **String Set** (classical guitar, violin, wire harp or sitar) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
+- Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and conserves energy.
+- The safety net isolates a body with negative loss before the bridge spreads it.
+
 ### [0.5.3](https://github.com/innermost47/grm-monolith/releases/tag/v0.5.3)
 
 - Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
