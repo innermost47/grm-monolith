@@ -98,6 +98,42 @@ namespace grmtest
 			return ok;
 		}
 
+		bool invalidLossRecovery()
+		{
+			auto model = std::make_unique<Model>();
+			auto settings = ParameterRegistry::defaults();
+			settings.values.at("m1_shape") = 1.0f;
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+				return false;
+			auto &p = model->modules[HEALTHY_MODULE];
+			const auto *map = &model->noteMaps[HEALTHY_MODULE];
+			const double validLoss = p.loss;
+			const double dt = 1.0 / DEFAULT_SAMPLE_RATE;
+			ResonatorBank bank;
+			auto update = [&](double loss)
+			{
+				p.loss = loss;
+				bank.setup(p, A4_FREQUENCY, DEFAULT_SAMPLE_RATE, true, map);
+			};
+			for (double bad : {-validLoss, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
+			{
+				bank.setup(p, A4_FREQUENCY, DEFAULT_SAMPLE_RATE, false, map);
+				bank.tick(1.0, 0.0, dt);
+				if (!(bank.bridgeWeight() > 0.0 && bank.transverseEnergy(dt) > 0.0))
+					return false;
+				update(bad);
+				if (bank.bridgeWeight() != 0.0 || bank.transverseEnergy(dt) != 0.0 || bank.tick(1.0, 0.0, dt) != 0.0)
+					return false;
+				update(validLoss);
+				if (bank.tick(0.0, 0.0, dt) != 0.0 || !(bank.bridgeWeight() > 0.0))
+					return false;
+				bank.tick(1.0, 0.0, dt);
+				if (!(bank.transverseEnergy(dt) > 0.0))
+					return false;
+			}
+			return true;
+		}
+
 		// A healthy body struck as hard as the knobs allow (full force and hardness, minimum loss, snares on, velocity
 		// 1) is far louder than any other note, yet it must ring on: the net only catches divergence.
 		bool loudStrikeRingsOn()
@@ -163,6 +199,7 @@ namespace grmtest
 		ok &= brokenModule("exciter force not a number", [](BodyModuleParams &p)
 						   { p.force = std::numeric_limits<double>::quiet_NaN(); });
 		ok &= poisonedRoom();
+		ok &= invalidLossRecovery();
 		ok &= loudStrikeRingsOn();
 		return ok;
 	}

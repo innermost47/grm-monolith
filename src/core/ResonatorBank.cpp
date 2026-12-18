@@ -105,6 +105,14 @@ namespace instrument
 
 	void ResonatorBank::setup(const BodyModuleParams &knobs, double noteF0, double sr, bool keepState, const NoteMap *noteMap)
 	{
+		// Reject corrupt input before the passive bridge loss partition can
+		// turn a negative or NaN decay into a valid-looking lossless mode.
+		if (!std::isfinite(knobs.loss) || knobs.loss < 0.0)
+		{
+			reset();
+			residualInput = residualOutput = 0.0;
+			return;
+		}
 		if (!keepState)
 			reset();
 
