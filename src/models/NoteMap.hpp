@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
+#include "models/PianoString.hpp"
 
 namespace instrument
 {
@@ -11,6 +12,7 @@ namespace instrument
 	struct NoteMap
 	{
 		BodyScale notes[NOTE_MAP_SIZE];
+		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		double referenceF0 = 0.0; // Fundamental of the unmodulated body used by the solver.
 		bool active = false;
 	};

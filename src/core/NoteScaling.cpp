@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/Tuning.h"
+#include "core/PianoConstants.hpp"
 
 namespace instrument
 {
@@ -23,6 +24,33 @@ namespace instrument
 		q.size *= std::exp(a.logSize + t * (b.logSize - a.logSize));
 		q.thickness *= std::exp(a.logThickness + t * (b.logThickness - a.logThickness));
 		q.tension *= std::exp(a.logTension + t * (b.logTension - a.logTension));
+		if (map.pianoKeys && params.shape > 0.0)
+		{
+			// All expensive solves are complete. Interpolate the response at fractional pitches,
+			// retaining the closest end correction outside the measured keyboard.
+			const double key = std::clamp(position + NOTE_MAP_LOWEST_NOTE - piano::FIRST_NOTE, 0.0, piano::KEY_COUNT - 1.0);
+			const int index = std::min(static_cast<int>(key), piano::KEY_COUNT - 2);
+			const auto &lo = map.pianoKeys[index];
+			const auto &hi = map.pianoKeys[index + 1];
+			const double amount = std::clamp(params.shape, 0.0, 1.0);
+			auto blend = [fraction = key - index](double x, double y) { return x + fraction * (y - x); };
+			auto ratio = [&](double PianoResponse::*field)
+			{
+				return std::exp(amount * blend(std::log(lo.response.*field), std::log(hi.response.*field)));
+			};
+			q.piano.massRatio = ratio(&PianoResponse::massRatio);
+			q.piano.dispersionRatio = ratio(&PianoResponse::dispersionRatio);
+			q.piano.gainRatio = ratio(&PianoResponse::gainRatio);
+			q.piano.stretch = ratio(&PianoResponse::stretch);
+			const double loss = amount * params.loss / DEFAULT_BODY_LOSS;
+			q.piano.decay = loss * blend(lo.response.decay, hi.response.decay);
+			q.piano.quadraticDecay = loss * blend(lo.response.quadraticDecay, hi.response.quadraticDecay);
+			const double offset = blend(lo.strikeFraction, hi.strikeFraction) - DEFAULT_STRIKE_POSITION;
+			const double travel = params.pos < DEFAULT_STRIKE_POSITION
+				? (params.pos - PARAM_POSITION_MIN) / (DEFAULT_STRIKE_POSITION - PARAM_POSITION_MIN)
+				: (PARAM_POSITION_MAX - params.pos) / (PARAM_POSITION_MAX - DEFAULT_STRIKE_POSITION);
+			q.pos += amount * travel * offset;
+		}
 		return q;
 	}
 }

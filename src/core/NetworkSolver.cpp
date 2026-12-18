@@ -13,6 +13,7 @@
 #include "core/EarlyReflectionDesign.h"
 #include "core/MaterialLibrary.h"
 #include "core/NoteMapSolver.h"
+#include "core/PianoScaleSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
 #include "core/RoomKeyDesign.h"
@@ -218,13 +219,24 @@ namespace instrument
 	// Every keytracked body gets, from its own network, the body it is on every note (NoteMapSolver).
 	void NetworkSolver::solveNoteMaps(Model &outModel)
 	{
+		bool hasKeyboard = false;
+		bool stringsOnly = true;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const auto &m = outModel.modules[i];
 			const Topology *topology = TopologyRegistry::forGeometry(m.geom);
 			if (topology != nullptr && m.keytrack && topology->followsNote())
 				NoteMapSolver::solve(*topology, m, outModel.noteMaps[i]);
+			// Zero selects the legacy string even if an old preset modulates its unused shape knob.
+			if (m.geom == GEOM_STRING && m.exciter == ExciterStrike && m.shape > 0.0 && outModel.noteMaps[i].active)
+				outModel.noteMaps[i].pianoKeys = PianoScaleSolver::reference().data();
+			if (m.geom != GEOM_OFF)
+			{
+				hasKeyboard |= m.keyboardEnabled;
+				stringsOnly &= m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active;
+			}
 		}
+		outModel.persistentStrings = hasKeyboard && stringsOnly;
 	}
 
 	void NetworkSolver::readCoupling(const Settings &s, Model &outModel)

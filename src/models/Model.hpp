@@ -15,6 +15,7 @@ namespace instrument
 	{
 		BodyModuleParams modules[NUM_MODULES];
 		NoteMap noteMaps[NUM_MODULES]; // the body each module plays on every note (keytracked modules only)
+		bool persistentStrings = false; // every active module has a solved struck string per key
 		CouplingMatrix coupling;
 		RoomConfig room;
 		RoomKeyMap roomKeys;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <limits>
 #include "core/CoreConstants.hpp"
 #include "models/RawMode.hpp"
 
@@ -11,6 +12,7 @@ namespace instrument
 	{
 		RawMode items[MAX_RAW_MODES];
 		int count = 0;
+		double upperHz = std::numeric_limits<double>::infinity();
 
 		void push(const RawMode &mode)
 		{

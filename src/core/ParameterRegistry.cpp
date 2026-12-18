@@ -90,15 +90,15 @@ namespace instrument
 			p.push_back(ParamDef::Choice(prefix + "material", "Material", MaterialLibrary::names(), d.material));
 			p.push_back(ParamDef::Bool(prefix + "keytrack", "Keytrack", true));
 			p.push_back(ParamDef::Float(prefix + "pitch", "Tune", toFloat(PARAM_PITCH_MIN), toFloat(PARAM_PITCH_MAX), 0.0f, "st"));
-			p.push_back(ParamDef::LogFloat(prefix + "size", "Size", toFloat(PARAM_SIZE_MIN), toFloat(PARAM_SIZE_MAX), 0.65f, "m"));
-			p.push_back(ParamDef::LogFloat(prefix + "thickness", "Thickness", toFloat(PARAM_THICKNESS_MIN), toFloat(PARAM_THICKNESS_MAX), 0.001f, "m"));
-			p.push_back(ParamDef::LogFloat(prefix + "tension", "Tension", toFloat(PARAM_TENSION_MIN), toFloat(PARAM_TENSION_MAX), 80.0f, "N"));
+			p.push_back(ParamDef::LogFloat(prefix + "size", "Size", toFloat(PARAM_SIZE_MIN), toFloat(PARAM_SIZE_MAX), DEFAULT_BODY_SIZE, "m"));
+			p.push_back(ParamDef::LogFloat(prefix + "thickness", "Thickness", toFloat(PARAM_THICKNESS_MIN), toFloat(PARAM_THICKNESS_MAX), DEFAULT_BODY_THICKNESS, "m"));
+			p.push_back(ParamDef::LogFloat(prefix + "tension", "Tension", toFloat(PARAM_TENSION_MIN), toFloat(PARAM_TENSION_MAX), DEFAULT_BODY_TENSION, "N"));
 			p.push_back(ParamDef::Float(prefix + "shape", "Shape", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.0f, ""));
 
 			// Resonance
-			p.push_back(ParamDef::Float(prefix + "pos", "Strike Point", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), 0.15f, ""));
+			p.push_back(ParamDef::Float(prefix + "pos", "Strike Point", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), DEFAULT_STRIKE_POSITION, ""));
 			p.push_back(ParamDef::Float(prefix + "pickup", "Listen Point", toFloat(PARAM_POSITION_MIN), toFloat(PARAM_POSITION_MAX), 0.80f, ""));
-			p.push_back(ParamDef::LogFloat(prefix + "loss", "Loss (1/Q)", toFloat(PARAM_LOSS_MIN), toFloat(PARAM_LOSS_MAX), 5e-4f, ""));
+			p.push_back(ParamDef::LogFloat(prefix + "loss", "Loss (1/Q)", toFloat(PARAM_LOSS_MIN), toFloat(PARAM_LOSS_MAX), DEFAULT_BODY_LOSS, ""));
 			p.push_back(ParamDef::Float(prefix + "tilt", "Brightness", toFloat(PARAM_TILT_MIN), toFloat(PARAM_TILT_MAX), 0.0f, ""));
 			p.push_back(ParamDef::Float(prefix + "detune", "Beating", 0.0f, toFloat(PARAM_DETUNE_MAX_CENTS), 0.0f, "ct"));
 

@@ -13,6 +13,8 @@ namespace instrument
 		double impedance(const BodyModuleParams &params) const override;
 		double computeModes(const BodyModuleParams &params, double f0, ModeBuffer &modes) const override;
 		ScalingLaw scaling() const override;
+		static double bendingForce(double young, double diameter, double length);
+		static double modalProperties(const BodyModuleParams &params, double f0, double &dispersion);
 
 	private:
 		static double linearDensity(const BodyModuleParams &params);

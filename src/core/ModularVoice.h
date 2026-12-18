@@ -24,6 +24,8 @@ namespace instrument
 
 		// Plays `note` on every module (each with its own exciter).
 		void start(const Model &model, int note, double velocity, double sampleRate);
+		// Reuse the same solved bodies, modal displacements and oscillator phases.
+		void restrike(const Model &model, double velocity);
 		// Sets up silent bodies, ready for triggerModule (the sequencer's voice).
 		void arm(const Model &model, double sampleRate);
 		// Fades the voice out within VOICE_STEAL_FADE_SECONDS (stolen by a new note).
@@ -107,6 +109,7 @@ namespace instrument
 
 		bool pendingAttack[NUM_MODULES] = {};
 		double panOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
+		double panLeft[NUM_MODULES] = {}, panRight[NUM_MODULES] = {};
 		bool bodyStale[NUM_MODULES] = {false, false, false, false}; // set up for an LFO, or for a note it glided away from
 
 		double modOut[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};

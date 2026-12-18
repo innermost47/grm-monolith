@@ -37,6 +37,8 @@
 #include "cases/SessionStateTest.h"
 #include "cases/StepSchedulerTest.h"
 #include "cases/NoteMapTest.h"
+#include "cases/PianoBenchmarkTest.h"
+#include "cases/PersistentStringsTest.h"
 #include "cases/ExtremeSettingsTest.h"
 #include "cases/MeterScaleTest.h"
 #include "cases/SafetyNetTest.h"
@@ -77,13 +79,16 @@ int main(int argc, char **argv)
 	const bool record = hasFlag(argc, argv, "--record");
 	// the golden references are local (not tracked by git): a fresh clone, such as the CI, has none to compare with
 	const bool skipGolden = hasFlag(argc, argv, "--skip-golden");
+	// Compare against an isolated build without touching the local reference library.
+	const char *comparison = flagValue(argc, argv, "--compare-golden");
 
 	TestRunner runner;
 	// --only Name1,Name2: run just these test cases
 	runner.select(flagValue(argc, argv, "--only"));
 	if (!skipGolden)
 		runner.add(std::make_unique<GoldenRenderTest>(
-			GoldenStore(GRM_GOLDEN_DIR), record ? GoldenRenderTest::Mode::Record : GoldenRenderTest::Mode::Compare));
+			GoldenStore(!record && *comparison ? comparison : GRM_GOLDEN_DIR),
+			record ? GoldenRenderTest::Mode::Record : GoldenRenderTest::Mode::Compare));
 
 	if (!record)
 	{
@@ -110,6 +115,9 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<MembraneBassTest>());
 		runner.add(std::make_unique<TopologyTest>());
 		runner.add(std::make_unique<NoteMapTest>());
+		runner.add(std::make_unique<PersistentStringsTest>());
+		runner.add(std::make_unique<PianoBenchmarkTest>(hasFlag(argc, argv, "--piano-full"),
+													  flagValue(argc, argv, "--piano-midi"), flagValue(argc, argv, "--piano-wav")));
 		runner.add(std::make_unique<ExtremeSettingsTest>());
 		runner.add(std::make_unique<MeterScaleTest>());
 		runner.add(std::make_unique<SafetyNetTest>());

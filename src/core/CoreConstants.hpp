@@ -17,9 +17,11 @@ namespace instrument
 	constexpr int EDIT_HISTORY_LIMIT = 128;
 	inline constexpr const char *MODULE_NAMES[NUM_MODULES] = {"Alpha", "Beta", "Gamma", "Delta"};
 	constexpr int MODES_PER_MODULE = 32;
-	constexpr int MAX_RAW_MODES = 64;
-	constexpr int MAX_VOICES = 8;	   // polyphony
-	constexpr int VOICE_POOL_SIZE = 10; // spare voices let a stolen voice fade out instead of clicking
+	// Storage bound for the full Parlour scale through 96 kHz (see PianoBenchmark).
+	constexpr int PIANO_MODE_CAPACITY = 384;
+	constexpr int MAX_RAW_MODES = PIANO_MODE_CAPACITY;
+	constexpr int MAX_VOICES = 8; // conventional voice allocation
+	constexpr int FADE_VOICES = 2; // spare slots while stolen voices fade
 
 	// ---- Sequencer -----------------------------------------------------------------
 	constexpr int SEQ_STEPS = 16;
@@ -117,10 +119,18 @@ namespace instrument
 	// Sigma (dex) of what holds exactly in a GRM network: a body's law, a knob value, a scaled dimension at the
 	// body's own pitch.
 	constexpr double GRM_EXACT_SIGMA_DEX = 1e-9;
+	// Neutral keyboard controls shared by the parameter registry and the reference scale.
+	constexpr float DEFAULT_BODY_SIZE = 0.65f;
+	constexpr float DEFAULT_BODY_THICKNESS = 0.001f;
+	constexpr float DEFAULT_BODY_TENSION = 80.0f;
+	constexpr float DEFAULT_STRIKE_POSITION = 0.15f;
+	constexpr float DEFAULT_BODY_LOSS = 5e-4f;
 
 	// ---- Note map: one solved body per semitone, wide enough for every note, pitch knob and pitch LFO ------
 	constexpr int MIDI_NOTE_MIN = 0;
 	constexpr int MIDI_NOTE_MAX = 127;
+	constexpr int MIDI_KEY_COUNT = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1;
+	constexpr int VOICE_POOL_SIZE = MIDI_KEY_COUNT + FADE_VOICES;
 	constexpr int NOTE_MAP_MARGIN_SEMITONES = 36; // the pitch knob and the pitch LFO together (checked below)
 	constexpr int NOTE_MAP_LOWEST_NOTE = MIDI_NOTE_MIN - NOTE_MAP_MARGIN_SEMITONES;
 	constexpr int NOTE_MAP_SIZE = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 2 * NOTE_MAP_MARGIN_SEMITONES + 1;
@@ -444,7 +454,7 @@ namespace instrument
 	constexpr const char *ROOM_KEY_DEPTH_ID = "coup_room_key_depth";
 	constexpr const char *ROOM_KEY_PHASE_ID = "coup_room_key_phase";
 	constexpr double ROOM_KEY_HALF_TURN = 180.0;
-	constexpr int ROOM_KEY_PERIOD = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1;
+	constexpr int ROOM_KEY_PERIOD = MIDI_KEY_COUNT;
 	constexpr double ROOM_KEY_DEPTH_DEFAULT = 0.65;
 	constexpr double ROOM_KEY_SPAN = static_cast<double>(ROOM_KEY_PERIOD) / NUM_MODULES;
 	// Blend quadratic and quartic exponents for a gently rounded plateau, half height at each zone boundary.

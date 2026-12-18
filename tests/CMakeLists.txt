@@ -48,6 +48,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SympathyTest.cpp
     cases/TopologyTest.cpp
     cases/NoteMapTest.cpp
+    cases/PianoBenchmarkTest.cpp
+    cases/PersistentStringsTest.cpp
     cases/ExtremeSettingsTest.cpp
     cases/MeterScaleTest.cpp
     cases/SafetyNetTest.cpp
@@ -90,6 +92,7 @@ target_compile_definitions(GrmMonolithTests PRIVATE
 target_link_libraries(GrmMonolithTests PRIVATE
     juce::juce_core
     juce::juce_audio_basics
+    juce::juce_audio_formats
     juce::juce_recommended_config_flags
     cppgrm
 )

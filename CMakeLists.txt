@@ -96,6 +96,7 @@ juce_add_binary_data(GrmMonolithBinaryData
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
 set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyboardVoices.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareBed.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareWires.cpp
@@ -108,6 +109,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NetworkSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteMapSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PianoScaleSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteScaling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Tuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OutputStage.cpp

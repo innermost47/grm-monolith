@@ -21,8 +21,7 @@ namespace instrument
 
 	void Engine::reset()
 	{
-		for (auto &voice : voices)
-			voice.reset();
+		voices.reset();
 		sequencerVoice.reset();
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
@@ -58,11 +57,7 @@ namespace instrument
 		room.applyConfig(m.room);
 		room.keyRenderer().configure(m.roomKeys);
 
-		for (auto &v : voices)
-		{
-			if (v.isActive())
-				v.updateLiveParams(m, sampleRate);
-		}
+		voices.update(m, sampleRate);
 		if (sequencerVoice.isActive())
 			sequencerVoice.updateLiveParams(m, sampleRate);
 		return true;
@@ -94,42 +89,11 @@ namespace instrument
 			sequencerVoice.releaseModule(moduleIdx);
 	}
 
-	// Polyphony is MAX_VOICES; the pool holds a few more so a stolen voice can fade out instead of clicking.
 	void Engine::noteOn(int note, float velocity)
 	{
-		int sounding = 0;
-		int oldestReleased = -1;
-		int oldestHeld = -1;
-		int oldestFading = -1;
-		int freeVoice = -1;
-		for (int i = 0; i < VOICE_POOL_SIZE; ++i)
-		{
-			const auto &v = voices[i];
-			if (!v.isActive())
-			{
-				if (freeVoice < 0)
-					freeVoice = i;
-				continue;
-			}
-			if (v.isFading())
-			{
-				if (oldestFading < 0 || v.getAge() > voices[oldestFading].getAge())
-					oldestFading = i;
-				continue;
-			}
-			++sounding;
-			int &candidate = v.isKeyDown() ? oldestHeld : oldestReleased;
-			if (candidate < 0 || v.getAge() > voices[candidate].getAge())
-				candidate = i;
-		}
-
-		const int oldest = oldestReleased >= 0 ? oldestReleased : oldestHeld;
-		if (sounding >= MAX_VOICES && oldest >= 0)
-			voices[oldest].fadeOut(sampleRate);
+		const int freeVoice = voices.attack(model, note, velocity, sampleRate);
 		if (freeVoice < 0)
-			freeVoice = oldestFading >= 0 ? oldestFading : (oldest >= 0 ? oldest : 0);
-
-		voices[freeVoice].start(model, note, static_cast<double>(velocity), sampleRate);
+			return;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			room.keyRenderer().attack(freeVoice, m);
 		voiceCompressors[freeVoice].reset();
@@ -137,8 +101,9 @@ namespace instrument
 
 	void Engine::noteOff(int note)
 	{
-		for (auto &v : voices)
+		for (int index : voices)
 		{
+			auto &v = voices[index];
 			if (v.isActive() && !v.isFading() && v.getNote() == note && v.isKeyDown())
 			{
 				if (sustainPedalDown)
@@ -152,9 +117,12 @@ namespace instrument
 	void Engine::setSustainPedal(bool down)
 	{
 		if (sustainPedalDown && !down)
-			for (auto &v : voices)
+			for (int index : voices)
+			{
+				auto &v = voices[index];
 				if (v.isActive() && !v.isFading() && v.isSustainedByPedal())
 					v.release();
+			}
 		sustainPedalDown = down;
 	}
 
@@ -178,6 +146,7 @@ namespace instrument
 
 	void Engine::endBlock()
 	{
+		voices.collect();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			modulePeaksL[m].store(blockModulePeakL[m]);
@@ -276,7 +245,7 @@ namespace instrument
 			ModuleSignals modules;
 			const double keyMix = room.keyRenderer().beginSample();
 			const double keyGain = headroomGain * keyMix;
-			for (int voice = 0; voice < VOICE_POOL_SIZE; ++voice)
+			for (int voice : voices)
 				mixVoice(voices[voice], voice, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			mixVoice(sequencerVoice, VOICE_POOL_SIZE, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			if (divergence)

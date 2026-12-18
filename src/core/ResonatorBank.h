@@ -27,6 +27,9 @@ namespace instrument
 		// the bank (modal truncation residual).
 		double tick(double exciterForce, double couplingForce, double dt, const double *contactForces = nullptr);
 
+		// Orthogonal transverse port of a round piano wire. Call once per sample
+		// when driving this plane. A vertical strike alone leaves it at rest.
+		double tickHorizontal(double force, double dt);
 		int getModeCount() const { return count; }
 		double lipResonance(bool overblow, double fallback) const;
 
@@ -67,23 +70,27 @@ namespace instrument
 		// split into doublets when detuned.
 		// Returns the modal mass (kg).
 		static double collectModes(const Topology &topology, const BodyModuleParams &params, double f0, ModeBuffer &sorted);
-		void computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0, const int (&kept)[MODES_PER_MODULE]);
+		void computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0, const int (&kept)[PIANO_MODE_CAPACITY]);
 		void computeResidual(double sampleRate);
-		void keepOutputContinuous(int previousCount, const double (&previousOmega)[MODES_PER_MODULE], double previousGain);
+		void keepOutputContinuous(int previousCount, const double (&previousOmega)[PIANO_MODE_CAPACITY], double previousGain);
 		double freeDisplacement(int k) const;
 
 		int count = 0;
-		double a1[MODES_PER_MODULE], a2[MODES_PER_MODULE], b[MODES_PER_MODULE];
-		double q[MODES_PER_MODULE], q1[MODES_PER_MODULE];
-		double at_e[MODES_PER_MODULE], at_p[MODES_PER_MODULE];
-		double at_p_cur[MODES_PER_MODULE];
-		double at_v[MODES_PER_MODULE] = {}; // mean of each mode over the surface
+		bool steadyPickup = true;
+		bool piano = false;
+		double horizontal[PIANO_MODE_CAPACITY] = {}, previousHorizontal[PIANO_MODE_CAPACITY] = {};
+		double tickPlane(double *now, double *previous, double force, double dt) const;
+		double a1[PIANO_MODE_CAPACITY], a2[PIANO_MODE_CAPACITY], b[PIANO_MODE_CAPACITY];
+		double q[PIANO_MODE_CAPACITY], q1[PIANO_MODE_CAPACITY];
+		double at_e[PIANO_MODE_CAPACITY], at_p[PIANO_MODE_CAPACITY];
+		double at_p_cur[PIANO_MODE_CAPACITY];
+		double at_v[PIANO_MODE_CAPACITY] = {}; // mean of each mode over the surface
 		bool contactPointsEnabled = false;
 		bool pressureDriven = false;
 		int contactCount = 0;
 		double at_c[SNARE_CONTACT_POINTS][MODES_PER_MODULE] = {}; // mode shapes at the contact points
 		ContactResidual contactResidual[SNARE_CONTACT_POINTS];
-		double omega[MODES_PER_MODULE] = {}; // rad/s of each mode
+		double omega[PIANO_MODE_CAPACITY] = {}; // rad/s of each mode
 		double residualAdmittance = 0.0;	  // m/(N.s): modes above the bank, at the drive point
 		double contactResidualAdmittance = 0.0; // m/(N.s): the same at the contact points
 		double residualPole = 0.0;			  // one-pole high-pass at the bank's top frequency

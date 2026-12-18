@@ -88,6 +88,8 @@ namespace instrument
 			return named(HARDNESS[e], true);
 		if (suffix == "pos")
 			return named(DRIVE_POINT[e], !vocal); // the tract is driven at the glottis and heard at the lips
+		if (suffix == "shape" && geom == GEOM_STRING && e == ExciterStrike && keytrack)
+			return {"Piano", "shape", true};
 		if (suffix == "shape")
 			return named(SHAPE[std::clamp(geom, 0, GEOM_COUNT - 1)], geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE);
 		if (suffix == "thickness")

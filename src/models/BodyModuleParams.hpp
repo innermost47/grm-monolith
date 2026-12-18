@@ -7,6 +7,7 @@
 #include "models/LipGesture.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
+#include "models/PianoResponse.hpp"
 #include "models/SnareParams.hpp"
 
 namespace instrument
@@ -25,6 +26,7 @@ namespace instrument
 		double thickness = 0.001; // m: string diameter, bar/plate/membrane thickness, tube bore radius
 		double tension = 80.0;	 // N (string) or N/m (membrane)
 		double shape = 0.0;		 // 0..1, topology specific morph
+		PianoResponse piano; // populated only when reading a solved piano scale
 		double pos = 0.15;		 // excitation point, 0..1
 		double pickup = 0.8;	 // listening point, 0..1
 		double loss = 5e-4;		 // 1/Q of the fundamental

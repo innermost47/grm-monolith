@@ -53,6 +53,10 @@ namespace grmtest
 			const auto force = ModuleControls::view("force", GEOM_STRING, e.exciter, true).label;
 			const auto hardness = ModuleControls::view("hardness", GEOM_STRING, e.exciter, true).label;
 			const auto point = ModuleControls::view("pos", GEOM_STRING, e.exciter, true).label;
+			const auto profile = ModuleControls::view("shape", GEOM_STRING, e.exciter, true);
+			if (profile.heard != (e.exciter == ExciterStrike) || (profile.heard && profile.label != "Piano") ||
+				ModuleControls::view("shape", GEOM_STRING, e.exciter, false).heard)
+				return false;
 			if (force != e.force || hardness != e.hardness || point != e.point)
 			{
 				std::printf("    exciter %d: knobs named %s / %s / %s, expected %s / %s / %s\n", e.exciter, force.c_str(), hardness.c_str(),

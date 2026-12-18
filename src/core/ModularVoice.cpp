@@ -137,7 +137,8 @@ namespace instrument
 			moduleHeld[i] = false;
 			gliding[i] = false;
 			bodies[i].setExtraDamping(0.0, dt);
-			snareBeds[i].configure(snareUnit(m.modules[i]), sr);
+			if (drivesSnareUnit(m.modules[i].geom))
+				snareBeds[i].configure(snareUnit(m.modules[i]), sr);
 			snareBeds[i].reset();
 		}
 	}
@@ -149,6 +150,13 @@ namespace instrument
 			f = f0;
 		arm(m, sr);
 		note = n;
+		restrike(m, vel);
+	}
+
+	void ModularVoice::restrike(const Model &m, double vel)
+	{
+		age = silenceTime = 0.0;
+		pedalSustained = false;
 		keyDown = true;
 		velocity = vel;
 
@@ -156,7 +164,7 @@ namespace instrument
 		{
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
-			moduleKeyboardPosition[i] = keyboardPosition(n);
+			moduleKeyboardPosition[i] = keyboardPosition(note);
 			if (m.modules[i].keyboardEnabled)
 				beginAttack(i, m);
 		}
@@ -292,7 +300,14 @@ namespace instrument
 	{
 		setTiming(sr);
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			if (m.modules[i].geom == GEOM_OFF)
+			{
+				exciters[i].stop();
+				pendingAttack[i] = false;
+			}
 			rebuildBody(i, m);
+		}
 		controlCountdown = 0;
 	}
 
@@ -322,6 +337,8 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive() && !gliding[i])
+				continue;
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 
@@ -358,7 +375,18 @@ namespace instrument
 			}
 			else
 				exciters[i].update(context);
-			snareBeds[i].configure(snareUnit(m.modules[i]), sampleRate);
+			if (drivesSnareUnit(params.geom) || snareBeds[i].isActive())
+				snareBeds[i].configure(snareUnit(params), sampleRate);
+
+			// Pan, keyboard position and modulation change together at the control rate.
+			double pan = std::clamp(params.pan + panOffset[i], -1.0, 1.0);
+			if (moduleHasNote[i])
+			{
+				const double direction = std::clamp(params.keySpread, -1.0, 1.0) * moduleKeyboardPosition[i];
+				const double availablePan = direction < 0.0 ? pan + 1.0 : 1.0 - pan;
+				pan += direction * availablePan;
+			}
+			PanLaw::gains(pan, panLeft[i], panRight[i]);
 		}
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
@@ -449,7 +477,12 @@ namespace instrument
 		double v[NUM_MODULES];
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			const double excitationForce = exciters[i].next(bodies[i].drivePoint(dt));
+			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive())
+			{
+				v[i] = 0.0;
+				continue;
+			}
+			const double excitationForce = exciters[i].next(exciters[i].needsDrivePoint() ? bodies[i].drivePoint(dt) : DrivePoint{});
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 			// the snare unit under the body, driven by the air the body has just pushed
 			if (snareBeds[i].isActive())
@@ -469,20 +502,10 @@ namespace instrument
 		StereoOutput out{0.0, 0.0};
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			double gainL, gainR;
-			double pan = std::clamp(m.modules[i].pan + panOffset[i], -1.0, 1.0);
-			if (moduleHasNote[i])
-			{
-				const double direction = std::clamp(m.modules[i].keySpread, -1.0, 1.0) * moduleKeyboardPosition[i];
-				const double availablePan = direction < 0.0 ? pan + 1.0 : 1.0 - pan;
-				pan += direction * availablePan;
-			}
-			PanLaw::gains(pan, gainL, gainR);
-
 			double sig = v[i] * m.modules[i].outMix * fadeGain;
 			modOut[i] = sig; // The mono source that feeds room reflections stays unpanned by keyboard pitch.
-			modOutL[i] = sig * gainL;
-			modOutR[i] = sig * gainR;
+			modOutL[i] = sig * panLeft[i];
+			modOutR[i] = sig * panRight[i];
 
 			out.left += modOutL[i];
 			out.right += modOutR[i];

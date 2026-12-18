@@ -26,20 +26,40 @@ namespace instrument
 
 	// Stiff string (Fletcher, "Normal vibration frequencies of a stiff piano string", JASA 36, 1964):
 	// f_n = n f_ideal sqrt(1 + B n^2), B = pi^3 E d^4 / (64 T L^2). Normalised so that f_1 = f0 exactly.
-	double StringTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
+	double StringTopology::bendingForce(double young, double diameter, double length)
+	{
+		const double d2 = diameter * diameter;
+		return PI * PI * PI * young * d2 * d2 / (64.0 * length * length);
+	}
+
+	double StringTopology::modalProperties(const BodyModuleParams &p, double f0, double &dispersion)
 	{
 		const double mu = linearDensity(p);
 		const double c = std::sqrt(p.tension / mu);
 		const double length = c / (2.0 * f0);
-		const double d2 = p.thickness * p.thickness;
-		const double b = PI * PI * PI * p.young * d2 * d2 / (64.0 * p.tension * length * length);
+		dispersion = bendingForce(p.young, p.thickness, length) / p.tension * p.piano.dispersionRatio;
+		return mu * length * p.piano.massRatio;
+	}
 
-		for (int n = 1; n <= MODES_PER_MODULE; ++n)
+	double StringTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
+	{
+		double b;
+		const double mass = modalProperties(p, f0, b);
+		f0 *= p.piano.stretch;
+
+		const bool piano = p.piano.decay > 0.0;
+		const int limit = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
+		for (int n = 1; n <= limit; ++n)
 		{
 			const double f = n * f0 * std::sqrt((1.0 + b * n * n) / (1.0 + b));
-			modes.push({f, SQRT2 * std::sin(n * PI * p.pos), SQRT2 * std::sin(n * PI * p.pickup), 0.0});
+			if (f >= modes.upperHz)
+				break;
+			// Fade the extra modes in with the profile. Both ports share the weight.
+			const double scale = n > MODES_PER_MODULE ? SQRT2 * std::sqrt(p.shape) : SQRT2;
+			const double decay = p.piano.decay + p.piano.quadraticDecay * n * n;
+			modes.push({f, scale * std::sin(n * PI * p.pos), scale * std::sin(n * PI * p.pickup), decay});
 		}
-		return mu * length;
+		return mass;
 	}
 
 	// A piano: the length follows the scale, the tension stays, the diameter gives what the law asks.

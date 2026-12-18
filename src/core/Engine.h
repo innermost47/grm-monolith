@@ -4,7 +4,7 @@
 #include <atomic>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
-#include "core/ModularVoice.h"
+#include "core/KeyboardVoices.h"
 #include "core/OutputStage.h"
 #include "core/RoomDSP.h"
 #include "core/VoiceCompressor.h"
@@ -62,7 +62,7 @@ namespace instrument
 		TransportState blockTransport;
 		double nextLfoPpq = 0.0;
 		bool sustainPedalDown = false;
-		ModularVoice voices[VOICE_POOL_SIZE];
+		KeyboardVoices voices;
 		ModularVoice sequencerVoice;
 		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
 		RoomDSP room;

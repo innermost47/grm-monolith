@@ -22,6 +22,7 @@ namespace instrument
 		void computeForces(const ResonatorBank (&bodies)[NUM_MODULES], double (&forces)[NUM_MODULES]) const;
 
 	private:
+		bool connected = false;
 		double stiffness[NUM_MODULES][NUM_MODULES] = {};
 	};
 }

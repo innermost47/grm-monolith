@@ -12,12 +12,13 @@ namespace instrument
 	void ResonatorBank::reset()
 	{
 		count = 0;
+		piano = false;
 		contactCount = 0;
 		for (auto &r : contactResidual)
 			r = ContactResidual{};
-		for (int k = 0; k < MODES_PER_MODULE; ++k)
+		for (int k = 0; k < PIANO_MODE_CAPACITY; ++k)
 		{
-			q[k] = q1[k] = 0.0;
+			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
 			a1[k] = a2[k] = b[k] = 0.0;
 			at_e[k] = at_p[k] = at_p_cur[k] = at_v[k] = 0.0;
 		}
@@ -37,27 +38,41 @@ namespace instrument
 
 	double ResonatorBank::collectModes(const Topology &topology, const BodyModuleParams &params, double f0, ModeBuffer &sorted)
 	{
-		auto byFrequency = [](const RawMode &x, const RawMode &y)
-		{ return x.f < y.f; };
+		// Modes are usually already ordered. Keep ties stable without a temporary heap buffer.
+		auto order = [](ModeBuffer &buffer)
+		{
+			for (int i = 1; i < buffer.count; ++i)
+			{
+				const auto mode = buffer.items[i];
+				int j = i;
+				while (j > 0 && mode.f < buffer.items[j - 1].f)
+				{
+					buffer.items[j] = buffer.items[j - 1];
+					--j;
+				}
+				buffer.items[j] = mode;
+			}
+		};
 		if (params.detune <= 0.0 || !topology.hasDoublets())
 		{
 			const double mass = topology.computeModes(params, f0, sorted);
-			std::stable_sort(sorted.begin(), sorted.end(), byFrequency);
+			order(sorted);
 			return mass;
 		}
 		// Doublets are built from the lowest modes first, so the bank keeps the lowest pairs.
 		ModeBuffer raw;
+		raw.upperHz = sorted.upperHz * std::pow(2.0, 0.5 * params.detune / CENTS_PER_OCTAVE);
 		const double mass = topology.computeModes(params, f0, raw);
-		std::stable_sort(raw.begin(), raw.end(), byFrequency);
+		order(raw);
 		addDoublets(raw, params.detune, sorted);
-		std::stable_sort(sorted.begin(), sorted.end(), byFrequency);
+		order(sorted);
 		return mass;
 	}
 
 	// The shapes along the pickup line, one point per segment of the snare set: the same modes listened to
 	// elsewhere, so the same order, frequencies and kept indices.
 	void ResonatorBank::computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0,
-											 const int (&kept)[MODES_PER_MODULE])
+											 const int (&kept)[PIANO_MODE_CAPACITY])
 	{
 		BodyModuleParams atPoint = params;
 		for (int g = 0; g < SNARE_CONTACT_POINTS; ++g)
@@ -98,24 +113,29 @@ namespace instrument
 
 		const int previousCount = count;
 		const double previousGain = outputGain;
-		double previousOmega[MODES_PER_MODULE];
+		double previousOmega[PIANO_MODE_CAPACITY];
 		std::copy(std::begin(omega), std::end(omega), std::begin(previousOmega));
 
 		ModeBuffer sorted;
+		sorted.upperHz = MODE_NYQUIST_RATIO * sr;
 		mass = collectModes(*topology, p, f0, sorted);
 		surfaceArea = topology->surfaceArea(p, f0);
-		outputGain = std::clamp(mass / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
+		outputGain = std::clamp(mass * p.piano.gainRatio / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
 
 		const double dt = 1.0 / sr;
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
 		lowestFrequency = lowest;
 
+		// Contact matrices retain the original snare dimensions.
+		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
+		const int budget = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
+		steadyPickup = true;
 		int newCount = 0;
-		int kept[MODES_PER_MODULE] = {}; // index in sorted of each mode the bank keeps
+		int kept[PIANO_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
 		for (int index = 0; index < sorted.count; ++index)
 		{
 			const RawMode &r = sorted.items[index];
-			if (newCount >= MODES_PER_MODULE || r.f >= MODE_NYQUIST_RATIO * sr)
+			if (newCount >= budget || r.f >= MODE_NYQUIST_RATIO * sr)
 				break;
 			if (!(r.f > 0.0))
 				continue;
@@ -124,11 +144,15 @@ namespace instrument
 			at_e[k] = pressureDriven ? r.at_v : r.at_e;
 			at_v[k] = r.at_v;
 			at_p[k] = r.at_p;
-			if (!keepState)
+			if (!keepState || (piano && k >= previousCount))
 				at_p_cur[k] = r.at_p;
+			steadyPickup &= at_p_cur[k] == at_p[k];
 
 			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
-			const double sigma = PI * r.f * p.loss * std::pow(r.f / lowest, p.tilt) + MODE_BASE_DAMPING + r.extraDecay;
+			const double tilt = std::pow(r.f / lowest, p.tilt);
+			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
+			// The piano fit already includes support losses. Never add those losses twice.
+			const double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : generic + r.extraDecay;
 			if (k == 0)
 				lowestDamping = sigma;
 			const double w = 2.0 * PI * r.f;
@@ -139,15 +163,22 @@ namespace instrument
 			a1[k] = 2.0 * radius * std::cos(wd * dt);
 			a2[k] = radius * radius;
 			b[k] = (dt * dt) / mass;
+			// Sample the damped impulse response for F dt, including the sinc
+			// factor that the low-frequency approximation drops.
+			if (piano)
+				b[k] *= 1.0 + p.shape * (radius * std::sin(wd * dt) / (wd * dt) - 1.0);
 		}
 		for (int k = newCount; k < count; ++k)
-			q[k] = q1[k] = 0.0;
+			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
 		count = newCount;
 		if (contactPointsEnabled)
 			computeContactShapes(*topology, p, f0, kept);
 		else
 			contactCount = 0;
 		computeResidual(sr);
+		// No unresolved in-band tail for a complete piano spectrum.
+		if (piano && count < budget)
+			residualAdmittance *= 1.0 - p.shape;
 		if (!keepState)
 			residualInput = residualOutput = 0.0;
 		if (keepState)
@@ -183,7 +214,7 @@ namespace instrument
 	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
 	// the output, so the sound changes colour without a jump; the new body's own level comes with the next strike.
 	// Velocity amplitude is omega x displacement amplitude, the output is outputGain x velocity.
-	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[MODES_PER_MODULE], double previousGain)
+	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[PIANO_MODE_CAPACITY], double previousGain)
 	{
 		const int kept = std::min(previousCount, count);
 		for (int k = 0; k < kept; ++k)
@@ -193,6 +224,8 @@ namespace instrument
 				continue;
 			q[k] *= scale;
 			q1[k] *= scale;
+			horizontal[k] *= scale;
+			previousHorizontal[k] *= scale;
 		}
 	}
 
@@ -280,6 +313,30 @@ namespace instrument
 		return mass * w * w;
 	}
 
+	// Both transverse planes have identical poles for fixed isotropic supports.
+	// Keep displacement histories independent. Accumulate displacement differences
+	// before converting to velocity so the inner loop has no division.
+	double ResonatorBank::tickPlane(double *now, double *previous, double force, double dt) const
+	{
+		double sum = 0.0;
+		for (int k = 0; k < count; ++k)
+		{
+			const double old = now[k];
+			double next = damperRadius * (a1[k] * old - damperRadius * a2[k] * previous[k]);
+			if (force != 0.0)
+				next += b[k] * (at_e[k] * force);
+			sum += at_p_cur[k] * (next - old);
+			previous[k] = old;
+			now[k] = next;
+		}
+		return sum / dt;
+	}
+
+	double ResonatorBank::tickHorizontal(double force, double dt)
+	{
+		return piano ? tickPlane(horizontal, previousHorizontal, force, dt) * outputGain : 0.0;
+	}
+
 	double ResonatorBank::tick(double exciterForce, double couplingForce, double dt, const double *contactForces)
 	{
 		if (count == 0)
@@ -288,18 +345,23 @@ namespace instrument
 		const int contacts = contactForces != nullptr ? contactCount : 0;
 
 		double v_p = 0.0;
-		for (int k = 0; k < count; ++k)
+		if (piano && steadyPickup && couplingForce == 0.0)
+			v_p = tickPlane(q, q1, exciterForce, dt);
+		else
 		{
-			double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
-			for (int g = 0; g < contacts; ++g)
-				drive += at_c[g][k] * contactForces[g];
-			double q_next = freeDisplacement(k) + b[k] * drive;
-			double v_k = (q_next - q[k]) / dt;
-			q1[k] = q[k];
-			q[k] = q_next;
+			for (int k = 0; k < count; ++k)
+			{
+				double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
+				for (int g = 0; g < contacts; ++g)
+					drive += at_c[g][k] * contactForces[g];
+				double q_next = freeDisplacement(k) + b[k] * drive;
+				double v_k = (q_next - q[k]) / dt;
+				q1[k] = q[k];
+				q[k] = q_next;
 
-			at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
-			v_p += at_p_cur[k] * v_k;
+				at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
+				v_p += at_p_cur[k] * v_k;
+			}
 		}
 
 		// The forces, above the bank's top mode, through the residual admittance.

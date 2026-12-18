@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+
+namespace instrument
+{
+	// Solved response relative to the neutral steel string, before performance modulation.
+	struct PianoResponse
+	{
+		double massRatio = 1.0;
+		double dispersionRatio = 1.0;
+		double stretch = 1.0;
+		double decay = 0.0;
+		double quadraticDecay = 0.0;
+		double gainRatio = 1.0;
+	};
+}
