@@ -38,6 +38,9 @@ namespace instrument
 		double couplingDisplacement() const;
 
 		// Mechanical interface at the string termination, independent of the pickup.
+		int pianoKey() const { return keyIndex; }
+		bool undamped() const;
+		void acceptMotion(int order, double x, double v, double dt);
 		double bridgeForce() const;
 		double bridgeWeight() const { return terminationWeight; }
 		void moveBridge(double distance);
@@ -116,6 +119,9 @@ namespace instrument
 		double outputGain = 1.0;
 		double lowestFrequency = 0.0;
 		double lowestDamping = 1.0;
-		double damperRadius = 1.0; // exp(-extra decay * dt)
+		int keyIndex = -1;
+		const double *pad = nullptr;
+		double amount = 0.0, extraDecay = 0.0;
+		double damperRadius[BANK_MODE_CAPACITY]{};
 	};
 }

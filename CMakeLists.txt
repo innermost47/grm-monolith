@@ -111,6 +111,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteMapSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PianoScaleSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HammerSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DamperSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FreeStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/FeltHammer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SoundboardSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SharedBridge.cpp

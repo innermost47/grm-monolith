@@ -271,8 +271,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			playStepsUntil(position - 1 - (allowLateKey ? 1 : 0));
 			renderUntil(position);
 			midiLearn.processMidiMessage(msg);
-			if (msg.isController() && msg.getControllerNumber() == 64)
-				engine.setSustainPedal(msg.getControllerValue() >= 64);
+			if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
+				engine.setPedalValue(msg.getControllerValue());
 			if (msg.isNoteOn() || msg.isNoteOff())
 				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
 			continue; // the keys play the patterns, never notes
@@ -281,8 +281,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		playStepsUntil(position);
 		renderUntil(position);
 		midiLearn.processMidiMessage(msg);
-		if (msg.isController() && msg.getControllerNumber() == 64)
-			engine.setSustainPedal(msg.getControllerValue() >= 64);
+		if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
+			engine.setPedalValue(msg.getControllerValue());
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())

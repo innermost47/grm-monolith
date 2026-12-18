@@ -10,8 +10,7 @@ namespace instrument
 	{
 		sampleRate = sr;
 		room.prepare(sr);
-		for (int i = 0; i < NUM_MODULES; ++i)
-			bridges[i].configure(model.noteMaps[i].soundboard, sr);
+		configureBridges();
 		room.keyRenderer().configure(model.roomKeys);
 		output.prepare(sr);
 		for (auto &stem : stemOutputs)
@@ -26,6 +25,8 @@ namespace instrument
 		voices.reset();
 		for (auto &bridge : bridges)
 			bridge.reset();
+		for (auto &strings : freeStrings)
+			strings.reset();
 		sequencerVoice.reset();
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
@@ -37,6 +38,7 @@ namespace instrument
 		blockTransport = {};
 		nextLfoPpq = 0.0;
 		sustainPedalDown = false;
+		pedalLift = 0.0;
 		divergence = false;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
@@ -58,8 +60,7 @@ namespace instrument
 			return false;
 
 		model = m;
-		for (int i = 0; i < NUM_MODULES; ++i)
-			bridges[i].configure(m.noteMaps[i].soundboard, sampleRate);
+		configureBridges();
 		room.applyConfig(m.room);
 		room.keyRenderer().configure(m.roomKeys);
 
@@ -92,7 +93,10 @@ namespace instrument
 	void Engine::releaseSequencerModule(int moduleIdx)
 	{
 		if (sequencerVoice.isActive())
+		{
 			sequencerVoice.releaseModule(moduleIdx);
+			sequencerVoice.applyPedal(pedalLift);
+		}
 	}
 
 	void Engine::noteOn(int note, float velocity)
@@ -116,19 +120,32 @@ namespace instrument
 					v.sustainRelease();
 				else
 					v.release();
+				v.applyPedal(pedalLift);
 			}
 		}
 	}
 
 	void Engine::setSustainPedal(bool down)
 	{
-		if (sustainPedalDown && !down)
-			for (int index : voices)
-			{
-				auto &v = voices[index];
-				if (v.isActive() && !v.isFading() && v.isSustainedByPedal())
-					v.release();
-			}
+		setPedalValue(down ? damper::FULL : 0);
+	}
+
+	void Engine::setPedalValue(int value)
+	{
+		value = std::clamp(value, 0, damper::FULL);
+		const bool down = value >= damper::SWITCH;
+		pedalLift = static_cast<double>(value) / damper::FULL;
+		for (int index : voices)
+		{
+			auto &v = voices[index];
+			if (!v.isActive() || v.isFading())
+				continue;
+			if (sustainPedalDown && !down && v.isSustainedByPedal())
+				v.release();
+			v.applyPedal(pedalLift);
+		}
+		if (sequencerVoice.isActive())
+			sequencerVoice.applyPedal(pedalLift);
 		sustainPedalDown = down;
 	}
 
@@ -220,6 +237,8 @@ namespace instrument
 	{
 		for (auto &bridge : bridges)
 			bridge.reset();
+		for (auto &strings : freeStrings)
+			strings.reset();
 		room.reset();
 		output.reset();
 		for (auto &stem : stemOutputs)
@@ -235,6 +254,15 @@ namespace instrument
 		renderRange(buses, startSample, numSamples);
 	}
 
+	void Engine::configureBridges()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
+			freeStrings[i].configure(model.noteMaps[i].pianoKeys, sampleRate, model.modules[i].shape);
+		}
+	}
+
 	void Engine::exchangeBridgeMotion()
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -242,12 +270,19 @@ namespace instrument
 			if (!model.noteMaps[i].soundboard)
 				continue;
 			auto &bridge = bridges[i];
+			auto &strings = freeStrings[i];
+			auto attach = [&](ModularVoice &voice)
+			{
+				if (!voice.onBridge(i, pedalLift))
+					return;
+				auto &bank = voice.body(i);
+				strings.occupy(bank);
+				bridge.connect(bank);
+			};
 			for (int slot : voices)
-				if (voices[slot].holdsModule(i))
-					bridge.connect(voices[slot].body(i));
-			if (sequencerVoice.holdsModule(i))
-				bridge.connect(sequencerVoice.body(i));
-			bridge.tick();
+				attach(voices[slot]);
+			attach(sequencerVoice);
+			bridge.tick(&strings, pedalLift == 1.0);
 		}
 	}
 

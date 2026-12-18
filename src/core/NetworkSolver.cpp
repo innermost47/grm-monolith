@@ -15,6 +15,7 @@
 #include "core/NoteMapSolver.h"
 #include "core/PianoScaleSolver.h"
 #include "core/SoundboardSolver.h"
+#include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
 #include "core/RoomKeyDesign.h"
@@ -233,6 +234,7 @@ namespace instrument
 			{
 				outModel.noteMaps[i].pianoKeys = PianoScaleSolver::reference().data();
 				outModel.noteMaps[i].soundboard = &SoundboardSolver::reference();
+				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
 			if (m.geom != GEOM_OFF)
 			{

@@ -41,7 +41,7 @@ namespace instrument
 			ports[count++] = &bank;
 	}
 
-	void SharedBridge::tick()
+	void SharedBridge::tick(FreeStrings *strings, bool lifted)
 	{
 		if (!model)
 		{
@@ -56,9 +56,11 @@ namespace instrument
 			velocity[k] = cosine[k] * velocity[k] - sine[k] * old;
 			speed += model->port[k] * velocity[k];
 		}
-		if (count == 0)
+		if (count == 0 && !strings)
 			return;
 		double force = 0.0, stiffness = 0.0;
+		if (strings)
+			strings->advance(lifted, force, stiffness);
 		for (int i = 0; i < count; ++i)
 		{
 			force += ports[i]->bridgeForce();
@@ -73,6 +75,8 @@ namespace instrument
 			velocity[k] += model->port[k] * impulse;
 		for (int i = 0; i < count; ++i)
 			ports[i]->moveBridge(dt * midSpeed);
+		if (strings)
+			strings->move(dt * midSpeed);
 		count = 0;
 	}
 

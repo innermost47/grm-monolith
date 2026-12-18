@@ -172,6 +172,73 @@ namespace grmtest
 			return true;
 		}
 
+		bool verifyDampers(const Model &model)
+		{
+			const auto &map = model.noteMaps[0];
+			const auto &module = model.modules[0];
+			const double rate = DEFAULT_SAMPLE_RATE;
+			const double dt = 1.0 / rate;
+			// Integrate independently over the measured C1 footprint. The
+			// uniform-pressure approximation predicts a trough across 6 and 7.
+			if (!map.damperWeights)
+				return false;
+			for (int n = 1; n <= MODES_PER_MODULE; ++n)
+			{
+				double sum = 0.0;
+				for (int i = 0; i < PAD_SAMPLES; ++i)
+				{
+					const double x = damper::START + (i + 0.5) * (damper::END - damper::START) / PAD_SAMPLES;
+					const double shape = std::sin(n * PI * x / damper::WIRE);
+					sum += 2.0 * shape * shape;
+				}
+				if (std::abs(sum / PAD_SAMPLES - map.damperWeights[n - 1]) > GOLDEN_TOLERANCE)
+					return false;
+			}
+			if (!(std::max(map.damperWeights[5], map.damperWeights[6]) < std::min(map.damperWeights[4], map.damperWeights[7])))
+				return false;
+			auto tail = [&](int note, double lift)
+			{
+				ResonatorBank bank;
+				bank.setup(module, Tuning::noteFrequency(note), rate, false, &map);
+				bank.tick(1.0, 0.0, dt);
+				bank.setExtraDamping(DAMPER_MAX_DECAY * (1.0 - lift), dt);
+				for (int i = 0; i < WINDOW_BLOCKS * RENDER_BLOCK_SIZE; ++i)
+					bank.tick(0.0, 0.0, dt);
+				return bank.transverseEnergy(dt);
+			};
+			const double partial = tail(CHECK_KEY, 0.5);
+			if (!(tail(CHECK_KEY, 0.0) < partial && partial < tail(CHECK_KEY, 1.0)) ||
+				tail(damper::LAST_DAMPED + 1, 0.0) != tail(damper::LAST_DAMPED + 1, 1.0))
+				return false;
+
+			FreeStrings sympathetic;
+			sympathetic.configure(map.pianoKeys, rate, module.shape);
+			SharedBridge bridge;
+			bridge.configure(map.soundboard, rate);
+			ResonatorBank source, receiver;
+			source.setup(module, Tuning::noteFrequency(CHECK_KEY), rate, false, &map);
+			receiver.setup(module, Tuning::noteFrequency(CHECK_KEY + OCTAVE_SEMITONES), rate, false, &map);
+			source.tick(1.0, 0.0, dt);
+			for (int i = 0; i < RENDER_BLOCK_SIZE; ++i)
+			{
+				const double before = source.transverseEnergy(dt) + bridge.energy() + sympathetic.energy();
+				sympathetic.occupy(source);
+				bridge.connect(source);
+				bridge.tick(&sympathetic, true);
+				const double after = source.transverseEnergy(dt) + bridge.energy() + sympathetic.energy();
+				if (!(after <= before * (1.0 + GOLDEN_TOLERANCE)))
+					return false;
+				source.tick(0.0, 0.0, dt);
+			}
+			const double before = sympathetic.energy();
+			sympathetic.occupy(receiver);
+			const double transferred = receiver.transverseEnergy(dt);
+			if (!(transferred > 0.0 && sympathetic.energy() + transferred <= before * (1.0 + GOLDEN_TOLERANCE)))
+				return false;
+			sympathetic.reset();
+			return sympathetic.energy() == 0.0;
+		}
+
 		bool verifyBridge(const Model &model)
 		{
 			const auto &map = model.noteMaps[0];
@@ -385,7 +452,7 @@ namespace grmtest
 			else if (event.isNoteOff())
 				engine.noteOff(event.getNoteNumber());
 			else if (event.isSustainPedalOn() || event.isSustainPedalOff())
-				engine.setSustainPedal(event.isSustainPedalOn());
+				engine.setPedalValue(event.getControllerValue());
 		}
 
 		// Isolate the first dry stereo stem. MIDI timestamps are in seconds after tempo conversion.
@@ -579,7 +646,7 @@ namespace grmtest
 		settings.values.at("m1_shape") = 1.0f;
 		auto model = std::make_unique<instrument::Model>();
 		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->noteMaps[0].active ||
-			!verifyScale(*model) || !verifyCourses(*model) || !verifyBridge(*model) || !verifyHammers())
+			!verifyScale(*model) || !verifyCourses(*model) || !verifyBridge(*model) || !verifyHammers() || !verifyDampers(*model))
 			return false;
 		for (size_t row = 0; row < NOTES.size(); ++row)
 			if (!comparePartials(*model, row))

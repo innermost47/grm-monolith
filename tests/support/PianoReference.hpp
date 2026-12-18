@@ -31,6 +31,7 @@ namespace grmtest::piano
 	constexpr int PEDAL_CC = 64;
 	constexpr std::array<double, 3> MODAL_RATES{44100.0, 48000.0, 96000.0};
 	constexpr int IMPULSE_FRAMES = 32;
+	constexpr int PAD_SAMPLES = 4096;
 	constexpr int CHECK_KEY = 60;
 	constexpr int LISTENING_BITS = 24;
 	constexpr float LISTENING_PEAK_DBFS = -1.0f; // offline playback only, after all measurements

@@ -37,6 +37,7 @@ namespace instrument
 		void noteOff(int note);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down);
+		void setPedalValue(int value);
 		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);
 
@@ -63,11 +64,14 @@ namespace instrument
 		TransportState blockTransport;
 		double nextLfoPpq = 0.0;
 		bool sustainPedalDown = false;
+		double pedalLift = 0.0;
 		KeyboardVoices voices;
 		ModularVoice sequencerVoice;
 		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
 		RoomDSP room;
 		SharedBridge bridges[NUM_MODULES];
+		FreeStrings freeStrings[NUM_MODULES];
+		void configureBridges();
 		void exchangeBridgeMotion();
 		bool roomPrepared = false;
 		OutputStage output;

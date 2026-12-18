@@ -41,6 +41,8 @@ namespace instrument
 		void releaseModule(int moduleIdx);
 		void release();
 		void sustainRelease();
+		void applyPedal(double lift);
+		bool onBridge(int module, double lift) const;
 		void updateLiveParams(const Model &model, double sampleRate);
 		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0);
 

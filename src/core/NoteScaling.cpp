@@ -44,6 +44,7 @@ namespace instrument
 			q.piano.stretch = ratio(&PianoResponse::stretch);
 			const double loss = amount * params.loss / DEFAULT_BODY_LOSS;
 			const auto &course = key - index < 0.5 ? lo.response : hi.response;
+			q.piano.key = key - index < 0.5 ? index : index + 1;
 			q.piano.strings = course.strings;
 			q.piano.hammer = course.hammer;
 			// The center setting uses this key's measured felt. The extremes

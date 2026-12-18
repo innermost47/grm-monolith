@@ -18,5 +18,6 @@ namespace instrument
 		double halfSpan = 1.0;
 		double sharedDecay = 0.0;
 		HammerSpec hammer{};
+		int key = -1;
 	};
 }

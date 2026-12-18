@@ -284,6 +284,19 @@ namespace instrument
 			exciters[i].noteOff();
 	}
 
+	void ModularVoice::applyPedal(double lift)
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (moduleHasNote[i] && bodies[i].pianoKey() >= 0 && (!moduleHeld[i] || pedalSustained))
+				bodies[i].setExtraDamping(moduleDamper[i] * (1.0 - lift), dt);
+	}
+
+	bool ModularVoice::onBridge(int module, double lift) const
+	{
+		return active && !isFading() && moduleHasNote[module] &&
+			   (moduleHeld[module] || bodies[module].undamped() || lift > 0.0);
+	}
+
 	void ModularVoice::fadeOut(double sr)
 	{
 		fadeStep = 1.0 / std::max(1.0, VOICE_STEAL_FADE_SECONDS * sr);

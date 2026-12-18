@@ -6,6 +6,7 @@
 #include <iterator>
 #include "core/NoteScaling.h"
 #include "core/PianoUnison.h"
+#include "core/DamperConstants.hpp"
 #include "core/topologies/TopologyRegistry.h"
 
 namespace instrument
@@ -14,6 +15,9 @@ namespace instrument
 	{
 		count = 0;
 		piano = false;
+		keyIndex = -1;
+		pad = nullptr;
+		extraDecay = 0.0;
 		hammer = {};
 		courseSize = 1;
 		terminationWeight = 0.0;
@@ -134,6 +138,9 @@ namespace instrument
 									   horizontal, previousHorizontal);
 		courseSize = p.piano.strings;
 		hammer = p.piano.hammer;
+		keyIndex = p.piano.key;
+		pad = keyIndex >= 0 && noteMap ? noteMap->damperWeights : nullptr;
+		amount = p.shape;
 		const int previousCount = count;
 		const double previousGain = outputGain;
 		double previousOmega[BANK_MODE_CAPACITY];
@@ -212,6 +219,7 @@ namespace instrument
 		for (int k = newCount; k < count; ++k)
 			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
 		count = newCount;
+		setExtraDamping(extraDecay, dt);
 		if (contactPointsEnabled)
 			computeContactShapes(*topology, p, f0, kept);
 		else
@@ -267,6 +275,24 @@ namespace instrument
 			q1[k] *= scale;
 			horizontal[k] *= scale;
 			previousHorizontal[k] *= scale;
+		}
+	}
+
+	bool ResonatorBank::undamped() const
+	{
+		return keyIndex >= 0 && keyIndex + instrument::piano::FIRST_NOTE > damper::LAST_DAMPED;
+	}
+
+	void ResonatorBank::acceptMotion(int order, double x, double v, double dt)
+	{
+		const double scale = dt / (2.0 * std::sqrt(mass * courseSize));
+		for (int k = order * courseSize; k < (order + 1) * courseSize && k < terminationCount; ++k)
+		{
+			const double angle = omega[k] * dt * 0.5;
+			const double position = scale * x / std::sin(angle);
+			const double speed = scale * v / std::cos(angle);
+			q[k] += position + speed;
+			q1[k] += position - speed;
 		}
 	}
 
@@ -339,7 +365,7 @@ namespace instrument
 			{
 				const double next = freeDisplacement(j) + b[j] * at_p_cur[j] * couplingForce;
 				free += next - q[j];
-				sum += next - damperRadius * damperRadius * q1[j];
+				sum += next - damperRadius[j] * damperRadius[j] * q1[j];
 				compliance += b[j];
 				point.displacement += at_e[j] * q[j];
 			}
@@ -404,7 +430,7 @@ namespace instrument
 		for (int k = 0; k < count; ++k)
 		{
 			const double old = now[k];
-			double next = damperRadius * (a1[k] * old - damperRadius * a2[k] * previous[k]);
+			double next = damperRadius[k] * (a1[k] * old - damperRadius[k] * a2[k] * previous[k]);
 			if (force != 0.0)
 				next += b[k] * (at_e[k] * force);
 			sum += at_p_cur[k] * (next - old);
@@ -422,7 +448,7 @@ namespace instrument
 		{
 			const double drive = at_e[k] * force + at_p_cur[k] * coupling;
 			const double delta = PianoUnison::step<Size>(now + k, previous + k, a1 + k, a2 + k,
-														b + k, drive, damperRadius, projection[k / Size]);
+														b + k, drive, damperRadius[k], projection[k / Size]);
 			if (smooth && !steadyPickup)
 				for (int j = k; j < k + Size; ++j)
 					at_p_cur[j] += PICKUP_SMOOTHING * (at_p[j] - at_p_cur[j]);
@@ -492,11 +518,22 @@ namespace instrument
 	// Next displacement of mode k without new force: a damped radius r becomes r * damperRadius.
 	double ResonatorBank::freeDisplacement(int k) const
 	{
-		return damperRadius * (a1[k] * q[k] - damperRadius * a2[k] * q1[k]);
+		return damperRadius[k] * (a1[k] * q[k] - damperRadius[k] * a2[k] * q1[k]);
 	}
 
 	void ResonatorBank::setExtraDamping(double decayPerSecond, double dt)
 	{
-		damperRadius = std::exp(-decayPerSecond * dt);
+		extraDecay = decayPerSecond;
+		if (!pad || decayPerSecond == 0.0)
+		{
+			std::fill_n(damperRadius, count, std::exp(-decayPerSecond * dt));
+			return;
+		}
+		for (int k = 0; k < count; k += courseSize)
+		{
+			const double overlap = undamped() ? 0.0 : pad[k / courseSize];
+			const double rate = decayPerSecond * (1.0 + amount * (overlap - 1.0));
+			std::fill_n(damperRadius + k, courseSize, std::exp(-rate * dt));
+		}
 	}
 }

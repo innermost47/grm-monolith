@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/FreeStrings.h"
 #include "models/Soundboard.hpp"
 
 namespace instrument
@@ -16,7 +17,7 @@ namespace instrument
 		void configure(const Soundboard *design, double sampleRate);
 		void reset();
 		void connect(ResonatorBank &bank);
-		void tick();
+		void tick(FreeStrings *strings = nullptr, bool lifted = false);
 		double energy() const;
 
 	private:
