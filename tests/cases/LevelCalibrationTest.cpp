@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/LevelCalibrationTest.h"
+#include "models/StringSet.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -134,6 +135,10 @@ namespace grmtest
 		bool ok = true;
 
 		const Played natural[] = {{"string pluck", GEOM_STRING, ExciterPluck}, {"string bow", GEOM_STRING, ExciterBow},
+								  {"guitar set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(ClassicalGuitar)}, {"m1_material", static_cast<float>(MATERIAL_NYLON)}}},
+								  {"violin set", GEOM_STRING, ExciterBow, 0.0f, {{"m1_string_set", static_cast<float>(Violin)}}},
+								  {"wire harp set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(WireHarp)}, {"m1_material", static_cast<float>(MATERIAL_BRASS)}}},
+								  {"sitar set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}}},
 								  {"piano felt hammer", GEOM_STRING, ExciterStrike, 0.0f, {{"m1_shape", 1.0f}}},
 								  {"bar strike", GEOM_BAR, ExciterStrike}, {"membrane strike", GEOM_MEMBRANE, ExciterStrike},
 								  {"bell strike", GEOM_BELL, ExciterStrike}, {"plate strike", GEOM_PLATE, ExciterStrike},

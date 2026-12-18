@@ -377,7 +377,7 @@ private:
 	{
 		if (!watcher.isModule())
 			return;
-		bodyOptions.setVisible(watcher.hasPianoOptions());
+		bodyOptions.setVisible(watcher.hasStringOptions());
 		for (auto &c : controls)
 		{
 			if (!c->paramId.startsWith(modPrefix))
@@ -453,7 +453,7 @@ private:
 	}
 
 	juce::AudioProcessorValueTreeState &apvtsRef;
-	juce::TextButton bodyOptions{"Lid"};
+	juce::TextButton bodyOptions{"Body"};
 	juce::String modPrefix;
 	juce::String moduleTitle;
 	juce::Colour headerColour;

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/StringSetSolver.h"
+#include <cmath>
+#include <stdexcept>
+#include "core/MaterialLibrary.h"
+#include "core/StringSetConstants.hpp"
+#include "core/Tuning.h"
+#include "grm.hpp"
+
+namespace instrument
+{
+	int StringSetSolver::count(StringSet set)
+	{
+		switch (set)
+		{
+		case ClassicalGuitar: return courses::GUITAR_COUNT;
+		case Violin: return courses::VIOLIN_COUNT;
+		case WireHarp: return courses::HARP_COUNT;
+		case Sitar: return courses::SITAR_COUNT;
+		default: return 0;
+		}
+	}
+
+	OpenString StringSetSolver::wire(StringSet set, int i)
+	{
+		using namespace courses;
+		if (i < 0 || i >= count(set))
+			throw std::out_of_range("Unknown string");
+		switch (set)
+		{
+		case ClassicalGuitar:
+			return {Tuning::noteFrequency(GUITAR_KEYS[i]), GUITAR_LENGTH, GUITAR_LBF[i] * POUND_FORCE};
+		case Violin:
+			return {Tuning::noteFrequency(VIOLIN_KEYS[i]), VIOLIN_LENGTH, VIOLIN_KGF[i] * KILOGRAM_FORCE};
+		case WireHarp:
+			return {HARP_HZ[i], HARP_LENGTH_MM[i] * MM, 0.0, harpGaugeMm(i) * MM, MATERIAL_BRASS};
+		case Sitar:
+			return {Tuning::noteFrequency(SITAR_KEYS[i]), SITAR_LENGTH, 0.0, SITAR_GAUGE_MM[i] * MM,
+					i == SITAR_COUNT - 1 ? MATERIAL_STEEL : MATERIAL_BELL_BRONZE};
+		default: throw std::invalid_argument("No open string layout");
+		}
+	}
+
+	int StringSetSolver::select(StringSet set, double hz, int preference)
+	{
+		const int size = count(set);
+		if (!size || !(hz > 0.0) || !std::isfinite(hz))
+			return -1;
+		if (preference > 0 && preference <= size)
+			return preference - 1;
+		// Fretted and bowed strings use the smallest available pitch interval.
+		// On the harp the closest pin in log pitch is retuned in place.
+		int chosen = 0;
+		for (int i = 1; i < size; ++i)
+		{
+			const double next = wire(set, i).hz;
+			if (set == WireHarp)
+			{
+				if (hz * hz >= wire(set, chosen).hz * next)
+					chosen = i;
+			}
+			else if (hz >= next)
+				chosen = i;
+		}
+		return chosen;
+	}
+
+	void StringSetSolver::solve(const BodyModuleParams &params, NoteMap &map)
+	{
+		// Separate the observed full-length wire from its speaking segment.
+		// A string can be specified by either open tension or measured gauge.
+		for (int k = 0; k < NOTE_MAP_SIZE; ++k)
+		{
+			const double hz = Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + k);
+			const int index = select(params.stringSet, hz, params.stringCourse);
+			const auto ref = wire(params.stringSet, index);
+			const bool stopped = params.stringSet != WireHarp && hz > ref.hz;
+			grm::Network network;
+			network.add_node("mu", PI * params.density * DEFAULT_BODY_THICKNESS * DEFAULT_BODY_THICKNESS / 4.0);
+			network.add_node("openT", ref.tension > 0.0 ? ref.tension : DEFAULT_BODY_TENSION, false, ref.tension > 0.0);
+			network.add_node("diameter", DEFAULT_BODY_THICKNESS);
+			network.add_node("length", ref.length, false, !stopped);
+			network.add_node("tension", DEFAULT_BODY_TENSION);
+			if (ref.diameter > 0.0)
+			{
+				const double rho = MaterialLibrary::get(ref.material).density;
+				network.add_log("wire mass", {{"mu", 1.0}},
+					std::log10(PI * ref.diameter * ref.diameter * rho / 4.0), GRM_EXACT_SIGMA_DEX);
+			}
+			network.add_log("open tuning", {{"openT", 1.0}, {"mu", -1.0}},
+				2.0 * std::log10(2.0 * ref.length * ref.hz), GRM_EXACT_SIGMA_DEX);
+			network.add_log("equivalent cylinder", {{"mu", 1.0}, {"diameter", -2.0}},
+				std::log10(PI * params.density / 4.0), GRM_EXACT_SIGMA_DEX);
+			if (stopped)
+				network.add_log("stop", {{"tension", 1.0}, {"openT", -1.0}}, 0.0, GRM_EXACT_SIGMA_DEX);
+			network.add_log("played tuning", {{"tension", 1.0}, {"mu", -1.0}, {"length", -2.0}},
+				2.0 * std::log10(2.0 * hz), GRM_EXACT_SIGMA_DEX);
+			const auto solved = network.solve();
+			if (!solved.converged || !(solved.cost <= 1.0))
+				throw std::domain_error("Unresolved string set");
+			map.notes[k] = {std::log(solved["length"] / DEFAULT_BODY_SIZE),
+							std::log(solved["diameter"] / DEFAULT_BODY_THICKNESS),
+							std::log(solved["tension"] / DEFAULT_BODY_TENSION)};
+		}
+		map.stringSet = params.stringSet;
+		map.active = true;
+	}
+}

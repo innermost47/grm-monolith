@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/StringSet.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
 #include "models/PianoString.hpp"
@@ -13,6 +14,7 @@ namespace instrument
 	struct NoteMap
 	{
 		BodyScale notes[NOTE_MAP_SIZE];
+		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;
 		const double *damperWeights = nullptr;

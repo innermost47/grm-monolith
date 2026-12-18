@@ -24,6 +24,15 @@ public:
 	{
 		switches.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, id, addCheckbox(text)));
 	}
+	void addParameterMenu(juce::AudioProcessorValueTreeState &state, const juce::String &id)
+	{
+		auto &menu = addRow(std::make_unique<juce::ComboBox>());
+		auto *parameter = state.getParameter(id);
+		menu.setName(parameter->getName(128));
+		menu.addItemList(parameter->getAllValueStrings(), 1);
+		menus.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, id, menu));
+	}
+	void addControl(std::unique_ptr<juce::Component> control) { addRow(std::move(control)); }
 	// A text to type, focused when the dialog shows: Return clicks the first button, Escape closes the dialog.
 	juce::TextEditor &addTextField(const juce::String &text);
 	// A button of the bottom row, from left to right: onClick runs, then the dialog closes.
@@ -58,6 +67,7 @@ private:
 	std::vector<std::unique_ptr<juce::Component>> rows;
 	std::vector<std::unique_ptr<juce::TextButton>> buttons;
 	std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> switches;
+	std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> menus;
 	juce::TextEditor *field = nullptr;
 	bool dismissed = false;
 	ui::Palette palette;

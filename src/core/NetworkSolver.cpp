@@ -15,6 +15,7 @@
 #include "core/NoteMapSolver.h"
 #include "core/PianoScaleSolver.h"
 #include "core/SoundboardSolver.h"
+#include "core/StringSetSolver.h"
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
@@ -76,6 +77,8 @@ namespace instrument
 			m.size = s[p + "size"];
 			m.thickness = s[p + "thickness"];
 			m.tension = s[p + "tension"];
+			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
+			m.stringCourse = readChoice(s, p + "string_course");
 			m.boardSolo = s[p + "board_solo"] >= 0.5f;
 			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
@@ -229,10 +232,13 @@ namespace instrument
 		{
 			const auto &m = outModel.modules[i];
 			const Topology *topology = TopologyRegistry::forGeometry(m.geom);
-			if (topology != nullptr && m.keytrack && topology->followsNote())
+			const bool piano = m.geom == GEOM_STRING && m.exciter == ExciterStrike && m.shape > 0.0;
+			if (m.geom == GEOM_STRING && m.keytrack && !piano && m.stringSet != GenericStrings)
+				StringSetSolver::solve(m, outModel.noteMaps[i]);
+			else if (topology != nullptr && m.keytrack && topology->followsNote())
 				NoteMapSolver::solve(*topology, m, outModel.noteMaps[i]);
 			// Zero selects the legacy string even if an old preset modulates its unused shape knob.
-			if (m.geom == GEOM_STRING && m.exciter == ExciterStrike && m.shape > 0.0 && outModel.noteMaps[i].active)
+			if (piano && outModel.noteMaps[i].active)
 			{
 				outModel.noteMaps[i].pianoKeys = PianoScaleSolver::reference().data();
 				auto &map = outModel.noteMaps[i];

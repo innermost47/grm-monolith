@@ -5,6 +5,7 @@
 #include "core/ModuleControls.h"
 #include "core/ParameterRegistry.h"
 #include "models/LfoParams.hpp"
+#include "widgets/StringCourseMenu.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
@@ -187,12 +188,19 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 														   ParamPanel::moduleSections(ms.prefix), rightClickCb));
 		col->panels.back()->setBodyAction([this, ms]
 		{
-			auto shown = std::make_unique<Modal>(ms.title + " / Piano lid");
-			shown->setMessage("Raise Piano above zero to hear the soundboard. Closing the lid softens the highs on the audience side. Solo isolates the board below 2.5 kHz.");
+			auto shown = std::make_unique<Modal>(ms.title + " / Strings");
 			auto &state = processor.getAPVTS();
-			shown->addParameterSwitch(state, ms.prefix + "lid_closed", "Close lid");
-			shown->addParameterSwitch(state, ms.prefix + "player_side", "Listen from the player side");
-			shown->addParameterSwitch(state, ms.prefix + "board_solo", "Solo soundboard");
+			const bool strike = state.getRawParameterValue(ms.prefix + "exciter")->load() == instrument::ExciterStrike;
+			shown->setMessage(strike ? "Strings count from the bass. Piano above zero overrides the set. Lid and soundboard controls apply only to Piano."
+				: "Strings count from the bass. Select a wire to play every note on it, or let the pitch choose. Size, diameter and tension scale the set.");
+			shown->addParameterMenu(state, ms.prefix + "string_set");
+			shown->addControl(std::make_unique<StringCourseMenu>(state, ms.prefix));
+			if (strike)
+			{
+				shown->addParameterSwitch(state, ms.prefix + "lid_closed", "Close piano lid");
+				shown->addParameterSwitch(state, ms.prefix + "player_side", "Listen from the player side");
+				shown->addParameterSwitch(state, ms.prefix + "board_solo", "Solo soundboard (below 2.5 kHz)");
+			}
 			shown->addButton("Done");
 			presentDialog(std::move(shown));
 		});

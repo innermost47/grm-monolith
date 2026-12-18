@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ParameterRegistry.h"
 #include <algorithm>
+#include <iterator>
+#include "core/StringSetConstants.hpp"
 #include <cmath>
 #include <string>
 #include <utility>
@@ -225,6 +227,15 @@ namespace instrument
 				p.push_back(ParamDef::Bool(modulePrefix(i) + "lid_closed", "Closed Lid", false));
 				p.push_back(ParamDef::Bool(modulePrefix(i) + "player_side", "Player Side", false));
 				p.push_back(ParamDef::Bool(modulePrefix(i) + "board_solo", "Soundboard Solo", false));
+			}
+			std::vector<std::string> coursesByNumber{"Automatic"};
+			for (int i = 1; i <= courses::HARP_COUNT; ++i)
+				coursesByNumber.push_back("String " + std::to_string(i));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + "string_set", "String Set",
+					{std::begin(courses::NAMES), std::end(courses::NAMES)}));
+				p.push_back(ParamDef::Menu(modulePrefix(i) + "string_course", "String Number", coursesByNumber));
 			}
 			return p;
 		}();

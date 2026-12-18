@@ -9,6 +9,7 @@
 #include "models/ModuleGeom.hpp"
 #include "models/PianoResponse.hpp"
 #include "models/SnareParams.hpp"
+#include "models/StringSet.hpp"
 
 namespace instrument
 {
@@ -19,6 +20,8 @@ namespace instrument
 		int material = MATERIAL_STEEL;
 		int exciter = ExciterStrike;
 		LipGesture lips;
+		StringSet stringSet = GenericStrings;
+		int stringCourse = 0;
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly

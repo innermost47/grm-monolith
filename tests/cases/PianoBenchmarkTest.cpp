@@ -688,9 +688,21 @@ namespace grmtest
 		if (!verifyRadiation(*engine, settings) || !engine->updateModel(*model) || !sweep(*engine, full))
 			return false;
 		if (midiPath.empty())
-			return wavPath.empty() && !lidClosed && !boardSolo;
-		if (lidClosed || boardSolo)
+			return wavPath.empty() && !lidClosed && !boardSolo && stringProfile.empty();
+		if (lidClosed || boardSolo || !stringProfile.empty())
 		{
+			if (!stringProfile.empty())
+			{
+				using namespace instrument;
+				const auto set = stringProfile == "guitar" ? ClassicalGuitar : stringProfile == "harp" ? WireHarp :
+					stringProfile == "violin" ? Violin : stringProfile == "sitar" ? Sitar : GenericStrings;
+				if (lidClosed || boardSolo || set == GenericStrings)
+					return false;
+				settings.values.at("m1_shape") = 0.0f;
+				settings.values.at("m1_string_set") = set;
+				settings.values.at("m1_material") = set == ClassicalGuitar ? MATERIAL_NYLON : set == WireHarp ? MATERIAL_BRASS : MATERIAL_STEEL;
+				settings.values.at("m1_exciter") = set == Violin ? ExciterBow : ExciterPluck;
+			}
 			settings.values.at("m1_lid_closed") = lidClosed;
 			settings.values.at("m1_board_solo") = boardSolo;
 			if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !engine->updateModel(*model))

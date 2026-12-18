@@ -15,6 +15,21 @@ namespace instrument
 
 		// Beyond the map's ends the body keeps the last solved shape; the note itself stays exact.
 		const double position = std::clamp(Tuning::noteOf(frequency) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0);
+		if (map.stringSet != GenericStrings)
+		{
+			// A string boundary is discrete. Never interpolate wire gauges.
+			// A fractional note moves on the selected wire at fixed tension.
+			const int index = static_cast<int>(std::lround(position));
+			const auto &scale = map.notes[index];
+			const double sizeRatio = params.size / DEFAULT_BODY_SIZE;
+			BodyModuleParams q = params;
+			q.thickness *= std::exp(scale.logThickness);
+			q.tension *= sizeRatio * sizeRatio * std::exp(scale.logTension);
+			q.size *= std::exp(scale.logSize) * std::sqrt(params.tension / DEFAULT_BODY_TENSION)
+					  * DEFAULT_BODY_THICKNESS / params.thickness
+					  * Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + index) / frequency;
+			return q;
+		}
 		const int lower = std::min(static_cast<int>(position), NOTE_MAP_SIZE - 2);
 		const double t = position - lower;
 		const BodyScale &a = map.notes[lower];

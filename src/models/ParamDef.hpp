@@ -3,6 +3,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace instrument
 {
@@ -26,6 +27,7 @@ namespace instrument
 		bool logScale = false; // knob travel is logarithmic (for ranges spanning decades)
 		// Belongs to the session (how the song is played), not to the sound: a preset neither saves nor changes it.
 		bool session = false;
+		bool menu = false; // text menu in the advanced dialog, no icon strip
 
 		static ParamDef Float(std::string id, std::string name, float min, float max, float def, std::string unit = "")
 		{
@@ -40,6 +42,13 @@ namespace instrument
 		static ParamDef Choice(std::string id, std::string name, std::vector<std::string> choices, int defaultIndex = 0)
 		{
 			return {id, name, ParamType::Choice, 0.0f, (float)(choices.empty() ? 0 : choices.size() - 1), (float)defaultIndex, "", choices, false};
+		}
+
+		static ParamDef Menu(std::string id, std::string name, std::vector<std::string> choices)
+		{
+			auto def = Choice(std::move(id), std::move(name), std::move(choices));
+			def.menu = true;
+			return def;
 		}
 
 		static ParamDef Bool(std::string id, std::string name, bool defaultVal = false)

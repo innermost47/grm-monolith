@@ -19,6 +19,12 @@ namespace grmtest
 		{
 			if (def.type != instrument::ParamType::Choice)
 				continue;
+			if (def.menu)
+			{
+				const std::set<std::string> labels(def.choices.begin(), def.choices.end());
+				ok &= !labels.empty() && labels.count("") == 0 && labels.size() == def.choices.size();
+				continue;
+			}
 			const auto *set = ui::findChoiceIconSet(def.id);
 			if (set == nullptr)
 			{
