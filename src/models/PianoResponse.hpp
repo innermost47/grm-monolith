@@ -13,5 +13,8 @@ namespace instrument
 		double decay = 0.0;
 		double quadraticDecay = 0.0;
 		double gainRatio = 1.0;
+		int strings = 1;
+		double halfSpan = 1.0;
+		double sharedDecay = 0.0;
 	};
 }

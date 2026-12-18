@@ -12,6 +12,13 @@ namespace instrument::piano
 	constexpr int KEY_COUNT = 88;
 	constexpr int LAST_NOTE = FIRST_NOTE + KEY_COUNT - 1;
 	constexpr double STEEL_DENSITY = 7860.0; // kg/m^3, section 2
+	// Parlour courses, section 2. Geometry, nominal tuning and support model
+	// come from different instruments. See docs/STR-05.md.
+	constexpr int SINGLE_KEYS = 10;
+	constexpr int WOUND_KEYS = 25;
+	constexpr int MAX_STRINGS = 3;
+	constexpr double UNISON_SPAN_CENTS = 2.0;
+	constexpr double BRIDGE_MOBILITY = 1.3e-3; // s/kg, Ege & Boutillon, ISMA 2010
 	constexpr double MILLI = 1e-3;
 	constexpr std::array<PianoWire, KEY_COUNT> WIRES{{
 		{1415.0, 175.8, 1306.8, 215.75, 1.350, 1.000, 1.700}, // 1

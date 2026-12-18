@@ -19,6 +19,7 @@ namespace grmtest::piano
 
 	// Benchmark settings, not physical measurements.
 	constexpr int FIRST_KEY = 21;
+	constexpr int EXPECTED_WIRES = 229; // 10 singles, 15 pairs, 63 triples
 	constexpr int LAST_KEY = 108;
 	constexpr std::array<int, 3> VELOCITIES{32, 80, 120};
 	constexpr int FULL_VELOCITY = 127;

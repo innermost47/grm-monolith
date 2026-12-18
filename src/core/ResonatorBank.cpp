@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 #include "core/NoteScaling.h"
+#include "core/PianoUnison.h"
 #include "core/topologies/TopologyRegistry.h"
 
 namespace instrument
@@ -13,10 +14,11 @@ namespace instrument
 	{
 		count = 0;
 		piano = false;
+		courseSize = 1;
 		contactCount = 0;
 		for (auto &r : contactResidual)
 			r = ContactResidual{};
-		for (int k = 0; k < PIANO_MODE_CAPACITY; ++k)
+		for (int k = 0; k < BANK_MODE_CAPACITY; ++k)
 		{
 			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
 			a1[k] = a2[k] = b[k] = 0.0;
@@ -53,6 +55,14 @@ namespace instrument
 				buffer.items[j] = mode;
 			}
 		};
+		if (params.piano.strings > 1)
+		{
+			ModeBuffer wire;
+			wire.upperHz = sorted.upperHz;
+			const double mass = topology.computeModes(params, f0, wire);
+			PianoUnison::expand(params, wire, sorted);
+			return mass;
+		}
 		if (params.detune <= 0.0 || !topology.hasDoublets())
 		{
 			const double mass = topology.computeModes(params, f0, sorted);
@@ -72,7 +82,7 @@ namespace instrument
 	// The shapes along the pickup line, one point per segment of the snare set: the same modes listened to
 	// elsewhere, so the same order, frequencies and kept indices.
 	void ResonatorBank::computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0,
-											 const int (&kept)[PIANO_MODE_CAPACITY])
+											 const int (&kept)[BANK_MODE_CAPACITY])
 	{
 		BodyModuleParams atPoint = params;
 		for (int g = 0; g < SNARE_CONTACT_POINTS; ++g)
@@ -111,9 +121,16 @@ namespace instrument
 			p = NoteScaling::apply(knobs, *noteMap, f0 * ratio);
 		}
 
+		// Changing the number of wires invalidates the old group stride.
+		if (contactPointsEnabled)
+			p.piano.strings = 1;
+		if (courseSize != p.piano.strings && count > 0)
+			count = PianoUnison::remap(count, courseSize, p.piano.strings, omega, at_p_cur, q, q1,
+									   horizontal, previousHorizontal);
+		courseSize = p.piano.strings;
 		const int previousCount = count;
 		const double previousGain = outputGain;
-		double previousOmega[PIANO_MODE_CAPACITY];
+		double previousOmega[BANK_MODE_CAPACITY];
 		std::copy(std::begin(omega), std::end(omega), std::begin(previousOmega));
 
 		ModeBuffer sorted;
@@ -128,10 +145,10 @@ namespace instrument
 
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
-		const int budget = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
+		const int budget = piano ? BANK_MODE_CAPACITY : MODES_PER_MODULE;
 		steadyPickup = true;
 		int newCount = 0;
-		int kept[PIANO_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
+		int kept[BANK_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
 		for (int index = 0; index < sorted.count; ++index)
 		{
 			const RawMode &r = sorted.items[index];
@@ -149,16 +166,21 @@ namespace instrument
 			steadyPickup &= at_p_cur[k] == at_p[k];
 
 			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
-			const double tilt = std::pow(r.f / lowest, p.tilt);
+			const int group = k - k % courseSize;
+			const double tilt = std::pow(sorted.items[group].f / lowest, p.tilt);
+			const double shared = courseSize > 1 ? p.piano.sharedDecay * tilt : 0.0;
+			if (courseSize > 1 && group == k)
+				projection[k / courseSize] = PianoUnison::projection(shared, dt, courseSize);
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
 			const double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : generic + r.extraDecay;
 			if (k == 0)
 				lowestDamping = sigma;
+			const double local = std::max(0.0, sigma - shared);
 			const double w = 2.0 * PI * r.f;
 			omega[k] = w;
-			const double wd = std::sqrt(std::max(w * w - sigma * sigma, MIN_DAMPED_OMEGA_SQUARED));
-			const double radius = std::exp(-sigma * dt);
+			const double wd = std::sqrt(std::max(w * w - local * local, MIN_DAMPED_OMEGA_SQUARED));
+			const double radius = std::exp(-local * dt);
 
 			a1[k] = 2.0 * radius * std::cos(wd * dt);
 			a2[k] = radius * radius;
@@ -177,7 +199,7 @@ namespace instrument
 			contactCount = 0;
 		computeResidual(sr);
 		// No unresolved in-band tail for a complete piano spectrum.
-		if (piano && count < budget)
+		if (piano && count + courseSize <= budget)
 			residualAdmittance *= 1.0 - p.shape;
 		if (!keepState)
 			residualInput = residualOutput = 0.0;
@@ -214,7 +236,7 @@ namespace instrument
 	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
 	// the output, so the sound changes colour without a jump; the new body's own level comes with the next strike.
 	// Velocity amplitude is omega x displacement amplitude, the output is outputGain x velocity.
-	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[PIANO_MODE_CAPACITY], double previousGain)
+	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[BANK_MODE_CAPACITY], double previousGain)
 	{
 		const int kept = std::min(previousCount, count);
 		for (int k = 0; k < kept; ++k)
@@ -332,8 +354,29 @@ namespace instrument
 		return sum / dt;
 	}
 
+	template <int Size>
+	double ResonatorBank::tickCourse(double *now, double *previous, double force, double coupling, double dt, bool smooth)
+	{
+		double sum = 0.0;
+		for (int k = 0; k < count; k += Size)
+		{
+			const double drive = at_e[k] * force + at_p_cur[k] * coupling;
+			const double delta = PianoUnison::step<Size>(now + k, previous + k, a1 + k, a2 + k,
+														b + k, drive, damperRadius, projection[k / Size]);
+			if (smooth && !steadyPickup)
+				for (int j = k; j < k + Size; ++j)
+					at_p_cur[j] += PICKUP_SMOOTHING * (at_p[j] - at_p_cur[j]);
+			sum += at_p_cur[k] * delta;
+		}
+		return sum / dt;
+	}
+
 	double ResonatorBank::tickHorizontal(double force, double dt)
 	{
+		if (courseSize == 2)
+			return tickCourse<2>(horizontal, previousHorizontal, force, 0.0, dt, false) * outputGain;
+		if (courseSize == 3)
+			return tickCourse<3>(horizontal, previousHorizontal, force, 0.0, dt, false) * outputGain;
 		return piano ? tickPlane(horizontal, previousHorizontal, force, dt) * outputGain : 0.0;
 	}
 
@@ -345,7 +388,11 @@ namespace instrument
 		const int contacts = contactForces != nullptr ? contactCount : 0;
 
 		double v_p = 0.0;
-		if (piano && steadyPickup && couplingForce == 0.0)
+		if (courseSize == 2)
+			v_p = tickCourse<2>(q, q1, exciterForce, couplingForce, dt, true);
+		else if (courseSize == 3)
+			v_p = tickCourse<3>(q, q1, exciterForce, couplingForce, dt, true);
+		else if (piano && steadyPickup && couplingForce == 0.0)
 			v_p = tickPlane(q, q1, exciterForce, dt);
 		else
 		{

@@ -19,7 +19,9 @@ namespace instrument
 	constexpr int MODES_PER_MODULE = 32;
 	// Storage bound for the full Parlour scale through 96 kHz (see PianoBenchmark).
 	constexpr int PIANO_MODE_CAPACITY = 384;
-	constexpr int MAX_RAW_MODES = PIANO_MODE_CAPACITY;
+	// Including simultaneous unison members. The 96 kHz scale peaks at key 11.
+	constexpr int BANK_MODE_CAPACITY = 640;
+	constexpr int MAX_RAW_MODES = BANK_MODE_CAPACITY;
 	constexpr int MAX_VOICES = 8; // conventional voice allocation
 	constexpr int FADE_VOICES = 2; // spare slots while stolen voices fade
 

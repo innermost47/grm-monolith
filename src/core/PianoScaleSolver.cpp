@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PianoScaleSolver.h"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include "grm.hpp"
@@ -64,20 +65,46 @@ namespace instrument
 
 			auto loss = [&](const char *name, double slope, double offset)
 			{
-				net.add_node(name, slope * equalHz + offset);
+				const int rate = net.add_node(name, slope * equalHz + offset);
 				net.add_sum(std::string("loss ") + name, {{name, 1.0}, {"first", -slope}}, offset,
 							GRM_EXACT_SIGMA_DEX * (slope * equalHz + offset));
+				return rate;
 			};
-			loss("b1", LOSS_LINEAR, LOSS_OFFSET);
+			const int linear = loss("b1", LOSS_LINEAR, LOSS_OFFSET);
 			loss("b2", LOSS_SLOPE, LOSS_INTERCEPT);
+			// At a weakly yielding termination the amplitude loss is Y T / L.
+			// The measured single-wire rate already includes this path. Limit
+			// the shared part to b1, retaining the positive curvature loss.
+			const int strings = key < SINGLE_KEYS ? 1 : key < WOUND_KEYS ? 2 : MAX_STRINGS;
+			if (strings > 1)
+			{
+				const int uncapped = net.add_node("radiation", BRIDGE_MOBILITY * wire.tensionN / length);
+				net.add_log("termination", {{"radiation", 1.0}, {"T", -1.0}},
+							std::log10(BRIDGE_MOBILITY / length), GRM_EXACT_SIGMA_DEX);
+				const int shared = net.add_node("shared", LOSS_LINEAR * equalHz + LOSS_OFFSET);
+				net.add_fn("loss partition", {"shared", "radiation", "b1"}, [=](const grm::Values &v)
+				{
+					const double b1 = v[linear];
+					return std::log10(v[shared] / std::min(v[uncapped], b1));
+				}, GRM_EXACT_SIGMA_DEX);
+				net.add_node("edge", 1.0);
+				net.add_log("symmetric unison", {{"edge", 2.0}},
+							UNISON_SPAN_CENTS * std::log10(2.0) / CENTS_PER_OCTAVE, GRM_EXACT_SIGMA_DEX);
+			}
 			const auto solved = net.solve();
 			if (!solved.converged || !std::isfinite(solved.cost) || solved.cost > 1.0)
 				throw std::domain_error("Piano scale: unsatisfied GRM relations on key " + std::to_string(key + 1));
 
 			double baseB;
 			const double baseMass = StringTopology::modalProperties(neutral, equalHz, baseB);
-			const PianoResponse response{mu * length / baseMass, solved["B"] / baseB, solved["first"] / equalHz,
+			PianoResponse response{mu * length / baseMass, solved["B"] / baseB, solved["first"] / equalHz,
 										 solved["b1"], solved["b2"] * PI * PI / (length * length)};
+			response.strings = strings;
+			if (strings > 1)
+			{
+				response.halfSpan = solved["edge"];
+				response.sharedDecay = std::min(response.decay, solved["shared"]);
+			}
 			return {length, diameter, mu, wound ? solved["winding"] : 0.0, solved["T"], solved["B"],
 					solved["first"], solved["second"], wire.strikeMm / wire.lengthMm,
 					solved["horizontal"], solved["longitudinal"], response};

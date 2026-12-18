@@ -43,6 +43,10 @@ namespace instrument
 			q.piano.gainRatio = ratio(&PianoResponse::gainRatio);
 			q.piano.stretch = ratio(&PianoResponse::stretch);
 			const double loss = amount * params.loss / DEFAULT_BODY_LOSS;
+			const auto &course = key - index < 0.5 ? lo.response : hi.response;
+			q.piano.strings = course.strings;
+			q.piano.halfSpan = std::pow(course.halfSpan, amount);
+			q.piano.sharedDecay = loss * blend(lo.response.sharedDecay, hi.response.sharedDecay);
 			q.piano.decay = loss * blend(lo.response.decay, hi.response.decay);
 			q.piano.quadraticDecay = loss * blend(lo.response.quadraticDecay, hi.response.quadraticDecay);
 			const double offset = blend(lo.strikeFraction, hi.strikeFraction) - DEFAULT_STRIKE_POSITION;

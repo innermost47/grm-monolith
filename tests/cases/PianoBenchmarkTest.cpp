@@ -15,6 +15,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/Tuning.h"
 #include "core/PianoScaleSolver.h"
+#include "core/PianoUnison.h"
 #include "core/ResonatorBank.h"
 #include "core/topologies/StringTopology.h"
 #include "support/BandEnergy.h"
@@ -38,7 +39,9 @@ namespace grmtest
 		bool verifyBand(const Model &model, const PianoString &wire, double hz, double rate, int &maximum)
 		{
 			ResonatorBank bank;
-			bank.setup(model.modules[0], hz, rate, false, &model.noteMaps[0]);
+			auto isolated = NoteScaling::apply(model.modules[0], model.noteMaps[0], hz);
+			isolated.piano.strings = 1;
+			bank.setup(isolated, hz, rate);
 			std::array<double, IMPULSE_FRAMES> response{};
 			const double dt = 1.0 / rate;
 			int count = 0;
@@ -77,6 +80,81 @@ namespace grmtest
 				energy += response[i] * response[i];
 			}
 			return energy > 0.0 && std::sqrt(error / energy) < GOLDEN_TOLERANCE;
+		}
+
+		// Isolate the shared damper. Common motion loses energy while the
+		// difference mode cancels exactly at the bridge. Start one wire alone.
+		template <int Size>
+		bool verifyExchange(const PianoString &wire)
+		{
+			const double dt = 1.0 / DEFAULT_SAMPLE_RATE;
+			const double c = 2.0 * std::cos(2.0 * PI * wire.firstHz * dt);
+			const double projection = PianoUnison::projection(wire.response.sharedDecay, dt, Size);
+			double now[Size]{}, prev[Size]{}, a1[Size], a2[Size], b[Size]{};
+			std::fill_n(a1, Size, c);
+			std::fill_n(a2, Size, 1.0);
+			now[0] = 1.0;
+			auto energy = [c](double x, double y) { return x * x + y * y - c * x * y; };
+			double common = 1.0;
+			for (int i = 0; i < RENDER_BLOCK_SIZE; ++i)
+			{
+				PianoUnison::step<Size>(now, prev, a1, a2, b, 0.0, 1.0, projection);
+				const double difference = energy(now[0] - now[1], prev[0] - prev[1]);
+				const double total = energy(now[0] + (Size - 1) * now[1], prev[0] + (Size - 1) * prev[1]);
+				if (!(total <= common + GOLDEN_TOLERANCE) || std::abs(difference - 1.0) > GOLDEN_TOLERANCE)
+					return false;
+				common = total;
+			}
+			return common < 1.0 && energy(now[1], prev[1]) > 0.0;
+		}
+
+		bool verifyCourses(const Model &model)
+		{
+			namespace scale = instrument::piano;
+			const auto &keys = PianoScaleSolver::reference();
+			int wires = 0, maximum = 0;
+			ResonatorBank bank;
+			for (int k = 0; k < scale::KEY_COUNT; ++k)
+			{
+				const auto &wire = keys[k];
+				const int size = wire.response.strings;
+				wires += size;
+				const double hz = Tuning::noteFrequency(scale::FIRST_NOTE + k);
+				const auto body = NoteScaling::apply(model.modules[0], model.noteMaps[0], hz);
+				if (size == 2 && !verifyExchange<2>(wire))
+					return false;
+				if (size == 3 && !verifyExchange<3>(wire))
+					return false;
+				for (double rate : MODAL_RATES)
+				{
+					bank.setup(body, hz, rate);
+					const int modes = bank.getModeCount();
+					maximum = std::max(maximum, modes);
+					if (bank.getCourseSize() != size || modes == 0 || modes % size != 0)
+						return false;
+					const int next = modes / size + 1;
+					const double edge = wire.response.halfSpan;
+					const double shift = wire.inharmonicity * (next * next - 1) / (1.0 + wire.inharmonicity);
+					if (next * wire.firstHz * std::sqrt(edge * edge + shift) < MODE_NYQUIST_RATIO * rate)
+						return false;
+				}
+				if (size == 1)
+					continue;
+				ModeBuffer single;
+				StringTopology().computeModes(body, hz, single);
+				for (double detune : {0.0, PARAM_DETUNE_MAX_CENTS})
+				{
+					auto adjusted = body;
+					adjusted.detune = detune;
+					ModeBuffer group;
+					PianoUnison::expand(adjusted, single, group);
+					const double span = cents(group.items[size - 1].f, group.items[0].f);
+					if (std::abs(span - scale::UNISON_SPAN_CENTS - detune) > GOLDEN_TOLERANCE)
+						return false;
+				}
+			}
+			std::printf("Parlour: %d wires, up to %d simultaneous modes per course\n", wires, maximum);
+			return wires == EXPECTED_WIRES;
 		}
 
 		bool verifyScale(const Model &model)
@@ -391,7 +469,8 @@ namespace grmtest
 		settings.values.at("m2_geom") = instrument::GEOM_OFF;
 		settings.values.at("m1_shape") = 1.0f;
 		auto model = std::make_unique<instrument::Model>();
-		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->noteMaps[0].active || !verifyScale(*model))
+		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->noteMaps[0].active ||
+			!verifyScale(*model) || !verifyCourses(*model))
 			return false;
 		for (size_t row = 0; row < NOTES.size(); ++row)
 			if (!comparePartials(*model, row))
