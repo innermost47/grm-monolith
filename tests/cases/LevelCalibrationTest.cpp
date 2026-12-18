@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/LevelCalibrationTest.h"
+#include "models/StringBridge.hpp"
 #include "models/StringSet.hpp"
 #include <algorithm>
 #include <cmath>
@@ -139,6 +140,7 @@ namespace grmtest
 								  {"violin set", GEOM_STRING, ExciterBow, 0.0f, {{"m1_string_set", static_cast<float>(Violin)}}},
 								  {"wire harp set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(WireHarp)}, {"m1_material", static_cast<float>(MATERIAL_BRASS)}}},
 								  {"sitar set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}}},
+								  {"guitar + jawari", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}, {"m1_string_bridge", static_cast<float>(GuitarWithJawari)}}},
 								  {"piano felt hammer", GEOM_STRING, ExciterStrike, 0.0f, {{"m1_shape", 1.0f}}},
 								  {"bar strike", GEOM_BAR, ExciterStrike}, {"membrane strike", GEOM_MEMBRANE, ExciterStrike},
 								  {"bell strike", GEOM_BELL, ExciterStrike}, {"plate strike", GEOM_PLATE, ExciterStrike},

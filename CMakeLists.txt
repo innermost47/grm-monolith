@@ -112,6 +112,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PianoScaleSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringIdentification.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringSetSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringBridgeSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JawariContact.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HammerSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DamperSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FreeStrings.cpp

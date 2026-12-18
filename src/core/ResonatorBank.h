@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/JawariContact.h"
 #include "models/BodyModuleParams.hpp"
 #include "models/ContactPoints.hpp"
 #include "models/ContactResidual.hpp"
@@ -107,7 +108,10 @@ namespace instrument
 		bool contactPointsEnabled = false;
 		bool pressureDriven = false;
 		int contactCount = 0;
-		double at_c[SNARE_CONTACT_POINTS][MODES_PER_MODULE] = {}; // mode shapes at the contact points
+		JawariContact jawari;
+		// A string and a snare never share a topology. Reuse the contact storage.
+		static constexpr int CONTACT_CAPACITY = bridge::CONTACTS > SNARE_CONTACT_POINTS ? bridge::CONTACTS : SNARE_CONTACT_POINTS;
+		JawariContact::Row at_c[CONTACT_CAPACITY]{};
 		ContactResidual contactResidual[SNARE_CONTACT_POINTS];
 		double omega[BANK_MODE_CAPACITY] = {}; // rad/s of each mode
 		double residualAdmittance = 0.0;	  // m/(N.s): modes above the bank, at the drive point

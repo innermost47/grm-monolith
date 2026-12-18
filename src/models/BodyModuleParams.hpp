@@ -10,6 +10,7 @@
 #include "models/PianoResponse.hpp"
 #include "models/SnareParams.hpp"
 #include "models/StringSet.hpp"
+#include "models/StringBridge.hpp"
 
 namespace instrument
 {
@@ -21,6 +22,7 @@ namespace instrument
 		int exciter = ExciterStrike;
 		LipGesture lips;
 		StringSet stringSet = GenericStrings;
+		StringBridge stringBridge = FollowStringSet;
 		int stringCourse = 0;
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch

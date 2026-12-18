@@ -8,6 +8,7 @@
 #include "core/PianoUnison.h"
 #include "core/DamperConstants.hpp"
 #include "core/topologies/TopologyRegistry.h"
+#include "core/topologies/StringTopology.h"
 
 namespace instrument
 {
@@ -22,6 +23,7 @@ namespace instrument
 		courseSize = 1;
 		terminationWeight = 0.0;
 		terminationCount = 0;
+		jawari.reset();
 		contactCount = 0;
 		for (auto &r : contactResidual)
 			r = ContactResidual{};
@@ -118,6 +120,7 @@ namespace instrument
 
 		terminationCount = 0;
 		terminationWeight = 0.0;
+		jawari.reset();
 		const Topology *topology = TopologyRegistry::forGeometry(knobs.geom);
 		if (topology == nullptr)
 		{
@@ -167,6 +170,11 @@ namespace instrument
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
 		const int budget = piano ? BANK_MODE_CAPACITY : MODES_PER_MODULE;
+		const bool instrumentBridge = !piano && !contactPointsEnabled && noteMap && noteMap->active
+			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
+		const bool guitar = instrumentBridge && noteMap->soundboard;
+		const bool doublets = p.detune > 0.0 && topology->hasDoublets();
+		const double length = instrumentBridge ? mass / StringTopology::linearDensity(p) : 0.0;
 		steadyPickup = true;
 		int newCount = 0;
 		int kept[BANK_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
@@ -203,11 +211,16 @@ namespace instrument
 			omega[k] = w;
 			// Project the centered displacement onto the normalized potential
 			// energy coordinate of the discrete oscillator. Slopes alternate at L.
-			if (boardPort)
+			if (boardPort || guitar)
 			{
 				const double norm = 2.0 * std::sqrt(mass) * std::sin(0.5 * w * dt) / dt;
-				const double sign = (group / courseSize) % 2 == 0 ? 1.0 : -1.0;
-				const double coupling = sign * std::sqrt(2.0 * shared / instrument::piano::BRIDGE_MOBILITY);
+				const int harmonic = 1 + (guitar && doublets ? k / 2 : group / courseSize);
+				const double sign = harmonic % 2 == 1 ? 1.0 : -1.0;
+				// The guitar port is T times the string slope at the end,
+				// divided by the normalization for modal potential energy.
+				const double coupling = guitar
+					? sign * (doublets ? 1.0 : SQRT2) * harmonic * PI * p.tension / (length * w * std::sqrt(mass))
+					: sign * std::sqrt(2.0 * shared / instrument::piano::BRIDGE_MOBILITY);
 				reaction[k] = 0.5 * coupling * norm;
 				motion[k] = coupling / norm;
 				terminationWeight += coupling * coupling;
@@ -232,6 +245,8 @@ namespace instrument
 			computeContactShapes(*topology, p, f0, kept);
 		else
 			contactCount = 0;
+		if (instrumentBridge && noteMap->jawari)
+			jawari.configure(*noteMap->jawari, count, length, doublets, at_c);
 		computeResidual(sr);
 		// No unresolved in-band tail for a complete piano spectrum.
 		if (piano && count + courseSize <= budget)
@@ -490,6 +505,9 @@ namespace instrument
 			v_p = tickPlane(q, q1, exciterForce, dt);
 		else
 		{
+			double previous[MODES_PER_MODULE];
+			if (jawari.active())
+				std::copy_n(q1, count, previous);
 			for (int k = 0; k < count; ++k)
 			{
 				double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
@@ -503,6 +521,8 @@ namespace instrument
 				at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
 				v_p += at_p_cur[k] * v_k;
 			}
+			if (jawari.active())
+				v_p += jawari.project(count, at_c, previous, q, at_p_cur) / dt;
 		}
 
 		// The forces, above the bank's top mode, through the residual admittance.

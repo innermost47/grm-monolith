@@ -16,7 +16,7 @@ namespace instrument
 		static double bendingForce(double young, double diameter, double length);
 		static double modalProperties(const BodyModuleParams &params, double f0, double &dispersion);
 
-	private:
+		static double shape(int harmonic, double position, double scale = SQRT2);
 		static double linearDensity(const BodyModuleParams &params);
 	};
 }

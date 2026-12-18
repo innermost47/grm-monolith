@@ -16,6 +16,7 @@
 #include "core/PianoScaleSolver.h"
 #include "core/SoundboardSolver.h"
 #include "core/StringSetSolver.h"
+#include "core/StringBridgeSolver.h"
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
@@ -79,6 +80,7 @@ namespace instrument
 			m.tension = s[p + "tension"];
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
+			m.stringBridge = static_cast<StringBridge>(readChoice(s, p + "string_bridge"));
 			m.boardSolo = s[p + "board_solo"] >= 0.5f;
 			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
@@ -248,6 +250,7 @@ namespace instrument
 				map.lidDepth = m.lidShadow ? m.shape * (1.0 - map.soundboard->closedGain) : 0.0;
 				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
+			StringBridgeSolver::apply(m, outModel.noteMaps[i]);
 			if (m.geom != GEOM_OFF)
 			{
 				hasKeyboard |= m.keyboardEnabled;

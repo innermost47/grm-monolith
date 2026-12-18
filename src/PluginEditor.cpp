@@ -191,10 +191,11 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 			auto shown = std::make_unique<Modal>(ms.title + " / Strings");
 			auto &state = processor.getAPVTS();
 			const bool strike = state.getRawParameterValue(ms.prefix + "exciter")->load() == instrument::ExciterStrike;
-			shown->setMessage(strike ? "Strings count from the bass. Piano above zero overrides the set. Lid and soundboard controls apply only to Piano."
-				: "Strings count from the bass. Select a wire to play every note on it, or let the pitch choose. Size, diameter and tension scale the set.");
+			shown->setMessage(strike ? "Strings count from the bass. Piano above zero takes over the strings and bridge. Lid and solo apply only to Piano."
+				: "Strings count from the bass. Choose a fixed wire or automatic fingering. The bridge follows the set unless overridden.");
 			shown->addParameterMenu(state, ms.prefix + "string_set");
 			shown->addControl(std::make_unique<StringCourseMenu>(state, ms.prefix));
+			shown->addParameterMenu(state, ms.prefix + "string_bridge");
 			if (strike)
 			{
 				shown->addParameterSwitch(state, ms.prefix + "lid_closed", "Close piano lid");

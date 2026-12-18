@@ -42,6 +42,11 @@ namespace instrument
 		return mu * length * p.piano.massRatio;
 	}
 
+	double StringTopology::shape(int harmonic, double position, double scale)
+	{
+		return scale * std::sin(harmonic * PI * position);
+	}
+
 	double StringTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
 		double b;
@@ -62,7 +67,7 @@ namespace instrument
 			const double decay = p.piano.decay + p.piano.quadraticDecay * n * n;
 			const double angle = n * PI * halfWidth;
 			const double patch = angle > 0.0 ? std::sin(angle) / angle : 1.0;
-			modes.push({f, scale * std::sin(n * PI * p.pos) * patch, scale * std::sin(n * PI * p.pickup), decay});
+			modes.push({f, shape(n, p.pos, scale) * patch, shape(n, p.pickup, scale), decay});
 		}
 		return mass;
 	}

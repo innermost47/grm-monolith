@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <iterator>
 #include "core/StringSetConstants.hpp"
+#include "core/StringBridgeConstants.hpp"
 #include <cmath>
 #include <string>
 #include <utility>
@@ -237,6 +238,9 @@ namespace instrument
 					{std::begin(courses::NAMES), std::end(courses::NAMES)}));
 				p.push_back(ParamDef::Menu(modulePrefix(i) + "string_course", "String Number", coursesByNumber));
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + "string_bridge", "String Bridge",
+					{std::begin(bridge::NAMES), std::end(bridge::NAMES)}));
 			return p;
 		}();
 

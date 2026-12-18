@@ -25,7 +25,7 @@ namespace instrument
 	{
 		voices.reset();
 		for (int i = 0; i < NUM_MODULES; ++i)
-			solo[i] = model.noteMaps[i].soundboard && model.modules[i].boardSolo ? 1.0 : 0.0;
+			solo[i] = model.noteMaps[i].pianoKeys && model.modules[i].boardSolo ? 1.0 : 0.0;
 		for (auto &filter : lid)
 			filter.reset();
 		for (auto &bridge : bridges)
@@ -268,7 +268,7 @@ namespace instrument
 		{
 			const auto &module = model.modules[i];
 			PanLaw::gains(module.pan, boardLeft[i], boardRight[i]);
-			if (!model.noteMaps[i].soundboard)
+			if (!model.noteMaps[i].pianoKeys)
 				lid[i].reset();
 			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
 			freeStrings[i].configure(model.noteMaps[i].pianoKeys, sampleRate, model.modules[i].shape);
@@ -284,7 +284,8 @@ namespace instrument
 				solo[i] = 0.0;
 				continue;
 			}
-			solo[i] += PICKUP_SMOOTHING * (static_cast<double>(model.modules[i].boardSolo) - solo[i]);
+			const bool piano = model.noteMaps[i].pianoKeys != nullptr;
+			solo[i] += PICKUP_SMOOTHING * (static_cast<double>(piano && model.modules[i].boardSolo) - solo[i]);
 			auto &bridge = bridges[i];
 			auto &strings = freeStrings[i];
 			auto attach = [&](ModularVoice &voice)
@@ -292,13 +293,14 @@ namespace instrument
 				if (!voice.onBridge(i, pedalLift))
 					return;
 				auto &bank = voice.body(i);
-				strings.occupy(bank);
+				if (piano)
+					strings.occupy(bank);
 				bridge.connect(bank);
 			};
 			for (int slot : voices)
 				attach(voices[slot]);
 			attach(sequencerVoice);
-			bridge.tick(&strings, pedalLift == 1.0);
+			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0);
 		}
 	}
 
@@ -334,7 +336,10 @@ namespace instrument
 				if (!model.noteMaps[m].soundboard)
 					continue;
 				const auto &module = model.modules[m];
-				const double signal = lid[m].tick(bridges[m].pressure(), model.noteMaps[m]) * module.shape * module.outMix / board::REFERENCE_PRESSURE;
+				const auto &map = model.noteMaps[m];
+				const double pressure = bridges[m].pressure();
+				const double emitted = map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
+				const double signal = emitted * module.outMix / board::REFERENCE_PRESSURE;
 				if (!(std::abs(signal) < MODULE_DIVERGENCE_LIMIT))
 				{
 					lid[m].reset();

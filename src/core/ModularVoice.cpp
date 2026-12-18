@@ -297,7 +297,7 @@ namespace instrument
 	bool ModularVoice::onBridge(int module, double lift) const
 	{
 		return active && !isFading() && moduleHasNote[module] &&
-			   (moduleHeld[module] || bodies[module].undamped() || lift > 0.0);
+			   (moduleHeld[module] || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0);
 	}
 
 	void ModularVoice::fadeOut(double sr)

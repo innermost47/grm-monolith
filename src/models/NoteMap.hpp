@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/StringSet.hpp"
+#include "models/JawariProfile.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
 #include "models/PianoString.hpp"
@@ -17,6 +18,7 @@ namespace instrument
 		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;
+		const JawariProfile *jawari = nullptr;
 		const double *damperWeights = nullptr;
 		double lidCoefficient = 0.0, lidDepth = 0.0;
 		double referenceF0 = 0.0; // Fundamental of the unmodulated body used by the solver.
