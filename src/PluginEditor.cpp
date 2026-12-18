@@ -185,6 +185,17 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 
 		col->panels.push_back(std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour),
 														   ParamPanel::moduleSections(ms.prefix), rightClickCb));
+		col->panels.back()->setBodyAction([this, ms]
+		{
+			auto shown = std::make_unique<Modal>(ms.title + " / Piano lid");
+			shown->setMessage("Raise Piano above zero to hear the soundboard. Closing the lid softens the highs on the audience side. Solo isolates the board below 2.5 kHz.");
+			auto &state = processor.getAPVTS();
+			shown->addParameterSwitch(state, ms.prefix + "lid_closed", "Close lid");
+			shown->addParameterSwitch(state, ms.prefix + "player_side", "Listen from the player side");
+			shown->addParameterSwitch(state, ms.prefix + "board_solo", "Solo soundboard");
+			shown->addButton("Done");
+			presentDialog(std::move(shown));
+		});
 
 		addAndMakeVisible(col->container);
 		columns.push_back(std::move(col));

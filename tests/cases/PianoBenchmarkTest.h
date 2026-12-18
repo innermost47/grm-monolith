@@ -9,7 +9,8 @@ namespace grmtest
 	class PianoBenchmarkTest final : public TestCase
 	{
 	public:
-		PianoBenchmarkTest(bool fullSweep, const char *midi, const char *wav) : full(fullSweep), midiPath(midi), wavPath(wav) {}
+		PianoBenchmarkTest(bool fullSweep, const char *midi, const char *wav, bool closed, bool solo)
+			: full(fullSweep), midiPath(midi), wavPath(wav), lidClosed(closed), boardSolo(solo) {}
 		const char *name() const override { return "PianoBenchmark"; }
 		bool run() override;
 
@@ -17,5 +18,6 @@ namespace grmtest
 		bool full;
 		std::string midiPath;
 		std::string wavPath;
+		bool lidClosed, boardSolo;
 	};
 }

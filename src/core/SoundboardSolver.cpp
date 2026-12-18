@@ -24,10 +24,14 @@ namespace instrument
 			// Infer D / surface density from the measured low-band spacing.
 			// In the bay use the directional constitutive relations instead.
 			grm::Network material;
+			material.add_node("modalMass", mass);
+			material.add_node("air", AIR_DENSITY, false, true);
+			material.add_node("radiation", 1.0);
+			material.add_log("Rayleigh pressure", {{"radiation", 1.0}, {"modalMass", 0.5}, {"air", -1.0}},
+							 std::log10(area / (2.0 * PI * REFERENCE_DISTANCE)), GRM_EXACT_SIGMA_DEX);
 			material.add_node("dx", 1.0);
 			material.add_node("dy", 1.0);
 			material.add_node("mixed", 1.0);
-			material.add_node("modalMass", mass);
 			material.add_log("mode normalization", {{"modalMass", 1.0}}, std::log10(mass / 4.0), GRM_EXACT_SIGMA_DEX);
 			if (bay)
 			{
@@ -73,6 +77,9 @@ namespace instrument
 					const int index = result.count++;
 					result.frequency[index] = solved["frequency"];
 					result.loss[index] = solved["loss"];
+					// Integral of the two sines in the normal direction.
+					if ((m & 1) && (n & 1))
+						result.pressure[index] = plate["radiation"] * 4.0 / (m * n * PI * PI);
 					result.port[index] = std::sin(m * PI * BRIDGE_X) * std::sin(n * PI * BRIDGE_Y) / std::sqrt(plate["modalMass"]);
 				}
 			}
@@ -84,6 +91,16 @@ namespace instrument
 		static const auto model = []
 		{
 			Soundboard result;
+			grm::Network lid;
+			lid.add_node("transmission", 1.0);
+			lid.add_node("transition", board::PLAYER_BAND_HZ);
+			lid.add_log("audience shadow", {{"transmission", 1.0}}, -board::CLOSED_LOSS_DB / DB_PER_AMPLITUDE_DECADE, GRM_EXACT_SIGMA_DEX);
+			lid.add_log("player aperture band", {{"transition", 1.0}}, std::log10(board::PLAYER_BAND_HZ), GRM_EXACT_SIGMA_DEX);
+			const auto solved = lid.solve();
+			if (!solved.converged || !(solved.cost <= 1.0))
+				throw std::domain_error("Unresolved lid transmission");
+			result.closedGain = solved["transmission"];
+			result.corner = solved["transition"];
 			solveRegion(result, false);
 			result.plateCount = result.count;
 			solveRegion(result, true);

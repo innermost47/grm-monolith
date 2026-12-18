@@ -117,7 +117,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<NoteMapTest>());
 		runner.add(std::make_unique<PersistentStringsTest>());
 		runner.add(std::make_unique<PianoBenchmarkTest>(hasFlag(argc, argv, "--piano-full"),
-													  flagValue(argc, argv, "--piano-midi"), flagValue(argc, argv, "--piano-wav")));
+													  flagValue(argc, argv, "--piano-midi"), flagValue(argc, argv, "--piano-wav"),
+													  hasFlag(argc, argv, "--piano-closed"), hasFlag(argc, argv, "--piano-board")));
 		runner.add(std::make_unique<ExtremeSettingsTest>());
 		runner.add(std::make_unique<MeterScaleTest>());
 		runner.add(std::make_unique<SafetyNetTest>());

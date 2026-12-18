@@ -16,6 +16,7 @@ namespace instrument
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;
 		const double *damperWeights = nullptr;
+		double lidCoefficient = 0.0, lidDepth = 0.0;
 		double referenceF0 = 0.0; // Fundamental of the unmodulated body used by the solver.
 		bool active = false;
 	};

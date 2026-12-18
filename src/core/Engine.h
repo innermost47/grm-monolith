@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/LidFilter.h"
 #include <atomic>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
@@ -54,6 +55,7 @@ namespace instrument
 		float roomNote(int module, int voice) const { return roomNotes[module][voice].load(std::memory_order_relaxed) - 1.0f; }
 
 	private:
+		LidFilter lid[NUM_MODULES];
 		void mixVoice(ModularVoice &voice, int index, ModuleSignals &modules,
 				  double transportPpq, double bpm, double masterGain, double keyGain);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
@@ -69,6 +71,8 @@ namespace instrument
 		ModularVoice sequencerVoice;
 		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
 		RoomDSP room;
+		double solo[NUM_MODULES]{};
+		double boardLeft[NUM_MODULES]{}, boardRight[NUM_MODULES]{};
 		SharedBridge bridges[NUM_MODULES];
 		FreeStrings freeStrings[NUM_MODULES];
 		void configureBridges();

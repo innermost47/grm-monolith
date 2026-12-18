@@ -35,6 +35,11 @@ int ModuleControlWatcher::read(const char *suffix) const
 	return value != nullptr ? static_cast<int>(std::lround(value->load())) : 0;
 }
 
+bool ModuleControlWatcher::hasPianoOptions() const
+{
+	return module && read("geom") == instrument::GEOM_STRING && read("exciter") == instrument::ExciterStrike && read("keytrack") != 0;
+}
+
 bool ModuleControlWatcher::usesLips() const
 {
 	return module && read("exciter") == instrument::ExciterLips;

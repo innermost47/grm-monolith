@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/LidFilter.h"
 #include "core/CoreConstants.hpp"
 #include "core/LfoRouting.hpp"
 #include "core/ResonatorBank.h"
@@ -64,6 +65,7 @@ namespace instrument
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:
+		LidFilter lid[NUM_MODULES];
 		void setTiming(double sampleRate);
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model, double transportPpq, double bpm);

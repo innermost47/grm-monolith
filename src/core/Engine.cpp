@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Engine.h"
+#include "core/PanLaw.h"
 #include <algorithm>
 #include <cmath>
 
@@ -23,6 +24,10 @@ namespace instrument
 	void Engine::reset()
 	{
 		voices.reset();
+		for (int i = 0; i < NUM_MODULES; ++i)
+			solo[i] = model.noteMaps[i].soundboard && model.modules[i].boardSolo ? 1.0 : 0.0;
+		for (auto &filter : lid)
+			filter.reset();
 		for (auto &bridge : bridges)
 			bridge.reset();
 		for (auto &strings : freeStrings)
@@ -209,8 +214,9 @@ namespace instrument
 		const double voiceGain = compressor.gainFor(voiceLeft * masterGain, voiceRight * masterGain);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const double mono = v.getModuleOutput(m) * voiceGain;
-			const double left = v.getModuleOutputLeft(m) * voiceGain, right = v.getModuleOutputRight(m) * voiceGain;
+			const double gain = voiceGain * (1.0 - solo[m]);
+			const double mono = v.getModuleOutput(m) * gain;
+			const double left = v.getModuleOutputLeft(m) * gain, right = v.getModuleOutputRight(m) * gain;
 			modules.source[m] += mono;
 			modules.left[m] += left;
 			modules.right[m] += right;
@@ -235,6 +241,8 @@ namespace instrument
 	// them before reaching the limit: cleared at once, the other modules sound again instead of being ducked.
 	void Engine::clearAfterDivergence()
 	{
+		for (auto &filter : lid)
+			filter.reset();
 		for (auto &bridge : bridges)
 			bridge.reset();
 		for (auto &strings : freeStrings)
@@ -258,6 +266,10 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			const auto &module = model.modules[i];
+			PanLaw::gains(module.pan, boardLeft[i], boardRight[i]);
+			if (!model.noteMaps[i].soundboard)
+				lid[i].reset();
 			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
 			freeStrings[i].configure(model.noteMaps[i].pianoKeys, sampleRate, model.modules[i].shape);
 		}
@@ -268,7 +280,11 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			if (!model.noteMaps[i].soundboard)
+			{
+				solo[i] = 0.0;
 				continue;
+			}
+			solo[i] += PICKUP_SMOOTHING * (static_cast<double>(model.modules[i].boardSolo) - solo[i]);
 			auto &bridge = bridges[i];
 			auto &strings = freeStrings[i];
 			auto attach = [&](ModularVoice &voice)
@@ -311,10 +327,31 @@ namespace instrument
 			if (divergence)
 				clearAfterDivergence();
 
+			// The soundboard is a single fixed source even in key distance mode.
+			ModuleSignals boardSignal;
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				if (!model.noteMaps[m].soundboard)
+					continue;
+				const auto &module = model.modules[m];
+				const double signal = lid[m].tick(bridges[m].pressure(), model.noteMaps[m]) * module.shape * module.outMix / board::REFERENCE_PRESSURE;
+				if (!(std::abs(signal) < MODULE_DIVERGENCE_LIMIT))
+				{
+					lid[m].reset();
+					bridges[m].reset();
+					freeStrings[m].reset();
+					continue;
+				}
+				boardSignal.source[m] = signal;
+				boardSignal.left[m] = signal * boardLeft[m];
+				boardSignal.right[m] = signal * boardRight[m];
+			}
+
 			// Each module at the level it brings to the output: what its meter shows and its stem receives.
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				const double atOutputL = modules.left[m] * masterGain, atOutputR = modules.right[m] * masterGain;
+				const double atOutputL = (modules.left[m] + boardSignal.left[m]) * masterGain;
+				const double atOutputR = (modules.right[m] + boardSignal.right[m]) * masterGain;
 				blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(atOutputL)));
 				blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(atOutputR)));
 				if (!buses.hasStem(m))
@@ -330,9 +367,9 @@ namespace instrument
 			const double manualGain = headroomGain * (1.0 - keyMix);
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				modules.source[m] *= manualGain;
-				modules.left[m] *= manualGain;
-				modules.right[m] *= manualGain;
+				modules.source[m] = modules.source[m] * manualGain + boardSignal.source[m] * headroomGain;
+				modules.left[m] = modules.left[m] * manualGain + boardSignal.left[m] * headroomGain;
+				modules.right[m] = modules.right[m] * manualGain + boardSignal.right[m] * headroomGain;
 			}
 			double l, r;
 			room.process(modules, l, r);

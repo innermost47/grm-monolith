@@ -10,6 +10,7 @@ namespace instrument
 {
 	void SharedBridge::reset()
 	{
+		radiated = 0.0;
 		std::fill(std::begin(displacement), std::end(displacement), 0.0);
 		std::fill(std::begin(velocity), std::end(velocity), 0.0);
 		count = 0;
@@ -48,14 +49,18 @@ namespace instrument
 			count = 0;
 			return;
 		}
-		double speed = 0.0;
+		double speed = 0.0, pressureDelta = 0.0, pressurePort = 0.0;
 		for (int k = 0; k < model->count; ++k)
 		{
-			const double old = displacement[k];
+			const double old = displacement[k], previousSpeed = velocity[k];
 			displacement[k] = cosine[k] * old + sine[k] * velocity[k];
 			velocity[k] = cosine[k] * velocity[k] - sine[k] * old;
 			speed += model->port[k] * velocity[k];
+			const double gain = model->pressure[k];
+			pressureDelta += gain * (velocity[k] - previousSpeed);
+			pressurePort += gain * model->port[k];
 		}
+		radiated = pressureDelta / dt;
 		if (count == 0 && !strings)
 			return;
 		double force = 0.0, stiffness = 0.0;
@@ -73,6 +78,7 @@ namespace instrument
 		const double impulse = dt * (force - half * stiffness * midSpeed);
 		for (int k = 0; k < model->count; ++k)
 			velocity[k] += model->port[k] * impulse;
+		radiated += pressurePort * impulse / dt;
 		for (int i = 0; i < count; ++i)
 			ports[i]->moveBridge(dt * midSpeed);
 		if (strings)

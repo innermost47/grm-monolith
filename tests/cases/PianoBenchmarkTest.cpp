@@ -333,13 +333,17 @@ namespace grmtest
 			return wires == EXPECTED_WIRES;
 		}
 
+		bool close(double x, double y)
+		{
+			return std::abs(x / y - 1.0) < GOLDEN_TOLERANCE;
+		}
+
 		bool verifyScale(const Model &model)
 		{
 			namespace scale = instrument::piano;
 			const auto &keys = PianoScaleSolver::reference();
 			const auto &anchor = keys[A4_MIDI_NOTE - scale::FIRST_NOTE];
 			const double gain = anchor.linearDensity * anchor.length / OUTPUT_REFERENCE_MASS;
-			auto close = [](double x, double y) { return std::abs(x / y - 1.0) < GOLDEN_TOLERANCE; };
 			if (!close(anchor.firstHz, A4_FREQUENCY) || model.noteMaps[0].pianoKeys != keys.data())
 				return false;
 			std::array<int, MODAL_RATES.size()> maximum{};
@@ -508,6 +512,34 @@ namespace grmtest
 				   - BandEnergy::totalDb(samples, 0, frames);
 		}
 
+		bool verifyRadiation(Engine &engine, Settings settings)
+		{
+			juce::MidiMessageSequence events;
+			events.addEvent(juce::MidiMessage::noteOn(MIDI_CHANNEL, CHECK_KEY, static_cast<juce::uint8>(VELOCITIES.back())));
+			events.addEvent(juce::MidiMessage::noteOff(MIDI_CHANNEL, CHECK_KEY), blockTime(RELEASE_BLOCK));
+			auto model = std::make_unique<Model>();
+			auto listen = [&](bool closed, bool player, bool solo, std::vector<float> &samples)
+			{
+				settings.values.at("m1_lid_closed") = closed;
+				settings.values.at("m1_player_side") = player;
+				settings.values.at("m1_board_solo") = solo;
+				return NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && engine.updateModel(*model)
+					&& render(engine, events, samples);
+			};
+			std::vector<float> open, closed, player, boardOnly;
+			if (!listen(false, false, false, open) || !listen(true, false, false, closed) ||
+				!listen(true, true, false, player) || !listen(false, false, true, boardOnly))
+				return false;
+			const auto &design = *model->noteMaps[0].soundboard;
+			const double first = AIR_DENSITY * board::LENGTH * board::WIDTH * 4.0 /
+				(2.0 * PI * board::REFERENCE_DISTANCE * std::sqrt(board::MASS / 4.0) * PI * PI);
+			std::printf("Lid high band open/closed %.3f/%.3f dB, board alone %.3f dBFS\n",
+				highBandShare(open), highBandShare(closed), BandEnergy::totalDb(boardOnly));
+			return close(design.pressure[0], first) && design.pressure[1] == 0.0 &&
+				close(design.closedGain, std::sqrt(0.1)) && player == open && boardOnly != open &&
+				highBandShare(closed) < highBandShare(open);
+		}
+
 		bool sweep(Engine &engine, bool full)
 		{
 			constexpr size_t window = WINDOW_BLOCKS * RENDER_BLOCK_SIZE;
@@ -653,6 +685,17 @@ namespace grmtest
 				return false;
 		auto engine = std::make_unique<instrument::Engine>();
 		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
-		return engine->updateModel(*model) && sweep(*engine, full) && (midiPath.empty() ? wavPath.empty() : playFile(*engine, midiPath, wavPath));
+		if (!verifyRadiation(*engine, settings) || !engine->updateModel(*model) || !sweep(*engine, full))
+			return false;
+		if (midiPath.empty())
+			return wavPath.empty() && !lidClosed && !boardSolo;
+		if (lidClosed || boardSolo)
+		{
+			settings.values.at("m1_lid_closed") = lidClosed;
+			settings.values.at("m1_board_solo") = boardSolo;
+			if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !engine->updateModel(*model))
+				return false;
+		}
+		return playFile(*engine, midiPath, wavPath);
 	}
 }

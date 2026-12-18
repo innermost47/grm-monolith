@@ -19,9 +19,11 @@ namespace instrument
 		void connect(ResonatorBank &bank);
 		void tick(FreeStrings *strings = nullptr, bool lifted = false);
 		double energy() const;
+		double pressure() const { return radiated; }
 
 	private:
 		const Soundboard *model = nullptr;
+		double radiated = 0.0;
 		double dt = 0.0, mobility = 0.0;
 		double cosine[board::CAPACITY]{}, sine[board::CAPACITY]{};
 		double displacement[board::CAPACITY]{}, velocity[board::CAPACITY]{};

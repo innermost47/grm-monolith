@@ -73,6 +73,7 @@ public:
 					});
 				keyMode->sendInitialUpdate();
 			}
+		addChildComponent(bodyOptions);
 		addChildComponent(page);
 		page.onClick = [this]
 		{
@@ -143,8 +144,15 @@ public:
 		g.drawText(moduleTitle, headerArea, juce::Justification::centred);
 	}
 
+	void setBodyAction(std::function<void()> action)
+	{
+		bodyOptions.onClick = std::move(action);
+	}
+
 	void resized() override
 	{
+		bodyOptions.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH,
+							  static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
 		layOut(true);
 	}
 
@@ -369,6 +377,7 @@ private:
 	{
 		if (!watcher.isModule())
 			return;
+		bodyOptions.setVisible(watcher.hasPianoOptions());
 		for (auto &c : controls)
 		{
 			if (!c->paramId.startsWith(modPrefix))
@@ -444,6 +453,7 @@ private:
 	}
 
 	juce::AudioProcessorValueTreeState &apvtsRef;
+	juce::TextButton bodyOptions{"Lid"};
 	juce::String modPrefix;
 	juce::String moduleTitle;
 	juce::Colour headerColour;

@@ -220,6 +220,12 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				for (int slot = LEGACY_LFO_SLOTS; slot < LFOS_PER_MODULE; ++slot)
 					addLfoParameters(p, modulePrefix(i), slot);
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Bool(modulePrefix(i) + "lid_closed", "Closed Lid", false));
+				p.push_back(ParamDef::Bool(modulePrefix(i) + "player_side", "Player Side", false));
+				p.push_back(ParamDef::Bool(modulePrefix(i) + "board_solo", "Soundboard Solo", false));
+			}
 			return p;
 		}();
 

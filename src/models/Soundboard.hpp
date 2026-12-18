@@ -11,6 +11,8 @@ namespace instrument
 		double frequency[board::CAPACITY]{};
 		double loss[board::CAPACITY]{};
 		double port[board::CAPACITY]{};
+		double pressure[board::CAPACITY]{}; // Pa per unit normalized acceleration
+		double closedGain = 1.0, corner = 0.0;
 		int count = 0;
 		int plateCount = 0;
 	};

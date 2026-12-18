@@ -64,6 +64,7 @@ namespace instrument
 			moduleKeyboardPosition[i] = 0.0;
 			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
+			lid[i].reset();
 			bodyStale[i] = false;
 			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
 			bodies[i].reset();
@@ -136,6 +137,7 @@ namespace instrument
 				oscillator.reset();
 			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
+			lid[i].reset();
 			bodyStale[i] = false;
 			moduleHeld[i] = false;
 			gliding[i] = false;
@@ -256,6 +258,7 @@ namespace instrument
 	{
 		exciters[moduleIdx].stop();
 		bodies[moduleIdx].reset();
+		lid[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
 		pendingAttack[moduleIdx] = false;
 		moduleHeld[moduleIdx] = false;
@@ -520,7 +523,7 @@ namespace instrument
 		StereoOutput out{0.0, 0.0};
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			double sig = v[i] * m.modules[i].outMix * fadeGain;
+			double sig = lid[i].tick(v[i], m.noteMaps[i]) * m.modules[i].outMix * fadeGain;
 			modOut[i] = sig; // The mono source that feeds room reflections stays unpanned by keyboard pitch.
 			modOutL[i] = sig * panLeft[i];
 			modOutR[i] = sig * panRight[i];

@@ -76,6 +76,8 @@ namespace instrument
 			m.size = s[p + "size"];
 			m.thickness = s[p + "thickness"];
 			m.tension = s[p + "tension"];
+			m.boardSolo = s[p + "board_solo"] >= 0.5f;
+			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
 			m.pos = s[p + "pos"];
 			m.pickup = s[p + "pickup"];
@@ -233,7 +235,11 @@ namespace instrument
 			if (m.geom == GEOM_STRING && m.exciter == ExciterStrike && m.shape > 0.0 && outModel.noteMaps[i].active)
 			{
 				outModel.noteMaps[i].pianoKeys = PianoScaleSolver::reference().data();
-				outModel.noteMaps[i].soundboard = &SoundboardSolver::reference();
+				auto &map = outModel.noteMaps[i];
+				map.soundboard = &SoundboardSolver::reference();
+				const double g = std::tan(PI * std::min(map.soundboard->corner / outModel.solvedSampleRate, MODE_NYQUIST_RATIO));
+				map.lidCoefficient = g / (1.0 + g);
+				map.lidDepth = m.lidShadow ? m.shape * (1.0 - map.soundboard->closedGain) : 0.0;
 				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
 			if (m.geom != GEOM_OFF)

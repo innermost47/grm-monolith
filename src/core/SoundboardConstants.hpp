@@ -13,5 +13,9 @@ namespace instrument::board
 	// Boutillon & Ege, JSV 332 (2013), table 1, Sitka spruce.
 	constexpr double ALONG = 11.5e9, ACROSS = 0.47e9, SHEAR = 0.5e9;
 	constexpr double POISSON = 0.3, DENSITY = 392.0;
+	// Meyer, Acoustics and the Performance of Music, sec. 4.5.
+	constexpr double CLOSED_LOSS_DB = 10.0, PLAYER_BAND_HZ = 2000.0;
+	constexpr double REFERENCE_DISTANCE = 1.0; // m, far-field normalization
+	constexpr double REFERENCE_PRESSURE = 1.0; // Pa per output unit
 	constexpr int CAPACITY = 96;
 }
