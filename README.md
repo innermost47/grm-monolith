@@ -11,6 +11,10 @@ Free software under the AGPL-3.0.
 
 ![GRM Monolith with eight LFO tabs per module, Lips controls and keyboard distance curves](docs/screenshot-0.5.3.png)
 
+## User Guide
+
+[https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/](https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/)
+
 ## Recent releases
 
 ### [0.6.0](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.0)
