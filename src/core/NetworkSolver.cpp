@@ -14,6 +14,7 @@
 #include "core/MaterialLibrary.h"
 #include "core/NoteMapSolver.h"
 #include "core/PianoScaleSolver.h"
+#include "core/SoundboardSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
 #include "core/RoomKeyDesign.h"
@@ -229,7 +230,10 @@ namespace instrument
 				NoteMapSolver::solve(*topology, m, outModel.noteMaps[i]);
 			// Zero selects the legacy string even if an old preset modulates its unused shape knob.
 			if (m.geom == GEOM_STRING && m.exciter == ExciterStrike && m.shape > 0.0 && outModel.noteMaps[i].active)
+			{
 				outModel.noteMaps[i].pianoKeys = PianoScaleSolver::reference().data();
+				outModel.noteMaps[i].soundboard = &SoundboardSolver::reference();
+			}
 			if (m.geom != GEOM_OFF)
 			{
 				hasKeyboard |= m.keyboardEnabled;

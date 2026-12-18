@@ -15,6 +15,8 @@ namespace instrument
 		count = 0;
 		piano = false;
 		courseSize = 1;
+		terminationWeight = 0.0;
+		terminationCount = 0;
 		contactCount = 0;
 		for (auto &r : contactResidual)
 			r = ContactResidual{};
@@ -101,6 +103,8 @@ namespace instrument
 		if (!keepState)
 			reset();
 
+		terminationCount = 0;
+		terminationWeight = 0.0;
 		const Topology *topology = TopologyRegistry::forGeometry(knobs.geom);
 		if (topology == nullptr)
 		{
@@ -168,9 +172,10 @@ namespace instrument
 			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
 			const int group = k - k % courseSize;
 			const double tilt = std::pow(sorted.items[group].f / lowest, p.tilt);
-			const double shared = courseSize > 1 ? p.piano.sharedDecay * tilt : 0.0;
+			const bool boardPort = piano && noteMap && noteMap->soundboard && sorted.items[group + courseSize - 1].f < board::LIMIT_HZ;
+			const double shared = (courseSize > 1 || boardPort) ? p.piano.sharedDecay * tilt : 0.0;
 			if (courseSize > 1 && group == k)
-				projection[k / courseSize] = PianoUnison::projection(shared, dt, courseSize);
+				projection[k / courseSize] = boardPort ? 0.0 : PianoUnison::projection(shared, dt, courseSize);
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
 			const double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : generic + r.extraDecay;
@@ -179,6 +184,18 @@ namespace instrument
 			const double local = std::max(0.0, sigma - shared);
 			const double w = 2.0 * PI * r.f;
 			omega[k] = w;
+			// Project the centered displacement onto the normalized potential
+			// energy coordinate of the discrete oscillator. Slopes alternate at L.
+			if (boardPort)
+			{
+				const double norm = 2.0 * std::sqrt(mass) * std::sin(0.5 * w * dt) / dt;
+				const double sign = (group / courseSize) % 2 == 0 ? 1.0 : -1.0;
+				const double coupling = sign * std::sqrt(2.0 * shared / instrument::piano::BRIDGE_MOBILITY);
+				reaction[k] = 0.5 * coupling * norm;
+				motion[k] = coupling / norm;
+				terminationWeight += coupling * coupling;
+				terminationCount = k + 1;
+			}
 			const double wd = std::sqrt(std::max(w * w - local * local, MIN_DAMPED_OMEGA_SQUARED));
 			const double radius = std::exp(-local * dt);
 
@@ -249,6 +266,37 @@ namespace instrument
 			horizontal[k] *= scale;
 			previousHorizontal[k] *= scale;
 		}
+	}
+
+	double ResonatorBank::bridgeForce() const
+	{
+		double sum = 0.0;
+		for (int k = 0; k < terminationCount; ++k)
+			sum += reaction[k] * (q[k] + q1[k]);
+		return sum;
+	}
+
+	void ResonatorBank::moveBridge(double distance)
+	{
+		for (int k = 0; k < terminationCount; ++k)
+		{
+			const double delta = motion[k] * distance;
+			q[k] -= delta;
+			q1[k] -= delta;
+		}
+	}
+
+	double ResonatorBank::transverseEnergy(double dt) const
+	{
+		double sum = 0.0;
+		for (int k = 0; k < count; ++k)
+		{
+			const double angle = omega[k] * dt * 0.5;
+			const double x = std::sin(angle) * (q[k] + q1[k]);
+			const double y = std::cos(angle) * (q[k] - q1[k]);
+			sum += x * x + y * y;
+		}
+		return 0.5 * mass * sum / (dt * dt);
 	}
 
 	double ResonatorBank::couplingDisplacement() const

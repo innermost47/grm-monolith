@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
 #include "models/PianoString.hpp"
+#include "models/Soundboard.hpp"
 
 namespace instrument
 {
@@ -13,6 +14,7 @@ namespace instrument
 	{
 		BodyScale notes[NOTE_MAP_SIZE];
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
+		const Soundboard *soundboard = nullptr;
 		double referenceF0 = 0.0; // Fundamental of the unmodulated body used by the solver.
 		bool active = false;
 	};

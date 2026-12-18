@@ -44,6 +44,7 @@ namespace instrument
 		void updateLiveParams(const Model &model, double sampleRate);
 		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0);
 
+		ResonatorBank &body(int module) { return bodies[module]; }
 		bool isActive() const { return active; }
 		bool holdsModule(int moduleIdx) const { return active && moduleHeld[moduleIdx] && !isFading(); }
 		int getNote() const { return note; }

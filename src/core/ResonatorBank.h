@@ -36,6 +36,12 @@ namespace instrument
 
 		// Displacement of the coupling point (m), where sympathetic springs attach.
 		double couplingDisplacement() const;
+
+		// Mechanical interface at the string termination, independent of the pickup.
+		double bridgeForce() const;
+		double bridgeWeight() const { return terminationWeight; }
+		void moveBridge(double distance);
+		double transverseEnergy(double dt) const;
 		// Volume the body sweeps (m^3), what pushes the air behind it (0 for bodies that do not push air as a piston).
 		double volumeDisplacement() const;
 
@@ -78,6 +84,9 @@ namespace instrument
 
 		int count = 0;
 		int courseSize = 1;
+		int terminationCount = 0;
+		double terminationWeight = 0.0;
+		double reaction[BANK_MODE_CAPACITY], motion[BANK_MODE_CAPACITY];
 		double projection[BANK_MODE_CAPACITY / 2] = {};
 		template <int Size>
 		double tickCourse(double *now, double *previous, double force, double coupling, double dt, bool smooth);

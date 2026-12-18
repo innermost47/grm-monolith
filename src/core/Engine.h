@@ -7,6 +7,7 @@
 #include "core/KeyboardVoices.h"
 #include "core/OutputStage.h"
 #include "core/RoomDSP.h"
+#include "core/SharedBridge.h"
 #include "core/VoiceCompressor.h"
 #include "models/Model.hpp"
 #include "models/OutputBuses.hpp"
@@ -66,6 +67,8 @@ namespace instrument
 		ModularVoice sequencerVoice;
 		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
 		RoomDSP room;
+		SharedBridge bridges[NUM_MODULES];
+		void exchangeBridgeMotion();
 		bool roomPrepared = false;
 		OutputStage output;
 		OutputStage stemOutputs[NUM_MODULES];

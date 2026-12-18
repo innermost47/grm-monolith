@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/CoreConstants.hpp"
+#include "models/Soundboard.hpp"
+
+namespace instrument
+{
+	class ResonatorBank;
+
+	// One mechanical junction per instrument. All ports are sampled before
+	// any is updated, including when a sequenced note joins the keyboard.
+	class SharedBridge
+	{
+	public:
+		void configure(const Soundboard *design, double sampleRate);
+		void reset();
+		void connect(ResonatorBank &bank);
+		void tick();
+		double energy() const;
+
+	private:
+		const Soundboard *model = nullptr;
+		double dt = 0.0, mobility = 0.0;
+		double cosine[board::CAPACITY]{}, sine[board::CAPACITY]{};
+		double displacement[board::CAPACITY]{}, velocity[board::CAPACITY]{};
+		ResonatorBank *ports[VOICE_POOL_SIZE + 1]{};
+		int count = 0;
+	};
+}

@@ -17,6 +17,7 @@
 #include "core/PianoScaleSolver.h"
 #include "core/PianoUnison.h"
 #include "core/ResonatorBank.h"
+#include "core/SharedBridge.h"
 #include "core/topologies/StringTopology.h"
 #include "support/BandEnergy.h"
 #include "support/PianoReference.hpp"
@@ -106,6 +107,51 @@ namespace grmtest
 				common = total;
 			}
 			return common < 1.0 && energy(now[1], prev[1]) > 0.0;
+		}
+
+		bool verifyBridge(const Model &model)
+		{
+			const auto &map = model.noteMaps[0];
+			const auto *design = map.soundboard;
+			if (!design || design->plateCount <= 0 || design->plateCount >= design->count)
+				return false;
+			std::printf("Bridge: %d plate and %d inter-rib modes\n", design->plateCount, design->count - design->plateCount);
+			SharedBridge bridge;
+			for (double rate : MODAL_RATES)
+			{
+				const double dt = 1.0 / rate;
+				bridge.configure(design, rate);
+				for (int direction : {-1, 1})
+				{
+					ResonatorBank first, second;
+					first.setup(model.modules[0], Tuning::noteFrequency(CHECK_KEY), rate, false, &map);
+					second.setup(model.modules[0], Tuning::noteFrequency(CHECK_KEY + OCTAVE_SEMITONES), rate, false, &map);
+					auto &source = direction < 0 ? first : second;
+					auto &receiver = direction < 0 ? second : first;
+					source.tick(1.0, 0.0, dt);
+					double transfer = 0.0;
+					for (int frame = 0; frame < RENDER_BLOCK_SIZE; ++frame)
+					{
+						auto energy = [&] { return first.transverseEnergy(dt) + second.transverseEnergy(dt) + bridge.energy(); };
+						const double before = energy();
+						bridge.connect(first);
+						bridge.connect(second);
+						bridge.tick();
+						// Only the board's free evolution can remove energy in this step.
+						if (!(before > 0.0 && energy() <= before * (1.0 + GOLDEN_TOLERANCE)))
+							return false;
+						source.tick(0.0, 0.0, dt);
+						const double output = receiver.tick(0.0, 0.0, dt);
+						transfer += output * output;
+					}
+					if (!(bridge.energy() > 0.0 && transfer > 0.0 && std::isfinite(transfer)))
+						return false;
+					bridge.reset();
+					if (bridge.energy() != 0.0)
+						return false;
+				}
+			}
+			return true;
 		}
 
 		bool verifyCourses(const Model &model)
@@ -470,7 +516,7 @@ namespace grmtest
 		settings.values.at("m1_shape") = 1.0f;
 		auto model = std::make_unique<instrument::Model>();
 		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->noteMaps[0].active ||
-			!verifyScale(*model) || !verifyCourses(*model))
+			!verifyScale(*model) || !verifyCourses(*model) || !verifyBridge(*model))
 			return false;
 		for (size_t row = 0; row < NOTES.size(); ++row)
 			if (!comparePartials(*model, row))

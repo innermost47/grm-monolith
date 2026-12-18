@@ -10,6 +10,8 @@ namespace instrument
 	{
 		sampleRate = sr;
 		room.prepare(sr);
+		for (int i = 0; i < NUM_MODULES; ++i)
+			bridges[i].configure(model.noteMaps[i].soundboard, sr);
 		room.keyRenderer().configure(model.roomKeys);
 		output.prepare(sr);
 		for (auto &stem : stemOutputs)
@@ -22,6 +24,8 @@ namespace instrument
 	void Engine::reset()
 	{
 		voices.reset();
+		for (auto &bridge : bridges)
+			bridge.reset();
 		sequencerVoice.reset();
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
@@ -54,6 +58,8 @@ namespace instrument
 			return false;
 
 		model = m;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			bridges[i].configure(m.noteMaps[i].soundboard, sampleRate);
 		room.applyConfig(m.room);
 		room.keyRenderer().configure(m.roomKeys);
 
@@ -212,6 +218,8 @@ namespace instrument
 	// them before reaching the limit: cleared at once, the other modules sound again instead of being ducked.
 	void Engine::clearAfterDivergence()
 	{
+		for (auto &bridge : bridges)
+			bridge.reset();
 		room.reset();
 		output.reset();
 		for (auto &stem : stemOutputs)
@@ -225,6 +233,22 @@ namespace instrument
 		buses.mainLeft = buffer.getWritePointer(0);
 		buses.mainRight = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
 		renderRange(buses, startSample, numSamples);
+	}
+
+	void Engine::exchangeBridgeMotion()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			if (!model.noteMaps[i].soundboard)
+				continue;
+			auto &bridge = bridges[i];
+			for (int slot : voices)
+				if (voices[slot].holdsModule(i))
+					bridge.connect(voices[slot].body(i));
+			if (sequencerVoice.holdsModule(i))
+				bridge.connect(sequencerVoice.body(i));
+			bridge.tick();
+		}
 	}
 
 	void Engine::renderRange(const OutputBuses &buses, int startSample, int numSamples)
@@ -243,6 +267,7 @@ namespace instrument
 		{
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
+			exchangeBridgeMotion();
 			const double keyMix = room.keyRenderer().beginSample();
 			const double keyGain = headroomGain * keyMix;
 			for (int voice : voices)
