@@ -8,7 +8,7 @@ note. Pulling the wheel down does nothing: a sitar string can only be pulled.
 To play a descending meend, push the wheel up before the note, then let it
 return.
 
-The finger pulls only the note it stops. The latest note follows the wheel, and a new note starts with the wheel where it is. Earlier notes keep the pull they had when the next note came.
+The wheel pulls only the notes whose key is held, and a new note starts with the wheel where it is. A released note keeps the pull it had, so its release never bends, even with no loss and no damper. Sequencer notes are not pulled.
 
 Only a module set to Sitar responds. The tarab (sympathetic wires) are never
 pulled. They keep their tuning and answer the bent note as it passes their
@@ -89,6 +89,6 @@ force.
 - Laws on stopped sitar notes only.
 - The wheel in the engine: +7.018 semitones measured against +7.020 from the law at MIDI 60. Wheel down gives 0, and a guitar module is not affected.
 - Bit-identical output on an open string with the tarab ringing.
-- Only the latest note following the wheel, while earlier notes keep their pull.
+- Only held notes follow the wheel, and a released note keeps its pull.
 - A live pull settling at +6.99 semitones and returning within 2 cents.
 - No allocation on the audio thread.

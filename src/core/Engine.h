@@ -39,7 +39,7 @@ namespace instrument
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down);
 		void setPedalValue(int value);
-		// MIDI pitch wheel (14 bits): its upper half pulls the sitar strings along their pardas (meend).
+		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
 		void setPitchWheel(int value);
 		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);

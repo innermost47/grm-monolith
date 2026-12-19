@@ -148,9 +148,9 @@ namespace grmtest
 			return left.empty() ? 0.0 : PitchDetector::detect(left, DEFAULT_SAMPLE_RATE, Tuning::noteFrequency(NOTE) * 1.25);
 		}
 
-		// The finger pulls only the note it stops: an earlier note keeps its pull, a new one starts where the
-		// wheel is, and a restruck key takes the wheel back.
-		bool latestOnly()
+		// Only held keys follow the wheel; a new note starts where the wheel is; a released note keeps its pull,
+		// so its release never bends.
+		bool heldOnly()
 		{
 			auto model = std::make_unique<Model>();
 			if (!NetworkSolver::solve(sitar(), DEFAULT_SAMPLE_RATE, *model))
@@ -159,13 +159,18 @@ namespace grmtest
 			const int first = voices->attack(*model, NOTE, 0.9, DEFAULT_SAMPLE_RATE);
 			voices->applyMeend(0.5);
 			const int second = voices->attack(*model, NOTE + 2, 0.9, DEFAULT_SAMPLE_RATE);
-			const bool started = (*voices)[second].getMeend() == 0.5;
+			if (first < 0 || second < 0 || first == second)
+				return false;
+			auto &a = (*voices)[first];
+			auto &b = (*voices)[second];
+			const bool started = b.getMeend() == 0.5;
 			voices->applyMeend(1.0);
-			const bool frozen = (*voices)[first].getMeend() == 0.5 && (*voices)[second].getMeend() == 1.0;
+			const bool held = a.getMeend() == 1.0 && b.getMeend() == 1.0;
+			a.release();
 			voices->applyMeend(0.0);
-			const bool followed = (*voices)[first].getMeend() == 0.5 && (*voices)[second].getMeend() == 0.0;
-			std::printf("  new note starts at the wheel %d, earlier note frozen %d, latest follows %d\n", started, frozen, followed);
-			return first >= 0 && second >= 0 && first != second && started && frozen && followed;
+			const bool released = a.getMeend() == 1.0 && b.getMeend() == 0.0;
+			std::printf("  new note starts at the wheel %d, held notes follow %d, released note keeps its pull %d\n", started, held, released);
+			return started && held && released;
 		}
 
 		// An open string has no parda to pull: with the tarab ringing, the wheel must change nothing at all,
@@ -278,7 +283,7 @@ namespace grmtest
 			check("Laws on stopped sitar notes only", solved()) &&
 			check("Wheel pulls the sitar only, upwards, without allocation", heard()) &&
 			check("Open strings and tarab never pulled", tarabUntouched()) &&
-			check("Only the latest note follows the wheel", latestOnly()) &&
+			check("Only held notes follow the wheel", heldOnly()) &&
 			check("Live and pre-pulled meend, settled and released", live(wavPath));
 	}
 }

@@ -146,8 +146,7 @@ namespace instrument
 	void Engine::setPitchWheel(int value)
 	{
 		const double pull = std::clamp(static_cast<double>(value - meend::WHEEL_CENTRE) / (meend::WHEEL_TOP - meend::WHEEL_CENTRE), 0.0, 1.0);
-		voices.applyMeend(pull);
-		sequencerVoice.applyMeend(pull);
+		voices.applyMeend(pull); // keyboard notes only: the sequencer is not under the player's fingers
 	}
 
 	void Engine::setPedalValue(int value)
