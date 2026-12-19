@@ -24,6 +24,7 @@ namespace instrument
 		LipGesture lips;
 		VocalPlan vocal;
 		double harmonic = vocal::DEFAULT_PARTIAL; // F2 / F0 of an overtone voice
+		double meend = 0.0; // sitar pull, as a share of the note's reach (MIDI pitch wheel)
 		StringSet stringSet = GenericStrings;
 		StringBridge stringBridge = FollowStringSet;
 		int stringCourse = 0;

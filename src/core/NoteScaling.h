@@ -13,5 +13,10 @@ namespace instrument
 	{
 	public:
 		static BodyModuleParams apply(const BodyModuleParams &params, const NoteMap &map, double frequency);
+		// The map entry a string set plays `frequency` on: wires are discrete, never interpolated.
+		static int wireNote(double frequency);
+		// `params` played on `map` with the sitar pull it carries (tension and speaking length), and the
+		// frequency the pulled wire sounds.
+		static BodyModuleParams pulled(const BodyModuleParams &params, const NoteMap &map, double &frequency);
 	};
 }

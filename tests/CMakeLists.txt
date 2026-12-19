@@ -53,6 +53,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/StringSetTest.cpp
     cases/StringBridgeTest.cpp
     cases/TarabTest.cpp
+    cases/MeendTest.cpp
     cases/VocalTest.cpp
     cases/PersistentStringsTest.cpp
     cases/ExtremeSettingsTest.cpp
@@ -73,6 +74,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/GoldenStore.cpp
     support/LegacySession.cpp
     support/LevelStatistics.cpp
+    support/ListeningCopy.cpp
     support/OfflineRenderer.cpp
     support/PitchDetector.cpp
     support/RoomFinishOverrides.cpp

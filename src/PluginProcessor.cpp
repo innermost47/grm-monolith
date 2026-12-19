@@ -260,6 +260,16 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		}
 	};
 
+	// Controllers act the same whether the keys play notes or patterns.
+	const auto controllers = [this](const juce::MidiMessage &msg)
+	{
+		midiLearn.processMidiMessage(msg);
+		if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
+			engine.setPedalValue(msg.getControllerValue());
+		else if (msg.isPitchWheel())
+			engine.setPitchWheel(msg.getPitchWheelValue());
+	};
+
 	for (const auto metadata : midiMessages)
 	{
 		const int position = juce::jlimit(0, numSamples - 1, metadata.samplePosition);
@@ -270,9 +280,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			// group before triggering that step, including a loop's note-off/note-on pair.
 			playStepsUntil(position - 1 - (allowLateKey ? 1 : 0));
 			renderUntil(position);
-			midiLearn.processMidiMessage(msg);
-			if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
-				engine.setPedalValue(msg.getControllerValue());
+			controllers(msg);
 			if (msg.isNoteOn() || msg.isNoteOff())
 				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
 			continue; // the keys play the patterns, never notes
@@ -280,9 +288,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
 		playStepsUntil(position);
 		renderUntil(position);
-		midiLearn.processMidiMessage(msg);
-		if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
-			engine.setPedalValue(msg.getControllerValue());
+		controllers(msg);
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())

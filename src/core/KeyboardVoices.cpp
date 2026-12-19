@@ -10,6 +10,7 @@ namespace instrument
 		for (int index : *this)
 			slots[index].reset();
 		count = 0;
+		latest = -1;
 	}
 
 	void KeyboardVoices::collect()
@@ -70,7 +71,9 @@ namespace instrument
 			auto &voice = slots[i];
 			if (model.persistentStrings && !voice.isFading() && voice.getNote() == note)
 			{
+				voice.applyMeend(meendPull);
 				voice.restrike(model, velocity);
+				latest = i;
 				return -1;
 			}
 			int &candidate = voice.isFading() ? fading : (voice.isKeyDown() ? held : released);
@@ -94,7 +97,16 @@ namespace instrument
 			*pos = free;
 			++count;
 		}
+		slots[free].applyMeend(meendPull);
 		slots[free].start(model, note, velocity, sampleRate);
+		latest = free;
 		return free;
+	}
+
+	void KeyboardVoices::applyMeend(double pull)
+	{
+		meendPull = pull;
+		if (latest >= 0 && slots[latest].isActive())
+			slots[latest].applyMeend(pull);
 	}
 }

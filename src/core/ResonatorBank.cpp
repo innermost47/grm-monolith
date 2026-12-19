@@ -137,7 +137,7 @@ namespace instrument
 		const bool vocalSource = knobs.geom == GEOM_VOCAL_TRACT && knobs.exciter == ExciterVoice
 			&& knobs.vocal.style != vocal::Legacy;
 		const double baseF0 = keytracked || vocalSource ? noteF0 : topology->fundamental(knobs);
-		const double f0 = baseF0 * std::pow(2.0, knobs.pitchOffset / SEMITONES_PER_OCTAVE);
+		double f0 = baseF0 * std::pow(2.0, knobs.pitchOffset / SEMITONES_PER_OCTAVE);
 		// The solver scales dimensions by the interval from the body's own pitch. A geometry LFO
 		// moves that origin, so read the equivalent interval without changing the played frequency.
 		BodyModuleParams p = knobs;
@@ -145,8 +145,11 @@ namespace instrument
 		{
 			const double ownF0 = topology->fundamental(knobs);
 			const double ratio = ownF0 > 0.0 && noteMap->referenceF0 > 0.0 ? noteMap->referenceF0 / ownF0 : 1.0;
-			p = NoteScaling::apply(knobs, *noteMap, f0 * ratio);
+			double played = f0 * ratio;
+			p = NoteScaling::pulled(knobs, *noteMap, played);
+			f0 = played / ratio;
 		}
+		builtMeend = knobs.meend;
 
 		// Changing the number of wires invalidates the old group stride.
 		if (contactPointsEnabled)

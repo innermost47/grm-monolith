@@ -3,6 +3,7 @@
 #pragma once
 #include "models/StringSet.hpp"
 #include "models/JawariProfile.hpp"
+#include "models/MeendLaw.hpp"
 #include "models/TarabPlan.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
@@ -16,6 +17,7 @@ namespace instrument
 	struct NoteMap
 	{
 		BodyScale notes[NOTE_MAP_SIZE];
+		MeendLaw meend[NOTE_MAP_SIZE]; // sitar only: the pull of each stopped note
 		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;

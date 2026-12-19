@@ -40,6 +40,8 @@ namespace instrument
 
 		// Mechanical interface at the string termination, independent of the pickup.
 		int pianoKey() const { return keyIndex; }
+		// The sitar pull the bank was last set up with (BodyModuleParams::meend).
+		double meend() const { return builtMeend; }
 		bool undamped() const;
 		void acceptMotion(int order, double x, double v, double dt);
 		double bridgeForce() const;
@@ -78,6 +80,7 @@ namespace instrument
 		double fundamentalStiffness() const;
 
 	private:
+		double builtMeend = 0.0;
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
 		// The topology's modes sorted by frequency (stable, so every listening position keeps the same order),
 		// split into doublets when detuned.

@@ -338,6 +338,8 @@ namespace instrument
 			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
 		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
+		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Sitar)
+			params.meend = meendPull;
 		return params;
 	}
 
@@ -379,6 +381,8 @@ namespace instrument
 					if (routing.active(target))
 						bodyChanged |= applyLfoModulation(i, target, params, routing.amount(target));
 			}
+			// A sitar pull changes the wire's tension, like an LFO changes a knob.
+			bodyChanged |= params.meend != bodies[i].meend();
 			if (bodyChanged)
 			{
 				bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);

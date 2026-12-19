@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "models/BodyModuleParams.hpp"
+#include "models/MeendLaw.hpp"
+#include "models/NoteMap.hpp"
+
+namespace instrument
+{
+	// Solves with the GRM how every stopped note of the sitar bends when pulled along its parda.
+	class MeendSolver
+	{
+	public:
+		// Fills map.meend for a keytracked sitar and clears it for any other body.
+		static void apply(const BodyModuleParams &params, NoteMap &map);
+		// Lateral force (N) that plays the observed meend at the easiest parda of the main string.
+		static double fingerForce();
+		// The unpulled law of `hz` stopped on sitar wire `wire`, and that wire's tension (N).
+		static MeendLaw fretted(int wire, double hz, double &tension);
+	};
+}

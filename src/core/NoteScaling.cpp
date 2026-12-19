@@ -3,6 +3,7 @@
 #include "core/NoteScaling.h"
 #include <algorithm>
 #include <cmath>
+#include "core/Meend.h"
 #include "core/Tuning.h"
 #include "core/PianoConstants.hpp"
 
@@ -19,7 +20,7 @@ namespace instrument
 		{
 			// A string boundary is discrete. Never interpolate wire gauges.
 			// A fractional note moves on the selected wire at fixed tension.
-			const int index = static_cast<int>(std::lround(position));
+			const int index = wireNote(frequency);
 			const auto &scale = map.notes[index];
 			const double sizeRatio = params.size / DEFAULT_BODY_SIZE;
 			BodyModuleParams q = params;
@@ -83,6 +84,27 @@ namespace instrument
 				: (PARAM_POSITION_MAX - params.pos) / (PARAM_POSITION_MAX - DEFAULT_STRIKE_POSITION);
 			q.pos += amount * travel * offset;
 		}
+		return q;
+	}
+
+	int NoteScaling::wireNote(double frequency)
+	{
+		const double position = std::clamp(Tuning::noteOf(frequency) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0);
+		return static_cast<int>(std::lround(position));
+	}
+
+	BodyModuleParams NoteScaling::pulled(const BodyModuleParams &params, const NoteMap &map, double &frequency)
+	{
+		BodyModuleParams q = apply(params, map, frequency);
+		const auto &law = map.meend[wireNote(frequency)];
+		if (!(params.meend > 0.0) || !(law.reach > 0.0))
+			return q;
+		// The parda stays where the note put it: only the tension and the slanted speaking length change.
+		const double pull = std::min(params.meend, 1.0) * law.reach;
+		const double tension = Meend::tensionRatio(law, pull), length = Meend::lengthRatio(law, pull);
+		q.tension *= tension;
+		q.size *= length;
+		frequency *= std::sqrt(tension) / length;
 		return q;
 	}
 }

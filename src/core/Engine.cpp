@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Engine.h"
+#include "core/MeendConstants.hpp"
 #include "core/PanLaw.h"
 #include <algorithm>
 #include <cmath>
@@ -50,6 +51,7 @@ namespace instrument
 		nextLfoPpq = 0.0;
 		sustainPedalDown = false;
 		pedalLift = 0.0;
+		setPitchWheel(meend::WHEEL_CENTRE);
 		divergence = false;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
@@ -139,6 +141,13 @@ namespace instrument
 	void Engine::setSustainPedal(bool down)
 	{
 		setPedalValue(down ? damper::FULL : 0);
+	}
+
+	void Engine::setPitchWheel(int value)
+	{
+		const double pull = std::clamp(static_cast<double>(value - meend::WHEEL_CENTRE) / (meend::WHEEL_TOP - meend::WHEEL_CENTRE), 0.0, 1.0);
+		voices.applyMeend(pull);
+		sequencerVoice.applyMeend(pull);
 	}
 
 	void Engine::setPedalValue(int value)

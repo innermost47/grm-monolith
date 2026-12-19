@@ -53,6 +53,9 @@ namespace instrument
 		int getNote() const { return note; }
 		bool isKeyDown() const { return keyDown; }
 		bool isSustainedByPedal() const { return pedalSustained; }
+		// MIDI pitch wheel pull (0 at rest, 1 at the top) of the sitar modules; other modules ignore it.
+		void applyMeend(double pull) { meendPull = pull; }
+		double getMeend() const { return meendPull; }
 		double getAge() const { return age; }
 		// What a module radiates (before its pan), and its panned output.
 		double getModuleOutput(int moduleIdx) const { return modOut[moduleIdx]; }
@@ -83,6 +86,7 @@ namespace instrument
 		bool diverged = false;
 		bool keyDown = false;
 		bool pedalSustained = false;
+		double meendPull = 0.0;
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};
 		double fadeGain = 1.0;

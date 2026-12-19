@@ -19,6 +19,7 @@
 #include "core/StringBridgeSolver.h"
 #include "core/TarabSolver.h"
 #include "core/VocalSolver.h"
+#include "core/MeendSolver.h"
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
@@ -256,6 +257,7 @@ namespace instrument
 				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
 			StringBridgeSolver::apply(m, outModel.noteMaps[i]);
+			MeendSolver::apply(m, outModel.noteMaps[i]);
 			TarabSolver::apply(settings, ParameterRegistry::modulePrefix(i), m, outModel.noteMaps[i]);
 			if (m.geom != GEOM_OFF)
 			{
