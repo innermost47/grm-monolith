@@ -50,8 +50,8 @@ public:
 	bool keyPressed(const juce::KeyPress &key) override;
 
 private:
-	juce::Rectangle<int> panelBounds() const;
-	int messageHeight(int width) const;
+	juce::Rectangle<int> panelBounds();
+	int messageHeight(int width);
 	template <class Row>
 	Row &addRow(std::unique_ptr<Row> row)
 	{

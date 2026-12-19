@@ -1,0 +1,90 @@
+# STR-11B | Guitar and jawari bridges
+
+Select a keytracked String, open **Body**, then choose the set, wire and
+bridge. The default follows the set. Classical guitar adds a moving plate
+and cavity. Sitar adds a curved unilateral contact. Fixed bridge disables
+both. Guitar with jawari combines them on any keytracked string. Strike
+with Piano above zero continues to use the piano scale and soundboard.
+
+## Acoustic design
+
+The low-frequency guitar uses [Christensen and Vistisen (1980)](https://doi.org/10.1121/1.384814),
+[Eqs. 6 and 11, Fig. 5 and p. 763](https://www.iuliusguitars.com/wp-content/uploads/2025/03/Christensen_Simple_model_low_frequency_1980.pdf).
+The velocity data give poles at 102 and 214 Hz, with quality factors 29
+and 25.8, and a Helmholtz zero at 124 Hz. The 80 g effective mass and
+550 cm² piston area are the paper's worked example. The measured mass
+range on four guitars was 60–110 g. The design combines these observations,
+so it does not identify a particular guitar.
+
+StringBridgeSolver constructs two positive mobility residues in cppgrm.
+They sum to one, with A₋ f₊² + A₊ f₋² = fH². For each pole the mechanical
+port is √(A / M) and the amplitude loss is π f / Q. The radiation port
+multiplies the mechanical port by ρ S f² / (4π r (f² − fH²)), including
+the relative sign of the air flow. The one-metre pressure reference and
+dry air density follow the existing room and soundboard conventions.
+This is a low-frequency model. The same two degrees of freedom receive
+higher partials, where they cannot represent the actual plate modes.
+
+The wire reaction is tension times modal slope, normalized by the energy
+coordinate of the oscillator. A doublet shares its shape weight equally.
+The midpoint junction from [STR-06](STR-06.md) exchanges motion with all
+attached wires. The guitar signal joins the pickup upstream of the room.
+
+## Curved contact
+
+[Vyasarayani et al. (2009)](https://doi.org/10.1121/1.3123403) give a
+parabola with base B = 300 mm, height h = 13 mm, apex at 150 mm, right
+edge at 173 mm and far end at L = 1060 mm. The GRM solves the static
+tangent x = L (1 − √(1 − B/L)). This leaves 10.55223 mm of exposed bridge.
+The gap at distance d beyond the tangent is 4 h d² / B². At the edge
+it reaches 64.3353 µm. The measured open-string profile remains fixed
+as the speaking length changes. Fret height and moving tangency under
+lateral bends are outside this model.
+
+The rigid obstacle uses the Signorini condition described in
+[Issanchou et al. (2018)](https://doi.org/10.1121/1.5039740). Monolith
+uses a position projection in its existing modal coordinates. Four
+equally spaced samples of the exposed lip and the 32-mode budget are
+numerical approximations. Samples beyond the vibrating segment are
+excluded. There is no inferred contact stiffness, restitution coefficient
+or material for the bridge.
+
+With C the normalized shape matrix, gaps g and free displacement q,
+the network requires q′ = q + Cᵀ λ, g + C q′ ≥ 0, λ ≥ 0 and zero product
+of each reaction and its gap. The real-time reduction eliminates q′
+and solves the active rows of C Cᵀ with a bounded search. A moving
+support can put the previous endpoint inside the curve. In that case
+the constraint permits its existing penetration for that step to avoid
+injecting energy. During an ordinary free step, each active row does
+nonpositive work against the previous feasible displacement. This model
+has a single contact plane. It does not simulate friction, detailed
+surface compliance or a second set of sympathetic strings.
+
+## Checks and reproducible listening
+
+StringBridge checks the geometry, radiation, antiresonance, routing and
+the real-time reduction against a separate cppgrm network across all 16
+contact subsets. The impulse tests use MIDI 21, 55, 60 and 108 at 44.1,
+48 and 96 kHz with and without doublets. Over 4096 samples the energy of
+two wires plus bridge never exceeded the initial energy within 10⁻⁶.
+There were zero tracked heap allocations in the tested audio paths.
+GrmStringBridgeUiTests checks menu gestures, stored wire selection, the
+piano switches, text bounds and keytrack visibility in the JUCE editor.
+
+Use the [STR-01 protocol](STR-01.md) with the same MIDI and
+`--string-profile guitar` or `--string-profile sitar`. All files contain
+1,147 note attacks. RMS and high-band share were computed before applying
+the listening gain. The comparison excerpt uses seconds 57–62 per file,
+matched RMS and a half-second silent separator.
+
+| Profile | RMS dBFS | Share above 2 kHz, dB | Listening gain, dB |
+| --- | ---: | ---: | ---: |
+| Piano, both versions | −29.496 | −23.190 | +13.425 |
+| Guitar STR-11A | −38.963 | −22.209 | +23.058 |
+| Guitar STR-11B | −39.273 | −21.931 | +23.344 |
+| Sitar STR-11A | −38.964 | −22.161 | +23.309 |
+| Sitar STR-11B | −39.178 | −14.335 | +23.225 |
+
+The piano WAV is byte-identical to STR-11A. The 7.83 dB change in sitar
+high-band share quantifies the spectral change on this performance.
+An acoustic match would require a paired recording and geometry.

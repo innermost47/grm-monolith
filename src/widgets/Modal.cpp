@@ -105,17 +105,23 @@ bool Modal::keyPressed(const juce::KeyPress &key)
 	return true; // a dialog keeps the keys from the window behind it
 }
 
-int Modal::messageHeight(int width) const
+int Modal::messageHeight(int width)
 {
+	if (message.getText().isEmpty() || width <= 0)
+		return 0;
+	// The theme computes the line count from the inner label height.
+	// Measure the same usable width and reserve complete lines plus borders.
+	const auto border = message.getLookAndFeel().getLabelBorderSize(message);
 	juce::AttributedString text;
 	text.append(message.getText(), message.getFont());
 	juce::TextLayout layout;
-	layout.createLayout(text, static_cast<float>(width));
-	return static_cast<int>(std::ceil(layout.getHeight()));
+	layout.createLayout(text, static_cast<float>(std::max(1, width - border.getLeftAndRight())));
+	const float lines = layout.getNumLines() * message.getFont().getHeight();
+	return border.getTopAndBottom() + static_cast<int>(std::ceil(std::max(layout.getHeight(), lines)));
 }
 
 // As wide as the family's dialog, as tall as its content needs (title, message, rows, buttons).
-juce::Rectangle<int> Modal::panelBounds() const
+juce::Rectangle<int> Modal::panelBounds()
 {
 	const auto &d = dimensions;
 	const int width = std::min(d.modalWidth, getWidth());
