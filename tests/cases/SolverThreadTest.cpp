@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <thread>
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
@@ -49,16 +50,19 @@ namespace grmtest
 
 	bool SolverThreadTest::run()
 	{
+		// A model is over 100 KB and the exchange holds three: on the stack they overflow Windows' 1 MB.
 		FakeParameterSource source;
-		instrument::TripleBuffer<instrument::Model> exchange;
+		const auto exchangeOwner = std::make_unique<instrument::TripleBuffer<instrument::Model>>();
+		auto &exchange = *exchangeOwner;
 		instrument::SolverThread solver(source, exchange);
-		instrument::Model received;
+		const auto receivedOwner = std::make_unique<instrument::Model>();
+		auto &received = *receivedOwner;
 		bool ok = true;
 
 		auto expectedFor = [&](double rate)
 		{
-			instrument::Model expected;
-			instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(source), rate, expected);
+			auto expected = std::make_unique<instrument::Model>();
+			instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(source), rate, *expected);
 			return expected;
 		};
 
@@ -67,16 +71,16 @@ namespace grmtest
 
 		solver.setSampleRate(48000.0);
 		ok &= expect(waitForModel(exchange, received, [](const auto &m) { return m.solvedSampleRate == 48000.0; }, WAIT_TIMEOUT) &&
-						 sameRoom(received, expectedFor(48000.0)),
+						 sameRoom(received, *expectedFor(48000.0)),
 					 "initial model is solved at 48 kHz");
 
 		solver.setSampleRate(96000.0);
 		ok &= expect(waitForModel(exchange, received, [](const auto &m) { return m.solvedSampleRate == 96000.0; }, WAIT_TIMEOUT) &&
-						 sameRoom(received, expectedFor(96000.0)),
+						 sameRoom(received, *expectedFor(96000.0)),
 					 "sample-rate change triggers a re-solve at 96 kHz without any parameter change");
 
 		source.set("coup_room", 30.0f);
-		ok &= expect(waitForModel(exchange, received, [&](const auto &m) { return sameRoom(m, expectedFor(96000.0)); }, WAIT_TIMEOUT),
+		ok &= expect(waitForModel(exchange, received, [&](const auto &m) { return sameRoom(m, *expectedFor(96000.0)); }, WAIT_TIMEOUT),
 					 "parameter change triggers a re-solve");
 
 		source.set("m1_thickness", std::numeric_limits<float>::quiet_NaN());
