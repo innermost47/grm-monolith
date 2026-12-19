@@ -1,28 +1,24 @@
-# GRM Monolith 0.6.0 — A solved piano, guitar, violin, harp and sitar
+# GRM Monolith 0.6.1 — Bend the sitar, sing an overtone
 
-## A piano built from its wires
+## Meend on the sitar
 
-Choose **String**, **Strike** and **Keytrack**, then raise **Piano**. Each key now plays its own wires, solved by the GRM from measured string data instead of one stretched body.
+Choose **String**, **Keytrack** and the **Sitar** string set, then push the MIDI **pitch wheel** up. The played string is pulled sideways along its parda, as in a meend. The note rises slowly, then faster, up to the largest pull a player can make on that note: the end of the parda, or the force of a finger identified from the observed fifth on the main string.
 
-- Notes carry one to three wires with their own tension, length, core and winding, stiffness and tuning stretch across the 88 keys. The wires of a note are coupled and decay in two stages.
-- Notes share a ribbed soundboard through the bridge, so one key moves the strings of the others.
-- A wool felt hammer compresses, rebounds and loses energy as it does on a real action.
-- Dampers cover only part of the string, with a continuous sustain pedal and free strings ringing in sympathy.
-- The soundboard radiates through the lid. Use **Body** to open the lid, move to the player's side or solo the board.
-- The number of modes follows each note, and the cost stays free of allocations.
+- Pulling the wheel down does nothing. To play a descending meend, push the wheel up before the note and let it return.
+- The wheel moves only the keys you are holding. A released note, with or without the sustain pedal, keeps its pitch, even with no loss and no damper. Sequencer notes are not pulled.
+- Open strings and the sympathetic strings are never pulled. They keep their tuning and answer the bent note as it passes their pitches.
+- Other string sets ignore the wheel.
 
-## Play guitar, violin, harp and sitar
+## A voice that sings without breath
 
-Open **Body** on a String with Keytrack on and pick a **String Set**: classical guitar, violin, wire harp or sitar. Each set uses its published tensions and scale lengths. Notes pick the string and the fingered length on their own, or choose a fixed **String Number**. Pluck or bow any set. Old sounds keep Standard / Piano.
+The **Voice** exciter has a new **Voice** button on the module.
 
-## Bridges, jawari included
+- **Choir**, **Solo** and **Overtone** styles. The breath level is solved from a target harmonics-to-noise ratio, so a pad no longer carries a fixed hiss. **Legacy (0.6.0)** keeps the earlier choir.
+- On a **Vocal Tract**, the new continuous **Harmonic** knob next to **Vowel** moves the formants onto a harmonic of the held note, as in overtone singing. Try an A at 110 Hz with a 0.17 m tract. Glide between harmonics, or give it to an LFO.
+- Sounds saved before 0.6.1 keep their former voice and their LFO routing.
 
-**String Bridge** follows the set or takes a guitar bridge, a sitar jawari or both. The jawari is a curved bridge where the string touches and leaves the surface, which produces the sitar's buzz. The contact is one-sided and conserves energy.
+## Under the hood
 
-## Safer and better measured
+- The editor tests deliver pending messages correctly after a change, so the new controls are covered end to end.
 
-- The engine now catches a body whose loss turns negative before it spreads through the bridge, and recovers once the body is sane again.
-- Dispersion is identified back from the partials and checked against independent piano measurements.
-- Level tests cover the new sets and the jawari at default force.
-
-![GRM Monolith 0.6.0](https://github.com/innermost47/grm-monolith/raw/v0.6.0/docs/screenshot-0.5.3.png)
+![GRM Monolith 0.6.1](https://github.com/innermost47/grm-monolith/raw/v0.6.1/docs/screenshot-0.5.3.png)

@@ -17,14 +17,20 @@ Free software under the AGPL-3.0.
 
 ## Recent releases
 
-### [0.6.0](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.0)
+### [0.6.1](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.1)
+
+- Bend sitar notes with the **MIDI pitch wheel**: pushing it up pulls the played string sideways along its parda, the way a meend does. The note rises slowly then faster, up to the largest pull a player can make on that note. The wheel only moves the keys you are holding: a released note keeps its pitch. Open strings and sympathetic strings are never pulled.
+- Sing without breath: the **Voice** exciter now has a Choir, a Solo and an **Overtone** style, a solved aspiration level, and a continuous **Harmonic** knob beside **Vowel** that picks which harmonic of a held note the vocal tract rings on. Sounds saved before keep their former voice.
+- **Harmonic** is an LFO target. Older sounds keep their LFO-to-LFO routing.
+
+### 0.6.0
 
 - Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
 - Pick a **String Set** (classical guitar, violin, wire harp or sitar) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
 - Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and conserves energy.
 - The safety net isolates a body with negative loss before the bridge spreads it.
 
-### [0.5.3](https://github.com/innermost47/grm-monolith/releases/tag/v0.5.3)
+### 0.5.3
 
 - Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
@@ -97,7 +103,7 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
 * **Reed** uses a pressure-controlled valve for clarinet-like sounds. Existing presets keep the original Reed model.
 * **Lips** couples an outward-moving lip valve to the vocal tract and the vibrating body. Try a low held note on **Closed Tube** or **Cone**. Set **Breath** and **Tension**, sweep **Vowel** through A, E, I, O and U, then adjust **Amount** to blend the vowel into the breath. At zero, changing the vowel has no effect. Turn up **Call** to sing over the drone. **Pitch** sets the call interval in semitones. **Toot** selects a higher resonance and **Nose** simulates an inhalation while the cheeks sustain the sound. On a membrane, the bottom section switches between Lips and Snares.
-* **Voice**: a small choir of Rosenberg glottal pulses with vibrato, jitter and breath.
+* **Voice**: Rosenberg glottal pulses as a small **Choir**, a **Solo** singer or an **Overtone** drone, with vibrato, jitter and a solved breath level (the Voice button of the module). On a **Vocal Tract**, the **Harmonic** knob next to **Vowel** focuses the formants on a harmonic of the held note (an A at 110 Hz with a 0.17 m tract works well); it can be modulated by an LFO. Choose **Legacy (0.6.0)** for the earlier choir.
 * **Shake**: stochastic grain collisions, PhISEM (Cook 1997): the grains keep hitting at their own rate while the shake fades, only softer (as in Cook's simulated maraca), from 4 seeds to a cabasa's 512 beads; each grain is a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
 
 **Knobs that say what they do**: a module's knobs are named after what they set on its exciter and body (a bow's Pressure and Bow Speed, a reed's Breath and Embouchure, a voice's Pressed phonation, a shaker's Shake and Grains; Pluck, Bow, Drive or Hit Point; a string's Diameter, a tube's Bore Radius...). A knob is greyed only where turning it is not heard: every one is measured on every body and exciter by the test suite (less than 1 dB of change, about the smallest a listener hears).
