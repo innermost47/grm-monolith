@@ -1,24 +1,40 @@
-# GRM Monolith 0.6.1 — Bend the sitar, sing an overtone
+# GRM Monolith 0.6.2 — Pick a touch, shape the jawari
 
-## Meend on the sitar
+## Seven new ways to pluck
 
-Choose **String**, **Keytrack** and the **Sitar** string set, then push the MIDI **pitch wheel** up. The played string is pulled sideways along its parda, as in a meend. The note rises slowly, then faster, up to the largest pull a player can make on that note: the end of the parda, or the force of a finger identified from the observed fifth on the main string.
+Select the **Pluck** exciter, then open **Pluck** in the module header.
+Choose a finger pad, fingernail, steel mizrab, nylon pick, glass blade,
+brass blade or Mylar ribbon. Every tool can excite any body.
 
-- Pulling the wheel down does nothing. To play a descending meend, push the wheel up before the note and let it return.
-- The wheel moves only the keys you are holding. A released note, with or without the sustain pedal, keeps its pitch, even with no loss and no damper. Sequencer notes are not pulled.
-- Open strings and the sympathetic strings are never pulled. They keep their tuning and answer the bent note as it passes their pitches.
-- Other string sets ignore the wheel.
+**Free length** controls the exposed length of a pick or wire. A longer
+tip bends more and releases more slowly. On strings, **Contact width**
+changes how much of the string is touched, softening upper partials
+as the contact grows. Settings take effect on the next pluck.
 
-## A voice that sings without breath
+The GRM solves the tool's stiffness, effective mass and release time.
+Fractional sample integration preserves short releases at different
+sample rates. **Classic** retains the original pluck and is the default
+for existing sounds.
 
-The **Voice** exciter has a new **Voice** button on the module.
+## Shape the jawari
 
-- **Choir**, **Solo** and **Overtone** styles. The breath level is solved from a target harmonics-to-noise ratio, so a pad no longer carries a fixed hiss. **Legacy (0.6.0)** keeps the earlier choir.
-- On a **Vocal Tract**, the new continuous **Harmonic** knob next to **Vowel** moves the formants onto a harmonic of the held note, as in overtone singing. Try an A at 110 Hz with a 0.17 m tract. Glide between harmonics, or give it to an LFO.
-- Sounds saved before 0.6.1 keep their former voice and their LFO routing.
+On a keytracked String, the lower **String** row now replaces Snares.
+Select the **Sitar** string set or a bridge with jawari under **Body**
+to enable the **Jawari** knob. With Lips, switch the lower row to String.
 
-## Under the hood
+The knob changes the bridge curvature. Lower settings flatten the
+surface and bring it closer to the resting wire. The centre, **1×**,
+restores the original geometry. Explore the interaction with pluck
+tools, playing strength and sympathetic strings.
 
-- The editor tests deliver pending messages correctly after a change, so the new controls are covered end to end.
+The curvature range is a creative extension of the reference bridge.
+A tanpura's thread beneath the string remains outside this model.
 
-![GRM Monolith 0.6.1](https://github.com/innermost47/grm-monolith/raw/v0.6.1/docs/screenshot-0.5.3.png)
+## Compatibility and checks
+
+Existing sounds retain the original pluck and reference jawari.
+All 67 audio references pass, together with the targeted engine tests.
+The VST3 was played at 44.1, 48 and 96 kHz, and the tool selection was
+tested on strings and membranes. Sources and model assumptions are
+available in [PLUCK](https://github.com/innermost47/grm-monolith/blob/v0.6.2/docs/PLUCK.md)
+and [STR-11B](https://github.com/innermost47/grm-monolith/blob/v0.6.2/docs/STR-11B.md).

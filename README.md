@@ -17,6 +17,14 @@ Free software under the AGPL-3.0.
 
 ## Recent releases
 
+### [0.6.2](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.2)
+
+- Select **Pluck**, then open the **Pluck** button to choose a finger pad, fingernail, steel mizrab, nylon pick, glass blade, brass blade or Mylar ribbon. Each tool works on any body. **Classic** keeps the original pluck.
+- Adjust a pick's **Free length** to change its elastic release. On strings, change **Contact width** to soften the upper partials. The GRM solves tip stiffness, inertia and release time from the selected design.
+- The **String** row replaces Snares on keytracked strings. **Jawari** adjusts the curved bridge from flat to steep, with the original geometry at 1×. Select Sitar or a bridge with jawari under **Body**. With Lips, use the String tab in the lower row.
+- Existing sounds retain their pluck and jawari settings. The finger and pick designs, assumptions and sources are documented in [PLUCK](docs/PLUCK.md) and [STR-11B](docs/STR-11B.md).
+
+
 ### [0.6.1](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.1)
 
 - Bend sitar notes with the **MIDI pitch wheel**: pushing it up pulls the played string sideways along its parda, the way a meend does. The note rises slowly then faster, up to the largest pull a player can make on that note. The wheel only moves the keys you are holding: a released note keeps its pitch. Open strings and sympathetic strings are never pulled.
