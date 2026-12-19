@@ -3,6 +3,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "models/ControlContext.hpp"
 #include "models/ControlView.hpp"
 
 namespace instrument
@@ -14,7 +15,7 @@ namespace instrument
 	{
 	public:
 		// suffix: the knob's id without the module prefix ("force", "pos"…).
-		static ControlView view(const std::string &suffix, int geom, int exciter, bool keytrack);
+		static ControlView view(const std::string &suffix, const ControlContext &context);
 		// Every meaning an LFO target can take, on any body and exciter (each has its icon).
 		static const std::vector<std::string> &targetMeanings();
 	};

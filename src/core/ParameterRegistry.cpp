@@ -6,6 +6,7 @@
 #include "core/StringSetConstants.hpp"
 #include "core/StringBridgeConstants.hpp"
 #include "core/TarabTuning.h"
+#include "core/VocalConstants.hpp"
 #include <cmath>
 #include <string>
 #include <utility>
@@ -33,7 +34,8 @@ namespace instrument
 		// The knob each LFO target moves; a target is named as its knob.
 		constexpr const char *LFO_TARGET_SUFFIXES[LfoRateBase] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
 																	   "pickup", "loss", "tilt", "pan", "force", "hardness",
-																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount"};
+																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount",
+																	   vocal::HARMONIC_ID};
 		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose", "Vowel Amount"};
 		constexpr const char *LFO_TARGET_NONE = "None";
 
@@ -62,6 +64,11 @@ namespace instrument
 					const int index = (t - LfoRateBase) % LFOS_PER_MODULE;
 					lfoTargetNames.push_back(std::string("LFO ") + (index == 0 ? "" : std::to_string(index + 1) + " ")
 						+ (t < LfoDepthBase ? "Rate" : "Depth"));
+					continue;
+				}
+				if (t == LfoHarmonic)
+				{
+					lfoTargetNames.emplace_back(vocal::HARMONIC_NAME);
 					continue;
 				}
 				if (t >= LfoVowel)
@@ -258,6 +265,18 @@ namespace instrument
 				p.push_back(ParamDef::Menu(prefix + tarab::TONIC_ID, "Tarab Sa", pitches, tarab::DEFAULT_SA));
 				for (int slot = 0; slot < tarab::CAPACITY; ++slot)
 					p.push_back(ParamDef::Menu(prefix + TarabTuning::wireId(slot), "Tarab " + std::to_string(slot + 1), pins));
+			}
+			std::vector<std::string> air{"Aspiration off"};
+			for (int n = 1; n < vocal::AIR_COUNT; ++n)
+				air.push_back("Source HNR " + std::to_string(vocal::AIR_DB[n]) + " dB");
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = modulePrefix(i);
+				p.push_back(ParamDef::Menu(prefix + vocal::STYLE_ID, "Voice Style",
+					{std::begin(vocal::STYLES), std::end(vocal::STYLES)}));
+				p.push_back(ParamDef::Menu(prefix + vocal::AIR_ID, "Voice Air", air));
+				p.push_back(ParamDef::Float(prefix + vocal::HARMONIC_ID, vocal::HARMONIC_NAME, toFloat(vocal::FIRST_PARTIAL),
+					toFloat(vocal::LAST_PARTIAL), toFloat(vocal::DEFAULT_PARTIAL), ""));
 			}
 			return p;
 		}();

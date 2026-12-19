@@ -6,7 +6,7 @@
 #include <string>
 #include "../models/ControlView.hpp"
 
-// Watches what decides a module's knobs (its body, exciter and keytrack) and tells, on the message thread, when
+// Watches what decides a module's knobs (its body, exciter, keytrack and voice style) and tells, on the message thread, when
 // they change; then says what any knob of the module means (ModuleControls).
 class ModuleControlWatcher : private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
 {
@@ -18,6 +18,7 @@ public:
 	bool isModule() const { return module; }
 	bool hasStringOptions() const;
 	bool usesLips() const;
+	int exciter() const { return read("exciter"); }
 	bool hasSnares() const;
 	bool bodyOff() const;
 	bool keyboardEnabled() const;

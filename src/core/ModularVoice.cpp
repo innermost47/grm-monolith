@@ -88,6 +88,7 @@ namespace instrument
 		c.sampleRate = sampleRate;
 		c.frequency = moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
+		c.vocal = p.vocal;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX);
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
@@ -454,6 +455,10 @@ namespace instrument
 		case LfoHardness:
 			modParams.hardness = shifted(modParams.hardness, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 			return false;
+		case LfoHarmonic:
+			modParams.harmonic = shifted(modParams.harmonic, lfoVal, LFO_UNIT_DEPTH * (vocal::LAST_PARTIAL - vocal::FIRST_PARTIAL),
+				vocal::FIRST_PARTIAL, vocal::LAST_PARTIAL);
+			break;
 		case LfoVowel:
 		case LfoVowelAmount:
 		case LfoCall:

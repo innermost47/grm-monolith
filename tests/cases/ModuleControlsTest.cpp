@@ -50,12 +50,12 @@ namespace grmtest
 		// The exciter names its knobs.
 		for (const auto &e : EXPECTED)
 		{
-			const auto force = ModuleControls::view("force", GEOM_STRING, e.exciter, true).label;
-			const auto hardness = ModuleControls::view("hardness", GEOM_STRING, e.exciter, true).label;
-			const auto point = ModuleControls::view("pos", GEOM_STRING, e.exciter, true).label;
-			const auto profile = ModuleControls::view("shape", GEOM_STRING, e.exciter, true);
+			const auto force = ModuleControls::view("force", {GEOM_STRING, e.exciter, true}).label;
+			const auto hardness = ModuleControls::view("hardness", {GEOM_STRING, e.exciter, true}).label;
+			const auto point = ModuleControls::view("pos", {GEOM_STRING, e.exciter, true}).label;
+			const auto profile = ModuleControls::view("shape", {GEOM_STRING, e.exciter, true});
 			if (profile.heard != (e.exciter == ExciterStrike) || (profile.heard && profile.label != "Piano") ||
-				ModuleControls::view("shape", GEOM_STRING, e.exciter, false).heard)
+				ModuleControls::view("shape", {GEOM_STRING, e.exciter, false}).heard)
 				return false;
 			if (force != e.force || hardness != e.hardness || point != e.point)
 			{
@@ -82,13 +82,28 @@ namespace grmtest
 		for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
 			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
 			{
-				const auto view = ModuleControls::view(ParameterRegistry::lfoTargetSuffix(t), GEOM_OFF, exciter, true);
+				const auto view = ModuleControls::view(ParameterRegistry::lfoTargetSuffix(t), {GEOM_OFF, exciter, true});
 				if (view.heard)
 				{
 					std::printf("    %s is heard on a module without a body\n", view.label.c_str());
 					ok = false;
 				}
 			}
+
+		// Only an overtone voice on the vocal tract focuses a harmonic.
+		for (int geom = GEOM_OFF; geom < GEOM_COUNT; ++geom)
+			for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
+				for (int style = 0; style < vocal::StyleCount; ++style)
+				{
+					const auto view = ModuleControls::view(vocal::HARMONIC_ID, {geom, exciter, true, style});
+					const bool expected = geom == GEOM_VOCAL_TRACT && exciter == ExciterVoice && style == vocal::Overtone;
+					if (view.heard != expected || view.label != vocal::HARMONIC_NAME)
+					{
+						std::printf("    Harmonic on body %d, exciter %d, style %d: heard %d, expected %d\n", geom, exciter, style,
+									view.heard, expected);
+						ok = false;
+					}
+				}
 
 		// Every meaning a target can take, on every body and exciter, has its icon (the plugin preloads them all).
 		const auto &meanings = ModuleControls::targetMeanings();

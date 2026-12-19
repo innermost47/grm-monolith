@@ -59,14 +59,18 @@ namespace instrument
 	}
 
 	// Each formant is a resonance of the given bandwidth; the loss knob adds on top.
-	double VocalTractTopology::computeModes(const BodyModuleParams &p, double, ModeBuffer &modes) const
+	double VocalTractTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
 		double f[FORMANT_COUNT];
 		formants(p.shape, p.size, f);
 		for (int k = 0; k < FORMANT_COUNT; ++k)
 		{
-			const double bandwidth = bandwidthHz(f[k]);
-			modes.push({f[k], 1.0, 1.0, PI * bandwidth});
+			const auto &voice = p.vocal;
+			const double focused = f0 * std::clamp(p.harmonic, vocal::FIRST_PARTIAL, vocal::LAST_PARTIAL);
+			const bool focus = p.exciter == ExciterVoice && voice.style == vocal::Overtone
+				&& (k == 1 || (k == 2 && focused > vocal::MERGE_HZ));
+			const double hz = focus ? focused * (k == 1 ? 1.0 : voice.formantSpacing) : f[k];
+			modes.push({hz, 1.0, 1.0, focus ? voice.focusDecay : PI * bandwidthHz(hz)});
 		}
 		return AirColumn::mass(TRACT_RADIUS, p.size);
 	}

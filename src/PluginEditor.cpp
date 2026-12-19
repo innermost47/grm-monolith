@@ -7,6 +7,7 @@
 #include "models/LfoParams.hpp"
 #include "widgets/StringCourseMenu.h"
 #include "widgets/TarabEditor.h"
+#include "widgets/VoiceDialog.hpp"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
@@ -107,7 +108,8 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 		const int geom = static_cast<int>(std::lround(read("geom", 0.0f)));
 		const int exciter = static_cast<int>(std::lround(read("exciter", 0.0f)));
 		const bool keytrack = read("keytrack", 1.0f) >= 0.5f;
-		return juce::String(instrument::ModuleControls::view(suffix, geom, exciter, keytrack).label);
+		const int style = static_cast<int>(std::lround(read(instrument::vocal::STYLE_ID, 0.0f)));
+		return juce::String(instrument::ModuleControls::view(suffix, {geom, exciter, keytrack, style}).label);
 	};
 	access.strikePointLabelOf = [controlLabel](int track) { return controlLabel(track, "pos"); };
 	access.hardnessLabelOf = [controlLabel](int track) { return controlLabel(track, "hardness"); };
@@ -187,6 +189,10 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 
 		col->panels.push_back(std::make_unique<ParamPanel>(apvts, ms.prefix, ms.title, juce::Colour(ms.colour),
 														   ParamPanel::moduleSections(ms.prefix), rightClickCb));
+		col->panels.back()->setSourceAction([this, ms]
+		{
+			presentDialog(std::make_unique<VoiceDialog>(processor.getAPVTS(), ms.prefix, ms.title));
+		});
 		col->panels.back()->setBodyAction([this, ms]
 		{
 			auto shown = std::make_unique<Modal>(ms.title + " / Strings");

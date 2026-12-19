@@ -5,7 +5,8 @@
 
 namespace instrument
 {
-	// Destination of a module's LFO. Values are stored in sessions: append only, never reorder.
+	// Destination of a module's LFO. Values are stored in sessions: append module targets just before
+	// LfoRateBase, never reorder, and shift the stored LFO-to-LFO targets of older sounds (PresetState).
 	enum LfoTarget
 	{
 		LfoNone = 0,
@@ -27,6 +28,7 @@ namespace instrument
 		LfoToot,
 		LfoNose,
 		LfoVowelAmount,
+		LfoHarmonic,
 		LfoRateBase,
 		LfoDepthBase = LfoRateBase + LFOS_PER_MODULE,
 		LFO_TARGET_COUNT = LfoDepthBase + LFOS_PER_MODULE

@@ -36,18 +36,21 @@ namespace grmtest
 			const char *name;
 			int exciter;
 			int geom;
+			int voiceStyle = vocal::Choir;
 		};
 		// The body each exciter plays best, in ExciterType order.
 		constexpr Played PLAYED[EXCITER_TYPE_COUNT] = {{"strike", ExciterStrike, GEOM_BAR},	   {"pluck", ExciterPluck, GEOM_STRING},
 									 {"bow", ExciterBow, GEOM_STRING},		   {"blow", ExciterBlow, GEOM_OPEN_TUBE},
 									 {"reed", ExciterReed, GEOM_CLOSED_TUBE}, {"voice", ExciterVoice, GEOM_VOCAL_TRACT},
 									 {"shake", ExciterShake, GEOM_PLATE}, {"lips", ExciterLips, GEOM_CLOSED_TUBE}};
+		// The only voice whose tract follows the harmonic knob.
+		constexpr Played OVERTONE{"overtone", ExciterVoice, GEOM_VOCAL_TRACT, vocal::Overtone};
 
 		// About the smallest change of level a listener hears (Zwicker & Fastl, Psychoacoustics, 2007, ch. 7).
 		constexpr double JUST_AUDIBLE_DB = 1.0;
 
 		const char *const KNOBS[] = {"pitch", "size", "thickness", "tension", "shape", "pos", "pickup", "loss",
-									 "tilt", "detune", "force", "hardness", "release"};
+									 "tilt", "detune", "force", "hardness", "release", vocal::HARMONIC_ID};
 
 		const ParamDef &definition(const std::string &id)
 		{
@@ -70,6 +73,7 @@ namespace grmtest
 			RenderScenario s;
 			s.durationSeconds = END;
 			s.parameterOverrides = {{"m1_geom", static_cast<float>(p.geom)}, {"m1_exciter", static_cast<float>(p.exciter)},
+									{std::string("m1_") + vocal::STYLE_ID, static_cast<float>(p.voiceStyle)},
 									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
 			if (knob == "lip_interval")
 				s.parameterOverrides.push_back({"m1_lip_call", 0.8f});
@@ -170,12 +174,13 @@ namespace grmtest
 		for (int geom = GEOM_OFF + 1; geom < GEOM_COUNT; ++geom)
 			for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
 				for (const char *knob : KNOBS)
-					if (!ModuleControls::view(knob, geom, exciter, true).heard)
+					if (!ModuleControls::view(knob, {geom, exciter, true}).heard)
 						checks.push_back({{PLAYED[exciter].name, exciter, geom}, knob, false});
 		for (const auto &p : PLAYED)
 			for (const char *knob : {"force", "hardness", "pos", "loss"})
-				if (ModuleControls::view(knob, p.geom, p.exciter, true).heard)
+				if (ModuleControls::view(knob, {p.geom, p.exciter, true, p.voiceStyle}).heard)
 					checks.push_back({p, knob, true});
+		checks.push_back({OVERTONE, vocal::HARMONIC_ID, true});
 
 		std::vector<std::future<double>> effects;
 		for (const auto &c : checks)

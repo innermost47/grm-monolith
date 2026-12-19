@@ -376,7 +376,7 @@ void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeIn
 	const juce::ScopedLock guard(sessionLock);
 	if (parts.parameters)
 	{
-		instrument::PresetState::fillMissingSoundParameters(*parts.parameters);
+		instrument::PresetState::upgrade(*parts.parameters);
 		apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
 	}
 	if (parts.sequencer)

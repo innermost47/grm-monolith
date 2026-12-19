@@ -5,6 +5,7 @@
 #include "models/ExciterType.hpp"
 #include "models/LfoParams.hpp"
 #include "models/LipGesture.hpp"
+#include "models/VocalPlan.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/PianoResponse.hpp"
@@ -21,6 +22,8 @@ namespace instrument
 		int material = MATERIAL_STEEL;
 		int exciter = ExciterStrike;
 		LipGesture lips;
+		VocalPlan vocal;
+		double harmonic = vocal::DEFAULT_PARTIAL; // F2 / F0 of an overtone voice
 		StringSet stringSet = GenericStrings;
 		StringBridge stringBridge = FollowStringSet;
 		int stringCourse = 0;

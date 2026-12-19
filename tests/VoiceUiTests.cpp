@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "PluginEditor.h"
+#include "PluginProcessor.h"
+#include "models/ExciterType.hpp"
+#include "support/EditorHarness.hpp"
+#include "widgets/VoiceDialog.hpp"
+#include <cstdio>
+#include <memory>
+
+int main(int argc, char **argv)
+{
+	using namespace grmtest::editor;
+	using namespace instrument;
+	juce::ScopedJuceInitialiser_GUI runtime;
+	const auto folder = juce::File::createTempFile("grm-voice");
+	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+	auto &state = processor->getAPVTS();
+	GrmMonolithPluginEditor editor(*processor);
+	bool ok = !button(editor, "Voice");
+	set(state, "m1_exciter", ExciterVoice);
+	set(state, "m1_geom", GEOM_VOCAL_TRACT);
+	set(state, "m1_size", 0.17f);
+	flushChanges();
+	auto *open = button(editor, "Voice");
+	if (!open || !open->onClick)
+		return 1;
+	open->onClick();
+	auto *style = named<juce::ComboBox>(editor, "Voice Style");
+	auto *air = named<juce::ComboBox>(editor, "Voice Air");
+	auto *done = button(editor, "Done");
+	const auto label = [&editor](const juce::String &text)
+	{
+		return grmtest::editor::findVisible<juce::Label>(editor, [&](const juce::Label &item) { return item.getText() == text; });
+	};
+	// The harmonic is a BODY knob, next to Vowel, no longer a menu of the dialog.
+	auto *vowel = label("Vowel a-e-i-o-u");
+	if (!style || !air || !done || !vowel)
+		return 1;
+	auto *harmonic = grmtest::editor::findVisible<juce::Label>(*vowel->getParentComponent(),
+		[](const juce::Label &item) { return item.getText() == vocal::HARMONIC_NAME; });
+	if (!harmonic)
+		return 1;
+	const auto besideVowel = [&]
+	{
+		return harmonic->getScreenY() == vowel->getScreenY() && harmonic->getScreenX() > vowel->getScreenBounds().getRight();
+	};
+	ok &= named<juce::ComboBox>(editor, "Voice Harmonic") == nullptr && besideVowel();
+	ok &= style->getSelectedId() == 1 && air->getSelectedId() == 1 && !harmonic->isEnabled();
+	auto trace = [&](const char *where)
+	{
+		std::printf("%s ok=%d style %d %.3f air %d harmonic %d beside %d visible %d\n", where, ok, style->getSelectedId(),
+			state.getRawParameterValue("m1_voice_style")->load(), air->isEnabled(), harmonic->isEnabled(), besideVowel(),
+			open->isVisible());
+	};
+	trace("init");
+	style->setSelectedId(1 + vocal::Overtone, juce::sendNotificationSync);
+	flushChanges();
+	trace("focus");
+	ok &= air->isEnabled() && harmonic->isEnabled() && air->getBottom() < done->getY();
+	ok &= state.getRawParameterValue("m2_voice_style")->load() == vocal::Choir;
+	if (argc == 2 && juce::String(argv[1]) == "--preview")
+		ok &= preview(editor, "voice-preview.png") && preview(*vowel->getParentComponent(), "voice-panel.png");
+	set(state, "m1_geom", GEOM_STRING);
+	flushChanges();
+	ok &= !harmonic->isEnabled() && air->isEnabled();
+	set(state, "m1_geom", GEOM_VOCAL_TRACT);
+	set(state, "m1_voice_style", vocal::Legacy);
+	flushChanges();
+	ok &= !harmonic->isEnabled() && !air->isEnabled();
+	trace("legacy");
+	done->onClick();
+	set(state, "m1_exciter", ExciterPluck);
+	flushChanges();
+	std::printf("still visible %d\n",open->isVisible());
+	ok &= !open->isVisible();
+	std::printf("[%s] Voice action, Harmonic knob beside Vowel, air, legacy mode and module isolation\n", ok ? "PASS" : "FAIL");
+	return ok && folder.deleteFile() ? 0 : 1;
+}

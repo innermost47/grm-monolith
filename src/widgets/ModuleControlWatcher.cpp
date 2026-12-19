@@ -4,10 +4,11 @@
 #include "../core/ModuleControls.h"
 #include "../models/ModuleGeom.hpp"
 #include "../models/ExciterType.hpp"
+#include "../core/VocalConstants.hpp"
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard"};
+	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::vocal::STYLE_ID};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -62,7 +63,7 @@ bool ModuleControlWatcher::keyboardEnabled() const
 
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {
-	return instrument::ModuleControls::view(suffix, read("geom"), read("exciter"), read("keytrack") != 0);
+	return instrument::ModuleControls::view(suffix, {read("geom"), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID)});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()

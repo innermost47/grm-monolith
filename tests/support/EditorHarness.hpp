@@ -3,6 +3,12 @@
 #pragma once
 #include "JuceHeader.h"
 
+// Defined by juce_events on Windows and Linux (the desktop targets of the editor tests).
+namespace juce::detail
+{
+	bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages);
+}
+
 namespace grmtest::editor
 {
 	template <typename T, typename Match>
@@ -35,6 +41,15 @@ namespace grmtest::editor
 	{
 		auto &p = *state.getParameter(id);
 		p.setValueNotifyingHost(p.convertTo0to1(value));
+	}
+
+	// Delivers every pending message. Stopping the dispatch loop instead would post a quit that JUCE never
+	// clears, and every later asynchronous update (attachments, watchers) would be dropped.
+	inline void flushChanges()
+	{
+		while (juce::detail::dispatchNextMessageOnSystemQueue(true))
+		{
+		}
 	}
 
 	inline bool preview(juce::Component &component, const juce::String &fileName)

@@ -25,7 +25,13 @@ namespace instrument
 		static double glottalFlow(double phase, double closing);
 
 	private:
+		double legacyPulse(double vibrato);
+		double sungPulse();
 		SustainEnvelope envelope;
+		VocalPlan plan;
+		double jitterScale[CHOIR_VOICES] = {};
+		double aspiration = 0.0;
+		bool prime = true;
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};
 		double vibratoPhase = 0.0;
@@ -35,6 +41,7 @@ namespace instrument
 		double closing = 0.16;
 		double drive = 0.0;
 		std::minstd_rand rng;
+		std::minstd_rand airRng{EXCITER_NOISE_SEED};
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
 	};
 }

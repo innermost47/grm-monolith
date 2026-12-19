@@ -8,6 +8,8 @@
 #include <vector>
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
+#include "../models/ExciterType.hpp"
+#include "../core/VocalConstants.hpp"
 #include "AnalogSwitch.h"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
@@ -74,6 +76,7 @@ public:
 				keyMode->sendInitialUpdate();
 			}
 		addChildComponent(bodyOptions);
+		addChildComponent(sourceOptions);
 		addChildComponent(page);
 		page.onClick = [this]
 		{
@@ -109,7 +112,8 @@ public:
 		std::vector<SectionSpec> specs = {
 			{"BODY", {{prefix + "geom", ""}, {prefix + "material", ""}, {prefix + "keytrack", "KT"},
 					  {prefix + "keyboard", "KB"}, {prefix + "pitch", ""}, {prefix + "size", ""},
-					  {prefix + "thickness", ""}, {prefix + "tension", ""}, {prefix + "shape", ""}}},
+					  {prefix + "thickness", ""}, {prefix + "tension", ""}, {prefix + "shape", ""},
+					  {prefix + instrument::vocal::HARMONIC_ID, ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
 			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", "lip_amount", "lip_call", "lip_interval"})},
@@ -144,6 +148,11 @@ public:
 		g.drawText(moduleTitle, headerArea, juce::Justification::centred);
 	}
 
+	void setSourceAction(std::function<void()> action)
+	{
+		sourceOptions.onClick = std::move(action);
+	}
+
 	void setBodyAction(std::function<void()> action)
 	{
 		bodyOptions.onClick = std::move(action);
@@ -151,6 +160,7 @@ public:
 
 	void resized() override
 	{
+		sourceOptions.setBounds(GAP, GAP, LIP_SWITCH_WIDTH, static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
 		bodyOptions.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH,
 							  static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
 		layOut(true);
@@ -378,6 +388,7 @@ private:
 		if (!watcher.isModule())
 			return;
 		bodyOptions.setVisible(watcher.hasStringOptions());
+		sourceOptions.setVisible(watcher.exciter() == instrument::ExciterVoice && !watcher.bodyOff());
 		for (auto &c : controls)
 		{
 			if (!c->paramId.startsWith(modPrefix))
@@ -453,7 +464,7 @@ private:
 	}
 
 	juce::AudioProcessorValueTreeState &apvtsRef;
-	juce::TextButton bodyOptions{"Body"};
+	juce::TextButton bodyOptions{"Body"}, sourceOptions{"Voice"};
 	juce::String modPrefix;
 	juce::String moduleTitle;
 	juce::Colour headerColour;

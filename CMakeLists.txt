@@ -116,6 +116,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JawariContact.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/VocalSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HammerSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DamperSolver.cpp

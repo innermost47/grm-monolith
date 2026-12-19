@@ -27,13 +27,14 @@ public:
 	{
 		switches.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, id, addCheckbox(text)));
 	}
-	void addParameterMenu(juce::AudioProcessorValueTreeState &state, const juce::String &id)
+	juce::ComboBox &addParameterMenu(juce::AudioProcessorValueTreeState &state, const juce::String &id)
 	{
 		auto &menu = addRow(std::make_unique<juce::ComboBox>());
 		auto *parameter = state.getParameter(id);
 		menu.setName(parameter->getName(128));
 		menu.addItemList(parameter->getAllValueStrings(), 1);
 		menus.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state, id, menu));
+		return menu;
 	}
 	void addControl(std::unique_ptr<juce::Component> control) { addRow(std::move(control)); }
 	// A text to type, focused when the dialog shows: Return clicks the first button, Escape closes the dialog.

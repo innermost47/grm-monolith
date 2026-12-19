@@ -3,6 +3,7 @@
 #include "support/ScenarioCatalog.h"
 #include <string>
 #include "models/ExciterType.hpp"
+#include "core/VocalConstants.hpp"
 #include "models/LfoTarget.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
@@ -64,7 +65,14 @@ namespace grmtest
 			auto s = fullRack("sequencer_exciter_" + std::to_string(e));
 			s.durationSeconds = 1.0;
 			for (int m = 1; m <= 4; ++m)
-				s.parameterOverrides.push_back({"m" + std::to_string(m) + "_exciter", static_cast<float>(e)});
+			{
+				const auto prefix = "m" + std::to_string(m) + "_";
+				s.parameterOverrides.push_back({prefix + "exciter", static_cast<float>(e)});
+				// This fixture represents a 0.6.0 song. New voices are
+				// exercised independently by the vocal source tests.
+				if (e == instrument::ExciterVoice)
+					s.parameterOverrides.push_back({prefix + instrument::vocal::STYLE_ID, static_cast<float>(instrument::vocal::Legacy)});
+			}
 			s.events = {
 				ScenarioEvent::sequencerTrigger(0.0, e % 4, 60 + e, 0.9f),
 				ScenarioEvent::sequencerTrigger(0.25, (e + 1) % 4, 48 + e, 0.6f),

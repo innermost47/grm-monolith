@@ -4,6 +4,7 @@
 #include <random>
 #include "core/CoreConstants.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/PresetState.h"
 
 namespace instrument
 {
@@ -151,17 +152,19 @@ namespace instrument
 		}
 	}
 
-	// Every parameter missing from a saved sound (one added since) takes its default.
+	// Use the same migration rules as presets and host sessions.
 	PatternSound SequencerData::readSoundXml(const juce::XmlElement &soundXml)
 	{
 		const auto &defs = ParameterRegistry::definitions();
+		juce::XmlElement current(soundXml);
+		PresetState::upgrade(current);
 		PatternSound sound;
-		sound.preset = soundXml.getStringAttribute(PRESET_NAME_ATTRIBUTE);
-		sound.dirty = soundXml.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
+		sound.preset = current.getStringAttribute(PRESET_NAME_ATTRIBUTE);
+		sound.dirty = current.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
 		sound.values.resize(defs.size());
 		for (size_t i = 0; i < defs.size(); ++i)
 		{
-			const auto *param = soundXml.getChildByAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
+			const auto *param = current.getChildByAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
 			sound.values[i] = param != nullptr ? static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE, defs[i].defaultValue))
 											   : defs[i].defaultValue;
 		}

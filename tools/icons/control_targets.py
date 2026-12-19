@@ -206,6 +206,14 @@ def vowel():
     return icon.polyline(ellipse(128, 128, 48, 20), closed=True, width=THIN)
 
 
+def harmonic():
+    """The harmonics of a held note, one of them brought forward."""
+    icon = Icon()
+    for x, height in [(48, 64), (80, 52), (112, 44), (176, 36), (208, 30)]:
+        icon.line(x, 212, x, 212 - height, THIN)
+    return icon.line(144, 212, 144, 44)
+
+
 ICONS = {
     "target-pressure": pressure, "target-breath": breath, "target-shake": shake,
     "target-bow-speed": bow_speed, "target-overblow": overblow, "target-embouchure": embouchure,
@@ -214,7 +222,7 @@ ICONS = {
     "target-hit-point": hit_point,
     "target-diameter": diameter, "target-bore-radius": bore_radius, "target-tract-length": tract_length,
     "target-undercut": undercut, "target-kettle": kettle, "target-bell": bell, "target-aspect": aspect,
-    "target-taper": taper, "target-vowel": vowel,
+    "target-taper": taper, "target-vowel": vowel, "target-harmonic": harmonic,
 }
 
 

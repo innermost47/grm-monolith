@@ -42,6 +42,7 @@
 #include "cases/StringSetTest.h"
 #include "cases/StringBridgeTest.h"
 #include "cases/TarabTest.h"
+#include "cases/VocalTest.h"
 #include "cases/PersistentStringsTest.h"
 #include "cases/ExtremeSettingsTest.h"
 #include "cases/MeterScaleTest.h"
@@ -124,6 +125,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<StringSetTest>());
 		runner.add(std::make_unique<StringBridgeTest>());
 		runner.add(std::make_unique<TarabTest>());
+		runner.add(std::make_unique<VocalTest>());
 		runner.add(std::make_unique<PianoBenchmarkTest>(hasFlag(argc, argv, "--piano-full"),
 													  flagValue(argc, argv, "--piano-midi"), flagValue(argc, argv, "--piano-wav"),
 													  hasFlag(argc, argv, "--piano-closed"), hasFlag(argc, argv, "--piano-board"),

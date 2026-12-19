@@ -53,6 +53,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/StringSetTest.cpp
     cases/StringBridgeTest.cpp
     cases/TarabTest.cpp
+    cases/VocalTest.cpp
     cases/PersistentStringsTest.cpp
     cases/ExtremeSettingsTest.cpp
     cases/MeterScaleTest.cpp
@@ -119,3 +120,4 @@ grm_add_editor_test(EditHistory)
 grm_add_editor_test(LipsUi)
 grm_add_editor_test(PatternTiming)
 grm_add_editor_test(StringBridgeUi)
+grm_add_editor_test(VoiceUi)

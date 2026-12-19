@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/VoiceExciter.h"
+#include "core/VocalSolver.h"
 #include <algorithm>
 #include <cmath>
 
@@ -13,12 +14,14 @@ namespace instrument
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
 			phase[v] = static_cast<double>(v) / CHOIR_VOICES;
+			jitterScale[v] = 1.0;
 			// Spread the section evenly across +/- CHOIR_SPREAD_CENTS.
 			const double spread = CHOIR_VOICES > 1 ? (2.0 * v / (CHOIR_VOICES - 1) - 1.0) : 0.0;
 			detune[v] = std::pow(2.0, spread * CHOIR_SPREAD_CENTS / CENTS_PER_OCTAVE);
 		}
 		vibratoPhase = 0.0;
 		previousFlow = 0.0;
+		prime = true;
 		update(c);
 		envelope.start(VOICE_ATTACK_SECONDS, VOICE_RELEASE_SECONDS, c.sampleRate);
 	}
@@ -28,7 +31,13 @@ namespace instrument
 		frequency = c.frequency;
 		sampleRate = c.sampleRate;
 		closing = GLOTTAL_CLOSING_BREATHY + (GLOTTAL_CLOSING_PRESSED - GLOTTAL_CLOSING_BREATHY) * std::clamp(c.hardness, 0.0, 1.0);
-		// The flow derivative of one period sums to zero; its peak is about pi / closing times the flow.
+		if (plan.style != c.vocal.style)
+		{
+			previousFlow = 0.0;
+			prime = true;
+		}
+		plan = c.vocal;
+		aspiration = VocalSolver::aspiration(plan, closing);
 		drive = c.targetVelocity() * c.resistance() * VOICE_DRIVE_GAIN;
 	}
 
@@ -50,8 +59,17 @@ namespace instrument
 
 		vibratoPhase += VIBRATO_RATE_HZ / sampleRate;
 		vibratoPhase -= std::floor(vibratoPhase);
-		const double vibrato = std::pow(2.0, VIBRATO_DEPTH_CENTS / CENTS_PER_OCTAVE * std::sin(2.0 * PI * vibratoPhase));
+		if (plan.style == vocal::Legacy)
+		{
+			const double vibrato = std::pow(2.0, VIBRATO_DEPTH_CENTS / CENTS_PER_OCTAVE * std::sin(2.0 * PI * vibratoPhase));
+			return gain * drive * legacyPulse(vibrato);
+		}
+		return gain * drive * sungPulse();
+	}
 
+	// Retain the former operation and RNG order for saved sounds.
+	double VoiceExciter::legacyPulse(double vibrato)
+	{
 		double flow = 0.0;
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
@@ -65,6 +83,42 @@ namespace instrument
 		// The vocal tract is driven by the flow derivative (lip radiation).
 		const double derivative = (flow - previousFlow) * sampleRate / frequency;
 		previousFlow = flow;
-		return gain * drive * derivative;
+		return derivative;
+	}
+
+	double VoiceExciter::sungPulse()
+	{
+		const bool choir = plan.style == vocal::Choir;
+		const int section = choir ? CHOIR_VOICES : 1;
+		double flow = 0.0;
+		double air = 0.0;
+		for (int v = 0; v < section; ++v)
+		{
+			double ratio = 1.0;
+			if (choir)
+			{
+				const double offset = static_cast<double>(v) / section;
+				const double cents = VIBRATO_DEPTH_CENTS * std::sin(2.0 * PI * (vibratoPhase + offset));
+				ratio = detune[v] * jitterScale[v] * std::exp2(cents / CENTS_PER_OCTAVE);
+			}
+			phase[v] += frequency * ratio / sampleRate;
+			if (phase[v] >= 1.0)
+			{
+				phase[v] -= std::floor(phase[v]);
+				// Period jitter is a cycle-to-cycle perturbation.
+				if (choir)
+					jitterScale[v] = 1.0 + GLOTTAL_JITTER * noise(rng);
+			}
+			const double pulse = glottalFlow(phase[v], closing);
+			flow += pulse;
+			if (aspiration > 0.0)
+				air += pulse * noise(airRng);
+		}
+		// Differentiate the periodic flow only. Air is already a source of
+		// pressure fluctuations and shares the tract after the sum.
+		const double derivative = prime ? 0.0 : (flow - previousFlow) * sampleRate / frequency;
+		prime = false;
+		previousFlow = flow;
+		return plan.weight * (derivative + aspiration * air);
 	}
 }

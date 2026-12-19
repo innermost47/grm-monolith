@@ -16,6 +16,8 @@
 #include "models/ModuleGeom.hpp"
 #include "models/RenderScenario.hpp"
 #include "support/OfflineRenderer.h"
+#include "support/BandEnergy.h"
+#include "core/VocalConstants.hpp"
 
 namespace grmtest
 {
@@ -53,24 +55,7 @@ namespace grmtest
 		// of the keyboard note, and the breath is broadband.
 		double bandDb(const std::vector<float> &out, double start, double low, double high)
 		{
-			const int first = static_cast<int>(start * DEFAULT_SAMPLE_RATE);
-			const int length = static_cast<int>(0.3 * DEFAULT_SAMPLE_RATE);
-			double power = 0.0;
-			for (int bin = static_cast<int>(std::ceil(low * length / DEFAULT_SAMPLE_RATE));
-				 bin * DEFAULT_SAMPLE_RATE < high * length; ++bin)
-			{
-				const double coefficient = 2.0 * std::cos(2.0 * PI * bin / length);
-				double prev = 0.0, older = 0.0;
-				for (int i = 0; i < length; ++i)
-				{
-					const double x = out[2 * (first + i)] * (1.0 - std::cos(2.0 * PI * i / length));
-					const double next = x + coefficient * prev - older;
-					older = prev;
-					prev = next;
-				}
-				power += prev * prev + older * older - coefficient * prev * older;
-			}
-			return db(std::sqrt(2.0 * power / 1.5) / length);
+			return BandEnergy::spectrumDb(out, DEFAULT_SAMPLE_RATE, start, 0.3, low, high);
 		}
 
 		bool vocalCoupling(int geom)
@@ -148,6 +133,8 @@ namespace grmtest
 								  {"plate shake", GEOM_PLATE, ExciterShake}, {"open tube blow", GEOM_OPEN_TUBE, ExciterBlow},
 								  {"closed tube reed", GEOM_CLOSED_TUBE, ExciterReed}, {"cone reed", GEOM_CONE, ExciterReed},
 								  {"vocal tract voice", GEOM_VOCAL_TRACT, ExciterVoice},
+								  {"solo voice", GEOM_VOCAL_TRACT, ExciterVoice, 0.0f, {{"m1_voice_style", static_cast<float>(vocal::Solo)}, {"m1_size", 0.17f}}},
+								  {"overtone voice", GEOM_VOCAL_TRACT, ExciterVoice, 0.0f, {{"m1_voice_style", static_cast<float>(vocal::Overtone)}, {"m1_size", 0.17f}}},
 								  {"closed tube lips", GEOM_CLOSED_TUBE, ExciterLips}, {"cone lips", GEOM_CONE, ExciterLips},
 								  // the snare unit at full strainer tension (its level and air coupling at their maximum), under a
 								  // snare drum's batter head (far more air than a keytracked membrane moves)

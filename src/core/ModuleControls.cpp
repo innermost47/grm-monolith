@@ -43,7 +43,8 @@ namespace instrument
 		const std::map<std::string, std::string> &meanings()
 		{
 			static const std::map<std::string, std::string> m = {{"pos", "position"}, {"lip_vowel", "vowel"}, {"lip_amount", "force"},
-				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"}};
+				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"},
+				{vocal::HARMONIC_ID, "harmonic"}};
 			return m;
 		}
 
@@ -59,8 +60,10 @@ namespace instrument
 		ControlView named(const Naming &n, bool heard) { return {n.label, n.meaning, heard}; }
 	}
 
-	ControlView ModuleControls::view(const std::string &suffix, int geom, int exciter, bool keytrack)
+	ControlView ModuleControls::view(const std::string &suffix, const ControlContext &context)
 	{
+		const int geom = context.geom, exciter = context.exciter;
+		const bool keytrack = context.keytrack;
 		const auto known = meanings().find(suffix);
 		ControlView v{registryName(suffix), known != meanings().end() ? known->second : suffix, true};
 		const Topology *topology = TopologyRegistry::forGeometry(geom);
@@ -82,6 +85,12 @@ namespace instrument
 		// their ratios, and only a bow (which feels the body's mobility) hears the trade.
 		const bool tradedAway = keytrack && topology->followsNote() && !air && geom != GEOM_STRING && e != ExciterBow;
 
+		// Only an overtone voice focuses its tract on a harmonic of the note.
+		if (suffix == vocal::HARMONIC_ID)
+		{
+			v.heard = vocal && e == ExciterVoice && context.voiceStyle == vocal::Overtone;
+			return v;
+		}
 		if (suffix == "force")
 			return named(FORCE[e], true);
 		if (suffix == "hardness")
@@ -140,7 +149,7 @@ namespace instrument
 				for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
 					for (bool keytrack : {false, true})
 						for (int t = LfoNone + 1; t < LfoRateBase; ++t)
-							found.insert(view(ParameterRegistry::lfoTargetSuffix(t), geom, exciter, keytrack).meaning);
+							found.insert(view(ParameterRegistry::lfoTargetSuffix(t), {geom, exciter, keytrack}).meaning);
 			return std::vector<std::string>(found.begin(), found.end());
 		}();
 		return all;

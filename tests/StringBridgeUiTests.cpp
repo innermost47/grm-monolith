@@ -171,9 +171,7 @@ int main(int argc, char **argv)
 	ok &= checkTarab(*processor, editor, folder, argc == 2 && juce::String(argv[1]) == "--preview");
 	set(state, "m1_keytrack", 0.0f);
 	// Flush the APVTS watcher on the message thread before checking visibility.
-	auto *manager = juce::MessageManager::getInstance();
-	juce::MessageManager::callAsync([manager] { manager->stopDispatchLoop(); });
-	manager->runDispatchLoop();
+	flushChanges();
 	ok &= !open->isVisible();
 	std::printf("[%s] String set, wire selection, bridge, piano switches and keytrack\n", ok ? "PASS" : "FAIL");
 	return ok && folder.deleteFile() ? 0 : 1;

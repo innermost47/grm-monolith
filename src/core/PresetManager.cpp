@@ -85,7 +85,7 @@ namespace instrument
 			return false;
 		if (const auto now = apvts.copyState().createXml())
 			PresetState::keepSession(*xml, *now);
-		PresetState::fillMissingSoundParameters(*xml);
+		PresetState::upgrade(*xml);
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
 		dirty.store(false);
 		select(name, false);
