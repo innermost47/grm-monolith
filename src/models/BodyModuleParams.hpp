@@ -27,6 +27,7 @@ namespace instrument
 		double meend = 0.0; // sitar pull, as a share of the note's reach (MIDI pitch wheel)
 		StringSet stringSet = GenericStrings;
 		StringBridge stringBridge = FollowStringSet;
+		double jawariCurve = 1.0;
 		int stringCourse = 0;
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch

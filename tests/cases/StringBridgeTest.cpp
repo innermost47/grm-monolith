@@ -50,7 +50,15 @@ namespace grmtest
 				std::abs(zero) > GOLDEN_TOLERANCE || std::abs(radiation / expected - 1.0) > GOLDEN_TOLERANCE)
 				return false;
 
-			const auto &profile = StringBridgeSolver::jawari();
+			const auto profile = StringBridgeSolver::jawari();
+			for (double curve : {MIN_CURVE, 0.5f, 2.0f, MAX_CURVE})
+			{
+				const auto adjusted = StringBridgeSolver::jawari(curve);
+				for (int i = 0; i < CONTACTS; ++i)
+					if (std::abs(adjusted.distance[i] - profile.distance[i]) > GOLDEN_TOLERANCE ||
+						std::abs(adjusted.gap[i] / profile.gap[i] - curve) > GOLDEN_TOLERANCE)
+						return false;
+			}
 			const double end = courses::SITAR_LENGTH + PARABOLA_BASE / 2.0;
 			const double curvature = 4.0 * HEIGHT / (PARABOLA_BASE * PARABOLA_BASE);
 			const double x = profile.tangent;
@@ -140,7 +148,7 @@ namespace grmtest
 				settings.values.at("m1_string_set") = set;
 				settings.values.at("m1_string_bridge") = type;
 				return NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) &&
-					(map.soundboard == &StringBridgeSolver::guitar()) == plate && (map.jawari != nullptr) == jawari;
+					(map.soundboard == &StringBridgeSolver::guitar()) == plate && map.jawari.has_value() == jawari;
 			};
 			if (!test(ClassicalGuitar, FollowStringSet, true, false) || !test(Sitar, FollowStringSet, false, true) ||
 				!test(WireHarp, FollowStringSet, false, false) || !test(Sitar, FixedBridge, false, false) ||
@@ -170,7 +178,7 @@ namespace grmtest
 					return false;
 				const auto &map = model->noteMaps[0];
 				auto control = map;
-				control.jawari = nullptr;
+				control.jawari.reset();
 				control.soundboard = nullptr;
 				const double dt = 1.0 / rate;
 				for (int key : {piano::FIRST_KEY, courses::SITAR_KEYS[3], piano::CHECK_KEY, piano::LAST_KEY})

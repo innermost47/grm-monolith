@@ -87,6 +87,7 @@ namespace instrument
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
 			m.stringBridge = static_cast<StringBridge>(readChoice(s, p + "string_bridge"));
+			m.jawariCurve = s.get(p + bridge::CURVE_ID, 1.0f);
 			m.boardSolo = s[p + "board_solo"] >= 0.5f;
 			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
@@ -317,7 +318,7 @@ namespace instrument
 				if (!finite({m.lfoAt(slot).rate, m.lfoAt(slot).depth}))
 					return false;
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
-						 m.force, m.hardness, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
+						 m.force, m.hardness, m.jawariCurve, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
 						 m.impedance, m.vocal.weight, m.vocal.noise, m.vocal.formantSpacing, m.vocal.focusDecay, m.harmonic,
 						 m.lips.vowel, m.lips.vowelAmount, m.lips.call, m.lips.interval}))
 				return false;

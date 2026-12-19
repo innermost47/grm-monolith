@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 #include "../core/ParameterRegistry.h"
+#include "../core/StringBridgeConstants.hpp"
 #include "../models/ui.hpp"
 #include "../models/ExciterType.hpp"
 #include "../core/VocalConstants.hpp"
@@ -80,7 +81,7 @@ public:
 		addChildComponent(page);
 		page.onClick = [this]
 		{
-			showSnares = !showSnares;
+			showBodyRow = !showBodyRow;
 			resized();
 		};
 		updateEnabledStates();
@@ -117,6 +118,7 @@ public:
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
 			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", "lip_amount", "lip_call", "lip_interval"})},
+			{"STRING", ids({instrument::bridge::CURVE_ID})},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;
 	}
@@ -226,19 +228,21 @@ private:
 
 		// Share the bottom bay without changing panel height or hiding membrane controls.
 		const bool lips = apply && watcher.usesLips();
-		const bool both = lips && watcher.hasSnares();
+		const bool strings = apply && watcher.hasStringOptions();
+		const bool both = lips && (watcher.hasSnares() || strings);
 		if (apply)
 		{
-			showSnares &= both;
+			showBodyRow &= both;
 			page.setVisible(both);
-			page.setButtonText(showSnares ? "SNARES    /    Lips" : "LIPS    /    Snares");
+			page.setButtonText(strings ? (showBodyRow ? "STRING    /    Lips" : "LIPS    /    String")
+				: (showBodyRow ? "SNARES    /    Lips" : "LIPS    /    Snares"));
 		}
 		ParamControl *lipTension = nullptr;
 		for (auto &section : sections)
 		{
-			if (section.title == "SNARES" || section.title == "LIPS")
+			if (section.title == "STRING" || section.title == "SNARES" || section.title == "LIPS")
 			{
-				const bool visible = (section.title == "LIPS") == (lips && !showSnares);
+				const bool visible = section.title == (lips && !showBodyRow ? "LIPS" : strings ? "STRING" : "SNARES");
 				if (apply)
 				{
 					section.divider->setVisible(visible && !both);
@@ -256,7 +260,7 @@ private:
 			if (section.title.isNotEmpty())
 				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
 			const bool lipRow = section.title == "LIPS";
-			const bool moveTension = lips && !showSnares && section.title == "EXCITATION";
+			const bool moveTension = lips && !showBodyRow && section.title == "EXCITATION";
 			const int knobColumns = lipRow ? 5 : moveTension ? 2 : (roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS);
 			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
@@ -472,7 +476,7 @@ private:
 	std::vector<std::unique_ptr<ParamControl>> controls;
 	std::vector<Section> sections;
 	juce::TextButton page;
-	bool showSnares = false;
+	bool showBodyRow = false;
 	ModuleControlWatcher watcher;
 	std::unique_ptr<RoomKeyView> roomView;
 	std::unique_ptr<juce::ParameterAttachment> keyMode;

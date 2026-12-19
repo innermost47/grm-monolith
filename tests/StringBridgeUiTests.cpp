@@ -169,6 +169,19 @@ int main(int argc, char **argv)
 	}
 	open->onClick();
 	ok &= checkTarab(*processor, editor, folder, argc == 2 && juce::String(argv[1]) == "--preview");
+	set(state, "m1_exciter", ExciterPluck);
+	set(state, "m1_string_set", Sitar);
+	set(state, "m1_string_bridge", FollowStringSet);
+	flushChanges();
+	auto *curve = findVisible<juce::Label>(*open->getParentComponent(), [](const auto &label)
+		{ return label.getText() == "Jawari"; });
+	if (!curve || !curve->isEnabled() || curve->getBottom() > open->getParentComponent()->getHeight())
+		return 1;
+	if (argc == 2 && juce::String(argv[1]) == "--preview")
+		ok &= preview(editor, "jawari-preview.png");
+	set(state, "m1_string_bridge", FixedBridge);
+	flushChanges();
+	ok &= !curve->isEnabled();
 	set(state, "m1_keytrack", 0.0f);
 	// Flush the APVTS watcher on the message thread before checking visibility.
 	flushChanges();

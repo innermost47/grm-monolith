@@ -14,5 +14,7 @@ namespace instrument
 		int exciter = ExciterStrike;
 		bool keytrack = true;
 		int voiceStyle = vocal::Choir;
+		int stringSet = 0, stringBridge = 0;
+		bool piano = false;
 	};
 }

@@ -3,6 +3,7 @@
 #pragma once
 #include "models/StringSet.hpp"
 #include "models/JawariProfile.hpp"
+#include <optional>
 #include "models/MeendLaw.hpp"
 #include "models/TarabPlan.hpp"
 #include "core/CoreConstants.hpp"
@@ -21,7 +22,7 @@ namespace instrument
 		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;
-		const JawariProfile *jawari = nullptr;
+		std::optional<JawariProfile> jawari;
 		TarabPlan tarab;
 		const double *damperWeights = nullptr;
 		double lidCoefficient = 0.0, lidDepth = 0.0;

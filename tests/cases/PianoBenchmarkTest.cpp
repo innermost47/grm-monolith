@@ -645,8 +645,11 @@ namespace grmtest
 				const bool close = stringProfile == "tarab-close";
 				const bool sympathetic = stringProfile == "tarab" || solo || close;
 				const bool support = stringProfile == "sitar-plate";
+				const bool flatter = stringProfile == "sitar-flat", steeper = stringProfile == "sitar-steep";
+				if (flatter || steeper)
+					settings.values.at("m1_jawari_curve") = flatter ? bridge::MIN_CURVE : bridge::MAX_CURVE;
 				const auto set = stringProfile == "guitar" ? ClassicalGuitar : stringProfile == "harp" ? WireHarp :
-					stringProfile == "violin" ? Violin : (sympathetic || support || stringProfile == "sitar") ? Sitar : GenericStrings;
+					stringProfile == "violin" ? Violin : (sympathetic || support || flatter || steeper || stringProfile == "sitar") ? Sitar : GenericStrings;
 				if (lidClosed || boardSolo || set == GenericStrings)
 					return false;
 				settings.values.at("m1_shape") = 0.0f;

@@ -1,5 +1,34 @@
 # STR-11B | Guitar and jawari bridges
 
+### Adjustable curvature
+
+On a keytracked String, select Sitar or a bridge with jawari under
+Body. The String row replaces Snares. With Lips, select the String
+tab in that row. Jawari multiplies the parabola coefficient from the
+study below. At a fixed distance from the tangent the GRM solves
+a clearance proportional to this multiplier. Lower values flatten
+the bridge, bringing it closer to the resting wire. The four
+unilateral constraints act only when the moving wire reaches them.
+
+The centre (1×) restores the reference geometry. The limits ⅛× and
+8× are creative controls. Neither endpoint represents a measured
+tanpura. The string and its tangent stay fixed. A separate thread
+under the string is outside this model. Use the same MIDI with
+`--string-profile sitar-flat`, `sitar` and `sitar-steep` to compare.
+
+The 48 kHz Valse benchmark used the same 1,147 notes at each setting.
+RMS and the fraction of energy above 2 kHz are measured before the
+listening gain. The 1× WAV matches the original STR-11B sitar SHA-256.
+
+| Curvature | RMS (dBFS) | Above 2 kHz (dB) | Listening gain (dB) |
+| --- | ---: | ---: | ---: |
+| 1× | −39.18 | −14.34 | +23.225 |
+| ⅛× | −40.17 | −11.13 | +22.062 |
+| 8× | −38.97 | −22.22 | +23.309 |
+
+The local comparison uses seconds 57–62 in table order, with short
+fades and equal RMS. These are digital measurements of this performance.
+
 Select a keytracked String, open **Body**, then choose the set, wire and
 bridge. The default follows the set. Classical guitar adds a moving plate
 and cavity. Sitar adds a curved unilateral contact. Fixed bridge disables

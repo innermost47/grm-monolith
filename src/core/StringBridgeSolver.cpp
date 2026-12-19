@@ -17,8 +17,8 @@ namespace instrument
 		const bool follow = selection == FollowStringSet;
 		if (selection == GuitarBridge || selection == GuitarWithJawari || (follow && map.stringSet == ClassicalGuitar))
 			map.soundboard = &guitar();
-		if (selection == JawariBridge || selection == GuitarWithJawari || (follow && map.stringSet == Sitar))
-			map.jawari = &jawari();
+		if (bridge::usesJawari(selection, map.stringSet))
+			map.jawari = jawari(params.jawariCurve);
 	}
 
 	const Soundboard &StringBridgeSolver::guitar()
@@ -71,41 +71,39 @@ namespace instrument
 		return model;
 	}
 
-	const JawariProfile &StringBridgeSolver::jawari()
+	JawariProfile StringBridgeSolver::jawari(double curve)
 	{
 		using namespace bridge;
-		static const JawariProfile profile = []
+		if (!(curve >= MIN_CURVE && curve <= MAX_CURVE))
+			throw std::domain_error("Invalid jawari curvature");
+		grm::Network network;
+		// Dimensionless tangent condition, gamma = 1 - sqrt(1 - B/L).
+		// Offset from this tangent leaves a gap proportional to distance squared.
+		const double length = courses::SITAR_LENGTH + PARABOLA_BASE / 2.0;
+		network.add_node("free", 1.0);
+		network.add_node("lip", RIGHT_END - PARABOLA_BASE / 2.0);
+		network.add_node("curvature", 1.0);
+		network.add_log("tangency", {{"free", 2.0}}, std::log10(1.0 - PARABOLA_BASE / length), GRM_EXACT_SIGMA_DEX);
+		network.add_sum("exposed lip", {{"lip", 1.0 / length}, {"free", -1.0}}, RIGHT_END / length - 1.0, GRM_EXACT_SIGMA_DEX);
+		network.add_log("apex", {{"curvature", 1.0}}, std::log10(4.0 * HEIGHT * curve / (PARABOLA_BASE * PARABOLA_BASE)), GRM_EXACT_SIGMA_DEX);
+		for (int i = 0; i < CONTACTS; ++i)
 		{
-			grm::Network network;
-			// Dimensionless tangent condition, gamma = 1 - sqrt(1 - B/L).
-			// Offset from this tangent leaves a gap proportional to distance squared.
-			const double length = courses::SITAR_LENGTH + PARABOLA_BASE / 2.0;
-			network.add_node("free", 1.0);
-			network.add_node("lip", RIGHT_END - PARABOLA_BASE / 2.0);
-			network.add_node("curvature", 1.0);
-			network.add_log("tangency", {{"free", 2.0}}, std::log10(1.0 - PARABOLA_BASE / length), GRM_EXACT_SIGMA_DEX);
-			network.add_sum("exposed lip", {{"lip", 1.0 / length}, {"free", -1.0}}, RIGHT_END / length - 1.0, GRM_EXACT_SIGMA_DEX);
-			network.add_log("apex", {{"curvature", 1.0}}, std::log10(4.0 * HEIGHT / (PARABOLA_BASE * PARABOLA_BASE)), GRM_EXACT_SIGMA_DEX);
-			for (int i = 0; i < CONTACTS; ++i)
-			{
-				const auto id = std::to_string(i);
-				const double fraction = (i + 1.0) / CONTACTS;
-				network.add_node("gap" + id, HEIGHT);
-				network.add_log("parabola" + id, {{"gap" + id, 1.0}, {"curvature", -1.0}, {"lip", -2.0}},
-					2.0 * std::log10(fraction), GRM_EXACT_SIGMA_DEX);
-			}
-			const auto result = network.solve();
-			if (!result.converged || !(result.cost <= 1.0) || !(result["lip"] > 0.0))
-				throw std::domain_error("Unresolved jawari profile");
-			JawariProfile out;
-			out.tangent = RIGHT_END - result["lip"];
-			for (int i = 0; i < CONTACTS; ++i)
-			{
-				out.distance[i] = result["lip"] * (i + 1.0) / CONTACTS;
-				out.gap[i] = result["gap" + std::to_string(i)];
-			}
-			return out;
-		}();
-		return profile;
+			const auto id = std::to_string(i);
+			const double fraction = (i + 1.0) / CONTACTS;
+			network.add_node("gap" + id, HEIGHT);
+			network.add_log("parabola" + id, {{"gap" + id, 1.0}, {"curvature", -1.0}, {"lip", -2.0}},
+				2.0 * std::log10(fraction), GRM_EXACT_SIGMA_DEX);
+		}
+		const auto result = network.solve();
+		if (!result.converged || !(result.cost <= 1.0) || !(result["lip"] > 0.0))
+			throw std::domain_error("Unresolved jawari profile");
+		JawariProfile out;
+		out.tangent = RIGHT_END - result["lip"];
+		for (int i = 0; i < CONTACTS; ++i)
+		{
+			out.distance[i] = result["lip"] * (i + 1.0) / CONTACTS;
+			out.gap[i] = result["gap" + std::to_string(i)];
+		}
+		return out;
 	}
 }

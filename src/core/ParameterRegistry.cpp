@@ -278,6 +278,8 @@ namespace instrument
 				p.push_back(ParamDef::Float(prefix + vocal::HARMONIC_ID, vocal::HARMONIC_NAME, toFloat(vocal::FIRST_PARTIAL),
 					toFloat(vocal::LAST_PARTIAL), toFloat(vocal::DEFAULT_PARTIAL), ""));
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::LogFloat(modulePrefix(i) + bridge::CURVE_ID, "Jawari", bridge::MIN_CURVE, bridge::MAX_CURVE, 1.0f, "x"));
 			return p;
 		}();
 

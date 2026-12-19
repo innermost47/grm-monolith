@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModuleControls.h"
+#include "core/StringBridgeConstants.hpp"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -74,6 +75,9 @@ namespace instrument
 		}
 
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
+		if (suffix == bridge::CURVE_ID)
+			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && !context.piano &&
+				bridge::usesJawari(context.stringBridge, context.stringSet)};
 		if (suffix.rfind("lip_", 0) == 0)
 		{
 			v.heard = e == ExciterLips;

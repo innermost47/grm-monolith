@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::vocal::STYLE_ID};
+	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape"};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -63,7 +63,8 @@ bool ModuleControlWatcher::keyboardEnabled() const
 
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {
-	return instrument::ModuleControls::view(suffix, {read("geom"), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID)});
+	return instrument::ModuleControls::view(suffix, {read("geom"), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
+		read("string_set"), read("string_bridge"), exciter() == instrument::ExciterStrike && apvts.getRawParameterValue(prefix + "shape")->load() > 0.0f});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()

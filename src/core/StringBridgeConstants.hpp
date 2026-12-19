@@ -2,9 +2,18 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/StringBridge.hpp"
+#include "models/StringSet.hpp"
 
 namespace instrument::bridge
 {
+	// Creative curvature range, relative to the measured reference parabola.
+	constexpr const char *CURVE_ID = "jawari_curve";
+	constexpr float MIN_CURVE = 0.125f, MAX_CURVE = 8.0f;
+	constexpr bool usesJawari(int selection, int set)
+	{
+		return selection == JawariBridge || selection == GuitarWithJawari || (selection == FollowStringSet && set == Sitar);
+	}
+
 	constexpr const char *NAMES[StringBridgeCount]{
 		"Bridge - follow string set", "Fixed bridge", "Guitar - plate and air",
 		"Sitar - jawari", "Guitar with jawari"};
