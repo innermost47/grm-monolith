@@ -5,6 +5,7 @@
 #include <iterator>
 #include "core/StringSetConstants.hpp"
 #include "core/StringBridgeConstants.hpp"
+#include "core/TarabTuning.h"
 #include <cmath>
 #include <string>
 #include <utility>
@@ -241,6 +242,23 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + "string_bridge", "String Bridge",
 					{std::begin(bridge::NAMES), std::end(bridge::NAMES)}));
+			std::vector<std::string> pitches;
+			for (int note = MIDI_NOTE_MIN; note <= MIDI_NOTE_MAX; ++note)
+				pitches.push_back(TarabTuning::noteLabel(note));
+			auto pins = pitches;
+			pins.insert(pins.begin(), {"Follow raga", "Mute"});
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = modulePrefix(i);
+				p.push_back(ParamDef::Bool(prefix + tarab::ENABLE_ID, "Tarab Strings"));
+				p.push_back(ParamDef::Bool(prefix + tarab::SOLO_ID, "Tarab Solo"));
+				p.push_back(ParamDef::Float(prefix + tarab::LEVEL_ID, "Tarab Pickup", -tarab::PICKUP_LIMIT_DB, tarab::PICKUP_LIMIT_DB, 0.0f, "dB"));
+				p.push_back(ParamDef::Menu(prefix + tarab::RAGA_ID, "Tarab Raga",
+					{std::begin(tarab::RAGAS), std::end(tarab::RAGAS)}));
+				p.push_back(ParamDef::Menu(prefix + tarab::TONIC_ID, "Tarab Sa", pitches, tarab::DEFAULT_SA));
+				for (int slot = 0; slot < tarab::CAPACITY; ++slot)
+					p.push_back(ParamDef::Menu(prefix + TarabTuning::wireId(slot), "Tarab " + std::to_string(slot + 1), pins));
+			}
 			return p;
 		}();
 

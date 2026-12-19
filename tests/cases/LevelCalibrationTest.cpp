@@ -141,6 +141,7 @@ namespace grmtest
 								  {"wire harp set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(WireHarp)}, {"m1_material", static_cast<float>(MATERIAL_BRASS)}}},
 								  {"sitar set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}}},
 								  {"guitar + jawari", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}, {"m1_string_bridge", static_cast<float>(GuitarWithJawari)}}},
+								  {"sitar with tarab", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}, {"m1_tarab_enabled", 1.0f}}},
 								  {"piano felt hammer", GEOM_STRING, ExciterStrike, 0.0f, {{"m1_shape", 1.0f}}},
 								  {"bar strike", GEOM_BAR, ExciterStrike}, {"membrane strike", GEOM_MEMBRANE, ExciterStrike},
 								  {"bell strike", GEOM_BELL, ExciterStrike}, {"plate strike", GEOM_PLATE, ExciterStrike},

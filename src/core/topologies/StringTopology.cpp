@@ -42,6 +42,11 @@ namespace instrument
 		return mu * length * p.piano.massRatio;
 	}
 
+	double StringTopology::partial(double f0, double dispersion, int harmonic)
+	{
+		return harmonic * f0 * std::sqrt((1.0 + dispersion * harmonic * harmonic) / (1.0 + dispersion));
+	}
+
 	double StringTopology::shape(int harmonic, double position, double scale)
 	{
 		return scale * std::sin(harmonic * PI * position);
@@ -59,7 +64,7 @@ namespace instrument
 		const int limit = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
 		for (int n = 1; n <= limit; ++n)
 		{
-			const double f = n * f0 * std::sqrt((1.0 + b * n * n) / (1.0 + b));
+			const double f = partial(f0, b, n);
 			if (f >= modes.upperHz)
 				break;
 			// Fade the extra modes in with the profile. Both ports share the weight.

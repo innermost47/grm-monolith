@@ -114,6 +114,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringSetSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringBridgeSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JawariContact.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HammerSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DamperSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FreeStrings.cpp
@@ -210,6 +213,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomKeyView.cpp
     src/widgets/MixerKnob.cpp
     src/widgets/Modal.cpp
+    src/widgets/TarabEditor.cpp
     src/widgets/PresetBar.cpp
     src/widgets/VuMeter.cpp
     src/style/Assets.cpp

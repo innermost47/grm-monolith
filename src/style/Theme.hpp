@@ -344,6 +344,7 @@ namespace grm
 		{
 			return juce::PopupMenu::Options()
 				.withTargetComponent(&box)
+				.withParentComponent(box.findParentComponentOfClass<juce::AudioProcessorEditor>())
 				.withItemThatMustBeVisible(box.getSelectedId())
 				.withInitiallySelectedItem(box.getSelectedId())
 				.withMinimumWidth(box.getWidth())

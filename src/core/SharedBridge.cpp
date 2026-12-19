@@ -42,7 +42,7 @@ namespace instrument
 			ports[count++] = &bank;
 	}
 
-	void SharedBridge::tick(FreeStrings *strings, bool lifted)
+	void SharedBridge::tick(FreeStrings *strings, bool lifted, TarabStrings *tarab)
 	{
 		if (!model)
 		{
@@ -61,11 +61,13 @@ namespace instrument
 			pressurePort += gain * model->port[k];
 		}
 		radiated = pressureDelta / dt;
-		if (count == 0 && !strings)
+		if (count == 0 && !strings && !tarab)
 			return;
 		double force = 0.0, stiffness = 0.0;
 		if (strings)
 			strings->advance(lifted, force, stiffness);
+		if (tarab)
+			tarab->advance(force, stiffness);
 		for (int i = 0; i < count; ++i)
 		{
 			force += ports[i]->bridgeForce();
@@ -83,6 +85,8 @@ namespace instrument
 			ports[i]->moveBridge(dt * midSpeed);
 		if (strings)
 			strings->move(dt * midSpeed);
+		if (tarab)
+			tarab->move(dt * midSpeed);
 		count = 0;
 	}
 

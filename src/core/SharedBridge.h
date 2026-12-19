@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "core/FreeStrings.h"
+#include "core/TarabStrings.h"
 #include "models/Soundboard.hpp"
 
 namespace instrument
@@ -17,7 +18,7 @@ namespace instrument
 		void configure(const Soundboard *design, double sampleRate);
 		void reset();
 		void connect(ResonatorBank &bank);
-		void tick(FreeStrings *strings = nullptr, bool lifted = false);
+		void tick(FreeStrings *strings = nullptr, bool lifted = false, TarabStrings *tarab = nullptr);
 		double energy() const;
 		double pressure() const { return radiated; }
 

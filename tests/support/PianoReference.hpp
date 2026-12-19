@@ -34,6 +34,7 @@ namespace grmtest::piano
 	constexpr int PAD_SAMPLES = 4096;
 	constexpr int CHECK_KEY = 60;
 	constexpr int LISTENING_BITS = 24;
+	constexpr float LISTENING_TARAB_GAIN_DB = 40.0f; // demo setting near the measured RMS offset
 	constexpr float LISTENING_PEAK_DBFS = -1.0f; // offline playback only, after all measurements
 	// Regression snapshots from the first STR-01 solve. Numerical tolerances only.
 	constexpr std::array<double, NOTES.size()> EXPECTED_B{0.000525579389, 0.000272665260};

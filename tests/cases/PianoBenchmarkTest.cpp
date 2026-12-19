@@ -694,12 +694,22 @@ namespace grmtest
 			if (!stringProfile.empty())
 			{
 				using namespace instrument;
+				const bool solo = stringProfile == "tarab-solo";
+				const bool close = stringProfile == "tarab-close";
+				const bool sympathetic = stringProfile == "tarab" || solo || close;
+				const bool support = stringProfile == "sitar-plate";
 				const auto set = stringProfile == "guitar" ? ClassicalGuitar : stringProfile == "harp" ? WireHarp :
-					stringProfile == "violin" ? Violin : stringProfile == "sitar" ? Sitar : GenericStrings;
+					stringProfile == "violin" ? Violin : (sympathetic || support || stringProfile == "sitar") ? Sitar : GenericStrings;
 				if (lidClosed || boardSolo || set == GenericStrings)
 					return false;
 				settings.values.at("m1_shape") = 0.0f;
 				settings.values.at("m1_string_set") = set;
+				settings.values.at("m1_tarab_enabled") = sympathetic;
+				settings.values.at("m1_tarab_solo") = solo;
+				if (close)
+					settings.values.at("m1_tarab_level") = piano::LISTENING_TARAB_GAIN_DB;
+				if (support)
+					settings.values.at("m1_string_bridge") = GuitarWithJawari;
 				settings.values.at("m1_material") = set == ClassicalGuitar ? MATERIAL_NYLON : set == WireHarp ? MATERIAL_BRASS : MATERIAL_STEEL;
 				settings.values.at("m1_exciter") = set == Violin ? ExciterBow : ExciterPluck;
 			}

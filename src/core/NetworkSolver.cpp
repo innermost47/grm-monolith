@@ -17,6 +17,7 @@
 #include "core/SoundboardSolver.h"
 #include "core/StringSetSolver.h"
 #include "core/StringBridgeSolver.h"
+#include "core/TarabSolver.h"
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
@@ -226,7 +227,7 @@ namespace instrument
 	}
 
 	// Every keytracked body gets, from its own network, the body it is on every note (NoteMapSolver).
-	void NetworkSolver::solveNoteMaps(Model &outModel)
+	void NetworkSolver::solveNoteMaps(const Settings &settings, Model &outModel)
 	{
 		bool hasKeyboard = false;
 		bool stringsOnly = true;
@@ -251,6 +252,7 @@ namespace instrument
 				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
 			StringBridgeSolver::apply(m, outModel.noteMaps[i]);
+			TarabSolver::apply(settings, ParameterRegistry::modulePrefix(i), m, outModel.noteMaps[i]);
 			if (m.geom != GEOM_OFF)
 			{
 				hasKeyboard |= m.keyboardEnabled;
@@ -316,6 +318,11 @@ namespace instrument
 
 		for (const auto &map : model.noteMaps)
 		{
+			if (!finite({map.tarab.level, map.tarab.loss, map.tarab.tilt, map.tarab.pickup}))
+				return false;
+			for (const auto *wire : map.tarab.wires)
+				if (wire && !finite({wire->hz, wire->length, wire->tension, wire->port, wire->mass, wire->dispersion}))
+					return false;
 			for (const auto &n : map.notes)
 			{
 				if (!finite({n.logSize, n.logThickness, n.logTension}))
@@ -393,7 +400,7 @@ namespace instrument
 		outModel.solvedSampleRate = sampleRate;
 		readModuleParameters(s, outModel);
 		solveBodies(outModel);
-		solveNoteMaps(outModel);
+		solveNoteMaps(s, outModel);
 		readCoupling(s, outModel);
 		solveRoom(s, sampleRate, roomCache, outModel);
 		solveMasterGain(outModel);

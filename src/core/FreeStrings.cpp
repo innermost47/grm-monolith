@@ -5,6 +5,7 @@
 #include <cmath>
 #include "core/ResonatorBank.h"
 #include "core/SoundboardConstants.hpp"
+#include "core/topologies/StringTopology.h"
 
 namespace instrument
 {
@@ -35,7 +36,7 @@ namespace instrument
 			const double port = std::sqrt(2.0 * strength * response.strings * response.sharedDecay / piano::BRIDGE_MOBILITY);
 			for (int n = 1; count < damper::PASSIVE_CAPACITY; ++n)
 			{
-				const double hz = n * wire.firstHz * std::sqrt((1.0 + n * n * wire.inharmonicity) / (1.0 + wire.inharmonicity));
+				const double hz = StringTopology::partial(wire.firstHz, wire.inharmonicity, n);
 				if (hz >= std::min(board::LIMIT_HZ, MODE_NYQUIST_RATIO * sampleRate))
 					break;
 				const double loss = response.decay - response.sharedDecay + n * n * response.quadraticDecay;
@@ -80,10 +81,7 @@ namespace instrument
 			for (int i = offset[k]; i < offset[k + 1]; ++i)
 			{
 				auto &m = modes[i];
-				const double old = m.x;
-				m.x = m.cosine * old + m.sine * m.v;
-				m.v = m.cosine * m.v - m.sine * old;
-				force += m.port * m.x;
+				force += m.advance();
 				weight += m.port * m.port;
 			}
 		}
@@ -94,7 +92,7 @@ namespace instrument
 		for (int k = first; k < piano::KEY_COUNT; ++k)
 			if (!occupied[k])
 				for (int i = offset[k]; i < offset[k + 1]; ++i)
-					modes[i].x -= modes[i].port * distance;
+					modes[i].move(distance);
 		occupied.reset();
 	}
 
@@ -102,7 +100,7 @@ namespace instrument
 	{
 		double sum = 0.0;
 		for (int i = 0; i < offset.back(); ++i)
-			sum += modes[i].x * modes[i].x + modes[i].v * modes[i].v;
-		return sum * 0.5;
+			sum += modes[i].energy();
+		return sum;
 	}
 }

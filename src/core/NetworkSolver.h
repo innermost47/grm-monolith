@@ -24,7 +24,7 @@ namespace instrument
 		static void solveInto(const Settings &settings, double sampleRate, RoomDesignCache &roomCache, Model &outModel);
 		static void readModuleParameters(const Settings &settings, Model &outModel);
 		static void solveBodies(Model &outModel);
-		static void solveNoteMaps(Model &outModel);
+		static void solveNoteMaps(const Settings &settings, Model &outModel);
 		static void readCoupling(const Settings &settings, Model &outModel);
 		static void solveRoom(const Settings &settings, double sampleRate, RoomDesignCache &roomCache, Model &outModel);
 		static void solveMasterGain(Model &outModel);

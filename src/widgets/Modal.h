@@ -17,6 +17,9 @@ public:
 	explicit Modal(const juce::String &titleText);
 
 	void setMessage(const juce::String &text);
+	// A full editor replaces the message area while retaining the side art,
+	// title, action row, keyboard handling and close semantics.
+	void setContent(std::unique_ptr<juce::Component> editor, int width, int height);
 	// Rows under the message, from the top (the dialog owns them).
 	juce::HyperlinkButton &addLink(const juce::String &text, const juce::URL &url);
 	juce::ToggleButton &addCheckbox(const juce::String &text);
@@ -64,6 +67,7 @@ private:
 
 	EquationsPanel side;
 	juce::Label title, message;
+	std::unique_ptr<juce::Component> contentEditor;
 	std::vector<std::unique_ptr<juce::Component>> rows;
 	std::vector<std::unique_ptr<juce::TextButton>> buttons;
 	std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> switches;

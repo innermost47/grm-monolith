@@ -146,6 +146,11 @@ namespace ui {
 		int modalButtonWidth = 110;
 		int modalMinHeight = 240;
 		int modalMaxHeight = 440;
+		int tarabWidth = 862;
+		int tarabHeight = 700;
+		int tarabChoiceWidth = 174;
+		int tarabIndexWidth = 44;
+		int tarabControlWidth = 144;
 		int notePickerPadding = 6;
 	};
 

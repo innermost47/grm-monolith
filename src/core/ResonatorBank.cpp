@@ -12,6 +12,11 @@
 
 namespace instrument
 {
+	double ResonatorBank::gainForMass(double effectiveMass)
+	{
+		return std::clamp(effectiveMass / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
+	}
+
 	void ResonatorBank::reset()
 	{
 		count = 0;
@@ -161,7 +166,7 @@ namespace instrument
 		sorted.upperHz = MODE_NYQUIST_RATIO * sr;
 		mass = collectModes(*topology, p, f0, sorted);
 		surfaceArea = topology->surfaceArea(p, f0);
-		outputGain = std::clamp(mass * p.piano.gainRatio / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
+		outputGain = gainForMass(mass * p.piano.gainRatio);
 
 		const double dt = 1.0 / sr;
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;

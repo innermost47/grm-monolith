@@ -72,9 +72,11 @@ namespace instrument
 		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
 		RoomDSP room;
 		double solo[NUM_MODULES]{};
+		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};
 		double boardLeft[NUM_MODULES]{}, boardRight[NUM_MODULES]{};
 		SharedBridge bridges[NUM_MODULES];
 		FreeStrings freeStrings[NUM_MODULES];
+		TarabStrings sympatheticWires[NUM_MODULES];
 		void configureBridges();
 		void exchangeBridgeMotion();
 		bool roomPrepared = false;

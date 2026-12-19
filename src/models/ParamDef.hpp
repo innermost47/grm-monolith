@@ -44,9 +44,9 @@ namespace instrument
 			return {id, name, ParamType::Choice, 0.0f, (float)(choices.empty() ? 0 : choices.size() - 1), (float)defaultIndex, "", choices, false};
 		}
 
-		static ParamDef Menu(std::string id, std::string name, std::vector<std::string> choices)
+		static ParamDef Menu(std::string id, std::string name, std::vector<std::string> choices, int defaultIndex = 0)
 		{
-			auto def = Choice(std::move(id), std::move(name), std::move(choices));
+			auto def = Choice(std::move(id), std::move(name), std::move(choices), defaultIndex);
 			def.menu = true;
 			return def;
 		}

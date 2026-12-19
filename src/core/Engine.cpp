@@ -25,13 +25,19 @@ namespace instrument
 	{
 		voices.reset();
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
 			solo[i] = model.noteMaps[i].pianoKeys && model.modules[i].boardSolo ? 1.0 : 0.0;
+			tarabSolo[i] = model.noteMaps[i].tarab.solo ? 1.0 : 0.0;
+			tarabLevel[i] = model.noteMaps[i].tarab.level;
+		}
 		for (auto &filter : lid)
 			filter.reset();
 		for (auto &bridge : bridges)
 			bridge.reset();
 		for (auto &strings : freeStrings)
 			strings.reset();
+		for (auto &wires : sympatheticWires)
+			wires.reset();
 		sequencerVoice.reset();
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
@@ -214,7 +220,7 @@ namespace instrument
 		const double voiceGain = compressor.gainFor(voiceLeft * masterGain, voiceRight * masterGain);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const double gain = voiceGain * (1.0 - solo[m]);
+			const double gain = voiceGain * (1.0 - solo[m]) * (1.0 - tarabSolo[m]);
 			const double mono = v.getModuleOutput(m) * gain;
 			const double left = v.getModuleOutputLeft(m) * gain, right = v.getModuleOutputRight(m) * gain;
 			modules.source[m] += mono;
@@ -247,6 +253,8 @@ namespace instrument
 			bridge.reset();
 		for (auto &strings : freeStrings)
 			strings.reset();
+		for (auto &wires : sympatheticWires)
+			wires.reset();
 		room.reset();
 		output.reset();
 		for (auto &stem : stemOutputs)
@@ -272,6 +280,7 @@ namespace instrument
 				lid[i].reset();
 			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
 			freeStrings[i].configure(model.noteMaps[i].pianoKeys, sampleRate, model.modules[i].shape);
+			sympatheticWires[i].configure(model.noteMaps[i].tarab, sampleRate);
 		}
 	}
 
@@ -281,9 +290,12 @@ namespace instrument
 		{
 			if (!model.noteMaps[i].soundboard)
 			{
-				solo[i] = 0.0;
+				solo[i] = tarabSolo[i] = tarabLevel[i] = 0.0;
 				continue;
 			}
+			const auto &plan = model.noteMaps[i].tarab;
+			tarabSolo[i] += PICKUP_SMOOTHING * (static_cast<double>(plan.solo) - tarabSolo[i]);
+			tarabLevel[i] += PICKUP_SMOOTHING * (plan.level - tarabLevel[i]);
 			const bool piano = model.noteMaps[i].pianoKeys != nullptr;
 			solo[i] += PICKUP_SMOOTHING * (static_cast<double>(piano && model.modules[i].boardSolo) - solo[i]);
 			auto &bridge = bridges[i];
@@ -300,7 +312,8 @@ namespace instrument
 			for (int slot : voices)
 				attach(voices[slot]);
 			attach(sequencerVoice);
-			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0);
+			auto &wires = sympatheticWires[i];
+			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0, wires.enabled() ? &wires : nullptr);
 		}
 	}
 
@@ -339,12 +352,14 @@ namespace instrument
 				const auto &map = model.noteMaps[m];
 				const double pressure = bridges[m].pressure();
 				const double emitted = map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
-				const double signal = emitted * module.outMix / board::REFERENCE_PRESSURE;
+				const double pickup = sympatheticWires[m].sample() * tarabLevel[m];
+				const double signal = ((1.0 - tarabSolo[m]) * emitted / board::REFERENCE_PRESSURE + pickup) * module.outMix;
 				if (!(std::abs(signal) < MODULE_DIVERGENCE_LIMIT))
 				{
 					lid[m].reset();
 					bridges[m].reset();
 					freeStrings[m].reset();
+					sympatheticWires[m].reset();
 					continue;
 				}
 				boardSignal.source[m] = signal;

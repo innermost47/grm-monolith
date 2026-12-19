@@ -6,6 +6,7 @@
 #include "core/ParameterRegistry.h"
 #include "models/LfoParams.hpp"
 #include "widgets/StringCourseMenu.h"
+#include "widgets/TarabEditor.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
@@ -203,6 +204,15 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				shown->addParameterSwitch(state, ms.prefix + "board_solo", "Solo soundboard (below 2.5 kHz)");
 			}
 			shown->addButton("Done");
+			shown->addButton("Tarab...", [this, ms]
+			{
+				auto panel = std::make_unique<Modal>(ms.title + " / Sympathetic strings");
+				const ui::Dimensions sizes;
+				panel->setContent(std::make_unique<TarabEditor>(processor.getAPVTS(), ms.prefix),
+					sizes.tarabWidth, sizes.tarabHeight);
+				panel->addButton("Done");
+				presentDialog(std::move(panel));
+			});
 			presentDialog(std::move(shown));
 		});
 

@@ -52,6 +52,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/PianoIdentificationTest.cpp
     cases/StringSetTest.cpp
     cases/StringBridgeTest.cpp
+    cases/TarabTest.cpp
     cases/PersistentStringsTest.cpp
     cases/ExtremeSettingsTest.cpp
     cases/MeterScaleTest.cpp

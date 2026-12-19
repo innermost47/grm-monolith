@@ -68,6 +68,7 @@ namespace instrument
 
 		double getMass() const { return mass; }
 		double getOutputGain() const { return outputGain; }
+		static double gainForMass(double effectiveMass);
 		// Decay rate (1/s) of the lowest mode.
 		double getLowestDamping() const { return lowestDamping; }
 		// Squared shape of the lowest mode at the excitation point.
