@@ -8,6 +8,7 @@
 #include "widgets/StringCourseMenu.h"
 #include "widgets/TarabEditor.h"
 #include "widgets/VoiceDialog.hpp"
+#include "widgets/PluckDialog.hpp"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 	: AudioProcessorEditor(&p),
@@ -191,7 +192,11 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 														   ParamPanel::moduleSections(ms.prefix), rightClickCb));
 		col->panels.back()->setSourceAction([this, ms]
 		{
-			presentDialog(std::make_unique<VoiceDialog>(processor.getAPVTS(), ms.prefix, ms.title));
+			auto &state = processor.getAPVTS();
+			if (state.getRawParameterValue(ms.prefix + "exciter")->load() == instrument::ExciterPluck)
+				presentDialog(std::make_unique<PluckDialog>(state, ms.prefix, ms.title));
+			else
+				presentDialog(std::make_unique<VoiceDialog>(state, ms.prefix, ms.title));
 		});
 		col->panels.back()->setBodyAction([this, ms]
 		{

@@ -3,6 +3,7 @@
 #pragma once
 #include "models/LipGesture.hpp"
 #include "models/VocalPlan.hpp"
+#include "models/PluckPlan.hpp"
 #include "models/HammerSpec.hpp"
 
 namespace instrument
@@ -24,6 +25,7 @@ namespace instrument
 		int strings = 1;
 		double lipFrequency = 0.0;
 		VocalPlan vocal;
+		PluckPlan pick;
 
 		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives
 		// this body at its peak, so a held tone sits at a playing level, not at the strike's crest.

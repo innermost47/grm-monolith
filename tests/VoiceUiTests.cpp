@@ -5,6 +5,7 @@
 #include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/VoiceDialog.hpp"
+#include "core/PluckConstants.hpp"
 #include <cstdio>
 #include <memory>
 
@@ -72,7 +73,29 @@ int main(int argc, char **argv)
 	done->onClick();
 	set(state, "m1_exciter", ExciterPluck);
 	flushChanges();
-	std::printf("still visible %d\n",open->isVisible());
+	ok &= open->isVisible() && open->getButtonText() == "Pluck";
+	set(state, "m1_geom", GEOM_STRING);
+	open->onClick();
+	auto *tool = named<juce::ComboBox>(editor, "Pluck Tool");
+	auto *span = named<juce::ComboBox>(editor, "Pluck Span");
+	auto *width = named<juce::ComboBox>(editor, "Pluck Width");
+	if (!tool || !span || !width)
+		return 1;
+	ok &= !span->isEnabled() && !width->isEnabled();
+	tool->setSelectedId(1 + pluck::Mizrab, juce::sendNotificationSync);
+	flushChanges();
+	ok &= span->isEnabled() && width->isEnabled() && state.getRawParameterValue("m1_pluck_tool")->load() == pluck::Mizrab;
+	if (argc == 2 && juce::String(argv[1]) == "--preview")
+		ok &= preview(editor, "pluck-preview.png");
+	set(state, "m1_geom", GEOM_BAR);
+	flushChanges();
+	ok &= span->isEnabled() && !width->isEnabled();
+	set(state, "m1_pluck_tool", pluck::Nail);
+	flushChanges();
+	ok &= !span->isEnabled();
+	button(editor, "Done")->onClick();
+	set(state, "m1_exciter", ExciterStrike);
+	flushChanges();
 	ok &= !open->isVisible();
 	std::printf("[%s] Voice action, Harmonic knob beside Vowel, air, legacy mode and module isolation\n", ok ? "PASS" : "FAIL");
 	return ok && folder.deleteFile() ? 0 : 1;

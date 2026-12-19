@@ -11,6 +11,9 @@
 #include <utility>
 #include <vector>
 #include "core/JawariContact.h"
+#include "core/PluckSolver.h"
+#include "core/exciters/PluckExciter.h"
+#include "core/PluckConstants.hpp"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/ResonatorBank.h"
@@ -29,6 +32,39 @@ namespace grmtest
 	namespace
 	{
 		using namespace instrument;
+
+		bool picks()
+		{
+			if (PluckSolver::solve(pluck::Classic, 1, 0).release != 0.0)
+				return false;
+			for (int tool = pluck::Pad; tool < pluck::Count; ++tool)
+			{
+				const auto a = PluckSolver::solve(tool, 1, 0);
+				const auto b = PluckSolver::solve(tool, 2, 4);
+				for (double rate : {44100.0, 48000.0, 96000.0})
+				{
+					ExcitationContext c;
+					c.sampleRate = rate;
+					c.hardness = 1.0;
+					c.pick = a;
+					PluckExciter source;
+					source.noteOn(c);
+					double peak = 0.0, impulse = 0.0;
+					for (int i = 0; i < static_cast<int>(PLUCK_PUSH_HARD_SECONDS * rate); ++i)
+						peak = source.next({});
+					while (source.isActive())
+						impulse += source.next({});
+					if (!(peak > 0.0) || std::abs(impulse / (peak * rate * a.release) - 2.0 / PI) > GOLDEN_TOLERANCE)
+						return false;
+				}
+				std::printf("  %s %.2f us %.2f mm %.2f N/m\n", pluck::NAMES[tool], a.release * 1e6, a.width * 1e3, a.stiffness);
+				if (!(a.width > 0 && a.mass > 0 && a.stiffness > 0) || std::abs(b.width - 0.02) > GOLDEN_TOLERANCE ||
+					std::abs(a.release * std::sqrt(a.stiffness / a.mass) - PI / 2) > GOLDEN_TOLERANCE ||
+					std::abs(b.release / a.release - (tool >= pluck::Mizrab ? 4.0 : 1.0)) > GOLDEN_TOLERANCE)
+					return false;
+			}
+			return true;
+		}
 
 		bool referenceDesigns()
 		{
@@ -237,6 +273,7 @@ namespace grmtest
 			std::printf("[%s] %s\n", pass ? "PASS" : "FAIL", description);
 			ok &= pass;
 		};
+		check(picks(), "Plectrum release, span and contact width");
 		check(referenceDesigns(), "Plate inertia, antiresonance, radiation, jawari tangent and gaps");
 		check(checkContactReduction(), "All contact subsets agree with the cppgrm reference graph");
 		check(routes(), "Bridge selection, overrides, keytrack bypass and piano priority");

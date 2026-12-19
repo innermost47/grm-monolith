@@ -19,5 +19,6 @@ namespace instrument
 		int pushSamples = 0;
 		int releaseSamples = 0;
 		int index = 0;
+		double releaseLength = 0.0;
 	};
 }

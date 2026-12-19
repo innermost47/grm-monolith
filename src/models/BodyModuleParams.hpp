@@ -6,6 +6,7 @@
 #include "models/LfoParams.hpp"
 #include "models/LipGesture.hpp"
 #include "models/VocalPlan.hpp"
+#include "models/PluckPlan.hpp"
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/PianoResponse.hpp"
@@ -23,6 +24,7 @@ namespace instrument
 		int exciter = ExciterStrike;
 		LipGesture lips;
 		VocalPlan vocal;
+		PluckPlan pick;
 		double harmonic = vocal::DEFAULT_PARTIAL; // F2 / F0 of an overtone voice
 		double meend = 0.0; // sitar pull, as a share of the note's reach (MIDI pitch wheel)
 		StringSet stringSet = GenericStrings;

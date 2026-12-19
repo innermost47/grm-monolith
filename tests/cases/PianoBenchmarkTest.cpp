@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/PianoBenchmarkTest.h"
+#include "core/PluckConstants.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -645,11 +646,16 @@ namespace grmtest
 				const bool close = stringProfile == "tarab-close";
 				const bool sympathetic = stringProfile == "tarab" || solo || close;
 				const bool support = stringProfile == "sitar-plate";
+				int pick = pluck::Classic;
+				for (int i = pluck::Pad; i < pluck::Count; ++i)
+					if (stringProfile == std::string("sitar-") + pluck::KEYS[i])
+						pick = i;
+				settings.values.at("m1_pluck_tool") = static_cast<float>(pick);
 				const bool flatter = stringProfile == "sitar-flat", steeper = stringProfile == "sitar-steep";
 				if (flatter || steeper)
 					settings.values.at("m1_jawari_curve") = flatter ? bridge::MIN_CURVE : bridge::MAX_CURVE;
 				const auto set = stringProfile == "guitar" ? ClassicalGuitar : stringProfile == "harp" ? WireHarp :
-					stringProfile == "violin" ? Violin : (sympathetic || support || flatter || steeper || stringProfile == "sitar") ? Sitar : GenericStrings;
+					stringProfile == "violin" ? Violin : (sympathetic || support || pick || flatter || steeper || stringProfile == "sitar") ? Sitar : GenericStrings;
 				if (lidClosed || boardSolo || set == GenericStrings)
 					return false;
 				settings.values.at("m1_shape") = 0.0f;

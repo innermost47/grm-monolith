@@ -117,6 +117,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/VocalSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PluckSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Meend.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MeendSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabStrings.cpp

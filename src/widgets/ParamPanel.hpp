@@ -392,7 +392,9 @@ private:
 		if (!watcher.isModule())
 			return;
 		bodyOptions.setVisible(watcher.hasStringOptions());
-		sourceOptions.setVisible(watcher.exciter() == instrument::ExciterVoice && !watcher.bodyOff());
+		const bool pick = watcher.exciter() == instrument::ExciterPluck;
+		sourceOptions.setButtonText(pick ? "Pluck" : "Voice");
+		sourceOptions.setVisible((pick || watcher.exciter() == instrument::ExciterVoice) && !watcher.bodyOff());
 		for (auto &c : controls)
 		{
 			if (!c->paramId.startsWith(modPrefix))

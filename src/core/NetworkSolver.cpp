@@ -19,6 +19,8 @@
 #include "core/StringBridgeSolver.h"
 #include "core/TarabSolver.h"
 #include "core/VocalSolver.h"
+#include "core/PluckSolver.h"
+#include "core/PluckConstants.hpp"
 #include "core/MeendSolver.h"
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
@@ -75,6 +77,8 @@ namespace instrument
 			m.geom = readChoice(s, p + "geom");
 			m.material = readChoice(s, p + "material");
 			m.exciter = readChoice(s, p + "exciter");
+			m.pick = m.exciter == ExciterPluck ? PluckSolver::solve(readChoice(s, p + pluck::TOOL),
+				readChoice(s, p + pluck::SPAN), readChoice(s, p + pluck::WIDTH)) : PluckPlan{};
 			m.vocal = m.exciter == ExciterVoice
 				? VocalSolver::solve(readChoice(s, p + vocal::STYLE_ID), readChoice(s, p + vocal::AIR_ID)) : VocalPlan{};
 			m.harmonic = s[p + vocal::HARMONIC_ID];
@@ -319,7 +323,7 @@ namespace instrument
 					return false;
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.jawariCurve, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
-						 m.impedance, m.vocal.weight, m.vocal.noise, m.vocal.formantSpacing, m.vocal.focusDecay, m.harmonic,
+						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.noise, m.vocal.formantSpacing, m.vocal.focusDecay, m.harmonic,
 						 m.lips.vowel, m.lips.vowelAmount, m.lips.call, m.lips.interval}))
 				return false;
 		}

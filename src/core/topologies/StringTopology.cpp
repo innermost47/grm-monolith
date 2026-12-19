@@ -59,8 +59,9 @@ namespace instrument
 		f0 *= p.piano.stretch;
 
 		const bool piano = p.piano.decay > 0.0;
-		// Uniform felt patch clipped symmetrically at a support.
-		const double halfWidth = std::min({0.5 * p.piano.hammer.widthFraction, p.pos, 1.0 - p.pos});
+		// Average the mode over a uniform contact, clipped at a support.
+		const double width = p.pick.width > 0.0 ? p.pick.width * linearDensity(p) / mass : p.piano.hammer.widthFraction;
+		const double halfWidth = std::min({0.5 * width, p.pos, 1.0 - p.pos});
 		const int limit = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
 		for (int n = 1; n <= limit; ++n)
 		{

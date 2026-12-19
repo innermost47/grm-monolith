@@ -5,6 +5,7 @@
 #include <iterator>
 #include "core/StringSetConstants.hpp"
 #include "core/StringBridgeConstants.hpp"
+#include "core/PluckConstants.hpp"
 #include "core/TarabTuning.h"
 #include "core/VocalConstants.hpp"
 #include <cmath>
@@ -280,6 +281,18 @@ namespace instrument
 			}
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::LogFloat(modulePrefix(i) + bridge::CURVE_ID, "Jawari", bridge::MIN_CURVE, bridge::MAX_CURVE, 1.0f, "x"));
+			std::vector<std::string> spans, widths{"Contact - follow tool"};
+			for (int mm : pluck::SPANS)
+				spans.push_back("Free length " + std::to_string(mm) + " mm");
+			for (int mm : pluck::WIDTHS)
+				widths.push_back("Contact " + std::to_string(mm) + " mm");
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = modulePrefix(i);
+				p.push_back(ParamDef::Menu(prefix + pluck::TOOL, "Pluck Tool", {std::begin(pluck::NAMES), std::end(pluck::NAMES)}));
+				p.push_back(ParamDef::Menu(prefix + pluck::SPAN, "Pluck Span", spans, pluck::DEFAULT_SPAN));
+				p.push_back(ParamDef::Menu(prefix + pluck::WIDTH, "Pluck Width", widths));
+			}
 			return p;
 		}();
 
