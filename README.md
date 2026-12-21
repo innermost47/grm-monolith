@@ -17,7 +17,7 @@ Free software under the AGPL-3.0.
 
 ## Recent releases
 
-### 0.6.3
+### [0.6.3](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.3)
 
 - Start with four [factory presets](#presets) by Anthony Charretier. Use **Save As** to make a personal version.
 - Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
@@ -25,7 +25,7 @@ Free software under the AGPL-3.0.
 - Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per pattern, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
 - The standalone window remembers its size and full-screen state. The interface scales with Windows display settings.
 
-### [0.6.2](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.2)
+### 0.6.2
 
 - Select **Pluck**, then open the **Pluck** button to choose a finger pad, fingernail, steel mizrab, nylon pick, glass blade, brass blade or Mylar ribbon. Each tool works on any body. **Classic** keeps the original pluck.
 - Adjust a pick's **Free length** to change its elastic release. On strings, change **Contact width** to soften the upper partials. The GRM solves tip stiffness, inertia and release time from the selected design.
@@ -33,7 +33,7 @@ Free software under the AGPL-3.0.
 - Existing sounds retain their pluck and jawari settings. The finger and pick designs, assumptions and sources are documented in [PLUCK](docs/PLUCK.md) and [STR-11B](docs/STR-11B.md).
 
 
-### [0.6.1](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.1)
+### 0.6.1
 
 - Bend sitar notes with the **MIDI pitch wheel**: pushing it up pulls the played string sideways along its parda, the way a meend does. The note rises slowly then faster, up to the largest pull a player can make on that note. The wheel only moves the keys you are holding: a released note keeps its pitch. Open strings and sympathetic strings are never pulled.
 - Sing without breath: the **Voice** exciter now has a Choir, a Solo and an **Overtone** style, a solved aspiration level, and a continuous **Harmonic** knob beside **Vowel** that picks which harmonic of a held note the vocal tract rings on. Sounds saved before keep their former voice.
@@ -75,7 +75,7 @@ Free software under the AGPL-3.0.
 
 ## Video demo 
 
-[![GRM Monolith VST - 4 Cinematic Ambient Pads (Physical Modeling, No Samples)](https://img.youtube.com/vi/0BL2BksePQo/maxresdefault.jpg)](https://www.youtube.com/watch?v=0BL2BksePQo)
+[![GRM Monolith VST - 0.6.3 factory presets video demo](https://img.youtube.com/vi/Swc7jrR1aAU/maxresdefault.jpg)](https://www.youtube.com/watch?v=Swc7jrR1aAU)
 
 ## The GRM Family
 
@@ -188,12 +188,12 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 
 **Init** restores the default sound. The **Factory /** entries are built into the instrument. Edit any of them and choose **Save As** to keep a user copy. The factory original stays available even if a personal preset has the same name.
 
-| Factory sound | Starting point |
-|---|---|
-| Piano | Play the keyboard and vary the attack velocity. |
-| Sitar | Play the melody on Alpha. Start transport to hear Gamma's automatic tanpura. Keyboard notes do not pluck the tanpura. Open Body to explore Chikari and Tarab. |
-| Voice Organ | Hold a chord and listen to how the four modules blend. |
-| Didgeridoo | Hold a note or Shift-click a sequencer step to sustain a drone. |
+| Factory sound | Starting point                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Piano         | Play the keyboard and vary the attack velocity.                                                                                                               |
+| Sitar         | Play the melody on Alpha. Start transport to hear Gamma's automatic tanpura. Keyboard notes do not pluck the tanpura. Open Body to explore Chikari and Tarab. |
+| Voice Organ   | Hold a chord and listen to how the four modules blend.                                                                                                        |
+| Didgeridoo    | Hold a note or Shift-click a sequencer step to sustain a drone.                                                                                               |
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
 
