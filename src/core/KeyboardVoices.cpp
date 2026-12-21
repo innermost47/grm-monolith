@@ -52,6 +52,7 @@ namespace instrument
 		forget(key);
 		pressed[down++] = key;
 		velocities[key] = velocity;
+		destinations[key] = 0;
 		unsigned routed = 0;
 		bool needsSlot = false;
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -64,6 +65,7 @@ namespace instrument
 				routed |= 1u << i;
 				continue;
 			}
+			destinations[key] |= 1u << i;
 			const int lane = group(model, i, key);
 			if (lane >= 0)
 				for (int slot : *this)
@@ -81,7 +83,7 @@ namespace instrument
 				}
 			needsSlot |= (routed & (1u << i)) == 0;
 		}
-		return needsSlot || !routed ? routed : (1u << NUM_MODULES) - 1;
+		return needsSlot ? routed : (1u << NUM_MODULES) - 1;
 	}
 
 	void KeyboardVoices::releaseKey(const Model &model, int key, bool pedal, double lift)
@@ -105,7 +107,8 @@ namespace instrument
 				int back = -1;
 				if (lane >= 0)
 					for (int j = down - 1; j >= 0; --j)
-						if (model.noteMaps[i].melodyKey(pressed[j]) && group(model, i, pressed[j]) == lane &&
+						if ((destinations[pressed[j]] & (1u << i)) && model.noteMaps[i].melodyKey(pressed[j]) &&
+							group(model, i, pressed[j]) == lane &&
 							(!sitar || voice.onCurrentFret(i, pressed[j])))
 						{
 							// Later legato notes keep last-key priority. Inside the
@@ -136,6 +139,11 @@ namespace instrument
 	void KeyboardVoices::update(const Model &model, double sampleRate)
 	{
 		collect();
+		// Re-enabling a route cannot resurrect keys played while it was off.
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (!model.modules[i].keyboardEnabled || model.modules[i].geom == GEOM_OFF)
+				for (int j = 0; j < down; ++j)
+					destinations[pressed[j]] &= ~(1u << i);
 		std::array<int, MIDI_KEY_COUNT> assigned{};
 		assigned.fill(-1);
 		int retained = 0;

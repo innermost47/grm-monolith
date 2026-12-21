@@ -11,6 +11,7 @@ namespace instrument
 	struct StepState
 	{
 		std::atomic<bool> gate{false};
+		std::atomic<bool> hold{false};
 		std::atomic<bool> slide{false};
 		std::atomic<float> velocity{SEQ_DEFAULT_VELOCITY};
 		std::atomic<int> note{60};

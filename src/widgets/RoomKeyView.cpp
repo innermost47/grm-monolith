@@ -18,7 +18,7 @@ RoomKeyView::RoomKeyView(juce::AudioProcessorValueTreeState &state)
 		})
 {
 	for (auto &row : notes)
-		std::fill_n(row, instrument::VOICE_POOL_SIZE + 1, -1.0f);
+		std::fill_n(row, instrument::RENDER_VOICES, -1.0f);
 	depthLink.sendInitialUpdate();
 	phaseLink.sendInitialUpdate();
 }
@@ -27,7 +27,7 @@ void RoomKeyView::updateNotes(const GrmMonolithAudioProcessor &processor)
 {
 	bool changed = false;
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
-		for (int i = 0; i <= instrument::VOICE_POOL_SIZE; ++i)
+		for (int i = 0; i < instrument::RENDER_VOICES; ++i)
 		{
 			const float value = isEnabled() ? processor.roomNote(m, i) : -1.0f;
 			changed |= notes[m][i] != value;

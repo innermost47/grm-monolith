@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/SequencerGrid.hpp"
 
 namespace instrument
 {
@@ -10,5 +11,7 @@ namespace instrument
 		bool playing = false;
 		double ppq = 0.0; // position in quarter notes
 		double bpm = 120.0;
+		SequencerGrid grid{};
+		double barOrigin = 0.0;
 	};
 }

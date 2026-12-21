@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "support/EditorHarness.hpp"
 #include "widgets/MixerPanel.h"
 #include "widgets/ParamPanel.hpp"
 #include <cstdio>
@@ -27,7 +28,10 @@ int main(int argc, char **argv)
 		state.getParameter(instrument::ROOM_KEY_ID)->setValueNotifyingHost(1.0f);
 		state.getParameter(instrument::ROOM_KEY_PHASE_ID)->setValueNotifyingHost(0.625f);
 		GrmMonolithPluginEditor editor(*processor);
-		for (auto *column : editor.getChildren())
+		auto *canvas = grmtest::editor::named<juce::Component>(editor, "Monolith content");
+		if (!canvas)
+			return 1;
+		for (auto *column : canvas->getChildren())
 			for (auto *child : column->getChildren())
 				if (auto *panel = dynamic_cast<ParamPanel *>(child); panel && childOf<RoomKeyView>(*panel))
 				{
@@ -87,12 +91,15 @@ int main(int argc, char **argv)
 	ok &= toggle.getCentreX() == depthKnob.getCentreX() && toggle.getY() - depthKnob.getBottom() == 3;
 	{
 		GrmMonolithPluginEditor editor(*processor);
-		ok &= editor.getHeight() == 822;
+		auto *canvas = grmtest::editor::named<juce::Component>(editor, "Monolith content");
+		if (!canvas)
+			return 1;
+		ok &= canvas->getHeight() == 822;
 		for (auto size : {juce::Point<int>(1200, 822), juce::Point<int>(1380, 822), juce::Point<int>(1920, 1080)})
 		{
 			editor.setSize(size.x, size.y);
 			bool fits = false;
-			for (auto *column : editor.getChildren())
+			for (auto *column : canvas->getChildren())
 				for (auto *child : column->getChildren())
 					if (auto *panel = dynamic_cast<ParamPanel *>(child); panel && childOf<RoomKeyView>(*panel))
 					{

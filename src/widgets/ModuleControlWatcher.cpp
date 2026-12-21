@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
+#include "models/StringSet.hpp"
 #include "ModuleControlWatcher.h"
 #include "../core/ModuleControls.h"
+#include "../core/CoreConstants.hpp"
 #include "../models/ModuleGeom.hpp"
 #include "../models/ExciterType.hpp"
 #include "../core/VocalConstants.hpp"
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape"};
+	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape"};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -61,9 +63,10 @@ bool ModuleControlWatcher::bodyOff() const
 	return read("geom") == instrument::GEOM_OFF;
 }
 
-bool ModuleControlWatcher::keyboardEnabled() const
+bool ModuleControlWatcher::hasDirectInput() const
 {
-	return read("keyboard") != 0;
+	return read("keyboard") != 0 || read(instrument::SEQ_ROUTE_ID) != 0 ||
+		(hasStringOptions() && read("string_set") == instrument::Tanpura && read(instrument::AUTO_TANPURA_ID) != 0);
 }
 
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const

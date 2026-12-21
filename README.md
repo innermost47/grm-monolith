@@ -4,18 +4,26 @@ VST3, CLAP, AU (macOS), LV2 (Linux) and Standalone physical modelling synthesize
 
 Four vibrating bodies, each struck, plucked, bowed, blown or sung, ring together in a room. Every body is
 made of a real material and obeys its own laws; a GRM network solves its fundamental, its impedance and how
-much energy it shares with the others. No samples, no factory sounds: drums, snares, mallets, bells, strings,
-winds, voices and deep pads are yours to build from the same physics.
+much energy it shares with the others. Start with Piano, Sitar, Voice Organ or Didgeridoo, or build
+a sound from scratch. Each preset stores the controls for a physical model. No samples are required.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith with eight LFO tabs per module, Lips controls and keyboard distance curves](docs/screenshot-0.5.3.png)
+![GRM Monolith with keyboard and sequencer routing, triplet LFO sync and a 6/8 pattern](docs/screenshot-0.6.3.png)
 
 ## User Guide
 
 [https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/](https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/)
 
 ## Recent releases
+
+### 0.6.3
+
+- Start with four [factory presets](#presets) by Anthony Charretier. Use **Save As** to make a personal version.
+- Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
+- Let a four-string tanpura play a repeating drone. Its jawari thread and automatic strokes are adjustable independently of the melody. [Bridge model](docs/STR-11B.md) · [Timing study](docs/ROUTE.md)
+- Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per pattern, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
+- The standalone window remembers its size and full-screen state. The interface scales with Windows display settings.
 
 ### [0.6.2](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.2)
 
@@ -138,7 +146,8 @@ For Lips, cppgrm solves the acoustic elements of five vocal cavities for each vo
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
-* **Keyboard switch**: in keyboard mode, disable direct keyboard excitation on a module to leave it ringing sympathetically. Its LFOs and modulation indicators switch off with it. Sequencer triggering remains independent.
+* **Module inputs**. Set **KB** for keyboard notes and **SQ** for sequencer steps and slides. Leave both on to layer them, or switch both off for sympathetic response only. Disabling an input releases the notes it holds. The other input keeps playing. LFOs follow the enabled sources. **KT** controls pitch tracking independently.
+* In **Keys play patterns** mode, MIDI keys launch patterns globally. SQ determines which modules receive steps. Each pattern and preset remembers its module inputs. Older sounds keep their KB setting with SQ on.
 
 ### Modulation
 
@@ -156,24 +165,41 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 
 ### Sequencer
 
-* Four 16-step tracks, one per module, each step with its note and velocity; a step's note lasts until the next step (bowed, blown and sung notes sustain). Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
+* Four tracks share a one-bar grid. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
 * **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
 * **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. With **Live** off, hold a key to launch its pattern on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the pattern running. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
 * **Shared preset state**: patterns can reference different presets, and patterns using the same preset share edits immediately, before saving. Saving from any linked pattern updates the preset for all of them. Selecting a pattern updates the panels and preset list without changing the sound of the pattern currently playing in the DAW. In patterns mode, a pattern's sound is switched at its launch point and solved in advance for a seamless change.
-* In **Keys play notes** mode, the sequencer playhead is hidden. In a DAW, the **Host Playing** indicator reflects the host transport even when no sequencer note is sounding, and stays steady across clip-loop boundaries.
+* **Meter and tempo** belong to each pattern. A new pattern inherits the previous settings. Auto follows the DAW signature and bar position, with 4/4 as the default. Choose a signature to override it. The available meters span 1–6 over 2, 1–12 over 4 and 1–16 over 8 or 16. Unsupported host meters fall back to 4/4. The DAW always controls tempo. Standalone recalls each pattern's BPM.
+* **T** divides each denominator unit into three. In 6/8 the two shaded groups contain six sixteenths each, or nine triplet steps each. Use the page button for longer bars. Changing the grid preserves hidden steps. In 5/8 the shading groups eighths as 2+3, in 7/8 as 2+2+3.
+* **Track Play/Stop** queues a change at the next bar. Gold means pending. Click again to cancel. With transport stopped it sets the track's initial state. Mute and Solo remain separate.
+* **Hold** a drone by Shift-clicking a step number. An H sustains through rests and across the loop until another attack or stop. Shift-click again for a normal note.
+* **LFO Sync** has a separate T per oscillator. Three cycles occupy the time of two. Bar divisions follow the meter. Note divisions follow the quarter-note clock.
+* **Auto tanpura** plays with transport at its own pace. Choose a keytracked String, Pluck, then Body → Tanpura and enable Auto tanpura. Leave KB and SQ off for the drone alone. [Timing and sources](docs/ROUTE.md).
+* The playhead follows the sounding pattern while it is visible. In a DAW, the **Host Playing** indicator reflects the host transport even when no sequencer note is sounding, and stays steady across clip-loop boundaries.
 * **Velocity, strike zone and hardness**: each step can override the module's strike position and the velocity-shaped hardness, in addition to its velocity. Keyboard velocity also shapes each note's exciter response without changing notes already ringing.
 * **Tune** knobs mark octaves and have a firm detent at each octave. In the snare section, all four controls, including **Level**, fit on one row.
 * **Slide**, as on a TB-303 but with no oscillator: click a step again to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way. Click once more to clear the step.
 * **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
-* **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. No play button, no tempo to set.
+* **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. The host owns the main Play button and the tempo. Individual tracks can still be queued or stopped.
 * **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live pattern changes apply immediately while stopped.
 * Patterns are saved with the session; projects from before the patterns open as pattern A1.
 
 ### Presets
 
-**Init** restores the default sound. The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grmpreset` file under `GRM Monolith/Presets` in the user application data folder. Presets leave the MIDI mode unchanged. The session remembers the selected preset and the edited sound.
+**Init** restores the default sound. The **Factory /** entries are built into the instrument. Edit any of them and choose **Save As** to keep a user copy. The factory original stays available even if a personal preset has the same name.
 
-- **Standalone** marks edited presets with an asterisk. Ctrl+S saves changes to an existing edited preset and opens Save As for Init or a clean sound. Closing with unsaved edits offers Save, Discard or Cancel for a named preset.
+| Factory sound | Starting point |
+|---|---|
+| Piano | Play the keyboard and vary the attack velocity. |
+| Sitar | Play the melody on Alpha. Start transport to hear Gamma's automatic tanpura. Keyboard notes do not pluck the tanpura. Open Body to explore Chikari and Tarab. |
+| Voice Organ | Hold a chord and listen to how the four modules blend. |
+| Didgeridoo | Hold a note or Shift-click a sequencer step to sustain a drone. |
+
+For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
+
+The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grmpreset` file under `GRM Monolith/Presets` in the user application data folder. Presets leave the MIDI mode unchanged. The session remembers the selected preset and the edited sound.
+
+- **Standalone** marks edited presets with an asterisk. Ctrl+S saves changes to an existing edited preset and opens Save As for Init, factory sounds or a clean sound. Closing with unsaved edits offers Save, Discard or Cancel for a named preset.
 - **In a DAW**, Ctrl+S stays with the host and the preset bar hides the asterisk. Saving the project preserves its sound. Use the disk menu explicitly to update a shared preset file.
 
 **Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.

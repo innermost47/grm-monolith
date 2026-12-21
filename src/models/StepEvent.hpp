@@ -9,5 +9,6 @@ namespace instrument
 	{
 		int sampleOffset = 0;
 		int step = 0;
+		double ppq = 0.0;
 	};
 }

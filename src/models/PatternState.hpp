@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "models/PatternTiming.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/StepState.hpp"
 
@@ -10,7 +11,8 @@ namespace instrument
 	// One pattern: a bar of steps for each of the four tracks.
 	struct PatternState
 	{
-		using TrackSteps = std::array<StepState, SEQ_STEPS>;
+		std::atomic<PatternTiming> timing{};
+		using TrackSteps = std::array<StepState, SEQ_CAPACITY>;
 		std::array<TrackSteps, SEQ_TRACKS> tracks;
 	};
 }

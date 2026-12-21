@@ -51,6 +51,7 @@ namespace instrument
 	{
 		step.gate.store(false);
 		step.slide.store(false);
+		step.hold.store(false);
 		step.velocity.store(SEQ_DEFAULT_VELOCITY);
 		step.note.store(SEQ_DEFAULT_NOTES[trackIdx]);
 		step.strikeZone.store(SEQ_ARTICULATION_INHERIT);
@@ -59,10 +60,36 @@ namespace instrument
 
 	bool SequencerData::isUntouched(const StepState &step, int trackIdx)
 	{
-		return !step.gate.load() && !step.slide.load() && step.velocity.load() == SEQ_DEFAULT_VELOCITY &&
+		return !step.gate.load() && !step.slide.load() && !step.hold.load() && step.velocity.load() == SEQ_DEFAULT_VELOCITY &&
 			   step.note.load() == SEQ_DEFAULT_NOTES[trackIdx] &&
 			   step.strikeZone.load() == SEQ_ARTICULATION_INHERIT &&
 			   step.hardness.load() == SEQ_ARTICULATION_INHERIT;
+	}
+
+	void SequencerData::selectPattern(int pattern)
+	{
+		if (!isPattern(pattern) || pattern == editedPattern.load())
+			return;
+		const int current = editedPattern.load();
+		auto previous = patterns[current].timing.load();
+		if (previous.tempo <= 0.f)
+		{
+			auto initialized = previous;
+			initialized.tempo = bpm.load();
+			if (patterns[current].timing.compare_exchange_strong(previous, initialized))
+				previous = initialized;
+		}
+		previous.edited = false;
+		auto target = patterns[pattern].timing.load();
+		if (!target.edited && target.tempo <= 0.f)
+			patterns[pattern].timing.compare_exchange_strong(target, previous);
+		editedPattern.store(pattern);
+	}
+
+	void SequencerData::setTiming(PatternTiming value)
+	{
+		value.edited = true;
+		patterns[editedPattern.load()].timing.store(value);
 	}
 
 	void SequencerData::resetPattern(int pattern)
@@ -73,12 +100,15 @@ namespace instrument
 			for (auto &s : steps(pattern, t))
 				resetStep(s, t);
 		sounds.clear(pattern);
+		patterns[pattern].timing.store({});
 	}
 
 	bool SequencerData::isEdited(int pattern) const
 	{
 		if (!isPattern(pattern))
 			return false;
+		if (patterns[pattern].timing.load().edited)
+			return true;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			for (const auto &s : steps(pattern, t))
 				if (!isUntouched(s, t))
@@ -101,11 +131,12 @@ namespace instrument
 			auto *trackXml = seqXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
 			trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
+			trackXml->setAttribute("running", tracks[t].requested.load());
 			trackXml->setAttribute("solo", tracks[t].solo.load() ? 1 : 0);
 		}
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
 		{
-			if (isEdited(p) || sounds.has(p))
+			if (isEdited(p) || sounds.has(p) || (p == editedPattern.load() && patterns[p].timing.load().tempo > 0.f))
 				writePatternXml(*seqXml, p);
 		}
 		return seqXml;
@@ -115,16 +146,24 @@ namespace instrument
 	{
 		auto *patternXml = parent.createNewChildElement("PATTERN");
 		patternXml->setAttribute("index", pattern);
+		const auto value = timing(pattern);
+		patternXml->setAttribute("meter", static_cast<int>(value.meter));
+		patternXml->setAttribute("triplets", value.triplets);
+		patternXml->setAttribute("tempo", static_cast<double>(value.tempo));
+		patternXml->setAttribute("timingEdited", value.edited);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto *trackXml = patternXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
-			for (int s = 0; s < SEQ_STEPS; ++s)
+			for (int s = 0; s < SEQ_CAPACITY; ++s)
 			{
 				const auto &step = steps(pattern, t)[static_cast<size_t>(s)];
+				if (isUntouched(step, t))
+					continue;
 				auto *stepXml = trackXml->createNewChildElement("STEP");
 				stepXml->setAttribute("index", s);
 				stepXml->setAttribute("gate", step.gate.load() ? 1 : 0);
+				stepXml->setAttribute("hold", step.hold.load());
 				stepXml->setAttribute("slide", step.slide.load() ? 1 : 0);
 				stepXml->setAttribute("vel", static_cast<double>(step.velocity.load()));
 				stepXml->setAttribute("note", step.note.load());
@@ -177,6 +216,8 @@ namespace instrument
 		editedPattern.store(juce::jlimit(0, SEQ_PATTERNS - 1, seqXml.getIntAttribute("edited", 0)));
 		liveMode.store(seqXml.getIntAttribute("liveMode", 0) != 0);
 		livePendingPattern.store(-1);
+		for (auto &track : tracks)
+			track.running = track.requested = true;
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
 			resetPattern(p);
 
@@ -186,6 +227,7 @@ namespace instrument
 			if (!isTrack(t))
 				continue;
 			tracks[t].mute.store(trackXml->getIntAttribute("mute", 0) != 0);
+			tracks[t].running = tracks[t].requested = trackXml->getBoolAttribute("running", true);
 			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
 		}
 		// A session from before the patterns kept its steps in the tracks themselves: they become pattern A1.
@@ -195,6 +237,11 @@ namespace instrument
 			const int p = patternXml->getIntAttribute("index", -1);
 			if (!isPattern(p))
 				continue;
+			const int saved = patternXml->getIntAttribute("meter");
+			const auto tempo = static_cast<float>(patternXml->getDoubleAttribute("tempo", bpm.load()));
+			patterns[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) ? tempo : bpm.load()),
+				static_cast<std::int16_t>(SequencerGrid::valid(saved) ? saved : 0),
+				patternXml->getBoolAttribute("triplets"), patternXml->getBoolAttribute("timingEdited")});
 			readTracksXml(*patternXml, p);
 			if (const auto *soundXml = patternXml->getChildByName("SOUND"))
 				sounds.set(p, readSoundXml(*soundXml));
@@ -211,10 +258,11 @@ namespace instrument
 			for (auto *stepXml : trackXml->getChildWithTagNameIterator("STEP"))
 			{
 				const int s = stepXml->getIntAttribute("index", -1);
-				if (s < 0 || s >= SEQ_STEPS)
+				if (s < 0 || s >= SEQ_CAPACITY)
 					continue;
 				auto &step = steps(pattern, t)[static_cast<size_t>(s)];
 				step.gate.store(stepXml->getIntAttribute("gate", 0) != 0);
+				step.hold.store(stepXml->getBoolAttribute("hold"));
 				step.slide.store(stepXml->getIntAttribute("slide", 0) != 0); // older projects: no slide
 				step.velocity.store(static_cast<float>(stepXml->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)));
 				step.note.store(stepXml->getIntAttribute("note", SEQ_DEFAULT_NOTES[t]));
@@ -228,11 +276,12 @@ namespace instrument
 
 	void SequencerData::cycleStep(int trackIdx, int stepIdx)
 	{
-		if (!isTrack(trackIdx) || stepIdx < 0 || stepIdx >= SEQ_STEPS)
+		if (!isTrack(trackIdx) || stepIdx < 0 || stepIdx >= SEQ_CAPACITY)
 			return;
 
 		auto &s = steps(trackIdx)[static_cast<size_t>(stepIdx)];
 		const bool gate = s.gate.load(), slide = s.slide.load();
+		s.hold.store(false);
 		s.slide.store(gate && !slide);
 		s.gate.store(!(gate && slide));
 	}
@@ -243,14 +292,16 @@ namespace instrument
 			return false;
 
 		auto &track = steps(trackIdx);
-		for (const auto &s : track)
+		const int count = grid().count();
+		for (int i = 0; i < count; ++i)
 		{
+			const auto &s = track[i];
 			const int shifted = s.note.load() + semitones;
 			if (shifted < SEQ_NOTE_MIN || shifted > SEQ_NOTE_MAX)
 				return false;
 		}
-		for (auto &s : track)
-			s.note.store(s.note.load() + semitones);
+		for (int i = 0; i < count; ++i)
+			track[i].note.store(track[i].note.load() + semitones);
 		return true;
 	}
 
@@ -269,8 +320,10 @@ namespace instrument
 		std::uniform_int_distribution<> scaleDist(0, 9);
 		int baseNote = (trackIdx == 0) ? 48 : ((trackIdx == 1) ? 60 : ((trackIdx == 2) ? 67 : 55));
 
-		for (auto &s : steps(trackIdx))
+		for (int i = 0, count = grid().count(); i < count; ++i)
 		{
+			auto &s = steps(trackIdx)[i];
+			s.hold.store(false);
 			s.gate.store(gateDist(gen) < 45);
 			s.slide.store(s.gate.load() && slideDist(gen));
 			s.velocity.store(velDist(gen));
@@ -286,8 +339,10 @@ namespace instrument
 			return;
 
 		// The eraser silences the steps and keeps their melody.
-		for (auto &s : steps(trackIdx))
+		for (int i = 0, count = grid().count(); i < count; ++i)
 		{
+			auto &s = steps(trackIdx)[i];
+			s.hold.store(false);
 			s.gate.store(false);
 			s.slide.store(false);
 			s.velocity.store(SEQ_DEFAULT_VELOCITY);

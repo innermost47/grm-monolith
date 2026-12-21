@@ -9,17 +9,17 @@
 #include "core/PatternSounds.h"
 #include "models/PatternState.hpp"
 #include "models/TrackState.hpp"
+#include "models/SequencerGrid.hpp"
 
 namespace instrument
 {
 	// Lock-free sequencer state shared between the UI thread and the audio thread.
-	// `isPlaying` and `bpm` drive the standalone application's own clock; inside a host the host's
-	// transport is the master and `bpm` only mirrors its tempo for display.
+	// The legacy session tempo seeds new patterns. Host tempo is never saved over a pattern.
 	struct SequencerData
 	{
 		using TrackSteps = PatternState::TrackSteps;
 
-		std::array<PatternState, SEQ_PATTERNS> patterns;
+		std::unique_ptr<PatternState[]> patterns = std::make_unique<PatternState[]>(SEQ_PATTERNS);
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<int> editedPattern{0};	// the pattern the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingPattern{-1}; // the pattern the audio thread plays (-1: none), for the interface
@@ -37,6 +37,28 @@ namespace instrument
 		std::atomic<bool> isPlaying{false};
 		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a pattern is launched
 		std::atomic<float> bpm{120.0f};
+		std::atomic<int> hostMeter{SequencerGrid::common};
+		std::atomic<float> hostTempo{0.f};
+		PatternTiming timing(int pattern) const
+		{
+			auto value = patterns[pattern].timing.load();
+			if (value.tempo <= 0.f)
+				value.tempo = bpm.load();
+			return value;
+		}
+		PatternTiming timing() const { return timing(editedPattern.load()); }
+		void selectPattern(int pattern);
+		void setTiming(PatternTiming value);
+		SequencerGrid grid(PatternTiming value) const
+		{
+			return {value.meter ? value.meter : hostMeter.load(), value.triplets};
+		}
+		SequencerGrid grid() const { return grid(timing()); }
+		float displayedTempo() const
+		{
+			const float host = hostTempo.load();
+			return host > 0.f ? host : timing().tempo;
+		}
 		std::atomic<int> currentStep{-1};
 
 		SequencerData();

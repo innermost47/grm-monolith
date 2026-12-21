@@ -3,9 +3,35 @@
 #include "core/PresetManager.h"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
+#include "BinaryData.h"
 
 namespace instrument
 {
+	namespace
+	{
+		const juce::StringPairArray &factoryResources()
+		{
+			static const auto resources = []
+			{
+				juce::StringPairArray result(false);
+				for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+				{
+					const auto *resource = BinaryData::namedResourceList[i];
+					const juce::String file(BinaryData::getNamedResourceOriginalFilename(resource));
+					if (file.endsWith(PresetLibrary::FILE_EXTENSION))
+						result.set("Factory / " + file.upToLastOccurrenceOf(".", false, false), resource);
+				}
+				return result;
+			}();
+			return resources;
+		}
+	}
+
+	const juce::StringArray &PresetManager::factoryNames()
+	{
+		return factoryResources().getAllKeys();
+	}
+
 	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, juce::File presetFolder)
 		: apvts(state), library(std::move(presetFolder))
 	{
@@ -32,19 +58,24 @@ namespace instrument
 
 	int PresetManager::programCount() const
 	{
-		return 1 + library.names().size();
+		return 1 + library.names().size() + factoryNames().size();
 	}
 
 	juce::String PresetManager::programName(int index) const
 	{
 		const auto names = library.names();
-		return juce::isPositiveAndBelow(index - 1, names.size()) ? names[index - 1] : juce::String(INIT_NAME);
+		if (juce::isPositiveAndBelow(index - 1, names.size()))
+			return names[index - 1];
+		const int slot = index - 1 - names.size();
+		return juce::isPositiveAndBelow(slot, factoryNames().size()) ? factoryNames()[slot] : juce::String(INIT_NAME);
 	}
 
 	void PresetManager::loadProgram(int index)
 	{
 		const auto names = library.names();
 		if (juce::isPositiveAndBelow(index - 1, names.size()) && loadUser(names[index - 1]))
+			return;
+		if (loadFactory(index - 1 - names.size(), index))
 			return;
 		applyDefaults();
 		dirty.store(false);
@@ -80,7 +111,27 @@ namespace instrument
 
 	bool PresetManager::loadUser(const juce::String &name)
 	{
-		const auto xml = library.read(name);
+		if (!applySound(library.read(name)))
+			return false;
+		select(name, false);
+		return true;
+	}
+
+	bool PresetManager::loadFactory(int slot, int program)
+	{
+		if (!juce::isPositiveAndBelow(slot, factoryNames().size()))
+			return false;
+		int size = 0;
+		const auto &name = factoryNames()[slot];
+		const auto *data = BinaryData::getNamedResource(factoryResources()[name].toRawUTF8(), size);
+		if (!data || !applySound(juce::parseXML(juce::String::fromUTF8(data, size))))
+			return false;
+		setSelection(program, name);
+		return true;
+	}
+
+	bool PresetManager::applySound(std::unique_ptr<juce::XmlElement> xml)
+	{
 		if (xml == nullptr || !xml->hasTagName(apvts.state.getType()))
 			return false;
 		if (const auto now = apvts.copyState().createXml())
@@ -88,7 +139,6 @@ namespace instrument
 		PresetState::upgrade(*xml);
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
 		dirty.store(false);
-		select(name, false);
 		return true;
 	}
 
@@ -102,6 +152,7 @@ namespace instrument
 	{
 		const juce::ScopedLock guard(nameLock);
 		current = index;
+		factorySelected = factoryNames().contains(name);
 		selectedName = name;
 	}
 
@@ -116,6 +167,11 @@ namespace instrument
 		{
 			loadProgram(0);
 			return true;
+		}
+		if (factorySelected)
+		{
+			const int slot = factoryNames().indexOf(currentName());
+			return loadFactory(slot, 1 + library.names().size() + slot);
 		}
 		return isUserPreset() && loadUser(currentName());
 	}
@@ -143,6 +199,14 @@ namespace instrument
 
 	void PresetManager::showLoaded(const juce::String &name)
 	{
+		const int slot = factoryNames().indexOf(name);
+		if (slot >= 0)
+		{
+			setSelection(1 + library.names().size() + slot, name);
+			if (onProgramsChanged)
+				onProgramsChanged();
+			return;
+		}
 		if (name.isNotEmpty() && name != INIT_NAME)
 		{
 			select(name);

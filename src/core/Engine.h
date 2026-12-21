@@ -27,6 +27,10 @@ namespace instrument
 		void reset();
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
 		bool updateModel(const Model &model);
+		bool acceptsStep(int i) const
+		{
+			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled;
+		}
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity,
 			float strikeZone = SEQ_ARTICULATION_INHERIT, float hardness = SEQ_ARTICULATION_INHERIT);
@@ -46,6 +50,7 @@ namespace instrument
 		void render(juce::AudioBuffer<float> &buffer);
 
 		// Sample-accurate rendering: a block is rendered in ranges split at its events.
+		void changeClock(const TransportState &transport) { blockTransport = transport; }
 		void beginBlock(const TransportState &transport = {});
 		void renderRange(juce::AudioBuffer<float> &buffer, int startSample, int numSamples);
 		void renderRange(const OutputBuses &buses, int startSample, int numSamples);
@@ -72,7 +77,11 @@ namespace instrument
 		double pedalLift = 0.0;
 		KeyboardVoices voices;
 		ModularVoice sequencerVoice;
-		VoiceCompressor voiceCompressors[VOICE_POOL_SIZE + 1];
+		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
+		int nextStroke[NUM_MODULES]{}, countdown[NUM_MODULES]{};
+		void tickTanpura();
+		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness, bool automatic);
+		VoiceCompressor voiceCompressors[RENDER_VOICES];
 		RoomDSP room;
 		double solo[NUM_MODULES]{};
 		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};
@@ -98,6 +107,6 @@ namespace instrument
 		std::atomic<float> masterPeakL{0.0f};
 		std::atomic<float> masterPeakR{0.0f};
 		// MIDI + 1 leaves zero for an idle key. Last slot is the sequencer track.
-		std::atomic<float> roomNotes[NUM_MODULES][VOICE_POOL_SIZE + 1]{};
+		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
 	};
 }

@@ -59,18 +59,22 @@ namespace
 		for (int i = legacy->getNumChildElements(); --i >= 0;)
 		{
 			auto *param = legacy->getChildElement(i);
-			if (param->getStringAttribute(APVTS_PARAM_ID).contains("_tarab_") ||
+			if (param->getStringAttribute(APVTS_PARAM_ID).endsWith("_sequencer") ||
+				param->getStringAttribute(APVTS_PARAM_ID).contains("_tarab_") ||
 				param->getStringAttribute(APVTS_PARAM_ID).contains("_sitar_key_"))
 				legacy->removeChildElement(param, true);
 		}
 		PresetLibrary library(folder, PresetLibrary::Removal::Permanently);
 		auto &presets = processor.getPresetManager();
+		set(state, "m1_sequencer", 0.0f);
 		ok &= library.write("PreTarab", *legacy) && presets.saveUser("Pinned") && presets.loadUser("PreTarab");
-		ok &= state.getRawParameterValue("m1_tarab_enabled")->load() == 0.0f &&
+		ok &= state.getRawParameterValue("m1_sequencer")->load() == 1.0f &&
+			state.getRawParameterValue("m1_tarab_enabled")->load() == 0.0f &&
 			state.getRawParameterValue("m1_tarab_tonic")->load() == tarab::DEFAULT_SA;
 		ok &= presets.loadUser("Pinned") && state.getRawParameterValue("m1_tarab_enabled")->load() == 1.0f &&
 			state.getRawParameterValue("m1_tarab_wire_1")->load() == tarab::FIRST_PIN + 60 &&
 			state.getRawParameterValue("m1_tarab_wire_2")->load() == tarab::MUTED;
+		ok &= state.getRawParameterValue("m1_sequencer")->load() == 0.0f;
 		library.remove("PreTarab");
 		library.remove("Pinned");
 		follow->onClick();
@@ -148,7 +152,31 @@ int main(int argc, char **argv)
 			state.getRawParameterValue("m1_geom")->load(), state.getRawParameterValue("m1_keytrack")->load());
 		return 1;
 	}
-	bool ok = true;
+	auto *seq = named<AnalogSwitch>(editor, "m1_sequencer");
+	auto *kb = named<AnalogSwitch>(editor, "m1_keyboard");
+	if (!seq || !kb || !seq->getToggleState() || !kb->getToggleState() || seq->getBounds().intersects(kb->getBounds()))
+		return 1;
+	seq->setToggleState(false, juce::sendNotificationSync);
+	bool ok = !state.getRawParameterValue("m1_sequencer")->load() && state.getRawParameterValue("m2_sequencer")->load();
+	kb->setToggleState(false, juce::sendNotificationSync);
+	seq->setToggleState(true, juce::sendNotificationSync);
+	flushChanges();
+	{
+		auto &data = processor->getSequencerData();
+		auto *signature = named<juce::ComboBox>(editor, "Bar signature");
+		if (!signature)
+			return 1;
+		signature->setSelectedId(608, juce::sendNotificationSync);
+		ok &= data.grid().count() == 12;
+		data.steps(0)[0].gate = data.steps(0)[0].hold = true;
+		set(state, "m1_lfo_sync", 1.0f);
+		set(state, "m1_lfo_triplet", 1.0f);
+		flushChanges();
+		if (argc == 2 && juce::String(argv[1]) == "--preview")
+			ok &= preview(editor, "routing.png");
+	}
+	if (!ok) std::puts("Routing or signature failed");
+	kb->setToggleState(true, juce::sendNotificationSync);
 	for (auto type : {ExciterStrike, ExciterPluck})
 	{
 		set(state, "m1_exciter", type);
@@ -199,7 +227,8 @@ int main(int argc, char **argv)
 				++switches;
 				ok &= child->getY() >= voicing->getBottom() && child->getBottom() <= done->getY();
 			}
-		ok &= switches == (type == ExciterStrike ? 3 : 0);
+		ok &= switches == (type == ExciterStrike ? 4 : 1);
+		if (!ok) std::printf("Layout %d: %d switches, message %d, font %.2f\n", type, switches, inner.getHeight(), message->getFont().getHeight());
 		layout->setSelectedId(WireHarp + 1, juce::sendNotificationSync);
 		course->setSelectedId(courses::HARP_COUNT + 1, juce::sendNotificationSync);
 		ok &= state.getRawParameterValue("m1_string_course")->load() == courses::HARP_COUNT;
@@ -215,6 +244,7 @@ int main(int argc, char **argv)
 		thread->setSelectedId(3, juce::sendNotificationSync);
 		ok &= state.getRawParameterValue("m1_jawari_thread")->load() == 2;
 		ok &= state.getRawParameterValue("m2_jawari_thread")->load() == 0;
+		if (!ok) std::puts("Bridge parameters failed");
 		if (type == ExciterPluck)
 		{
 			layout->setSelectedId(Tanpura + 1, juce::sendNotificationSync);
@@ -222,6 +252,16 @@ int main(int argc, char **argv)
 			course->setSelectedId(1, juce::sendNotificationSync);
 			thread->setSelectedId(1, juce::sendNotificationSync);
 			flushChanges();
+			auto *drone = findVisible<juce::ToggleButton>(*modal, [](const auto &toggle)
+				{ return toggle.getButtonText().startsWith("Auto tanpura"); });
+			if (!drone || !drone->isEnabled())
+				return 1;
+			drone->setToggleState(true, juce::sendNotificationSync);
+			ok &= state.getRawParameterValue("m1_tanpura_auto")->load() == 1;
+			if (!ok) std::puts("Toggle failed");
+			if (argc == 2 && juce::String(argv[1]) == "--preview")
+				ok &= preview(editor, "auto-tanpura.png");
+			drone->setToggleState(false, juce::sendNotificationSync);
 			ok &= state.getRawParameterValue("m1_string_set")->load() == Tanpura &&
 				course->getNumItems() == courses::TANPURA_COUNT + 1 && course->getSelectedId() == 1;
 			layout->setSelectedId(Sitar + 1, juce::sendNotificationSync);
@@ -241,6 +281,7 @@ int main(int argc, char **argv)
 			ok &= preview(editor, type == ExciterStrike ? "string-bridge-preview.png" : "voicing-preview.png");
 		done->onClick();
 		ok &= !modal->isVisible();
+		if (!ok) std::puts("Dialog failed");
 	}
 	open->onClick();
 	auto *chikariAction = button(editor, "Chikari...");
@@ -256,6 +297,8 @@ int main(int argc, char **argv)
 	flushChanges();
 	ok &= state.getRawParameterValue("m1_chikari_enabled")->load() == 1
 		&& state.getRawParameterValue("m2_chikari_enabled")->load() == 0;
+	if (!ok)
+		std::puts("Chikari routing failed");
 	if (argc == 2 && juce::String(argv[1]) == "--preview")
 		ok &= preview(editor, "chikari-preview.png");
 	closeChikari->onClick();
@@ -271,12 +314,25 @@ int main(int argc, char **argv)
 		return 1;
 	if (argc == 2 && juce::String(argv[1]) == "--preview")
 		ok &= preview(editor, "jawari-preview.png");
+	// ModuleControlWatcher posts changes asynchronously. Wait for the actual
+	// component state, including messages posted by other pending callbacks.
+	auto waitForControl = [](auto ready, const char *description)
+	{
+		const auto deadline = juce::Time::getMillisecondCounterHiRes() + 500;
+		do
+		{
+			flushChanges();
+			if (ready())
+				return true;
+			juce::Thread::sleep(1);
+		} while (juce::Time::getMillisecondCounterHiRes() < deadline);
+		std::printf("Timed out waiting for %s\n", description);
+		return false;
+	};
 	set(state, "m1_string_bridge", FixedBridge);
-	flushChanges();
-	ok &= !curve->isEnabled();
+	ok &= waitForControl([&] { return !curve->isEnabled(); }, "disabled jawari");
 	set(state, "m1_keytrack", 0.0f);
-	flushChanges();
-	ok &= !open->isVisible();
+	ok &= waitForControl([&] { return !open->isVisible(); }, "hidden string options");
 	std::printf("[%s] String set, wire selection, bridge, piano switches and keytrack\n", ok ? "PASS" : "FAIL");
 	return ok && folder.deleteFile() ? 0 : 1;
 }

@@ -10,6 +10,7 @@ namespace instrument
 	class InternalClock
 	{
 	public:
+		void setNextPosition(double position) { ppq = position; }
 		TransportState advance(bool playing, double bpm, double sampleRate, int numSamples);
 
 	private:

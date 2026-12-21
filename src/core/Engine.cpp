@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Engine.h"
+#include "core/StringSetConstants.hpp"
 #include "core/MeendConstants.hpp"
 #include "core/PanLaw.h"
 #include <algorithm>
@@ -41,6 +42,10 @@ namespace instrument
 		for (auto &wires : sympatheticWires)
 			wires.reset();
 		sequencerVoice.reset();
+		for (int i = 0; i < AUTO_WIRES; ++i)
+			tanpuraVoices[i].reset();
+		std::fill_n(nextStroke, NUM_MODULES, 0);
+		std::fill_n(countdown, NUM_MODULES, 0);
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
 		if (roomPrepared)
@@ -81,6 +86,12 @@ namespace instrument
 		voices.update(m, sampleRate);
 		if (sequencerVoice.isActive())
 			sequencerVoice.updateLiveParams(m, sampleRate);
+		for (int i = 0; i < AUTO_WIRES; ++i)
+			if (tanpuraVoices[i].isActive())
+				tanpuraVoices[i].updateLiveParams(m, sampleRate);
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (!m.modules[i].autoTanpura)
+				nextStroke[i] = countdown[i] = 0;
 		return true;
 	}
 
@@ -88,18 +99,46 @@ namespace instrument
 	// while the four bodies keep ringing and singing together.
 	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
 	{
-		if (!sequencerVoice.isActive())
+		if (!acceptsStep(moduleIdx))
+			return;
+		triggerTrack(sequencerVoice, VOICE_POOL_SIZE, moduleIdx, noteNum, velocity, strikeZone, hardness, false);
+	}
+
+	void Engine::tickTanpura()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			voiceCompressors[VOICE_POOL_SIZE].reset();
-			sequencerVoice.arm(model, sampleRate);
+			if (!model.modules[i].autoTanpura)
+				continue;
+			if (countdown[i] <= 0)
+			{
+				const int stroke = nextStroke[i];
+				const int course = courses::TANPURA_ORDER[stroke];
+				if (!model.modules[i].stringCourse || model.modules[i].stringCourse == course + 1)
+					triggerTrack(tanpuraVoices[stroke], VOICE_POOL_SIZE + 1 + stroke, i, courses::TANPURA_KEYS[course],
+						courses::TANPURA_TOUCH, SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT, true);
+				countdown[i] = model.tanpuraSamples[stroke];
+				nextStroke[i] = (stroke + 1) % AUTO_WIRES;
+			}
+			--countdown[i];
 		}
-		sequencerVoice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, strikeZone, hardness);
-		if (moduleIdx >= 0 && moduleIdx < NUM_MODULES)
-			room.keyRenderer().attack(VOICE_POOL_SIZE, moduleIdx);
+	}
+
+	void Engine::triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness, bool automatic)
+	{
+		if (!voice.isActive())
+		{
+			voiceCompressors[slot].reset();
+			voice.arm(model, sampleRate, automatic);
+		}
+		voice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, strikeZone, hardness);
+		room.keyRenderer().attack(slot, moduleIdx);
 	}
 
 	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
 	{
+		if (!acceptsStep(moduleIdx))
+			return;
 		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(moduleIdx, noteNum, strikeZone, hardness))
 			triggerSequencerModule(moduleIdx, noteNum, velocity, strikeZone, hardness);
 	}
@@ -174,6 +213,14 @@ namespace instrument
 
 	void Engine::beginBlock(const TransportState &transport)
 	{
+		if (blockTransport.playing && !transport.playing)
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				nextStroke[m] = countdown[m] = 0;
+				for (int i = 0; i < AUTO_WIRES; ++i)
+					if (tanpuraVoices[i].isActive())
+						tanpuraVoices[i].releaseModule(m);
+			}
 		blockTransport = transport;
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
 		if (!transport.playing)
@@ -190,9 +237,9 @@ namespace instrument
 		{
 			modulePeaksL[m].store(blockModulePeakL[m]);
 			modulePeaksR[m].store(blockModulePeakR[m]);
-			for (int i = 0; i <= VOICE_POOL_SIZE; ++i)
+			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
-				const auto &voice = i == VOICE_POOL_SIZE ? sequencerVoice : voices[i];
+				const auto &voice = i < VOICE_POOL_SIZE ? voices[i] : i == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[i - VOICE_POOL_SIZE - 1];
 				const bool playing = model.roomKeys.enabled && model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
 			}
@@ -208,7 +255,7 @@ namespace instrument
 			return;
 
 		auto &compressor = voiceCompressors[index];
-		v.tick(model, transportPpq, bpm);
+		v.tick(model, transportPpq, bpm, blockTransport.grid.barQuarters());
 		if (v.takeDivergence())
 		{
 			// A diverged module may have driven this note's compressor envelope hard before it was silenced.
@@ -320,6 +367,8 @@ namespace instrument
 			for (int slot : voices)
 				attach(voices[slot]);
 			attach(sequencerVoice);
+			for (int k = 0; k < AUTO_WIRES; ++k)
+				attach(tanpuraVoices[k]);
 			drones[i].connect(bridge);
 			auto &wires = sympatheticWires[i];
 			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0, wires.enabled() ? &wires : nullptr);
@@ -342,12 +391,17 @@ namespace instrument
 		{
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
+			if (blockTransport.playing)
+				tickTanpura();
 			exchangeBridgeMotion();
 			const double keyMix = room.keyRenderer().beginSample();
 			const double keyGain = headroomGain * keyMix;
 			for (int voice : voices)
 				mixVoice(voices[voice], voice, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			mixVoice(sequencerVoice, VOICE_POOL_SIZE, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
+			for (int k = 0; k < AUTO_WIRES; ++k)
+				if (tanpuraVoices[k].isActive())
+					mixVoice(tanpuraVoices[k], VOICE_POOL_SIZE + 1 + k, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			if (divergence)
 				clearAfterDivergence();
 

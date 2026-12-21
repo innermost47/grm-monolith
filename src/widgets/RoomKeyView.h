@@ -23,6 +23,6 @@ private:
 	float depth = 0.0f;
 	float phaseDegrees = 0.0f;
 	int probe = -1;
-	float notes[instrument::NUM_MODULES][instrument::VOICE_POOL_SIZE + 1];
+	float notes[instrument::NUM_MODULES][instrument::RENDER_VOICES];
 	juce::ParameterAttachment depthLink, phaseLink;
 };

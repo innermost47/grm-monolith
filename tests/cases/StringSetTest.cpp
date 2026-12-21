@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/StringSetTest.h"
 #include <cmath>
+#include <cstdlib>
+#include "core/Engine.h"
+#include "support/ListeningCopy.h"
 #include <array>
 #include <cstdio>
 #include <memory>
@@ -25,6 +28,58 @@ namespace grmtest
 		bool nearRatio(double a, double b)
 		{
 			return std::abs(a / b - 1.0) < GOLDEN_TOLERANCE;
+		}
+
+		bool checkDrone()
+		{
+			auto settings = ParameterRegistry::defaults();
+			settings.values.at("m1_string_set") = Tanpura;
+			settings.values.at("m1_exciter") = ExciterPluck;
+			settings.values.at("m1_keyboard") = settings.values.at("m1_sequencer") = 0;
+			settings.values.at("m1_tanpura_auto") = 1;
+			settings.values.at("m2_geom") = GEOM_OFF;
+			auto model = std::make_unique<Model>();
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->modules[0].autoTanpura)
+				return false;
+			const int expected[]{36960, 31680, 29280, 46080};
+			if (!std::equal(std::begin(expected), std::end(expected), model->tanpuraSamples))
+				return false;
+			auto engine = std::make_unique<Engine>();
+			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+			engine->updateModel(*model);
+			juce::AudioBuffer<float> block(2, RENDER_BLOCK_SIZE);
+			block.clear();
+			engine->render(block);
+			if (block.getMagnitude(0, block.getNumSamples()) != 0.f)
+				return false;
+			const auto path = std::getenv("GRM_TANPURA_WAV");
+			std::vector<float> audio;
+			const int stop = static_cast<int>((path ? 9 : 3) * DEFAULT_SAMPLE_RATE);
+			for (int start = 0; start < stop + DEFAULT_SAMPLE_RATE; start += RENDER_BLOCK_SIZE)
+			{
+				block.clear();
+				engine->beginBlock({start < stop, start / DEFAULT_SAMPLE_RATE, 60});
+				engine->renderRange(block, 0, RENDER_BLOCK_SIZE);
+				engine->endBlock();
+				for (int i = 0; i < RENDER_BLOCK_SIZE; ++i)
+					for (int c = 0; c < 2; ++c)
+						audio.push_back(block.getSample(c, i));
+			}
+			int offset = 0;
+			for (const int samples : expected)
+			{
+				float peak = 0;
+				for (int i = 0; i < samples * 2; ++i)
+				{
+					const float v = audio[offset++];
+					if (!std::isfinite(v))
+						return false;
+					peak = std::max(peak, std::abs(v));
+				}
+				if (peak <= 0.f)
+					return false;
+			}
+			return !path || ListeningCopy::write(audio, ListeningCopy::file(path));
 		}
 
 		bool checkLayout(StringSet set)
@@ -124,6 +179,10 @@ namespace grmtest
 
 	bool StringSetTest::run()
 	{
+		const bool drone = checkDrone();
+		std::printf("[%s] Independent auto tanpura, solved stroke spacing and transport\n", drone ? "PASS" : "FAIL");
+		if (!drone)
+			return false;
 		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar, instrument::Tanpura})
 		{
 			const bool ok = checkLayout(set);

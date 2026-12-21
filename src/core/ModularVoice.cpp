@@ -120,8 +120,9 @@ namespace instrument
 		return c;
 	}
 
-	void ModularVoice::arm(const Model &m, double sr)
+	void ModularVoice::arm(const Model &m, double sr, bool automatic)
 	{
+		autoSource = automatic;
 		note = -1;
 		keyDown = false;
 		pedalSustained = false;
@@ -526,6 +527,14 @@ namespace instrument
 		setTiming(sr);
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			const bool routed = routedFrom(m.modules[i]);
+			if (!routed && moduleHeld[i])
+			{
+				pendingAttack[i] = false;
+				gliding[i] = false;
+				liftKey(i, false);
+				keyboardKey[i] = -1;
+			}
 			if (m.modules[i].geom == GEOM_OFF)
 			{
 				exciters[i].stop();
@@ -566,7 +575,7 @@ namespace instrument
 			rebuildBody(i, m);
 	}
 
-	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm)
+	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm, double barQuarters)
 	{
 		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
 
@@ -588,11 +597,14 @@ namespace instrument
 			if (advanceGlide(i))
 				bodyStale[i] = true;
 			bool bodyChanged = false;
-			if (params.keyboardEnabled)
+			if (routedFrom(params))
 			{
 				LfoRouting::Settings slots;
 				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+					{
 					slots[slot] = params.lfoAt(slot);
+					slots[slot].barQuarters = barQuarters;
+				}
 				LfoRouting routing(slots);
 				routing.advance(slots, lfos[i], elapsed, transportPpq, bpm);
 				for (int target = LfoNone + 1; target < LfoRateBase; ++target)
@@ -706,7 +718,7 @@ namespace instrument
 		return false;
 	}
 
-	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm)
+	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters)
 	{
 		if (!active)
 			return {0.0, 0.0};
@@ -715,7 +727,7 @@ namespace instrument
 
 		if (controlCountdown <= 0)
 		{
-			updateModulation(m, transportPpq, bpm);
+			updateModulation(m, transportPpq, bpm, barQuarters);
 			controlCountdown = LFO_CONTROL_INTERVAL_SAMPLES;
 		}
 		--controlCountdown;

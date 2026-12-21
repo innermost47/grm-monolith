@@ -221,7 +221,7 @@ void PatternSelector::queueLaunch(int pattern)
 	{
 		seqData.livePendingPattern.store(-1);
 		seqData.requestedSound.store(pattern);
-		seqData.editedPattern.store(pattern);
+		seqData.selectPattern(pattern);
 		blinkOn = true;
 		stopTimer();
 		patternsChanged();
@@ -287,7 +287,7 @@ void PatternSelector::edit(int pattern)
 {
 	if (pattern == seqData.editedPattern.load())
 		return;
-	seqData.editedPattern.store(pattern);
+	seqData.selectPattern(pattern);
 	patternsChanged();
 }
 
@@ -323,7 +323,7 @@ void PatternSelector::showMenu(int pattern)
 							   {
 								   self.edits.beginSequence(target);
 								   PatternBank::clone(self.seqData, pattern);
-								   self.seqData.editedPattern.store(target);
+								   self.seqData.selectPattern(target);
 							   }
 							   else
 								   return;

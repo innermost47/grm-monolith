@@ -38,8 +38,60 @@ public:
 		const std::atomic<float>* midiModeParameter)
 		: seqData(data), edits(history), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter)
 	{
+		meter.setName("Bar signature");
+		meter.setTooltip("Bar signature. Auto follows the DAW, or 4/4 without a host.");
+		meter.addItem("Auto", 1);
+		for (int d : {4, 8, 2, 16})
+		{
+			meter.addSeparator();
+			for (int n = 1; n <= 16; ++n)
+			{
+				const int id = instrument::SequencerGrid::signature(n, d);
+				if (instrument::SequencerGrid::valid(id))
+					meter.addItem(meterText(id), id);
+			}
+		}
+		meter.onChange = [this]
+		{
+			edits.beginSequence();
+			auto value = seqData.timing();
+			value.meter = static_cast<std::int16_t>(meter.getSelectedId() == 1 ? 0 : meter.getSelectedId());
+			seqData.setTiming(value);
+			edits.endSequence();
+			refreshGrid();
+		};
+		triplets.setTooltip("Triplets: divide each denominator unit into three steps");
+		triplets.onClick = [this]
+		{
+			edits.beginSequence();
+			auto value = seqData.timing();
+			value.triplets = !value.triplets;
+			seqData.setTiming(value);
+			edits.endSequence();
+			refreshGrid();
+		};
+		page.onClick = [this]
+		{
+			first = last() == grid.count() ? 0 : last();
+			refreshGrid();
+		};
+		page.setTooltip("Next page of this bar");
+		addAndMakeVisible(meter);
+		addAndMakeVisible(triplets);
+		addAndMakeVisible(page);
+		refreshGrid();
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
-			bool changed = false;
+			const float tempo = seqData.displayedTempo();
+			bool changed = tempo != drawnTempo;
+			drawnTempo = tempo;
+			const auto current = seqData.grid();
+			if (lastDrawnPattern != seqData.editedPattern.load() && first != 0)
+			{
+				first = 0;
+				refreshGrid();
+			}
+			if (current.meter != grid.meter || current.triplets != grid.triplets || automatic != (seqData.timing().meter == 0))
+				refreshGrid();
 			const bool playheadVisible = shouldShowPlayhead();
 			const int step = playheadVisible ? seqData.currentStep.load() : -1;
 			const int pattern = seqData.editedPattern.load();
@@ -62,6 +114,9 @@ public:
 			}
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
 			{
+				const bool running = seqData.tracks[t].running.load();
+				changed |= drawnRunning[t] != running;
+				drawnRunning[t] = running;
 				const int exciter = exciterAccess.exciterOf(t);
 				changed |= exciter != drawnExciter[t];
 				drawnExciter[t] = exciter;
@@ -97,6 +152,10 @@ public:
 
 	void resized() override
 	{
+		auto controls = headerLayout(getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT)).controls.toNearestInt();
+		meter.setBounds(controls.removeFromLeft(96).reduced(2));
+		triplets.setBounds(controls.removeFromLeft(30).reduced(2));
+		page.setBounds(controls.reduced(2));
 		if (headerCentre != nullptr)
 			headerCentre->setBounds(headerLayout(getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT)).centre.toNearestInt());
 	}
@@ -149,7 +208,7 @@ public:
 			if (!followsHost)
 			{
 				float delta = (wheel.deltaY > 0.0f) ? 1.0f : ((wheel.deltaY < 0.0f) ? -1.0f : 0.0f);
-				setBpm(seqData.bpm.load() + delta);
+				setBpm(seqData.displayedTempo() + delta);
 			}
 			return;
 		}
@@ -166,10 +225,19 @@ public:
 
 	void mouseMove(const juce::MouseEvent &e) override
 	{
+		for (auto area : trackAreas())
+			if (trackHeaderLayout(area).launch.contains(e.position))
+			{
+				setTooltip("Play / stop at the next bar. Click again to cancel a pending change.");
+				return;
+			}
 		const auto hit = hitTestStep(e.position);
 		const int track = std::get<0>(hit);
 		switch (std::get<2>(hit))
 		{
+		case ClickZone::Gate:
+			setTooltip("Click to cycle note / slide / off. Shift-click to hold until the next attack or stop.");
+			break;
 		case ClickZone::Velocity:
 			setTooltip(articulationName(track, 0));
 			break;
@@ -188,6 +256,35 @@ public:
 	void mouseExit(const juce::MouseEvent &) override { setTooltip({}); }
 
 private:
+	juce::ComboBox meter;
+	juce::TextButton triplets{"T"}, page;
+	instrument::SequencerGrid grid{};
+	bool automatic = true, drawnRunning[instrument::SEQ_TRACKS]{};
+	float drawnTempo = 0.f;
+	int first = 0;
+	int last() const { return grid.pageEnd(first); }
+	static juce::String meterText(int id) { return juce::String(id / 100) + "/" + juce::String(id % 100); }
+	void refreshGrid()
+	{
+		const auto current = seqData.grid();
+		if (current.meter != grid.meter || current.triplets != grid.triplets)
+			first = 0;
+		grid = current;
+		automatic = seqData.timing().meter == 0;
+		meter.changeItemText(1, "Auto " + meterText(grid.meter));
+		meter.setSelectedId(automatic ? 1 : grid.meter, juce::dontSendNotification);
+		triplets.setToggleState(grid.triplets, juce::dontSendNotification);
+		page.setVisible(grid.count() > instrument::SEQ_STEPS);
+		int number = 1, total = 0;
+		for (int start = 0; start < grid.count(); start = grid.pageEnd(start))
+		{
+			++total;
+			if (start == first)
+				number = total;
+		}
+		page.setButtonText(juce::String(number) + "/" + juce::String(total));
+		repaint();
+	}
 	enum class ClickZone { None, Gate, Note, Velocity, StrikeZone, Hardness };
 
 	static constexpr float HEADER_HEIGHT = 32.0f;
@@ -272,12 +369,12 @@ private:
 
 	struct HeaderLayout
 	{
-		juce::Rectangle<float> title, transport, bpmBox, minus, plus, random, clear, centre;
+		juce::Rectangle<float> title, controls, transport, bpmBox, minus, plus, random, clear, centre;
 	};
 
 	struct TrackHeaderLayout
 	{
-		juce::Rectangle<float> name, solo, mute, exciter, random, clear, transposeDown, transposeUp;
+		juce::Rectangle<float> name, launch, solo, mute, exciter, random, clear, transposeDown, transposeUp;
 	};
 
 	// The four tracks' areas, Alpha and Beta on the left, Gamma and Delta on the right.
@@ -298,6 +395,7 @@ private:
 		auto topRow = header.removeFromTop(19.0f);
 		l.mute = topRow.removeFromRight(20.0f).reduced(1.0f);
 		l.solo = topRow.removeFromRight(20.0f).reduced(1.0f);
+		l.launch = topRow.removeFromRight(20.0f).reduced(1.0f);
 		l.name = topRow;
 		l.exciter = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
 		auto buttons = header.removeFromTop(18.0f);
@@ -323,7 +421,8 @@ private:
 	{
 		HeaderLayout h;
 		auto r = area.reduced(8.0f, 3.0f);
-		h.title = r.removeFromLeft(270.0f);
+		h.title = r.removeFromLeft(92.0f);
+		h.controls = r.removeFromLeft(178.0f);
 		h.transport = r.removeFromLeft(followsHost ? 120.0f : HEADER_BUTTON_WIDTH).reduced(2.0f);
 		r.removeFromLeft(10.0f);
 		h.bpmBox = r.removeFromLeft(125.0f).reduced(1.0f);
@@ -349,7 +448,9 @@ private:
 
 	void setBpm(float value)
 	{
-		seqData.bpm.store(juce::jlimit(instrument::SEQ_MIN_BPM, instrument::SEQ_MAX_BPM, value));
+		auto timing = seqData.timing();
+		timing.tempo = juce::jlimit(instrument::SEQ_MIN_BPM, instrument::SEQ_MAX_BPM, value);
+		seqData.setTiming(timing);
 		repaint();
 	}
 
@@ -372,8 +473,9 @@ private:
 	{
 		const bool patternKeys = midiMode == nullptr ||
 			static_cast<int>(std::lround(midiMode->load())) == instrument::SEQ_MIDI_MODE_PATTERNS;
-		// Keyboard mode hides the step cursor; the standalone sequencer still shows it while its own clock runs.
-		return patternKeys || (!followsHost && seqData.isPlaying.load());
+		// Keep the cursor off a different pattern that is being edited during playback.
+		return (patternKeys || seqData.hostPlaying.load() || seqData.isPlaying.load()) &&
+			seqData.playingPattern.load() == seqData.editedPattern.load();
 	}
 
 	float dragStartBpm = 120.0f;
@@ -396,7 +498,7 @@ private:
 			if (holdCounter > 10) stepAmt = 2.0f;
 			if (holdCounter > 25) stepAmt = 5.0f;
 
-			setBpm(seqData.bpm.load() + (float)holdingAction * stepAmt);
+			setBpm(seqData.displayedTempo() + (float)holdingAction * stepAmt);
 		}
 	}
 
@@ -411,7 +513,7 @@ private:
 
 		g.setColour(juce::Colour(palette.warmWhite));
 		g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-		g.drawText("POLY-ACOUSTIC MODULAR SEQUENCER", h.title, juce::Justification::centredLeft);
+		g.drawText("SEQUENCER", h.title, juce::Justification::centredLeft);
 
 		g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
 		if (followsHost)
@@ -447,7 +549,7 @@ private:
 
 		g.setColour(followsHost ? juce::Colour(palette.amber) : juce::Colour(palette.warmWhite));
 		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
-		g.drawText(juce::String(seqData.bpm.load(), 1) + " BPM", h.bpmBox, juce::Justification::centred);
+		g.drawText(juce::String(seqData.displayedTempo(), 1) + " BPM", h.bpmBox, juce::Justification::centred);
 
 		drawIconBox(g, h.clear, ui::IconId::eraser, juce::Colour(palette.charcoalLight), juce::Colour(palette.warmWhite));
 		drawIconBox(g, h.random, ui::IconId::stepsDice, juce::Colour(palette.charcoalLight), juce::Colour(palette.gold));
@@ -462,9 +564,13 @@ private:
 		const auto layout = trackHeaderLayout(area);
 
 		const auto &track = seqData.tracks[trackIdx];
-		const bool isMuted = !seqData.isAudible(trackIdx);
+		const bool running = track.running.load(), requested = track.requested.load();
+		const bool isMuted = !running || !seqData.isAudible(trackIdx);
 		const bool solo = track.solo.load(), mute = track.mute.load();
 		const juce::Colour off(palette.charcoalDark), unlit(palette.steelGrey);
+		drawIconBox(g, layout.launch, requested ? ui::IconId::stop : ui::IconId::play,
+			requested != running ? juce::Colour(palette.gold) : off,
+			requested != running ? juce::Colour(palette.obsidian) : accent);
 		drawIconBox(g, layout.solo, ui::IconId::headphones, solo ? juce::Colour(palette.gold) : off, solo ? juce::Colour(palette.obsidian) : unlit);
 		drawIconBox(g, layout.mute, ui::IconId::speakerSlash, mute ? juce::Colour(palette.terracotta) : off, mute ? juce::Colour(palette.warmWhite) : unlit);
 
@@ -496,23 +602,23 @@ private:
 		drawIconBox(g, layout.transposeUp, ui::IconId::plus, off, unlit);
 
 		int currentPlayingStep = shouldShowPlayhead() ? seqData.currentStep.load() : -1;
-		float stepW = r.getWidth() / 16.0f;
+		float stepW = r.getWidth() / static_cast<float>(last() - first);
 		const std::array<juce::String, 3> articulationLabels = {
 			articulationLabel(trackIdx, 0), articulationLabel(trackIdx, 1), articulationLabel(trackIdx, 2)};
 		const juce::Colour stepBackgrounds[2] = {
 			juce::Colour(palette.charcoalDark),
 			juce::Colour(palette.charcoalDark).interpolatedWith(juce::Colour(palette.charcoalLight), 0.6f)};
 		const float inheritedZone = exciterAccess.strikePositionOf ? exciterAccess.strikePositionOf(trackIdx) : 0.14f;
-		std::array<juce::Rectangle<float>, instrument::SEQ_STEPS> gateAreas;
+		std::array<juce::Rectangle<float>, instrument::SEQ_CAPACITY> gateAreas;
 
-		for (int i = 0; i < 16; ++i)
+		for (int i = first; i < last(); ++i)
 		{
 			auto stepBox = r.removeFromLeft(stepW).reduced(1.0f, 1.0f);
-			if (i % 4 == 0)
+			if (grid.startsGroup(i))
 				stepBox = stepBox.withTrimmedLeft(2.0f);
 
 			bool gate = seqData.steps(trackIdx)[i].gate.load();
-			const auto stepBackground = stepBackgrounds[(i / 4) % 2];
+			const auto stepBackground = stepBackgrounds[(grid.groupOf(i)) % 2];
 			float vel = seqData.steps(trackIdx)[i].velocity.load();
 			int note = seqData.steps(trackIdx)[i].note.load();
 			bool isCurrent = (currentPlayingStep == i);
@@ -532,7 +638,7 @@ private:
 				g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.6f));
 			}
 			g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-			g.drawText(juce::String(i + 1), gateArea, juce::Justification::centred);
+			g.drawText(juce::String(i + 1) + (seqData.steps(trackIdx)[i].hold.load() ? " H" : ""), gateArea, juce::Justification::centred);
 			g.setColour(juce::Colour(palette.darkGrey));
 			g.drawRoundedRectangle(gateArea.reduced(0.5f, 0.5f), 2.0f, 1.0f);
 
@@ -600,16 +706,16 @@ private:
 
 	// A slid step is tied to the next one, as on a score: a bar from its gate's centre to the next gate's centre
 	// (the last step's tie leaves to the right, towards the first step of the next bar).
-	void drawSlideTies(juce::Graphics& g, int trackIdx, const std::array<juce::Rectangle<float>, instrument::SEQ_STEPS>& gateAreas)
+	void drawSlideTies(juce::Graphics& g, int trackIdx, const std::array<juce::Rectangle<float>, instrument::SEQ_CAPACITY>& gateAreas)
 	{
 		g.setColour(juce::Colour(palette.warmWhite).withAlpha(0.85f));
-		for (int i = 0; i < instrument::SEQ_STEPS; ++i)
+		for (int i = first; i < last(); ++i)
 		{
 			const auto& step = seqData.steps(trackIdx)[static_cast<size_t>(i)];
 			if (!step.gate.load() || !step.slide.load())
 				continue;
 			const auto& gate = gateAreas[static_cast<size_t>(i)];
-			const float end = i + 1 < instrument::SEQ_STEPS ? gateAreas[static_cast<size_t>(i + 1)].getCentreX() : gate.getRight() + 2.0f;
+			const float end = i + 1 < last() ? gateAreas[static_cast<size_t>(i + 1)].getCentreX() : gate.getRight() + 2.0f;
 			const auto tie = juce::Rectangle<float>(gate.getCentreX(), gate.getBottom() - SLIDE_TIE_HEIGHT - 1.0f, end - gate.getCentreX(), SLIDE_TIE_HEIGHT);
 			g.fillRoundedRectangle(tie, SLIDE_TIE_HEIGHT * 0.5f);
 		}
@@ -624,12 +730,15 @@ private:
 			{
 				auto r = rects[t].reduced(4.0f);
 				r.removeFromLeft(TRACK_HEADER_WIDTH);
-				float stepW = r.getWidth() / 16.0f;
-				int stepIdx = static_cast<int>((pos.x - r.getX()) / stepW);
+				float stepW = r.getWidth() / static_cast<float>(last() - first);
+				int stepIdx = static_cast<int>(std::floor((pos.x - r.getX()) / stepW));
 
-				if (stepIdx >= 0 && stepIdx < 16)
+				if (stepIdx >= 0 && stepIdx < last() - first)
 				{
 					auto stepBox = juce::Rectangle<float>(r.getX() + stepIdx * stepW, r.getY(), stepW, r.getHeight()).reduced(1.0f, 1.0f);
+					stepIdx += first;
+					if (grid.startsGroup(stepIdx))
+						stepBox = stepBox.withTrimmedLeft(2.0f);
 					auto gateArea = stepBox.removeFromTop(STEP_NUMBER_HEIGHT);
 					if (gateArea.contains(pos))
 						return { t, stepIdx, ClickZone::Gate, gateArea };
@@ -707,14 +816,14 @@ private:
 			{
 				holdingAction = h.minus.contains(e.position) ? -1 : 1;
 				holdCounter = 0;
-				setBpm(seqData.bpm.load() + static_cast<float>(holdingAction));
+				setBpm(seqData.displayedTempo() + static_cast<float>(holdingAction));
 				startTimer(400);
 			}
 			else if (h.bpmBox.contains(e.position))
 			{
 				isDraggingBpm = true;
 				dragStartY = e.position.y;
-				dragStartBpm = seqData.bpm.load();
+				dragStartBpm = seqData.displayedTempo();
 			}
 			return;
 		}
@@ -726,7 +835,14 @@ private:
 				continue;
 			const auto layout = trackHeaderLayout(rects[t]);
 			auto &track = seqData.tracks[t];
-			if (layout.mute.contains(e.position))
+			if (layout.launch.contains(e.position))
+			{
+				const bool requested = !track.requested.load();
+				track.requested.store(requested);
+				if (!(followsHost ? seqData.hostPlaying.load() : seqData.isPlaying.load()))
+					track.running.store(requested);
+			}
+			else if (layout.mute.contains(e.position))
 				track.mute.store(!track.mute.load());
 			else if (layout.solo.contains(e.position))
 				track.solo.store(!track.solo.load());
@@ -762,7 +878,15 @@ private:
 			{
 				if (zone == ClickZone::Gate)
 				{
-					seqData.cycleStep(t, stepIdx);
+					if (e.mods.isShiftDown())
+					{
+						auto &step = seqData.steps(t)[stepIdx];
+						step.slide.store(false);
+						step.hold.store(!step.hold.load());
+						step.gate.store(true);
+					}
+					else
+						seqData.cycleStep(t, stepIdx);
 					repaint();
 				}
 				else if (zone == ClickZone::Note)

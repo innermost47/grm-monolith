@@ -3,7 +3,11 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "widgets/PresetBar.h"
+#include "support/EditorHarness.hpp"
 #include <cstdio>
+#include "core/NetworkSolver.h"
+#include "core/ParameterRegistry.h"
+#include "models/StringSet.hpp"
 
 namespace
 {
@@ -18,6 +22,62 @@ namespace
 		return false;
 	}
 
+	bool factoryBank(const juce::File &folder)
+	{
+		using namespace instrument;
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+		auto &presets = processor->getPresetManager();
+		auto &state = processor->getAPVTS();
+		auto *mode = state.getParameter(SEQ_MIDI_MODE_ID);
+		mode->setValueNotifyingHost(1.f);
+		const auto &names = presets.factoryNames();
+		if (presets.programCount() != 1 + names.size())
+			return false;
+		for (const auto *name : {"Piano", "Sitar", "Voice Organ", "Didgeridoo"})
+			if (!names.contains("Factory / " + juce::String(name)))
+				return false;
+
+		auto model = std::make_unique<Model>();
+		for (int slot = 0; slot < names.size(); ++slot)
+		{
+			processor->setCurrentProgram(slot + 1);
+			if (presets.currentName() != names[slot] || processor->getProgramName(slot + 1) != names[slot] ||
+				presets.isUserPreset() || presets.isDirty() || presets.saveCurrent() || presets.renameCurrent("Wrong") ||
+				presets.removeCurrent() || mode->getValue() != 1.f)
+				return false;
+			auto settings = ParameterRegistry::defaults();
+			for (auto &entry : settings.values)
+				entry.second = state.getRawParameterValue(entry.first)->load();
+			if (!NetworkSolver::solve(settings, 48000, *model))
+				return false;
+			if (names[slot] == "Factory / Sitar")
+			{
+				const auto &lead = model->modules[0];
+				const auto &drone = model->modules[2];
+				if (lead.stringSet != Sitar || !lead.keyboardEnabled || lead.sequencerEnabled ||
+					drone.stringSet != Tanpura || !drone.autoTanpura || drone.keyboardEnabled || drone.sequencerEnabled)
+					return false;
+			}
+			auto *knob = state.getParameter("m1_hardness");
+			const float original = knob->getValue();
+			knob->setValueNotifyingHost(original < 0.5f ? 1.f : 0.f);
+			if (!presets.isDirty() || !presets.discardChanges() || knob->getValue() != original || presets.isDirty())
+				return false;
+		}
+
+		const auto piano = names.indexOf("Factory / Piano");
+		presets.loadProgram(1 + piano);
+		juce::MemoryBlock snapshot;
+		processor->getStateInformation(snapshot);
+		if (!presets.saveUser("Piano") || !presets.isUserPreset() || presets.currentProgram() != 1)
+			return false;
+		processor->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
+		processor->syncPatternSound();
+		const bool restored = presets.currentName() == names[piano] && !presets.isUserPreset() &&
+			presets.currentProgram() == 2 + piano && presets.loadUser("Piano") && presets.isUserPreset();
+		return PresetLibrary(folder, PresetLibrary::Removal::Permanently).remove("Piano") && restored;
+	}
+
 	bool shortcut(const juce::File &folder, const juce::String &name)
 	{
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
@@ -29,10 +89,8 @@ namespace
 		{
 			if (!editor.keyPressed(save))
 				return false;
-			for (auto *child : editor.getChildren())
-				if (auto *modal = dynamic_cast<Modal *>(child); modal && !modal->isDismissed())
-					return click(*modal, "Cancel");
-			return false;
+			auto *modal = grmtest::editor::findVisible<Modal>(editor, [](const Modal &item) { return !item.isDismissed(); });
+			return modal && click(*modal, "Cancel");
 		};
 		knob->setValueNotifyingHost(0.1f);
 		if (!saveAs() || !presets.isDirty() || !presets.saveUser(name))
@@ -56,13 +114,9 @@ namespace
 		GrmMonolithPluginEditor editor(*processor);
 		if (editor.keyPressed(juce::KeyPress('S', juce::ModifierKeys::commandModifier, 0)) || !presets.isDirty())
 			return false;
-		for (auto *child : editor.getChildren())
-			if (auto *bar = dynamic_cast<PresetBar *>(child))
-			{
-				auto *box = dynamic_cast<juce::ComboBox *>(bar->findChildWithID("presetSelector"));
-				return box && box->getText() == name && presets.loadUser(name) && knob->getValue() == saved;
-			}
-		return false;
+		auto *box = grmtest::editor::findVisible<juce::ComboBox>(editor, [](const auto &item)
+			{ return item.getComponentID() == "presetSelector"; });
+		return box && box->getText() == name && presets.loadUser(name) && knob->getValue() == saved;
 	}
 
 	bool roundTrip(const juce::File &folder, const juce::String &name, const juce::String &choice)
@@ -134,13 +188,16 @@ int main()
 	const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
 	const juce::String name("Test & Keys");
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-	bool ok = shortcut(folder, name);
+	bool ok = factoryBank(folder);
+	std::printf("[%s] Embedded sounds, GRM solve, sitar routing, discard and same-name user copy\n", ok ? "PASS" : "FAIL");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+	ok &= shortcut(folder, name);
+	std::printf("[%s] Save shortcut for Init, edited and clean presets\n", ok ? "PASS" : "FAIL");
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
 	const bool daw = dawSave(folder, name);
 	std::printf("[%s] hosted Ctrl+S passes through without a star or overwrite\n", daw ? "PASS" : "FAIL");
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
 	ok &= daw;
-	std::printf("[%s] Save shortcut for Init, edited and clean presets\n", ok ? "PASS" : "FAIL");
 	for (const auto *choice : {"Cancel", "Discard", "Save"})
 	{
 		const bool passed = roundTrip(folder, name, choice);

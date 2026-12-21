@@ -9,7 +9,7 @@
 #include "IconButton.h"
 #include "Modal.h"
 
-// Preset selector: Init and the user's own presets, following the loaded one (a pattern's sound, the host). Its button opens the presets' menu: save the loaded preset
+// Preset selector: Init, factory sounds and user presets, following the loaded one (a pattern's sound, the host). Its button opens the presets' menu: save the loaded preset
 // again, save as a new one (asked before replacing another), rename it, delete it (asked first).
 class PresetBar : public juce::Component
 {

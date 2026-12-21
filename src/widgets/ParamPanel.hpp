@@ -112,7 +112,7 @@ public:
 		};
 		std::vector<SectionSpec> specs = {
 			{"BODY", {{prefix + "geom", ""}, {prefix + "material", ""}, {prefix + "keytrack", "KT"},
-					  {prefix + "keyboard", "KB"}, {prefix + "pitch", ""}, {prefix + "size", ""},
+					  {prefix + "keyboard", "KB"}, {prefix + instrument::SEQ_ROUTE_ID, "SQ"}, {prefix + "pitch", ""}, {prefix + "size", ""},
 					  {prefix + "thickness", ""}, {prefix + "tension", ""}, {prefix + "shape", ""},
 					  {prefix + instrument::vocal::HARMONIC_ID, ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
@@ -219,7 +219,6 @@ private:
 		auto area = getLocalBounds().reduced(PADDING, verticalPadding).withHeight(std::numeric_limits<int>::max() / 2);
 		const int top = getLocalBounds().getY();
 		area.removeFromTop(static_cast<int>(HEADER_HEIGHT));
-		const int pairWidth = (area.getWidth() - GAP) / 2;
 		const auto place = [apply](juce::Component &component, juce::Rectangle<int> bounds)
 		{
 			if (apply)
@@ -286,14 +285,17 @@ private:
 				area.removeFromTop(ROW_GAP);
 			}
 
-			for (size_t i = 0; !roomView && i < switches.size(); i += 2)
+			const int switchColumns = section.title == "BODY" ? 3 : 2;
+			const int switchCell = (area.getWidth() - (switchColumns - 1) * GAP) / switchColumns;
+			const int lever = lipRow ? LIP_SWITCH_WIDTH : switchColumns == 3 ? ROUTE_SWITCH_WIDTH : SWITCH_WIDTH;
+			for (size_t i = 0; !roomView && i < switches.size(); i += switchColumns)
 			{
 				auto row = area.removeFromTop(SWITCH_HEIGHT);
-				for (size_t j = i; j < std::min(i + 2, switches.size()); ++j)
+				for (size_t j = i; j < std::min(i + switchColumns, switches.size()); ++j)
 				{
-					auto cell = row.removeFromLeft(pairWidth);
+					auto cell = row.removeFromLeft(switchCell);
 					row.removeFromLeft(GAP);
-					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - (lipRow ? LIP_SWITCH_WIDTH : SWITCH_WIDTH)));
+					place(*switches[j]->label, cell.removeFromLeft(cell.getWidth() - lever));
 					place(*switches[j]->control, cell.withWidth(juce::jmin(cell.getWidth(), SWITCH_WIDTH)));
 				}
 				area.removeFromTop(ROW_GAP);
@@ -360,6 +362,7 @@ private:
 	static constexpr int SWITCH_HEIGHT = 18;
 	static constexpr int COMPACT_SWITCH_HEIGHT = 14;
 	static constexpr int LIP_SWITCH_WIDTH = 48;
+	static constexpr int ROUTE_SWITCH_WIDTH = 52;
 	static constexpr int SWITCH_WIDTH = 64;
 	static constexpr int KNOB_COLUMNS = 3;
 	static constexpr int GAP = 4;
@@ -407,6 +410,8 @@ private:
 				c->baseName = "KT";
 			else if (c->paramId == modPrefix + "keyboard")
 				c->baseName = "KB";
+			else if (c->paramId == modPrefix + instrument::SEQ_ROUTE_ID)
+				c->baseName = "SQ";
 			else
 				c->baseName = juce::String(view.label);
 			refreshLabel(*c);
@@ -444,6 +449,13 @@ private:
 		else if (def.type == instrument::ParamType::Bool)
 		{
 			auto btn = std::make_unique<AnalogSwitch>(knobColour); // the label beside it names it
+			btn->setName(def.id);
+			if (ctrl->paramId == modPrefix + instrument::SEQ_ROUTE_ID || ctrl->paramId == modPrefix + "keyboard")
+			{
+				const juce::String tip = "KB plays keyboard notes. SQ plays sequencer steps. Both off leaves sympathetic resonance. Pattern keys launch patterns.";
+				btn->setTooltip(tip);
+				ctrl->label->setTooltip(tip);
+			}
 			ctrl->buttonAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, def.id, *btn);
 			btn->addMouseListener(this, true);
 			addAndMakeVisible(*btn);

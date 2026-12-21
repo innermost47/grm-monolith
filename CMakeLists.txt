@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
 cmake_minimum_required(VERSION 3.22)
-project(GRM_MONOLITH VERSION 0.6.2 LANGUAGES C CXX)
+project(GRM_MONOLITH VERSION 0.6.3 LANGUAGES C CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the build type" FORCE)
@@ -83,6 +83,7 @@ target_include_directories(GrmMonolith_Standalone PRIVATE "${CMAKE_CURRENT_SOURC
 # Every icon in assets/icons is embedded: a new icon needs no CMake edit.
 file(GLOB GRM_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.svg")
 
+file(GLOB GRM_FACTORY_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/presets/*.grmpreset")
 juce_add_binary_data(GrmMonolithBinaryData
     SOURCES
         assets/fonts/michroma.ttf
@@ -91,6 +92,7 @@ juce_add_binary_data(GrmMonolithBinaryData
         assets/fonts/noto-regular.ttf
         assets/images/grm-equations.svg
         ${GRM_ICON_FILES}
+        ${GRM_FACTORY_FILES}
 )
 
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).

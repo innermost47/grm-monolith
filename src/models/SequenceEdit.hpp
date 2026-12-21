@@ -11,7 +11,6 @@ namespace instrument
 		int target = 0, selected = 0;
 		PatternSnapshot pattern;
 		std::array<bool, SEQ_TRACKS> mute{}, solo{};
-		float tempo = 0;
 		bool live = false;
 	};
 }

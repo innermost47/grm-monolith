@@ -29,7 +29,7 @@ namespace instrument
 		double dt = 0.0, mobility = 0.0;
 		double cosine[board::CAPACITY]{}, sine[board::CAPACITY]{};
 		double displacement[board::CAPACITY]{}, velocity[board::CAPACITY]{};
-		ResonatorBank *ports[VOICE_POOL_SIZE + 1 + chikari::COUNT]{};
+		ResonatorBank *ports[RENDER_VOICES + chikari::COUNT]{};
 		int count = 0;
 	};
 }

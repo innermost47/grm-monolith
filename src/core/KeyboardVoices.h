@@ -31,6 +31,7 @@ namespace instrument
 		void forget(int key);
 		std::array<int, MIDI_KEY_COUNT> pressed{};
 		std::array<double, MIDI_KEY_COUNT> velocities{};
+		std::array<unsigned, MIDI_KEY_COUNT> destinations{};
 		int down = 0;
 		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};

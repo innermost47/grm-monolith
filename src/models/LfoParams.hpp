@@ -18,7 +18,9 @@ namespace instrument
 
 	constexpr int LFO_SYNC_DIVISION_COUNT = 9;
 
-	constexpr double lfoSyncQuarterNotes(int division)
+	constexpr const char *LFO_TRIPLET_ID = "lfo_triplet";
+
+	constexpr double straightQuarterNotes(int division)
 	{
 		switch (division)
 		{
@@ -34,6 +36,12 @@ namespace instrument
 		}
 	}
 
+	constexpr double lfoSyncQuarterNotes(int division, bool triplet = false, double barQuarters = 4.0)
+	{
+		const double length = straightQuarterNotes(division) * (division >= 0 && division <= 3 ? barQuarters / 4.0 : 1.0);
+		return length * (triplet ? 2.0 / 3.0 : 1.0);
+	}
+
 	inline const char *lfoSyncDivisionLabel(int division)
 	{
 		static constexpr const char *labels[LFO_SYNC_DIVISION_COUNT] = {
@@ -41,9 +49,9 @@ namespace instrument
 		return labels[division < 0 ? 0 : (division >= LFO_SYNC_DIVISION_COUNT ? LFO_SYNC_DIVISION_COUNT - 1 : division)];
 	}
 
-	inline double lfoSyncRateHz(int division, double bpm)
+	inline double lfoSyncRateHz(int division, double bpm, bool triplet = false, double barQuarters = 4.0)
 	{
-		return bpm / (60.0 * lfoSyncQuarterNotes(division));
+		return bpm / (60.0 * lfoSyncQuarterNotes(division, triplet, barQuarters));
 	}
 
 	struct LfoParams
@@ -54,5 +62,7 @@ namespace instrument
 		double depth = 0.0;
 		bool syncToBpm = false;
 		int syncDivision = 5; // quarter note, matching 2 Hz at 120 BPM
+		bool triplet = false;
+		double barQuarters = 4.0;
 	};
 }

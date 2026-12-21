@@ -197,6 +197,50 @@ namespace grmtest
 	bool SlideTest::run()
 	{
 		bool ok = modelHoldsSlides();
+		auto engine = std::make_unique<Engine>();
+		auto model = std::make_unique<Model>();
+		if (!solveString(ExciterStrike, *model, STRUCK_LOSS))
+			return false;
+		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+		engine->updateModel(*model);
+		SequencerData data;
+		data.setTiming({90.f, 608, true});
+		data.selectPattern(1);
+		ok &= check(data.grid().count() == 18 && data.timing().tempo == 90.f, "Inherit rhythm for new patterns");
+		data.setTiming({135.f, 304, false});
+		data.selectPattern(0);
+		data.steps(0)[0].gate = data.steps(0)[0].hold = true;
+		data.tracks[1].requested = false;
+		auto saved = data.toXml();
+		data.fromXml(*saved);
+		ok &= check(data.grid().count() == 18 && data.timing(1).tempo == 135.f && data.timing(1).meter == 304 && data.steps(0)[0].hold && !data.tracks[1].running, "Session restores meter, hold and track state");
+		SequencerPlayer player;
+		player.schedule({true, 0, 120, data.grid()}, DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, false);
+		juce::AudioBuffer<float> block(2, RENDER_BLOCK_SIZE);
+		auto play = [&](int step)
+		{
+			player.playStep(data, *engine, step, false);
+			block.clear();
+			engine->render(block);
+			return block.getMagnitude(0, RENDER_BLOCK_SIZE);
+		};
+		const float attack = play(0);
+		for (int i = 1; i < 18; ++i)
+			play(i);
+		ok &= check(attack > 0 && play(0) < attack, "Hold crosses empty steps and loop without another attack");
+		data.tracks[0].requested = false;
+		play(1);
+		data.tracks[0].requested = true;
+		play(0);
+		ok &= check(data.tracks[0].running, "A second click cancels the queued stop");
+		data.tracks[0].requested = false;
+		play(1);
+		ok &= check(data.tracks[0].running && !data.tracks[0].requested, "Stop is queued");
+		play(0);
+		ok &= check(!data.tracks[0].running, "Stop on bar boundary");
+		data.tracks[0].requested = true;
+		play(4);
+		ok &= check(!data.tracks[0].running && play(0) > 0 && data.tracks[0].running, "Launch on next bar");
 		ok &= heldNoteGlides();
 		ok &= slidNoteHasNoAttack();
 		return ok;

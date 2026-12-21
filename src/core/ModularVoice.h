@@ -39,7 +39,7 @@ namespace instrument
 		void liftKey(int i, bool pedal);
 		void liftPedal();
 		// Sets up silent bodies, ready for triggerModule (the sequencer's voice).
-		void arm(const Model &model, double sampleRate);
+		void arm(const Model &model, double sampleRate, bool automatic = false);
 		// Fades the voice out within VOICE_STEAL_FADE_SECONDS (stolen by a new note).
 		void fadeOut(double sampleRate);
 		bool isFading() const { return fadeStep > 0.0; }
@@ -56,7 +56,7 @@ namespace instrument
 		void applyPedal(double lift);
 		bool onBridge(int module, double lift) const;
 		void updateLiveParams(const Model &model, double sampleRate);
-		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0);
+		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0);
 
 		ResonatorBank &body(int module) { return bodies[module]; }
 		bool isActive() const { return active; }
@@ -82,7 +82,7 @@ namespace instrument
 		LidFilter lid[NUM_MODULES];
 		void setTiming(double sampleRate);
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
-		void updateModulation(const Model &model, double transportPpq, double bpm);
+		void updateModulation(const Model &model, double transportPpq, double bpm, double barQuarters);
 		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
 		bool applyLfoModulation(int moduleIdx, int target, BodyModuleParams &modParams, double lfoVal);
 		bool advanceGlide(int moduleIdx);
@@ -116,6 +116,11 @@ namespace instrument
 		double fadeGain = 1.0;
 		double fadeStep = 0.0;
 		int note = -1;
+		bool autoSource = false;
+		bool routedFrom(const BodyModuleParams &params) const
+		{
+			return autoSource ? params.autoTanpura : note < 0 ? params.sequencerEnabled : params.keyboardEnabled;
+		}
 		double age = 0.0;
 		double silenceTime = 0.0;
 		double sampleRate = 48000.0;

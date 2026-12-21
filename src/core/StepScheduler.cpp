@@ -29,22 +29,31 @@ namespace instrument
 
 		// A fresh start or a jump (relocation, loop) restarts the search half a sample before the new position,
 		// so a boundary the host places exactly on its start position is played on the block's first sample.
-		const bool restarted = !running || std::abs(t.ppq - expectedPpq) > jumpTolerance;
+		const double length = t.grid.quarters();
+		const int steps = t.grid.count();
+		const double bar = steps * length;
+		const bool restarted = !running || grid.meter != t.grid.meter || grid.triplets != t.grid.triplets ||
+			std::abs(std::remainder(t.barOrigin - origin, bar)) > jumpTolerance || std::abs(t.ppq - expectedPpq) > jumpTolerance;
 		if (restarted)
-			nextBoundary = std::ceil((t.ppq - 0.5 * quartersPerSample) / SEQ_STEP_IN_QUARTERS);
+		{
+			grid = t.grid;
+			origin = t.barOrigin;
+			nextBoundary = std::ceil((t.ppq - origin - 0.5 * quartersPerSample) / length);
+		}
 
 		// A boundary belongs to the block holding its nearest sample.
 		int count = 0;
 		while (count < capacity)
 		{
-			const double offset = std::floor((nextBoundary * SEQ_STEP_IN_QUARTERS - t.ppq) / quartersPerSample + 0.5);
+			const double offset = std::floor((origin + nextBoundary * length - t.ppq) / quartersPerSample + 0.5);
 			// A pattern key may be rounded to the next sample by the host. At the block edge
 			// leave this boundary pending until the next block's MIDI is available.
 			if (offset >= numSamples || (allowLateKey && offset == numSamples - 1))
 				break;
 			const long long index = static_cast<long long>(nextBoundary);
+			events[count].ppq = origin + nextBoundary * length;
 			events[count].sampleOffset = std::max(0, static_cast<int>(offset));
-			events[count].step = static_cast<int>(((index % SEQ_STEPS) + SEQ_STEPS) % SEQ_STEPS);
+			events[count].step = static_cast<int>(((index % steps) + steps) % steps);
 			++count;
 			nextBoundary += 1.0;
 		}

@@ -41,6 +41,12 @@ public:
 		syncButton.addMouseListener(this, true);
 		syncAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, prefix + "lfo_sync", syncButton);
 		addAndMakeVisible(syncButton);
+		triplet.setClickingTogglesState(true);
+		triplet.setTooltip("Triplet: three cycles in the time of two");
+		triplet.onStateChange = [this] { refreshRateText(); };
+		triplet.addMouseListener(this, true);
+		addChildComponent(triplet);
+		tripletAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, prefix + instrument::LFO_TRIPLET_ID, triplet);
 		syncLabel.setText("SYNC", juce::dontSendNotification);
 		syncLabel.setFont(juce::FontOptions(8.5f, juce::Font::bold));
 		syncLabel.setJustificationType(juce::Justification::centred);
@@ -130,7 +136,7 @@ public:
 	// The card follows its module: greyed with no body, each target named, drawn and dimmed as the knob it moves.
 	void updateEnabledState()
 	{
-		const bool enabled = !watcher.bodyOff() && watcher.keyboardEnabled();
+		const bool enabled = !watcher.bodyOff() && watcher.hasDirectInput();
 		moduleEnabled = enabled;
 		refreshTargets();
 
@@ -139,6 +145,7 @@ public:
 		rateSlider.setEnabled(enabled);
 		syncRateSlider.setEnabled(enabled);
 		syncButton.setEnabled(enabled);
+		triplet.setEnabled(enabled);
 		syncLabel.setEnabled(enabled);
 		depthSlider.setEnabled(enabled);
 		waveLabel.setEnabled(enabled);
@@ -156,6 +163,7 @@ public:
 		p.depth = moduleEnabled ? depthSlider.getValue() : 0.0;
 		p.rate = rateSlider.getValue();
 		p.syncToBpm = syncButton.getToggleState();
+		p.triplet = triplet.getToggleState();
 		p.syncDivision = juce::roundToInt(syncRateSlider.getValue());
 		return p;
 	}
@@ -213,7 +221,9 @@ public:
 		rateSlider.setBounds(rateArea);
 		syncRateSlider.setBounds(rateArea);
 		syncLabel.setBounds(syncArea.removeFromTop(LABEL_HEIGHT));
-		syncButton.setBounds(syncArea.withSizeKeepingCentre(SYNC_SWITCH_WIDTH, SYNC_CONTROL_HEIGHT));
+		auto switches = syncArea.withSizeKeepingCentre(SYNC_SWITCH_WIDTH + 24, SYNC_CONTROL_HEIGHT);
+		triplet.setBounds(switches.removeFromRight(21));
+		syncButton.setBounds(switches.removeFromLeft(SYNC_SWITCH_WIDTH));
 		depthLabel.setBounds(bounds.removeFromTop(LABEL_HEIGHT));
 		depthSlider.setBounds(bounds);
 	}
@@ -234,6 +244,11 @@ public:
 			{
 				paramId = modPrefix + "lfo_target";
 				target = &targetSelector;
+			}
+			else if (e.eventComponent == &triplet)
+			{
+				paramId = modPrefix + instrument::LFO_TRIPLET_ID;
+				target = &triplet;
 			}
 			else if (e.eventComponent == &syncButton || e.eventComponent == &syncLabel)
 			{
@@ -273,7 +288,7 @@ private:
 	void refreshRateText()
 	{
 		const juce::String valueText = syncButton.getToggleState()
-			? juce::String(instrument::lfoSyncDivisionLabel(static_cast<int>(std::lround(syncRateSlider.getValue()))))
+			? juce::String(instrument::lfoSyncDivisionLabel(static_cast<int>(std::lround(syncRateSlider.getValue())))) + (triplet.getToggleState() ? " T" : "")
 			: juce::String(rateSlider.getValue(), 2) + " Hz";
 		if (rateLabel.getText() != valueText)
 			rateLabel.setText(valueText, juce::dontSendNotification);
@@ -282,6 +297,7 @@ private:
 	void updateRateModeVisibility()
 	{
 		const bool sync = syncButton.getToggleState();
+		triplet.setVisible(sync);
 		rateSlider.setVisible(!sync);
 		syncRateSlider.setVisible(sync);
 		refreshRateText();
@@ -339,10 +355,11 @@ private:
 	LfoTab bodyTab, modTab;
 	bool blocked[instrument::LFO_TARGET_COUNT]{};
 	AnalogSwitch syncButton;
+	juce::TextButton triplet{"T"};
 	juce::Slider rateSlider, syncRateSlider, depthSlider;
 	juce::Label waveLabel, targetLabel, rateLabel, depthLabel, syncLabel;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rateAttach, syncRateAttach, depthAttach;
-	std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> syncAttach;
+	std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> syncAttach, tripletAttach;
 	std::function<void(const juce::String &, juce::Component *)> onRightClick;
 	ModuleControlWatcher watcher;
 	bool moduleEnabled = true;

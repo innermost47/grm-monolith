@@ -41,19 +41,25 @@ void PresetBar::refresh()
 {
 	shownProgram = presets.currentProgram();
 	const auto names = presets.userPresetNames();
-	shownCount = names.size() + 1;
+	const auto &factory = presets.factoryNames();
+	shownCount = names.size() + factory.size() + 1;
 	shownDirty = showEdits && presets.isDirty();
 	selector.setTextWhenNothingSelected(shownDirty ? "Presets *" : "Presets");
 	selector.clear(juce::dontSendNotification);
-	for (int i = 0; i <= names.size(); ++i)
+	auto add = [&](int program, juce::String label)
 	{
-		if (i == 1)
-			selector.addSeparator();
-		auto label = i == 0 ? juce::String(instrument::PresetManager::INIT_NAME) : names[i - 1];
-		if (shownDirty && i == shownProgram)
+		if (shownDirty && program == shownProgram)
 			label += " *";
-		selector.addItem(label, i + 1);
-	}
+		selector.addItem(label, program + 1);
+	};
+	add(0, instrument::PresetManager::INIT_NAME);
+	selector.addSeparator();
+	for (int i = 0; i < factory.size(); ++i)
+		add(1 + names.size() + i, factory[i]);
+	if (!names.isEmpty())
+		selector.addSeparator();
+	for (int i = 0; i < names.size(); ++i)
+		add(1 + i, names[i]);
 	selector.setSelectedId(presets.currentProgram() + 1, juce::dontSendNotification);
 }
 

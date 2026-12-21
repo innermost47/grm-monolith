@@ -13,6 +13,51 @@ namespace
 		juce::Optional<PositionInfo> getPosition() const override { return position; }
 	};
 
+	bool checkTransition(bool standalone, int beats)
+	{
+		using namespace instrument;
+		juce::AudioProcessor::setTypeOfNextNewPlugin(standalone ? juce::AudioProcessor::wrapperType_Standalone : juce::AudioProcessor::wrapperType_VST3);
+		HostClock host;
+		host.position.setBpm(120);
+		host.position.setIsPlaying(true);
+		host.position.setTimeSignature(juce::AudioPlayHead::TimeSignature{6, 8});
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("pattern-grid"));
+		processor->setPlayHead(&host);
+		constexpr int block = 257;
+		processor->setRateAndBufferSizeDetails(48000, block);
+		processor->prepareToPlay(48000, block);
+		auto &data = processor->getSequencerData();
+		data.setTiming({120.f, static_cast<std::int16_t>(standalone ? 608 : 0), false});
+		data.selectPattern(1);
+		data.setTiming({60.f, static_cast<std::int16_t>(SequencerGrid::signature(beats, 4)), true});
+		data.selectPattern(0);
+		data.liveMode.store(true);
+		data.isPlaying.store(true);
+		juce::AudioBuffer<float> audio(2, block);
+		juce::MidiBuffer midi;
+		const int interval = standalone ? 16000 : 8000;
+		for (int start = 0; start < 72000 + (beats * 3 + 1) * interval; start += block)
+		{
+			if (start == block)
+			{
+				data.livePendingPattern.store(1);
+				data.tracks[0].requested.store(false);
+			}
+			host.position.setPpqPosition(start / 24000.0);
+			host.position.setPpqPositionOfLastBarStart(3.0 * (start / 72000));
+			processor->processBlock(audio, midi);
+			const int sample = start + block - 1;
+			const bool changed = sample >= 72000;
+			const int expected = changed ? ((sample - 72000) / interval) % (beats * 3) : sample / 6000;
+			if (data.currentStep.load() != expected || data.playingPattern.load() != int(changed) || data.tracks[0].running.load() == changed)
+			{
+				std::printf("sample %d expected step %d got %d, pattern %d\n", sample, expected, data.currentStep.load(), data.playingPattern.load());
+				return false;
+			}
+		}
+		return true;
+	}
+
 	bool checkLoop(int blockSize, double rate, int late, bool split)
 	{
 		using namespace instrument;
@@ -76,6 +121,13 @@ int main()
 		{
 			const bool passed = checkLoop(block, block == 257 ? 44100.0 : 48000.0, offset, block == 512);
 			std::printf("[%s] 126 BPM, block %d, alternating MIDI offset %+d\n", passed ? "PASS" : "FAIL", block, offset);
+			ok &= passed;
+		}
+	for (bool standalone : {false, true})
+		for (int beats : {3, 5})
+		{
+			const bool passed = checkTransition(standalone, beats);
+			std::printf("[%s] %s 6/8 to %d/4 triplets and simultaneous track stop\n", passed ? "PASS" : "FAIL", standalone ? "Standalone" : "DAW", beats);
 			ok &= passed;
 		}
 	return ok ? 0 : 1;

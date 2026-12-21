@@ -8,6 +8,8 @@ namespace instrument
 	// What a sequencer track keeps across patterns (it plays its module, with that module's exciter).
 	struct TrackState
 	{
+		// The UI changes requested. Only the audio thread commits it on a bar boundary.
+		std::atomic<bool> requested{true}, running{true};
 		std::atomic<bool> mute{false};
 		std::atomic<bool> solo{false}; // while any track is soloed, only soloed tracks play
 	};

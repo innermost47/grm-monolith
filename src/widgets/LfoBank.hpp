@@ -50,10 +50,12 @@ public:
 	}
 
 	// A visual preview has its own clock because a polyphonic module has one phase per voice.
-	void animate(double elapsed, double bpm, std::map<juce::String, double> &amounts)
+	void animate(double elapsed, double bpm, std::map<juce::String, double> &amounts, double barQuarters = 4.0)
 	{
 		beats += elapsed * bpm / 60.0;
-		const auto params = settings();
+		auto params = settings();
+		for (auto &slot : params)
+			slot.barQuarters = barQuarters;
 		instrument::LfoRouting routing(params);
 		routing.advance(params, preview, elapsed, beats, bpm);
 		for (int target = instrument::LfoNone + 1; target < instrument::LfoRateBase; ++target)

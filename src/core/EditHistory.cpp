@@ -85,7 +85,7 @@ namespace instrument
 
 	void EditHistory::select(int pattern)
 	{
-		processor.getSequencerData().editedPattern.store(pattern);
+		processor.getSequencerData().selectPattern(pattern);
 		processor.syncPatternSound();
 	}
 
@@ -183,7 +183,6 @@ namespace instrument
 		state.selected = data.editedPattern.load();
 		state.pattern = PatternBank::copy(data, pattern);
 		state.live = data.liveMode.load();
-		state.tempo = processor.isHostDriven() ? 0.0f : data.bpm.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			state.mute[t] = data.tracks[t].mute.load();
@@ -210,7 +209,7 @@ namespace instrument
 		auto after = grid(before.target);
 		if (wholePattern && after.target == after.selected)
 			processor.recallPatternSound();
-		if (before.pattern.tracks == after.pattern.tracks && before.live == after.live && before.tempo == after.tempo &&
+		if (before.pattern.tracks == after.pattern.tracks && before.live == after.live && before.pattern.timing == after.pattern.timing &&
 			before.mute == after.mute && before.solo == after.solo &&
 			(!wholePattern || (before.pattern.sound == after.pattern.sound && before.selected == after.selected)))
 			return;
@@ -232,8 +231,8 @@ namespace instrument
 				data.requestedSound.store(data.soundPattern.load());
 			}
 		}
-		if (target.tempo != source.tempo)
-			data.bpm.store(target.tempo);
+		if (!(target.pattern.timing == source.pattern.timing))
+			data.patterns[target.target].timing.store(target.pattern.timing);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			if (target.mute[t] != source.mute[t])

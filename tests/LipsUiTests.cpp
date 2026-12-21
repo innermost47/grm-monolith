@@ -59,9 +59,11 @@ int main()
 				}
 			ok &= row.size() == 5;
 		}
+		bool foundPage = false;
 		for (auto *child : panel.getChildren())
-			if (auto *page = dynamic_cast<juce::TextButton *>(child))
+			if (auto *page = dynamic_cast<juce::TextButton *>(child); page && page->getButtonText().contains("Snares"))
 			{
+				foundPage = true;
 				ok &= page->isVisible() == instrument::drivesSnareUnit(body);
 				if (page->isVisible())
 				{
@@ -71,6 +73,7 @@ int main()
 							ok &= !item->control->isVisible();
 				}
 			}
+		ok &= foundPage;
 	}
 	std::printf("[%s] Lips controls and membrane page\n", ok ? "PASS" : "FAIL");
 	return ok ? 0 : 1;

@@ -36,7 +36,7 @@ namespace instrument
 		bool wrapped = false;
 		if (p.syncToBpm && bpm > 0.0)
 		{
-			const double cycles = transportPpq / lfoSyncQuarterNotes(p.syncDivision);
+			const double cycles = transportPpq / lfoSyncQuarterNotes(p.syncDivision, p.triplet, p.barQuarters);
 			const double cycle = std::floor(cycles);
 			phase = cycles - cycle;
 			const auto syncCycle = static_cast<std::int64_t>(cycle);

@@ -22,7 +22,7 @@ public:
 	int exciter() const { return read("exciter"); }
 	bool hasSnares() const;
 	bool bodyOff() const;
-	bool keyboardEnabled() const;
+	bool hasDirectInput() const;
 	instrument::ControlView view(const std::string &suffix) const;
 
 private:

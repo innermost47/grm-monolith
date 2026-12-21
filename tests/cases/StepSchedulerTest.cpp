@@ -68,6 +68,42 @@ namespace grmtest
 	{
 		bool ok = true;
 		instrument::StepScheduler scheduler;
+		using Grid = instrument::SequencerGrid;
+		bool pages = true;
+		for (int meter = 100; meter < 1700; ++meter)
+			if (Grid::valid(meter))
+				for (bool triplet : {false, true})
+				{
+					const Grid grid{meter, triplet};
+					pages &= grid.count() <= instrument::SEQ_CAPACITY &&
+						std::abs(grid.quarters() * grid.count() - grid.barQuarters()) < 1.e-10;
+					for (int first = 0; first < grid.count();)
+					{
+						const int end = grid.pageEnd(first);
+						if (end <= first || end > grid.count() || end - first > instrument::SEQ_STEPS || !grid.startsGroup(first))
+							return false;
+						first = end;
+					}
+				}
+		ok &= expect(pages && Grid{608}.groupOf(5) == 0 && Grid{608}.groupOf(6) == 1 &&
+			Grid{708}.groupOf(13) == 2 && Grid{608, true}.pageEnd(0) == 9, "Meter colors and page boundaries follow beat groups");
+		for (bool triplets : {false, true})
+		{
+			instrument::TransportState transport{true, 5.5, 120.0, {608, triplets}, 5.5};
+			instrument::StepEvent events[32]{};
+			const int count = scheduler.process(transport, 48000, 72001, events, 32);
+			const int steps = triplets ? 18 : 12;
+			bool correct = count == steps + 1;
+			for (int i = 0; i < count; ++i)
+				correct &= events[i].sampleOffset == i * (72000 / steps) && events[i].step == i % steps;
+			ok &= expect(correct, "6/8 from a DAW bar offset, including wrap");
+		}
+		instrument::StepEvent shifted[16]{};
+		const int before = scheduler.process({true, 0, 120, {304, false}, 0}, 48000, 72000, shifted, 16);
+		const int after = scheduler.process({true, 3, 120, {708, false}, 3}, 48000, 84001, shifted, 16);
+		ok &= expect(before == 12 && after == 15 && shifted[0].step == 0 && shifted[14].step == 0 &&
+			shifted[14].sampleOffset == 84000, "DAW changes 3/4 to 7/8 without stopping");
+		scheduler.reset();
 
 		// 120 BPM at 48 kHz: a sixteenth lasts exactly 6000 samples.
 		auto placed = play(scheduler, 0.0, 120.0, 48000.0, 200);

@@ -23,9 +23,11 @@ public:
 	// Rows under the message, from the top (the dialog owns them).
 	juce::HyperlinkButton &addLink(const juce::String &text, const juce::URL &url);
 	juce::ToggleButton &addCheckbox(const juce::String &text);
-	void addParameterSwitch(juce::AudioProcessorValueTreeState &state, const juce::String &id, const juce::String &text)
+	juce::ToggleButton &addParameterSwitch(juce::AudioProcessorValueTreeState &state, const juce::String &id, const juce::String &text)
 	{
-		switches.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, id, addCheckbox(text)));
+		auto &toggle = addCheckbox(text);
+		switches.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(state, id, toggle));
+		return toggle;
 	}
 	juce::ComboBox &addParameterMenu(juce::AudioProcessorValueTreeState &state, const juce::String &id)
 	{

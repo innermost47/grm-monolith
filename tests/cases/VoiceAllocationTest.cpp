@@ -62,6 +62,37 @@ namespace grmtest
 		OfflineRenderer renderer;
 		bool ok = true;
 
+		// Check both independent inputs, including the legacy both-on setting.
+		const auto key = ScenarioEvent::noteOn(0, 60, 0.9f);
+		const auto step = ScenarioEvent::sequencerTrigger(0, 0, 60, 0.9f);
+		for (bool kb : {false, true})
+			for (bool sq : {false, true})
+			{
+				auto route = SOLO_STRING;
+				route.emplace_back("m1_keyboard", kb ? 1.0f : 0.0f);
+				route.emplace_back("m1_sequencer", sq ? 1.0f : 0.0f);
+				const auto audible = [&](ScenarioEvent event)
+				{
+					const auto audio = renderer.render(scenario(0.2, route, {event}));
+					return rmsDb(window(audio, sr, 0, 0.2)) > -150;
+				};
+				ok &= audible(key) == kb && audible(step) == sq;
+			}
+		for (bool keyboard : {false, true})
+		{
+			const auto input = keyboard ? key : step;
+			const auto release = keyboard ? ScenarioEvent::noteOff(0.1, 60) : ScenarioEvent::sequencerRelease(0.1, 0);
+			const auto off = ScenarioEvent::parameterChange(0.1, keyboard ? "m1_keyboard" : "m1_sequencer", 0);
+			const auto stopped = renderer.render(scenario(0.4, SOLO_STRING, {input, off}));
+			const auto released = renderer.render(scenario(0.4, SOLO_STRING, {input, release}));
+			ok &= stopped == released;
+		}
+		// A passive second string must ring through the bridge from either source.
+		Overrides passive{{"m1_out_mix", 0.0f}, {"m2_out_mix", 1.0f}, {"m2_geom", static_cast<float>(instrument::GEOM_STRING)},
+			{"m2_keyboard", 0.0f}, {"m2_sequencer", 0.0f}, {"coup_1_2", 1.0f}};
+		for (auto input : {key, step})
+			ok &= rmsDb(window(renderer.render(scenario(0.2, passive, {input})), sr, 0, 0.2)) > -150;
+		std::printf("[%s] Independent keyboard and sequencer routes, live release and passive coupling\n", ok ? "PASS" : "FAIL");
 		{
 			// Only module 2 is heard; the sequencer plays module 1: nothing may sound.
 			const auto out = renderer.render(scenario(0.5, {{"m1_out_mix", 0.0f}, {"m2_out_mix", 0.7f}, {"coup_1_2", 0.0f}},

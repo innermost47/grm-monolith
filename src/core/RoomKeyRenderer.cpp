@@ -10,7 +10,7 @@ namespace instrument
 	void RoomKeyRenderer::prepare(double sampleRate)
 	{
 		queue.resize(static_cast<size_t>(EarlyReflectionDesign::capacity(sampleRate) + ROOM_LINE_MARGIN));
-		sources.resize((VOICE_POOL_SIZE + 1) * NUM_MODULES);
+		sources.resize((RENDER_VOICES) * NUM_MODULES);
 		activeMap = std::make_unique<RoomKeyMap>();
 		fadeSamples = std::max(1, static_cast<int>(sampleRate * ROOM_KEY_FADE_SECONDS));
 		reset();

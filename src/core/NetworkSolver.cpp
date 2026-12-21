@@ -88,6 +88,7 @@ namespace instrument
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.keytrack = s[p + "keytrack"] >= 0.5f;
 			m.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
+			m.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
 			m.pitchOffset = s[p + "pitch"];
 			m.size = s[p + "size"];
 			m.thickness = s[p + "thickness"];
@@ -140,6 +141,7 @@ namespace instrument
 				lfo.rate = s[prefix + "lfo_rate"];
 				lfo.depth = s[prefix + "lfo_depth"];
 				lfo.syncToBpm = s[prefix + "lfo_sync"] >= 0.5f;
+				lfo.triplet = s.get(prefix + LFO_TRIPLET_ID, 0.f) >= 0.5f;
 				lfo.syncDivision = readChoice(s, prefix + "lfo_sync_division");
 			}
 		}
@@ -271,6 +273,8 @@ namespace instrument
 			MeendSolver::apply(m, outModel.noteMaps[i]);
 			auto &map = outModel.noteMaps[i];
 			const auto prefix = ParameterRegistry::modulePrefix(i);
+			outModel.modules[i].autoTanpura = map.active && map.stringSet == Tanpura &&
+				settings.get(prefix + AUTO_TANPURA_ID, 0.f) >= 0.5f;
 			if (map.active && map.stringSet == Sitar && legato(m.voicing))
 			{
 				const bool automatic = settings.get(prefix + meend::AUTO_ID, 1.f) >= 0.5f;
@@ -460,6 +464,31 @@ namespace instrument
 		readModuleParameters(s, outModel);
 		solveBodies(outModel);
 		solveNoteMaps(s, outModel);
+		for (const auto &module : outModel.modules)
+		{
+			if (!module.autoTanpura)
+				continue;
+			grm::Network rhythm;
+			rhythm.add_node("rate", sampleRate);
+			rhythm.add_log("sample rate", {{"rate", 1.0}}, std::log10(sampleRate), GRM_EXACT_SIGMA_DEX);
+			for (int i = 0; i < AUTO_WIRES; ++i)
+			{
+				const auto id = "gap" + std::to_string(i);
+				rhythm.add_node(id, sampleRate);
+				rhythm.add_log(id + " seconds", {{id, 1.0}, {"rate", -1.0}}, std::log10(courses::TANPURA_GAPS[i]), GRM_EXACT_SIGMA_DEX);
+			}
+			const auto solved = rhythm.solve();
+			if (!solved.converged || !(solved.cost <= 1.0))
+				throw std::domain_error("Unresolved tanpura cycle");
+			double elapsed = 0.0;
+			for (int i = 0; i < AUTO_WIRES; ++i)
+			{
+				const auto start = std::lround(elapsed);
+				elapsed += solved["gap" + std::to_string(i)];
+				outModel.tanpuraSamples[i] = static_cast<int>(std::lround(elapsed) - start);
+			}
+			break;
+		}
 		readCoupling(s, outModel);
 		solveRoom(s, sampleRate, roomCache, outModel);
 		solveMasterGain(outModel);

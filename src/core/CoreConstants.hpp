@@ -28,7 +28,10 @@ namespace instrument
 	constexpr int FADE_VOICES = 2; // spare slots while stolen voices fade
 
 	// ---- Sequencer -----------------------------------------------------------------
-	constexpr int SEQ_STEPS = 16;
+	constexpr const char *AUTO_TANPURA_ID = "tanpura_auto";
+	constexpr const char *SEQ_ROUTE_ID = "sequencer";
+	constexpr int SEQ_STEPS = 16; // default 4/4 bar and maximum visible page
+	constexpr int SEQ_CAPACITY = 3 * SEQ_STEPS;
 	constexpr int SEQ_TRACKS = 4;
 	constexpr double SEQ_STEP_IN_QUARTERS = 0.25;
 	constexpr double SEQ_STEPS_PER_QUARTER = 4.0;
@@ -137,6 +140,8 @@ namespace instrument
 	constexpr int MIDI_NOTE_MAX = 127;
 	constexpr int MIDI_KEY_COUNT = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1;
 	constexpr int VOICE_POOL_SIZE = MIDI_KEY_COUNT + FADE_VOICES;
+	constexpr int AUTO_WIRES = 4;
+	constexpr int RENDER_VOICES = VOICE_POOL_SIZE + 1 + AUTO_WIRES;
 	constexpr int NOTE_MAP_MARGIN_SEMITONES = 36; // the pitch knob and the pitch LFO together (checked below)
 	constexpr int NOTE_MAP_LOWEST_NOTE = MIDI_NOTE_MIN - NOTE_MAP_MARGIN_SEMITONES;
 	constexpr int NOTE_MAP_SIZE = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 2 * NOTE_MAP_MARGIN_SEMITONES + 1;

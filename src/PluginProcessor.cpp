@@ -207,6 +207,8 @@ void GrmMonolithAudioProcessor::releaseResources()
 {
 	engine.reset();
 	sequencerPlayer.reset();
+	clockPattern = -1;
+	patternOrigin = 0.0;
 	sequencer.hostPlaying.store(false);
 	sequencer.isPlaying.store(false);
 	sequencer.currentStep.store(-1);
@@ -224,9 +226,20 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	soundSwitch.beginBlock(engine);
 
 	const int numSamples = buffer.getNumSamples();
-	const auto transport = readTransport(numSamples);
+	const bool host = isHostDriven();
+	const int playing = sequencer.playingPattern.load();
+	const int selected = patternsMode && playing >= 0 ? playing : sequencer.editedPattern.load();
+	auto timing = sequencer.timing(selected);
+	auto transport = readTransport(numSamples, timing.tempo);
+	const double hostOrigin = transport.barOrigin;
+	transport.grid = sequencer.grid(timing);
+	if (!transport.playing || clockPattern != selected)
+		patternOrigin = 0.0;
+	clockPattern = selected;
+	if (!host || timing.meter)
+		transport.barOrigin = patternOrigin;
 	const bool allowLateKey = patternsMode && !sequencer.liveMode.load() && isHostDriven();
-	const int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples, allowLateKey);
+	int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples, allowLateKey);
 	if (!transport.playing)
 	{
 		engine.setSustainPedal(false);
@@ -241,6 +254,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	engine.beginBlock(transport);
 	int cursor = 0;
 	int nextStep = 0;
+	int scheduleStart = 0;
 
 	auto renderUntil = [&](int position)
 	{
@@ -252,11 +266,42 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	};
 	auto playStepsUntil = [&](int position)
 	{
-		while (nextStep < stepCount && sequencerPlayer.event(nextStep).sampleOffset <= position)
+		while (nextStep < stepCount && scheduleStart + sequencerPlayer.event(nextStep).sampleOffset <= position)
 		{
-			const auto& e = sequencerPlayer.event(nextStep++);
-			renderUntil(e.sampleOffset);
+			const auto e = sequencerPlayer.event(nextStep++);
+			const int boundary = scheduleStart + e.sampleOffset;
+			renderUntil(boundary);
 			sequencerPlayer.playStep(sequencer, engine, e.step, patternsMode);
+			const int launched = sequencer.playingPattern.load();
+			if (launched < 0 || launched == clockPattern)
+				continue;
+			clockPattern = launched;
+			const auto incoming = sequencer.timing(launched);
+			const auto grid = sequencer.grid(incoming);
+			const double tempo = host ? transport.bpm : incoming.tempo;
+			if (grid.meter == transport.grid.meter && grid.triplets == transport.grid.triplets &&
+				tempo == transport.bpm && (!host || (timing.meter == 0) == (incoming.meter == 0)))
+				continue;
+
+			// The outgoing bar owns this boundary. Discard its remaining events, including
+			// the stale tempo, and schedule the new pattern after its already-played attack.
+			timing = incoming;
+			patternOrigin = e.ppq;
+			transport.barOrigin = host && !timing.meter ? hostOrigin : patternOrigin;
+			transport.grid = grid;
+			const double perSample = tempo / (instrument::SECONDS_PER_MINUTE * getSampleRate());
+			if (!host && tempo != transport.bpm)
+			{
+				transport.bpm = tempo;
+				transport.ppq = e.ppq - boundary * perSample;
+				internalClock.setNextPosition(transport.ppq + numSamples * perSample);
+			}
+			engine.changeClock(transport);
+			auto tail = transport;
+			scheduleStart = boundary + 1;
+			tail.ppq += scheduleStart * perSample;
+			nextStep = 0;
+			stepCount = sequencerPlayer.schedule(tail, getSampleRate(), numSamples - scheduleStart, allowLateKey);
 		}
 	};
 
@@ -305,29 +350,39 @@ bool GrmMonolithAudioProcessor::isHostDriven() const
 	return wrapperType != wrapperType_Standalone;
 }
 
-instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSamples)
+instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSamples, double standaloneTempo)
 {
 	if (!isHostDriven())
 	{
 		sequencer.hostPlaying.store(false);
 		expectedHostPpqValid = false;
-		return internalClock.advance(sequencer.isPlaying.load(), sequencer.bpm.load(), getSampleRate(), numSamples);
+		return internalClock.advance(sequencer.isPlaying.load(), standaloneTempo, getSampleRate(), numSamples);
 	}
 
 	// Inside a host the host's transport is the only master of the sequencer.
 	instrument::TransportState state;
-	state.bpm = sequencer.bpm.load();
+	state.bpm = sequencer.displayedTempo();
 	if (auto* playHead = getPlayHead())
 	{
 		if (const auto position = playHead->getPosition())
 		{
 			const bool hostPlaying = position->getIsPlaying();
 			sequencer.hostPlaying.store(hostPlaying);
-			if (const auto bpm = position->getBpm())
+			if (const auto bpm = position->getBpm(); bpm && std::isfinite(*bpm) && *bpm > 0.0)
 			{
 				state.bpm = *bpm;
-				sequencer.bpm.store(static_cast<float>(*bpm));
+				sequencer.hostTempo.store(static_cast<float>(*bpm));
 			}
+			if (const auto signature = position->getTimeSignature())
+			{
+				using Grid = instrument::SequencerGrid;
+				const int id = signature->numerator > 0 && signature->numerator <= 16 &&
+					signature->denominator > 0 && signature->denominator <= 16
+					? Grid::signature(signature->numerator, signature->denominator) : Grid::common;
+				sequencer.hostMeter.store(Grid::valid(id) ? id : Grid::common);
+			}
+			if (const auto bar = position->getPpqPositionOfLastBarStart(); bar && std::isfinite(*bar))
+				state.barOrigin = *bar;
 			const auto ppq = position->getPpqPosition();
 			const double sampleRate = getSampleRate();
 			if (ppq)

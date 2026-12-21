@@ -1,40 +1,48 @@
-# GRM Monolith 0.6.2 — Pick a touch, shape the jawari
+# GRM Monolith 0.6.3 — Sitar, tanpura and live sequencing
 
-## Seven new ways to pluck
+Choose **Factory / Sitar** and play a melody on the keyboard. Start the
+transport to bring in the four-string tanpura. The keyboard plays the
+sitar on Alpha. Gamma plucks its own strings, so playing a chord leaves
+the drone's timing intact.
 
-Select the **Pluck** exciter, then open **Pluck** in the module header.
-Choose a finger pad, fingernail, steel mizrab, nylon pick, glass blade,
-brass blade or Mylar ribbon. Every tool can excite any body.
+![GRM Monolith with a 6/8 pattern](https://github.com/innermost47/grm-monolith/raw/v0.6.3/docs/screenshot-0.6.3.png)
 
-**Free length** controls the exposed length of a pick or wire. A longer
-tip bends more and releases more slowly. On strings, **Contact width**
-changes how much of the string is touched, softening upper partials
-as the contact grows. Settings take effect on the next pluck.
+## Four sounds by Anthony Charretier
 
-The GRM solves the tool's stiffness, effective mass and release time.
-Fractional sample integration preserves short releases at different
-sample rates. **Classic** retains the original pluck and is the default
-for existing sounds.
+**Piano**, **Sitar**, **Voice Organ** and **Didgeridoo** are built into
+the instrument. Each sound opens as an editable physical model. Choose
+**Save As** to keep a variation. The factory originals are read-only,
+and existing user presets keep their names and files.
 
-## Shape the jawari
+## Play the strings
 
-On a keytracked String, the lower **String** row now replaces Snares.
-Select the **Sitar** string set or a bridge with jawari under **Body**
-to enable the **Jawari** knob. With Lips, switch the lower row to String.
+- Press MIDI 60, 64 and 67 together. Release 67 and then 64 to hear a
+  pre-bent sitar string descend in stages. Let the keyboard gesture
+  determine the bend time or set it manually.
+- Add chikari rhythm strings, pick individual tarab strings or sweep
+  them in either direction. The diagram and MIDI assignments are in
+  the instrument. Unassigned keys in the reserved ranges stay silent.
+- Adjust the jawari thread for the tanpura. Its two middle strings
+  share a pitch and ring independently. Auto tanpura follows Play and
+  Stop with a three-second cycle based on measured plucking intervals.
 
-The knob changes the bridge curvature. Lower settings flatten the
-surface and bring it closer to the resting wire. The centre, **1×**,
-restores the original geometry. Explore the interaction with pluck
-tools, playing strength and sympathetic strings.
+## Arrange a live set
 
-The curvature range is a creative extension of the reference bridge.
-A tanpura's thread beneath the string remains outside this model.
+- Use **KB** and **SQ** on each module to separate keyboard parts
+  from sequenced parts or layer both.
+- A new pattern inherits the previous meter, triplet setting and
+  standalone tempo. Set a different meter or BPM for the next section.
+  In a DAW, **Auto** follows the host signature and the host controls tempo.
+- Queue Play or Stop on an individual track for the next bar. Gold
+  indicates a pending change. Click again to cancel.
+- Shift-click a step number to sustain a note across the loop. Try this
+  with Didgeridoo. Click **T** on a synced LFO for triplet modulation.
 
-## Compatibility and checks
+## Window and compatibility
 
-Existing sounds retain the original pluck and reference jawari.
-All 67 audio references pass, together with the targeted engine tests.
-The VST3 was played at 44.1, 48 and 96 kHz, and the tool selection was
-tested on strings and membranes. Sources and model assumptions are
-available in [PLUCK](https://github.com/innermost47/grm-monolith/blob/v0.6.2/docs/PLUCK.md)
-and [STR-11B](https://github.com/innermost47/grm-monolith/blob/v0.6.2/docs/STR-11B.md).
+The standalone app remembers its window size and full-screen state.
+On Windows the layout scales with display settings and keeps the
+sequencer clear of the taskbar. Existing presets keep their MIDI mode
+and original LFO division indices.
+
+[Playing techniques](https://github.com/innermost47/grm-monolith/blob/v0.6.3/docs/SITAR-MEEND.md#keyboard-voicing) · [Tanpura timing and sources](https://github.com/innermost47/grm-monolith/blob/v0.6.3/docs/ROUTE.md)

@@ -21,6 +21,7 @@ namespace instrument
 		RoomKeyMap roomKeys;
 		double masterLevel = 0.0;
 		double masterAutoGain = 1.0;
+		int tanpuraSamples[AUTO_WIRES]{};
 		double solvedSampleRate = 0.0;
 		// SequencerData::soundGeneration when the parameters were read: a model older than the last pattern sound
 		// written into them is stale (PatternSoundSwitch).

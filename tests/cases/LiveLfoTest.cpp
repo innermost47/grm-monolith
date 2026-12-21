@@ -273,6 +273,17 @@ namespace grmtest
 				ok &= matchesKnob(LfoHardness, &P::hardness, LFO_UNIT_DEPTH, false, GEOM_STRING, ExciterPluck, true, step, negative);
 			}
 		}
+		ok &= lfoSyncQuarterNotes(3, false, 3.0) == 3.0 && lfoSyncQuarterNotes(3, true, 3.0) == 2.0;
+		LfoParams triplet;
+		triplet.depth = 1.0;
+		triplet.syncToBpm = triplet.triplet = true;
+		LfoGenerator generator;
+		for (int i = 0; i < LFO_SYNC_DIVISION_COUNT; ++i)
+		{
+			triplet.syncDivision = i;
+			const double period = lfoSyncQuarterNotes(i) * 2.0 / 3.0;
+			ok &= std::abs(generator.advance(triplet, 0.0, period * 3.25, 120.0) - 1.0) < 1.e-6;
+		}
 		return ok;
 	}
 }

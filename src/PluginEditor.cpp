@@ -289,6 +289,8 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 			shown->addParameterMenu(state, ms.prefix + instrument::bridge::THREAD_ID);
 			shown->addParameterMenu(state, ms.prefix + "voicing");
 			shown->addControl(std::make_unique<MeendControl>(state, ms.prefix));
+			auto &drone = shown->addParameterSwitch(state, ms.prefix + instrument::AUTO_TANPURA_ID, "Auto tanpura  /  Play with transport");
+			shown->enableForChoice(drone, *state.getParameter(ms.prefix + "string_set"), instrument::Tanpura);
 			if (strike)
 			{
 				shown->addParameterSwitch(state, ms.prefix + "lid_closed", "Close piano lid");
@@ -385,7 +387,7 @@ void GrmMonolithPluginEditor::updateLfoAnimations(double timestampSec)
 	std::map<juce::String, double> amounts;
 	for (auto &col : columns)
 		for (auto &bank : col->lfoPanels)
-			bank->animate(elapsed, processor.getSequencerData().bpm.load(), amounts);
+			bank->animate(elapsed, processor.getSequencerData().displayedTempo(), amounts, processor.getSequencerData().grid().barQuarters());
 	const auto showModulation = [&amounts](const juce::String &paramId, juce::Slider &slider)
 	{
 		const auto it = amounts.find(paramId);

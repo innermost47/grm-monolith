@@ -8,9 +8,8 @@
 
 namespace instrument
 {
-	// The instrument's presets as the host and the preset bar see them: program 0 is Init (every parameter at
-	// its default), then the user's presets (PresetLibrary). There are no factory sounds. A preset is a sound
-	// (PresetState): the session's parameters are neither saved in it nor changed by it. Message thread only.
+	// Keep legacy host indices for Init and user files. Embedded factory programs follow them.
+	// Factory names contain a slash, which cannot occur in a user filename. Message thread only.
 	class PresetManager : private juce::AudioProcessorValueTreeState::Listener
 	{
 	public:
@@ -27,10 +26,11 @@ namespace instrument
 		int currentProgram() const { return current; }
 		// Cached by name so a host snapshot needs no directory scan and survives changes in file order.
 		juce::String currentName() const;
-		bool isUserPreset() const { return current > 0; }
+		bool isUserPreset() const { return current > 0 && !factorySelected; }
 		bool hasUserPreset(const juce::String &name) const { return library.exists(name); }
 
 		juce::StringArray userPresetNames() const { return library.names(); }
+		static const juce::StringArray &factoryNames();
 		// Saves the current sound as `name` (an existing preset of that name is replaced) and selects it.
 		bool saveUser(const juce::String &name);
 		bool loadUser(const juce::String &name);
@@ -56,12 +56,15 @@ namespace instrument
 		void parameterChanged(const juce::String &, float) override { dirty.store(true); }
 		void listen(bool enable);
 		void applyDefaults();
+		bool applySound(std::unique_ptr<juce::XmlElement> xml);
+		bool loadFactory(int slot, int program);
 		void setSelection(int index, const juce::String &name);
 		void select(const juce::String &name, bool notify = true);
 
 		juce::AudioProcessorValueTreeState &apvts;
 		PresetLibrary library;
 		int current = 0;
+		bool factorySelected = false;
 		mutable juce::CriticalSection nameLock;
 		juce::String selectedName{INIT_NAME};
 		std::atomic<bool> dirty{false};

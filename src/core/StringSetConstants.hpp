@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/StringSet.hpp"
+#include "core/CoreConstants.hpp"
 
 namespace instrument::courses
 {
@@ -24,7 +25,11 @@ namespace instrument::courses
 	constexpr int SITAR_KEYS[SITAR_COUNT]{38, 45, 50, 55};
 	constexpr double SITAR_GAUGE_MM[SITAR_COUNT]{0.71, 0.56, 0.41, 0.30};
 	// Pyramid 706/4 gauges, Toss Levy male scale, low Sa / Pa / Sa / Sa, bass first.
-	constexpr int TANPURA_COUNT = 4;
+	constexpr int TANPURA_COUNT = AUTO_WIRES;
+	// Clayton, Table 4, Tanpura R. Inter-onset intervals in seconds, independent of tempo.
+	constexpr double TANPURA_GAPS[]{0.77, 0.66, 0.61, 0.96};
+	constexpr int TANPURA_ORDER[]{1, 2, 3, 0};
+	constexpr float TANPURA_TOUCH = 84.f / 127.f; // listening reference, not a measured force
 	constexpr double TANPURA_LENGTH = 1.010;
 	constexpr int TANPURA_KEYS[TANPURA_COUNT]{36, 43, 48, 48};
 	constexpr double TANPURA_GAUGE_MM[TANPURA_COUNT]{0.70, 0.55, 0.50, 0.50};

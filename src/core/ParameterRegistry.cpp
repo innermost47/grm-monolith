@@ -332,6 +332,13 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				for (int j = 0; j < sitar::COUNT; ++j)
 					p.push_back(ParamDef::Menu(modulePrefix(i) + sitar::id(j), "Key " + sitar::label(j), pitches, sitar::defaultKey(j)));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + SEQ_ROUTE_ID, "Sequencer", true));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + AUTO_TANPURA_ID, "Auto tanpura", false));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+					p.push_back(ParamDef::Bool(lfoPrefix(modulePrefix(i), slot) + LFO_TRIPLET_ID, "LFO triplet", false));
 			return p;
 		}();
 

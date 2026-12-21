@@ -148,7 +148,7 @@ namespace ui {
 		int modalRow = 28;
 		int modalButtonWidth = 110;
 		int modalMinHeight = 240;
-		int modalMaxHeight = 468;
+		int modalMaxHeight = 500;
 		int meendValueWidth = 80;
 		int sitarTabs = 36;
 		int sitarDiagram = 156;

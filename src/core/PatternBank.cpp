@@ -12,13 +12,14 @@ namespace instrument
 	PatternSnapshot PatternBank::copy(const SequencerData &data, int pattern)
 	{
 		PatternSnapshot snapshot;
+		snapshot.timing = data.patterns[pattern].timing.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			for (int s = 0; s < SEQ_STEPS; ++s)
+			for (int s = 0; s < SEQ_CAPACITY; ++s)
 			{
 				const auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
 				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {
-					step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load(), step.strikeZone.load(), step.hardness.load()};
+					step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load(), step.strikeZone.load(), step.hardness.load(), step.hold.load()};
 			}
 		}
 		snapshot.sound = data.sounds.get(pattern);
@@ -29,13 +30,14 @@ namespace instrument
 	{
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			for (int s = 0; s < SEQ_STEPS; ++s)
+			for (int s = 0; s < SEQ_CAPACITY; ++s)
 			{
 				const auto &values = snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)];
 				auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
 				step.note.store(values.note);
 				step.velocity.store(values.velocity);
 				step.slide.store(values.slide);
+				step.hold.store(values.hold);
 				step.gate.store(values.gate);
 				step.strikeZone.store(values.strikeZone);
 				step.hardness.store(values.hardness);
@@ -46,6 +48,7 @@ namespace instrument
 	void PatternBank::paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot)
 	{
 		pasteSteps(data, pattern, snapshot);
+		data.patterns[pattern].timing.store(snapshot.timing);
 		if (snapshot.sound)
 			data.sounds.set(pattern, *snapshot.sound);
 		else

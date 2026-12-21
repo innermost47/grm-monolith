@@ -50,7 +50,9 @@ namespace instrument
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
 		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one
 		int patternStep = 0;
+		int activeSteps = SEQ_STEPS;
+		int heldStep[SEQ_TRACKS]{};
+		int heldPattern[SEQ_TRACKS]{};
 		int livePattern = -1;
-		int liveStep = 0;
 	};
 }

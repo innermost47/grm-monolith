@@ -90,10 +90,12 @@ private:
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
 	instrument::InternalClock internalClock;
+	double patternOrigin = 0.0;
+	int clockPattern = -1;
 	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge
 	bool expectedHostPpqValid = false;
 
-	instrument::TransportState readTransport(int numSamples);
+	instrument::TransportState readTransport(int numSamples, double standaloneTempo);
 
 	static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithAudioProcessor)
