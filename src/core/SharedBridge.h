@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/ChikariConstants.hpp"
 #include "core/FreeStrings.h"
 #include "core/TarabStrings.h"
 #include "models/Soundboard.hpp"
@@ -28,7 +29,7 @@ namespace instrument
 		double dt = 0.0, mobility = 0.0;
 		double cosine[board::CAPACITY]{}, sine[board::CAPACITY]{};
 		double displacement[board::CAPACITY]{}, velocity[board::CAPACITY]{};
-		ResonatorBank *ports[VOICE_POOL_SIZE + 1]{};
+		ResonatorBank *ports[VOICE_POOL_SIZE + 1 + chikari::COUNT]{};
 		int count = 0;
 	};
 }

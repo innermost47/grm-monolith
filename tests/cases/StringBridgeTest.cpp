@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 #include "core/JawariContact.h"
+#include "core/ModularVoice.h"
 #include "core/PluckSolver.h"
 #include "core/exciters/PluckExciter.h"
 #include "core/PluckConstants.hpp"
@@ -97,6 +98,16 @@ namespace grmtest
 			}
 			const double end = courses::SITAR_LENGTH + PARABOLA_BASE / 2.0;
 			const double curvature = 4.0 * HEIGHT / (PARABOLA_BASE * PARABOLA_BASE);
+			if (profile.spring != 0.0 || profile.damping != 0.0)
+				return false;
+			for (int i = 1; i < static_cast<int>(std::size(THREAD_MM)); ++i)
+			{
+				const auto jiva = StringBridgeSolver::jawari(1.0, i);
+				const double span = BRIDGE_CENTRE - THREAD_MM[i] * 0.001;
+				if (std::abs(jiva.threadLift / (curvature * span * span) - 1.0) > GOLDEN_TOLERANCE ||
+					jiva.distance[0] != BRIDGE_CENTRE || jiva.gap[0] != 0.0 || jiva.spring <= 0.0 || jiva.damping <= 0.0)
+					return false;
+			}
 			const double x = profile.tangent;
 			const double slope = curvature * (PARABOLA_BASE - 2.0 * x);
 			const auto height = [&](double u) { return curvature * u * (PARABOLA_BASE - u); };
@@ -116,24 +127,48 @@ namespace grmtest
 
 		// Independent cppgrm graph for simultaneous contacts. Use a short
 		// synthetic span so that all subsets have independent normals.
-		bool checkContactReduction()
+		bool checkContactReduction(bool threaded)
 		{
 			constexpr int n = bridge::CONTACTS;
-			JawariProfile profile;
+			JawariProfile profile = threaded ? StringBridgeSolver::jawari(1.0, 2) : JawariProfile{};
+			const double dt = 1.0 / DEFAULT_SAMPLE_RATE;
+			const double step = dt * dt / 0.000483; // DAFx-16, Table 1, one metre of steel
+			double cotton[n]{};
 			for (int i = 0; i < n; ++i)
 			{
 				profile.distance[i] = (i + 1.0) / (n + 2.0);
 				profile.gap[i] = StringTopology::shape(1, profile.distance[i]);
+				const double wave = (i + 1) * PI;
+				const double half = bridge::THREAD_WIDTH * 0.5;
+				cotton[i] = SQRT2 * (std::cos(wave * (profile.threadPosition - half)) -
+					std::cos(wave * (profile.threadPosition + half))) / (wave * bridge::THREAD_WIDTH);
 			}
 			JawariContact solver;
 			JawariContact::Row normal[n]{};
-			solver.configure(profile, n, 1.0, false, normal);
+			solver.configure(profile, n, 1.0, false, normal, step, dt);
 			for (int mask = 0; mask < (1 << n); ++mask)
 			{
 				double old[n]{}, q[n]{}, pickup[n]{};
 				pickup[0] = 1.0;
 				q[0] = -1.0;
 				grm::Network network;
+				for (int j = 0; j < n; ++j)
+					network.add_node("q" + std::to_string(j), 0.0, true);
+				if (threaded)
+				{
+					old[0] = 0.5;
+					network.add_node("reaction", 0.0, true);
+					std::vector<std::pair<std::string, double>> row{{"reaction", 1.0}};
+					const double elastic = profile.spring * step / 2.0;
+					const double viscous = profile.damping * step / (2.0 * dt);
+					const double previous = (elastic - viscous) * cotton[0] * old[0];
+					for (int j = 0; j < n; ++j)
+					{
+						row.emplace_back("q" + std::to_string(j), (elastic + viscous) * cotton[j]);
+						q[j] += (previous - (elastic + viscous) * cotton[0]) * cotton[j];
+					}
+					network.add_sum("cotton", row, -previous, GRM_EXACT_SIGMA_DEX);
+				}
 				for (int i = 0; i < n; ++i)
 				{
 					const bool closed = (mask & (1 << i)) != 0;
@@ -145,8 +180,9 @@ namespace grmtest
 				for (int j = 0; j < n; ++j)
 				{
 					const auto name = "q" + std::to_string(j);
-					network.add_node(name, 0.0, true);
 					std::vector<std::pair<std::string, double>> row{{name, 1.0}};
+					if (threaded)
+						row.emplace_back("reaction", -cotton[j]);
 					for (int i = 0; i < n; ++i)
 						row.emplace_back("force" + std::to_string(i), -normal[i][j]);
 					network.add_sum("motion" + name, row, q[j], GRM_EXACT_SIGMA_DEX);
@@ -161,14 +197,21 @@ namespace grmtest
 					}
 				const auto result = network.solve();
 				if (!result.converged || !(result.cost <= 1.0))
+				{
+					std::printf("  contact graph thread %d mask %d cost %.9g\n", threaded, mask, result.cost);
 					return false;
+				}
 				const double before = q[0];
 				const double delta = solver.project(n, normal, old, q, pickup);
 				if (std::abs(q[0] - before - delta) > GOLDEN_TOLERANCE)
 					return false;
 				for (int j = 0; j < n; ++j)
 					if (std::abs(q[j] - result["q" + std::to_string(j)]) > GOLDEN_TOLERANCE)
+					{
+						std::printf("  thread %d mask %d mode %d: %.12g vs %.12g\n",
+							threaded, mask, j, q[j], result["q" + std::to_string(j)]);
 						return false;
+					}
 			}
 			return true;
 		}
@@ -191,6 +234,13 @@ namespace grmtest
 				!test(Violin, GuitarBridge, true, false) || !test(GenericStrings, JawariBridge, false, true) ||
 				!test(ClassicalGuitar, GuitarWithJawari, true, true))
 				return false;
+			settings.values.erase("m1_jawari_thread");
+			if (!test(Sitar, FollowStringSet, false, true) || map.jawari->spring != 0.0)
+				return false;
+			settings.values["m1_jawari_thread"] = 2.0f;
+			if (!test(Sitar, FollowStringSet, false, true) || map.jawari->spring <= 0.0 ||
+				!test(Sitar, FixedBridge, false, false))
+				return false;
 			settings.values.at("m1_exciter") = ExciterStrike;
 			settings.values.at("m1_shape") = 1.0f;
 			if (!test(Sitar, GuitarWithJawari, false, false) || !map.pianoKeys || !map.soundboard)
@@ -199,12 +249,63 @@ namespace grmtest
 			return test(Sitar, GuitarWithJawari, false, false) && !map.pianoKeys && !map.soundboard;
 		}
 
-		bool energy(StringBridge choice)
+		bool freeRing(StringSet set, int thread, int key)
+		{
+			auto settings = ParameterRegistry::defaults();
+			settings.values.at("m1_exciter") = ExciterPluck;
+			settings.values.at("m1_string_set") = set;
+			settings.values.at("m1_jawari_thread") = static_cast<float>(thread);
+			settings.values.at("m2_geom") = GEOM_OFF;
+			auto model = std::make_unique<Model>();
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+				return false;
+			auto held = std::make_unique<ModularVoice>();
+			auto released = std::make_unique<ModularVoice>();
+			auto muted = std::make_unique<ModularVoice>();
+			held->start(*model, key, 0.7, DEFAULT_SAMPLE_RATE);
+			released->start(*model, key, 0.7, DEFAULT_SAMPLE_RATE);
+			model->modules[0].release = 1.0;
+			muted->start(*model, key, 0.7, DEFAULT_SAMPLE_RATE);
+			model->modules[0].release = DEFAULT_DAMPER;
+			constexpr int second = static_cast<int>(DEFAULT_SAMPLE_RATE);
+			double attack = 0.0, tail = 0.0, stopped = 0.0;
+			bool same = true;
+			AllocationTracker::begin();
+			for (int i = 0; i < 3 * second; ++i)
+			{
+				if (i == second / 8)
+				{
+					released->release();
+					muted->release();
+				}
+				const double a = held->tick(*model).left;
+				const double b = released->tick(*model).left;
+				const double c = muted->tick(*model).left;
+				same &= a == b;
+				if (i < second / 2)
+					attack += b * b;
+				if (i >= 5 * second / 2)
+				{
+					tail += b * b;
+					stopped += c * c;
+				}
+			}
+			const auto allocations = AllocationTracker::end();
+			const int modes = held->body(0).getModeCount();
+			std::printf("  %s MIDI %d: %d modes, 2.5-3 s relative to attack %.2f dB, held == released %d\n",
+				courses::NAMES[set], key, modes, 10.0 * std::log10(tail / attack), same);
+			// A 40 dB regression floor over this window, independent of output gain.
+			return same && allocations == 0 && modes > MODES_PER_MODULE && attack > 0.0 &&
+				tail > attack * 1.0e-4 && stopped < tail * GOLDEN_TOLERANCE && !held->takeDivergence();
+		}
+
+		bool energy(StringBridge choice, int thread = 0)
 		{
 			auto settings = ParameterRegistry::defaults();
 			settings.values.at("m1_exciter") = ExciterPluck;
 			settings.values.at("m1_string_set") = Sitar;
 			settings.values.at("m1_string_bridge") = choice;
+			settings.values.at("m1_jawari_thread") = static_cast<float>(thread);
 			auto model = std::make_unique<Model>();
 			double worst = 0.0, transfer = 0.0, pressure = 0.0, change = 0.0;
 			size_t allocations = 0;
@@ -213,6 +314,8 @@ namespace grmtest
 				if (!NetworkSolver::solve(settings, rate, *model))
 					return false;
 				const auto &map = model->noteMaps[0];
+				if (thread && (!map.jawari || map.jawari->threadPosition <= 0.0))
+					return false;
 				auto control = map;
 				control.jawari.reset();
 				control.soundboard = nullptr;
@@ -275,10 +378,16 @@ namespace grmtest
 		};
 		check(picks(), "Plectrum release, span and contact width");
 		check(referenceDesigns(), "Plate inertia, antiresonance, radiation, jawari tangent and gaps");
-		check(checkContactReduction(), "All contact subsets agree with the cppgrm reference graph");
+		check(checkContactReduction(false) && checkContactReduction(true), "All contact subsets with and without cotton agree with cppgrm");
 		check(routes(), "Bridge selection, overrides, keytrack bypass and piano priority");
 		for (auto type : {instrument::GuitarBridge, instrument::JawariBridge, instrument::GuitarWithJawari})
 			check(energy(type), instrument::bridge::NAMES[type]);
+		for (int thread = 1; thread < static_cast<int>(std::size(instrument::bridge::THREAD_MM)); ++thread)
+			check(energy(instrument::JawariBridge, thread), "Jiva passive contact");
+		check(energy(instrument::GuitarWithJawari, 2), "Jiva with guitar plate");
+		for (int key : {36, 43, 48})
+			check(freeRing(instrument::Tanpura, 0, key), "Open drone survives note-off and responds to deliberate damping");
+		check(freeRing(instrument::Sitar, instrument::bridge::TANPURA_THREAD, 55), "Threaded sitar treble sustain");
 		return ok;
 	}
 }

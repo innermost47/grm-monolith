@@ -2,17 +2,30 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "models/SweepRates.hpp"
+#include "models/PluckPlan.hpp"
 #include "core/TarabConstants.hpp"
-#include "models/TarabWire.hpp"
+#include "models/SteelWire.hpp"
 
 namespace instrument
 {
 	// Immutable per-note designs have static lifetime on the solver thread.
 	struct TarabPlan
 	{
-		std::array<const TarabWire *, tarab::CAPACITY> wires{};
+		std::array<const SteelWire *, tarab::CAPACITY> wires{};
 		double loss = 0.0, tilt = 0.0, pickup = 0.0, level = 0.0;
-		bool solo = false;
+		PluckPlan nail;
+		double position = 0.0, sweepShare = 1.0;
+		bool solo = false, play = false;
+		SweepRates rates;
+		bool sweepKey(int key) const
+		{
+			return rates.slow > 0.0 && (key == tarab::FORWARD_KEY || key == tarab::BACKWARD_KEY);
+		}
+		bool handles(int key) const
+		{
+			return sweepKey(key) || (play && key >= tarab::FIRST_KEY && key < tarab::FIRST_KEY + tarab::CAPACITY);
+		}
 		int count = 0;
 	};
 }

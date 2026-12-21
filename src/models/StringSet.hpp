@@ -12,6 +12,7 @@ namespace instrument
 		Violin,
 		WireHarp,
 		Sitar,
+		Tanpura,
 		StringSetCount
 	};
 }

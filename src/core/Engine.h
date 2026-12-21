@@ -9,6 +9,7 @@
 #include "core/OutputStage.h"
 #include "core/RoomDSP.h"
 #include "core/SharedBridge.h"
+#include "core/ChikariStrings.h"
 #include "core/VoiceCompressor.h"
 #include "models/Model.hpp"
 #include "models/OutputBuses.hpp"
@@ -79,6 +80,7 @@ namespace instrument
 		SharedBridge bridges[NUM_MODULES];
 		FreeStrings freeStrings[NUM_MODULES];
 		TarabStrings sympatheticWires[NUM_MODULES];
+		ChikariStrings drones[NUM_MODULES];
 		void configureBridges();
 		void exchangeBridgeMotion();
 		bool roomPrepared = false;

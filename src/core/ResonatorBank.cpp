@@ -19,6 +19,7 @@ namespace instrument
 
 	void ResonatorBank::reset()
 	{
+		builtFrequency = builtMeend = 0.0;
 		count = 0;
 		piano = false;
 		keyIndex = -1;
@@ -85,6 +86,7 @@ namespace instrument
 		}
 		// Doublets are built from the lowest modes first, so the bank keeps the lowest pairs.
 		ModeBuffer raw;
+		raw.stringLimit = sorted.stringLimit;
 		raw.upperHz = sorted.upperHz * std::pow(2.0, 0.5 * params.detune / CENTS_PER_OCTAVE);
 		const double mass = topology.computeModes(params, f0, raw);
 		order(raw);
@@ -110,7 +112,8 @@ namespace instrument
 		contactCount = SNARE_CONTACT_POINTS;
 	}
 
-	void ResonatorBank::setup(const BodyModuleParams &knobs, double noteF0, double sr, bool keepState, const NoteMap *noteMap)
+	void ResonatorBank::setup(const BodyModuleParams &knobs, double noteF0, double sr, bool keepState, const NoteMap *noteMap,
+		bool solvedOpenWire)
 	{
 		// Reject corrupt input before the passive bridge loss partition can
 		// turn a negative or NaN decay into a valid-looking lossless mode.
@@ -141,7 +144,7 @@ namespace instrument
 		// The solver scales dimensions by the interval from the body's own pitch. A geometry LFO
 		// moves that origin, so read the equivalent interval without changing the played frequency.
 		BodyModuleParams p = knobs;
-		if (keytracked && noteMap != nullptr && noteMap->active)
+		if (keytracked && noteMap != nullptr && noteMap->active && !solvedOpenWire)
 		{
 			const double ownF0 = topology->fundamental(knobs);
 			const double ratio = ownF0 > 0.0 && noteMap->referenceF0 > 0.0 ? noteMap->referenceF0 / ownF0 : 1.0;
@@ -150,6 +153,7 @@ namespace instrument
 			f0 = played / ratio;
 		}
 		builtMeend = knobs.meend;
+		builtFrequency = f0;
 
 		// Changing the number of wires invalidates the old group stride.
 		if (contactPointsEnabled)
@@ -169,6 +173,13 @@ namespace instrument
 
 		ModeBuffer sorted;
 		sorted.upperHz = MODE_NYQUIST_RATIO * sr;
+		const bool threaded = !contactPointsEnabled && keytracked && noteMap && noteMap->active
+			&& noteMap->jawari && noteMap->jawari->spring > 0.0 && p.geom == GEOM_STRING && !noteMap->pianoKeys;
+		if (threaded)
+		{
+			sorted.stringLimit = JIVA_MODE_CAPACITY;
+			sorted.upperHz = std::min(sorted.upperHz, bridge::THREAD_BAND_HZ);
+		}
 		mass = collectModes(*topology, p, f0, sorted);
 		surfaceArea = topology->surfaceArea(p, f0);
 		outputGain = gainForMass(mass * p.piano.gainRatio);
@@ -179,12 +190,14 @@ namespace instrument
 
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
-		const int budget = piano ? BANK_MODE_CAPACITY : MODES_PER_MODULE;
+		const int budget = piano ? BANK_MODE_CAPACITY : (threaded ? JIVA_MODE_CAPACITY : MODES_PER_MODULE);
 		const bool instrumentBridge = !piano && !contactPointsEnabled && noteMap && noteMap->active
 			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
 		const bool guitar = instrumentBridge && noteMap->soundboard;
 		const bool doublets = p.detune > 0.0 && topology->hasDoublets();
 		const double length = instrumentBridge ? mass / StringTopology::linearDensity(p) : 0.0;
+		if (threaded && sorted.count > 0 && length > noteMap->jawari->distance[0])
+			JawariContact::tune(*noteMap->jawari, sorted, length, mass, doublets);
 		steadyPickup = true;
 		int newCount = 0;
 		int kept[BANK_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
@@ -213,7 +226,13 @@ namespace instrument
 				projection[k / courseSize] = boardPort ? 0.0 : PianoUnison::projection(shared, dt, courseSize);
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
-			const double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : generic + r.extraDecay;
+			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : generic + r.extraDecay;
+			if (threaded)
+			{
+				const double beta = PI * (1 + (doublets ? k / 2 : k)) / length;
+				sigma = (bridge::SIGMA_0 + beta * (bridge::SIGMA_1 + bridge::SIGMA_3 * beta * beta))
+					* tilt * p.loss / DEFAULT_BODY_LOSS;
+			}
 			if (k == 0)
 				lowestDamping = sigma;
 			const double local = std::max(0.0, sigma - shared);
@@ -256,7 +275,7 @@ namespace instrument
 		else
 			contactCount = 0;
 		if (instrumentBridge && noteMap->jawari)
-			jawari.configure(*noteMap->jawari, count, length, doublets, at_c);
+			jawari.configure(*noteMap->jawari, count, length, doublets, at_c, dt * dt / mass, dt);
 		computeResidual(sr);
 		// The vocal filter ends at F5. Coincident formants cannot be
 		// extrapolated into a high-frequency bath of mechanical modes.
@@ -361,7 +380,7 @@ namespace instrument
 			const double y = std::cos(angle) * (q[k] - q1[k]);
 			sum += x * x + y * y;
 		}
-		return 0.5 * mass * sum / (dt * dt);
+		return 0.5 * mass * sum / (dt * dt) + jawari.storedEnergy(count, q, q1);
 	}
 
 	double ResonatorBank::couplingDisplacement() const
@@ -519,7 +538,7 @@ namespace instrument
 			v_p = tickPlane(q, q1, exciterForce, dt);
 		else
 		{
-			double previous[MODES_PER_MODULE];
+			double previous[JIVA_MODE_CAPACITY];
 			if (jawari.active())
 				std::copy_n(q1, count, previous);
 			for (int k = 0; k < count; ++k)

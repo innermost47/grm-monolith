@@ -15,6 +15,8 @@ namespace instrument
 		static void apply(const BodyModuleParams &params, NoteMap &map);
 		// Lateral force (N) that plays the observed meend at the easiest parda of the main string.
 		static double fingerForce();
+		static double requiredForce(double availableTravel);
+		static MeendTiming timing(double manualMs);
 		// The unpulled law of `hz` stopped on sitar wire `wire`, and that wire's tension (N).
 		static MeendLaw fretted(int wire, double hz, double &tension);
 	};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "StandaloneWindow.h"
+#include "StandaloneDisplay.hpp"
 
 // Keep JUCE's settings location and route both the window close button and system quit through the editor.
 class StandaloneApp final : public juce::JUCEApplication
@@ -28,6 +29,8 @@ public:
 		const auto colour = juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
 		window = std::make_unique<StandaloneWindow>(getApplicationName(), colour, settings, false);
 		window->setVisible(true);
+		if (settings != nullptr)
+			standaloneDisplay::restore(*window, *settings);
 	}
 
 	void systemRequestedQuit() override
@@ -44,6 +47,9 @@ public:
 
 	void shutdown() override
 	{
+		if (window != nullptr)
+			if (auto *settings = properties.getUserSettings())
+				standaloneDisplay::save(*window, *settings);
 		window.reset();
 		headless.reset();
 		properties.saveIfNeeded();

@@ -24,6 +24,9 @@ namespace instrument
 		void stop();
 		double next(const DrivePoint &point);
 		bool usesHammer() const { return current == &strike && strike.usesHammer(); }
+		bool pushingString() const { return current == &pluck && pluck.pushing(); }
+		void retunePluck(const ExcitationContext &context) { pluck.retune(context); }
+		void hammerOn(const ExcitationContext &context);
 		bool needsDrivePoint() const { return current != nullptr && (current != &strike || usesHammer()); }
 		bool isActive() const;
 
@@ -31,6 +34,7 @@ namespace instrument
 		Exciter *select(int exciterType);
 
 		StrikeExciter strike;
+		StrikePulse finger;
 		PluckExciter pluck;
 		BowExciter bow;
 		JetExciter jet;

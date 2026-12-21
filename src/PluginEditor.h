@@ -12,6 +12,7 @@
 #include "widgets/MixerPanel.h"
 #include "widgets/PatternSelector.h"
 #include "widgets/PresetBar.h"
+#include "widgets/IconButton.h"
 #include "widgets/Modal.h"
 #include "services/UpdateChecker.h"
 
@@ -20,7 +21,7 @@ class GrmMonolithAudioProcessor;
 class GrmMonolithPluginEditor : public juce::AudioProcessorEditor
 {
 public:
-	GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p);
+	GrmMonolithPluginEditor(GrmMonolithAudioProcessor& p, juce::File sizeFile = {});
 	~GrmMonolithPluginEditor() override;
 
 	void paint(juce::Graphics& g) override;
@@ -28,6 +29,7 @@ public:
 	// The Standalone's space bar plays and stops, as in a DAW (the editor takes the keyboard there only).
 	bool keyPressed(const juce::KeyPress& key) override;
 	void parentHierarchyChanged() override;
+	void toggleFullScreen();
 
 	// A newer release of the plugin, told in a dialog over the window (UpdateChecker finds it, once per host).
 	void showUpdate(const instrument::Release& release);
@@ -38,6 +40,9 @@ public:
 private:
 	GrmMonolithAudioProcessor& processor;
 	static constexpr int MIN_EDITOR_HEIGHT = 822;
+	static constexpr int DEFAULT_EDITOR_WIDTH = 1560;
+	static constexpr int MIN_WINDOW_WIDTH = 600, MIN_WINDOW_HEIGHT = 320, MAX_WINDOW_SIZE = 8192;
+	static constexpr int DISPLAY_MARGIN_X = 80, DISPLAY_MARGIN_Y = 100;
 	static constexpr int PRESET_BAR_HEIGHT = 34;
 	static constexpr int LOGO_WIDTH = 300;
 	static constexpr int TOP_BAR_MARGIN = 2; // aligned with the columns' outer edges
@@ -46,6 +51,13 @@ private:
 	static constexpr int TOOLTIP_DELAY_MS = 400;
 	static constexpr double MIDI_LEARN_BLINK_INTERVAL_MS = 700.0;
 
+	const juce::File sizePreference;
+	juce::Rectangle<int> initialSize;
+	juce::Component contentRoot;
+	void syncFullScreenButton(bool fullScreen);
+	static constexpr auto enterFullScreenTip = "Enter full screen (F11)";
+	IconButton fullScreenButton{ui::IconId::enterFullscreen, enterFullScreenTip,
+		IconButton::Behaviour::momentary, ui::IconId::leaveFullscreen};
 	StepSequencerComponent sequencerComponent;
 	PatternSelector patternSelector;
 	PresetBar presetBar;

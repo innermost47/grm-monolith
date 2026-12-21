@@ -41,6 +41,11 @@ bool ModuleControlWatcher::hasStringOptions() const
 	return module && read("geom") == instrument::GEOM_STRING && read("keytrack") != 0;
 }
 
+bool ModuleControlWatcher::hasPlayOptions() const
+{
+	return module && !bodyOff() && read("geom") != instrument::GEOM_STRING;
+}
+
 bool ModuleControlWatcher::usesLips() const
 {
 	return module && read("exciter") == instrument::ExciterLips;

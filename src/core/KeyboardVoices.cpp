@@ -1,15 +1,129 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/KeyboardVoices.h"
+#include "core/StringSetSolver.h"
+#include "core/Tuning.h"
 #include <algorithm>
 
 namespace instrument
 {
+	namespace
+	{
+		// The same selector assigns the wire in the GRM note map and here.
+		int wire(const Model &model, int i, int key)
+		{
+			const auto &module = model.modules[i];
+			const double frequency = Tuning::noteFrequency(key + module.pitchOffset);
+			return StringSetSolver::select(model.noteMaps[i].stringSet, frequency, module.stringCourse);
+		}
+
+		bool canConnect(const Model &model, int i, int from, int to)
+		{
+			return legato(model.modules[i].voicing) &&
+				(model.noteMaps[i].stringSet != Sitar || wire(model, i, from) == wire(model, i, to));
+		}
+
+		int group(const Model &model, int i, int key)
+		{
+			const auto &module = model.modules[i];
+			if (module.voicing == Voicing::Mono || module.voicing == Voicing::MonoLegato)
+				return 0;
+			if (module.voicing == Voicing::Poly)
+				return -1;
+			return wire(model, i, key);
+		}
+	}
+
 	void KeyboardVoices::reset()
 	{
 		for (int index : *this)
 			slots[index].reset();
 		count = 0;
+		down = 0;
+	}
+
+	void KeyboardVoices::forget(int key)
+	{
+		down = static_cast<int>(std::remove(pressed.begin(), pressed.begin() + down, key) - pressed.begin());
+	}
+
+	unsigned KeyboardVoices::route(const Model &model, int key, double velocity)
+	{
+		forget(key);
+		pressed[down++] = key;
+		velocities[key] = velocity;
+		unsigned routed = 0;
+		bool needsSlot = false;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			const auto &module = model.modules[i];
+			if (!module.keyboardEnabled || module.geom == GEOM_OFF)
+				continue;
+			if (!model.noteMaps[i].melodyKey(key))
+			{
+				routed |= 1u << i;
+				continue;
+			}
+			const int lane = group(model, i, key);
+			if (lane >= 0)
+				for (int slot : *this)
+				{
+					auto &voice = slots[slot];
+					const int last = voice.assignedKey(i);
+					if (last < 0 || voice.isFading() || group(model, i, last) != lane)
+						continue;
+					voice.applyMeend(meendPull);
+					const bool connect = canConnect(model, i, last, key);
+					if (!(connect && model.noteMaps[i].stringSet == Sitar && voice.preparePull(i, key, velocity, model)))
+						voice.playKey(i, key, velocity, model, connect);
+					routed |= 1u << i;
+					break;
+				}
+			needsSlot |= (routed & (1u << i)) == 0;
+		}
+		return needsSlot || !routed ? routed : (1u << NUM_MODULES) - 1;
+	}
+
+	void KeyboardVoices::releaseKey(const Model &model, int key, bool pedal, double lift)
+	{
+		if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
+			return;
+		forget(key);
+		for (int slot : *this)
+		{
+			auto &voice = slots[slot];
+			if (voice.isFading() || !voice.isActive())
+				continue;
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const bool sitar = model.noteMaps[i].stringSet == Sitar;
+				if (sitar)
+					voice.releaseChordKey(i, key);
+				if (voice.assignedKey(i) != key || !voice.keyHeld(i))
+					continue;
+				const int lane = group(model, i, key);
+				int back = -1;
+				if (lane >= 0)
+					for (int j = down - 1; j >= 0; --j)
+						if (model.noteMaps[i].melodyKey(pressed[j]) && group(model, i, pressed[j]) == lane &&
+							(!sitar || voice.onCurrentFret(i, pressed[j])))
+						{
+							// Later legato notes keep last-key priority. Inside the
+							// attack chord, return by pitch regardless of MIDI order.
+							if (!sitar || !voice.inAttackChord(i, pressed[j]))
+							{
+								back = pressed[j];
+								break;
+							}
+							back = std::max(back, pressed[j]);
+						}
+				if (back >= 0)
+					voice.playKey(i, back, velocities[back], model, canConnect(model, i, key, back));
+				else
+					voice.liftKey(i, pedal);
+			}
+			voice.applyPedal(lift);
+		}
 	}
 
 	void KeyboardVoices::collect()
@@ -59,6 +173,9 @@ namespace instrument
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return -1;
 		collect();
+		const unsigned routed = route(model, note, velocity);
+		if (routed == (1u << NUM_MODULES) - 1)
+			return -1;
 		const int limit = model.persistentStrings ? MIDI_KEY_COUNT : MAX_VOICES;
 		int playing = 0, released = -1, held = -1, fading = -1, free = 0;
 		for (int i : *this)
@@ -96,7 +213,7 @@ namespace instrument
 			++count;
 		}
 		slots[free].applyMeend(meendPull);
-		slots[free].start(model, note, velocity, sampleRate);
+		slots[free].start(model, note, velocity, sampleRate, routed);
 		return free;
 	}
 

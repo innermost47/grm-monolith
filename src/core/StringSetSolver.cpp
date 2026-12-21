@@ -17,6 +17,7 @@ namespace instrument
 		case ClassicalGuitar: return courses::GUITAR_COUNT;
 		case Violin: return courses::VIOLIN_COUNT;
 		case WireHarp: return courses::HARP_COUNT;
+		case Tanpura: return courses::TANPURA_COUNT;
 		case Sitar: return courses::SITAR_COUNT;
 		default: return 0;
 		}
@@ -35,6 +36,9 @@ namespace instrument
 			return {Tuning::noteFrequency(VIOLIN_KEYS[i]), VIOLIN_LENGTH, VIOLIN_KGF[i] * KILOGRAM_FORCE};
 		case WireHarp:
 			return {HARP_HZ[i], HARP_LENGTH_MM[i] * MM, 0.0, harpGaugeMm(i) * MM, MATERIAL_BRASS};
+		case Tanpura:
+			return {Tuning::noteFrequency(TANPURA_KEYS[i]), TANPURA_LENGTH, 0.0, TANPURA_GAUGE_MM[i] * MM,
+					i < 2 ? MATERIAL_BRASS : MATERIAL_STEEL};
 		case Sitar:
 			return {Tuning::noteFrequency(SITAR_KEYS[i]), SITAR_LENGTH, 0.0, SITAR_GAUGE_MM[i] * MM,
 					i == SITAR_COUNT - 1 ? MATERIAL_STEEL : MATERIAL_BELL_BRONZE};
@@ -50,12 +54,12 @@ namespace instrument
 		if (preference > 0 && preference <= size)
 			return preference - 1;
 		// Fretted and bowed strings use the smallest available pitch interval.
-		// On the harp the closest pin in log pitch is retuned in place.
+		// On an open layout the closest wire in log pitch is retuned in place.
 		int chosen = 0;
 		for (int i = 1; i < size; ++i)
 		{
 			const double next = wire(set, i).hz;
-			if (set == WireHarp)
+			if (courses::openLayout(set))
 			{
 				if (hz * hz >= wire(set, chosen).hz * next)
 					chosen = i;
@@ -75,7 +79,7 @@ namespace instrument
 			const double hz = Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + k);
 			const int index = select(params.stringSet, hz, params.stringCourse);
 			const auto ref = wire(params.stringSet, index);
-			const bool stopped = params.stringSet != WireHarp && hz > ref.hz;
+			const bool stopped = !courses::openLayout(params.stringSet) && hz > ref.hz;
 			grm::Network network;
 			network.add_node("mu", PI * params.density * DEFAULT_BODY_THICKNESS * DEFAULT_BODY_THICKNESS / 4.0);
 			network.add_node("openT", ref.tension > 0.0 ? ref.tension : DEFAULT_BODY_TENSION, false, ref.tension > 0.0);

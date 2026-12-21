@@ -5,6 +5,11 @@
 #include <cmath>
 #include "core/PanLaw.h"
 #include "core/Tuning.h"
+#include "core/Meend.h"
+#include "core/MeendConstants.hpp"
+#include "core/StringSetSolver.h"
+#include "core/StringSetConstants.hpp"
+#include "core/NoteScaling.h"
 #include "models/LfoTarget.hpp"
 
 namespace instrument
@@ -86,7 +91,9 @@ namespace instrument
 	{
 		ExcitationContext c;
 		c.sampleRate = sampleRate;
-		c.frequency = moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
+		// A pre-pulled string already has its bent frequency when the mizrab contacts it.
+		c.frequency = p.meend > 0.0 && bodies[i].playedFrequency() > 0.0 ? bodies[i].playedFrequency()
+			: moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
 		c.pick = p.pick;
@@ -118,6 +125,7 @@ namespace instrument
 		note = -1;
 		keyDown = false;
 		pedalSustained = false;
+		keyboardClock = 0.0;
 		age = 0.0;
 		silenceTime = 0.0;
 		active = true;
@@ -129,6 +137,14 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			keyboardKey[i] = -1;
+			latched[i] = false;
+			keyPull[i] = 0.0;
+			gestures[i] = {};
+			chordKeys[i].reset();
+			chordDeadline[i] = 0.0;
+			openKey[i] = -1;
+			fingerPosition[i] = 0.0;
 			moduleVelocity[i] = 0.0;
 			moduleStrikeZone[i] = moduleHardnessAmount[i] = SEQ_ARTICULATION_INHERIT;
 			moduleHasNote[i] = false;
@@ -150,17 +166,17 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::start(const Model &m, int n, double vel, double sr)
+	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed)
 	{
 		const double f0 = Tuning::noteFrequency(n);
 		for (double &f : moduleF0)
 			f = f0;
 		arm(m, sr);
 		note = n;
-		restrike(m, vel);
+		restrike(m, vel, routed);
 	}
 
-	void ModularVoice::restrike(const Model &m, double vel)
+	void ModularVoice::restrike(const Model &m, double vel, unsigned routed)
 	{
 		age = silenceTime = 0.0;
 		pedalSustained = false;
@@ -169,12 +185,170 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			if (routed & (1u << i))
+			{
+				silenceModule(i);
+				continue;
+			}
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
 			moduleKeyboardPosition[i] = keyboardPosition(note);
 			if (m.modules[i].keyboardEnabled)
+			{
+				keyboardKey[i] = note;
+				latched[i] = false;
 				beginAttack(i, m);
+			}
 		}
+	}
+
+	const MeendLaw &ModularVoice::pullLaw(int i, double base, const Model &m) const
+	{
+		const double transpose = std::exp2(m.modules[i].pitchOffset / SEMITONES_PER_OCTAVE);
+		return m.noteMaps[i].meend[NoteScaling::wireNote(base * transpose)];
+	}
+
+	void ModularVoice::releaseChordKey(int i, int key)
+	{
+		if (key == openKey[i])
+			openKey[i] = -1;
+		if (inAttackChord(i, key))
+		{
+			chordKeys[i].reset(key - MIDI_NOTE_MIN);
+			chordDeadline[i] = 0.0;
+		}
+	}
+
+	bool ModularVoice::preparePull(int i, int key, double vel, const Model &m)
+	{
+		// The first note opens a fixed window. Later notes never extend it.
+		if (openKey[i] >= 0 || !keyHeld(i) || keyboardClock >= chordDeadline[i] || onCurrentFret(i, key))
+			return false;
+		const int high = std::max(keyboardKey[i], key);
+		const double base = std::min(moduleF0[i], Tuning::noteFrequency(key));
+		// A middle key is a landing point; leave the sounding pull untouched.
+		const bool interior = high == keyboardKey[i] && base == moduleF0[i];
+		const double pull = interior ? keyPull[i]
+			: Meend::fractionForRatio(pullLaw(i, base, m), Tuning::noteFrequency(high) / base);
+		if (pull < 0.0)
+			return false;
+
+		chordKeys[i].set(key - MIDI_NOTE_MIN);
+		fretKeys[i] = chordKeys[i];
+		if (interior)
+			return true;
+		keyboardKey[i] = high;
+		moduleF0[i] = base;
+		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(base));
+		if (key == high && pendingAttack[i])
+			moduleVelocity[i] = vel;
+		keyPull[i] = pull;
+		gestures[i] = {pull, pull, keyboardClock, 0.0};
+		rebuildBody(i, m);
+		if (!pendingAttack[i] && exciters[i].pushingString())
+			exciters[i].retunePluck(excitation(i, moduleParams(i, m)));
+		return true;
+	}
+
+	bool ModularVoice::pullToKey(int i, int key, const Model &m)
+	{
+		const double target = Tuning::noteFrequency(key);
+		// Releasing tension can only descend as far as the original stop.
+		const double base = moduleF0[i];
+		if (target < base)
+			return false;
+		const auto &law = pullLaw(i, base, m);
+		const double destination = Meend::fractionForRatio(law, target / base);
+		if (destination < 0.0)
+			return false;
+		fretKeys[i].set(key - MIDI_NOTE_MIN);
+		const double travel = (destination - keyPull[i]) * law.reach;
+		auto &gesture = gestures[i];
+		const double spacing = keyboardClock - gesture.onset;
+		gesture = {keyPull[i], destination, keyboardClock, Meend::duration(m.noteMaps[i].timing, travel, spacing)};
+		gliding[i] = false;
+		return true;
+	}
+
+	bool ModularVoice::fingerToKey(int i, int key, double velocity, const Model &m)
+	{
+		if (openKey[i] < 0 || key < openKey[i] || key - openKey[i] > meend::PARDA_COUNT ||
+			m.modules[i].exciter != ExciterPluck || pendingAttack[i])
+			return false;
+		const double target = Tuning::noteFrequency(key);
+		const bool hammer = target > moduleF0[i];
+		const double length = key == openKey[i] ? courses::SITAR_LENGTH : pullLaw(i, target, m).speaking;
+		const auto &finger = m.noteMaps[i].finger;
+		if (length <= finger.width || finger.release <= 0.0)
+			return false;
+		// Bridge at zero. On release the old fret lies inside the new speaking length.
+		fingerPosition[i] = hammer ? 1.0 - finger.width / (2.0 * length)
+			: pullLaw(i, moduleF0[i], m).speaking / length;
+		const double priorVelocity = moduleVelocity[i];
+		moduleVelocity[i] = velocity;
+		moduleF0[i] = target;
+		moduleKeyboardPosition[i] = keyboardPosition(key);
+		fretKeys[i].set(key - MIDI_NOTE_MIN);
+		gestures[i] = {0.0, 0.0, keyboardClock, 0.0};
+		keyPull[i] = 0.0;
+		rebuildBody(i, m);
+		auto contact = excitation(i, moduleParams(i, m));
+		if (hammer)
+			exciters[i].hammerOn(contact);
+		else
+		{
+			contact.velocity = priorVelocity;
+			exciters[i].noteOn(ExciterPluck, contact);
+		}
+		controlCountdown = 0;
+		return true;
+	}
+
+	void ModularVoice::playKey(int i, int key, double vel, const Model &m, bool connect)
+	{
+		chordDeadline[i] = 0.0;
+		const bool slide = connect && keyHeld(i) && key != keyboardKey[i];
+		keyboardKey[i] = key;
+		latched[i] = false;
+		if (!(slide && (m.noteMaps[i].stringSet == Sitar ?
+			(fingerToKey(i, key, vel, m) || pullToKey(i, key, m)) : glideModule(i, key))))
+		{
+			keyPull[i] = 0.0;
+			triggerModule(i, key, vel, m, sampleRate);
+		}
+		refreshKeys();
+	}
+
+	void ModularVoice::refreshKeys()
+	{
+		keyDown = pedalSustained = false;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			keyDown |= keyHeld(i);
+			pedalSustained |= latched[i];
+		}
+	}
+
+	void ModularVoice::liftKey(int i, bool pedal)
+	{
+		if (pedal)
+		{
+			latched[i] = true;
+			exciters[i].noteOff();
+		}
+		else
+		{
+			latched[i] = false;
+			releaseModule(i);
+		}
+		refreshKeys();
+	}
+
+	void ModularVoice::liftPedal()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (latched[i])
+				liftKey(i, false);
 	}
 
 	void ModularVoice::triggerModule(int moduleIdx, int noteNum, double vel, const Model &m, double sr,
@@ -195,6 +369,7 @@ namespace instrument
 		moduleVelocity[moduleIdx] = vel;
 		moduleStrikeZone[moduleIdx] = strikeZone;
 		moduleHardnessAmount[moduleIdx] = hardness;
+		fingerPosition[moduleIdx] = 0.0;
 		rebuildBody(moduleIdx, m);
 		beginAttack(moduleIdx, m);
 	}
@@ -202,10 +377,33 @@ namespace instrument
 	// The first control tick knows the transport phase before the first sample of the attack.
 	void ModularVoice::beginAttack(int i, const Model &m)
 	{
+		// A new stroke replaces this wire's key history, never another module's.
+		openKey[i] = -1;
+		fingerPosition[i] = 0.0;
+		const auto &module = m.modules[i];
+		if (keyboardKey[i] >= 0 && m.noteMaps[i].stringSet == Sitar && legato(module.voicing) && module.exciter == ExciterPluck)
+		{
+			const double pitch = keyboardKey[i] + module.pitchOffset;
+			const int wire = StringSetSolver::select(Sitar, Tuning::noteFrequency(pitch), module.stringCourse);
+			if (wire >= 0 && pitch == courses::SITAR_KEYS[wire])
+				openKey[i] = keyboardKey[i];
+		}
+		fretKeys[i].reset();
+		if (keyboardKey[i] >= MIDI_NOTE_MIN)
+			fretKeys[i].set(keyboardKey[i] - MIDI_NOTE_MIN);
+		chordKeys[i] = fretKeys[i];
+		chordDeadline[i] = keyboardClock + meend::CHORD_WINDOW_SECONDS;
+		gestures[i] = {0.0, 0.0, keyboardClock, 0.0};
 		controlCountdown = 0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
 		moduleHeld[i] = true;
-		moduleDamper[i] = m.modules[i].release * DAMPER_MAX_DECAY;
+		double pressure = m.modules[i].release;
+		const auto &jawari = m.noteMaps[i].jawari;
+		// A plucked drone has no key damper. Reserve travel above the factory
+		// position for an intentional mute and keep full damping available.
+		if (jawari && jawari->spring > 0.0 && m.modules[i].exciter == ExciterPluck)
+			pressure = std::max(0.0, pressure - DEFAULT_DAMPER) / (1.0 - DEFAULT_DAMPER);
+		moduleDamper[i] = pressure * DAMPER_MAX_DECAY;
 		bodies[i].setExtraDamping(0.0, dt);
 	}
 
@@ -276,7 +474,10 @@ namespace instrument
 		keyDown = false;
 		pedalSustained = false;
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			latched[i] = false;
 			releaseModule(i);
+		}
 	}
 
 	void ModularVoice::sustainRelease()
@@ -286,13 +487,16 @@ namespace instrument
 		keyDown = false;
 		pedalSustained = true;
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			latched[i] = moduleHeld[i];
 			exciters[i].noteOff();
+		}
 	}
 
 	void ModularVoice::applyPedal(double lift)
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (moduleHasNote[i] && bodies[i].pianoKey() >= 0 && (!moduleHeld[i] || pedalSustained))
+			if (moduleHasNote[i] && bodies[i].pianoKey() >= 0 && (!moduleHeld[i] || latched[i]))
 				bodies[i].setExtraDamping(moduleDamper[i] * (1.0 - lift), dt);
 	}
 
@@ -335,12 +539,18 @@ namespace instrument
 	BodyModuleParams ModularVoice::moduleParams(int i, const Model &m) const
 	{
 		BodyModuleParams params = m.modules[i];
+		if (fingerPosition[i] > 0.0 && m.noteMaps[i].stringSet == Sitar && params.exciter == ExciterPluck)
+		{
+			params.pick = m.noteMaps[i].finger;
+			params.pos = fingerPosition[i];
+		}
 		if (moduleStrikeZone[i] >= 0.0)
 			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
 		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Sitar)
-			params.meend = meendPull;
+			params.meend = !keyHeld(i) && note >= 0 && !pendingAttack[i] ? bodies[i].meend()
+				: keyPull[i] + (1.0 - keyPull[i]) * meendPull;
 		return params;
 	}
 
@@ -364,6 +574,13 @@ namespace instrument
 		{
 			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive() && !gliding[i])
 				continue;
+			const auto &gesture = gestures[i];
+			if (keyHeld(i) && keyPull[i] != gesture.target && gesture.duration > 0.0)
+			{
+				const double phase = (keyboardClock - gesture.onset) / gesture.duration;
+				keyPull[i] = phase >= 1.0 ? gesture.target
+					: gesture.start + (gesture.target - gesture.start) * Meend::progress(m.noteMaps[i].timing, phase);
+			}
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 
@@ -397,7 +614,7 @@ namespace instrument
 			{
 				pendingAttack[i] = false;
 				exciters[i].noteOn(params.exciter, context);
-				if (!moduleHeld[i] || pedalSustained)
+				if (!moduleHeld[i] || latched[i])
 					exciters[i].noteOff();
 			}
 			else
@@ -494,6 +711,7 @@ namespace instrument
 		if (!active)
 			return {0.0, 0.0};
 		age += dt;
+		keyboardClock += dt;
 
 		if (controlCountdown <= 0)
 		{

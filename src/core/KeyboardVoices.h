@@ -16,6 +16,7 @@ namespace instrument
 		void update(const Model &model, double sampleRate);
 		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid.
 		int attack(const Model &model, int note, double velocity, double sampleRate);
+		void releaseKey(const Model &model, int key, bool pedal, double lift);
 		void collect();
 		// The wheel pulls only the notes whose key is held, and a new note starts with the wheel where it is.
 		// A released note keeps the pull it had, so its release never bends.
@@ -26,6 +27,11 @@ namespace instrument
 		int size() const { return count; }
 
 	private:
+		unsigned route(const Model &model, int key, double velocity);
+		void forget(int key);
+		std::array<int, MIDI_KEY_COUNT> pressed{};
+		std::array<double, MIDI_KEY_COUNT> velocities{};
+		int down = 0;
 		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};
 		int count = 0;

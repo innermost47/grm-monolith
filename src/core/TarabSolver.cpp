@@ -2,64 +2,42 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/TarabSolver.h"
 #include <array>
+#include <algorithm>
+#include "core/PluckSolver.h"
+#include "core/PluckConstants.hpp"
 #include <cmath>
 #include <stdexcept>
-#include "core/MaterialLibrary.h"
-#include "core/StringBridgeSolver.h"
-#include "core/StringSetConstants.hpp"
-#include "core/TarabTuning.h"
-#include "core/Tuning.h"
-#include "core/topologies/StringTopology.h"
 #include "grm.hpp"
+#include "core/SitarWireSolver.h"
+#include "core/StringBridgeSolver.h"
+#include "core/TarabTuning.h"
 
 namespace instrument
 {
 	namespace
 	{
-		TarabWire solveWire(int note)
+		// One stroke has one squared input budget, independent of the number of wires.
+		double strokeShare(int wires)
 		{
-			const auto &steel = MaterialLibrary::get(MATERIAL_STEEL);
-			const double diameter = tarab::GAUGE_MM * courses::MM;
-			const double area = PI * diameter * diameter / 4.0;
-			const double f = Tuning::noteFrequency(note);
-			const double reference = Tuning::noteFrequency(courses::SITAR_KEYS[courses::SITAR_COUNT - 1]);
-			const double length = courses::SITAR_LENGTH;
+			if (wires <= 1)
+				return 1.0;
 			grm::Network network;
-			network.add_node("mu", area * steel.density);
-			network.add_node("T", DEFAULT_BODY_TENSION);
-			network.add_node("L", length);
-			network.add_node("B", 1.0);
-			network.add_node("port", 1.0);
-			network.add_node("mass", area * steel.density * length);
-			network.add_log("moving mass", {{"mass", 1.0}, {"mu", -1.0}, {"L", -1.0}}, 0.0, GRM_EXACT_SIGMA_DEX);
-			network.add_log("steel gauge", {{"mu", 1.0}}, std::log10(area * steel.density), GRM_EXACT_SIGMA_DEX);
-			// A design constraint, not a measurement of peg positions.
-			// Use the stress of the open steel melody string when possible.
-			if (f > reference)
-				network.add_log("equal stress", {{"T", 1.0}, {"mu", -1.0}},
-					2.0 * std::log10(2.0 * length * reference), GRM_EXACT_SIGMA_DEX);
-			else
-				network.add_log("full scale", {{"L", 1.0}}, std::log10(length), GRM_EXACT_SIGMA_DEX);
-			network.add_log("tuning", {{"T", 1.0}, {"mu", -1.0}, {"L", -2.0}},
-				2.0 * std::log10(2.0 * f), GRM_EXACT_SIGMA_DEX);
-			network.add_log("stiffness", {{"B", 1.0}, {"T", 1.0}, {"L", 2.0}},
-				std::log10(StringTopology::bendingForce(steel.young, diameter, 1.0)), GRM_EXACT_SIGMA_DEX);
-			network.add_log("end reaction", {{"port", 2.0}, {"L", 1.0}, {"T", -1.0}},
-				std::log10(2.0), GRM_EXACT_SIGMA_DEX);
-			const auto result = network.solve();
-			if (!result.converged || !(result.cost <= 1.0))
-				throw std::domain_error("Unresolved sympathetic wire");
-			return {f, result["L"], result["T"], result["B"], result["port"], result["mass"]};
+			network.add_node("share", 1.0);
+			network.add_log("stroke budget", {{"share", 2.0}}, -std::log10(wires), GRM_EXACT_SIGMA_DEX);
+			const auto solved = network.solve();
+			if (!solved.converged || !(solved.cost <= 1.0))
+				throw std::domain_error("Unresolved Tarab stroke budget");
+			return solved["share"];
 		}
 	}
 
-	const TarabWire &TarabSolver::wire(int midiNote)
+	const SteelWire &TarabSolver::wire(int midiNote)
 	{
 		static const auto table = []
 		{
-			std::array<TarabWire, MIDI_KEY_COUNT> wires{};
+			std::array<SteelWire, MIDI_KEY_COUNT> wires{};
 			for (int i = 0; i < MIDI_KEY_COUNT; ++i)
-				wires[i] = solveWire(i);
+				wires[i] = SitarWireSolver::solve(i, tarab::GAUGE_MM, i);
 			return wires;
 		}();
 		return table.at(static_cast<size_t>(midiNote));
@@ -81,6 +59,21 @@ namespace instrument
 				plan.wires[i] = &wire(note);
 				++plan.count;
 			}
+		}
+		plan.play = params.keyboardEnabled && settings.get(prefix + tarab::PLAY_ID, 0.f) >= 0.5f;
+		if (params.keyboardEnabled && settings.get(prefix + tarab::SWEEP_ID, 0.f) >= 0.5f)
+		{
+			const bool automatic = settings.get(prefix + tarab::AUTO_ID, 1.f) >= 0.5f;
+			const auto gap = std::clamp(settings.get(prefix + tarab::GAP_ID, tarab::DEFAULT_GAP_MS),
+				tarab::MIN_GAP_MS, tarab::MAX_GAP_MS);
+			plan.sweepShare = strokeShare(plan.count);
+			plan.rates = PluckSolver::sweep((automatic ? tarab::MIN_GAP_MS : gap) / 1000.0,
+				(automatic ? tarab::MAX_GAP_MS : gap) / 1000.0);
+		}
+		if (plan.play || plan.rates.slow > 0.0)
+		{
+			plan.nail = PluckSolver::solve(pluck::Nail, pluck::DEFAULT_SPAN, 0);
+			plan.position = params.pos;
 		}
 		plan.loss = params.loss;
 		plan.tilt = params.tilt;

@@ -7,11 +7,14 @@
 #include "core/StringBridgeConstants.hpp"
 #include "core/PluckConstants.hpp"
 #include "core/TarabTuning.h"
+#include "core/SitarKeys.hpp"
 #include "core/VocalConstants.hpp"
 #include <cmath>
 #include <string>
 #include <utility>
 #include "core/CoreConstants.hpp"
+#include "core/MeendConstants.hpp"
+#include "core/ChikariConstants.hpp"
 #include "core/MaterialLibrary.h"
 #include "core/SurfaceMaterialLibrary.h"
 #include "models/ExciterType.hpp"
@@ -129,7 +132,7 @@ namespace instrument
 			p.push_back(ParamDef::Choice(prefix + "exciter", "Exciter", EXCITER_NAMES, ExciterStrike));
 			p.push_back(ParamDef::LogFloat(prefix + "force", "Force", toFloat(PARAM_FORCE_MIN), toFloat(PARAM_FORCE_MAX), DEFAULT_STRIKE_FORCE, ""));
 			p.push_back(ParamDef::Float(prefix + "hardness", "Hardness", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), DEFAULT_HARDNESS, ""));
-			p.push_back(ParamDef::Float(prefix + "release", "Damper", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), 0.25f, ""));
+			p.push_back(ParamDef::Float(prefix + "release", "Damper", toFloat(PARAM_UNIT_MIN), toFloat(PARAM_UNIT_MAX), DEFAULT_DAMPER, ""));
 
 			// Mix
 			p.push_back(ParamDef::Float(prefix + "out_mix", "Out Send", 0.0f, 1.0f, d.outMix, ""));
@@ -293,6 +296,42 @@ namespace instrument
 				p.push_back(ParamDef::Menu(prefix + pluck::SPAN, "Pluck Span", spans, pluck::DEFAULT_SPAN));
 				p.push_back(ParamDef::Menu(prefix + pluck::WIDTH, "Pluck Width", widths));
 			}
+			std::vector<std::string> threads;
+			for (int mm : bridge::THREAD_MM)
+				threads.push_back(mm ? "Jawari - Jiva " + std::to_string(mm) + " mm" : "Jiva - Auto (Tanpura 5 mm)");
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + bridge::THREAD_ID, "Jiva", threads));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + "voicing", "Voicing",
+					{"Polyphonic", "Mono", "Mono - Legato", "One voice per string", "One voice per string - Legato"}));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = modulePrefix(i);
+				p.push_back(ParamDef::Bool(prefix + meend::AUTO_ID, "Auto Meend", true));
+				p.push_back(ParamDef::LogFloat(prefix + meend::TIME_ID, "Meend Time", meend::MIN_MS,
+					meend::MAX_MS, meend::DEFAULT_MS, "ms"));
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = modulePrefix(i);
+				p.push_back(ParamDef::Bool(prefix + chikari::ENABLE_ID, "Chikari", false));
+				p.push_back(ParamDef::Bool(prefix + chikari::PA_ID, "Chikari Pa", true));
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Bool(modulePrefix(i) + tarab::PLAY_ID, "Play Tarab", false));
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = modulePrefix(i);
+				p.push_back(ParamDef::Bool(prefix + tarab::SWEEP_ID, "Tarab Sweep", false));
+				p.push_back(ParamDef::Bool(prefix + tarab::AUTO_ID, "Tarab Auto", true));
+				p.push_back(ParamDef::Float(prefix + tarab::GAP_ID, "Tarab Gap", tarab::MIN_GAP_MS,
+					tarab::MAX_GAP_MS, tarab::DEFAULT_GAP_MS, "ms"));
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int j = 0; j < sitar::COUNT; ++j)
+					p.push_back(ParamDef::Menu(modulePrefix(i) + sitar::id(j), "Key " + sitar::label(j), pitches, sitar::defaultKey(j)));
 			return p;
 		}();
 

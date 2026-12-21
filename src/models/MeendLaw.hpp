@@ -11,6 +11,6 @@ namespace instrument
 		double speaking = 0.0; // parda to bridge
 		double behind = 0.0;   // nut to parda
 		double stiffness = 0.0; // EA / T0 of the wire
-		double reach = 0.0;	// largest pull: the parda's end or the finger's force, whichever comes first
+		double reach = 0.0; // first limit reached among fret travel, lateral force and the MIDI fifth
 	};
 }

@@ -391,7 +391,8 @@ private:
 	{
 		if (!watcher.isModule())
 			return;
-		bodyOptions.setVisible(watcher.hasStringOptions());
+		bodyOptions.setButtonText(watcher.hasStringOptions() ? "Body" : "Play");
+		bodyOptions.setVisible(watcher.hasStringOptions() || watcher.hasPlayOptions());
 		const bool pick = watcher.exciter() == instrument::ExciterPluck;
 		sourceOptions.setButtonText(pick ? "Pluck" : "Voice");
 		sourceOptions.setVisible((pick || watcher.exciter() == instrument::ExciterVoice) && !watcher.bodyOff());

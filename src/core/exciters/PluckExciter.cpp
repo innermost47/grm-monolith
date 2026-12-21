@@ -16,9 +16,14 @@ namespace instrument
 	}
 
 	// The released static deflection F / (M w^2) gives a velocity F / (M w): F = J w matches a strike of impulse J.
-	void PluckExciter::noteOn(const ExcitationContext &c)
+	void PluckExciter::retune(const ExcitationContext &c)
 	{
 		peakForce = c.force * c.velocity * STRIKE_IMPULSE_SECONDS * 2.0 * PI * c.frequency;
+	}
+
+	void PluckExciter::noteOn(const ExcitationContext &c)
+	{
+		retune(c);
 		pushSamples = std::max(1, static_cast<int>(between(PLUCK_PUSH_SOFT_SECONDS, PLUCK_PUSH_HARD_SECONDS, c.hardness) * c.sampleRate));
 		releaseLength = c.pick.release * c.sampleRate;
 		releaseSamples = releaseLength > 0.0 ? static_cast<int>(std::ceil(releaseLength))

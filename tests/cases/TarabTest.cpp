@@ -181,6 +181,127 @@ namespace grmtest
 			return peak > 0.0 && returned > 0.0;
 		}
 
+		bool sweeps()
+		{
+			auto settings = setup();
+			auto model = std::make_unique<Model>();
+			const auto &plan = model->noteMaps[0].tarab;
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || plan.handles(39) || plan.handles(35))
+				return false;
+			settings.values.at("m1_tarab_sweep") = 1;
+			settings.values.at("m1_tarab_wire_2") = tarab::MUTED;
+			settings.values.at("m1_tarab_wire_13") = tarab::FIRST_PIN + 60;
+			settings.values.at("m1_tarab_gap_ms") = 23.5f;
+			for (bool automatic : {true, false})
+			{
+				settings.values.at("m1_tarab_auto") = automatic;
+				if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !plan.handles(35) ||
+					!plan.handles(39) || plan.handles(tarab::FIRST_KEY))
+					return false;
+				if (!(std::abs(plan.count * plan.sweepShare * plan.sweepShare - 1.0) < GOLDEN_TOLERANCE))
+					return false;
+				auto manual = plan;
+				manual.play = true;
+				TarabStrings stroke, reference;
+				for (double rate : {44100.0, 48000.0})
+				for (int direction : {1, -1})
+				for (double strength : {0.25, 1.0})
+				{
+					const double speed = automatic ? 25.0 + strength * 175.0 : 1000.0 / 23.5;
+					if (!(std::abs(plan.rates.speed(strength) / speed - 1.0) < GOLDEN_TOLERANCE))
+						return false;
+					stroke.configure(plan, rate);
+					reference.configure(manual, rate);
+					stroke.reset();
+					reference.reset();
+					AllocationTracker::begin();
+					stroke.pluck(direction > 0 ? 39 : 35, strength);
+					bool equal = true;
+					int row = 0;
+					for (int n = 0; n < std::lround(12 * rate / speed) + RENDER_BLOCK_SIZE; ++n)
+					{
+						if (row < tarab::CAPACITY && n == std::lround(row * rate / speed))
+						{
+							reference.pluck(tarab::FIRST_KEY + (direction > 0 ? row : 12 - row), strength * plan.sweepShare);
+							++row;
+						}
+						double f = 0, w = 0, expected = 0;
+						stroke.advance(f, w);
+						reference.advance(expected, w);
+						equal &= stroke.sample() == reference.sample() && f == expected;
+					}
+					if (AllocationTracker::end() != 0 || !equal || !(stroke.energy() > 0))
+					{
+						std::printf("  sweep %.0f Hz, direction %d, speed %.16g, gap %.16g, energy %.8g\n",
+							rate, direction, plan.rates.speed(strength), rate / plan.rates.speed(strength), stroke.energy());
+						return false;
+					}
+					stroke.pluck(39, strength);
+					stroke.reset();
+					double f = 0, w = 0;
+					stroke.advance(f, w);
+					if (stroke.energy() != 0)
+						return false;
+				}
+			}
+			return true;
+		}
+
+		bool directPlucks()
+		{
+			auto settings = setup();
+			auto model = std::make_unique<Model>();
+			const auto &plan = model->noteMaps[0].tarab;
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || plan.handles(tarab::FIRST_KEY))
+				return false;
+			settings.values.at("m1_tarab_play") = 1;
+			settings.values.at("m1_tarab_wire_2") = tarab::MUTED;
+			settings.values.at("m1_tarab_wire_13") = tarab::FIRST_PIN + 72;
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !plan.play ||
+				plan.handles(tarab::FIRST_KEY - 1) || plan.handles(tarab::FIRST_KEY + tarab::CAPACITY) ||
+				!(std::abs(plan.nail.release * std::sqrt(plan.nail.stiffness / plan.nail.mass) - PI / 2) < GOLDEN_TOLERANCE))
+				return false;
+			TarabStrings wires;
+			wires.configure(plan, DEFAULT_SAMPLE_RATE);
+			auto engine = std::make_unique<Engine>();
+			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+			engine->updateModel(*model);
+			juce::AudioBuffer<float> block(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
+			AllocationTracker::begin();
+			bool ok = true;
+			for (int i = 0; i < tarab::CAPACITY; ++i)
+			{
+				const int key = tarab::FIRST_KEY + i;
+				const bool audible = plan.wires[i] != nullptr;
+				const auto energy = [&](double velocity)
+				{
+					wires.reset();
+					wires.pluck(key, velocity);
+					for (int n = 0; n < piano::PAD_SAMPLES; ++n)
+					{
+						double force = 0, weight = 0;
+						wires.advance(force, weight);
+					}
+					return wires.energy();
+				};
+				const double soft = energy(0.5), loud = energy(1.0);
+				ok &= audible ? soft > 0 && std::abs(loud / soft - 4.0) < GOLDEN_TOLERANCE : loud == 0;
+				engine->reset();
+				engine->noteOn(key, 0.8f);
+				engine->noteOff(key);
+				double sum = 0;
+				for (int n = 0; n < piano::PAD_SAMPLES; n += RENDER_BLOCK_SIZE)
+				{
+					engine->render(block);
+					sum += block.getMagnitude(0, RENDER_BLOCK_SIZE);
+				}
+				ok &= std::isfinite(sum) && (sum > 0) == audible;
+			}
+			const auto allocations = AllocationTracker::end();
+			settings.values.at("m1_keyboard") = 0;
+			return ok && allocations == 0 && NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && !plan.play;
+		}
+
 		bool play()
 		{
 			auto model = std::make_unique<Model>();
@@ -236,6 +357,8 @@ namespace grmtest
 			check("GRM wire geometry over the MIDI range", geometry()) &&
 			check("Jawari, piano, empty list, keytrack and bypass", projection()) &&
 			check("Energy budget and passive return at three rates", exchange()) &&
+			check("Auto and manual sweeps match timed nail strikes in both directions", sweeps()) &&
+			check("Direct nail release, all slots, mutes, velocity, KB and allocation-free routing", directPlucks()) &&
 			check("Measured effect with the same plate and allocation-free render", play());
 	}
 }

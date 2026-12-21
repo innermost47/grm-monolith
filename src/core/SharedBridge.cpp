@@ -38,7 +38,7 @@ namespace instrument
 
 	void SharedBridge::connect(ResonatorBank &bank)
 	{
-		if (bank.bridgeWeight() > 0.0 && count < VOICE_POOL_SIZE + 1)
+		if (bank.bridgeWeight() > 0.0 && count < static_cast<int>(std::size(ports)))
 			ports[count++] = &bank;
 	}
 

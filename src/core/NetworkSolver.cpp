@@ -18,10 +18,14 @@
 #include "core/StringSetSolver.h"
 #include "core/StringBridgeSolver.h"
 #include "core/TarabSolver.h"
+#include "core/SitarKeys.hpp"
+#include "core/StringSetConstants.hpp"
+#include "core/ChikariSolver.h"
 #include "core/VocalSolver.h"
 #include "core/PluckSolver.h"
 #include "core/PluckConstants.hpp"
 #include "core/MeendSolver.h"
+#include "core/MeendConstants.hpp"
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
@@ -90,8 +94,10 @@ namespace instrument
 			m.tension = s[p + "tension"];
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
+			m.voicing = static_cast<Voicing>(readChoice(s, p + "voicing"));
 			m.stringBridge = static_cast<StringBridge>(readChoice(s, p + "string_bridge"));
 			m.jawariCurve = s.get(p + bridge::CURVE_ID, 1.0f);
+			m.jawariThread = static_cast<int>(std::lround(s.get(p + bridge::THREAD_ID, 0.0f)));
 			m.boardSolo = s[p + "board_solo"] >= 0.5f;
 			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
@@ -263,11 +269,36 @@ namespace instrument
 			}
 			StringBridgeSolver::apply(m, outModel.noteMaps[i]);
 			MeendSolver::apply(m, outModel.noteMaps[i]);
-			TarabSolver::apply(settings, ParameterRegistry::modulePrefix(i), m, outModel.noteMaps[i]);
+			auto &map = outModel.noteMaps[i];
+			const auto prefix = ParameterRegistry::modulePrefix(i);
+			if (map.active && map.stringSet == Sitar && legato(m.voicing))
+			{
+				const bool automatic = settings.get(prefix + meend::AUTO_ID, 1.f) >= 0.5f;
+				map.timing = MeendSolver::timing(automatic ? 0.0 : settings.get(prefix + meend::TIME_ID, meend::DEFAULT_MS));
+				map.finger = PluckSolver::solve(pluck::Pad, pluck::DEFAULT_SPAN, 0);
+			}
+			ChikariSolver::apply(map, readChoice(settings, prefix + tarab::RAGA_ID), readChoice(settings, prefix + tarab::TONIC_ID),
+				m.keyboardEnabled && settings[prefix + chikari::ENABLE_ID] >= 0.5f, settings[prefix + chikari::PA_ID] >= 0.5f);
+			TarabSolver::apply(settings, prefix, m, map);
+			// Reserve the bass below the open melody wire only on the sitar module.
+			const bool reserveBass = map.stringSet == Sitar && map.active &&
+				(map.chikari.enabled || map.tarab.play || map.tarab.rates.slow > 0.0);
+			map.melodyFloor = reserveBass ? courses::SITAR_KEYS[courses::SITAR_COUNT - 1] : MIDI_NOTE_MIN;
+			map.gestures.fill(0);
+			for (int j = 0; j < sitar::COUNT; ++j)
+			{
+				const int action = sitar::defaultKey(j);
+				if (!map.chikari.handles(action) && !map.tarab.handles(action))
+					continue;
+				const int key = static_cast<int>(std::lround(settings.get(prefix + sitar::id(j), static_cast<float>(action))));
+				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && !map.openKey(key))
+					map.gestures[key] = static_cast<unsigned char>(action);
+			}
 			if (m.geom != GEOM_OFF)
 			{
 				hasKeyboard |= m.keyboardEnabled;
-				stringsOnly &= m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active;
+				stringsOnly &= m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active
+					&& m.voicing == Voicing::Poly;
 			}
 		}
 		outModel.persistentStrings = hasKeyboard && stringsOnly;
@@ -330,10 +361,26 @@ namespace instrument
 
 		for (const auto &map : model.noteMaps)
 		{
+			if (map.jawari)
+			{
+				const auto &profile = *map.jawari;
+				if (!finite({profile.tangent, profile.threadPosition, profile.threadLift, profile.spring, profile.damping}))
+					return false;
+				for (int i = 0; i < bridge::CONTACTS; ++i)
+					if (!finite({profile.distance[i], profile.gap[i]}))
+						return false;
+			}
 			if (!finite({map.tarab.level, map.tarab.loss, map.tarab.tilt, map.tarab.pickup}))
 				return false;
+			const auto validWire = [&finite](const auto &wire)
+			{
+				return !wire || finite({wire->hz, wire->length, wire->tension, wire->port, wire->mass, wire->dispersion});
+			};
 			for (const auto *wire : map.tarab.wires)
-				if (wire && !finite({wire->hz, wire->length, wire->tension, wire->port, wire->mass, wire->dispersion}))
+				if (!validWire(wire))
+					return false;
+			for (const auto &wire : map.chikari.wires)
+				if (!validWire(wire))
 					return false;
 			for (const auto &n : map.notes)
 			{

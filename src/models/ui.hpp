@@ -35,6 +35,8 @@ namespace ui {
 		caretLeft,
 		caretRight,
 		floppyDisk,
+		enterFullscreen,
+		leaveFullscreen,
 		stepsClone,
 		stepsVary,
 		stepsDice,
@@ -44,6 +46,7 @@ namespace ui {
 	};
 
 	inline constexpr std::size_t ICON_COUNT = static_cast<std::size_t>(IconId::count);
+	inline constexpr int HEADER_BUTTON_SIZE = 26;
 
 	// Between the two parts of a label ("Body · Membrane"), UTF-8.
 	inline constexpr const char *LABEL_SEPARATOR = " \xc2\xb7 ";
@@ -145,7 +148,10 @@ namespace ui {
 		int modalRow = 28;
 		int modalButtonWidth = 110;
 		int modalMinHeight = 240;
-		int modalMaxHeight = 440;
+		int modalMaxHeight = 468;
+		int meendValueWidth = 80;
+		int sitarTabs = 36;
+		int sitarDiagram = 156;
 		int tarabWidth = 862;
 		int tarabHeight = 700;
 		int tarabChoiceWidth = 174;
@@ -215,6 +221,8 @@ namespace ui {
 		{IconId::caretLeft, "caret-left.svg"},
 		{IconId::caretRight, "caret-right.svg"},
 		{IconId::floppyDisk, "floppy-disk.svg"},
+		{IconId::enterFullscreen, "enter-fullscreen.svg"},
+		{IconId::leaveFullscreen, "leave-fullscreen.svg"},
 		{IconId::stepsClone, "steps-clone.svg"},
 		{IconId::stepsVary, "steps-vary.svg"},
 		{IconId::stepsDice, "steps-dice.svg"},

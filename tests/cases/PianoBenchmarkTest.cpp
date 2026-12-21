@@ -644,20 +644,48 @@ namespace grmtest
 				using namespace instrument;
 				const bool solo = stringProfile == "tarab-solo";
 				const bool close = stringProfile == "tarab-close";
-				const bool sympathetic = stringProfile == "tarab" || solo || close;
+				const bool manual = stringProfile == "sitar-manual";
+				const bool direct = stringProfile == "sitar-tarab-play";
+				const bool manualSweep = stringProfile == "sitar-sweep-manual";
+				const bool sweep = manualSweep || stringProfile == "sitar-sweep";
+				settings.values.at("m1_tarab_sweep") = sweep;
+				settings.values.at("m1_tarab_auto") = !manualSweep;
+				const bool drones = stringProfile == "sitar-chikari" || direct || sweep;
+				settings.values.at("m1_tarab_play") = direct;
+				const bool legato = stringProfile == "sitar-legato" || manual || drones;
+				settings.values.at("m1_chikari_enabled") = drones;
+				const bool sympathetic = stringProfile == "tarab" || solo || close || legato;
+				if (legato)
+				{
+					settings.values.at("m1_voicing") = static_cast<float>(Voicing::WireLegato);
+					settings.values.at("m1_meend_auto") = manual ? 0.0f : 1.0f;
+					if (manual)
+						settings.values.at("m1_meend_ms") = 320.0f;
+					settings.values.at("m1_release") = 0.0f;
+				}
 				const bool support = stringProfile == "sitar-plate";
-				int pick = pluck::Classic;
+				int pick = legato ? pluck::Mizrab : pluck::Classic;
 				for (int i = pluck::Pad; i < pluck::Count; ++i)
 					if (stringProfile == std::string("sitar-") + pluck::KEYS[i])
 						pick = i;
 				settings.values.at("m1_pluck_tool") = static_cast<float>(pick);
 				const bool flatter = stringProfile == "sitar-flat", steeper = stringProfile == "sitar-steep";
+				int thread = 0;
+				for (int i = 1; i < static_cast<int>(std::size(bridge::THREAD_MM)); ++i)
+					if (stringProfile == "jiva-" + std::to_string(bridge::THREAD_MM[i]))
+						thread = i;
+				settings.values.at("m1_jawari_thread") = static_cast<float>(thread);
 				if (flatter || steeper)
 					settings.values.at("m1_jawari_curve") = flatter ? bridge::MIN_CURVE : bridge::MAX_CURVE;
-				const auto set = stringProfile == "guitar" ? ClassicalGuitar : stringProfile == "harp" ? WireHarp :
-					stringProfile == "violin" ? Violin : (sympathetic || support || pick || flatter || steeper || stringProfile == "sitar") ? Sitar : GenericStrings;
+				const auto set = stringProfile == "tanpura" ? Tanpura : stringProfile == "guitar" ? ClassicalGuitar : stringProfile == "harp" ? WireHarp :
+					stringProfile == "violin" ? Violin : (sympathetic || support || pick || flatter || steeper || thread || stringProfile == "sitar") ? Sitar : GenericStrings;
 				if (lidClosed || boardSolo || set == GenericStrings)
 					return false;
+				if (set == Tanpura)
+				{
+					settings.values.at("m1_pluck_tool") = pluck::Pad;
+					settings.values.at("m1_pos") = 0.30f; // Woodhouse, Euphonics 12.3, Sound 2
+				}
 				settings.values.at("m1_shape") = 0.0f;
 				settings.values.at("m1_string_set") = set;
 				settings.values.at("m1_tarab_enabled") = sympathetic;

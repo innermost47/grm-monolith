@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/MeendLaw.hpp"
+#include "models/MeendTiming.hpp"
 
 namespace instrument
 {
@@ -11,12 +12,16 @@ namespace instrument
 	class Meend
 	{
 	public:
+		static double duration(const MeendTiming &timing, double travel, double spacing);
+		static double progress(const MeendTiming &timing, double phase);
 		// Tension over the unpulled tension.
 		static double tensionRatio(const MeendLaw &law, double pull);
 		// Speaking length (parda to bridge, now slanted) over the unpulled one.
 		static double lengthRatio(const MeendLaw &law, double pull);
 		// Played frequency over the unpulled one.
 		static double pitchRatio(const MeendLaw &law, double pull);
+		// Inverse of the solved parda law. Negative means unreachable on this fret.
+		static double fractionForRatio(const MeendLaw &law, double ratio);
 		// Lateral force the finger holds, over the unpulled tension: the two slanted segments pull it back.
 		static double fingerForce(const MeendLaw &law, double pull);
 	};

@@ -22,7 +22,7 @@ namespace instrument
 		// noteF0: frequency of the played note (Hz). The body sounds it when keytracked, its own pitch otherwise.
 		// A keytracked body takes the shape the note map gives for its note (none: the knobs as they are).
 		void setup(const BodyModuleParams &params, double noteF0, double sampleRate, bool keepState = false,
-				   const NoteMap *noteMap = nullptr);
+				   const NoteMap *noteMap = nullptr, bool solvedOpenWire = false);
 		// exciterForce acts at the excitation point, couplingForce at the coupling (listening) point, and
 		// contactForces (one per contact point, or none) at the contact points. All also drive the modes above
 		// the bank (modal truncation residual).
@@ -42,6 +42,7 @@ namespace instrument
 		int pianoKey() const { return keyIndex; }
 		// The sitar pull the bank was last set up with (BodyModuleParams::meend).
 		double meend() const { return builtMeend; }
+		double playedFrequency() const { return builtFrequency; }
 		bool undamped() const;
 		void acceptMotion(int order, double x, double v, double dt);
 		double bridgeForce() const;
@@ -81,6 +82,7 @@ namespace instrument
 
 	private:
 		double builtMeend = 0.0;
+		double builtFrequency = 0.0;
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
 		// The topology's modes sorted by frequency (stable, so every listening position keeps the same order),
 		// split into doublets when detuned.

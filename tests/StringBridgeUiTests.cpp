@@ -7,7 +7,7 @@
 #include "support/EditorHarness.hpp"
 #include "widgets/StringCourseMenu.h"
 #include "widgets/ParamPanel.hpp"
-#include "widgets/TarabEditor.h"
+#include "widgets/SitarEditor.h"
 #include <cstdio>
 #include <memory>
 
@@ -59,7 +59,8 @@ namespace
 		for (int i = legacy->getNumChildElements(); --i >= 0;)
 		{
 			auto *param = legacy->getChildElement(i);
-			if (param->getStringAttribute(APVTS_PARAM_ID).contains("_tarab_"))
+			if (param->getStringAttribute(APVTS_PARAM_ID).contains("_tarab_") ||
+				param->getStringAttribute(APVTS_PARAM_ID).contains("_sitar_key_"))
 				legacy->removeChildElement(param, true);
 		}
 		PresetLibrary library(folder, PresetLibrary::Removal::Permanently);
@@ -77,8 +78,47 @@ namespace
 			mute->getDescription().contains("Komal Ni") && last->getDescription() == "Silent";
 		set(state, "m1_tarab_tonic", tarab::DEFAULT_SA);
 		set(state, "m1_tarab_raga", 0.0f);
+		auto *play = findVisible<juce::ToggleButton>(*panel, [](const auto &toggle)
+			{ return toggle.getButtonText() == "Play tarab"; });
+		if (!play || play->getToggleState() || !play->isEnabled())
+			return false;
+		play->setToggleState(true, juce::sendNotificationSync);
+		ok &= state.getRawParameterValue("m1_tarab_play")->load() == 1
+			&& state.getRawParameterValue("m2_tarab_play")->load() == 0;
+		auto *gap = named<juce::Slider>(*panel, "Tarab gap");
+		if (!gap || gap->isEnabled() || state.getRawParameterValue("m1_tarab_sweep")->load() != 0)
+			return false;
+		set(state, "m1_tarab_sweep", 1.0f);
+		ok &= !gap->isEnabled();
+		set(state, "m1_tarab_auto", 0.0f);
+		gap->setValue(32.0, juce::sendNotificationSync);
+		ok &= gap->isEnabled() && state.getRawParameterValue("m1_tarab_gap_ms")->load() == 32
+			&& state.getRawParameterValue("m2_tarab_sweep")->load() == 0;
 		if (snapshot)
 			ok &= preview(editor, "tarab-preview.png");
+		auto *playTab = button(*panel->getParentComponent(), "Play");
+		if (!playTab || !playTab->onClick)
+			return false;
+		playTab->onClick();
+		auto *forward = named<juce::ComboBox>(editor, "Key Tarab forward");
+		auto *first = named<juce::ComboBox>(editor, "Key Tarab row 1");
+		auto *resetKeys = button(editor, "Reset MIDI keys");
+		if (!forward || !first || !resetKeys || !resetKeys->onClick)
+			return false;
+		ok &= first->getHeight() >= ui::Dimensions{}.buttonHeight && first->getSelectedId() == 1 + tarab::FIRST_KEY;
+		forward->setSelectedId(1 + tarab::FIRST_KEY, juce::sendNotificationSync);
+		ok &= first->getSelectedId() == 1 + tarab::FORWARD_KEY;
+		first->setSelectedId(1 + 96, juce::sendNotificationSync);
+		ok &= state.getRawParameterValue("m1_sitar_key_8")->load() == 96
+			&& state.getRawParameterValue("m2_sitar_key_8")->load() == tarab::FIRST_KEY;
+		ok &= presets.saveUser("Keys");
+		resetKeys->onClick();
+		ok &= first->getSelectedId() == 1 + tarab::FIRST_KEY && forward->getSelectedId() == 1 + tarab::FORWARD_KEY;
+		ok &= presets.loadUser("Keys") && first->getSelectedId() == 97;
+		library.remove("Keys");
+		resetKeys->onClick();
+		if (snapshot)
+			ok &= preview(editor, "sitar-play.png");
 		if (auto *close = button(editor, "Done"))
 			close->onClick();
 		else
@@ -123,6 +163,16 @@ int main(int argc, char **argv)
 		auto *layout = named<juce::ComboBox>(*modal, "String Set");
 		auto *course = named<StringCourseMenu>(*modal, "String number");
 		auto *bridgeMenu = named<juce::ComboBox>(*modal, "String Bridge");
+		auto *thread = named<juce::ComboBox>(*modal, "Jiva");
+		auto *voicing = named<juce::ComboBox>(*modal, "Voicing");
+		auto *automatic = named<juce::ToggleButton>(*modal, "Auto Meend");
+		auto *duration = named<juce::Slider>(*modal, "Meend Time");
+		if (!automatic || !duration || automatic->isEnabled() || duration->isEnabled())
+			return 1;
+		if (!voicing || !thread || voicing->getY() < thread->getBottom())
+			return 1;
+		if (thread->getNumItems() != static_cast<int>(std::size(bridge::THREAD_MM)))
+			return 1;
 		auto *done = button(*modal, "Done");
 		if (!layout || !course || !bridgeMenu || !done)
 		{
@@ -135,7 +185,7 @@ int main(int argc, char **argv)
 		ok &= layout->getSelectedId() == ClassicalGuitar + 1 && course->getNumItems() == courses::GUITAR_COUNT + 1;
 		ok &= bridgeMenu->getNumItems() == StringBridgeCount;
 		ok &= layout->getBottom() <= course->getY() && course->getBottom() <= bridgeMenu->getY()
-			&& bridgeMenu->getBottom() <= done->getY() && done->getBottom() <= editor.getHeight();
+			&& bridgeMenu->getBottom() <= thread->getY() && thread->getBottom() <= done->getY() && done->getBottom() <= editor.getHeight();
 		auto *message = findVisible<juce::Label>(*modal, [](const auto &label)
 			{ return label.getText().startsWith("Strings count"); });
 		if (!message)
@@ -147,7 +197,7 @@ int main(int argc, char **argv)
 			if (dynamic_cast<juce::ToggleButton *>(child))
 			{
 				++switches;
-				ok &= child->getY() >= bridgeMenu->getBottom() && child->getBottom() <= done->getY();
+				ok &= child->getY() >= voicing->getBottom() && child->getBottom() <= done->getY();
 			}
 		ok &= switches == (type == ExciterStrike ? 3 : 0);
 		layout->setSelectedId(WireHarp + 1, juce::sendNotificationSync);
@@ -162,11 +212,53 @@ int main(int argc, char **argv)
 		bridgeMenu->setSelectedId(GuitarWithJawari + 1, juce::sendNotificationSync);
 		ok &= state.getRawParameterValue("m1_string_bridge")->load() == GuitarWithJawari;
 		ok &= state.getRawParameterValue("m2_string_bridge")->load() == FollowStringSet;
-		if (argc == 2 && juce::String(argv[1]) == "--preview" && type == ExciterStrike)
-			ok &= preview(editor, "string-bridge-preview.png");
+		thread->setSelectedId(3, juce::sendNotificationSync);
+		ok &= state.getRawParameterValue("m1_jawari_thread")->load() == 2;
+		ok &= state.getRawParameterValue("m2_jawari_thread")->load() == 0;
+		if (type == ExciterPluck)
+		{
+			layout->setSelectedId(Tanpura + 1, juce::sendNotificationSync);
+			bridgeMenu->setSelectedId(FollowStringSet + 1, juce::sendNotificationSync);
+			course->setSelectedId(1, juce::sendNotificationSync);
+			thread->setSelectedId(1, juce::sendNotificationSync);
+			flushChanges();
+			ok &= state.getRawParameterValue("m1_string_set")->load() == Tanpura &&
+				course->getNumItems() == courses::TANPURA_COUNT + 1 && course->getSelectedId() == 1;
+			layout->setSelectedId(Sitar + 1, juce::sendNotificationSync);
+			voicing->setSelectedId(static_cast<int>(Voicing::WireLegato) + 1, juce::sendNotificationSync);
+			flushChanges();
+			ok &= state.getRawParameterValue("m1_voicing")->load() == static_cast<int>(Voicing::WireLegato)
+				&& state.getRawParameterValue("m2_voicing")->load() == 0;
+			ok &= automatic->isEnabled() && automatic->getToggleState() && !duration->isEnabled();
+			automatic->setToggleState(false, juce::sendNotificationSync);
+			duration->setValue(320.0, juce::sendNotificationSync);
+			flushChanges();
+			ok &= duration->isEnabled() && state.getRawParameterValue("m1_meend_auto")->load() == 0
+				&& std::abs(state.getRawParameterValue("m1_meend_ms")->load() - 320.0f) < 0.01f
+				&& state.getRawParameterValue("m2_meend_auto")->load() == 1;
+		}
+		if (argc == 2 && juce::String(argv[1]) == "--preview")
+			ok &= preview(editor, type == ExciterStrike ? "string-bridge-preview.png" : "voicing-preview.png");
 		done->onClick();
 		ok &= !modal->isVisible();
 	}
+	open->onClick();
+	auto *chikariAction = button(editor, "Chikari...");
+	if (!chikariAction || !chikariAction->isEnabled())
+		return 1;
+	chikariAction->onClick();
+	auto *enableChikari = findVisible<juce::ToggleButton>(editor, [](const auto &toggle)
+		{ return toggle.getButtonText().startsWith("Enable Chikari"); });
+	auto *closeChikari = button(editor, "Done");
+	if (!enableChikari || !closeChikari || enableChikari->getToggleState())
+		return 1;
+	enableChikari->setToggleState(true, juce::sendNotificationSync);
+	flushChanges();
+	ok &= state.getRawParameterValue("m1_chikari_enabled")->load() == 1
+		&& state.getRawParameterValue("m2_chikari_enabled")->load() == 0;
+	if (argc == 2 && juce::String(argv[1]) == "--preview")
+		ok &= preview(editor, "chikari-preview.png");
+	closeChikari->onClick();
 	open->onClick();
 	ok &= checkTarab(*processor, editor, folder, argc == 2 && juce::String(argv[1]) == "--preview");
 	set(state, "m1_exciter", ExciterPluck);
@@ -183,7 +275,6 @@ int main(int argc, char **argv)
 	flushChanges();
 	ok &= !curve->isEnabled();
 	set(state, "m1_keytrack", 0.0f);
-	// Flush the APVTS watcher on the message thread before checking visibility.
 	flushChanges();
 	ok &= !open->isVisible();
 	std::printf("[%s] String set, wire selection, bridge, piano switches and keytrack\n", ok ? "PASS" : "FAIL");

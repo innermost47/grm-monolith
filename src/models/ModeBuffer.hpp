@@ -12,6 +12,7 @@ namespace instrument
 	{
 		RawMode items[MAX_RAW_MODES];
 		int count = 0;
+		int stringLimit = MODES_PER_MODULE;
 		double upperHz = std::numeric_limits<double>::infinity();
 
 		void push(const RawMode &mode)

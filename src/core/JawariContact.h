@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/JawariProfile.hpp"
+#include "models/ModeBuffer.hpp"
 
 namespace instrument
 {
@@ -11,11 +12,14 @@ namespace instrument
 	class JawariContact
 	{
 	public:
-		using Row = double[MODES_PER_MODULE];
+		using Row = double[JIVA_MODE_CAPACITY];
+		static void tune(const JawariProfile &profile, ModeBuffer &modes, double length, double mass, bool doublets);
 
-		void reset() { points = 0; }
+		void reset() { points = 0; implicit = spring = 0.0; }
+		double storedEnergy(int modes, const double *current, const double *previous) const;
 		bool active() const { return points > 0; }
-		void configure(const JawariProfile &profile, int modes, double length, bool doublets, Row *normal);
+		void configure(const JawariProfile &profile, int modes, double length, bool doublets, Row *normal,
+			double stepOverMass, double dt);
 		// Returns the change in pickup displacement caused by contact.
 		double project(int modes, const Row *normal, const double *previous, double *next, const double *pickup) const;
 
@@ -25,5 +29,7 @@ namespace instrument
 		int points = 0;
 		double clearance[N]{};
 		double gram[N][N]{};
+		Row cotton{};
+		double spring = 0.0, implicit = 0.0, history = 0.0, overlap[N]{};
 	};
 }

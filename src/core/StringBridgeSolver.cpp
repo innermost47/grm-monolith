@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/StringBridgeSolver.h"
 #include <cmath>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include "core/StringSetConstants.hpp"
@@ -18,7 +19,8 @@ namespace instrument
 		if (selection == GuitarBridge || selection == GuitarWithJawari || (follow && map.stringSet == ClassicalGuitar))
 			map.soundboard = &guitar();
 		if (bridge::usesJawari(selection, map.stringSet))
-			map.jawari = jawari(params.jawariCurve);
+			map.jawari = jawari(params.jawariCurve, follow && map.stringSet == Tanpura && params.jawariThread == 0
+				? bridge::TANPURA_THREAD : params.jawariThread);
 	}
 
 	const Soundboard &StringBridgeSolver::guitar()
@@ -71,11 +73,13 @@ namespace instrument
 		return model;
 	}
 
-	JawariProfile StringBridgeSolver::jawari(double curve)
+	JawariProfile StringBridgeSolver::jawari(double curve, int thread)
 	{
 		using namespace bridge;
 		if (!(curve >= MIN_CURVE && curve <= MAX_CURVE))
 			throw std::domain_error("Invalid jawari curvature");
+		if (thread < 0 || thread >= static_cast<int>(std::size(THREAD_MM)))
+			throw std::domain_error("Invalid jiva position");
 		grm::Network network;
 		// Dimensionless tangent condition, gamma = 1 - sqrt(1 - B/L).
 		// Offset from this tangent leaves a gap proportional to distance squared.
@@ -86,22 +90,42 @@ namespace instrument
 		network.add_log("tangency", {{"free", 2.0}}, std::log10(1.0 - PARABOLA_BASE / length), GRM_EXACT_SIGMA_DEX);
 		network.add_sum("exposed lip", {{"lip", 1.0 / length}, {"free", -1.0}}, RIGHT_END / length - 1.0, GRM_EXACT_SIGMA_DEX);
 		network.add_log("apex", {{"curvature", 1.0}}, std::log10(4.0 * HEIGHT * curve / (PARABOLA_BASE * PARABOLA_BASE)), GRM_EXACT_SIGMA_DEX);
-		for (int i = 0; i < CONTACTS; ++i)
+		if (thread)
+		{
+			const double x = THREAD_MM[thread] * 0.001;
+			network.add_node("cotton", x);
+			network.add_node("span", BRIDGE_CENTRE - x);
+			network.add_node("lift", HEIGHT);
+			network.add_log("thread position", {{"cotton", 1.0}}, std::log10(x), GRM_EXACT_SIGMA_DEX);
+			network.add_sum("thread to tangent", {{"span", 1.0}, {"cotton", 1.0}}, BRIDGE_CENTRE, GRM_EXACT_SIGMA_DEX);
+			network.add_log("loaded height", {{"lift", 1.0}, {"curvature", -1.0}, {"span", -2.0}}, 0.0, GRM_EXACT_SIGMA_DEX);
+		}
+		// With the fixed end behind the tangent, the tangent itself becomes a moving contact.
+		const int first = thread ? 1 : 0;
+		const auto fraction = [first](int i) { return (i + 1.0 - first) / (CONTACTS - first); };
+		for (int i = first; i < CONTACTS; ++i)
 		{
 			const auto id = std::to_string(i);
-			const double fraction = (i + 1.0) / CONTACTS;
 			network.add_node("gap" + id, HEIGHT);
 			network.add_log("parabola" + id, {{"gap" + id, 1.0}, {"curvature", -1.0}, {"lip", -2.0}},
-				2.0 * std::log10(fraction), GRM_EXACT_SIGMA_DEX);
+				2.0 * std::log10(fraction(i)), GRM_EXACT_SIGMA_DEX);
 		}
 		const auto result = network.solve();
 		if (!result.converged || !(result.cost <= 1.0) || !(result["lip"] > 0.0))
 			throw std::domain_error("Unresolved jawari profile");
 		JawariProfile out;
 		out.tangent = RIGHT_END - result["lip"];
-		for (int i = 0; i < CONTACTS; ++i)
+		if (thread)
 		{
-			out.distance[i] = result["lip"] * (i + 1.0) / CONTACTS;
+			out.threadPosition = result["cotton"];
+			out.threadLift = result["lift"];
+			out.spring = THREAD_STIFFNESS;
+			out.damping = THREAD_DAMPING;
+			out.distance[0] = BRIDGE_CENTRE;
+		}
+		for (int i = first; i < CONTACTS; ++i)
+		{
+			out.distance[i] = (thread ? BRIDGE_CENTRE : 0.0) + result["lip"] * fraction(i);
 			out.gap[i] = result["gap" + std::to_string(i)];
 		}
 		return out;

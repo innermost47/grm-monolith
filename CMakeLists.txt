@@ -116,6 +116,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JawariContact.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SitarWireSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ChikariSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ChikariStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/VocalSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PluckSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Meend.cpp
@@ -218,6 +221,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/MixerKnob.cpp
     src/widgets/Modal.cpp
     src/widgets/TarabEditor.cpp
+    src/widgets/SitarEditor.cpp
     src/widgets/PresetBar.cpp
     src/widgets/VuMeter.cpp
     src/style/Assets.cpp

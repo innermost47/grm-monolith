@@ -45,7 +45,6 @@ private:
 	const bool showEdits;
 	bool shownDirty = false;
 	juce::VBlankAttachment vblankAttachment;
-	static constexpr int SAVE_BUTTON_SIZE = 26;
 	static constexpr int SELECTOR_WIDTH = 260;
 	static constexpr int GAP = 6;
 };

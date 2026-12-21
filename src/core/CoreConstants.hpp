@@ -17,6 +17,8 @@ namespace instrument
 	constexpr int EDIT_HISTORY_LIMIT = 128;
 	inline constexpr const char *MODULE_NAMES[NUM_MODULES] = {"Alpha", "Beta", "Gamma", "Delta"};
 	constexpr int MODES_PER_MODULE = 32;
+	// DAFx-16, fig. 9 uses 133 partials on C3. Allow a full octave below and doublets.
+	constexpr int JIVA_MODE_CAPACITY = 2 * 133;
 	// Storage bound for the full Parlour scale through 96 kHz (see PianoBenchmark).
 	constexpr int PIANO_MODE_CAPACITY = 384;
 	// Including simultaneous unison members. The 96 kHz scale peaks at key 11.
@@ -410,6 +412,7 @@ namespace instrument
 	constexpr double SYMPATHY_STIFFNESS_RATIO = 0.05;
 	// Damper on release at Damper = 1: about -60 dB in 0.14 s, a piano damper felt (Fletcher & Rossing §12.6).
 	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s
+	constexpr float DEFAULT_DAMPER = 0.25f;
 	constexpr double VOICE_STEAL_FADE_SECONDS = 0.003;
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
 	constexpr double SILENCE_HOLD_SECONDS = 0.12; // continuous silence, not a waveform's zero crossing

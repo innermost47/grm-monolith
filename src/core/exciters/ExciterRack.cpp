@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/ExciterRack.h"
+#include "core/CoreConstants.hpp"
 #include "models/ExciterType.hpp"
 
 namespace instrument
@@ -30,6 +31,7 @@ namespace instrument
 
 	void ExciterRack::noteOn(int exciterType, const ExcitationContext &context)
 	{
+		finger.stop();
 		Exciter *next = select(exciterType);
 		if (current != nullptr && current != next)
 			current->stop();
@@ -51,17 +53,26 @@ namespace instrument
 
 	void ExciterRack::stop()
 	{
+		finger.stop();
 		if (current != nullptr)
 			current->stop();
 	}
 
+	void ExciterRack::hammerOn(const ExcitationContext &context)
+	{
+		stop();
+		// Half an oscillation of the GRM fingertip spring, from contact to separation.
+		finger.trigger(context.force * context.velocity * STRIKE_IMPULSE_SECONDS,
+			2.0 * context.pick.release, 1.0 / context.sampleRate);
+	}
+
 	double ExciterRack::next(const DrivePoint &point)
 	{
-		return (current != nullptr) ? current->next(point) : 0.0;
+		return (current != nullptr) ? current->next(point) : finger.next();
 	}
 
 	bool ExciterRack::isActive() const
 	{
-		return current != nullptr && current->isActive();
+		return current != nullptr ? current->isActive() : finger.isActive();
 	}
 }

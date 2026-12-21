@@ -13,6 +13,20 @@
 
 namespace instrument
 {
+	SweepRates PluckSolver::sweep(double fastSeconds, double slowSeconds)
+	{
+		// Inverse contact intervals are sweep rates in string gaps per second.
+		grm::Network network;
+		network.add_node("fast", 1.0);
+		network.add_node("slow", 1.0);
+		network.add_log("fast crossing", {{"fast", -1.0}}, std::log10(fastSeconds), GRM_EXACT_SIGMA_DEX);
+		network.add_log("slow crossing", {{"slow", -1.0}}, std::log10(slowSeconds), GRM_EXACT_SIGMA_DEX);
+		const auto solved = network.solve();
+		if (!solved.converged || !(solved.cost <= 1.0))
+			throw std::domain_error("Unresolved sweep");
+		return {solved["fast"], solved["slow"]};
+	}
+
 	PluckPlan PluckSolver::solve(int tool, int span, int footprint)
 	{
 		using namespace pluck;

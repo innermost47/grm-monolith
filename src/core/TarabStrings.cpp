@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/TarabStrings.h"
 #include <cmath>
+#include <limits>
 #include "core/topologies/StringTopology.h"
 #include "core/ResonatorBank.h"
 
@@ -9,7 +10,10 @@ namespace instrument
 {
 	void TarabStrings::reset()
 	{
+		nextRow = -1;
 		output = 0.0;
+		for (auto &nail : nails)
+			nail.stop();
 		for (int i = 0; i < tarab::CAPACITY; ++i)
 			for (int k = 0; k < counts[i]; ++k)
 			{
@@ -19,16 +23,80 @@ namespace instrument
 		moving = false;
 	}
 
+	void TarabStrings::pluck(int key, double velocity)
+	{
+		if (!plan.handles(key) || velocity <= 0.0)
+			return;
+		if (plan.sweepKey(key))
+			startSweep(key == tarab::FORWARD_KEY ? 1 : -1, velocity);
+		else
+			touch(key - tarab::FIRST_KEY, velocity);
+	}
+
+	void TarabStrings::startSweep(int direction, double velocity)
+	{
+		step = direction;
+		sweepVelocity = velocity * plan.sweepShare;
+		gapSamples = rate / plan.rates.speed(velocity);
+		elapsed = 0;
+		nextRow = step > 0 ? 0 : tarab::CAPACITY - 1;
+		seekWire();
+		firstRow = nextRow;
+	}
+
+	void TarabStrings::advanceSweep()
+	{
+		// Round from the initial contact, preserving travel across muted rows.
+		// Log-domain roundoff must not move exact half-sample ties earlier.
+		const double offset = std::abs(nextRow - firstRow) * gapSamples;
+		if (elapsed++ < std::lround(offset + offset * 8 * std::numeric_limits<double>::epsilon()))
+			return;
+		touch(nextRow, sweepVelocity);
+		nextRow += step;
+		seekWire();
+	}
+
+	void TarabStrings::seekWire()
+	{
+		while (nextRow >= 0 && nextRow < tarab::CAPACITY && !plan.wires[nextRow])
+			nextRow += step;
+		if (nextRow >= tarab::CAPACITY)
+			nextRow = -1;
+	}
+
+	void TarabStrings::touch(int i, double velocity)
+	{
+		if (!plan.wires[i])
+			return;
+		ExcitationContext contact;
+		contact.sampleRate = rate;
+		contact.frequency = plan.wires[i]->hz;
+		contact.pick = plan.nail;
+		contact.velocity = velocity;
+		// Independent little-finger input. The nail law sets separation time.
+		contact.force = DEFAULT_STRIKE_FORCE;
+		contact.hardness = DEFAULT_HARDNESS;
+		nails[i].noteOn(contact);
+		moving = true;
+	}
+
 	void TarabStrings::configure(const TarabPlan &design, double sampleRate)
 	{
 		const bool sameRate = sampleRate == rate;
-		if (sameRate && design.wires == plan.wires && design.loss == plan.loss && design.tilt == plan.tilt && design.pickup == plan.pickup)
+		if (!sameRate || design.wires != plan.wires || design.rates.slow == 0.0)
+			nextRow = -1;
+		plan.rates = design.rates;
+		plan.sweepShare = design.sweepShare;
+		if (sameRate && design.play == plan.play && design.position == plan.position && design.nail.width == plan.nail.width &&
+			design.wires == plan.wires && design.loss == plan.loss && design.tilt == plan.tilt && design.pickup == plan.pickup)
 			return;
 		stiffness = 0.0;
 		for (int i = 0; i < tarab::CAPACITY; ++i)
 		{
 			const auto *wire = design.wires[i];
 			const bool retain = sameRate && wire == plan.wires[i];
+			if (!retain || design.nail.width == 0.0)
+				nails[i].stop();
 			counts[i] = 0;
 			if (!wire)
 				continue;
@@ -43,6 +111,9 @@ namespace instrument
 				const double angle = 2.0 * PI * hz / sampleRate;
 				const int index = i * MODES_PER_MODULE + counts[i]++;
 				auto &m = modes[index];
+				if (design.nail.width > 0.0)
+					drives[index] = StringTopology::contactShape(n, design.position, design.nail.width / wire->length)
+						/ (sampleRate * std::sqrt(wire->mass));
 				pickups[index] = gain * StringTopology::shape(n, design.pickup);
 				m.cosine = radius * std::cos(angle);
 				m.sine = radius * std::sin(angle);
@@ -63,14 +134,22 @@ namespace instrument
 	{
 		output = 0.0;
 		weight += stiffness;
+		if (nextRow >= 0)
+			advanceSweep();
 		if (moving)
 			for (int i = 0; i < tarab::CAPACITY; ++i)
+			{
+				const double push = nails[i].next({});
 				for (int k = 0; k < counts[i]; ++k)
 				{
 					const int index = i * MODES_PER_MODULE + k;
+					// The mass-normalised mode receives the nail impulse before bridge exchange.
+					if (push != 0.0)
+						modes[index].v += push * drives[index];
 					force += modes[index].advance();
 					output += pickups[index] * modes[index].v;
 				}
+			}
 	}
 
 	void TarabStrings::move(double distance)

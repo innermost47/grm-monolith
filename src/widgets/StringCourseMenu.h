@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../core/StringSetSolver.h"
 #include "../core/Tuning.h"
+#include "../core/StringSetConstants.hpp"
 
 // Automatic or a fixed wire. The host keeps all pin numbers across layout
 // changes, including when a shorter set temporarily falls back to automatic.
@@ -39,7 +40,7 @@ private:
 		clear(juce::dontSendNotification);
 		const int count = StringSetSolver::count(set);
 		setEnabled(count > 0);
-		addItem(count == 0 ? "Standard note map" : set == WireHarp ? "Automatic - nearest pin" : "Automatic - shortest stop", 1);
+		addItem(count == 0 ? "Standard note map" : courses::openLayout(set) ? "Automatic - nearest open string" : "Automatic - shortest stop", 1);
 		for (int i = 0; i < count; ++i)
 		{
 			const auto ref = StringSetSolver::wire(set, i);

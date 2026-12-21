@@ -42,6 +42,7 @@
 #include "cases/StringSetTest.h"
 #include "cases/StringBridgeTest.h"
 #include "cases/TarabTest.h"
+#include "cases/ChikariTest.h"
 #include "cases/MeendTest.h"
 #include "cases/VocalTest.h"
 #include "cases/PersistentStringsTest.h"
@@ -126,6 +127,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<StringSetTest>());
 		runner.add(std::make_unique<StringBridgeTest>());
 		runner.add(std::make_unique<TarabTest>());
+		runner.add(std::make_unique<ChikariTest>());
 		runner.add(std::make_unique<MeendTest>(flagValue(argc, argv, "--meend-wav")));
 		runner.add(std::make_unique<VocalTest>());
 		runner.add(std::make_unique<PianoBenchmarkTest>(hasFlag(argc, argv, "--piano-full"),

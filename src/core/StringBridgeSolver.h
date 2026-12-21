@@ -11,6 +11,6 @@ namespace instrument
 	public:
 		static void apply(const BodyModuleParams &params, NoteMap &map);
 		static const Soundboard &guitar();
-		static JawariProfile jawari(double curve = 1.0);
+		static JawariProfile jawari(double curve = 1.0, int thread = 0);
 	};
 }

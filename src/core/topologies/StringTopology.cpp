@@ -52,6 +52,12 @@ namespace instrument
 		return scale * std::sin(harmonic * PI * position);
 	}
 
+	double StringTopology::contactShape(int harmonic, double position, double width, double scale)
+	{
+		const double angle = harmonic * PI * std::min({0.5 * width, position, 1.0 - position});
+		return shape(harmonic, position, scale) * (angle > 0.0 ? std::sin(angle) / angle : 1.0);
+	}
+
 	double StringTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
 		double b;
@@ -61,19 +67,16 @@ namespace instrument
 		const bool piano = p.piano.decay > 0.0;
 		// Average the mode over a uniform contact, clipped at a support.
 		const double width = p.pick.width > 0.0 ? p.pick.width * linearDensity(p) / mass : p.piano.hammer.widthFraction;
-		const double halfWidth = std::min({0.5 * width, p.pos, 1.0 - p.pos});
-		const int limit = piano ? PIANO_MODE_CAPACITY : MODES_PER_MODULE;
+		const int limit = piano ? PIANO_MODE_CAPACITY : modes.stringLimit;
 		for (int n = 1; n <= limit; ++n)
 		{
 			const double f = partial(f0, b, n);
 			if (f >= modes.upperHz)
 				break;
 			// Fade the extra modes in with the profile. Both ports share the weight.
-			const double scale = n > MODES_PER_MODULE ? SQRT2 * std::sqrt(p.shape) : SQRT2;
+			const double scale = piano && n > MODES_PER_MODULE ? SQRT2 * std::sqrt(p.shape) : SQRT2;
 			const double decay = p.piano.decay + p.piano.quadraticDecay * n * n;
-			const double angle = n * PI * halfWidth;
-			const double patch = angle > 0.0 ? std::sin(angle) / angle : 1.0;
-			modes.push({f, shape(n, p.pos, scale) * patch, shape(n, p.pickup, scale), decay});
+			modes.push({f, contactShape(n, p.pos, width, scale), shape(n, p.pickup, scale), decay});
 		}
 		return mass;
 	}

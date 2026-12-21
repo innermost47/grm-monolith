@@ -360,7 +360,9 @@ instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSampl
 
 juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
 {
-	return new GrmMonolithPluginEditor(*this);
+	const auto sizeFile = isHostDriven()
+		? instrument::PresetLibrary::defaultFolder().getSiblingFile("EditorSize.xml") : juce::File{};
+	return new GrmMonolithPluginEditor(*this, sizeFile);
 }
 
 void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData)

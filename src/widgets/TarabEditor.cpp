@@ -5,37 +5,33 @@
 #include <cmath>
 #include "core/Tuning.h"
 
-namespace
-{
-	using namespace instrument;
+#include "widgets/PitchMenu.hpp"
 
-	// Pitch choices are grouped by octave but keep the same stable IDs as
-	// the flat host parameter. A pinned pitch is absolute, even when Sa moves.
-	void addPitches(juce::ComboBox &menu, int first, const juce::StringArray &items)
-	{
-		for (int i = 0; i < first; ++i)
-			menu.addItem(items[i], i + 1);
-		if (first)
-			menu.addSeparator();
-		for (int start = 0; start < MIDI_KEY_COUNT; start += OCTAVE_SEMITONES)
-		{
-			juce::PopupMenu octave;
-			const int end = std::min(start + OCTAVE_SEMITONES, MIDI_KEY_COUNT);
-			for (int n = start; n < end; ++n)
-				octave.addItem(first + n + 1, items[first + n]);
-			const auto range = Tuning::noteName(start) + " - " + Tuning::noteName(end - 1);
-			menu.getRootMenu()->addSubMenu(juce::String(range), octave);
-		}
-	}
-}
+using namespace instrument;
 
 TarabEditor::TarabEditor(juce::AudioProcessorValueTreeState &state, const juce::String &prefix)
 	: parameters(state), enableLink(state, prefix + tarab::ENABLE_ID, enable),
-	  soloLink(state, prefix + tarab::SOLO_ID, solo), levelLink(state, prefix + tarab::LEVEL_ID, level)
+	  soloLink(state, prefix + tarab::SOLO_ID, solo), playLink(state, prefix + tarab::PLAY_ID, play),
+	  sweepLink(state, prefix + tarab::SWEEP_ID, sweep), autoLink(state, prefix + tarab::AUTO_ID, automatic),
+	  levelLink(state, prefix + tarab::LEVEL_ID, level), gapLink(state, prefix + tarab::GAP_ID, gap)
 {
 	setName("Tarab");
 	addAndMakeVisible(enable);
 	addAndMakeVisible(solo);
+	addAndMakeVisible(play);
+	addAndMakeVisible(sweep);
+	addAndMakeVisible(automatic);
+	addAndMakeVisible(gap);
+	sweep.setTooltip("One little-finger stroke per key press. See Play for forward and reverse keys. Play tarab is independent.");
+	automatic.setTooltip("Higher velocity sweeps faster. Turn off to set the time between adjacent rows.");
+	gap.setName("Tarab gap");
+	gap.setSliderStyle(juce::Slider::LinearHorizontal);
+	gap.setTextBoxStyle(juce::Slider::TextBoxRight, false, sizes.tarabControlWidth / 2, sizes.buttonHeight);
+	gap.setTextValueSuffix(" ms");
+	gap.setNumDecimalPlacesToDisplay(1);
+	gap.setDoubleClickReturnValue(true, tarab::DEFAULT_GAP_MS);
+	gap.setTooltip("Time per row. Muted rows still take time to cross.");
+	play.setTooltip("Pluck the sympathetic wires with the little fingernail. Enable keyboard and keytrack. Muted rows stay silent.");
 	addAndMakeVisible(level);
 	addAndMakeVisible(follow);
 	level.setName("Tarab pickup");
@@ -58,7 +54,8 @@ TarabEditor::TarabEditor(juce::AudioProcessorValueTreeState &state, const juce::
 	for (int i = 0; i < tarab::CAPACITY; ++i)
 		attach(wires[i], prefix + juce::String(TarabTuning::wireId(i)), tarab::FIRST_PIN);
 	follow.onClick = [this] { followRaga(); };
-	enable.onStateChange = [this] { refresh(); };
+	for (auto *toggle : {&enable, &sweep, &automatic})
+		toggle->onStateChange = [this] { refresh(); };
 	for (auto &link : links)
 		link->sendInitialUpdate();
 	refresh();
@@ -73,7 +70,7 @@ void TarabEditor::attach(juce::ComboBox &menu, const juce::String &id, int first
 	if (firstPitch < 0)
 		menu.addItemList(choices, 1);
 	else
-		addPitches(menu, firstPitch, choices);
+		pitchMenu::addPitches(menu, firstPitch, choices);
 	auto &link = links.emplace_back(std::make_unique<juce::ParameterAttachment>(parameter, [this, &menu](float value)
 	{
 		menu.setSelectedId(1 + juce::roundToInt(value), juce::dontSendNotification);
@@ -109,6 +106,10 @@ void TarabEditor::refresh()
 	follow.setEnabled(edited);
 	level.setEnabled(active && enable.getToggleState());
 	solo.setEnabled(level.isEnabled());
+	play.setEnabled(enable.getToggleState());
+	sweep.setEnabled(enable.getToggleState());
+	automatic.setEnabled(sweep.isEnabled() && sweep.getToggleState());
+	gap.setEnabled(automatic.isEnabled() && !automatic.getToggleState());
 	repaint();
 }
 
@@ -121,7 +122,7 @@ void TarabEditor::followRaga()
 TarabEditor::Rectangle TarabEditor::row(int index) const
 {
 	const int header = 3 * sizes.modalRow + 2 * spacing.lg;
-	const int height = std::max(0, getHeight() - header - 2 * sizes.modalRow);
+	const int height = std::max(0, getHeight() - header - 3 * sizes.modalRow);
 	const int start = index * height / tarab::CAPACITY;
 	const int end = (index + 1) * height / tarab::CAPACITY;
 	return {0, header + start, getWidth(), end - start};
@@ -130,6 +131,12 @@ TarabEditor::Rectangle TarabEditor::row(int index) const
 void TarabEditor::resized()
 {
 	auto top = getLocalBounds().removeFromTop(sizes.modalRow);
+	auto stroke = getLocalBounds().removeFromBottom(3 * sizes.modalRow).removeFromTop(sizes.modalRow);
+	sweep.setBounds(stroke.removeFromLeft(sizes.tarabControlWidth));
+	stroke.removeFromLeft(2 * sizes.tarabControlWidth);
+	automatic.setBounds(stroke.removeFromLeft(sizes.tarabControlWidth / 2));
+	gap.setBounds(stroke);
+	play.setBounds(getLocalBounds().removeFromBottom(2 * sizes.modalRow).removeFromTop(sizes.modalRow).removeFromLeft(sizes.tarabControlWidth));
 	enable.setBounds(top.removeFromLeft(sizes.tarabControlWidth));
 	solo.setBounds(top.removeFromLeft(sizes.tarabControlWidth));
 	top.removeFromLeft(sizes.tarabIndexWidth + spacing.xl);
@@ -164,6 +171,8 @@ void TarabEditor::drawRow(juce::Graphics &g, int index) const
 	if (header)
 		g.drawText("TUNING", choice, juce::Justification::centredLeft);
 	g.drawText(header ? "#" : juce::String(index + 1), area.removeFromLeft(sizes.tarabIndexWidth), juce::Justification::centred);
+	const auto trigger = area.removeFromLeft(sizes.tarabIndexWidth + spacing.lg);
+	g.drawText(header ? "KEY" : juce::String(Tuning::noteName(triggers[sitar::ROW + index])), trigger, juce::Justification::centredLeft);
 	if (silent)
 	{
 		g.drawText("Silent", area, juce::Justification::centredLeft);
@@ -197,11 +206,16 @@ void TarabEditor::paint(juce::Graphics &g)
 	caption(tonic, "Sa");
 	for (int i = -1; i < tarab::CAPACITY; ++i)
 		drawRow(g, i);
-	auto footer = getLocalBounds().removeFromBottom(2 * sizes.modalRow);
+	auto footer = getLocalBounds().removeFromBottom(3 * sizes.modalRow);
+	auto keys = footer.removeFromTop(sizes.modalRow).withTrimmedLeft(sizes.tarabControlWidth);
+	g.setFont(juce::FontOptions(type.info));
+	g.drawText(juce::String(TarabTuning::noteLabel(triggers[sitar::ROW - 2])) + " forward    " +
+		juce::String(TarabTuning::noteLabel(triggers[sitar::ROW - 1])) + " reverse", keys.removeFromLeft(2 * sizes.tarabControlWidth),
+		juce::Justification::centredLeft);
 	g.setColour(juce::Colour(colours.mediumGrey));
 	g.setFont(juce::FontOptions(type.info));
-	g.drawText("Follow raga tracks Sa. Choosing a note pins it across changes. Mute frees a slot.",
-		footer.removeFromTop(sizes.modalRow), juce::Justification::centredLeft);
+	g.drawText("KEY plucks a row. Set triggers in Play. Muted rows stay silent.",
+		footer.removeFromTop(sizes.modalRow).withTrimmedLeft(sizes.tarabControlWidth), juce::Justification::centredLeft);
 	g.drawText("Equal temperament. Without a moving soundboard, the wires use the guitar plate model.",
 		footer, juce::Justification::centredLeft);
 }

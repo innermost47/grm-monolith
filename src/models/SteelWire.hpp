@@ -4,8 +4,8 @@
 
 namespace instrument
 {
-	// One steel sympathetic wire. SI units except Hz and dimensionless B.
-	struct TarabWire
+	// One open steel wire. SI units except Hz and dimensionless B.
+	struct SteelWire
 	{
 		double hz, length, tension, dispersion, port, mass;
 	};

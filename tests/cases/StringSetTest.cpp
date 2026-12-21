@@ -47,12 +47,12 @@ namespace grmtest
 				const int index = StringSetSolver::select(set, hz, 0);
 				const auto wire = StringSetSolver::wire(set, index);
 				const auto body = NoteScaling::apply(module, map, hz);
-				const double length = set == WireHarp || hz <= wire.hz ? wire.length : wire.length * wire.hz / hz;
+				const double length = courses::openLayout(set) || hz <= wire.hz ? wire.length : wire.length * wire.hz / hz;
 				if (!nearRatio(body.size, length) || !nearRatio(string.fundamental(body), hz))
 					return false;
 				if (wire.tension > 0.0 && hz >= wire.hz && !nearRatio(body.tension, wire.tension))
 					return false;
-				if (set == WireHarp)
+				if (courses::openLayout(set))
 				{
 					for (int j = 0; j < StringSetSolver::count(set); ++j)
 						if (std::abs(std::log(hz / wire.hz)) > std::abs(std::log(hz / StringSetSolver::wire(set, j).hz)))
@@ -103,7 +103,7 @@ namespace grmtest
 			}
 			if (!(std::isfinite(difference) && difference > GOLDEN_TOLERANCE * reference))
 				return false;
-			if (!nearRatio(fixed.size, set == WireHarp ? low.length : low.length * low.hz / target) ||
+			if (!nearRatio(fixed.size, courses::openLayout(set) ? low.length : low.length * low.hz / target) ||
 				nearRatio(fixed.thickness, automatic.thickness))
 				return false;
 			for (double shift : {-0.25, 0.25})
@@ -124,7 +124,7 @@ namespace grmtest
 
 	bool StringSetTest::run()
 	{
-		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar})
+		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar, instrument::Tanpura})
 		{
 			const bool ok = checkLayout(set);
 			std::printf("[%s] %s: mapping, forced wire, fractional pitch, impulse responses and piano priority\n",

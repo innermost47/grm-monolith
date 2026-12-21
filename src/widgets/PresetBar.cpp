@@ -232,7 +232,7 @@ void PresetBar::tell(const juce::String &title, const juce::String &message)
 void PresetBar::resized()
 {
 	auto area = getLocalBounds().reduced(GAP, 4);
-	saveButton.setBounds(area.removeFromRight(SAVE_BUTTON_SIZE).withSizeKeepingCentre(SAVE_BUTTON_SIZE, SAVE_BUTTON_SIZE));
+	saveButton.setBounds(area.removeFromRight(ui::HEADER_BUTTON_SIZE).withSizeKeepingCentre(ui::HEADER_BUTTON_SIZE, ui::HEADER_BUTTON_SIZE));
 	area.removeFromRight(GAP);
 	selector.setBounds(area.removeFromRight(SELECTOR_WIDTH));
 }

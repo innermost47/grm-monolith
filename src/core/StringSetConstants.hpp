@@ -6,7 +6,7 @@
 namespace instrument::courses
 {
 	constexpr const char *NAMES[StringSetCount]{
-		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar"};
+		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura"};
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;
@@ -23,6 +23,12 @@ namespace instrument::courses
 	constexpr double SITAR_LENGTH = 0.910;
 	constexpr int SITAR_KEYS[SITAR_COUNT]{38, 45, 50, 55};
 	constexpr double SITAR_GAUGE_MM[SITAR_COUNT]{0.71, 0.56, 0.41, 0.30};
+	// Pyramid 706/4 gauges, Toss Levy male scale, low Sa / Pa / Sa / Sa, bass first.
+	constexpr int TANPURA_COUNT = 4;
+	constexpr double TANPURA_LENGTH = 1.010;
+	constexpr int TANPURA_KEYS[TANPURA_COUNT]{36, 43, 48, 48};
+	constexpr double TANPURA_GAUGE_MM[TANPURA_COUNT]{0.70, 0.55, 0.50, 0.50};
+	constexpr bool openLayout(StringSet set) { return set == WireHarp || set == Tanpura; }
 	// Simon Chadwick, Rev. Best harp, 2019, length accuracy +/- 5 mm.
 	// Bass first. The two unison pins are distinct. See docs/STR-11A.md.
 	constexpr int HARP_COUNT = 35;

@@ -8,6 +8,12 @@ namespace instrument::tarab
 	// Ashwin Batish, Sitar Lesson 4. Use the eleven-wire KKSongs
 	// tuning as a starting point, with room for two additional wires.
 	constexpr int CAPACITY = 13;
+	constexpr int FIRST_KEY = 42; // F#1, immediately above the Chikari controls
+	constexpr const char *PLAY_ID = "tarab_play";
+	// Spare keys around the Chikari controls. Freire et al., table 6, guitar proxy.
+	constexpr int FORWARD_KEY = 39, BACKWARD_KEY = 35;
+	constexpr auto SWEEP_ID = "tarab_sweep", AUTO_ID = "tarab_auto", GAP_ID = "tarab_gap_ms";
+	constexpr float MIN_GAP_MS = 5.f, DEFAULT_GAP_MS = 16.f, MAX_GAP_MS = 40.f;
 	constexpr int DEFAULT_SA = 62; // D, as for the STR-11A melody strings
 	constexpr int AUTOMATIC = 0, MUTED = 1, FIRST_PIN = 2;
 	constexpr const char *ENABLE_ID = "tarab_enabled";

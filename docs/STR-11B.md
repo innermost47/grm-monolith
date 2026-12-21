@@ -12,8 +12,8 @@ unilateral constraints act only when the moving wire reaches them.
 
 The centre (1×) restores the reference geometry. The limits ⅛× and
 8× are creative controls. Neither endpoint represents a measured
-tanpura. The string and its tangent stay fixed. A separate thread
-under the string is outside this model. Use the same MIDI with
+tanpura. With the optional thread off, the string and its tangent stay fixed.
+Use the same MIDI with
 `--string-profile sitar-flat`, `sitar` and `sitar-steep` to compare.
 
 The 48 kHz Valse benchmark used the same 1,147 notes at each setting.
@@ -28,6 +28,66 @@ listening gain. The 1× WAV matches the original STR-11B sitar SHA-256.
 
 The local comparison uses seconds 57–62 in table order, with short
 fades and equal RMS. These are digital measurements of this performance.
+
+### Optional cotton thread (jīvā)
+
+In **Body → Strings**, choose **Jawari - Jiva 5 mm** as a starting point.
+The position runs from 4 to 8 mm from the fixed end in 1 mm steps.
+The thread only acts on bridges with jawari, including the hybrid guitar.
+On Auto, Tanpura with Follow uses 5 mm. Other sets and explicit bridge
+overrides use no thread on Auto. Piano takes priority.
+
+[A Real-Time Synthesis Oriented Tanpura Model, DAFx-16](https://pure.qub.ac.uk/files/94023894/25_DAFx_16_paper_08_PN.pdf)
+models continuous cotton contact with a spring and damper (Eq. 7).
+Table 1 gives the C3 simulation values used here. The bridge centre is
+10 mm from the fixed end. The thread spans 1.2 mm, with stiffness
+120,000 N/m and damping 1.2 kg/s. These are empirical simulation inputs.
+The damping follows the table explicitly, since the prose formula on
+the same page gives a different value. Figure 6 uses a 5 mm position.
+
+Monolith retains its parabolic bridge and assumes a resting wire tangent
+at the bridge centre. For curvature coefficient a and thread position x,
+the GRM solves the loaded height above the local surface as
+h = a (0.010 − x)² in SI units. At 1× and 5 mm this gives 14.44 µm.
+This is a geometric inference. The free cotton diameter and static preload
+are unknown. Motion is measured about that equilibrium. The four barrier
+samples now include the tangent, which can move relative to the fixed end.
+
+The modal row c averages the sine shapes over the thread width.
+With displacement y = c·q, time step dt and adjacent samples + and −,
+the thread force is −k(y+ + y−)/2 − r(y+ − y−)/(2 dt).
+Eliminating this single force gives a rank-one correction to both the
+free motion and the bridge contact matrix. The audio thread uses the
+fixed-size reduction. StringBridgeTest checks it against the full cppgrm
+network for all active sets. The energy diagnostic includes the half-step
+spring energy k(y[n]² + y[n−1]²)/4.
+
+### Tanpura and free decay
+
+The GRM retunes the nearest open string at its full length. This virtual
+instrument combines [Pyramid 706/4 gauges](https://www.thomann.co.uk/pyramid_706_4_tanpura_strings_gents.htm)
+(brass for bass and Pa, steel for both Sa), a [101 cm male scale](https://www.tosslevy.nl/tanpura/tanpura-strings/tanpura-strings-2/)
+and [C2 G2 C3 C3 tuning](https://tanpura.online/articles/tanpura-tuning/).
+As in STR-11A, the selected material controls the equivalent cylinder.
+Automatic selection picks one wire at a time. Both unisons are selectable.
+
+Threaded strings use DAFx-16 Eq. 3 and Table 1 for free decay scaled by
+Loss and Brightness. The 20 kHz band is also limited by the sample rate
+and 266 modal slots, twice the C3 budget from Fig. 9. The higher modes'
+compliances at the fundamental combine in series with the cotton. The
+first-order tuning correction offsets the added support stiffness while
+preserving pitch modulation from the bridge. With Pluck and a thread,
+Damper up to its factory position leaves the string ringing after note-off.
+Above this it increases linearly to a full mute.
+
+At 48 kHz and fixed 1× curvature on the sitar set, MIDI 38, 45, 50 and
+55 were held four seconds each at velocity 85. The RMS from 3 to 3.5 s
+relative to the first half second changed from −32.33, −39.10, −54.08,
+−95.92 dB to −17.85, −18.20, −21.40, −32.69 dB respectively. The
+StringBridge test compares held and released keys after 125 ms.
+The tanpura benchmark uses Finger pad and a pluck at 30% of the length
+as in [Woodhouse, Euphonics 12.3, Sound 2](https://euphonics.org/12-3-getting-a-buzz/).
+A measured tanpura body is still absent.
 
 Select a keytracked String, open **Body**, then choose the set, wire and
 bridge. The default follows the set. Classical guitar adds a moving plate

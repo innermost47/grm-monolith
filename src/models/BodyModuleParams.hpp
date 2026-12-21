@@ -13,6 +13,7 @@
 #include "models/SnareParams.hpp"
 #include "models/StringSet.hpp"
 #include "models/StringBridge.hpp"
+#include "models/Voicing.hpp"
 
 namespace instrument
 {
@@ -30,7 +31,9 @@ namespace instrument
 		StringSet stringSet = GenericStrings;
 		StringBridge stringBridge = FollowStringSet;
 		double jawariCurve = 1.0;
+		int jawariThread = 0;
 		int stringCourse = 0;
+		Voicing voicing = Voicing::Poly;
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly

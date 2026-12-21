@@ -4,8 +4,12 @@
 #include "models/StringSet.hpp"
 #include "models/JawariProfile.hpp"
 #include <optional>
+#include <array>
 #include "models/MeendLaw.hpp"
+#include "models/MeendTiming.hpp"
+#include "models/PluckPlan.hpp"
 #include "models/TarabPlan.hpp"
+#include "models/ChikariPlan.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
 #include "models/PianoString.hpp"
@@ -19,11 +23,20 @@ namespace instrument
 	{
 		BodyScale notes[NOTE_MAP_SIZE];
 		MeendLaw meend[NOTE_MAP_SIZE]; // sitar only: the pull of each stopped note
+		MeendTiming timing;
+		PluckPlan finger;
 		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;
 		std::optional<JawariProfile> jawari;
 		TarabPlan tarab;
+		ChikariPlan chikari;
+		// Zero means normal melody routing. Other entries are canonical open-string gestures.
+		std::array<unsigned char, MIDI_KEY_COUNT> gestures{};
+		int gesture(int key) const { return key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX ? gestures[key] : 0; }
+		int melodyFloor = MIDI_NOTE_MIN;
+		bool openKey(int key) const { return gesture(key) != 0; }
+		bool melodyKey(int key) const { return key >= melodyFloor && !openKey(key); }
 		const double *damperWeights = nullptr;
 		double lidCoefficient = 0.0, lidDepth = 0.0;
 		double referenceF0 = 0.0; // Fundamental of the unmodulated body used by the solver.

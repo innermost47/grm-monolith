@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <bitset>
 #include "core/LidFilter.h"
 #include "core/CoreConstants.hpp"
 #include "core/LfoRouting.hpp"
@@ -10,6 +11,7 @@
 #include "core/exciters/ExciterRack.h"
 #include "models/ExcitationContext.hpp"
 #include "models/Model.hpp"
+#include "models/MeendGesture.hpp"
 #include "models/StereoOutput.hpp"
 
 namespace instrument
@@ -24,9 +26,18 @@ namespace instrument
 		void reset();
 
 		// Plays `note` on every module (each with its own exciter).
-		void start(const Model &model, int note, double velocity, double sampleRate);
+		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0);
 		// Reuse the same solved bodies, modal displacements and oscillator phases.
-		void restrike(const Model &model, double velocity);
+		void restrike(const Model &model, double velocity, unsigned routed = 0);
+		int assignedKey(int i) const { return keyboardKey[i]; }
+		bool onCurrentFret(int i, int key) const { return fretKeys[i][key - MIDI_NOTE_MIN]; }
+		bool inAttackChord(int i, int key) const { return chordKeys[i][key - MIDI_NOTE_MIN]; }
+		void releaseChordKey(int i, int key);
+		bool keyHeld(int i) const { return moduleHeld[i] && !latched[i]; }
+		bool preparePull(int i, int key, double velocity, const Model &model);
+		void playKey(int i, int key, double velocity, const Model &model, bool connect);
+		void liftKey(int i, bool pedal);
+		void liftPedal();
 		// Sets up silent bodies, ready for triggerModule (the sequencer's voice).
 		void arm(const Model &model, double sampleRate);
 		// Fades the voice out within VOICE_STEAL_FADE_SECONDS (stolen by a new note).
@@ -75,6 +86,10 @@ namespace instrument
 		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
 		bool applyLfoModulation(int moduleIdx, int target, BodyModuleParams &modParams, double lfoVal);
 		bool advanceGlide(int moduleIdx);
+		bool pullToKey(int i, int key, const Model &model);
+		bool fingerToKey(int i, int key, double velocity, const Model &model);
+		const MeendLaw &pullLaw(int i, double base, const Model &model) const;
+		void refreshKeys();
 		void rebuildBody(int moduleIdx, const Model &model);
 		void restoreBody(int moduleIdx, const Model &model);
 		void beginAttack(int moduleIdx, const Model &model);
@@ -87,6 +102,15 @@ namespace instrument
 		bool keyDown = false;
 		bool pedalSustained = false;
 		double meendPull = 0.0;
+		int keyboardKey[NUM_MODULES]{};
+		bool latched[NUM_MODULES]{};
+		double keyPull[NUM_MODULES]{}, keyboardClock = 0.0;
+		MeendGesture gestures[NUM_MODULES]{};
+		std::bitset<MIDI_KEY_COUNT> fretKeys[NUM_MODULES];
+		std::bitset<MIDI_KEY_COUNT> chordKeys[NUM_MODULES];
+		double chordDeadline[NUM_MODULES]{};
+		int openKey[NUM_MODULES]{};
+		double fingerPosition[NUM_MODULES]{};
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};
 		double fadeGain = 1.0;

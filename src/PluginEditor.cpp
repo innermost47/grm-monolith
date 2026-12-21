@@ -2,17 +2,20 @@
 // Copyright(C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "StandaloneDisplay.hpp"
 #include "core/ModuleControls.h"
 #include "core/ParameterRegistry.h"
 #include "models/LfoParams.hpp"
 #include "widgets/StringCourseMenu.h"
-#include "widgets/TarabEditor.h"
+#include "widgets/MeendControl.h"
+#include "widgets/SitarEditor.h"
 #include "widgets/VoiceDialog.hpp"
 #include "widgets/PluckDialog.hpp"
 
-GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
+GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
 	: AudioProcessorEditor(&p),
 	  processor(p),
+	  sizePreference(std::move(sizeFile)),
 	  sequencerComponent(p.getSequencerData(), p.edits(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
 						 p.getAPVTS().getRawParameterValue(instrument::SEQ_MIDI_MODE_ID)),
 	  patternSelector(p.getSequencerData(), p.edits(), p.getAPVTS()),
@@ -20,14 +23,19 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 				{ presentDialog(std::move(shown)); }),
 	  vblankAttachment(this, [this](double timestampSec)
 					   {
+	if (fullScreenButton.isVisible())
+		if (auto *window = findParentComponentOfClass<juce::DocumentWindow>())
+			syncFullScreenButton(window->isFullScreen());
 	updateMidiLabels();
 	updateLfoAnimations(timestampSec);
 	refreshDialog(); })
 {
 	buildColumnLayout();
-	addAndMakeVisible(presetBar);
-	addAndMakeVisible(logo);
-	addAndMakeVisible(sequencerComponent);
+	contentRoot.setName("Monolith content");
+	addAndMakeVisible(contentRoot);
+	contentRoot.addAndMakeVisible(presetBar);
+	contentRoot.addAndMakeVisible(logo);
+	contentRoot.addAndMakeVisible(sequencerComponent);
 	sequencerComponent.setHeaderCentre(patternSelector);
 	patternSelector.onPatternsChanged = [this]
 	{
@@ -37,14 +45,45 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p)
 
 	juce::LookAndFeel::setDefaultLookAndFeel(&grm::CustomLookAndFeel::getInstance());
 
-	setSize(1560, MIN_EDITOR_HEIGHT);
+	setSize(DEFAULT_EDITOR_WIDTH, MIN_EDITOR_HEIGHT);
 	setResizable(true, true);
-	setResizeLimits(1200, MIN_EDITOR_HEIGHT, 2560, 1440);
+	setResizeLimits(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT, MAX_WINDOW_SIZE, MAX_WINDOW_SIZE);
+	if (!processor.isHostDriven())
+	{
+		contentRoot.addAndMakeVisible(fullScreenButton);
+		fullScreenButton.onClick = [this] { toggleFullScreen(); };
+		if (const auto *display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+		{
+			const float fit = std::min({1.0f, (display->userArea.getWidth() - static_cast<float>(DISPLAY_MARGIN_X)) / DEFAULT_EDITOR_WIDTH,
+				(display->userArea.getHeight() - static_cast<float>(DISPLAY_MARGIN_Y)) / MIN_EDITOR_HEIGHT});
+			setSize(juce::roundToInt(DEFAULT_EDITOR_WIDTH * fit), juce::roundToInt(MIN_EDITOR_HEIGHT * fit));
+		}
+	}
+	else if (sizePreference.existsAsFile())
+	{
+		if (auto xml = juce::XmlDocument::parse(sizePreference))
+		{
+			const int w = xml->getIntAttribute("width"), h = xml->getIntAttribute("height");
+			if (xml->hasTagName("EditorSize") && w >= MIN_WINDOW_WIDTH && h >= MIN_WINDOW_HEIGHT
+				&& w <= MAX_WINDOW_SIZE && h <= MAX_WINDOW_SIZE)
+				setSize(w, h);
+		}
+	}
+	initialSize = getLocalBounds();
 	setWantsKeyboardFocus(true);
 }
 
 bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 {
+	if (!processor.isHostDriven())
+	{
+		auto *window = findParentComponentOfClass<juce::DocumentWindow>();
+		if (key == juce::KeyPress::F11Key || (key == juce::KeyPress::escapeKey && window && window->isFullScreen()))
+		{
+			toggleFullScreen();
+			return true;
+		}
+	}
 	const auto command = juce::ModifierKeys::commandModifier;
 	const bool save = key == juce::KeyPress('S', command, 0);
 	if (save && processor.isHostDriven())
@@ -69,6 +108,27 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 		return true;
 	}
 	return !processor.isHostDriven() && key == juce::KeyPress::spaceKey && sequencerComponent.togglePlay();
+}
+
+void GrmMonolithPluginEditor::syncFullScreenButton(bool fullScreen)
+{
+	if (fullScreenButton.getToggleState() == fullScreen)
+		return;
+	fullScreenButton.setToggleState(fullScreen, juce::dontSendNotification);
+	const auto *tip = fullScreen ? "Return to window (Esc or F11)" : enterFullScreenTip;
+	fullScreenButton.setTooltip(tip);
+	fullScreenButton.setTitle(tip);
+}
+
+void GrmMonolithPluginEditor::toggleFullScreen()
+{
+	if (processor.isHostDriven())
+		return;
+	if (auto *window = findParentComponentOfClass<juce::DocumentWindow>())
+	{
+		standaloneDisplay::toggle(*window);
+		syncFullScreenButton(window->isFullScreen());
+	}
 }
 
 void GrmMonolithPluginEditor::parentHierarchyChanged()
@@ -127,6 +187,15 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 {
+	if (sizePreference != juce::File{} && getLocalBounds() != initialSize
+		&& getWidth() >= MIN_WINDOW_WIDTH && getHeight() >= MIN_WINDOW_HEIGHT)
+	{
+		juce::XmlElement size("EditorSize");
+		size.setAttribute("width", getWidth());
+		size.setAttribute("height", getHeight());
+		if (sizePreference.getParentDirectory().createDirectory().wasOk())
+			size.writeTo(sizePreference);
+	}
 	processor.edits().endSequence();
 	setLookAndFeel(nullptr);
 }
@@ -162,7 +231,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		for (auto &lfo : colLfo->lfoPanels)
 			colLfo->container.addAndMakeVisible(*lfo);
 
-		addAndMakeVisible(colLfo->container);
+		contentRoot.addAndMakeVisible(colLfo->container);
 		columns.push_back(std::move(colLfo));
 	}
 
@@ -200,14 +269,26 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		});
 		col->panels.back()->setBodyAction([this, ms]
 		{
-			auto shown = std::make_unique<Modal>(ms.title + " / Strings");
 			auto &state = processor.getAPVTS();
+			const bool strings = state.getRawParameterValue(ms.prefix + "geom")->load() == instrument::GEOM_STRING;
+			auto shown = std::make_unique<Modal>(ms.title + (strings ? " / Strings" : " / Keyboard"));
+			if (!strings)
+			{
+				shown->setMessage("Mono plays the last held key. Legato connects overlapping keys. Per-string modes require a string set and otherwise play polyphonically.");
+				shown->addParameterMenu(state, ms.prefix + "voicing");
+				shown->addButton("Done");
+				presentDialog(std::move(shown));
+				return;
+			}
 			const bool strike = state.getRawParameterValue(ms.prefix + "exciter")->load() == instrument::ExciterStrike;
 			shown->setMessage(strike ? "Strings count from the bass. Piano above zero takes over the strings and bridge. Lid and solo apply only to Piano."
-				: "Strings count from the bass. Choose a fixed wire or automatic fingering. The bridge follows the set unless overridden.");
+				: "Strings count from the bass. For sitar, overlap keys in per-string legato to pull a stopped string within its reach.");
 			shown->addParameterMenu(state, ms.prefix + "string_set");
 			shown->addControl(std::make_unique<StringCourseMenu>(state, ms.prefix));
 			shown->addParameterMenu(state, ms.prefix + "string_bridge");
+			shown->addParameterMenu(state, ms.prefix + instrument::bridge::THREAD_ID);
+			shown->addParameterMenu(state, ms.prefix + "voicing");
+			shown->addControl(std::make_unique<MeendControl>(state, ms.prefix));
 			if (strike)
 			{
 				shown->addParameterSwitch(state, ms.prefix + "lid_closed", "Close piano lid");
@@ -215,19 +296,22 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				shown->addParameterSwitch(state, ms.prefix + "board_solo", "Solo soundboard (below 2.5 kHz)");
 			}
 			shown->addButton("Done");
-			shown->addButton("Tarab...", [this, ms]
+			auto showStrings = [this, ms](bool rhythm)
 			{
-				auto panel = std::make_unique<Modal>(ms.title + " / Sympathetic strings");
+				auto panel = std::make_unique<Modal>(ms.title + " / Open strings");
 				const ui::Dimensions sizes;
-				panel->setContent(std::make_unique<TarabEditor>(processor.getAPVTS(), ms.prefix),
-					sizes.tarabWidth, sizes.tarabHeight);
+				panel->setContent(std::make_unique<SitarEditor>(processor.getAPVTS(), ms.prefix, rhythm),
+					sizes.tarabWidth + sizes.modalSide, sizes.tarabHeight + sizes.sitarTabs + 2 * sizes.modalRow);
 				panel->addButton("Done");
 				presentDialog(std::move(panel));
-			});
+			};
+			auto &chikariButton = shown->addButton("Chikari...", [showStrings] { showStrings(true); });
+			shown->enableForChoice(chikariButton, *state.getParameter(ms.prefix + "string_set"), instrument::Sitar);
+			shown->addButton("Tarab...", [showStrings] { showStrings(false); });
 			presentDialog(std::move(shown));
 		});
 
-		addAndMakeVisible(col->container);
+		contentRoot.addAndMakeVisible(col->container);
 		columns.push_back(std::move(col));
 	}
 
@@ -243,7 +327,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 
-		addAndMakeVisible(colRight->container);
+		contentRoot.addAndMakeVisible(colRight->container);
 		columns.push_back(std::move(colRight));
 	}
 
@@ -437,25 +521,40 @@ void GrmMonolithPluginEditor::presentDialog(std::unique_ptr<Modal> shown)
 		retiredDialog = std::move(dialog);
 	}
 	dialog = std::move(shown);
-	dialog->show(*this);
+	dialog->show(contentRoot);
 }
 
 void GrmMonolithPluginEditor::paint(juce::Graphics &g)
 {
 	g.fillAll(juce::Colour(palette.obsidian));
-	// the logo and the presets share one bar, framed like every panel
-	ui::drawPanelFrame(g, getLocalBounds().removeFromTop(PRESET_BAR_HEIGHT).reduced(TOP_BAR_MARGIN, 0).toFloat());
+	juce::Graphics::ScopedSaveState saved(g);
+	g.addTransform(contentRoot.getTransform());
+	ui::drawPanelFrame(g, contentRoot.getLocalBounds().removeFromTop(PRESET_BAR_HEIGHT)
+		.reduced(TOP_BAR_MARGIN, 0).toFloat());
 }
 
 void GrmMonolithPluginEditor::resized()
 {
-	auto bounds = getLocalBounds();
+	// In full screen, give extra width to the flex layout, keeping controls uniformly scaled.
+	const float scale = std::max(0.01f, std::min(getWidth() / static_cast<float>(DEFAULT_EDITOR_WIDTH),
+		getHeight() / static_cast<float>(MIN_EDITOR_HEIGHT)));
+	const auto *window = fullScreenButton.isVisible() ? findParentComponentOfClass<juce::DocumentWindow>() : nullptr;
+	const bool fullScreen = window && window->isFullScreen();
+	syncFullScreenButton(fullScreen);
+	const int canvasWidth = fullScreen ? juce::roundToInt(getWidth() / scale) : DEFAULT_EDITOR_WIDTH;
+	const float x = fullScreen ? 0.0f : 0.5f * (getWidth() - canvasWidth * scale);
+	contentRoot.setBounds(0, 0, canvasWidth, MIN_EDITOR_HEIGHT);
+	contentRoot.setTransform(juce::AffineTransform::scale(scale).translated(x, 0.0f));
+	auto bounds = contentRoot.getLocalBounds();
 
 	if (dialog != nullptr)
 		dialog->setBounds(bounds);
 
 	auto topBar = bounds.removeFromTop(PRESET_BAR_HEIGHT).reduced(TOP_BAR_MARGIN, 0);
 	logo.setBounds(topBar.removeFromLeft(LOGO_WIDTH));
+	if (fullScreenButton.isVisible())
+		fullScreenButton.setBounds(topBar.removeFromRight(ui::HEADER_BUTTON_SIZE)
+			.withSizeKeepingCentre(ui::HEADER_BUTTON_SIZE, ui::HEADER_BUTTON_SIZE));
 	presetBar.setBounds(topBar);
 	bounds.removeFromTop(4);
 

@@ -11,6 +11,6 @@ namespace instrument
 	{
 	public:
 		static void apply(const Settings &settings, const std::string &prefix, const BodyModuleParams &params, NoteMap &map);
-		static const TarabWire &wire(int midiNote);
+		static const SteelWire &wire(int midiNote);
 	};
 }

@@ -27,6 +27,7 @@ namespace instrument
 		voices.reset();
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			drones[i].configure(model.modules[i], model.noteMaps[i], sampleRate, true);
 			solo[i] = model.noteMaps[i].pianoKeys && model.modules[i].boardSolo ? 1.0 : 0.0;
 			tarabSolo[i] = model.noteMaps[i].tarab.solo ? 1.0 : 0.0;
 			tarabLevel[i] = model.noteMaps[i].tarab.level;
@@ -114,6 +115,13 @@ namespace instrument
 
 	void Engine::noteOn(int note, float velocity)
 	{
+		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (const int action = model.noteMaps[i].gesture(note))
+			{
+				drones[i].strike(action, strength);
+				sympatheticWires[i].pluck(action, strength);
+			}
 		const int freeVoice = voices.attack(model, note, velocity, sampleRate);
 		if (freeVoice < 0)
 			return;
@@ -124,18 +132,7 @@ namespace instrument
 
 	void Engine::noteOff(int note)
 	{
-		for (int index : voices)
-		{
-			auto &v = voices[index];
-			if (v.isActive() && !v.isFading() && v.getNote() == note && v.isKeyDown())
-			{
-				if (sustainPedalDown)
-					v.sustainRelease();
-				else
-					v.release();
-				v.applyPedal(pedalLift);
-			}
-		}
+		voices.releaseKey(model, note, sustainPedalDown, pedalLift);
 	}
 
 	void Engine::setSustainPedal(bool down)
@@ -160,7 +157,7 @@ namespace instrument
 			if (!v.isActive() || v.isFading())
 				continue;
 			if (sustainPedalDown && !down && v.isSustainedByPedal())
-				v.release();
+				v.liftPedal();
 			v.applyPedal(pedalLift);
 		}
 		if (sequencerVoice.isActive())
@@ -255,6 +252,8 @@ namespace instrument
 	// them before reaching the limit: cleared at once, the other modules sound again instead of being ducked.
 	void Engine::clearAfterDivergence()
 	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+			drones[i].configure(model.modules[i], model.noteMaps[i], sampleRate, true);
 		for (auto &filter : lid)
 			filter.reset();
 		for (auto &bridge : bridges)
@@ -289,6 +288,7 @@ namespace instrument
 			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
 			freeStrings[i].configure(model.noteMaps[i].pianoKeys, sampleRate, model.modules[i].shape);
 			sympatheticWires[i].configure(model.noteMaps[i].tarab, sampleRate);
+			drones[i].configure(module, model.noteMaps[i], sampleRate);
 		}
 	}
 
@@ -320,6 +320,7 @@ namespace instrument
 			for (int slot : voices)
 				attach(voices[slot]);
 			attach(sequencerVoice);
+			drones[i].connect(bridge);
 			auto &wires = sympatheticWires[i];
 			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0, wires.enabled() ? &wires : nullptr);
 		}
@@ -354,20 +355,22 @@ namespace instrument
 			ModuleSignals boardSignal;
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				if (!model.noteMaps[m].soundboard)
+				if (!model.noteMaps[m].soundboard && !model.noteMaps[m].chikari.enabled)
 					continue;
 				const auto &module = model.modules[m];
 				const auto &map = model.noteMaps[m];
 				const double pressure = bridges[m].pressure();
 				const double emitted = map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
 				const double pickup = sympatheticWires[m].sample() * tarabLevel[m];
-				const double signal = ((1.0 - tarabSolo[m]) * emitted / board::REFERENCE_PRESSURE + pickup) * module.outMix;
+				const double direct = drones[m].tick();
+				const double signal = ((1.0 - tarabSolo[m]) * (emitted / board::REFERENCE_PRESSURE + direct) + pickup) * module.outMix;
 				if (!(std::abs(signal) < MODULE_DIVERGENCE_LIMIT))
 				{
 					lid[m].reset();
 					bridges[m].reset();
 					freeStrings[m].reset();
 					sympatheticWires[m].reset();
+					drones[m].configure(module, map, sampleRate, true);
 					continue;
 				}
 				boardSignal.source[m] = signal;
