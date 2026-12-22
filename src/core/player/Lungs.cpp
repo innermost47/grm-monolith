@@ -46,20 +46,20 @@ namespace instrument
 		return byNose() ? nose.flow(pull) : gasp(pull);
 	}
 
-	double Lungs::room() const
-	{
-		if (cheeked && (aside || byNose()))
-			return std::clamp(cheeks / spending, breath::SHORTEST, breath::LONGEST_SNIFF);
-		return timed ? beat : breath::LONGEST;
-	}
+	double Lungs::room() const { return byCheeks() ? cheeks / spending : timed ? beat : breath::LONGEST; }
+
+	double Lungs::usual() const { return byCheeks() ? std::clamp(cheeks / spending, breath::SHORTEST, breath::LONGEST_SNIFF) : room(); }
 
 	// The air wanted back sets how long the breath lasts, at a speed the diaphragm gives without strain; the time there is
-	// for it, how much of that air comes. Each breath is then a little deeper or shallower than meant.
+	// for it, how much of that air comes. Each breath is then a little deeper or shallower than meant: a deeper one lasts
+	// longer, it is not faster (volume and time go together from one breath to the next, their ratio hardly moves).
 	void Lungs::plan(double wantedBack)
 	{
-		const double most = easiest() / Inhalation::PEAK, longest = room();
-		seconds = std::min(longest, haste * std::max(breath::QUICKEST, wantedBack / most));
-		litres = std::clamp(depth * std::min(wantedBack, most * seconds), 0.0, breath::DEEPEST * capacity - volume);
+		const double most = easiest() / Inhalation::PEAK;
+		const double meant = std::min(usual(), std::max(breath::QUICKEST, wantedBack / most));
+		const double speed = std::min(most, wantedBack / meant);
+		seconds = std::max(breath::SHORTEST, std::min(depth * meant, room()));
+		litres = std::clamp(speed * seconds, 0.0, breath::DEEPEST * capacity - volume);
 	}
 
 	void Lungs::inhale()
@@ -67,7 +67,6 @@ namespace instrument
 		breathingIn = true;
 		breathIn.begin(litres, seconds);
 		depth = std::clamp(1.0 + breath::DEPTH_VARIES * depths.next(), 0.4, 1.6);
-		haste = std::clamp(1.0 + breath::TIME_VARIES * times.next(), 0.6, 1.4);
 	}
 
 	// The air chooses the bar line, or the beat, the next breath ends on: the last one reached with the note still held and
@@ -80,7 +79,7 @@ namespace instrument
 			return;
 		beat = clock.seconds / clock.beats;
 		const double spare = volume - capacity * muscles.needed(wanted / breath::SUSTAINED);
-		const double time = room();
+		const double time = usual();
 		const double back = time * (easiest() / Inhalation::PEAK - (cheeked ? spending : 0.0)); // the cheeks are filled again
 		const double kept = breath::SNIFF_UNDER * capacity;
 		const double missing = breath::FULL * capacity - volume;

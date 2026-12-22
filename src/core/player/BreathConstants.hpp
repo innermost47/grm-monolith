@@ -22,9 +22,9 @@ namespace instrument::breath
 	constexpr double SHORTEST = 0.05; // s, even with an empty mouth
 	constexpr double QUICKEST = 0.25; // s, a breath in that nothing hurries (estimate)
 	constexpr double DEEPEST = 0.9; // share of the vital capacity a deep breath reaches (estimate)
-	// How much breaths differ, over their mean: 33 % in volume, 18 % in the share of the time spent on it, for 65 people at
-	// rest ("Variability of resting respiratory drive and timing in healthy subjects", J. Applied Physiology 65, 1988).
-	constexpr double DEPTH_VARIES = 0.33, TIME_VARIES = 0.18;
+	// How much the volume of breaths differs, over its mean, for 65 people at rest ("Variability of resting respiratory
+	// drive and timing in healthy subjects", J. Applied Physiology 65, 1988).
+	constexpr double DEPTH_VARIES = 0.33;
 	constexpr double GASP_FLOW = 3.5e-3, GASP_PULL = 1000.0; // m^3/s, what Pa draw through an open mouth (estimate)
 	// Circular breathing: the cheeks blow what they hold while the nose draws. All estimates.
 	constexpr double SNIFF_UNDER = 0.5; // share of the vital capacity, the reserve they live on

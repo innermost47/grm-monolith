@@ -352,8 +352,8 @@ namespace grmtest
 			Player player{EXCITER_NOISE_SEED};
 			player.take(0, breath::FULL, RATE);
 			player.blow(DIDJ_PRESSURE_LOW, 1.7 * DIDJ_FLOW_LOW);
-			std::vector<double> heard, volumes;
-			double drawn = 0.0, fastest = 0.0, edges = 0.0, middle = 0.0;
+			std::vector<double> heard, volumes, levels;
+			double drawn = 0.0, edges = 0.0, middle = 0.0, last = 0.0;
 			for (int i = 0; i < static_cast<int>(SECONDS * RATE); ++i)
 			{
 				if (i % 32 == 0)
@@ -363,7 +363,6 @@ namespace grmtest
 				{
 					heard.push_back(player.sniff());
 					drawn += player.chest().drawn() / RATE;
-					fastest = std::max(fastest, player.chest().drawn());
 				}
 				else if (!heard.empty())
 				{
@@ -376,6 +375,8 @@ namespace grmtest
 						else if (n >= 2 * fifth && n < 3 * fifth)
 							middle += energy;
 					}
+					levels.push_back(10.0 * std::log10(middle - last));
+					last = middle;
 					volumes.push_back(1000.0 * drawn);
 					heard.clear();
 					drawn = 0.0;
@@ -386,10 +387,13 @@ namespace grmtest
 				mean += v / volumes.size();
 			for (double v : volumes)
 				spread += (v - mean) * (v - mean) / volumes.size();
+			std::sort(levels.begin(), levels.end());
+			const double surprise = levels.back() - levels[levels.size() / 2];
 			const auto &nose = SingerAirways::get();
 			const double bell = 10.0 * std::log10(2.0 * middle / edges), varies = std::sqrt(spread) / mean;
 			const double open = nose.nose(0, 1.0).hz[0], pinched = nose.nose(0, 0.6).hz[0];
 			bool pass = expect(bell > 10.0 && varies > 0.1 && varies < 0.5, "a sniff is %.0f dB louder halfway than at its ends, its volume varies by %.0f %%", bell, 100.0 * varies);
+			pass &= expect(surprise < 4.0, "the loudest sniff is %.1f dB over the usual one", surprise);
 			return pass & expect(std::abs(pinched / open - 1.0) > 0.03, "wings sucked in move the first resonance of the nose from %.0f to %.0f Hz", open, pinched);
 		}
 

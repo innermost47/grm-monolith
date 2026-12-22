@@ -18,7 +18,7 @@ namespace instrument
 	{
 	public:
 		// `share` of the vital capacity: a section does not breathe in all together.
-		explicit Lungs(unsigned seed) : depths(seed), times(seed + 1) {}
+		explicit Lungs(unsigned seed) : depths(seed) {}
 		void fill(int person, double share, double sampleRate);
 		void setHabit(Breathing breathing, bool withCheeks) { habit = breathing; cheeked = withCheeks; }
 		void count(const BarClock &clock); // when the next breath in time is due
@@ -40,7 +40,9 @@ namespace instrument
 		bool due() const;
 		bool byNose() const { return habit == CircularBreath; }
 		double easiest() const; // m^3/s, the fastest they draw without strain
-		double room() const; // s, for the next breath in
+		bool byCheeks() const { return cheeked && (aside || byNose()); } // they blow while the nose draws
+		double room() const; // s, for the next breath in at most
+		double usual() const; // and as a rule
 		void plan(double wantedBack); // m^3
 		void inhale();
 		Breathing habit = EndlessBreath;
@@ -55,8 +57,8 @@ namespace instrument
 		double throat = 0.0; // m^3/s per root of Pa, of a singer's way in, 0 until it is known
 		double drawnIn = 0.0; // m^3/s, by the mouth
 		Inhalation breathIn;
-		BreathVariety depths, times;
-		double depth = 1.0, haste = 1.0; // of the next breath, against the usual
+		BreathVariety depths;
+		double depth = 1.0; // of the next breath, against the usual
 		double litres = 0.0, seconds = 0.0; // m^3 and s, planned for it
 		double wait = 0.0, beat = 0.5; // s, to the beat the next breath ends on, and between two
 		bool timed = false, aside = false, asking = false, cheeked = true, breathingIn = false, asked = false;
