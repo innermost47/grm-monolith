@@ -82,6 +82,16 @@ void GrmMonolithPluginEditor::buildDesk()
 	shownView = processor.viewState().view.load();
 	contentRoot.addAndMakeVisible(*desk, 0);
 	resized();
+	dressWindow();
+}
+
+void GrmMonolithPluginEditor::dressWindow()
+{
+	if (auto *window = processor.isHostDriven() ? nullptr : findParentComponentOfClass<juce::DocumentWindow>())
+	{
+		window->setLookAndFeel(&contentRoot.getLookAndFeel());
+		window->setBackgroundColour(juce::Colour(ui::palette().obsidian));
+	}
 }
 
 void GrmMonolithPluginEditor::frame(double timestampSec)
@@ -163,6 +173,7 @@ void GrmMonolithPluginEditor::syncFullScreen()
 void GrmMonolithPluginEditor::parentHierarchyChanged()
 {
 	AudioProcessorEditor::parentHierarchyChanged();
+	dressWindow();
 	if (!processor.isHostDriven() && isShowing() && !hasKeyboardFocus(true))
 		grabKeyboardFocus();
 }

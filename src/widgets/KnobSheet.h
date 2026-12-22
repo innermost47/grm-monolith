@@ -15,7 +15,6 @@ public:
 	KnobSheet(UiContext &context, ModuleControlWatcher &watcher, int module);
 
 	void refresh();
-	int neededHeight(int width) const; // to show every knob at its smallest
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 
@@ -30,6 +29,8 @@ private:
 	};
 	int columnsIn(int width) const;
 	void count(int columns, int &rows, int &titles) const;
+	void flow(juce::Rectangle<int> area); // one after the other, without titles, when the sheet is short
+	bool titled = true;
 	bool belongs(const Section &section) const;
 
 	UiContext &ui;

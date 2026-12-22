@@ -28,6 +28,7 @@ public:
 	void mouseEnter(const juce::MouseEvent &) override { dress(); }
 	void toggleFullScreen();
 	void syncFullScreen();
+	void dressWindow(); // the title bar of the standalone wears the look of the project
 	void frame(double timestampSec); // one screen refresh
 
 	// A newer release of the plugin, told in a dialog over the window (UpdateChecker finds it, once per host).

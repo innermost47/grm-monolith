@@ -19,9 +19,6 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  sounds(context, m), knobs(context, watcher, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
-	scroller.setViewedComponent(&knobs, false);
-	scroller.setScrollBarsShown(true, false);
-	scroller.setScrollBarThickness(12);
 	settings.setName(prefix + "settings");
 	settings.onClick = [this] { ModuleDialogs::showBody(ui, module); };
 	source.setName(prefix + "source");
@@ -29,7 +26,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
-	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &sounds, &geom, &material, &exciter, &scroller, &sides, &figure})
+	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &sounds, &geom, &material, &exciter, &knobs, &sides, &figure})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	addChildComponent(body);
@@ -126,9 +123,7 @@ void ModuleFace::resized()
 	figure.setBounds(top.withSizeKeepingCentre(juce::jmin(150, top.getWidth() - 12), 32));
 	body.setBounds(picture.withTrimmedTop(46).reduced(4));
 	player.setBounds(body.getBounds());
-	scroller.setBounds(sheet.reduced(4, 8));
-	const int needed = knobs.neededHeight(scroller.getWidth()), width = scroller.getWidth() - (needed > scroller.getHeight() ? scroller.getScrollBarThickness() : 0);
-	knobs.setSize(width, juce::jmax(scroller.getHeight(), knobs.neededHeight(width)));
+	knobs.setBounds(sheet);
 	auto inner = side.reduced(16, 12);
 	sides.setBounds(inner.removeFromTop(40));
 	inner.removeFromTop(12);

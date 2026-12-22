@@ -89,13 +89,6 @@ void KnobSheet::refresh()
 
 int KnobSheet::columnsIn(int width) const { return juce::jmax(3, (width - 2 * PAD) / CELL); }
 
-int KnobSheet::neededHeight(int width) const
-{
-	int rows = 0, titles = 0;
-	count(columnsIn(width), rows, titles);
-	return 2 * EDGE + SWITCHES + titles * TITLE + rows * MIN_ROW;
-}
-
 void KnobSheet::count(int columns, int &rows, int &titles) const
 {
 	for (const auto &section : sections)
@@ -108,6 +101,29 @@ void KnobSheet::count(int columns, int &rows, int &titles) const
 	}
 }
 
+void KnobSheet::flow(juce::Rectangle<int> area)
+{
+	std::vector<juce::Component *> cells;
+	for (auto &section : sections)
+	{
+		if (section.title == PLAYED)
+			continue;
+		if (section.shown && section.title == "Snares")
+			cells.push_back(&strands);
+		for (auto &control : section.controls)
+			if (control->isVisible())
+				cells.push_back(control.get());
+	}
+	const int columns = columnsIn(getWidth()), rows = juce::jmax(1, (static_cast<int>(cells.size()) + columns - 1) / columns);
+	const int height = juce::jmin(MAX_ROW, area.getHeight() / rows), width = area.getWidth() / columns;
+	for (int i = 0; i < static_cast<int>(cells.size()); ++i)
+	{
+		const juce::Rectangle<int> cell(area.getX() + i % columns * width, area.getY() + i / columns * height, width, height);
+		auto *part = cells[static_cast<std::size_t>(i)];
+		part->setBounds(part == &strands ? cell.withSizeKeepingCentre(width - 4, TITLE) : cell);
+	}
+}
+
 void KnobSheet::resized()
 {
 	auto area = getLocalBounds().reduced(PAD, EDGE);
@@ -115,6 +131,7 @@ void KnobSheet::resized()
 	int rows = 0, titles = 0;
 	count(columns, rows, titles);
 	const int fixed = SWITCHES + titles * TITLE;
+	titled = fixed + rows * MIN_ROW <= area.getHeight();
 	const int row = juce::jlimit(MIN_ROW, MAX_ROW, rows > 0 ? (area.getHeight() - fixed) / rows : MAX_ROW);
 	const int gap = titles > 0 ? juce::jlimit(0, 26, (area.getHeight() - fixed - rows * row) / titles) : 0;
 	for (auto &section : sections)
@@ -129,6 +146,8 @@ void KnobSheet::resized()
 				control->setBounds(line.removeFromLeft(width).reduced(0, 3));
 			continue;
 		}
+		if (!titled)
+			break;
 		area.removeFromTop(gap);
 		section.top = area.getY();
 		auto title = area.removeFromTop(TITLE);
@@ -150,10 +169,15 @@ void KnobSheet::resized()
 			++column;
 		}
 	}
+	if (!titled)
+		flow(area);
+	repaint();
 }
 
 void KnobSheet::paint(juce::Graphics &g)
 {
+	if (!titled)
+		return;
 	g.setColour(ui::moduleInk(module));
 	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
 	for (const auto &section : sections)

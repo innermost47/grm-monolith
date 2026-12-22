@@ -46,6 +46,7 @@ namespace grm
 			setColour(juce::TextEditor::focusedOutlineColourId, buttonPrimary.withAlpha(0.6f));
 			setColour(juce::TextEditor::highlightColourId, buttonPrimary.withAlpha(0.3f));
 			setColour(juce::TextEditor::shadowColourId, juce::Colours::transparentBlack);
+			getCurrentColourScheme().setUIColour(ColourScheme::widgetBackground, juce::Colour(palette.charcoalDark)); // the title bar of the standalone
 			setColour(juce::ScrollBar::thumbColourId, scrollbarThumb);
 			setColour(juce::ScrollBar::backgroundColourId, backgroundDeep);
 			setColour(juce::ComboBox::backgroundColourId, backgroundDark);
