@@ -193,7 +193,7 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed, bool lifting)
+	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed, unsigned struck)
 	{
 		temperament = m.temperament;
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -204,10 +204,10 @@ namespace instrument
 		}
 		arm(m, sr);
 		note = n;
-		restrike(m, vel, routed, lifting);
+		restrike(m, vel, routed, struck);
 	}
 
-	void ModularVoice::restrike(const Model &m, double vel, unsigned routed, bool lifting)
+	void ModularVoice::restrike(const Model &m, double vel, unsigned routed, unsigned struck)
 	{
 		age = silenceTime = 0.0;
 		pedalSustained = false;
@@ -232,13 +232,11 @@ namespace instrument
 				bodyStale[i] = true;
 			}
 			moduleKeyboardPosition[i] = keyboardPosition(note);
-			if (m.modules[i].hearsKey(note) && m.modules[i].onRelease == lifting) // the others only answer by sympathy
+			if (m.modules[i].hearsKey(note) && (struck & (1u << i))) // the others only answer by sympathy
 			{
 				keyboardKey[i] = note;
 				latched[i] = false;
 				beginAttack(i, m);
-				if (lifting)
-					strokeHold[i] = touch::RELEASE_STROKE_SECONDS;
 			}
 		}
 	}
@@ -363,12 +361,6 @@ namespace instrument
 		refreshKeys();
 	}
 
-	void ModularVoice::strikeOnRelease(int i, int key, double vel, const Model &m)
-	{
-		playKey(i, key, vel, m, false);
-		strokeHold[i] = touch::RELEASE_STROKE_SECONDS;
-	}
-
 	void ModularVoice::refreshKeys()
 	{
 		keyDown = pedalSustained = false;
@@ -457,6 +449,7 @@ namespace instrument
 		moduleSilence[i] = 0.0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
 		moduleHeld[i] = true;
+		strokeHold[i] = 0.0;
 		double pressure = m.modules[i].release;
 		const auto &jawari = m.noteMaps[i].jawari;
 		// A plucked drone has no key damper. Reserve travel above the factory

@@ -12,6 +12,7 @@
 #include "widgets/KeyboardOptions.h"
 #include "widgets/JingleMenu.h"
 #include "widgets/MeendControl.h"
+#include "widgets/KeyTimingControl.h"
 #include "widgets/RoomKeyRow.h"
 #include "widgets/ShakeDialog.hpp"
 #include "widgets/SitarEditor.h"
@@ -311,6 +312,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 					shown->addControl(std::make_unique<FluteMenu>(state, ms.prefix));
 				shown->addParameterMenu(state, ms.prefix + "voicing");
 				shown->addControl(std::make_unique<KeyboardOptions>(state, ms.prefix));
+				shown->addControl(std::make_unique<KeyTimingControl>(state, ms.prefix));
 				shown->addButton("Done");
 				presentDialog(std::move(shown));
 				return;
@@ -324,6 +326,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 			shown->addParameterMenu(state, ms.prefix + instrument::bridge::THREAD_ID);
 			shown->addParameterMenu(state, ms.prefix + "voicing");
 			shown->addControl(std::make_unique<KeyboardOptions>(state, ms.prefix));
+			shown->addControl(std::make_unique<KeyTimingControl>(state, ms.prefix));
 			shown->addControl(std::make_unique<MeendControl>(state, ms.prefix));
 			auto &drone = shown->addParameterSwitch(state, ms.prefix + instrument::AUTO_TANPURA_ID, "Auto tanpura  /  Play with transport");
 			shown->enableForChoice(drone, *state.getParameter(ms.prefix + "string_set"), instrument::Tanpura);

@@ -54,6 +54,7 @@ Free software under the AGPL-3.0.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
 - Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**. Click its graph to give each module its own curve (zone, narrow or wide zone, low or high keys near, always near) and its own phase.
 - Let a module play when its key comes back up (**On release** in its **Play**, **Body**, **Drum**, **Bells** or **Flutes** dialog): the speed of the lift sets the stroke, the pedal holds it. Aftertouch, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
+- Delay a module's answer to its keys by up to 200 ms, by a fixed time or the later the softer. Short notes keep their length and the late module still rings with the others.
 - In a host, each module's separate output can carry the room: the **Dry** / **Room** button of its mixer strip. The four outputs then add up to the main mix.
 - Tune each of the twelve notes with the **Tune** strip on the right, up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Keys, held notes, the sequencer and the sympathetic strings follow.
 - Switch the room off with the **Room** button of its panel: every module leaves dry, at the level of its direct sound.

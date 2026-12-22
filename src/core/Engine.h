@@ -7,6 +7,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
+#include "core/KeyDelay.h"
 #include "core/OutputStage.h"
 #include "core/QuietGate.h"
 #include "core/RoomDSP.h"
@@ -79,6 +80,9 @@ namespace instrument
 		void clearAfterDivergence();
 		void renderStem(int module, const ModuleSignals &played, const ModuleSignals &board, double headroomGain, double levelGain,
 						double &left, double &right);
+		KeyDelay delays;
+		void playDelayedKeys(); // once per sample
+		void liftKey(int note, float velocity, unsigned modules);
 		void openVoice(int slot); // a slot the keyboard has just started, -1 for none
 
 		double sampleRate = 48000.0;

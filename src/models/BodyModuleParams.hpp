@@ -53,6 +53,8 @@ namespace instrument
 		int keyShift = 0; // semitones from the key to the note it plays
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
 		bool stemInRoom = false; // its separate output carries the room
+		double noteDelay = 0.0; // s between a key and the module's answer
+		bool softerIsLater = false; // the delay grows as the key is struck softer, none at full velocity
 		bool onRelease = false; // a key plays the module as it comes back up
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly
 		double pitchOffset = 0.0; // semitones

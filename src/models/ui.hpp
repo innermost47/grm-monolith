@@ -154,7 +154,7 @@ namespace ui {
 		int modalMaxHeight = 500;
 		int meendValueWidth = 80;
 		int sitarTabs = 36;
-		int drumWidth = 760, drumHeight = 450, drumHint = 44;
+		int drumWidth = 760, drumHeight = 484, drumHint = 44;
 		int sitarDiagram = 156;
 		int tarabWidth = 862;
 		int tarabHeight = 700;

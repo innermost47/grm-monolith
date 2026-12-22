@@ -76,6 +76,17 @@ int main(int argc, char **argv)
 		std::abs(state.getRawParameterValue("m2_size")->load() / sleigh.diameter - 1.0) < 0.02, "choosing one builds its bells and shakes them");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/bells.png");
+	auto *delay = named<juce::Slider>(editor, "Note Delay");
+	auto *softer = named<juce::ToggleButton>(editor, "Softer Is Later");
+	check(delay && softer, "its keys can answer later");
+	if (delay && softer)
+	{
+		delay->setValue(40.0, juce::sendNotificationSync);
+		softer->setToggleState(true, juce::sendNotificationSync);
+		flushChanges();
+		check(std::abs(state.getRawParameterValue("m2_note_delay")->load() - 40.0f) < 0.5f && state.getRawParameterValue("m2_note_delay_soft")->load() == 1.0f,
+			"by a fixed time, or the later the softer");
+	}
 	if (auto *done = button(editor, "Done"))
 		done->onClick();
 	auto *body = state.getParameter("m2_geom");

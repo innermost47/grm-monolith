@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <memory>
+#include "core/HeldKeys.h"
 #include "core/ModularVoice.h"
 
 namespace instrument
@@ -15,13 +16,15 @@ namespace instrument
 		void reset();
 		// `replaced` flags the modules that have become another instrument (one bit each): their notes fade out.
 		void update(const Model &model, double sampleRate, unsigned replaced = 0);
-		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid.
-		int attack(const Model &model, int note, double velocity, double sampleRate);
+		static constexpr unsigned ALL_MODULES = (1u << NUM_MODULES) - 1;
+		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid. Only `modules` feel the
+		// key; `late`: others felt it before, and share their voice with them.
+		int attack(const Model &model, int note, double velocity, double sampleRate, unsigned modules = ALL_MODULES, bool late = false);
 		// The key that has just been lifted plays the modules that wait for it, at `velocity`, or as it was struck
 		// when negative. Returns a new slot, like attack().
-		int attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift);
+		int attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift, unsigned modules = ALL_MODULES);
 		// False when the key was not down.
-		bool releaseKey(const Model &model, int key, bool pedal, double lift);
+		bool releaseKey(const Model &model, int key, bool pedal, double lift, unsigned modules = ALL_MODULES);
 		void collect();
 		// The wheel pulls only the notes whose key is held, and a new note starts with the wheel where it is.
 		// A released note keeps the pull it had, so its release never bends.
@@ -36,14 +39,18 @@ namespace instrument
 		int size() const { return count; }
 
 	private:
-		unsigned route(const Model &model, int key, double velocity);
-		unsigned routeRelease(const Model &model, int key, double velocity);
-		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, bool lifting);
-		void forget(int key);
-		std::array<int, MIDI_KEY_COUNT> pressed{};
-		std::array<double, MIDI_KEY_COUNT> velocities{};
-		std::array<unsigned, MIDI_KEY_COUNT> destinations{};
-		int down = 0;
+		enum class Stroke
+		{
+			Press, // the first modules to feel a key open its voice
+			Late,  // the others join it
+			Lift   // the key comes back up
+		};
+		static unsigned waitingForLift(const Model &model);
+		int strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke);
+		unsigned route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);
+		bool awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const;
+		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck);
+		std::array<HeldKeys, NUM_MODULES> held;
 		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};
 		int count = 0;

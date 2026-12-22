@@ -33,6 +33,7 @@ namespace instrument
 	void Engine::reset()
 	{
 		voices.reset();
+		delays.clear();
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			drones[i].configure(model.modules[i], model.noteMaps[i], sampleRate, true);
@@ -177,6 +178,8 @@ namespace instrument
 
 	void Engine::noteOn(int note, float velocity)
 	{
+		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
+			return;
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (const int action = model.noteMaps[i].gesture(note))
@@ -185,7 +188,33 @@ namespace instrument
 				drones[i].strike(action, strength);
 				sympatheticWires[i].pluck(action, strength);
 			}
-		openVoice(voices.attack(model, note, velocity, sampleRate));
+		unsigned now = 0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			const auto &module = model.modules[m];
+			const double wait = module.noteDelay * (module.softerIsLater ? 1.0 - strength : 1.0);
+			if (!delays.press(m, note, velocity, std::llround(wait * sampleRate)))
+				now |= 1u << m;
+		}
+		if (now != 0)
+			openVoice(voices.attack(model, note, velocity, sampleRate, now));
+	}
+
+	void Engine::playDelayedKeys()
+	{
+		DelayedKey event;
+		while (delays.pop(event))
+			if (event.press)
+				openVoice(voices.attack(model, event.key, event.velocity, sampleRate, 1u << event.module, true));
+			else
+				liftKey(event.key, event.velocity, 1u << event.module);
+		delays.advance();
+	}
+
+	void Engine::liftKey(int note, float velocity, unsigned modules)
+	{
+		if (voices.releaseKey(model, note, sustainPedalDown, pedalLift, modules))
+			openVoice(voices.attackOnRelease(model, note, velocity, sampleRate, pedalLift, modules));
 	}
 
 	void Engine::openVoice(int slot)
@@ -199,8 +228,14 @@ namespace instrument
 
 	void Engine::noteOff(int note, float velocity)
 	{
-		if (voices.releaseKey(model, note, sustainPedalDown, pedalLift))
-			openVoice(voices.attackOnRelease(model, note, velocity, sampleRate, pedalLift));
+		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
+			return;
+		unsigned now = 0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (!delays.lift(m, note, velocity))
+				now |= 1u << m;
+		if (now != 0)
+			liftKey(note, velocity, now);
 	}
 
 	void Engine::setPressure(double amount)
@@ -458,6 +493,7 @@ namespace instrument
 		{
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
+			playDelayedKeys();
 			if (blockTransport.playing)
 				tickTanpura();
 			exchangeBridgeMotion();

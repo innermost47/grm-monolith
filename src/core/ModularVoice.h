@@ -8,6 +8,7 @@
 #include "core/LfoRouting.hpp"
 #include "core/GestureSource.h"
 #include "core/ResonatorBank.h"
+#include "core/TouchConstants.hpp"
 #include "core/Tuning.h"
 #include "core/SnareBed.h"
 #include "core/SympatheticCoupling.h"
@@ -29,12 +30,12 @@ namespace instrument
 		void reset();
 
 		// Plays `note` on every module (each with its own exciter).
-		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0, bool lifting = false);
+		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0, unsigned struck = ~0u);
 		// Reuse the same solved bodies, modal displacements and oscillator phases.
-		// `lifting`: the key comes back up and plays the modules that wait for it; the others only answer by sympathy.
-		void restrike(const Model &model, double velocity, unsigned routed = 0, bool lifting = false);
-		// The lifted key plays module `i` again in this voice.
-		void strikeOnRelease(int i, int key, double velocity, const Model &model);
+// Modules out of `struck` only answer by sympathy.
+		void restrike(const Model &model, double velocity, unsigned routed = 0, unsigned struck = ~0u);
+		// The stroke of a lifted key: no key will release it.
+		void holdStroke(int i) { strokeHold[i] = touch::RELEASE_STROKE_SECONDS; }
 		int assignedKey(int i) const { return keyboardKey[i]; }
 		bool onCurrentFret(int i, int key) const { return fretKeys[i][key - MIDI_NOTE_MIN]; }
 		bool inAttackChord(int i, int key) const { return chordKeys[i][key - MIDI_NOTE_MIN]; }

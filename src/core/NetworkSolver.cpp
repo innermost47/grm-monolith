@@ -22,6 +22,7 @@
 #include "core/DirectPathDesign.h"
 #include "core/EarlyReflectionDesign.h"
 #include "core/MaterialLibrary.h"
+#include "core/NoteDelayConstants.hpp"
 #include "core/NoteMapSolver.h"
 #include "core/PianoScaleSolver.h"
 #include "core/SoundboardSolver.h"
@@ -113,6 +114,8 @@ namespace instrument
 			m.flute = readChoice(s, p + flutes::PARAMETER);
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
 			m.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
+			m.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
+			m.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;
 			m.onRelease = s.get(p + touch::TRIGGER_ID, 0.0f) >= 0.5f;
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));

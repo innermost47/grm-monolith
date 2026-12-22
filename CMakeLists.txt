@@ -98,6 +98,7 @@ juce_add_binary_data(GrmMonolithBinaryData
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
 set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyDelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyboardVoices.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareBed.cpp

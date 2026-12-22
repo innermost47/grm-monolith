@@ -5,6 +5,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/NoteDelayConstants.hpp"
 #include "core/RoomKeyConstants.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -395,6 +396,11 @@ namespace instrument
 			}
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Bool(modulePrefix(i) + STEM_ROOM_ID, "Output In Room", false));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(i) + notedelay::TIME_ID, "Note Delay", 0.0f, notedelay::MAX_MS, 0.0f, "ms"));
+				p.push_back(ParamDef::Bool(modulePrefix(i) + notedelay::SOFTER_ID, "Softer Is Later", false));
+			}
 			return p;
 		}();
 

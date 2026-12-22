@@ -5,6 +5,7 @@
 #include "DrumKeyboard.h"
 #include "KeyboardOptions.h"
 #include "KnobWriter.h"
+#include "KeyTimingControl.h"
 #include "../models/ui.hpp"
 
 // The drum a membrane is: choosing one builds it (dimensions, skin, hands), then every knob still turns.
@@ -25,6 +26,7 @@ private:
 	const ui::Palette palette;
 	juce::ComboBox drums, voicing;
 	KeyboardOptions range;
+	KeyTimingControl delay;
 	juce::Label hint;
 	DrumKeyboard keyboard;
 	int drum = 0;
