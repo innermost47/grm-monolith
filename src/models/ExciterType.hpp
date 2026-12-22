@@ -25,6 +25,12 @@ namespace instrument
 		return exciter == ExciterStrike || exciter == ExciterPluck || exciter == ExciterShake;
 	}
 
+	// Keeps feeding the body while the key is held: the hand or the breath can press harder.
+	constexpr bool drivesHeldNote(int exciter)
+	{
+		return !isImpulsive(exciter) || exciter == ExciterShake;
+	}
+
 	// Plays the note itself: the pluck's push, the jet's delay and the glottis follow the note's frequency.
 	constexpr bool readsNoteFrequency(int exciter)
 	{

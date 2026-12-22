@@ -8,6 +8,7 @@
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
 #include "core/Tuning.h"
+#include "core/TouchConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include <algorithm>
 #include <iterator>
@@ -381,6 +382,9 @@ namespace instrument
 			for (int i = 0; i < OCTAVE_SEMITONES; ++i)
 				p.push_back(ParamDef::Float(temperament::commaId(i), "Tune " + Tuning::pitchClassName(i), toFloat(-temperament::MAX_COMMAS),
 										   toFloat(temperament::MAX_COMMAS), 0.0f, "commas"));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + touch::TRIGGER_ID, "Key Trigger",
+					{std::begin(touch::TRIGGERS), std::end(touch::TRIGGERS)}));
 			return p;
 		}();
 

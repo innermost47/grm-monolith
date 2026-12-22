@@ -52,6 +52,7 @@ namespace instrument
 		double bend = 0.0;	  // semitones the player bends the sounding note, without changing string or bore
 		int keyShift = 0; // semitones from the key to the note it plays
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
+		bool onRelease = false; // a key plays the module as it comes back up
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly
 		double pitchOffset = 0.0; // semitones
 		double size = 0.65;		 // m: string/bar length, membrane/plate/bell diameter, tube or vocal tract length

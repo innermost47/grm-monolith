@@ -337,7 +337,7 @@ namespace grm
 			label.setFont(getComboBoxFont(box));
 			label.setJustificationType(juce::Justification::left);
 			label.setColour(juce::Label::textColourId, juce::Colour(palette.warmWhite));
-			label.setBorderSize(juce::BorderSize<int>(0, 0, 0, 0));
+			label.setBorderSize({1, 5, 1, 5});
 		}
 
 		juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox &box, juce::Label &label)

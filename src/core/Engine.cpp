@@ -169,17 +169,32 @@ namespace instrument
 				drones[i].strike(action, strength);
 				sympatheticWires[i].pluck(action, strength);
 			}
-		const int freeVoice = voices.attack(model, note, velocity, sampleRate);
-		if (freeVoice < 0)
-			return;
-		for (int m = 0; m < NUM_MODULES; ++m)
-			room.keyRenderer().attack(freeVoice, m);
-		voiceCompressors[freeVoice].reset();
+		openVoice(voices.attack(model, note, velocity, sampleRate));
 	}
 
-	void Engine::noteOff(int note)
+	void Engine::openVoice(int slot)
 	{
-		voices.releaseKey(model, note, sustainPedalDown, pedalLift);
+		if (slot < 0)
+			return;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			room.keyRenderer().attack(slot, m);
+		voiceCompressors[slot].reset();
+	}
+
+	void Engine::noteOff(int note, float velocity)
+	{
+		if (voices.releaseKey(model, note, sustainPedalDown, pedalLift))
+			openVoice(voices.attackOnRelease(model, note, velocity, sampleRate, pedalLift));
+	}
+
+	void Engine::setPressure(double amount)
+	{
+		voices.applyPressure(std::clamp(amount, 0.0, 1.0));
+	}
+
+	void Engine::setKeyPressure(int note, double amount)
+	{
+		voices.applyKeyPressure(note, std::clamp(amount, 0.0, 1.0));
 	}
 
 	void Engine::setSustainPedal(bool down)

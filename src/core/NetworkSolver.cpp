@@ -8,6 +8,7 @@
 #include "core/KeyRangeConstants.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
+#include "core/TouchConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -110,6 +111,7 @@ namespace instrument
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
 			m.flute = readChoice(s, p + flutes::PARAMETER);
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
+			m.onRelease = s.get(p + touch::TRIGGER_ID, 0.0f) >= 0.5f;
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");

@@ -29,9 +29,12 @@ namespace instrument
 		void reset();
 
 		// Plays `note` on every module (each with its own exciter).
-		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0);
+		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0, bool lifting = false);
 		// Reuse the same solved bodies, modal displacements and oscillator phases.
-		void restrike(const Model &model, double velocity, unsigned routed = 0);
+		// `lifting`: the key comes back up and plays the modules that wait for it; the others only answer by sympathy.
+		void restrike(const Model &model, double velocity, unsigned routed = 0, bool lifting = false);
+		// The lifted key plays module `i` again in this voice.
+		void strikeOnRelease(int i, int key, double velocity, const Model &model);
 		int assignedKey(int i) const { return keyboardKey[i]; }
 		bool onCurrentFret(int i, int key) const { return fretKeys[i][key - MIDI_NOTE_MIN]; }
 		bool inAttackChord(int i, int key) const { return chordKeys[i][key - MIDI_NOTE_MIN]; }
@@ -78,6 +81,7 @@ namespace instrument
 			wheel = travel;
 		}
 		void applyVibrato(double depth) { vibratoDepth = depth; }
+		void applyPressure(double amount) { pressure = amount; } // aftertouch, 0 to 1
 		double getMeend() const { return meendPull; }
 		double getAge() const { return age; }
 		// What a module radiates (before its pan), and its panned output.
@@ -120,6 +124,9 @@ namespace instrument
 		bool pedalSustained = false;
 		double meendPull = 0.0;
 		double wheel = 0.0, wheelNow = 0.0, vibratoDepth = 0.0, vibratoPhase = 0.0;
+		double pressure = 0.0, pressureNow = 0.0;
+		double strokeHold[NUM_MODULES]{}; // seconds before a stroke of a lifted key is released
+		bool pedalDown = false;
 		void moveWheels(double elapsed);
 		double bendOf(const BodyModuleParams &params) const;
 		int keyboardKey[NUM_MODULES]{};

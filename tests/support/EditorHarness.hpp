@@ -52,6 +52,19 @@ namespace grmtest::editor
 		}
 	}
 
+	// A button that shows at the next screen refresh: waits for it, for a second at most.
+	inline juce::TextButton *awaitButton(juce::Component &parent, const juce::String &caption)
+	{
+		for (int i = 0; i < 100; ++i)
+		{
+			flushChanges();
+			if (auto *found = button(parent, caption))
+				return found;
+			juce::Thread::sleep(10);
+		}
+		return nullptr;
+	}
+
 	inline bool preview(juce::Component &component, const juce::String &fileName)
 	{
 		const auto image = component.createComponentSnapshot(component.getLocalBounds());

@@ -5,6 +5,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
+#include "core/TouchConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include "core/PresetState.h"
 
@@ -337,6 +338,10 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			engine.setPitchWheel(msg.getPitchWheelValue());
 		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(instrument::wheels::MODULATION))
 			engine.setModulationWheel(msg.getControllerValue() / 127.0);
+		else if (msg.isChannelPressure())
+			engine.setPressure(msg.getChannelPressureValue() / 127.0);
+		else if (msg.isAftertouch())
+			engine.setKeyPressure(msg.getNoteNumber(), msg.getAfterTouchValue() / 127.0);
 	};
 
 	for (const auto metadata : midiMessages)
@@ -363,7 +368,10 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())
-			engine.noteOff(msg.getNoteNumber());
+		{
+			const int lift = msg.getVelocity();
+			engine.noteOff(msg.getNoteNumber(), lift == 0 || lift == instrument::touch::UNMEASURED_VELOCITY ? -1.0f : msg.getFloatVelocity());
+		}
 	}
 
 	playStepsUntil(numSamples - 1);

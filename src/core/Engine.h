@@ -41,7 +41,8 @@ namespace instrument
 		void glideSequencerModule(int moduleIdx, int noteNum, float velocity,
 			float strikeZone = SEQ_ARTICULATION_INHERIT, float hardness = SEQ_ARTICULATION_INHERIT);
 		void noteOn(int note, float velocity);
-		void noteOff(int note);
+		// `velocity` of the lift for the modules played by it; negative: as the key was struck.
+		void noteOff(int note, float velocity = -1.0f);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down);
 		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.
@@ -50,6 +51,9 @@ namespace instrument
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
 		void setPitchWheel(int value);
 		void setModulationWheel(double depth); // 0 to 1
+		// Aftertouch, 0 to 1: of the whole keyboard, and of one key.
+		void setPressure(double amount);
+		void setKeyPressure(int note, double amount);
 		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);
 
@@ -72,6 +76,7 @@ namespace instrument
 				  double transportPpq, double bpm, double masterGain, double keyGain);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 		void clearAfterDivergence();
+		void openVoice(int slot); // a slot the keyboard has just started, -1 for none
 
 		double sampleRate = 48000.0;
 		Model model;

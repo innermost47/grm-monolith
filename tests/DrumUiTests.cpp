@@ -30,7 +30,7 @@ int main(int argc, char **argv)
 	set(state, "m1_geom", 3.0f);
 	set(state, "m1_keytrack", 1.0f);
 	flushChanges();
-	auto *open = button(editor, "Drum");
+	auto *open = awaitButton(editor, "Drum");
 	check(open != nullptr, "a membrane offers its drums");
 	if (!open)
 		return 1;
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
 
 	set(state, "m2_geom", 4.0f);
 	flushChanges();
-	auto *bells = button(editor, "Bells");
+	auto *bells = awaitButton(editor, "Bells");
 	check(bells != nullptr, "a bell offers its sets of small bells");
 	if (!bells)
 		return 1;
@@ -81,7 +81,7 @@ int main(int argc, char **argv)
 	auto *body = state.getParameter("m2_geom");
 	body->setValueNotifyingHost(body->convertTo0to1(static_cast<float>(instrument::GEOM_OPEN_TUBE)));
 	flushChanges();
-	auto *flutes = button(editor, "Flutes");
+	auto *flutes = awaitButton(editor, "Flutes");
 	check(flutes != nullptr, "a tube offers the flutes of the world");
 	if (!flutes)
 		return 1;

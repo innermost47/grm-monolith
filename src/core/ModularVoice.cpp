@@ -8,6 +8,8 @@
 #include "core/Drums.h"
 #include "core/Flutes.h"
 #include "core/ShakeConstants.hpp"
+#include "core/TouchConstants.hpp"
+#include "core/DamperConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
@@ -112,6 +114,8 @@ namespace instrument
 		c.breath = std::clamp(p.shape, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
+		if (drivesHeldNote(p.exciter))
+			c.force *= 1.0 + touch::PRESSURE_FORCE * pressureNow;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness + p.stroke.hardness - drums::NEUTRAL, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double velocityHardness = hardnessMaximum * std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
@@ -142,6 +146,9 @@ namespace instrument
 		keyDown = false;
 		pedalSustained = false;
 		keyboardClock = 0.0;
+		pressureNow = pressure;
+		pedalDown = false;
+		std::fill(std::begin(strokeHold), std::end(strokeHold), 0.0);
 		wheelNow = wheel; // a new note starts with the wheel where it is
 		vibratoPhase = 0.0;
 		age = 0.0;
@@ -186,7 +193,7 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed)
+	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed, bool lifting)
 	{
 		temperament = m.temperament;
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -197,10 +204,10 @@ namespace instrument
 		}
 		arm(m, sr);
 		note = n;
-		restrike(m, vel, routed);
+		restrike(m, vel, routed, lifting);
 	}
 
-	void ModularVoice::restrike(const Model &m, double vel, unsigned routed)
+	void ModularVoice::restrike(const Model &m, double vel, unsigned routed, bool lifting)
 	{
 		age = silenceTime = 0.0;
 		pedalSustained = false;
@@ -225,11 +232,13 @@ namespace instrument
 				bodyStale[i] = true;
 			}
 			moduleKeyboardPosition[i] = keyboardPosition(note);
-			if (m.modules[i].hearsKey(note)) // the others only answer by sympathy
+			if (m.modules[i].hearsKey(note) && m.modules[i].onRelease == lifting) // the others only answer by sympathy
 			{
 				keyboardKey[i] = note;
 				latched[i] = false;
 				beginAttack(i, m);
+				if (lifting)
+					strokeHold[i] = touch::RELEASE_STROKE_SECONDS;
 			}
 		}
 	}
@@ -352,6 +361,12 @@ namespace instrument
 			triggerModule(i, key, vel, m, sampleRate);
 		}
 		refreshKeys();
+	}
+
+	void ModularVoice::strikeOnRelease(int i, int key, double vel, const Model &m)
+	{
+		playKey(i, key, vel, m, false);
+		strokeHold[i] = touch::RELEASE_STROKE_SECONDS;
 	}
 
 	void ModularVoice::refreshKeys()
@@ -578,6 +593,7 @@ namespace instrument
 
 	void ModularVoice::applyPedal(double lift)
 	{
+		pedalDown = lift >= static_cast<double>(damper::SWITCH) / damper::FULL;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (moduleHasNote[i] && bodies[i].pianoKey() >= 0 && (!moduleHeld[i] || latched[i]))
 				bodies[i].setExtraDamping(moduleDamper[i] * (1.0 - lift), dt);
@@ -671,6 +687,7 @@ namespace instrument
 		wheelNow += (wheel - wheelNow) * (1.0 - std::exp(-elapsed / wheels::SMOOTHING_SECONDS));
 		if (std::abs(wheel - wheelNow) < wheels::SETTLED)
 			wheelNow = wheel;
+		pressureNow += (pressure - pressureNow) * (1.0 - std::exp(-elapsed / touch::SMOOTHING_SECONDS));
 		vibratoPhase = std::fmod(vibratoPhase + elapsed * wheels::VIBRATO_HZ, 1.0);
 	}
 
@@ -701,6 +718,8 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			if (strokeHold[i] > 0.0 && (strokeHold[i] -= elapsed) <= 0.0)
+				liftKey(i, pedalDown);
 			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive() && !gliding[i])
 				continue;
 			const auto &gesture = gestures[i];

@@ -62,6 +62,8 @@ namespace instrument
 			const auto &module = model.modules[i];
 			if (!module.keyboardEnabled || module.geom == GEOM_OFF)
 				continue;
+			if (module.onRelease) // rings by sympathy until the key comes back up
+				continue;
 			if (!module.hearsKey(key) || !model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
 			{
 				routed |= 1u << i;
@@ -88,10 +90,50 @@ namespace instrument
 		return needsSlot ? routed : (1u << NUM_MODULES) - 1;
 	}
 
-	void KeyboardVoices::releaseKey(const Model &model, int key, bool pedal, double lift)
+	unsigned KeyboardVoices::routeRelease(const Model &model, int key, double velocity)
+	{
+		unsigned routed = 0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			const auto &module = model.modules[i];
+			const unsigned bit = 1u << i;
+			routed |= bit;
+			if (!module.onRelease || module.geom == GEOM_OFF || !module.hearsKey(key) || !model.noteMaps[i].melodyKey(key) ||
+				!Drums::answers(module, key))
+				continue;
+			const int lane = group(model, i, key);
+			const auto carries = [&](const ModularVoice &voice)
+			{
+				const int last = voice.assignedKey(i);
+				return !voice.isFading() && voice.isActive() &&
+					(lane < 0 ? voice.getNote() == key : last >= 0 && group(model, i, last) == lane);
+			};
+			const auto slot = std::find_if(begin(), end(), [&](int index) { return carries(slots[index]); });
+			if (slot != end())
+				slots[*slot].strikeOnRelease(i, key, velocity, model);
+			else
+				routed &= ~bit;
+		}
+		return routed;
+	}
+
+	int KeyboardVoices::attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift)
+	{
+		if (velocity < 0.0)
+			velocity = velocities[key];
+		const unsigned routed = routeRelease(model, key, velocity);
+		if (routed == (1u << NUM_MODULES) - 1)
+			return -1;
+		const int slot = open(model, key, velocity, sampleRate, routed, true);
+		slots[slot].applyPedal(lift);
+		return slot;
+	}
+
+	bool KeyboardVoices::releaseKey(const Model &model, int key, bool pedal, double lift)
 	{
 		if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
-			return;
+			return false;
+		const int before = down;
 		forget(key);
 		for (int slot : *this)
 		{
@@ -129,6 +171,7 @@ namespace instrument
 			}
 			voice.applyPedal(lift);
 		}
+		return down < before;
 	}
 
 	void KeyboardVoices::collect()
@@ -189,6 +232,21 @@ namespace instrument
 		const unsigned routed = route(model, note, velocity);
 		if (routed == (1u << NUM_MODULES) - 1)
 			return -1;
+		if (model.persistentStrings)
+			for (int i : *this)
+			{
+				auto &voice = slots[i];
+				if (voice.isFading() || voice.getNote() != note)
+					continue;
+				voice.applyWheel(wheel);
+				voice.restrike(model, velocity);
+				return -1;
+			}
+		return open(model, note, velocity, sampleRate, routed, false);
+	}
+
+	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, bool lifting)
+	{
 		const int limit = model.persistentStrings ? MIDI_KEY_COUNT : MAX_VOICES;
 		int playing = 0, released = -1, held = -1, fading = -1, free = 0;
 		for (int i : *this)
@@ -198,12 +256,6 @@ namespace instrument
 			if (i == free)
 				++free;
 			auto &voice = slots[i];
-			if (model.persistentStrings && !voice.isFading() && voice.getNote() == note)
-			{
-				voice.applyWheel(wheel);
-				voice.restrike(model, velocity);
-				return -1;
-			}
 			int &candidate = voice.isFading() ? fading : (voice.isKeyDown() ? held : released);
 			if (candidate < 0 || voice.getAge() > slots[candidate].getAge())
 				candidate = i;
@@ -227,7 +279,8 @@ namespace instrument
 		}
 		slots[free].applyWheel(wheel);
 		slots[free].applyVibrato(vibrato);
-		slots[free].start(model, note, velocity, sampleRate, routed);
+		slots[free].applyPressure(pressure);
+		slots[free].start(model, note, velocity, sampleRate, routed, lifting);
 		return free;
 	}
 
@@ -245,5 +298,20 @@ namespace instrument
 		for (int i : *this)
 			if (slots[i].isKeyDown() && !slots[i].isFading())
 				slots[i].applyVibrato(depth);
+	}
+
+	void KeyboardVoices::applyPressure(double amount)
+	{
+		pressure = amount;
+		for (int i : *this)
+			if (slots[i].isKeyDown() && !slots[i].isFading())
+				slots[i].applyPressure(amount);
+	}
+
+	void KeyboardVoices::applyKeyPressure(int key, double amount)
+	{
+		for (int i : *this)
+			if (slots[i].isKeyDown() && !slots[i].isFading() && slots[i].getNote() == key)
+				slots[i].applyPressure(amount);
 	}
 }
