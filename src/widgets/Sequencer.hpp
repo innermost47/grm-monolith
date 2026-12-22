@@ -107,9 +107,16 @@ public:
 			const int step = playheadVisible ? seqData.currentStep.load() : -1;
 			const int pattern = seqData.editedPattern.load();
 			const bool hostPlaying = seqData.hostPlaying.load();
-			if (step != lastDrawnStep || pattern != lastDrawnPattern)
+			const bool open = phraseEditor.isOpen();
+			if (step != lastDrawnStep)
 			{
+				if (!open)
+					for (const int moved : {lastDrawnStep, step})
+						repaintStep(moved);
 				lastDrawnStep = step;
+			}
+			if (pattern != lastDrawnPattern)
+			{
 				lastDrawnPattern = pattern;
 				changed = true;
 			}
@@ -136,11 +143,15 @@ public:
 				drawnStrikePosition[t] = strikePosition;
 				const auto phrase = seqData.phrases.get(pattern, t);
 				const double position = phrase != nullptr && phrase->enabled ? phrasePosition(t) : -1.0;
-				changed |= phrase != drawnPhrase[t] || position != drawnPosition[t];
+				changed |= phrase != drawnPhrase[t];
+				if (position != drawnPosition[t] && phrase != nullptr && !open)
+					for (const double moved : {drawnPosition[t], position})
+						if (moved >= 0.0)
+							repaint(PhrasePainter::previewPlayhead(stepArea(trackAreas()[t]), *phrase, moved));
 				drawnPhrase[t] = phrase;
 				drawnPosition[t] = position;
 			}
-			if (changed && phraseEditor.isOpen())
+			if (changed && open)
 				repaint(getLocalBounds().removeFromTop(static_cast<int>(HEADER_HEIGHT)));
 			else if (changed)
 				repaint();
@@ -192,7 +203,8 @@ public:
 			return;
 		const auto areas = trackAreas();
 		for (int t = 0; t < instrument::NUM_MODULES; ++t)
-			drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), trackColour(t), areas[t]);
+			if (g.clipRegionIntersects(areas[t].getSmallestIntegerContainer()))
+				drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), trackColour(t), areas[t]);
 	}
 
 	void mouseDown(const juce::MouseEvent& e) override
@@ -512,6 +524,19 @@ private:
 		return seqData.phrasePattern.load() == seqData.editedPattern.load() ? seqData.phrasePositions[static_cast<size_t>(t)].load() : -1.0;
 	}
 	static juce::Rectangle<float> stepArea(juce::Rectangle<float> trackArea) { return trackArea.reduced(4.0f).withTrimmedLeft(TRACK_HEADER_WIDTH); }
+
+	// The column of a step on every track: all that moves when the sequencer goes from one step to the next.
+	void repaintStep(int step)
+	{
+		if (step < first || step >= last())
+			return;
+		for (const auto &track : trackAreas())
+		{
+			const auto area = stepArea(track);
+			const float width = area.getWidth() / static_cast<float>(last() - first);
+			repaint(area.withX(area.getX() + static_cast<float>(step - first) * width).withWidth(width).expanded(1.0f).getSmallestIntegerContainer());
+		}
+	}
 
 	bool shouldShowPlayhead() const
 	{

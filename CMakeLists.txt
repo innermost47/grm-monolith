@@ -31,7 +31,7 @@ FetchContent_MakeAvailable(cppgrm)
 
 FetchContent_Declare(juce
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG        8.0.4
+    GIT_TAG        8.0.15
     GIT_SHALLOW    ON
 )
 FetchContent_MakeAvailable(juce)
@@ -76,6 +76,8 @@ clap_juce_extensions_plugin(TARGET GrmMonolith
 target_compile_definitions(GrmMonolith PUBLIC
     JUCE_WEB_BROWSER=0)
 
+# Released as VST3 and never as VST2: the identifiers stay as they are, for the sessions already saved.
+target_compile_definitions(GrmMonolith_VST3 PRIVATE JUCE_IGNORE_VST3_MISMATCHED_PARAMETER_ID_WARNING=1)
 target_compile_definitions(GrmMonolith_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 target_sources(GrmMonolith_Standalone PRIVATE src/StandaloneApp.cpp)
 target_include_directories(GrmMonolith_Standalone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")

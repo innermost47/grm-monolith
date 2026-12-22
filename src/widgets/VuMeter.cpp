@@ -27,11 +27,19 @@ void VuMeter::Side::take(float peak)
 		held *= PEAK_FALL;
 }
 
+std::pair<int, int> VuMeter::Side::drawn() const
+{
+	const int lit = level >= CLIP_FROM ? SEGMENTS + 1 : juce::jmin(SEGMENTS, (int)(level * (float)SEGMENTS) + 1);
+	return {lit, held > 0.0f ? juce::jmin(SEGMENTS - 1, (int)(held * (float)SEGMENTS)) : -1};
+}
+
 void VuMeter::setPeaks(float l, float r)
 {
+	const auto before = std::pair(left.drawn(), right.drawn());
 	left.take(l);
 	right.take(r);
-	repaint();
+	if (std::pair(left.drawn(), right.drawn()) != before)
+		repaint();
 }
 
 void VuMeter::paintSide(juce::Graphics& g, juce::Rectangle<float> area, const Side& side) const

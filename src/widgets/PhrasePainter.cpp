@@ -14,6 +14,7 @@ namespace
 	constexpr int BEND_LINES = 16;
 	constexpr float MIN_LINE_SPACING = 7.0f;	// pixels under which a level of the grid is left out
 	constexpr float MIN_LABEL_ROW = 7.0f;
+	constexpr float PLAYHEAD_WIDTH = 1.5f;
 	constexpr float FILL_ALPHA = 0.14f;
 	constexpr float NOTE_ALPHA = 0.35f;			// of a silent note; the rest follows its velocity
 
@@ -115,6 +116,21 @@ void PhrasePainter::grid(juce::Graphics &g, const ui::PhraseFrame &frame, const 
 		group *= 4.0;
 }
 
+ui::PhraseFrame PhrasePainter::previewFrame(juce::Rectangle<float> area, const Phrase &phrase)
+{
+	ui::PhraseFrame frame;
+	frame.area = area.reduced(2.0f, 3.0f);
+	frame.end = phrase.length;
+	frame.fitNotes(phrase.notes);
+	return frame;
+}
+
+juce::Rectangle<int> PhrasePainter::previewPlayhead(juce::Rectangle<float> area, const Phrase &phrase, double playhead)
+{
+	const float x = previewFrame(area, phrase).x(playhead);
+	return area.withX(x).withWidth(PLAYHEAD_WIDTH).expanded(1.0f, 0.0f).getSmallestIntegerContainer();
+}
+
 void PhrasePainter::preview(juce::Graphics &g, juce::Rectangle<float> area, const Phrase &phrase, const instrument::SequencerGrid &grid, int lane, juce::Colour colour, double playhead)
 {
 	const ui::Palette palette;
@@ -122,10 +138,7 @@ void PhrasePainter::preview(juce::Graphics &g, juce::Rectangle<float> area, cons
 	g.setColour(juce::Colour(palette.charcoalDark));
 	g.fillRoundedRectangle(area, 3.0f);
 	g.reduceClipRegion(area.toNearestInt());
-	ui::PhraseFrame frame;
-	frame.area = area.reduced(2.0f, 3.0f);
-	frame.end = phrase.length;
-	frame.fitNotes(phrase.notes);
+	const auto frame = previewFrame(area, phrase);
 	PhrasePainter::grid(g, frame, grid, 0.0);
 	notes(g, frame, phrase, colour.withAlpha(lane == instrument::LfoNone ? 0.9f : 0.4f), false);
 	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
@@ -136,7 +149,7 @@ void PhrasePainter::preview(juce::Graphics &g, juce::Rectangle<float> area, cons
 	if (playhead >= 0.0)
 	{
 		g.setColour(juce::Colour(palette.gold));
-		g.fillRect(frame.x(playhead), area.getY(), 1.5f, area.getHeight());
+		g.fillRect(frame.x(playhead), area.getY(), PLAYHEAD_WIDTH, area.getHeight());
 	}
 }
 

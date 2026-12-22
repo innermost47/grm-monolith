@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <utility>
 #include "../models/ui.hpp"
 
 class VuMeter : public juce::Component
@@ -18,6 +19,7 @@ private:
 		float level = 0.0f, held = 0.0f;
 		int hold = 0;
 		void take(float peak);
+		std::pair<int, int> drawn() const; // the lit segments and the peak's one: all that the eye can see change
 	};
 	Side left, right;
 	void paintSide(juce::Graphics& g, juce::Rectangle<float> area, const Side& side) const;

@@ -14,6 +14,11 @@ public:
 	static void grid(juce::Graphics &g, const ui::PhraseFrame &frame, const instrument::SequencerGrid &grid, double snap);
 	// The whole phrase at a glance: its notes, its curves and the one last edited in front.
 	static void preview(juce::Graphics &g, juce::Rectangle<float> area, const instrument::Phrase &phrase, const instrument::SequencerGrid &grid, int lane, juce::Colour colour, double playhead);
+	// The strip of the preview that shows the playhead at this place, in quarters.
+	static juce::Rectangle<int> previewPlayhead(juce::Rectangle<float> area, const instrument::Phrase &phrase, double playhead);
 	// "3.2" for the second beat of the third bar.
 	static juce::String position(double quarters, const instrument::SequencerGrid &grid);
+
+private:
+	static ui::PhraseFrame previewFrame(juce::Rectangle<float> area, const instrument::Phrase &phrase);
 };
