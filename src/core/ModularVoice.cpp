@@ -89,6 +89,7 @@ namespace instrument
 			bodies[i].reset();
 			radiation[i].reset();
 			film[i].reset();
+			headAir[i].reset();
 			exciters[i].stop();
 			for (auto &oscillator : lfos[i])
 				oscillator.reset();
@@ -540,6 +541,7 @@ namespace instrument
 		bodies[moduleIdx].reset();
 		radiation[moduleIdx].reset();
 		film[moduleIdx].reset();
+		headAir[moduleIdx].reset();
 		lid[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
 		pendingAttack[moduleIdx] = false;
@@ -803,6 +805,7 @@ namespace instrument
 				film[i].tune(params.thickness, context.frequency, context.velocityOf(flutes::FORCE, 1.0), sampleRate);
 			else if (film[i].enabled())
 				film[i].reset();
+			headAir[i].configure(Drums::radiationCorner(params), sampleRate);
 			if (pendingAttack[i])
 			{
 				pendingAttack[i] = false;
@@ -950,6 +953,8 @@ namespace instrument
 				}
 			}
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
+			if (headAir[i].enabled())
+				v[i] = headAir[i].tick(v[i]);
 			if (radiation[i].enabled())
 				// Lip flow is the product of both valve openings (Fletcher 2006): the voice
 				// modulates every radiated harmonic, hence sidebands around each of them.

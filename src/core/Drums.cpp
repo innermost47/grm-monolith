@@ -5,6 +5,7 @@
 #include <cmath>
 #include "core/DrumConstants.hpp"
 #include "core/HandConstants.hpp"
+#include "core/topologies/TopologyRegistry.h"
 
 namespace instrument
 {
@@ -68,6 +69,13 @@ namespace instrument
 	double Drums::handLevel(const BodyModuleParams &p)
 	{
 		return drums::HEADS[p.drum].level;
+	}
+
+	double Drums::radiationCorner(const BodyModuleParams &p)
+	{
+		if (p.geom != GEOM_MEMBRANE || p.drum <= DrumZones)
+			return 0.0;
+		return std::min(SPEED_OF_SOUND / (PI * p.size), TopologyRegistry::forGeometry(GEOM_MEMBRANE)->fundamental(p));
 	}
 
 	double Drums::patch(const BodyModuleParams &p)

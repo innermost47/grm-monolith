@@ -11,9 +11,11 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr int MAX_DIAMETERS = 26, CIRCLES = 10;
-		constexpr double SCAN_STEP = 0.1, SCAN_END = 30.0; // past the last mode kept
+		constexpr int MAX_DIAMETERS = 28, CIRCLES = 12;
+		constexpr double SCAN_STEP = 0.1, SCAN_END = 34.0; // past the last mode kept
 		constexpr int BISECTIONS = 40;
+		constexpr double STABLE_STEP = 2.0; // of the slope's term, under the 2.78 Runge-Kutta allows
+		constexpr int SERIES_TERMS = 24;
 		constexpr double PICKUP_ANGLE = 0.6; // as MembraneTopology: no diameter hides every mode
 	}
 
@@ -89,9 +91,31 @@ namespace instrument
 			const double r = half * 0.5 * h, source = -k * k * density[static_cast<std::size_t>(half)] * value;
 			return half == 0 ? source / (2.0 * m + 2.0) : source - (2.0 * m + 1.0) * slope / r;
 		};
+		// Near the centre the slope's term is too stiff to integrate, the more so for many diameters: the density is flat
+		// there, and g is the power series of the Bessel function.
+		const int start = static_cast<int>(std::ceil((2.0 * m + 1.0) / STABLE_STEP));
+		const auto series = [&](double r, double &slope)
+		{
+			const double quarter = -0.25 * k * k * density[0] * r * r;
+			double term = 1.0, sum = 1.0;
+			slope = 0.0;
+			for (int j = 1; j <= SERIES_TERMS; ++j)
+			{
+				term *= quarter / (j * (m + j));
+				sum += term;
+				slope += 2.0 * j * term / r;
+			}
+			return sum;
+		};
+		g = series(start * h, d);
 		if (mode)
+		{
 			mode->shape[0] = m == 0 ? 1.0 : 0.0;
-		for (int i = 0; i < STEPS; ++i)
+			double unused = 0.0;
+			for (int i = 1; i <= start; ++i)
+				mode->shape[static_cast<std::size_t>(i)] = std::pow(i * h, m) * series(i * h, unused);
+		}
+		for (int i = start; i < STEPS; ++i)
 		{
 			const int at = 2 * i;
 			const double k1 = d, l1 = bend(at, g, d);

@@ -6,12 +6,15 @@
 #include <complex>
 #include <cstdio>
 #include <vector>
+#include "core/Bessel.h"
 #include "core/CoreConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/Drums.h"
 #include "core/LoadedHead.h"
 #include "core/MaterialLibrary.h"
+#include "support/DrumReference.hpp"
 #include "support/OfflineRenderer.h"
+#include "support/PresetSound.h"
 #include "support/RoomFinishOverrides.h"
 
 namespace grmtest
@@ -150,6 +153,59 @@ namespace grmtest
 			return std::exp(mean / sum);
 		}
 
+		// Without a window, which would fade the attack in: the recordings were measured so.
+		double bandPower(const std::vector<float> &out, double from, double seconds, double low, double high)
+		{
+			const int first = static_cast<int>(from * RATE), length = static_cast<int>(seconds * RATE);
+			double power = 0.0;
+			for (int bin = static_cast<int>(std::ceil(low * seconds)); bin < high * seconds; ++bin)
+			{
+				const double turn = 2.0 * std::cos(2.0 * PI * bin / length);
+				double last = 0.0, older = 0.0;
+				for (int i = first; i < first + length; ++i)
+				{
+					const double next = 0.5 * (out[2 * i] + out[2 * i + 1]) + turn * last - older;
+					older = last;
+					last = next;
+				}
+				power += last * last + older * older - turn * last * older;
+			}
+			return power;
+		}
+
+		// Against recorded drums: the bright bands, those a listener misses first when a stroke sounds filtered.
+		bool recordings()
+		{
+			constexpr int BRIGHT = 4;
+			constexpr double WIDEST_DB = 11.0;
+			bool ok = true;
+			for (const auto &r : DRUM_REFERENCES)
+			{
+				RenderScenario s;
+				s.sampleRate = RATE;
+				s.durationSeconds = 0.4;
+				s.parameterOverrides = PresetSound::load(r.preset);
+				s.events = {ScenarioEvent::noteOn(0.05, r.key, 0.8f)};
+				const auto out = OfflineRenderer().render(s);
+				double level[DrumReference::BANDS], whole = 0.0, distance = 0.0;
+				for (int b = 0; b < DrumReference::BANDS; ++b)
+				{
+					level[b] = bandPower(out, 0.05, 0.3, DrumReference::EDGES_HZ[b], DrumReference::EDGES_HZ[b + 1]);
+					whole += level[b];
+				}
+				std::printf("  %-9s %-8s against recordings, dB per band:", r.preset, r.stroke);
+				for (int b = 0; b < DrumReference::BANDS; ++b)
+				{
+					const double apart = 10.0 * std::log10(level[b] / whole) - r.db[b];
+					std::printf(" %+.0f", apart);
+					distance += b >= BRIGHT ? apart * apart / (DrumReference::BANDS - BRIGHT) : 0.0;
+				}
+				std::printf(", %.1f above 1.2 kHz\n", std::sqrt(distance));
+				ok &= std::sqrt(distance) < WIDEST_DB;
+			}
+			return check(ok, "the strokes are as bright as recorded ones");
+		}
+
 		bool modes()
 		{
 			const DrumHead bareHead{"Bare"};
@@ -160,6 +216,11 @@ namespace grmtest
 				worst = std::max(worst, std::abs(ratioOf(bare, static_cast<int>(z[0]), static_cast<int>(z[1])) * bare.lowest() / z[2] - 1.0));
 			std::printf("  bare head, worst error against the Bessel zeros: %.2e\n", worst);
 			bool ok = check(worst < 1e-3, "an unloaded head is the ideal membrane");
+			double residue = 0.0;
+			for (int i = 0; i < bare.count(); ++i)
+				residue = std::max(residue, std::abs(Bessel::firstKind(bare.diameters(i), bare.ratio(i) * bare.lowest())));
+			std::printf("  %d modes, first at k = %.4f, largest J_m(k) %.1e\n", bare.count(), bare.lowest(), residue);
+			ok &= check(bare.count() == DRUM_MODE_CAPACITY && std::abs(bare.lowest() / 2.4048 - 1.0) < 1e-3 && residue < 1e-3, "to its last mode, with none invented");
 
 			// Table I of arXiv:0809.1320, the experimental column, against the first overtone.
 			const double tabla[][3] = {{0, 1, 1.03}, {1, 1, 2.00}, {2, 1, 3.00}, {0, 2, 3.00}, {3, 1, 4.00}, {1, 2, 4.00}, {0, 3, 5.04}, {4, 1, 5.03}, {2, 2, 5.08}};
@@ -182,6 +243,7 @@ namespace grmtest
 	{
 		bool ok = modes();
 		ok &= hands();
+		ok &= recordings();
 		for (int drum = DrumTabla; drum < DrumCount; ++drum)
 		{
 			double loudest = 0.0, softest = 1e9, total = 0.0;

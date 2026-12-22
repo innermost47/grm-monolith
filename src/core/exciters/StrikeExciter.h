@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <random>
+#include "core/CoreConstants.hpp"
+#include "core/OnePoleLowpass.h"
 #include "core/exciters/Exciter.h"
 #include "core/exciters/StrikePulse.h"
 #include "core/exciters/FeltHammer.h"
@@ -23,5 +26,10 @@ namespace instrument
 		FeltHammer hammer;
 		double amount = 0.0;
 		double level = 1.0;
+		// The skin of a hand does not land as one smooth body.
+		std::minstd_rand rng{EXCITER_NOISE_SEED + 3};
+		std::uniform_real_distribution<double> noise{-1.0, 1.0};
+		OnePoleLowpass texture, smoother;
+		double texturePole = 0.0, textureGain = 0.0;
 	};
 }

@@ -22,7 +22,7 @@
   <PARAM id="m1_pos" value="0.5"/>
   <PARAM id="m1_release" value="0.0"/>
   <PARAM id="m1_size" value="0.53"/>
-  <PARAM id="m1_tension" value="1900.0"/>
+  <PARAM id="m1_tension" value="900.0"/>
   <PARAM id="m1_thickness" value="0.0004"/>
   <PARAM id="m1_tilt" value="0.12"/>
   <PARAM id="m2_distance" value="0.8"/>
@@ -35,7 +35,7 @@
   <PARAM id="m2_keytrack" value="0.0"/>
   <PARAM id="m2_loss" value="0.009"/>
   <PARAM id="m2_material" value="0.0"/>
-  <PARAM id="m2_out_mix" value="1.0"/>
+  <PARAM id="m2_out_mix" value="0.6"/>
   <PARAM id="m2_release" value="0.0"/>
   <PARAM id="m2_shake_sync" value="8.0"/>
   <PARAM id="m2_size" value="0.02"/>

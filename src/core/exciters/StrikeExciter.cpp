@@ -4,6 +4,7 @@
 #include <cmath>
 #include "core/CoreConstants.hpp"
 #include "core/HammerConstants.hpp"
+#include "core/HandConstants.hpp"
 #include "core/exciters/ContactModel.h"
 
 namespace instrument
@@ -12,11 +13,15 @@ namespace instrument
 	{
 		stop();
 		level = 1.0;
+		textureGain = 0.0;
 		if (c.handSpeed > 0.0)
 		{
 			amount = 1.0;
 			level = c.handLevel;
 			hammer.strike(c.hammer, 1, c.handSpeed, c.sampleRate);
+			// Two equal poles, brought back to the wanted deviation.
+			texturePole = std::exp(-2.0 * PI * hand::GRAIN_HZ / c.sampleRate);
+			textureGain = hand::GRAIN * std::sqrt(3.0 * std::pow(1.0 + texturePole, 3) / ((1.0 - texturePole) * (1.0 + texturePole * texturePole)));
 			return;
 		}
 		amount = c.pianoAmount;
@@ -44,6 +49,9 @@ namespace instrument
 		// The body is linear: the hand meets it at its real amplitude, the instrument hears it at its own level.
 		contact.displacement /= level;
 		contact.freeVelocity /= level;
-		return pulseForce + amount * level * hammer.next(contact);
+		const double force = level * hammer.next(contact);
+		if (textureGain > 0.0 && force > 0.0)
+			return force * (1.0 + textureGain * smoother.process(texture.process(noise(rng), texturePole), texturePole));
+		return pulseForce + amount * force;
 	}
 }

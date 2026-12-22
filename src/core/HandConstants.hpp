@@ -28,10 +28,13 @@ namespace instrument::hand
 		{TIP_MASS, 1.0, 0.007},
 		{4.0 * TIP_MASS, 4.0, 0.014},
 		{4.0 * FINGER_MASS, 12.0, 0.03},
-		{0.2 * HAND_MASS, 40.0, 0.045},
+		{0.2 * HAND_MASS, 40.0, 0.055},
 	};
 
 	constexpr double SPEED = 5.0;		// m/s, a full blow at the drum's own force (estimate)
 	constexpr double LIFT = 60.0;		// m/s^2, the player takes the hand back (estimate)
-	constexpr double FIRMNESS_OCTAVES = 3.0; // of the flesh's stiffening, over the Hardness knob (estimate)
+	constexpr double FIRMNESS_OCTAVES = 4.0; // of the flesh's stiffening, over the Hardness knob (estimate)
+	// A hand does not land as one smooth body: the relative deviation of its force and how fast it varies. Fitted to the
+	// octave spectra of recorded djembe, darbuka and tabla strokes (tools/drums/stroke_spectra.py).
+	constexpr double GRAIN = 0.12, GRAIN_HZ = 2200.0;
 }
