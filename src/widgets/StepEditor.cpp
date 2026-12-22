@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "StepEditor.h"
+
+StepEditor::StepEditor(std::unique_ptr<NoteGridPicker> notePicker, std::unique_ptr<StepCurveLanes> curveLanes)
+	: notes(std::move(notePicker)), curves(std::move(curveLanes))
+{
+	addAndMakeVisible(*notes);
+	addAndMakeVisible(*curves);
+	const int width = std::max(notes->getWidth(), dimensions.stepEditorMinWidth);
+	setSize(width, notes->getHeight() + StepCurveLanes::LANES * juce::roundToInt(static_cast<float>(width) * dimensions.stepLaneAspect));
+}
+
+void StepEditor::show(juce::Component &from, juce::Rectangle<int> target, std::unique_ptr<StepEditor> editor)
+{
+	// Inside the editor, not its top-level window: a host applies the display's scale to the editor alone (the VST3
+	// wrapper's setScaleFactor is a transform on the editor), and this window must share it.
+	juce::Component *window = from.findParentComponentOfClass<juce::AudioProcessorEditor>();
+	if (window == nullptr)
+		window = from.getTopLevelComponent();
+	juce::CallOutBox::launchAsynchronously(std::move(editor), window->getLocalArea(&from, target), window);
+}
+
+void StepEditor::resized()
+{
+	auto area = getLocalBounds();
+	notes->setBounds(area.removeFromTop(notes->getHeight()).withSizeKeepingCentre(notes->getWidth(), notes->getHeight()));
+	curves->setBounds(area.reduced(dimensions.notePickerPadding, 0).withTrimmedBottom(dimensions.notePickerPadding));
+}

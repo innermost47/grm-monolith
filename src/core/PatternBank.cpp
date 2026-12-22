@@ -20,7 +20,11 @@ namespace instrument
 				const auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
 				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {
 					step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load(), step.strikeZone.load(), step.hardness.load(), step.hold.load()};
+				for (size_t c = 0; c < SEQ_CURVES; ++c)
+					snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)].curves[c] = step.curves[c].load();
 			}
+			for (size_t c = 0; c < SEQ_CURVES; ++c)
+				snapshot.curveTargets[static_cast<size_t>(t)][c] = data.patterns[pattern].curveTargets[static_cast<size_t>(t)][c].load();
 			snapshot.phrases[static_cast<size_t>(t)] = data.phrases.get(pattern, t);
 		}
 		snapshot.sound = data.sounds.get(pattern);
@@ -42,7 +46,11 @@ namespace instrument
 				step.gate.store(values.gate);
 				step.strikeZone.store(values.strikeZone);
 				step.hardness.store(values.hardness);
+				for (size_t c = 0; c < SEQ_CURVES; ++c)
+					step.curves[c].store(values.curves[c]);
 			}
+			for (size_t c = 0; c < SEQ_CURVES; ++c)
+				data.patterns[pattern].curveTargets[static_cast<size_t>(t)][c].store(snapshot.curveTargets[static_cast<size_t>(t)][c]);
 			data.phrases.restore(pattern, t, snapshot.phrases[static_cast<size_t>(t)]);
 		}
 	}

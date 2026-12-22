@@ -162,6 +162,8 @@ namespace ui {
 		int tarabIndexWidth = 44;
 		int tarabControlWidth = 144;
 		int notePickerPadding = 6;
+		int stepEditorMinWidth = 320;
+		float stepLaneAspect = 0.09f; // height of a curve against the width of its window
 	};
 
 	struct FontFamily

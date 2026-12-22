@@ -121,11 +121,11 @@ namespace instrument
 
 	// The sequencer has its own voice: it never steals a played note, and each track only excites its module
 	// while the four bodies keep ringing and singing together.
-	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
+	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch)
 	{
 		if (!acceptsStep(moduleIdx))
 			return;
-		triggerTrack(sequencerVoice, VOICE_POOL_SIZE, moduleIdx, noteNum, velocity, strikeZone, hardness, false);
+		triggerTrack(sequencerVoice, VOICE_POOL_SIZE, moduleIdx, noteNum, velocity, touch, false);
 	}
 
 	void Engine::tickTanpura()
@@ -140,7 +140,7 @@ namespace instrument
 				const int course = courses::TANPURA_ORDER[stroke];
 				if (!model.modules[i].stringCourse || model.modules[i].stringCourse == course + 1)
 					triggerTrack(tanpuraVoices[stroke], VOICE_POOL_SIZE + 1 + stroke, i, courses::TANPURA_KEYS[course],
-						courses::TANPURA_TOUCH, SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT, true);
+						courses::TANPURA_TOUCH, {}, true);
 				countdown[i] = model.tanpuraSamples[stroke];
 				nextStroke[i] = (stroke + 1) % AUTO_WIRES;
 			}
@@ -148,23 +148,23 @@ namespace instrument
 		}
 	}
 
-	void Engine::triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness, bool automatic)
+	void Engine::triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic)
 	{
 		if (!voice.isActive())
 		{
 			voiceCompressors[slot].reset();
 			voice.arm(model, sampleRate, automatic);
 		}
-		voice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, strikeZone, hardness);
+		voice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, touch);
 		eachRoom([&](RoomDSP &r) { r.keyRenderer().attack(slot, moduleIdx); });
 	}
 
-	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
+	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch)
 	{
 		if (!acceptsStep(moduleIdx))
 			return;
-		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, strikeZone, hardness))
-			triggerSequencerModule(moduleIdx, noteNum, velocity, strikeZone, hardness);
+		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, touch))
+			triggerSequencerModule(moduleIdx, noteNum, velocity, touch);
 	}
 
 	void Engine::releaseSequencerModule(int moduleIdx)

@@ -15,6 +15,7 @@
 #include "core/ChikariStrings.h"
 #include "core/VoiceCompressor.h"
 #include "models/Model.hpp"
+#include "models/StepTouch.hpp"
 #include "models/OutputBuses.hpp"
 #include "models/TransportState.hpp"
 
@@ -35,13 +36,11 @@ namespace instrument
 			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled;
 		}
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
-		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity,
-			float strikeZone = SEQ_ARTICULATION_INHERIT, float hardness = SEQ_ARTICULATION_INHERIT);
+		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		void releaseSequencerModule(int moduleIdx);
 		// The note sounding on sequencer track `moduleIdx` slides to `noteNum` without a new attack; a module that no
 		// longer sounds (silenced by the safety net) plays `noteNum` afresh instead.
-		void glideSequencerModule(int moduleIdx, int noteNum, float velocity,
-			float strikeZone = SEQ_ARTICULATION_INHERIT, float hardness = SEQ_ARTICULATION_INHERIT);
+		void glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		void noteOn(int note, float velocity);
 		// `velocity` of the lift for the modules played by it; negative: as the key was struck.
 		void noteOff(int note, float velocity = -1.0f);
@@ -96,7 +95,7 @@ namespace instrument
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
 		int nextStroke[NUM_MODULES]{}, countdown[NUM_MODULES]{};
 		void tickTanpura();
-		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness, bool automatic);
+		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
 		RoomDSP room;
 		// The same room around one module alone, for each separate output the host has enabled: their sum is the

@@ -75,6 +75,20 @@ namespace instrument
 		return body;
 	}
 
+	void GestureTargets::scale(int target, float share, BodyModuleParams &params)
+	{
+		if (target == LfoToot)
+			params.lips.toot = params.lips.toot && share >= 0.5f;
+		else if (target == LfoNose)
+			params.lips.nose = params.lips.nose && share >= 0.5f;
+		else if (auto *setting = field(params, target))
+		{
+			const auto &law = knob(target);
+			*setting = law.min < 0.0f && law.max > 0.0f ? *setting * share
+				: static_cast<double>(law.valueAt(law.travelOf(static_cast<float>(*setting)) * share));
+		}
+	}
+
 	float GestureTargets::value(int target, float travel) { return knob(target).valueAt(travel); }
 	float GestureTargets::travel(int target, float value) { return knob(target).travelOf(value); }
 }

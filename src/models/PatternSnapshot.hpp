@@ -17,7 +17,13 @@ namespace instrument
 	{
 		PatternTiming timing{};
 		std::array<std::array<StepValues, SEQ_CAPACITY>, SEQ_TRACKS> tracks;
+		std::array<std::array<int, SEQ_CURVES>, SEQ_TRACKS> curveTargets{};
 		std::array<std::shared_ptr<const Phrase>, SEQ_TRACKS> phrases;
+		// Whether both play the same steps, curves and phrases.
+		bool sameMusic(const PatternSnapshot &other) const
+		{
+			return tracks == other.tracks && curveTargets == other.curveTargets && samePhrases(other);
+		}
 		bool samePhrases(const PatternSnapshot &other) const
 		{
 			for (std::size_t t = 0; t < phrases.size(); ++t)

@@ -61,6 +61,8 @@ namespace instrument
 	constexpr double SEQ_RANDOM_SLIDE_CHANCE = 0.2; // share of the gated steps a random pattern ties to the next one
 	// A step's values before any edit: off, no slide, this velocity, and each track's own note.
 	constexpr float SEQ_DEFAULT_VELOCITY = 0.8f;
+	constexpr int SEQ_CURVES = 3;				// curves of a track, each on a knob of its choice
+	constexpr float SEQ_CURVE_DEFAULT = 1.0f; // a step's share of that knob: all of it
 	constexpr float SEQ_ARTICULATION_INHERIT = -1.0f; // use the module's Strike Point / velocity-driven Hardness
 	constexpr int SEQ_DEFAULT_NOTES[SEQ_TRACKS] = {48, 60, 67, 72};
 	// Patterns: the four tracks' steps, one bar each, in banks A to D (as GRM Hand Pan). In the patterns' MIDI mode,

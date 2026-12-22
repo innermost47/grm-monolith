@@ -13,11 +13,6 @@ class NoteGridPicker : public juce::Component
 public:
 	NoteGridPicker(float cellWidth, int currentNote, juce::Colour accentColour, std::function<void(int)> onPick);
 
-	// Shows a picker in a call-out pointing at `target` (in `from`'s coordinates), inside the plugin's editor: it
-	// takes the scale the host gives the editor.
-	static void show(juce::Component &from, juce::Rectangle<int> target, float cellWidth, int currentNote, juce::Colour accentColour,
-					 std::function<void(int)> onPick);
-
 	void paint(juce::Graphics &g) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;

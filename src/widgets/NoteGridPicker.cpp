@@ -28,18 +28,6 @@ NoteGridPicker::NoteGridPicker(float width, int currentNote, juce::Colour accent
 			juce::roundToInt(2.0f * static_cast<float>(dimensions.notePickerPadding) + static_cast<float>(octaveRows()) * cellHeight));
 }
 
-void NoteGridPicker::show(juce::Component &from, juce::Rectangle<int> target, float cellWidth, int currentNote, juce::Colour accentColour,
-						  std::function<void(int)> onPick)
-{
-	// Inside the editor, not its top-level window: a host applies the display's scale to the editor alone (the VST3
-	// wrapper's setScaleFactor is a transform on the editor), and the picker must share it.
-	juce::Component *window = from.findParentComponentOfClass<juce::AudioProcessorEditor>();
-	if (window == nullptr)
-		window = from.getTopLevelComponent();
-	juce::CallOutBox::launchAsynchronously(std::make_unique<NoteGridPicker>(cellWidth, currentNote, accentColour, std::move(onPick)),
-										   window->getLocalArea(&from, target), window);
-}
-
 int NoteGridPicker::octaveRows()
 {
 	return HIGHEST_OCTAVE - LOWEST_OCTAVE + 1;

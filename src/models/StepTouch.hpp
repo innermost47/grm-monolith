@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include "core/CoreConstants.hpp"
+
+namespace instrument
+{
+	// How a sequencer step plays its module, besides its note and its velocity.
+	struct StepTouch
+	{
+		// What the step's curves do to the knobs they aim at: `share` of the knob's setting.
+		struct Knob
+		{
+			int target = 0; // see StepCurves
+			float share = SEQ_CURVE_DEFAULT;
+		};
+
+		double strikeZone = SEQ_ARTICULATION_INHERIT;
+		double hardness = SEQ_ARTICULATION_INHERIT;
+		std::array<Knob, SEQ_CURVES> knobs{};
+	};
+}

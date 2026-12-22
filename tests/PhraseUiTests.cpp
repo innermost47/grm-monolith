@@ -21,23 +21,6 @@ namespace
 		passed &= ok;
 	}
 
-	juce::MouseEvent mouse(juce::Component &c, juce::Point<float> at, juce::Point<float> down, juce::ModifierKeys mods, int clicks, bool dragged)
-	{
-		const auto now = juce::Time::getCurrentTime();
-		return {juce::Desktop::getInstance().getMainMouseSource(), at, mods, juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
-				&c, &c, now, down, now, clicks, dragged};
-	}
-
-	void dragMouse(juce::Component &c, juce::Point<float> from, juce::Point<float> to, int extra = 0, int clicks = 1)
-	{
-		const juce::ModifierKeys mods(juce::ModifierKeys::leftButtonModifier | extra);
-		c.mouseDown(mouse(c, from, from, mods, clicks, false));
-		if (from != to)
-			for (int k = 1; k <= 8; ++k)
-				c.mouseDrag(mouse(c, from + (to - from) * (k / 8.0f), from, mods, clicks, true));
-		c.mouseUp(mouse(c, to, from, mods, clicks, from != to));
-	}
-
 	bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
 }
 

@@ -136,13 +136,13 @@ namespace instrument
 			heldStep[t] = plays && s.hold.load() ? patternPosition + 1 : 0;
 			heldPattern[t] = pattern;
 			if (plays && sounding[t] && tied[t])
-				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), s.strikeZone.load(), s.hardness.load());
+				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, patternPosition));
 			else
 			{
 				if (sounding[t])
 					engine.releaseSequencerModule(t);
 				if (plays)
-					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), s.strikeZone.load(), s.hardness.load());
+					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, patternPosition));
 			}
 			sounding[t] = plays;
 			tied[t] = plays && s.slide.load();

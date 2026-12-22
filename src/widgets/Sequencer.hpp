@@ -18,7 +18,7 @@
 #include "../style/Theme.hpp"
 #include "../style/IconLibrary.h"
 #include "../core/PhraseEdit.h"
-#include "NoteGridPicker.h"
+#include "StepEditor.h"
 #include "PhraseEditor.h"
 #include "PhrasePainter.h"
 
@@ -34,7 +34,7 @@ public:
 		std::function<float(int)> strikePositionOf; // normalized 0 (centre) .. 1 (edge)
 		std::function<juce::String(int)> strikePointLabelOf;
 		std::function<juce::String(int)> hardnessLabelOf;
-		PhraseEditor::ControlOf controlOf; // a knob's name and sense on a track, for the phrase editor
+		PhraseEditor::ControlOf controlOf; // a knob's name and sense on a track, for the phrase and step curves
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
@@ -273,6 +273,9 @@ public:
 		case ClickZone::Gate:
 			setTooltip("Click to cycle note / slide / off. Shift-click to hold until the next attack or stop.");
 			break;
+		case ClickZone::Note:
+			setTooltip("Click for the note and the curves of the steps. The wheel moves the note.");
+			break;
 		case ClickZone::Velocity:
 			setTooltip(articulationName(track, 0));
 			break;
@@ -376,14 +379,8 @@ private:
 		switch (zone)
 		{
 		case ClickZone::Velocity:
-			// Preserve the current velocity-shaped hardness the first time velocity is edited, then let
-			// the two step lanes vary independently. Right-clicking Hardness restores this linked response.
-			if (step.hardness.load() < 0.0f)
-			{
-				const float previousVelocity = juce::jlimit(0.0f, 1.0f, step.velocity.load());
-				step.hardness.store(static_cast<float>(std::pow(previousVelocity, instrument::MIDI_VELOCITY_HARDNESS_CURVE)));
-			}
-			step.velocity.store(juce::jlimit(0.05f, 1.0f, normalized));
+			// The two lanes vary independently from here. Right-clicking Hardness links them again.
+			instrument::SequencerData::setVelocity(step, normalized);
 			break;
 		case ClickZone::StrikeZone:
 			step.strikeZone.store(normalized);
@@ -825,7 +822,7 @@ private:
 	{
 		auto& step = seqData.steps(trackIdx)[stepIdx];
 		juce::Component::SafePointer<StepSequencerComponent> self(this);
-		NoteGridPicker::show(*this, targetArea.toNearestInt(), targetArea.getWidth(), step.note.load(), trackColour(trackIdx),
+		auto notes = std::make_unique<NoteGridPicker>(targetArea.getWidth(), step.note.load(), trackColour(trackIdx),
 			[self, &step](int note)
 			{
 				if (self == nullptr)
@@ -836,6 +833,9 @@ private:
 				self->edits.endSequence();
 				self->repaint();
 			});
+		auto curves = std::make_unique<StepCurveLanes>(seqData, edits, exciterAccess.controlOf, trackIdx, stepIdx,
+			juce::Range<int>(first, last()), trackColour(trackIdx));
+		StepEditor::show(*this, targetArea.toNearestInt(), std::make_unique<StepEditor>(std::move(notes), std::move(curves)));
 	}
 
 	template <class Change>

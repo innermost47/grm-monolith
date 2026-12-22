@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <array>
 #include <atomic>
 #include "core/CoreConstants.hpp"
 
@@ -17,5 +18,6 @@ namespace instrument
 		std::atomic<int> note{60};
 		std::atomic<float> strikeZone{SEQ_ARTICULATION_INHERIT}; // normalized centre-to-edge; inherit module control
 		std::atomic<float> hardness{SEQ_ARTICULATION_INHERIT}; // fraction of module Hardness maximum; inherit velocity response
+		std::array<std::atomic<float>, SEQ_CURVES> curves{SEQ_CURVE_DEFAULT, SEQ_CURVE_DEFAULT, SEQ_CURVE_DEFAULT}; // shares of the track's curve knobs
 	};
 }

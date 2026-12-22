@@ -14,5 +14,6 @@ namespace instrument
 		std::atomic<PatternTiming> timing{};
 		using TrackSteps = std::array<StepState, SEQ_CAPACITY>;
 		std::array<TrackSteps, SEQ_TRACKS> tracks;
+		std::array<std::array<std::atomic<int>, SEQ_CURVES>, SEQ_TRACKS> curveTargets{}; // see StepCurves
 	};
 }

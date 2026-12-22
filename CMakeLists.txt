@@ -113,6 +113,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseTake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureShapes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureTargets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepCurves.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
@@ -230,6 +231,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/IconButton.cpp
     src/widgets/IconChoiceSelector.cpp
     src/widgets/NoteGridPicker.cpp
+    src/widgets/StepCurveLanes.cpp
+    src/widgets/StepEditor.cpp
     src/widgets/PatternSelector.cpp
     src/widgets/PhrasePainter.cpp
     src/widgets/PhraseCanvas.cpp

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
+#include "core/StepCurves.h"
 #include "core/JingleCluster.h"
 #include "core/Drums.h"
 #include "core/Flutes.h"
@@ -393,8 +394,7 @@ namespace instrument
 				liftKey(i, false);
 	}
 
-	void ModularVoice::triggerModule(int moduleIdx, int noteNum, double vel, const Model &m, double sr,
-		double strikeZone, double hardness)
+	void ModularVoice::triggerModule(int moduleIdx, int noteNum, double vel, const Model &m, double sr, const StepTouch &touch)
 	{
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !Drums::answers(m.modules[moduleIdx], noteNum))
 			return;
@@ -413,8 +413,7 @@ namespace instrument
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
 		gliding[moduleIdx] = false;
 		moduleVelocity[moduleIdx] = vel;
-		moduleStrikeZone[moduleIdx] = strikeZone;
-		moduleHardnessAmount[moduleIdx] = hardness;
+		setTouch(moduleIdx, touch);
 		fingerPosition[moduleIdx] = 0.0;
 		rebuildBody(moduleIdx, m);
 		beginAttack(moduleIdx, m);
@@ -450,14 +449,27 @@ namespace instrument
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
 		moduleHeld[i] = true;
 		strokeHold[i] = 0.0;
-		double pressure = m.modules[i].release;
+		moduleDamper[i] = keyDamping(i, m);
+		bodies[i].setExtraDamping(0.0, dt);
+	}
+
+	void ModularVoice::setTouch(int i, const StepTouch &touch)
+	{
+		moduleTouch[i] = touch;
+		moduleStrikeZone[i] = touch.strikeZone;
+		moduleHardnessAmount[i] = touch.hardness;
+	}
+
+	double ModularVoice::keyDamping(int i, const Model &m) const
+	{
+		const auto params = moduleParams(i, m);
+		double damping = params.release;
 		const auto &jawari = m.noteMaps[i].jawari;
 		// A plucked drone has no key damper. Reserve travel above the factory
 		// position for an intentional mute and keep full damping available.
-		if (jawari && jawari->spring > 0.0 && m.modules[i].exciter == ExciterPluck)
-			pressure = std::max(0.0, pressure - DEFAULT_DAMPER) / (1.0 - DEFAULT_DAMPER);
-		moduleDamper[i] = pressure * DAMPER_MAX_DECAY;
-		bodies[i].setExtraDamping(0.0, dt);
+		if (jawari && jawari->spring > 0.0 && params.exciter == ExciterPluck)
+			damping = std::max(0.0, damping - DEFAULT_DAMPER) / (1.0 - DEFAULT_DAMPER);
+		return damping * DAMPER_MAX_DECAY;
 	}
 
 	bool ModularVoice::takeDivergence()
@@ -467,15 +479,15 @@ namespace instrument
 		return happened;
 	}
 
-	bool ModularVoice::glideModule(const Model &m, int moduleIdx, int noteNum, double strikeZone, double hardness)
+	bool ModularVoice::glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch)
 	{
 		// A hand cannot slide from one stroke to the next: it strikes again.
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx] || Drums::playsStrokes(m.modules[moduleIdx]))
 			return false;
 		glideTargetF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
 		soundingKey[moduleIdx] = noteNum;
-		moduleStrikeZone[moduleIdx] = strikeZone;
-		moduleHardnessAmount[moduleIdx] = hardness;
+		setTouch(moduleIdx, touch);
+		moduleDamper[moduleIdx] = keyDamping(moduleIdx, m);
 		gliding[moduleIdx] = true;
 		bodyStale[moduleIdx] = true;
 		return true;
@@ -655,6 +667,7 @@ namespace instrument
 	BodyModuleParams ModularVoice::moduleParams(int i, const Model &m) const
 	{
 		BodyModuleParams params = m.modules[i];
+		StepCurves::apply(moduleTouch[i], params);
 		params.stroke = Drums::stroke(params, strokeKey[i]);
 		params.pitchOffset += params.stroke.bend * (1.0 - std::exp(-strokeTime[i] / params.stroke.bendSeconds));
 		if (fingerPosition[i] > 0.0 && m.noteMaps[i].stringSet == Sitar && params.exciter == ExciterPluck)

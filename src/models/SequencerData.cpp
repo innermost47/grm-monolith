@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "models/SequencerData.h"
+#include <algorithm>
 #include <random>
 #include "core/CoreConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
+#include "core/StepCurves.h"
 #include "models/LfoTarget.hpp"
 
 namespace instrument
@@ -48,6 +50,31 @@ namespace instrument
 		return true;
 	}
 
+	void SequencerData::setVelocity(StepState &step, float velocity)
+	{
+		if (step.hardness.load() < 0.0f)
+			step.hardness.store(static_cast<float>(std::pow(juce::jlimit(0.0f, 1.0f, step.velocity.load()), MIDI_VELOCITY_HARDNESS_CURVE)));
+		step.velocity.store(juce::jlimit(0.05f, 1.0f, velocity));
+	}
+
+	StepTouch SequencerData::touch(int pattern, int trackIdx, int stepIdx) const
+	{
+		const auto &step = steps(pattern, trackIdx)[static_cast<size_t>(stepIdx)];
+		const auto &targets = patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(trackIdx)];
+		StepTouch touch;
+		touch.strikeZone = step.strikeZone.load();
+		touch.hardness = step.hardness.load();
+		for (size_t c = 0; c < SEQ_CURVES; ++c)
+			touch.knobs[c] = {targets[c].load(), step.curves[c].load()};
+		return touch;
+	}
+
+	void SequencerData::straightenCurves(StepState &step)
+	{
+		for (auto &curve : step.curves)
+			curve.store(SEQ_CURVE_DEFAULT);
+	}
+
 	void SequencerData::resetStep(StepState &step, int trackIdx)
 	{
 		step.gate.store(false);
@@ -57,6 +84,7 @@ namespace instrument
 		step.note.store(SEQ_DEFAULT_NOTES[trackIdx]);
 		step.strikeZone.store(SEQ_ARTICULATION_INHERIT);
 		step.hardness.store(SEQ_ARTICULATION_INHERIT);
+		straightenCurves(step);
 	}
 
 	bool SequencerData::isUntouched(const StepState &step, int trackIdx)
@@ -64,7 +92,8 @@ namespace instrument
 		return !step.gate.load() && !step.slide.load() && !step.hold.load() && step.velocity.load() == SEQ_DEFAULT_VELOCITY &&
 			   step.note.load() == SEQ_DEFAULT_NOTES[trackIdx] &&
 			   step.strikeZone.load() == SEQ_ARTICULATION_INHERIT &&
-			   step.hardness.load() == SEQ_ARTICULATION_INHERIT;
+			   step.hardness.load() == SEQ_ARTICULATION_INHERIT &&
+			   std::all_of(step.curves.begin(), step.curves.end(), [](const auto &curve) { return curve.load() == SEQ_CURVE_DEFAULT; });
 	}
 
 	void SequencerData::selectPattern(int pattern)
@@ -98,8 +127,12 @@ namespace instrument
 		if (!isPattern(pattern))
 			return;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
 			for (auto &s : steps(pattern, t))
 				resetStep(s, t);
+			for (auto &target : curveTargets(pattern, t))
+				target.store(LfoNone);
+		}
 		sounds.clear(pattern);
 		phrases.clear(pattern);
 		patterns[pattern].timing.store({});
@@ -115,6 +148,9 @@ namespace instrument
 		{
 			if (phrases.get(pattern, t))
 				return true;
+			for (const auto &target : patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)])
+				if (target.load() != LfoNone)
+					return true;
 			for (const auto &s : steps(pattern, t))
 				if (!isUntouched(s, t))
 					return true;
@@ -161,6 +197,9 @@ namespace instrument
 		{
 			auto *trackXml = patternXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
+			for (int c = 0; c < SEQ_CURVES; ++c)
+				if (const auto knob = StepCurves::suffix(patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][static_cast<size_t>(c)].load()); !knob.empty())
+					trackXml->setAttribute("curve" + juce::String(c + 1), juce::String(knob));
 			for (int s = 0; s < SEQ_CAPACITY; ++s)
 			{
 				const auto &step = steps(pattern, t)[static_cast<size_t>(s)];
@@ -177,6 +216,9 @@ namespace instrument
 					stepXml->setAttribute("zone", static_cast<double>(step.strikeZone.load()));
 				if (step.hardness.load() >= 0.0f)
 					stepXml->setAttribute("hard", static_cast<double>(step.hardness.load()));
+				for (int c = 0; c < SEQ_CURVES; ++c)
+					if (const float share = step.curves[static_cast<size_t>(c)].load(); share != SEQ_CURVE_DEFAULT)
+						stepXml->setAttribute("c" + juce::String(c + 1), static_cast<double>(share));
 			}
 			if (const auto phrase = phrases.get(pattern, t))
 				writePhraseXml(*trackXml, *phrase);
@@ -319,6 +361,8 @@ namespace instrument
 			const int t = trackXml->getIntAttribute("index", -1);
 			if (!isTrack(t))
 				continue;
+			for (int c = 0; c < SEQ_CURVES; ++c)
+				curveTargets(pattern, t)[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
 			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
 				phrases.set(pattern, t, readPhraseXml(*phraseXml));
 			for (auto *stepXml : trackXml->getChildWithTagNameIterator("STEP"))
@@ -336,6 +380,9 @@ namespace instrument
 				const float hard = static_cast<float>(stepXml->getDoubleAttribute("hard", SEQ_ARTICULATION_INHERIT));
 				step.strikeZone.store(zone < 0.0f ? SEQ_ARTICULATION_INHERIT : juce::jlimit(0.0f, 1.0f, zone));
 				step.hardness.store(hard < 0.0f ? SEQ_ARTICULATION_INHERIT : juce::jlimit(0.0f, 1.0f, hard));
+				for (int c = 0; c < SEQ_CURVES; ++c)
+					step.curves[static_cast<size_t>(c)].store(juce::jlimit(0.0f, 1.0f,
+						static_cast<float>(stepXml->getDoubleAttribute("c" + juce::String(c + 1), SEQ_CURVE_DEFAULT))));
 			}
 		}
 	}
@@ -394,6 +441,7 @@ namespace instrument
 			s.slide.store(s.gate.load() && slideDist(gen));
 			s.velocity.store(velDist(gen));
 			s.note.store(baseNote + scaleIntervals[scaleDist(gen)]);
+			straightenCurves(s);
 			s.strikeZone.store(SEQ_ARTICULATION_INHERIT);
 			s.hardness.store(SEQ_ARTICULATION_INHERIT);
 		}
@@ -411,6 +459,7 @@ namespace instrument
 			s.hold.store(false);
 			s.gate.store(false);
 			s.slide.store(false);
+			straightenCurves(s);
 			s.velocity.store(SEQ_DEFAULT_VELOCITY);
 			s.strikeZone.store(SEQ_ARTICULATION_INHERIT);
 			s.hardness.store(SEQ_ARTICULATION_INHERIT);

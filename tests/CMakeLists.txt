@@ -44,6 +44,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomStereoBalanceTest.cpp
     cases/PatternTest.cpp
     cases/PhraseTest.cpp
+    cases/StepCurveTest.cpp
     cases/DrumTest.cpp
     cases/JingleTest.cpp
     cases/GuzhengTest.cpp
@@ -142,4 +143,5 @@ grm_add_editor_test(StringBridgeUi)
 grm_add_editor_test(VoiceUi)
 grm_add_editor_test(DisplayUi)
 grm_add_editor_test(PhraseUi)
+grm_add_editor_test(StepCurveUi)
 grm_add_editor_test(DrumUi)

@@ -93,7 +93,7 @@ namespace grmtest
 			else
 			{
 				voice->arm(model, DEFAULT_SAMPLE_RATE);
-				voice->triggerModule(0, A4_MIDI_NOTE, velocity, model, DEFAULT_SAMPLE_RATE, SEQ_ARTICULATION_INHERIT, hardness);
+				voice->triggerModule(0, A4_MIDI_NOTE, velocity, model, DEFAULT_SAMPLE_RATE, {SEQ_ARTICULATION_INHERIT, hardness});
 			}
 			std::vector<double> samples(static_cast<std::size_t>(DEFAULT_SAMPLE_RATE * RELEASE_AT));
 			for (auto &sample : samples)

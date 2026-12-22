@@ -9,6 +9,7 @@
 #include "core/PatternSounds.h"
 #include "core/PhraseBank.h"
 #include "models/PatternState.hpp"
+#include "models/StepTouch.hpp"
 #include "models/TrackState.hpp"
 #include "models/SequencerGrid.hpp"
 
@@ -80,6 +81,12 @@ namespace instrument
 		bool isAudible(int trackIdx) const;
 
 		// The edits below change the edited pattern.
+		// Sets a step's velocity. Its hardness, linked to the velocity until now, keeps what it was.
+		static void setVelocity(StepState &step, float velocity);
+		// The knobs the curves of a track aim at, in a pattern or in the edited one.
+		std::array<std::atomic<int>, SEQ_CURVES> &curveTargets(int pattern, int trackIdx) { return patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(trackIdx)]; }
+		std::array<std::atomic<int>, SEQ_CURVES> &curveTargets(int trackIdx) { return curveTargets(editedPattern.load(), trackIdx); }
+		StepTouch touch(int pattern, int trackIdx, int stepIdx) const;
 		// A step's gate cycles Off -> Note -> Slide -> Off.
 		void cycleStep(int trackIdx, int stepIdx);
 		// Shifts the whole melody of a track; refused (returns false) when a note would leave SEQ_NOTE_MIN..SEQ_NOTE_MAX.
@@ -96,6 +103,7 @@ namespace instrument
 		bool isEdited(int pattern) const;
 
 	private:
+		static void straightenCurves(StepState &step);
 		static void resetStep(StepState &step, int trackIdx);
 		static bool isUntouched(const StepState &step, int trackIdx);
 		static void writePhraseXml(juce::XmlElement &parent, const Phrase &phrase);

@@ -63,6 +63,7 @@
 #include "cases/TouchTest.h"
 #include "cases/NoteDelayTest.h"
 #include "cases/PhraseTest.h"
+#include "cases/StepCurveTest.h"
 #include "cases/PatternSoundTest.h"
 #include "cases/SlideTest.h"
 #include "cases/SympathyTest.h"
@@ -158,6 +159,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<SlideTest>());
 		runner.add(std::make_unique<PatternTest>());
 		runner.add(std::make_unique<PhraseTest>());
+		runner.add(std::make_unique<StepCurveTest>());
 		runner.add(std::make_unique<DrumTest>());
 		runner.add(std::make_unique<JingleTest>());
 		runner.add(std::make_unique<GuzhengTest>());

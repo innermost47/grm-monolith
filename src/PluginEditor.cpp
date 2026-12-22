@@ -5,6 +5,7 @@
 #include "StandaloneDisplay.hpp"
 #include "core/ModuleControls.h"
 #include "core/ParameterRegistry.h"
+#include "core/StepCurves.h"
 #include "models/LfoParams.hpp"
 #include "widgets/StringCourseMenu.h"
 #include "widgets/DrumEditor.h"
@@ -189,7 +190,7 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 		return instrument::ModuleControls::view(suffix, {geom, exciter, keytrack, style});
 	};
 	const auto controlLabel = [controlView](int track, const char *suffix) { return juce::String(controlView(track, suffix).label); };
-	access.controlOf = [controlView](int track, int target) { return controlView(track, instrument::ParameterRegistry::lfoTargetSuffix(target)); };
+	access.controlOf = [controlView](int track, int target) { return controlView(track, instrument::StepCurves::suffix(target)); };
 	access.strikePointLabelOf = [controlLabel](int track) { return controlLabel(track, "pos"); };
 	access.hardnessLabelOf = [controlLabel](int track) { return controlLabel(track, "hardness"); };
 	access.strikePositionOf = [&apvts](int track)

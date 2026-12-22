@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <JuceHeader.h>
+#include <memory>
+#include "NoteGridPicker.h"
+#include "StepCurveLanes.h"
+
+// The window of a sequencer step: its note above, the curves of its track below.
+class StepEditor : public juce::Component
+{
+public:
+	StepEditor(std::unique_ptr<NoteGridPicker> notePicker, std::unique_ptr<StepCurveLanes> curveLanes);
+
+	// Shows it in a call-out pointing at `target` (in `from`'s coordinates), inside the plugin's editor: it takes the
+	// scale the host gives the editor.
+	static void show(juce::Component &from, juce::Rectangle<int> target, std::unique_ptr<StepEditor> editor);
+
+	void resized() override;
+
+private:
+	const std::unique_ptr<NoteGridPicker> notes;
+	const std::unique_ptr<StepCurveLanes> curves;
+	ui::Dimensions dimensions;
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StepEditor)
+};

@@ -16,6 +16,7 @@
 #include "models/ExcitationContext.hpp"
 #include "models/Model.hpp"
 #include "models/MeendGesture.hpp"
+#include "models/StepTouch.hpp"
 #include "models/StereoOutput.hpp"
 
 namespace instrument
@@ -51,12 +52,10 @@ namespace instrument
 		void fadeOut(double sampleRate);
 		bool isFading() const { return fadeStep > 0.0; }
 		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
-		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate,
-			double strikeZone = SEQ_ARTICULATION_INHERIT, double hardness = SEQ_ARTICULATION_INHERIT);
+		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate, const StepTouch &touch = {});
 		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS), its exciter keeps driving it
 		// and its body follows the network's note map on the way. Returns false when the module holds no note.
-		bool glideModule(const Model &m, int moduleIdx, int noteNum, double strikeZone = SEQ_ARTICULATION_INHERIT,
-			double hardness = SEQ_ARTICULATION_INHERIT);
+		bool glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch = {});
 		void releaseModule(int moduleIdx);
 		void release();
 		void sustainRelease();
@@ -110,6 +109,8 @@ namespace instrument
 		void refreshKeys();
 		void rebuildBody(int moduleIdx, const Model &model);
 		void restoreBody(int moduleIdx, const Model &model);
+		void setTouch(int moduleIdx, const StepTouch &touch);
+		double keyDamping(int moduleIdx, const Model &model) const;
 		void beginAttack(int moduleIdx, const Model &model);
 		void silenceModule(int moduleIdx);
 		// Advances the fade of dropped modules and puts to sleep those that have died away.
@@ -185,6 +186,7 @@ namespace instrument
 			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
 		double moduleHardnessAmount[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,
 			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
+		StepTouch moduleTouch[NUM_MODULES]; // the curves of the sequencer's step
 		double moduleDamper[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double moduleKeyboardPosition[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 
