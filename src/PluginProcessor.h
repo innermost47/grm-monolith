@@ -72,6 +72,7 @@ public:
 	float getModulePeakR(int i) const { return engine.getModulePeakR(i); }
 	float getMasterPeakL() const { return engine.getMasterPeakL(); }
 	float getMasterPeakR() const { return engine.getMasterPeakR(); }
+	instrument::BreathReading breath(int module) const { return engine.breath(module); }
 	unsigned takeStrokes(int module) { return engine.takeStrokes(module); }
 	float roomNote(int module, int voice) const { return engine.roomNote(module, voice); }
 

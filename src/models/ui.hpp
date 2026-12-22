@@ -3,6 +3,8 @@
 #pragma once
 #include <JuceHeader.h>
 #include <BinaryData.h>
+#include <iterator>
+#include "../core/CoreConstants.hpp"
 
 namespace ui {
 	inline constexpr int PANEL_KNOB_HEIGHT = 34;
@@ -347,8 +349,11 @@ namespace ui
 	// The colour of a module, and the lighter one its words are written in.
 	inline juce::Colour moduleColour(int module)
 	{
-		const std::uint32_t colours[] = {defaultPalette.terracotta, defaultPalette.teal, defaultPalette.emerald, defaultPalette.mauve};
-		return juce::Colour(colours[juce::jlimit(0, 3, module)]);
+		// More of them than modules today: a module added later has its own.
+		const std::uint32_t colours[] = {defaultPalette.terracotta, defaultPalette.teal, defaultPalette.emerald, defaultPalette.mauve,
+										 0xffC98AA0, 0xffB7A85E, 0xff7E93C4, 0xffB58A6A};
+		static_assert(std::size(colours) >= instrument::NUM_MODULES);
+		return juce::Colour(colours[static_cast<std::size_t>(module) % std::size(colours)]);
 	}
 	inline juce::Colour moduleInk(int module) { return moduleColour(module).interpolatedWith(juce::Colour(defaultPalette.warmWhite), 0.35f); }
 	// The dark ground its body is drawn on.

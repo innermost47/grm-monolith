@@ -21,6 +21,7 @@ namespace instrument
 		void noteOff() override { envelope.release(); }
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
+		const Lungs *lungs() const override { return &singers[0].chest(); }
 		bool isActive() const override { return envelope.isActive(); }
 		void stop() override
 		{

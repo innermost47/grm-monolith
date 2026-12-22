@@ -316,13 +316,18 @@ namespace instrument
 		{
 			modulePeaksL[m].store(blockModulePeakL[m]);
 			modulePeaksR[m].store(blockModulePeakR[m]);
+			const Lungs *lungs = nullptr;
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
 				auto &voice = i < VOICE_POOL_SIZE ? voices[i] : i == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[i - VOICE_POOL_SIZE - 1];
+				if (lungs == nullptr)
+					lungs = voice.lungs(m);
 				struckKeys[m].fetch_or(voice.takeStrokes(m), std::memory_order_relaxed);
 				const bool playing = model.roomKeys.enabled && model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
 			}
+			moduleAir[m].store(lungs != nullptr ? static_cast<float>(lungs->air()) : -1.0f, std::memory_order_relaxed);
+			moduleInhales[m].store(lungs != nullptr && lungs->inhaling(), std::memory_order_relaxed);
 		}
 		masterPeakL.store(blockPeakL);
 		masterPeakR.store(blockPeakR);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/player/Lungs.h"
 #include "models/DrivePoint.hpp"
 #include "models/ExcitationContext.hpp"
 
@@ -22,6 +23,7 @@ namespace instrument
 		virtual bool isActive() const = 0;
 		virtual void stop() = 0;
 		virtual double nasalSound() const { return 0.0; } // Pa, what the player's nose sends out
+		virtual const Lungs *lungs() const { return nullptr; } // of the one who blows, for the window
 		virtual bool sniffing() const { return false; } // a singer closes the mouth to breathe in by the nose
 	};
 }

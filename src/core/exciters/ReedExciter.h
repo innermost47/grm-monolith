@@ -17,6 +17,7 @@ namespace instrument
 		void noteOff() override { envelope.release(); }
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
+		const Lungs *lungs() const override { return &player.chest(); }
 		bool isActive() const override { return envelope.isActive(); }
 		double nasalSound() const override { return player.sniff(); }
 		void stop() override

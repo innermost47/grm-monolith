@@ -35,6 +35,7 @@ namespace instrument
 		double nasalFlow() const { return current == &voice ? voice.nasalFlow() : 0.0; }
 		// See Exciter.
 		double nasalSound() const { return current != nullptr ? current->nasalSound() : 0.0; }
+		const Lungs *lungs() const { return current != nullptr && current->isActive() ? current->lungs() : nullptr; }
 		bool sniffing() const { return current != nullptr && current->sniffing(); }
 
 	private:

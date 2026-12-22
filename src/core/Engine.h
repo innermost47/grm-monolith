@@ -14,6 +14,7 @@
 #include "core/SharedBridge.h"
 #include "core/ChikariStrings.h"
 #include "core/VoiceCompressor.h"
+#include "models/BreathReading.hpp"
 #include "models/Model.hpp"
 #include "models/StepTouch.hpp"
 #include "models/OutputBuses.hpp"
@@ -72,6 +73,7 @@ namespace instrument
 		float getMasterPeakL() const { return masterPeakL.load(); }
 		float getMasterPeakR() const { return masterPeakR.load(); }
 		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.
+		BreathReading breath(int module) const { return {moduleAir[module].load(std::memory_order_relaxed), moduleInhales[module].load(std::memory_order_relaxed)}; }
 		unsigned takeStrokes(int module) { return struckKeys[module].exchange(0u, std::memory_order_relaxed); }
 		float roomNote(int module, int voice) const { return roomNotes[module][voice].load(std::memory_order_relaxed) - 1.0f; }
 
@@ -143,5 +145,7 @@ namespace instrument
 		// MIDI + 1 leaves zero for an idle key. Last slot is the sequencer track.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
 		std::atomic<unsigned> struckKeys[NUM_MODULES]{};
+		std::atomic<float> moduleAir[NUM_MODULES]{-1.0f, -1.0f, -1.0f, -1.0f}; // see BreathReading
+		std::atomic<bool> moduleInhales[NUM_MODULES]{};
 	};
 }

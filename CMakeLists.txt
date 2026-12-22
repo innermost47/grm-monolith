@@ -283,6 +283,15 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/Segments.cpp
     src/widgets/VuMeter.cpp
     src/style/Assets.cpp
+    src/style/BodySketch.cpp
+    src/style/SketchShapes.cpp
+    src/style/bodies/StringDrawing.cpp
+    src/style/bodies/BarDrawing.cpp
+    src/style/bodies/MembraneDrawing.cpp
+    src/style/bodies/BellDrawing.cpp
+    src/style/bodies/PlateDrawing.cpp
+    src/style/bodies/TubeDrawing.cpp
+    src/style/bodies/MouthDrawing.cpp
     src/style/IconLibrary.cpp
     src/style/Textures.cpp
 )

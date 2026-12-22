@@ -97,6 +97,7 @@ namespace instrument
 		// The frequency the module plays now (on its way, while it glides).
 		double getModuleFrequency(int moduleIdx) const { return moduleF0[moduleIdx]; }
 		// The strokes a drum has received since the last call, one bit per key of the octave.
+		const Lungs *lungs(int module) const { return active ? exciters[module].lungs() : nullptr; }
 		unsigned takeStrokes(int module) { return std::exchange(struckKeys[module], 0u); }
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
