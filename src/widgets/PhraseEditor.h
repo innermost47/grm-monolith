@@ -55,7 +55,7 @@ private:
 	bool taking = false, rolling = false;
 	int track = 0, pattern = -1;
 	juce::Colour colour;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	std::map<std::pair<int, int>, instrument::PhraseView> views;
 	std::array<instrument::ControlView, instrument::LfoRateBase> listed;
 	instrument::PhraseLanes used;

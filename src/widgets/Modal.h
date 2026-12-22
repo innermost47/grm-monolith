@@ -56,6 +56,7 @@ public:
 	void dismiss();
 
 	std::function<void()> onDismiss;
+	bool staysOverDesk = false; // it holds nothing of the desk under it, which may be built again
 	bool isDismissed() const { return dismissed; }
 
 	void paint(juce::Graphics &g) override;
@@ -85,7 +86,7 @@ private:
 	std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> menus;
 	juce::TextEditor *field = nullptr;
 	bool dismissed = false;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	ui::Typography typography;
 	ui::Spacing spacing;
 	ui::Borders borders;

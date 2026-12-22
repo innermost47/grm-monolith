@@ -29,6 +29,7 @@ protected:
 	virtual juce::Justification captionSide() const { return juce::Justification::centred; }
 	// The part that is touched: it opens the menu and holds the tooltip.
 	void adopt(juce::Component &touched);
+	bool isBeingLearned() const { return midi == Midi::Waiting || midi == Midi::WaitingDark; }
 
 	UiContext &ui;
 	const juce::Colour accent;

@@ -23,7 +23,7 @@ private:
 	const ui::Dimensions sizes;
 	const ui::Spacing space;
 	const ui::Typography type;
-	const ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	juce::ComboBox drums, voicing;
 	KeyboardOptions range;
 	KeyTimingControl delay;

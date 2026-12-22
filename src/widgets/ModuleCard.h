@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <memory>
+#include <vector>
+#include "BodyView.h"
+#include "GestureTabs.h"
+#include "IconButton.h"
+#include "ModuleControlWatcher.h"
+#include "ModulePowerSwitch.h"
+#include "ParamKnob.h"
+#include "ParamMenu.h"
+
+// A module at a glance, in Overview: its body, what it is made of, the knobs that are heard, and its gestures.
+class ModuleCard final : public juce::Component
+{
+public:
+	ModuleCard(UiContext &context, int module);
+
+	void paint(juce::Graphics &g) override;
+	void resized() override;
+	void mouseDown(const juce::MouseEvent &e) override;
+
+private:
+	void refresh();
+
+	UiContext &ui;
+	const int module;
+	const juce::String prefix;
+	ModuleControlWatcher watcher;
+	ModulePowerSwitch power;
+	IconButton settings;
+	juce::TextButton focus, source;
+	BodyView body;
+	ParamMenu geom, material, exciter;
+	std::unique_ptr<ParamMenu> instrument;
+	std::string instrumentId;
+	std::vector<std::unique_ptr<ParamKnob>> knobs;
+	GestureTabs gestures;
+};

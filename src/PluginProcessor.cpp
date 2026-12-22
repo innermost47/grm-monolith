@@ -255,6 +255,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
 #endif
 	const bool patternsMode = keysPlayPatterns();
+	windowKeys.drain(midiMessages);
 
 	if (const auto* newModel = modelExchange.consume())
 		if (!patternsMode && soundSwitch.accepts(*newModel))

@@ -8,6 +8,9 @@
 #include "IconLibrary.h"
 #include "Textures.h"
 #include "MenuPlace.h"
+#include "Skins.h"
+#include <map>
+#include <memory>
 #include "../widgets/IconButton.h"
 #include "../models/ui.hpp"
 
@@ -20,8 +23,12 @@ namespace grm
 	public:
 		static CustomLookAndFeel &getInstance()
 		{
-			static CustomLookAndFeel instance;
-			return instance;
+			// One for each skin worn: its colours are those it was born with.
+			static std::map<int, std::unique_ptr<CustomLookAndFeel>> worn;
+			auto &instance = worn[Skins::id()];
+			if (instance == nullptr)
+				instance = std::make_unique<CustomLookAndFeel>();
+			return *instance;
 		}
 
 		CustomLookAndFeel() : fontFamily(FontFamily::load())
@@ -704,9 +711,6 @@ namespace grm
 						   int height, bool isScrollbarVertical, int thumbStartPosition, int thumbSize,
 						   bool isMouseOver, bool isMouseDown)
 		{
-			g.setColour(scrollbar.findColour(juce::ScrollBar::backgroundColourId));
-			g.fillRect((float)x, (float)y, (float)width, (float)height);
-
 			juce::Rectangle<float> thumbBounds;
 
 			if (isScrollbarVertical)
@@ -722,7 +726,10 @@ namespace grm
 				thumbColour = thumbColour.brighter(0.1f);
 
 			g.setColour(thumbColour);
-			g.fillRoundedRectangle(thumbBounds, borders.corner);
+			// A thread on the edge, wider under the pointer; the whole width answers.
+			const float slack = (isScrollbarVertical ? thumbBounds.getWidth() : thumbBounds.getHeight()) * (isMouseOver || isMouseDown ? 0.2f : 0.32f);
+			thumbBounds = isScrollbarVertical ? thumbBounds.reduced(slack, 2.0f) : thumbBounds.reduced(2.0f, slack);
+			g.fillRoundedRectangle(thumbBounds, 0.5f * juce::jmin(thumbBounds.getWidth(), thumbBounds.getHeight()));
 		}
 
 		void drawPopupMenuBackground(juce::Graphics &g, int width, int height)
@@ -942,7 +949,7 @@ namespace grm
 		// Small controls are pills, larger ones only soft.
 		static float cornerOf(juce::Rectangle<float> bounds) { return juce::jmin(ui::CONTROL_CORNER, 0.5f * juce::jmin(bounds.getWidth(), bounds.getHeight())); }
 
-		const Palette palette{};
+		const ui::Palette &palette = ui::palette();
 		const Borders borders{};
 		const Dimensions dimensions{};
 		const Typography typography{};
@@ -958,7 +965,7 @@ namespace grm
 		const juce::Colour lightGrey{palette.mediumGrey};
 		const juce::Colour buttonPrimary{palette.cyan};
 		const juce::Colour buttonSuccess{palette.sageGreen};
-		const juce::Colour scrollbarThumb{palette.teal};
+		const juce::Colour scrollbarThumb{palette.coolGrey};
 		const juce::Colour warmWhite{palette.warmWhite};
 	};
 } // namespace grm

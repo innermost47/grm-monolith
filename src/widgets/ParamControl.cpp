@@ -76,16 +76,16 @@ void ParamControl::paint(juce::Graphics &g)
 	if (area.isEmpty())
 		return;
 	juce::String text = caption;
-	auto colour = juce::Colour(ui::defaultPalette.warmWhite);
+	auto colour = juce::Colour(ui::palette().warmWhite);
 	if (midi == Midi::Waiting || midi == Midi::WaitingDark)
 	{
 		text = midi == Midi::Waiting ? "Move it" : "";
-		colour = juce::Colour(ui::defaultPalette.amber);
+		colour = juce::Colour(ui::palette().amber);
 	}
 	else if (midi == Midi::Mapped)
 	{
 		text = "CC " + juce::String(controller) + "  " + caption;
-		colour = juce::Colour(ui::defaultPalette.goldLight);
+		colour = juce::Colour(ui::palette().goldLight);
 	}
 	g.setColour(colour.withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));

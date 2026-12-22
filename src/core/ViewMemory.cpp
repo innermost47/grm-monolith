@@ -18,6 +18,12 @@ namespace instrument
 			number("side", s.side, static_cast<int>(FocusSide::Count));
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("gesture" + juce::String(m + 1)).toRawUTF8(), s.gesture[static_cast<size_t>(m)], LFOS_PER_MODULE);
+			number("skin", s.look.skin, SkinCount);
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);
+				number(("character" + juce::String(m + 1)).toRawUTF8(), s.look.characters[static_cast<size_t>(m)], CharacterCount);
+			}
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);
 			flag("mixer", s.mixer);

@@ -5,6 +5,7 @@
 #include <BinaryData.h>
 #include <iterator>
 #include "../core/CoreConstants.hpp"
+#include "Palette.hpp"
 
 namespace ui {
 	inline constexpr int PANEL_KNOB_HEIGHT = 34;
@@ -47,6 +48,11 @@ namespace ui {
 		phrase,
 		pencil,
 		record,
+		viewOverview,
+		viewFocus,
+		viewStage,
+		viewLook,
+		viewGestures,
 		settings,
 		count
 	};
@@ -56,39 +62,6 @@ namespace ui {
 
 	// Between the two parts of a label ("Body · Membrane"), UTF-8.
 	inline constexpr const char *LABEL_SEPARATOR = " \xc2\xb7 ";
-
-	struct Palette
-	{
-		std::uint32_t obsidian = 0xff15110D;
-		std::uint32_t charcoalDark = 0xff1A1510;
-		std::uint32_t charcoal = 0xff241D17;
-		std::uint32_t charcoalLight = 0xff352C24;
-		std::uint32_t warmWhite = 0xffEDE8E0;
-		std::uint32_t mediumGrey = 0xffB0A79B;
-		std::uint32_t darkGrey = 0xff5A4F45;
-		std::uint32_t steelGrey = 0xffA89E92;
-		std::uint32_t coolGrey = 0xff8E8980;
-		std::uint32_t terracotta = 0xffC96F4F;
-		std::uint32_t terracottaLight = 0xffD98767;
-		std::uint32_t terracottaPale = 0xffE39A7C;
-		std::uint32_t terracottaDark = 0xff8F4C35;
-		std::uint32_t sageGreen = 0xff8DB283;
-		std::uint32_t amber = 0xffE0A860;
-		std::uint32_t amberWarm = 0xffDFA35E;
-		std::uint32_t gold = 0xffD9A54E;
-		std::uint32_t goldLight = 0xffF0D08A; // the playing pattern's fill, bordered in gold
-		std::uint32_t mauve = 0xff9C86B8;
-		std::uint32_t teal = 0xff79A9AA;
-		std::uint32_t cyan = 0xff8FBFC0;
-		std::uint32_t emerald = 0xff8DB283;
-		std::uint32_t slateBlue = 0xff7F8F98;
-		std::uint32_t indigo = 0xff7C7AA6;
-		std::uint32_t rose = 0xffC98298;
-		std::uint32_t lime = 0xffA3B56A;
-		std::uint32_t mutedSteel = 0xff857C71;
-		std::uint32_t mossGreen = 0xff8A8A5E;
-		std::uint32_t deepSlate = 0xff3A332B;
-	};
 
 	struct Opacity
 	{
@@ -241,6 +214,11 @@ namespace ui {
 		{IconId::pencil, "phrase-pencil.svg"},
 		{IconId::settings, "settings.svg"},
 		{IconId::record, "phrase-record.svg"},
+		{IconId::viewOverview, "view-overview.svg"},
+		{IconId::viewFocus, "view-focus.svg"},
+		{IconId::viewStage, "view-stage.svg"},
+		{IconId::viewLook, "view-look.svg"},
+		{IconId::viewGestures, "wave-sine.svg"},
 		}
 	};
 
@@ -307,19 +285,6 @@ namespace ui {
 		return trimmedUnit.isEmpty() ? numStr : (numStr + " " + trimmedUnit);
 	}
 
-	inline std::uint32_t getColumnKnobColour(size_t colIndex, const ui::Palette& pal)
-	{
-		switch (colIndex)
-		{
-		case 0: return pal.amber;
-		case 1: return pal.terracotta;
-		case 2: return pal.teal;
-		case 3: return pal.emerald;
-		case 4: return pal.mauve;
-		default: return pal.gold;
-		}
-	}
-
 	constexpr int SEGMENTS = 20;
 	constexpr float FLOOR_DB = -60.0f;
 	constexpr float ORANGE_FROM = 0.67f, RED_FROM = 0.90f;
@@ -329,14 +294,14 @@ namespace ui {
 	constexpr float PEAK_FALL = 0.9f;
 	constexpr float UNLIT_ALPHA = 0.1f;
 
-	inline constexpr Palette defaultPalette{};
+	const Palette &palette(); // of the skin worn (Skins)
 
-	inline const juce::Colour VU_GREEN{ juce::Colour(defaultPalette.sageGreen) };
-	inline const juce::Colour VU_ORANGE{ juce::Colour(defaultPalette.amber) };
-	inline const juce::Colour VU_RED{ juce::Colour(defaultPalette.terracotta) };
-	inline const juce::Colour VU_PEAK{ juce::Colour(defaultPalette.warmWhite) };
-	inline const juce::Colour VU_CASE{ juce::Colour(defaultPalette.obsidian) };
-	inline const juce::Colour GRID{ juce::Colour(defaultPalette.charcoalLight) };
+	inline juce::Colour VU_GREEN() { return juce::Colour(palette().sageGreen); }
+	inline juce::Colour VU_ORANGE() { return juce::Colour(palette().amber); }
+	inline juce::Colour VU_RED() { return juce::Colour(palette().terracotta); }
+	inline juce::Colour VU_PEAK() { return juce::Colour(palette().warmWhite); }
+	inline juce::Colour VU_CASE() { return juce::Colour(palette().obsidian); }
+	inline juce::Colour GRID() { return juce::Colour(palette().charcoalLight); }
 }
 namespace ui
 {
@@ -345,17 +310,14 @@ namespace ui
 
 	// The panel every zone of the window shares: a dark cloth with soft corners (see Textures).
 	void drawPanelFrame(juce::Graphics &g, juce::Rectangle<float> bounds);
+	// The same, in the skin of a module.
+	void drawModuleFrame(juce::Graphics &g, juce::Rectangle<float> bounds, int module);
 
 	// The colour of a module, and the lighter one its words are written in.
-	inline juce::Colour moduleColour(int module)
-	{
-		// More of them than modules today: a module added later has its own.
-		const std::uint32_t colours[] = {defaultPalette.terracotta, defaultPalette.teal, defaultPalette.emerald, defaultPalette.mauve,
-										 0xffC98AA0, 0xffB7A85E, 0xff7E93C4, 0xffB58A6A};
-		static_assert(std::size(colours) >= instrument::NUM_MODULES);
-		return juce::Colour(colours[static_cast<std::size_t>(module) % std::size(colours)]);
-	}
-	inline juce::Colour moduleInk(int module) { return moduleColour(module).interpolatedWith(juce::Colour(defaultPalette.warmWhite), 0.35f); }
+	juce::Colour moduleColour(int module);
+	const Palette &modulePalette(int module); // of the skin this module wears
+
+	inline juce::Colour moduleInk(int module) { return moduleColour(module).interpolatedWith(juce::Colour(modulePalette(module).warmWhite), 0.35f); }
 	// The dark ground its body is drawn on.
-	inline juce::Colour moduleWell(int module) { return juce::Colour(defaultPalette.obsidian).interpolatedWith(moduleColour(module), 0.13f); }
+	inline juce::Colour moduleWell(int module) { return juce::Colour(modulePalette(module).obsidian).interpolatedWith(moduleColour(module), 0.13f); }
 }

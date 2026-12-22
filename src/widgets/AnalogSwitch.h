@@ -15,7 +15,7 @@ protected:
 
 private:
 	juce::Colour accent;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AnalogSwitch)
 };

@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <functional>
+#include "../models/SequencerData.h"
+#include "IconButton.h"
+#include "Segments.h"
+#include "UiContext.h"
+
+// Time and the past, at the top: undo, play, tempo, bar signature, and whether the keys play notes or patterns. Inside a host
+// the host's transport is the master: play and tempo only show it.
+class TransportBar final : public juce::Component, private FrameClock::Listener
+{
+public:
+	explicit TransportBar(UiContext &context);
+	~TransportBar() override;
+
+	bool togglePlay(); // false inside a host
+	std::function<void()> onUndone; // the window must read everything again
+
+	void paint(juce::Graphics &g) override;
+	void resized() override;
+	void mouseDown(const juce::MouseEvent &e) override;
+
+private:
+	void frame(double elapsedSeconds) override;
+	void refresh();
+	void setTiming(const std::function<void(instrument::PatternTiming &)> &change);
+
+	UiContext &ui;
+	instrument::SequencerData &data;
+	const bool host;
+	IconButton undo, redo, play;
+	juce::Slider tempo;
+	juce::ComboBox meter;
+	juce::TextButton triplets{"T"};
+	Segments keys;
+	juce::ParameterAttachment keysLink;
+	float shownTempo = 0.0f;
+	bool shownPlaying = false, shownTriplets = false;
+	int shownMeter = -1, shownHostMeter = -1;
+};

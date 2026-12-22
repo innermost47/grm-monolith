@@ -18,8 +18,10 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 		slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
 	slider->setName(parameterId);
 	slider->setColour(juce::Slider::rotarySliderFillColourId, colour);
-	slider->textFromValueFunction = [unit = parameter.getLabel()](double v) { return ui::formatCompactSliderValue(v, unit); };
 	link = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(ui.state, parameterId, *slider);
+	// The attachment gives the parameter's own text, all its decimals included.
+	slider->textFromValueFunction = [unit = parameter.getLabel()](double v) { return ui::formatCompactSliderValue(v, unit); };
+	slider->updateText();
 	slider->setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
 	slider->setPopupDisplayEnabled(true, false, nullptr);
 	slider->onValueChange = [this]
@@ -50,7 +52,7 @@ void ParamKnob::paint(juce::Graphics &g)
 	ParamControl::paint(g);
 	if (!showsValue())
 		return;
-	g.setColour(juce::Colour(ui::defaultPalette.mediumGrey).withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
+	g.setColour(juce::Colour(ui::palette().mediumGrey).withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.drawFittedText(slider->getTextFromValue(slider->getValue()), captionBounds().translated(0, CAPTION_HEIGHT - 1), juce::Justification::centred, 1, 0.7f);
 }

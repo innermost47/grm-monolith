@@ -156,7 +156,7 @@ void TarabEditor::drawRow(juce::Graphics &g, int index) const
 {
 	const bool header = index < 0;
 	auto area = header ? row(0).withY(row(0).getY() - sizes.modalRow).withHeight(sizes.modalRow) : row(index);
-	const auto &colours = ui::defaultPalette;
+	const auto &colours = ui::palette();
 	if (!header && index % 2 == 0)
 	{
 		g.setColour(juce::Colour(colours.charcoal));
@@ -193,7 +193,7 @@ void TarabEditor::drawRow(juce::Graphics &g, int index) const
 
 void TarabEditor::paint(juce::Graphics &g)
 {
-	const auto &colours = ui::defaultPalette;
+	const auto &colours = ui::palette();
 	g.setColour(juce::Colour(colours.warmWhite));
 	g.setFont(juce::FontOptions(type.regular));
 	const auto caption = [&](juce::Component &control, const char *name)

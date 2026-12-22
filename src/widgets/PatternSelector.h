@@ -8,16 +8,17 @@
 #include "../core/EditHistory.h"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
-#include "IconChoiceSelector.h"
+#include "UiContext.h"
 
 // The pattern bank in the sequencer's header: the MIDI mode (keys play notes or patterns), the banks A to D and
 // the shown bank's 16 patterns. The edited pattern is lit in gold, the patterns in use are marked, and the audio
 // pattern is lit in light gold. In Live mode a click queues a bar-boundary launch; the pending slot blinks gold.
 // A right click copies, pastes, clones or clears a pattern. Refreshed by VBlankAttachment.
-class PatternSelector : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+class PatternSelector : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
-	PatternSelector(instrument::SequencerData &data, instrument::EditHistory &history, juce::AudioProcessorValueTreeState &apvts);
+	explicit PatternSelector(UiContext &context);
+	~PatternSelector() override;
 	void showSelectedBank();
 
 	// Called when the steps the grid shows may have changed (another pattern edited, pasted or cleared).
@@ -28,9 +29,9 @@ public:
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;
-	void timerCallback() override;
 
 private:
+	void frame(double elapsedSeconds) override;
 	// What the selector last drew: a frame repaints only when one of them changes.
 	struct Shown
 	{
@@ -55,18 +56,18 @@ private:
 	void showMenu(int pattern);
 	void patternsChanged();
 
+	UiContext &ui;
 	instrument::SequencerData &seqData;
 	instrument::EditHistory &edits;
-	IconChoiceSelector midiMode;
 	juce::TextButton liveButton{"LIVE"};
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	int shownBank = 0;
 	int hoveredSlot = -1;
+	double blinkAge = 0.0;
 	bool blinkOn = true;
 	Shown drawn;
 	std::optional<instrument::PatternSnapshot> clipboard;
 	juce::Rectangle<float> banksArea, slotsArea;
-	juce::VBlankAttachment vblankAttachment;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternSelector)
 };

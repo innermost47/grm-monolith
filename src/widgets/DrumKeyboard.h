@@ -19,7 +19,7 @@ public:
 
 private:
 	void paintKey(juce::Graphics &, juce::Rectangle<float> area, int semitone, bool black) const;
-	const ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	const ui::Typography type;
 	const ui::Spacing space;
 	const ui::Borders borders;

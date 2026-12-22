@@ -79,7 +79,7 @@ void PhrasePainter::curve(juce::Graphics &g, const ui::PhraseFrame &frame, const
 
 void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const Phrase &phrase, juce::Colour colour, bool labels)
 {
-	const ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	for (const auto &n : phrase.notes)
 	{
 		if (n.end() < frame.start || n.start > frame.end)
@@ -98,7 +98,7 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 
 void PhrasePainter::grid(juce::Graphics &g, const ui::PhraseFrame &frame, const instrument::SequencerGrid &grid, double snap)
 {
-	const ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	const double bar = grid.barQuarters(), beat = 4.0 / grid.denominator();
 	const auto lines = [&](double step, float alpha)
 	{
@@ -133,7 +133,7 @@ juce::Rectangle<int> PhrasePainter::previewPlayhead(juce::Rectangle<float> area,
 
 void PhrasePainter::preview(juce::Graphics &g, juce::Rectangle<float> area, const Phrase &phrase, const instrument::SequencerGrid &grid, int lane, juce::Colour colour, double playhead)
 {
-	const ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	juce::Graphics::ScopedSaveState saved(g);
 	g.setColour(juce::Colour(palette.charcoalDark));
 	g.fillRoundedRectangle(area, 3.0f);

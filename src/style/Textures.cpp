@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "Textures.h"
 #include "../models/ui.hpp"
+#include "Skins.h"
+#include <map>
+#include <memory>
 #include <cmath>
 #include <vector>
 
@@ -69,7 +72,7 @@ namespace
 			for (int x = 0; x < SIDE; ++x)
 			{
 				const float h = height(x, y);
-				const auto tint = h > 0.0f ? juce::Colour(255, 225, 180) : juce::Colours::black;
+				const auto tint = h > 0.0f ? juce::Colour(Skins::current().light) : juce::Colours::black;
 				pixels.setPixelColour(x, y, tint.withAlpha(juce::jmin(HIGHEST, std::abs(h) * strength)));
 			}
 		return image;
@@ -78,8 +81,11 @@ namespace
 
 const Textures &Textures::getInstance()
 {
-	static const Textures instance;
-	return instance;
+	static std::map<int, std::unique_ptr<Textures>> worn; // one for each skin
+	auto &instance = worn[Skins::id()];
+	if (instance == nullptr)
+		instance.reset(new Textures());
+	return *instance;
 }
 
 Textures::Textures()
@@ -107,7 +113,7 @@ Textures::Textures()
 
 void Textures::lay(juce::Graphics &g, const juce::Image &texture, float strength)
 {
-	g.setTiledImageFill(texture, 0, 0, strength);
+	g.setTiledImageFill(texture, 0, 0, strength * Skins::current().matter);
 	g.fillAll();
 }
 
@@ -115,11 +121,16 @@ void Textures::fillPanel(juce::Graphics &g, juce::Rectangle<float> bounds, juce:
 {
 	g.setColour(colour);
 	g.fillRoundedRectangle(bounds, corner);
-	g.setTiledImageFill(texture, juce::roundToInt(bounds.getX()), juce::roundToInt(bounds.getY()), 1.0f);
+	g.setTiledImageFill(texture, juce::roundToInt(bounds.getX()), juce::roundToInt(bounds.getY()), Skins::current().matter);
 	g.fillRoundedRectangle(bounds, corner);
+}
+
+void ui::drawModuleFrame(juce::Graphics &g, juce::Rectangle<float> bounds, int module)
+{
+	Textures::fillPanel(g, bounds, juce::Colour(modulePalette(module).charcoal), Textures::getInstance().cloth(), PANEL_CORNER);
 }
 
 void ui::drawPanelFrame(juce::Graphics &g, juce::Rectangle<float> bounds)
 {
-	Textures::fillPanel(g, bounds, juce::Colour(defaultPalette.charcoal), Textures::getInstance().cloth(), PANEL_CORNER);
+	Textures::fillPanel(g, bounds, juce::Colour(palette().charcoal), Textures::getInstance().cloth(), PANEL_CORNER);
 }

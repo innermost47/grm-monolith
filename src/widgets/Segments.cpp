@@ -37,7 +37,7 @@ void Segments::setLit(juce::Colour fill, juce::Colour ink)
 void Segments::paint(juce::Graphics &g)
 {
 	const auto area = getLocalBounds().toFloat();
-	g.setColour(juce::Colour(ui::defaultPalette.obsidian));
+	g.setColour(juce::Colour(ui::palette().obsidian));
 	g.fillRoundedRectangle(area, juce::jmin(ui::CONTROL_CORNER + 3.0f, area.getHeight() * 0.5f));
 }
 

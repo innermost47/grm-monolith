@@ -113,7 +113,7 @@ private:
 	int pattern = 0, track = 0;
 	instrument::PhraseView shown;
 	juce::Colour colour;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	ui::PhraseFrame frame;
 	juce::Rectangle<float> loopStrip, ruler;
 

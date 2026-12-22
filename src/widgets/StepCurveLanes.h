@@ -59,7 +59,7 @@ private:
 	std::vector<Reading> shown;
 	int drawing = -1; // the lane under the drag
 	juce::Point<float> pen;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	ui::Dimensions dimensions;
 	ui::Opacity opacity;
 	juce::VBlankAttachment vblankAttachment;

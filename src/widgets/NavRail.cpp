@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "NavRail.h"
+#include "../models/ui.hpp"
+#include "../style/IconLibrary.h"
+#include "../style/Textures.h"
+#include "LookPanel.h"
+
+namespace
+{
+	constexpr int TITLE = 30, VIEW_HEIGHT = 58, DOCK_HEIGHT = 52, GAP = 6;
+}
+
+class NavRail::Item final : public juce::Button
+{
+public:
+	Item(const juce::String &name, std::optional<ui::IconId> shown) : juce::Button(name), icon(shown)
+	{
+		setMouseCursor(juce::MouseCursor::PointingHandCursor);
+	}
+
+private:
+	void paintButton(juce::Graphics &g, bool over, bool) override
+	{
+		const auto &p = ui::palette();
+		auto area = getLocalBounds().toFloat();
+		const bool on = getToggleState();
+		const auto fill = icon ? juce::Colour(p.warmWhite) : juce::Colour(p.gold).withAlpha(0.22f);
+		if (on || over)
+		{
+			g.setColour(on ? fill : juce::Colour(p.warmWhite).withAlpha(0.08f));
+			g.fillRoundedRectangle(area, 17.0f);
+		}
+		const auto ink = juce::Colour(on && icon ? p.obsidian : p.warmWhite);
+		if (icon)
+			IconLibrary::getInstance().draw(g, *icon, area.removeFromTop(34.0f).withSizeKeepingCentre(20.0f, 20.0f).translated(0.0f, 3.0f), ink);
+		else
+		{
+			g.setColour(on ? juce::Colour(p.gold) : juce::Colour(p.darkGrey));
+			g.fillRoundedRectangle(area.removeFromTop(24.0f).withSizeKeepingCentre(26.0f, 6.0f).translated(0.0f, 2.0f), 3.0f);
+		}
+		g.setColour(ink);
+		g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
+		g.drawText(getName(), area.withTrimmedBottom(4.0f), juce::Justification::centred);
+	}
+
+	const std::optional<ui::IconId> icon;
+};
+
+NavRail::NavRail(UiContext &context) : ui(context)
+{
+	using instrument::MainView;
+	for (const auto &[name, icon] : {std::pair{"Overview", ui::IconId::viewOverview}, {"Focus", ui::IconId::viewFocus}, {"Stage", ui::IconId::viewStage}, {"Gestures", ui::IconId::viewGestures}})
+	{
+		const auto view = static_cast<MainView>(views.size());
+		views.push_back(std::make_unique<Item>(name, icon));
+		views.back()->onClick = [this, view] { ui.show(view, -1); };
+		addAndMakeVisible(*views.back());
+	}
+	for (const auto &[name, dock] : {std::pair{"Sequencer", &ui.view.sequencer}, {"Keyboard", &ui.view.keyboard}, {"Mixer", &ui.view.mixer}})
+	{
+		docks.push_back(std::make_unique<Item>(name, std::nullopt));
+		docks.back()->onClick = [this, dock = dock]
+		{
+			dock->store(!dock->load());
+			refresh();
+			if (onDocks)
+				onDocks();
+		};
+		addAndMakeVisible(*docks.back());
+	}
+	look = std::make_unique<Item>("Look", ui::IconId::viewLook);
+	look->setTooltip("The look of this project: its skins, and who plays each module");
+	look->onClick = [this] { LookPanel::open(ui); };
+	addAndMakeVisible(*look);
+	refresh();
+}
+
+NavRail::~NavRail() = default;
+
+void NavRail::refresh()
+{
+	for (std::size_t i = 0; i < views.size(); ++i)
+		views[i]->setToggleState(static_cast<int>(i) == ui.view.view.load(), juce::dontSendNotification);
+	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer};
+	for (std::size_t i = 0; i < docks.size(); ++i)
+		docks[i]->setToggleState(states[i]->load(), juce::dontSendNotification);
+}
+
+void NavRail::paint(juce::Graphics &g)
+{
+	Textures::fillPanel(g, getLocalBounds().toFloat(), juce::Colour(ui::palette().charcoal), Textures::getInstance().bamboo(), 24.0f);
+	g.setColour(juce::Colour(ui::palette().mediumGrey));
+	g.setFont(juce::FontOptions(ui::Typography{}.regular));
+	g.drawText("View", 0, 6, getWidth(), TITLE, juce::Justification::centred);
+	g.drawText("Show below", 0, docks.front()->getY() - TITLE, getWidth(), TITLE, juce::Justification::centred);
+}
+
+void NavRail::resized()
+{
+	auto area = getLocalBounds().reduced(6, 6);
+	look->setBounds(area.removeFromBottom(VIEW_HEIGHT));
+	area.removeFromTop(TITLE);
+	for (auto &item : views)
+	{
+		item->setBounds(area.removeFromTop(VIEW_HEIGHT));
+		area.removeFromTop(GAP);
+	}
+	area.removeFromTop(GAP + TITLE);
+	for (auto &item : docks)
+	{
+		item->setBounds(area.removeFromTop(DOCK_HEIGHT));
+		area.removeFromTop(GAP);
+	}
+}

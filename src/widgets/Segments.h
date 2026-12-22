@@ -6,7 +6,7 @@
 #include <vector>
 
 // A few choices side by side in one dark groove, the chosen one lit.
-class Segments : public juce::Component
+class Segments : public juce::Component, public juce::SettableTooltipClient
 {
 public:
 	Segments(const juce::String &name, const juce::StringArray &labels);

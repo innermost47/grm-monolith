@@ -24,8 +24,8 @@ SitarEditor::SitarEditor(juce::AudioProcessorValueTreeState &state, const juce::
 		auto &tab = tabs[i];
 		addAndMakeVisible(tab);
 		tab.setButtonText(names[i]);
-		tab.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::defaultPalette.gold));
-		tab.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::defaultPalette.obsidian));
+		tab.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().gold));
+		tab.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
 		tab.onClick = [this, i] { select(static_cast<Page>(i)); };
 	}
 	tabs[rhythm].setTooltip("Select the Sitar or Sarod string set in Body to enable these rhythm strings.");
@@ -115,7 +115,7 @@ void SitarEditor::resized()
 
 void SitarEditor::diagram(juce::Graphics &g, juce::Rectangle<int> area)
 {
-	const auto &p = ui::defaultPalette;
+	const auto &p = ui::palette();
 	g.setColour(juce::Colour(p.charcoalDark));
 	g.fillRoundedRectangle(area.toFloat(), 6.f);
 	// Schematic longitudinal section, with the bridge at the right.
@@ -160,7 +160,7 @@ void SitarEditor::paint(juce::Graphics &g)
 {
 	if (page == tuning)
 		return;
-	const auto &p = ui::defaultPalette;
+	const auto &p = ui::palette();
 	auto area = getLocalBounds().withTrimmedTop(sizes.sitarTabs);
 	diagram(g, area.removeFromTop(sizes.sitarDiagram));
 	auto line = [&](juce::Rectangle<int> box, const juce::String &text, juce::uint32 colour)

@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <vector>
+#include "UiContext.h"
+
+// What each body gives the others: a thread between two modules, thicker as they are tied. Pulling a thread ties or frees them.
+class SympathyGraph final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
+{
+public:
+	explicit SympathyGraph(UiContext &context);
+	~SympathyGraph() override;
+
+	void paint(juce::Graphics &g) override;
+	void mouseMove(const juce::MouseEvent &e) override;
+	void mouseDown(const juce::MouseEvent &e) override;
+	void mouseDrag(const juce::MouseEvent &e) override;
+	void mouseUp(const juce::MouseEvent &e) override;
+	void mouseDoubleClick(const juce::MouseEvent &e) override;
+
+	juce::Point<float> labelAt(int from, int to) const; // where a thread is held
+
+private:
+	struct Thread
+	{
+		int from, to;
+		juce::String id;
+		juce::RangedAudioParameter *parameter;
+		float shown = -1.0f;
+	};
+	void frame(double elapsedSeconds) override;
+	juce::Point<float> centreOf(int module) const;
+	int threadAt(juce::Point<float> position) const;
+
+	UiContext &ui;
+	std::vector<Thread> threads;
+	int hovered = -1, pulled = -1;
+	float from = 0.0f;
+};

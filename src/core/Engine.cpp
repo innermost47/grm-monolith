@@ -323,7 +323,7 @@ namespace instrument
 				if (lungs == nullptr)
 					lungs = voice.lungs(m);
 				struckKeys[m].fetch_or(voice.takeStrokes(m), std::memory_order_relaxed);
-				const bool playing = model.roomKeys.enabled && model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
+				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
 			}
 			moduleAir[m].store(lungs != nullptr ? static_cast<float>(lungs->air()) : -1.0f, std::memory_order_relaxed);

@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include "core/CoreConstants.hpp"
+#include "models/Look.hpp"
 
 namespace instrument
 {
@@ -21,6 +22,7 @@ namespace instrument
 		std::atomic<int> side{static_cast<int>(FocusSide::Gestures)};
 		std::atomic<bool> musicians{true}; // Stage draws the room seen by the listener rather than its plan
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
+		Look look;
 
 		MainView shown() const { return static_cast<MainView>(view.load()); }
 	};

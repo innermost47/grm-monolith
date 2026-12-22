@@ -4,7 +4,7 @@
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
 
-MenuPill::MenuPill(const juce::String &name) : juce::Button(name), ink(ui::defaultPalette.warmWhite)
+MenuPill::MenuPill(const juce::String &name) : juce::Button(name), ink(ui::palette().warmWhite)
 {
 	setMouseCursor(juce::MouseCursor::PointingHandCursor);
 	setTriggeredOnMouseDown(true);
@@ -33,14 +33,14 @@ std::unique_ptr<juce::Drawable> MenuPill::menuIcon(const std::string &iconFile)
 		return nullptr;
 	auto drawable = std::make_unique<juce::DrawablePath>();
 	drawable->setPath(found->outline);
-	drawable->setFill(juce::Colour(ui::defaultPalette.warmWhite));
+	drawable->setFill(juce::Colour(ui::palette().warmWhite));
 	return drawable;
 }
 
 void MenuPill::paintButton(juce::Graphics &g, bool highlighted, bool down)
 {
 	auto area = getLocalBounds().toFloat();
-	auto fill = juce::Colour(ui::defaultPalette.charcoalLight);
+	auto fill = juce::Colour(ui::palette().charcoalLight);
 	if (highlighted || down)
 		fill = fill.brighter(down ? 0.2f : 0.1f);
 	const float alpha = isEnabled() ? 1.0f : 0.4f;
@@ -55,7 +55,7 @@ void MenuPill::paintButton(juce::Graphics &g, bool highlighted, bool down)
 		area.removeFromLeft(7.0f);
 	}
 	if (area.getWidth() > 50.0f)
-		icons.draw(g, ui::IconId::caretDown, area.removeFromRight(12.0f).withSizeKeepingCentre(11.0f, 11.0f), juce::Colour(ui::defaultPalette.mediumGrey).withMultipliedAlpha(alpha));
+		icons.draw(g, ui::IconId::caretDown, area.removeFromRight(12.0f).withSizeKeepingCentre(11.0f, 11.0f), juce::Colour(ui::palette().mediumGrey).withMultipliedAlpha(alpha));
 	g.setColour(ink.withMultipliedAlpha(alpha));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.drawFittedText(choice, area.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);

@@ -18,7 +18,7 @@ public:
 
 	void paint(juce::Graphics &g) override
 	{
-		const ui::Palette palette;
+		const ui::Palette &palette = ui::palette();
 		g.setColour(juce::Colour(palette.warmWhite).withAlpha(TEXT_ALPHA));
 		g.setFont(juce::Font(juce::FontOptions(title).withHeight(TEXT_HEIGHT)));
 		g.drawText(text, getLocalBounds().reduced(PADDING, 0), juce::Justification::centredLeft, true);

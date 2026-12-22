@@ -21,7 +21,7 @@ public:
 private:
 	std::unique_ptr<juce::Drawable> equations;
 	juce::HyperlinkButton link;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	ui::Opacity opacity;
 	ui::Spacing spacing;
 	ui::Typography typography;

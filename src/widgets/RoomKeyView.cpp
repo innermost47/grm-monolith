@@ -82,7 +82,7 @@ void RoomKeyView::mouseExit(const juce::MouseEvent &)
 
 void RoomKeyView::paint(juce::Graphics &g)
 {
-	const auto &palette = ui::defaultPalette;
+	const auto &palette = ui::palette();
 	const auto area = plot();
 	g.setColour(juce::Colour(palette.charcoalDark));
 	g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.0f);
@@ -103,7 +103,7 @@ void RoomKeyView::paint(juce::Graphics &g)
 
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
-		const auto colour = juce::Colour(ui::getColumnKnobColour(static_cast<size_t>(m + 1), palette));
+		const auto colour = ui::moduleColour(m);
 		juce::Path curve;
 		curve.startNewSubPath(point(m, instrument::MIDI_NOTE_MIN));
 		for (int n = instrument::MIDI_NOTE_MIN + 1; n <= instrument::MIDI_NOTE_MAX; ++n)
@@ -120,7 +120,7 @@ void RoomKeyView::paint(juce::Graphics &g)
 			const auto p = point(m, note);
 			g.setColour(juce::Colour(palette.obsidian));
 			g.fillEllipse(p.x - 3.5f, p.y - 3.5f, 7, 7);
-			g.setColour(juce::Colour(ui::getColumnKnobColour(static_cast<size_t>(m + 1), palette)));
+			g.setColour(ui::moduleColour(m));
 			g.fillEllipse(p.x - 2.5f, p.y - 2.5f, 5, 5);
 		};
 		if (probing)

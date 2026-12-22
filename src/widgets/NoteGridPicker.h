@@ -29,7 +29,7 @@ private:
 	const juce::Colour accent;
 	std::function<void(int)> pick;
 	int hovered = -1;
-	ui::Palette palette;
+	const ui::Palette &palette = ui::palette();
 	ui::Dimensions dimensions;
 	ui::Typography typography;
 	ui::Opacity opacity;

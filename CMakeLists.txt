@@ -123,6 +123,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ViewMemory.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleInstrument.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerInstrument.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ScreenKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadTrace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
@@ -254,46 +257,95 @@ target_sources(GrmMonolith PRIVATE
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
-    src/widgets/ModulePowerSwitch.cpp
-    src/widgets/EquationsPanel.cpp
-    src/widgets/IconButton.cpp
-    src/widgets/IconChoiceSelector.cpp
-    src/widgets/NoteGridPicker.cpp
-    src/widgets/StepCurveLanes.cpp
-    src/widgets/StepEditor.cpp
-    src/widgets/PatternSelector.cpp
-    src/widgets/PhrasePainter.cpp
-    src/widgets/PhraseCanvas.cpp
-    src/widgets/PhraseEditor.cpp
+    src/widgets/BodyView.cpp
+    src/widgets/BreathPanel.cpp
+    src/widgets/Desk.cpp
     src/widgets/DrumEditor.cpp
     src/widgets/DrumKeyboard.cpp
-    src/widgets/ModuleControlWatcher.cpp
-    src/widgets/MixerPanel.cpp
-    src/widgets/RoomKeyView.cpp
-    src/widgets/MixerKnob.cpp
+    src/widgets/EquationsPanel.cpp
+    src/widgets/FocusPage.cpp
+    src/widgets/GestureCircle.cpp
+    src/widgets/GestureSlot.cpp
+    src/widgets/GestureTabs.cpp
+    src/widgets/GesturesPage.cpp
+    src/widgets/IconButton.cpp
+    src/widgets/KeyboardDock.cpp
+    src/widgets/KnobSheet.cpp
+    src/widgets/LevelBar.cpp
+    src/widgets/ListensPanel.cpp
+    src/widgets/LookPanel.cpp
+    src/widgets/MenuPill.cpp
+    src/widgets/MixerDock.cpp
     src/widgets/Modal.cpp
-    src/widgets/TarabEditor.cpp
-    src/widgets/SitarEditor.cpp
-    src/widgets/PresetBar.cpp
+    src/widgets/ModuleCard.cpp
+    src/widgets/ModuleControlWatcher.cpp
+    src/widgets/ModuleDialogs.cpp
+    src/widgets/ModuleFace.cpp
+    src/widgets/ModulePlace.cpp
+    src/widgets/ModulePowerSwitch.cpp
+    src/widgets/ModuleTabs.cpp
+    src/widgets/MusicianView.cpp
+    src/widgets/NavRail.cpp
+    src/widgets/NoteGridPicker.cpp
+    src/widgets/OverviewPage.cpp
     src/widgets/ParamControl.cpp
     src/widgets/ParamKnob.cpp
     src/widgets/ParamMenu.cpp
     src/widgets/ParamSwitch.cpp
-    src/widgets/MenuPill.cpp
+    src/widgets/ParamValue.cpp
+    src/widgets/PatternSelector.cpp
+    src/widgets/PhraseCanvas.cpp
+    src/widgets/PhraseEditor.cpp
+    src/widgets/PhrasePainter.cpp
+    src/widgets/PresetBar.cpp
+    src/widgets/RoomCard.cpp
+    src/widgets/RoomKeyView.cpp
+    src/widgets/RoomPlan.cpp
     src/widgets/Segments.cpp
-    src/widgets/VuMeter.cpp
+    src/widgets/SequencerDock.cpp
+    src/widgets/SitarEditor.cpp
+    src/widgets/StagePage.cpp
+    src/widgets/StageScene.cpp
+    src/widgets/StepCurveLanes.cpp
+    src/widgets/StepEditor.cpp
+    src/widgets/SympathyGraph.cpp
+    src/widgets/TarabEditor.cpp
+    src/widgets/TrackLane.cpp
+    src/widgets/TransportBar.cpp
+    src/widgets/TuningColumn.cpp
+    src/widgets/WaveView.cpp
     src/style/Assets.cpp
     src/style/BodySketch.cpp
-    src/style/SketchShapes.cpp
-    src/style/bodies/StringDrawing.cpp
-    src/style/bodies/BarDrawing.cpp
-    src/style/bodies/MembraneDrawing.cpp
-    src/style/bodies/BellDrawing.cpp
-    src/style/bodies/PlateDrawing.cpp
-    src/style/bodies/TubeDrawing.cpp
-    src/style/bodies/MouthDrawing.cpp
+    src/style/BrushStroke.cpp
+    src/style/CharacterSketch.cpp
     src/style/IconLibrary.cpp
+    src/style/MusicianSketch.cpp
+    src/style/SketchShapes.cpp
+    src/style/Skins.cpp
     src/style/Textures.cpp
+    src/style/bodies/BarDrawing.cpp
+    src/style/bodies/BellDrawing.cpp
+    src/style/bodies/MembraneDrawing.cpp
+    src/style/bodies/MouthDrawing.cpp
+    src/style/bodies/PlateDrawing.cpp
+    src/style/bodies/StringDrawing.cpp
+    src/style/bodies/TubeDrawing.cpp
+    src/style/held/BarsHeld.cpp
+    src/style/held/BellHeld.cpp
+    src/style/held/DrumHeld.cpp
+    src/style/held/EndFluteHeld.cpp
+    src/style/held/FiddleHeld.cpp
+    src/style/held/FrameDrumHeld.cpp
+    src/style/held/LongTubeHeld.cpp
+    src/style/held/LuteHeld.cpp
+    src/style/held/PlateHeld.cpp
+    src/style/held/ShakerHeld.cpp
+    src/style/held/SideFluteHeld.cpp
+    src/style/held/ZitherHeld.cpp
+    src/style/characters/Enso.cpp
+    src/style/characters/Lantern.cpp
+    src/style/characters/Reeds.cpp
+    src/style/characters/Stones.cpp
 )
 
 target_include_directories(GrmMonolith PRIVATE

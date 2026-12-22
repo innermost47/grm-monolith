@@ -17,6 +17,7 @@
 #include "core/PatternSoundSwitch.h"
 #include "core/PatternSoundSync.h"
 #include "core/PresetManager.h"
+#include "core/ScreenKeys.h"
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
@@ -40,6 +41,7 @@ public:
 	instrument::PresetManager& getPresetManager() { return presets; }
 	instrument::EditHistory& edits() { return history; }
 	instrument::ViewState& viewState() { return view; }
+	instrument::ScreenKeys& screenKeys() { return windowKeys; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -89,6 +91,7 @@ private:
 	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;
 	instrument::ViewState view;
+	instrument::ScreenKeys windowKeys;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
 	instrument::PresetManager presets;

@@ -53,7 +53,7 @@ BodySketch::BodySketch(const ui::BodyPose &shown) : pose(shown), matter(matterOf
 			d.draw(*this);
 			return;
 		}
-	line(segment({95.0f, CY}, {175.0f, CY}), 3.0f, 0.4f, juce::Colour(ui::defaultPalette.mutedSteel)); // no body
+	line(segment({95.0f, CY}, {175.0f, CY}), 3.0f, 0.4f, juce::Colour(ui::palette().mutedSteel)); // no body
 }
 
 juce::AffineTransform BodySketch::placedIn(juce::Rectangle<float> area)
