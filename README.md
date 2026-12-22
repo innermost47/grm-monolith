@@ -18,7 +18,7 @@ Free software under the AGPL-3.0.
 
 ## Recent releases
 
-### 0.6.4
+### [0.6.4](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.4)
 
 - Hear the player: the [didgeridoo](docs/DIDJ-SOLVED.md) and the singers have lungs, a mouth with six organs, and lips or vocal folds that act on the air around them. **P** bursts the lips open and **Call** howls up to four octaves above the drone.
 - Let players [breathe](#breath): every wind instrument and singer spends its air, stops for a breath or breathes in time with the tempo.
@@ -31,7 +31,7 @@ Free software under the AGPL-3.0.
 - A preset change releases the previous notes at once, a silent instrument rests, and every knob can learn a MIDI controller.
 - Older sounds are converted. Those that use Lips, a sung vocal tract or a strike change on purpose.
 
-### [0.6.3](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.3)
+### 0.6.3
 
 - Start with four [factory presets](#presets) by Anthony Charretier. Use **Save As** to make a personal version.
 - Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
