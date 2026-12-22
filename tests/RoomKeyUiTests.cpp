@@ -1,184 +1,126 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "PluginProcessor.h"
-#include "PluginEditor.h"
 #include "support/EditorHarness.hpp"
-#include "widgets/MixerPanel.h"
-#include "widgets/ParamPanel.hpp"
+#include "widgets/ParamControl.h"
+#include "widgets/StagePage.h"
 #include <cstdio>
 
-template <typename T>
-static T *childOf(juce::Component &parent)
-{
-	for (auto *child : parent.getChildren())
-		if (auto *match = dynamic_cast<T *>(child))
-			return match;
-	return nullptr;
-}
-
+// The room on the Stage and the levels in the mixer: what acts, what the keys hold, what a session keeps.
 int main(int argc, char **argv)
 {
+	using namespace grmtest::editor;
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-room");
 	const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	auto &state = processor->getAPVTS();
-	if (argc == 2 && juce::String(argv[1]) == "--preview")
+	processor->viewState().mixer.store(true);
+	GrmMonolithPluginEditor editor(*processor);
+	showView(*processor, editor, instrument::MainView::Stage);
+	bool passed = true;
+	const auto check = [&](bool ok, const char *what)
 	{
-		state.getParameter(instrument::ROOM_KEY_ID)->setValueNotifyingHost(1.0f);
-		state.getParameter(instrument::ROOM_KEY_PHASE_ID)->setValueNotifyingHost(0.625f);
-		GrmMonolithPluginEditor editor(*processor);
-		auto *canvas = grmtest::editor::named<juce::Component>(editor, "Monolith content");
-		if (!canvas)
-			return 1;
-		for (auto *column : canvas->getChildren())
-			for (auto *child : column->getChildren())
-				if (auto *panel = dynamic_cast<ParamPanel *>(child); panel && childOf<RoomKeyView>(*panel))
-				{
-					const auto image = column->createComponentSnapshot(column->getLocalBounds(), true, 2.0f);
-					juce::MemoryOutputStream png;
-					const auto file = juce::File::getCurrentWorkingDirectory().getChildFile("room-preview.png");
-					return juce::PNGImageFormat().writeImageToStream(image, png) && file.replaceWithData(png.getData(), png.getDataSize()) ? 0 : 1;
-				}
+		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
+		passed &= ok;
+	};
+	auto *stage = named<StagePage>(editor, "Stage");
+	auto *mixer = named<MixerDock>(editor, "Mixer dock");
+	auto *view = findVisible<RoomKeyView>(editor, [](const auto &) { return true; });
+	if (!stage || !mixer || !view)
 		return 1;
-	}
-	MixerPanel mixer(state, *processor);
-	ParamPanel room(state, "coup_", "ROOM ACOUSTICS", juce::Colours::gold, ParamPanel::roomSections());
-	room.setSize(195, room.contentHeight());
-	auto *mode = state.getParameter(instrument::ROOM_KEY_ID);
-	auto *distance = state.getParameter("m1_distance");
+	auto *mode = state.getParameter(instrument::ROOM_KEY_ID), *heard = state.getParameter(instrument::ROOM_ON_ID), *distance = state.getParameter("m1_distance");
 	distance->setValueNotifyingHost(0.7f);
 	const float original = distance->getValue();
-	bool ok = mode->getValue() == 0;
-	auto *view = childOf<RoomKeyView>(room);
-	if (!view)
-		return 1;
-	juce::Rectangle<int> toggle, depthKnob;
-	for (bool active : {false, true, false})
+	const auto acts = [](juce::Component &where, const juce::String &id)
+	{
+		auto *control = findVisible<ParamControl>(where, [&](const ParamControl &item) { return item.getParameterId() == id; });
+		return control != nullptr && control->isEnabled();
+	};
+	check(mode->getValue() == 0.0f, "the keys do not move the modules by default");
+	for (const bool active : {false, true, false})
 	{
 		mode->setValueNotifyingHost(active ? 1.0f : 0.0f);
-		ok &= view->isEnabled() == active && room.getLocalBounds().contains(view->getBounds());
-		int count = 0;
-		for (auto &[id, knob] : mixer.modulatableSliders())
-		{
-			const bool isDistance = id.endsWith("_distance");
-			count += isDistance ? 1 : 0;
-			ok &= knob->isEnabled() == !(active && isDistance);
-		}
-		ok &= count == instrument::NUM_MODULES && distance->getValue() == original;
-		bool foundDepth = false, foundSwitch = false, foundPhase = false;
-		for (auto &item : room.getControls())
-		{
-			auto bounds = item->control->getBounds();
-			ok &= !view->getBounds().intersects(bounds) && !view->getBounds().intersects(item->label->getBounds());
-			if (item->paramId == instrument::ROOM_KEY_ID)
-				toggle = bounds;
-			if (item->paramId == instrument::ROOM_KEY_DEPTH_ID)
-				depthKnob = bounds;
-			ok &= !bounds.isEmpty() && room.getLocalBounds().contains(bounds);
-			for (auto &other : room.getControls())
-				if (item != other)
-					ok &= !bounds.intersects(other->control->getBounds()) && !bounds.intersects(other->label->getBounds());
-			if (item->paramId == instrument::ROOM_KEY_DEPTH_ID)
-				foundDepth = item->control->isEnabled() == active && item->label->isEnabled() == active;
-			if (item->paramId == instrument::ROOM_KEY_PHASE_ID)
-				foundPhase = item->control->isEnabled() == active && item->label->isEnabled() == active;
-			if (item->paramId == instrument::ROOM_KEY_ID)
-				foundSwitch = item->control->isEnabled();
-		}
-		ok &= foundDepth && foundSwitch && foundPhase;
+		flushChanges();
+		bool held = distance->getValue() == original && acts(*stage, "m1_distance") == !active;
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			held &= acts(*mixer, "m" + juce::String(m + 1) + "_distance") == !active && acts(*mixer, "m" + juce::String(m + 1) + "_pan");
+		check(held, active ? "the keys hold the distances" : "the distances are free");
+		check(view->isEnabled() == active && acts(*stage, instrument::ROOM_KEY_DEPTH_ID) == active && acts(*stage, instrument::ROOM_KEY_PHASE_ID) == active && acts(*stage, instrument::ROOM_KEY_ID),
+			  "the settings of the keys follow their switch");
 	}
-	// The room switched off: nothing in its panel acts but its own switch; the distances still set the levels.
-	auto *heard = state.getParameter(instrument::ROOM_ON_ID);
+	for (auto size : {juce::Point<int>(1200, 822), juce::Point<int>(1920, 1080)})
+	{
+		editor.setSize(size.x, size.y);
+		bool tidy = true;
+		std::vector<juce::Rectangle<int>> taken;
+		for (auto *child : stage->getChildren())
+			if (auto *control = dynamic_cast<ParamControl *>(child); control && control->isVisible())
+			{
+				tidy &= !control->getBounds().isEmpty() && stage->getLocalBounds().contains(control->getBounds());
+				for (const auto &other : taken)
+					tidy &= !other.intersects(control->getBounds());
+				taken.push_back(control->getBounds());
+			}
+		check(tidy && taken.size() >= 11, "every control of the room has its place");
+	}
 	mode->setValueNotifyingHost(1.0f);
 	heard->setValueNotifyingHost(0.0f);
-	auto *power = childOf<juce::TextButton>(room);
-	ok &= power && power->isEnabled() && power->isVisible() && !power->getToggleState() && !view->isEnabled();
-	for (auto &item : room.getControls())
-		ok &= !item->control->isEnabled();
-	for (const auto &item : mixer.modulatableSliders())
-		ok &= item.second->isEnabled();
+	flushChanges();
+	bool quiet = acts(*stage, instrument::ROOM_ON_ID) && !view->isEnabled() && acts(*mixer, "m1_distance");
+	for (const auto *id : {"coup_room", "coup_walls", "coup_floor", "coup_ceiling", "coup_furnish"})
+		quiet &= !acts(*stage, id);
+	check(quiet, "without a room only its switch acts, and the distances still set the levels");
 	heard->setValueNotifyingHost(1.0f);
-	ok &= view->isEnabled();
 	mode->setValueNotifyingHost(0.0f);
-	// In a host, each strip chooses what its separate output carries.
-	if (processor->isHostDriven())
-		for (int m = 0; m < instrument::NUM_MODULES; ++m)
-		{
-			auto *output = mixer.outputButton(m);
-			ok &= output != nullptr && output->getButtonText() == "Dry";
-			state.getParameter("m" + juce::String(m + 1) + "_" + instrument::STEM_ROOM_ID)->setValueNotifyingHost(1.0f);
-			ok &= output != nullptr && output->getToggleState() && output->getButtonText() == "Room";
-			state.getParameter("m" + juce::String(m + 1) + "_" + instrument::STEM_ROOM_ID)->setValueNotifyingHost(0.0f);
-		}
-	else
-		ok = false;
-	ok &= toggle.getCentreX() == depthKnob.getCentreX() && toggle.getY() - depthKnob.getBottom() == 3;
+	flushChanges();
+
+	bool outputs = processor->isHostDriven();
+	for (int m = 0; outputs && m < instrument::NUM_MODULES; ++m)
 	{
-		GrmMonolithPluginEditor editor(*processor);
-		auto *canvas = grmtest::editor::named<juce::Component>(editor, "Monolith content");
-		if (!canvas)
-			return 1;
-		ok &= canvas->getHeight() == 822;
-		// A click on the graph opens each module's curve; ramps have no phase to move.
-		mode->setValueNotifyingHost(1.0f);
-		if (auto *graph = grmtest::editor::findVisible<RoomKeyView>(editor, [](const auto &) { return true; }); graph && graph->onEdit)
-		{
-			graph->onEdit();
-			auto *curve = grmtest::editor::named<juce::ComboBox>(editor, "Beta Curve");
-			auto *phase = grmtest::editor::named<juce::Slider>(editor, "Beta Phase");
-			auto *done = grmtest::editor::button(editor, "Done");
-			ok &= curve && phase && done && phase->isEnabled();
-			if (!ok)
-				return 1;
-			curve->setSelectedId(instrument::RoomKeyLowNear + 1, juce::sendNotificationSync);
-			grmtest::editor::flushChanges();
-			ok &= !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear;
-			if (argc == 2)
-				grmtest::editor::preview(editor, argv[1]);
-			curve->setSelectedId(instrument::RoomKeyZone + 1, juce::sendNotificationSync);
-			done->onClick();
-		}
-		else
-			ok = false;
-		mode->setValueNotifyingHost(0.0f);
-		for (auto size : {juce::Point<int>(1200, 822), juce::Point<int>(1380, 822), juce::Point<int>(1920, 1080)})
-		{
-			editor.setSize(size.x, size.y);
-			bool fits = false;
-			for (auto *column : canvas->getChildren())
-				for (auto *child : column->getChildren())
-					if (auto *panel = dynamic_cast<ParamPanel *>(child); panel && childOf<RoomKeyView>(*panel))
-					{
-						auto *strip = childOf<MixerPanel>(*column);
-						auto *sympathy = childOf<ParamPanel>(*column);
-						fits = strip && sympathy && sympathy->getHeight() >= sympathy->contentHeight()
-							&& sympathy->getBottom() <= panel->getY() && panel->getHeight() >= panel->contentHeight()
-							&& panel->getBottom() <= strip->getY() && strip->getHeight() >= 166
-							&& strip->getBottom() <= column->getHeight();
-						if (strip && sympathy)
-							std::printf("%dx%d Sympathy %d Room %d Mixer %d\n", size.x, size.y,
-										sympathy->getHeight(), panel->getHeight(), strip->getHeight());
-					}
-			ok &= fits;
-		}
+		auto *output = mixer->outputButton(m);
+		auto *stem = state.getParameter("m" + juce::String(m + 1) + "_" + instrument::STEM_ROOM_ID);
+		outputs &= output != nullptr && output->getButtonText() == "Dry";
+		stem->setValueNotifyingHost(1.0f);
+		outputs &= output != nullptr && output->getToggleState() && output->getButtonText() == "Room";
+		stem->setValueNotifyingHost(0.0f);
 	}
-	std::printf("[%s] Room controls, bounds and manual distances\n", ok ? "PASS" : "FAIL");
+	check(outputs, "in a host each strip chooses what its own output carries");
+
+	mode->setValueNotifyingHost(1.0f);
+	flushChanges();
+	if (!view->onEdit)
+		return 1;
+	view->onEdit();
+	auto *curve = named<juce::ComboBox>(editor, "Beta Curve");
+	auto *phase = named<juce::Slider>(editor, "Beta Phase");
+	auto *done = button(editor, "Done");
+	if (!curve || !phase || !done)
+		return 1;
+	const bool moved = phase->isEnabled();
+	curve->setSelectedId(instrument::RoomKeyLowNear + 1, juce::sendNotificationSync);
+	flushChanges();
+	check(moved && !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear, "the graph opens each module's curve; a ramp has no phase");
+	if (argc == 2)
+		preview(editor, argv[1]);
+	curve->setSelectedId(instrument::RoomKeyZone + 1, juce::sendNotificationSync);
+	done->onClick();
+	mode->setValueNotifyingHost(0.0f);
+
 	auto &presets = processor->getPresetManager();
-	auto *depth = state.getParameter(instrument::ROOM_KEY_DEPTH_ID);
-	auto *phase = state.getParameter(instrument::ROOM_KEY_PHASE_ID);
+	auto *depth = state.getParameter(instrument::ROOM_KEY_DEPTH_ID), *turn = state.getParameter(instrument::ROOM_KEY_PHASE_ID);
 	auto legacy = state.copyState().createXml();
 	for (const auto *id : {instrument::ROOM_KEY_ID, instrument::ROOM_KEY_DEPTH_ID, instrument::ROOM_KEY_PHASE_ID})
 		legacy->removeChildElement(legacy->getChildByAttribute(instrument::APVTS_PARAM_ID, id), true);
 	mode->setValueNotifyingHost(1.0f);
 	depth->setValueNotifyingHost(0.25f);
-	phase->setValueNotifyingHost(0.75f);
+	turn->setValueNotifyingHost(0.75f);
 	bool restored = library.write("Legacy", *legacy) && presets.saveUser("Keys") && presets.loadUser("Legacy");
-	restored &= mode->getValue() == 0 && depth->getValue() == depth->getDefaultValue() && phase->getValue() == 0.5f;
-	restored &= presets.loadUser("Keys") && mode->getValue() == 1 && depth->getValue() == 0.25f && !presets.isDirty();
-	restored &= phase->getValue() == 0.75f;
-	std::printf("[%s] Legacy and current room presets\n", restored ? "PASS" : "FAIL");
+	restored &= mode->getValue() == 0 && depth->getValue() == depth->getDefaultValue() && turn->getValue() == 0.5f;
+	restored &= presets.loadUser("Keys") && mode->getValue() == 1 && depth->getValue() == 0.25f && !presets.isDirty() && turn->getValue() == 0.75f;
+	check(restored, "legacy and current room presets");
 	library.remove("Keys");
 	library.remove("Legacy");
-	return folder.deleteFile() && ok && restored ? 0 : 1;
+	passed &= folder.deleteFile();
+	std::printf("%s\n", passed ? "PASS" : "FAIL");
+	return passed ? 0 : 1;
 }

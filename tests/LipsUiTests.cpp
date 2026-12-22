@@ -1,120 +1,68 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "PluginEditor.h"
-#include "PluginProcessor.h"
-#include "support/EditorHarness.hpp"
-#include "widgets/ParamPanel.hpp"
 #include "core/MouthConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
+#include "support/EditorHarness.hpp"
+#include "widgets/KnobSheet.h"
 #include <cstdio>
 
-// Both pages of the Alpha panel side by side, as the real editor draws them on a membrane.
-static bool writePreview(GrmMonolithAudioProcessor &processor)
-{
-	GrmMonolithPluginEditor editor(processor);
-	auto *page = grmtest::editor::button(editor, "Mouth");
-	auto *panel = page != nullptr ? page->getParentComponent() : nullptr;
-	if (panel == nullptr)
-		return false;
-	const auto lips = panel->createComponentSnapshot(panel->getLocalBounds(), true, 2.0f);
-	page->onClick();
-	const auto mouth = panel->createComponentSnapshot(panel->getLocalBounds(), true, 2.0f);
-	juce::Image both(juce::Image::RGB, lips.getWidth() * 2, lips.getHeight(), true);
-	{
-		juce::Graphics g(both);
-		g.drawImageAt(lips, 0, 0);
-		g.drawImageAt(mouth, lips.getWidth(), 0);
-	}
-	juce::MemoryOutputStream png;
-	const auto file = juce::File::getCurrentWorkingDirectory().getChildFile("lips-preview.png");
-	return juce::PNGImageFormat().writeImageToStream(both, png) && file.replaceWithData(png.getData(), png.getDataSize());
-}
-
+// The knobs of a player's lips and mouth in Focus: all of them shown, none over another, whatever is docked below.
 int main(int argc, char **argv)
 {
+	using namespace grmtest::editor;
 	juce::ScopedJuceInitialiser_GUI runtime;
-	const auto folder = juce::File::createTempFile("grm-lips");
-	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+	auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-lips"));
 	auto &state = processor->getAPVTS();
-	const auto set = [&](const char *id, int choice)
+	auto &view = processor->viewState();
+	GrmMonolithPluginEditor editor(*processor);
+	bool passed = true;
+	const auto check = [&](bool ok, const char *what)
 	{
-		auto &p = *state.getParameter(id);
-		p.setValueNotifyingHost(p.convertTo0to1(static_cast<float>(choice)));
+		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
+		passed &= ok;
 	};
-	set("m1_exciter", instrument::ExciterLips);
-	if (argc == 2 && juce::String(argv[1]) == "--preview")
+	set(state, "m1_exciter", instrument::ExciterLips);
+	for (const auto body : {instrument::GEOM_CLOSED_TUBE, instrument::GEOM_MEMBRANE})
 	{
-		set("m1_geom", instrument::GEOM_MEMBRANE);
-		return writePreview(*processor) ? 0 : 1;
-	}
-	bool ok = true;
-	for (auto body : {instrument::GEOM_CLOSED_TUBE, instrument::GEOM_MEMBRANE})
-	{
-		set("m1_geom", body);
-		ParamPanel panel(state, "m1_", "Alpha", juce::Colours::gold, ParamPanel::moduleSections("m1_"));
-		panel.setSize(195, panel.contentHeight());
-		int count = 0;
-		for (auto &item : panel.getControls())
-			if (item->paramId.startsWith("m1_lip_"))
+		set(state, "m1_geom", static_cast<float>(body));
+		for (const bool crowded : {false, true})
+		{
+			view.keyboard.store(crowded);
+			view.mixer.store(crowded);
+			showView(*processor, editor, instrument::MainView::Focus);
+			if (auto *desk = named<Desk>(editor, "Desk"))
+				desk->refreshPlaces();
+			auto *sheet = findVisible<KnobSheet>(editor, [](const auto &) { return true; });
+			if (!sheet)
+				return missing(__LINE__);
+			int lips = 0, mouth = 0, snares = 0;
+			bool tidy = true;
+			std::vector<juce::Rectangle<int>> taken;
+			for (auto *child : sheet->getChildren())
 			{
-				++count;
-				ok &= item->control->isVisible() && item->control->isEnabled()
-					&& panel.getLocalBounds().contains(item->control->getBounds()) && item->label->getWidth() >= 32;
+				auto *control = dynamic_cast<ParamControl *>(child);
+				if (!control || !control->isVisible())
+					continue;
+				const auto &id = control->getParameterId();
+				lips += id.startsWith("m1_lip_");
+				mouth += id.startsWith("m1_mouth_");
+				snares += id.startsWith("m1_snare");
+				const auto place = control->getBounds();
+				if (argc > 2)
+					std::printf("    %s %s in %s\n", id.toRawUTF8(), place.toString().toRawUTF8(), sheet->getLocalBounds().toString().toRawUTF8());
+				tidy &= place.getHeight() >= 24 && place.getWidth() >= 40 && sheet->getLocalBounds().contains(place) && control->getCaption().isNotEmpty();
+				for (const auto &other : taken)
+					tidy &= !place.intersects(other);
+				taken.push_back(place);
 			}
-		ok &= count == 5;
-		for (int width : {195, 247, 310})
-		{
-			panel.setSize(width, panel.contentHeight());
-			int switchBottom = 0;
-			for (auto &item : panel.getControls())
-				if (item->paramId == "m1_lip_toot" || item->paramId == "m1_lip_nose" || item->paramId == "m1_lip_shut")
-					switchBottom = juce::jmax(switchBottom, item->control->getBottom());
-			ok &= switchBottom > 0;
-			std::vector<juce::Rectangle<int>> row;
-			for (auto &item : panel.getControls())
-				if (item->paramId.startsWith("m1_lip_") && dynamic_cast<juce::Slider *>(item->control.get()))
-				{
-					// The editor restores displayName() after MIDI Learn and during idle refresh.
-					const auto name = item->displayName();
-					ok &= item->label->getText() == name && item->label->getY() >= switchBottom + 7;
-					if (item->paramId == "m1_lip_interval") ok &= name == "Pitch";
-					const auto box = item->control->getBounds();
-					ok &= box.getWidth() >= 32 && panel.getLocalBounds().contains(box);
-					for (const auto other : row)
-						ok &= other.getY() == box.getY() && !other.intersects(box);
-					row.push_back(box);
-				}
-			ok &= row.size() == 2;
+			check(lips == 5 && mouth == instrument::mouth::COUNT - 1, "the lips and every organ of the mouth they need, all but the velum");
+			check((snares > 0) == instrument::drivesSnareUnit(body), "the snares are those of a membrane");
+			check(tidy, crowded ? "none hides another with everything docked below" : "none hides another");
+			if (argc > 1)
+				preview(editor, juce::String(argv[1]) + "/lips-" + juce::String(static_cast<int>(body)) + (crowded ? "-crowded.png" : ".png"));
 		}
-		// The mouth has a page of its own, and the snares of a membrane theirs: the button names the next one.
-		juce::TextButton *page = nullptr;
-		for (auto *child : panel.getChildren())
-			if (auto *button = dynamic_cast<juce::TextButton *>(child); button && button->getButtonText() == "Mouth")
-				page = button;
-		ok &= page != nullptr && page->isVisible();
-		if (page == nullptr)
-			break;
-		ok &= page->getBottom() < panel.getHeight() / 4 && page->getWidth() < panel.getWidth() / 2;
-		const auto shown = [&panel](const char *prefix)
-		{
-			int visible = 0;
-			for (auto &item : panel.getControls())
-				visible += item->paramId.startsWith(prefix) && item->control->isVisible();
-			return visible;
-		};
-		page->onClick();
-		ok &= shown("m1_mouth_") == instrument::mouth::COUNT && shown("m1_lip_") == 0;
-		if (instrument::drivesSnareUnit(body))
-		{
-			ok &= page->getButtonText() == "Snares";
-			page->onClick();
-			ok &= shown("m1_snare") > 0 && shown("m1_mouth_") == 0;
-		}
-		ok &= page->getButtonText() == "Lips";
-		page->onClick();
-		ok &= page->getButtonText() == "Mouth" && shown("m1_lip_") == 5;
 	}
-	std::printf("[%s] Lips controls and membrane page\n", ok ? "PASS" : "FAIL");
-	return ok ? 0 : 1;
+	std::printf("[%s] Lips and mouth in Focus\n", passed ? "PASS" : "FAIL");
+	return passed ? 0 : 1;
 }

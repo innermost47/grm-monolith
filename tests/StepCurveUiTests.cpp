@@ -27,13 +27,12 @@ int main(int argc, char **argv)
 	auto &data = processor->getSequencerData();
 	for (int s = 0; s < instrument::SEQ_STEPS; ++s)
 		data.steps(0)[static_cast<size_t>(s)].gate.store(s % 4 != 3);
-	auto *sequencer = findVisible<StepSequencerComponent>(editor, [](const auto &) { return true; });
-	if (!sequencer)
+	auto *track = named<TrackLane>(editor, "m1_track");
+	if (!track)
 		return 1;
 	// The note of the third step of the first track.
-	const float stepWidth = ((static_cast<float>(sequencer->getWidth()) - 18.0f) * 0.5f - 106.0f) / static_cast<float>(instrument::SEQ_STEPS);
-	const juce::Point<float> note(108.0f + 2.5f * stepWidth, 70.0f);
-	dragMouse(*sequencer, note, note);
+	const auto note = track->noteBounds(2).getCentre();
+	dragMouse(*track, note, note);
 	flushChanges();
 	auto *window = findVisible<StepEditor>(editor, [](const auto &) { return true; });
 	auto *lanes = named<StepCurveLanes>(editor, "Step curves");

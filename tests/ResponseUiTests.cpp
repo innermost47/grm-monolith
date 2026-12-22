@@ -5,7 +5,6 @@
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/PhraseCanvas.h"
-#include "widgets/Sequencer.hpp"
 #include <atomic>
 #include <cstdio>
 #include <thread>
@@ -81,9 +80,6 @@ int main()
 			processor->setCurrentProgram(i);
 	flushChanges();
 	auto &data = processor->getSequencerData();
-	auto *sequencer = findVisible<StepSequencerComponent>(editor, [](const auto &) { return true; });
-	if (!sequencer)
-		return 1;
 
 	const auto timer = SetTimer(nullptr, 0, TIMER_MS, tick);
 	editor.setOpaque(true); // a see-through window would be drawn another way than the application's
@@ -111,7 +107,7 @@ int main()
 	answers("the steps play");
 	for (int turn = 0; turn < 3; ++turn)
 	{
-		dragMouse(*sequencer, {98.0f, 70.0f}, {98.0f, 70.0f});
+		check(press(editor, "m1_phrase"), "the curve button is there");
 		run(SETTLE_MS);
 		check(named<PhraseCanvas>(editor, "Phrase canvas") != nullptr, "the curve button opens the held note's phrase");
 		answers("the phrase editor is open");

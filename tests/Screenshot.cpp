@@ -3,25 +3,35 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "core/PhraseEdit.h"
+#include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PhraseCanvas.h"
 #include <cstdio>
 
-// Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.  GrmScreenshot <file.png>
+// Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
+//   GrmScreenshot <file.png> [name=value ...]
+// Names: view (0 to 3), module, side, player, musicians, sequencer, keyboard, mixer, skin, skin1.., character1.., gesture1..: as
+// a session keeps them (ViewMemory); preset (a factory name), play (seconds), look (the dialog), width, height.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
-	if (argc != 2)
+	if (argc < 2)
 	{
-		std::printf("usage: GrmScreenshot <file.png>\n");
+		std::printf("usage: GrmScreenshot <file.png> [name=value ...]\n");
 		return 1;
+	}
+	juce::XmlElement options("VIEW");
+	for (int i = 2; i < argc; ++i)
+	{
+		const juce::String option(argv[i]);
+		options.setAttribute(option.upToFirstOccurrenceOf("=", false, false), option.fromFirstOccurrenceOf("=", false, false));
 	}
 	juce::ScopedJuceInitialiser_GUI runtime;
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	const auto folder = juce::File::createTempFile("grm-screenshot");
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	for (int i = 0; i < processor->getNumPrograms(); ++i)
-		if (processor->getProgramName(i) == "Factory / Sitar and Tabla")
+		if (processor->getProgramName(i) == "Factory / " + options.getStringAttribute("preset", "Sitar and Tabla"))
 			processor->edits().choosePreset(i);
 
 	auto &data = processor->getSequencerData();
@@ -46,10 +56,39 @@ int main(int argc, char **argv)
 	phrase.arrange();
 	data.phrases.set(0, 0, phrase);
 
+	juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels()), 512);
+	const auto play = [&](double seconds)
+	{
+		juce::MidiBuffer midi;
+		for (int i = 0; i < static_cast<int>(seconds * 48000.0 / 512.0); ++i)
+			processor->processBlock(audio, midi);
+	};
+	if (options.hasAttribute("play")) // as it is after that many seconds of the sequence
+	{
+		processor->setRateAndBufferSizeDetails(48000.0, 512);
+		processor->prepareToPlay(48000.0, 512);
+		play(0.1);
+		juce::Thread::sleep(1500); // the solver
+		data.isPlaying.store(true);
+		play(options.getDoubleAttribute("play"));
+	}
+	instrument::ViewMemory::fromXml(options, processor->viewState());
 	GrmMonolithPluginEditor editor(*processor);
-	editor.setSize(1560, 822);
-	for (int i = 0; i < 20; ++i)
+	editor.setSize(options.getIntAttribute("width", Desk::WIDTH), options.getIntAttribute("height", Desk::HEIGHT));
+	if (options.hasAttribute("look"))
+		if (auto *look = dynamic_cast<juce::Button *>(findVisible<juce::Component>(editor, [](juce::Component &c) { return c.getName() == "Look"; })))
+			look->onClick();
+	editor.setTopLeftPosition(-20000, 0); // on the desktop, on no screen
+	editor.setOpaque(true);
+	editor.addToDesktop(0);
+	editor.setVisible(true);
+	for (int i = 0; i < 40; ++i) // no screen gives them there
+	{
 		flushChanges();
+		if (options.hasAttribute("play"))
+			play(1.0 / 60.0);
+		editor.frame(100.0 + i / 60.0);
+	}
 	const auto image = editor.createComponentSnapshot(editor.getLocalBounds(), true, 1.0f);
 	juce::MemoryOutputStream png;
 	const auto file = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String(argv[1]));

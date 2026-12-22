@@ -1,117 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "style/Theme.hpp"
-#include "PluginProcessor.h"
-#include "widgets/LfoBank.hpp"
+#include "core/ParameterRegistry.h"
+#include "models/LfoParams.hpp"
+#include "support/EditorHarness.hpp"
+#include "widgets/ParamMenu.h"
 #include <cstdio>
 
+// The gestures of a module: eight of them, one shown at a time in a card, all of them in the Gestures view.
 namespace
 {
-	bool layoutFits(LfoBank &bank, int width, int height)
-	{
-		bank.setSize(width, height);
-		for (auto *page : bank.getChildren())
-		{
-			auto *card = dynamic_cast<LfoComponent *>(page);
-			if (!card)
-				continue;
-			auto *targets = card->findChildWithID("destinations");
-			if (!targets)
-				return false;
-			int waveBottom = 0, centre = 0, knobs = 0, tabs = 0;
-			for (auto *child : card->getChildren())
-			{
-				if (!card->getLocalBounds().contains(child->getBounds()))
-					return false;
-				if (dynamic_cast<IconChoiceSelector *>(child) && child != targets)
-					waveBottom = child->getBottom();
-				if (dynamic_cast<AnalogSwitch *>(child))
-					centre = child->getBounds().getCentreY();
-			}
-			for (auto *child : card->getChildren())
-			{
-				if (dynamic_cast<LfoTab *>(child))
-				{
-					++tabs;
-					if (child->getY() - waveBottom < 4 || targets->getY() - child->getBottom() < 4)
-						return false;
-				}
-				if (dynamic_cast<juce::Slider *>(child))
-				{
-					++knobs;
-					if (child->getHeight() != ui::PANEL_KNOB_HEIGHT || child->getBounds().getCentreY() != centre)
-						return false;
-				}
-			}
-			if (waveBottom == 0 || tabs != 2 || knobs != 3)
-				return false;
-		}
-		return true;
-	}
-
-	bool eightTabs()
-	{
-		const auto folder = juce::File::createTempFile("grm-tabs");
-		const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
-		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
-		auto &state = processor->getAPVTS();
-		auto legacy = state.copyState().createXml();
-		auto *missing = legacy->getChildByAttribute("id", "m1_4_lfo_depth");
-		if (!missing)
-			return false;
-		legacy->removeChildElement(missing, true);
-		LfoBank bank(state, 0, "LFO ALPHA", juce::Colours::gold, {});
-		bool ok = layoutFits(bank, 195, 142) && layoutFits(bank, 310, 164) && layoutFits(bank, 515, 299);
-		std::printf("[%s] shared knob height, sync alignment and tab spacing at three sizes\n", ok ? "PASS" : "FAIL");
-		int count = 0;
-		for (auto *child : bank.getChildren())
-			if (auto *tab = dynamic_cast<juce::TextButton *>(child))
-			{
-				tab->onClick();
-				const auto slot = tab->getButtonText().getIntValue() - 1;
-				const auto prefix = instrument::ParameterRegistry::lfoPrefix("m1_", slot);
-				state.getParameter(prefix + "lfo_depth")->setValueNotifyingHost(0.125f * (slot + 1));
-				int visible = 0;
-				for (auto *page : bank.getChildren())
-					if (auto *card = dynamic_cast<LfoComponent *>(page); card && card->isVisible())
-					{
-						++visible;
-						ok &= card->settings().depth == 0.125 * (slot + 1);
-					}
-				ok &= visible == 1 && tab->getToggleState();
-				++count;
-			}
-		using namespace instrument;
-		std::vector<IconChoiceSelector *> targets;
-		for (auto *child : bank.getChildren())
-			if (auto *card = dynamic_cast<LfoComponent *>(child))
-				targets.push_back(dynamic_cast<IconChoiceSelector *>(card->findChildWithID("destinations")));
-		if (targets.size() != LFOS_PER_MODULE || std::find(targets.begin(), targets.end(), nullptr) != targets.end())
-			return false;
-		const auto route = [&](int slot, int target)
-		{
-			auto *param = state.getParameter(ParameterRegistry::lfoPrefix("m1_", slot) + "lfo_target");
-			param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(target)));
-		};
-		route(1, LfoPan);
-		route(2, LfoDepthBase + 1);
-		route(3, LfoRateBase + 2);
-		ok &= !targets[7]->getChoices()[LfoPan].active && !targets[7]->getChoices()[LfoDepthBase + 1].active
-			&& !targets[1]->getChoices()[LfoDepthBase + 3].active && !targets[7]->getChoices()[LfoRateBase + 7].active;
-		route(1, LfoNone);
-		ok &= targets[7]->getChoices()[LfoPan].active;
-		juce::MemoryBlock snapshot;
-		processor->getStateInformation(snapshot);
-		ok &= library.write("Legacy", *legacy) && processor->getPresetManager().loadUser("Legacy");
-		auto *fourth = state.getParameter("m1_4_lfo_depth");
-		ok &= fourth->getValue() == 0.0f;
-		processor->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
-		ok &= fourth->getValue() == 0.5f && state.getParameter("m1_lfo_depth")->getValue() == 0.125f
-			&& state.getParameter("m1_8_lfo_depth")->getValue() == 1.0f;
-		library.remove("Legacy");
-		return folder.deleteFile() && ok && count == instrument::LFOS_PER_MODULE;
-	}
-
 	bool modulationCycle(juce::Slider &knob, juce::Component &control)
 	{
 		using Theme = grm::CustomLookAndFeel;
@@ -143,17 +40,84 @@ namespace
 	}
 }
 
-int main()
+int main(int argc, char **argv)
 {
+	using namespace grmtest::editor;
+	using namespace instrument;
 	juce::ScopedJuceInitialiser_GUI runtime;
-	juce::Component panel;
-	juce::Slider knob(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
-	panel.addAndMakeVisible(knob);
-	const bool direct = modulationCycle(knob, knob);
-	const bool inherited = modulationCycle(knob, panel);
-	std::printf("[%s] disable and restore the knob\n", direct ? "PASS" : "FAIL");
-	std::printf("[%s] disable and restore the parent panel\n", inherited ? "PASS" : "FAIL");
-	const bool tabs = eightTabs();
-	std::printf("[%s] eight tabs, legacy preset and session restore\n", tabs ? "PASS" : "FAIL");
-	return direct && inherited && tabs ? 0 : 1;
+	bool passed = true;
+	const auto check = [&](bool ok, const char *what)
+	{
+		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
+		passed &= ok;
+	};
+	{
+		juce::Component panel;
+		juce::Slider knob(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
+		panel.addAndMakeVisible(knob);
+		check(modulationCycle(knob, knob), "disable and restore the knob");
+		check(modulationCycle(knob, panel), "disable and restore the parent panel");
+	}
+	const auto folder = juce::File::createTempFile("grm-tabs");
+	const PresetLibrary library(folder, PresetLibrary::Removal::Permanently);
+	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+	auto &state = processor->getAPVTS();
+	auto legacy = state.copyState().createXml();
+	auto *missing = legacy->getChildByAttribute("id", "m1_4_lfo_depth");
+	if (!missing)
+		return 1;
+	legacy->removeChildElement(missing, true);
+
+	GrmMonolithPluginEditor editor(*processor);
+	frames(editor);
+	auto *card = named<juce::Component>(editor, "m1_card");
+	if (!card)
+		return 1;
+	bool one = true;
+	for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+	{
+		one &= press(*card, "m1_gesture_" + juce::String(slot + 1));
+		const auto id = juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth";
+		auto *depth = named<juce::Slider>(*card, id);
+		one &= depth != nullptr;
+		if (!depth)
+			break;
+		depth->setValue(0.125 * (slot + 1), juce::sendNotificationSync);
+		one &= std::abs(state.getRawParameterValue(id)->load() - 0.125f * static_cast<float>(slot + 1)) < 1e-4f;
+		for (int other = 0; other < LFOS_PER_MODULE; ++other)
+			one &= (named<juce::Slider>(*card, juce::String(ParameterRegistry::lfoPrefix("m1_", other)) + "lfo_depth") != nullptr) == (other == slot);
+	}
+	check(one, "each number shows its own gesture, alone");
+
+	const auto route = [&](int slot, int target) { set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_target", static_cast<float>(target)); };
+	route(1, LfoPan);
+	route(2, LfoDepthBase + 1);
+	route(3, LfoRateBase + 2);
+	showView(*processor, editor, MainView::Gestures);
+	const auto offers = [&](int slot, int target)
+	{
+		auto *menu = findVisible<ParamMenu>(editor, [&](const ParamMenu &item) { return item.getParameterId() == juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_target"; });
+		return menu != nullptr && menu->isHeard(target);
+	};
+	check(!offers(7, LfoPan) && !offers(7, LfoDepthBase + 1), "a knob that moves already is not offered twice");
+	check(!offers(1, LfoDepthBase + 3) && !offers(7, LfoRateBase + 7), "gestures never move each other in a circle");
+	route(1, LfoNone);
+	frames(editor);
+	check(offers(7, LfoPan), "a knob let go is offered again");
+	int rows = 0;
+	for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+		rows += named<juce::Slider>(editor, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth") != nullptr;
+	check(rows == LFOS_PER_MODULE, "the Gestures view has them all");
+	if (argc > 1)
+		preview(editor, argv[1]);
+
+	juce::MemoryBlock snapshot;
+	processor->getStateInformation(snapshot);
+	check(library.write("Legacy", *legacy) && processor->getPresetManager().loadUser("Legacy") && state.getParameter("m1_4_lfo_depth")->getValue() == 0.0f, "an old preset gives a missing gesture its default");
+	processor->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
+	check(state.getParameter("m1_4_lfo_depth")->getValue() == 0.5f && state.getParameter("m1_lfo_depth")->getValue() == 0.125f && state.getParameter("m1_8_lfo_depth")->getValue() == 1.0f, "a session finds them again");
+	library.remove("Legacy");
+	passed &= folder.deleteFile();
+	std::printf("%s\n", passed ? "PASS" : "FAIL");
+	return passed ? 0 : 1;
 }

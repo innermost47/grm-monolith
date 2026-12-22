@@ -15,6 +15,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SnareUnitTest.cpp
     cases/DidjeridooTest.cpp
     cases/HostTailTest.cpp
+    cases/PlayerInstrumentTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp
     cases/KickImpactTest.cpp
@@ -158,3 +159,5 @@ grm_add_editor_test(PhraseUi)
 grm_add_editor_test(StepCurveUi)
 grm_add_editor_test(ResponseUi)
 grm_add_editor_test(DrumUi)
+grm_add_editor_test(ShellUi)
+grm_add_editor_test(FrameCostUi)

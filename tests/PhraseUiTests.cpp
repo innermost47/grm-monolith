@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PhraseEditor.h"
@@ -37,11 +38,9 @@ int main()
 	flushChanges();
 
 	auto &data = processor->getSequencerData();
-	auto *sequencer = findVisible<StepSequencerComponent>(editor, [](const auto &) { return true; });
-	if (!sequencer)
+	auto *track = named<TrackLane>(editor, "m1_track");
+	if (!track || !press(editor, "m1_phrase"))
 		return 1;
-	// The phrase button of the first track, at the right of its exciter.
-	dragMouse(*sequencer, {98.0f, 70.0f}, {98.0f, 70.0f});
 	auto *board = named<PhraseCanvas>(editor, "Phrase canvas");
 	auto *lanes = named<juce::ComboBox>(editor, "Phrase lane");
 	auto *length = named<juce::Label>(editor, "Phrase length");
@@ -120,12 +119,12 @@ int main()
 		p.arrange();
 		data.phrases.set(0, 0, p);
 		processor->edits().endSequence();
-		board->show(0, 0, board->view(), juce::Colour(ui::Palette{}.terracotta));
+		board->show(0, 0, board->view(), juce::Colour(ui::palette().terracotta));
 		board->fit();
 		preview(editor, "phrase-editor-100.png");
-		editor.setSize(2730, 1438);
+		editor.setSize(2730, 1680);
 		preview(editor, "phrase-editor-175.png");
-		editor.setSize(1560, 822);
+		editor.setSize(Desk::WIDTH, Desk::HEIGHT);
 		if (auto *tall = findVisible<IconButton>(editor, [](const IconButton &b) { return b.getShownIcon() == ui::IconId::caretUp && b.getParentComponent()->getName() == "Phrase editor"; }))
 			tall->triggerClick();
 		flushChanges();
@@ -180,7 +179,8 @@ int main()
 	check(!named<PhraseCanvas>(editor, "Phrase canvas") && data.phrases.enabled(0, 0), "closing keeps the phrase playing");
 	if (capture)
 		preview(editor, "phrase-preview.png");
-	dragMouse(*sequencer, {400.0f, 70.0f}, {400.0f, 70.0f});
+	const auto picture = track->strokeAt(5);
+	dragMouse(*track, picture, picture);
 	board = named<PhraseCanvas>(editor, "Phrase canvas");
 	check(board && (capture || (near(board->view().start, framing.start) && near(board->view().end, framing.end))) && board->view().lane == framing.lane,
 		  "a click on the preview finds the same framing");

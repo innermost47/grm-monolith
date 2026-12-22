@@ -10,7 +10,7 @@
 #include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/DrumEditor.h"
-#include "widgets/IconChoiceSelector.h"
+#include "widgets/ModuleCard.h"
 #include "widgets/ModulePowerSwitch.h"
 #include <cmath>
 #include <cstdio>
@@ -174,13 +174,13 @@ int main(int argc, char **argv)
 	check(third->getToggleState() && bodyOf("m3_") == instrument::power::FIRST_BODIES[2], "switched on, an empty module takes a body");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/power-off.png");
-	auto *bodies = findVisible<IconChoiceSelector>(*first->getParentComponent(), [](const auto &item) { return item.getNumChoices() == instrument::GEOM_COUNT; });
+	auto *bodies = findVisible<ParamMenu>(*first->getParentComponent(), [](const auto &item) { return item.getParameterId() == "m1_geom"; });
 	check(bodies != nullptr, "the bodies can be picked while the module is off");
 	if (!bodies)
 		return 1;
-	dragMouse(*bodies, bodies->getLocalBounds().toFloat().getCentre().withX(4.0f), bodies->getLocalBounds().toFloat().getCentre().withX(4.0f));
+	bodies->choose(instrument::GEOM_STRING);
 	flushChanges();
-	check(first->getToggleState() && bodyOf("m1_") == instrument::GEOM_STRING, "picking a body switches the module on, and the first icon is the string");
+	check(first->getToggleState() && bodyOf("m1_") == instrument::GEOM_STRING, "picking a body switches the module on");
 	std::printf("%s\n", passed ? "PASSED" : "FAILED");
 	return passed ? 0 : 1;
 }

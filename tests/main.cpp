@@ -9,6 +9,7 @@
 #include "cases/SnareUnitTest.h"
 #include "cases/DidjeridooTest.h"
 #include "cases/HostTailTest.h"
+#include "cases/PlayerInstrumentTest.h"
 #include "cases/LevelCalibrationTest.h"
 #include "cases/MultiOutputTest.h"
 #include "cases/KickImpactTest.h"
@@ -195,6 +196,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<SnareUnitTest>());
 		runner.add(std::make_unique<DidjeridooTest>());
 		runner.add(std::make_unique<HostTailTest>());
+		runner.add(std::make_unique<PlayerInstrumentTest>());
 		runner.add(std::make_unique<LevelCalibrationTest>());
 		runner.add(std::make_unique<MultiOutputTest>());
 		runner.add(std::make_unique<KickImpactTest>());

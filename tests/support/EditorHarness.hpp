@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "JuceHeader.h"
+#include "PluginEditor.h"
+#include "PluginProcessor.h"
 #include "widgets/IconButton.h"
+#include <cstdio>
 
 // Defined by juce_events on Windows and Linux (the desktop targets of the editor tests).
 namespace juce::detail
@@ -31,6 +34,20 @@ namespace grmtest::editor
 	T *named(juce::Component &parent, const juce::String &name)
 	{
 		return findVisible<T>(parent, [&](const T &item) { return item.getName() == name; });
+	}
+
+	// What a test needed and did not find, or expected and did not see, by its line.
+	inline int missing(int line)
+	{
+		std::printf("Missing at line %d\n", line);
+		return 1;
+	}
+
+	inline bool held(bool condition, int line)
+	{
+		if (!condition)
+			std::printf("Not so at line %d\n", line);
+		return condition;
 	}
 
 	inline juce::TextButton *button(juce::Component &parent, const juce::String &caption)
@@ -69,6 +86,35 @@ namespace grmtest::editor
 		while (juce::detail::dispatchNextMessageOnSystemQueue(true))
 		{
 		}
+	}
+
+	// Screen refreshes, one after the other: no screen gives them to a window that is not shown.
+	inline void frames(GrmMonolithPluginEditor &editor, int count = 3)
+	{
+		static double now = 1000.0;
+		for (int i = 0; i < count; ++i)
+		{
+			flushChanges();
+			editor.frame(now += 1.0 / 60.0);
+		}
+	}
+
+	inline void showView(GrmMonolithAudioProcessor &processor, GrmMonolithPluginEditor &editor, instrument::MainView view, int module = 0)
+	{
+		processor.viewState().module.store(module);
+		processor.viewState().view.store(static_cast<int>(view));
+		frames(editor);
+	}
+
+	// A click on a button of any kind, by its name.
+	inline bool press(juce::Component &parent, const juce::String &name)
+	{
+		auto *found = named<juce::Button>(parent, name);
+		if (found == nullptr || !found->isEnabled() || !found->onClick)
+			return false;
+		found->onClick();
+		flushChanges();
+		return true;
 	}
 
 	// A button that shows at the next screen refresh: waits for it, for a second at most.
