@@ -8,7 +8,10 @@
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
 #include "core/KeyDelay.h"
+#include "core/GlidingValue.h"
 #include "core/LightMeter.h"
+#include "core/MixerChannels.h"
+#include "core/MixerConstants.hpp"
 #include "core/OutputStage.h"
 #include "core/QuietGate.h"
 #include "core/RoomDSP.h"
@@ -49,6 +52,8 @@ namespace instrument
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down);
 		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.
+		// The modules the mixer leaves heard, one bit each: the others fade out, and still shake their neighbours.
+		void setHeard(unsigned modules) { heard = modules; }
 		void setGestures(const GestureSource *source) { sequencerVoice.follow(source); }
 		void setPedalValue(int value);
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
@@ -125,6 +130,9 @@ namespace instrument
 					action(*stem);
 		}
 		void configureRooms();
+		unsigned heard = MixerChannels::ALL;
+		GlidingValue gates[NUM_MODULES];
+		double gateTarget(int module) const { return (heard >> module & 1u) != 0 ? 1.0 : 0.0; }
 		double solo[NUM_MODULES]{};
 		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};
 		double boardLeft[NUM_MODULES]{}, boardRight[NUM_MODULES]{};

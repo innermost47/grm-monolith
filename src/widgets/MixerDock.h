@@ -3,33 +3,21 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "LevelBar.h"
-#include "ParamValue.h"
-#include "RoomModeWatcher.h"
+#include "MixerStrip.h"
 
-// The mixer under a view: one strip a source, side by side, and the master.
+// The mixer under a view: sixteen strips side by side, the modules first, and the master last.
 class MixerDock final : public juce::Component
 {
 public:
 	explicit MixerDock(UiContext &context);
 
-	static constexpr int HEIGHT = 112;
-	juce::TextButton *outputButton(int module) const { return strips[static_cast<std::size_t>(module)]->output.get(); }
+	// Tall alone under a view, lower beside another panel, folded when the three are open.
+	static constexpr int preferredHeight(int docked) { return docked <= 1 ? 340 : docked == 2 ? 232 : 122; }
+	ParamButton *outputButton(int module) const { return strips[static_cast<std::size_t>(module)]->getOutput(); }
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 
 private:
-	struct Strip
-	{
-		juce::String name;
-		juce::Colour ink;
-		juce::Rectangle<int> bounds;
-		std::unique_ptr<LevelBar> level;
-		std::unique_ptr<ParamValue> pan, distance, gain;
-		std::unique_ptr<juce::TextButton> output; // in a host: whether the module's own output carries the room
-		std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> outputLink;
-	};
-	std::vector<std::unique_ptr<Strip>> strips; // the master is the last one
-	std::unique_ptr<RoomModeWatcher> roomMode;
+	std::vector<std::unique_ptr<MixerStrip>> strips;
 };

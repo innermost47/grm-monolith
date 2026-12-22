@@ -4,6 +4,7 @@
 #include <algorithm>
 #include "core/CoreConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/MixerConstants.hpp"
 #include "core/ModuleInstrument.h"
 #include "core/ModulePower.hpp"
 #include "core/ParameterRegistry.h"
@@ -37,7 +38,7 @@ namespace instrument
 
 	bool ModuleSounds::carries(const std::string &suffix)
 	{
-		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID,
+		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID, mixer::MUTE_ID, mixer::SOLO_ID,
 											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID, roomkeys::CURVE_ID, roomkeys::PHASE_ID};
 		return std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
 	}

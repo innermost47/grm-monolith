@@ -5,6 +5,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/MixerConstants.hpp"
 #include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/RoomKeyConstants.hpp"
@@ -430,6 +431,12 @@ namespace instrument
 					p.push_back(ParamDef::Float(modulePrefix(i) + mouth::of(t).id, mouth::of(t).name, 0.0f, 1.0f, toFloat(*rest.organ(t)), ""));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Bool(modulePrefix(i) + LIPS_SHUT_ID, LIPS_SHUT_NAME, false));
+			for (const auto &[id, name] : {std::pair{mixer::MUTE_ID, "Mute"}, {mixer::SOLO_ID, "Solo"}})
+				for (int i = 0; i < NUM_MODULES; ++i)
+				{
+					p.push_back(ParamDef::Bool(modulePrefix(i) + id, name, false));
+					p.back().session = true;
+				}
 			return p;
 		}();
 

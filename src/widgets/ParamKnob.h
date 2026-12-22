@@ -4,11 +4,12 @@
 #include "ParamControl.h"
 
 // A parameter as a knob: its name under it, its value under the name when there is room, and the light dot of the gesture
-// that moves it.
+// that moves it. Where names are out of place, the knob is small and its value alone stands beside it.
 class ParamKnob final : public ParamControl
 {
 public:
-	ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour accent);
+	enum class Value { Under, Beside };
+	ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour accent, Value place = Value::Under);
 
 	juce::Slider &getSlider() { return *slider; }
 	void paint(juce::Graphics &g) override;
@@ -20,7 +21,10 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	juce::Rectangle<int> captionBounds() const override;
-	bool showsValue() const { return getHeight() >= WITH_VALUE; }
+	bool showsValue() const { return place == Value::Beside || getHeight() >= WITH_VALUE; }
+	juce::Rectangle<int> valueBounds() const;
+
+	const Value place;
 
 	std::unique_ptr<juce::Slider> slider;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> link;

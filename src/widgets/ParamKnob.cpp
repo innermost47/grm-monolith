@@ -10,7 +10,7 @@ namespace
 	constexpr int MAX_DIAL = 62;
 }
 
-ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour colour) : ParamControl(context, parameterId, colour)
+ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour colour, Value where) : ParamControl(context, parameterId, colour), place(where)
 {
 	if (parameterId.endsWith("_pitch"))
 		slider = std::make_unique<TuneSlider>();
@@ -35,13 +35,28 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 
 juce::Rectangle<int> ParamKnob::captionBounds() const
 {
+	if (place == Value::Beside)
+		return {};
 	const int dial = juce::jmin(getHeight() - CAPTION_HEIGHT * (showsValue() ? 2 : 1), MAX_DIAL);
 	const int total = dial + CAPTION_HEIGHT * (showsValue() ? 2 : 1);
 	return {0, (getHeight() - total) / 2 + dial, getWidth(), CAPTION_HEIGHT};
 }
 
+juce::Rectangle<int> ParamKnob::valueBounds() const
+{
+	if (place == Value::Beside)
+		return slider->getBounds().withX(slider->getRight() + 2).withRight(getWidth());
+	return captionBounds().translated(0, CAPTION_HEIGHT - 1);
+}
+
 void ParamKnob::resized()
 {
+	if (place == Value::Beside)
+	{
+		const int side = juce::jmin(getHeight(), getWidth() / 2);
+		slider->setBounds(0, (getHeight() - side) / 2, side, side);
+		return;
+	}
 	const auto name = captionBounds();
 	const int dial = juce::jmin(getHeight() - CAPTION_HEIGHT * (showsValue() ? 2 : 1), MAX_DIAL);
 	slider->setBounds(juce::Rectangle<int>(0, name.getY() - dial, getWidth(), dial).withSizeKeepingCentre(juce::jmin(getWidth(), dial + 12), dial));
@@ -54,7 +69,7 @@ void ParamKnob::paint(juce::Graphics &g)
 		return;
 	g.setColour(juce::Colour(ui::palette().mediumGrey).withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(slider->getTextFromValue(slider->getValue()), captionBounds().translated(0, CAPTION_HEIGHT - 1), juce::Justification::centred, 1, 0.7f);
+	g.drawFittedText(slider->getTextFromValue(slider->getValue()), valueBounds(), place == Value::Beside ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.7f);
 }
 
 void ParamKnob::frame(double elapsed)

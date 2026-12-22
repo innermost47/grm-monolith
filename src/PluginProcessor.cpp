@@ -228,6 +228,7 @@ unsigned GrmMonolithAudioProcessor::openStems() const
 void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
 	solver->setSampleRate(sampleRate);
+	engine.setHeard(channels.heard());
 	engine.prepare(sampleRate, samplesPerBlock, openStems());
 
 	instrument::Model initialModel;
@@ -267,6 +268,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 #endif
 		}
 	soundSwitch.beginBlock(engine);
+	engine.setHeard(channels.heard());
 
 	const int numSamples = buffer.getNumSamples();
 	const bool host = isHostDriven();

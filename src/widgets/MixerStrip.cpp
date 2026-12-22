@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "MixerStrip.h"
+#include "../PluginProcessor.h"
+#include "../core/MixerConstants.hpp"
+#include "../core/ParameterRegistry.h"
+
+using Kind = instrument::MixerChannel::Kind;
+
+namespace
+{
+	constexpr int NAME = 22, KEYS = 26, HEAD = 34, GAP = 5, EDGE = 4;
+	constexpr const char *MASTER_LEVEL_ID = "coup_level";
+}
+
+MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : ui(context), channel(carried)
+{
+	if (channel.kind == Kind::Module)
+		carryModule();
+	else if (channel.kind == Kind::Master)
+		carryMaster();
+	else
+		setName("Free strip " + juce::String(channel.index + 1));
+	for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), mute.get(), solo.get(), output.get()})
+		if (part != nullptr)
+			addAndMakeVisible(part);
+}
+
+void MixerStrip::carryModule()
+{
+	const auto &p = ui::palette();
+	const int module = channel.index;
+	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
+	const auto colour = ui::moduleColour(module);
+	auto &processor = ui.processor;
+	setName(prefix + "strip");
+	level = std::make_unique<Fader>(ui, prefix + "out_mix", colour, [&processor, module] { return std::array<float, 2>{processor.getModulePeakL(module), processor.getModulePeakR(module)}; });
+	pan = std::make_unique<ParamKnob>(ui, prefix + "pan", colour, ParamKnob::Value::Beside);
+	mute = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::MUTE_ID, juce::Colour(p.terracottaLight), "M");
+	mute->getButton().setTooltip("Mute the module, whoever plays it: the keyboard, the sequencer, the other bodies");
+	solo = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::SOLO_ID, juce::Colour(p.gold), "S");
+	solo->getButton().setTooltip("Hear only the modules in solo");
+	if (processor.isHostDriven())
+	{
+		output = std::make_unique<ParamButton>(ui, prefix + instrument::STEM_ROOM_ID, colour, "Dry", "Room");
+		output->getButton().setTooltip("What this module's separate output carries when the host enables it: the module dry, or in the room");
+	}
+}
+
+void MixerStrip::carryMaster()
+{
+	const juce::Colour gold(ui::palette().gold);
+	auto &processor = ui.processor;
+	setName("Master strip");
+	level = std::make_unique<Fader>(ui, MASTER_LEVEL_ID, gold, [&processor] { return std::array<float, 2>{processor.getMasterPeakL(), processor.getMasterPeakR()}; });
+	gain = std::make_unique<ParamValue>(ui, MASTER_LEVEL_ID, gold, juce::Justification::centred);
+	gain->textOf = [](double db) { return juce::String(db, 1) + " dB"; };
+}
+
+juce::Rectangle<int> MixerStrip::nameBounds() const
+{
+	auto area = getLocalBounds().reduced(EDGE, 5);
+	return standing() ? area.removeFromBottom(NAME) : area.removeFromTop(NAME);
+}
+
+void MixerStrip::paint(juce::Graphics &g)
+{
+	const auto &p = ui::palette();
+	if (channel.kind == Kind::Free)
+		return paintFree(g);
+	const bool master = channel.kind == Kind::Master;
+	const auto frame = getLocalBounds().toFloat();
+	g.setColour(juce::Colour(p.charcoalLight).withAlpha(0.7f));
+	g.fillRoundedRectangle(frame, 12.0f);
+	if (!master && ui.view.module.load() == channel.index)
+	{
+		g.setColour(ui::moduleColour(channel.index).withAlpha(0.6f));
+		g.drawRoundedRectangle(frame.reduced(0.75f), 11.5f, 1.5f);
+	}
+	g.setColour(master ? juce::Colour(p.gold) : ui::moduleInk(channel.index));
+	g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
+	g.drawFittedText(master ? "Master" : instrument::MODULE_NAMES[channel.index], nameBounds(), juce::Justification::centred, 1, 0.8f);
+}
+
+void MixerStrip::paintFree(juce::Graphics &g) const
+{
+	const auto &p = ui::palette();
+	g.setColour(juce::Colour(p.charcoalLight).withAlpha(0.45f));
+	g.fillRoundedRectangle(getLocalBounds().toFloat(), 12.0f);
+	g.setColour(juce::Colour(p.mediumGrey).withAlpha(0.5f));
+	g.setFont(juce::FontOptions(ui::Typography{}.regular));
+	g.drawText(juce::String(channel.index + 1), nameBounds(), juce::Justification::centred);
+}
+
+void MixerStrip::resized()
+{
+	if (level == nullptr)
+		return;
+	auto area = getLocalBounds().reduced(EDGE, 5);
+	const bool stands = standing();
+	if (stands)
+		area.removeFromBottom(NAME);
+	else
+		area.removeFromTop(NAME);
+	if (pan)
+		pan->setVisible(stands);
+	if (stands)
+	{
+		const auto head = area.removeFromTop(HEAD);
+		if (gain)
+			gain->setBounds(head.withSizeKeepingCentre(head.getWidth(), 24));
+		if (pan)
+			pan->setBounds(head);
+		area.removeFromTop(GAP);
+	}
+
+	auto keys = area.removeFromBottom(KEYS);
+	if (gain && !stands)
+		gain->setBounds(keys);
+	if (mute && solo)
+	{
+		mute->setBounds(keys.removeFromLeft(keys.getWidth() / 2).withTrimmedRight(2));
+		solo->setBounds(keys.withTrimmedLeft(2));
+	}
+	if (output)
+	{
+		output->setVisible(getHeight() >= OUTPUT_FROM);
+		if (output->isVisible())
+			output->setBounds(area.removeFromBottom(KEYS + 4).withTrimmedBottom(4));
+	}
+	else if (gain && getHeight() >= OUTPUT_FROM && ui.processor.isHostDriven())
+		area.removeFromBottom(KEYS + 4); // every fader has the same travel
+	area.removeFromBottom(GAP);
+	level->setBounds(stands ? area : area.withSizeKeepingCentre(area.getWidth(), juce::jmin(24, area.getHeight())));
+}
+
+void MixerStrip::mouseDown(const juce::MouseEvent &)
+{
+	if (channel.kind != Kind::Module)
+		return;
+	ui.view.module.store(channel.index); // Focus, the room and the gestures follow
+	if (auto *dock = getParentComponent())
+		dock->repaint();
+}

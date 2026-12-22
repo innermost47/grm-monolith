@@ -28,6 +28,8 @@ namespace instrument
 		for (auto &compressor : voiceCompressors)
 			compressor.prepare(sr);
 		light.prepare(sr);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			gates[m].snap(gateTarget(m));
 		roomPrepared = true;
 	}
 
@@ -41,6 +43,7 @@ namespace instrument
 			solo[i] = model.noteMaps[i].pianoKeys && model.modules[i].boardSolo ? 1.0 : 0.0;
 			tarabSolo[i] = model.noteMaps[i].tarab.solo ? 1.0 : 0.0;
 			tarabLevel[i] = model.noteMaps[i].tarab.level;
+			gates[i].snap(gateTarget(i));
 		}
 		for (auto &filter : lid)
 			filter.reset();
@@ -375,13 +378,13 @@ namespace instrument
 		double voiceLeft = 0.0, voiceRight = 0.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			voiceLeft += v.getModuleOutputLeft(m);
-			voiceRight += v.getModuleOutputRight(m);
+			voiceLeft += v.getModuleOutputLeft(m) * gates[m].current();
+			voiceRight += v.getModuleOutputRight(m) * gates[m].current();
 		}
 		const double voiceGain = compressor.gainFor(voiceLeft * masterGain, voiceRight * masterGain);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const double gain = voiceGain * (1.0 - solo[m]) * (1.0 - tarabSolo[m]);
+			const double gain = voiceGain * gates[m].current() * (1.0 - solo[m]) * (1.0 - tarabSolo[m]);
 			const double mono = v.getModuleOutput(m) * gain;
 			const double left = v.getModuleOutputLeft(m) * gain, right = v.getModuleOutputRight(m) * gain;
 			modules.source[m] += mono;
@@ -525,6 +528,8 @@ namespace instrument
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules;
 			playDelayedKeys();
+			for (int m = 0; m < NUM_MODULES; ++m)
+				gates[m].toward(gateTarget(m), mixer::GATE_SMOOTHING);
 			if (blockTransport.playing)
 				tickTanpura();
 			exchangeBridgeMotion();
@@ -557,7 +562,7 @@ namespace instrument
 				const double direct = drones[m].tick();
 				rigs[m].observe(std::max({std::abs(emitted / board::REFERENCE_PRESSURE), std::abs(direct),
 					std::abs(sympatheticWires[m].sample())}), SILENCE_THRESHOLD);
-				const double signal = ((1.0 - tarabSolo[m]) * (emitted / board::REFERENCE_PRESSURE + direct) + pickup) * module.outMix;
+				const double signal = ((1.0 - tarabSolo[m]) * (emitted / board::REFERENCE_PRESSURE + direct) + pickup) * module.outMix * gates[m].current();
 				if (!(std::abs(signal) < MODULE_DIVERGENCE_LIMIT))
 				{
 					lid[m].reset();

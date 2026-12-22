@@ -17,6 +17,8 @@ int main(int argc, char **argv)
 	processor->viewState().mixer.store(true);
 	processor->viewState().sequencer.store(false); // room for the whole panel
 	GrmMonolithPluginEditor editor(*processor);
+	auto *mixer = named<MixerDock>(editor, "Mixer dock");
+	processor->viewState().mixer.store(false); // the mixer stays alive; the room takes its place
 	showView(*processor, editor, instrument::MainView::Room);
 	bool passed = true;
 	const auto check = [&](bool ok, const char *what)
@@ -25,7 +27,6 @@ int main(int argc, char **argv)
 		passed &= ok;
 	};
 	auto *room = named<RoomPage>(editor, "Room");
-	auto *mixer = named<MixerDock>(editor, "Mixer dock");
 	auto *view = findVisible<RoomKeyView>(editor, [](const auto &) { return true; });
 	if (!room || !mixer || !view)
 		return 1;
@@ -44,7 +45,7 @@ int main(int argc, char **argv)
 		flushChanges();
 		bool held = distance->getValue() == original && acts(*room, "m1_distance") == !active;
 		for (int m = 0; m < instrument::NUM_MODULES; ++m)
-			held &= acts(*mixer, "m" + juce::String(m + 1) + "_distance") == !active && acts(*mixer, "m" + juce::String(m + 1) + "_pan");
+			held &= acts(*mixer, "m" + juce::String(m + 1) + "_pan");
 		check(held, active ? "the keys hold the distances" : "the distances are free");
 		check(view->isEnabled() == active && acts(*room, instrument::ROOM_KEY_DEPTH_ID) == active && acts(*room, instrument::ROOM_KEY_PHASE_ID) == active && acts(*room, instrument::ROOM_KEY_ID),
 			  "the settings of the keys follow their switch");
@@ -67,7 +68,7 @@ int main(int argc, char **argv)
 	mode->setValueNotifyingHost(1.0f);
 	heard->setValueNotifyingHost(0.0f);
 	flushChanges();
-	bool quiet = acts(*room, instrument::ROOM_ON_ID) && !view->isEnabled() && acts(*mixer, "m1_distance");
+	bool quiet = acts(*room, instrument::ROOM_ON_ID) && !view->isEnabled() && acts(*room, "m1_distance");
 	for (const auto *id : {"coup_room", "coup_walls", "coup_floor", "coup_ceiling", "coup_furnish"})
 		quiet &= !acts(*room, id);
 	check(quiet, "without a room only its switch acts, and the distances still set the levels");
@@ -80,9 +81,9 @@ int main(int argc, char **argv)
 	{
 		auto *output = mixer->outputButton(m);
 		auto *stem = state.getParameter("m" + juce::String(m + 1) + "_" + instrument::STEM_ROOM_ID);
-		outputs &= output != nullptr && output->getButtonText() == "Dry";
+		outputs &= output != nullptr && output->getButton().getButtonText() == "Dry";
 		stem->setValueNotifyingHost(1.0f);
-		outputs &= output != nullptr && output->getToggleState() && output->getButtonText() == "Room";
+		outputs &= output != nullptr && output->getButton().getToggleState() && output->getButton().getButtonText() == "Room";
 		stem->setValueNotifyingHost(0.0f);
 	}
 	check(outputs, "in a host each strip chooses what its own output carries");
@@ -106,6 +107,7 @@ int main(int argc, char **argv)
 	// Everything docked: one subject at a time, and all of them can be reached.
 	processor->viewState().keyboard.store(true);
 	processor->viewState().sequencer.store(true);
+	processor->viewState().mixer.store(true);
 	editor.setSize(1200, 740);
 	showView(*processor, editor, instrument::MainView::Overview);
 	showView(*processor, editor, instrument::MainView::Room, 1);
@@ -119,6 +121,7 @@ int main(int argc, char **argv)
 	check(reached, "a short room shows its subjects one by one");
 	processor->viewState().keyboard.store(false);
 	processor->viewState().sequencer.store(false);
+	processor->viewState().mixer.store(false);
 	showView(*processor, editor, instrument::MainView::Overview);
 	showView(*processor, editor, instrument::MainView::Room);
 	room = named<RoomPage>(editor, "Room");

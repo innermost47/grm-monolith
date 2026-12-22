@@ -57,6 +57,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/FluteTest.cpp
     cases/PresetRoomTest.cpp
     cases/ModulePowerTest.cpp
+    cases/MixerChannelsTest.cpp
     cases/KeyRangeTest.cpp
     cases/WheelTest.cpp
     cases/RoomSwitchTest.cpp
@@ -162,5 +163,6 @@ grm_add_editor_test(ResponseUi)
 grm_add_editor_test(DrumUi)
 grm_add_editor_test(ShellUi)
 grm_add_editor_test(ReachUi)
+grm_add_editor_test(MixerUi)
 grm_add_editor_test(FrameCostUi)
 grm_add_editor_test(ModuleSoundUi)

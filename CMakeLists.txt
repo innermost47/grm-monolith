@@ -146,6 +146,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/VocalSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PluckSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Meend.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MixerChannels.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MeendSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HammerSolver.cpp
@@ -277,7 +278,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/IconButton.cpp
     src/widgets/KeyboardDock.cpp
     src/widgets/KnobSheet.cpp
-    src/widgets/LevelBar.cpp
+    src/widgets/Fader.cpp
+    src/widgets/MixerStrip.cpp
+    src/widgets/ParamButton.cpp
     src/widgets/ListensPanel.cpp
     src/widgets/LookPage.cpp
     src/widgets/MenuPill.cpp

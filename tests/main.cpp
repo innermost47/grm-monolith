@@ -62,6 +62,7 @@
 #include "cases/SarodTest.h"
 #include "cases/FluteTest.h"
 #include "cases/PresetRoomTest.h"
+#include "cases/MixerChannelsTest.h"
 #include "cases/ModulePowerTest.h"
 #include "cases/KeyRangeTest.h"
 #include "cases/WheelTest.h"
@@ -177,6 +178,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<FluteTest>());
 		runner.add(std::make_unique<PresetRoomTest>());
 		runner.add(std::make_unique<ModulePowerTest>());
+		runner.add(std::make_unique<MixerChannelsTest>());
 		runner.add(std::make_unique<KeyRangeTest>());
 		runner.add(std::make_unique<WheelTest>());
 		runner.add(std::make_unique<RoomSwitchTest>());

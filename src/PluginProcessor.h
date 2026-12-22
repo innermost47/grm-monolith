@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include <optional>
 #include "core/ApvtsParameterSource.h"
+#include "core/MixerChannels.h"
 #include "core/Engine.h"
 #include "core/EditHistory.h"
 #include "core/InternalClock.h"
@@ -96,6 +97,7 @@ private:
 	void writeSound(const std::vector<float>& values);
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
+	instrument::MixerChannels channels{parameterSource};
 	instrument::TripleBuffer<instrument::Model> modelExchange;
 	instrument::TripleBuffer<instrument::SolvedBodies> shownBodies;
 	std::unique_ptr<instrument::SolverThread> solver;

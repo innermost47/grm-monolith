@@ -113,7 +113,8 @@ void Desk::resized()
 	area.removeFromRight(GAP);
 
 	const bool steps = ui.view.sequencer.load(), levels = ui.view.mixer.load(), keys = ui.view.keyboard.load();
-	const auto docked = [&](bool tight) { return (steps ? sequencer.preferredHeight(tight) + GAP : 0) + (levels ? MixerDock::HEIGHT + GAP : 0) + (keys ? KeyboardDock::preferredHeight() + GAP : 0); };
+	const int mixerHeight = MixerDock::preferredHeight(static_cast<int>(steps) + static_cast<int>(levels) + static_cast<int>(keys));
+	const auto docked = [&](bool tight) { return (steps ? sequencer.preferredHeight(tight) + GAP : 0) + (levels ? mixerHeight + GAP : 0) + (keys ? KeyboardDock::preferredHeight() + GAP : 0); };
 	const bool tight = area.getHeight() - docked(false) < ROOMY_PAGE;
 	const auto dock = [&area](juce::Component &part, bool shown, int height)
 	{
@@ -124,7 +125,7 @@ void Desk::resized()
 		area.removeFromBottom(GAP);
 	};
 	dock(keyboard, keys, KeyboardDock::preferredHeight());
-	dock(mixer, levels, MixerDock::HEIGHT);
+	dock(mixer, levels, mixerHeight);
 	dock(sequencer, steps, sequencer.preferredHeight(tight));
 	if (page)
 		page->setBounds(area);

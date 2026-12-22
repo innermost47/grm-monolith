@@ -92,8 +92,9 @@ int main()
 			if (turnTo(editor, side))
 				gather(editor, seen);
 	}
-	view.keyboard.store(true);
 	view.mixer.store(true);
+	look(MainView::Overview);
+	view.keyboard.store(true);
 	view.sequencer.store(true);
 	look(MainView::Overview);
 	view.keyboard.store(false);
