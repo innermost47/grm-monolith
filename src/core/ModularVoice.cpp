@@ -506,8 +506,9 @@ namespace instrument
 
 	bool ModularVoice::glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch)
 	{
-		// A hand cannot slide from one stroke to the next: it strikes again.
-		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx] || Drums::playsStrokes(m.modules[moduleIdx]))
+		// A hand cannot slide from one stroke to the next, nor a breath from one pipe to another: they strike again.
+		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx] || Drums::playsStrokes(m.modules[moduleIdx])
+			|| Flutes::separatePipes(m.modules[moduleIdx]))
 			return false;
 		glideTargetF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
 		soundingKey[moduleIdx] = noteNum;

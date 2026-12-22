@@ -20,7 +20,7 @@
   <PARAM id="m1_shape" value="0.5"/>
   <PARAM id="m1_size" value="0.21476609691483806"/>
   <PARAM id="m1_thickness" value="0.0065"/>
-  <PARAM id="m1_voicing" value="2.0"/>
+  <PARAM id="m1_voicing" value="1.0"/>
   <PARAM id="m2_geom" value="0.0"/>
   <PARAM id="m3_geom" value="0.0"/>
   <PARAM id="m4_geom" value="0.0"/>

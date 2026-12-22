@@ -120,6 +120,17 @@ namespace grmtest
 		std::printf("  second harmonic: pan flute %.0f dB, quena %.0f dB\n", evenOfPan, evenOfQuena);
 		ok &= check(evenOfPan < evenOfQuena - 12.0, "a stopped pipe has next to no even harmonics");
 
+		// A breath slides along one pipe, never from one to the next.
+		for (const int id : {FluteConcert, FlutePan})
+		{
+			if (!solve(id, *model))
+				return false;
+			auto player = std::make_unique<ModularVoice>();
+			player->start(*model, 72, 0.7, DEFAULT_SAMPLE_RATE);
+			listen(*player, *model, 0.1);
+			ok &= check(player->glideModule(*model, 0, 76) == (id != FlutePan), "only a single pipe slides from note to note");
+		}
+
 		// The breath knob: turbulence between the harmonics, not a louder note.
 		double between[2], whole[2];
 		for (int i = 0; i < 2; ++i)

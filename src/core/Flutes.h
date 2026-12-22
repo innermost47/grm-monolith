@@ -13,6 +13,8 @@ namespace instrument
 	public:
 		static const FluteSpec *of(int geom, int exciter, int flute); // nullptr for an organ pipe or another body
 		static const FluteSpec *of(const BodyModuleParams &params) { return of(params.geom, params.exciter, params.flute); }
+		// One pipe for each note, side by side: a breath cannot slide from one to the next.
+		static bool separatePipes(const BodyModuleParams &params) { return params.flute == FlutePan && of(params) != nullptr; }
 		// Length of the pipe with every hole closed (m).
 		static double length(const FluteSpec &spec);
 		// Finger holes shorten one pipe: the bore stays, only the length plays the note.
