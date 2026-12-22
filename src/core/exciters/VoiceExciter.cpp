@@ -79,7 +79,7 @@ namespace instrument
 		{
 			pitch[v].aim(frequency);
 			singers[v].breathe(c.breathing == EndlessBreath ? EndlessBreath : RunsOut); // nobody sings with their cheeks
-			singers[v].shape(c.mouth);
+			singers[v].shape(c.mouth, c.velum);
 			singers[v].sing(frequency, effort, gap, plan.leak);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
 		}
@@ -98,6 +98,7 @@ namespace instrument
 	double VoiceExciter::next(const DrivePoint &)
 	{
 		const double gain = envelope.next();
+		throughNose = fromNose = 0.0;
 		if (gain <= 0.0)
 		{
 			for (auto &singer : singers)
@@ -119,7 +120,14 @@ namespace instrument
 		for (int v = 0; v < section(); ++v)
 			flow += singers[v].sung(pitch[v].next() / frequency * (choir ? detune[v] : 1.0), support);
 		if (drivenByFlow)
+		{
+			for (int v = 0; v < section(); ++v)
+			{
+				throughNose += flowScale * singers[v].head().nasalFlow();
+				fromNose += plan.weight * vocal::PRESSURE_LEVEL * singers[v].head().nasalSound();
+			}
 			return flowScale * flow;
+		}
 		const double change = flow - previousFlow;
 		previousFlow = flow;
 		return flowScale * change;

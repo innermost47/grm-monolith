@@ -21,6 +21,7 @@ public:
 	bool usesLips() const;
 	int exciter() const { return read("exciter"); }
 	bool hasSnares() const;
+	bool hasMouth() const; // the body is a player's mouth
 	bool bodyOff() const;
 	bool hasDirectInput() const;
 	instrument::ControlView view(const std::string &suffix) const;

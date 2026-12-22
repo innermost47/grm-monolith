@@ -62,6 +62,11 @@ bool ModuleControlWatcher::usesLips() const
 	return module && read("exciter") == instrument::ExciterLips;
 }
 
+bool ModuleControlWatcher::hasMouth() const
+{
+	return module && body() == instrument::GEOM_VOCAL_TRACT;
+}
+
 bool ModuleControlWatcher::hasSnares() const
 {
 	return module && instrument::drivesSnareUnit(body());

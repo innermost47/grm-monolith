@@ -33,6 +33,9 @@ namespace instrument
 		bool isActive() const;
 		// Voice gating of the radiated lip flow, 1 for every other exciter.
 		double voiceGate() const { return current == &lips ? lips.voiceGate() : 1.0; }
+		// See VoiceExciter, 0 for every other exciter.
+		double nasalFlow() const { return current == &voice ? voice.nasalFlow() : 0.0; }
+		double nasalSound() const { return current == &voice ? voice.nasalSound() : 0.0; }
 
 	private:
 		Exciter *select(int exciterType);

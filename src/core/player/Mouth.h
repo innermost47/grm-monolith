@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "models/AirwayShape.hpp"
+#include "models/MouthGesture.hpp"
+
+namespace instrument
+{
+	// The matter of a mouth: from where its organs stand, the airway they leave (see MouthAnatomy.hpp).
+	class Mouth
+	{
+	public:
+		static AirwayShape airway(int person, const MouthGesture &gesture);
+		static AirwayShape nose(int person);
+		static double velarOpening(int person, const MouthGesture &gesture); // m^2
+		// The gesture of a vowel or between two, 0..1 from a to u: how the sounds saved with a vowel knob are read.
+		static MouthGesture vowel(double place);
+	};
+}

@@ -15,16 +15,23 @@ CHOIR, SOLO, OVERTONE = 0, 1, 2
 SQUEEZED, KARGYRAA = 1, 2
 RUNS_OUT = 1  # Breathing
 HARMONIC = 19  # LfoTarget
-VOWELS = {"a": 0.0, "eh": 0.25, "i": 0.5, "o": 0.75, "u": 1.0}
+ORGANS = ["jaw", "tongue", "height", "lips", "larynx", "velum"]
+REST = [0.367, 0.212, 0.346, 0.799, 0.584, 0.0]  # MouthGesture.hpp
 SINGERS = ["Man", "Woman", "Child"]
 
 with open(os.path.join(ROOT, "src", "core", "VocalConstants.hpp"), encoding="utf-8") as f:
     LENGTHS = [float(v) for v in re.search(r"TRACT_LENGTHS\[SINGER_COUNT\] = \{(.*?)\}", f.read()).group(1).split(",")]
 
 
+with open(os.path.join(ROOT, "src", "core", "player", "MouthAnatomy.hpp"), encoding="utf-8") as f:
+    rows = re.search(r"VOWEL_GESTURES\[VOWELS\] = \{(.*?)\}\};", f.read(), re.S).group(1)
+GESTURES = [[float(v) for v in row.split(",")] for row in re.findall(r"\{([\d., ]+)\}?", rows)]
+VOWELS = dict(zip(["a", "eh", "i", "o", "u"], [REST] + GESTURES))
+
+
 def singer(who, vowel, style, **changes):
     index = SINGERS.index(who)
-    return {"geom": VOCAL_TRACT, "exciter": VOICE, "voice_singer": index, "size": LENGTHS[index], "shape": VOWELS[vowel],
+    return {"geom": VOCAL_TRACT, "exciter": VOICE, "voice_singer": index, "size": LENGTHS[index], **{"mouth_" + organ: place for organ, place in zip(ORGANS, VOWELS[vowel])},
             "voice_style": style, "voice_air": 2, "hardness": 0.65, "force": 6.0, "distance": 1.5, "breathing": RUNS_OUT, "out_mix": 1.0, **changes}
 
 

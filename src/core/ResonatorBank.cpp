@@ -20,7 +20,7 @@ namespace instrument
 
 	void ResonatorBank::reset()
 	{
-		builtFrequency = builtMeend = builtBend = 0.0;
+		builtFrequency = builtMeend = builtBend = aside = 0.0;
 		count = 0;
 		piano = false;
 		keyIndex = -1;
@@ -219,6 +219,7 @@ namespace instrument
 			{
 				at_whole[k] = at_e[k];
 				bell[k] = r.group;
+				at_s[k] = r.at_s;
 			}
 			at_v[k] = r.at_v;
 			at_p[k] = r.at_p;
@@ -581,6 +582,8 @@ namespace instrument
 				double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
 				for (int g = 0; g < contacts; ++g)
 					drive += at_c[g][k] * contactForces[g];
+				if (aside != 0.0 && k < MODES_PER_MODULE)
+					drive -= at_s[k] * aside;
 				double q_next = freeDisplacement(k) + b[k] * drive;
 				double v_k = (q_next - q[k]) / dt;
 				q1[k] = q[k];
@@ -589,6 +592,7 @@ namespace instrument
 				at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
 				v_p += at_p_cur[k] * v_k;
 			}
+			aside = 0.0;
 			if (jawari.active())
 				v_p += jawari.project(count, at_c, previous, q, at_p_cur) / dt;
 		}

@@ -16,8 +16,13 @@
   <PARAM id="m1_lfo_depth" value="0.35"/>
   <PARAM id="m1_lfo_rate" value="0.12"/>
   <PARAM id="m1_lfo_target" value="19.0"/>
+  <PARAM id="m1_mouth_height" value="0.467"/>
+  <PARAM id="m1_mouth_jaw" value="0.058"/>
+  <PARAM id="m1_mouth_larynx" value="0.535"/>
+  <PARAM id="m1_mouth_lips" value="0.732"/>
+  <PARAM id="m1_mouth_tongue" value="0.705"/>
+  <PARAM id="m1_mouth_velum" value="0.0"/>
   <PARAM id="m1_out_mix" value="1.0"/>
-  <PARAM id="m1_shape" value="0.25"/>
   <PARAM id="m1_size" value="0.17"/>
   <PARAM id="m1_voice_air" value="2.0"/>
   <PARAM id="m1_voice_overtone" value="9.0"/>

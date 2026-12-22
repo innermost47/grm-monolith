@@ -28,6 +28,9 @@ namespace instrument
 		// the bank (modal truncation residual).
 		double tick(double exciterForce, double couplingForce, double dt, const double *contactForces = nullptr);
 
+		// A force that leaves by the body's second way out over the coming sample (RawMode::at_s).
+		void drawAside(double force) { aside = force; }
+
 		// Orthogonal transverse port of a round piano wire. Call once per sample
 		// when driving this plane. A vertical strike alone leaves it at rest.
 		double tickHorizontal(double force, double dt);
@@ -124,6 +127,8 @@ namespace instrument
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
 		double at_p_cur[BANK_MODE_CAPACITY];
 		double at_v[BANK_MODE_CAPACITY] = {}; // RawMode::at_v
+		double at_s[MODES_PER_MODULE] = {};	  // RawMode::at_s
+		double aside = 0.0;
 		bool contactPointsEnabled = false;
 		bool pressureDriven = false;
 		int contactCount = 0;

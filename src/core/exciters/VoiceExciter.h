@@ -29,6 +29,11 @@ namespace instrument
 				singer.leave();
 		}
 
+		// What leaves the mouth by the soft palate at the last sample, on the scale of next(), and the pressure the nose
+		// sends out, on that of the body's sound.
+		double nasalFlow() const { return throughNose; }
+		double nasalSound() const { return fromNose; }
+
 		static double glottalFlow(double phase, double closing);
 
 	private:
@@ -43,6 +48,7 @@ namespace instrument
 		int who = 0;
 		bool drivenByFlow = false;
 		double flowScale = 0.0;
+		double throughNose = 0.0, fromNose = 0.0;
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};
 		double vibratoPhase = 0.0;

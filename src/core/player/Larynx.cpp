@@ -40,7 +40,7 @@ namespace instrument
 	{
 		who = std::clamp(singer, 0, SINGER_COUNT - 1);
 		dt = 1.0 / sampleRate;
-		mouth.reset();
+		head.reset();
 		windpipe.reset();
 		folds.reset();
 		ventricular.reset();
@@ -51,7 +51,7 @@ namespace instrument
 		periods = 0;
 	}
 
-	void Larynx::shape(const AirwayModes &tract) { mouth.tune(tract, 1.0 / dt); }
+	void Larynx::shape(const AirwayModes &tract, double velum) { head.tune(tract, SingerAirways::get().nose(who), velum, 1.0 / dt); }
 
 	void Larynx::sing(double hz, double gap, double leak)
 	{
@@ -111,7 +111,7 @@ namespace instrument
 		folds.adduct(0.0, behind + away);
 		ventricular.adduct(squeeze, away);
 		const double area = std::max(folds.area() + opening, SMALLEST_OPENING);
-		const double under = push - anatomy::LUNG_RESISTANCE * flow - windpipe.pressure(), above = mouth.pressure();
+		const double under = push - anatomy::LUNG_RESISTANCE * flow - windpipe.pressure(), above = head.pressure();
 
 		const double reynolds = 2.0 * std::abs(flow) * anatomy::AIR_DENSITY / (std::sqrt(area * PI) * anatomy::AIR_VISCOSITY);
 		const double calm = CRITICAL_REYNOLDS / std::max(reynolds, CRITICAL_REYNOLDS), speed = std::abs(flow) / area, width = std::sqrt(area);
@@ -120,16 +120,16 @@ namespace instrument
 		turbulence += turn / (1.0 + turn) * (hiss - turbulence);
 
 		// Both tubes answer this sample's flow at once: solve Bernoulli with their impedance.
-		const double drop = under - above + turbulence, load = mouth.impedance() + windpipe.impedance();
+		const double drop = under - above + turbulence, load = head.impedance() + windpipe.impedance();
 		const auto loss = [](double opening) { return JET_LOSS * anatomy::AIR_DENSITY / (2.0 * opening * opening); };
 		const double upper = constricted ? loss(std::max(ventricular.area(), SMALLEST_LEAK)) : 0.0;
 		const double jet = loss(area) + upper; // one jet after the other
 		flow = std::copysign((std::sqrt(load * load + 4.0 * jet * std::abs(drop)) - load) / (2.0 * jet), drop);
-		mouth.advance(flow);
+		head.advance(flow);
 		windpipe.advance(flow);
 
 		const double stretch = tension * bend;
-		const double beforeFolds = under - windpipe.impedance() * flow, beyond = above + mouth.impedance() * flow;
+		const double beforeFolds = under - windpipe.impedance() * flow, beyond = above + head.impedance() * flow;
 		const double between = beyond + upper * flow * std::abs(flow);
 		for (int i = 0; i < FOLD_STEPS; ++i)
 		{

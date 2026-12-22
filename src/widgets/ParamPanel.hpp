@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/MouthConstants.hpp"
 #include <limits>
 #include <JuceHeader.h>
 #include <functional>
@@ -123,6 +124,9 @@ public:
 				list.push_back({prefix + juce::String(s), ""});
 			return list;
 		};
+		std::vector<std::string> organs;
+		for (const auto &organ : instrument::mouth::ORGANS)
+			organs.push_back(organ.id);
 		std::vector<SectionSpec> specs = {
 			{"BODY", {{prefix + "geom", ""}, {prefix + "material", ""}, {prefix + "keytrack", "KT"},
 					  {prefix + "keyboard", "KB"}, {prefix + instrument::SEQ_ROUTE_ID, "SQ"}, {prefix + "pitch", ""}, {prefix + "size", ""},
@@ -132,6 +136,7 @@ public:
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
 			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", instrument::LIPS_MOUTH_ID, "lip_amount", "lip_call", "lip_interval"})},
 			{"STRING", ids({instrument::bridge::CURVE_ID})},
+			{"MOUTH", ids(organs)},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;
 	}
@@ -259,18 +264,20 @@ private:
 		// Share the bottom bay without changing panel height or hiding membrane controls.
 		const bool lips = apply && watcher.usesLips();
 		const bool strings = apply && watcher.hasStringOptions();
-		const bool both = lips && (watcher.hasSnares() || strings);
+		const bool mouth = apply && watcher.hasMouth();
+		const bool both = lips && (watcher.hasSnares() || strings || mouth);
+		const juce::String bay = strings ? "STRING" : mouth ? "MOUTH" : "SNARES"; // under the module's own knobs
 		if (apply)
 		{
 			showBodyRow &= both;
 			page.setVisible(both);
-			page.setButtonText(showBodyRow ? "Lips" : strings ? "String" : "Snares");
+			page.setButtonText(showBodyRow ? "Lips" : strings ? "String" : mouth ? "Mouth" : "Snares");
 		}
 		for (auto &section : sections)
 		{
-			if (section.title == "STRING" || section.title == "SNARES" || section.title == "LIPS")
+			if (section.title == "STRING" || section.title == "MOUTH" || section.title == "SNARES" || section.title == "LIPS")
 			{
-				const bool visible = section.title == (lips && !showBodyRow ? "LIPS" : strings ? "STRING" : "SNARES");
+				const bool visible = section.title == (lips && !showBodyRow ? "LIPS" : bay);
 				if (apply)
 				{
 					section.divider->setVisible(visible);
@@ -286,7 +293,7 @@ private:
 			if (section.title.isNotEmpty())
 				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
 			const bool lipRow = section.title == "LIPS";
-			const int knobColumns = lipRow ? 5 : (roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS);
+			const int knobColumns = lipRow ? 5 : section.title == "MOUTH" ? instrument::mouth::COUNT : (roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS);
 			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
 			std::vector<ParamControl *> choices, switches, knobs;

@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/player/Mouth.h"
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include "core/CoreConstants.hpp"
+#include "core/player/MouthAnatomy.hpp"
+#include "models/Singer.hpp"
+
+namespace instrument
+{
+	namespace
+	{
+		using namespace anatomy;
+		constexpr double SECTION = AIRWAY_LENGTH / AIRWAY_SECTIONS; // cm
+
+		double interpolated(const double (&values)[AIRWAY_SECTIONS], double place)
+		{
+			const double x = std::clamp(place - 0.5, 0.0, AIRWAY_SECTIONS - 1.0);
+			const int i = std::min(static_cast<int>(x), AIRWAY_SECTIONS - 2);
+			return values[i] + (x - i) * (values[i + 1] - values[i]);
+		}
+
+		double areaOf(double width) { return 0.25 * PI * width * width; }
+
+		// Each region of the man's airway takes the woman's length.
+		AirwayShape womans(const AirwayShape &man)
+		{
+			const double pharynx = man.step * AIRWAY_SECTIONS - EPILARYNX - MOUTH;
+			const double throat = EPILARYNX * WOMAN_EPILARYNX, neck = pharynx * WOMAN_PHARYNX;
+			AirwayShape woman;
+			woman.step = (throat + neck + MOUTH * WOMAN_MOUTH) / AIRWAY_SECTIONS;
+			for (int i = 0; i < AIRWAY_SECTIONS; ++i)
+			{
+				const double x = (i + 0.5) * woman.step;
+				const double place = x < throat ? x / WOMAN_EPILARYNX
+					: x < throat + neck ? EPILARYNX + (x - throat) / WOMAN_PHARYNX : EPILARYNX + pharynx + (x - throat - neck) / WOMAN_MOUTH;
+				woman.area[i] = interpolated(man.area, place / man.step) * WOMAN_AREA;
+			}
+			woman.velum = man.velum < EPILARYNX + pharynx ? throat + (man.velum - EPILARYNX) * WOMAN_PHARYNX
+				: throat + neck + (man.velum - EPILARYNX - pharynx) * WOMAN_MOUTH;
+			return woman;
+		}
+
+		void resize(AirwayShape &shape, double length, double area)
+		{
+			shape.step *= length;
+			shape.velum *= length;
+			for (double &a : shape.area)
+				a *= area;
+		}
+	}
+
+	AirwayShape Mouth::airway(int person, const MouthGesture &g)
+	{
+		const double jaw = JAW.at(g.jaw), top = TONGUE.at(g.tongue), height = TONGUE_HEIGHT.at(g.height), lips = LIPS.at(g.lips) + jaw, sunk = LARYNX.at(g.larynx);
+
+		double hump[AIRWAY_SECTIONS], held[AIRWAY_SECTIONS], raised = 0.0, whole = 0.0;
+		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
+		{
+			const double u = i + 0.5, x = (u - top) / (u < top ? TONGUE_BEHIND : TONGUE_AHEAD);
+			held[i] = std::clamp((u - LARYNX_TUBE) / TONGUE_ROOT, 0.0, 1.0) * std::clamp((LIP_PLACE - u) / TONGUE_TIP, 0.0, 1.0);
+			hump[i] = held[i] * std::exp(-x * x);
+			raised += hump[i];
+			whole += held[i];
+		}
+		double width[AIRWAY_SECTIONS];
+		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
+		{
+			const double u = i + 0.5;
+			// The tongue is water: what it heaps up here, it takes from elsewhere.
+			const double open = WALLS[i] + jaw * std::max(0.0, (u - JAW_HINGE) / (LIP_PLACE - JAW_HINGE)) - height * (hump[i] - held[i] * raised / whole);
+			const double lip = std::clamp((u - LIP_PLACE + 1.5) / 2.5, 0.0, 1.0);
+			const double over = open + lip * (lips - open) - GROOVE;
+			width[i] = GROOVE + 0.5 * (over + std::sqrt(over * over + GROOVE_CORNER));
+		}
+
+		AirwayShape shape;
+		const double throat = VELUM_PLACE * SECTION, step = (AIRWAY_LENGTH + sunk) / AIRWAY_SECTIONS;
+		shape.step = 0.01 * step;
+		shape.velum = 0.01 * (throat + sunk);
+		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
+		{
+			const double x = (i + 0.5) * step;
+			shape.area[i] = areaOf(interpolated(width, x < throat + sunk ? x / (throat + sunk) * VELUM_PLACE : (x - sunk) / SECTION));
+		}
+		if (person != SingerMan)
+			shape = womans(shape);
+		if (person == SingerChild)
+			resize(shape, CHILD_LENGTH, CHILD_AREA);
+		return shape;
+	}
+
+	AirwayShape Mouth::nose(int person)
+	{
+		double total = 0.0;
+		for (const auto &part : NOSE)
+			total += part.length;
+		AirwayShape shape;
+		shape.step = 0.01 * total / AIRWAY_SECTIONS;
+		int now = 0;
+		double end = NOSE[0].length;
+		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
+		{
+			while (100.0 * (i + 0.5) * shape.step > end && now + 1 < static_cast<int>(std::size(NOSE)))
+				end += NOSE[++now].length;
+			shape.area[i] = NOSE[now].volume / NOSE[now].length;
+			shape.folded[i] = NOSE[now].surface / NOSE[now].length / (2.0 * std::sqrt(PI * shape.area[i])) - 1.0;
+		}
+		// No measure by sex or age was found: a nose follows the size of its mouth (estimate).
+		if (person != SingerMan)
+			resize(shape, std::sqrt(WOMAN_AREA), WOMAN_AREA);
+		if (person == SingerChild)
+			resize(shape, CHILD_LENGTH, CHILD_AREA);
+		return shape;
+	}
+
+	double Mouth::velarOpening(int person, const MouthGesture &g)
+	{
+		const double open = std::max(0.0, g.velum);
+		return VELAR_OPENING * open * open * (person == SingerMan ? 1.0 : WOMAN_AREA) * (person == SingerChild ? CHILD_AREA : 1.0);
+	}
+
+	MouthGesture Mouth::vowel(double place)
+	{
+		const double position = std::clamp(place, 0.0, 1.0) * (VOWELS - 1);
+		const int from = std::min(static_cast<int>(position), VOWELS - 2);
+		return VOWEL_GESTURES[from].towards(VOWEL_GESTURES[from + 1], position - from);
+	}
+}

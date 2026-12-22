@@ -5,7 +5,7 @@
 #include <cmath>
 #include <complex>
 #include "core/topologies/VocalTractTopology.h"
-#include "core/player/SingerAirways.h"
+#include "core/player/Articulators.h"
 #include "core/exciters/ContactModel.h"
 #include "core/exciters/LipsExciter.h"
 #include "core/exciters/StrikePulse.h"
@@ -80,7 +80,7 @@ namespace grmtest
 			c.vocal = p.vocal;
 			c.drivenByFlow = instrument::VocalTractTopology::sung(p);
 			if (n.exciter == instrument::ExciterVoice)
-				c.mouth = instrument::SingerAirways::mouth(p, n.frequency); // the folds lean on the air of the mouth
+				c.mouth = instrument::Articulators::settled(p, n.frequency); // the folds lean on the air of the mouth
 
 			instrument::ExciterRack rack;
 			rack.noteOn(n.exciter, c);

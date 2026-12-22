@@ -6,7 +6,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/VocalConstants.hpp"
 #include "core/topologies/AirColumn.h"
-#include "core/player/SingerAirways.h"
+#include "core/player/Articulators.h"
 
 namespace instrument
 {
@@ -58,12 +58,15 @@ namespace instrument
 		return p.geom == GEOM_VOCAL_TRACT && p.exciter == ExciterVoice && p.vocal.style != vocal::Legacy;
 	}
 
+	AirwayModes VocalTractTopology::airway(const BodyModuleParams &p, double note)
+	{
+		return p.airway != nullptr ? *p.airway : Articulators::settled(p, note);
+	}
+
 	// The lowest formant stands for the tract's "fundamental".
 	double VocalTractTopology::fundamental(const BodyModuleParams &p) const
 	{
-		double f[FORMANT_COUNT];
-		formants(p.shape, p.size, f, p.singer);
-		return f[0];
+		return airway(p, 0.0).hz[0];
 	}
 
 	double VocalTractTopology::impedance(const BodyModuleParams &) const
@@ -79,17 +82,19 @@ namespace instrument
 	// Sung, the resonances of the singer's own airway. Otherwise formants of the given bandwidth. The loss knob adds on top.
 	double VocalTractTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
+		const auto air = airway(p, f0);
 		if (sung(p))
 		{
-			const auto airway = SingerAirways::mouth(p, f0);
-			for (int k = 0; k < airway.count; ++k)
-				modes.push({airway.hz[k], airway.glottis[k] / vocal::FLOW_COUPLING, airway.radiated[k] / vocal::LIP_COUPLING, airway.decay[k]});
+			for (int k = 0; k < air.count; ++k)
+			{
+				RawMode mode{air.hz[k], air.glottis[k] / vocal::FLOW_COUPLING, air.radiated[k] / vocal::LIP_COUPLING, air.decay[k]};
+				mode.at_s = air.velum[k] / vocal::FLOW_COUPLING;
+				modes.push(mode);
+			}
 			return AirColumn::mass(TRACT_RADIUS, p.size);
 		}
-		double f[FORMANT_COUNT];
-		formants(p.shape, p.size, f, p.singer);
-		for (double hz : f)
-			modes.push({hz, 1.0, 1.0, PI * bandwidthHz(hz)});
+		for (int k = 0; k < FORMANT_COUNT; ++k)
+			modes.push({air.hz[k], 1.0, 1.0, PI * bandwidthHz(air.hz[k])});
 		return AirColumn::mass(TRACT_RADIUS, p.size);
 	}
 }

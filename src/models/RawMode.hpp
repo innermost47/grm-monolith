@@ -18,5 +18,6 @@ namespace instrument
 		double at_v = 0.0;
 		int group = 0;	  // the bell of a set of jingles
 		double solid = 1.0; // share of the body's own loss it feels: air moving with it feels less
+		double at_s = 0.0;	// at a second way out, the soft palate of a mouth
 	};
 }

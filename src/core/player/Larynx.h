@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <random>
-#include "core/player/AirwayLoad.h"
+#include "core/player/HeadAirways.h"
 #include "core/player/VocalFolds.h"
 #include "models/Singer.hpp"
 
@@ -16,8 +16,8 @@ namespace instrument
 	public:
 		explicit Larynx(unsigned seed) : random(seed) {}
 		void start(int singer, double sampleRate);
-		// The mouth as it now stands.
-		void shape(const AirwayModes &tract);
+		// The mouth as it now stands, and the soft palate open by so much (m^2).
+		void shape(const AirwayModes &tract, double velum = 0.0);
 		// How the note is sung: the pitch aimed at (Hz), half the gap left behind the folds (m) and the leak between the
 		// arytenoids (m^2).
 		void sing(double hz, double gap, double leak);
@@ -30,12 +30,14 @@ namespace instrument
 		double next(double bend, double push, bool inhaling);
 
 		bool closed() const; // the folds are back in the airway, ready for the breath
+		const HeadAirways &above() const { return head; }
 
 	private:
 		void listen(double wanted);
 		int who = SingerMan;
 		double dt = 1.0 / 48000.0;
-		AirwayLoad mouth, windpipe;
+		HeadAirways head;
+		AirwayLoad windpipe;
 		VocalFolds folds, ventricular;
 		bool constricted = false;
 		double note = 0.0, behind = 0.0, squeeze = 0.0, opening = 0.0, aside = 0.0;

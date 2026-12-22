@@ -44,7 +44,7 @@ namespace instrument
 			case LfoCall: return &p.lips.call;
 			case LfoCallPitch: return &p.lips.interval;
 			case LfoHarmonic: return &p.harmonic;
-			default: return nullptr;
+			default: return p.mouth.organ(target);
 			}
 		}
 

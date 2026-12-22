@@ -3,7 +3,10 @@
 #include "core/PresetState.h"
 #include "core/CoreConstants.hpp"
 #include "core/VocalConstants.hpp"
+#include "core/MouthConstants.hpp"
+#include "core/player/Mouth.h"
 #include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
 #include "models/LfoTarget.hpp"
 #include "core/ParameterRegistry.h"
 
@@ -40,6 +43,48 @@ namespace instrument
 			}
 		}
 
+		// A sound saved with a vowel knob: its organs go where that vowel puts them, and an LFO on the vowel moves the one
+		// that travels most there.
+		void openMouths(juce::XmlElement &parameters)
+		{
+			constexpr double NEARBY = 0.05;
+			for (int module = 0; module < NUM_MODULES; ++module)
+			{
+				const juce::String prefix(ParameterRegistry::modulePrefix(module));
+				const auto find = [&](const juce::String &suffix) { return parameters.getChildByAttribute(APVTS_PARAM_ID, prefix + suffix); };
+				const auto *geom = find("geom");
+				if (geom == nullptr || geom->getIntAttribute(APVTS_PARAM_VALUE) != GEOM_VOCAL_TRACT || find(mouth::of(LfoJaw).id) != nullptr)
+					continue;
+				const auto *shape = find("shape");
+				const double vowel = shape != nullptr ? shape->getDoubleAttribute(APVTS_PARAM_VALUE) : 0.0;
+				auto place = Mouth::vowel(vowel), under = Mouth::vowel(vowel - NEARBY), over = Mouth::vowel(vowel + NEARBY);
+				const double span = std::min(vowel + NEARBY, 1.0) - std::max(vowel - NEARBY, 0.0);
+				int busiest = LfoTongue;
+				double travel = 0.0;
+				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
+				{
+					auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
+					param->setAttribute(APVTS_PARAM_ID, prefix + mouth::of(t).id);
+					param->setAttribute(APVTS_PARAM_VALUE, *place.organ(t));
+					if (const double way = std::abs(*over.organ(t) - *under.organ(t)) / span; way > travel)
+					{
+						travel = way;
+						busiest = t;
+					}
+				}
+				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				{
+					const juce::String lfo(ParameterRegistry::lfoPrefix("", slot));
+					auto *target = find(lfo + "lfo_target");
+					if (target == nullptr || target->getIntAttribute(APVTS_PARAM_VALUE) != LfoShape)
+						continue;
+					target->setAttribute(APVTS_PARAM_VALUE, busiest);
+					if (auto *depth = find(lfo + "lfo_depth"))
+						depth->setAttribute(APVTS_PARAM_VALUE, std::min(1.0, travel * depth->getDoubleAttribute(APVTS_PARAM_VALUE)));
+				}
+			}
+		}
+
 		void fillMissing(juce::XmlElement &parameters)
 		{
 			for (const auto &def : ParameterRegistry::definitions())
@@ -70,6 +115,9 @@ namespace instrument
 		// In the order the targets were added.
 		shiftLfoTargets(parameters, vocal::HARMONIC_ID, LfoHarmonic);
 		shiftLfoTargets(parameters, LIPS_MOUTH_ID, LfoMouth);
+		for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
+			shiftLfoTargets(parameters, mouth::of(t).id, t);
+		openMouths(parameters);
 		fillMissing(parameters);
 	}
 

@@ -35,24 +35,27 @@ int main(int argc, char **argv)
 	{
 		return grmtest::editor::findVisible<juce::Label>(editor, [&](const juce::Label &item) { return item.getText() == text; });
 	};
-	// The harmonic is a BODY knob, next to Vowel, no longer a menu of the dialog.
-	auto *vowel = label("Vowel a-e-i-o-u");
-	if (!style || !air || !done || !vowel)
+	// The harmonic is a BODY knob, next to Shape, no longer a menu of the dialog.
+	// The organs of the mouth have their own row under the module.
+	auto *shape = label("Shape");
+	if (!style || !air || !done || !shape)
 		return 1;
-	auto *harmonic = grmtest::editor::findVisible<juce::Label>(*vowel->getParentComponent(),
+	auto *harmonic = grmtest::editor::findVisible<juce::Label>(*shape->getParentComponent(),
 		[](const juce::Label &item) { return item.getText() == vocal::HARMONIC_NAME; });
 	if (!harmonic)
 		return 1;
-	const auto besideVowel = [&]
+	const auto besideShape = [&]
 	{
-		return harmonic->getScreenY() == vowel->getScreenY() && harmonic->getScreenX() > vowel->getScreenBounds().getRight();
+		return harmonic->getScreenY() == shape->getScreenY() && harmonic->getScreenX() > shape->getScreenBounds().getRight();
 	};
-	ok &= named<juce::ComboBox>(editor, "Voice Harmonic") == nullptr && besideVowel();
+	for (const auto &organ : instrument::mouth::ORGANS)
+		ok &= label(organ.name) != nullptr;
+	ok &= named<juce::ComboBox>(editor, "Voice Harmonic") == nullptr && besideShape();
 	ok &= style->getSelectedId() == 1 && air->getSelectedId() == 1 && !harmonic->isEnabled();
 	auto trace = [&](const char *where)
 	{
 		std::printf("%s ok=%d style %d %.3f air %d harmonic %d beside %d visible %d\n", where, ok, style->getSelectedId(),
-			state.getRawParameterValue("m1_voice_style")->load(), air->isEnabled(), harmonic->isEnabled(), besideVowel(),
+			state.getRawParameterValue("m1_voice_style")->load(), air->isEnabled(), harmonic->isEnabled(), besideShape(),
 			open->isVisible());
 	};
 	trace("init");
@@ -78,7 +81,7 @@ int main(int argc, char **argv)
 	}
 	trace("singer");
 	if (argc == 2 && juce::String(argv[1]) == "--preview")
-		ok &= preview(editor, "voice-preview.png") && preview(*vowel->getParentComponent(), "voice-panel.png");
+		ok &= preview(editor, "voice-preview.png") && preview(*shape->getParentComponent(), "voice-panel.png");
 	set(state, "m1_geom", GEOM_STRING);
 	flushChanges();
 	ok &= !harmonic->isEnabled() && air->isEnabled();
@@ -114,6 +117,6 @@ int main(int argc, char **argv)
 	set(state, "m1_exciter", ExciterStrike);
 	flushChanges();
 	ok &= !open->isVisible();
-	std::printf("[%s] Voice action, Harmonic knob beside Vowel, air, legacy mode and module isolation\n", ok ? "PASS" : "FAIL");
+	std::printf("[%s] Voice action, Harmonic knob in BODY, mouth row, air, legacy mode and module isolation\n", ok ? "PASS" : "FAIL");
 	return ok && folder.deleteFile() ? 0 : 1;
 }

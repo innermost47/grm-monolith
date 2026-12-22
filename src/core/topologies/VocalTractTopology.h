@@ -3,11 +3,12 @@
 #pragma once
 #include "core/VocalConstants.hpp"
 #include "core/topologies/Topology.h"
+#include "models/AirwayModes.hpp"
 
 namespace instrument
 {
-	// Human vocal tract seen through its formants. Shape morphs the vowel a - e - i - o - u, size is the tract
-	// length (see vocal::TRACT_LENGTHS). The pitch comes from the exciter (glottis), not the note.
+	// Human vocal tract: the air a mouth leaves between its organs (MouthGesture), size is the tract length (see
+	// vocal::TRACT_LENGTHS). The pitch comes from the exciter (glottis), not the note.
 	class VocalTractTopology final : public Topology
 	{
 	public:
@@ -23,6 +24,8 @@ namespace instrument
 		// A singer's voice goes through the airway measured on people (SingerAirways), driven by the flow of their glottis.
 		static bool sung(const BodyModuleParams &params);
 		static double bandwidthHz(double frequency);
+		// The mouth as it stands: the live one of a sounding voice, or the one its settings ask for.
+		static AirwayModes airway(const BodyModuleParams &params, double note);
 		// Formant frequencies (Hz) of the vowel at `shape` for a tract of length `size`.
 		static void formants(double shape, double size, double out[FORMANT_COUNT], int singer = SingerMan);
 	};

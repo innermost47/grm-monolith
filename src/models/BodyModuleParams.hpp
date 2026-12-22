@@ -9,6 +9,8 @@
 #include "models/JingleId.hpp"
 #include "models/LfoParams.hpp"
 #include "models/LipGesture.hpp"
+#include "models/MouthGesture.hpp"
+#include "models/AirwayModes.hpp"
 #include "models/VocalPlan.hpp"
 #include "models/PluckPlan.hpp"
 #include "models/MaterialId.hpp"
@@ -30,6 +32,8 @@ namespace instrument
 		int material = MATERIAL_STEEL;
 		int exciter = ExciterStrike;
 		LipGesture lips;
+		MouthGesture mouth;
+		const AirwayModes *airway = nullptr; // the air of that mouth as it moves, set by the voice that sounds it
 		VocalPlan vocal;
 		PluckPlan pick;
 		double harmonic = vocal::DEFAULT_PARTIAL; // F2 / F0 of an overtone voice
@@ -94,6 +98,9 @@ namespace instrument
 		LfoParams &lfoAt(int slot) { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
+
+		// Whether the player's own mouth makes the sound.
+		bool usesMouth() const { return geom == GEOM_VOCAL_TRACT || (exciter == ExciterVoice && vocal.style != vocal::Legacy); }
 
 		// Whether `next` is another instrument (a preset or a pattern sound was loaded) rather than this one being
 		// edited: an edit moves one selector at a time.

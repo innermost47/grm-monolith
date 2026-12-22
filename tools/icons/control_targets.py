@@ -213,6 +213,45 @@ def mouth():
     return arrow(icon, 128, 234, 128, 174)
 
 
+def jaw():
+    """The chin line of a jaw that drops."""
+    icon = Icon().polyline([(44, 60), (60, 128), (128, 164), (212, 164)])
+    icon.line(76, 52, 212, 52, THIN)
+    return arrow(icon, 164, 78, 164, 138)
+
+
+def tongue_place(dx, dy):
+    """A tongue under the palate, and the way it goes."""
+    icon = Icon().polyline([(36, 116), (60, 60), (128, 40), (200, 60), (224, 104)], width=THIN)
+    icon.polyline([(44, 208), (60, 152), (112, 124), (172, 140), (212, 188)])
+    if dx:
+        arrow(icon, 128, 180, 188, 180)
+        return arrow(icon, 128, 180, 72, 180)
+    return arrow(icon, 124, 216, 124, 148)
+
+
+def lips():
+    """Two lips, seen from the front, closing on their corners."""
+    icon = Icon().polyline(ellipse(128, 128, 52, 44), closed=True)
+    arrow(icon, 20, 128, 64, 128)
+    return arrow(icon, 236, 128, 192, 128)
+
+
+def larynx():
+    """The throat, its box sliding up and down."""
+    icon = Icon().line(72, 32, 72, 224, THIN).line(184, 32, 184, 224, THIN)
+    icon.frame(92, 100, 72, 56)
+    arrow(icon, 128, 84, 128, 36)
+    return arrow(icon, 128, 172, 128, 220)
+
+
+def velum():
+    """The soft palate hanging between the nose and the mouth."""
+    icon = Icon().line(36, 104, 132, 104).polyline([(132, 104), (172, 120), (184, 160)])
+    icon.polyline([(36, 48), (188, 48), (224, 92), (224, 220)], width=THIN)
+    return arrow(icon, 200, 100, 120, 72)
+
+
 def harmonic():
     """The harmonics of a held note, one of them brought forward."""
     icon = Icon()
@@ -229,7 +268,9 @@ ICONS = {
     "target-hit-point": hit_point,
     "target-diameter": diameter, "target-bore-radius": bore_radius, "target-tract-length": tract_length,
     "target-undercut": undercut, "target-kettle": kettle, "target-bell": bell, "target-aspect": aspect,
-    "target-taper": taper, "target-vowel": vowel, "target-mouth": mouth, "target-harmonic": harmonic,
+    "target-taper": taper, "target-vowel": vowel, "target-mouth": mouth, "target-jaw": jaw,
+    "target-tongue": lambda: tongue_place(1, 0), "target-tongue-height": lambda: tongue_place(0, 1), "target-lips": lips,
+    "target-larynx": larynx, "target-velum": velum, "target-harmonic": harmonic,
 }
 
 

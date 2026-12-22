@@ -22,7 +22,6 @@
 #include "core/MeendConstants.hpp"
 #include "core/StringSetSolver.h"
 #include "core/topologies/VocalTractTopology.h"
-#include "core/player/SingerAirways.h"
 #include "core/StringSetConstants.hpp"
 #include "core/NoteScaling.h"
 #include "models/LfoTarget.hpp"
@@ -107,20 +106,38 @@ namespace instrument
 		glideKeep = std::exp(-LFO_CONTROL_INTERVAL_SAMPLES * dt / SLIDE_TIME_CONSTANT_SECONDS);
 	}
 
+	double ModularVoice::playedNote(int i, const BodyModuleParams &p) const
+	{
+		return moduleF0[i] * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
+	}
+
+	bool ModularVoice::holdMouth(int i, BodyModuleParams &p, double seconds)
+	{
+		if (!p.usesMouth())
+			return false;
+		const unsigned before = mouths[i].moves();
+		const bool sounding = exciters[i].isActive() || awake[i];
+		p.airway = sounding ? &mouths[i].move(p, playedNote(i, p), seconds) : &mouths[i].place(p, playedNote(i, p));
+		return mouths[i].moves() != before;
+	}
+
 	ExcitationContext ModularVoice::excitation(int i, const BodyModuleParams &p) const
 	{
 		ExcitationContext c;
 		c.sampleRate = sampleRate;
 		// A pre-pulled string already has its bent frequency when the mizrab contacts it.
 		c.frequency = p.meend > 0.0 && bodies[i].playedFrequency() > 0.0 ? bodies[i].playedFrequency()
-			: moduleF0[i] * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
+			: playedNote(i, p);
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
 		c.breathing = p.breathing;
 		c.singer = p.singer;
 		c.drivenByFlow = VocalTractTopology::sung(p);
 		if (p.exciter == ExciterVoice && p.vocal.style != vocal::Legacy)
-			c.mouth = SingerAirways::mouth(p, c.frequency);
+		{
+			c.mouth = VocalTractTopology::airway(p, c.frequency);
+			c.velum = mouths[i].opening();
+		}
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
 		{
 			c.grainContact = set->contact;
@@ -198,7 +215,9 @@ namespace instrument
 			setTouch(i, {});
 			moduleHasNote[i] = false;
 			moduleKeyboardPosition[i] = 0.0;
-			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
+			BodyModuleParams params = m.modules[i];
+			holdMouth(i, params, 0.0);
+			bodies[i].setup(params, moduleF0[i], sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
 			for (auto &oscillator : lfos[i])
 				oscillator.reset();
@@ -695,6 +714,7 @@ namespace instrument
 	BodyModuleParams ModularVoice::moduleParams(int i, const Model &m) const
 	{
 		BodyModuleParams params = m.modules[i];
+		params.airway = params.usesMouth() ? mouths[i].air() : nullptr;
 		StepCurves::apply(moduleTouch[i], params);
 		params.stroke = Drums::stroke(params, strokeKey[i]);
 		if (!Drums::rests(params.stroke, moduleHeld[i], strokeTime[i]))
@@ -803,6 +823,7 @@ namespace instrument
 					if (routing.active(target))
 						bodyChanged |= applyLfoModulation(i, target, params, routing.amount(target));
 			}
+			bodyChanged |= holdMouth(i, params, elapsed);
 			// A sitar pull changes the wire's tension, like an LFO changes a knob.
 			bodyChanged |= params.meend != bodies[i].meend() || params.bend != bodies[i].bend();
 			if (bodyChanged)
@@ -921,7 +942,9 @@ namespace instrument
 			modParams.lips.modulate(target, lfoVal);
 			return false;
 		default:
-			return false;
+			if (double *organ = modParams.mouth.organ(target))
+				*organ = shifted(*organ, lfoVal, LFO_UNIT_DEPTH, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
+			return false; // the mouth tells when it has moved (holdMouth)
 		}
 
 		return true;
@@ -973,7 +996,8 @@ namespace instrument
 					bodies[i].strikeBell(collisions == 0 ? -1 : static_cast<int>((collisions * 2654435761u >> 16) % JingleCluster::of(m.modules[i].jingles)->bells));
 				}
 			}
-			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
+			bodies[i].drawAside(exciters[i].nasalFlow());
+			v[i] = bodies[i].tick(excitationForce, coupling[i], dt) + exciters[i].nasalSound() * bodies[i].getOutputGain();
 			if (headAir[i].enabled())
 				v[i] = headAir[i].tick(v[i]);
 			if (radiation[i].enabled())

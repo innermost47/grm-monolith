@@ -9,7 +9,7 @@
 #include "models/ModuleGeom.hpp"
 
 // The source of the Voice exciter. The harmonic it focuses on the vocal
-// tract is a BODY knob next to Vowel, so it can be played and modulated.
+// tract is a BODY knob, so it can be played and modulated.
 class VoiceDialog final : public Modal
 {
 public:
@@ -51,7 +51,7 @@ private:
 		if (classic)
 			setMessage("Original 0.6.0 choir with fixed breath noise. Select Choir for a clean pad.");
 		else if (focused && tract)
-			setMessage("Hold a low note and turn Harmonic, next to Vowel. Try A at 110 Hz with a 0.17 m tract.");
+			setMessage("Hold a low note and turn Harmonic, in the BODY section. Try A at 110 Hz with a 0.17 m tract.");
 		else if (focused)
 			setMessage("Select Vocal Tract to focus a harmonic. Other bodies hear a steady solo voice.");
 		else

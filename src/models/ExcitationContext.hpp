@@ -42,6 +42,7 @@ namespace instrument
 		int singer = 0; // who plays, whatever they blow
 		Breathing breathing = EndlessBreath;
 		AirwayModes mouth; // of that person, for a sung voice
+		double velum = 0.0; // m^2, open behind it on the nose
 		bool drivenByFlow = false; // the body is that mouth: it takes the flow of the glottis
 		PluckPlan pick;
 

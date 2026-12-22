@@ -30,6 +30,12 @@ namespace instrument
 		LfoVowelAmount,
 		LfoHarmonic,
 		LfoMouth,
+		LfoJaw,
+		LfoTongue,
+		LfoTongueHeight,
+		LfoLips,
+		LfoLarynx,
+		LfoVelum,
 		LfoRateBase,
 		LfoDepthBase = LfoRateBase + LFOS_PER_MODULE,
 		LFO_TARGET_COUNT = LfoDepthBase + LFOS_PER_MODULE

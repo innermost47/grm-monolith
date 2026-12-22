@@ -117,7 +117,11 @@ namespace instrument
 		case LfoForce: return breath;
 		case LfoVowel:
 		case LfoVowelAmount:
-		case LfoMouth: return tongue;
+		case LfoMouth:
+		case LfoJaw:
+		case LfoTongue:
+		case LfoTongueHeight:
+		case LfoLips: return tongue;
 		case LfoCall: return voice;
 		case LfoCallPitch: return pitch;
 		case LfoToot: return toot;

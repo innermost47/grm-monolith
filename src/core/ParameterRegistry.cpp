@@ -21,6 +21,8 @@
 #include "core/TarabTuning.h"
 #include "core/SitarKeys.hpp"
 #include "core/VocalConstants.hpp"
+#include "core/MouthConstants.hpp"
+#include "models/MouthGesture.hpp"
 #include "core/player/BreathConstants.hpp"
 #include <cmath>
 #include <string>
@@ -52,7 +54,9 @@ namespace instrument
 		constexpr const char *LFO_TARGET_SUFFIXES[LfoRateBase] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
 																	   "pickup", "loss", "tilt", "pan", "force", "hardness",
 																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount",
-																	   vocal::HARMONIC_ID, LIPS_MOUTH_ID};
+																	   vocal::HARMONIC_ID, LIPS_MOUTH_ID,
+																	   mouth::ORGANS[0].id, mouth::ORGANS[1].id, mouth::ORGANS[2].id,
+																	   mouth::ORGANS[3].id, mouth::ORGANS[4].id, mouth::ORGANS[5].id};
 		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose", "Vowel Amount"};
 		constexpr const char *LFO_TARGET_NONE = "None";
 
@@ -81,6 +85,11 @@ namespace instrument
 					const int index = (t - LfoRateBase) % LFOS_PER_MODULE;
 					lfoTargetNames.push_back(std::string("LFO ") + (index == 0 ? "" : std::to_string(index + 1) + " ")
 						+ (t < LfoDepthBase ? "Rate" : "Depth"));
+					continue;
+				}
+				if (mouth::isOrgan(t))
+				{
+					lfoTargetNames.emplace_back(mouth::of(t).name);
 					continue;
 				}
 				if (t == LfoHarmonic)
@@ -409,6 +418,10 @@ namespace instrument
 				p.push_back(ParamDef::Bool(modulePrefix(i) + power::ID, "Module On", true));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + breath::PARAMETER, "Breathing", {std::begin(breath::NAMES), std::end(breath::NAMES)}));
+			MouthGesture rest;
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
+					p.push_back(ParamDef::Float(modulePrefix(i) + mouth::of(t).id, mouth::of(t).name, 0.0f, 1.0f, toFloat(*rest.organ(t)), ""));
 			return p;
 		}();
 

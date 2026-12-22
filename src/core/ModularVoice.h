@@ -16,6 +16,7 @@
 #include "core/SnareBed.h"
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
+#include "core/player/Articulators.h"
 #include "models/ExcitationContext.hpp"
 #include "models/Model.hpp"
 #include "models/MeendGesture.hpp"
@@ -175,6 +176,11 @@ namespace instrument
 		SympatheticCoupling sympathy;
 		SnareBed snareBeds[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];
+		Articulators mouths[NUM_MODULES];
+		// The note a module plays, bends and tuning included (Hz).
+		double playedNote(int module, const BodyModuleParams &params) const;
+		// Gives the module the mouth it plays with, moved by `seconds`, at once for a new player. True once it has moved.
+		bool holdMouth(int module, BodyModuleParams &params, double seconds);
 		LfoRouting::Oscillators lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		int keyShift[NUM_MODULES] = {}; // semitones from the key of a module to its note

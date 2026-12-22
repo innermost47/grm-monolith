@@ -12,16 +12,29 @@ namespace instrument
 	{
 	public:
 		static AirwayModes solve(const AirwayShape &shape, int modes = AIRWAY_MODES);
+		// The same for a shape that has just moved: `modes` come in as they were and are followed, some thirty times faster.
+		// One that jumped too far to be followed is searched for afresh.
+		static void follow(const AirwayShape &shape, AirwayModes &modes);
+		// The resonance of that order alone (Hz), looked for near `guess`.
+		static double resonance(const AirwayShape &shape, int order, double guess);
 
 	private:
 		explicit AirwayAcoustics(const AirwayShape &shape);
 		// How many resonances lie under this squared pulsation (Sturm), leaving the pivots of the elimination in `pivot`.
 		int below(double square);
-		void shapeAt(double square, double (&pressure)[AIRWAY_SECTIONS]);
+		// The pressure along the airway when it rings there, for a unit of energy, and the squared pulsation it tells
+		// (Rayleigh's quotient): three times as many exact digits.
+		double shapeAt(double square, double (&pressure)[AIRWAY_SECTIONS]);
+		double search(int order, double (&pressure)[AIRWAY_SECTIONS]); // by halving, then by the quotient
+		bool settle(double &square, double (&pressure)[AIRWAY_SECTIONS]); // by the quotient alone, on the nearest one
+		void record(AirwayModes &modes, int order, double square, const double (&pressure)[AIRWAY_SECTIONS]) const;
 		double decay(double pulsation, const double (&pressure)[AIRWAY_SECTIONS]) const;
 
-		double step, area[AIRWAY_SECTIONS], wall[AIRWAY_SECTIONS]; // m, m^2, m^2
+		double step, velum, area[AIRWAY_SECTIONS], wall[AIRWAY_SECTIONS]; // m, sections, m^2, m^2
 		double compliance[AIRWAY_SECTIONS], stiffness[AIRWAY_SECTIONS], inertance[AIRWAY_SECTIONS];
+		double mobility[AIRWAY_SECTIONS], link[AIRWAY_SECTIONS]; // one over the inertance, and its square
+		double friction[AIRWAY_SECTIONS], heating[AIRWAY_SECTIONS]; // losses of the walls, over the root of the pulsation
 		double pivot[AIRWAY_SECTIONS] = {};
+		double missed = 0.0; // how far, at most, the last pulsation tried was from a resonance (squared pulsation)
 	};
 }

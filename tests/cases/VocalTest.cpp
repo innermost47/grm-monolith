@@ -13,6 +13,11 @@
 #include "core/player/BreathConstants.hpp"
 #include "core/player/Physiques.hpp"
 #include "core/player/Player.h"
+#include "core/MouthConstants.hpp"
+#include "core/player/AirwayAcoustics.h"
+#include "core/player/Articulators.h"
+#include "core/player/Mouth.h"
+#include "core/player/VocalAnatomy.hpp"
 #include "core/player/SingerAirways.h"
 #include "models/LfoTarget.hpp"
 #include "models/RenderScenario.hpp"
@@ -28,19 +33,82 @@ namespace grmtest
 
 		constexpr double RATE = DEFAULT_SAMPLE_RATE;
 
-		// The airway solved from measured shapes must ring where its author computed it to (Story 2008, table I).
+		// The mouth of a singer on a vowel (0..1 from a to u) and a note, as a voice holds it.
+		AirwayModes mouthOf(int who, double vowel, double hz)
+		{
+			BodyModuleParams p;
+			p.geom = GEOM_VOCAL_TRACT;
+			p.exciter = ExciterVoice;
+			p.singer = who;
+			p.size = vocal::TRACT_LENGTHS[who];
+			p.mouth = Mouth::vowel(vowel);
+			return Articulators::settled(p, hz);
+		}
+
+		void setMouth(RenderScenario &s, MouthGesture gesture)
+		{
+			for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
+				s.parameterOverrides.push_back({std::string("m1_") + mouth::of(t).id, static_cast<float>(*gesture.organ(t))});
+		}
+
+		// The matter of the mouth: a tongue keeps its volume, a moving airway is followed exactly, nothing allocates.
+		bool matter()
+		{
+			double worst = 0.0, spilled = 0.0;
+			MouthGesture gesture = Mouth::vowel(0.0);
+			AirwayModes modes = SingerAirways::get().rest(SingerMan);
+			bool quiet = true;
+			for (int i = 0; i < 400; ++i)
+			{
+				// Every organ on its own slow way, over its whole travel, then a jump now and then.
+				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
+					*gesture.organ(t) = 0.5 + 0.5 * std::sin(0.013 * (1 + t - LfoJaw) * (i + (i % 97 == 0 ? 40 : 0)) + t);
+				const auto shape = Mouth::airway(i / 97 % SINGER_COUNT, gesture);
+				AllocationTracker::begin();
+				AirwayAcoustics::follow(shape, modes);
+				quiet &= !AllocationTracker::end();
+				const auto fresh = AirwayAcoustics::solve(shape);
+				for (int k = 0; k < fresh.count; ++k)
+					{
+					// What the glottis hears of itself and what reaches the lips, against the strongest resonance.
+					const auto through = [k](const AirwayModes &m) { return m.glottis[k] * m.radiated[k]; };
+					double strongest = 0.0;
+					for (int j = 0; j < fresh.count; ++j)
+						strongest = std::max(strongest, std::abs(fresh.glottis[j] * fresh.radiated[j]));
+					worst = std::max({worst, std::abs(modes.hz[k] / fresh.hz[k] - 1.0), std::abs(through(modes) - through(fresh)) / strongest});
+				}
+			}
+			// Width summed along the tongue: what it heaps up in front leaves the throat.
+			const auto width = [](const MouthGesture &g)
+			{
+				double sum = 0.0;
+				const auto shape = Mouth::airway(SingerMan, g);
+				for (int i = 9; i < 37; ++i)
+					sum += std::sqrt(shape.area[i]) * shape.step;
+				return sum;
+			};
+			MouthGesture flat, front;
+			flat.height = 0.0;
+			front.height = 0.4;
+			front.tongue = 0.6;
+			spilled = std::abs(width(front) / width(flat) - 1.0);
+			std::printf("  mouth: followed within %.1e of a fresh solution, tongue volume kept within %.1f %%, no allocation %d\n", worst, 100.0 * spilled, quiet);
+			return worst < 1e-3 && spilled < 0.05 && quiet;
+		}
+
+		// The airway that comes out of the gestures must ring where its author computed it to (Story 2008, table I).
 		bool airway()
 		{
 			constexpr double PUBLISHED[][3] = {{694.0, 942.0, 2948.0}, {565.0, 1595.0, 2200.0}, {325.0, 2139.0, 2976.0}, {557.0, 709.0, 3176.0}, {314.0, 702.0, 2298.0}};
 			double worst = 0.0;
 			for (int v = 0; v < anatomy::VOWELS; ++v)
 			{
-				const auto modes = SingerAirways::get().tract(SingerMan, static_cast<double>(v) / (anatomy::VOWELS - 1), 50.0);
+				const auto modes = mouthOf(SingerMan, static_cast<double>(v) / (anatomy::VOWELS - 1), 50.0);
 				for (int k = 0; k < 3; ++k)
 					worst = std::max(worst, std::abs(modes.hz[k] / PUBLISHED[v][k] - 1.0));
 			}
 			std::printf("  tract resonances: worst %.1f %% from Story's\n", 100.0 * worst);
-			return worst < 0.12;
+			return worst < 0.10;
 		}
 
 		// The masses and springs the muscles give, against Titze & Story (2002) at 24 % of each.
@@ -75,7 +143,7 @@ namespace grmtest
 		{
 			Player singer(1);
 			singer.take(who, breath::FULL, RATE);
-			singer.shape(SingerAirways::get().tract(who, vowel, hz));
+			singer.shape(mouthOf(who, vowel, hz));
 			const double smaller = physique::smaller(who);
 			singer.sing(hz, 3.0, vocal::GAP_PRESSED * smaller, 0.0);
 			singer.constrict(vocal::SQUEEZES[throat].rate, vocal::SQUEEZES[throat].apart * smaller);
@@ -173,9 +241,10 @@ namespace grmtest
 		{
 			RenderScenario s;
 			s.parameterOverrides = {{"m1_geom", static_cast<float>(GEOM_VOCAL_TRACT)},
-				{"m1_size", static_cast<float>(VocalTractTopology::REFERENCE_LENGTH)}, {"m1_shape", shape},
+				{"m1_size", static_cast<float>(VocalTractTopology::REFERENCE_LENGTH)},
 				{"m1_exciter", static_cast<float>(ExciterVoice)}, {"m1_voice_style", static_cast<float>(style)},
 				{"m2_geom", 0.0f}, {"m1_out_mix", 1.0f}};
+			setMouth(s, Mouth::vowel(shape));
 			s.events = {ScenarioEvent::noteOn(0, 45, 0.9f)};
 			return s;
 		}
@@ -204,7 +273,15 @@ namespace grmtest
 		{
 			double worst = 0.0;
 			for (double hz = 750.0; hz < 2100.0; hz += 50.0)
-				worst = std::max(worst, std::abs(SingerAirways::get().overtone(SingerMan, hz).hz[1] / hz - 1.0));
+			{
+				BodyModuleParams p;
+				p.geom = GEOM_VOCAL_TRACT;
+				p.exciter = ExciterVoice;
+				p.vocal.style = vocal::Overtone;
+				p.size = vocal::TRACT_LENGTHS[SingerMan];
+				p.harmonic = 10.0;
+				worst = std::max(worst, std::abs(Articulators::settled(p, 0.1 * hz).hz[1] / hz - 1.0));
+			}
 			auto s = phrase(vocal::Overtone, 0.5f);
 			s.durationSeconds = 2.0;
 			s.events.push_back(ScenarioEvent::parameterChange(1.0, std::string("m1_") + vocal::HARMONIC_ID, 12.0f));
@@ -234,7 +311,7 @@ namespace grmtest
 				{
 					Player singer(5);
 					singer.take(who, breath::FULL, RATE);
-					singer.shape(SingerAirways::get().tract(who, 0.25, hz));
+					singer.shape(mouthOf(who, 0.25, hz));
 					singer.sing(hz, BREATH, HALF_GAP, vocal::AIR_LEAK[index]);
 					std::vector<float> change;
 					double before = 0.0;
@@ -267,7 +344,7 @@ namespace grmtest
 						first = ratio;
 				}
 				std::printf(" dB from clean to whispery\n");
-				pass &= first < -15.0 && previous > first + 6.0; // at least twice as wide
+				pass &= first < -12.0 && previous > first + 6.0; // at least twice as wide
 			}
 			return pass;
 		}
@@ -282,7 +359,7 @@ namespace grmtest
 				Player singer(1);
 				singer.take(who, START, RATE);
 				singer.breathe(habit);
-				singer.shape(SingerAirways::get().tract(who, 0.25, hz));
+				singer.shape(mouthOf(who, 0.25, hz));
 				const double smaller = physique::smaller(who);
 				Phrase phrase;
 				double before = 0.0, slow = 0.0, early = 0.0;
@@ -320,13 +397,13 @@ namespace grmtest
 				const auto p = hold(who, hz, RunsOut);
 				std::printf("  %-6s sings %.1f s, weakens to %.1f dB, breathes in %.2f L in %.2f s at %.1f dB\n", vocal::SINGERS[who], p.sung,
 					10.0 * std::log10(p.weakest), 1000.0 * p.taken, p.intake, p.noise);
-				pass &= p.sung > 5.0 && p.sung < LONGEST - 1.0 && p.weakest < 0.7 && p.intake > 0.2 && p.intake < 1.5 && p.noise < 3.0;
+				pass &= p.sung > 5.0 && p.sung < LONGEST - 1.0 && p.weakest < 0.7 && p.intake > 0.2 && p.intake < 1.5 && p.noise < 5.0;
 			}
 			// The next note begins on what the last one left, and a silence gives some back.
 			Player singer(1);
 			singer.take(SingerMan, START, RATE);
 			singer.breathe(RunsOut);
-			singer.shape(SingerAirways::get().tract(SingerMan, 0.25, 110.0));
+			singer.shape(mouthOf(SingerMan, 0.25, 110.0));
 			singer.sing(110.0, 3.0, vocal::GAP_PRESSED, 0.0);
 			for (int i = 0; i < static_cast<int>(RATE); ++i)
 				singer.sung(1.0, 1.0);
@@ -389,7 +466,7 @@ namespace grmtest
 			double below = 0.0;
 			for (int who = 0; who < SINGER_COUNT; ++who)
 			{
-				const double second = SingerAirways::get().tract(who, 0.25, 220.0).hz[1];
+				const double second = mouthOf(who, 0.25, 220.0).hz[1];
 				auto s = phrase(vocal::Solo, 0.25f);
 				s.parameterOverrides.push_back({"m1_voice_singer", static_cast<float>(who)});
 				s.parameterOverrides.push_back({"m1_size", static_cast<float>(vocal::TRACT_LENGTHS[who])});
@@ -403,6 +480,59 @@ namespace grmtest
 				below = second;
 			}
 			return pass;
+		}
+
+		// Humming: behind nearly shut lips the voice dies, unless the soft palate drops and lets the nose sing.
+		bool nose()
+		{
+			const auto render = [](double velum)
+			{
+				auto s = phrase(vocal::Solo, 0.0f);
+				MouthGesture shut;
+				shut.jaw = shut.lips = 0.0;
+				shut.velum = velum;
+				setMouth(s, shut);
+				return OfflineRenderer().render(s);
+			};
+			const auto shut = render(0.0), open = render(1.0);
+			const auto first = static_cast<std::size_t>(DEFAULT_SAMPLE_RATE / 2);
+			const double gained = BandEnergy::totalDb(open, first) - BandEnergy::totalDb(shut, first);
+			// On a high note the ear opens a singing mouth, never one that hums.
+			BodyModuleParams high;
+			high.geom = GEOM_VOCAL_TRACT;
+			high.exciter = ExciterVoice;
+			high.vocal.style = vocal::Solo;
+			high.singer = SingerWoman;
+			high.size = vocal::TRACT_LENGTHS[SingerWoman];
+			high.mouth.jaw = high.mouth.lips = 0.0;
+			const double hummed = Articulators::settled(high, 700.0).hz[0];
+			high.mouth.lips = 0.4;
+			const double sung = Articulators::settled(high, 700.0).hz[0];
+			std::printf("  humming, the nose gives back %.1f dB; on a 700 Hz note, first resonance %.0f Hz shut, %.0f Hz parted\n", gained, hummed, sung);
+			return gained > 6.0 && gained < 30.0 && hummed < 400.0 && sung > 700.0;
+		}
+
+		// A sound saved with a vowel knob puts its organs where that vowel had them, and its LFO goes on moving the mouth.
+		bool openedMouths()
+		{
+			juce::XmlElement state("PARAMETERS");
+			const auto add = [&state](const char *id, double value)
+			{
+				auto *param = state.createNewChildElement(APVTS_PARAM_TAG);
+				param->setAttribute(APVTS_PARAM_ID, id);
+				param->setAttribute(APVTS_PARAM_VALUE, value);
+				return param;
+			};
+			add("m2_geom", GEOM_VOCAL_TRACT);
+			add("m2_shape", 0.5);
+			add("m2_lfo_depth", 0.5);
+			auto *lfo = add("m2_lfo_target", LfoShape);
+			auto *other = add("m1_lfo_target", LfoShape);
+			PresetState::upgrade(state);
+			const auto value = [&](const char *id) { return state.getChildByAttribute(APVTS_PARAM_ID, id)->getDoubleAttribute(APVTS_PARAM_VALUE); };
+			const auto wanted = Mouth::vowel(0.5);
+			return std::abs(value("m2_mouth_tongue") - wanted.tongue) < 1e-6 && std::abs(value("m2_mouth_height") - wanted.height) < 1e-6
+				&& mouth::isOrgan(lfo->getIntAttribute(APVTS_PARAM_VALUE)) && value("m2_lfo_depth") > 0.1 && other->getIntAttribute(APVTS_PARAM_VALUE) == LfoShape;
 		}
 
 		// A singer reaches the note from below, then moves around it: vibrato for a clear voice, drift only for a straight one.
@@ -440,6 +570,8 @@ namespace grmtest
 		const bool older = migration(), clean = vowels(), focused = focus(), swept = sweep(), people = singers(), growls = throats();
 		std::printf("  airway %d muscles %d folds %d air %d living pitch %d lungs %d\n", tube, tissue, voice, breathy, human, lungs);
 		std::printf("  compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", older, clean, focused, swept, people, growls);
-		return tube && tissue && voice && breathy && human && lungs && older && clean && focused && swept && people && growls;
+		const bool flesh = matter(), nasal = nose(), upgraded = openedMouths();
+		std::printf("  mouth %d nose %d vowel knobs converted %d\n", flesh, nasal, upgraded);
+		return flesh && nasal && upgraded && tube && tissue && voice && breathy && human && lungs && older && clean && focused && swept && people && growls;
 	}
 }

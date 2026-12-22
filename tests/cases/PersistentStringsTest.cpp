@@ -20,13 +20,15 @@ namespace grmtest
 
 		bool continuity(const Model &model, bool pedal)
 		{
-			KeyboardVoices keys;
+			const auto board = std::make_unique<KeyboardVoices>(); // too big for the stack
+			auto &keys = *board;
 			const int note = piano::CHECK_KEY;
 			const int slot = keys.attack(model, note, 1.0, DEFAULT_SAMPLE_RATE);
 			if (slot < 0)
 				return false;
 			auto &voice = keys[slot];
-			ModularVoice reference;
+			const auto other = std::make_unique<ModularVoice>();
+			auto &reference = *other;
 			reference.start(model, note, 1.0, DEFAULT_SAMPLE_RATE);
 			for (int i = 0; i < piano::WINDOW_BLOCKS * RENDER_BLOCK_SIZE; ++i)
 			{
@@ -59,7 +61,8 @@ namespace grmtest
 
 		bool changeLayout(const Model &mixed, const Model &strings)
 		{
-			KeyboardVoices keys;
+			const auto board = std::make_unique<KeyboardVoices>(); // too big for the stack
+			auto &keys = *board;
 			const int note = piano::CHECK_KEY;
 			const int first = keys.attack(mixed, note, 1.0, DEFAULT_SAMPLE_RATE);
 			if (first < 0)

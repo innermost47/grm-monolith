@@ -3,6 +3,7 @@
 #include "core/ModuleControls.h"
 #include "core/StringBridgeConstants.hpp"
 #include "core/Flutes.h"
+#include "core/MouthConstants.hpp"
 #include "models/DrumId.hpp"
 #include "models/JingleId.hpp"
 #include <algorithm>
@@ -41,14 +42,16 @@ namespace instrument
 		constexpr Naming SHAPE[GEOM_COUNT] = {{"Shape", "shape"},	  {"Shape", "shape"},		  {"Undercut", "undercut"},
 											  {"Dense / Kettle", "kettle"}, {"Flat / Bell", "bell"}, {"Aspect", "aspect"},
 											  {"Shape", "shape"},	  {"Shape", "shape"},		  {"Taper", "taper"},
-											  {"Vowel a-e-i-o-u", "vowel"}};
+											  {"Shape", "shape"}};
 
 		// The icon of each knob that is an LFO target, when its meaning does not change.
 		const std::map<std::string, std::string> &meanings()
 		{
 			static const std::map<std::string, std::string> m = {{"pos", "position"}, {"lip_vowel", "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {"lip_amount", "force"},
 				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"},
-				{vocal::HARMONIC_ID, "harmonic"}};
+				{vocal::HARMONIC_ID, "harmonic"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
+				{mouth::ORGANS[2].id, mouth::ORGANS[2].meaning}, {mouth::ORGANS[3].id, mouth::ORGANS[3].meaning},
+				{mouth::ORGANS[4].id, mouth::ORGANS[4].meaning}, {mouth::ORGANS[5].id, mouth::ORGANS[5].meaning}};
 			return m;
 		}
 
@@ -101,6 +104,13 @@ namespace instrument
 			v.heard = vocal && e == ExciterVoice && context.voiceStyle == vocal::Overtone;
 			return v;
 		}
+		if (suffix.rfind(mouth::PREFIX, 0) == 0)
+		{
+			// The ear of an overtone singer holds the mouth; only a voice sends air through the nose.
+			const bool sung = e == ExciterVoice && context.voiceStyle != vocal::Legacy;
+			v.heard = vocal && (suffix == mouth::of(LfoVelum).id ? sung : e != ExciterVoice || context.voiceStyle != vocal::Overtone);
+			return v;
+		}
 		if (suffix == "force")
 			return named(FORCE[e], true);
 		if (suffix == "hardness")
@@ -112,7 +122,7 @@ namespace instrument
 		if (suffix == "shape" && Flutes::of(geom, e, context.flute) != nullptr)
 			return {"Breath Noise", "breath", true};
 		if (suffix == "shape")
-			return named(SHAPE[std::clamp(geom, 0, GEOM_COUNT - 1)], geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE &&
+			return named(SHAPE[std::clamp(geom, 0, GEOM_COUNT - 1)], !vocal && geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE &&
 				!(geom == GEOM_MEMBRANE && context.drum > DrumZones)); // a drum brings its own modes
 		if (suffix == "thickness")
 		{

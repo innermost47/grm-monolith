@@ -13,9 +13,14 @@
   <PARAM id="m1_force" value="6.0"/>
   <PARAM id="m1_geom" value="9.0"/>
   <PARAM id="m1_hardness" value="0.65"/>
+  <PARAM id="m1_mouth_height" value="0.346"/>
+  <PARAM id="m1_mouth_jaw" value="0.367"/>
+  <PARAM id="m1_mouth_larynx" value="0.584"/>
+  <PARAM id="m1_mouth_lips" value="0.799"/>
+  <PARAM id="m1_mouth_tongue" value="0.212"/>
+  <PARAM id="m1_mouth_velum" value="0.0"/>
   <PARAM id="m1_out_mix" value="1.0"/>
   <PARAM id="m1_pan" value="-0.3"/>
-  <PARAM id="m1_shape" value="0.0"/>
   <PARAM id="m1_size" value="0.125"/>
   <PARAM id="m1_voice_air" value="2.0"/>
   <PARAM id="m1_voice_singer" value="2.0"/>
@@ -26,9 +31,14 @@
   <PARAM id="m2_force" value="6.0"/>
   <PARAM id="m2_geom" value="9.0"/>
   <PARAM id="m2_hardness" value="0.65"/>
+  <PARAM id="m2_mouth_height" value="0.417"/>
+  <PARAM id="m2_mouth_jaw" value="0.23"/>
+  <PARAM id="m2_mouth_larynx" value="0.516"/>
+  <PARAM id="m2_mouth_lips" value="0.453"/>
+  <PARAM id="m2_mouth_tongue" value="0.228"/>
+  <PARAM id="m2_mouth_velum" value="0.0"/>
   <PARAM id="m2_out_mix" value="1.0"/>
   <PARAM id="m2_pan" value="0.3"/>
-  <PARAM id="m2_shape" value="0.75"/>
   <PARAM id="m2_size" value="0.125"/>
   <PARAM id="m2_voice_air" value="2.0"/>
   <PARAM id="m2_voice_singer" value="2.0"/>
