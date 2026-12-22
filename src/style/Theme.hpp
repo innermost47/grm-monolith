@@ -6,6 +6,8 @@
 #include <optional>
 #include <BinaryData.h>
 #include "IconLibrary.h"
+#include "Textures.h"
+#include "MenuPlace.h"
 #include "../widgets/IconButton.h"
 #include "../models/ui.hpp"
 
@@ -24,10 +26,10 @@ namespace grm
 
 		CustomLookAndFeel() : fontFamily(FontFamily::load())
 		{
-			setColour(juce::TextButton::buttonColourId, soften(backgroundLight));
-			setColour(juce::TextButton::buttonOnColourId, soften(buttonSuccess));
+			setColour(juce::TextButton::buttonColourId, backgroundLight);
+			setColour(juce::TextButton::buttonOnColourId, textPrimary);
 			setColour(juce::TextButton::textColourOffId, textPrimary);
-			setColour(juce::TextButton::textColourOnId, textPrimary);
+			setColour(juce::TextButton::textColourOnId, backgroundDeep);
 			setColour(juce::ComboBox::outlineColourId, juce::Colours::transparentBlack);
 			setColour(juce::ComboBox::textColourId, textPrimary);
 			setColour(juce::ToggleButton::tickColourId, soften(buttonSuccess));
@@ -123,40 +125,25 @@ namespace grm
 								  const juce::Colour &backgroundColour, bool shouldDrawButtonAsHighlighted,
 								  bool shouldDrawButtonAsDown)
 		{
-			auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
-			auto baseColour = soften(backgroundColour).withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.5f);
-
+			const auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
+			auto fill = backgroundColour.withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.5f);
 			if (shouldDrawButtonAsDown)
-				baseColour = baseColour.darker(0.15f);
+				fill = fill.darker(0.15f);
 			else if (shouldDrawButtonAsHighlighted)
-				baseColour = baseColour.brighter(0.12f);
-
-			if (!shouldDrawButtonAsDown)
-			{
-				g.setColour(juce::Colours::black.withAlpha(0.3f));
-				g.fillRoundedRectangle(bounds.translated(0, 1.5f), borders.corner);
-			}
-
-			g.setColour(baseColour);
-			g.fillRoundedRectangle(bounds, borders.corner);
-
-			g.setColour(baseColour.brighter(0.2f).withAlpha(0.4f));
-			g.drawRoundedRectangle(bounds, borders.corner, borders.sm);
+				fill = fill.brighter(0.14f);
+			g.setColour(fill);
+			g.fillRoundedRectangle(bounds, cornerOf(bounds));
 		}
 
+		// A light fill is written on in dark.
 		void drawButtonText(juce::Graphics &g, juce::TextButton &button,
 							bool /*shouldDrawButtonAsHighlighted*/, bool /*shouldDrawButtonAsDown*/)
 		{
 			auto textColour = button.findColour(button.getToggleState() ? juce::TextButton::textColourOnId
 																		: juce::TextButton::textColourOffId);
-
-			if (!button.isEnabled())
-				textColour = textColour.withAlpha(0.5f);
-
-			g.setColour(textColour);
-			g.setFont(juce::Font(juce::FontOptions(fontFamily.notoBold).withHeight(typography.regular)));
-
-			g.drawFittedText(button.getButtonText(), button.getLocalBounds(), juce::Justification::centred, 2, 0.8f);
+			g.setColour(textColour.withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.5f));
+			g.setFont(juce::Font(juce::FontOptions(fontFamily.notoBold).withHeight(typography.info)));
+			g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(spacing.xs, 0), juce::Justification::centred, 1, 0.75f);
 		}
 
 		void drawToggleButton(juce::Graphics &g, juce::ToggleButton &button,
@@ -231,7 +218,7 @@ namespace grm
 				alpha = opacity.alpha03;
 
 			const auto glyphArea = button.getLocalBounds().toFloat().reduced(static_cast<float>(dimensions.iconButtonPadding));
-			IconLibrary::getInstance().draw(g, button.getShownIcon(), glyphArea, juce::Colour(palette.warmWhite).withAlpha(alpha));
+			IconLibrary::getInstance().draw(g, button.getShownIcon(), glyphArea, button.findColour(isOn ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId).withAlpha(alpha));
 		}
 
 		juce::AlertWindow *createAlertWindow(const juce::String &title, const juce::String &message,
@@ -287,34 +274,18 @@ namespace grm
 		void drawComboBox(juce::Graphics &g, int width, int height, bool isButtonDown, int buttonX,
 						  int buttonY, int buttonW, int buttonH, juce::ComboBox &box)
 		{
-			auto bounds = juce::Rectangle<float>(0.5f, 0.5f, (float)width - 1.0f, (float)height - 1.0f);
-			const float corner = borders.corner;
-
-			if (!isButtonDown)
-			{
-				g.setColour(juce::Colours::black.withAlpha(0.25f));
-				g.fillRoundedRectangle(bounds.translated(0, 1.0f), corner);
-			}
-
-			g.setColour(juce::Colour(palette.charcoal));
+			const auto bounds = juce::Rectangle<float>(0.5f, 0.5f, (float)width - 1.0f, (float)height - 1.0f);
+			const float corner = cornerOf(bounds);
+			auto fill = juce::Colour(palette.charcoalLight).withMultipliedAlpha(box.isEnabled() ? 1.0f : 0.5f);
+			if (isButtonDown || box.isMouseOver(true))
+				fill = fill.brighter(0.1f);
+			g.setColour(fill);
 			g.fillRoundedRectangle(bounds, corner);
-
-			auto borderColour = juce::Colour(palette.steelGrey).withAlpha(opacity.alpha04);
-			float borderThickness = borders.sm;
-
 			if (box.hasKeyboardFocus(false))
 			{
-				borderColour = juce::Colour(palette.steelGrey).withAlpha(opacity.alpha08);
-				borderThickness = borders.xl;
+				g.setColour(juce::Colour(palette.gold).withAlpha(opacity.alpha06));
+				g.drawRoundedRectangle(bounds, corner, borders.base);
 			}
-			else if (box.isMouseOver())
-			{
-				borderColour = juce::Colour(palette.steelGrey).withAlpha(opacity.alpha06);
-				borderThickness = borders.base;
-			}
-
-			g.setColour(borderColour);
-			g.drawRoundedRectangle(bounds, corner, borderThickness);
 
 			auto arrowZone = juce::Rectangle<float>((float)buttonX, (float)buttonY, (float)buttonW, (float)buttonH);
 
@@ -337,14 +308,14 @@ namespace grm
 			label.setFont(getComboBoxFont(box));
 			label.setJustificationType(juce::Justification::left);
 			label.setColour(juce::Label::textColourId, juce::Colour(palette.warmWhite));
-			label.setBorderSize({1, 5, 1, 5});
+			label.setBorderSize({1, 10, 1, 5});
 		}
 
 		juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox &box, juce::Label &label)
 		{
 			return juce::PopupMenu::Options()
 				.withTargetComponent(&box)
-				.withParentComponent(box.findParentComponentOfClass<juce::AudioProcessorEditor>())
+				.withParentComponent(ui::popupParent(box))
 				.withItemThatMustBeVisible(box.getSelectedId())
 				.withInitiallySelectedItem(box.getSelectedId())
 				.withMinimumWidth(box.getWidth())
@@ -626,19 +597,18 @@ namespace grm
 			const bool hasOctaveStops = (bool)slider.getProperties().getWithDefault(getOctaveTunePropertyId(), false);
 			const bool hasLfoSyncStops = (bool)slider.getProperties().getWithDefault(getLfoSyncRatePropertyId(), false);
 			auto bounds = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height)
-							  .reduced(hasOctaveStops ? 8.5f : 6.0f);
+							  .reduced(hasOctaveStops ? 8.5f : 5.0f);
 			auto radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) / 2.0f;
-			auto toAngle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
-			auto lineW = radius * 0.18f;
+			const float lineW = radius * 0.18f;
 			auto arcRadius = radius - lineW * 0.5f;
 
 			juce::Path backgroundArc;
 			backgroundArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), arcRadius, arcRadius, 0.0f, rotaryStartAngle,
 										rotaryEndAngle, true);
 
-			g.setColour(juce::Colour(palette.charcoalLight));
+			g.setColour(juce::Colour(palette.darkGrey).withAlpha(slider.isEnabled() ? 0.75f : 0.4f));
 			g.strokePath(backgroundArc,
-						 juce::PathStrokeType(lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+						 juce::PathStrokeType(juce::jmax(1.2f, radius * 0.09f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
 			if (hasOctaveStops)
 			{
@@ -694,60 +664,40 @@ namespace grm
 				}
 			}
 
-			juce::Path valueArc;
-			valueArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), arcRadius, arcRadius, 0.0f, rotaryStartAngle,
-								   toAngle, true);
-
+			const auto centre = bounds.getCentre();
+			const auto onArc = [&](float proportion, float distance)
+			{
+				const float angle = rotaryStartAngle + proportion * (rotaryEndAngle - rotaryStartAngle);
+				return centre + juce::Point<float>(std::sin(angle), -std::cos(angle)) * distance;
+			};
+			// The value grows like a stem, thicker as it goes, and ends in a bud.
+			constexpr int STEM_POINTS = 24;
+			const float thin = radius * 0.03f, thick = radius * 0.17f;
+			juce::Path stem;
+			for (int i = 0; i <= 2 * STEM_POINTS + 1; ++i)
+			{
+				const bool outside = i <= STEM_POINTS;
+				const float along = sliderPosProportional * static_cast<float>(outside ? i : 2 * STEM_POINTS + 1 - i) / STEM_POINTS;
+				const float half = thin + thick * along;
+				const auto p = onArc(along, arcRadius + (outside ? half : -half));
+				if (i == 0)
+					stem.startNewSubPath(p);
+				else
+					stem.lineTo(p);
+			}
+			stem.closeSubPath();
 			g.setColour(accentColour);
-			g.strokePath(valueArc, juce::PathStrokeType(lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+			g.fillPath(stem);
+			const float bud = radius * (0.12f + 0.15f * sliderPosProportional);
+			g.fillEllipse(juce::Rectangle<float>(2.0f * bud, 2.0f * bud).withCentre(onArc(sliderPosProportional, arcRadius)));
 
 			if (const auto amount = modulation(slider))
 			{
-				const float modAmount = juce::jlimit(-1.0f, 1.0f, *amount);
-				const float modPos = juce::jlimit(0.0f, 1.0f, sliderPosProportional + modAmount);
-				const float modAngle = rotaryStartAngle + modPos * (rotaryEndAngle - rotaryStartAngle);
-
-				const float modRingRadius = arcRadius + lineW * 1.45f;
-				const float modRingW = lineW * 0.45f;
-
-				juce::Path modTrack;
-				modTrack.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), modRingRadius, modRingRadius, 0.0f,
-									   rotaryStartAngle, rotaryEndAngle, true);
-
-				g.setColour(accentColour.withAlpha(0.18f));
-				g.strokePath(modTrack,
-							 juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-				if (std::abs(modAngle - toAngle) > 0.001f)
-				{
-					juce::Path modArc;
-					modArc.addCentredArc(bounds.getCentreX(), bounds.getCentreY(), modRingRadius, modRingRadius, 0.0f,
-										 juce::jmin(toAngle, modAngle), juce::jmax(toAngle, modAngle), true);
-
-					g.setColour(accentColour.withAlpha(0.75f));
-					g.strokePath(modArc,
-								 juce::PathStrokeType(modRingW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-				}
-
-				juce::Path modDot;
-				const float dotSize = modRingW * 1.6f;
-				modDot.addEllipse(-dotSize * 0.5f, -modRingRadius - dotSize * 0.5f, dotSize, dotSize);
-				modDot.applyTransform(
-					juce::AffineTransform::rotation(modAngle).translated(bounds.getCentreX(), bounds.getCentreY()));
-
-				g.setColour(accentColour);
-				g.fillPath(modDot);
+				const float moved = juce::jlimit(0.0f, 1.0f, sliderPosProportional + *amount);
+				const float dot = juce::jmax(2.0f, radius * 0.13f);
+				g.setColour(juce::Colour(palette.warmWhite));
+				g.fillEllipse(juce::Rectangle<float>(2.0f * dot, 2.0f * dot).withCentre(onArc(moved, arcRadius)));
 			}
-
-			juce::Path pointer;
-			auto pointerLength = radius * 0.55f;
-			auto pointerThickness = lineW * 1.3f;
-			pointer.addRectangle(-pointerThickness * 0.5f, -radius * 0.9f, pointerThickness, pointerLength);
-			pointer.applyTransform(
-				juce::AffineTransform::rotation(toAngle).translated(bounds.getCentreX(), bounds.getCentreY()));
-
-			g.setColour(accentColour);
-			g.fillPath(pointer);
 		}
 
 		void drawScrollbar(juce::Graphics &g, juce::ScrollBar &scrollbar, int x, int y, int width,
@@ -777,16 +727,16 @@ namespace grm
 
 		void drawPopupMenuBackground(juce::Graphics &g, int width, int height)
 		{
-			g.setColour(juce::Colour(palette.charcoalDark));
-			g.fillRect(0, 0, width, height);
-			g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.5f));
+			g.fillAll(juce::Colour(palette.charcoalDark));
+			Textures::lay(g, Textures::getInstance().cloth());
+			g.setColour(juce::Colour(palette.darkGrey));
 			g.drawRect(0, 0, width, height, 1);
 		}
 
 		void drawPopupMenuItem(juce::Graphics &g, const juce::Rectangle<int> &area, bool isSeparator,
 							   bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
 							   const juce::String &text, const juce::String & /*shortcutKeyText*/,
-							   const juce::Drawable * /*icon*/, const juce::Colour *textColourToUse)
+							   const juce::Drawable *icon, const juce::Colour *textColourToUse)
 		{
 			if (isSeparator)
 			{
@@ -799,8 +749,8 @@ namespace grm
 
 			if (isHighlighted && isActive)
 			{
-				g.setColour(juce::Colour(palette.steelGrey).withAlpha(0.15f));
-				g.fillRect(area);
+				g.setColour(juce::Colour(palette.gold).withAlpha(0.22f));
+				g.fillRoundedRectangle(area.toFloat().reduced(3.0f, 1.0f), static_cast<float>(borders.corner));
 			}
 
 			auto textColour = (textColourToUse != nullptr) ? *textColourToUse : juce::Colour(palette.warmWhite);
@@ -813,8 +763,14 @@ namespace grm
 			if (isTicked)
 			{
 				auto tickArea = itemBounds.removeFromLeft(15).toFloat();
-				g.setColour(juce::Colour(palette.steelGrey));
+				g.setColour(juce::Colour(palette.gold));
 				g.fillEllipse(tickArea.withSizeKeepingCentre(6.0f, 6.0f));
+			}
+			if (icon != nullptr)
+			{
+				const auto iconArea = itemBounds.removeFromLeft(area.getHeight()).toFloat().reduced(4.0f);
+				icon->drawWithin(g, iconArea, juce::RectanglePlacement::centred, isActive ? 1.0f : 0.4f);
+				itemBounds.removeFromLeft(4);
 			}
 
 			if (hasSubMenu)
@@ -983,6 +939,9 @@ namespace grm
 		}
 
 	private:
+		// Small controls are pills, larger ones only soft.
+		static float cornerOf(juce::Rectangle<float> bounds) { return juce::jmin(ui::CONTROL_CORNER, 0.5f * juce::jmin(bounds.getWidth(), bounds.getHeight())); }
+
 		const Palette palette{};
 		const Borders borders{};
 		const Dimensions dimensions{};

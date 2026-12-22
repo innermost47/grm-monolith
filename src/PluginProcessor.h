@@ -22,6 +22,7 @@
 #include "models/Model.hpp"
 #include "models/PatternModel.hpp"
 #include "models/SequencerData.h"
+#include "models/ViewState.hpp"
 
 // The timer keeps the parameters and preset bar on the selected pattern's sound (PatternSoundSync): it runs editor or not.
 class GrmMonolithAudioProcessor : public juce::AudioProcessor, private juce::Timer
@@ -38,6 +39,7 @@ public:
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 	instrument::PresetManager& getPresetManager() { return presets; }
 	instrument::EditHistory& edits() { return history; }
+	instrument::ViewState& viewState() { return view; }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -85,6 +87,7 @@ private:
 	instrument::TripleBuffer<instrument::Model> modelExchange;
 	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;
+	instrument::ViewState view;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
 	instrument::PresetManager presets;

@@ -4,8 +4,7 @@
 #include <JuceHeader.h>
 #include "../models/ui.hpp"
 
-// An on/off parameter drawn as the bat-handle toggle of an analog synth: a chrome lever thrown left (off) or
-// right (on) in a dark bezel, with a lamp lit in the accent colour when on.
+// An on/off parameter: a button that slides in its slot, the slot lit in the accent colour when on.
 class AnalogSwitch : public juce::Button
 {
 public:
@@ -15,9 +14,6 @@ protected:
 	void paintButton(juce::Graphics &g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
 
 private:
-	void drawLamp(juce::Graphics &g, juce::Rectangle<float> area, bool lit) const;
-	void drawLever(juce::Graphics &g, juce::Rectangle<float> bezel, bool on, bool highlighted) const;
-
 	juce::Colour accent;
 	ui::Palette palette;
 

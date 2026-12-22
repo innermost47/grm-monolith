@@ -10,6 +10,7 @@ namespace instrument
 		constexpr const char *ROOT_TAG = "GRM_MONOLITH_STATE";
 		constexpr const char *SEQUENCER_TAG = "SEQUENCER";
 		constexpr const char *MIDI_LEARN_TAG = "MIDI_LEARN";
+		constexpr const char *VIEW_TAG = "VIEW";
 		constexpr int FORMAT_VERSION = 2;
 
 		std::unique_ptr<juce::XmlElement> copyOf(const juce::XmlElement *element)
@@ -39,7 +40,7 @@ namespace instrument
 	}
 
 	std::unique_ptr<juce::XmlElement> SessionState::compose(const juce::XmlElement &parameters, const juce::XmlElement &sequencer,
-														 const juce::XmlElement &midiLearn, const juce::String &preset, bool dirty)
+														 const juce::XmlElement &midiLearn, const juce::XmlElement &view, const juce::String &preset, bool dirty)
 	{
 		auto root = std::make_unique<juce::XmlElement>(ROOT_TAG);
 		root->setAttribute("version", FORMAT_VERSION);
@@ -48,6 +49,7 @@ namespace instrument
 		root->addChildElement(strippedParameters(parameters).release());
 		root->addChildElement(new juce::XmlElement(sequencer));
 		root->addChildElement(new juce::XmlElement(midiLearn));
+		root->addChildElement(new juce::XmlElement(view));
 		return root;
 	}
 
@@ -63,6 +65,7 @@ namespace instrument
 				parts.parameters = strippedParameters(*params);
 			parts.sequencer = copyOf(root.getChildByName(SEQUENCER_TAG));
 			parts.midiLearn = copyOf(root.getChildByName(MIDI_LEARN_TAG));
+			parts.view = copyOf(root.getChildByName(VIEW_TAG));
 		}
 		else if (root.hasTagName(parametersTag))
 		{

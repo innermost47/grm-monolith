@@ -122,6 +122,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PipeMembrane.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ViewMemory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadTrace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
@@ -247,6 +248,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
     src/core/EditHistory.cpp
+    src/core/GesturePreview.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/services/ReleaseVersion.cpp
@@ -273,9 +275,16 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/TarabEditor.cpp
     src/widgets/SitarEditor.cpp
     src/widgets/PresetBar.cpp
+    src/widgets/ParamControl.cpp
+    src/widgets/ParamKnob.cpp
+    src/widgets/ParamMenu.cpp
+    src/widgets/ParamSwitch.cpp
+    src/widgets/MenuPill.cpp
+    src/widgets/Segments.cpp
     src/widgets/VuMeter.cpp
     src/style/Assets.cpp
     src/style/IconLibrary.cpp
+    src/style/Textures.cpp
 )
 
 target_include_directories(GrmMonolith PRIVATE

@@ -5,6 +5,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
+#include "core/ViewMemory.h"
 #include "core/TouchConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include "core/PresetState.h"
@@ -491,7 +492,7 @@ void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
 	const juce::ScopedLock guard(sessionLock);
 	const auto parameters = apvts.copyState().createXml();
-	const auto xml = instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(),
+	const auto xml = instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
 													  pendingPreset.value_or(presets.currentName()), presets.isDirty());
 	copyXmlToBinary(*xml, destData);
 }
@@ -517,6 +518,8 @@ void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeIn
 		midiLearn.fromXml(*parts.midiLearn);
 	else
 		midiLearn.clearAll();
+	if (parts.view)
+		instrument::ViewMemory::fromXml(*parts.view, view);
 	history.invalidate();
 }
 

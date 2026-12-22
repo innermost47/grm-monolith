@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <JuceHeader.h>
+#include <functional>
+#include <memory>
+#include "../core/GesturePreview.h"
+#include "../models/ViewState.hpp"
+#include "FrameClock.h"
+#include "Modal.h"
+
+class GrmMonolithAudioProcessor;
+
+// What every part of the window shares. The editor owns it and outlives them all.
+struct UiContext
+{
+	GrmMonolithAudioProcessor &processor;
+	juce::AudioProcessorValueTreeState &state;
+	instrument::ViewState &view;
+	instrument::GesturePreview &gestures;
+	FrameClock &frames;
+	// The MIDI Learn menu of a parameter, over `target`.
+	std::function<void(const juce::String &parameterId, juce::Component *target)> learn;
+	std::function<void(std::unique_ptr<Modal>)> present;
+	// Shows `view`, on `module` when it is given.
+	std::function<void(instrument::MainView view, int module)> show;
+	bool blink = true; // of what waits: a MIDI controller to learn, a pattern to start
+};

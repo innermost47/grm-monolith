@@ -8,7 +8,7 @@
 namespace instrument
 {
 	// Layout of the plugin state saved in a host session:
-	//   <GRM_MONOLITH_STATE version="2" preset="..."> <PARAMS .../> <SEQUENCER .../> <MIDI_LEARN .../> </GRM_MONOLITH_STATE>
+	//   <GRM_MONOLITH_STATE version="2" preset="..."> <PARAMS .../> <SEQUENCER .../> <MIDI_LEARN .../> <VIEW .../> </GRM_MONOLITH_STATE>
 	// Each part is stored once, side by side, so a reload never picks up a stale copy.
 	// Version 1 sessions (parameters at the root, other parts appended as children, possibly several times)
 	// are still read: the last copy of each part is the most recent one.
@@ -18,7 +18,7 @@ namespace instrument
 		using Parts = SessionParts;
 
 		static std::unique_ptr<juce::XmlElement> compose(const juce::XmlElement &parameters, const juce::XmlElement &sequencer,
-													  const juce::XmlElement &midiLearn, const juce::String &preset, bool dirty);
+													  const juce::XmlElement &midiLearn, const juce::XmlElement &view, const juce::String &preset, bool dirty);
 
 		// `parametersTag` is the root tag of the parameter tree. Missing parts are left null.
 		static Parts decompose(const juce::XmlElement &root, const juce::String &parametersTag);

@@ -57,35 +57,35 @@ namespace ui {
 
 	struct Palette
 	{
-		std::uint32_t obsidian = 0xff0D0D0E;
-		std::uint32_t charcoalDark = 0xff141416;
-		std::uint32_t charcoal = 0xff1C1C1E;
-		std::uint32_t charcoalLight = 0xff28282B;
-		std::uint32_t warmWhite = 0xffE8E6E1;
-		std::uint32_t mediumGrey = 0xff9A9A9E;
-		std::uint32_t darkGrey = 0xff55555A;
-		std::uint32_t steelGrey = 0xff9A9A9A;
-		std::uint32_t coolGrey = 0xff7A8590;
-		std::uint32_t terracotta = 0xffD96850;
-		std::uint32_t terracottaLight = 0xffE07060;
-		std::uint32_t terracottaPale = 0xffEB8777;
-		std::uint32_t terracottaDark = 0xffA04840;
-		std::uint32_t sageGreen = 0xff6BB38A;
-		std::uint32_t amber = 0xffE8A860;
-		std::uint32_t amberWarm = 0xffE8A35E;
+		std::uint32_t obsidian = 0xff15110D;
+		std::uint32_t charcoalDark = 0xff1A1510;
+		std::uint32_t charcoal = 0xff241D17;
+		std::uint32_t charcoalLight = 0xff352C24;
+		std::uint32_t warmWhite = 0xffEDE8E0;
+		std::uint32_t mediumGrey = 0xffB0A79B;
+		std::uint32_t darkGrey = 0xff5A4F45;
+		std::uint32_t steelGrey = 0xffA89E92;
+		std::uint32_t coolGrey = 0xff8E8980;
+		std::uint32_t terracotta = 0xffC96F4F;
+		std::uint32_t terracottaLight = 0xffD98767;
+		std::uint32_t terracottaPale = 0xffE39A7C;
+		std::uint32_t terracottaDark = 0xff8F4C35;
+		std::uint32_t sageGreen = 0xff8DB283;
+		std::uint32_t amber = 0xffE0A860;
+		std::uint32_t amberWarm = 0xffDFA35E;
 		std::uint32_t gold = 0xffD9A54E;
-		std::uint32_t goldLight = 0xffF2D58C; // the playing pattern's fill, bordered in gold
-		std::uint32_t mauve = 0xff8B6AB5;
-		std::uint32_t teal = 0xff4DA3B3;
-		std::uint32_t cyan = 0xff4DC4D4;
-		std::uint32_t emerald = 0xff4FA88C;
-		std::uint32_t slateBlue = 0xff6B8299;
-		std::uint32_t indigo = 0xff5568A0;
-		std::uint32_t rose = 0xffCB7AA8;
-		std::uint32_t lime = 0xff8BBF5A;
-		std::uint32_t mutedSteel = 0xff5A6770;
-		std::uint32_t mossGreen = 0xff7B8A5E;
-		std::uint32_t deepSlate = 0xff2D3640;
+		std::uint32_t goldLight = 0xffF0D08A; // the playing pattern's fill, bordered in gold
+		std::uint32_t mauve = 0xff9C86B8;
+		std::uint32_t teal = 0xff79A9AA;
+		std::uint32_t cyan = 0xff8FBFC0;
+		std::uint32_t emerald = 0xff8DB283;
+		std::uint32_t slateBlue = 0xff7F8F98;
+		std::uint32_t indigo = 0xff7C7AA6;
+		std::uint32_t rose = 0xffC98298;
+		std::uint32_t lime = 0xffA3B56A;
+		std::uint32_t mutedSteel = 0xff857C71;
+		std::uint32_t mossGreen = 0xff8A8A5E;
+		std::uint32_t deepSlate = 0xff3A332B;
 	};
 
 	struct Opacity
@@ -105,10 +105,10 @@ namespace ui {
 		float sm = 0.6f;
 		float base = 1.0f;
 		float xl = 1.2f;
-		int corner = 1;
+		int corner = 8;
 		float halfCorner = 0.5f;
-		float listPanelCorner = 1.0f;
-		float modalCorner = 6.0f;
+		float listPanelCorner = 8.0f;
+		float modalCorner = 18.0f;
 	};
 
 	struct Spacing
@@ -338,15 +338,19 @@ namespace ui {
 }
 namespace ui
 {
-	inline constexpr float PANEL_CORNER = 4.0f;
-	inline constexpr float PANEL_BORDER_ALPHA = 0.7f;
+	inline constexpr float PANEL_CORNER = 18.0f;
+	inline constexpr float CONTROL_CORNER = 11.0f;
 
-	// The frame every panel of the window shares, so they read as one instrument: charcoal, a thin grey border.
-	inline void drawPanelFrame(juce::Graphics &g, juce::Rectangle<float> bounds)
+	// The panel every zone of the window shares: a dark cloth with soft corners (see Textures).
+	void drawPanelFrame(juce::Graphics &g, juce::Rectangle<float> bounds);
+
+	// The colour of a module, and the lighter one its words are written in.
+	inline juce::Colour moduleColour(int module)
 	{
-		g.setColour(juce::Colour(defaultPalette.charcoal));
-		g.fillRoundedRectangle(bounds, PANEL_CORNER);
-		g.setColour(juce::Colour(defaultPalette.darkGrey).withAlpha(PANEL_BORDER_ALPHA));
-		g.drawRoundedRectangle(bounds.reduced(0.5f), PANEL_CORNER, 1.0f);
+		const std::uint32_t colours[] = {defaultPalette.terracotta, defaultPalette.teal, defaultPalette.emerald, defaultPalette.mauve};
+		return juce::Colour(colours[juce::jlimit(0, 3, module)]);
 	}
+	inline juce::Colour moduleInk(int module) { return moduleColour(module).interpolatedWith(juce::Colour(defaultPalette.warmWhite), 0.35f); }
+	// The dark ground its body is drawn on.
+	inline juce::Colour moduleWell(int module) { return juce::Colour(defaultPalette.obsidian).interpolatedWith(moduleColour(module), 0.13f); }
 }

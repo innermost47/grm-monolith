@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "ParamControl.h"
+#include "../PluginProcessor.h"
+#include "../core/ParameterRegistry.h"
+
+namespace
+{
+	int indexOf(const juce::String &id)
+	{
+		const auto &all = instrument::ParameterRegistry::definitions();
+		for (std::size_t i = 0; i < all.size(); ++i)
+			if (id == juce::String(all[i].id))
+				return static_cast<int>(i);
+		jassertfalse;
+		return 0;
+	}
+}
+
+ParamControl::ParamControl(UiContext &context, const juce::String &parameterId, juce::Colour colour)
+	: ui(context), accent(colour), parameter(*context.state.getParameter(parameterId)), id(parameterId), index(indexOf(parameterId))
+{
+	caption = instrument::ParameterRegistry::definitions()[static_cast<std::size_t>(index)].name;
+	ui.frames.add(this);
+}
+
+ParamControl::~ParamControl() { ui.frames.remove(this); }
+
+void ParamControl::adopt(juce::Component &touched)
+{
+	touchedPart = &touched;
+	touched.addMouseListener(this, true);
+	touched.setTitle(caption);
+}
+
+void ParamControl::setCaption(const juce::String &text)
+{
+	if (text == caption)
+		return;
+	caption = text;
+	if (touchedPart != nullptr)
+		touchedPart->setTitle(text);
+	repaint();
+}
+
+void ParamControl::setView(const instrument::ControlView &view)
+{
+	setCaption(view.label);
+	setEnabled(view.heard);
+}
+
+ParamControl::Midi ParamControl::midiState() const
+{
+	const auto &learn = ui.processor.getMidiLearnManager();
+	if (learn.isLearning(index))
+		return ui.blink ? Midi::Waiting : Midi::WaitingDark;
+	return learn.getMappedCC(index) >= 0 ? Midi::Mapped : Midi::None;
+}
+
+void ParamControl::frame(double)
+{
+	if (!isShowing())
+		return;
+	const auto now = midiState();
+	const int cc = ui.processor.getMidiLearnManager().getMappedCC(index);
+	if (now == midi && cc == controller)
+		return;
+	midi = now;
+	controller = cc;
+	repaint(captionBounds());
+}
+
+void ParamControl::paint(juce::Graphics &g)
+{
+	const auto area = captionBounds();
+	if (area.isEmpty())
+		return;
+	juce::String text = caption;
+	auto colour = juce::Colour(ui::defaultPalette.warmWhite);
+	if (midi == Midi::Waiting || midi == Midi::WaitingDark)
+	{
+		text = midi == Midi::Waiting ? "Move it" : "";
+		colour = juce::Colour(ui::defaultPalette.amber);
+	}
+	else if (midi == Midi::Mapped)
+	{
+		text = "CC " + juce::String(controller) + "  " + caption;
+		colour = juce::Colour(ui::defaultPalette.goldLight);
+	}
+	g.setColour(colour.withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
+	g.setFont(juce::FontOptions(ui::Typography{}.regular));
+	g.drawFittedText(text, area, captionSide(), 1, 0.7f);
+}
+
+void ParamControl::mouseDown(const juce::MouseEvent &e)
+{
+	if (e.mods.isPopupMenu() && ui.learn)
+		ui.learn(id, touchedPart != nullptr ? touchedPart : this);
+}

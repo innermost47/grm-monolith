@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "UiContext.h"
+#include "../models/ControlView.hpp"
+
+// One parameter in the window, its name with it: greyed where it is not heard, showing the MIDI controller it follows or
+// waits for, opening the MIDI Learn menu with a right click.
+class ParamControl : public juce::Component, protected FrameClock::Listener
+{
+public:
+	ParamControl(UiContext &context, const juce::String &parameterId, juce::Colour accent);
+	~ParamControl() override;
+
+	const juce::String &getParameterId() const { return id; }
+	void setCaption(const juce::String &text);
+	const juce::String &getCaption() const { return caption; }
+	// What the knob means for its body and exciter (ModuleControls).
+	void setView(const instrument::ControlView &view);
+
+	void paint(juce::Graphics &g) override;
+	void mouseDown(const juce::MouseEvent &e) override;
+
+	static constexpr int CAPTION_HEIGHT = 18;
+
+protected:
+	void frame(double elapsedSeconds) override;
+	virtual juce::Rectangle<int> captionBounds() const = 0;
+	virtual juce::Justification captionSide() const { return juce::Justification::centred; }
+	// The part that is touched: it opens the menu and holds the tooltip.
+	void adopt(juce::Component &touched);
+
+	UiContext &ui;
+	const juce::Colour accent;
+	juce::RangedAudioParameter &parameter;
+
+private:
+	enum class Midi { None, Mapped, Waiting, WaitingDark };
+	Midi midiState() const;
+	juce::String id, caption;
+	const int index; // in the registry
+	Midi midi = Midi::None;
+	int controller = -1;
+	juce::Component *touchedPart = nullptr;
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ParamControl)
+};

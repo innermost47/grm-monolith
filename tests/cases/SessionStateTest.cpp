@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <memory>
 #include "core/SessionState.h"
+#include "core/ViewMemory.h"
 #include "models/SequencerData.h"
 
 namespace grmtest
@@ -67,7 +68,7 @@ namespace grmtest
 		std::unique_ptr<instrument::SequencerData> saveAndReload(const juce::XmlElement &params, const instrument::SequencerData &data, juce::XmlElement &savedOut)
 		{
 			const juce::XmlElement midi("MIDI_LEARN");
-			auto saved = instrument::SessionState::compose(params, *data.toXml(), midi, "Init", false);
+			auto saved = instrument::SessionState::compose(params, *data.toXml(), midi, *instrument::ViewMemory::toXml({}), "Init", false);
 			savedOut = *saved;
 
 			auto restored = std::make_unique<instrument::SequencerData>();
@@ -85,14 +86,24 @@ namespace grmtest
 		// An untouched sequencer has no pattern sound to carry the preset name.
 		const juce::String name("Keys & Bells");
 		const juce::XmlElement empty("SEQUENCER"), midi("MIDI_LEARN");
+		instrument::ViewState shown;
+		shown.view.store(static_cast<int>(instrument::MainView::Stage));
+		shown.module.store(2);
+		shown.mixer.store(true);
+		shown.gesture[3].store(6);
 		for (bool dirty : {false, true})
 		{
 			const auto knobs = parameterTree(-9.0f);
-			const auto xml = instrument::SessionState::compose(*knobs, empty, midi, name, dirty);
+			const auto xml = instrument::SessionState::compose(*knobs, empty, midi, *instrument::ViewMemory::toXml(shown), name, dirty);
 			const auto session = instrument::SessionState::decompose(*juce::parseXML(xml->toString()), PARAMS_TAG);
 			ok &= expect(session.preset && *session.preset == name && session.presetDirty == dirty &&
 						 session.parameters && session.parameters->isEquivalentTo(knobs.get(), false),
 						 "preset name and edit flag survive a standalone snapshot without altering the sound");
+			instrument::ViewState found;
+			if (session.view)
+				instrument::ViewMemory::fromXml(*session.view, found);
+			ok &= expect(found.shown() == instrument::MainView::Stage && found.module.load() == 2 && found.mixer.load() && found.gesture[3].load() == 6 && found.sequencer.load(),
+						 "the window finds its view, its module, its docks and its gestures again");
 		}
 
 		instrument::SequencerData original;

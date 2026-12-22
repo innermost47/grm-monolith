@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "MenuPill.h"
+#include "ParamControl.h"
+
+// A choice parameter: the chosen one with its icon, and the list of the others behind it.
+class ParamMenu final : public ParamControl
+{
+public:
+	// `first`: the first choice the list offers (a body's list leaves "Off" to the switch of the module).
+	ParamMenu(UiContext &context, const juce::String &parameterId, juce::Colour accent, int first = 0);
+
+	void resized() override { pill.setBounds(getLocalBounds()); }
+	MenuPill &getPill() { return pill; }
+	int getChoice() const { return chosen; }
+	// Sets the parameter as a click on that line does.
+	void choose(int index);
+	// Called after the user picked a line, the one already chosen included.
+	std::function<void()> onPick;
+	// Greys a line that would not be heard; none without it.
+	std::function<bool(int)> isHeard;
+	// Names a line for the current body, in place of the parameter's own name.
+	std::function<juce::String(int)> nameOf;
+	std::function<std::string(int)> iconOf;
+	void refresh() { show(chosen); }
+
+private:
+	void paint(juce::Graphics &) override {}
+	juce::Rectangle<int> captionBounds() const override { return {}; }
+	void open();
+	void show(int index);
+	juce::String nameAt(int index) const;
+	std::string iconAt(int index) const;
+
+	MenuPill pill;
+	const juce::StringArray names;
+	std::vector<const char *> icons;
+	const int firstChoice;
+	int chosen = 0;
+	juce::ParameterAttachment link;
+};

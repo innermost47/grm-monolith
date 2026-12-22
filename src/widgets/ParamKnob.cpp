@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "ParamKnob.h"
+#include "../core/ParameterRegistry.h"
+#include "../style/Theme.hpp"
+#include "TuneSlider.h"
+
+namespace
+{
+	constexpr int MAX_DIAL = 62;
+}
+
+ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour colour) : ParamControl(context, parameterId, colour)
+{
+	if (parameterId.endsWith("_pitch"))
+		slider = std::make_unique<TuneSlider>();
+	else
+		slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
+	slider->setName(parameterId);
+	slider->setColour(juce::Slider::rotarySliderFillColourId, colour);
+	slider->textFromValueFunction = [unit = parameter.getLabel()](double v) { return ui::formatCompactSliderValue(v, unit); };
+	link = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(ui.state, parameterId, *slider);
+	slider->setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
+	slider->setPopupDisplayEnabled(true, false, nullptr);
+	slider->onValueChange = [this]
+	{
+		if (showsValue())
+			repaint();
+	};
+	addAndMakeVisible(*slider);
+	adopt(*slider);
+}
+
+juce::Rectangle<int> ParamKnob::captionBounds() const
+{
+	const int dial = juce::jmin(getHeight() - CAPTION_HEIGHT * (showsValue() ? 2 : 1), MAX_DIAL);
+	const int total = dial + CAPTION_HEIGHT * (showsValue() ? 2 : 1);
+	return {0, (getHeight() - total) / 2 + dial, getWidth(), CAPTION_HEIGHT};
+}
+
+void ParamKnob::resized()
+{
+	const auto name = captionBounds();
+	const int dial = juce::jmin(getHeight() - CAPTION_HEIGHT * (showsValue() ? 2 : 1), MAX_DIAL);
+	slider->setBounds(juce::Rectangle<int>(0, name.getY() - dial, getWidth(), dial).withSizeKeepingCentre(juce::jmin(getWidth(), dial + 12), dial));
+}
+
+void ParamKnob::paint(juce::Graphics &g)
+{
+	ParamControl::paint(g);
+	if (!showsValue())
+		return;
+	g.setColour(juce::Colour(ui::defaultPalette.mediumGrey).withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
+	g.setFont(juce::FontOptions(ui::Typography{}.regular));
+	g.drawFittedText(slider->getTextFromValue(slider->getValue()), captionBounds().translated(0, CAPTION_HEIGHT - 1), juce::Justification::centred, 1, 0.7f);
+}
+
+void ParamKnob::frame(double elapsed)
+{
+	ParamControl::frame(elapsed);
+	if (isShowing())
+		grm::CustomLookAndFeel::setModulation(*slider, isEnabled() ? ui.gestures.amount(getParameterId()) : std::nullopt);
+}
