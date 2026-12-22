@@ -11,6 +11,9 @@ namespace instrument
 		double lowerMass = 0.0, upperMass = 0.0, bodyMass = 0.0;	// kg
 		double lowerSpring = 0.0, upperSpring = 0.0, bodySpring = 0.0, link = 0.0; // N/m
 		double lowerDamping = 0.1, upperDamping = 0.6; // of critical (Story & Titze, JASA 97, 1995)
+		double hardening = 1e6;						   // 1/m^2, cubic part of the springs (Story & Titze 1995)
+		double contact = 3.0, contactDamping = 1.0;	   // of a spring, and of critical, added where they touch
+		bool tethered = false; // at both ends, as lips are: their middle opens first, and the most
 
 		// Hz, of the cover moving over the body: near the pitch they will sing.
 		double frequency() const;

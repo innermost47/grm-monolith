@@ -76,18 +76,20 @@ namespace instrument
 		return folds;
 	}
 
-	FoldMechanics FoldMuscles::cushion(const FoldAnatomy &a, double hz, double link)
+	FoldMechanics FoldMuscles::cushion(const FoldAnatomy &a, double hz, double link, double lower)
 	{
 		FoldMechanics f;
 		f.length = a.length;
 		f.height = a.height;
-		f.lowerHeight = 0.5 * a.height;
+		f.lowerHeight = lower * a.height;
 		const double face = DENSITY * f.length * f.height;
-		f.lowerMass = f.upperMass = 0.5 * face * a.mucosa;
+		f.lowerMass = lower * face * a.mucosa;
+		f.upperMass = (1.0 - lower) * face * a.mucosa;
 		f.bodyMass = face * (a.ligament + a.muscle);
 		const auto spring = [hz](double mass) { return mass * 4.0 * PI * PI * hz * hz; };
-		f.lowerSpring = f.upperSpring = spring(f.lowerMass);
-		f.link = link * f.lowerSpring;
+		f.lowerSpring = spring(f.lowerMass);
+		f.upperSpring = spring(f.upperMass);
+		f.link = link * 0.5 * (f.lowerSpring + f.upperSpring);
 		f.bodySpring = BODY_OVER_COVER * spring(f.bodyMass);
 		return f;
 	}

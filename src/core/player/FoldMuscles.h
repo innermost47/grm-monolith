@@ -16,8 +16,9 @@ namespace instrument
 		static FoldMechanics reach(const FoldAnatomy &folds, double hz);
 		// The ventricular folds: no muscle of their own to speak of, a soft cushion as heavy as it is large. The squeeze
 		// of the larynx gives them the frequency.
-		// Any soft cushion that rings there, its two halves tied by `link` times the spring of each: lips too.
-		static FoldMechanics cushion(const FoldAnatomy &folds, double hz, double link);
+		// Any soft cushion that rings there, lips too: `lower` is the share of its first half, and `link` ties the two, over
+		// their mean spring.
+		static FoldMechanics cushion(const FoldAnatomy &folds, double hz, double link, double lower = 0.5);
 		static FoldMechanics ventricular(const FoldAnatomy &folds, double hz);
 	};
 }

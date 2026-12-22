@@ -5,6 +5,7 @@
 #include "core/player/Ear.h"
 #include "core/player/Turbulence.h"
 #include "core/player/VocalFolds.h"
+#include "models/LipHold.hpp"
 
 namespace instrument
 {
@@ -14,7 +15,7 @@ namespace instrument
 	class Embouchure
 	{
 	public:
-		explicit Embouchure(unsigned seed) : hiss(seed) {}
+		explicit Embouchure(unsigned seed);
 		void start(double sampleRate); // a new note, from lips at rest
 		// The air of the mouth, sealed at the lips: its second door (AirwayModes::velum) is there.
 		void shape(const AirwayModes &sealed) { mouth.tune(sealed, 1.0 / dt); }
@@ -33,10 +34,11 @@ namespace instrument
 		double opening() const { return lips.area(); } // m^2
 
 	private:
-		static bool reachesHigher(double hold, double note); // than the note lips held so would sing
+		void grip(); // takes the lips as the note and the gesture ask
 		double dt = 1.0 / 48000.0;
 		AirwayLoad mouth;
 		VocalFolds lips;
+		const LipHold *way;
 		Ear ear;
 		Turbulence hiss;
 		double held = 0.0, wanted = 0.0, size = 1.0;

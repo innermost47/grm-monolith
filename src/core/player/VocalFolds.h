@@ -7,7 +7,7 @@ namespace instrument
 {
 	// A pair of folds across the airway, moving under the pressures around it: a lower and an upper mass over a body
 	// (Story & Titze, "Voice simulation with a body-cover model of the vocal folds", JASA 97, 1995). They meet in front
-	// and stand apart behind, so they close from front to back.
+	// and stand apart behind, so they close from front to back. Lips are such a pair, tethered at both ends.
 	class VocalFolds
 	{
 	public:

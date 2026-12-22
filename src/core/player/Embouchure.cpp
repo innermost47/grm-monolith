@@ -18,19 +18,18 @@ namespace instrument
 		constexpr double FLOW_SECONDS = 0.03, PRESS_SECONDS = 0.08, PRESS_REACH = 8e-4, FURTHEST = 4e-3, PRESS_AFTER = 0.06, CLOSE_SECONDS = 0.02;
 		// The ear listens to the bore: a period is only one if its pressure comes back that far.
 		constexpr double DEAFNESS = 0.5, EAR = 0.1, WORST = 1.4, LISTEN_AFTER = 0.05;
-		// Lips are held firmer than the note alone would ask, and tightened as a power of how flat it is. They never go slack:
-		// slack lips leave the bore and buzz with the mouth.
-		constexpr double FIRM = 2.6, ANSWER = 6.0, SLACKEST = 0.77 * FIRM, TIGHTEST = 2.0 * FIRM;
-		constexpr double SLACKEST_HIGH = 0.489 * FIRM, TIGHTEST_HIGH = 1.95 * FIRM; // the same, reaching for a higher note
-		constexpr double RINGING = 8.0; // how much longer lips ring once tightened that far
+		constexpr double ANSWER = 5.0; // the lips tighten as this power of how flat the note is
+		constexpr double SAME_NOTE = 0.999; // held for less, the lips reach for a higher note than their own
 		// A P: the lips pressed together (m, for the largest ones; how fast; how much firmer), the cheeks swelling behind
 		// them (against the breath of the note; m^3/Pa, how much they stretch) while the belly pushes, and the lips flung open,
 		// then brought back to the note. The cheeks empty at once, the belly lets go slowly. All estimates: the loudest P asks
 		// for 20 kPa, trumpet players reach 25 (Fletcher & Tarnopolsky 1999).
-		constexpr double PINCH = 2e-3, PINCH_SECONDS = 0.008, PINCH_FIRMNESS = 4.0;
+		constexpr double PINCH = 2e-3, PINCH_SECONDS = 0.008, PINCH_FIRMNESS = 20.0;
 		constexpr double SWELL = 6.0, PUSH = 3.0, SWELL_SECONDS = 0.04, CHEEKS = 1e-8, LET_GO_SECONDS = 0.15;
 		constexpr double FLUNG = 1e-3, OPEN_SECONDS = 0.01, OVERSHOOT = 1.5, FALL_SECONDS = 0.05, CALM = 0.1;
 	}
+
+	Embouchure::Embouchure(unsigned seed) : hiss(seed), way(&anatomy::SLACK_LIPS) {}
 
 	double Embouchure::sizeAt(double drone)
 	{
@@ -45,7 +44,7 @@ namespace instrument
 		ear = Ear(DEAFNESS);
 		hiss.reset();
 		held = 0.0;
-		tension = FIRM;
+		tension = 1.0;
 		taken = flow = speed = age = swollen = pushed = 0.0;
 		before = 0.0; // lips together
 		pinched = bursting = false;
@@ -53,32 +52,43 @@ namespace instrument
 
 	void Embouchure::buzz(double hold, double large, double note, double through)
 	{
-		if (hold != held || large != size)
-		{
-			size = large;
-			const auto &whole = anatomy::LIP;
-			const FoldAnatomy lip{whole.length * size, whole.height * size, whole.mucosa * size, whole.ligament * size, whole.muscle * size};
-			auto cushion = FoldMuscles::cushion(lip, hold, anatomy::LIP_LINK);
-			// Flesh rubs as much tight as slack: tightened for a higher note, the same lips ring longer.
-			const double tight = reachesHigher(hold, note) ? RINGING : 1.0;
-			cushion.lowerDamping = anatomy::LIP_DAMPING / tight;
-			cushion.upperDamping = anatomy::LIP_EDGE_DAMPING / tight;
-			lips.hold(cushion);
-			if (held == 0.0)
-				apart = FIRST_APART * size;
-			held = hold;
-		}
 		wanted = note;
 		asked = through;
+		if (hold == held && large == size)
+			return;
+		const bool first = held == 0.0;
+		held = hold;
+		size = large;
+		grip();
+		if (first)
+		{
+			apart = FIRST_APART * size;
+			tension = way->firm;
+		}
 	}
 
-	bool Embouchure::reachesHigher(double hold, double note) { return hold < 0.999 * note; }
+	void Embouchure::grip()
+	{
+		way = pinched || held < SAME_NOTE * wanted ? &anatomy::TIGHT_LIPS : &anatomy::SLACK_LIPS;
+		const auto &whole = way->flesh;
+		auto cushion = FoldMuscles::cushion({whole.length * size, whole.height * size, whole.mucosa * size, whole.ligament * size, whole.muscle * size},
+			held, way->link, way->inner);
+		cushion.lowerDamping = way->damping;
+		cushion.upperDamping = way->edgeDamping;
+		cushion.hardening = way->hardening;
+		cushion.contact = way->contact;
+		cushion.contactDamping = way->contactDamping;
+		cushion.tethered = true;
+		lips.hold(cushion);
+	}
 
 	void Embouchure::shut(bool closed)
 	{
 		if (closed == pinched)
 			return;
 		pinched = closed;
+		if (held > 0.0)
+			grip();
 		if (closed)
 			before = apart;
 		else
@@ -87,7 +97,7 @@ namespace instrument
 			bursting = true;
 			age = 0.0;
 			ear.reset();
-			tension = FIRM;
+			tension = way->firm;
 		}
 	}
 
@@ -110,7 +120,7 @@ namespace instrument
 		const double inside = breath * (1.0 + swollen + pushed) + mouth.sidePressure() + mouth.crossImpedance() * throat;
 		// Bernoulli, and the mass of the air between the lips, with both airs answering this sample's flow at once.
 		// That air keeps its speed, not its flow, while they close on it.
-		const double inertia = anatomy::AIR_DENSITY * anatomy::LIP_CHANNEL * size / dt, mass = inertia / area;
+		const double inertia = anatomy::AIR_DENSITY * way->channel * size / dt, mass = inertia / area;
 		const double drop = inside - beyond + inertia * speed + hiss.next(speed * area, area, dt);
 		const double load = mouth.sideImpedance() + impedance + mass, jet = 0.5 * anatomy::AIR_DENSITY / (area * area);
 		flow = std::copysign((std::sqrt(load * load + 4.0 * jet * std::abs(drop)) - load) / (2.0 * jet), drop);
@@ -122,7 +132,7 @@ namespace instrument
 		const double behind = inside - mouth.sideImpedance() * flow, ahead = beyond + impedance * flow;
 		lips.adduct(apart, 0.0);
 		for (int i = 0; i < LIP_STEPS; ++i)
-			lips.move(behind, ahead, pinched ? tension * PINCH_FIRMNESS : tension, dt / LIP_STEPS);
+			lips.move(behind, ahead, pinched ? way->firm * PINCH_FIRMNESS : tension, dt / LIP_STEPS);
 
 		if (pinched)
 		{
@@ -144,10 +154,8 @@ namespace instrument
 				-FURTHEST * size, FURTHEST * size);
 		if (const double ratio = ear.hear(beyond, wanted, dt); ratio > 0.0 && age > LISTEN_AFTER)
 		{
-			const bool high = reachesHigher(held, wanted);
-			const double asking = std::clamp(FIRM * std::pow(std::clamp(ratio, 1.0 / WORST, WORST), ANSWER),
-				high ? SLACKEST_HIGH : SLACKEST, high ? TIGHTEST_HIGH : TIGHTEST);
-			tension *= std::pow(asking / tension, EAR);
+			const double asking = tension * std::pow(std::clamp(ratio, 1.0 / WORST, WORST), ANSWER);
+			tension *= std::pow(std::clamp(asking, way->slackest * way->firm, way->tightest * way->firm) / tension, EAR);
 		}
 		return flow;
 	}
