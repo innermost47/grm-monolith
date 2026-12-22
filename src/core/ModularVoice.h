@@ -4,6 +4,7 @@
 #include <bitset>
 #include "core/LidFilter.h"
 #include "core/DidjRadiation.h"
+#include "core/PipeMembrane.h"
 #include "core/CoreConstants.hpp"
 #include "core/LfoRouting.hpp"
 #include "core/GestureSource.h"
@@ -165,6 +166,7 @@ namespace instrument
 
 		ResonatorBank bodies[NUM_MODULES];
 		DidjRadiation radiation[NUM_MODULES];
+		PipeMembrane film[NUM_MODULES];
 		SympatheticCoupling sympathy;
 		SnareBed snareBeds[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];

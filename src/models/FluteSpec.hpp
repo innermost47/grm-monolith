@@ -20,5 +20,6 @@ namespace instrument
 		double breath = 0.1;		// turbulence over the jet's own drive
 		double chiff = 1.0;			// extra turbulence while the note starts
 		double attack = 0.04;		// s
+		double membraneAt = 0.0;	// m, from the mouth to a hole closed by a film (PipeMembrane); 0 for none
 	};
 }

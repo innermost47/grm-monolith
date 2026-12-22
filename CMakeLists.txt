@@ -114,6 +114,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureShapes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureTargets.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepCurves.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PipeMembrane.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp

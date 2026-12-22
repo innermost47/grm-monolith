@@ -17,6 +17,7 @@ namespace instrument
 		FluteNey,
 		FluteXiao,
 		FlutePan,
+		FluteDizi,
 		FluteCount
 	};
 }

@@ -38,6 +38,7 @@ namespace instrument
 		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives
 		// this body at its peak, so a held tone sits at a playing level, not at the strike's crest.
 		double targetVelocity() const;
+		double velocityOf(double playedForce, double playedVelocity) const; // the same for another stroke
 		// Damping resistance of the body's lowest mode as felt at the excitation point, R = 2 sigma M / phi^2
 		// (N.s/m): a self-sustained exciter needs the same loop gain wherever it plays the body.
 		double resistance() const;

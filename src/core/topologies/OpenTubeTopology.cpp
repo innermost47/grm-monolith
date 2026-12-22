@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/topologies/OpenTubeTopology.h"
+#include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
+#include "core/Flutes.h"
 #include "core/topologies/AirColumn.h"
 
 namespace instrument
@@ -21,12 +23,18 @@ namespace instrument
 	// All harmonics; acoustic velocity is maximal at the open ends, where the jet drives and the sound radiates.
 	double OpenTubeTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
+		const double length = SPEED_OF_SOUND / (2.0 * f0); // from one node of pressure to the other
+		const auto *flute = Flutes::of(p);
+		// Past an octave or two the holes open above the film: it stays in the middle of what still sounds.
+		const double film = flute != nullptr && flute->membraneAt > 0.0
+			? std::min((flute->membraneAt + AirColumn::endCorrection(p.thickness)) / length, 0.5) : 0.0;
 		for (int n = 1; n <= MODES_PER_MODULE; ++n)
 		{
 			const double f = n * f0;
-			modes.push({f, SQRT2 * std::cos(n * PI * p.pos), SQRT2 * std::cos(n * PI * p.pickup), AirColumn::wallDecay(f, p.thickness)});
+			modes.push({f, SQRT2 * std::cos(n * PI * p.pos), SQRT2 * std::cos(n * PI * p.pickup), AirColumn::wallDecay(f, p.thickness),
+				SQRT2 * n * PI / length * std::sin(n * PI * film)});
 		}
-		return AirColumn::mass(p.thickness, SPEED_OF_SOUND / (2.0 * f0));
+		return AirColumn::mass(p.thickness, length);
 	}
 
 	// An organ rank: the bore follows Toepfer's normal scale, the length gives what the law asks.

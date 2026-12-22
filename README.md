@@ -129,9 +129,10 @@ Choosing a drum sets the module's knobs to its dimensions, then every knob still
 
 ### Flutes
 
-On an open or closed tube, the **Flutes** button turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao or pan flute. The menu sets the bore, the length and the breath.
+On an open or closed tube, the **Flutes** button turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao, pan flute or dizi. The menu sets the bore, the length and the breath.
 
 - The keys work like finger holes: the bore stays and the pipe gets shorter. Each tube of the pan flute has its own bore.
+- The **dizi** has its film: a thin membrane over a hole near the mouth, which the air of the pipe shakes. It rings around 4 kHz ([Luan et al. 2024](https://arxiv.org/html/2409.04853v2)) and buzzes more as you blow harder: play louder or raise **Force**.
 - **Breath Noise** adds or removes the air around the note, from a clean tone to a windy one.
 - **Overblow** past its middle pushes the note towards the octave.
 
@@ -256,7 +257,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Ghungroo      | One short note for each step of the dancer.                                                                                                                   |
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
-| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder | Hold a key and turn Breath Noise. Overlapping keys play legato. |
+| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and turn Breath Noise. Overlapping keys play legato. |
 | Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 

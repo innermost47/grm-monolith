@@ -7,6 +7,7 @@
 #include "core/StepCurves.h"
 #include "core/JingleCluster.h"
 #include "core/Drums.h"
+#include "core/FluteConstants.hpp"
 #include "core/Flutes.h"
 #include "core/ShakeConstants.hpp"
 #include "core/TouchConstants.hpp"
@@ -86,6 +87,7 @@ namespace instrument
 			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
 			bodies[i].reset();
 			radiation[i].reset();
+			film[i].reset();
 			exciters[i].stop();
 			for (auto &oscillator : lfos[i])
 				oscillator.reset();
@@ -172,7 +174,7 @@ namespace instrument
 			openKey[i] = -1;
 			fingerPosition[i] = 0.0;
 			moduleVelocity[i] = 0.0;
-			moduleStrikeZone[i] = moduleHardnessAmount[i] = SEQ_ARTICULATION_INHERIT;
+			setTouch(i, {});
 			moduleHasNote[i] = false;
 			moduleKeyboardPosition[i] = 0.0;
 			bodies[i].setup(m.modules[i], moduleF0[i], sr, false, &m.noteMaps[i]);
@@ -526,6 +528,7 @@ namespace instrument
 		exciters[moduleIdx].stop();
 		bodies[moduleIdx].reset();
 		radiation[moduleIdx].reset();
+		film[moduleIdx].reset();
 		lid[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
 		pendingAttack[moduleIdx] = false;
@@ -785,6 +788,10 @@ namespace instrument
 				radiation[i].tune(context.lipFrequency * context.lipPull, sampleRate, params.lips);
 			else if (radiation[i].enabled())
 				radiation[i].reset();
+			if (context.flute != nullptr && context.flute->membraneAt > 0.0)
+				film[i].tune(params.thickness, context.frequency, context.velocityOf(flutes::FORCE, 1.0), sampleRate);
+			else if (film[i].enabled())
+				film[i].reset();
 			if (pendingAttack[i])
 			{
 				pendingAttack[i] = false;
@@ -936,6 +943,8 @@ namespace instrument
 				// Lip flow is the product of both valve openings (Fletcher 2006): the voice
 				// modulates every radiated harmonic, hence sidebands around each of them.
 				v[i] += radiation[i].tick(bodies[i].firstModeVelocity(dt)) * exciters[i].voiceGate();
+			if (film[i].enabled())
+				v[i] += film[i].tick(SPEED_OF_SOUND * bodies[i].airSqueeze()) * bodies[i].getOutputGain();
 			// the snare unit under the body, driven by the air the body has just pushed
 			if (snareBeds[i].isActive())
 				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);

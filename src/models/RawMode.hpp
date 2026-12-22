@@ -7,7 +7,8 @@ namespace instrument
 	// One vibration mode before discretisation: frequency, modal amplitudes at the excitation and pickup
 	// points, an extra decay rate (1/s) for losses the topology models itself (walls, formant bandwidth), and the
 	// mode's mean over the body's surface (Topology::surfaceArea): times that area, the volume it sweeps per metre
-	// of modal displacement (0 where the topology does not push air as a piston).
+	// of modal displacement (0 where the topology does not push air as a piston). In a pipe with a film over a hole
+	// (FluteSpec::membraneAt), at_v is instead how much the mode squeezes the air under it, per metre.
 	struct RawMode
 	{
 		double f = 0.0;

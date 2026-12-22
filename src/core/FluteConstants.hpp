@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <iterator>
+#include "core/CoreConstants.hpp"
 #include "models/FluteId.hpp"
 #include "models/FluteSpec.hpp"
 
@@ -9,7 +10,7 @@ namespace instrument::flutes
 {
 	constexpr const char *PARAMETER = "flute";
 	constexpr const char *NAMES[FluteCount] = {"Organ pipe", "Concert flute", "Alto recorder", "Native American flute", "Bansuri",
-											   "Quena", "Shakuhachi", "Ney", "Xiao", "Pan flute"};
+											   "Quena", "Shakuhachi", "Ney", "Xiao", "Pan flute", "Dizi"};
 
 	// The jet crosses its length at 0.4 of its speed (de la Cuadra; Terrien et al., arXiv:1402.3143, eq. 5).
 	constexpr double CONVECTION = 0.4;
@@ -23,6 +24,19 @@ namespace instrument::flutes
 	constexpr double EDGE_SOFT = 0.6, EDGE_LOUD = 1.5;
 	constexpr double BREATH_RANGE = 8.0;		 // the breath knob multiplies or divides the turbulence by up to this
 	constexpr double WIDEST_BORE = 0.1;			 // radius over the wavelength, above three octaves for all of them
+	// The film of the dizi: mass, resistance and resonance fitted on a real one (Luan et al., arXiv:2409.04853v2,
+	// section III.4), over a hole of 7.8 mm.
+	constexpr double MEMBRANE_MASS = 8.0e-7;		// kg
+	constexpr double MEMBRANE_RESISTANCE = 3.5e-3; // kg/s
+	constexpr double MEMBRANE_HZ = 4000.0;
+	constexpr double MEMBRANE_RADIUS = 0.0039;		// m
+	// How it stiffens, in N/m^3: 8 E h S / (3 (1 - 0.3) a^4), a clamped round film stretched by its own deflection.
+	// E h, 50 kN/m (10 GPa along the fibres, over 5 um), is an estimate, and the wrinkles are left out.
+	constexpr double MEMBRANE_STRETCH = 8.0 * 5.0e4 * PI / (3.0 * 0.7 * MEMBRANE_RADIUS * MEMBRANE_RADIUS);
+	// The air of a loud note: its pressure in a real flute (an estimate, 157 dB), and in the bank its speed over the
+	// one the jet asks for (measured on the dizi).
+	constexpr double LOUD_PRESSURE = 2000.0; // Pa
+	constexpr double LOUD_SWING = 6.0;
 	constexpr double NEUTRAL_BREATH = 0.5;
 	constexpr double FORCE = 12.0; // the breath knob a flute starts from
 
@@ -31,6 +45,8 @@ namespace instrument::flutes
 	// and 17 mm at the foot, neys of 600 mm in D, panpipe diameters of 1.32 L^0.43 mm (Fletcher, JASA 117, 2005) and
 	// the recorder's 4 mm window under a 1 mm windway (Verge et al.). Everything else about the jets, and the bores
 	// of the recorder, bansuri, ney and xiao, are estimates.
+	// The dizi is an F bangdi whose bore, 7.2 mm narrowing to 5.9, and holes were measured (Luan et al.,
+	// arXiv:2409.04853v2, table 1); its jet is an estimate.
 	constexpr FluteSpec SPECS[FluteCount] = {
 		{"Organ pipe"},
 		{"Concert flute", GEOM_OPEN_TUBE, 60, 0.0095, 0.0, 0.008, 0.0010, 0.30, 1.10, 0.30, 0.8, 0.045},
@@ -42,6 +58,7 @@ namespace instrument::flutes
 		{"Ney", GEOM_OPEN_TUBE, 62, 0.0080, 0.0, 0.011, 0.0015, 0.60, 1.20, 2.20, 1.2, 0.070},
 		{"Xiao", GEOM_OPEN_TUBE, 62, 0.0085, 0.0, 0.008, 0.0012, 0.30, 0.80, 0.60, 1.0, 0.070},
 		{"Pan flute", GEOM_CLOSED_TUBE, 67, 0.0065, -0.43, 0.010, 0.0010, 0.40, 1.10, 1.10, 2.5, 0.025},
+		{"Dizi", GEOM_OPEN_TUBE, 72, 0.0065, 0.0, 0.006, 0.0010, 0.35, 1.20, 0.50, 1.2, 0.035, 0.0744},
 	};
 	static_assert(std::size(SPECS) == FluteCount);
 }

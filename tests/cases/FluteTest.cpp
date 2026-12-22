@@ -12,6 +12,7 @@
 #include "core/NetworkSolver.h"
 #include "core/NoteScaling.h"
 #include "core/ParameterRegistry.h"
+#include "core/PipeMembrane.h"
 #include "core/Tuning.h"
 #include "support/PitchDetector.h"
 #include "support/TestConstants.hpp"
@@ -138,6 +139,51 @@ namespace grmtest
 		}
 		std::printf("  breath from least to most: %+.1f dB between the harmonics, %+.1f dB overall\n", between[1] - between[0], whole[1] - whole[0]);
 		ok &= check(between[1] - between[0] > 15.0 && std::abs(whole[1] - whole[0]) < 4.0, "the breath knob adds air around the note");
+
+		// The film alone, under a sine of `pascals`: the answer at that frequency, and the third harmonic over it.
+		const auto shake = [](double hz, double pascals, double &third)
+		{
+			PipeMembrane film;
+			// A jet as loud as the reference makes the bank's units those of a real flute.
+			film.tune(0.0065, 1000.0, 1.0, DEFAULT_SAMPLE_RATE);
+			const double unit = pascals * flutes::LOUD_SWING / flutes::LOUD_PRESSURE;
+			std::vector<double> x(static_cast<std::size_t>(0.2 * DEFAULT_SAMPLE_RATE));
+			for (std::size_t n = 0; n < x.size() + 4800; ++n)
+			{
+				const double y = film.tick(unit * std::sin(2.0 * PI * hz * n / DEFAULT_SAMPLE_RATE));
+				if (n >= 4800)
+					x[n - 4800] = y;
+			}
+			const double a = partial(x, hz);
+			third = 20.0 * std::log10(partial(x, 3.0 * hz) / a);
+			return a / unit;
+		};
+		double soft = 0.0, loud = 0.0, unused = 0.0;
+		const double low = shake(1000.0, 1.0, soft), peak = shake(flutes::MEMBRANE_HZ, 1.0, unused), high = shake(8000.0, 1.0, unused);
+		shake(1000.0, flutes::LOUD_PRESSURE, loud);
+		std::printf("  film: %.1f dB at 4 kHz over 1 kHz, %.1f dB over 8 kHz; third harmonic of 1 kHz %.0f dB at 1 Pa, %.0f dB loud\n",
+			20.0 * std::log10(peak / low), 20.0 * std::log10(peak / high), soft, loud);
+		ok &= check(peak > 10.0 * low && peak > 2.0 * high, "the film rings at its measured resonance");
+		ok &= check(loud > soft + 60.0 && loud > -30.0, "pushed hard, it buzzes");
+		ok &= check(std::isfinite(shake(200.0, 100.0 * flutes::LOUD_PRESSURE, unused)), "however hard, it stays bounded");
+
+		// On the dizi, against the same pipe without its film: the band of the film, over the fundamental.
+		const auto brightness = [&](int jet, double velocity)
+		{
+			solve(FluteDizi, *model, 0.0);
+			model->modules[0].flute = jet;
+			const double hz = Tuning::noteFrequency(74);
+			voice->start(*model, 74, velocity, DEFAULT_SAMPLE_RATE);
+			listen(*voice, *model, 0.4);
+			const auto x = listen(*voice, *model, 0.5);
+			double sum = 0.0;
+			for (int k = 1; k * hz < 9000.0; ++k)
+				sum += k * hz > 3000.0 ? std::pow(partial(x, k * hz), 2) : 0.0;
+			return 10.0 * std::log10(sum) - 20.0 * std::log10(partial(x, hz));
+		};
+		const double dizi = brightness(FluteDizi, 1.0), plain = brightness(FluteConcert, 1.0);
+		std::printf("  3 to 9 kHz over the fundamental: dizi %.0f dB, without its film %.0f dB\n", dizi, plain);
+		ok &= check(dizi > plain + 10.0, "the film gives the dizi its shine");
 		return ok;
 	}
 }

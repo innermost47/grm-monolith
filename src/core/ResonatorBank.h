@@ -56,6 +56,7 @@ namespace instrument
 		double transverseEnergy(double dt) const;
 		// Volume the body sweeps (m^3), what pushes the air behind it (0 for bodies that do not push air as a piston).
 		double volumeDisplacement() const;
+		double airSqueeze() const; // of the air under a pipe's film, as a share of its volume
 
 		// The excitation point for the coming sample, felt by self-sustained exciters.
 		DrivePoint drivePoint(double dt, double couplingForce = 0.0) const;
@@ -122,7 +123,7 @@ namespace instrument
 		int struckBell = -1;
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
 		double at_p_cur[BANK_MODE_CAPACITY];
-		double at_v[BANK_MODE_CAPACITY] = {}; // mean of each mode over the surface
+		double at_v[BANK_MODE_CAPACITY] = {}; // RawMode::at_v
 		bool contactPointsEnabled = false;
 		bool pressureDriven = false;
 		int contactCount = 0;

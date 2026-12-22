@@ -412,12 +412,14 @@ namespace instrument
 		return y;
 	}
 
-	double ResonatorBank::volumeDisplacement() const
+	double ResonatorBank::volumeDisplacement() const { return surfaceArea * airSqueeze(); }
+
+	double ResonatorBank::airSqueeze() const
 	{
 		double y = 0.0;
 		for (int k = 0; k < count; ++k)
 			y += at_v[k] * q[k];
-		return surfaceArea * y;
+		return y;
 	}
 
 	double ResonatorBank::lipResonance(bool overblow, double fallback) const

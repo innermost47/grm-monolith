@@ -13,7 +13,7 @@ from preset_file import ROOT, write
 
 OPEN_TUBE, CLOSED_TUBE, BLOW, LEGATO = 6, 7, 3, 2
 SPEED_OF_SOUND, END_CORRECTION = 343.0, 0.6133
-FLUTES = ["Organ pipe", "Concert flute", "Alto recorder", "Native American flute", "Bansuri", "Quena", "Shakuhachi", "Ney", "Xiao", "Pan flute"]  # FluteId
+FLUTES = ["Organ pipe", "Concert flute", "Alto recorder", "Native American flute", "Bansuri", "Quena", "Shakuhachi", "Ney", "Xiao", "Pan flute", "Dizi"]  # FluteId
 
 
 def flute(name, **changes):
@@ -31,7 +31,7 @@ def flute(name, **changes):
 ROOM = {"coup_room": 9.0, "coup_walls": 6, "coup_floor": 4, "coup_ceiling": 4, "coup_furnish": 0.3}
 
 if __name__ == "__main__":
-    names = ["Bansuri", "Shakuhachi", "Ney", "Quena", "Native American flute", "Xiao", "Pan flute", "Concert flute", "Alto recorder"]
+    names = ["Bansuri", "Shakuhachi", "Ney", "Quena", "Native American flute", "Xiao", "Pan flute", "Concert flute", "Alto recorder", "Dizi"]
     assert math.isclose(flute("Pan flute")["size"], 0.2148, rel_tol=0.02)
     for name in names:
         write(name.title(), [flute(name)], ROOM)

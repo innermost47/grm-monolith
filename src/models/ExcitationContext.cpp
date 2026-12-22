@@ -9,7 +9,12 @@ namespace instrument
 {
 	double ExcitationContext::targetVelocity() const
 	{
-		return SUSTAINED_LEVEL_RATIO * force * velocity * STRIKE_IMPULSE_SECONDS / modalMass;
+		return velocityOf(force, velocity);
+	}
+
+	double ExcitationContext::velocityOf(double playedForce, double playedVelocity) const
+	{
+		return SUSTAINED_LEVEL_RATIO * playedForce * playedVelocity * STRIKE_IMPULSE_SECONDS / modalMass;
 	}
 
 	double ExcitationContext::effort() const
