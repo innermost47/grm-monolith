@@ -69,6 +69,7 @@ namespace instrument
 		{
 			didj::Spectrum cosine, sine;
 		};
+		static double levelDb(std::size_t profile, int order);
 		static const didj::Profiles &profiles();
 		static const Dispersion &dispersion();
 

@@ -365,3 +365,19 @@ assume that a free drone stays exactly at 70 Hz. The separate reservoir
 test checks sustained flow and recovery with Nose still held. The
 allocation tracker reports zero audio-path allocations with coupled Lips
 enabled on Alpha.
+
+## Highs above the measured harmonics
+
+The three profiles stop at harmonic 76, so a drone on C2 radiated nothing above 5 kHz. Eight recorded drones
+(Freesound previews 167378, 272165, 381396, 437396, 726861 and 748750, Wikimedia Commons "Didgeridoo sound" and "21922 anton drone-key-d") were compared
+with the factory preset over long-term Hann spectra, in dB of the whole:
+
+| Band | Recordings | Preset before | Preset now |
+| --- | --- | --- | --- |
+| 6.4–9.6 kHz | −39 to −50 | −75 to −80 | −41 |
+| 9.6–12.8 kHz | −45 to −58 | −80 to −90 | −47 |
+| 12.8–16 kHz | −50 to −68 | −92 | −55 |
+
+Harmonics 77 to 220 now continue each profile at −13 dB per octave, the mean slope of these recordings from 5 to
+14 kHz (`tools/didj/upper_slope.py`). This is an extension fitted to other instruments than the one behind the profiles, not a measurement of it.
+The recordings are lossy previews from unknown microphones and rooms. `ExciterTest` keeps the preset inside their span.

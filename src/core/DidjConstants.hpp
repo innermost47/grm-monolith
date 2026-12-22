@@ -10,7 +10,13 @@ namespace instrument::didj
 	// tools/didj/radiation_profiles.py, see docs/DIDJ-02.md.
 	constexpr int FIRST = 4;
 	constexpr int LAST = 76;
-	using Spectrum = std::array<double, LAST - FIRST + 1>;
+	// Above the measured harmonics, the mean slope of eight recorded drones from 5 to 14 kHz (tools/didj/upper_slope.py,
+	// recordings in docs/DIDJ-02.md): without them the drone
+	// stops short near 5.5 kHz, as under a filter.
+	constexpr int LAST_RADIATED = 220;
+	constexpr double UPPER_SLOPE_DB = -13.0; // per octave
+	using Measured = std::array<double, LAST - FIRST + 1>;
+	using Spectrum = std::array<double, LAST_RADIATED - FIRST + 1>;
 	using Profiles = std::array<Spectrum, 3>;
 	// Spread of the harmonics' group delays from the first to the last, in drone periods.
 	// Sets the crest factor of the radiated pulse near the reference, see docs/DIDJ-02.md.
@@ -20,7 +26,7 @@ namespace instrument::didj
 	constexpr double SOURCE_RESISTANCE = 1.0e6;
 	// Bandwidth of the phase tracker. Wide, since the lips play above the bore mode.
 	constexpr double TRACKER_QUALITY = 1.0;
-	constexpr Profiles LEVELS{{
+	constexpr std::array<Measured, 3> LEVELS{{
 		{{-25, -20, -6, -16, -1, -14, -26, -16, -26, -30, -24, -33, -22, -28, -22, -27,
 		  -35, -26, -30, -28, -28, -34, -30, -32, -37, -30, -32, -33, -34, -37, -36, -34,
 		  -34, -30, -34, -33, -35, -37, -38, -39, -40, -41, -42, -44, -48, -48, -49, -47,

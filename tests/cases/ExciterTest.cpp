@@ -14,7 +14,9 @@
 #include "core/exciters/ExciterRack.h"
 #include "models/ExciterType.hpp"
 #include "support/BandEnergy.h"
+#include "support/OfflineRenderer.h"
 #include "support/PitchDetector.h"
+#include "support/PresetSound.h"
 
 namespace grmtest
 {
@@ -332,6 +334,32 @@ namespace grmtest
 			return ok;
 		}
 
+		// Recorded drones keep energy up to 16 kHz: the factory one must not stop short, as under a filter.
+		bool didgeridooAir()
+		{
+			struct Band
+			{
+				double low, high, quietest, loudest; // dB of the whole, span of the drones listed in core/DidjConstants.hpp
+			};
+			constexpr Band bands[] = {{6400.0, 9600.0, -50.0, -39.0}, {9600.0, 12800.0, -58.0, -45.0}, {12800.0, 16000.0, -68.0, -50.0}};
+			constexpr double tolerance = 5.0;
+			RenderScenario s;
+			s.sampleRate = 48000.0;
+			s.durationSeconds = 1.6;
+			s.parameterOverrides = PresetSound::load("Didgeridoo");
+			s.events = {ScenarioEvent::noteOn(0.05, 36, 0.8f)};
+			const auto out = OfflineRenderer().render(s);
+			const auto level = [&](double low, double high) { return BandEnergy::spectrumDb(out, s.sampleRate, 1.0, 0.3, low, high); };
+			const double whole = level(20.0, 16000.0);
+			bool ok = true;
+			for (const auto &b : bands)
+			{
+				const double db = level(b.low, b.high) - whole;
+				ok &= expect(db > b.quietest - tolerance && db < b.loudest + tolerance, "didgeridoo from %.0f Hz to %.0f Hz: %.1f dB of the whole", b.low, b.high, db);
+			}
+			return ok;
+		}
+
 		// A smaller mouth resonates higher: energy leaves the 1 kHz region for the 2 kHz one.
 		bool mouthSize(double rate)
 		{
@@ -401,6 +429,7 @@ namespace grmtest
 	{
 		using namespace instrument;
 		bool ok = lipLoads() && cheekBreath();
+		ok &= didgeridooAir();
 		for (double rate : {44100.0, 48000.0, 96000.0})
 			ok &= didgeridooTract(rate) && coupledCalls(rate) && didgeridooRadiation(rate) && voiceGrowl(rate) && mouthSize(rate);
 

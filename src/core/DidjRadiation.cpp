@@ -17,7 +17,7 @@ namespace instrument
 		g = std::tan(PI * frequency / rate);
 		inv = 1.0 / (1.0 + g * (g + 1.0 / didj::TRACKER_QUALITY));
 		step = -std::expm1(-1.0 / (rate * LIPS_MOTION_SECONDS));
-		limit = std::min<double>(didj::LAST + 1, rate * MODE_NYQUIST_RATIO / frequency);
+		limit = std::min<double>(didj::LAST_RADIATED + 1, rate * MODE_NYQUIST_RATIO / frequency);
 
 		const bool moved = !active || frequency != tunedFrequency || lips.vowel != tuned.vowel ||
 						   lips.vowelAmount != tuned.vowelAmount || lips.mouth != tuned.mouth;
@@ -48,6 +48,14 @@ namespace instrument
 		active = true;
 	}
 
+	double DidjRadiation::levelDb(std::size_t profile, int order)
+	{
+		const auto &levels = didj::LEVELS[profile];
+		if (order <= didj::LAST)
+			return levels[static_cast<std::size_t>(order - didj::FIRST)];
+		return levels.back() + didj::UPPER_SLOPE_DB * std::log2(static_cast<double>(order) / didj::LAST);
+	}
+
 	const didj::Profiles &DidjRadiation::profiles()
 	{
 		static const auto solved = []
@@ -56,18 +64,18 @@ namespace instrument
 			for (std::size_t i = 0; i < data.size(); ++i)
 			{
 				grm::Network net;
-				for (int n = didj::FIRST; n <= didj::LAST; ++n)
+				for (int n = didj::FIRST; n <= didj::LAST_RADIATED; ++n)
 				{
 					const auto id = std::to_string(n);
 					net.add_node(id, 1.0);
 					// Relative radiation power n^2 |U_n/U_1|^2 (Fletcher 2006).
 					net.add_log("power" + id, {{id, 2.0}},
-						didj::LEVELS[i][n - didj::FIRST] / 10.0 - 2.0 * std::log10(n), GRM_EXACT_SIGMA_DEX);
+						levelDb(i, n) / 10.0 - 2.0 * std::log10(n), GRM_EXACT_SIGMA_DEX);
 				}
 				const auto r = net.solve();
 				if (!r.converged)
 					throw std::domain_error("Unsolved didgeridoo radiation");
-				for (int n = didj::FIRST; n <= didj::LAST; ++n)
+				for (int n = didj::FIRST; n <= didj::LAST_RADIATED; ++n)
 					data[i][n - didj::FIRST] = n * r[std::to_string(n)];
 			}
 			return data;
@@ -81,7 +89,7 @@ namespace instrument
 		static const auto table = []
 		{
 			Dispersion data{};
-			for (int n = didj::FIRST; n <= didj::LAST; ++n)
+			for (int n = didj::FIRST; n <= didj::LAST_RADIATED; ++n)
 			{
 				const double lag = PI * didj::DISPERSION_PERIODS * n * n / didj::LAST;
 				data.cosine[n - didj::FIRST] = std::cos(lag);
