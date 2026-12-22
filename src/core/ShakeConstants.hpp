@@ -19,6 +19,7 @@ namespace instrument::shaking
 	constexpr double RETURN_STRENGTH[] = {0.25, 0.5}; // of the stroke
 	constexpr double RETURN_SECONDS[] = {0.075, 0.12};
 	constexpr double GESTURE_RISE_SECONDS[] = {0.004, 0.014}; // the grains do not all leave at once
+	constexpr double STRUCK_RISE_SECONDS[] = {0.001, 0.003};
 
 	inline ShakeCadence cadence(int choice, double ppq, double bpm)
 	{

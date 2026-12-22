@@ -48,8 +48,8 @@ namespace instrument
 		const double up = std::pow(2.0, 0.5 * cents / CENTS_PER_OCTAVE);
 		for (const auto &m : in)
 		{
-			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group});
-			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group});
+			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.air});
+			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.air});
 		}
 	}
 
@@ -234,7 +234,7 @@ namespace instrument
 				projection[k / courseSize] = boardPort ? 0.0 : PianoUnison::projection(shared, dt, courseSize);
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
-			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : generic + r.extraDecay;
+			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : (r.air ? 0.0 : generic) + r.extraDecay;
 			if (threaded)
 			{
 				const double beta = PI * (1 + (doublets ? k / 2 : k)) / length;

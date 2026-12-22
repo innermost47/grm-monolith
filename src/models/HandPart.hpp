@@ -11,6 +11,7 @@ namespace instrument
 		HandFinger,		// a whole finger, straight
 		HandTip,		// one fingertip, whipped by a loose finger
 		HandFingertips, // four of them: a slap
+		HandJoints,		// two joints of four fingers: a stroke between a slap and an open tone
 		HandFingers,	// four fingers flat: an open tone
 		HandPalm,
 		HandPartCount

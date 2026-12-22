@@ -169,18 +169,19 @@ namespace instrument
 		return drum <= DrumZones || drum >= DrumCount ? nullptr : &solved[static_cast<std::size_t>(drum)];
 	}
 
-	void LoadedHead::write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double patch, double pickup, ModeBuffer &out) const
+	void LoadedHead::write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double patch, double pickup, double loss, ModeBuffer &out) const
 	{
 		if (spec.cavityHz > 0.0)
 		{
 			// The air follows the head's mean displacement: a palm in the middle moves it, a finger at the rim does not.
 			const double piston = std::pow(1.0 - position * position, drums::AIR_FOCUS);
-			out.push({spec.cavityHz * cavityRatio, spec.cavityGain * piston, spec.cavityGain, spec.cavityDecay + stroke.palm, 0.0});
+			out.push({spec.cavityHz * cavityRatio, drums::AIR_PUSH * piston, spec.cavityGain,
+					  spec.cavityDecay * loss / spec.loss + stroke.palm, 0.0, 0, true});
 		}
 		for (int i = 0; i < used; ++i)
 		{
 			const auto &mode = modes[static_cast<std::size_t>(i)];
-			double decay = stroke.palm;
+			double decay = stroke.palm + (spec.cavityHz > 0.0 ? drums::PISTON_DECAY * mode.swept * mode.swept : 0.0);
 			// A mode's mean over a disc is its value at the centre times 2 J1(kw) / kw (mean value of a Helmholtz solution).
 			const double across = mode.k * patch;
 			const double spread = across > 0.0 ? 2.0 * Bessel::firstKind(1, across) / across : 1.0;

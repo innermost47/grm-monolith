@@ -35,10 +35,11 @@ namespace instrument
 
 	void ShakeExciter::beginGesture()
 	{
+		// Hung in a drum, they jump with its head: at once, and no wrist brings them back.
 		arriving = shakeEnergy * drawn(shaking::STROKE_STRENGTH);
-		returnEnergy = arriving * drawn(shaking::RETURN_STRENGTH);
+		returnEnergy = struck ? 0.0 : arriving * drawn(shaking::RETURN_STRENGTH);
 		returnCountdown = drawn(shaking::RETURN_SECONDS) * sampleRate;
-		arrivalStep = arriving / (drawn(shaking::GESTURE_RISE_SECONDS) * sampleRate);
+		arrivalStep = arriving / (drawn(struck ? shaking::STRUCK_RISE_SECONDS : shaking::GESTURE_RISE_SECONDS) * sampleRate);
 		beatDue = false;
 	}
 
@@ -68,6 +69,7 @@ namespace instrument
 		sampleRate = c.sampleRate;
 		period = sampleRate / c.shake.hz;
 		once = c.shake.once;
+		struck = c.struckGrains;
 		onGrid = c.shake.synced && c.shake.beats != beats;
 		if (onGrid && std::floor(c.shake.beats) != std::floor(beats))
 			beatDue = true;

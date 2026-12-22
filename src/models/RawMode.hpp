@@ -16,6 +16,7 @@ namespace instrument
 		double at_p = 0.0;
 		double extraDecay = 0.0;
 		double at_v = 0.0;
-		int group = 0; // the bell of a set of jingles
+		int group = 0;	  // the bell of a set of jingles
+		bool air = false; // not made of the body's material: extraDecay is its whole loss
 	};
 }

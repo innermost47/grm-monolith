@@ -30,6 +30,6 @@ namespace instrument
 		std::minstd_rand rng{EXCITER_NOISE_SEED + 3};
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
 		OnePoleLowpass texture, smoother;
-		double texturePole = 0.0, textureGain = 0.0;
+		double texturePole = 0.0, textureGain = 0.0, textureKeep = 1.0;
 	};
 }

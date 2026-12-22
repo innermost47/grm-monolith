@@ -53,7 +53,7 @@ PRESETS = {
     "Tabla": [{**head("Tabla"), "pan": 0.18}, {**head("Bayan"), "pan": -0.18}],
     "Djembe": [head("Djembe")],
     "Darbouka": [head("Darbouka")],
-    "Daf": [head("Daf"), jingles("Frame drum rings", out_mix=0.6)],
+    "Daf": [head("Daf"), jingles("Frame drum rings", out_mix=0.15)],
     "Sleigh Bells": [jingles("Sleigh bells")],
     "Ghungroo": [jingles("Ghungroo", pan=-0.25), jingles("Ghungroo", pan=0.25, pitch=1.2)],
     "Tambourine": [jingles("Tambourine jingles", force=20.0), {**head("Daf"), "size": 0.25, "tension": 2500, "force": 6.0, "drum": 1, "shape": 0.5, "out_mix": 0.2}],

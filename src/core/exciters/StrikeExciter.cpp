@@ -21,7 +21,8 @@ namespace instrument
 			hammer.strike(c.hammer, 1, c.handSpeed, c.sampleRate);
 			// Two equal poles, brought back to the wanted deviation.
 			texturePole = std::exp(-2.0 * PI * hand::GRAIN_HZ / c.sampleRate);
-			textureGain = hand::GRAIN * std::sqrt(3.0 * std::pow(1.0 + texturePole, 3) / ((1.0 - texturePole) * (1.0 + texturePole * texturePole)));
+			textureKeep = std::exp(-1.0 / (hand::GRAIN_SECONDS * c.sampleRate));
+			textureGain = c.handGrain * std::sqrt(3.0 * std::pow(1.0 + texturePole, 3) / ((1.0 - texturePole) * (1.0 + texturePole * texturePole)));
 			return;
 		}
 		amount = c.pianoAmount;
@@ -51,7 +52,10 @@ namespace instrument
 		contact.freeVelocity /= level;
 		const double force = level * hammer.next(contact);
 		if (textureGain > 0.0 && force > 0.0)
+		{
+			textureGain *= textureKeep;
 			return force * (1.0 + textureGain * smoother.process(texture.process(noise(rng), texturePole), texturePole));
+		}
 		return pulseForce + amount * force;
 	}
 }

@@ -153,6 +153,22 @@ namespace grmtest
 			return std::exp(mean / sum);
 		}
 
+		// Recorded basses lose 40 to 50 dB a second on a djembe, 45 to 100 on a goblet drum.
+		bool basses()
+		{
+			const struct { int drum; double quickest, slowest; } BASSES[] = {{DrumDjembe, 55.0, 33.0}, {DrumDarbouka, 100.0, 45.0}};
+			bool ok = true;
+			for (const auto &b : BASSES)
+			{
+				const auto x = stroke(b.drum, C3);
+				const double hz = drums::HEADS[b.drum].cavityHz;
+				const double fall = 20.0 * std::log10(tone(x, hz, 0.15, 0.25) / tone(x, hz, 0.35, 0.45)) / 0.2;
+				std::printf("  %s: the bass falls by %.0f dB a second\n", drums::HEADS[b.drum].name, fall);
+				ok &= check(fall > b.slowest && fall < b.quickest, "the bass lasts as long as a recorded one");
+			}
+			return ok;
+		}
+
 		// Without a window, which would fade the attack in: the recordings were measured so.
 		double bandPower(const std::vector<float> &out, double from, double seconds, double low, double high)
 		{
@@ -243,6 +259,7 @@ namespace grmtest
 	{
 		bool ok = modes();
 		ok &= hands();
+		ok &= basses();
 		ok &= recordings();
 		for (int drum = DrumTabla; drum < DrumCount; ++drum)
 		{

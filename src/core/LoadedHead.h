@@ -23,7 +23,7 @@ namespace instrument
 		double cavityRatio(double diameter) const;		 // the air of a drum built at another size
 		// Every mode sounding f0 for the first one, seen from a stroke (patch: the radius of its contact over
 		// the head's) and from the listening point.
-		void write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double patch, double pickup, ModeBuffer &out) const;
+		void write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double patch, double pickup, double loss, ModeBuffer &out) const;
 		int count() const { return used; }
 		double ratio(int index) const { return modes[static_cast<std::size_t>(index)].ratio; }
 		int diameters(int index) const { return modes[static_cast<std::size_t>(index)].m; }

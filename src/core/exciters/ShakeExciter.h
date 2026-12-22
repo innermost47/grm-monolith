@@ -37,7 +37,7 @@ namespace instrument
 		void beginGesture();
 		void moveHand();
 		double drawn(const double (&range)[2]);
-		bool once = false;
+		bool struck = false, once = false;
 		double arriving = 0.0, arrivalStep = 0.0; // energy the hand is still giving, and how much a sample
 		double returnEnergy = 0.0, returnCountdown = 0.0; // samples
 		double reshakeCountdown = 0.0, period = 1.0; // samples

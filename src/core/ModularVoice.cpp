@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModularVoice.h"
+#include "core/HandConstants.hpp"
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
@@ -115,7 +116,10 @@ namespace instrument
 		c.vocal = p.vocal;
 		c.drivenByFlow = VocalTractTopology::chained(p);
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
+		{
 			c.grainContact = set->contact;
+			c.struckGrains = set->struck;
+		}
 		c.flute = Flutes::of(p);
 		c.breath = std::clamp(p.shape, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		c.pick = p.pick;
@@ -142,6 +146,7 @@ namespace instrument
 		{
 			// A faster hand meets stiffer flesh by itself: velocity does not touch its firmness.
 			c.hammer = Drums::hand(p, moduleHardnessAmount[i] >= 0.0 ? stepHardness : hardnessMaximum);
+			c.handGrain = hand::PARTS[p.stroke.hand].grain;
 			c.handSpeed = speed;
 			c.handLevel = Drums::handLevel(p);
 		}

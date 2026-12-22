@@ -23,12 +23,14 @@ namespace instrument
 		double damping = 1.0;	   // 1/s, decay rate of the body's lowest mode
 		double coupling = 1.0;	   // squared shape of the lowest mode at the excitation point
 		double grainContact = SHAKE_COLLISION_SECONDS; // s, one grain on this body
+		bool struckGrains = false;				 // hung in a drum, they answer its strokes
 		const FluteSpec *flute = nullptr; // the jet of a flute, none for an organ pipe
 		double breath = 0.5;	   // of that flute, 0..1
 		ShakeCadence shake;
 		LipGesture lips;
 		HammerSpec hammer{};
 		double pianoAmount = 0.0;
+		double handGrain = 0.0; // of its force while it lands (HandContact)
 		double handSpeed = 0.0; // m/s, of a hand on a drum (0: none); the hammer is then that hand
 		double handLevel = 1.0; // from the real drum's forces to the instrument's
 		int strings = 1;
