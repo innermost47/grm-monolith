@@ -6,6 +6,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/ModulePower.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
 #include "core/TouchConstants.hpp"
@@ -90,7 +91,7 @@ namespace instrument
 			const std::string p = ParameterRegistry::modulePrefix(i);
 			auto &m = outModel.modules[i];
 
-			m.geom = readChoice(s, p + "geom");
+			m.geom = power::soundingBody(s.get(p + power::ID, 1.0f), readChoice(s, p + "geom"));
 			m.material = readChoice(s, p + "material");
 			m.exciter = readChoice(s, p + "exciter");
 			m.pick = m.exciter == ExciterPluck ? PluckSolver::solve(readChoice(s, p + pluck::TOOL),

@@ -139,6 +139,10 @@ void IconChoiceSelector::mouseDown(const juce::MouseEvent &e)
 	if (e.mods.isPopupMenu() || !isEnabled())
 		return;
 	const int index = cellAt(e.position);
-	if (index >= 0 && index != selected && choices[static_cast<size_t>(index)].active)
+	if (index < 0 || !choices[static_cast<size_t>(index)].active)
+		return;
+	if (index != selected)
 		attachment->setValueAsCompleteGesture(static_cast<float>(index));
+	if (onPick)
+		onPick();
 }

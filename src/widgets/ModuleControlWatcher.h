@@ -29,6 +29,7 @@ private:
 	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
 	void handleAsyncUpdate() override;
 	int read(const char *suffix) const;
+	int body() const; // GEOM_OFF while the module is switched off
 
 	juce::AudioProcessorValueTreeState &apvts;
 	juce::String prefix;

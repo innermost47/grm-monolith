@@ -35,6 +35,8 @@ public:
 
 	// Called on the message thread whenever the selection changes (by a click, the host or a preset).
 	std::function<void()> onChange, onSelection;
+	// Called when the user clicks a choice, the selected one included.
+	std::function<void()> onPick;
 
 	void paint(juce::Graphics &g) override;
 	void mouseMove(const juce::MouseEvent &e) override;

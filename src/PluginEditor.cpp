@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "StandaloneDisplay.hpp"
 #include "core/ModuleControls.h"
+#include "core/ModulePower.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/StepCurves.h"
 #include "models/LfoParams.hpp"
@@ -183,7 +184,7 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 				return value->load();
 			return fallback;
 		};
-		const int geom = static_cast<int>(std::lround(read("geom", 0.0f)));
+		const int geom = instrument::power::soundingBody(read(instrument::power::ID, 1.0f), static_cast<int>(std::lround(read("geom", 0.0f))));
 		const int exciter = static_cast<int>(std::lround(read("exciter", 0.0f)));
 		const bool keytrack = read("keytrack", 1.0f) >= 0.5f;
 		const int style = static_cast<int>(std::lround(read(instrument::vocal::STYLE_ID, 0.0f)));

@@ -5,6 +5,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/RoomKeyConstants.hpp"
 #include "core/ShakeConstants.hpp"
@@ -405,6 +406,8 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + vocal::SINGER_ID, "Singer", {std::begin(vocal::SINGERS), std::end(vocal::SINGERS)}));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + vocal::THROAT_ID, "Throat", {std::begin(vocal::THROATS), std::end(vocal::THROATS)}));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + power::ID, "Module On", true));
 			return p;
 		}();
 

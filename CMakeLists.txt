@@ -229,6 +229,7 @@ target_sources(GrmMonolith PRIVATE
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
+    src/widgets/ModulePowerSwitch.cpp
     src/widgets/EquationsPanel.cpp
     src/widgets/IconButton.cpp
     src/widgets/IconChoiceSelector.cpp

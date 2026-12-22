@@ -51,6 +51,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SarodTest.cpp
     cases/FluteTest.cpp
     cases/PresetRoomTest.cpp
+    cases/ModulePowerTest.cpp
     cases/KeyRangeTest.cpp
     cases/WheelTest.cpp
     cases/RoomSwitchTest.cpp

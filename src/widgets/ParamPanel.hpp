@@ -15,6 +15,7 @@
 #include "IconButton.h"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
+#include "ModulePowerSwitch.h"
 #include "RoomModeWatcher.h"
 #include "RoomKeyView.h"
 #include "SectionDivider.h"
@@ -83,6 +84,12 @@ public:
 			}
 		bodyOptions.setName(prefix + "settings");
 		addChildComponent(bodyOptions);
+		if (watcher.isModule())
+		{
+			modulePower = std::make_unique<ModulePowerSwitch>(apvts, prefix, accentColour);
+			modulePower->addMouseListener(this, true);
+			addAndMakeVisible(*modulePower);
+		}
 		addChildComponent(sourceOptions);
 		addChildComponent(page);
 		page.onClick = [this]
@@ -174,11 +181,14 @@ public:
 
 	void resized() override
 	{
-		sourceOptions.setBounds(GAP, GAP, LIP_SWITCH_WIDTH, static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
+		// The switch on the left, everything that opens something on the right.
+		const int headerButton = static_cast<int>(HEADER_HEIGHT) - 2 * GAP;
+		if (modulePower)
+			modulePower->setBounds(GAP, GAP + 1, SWITCH_WIDTH, headerButton - 2);
+		bodyOptions.setBounds(getWidth() - headerButton - GAP, GAP, headerButton, headerButton);
+		sourceOptions.setBounds(bodyOptions.getX() - GAP - LIP_SWITCH_WIDTH, GAP, LIP_SWITCH_WIDTH, headerButton);
 		// Lips has no source editor. Use its header slot for the alternate body page.
 		page.setBounds(sourceOptions.getBounds());
-		const int headerButton = static_cast<int>(HEADER_HEIGHT) - 2 * GAP;
-		bodyOptions.setBounds(getWidth() - headerButton - GAP, GAP, headerButton, headerButton);
 		power.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH, headerButton);
 		layOut(true);
 	}
@@ -193,6 +203,12 @@ public:
 	{
 		if (!e.mods.isPopupMenu())
 			return;
+		if (modulePower && e.eventComponent == modulePower.get())
+		{
+			if (onRightClick)
+				onRightClick(modulePower->getName(), modulePower.get());
+			return;
+		}
 		for (auto &ctrl : controls)
 		{
 			if (e.eventComponent == ctrl->label.get() || e.eventComponent == ctrl->control.get() ||
@@ -439,6 +455,11 @@ private:
 			ctrl->selector = selector.get();
 			selector->onChange = [c = ctrl.get()]
 			{ refreshLabel(*c); };
+			if (ctrl->paramId == modPrefix + "geom")
+			{
+				selector->setRange(instrument::GEOM_OFF + 1, selector->getNumChoices()); // the switch of the header says "off"
+				selector->onPick = [this] { modulePower->switchOn(); };
+			}
 			selector->addMouseListener(this, true);
 			addAndMakeVisible(*selector);
 			ctrl->control = std::move(selector);
@@ -491,6 +512,7 @@ private:
 	std::vector<std::unique_ptr<ParamControl>> controls;
 	std::vector<Section> sections;
 	juce::TextButton page;
+	std::unique_ptr<ModulePowerSwitch> modulePower;
 	bool showBodyRow = false;
 	ModuleControlWatcher watcher;
 	std::unique_ptr<RoomKeyView> roomView;

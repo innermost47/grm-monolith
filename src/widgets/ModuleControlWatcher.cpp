@@ -3,6 +3,7 @@
 #include "models/StringSet.hpp"
 #include "ModuleControlWatcher.h"
 #include "../core/ModuleControls.h"
+#include "../core/ModulePower.hpp"
 #include "../core/CoreConstants.hpp"
 #include "../core/DrumConstants.hpp"
 #include "../core/FluteConstants.hpp"
@@ -13,7 +14,7 @@
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -41,14 +42,19 @@ int ModuleControlWatcher::read(const char *suffix) const
 	return value != nullptr ? static_cast<int>(std::lround(value->load())) : 0;
 }
 
+int ModuleControlWatcher::body() const
+{
+	return instrument::power::soundingBody(static_cast<float>(read(instrument::power::ID)), read("geom"));
+}
+
 bool ModuleControlWatcher::hasStringOptions() const
 {
-	return module && read("geom") == instrument::GEOM_STRING && read("keytrack") != 0;
+	return module && body() == instrument::GEOM_STRING && read("keytrack") != 0;
 }
 
 bool ModuleControlWatcher::hasPlayOptions() const
 {
-	return module && !bodyOff() && read("geom") != instrument::GEOM_STRING;
+	return module && !bodyOff() && body() != instrument::GEOM_STRING;
 }
 
 bool ModuleControlWatcher::usesLips() const
@@ -58,12 +64,12 @@ bool ModuleControlWatcher::usesLips() const
 
 bool ModuleControlWatcher::hasSnares() const
 {
-	return module && instrument::drivesSnareUnit(read("geom"));
+	return module && instrument::drivesSnareUnit(body());
 }
 
 bool ModuleControlWatcher::bodyOff() const
 {
-	return read("geom") == instrument::GEOM_OFF;
+	return body() == instrument::GEOM_OFF;
 }
 
 bool ModuleControlWatcher::hasDirectInput() const
@@ -74,7 +80,7 @@ bool ModuleControlWatcher::hasDirectInput() const
 
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {
-	return instrument::ModuleControls::view(suffix, {read("geom"), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
+	return instrument::ModuleControls::view(suffix, {body(), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
 		read("string_set"), read("string_bridge"), exciter() == instrument::ExciterStrike && apvts.getRawParameterValue(prefix + "shape")->load() > 0.0f, read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER), read(instrument::flutes::PARAMETER)});
 }
 

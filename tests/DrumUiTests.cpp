@@ -5,9 +5,13 @@
 #include "core/DrumConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
+#include "core/ModulePower.hpp"
+#include "models/ModuleGeom.hpp"
 #include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/DrumEditor.h"
+#include "widgets/IconChoiceSelector.h"
+#include "widgets/ModulePowerSwitch.h"
 #include <cmath>
 #include <cstdio>
 
@@ -119,6 +123,33 @@ int main(int argc, char **argv)
 	flushChanges();
 	check(named<juce::ComboBox>(editor, "Flute") == nullptr && named<juce::Slider>(editor, "Note Delay") != nullptr,
 		"a tube played with the lips offers no flute, and keeps its settings");
+	if (auto *done = button(editor, "Done"))
+		done->onClick();
+
+	// The switch of the header: off, the module keeps its body; on, one that never had a body takes one.
+	const auto bodyOf = [&](const char *prefix) { return std::lround(state.getRawParameterValue(juce::String(prefix) + "geom")->load()); };
+	const auto on = [&](const char *prefix) { return state.getRawParameterValue(juce::String(prefix) + instrument::power::ID)->load() >= 0.5f; };
+	auto *first = named<ModulePowerSwitch>(editor, "m1_power"), *third = named<ModulePowerSwitch>(editor, "m3_power");
+	check(first && third && first->getToggleState() && !third->getToggleState(), "a module without a body shows as off");
+	if (!first || !third)
+		return 1;
+	if (argc > 1)
+		preview(editor, juce::String(argv[1]) + "/power-on.png");
+	const auto kept = bodyOf("m1_");
+	first->triggerClick();
+	third->triggerClick();
+	flushChanges();
+	check(!first->getToggleState() && !on("m1_") && bodyOf("m1_") == kept, "switched off, a module keeps its body");
+	check(third->getToggleState() && bodyOf("m3_") == instrument::power::FIRST_BODIES[2], "switched on, an empty module takes a body");
+	if (argc > 1)
+		preview(editor, juce::String(argv[1]) + "/power-off.png");
+	auto *bodies = findVisible<IconChoiceSelector>(*first->getParentComponent(), [](const auto &item) { return item.getNumChoices() == instrument::GEOM_COUNT; });
+	check(bodies != nullptr, "the bodies can be picked while the module is off");
+	if (!bodies)
+		return 1;
+	dragMouse(*bodies, bodies->getLocalBounds().toFloat().getCentre().withX(4.0f), bodies->getLocalBounds().toFloat().getCentre().withX(4.0f));
+	flushChanges();
+	check(first->getToggleState() && bodyOf("m1_") == instrument::GEOM_STRING, "picking a body switches the module on, and the first icon is the string");
 	std::printf("%s\n", passed ? "PASSED" : "FAILED");
 	return passed ? 0 : 1;
 }

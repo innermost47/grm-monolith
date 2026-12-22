@@ -191,6 +191,7 @@ For Lips, cppgrm solves the acoustic elements of five vocal cavities for each vo
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
+* **Module switch**: the switch at the top of a module turns it on or off. Off, it keeps its body and its knobs. Picking a body switches it on.
 * **Module inputs**. Set **KB** for keyboard notes and **SQ** for sequencer steps and slides. Leave both on to layer them, or switch both off for sympathetic response only. Disabling an input releases the notes it holds. The other input keeps playing. LFOs follow the enabled sources. **KT** controls pitch tracking independently.
 * In **Keys play patterns** mode, MIDI keys launch patterns globally. SQ determines which modules receive steps. Each pattern and preset remembers its module inputs. Older sounds keep their KB setting with SQ on.
 
@@ -219,7 +220,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 * **Track Play/Stop** queues a change at the next bar. Gold means pending. Click again to cancel. With transport stopped it sets the track's initial state. Mute and Solo remain separate.
 * **Hold** a drone by Shift-clicking a step number. An H sustains through rests and across the loop until another attack or stop. Shift-click again for a normal note.
 * **LFO Sync** has a separate T per oscillator. Three cycles occupy the time of two. Bar divisions follow the meter. Note divisions follow the quarter-note clock.
-* **Auto tanpura** plays with transport at its own pace. Choose a keytracked String, Pluck, then Body → Tanpura and enable Auto tanpura. Leave KB and SQ off for the drone alone. [Timing and sources](docs/ROUTE.md).
+* **Auto tanpura** plays with transport at its own pace. Choose a keytracked String, Pluck, then Tanpura in the module settings and enable Auto tanpura. Leave KB and SQ off for the drone alone. [Timing and sources](docs/ROUTE.md).
 * The playhead follows the sounding pattern while it is visible. In a DAW, the **Host Playing** indicator reflects the host transport even when no sequencer note is sounding, and stays steady across clip-loop boundaries.
 * **Velocity, strike zone and hardness**: each step can override the module's strike position and the velocity-shaped hardness, in addition to its velocity. Keyboard velocity also shapes each note's exciter response without changing notes already ringing.
 * **Step curves**: click a step's note to open its window. Below the notes, four curves run over the steps of the track: the velocity, and three on a knob you pick from a menu (force, vowel, size, pan, damper…). The knob sets the top of the curve and each bar plays a share of it. A knob with a centre, like Tune or Pan, is brought back towards that centre. Drag to draw, right-click to give a step the knob's own setting.
@@ -364,6 +365,8 @@ check, and golden renders of the whole engine. Golden renders are local (`tests/
 ---
 
 ## License
+
+The title is set in a SemiBold cut of [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily), renamed as its [Open Font License](assets/fonts/title-OFL.txt) asks.
 
 This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0-or-later), matching the licensing of [cppgrm](https://github.com/innermost47/cppgrm) and [GRM Guitar](https://github.com/innermost47/grm-guitar-vst). See [LICENSE](LICENSE) for details.
 
