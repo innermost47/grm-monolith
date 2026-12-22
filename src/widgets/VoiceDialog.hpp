@@ -14,6 +14,7 @@ public:
 	VoiceDialog(juce::AudioProcessorValueTreeState &state, const juce::String &prefix, const juce::String &module)
 		: Modal(module + " / Voice"), style(addParameterMenu(state, prefix + instrument::vocal::STYLE_ID)),
 		  air(addParameterMenu(state, prefix + instrument::vocal::AIR_ID)),
+		  throat(addParameterMenu(state, prefix + instrument::vocal::THROAT_ID)),
 		  styleBinding(*state.getParameter(prefix + instrument::vocal::STYLE_ID), [this](float value)
 		  {
 			  mode = juce::roundToInt(value);
@@ -27,6 +28,7 @@ public:
 	{
 		style.setTooltip("Choose a choir, a single singer or an overtone drone.");
 		air.setTooltip("Source harmonics-to-noise ratio. Lower values add more air.");
+		throat.setTooltip("The folds above the vocal folds. Squeezed: they beat with them, as in Mongolian singing. Kargyraa: once every two periods, an octave below the key. Pressed sets how hard.");
 		addControl(std::make_unique<SingerMenu>(state, prefix));
 		addButton("Done");
 		bodyBinding.sendInitialUpdate();
@@ -39,6 +41,7 @@ private:
 		const bool classic = mode == instrument::vocal::Legacy;
 		const bool focused = mode == instrument::vocal::Overtone;
 		air.setEnabled(!classic);
+		throat.setEnabled(!classic);
 		if (classic)
 			setMessage("Original 0.6.0 choir with fixed breath noise. Select Choir for a clean pad.");
 		else if (focused && tract)
@@ -49,7 +52,7 @@ private:
 			setMessage("Choir layers three singers. Solo holds one steady voice. Lower HNR adds air. For a second pitch, select Overtone with Vocal Tract.");
 	}
 
-	juce::ComboBox &style, &air;
+	juce::ComboBox &style, &air, &throat;
 	int mode = instrument::vocal::Choir;
 	bool tract = false;
 	juce::ParameterAttachment styleBinding, bodyBinding;

@@ -15,6 +15,8 @@ namespace instrument
 		{
 			phase[v] = static_cast<double>(v) / CHOIR_VOICES;
 			jitterScale[v] = 1.0;
+			skipped[v] = v % 2 != 0; // the section does not growl in step
+			grain[v] = 1.0;
 			// Spread the section evenly across +/- CHOIR_SPREAD_CENTS.
 			const double spread = CHOIR_VOICES > 1 ? (2.0 * v / (CHOIR_VOICES - 1) - 1.0) : 0.0;
 			detune[v] = std::pow(2.0, spread * CHOIR_SPREAD_CENTS / CENTS_PER_OCTAVE);
@@ -37,6 +39,8 @@ namespace instrument
 			prime = true;
 		}
 		plan = c.vocal;
+		squeeze = plan.throat == vocal::ClearThroat ? 0.0
+			: vocal::THROAT_RELAXED + (vocal::THROAT_TIGHT - vocal::THROAT_RELAXED) * std::clamp(c.hardness, 0.0, 1.0);
 		aspiration = VocalSolver::aspiration(plan, closing);
 		drive = c.targetVelocity() * c.resistance() * VOICE_DRIVE_GAIN;
 	}
@@ -86,6 +90,25 @@ namespace instrument
 		return derivative;
 	}
 
+	void VoiceExciter::closeThroat(int v)
+	{
+		skipped[v] = !skipped[v];
+		if (plan.throat != vocal::Kargyraa || !skipped[v])
+			grain[v] = 1.0 + vocal::THROAT_GRAIN * noise(grainRng);
+	}
+
+	// Closed as the glottis is widest open: at every pulse, or at every other one. A change of grain comes between
+	// two closures, where the folds hold nothing back.
+	double VoiceExciter::throatOpening(int v) const
+	{
+		if (squeeze <= 0.0)
+			return 1.0;
+		const bool growl = plan.throat == vocal::Kargyraa;
+		const double turn = growl ? 0.5 * (phase[v] + (skipped[v] ? 1.0 : 0.0) - GLOTTAL_OPENING) : phase[v] - GLOTTAL_OPENING;
+		const double closure = std::pow(0.5 * (1.0 + std::cos(2.0 * PI * turn)), growl ? vocal::KARGYRAA_SHARPNESS : vocal::SQUEEZED_SHARPNESS);
+		return 1.0 - std::min(squeeze * grain[v], 1.0) * closure;
+	}
+
 	double VoiceExciter::sungPulse()
 	{
 		const bool choir = plan.style == vocal::Choir;
@@ -105,11 +128,13 @@ namespace instrument
 			if (phase[v] >= 1.0)
 			{
 				phase[v] -= std::floor(phase[v]);
+				if (squeeze > 0.0)
+					closeThroat(v);
 				// Period jitter is a cycle-to-cycle perturbation.
 				if (choir)
 					jitterScale[v] = 1.0 + GLOTTAL_JITTER * noise(rng);
 			}
-			const double pulse = glottalFlow(phase[v], closing);
+			const double pulse = glottalFlow(phase[v], closing) * throatOpening(v);
 			flow += pulse;
 			if (aspiration > 0.0)
 				air += pulse * noise(airRng);

@@ -96,7 +96,7 @@ namespace instrument
 			m.pick = m.exciter == ExciterPluck ? PluckSolver::solve(readChoice(s, p + pluck::TOOL),
 				readChoice(s, p + pluck::SPAN), readChoice(s, p + pluck::WIDTH)) : PluckPlan{};
 			m.vocal = m.exciter == ExciterVoice
-				? VocalSolver::solve(readChoice(s, p + vocal::STYLE_ID), readChoice(s, p + vocal::AIR_ID)) : VocalPlan{};
+				? VocalSolver::solve(readChoice(s, p + vocal::STYLE_ID), readChoice(s, p + vocal::AIR_ID), static_cast<int>(s.get(p + vocal::THROAT_ID, 0.0f))) : VocalPlan{};
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.keytrack = s[p + "keytrack"] >= 0.5f;

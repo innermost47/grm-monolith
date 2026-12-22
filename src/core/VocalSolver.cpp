@@ -9,12 +9,13 @@
 
 namespace instrument
 {
-	VocalPlan VocalSolver::solve(int style, int air)
+	VocalPlan VocalSolver::solve(int style, int air, int throat)
 	{
 		VocalPlan plan;
 		plan.style = static_cast<vocal::Style>(std::clamp(style, 0, vocal::StyleCount - 1));
 		if (plan.style == vocal::Legacy)
 			return plan;
+		plan.throat = static_cast<vocal::Throat>(std::clamp(throat, 0, vocal::ThroatCount - 1));
 		const int singers = plan.style == vocal::Choir ? CHOIR_VOICES : 1;
 		grm::Network network;
 		network.add_node("weight", 1.0);

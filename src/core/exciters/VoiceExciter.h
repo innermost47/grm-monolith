@@ -27,10 +27,17 @@ namespace instrument
 	private:
 		double legacyPulse(double vibrato);
 		double sungPulse();
+		// What the ventricular folds let through of singer `v`'s flow, 0 to 1.
+		double throatOpening(int v) const;
+		void closeThroat(int v);
 		SustainEnvelope envelope;
 		VocalPlan plan;
 		double jitterScale[CHOIR_VOICES] = {};
 		double aspiration = 0.0;
+		double squeeze = 0.0;			   // see vocal::THROAT_RELAXED
+		bool skipped[CHOIR_VOICES] = {};   // kargyraa: the period between two closures
+		double grain[CHOIR_VOICES] = {}; // of the closure under way
+		std::minstd_rand grainRng{EXCITER_NOISE_SEED + 2};
 		bool prime = true;
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};

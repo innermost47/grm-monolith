@@ -192,6 +192,36 @@ namespace grmtest
 			return fixed < 3.0 && moving > 12.0;
 		}
 
+		// The ventricular folds: squeezed, they add harmonics without a new pitch; in kargyraa, an octave below. Both
+		// follow the Pressed knob.
+		bool throats()
+		{
+			struct Grain { double below = 0.0, bright = 0.0; };
+			const auto listen = [](vocal::Throat throat, double pressed)
+			{
+				VoiceExciter voice;
+				ExcitationContext c;
+				c.frequency = 110.0;
+				c.sampleRate = DEFAULT_SAMPLE_RATE;
+				c.hardness = pressed;
+				c.vocal = VocalSolver::solve(vocal::Solo, 0, throat);
+				voice.noteOn(c);
+				std::vector<float> out(static_cast<std::size_t>(2.0 * DEFAULT_SAMPLE_RATE) * 2);
+				double loudest = 1e-30;
+				for (std::size_t i = 0; i < out.size(); i += 2)
+					loudest = std::max(loudest, std::abs(static_cast<double>(out[i] = out[i + 1] = static_cast<float>(voice.next({})))));
+				const auto db = [&](double from, double to) { return BandEnergy::spectrumDb(out, DEFAULT_SAMPLE_RATE, 0.5, 1.0, from, to); };
+				const double note = db(100.0, 120.0);
+				return Grain{db(50.0, 60.0) - note, db(800.0, 2500.0) - note};
+			};
+			const auto clear = listen(vocal::ClearThroat, 0.8), squeezed = listen(vocal::Squeezed, 0.8);
+			const auto growl = listen(vocal::Kargyraa, 0.8), soft = listen(vocal::Kargyraa, 0.0);
+			std::printf("  octave below / 0.8 to 2.5 kHz over the note: clear %.0f / %.0f dB, squeezed %.0f / %.0f, kargyraa %.0f / %.0f, relaxed %.0f\n",
+				clear.below, clear.bright, squeezed.below, squeezed.bright, growl.below, growl.bright, soft.below);
+			return clear.below < -60.0 && squeezed.below < -20.0 && squeezed.bright > clear.bright + 3.0
+				&& growl.below > -12.0 && soft.below < growl.below - 6.0;
+		}
+
 		// A man, a woman and a child hold the same note on the vowel of "bet": the pitch stays, the formants rise.
 		bool singers()
 		{
@@ -222,8 +252,8 @@ namespace grmtest
 
 	bool VocalTest::run()
 	{
-		const bool source = noisePower(), older = migration(), clean = vowels(), focused = focus(), swept = sweep(), sexes = singers();
-		std::printf("  source %d compatibility %d vowels %d focus %d sweep %d singers %d\n", source, older, clean, focused, swept, sexes);
-		return source && older && clean && focused && swept && sexes;
+		const bool source = noisePower(), older = migration(), clean = vowels(), focused = focus(), swept = sweep(), sexes = singers(), growls = throats();
+		std::printf("  source %d compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", source, older, clean, focused, swept, sexes, growls);
+		return source && older && clean && focused && swept && sexes && growls;
 	}
 }

@@ -7,6 +7,16 @@ namespace instrument::vocal
 {
 	enum Style { Choir, Solo, Overtone, Legacy, StyleCount };
 	constexpr const char *STYLE_ID = "voice_style";
+	// The ventricular folds, above the vocal folds. Squeezed (khoomii): they close at the same rate in opposite
+	// phase. Kargyraa: they close once every two periods, hence the octave below (Sakakibara et al., 144th ASA
+	// meeting, 2002). No published figure was found for how far: the depths and the grain are estimates.
+	enum Throat { ClearThroat, Squeezed, Kargyraa, ThroatCount };
+	constexpr const char *THROAT_ID = "voice_throat";
+	constexpr const char *THROATS[ThroatCount] = {"Clear throat", "Squeezed throat", "Kargyraa - octave below"};
+	constexpr double THROAT_RELAXED = 0.2, THROAT_TIGHT = 0.95; // share of the flow they hold back, over the hardness
+	constexpr double THROAT_GRAIN = 0.12;	// how much that share varies from one closure to the next
+	// Sharpness of a closure against a plain cosine: squeezed, it splits each pulse; kargyraa hides one in two.
+	constexpr double SQUEEZED_SHARPNESS = 20.0, KARGYRAA_SHARPNESS = 1.0;
 	constexpr const char *SINGER_ID = "voice_singer";
 	constexpr const char *SINGERS[SINGER_COUNT] = {"Man", "Woman", "Child"};
 	// m, from the glottis to the lips. The man's is the reference of the formants below. A woman's: 14.1 cm
