@@ -2,12 +2,12 @@
 
 <PARAMS>
   <PARAM id="coup_1_2" value="0.6"/>
-  <PARAM id="coup_ceiling" value="4.0"/>
-  <PARAM id="coup_floor" value="4.0"/>
-  <PARAM id="coup_furnish" value="0.4"/>
+  <PARAM id="coup_ceiling" value="0.0"/>
+  <PARAM id="coup_floor" value="0.0"/>
+  <PARAM id="coup_furnish" value="0.0"/>
   <PARAM id="coup_level" value="3.0"/>
-  <PARAM id="coup_room" value="7.0"/>
-  <PARAM id="coup_walls" value="6.0"/>
+  <PARAM id="coup_room" value="50.0"/>
+  <PARAM id="coup_walls" value="0.0"/>
   <PARAM id="m1_chikari_enabled" value="1.0"/>
   <PARAM id="m1_detune" value="0.0"/>
   <PARAM id="m1_distance" value="0.6"/>

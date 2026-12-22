@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMS>
-  <PARAM id="coup_level" value="10.0"/>
-  <PARAM id="coup_room" value="10.0"/>
-  <PARAM id="m1_distance" value="1.0"/>
+  <PARAM id="coup_ceiling" value="0.0"/>
+  <PARAM id="coup_floor" value="0.0"/>
+  <PARAM id="coup_furnish" value="0.0"/>
+  <PARAM id="coup_level" value="12.0"/>
+  <PARAM id="coup_room" value="50.0"/>
+  <PARAM id="coup_walls" value="0.0"/>
+  <PARAM id="m1_distance" value="1.5"/>
   <PARAM id="m1_exciter" value="5.0"/>
   <PARAM id="m1_force" value="6.0"/>
   <PARAM id="m1_geom" value="9.0"/>
-  <PARAM id="m1_hardness" value="0.5"/>
+  <PARAM id="m1_hardness" value="0.65"/>
   <PARAM id="m1_out_mix" value="1.0"/>
   <PARAM id="m1_shape" value="0.25"/>
   <PARAM id="m1_size" value="0.141"/>
-  <PARAM id="m1_voice_air" value="1.0"/>
+  <PARAM id="m1_voice_air" value="2.0"/>
   <PARAM id="m1_voice_singer" value="1.0"/>
   <PARAM id="m1_voice_style" value="1.0"/>
   <PARAM id="m1_voicing" value="2.0"/>

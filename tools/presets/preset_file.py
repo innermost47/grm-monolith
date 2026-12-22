@@ -6,6 +6,8 @@ import os
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 OUT_DIR = os.path.join(ROOT, "assets", "presets")
 MODULES = 4
+# The large reverberant hall the melodic presets play in: the widest room, its hardest surfaces, nothing in it.
+HALL = {"coup_room": 50.0, "coup_walls": 0, "coup_floor": 0, "coup_ceiling": 0, "coup_furnish": 0.0}
 
 
 def write(name, modules, room):
