@@ -14,7 +14,7 @@ namespace instrument
 		int wire(const Model &model, int i, int key)
 		{
 			const auto &module = model.modules[i];
-			const double frequency = Tuning::noteFrequency(key + module.pitchOffset);
+			const double frequency = Tuning::noteFrequency(key + module.keyShift + module.pitchOffset);
 			return StringSetSolver::select(model.noteMaps[i].stringSet, frequency, module.stringCourse);
 		}
 
@@ -62,7 +62,7 @@ namespace instrument
 			const auto &module = model.modules[i];
 			if (!module.keyboardEnabled || module.geom == GEOM_OFF)
 				continue;
-			if (!model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
+			if (!module.hearsKey(key) || !model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
 			{
 				routed |= 1u << i;
 				continue;

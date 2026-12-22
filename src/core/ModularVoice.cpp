@@ -184,9 +184,11 @@ namespace instrument
 
 	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed)
 	{
-		const double f0 = Tuning::noteFrequency(n);
-		for (double &f : moduleF0)
-			f = f0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			keyShift[i] = m.modules[i].keyShift;
+			moduleF0[i] = keyFrequency(i, n);
+		}
 		arm(m, sr);
 		note = n;
 		restrike(m, vel, routed);
@@ -201,7 +203,7 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if ((routed & (1u << i)) || !Drums::answers(m.modules[i], note))
+			if ((routed & (1u << i)) || !m.modules[i].hearsKey(note) || !Drums::answers(m.modules[i], note))
 			{
 				silenceModule(i);
 				continue;
@@ -209,6 +211,12 @@ namespace instrument
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
 			strokeKey[i] = note;
+			if (keyShift[i] != m.modules[i].keyShift)
+			{
+				keyShift[i] = m.modules[i].keyShift;
+				moduleF0[i] = keyFrequency(i, note);
+				bodyStale[i] = true;
+			}
 			moduleKeyboardPosition[i] = keyboardPosition(note);
 			if (m.modules[i].keyboardEnabled)
 			{
@@ -242,11 +250,11 @@ namespace instrument
 		if (openKey[i] >= 0 || !keyHeld(i) || keyboardClock >= chordDeadline[i] || onCurrentFret(i, key))
 			return false;
 		const int high = std::max(keyboardKey[i], key);
-		const double base = std::min(moduleF0[i], Tuning::noteFrequency(key));
+		const double base = std::min(moduleF0[i], keyFrequency(i, key));
 		// A middle key is a landing point; leave the sounding pull untouched.
 		const bool interior = high == keyboardKey[i] && base == moduleF0[i];
 		const double pull = interior ? keyPull[i]
-			: Meend::fractionForRatio(pullLaw(i, base, m), Tuning::noteFrequency(high) / base);
+			: Meend::fractionForRatio(pullLaw(i, base, m), keyFrequency(i, high) / base);
 		if (pull < 0.0)
 			return false;
 
@@ -256,7 +264,7 @@ namespace instrument
 			return true;
 		keyboardKey[i] = high;
 		moduleF0[i] = base;
-		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(base));
+		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(base) - keyShift[i]);
 		if (key == high && pendingAttack[i])
 			moduleVelocity[i] = vel;
 		keyPull[i] = pull;
@@ -269,7 +277,7 @@ namespace instrument
 
 	bool ModularVoice::pullToKey(int i, int key, const Model &m)
 	{
-		const double target = Tuning::noteFrequency(key);
+		const double target = keyFrequency(i, key);
 		// Releasing tension can only descend as far as the original stop.
 		const double base = moduleF0[i];
 		if (target < base)
@@ -292,7 +300,7 @@ namespace instrument
 		if (openKey[i] < 0 || key < openKey[i] || key - openKey[i] > meend::PARDA_COUNT ||
 			m.modules[i].exciter != ExciterPluck || pendingAttack[i])
 			return false;
-		const double target = Tuning::noteFrequency(key);
+		const double target = keyFrequency(i, key);
 		const bool hammer = target > moduleF0[i];
 		const double length = key == openKey[i] ? courses::SITAR_LENGTH : pullLaw(i, target, m).speaking;
 		const auto &finger = m.noteMaps[i].finger;
@@ -379,7 +387,8 @@ namespace instrument
 		silenceTime = 0.0;
 		setTiming(sr);
 
-		moduleF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		keyShift[moduleIdx] = note >= 0 ? m.modules[moduleIdx].keyShift : 0; // the sequencer writes the notes themselves
+		moduleF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
 		strokeKey[moduleIdx] = noteNum;
 		moduleHasNote[moduleIdx] = true;
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
@@ -401,7 +410,7 @@ namespace instrument
 		const auto &module = m.modules[i];
 		if (keyboardKey[i] >= 0 && m.noteMaps[i].stringSet == Sitar && legato(module.voicing) && module.exciter == ExciterPluck)
 		{
-			const double pitch = keyboardKey[i] + module.pitchOffset;
+			const double pitch = keyboardKey[i] + keyShift[i] + module.pitchOffset;
 			const int wire = StringSetSolver::select(Sitar, Tuning::noteFrequency(pitch), module.stringCourse);
 			if (wire >= 0 && pitch == courses::SITAR_KEYS[wire])
 				openKey[i] = keyboardKey[i];
@@ -443,7 +452,7 @@ namespace instrument
 		// A hand cannot slide from one stroke to the next: it strikes again.
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx] || Drums::playsStrokes(m.modules[moduleIdx]))
 			return false;
-		glideTargetF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		glideTargetF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
 		moduleStrikeZone[moduleIdx] = strikeZone;
 		moduleHardnessAmount[moduleIdx] = hardness;
 		gliding[moduleIdx] = true;
@@ -465,7 +474,7 @@ namespace instrument
 		}
 		else
 			moduleF0[i] = glideTargetF0[i] * std::pow(2.0, -remaining / SEMITONES_PER_OCTAVE);
-		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(moduleF0[i]));
+		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(moduleF0[i]) - keyShift[i]);
 		return true;
 	}
 

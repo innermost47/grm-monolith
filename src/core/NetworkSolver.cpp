@@ -5,9 +5,11 @@
 #include "core/LoadedHead.h"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
+#include "core/KeyRangeConstants.hpp"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <tuple>
 #include <iterator>
 #include <map>
 #include <string>
@@ -92,6 +94,9 @@ namespace instrument
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.keytrack = s[p + "keytrack"] >= 0.5f;
 			m.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
+			std::tie(m.lowKey, m.highKey) = std::minmax(readChoice(s, p + keyrange::LOW_ID), readChoice(s, p + keyrange::HIGH_ID));
+			// A body that keeps its own pitch, or a drum's strokes, has no octave to play in.
+			m.keyShift = s[p + "keytrack"] >= 0.5f ? OCTAVE_SEMITONES * (readChoice(s, p + keyrange::OCTAVE_ID) - keyrange::OCTAVES) : 0;
 			m.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
 			m.pitchOffset = s[p + "pitch"];
 			m.size = s[p + "size"];
@@ -306,7 +311,7 @@ namespace instrument
 				if (!map.chikari.handles(action) && !map.tarab.handles(action))
 					continue;
 				const int key = static_cast<int>(std::lround(settings.get(prefix + sitar::id(j), static_cast<float>(action))));
-				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && !map.openKey(key))
+				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && m.hearsKey(key) && !map.openKey(key))
 					map.gestures[key] = static_cast<unsigned char>(action);
 			}
 			if (m.geom != GEOM_OFF)

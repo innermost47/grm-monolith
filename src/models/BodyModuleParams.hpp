@@ -46,6 +46,9 @@ namespace instrument
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
 		bool sequencerEnabled = true;
 		bool autoTanpura = false;
+		int lowKey = MIDI_NOTE_MIN, highKey = MIDI_NOTE_MAX; // the keyboard's share of this module
+		int keyShift = 0; // semitones from the key to the note it plays
+		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly
 		double pitchOffset = 0.0; // semitones
 		double size = 0.65;		 // m: string/bar length, membrane/plate/bell diameter, tube or vocal tract length

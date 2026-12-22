@@ -16,7 +16,7 @@ namespace
 }
 
 DrumEditor::DrumEditor(juce::AudioProcessorValueTreeState &s, const juce::String &p)
-	: knobs(s, p),
+	: knobs(s, p), range(s, p),
 	  drumLink(*s.getParameter(p + instrument::drums::PARAMETER), [this](float value) { drum = juce::roundToInt(value); refresh(); }),
 	  trackLink(*s.getParameter(p + "keytrack"), [this](float value) { tracked = value >= 0.5f; refresh(); }),
 	  voicingLink(s, p + "voicing", filled(voicing, *s.getParameter(p + "voicing")))
@@ -31,7 +31,7 @@ DrumEditor::DrumEditor(juce::AudioProcessorValueTreeState &s, const juce::String
 	hint.setColour(juce::Label::textColourId, juce::Colour(palette.mediumGrey));
 	hint.setJustificationType(juce::Justification::topLeft);
 	hint.setMinimumHorizontalScale(1.0f);
-	for (auto *child : std::initializer_list<juce::Component *>{&drums, &voicing, &hint, &keyboard})
+	for (auto *child : std::initializer_list<juce::Component *>{&drums, &voicing, &range, &hint, &keyboard})
 		addAndMakeVisible(child);
 	drumLink.sendInitialUpdate();
 	trackLink.sendInitialUpdate();
@@ -80,6 +80,8 @@ void DrumEditor::resized()
 	drums.setBounds(area.removeFromTop(sizes.buttonHeight));
 	area.removeFromTop(space.md);
 	voicing.setBounds(area.removeFromTop(sizes.buttonHeight));
+	area.removeFromTop(space.md);
+	range.setBounds(area.removeFromTop(sizes.buttonHeight));
 	area.removeFromTop(space.md);
 	hint.setBounds(area.removeFromTop(sizes.drumHint));
 	keyboard.setBounds(area);

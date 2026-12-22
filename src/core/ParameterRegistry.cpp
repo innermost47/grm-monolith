@@ -4,6 +4,7 @@
 #include "core/DrumConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
+#include "core/KeyRangeConstants.hpp"
 #include <algorithm>
 #include <iterator>
 #include "core/StringSetConstants.hpp"
@@ -359,6 +360,13 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + jingles::PARAMETER, "Bells", {std::begin(jingles::NAMES), std::end(jingles::NAMES)}));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + flutes::PARAMETER, "Flute", {std::begin(flutes::NAMES), std::end(flutes::NAMES)}));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + keyrange::LOW_ID, "First Key", pitches, MIDI_NOTE_MIN));
+				p.push_back(ParamDef::Menu(modulePrefix(i) + keyrange::HIGH_ID, "Last Key", pitches, MIDI_NOTE_MAX));
+				p.push_back(ParamDef::Menu(modulePrefix(i) + keyrange::OCTAVE_ID, "Octave",
+					{std::begin(keyrange::OCTAVE_NAMES), std::end(keyrange::OCTAVE_NAMES)}, keyrange::OCTAVES));
+			}
 			return p;
 		}();
 

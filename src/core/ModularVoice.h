@@ -8,6 +8,7 @@
 #include "core/LfoRouting.hpp"
 #include "core/GestureSource.h"
 #include "core/ResonatorBank.h"
+#include "core/Tuning.h"
 #include "core/SnareBed.h"
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
@@ -151,6 +152,8 @@ namespace instrument
 		ExciterRack exciters[NUM_MODULES];
 		LfoRouting::Oscillators lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
+		int keyShift[NUM_MODULES] = {}; // semitones from the key of a module to its note
+		double keyFrequency(int moduleIdx, int key) const { return Tuning::noteFrequency(key + keyShift[moduleIdx]); }
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};

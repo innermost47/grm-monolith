@@ -9,6 +9,7 @@
 #include "widgets/StringCourseMenu.h"
 #include "widgets/DrumEditor.h"
 #include "widgets/FluteMenu.h"
+#include "widgets/KeyRangeControl.h"
 #include "widgets/JingleMenu.h"
 #include "widgets/MeendControl.h"
 #include "widgets/SitarEditor.h"
@@ -304,6 +305,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				if (geom == instrument::GEOM_OPEN_TUBE || geom == instrument::GEOM_CLOSED_TUBE)
 					shown->addControl(std::make_unique<FluteMenu>(state, ms.prefix));
 				shown->addParameterMenu(state, ms.prefix + "voicing");
+				shown->addControl(std::make_unique<KeyRangeControl>(state, ms.prefix));
 				shown->addButton("Done");
 				presentDialog(std::move(shown));
 				return;
@@ -316,6 +318,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 			shown->addParameterMenu(state, ms.prefix + "string_bridge");
 			shown->addParameterMenu(state, ms.prefix + instrument::bridge::THREAD_ID);
 			shown->addParameterMenu(state, ms.prefix + "voicing");
+			shown->addControl(std::make_unique<KeyRangeControl>(state, ms.prefix));
 			shown->addControl(std::make_unique<MeendControl>(state, ms.prefix));
 			auto &drone = shown->addParameterSwitch(state, ms.prefix + instrument::AUTO_TANPURA_ID, "Auto tanpura  /  Play with transport");
 			shown->enableForChoice(drone, *state.getParameter(ms.prefix + "string_set"), instrument::Tanpura);

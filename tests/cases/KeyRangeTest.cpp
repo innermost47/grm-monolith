@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/KeyRangeTest.h"
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "core/KeyboardVoices.h"
+#include "core/KeyRangeConstants.hpp"
+#include "core/NetworkSolver.h"
+#include "core/ParameterRegistry.h"
+#include "core/Tuning.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	bool KeyRangeTest::run()
+	{
+		using namespace instrument;
+		bool ok = true;
+		const auto check = [&](bool condition, const char *what)
+		{
+			std::printf("  [%s] %s\n", condition ? "ok" : "FAIL", what);
+			ok &= condition;
+		};
+		constexpr int SPLIT = 60, OCTAVE_UP = 1;
+		auto settings = ParameterRegistry::defaults();
+		const auto set = [&](int module, const char *suffix, double value) { settings.values.at(ParameterRegistry::modulePrefix(module) + suffix) = static_cast<float>(value); };
+		set(0, "geom", GEOM_STRING);
+		set(1, "geom", GEOM_BAR);
+		set(0, keyrange::HIGH_ID, SPLIT - 1);
+		set(1, keyrange::LOW_ID, SPLIT);
+		set(1, keyrange::OCTAVE_ID, keyrange::OCTAVES + OCTAVE_UP);
+		set(0, "voicing", static_cast<double>(Voicing::MonoLegato));
+		auto model = std::make_unique<Model>();
+		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+			return false;
+
+		auto voices = std::make_unique<KeyboardVoices>();
+		const auto heard = [&](ModularVoice &voice)
+		{
+			unsigned modules = 0;
+			for (int i = 0; i < static_cast<int>(0.05 * DEFAULT_SAMPLE_RATE); ++i)
+			{
+				voice.tick(*model);
+				for (int m = 0; m < 2; ++m)
+					modules |= std::abs(voice.getModuleOutput(m)) > 0.0 ? 1u << m : 0u;
+			}
+			return modules;
+		};
+		const int left = voices->attack(*model, SPLIT - 1, 0.8, DEFAULT_SAMPLE_RATE);
+		check(left >= 0 && heard((*voices)[left]) == 1u, "the last key of the first range plays only the first module");
+		const int right = voices->attack(*model, SPLIT, 0.8, DEFAULT_SAMPLE_RATE);
+		check(right >= 0 && right != left && heard((*voices)[right]) == 2u, "the next key plays only the second, without a legato across the split");
+		if (right < 0)
+			return false;
+		check(std::abs((*voices)[right].getModuleFrequency(1) / Tuning::noteFrequency(SPLIT + OCTAVE_UP * OCTAVE_SEMITONES) - 1.0) < 1e-9, "one octave up from its key");
+
+		auto sequenced = std::make_unique<ModularVoice>();
+		sequenced->arm(*model, DEFAULT_SAMPLE_RATE);
+		sequenced->triggerModule(1, SPLIT - 12, 0.8, *model, DEFAULT_SAMPLE_RATE);
+		check(std::abs(sequenced->getModuleFrequency(1) / Tuning::noteFrequency(SPLIT - 12) - 1.0) < 1e-9, "the sequencer keeps its own notes");
+
+		set(1, keyrange::OCTAVE_ID, keyrange::OCTAVES);
+		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+			return false;
+		voices->reset();
+		const int plain = voices->attack(*model, SPLIT, 0.8, DEFAULT_SAMPLE_RATE);
+		check(plain >= 0 && std::abs((*voices)[plain].getModuleFrequency(1) / Tuning::noteFrequency(SPLIT) - 1.0) < 1e-9, "and as played without a shift");
+
+		// The drone keys of a sitar leave the left hand to another module.
+		set(0, "exciter", ExciterPluck);
+		set(0, "string_set", Sitar);
+		set(0, "chikari_enabled", 1);
+		set(0, keyrange::LOW_ID, 0);
+		set(0, keyrange::HIGH_ID, 127);
+		bool gestures = NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && model->noteMaps[0].openKey(36);
+		set(0, keyrange::LOW_ID, SPLIT);
+		gestures &= NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && !model->noteMaps[0].openKey(36);
+		check(gestures, "the drone keys of a sitar stay inside its range");
+		return ok;
+	}
+}
