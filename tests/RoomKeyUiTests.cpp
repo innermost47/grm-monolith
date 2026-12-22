@@ -88,7 +88,7 @@ int main(int argc, char **argv)
 		}
 		ok &= foundDepth && foundSwitch && foundPhase;
 	}
-	// The room switched off: nothing in its panel nor the distances act, and its own switch stays at hand.
+	// The room switched off: nothing in its panel acts but its own switch; the distances still set the levels.
 	auto *heard = state.getParameter(instrument::ROOM_ON_ID);
 	mode->setValueNotifyingHost(1.0f);
 	heard->setValueNotifyingHost(0.0f);
@@ -96,11 +96,23 @@ int main(int argc, char **argv)
 	ok &= power && power->isEnabled() && power->isVisible() && !power->getToggleState() && !view->isEnabled();
 	for (auto &item : room.getControls())
 		ok &= !item->control->isEnabled();
-	for (auto &[id, knob] : mixer.modulatableSliders())
-		ok &= knob->isEnabled() == !id.endsWith("_distance");
+	for (const auto &item : mixer.modulatableSliders())
+		ok &= item.second->isEnabled();
 	heard->setValueNotifyingHost(1.0f);
 	ok &= view->isEnabled();
 	mode->setValueNotifyingHost(0.0f);
+	// In a host, each strip chooses what its separate output carries.
+	if (processor->isHostDriven())
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		{
+			auto *output = mixer.outputButton(m);
+			ok &= output != nullptr && output->getButtonText() == "Dry";
+			state.getParameter("m" + juce::String(m + 1) + "_" + instrument::STEM_ROOM_ID)->setValueNotifyingHost(1.0f);
+			ok &= output != nullptr && output->getToggleState() && output->getButtonText() == "Room";
+			state.getParameter("m" + juce::String(m + 1) + "_" + instrument::STEM_ROOM_ID)->setValueNotifyingHost(0.0f);
+		}
+	else
+		ok = false;
 	ok &= toggle.getCentreX() == depthKnob.getCentreX() && toggle.getY() - depthKnob.getBottom() == 3;
 	{
 		GrmMonolithPluginEditor editor(*processor);

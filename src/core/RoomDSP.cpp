@@ -96,6 +96,7 @@ namespace instrument
 			directLeft[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
 			directRight[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
 			directGain[m].snap(cfg.direct_gain[m]);
+			dryGain[m].snap(dryTarget(m));
 		}
 		early.reset(cfg);
 		keys.reset();
@@ -105,7 +106,19 @@ namespace instrument
 
 	void RoomDSP::applyConfig(const RoomConfig &config)
 	{
+		configure(config, true, true);
+	}
+
+	void RoomDSP::applyConfig(const RoomConfig &config, bool heard)
+	{
+		configure(config, heard, false);
+	}
+
+	void RoomDSP::configure(const RoomConfig &config, bool heard, bool atDistance)
+	{
+		dryAtDistance = atDistance;
 		cfg = config;
+		cfg.heard = config.heard && heard;
 		gate.wake(); // the paths glide to their new place before the next note
 		if (prepared && silentSinceReset)
 			reset();
@@ -199,12 +212,17 @@ namespace instrument
 	void RoomDSP::mixDry(const ModuleSignals &in, double &l, double &r)
 	{
 		if (presence >= 1.0)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+				dryGain[m].snap(dryTarget(m));
 			return;
+		}
 		double dryL = 0.0, dryR = 0.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			dryL += in.left[m];
-			dryR += in.right[m];
+			const double gain = dryGain[m].toward(dryTarget(m), ROOM_LOSS_SMOOTHING);
+			dryL += gain * in.left[m];
+			dryR += gain * in.right[m];
 		}
 		l = presence * l + (1.0 - presence) * dryL;
 		r = presence * r + (1.0 - presence) * dryR;

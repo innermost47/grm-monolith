@@ -214,7 +214,11 @@ void GrmMonolithAudioProcessor::writeSound(const std::vector<float>& values)
 void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
 	solver->setSampleRate(sampleRate);
-	engine.prepare(sampleRate, samplesPerBlock);
+	unsigned stems = 0; // the separate outputs the host has enabled
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		if (const auto *bus = getBus(false, m + 1); bus != nullptr && bus->isEnabled() && bus->getNumberOfChannels() > 0)
+			stems |= 1u << m;
+	engine.prepare(sampleRate, samplesPerBlock, stems);
 
 	instrument::Model initialModel;
 	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, initialModel))

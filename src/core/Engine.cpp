@@ -9,14 +9,19 @@
 
 namespace instrument
 {
-	void Engine::prepare(double sr, int)
+	void Engine::prepare(double sr, int, unsigned stems)
 	{
 		sampleRate = sr;
-		room.prepare(sr);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if ((stems & (1u << m)) == 0)
+				stemRooms[m].reset();
+			else if (!stemRooms[m])
+				stemRooms[m] = std::make_unique<RoomDSP>();
+		eachRoom([sr](RoomDSP &r) { r.prepare(sr); });
 		for (auto &rig : rigs)
 			rig.prepare(sr, RIG_REST_SECONDS);
 		configureBridges();
-		room.keyRenderer().configure(model.roomKeys);
+		configureRooms();
 		output.prepare(sr);
 		for (auto &stem : stemOutputs)
 			stem.prepare(sr);
@@ -51,7 +56,7 @@ namespace instrument
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
 		if (roomPrepared)
-			room.reset();
+			eachRoom([](RoomDSP &r) { r.reset(); });
 		output.reset();
 		for (auto &stem : stemOutputs)
 			stem.reset();
@@ -76,6 +81,18 @@ namespace instrument
 		masterPeakR.store(0.0f);
 	}
 
+	void Engine::configureRooms()
+	{
+		room.applyConfig(model.room);
+		room.keyRenderer().configure(model.roomKeys);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (stemRooms[m])
+			{
+				stemRooms[m]->applyConfig(model.room, model.modules[m].stemInRoom);
+				stemRooms[m]->keyRenderer().configure(model.roomKeys, model.modules[m].stemInRoom);
+			}
+	}
+
 	bool Engine::updateModel(const Model &m)
 	{
 		if (m.solvedSampleRate != sampleRate)
@@ -87,8 +104,7 @@ namespace instrument
 				replaced |= 1u << i;
 		model = m;
 		configureBridges();
-		room.applyConfig(m.room);
-		room.keyRenderer().configure(m.roomKeys);
+		configureRooms();
 
 		voices.update(m, sampleRate, replaced);
 		if (sequencerVoice.isActive())
@@ -139,7 +155,7 @@ namespace instrument
 			voice.arm(model, sampleRate, automatic);
 		}
 		voice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, strikeZone, hardness);
-		room.keyRenderer().attack(slot, moduleIdx);
+		eachRoom([&](RoomDSP &r) { r.keyRenderer().attack(slot, moduleIdx); });
 	}
 
 	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness)
@@ -177,7 +193,7 @@ namespace instrument
 		if (slot < 0)
 			return;
 		for (int m = 0; m < NUM_MODULES; ++m)
-			room.keyRenderer().attack(slot, m);
+			eachRoom([&](RoomDSP &r) { r.keyRenderer().attack(slot, m); });
 		voiceCompressors[slot].reset();
 	}
 
@@ -308,6 +324,8 @@ namespace instrument
 			modules.right[m] += right;
 			if (roomPrepared && keyGain > 0.0 && model.modules[m].geom != GEOM_OFF)
 				room.keyRenderer().emit(index, m, v.getModuleNote(m), mono * keyGain, left * keyGain, right * keyGain);
+			if (stemRooms[m] && stemKeyMix[m] > 0.0 && model.modules[m].geom != GEOM_OFF)
+				stemRooms[m]->keyRenderer().emit(index, m, v.getModuleNote(m), mono * stemKeyMix[m], left * stemKeyMix[m], right * stemKeyMix[m]);
 		}
 	}
 
@@ -337,7 +355,7 @@ namespace instrument
 			strings.reset();
 		for (auto &wires : sympatheticWires)
 			wires.reset();
-		room.reset();
+		eachRoom([](RoomDSP &r) { r.reset(); });
 		output.reset();
 		for (auto &stem : stemOutputs)
 			stem.reset();
@@ -410,6 +428,20 @@ namespace instrument
 		}
 	}
 
+	void Engine::renderStem(int m, const ModuleSignals &played, const ModuleSignals &board, double headroomGain, double levelGain,
+							double &left, double &right)
+	{
+		// What the keys do not place themselves, like the main mix.
+		const double manualGain = headroomGain - stemKeyMix[m];
+		ModuleSignals alone;
+		alone.source[m] = played.source[m] * manualGain + board.source[m] * headroomGain;
+		alone.left[m] = played.left[m] * manualGain + board.left[m] * headroomGain;
+		alone.right[m] = played.right[m] * manualGain + board.right[m] * headroomGain;
+		stemRooms[m]->process(alone, left, right);
+		left *= levelGain;
+		right *= levelGain;
+	}
+
 	void Engine::renderRange(const OutputBuses &buses, int startSample, int numSamples)
 	{
 		auto *left = buses.mainLeft + startSample;
@@ -431,6 +463,8 @@ namespace instrument
 			exchangeBridgeMotion();
 			const double keyMix = room.keyRenderer().beginSample();
 			const double keyGain = headroomGain * keyMix;
+			for (int m = 0; m < NUM_MODULES; ++m)
+				stemKeyMix[m] = stemRooms[m] ? headroomGain * stemRooms[m]->keyRenderer().beginSample() : 0.0;
 			for (int voice : voices)
 				mixVoice(voices[voice], voice, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			mixVoice(sequencerVoice, VOICE_POOL_SIZE, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
@@ -481,8 +515,15 @@ namespace instrument
 				if (!buses.hasStem(m))
 					continue;
 				double stemL, stemR;
-				stemOutputs[m].process(atOutputL, atOutputR, stemL, stemR);
-				silenceIfBroken(stemOutputs[m], nullptr, stemL, stemR);
+				if (stemRooms[m])
+					renderStem(m, modules, boardSignal, headroomGain, levelGain, stemL, stemR);
+				else
+				{
+					stemL = atOutputL;
+					stemR = atOutputR;
+				}
+				stemOutputs[m].process(stemL, stemR, stemL, stemR);
+				silenceIfBroken(stemOutputs[m], stemRooms[m].get(), stemL, stemR);
 				buses.moduleLeft[m][startSample + i] = static_cast<float>(stemL);
 				if (buses.moduleRight[m] != nullptr)
 					buses.moduleRight[m][startSample + i] = static_cast<float>(stemR);

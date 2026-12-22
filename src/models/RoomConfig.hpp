@@ -31,6 +31,6 @@ namespace instrument
 		// network carries the reflections that come after theirs (RoomLossDesign::designLateFeed).
 		LineLoss late_loss = {};
 		double wet = 0.0;
-		bool heard = true; // false: the modules leave dry, as if one metre away in the open
+		bool heard = true; // false: the modules leave dry, at the level of their direct sound
 	};
 }

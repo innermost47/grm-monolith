@@ -393,6 +393,8 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + roomkeys::PHASE_ID, "Key Distance Phase", toFloat(-ROOM_KEY_HALF_TURN),
 										   toFloat(ROOM_KEY_HALF_TURN), 0.0f, "deg"));
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + STEM_ROOM_ID, "Output In Room", false));
 			return p;
 		}();
 

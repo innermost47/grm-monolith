@@ -30,6 +30,8 @@ namespace instrument
 		// A room that has not sounded since its reset takes the configuration at once; one that sounds glides to it
 		// (lengths, losses and distances: a source that moves is heard moving).
 		void applyConfig(const RoomConfig &config);
+		// The same room, dry unless `heard`; its modules then leave as they are, whatever their distance.
+		void applyConfig(const RoomConfig &config, bool heard);
 		void process(const ModuleSignals &in, double &l, double &r);
 		RoomKeyRenderer &keyRenderer() { return keys; }
 
@@ -46,6 +48,10 @@ namespace instrument
 		AbsorbentDelay directLeft[NUM_MODULES];
 		AbsorbentDelay directRight[NUM_MODULES];
 		GlidingValue directGain[NUM_MODULES];
+		GlidingValue dryGain[NUM_MODULES];
+		bool dryAtDistance = true; // the dry sound keeps the level of the direct one
+		double dryTarget(int module) const { return dryAtDistance ? cfg.direct_gain[module] : 1.0; }
+		void configure(const RoomConfig &config, bool heard, bool atDistance);
 		EarlyReflections early;
 		RoomKeyRenderer keys;
 		bool prepared = false;

@@ -16,7 +16,7 @@ namespace instrument
 	public:
 		void prepare(double sampleRate);
 		void reset();
-		void configure(const RoomKeyMap &map);
+		void configure(const RoomKeyMap &map, bool heard = true);
 		void attack(int voice, int module);
 		double beginSample();
 		void emit(int voice, int module, double note, double mono, double left, double right);

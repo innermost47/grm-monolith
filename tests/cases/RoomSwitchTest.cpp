@@ -24,6 +24,7 @@ namespace grmtest
 		auto room = std::make_unique<RoomDSP>();
 		auto on = SolvedRoom::make(SIZE, ABSORPTION), off = on;
 		off.heard = false;
+		const double direct = on.direct_gain[0];
 		room->prepare(DEFAULT_SAMPLE_RATE);
 		room->applyConfig(on);
 
@@ -39,7 +40,7 @@ namespace grmtest
 				double l, r;
 				room->process(SolvedRoom::firstModule(x, x), l, r);
 				step = std::max(step, std::abs(l - last));
-				fromDry = std::max(fromDry, std::abs(l - x));
+				fromDry = std::max(fromDry, std::abs(l - direct * x));
 				peak = std::max(peak, std::abs(l));
 				last = l;
 			}
@@ -52,7 +53,7 @@ namespace grmtest
 		play(2.0 * ROOM_SWITCH_SECONDS, 1.0, step, fromDry, peak);
 		check(step < 1.5 * steady, "it leaves without a click");
 		play(0.1, 1.0, step, fromDry, peak);
-		check(fromDry == 0.0, "then the modules leave exactly dry");
+		check(fromDry == 0.0, "then the modules leave exactly dry, at the level of their direct sound");
 		play(6.0, 0.0, step, fromDry, peak);
 		check(peak == 0.0, "no tail is left behind");
 
@@ -61,6 +62,15 @@ namespace grmtest
 		check(peak < 1e-4, "the room comes back empty");
 		play(0.5, 1.0, step, fromDry, peak);
 		check(fromDry > 0.1 && std::isfinite(peak), "and answers again");
+
+		// A separate output leaves its module as it is, whatever its distance.
+		auto stem = std::make_unique<RoomDSP>();
+		stem->prepare(DEFAULT_SAMPLE_RATE);
+		stem->applyConfig(on, false);
+		double l, r;
+		const auto in = SolvedRoom::firstModule(1.0, 1.0);
+		stem->process(in, l, r);
+		check(l == in.left[0] && direct != 1.0, "a dry separate output keeps its own level");
 		return ok;
 	}
 }

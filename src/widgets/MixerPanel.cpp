@@ -41,6 +41,19 @@ MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAud
 		ch->label->setColour(juce::Label::textColourId, col);
 		addAndMakeVisible(*ch->label);
 
+		if (processor.isHostDriven())
+		{
+			ch->output = std::make_unique<juce::TextButton>("Dry");
+			auto &output = *ch->output;
+			output.setClickingTogglesState(true);
+			output.setColour(juce::TextButton::buttonOnColourId, col);
+			output.setColour(juce::TextButton::textColourOnId, juce::Colour(palette.obsidian));
+			output.setTooltip("What this module's separate output carries when the host enables it: the module dry, or in the room");
+			output.onStateChange = [&output] { output.setButtonText(output.getToggleState() ? "Room" : "Dry"); };
+			ch->outputAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, prefix + instrument::STEM_ROOM_ID, output);
+			addAndMakeVisible(output);
+		}
+
 		channels.push_back(std::move(ch));
 	}
 
@@ -65,12 +78,12 @@ MixerPanel::MixerPanel(juce::AudioProcessorValueTreeState& apvts, GrmMonolithAud
 	addAndMakeVisible(*masterChannel->label);
 
 	roomMode = std::make_unique<RoomModeWatcher>(apvts,
-		[this](bool heard, bool keyed)
+		[this](bool, bool keyed)
 		{
 			for (auto &channel : channels)
 				for (auto &knob : channel->place)
 					if (knob->getParameterId().endsWith("_distance"))
-						knob->setEnabled(heard && !keyed);
+						knob->setEnabled(!keyed);
 		});
 }
 
@@ -128,6 +141,11 @@ void MixerPanel::resized()
 			knob->setBounds(placeRow.removeFromLeft(knobW).toNearestInt());
 		r.removeFromBottom(4.0f);
 
+		if (channels[i]->output)
+		{
+			channels[i]->output->setBounds(r.removeFromBottom(OUTPUT_HEIGHT).reduced(3.0f, 0.0f).toNearestInt());
+			r.removeFromBottom(2.0f);
+		}
 		channels[i]->label->setBounds(r.removeFromBottom(16.0f).toNearestInt());
 		r.removeFromBottom(2.0f);
 

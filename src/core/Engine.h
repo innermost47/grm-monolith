@@ -3,6 +3,7 @@
 #pragma once
 #include "core/LidFilter.h"
 #include <atomic>
+#include <memory>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
@@ -23,7 +24,7 @@ namespace instrument
 	class Engine
 	{
 	public:
-		void prepare(double sampleRate, int samplesPerBlock);
+		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0);
 		// Immediately silences every voice and clears all room, compressor and meter state.
 		void reset();
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
@@ -76,6 +77,8 @@ namespace instrument
 				  double transportPpq, double bpm, double masterGain, double keyGain);
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 		void clearAfterDivergence();
+		void renderStem(int module, const ModuleSignals &played, const ModuleSignals &board, double headroomGain, double levelGain,
+						double &left, double &right);
 		void openVoice(int slot); // a slot the keyboard has just started, -1 for none
 
 		double sampleRate = 48000.0;
@@ -92,6 +95,19 @@ namespace instrument
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, float strikeZone, float hardness, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
 		RoomDSP room;
+		// The same room around one module alone, for each separate output the host has enabled: their sum is the
+		// main mix before its output stage. Dry until its module asks for the room.
+		std::unique_ptr<RoomDSP> stemRooms[NUM_MODULES];
+		double stemKeyMix[NUM_MODULES] = {};
+		template <class Action>
+		void eachRoom(Action action)
+		{
+			action(room);
+			for (auto &stem : stemRooms)
+				if (stem)
+					action(*stem);
+		}
+		void configureRooms();
 		double solo[NUM_MODULES]{};
 		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};
 		double boardLeft[NUM_MODULES]{}, boardRight[NUM_MODULES]{};

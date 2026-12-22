@@ -25,9 +25,9 @@ namespace instrument
 		mix = enabled ? 1.0 : 0.0;
 	}
 
-	void RoomKeyRenderer::configure(const RoomKeyMap &map)
+	void RoomKeyRenderer::configure(const RoomKeyMap &map, bool heard)
 	{
-		enabled = map.enabled;
+		enabled = map.enabled && heard;
 		if (!started)
 			mix = enabled ? 1.0 : 0.0;
 		// Keep the last active paths for new attacks during the fade back to manual distance.

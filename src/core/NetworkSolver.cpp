@@ -112,6 +112,7 @@ namespace instrument
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
 			m.flute = readChoice(s, p + flutes::PARAMETER);
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
+			m.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
 			m.onRelease = s.get(p + touch::TRIGGER_ID, 0.0f) >= 0.5f;
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
