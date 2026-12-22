@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/PhraseEdit.h"
+#include <algorithm>
+#include <cmath>
+#include "core/GestureTargets.h"
+
+namespace instrument
+{
+	namespace
+	{
+		bool inside(double t, double from, double to) { return t >= from && t <= to; }
+
+		auto firstAfter(Phrase::Curve &curve, double time)
+		{
+			return std::upper_bound(curve.begin(), curve.end(), time, [](double t, const GesturePoint &p) { return t < p.time; });
+		}
+	}
+
+	int PhraseEdit::insert(Phrase::Curve &curve, GesturePoint point)
+	{
+		return static_cast<int>(curve.insert(firstAfter(curve, point.time), point) - curve.begin());
+	}
+
+	void PhraseEdit::anchor(Phrase::Curve &curve, double time, bool held)
+	{
+		if (curve.empty())
+			return;
+		const auto next = firstAfter(curve, time);
+		if (next == curve.begin() || next == curve.end() || (next - 1)->time == time || (next - 1)->bend == 0.0f || held)
+		{
+			insert(curve, {time, Phrase::valueAt(curve, time, held)});
+			return;
+		}
+		// The part of a power curve next to its origin is the same power curve; the other part is drawn in steps.
+		const auto before = curve;
+		const auto from = *(next - 1), to = *next;
+		const bool originFirst = from.bend < 0.0f;
+		Phrase::Curve added;
+		for (int k = 0; k <= PHRASE_BEND_STEPS; ++k)
+		{
+			const double share = static_cast<double>(k) / PHRASE_BEND_STEPS;
+			const double t = originFirst ? time + share * (to.time - time) : from.time + share * (time - from.time);
+			if (t > from.time && t < to.time)
+				added.push_back({t, Phrase::valueAt(before, t, false)});
+		}
+		const auto index = next - curve.begin();
+		if (!originFirst)
+		{
+			curve[static_cast<std::size_t>(index - 1)].bend = 0.0f;
+			added.back().bend = from.bend;
+		}
+		curve.insert(curve.begin() + index, added.begin(), added.end());
+	}
+
+	void PhraseEdit::write(Phrase &phrase, int target, double from, double to, const Phrase::Curve &points)
+	{
+		auto &curve = phrase.curve(target);
+		const bool held = GestureTargets::isSwitch(target);
+		anchor(curve, from, held);
+		anchor(curve, to, held);
+		Phrase::Curve result;
+		for (const auto &p : curve)
+			if (p.time <= from)
+				result.push_back(p);
+		if (!result.empty())
+			result.back().bend = 0.0f;
+		result.insert(result.end(), points.begin(), points.end());
+		// Two anchors at the end keep the value the outside had there.
+		bool first = true;
+		for (const auto &p : curve)
+			if (p.time >= to && to > from)
+			{
+				if (first && !result.empty())
+					result.back().bend = 0.0f;
+				first = false;
+				result.push_back(p);
+			}
+		curve = std::move(result);
+	}
+
+	void PhraseEdit::erase(Phrase &phrase, PhraseLanes lanes, double from, double to)
+	{
+		if (lanes[NOTE_LANE])
+			phrase.notes.erase(std::remove_if(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return n.start >= from && n.start < to; }), phrase.notes.end());
+		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+			if (lanes[static_cast<std::size_t>(t)])
+			{
+				auto &c = phrase.curve(t);
+				c.erase(std::remove_if(c.begin(), c.end(), [&](const auto &p) { return inside(p.time, from, to); }), c.end());
+			}
+	}
+
+	PhraseClip PhraseEdit::copy(const Phrase &phrase, PhraseLanes lanes, double from, double to)
+	{
+		PhraseClip clip;
+		clip.length = to - from;
+		clip.lanes = lanes;
+		if (lanes[NOTE_LANE])
+			for (auto n : phrase.notes)
+			{
+				const double end = std::min(n.end(), to);
+				n.start = std::max(n.start, from);
+				n.length = end - n.start;
+				n.start -= from;
+				if (n.length > 0.0)
+					clip.notes.push_back(n);
+			}
+		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		{
+			if (!lanes[static_cast<std::size_t>(t)] || phrase.curve(t).empty())
+				continue;
+			auto curve = phrase.curve(t);
+			anchor(curve, from, GestureTargets::isSwitch(t));
+			anchor(curve, to, GestureTargets::isSwitch(t));
+			for (auto p : curve)
+				if (inside(p.time, from, to))
+				{
+					p.time -= from;
+					clip.curves[static_cast<std::size_t>(t)].push_back(p);
+				}
+		}
+		return clip;
+	}
+
+	void PhraseEdit::paste(Phrase &phrase, const PhraseClip &clip, double at)
+	{
+		const double end = std::min(at + clip.length, phrase.length);
+		if (clip.lanes[NOTE_LANE])
+		{
+			// What was sounding before the stretch stops there, what was in it is replaced.
+			erase(phrase, lane(NOTE_LANE), at, end);
+			for (auto &n : phrase.notes)
+				if (n.start < at)
+					n.length = std::min(n.length, at - n.start);
+			for (auto n : clip.notes)
+			{
+				n.start += at;
+				if (n.start < end)
+					phrase.notes.push_back(n);
+			}
+		}
+		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		{
+			auto points = clip.curves[static_cast<std::size_t>(t)];
+			if (!clip.lanes[static_cast<std::size_t>(t)] || points.empty())
+				continue;
+			for (auto &p : points)
+				p.time += at;
+			points.erase(std::remove_if(points.begin(), points.end(), [&](const auto &p) { return p.time > end; }), points.end());
+			write(phrase, t, at, end, points);
+		}
+		phrase.arrange();
+	}
+
+	PhraseClip PhraseEdit::onLane(PhraseClip clip, int target)
+	{
+		if (clip.lanes.count() != 1 || clip.lanes[NOTE_LANE] || target == NOTE_LANE || clip.lanes[static_cast<std::size_t>(target)])
+			return clip;
+		for (std::size_t t = 0; t < clip.curves.size(); ++t)
+			if (clip.lanes[t])
+				clip.curves[static_cast<std::size_t>(target)] = std::move(clip.curves[t]);
+		if (GestureTargets::isSwitch(target))
+			for (auto &p : clip.curves[static_cast<std::size_t>(target)])
+				p.value = std::round(p.value);
+		clip.lanes = lane(target);
+		return clip;
+	}
+
+	void PhraseEdit::resize(Phrase &phrase, double length)
+	{
+		const bool whole = phrase.loopStart == 0.0 && phrase.loopEnd == phrase.length;
+		phrase.length = length;
+		if (whole)
+			phrase.loopEnd = length;
+		phrase.arrange();
+	}
+
+	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote)
+	{
+		Phrase phrase;
+		phrase.enabled = true;
+		const double step = grid.quarters(), bar = grid.barQuarters();
+		phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * bar;
+		const int count = grid.count();
+		for (int b = 0; b < PHRASE_DEFAULT_BARS; ++b)
+			for (int i = 0; i < count; ++i)
+			{
+				const auto &s = steps[static_cast<std::size_t>(i)];
+				if (!s.gate.load())
+					continue;
+				PhraseNote n;
+				n.start = b * bar + i * step;
+				n.note = s.note.load();
+				n.velocity = s.velocity.load();
+				int until = i + 1;
+				if (s.hold.load())
+					while (until < count && !steps[static_cast<std::size_t>(until)].gate.load())
+						++until;
+				// A slide reaches into the next step, which glides from it.
+				n.length = (until - i + (s.slide.load() ? 0.5 : 0.0)) * step;
+				phrase.notes.push_back(n);
+			}
+		if (phrase.notes.empty())
+			phrase.notes.push_back({0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY});
+		phrase.arrange();
+		return phrase;
+	}
+
+	void PhraseEdit::split(Phrase &phrase, double time)
+	{
+		const auto count = phrase.notes.size();
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			auto &n = phrase.notes[i];
+			if (n.start < time && n.end() > time)
+			{
+				auto tail = n;
+				tail.start = time;
+				tail.length = n.end() - time;
+				n.length = time - n.start;
+				phrase.notes.push_back(tail);
+			}
+		}
+		phrase.arrange();
+	}
+
+	void PhraseEdit::shift(Phrase &phrase, PhraseLanes lanes, double from, double to, double quarters, int semitones, float travel, float scale)
+	{
+		if (lanes[NOTE_LANE])
+			for (auto &n : phrase.notes)
+				if (n.start >= from && n.start < to)
+				{
+					n.start = std::max(0.0, n.start + quarters);
+					n.note += semitones;
+				}
+		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		{
+			if (!lanes[static_cast<std::size_t>(t)])
+				continue;
+			auto &c = phrase.curve(t);
+			// Moved points take the place of those they arrive on.
+			c.erase(std::remove_if(c.begin(), c.end(), [&](const auto &p) { return quarters != 0.0 && !inside(p.time, from, to) && inside(p.time, from + quarters, to + quarters); }), c.end());
+			float low = 1.0f, high = 0.0f;
+			for (const auto &p : c)
+				if (inside(p.time, from, to))
+				{
+					low = std::min(low, p.value);
+					high = std::max(high, p.value);
+				}
+			const float middle = 0.5f * (low + high);
+			for (auto &p : c)
+				if (inside(p.time, from, to))
+				{
+					p.time = std::clamp(p.time + quarters, 0.0, phrase.length);
+					p.value = middle + (p.value - middle) * scale + travel;
+				}
+		}
+		phrase.arrange();
+	}
+
+	Phrase::Curve PhraseEdit::simplify(const Phrase::Curve &points, float tolerance)
+	{
+		if (points.size() < 3)
+			return points;
+		std::vector<bool> keep(points.size(), false);
+		keep.front() = keep.back() = true;
+		std::vector<std::pair<std::size_t, std::size_t>> spans{{0, points.size() - 1}};
+		while (!spans.empty())
+		{
+			const auto [a, b] = spans.back();
+			spans.pop_back();
+			const double width = points[b].time - points[a].time;
+			float farthest = tolerance;
+			std::size_t split = 0;
+			for (std::size_t i = a + 1; i < b; ++i)
+			{
+				const double share = width > 0.0 ? (points[i].time - points[a].time) / width : 0.0;
+				const float line = points[a].value + static_cast<float>(share) * (points[b].value - points[a].value);
+				const float distance = std::abs(points[i].value - line);
+				if (distance > farthest)
+				{
+					farthest = distance;
+					split = i;
+				}
+			}
+			if (split != 0)
+			{
+				keep[split] = true;
+				spans.push_back({a, split});
+				spans.push_back({split, b});
+			}
+		}
+		Phrase::Curve result;
+		for (std::size_t i = 0; i < points.size(); ++i)
+			if (keep[i])
+				result.push_back(points[i]);
+		return result;
+	}
+}

@@ -6,7 +6,9 @@
 #include <optional>
 #include "core/CoreConstants.hpp"
 #include "models/PatternSound.hpp"
+#include "models/Phrase.hpp"
 #include "models/StepValues.hpp"
+#include <memory>
 
 namespace instrument
 {
@@ -15,6 +17,14 @@ namespace instrument
 	{
 		PatternTiming timing{};
 		std::array<std::array<StepValues, SEQ_CAPACITY>, SEQ_TRACKS> tracks;
+		std::array<std::shared_ptr<const Phrase>, SEQ_TRACKS> phrases;
+		bool samePhrases(const PatternSnapshot &other) const
+		{
+			for (std::size_t t = 0; t < phrases.size(); ++t)
+				if (phrases[t] != other.phrases[t] && !(phrases[t] && other.phrases[t] && *phrases[t] == *other.phrases[t]))
+					return false;
+			return true;
+		}
 		std::optional<PatternSound> sound;
 	};
 }

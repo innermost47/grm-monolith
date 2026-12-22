@@ -105,6 +105,12 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InternalClock.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhrasePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseEdit.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureShapes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureTargets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp

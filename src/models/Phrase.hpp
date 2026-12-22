@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include <vector>
+#include "models/GesturePoint.hpp"
+#include "models/LfoTarget.hpp"
+#include "models/PhraseNote.hpp"
+
+namespace instrument
+{
+	// What a sequencer track plays instead of its steps: notes held at any moment and continuous curves of the
+	// module's knobs. Its length has nothing to do with the pattern's bar, and an empty stretch costs nothing.
+	// Shared between threads as an immutable object (PhraseBank): edit a copy, arrange() it, publish it.
+	struct Phrase
+	{
+		using Curve = std::vector<GesturePoint>;
+		using Notes = std::vector<PhraseNote>;
+
+		bool enabled = false; // plays in place of the steps
+		double length = PHRASE_DEFAULT_QUARTERS;
+		bool loop = true;
+		double loopStart = 0.0, loopEnd = PHRASE_DEFAULT_QUARTERS;
+		Notes notes;							// by start
+		std::array<Curve, LfoRateBase> curves;	// by time, one per knob an LFO can move
+		std::vector<double> reach;				// latest end among notes 0..i (arrange)
+
+		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
+		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }
+
+		// Sorts, keeps everything inside the phrase and prepares the search of the note sounding at a moment.
+		void arrange();
+		bool isUntouched() const;
+		bool looping() const { return loop && loopEnd > loopStart; }
+
+		// Position in the phrase after `elapsed` quarters. Negative before the start or after a phrase that ends.
+		double fold(double elapsed) const;
+		// The note sounding at `position`: the last one started there (nullptr: silence).
+		const PhraseNote *noteAt(double position) const;
+		// The first moment after `position` where the sounding note may change, or the loop turns.
+		double nextChange(double position) const;
+
+		// The knob's travel at `position`. A switch holds each value until its next point.
+		static float valueAt(const Curve &curve, double position, bool held);
+
+		bool operator==(const Phrase &other) const;
+	};
+}

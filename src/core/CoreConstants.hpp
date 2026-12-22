@@ -36,6 +36,17 @@ namespace instrument
 	constexpr double SEQ_STEP_IN_QUARTERS = 0.25;
 	constexpr double SEQ_STEPS_PER_QUARTER = 4.0;
 	constexpr double SECONDS_PER_MINUTE = 60.0;
+	// A track's phrase (models/Phrase.hpp). The length only bounds the clock's precision: a day at 180 BPM.
+	constexpr double PHRASE_DEFAULT_QUARTERS = 16.0;
+	constexpr double PHRASE_MIN_QUARTERS = 1.0;
+	constexpr double PHRASE_MAX_QUARTERS = 262144.0;
+	constexpr int PHRASE_DEFAULT_BARS = 4;
+	constexpr double PHRASE_MIN_NOTE = 1.0 / 64.0; // quarter notes
+	constexpr float PHRASE_STROKE_TOLERANCE = 0.012f; // travel, for a curve drawn by hand
+	constexpr double PHRASE_BEND_OCTAVES = 3.0; // a full bend is an eighth-power curve
+	constexpr int PHRASE_BEND_STEPS = 8;		// points that redraw the rest of a bent segment cut in two
+	constexpr int PHRASE_SHAPE_KNOTS = 48;		// per quarter note: binary and triplet places fall on one
+	constexpr float PHRASE_SHAPE_TOLERANCE = 0.004f; // half a MIDI controller step
 	constexpr double SCHEDULER_JUMP_TOLERANCE_SAMPLES = 1.0;
 	constexpr int MAX_STEP_EVENTS_PER_BLOCK = 64;
 	constexpr float SEQ_MIN_BPM = 20.0f;

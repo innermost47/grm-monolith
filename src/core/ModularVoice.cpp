@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
+#include "core/GestureTargets.h"
 #include "core/Tuning.h"
 #include "core/Meend.h"
 #include "core/MeendConstants.hpp"
@@ -650,6 +651,12 @@ namespace instrument
 			if (advanceGlide(i))
 				bodyStale[i] = true;
 			bool bodyChanged = false;
+			if (gestureSource != nullptr)
+			{
+				GestureFrame frame;
+				gestureSource->gestures(i, transportPpq, frame);
+				bodyChanged = GestureTargets::apply(frame, params);
+			}
 			if (routedFrom(params))
 			{
 				const auto routing = advanceLfos(i, params, elapsed, transportPpq, bpm, barQuarters);

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <string>
+#include <algorithm>
+#include <cmath>
 #include <vector>
 #include <utility>
 
@@ -28,6 +30,19 @@ namespace instrument
 		// Belongs to the session (how the song is played), not to the sound: a preset neither saves nor changes it.
 		bool session = false;
 		bool menu = false; // text menu in the advanced dialog, no icon strip
+
+		// The knob's law: travel 0 to 1 against its value, the middle of a logarithmic knob being the geometric mean.
+		float skew() const { return logScale ? std::log(0.5f) / std::log((std::sqrt(min * max) - min) / (max - min)) : 1.0f; }
+		float valueAt(float travel) const
+		{
+			travel = std::clamp(travel, 0.0f, 1.0f);
+			return min + (max - min) * (logScale && travel > 0.0f ? std::exp(std::log(travel) / skew()) : travel);
+		}
+		float travelOf(float value) const
+		{
+			const float share = std::clamp((value - min) / (max - min), 0.0f, 1.0f);
+			return logScale ? std::pow(share, skew()) : share;
+		}
 
 		static ParamDef Float(std::string id, std::string name, float min, float max, float def, std::string unit = "")
 		{

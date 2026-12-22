@@ -44,6 +44,8 @@ namespace instrument
 		void noteOff(int note);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down);
+		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.
+		void setGestures(const GestureSource *source) { sequencerVoice.follow(source); }
 		void setPedalValue(int value);
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
 		void setPitchWheel(int value);

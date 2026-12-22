@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "models/Phrase.hpp"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace instrument
+{
+	namespace
+	{
+		double finite(double value, double fallback) { return std::isfinite(value) ? value : fallback; }
+	}
+
+	void Phrase::arrange()
+	{
+		length = std::clamp(finite(length, PHRASE_MIN_QUARTERS), PHRASE_MIN_QUARTERS, PHRASE_MAX_QUARTERS);
+		loopStart = std::clamp(finite(loopStart, 0.0), 0.0, length);
+		loopEnd = std::clamp(finite(loopEnd, length), loopStart, length);
+
+		notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const PhraseNote &n)
+								   { return !(n.start >= 0.0 && n.start < length && n.length > 0.0); }), notes.end());
+		std::stable_sort(notes.begin(), notes.end(), [](const auto &a, const auto &b) { return a.start < b.start; });
+		reach.clear();
+		double latest = 0.0;
+		for (auto &n : notes)
+		{
+			n.length = std::min(n.length, length - n.start);
+			n.note = std::clamp(n.note, SEQ_NOTE_MIN, SEQ_NOTE_MAX);
+			latest = std::max(latest, n.end());
+			reach.push_back(latest);
+		}
+		for (auto &c : curves)
+		{
+			c.erase(std::remove_if(c.begin(), c.end(), [&](const GesturePoint &p)
+								   { return !(p.time >= 0.0 && p.time <= length && std::isfinite(p.value)); }), c.end());
+			std::stable_sort(c.begin(), c.end(), [](const auto &a, const auto &b) { return a.time < b.time; });
+			for (auto &p : c)
+			{
+				p.value = std::clamp(p.value, 0.0f, 1.0f);
+				p.bend = std::clamp(p.bend, -1.0f, 1.0f);
+			}
+		}
+	}
+
+	bool Phrase::isUntouched() const { return *this == Phrase{}; }
+
+	double Phrase::fold(double elapsed) const
+	{
+		if (looping())
+		{
+			if (elapsed >= loopEnd)
+				return loopStart + std::fmod(elapsed - loopStart, loopEnd - loopStart);
+			return elapsed;
+		}
+		return elapsed < length ? elapsed : -1.0;
+	}
+
+	const PhraseNote *Phrase::noteAt(double position) const
+	{
+		if (position < 0.0)
+			return nullptr;
+		auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
+		while (it != notes.begin())
+		{
+			--it;
+			if (it->end() > position)
+				return &*it;
+			if (reach[static_cast<std::size_t>(it - notes.begin())] <= position)
+				return nullptr;
+		}
+		return nullptr;
+	}
+
+	double Phrase::nextChange(double position) const
+	{
+		double next = std::numeric_limits<double>::infinity();
+		if (position < 0.0)
+			return notes.empty() ? next : notes.front().start;
+		const auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
+		if (it != notes.end())
+			next = it->start;
+		if (const auto *sounding = noteAt(position))
+			next = std::min(next, sounding->end());
+		return std::min(next, looping() && position < loopEnd ? loopEnd : length);
+	}
+
+	float Phrase::valueAt(const Curve &curve, double position, bool held)
+	{
+		if (curve.empty())
+			return 0.0f;
+		const auto next = std::upper_bound(curve.begin(), curve.end(), position, [](double t, const GesturePoint &p) { return t < p.time; });
+		if (next == curve.begin())
+			return curve.front().value;
+		const auto &from = *(next - 1);
+		if (held || next == curve.end())
+			return from.value;
+		const double share = (position - from.time) / (next->time - from.time);
+		const double way = from.bend == 0.0f ? share
+			: from.bend < 0.0f ? std::pow(share, std::exp2(-PHRASE_BEND_OCTAVES * from.bend))
+							   : 1.0 - std::pow(1.0 - share, std::exp2(PHRASE_BEND_OCTAVES * from.bend));
+		return from.value + static_cast<float>(way) * (next->value - from.value);
+	}
+
+	bool Phrase::operator==(const Phrase &o) const
+	{
+		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
+			   notes == o.notes && curves == o.curves;
+	}
+}

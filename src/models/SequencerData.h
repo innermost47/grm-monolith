@@ -7,6 +7,7 @@
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
 #include "core/PatternSounds.h"
+#include "core/PhraseBank.h"
 #include "models/PatternState.hpp"
 #include "models/TrackState.hpp"
 #include "models/SequencerGrid.hpp"
@@ -29,6 +30,9 @@ namespace instrument
 		// Each pattern's own sound (PatternSounds). PatternSoundSync keeps the selected pattern in the parameters
 		// for the interface; PatternSoundSwitch changes the audio sound at pattern boundaries.
 		PatternSounds sounds;
+		PhraseBank phrases; // tracks that play a phrase instead of their steps
+		std::atomic<int> phrasePattern{-1};	// the pattern whose phrases the audio plays, and where each stands
+		std::array<std::atomic<double>, SEQ_TRACKS> phrasePositions{-1.0, -1.0, -1.0, -1.0}; // -1: silent track
 		std::atomic<int> soundPattern{-1};	// patterns' mode: the pattern whose sound the audio plays (-1: none yet)
 		std::atomic<int> requestedSound{-1}; // patterns' mode: the pattern a held key asks for, solved ahead
 		// Raised each time a pattern's sound is written into the parameters: models solved from the parameters
@@ -94,6 +98,8 @@ namespace instrument
 	private:
 		static void resetStep(StepState &step, int trackIdx);
 		static bool isUntouched(const StepState &step, int trackIdx);
+		static void writePhraseXml(juce::XmlElement &parent, const Phrase &phrase);
+		static Phrase readPhraseXml(const juce::XmlElement &phraseXml);
 		void writePatternXml(juce::XmlElement &parent, int pattern) const;
 		void readTracksXml(const juce::XmlElement &parent, int pattern);
 		static void writeSoundXml(juce::XmlElement &parent, const PatternSound &sound);

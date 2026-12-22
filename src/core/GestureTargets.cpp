@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/GestureTargets.h"
+#include <array>
+#include "core/ParameterRegistry.h"
+
+namespace instrument
+{
+	namespace
+	{
+		const ParamDef &knob(int target)
+		{
+			static const auto table = []
+			{
+				std::array<const ParamDef *, LfoRateBase> knobs{};
+				for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+					for (const auto &def : ParameterRegistry::definitions())
+						if (def.id == ParameterRegistry::modulePrefix(0) + ParameterRegistry::lfoTargetSuffix(t))
+							knobs[static_cast<std::size_t>(t)] = &def;
+				return knobs;
+			}();
+			return *table[static_cast<std::size_t>(target)];
+		}
+
+		double *field(BodyModuleParams &p, int target)
+		{
+			switch (target)
+			{
+			case LfoPitch: return &p.pitchOffset;
+			case LfoTension: return &p.tension;
+			case LfoSize: return &p.size;
+			case LfoThickness: return &p.thickness;
+			case LfoShape: return &p.shape;
+			case LfoPosition: return &p.pos;
+			case LfoPickup: return &p.pickup;
+			case LfoLoss: return &p.loss;
+			case LfoTilt: return &p.tilt;
+			case LfoPan: return &p.pan;
+			case LfoForce: return &p.force;
+			case LfoHardness: return &p.hardness;
+			case LfoVowel: return &p.lips.vowel;
+			case LfoVowelAmount: return &p.lips.vowelAmount;
+			case LfoMouth: return &p.lips.mouth;
+			case LfoCall: return &p.lips.call;
+			case LfoCallPitch: return &p.lips.interval;
+			case LfoHarmonic: return &p.harmonic;
+			default: return nullptr;
+			}
+		}
+
+		bool shapesBody(int target)
+		{
+			return (target >= LfoPitch && target <= LfoTilt) || target == LfoHarmonic;
+		}
+	}
+
+	bool GestureTargets::apply(const GestureFrame &frame, BodyModuleParams &params)
+	{
+		bool body = false;
+		if (frame.moved.none())
+			return body;
+		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		{
+			const auto i = static_cast<std::size_t>(t);
+			if (!frame.moved[i])
+				continue;
+			if (t == LfoToot)
+				params.lips.toot = frame.travel[i] >= 0.5f;
+			else if (t == LfoNose)
+				params.lips.nose = frame.travel[i] >= 0.5f;
+			else if (auto *target = field(params, t))
+				*target = value(t, frame.travel[i]);
+			body |= shapesBody(t);
+		}
+		return body;
+	}
+
+	float GestureTargets::value(int target, float travel) { return knob(target).valueAt(travel); }
+	float GestureTargets::travel(int target, float value) { return knob(target).travelOf(value); }
+}

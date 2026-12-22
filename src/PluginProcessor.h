@@ -7,6 +7,7 @@
 #include "core/Engine.h"
 #include "core/EditHistory.h"
 #include "core/InternalClock.h"
+#include "core/PhrasePlayer.h"
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
 #include "core/MidiLearnManager.h"
@@ -82,6 +83,8 @@ private:
 	instrument::MidiLearnManager midiLearn;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
+	instrument::PhrasePlayer phrasePlayer{sequencer};
+	void followPhrases(int pattern, double launchPpq, bool patternsMode);
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
 	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;
 	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};

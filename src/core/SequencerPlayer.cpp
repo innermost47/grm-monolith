@@ -113,6 +113,15 @@ namespace instrument
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
+			if (data.phrases.enabled(pattern, t))
+			{
+				// PhrasePlayer has this track.
+				if (sounding[t])
+					engine.releaseSequencerModule(t);
+				heldStep[t] = 0;
+				sounding[t] = tied[t] = false;
+				continue;
+			}
 			const auto &s = data.steps(pattern, t)[static_cast<size_t>(patternPosition)];
 			const bool enabled = data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
 			const bool plays = enabled && s.gate.load();

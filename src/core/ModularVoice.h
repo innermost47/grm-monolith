@@ -6,6 +6,7 @@
 #include "core/DidjRadiation.h"
 #include "core/CoreConstants.hpp"
 #include "core/LfoRouting.hpp"
+#include "core/GestureSource.h"
 #include "core/ResonatorBank.h"
 #include "core/SnareBed.h"
 #include "core/SympatheticCoupling.h"
@@ -55,6 +56,7 @@ namespace instrument
 		void release();
 		void sustainRelease();
 		void applyPedal(double lift);
+		void follow(const GestureSource *source) { gestureSource = source; }
 		bool onBridge(int module, double lift) const;
 		void updateLiveParams(const Model &model, double sampleRate);
 		// Fades one module out and lets its key go: the instrument that played it is gone.
@@ -129,6 +131,7 @@ namespace instrument
 		double fadeStep = 0.0;
 		int note = -1;
 		bool autoSource = false;
+		const GestureSource *gestureSource = nullptr;
 		bool routedFrom(const BodyModuleParams &params) const
 		{
 			return autoSource ? params.autoTanpura : note < 0 ? params.sequencerEnabled : params.keyboardEnabled;

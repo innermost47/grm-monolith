@@ -209,7 +209,7 @@ namespace instrument
 		auto after = grid(before.target);
 		if (wholePattern && after.target == after.selected)
 			processor.recallPatternSound();
-		if (before.pattern.tracks == after.pattern.tracks && before.live == after.live && before.pattern.timing == after.pattern.timing &&
+		if (before.pattern.tracks == after.pattern.tracks && before.pattern.samePhrases(after.pattern) && before.live == after.live && before.pattern.timing == after.pattern.timing &&
 			before.mute == after.mute && before.solo == after.solo &&
 			(!wholePattern || (before.pattern.sound == after.pattern.sound && before.selected == after.selected)))
 			return;
@@ -247,7 +247,7 @@ namespace instrument
 			if (target.target == target.selected)
 				processor.recallPatternSound();
 		}
-		else if (target.pattern.tracks != source.pattern.tracks)
+		else if (target.pattern.tracks != source.pattern.tracks || !target.pattern.samePhrases(source.pattern))
 		{
 			select(target.target);
 			PatternBank::pasteSteps(data, target.target, target.pattern);

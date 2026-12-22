@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include "core/Engine.h"
+#include "core/GestureSource.h"
+#include "models/SequencerData.h"
+
+namespace instrument
+{
+	// Plays the tracks set to a phrase. Everything derives from the musical position, so seeking, looping, tempo
+	// changes and offline rendering give the same notes and the same curves. Audio thread, never allocates.
+	class PhrasePlayer final : public GestureSource
+	{
+	public:
+		explicit PhrasePlayer(SequencerData &sequencer) : data(sequencer) {}
+
+		// The pattern to play from now on, and the musical position of its start (-1: none).
+		void follow(int pattern, double origin);
+		int pattern() const { return current; }
+
+		// Renders the range, split at every note of a phrase. `transport` gives the position of sample 0 of the block.
+		void render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count);
+		void stop(Engine &engine);
+
+		void gestures(int module, double ppq, GestureFrame &frame) const override;
+
+	private:
+		struct Track
+		{
+			const Phrase *phrase = nullptr;
+			bool sounding = false;
+			PhraseNote held;
+			double position = 0.0;
+		};
+		void play(int track, double elapsed, Engine &engine);
+		bool plays(int track, const Engine &engine) const;
+		SequencerData &data;
+		std::array<Track, SEQ_TRACKS> tracks;
+		int current = -1;
+		double origin = 0.0;
+	};
+}

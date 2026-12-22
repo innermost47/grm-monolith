@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/PhrasePlayer.h"
+#include <algorithm>
+#include <cmath>
+#include "core/GestureTargets.h"
+
+namespace instrument
+{
+	void PhrasePlayer::follow(int pattern, double start)
+	{
+		current = pattern;
+		origin = start;
+	}
+
+	bool PhrasePlayer::plays(int t, const Engine &engine) const
+	{
+		return tracks[static_cast<std::size_t>(t)].phrase != nullptr && data.tracks[static_cast<std::size_t>(t)].running.load() &&
+			   engine.acceptsStep(t) && data.isAudible(t);
+	}
+
+	void PhrasePlayer::play(int t, double elapsed, Engine &engine)
+	{
+		auto &track = tracks[static_cast<std::size_t>(t)];
+		const double position = track.phrase != nullptr ? track.phrase->fold(elapsed) : -1.0;
+		const auto *note = plays(t, engine) ? track.phrase->noteAt(position) : nullptr;
+		const bool turned = position < track.position; // the loop came round, or the song moved back
+		track.position = position;
+		if (note == nullptr)
+		{
+			if (track.sounding)
+				engine.releaseSequencerModule(t);
+			track.sounding = false;
+			return;
+		}
+		if (track.sounding)
+		{
+			// A drone that fills the loop goes on across its seam without a new attack.
+			const bool seam = turned && track.phrase->looping() && track.held.end() >= track.phrase->loopEnd &&
+							  note->start <= track.phrase->loopStart && note->note == track.held.note;
+			if (seam || (note->start == track.held.start && note->note == track.held.note))
+			{
+				track.held = *note;
+				return;
+			}
+			// Two notes that overlap slide into each other, both ways.
+			if (!turned && note->start < track.held.end() && track.held.start < note->end())
+			{
+				engine.glideSequencerModule(t, note->note, note->velocity);
+				track.held = *note;
+				return;
+			}
+			engine.releaseSequencerModule(t);
+		}
+		engine.triggerSequencerModule(t, note->note, note->velocity);
+		track.sounding = true;
+		track.held = *note;
+	}
+
+	void PhrasePlayer::render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count)
+	{
+		const bool playing = transport.playing && current >= 0 && transport.bpm > 0.0;
+		data.phrasePattern.store(playing ? current : -1, std::memory_order_relaxed);
+		bool any = false;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			auto &track = tracks[static_cast<std::size_t>(t)];
+			track.phrase = playing && data.phrases.enabled(current, t) ? data.phrases.acquire(current, t) : nullptr;
+			any |= track.phrase != nullptr;
+			if (track.phrase == nullptr && track.sounding)
+				play(t, 0.0, engine);
+		}
+		if (!any)
+		{
+			for (auto &p : data.phrasePositions)
+				p.store(-1.0, std::memory_order_relaxed);
+			engine.renderRange(buses, start, count);
+			return;
+		}
+
+		const double perSample = transport.bpm / (SECONDS_PER_MINUTE * sampleRate);
+		const int end = start + count;
+		while (start < end)
+		{
+			// Half a sample ahead: a note starts on the sample nearest to its place.
+			const double elapsed = transport.ppq - origin + (start + 0.5) * perSample;
+			int until = end;
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+			{
+				const auto *phrase = tracks[static_cast<std::size_t>(t)].phrase;
+				if (phrase == nullptr)
+					continue;
+				play(t, elapsed, engine);
+				const double position = phrase->fold(elapsed);
+				if (position < 0.0 && elapsed >= 0.0)
+					continue; // over
+				const double distance = phrase->nextChange(position) - position;
+				if (distance < (end - start) * perSample)
+					until = std::min(until, start + std::max(1, static_cast<int>(std::ceil(distance / perSample))));
+			}
+			engine.renderRange(buses, start, until - start);
+			start = until;
+		}
+		for (std::size_t t = 0; t < tracks.size(); ++t)
+			data.phrasePositions[t].store(tracks[t].phrase != nullptr ? tracks[t].position : -1.0, std::memory_order_relaxed);
+	}
+
+	void PhrasePlayer::stop(Engine &engine)
+	{
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			auto &track = tracks[static_cast<std::size_t>(t)];
+			if (track.sounding)
+				engine.releaseSequencerModule(t);
+			track = {};
+			data.phrases.release(t);
+		}
+	}
+
+	void PhrasePlayer::gestures(int module, double ppq, GestureFrame &frame) const
+	{
+		const auto *phrase = tracks[static_cast<std::size_t>(module)].phrase;
+		if (phrase == nullptr)
+			return;
+		// Past the end, a phrase that does not loop rests on its last values.
+		const double elapsed = std::max(0.0, ppq - origin), folded = phrase->fold(elapsed);
+		const double position = folded < 0.0 ? phrase->length : folded;
+		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+			if (const auto &curve = phrase->curve(target); !curve.empty())
+				frame.set(target, Phrase::valueAt(curve, position, GestureTargets::isSwitch(target)));
+	}
+}

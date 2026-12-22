@@ -114,6 +114,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	{ sequencer.sounds.renamePreset(oldName, newName); };
 
 	sequencerPlayer.attachSounds(&soundSwitch);
+	engine.setGestures(&phrasePlayer);
 	instrument::PatternSoundSync::Live live;
 	live.parameters = &parameterSource;
 	live.write = [this](const std::vector<float>& values)
@@ -205,6 +206,8 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 
 void GrmMonolithAudioProcessor::releaseResources()
 {
+	phrasePlayer.stop(engine);
+	phrasePlayer.follow(-1, 0.0);
 	engine.reset();
 	sequencerPlayer.reset();
 	clockPattern = -1;
@@ -246,12 +249,14 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		sequencer.currentStep.store(-1);
 		sequencer.playingPattern.store(-1);
 		sequencerPlayer.transportStopped(sequencer, engine);
+		phrasePlayer.follow(-1, 0.0);
 	}
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();
 	const auto buses = outputBuses(buffer);
 	engine.beginBlock(transport);
+	followPhrases(sequencer.playingPattern.load(), 0.0, patternsMode);
 	int cursor = 0;
 	int nextStep = 0;
 	int scheduleStart = 0;
@@ -260,7 +265,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	{
 		if (position > cursor)
 		{
-			engine.renderRange(buses, cursor, position - cursor);
+			phrasePlayer.render(engine, buses, transport, getSampleRate(), cursor, position - cursor);
 			cursor = position;
 		}
 	};
@@ -273,6 +278,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			renderUntil(boundary);
 			sequencerPlayer.playStep(sequencer, engine, e.step, patternsMode);
 			const int launched = sequencer.playingPattern.load();
+			followPhrases(launched, e.ppq, patternsMode);
 			if (launched < 0 || launched == clockPattern)
 				continue;
 			clockPattern = launched;
@@ -343,6 +349,16 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	playStepsUntil(numSamples - 1);
 	renderUntil(numSamples);
 	engine.endBlock();
+}
+
+// Keys playing notes: the phrase stands on the song's own time line, whatever bar the transport starts from. A
+// launched pattern starts its phrases where it was launched.
+void GrmMonolithAudioProcessor::followPhrases(int pattern, double launchPpq, bool patternsMode)
+{
+	if (!patternsMode && !sequencer.liveMode.load())
+		phrasePlayer.follow(sequencer.editedPattern.load(), 0.0);
+	else if (pattern != phrasePlayer.pattern())
+		phrasePlayer.follow(pattern, launchPpq);
 }
 
 bool GrmMonolithAudioProcessor::isHostDriven() const

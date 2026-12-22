@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "models/BodyModuleParams.hpp"
+#include "models/GestureFrame.hpp"
+
+namespace instrument
+{
+	// Turns a gesture's travel into the module's own units, with the same law as its knob.
+	class GestureTargets
+	{
+	public:
+		// Moves the knobs of the frame. Returns whether the body has to be set up again.
+		static bool apply(const GestureFrame &frame, BodyModuleParams &params);
+		static bool isSwitch(int target) { return target == LfoToot || target == LfoNose; }
+		// A knob's value in its own units for a travel of 0 to 1, and back.
+		static float value(int target, float travel);
+		static float travel(int target, float value);
+	};
+}

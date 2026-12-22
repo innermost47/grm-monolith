@@ -21,6 +21,7 @@ namespace instrument
 				snapshot.tracks[static_cast<size_t>(t)][static_cast<size_t>(s)] = {
 					step.gate.load(), step.slide.load(), step.velocity.load(), step.note.load(), step.strikeZone.load(), step.hardness.load(), step.hold.load()};
 			}
+			snapshot.phrases[static_cast<size_t>(t)] = data.phrases.get(pattern, t);
 		}
 		snapshot.sound = data.sounds.get(pattern);
 		return snapshot;
@@ -42,6 +43,7 @@ namespace instrument
 				step.strikeZone.store(values.strikeZone);
 				step.hardness.store(values.hardness);
 			}
+			data.phrases.restore(pattern, t, snapshot.phrases[static_cast<size_t>(t)]);
 		}
 	}
 

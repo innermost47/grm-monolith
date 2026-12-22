@@ -5,6 +5,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
+#include "models/LfoTarget.hpp"
 
 namespace instrument
 {
@@ -100,6 +101,7 @@ namespace instrument
 			for (auto &s : steps(pattern, t))
 				resetStep(s, t);
 		sounds.clear(pattern);
+		phrases.clear(pattern);
 		patterns[pattern].timing.store({});
 	}
 
@@ -110,9 +112,13 @@ namespace instrument
 		if (patterns[pattern].timing.load().edited)
 			return true;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			if (phrases.get(pattern, t))
+				return true;
 			for (const auto &s : steps(pattern, t))
 				if (!isUntouched(s, t))
 					return true;
+		}
 		return false;
 	}
 
@@ -172,9 +178,67 @@ namespace instrument
 				if (step.hardness.load() >= 0.0f)
 					stepXml->setAttribute("hard", static_cast<double>(step.hardness.load()));
 			}
+			if (const auto phrase = phrases.get(pattern, t))
+				writePhraseXml(*trackXml, *phrase);
 		}
 		if (const auto sound = sounds.get(pattern))
 			writeSoundXml(*patternXml, *sound);
+	}
+
+	// Curves are named after their knob: the order of the LFO targets may change, the ids never do.
+	void SequencerData::writePhraseXml(juce::XmlElement &parent, const Phrase &phrase)
+	{
+		auto *xml = parent.createNewChildElement("PHRASE");
+		xml->setAttribute("on", phrase.enabled);
+		xml->setAttribute("length", phrase.length);
+		xml->setAttribute("loop", phrase.loop);
+		xml->setAttribute("from", phrase.loopStart);
+		xml->setAttribute("to", phrase.loopEnd);
+		for (const auto &n : phrase.notes)
+		{
+			auto *noteXml = xml->createNewChildElement("NOTE");
+			noteXml->setAttribute("at", n.start);
+			noteXml->setAttribute("length", n.length);
+			noteXml->setAttribute("note", n.note);
+			noteXml->setAttribute("vel", static_cast<double>(n.velocity));
+		}
+		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+		{
+			if (phrase.curve(target).empty())
+				continue;
+			auto *curveXml = xml->createNewChildElement("CURVE");
+			curveXml->setAttribute("knob", juce::String(ParameterRegistry::lfoTargetSuffix(target)));
+			juce::StringArray points;
+			for (const auto &p : phrase.curve(target))
+				points.add(juce::String(p.time, 6) + " " + juce::String(p.value, 5) + (p.bend != 0.0f ? " " + juce::String(p.bend, 3) : juce::String()));
+			curveXml->addTextElement(points.joinIntoString(";"));
+		}
+	}
+
+	Phrase SequencerData::readPhraseXml(const juce::XmlElement &xml)
+	{
+		Phrase phrase;
+		phrase.enabled = xml.getBoolAttribute("on");
+		phrase.length = xml.getDoubleAttribute("length", PHRASE_DEFAULT_QUARTERS);
+		phrase.loop = xml.getBoolAttribute("loop", true);
+		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);
+		phrase.loopEnd = xml.getDoubleAttribute("to", phrase.length);
+		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
+			phrase.notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
+				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)))});
+		for (auto *curveXml : xml.getChildWithTagNameIterator("CURVE"))
+			for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+			{
+				if (curveXml->getStringAttribute("knob") != juce::String(ParameterRegistry::lfoTargetSuffix(target)))
+					continue;
+				for (const auto &point : juce::StringArray::fromTokens(curveXml->getAllSubText(), ";", ""))
+				{
+					const auto values = juce::StringArray::fromTokens(point.trim(), " ", "");
+					if (values.size() >= 2)
+						phrase.curve(target).push_back({values[0].getDoubleValue(), values[1].getFloatValue(), values[2].getFloatValue()});
+				}
+			}
+		return phrase;
 	}
 
 	void SequencerData::writeSoundXml(juce::XmlElement &parent, const PatternSound &sound)
@@ -255,6 +319,8 @@ namespace instrument
 			const int t = trackXml->getIntAttribute("index", -1);
 			if (!isTrack(t))
 				continue;
+			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
+				phrases.set(pattern, t, readPhraseXml(*phraseXml));
 			for (auto *stepXml : trackXml->getChildWithTagNameIterator("STEP"))
 			{
 				const int s = stepXml->getIntAttribute("index", -1);
