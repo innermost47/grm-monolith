@@ -65,8 +65,8 @@ namespace grmtest
 	bool JingleTest::run()
 	{
 		bool ok = true;
-		// The first partial of the sets that have a published frequency (STK, Shakers.cpp).
-		const struct { int id; double hz; } published[] = {{JingleSleighBells, 2500.0}, {JingleTambourine, 5600.0}};
+		// The first partial of the sets that have a published frequency (STK, Shakers.cpp), or a computed one (JingleConstants).
+		const struct { int id; double hz; } published[] = {{JingleSleighBells, 2500.0}, {JingleTambourine, 5600.0}, {JingleRings, 7930.0}};
 		for (const auto &p : published)
 		{
 			const auto params = built(p.id);

@@ -3,6 +3,7 @@
 #pragma once
 #include "BuilderMenu.h"
 #include "../core/JingleConstants.hpp"
+#include "../core/ShakeConstants.hpp"
 #include "../models/ExciterType.hpp"
 
 // One bell or a set of small ones: choosing a set builds its bells and shakes them.
@@ -26,6 +27,7 @@ private:
 		knobs.set("force", set.force);
 		knobs.set("hardness", set.grains);
 		knobs.set("release", 0.0);
+		knobs.set(instrument::shaking::CADENCE_ID, set.struck ? instrument::shaking::ONCE : 0);
 		knobs.set("pitch", 0.0);
 	}
 };

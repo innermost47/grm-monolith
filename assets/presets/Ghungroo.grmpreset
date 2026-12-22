@@ -20,6 +20,7 @@
   <PARAM id="m1_out_mix" value="1.0"/>
   <PARAM id="m1_pan" value="-0.25"/>
   <PARAM id="m1_release" value="0.0"/>
+  <PARAM id="m1_shake_sync" value="0.0"/>
   <PARAM id="m1_size" value="0.0225"/>
   <PARAM id="m1_thickness" value="0.0005"/>
   <PARAM id="m1_tilt" value="0.0"/>
@@ -37,6 +38,7 @@
   <PARAM id="m2_pan" value="0.25"/>
   <PARAM id="m2_pitch" value="1.2"/>
   <PARAM id="m2_release" value="0.0"/>
+  <PARAM id="m2_shake_sync" value="0.0"/>
   <PARAM id="m2_size" value="0.0225"/>
   <PARAM id="m2_thickness" value="0.0005"/>
   <PARAM id="m2_tilt" value="0.0"/>

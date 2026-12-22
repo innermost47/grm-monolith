@@ -17,7 +17,8 @@ namespace instrument::hand
 	constexpr double FINGER_MASS = 2.0 * 0.0041 / (0.91 * 0.91);
 	// A loose finger folds as it lands: only its last phalanx is behind the blow (estimate).
 	constexpr double TIP_MASS = 0.4 * FINGER_MASS;
-	// Of a whole hand: ISO/TS 15066, body model of the hand and fingers. It turns at the wrist: half of it at the palm.
+	// Of a whole hand: ISO/TS 15066, body model of the hand and fingers. The wrist gives way: a fifth of it is
+	// behind the palm (estimate), which leaves the head before the drum's air has swung half its first period.
 	constexpr double HAND_MASS = 0.6;
 
 	// Contact sizes and pads, counted from a hand's proportions: estimates.
@@ -27,7 +28,7 @@ namespace instrument::hand
 		{TIP_MASS, 1.0, 0.007},
 		{4.0 * TIP_MASS, 4.0, 0.014},
 		{4.0 * FINGER_MASS, 12.0, 0.03},
-		{0.5 * HAND_MASS, 40.0, 0.045},
+		{0.2 * HAND_MASS, 40.0, 0.045},
 	};
 
 	constexpr double SPEED = 5.0;		// m/s, a full blow at the drum's own force (estimate)

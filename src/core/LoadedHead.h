@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "core/CoreConstants.hpp"
 #include "models/DrumHead.hpp"
 #include "models/DrumStroke.hpp"
 #include "models/ModeBuffer.hpp"
@@ -28,7 +29,7 @@ namespace instrument
 		int diameters(int index) const { return modes[static_cast<std::size_t>(index)].m; }
 
 	private:
-		static constexpr int STEPS = 128, MODES = 30;
+		static constexpr int STEPS = 128, MODES = instrument::DRUM_MODE_CAPACITY;
 		struct Mode
 		{
 			int m = 0;

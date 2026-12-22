@@ -18,5 +18,6 @@ namespace instrument
 		// The bell as built, on the module's knobs.
 		int material = MATERIAL_BRASS;
 		double diameter = 0.025, thickness = 0.0005, loss = 0.002, force = 3.0, grains = 0.4;
+		bool struck = false; // hung in a drum: they answer each stroke once instead of being shaken
 	};
 }

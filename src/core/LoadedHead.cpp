@@ -11,8 +11,8 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr int MAX_DIAMETERS = 9, CIRCLES = 5;
-		constexpr double SCAN_STEP = 0.1, SCAN_END = 40.0;
+		constexpr int MAX_DIAMETERS = 26, CIRCLES = 10;
+		constexpr double SCAN_STEP = 0.1, SCAN_END = 30.0; // past the last mode kept
 		constexpr int BISECTIONS = 40;
 		constexpr double PICKUP_ANGLE = 0.6; // as MembraneTopology: no diameter hides every mode
 	}

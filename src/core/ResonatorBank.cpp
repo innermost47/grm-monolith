@@ -193,7 +193,7 @@ namespace instrument
 
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
-		const int budget = piano ? BANK_MODE_CAPACITY : (threaded ? JIVA_MODE_CAPACITY : MODES_PER_MODULE);
+		const int budget = piano ? BANK_MODE_CAPACITY : (threaded ? JIVA_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY : MODES_PER_MODULE);
 		const bool instrumentBridge = !piano && !contactPointsEnabled && noteMap && noteMap->active
 			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
 		const bool guitar = instrumentBridge && noteMap->soundboard;

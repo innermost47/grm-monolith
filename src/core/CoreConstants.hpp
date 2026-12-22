@@ -19,6 +19,8 @@ namespace instrument
 	constexpr int MODES_PER_MODULE = 32;
 	// DAFx-16, fig. 9 uses 133 partials on C3. Allow a full octave below and doublets.
 	constexpr int JIVA_MODE_CAPACITY = 2 * 133;
+	// A drum head up to 11 times its first mode: above, a stroke would only be the residual click of its contact.
+	constexpr int DRUM_MODE_CAPACITY = 112;
 	// Storage bound for the full Parlour scale through 96 kHz (see PianoBenchmark).
 	constexpr int PIANO_MODE_CAPACITY = 384;
 	// Including simultaneous unison members. The 96 kHz scale peaks at key 11.
