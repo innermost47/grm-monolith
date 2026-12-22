@@ -67,6 +67,8 @@ namespace instrument
 
 		float getModulePeakL(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksL[i].load() : 0.0f; }
 		float getModulePeakR(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksR[i].load() : 0.0f; }
+		// Audio thread: the notes of the keyboard that still sound.
+		int soundingNotes() const { return voices.size(); }
 		float getMasterPeakL() const { return masterPeakL.load(); }
 		float getMasterPeakR() const { return masterPeakR.load(); }
 		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.

@@ -10,6 +10,9 @@
 #include "core/PhrasePlayer.h"
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
+#if GRM_LOAD_TRACE
+#include "core/LoadTrace.h"
+#endif
 #include "core/MidiLearnManager.h"
 #include "core/PatternSoundSwitch.h"
 #include "core/PatternSoundSync.h"
@@ -75,6 +78,7 @@ private:
 	instrument::OutputBuses outputBuses(juce::AudioBuffer<float>& buffer);
 	bool keysPlayPatterns() const;
 	void timerCallback() override;
+	unsigned openStems() const; // the separate outputs the host has enabled
 	void writeSound(const std::vector<float>& values);
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
@@ -96,6 +100,9 @@ private:
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
 	instrument::InternalClock internalClock;
+#if GRM_LOAD_TRACE
+	instrument::LoadTrace loadTrace;
+#endif
 	double patternOrigin = 0.0;
 	int clockPattern = -1;
 	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge

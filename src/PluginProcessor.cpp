@@ -172,6 +172,9 @@ void GrmMonolithAudioProcessor::timerCallback()
 {
 	syncPatternSound();
 	history.captureMappings();
+#if GRM_LOAD_TRACE
+	loadTrace.write(presets.currentName(), openStems());
+#endif
 }
 
 void GrmMonolithAudioProcessor::recallPatternSound()
@@ -211,14 +214,19 @@ void GrmMonolithAudioProcessor::writeSound(const std::vector<float>& values)
 	}
 }
 
-void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+unsigned GrmMonolithAudioProcessor::openStems() const
 {
-	solver->setSampleRate(sampleRate);
-	unsigned stems = 0; // the separate outputs the host has enabled
+	unsigned stems = 0;
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		if (const auto *bus = getBus(false, m + 1); bus != nullptr && bus->isEnabled() && bus->getNumberOfChannels() > 0)
 			stems |= 1u << m;
-	engine.prepare(sampleRate, samplesPerBlock, stems);
+	return stems;
+}
+
+void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+	solver->setSampleRate(sampleRate);
+	engine.prepare(sampleRate, samplesPerBlock, openStems());
 
 	instrument::Model initialModel;
 	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, initialModel))
@@ -242,11 +250,19 @@ void GrmMonolithAudioProcessor::releaseResources()
 void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
 	juce::ScopedNoDenormals noDenormals;
+#if GRM_LOAD_TRACE
+	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
+#endif
 	const bool patternsMode = keysPlayPatterns();
 
 	if (const auto* newModel = modelExchange.consume())
 		if (!patternsMode && soundSwitch.accepts(*newModel))
+		{
 			engine.updateModel(*newModel);
+#if GRM_LOAD_TRACE
+			traced.newModel();
+#endif
+		}
 	soundSwitch.beginBlock(engine);
 
 	const int numSamples = buffer.getNumSamples();
@@ -381,6 +397,9 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	playStepsUntil(numSamples - 1);
 	renderUntil(numSamples);
 	engine.endBlock();
+#if GRM_LOAD_TRACE
+	traced.notes(engine.soundingNotes());
+#endif
 }
 
 // Keys playing notes: the phrase stands on the song's own time line, whatever bar the transport starts from. A

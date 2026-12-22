@@ -18,6 +18,8 @@ if(GRM_BUILD_TESTS)
 else()
     set(GRM_LTO_DEFAULT ON)
 endif()
+# A development tool: each instance writes what its audio blocks cost (LoadTrace). Never in a release.
+option(GRM_LOAD_TRACE "Write the load of the audio blocks to a file" OFF)
 option(GRM_LTO "Link-time optimisation of the plugin (release builds)" ${GRM_LTO_DEFAULT})
 
 include(FetchContent)
@@ -74,7 +76,8 @@ clap_juce_extensions_plugin(TARGET GrmMonolith
 )
 
 target_compile_definitions(GrmMonolith PUBLIC
-    JUCE_WEB_BROWSER=0)
+    JUCE_WEB_BROWSER=0
+    GRM_LOAD_TRACE=$<BOOL:${GRM_LOAD_TRACE}>)
 
 # Released as VST3 and never as VST2: the identifiers stay as they are, for the sessions already saved.
 target_compile_definitions(GrmMonolith_VST3 PRIVATE JUCE_IGNORE_VST3_MISMATCHED_PARAMETER_ID_WARNING=1)
@@ -119,6 +122,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PipeMembrane.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadTrace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
