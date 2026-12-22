@@ -138,7 +138,7 @@ On an open or closed tube, the settings button turns the pipe into a flute of th
 
 ### Shaking in time
 
-The **Shake** button of a shaken module sets how often a held note is shaken again: freely, or on quarter notes to thirty-seconds, triplets included. While the transport runs, the shakes land on the beat.
+The **Shake** button of a shaken module sets how often a held note is shaken again: freely, or on quarter notes to thirty-seconds, triplets included. While the transport runs, the shakes land on the beat. **Once per note** plays a single shake per key or step, however long it is held: a stroke and the weaker return of the wrist, a little different each time.
 
 ### Pitch and modulation wheels
 

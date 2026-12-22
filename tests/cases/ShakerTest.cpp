@@ -7,7 +7,10 @@
 #include <vector>
 #include "core/ShakeConstants.hpp"
 #include "core/exciters/ShakeExciter.h"
+#include "models/RenderScenario.hpp"
 #include "support/BandEnergy.h"
+#include "support/OfflineRenderer.h"
+#include "support/PresetSound.h"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -40,7 +43,8 @@ namespace grmtest
 		const bool rate = hitsKeepTheirRate();
 		const bool smooth = contactsAreSmooth();
 		const bool tempo = shakesFollowTheTempo();
-		return rate && smooth && tempo;
+		const bool once = oneShakePerNote(), varied = notesDiffer();
+		return rate && smooth && tempo && once && varied;
 	}
 
 	// Eighth-note triplets at 90 BPM, played 0.4 of a shake late: the next shakes land on the beat while the
@@ -86,6 +90,68 @@ namespace grmtest
 			ok &= good;
 		}
 		return ok;
+	}
+
+	// Once per note: a key held for two seconds shakes once, a tap is not cut short, and it is all over soon after.
+	bool ShakerTest::oneShakePerNote()
+	{
+		const auto play = [](double heldSeconds)
+		{
+			ShakeExciter shaker;
+			ExcitationContext c;
+			c.sampleRate = DEFAULT_SAMPLE_RATE;
+			c.hardness = 1.0;
+			c.shake = shaking::cadence(shaking::ONCE, 0.0, 120.0);
+			shaker.noteOn(c);
+			std::vector<double> loud(20, 0.0); // tenths of a second
+			for (int i = 0; i < static_cast<int>(2.0 * c.sampleRate); ++i)
+			{
+				if (i == static_cast<int>(heldSeconds * c.sampleRate))
+					shaker.noteOff();
+				loud[static_cast<std::size_t>(10.0 * i / c.sampleRate)] += std::abs(shaker.next({}));
+			}
+			return std::make_pair(loud, shaker.isActive());
+		};
+		const auto [held, stillHeld] = play(1.9);
+		const auto [tap, stillTapped] = play(0.01);
+		double late = 0.0;
+		for (std::size_t i = 8; i < held.size(); ++i)
+			late += held[i];
+		const bool ok = held == tap && !stillHeld && !stillTapped && held[1] > 0.05 * held[0] && late < 1e-3 * held[0];
+		std::printf("    [%s] once per note: return of the wrist %.2f of the stroke, %.1e left after 0.8 s\n", ok ? "ok" : "FAIL", held[1] / held[0], late / held[0]);
+		return ok;
+	}
+
+	// Through the engine, the same key played again never gives the same shake.
+	bool ShakerTest::notesDiffer()
+	{
+		constexpr int NOTES = 6;
+		constexpr double APART = 1.0;
+		// The hand only varies by a few dB; which bells the few collisions of one shake reach adds the rest.
+		constexpr double WIDEST_DB = 8.0;
+		RenderScenario s;
+		s.durationSeconds = NOTES * APART;
+		s.parameterOverrides = PresetSound::load("Sleigh Bells");
+		s.parameterOverrides.push_back({std::string("m1_") + shaking::CADENCE_ID, static_cast<float>(shaking::ONCE)});
+		for (int i = 0; i < NOTES; ++i)
+		{
+			s.events.push_back(ScenarioEvent::noteOn(i * APART, 60, 0.8f));
+			s.events.push_back(ScenarioEvent::noteOff(i * APART + 0.3, 60));
+		}
+		const auto out = OfflineRenderer().render(s);
+		std::vector<double> levels;
+		for (int i = 0; i < NOTES; ++i)
+			levels.push_back(BandEnergy::totalDb(out, static_cast<std::size_t>(i * APART * s.sampleRate), static_cast<std::size_t>((i + 0.5) * APART * s.sampleRate)));
+		std::printf("    same key played again, dB:");
+		for (double level : levels)
+			std::printf(" %.1f", level);
+		std::printf("\n");
+		std::sort(levels.begin(), levels.end());
+		double closest = 1e9;
+		for (std::size_t i = 1; i < levels.size(); ++i)
+			closest = std::min(closest, levels[i] - levels[i - 1]);
+		const double spread = levels.back() - levels.front();
+		return closest > 1e-4 && spread > 0.3 && spread < WIDEST_DB;
 	}
 
 	bool ShakerTest::hitsKeepTheirRate()

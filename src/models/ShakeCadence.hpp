@@ -11,5 +11,6 @@ namespace instrument
 		double hz = 6.0;
 		double beats = 0.0;
 		bool synced = false;
+		bool once = false; // one gesture for each note, however long it is held
 	};
 }

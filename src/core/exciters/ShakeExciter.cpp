@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
+#include "core/ShakeConstants.hpp"
 
 namespace instrument
 {
@@ -20,8 +21,39 @@ namespace instrument
 		beats = c.shake.beats;
 		update(c);
 		shakeEnergy = c.velocity;
-		shakeAgain();
 		held = true;
+		if (once)
+			beginGesture();
+		else
+			shakeAgain();
+	}
+
+	double ShakeExciter::drawn(const double (&range)[2])
+	{
+		return range[0] + (range[1] - range[0]) * uniform(hand);
+	}
+
+	void ShakeExciter::beginGesture()
+	{
+		arriving = shakeEnergy * drawn(shaking::STROKE_STRENGTH);
+		returnEnergy = arriving * drawn(shaking::RETURN_STRENGTH);
+		returnCountdown = drawn(shaking::RETURN_SECONDS) * sampleRate;
+		arrivalStep = arriving / (drawn(shaking::GESTURE_RISE_SECONDS) * sampleRate);
+		beatDue = false;
+	}
+
+	// The gesture goes to its end even when the key is already up.
+	void ShakeExciter::moveHand()
+	{
+		if (returnEnergy > 0.0 && --returnCountdown <= 0.0)
+		{
+			arriving += returnEnergy;
+			arrivalStep = returnEnergy / (drawn(shaking::GESTURE_RISE_SECONDS) * sampleRate);
+			returnEnergy = 0.0;
+		}
+		const double given = std::min(arriving, arrivalStep);
+		arriving -= given;
+		energy += given;
 	}
 
 	void ShakeExciter::shakeAgain()
@@ -35,6 +67,7 @@ namespace instrument
 	{
 		sampleRate = c.sampleRate;
 		period = sampleRate / c.shake.hz;
+		once = c.shake.once;
 		onGrid = c.shake.synced && c.shake.beats != beats;
 		if (onGrid && std::floor(c.shake.beats) != std::floor(beats))
 			beatDue = true;
@@ -52,13 +85,14 @@ namespace instrument
 
 	double ShakeExciter::next(const DrivePoint &)
 	{
+		moveHand();
 		--reshakeCountdown;
-		if (held && !onGrid && reshakeCountdown <= 0.0)
+		if (held && !once && !onGrid && reshakeCountdown <= 0.0)
 			shakeAgain();
 		if (beatDue)
 		{
 			// A note played just ahead of the beat has already made its shake.
-			if (held && reshakeCountdown < 0.5 * period)
+			if (held && !once && reshakeCountdown < 0.5 * period)
 				shakeAgain();
 			beatDue = false;
 		}
@@ -83,12 +117,12 @@ namespace instrument
 
 	bool ShakeExciter::isActive() const
 	{
-		return held || energy > SILENT_ENERGY || std::abs(contactForce) + std::abs(contactRise) > SILENT_FORCE;
+		return (held && !once) || arriving > 0.0 || returnEnergy > 0.0 || energy > SILENT_ENERGY || std::abs(contactForce) + std::abs(contactRise) > SILENT_FORCE;
 	}
 
 	void ShakeExciter::stop()
 	{
-		energy = 0.0;
+		energy = arriving = returnEnergy = 0.0;
 		contactForce = contactRise = 0.0;
 		held = false;
 	}

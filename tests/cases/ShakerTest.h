@@ -18,5 +18,7 @@ namespace grmtest
 		static bool hitsKeepTheirRate();
 		static bool contactsAreSmooth();
 		static bool shakesFollowTheTempo();
+		static bool oneShakePerNote();
+		static bool notesDiffer();
 	};
 }
