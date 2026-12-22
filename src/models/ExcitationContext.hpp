@@ -29,6 +29,8 @@ namespace instrument
 		LipGesture lips;
 		HammerSpec hammer{};
 		double pianoAmount = 0.0;
+		double handSpeed = 0.0; // m/s, of a hand on a drum (0: none); the hammer is then that hand
+		double handLevel = 1.0; // from the real drum's forces to the instrument's
 		int strings = 1;
 		double lipFrequency = 0.0; // Hz, the bore mode the lips lock to
 		double lipPull = 1.0;	   // the drone's frequency over that mode's

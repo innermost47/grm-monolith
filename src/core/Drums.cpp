@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Drums.h"
 #include <algorithm>
+#include <cmath>
 #include "core/DrumConstants.hpp"
+#include "core/HandConstants.hpp"
 
 namespace instrument
 {
@@ -29,5 +31,43 @@ namespace instrument
 		if (p.geom == GEOM_MEMBRANE && p.drum > DrumZones)
 			return strokeAt(p.drum, drums::OPEN_STROKE[p.drum]);
 		return {};
+	}
+
+	namespace
+	{
+		bool struckByHand(const BodyModuleParams &p)
+		{
+			return p.geom == GEOM_MEMBRANE && p.exciter == ExciterStrike && p.stroke.hand != HandNone;
+		}
+	}
+
+	HammerSpec Drums::hand(const BodyModuleParams &p, double firmness)
+	{
+		HammerSpec spec;
+		if (!struckByHand(p))
+			return spec;
+		const auto &part = hand::PARTS[p.stroke.hand];
+		spec.mass = part.mass;
+		spec.memory = hand::RELAXING;
+		spec.relaxation = 1.0 / hand::RELAX_RATE;
+		spec.stiffness = part.pads * hand::SCALE / hand::GROWTH;
+		spec.growth = hand::GROWTH * std::exp2(hand::FIRMNESS_OCTAVES * (firmness - drums::NEUTRAL));
+		spec.lift = hand::LIFT;
+		return spec;
+	}
+
+	double Drums::handSpeed(const BodyModuleParams &p, double velocity)
+	{
+		return struckByHand(p) ? hand::SPEED * p.stroke.force * p.force / drums::HEADS[p.drum].force * velocity : 0.0;
+	}
+
+	double Drums::handLevel(const BodyModuleParams &p)
+	{
+		return drums::HEADS[p.drum].level;
+	}
+
+	double Drums::patch(const BodyModuleParams &p)
+	{
+		return struckByHand(p) ? 2.0 * hand::PARTS[p.stroke.hand].radius / p.size : 0.0;
 	}
 }

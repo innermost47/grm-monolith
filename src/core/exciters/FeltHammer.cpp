@@ -22,6 +22,11 @@ namespace instrument
 		rampWeight = (1.0 - pole) * spec.relaxation / dt;
 	}
 
+	double FeltHammer::law(double depth) const
+	{
+		return spec.growth > 0.0 ? std::expm1(spec.growth * depth) : std::pow(depth, spec.exponent);
+	}
+
 	double FeltHammer::next(const DrivePoint &point)
 	{
 		if (!active)
@@ -31,7 +36,7 @@ namespace instrument
 			position = port * point.displacement;
 			first = false;
 		}
-		velocity -= hammer::GRAVITY * dt;
+		velocity -= (hammer::GRAVITY + spec.lift) * dt;
 		const double freePosition = position + dt * velocity;
 		const double surface = port * (point.displacement + dt * point.freeVelocity);
 		const double freeDepth = (freePosition - surface) / piano::MILLI;
@@ -44,7 +49,7 @@ namespace instrument
 		const double offset = spec.memory * history;
 		double force = 0.0;
 		compression = std::max(0.0, freeDepth);
-		previousPower = std::pow(compression, spec.exponent);
+		previousPower = law(compression);
 		if (slope * previousPower > offset)
 		{
 			// Eliminate hammer and string acceleration. The remaining relation
@@ -53,7 +58,7 @@ namespace instrument
 			for (int i = 0; i < hammer::BISECTION_STEPS; ++i)
 			{
 				compression = 0.5 * (lo + hi);
-				previousPower = std::pow(compression, spec.exponent);
+				previousPower = law(compression);
 				force = spec.stiffness * std::max(0.0, slope * previousPower - offset);
 				if (compression + compliance * force > freeDepth)
 					hi = compression;

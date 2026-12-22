@@ -27,14 +27,14 @@ namespace instrument::drums
 		{"Free"},
 		{"Zones"},
 		// 5.5 in head (common size); tension for a first mode near middle C (estimate).
-		{"Tabla", 2.57, 0.492, 0.091, TABLA_RATIOS, 9, false, 0.0, 0.0, 0.0, 0.14, 0.0004, 3600.0, 0.006, 0.1, 3.0, MATERIAL_GOATSKIN},
+		{"Tabla", 2.57, 0.492, 0.091, TABLA_RATIOS, 9, false, 0.0, 0.0, 0.0, 0.14, 0.0004, 3600.0, 0.006, 0.1, 3.0, MATERIAL_GOATSKIN, 0.09},
 		// 9 in head (common size); first mode near 90 Hz (estimate).
-		{"Bayan", 2.57, 0.29, 0.091, BAYAN_RATIOS, 10, true, 0.0, 0.0, 0.0, 0.23, 0.0005, 1150.0, 0.014, 0.4, 1.0, MATERIAL_GOATSKIN},
+		{"Bayan", 2.57, 0.29, 0.091, BAYAN_RATIOS, 10, true, 0.0, 0.0, 0.0, 0.23, 0.0005, 1150.0, 0.014, 0.4, 1.0, MATERIAL_GOATSKIN, 0.014},
 		// 31 cm playing surface; tension for the measured tone. The shell's air: 75 Hz, its decay an estimate.
-		{"Djembe", 1.0, 0.0, 0.091, nullptr, 0, false, 75.0, 14.0, 1.3, 0.31, 0.0006, 15000.0, 0.022, 0.2, 5.0, MATERIAL_GOATSKIN},
+		{"Djembe", 1.0, 0.0, 0.091, nullptr, 0, false, 75.0, 14.0, 1.3, 0.31, 0.0006, 15000.0, 0.022, 0.2, 5.0, MATERIAL_GOATSKIN, 0.045},
 		// 22 cm Mylar head on a goblet; the air near 110 Hz (estimate).
-		{"Darbouka", 1.0, 0.0, 0.091, nullptr, 0, false, 110.0, 16.0, 1.3, 0.22, 0.00025, 7000.0, 0.012, 0.15, 5.0, MATERIAL_MYLAR},
-		{"Daf", 1.0, 0.0, 0.091, nullptr, 0, false, 0.0, 0.0, 0.0, 0.48, 0.0004, 1900.0, 0.02, 0.2, 1.2, MATERIAL_GOATSKIN},
+		{"Darbouka", 1.0, 0.0, 0.091, nullptr, 0, false, 110.0, 16.0, 1.3, 0.22, 0.00025, 7000.0, 0.012, 0.15, 5.0, MATERIAL_MYLAR, 0.09},
+		{"Daf", 1.0, 0.0, 0.091, nullptr, 0, false, 0.0, 0.0, 0.0, 0.48, 0.0004, 1900.0, 0.02, 0.2, 1.2, MATERIAL_GOATSKIN, 0.013},
 	};
 
 	// Resting one finger on the head takes this much from the modes that move under it (1/s, estimate).
@@ -42,44 +42,44 @@ namespace instrument::drums
 	// From the finger to the strike, around the head: the pairs of modes left turn with the finger (radians, estimate).
 	constexpr double FINGER_ANGLE = 0.9;
 	// The air moves with (1 - r^2)^AIR_FOCUS: published djembe spectra lose the 75 Hz mode on tones and slaps.
-	constexpr int AIR_FOCUS = 4;
+	constexpr int AIR_FOCUS = 6;
 	constexpr double PICKUP = 0.35;		 // where a drum is listened to: near enough the centre to hear its first mode
 	constexpr double NEUTRAL = 0.5;		 // of the Strike Point and Hardness knobs: the strokes as written
 	constexpr double BEND_SETTLED = 6.0; // time constants after which a bend has arrived
 
 	// One stroke per key of the octave, C first: the seven white keys, and the black ones between. The same keys in
-	// every octave. {name, force, position, hardness, resting finger, palm, bend, seconds}; all estimates.
+	// every octave. {name, force, position, hardness, hand, resting finger, palm, bend, seconds}; all estimates (the hands: HandConstants).
 	constexpr int STROKES = 12;
 	constexpr DrumStroke REST{"", 0.0};
 	constexpr DrumStroke STROKE_TABLE[DrumCount][STROKES] = {
 		{},
-		{{"Centre", 1.0, 0.03, 0.4}, {"Centre, muted", 0.9, 0.03, 0.4, -1.0, 90.0},
-		 {"Near the centre", 1.0, 0.2, 0.5}, {"Near the centre, muted", 0.9, 0.2, 0.5, -1.0, 90.0},
-		 {"Middle", 1.0, 0.38, 0.55}, {"Off the middle", 1.0, 0.52, 0.6}, {"Off the middle, muted", 0.9, 0.52, 0.6, -1.0, 90.0},
-		 {"Outer", 1.0, 0.68, 0.7}, {"Outer, muted", 0.9, 0.68, 0.7, -1.0, 90.0},
-		 {"Edge", 1.0, 0.82, 0.8}, {"Edge, muted", 0.9, 0.82, 0.8, -1.0, 90.0}, {"Rim", 1.0, 0.94, 0.95}},
+		{{"Centre", 1.0, 0.03, 0.4}, {"Centre, muted", 0.9, 0.03, 0.4, HandNone, -1.0, 90.0},
+		 {"Near the centre", 1.0, 0.2, 0.5}, {"Near the centre, muted", 0.9, 0.2, 0.5, HandNone, -1.0, 90.0},
+		 {"Middle", 1.0, 0.38, 0.55}, {"Off the middle", 1.0, 0.52, 0.6}, {"Off the middle, muted", 0.9, 0.52, 0.6, HandNone, -1.0, 90.0},
+		 {"Outer", 1.0, 0.68, 0.7}, {"Outer, muted", 0.9, 0.68, 0.7, HandNone, -1.0, 90.0},
+		 {"Edge", 1.0, 0.82, 0.8}, {"Edge, muted", 0.9, 0.82, 0.8, HandNone, -1.0, 90.0}, {"Rim", 1.0, 0.94, 0.95}},
 		// Dayan. Na and Tin keep the ring finger on the head, which leaves the modes with a diameter.
-		{REST, REST, {"Na", 1.0, 0.9, 0.95, 0.35}, REST, {"Tin", 0.8, 0.62, 0.8, 0.35},
-		 {"Tun", 0.9, 0.3, 0.6}, {"Te", 0.8, 0.15, 0.65, -1.0, 170.0}, {"Ti", 0.7, 0.35, 0.8, -1.0, 210.0},
-		 {"Tak", 0.9, 0.93, 1.0, 0.2, 40.0}, {"Na (Dha)", 1.0, 0.9, 0.95, 0.35}, {"Tin (Dhin)", 0.8, 0.62, 0.8, 0.35},
-		 {"Tun (Dhun)", 0.9, 0.3, 0.6}},
+		{REST, REST, {"Na", 1.0, 0.9, 0.7, HandTip, 0.35}, REST, {"Tin", 0.8, 0.62, 0.6, HandFinger, 0.35},
+		 {"Tun", 0.9, 0.3, 0.5, HandFinger}, {"Te", 0.6, 0.15, 0.5, HandFingertips, -1.0, 170.0}, {"Ti", 0.7, 0.35, 0.6, HandFinger, -1.0, 210.0},
+		 {"Tak", 0.6, 0.93, 0.6, HandFingertips, 0.2, 40.0}, {"Na (Dha)", 1.0, 0.9, 0.7, HandTip, 0.35}, {"Tin (Dhin)", 0.8, 0.62, 0.6, HandFinger, 0.35},
+		 {"Tun (Dhun)", 0.9, 0.3, 0.5, HandFinger}},
 		// Bayan. The heel of the hand presses the head after the stroke and raises it.
-		{{"Ge", 1.0, 0.4, 0.45, -1.0, 0.0, 1.5, 0.12}, {"Ge, sliding up", 1.0, 0.4, 0.45, -1.0, 0.0, 7.0, 0.16}, REST,
-		 {"Ke", 0.8, 0.3, 0.55, -1.0, 150.0}, REST, REST, REST, REST, {"Ge, sliding down", 1.0, 0.4, 0.45, -1.0, 0.0, -5.0, 0.2},
-		 {"Ge (Dha)", 1.0, 0.4, 0.45, -1.0, 0.0, 1.5, 0.12}, {"Ge (Dhin)", 0.9, 0.4, 0.45, -1.0, 0.0, 2.5, 0.12},
-		 {"Ge (Dhun)", 1.0, 0.35, 0.4, -1.0, 0.0, 4.0, 0.2}},
-		{{"Bass", 2.8, 0.12, 0.15}, {"Bass, other hand", 2.4, 0.2, 0.15}, {"Tone", 1.2, 0.7, 0.65}, {"Tone, other hand", 1.0, 0.74, 0.65},
-		 {"Slap", 0.9, 0.94, 1.0, 0.1}, {"Muted tone", 1.1, 0.7, 0.65, -1.0, 110.0}, {"Slap, other hand", 0.75, 0.95, 1.0, 0.1},
-		 {"Closed slap", 0.8, 0.92, 1.0, -1.0, 130.0}, {"Closed slap, other hand", 0.65, 0.93, 1.0, -1.0, 130.0},
-		 {"Tonpalo", 0.9, 0.6, 0.8, 0.02}, {"Muted bass", 2.6, 0.12, 0.15, -1.0, 60.0}, {"Finger", 0.5, 0.95, 1.0}},
-		{{"Doum", 1.7, 0.15, 0.3}, {"Doum, muted", 1.5, 0.15, 0.3, -1.0, 70.0}, {"Tek", 0.9, 0.9, 0.95}, {"Tek, light", 0.6, 0.93, 1.0},
-		 {"Ka", 0.8, 0.88, 0.97}, {"Sak", 1.0, 0.4, 0.85, -1.0, 150.0}, {"Ka, light", 0.5, 0.92, 1.0},
-		 {"Pa", 1.0, 0.55, 0.9, -1.0, 90.0}, {"Finger roll", 0.45, 0.95, 1.0}, {"Snap", 0.6, 0.8, 1.0, 0.1},
-		 {"Finger roll, other hand", 0.4, 0.94, 1.0}, {"Rim", 0.9, 0.97, 1.0}},
-		{{"Doum", 1.6, 0.25, 0.3}, {"Doum, muted", 1.4, 0.25, 0.3, -1.0, 60.0}, {"Tek", 0.55, 0.9, 0.9}, {"Tek, light", 0.35, 0.92, 0.95},
-		 {"Ka", 0.45, 0.86, 0.9}, {"Pa", 0.5, 0.45, 0.85, -1.0, 110.0}, {"Ka, light", 0.3, 0.9, 0.95}, {"Rings", 0.25, 0.9, 0.2},
-		 {"Finger roll", 0.4, 0.94, 1.0}, {"Doum, sliding", 1.5, 0.3, 0.35, -1.0, 0.0, 3.0, 0.15}, {"Finger roll, other hand", 0.36, 0.93, 1.0},
-		 {"Snap", 0.8, 0.96, 1.0}},
+		{{"Ge", 1.0, 0.4, 0.5, HandFingertips, -1.0, 0.0, 1.5, 0.12}, {"Ge, sliding up", 1.0, 0.4, 0.5, HandFingertips, -1.0, 0.0, 7.0, 0.16}, REST,
+		 {"Ke", 0.6, 0.3, 0.5, HandFingers, -1.0, 150.0}, REST, REST, REST, REST, {"Ge, sliding down", 1.0, 0.4, 0.5, HandFingertips, -1.0, 0.0, -5.0, 0.2},
+		 {"Ge (Dha)", 1.0, 0.4, 0.5, HandFingertips, -1.0, 0.0, 1.5, 0.12}, {"Ge (Dhin)", 0.9, 0.4, 0.5, HandFingertips, -1.0, 0.0, 2.5, 0.12},
+		 {"Ge (Dhun)", 1.0, 0.35, 0.5, HandFingertips, -1.0, 0.0, 4.0, 0.2}},
+		{{"Bass", 0.6, 0.12, 0.5, HandPalm}, {"Bass, other hand", 0.5, 0.2, 0.5, HandPalm}, {"Tone", 1.0, 0.7, 0.5, HandFingers}, {"Tone, other hand", 0.85, 0.74, 0.5, HandFingers},
+		 {"Slap", 1.4, 0.93, 0.75, HandFingertips, 0.1}, {"Muted tone", 0.95, 0.7, 0.5, HandFingers, -1.0, 110.0}, {"Slap, other hand", 1.2, 0.935, 0.75, HandFingertips, 0.1},
+		 {"Closed slap", 1.2, 0.91, 0.75, HandFingertips, -1.0, 130.0}, {"Closed slap, other hand", 1.0, 0.92, 0.75, HandFingertips, -1.0, 130.0},
+		 {"Tonpalo", 1.0, 0.6, 0.6, HandFingertips, 0.02}, {"Muted bass", 0.55, 0.12, 0.5, HandPalm, -1.0, 60.0}, {"Finger", 0.9, 0.9, 0.6, HandFinger}},
+		{{"Doum", 1.0, 0.15, 0.5, HandFingers}, {"Doum, muted", 0.9, 0.15, 0.5, HandFingers, -1.0, 70.0}, {"Tek", 1.2, 0.88, 0.9, HandTip}, {"Tek, light", 0.8, 0.9, 0.9, HandTip},
+		 {"Ka", 1.1, 0.86, 0.9, HandTip}, {"Sak", 0.8, 0.4, 0.5, HandFingers, -1.0, 150.0}, {"Ka, light", 0.7, 0.89, 0.9, HandTip},
+		 {"Pa", 1.0, 0.55, 0.6, HandFingertips, -1.0, 90.0}, {"Finger roll", 0.6, 0.91, 0.9, HandTip}, {"Snap", 1.0, 0.8, 0.95, HandTip, 0.1},
+		 {"Finger roll, other hand", 0.55, 0.9, 0.9, HandTip}, {"Rim", 1.2, 0.95, 0.95, HandTip}},
+		{{"Doum", 1.0, 0.25, 0.5, HandFingers}, {"Doum, muted", 0.9, 0.25, 0.5, HandFingers, -1.0, 60.0}, {"Tek", 1.0, 0.9, 0.6, HandFingertips}, {"Tek, light", 0.65, 0.92, 0.6, HandFingertips},
+		 {"Ka", 0.85, 0.86, 0.6, HandFingertips}, {"Pa", 0.8, 0.45, 0.5, HandFingers, -1.0, 110.0}, {"Ka, light", 0.55, 0.9, 0.6, HandFingertips}, {"Rings", 0.3, 0.9, 0.3, HandFingers},
+		 {"Finger roll", 0.9, 0.94, 0.6, HandTip}, {"Doum, sliding", 1.0, 0.3, 0.5, HandFingers, -1.0, 0.0, 3.0, 0.15}, {"Finger roll, other hand", 0.8, 0.93, 0.6, HandTip},
+		 {"Snap", 1.0, 0.94, 0.8, HandTip}},
 	};
 	// The stroke a drum plays when its keys play notes (keytrack on).
 	constexpr int OPEN_STROKE[DrumCount] = {0, 0, 5, 0, 2, 2, 0};

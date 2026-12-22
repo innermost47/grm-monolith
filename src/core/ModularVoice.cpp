@@ -137,6 +137,13 @@ namespace instrument
 		}
 		c.hammer = bodies[i].hammerSpec();
 		c.pianoAmount = c.hammer.mass > 0.0 ? p.shape : 0.0;
+		if (const double speed = Drums::handSpeed(p, normalizedVelocity); speed > 0.0)
+		{
+			// A faster hand meets stiffer flesh by itself: velocity does not touch its firmness.
+			c.hammer = Drums::hand(p, moduleHardnessAmount[i] >= 0.0 ? stepHardness : hardnessMaximum);
+			c.handSpeed = speed;
+			c.handLevel = Drums::handLevel(p);
+		}
 		c.strings = bodies[i].getCourseSize();
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();

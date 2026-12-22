@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include "core/Bessel.h"
 #include "core/DrumConstants.hpp"
 
 namespace instrument
@@ -144,7 +145,7 @@ namespace instrument
 		return drum <= DrumZones || drum >= DrumCount ? nullptr : &solved[static_cast<std::size_t>(drum)];
 	}
 
-	void LoadedHead::write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double pickup, ModeBuffer &out) const
+	void LoadedHead::write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double patch, double pickup, ModeBuffer &out) const
 	{
 		if (spec.cavityHz > 0.0)
 		{
@@ -156,6 +157,9 @@ namespace instrument
 		{
 			const auto &mode = modes[static_cast<std::size_t>(i)];
 			double decay = stroke.palm;
+			// A mode's mean over a disc is its value at the centre times 2 J1(kw) / kw (mean value of a Helmholtz solution).
+			const double across = mode.k * patch;
+			const double spread = across > 0.0 ? 2.0 * Bessel::firstKind(1, across) / across : 1.0;
 			// Under a resting finger, a pair of modes turns until a diameter passes there; circles cannot.
 			if (stroke.finger >= 0.0 && mode.m == 0)
 			{
@@ -163,7 +167,7 @@ namespace instrument
 				decay += drums::FINGER_DECAY * under * under;
 			}
 			const double turned = stroke.finger >= 0.0 && mode.m > 0 ? std::sin(mode.m * drums::FINGER_ANGLE) : 1.0;
-			out.push({f0 * mode.ratio, mode.at(position) * turned, mode.at(pickup) * std::cos(mode.m * PICKUP_ANGLE), decay, mode.swept});
+			out.push({f0 * mode.ratio, mode.at(position) * turned * spread, mode.at(pickup) * std::cos(mode.m * PICKUP_ANGLE), decay, mode.swept});
 		}
 	}
 }

@@ -7,7 +7,8 @@
 
 namespace instrument
 {
-	// Mallet, stick, beater or hammer: a Hertzian contact pulse whose length follows the hardness.
+	// Mallet, stick or beater: a Hertzian contact pulse whose length follows the hardness. Hammer or hand: a mass that
+	// meets the moving body.
 	class StrikeExciter final : public Exciter
 	{
 	public:
@@ -21,5 +22,6 @@ namespace instrument
 		StrikePulse pulse;
 		FeltHammer hammer;
 		double amount = 0.0;
+		double level = 1.0;
 	};
 }

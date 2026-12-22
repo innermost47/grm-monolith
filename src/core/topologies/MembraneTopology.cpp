@@ -6,6 +6,7 @@
 #include "core/Bessel.h"
 #include "core/CoreConstants.hpp"
 #include "core/DrumConstants.hpp"
+#include "core/Drums.h"
 #include "core/LoadedHead.h"
 
 namespace instrument
@@ -82,7 +83,7 @@ namespace instrument
 		const double bare = p.density * p.thickness * surfaceArea(p, f0);
 		if (const auto *head = LoadedHead::of(p.drum))
 		{
-			head->write(f0, head->cavityRatio(p.size), p.stroke, pos, p.pickup, modes);
+			head->write(f0, head->cavityRatio(p.size), p.stroke, pos, Drums::patch(p), p.pickup, modes);
 			return bare * head->meanDensity();
 		}
 

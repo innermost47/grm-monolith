@@ -11,6 +11,14 @@ namespace instrument
 	void StrikeExciter::noteOn(const ExcitationContext &c)
 	{
 		stop();
+		level = 1.0;
+		if (c.handSpeed > 0.0)
+		{
+			amount = 1.0;
+			level = c.handLevel;
+			hammer.strike(c.hammer, 1, c.handSpeed, c.sampleRate);
+			return;
+		}
 		amount = c.pianoAmount;
 		if (amount > 0.0)
 		{
@@ -33,6 +41,9 @@ namespace instrument
 		DrivePoint contact = point;
 		contact.freeVelocity += point.admittance * pulseForce;
 		contact.admittance *= amount;
-		return pulseForce + amount * hammer.next(contact);
+		// The body is linear: the hand meets it at its real amplitude, the instrument hears it at its own level.
+		contact.displacement /= level;
+		contact.freeVelocity /= level;
+		return pulseForce + amount * level * hammer.next(contact);
 	}
 }

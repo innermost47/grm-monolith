@@ -21,7 +21,7 @@ def head(name):
     """The knobs of a drum, read from its row in HEADS."""
     with open(os.path.join(ROOT, "src", "core", "DrumConstants.hpp"), encoding="utf-8") as f:
         row = re.search(r'\{"%s", ([^}]*)\}' % name, f.read()).group(1)
-    *_, size, thickness, tension, loss, tilt, force, material = [v.strip() for v in row.split(",")]
+    *_, size, thickness, tension, loss, tilt, force, material, _level = [v.strip() for v in row.split(",")]
     return {"geom": MEMBRANE, "exciter": STRIKE, "drum": DRUMS[name], "keytrack": 0, "size": size, "thickness": thickness,
             "tension": tension, "loss": loss, "tilt": tilt, "force": force, "material": MATERIALS[material],
             "pos": 0.5, "pickup": 0.35, "hardness": 0.5, "release": 0, "key_spread": 0, "distance": 0.8, "out_mix": 1.0}

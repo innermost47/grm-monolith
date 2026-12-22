@@ -19,5 +19,6 @@ namespace instrument
 		double diameter = 0.35, thickness = 0.0004, tension = 3000.0, loss = 0.01, tilt = 0.0;
 		double force = 3.0; // its hands, on the Force knob
 		int material = 0;
+		double level = 1.0; // of its real forces, brought to the instrument's
 	};
 }

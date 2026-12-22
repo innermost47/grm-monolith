@@ -46,13 +46,14 @@ namespace grmtest
 				{"m1_release", 0.0f}, {"m1_out_mix", 1.0f}, {"m1_key_spread", 0.0f}, {"m1_distance", 0.8f}, {"coup_room", 2.0f}};
 		}
 
-		std::vector<double> played(int drum, std::vector<ScenarioEvent> events, double seconds)
+		std::vector<double> played(int drum, std::vector<ScenarioEvent> events, double seconds, double harder = 1.0)
 		{
 			RenderScenario s;
 			s.name = "drum";
 			s.sampleRate = RATE;
 			s.durationSeconds = seconds;
 			s.parameterOverrides = built(drum);
+			s.parameterOverrides.push_back({"m1_force", static_cast<float>(harder * drums::HEADS[drum].force)});
 			RoomFinishOverrides::appendDeadest(s.parameterOverrides);
 			s.events = std::move(events);
 			const auto stereo = OfflineRenderer().render(s);
@@ -103,6 +104,39 @@ namespace grmtest
 			return at;
 		}
 
+		// Of the energy between 200 Hz and 12 kHz, the part above 3 kHz: the clack of a contact too short and too small.
+		double clackDb(const std::vector<double> &x)
+		{
+			double high = 0.0, all = 0.0;
+			for (double hz = 200.0; hz < 12000.0; hz *= 1.015)
+			{
+				const double level = tone(x, hz, 0.045, 0.2) * std::sqrt(hz); // a logarithmic scan of a density per Hz
+				all += level * level;
+				high += hz > 3000.0 ? level * level : 0.0;
+			}
+			return 10.0 * std::log10(high / all);
+		}
+
+		double centroid(const std::vector<double> &x);
+
+		bool hands()
+		{
+			constexpr double CLACK_LIMIT_DB = -12.0, HARDER = 3.0;
+			const struct { int drum, key; } SHARP[] = {{DrumDjembe, 4}, {DrumDjembe, 7}, {DrumDarbouka, 2}, {DrumDarbouka, 4}, {DrumDarbouka, 7}};
+			bool ok = true;
+			for (const auto &s : SHARP)
+			{
+				const double db = clackDb(stroke(s.drum, C3 + s.key));
+				std::printf("  %s, %s: %.1f dB above 3 kHz\n", drums::HEADS[s.drum].name, Drums::strokeAt(s.drum, s.key).name, db);
+				ok &= check(db < CLACK_LIMIT_DB, "a slap is skin, not a click");
+			}
+			const auto open = [](double harder) { return played(DrumDjembe, {ScenarioEvent::noteOn(0.05, C3 + 2, 0.8f)}, 1.0, harder); };
+			const auto soft = open(1.0), hard = open(HARDER);
+			const double gained = 10.0 * std::log10(energy(hard, 0.05, 0.5) / energy(soft, 0.05, 0.5)), brighter = centroid(hard) / centroid(soft);
+			std::printf("  tone struck %.0f times harder: %.1f dB louder, centre x %.2f\n", HARDER, gained, brighter);
+			return ok & check(gained > 6.0 && brighter < 1.2, "a harder hand gives more body, not more clack");
+		}
+
 		// Energy-weighted mean frequency, in a coarse logarithmic scan.
 		double centroid(const std::vector<double> &x)
 		{
@@ -147,6 +181,7 @@ namespace grmtest
 	bool DrumTest::run()
 	{
 		bool ok = modes();
+		ok &= hands();
 		for (int drum = DrumTabla; drum < DrumCount; ++drum)
 		{
 			double loudest = 0.0, softest = 1e9, total = 0.0;

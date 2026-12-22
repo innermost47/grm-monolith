@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/BodyModuleParams.hpp"
+#include "models/HammerSpec.hpp"
 
 namespace instrument
 {
@@ -13,6 +14,12 @@ namespace instrument
 		static bool playsStrokes(const BodyModuleParams &params);
 		static bool answers(const BodyModuleParams &params, int key);
 		static DrumStroke stroke(const BodyModuleParams &params, int key);
+		// The hand of this stroke, its mass 0 when the module is not struck by one.
+		static HammerSpec hand(const BodyModuleParams &params, double firmness);
+		static double handSpeed(const BodyModuleParams &params, double velocity);
+		static double handLevel(const BodyModuleParams &params);
+		// Of the contact, against the head's.
+		static double patch(const BodyModuleParams &params);
 		static const DrumStroke &strokeAt(int drum, int semitone);
 	};
 }

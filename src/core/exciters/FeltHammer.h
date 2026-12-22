@@ -6,7 +6,7 @@
 
 namespace instrument
 {
-	// A free mass in unilateral contact with the moving mean string surface.
+	// A free mass in unilateral contact with the moving surface it strikes: a felt hammer, or a hand.
 	class FeltHammer
 	{
 	public:
@@ -18,6 +18,7 @@ namespace instrument
 		double compressionMm() const { return compression; }
 
 	private:
+		double law(double depth) const;
 		HammerSpec spec;
 		double dt = 0.0, port = 1.0, velocity = 0.0, position = 0.0;
 		double compression = 0.0, previousPower = 0.0, memory = 0.0;
