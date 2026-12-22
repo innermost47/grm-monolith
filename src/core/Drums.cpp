@@ -8,10 +8,14 @@
 
 namespace instrument
 {
+	int Drums::keyOf(int semitone)
+	{
+		return (semitone % drums::STROKES + drums::STROKES) % drums::STROKES;
+	}
+
 	const DrumStroke &Drums::strokeAt(int drum, int semitone)
 	{
-		const int index = (semitone % drums::STROKES + drums::STROKES) % drums::STROKES;
-		return drums::STROKE_TABLE[std::clamp(drum, 0, DrumCount - 1)][index];
+		return drums::STROKE_TABLE[std::clamp(drum, 0, DrumCount - 1)][keyOf(semitone)];
 	}
 
 	bool Drums::playsStrokes(const BodyModuleParams &p)

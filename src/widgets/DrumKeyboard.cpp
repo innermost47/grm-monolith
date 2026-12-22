@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "DrumKeyboard.h"
+#include <cmath>
 #include "../core/Drums.h"
 #include "../core/Tuning.h"
 
@@ -12,6 +13,35 @@ namespace
 	constexpr int WHITE_COUNT = 7;
 	constexpr float BLACK_WIDTH = 0.92f, BLACK_HEIGHT = 0.46f;
 	constexpr int NAME_LINES = 3;
+	constexpr double GLOW_SECONDS = 0.22; // time constant of a struck key's light
+	constexpr float GLOW_OUT = 0.01f, NAME_TURNS_DARK = 0.55f;
+}
+
+DrumKeyboard::DrumKeyboard(std::function<unsigned()> strokes)
+	: takeStrokes(std::move(strokes)), vblankAttachment(this, [this](double seconds) { refresh(seconds); })
+{
+	takeStrokes(); // those played before this view opened
+}
+
+void DrumKeyboard::refresh(double seconds)
+{
+	const auto fade = static_cast<float>(std::exp(-juce::jmax(0.0, seconds - lastRefresh) / GLOW_SECONDS));
+	lastRefresh = seconds;
+	const unsigned struck = takeStrokes();
+	bool changed = false;
+	for (int key = 0; key < KEYS; ++key)
+	{
+		auto &light = glow[static_cast<std::size_t>(key)];
+		changed |= light > 0.0f;
+		light = light * fade < GLOW_OUT ? 0.0f : light * fade;
+		if ((struck & (1u << key)) != 0)
+		{
+			light = 1.0f;
+			changed = true;
+		}
+	}
+	if (changed)
+		repaint();
 }
 
 void DrumKeyboard::setDrum(int id, bool strokes)
@@ -26,18 +56,20 @@ void DrumKeyboard::paintKey(juce::Graphics &g, juce::Rectangle<float> area, int 
 	const auto &stroke = instrument::Drums::strokeAt(drum, semitone);
 	const bool used = plays && stroke.plays();
 	const auto key = area.reduced(1.0f);
-	g.setColour(juce::Colour(black ? palette.obsidian : palette.charcoalLight));
+	const float light = used ? glowOf(semitone) : 0.0f;
+	g.setColour(juce::Colour(black ? palette.obsidian : palette.charcoalLight).interpolatedWith(juce::Colour(palette.terracottaPale), light));
 	g.fillRoundedRectangle(key, borders.modalCorner * 0.5f);
 	g.setColour(juce::Colour(used ? palette.terracotta : palette.darkGrey));
 	g.drawRoundedRectangle(key, borders.modalCorner * 0.5f, borders.base);
 	auto text = key.reduced(static_cast<float>(space.xs));
 	g.setFont(juce::FontOptions(type.small));
 	const auto note = text.removeFromBottom(type.small * 1.4f);
-	g.setColour(juce::Colour(palette.mediumGrey));
+	const bool dark = light > NAME_TURNS_DARK;
+	g.setColour(juce::Colour(dark ? palette.obsidian : palette.mediumGrey));
 	g.drawText(juce::String(instrument::Tuning::noteName(semitone)).retainCharacters("ABCDEFG#"), note, juce::Justification::centred, false);
 	if (!used)
 		return;
-	g.setColour(juce::Colour(palette.warmWhite));
+	g.setColour(juce::Colour(dark ? palette.obsidian : palette.warmWhite));
 	auto name = black ? text : text.withTrimmedTop(key.getHeight() * BLACK_HEIGHT);
 	g.drawFittedText(stroke.name, name.toNearestInt(), juce::Justification::centred, NAME_LINES, 0.8f);
 }

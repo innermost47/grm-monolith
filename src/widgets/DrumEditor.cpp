@@ -15,8 +15,8 @@ namespace
 	}
 }
 
-DrumEditor::DrumEditor(juce::AudioProcessorValueTreeState &s, const juce::String &p)
-	: knobs(s, p), range(s, p), delay(s, p),
+DrumEditor::DrumEditor(juce::AudioProcessorValueTreeState &s, const juce::String &p, std::function<unsigned()> strokes)
+	: knobs(s, p), range(s, p), delay(s, p), keyboard(std::move(strokes)),
 	  drumLink(*s.getParameter(p + instrument::drums::PARAMETER), [this](float value) { drum = juce::roundToInt(value); refresh(); }),
 	  trackLink(*s.getParameter(p + "keytrack"), [this](float value) { tracked = value >= 0.5f; refresh(); }),
 	  voicingLink(s, p + "voicing", filled(voicing, *s.getParameter(p + "voicing")))

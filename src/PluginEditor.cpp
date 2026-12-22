@@ -260,6 +260,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		juce::String prefix;
 		juce::String title;
 		std::uint32_t colour;
+		int module;
 	};
 
 	const auto &names = instrument::MODULE_NAMES;
@@ -267,10 +268,10 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 	{ return juce::String(names[module]).toUpperCase(); };
 
 	const std::vector<ModSetup> modSetups = {
-		{"m1_", title(0), palette.terracotta},
-		{"m2_", title(1), palette.teal},
-		{"m3_", title(2), palette.emerald},
-		{"m4_", title(3), palette.mauve}};
+		{"m1_", title(0), palette.terracotta, 0},
+		{"m2_", title(1), palette.teal, 1},
+		{"m3_", title(2), palette.emerald, 2},
+		{"m4_", title(3), palette.mauve, 3}};
 
 	for (const auto &ms : modSetups)
 	{
@@ -297,7 +298,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 			{
 				auto drum = std::make_unique<Modal>(ms.title + " / Drum");
 				const ui::Dimensions sizes;
-				drum->setContent(std::make_unique<DrumEditor>(state, ms.prefix), sizes.drumWidth, sizes.drumHeight);
+				drum->setContent(std::make_unique<DrumEditor>(state, ms.prefix, [this, module = ms.module] { return processor.takeStrokes(module); }), sizes.drumWidth, sizes.drumHeight);
 				drum->addButton("Done");
 				presentDialog(std::move(drum));
 				return;

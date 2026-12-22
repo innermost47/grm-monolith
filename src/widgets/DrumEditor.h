@@ -12,7 +12,7 @@
 class DrumEditor final : public juce::Component
 {
 public:
-	DrumEditor(juce::AudioProcessorValueTreeState &, const juce::String &prefix);
+	DrumEditor(juce::AudioProcessorValueTreeState &, const juce::String &prefix, std::function<unsigned()> strokes);
 	void resized() override;
 
 private:

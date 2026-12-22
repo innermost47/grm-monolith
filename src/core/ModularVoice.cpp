@@ -433,6 +433,8 @@ namespace instrument
 	// The first control tick knows the transport phase before the first sample of the attack.
 	void ModularVoice::beginAttack(int i, const Model &m)
 	{
+		if (Drums::playsStrokes(m.modules[i]))
+			struckKeys[i] |= 1u << Drums::keyOf(strokeKey[i]);
 		// A new stroke replaces this wire's key history, never another module's.
 		openKey[i] = -1;
 		fingerPosition[i] = 0.0;

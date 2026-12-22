@@ -69,6 +69,8 @@ namespace instrument
 		float getModulePeakR(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksR[i].load() : 0.0f; }
 		float getMasterPeakL() const { return masterPeakL.load(); }
 		float getMasterPeakR() const { return masterPeakR.load(); }
+		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.
+		unsigned takeStrokes(int module) { return struckKeys[module].exchange(0u, std::memory_order_relaxed); }
 		float roomNote(int module, int voice) const { return roomNotes[module][voice].load(std::memory_order_relaxed) - 1.0f; }
 
 	private:
@@ -138,5 +140,6 @@ namespace instrument
 		std::atomic<float> masterPeakR{0.0f};
 		// MIDI + 1 leaves zero for an idle key. Last slot is the sequencer track.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
+		std::atomic<unsigned> struckKeys[NUM_MODULES]{};
 	};
 }

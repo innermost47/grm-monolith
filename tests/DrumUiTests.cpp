@@ -57,6 +57,37 @@ int main(int argc, char **argv)
 		if (argc > 1)
 			preview(editor, juce::String(argv[1]) + "/drum-" + head.name + ".png");
 	}
+	// A played key lights up, and only that one.
+	set(state, "m1_drum", static_cast<float>(instrument::DrumDjembe));
+	flushChanges();
+	auto *keys = findVisible<DrumKeyboard>(editor, [](const auto &) { return true; });
+	check(keys != nullptr, "the drum shows its keys");
+	if (!keys)
+		return 1;
+	constexpr int SLAP = 4, BLOCK = 512;
+	constexpr double RATE = 48000.0;
+	processor->prepareToPlay(RATE, BLOCK);
+	juce::AudioBuffer<float> audio(processor->getTotalNumOutputChannels(), BLOCK);
+	const auto play = [&](juce::MidiBuffer messages) { processor->processBlock(audio, messages); };
+	// The solver thread must have delivered the drum before a key is one of its strokes.
+	for (int attempt = 0; attempt < 100 && keys->glowOf(SLAP) == 0.0f; ++attempt)
+	{
+		juce::MidiBuffer strike;
+		strike.addEvent(juce::MidiMessage::noteOff(1, 48 + SLAP), 0);
+		strike.addEvent(juce::MidiMessage::noteOn(1, 48 + SLAP, 0.8f), 1);
+		play(strike);
+		keys->refresh(1.0);
+		flushChanges();
+	}
+	int lit = 0;
+	for (int key = 0; key < 12; ++key)
+		lit += keys->glowOf(key) > 0.0f;
+	check(keys->glowOf(SLAP) > 0.9f && lit == 1, "a played key lights up, alone");
+	if (argc > 1)
+		preview(editor, juce::String(argv[1]) + "/drum-lit.png");
+	keys->refresh(3.0);
+	check(keys->glowOf(SLAP) == 0.0f, "and fades");
+
 	if (auto *done = button(editor, "Done"))
 		done->onClick();
 	flushChanges();

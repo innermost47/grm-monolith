@@ -318,7 +318,8 @@ namespace instrument
 			modulePeaksR[m].store(blockModulePeakR[m]);
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
-				const auto &voice = i < VOICE_POOL_SIZE ? voices[i] : i == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[i - VOICE_POOL_SIZE - 1];
+				auto &voice = i < VOICE_POOL_SIZE ? voices[i] : i == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[i - VOICE_POOL_SIZE - 1];
+				struckKeys[m].fetch_or(voice.takeStrokes(m), std::memory_order_relaxed);
 				const bool playing = model.roomKeys.enabled && model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
 			}

@@ -20,6 +20,7 @@ namespace instrument
 		static double handLevel(const BodyModuleParams &params);
 		// Of the contact, against the head's.
 		static double patch(const BodyModuleParams &params);
+		static int keyOf(int semitone); // in the octave, 0 for C
 		static const DrumStroke &strokeAt(int drum, int semitone);
 	};
 }

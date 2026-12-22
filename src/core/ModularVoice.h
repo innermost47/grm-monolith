@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <bitset>
+#include <utility>
 #include "core/LidFilter.h"
 #include "core/DidjRadiation.h"
 #include "core/PipeMembrane.h"
@@ -93,6 +94,8 @@ namespace instrument
 		bool takeDivergence();
 		// The frequency the module plays now (on its way, while it glides).
 		double getModuleFrequency(int moduleIdx) const { return moduleF0[moduleIdx]; }
+		// The strokes a drum has received since the last call, one bit per key of the octave.
+		unsigned takeStrokes(int module) { return std::exchange(struckKeys[module], 0u); }
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:
@@ -183,6 +186,7 @@ namespace instrument
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};
 		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
+		unsigned struckKeys[NUM_MODULES] = {};
 		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
 		double moduleStrikeZone[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,
 			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
