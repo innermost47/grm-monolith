@@ -122,8 +122,10 @@ On a **Membrane**, the settings button (the sliders at the top of the module) tu
 
 * **Tabla (dayan)** and **Bayan** carry their black load: the head is heavier at its centre, which makes the dayan's modes harmonic, and the bayan's follow published measurements ([Sathej & Adhikari 2009](https://arxiv.org/abs/0809.1320)). On the bayan's Ge, the heel of the hand presses the head and bends its pitch.
 * **Djembe** and **Darbouka** add the air of their shell: a bass stroke moves it, a slap at the rim leaves it still.
-* **Daf** is a wide goatskin on a frame.
+* **Daf** is a wide goatskin on a frame, which rings long. Its wire rings are the **Frame drum rings** of a **Bell**: they shake once per stroke.
 * **Zones** works on any head: the keys go from its centre to its rim, and the black keys mute.
+
+A hand strikes them, not a mallet: a palm, flat fingers or fingertips, each with its mass, its area and flesh as stiff as measured ([Jindrich et al. 2003](https://stacks.cdc.gov/view/cdc/214532)). **Force** is the speed of that hand, so a harder stroke is bigger rather than sharper, and **Hardness** how firm it is. The key being played lights up.
 
 Choosing a drum sets the module's knobs to its dimensions, then every knob still turns. Without **KT** (key tracking) each key is a stroke, the same in every octave, and both hands share one head, so a muted stroke stops what rings. With **KT**, the keys play notes with the open stroke, like a set of tuned tablas. **Goatskin** joins the materials.
 
