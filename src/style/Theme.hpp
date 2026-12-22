@@ -55,9 +55,9 @@ namespace grm
 		{
 			const auto requestedName = font.getTypefaceName();
 
-			if (fontFamily.michroma != nullptr && requestedName == fontFamily.michroma->getName())
+			if (fontFamily.title != nullptr && requestedName == fontFamily.title->getName())
 			{
-				return fontFamily.michroma;
+				return fontFamily.title;
 			}
 
 			if (font.isBold() && fontFamily.notoBold != nullptr)
@@ -271,7 +271,7 @@ namespace grm
 
 		juce::Font getAlertWindowTitleFont()
 		{
-			return juce::Font(juce::FontOptions(fontFamily.michroma).withHeight(typography.subtitle));
+			return juce::Font(juce::FontOptions(fontFamily.title).withHeight(typography.subtitle));
 		}
 
 		juce::Font getAlertWindowMessageFont()
@@ -366,9 +366,9 @@ namespace grm
 			auto currentFont = label.getFont();
 			auto fontName = currentFont.getTypefaceName();
 
-			if (fontName == fontFamily.michroma->getName())
+			if (fontName == fontFamily.title->getName())
 			{
-				g.setFont(juce::FontOptions(fontFamily.michroma).withHeight(currentSize));
+				g.setFont(juce::FontOptions(fontFamily.title).withHeight(currentSize));
 			}
 			else
 			{

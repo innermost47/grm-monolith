@@ -86,7 +86,7 @@ file(GLOB GRM_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/i
 file(GLOB GRM_FACTORY_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/presets/*.grmpreset")
 juce_add_binary_data(GrmMonolithBinaryData
     SOURCES
-        assets/fonts/michroma.ttf
+        assets/fonts/title.ttf
         assets/fonts/noto-bold.ttf
         assets/fonts/noto-italic.ttf
         assets/fonts/noto-regular.ttf

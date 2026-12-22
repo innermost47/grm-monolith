@@ -5,13 +5,13 @@
 #include "BinaryData.h"
 #include "../models/ui.hpp"
 
-// The plugin's name in Michroma, at the top left of the window.
+// The plugin's name in the round title font, at the top left of the window.
 class LogoPanel : public juce::Component
 {
 public:
 	explicit LogoPanel(const juce::String &textToDraw)
 		: text(textToDraw),
-		  michroma(juce::Typeface::createSystemTypefaceFor(BinaryData::michroma_ttf, BinaryData::michroma_ttfSize))
+		  title(juce::Typeface::createSystemTypefaceFor(BinaryData::title_ttf, BinaryData::title_ttfSize))
 	{
 		setInterceptsMouseClicks(false, false);
 	}
@@ -20,7 +20,7 @@ public:
 	{
 		const ui::Palette palette;
 		g.setColour(juce::Colour(palette.warmWhite).withAlpha(TEXT_ALPHA));
-		g.setFont(juce::Font(juce::FontOptions(michroma).withHeight(TEXT_HEIGHT)));
+		g.setFont(juce::Font(juce::FontOptions(title).withHeight(TEXT_HEIGHT)));
 		g.drawText(text, getLocalBounds().reduced(PADDING, 0), juce::Justification::centredLeft, true);
 	}
 
@@ -30,5 +30,5 @@ private:
 	static constexpr int PADDING = 12;
 
 	juce::String text;
-	juce::Typeface::Ptr michroma;
+	juce::Typeface::Ptr title;
 };

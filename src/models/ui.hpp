@@ -172,7 +172,7 @@ namespace ui {
 		juce::Typeface::Ptr notoBold;
 		juce::Typeface::Ptr notoItalic;
 		juce::Typeface::Ptr notoRegular;
-		juce::Typeface::Ptr michroma;
+		juce::Typeface::Ptr title;
 
 		static FontFamily load()
 		{
@@ -180,7 +180,7 @@ namespace ui {
 				juce::Typeface::createSystemTypefaceFor(BinaryData::notobold_ttf, BinaryData::notobold_ttfSize),
 				juce::Typeface::createSystemTypefaceFor(BinaryData::notoitalic_ttf, BinaryData::notoitalic_ttfSize),
 				juce::Typeface::createSystemTypefaceFor(BinaryData::notoregular_ttf, BinaryData::notoregular_ttfSize),
-				juce::Typeface::createSystemTypefaceFor(BinaryData::michroma_ttf, BinaryData::michroma_ttfSize) };
+				juce::Typeface::createSystemTypefaceFor(BinaryData::title_ttf, BinaryData::title_ttfSize) };
 		}
 
 		static void applyFontSize(juce::Label& label, float newSize)
