@@ -17,7 +17,7 @@ namespace grmtest
 			Above
 		};
 
-		// Hann-windowed Goertzel bins, left channel, interval in seconds.
+		// Hann window, left channel, interval in seconds.
 		static double spectrumDb(const std::vector<float> &out, double rate, double start, double duration, double low, double high);
 		static double db(const std::vector<float> &samples, double sampleRate, Band band, double cutoffHz,
 						 std::size_t firstFrame = 0, std::size_t lastFrame = 0);

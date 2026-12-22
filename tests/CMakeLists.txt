@@ -88,6 +88,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/TripleBufferStressTest.cpp
     support/AllocationTracker.cpp
     support/BandEnergy.cpp
+    support/ExactSpectrum.cpp
     support/IconFiles.cpp
     support/OctaveProfile.cpp
     support/DryMixRenderer.cpp

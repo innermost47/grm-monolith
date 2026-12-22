@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
+#include "support/ExactSpectrum.h"
 
 namespace grmtest
 {
@@ -24,21 +25,13 @@ namespace grmtest
 		const int length = static_cast<int>(duration * rate);
 		if (first < 0 || length <= 0 || static_cast<std::size_t>(first + length) > out.size() / 2)
 			return 10.0 * std::log10(FLOOR);
+		std::vector<double> heard(static_cast<std::size_t>(length));
+		for (int i = 0; i < length; ++i)
+			heard[static_cast<std::size_t>(i)] = out[2 * static_cast<std::size_t>(first + i)] * (1.0 - std::cos(2.0 * instrument::PI * i / length));
+		const auto spectrum = ExactSpectrum::power(heard);
 		double power = 0.0;
-		for (int bin = static_cast<int>(std::ceil(low * length / rate));
-			 bin * rate < high * length; ++bin)
-		{
-			const double coefficient = 2.0 * std::cos(2.0 * instrument::PI * bin / length);
-			double prev = 0.0, older = 0.0;
-			for (int i = 0; i < length; ++i)
-			{
-				const double x = out[2 * (first + i)] * (1.0 - std::cos(2.0 * instrument::PI * i / length));
-				const double next = x + coefficient * prev - older;
-				older = prev;
-				prev = next;
-			}
-			power += prev * prev + older * older - coefficient * prev * older;
-		}
+		for (int bin = static_cast<int>(std::ceil(low * length / rate)); bin * rate < high * length && bin <= length / 2; ++bin)
+			power += spectrum[static_cast<std::size_t>(bin)];
 		return 20.0 * std::log10(std::sqrt(2.0 * std::max(power, 0.0) / 1.5) / length + 1e-12);
 	}
 
