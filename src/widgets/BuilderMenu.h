@@ -8,7 +8,7 @@
 class BuilderMenu : public juce::ComboBox
 {
 public:
-	BuilderMenu(juce::AudioProcessorValueTreeState &state, const juce::String &prefix, const char *suffix)
+	BuilderMenu(juce::AudioProcessorValueTreeState &state, const juce::String &prefix, const char *suffix, bool buildsFirst = false)
 		: knobs(state, prefix), id(suffix),
 		  link(*state.getParameter(prefix + suffix), [this](float value)
 			{ chosen = juce::roundToInt(value); setSelectedId(chosen + 1, juce::dontSendNotification); })
@@ -16,20 +16,20 @@ public:
 		const auto &parameter = *state.getParameter(prefix + suffix);
 		setName(parameter.getName(128));
 		addItemList(parameter.getAllValueStrings(), 1);
-		onChange = [this]
+		onChange = [this, buildsFirst]
 		{
 			const int next = getSelectedId() - 1;
 			if (next < 0 || next == chosen)
 				return;
 			knobs.set(id, next);
-			if (next > 0)
+			if (next > 0 || buildsFirst)
 				build(next);
 		};
 		link.sendInitialUpdate();
 	}
 
 protected:
-	// Never called for the first choice, the plain body.
+	// Called for the first choice, the plain body, only if the menu asked for it.
 	virtual void build(int choice) = 0;
 	const KnobWriter knobs;
 

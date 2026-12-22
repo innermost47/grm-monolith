@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/Singer.hpp"
 
 namespace instrument::vocal
 {
 	enum Style { Choir, Solo, Overtone, Legacy, StyleCount };
 	constexpr const char *STYLE_ID = "voice_style";
+	constexpr const char *SINGER_ID = "voice_singer";
+	constexpr const char *SINGERS[SINGER_COUNT] = {"Man", "Woman", "Child"};
+	// m, from the glottis to the lips. The man's is the reference of the formants below. A woman's: 14.1 cm
+	// (Goldstein 1980). A child's: an estimate, from their third formants against a man's.
+	constexpr double TRACT_LENGTHS[SINGER_COUNT] = {0.17, 0.141, 0.125};
 	constexpr const char *AIR_ID = "voice_air";
 	// A sound without this knob predates it, and its LFO targets with it.
 	constexpr const char *HARMONIC_ID = "voice_overtone";

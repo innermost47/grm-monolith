@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "Modal.h"
+#include "SingerMenu.h"
 #include "core/VocalConstants.hpp"
 #include "models/ModuleGeom.hpp"
 
@@ -26,6 +27,7 @@ public:
 	{
 		style.setTooltip("Choose a choir, a single singer or an overtone drone.");
 		air.setTooltip("Source harmonics-to-noise ratio. Lower values add more air.");
+		addControl(std::make_unique<SingerMenu>(state, prefix));
 		addButton("Done");
 		bodyBinding.sendInitialUpdate();
 		styleBinding.sendInitialUpdate();

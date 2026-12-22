@@ -401,6 +401,8 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + notedelay::TIME_ID, "Note Delay", 0.0f, notedelay::MAX_MS, 0.0f, "ms"));
 				p.push_back(ParamDef::Bool(modulePrefix(i) + notedelay::SOFTER_ID, "Softer Is Later", false));
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + vocal::SINGER_ID, "Singer", {std::begin(vocal::SINGERS), std::end(vocal::SINGERS)}));
 			return p;
 		}();
 

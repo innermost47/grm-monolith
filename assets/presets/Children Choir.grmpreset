@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PARAMS>
+  <PARAM id="coup_level" value="10.0"/>
+  <PARAM id="coup_room" value="10.0"/>
+  <PARAM id="m1_distance" value="1.0"/>
+  <PARAM id="m1_exciter" value="5.0"/>
+  <PARAM id="m1_force" value="6.0"/>
+  <PARAM id="m1_geom" value="9.0"/>
+  <PARAM id="m1_hardness" value="0.5"/>
+  <PARAM id="m1_out_mix" value="1.0"/>
+  <PARAM id="m1_pan" value="-0.3"/>
+  <PARAM id="m1_shape" value="0.0"/>
+  <PARAM id="m1_size" value="0.125"/>
+  <PARAM id="m1_voice_air" value="1.0"/>
+  <PARAM id="m1_voice_singer" value="2.0"/>
+  <PARAM id="m1_voice_style" value="0.0"/>
+  <PARAM id="m2_distance" value="1.0"/>
+  <PARAM id="m2_exciter" value="5.0"/>
+  <PARAM id="m2_force" value="6.0"/>
+  <PARAM id="m2_geom" value="9.0"/>
+  <PARAM id="m2_hardness" value="0.5"/>
+  <PARAM id="m2_out_mix" value="1.0"/>
+  <PARAM id="m2_pan" value="0.3"/>
+  <PARAM id="m2_shape" value="0.75"/>
+  <PARAM id="m2_size" value="0.125"/>
+  <PARAM id="m2_voice_air" value="1.0"/>
+  <PARAM id="m2_voice_singer" value="2.0"/>
+  <PARAM id="m2_voice_style" value="0.0"/>
+  <PARAM id="m3_geom" value="0.0"/>
+  <PARAM id="m4_geom" value="0.0"/>
+</PARAMS>

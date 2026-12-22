@@ -191,12 +191,39 @@ namespace grmtest
 			std::printf("  H16 over H4 change between the LFO halves: still %.1f dB, LFO %.1f dB\n", fixed, moving);
 			return fixed < 3.0 && moving > 12.0;
 		}
+
+		// A man, a woman and a child hold the same note on the vowel of "bet": the pitch stays, the formants rise.
+		bool singers()
+		{
+			constexpr double SECOND[SINGER_COUNT] = {1840.0, 2330.0, 2610.0}; // Peterson & Barney 1952
+			bool pass = true;
+			for (int who = 0; who < SINGER_COUNT; ++who)
+			{
+				auto s = phrase(vocal::Solo, 0.25f);
+				s.parameterOverrides.push_back({"m1_voice_singer", static_cast<float>(who)});
+				s.parameterOverrides.push_back({"m1_size", static_cast<float>(vocal::TRACT_LENGTHS[who])});
+				const auto out = OfflineRenderer().render(s);
+				const auto db = [&](double hz) { return BandEnergy::spectrumDb(out, s.sampleRate, 0.5, 0.4, hz - 150.0, hz + 150.0); };
+				double peak = 0.0, loudest = -1e9;
+				for (double hz = 1500.0; hz < 2900.0; hz += 20.0)
+					if (const double level = db(hz); level > loudest)
+					{
+						loudest = level;
+						peak = hz;
+					}
+				const double tone = BandEnergy::spectrumDb(out, s.sampleRate, 0.5, 0.4, 105.0, 115.0),
+					beside = BandEnergy::spectrumDb(out, s.sampleRate, 0.5, 0.4, 135.0, 145.0);
+				std::printf("  %-6s F2 heard near %.0f Hz (%.0f), fundamental %.0f dB over its side\n", vocal::SINGERS[who], peak, SECOND[who], tone - beside);
+				pass &= std::abs(peak / SECOND[who] - 1.0) < 0.08 && tone - beside > 20.0;
+			}
+			return pass;
+		}
 	}
 
 	bool VocalTest::run()
 	{
-		const bool source = noisePower(), older = migration(), clean = vowels(), focused = focus(), swept = sweep();
-		std::printf("  source %d compatibility %d vowels %d focus %d sweep %d\n", source, older, clean, focused, swept);
-		return source && older && clean && focused && swept;
+		const bool source = noisePower(), older = migration(), clean = vowels(), focused = focus(), swept = sweep(), sexes = singers();
+		std::printf("  source %d compatibility %d vowels %d focus %d sweep %d singers %d\n", source, older, clean, focused, swept, sexes);
+		return source && older && clean && focused && swept && sexes;
 	}
 }

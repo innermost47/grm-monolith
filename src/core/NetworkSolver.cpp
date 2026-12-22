@@ -98,6 +98,7 @@ namespace instrument
 			m.vocal = m.exciter == ExciterVoice
 				? VocalSolver::solve(readChoice(s, p + vocal::STYLE_ID), readChoice(s, p + vocal::AIR_ID)) : VocalPlan{};
 			m.harmonic = s[p + vocal::HARMONIC_ID];
+			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.keytrack = s[p + "keytrack"] >= 0.5f;
 			m.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
 			std::tie(m.lowKey, m.highKey) = std::minmax(readChoice(s, p + keyrange::LOW_ID), readChoice(s, p + keyrange::HIGH_ID));

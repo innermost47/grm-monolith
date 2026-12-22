@@ -14,6 +14,7 @@
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/PianoResponse.hpp"
+#include "models/Singer.hpp"
 #include "models/SnareParams.hpp"
 #include "models/StringSet.hpp"
 #include "models/StringBridge.hpp"
@@ -41,6 +42,7 @@ namespace instrument
 		int drum = DrumFree;
 		int jingles = JingleNone;
 		int flute = FluteFree;
+		int singer = SingerMan; // whose vocal tract it is
 		int shakeCadence = 0; // see ShakeConstants
 		DrumStroke stroke; // of the key being played (Drums)
 		bool lidShadow = false, boardSolo = false;

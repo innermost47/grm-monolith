@@ -6,6 +6,7 @@
 #include "support/EditorHarness.hpp"
 #include "widgets/VoiceDialog.hpp"
 #include "core/PluckConstants.hpp"
+#include <cmath>
 #include <cstdio>
 #include <memory>
 
@@ -60,6 +61,18 @@ int main(int argc, char **argv)
 	trace("focus");
 	ok &= air->isEnabled() && harmonic->isEnabled() && air->getBottom() < done->getY();
 	ok &= state.getRawParameterValue("m2_voice_style")->load() == vocal::Choir;
+	auto *singer = named<juce::ComboBox>(editor, "Singer");
+	ok &= singer != nullptr && singer->getBottom() < done->getY();
+	const auto length = [&state] { return state.getRawParameterValue("m1_size")->load(); };
+	for (int who : {SingerWoman, SingerMan})
+	{
+		if (!singer)
+			break;
+		singer->setSelectedId(1 + who, juce::sendNotificationSync);
+		flushChanges();
+		ok &= std::abs(length() - vocal::TRACT_LENGTHS[who]) < 1e-3;
+	}
+	trace("singer");
 	if (argc == 2 && juce::String(argv[1]) == "--preview")
 		ok &= preview(editor, "voice-preview.png") && preview(*vowel->getParentComponent(), "voice-panel.png");
 	set(state, "m1_geom", GEOM_STRING);

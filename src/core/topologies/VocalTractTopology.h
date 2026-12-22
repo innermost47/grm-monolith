@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/VocalConstants.hpp"
 #include "core/topologies/Topology.h"
 
 namespace instrument
 {
 	// Human vocal tract seen through its formants. Shape morphs the vowel a - e - i - o - u, size is the tract
-	// length (about 0.17 m for men, 0.145 m for women). The pitch comes from the exciter (glottis), not the note.
+	// length (see vocal::TRACT_LENGTHS). The pitch comes from the exciter (glottis), not the note.
 	class VocalTractTopology final : public Topology
 	{
 	public:
@@ -18,9 +19,9 @@ namespace instrument
 
 		static constexpr int VOWEL_COUNT = 5;
 		static constexpr int FORMANT_COUNT = 5;
-		static constexpr double REFERENCE_LENGTH = 0.17; // Peterson & Barney reference tract, metres
+		static constexpr double REFERENCE_LENGTH = vocal::TRACT_LENGTHS[SingerMan];
 		static double bandwidthHz(double frequency);
 		// Formant frequencies (Hz) of the vowel at `shape` for a tract of length `size`.
-		static void formants(double shape, double size, double out[FORMANT_COUNT]);
+		static void formants(double shape, double size, double out[FORMANT_COUNT], int singer = SingerMan);
 	};
 }
