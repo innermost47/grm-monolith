@@ -321,7 +321,7 @@
   <PARAM id="m2_voice_overtone" value="10.0"/>
   <PARAM id="m2_voice_style" value="0.0"/>
   <PARAM id="m2_voicing" value="0.0"/>
-  <PARAM id="m3_distance" value="0.8"/>
+  <PARAM id="m3_distance" value="0.5"/>
   <PARAM id="m3_drum" value="2.0"/>
   <PARAM id="m3_exciter" value="0.0"/>
   <PARAM id="m3_force" value="4.5"/>
@@ -335,7 +335,7 @@
   <PARAM id="m3_material" value="9.0"/>
   <PARAM id="m3_out_mix" value="1.0"/>
   <PARAM id="m3_pan" value="0.25"/>
-  <PARAM id="m3_pickup" value="0.35"/>
+  <PARAM id="m3_pickup" value="0.7"/>
   <PARAM id="m3_pos" value="0.5"/>
   <PARAM id="m3_release" value="0.0"/>
   <PARAM id="m3_sequencer" value="1.0"/>
@@ -343,7 +343,7 @@
   <PARAM id="m3_tension" value="3600.0"/>
   <PARAM id="m3_thickness" value="0.0004"/>
   <PARAM id="m3_tilt" value="0.1"/>
-  <PARAM id="m4_distance" value="0.8"/>
+  <PARAM id="m4_distance" value="0.5"/>
   <PARAM id="m4_drum" value="3.0"/>
   <PARAM id="m4_exciter" value="0.0"/>
   <PARAM id="m4_force" value="1.5"/>
@@ -357,7 +357,7 @@
   <PARAM id="m4_material" value="9.0"/>
   <PARAM id="m4_out_mix" value="1.0"/>
   <PARAM id="m4_pan" value="-0.25"/>
-  <PARAM id="m4_pickup" value="0.35"/>
+  <PARAM id="m4_pickup" value="0.7"/>
   <PARAM id="m4_pos" value="0.5"/>
   <PARAM id="m4_release" value="0.0"/>
   <PARAM id="m4_sequencer" value="1.0"/>

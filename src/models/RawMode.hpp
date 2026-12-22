@@ -17,6 +17,6 @@ namespace instrument
 		double extraDecay = 0.0;
 		double at_v = 0.0;
 		int group = 0;	  // the bell of a set of jingles
-		bool air = false; // not made of the body's material: extraDecay is its whole loss
+		double solid = 1.0; // share of the body's own loss it feels: air moving with it feels less
 	};
 }

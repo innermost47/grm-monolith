@@ -21,23 +21,22 @@ namespace instrument::hand
 	// behind the palm (estimate), which leaves the head before the drum's air has swung half its first period.
 	constexpr double HAND_MASS = 0.6;
 
-	// Contact sizes and pads, counted from a hand's proportions: estimates. Then the grain of each: a hand does not land
-	// as one smooth body. Fitted to the octave spectra of recorded djembe, darbuka and tabla strokes
-	// (tools/drums/stroke_spectra.py).
+	// Contact sizes and pads, counted from a hand's proportions: estimates.
 	constexpr HandContact PARTS[HandPartCount] = {
 		{},
-		{FINGER_MASS, 1.0, 0.007, 0.2},
-		{TIP_MASS, 1.0, 0.007, 0.2},
-		{4.0 * TIP_MASS, 4.0, 0.014, 0.2},
-		{2.0 * FINGER_MASS, 8.0, 0.02, 0.45},
-		{4.0 * FINGER_MASS, 12.0, 0.03, 0.2},
-		{0.2 * HAND_MASS, 40.0, 0.055, 0.5},
+		{FINGER_MASS, 1.0, 0.007},
+		{TIP_MASS, 1.0, 0.007},
+		{4.0 * TIP_MASS, 4.0, 0.014},
+		{2.0 * FINGER_MASS, 8.0, 0.02},
+		{4.0 * FINGER_MASS, 12.0, 0.03},
+		{0.2 * HAND_MASS, 40.0, 0.055},
 	};
 
 	constexpr double SPEED = 5.0;		// m/s, a full blow at the drum's own force (estimate)
 	constexpr double LIFT = 400.0;		// m/s^2, the player takes the hand back: a hand that lingers chokes the head (estimate)
 	constexpr double FIRMNESS_OCTAVES = 4.0; // of the flesh's stiffening, over the Hardness knob (estimate)
-	// How fast the grain varies, and how soon it is over (estimates):
+	// A hand does not land as one smooth body: the unevenness of its skin, the same all over it, how fast it varies and
+	// how soon it is over (estimates):
 	// skin and fingers have all landed by then, and a grain that lasted as long as the contact would rasp.
-	constexpr double GRAIN_HZ = 2200.0, GRAIN_SECONDS = 0.003;
+	constexpr double GRAIN = 0.06, GRAIN_HZ = 2200.0, GRAIN_SECONDS = 0.003;
 }

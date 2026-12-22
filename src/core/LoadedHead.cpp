@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 #include "core/Bessel.h"
+#include "core/DrumAir.h"
 #include "core/DrumConstants.hpp"
 
 namespace instrument
@@ -78,6 +79,7 @@ namespace instrument
 		}
 		for (int i = 1; i < used; ++i)
 			modes[static_cast<std::size_t>(i)].ratio = std::max(modes[static_cast<std::size_t>(i)].ratio, modes[static_cast<std::size_t>(i - 1)].ratio);
+		aim();
 	}
 
 	// Runge-Kutta from the centre, where R = r^m. Returns R(1); fills the normalised shape when asked.
@@ -152,11 +154,6 @@ namespace instrument
 		return shape[static_cast<std::size_t>(i)] * (1.0 - share) + shape[static_cast<std::size_t>(i + 1)] * share;
 	}
 
-	double LoadedHead::cavityRatio(double diameter) const
-	{
-		return spec.diameter / diameter;
-	}
-
 	const LoadedHead *LoadedHead::of(int drum)
 	{
 		static const auto solved = []
@@ -169,30 +166,107 @@ namespace instrument
 		return drum <= DrumZones || drum >= DrumCount ? nullptr : &solved[static_cast<std::size_t>(drum)];
 	}
 
-	void LoadedHead::write(double f0, double cavityRatio, const DrumStroke &stroke, double position, double patch, double pickup, double loss, ModeBuffer &out) const
+	double LoadedHead::resting(const DrumStroke &stroke, double underFinger, double skin)
 	{
-		if (spec.cavityHz > 0.0)
+		return stroke.palm * skin + (stroke.finger >= 0.0 ? drums::FINGER_DECAY * underFinger * underFinger : 0.0);
+	}
+
+	// A mode's mean over a disc is its value at the centre times 2 J1(kw) / kw (mean value of a Helmholtz solution).
+	double LoadedHead::Mode::spread(double patch) const
+	{
+		const double across = k * patch;
+		return across > 0.0 ? 2.0 * Bessel::firstKind(1, across) / across : 1.0;
+	}
+
+	// The modes' shapes seen from every angle, once for all: the integral of the shape against the wave that leaves for
+	// the listener, J_m((w / c) r sin(theta)) once summed around the head.
+	void LoadedHead::aim()
+	{
+		constexpr int FINE = AIM_STEPS * 4;
+		std::vector<double> wave(FINE + 2);
+		for (int m = 0; m <= MAX_DIAMETERS; ++m)
 		{
-			// The air follows the head's mean displacement: a palm in the middle moves it, a finger at the rim does not.
-			const double piston = std::pow(1.0 - position * position, drums::AIR_FOCUS);
-			out.push({spec.cavityHz * cavityRatio, drums::AIR_PUSH * piston, spec.cavityGain,
-					  spec.cavityDecay * loss / spec.loss + stroke.palm, 0.0, 0, true});
+			for (int i = 0; i <= FINE + 1; ++i)
+				wave[static_cast<std::size_t>(i)] = Bessel::firstKind(m, AIM_END * i / FINE);
+			for (int index = 0; index < used; ++index)
+			{
+				auto &mode = modes[static_cast<std::size_t>(index)];
+				if (mode.m != m)
+					continue;
+				for (int a = 0; a <= AIM_STEPS; ++a)
+				{
+					double sum = 0.0;
+					for (int i = 1; i < STEPS; ++i)
+					{
+						const double r = static_cast<double>(i) / STEPS, place = r * a * 4.0;
+						const int below = static_cast<int>(place);
+						const double value = wave[static_cast<std::size_t>(below)] + (place - below) * (wave[static_cast<std::size_t>(below) + 1] - wave[static_cast<std::size_t>(below)]);
+						sum += mode.shape[static_cast<std::size_t>(i)] * value * 2.0 * r / STEPS;
+					}
+					mode.aimed[static_cast<std::size_t>(a)] = static_cast<float>(sum);
+				}
+			}
 		}
+	}
+
+	double LoadedHead::sent(const Mode &mode, double hz, double diameter, double sine) const
+	{
+		const double ka = PI * hz * diameter / SPEED_OF_SOUND;
+		const double place = std::min(ka * sine / AIM_END, 1.0) * AIM_STEPS;
+		const int i = std::min(static_cast<int>(place), AIM_STEPS - 1);
+		const double low = mode.aimed[static_cast<std::size_t>(i)], high = mode.aimed[static_cast<std::size_t>(i) + 1];
+		const double open = spec.openBack ? std::min(1.0, ka * drums::DIPOLE_LENGTH * std::sqrt(1.0 - std::min(sine * sine, 1.0))) : 1.0;
+		// i^m, the turn of the wave around the head: its sign; quarter turns are not kept.
+		const double sign = mode.m % 4 < 2 ? 1.0 : -1.0;
+		return sign * open * std::cos(mode.m * PICKUP_ANGLE) * (low + (place - i) * (high - low));
+	}
+
+	void LoadedHead::writeAir(double f0, double diameter, double mass, const DrumStroke &stroke, double position, double patch, double pickup, double loss, ModeBuffer &out) const
+	{
+		const Mode *circles[DrumAir::MODES] = {};
+		double hz[DrumAir::MODES] = {}, swept[DrumAir::MODES] = {};
+		int count = 0;
+		for (int i = 0; i < used && count < DrumAir::MODES - 1; ++i)
+			if (const auto &mode = modes[static_cast<std::size_t>(i)]; mode.m == 0)
+			{
+				circles[count] = &mode;
+				hz[count] = f0 * mode.ratio;
+				swept[count++] = mode.swept;
+			}
+		std::array<AirMode, DrumAir::MODES> together;
+		const int written = DrumAir::solve(spec, diameter, mass, hz, swept, count, together);
+		const double area = 0.25 * PI * diameter * diameter;
+		for (int i = 0; i < written; ++i)
+		{
+			const auto &mode = together[static_cast<std::size_t>(i)];
+			double struck = 0.0, heard = 0.0, held = 0.0;
+			for (int n = 0; n < count; ++n)
+			{
+				const double q = mode.head[static_cast<std::size_t>(n)];
+				struck += q * circles[n]->at(position) * circles[n]->spread(patch);
+				heard += q * (sent(*circles[n], mode.hz, diameter, pickup) - circles[n]->swept);
+				held += stroke.finger >= 0.0 ? q * circles[n]->at(stroke.finger) : 0.0;
+			}
+			heard += mode.outflow / area; // the throat's share
+			const double walls = spec.shellDecay * loss / spec.loss * (1.0 - mode.skin);
+			out.push({mode.hz, struck, heard, mode.radiated + walls + resting(stroke, held, mode.skin), 0.0, 0, mode.skin});
+		}
+	}
+
+	void LoadedHead::write(double f0, double diameter, double mass, const DrumStroke &stroke, double position, double patch, double pickup, double loss, ModeBuffer &out) const
+	{
+		const bool goblet = spec.shellVolume > 0.0;
+		if (goblet)
+			writeAir(f0, diameter, mass, stroke, position, patch, pickup, loss, out);
 		for (int i = 0; i < used; ++i)
 		{
 			const auto &mode = modes[static_cast<std::size_t>(i)];
-			double decay = stroke.palm + (spec.cavityHz > 0.0 ? drums::PISTON_DECAY * mode.swept * mode.swept : 0.0);
-			// A mode's mean over a disc is its value at the centre times 2 J1(kw) / kw (mean value of a Helmholtz solution).
-			const double across = mode.k * patch;
-			const double spread = across > 0.0 ? 2.0 * Bessel::firstKind(1, across) / across : 1.0;
+			if (goblet && mode.m == 0)
+				continue;
 			// Under a resting finger, a pair of modes turns until a diameter passes there; circles cannot.
-			if (stroke.finger >= 0.0 && mode.m == 0)
-			{
-				const double under = mode.at(stroke.finger);
-				decay += drums::FINGER_DECAY * under * under;
-			}
+			const double decay = resting(stroke, mode.m == 0 && stroke.finger >= 0.0 ? mode.at(stroke.finger) : 0.0, 1.0);
 			const double turned = stroke.finger >= 0.0 && mode.m > 0 ? std::sin(mode.m * drums::FINGER_ANGLE) : 1.0;
-			out.push({f0 * mode.ratio, mode.at(position) * turned * spread, mode.at(pickup) * std::cos(mode.m * PICKUP_ANGLE), decay, mode.swept});
+			out.push({f0 * mode.ratio, mode.at(position) * turned * mode.spread(patch), sent(mode, f0 * mode.ratio, diameter, pickup), decay, mode.swept});
 		}
 	}
 }

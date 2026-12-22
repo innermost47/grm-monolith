@@ -1,31 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <cmath>
 #include "core/CoreConstants.hpp"
 
 namespace instrument
 {
-	// What reaches the air from a drum head: below a corner it loses 6 dB per octave of its velocity, p ~ jx / (1 + jx).
-	// A source of radius a has it at ka = 1 (pulsating sphere: Morse & Ingard, Theoretical Acoustics, ch. 7). Waves
-	// slower than sound cancel each other but for the volume the head sweeps, about 1 / (k a) for its n-th mode: there
-	// the pressure stops growing at its first mode (Drums::radiationCorner).
+	// The pressure a drum sends far away is rho / (4 pi r) times the acceleration of the volume it pushes out (Morse &
+	// Ingard, Theoretical Acoustics, ch. 7). The modes already carry their volume (LoadedHead): here is the acceleration,
+	// against the velocity that would radiate as much at ka = 1.
 	class HeadRadiation
 	{
 	public:
-		void configure(double cornerHz, double sampleRate)
-		{
-			keep = cornerHz > 0.0 ? std::exp(-2.0 * PI * cornerHz / sampleRate) : 1.0;
-		}
-		void reset() { slow = 0.0; }
-		bool enabled() const { return keep < 1.0; }
+		void configure(double radius, double sampleRate) { scale = radius * sampleRate / SPEED_OF_SOUND; }
+		void reset() { last = 0.0; }
+		bool enabled() const { return scale > 0.0; }
 		double tick(double velocity)
 		{
-			slow = keep * slow + (1.0 - keep) * velocity;
-			return velocity - slow;
+			const double pressure = scale * (velocity - last);
+			last = velocity;
+			return pressure;
 		}
 
 	private:
-		double keep = 1.0, slow = 0.0;
+		double scale = 0.0, last = 0.0;
 	};
 }

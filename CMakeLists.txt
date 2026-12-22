@@ -184,6 +184,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DrumAir.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadedHead.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JingleCluster.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Flutes.cpp

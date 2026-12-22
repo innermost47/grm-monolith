@@ -7,6 +7,7 @@
 #include "core/NoteScaling.h"
 #include "core/PianoUnison.h"
 #include "core/DamperConstants.hpp"
+#include "core/Drums.h"
 #include "core/topologies/TopologyRegistry.h"
 #include "core/topologies/StringTopology.h"
 
@@ -48,8 +49,8 @@ namespace instrument
 		const double up = std::pow(2.0, 0.5 * cents / CENTS_PER_OCTAVE);
 		for (const auto &m : in)
 		{
-			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.air});
-			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.air});
+			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.solid});
+			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.solid});
 		}
 	}
 
@@ -234,7 +235,7 @@ namespace instrument
 				projection[k / courseSize] = boardPort ? 0.0 : PianoUnison::projection(shared, dt, courseSize);
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
-			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : (r.air ? 0.0 : generic) + r.extraDecay;
+			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : r.solid * generic + r.extraDecay;
 			if (threaded)
 			{
 				const double beta = PI * (1 + (doublets ? k / 2 : k)) / length;
@@ -293,11 +294,22 @@ namespace instrument
 		// A jingle's partials are all there too.
 		if (vocalSource || cluster)
 			residualAdmittance = 0.0;
+		// Struck, a drum's head first moves as a mere mass: together its modes send F / M. Those above the bank send what
+		// its own leave out.
+		unsent = 0.0;
+		if (Drums::radius(p) > 0.0)
+		{
+			double sum = 0.0;
+			for (int k = 0; k < count; ++k)
+				sum += at_e[k] * at_p[k];
+			unsent = std::clamp(1.0 - sum, 0.0, 1.0) / mass;
+			residualAdmittance = 0.0;
+		}
 		// No unresolved in-band tail for a complete piano spectrum.
 		if (piano && count + courseSize <= budget)
 			residualAdmittance *= 1.0 - p.shape;
 		if (!keepState)
-			residualInput = residualOutput = 0.0;
+			residualInput = residualOutput = unsentVelocity = 0.0;
 		if (keepState)
 			keepOutputContinuous(previousCount, previousOmega, previousGain);
 	}
@@ -586,6 +598,11 @@ namespace instrument
 		residualOutput = residualPole * (residualOutput + drive - residualInput);
 		residualInput = drive;
 		v_p += residualOutput * residualAdmittance;
+		if (unsent > 0.0)
+		{
+			unsentVelocity = residualPole * (unsentVelocity + dt * unsent * residualOutput);
+			v_p += unsentVelocity;
+		}
 		// each contact point through its own (the high modes under distant points ring independently)
 		for (int g = 0; g < contacts; ++g)
 		{

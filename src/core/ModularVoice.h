@@ -190,6 +190,7 @@ namespace instrument
 		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
 		unsigned struckKeys[NUM_MODULES] = {};
 		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
+		bool handRests[NUM_MODULES] = {};
 		double moduleStrikeZone[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,
 			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
 		double moduleHardnessAmount[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,

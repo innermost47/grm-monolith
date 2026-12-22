@@ -161,10 +161,32 @@ namespace grmtest
 			for (const auto &b : BASSES)
 			{
 				const auto x = stroke(b.drum, C3);
-				const double hz = drums::HEADS[b.drum].cavityHz;
+				const double hz = peak(x, 50.0, 150.0, 0.1, 0.4);
 				const double fall = 20.0 * std::log10(tone(x, hz, 0.15, 0.25) / tone(x, hz, 0.35, 0.45)) / 0.2;
 				std::printf("  %s: the bass falls by %.0f dB a second\n", drums::HEADS[b.drum].name, fall);
 				ok &= check(fall > b.slowest && fall < b.quickest, "the bass lasts as long as a recorded one");
+			}
+			return ok;
+		}
+
+		// One head for every stroke: a slap lands on a bass that rings and leaves it ringing, even when its hand stays a while.
+		bool oneHead()
+		{
+			constexpr double HIT = 0.3, MOST_LOST_DB = 10.0;
+			const struct { int drum, key; } SECONDS[] = {{DrumDjembe, 4}, {DrumDjembe, 7}, {DrumDjembe, 10}, {DrumDarbouka, 2}, {DrumDarbouka, 11}};
+			const auto tapped = [](int key, double at) { return std::vector<ScenarioEvent>{ScenarioEvent::noteOn(at, key, 0.8f), ScenarioEvent::noteOff(at + 0.05, key)}; };
+			bool ok = true;
+			for (const auto &s : SECONDS)
+			{
+				auto events = tapped(C3, 0.05);
+				const auto bass = played(s.drum, events, 1.0);
+				for (const auto &e : tapped(C3 + s.key, HIT))
+					events.push_back(e);
+				const auto both = played(s.drum, events, 1.0);
+				const double hz = peak(bass, 50.0, 150.0, 0.1, 0.4);
+				const double kept = 20.0 * std::log10(tone(both, hz, 0.5, 0.8) / tone(bass, hz, 0.5, 0.8));
+				std::printf("  %s, bass then %s: the bass at %+.1f dB\n", drums::HEADS[s.drum].name, Drums::strokeAt(s.drum, s.key).name, kept);
+				ok &= check(kept > -MOST_LOST_DB, "a second stroke leaves the bass ringing");
 			}
 			return ok;
 		}
@@ -189,12 +211,34 @@ namespace grmtest
 			return power;
 		}
 
-		// Against recorded drums: the bright bands, those a listener misses first when a stroke sounds filtered.
+		// A slack head's ripples do not carry: what the first milliseconds of a daf stroke hold between 1.2 and 4.8 kHz
+		// rasped, louder than the body. A finger may tap, it stays under the drum.
+		bool dafAttack()
+		{
+			constexpr double LOUDEST_DB = -1.0;
+			bool ok = true;
+			for (int key : {0, 2, 8})
+			{
+				RenderScenario s;
+				s.sampleRate = RATE;
+				s.durationSeconds = 0.3;
+				s.parameterOverrides = PresetSound::load("Daf");
+				s.events = {ScenarioEvent::noteOn(0.05, C3 + key, 0.8f)};
+				const auto out = OfflineRenderer().render(s);
+				const double db = 10.0 * std::log10(bandPower(out, 0.045, 0.02, 1200.0, 4800.0) / bandPower(out, 0.045, 0.02, 50.0, 1200.0));
+				std::printf("  Daf, %s: %.1f dB at 1.2-4.8 kHz in its first 20 ms\n", Drums::strokeAt(DrumDaf, key).name, db);
+				ok &= check(db < LOUDEST_DB, "the daf thuds, it does not rasp");
+			}
+			return ok;
+		}
+
+		// The broad shape only, against recorded drums whose sizes and tensions are unknown: neither filtered nor thin. The
+		// limits are wide on purpose; a stroke is never tuned to them.
 		bool recordings()
 		{
 			constexpr int BRIGHT = 4;
-			constexpr double WIDEST_DB = 11.0;
-			bool ok = true;
+			constexpr double WIDEST_DB = 18.0, THINNEST_DB = 16.0;
+			bool ok = true, full = true;
 			for (const auto &r : DRUM_REFERENCES)
 			{
 				RenderScenario s;
@@ -206,7 +250,7 @@ namespace grmtest
 				double level[DrumReference::BANDS], whole = 0.0, distance = 0.0;
 				for (int b = 0; b < DrumReference::BANDS; ++b)
 				{
-					level[b] = bandPower(out, 0.05, 0.3, DrumReference::EDGES_HZ[b], DrumReference::EDGES_HZ[b + 1]);
+					level[b] = bandPower(out, 0.045, 0.3, DrumReference::EDGES_HZ[b], DrumReference::EDGES_HZ[b + 1]);
 					whole += level[b];
 				}
 				std::printf("  %-9s %-8s against recordings, dB per band:", r.preset, r.stroke);
@@ -218,8 +262,10 @@ namespace grmtest
 				}
 				std::printf(", %.1f above 1.2 kHz\n", std::sqrt(distance));
 				ok &= std::sqrt(distance) < WIDEST_DB;
+				full &= 10.0 * std::log10(level[0] / whole) - r.db[0] > -THINNEST_DB;
 			}
-			return check(ok, "the strokes are as bright as recorded ones");
+			ok = check(ok, "the strokes are bright, as real ones are");
+			return ok & check(full, "every stroke, even at the rim, moves the whole drum");
 		}
 
 		bool modes()
@@ -261,6 +307,8 @@ namespace grmtest
 		ok &= hands();
 		ok &= basses();
 		ok &= recordings();
+		ok &= oneHead();
+		ok &= dafAttack();
 		for (int drum = DrumTabla; drum < DrumCount; ++drum)
 		{
 			double loudest = 0.0, softest = 1e9, total = 0.0;

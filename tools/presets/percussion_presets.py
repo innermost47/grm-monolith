@@ -15,7 +15,8 @@ STRIKE, SHAKE = 0, 6
 ONCE = 8  # "Once per note", the last of CADENCES in ShakeConstants.hpp
 MATERIALS = {"MATERIAL_STEEL": 0, "MATERIAL_BRASS": 1, "MATERIAL_BELL_BRONZE": 2, "MATERIAL_MYLAR": 8, "MATERIAL_GOATSKIN": 9}
 DRUMS = {"Tabla": 2, "Bayan": 3, "Djembe": 4, "Darbouka": 5, "Daf": 6}  # DrumId
-ROOM = {"coup_room": 6.0, "coup_walls": 6, "coup_floor": 4, "coup_ceiling": 4, "coup_furnish": 0.5}
+# Large and furnished: a small room answers at 110-240 Hz as loudly as a drum's own bass, and thickens it.
+ROOM = {"coup_room": 12.0, "coup_walls": 6, "coup_floor": 4, "coup_ceiling": 4, "coup_furnish": 1.0}
 
 
 def head(name):
@@ -25,7 +26,7 @@ def head(name):
     *_, size, thickness, tension, loss, tilt, force, material, _level = [v.strip() for v in row.split(",")]
     return {"geom": MEMBRANE, "exciter": STRIKE, "drum": DRUMS[name], "keytrack": 0, "size": size, "thickness": thickness,
             "tension": tension, "loss": loss, "tilt": tilt, "force": force, "material": MATERIALS[material],
-            "pos": 0.5, "pickup": 0.35, "hardness": 0.5, "release": 0, "key_spread": 0, "distance": 0.8, "out_mix": 1.0}
+            "pos": 0.5, "pickup": 0.7, "hardness": 0.5, "release": 0, "key_spread": 0, "distance": 0.5, "out_mix": 1.0}
 
 
 JINGLES = {"Sleigh bells": 1, "Ghungroo": 2, "Tambourine jingles": 3, "Frame drum rings": 4}  # JingleId

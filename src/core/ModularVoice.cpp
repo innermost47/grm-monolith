@@ -147,7 +147,7 @@ namespace instrument
 		{
 			// A faster hand meets stiffer flesh by itself: velocity does not touch its firmness.
 			c.hammer = Drums::hand(p, moduleHardnessAmount[i] >= 0.0 ? stepHardness : hardnessMaximum);
-			c.handGrain = hand::PARTS[p.stroke.hand].grain;
+			c.handGrain = hand::GRAIN;
 			c.handSpeed = speed;
 			c.handLevel = Drums::handLevel(p);
 		}
@@ -691,6 +691,11 @@ namespace instrument
 		BodyModuleParams params = m.modules[i];
 		StepCurves::apply(moduleTouch[i], params);
 		params.stroke = Drums::stroke(params, strokeKey[i]);
+		if (!Drums::rests(params.stroke, moduleHeld[i], strokeTime[i]))
+		{
+			params.stroke.palm = 0.0;
+			params.stroke.finger = -1.0;
+		}
 		params.pitchOffset += params.stroke.bend * (1.0 - std::exp(-strokeTime[i] / params.stroke.bendSeconds));
 		if (fingerPosition[i] > 0.0 && m.noteMaps[i].stringSet == Sitar && params.exciter == ExciterPluck)
 		{
@@ -757,7 +762,11 @@ namespace instrument
 				keyPull[i] = phase >= 1.0 ? gesture.target
 					: gesture.start + (gesture.target - gesture.start) * Meend::progress(m.noteMaps[i].timing, phase);
 			}
+			const bool rested = Drums::rests(Drums::stroke(m.modules[i], strokeKey[i]), handRests[i], strokeTime[i]);
 			strokeTime[i] += elapsed;
+			handRests[i] = moduleHeld[i];
+			// The hand leaves the head, which rings on without it.
+			bodyStale[i] |= rested && !Drums::rests(Drums::stroke(m.modules[i], strokeKey[i]), handRests[i], strokeTime[i]);
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 			if (asleep(i))
@@ -811,7 +820,7 @@ namespace instrument
 				film[i].tune(params.thickness, context.frequency, context.velocityOf(flutes::FORCE, 1.0), sampleRate);
 			else if (film[i].enabled())
 				film[i].reset();
-			headAir[i].configure(Drums::radiationCorner(params), sampleRate);
+			headAir[i].configure(Drums::radius(params), sampleRate);
 			if (pendingAttack[i])
 			{
 				pendingAttack[i] = false;

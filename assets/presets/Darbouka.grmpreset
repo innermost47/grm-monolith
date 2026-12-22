@@ -3,11 +3,11 @@
 <PARAMS>
   <PARAM id="coup_ceiling" value="4.0"/>
   <PARAM id="coup_floor" value="4.0"/>
-  <PARAM id="coup_furnish" value="0.5"/>
+  <PARAM id="coup_furnish" value="1.0"/>
   <PARAM id="coup_level" value="4.0"/>
-  <PARAM id="coup_room" value="6.0"/>
+  <PARAM id="coup_room" value="12.0"/>
   <PARAM id="coup_walls" value="6.0"/>
-  <PARAM id="m1_distance" value="0.8"/>
+  <PARAM id="m1_distance" value="0.5"/>
   <PARAM id="m1_drum" value="5.0"/>
   <PARAM id="m1_exciter" value="0.0"/>
   <PARAM id="m1_force" value="5.0"/>
@@ -18,7 +18,7 @@
   <PARAM id="m1_loss" value="0.012"/>
   <PARAM id="m1_material" value="8.0"/>
   <PARAM id="m1_out_mix" value="1.0"/>
-  <PARAM id="m1_pickup" value="0.35"/>
+  <PARAM id="m1_pickup" value="0.7"/>
   <PARAM id="m1_pos" value="0.5"/>
   <PARAM id="m1_release" value="0.0"/>
   <PARAM id="m1_size" value="0.22"/>

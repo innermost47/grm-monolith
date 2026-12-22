@@ -20,7 +20,9 @@ namespace instrument
 		static double handLevel(const BodyModuleParams &params);
 		// Of the contact, against the head's.
 		static double patch(const BodyModuleParams &params);
-		static double radiationCorner(const BodyModuleParams &params); // Hz, 0 for a body that is no hand drum
+		// The hand still on the head this long after its stroke: as long as its key is held, and a moment more.
+		static bool rests(const DrumStroke &stroke, bool held, double seconds);
+		static double radius(const BodyModuleParams &params); // m, 0 for a body that is no hand drum
 		static int keyOf(int semitone); // in the octave, 0 for C
 		static const DrumStroke &strokeAt(int drum, int semitone);
 	};

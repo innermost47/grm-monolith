@@ -83,8 +83,9 @@ namespace instrument
 		const double bare = p.density * p.thickness * surfaceArea(p, f0);
 		if (const auto *head = LoadedHead::of(p.drum))
 		{
-			head->write(f0, head->cavityRatio(p.size), p.stroke, pos, Drums::patch(p), p.pickup, p.loss, modes);
-			return bare * head->meanDensity();
+			const double mass = bare * head->meanDensity();
+			head->write(f0, p.size, mass, p.stroke, pos, Drums::patch(p), p.pickup, p.loss, modes);
+			return mass;
 		}
 
 		const double f11 = f0 * MODES[1].j / J01;

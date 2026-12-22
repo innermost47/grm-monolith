@@ -13,8 +13,10 @@ namespace instrument
 		const double *measured = nullptr; // ratios of the lowest modes to the first one, when measured
 		int measuredCount = 0;
 		bool offCentre = false; // the load, which then splits the modes that have a diameter
-		// The air of the shell, moved by the head as a piston.
-		double cavityHz = 0.0, cavityDecay = 0.0, cavityGain = 0.0;
+		// The air of a goblet (DrumAir): what its bowl holds (m^3, 0: no goblet), its resonance under a rigid head, and what
+		// the walls and the throat take from it (1/s).
+		double shellVolume = 0.0, throatHz = 0.0, shellDecay = 0.0;
+		bool openBack = false; // a frame: its head pushes the air from both faces
 		// The drum as built.
 		double diameter = 0.35, thickness = 0.0004, tension = 3000.0, loss = 0.01, tilt = 0.0;
 		double force = 3.0; // its hands, on the Force knob

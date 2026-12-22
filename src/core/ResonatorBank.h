@@ -134,6 +134,7 @@ namespace instrument
 		ContactResidual contactResidual[SNARE_CONTACT_POINTS];
 		double omega[BANK_MODE_CAPACITY] = {}; // rad/s of each mode
 		double residualAdmittance = 0.0;	  // m/(N.s): modes above the bank, at the drive point
+		double unsent = 0.0, unsentVelocity = 0.0; // of a drum, the share of its volume its modes leave out (1/kg), and its motion
 		double contactResidualAdmittance = 0.0; // m/(N.s): the same at the contact points
 		double residualPole = 0.0;			  // one-pole high-pass at the bank's top frequency
 		double residualInput = 0.0, residualOutput = 0.0;
