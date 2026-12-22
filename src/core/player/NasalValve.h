@@ -11,6 +11,7 @@ namespace instrument
 	public:
 		void tune(int person);
 		double flow(double pull) const;		// m^3/s, for Pa
+		double resistance(double narrowed) const { return 1.0 / (wide * wide * narrowed * narrowed); } // Pa over the square of a flow
 		double narrowed(double flow) const; // share of its width left, for the air that comes in
 
 	private:

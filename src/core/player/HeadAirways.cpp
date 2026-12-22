@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include "core/player/MouthAnatomy.hpp"
-#include "core/player/SingerAirways.h"
 
 namespace instrument
 {
@@ -36,7 +35,7 @@ namespace instrument
 			return;
 		nose.tune(person, sampleRate);
 		mass = 2.0 * sampleRate * anatomy::AIR_DENSITY * anatomy::VELAR_LENGTH / opening;
-		loss = jet(opening) + jet(SingerAirways::get().nostrils(person));
+		loss = jet(opening);
 	}
 
 	double HeadAirways::pressure()
@@ -46,7 +45,7 @@ namespace instrument
 		if (!open)
 			return glottis;
 		// Trapezoidal rule on the mass in the door, both rooms answering its flow at once.
-		resistance = loss * std::abs(through);
+		resistance = (loss + nose.resistance()) * std::abs(through);
 		const double all = mouth.sideImpedance() + nose.impedance() + mass + resistance + lips;
 		coming = (mouth.sidePressure() - nose.pressure() + push + mass * through) / all;
 		share = (mouth.crossImpedance() + lips) / all;

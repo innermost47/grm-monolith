@@ -66,7 +66,7 @@ int main(int argc, char **argv)
 	ok &= state.getRawParameterValue("m2_voice_style")->load() == vocal::Choir;
 	// A voice can run out of breath; or breathe in time.
 	auto *breathing = named<juce::ComboBox>(editor, "Breathing");
-	ok &= breathing != nullptr && breathing->getSelectedId() == 1 + EndlessBreath && breathing->isItemEnabled(1 + RunsOut)
+	ok &= breathing != nullptr && breathing->getSelectedId() == 1 + CircularBreath && breathing->isItemEnabled(1 + RunsOut)
 		&& breathing->getItemText(CircularBreath) == breath::SUNG_IN_TIME && breathing->getBottom() < done->getY();
 	auto *singer = named<juce::ComboBox>(editor, "Singer");
 	ok &= singer != nullptr && singer->getBottom() < done->getY();

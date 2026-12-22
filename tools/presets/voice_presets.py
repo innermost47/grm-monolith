@@ -13,7 +13,7 @@ from preset_file import HALL, ROOT, write
 VOCAL_TRACT, VOICE, LEGATO = 9, 5, 2
 CHOIR, SOLO, OVERTONE = 0, 1, 2
 SQUEEZED, KARGYRAA = 1, 2
-RUNS_OUT = 1  # Breathing
+IN_TIME = 2  # Breathing
 HARMONIC = 19  # LfoTarget
 ORGANS = ["jaw", "tongue", "height", "lips", "larynx", "velum"]
 REST = [0.367, 0.212, 0.346, 0.799, 0.584, 0.0]  # MouthGesture.hpp
@@ -32,7 +32,7 @@ VOWELS = dict(zip(["a", "eh", "i", "o", "u"], [REST] + GESTURES))
 def singer(who, vowel, style, **changes):
     index = SINGERS.index(who)
     return {"geom": VOCAL_TRACT, "exciter": VOICE, "voice_singer": index, "size": LENGTHS[index], **{"mouth_" + organ: place for organ, place in zip(ORGANS, VOWELS[vowel])},
-            "voice_style": style, "voice_air": 2, "hardness": 0.65, "force": 6.0, "distance": 1.5, "breathing": RUNS_OUT, "out_mix": 1.0, **changes}
+            "voice_style": style, "voice_air": 2, "hardness": 0.65, "force": 6.0, "distance": 1.5, "breathing": IN_TIME, "out_mix": 1.0, **changes}
 
 
 ROOM = {**HALL, "coup_level": 12.0}

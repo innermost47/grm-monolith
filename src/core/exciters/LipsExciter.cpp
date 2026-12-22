@@ -124,7 +124,7 @@ namespace instrument
 			player.rest();
 			return 0.0;
 		}
-		const double breath = player.blown(breathing && inhalation < 1.0);
+		const double breath = player.blown(breathing);
 		const bool sniff = player.chest().sniffing();
 		if (sniff && !sniffing)
 			inhalation = 0.0;

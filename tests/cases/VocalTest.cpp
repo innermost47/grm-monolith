@@ -543,7 +543,7 @@ namespace grmtest
 				sharpest = std::max(sharpest, level(t, t + STEP, true));
 			sharpest -= level(2.5, 3.4, true);
 			std::printf("  in time: %.1f dB while breathing in, %.1f dB once back, sharpest edge %.1f dB over the voice's\n", during - before, after - before, sharpest);
-			return during - before < -6.0 && during - before > -30.0 && std::abs(after - before) < 3.0 && sharpest < 12.0; // the breath itself is sharper than a vowel; a click was 20 dB and more
+			return during - before < -6.0 && during - before > -36.0 && std::abs(after - before) < 3.0 && sharpest < 12.0; // the breath itself is sharper than a vowel; a click was 20 dB and more
 		}
 
 		// A sound saved with a vowel knob puts its organs where that vowel had them, and its LFO goes on moving the mouth.

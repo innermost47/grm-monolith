@@ -22,6 +22,7 @@
 #include "core/SitarKeys.hpp"
 #include "core/VocalConstants.hpp"
 #include "core/MouthConstants.hpp"
+#include "models/Breathing.hpp"
 #include "models/MouthGesture.hpp"
 #include "core/player/BreathConstants.hpp"
 #include <cmath>
@@ -417,7 +418,7 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Bool(modulePrefix(i) + power::ID, "Module On", true));
 			for (int i = 0; i < NUM_MODULES; ++i)
-				p.push_back(ParamDef::Menu(modulePrefix(i) + breath::PARAMETER, "Breathing", {std::begin(breath::NAMES), std::end(breath::NAMES)}));
+				p.push_back(ParamDef::Menu(modulePrefix(i) + breath::PARAMETER, "Breathing", {std::begin(breath::NAMES), std::end(breath::NAMES)}, static_cast<int>(CircularBreath)));
 			MouthGesture rest;
 			for (int i = 0; i < NUM_MODULES; ++i)
 				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)

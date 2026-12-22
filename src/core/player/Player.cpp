@@ -56,7 +56,7 @@ namespace instrument
 		lungs.sniff(sniff);
 		const double share = std::max(0.0, lungs.push(true)) / wantedPressure;
 		const bool gasping = lungs.inhaling() && !lungs.sniffing();
-		lungs.spend(gasping ? -Lungs::gasp(lungs.pulling(breath::INTAKE_EFFORT)) : wantedFlow * std::sqrt(share)); // Bernoulli
+		lungs.spend(gasping ? -lungs.gasped() : wantedFlow * std::sqrt(share)); // Bernoulli
 		const double inwards = lungs.drawn();
 		if (!sniffs && inwards > 0.0)
 			nose.reset();

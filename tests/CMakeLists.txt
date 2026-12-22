@@ -27,6 +27,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/OutputStageTest.cpp
     cases/PanLfoTest.cpp
     cases/RoomKeyTest.cpp
+    cases/LiveKnobTest.cpp
     cases/LiveLfoTest.cpp
     cases/PresetLibraryTest.cpp
     cases/PresetSwitchTest.cpp

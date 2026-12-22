@@ -32,8 +32,10 @@ public:
 		style.setTooltip("Choose a choir, a single singer or an overtone drone.");
 		air.setTooltip("How much air leaks behind the closed folds, from a clean voice to a whisper.");
 		throat.setTooltip("The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
-		breathing.setTooltip("Runs out of breath: the lungs empty as the note lasts, the voice weakens, then the singer breathes in. In time: a short breath through the nose just before a bar, every two bars, one or a half as the tempo slows.");
+		breathing.setTooltip("Runs out of breath: the lungs empty as the note lasts, the voice weakens, then the singer breathes in. In time: a short breath through the nose that ends on a bar or on a beat, as often as the air they spend asks.");
 		breathing.changeItemText(1 + instrument::CircularBreath, instrument::breath::SUNG_IN_TIME); // nobody sings with their cheeks
+		if (static_cast<int>(state.getRawParameterValue(prefix + instrument::breath::PARAMETER)->load()) == instrument::CircularBreath)
+			breathing.setSelectedId(1 + instrument::CircularBreath, juce::dontSendNotification); // shows its new text
 		addControl(std::make_unique<SingerMenu>(state, prefix));
 		addButton("Done");
 		bodyBinding.sendInitialUpdate();

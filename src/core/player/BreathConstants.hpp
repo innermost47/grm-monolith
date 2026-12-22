@@ -15,13 +15,19 @@ namespace instrument::breath
 	constexpr double SUSTAINED = 0.35; // of the hardest breath, what a player can keep up (estimate)
 	constexpr double GIVES_UP = 0.6; // of the pressure the note asks for: the player stops to breathe (estimate)
 	// How hard the diaphragm pulls, against its hardest: a sniff has only the time the cheeks give it. Estimates.
-	constexpr double SNIFF_EFFORT = 1.0, INTAKE_EFFORT = 0.12, REST_EFFORT = 0.04;
-	constexpr double DIAPHRAGM_SECONDS = 0.04; // for it to tighten (estimate)
+	constexpr double SNIFF_EFFORT = 0.4, INTAKE_EFFORT = 0.12, REST_EFFORT = 0.04, HARDEST = 0.5;
+	constexpr double FELT = 100.0; // Pa, a pull from which singers learn how wide their way in is
+	constexpr double LONGEST = 1.5; // s, a breath in that nothing waits for (estimate)
+	constexpr double LONGEST_SNIFF = 0.45; // s: a sniff is short, under half a second in those that measure it (Benicio et al., PLoS ONE 16, 2021)
+	constexpr double SHORTEST = 0.05; // s, even with an empty mouth
+	constexpr double QUICKEST = 0.25; // s, a breath in that nothing hurries (estimate)
+	constexpr double DEEPEST = 0.9; // share of the vital capacity a deep breath reaches (estimate)
+	// How much breaths differ, over their mean: 33 % in volume, 18 % in the share of the time spent on it, for 65 people at
+	// rest ("Variability of resting respiratory drive and timing in healthy subjects", J. Applied Physiology 65, 1988).
+	constexpr double DEPTH_VARIES = 0.33, TIME_VARIES = 0.18;
 	constexpr double GASP_FLOW = 3.5e-3, GASP_PULL = 1000.0; // m^3/s, what Pa draw through an open mouth (estimate)
-	// Circular breathing: the cheeks blow what they hold while the nose draws. Their air is what a didgeridoo player
-	// spends in one sniff (DIDJ-02); the rest are estimates.
-	constexpr double SNIFF_UNDER = 0.5; // share of the vital capacity
-	constexpr double CHEEKS = 7e-5; // m^3
+	// Circular breathing: the cheeks blow what they hold while the nose draws. All estimates.
+	constexpr double SNIFF_UNDER = 0.5; // share of the vital capacity, the reserve they live on
 	constexpr double CHEEK_PUSH = 0.7; // of the pressure of the note
 	constexpr double REED_PRESSURE[] = {1500.0, 3000.0}, REED_FLOW[] = {1e-4, 2.5e-4}; // softest and loudest, estimates
 	constexpr double LIP_WIDTH = 0.012; // m, of the opening that blows a flute (estimate)

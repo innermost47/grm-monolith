@@ -20,6 +20,7 @@
 #include "cases/OutputStageTest.h"
 #include "cases/PanLfoTest.h"
 #include "cases/RoomKeyTest.h"
+#include "cases/LiveKnobTest.h"
 #include "cases/LiveLfoTest.h"
 #include "cases/PresetLibraryTest.h"
 #include "cases/PresetSwitchTest.h"
@@ -127,6 +128,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PanLfoTest>());
 		runner.add(std::make_unique<RoomKeyTest>());
 		runner.add(std::make_unique<LiveLfoTest>());
+		runner.add(std::make_unique<LiveKnobTest>());
 		runner.add(std::make_unique<RoomStereoBalanceTest>());
 		runner.add(std::make_unique<RoomColorationTest>());
 		runner.add(std::make_unique<RoomMaterialsTest>());

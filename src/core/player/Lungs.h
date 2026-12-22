@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/player/BreathConstants.hpp"
+#include "core/player/BreathVariety.h"
 #include "core/player/ChestMuscles.h"
+#include "core/player/Inhalation.h"
 #include "core/player/NasalValve.h"
 #include "models/BarClock.hpp"
 #include "models/Breathing.hpp"
@@ -16,36 +18,47 @@ namespace instrument
 	{
 	public:
 		// `share` of the vital capacity: a section does not breathe in all together.
+		explicit Lungs(unsigned seed) : depths(seed), times(seed + 1) {}
 		void fill(int person, double share, double sampleRate);
 		void setHabit(Breathing breathing, bool withCheeks) { habit = breathing; cheeked = withCheeks; }
 		void count(const BarClock &clock); // when the next breath in time is due
 		void aim(double pressure); // Pa, what the note asks for
 		void hurry(); // a new note cuts a breath short once there is air enough
 		double push(bool ready); // Pa over this sample, negative while breathing in, held back until the throat is `ready`
-		void sniff(bool wanted) { asked = wanted; } // now, whatever the lungs and the music say
+		void sniff(bool wanted); // once each time it is wanted, whatever the lungs and the music say
 		void spend(double flow); // m^3/s over this sample, negative inwards; the cheeks give it while the nose draws
 		void rest(); // one sample with nothing to play
 		bool inhaling() const { return breathingIn; }
-		bool sniffing() const { return asked || (breathingIn && habit == CircularBreath && cheeked); } // through the nose, the cheeks blow
+		bool sniffing() const { return breathingIn && (aside || (habit == CircularBreath && cheeked)); } // through the nose, the cheeks blow
 		double drawn() const { return through; } // m^3/s, by that nose
+		double gasped() const { return drawnIn; } // the same by the mouth of someone who blows
 		static double gasp(double pull); // m^3/s, what Pa draw through an open mouth
 		double pulling(double effort) const; // Pa, by the diaphragm
 		double air() const { return volume / capacity; }
 
 	private:
 		bool due() const;
-		bool satisfied() const;
+		bool byNose() const { return habit == CircularBreath; }
+		double easiest() const; // m^3/s, the fastest they draw without strain
+		double room() const; // s, for the next breath in
+		void plan(double wantedBack); // m^3
+		void inhale();
 		Breathing habit = EndlessBreath;
 		double dt = 1.0 / 48000.0;
 		double capacity = 1.0, volume = 1.0; // m^3
 		ChestMuscles muscles;
 		NasalValve nose;
-		double wanted = 0.0, pressure = 0.0, pull = 0.0; // Pa
+		double wanted = 0.0, pressure = 0.0; // Pa
 		double through = 0.0; // m^3/s, the nose
-		double cheeks = breath::CHEEKS; // m^3
+		double mouthful = 1e-4, cheeks = 1e-4; // m^3, the air of the mouth when full, and now
 		double spending = 1e-4; // m^3/s, lately
-		double drawing = 1e-3; // m^3/s, through the throat, in the last breaths
-		double wait = 0.0, left = 0.0; // s, to the beat the next breath ends on, and of this one
-		bool timed = false, inTime = false, cheeked = true, breathingIn = false, asked = false;
+		double throat = 0.0; // m^3/s per root of Pa, of a singer's way in, 0 until it is known
+		double drawnIn = 0.0; // m^3/s, by the mouth
+		Inhalation breathIn;
+		BreathVariety depths, times;
+		double depth = 1.0, haste = 1.0; // of the next breath, against the usual
+		double litres = 0.0, seconds = 0.0; // m^3 and s, planned for it
+		double wait = 0.0, beat = 0.5; // s, to the beat the next breath ends on, and between two
+		bool timed = false, aside = false, asking = false, cheeked = true, breathingIn = false, asked = false;
 	};
 }

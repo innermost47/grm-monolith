@@ -11,7 +11,7 @@ namespace instrument
 	class Player
 	{
 	public:
-		explicit Player(unsigned seed) : larynx(seed), nose(seed + 7) {}
+		explicit Player(unsigned seed) : lungs(seed + 8), larynx(seed), nose(seed + 7) {}
 		// A note begins. The same person goes on with the air they have; someone else arrives with `air` in the lungs (share
 		// of the vital capacity).
 		void take(int person, double air, double sampleRate);

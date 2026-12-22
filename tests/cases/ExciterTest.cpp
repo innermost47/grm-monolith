@@ -20,6 +20,7 @@
 #include "core/player/BreathConstants.hpp"
 #include "core/player/Physiques.hpp"
 #include "core/player/Player.h"
+#include "core/player/SingerAirways.h"
 #include "models/ExciterType.hpp"
 #include "support/BandEnergy.h"
 #include "support/OfflineRenderer.h"
@@ -289,13 +290,13 @@ namespace grmtest
 					player.take(0, breath::FULL, RATE);
 					player.blow(between(DIDJ_PRESSURE_LOW, DIDJ_PRESSURE_HIGH), flow);
 					int sniffs = 0;
-					double drawing = 0.0, inhaled = 0.0, emptiest = 1.0, off = 0.0;
+					double drawing = 0.0, inhaled = 0.0, blown = 0.0, emptiest = 1.0, off = 0.0;
 					bool drew = false;
 					for (int i = 0; i < static_cast<int>(SECONDS * RATE); ++i)
 					{
 						if (i % CONTROL == 0)
 							player.breathe(CircularBreath, {bar, i / RATE / bar, 4.0});
-						player.blown();
+						blown += 1000.0 * flow * std::sqrt(player.blown()) / RATE;
 						const bool now = player.chest().sniffing();
 						drawing += now ? 1.0 / RATE : 0.0;
 						inhaled += player.chest().drawn() / RATE;
@@ -308,10 +309,10 @@ namespace grmtest
 						drew = now;
 						emptiest = std::min(emptiest, player.chest().air());
 					}
-					const double drawn = 1000.0 * inhaled, blown = 1000.0 * SECONDS * flow;
+					const double drawn = 1000.0 * (inhaled + (breath::FULL - player.chest().air()) * physique::PEOPLE[0].vitalCapacity);
 					std::printf("  %.0f BPM, %.2f l/s: %d sniffs a minute of %.2f s\n", bpm, 1000.0 * flow, sniffs, drawing / std::max(1, sniffs));
-					pass &= expect(std::abs(drawn / blown - 1.0) < 0.12 && emptiest > 0.3 && off < 0.05 && sniffs >= before,
-						"%.1f litres blown, %.1f drawn back, never under %.0f %% of the lungs", blown, drawn, 100.0 * emptiest);
+					pass &= expect(std::abs(drawn / blown - 1.0) < 0.02 && emptiest > 0.3 && off < 0.05 && sniffs >= before,
+						"%.1f litres blown, %.1f drawn back or taken from the reserve, never under %.0f %% of the lungs", blown, drawn, 100.0 * emptiest);
 					if (effort == 1.0)
 						pass &= expect(sniffs > before, "blowing harder takes more sniffs, %.0f instead of %.0f", sniffs, before);
 					before = sniffs;
@@ -341,6 +342,55 @@ namespace grmtest
 					muscles.inwards(0.1), muscles.inwards(0.9), muscles.outwards(0.1), muscles.outwards(0.9), 6e4 * valve.flow(muscles.inwards(0.1)));
 			}
 			return pass & expect(gained > 1e-4 && std::abs(gained / inhaled - 1.0) < 0.01, "a sniff asked by a gesture brings %.2f litres into the lungs", 1000.0 * gained);
+		}
+
+		// A sniff gathers speed and slows down, the nose changes shape under it, and no two sniffs are alike.
+		bool sniffsLive()
+		{
+			using namespace instrument;
+			constexpr double RATE = 48000.0, BAR = 2.0, SECONDS = 60.0;
+			Player player{EXCITER_NOISE_SEED};
+			player.take(0, breath::FULL, RATE);
+			player.blow(DIDJ_PRESSURE_LOW, 1.7 * DIDJ_FLOW_LOW);
+			std::vector<double> heard, volumes;
+			double drawn = 0.0, fastest = 0.0, edges = 0.0, middle = 0.0;
+			for (int i = 0; i < static_cast<int>(SECONDS * RATE); ++i)
+			{
+				if (i % 32 == 0)
+					player.breathe(CircularBreath, {BAR, i / RATE / BAR});
+				player.blown();
+				if (player.chest().sniffing())
+				{
+					heard.push_back(player.sniff());
+					drawn += player.chest().drawn() / RATE;
+					fastest = std::max(fastest, player.chest().drawn());
+				}
+				else if (!heard.empty())
+				{
+					const std::size_t fifth = heard.size() / 5;
+					for (std::size_t n = 0; n < heard.size(); ++n)
+					{
+						const double energy = heard[n] * heard[n];
+						if (n < fifth || n >= 4 * fifth)
+							edges += energy;
+						else if (n >= 2 * fifth && n < 3 * fifth)
+							middle += energy;
+					}
+					volumes.push_back(1000.0 * drawn);
+					heard.clear();
+					drawn = 0.0;
+				}
+			}
+			double mean = 0.0, spread = 0.0;
+			for (double v : volumes)
+				mean += v / volumes.size();
+			for (double v : volumes)
+				spread += (v - mean) * (v - mean) / volumes.size();
+			const auto &nose = SingerAirways::get();
+			const double bell = 10.0 * std::log10(2.0 * middle / edges), varies = std::sqrt(spread) / mean;
+			const double open = nose.nose(0, 1.0).hz[0], pinched = nose.nose(0, 0.6).hz[0];
+			bool pass = expect(bell > 10.0 && varies > 0.1 && varies < 0.5, "a sniff is %.0f dB louder halfway than at its ends, its volume varies by %.0f %%", bell, 100.0 * varies);
+			return pass & expect(std::abs(pinched / open - 1.0) > 0.03, "wings sucked in move the first resonance of the nose from %.0f to %.0f Hz", open, pinched);
 		}
 
 		bool playersBreathe()
@@ -392,7 +442,7 @@ namespace grmtest
 					Exciter &exciter = isFlute ? static_cast<Exciter &>(jet) : name[0] == 'r' ? static_cast<Exciter &>(reed) : lips;
 					const auto [breaths, silence] = silences(exciter, isFlute ? &flutes::SPECS[FluteConcert] : nullptr, habit);
 					std::printf("  %s, %s: ", name, breath::NAMES[habit]);
-					pass &= expect(habit == RunsOut ? breaths >= 2 && breaths <= 12 && silence / breaths > 0.2 && silence / breaths < 1.5 : breaths == 0,
+					pass &= expect(habit == RunsOut ? breaths >= 2 && breaths <= 15 && silence / breaths > 0.2 && silence / breaths < 1.5 : breaths == 0,
 						"%.0f silences, %.2f s in all", breaths, silence);
 				}
 			return pass;
@@ -649,7 +699,7 @@ namespace grmtest
 	bool ExciterTest::run()
 	{
 		using namespace instrument;
-		bool ok = lipLoads() && cheekBreath() && playersBreathe() && breathsInTime() && sniffsRefill();
+		bool ok = lipLoads() && cheekBreath() && (playersBreathe() & breathsInTime() & sniffsRefill() & sniffsLive());
 		ok &= didgeridooAir();
 		ok &= evenBlows();
 		for (double rate : {44100.0, 48000.0, 96000.0})

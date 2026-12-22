@@ -320,7 +320,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				const int exciter = juce::roundToInt(state.getRawParameterValue(ms.prefix + "exciter")->load());
 				if (exciter == instrument::ExciterLips || exciter == instrument::ExciterReed || exciter == instrument::ExciterBlow)
 					shown->addParameterMenu(state, ms.prefix + instrument::breath::PARAMETER)
-						.setTooltip("Whether the player's lungs empty while a note lasts. Circular: the cheeks blow while they breathe in through the nose. An organ pipe has bellows.");
+						.setTooltip("Whether the player's lungs empty while a note lasts. Circular: the cheeks blow while they breathe in through the nose, in time, the more often the harder they blow. An organ pipe has bellows.");
 				shown->addControl(std::make_unique<KeyboardOptions>(state, ms.prefix));
 				shown->addControl(std::make_unique<KeyTimingControl>(state, ms.prefix));
 				shown->addButton("Done");

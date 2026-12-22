@@ -50,6 +50,7 @@ namespace instrument::anatomy
 	struct NasalPart { double length, volume, surface; }; // cm, cm^3, cm^2
 	constexpr NasalPart NOSE[] = {{3.9, 7.8, 22.6}, {4.4, 10.7, 88.7}, {3.4, 4.6, 29.2}};
 	constexpr int NASAL_MODES = 8;
+	constexpr int NASAL_SHAPES = 6; // from open wings to wings sucked in halfway, solved beforehand
 	// The way through the soft palate, wide open: estimates.
 	constexpr double VELAR_OPENING = 1e-4, VELAR_LENGTH = 0.01; // m^2, m
 	constexpr double ORGAN_SECONDS = 0.03; // how fast a jaw or a tongue follows, time constant (estimate)

@@ -17,5 +17,22 @@ namespace instrument
 		double velum[AIRWAY_MODES] = {};	// the same at the soft palate, where air leaves for the nose
 		double radiated[AIRWAY_MODES] = {}; // times b', the pressure one metre in front of the lips
 		double end = 0.0; // m^2, of its open end
+
+		// Between this airway and one of nearly the same shape.
+		AirwayModes towards(const AirwayModes &other, double share) const
+		{
+			AirwayModes between = *this;
+			const auto blend = [share](double &a, double b) { a += share * (b - a); };
+			for (int k = 0; k < count; ++k)
+			{
+				blend(between.hz[k], other.hz[k]);
+				blend(between.decay[k], other.decay[k]);
+				blend(between.glottis[k], other.glottis[k]);
+				blend(between.velum[k], other.velum[k]);
+				blend(between.radiated[k], other.radiated[k]);
+			}
+			blend(between.end, other.end);
+			return between;
+		}
 	};
 }

@@ -92,7 +92,7 @@ namespace instrument
 		return shape;
 	}
 
-	AirwayShape Mouth::nose(int person)
+	AirwayShape Mouth::nose(int person, double narrowed)
 	{
 		double total = 0.0;
 		for (const auto &part : NOSE)
@@ -105,7 +105,8 @@ namespace instrument
 		{
 			while (100.0 * (i + 0.5) * shape.step > end && now + 1 < static_cast<int>(std::size(NOSE)))
 				end += NOSE[++now].length;
-			shape.area[i] = NOSE[now].volume / NOSE[now].length;
+			const bool wings = now + 1 == static_cast<int>(std::size(NOSE));
+			shape.area[i] = NOSE[now].volume / NOSE[now].length * (wings ? narrowed : 1.0);
 			shape.folded[i] = NOSE[now].surface / NOSE[now].length / (2.0 * std::sqrt(PI * shape.area[i])) - 1.0;
 		}
 		// No measure by sex or age was found: a nose follows the size of its mouth (estimate).
