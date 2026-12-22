@@ -3,6 +3,7 @@
 #include "core/RoomDSP.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include "core/DirectPathDesign.h"
 #include "core/RoomDecayDiffusion.h"
 #include "core/RoomGeometry.h"
@@ -37,7 +38,7 @@ namespace instrument
 		constexpr int RIGHT_WALSH_ROW = 2;
 
 		// In-place fast Walsh-Hadamard transform, normalised (orthogonal: energy preserving).
-		void hadamard(std::array<double, ROOM_LINES> &y)
+		void hadamard(double (&y)[ROOM_LINES])
 		{
 			for (int half = 1; half < ROOM_LINES; half *= 2)
 			{
@@ -45,9 +46,9 @@ namespace instrument
 				{
 					for (int j = start; j < start + half; ++j)
 					{
-						const double a = y[static_cast<size_t>(j)], b = y[static_cast<size_t>(j + half)];
-						y[static_cast<size_t>(j)] = a + b;
-						y[static_cast<size_t>(j + half)] = a - b;
+						const double a = y[j], b = y[j + half];
+						y[j] = a + b;
+						y[j + half] = a - b;
 					}
 				}
 			}
@@ -63,17 +64,14 @@ namespace instrument
 		RoomDecayDiffusion::capacities(sampleRate, decayCapacities);
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
-			lines[i].prepare(longestLine, ROOM_MIN_SMOOTHED_LENGTH);
-			decays[i].prepare(decayCapacities[i]);
+			lines.prepare(i, longestLine, ROOM_MIN_SMOOTHED_LENGTH);
+			decays.prepare(i, decayCapacities[i]);
 		}
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
 			diffusers[d].prepare(RoomLossDesign::diffuserDelay(d, sampleRate));
 		const int directCapacity = DirectPathDesign::capacity(sampleRate);
-		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			directLeft[m].prepare(directCapacity, 1.0);
-			directRight[m].prepare(directCapacity, 1.0);
-		}
+		for (int i = 0; i < 2 * NUM_MODULES; ++i)
+			direct.prepare(i, directCapacity, 1.0);
 		early.prepare(sampleRate);
 		keys.prepare(sampleRate);
 		gate.prepare(sampleRate, ROOM_REST_SECONDS);
@@ -84,18 +82,12 @@ namespace instrument
 
 	void RoomDSP::reset()
 	{
-		for (int i = 0; i < ROOM_LINES; ++i)
-		{
-			lines[i].reset(cfg.line_lens[i], cfg.loss[i].gain);
-			decays[i].reset(cfg.decay_lens[i], cfg.decay_loss[i].gain);
-		}
+		arrange();
+		lines.reset();
+		decays.reset();
 		for (auto &d : diffusers)
 			d.reset();
-		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			directLeft[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
-			directRight[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
-		}
+		direct.reset();
 		early.reset(cfg);
 		keys.reset();
 		untouched = true;
@@ -103,19 +95,26 @@ namespace instrument
 		gate.rest();
 	}
 
-	void RoomDSP::settle()
+	void RoomDSP::arrange()
 	{
 		for (int i = 0; i < ROOM_LINES; ++i)
 		{
-			lines[i].settle(cfg.line_lens[i], cfg.loss[i].gain);
-			decays[i].settle(cfg.decay_lens[i], cfg.decay_loss[i].gain);
+			lines.configure(i, cfg.line_lens[i], cfg.loss[i]);
+			decays.configure(i, cfg.decay_lens[i], cfg.decay_loss[i]);
 		}
 		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			directLeft[m].settle(cfg.direct_len[m], cfg.direct_loss[m].gain);
-			directRight[m].settle(cfg.direct_len[m], cfg.direct_loss[m].gain);
+			for (int side = 0; side < 2; ++side)
+				direct.configure(2 * m + side, cfg.direct_len[m], cfg.direct_loss[m]);
+		early.configure(cfg);
+	}
+
+	void RoomDSP::settle()
+	{
+		lines.settle();
+		decays.settle();
+		direct.settle();
+		for (int m = 0; m < NUM_MODULES; ++m)
 			directGain[m].snap(cfg.direct_gain[m]);
-		}
 		early.settle(cfg);
 		if (!untouched)
 			return; // the modules may be sounding dry
@@ -139,17 +138,11 @@ namespace instrument
 		dryAtDistance = atDistance;
 		cfg = config;
 		cfg.heard = config.heard && heard;
-		if (prepared && gate.resting())
+		if (!prepared)
+			return;
+		arrange();
+		if (gate.resting())
 			settle(); // it takes its new shape in its sleep
-	}
-
-	void RoomDSP::readLines(LineValues &out)
-	{
-		for (int i = 0; i < ROOM_LINES; ++i)
-		{
-			const double lost = lines[i].read(cfg.line_lens[i], cfg.loss[i]);
-			out[static_cast<size_t>(i)] = decays[i].process(lost, cfg.decay_lens[i], ROOM_DECAY_DIFFUSER_GAIN, cfg.decay_loss[i]);
-		}
 	}
 
 	void RoomDSP::process(const ModuleSignals &in, double &l, double &r)
@@ -192,13 +185,15 @@ namespace instrument
 		// Each module reaches the listener after its own travel, through the air.
 		const auto arrivals = keys.take();
 		double directL = arrivals.directLeft, directR = arrivals.directRight;
+		double travelled[2 * NUM_MODULES];
+		direct.read(travelled);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const double gain = directGain[m].toward(cfg.direct_gain[m], ROOM_LOSS_SMOOTHING);
-			directL += gain * directLeft[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
-			directR += gain * directRight[m].read(cfg.direct_len[m], cfg.direct_loss[m]);
-			directLeft[m].write(in.left[m]);
-			directRight[m].write(in.right[m]);
+			directL += gain * travelled[2 * m];
+			directR += gain * travelled[2 * m + 1];
+			direct.write(2 * m, in.left[m]);
+			direct.write(2 * m + 1, in.right[m]);
 		}
 		// Then its reflections from the walls, the floor and the ceiling; the diffuse field it feeds from the moment
 		// it is heard does not depend on where it stands (it depends on the source's power alone).
@@ -209,18 +204,19 @@ namespace instrument
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
 			diffused = diffusers[d].process(diffused, cfg.diffuser_gain[d]);
 
-		LineValues o;
-		readLines(o);
-		LineValues y = o;
+		// Each line's output: its delayed sample through its loss, then through its decay all-pass.
+		double o[ROOM_LINES], y[ROOM_LINES];
+		lines.read(o);
+		decays.process(o, ROOM_DECAY_DIFFUSER_GAIN);
+		std::copy(std::begin(o), std::end(o), y);
 		hadamard(y);
 
 		double wetL = 0.0, wetR = 0.0;
-		for (size_t i = 0; i < ROOM_LINES; ++i)
+		for (int k = 0; k < ROOM_LINES; ++k)
 		{
-			const int k = static_cast<int>(i);
-			wetL += inputSign(k) * walshSign(LEFT_WALSH_ROW, k) * o[i];
-			wetR += inputSign(k) * walshSign(RIGHT_WALSH_ROW, k) * o[i];
-			lines[i].write(y[i] + inputSign(k) * ROOM_INPUT_GAIN * diffused);
+			wetL += inputSign(k) * walshSign(LEFT_WALSH_ROW, k) * o[k];
+			wetR += inputSign(k) * walshSign(RIGHT_WALSH_ROW, k) * o[k];
+			lines.write(k, y[k] + inputSign(k) * ROOM_INPUT_GAIN * diffused);
 		}
 
 		l = directL + earlyL + cfg.wet * wetL;

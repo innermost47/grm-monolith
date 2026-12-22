@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <algorithm>
+#include "core/AbsorptionBank.h"
+#include "core/DelayBuffer.h"
+#include "core/GlidingValue.h"
+
+namespace instrument
+{
+	// Delays that lose, at every frequency, what their length takes in the room (Jot's absorbent delay): each is read
+	// at a smoothed, fractional length, through its loss for one pass. Lengths and gains glide, so the solver may
+	// change them while they run.
+	template <int COUNT>
+	class AbsorbentDelays
+	{
+	public:
+		// Allocates `capacity` samples (never on the audio thread); lengths are held within [minLength, capacity].
+		void prepare(int i, int capacity, double minLength)
+		{
+			buffers[i].prepare(std::max(capacity, static_cast<int>(minLength)));
+			shortest[i] = minLength;
+		}
+		// Where a prepared delay goes: its length and its loss.
+		void configure(int i, double length, const LineLoss &loss)
+		{
+			lengthTarget[i] = std::clamp(length, shortest[i], buffers[i].longest());
+			gainTarget[i] = loss.gain;
+			losses.configure(i, loss);
+		}
+		// Silences the delays where they go, without allocating.
+		void reset()
+		{
+			for (auto &buffer : buffers)
+				buffer.clear();
+			losses.reset();
+			settle();
+		}
+		// Sets their glides where they go: for delays that hold nothing audible.
+		void settle()
+		{
+			for (int i = 0; i < COUNT; ++i)
+			{
+				lengths[i].snap(lengthTarget[i]);
+				gains[i].snap(gainTarget[i]);
+			}
+		}
+		// The samples written a length ago, through their losses. Call once per sample, before write().
+		void read(double (&out)[COUNT])
+		{
+			for (int i = 0; i < COUNT; ++i)
+				out[i] = buffers[i].read(lengths[i].toward(lengthTarget[i], ROOM_LINE_LENGTH_SMOOTHING));
+			losses.process(out);
+			for (int i = 0; i < COUNT; ++i)
+				out[i] *= gains[i].toward(gainTarget[i], ROOM_LOSS_SMOOTHING);
+		}
+		void write(int i, double x) { buffers[i].write(x); }
+
+	private:
+		DelayBuffer buffers[COUNT];
+		double shortest[COUNT] = {}, lengthTarget[COUNT] = {}, gainTarget[COUNT] = {};
+		GlidingValue lengths[COUNT], gains[COUNT];
+		AbsorptionBank<COUNT> losses;
+	};
+}

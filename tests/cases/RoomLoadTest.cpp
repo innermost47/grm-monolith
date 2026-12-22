@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/RoomLoadTest.h"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <random>
+#include <vector>
+#include "core/AbsorptionBank.h"
+#include "core/RoomDSP.h"
+#include "support/SolvedRoom.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	namespace
+	{
+		using namespace instrument;
+
+		constexpr double SIZE = 8.0, ABSORPTION = 0.2;
+		constexpr int BLOCKS = 200;
+		constexpr double MAX_DIFFERENCE = 1e-12; // rounding alone
+		constexpr double MAX_ROOM_LOAD = 0.10;	  // of the time a block lasts, one module playing
+
+		// One path's loss, written as its equations.
+		struct SinglePath
+		{
+			double low = 0.0, x1[ROOM_EQ_SECTIONS] = {}, x2[ROOM_EQ_SECTIONS] = {}, y1[ROOM_EQ_SECTIONS] = {}, y2[ROOM_EQ_SECTIONS] = {};
+
+			double process(double x, const LineLoss &loss)
+			{
+				x = low = (1.0 - loss.pole) * x + loss.pole * low;
+				for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
+				{
+					const auto &c = loss.eq[s];
+					const double y = c.b0 * x + c.b1 * x1[s] + c.b2 * x2[s] - c.a1 * y1[s] - c.a2 * y2[s];
+					x2[s] = x1[s];
+					x1[s] = x;
+					y2[s] = y1[s];
+					y1[s] = y;
+					x = y;
+				}
+				return x;
+			}
+		};
+
+		double bankDifference(const RoomConfig &first, const RoomConfig &second)
+		{
+			AbsorptionBank<ROOM_LINES> bank;
+			SinglePath paths[ROOM_LINES];
+			std::mt19937 random(1);
+			std::uniform_real_distribution<double> noise(-1.0, 1.0);
+			double worst = 0.0;
+			const int samples = static_cast<int>(DEFAULT_SAMPLE_RATE / 2);
+			for (int n = 0; n < samples; ++n)
+			{
+				const auto &config = n < samples / 2 ? first : second; // the losses change while it runs
+				if (n % (samples / 2) == 0)
+					for (int i = 0; i < ROOM_LINES; ++i)
+						bank.configure(i, config.loss[i]);
+				double x[ROOM_LINES], expected[ROOM_LINES];
+				for (int i = 0; i < ROOM_LINES; ++i)
+				{
+					x[i] = noise(random);
+					expected[i] = paths[i].process(x[i], config.loss[i]);
+				}
+				bank.process(x);
+				for (int i = 0; i < ROOM_LINES; ++i)
+					worst = std::max(worst, std::abs(x[i] - expected[i]));
+			}
+			return worst;
+		}
+
+		double load(const RoomConfig &config, int modules)
+		{
+			using Clock = std::chrono::steady_clock;
+			auto room = std::make_unique<RoomDSP>();
+			room->prepare(DEFAULT_SAMPLE_RATE);
+			room->applyConfig(config);
+			std::vector<double> times;
+			double heard = 0.0;
+			for (int b = 0, n = 0; b < BLOCKS; ++b)
+			{
+				const auto start = Clock::now();
+				for (int i = 0; i < RENDER_BLOCK_SIZE; ++i, ++n)
+				{
+					ModuleSignals in;
+					const double x = std::sin(0.03 * n);
+					for (int m = 0; m < modules; ++m)
+						in.source[m] = in.left[m] = in.right[m] = x;
+					double l, r;
+					room->process(in, l, r);
+					heard += l + r;
+				}
+				times.push_back(std::chrono::duration<double>(Clock::now() - start).count());
+			}
+			std::nth_element(times.begin(), times.begin() + BLOCKS / 2, times.end());
+			return std::isfinite(heard) ? times[BLOCKS / 2] / (RENDER_BLOCK_SIZE / DEFAULT_SAMPLE_RATE) : 1.0;
+		}
+	}
+
+	bool RoomLoadTest::run()
+	{
+		const auto live = SolvedRoom::make(SIZE, ABSORPTION), dull = SolvedRoom::make(SIZE / 2.0, 2.0 * ABSORPTION);
+		const double difference = bankDifference(live, dull);
+		const bool same = difference < MAX_DIFFERENCE;
+		std::printf("  [%s] side by side, the losses are those of each path alone (difference %.1e)\n", same ? "ok" : "FAIL", difference);
+		const double one = load(live, 1), all = load(live, NUM_MODULES);
+		const bool light = one < MAX_ROOM_LOAD;
+		std::printf("  [%s] the room takes %.1f %% of the time with one module (need < %.0f), %.1f %% with all\n", light ? "ok" : "FAIL",
+					100.0 * one, 100.0 * MAX_ROOM_LOAD, 100.0 * all);
+		return same && light;
+	}
+}

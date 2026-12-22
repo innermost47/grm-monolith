@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "core/AbsorptionFilter.h"
+#include "core/AbsorptionBank.h"
 #include "core/CoreConstants.hpp"
 #include "core/DelayBuffer.h"
 #include "core/GlidingTap.h"
+#include "core/QuietGate.h"
 #include "core/GlidingValue.h"
 #include "models/RoomConfig.hpp"
 #include "models/RoomArrivals.hpp"
@@ -24,6 +25,8 @@ namespace instrument
 		void reset(const RoomConfig &config);
 		// Sets their glides at this configuration: for reflections that hold nothing audible.
 		void settle(const RoomConfig &config);
+		// The losses of the surfaces and of the feed.
+		void configure(const RoomConfig &config);
 		// One sample: the reflections in l and r, and what the modules feed the network.
 		void process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed,
 					 RoomArrivals arrivals = {});
@@ -32,10 +35,13 @@ namespace instrument
 		DelayBuffer delays[NUM_MODULES];
 		GlidingTap taps[NUM_MODULES][ROOM_IMAGE_SOURCES];
 		GlidingValue feedLength[NUM_MODULES];
-		AbsorptionFilter lateFilter;
-		GlidingValue lateGain;
-		AbsorptionFilter beforeLeft[REFLECTION_CLASS_COUNT], beforeRight[REFLECTION_CLASS_COUNT];
-		AbsorptionFilter surfaceLeft[ROOM_SURFACE_COUNT], surfaceRight[ROOM_SURFACE_COUNT];
-		GlidingValue surfaceGain[ROOM_SURFACE_COUNT];
+		QuietGate rest[NUM_MODULES]; // a module that no longer sounds has no reflection left to follow
+		void settle(int module, const RoomConfig &config);
+
+		static constexpr int TWICE_REFLECTED = REFLECTION_CLASS_COUNT - REFLECTION_WALL_WALL;
+		static constexpr int FEED_PATH = 2 * ROOM_SURFACE_COUNT;
+		AbsorptionBank<2 * TWICE_REFLECTED> before; // the first surface of each double reflection, left then right
+		AbsorptionBank<FEED_PATH + 1> last;			// each surface, left then right, then the network's feed
+		GlidingValue surfaceGain[ROOM_SURFACE_COUNT], lateGain;
 	};
 }

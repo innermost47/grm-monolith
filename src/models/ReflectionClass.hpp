@@ -6,7 +6,8 @@
 namespace instrument
 {
 	// The surfaces an early reflection has met: every reflection of one class loses the same per band (the four
-	// walls share one material), so the room filters each class once, whatever the image or the module.
+	// walls share one material), so the room filters each class once, whatever the image or the module. The single
+	// reflections come first, REFLECTION_WALL_WALL being the first double one.
 	enum ReflectionClass
 	{
 		REFLECTION_WALL,

@@ -158,8 +158,6 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomKeyDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomKeyRenderer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Primes.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorbentDelay.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorbentAllpass.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDecayDiffusion.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AllpassDiffuser.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AbsorptionFilter.cpp

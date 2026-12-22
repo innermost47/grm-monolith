@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <array>
-#include "core/AbsorbentAllpass.h"
-#include "core/AbsorbentDelay.h"
+#include "core/AbsorbentAllpasses.h"
+#include "core/AbsorbentDelays.h"
 #include "core/AllpassDiffuser.h"
 #include "core/EarlyReflections.h"
 #include "core/GlidingValue.h"
@@ -36,17 +35,11 @@ namespace instrument
 		RoomKeyRenderer &keyRenderer() { return keys; }
 
 	private:
-		using LineValues = std::array<double, ROOM_LINES>;
-
-		// Each line's output: its delayed sample through its loss, then through its decay all-pass.
-		void readLines(LineValues &out);
-
 		RoomConfig cfg;
-		AbsorbentDelay lines[ROOM_LINES];
-		AbsorbentAllpass decays[ROOM_LINES];
+		AbsorbentDelays<ROOM_LINES> lines;
+		AbsorbentAllpasses<ROOM_LINES> decays;
 		AllpassDiffuser diffusers[ROOM_DIFFUSERS];
-		AbsorbentDelay directLeft[NUM_MODULES];
-		AbsorbentDelay directRight[NUM_MODULES];
+		AbsorbentDelays<2 * NUM_MODULES> direct; // left then right of each module
 		GlidingValue directGain[NUM_MODULES];
 		GlidingValue dryGain[NUM_MODULES];
 		bool dryAtDistance = true; // the dry sound keeps the level of the direct one
@@ -57,6 +50,8 @@ namespace instrument
 		bool prepared = false;
 		bool untouched = true; // nothing has sounded since its reset, not even dry
 		QuietGate gate;
+		// Hands every path the configuration it goes to.
+		void arrange();
 		// Sets every glide at the configuration: for a room in which nothing is heard any more.
 		void settle();
 		void renderRoom(const ModuleSignals &in, double &l, double &r);
