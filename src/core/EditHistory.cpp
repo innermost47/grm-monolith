@@ -58,7 +58,7 @@ namespace instrument
 
 	EditHistory::Mappings EditHistory::mappings() const
 	{
-		Mappings result;
+		Mappings result(static_cast<size_t>(processor.getMidiLearnManager().count()));
 		for (size_t n = 0; n < result.size(); ++n)
 			result[n] = processor.getMidiLearnManager().getMappedCC(static_cast<int>(n));
 		return result;

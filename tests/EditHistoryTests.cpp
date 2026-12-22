@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/PatternBank.h"
+#include "core/ParameterRegistry.h"
 #include <cstdio>
 
 int main()
@@ -87,6 +88,19 @@ int main()
 	gesture(0.4f);
 	processor->setStateInformation(session.getData(), static_cast<int>(session.getSize()));
 	check(!edits.move(false) && !edits.move(true), "a restored session starts with empty history");
+	{
+		// Whatever the registry grows to, its last knob learns a controller, and a session brings it back.
+		const auto &defs = instrument::ParameterRegistry::definitions();
+		const int last = static_cast<int>(defs.size()) - 1;
+		learn.setMappedCC(last, 20);
+		learn.processMidiMessage(juce::MidiMessage::controllerEvent(1, 20, 127));
+		auto *knob = processor->getAPVTS().getParameter(defs.back().id);
+		const auto saved = learn.toXml();
+		learn.clearAll();
+		learn.fromXml(*saved);
+		check(learn.count() == last + 1 && knob->getValue() == 1.0f && learn.getMappedCC(last) == 20, "every parameter learns a controller");
+		std::printf("  %d parameters\n", learn.count());
+	}
 	library.remove("Keys");
 	return folder.deleteFile() && ok ? 0 : 1;
 }

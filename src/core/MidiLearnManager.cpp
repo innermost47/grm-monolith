@@ -12,15 +12,14 @@ namespace instrument
 	}
 
 	MidiLearnManager::MidiLearnManager(juce::AudioProcessorValueTreeState &apvts)
+		: paramToCC(ParameterRegistry::definitions().size())
 	{
 		for (auto &cc : paramToCC)
 			cc.store(-1);
 
-		const auto &defs = ParameterRegistry::definitions();
-		jassert(defs.size() <= static_cast<size_t>(MAX_PARAMS));
-		parameterCount = static_cast<int>(std::min(defs.size(), static_cast<size_t>(MAX_PARAMS)));
-		for (int i = 0; i < parameterCount; ++i)
-			parameters[i] = apvts.getParameter(defs[i].id);
+		parameters.reserve(paramToCC.size());
+		for (const auto &def : ParameterRegistry::definitions())
+			parameters.push_back(apvts.getParameter(def.id));
 	}
 
 	bool MidiLearnManager::isLearned(int cc) const
@@ -72,7 +71,7 @@ namespace instrument
 			learningParamIndex.store(-1);
 		}
 
-		for (int i = 0; i < parameterCount; ++i)
+		for (size_t i = 0; i < parameters.size(); ++i)
 		{
 			if (paramToCC[i].load() == cc && parameters[i] != nullptr)
 				parameters[i]->setValueNotifyingHost(normVal);
@@ -83,7 +82,7 @@ namespace instrument
 	{
 		auto learnXml = std::make_unique<juce::XmlElement>("MIDI_LEARN");
 		const auto &defs = ParameterRegistry::definitions();
-		for (size_t i = 0; i < defs.size() && i < MAX_PARAMS; ++i)
+		for (size_t i = 0; i < defs.size(); ++i)
 		{
 			int cc = paramToCC[i].load();
 			if (cc >= 0)

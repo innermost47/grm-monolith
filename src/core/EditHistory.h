@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "core/MidiLearnManager.h"
 #include "models/SequenceEdit.hpp"
@@ -30,7 +31,7 @@ namespace instrument
 
 	private:
 		using Action = std::function<void(bool)>;
-		using Mappings = std::array<int, MidiLearnManager::MAX_PARAMS>;
+		using Mappings = std::vector<int>;
 		void parameterValueChanged(int, float) override {}
 		void parameterGestureChanged(int index, bool starting) override;
 		void record(Action action);
