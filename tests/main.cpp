@@ -22,6 +22,7 @@
 #include "cases/RoomKeyTest.h"
 #include "cases/LiveLfoTest.h"
 #include "cases/PresetLibraryTest.h"
+#include "cases/PresetSwitchTest.h"
 #include "cases/RealtimeAllocationTest.h"
 #include "cases/RoomColorationTest.h"
 #include "cases/RoomMaterialsTest.h"
@@ -150,6 +151,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<OutputStageTest>());
 		runner.add(std::make_unique<VoiceAllocationTest>());
 		runner.add(std::make_unique<PresetLibraryTest>());
+		runner.add(std::make_unique<PresetSwitchTest>());
 		runner.add(std::make_unique<ChoiceIconTest>());
 		runner.add(std::make_unique<BesselTest>());
 		runner.add(std::make_unique<ReleaseVersionTest>());

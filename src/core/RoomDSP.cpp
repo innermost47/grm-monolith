@@ -76,6 +76,7 @@ namespace instrument
 		}
 		early.prepare(sampleRate);
 		keys.prepare(sampleRate);
+		gate.prepare(sampleRate, ROOM_REST_SECONDS);
 		prepared = true;
 		reset();
 	}
@@ -103,6 +104,7 @@ namespace instrument
 	void RoomDSP::applyConfig(const RoomConfig &config)
 	{
 		cfg = config;
+		gate.wake(); // the paths glide to their new place before the next note
 		if (prepared && silentSinceReset)
 			reset();
 	}
@@ -129,6 +131,14 @@ namespace instrument
 			return;
 		}
 
+		double fedLevel = keys.idle() ? 0.0 : 1.0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			fedLevel = std::max({fedLevel, std::abs(in.source[m]), std::abs(in.left[m]), std::abs(in.right[m])});
+		if (gate.resting() && fedLevel < ROOM_REST_LEVEL)
+		{
+			l = r = 0.0;
+			return;
+		}
 		silentSinceReset = false;
 		// Each module reaches the listener after its own travel, through the air.
 		const auto arrivals = keys.take();
@@ -166,5 +176,6 @@ namespace instrument
 
 		l = directL + earlyL + cfg.wet * wetL;
 		r = directR + earlyR + cfg.wet * wetR;
+		gate.observe(std::max({fedLevel, std::abs(l), std::abs(r)}), ROOM_REST_LEVEL);
 	}
 }

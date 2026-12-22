@@ -13,7 +13,8 @@ namespace instrument
 	{
 	public:
 		void reset();
-		void update(const Model &model, double sampleRate);
+		// `replaced` flags the modules that have become another instrument (one bit each): their notes fade out.
+		void update(const Model &model, double sampleRate, unsigned replaced = 0);
 		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid.
 		int attack(const Model &model, int note, double velocity, double sampleRate);
 		void releaseKey(const Model &model, int key, bool pedal, double lift);

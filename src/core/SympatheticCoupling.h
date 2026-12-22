@@ -21,8 +21,12 @@ namespace instrument
 		// Coupling force on every body from the bodies' current displacements.
 		void computeForces(const ResonatorBank (&bodies)[NUM_MODULES], double (&forces)[NUM_MODULES]) const;
 
+		// Whether a spring joins this body to another one: it can be set ringing without being played.
+		bool reaches(int body) const { return joined[body]; }
+
 	private:
 		bool connected = false;
+		bool joined[NUM_MODULES] = {};
 		double stiffness[NUM_MODULES][NUM_MODULES] = {};
 	};
 }

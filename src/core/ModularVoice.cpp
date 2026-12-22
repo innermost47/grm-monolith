@@ -60,7 +60,9 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			moduleHeld[i] = false;
+			moduleHeld[i] = awake[i] = dropped[i] = false;
+			moduleSilence[i] = 0.0;
+			moduleGain[i] = 1.0;
 			moduleHasNote[i] = false;
 			moduleF0[i] = glideTargetF0[i] = 440.0;
 			gliding[i] = false;
@@ -160,7 +162,9 @@ namespace instrument
 			panOffset[i] = 0.0;
 			lid[i].reset();
 			bodyStale[i] = false;
-			moduleHeld[i] = false;
+			moduleHeld[i] = awake[i] = dropped[i] = false;
+			moduleSilence[i] = 0.0;
+			moduleGain[i] = 1.0;
 			gliding[i] = false;
 			bodies[i].setExtraDamping(0.0, dt);
 			if (drivesSnareUnit(m.modules[i].geom))
@@ -398,6 +402,10 @@ namespace instrument
 		chordDeadline[i] = keyboardClock + meend::CHORD_WINDOW_SECONDS;
 		gestures[i] = {0.0, 0.0, keyboardClock, 0.0};
 		controlCountdown = 0;
+		awake[i] = true;
+		dropped[i] = false;
+		moduleGain[i] = 1.0;
+		moduleSilence[i] = 0.0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
 		moduleHeld[i] = true;
 		double pressure = m.modules[i].release;
@@ -465,12 +473,47 @@ namespace instrument
 		lid[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
 		pendingAttack[moduleIdx] = false;
-		moduleHeld[moduleIdx] = false;
+		moduleHeld[moduleIdx] = awake[moduleIdx] = dropped[moduleIdx] = false;
+		moduleSilence[moduleIdx] = 0.0;
+		moduleGain[moduleIdx] = 1.0;
 		bodyStale[moduleIdx] = false;
 		moduleHasNote[moduleIdx] = false;
 		moduleKeyboardPosition[moduleIdx] = 0.0;
 		moduleStrikeZone[moduleIdx] = moduleHardnessAmount[moduleIdx] = SEQ_ARTICULATION_INHERIT;
 		modOut[moduleIdx] = modOutL[moduleIdx] = modOutR[moduleIdx] = 0.0;
+	}
+
+	void ModularVoice::dropModule(int i)
+	{
+		if (!awake[i])
+			return;
+		pendingAttack[i] = false;
+		gliding[i] = false;
+		liftKey(i, false);
+		keyboardKey[i] = -1;
+		exciters[i].stop();
+		dropped[i] = true;
+	}
+
+	void ModularVoice::retireModules()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			if (!awake[i])
+				continue;
+			if (dropped[i])
+			{
+				moduleGain[i] -= dt / SOUND_CHANGE_FADE_SECONDS;
+				if (moduleGain[i] <= 0.0)
+					silenceModule(i);
+				continue;
+			}
+			const bool canSleep = !moduleHeld[i] && !pendingAttack[i] && age > SILENCE_MIN_AGE_SECONDS &&
+				!exciters[i].isActive() && !sympathy.reaches(i);
+			moduleSilence[i] = canSleep && std::abs(modOut[i]) < SILENCE_THRESHOLD ? moduleSilence[i] + dt : 0.0;
+			if (moduleSilence[i] >= SILENCE_HOLD_SECONDS)
+				silenceModule(i);
+		}
 	}
 
 	void ModularVoice::release()
@@ -506,7 +549,7 @@ namespace instrument
 
 	bool ModularVoice::onBridge(int module, double lift) const
 	{
-		return active && !isFading() && moduleHasNote[module] &&
+		return active && !isFading() && awake[module] && !dropped[module] && moduleHasNote[module] &&
 			   (moduleHeld[module] || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0);
 	}
 
@@ -595,6 +638,13 @@ namespace instrument
 			}
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
+			if (asleep(i))
+			{
+				// Only the phases keep running, so the next attack finds its LFOs where they should be.
+				if (routedFrom(params))
+					advanceLfos(i, params, elapsed, transportPpq, bpm, barQuarters);
+				continue;
+			}
 
 			// A gliding module changes body on its way.
 			if (advanceGlide(i))
@@ -602,14 +652,7 @@ namespace instrument
 			bool bodyChanged = false;
 			if (routedFrom(params))
 			{
-				LfoRouting::Settings slots;
-				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
-					{
-					slots[slot] = params.lfoAt(slot);
-					slots[slot].barQuarters = barQuarters;
-				}
-				LfoRouting routing(slots);
-				routing.advance(slots, lfos[i], elapsed, transportPpq, bpm);
+				const auto routing = advanceLfos(i, params, elapsed, transportPpq, bpm, barQuarters);
 				for (int target = LfoNone + 1; target < LfoRateBase; ++target)
 					if (routing.active(target))
 						bodyChanged |= applyLfoModulation(i, target, params, routing.amount(target));
@@ -657,6 +700,19 @@ namespace instrument
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
 		sympathy.configure(m.coupling, bodies);
+	}
+
+	LfoRouting ModularVoice::advanceLfos(int i, const BodyModuleParams &params, double elapsed, double transportPpq, double bpm, double barQuarters)
+	{
+		LfoRouting::Settings slots;
+		for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+		{
+			slots[slot] = params.lfoAt(slot);
+			slots[slot].barQuarters = barQuarters;
+		}
+		LfoRouting routing(slots);
+		routing.advance(slots, lfos[i], elapsed, transportPpq, bpm);
+		return routing;
 	}
 
 	bool ModularVoice::applyLfoModulation(int i, int target, BodyModuleParams &modParams, double lfoVal)
@@ -749,7 +805,7 @@ namespace instrument
 		double v[NUM_MODULES];
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive())
+			if (asleep(i) || (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive()))
 			{
 				v[i] = 0.0;
 				continue;
@@ -778,7 +834,7 @@ namespace instrument
 		StereoOutput out{0.0, 0.0};
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			double sig = lid[i].tick(v[i], m.noteMaps[i]) * m.modules[i].outMix * fadeGain;
+			double sig = lid[i].tick(v[i], m.noteMaps[i]) * m.modules[i].outMix * fadeGain * moduleGain[i];
 			modOut[i] = sig; // The mono source that feeds room reflections stays unpanned by keyboard pitch.
 			modOutL[i] = sig * panLeft[i];
 			modOutR[i] = sig * panRight[i];
@@ -786,6 +842,8 @@ namespace instrument
 			out.left += modOutL[i];
 			out.right += modOutR[i];
 		}
+
+		retireModules();
 
 		// A voice ends when it has faded out, or when nothing holds, drives or sounds in it any more.
 		const bool silent = (std::fabs(out.left) + std::fabs(out.right)) < SILENCE_THRESHOLD;

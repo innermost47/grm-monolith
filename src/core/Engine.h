@@ -7,6 +7,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
 #include "core/OutputStage.h"
+#include "core/QuietGate.h"
 #include "core/RoomDSP.h"
 #include "core/SharedBridge.h"
 #include "core/ChikariStrings.h"
@@ -90,6 +91,8 @@ namespace instrument
 		FreeStrings freeStrings[NUM_MODULES];
 		TarabStrings sympatheticWires[NUM_MODULES];
 		ChikariStrings drones[NUM_MODULES];
+		// One per module: its soundboard, free strings, sympathetic wires and drones.
+		QuietGate rigs[NUM_MODULES];
 		void configureBridges();
 		void exchangeBridgeMotion();
 		bool roomPrepared = false;

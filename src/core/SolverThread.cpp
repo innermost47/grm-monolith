@@ -14,6 +14,7 @@ namespace instrument
 	{
 		constexpr float PARAMETER_CHANGE_EPSILON = 1e-5f;
 		constexpr auto POLL_INTERVAL = std::chrono::milliseconds(5);
+		constexpr int SETTLE_POLLS = 10; // at most, while a preset is being written
 	}
 
 	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out, const SequencerData *sequencerData,
@@ -46,18 +47,36 @@ namespace instrument
 
 		while (!shouldStop.load())
 		{
-			// Read before the parameters (PatternSoundSync writes them, then raises it).
-			const std::uint32_t generation = sequencer != nullptr ? sequencer->soundGeneration.load() : 0;
-			for (std::size_t i = 0; i < defs.size(); ++i)
+			std::uint32_t generation = 0;
+			bool selectorMoved = false;
+			const auto read = [&]
 			{
-				const float val = source.valueAt(i);
-				if (std::abs(val - lastValues[i]) > PARAMETER_CHANGE_EPSILON)
+				// Read before the parameters (PatternSoundSync writes them, then raises it).
+				generation = sequencer != nullptr ? sequencer->soundGeneration.load() : 0;
+				bool changed = false;
+				for (std::size_t i = 0; i < defs.size(); ++i)
 				{
-					lastValues[i] = val;
-					settings.values[defs[i].id] = val;
-					dirty = true;
+					const float val = source.valueAt(i);
+					if (std::abs(val - lastValues[i]) > PARAMETER_CHANGE_EPSILON)
+					{
+						lastValues[i] = val;
+						settings.values[defs[i].id] = val;
+						selectorMoved |= defs[i].type == ParamType::Choice;
+						changed = true;
+					}
 				}
-			}
+				dirty |= changed;
+				return changed;
+			};
+			// A preset is written one parameter at a time. Wait for its last one: the engine then sees one
+			// instrument replace another, never a mixture of the two.
+			if (read() && selectorMoved)
+				for (int poll = 0; poll < SETTLE_POLLS && !shouldStop.load(); ++poll)
+				{
+					std::this_thread::sleep_for(POLL_INTERVAL);
+					if (!read())
+						break;
+				}
 
 			const double rate = sampleRate.load();
 			if (rate > 0.0 && (dirty || rate != solvedRate))

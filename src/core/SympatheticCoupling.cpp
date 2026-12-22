@@ -10,12 +10,14 @@ namespace instrument
 		connected = false;
 		for (int a = 0; a < NUM_MODULES; ++a)
 		{
+			joined[a] = false;
 			for (int b = 0; b < NUM_MODULES; ++b)
 			{
 				const double softer = std::min(bodies[a].fundamentalStiffness(), bodies[b].fundamentalStiffness());
 				stiffness[a][b] = (a == b) ? 0.0 : coupling.strength[a][b] * coupling.transmission[a][b] * SYMPATHY_STIFFNESS_RATIO * softer;
-				connected |= stiffness[a][b] != 0.0;
+				joined[a] |= stiffness[a][b] != 0.0;
 			}
+			connected |= joined[a];
 		}
 	}
 

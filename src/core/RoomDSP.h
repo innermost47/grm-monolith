@@ -7,6 +7,7 @@
 #include "core/AllpassDiffuser.h"
 #include "core/EarlyReflections.h"
 #include "core/GlidingValue.h"
+#include "core/QuietGate.h"
 #include "core/RoomKeyRenderer.h"
 #include "core/CoreConstants.hpp"
 #include "models/ModuleSignals.hpp"
@@ -18,7 +19,7 @@ namespace instrument
 	// through the air), its early reflections (image sources, EarlyReflections), then the diffuse field of a
 	// sixteen-line feedback delay network (orthogonal Hadamard feedback, diffused input, a decay all-pass in each
 	// line, every delay losing per band what the room's reverberation time takes). Linear: it never clips in its
-	// loop.
+	// loop. A room where nothing sounds any more costs nothing until something does.
 	class RoomDSP
 	{
 	public:
@@ -49,5 +50,6 @@ namespace instrument
 		RoomKeyRenderer keys;
 		bool prepared = false;
 		bool silentSinceReset = true;
+		QuietGate gate;
 	};
 }

@@ -13,6 +13,8 @@ namespace instrument
 	{
 		sampleRate = sr;
 		room.prepare(sr);
+		for (auto &rig : rigs)
+			rig.prepare(sr, RIG_REST_SECONDS);
 		configureBridges();
 		room.keyRenderer().configure(model.roomKeys);
 		output.prepare(sr);
@@ -78,12 +80,16 @@ namespace instrument
 		if (m.solvedSampleRate != sampleRate)
 			return false;
 
+		unsigned replaced = 0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (model.modules[i].replacedBy(m.modules[i]))
+				replaced |= 1u << i;
 		model = m;
 		configureBridges();
 		room.applyConfig(m.room);
 		room.keyRenderer().configure(m.roomKeys);
 
-		voices.update(m, sampleRate);
+		voices.update(m, sampleRate, replaced);
 		if (sequencerVoice.isActive())
 			sequencerVoice.updateLiveParams(m, sampleRate);
 		for (int i = 0; i < AUTO_WIRES; ++i)
@@ -158,6 +164,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (const int action = model.noteMaps[i].gesture(note))
 			{
+				rigs[i].wake();
 				drones[i].strike(action, strength);
 				sympatheticWires[i].pluck(action, strength);
 			}
@@ -330,6 +337,7 @@ namespace instrument
 		{
 			const auto &module = model.modules[i];
 			PanLaw::gains(module.pan, boardLeft[i], boardRight[i]);
+			rigs[i].wake();
 			if (!model.noteMaps[i].pianoKeys)
 				lid[i].reset();
 			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
@@ -355,10 +363,12 @@ namespace instrument
 			solo[i] += PICKUP_SMOOTHING * (static_cast<double>(piano && model.modules[i].boardSolo) - solo[i]);
 			auto &bridge = bridges[i];
 			auto &strings = freeStrings[i];
+			bool attached = false;
 			auto attach = [&](ModularVoice &voice)
 			{
 				if (!voice.onBridge(i, pedalLift))
 					return;
+				attached = true;
 				auto &bank = voice.body(i);
 				if (piano)
 					strings.occupy(bank);
@@ -369,6 +379,10 @@ namespace instrument
 			attach(sequencerVoice);
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				attach(tanpuraVoices[k]);
+			if (attached)
+				rigs[i].wake();
+			else if (rigs[i].resting())
+				continue;
 			drones[i].connect(bridge);
 			auto &wires = sympatheticWires[i];
 			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0, wires.enabled() ? &wires : nullptr);
@@ -411,12 +425,16 @@ namespace instrument
 			{
 				if (!model.noteMaps[m].soundboard && !model.noteMaps[m].chikari.enabled)
 					continue;
+				if (rigs[m].resting())
+					continue;
 				const auto &module = model.modules[m];
 				const auto &map = model.noteMaps[m];
 				const double pressure = bridges[m].pressure();
 				const double emitted = map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
 				const double pickup = sympatheticWires[m].sample() * tarabLevel[m];
 				const double direct = drones[m].tick();
+				rigs[m].observe(std::max({std::abs(emitted / board::REFERENCE_PRESSURE), std::abs(direct),
+					std::abs(sympatheticWires[m].sample())}), SILENCE_THRESHOLD);
 				const double signal = ((1.0 - tarabSolo[m]) * (emitted / board::REFERENCE_PRESSURE + direct) + pickup) * module.outMix;
 				if (!(std::abs(signal) < MODULE_DIVERGENCE_LIMIT))
 				{

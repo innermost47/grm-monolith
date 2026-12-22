@@ -11,6 +11,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
+#include "models/ExciterType.hpp"
 #include "support/FakeParameterSource.h"
 #include "support/RoomComparison.h"
 
@@ -90,6 +91,21 @@ namespace grmtest
 		source.set("m1_thickness", 0.002f);
 		ok &= expect(waitForModel(exchange, received, [](const auto &m) { return m.modules[0].thickness == 0.002f; }, WAIT_TIMEOUT),
 					 "solving resumes once parameters are valid again");
+
+		{
+			// Two selectors written a few milliseconds apart, as a preset is.
+			source.set("m1_geom", static_cast<float>(instrument::GEOM_BELL));
+			std::this_thread::sleep_for(std::chrono::milliseconds(3));
+			source.set("m1_exciter", static_cast<float>(instrument::ExciterBow));
+			bool mixed = false;
+			ok &= waitForModel(exchange, received, [&](const auto &m)
+							   {
+								   const bool geom = m.modules[0].geom == instrument::GEOM_BELL, exciter = m.modules[0].exciter == instrument::ExciterBow;
+								   mixed |= geom != exciter;
+								   return geom && exciter;
+							   }, WAIT_TIMEOUT);
+			ok &= expect(!mixed, "a preset written one parameter at a time is solved once, never half loaded");
+		}
 
 		return ok;
 	}

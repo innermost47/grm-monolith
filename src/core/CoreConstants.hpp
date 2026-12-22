@@ -440,13 +440,17 @@ namespace instrument
 	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s
 	constexpr float DEFAULT_DAMPER = 0.25f;
 	constexpr double VOICE_STEAL_FADE_SECONDS = 0.003;
+	constexpr double SOUND_CHANGE_FADE_SECONDS = 0.03; // notes of an instrument another preset replaces
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
 	constexpr double SILENCE_HOLD_SECONDS = 0.12; // continuous silence, not a waveform's zero crossing
 	// The tail told to the host: endless. The plugin plays its own sequencer on the host's transport, which no
 	// input of the host wakes, and Bitwig suspends an instrument silent past its tail until its track is clicked
 	// (as GRM Hand Pan and GRM Guitar).
 	constexpr double HOST_TAIL_SECONDS = std::numeric_limits<double>::infinity();
-	constexpr double SILENCE_THRESHOLD = 1e-5;
+	// -120 dBFS once MASTER_HEADROOM_DB is applied: well under any audible level or 20-bit noise floor.
+	constexpr double SILENCE_THRESHOLD = 1e-4;
+	constexpr double RIG_REST_SECONDS = 0.5;  // a silent soundboard and its sympathetic wires, no note on them
+	constexpr double ROOM_REST_SECONDS = 2.0; // longer than any path or delay line of the largest room
 
 	// ---- Master stage --------------------------------------------------------------
 	// Headroom before the master stage, so a typical note lives in the transparent region and only big
@@ -456,6 +460,7 @@ namespace instrument
 	// Applied before the room, which then works at the output's scale (the room is linear, so the order does not
 	// change the sound); the master level, applied after it, still moves the whole tail at once.
 	constexpr double MASTER_HEADROOM_DB = -40.0;
+	constexpr double ROOM_REST_LEVEL = SILENCE_THRESHOLD * 0.01; // the same threshold after that headroom
 	constexpr double OUTPUT_COMPRESSOR_THRESHOLD = 0.7; // -3 dBFS
 	constexpr double OUTPUT_COMPRESSOR_RATIO = 2.0;
 	constexpr double OUTPUT_COMPRESSOR_ATTACK_SECONDS = 0.005;

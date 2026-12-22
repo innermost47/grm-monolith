@@ -29,6 +29,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomKeyTest.cpp
     cases/LiveLfoTest.cpp
     cases/PresetLibraryTest.cpp
+    cases/PresetSwitchTest.cpp
     cases/RealtimeAllocationTest.cpp
     cases/RoomColorationTest.cpp
     cases/RoomMaterialsTest.cpp

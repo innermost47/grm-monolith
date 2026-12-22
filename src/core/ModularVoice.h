@@ -57,6 +57,8 @@ namespace instrument
 		void applyPedal(double lift);
 		bool onBridge(int module, double lift) const;
 		void updateLiveParams(const Model &model, double sampleRate);
+		// Fades one module out and lets its key go: the instrument that played it is gone.
+		void dropModule(int moduleIdx);
 		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0);
 
 		ResonatorBank &body(int module) { return bodies[module]; }
@@ -85,6 +87,7 @@ namespace instrument
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model, double transportPpq, double bpm, double barQuarters);
 		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
+		LfoRouting advanceLfos(int moduleIdx, const BodyModuleParams &params, double elapsed, double transportPpq, double bpm, double barQuarters);
 		bool applyLfoModulation(int moduleIdx, int target, BodyModuleParams &modParams, double lfoVal);
 		bool advanceGlide(int moduleIdx);
 		bool pullToKey(int i, int key, const Model &model);
@@ -95,6 +98,10 @@ namespace instrument
 		void restoreBody(int moduleIdx, const Model &model);
 		void beginAttack(int moduleIdx, const Model &model);
 		void silenceModule(int moduleIdx);
+		// Advances the fade of dropped modules and puts to sleep those that have died away.
+		void retireModules();
+		// A body at rest that nothing can set ringing costs nothing until its next attack.
+		bool asleep(int moduleIdx) const { return !awake[moduleIdx] && !sympathy.reaches(moduleIdx); }
 		bool anyExciterActive() const;
 		bool anyModuleHeld() const;
 
@@ -114,6 +121,10 @@ namespace instrument
 		double fingerPosition[NUM_MODULES]{};
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};
+		bool awake[NUM_MODULES] = {};
+		double moduleSilence[NUM_MODULES] = {};
+		double moduleGain[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
+		bool dropped[NUM_MODULES] = {};
 		double fadeGain = 1.0;
 		double fadeStep = 0.0;
 		int note = -1;

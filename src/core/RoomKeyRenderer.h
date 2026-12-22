@@ -21,6 +21,7 @@ namespace instrument
 		double beginSample();
 		void emit(int voice, int module, double note, double mono, double left, double right);
 		RoomArrivals take();
+		bool idle() const { return pending == 0; }
 
 	private:
 		void schedule(double delay, double left, double right, double feed, int reflection);

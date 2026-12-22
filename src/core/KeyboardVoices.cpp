@@ -136,12 +136,12 @@ namespace instrument
 		count = static_cast<int>(last - sounding.begin());
 	}
 
-	void KeyboardVoices::update(const Model &model, double sampleRate)
+	void KeyboardVoices::update(const Model &model, double sampleRate, unsigned replaced)
 	{
 		collect();
 		// Re-enabling a route cannot resurrect keys played while it was off.
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (!model.modules[i].keyboardEnabled || model.modules[i].geom == GEOM_OFF)
+			if (!model.modules[i].keyboardEnabled || model.modules[i].geom == GEOM_OFF || (replaced & (1u << i)))
 				for (int j = 0; j < down; ++j)
 					destinations[pressed[j]] &= ~(1u << i);
 		std::array<int, MIDI_KEY_COUNT> assigned{};
@@ -150,6 +150,9 @@ namespace instrument
 		for (int i : *this)
 		{
 			auto &voice = slots[i];
+			for (int module = 0; module < NUM_MODULES; ++module)
+				if (replaced & (1u << module))
+					voice.dropModule(module);
 			// Live patch changes can leave duplicate pitches or extra keys from the previous layout.
 			if (!voice.isFading())
 			{

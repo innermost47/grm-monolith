@@ -73,6 +73,14 @@ namespace instrument
 		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
 
+		// Whether `next` is another instrument (a preset or a pattern sound was loaded) rather than this one being
+		// edited: an edit moves one selector at a time.
+		bool replacedBy(const BodyModuleParams &next) const
+		{
+			return (geom != next.geom) + (material != next.material) + (exciter != next.exciter) +
+				(stringSet != next.stringSet) + (keyboardEnabled != next.keyboardEnabled) > 1;
+		}
+
 		// How far above the bore's own pitch the coupled lips sound (semitones). A keytracked bore is
 		// cut lower by as much, so that the drone and not the empty tube plays the note.
 		double lipPull() const
