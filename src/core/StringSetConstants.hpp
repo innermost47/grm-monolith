@@ -7,7 +7,7 @@
 namespace instrument::courses
 {
 	constexpr const char *NAMES[StringSetCount]{
-		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura"};
+		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura", "Guzheng"};
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;
@@ -33,7 +33,28 @@ namespace instrument::courses
 	constexpr double TANPURA_LENGTH = 1.010;
 	constexpr int TANPURA_KEYS[TANPURA_COUNT]{36, 43, 48, 48};
 	constexpr double TANPURA_GAUGE_MM[TANPURA_COUNT]{0.70, 0.55, 0.50, 0.50};
-	constexpr bool openLayout(StringSet set) { return set == WireHarp || set == Tanpura; }
+	constexpr bool openLayout(StringSet set) { return set == WireHarp || set == Tanpura || set == Guzheng; }
+	// A pressed layout plays the notes between its strings by raising the lower one, as the left hand does.
+	constexpr bool pressedLayout(StringSet set) { return set == Guzheng; }
+
+	// Guzheng of 21 strings in D pentatonic, bass first (Acoustics of the Guzheng, BioResources, 73.41 to 1174.7 Hz).
+	// Lowest string 950 mm at 0.02057 kg/m and 400 N (Zhang et al., arXiv:1910.05447); the highest speaks over about
+	// 160 mm (thesis "Extending the sound of the guzheng", White Rose 8788). Lengths between follow one power law
+	// (estimate). Overall diameters: Thomann steel set, whose list repeats one value too many, 0.63.
+	constexpr int GUZHENG_COUNT = 21;
+	constexpr int GUZHENG_KEYS[GUZHENG_COUNT]{38, 40, 42, 45, 47, 50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86};
+	constexpr double GUZHENG_GAUGE_MM[GUZHENG_COUNT]{2.11, 1.98, 1.84, 1.65, 1.55, 1.43, 1.34, 1.26, 1.21, 1.10, 0.96,
+		0.92, 0.84, 0.80, 0.70, 0.70, 0.75, 0.63, 0.54, 0.52, 0.51};
+	constexpr double GUZHENG_LONGEST = 0.950, GUZHENG_SHORTEST = 0.160;
+	constexpr double GUZHENG_LINEAR_DENSITY = 0.02057;
+	// Steel under the winding and the nylon: 0.6 mm in the lowest string (Zhang et al.), 0.35 mm at the top (estimate).
+	constexpr double GUZHENG_CORE_MM[2]{0.60, 0.35};
+	// Between the fixed bridges: 51.5 in at the bass, 41 in at the treble (a player's tape measure).
+	constexpr double GUZHENG_RAIL[2]{1.308, 1.041};
+	constexpr double guzhengRail(double length)
+	{
+		return GUZHENG_RAIL[1] + (GUZHENG_RAIL[0] - GUZHENG_RAIL[1]) * (length - GUZHENG_SHORTEST) / (GUZHENG_LONGEST - GUZHENG_SHORTEST);
+	}
 	// Simon Chadwick, Rev. Best harp, 2019, length accuracy +/- 5 mm.
 	// Bass first. The two unison pins are distinct. See docs/STR-11A.md.
 	constexpr int HARP_COUNT = 35;

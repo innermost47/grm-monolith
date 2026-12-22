@@ -105,9 +105,9 @@ namespace grmtest
 				const double length = courses::openLayout(set) || hz <= wire.hz ? wire.length : wire.length * wire.hz / hz;
 				if (!nearRatio(body.size, length) || !nearRatio(string.fundamental(body), hz))
 					return false;
-				if (wire.tension > 0.0 && hz >= wire.hz && !nearRatio(body.tension, wire.tension))
+				if (wire.tension > 0.0 && hz >= wire.hz && !courses::pressedLayout(set) && !nearRatio(body.tension, wire.tension))
 					return false;
-				if (courses::openLayout(set))
+				if (courses::openLayout(set) && !courses::pressedLayout(set))
 				{
 					for (int j = 0; j < StringSetSolver::count(set); ++j)
 						if (std::abs(std::log(hz / wire.hz)) > std::abs(std::log(hz / StringSetSolver::wire(set, j).hz)))
@@ -183,7 +183,7 @@ namespace grmtest
 		std::printf("[%s] Independent auto tanpura, solved stroke spacing and transport\n", drone ? "PASS" : "FAIL");
 		if (!drone)
 			return false;
-		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar, instrument::Tanpura})
+		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar, instrument::Tanpura, instrument::Guzheng})
 		{
 			const bool ok = checkLayout(set);
 			std::printf("[%s] %s: mapping, forced wire, fractional pitch, impulse responses and piano priority\n",

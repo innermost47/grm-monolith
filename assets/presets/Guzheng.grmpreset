@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PARAMS>
+  <PARAM id="coup_ceiling" value="4.0"/>
+  <PARAM id="coup_floor" value="4.0"/>
+  <PARAM id="coup_furnish" value="0.4"/>
+  <PARAM id="coup_level" value="3.0"/>
+  <PARAM id="coup_room" value="7.0"/>
+  <PARAM id="coup_walls" value="6.0"/>
+  <PARAM id="m1_detune" value="0.0"/>
+  <PARAM id="m1_distance" value="0.7"/>
+  <PARAM id="m1_exciter" value="1.0"/>
+  <PARAM id="m1_force" value="6.0"/>
+  <PARAM id="m1_geom" value="1.0"/>
+  <PARAM id="m1_hardness" value="1.0"/>
+  <PARAM id="m1_key_spread" value="0.25"/>
+  <PARAM id="m1_keytrack" value="1.0"/>
+  <PARAM id="m1_loss" value="0.0003"/>
+  <PARAM id="m1_material" value="0.0"/>
+  <PARAM id="m1_out_mix" value="1.0"/>
+  <PARAM id="m1_pickup" value="0.22"/>
+  <PARAM id="m1_pluck_span" value="0.0"/>
+  <PARAM id="m1_pluck_tool" value="4.0"/>
+  <PARAM id="m1_pos" value="0.143"/>
+  <PARAM id="m1_release" value="0.0"/>
+  <PARAM id="m1_string_bridge" value="2.0"/>
+  <PARAM id="m1_string_set" value="6.0"/>
+  <PARAM id="m1_tilt" value="0.15"/>
+  <PARAM id="m1_voicing" value="3.0"/>
+  <PARAM id="m2_geom" value="0.0"/>
+  <PARAM id="m3_geom" value="0.0"/>
+  <PARAM id="m4_geom" value="0.0"/>
+</PARAMS>

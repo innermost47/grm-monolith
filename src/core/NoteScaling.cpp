@@ -25,6 +25,7 @@ namespace instrument
 			const double sizeRatio = params.size / DEFAULT_BODY_SIZE;
 			BodyModuleParams q = params;
 			q.thickness *= std::exp(scale.logThickness);
+			q.piano.dispersionRatio *= scale.bending;
 			q.tension *= sizeRatio * sizeRatio * std::exp(scale.logTension);
 			q.size *= std::exp(scale.logSize) * std::sqrt(params.tension / DEFAULT_BODY_TENSION)
 					  * DEFAULT_BODY_THICKNESS / params.thickness
@@ -99,6 +100,13 @@ namespace instrument
 		const auto &law = map.meend[wireNote(frequency)];
 		if (!(params.meend > 0.0) || !(law.reach > 0.0))
 			return q;
+		if (law.kind == MeendKind::Press)
+		{
+			const double tension = Meend::tensionRatio(law, std::min(params.meend, 1.0) * law.reach);
+			q.tension *= tension;
+			frequency *= std::sqrt(tension);
+			return q;
+		}
 		// The parda stays where the note put it: only the tension and the slanted speaking length change.
 		const double pull = std::min(params.meend, 1.0) * law.reach;
 		const double tension = Meend::tensionRatio(law, pull), length = Meend::lengthRatio(law, pull);

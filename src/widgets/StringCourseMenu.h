@@ -40,7 +40,7 @@ private:
 		clear(juce::dontSendNotification);
 		const int count = StringSetSolver::count(set);
 		setEnabled(count > 0);
-		addItem(count == 0 ? "Standard note map" : courses::openLayout(set) ? "Automatic - nearest open string" : "Automatic - shortest stop", 1);
+		addItem(count == 0 ? "Standard note map" : courses::pressedLayout(set) ? "Automatic - press the string below" : courses::openLayout(set) ? "Automatic - nearest open string" : "Automatic - shortest stop", 1);
 		for (int i = 0; i < count; ++i)
 		{
 			const auto ref = StringSetSolver::wire(set, i);

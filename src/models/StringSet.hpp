@@ -13,6 +13,7 @@ namespace instrument
 		WireHarp,
 		Sitar,
 		Tanpura,
+		Guzheng,
 		StringSetCount
 	};
 }

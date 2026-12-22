@@ -11,5 +11,6 @@ namespace instrument
 		double logSize = 0.0;
 		double logThickness = 0.0;
 		double logTension = 0.0;
+		double bending = 1.0; // stiffness of a wound string against a plain one of the same mass
 	};
 }

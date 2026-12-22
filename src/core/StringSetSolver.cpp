@@ -19,6 +19,7 @@ namespace instrument
 		case WireHarp: return courses::HARP_COUNT;
 		case Tanpura: return courses::TANPURA_COUNT;
 		case Sitar: return courses::SITAR_COUNT;
+		case Guzheng: return courses::GUZHENG_COUNT;
 		default: return 0;
 		}
 	}
@@ -42,6 +43,18 @@ namespace instrument
 		case Sitar:
 			return {Tuning::noteFrequency(SITAR_KEYS[i]), SITAR_LENGTH, 0.0, SITAR_GAUGE_MM[i] * MM,
 					i == SITAR_COUNT - 1 ? MATERIAL_STEEL : MATERIAL_BELL_BRONZE};
+		case Guzheng:
+		{
+			const double hz = Tuning::noteFrequency(GUZHENG_KEYS[i]);
+			const double octaves = (GUZHENG_KEYS[i] - GUZHENG_KEYS[0]) / static_cast<double>(GUZHENG_KEYS[GUZHENG_COUNT - 1] - GUZHENG_KEYS[0]);
+			const double length = GUZHENG_LONGEST * std::pow(GUZHENG_SHORTEST / GUZHENG_LONGEST, octaves);
+			// Every string is wound like the lowest: the mass follows the section.
+			const double gauge = GUZHENG_GAUGE_MM[i] / GUZHENG_GAUGE_MM[0];
+			const double wave = 2.0 * length * hz;
+			OpenString string{hz, length, GUZHENG_LINEAR_DENSITY * gauge * gauge * wave * wave};
+			string.core = (GUZHENG_CORE_MM[0] + (GUZHENG_CORE_MM[1] - GUZHENG_CORE_MM[0]) * octaves) * MM;
+			return string;
+		}
 		default: throw std::invalid_argument("No open string layout");
 		}
 	}
@@ -59,7 +72,7 @@ namespace instrument
 		for (int i = 1; i < size; ++i)
 		{
 			const double next = wire(set, i).hz;
-			if (courses::openLayout(set))
+			if (courses::openLayout(set) && !courses::pressedLayout(set))
 			{
 				if (hz * hz >= wire(set, chosen).hz * next)
 					chosen = i;
@@ -106,6 +119,9 @@ namespace instrument
 			map.notes[k] = {std::log(solved["length"] / DEFAULT_BODY_SIZE),
 							std::log(solved["diameter"] / DEFAULT_BODY_THICKNESS),
 							std::log(solved["tension"] / DEFAULT_BODY_TENSION)};
+			// B follows E d^4: only the core bends.
+			if (ref.core > 0.0)
+				map.notes[k].bending = std::pow(ref.core / solved["diameter"], 4.0);
 		}
 		map.stringSet = params.stringSet;
 		map.active = true;

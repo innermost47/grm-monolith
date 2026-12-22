@@ -616,6 +616,8 @@ namespace instrument
 			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
 		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
+		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Guzheng)
+			params.meend = meendPull;
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Sitar)
 			params.meend = !keyHeld(i) && note >= 0 && !pendingAttack[i] ? bodies[i].meend()
 				: keyPull[i] + (1.0 - keyPull[i]) * meendPull;

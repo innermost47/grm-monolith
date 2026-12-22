@@ -11,5 +11,6 @@ namespace instrument
 		double hz, length, tension;
 		double diameter = 0.0;
 		int material = 0;
+		double core = 0.0; // the steel that bends inside a wound string, 0 for a plain one
 	};
 }

@@ -129,10 +129,33 @@ namespace instrument
 		return timing;
 	}
 
+	MeendLaw MeendSolver::pressed(const OpenString &wire, double tension)
+	{
+		const auto &steel = MaterialLibrary::get(MATERIAL_STEEL);
+		MeendLaw law;
+		law.kind = MeendKind::Press;
+		law.speaking = wire.length;
+		law.behind = courses::guzhengRail(wire.length) - wire.length;
+		law.stiffness = steel.young * PI * wire.core * wire.core / (4.0 * tension);
+		const double ceiling = std::exp2(meend::PRESS_SEMITONES / SEMITONES_PER_OCTAVE);
+		law.reach = solvePull([law, ceiling](double d) { return std::log10(Meend::pitchRatio(law, d) / ceiling); });
+		return law;
+	}
+
 	void MeendSolver::apply(const BodyModuleParams &params, NoteMap &map)
 	{
 		map.timing = {};
 		std::fill(std::begin(map.meend), std::end(map.meend), MeendLaw{});
+		if (map.active && map.stringSet == Guzheng)
+		{
+			for (int k = 0; k < NOTE_MAP_SIZE; ++k)
+			{
+				const double hz = Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + k);
+				const auto wire = StringSetSolver::wire(Guzheng, StringSetSolver::select(Guzheng, hz, params.stringCourse));
+				map.meend[k] = pressed(wire, wire.tension * hz * hz / (wire.hz * wire.hz));
+			}
+			return;
+		}
 		if (!map.active || map.stringSet != Sitar)
 			return;
 		const double force = fingerForce();

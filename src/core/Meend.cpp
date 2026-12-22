@@ -31,13 +31,15 @@ namespace instrument
 
 	double Meend::tensionRatio(const MeendLaw &law, double pull)
 	{
+		if (law.kind == MeendKind::Press)
+			return 1.0 + law.stiffness * 2.0 * (slanted(0.5 * law.behind, pull) - 0.5 * law.behind) / (law.speaking + law.behind);
 		const double elongation = slanted(law.speaking, pull) - law.speaking + slanted(law.behind, pull) - law.behind;
 		return 1.0 + law.stiffness * elongation / (law.speaking + law.behind);
 	}
 
 	double Meend::lengthRatio(const MeendLaw &law, double pull)
 	{
-		return slanted(law.speaking, pull) / law.speaking;
+		return law.kind == MeendKind::Press ? 1.0 : slanted(law.speaking, pull) / law.speaking;
 	}
 
 	double Meend::pitchRatio(const MeendLaw &law, double pull)

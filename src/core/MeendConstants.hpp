@@ -19,6 +19,8 @@ namespace instrument::meend
 	constexpr double OBSERVED_RATIO = 1.5;
 	// MIDI uses an equal-tempered fifth. Keep the 3:2 observation for force calibration only.
 	constexpr double MAX_SEMITONES = 7.0;
+	// A guzheng string is pressed up to a minor third beside its bridge (the usual teaching limit, estimate).
+	constexpr double PRESS_SEMITONES = 3.0;
 	constexpr double RATIO_TOLERANCE = 1e-8; // numerical tolerance for the GRM endpoint
 	// MIDI grouping policy from the first onset, independent of pick hardness.
 	constexpr double CHORD_WINDOW_SECONDS = 0.016;
