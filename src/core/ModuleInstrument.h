@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <functional>
 #include <string>
 
 namespace instrument
@@ -11,5 +12,7 @@ namespace instrument
 	public:
 		// The suffix of that parameter, empty when the body is played as it is.
 		static std::string suffix(int geom, int exciter, bool keytrack);
+		// What it is called ("Sitar", "Tabla (dayan)", or the body when it has no name), `value` reading a parameter by its suffix.
+		static std::string name(const std::function<float(const std::string &)> &value);
 	};
 }

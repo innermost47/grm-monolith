@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr int PAD = 16, EDGE = 10, TITLE = 26, CELL = 84, MIN_ROW = 60, MAX_ROW = 104, SWITCHES = 34;
+	constexpr int PAD = 16, EDGE = 10, TITLE = 26, CELL = 82, MIN_ROW = 60, MAX_ROW = 104, SWITCHES = 34;
 	constexpr const char *PLAYED = "Played by";
 
 	std::vector<std::pair<const char *, std::vector<std::string>>> layout()

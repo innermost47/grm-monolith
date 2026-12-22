@@ -7,6 +7,7 @@
 #include "GestureTabs.h"
 #include "IconButton.h"
 #include "KnobSheet.h"
+#include "ModuleSoundButton.h"
 #include "ListensPanel.h"
 #include "ModulePowerSwitch.h"
 #include "MusicianView.h"
@@ -39,6 +40,7 @@ private:
 	Segments figure;
 	ParamMenu geom, material, exciter;
 	std::unique_ptr<ParamMenu> instrument;
+	ModuleSoundButton sounds;
 	KnobSheet knobs;
 	juce::Viewport scroller; // of the knobs, when what is docked below leaves too little room
 	Segments sides;

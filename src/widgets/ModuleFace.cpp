@@ -17,7 +17,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }), power(context.state, prefix, ui::moduleColour(m)),
 	  settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"), body(context, m), player(context, m), figure("Figure", {"Body", "Player"}),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
-	  knobs(context, watcher, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
+	  sounds(context, m), knobs(context, watcher, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
 	scroller.setViewedComponent(&knobs, false);
 	scroller.setScrollBarsShown(true, false);
@@ -29,7 +29,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
-	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &geom, &material, &exciter, &scroller, &sides, &figure})
+	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &sounds, &geom, &material, &exciter, &scroller, &sides, &figure})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	addChildComponent(body);
@@ -119,8 +119,10 @@ void ModuleFace::resized()
 	auto top = picture.reduced(12, 10).removeFromTop(32);
 	power.setBounds(top.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(top.removeFromRight(32));
-	top.removeFromRight(8);
-	source.setBounds(top.removeFromRight(80));
+	top.removeFromRight(4);
+	sounds.setBounds(top.removeFromRight(32));
+	top.removeFromRight(6);
+	source.setBounds(top.removeFromRight(72));
 	figure.setBounds(top.withSizeKeepingCentre(juce::jmin(150, top.getWidth() - 12), 32));
 	body.setBounds(picture.withTrimmedTop(46).reduced(4));
 	player.setBounds(body.getBounds());

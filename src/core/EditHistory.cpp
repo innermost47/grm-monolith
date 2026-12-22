@@ -159,11 +159,16 @@ namespace instrument
 
 	void EditHistory::choosePreset(int program)
 	{
+		changeSound([this, program] { processor.getPresetManager().loadProgram(program); });
+	}
+
+	void EditHistory::changeSound(const std::function<void()> &change)
+	{
 		captureMappings();
 		processor.syncPatternSound();
 		const int pattern = processor.getSequencerData().editedPattern.load();
 		auto before = processor.currentSound();
-		processor.getPresetManager().loadProgram(program);
+		change();
 		auto after = processor.currentSound();
 		if (before == after)
 			return;

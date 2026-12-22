@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/ModuleSounds.h"
+#include <algorithm>
+#include "core/CoreConstants.hpp"
+#include "core/KeyRangeConstants.hpp"
+#include "core/ModuleInstrument.h"
+#include "core/ModulePower.hpp"
+#include "core/ParameterRegistry.h"
+#include "core/PresetManager.h"
+#include "core/PresetState.h"
+#include "core/RoomKeyConstants.hpp"
+
+namespace instrument
+{
+	namespace
+	{
+		constexpr const char *FILE_TAG = "MODULE_SOUND";
+
+		// The suffixes a sound is made of, in the order of the registry.
+		const std::vector<std::string> &suffixes()
+		{
+			static const auto all = []
+			{
+				std::vector<std::string> found;
+				const auto prefix = ParameterRegistry::modulePrefix(0);
+				for (const auto &def : ParameterRegistry::definitions())
+					if (!def.session && def.id.rfind(prefix, 0) == 0 && ModuleSounds::carries(def.id.substr(prefix.size())))
+						found.push_back(def.id.substr(prefix.size()));
+				return found;
+			}();
+			return all;
+		}
+	}
+
+	ModuleSounds::ModuleSounds(juce::File folder, PresetLibrary::Removal removal) : library(std::move(folder), removal) {}
+
+	bool ModuleSounds::carries(const std::string &suffix)
+	{
+		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID,
+											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID, roomkeys::CURVE_ID, roomkeys::PHASE_ID};
+		return std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
+	}
+
+	ModuleSound ModuleSounds::extract(const juce::XmlElement &parameters, int module)
+	{
+		ModuleSound sound;
+		const juce::String prefix(ParameterRegistry::modulePrefix(module));
+		for (const auto &suffix : suffixes())
+			if (const auto *param = parameters.getChildByAttribute(APVTS_PARAM_ID, prefix + juce::String(suffix)))
+				sound.values[suffix] = static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE));
+		return sound;
+	}
+
+	const std::vector<ModuleSound> &ModuleSounds::factory()
+	{
+		static const auto all = []
+		{
+			std::vector<ModuleSound> sounds;
+			for (const auto &preset : PresetManager::factoryNames())
+			{
+				const auto parameters = PresetManager::factorySound(preset);
+				if (parameters == nullptr)
+					continue;
+				std::vector<ModuleSound> found;
+				for (int module = 0; module < NUM_MODULES; ++module)
+				{
+					const auto *on = parameters->getChildByAttribute(APVTS_PARAM_ID, juce::String(ParameterRegistry::modulePrefix(module)) + power::ID);
+					auto sound = extract(*parameters, module);
+					const bool heard = power::soundingBody(on != nullptr ? static_cast<float>(on->getDoubleAttribute(APVTS_PARAM_VALUE)) : 1.0f, static_cast<int>(sound.values["geom"])) != GEOM_OFF;
+					if (heard && std::find(found.begin(), found.end(), sound) == found.end())
+						found.push_back(std::move(sound));
+				}
+				const auto title = preset.fromLastOccurrenceOf("/", false, false).trim().toStdString();
+				for (std::size_t i = 0; i < found.size(); ++i)
+				{
+					const auto named = [&](const ModuleSound &one)
+					{
+						return ModuleInstrument::name([&one](const std::string &suffix)
+						{
+							const auto value = one.values.find(suffix);
+							return value != one.values.end() ? value->second : 0.0f;
+						});
+					};
+					const auto instrument = named(found[i]);
+					const auto alike = [&](const ModuleSound &other) { return named(other) == instrument; };
+					const auto before = std::count_if(found.begin(), found.begin() + static_cast<std::ptrdiff_t>(i), alike);
+					found[i].name = found.size() == 1 ? title : title + ": " + instrument + (before > 0 ? " " + std::to_string(before + 1) : std::string());
+				}
+				sounds.insert(sounds.end(), found.begin(), found.end());
+			}
+			return sounds;
+		}();
+		return all;
+	}
+
+	ModuleSound ModuleSounds::capture(const State &state, int module)
+	{
+		ModuleSound sound;
+		const juce::String prefix(ParameterRegistry::modulePrefix(module));
+		for (const auto &suffix : suffixes())
+			sound.values[suffix] = state.getRawParameterValue(prefix + juce::String(suffix))->load();
+		return sound;
+	}
+
+	void ModuleSounds::apply(State &state, int module, const ModuleSound &sound)
+	{
+		const juce::String prefix(ParameterRegistry::modulePrefix(module));
+		for (const auto &[suffix, value] : sound.values)
+			if (auto *param = carries(suffix) ? state.getParameter(prefix + juce::String(suffix)) : nullptr)
+				param->setValueNotifyingHost(param->convertTo0to1(value));
+		if (auto *on = state.getParameter(prefix + power::ID)) // it is chosen to be heard
+			on->setValueNotifyingHost(1.0f);
+	}
+
+	bool ModuleSounds::save(const juce::String &name, const ModuleSound &sound) const
+	{
+		// As a preset holds its first module, so that an older sound is brought up to date the same way.
+		juce::XmlElement parameters(FILE_TAG);
+		const juce::String prefix(ParameterRegistry::modulePrefix(0));
+		for (const auto &[suffix, value] : sound.values)
+		{
+			auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
+			param->setAttribute(APVTS_PARAM_ID, prefix + juce::String(suffix));
+			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(value));
+		}
+		return library.write(name, parameters);
+	}
+
+	std::optional<ModuleSound> ModuleSounds::read(const juce::String &name) const
+	{
+		const auto parameters = library.read(name);
+		if (parameters == nullptr || !parameters->hasTagName(FILE_TAG))
+			return std::nullopt;
+		PresetState::upgrade(*parameters);
+		auto sound = extract(*parameters, 0);
+		sound.name = PresetLibrary::legalName(name).toStdString();
+		return sound;
+	}
+}

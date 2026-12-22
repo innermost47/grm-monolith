@@ -19,7 +19,7 @@ namespace
 
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
-	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"),
+	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"), sounds(context, m),
 	  focus(instrument::MODULE_NAMES[m]), body(context, m), geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, watcher, m, GestureSlot::Layout::Card)
@@ -27,6 +27,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	setName(prefix + "card");
 	settings.setName(prefix + "settings");
 	settings.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+	sounds.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	settings.onClick = [this] { ModuleDialogs::showBody(ui, module); };
 	focus.setTooltip("Open this module in Focus");
 	focus.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
@@ -36,7 +37,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	source.onClick = [this] { ModuleDialogs::showSource(ui, module); };
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
-	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &focus, &geom, &material, &exciter, &gestures})
+	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &geom, &material, &exciter, &gestures})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	for (const auto *suffix : KNOBS)
@@ -97,9 +98,10 @@ void ModuleCard::resized()
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))));
 	head.reduce(PAD, 0);
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
-	settings.setBounds(head.removeFromRight(32).withSizeKeepingCentre(32, 32));
-	source.setBounds(head.removeFromRight(66).withSizeKeepingCentre(60, 28));
-	focus.setBounds(head.withWidth(76).withSizeKeepingCentre(76, 30));
+	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));
+	sounds.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));
+	source.setBounds(head.removeFromRight(62).withSizeKeepingCentre(58, 28));
+	focus.setBounds(head.withWidth(74).withSizeKeepingCentre(74, 30));
 
 	area.reduce(PAD, 0);
 	area.removeFromTop(GAP);

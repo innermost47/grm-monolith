@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/KeyRangeConstants.hpp"
+#include "core/ModuleSounds.h"
+#include "models/ModuleGeom.hpp"
+#include "support/EditorHarness.hpp"
+#include "widgets/ModuleSoundButton.h"
+#include <cstdio>
+#include <set>
+
+// The sound of one module: taken from the factory or the user's, saved, undone, and never the place or the keys of the module.
+int main()
+{
+	using namespace grmtest::editor;
+	using namespace instrument;
+	juce::ScopedJuceInitialiser_GUI runtime;
+	const auto folder = juce::File::createTempFile("grm-module-sounds");
+	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+	auto &state = processor->getAPVTS();
+	GrmMonolithPluginEditor editor(*processor);
+	frames(editor);
+	bool passed = true;
+	const auto check = [&](bool ok, const char *what)
+	{
+		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
+		passed &= ok;
+	};
+	const auto value = [&](const char *id) { return state.getRawParameterValue(id)->load(); };
+
+	// A parameter keeps its value as a share of its range: the last digits of a float are lost.
+	const auto same = [](const ModuleSound &a, const ModuleSound &b)
+	{
+		for (const auto &[suffix, wanted] : a.values)
+			if (std::abs(b.values.at(suffix) - wanted) > 1e-4f * juce::jmax(1.0f, std::abs(wanted)))
+			{
+				std::printf("    %s is %.6g, not %.6g\n", suffix.c_str(), b.values.at(suffix), wanted);
+				return false;
+			}
+		return a.values.size() == b.values.size();
+	};
+
+	const auto &factory = ModuleSounds::factory();
+	std::set<std::string> names;
+	bool whole = true;
+	for (const auto &sound : factory)
+	{
+		whole &= names.insert(sound.name).second && sound.values.at("geom") > GEOM_OFF && sound.values.count("lfo_target") == 1 && sound.values.count("pan") == 0;
+		std::printf("    %s\n", sound.name.c_str());
+	}
+	check(whole && static_cast<int>(factory.size()) >= PresetManager::factoryNames().size(), "every factory preset gives its modules, each under a name of its own");
+	const auto of = [&](const char *name) { return std::find_if(factory.begin(), factory.end(), [&](const auto &s) { return s.name == name; }); };
+	const auto sitar = of("Sitar and Tabla: Sitar");
+	check(sitar != factory.end() && of("Didgeridoo") != factory.end(), "a preset of one module gives its own name, the others that of the instrument too");
+	if (sitar == factory.end())
+		return missing(__LINE__);
+
+	// Through the menu, on the third module.
+	auto *sounds = named<ModuleSoundButton>(editor, "m3_sounds");
+	if (!sounds)
+		return missing(__LINE__);
+	const auto choose = [&](const juce::String &name)
+	{
+		const auto menu = sounds->menu();
+		for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
+			if (item.getItem().text == name && item.getItem().action)
+			{
+				item.getItem().action();
+				flushChanges();
+				return true;
+			}
+		return false;
+	};
+	set(state, "m3_pan", -0.4f);
+	set(state, "m3_distance", 3.0f);
+	set(state, "m3_keyboard", 0.0f);
+	set(state, "m3_key_low", 30.0f);
+	set(state, "m3_power", 0.0f);
+	const auto before = ModuleSounds::capture(state, 2), beside = ModuleSounds::capture(state, 0);
+	check(choose("Sitar and Tabla: Sitar") && same(*sitar, ModuleSounds::capture(state, 2)), "the module takes the whole sound");
+	check(std::abs(value("m3_pan") + 0.4f) < 1e-4f && std::abs(value("m3_distance") - 3.0f) < 1e-3f && value("m3_keyboard") == 0.0f && value("m3_key_low") == 30.0f, "it stays where it is, on its keys");
+	check(value("m3_power") == 1.0f && same(beside, ModuleSounds::capture(state, 0)), "it is heard, and no other module moved");
+	check(processor->edits().move(false) && same(before, ModuleSounds::capture(state, 2)) && value("m3_power") == 0.0f, "one undo gives back what was there");
+	check(processor->edits().move(true) && same(*sitar, ModuleSounds::capture(state, 2)), "one redo, the sound again");
+
+	// Saved by its dialog, then taken by another module.
+	set(state, "m3_force", 1.5f);
+	const auto mine = ModuleSounds::capture(state, 2);
+	check(choose("Save this sound..."), "the menu saves");
+	auto *dialog = findVisible<Modal>(editor, [](const Modal &) { return true; });
+	auto *field = dialog ? findVisible<juce::TextEditor>(*dialog, [](const auto &) { return true; }) : nullptr;
+	auto *accept = dialog ? button(*dialog, "Save") : nullptr;
+	if (!field || !accept)
+		return missing(__LINE__);
+	field->setText("My strings");
+	accept->onClick();
+	flushChanges();
+	check(folder.getChildFile(ModuleSounds::FOLDER).getChildFile("My strings.grmpreset").existsAsFile() && !processor->getPresetManager().userPresetNames().contains("My strings"),
+		"in a folder of its own, not among the presets");
+	sounds = named<ModuleSoundButton>(editor, "m2_sounds");
+	check(sounds && choose("My strings") && same(mine, ModuleSounds::capture(state, 1)), "another module takes it");
+	showView(*processor, editor, MainView::Focus, 1);
+	check(named<ModuleSoundButton>(editor, "m2_sounds") != nullptr, "Focus has them too");
+	std::printf("%s\n", passed ? "PASS" : "FAIL");
+	folder.deleteRecursively();
+	return passed ? 0 : 1;
+}

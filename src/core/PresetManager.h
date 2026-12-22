@@ -31,6 +31,8 @@ namespace instrument
 
 		juce::StringArray userPresetNames() const { return library.names(); }
 		static const juce::StringArray &factoryNames();
+		// The parameters of a factory preset, brought up to date; nullptr when there is none of that name.
+		static std::unique_ptr<juce::XmlElement> factorySound(const juce::String &name);
 		// Saves the current sound as `name` (an existing preset of that name is replaced) and selects it.
 		bool saveUser(const juce::String &name);
 		bool loadUser(const juce::String &name);

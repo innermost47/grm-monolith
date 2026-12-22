@@ -250,6 +250,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/ApvtsParameterSource.cpp
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
+    src/core/ModuleSounds.cpp
     src/core/EditHistory.cpp
     src/core/GesturePreview.cpp
     src/PluginProcessor.cpp
@@ -283,6 +284,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModuleFace.cpp
     src/widgets/ModulePlace.cpp
     src/widgets/ModulePowerSwitch.cpp
+    src/widgets/ModuleSoundButton.cpp
     src/widgets/ModuleTabs.cpp
     src/widgets/MusicianView.cpp
     src/widgets/NavRail.cpp

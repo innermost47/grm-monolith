@@ -43,9 +43,7 @@ juce::String ModuleTabs::instrumentOf(juce::AudioProcessorValueTreeState &state,
 	const int geom = instrument::power::soundingBody(static_cast<float>(choice(instrument::power::ID)), choice("geom"));
 	if (geom == 0)
 		return "Off";
-	const auto suffix = instrument::ModuleInstrument::suffix(geom, choice("exciter"), choice("keytrack") != 0);
-	const bool named = !suffix.empty() && (choice(juce::String(suffix)) > 0 || suffix == "voice_style");
-	return state.getParameter(prefix + (named ? juce::String(suffix) : juce::String("geom")))->getCurrentValueAsText();
+	return instrument::ModuleInstrument::name([&](const std::string &suffix) { return state.getRawParameterValue(prefix + juce::String(suffix))->load(); });
 }
 
 ModuleTabs::ModuleTabs(UiContext &context) : ui(context)

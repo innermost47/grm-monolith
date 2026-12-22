@@ -26,6 +26,7 @@ namespace instrument
 		void beginSequence(int pattern = -1);
 		void endSequence();
 		void choosePreset(int program);
+		void changeSound(const std::function<void()> &change); // one step, however many parameters move
 		void saved();
 		bool move(bool redo);
 

@@ -32,6 +32,16 @@ namespace instrument
 		return factoryResources().getAllKeys();
 	}
 
+	std::unique_ptr<juce::XmlElement> PresetManager::factorySound(const juce::String &name)
+	{
+		int size = 0;
+		const auto *data = BinaryData::getNamedResource(factoryResources()[name].toRawUTF8(), size);
+		auto xml = data != nullptr ? juce::parseXML(juce::String::fromUTF8(data, size)) : nullptr;
+		if (xml != nullptr)
+			PresetState::upgrade(*xml);
+		return xml;
+	}
+
 	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, juce::File presetFolder)
 		: apvts(state), library(std::move(presetFolder))
 	{
@@ -121,10 +131,8 @@ namespace instrument
 	{
 		if (!juce::isPositiveAndBelow(slot, factoryNames().size()))
 			return false;
-		int size = 0;
 		const auto &name = factoryNames()[slot];
-		const auto *data = BinaryData::getNamedResource(factoryResources()[name].toRawUTF8(), size);
-		if (!data || !applySound(juce::parseXML(juce::String::fromUTF8(data, size))))
+		if (!applySound(factorySound(name)))
 			return false;
 		setSelection(program, name);
 		return true;

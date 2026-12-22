@@ -111,6 +111,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
 	midiLearn(apvts),
+	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
 	presets(apvts, std::move(presetFolder)),
 	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))

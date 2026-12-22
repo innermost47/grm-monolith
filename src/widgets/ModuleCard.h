@@ -8,6 +8,7 @@
 #include "IconButton.h"
 #include "ModuleControlWatcher.h"
 #include "ModulePowerSwitch.h"
+#include "ModuleSoundButton.h"
 #include "ParamKnob.h"
 #include "ParamMenu.h"
 
@@ -30,6 +31,7 @@ private:
 	ModuleControlWatcher watcher;
 	ModulePowerSwitch power;
 	IconButton settings;
+	ModuleSoundButton sounds;
 	juce::TextButton focus, source;
 	BodyView body;
 	ParamMenu geom, material, exciter;

@@ -16,6 +16,7 @@
 #include "core/MidiLearnManager.h"
 #include "core/PatternSoundSwitch.h"
 #include "core/PatternSoundSync.h"
+#include "core/ModuleSounds.h"
 #include "core/PresetManager.h"
 #include "core/ScreenKeys.h"
 #include "core/SolverThread.h"
@@ -39,6 +40,7 @@ public:
 	bool isHostDriven() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 	instrument::PresetManager& getPresetManager() { return presets; }
+	const instrument::ModuleSounds &getModuleSounds() const { return moduleSounds; }
 	instrument::EditHistory& edits() { return history; }
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
@@ -94,6 +96,7 @@ private:
 	instrument::ScreenKeys windowKeys;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
+	instrument::ModuleSounds moduleSounds;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::PhraseRecorder phraseRecorder;

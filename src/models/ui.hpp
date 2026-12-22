@@ -52,6 +52,7 @@ namespace ui {
 		viewFocus,
 		viewStage,
 		viewLook,
+		moduleSounds,
 		viewGestures,
 		settings,
 		count
@@ -218,6 +219,7 @@ namespace ui {
 		{IconId::viewFocus, "view-focus.svg"},
 		{IconId::viewStage, "view-stage.svg"},
 		{IconId::viewLook, "view-look.svg"},
+		{IconId::moduleSounds, "module-sounds.svg"},
 		{IconId::viewGestures, "wave-sine.svg"},
 		}
 	};
