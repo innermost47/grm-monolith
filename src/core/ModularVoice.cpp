@@ -117,12 +117,10 @@ namespace instrument
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
 		c.breathing = p.breathing;
+		c.singer = p.singer;
 		c.drivenByFlow = VocalTractTopology::sung(p);
 		if (p.exciter == ExciterVoice && p.vocal.style != vocal::Legacy)
-		{
-			c.singer = p.singer;
 			c.mouth = SingerAirways::mouth(p, c.frequency);
-		}
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
 		{
 			c.grainContact = set->contact;

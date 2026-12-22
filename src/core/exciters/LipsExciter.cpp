@@ -4,6 +4,7 @@
 #include "core/exciters/VoiceExciter.h"
 #include <algorithm>
 #include <cmath>
+#include "core/player/BreathConstants.hpp"
 #include <stdexcept>
 #include "grm.hpp"
 #include "models/DidjBreath.hpp"
@@ -57,6 +58,7 @@ namespace instrument
 
 	void LipsExciter::noteOn(const ExcitationContext &c)
 	{
+		player.take(c.singer, breath::FULL, c.sampleRate);
 		tract.reset();
 		opening = speed = phase = 0.0;
 		breathing = false;
@@ -82,6 +84,9 @@ namespace instrument
 		targetAmount = c.lips.vowelAmount;
 		phonation = c.lips.phonation;
 		targetStep = std::min((phonation ? drone * c.lipPull : c.frequency) * std::exp2(c.lips.interval / SEMITONES_PER_OCTAVE) / c.sampleRate, LIPS_MAX_RATE);
+		const auto between = [&c](double low, double high) { return low * std::pow(high / low, c.effort()); };
+		player.breathe(c.breathing);
+		player.blow(between(DIDJ_PRESSURE_LOW, DIDJ_PRESSURE_HIGH), between(DIDJ_FLOW_LOW, DIDJ_FLOW_HIGH));
 		smoothing = -std::expm1(-1.0 / (c.sampleRate * LIPS_MOTION_SECONDS));
 		if (phonation)
 		{
@@ -113,14 +118,24 @@ namespace instrument
 	// and admittance at the drive point in place of bore pressure and acoustic impedance.
 	double LipsExciter::next(const DrivePoint &point)
 	{
-		const double gain = envelope.next();
+		double gain = envelope.next();
 		if (gain <= 0.0)
+		{
+			player.rest();
 			return 0.0;
+		}
+		const double breath = player.blown();
+		const bool sniff = player.chest().sniffing();
+		if (sniff && !sniffing)
+			inhalation = 0.0;
+		sniffing = sniff;
+		if (!sniff) // else the cheeks below hold the pressure
+			gain *= breath;
 		rotation += smoothing * (targetRotation - rotation);
 		call += smoothing * (targetCall - call);
 		amount += smoothing * (targetAmount - amount);
-		const bool inhaling = breathing && inhalation < 1.0;
-		const bool reservoir = phonation ? inhaling : breathing;
+		const bool inhaling = (breathing || sniff) && inhalation < 1.0;
+		const bool reservoir = phonation ? inhaling || sniff : breathing || sniff;
 		cheeks += smoothing * ((reservoir ? 1.0 : 0.0) - cheeks);
 		phaseStep += smoothing * (targetStep - phaseStep);
 		phase += phaseStep;

@@ -39,9 +39,9 @@ namespace instrument
 		double lipFrequency = 0.0; // Hz, the bore mode the lips lock to
 		double lipPull = 1.0;	   // the drone's frequency over that mode's
 		VocalPlan vocal;
-		int singer = 0;
+		int singer = 0; // who plays, whatever they blow
 		Breathing breathing = EndlessBreath;
-		AirwayModes mouth; // of that singer, for a sung voice
+		AirwayModes mouth; // of that person, for a sung voice
 		bool drivenByFlow = false; // the body is that mouth: it takes the flow of the glottis
 		PluckPlan pick;
 

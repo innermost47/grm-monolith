@@ -25,7 +25,8 @@ namespace instrument
 		void stop() override
 		{
 			envelope.stop();
-			present = false;
+			for (auto &singer : singers)
+				singer.leave();
 		}
 
 		static double glottalFlow(double phase, double closing);
@@ -39,7 +40,6 @@ namespace instrument
 		VocalPlan plan;
 		SungPitch pitch[CHOIR_VOICES];
 		Player singers[CHOIR_VOICES];
-		bool present = false; // the singers have come, and keep their breath from one note to the next
 		int who = 0;
 		bool drivenByFlow = false;
 		double flowScale = 0.0;

@@ -3,6 +3,7 @@
 #pragma once
 #include "core/exciters/Exciter.h"
 #include "core/exciters/SustainEnvelope.h"
+#include "core/player/Player.h"
 
 namespace instrument
 {
@@ -17,7 +18,11 @@ namespace instrument
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		bool isActive() const override { return envelope.isActive(); }
-		void stop() override { envelope.stop(); }
+		void stop() override
+		{
+			envelope.stop();
+			player.leave();
+		}
 
 	private:
 		// Dimensionless flow through the valve at mouth pressure g and body velocity p (in target velocities).
@@ -28,6 +33,7 @@ namespace instrument
 		double solve(double g, double p0, double k);
 
 		SustainEnvelope envelope;
+		Player player{EXCITER_NOISE_SEED + 5};
 		double gamma = 0.5;
 		double zeta = 0.3;
 		double velocityScale = 1.0;

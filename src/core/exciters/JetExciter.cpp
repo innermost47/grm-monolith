@@ -3,6 +3,7 @@
 #include "core/exciters/JetExciter.h"
 #include <algorithm>
 #include <cmath>
+#include "core/player/BreathConstants.hpp"
 #include <iterator>
 #include "core/FluteConstants.hpp"
 
@@ -12,6 +13,7 @@ namespace instrument
 
 	void JetExciter::noteOn(const ExcitationContext &c)
 	{
+		player.take(c.singer, breath::FULL, c.sampleRate);
 		std::fill(std::begin(history), std::end(history), 0.0f);
 		update(c);
 		coloured = listened[0] = listened[1] = centring = 0.0;
@@ -35,7 +37,8 @@ namespace instrument
 		offset = swing = noiseKeep = listenKeep = 0.0;
 		listenGain = 1.0;
 		turbulence = JET_NOISE;
-		if (c.flute == nullptr)
+		blownByMouth = c.flute != nullptr; // an organ pipe has bellows
+		if (!blownByMouth)
 			return;
 		const auto &f = *c.flute;
 		edge = f.edge * (flutes::EDGE_SOFT + (flutes::EDGE_LOUD - flutes::EDGE_SOFT) * c.effort());
@@ -55,6 +58,8 @@ namespace instrument
 		// The player gives the jet the speed that brings it to the edge in time for the note. A shorter delay is a
 		// faster jet, and its turbulence rises with it.
 		const double speed = f.jetLength * c.frequency / (flutes::CONVECTION * periods);
+		player.breathe(c.breathing);
+		player.blow(0.5 * AIR_DENSITY * speed * speed, speed * f.jetHeight * breath::LIP_WIDTH);
 		noiseKeep = std::exp(-2.0 * PI * std::min(flutes::TURBULENCE_STROUHAL * speed / f.jetHeight / c.sampleRate, 0.5));
 		noiseGain = std::sqrt((1.0 + noiseKeep) / (1.0 - noiseKeep)) * (1.0 - noiseKeep);
 	}
@@ -70,9 +75,14 @@ namespace instrument
 			readIndex += JET_MAX_DELAY_SAMPLES;
 		writeIndex = (writeIndex + 1) % JET_MAX_DELAY_SAMPLES;
 
-		const double gain = envelope.next();
+		double gain = envelope.next();
 		if (gain <= 0.0)
+		{
+			player.rest();
 			return 0.0;
+		}
+		if (blownByMouth)
+			gain *= player.blown();
 		// The jet blows into the pipe when the delayed acoustic velocity points out of it (hence the sign):
 		// with a half-period delay the drive is in phase with the velocity of the fundamental.
 		// An edge off the jet's axis cuts it unevenly on its way in and out: the even harmonics.

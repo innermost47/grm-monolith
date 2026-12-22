@@ -40,8 +40,15 @@ namespace instrument
 		if (habit != EndlessBreath)
 		{
 			const double held = std::min(wanted, breath::SUSTAINED * strongest());
-			breathingIn = breathingIn ? air() < breath::CATCH : held < breath::GIVES_UP * wanted;
-			target = breathingIn ? -breath::INTAKE : ready ? held : 0.0;
+			const bool circular = habit == CircularBreath;
+			if (!breathingIn)
+			{
+				breathingIn = circular ? air() < breath::SNIFF_UNDER : held < breath::GIVES_UP * wanted;
+				cheeks = breath::CHEEKS;
+			}
+			else
+				breathingIn = circular ? cheeks > 0.0 : air() < breath::CATCH;
+			target = !breathingIn ? (ready ? held : 0.0) : circular ? breath::CHEEK_PUSH * wanted : -breath::INTAKE;
 		}
 		else
 			breathingIn = false;
@@ -51,6 +58,11 @@ namespace instrument
 
 	void Lungs::spend(double flow)
 	{
+		if (sniffing())
+		{
+			cheeks -= flow * dt;
+			flow = -breath::NOSE_FLOW;
+		}
 		if (habit != EndlessBreath)
 			volume = std::clamp(volume - flow * dt, 0.0, capacity);
 	}

@@ -74,7 +74,7 @@ namespace grmtest
 		Sung hold(int who, double hz, double vowel, vocal::Throat throat = vocal::ClearThroat)
 		{
 			Player singer(1);
-			singer.arrive(who, breath::FULL, RATE);
+			singer.take(who, breath::FULL, RATE);
 			singer.shape(SingerAirways::get().tract(who, vowel, hz));
 			const double smaller = physique::smaller(who);
 			singer.sing(hz, 3.0, vocal::GAP_PRESSED * smaller, 0.0);
@@ -233,7 +233,7 @@ namespace grmtest
 				for (int index = 0; index < vocal::AIR_COUNT; ++index)
 				{
 					Player singer(5);
-					singer.arrive(who, breath::FULL, RATE);
+					singer.take(who, breath::FULL, RATE);
 					singer.shape(SingerAirways::get().tract(who, 0.25, hz));
 					singer.sing(hz, BREATH, HALF_GAP, vocal::AIR_LEAK[index]);
 					std::vector<float> change;
@@ -280,7 +280,7 @@ namespace grmtest
 			const auto hold = [&](int who, double hz, Breathing habit)
 			{
 				Player singer(1);
-				singer.arrive(who, START, RATE);
+				singer.take(who, START, RATE);
 				singer.breathe(habit);
 				singer.shape(SingerAirways::get().tract(who, 0.25, hz));
 				const double smaller = physique::smaller(who);
@@ -324,14 +324,14 @@ namespace grmtest
 			}
 			// The next note begins on what the last one left, and a silence gives some back.
 			Player singer(1);
-			singer.arrive(SingerMan, START, RATE);
+			singer.take(SingerMan, START, RATE);
 			singer.breathe(RunsOut);
 			singer.shape(SingerAirways::get().tract(SingerMan, 0.25, 110.0));
 			singer.sing(110.0, 3.0, vocal::GAP_PRESSED, 0.0);
 			for (int i = 0; i < static_cast<int>(RATE); ++i)
 				singer.sung(1.0, 1.0);
 			const double left = singer.chest().air();
-			singer.begin();
+			singer.take(SingerMan, breath::FULL, RATE);
 			pass &= left < START && singer.chest().air() == left;
 			for (int i = 0; i < static_cast<int>(0.2 * RATE); ++i)
 				singer.rest();

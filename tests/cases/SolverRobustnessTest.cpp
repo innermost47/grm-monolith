@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/SolverRobustnessTest.h"
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <thread>
 #include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/Engine.h"
@@ -55,20 +58,21 @@ namespace grmtest
 		const float nan = std::numeric_limits<float>::quiet_NaN();
 		const float inf = std::numeric_limits<float>::infinity();
 
-		int accepted = 0;
-		int rejected = 0;
-		int failures = 0;
+		std::atomic<int> accepted{0}, rejected{0}, failures{0};
 
-		for (const auto &def : instrument::ParameterRegistry::definitions())
+		// Every probe stands alone: the parameters are shared out between the cores.
+		const auto &definitions = instrument::ParameterRegistry::definitions();
+		std::atomic<std::size_t> next{0};
+		const auto probe = [&](const instrument::ParamDef &def)
 		{
 			const std::vector<float> probes = {def.min, def.max, 0.0f, -1.0f, 1.0e30f, nan, inf, -inf};
-			for (float probe : probes)
+			for (float value : probes)
 			{
 				auto settings = instrument::ParameterRegistry::defaults();
 				// Turn every module on so the probe always reaches the relational network.
 				for (int m = 1; m <= instrument::NUM_MODULES; ++m)
 					settings.values["m" + std::to_string(m) + "_geom"] = static_cast<float>(m);
-				settings.values[def.id] = probe;
+				settings.values[def.id] = value;
 
 				instrument::Model model;
 				model.masterLevel = SENTINEL_LEVEL;
@@ -79,7 +83,7 @@ namespace grmtest
 					if (!rendersFinite(model))
 					{
 						++failures;
-						std::printf("[FAIL] %s = %g accepted but renders non-finite audio\n", def.id.c_str(), probe);
+						std::printf("[FAIL] %s = %g accepted but renders non-finite audio\n", def.id.c_str(), value);
 					}
 				}
 				else
@@ -88,13 +92,22 @@ namespace grmtest
 					if (model.masterLevel != SENTINEL_LEVEL)
 					{
 						++failures;
-						std::printf("[FAIL] %s = %g rejected but the output model was modified\n", def.id.c_str(), probe);
+						std::printf("[FAIL] %s = %g rejected but the output model was modified\n", def.id.c_str(), value);
 					}
 				}
 			}
-		}
+		};
+		std::vector<std::thread> workers(std::clamp(std::thread::hardware_concurrency() / 2, 1u, 8u));
+		for (auto &worker : workers)
+			worker = std::thread([&]
+			{
+				for (std::size_t i = next++; i < definitions.size(); i = next++)
+					probe(definitions[i]);
+			});
+		for (auto &worker : workers)
+			worker.join();
 
-		std::printf("%d probes accepted, %d rejected, %d failures\n", accepted, rejected, failures);
+		std::printf("%d probes accepted, %d rejected, %d failures\n", accepted.load(), rejected.load(), failures.load());
 		return failures == 0;
 	}
 }

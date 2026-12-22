@@ -3,6 +3,7 @@
 #include "core/exciters/ReedExciter.h"
 #include <algorithm>
 #include <cmath>
+#include "core/player/BreathConstants.hpp"
 #include <limits>
 #include "core/CoreConstants.hpp"
 
@@ -10,6 +11,7 @@ namespace instrument
 {
 	void ReedExciter::noteOn(const ExcitationContext &c)
 	{
+		player.take(c.singer, breath::FULL, c.sampleRate);
 		update(c);
 		lastVelocity = 0.0;
 		envelope.start(REED_ATTACK_SECONDS, REED_RELEASE_SECONDS, c.sampleRate);
@@ -18,6 +20,9 @@ namespace instrument
 	void ReedExciter::update(const ExcitationContext &c)
 	{
 		const double blowing = c.effort();
+		const auto between = [blowing](const double (&ends)[2]) { return ends[0] + (ends[1] - ends[0]) * blowing; };
+		player.breathe(c.breathing);
+		player.blow(between(breath::REED_PRESSURE), between(breath::REED_FLOW));
 		gamma = REED_GAMMA_MIN + (REED_GAMMA_MAX - REED_GAMMA_MIN) * std::sqrt(blowing);
 		zeta = REED_ZETA_MIN + (REED_ZETA_MAX - REED_ZETA_MIN) * std::clamp(c.hardness, 0.0, 1.0);
 		velocityScale = std::max(c.targetVelocity() * REED_LEVEL_CALIBRATION, 1e-12);
@@ -71,8 +76,11 @@ namespace instrument
 	{
 		const double gain = envelope.next();
 		if (gain <= 0.0)
+		{
+			player.rest();
 			return 0.0;
-		const double g = gamma * gain;
+		}
+		const double g = gamma * gain * player.blown();
 		// The body's velocity after this sample is v_free + Y F, with F = drive u: in target velocities,
 		// p = p0 + k u(p).
 		const double p0 = point.freeVelocity / velocityScale;

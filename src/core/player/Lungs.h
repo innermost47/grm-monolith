@@ -7,7 +7,7 @@
 namespace instrument
 {
 	// The air of one player. It is spent by whatever they blow, the push weakens as it runs out, and they breathe in when
-	// it no longer holds the note.
+	// it no longer holds the note, or through the nose while their cheeks go on.
 	class Lungs
 	{
 	public:
@@ -20,6 +20,7 @@ namespace instrument
 		void spend(double flow); // m^3/s over this sample, negative inwards
 		void rest(); // one sample with nothing to play
 		bool inhaling() const { return breathingIn; }
+		bool sniffing() const { return breathingIn && habit == CircularBreath; } // through the nose, the cheeks blow
 		double air() const { return volume / capacity; }
 
 	private:
@@ -27,7 +28,7 @@ namespace instrument
 		Breathing habit = EndlessBreath;
 		double dt = 1.0 / 48000.0;
 		double capacity = 1.0, volume = 1.0, weak = 0.0, strong = 0.0;
-		double wanted = 0.0, pressure = 0.0;
+		double wanted = 0.0, pressure = 0.0, cheeks = 0.0;
 		bool breathingIn = false;
 	};
 }

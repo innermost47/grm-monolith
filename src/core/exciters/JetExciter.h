@@ -5,6 +5,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/exciters/Exciter.h"
 #include "core/exciters/SustainEnvelope.h"
+#include "core/player/Player.h"
 
 namespace instrument
 {
@@ -19,11 +20,16 @@ namespace instrument
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		bool isActive() const override { return envelope.isActive(); }
-		void stop() override { envelope.stop(); }
+		void stop() override
+		{
+			envelope.stop();
+			player.leave();
+		}
 
 	private:
 		SustainEnvelope envelope;
 		float history[JET_MAX_DELAY_SAMPLES] = {};
+		bool blownByMouth = false;
 		int writeIndex = 0;
 		int delaySamples = 1;
 		double velocityScale = 1.0;
@@ -37,6 +43,7 @@ namespace instrument
 		double kick = 0.0, kickDecay = 0.0; // the first puff, before the jet finds the edge
 		double noiseKeep = 0.0, noiseGain = 1.0, coloured = 0.0; // one-pole spectrum of unit power
 		std::minstd_rand rng;
+		Player player{EXCITER_NOISE_SEED + 4};
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
 	};
 }

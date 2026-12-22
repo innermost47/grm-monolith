@@ -15,7 +15,9 @@
 #include "core/CoreConstants.hpp"
 #include "core/MaterialLibrary.h"
 #include "core/ResonatorBank.h"
+#include "core/FluteConstants.hpp"
 #include "core/exciters/ExciterRack.h"
+#include "core/player/BreathConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "support/BandEnergy.h"
 #include "support/OfflineRenderer.h"
@@ -214,6 +216,63 @@ namespace grmtest
 					resumed += sample * sample;
 			}
 			return expect(held > 0.0 && resumed > held, "cheek reservoir maintains flow then recovers %.6g / %.6g", held, resumed);
+		}
+
+		// One breath does not last for ever in a flute, a reed or a didgeridoo. The player stops for another, or lets the
+		// cheeks blow while the nose draws: then the sound never stops.
+		bool playersBreathe()
+		{
+			using namespace instrument;
+			constexpr double SECONDS = 90.0, RATE = 48000.0, SLICE = 0.05;
+			bool pass = true;
+			const auto silences = [&](Exciter &exciter, const FluteSpec *flute, Breathing habit)
+			{
+				ExcitationContext c;
+				c.sampleRate = RATE;
+				c.frequency = c.lipFrequency = flute != nullptr ? 440.0 : DIDJ_DRONE_HZ;
+				c.flute = flute;
+				c.breathing = habit;
+				c.lips.didgeridoo = c.lips.phonation = true;
+				exciter.noteOn(c);
+				int silent = 0, breaths = 0;
+				bool quiet = false;
+				double energy = 0.0, usual = 0.0;
+				const int slice = static_cast<int>(SLICE * RATE), slices = static_cast<int>(SECONDS / SLICE);
+				for (int i = 0; i < slice * slices; ++i)
+				{
+					if (i % 256 == 0)
+						exciter.update(c);
+					const double force = exciter.next({});
+					energy += force * force;
+					if ((i + 1) % slice)
+						continue;
+					if (i / slice == 20)
+						usual = energy;
+					else if (i / slice > 20)
+					{
+						const bool now = energy < 1e-3 * usual;
+						silent += now;
+						breaths += now && !quiet;
+						quiet = now;
+					}
+					energy = 0.0;
+				}
+				return std::pair{breaths, silent * SLICE};
+			};
+			for (const char *name : {"flute", "reed", "lips"})
+				for (const auto habit : {EndlessBreath, RunsOut, CircularBreath})
+				{
+					JetExciter jet;
+					ReedExciter reed;
+					LipsExciter lips;
+					const bool isFlute = name[0] == 'f';
+					Exciter &exciter = isFlute ? static_cast<Exciter &>(jet) : name[0] == 'r' ? static_cast<Exciter &>(reed) : lips;
+					const auto [breaths, silence] = silences(exciter, isFlute ? &flutes::SPECS[FluteConcert] : nullptr, habit);
+					std::printf("  %s, %s: ", name, breath::NAMES[habit]);
+					pass &= expect(habit == RunsOut ? breaths >= 2 && breaths <= 12 && silence / breaths > 0.2 && silence / breaths < 1.5 : breaths == 0,
+						"%.0f silences, %.2f s in all", breaths, silence);
+				}
+			return pass;
 		}
 
 		bool coupledCalls(double rate)
@@ -467,7 +526,7 @@ namespace grmtest
 	bool ExciterTest::run()
 	{
 		using namespace instrument;
-		bool ok = lipLoads() && cheekBreath();
+		bool ok = lipLoads() && cheekBreath() && playersBreathe();
 		ok &= didgeridooAir();
 		ok &= evenBlows();
 		for (double rate : {44100.0, 48000.0, 96000.0})

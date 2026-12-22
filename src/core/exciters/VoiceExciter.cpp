@@ -26,7 +26,6 @@ namespace instrument
 			detune[v] = std::pow(2.0, spread * CHOIR_SPREAD_CENTS / CENTS_PER_OCTAVE);
 		}
 		vibratoPhase = 0.0;
-		present &= who == c.singer && sampleRate == c.sampleRate;
 		plan = c.vocal;
 		who = c.singer;
 		sampleRate = c.sampleRate;
@@ -46,12 +45,8 @@ namespace instrument
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
 			pitch[v].start(v, frequency, vibrato, sampleRate);
-			if (present)
-				singers[v].begin();
-			else
-				singers[v].arrive(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
+			singers[v].take(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
 		}
-		present = true;
 	}
 
 	void VoiceExciter::update(const ExcitationContext &c)
@@ -72,10 +67,7 @@ namespace instrument
 			return;
 		}
 		if (changed)
-		{
-			present = false;
 			gather();
-		}
 		flowScale = plan.weight * (drivenByFlow ? c.modalMass * vocal::FLOW_COUPLING * vocal::LIP_COUPLING * vocal::PRESSURE_LEVEL : drive * sampleRate / (vocal::TYPICAL_FLOW * frequency));
 		const bool growl = plan.throat == vocal::Kargyraa;
 		const double soft = growl ? vocal::GROWL_BREATH_SOFT : vocal::BREATH_SOFT, loud = growl ? vocal::GROWL_BREATH_LOUD : vocal::BREATH_LOUD;
@@ -86,7 +78,7 @@ namespace instrument
 		for (int v = 0; v < section(); ++v)
 		{
 			pitch[v].aim(frequency);
-			singers[v].breathe(c.breathing);
+			singers[v].breathe(c.breathing == EndlessBreath ? EndlessBreath : RunsOut); // nobody sings with their cheeks
 			singers[v].shape(c.mouth);
 			singers[v].sing(frequency, effort, gap, plan.leak);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);

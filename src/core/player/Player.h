@@ -12,23 +12,27 @@ namespace instrument
 	{
 	public:
 		explicit Player(unsigned seed) : larynx(seed) {}
-		// Someone takes their place, `air` in the lungs (share of the vital capacity).
-		void arrive(int person, double air, double sampleRate);
+		// A note begins. The same person goes on with the air they have; someone else arrives with `air` in the lungs (share
+		// of the vital capacity).
+		void take(int person, double air, double sampleRate);
+		void leave() { here = false; }
 		void breathe(Breathing habit) { lungs.setHabit(habit); }
-		// The note begins: the throat starts afresh, the lungs keep what they have.
-		void begin();
 		// The mouth as it now stands.
 		void shape(const AirwayModes &tract) { larynx.shape(tract); }
 		// See Larynx. `breath` is counted against the least that makes a voice.
 		void sing(double hz, double breath, double gap, double leak);
 		void constrict(double rate, double apart) { larynx.constrict(rate, apart); }
 		double sung(double bend, double support); // the flow into the mouth, m^3/s
-		void rest() { lungs.rest(); }
+		// Blows into an instrument: `flow` (m^3/s) at `pressure` (Pa), what the note asks for.
+		void blow(double pressure, double flow);
+		double blown(); // the share of that pressure there is over this sample, none while breathing in
+		void rest() { lungs.rest(); } // one sample between two notes
 		const Lungs &chest() const { return lungs; }
 
 	private:
 		int who = 0;
-		double rate = 48000.0;
+		bool here = false;
+		double rate = 48000.0, wantedPressure = 1.0, wantedFlow = 0.0;
 		Lungs lungs;
 		Larynx larynx;
 	};

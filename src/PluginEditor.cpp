@@ -19,6 +19,7 @@
 #include "widgets/ShakeDialog.hpp"
 #include "widgets/SitarEditor.h"
 #include "widgets/VoiceDialog.hpp"
+#include "core/player/BreathConstants.hpp"
 #include "widgets/PluckDialog.hpp"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
@@ -316,6 +317,10 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				if (!lips && (geom == instrument::GEOM_OPEN_TUBE || geom == instrument::GEOM_CLOSED_TUBE))
 					shown->addControl(std::make_unique<FluteMenu>(state, ms.prefix));
 				shown->addParameterMenu(state, ms.prefix + "voicing");
+				const int exciter = juce::roundToInt(state.getRawParameterValue(ms.prefix + "exciter")->load());
+				if (exciter == instrument::ExciterLips || exciter == instrument::ExciterReed || exciter == instrument::ExciterBlow)
+					shown->addParameterMenu(state, ms.prefix + instrument::breath::PARAMETER)
+						.setTooltip("Whether the player's lungs empty while a note lasts. Circular: the cheeks blow while they breathe in through the nose. An organ pipe has bellows.");
 				shown->addControl(std::make_unique<KeyboardOptions>(state, ms.prefix));
 				shown->addControl(std::make_unique<KeyTimingControl>(state, ms.prefix));
 				shown->addButton("Done");
