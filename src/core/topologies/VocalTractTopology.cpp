@@ -6,7 +6,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/VocalConstants.hpp"
 #include "core/topologies/AirColumn.h"
-#include "core/voice/SingerAirways.h"
+#include "core/player/SingerAirways.h"
 
 namespace instrument
 {

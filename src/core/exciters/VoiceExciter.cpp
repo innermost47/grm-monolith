@@ -3,12 +3,14 @@
 #include "core/exciters/VoiceExciter.h"
 #include <algorithm>
 #include <cmath>
-#include "core/voice/SingerAirways.h"
+#include "core/player/BreathConstants.hpp"
+#include "core/player/Physiques.hpp"
+#include "core/player/SingerAirways.h"
 
 namespace instrument
 {
 	VoiceExciter::VoiceExciter()
-		: singers{Larynx(EXCITER_NOISE_SEED), Larynx(EXCITER_NOISE_SEED + 2), Larynx(EXCITER_NOISE_SEED + 3)}, rng(EXCITER_NOISE_SEED + 1)
+		: singers{Player(EXCITER_NOISE_SEED), Player(EXCITER_NOISE_SEED + 2), Player(EXCITER_NOISE_SEED + 3)}, rng(EXCITER_NOISE_SEED + 1)
 	{
 		static_assert(CHOIR_VOICES == 3);
 		SingerAirways::get(); // solved here, never on the audio thread
@@ -24,6 +26,7 @@ namespace instrument
 			detune[v] = std::pow(2.0, spread * CHOIR_SPREAD_CENTS / CENTS_PER_OCTAVE);
 		}
 		vibratoPhase = 0.0;
+		present &= who == c.singer && sampleRate == c.sampleRate;
 		plan = c.vocal;
 		who = c.singer;
 		sampleRate = c.sampleRate;
@@ -33,7 +36,7 @@ namespace instrument
 		envelope.start(VOICE_ATTACK_SECONDS, VOICE_RELEASE_SECONDS, c.sampleRate);
 	}
 
-	// The singers breathe in and take their places.
+	// The singers take their places, or begin another note.
 	void VoiceExciter::gather()
 	{
 		previousFlow = 0.0;
@@ -43,8 +46,12 @@ namespace instrument
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
 			pitch[v].start(v, frequency, vibrato, sampleRate);
-			singers[v].start(who, sampleRate);
+			if (present)
+				singers[v].begin();
+			else
+				singers[v].arrive(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
 		}
+		present = true;
 	}
 
 	void VoiceExciter::update(const ExcitationContext &c)
@@ -65,19 +72,23 @@ namespace instrument
 			return;
 		}
 		if (changed)
+		{
+			present = false;
 			gather();
+		}
 		flowScale = plan.weight * (drivenByFlow ? c.modalMass * vocal::FLOW_COUPLING * vocal::LIP_COUPLING * vocal::PRESSURE_LEVEL : drive * sampleRate / (vocal::TYPICAL_FLOW * frequency));
 		const bool growl = plan.throat == vocal::Kargyraa;
 		const double soft = growl ? vocal::GROWL_BREATH_SOFT : vocal::BREATH_SOFT, loud = growl ? vocal::GROWL_BREATH_LOUD : vocal::BREATH_LOUD;
-		const double breath = (soft + (loud - soft) * c.effort()) * (plan.style == vocal::Overtone && !growl ? vocal::OVERTONE_BREATH : 1.0);
-		const double smaller = anatomy::FOLDS[who].length / anatomy::FOLDS[SingerMan].length;
+		const double effort = (soft + (loud - soft) * c.effort()) * (plan.style == vocal::Overtone && !growl ? vocal::OVERTONE_BREATH : 1.0);
+		const double smaller = physique::smaller(who);
 		const double gap = smaller * vocal::GAP_BREATHY * std::pow(vocal::GAP_PRESSED / vocal::GAP_BREATHY, hardness);
 		const auto &squeeze = vocal::SQUEEZES[plan.throat];
 		for (int v = 0; v < section(); ++v)
 		{
 			pitch[v].aim(frequency);
+			singers[v].breathe(c.breathing);
 			singers[v].shape(c.mouth);
-			singers[v].sing(frequency, breath, gap, plan.leak * smaller * smaller);
+			singers[v].sing(frequency, effort, gap, plan.leak);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
 		}
 	}
@@ -96,7 +107,11 @@ namespace instrument
 	{
 		const double gain = envelope.next();
 		if (gain <= 0.0)
+		{
+			for (auto &singer : singers)
+				singer.rest();
 			return 0.0;
+		}
 		if (plan.style != vocal::Legacy)
 			return sing(gain);
 		vibratoPhase += VIBRATO_RATE_HZ / sampleRate;
@@ -110,7 +125,7 @@ namespace instrument
 		const bool choir = plan.style == vocal::Choir;
 		double flow = 0.0;
 		for (int v = 0; v < section(); ++v)
-			flow += singers[v].next(pitch[v].next() / frequency * (choir ? detune[v] : 1.0), support);
+			flow += singers[v].sung(pitch[v].next() / frequency * (choir ? detune[v] : 1.0), support);
 		if (drivenByFlow)
 			return flowScale * flow;
 		const double change = flow - previousFlow;

@@ -5,7 +5,7 @@
 #include <cmath>
 #include <complex>
 #include "core/topologies/VocalTractTopology.h"
-#include "core/voice/SingerAirways.h"
+#include "core/player/SingerAirways.h"
 #include "core/exciters/ContactModel.h"
 #include "core/exciters/LipsExciter.h"
 #include "core/exciters/StrikePulse.h"

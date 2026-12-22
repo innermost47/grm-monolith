@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "core/voice/VocalAnatomy.hpp"
+#include "core/player/VocalAnatomy.hpp"
 #include "models/AirwayModes.hpp"
 #include "models/BodyModuleParams.hpp"
+#include "models/Singer.hpp"
 
 namespace instrument
 {

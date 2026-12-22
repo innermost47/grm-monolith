@@ -21,6 +21,7 @@
 #include "core/TarabTuning.h"
 #include "core/SitarKeys.hpp"
 #include "core/VocalConstants.hpp"
+#include "core/player/BreathConstants.hpp"
 #include <cmath>
 #include <string>
 #include <utility>
@@ -406,6 +407,8 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + vocal::THROAT_ID, "Throat", {std::begin(vocal::THROATS), std::end(vocal::THROATS)}));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Bool(modulePrefix(i) + power::ID, "Module On", true));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + breath::PARAMETER, "Breathing", {std::begin(breath::NAMES), std::end(breath::NAMES)}));
 			return p;
 		}();
 

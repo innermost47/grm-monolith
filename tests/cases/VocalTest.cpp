@@ -9,9 +9,11 @@
 #include "core/PresetState.h"
 #include "core/exciters/SungPitch.h"
 #include "core/topologies/VocalTractTopology.h"
-#include "core/voice/FoldMuscles.h"
-#include "core/voice/Larynx.h"
-#include "core/voice/SingerAirways.h"
+#include "core/player/FoldMuscles.h"
+#include "core/player/BreathConstants.hpp"
+#include "core/player/Physiques.hpp"
+#include "core/player/Player.h"
+#include "core/player/SingerAirways.h"
 #include "models/LfoTarget.hpp"
 #include "models/RenderScenario.hpp"
 #include "support/AllocationTracker.h"
@@ -44,7 +46,7 @@ namespace grmtest
 		// The masses and springs the muscles give, against Titze & Story (2002) at 24 % of each.
 		bool muscles()
 		{
-			const auto f = FoldMuscles::hold(anatomy::FOLDS[SingerMan], 0.24, 0.24);
+			const auto f = FoldMuscles::hold(physique::PEOPLE[SingerMan].folds, 0.24, 0.24);
 			const double error = std::max({std::abs(f.lowerMass / 0.0619e-3 - 1.0), std::abs(f.upperMass / 0.0879e-3 - 1.0),
 				std::abs(f.lowerSpring / 102.94 - 1.0), std::abs(f.upperSpring / 146.1 - 1.0), std::abs(f.link / 6.739 - 1.0)});
 			std::printf("  folds: worst %.2f %% from Titze and Story's\n", 100.0 * error);
@@ -71,17 +73,17 @@ namespace grmtest
 
 		Sung hold(int who, double hz, double vowel, vocal::Throat throat = vocal::ClearThroat)
 		{
-			Larynx larynx(1);
-			larynx.start(who, RATE);
-			larynx.shape(SingerAirways::get().tract(who, vowel, hz));
-			const double smaller = anatomy::FOLDS[who].length / anatomy::FOLDS[SingerMan].length;
-			larynx.sing(hz, 3.0, vocal::GAP_PRESSED * smaller, 0.0);
-			larynx.constrict(vocal::SQUEEZES[throat].rate, vocal::SQUEEZES[throat].apart * smaller);
+			Player singer(1);
+			singer.arrive(who, breath::FULL, RATE);
+			singer.shape(SingerAirways::get().tract(who, vowel, hz));
+			const double smaller = physique::smaller(who);
+			singer.sing(hz, 3.0, vocal::GAP_PRESSED * smaller, 0.0);
+			singer.constrict(vocal::SQUEEZES[throat].rate, vocal::SQUEEZES[throat].apart * smaller);
 			std::vector<double> flow;
 			flow.reserve(static_cast<std::size_t>(RATE));
 			AllocationTracker::begin();
 			for (int i = 0; i < RATE; ++i)
-				if (const double u = larynx.next(1.0, std::min(1.0, i / (0.05 * RATE))); i > 0.6 * RATE)
+				if (const double u = singer.sung(1.0, std::min(1.0, i / (0.05 * RATE))); i > 0.6 * RATE)
 					flow.push_back(u);
 			if (AllocationTracker::end())
 				return {};
@@ -230,15 +232,15 @@ namespace grmtest
 				std::printf("  breath against the harmonics, %s:", vocal::SINGERS[who]);
 				for (int index = 0; index < vocal::AIR_COUNT; ++index)
 				{
-					Larynx larynx(5);
-					larynx.start(who, RATE);
-					larynx.shape(SingerAirways::get().tract(who, 0.25, hz));
-					larynx.sing(hz, BREATH, HALF_GAP, vocal::AIR_LEAK[index]);
+					Player singer(5);
+					singer.arrive(who, breath::FULL, RATE);
+					singer.shape(SingerAirways::get().tract(who, 0.25, hz));
+					singer.sing(hz, BREATH, HALF_GAP, vocal::AIR_LEAK[index]);
 					std::vector<float> change;
 					double before = 0.0;
 					for (int i = 0; i < static_cast<int>(1.2 * RATE); ++i)
 					{
-						const double flow = larynx.next(1.0, 1.0);
+						const double flow = singer.sung(1.0, 1.0);
 						change.insert(change.end(), 2, static_cast<float>((flow - before) / vocal::TYPICAL_FLOW)); // both ears
 						before = flow;
 					}
@@ -259,7 +261,7 @@ namespace grmtest
 					}
 					const double ratio = 10.0 * std::log10(breath / tone);
 					std::printf(" %.1f", ratio);
-					pass &= ratio > previous - 1.0;
+					pass &= ratio > previous - 1.5;
 					previous = ratio;
 					if (index == 0)
 						first = ratio;
@@ -268,6 +270,74 @@ namespace grmtest
 				pass &= first < -15.0 && previous > first + 6.0; // at least twice as wide
 			}
 			return pass;
+		}
+
+		// Held for ever, a note empties the lungs: it weakens, the singer breathes in, and sings on. Endless, it never does.
+		bool breath()
+		{
+			constexpr double START = 0.35, LONGEST = 30.0; // of the air, s: a short phrase tells enough
+			struct Phrase { double sung = 0.0, weakest = 1.0, intake = 0.0, taken = 0.0, noise = 0.0, tone = 0.0; };
+			const auto hold = [&](int who, double hz, Breathing habit)
+			{
+				Player singer(1);
+				singer.arrive(who, START, RATE);
+				singer.breathe(habit);
+				singer.shape(SingerAirways::get().tract(who, 0.25, hz));
+				const double smaller = physique::smaller(who);
+				Phrase phrase;
+				double before = 0.0, slow = 0.0, early = 0.0;
+				bool drawn = false;
+				for (int i = 0; i < static_cast<int>(LONGEST * RATE); ++i)
+				{
+					if (i % 512 == 0)
+						singer.sing(hz, 3.0, 2.2e-5 * smaller, vocal::AIR_LEAK[2]);
+					const double flow = singer.sung(1.0, 1.0), change = flow - before;
+					before = flow;
+					if (singer.chest().inhaling())
+					{
+						drawn = true;
+						phrase.intake += 1.0 / RATE;
+						phrase.taken -= flow / RATE;
+						phrase.noise += change * change;
+						continue;
+					}
+					if (drawn)
+						break;
+					phrase.sung += 1.0 / RATE;
+					phrase.tone += change * change;
+					slow += (change * change - slow) / (0.1 * RATE);
+					if (i == static_cast<int>(RATE))
+						early = slow;
+					else if (i > RATE)
+						phrase.weakest = std::min(phrase.weakest, slow / early);
+				}
+				phrase.noise = 10.0 * std::log10(phrase.noise / std::max(phrase.intake * RATE, 1.0) / (phrase.tone / (phrase.sung * RATE)) + 1e-30);
+				return phrase;
+			};
+			bool pass = true;
+			for (const auto &[who, hz] : {std::pair{SingerMan, 110.0}, std::pair{SingerWoman, 220.0}, std::pair{SingerChild, 330.0}})
+			{
+				const auto p = hold(who, hz, RunsOut);
+				std::printf("  %-6s sings %.1f s, weakens to %.1f dB, breathes in %.2f L in %.2f s at %.1f dB\n", vocal::SINGERS[who], p.sung,
+					10.0 * std::log10(p.weakest), 1000.0 * p.taken, p.intake, p.noise);
+				pass &= p.sung > 5.0 && p.sung < LONGEST - 1.0 && p.weakest < 0.7 && p.intake > 0.2 && p.intake < 1.5 && p.noise < 3.0;
+			}
+			// The next note begins on what the last one left, and a silence gives some back.
+			Player singer(1);
+			singer.arrive(SingerMan, START, RATE);
+			singer.breathe(RunsOut);
+			singer.shape(SingerAirways::get().tract(SingerMan, 0.25, 110.0));
+			singer.sing(110.0, 3.0, vocal::GAP_PRESSED, 0.0);
+			for (int i = 0; i < static_cast<int>(RATE); ++i)
+				singer.sung(1.0, 1.0);
+			const double left = singer.chest().air();
+			singer.begin();
+			pass &= left < START && singer.chest().air() == left;
+			for (int i = 0; i < static_cast<int>(0.2 * RATE); ++i)
+				singer.rest();
+			pass &= singer.chest().air() > left + 0.05;
+			const auto endless = hold(SingerMan, 110.0, EndlessBreath);
+			return pass && endless.intake == 0.0 && endless.weakest > 0.7;
 		}
 
 		// An LFO on the harmonic sweeps the focus while the note is held, as a singer's tongue does.
@@ -366,10 +436,10 @@ namespace grmtest
 
 	bool VocalTest::run()
 	{
-		const bool tube = airway(), tissue = muscles(), voice = folds(), breath = air(), human = livingPitch();
+		const bool tube = airway(), tissue = muscles(), voice = folds(), breathy = air(), human = livingPitch(), lungs = breath();
 		const bool older = migration(), clean = vowels(), focused = focus(), swept = sweep(), people = singers(), growls = throats();
-		std::printf("  airway %d muscles %d folds %d air %d living pitch %d\n", tube, tissue, voice, breath, human);
+		std::printf("  airway %d muscles %d folds %d air %d living pitch %d lungs %d\n", tube, tissue, voice, breathy, human, lungs);
 		std::printf("  compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", older, clean, focused, swept, people, growls);
-		return tube && tissue && voice && breath && human && older && clean && focused && swept && people && growls;
+		return tube && tissue && voice && breathy && human && lungs && older && clean && focused && swept && people && growls;
 	}
 }

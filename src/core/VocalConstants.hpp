@@ -43,6 +43,7 @@ namespace instrument::vocal
 	// How a singer holds the glottis, estimates. The breath, against the least that makes a voice, over the player's effort:
 	// slack ventricular folds only follow a light one. Half the gap behind a man's folds, breathy to pressed.
 	constexpr double BREATH_SOFT = 1.7, BREATH_LOUD = 4.5, GROWL_BREATH_SOFT = 2.6, GROWL_BREATH_LOUD = 3.5;
+	constexpr double CHOIR_BREATH_STAGGER = 0.2; // each singer of a section starts with that much less air than the one before
 	constexpr double OVERTONE_BREATH = 1.6; // times a plain voice's: throat singers push
 	constexpr double GAP_BREATHY = 1e-4, GAP_PRESSED = 1e-5; // m
 	// From the airway's units to the engine's: what the strongest resonances take from a flow and give the lips, so that
@@ -50,8 +51,9 @@ namespace instrument::vocal
 	constexpr double FLOW_COUPLING = 1e5, LIP_COUPLING = 200.0, PRESSURE_LEVEL = 120.0;
 	constexpr double TYPICAL_FLOW = 2e-4; // m^3/s, a sung puff, for a body that is not a mouth
 
-	// What leaks between the arytenoids: the air of the voice. Estimates; the first closes them.
-	constexpr double AIR_LEAK[] = {0.0, 2e-7, 5e-7, 1e-6, 1.8e-6, 3e-6}; // m^2, for a man
+	// What leaks between the arytenoids: the air of the voice. Estimates; the first closes them. A woman's leak is no
+	// smaller than a man's, though her folds are.
+	constexpr double AIR_LEAK[] = {0.0, 2e-7, 5e-7, 1e-6, 1.8e-6, 3e-6}; // m^2
 	constexpr const char *AIRS[] = {"Clean", "Hint of air", "Light air", "Airy", "Breathy", "Whispery"};
 	constexpr int AIR_COUNT = sizeof(AIR_LEAK) / sizeof(*AIR_LEAK);
 	// Continuous: between two integers the tongue sits between two partials, as when a singer glides.

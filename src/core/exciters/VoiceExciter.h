@@ -6,11 +6,11 @@
 #include "core/exciters/Exciter.h"
 #include "core/exciters/SungPitch.h"
 #include "core/exciters/SustainEnvelope.h"
-#include "core/voice/Larynx.h"
+#include "core/player/Player.h"
 
 namespace instrument
 {
-	// One singer or a section, each with their own lungs, folds and mouth. They give a vocal tract the flow of their
+	// One singer or a section, each a Player of their own. They give a vocal tract the flow of their
 	// glottis, and any other body the pressure it would make. Hardness goes from a breathy to a pressed voice.
 	// The Legacy style keeps the drawn pulses of 0.6.0.
 	class VoiceExciter final : public Exciter
@@ -22,7 +22,11 @@ namespace instrument
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		bool isActive() const override { return envelope.isActive(); }
-		void stop() override { envelope.stop(); }
+		void stop() override
+		{
+			envelope.stop();
+			present = false;
+		}
 
 		static double glottalFlow(double phase, double closing);
 
@@ -34,7 +38,8 @@ namespace instrument
 		SustainEnvelope envelope;
 		VocalPlan plan;
 		SungPitch pitch[CHOIR_VOICES];
-		Larynx singers[CHOIR_VOICES];
+		Player singers[CHOIR_VOICES];
+		bool present = false; // the singers have come, and keep their breath from one note to the next
 		int who = 0;
 		bool drivenByFlow = false;
 		double flowScale = 0.0;

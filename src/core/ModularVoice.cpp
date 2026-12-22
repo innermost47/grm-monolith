@@ -22,7 +22,7 @@
 #include "core/MeendConstants.hpp"
 #include "core/StringSetSolver.h"
 #include "core/topologies/VocalTractTopology.h"
-#include "core/voice/SingerAirways.h"
+#include "core/player/SingerAirways.h"
 #include "core/StringSetConstants.hpp"
 #include "core/NoteScaling.h"
 #include "models/LfoTarget.hpp"
@@ -116,6 +116,7 @@ namespace instrument
 			: moduleF0[i] * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
+		c.breathing = p.breathing;
 		c.drivenByFlow = VocalTractTopology::sung(p);
 		if (p.exciter == ExciterVoice && p.vocal.style != vocal::Legacy)
 		{

@@ -2,10 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/AirwayShape.hpp"
-#include "models/FoldAnatomy.hpp"
-#include "models/Singer.hpp"
 
-// The organ of a singer, measured on people. Where no figure was found, the comment says "estimate".
+// The airways of a singer, measured on people (their build is in Physiques.hpp). Where no figure was found, the comment says "estimate".
 namespace instrument::anatomy
 {
 	// Air at body temperature, saturated.
@@ -59,15 +57,5 @@ namespace instrument::anatomy
 	constexpr Bronchi AIRWAYS[] = {{0.12, 2.54}, {0.0476, 2.33}, {0.019, 2.13}, {0.0076, 2.0}, {0.0127, 2.48}, {0.0107, 3.11}, {0.009, 3.96},
 		{0.0076, 5.1}, {0.0064, 6.95}, {0.0054, 9.56}, {0.0046, 13.4}, {0.0039, 19.6}, {0.0033, 28.8}};
 	constexpr int LUNG_MODES = 6;
-	constexpr double LUNG_SCALE[SINGER_COUNT] = {1.0, 1.0 / 1.15, 1.0 / 1.45}; // of the lengths, estimates
 	constexpr double LUNG_RESISTANCE = 1.5e5; // Pa.s/m^3, the airways' resistance to a breath out
-
-	// The folds at rest: Titze & Story, "Rules for controlling low-dimensional vocal fold models with muscle activation",
-	// JASA 112, 2002. The child's are an estimate between the woman's and a newborn's.
-	constexpr FoldAnatomy FOLDS[SINGER_COUNT] = {
-		{0.016, 0.003, 0.002, 0.002, 0.004}, {0.010, 0.002, 0.0015, 0.0015, 0.003}, {0.008, 0.0018, 0.0013, 0.0013, 0.0026}};
-	// The ventricular folds, 5 mm above: length and height after Bailly, Henrich Bernardoni, Muller, Rohlfs & Hess,
-	// "Ventricular-fold dynamics in human phonation", JSLHR 57, 2014; the depth that moves is an estimate.
-	constexpr FoldAnatomy VENTRICULAR[SINGER_COUNT] = {{0.016, 0.005, 0.003, 0.0015, 0.003}, {0.011, 0.0035, 0.0022, 0.0012, 0.0022}, {0.009, 0.003, 0.0018, 0.001, 0.0018}};
-	constexpr double SPEECH_HZ[SINGER_COUNT] = {120.0, 190.0, 280.0}; // where the voice asks for the least pressure
 }

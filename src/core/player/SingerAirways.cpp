@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/voice/SingerAirways.h"
+#include "core/player/SingerAirways.h"
 #include <algorithm>
 #include <cmath>
 #include "core/VocalConstants.hpp"
-#include "core/voice/AirwayAcoustics.h"
+#include "core/player/AirwayAcoustics.h"
+#include "core/player/Physiques.hpp"
 #include "models/ModuleGeom.hpp"
 
 namespace instrument
@@ -109,7 +110,7 @@ namespace instrument
 					above[who][mouth][i] = AirwayAcoustics::solve(shape(who, static_cast<double>(i) / (SHAPES - 1), static_cast<double>(mouth) / (MOUTHS - 1)));
 			for (int i = 0; i < TONGUES; ++i)
 				tongue[who][i] = AirwayAcoustics::solve(ofSinger(who, morph(MAN[VowelI], MAN[VowelU], static_cast<double>(i) / (TONGUES - 1))));
-			below[who] = AirwayAcoustics::solve(bronchi(LUNG_SCALE[who]), LUNG_MODES);
+			below[who] = AirwayAcoustics::solve(bronchi(physique::PEOPLE[who].windpipe), LUNG_MODES);
 		}
 	}
 

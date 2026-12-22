@@ -13,6 +13,7 @@ from preset_file import HALL, ROOT, write
 VOCAL_TRACT, VOICE, LEGATO = 9, 5, 2
 CHOIR, SOLO, OVERTONE = 0, 1, 2
 SQUEEZED, KARGYRAA = 1, 2
+RUNS_OUT = 1  # Breathing
 HARMONIC = 19  # LfoTarget
 VOWELS = {"a": 0.0, "eh": 0.25, "i": 0.5, "o": 0.75, "u": 1.0}
 SINGERS = ["Man", "Woman", "Child"]
@@ -24,7 +25,7 @@ with open(os.path.join(ROOT, "src", "core", "VocalConstants.hpp"), encoding="utf
 def singer(who, vowel, style, **changes):
     index = SINGERS.index(who)
     return {"geom": VOCAL_TRACT, "exciter": VOICE, "voice_singer": index, "size": LENGTHS[index], "shape": VOWELS[vowel],
-            "voice_style": style, "voice_air": 2, "hardness": 0.65, "force": 6.0, "distance": 1.5, "out_mix": 1.0, **changes}
+            "voice_style": style, "voice_air": 2, "hardness": 0.65, "force": 6.0, "distance": 1.5, "breathing": RUNS_OUT, "out_mix": 1.0, **changes}
 
 
 ROOM = {**HALL, "coup_level": 12.0}

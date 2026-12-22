@@ -61,6 +61,10 @@ int main(int argc, char **argv)
 	trace("focus");
 	ok &= air->isEnabled() && harmonic->isEnabled() && air->getBottom() < done->getY();
 	ok &= state.getRawParameterValue("m2_voice_style")->load() == vocal::Choir;
+	// A voice can run out of breath; nobody sings while breathing in through the nose.
+	auto *breathing = named<juce::ComboBox>(editor, "Breathing");
+	ok &= breathing != nullptr && breathing->getSelectedId() == 1 + EndlessBreath && breathing->isItemEnabled(1 + RunsOut)
+		&& !breathing->isItemEnabled(1 + CircularBreath) && breathing->getBottom() < done->getY();
 	auto *singer = named<juce::ComboBox>(editor, "Singer");
 	ok &= singer != nullptr && singer->getBottom() < done->getY();
 	const auto length = [&state] { return state.getRawParameterValue("m1_size")->load(); };

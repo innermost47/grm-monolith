@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <random>
-#include "core/voice/AirwayLoad.h"
-#include "core/voice/VocalFolds.h"
+#include "core/player/AirwayLoad.h"
+#include "core/player/VocalFolds.h"
 #include "models/Singer.hpp"
 
 namespace instrument
 {
-	// One singer from the lungs to the back of the mouth: the breath pushes the folds apart, their own tension and the
+	// One singer's throat, between the lungs and the back of the mouth: the breath pushes the folds apart, their own tension and the
 	// air's draught bring them back. Nothing plays a pulse: the pitch, the opening and the closing come from that
 	// struggle, and the tract leans on it. The singer hears the pitch and adjusts the tension.
 	class Larynx
@@ -18,23 +18,27 @@ namespace instrument
 		void start(int singer, double sampleRate);
 		// The mouth as it now stands.
 		void shape(const AirwayModes &tract);
-		// How the note is sung: the pitch aimed at (Hz), the breath against the least that makes a voice, half the gap
-		// left behind the folds (m) and the leak between the arytenoids (m^2).
-		void sing(double hz, double breath, double gap, double leak);
+		// How the note is sung: the pitch aimed at (Hz), half the gap left behind the folds (m) and the leak between the
+		// arytenoids (m^2).
+		void sing(double hz, double gap, double leak);
+		double threshold() const; // Pa, the least that makes a voice on that note
 		// The ventricular folds, above the vocal ones, brought near the airway: `rate` is their own frequency against the
 		// note's (0: they stay apart), `apart` half the distance left between them (m).
 		void constrict(double rate, double apart);
-		// `bend` around the note (vibrato), `support` the breath's own envelope 0..1. The flow into the tract, m^3/s.
-		double next(double bend, double support);
+		// `bend` around the note (vibrato), `push` from the lungs (Pa). The folds move aside while the singer is
+		// `inhaling`. The flow into the tract, m^3/s.
+		double next(double bend, double push, bool inhaling);
+
+		bool closed() const; // the folds are back in the airway, ready for the breath
 
 	private:
 		void listen(double wanted);
 		int who = SingerMan;
 		double dt = 1.0 / 48000.0;
-		AirwayLoad mouth, lungs;
+		AirwayLoad mouth, windpipe;
 		VocalFolds folds, ventricular;
 		bool constricted = false;
-		double note = 0.0, lungPressure = 0.0, targetPressure = 0.0, opening = 0.0;
+		double note = 0.0, behind = 0.0, squeeze = 0.0, opening = 0.0, aside = 0.0;
 		double tension = 1.0; // of the folds' own frequency, to reach the note
 		double flow = 0.0, turbulence = 0.0;
 		double middle = 0.0, last = 0.0, clock = 0.0, crossed[3] = {};

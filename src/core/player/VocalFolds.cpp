@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/voice/VocalFolds.h"
+#include "core/player/VocalFolds.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>

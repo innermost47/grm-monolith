@@ -34,6 +34,7 @@
 #include "core/StringSetConstants.hpp"
 #include "core/ChikariSolver.h"
 #include "core/VocalSolver.h"
+#include "core/player/BreathConstants.hpp"
 #include "core/PluckSolver.h"
 #include "core/PluckConstants.hpp"
 #include "core/MeendSolver.h"
@@ -100,6 +101,7 @@ namespace instrument
 				? VocalSolver::solve(readChoice(s, p + vocal::STYLE_ID), readChoice(s, p + vocal::AIR_ID), static_cast<int>(s.get(p + vocal::THROAT_ID, 0.0f))) : VocalPlan{};
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
+			m.breathing = static_cast<Breathing>(std::clamp(static_cast<int>(s.get(p + breath::PARAMETER, 0.0f)), 0, BREATHING_COUNT - 1));
 			m.keytrack = s[p + "keytrack"] >= 0.5f;
 			m.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
 			std::tie(m.lowKey, m.highKey) = std::minmax(readChoice(s, p + keyrange::LOW_ID), readChoice(s, p + keyrange::HIGH_ID));

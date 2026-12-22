@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/voice/FoldMuscles.h"
+#include "core/player/FoldMuscles.h"
 #include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"

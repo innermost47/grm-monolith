@@ -4,6 +4,8 @@
 #include "Modal.h"
 #include "SingerMenu.h"
 #include "core/VocalConstants.hpp"
+#include "core/player/BreathConstants.hpp"
+#include "models/Breathing.hpp"
 #include "models/ModuleGeom.hpp"
 
 // The source of the Voice exciter. The harmonic it focuses on the vocal
@@ -15,6 +17,7 @@ public:
 		: Modal(module + " / Voice"), style(addParameterMenu(state, prefix + instrument::vocal::STYLE_ID)),
 		  air(addParameterMenu(state, prefix + instrument::vocal::AIR_ID)),
 		  throat(addParameterMenu(state, prefix + instrument::vocal::THROAT_ID)),
+		  breathing(addParameterMenu(state, prefix + instrument::breath::PARAMETER)),
 		  styleBinding(*state.getParameter(prefix + instrument::vocal::STYLE_ID), [this](float value)
 		  {
 			  mode = juce::roundToInt(value);
@@ -29,6 +32,8 @@ public:
 		style.setTooltip("Choose a choir, a single singer or an overtone drone.");
 		air.setTooltip("How much air leaks behind the closed folds, from a clean voice to a whisper.");
 		throat.setTooltip("The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
+		breathing.setTooltip("Runs out of breath: the lungs empty as the note lasts, the voice weakens, then the singer breathes in.");
+		breathing.setItemEnabled(1 + instrument::CircularBreath, false); // nobody sings through the nose while the cheeks blow
 		addControl(std::make_unique<SingerMenu>(state, prefix));
 		addButton("Done");
 		bodyBinding.sendInitialUpdate();
@@ -42,6 +47,7 @@ private:
 		const bool focused = mode == instrument::vocal::Overtone;
 		air.setEnabled(!classic);
 		throat.setEnabled(!classic);
+		breathing.setEnabled(!classic);
 		if (classic)
 			setMessage("Original 0.6.0 choir with fixed breath noise. Select Choir for a clean pad.");
 		else if (focused && tract)
@@ -52,7 +58,7 @@ private:
 			setMessage("Choir layers three singers. Solo holds one steady voice. For a second pitch, select Overtone with Vocal Tract.");
 	}
 
-	juce::ComboBox &style, &air, &throat;
+	juce::ComboBox &style, &air, &throat, &breathing;
 	int mode = instrument::vocal::Choir;
 	bool tract = false;
 	juce::ParameterAttachment styleBinding, bodyBinding;

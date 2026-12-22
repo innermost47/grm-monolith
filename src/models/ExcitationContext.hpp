@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/AirwayModes.hpp"
+#include "models/Breathing.hpp"
 #include "models/FluteSpec.hpp"
 #include "models/LipGesture.hpp"
 #include "models/ShakeCadence.hpp"
@@ -39,6 +40,7 @@ namespace instrument
 		double lipPull = 1.0;	   // the drone's frequency over that mode's
 		VocalPlan vocal;
 		int singer = 0;
+		Breathing breathing = EndlessBreath;
 		AirwayModes mouth; // of that singer, for a sung voice
 		bool drivenByFlow = false; // the body is that mouth: it takes the flow of the glottis
 		PluckPlan pick;

@@ -19,6 +19,7 @@
 #include "models/StringSet.hpp"
 #include "models/StringBridge.hpp"
 #include "models/Voicing.hpp"
+#include "models/Breathing.hpp"
 
 namespace instrument
 {
@@ -43,6 +44,7 @@ namespace instrument
 		int jingles = JingleNone;
 		int flute = FluteFree;
 		int singer = SingerMan; // whose vocal tract it is
+		Breathing breathing = EndlessBreath;
 		int shakeCadence = 0; // see ShakeConstants
 		DrumStroke stroke; // of the key being played (Drums)
 		bool lidShadow = false, boardSolo = false;

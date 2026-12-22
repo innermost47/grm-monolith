@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/voice/AirwayAcoustics.h"
+#include "core/player/AirwayAcoustics.h"
 #include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
-#include "core/voice/VocalAnatomy.hpp"
+#include "core/player/VocalAnatomy.hpp"
 
 namespace instrument
 {
