@@ -5,6 +5,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/RoomKeyConstants.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
 #include "core/Tuning.h"
@@ -385,6 +386,13 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + touch::TRIGGER_ID, "Key Trigger",
 					{std::begin(touch::TRIGGERS), std::end(touch::TRIGGERS)}));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + roomkeys::CURVE_ID, "Key Distance Curve",
+					{std::begin(roomkeys::CURVES), std::end(roomkeys::CURVES)}));
+				p.push_back(ParamDef::Float(modulePrefix(i) + roomkeys::PHASE_ID, "Key Distance Phase", toFloat(-ROOM_KEY_HALF_TURN),
+										   toFloat(ROOM_KEY_HALF_TURN), 0.0f, "deg"));
+			}
 			return p;
 		}();
 

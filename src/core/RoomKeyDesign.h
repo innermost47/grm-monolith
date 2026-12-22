@@ -9,10 +9,11 @@ namespace instrument
 	class RoomKeyDesign
 	{
 	public:
-		static double proximity(int module, double note, double phaseDegrees = 0.0);
-		static double position(int module, double note, double depth, double phaseDegrees)
+		// 1 where the module is nearest, 0 where it is farthest.
+		static double proximity(int module, double note, double phaseDegrees = 0.0, int curve = RoomKeyZone);
+		static double position(int module, double note, double depth, const RoomKeyShape &shape)
 		{
-			return depth * (1.0 - proximity(module, note, phaseDegrees));
+			return depth * (1.0 - proximity(module, note, shape.phaseDegrees, shape.curve));
 		}
 		static void design(const RoomGeometry &geometry, const double (&pans)[NUM_MODULES], double sampleRate, RoomKeyMap &map);
 		static void interpolate(const RoomKeyMap &map, int module, double position, RoomKeyPath &out);

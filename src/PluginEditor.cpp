@@ -12,6 +12,7 @@
 #include "widgets/KeyboardOptions.h"
 #include "widgets/JingleMenu.h"
 #include "widgets/MeendControl.h"
+#include "widgets/RoomKeyRow.h"
 #include "widgets/ShakeDialog.hpp"
 #include "widgets/SitarEditor.h"
 #include "widgets/VoiceDialog.hpp"
@@ -361,6 +362,16 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		colRight->panels.push_back(std::make_unique<ParamPanel>(
 			apvts, "coup_", "ROOM ACOUSTICS", juce::Colour(palette.gold),
 			ParamPanel::roomSections(), rightClickCb));
+		colRight->panels.back()->setRoomAction([this]
+		{
+			auto shown = std::make_unique<Modal>("Room / Key Distance");
+			shown->setMessage("Each module comes near for its own keys. The phase moves its zone along the keyboard.");
+			for (int i = 0; i < instrument::NUM_MODULES; ++i)
+				shown->addControl(std::make_unique<RoomKeyRow>(processor.getAPVTS(), instrument::ParameterRegistry::modulePrefix(i),
+					instrument::MODULE_NAMES[i], juce::Colour(ui::getColumnKnobColour(static_cast<size_t>(i + 1), palette))));
+			shown->addButton("Done");
+			presentDialog(std::move(shown));
+		});
 		colRight->mixerPanel = std::make_unique<MixerPanel>(apvts, processor);
 		colRight->container.addAndMakeVisible(*colRight->mixerPanel);
 

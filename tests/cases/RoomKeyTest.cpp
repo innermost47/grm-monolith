@@ -7,6 +7,7 @@
 #include "core/Engine.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
+#include "core/RoomKeyConstants.hpp"
 #include "core/RoomKeyDesign.h"
 #include "core/RoomKeyRenderer.h"
 #include "support/DryMixRenderer.h"
@@ -34,6 +35,33 @@ namespace grmtest
 						return false;
 			}
 			return true;
+		}
+
+		bool curves()
+		{
+			using namespace instrument;
+			for (int m = 0; m < NUM_MODULES; ++m)
+				for (int n = MIDI_NOTE_MIN; n <= MIDI_NOTE_MAX; ++n)
+				{
+					const auto near = [&](int curve, double phase = 0.0) { return RoomKeyDesign::proximity(m, n, phase, curve); };
+					const double height = static_cast<double>(n) / MIDI_NOTE_MAX;
+					if (near(RoomKeyNarrow) > near(RoomKeyZone) || near(RoomKeyWide) < near(RoomKeyZone) || near(RoomKeyAlways) != 1.0 ||
+						near(RoomKeyHighNear) != height || std::abs(near(RoomKeyLowNear) + height - 1.0) > 1e-12 ||
+						near(RoomKeyLowNear, 90.0) != near(RoomKeyLowNear))
+						return false;
+				}
+			// Each module reads its own shape, its phase added to the room's; the others keep theirs.
+			auto settings = ParameterRegistry::defaults();
+			settings.values[ROOM_KEY_ID] = 1.0f;
+			settings.values[ROOM_KEY_PHASE_ID] = 30.0f;
+			settings.values["m2_" + std::string(roomkeys::CURVE_ID)] = RoomKeyAlways;
+			settings.values["m3_" + std::string(roomkeys::PHASE_ID)] = -90.0f;
+			auto model = std::make_unique<Model>();
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+				return false;
+			const auto &shapes = model->roomKeys.shapes;
+			return shapes[0].curve == RoomKeyZone && shapes[0].phaseDegrees == 30.0 && shapes[1].curve == RoomKeyAlways &&
+				   shapes[2].curve == RoomKeyZone && shapes[2].phaseDegrees == -60.0;
 		}
 
 		bool phaseRotation()
@@ -131,13 +159,15 @@ namespace grmtest
 			return manual.ok && keyed.ok && !manual.left.empty() && manual.left == keyed.left && manual.right == keyed.right;
 		}
 
-		int onset(int note, float depth, bool enabled, float distance, bool sequencer, float phase = 0.0f)
+		int onset(int note, float depth, bool enabled, float distance, bool sequencer, float phase = 0.0f,
+				  int curve = instrument::RoomKeyZone)
 		{
 			RenderScenario scenario;
 			scenario.durationSeconds = 0.08;
 			scenario.parameterOverrides = {{"m1_geom", 1.0f}, {"m2_geom", 0.0f}, {"m3_geom", 0.0f}, {"m4_geom", 0.0f},
 				{"m1_distance", distance}, {"coup_room", 8.0f}, {instrument::ROOM_KEY_ID, enabled ? 1.0f : 0.0f},
-				{instrument::ROOM_KEY_DEPTH_ID, depth}, {instrument::ROOM_KEY_PHASE_ID, phase}};
+				{instrument::ROOM_KEY_DEPTH_ID, depth}, {instrument::ROOM_KEY_PHASE_ID, phase},
+				{"m1_" + std::string(instrument::roomkeys::CURVE_ID), static_cast<float>(curve)}};
 			scenario.events.push_back(sequencer ? ScenarioEvent::sequencerTrigger(0, 0, note, 1) : ScenarioEvent::noteOn(0, note, 1));
 			const auto audio = OfflineRenderer().render(scenario);
 			for (size_t i = 0; i < audio.size(); ++i)
@@ -149,7 +179,7 @@ namespace grmtest
 
 	bool RoomKeyTest::run()
 	{
-		bool ok = zones() && phaseRotation() && arrivals() && unchangedStems() && noteMarkers();
+		bool ok = zones() && curves() && phaseRotation() && arrivals() && unchangedStems() && noteMarkers();
 		for (bool seq : {false, true})
 		{
 			const int centre = onset(16, 1, true, 3, seq), farTime = onset(70, 1, true, 3, seq);
@@ -160,6 +190,8 @@ namespace grmtest
 				  onset(70, 0, false, 3, seq, 90) == manual;
 			std::printf("RoomKey %s centre %d, depth 0/50/100 %d/%d/%d, manual %d samples\n",
 						seq ? "sequencer" : "keyboard", centre, flat, middle, farTime, manual);
+			ok &= onset(70, 1, true, 3, seq, 0, instrument::RoomKeyAlways) == centre &&
+				  onset(100, 1, true, 3, seq, 0, instrument::RoomKeyHighNear) < onset(30, 1, true, 3, seq, 0, instrument::RoomKeyHighNear);
 			ok &= centre > 0 && centre < middle && flat > 0 && flat < middle && middle < farTime && manual > flat &&
 				  farTime == onset(70, 1, true, 1, seq) && manual == onset(70, 1, false, 3, seq);
 		}

@@ -91,7 +91,7 @@ namespace instrument
 		auto &source = sources[static_cast<size_t>(voice * NUM_MODULES + module)];
 		if (source.refresh || source.note != note)
 		{
-			const double position = RoomKeyDesign::position(module, note, map.depth, map.phaseDegrees);
+			const double position = RoomKeyDesign::position(module, note, map.depth, map.shapes[module]);
 			RoomKeyDesign::interpolate(map, module, position, source.target);
 			source.remaining = source.note < 0.0 ? 1 : fadeSamples;
 			source.refresh = false;

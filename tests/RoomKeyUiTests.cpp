@@ -108,6 +108,28 @@ int main(int argc, char **argv)
 		if (!canvas)
 			return 1;
 		ok &= canvas->getHeight() == 822;
+		// A click on the graph opens each module's curve; ramps have no phase to move.
+		mode->setValueNotifyingHost(1.0f);
+		if (auto *graph = grmtest::editor::findVisible<RoomKeyView>(editor, [](const auto &) { return true; }); graph && graph->onEdit)
+		{
+			graph->onEdit();
+			auto *curve = grmtest::editor::named<juce::ComboBox>(editor, "Beta Curve");
+			auto *phase = grmtest::editor::named<juce::Slider>(editor, "Beta Phase");
+			auto *done = grmtest::editor::button(editor, "Done");
+			ok &= curve && phase && done && phase->isEnabled();
+			if (!ok)
+				return 1;
+			curve->setSelectedId(instrument::RoomKeyLowNear + 1, juce::sendNotificationSync);
+			grmtest::editor::flushChanges();
+			ok &= !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear;
+			if (argc == 2)
+				grmtest::editor::preview(editor, argv[1]);
+			curve->setSelectedId(instrument::RoomKeyZone + 1, juce::sendNotificationSync);
+			done->onClick();
+		}
+		else
+			ok = false;
+		mode->setValueNotifyingHost(0.0f);
 		for (auto size : {juce::Point<int>(1200, 822), juce::Point<int>(1380, 822), juce::Point<int>(1920, 1080)})
 		{
 			editor.setSize(size.x, size.y);

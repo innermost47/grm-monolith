@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/RoomKeyPath.hpp"
+#include "models/RoomKeyShape.hpp"
 
 namespace instrument
 {
@@ -9,7 +10,7 @@ namespace instrument
 	{
 		bool enabled = false;
 		double depth = 0.0;
-		double phaseDegrees = 0.0;
+		RoomKeyShape shapes[NUM_MODULES];
 		RoomKeyPath paths[NUM_MODULES][ROOM_KEY_INTERVALS + 1];
 	};
 }

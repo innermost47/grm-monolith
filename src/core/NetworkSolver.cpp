@@ -39,6 +39,7 @@
 #include "core/DamperSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
+#include "core/RoomKeyConstants.hpp"
 #include "core/RoomKeyDesign.h"
 #include "core/SurfaceMaterialLibrary.h"
 #include "core/topologies/TopologyRegistry.h"
@@ -459,8 +460,11 @@ namespace instrument
 		}
 		if (model.roomKeys.enabled)
 		{
-			if (!finite({model.roomKeys.depth, model.roomKeys.phaseDegrees}))
+			if (!finite({model.roomKeys.depth}))
 				return false;
+			for (const auto &shape : model.roomKeys.shapes)
+				if (!finite({shape.phaseDegrees}))
+					return false;
 			for (const auto &paths : model.roomKeys.paths)
 				for (const auto &path : paths)
 					if (!finite({path.length, path.gain, path.pole}) || !finiteImages(path.images))
@@ -549,7 +553,11 @@ namespace instrument
 		outModel.room.heard = s.get(ROOM_ON_ID, 1.0f) >= 0.5f;
 		keys.enabled = outModel.room.heard && s[ROOM_KEY_ID] >= 0.5f;
 		keys.depth = s[ROOM_KEY_DEPTH_ID];
-		keys.phaseDegrees = s[ROOM_KEY_PHASE_ID];
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			const auto p = ParameterRegistry::modulePrefix(m);
+			keys.shapes[m] = {readChoice(s, p + roomkeys::CURVE_ID), s[ROOM_KEY_PHASE_ID] + s.get(p + roomkeys::PHASE_ID, 0.0f)};
+		}
 		if (keys.enabled)
 			RoomKeyDesign::design(geometry, pans, sampleRate, keys);
 	}

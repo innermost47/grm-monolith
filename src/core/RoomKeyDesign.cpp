@@ -9,12 +9,20 @@
 
 namespace instrument
 {
-	double RoomKeyDesign::proximity(int module, double note, double phaseDegrees)
+	double RoomKeyDesign::proximity(int module, double note, double phaseDegrees, int curve)
 	{
+		if (curve == RoomKeyAlways)
+			return 1.0;
+		if (curve == RoomKeyLowNear || curve == RoomKeyHighNear)
+		{
+			const double height = std::clamp((note - MIDI_NOTE_MIN) / (MIDI_NOTE_MAX - MIDI_NOTE_MIN), 0.0, 1.0);
+			return curve == RoomKeyHighNear ? height : 1.0 - height;
+		}
+		const double width = curve == RoomKeyNarrow ? 0.5 : curve == RoomKeyWide ? 2.0 : 1.0;
 		const double shift = phaseDegrees * ROOM_KEY_PERIOD / (2.0 * ROOM_KEY_HALF_TURN);
 		const double centre = MIDI_NOTE_MIN - 0.5 + (module + 0.5) * ROOM_KEY_SPAN + shift;
 		// The shortest signed offset keeps a peak continuous across the last and first MIDI keys.
-		const double x = std::remainder(note - centre, ROOM_KEY_PERIOD) / (0.5 * ROOM_KEY_SPAN);
+		const double x = std::remainder(note - centre, ROOM_KEY_PERIOD) / (0.5 * width * ROOM_KEY_SPAN);
 		const double square = x * x;
 		return std::exp2(-square * (ROOM_KEY_CURVATURE + (1.0 - ROOM_KEY_CURVATURE) * square));
 	}

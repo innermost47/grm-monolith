@@ -159,6 +159,12 @@ public:
 		sourceOptions.onClick = std::move(action);
 	}
 
+	void setRoomAction(std::function<void()> action)
+	{
+		if (roomView)
+			roomView->onEdit = std::move(action);
+	}
+
 	void setBodyAction(std::function<void()> action)
 	{
 		bodyOptions.onClick = std::move(action);

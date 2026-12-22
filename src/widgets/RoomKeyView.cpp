@@ -2,25 +2,40 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "RoomKeyView.h"
 #include "../PluginProcessor.h"
+#include "core/ParameterRegistry.h"
+#include "core/RoomKeyConstants.hpp"
 #include "core/RoomKeyDesign.h"
 #include "models/ui.hpp"
 
 RoomKeyView::RoomKeyView(juce::AudioProcessorValueTreeState &state)
-	: depthLink(*state.getParameter(instrument::ROOM_KEY_DEPTH_ID), [this](float value)
-		{
-			depth = value;
-			repaint();
-		}),
-	  phaseLink(*state.getParameter(instrument::ROOM_KEY_PHASE_ID), [this](float value)
-		{
-			phaseDegrees = value;
-			repaint();
-		})
 {
+	setTooltip("Distance of each module along the keyboard. Click to give each its own curve and phase.");
 	for (auto &row : notes)
 		std::fill_n(row, instrument::RENDER_VOICES, -1.0f);
-	depthLink.sendInitialUpdate();
-	phaseLink.sendInitialUpdate();
+	follow(state, instrument::ROOM_KEY_DEPTH_ID, [this](float value) { depth = value; });
+	follow(state, instrument::ROOM_KEY_PHASE_ID, [this](float value) { roomPhase = value; });
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		const juce::String prefix(instrument::ParameterRegistry::modulePrefix(m));
+		follow(state, prefix + instrument::roomkeys::CURVE_ID, [this, m](float value) { shapes[m].curve = juce::roundToInt(value); });
+		follow(state, prefix + instrument::roomkeys::PHASE_ID, [this, m](float value) { shapes[m].phaseDegrees = value; });
+	}
+}
+
+void RoomKeyView::follow(juce::AudioProcessorValueTreeState &state, const juce::String &id, std::function<void(float)> store)
+{
+	links.push_back(std::make_unique<juce::ParameterAttachment>(*state.getParameter(id), [this, store = std::move(store)](float value)
+	{
+		store(value);
+		repaint();
+	}));
+	links.back()->sendInitialUpdate();
+}
+
+void RoomKeyView::mouseUp(const juce::MouseEvent &event)
+{
+	if (event.mouseWasClicked() && contains(event.getPosition()) && onEdit)
+		onEdit();
 }
 
 void RoomKeyView::updateNotes(const GrmMonolithAudioProcessor &processor)
@@ -45,8 +60,10 @@ juce::Rectangle<float> RoomKeyView::plot() const
 juce::Point<float> RoomKeyView::point(int module, double note) const
 {
 	const auto area = plot();
+	auto shape = shapes[module];
+	shape.phaseDegrees += roomPhase;
 	return {area.getX() + area.getWidth() * static_cast<float>(note / instrument::MIDI_NOTE_NUMBER_MAX),
-			area.getY() + area.getHeight() * static_cast<float>(instrument::RoomKeyDesign::position(module, note, depth, phaseDegrees))};
+			area.getY() + area.getHeight() * static_cast<float>(instrument::RoomKeyDesign::position(module, note, depth, shape))};
 }
 
 void RoomKeyView::mouseMove(const juce::MouseEvent &event)
