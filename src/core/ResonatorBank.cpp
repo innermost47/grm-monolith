@@ -191,6 +191,7 @@ namespace instrument
 		outputGain = gainForMass(mass * p.piano.gainRatio);
 
 		blown = AirColumn::modes(p) > MODES_PER_MODULE;
+		const bool leaned = keepState && centred;
 		centred = p.exciter == ExciterLips;
 		const double dt = 1.0 / sr;
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
@@ -219,7 +220,9 @@ namespace instrument
 				continue;
 			const int k = newCount++;
 			kept[k] = index;
-			at_e[k] = pressureDriven ? r.at_v : r.at_e;
+			at_e_to[k] = pressureDriven ? r.at_v : r.at_e;
+			if (!(leaned && centred) || k >= previousCount)
+				at_e[k] = at_e_to[k];
 			if (k < MODES_PER_MODULE)
 			{
 				at_whole[k] = at_e[k];
@@ -319,7 +322,7 @@ namespace instrument
 		if (!keepState)
 			residualInput = residualOutput = unsentVelocity = 0.0;
 		if (keepState)
-			keepOutputContinuous(previousCount, previousOmega, previousGain);
+			keepOutputContinuous(previousCount, previousOmega, blown ? outputGain : previousGain);
 	}
 
 	void ResonatorBank::strikeBell(int index)
@@ -359,7 +362,8 @@ namespace instrument
 
 	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
 	// the output, so the sound changes colour without a jump; the new body's own level comes with the next strike.
-	// Velocity amplitude is omega x displacement amplitude, the output is outputGain x velocity.
+	// Velocity amplitude is omega x displacement amplitude, the output is outputGain x velocity. The air of a bore whose walls
+	// move keeps its own velocity instead: its pressure leans on the lips, and what leaves the bell is its acceleration.
 	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[BANK_MODE_CAPACITY], double previousGain)
 	{
 		const int kept = std::min(previousCount, count);
@@ -607,6 +611,8 @@ namespace instrument
 				q[k] = q_next;
 
 				at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
+				if (centred)
+					at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips that slide along the body
 				v_p += at_p_cur[k] * v_k;
 			}
 			aside = 0.0;

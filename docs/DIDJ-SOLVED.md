@@ -20,7 +20,9 @@ a person sealed on a tube.
 - Lips are flesh. With the damping of vocal folds they sang near 200 to 250 Hz, a resonance of the closed mouth, whatever
   the note.
 - A toot is played as on a trumpet: about three times the pressure, lips tight and small, little air.
-- A P shuts the lips, the cheeks swell, and the pressure they hold bursts into the bore through lips flung open.
+- A P shuts the lips while the belly pushes: the cheeks swell, and the pressure they hold bursts into the bore through lips
+  flung open. The cheeks empty at once, the belly lets go over 150 ms: the drone stays strong, then comes back to itself.
+- When the walls of the bore move (Size, Bore Radius), its air keeps its velocity, so nothing jumps at the lips or at the bell.
 - A cone under lips uses the modes of a cone closed at its narrow end, with their own weights. The other exciters keep the
   former weights, so existing sounds do not change.
 - Lips do not buzz into a bore narrower than a trumpet's (radius 5.8 mm).
@@ -33,8 +35,9 @@ a person sealed on a tube.
 | Soft to loud | +7.9 dB |
 | Tongue raised to the front, 1.6 to 4 kHz | +20.7 dB, while the note sounds as well |
 | Toot over the drone, five mouths | 21 to 56 dB |
-| P, against the drone | -14 to -32 dB shut, +3 to +15 dB as it bursts |
-| Call, between the partials of the drone | +48 dB |
+| P, against the drone | -14 to -32 dB shut, +10 to +21 dB as it bursts, +23 to +25 dB of puff (0.6 to 5 kHz) |
+| Call, between the partials of the drone | +53 dB |
+| Howl two to three and a half octaves over the drone, 300 to 1600 Hz | +25 dB |
 
 ## Known limits
 

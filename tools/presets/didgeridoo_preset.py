@@ -20,7 +20,8 @@ PLAYER = {
     "lfo_target": TONGUE_HEIGHT, "lfo_depth": 0.4,
     "2_lfo_target": TONGUE, "2_lfo_depth": 0.6,
     "3_lfo_target": FIRST_LFO_RATE,
-    "4_lfo_target": CALL_PITCH,
+    # Raise the Call knob: a voice that howls around 440 Hz, slowly up and down.
+    "lip_interval": 33.0, "4_lfo_target": CALL_PITCH, "4_lfo_depth": 0.4,
     "5_lfo_target": JAW, "5_lfo_depth": 0.3,
 }
 # Knobs the organs replace. lip_mouth stays: without it the LFO targets would be read as those of 0.6.2 (PresetState).

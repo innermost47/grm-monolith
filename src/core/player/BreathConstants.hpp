@@ -37,6 +37,7 @@ namespace instrument::breath
 	constexpr double PLAYING_GLOTTIS = 2.5e-5; // m^2
 	constexpr double SHOUTING_GAP = 3e-5; // m, half of what is left behind the folds (estimate)
 	constexpr double SHOUT = 16.0; // (estimate)
+	constexpr double SHOUTING_FLOW = 2.0; // how much more air the lips let through at the loudest, for the voice to pass (estimate)
 	constexpr double TONGUE_SECONDS = 0.015, SHUT_OFF = 1e10; // for the tongue to shut the mouth off the throat; Pa.s/m^3
 	constexpr double EAR_DISTANCE = 0.3; // m, from the nose of someone who blows: it is nearer than the end of their pipe (estimate)
 	constexpr double STILL = 1e-6; // m^3/s, a nose that draws no more

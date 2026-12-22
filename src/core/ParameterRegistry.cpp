@@ -254,7 +254,7 @@ namespace instrument
 				const auto label = [](int t) { return LIP_NAMES[t - LfoVowel]; };
 				p.push_back(ParamDef::Float(id(LfoVowel), label(LfoVowel), 0.0f, 1.0f, toFloat(LIPS_VOWEL_DEFAULT)));
 				p.push_back(ParamDef::Float(id(LfoCall), label(LfoCall), 0.0f, 1.0f, 0.0f));
-				p.push_back(ParamDef::Float(id(LfoCallPitch), label(LfoCallPitch), toFloat(-LIPS_CALL_MAX), toFloat(LIPS_CALL_MAX), toFloat(LIPS_CALL_INTERVAL), "st"));
+				p.push_back(ParamDef::Float(id(LfoCallPitch), label(LfoCallPitch), toFloat(-LIPS_CALL_MAX), toFloat(LIPS_CRY_MAX), toFloat(LIPS_CALL_INTERVAL), "st"));
 				p.push_back(ParamDef::Bool(id(LfoToot), label(LfoToot), false));
 				p.push_back(ParamDef::Bool(id(LfoNose), label(LfoNose), false));
 			}

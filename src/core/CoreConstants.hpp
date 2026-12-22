@@ -392,7 +392,7 @@ namespace instrument
 	constexpr int LIPS_BORE_MODES = 128; // of a bore they blow into: a drone is heard far above its first resonances
 	constexpr double LIPS_NARROWEST_BORE = 0.0058; // m, radius of a trumpet's tube: lips do not buzz into a straw
 	constexpr double LIPS_CALL_INTERVAL = 7.0;
-	constexpr double LIPS_CALL_MAX = 24.0;
+	constexpr double LIPS_CALL_MAX = 24.0, LIPS_CRY_MAX = 48.0; // semitones: under the drone, and over it, where dingoes howl
 	// Knobs of 0.6.3 and before, kept for the sounds that hold them (PresetState): the mouth has organs now.
 	constexpr auto LIPS_MOUTH_ID = "lip_mouth", LIPS_AMOUNT_ID = "lip_amount", LIPS_VOWEL_ID = "lip_vowel";
 	constexpr auto LIPS_SHUT_ID = "lip_shut", LIPS_SHUT_NAME = "P";

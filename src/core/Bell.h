@@ -9,13 +9,13 @@ namespace instrument
 	class Bell
 	{
 	public:
-		void reset() { gain = last = shadow = 0.0; } // no bell
-		bool open() const { return gain > 0.0; }
+		void reset() { gain = wide = last = shadow = 0.0; } // no bell
+		bool open() const { return wide > 0.0; }
 		void tune(double radius, double sampleRate); // m
 		double radiated(double velocity); // Pa, for m/s at the opening
 
 	private:
-		double gain = 0.0, turn = 0.0;
+		double gain = 0.0, wide = 0.0, turn = 0.0; // the gain slides to that of the width
 		double last = 0.0, shadow = 0.0;
 	};
 }

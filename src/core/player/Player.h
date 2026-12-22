@@ -54,7 +54,7 @@ namespace instrument
 		Larynx larynx;
 		Nose nose; // of someone who blows; a singer's is behind the larynx
 		Embouchure lips;
-		double shout = 0.0, shut = 0.0; // Pa above the mouth's; how far the tongue cuts the mouth off the throat
+		double shout = 0.0, cry = 0.0, shut = 0.0; // Pa above the mouth's; from 0 to 1, how loud that is; how far the tongue cuts the mouth off the throat
 		bool sniffs = false;
 	};
 }

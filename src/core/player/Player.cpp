@@ -22,7 +22,7 @@ namespace instrument
 		larynx.start(who, rate);
 		nose.tune(who, rate);
 		lips.start(rate);
-		shout = shut = 0.0;
+		shout = cry = shut = 0.0;
 	}
 
 	void Player::sing(double hz, double breath, double gap, double leak)
@@ -49,7 +49,7 @@ namespace instrument
 	void Player::buzz(double hold, double size, double note, double pressure, double flow)
 	{
 		blow(pressure, flow);
-		lips.buzz(hold, size, note, flow);
+		lips.buzz(hold, size, note, flow * (1.0 + breath::SHOUTING_FLOW * cry));
 	}
 
 	void Player::call(double hz, double strength)
@@ -60,6 +60,7 @@ namespace instrument
 		if (shout == 0.0 && push > 0.0)
 			larynx.ready();
 		shout = push;
+		cry = strength;
 	}
 
 	double Player::buzzed(double support, bool sniff, double beyond, double impedance)

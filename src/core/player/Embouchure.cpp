@@ -15,7 +15,7 @@ namespace instrument
 		constexpr double SMALLEST_OPENING = 1e-9; // m^2
 		constexpr double FIRST_APART = 1e-4;	  // m
 		// The player's habits, all estimates: how fast the air is felt, how fast the lips press, how far, and when it begins.
-		constexpr double FLOW_SECONDS = 0.03, PRESS_SECONDS = 0.08, PRESS_REACH = 8e-4, FURTHEST = 4e-3, PRESS_AFTER = 0.06;
+		constexpr double FLOW_SECONDS = 0.03, PRESS_SECONDS = 0.08, PRESS_REACH = 8e-4, FURTHEST = 4e-3, PRESS_AFTER = 0.06, CLOSE_SECONDS = 0.02;
 		// The ear listens to the bore: a period is only one if its pressure comes back that far.
 		constexpr double DEAFNESS = 0.5, EAR = 0.1, WORST = 1.4, LISTEN_AFTER = 0.05;
 		// Lips are held firmer than the note alone would ask, and tightened as a power of how flat it is. They never go slack:
@@ -24,11 +24,12 @@ namespace instrument
 		constexpr double SLACKEST_HIGH = 0.489 * FIRM, TIGHTEST_HIGH = 1.95 * FIRM; // the same, reaching for a higher note
 		constexpr double RINGING = 8.0; // how much longer lips ring once tightened that far
 		// A P: the lips pressed together (m, for the largest ones; how fast; how much firmer), the cheeks swelling behind
-		// them on a push of the chest (Pa over the breath of the note; m^3/Pa, how much they stretch), and the lips flung open
-		// by it, then brought back to the note. All estimates.
+		// them (against the breath of the note; m^3/Pa, how much they stretch) while the belly pushes, and the lips flung open,
+		// then brought back to the note. The cheeks empty at once, the belly lets go slowly. All estimates: the loudest P asks
+		// for 20 kPa, trumpet players reach 25 (Fletcher & Tarnopolsky 1999).
 		constexpr double PINCH = 2e-3, PINCH_SECONDS = 0.008, PINCH_FIRMNESS = 4.0;
-		constexpr double PUSH = 4000.0, SWELL_SECONDS = 0.04, CHEEKS = 2e-8;
-		constexpr double FLUNG = 1e-3, OPEN_SECONDS = 0.01, OVERSHOOT = 1.5, FALL_SECONDS = 0.02;
+		constexpr double SWELL = 6.0, PUSH = 3.0, SWELL_SECONDS = 0.04, CHEEKS = 1e-8, LET_GO_SECONDS = 0.15;
+		constexpr double FLUNG = 1e-3, OPEN_SECONDS = 0.01, OVERSHOOT = 1.5, FALL_SECONDS = 0.05, CALM = 0.1;
 	}
 
 	double Embouchure::sizeAt(double drone)
@@ -45,7 +46,8 @@ namespace instrument
 		hiss.reset();
 		held = 0.0;
 		tension = FIRM;
-		taken = flow = speed = age = swollen = 0.0;
+		taken = flow = speed = age = swollen = pushed = 0.0;
+		before = 0.0; // lips together
 		pinched = bursting = false;
 	}
 
@@ -99,8 +101,13 @@ namespace instrument
 	{
 		const double area = lips.area() + SMALLEST_OPENING;
 		if (pinched)
-			swollen += dt / SWELL_SECONDS * (PUSH - swollen);
-		const double inside = breath + swollen + mouth.sidePressure() + mouth.crossImpedance() * throat;
+		{
+			swollen += dt / SWELL_SECONDS * (SWELL - swollen);
+			pushed += dt / SWELL_SECONDS * (PUSH - pushed);
+		}
+		else
+			pushed -= dt / LET_GO_SECONDS * pushed;
+		const double inside = breath * (1.0 + swollen + pushed) + mouth.sidePressure() + mouth.crossImpedance() * throat;
 		// Bernoulli, and the mass of the air between the lips, with both airs answering this sample's flow at once.
 		// That air keeps its speed, not its flow, while they close on it.
 		const double inertia = anatomy::AIR_DENSITY * anatomy::LIP_CHANNEL * size / dt, mass = inertia / area;
@@ -110,7 +117,7 @@ namespace instrument
 		speed = flow / area;
 		mouth.advance(throat, flow);
 		if (!pinched)
-			swollen = std::max(0.0, swollen - dt * std::max(0.0, flow) / CHEEKS);
+			swollen = std::max(0.0, swollen - dt * std::max(0.0, flow) / (CHEEKS * std::max(breath, 1.0)));
 
 		const double behind = inside - mouth.sideImpedance() * flow, ahead = beyond + impedance * flow;
 		lips.adduct(apart, 0.0);
@@ -123,15 +130,16 @@ namespace instrument
 			return flow;
 		}
 		age += dt;
+		const bool feeling = pushed < CALM; // under a push the lips go back to where the note had them: its air tells nothing
 		if (bursting)
 		{
 			apart += dt / OPEN_SECONDS * (OVERSHOOT * FLUNG * size - apart);
 			bursting = apart < FLUNG * size;
 		}
-		else if (age < PRESS_AFTER)
-			apart += dt / FALL_SECONDS * (std::min(before, apart) - apart);
+		else if (age < PRESS_AFTER || !feeling)
+			apart += dt / (feeling ? CLOSE_SECONDS : FALL_SECONDS) * (std::min(before, apart) - apart);
 		taken += dt / FLOW_SECONDS * (flow - taken);
-		if (age > PRESS_AFTER && asked > 0.0)
+		if (feeling && age > PRESS_AFTER && asked > 0.0)
 			apart = std::clamp(apart + dt / PRESS_SECONDS * PRESS_REACH * size * std::clamp((asked - taken) / asked, -1.0, 1.0),
 				-FURTHEST * size, FURTHEST * size);
 		if (const double ratio = ear.hear(beyond, wanted, dt); ratio > 0.0 && age > LISTEN_AFTER)

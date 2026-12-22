@@ -30,7 +30,7 @@
   <PARAM id="m1_3_lfo_target" value="27.0"/>
   <PARAM id="m1_3_lfo_triplet" value="0.0"/>
   <PARAM id="m1_3_lfo_wave" value="0.0"/>
-  <PARAM id="m1_4_lfo_depth" value="0.08"/>
+  <PARAM id="m1_4_lfo_depth" value="0.4"/>
   <PARAM id="m1_4_lfo_rate" value="0.647"/>
   <PARAM id="m1_4_lfo_sync" value="0.0"/>
   <PARAM id="m1_4_lfo_sync_division" value="5.0"/>
@@ -88,7 +88,7 @@
   <PARAM id="m1_lfo_wave" value="0.0"/>
   <PARAM id="m1_lid_closed" value="0.0"/>
   <PARAM id="m1_lip_call" value="0.0"/>
-  <PARAM id="m1_lip_interval" value="15.83029937744141"/>
+  <PARAM id="m1_lip_interval" value="33.0"/>
   <PARAM id="m1_lip_mouth" value="0.5"/>
   <PARAM id="m1_lip_nose" value="0.0"/>
   <PARAM id="m1_lip_toot" value="0.0"/>

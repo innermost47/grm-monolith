@@ -44,7 +44,8 @@ namespace instrument
 		double asked = 0.0, taken = 0.0, flow = 0.0; // m^3/s
 		double speed = 0.0; // m/s, of the air between them
 		double age = 0.0;
-		double swollen = 0.0, before = 0.0; // Pa in the cheeks over the breath; where the lips were before they shut (m)
+		double swollen = 0.0, pushed = 0.0; // what the cheeks hold, and what the belly adds, in breaths of the note
+		double before = 0.0; // where the lips were before they shut (m)
 		bool pinched = false, bursting = false;
 	};
 }

@@ -148,6 +148,30 @@ namespace grmtest
 			return ok;
 		}
 
+		// Knobs of the bore turned in half a second: no crackle, which is heard far above the partials of a deep drone.
+		bool turns()
+		{
+			struct Turn { const char *id; float from, to; };
+			std::vector<std::pair<Turn, std::future<Take>>> takes;
+			for (const Turn turn : {Turn{"m1_size", 1.5f, 0.5f}, Turn{"m1_size", 1.0f, 2.0f}, Turn{"m1_thickness", 0.02f, 0.03f}, Turn{"m1_pos", 0.2f, 0.4f}})
+			{
+				std::vector<ScenarioEvent> events = {ScenarioEvent::noteOn(0.0, DEEP, 0.72f)};
+				for (int i = 0; i <= 50; ++i)
+					events.push_back(ScenarioEvent::parameterChange(0.8 + 0.01 * i, turn.id, turn.from + (turn.to - turn.from) * i / 50.0f));
+				takes.emplace_back(turn, play({{turn.id, turn.from}}, events, 1.8));
+			}
+			bool ok = true;
+			for (auto &[turn, take] : takes)
+			{
+				const auto t = take.get();
+				const auto hiss = [&](double from, double to) { return t.band(from, to, 6000.0, 16000.0) - t.level(from, to); };
+				const double over = hiss(0.8, 1.3) - std::max(hiss(0.4, 0.8), hiss(1.4, 1.8));
+				std::printf("    %s from %.2f to %.2f\n", turn.id, turn.from, turn.to);
+				ok &= expect(over < 4.0, "turned while it sounds: highs %.1f dB over the still drone", over);
+			}
+			return ok;
+		}
+
 		// Lips shut in the middle of a drone, then let go: silence, a burst, the drone again.
 		bool bursts()
 		{
@@ -161,9 +185,9 @@ namespace grmtest
 				const auto t = take.get();
 				const double drone = t.level(0.4, 0.8), hush = t.level(0.94, 1.0) - drone, burst = t.level(1.0, 1.08) - drone;
 				const double puff = t.band(1.0, 1.08, 600.0, 5000.0) - t.band(0.4, 0.8, 600.0, 5000.0);
-				ok &= expect(hush < -12.0 && burst > 2.0 && puff > 5.0, "a P: %.1f dB while shut, %.1f dB as it bursts, %.1f dB of puff", hush, burst, puff);
+				ok &= expect(hush < -12.0 && burst > 8.0 && puff > 18.0, "a P: %.1f dB while shut, %.1f dB as it bursts, %.1f dB of puff", hush, burst, puff);
 				const double cents = t.cents(1.4, 2.0, Tuning::noteFrequency(key));
-				ok &= expect(std::abs(cents) < 35.0 && std::abs(t.level(1.4, 2.0) - drone) < 3.0, "key %.0f: the drone comes back %.0f cents from its note", key, cents);
+				ok &= expect(std::abs(cents) < 35.0 && std::abs(t.level(1.6, 2.0) - drone) < 3.0, "key %.0f: the drone comes back %.0f cents from its note", key, cents);
 			}
 			return ok;
 		}
@@ -184,7 +208,17 @@ namespace grmtest
 				return 10.0 * std::log10(sum) - t.level(0.9, 1.8);
 			};
 			const double rough = between(call) - between(drone), louder = call.band(0.9, 1.8, 300.0, 4000.0) - drone.band(0.9, 1.8, 300.0, 4000.0);
-			return expect(rough > 10.0 && louder > 3.0, "a shout over the drone: %.1f dB between its partials, %.1f dB louder from 300 Hz to 4 kHz", rough, louder);
+			bool ok = expect(rough > 10.0 && louder > 3.0, "a shout over the drone: %.1f dB between its partials, %.1f dB louder from 300 Hz to 4 kHz", rough, louder);
+			// A dingo howls: far above the drone, up and down again.
+			std::vector<ScenarioEvent> events = {ScenarioEvent::noteOn(0.0, DEEP, 0.72f), ScenarioEvent::parameterChange(0.8, "m1_lip_call", 1.0f)};
+			for (int i = 0; i <= 40; ++i)
+				events.push_back(ScenarioEvent::parameterChange(0.8 + 0.02 * i, "m1_lip_interval", static_cast<float>(28.0 + 14.0 * std::sin(PI * i / 40.0))));
+			events.push_back(ScenarioEvent::parameterChange(1.65, "m1_lip_call", 0.0f));
+			const auto howl = play({{"m1_lip_interval", 28.0f}}, events, 2.5).get();
+			const double cry = howl.band(0.9, 1.6, 300.0, 1600.0) - howl.band(0.4, 0.8, 300.0, 1600.0), after = howl.level(2.0, 2.5) - howl.level(0.4, 0.8);
+			const double top = howl.band(1.15, 1.25, 640.0, 820.0) - howl.band(1.15, 1.25, 300.0, 580.0);
+			ok &= expect(cry > 12.0 && top > 3.0 && std::abs(after) < 3.0, "a howl: %.1f dB over the drone from 300 to 1600 Hz, %.1f dB at its top note, the drone after it %.1f dB", cry, top, after);
+			return ok;
 		}
 
 		bool cheeks()
@@ -226,7 +260,7 @@ namespace grmtest
 	bool DidjeridooTest::run()
 	{
 		std::printf("--- %s ---\n", name());
-		const bool ok = drones() & mouthIsHeard() & toots() & bursts() & calls() & cheeks() & oldSounds();
+		const bool ok = drones() & mouthIsHeard() & toots() & turns() & bursts() & calls() & cheeks() & oldSounds();
 		std::printf("--- %s: %s\n", name(), ok ? "PASSED" : "FAILED");
 		return ok;
 	}

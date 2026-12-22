@@ -123,6 +123,7 @@ namespace instrument
 		bool blown = false, centred = false; // a bore with lips on it; what lips feel, of any body
 		int struckBell = -1;
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
+		double at_e_to[BANK_MODE_CAPACITY] = {}; // where at_e slides to, under lips
 		double at_p_cur[BANK_MODE_CAPACITY];
 		double at_v[BANK_MODE_CAPACITY] = {}; // RawMode::at_v
 		double at_s[MODES_PER_MODULE] = {};	  // RawMode::at_s

@@ -8,12 +8,15 @@ namespace instrument
 {
 	void Bell::tune(double radius, double sampleRate)
 	{
-		gain = AIR_DENSITY * radius * radius / 4.0 * sampleRate; // rho S / 4 pi r, one metre away
+		wide = AIR_DENSITY * radius * radius / 4.0 * sampleRate; // rho S / 4 pi r, one metre away
+		if (gain == 0.0)
+			gain = wide;
 		turn = -std::expm1(-SPEED_OF_SOUND / (radius * sampleRate));
 	}
 
 	double Bell::radiated(double velocity)
 	{
+		gain += PICKUP_SMOOTHING * (wide - gain);
 		const double all = gain * (velocity - last);
 		last = velocity;
 		shadow += turn * (all - shadow); // the part that goes around the bell

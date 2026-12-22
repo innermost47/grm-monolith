@@ -23,7 +23,7 @@ namespace instrument
 			if (target == LfoCall)
 				call = std::clamp(call + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoCallPitch)
-				interval = std::clamp(interval + LFO_PITCH_DEPTH_SEMITONES * amount, -LIPS_CALL_MAX, LIPS_CALL_MAX);
+				interval = std::clamp(interval + LFO_PITCH_DEPTH_SEMITONES * amount, -LIPS_CALL_MAX, LIPS_CRY_MAX);
 			else if (target == LfoToot)
 				toot = static_cast<double>(toot) + amount >= 0.5;
 			else if (target == LfoNose)
