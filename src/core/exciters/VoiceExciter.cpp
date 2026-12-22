@@ -9,6 +9,11 @@
 
 namespace instrument
 {
+	namespace
+	{
+		constexpr double SLOWEST_HZ = 30.0; // of what a mouth sends out
+	}
+
 	VoiceExciter::VoiceExciter()
 		: singers{Player(EXCITER_NOISE_SEED), Player(EXCITER_NOISE_SEED + 2), Player(EXCITER_NOISE_SEED + 3)}, rng(EXCITER_NOISE_SEED + 1)
 	{
@@ -38,7 +43,7 @@ namespace instrument
 	// The singers take their places, or begin another note.
 	void VoiceExciter::gather()
 	{
-		previousFlow = 0.0;
+		previousFlow = steady = steadyNose = 0.0;
 		// Throat singers hold a straight note.
 		const double vibrato = plan.throat != vocal::ClearThroat || plan.style == vocal::Overtone ? 0.0
 			: plan.style == vocal::Choir ? VIBRATO_DEPTH_CENTS : vocal::SOLO_VIBRATO_CENTS;
@@ -54,6 +59,7 @@ namespace instrument
 		frequency = c.frequency;
 		sampleRate = c.sampleRate;
 		drivenByFlow = c.drivenByFlow;
+		intoNose = c.breathing == CircularBreath;
 		const double hardness = std::clamp(c.hardness, 0.0, 1.0);
 		closing = GLOTTAL_CLOSING_BREATHY + (GLOTTAL_CLOSING_PRESSED - GLOTTAL_CLOSING_BREATHY) * hardness;
 		const bool changed = plan.style != c.vocal.style || who != c.singer;
@@ -78,7 +84,7 @@ namespace instrument
 		for (int v = 0; v < section(); ++v)
 		{
 			pitch[v].aim(frequency);
-			singers[v].breathe(c.breathing == EndlessBreath ? EndlessBreath : RunsOut); // nobody sings with their cheeks
+			singers[v].breathe(c.breathing, c.bars, false);
 			singers[v].shape(c.mouth, c.velum);
 			singers[v].sing(frequency, effort, gap, plan.leak);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
@@ -113,6 +119,11 @@ namespace instrument
 		return gain * drive * legacyPulse(vibrato);
 	}
 
+	bool VoiceExciter::sniffing() const
+	{
+		return intoNose && std::any_of(singers, singers + section(), [](const Player &singer) { return singer.chest().inhaling(); });
+	}
+
 	double VoiceExciter::sing(double support)
 	{
 		const bool choir = plan.style == vocal::Choir;
@@ -123,10 +134,15 @@ namespace instrument
 		{
 			for (int v = 0; v < section(); ++v)
 			{
-				throughNose += flowScale * singers[v].head().nasalFlow();
-				fromNose += plan.weight * vocal::PRESSURE_LEVEL * singers[v].head().nasalSound();
+				throughNose += singers[v].head().nasalFlow();
+				fromNose += plan.weight * singers[v].head().nasalSound();
 			}
-			return flowScale * flow;
+			// A steady stream makes no sound: left in, it would ring whenever the mouth moves around it.
+			const double follow = 2.0 * PI * SLOWEST_HZ / sampleRate;
+			steady += follow * (flow - steady);
+			steadyNose += follow * (throughNose - steadyNose);
+			throughNose = flowScale * (throughNose - steadyNose);
+			return flowScale * (flow - steady);
 		}
 		const double change = flow - previousFlow;
 		previousFlow = flow;

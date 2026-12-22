@@ -423,7 +423,6 @@ namespace instrument
 	constexpr double LIPS_INHALE_SECONDS = 0.38;
 	constexpr double LIPS_NOISE = 0.025;
 	constexpr double LIPS_ASPIRATION = 1.6; // breath pressure at the tract resonances
-	constexpr double LIPS_NASAL_NOISE = 0.28;
 	constexpr double LIPS_PRESSURE_LIMIT = 2.0;
 	constexpr double LIPS_MAX_RATE = 0.33;
 	// Outward lips sound above the air column that carries them. Measured on the closed tube at neutral

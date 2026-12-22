@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/AirwayModes.hpp"
+#include "models/BarClock.hpp"
 #include "models/Breathing.hpp"
 #include "models/FluteSpec.hpp"
 #include "models/LipGesture.hpp"
@@ -41,6 +42,7 @@ namespace instrument
 		VocalPlan vocal;
 		int singer = 0; // who plays, whatever they blow
 		Breathing breathing = EndlessBreath;
+		BarClock bars;
 		AirwayModes mouth; // of that person, for a sung voice
 		double velum = 0.0; // m^2, open behind it on the nose
 		bool drivenByFlow = false; // the body is that mouth: it takes the flow of the glottis

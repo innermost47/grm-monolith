@@ -37,7 +37,13 @@ namespace instrument
 		for (int who = 0; who < SINGER_COUNT; ++who)
 		{
 			below[who] = AirwayAcoustics::solve(bronchi(physique::PEOPLE[who].windpipe), LUNG_MODES);
-			nasal[who] = AirwayAcoustics::solve(Mouth::nose(who), NASAL_MODES);
+			const auto passages = Mouth::nose(who);
+			nasal[who] = AirwayAcoustics::solve(passages, NASAL_MODES);
+			valve[who] = 1e-4 * passages.area[AIRWAY_SECTIONS - 1];
+			slim = 1.0 + passages.folded[AIRWAY_SECTIONS - 1];
+			// Its second door is the nostrils, where a pressure pushes the air by what that air accelerates by for it.
+			for (int k = 0; k < NASAL_MODES; ++k)
+				nasal[who].velum[k] = nasal[who].radiated[k] * 4.0 * PI / anatomy::AIR_DENSITY;
 			mouth[who] = AirwayAcoustics::solve(Mouth::airway(who, {}));
 		}
 	}

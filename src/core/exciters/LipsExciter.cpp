@@ -85,7 +85,7 @@ namespace instrument
 		phonation = c.lips.phonation;
 		targetStep = std::min((phonation ? drone * c.lipPull : c.frequency) * std::exp2(c.lips.interval / SEMITONES_PER_OCTAVE) / c.sampleRate, LIPS_MAX_RATE);
 		const auto between = [&c](double low, double high) { return low * std::pow(high / low, c.effort()); };
-		player.breathe(c.breathing);
+		player.breathe(c.breathing, c.bars);
 		player.blow(between(DIDJ_PRESSURE_LOW, DIDJ_PRESSURE_HIGH), between(DIDJ_FLOW_LOW, DIDJ_FLOW_HIGH));
 		smoothing = -std::expm1(-1.0 / (c.sampleRate * LIPS_MOTION_SECONDS));
 		if (phonation)
@@ -124,7 +124,7 @@ namespace instrument
 			player.rest();
 			return 0.0;
 		}
-		const double breath = player.blown();
+		const double breath = player.blown(breathing && inhalation < 1.0);
 		const bool sniff = player.chest().sniffing();
 		if (sniff && !sniffing)
 			inhalation = 0.0;
@@ -152,11 +152,10 @@ namespace instrument
 		const double closed = 1.0 - voiced;
 		gate = phonation ? aperture / std::sqrt(closed * closed + 2.0 * voiced * closed / PI + 0.25 * voiced * voiced) : 1.0;
 		const double area = std::max(0.0, opening + LIPS_REST) * aperture * (1.0 - cheeks * apertureDrop);
-		const double inhale = inhaling ? std::sin(PI * inhalation) : 0.0;
 		inhalation = std::min(1.0, inhalation + inhaleStep);
 		const double turbulence = jetRatio * noise(rng);
 		const double aspiration = amount * LIPS_ASPIRATION * tract.aspiration(area * turbulence);
-		const double jet = (LIPS_NOISE * area + LIPS_NASAL_NOISE * inhale) * turbulence
+		const double jet = LIPS_NOISE * area * turbulence
 			+ (phonation ? 0.0 : aspiration);
 		// Glottal turbulence sees the same RL inlet and oral load as the folds.
 		// The separate lip jet remains downstream of the tract.

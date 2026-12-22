@@ -115,6 +115,11 @@ namespace instrument
 	{
 		if (!p.usesMouth())
 			return false;
+		if (exciters[i].sniffing())
+		{
+			p.mouth.jaw = p.mouth.lips = 0.0;
+			p.mouth.velum = 1.0;
+		}
 		const unsigned before = mouths[i].moves();
 		const bool sounding = exciters[i].isActive() || awake[i];
 		p.airway = sounding ? &mouths[i].move(p, playedNote(i, p), seconds) : &mouths[i].place(p, playedNote(i, p));
@@ -770,7 +775,7 @@ namespace instrument
 			rebuildBody(i, m);
 	}
 
-	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm, double barQuarters)
+	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)
 	{
 		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
 		moveWheels(elapsed);
@@ -836,6 +841,8 @@ namespace instrument
 
 			auto context = excitation(i, params);
 			context.shake = shaking::cadence(params.shakeCadence, transportPpq, bpm);
+			if (bpm > 0.0)
+				context.bars = {barQuarters * SECONDS_PER_MINUTE / bpm, (transportPpq - barOrigin) / barQuarters, barQuarters};
 			if (pendingAttack[i])
 				radiation[i].reset();
 			if (params.geom == GEOM_CLOSED_TUBE && params.exciter == ExciterLips &&
@@ -960,7 +967,7 @@ namespace instrument
 		return false;
 	}
 
-	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters)
+	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)
 	{
 		if (!active)
 			return {0.0, 0.0};
@@ -969,7 +976,7 @@ namespace instrument
 
 		if (controlCountdown <= 0)
 		{
-			updateModulation(m, transportPpq, bpm, barQuarters);
+			updateModulation(m, transportPpq, bpm, barQuarters, barOrigin);
 			controlCountdown = LFO_CONTROL_INTERVAL_SAMPLES;
 		}
 		--controlCountdown;
@@ -997,7 +1004,7 @@ namespace instrument
 				}
 			}
 			bodies[i].drawAside(exciters[i].nasalFlow());
-			v[i] = bodies[i].tick(excitationForce, coupling[i], dt) + exciters[i].nasalSound() * bodies[i].getOutputGain();
+			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 			if (headAir[i].enabled())
 				v[i] = headAir[i].tick(v[i]);
 			if (radiation[i].enabled())
@@ -1006,6 +1013,8 @@ namespace instrument
 				v[i] += radiation[i].tick(bodies[i].firstModeVelocity(dt)) * exciters[i].voiceGate();
 			if (film[i].enabled())
 				v[i] += film[i].tick(SPEED_OF_SOUND * bodies[i].airSqueeze()) * bodies[i].getOutputGain();
+			if (const double nose = exciters[i].nasalSound(); nose != 0.0)
+				v[i] += nose * vocal::PRESSURE_LEVEL * (m.modules[i].geom == GEOM_VOCAL_TRACT ? bodies[i].getOutputGain() : VocalTractTopology::outputGain());
 			// the snare unit under the body, driven by the air the body has just pushed
 			if (snareBeds[i].isActive())
 				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);

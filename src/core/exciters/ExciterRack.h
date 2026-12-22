@@ -35,7 +35,9 @@ namespace instrument
 		double voiceGate() const { return current == &lips ? lips.voiceGate() : 1.0; }
 		// See VoiceExciter, 0 for every other exciter.
 		double nasalFlow() const { return current == &voice ? voice.nasalFlow() : 0.0; }
-		double nasalSound() const { return current == &voice ? voice.nasalSound() : 0.0; }
+		// See Exciter.
+		double nasalSound() const { return current != nullptr ? current->nasalSound() : 0.0; }
+		bool sniffing() const { return current != nullptr && current->sniffing(); }
 
 	private:
 		Exciter *select(int exciterType);

@@ -21,7 +21,7 @@ namespace instrument
 	{
 		const double blowing = c.effort();
 		const auto between = [blowing](const double (&ends)[2]) { return ends[0] + (ends[1] - ends[0]) * blowing; };
-		player.breathe(c.breathing);
+		player.breathe(c.breathing, c.bars);
 		player.blow(between(breath::REED_PRESSURE), between(breath::REED_FLOW));
 		gamma = REED_GAMMA_MIN + (REED_GAMMA_MAX - REED_GAMMA_MIN) * std::sqrt(blowing);
 		zeta = REED_ZETA_MIN + (REED_ZETA_MAX - REED_ZETA_MIN) * std::clamp(c.hardness, 0.0, 1.0);

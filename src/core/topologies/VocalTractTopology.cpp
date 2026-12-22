@@ -74,6 +74,12 @@ namespace instrument
 		return AirColumn::impedance(TRACT_RADIUS);
 	}
 
+	double VocalTractTopology::outputGain()
+	{
+		static const double gain = AirColumn::mass(TRACT_RADIUS, REFERENCE_LENGTH) / OUTPUT_REFERENCE_MASS;
+		return gain;
+	}
+
 	double VocalTractTopology::bandwidthHz(double frequency)
 	{
 		return BANDWIDTH_BASE_HZ + BANDWIDTH_SLOPE * frequency;

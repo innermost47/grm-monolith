@@ -10,6 +10,7 @@ namespace instrument
 	{
 		double vitalCapacity;	// m^3, the air between the fullest and the emptiest lungs
 		double strength[2];		// Pa, the hardest breath out with a tenth, then nine tenths of that air left
+		double diaphragm;		// Pa, the hardest breath in, with empty lungs
 		double windpipe;		// length of the airways under the glottis, against a man's
 		double speechHz;		// where the voice asks for the least pressure
 		FoldAnatomy folds, ventricular;

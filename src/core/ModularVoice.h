@@ -69,7 +69,7 @@ namespace instrument
 		void updateLiveParams(const Model &model, double sampleRate);
 		// Fades one module out and lets its key go: the instrument that played it is gone.
 		void dropModule(int moduleIdx);
-		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0);
+		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0, double barOrigin = 0.0);
 
 		ResonatorBank &body(int module) { return bodies[module]; }
 		bool isActive() const { return active; }
@@ -104,7 +104,7 @@ namespace instrument
 		LidFilter lid[NUM_MODULES];
 		void setTiming(double sampleRate);
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
-		void updateModulation(const Model &model, double transportPpq, double bpm, double barQuarters);
+		void updateModulation(const Model &model, double transportPpq, double bpm, double barQuarters, double barOrigin);
 		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
 		LfoRouting advanceLfos(int moduleIdx, const BodyModuleParams &params, double elapsed, double transportPpq, double bpm, double barQuarters);
 		bool applyLfoModulation(int moduleIdx, int target, BodyModuleParams &modParams, double lfoVal);

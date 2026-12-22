@@ -23,6 +23,7 @@ namespace instrument
 		static constexpr double REFERENCE_LENGTH = vocal::TRACT_LENGTHS[SingerMan];
 		// A singer's voice goes through the airway measured on people (SingerAirways), driven by the flow of their glottis.
 		static bool sung(const BodyModuleParams &params);
+		static double outputGain(); // of a man's, for what sounds beside another body
 		static double bandwidthHz(double frequency);
 		// The mouth as it stands: the live one of a sounding voice, or the one its settings ask for.
 		static AirwayModes airway(const BodyModuleParams &params, double note);

@@ -14,11 +14,12 @@ namespace instrument
 		if (here && person == who && sampleRate == rate)
 			lungs.hurry();
 		else
-			lungs.fill(physique::PEOPLE[person], air, sampleRate);
+			lungs.fill(person, air, sampleRate);
 		here = true;
 		who = person;
 		rate = sampleRate;
 		larynx.start(who, rate);
+		nose.tune(who, rate);
 	}
 
 	void Player::sing(double hz, double breath, double gap, double leak)
@@ -42,11 +43,29 @@ namespace instrument
 		lungs.aim(pressure);
 	}
 
-	double Player::blown()
+	void Player::rest()
 	{
+		lungs.rest();
+		sniffs = false;
+	}
+
+	double Player::sniff() const { return sniffs ? nose.radiated() / breath::EAR_DISTANCE : 0.0; }
+
+	double Player::blown(bool sniff)
+	{
+		lungs.sniff(sniff);
 		const double share = std::max(0.0, lungs.push(true)) / wantedPressure;
 		const bool gasping = lungs.inhaling() && !lungs.sniffing();
-		lungs.spend(gasping ? -breath::GASP_FLOW : wantedFlow * std::sqrt(share)); // Bernoulli
+		lungs.spend(gasping ? -Lungs::gasp(lungs.pulling(breath::INTAKE_EFFORT)) : wantedFlow * std::sqrt(share)); // Bernoulli
+		const double inwards = lungs.drawn();
+		if (!sniffs && inwards > 0.0)
+			nose.reset();
+		sniffs = inwards > 0.0;
+		if (sniffs)
+		{
+			nose.pressure(); // the breath imposes its flow, whatever the passages answer
+			nose.advance(-inwards);
+		}
 		return gasping ? 0.0 : share;
 	}
 }

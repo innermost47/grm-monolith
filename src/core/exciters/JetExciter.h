@@ -20,6 +20,7 @@ namespace instrument
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		bool isActive() const override { return envelope.isActive(); }
+		double nasalSound() const override { return player.sniff(); }
 		void stop() override
 		{
 			envelope.stop();

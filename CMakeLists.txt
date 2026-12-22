@@ -212,6 +212,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/HeadAirways.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Larynx.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Lungs.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Nose.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/NasalValve.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/ChestMuscles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Turbulence.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Mouth.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Player.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/SingerAirways.cpp

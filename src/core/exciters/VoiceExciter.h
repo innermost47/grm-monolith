@@ -29,10 +29,10 @@ namespace instrument
 				singer.leave();
 		}
 
-		// What leaves the mouth by the soft palate at the last sample, on the scale of next(), and the pressure the nose
-		// sends out, on that of the body's sound.
+		// What leaves the mouth by the soft palate at the last sample, on the scale of next().
 		double nasalFlow() const { return throughNose; }
-		double nasalSound() const { return fromNose; }
+		double nasalSound() const override { return fromNose; }
+		bool sniffing() const override;
 
 		static double glottalFlow(double phase, double closing);
 
@@ -46,9 +46,10 @@ namespace instrument
 		SungPitch pitch[CHOIR_VOICES];
 		Player singers[CHOIR_VOICES];
 		int who = 0;
-		bool drivenByFlow = false;
+		bool drivenByFlow = false, intoNose = false;
 		double flowScale = 0.0;
 		double throughNose = 0.0, fromNose = 0.0;
+		double steady = 0.0, steadyNose = 0.0; // m^3/s, the slow part of both flows
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};
 		double vibratoPhase = 0.0;

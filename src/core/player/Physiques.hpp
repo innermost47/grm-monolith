@@ -16,16 +16,16 @@ namespace instrument::physique
 
 	constexpr Physique PEOPLE[SINGER_COUNT] = {
 		// Hardest breaths: Lausted et al., "Maximum static inspiratory and expiratory pressures with different lung
-		// volumes", BioMedical Engineering OnLine 5:29, 2006 (figures of its abstract).
+		// volumes", BioMedical Engineering OnLine 5:29, 2006 (figures of its abstract; breaths in, tables 2 and 3).
 		// Vocal folds: Titze & Story, "Rules for controlling low-dimensional vocal fold models with muscle activation",
 		// JASA 112, 2002. Ventricular folds, 5 mm above: length and height after Bailly et al., "Ventricular-fold dynamics
 		// in human phonation", JSLHR 57, 2014; the depth that moves is an estimate.
-		{manCapacity(1.76, 30.0), {63.0 * WATER, 97.0 * WATER}, 1.0, 120.0,
+		{manCapacity(1.76, 30.0), {63.0 * WATER, 97.0 * WATER}, 102.0 * WATER, 1.0, 120.0,
 		 {0.016, 0.003, 0.002, 0.002, 0.004}, {0.016, 0.005, 0.003, 0.0015, 0.003}},
-		{womanCapacity(1.64, 30.0), {39.0 * WATER, 61.0 * WATER}, 1.0 / 1.15, 190.0, // windpipe: estimate
+		{womanCapacity(1.64, 30.0), {39.0 * WATER, 61.0 * WATER}, 66.0 * WATER, 1.0 / 1.15, 190.0, // windpipe: estimate
 		 {0.010, 0.002, 0.0015, 0.0015, 0.003}, {0.011, 0.0035, 0.0022, 0.0012, 0.0022}},
 		// A child of about ten: estimates, the folds between the woman's and a newborn's.
-		{0.0022, {39.0 * WATER, 61.0 * WATER}, 1.0 / 1.45, 280.0,
+		{0.0022, {39.0 * WATER, 61.0 * WATER}, 66.0 * WATER, 1.0 / 1.45, 280.0,
 		 {0.008, 0.0018, 0.0013, 0.0013, 0.0026}, {0.009, 0.003, 0.0018, 0.001, 0.0018}}};
 
 	// What a person's glottis measures against a man's.

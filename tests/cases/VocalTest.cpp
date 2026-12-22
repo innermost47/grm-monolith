@@ -315,13 +315,19 @@ namespace grmtest
 					singer.sing(hz, BREATH, HALF_GAP, vocal::AIR_LEAK[index]);
 					std::vector<float> change;
 					double before = 0.0;
-					for (int i = 0; i < static_cast<int>(1.2 * RATE); ++i)
+					for (int i = 0; i < static_cast<int>(3.0 * RATE); ++i)
 					{
 						const double flow = singer.sung(1.0, 1.0);
 						change.insert(change.end(), 2, static_cast<float>((flow - before) / vocal::TYPICAL_FLOW)); // both ears
 						before = flow;
 					}
-					const auto power = [&](double centre, double halfWidth) { return std::pow(10.0, 0.1 * BandEnergy::spectrumDb(change, RATE, 0.5, 0.6, centre - halfWidth, centre + halfWidth)); };
+					const auto power = [&](double centre, double halfWidth) 
+					{
+						double sum = 0.0; // several stretches: a leak that small is lost in the chance of one
+						for (double from = 0.5; from < 2.5; from += 0.6)
+							sum += std::pow(10.0, 0.1 * BandEnergy::spectrumDb(change, RATE, from, 0.6, centre - halfWidth, centre + halfWidth));
+						return sum;
+					};
 					double sung = hz, loudest = 0.0;
 					const int probe = static_cast<int>(FROM_HZ / hz); // a high harmonic tells the pitch finely
 					for (double ratio = 1.0 - PITCH_SEARCH; ratio <= 1.0 + PITCH_SEARCH; ratio += 0.05 * PITCH_SEARCH)
@@ -512,6 +518,34 @@ namespace grmtest
 			return gained > 6.0 && gained < 30.0 && hummed < 400.0 && sung > 700.0;
 		}
 
+		// A singer who breathes in time does it before the third bar, mouth shut, and nothing clicks on the way.
+		bool inTime()
+		{
+			auto s = phrase(vocal::Solo, 0.0f);
+			s.durationSeconds = 5.0;
+			s.parameterOverrides.push_back({std::string("m1_") + breath::PARAMETER, static_cast<float>(CircularBreath)});
+			const auto out = OfflineRenderer().render(s);
+			const auto level = [&](double from, double to, bool edges)
+			{
+				double sum = 0.0;
+				const auto a = static_cast<std::size_t>(from * s.sampleRate), b = static_cast<std::size_t>(to * s.sampleRate);
+				for (auto i = a; i < b; ++i)
+				{
+					const double x = edges ? out[2 * i] - 2.0 * out[2 * i + 2] + out[2 * i + 4] : out[2 * i];
+					sum += x * x;
+				}
+				return 10.0 * std::log10(sum / (b - a) + 1e-30);
+			};
+			constexpr double BAR = 4.0, STEP = 0.02;
+			const double before = level(2.5, 3.4, false), during = level(BAR - 0.25, BAR - 0.12, false), after = level(BAR + 0.15, BAR + 0.8, false);
+			double sharpest = -300.0;
+			for (double t = BAR - 0.5; t < BAR + 0.3; t += STEP)
+				sharpest = std::max(sharpest, level(t, t + STEP, true));
+			sharpest -= level(2.5, 3.4, true);
+			std::printf("  in time: %.1f dB while breathing in, %.1f dB once back, sharpest edge %.1f dB over the voice's\n", during - before, after - before, sharpest);
+			return during - before < -6.0 && during - before > -30.0 && std::abs(after - before) < 3.0 && sharpest < 12.0; // the breath itself is sharper than a vowel; a click was 20 dB and more
+		}
+
 		// A sound saved with a vowel knob puts its organs where that vowel had them, and its LFO goes on moving the mouth.
 		bool openedMouths()
 		{
@@ -570,8 +604,8 @@ namespace grmtest
 		const bool older = migration(), clean = vowels(), focused = focus(), swept = sweep(), people = singers(), growls = throats();
 		std::printf("  airway %d muscles %d folds %d air %d living pitch %d lungs %d\n", tube, tissue, voice, breathy, human, lungs);
 		std::printf("  compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", older, clean, focused, swept, people, growls);
-		const bool flesh = matter(), nasal = nose(), upgraded = openedMouths();
-		std::printf("  mouth %d nose %d vowel knobs converted %d\n", flesh, nasal, upgraded);
-		return flesh && nasal && upgraded && tube && tissue && voice && breathy && human && lungs && older && clean && focused && swept && people && growls;
+		const bool flesh = matter(), nasal = nose(), upgraded = openedMouths(), musical = inTime();
+		std::printf("  mouth %d nose %d vowel knobs converted %d breath in time %d\n", flesh, nasal, upgraded, musical);
+		return flesh && nasal && upgraded && musical && tube && tissue && voice && breathy && human && lungs && older && clean && focused && swept && people && growls;
 	}
 }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <random>
 #include "core/player/HeadAirways.h"
 #include "core/player/VocalFolds.h"
 #include "models/Singer.hpp"
@@ -14,7 +13,7 @@ namespace instrument
 	class Larynx
 	{
 	public:
-		explicit Larynx(unsigned seed) : random(seed) {}
+		explicit Larynx(unsigned seed) : head(seed + 1), hiss(seed) {}
 		void start(int singer, double sampleRate);
 		// The mouth as it now stands, and the soft palate open by so much (m^2).
 		void shape(const AirwayModes &tract, double velum = 0.0);
@@ -42,10 +41,9 @@ namespace instrument
 		bool constricted = false;
 		double note = 0.0, behind = 0.0, squeeze = 0.0, opening = 0.0, aside = 0.0;
 		double tension = 1.0; // of the folds' own frequency, to reach the note
-		double flow = 0.0, turbulence = 0.0;
+		double flow = 0.0;
 		double middle = 0.0, last = 0.0, clock = 0.0, crossed[3] = {};
 		int periods = 0;
-		std::minstd_rand random;
-		std::normal_distribution<double> gauss;
+		Turbulence hiss;
 	};
 }

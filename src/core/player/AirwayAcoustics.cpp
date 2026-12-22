@@ -146,11 +146,13 @@ namespace instrument
 			const double square = tube.search(k, pressure);
 			tube.record(modes, k, square, pressure);
 		}
+		modes.end = shape.area[AIRWAY_SECTIONS - 1] * SQUARE_METRES;
 		return modes;
 	}
 
 	void AirwayAcoustics::follow(const AirwayShape &shape, AirwayModes &modes)
 	{
+		modes.end = shape.area[AIRWAY_SECTIONS - 1] * SQUARE_METRES;
 		AirwayAcoustics tube(shape);
 		double last = 0.0;
 		for (int k = 0; k < modes.count; ++k)

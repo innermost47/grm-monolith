@@ -21,5 +21,7 @@ namespace instrument
 		virtual double next(const DrivePoint &point) = 0;
 		virtual bool isActive() const = 0;
 		virtual void stop() = 0;
+		virtual double nasalSound() const { return 0.0; } // Pa, what the player's nose sends out
+		virtual bool sniffing() const { return false; } // a singer closes the mouth to breathe in by the nose
 	};
 }

@@ -25,8 +25,9 @@ namespace instrument
 		int count = 0;
 		double gain[AIRWAY_MODES] = {}, door[AIRWAY_MODES] = {}, inverse[AIRWAY_MODES] = {}, keep[AIRWAY_MODES] = {}, spring[AIRWAY_MODES] = {};
 		double out[AIRWAY_MODES] = {};
-		double state[AIRWAY_MODES] = {}, speed[AIRWAY_MODES] = {}, coming[AIRWAY_MODES] = {};
-		double half = 0.0, resistance = 0.0, sideResistance = 0.0, crossResistance = 0.0;
+		double state[AIRWAY_MODES] = {}, speed[AIRWAY_MODES] = {}, coming[AIRWAY_MODES] = {}, held[AIRWAY_MODES] = {}, heldAside[AIRWAY_MODES] = {};
+		double follow = 0.0, steady = 0.0, steadyLeft = 0.0; // the slow part of both flows
+		double half = 0.0, resistance = 0.0, unseen = 0.0, sideResistance = 0.0, crossResistance = 0.0;
 		double previous = 0.0, left = 0.0, side = 0.0;
 	};
 }

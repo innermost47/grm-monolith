@@ -58,7 +58,7 @@ namespace instrument
 		// The player gives the jet the speed that brings it to the edge in time for the note. A shorter delay is a
 		// faster jet, and its turbulence rises with it.
 		const double speed = f.jetLength * c.frequency / (flutes::CONVECTION * periods);
-		player.breathe(c.breathing);
+		player.breathe(c.breathing, c.bars);
 		player.blow(0.5 * AIR_DENSITY * speed * speed, speed * f.jetHeight * breath::LIP_WIDTH);
 		noiseKeep = std::exp(-2.0 * PI * std::min(flutes::TURBULENCE_STROUHAL * speed / f.jetHeight / c.sampleRate, 0.5));
 		noiseGain = std::sqrt((1.0 + noiseKeep) / (1.0 - noiseKeep)) * (1.0 - noiseKeep);

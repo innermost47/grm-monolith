@@ -64,10 +64,10 @@ int main(int argc, char **argv)
 	trace("focus");
 	ok &= air->isEnabled() && harmonic->isEnabled() && air->getBottom() < done->getY();
 	ok &= state.getRawParameterValue("m2_voice_style")->load() == vocal::Choir;
-	// A voice can run out of breath; nobody sings while breathing in through the nose.
+	// A voice can run out of breath; or breathe in time.
 	auto *breathing = named<juce::ComboBox>(editor, "Breathing");
 	ok &= breathing != nullptr && breathing->getSelectedId() == 1 + EndlessBreath && breathing->isItemEnabled(1 + RunsOut)
-		&& !breathing->isItemEnabled(1 + CircularBreath) && breathing->getBottom() < done->getY();
+		&& breathing->getItemText(CircularBreath) == breath::SUNG_IN_TIME && breathing->getBottom() < done->getY();
 	auto *singer = named<juce::ComboBox>(editor, "Singer");
 	ok &= singer != nullptr && singer->getBottom() < done->getY();
 	const auto length = [&state] { return state.getRawParameterValue("m1_size")->load(); };
@@ -81,7 +81,11 @@ int main(int argc, char **argv)
 	}
 	trace("singer");
 	if (argc == 2 && juce::String(argv[1]) == "--preview")
+	{
+		style->setSelectedId(1 + vocal::Solo, juce::sendNotificationSync); // every organ of the mouth is heard
+		flushChanges();
 		ok &= preview(editor, "voice-preview.png") && preview(*shape->getParentComponent(), "voice-panel.png");
+	}
 	set(state, "m1_geom", GEOM_STRING);
 	flushChanges();
 	ok &= !harmonic->isEnabled() && air->isEnabled();
