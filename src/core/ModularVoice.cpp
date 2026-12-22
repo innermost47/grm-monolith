@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModularVoice.h"
 #include "core/HandConstants.hpp"
+#include "core/exciters/ContactModel.h"
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
@@ -128,10 +129,10 @@ namespace instrument
 			c.force *= 1.0 + touch::PRESSURE_FORCE * pressureNow;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness + p.stroke.hardness - drums::NEUTRAL, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
-		const double velocityHardness = hardnessMaximum * std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
-		const double stepHardness = moduleHardnessAmount[i] >= 0.0
-			? hardnessMaximum * std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
-			: velocityHardness;
+		const double hardnessAmount = moduleHardnessAmount[i] >= 0.0 ? std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
+			: std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
+		const double stepHardness = p.exciter == ExciterStrike ? ContactModel::struckHardness(hardnessMaximum, hardnessAmount)
+			: hardnessMaximum * hardnessAmount;
 		c.hardness = moduleHardnessAmount[i] >= 0.0 && bodies[i].hammerSpec().mass > 0.0 ? hardnessMaximum : stepHardness;
 		if (p.exciter == ExciterLips)
 		{

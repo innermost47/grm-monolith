@@ -7,6 +7,12 @@
 
 namespace instrument
 {
+	double ContactModel::struckHardness(double hardness, double amount)
+	{
+		const double give = std::min(1.0, STRIKE_STICK_GIVE + 2.0 * (1.0 - STRIKE_STICK_GIVE) * (1.0 - hardness));
+		return hardness * std::pow(amount, give);
+	}
+
 	double ContactModel::contactTime(double hardness, double velocity)
 	{
 		const double h = std::clamp(hardness, 0.0, 1.0);

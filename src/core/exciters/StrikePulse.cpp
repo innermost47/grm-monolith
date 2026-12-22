@@ -1,33 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/StrikePulse.h"
-#include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
 
 namespace instrument
 {
-	// F(t) = F_peak sin(pi t / Tc) for 0 <= t < Tc, with F_peak = pi J / (2 Tc) so that its integral is J.
+	namespace
+	{
+		constexpr double TIME_CONSTANTS = 4.0; // of the pulse in one contact
+		constexpr double LAST_TIME_CONSTANT = 16.0; // 120 dB under the peak
+	}
+
 	void StrikePulse::trigger(double impulse, double contactSeconds, double dt)
 	{
-		length = std::max(1, static_cast<int>(std::lround(contactSeconds / dt)));
-		const double duration = length * dt;
-		peak = PI * impulse / (2.0 * duration);
-		index = 0;
+		const double tau = contactSeconds / TIME_CONSTANTS;
+		decay = std::exp(-dt / tau);
+		rise = impulse * (1.0 - decay) / (decay * dt); // so that the samples sum to the impulse
+		force = 0.0;
+		remaining = static_cast<int>(std::ceil(LAST_TIME_CONSTANT * tau / dt));
 	}
 
 	void StrikePulse::stop()
 	{
-		index = length;
+		remaining = 0;
 	}
 
 	// Contact force (N) during this sample.
 	double StrikePulse::next()
 	{
-		if (index >= length)
+		if (remaining <= 0)
 			return 0.0;
-		const double value = peak * std::sin(PI * (index + 0.5) / length);
-		++index;
-		return value;
+		--remaining;
+		rise *= decay;
+		force = decay * force + (1.0 - decay) * rise;
+		return force;
 	}
 }

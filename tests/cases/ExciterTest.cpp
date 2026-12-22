@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include "core/exciters/ContactModel.h"
 #include "core/exciters/LipsExciter.h"
+#include "core/exciters/StrikePulse.h"
 #include "core/DidjRadiation.h"
 #include <cstdio>
 #include <vector>
@@ -334,6 +336,36 @@ namespace grmtest
 			return ok;
 		}
 
+		// A stronger blow never makes a mode quieter, whatever the mallet and the pitch, and a stick climbs evenly.
+		bool evenBlows()
+		{
+			using namespace instrument;
+			constexpr double rate = 48000.0, step = 0.05, steepest = 5.0;
+			double worst = 1e9, steep = 0.0;
+			for (double hardness : {0.2, 0.5, 0.8, 1.0})
+				for (double hz = 200.0; hz < 12000.0; hz *= 1.2)
+				{
+					double last = 0.0;
+					for (double velocity = 0.3; velocity < 1.0 + 0.5 * step; velocity += step)
+					{
+						StrikePulse pulse;
+						const double struck = ContactModel::struckHardness(hardness, std::pow(velocity, MIDI_VELOCITY_HARDNESS_CURVE));
+						pulse.trigger(velocity, ContactModel::contactTime(struck, velocity), 1.0 / rate);
+						std::complex<double> sum = 0.0;
+						for (int i = 0; pulse.isActive(); ++i)
+							sum += pulse.next() * std::polar(1.0, -2.0 * PI * hz * i / rate);
+						const double level = 20.0 * std::log10(std::abs(sum));
+						if (last != 0.0)
+						{
+							worst = std::min(worst, level - last);
+							steep = hardness == 1.0 ? std::max(steep, level - last) : steep;
+						}
+						last = level;
+					}
+				}
+			return expect(worst > 0.0 && steep < steepest, "a stronger blow is louder at every pitch: by %.2f dB at least, %.2f dB at most with a stick", worst, steep);
+		}
+
 		// Recorded drones keep energy up to 16 kHz: the factory one must not stop short, as under a filter.
 		bool didgeridooAir()
 		{
@@ -430,6 +462,7 @@ namespace grmtest
 		using namespace instrument;
 		bool ok = lipLoads() && cheekBreath();
 		ok &= didgeridooAir();
+		ok &= evenBlows();
 		for (double rate : {44100.0, 48000.0, 96000.0})
 			ok &= didgeridooTract(rate) && coupledCalls(rate) && didgeridooRadiation(rate) && voiceGrowl(rate) && mouthSize(rate);
 

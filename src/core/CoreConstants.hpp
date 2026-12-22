@@ -227,6 +227,8 @@ namespace instrument
 	constexpr double STRIKE_CONTACT_HARD_SECONDS = 0.0003;
 	constexpr double STRIKE_HERTZ_VELOCITY_EXPONENT = -0.2;
 	constexpr double STRIKE_MIN_VELOCITY = 0.05;
+	// Of the softening of felt under a light blow, what the hardest stick keeps (felt: up to half of Hardness; estimate).
+	constexpr double STRIKE_STICK_GIVE = 0.25;
 	// Impulse (N.s) per unit of force knob and velocity; matches the 0.1 engine's strike at 48 kHz.
 	constexpr double STRIKE_IMPULSE_SECONDS = 4.34e-4;
 
