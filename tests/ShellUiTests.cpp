@@ -4,10 +4,11 @@
 #include "support/EditorHarness.hpp"
 #include "widgets/BodyView.h"
 #include "widgets/KeyboardDock.h"
-#include "widgets/StageScene.h"
+#include "widgets/HaloView.h"
+#include "widgets/RoomPlan.h"
 #include <cstdio>
 
-// The window itself: its views and what is docked, the look of the project, the body and the stage pulled by the mouse, the
+// The window itself: its views and what is docked, the look of the project, the body and the room pulled by the mouse, the
 // keys of the screen.
 int main(int argc, char **argv)
 {
@@ -28,7 +29,7 @@ int main(int argc, char **argv)
 	};
 	const auto shows = [&](const char *name) { return named<juce::Component>(editor, name) != nullptr; };
 
-	for (const char *name : {"Focus", "Stage", "Gestures", "Overview"})
+	for (const char *name : {"Focus", "Gestures", "Room", "Overview"})
 	{
 		auto *rail = findVisible<NavRail>(editor, [](const auto &) { return true; });
 		check(rail && press(*rail, name) && findVisible<juce::Component>(*rail->getParentComponent(), [&](const auto &c) { return c.getName() == name && dynamic_cast<const juce::Button *>(&c) == nullptr; }), name);
@@ -86,29 +87,26 @@ int main(int argc, char **argv)
 	keys->mouseUp(mouse(*keys, key, key, {}, 1, false));
 	check(silence < 1e-5f && loudest > 1e-4f, "a key of the screen is heard");
 
-	// The stage: a player pulled aside takes their sound with them.
-	showView(*processor, editor, MainView::Stage);
-	auto *scene = named<StageScene>(editor, "Stage scene");
-	auto *player = named<MusicianView>(editor, "m1_musician");
-	if (!scene || !player)
+	// The room: a module pulled aside takes its sound with it.
+	showView(*processor, editor, MainView::Room);
+	auto *plan = named<RoomPlan>(editor, "Room plan");
+	if (!plan)
 		return 1;
-	const auto at = player->getBounds().toFloat().getCentre().translated(0.0f, 40.0f);
+	const auto at = plan->placeOf(0);
 	const float pan = state.getRawParameterValue("m1_pan")->load(), away = state.getRawParameterValue("m1_distance")->load();
-	dragMouse(*scene, at, at.translated(120.0f, -60.0f));
-	check(state.getRawParameterValue("m1_pan")->load() > pan && state.getRawParameterValue("m1_distance")->load() > away, "a player moved to the right and away is heard there");
+	dragMouse(*plan, at, at.translated(120.0f, -60.0f));
+	check(state.getRawParameterValue("m1_pan")->load() > pan && state.getRawParameterValue("m1_distance")->load() > away, "a module moved to the right and away is heard there");
 
-	// The look: of the window, of each module, of who plays; it belongs to the session.
+	// The look: of the window, of each module; it belongs to the session.
 	auto &look = view.look;
 	const auto plain = ui::moduleColour(1);
 	check(press(editor, "Look") && named<juce::ComboBox>(editor, "look_window"), "the look has its dialog");
 	auto *second = named<juce::ComboBox>(editor, "m2_look_skin");
-	auto *who = named<juce::ComboBox>(editor, "m2_look_character");
-	if (!second || !who)
+	if (!second)
 		return 1;
 	second->setSelectedId(2 + SkinEmbers, juce::sendNotificationSync);
-	who->setSelectedId(1 + CharacterStones, juce::sendNotificationSync);
 	frames(editor);
-	check(look.skins[1].load() == 1 + SkinEmbers && look.characters[1].load() == CharacterStones, "a module takes a skin and a character of its own");
+	check(look.skins[1].load() == 1 + SkinEmbers && named<HaloView>(editor, "m2_halo"), "a module takes a skin of its own, seen on its halo");
 	check(ui::moduleColour(1) != plain && Skins::id() == SkinLacquer && named<juce::ComboBox>(editor, "look_window"), "the window is drawn again, its dialog stays");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]));
@@ -126,18 +124,17 @@ int main(int argc, char **argv)
 		check(ui::moduleColour(1) != plain, "and this one its own");
 	}
 	other->setStateInformation(session.getData(), static_cast<int>(session.getSize()));
-	check(other->viewState().look.read() == look.read() && other->viewState().shown() == MainView::Stage, "a session finds its look and its view again");
+	check(other->viewState().look.read() == look.read() && other->viewState().shown() == MainView::Room, "a session finds its look and its view again");
 	bool all = true;
 	for (int skin = 0; skin < SkinCount; ++skin)
-		for (int character = 0; character < CharacterCount; ++character)
+		for (int which = 0; which < static_cast<int>(MainView::Count); ++which)
 		{
 			look.skin.store(skin);
-			for (auto &one : look.characters)
-				one.store(character);
+			view.view.store(which);
 			frames(editor, 2);
-			all &= Skins::id() == skin && shows("Stage scene") && editor.createComponentSnapshot(editor.getLocalBounds(), true, 0.25f).isValid();
+			all &= Skins::id() == skin && editor.createComponentSnapshot(editor.getLocalBounds(), true, 0.25f).isValid();
 		}
-	check(all, "every skin and every character can be drawn");
+	check(all, "every view can be drawn in every skin");
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

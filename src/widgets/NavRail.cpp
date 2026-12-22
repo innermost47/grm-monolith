@@ -50,12 +50,12 @@ private:
 NavRail::NavRail(UiContext &context) : ui(context)
 {
 	using instrument::MainView;
-	for (const auto &[name, icon] : {std::pair{"Overview", ui::IconId::viewOverview}, {"Focus", ui::IconId::viewFocus}, {"Stage", ui::IconId::viewStage}, {"Gestures", ui::IconId::viewGestures}})
+	for (const auto &[name, icon, view] : {std::tuple{"Overview", ui::IconId::viewOverview, MainView::Overview}, {"Focus", ui::IconId::viewFocus, MainView::Focus}, {"Gestures", ui::IconId::viewGestures, MainView::Gestures}, {"Room", ui::IconId::viewRoom, MainView::Room}})
 	{
-		const auto view = static_cast<MainView>(views.size());
-		views.push_back(std::make_unique<Item>(name, icon));
-		views.back()->onClick = [this, view] { ui.show(view, -1); };
-		addAndMakeVisible(*views.back());
+		views.push_back({view, std::make_unique<Item>(name, icon)});
+		auto &item = *views.back().second;
+		item.onClick = [this, view = view] { ui.show(view, -1); };
+		addAndMakeVisible(item);
 	}
 	for (const auto &[name, dock] : {std::pair{"Sequencer", &ui.view.sequencer}, {"Keyboard", &ui.view.keyboard}, {"Mixer", &ui.view.mixer}})
 	{
@@ -70,7 +70,7 @@ NavRail::NavRail(UiContext &context) : ui(context)
 		addAndMakeVisible(*docks.back());
 	}
 	look = std::make_unique<Item>("Look", ui::IconId::viewLook);
-	look->setTooltip("The look of this project: its skins, and who plays each module");
+	look->setTooltip("The look of this project: its skin, and those of its modules");
 	look->onClick = [this] { LookPanel::open(ui); };
 	addAndMakeVisible(*look);
 	refresh();
@@ -80,8 +80,8 @@ NavRail::~NavRail() = default;
 
 void NavRail::refresh()
 {
-	for (std::size_t i = 0; i < views.size(); ++i)
-		views[i]->setToggleState(static_cast<int>(i) == ui.view.view.load(), juce::dontSendNotification);
+	for (auto &[view, item] : views)
+		item->setToggleState(view == ui.view.shown(), juce::dontSendNotification);
 	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer};
 	for (std::size_t i = 0; i < docks.size(); ++i)
 		docks[i]->setToggleState(states[i]->load(), juce::dontSendNotification);
@@ -101,7 +101,7 @@ void NavRail::resized()
 	auto area = getLocalBounds().reduced(6, 6);
 	look->setBounds(area.removeFromBottom(VIEW_HEIGHT));
 	area.removeFromTop(TITLE);
-	for (auto &item : views)
+	for (auto &[view, item] : views)
 	{
 		item->setBounds(area.removeFromTop(VIEW_HEIGHT));
 		area.removeFromTop(GAP);

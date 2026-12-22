@@ -163,6 +163,20 @@ namespace instrument
 				modes[i * MODES_PER_MODULE + k].move(distance);
 	}
 
+	void TarabStrings::shine(ModuleLight &light, double gain) const
+	{
+		if (!moving)
+			return;
+		for (int i = 0; i < tarab::CAPACITY; ++i)
+			for (int k = 0; k < counts[i]; ++k)
+			{
+				const auto &m = modes[i * MODES_PER_MODULE + k];
+				const double heard = gain * pickups[i * MODES_PER_MODULE + k];
+				if (const double power = 0.5 * heard * heard * (m.x * m.x + m.v * m.v); power > 0.0)
+					light.add(std::atan2(m.sine, m.cosine) * rate / (2.0 * PI), power, k);
+			}
+	}
+
 	double TarabStrings::energy() const
 	{
 		double total = 0.0;

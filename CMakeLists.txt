@@ -124,9 +124,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ViewMemory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleInstrument.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerInstrument.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ScreenKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadTrace.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LightMeter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
@@ -243,6 +243,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/TopologyRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/VocalTractTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/SequencerData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/light/LightBoard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/light/PitchColour.cpp
 )
 
 target_sources(GrmMonolith PRIVATE
@@ -258,6 +260,8 @@ target_sources(GrmMonolith PRIVATE
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
+    src/light/Halo.cpp
+    src/widgets/BodyMotion.cpp
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
@@ -269,6 +273,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/GestureSlot.cpp
     src/widgets/GestureTabs.cpp
     src/widgets/GesturesPage.cpp
+    src/widgets/HaloView.cpp
     src/widgets/IconButton.cpp
     src/widgets/KeyboardDock.cpp
     src/widgets/KnobSheet.cpp
@@ -286,7 +291,6 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModulePowerSwitch.cpp
     src/widgets/ModuleSoundButton.cpp
     src/widgets/ModuleTabs.cpp
-    src/widgets/MusicianView.cpp
     src/widgets/NavRail.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/OverviewPage.cpp
@@ -306,8 +310,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/Segments.cpp
     src/widgets/SequencerDock.cpp
     src/widgets/SitarEditor.cpp
-    src/widgets/StagePage.cpp
-    src/widgets/StageScene.cpp
+    src/widgets/RoomPage.cpp
     src/widgets/StepCurveLanes.cpp
     src/widgets/StepEditor.cpp
     src/widgets/SympathyGraph.cpp
@@ -319,9 +322,7 @@ target_sources(GrmMonolith PRIVATE
     src/style/Assets.cpp
     src/style/BodySketch.cpp
     src/style/BrushStroke.cpp
-    src/style/CharacterSketch.cpp
     src/style/IconLibrary.cpp
-    src/style/MusicianSketch.cpp
     src/style/SketchShapes.cpp
     src/style/Skins.cpp
     src/style/Textures.cpp
@@ -332,22 +333,6 @@ target_sources(GrmMonolith PRIVATE
     src/style/bodies/PlateDrawing.cpp
     src/style/bodies/StringDrawing.cpp
     src/style/bodies/TubeDrawing.cpp
-    src/style/held/BarsHeld.cpp
-    src/style/held/BellHeld.cpp
-    src/style/held/DrumHeld.cpp
-    src/style/held/EndFluteHeld.cpp
-    src/style/held/FiddleHeld.cpp
-    src/style/held/FrameDrumHeld.cpp
-    src/style/held/LongTubeHeld.cpp
-    src/style/held/LuteHeld.cpp
-    src/style/held/PlateHeld.cpp
-    src/style/held/ShakerHeld.cpp
-    src/style/held/SideFluteHeld.cpp
-    src/style/held/ZitherHeld.cpp
-    src/style/characters/Enso.cpp
-    src/style/characters/Lantern.cpp
-    src/style/characters/Reeds.cpp
-    src/style/characters/Stones.cpp
 )
 
 target_include_directories(GrmMonolith PRIVATE

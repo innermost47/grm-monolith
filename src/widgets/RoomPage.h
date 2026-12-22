@@ -11,27 +11,22 @@
 #include "RoomKeyView.h"
 #include "RoomModeWatcher.h"
 #include "RoomPlan.h"
-#include "Segments.h"
-#include "StageScene.h"
 
-// The room and who stands where in it.
-class StagePage final : public juce::Component, private FrameClock::Listener
+// The room: its walls, and where each module stands in it.
+class RoomPage final : public juce::Component, private FrameClock::Listener
 {
 public:
-	explicit StagePage(UiContext &context);
-	~StagePage() override;
+	explicit RoomPage(UiContext &context);
+	~RoomPage() override;
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 
 private:
 	void frame(double elapsedSeconds) override;
 	void select(int module);
-	void showSeen();
 
 	UiContext &ui;
-	StageScene scene;
 	RoomPlan plan;
-	Segments seen;
 	ParamSwitch power, keyed;
 	ParamMenu walls, floor, ceiling;
 	ParamKnob size, furnish, depth, phase;

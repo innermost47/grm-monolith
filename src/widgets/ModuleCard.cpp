@@ -37,6 +37,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	source.onClick = [this] { ModuleDialogs::showSource(ui, module); };
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
+	body.setHead(HEAD);
 	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &geom, &material, &exciter, &gestures})
 		addAndMakeVisible(part);
 	addChildComponent(source);
@@ -95,7 +96,7 @@ void ModuleCard::resized()
 	const int spare = area.getHeight() - fixed - rows * ParamKnob::MIN_HEIGHT;
 	const int bodyHeight = juce::jlimit(BODY_MIN, BODY_MAX, spare * 3 / 5 + 20);
 	auto head = area.removeFromTop(HEAD);
-	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))));
+	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	head.reduce(PAD, 0);
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));

@@ -10,7 +10,6 @@
 #include "ModuleSoundButton.h"
 #include "ListensPanel.h"
 #include "ModulePowerSwitch.h"
-#include "MusicianView.h"
 #include "Segments.h"
 
 // A module on its own, in Focus: its body large, all its knobs, its gestures, its breath and what it listens to.
@@ -26,7 +25,6 @@ public:
 private:
 	void refresh();
 	void showSide(int side);
-	void showFigure();
 
 	UiContext &ui;
 	const int module;
@@ -36,8 +34,6 @@ private:
 	IconButton settings;
 	juce::TextButton source;
 	BodyView body;
-	MusicianView player;
-	Segments figure;
 	ParamMenu geom, material, exciter;
 	std::unique_ptr<ParamMenu> instrument;
 	ModuleSoundButton sounds;

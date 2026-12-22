@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include "../core/GesturePreview.h"
+#include "../light/LightBoard.h"
 #include "../models/ViewState.hpp"
 #include "FrameClock.h"
 #include "Modal.h"
@@ -19,6 +20,7 @@ struct UiContext
 	instrument::ViewState &view;
 	instrument::GesturePreview &gestures;
 	FrameClock &frames;
+	const instrument::light::LightBoard &light; // up to date before the clock ticks
 	// The MIDI Learn menu of a parameter, over `target`.
 	std::function<void(const juce::String &parameterId, juce::Component *target)> learn;
 	std::function<void(std::unique_ptr<Modal>)> present;

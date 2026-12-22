@@ -7,9 +7,9 @@
 RoomCard::RoomCard(UiContext &context) : ui(context), plan(context, false)
 {
 	setName("Room card");
-	stage.onClick = [this] { ui.show(instrument::MainView::Stage, -1); };
+	open.onClick = [this] { ui.show(instrument::MainView::Room, -1); };
 	addAndMakeVisible(plan);
-	addAndMakeVisible(stage);
+	addAndMakeVisible(open);
 	ui.frames.add(this);
 }
 
@@ -41,6 +41,6 @@ void RoomCard::resized()
 {
 	auto area = getLocalBounds();
 	auto head = area.removeFromTop(46);
-	stage.setBounds(head.removeFromRight(118).reduced(8, 8));
+	open.setBounds(head.removeFromRight(118).reduced(8, 8));
 	plan.setBounds(area.withTrimmedBottom(30).reduced(4, 0));
 }

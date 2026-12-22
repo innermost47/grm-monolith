@@ -5,6 +5,7 @@
 #include "core/exciters/PluckExciter.h"
 #include <memory>
 #include "models/PassiveMode.hpp"
+#include "models/SoundLight.hpp"
 #include "models/TarabPlan.hpp"
 
 namespace instrument
@@ -20,6 +21,7 @@ namespace instrument
 		void move(double distance);
 		double energy() const;
 		double sample() const { return output; }
+		void shine(ModuleLight &light, double gain) const;
 
 	private:
 		void touch(int row, double velocity);

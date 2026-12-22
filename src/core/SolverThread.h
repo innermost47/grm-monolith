@@ -10,6 +10,7 @@
 #include "models/Model.hpp"
 #include "models/PatternModel.hpp"
 #include "models/SequencerData.h"
+#include "models/SolvedBodies.hpp"
 
 namespace instrument
 {
@@ -21,7 +22,7 @@ namespace instrument
 	{
 	public:
 		SolverThread(const ParameterSource &source, TripleBuffer<Model> &output, const SequencerData *sequencer = nullptr,
-					 TripleBuffer<PatternModel> *patternOutput = nullptr);
+					 TripleBuffer<PatternModel> *patternOutput = nullptr, TripleBuffer<SolvedBodies> *shown = nullptr);
 		~SolverThread();
 
 		SolverThread(const SolverThread &) = delete;
@@ -35,6 +36,7 @@ namespace instrument
 		const ParameterSource &source;
 		TripleBuffer<Model> &output;
 		const SequencerData *sequencer;
+		TripleBuffer<SolvedBodies> *shown; // the bodies alone, for the window
 		std::unique_ptr<PatternSoundSolver> patternSounds;
 		std::atomic<bool> shouldStop{false};
 		std::atomic<double> sampleRate{0.0};

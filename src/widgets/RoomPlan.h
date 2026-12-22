@@ -5,7 +5,7 @@
 #include <vector>
 #include "ModulePlace.h"
 
-// The room seen from above, around the listener: each module where its pan and its distance put it, glowing as it sounds.
+// The room seen from above, around the listener: each module where its pan and its distance put it, in its halo.
 // Distances are drawn on a logarithmic scale, as the ear hears them: walls look bent because they are far at their corners.
 class RoomPlan final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
@@ -27,7 +27,8 @@ private:
 	struct Source
 	{
 		std::atomic<float> *pan, *distance;
-		float shownPan = -9.0f, shownDistance = -1.0f, glow = 0.0f;
+		float shownPan = -9.0f, shownDistance = -1.0f;
+		bool lit = false;
 	};
 	void frame(double elapsedSeconds) override;
 	void measure(); // the walls and the scale, for the size of the room

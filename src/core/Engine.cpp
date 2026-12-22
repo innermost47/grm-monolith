@@ -27,6 +27,7 @@ namespace instrument
 			stem.prepare(sr);
 		for (auto &compressor : voiceCompressors)
 			compressor.prepare(sr);
+		light.prepare(sr);
 		roomPrepared = true;
 	}
 
@@ -80,6 +81,7 @@ namespace instrument
 		}
 		masterPeakL.store(0.0f);
 		masterPeakR.store(0.0f);
+		light.reset();
 	}
 
 	void Engine::configureRooms()
@@ -305,8 +307,28 @@ namespace instrument
 		if (!transport.playing)
 			blockTransport.ppq = nextLfoPpq;
 		for (int m = 0; m < NUM_MODULES; ++m)
-			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
+			blockPower[m] = blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
 		blockPeakL = blockPeakR = 0.0f;
+		blockSamples = 0;
+	}
+
+	void Engine::shine()
+	{
+		for (light.advance(blockSamples, blockPower); light.due(); light.step())
+		{
+			if (light.slot() < RENDER_VOICES)
+			{
+				voiceAt(light.slot()).shine(light.picture());
+				continue;
+			}
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				auto &module = light.picture().modules[static_cast<std::size_t>(m)];
+				sympatheticWires[m].shine(module, tarabLevel[m]);
+				if (!rigs[m].resting())
+					drones[m].shine(module);
+			}
+		}
 	}
 
 	void Engine::endBlock()
@@ -319,10 +341,11 @@ namespace instrument
 			const Lungs *lungs = nullptr;
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
-				auto &voice = i < VOICE_POOL_SIZE ? voices[i] : i == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[i - VOICE_POOL_SIZE - 1];
+				auto &voice = voiceAt(i);
 				if (lungs == nullptr)
 					lungs = voice.lungs(m);
 				struckKeys[m].fetch_or(voice.takeStrokes(m), std::memory_order_relaxed);
+				light.struck(m, voice.takeAttacks(m));
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
 			}
@@ -331,6 +354,7 @@ namespace instrument
 		}
 		masterPeakL.store(blockPeakL);
 		masterPeakR.store(blockPeakR);
+		shine();
 	}
 
 	void Engine::mixVoice(ModularVoice &v, int index, ModuleSignals &modules,
@@ -489,11 +513,12 @@ namespace instrument
 		auto *right = buses.mainRight != nullptr ? buses.mainRight + startSample : nullptr;
 		const double headroomGain = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
 		const double levelGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
-		const double masterGain = headroomGain * levelGain;
+		const double masterGain = headroomGain * levelGain, unmastered = 1.0 / (levelGain * levelGain);
 		const double ppqPerSample = blockTransport.bpm > 0.0 && sampleRate > 0.0
 			? blockTransport.bpm / (SECONDS_PER_MINUTE * sampleRate)
 			: 0.0;
 		nextLfoPpq = blockTransport.ppq + static_cast<double>(startSample + numSamples) * ppqPerSample;
+		blockSamples += numSamples;
 
 		for (int i = 0; i < numSamples; ++i)
 		{
@@ -554,6 +579,7 @@ namespace instrument
 				const double atOutputR = (modules.right[m] + boardSignal.right[m]) * masterGain;
 				blockModulePeakL[m] = std::max(blockModulePeakL[m], static_cast<float>(std::abs(atOutputL)));
 				blockModulePeakR[m] = std::max(blockModulePeakR[m], static_cast<float>(std::abs(atOutputR)));
+				blockPower[m] += (atOutputL * atOutputL + atOutputR * atOutputR) * unmastered;
 				if (!buses.hasStem(m))
 					continue;
 				double stemL, stemR;

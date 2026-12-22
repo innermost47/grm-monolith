@@ -23,6 +23,7 @@ public:
 private:
 	class Item;
 	UiContext &ui;
-	std::vector<std::unique_ptr<Item>> views, docks;
+	std::vector<std::pair<instrument::MainView, std::unique_ptr<Item>>> views;
+	std::vector<std::unique_ptr<Item>> docks;
 	std::unique_ptr<Item> look;
 };

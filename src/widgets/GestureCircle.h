@@ -3,9 +3,9 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "MusicianView.h"
+#include "HaloView.h"
 
-// The players around each other, joined by ribbons as wide as they shake one another.
+// The modules around each other, joined by ribbons as wide as they shake one another.
 class GestureCircle final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -25,7 +25,7 @@ private:
 		float shown = -1.0f;
 	};
 	UiContext &ui;
-	std::vector<std::unique_ptr<MusicianView>> players;
+	std::vector<std::unique_ptr<HaloView>> halos;
 	std::vector<Ribbon> ribbons;
 	std::vector<juce::String> captions;
 	int selected = -1;

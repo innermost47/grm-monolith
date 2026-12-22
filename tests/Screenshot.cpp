@@ -10,8 +10,8 @@
 
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
 //   GrmScreenshot <file.png> [name=value ...]
-// Names: view (0 to 3), module, side, player, musicians, sequencer, keyboard, mixer, skin, skin1.., character1.., gesture1..: as
-// a session keeps them (ViewMemory); preset (a factory name), play (seconds), look (the dialog), width, height.
+// Names: view (0 to 4), module, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
+// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), look (the dialog), width, height.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -63,6 +63,9 @@ int main(int argc, char **argv)
 		for (int i = 0; i < static_cast<int>(seconds * 48000.0 / 512.0); ++i)
 			processor->processBlock(audio, midi);
 	};
+	for (int i = 0; i < options.getNumAttributes(); ++i)
+		if (auto *parameter = processor->getAPVTS().getParameter(options.getAttributeName(i)))
+			parameter->setValueNotifyingHost(parameter->convertTo0to1(options.getAttributeValue(i).getFloatValue()));
 	if (options.hasAttribute("play")) // as it is after that many seconds of the sequence
 	{
 		processor->setRateAndBufferSizeDetails(48000.0, 512);

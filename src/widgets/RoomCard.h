@@ -3,7 +3,7 @@
 #pragma once
 #include "RoomPlan.h"
 
-// The room at a glance, in Overview: its picture, its size and walls, and the way to the Stage.
+// The room at a glance, in Overview: its picture, its size and walls, and the way to its view.
 class RoomCard final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -16,6 +16,6 @@ private:
 	void frame(double elapsedSeconds) override;
 	UiContext &ui;
 	RoomPlan plan;
-	juce::TextButton stage{"Open Stage"};
+	juce::TextButton open{"Open Room"};
 	juce::String text;
 };

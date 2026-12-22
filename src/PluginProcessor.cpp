@@ -116,7 +116,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
-	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange);
+	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange, &shownBodies);
 	presets.onProgramsChanged = [this]
 	{ updateHostDisplay(ChangeDetails().withProgramChanged(true)); };
 	presets.onPresetSaved = [this](const juce::String &name)

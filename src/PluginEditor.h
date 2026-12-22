@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include <memory>
 #include "core/GesturePreview.h"
+#include "light/LightBoard.h"
 #include "models/Look.hpp"
 #include "services/UpdateChecker.h"
 #include "style/Theme.hpp"
@@ -55,6 +56,7 @@ private:
 	juce::Rectangle<int> initialSize;
 	instrument::GesturePreview gestures;
 	FrameClock frames;
+	instrument::light::LightBoard light;
 	UiContext context;
 	instrument::LookValues look;
 	int shownView = -1;

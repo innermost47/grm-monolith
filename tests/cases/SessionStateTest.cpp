@@ -87,10 +87,9 @@ namespace grmtest
 		const juce::String name("Keys & Bells");
 		const juce::XmlElement empty("SEQUENCER"), midi("MIDI_LEARN");
 		instrument::ViewState shown;
-		shown.view.store(static_cast<int>(instrument::MainView::Stage));
+		shown.view.store(static_cast<int>(instrument::MainView::Room));
 		shown.look.skin.store(instrument::SkinMoss);
 		shown.look.skins[2].store(1 + instrument::SkinNight);
-		shown.look.characters[1].store(instrument::CharacterReeds);
 		shown.module.store(2);
 		shown.mixer.store(true);
 		shown.gesture[3].store(6);
@@ -106,7 +105,7 @@ namespace grmtest
 			if (session.view)
 				instrument::ViewMemory::fromXml(*session.view, found);
 			ok &= expect(found.look.read() == shown.look.read() && found.look.read().skinOf(2) == instrument::SkinNight && found.look.read().skinOf(0) == instrument::SkinMoss, "the project finds its look again");
-			ok &= expect(found.shown() == instrument::MainView::Stage && found.module.load() == 2 && found.mixer.load() && found.gesture[3].load() == 6 && found.sequencer.load(),
+			ok &= expect(found.shown() == instrument::MainView::Room && found.module.load() == 2 && found.mixer.load() && found.gesture[3].load() == 6 && found.sequencer.load(),
 						 "the window finds its view, its module, its docks and its gestures again");
 		}
 

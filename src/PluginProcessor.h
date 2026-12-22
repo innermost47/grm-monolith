@@ -79,6 +79,13 @@ public:
 	instrument::BreathReading breath(int module) const { return engine.breath(module); }
 	unsigned takeStrokes(int module) { return engine.takeStrokes(module); }
 	float roomNote(int module, int voice) const { return engine.roomNote(module, voice); }
+	// For the one window: what sounds, and the bodies as last solved; nullptr when it has them, but a window that opens has none.
+	const instrument::SoundLight *readLight() { return engine.readLight(); }
+	const instrument::SolvedBodies *readBodies(bool opening = false)
+	{
+		const auto *latest = shownBodies.consume();
+		return latest == nullptr && opening ? &shownBodies.held() : latest;
+	}
 
 private:
 	static BusesProperties makeBuses();
@@ -90,6 +97,7 @@ private:
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
 	instrument::TripleBuffer<instrument::Model> modelExchange;
+	instrument::TripleBuffer<instrument::SolvedBodies> shownBodies;
 	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;
 	instrument::ViewState view;

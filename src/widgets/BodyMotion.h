@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <vector>
+#include "../models/BodyPose.hpp"
+#include "UiContext.h"
+
+// How the body of a module looks now, for whoever draws it: its measures as the knobs and the gestures make them, how much it
+// moves, its light, the air of who blows.
+class BodyMotion
+{
+public:
+	BodyMotion(UiContext &context, int module);
+
+	bool advance(double elapsedSeconds); // true when it must be drawn again
+	const ui::BodyPose &pose() const { return now; }
+	const instrument::light::LightBoard::Module &light() const;
+	void paintHalo(juce::Graphics &g, juce::Point<float> centre, float radius) const; // full lungs, full radius
+	float air() const { return breath; } // 0 to 1; negative when nobody blows
+	bool inhaling() const { return drawing; }
+
+private:
+	void read();
+	float share(const char *suffix) const; // of the knob's travel, the gesture that moves it with it
+
+	UiContext &ui;
+	const int module;
+	const juce::String prefix;
+	ui::BodyPose now;
+	std::vector<float> shown; // the measures last drawn
+	float breath = -1.0f;
+	bool drawing = false, lit = false;
+	unsigned solved = 0;
+	double waited = 0.0;
+};

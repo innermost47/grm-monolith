@@ -7,7 +7,7 @@
 #include "FocusPage.h"
 #include "GesturesPage.h"
 #include "OverviewPage.h"
-#include "StagePage.h"
+#include "RoomPage.h"
 
 namespace
 {
@@ -44,8 +44,8 @@ void Desk::makePage()
 	switch (ui.view.shown())
 	{
 	case MainView::Focus: page = std::make_unique<FocusPage>(ui); break;
-	case MainView::Stage: page = std::make_unique<StagePage>(ui); break;
 	case MainView::Gestures: page = std::make_unique<GesturesPage>(ui); break;
+	case MainView::Room: page = std::make_unique<RoomPage>(ui); break;
 	default: page = std::make_unique<OverviewPage>(ui); break;
 	}
 	addAndMakeVisible(*page);

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "support/EditorHarness.hpp"
 #include "widgets/ParamControl.h"
-#include "widgets/StagePage.h"
+#include "widgets/RoomPage.h"
 #include <cstdio>
 
 // The room on the Stage and the levels in the mixer: what acts, what the keys hold, what a session keeps.
@@ -16,17 +16,17 @@ int main(int argc, char **argv)
 	auto &state = processor->getAPVTS();
 	processor->viewState().mixer.store(true);
 	GrmMonolithPluginEditor editor(*processor);
-	showView(*processor, editor, instrument::MainView::Stage);
+	showView(*processor, editor, instrument::MainView::Room);
 	bool passed = true;
 	const auto check = [&](bool ok, const char *what)
 	{
 		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
 		passed &= ok;
 	};
-	auto *stage = named<StagePage>(editor, "Stage");
+	auto *room = named<RoomPage>(editor, "Room");
 	auto *mixer = named<MixerDock>(editor, "Mixer dock");
 	auto *view = findVisible<RoomKeyView>(editor, [](const auto &) { return true; });
-	if (!stage || !mixer || !view)
+	if (!room || !mixer || !view)
 		return 1;
 	auto *mode = state.getParameter(instrument::ROOM_KEY_ID), *heard = state.getParameter(instrument::ROOM_ON_ID), *distance = state.getParameter("m1_distance");
 	distance->setValueNotifyingHost(0.7f);
@@ -41,11 +41,11 @@ int main(int argc, char **argv)
 	{
 		mode->setValueNotifyingHost(active ? 1.0f : 0.0f);
 		flushChanges();
-		bool held = distance->getValue() == original && acts(*stage, "m1_distance") == !active;
+		bool held = distance->getValue() == original && acts(*room, "m1_distance") == !active;
 		for (int m = 0; m < instrument::NUM_MODULES; ++m)
 			held &= acts(*mixer, "m" + juce::String(m + 1) + "_distance") == !active && acts(*mixer, "m" + juce::String(m + 1) + "_pan");
 		check(held, active ? "the keys hold the distances" : "the distances are free");
-		check(view->isEnabled() == active && acts(*stage, instrument::ROOM_KEY_DEPTH_ID) == active && acts(*stage, instrument::ROOM_KEY_PHASE_ID) == active && acts(*stage, instrument::ROOM_KEY_ID),
+		check(view->isEnabled() == active && acts(*room, instrument::ROOM_KEY_DEPTH_ID) == active && acts(*room, instrument::ROOM_KEY_PHASE_ID) == active && acts(*room, instrument::ROOM_KEY_ID),
 			  "the settings of the keys follow their switch");
 	}
 	for (auto size : {juce::Point<int>(1200, 822), juce::Point<int>(1920, 1080)})
@@ -53,10 +53,10 @@ int main(int argc, char **argv)
 		editor.setSize(size.x, size.y);
 		bool tidy = true;
 		std::vector<juce::Rectangle<int>> taken;
-		for (auto *child : stage->getChildren())
+		for (auto *child : room->getChildren())
 			if (auto *control = dynamic_cast<ParamControl *>(child); control && control->isVisible())
 			{
-				tidy &= !control->getBounds().isEmpty() && stage->getLocalBounds().contains(control->getBounds());
+				tidy &= !control->getBounds().isEmpty() && room->getLocalBounds().contains(control->getBounds());
 				for (const auto &other : taken)
 					tidy &= !other.intersects(control->getBounds());
 				taken.push_back(control->getBounds());
@@ -66,9 +66,9 @@ int main(int argc, char **argv)
 	mode->setValueNotifyingHost(1.0f);
 	heard->setValueNotifyingHost(0.0f);
 	flushChanges();
-	bool quiet = acts(*stage, instrument::ROOM_ON_ID) && !view->isEnabled() && acts(*mixer, "m1_distance");
+	bool quiet = acts(*room, instrument::ROOM_ON_ID) && !view->isEnabled() && acts(*mixer, "m1_distance");
 	for (const auto *id : {"coup_room", "coup_walls", "coup_floor", "coup_ceiling", "coup_furnish"})
-		quiet &= !acts(*stage, id);
+		quiet &= !acts(*room, id);
 	check(quiet, "without a room only its switch acts, and the distances still set the levels");
 	heard->setValueNotifyingHost(1.0f);
 	mode->setValueNotifyingHost(0.0f);

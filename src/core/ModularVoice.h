@@ -99,6 +99,8 @@ namespace instrument
 		// The strokes a drum has received since the last call, one bit per key of the octave.
 		const Lungs *lungs(int module) const { return active ? exciters[module].lungs() : nullptr; }
 		unsigned takeStrokes(int module) { return std::exchange(struckKeys[module], 0u); }
+		unsigned takeAttacks(int module) { return std::exchange(attacks[module], 0u); } // how many since the last call
+		void shine(SoundLight &light) const; // adds what each of its bodies sounds
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:
@@ -195,7 +197,7 @@ namespace instrument
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};
 		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
-		unsigned struckKeys[NUM_MODULES] = {};
+		unsigned struckKeys[NUM_MODULES] = {}, attacks[NUM_MODULES] = {};
 		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
 		bool handRests[NUM_MODULES] = {};
 		double moduleStrikeZone[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,

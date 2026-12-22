@@ -76,6 +76,14 @@ namespace instrument
 					bridge.connect(bodies[i]);
 	}
 
+	void ChikariStrings::shine(ModuleLight &light) const
+	{
+		if (plan.enabled)
+			for (int i = 0; i < chikari::COUNT; ++i)
+				if (plan.wires[i])
+					bodies[i].shine(light, 1.0 / rate, 1.0, false);
+	}
+
 	double ChikariStrings::tick()
 	{
 		double out = 0.0;

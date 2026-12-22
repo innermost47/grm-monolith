@@ -9,16 +9,16 @@
 #include "ModuleCircle.h"
 #include "ModuleTabs.h"
 
-namespace { constexpr int CAPTION = 44; constexpr float SIDE = 0.46f; } // of the height, each player
+namespace { constexpr int CAPTION = 44, WRITTEN = 230; constexpr float SIDE = 0.46f; } // of the height, each module
 
 GestureCircle::GestureCircle(UiContext &context) : ui(context), captions(static_cast<std::size_t>(instrument::NUM_MODULES))
 {
 	setName("Gesture circle");
 	for (int a = 0; a < instrument::NUM_MODULES; ++a)
 	{
-		players.push_back(std::make_unique<MusicianView>(ui, a));
-		players.back()->onClick = [this, a] { ui.view.module.store(a); };
-		addAndMakeVisible(*players.back());
+		halos.push_back(std::make_unique<HaloView>(ui, a));
+		halos.back()->onClick = [this, a] { ui.view.module.store(a); };
+		addAndMakeVisible(*halos.back());
 		for (int b = a + 1; b < instrument::NUM_MODULES; ++b)
 			ribbons.push_back({a, b, ui.state.getParameter(instrument::ParameterRegistry::couplingId(a, b))});
 	}
@@ -36,8 +36,8 @@ juce::Point<float> GestureCircle::centreOf(int module) const
 void GestureCircle::resized()
 {
 	const float tall = SIDE * static_cast<float>(getHeight());
-	for (int m = 0; m < static_cast<int>(players.size()); ++m)
-		players[static_cast<std::size_t>(m)]->setBounds(juce::Rectangle<float>(tall, tall - CAPTION).withCentre(centreOf(m).translated(0.0f, -0.5f * CAPTION)).toNearestInt());
+	for (int m = 0; m < static_cast<int>(halos.size()); ++m)
+		halos[static_cast<std::size_t>(m)]->setBounds(juce::Rectangle<float>(tall, tall - CAPTION).withCentre(centreOf(m).translated(0.0f, -0.5f * CAPTION)).toNearestInt());
 }
 
 void GestureCircle::frame(double)
@@ -77,14 +77,14 @@ void GestureCircle::paint(juce::Graphics &g)
 		g.setGradientFill(juce::ColourGradient(ui::moduleColour(ribbon.from).withAlpha(0.25f + 0.65f * value), a, ui::moduleColour(ribbon.to).withAlpha(0.25f + 0.65f * value), b, false));
 		g.fillPath(BrushStroke::along(points, 2.0f + 40.0f * value));
 	}
-	for (int m = 0; m < static_cast<int>(players.size()); ++m)
+	for (int m = 0; m < static_cast<int>(halos.size()); ++m)
 	{
-		const auto place = players[static_cast<std::size_t>(m)]->getBounds();
-		const auto text = place.withY(place.getBottom()).withHeight(CAPTION).expanded(30, 0);
+		const auto place = halos[static_cast<std::size_t>(m)]->getBounds();
+		const auto text = place.withY(place.getBottom()).withHeight(CAPTION).withSizeKeepingCentre(WRITTEN, CAPTION);
 		if (m == selected)
 		{
 			g.setColour(ui::moduleWell(m));
-			g.fillRoundedRectangle(text.toFloat().reduced(20.0f, 0.0f), 14.0f);
+			g.fillRoundedRectangle(text.toFloat(), 14.0f);
 		}
 		g.setColour(ui::moduleInk(m));
 		g.setFont(juce::FontOptions(17.0f, juce::Font::bold));

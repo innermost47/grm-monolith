@@ -7,12 +7,13 @@
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
 	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()),
-	  context{p, p.getAPVTS(), p.viewState(), gestures, frames,
+	  context{p, p.getAPVTS(), p.viewState(), gestures, frames, light,
 			  [this](const juce::String &id, juce::Component *target) { showMidiLearnMenu(id, target); },
 			  [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); },
 			  [this](instrument::MainView view, int module) { desk->show(view, module); }},
 	  vblankAttachment(this, [this](double timestampSec) { frame(timestampSec); })
 {
+	light.rest(*processor.readBodies(true));
 	contentRoot.setName(ui::CONTENT_NAME);
 	addAndMakeVisible(contentRoot);
 	addMouseListener(this, true);
@@ -108,6 +109,9 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	syncFullScreen();
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());
+	light.take(processor.readLight(), elapsed);
+	if (const auto *bodies = processor.readBodies())
+		light.rest(*bodies);
 	blinkAge += elapsed;
 	if (blinkAge >= MIDI_LEARN_BLINK_SECONDS)
 	{

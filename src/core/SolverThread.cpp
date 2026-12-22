@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SolverThread.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <vector>
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
@@ -18,8 +20,8 @@ namespace instrument
 	}
 
 	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out, const SequencerData *sequencerData,
-							   TripleBuffer<PatternModel> *patternOutput)
-		: source(src), output(out), sequencer(sequencerData)
+							   TripleBuffer<PatternModel> *patternOutput, TripleBuffer<SolvedBodies> *window)
+		: source(src), output(out), sequencer(sequencerData), shown(window)
 	{
 		if (sequencer != nullptr && patternOutput != nullptr)
 			patternSounds = std::make_unique<PatternSoundSolver>(*sequencer, *patternOutput);
@@ -85,6 +87,11 @@ namespace instrument
 				if (NetworkSolver::solve(settings, rate, slot, &roomCache))
 				{
 					slot.generation = generation;
+					if (shown != nullptr)
+					{
+						std::copy(std::begin(slot.modules), std::end(slot.modules), std::begin(shown->writeSlot().modules));
+						shown->publish();
+					}
 					output.publish();
 				}
 				solvedRate = rate;

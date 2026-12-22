@@ -15,7 +15,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SnareUnitTest.cpp
     cases/DidjeridooTest.cpp
     cases/HostTailTest.cpp
-    cases/PlayerInstrumentTest.cpp
+    cases/LightTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp
     cases/KickImpactTest.cpp

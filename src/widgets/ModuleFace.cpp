@@ -10,12 +10,12 @@
 
 namespace
 {
-	constexpr int GAP = 10, LEFT = 440, RIGHT = 330, PILL = 38;
+	constexpr int GAP = 10, LEFT = 440, RIGHT = 330, PILL = 38, HEAD = 46;
 }
 
 ModuleFace::ModuleFace(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }), power(context.state, prefix, ui::moduleColour(m)),
-	  settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"), body(context, m), player(context, m), figure("Figure", {"Body", "Player"}),
+	  settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"), body(context, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  sounds(context, m), knobs(context, watcher, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
@@ -26,18 +26,12 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
-	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &sounds, &geom, &material, &exciter, &knobs, &sides, &figure})
+	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &sounds, &geom, &material, &exciter, &knobs, &sides})
 		addAndMakeVisible(part);
 	addChildComponent(source);
-	addChildComponent(body);
-	addChildComponent(player);
-	figure.onChoose = [this](int index)
-	{
-		ui.view.player.store(index == 1);
-		showFigure();
-	};
-	figure.choose(ui.view.player.load() ? 1 : 0, false);
-	showFigure();
+	addAndMakeVisible(body);
+	body.setHead(HEAD);
+	body.toBack();
 	for (auto *part : std::initializer_list<juce::Component *>{&gestures, &breath, &listens})
 		addChildComponent(part);
 	sides.choose(ui.view.side.load(), false);
@@ -50,12 +44,6 @@ void ModuleFace::showSide(int index)
 	gestures.setVisible(index == static_cast<int>(instrument::FocusSide::Gestures));
 	breath.setVisible(index == static_cast<int>(instrument::FocusSide::Breath));
 	listens.setVisible(index == static_cast<int>(instrument::FocusSide::Listens));
-}
-
-void ModuleFace::showFigure()
-{
-	body.setVisible(!ui.view.player.load());
-	player.setVisible(ui.view.player.load());
 }
 
 void ModuleFace::refresh()
@@ -120,9 +108,7 @@ void ModuleFace::resized()
 	sounds.setBounds(top.removeFromRight(32));
 	top.removeFromRight(6);
 	source.setBounds(top.removeFromRight(72));
-	figure.setBounds(top.withSizeKeepingCentre(juce::jmin(150, top.getWidth() - 12), 32));
-	body.setBounds(picture.withTrimmedTop(46).reduced(4));
-	player.setBounds(body.getBounds());
+	body.setBounds(picture);
 	knobs.setBounds(sheet);
 	auto inner = side.reduced(16, 12);
 	sides.setBounds(inner.removeFromTop(40));

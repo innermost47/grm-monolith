@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "StagePage.h"
+#include "RoomPage.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
@@ -12,12 +12,12 @@ namespace
 	juce::Colour gold() { return juce::Colour(ui::palette().gold); }
 }
 
-StagePage::StagePage(UiContext &context)
-	: ui(context), scene(context), plan(context, true), seen("Seen as", {"Players", "Plan"}), power(context, instrument::ROOM_ON_ID, gold()), keyed(context, instrument::ROOM_KEY_ID, gold()), walls(context, "coup_walls", gold()),
+RoomPage::RoomPage(UiContext &context)
+	: ui(context), plan(context, true), power(context, instrument::ROOM_ON_ID, gold()), keyed(context, instrument::ROOM_KEY_ID, gold()), walls(context, "coup_walls", gold()),
 	  floor(context, "coup_floor", gold()), ceiling(context, "coup_ceiling", gold()), size(context, "coup_room", gold()), furnish(context, "coup_furnish", gold()),
 	  depth(context, instrument::ROOM_KEY_DEPTH_ID, gold()), phase(context, instrument::ROOM_KEY_PHASE_ID, gold()), keys(context.state)
 {
-	setName("Stage");
+	setName("Room");
 	power.setCaption("On");
 	size.setCaption("Size");
 	furnish.setCaption("Furnish");
@@ -25,16 +25,7 @@ StagePage::StagePage(UiContext &context)
 	keys.onEdit = [this] { ModuleDialogs::showRoomKeys(ui); };
 	for (auto *part : std::initializer_list<juce::Component *>{&plan, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys})
 		addAndMakeVisible(part);
-	plan.onSelect = scene.onSelect = [this](int m) { select(m); };
-	addChildComponent(scene);
-	addAndMakeVisible(seen);
-	seen.onChoose = [this](int index)
-	{
-		ui.view.musicians.store(index == 0);
-		showSeen();
-	};
-	seen.choose(ui.view.musicians.load() ? 0 : 1, false);
-	showSeen();
+	plan.onSelect = [this](int m) { select(m); };
 	mode = std::make_unique<RoomModeWatcher>(ui.state, [this](bool heard, bool isKeyed)
 	{
 		for (auto *part : std::initializer_list<juce::Component *>{&keyed, &walls, &floor, &ceiling, &size, &furnish})
@@ -49,16 +40,9 @@ StagePage::StagePage(UiContext &context)
 	ui.frames.add(this);
 }
 
-StagePage::~StagePage() { ui.frames.remove(this); }
+RoomPage::~RoomPage() { ui.frames.remove(this); }
 
-void StagePage::showSeen()
-{
-	scene.setVisible(ui.view.musicians.load());
-	plan.setVisible(!ui.view.musicians.load());
-	repaint();
-}
-
-void StagePage::select(int m)
+void RoomPage::select(int m)
 {
 	if (m == module)
 		return;
@@ -80,7 +64,7 @@ void StagePage::select(int m)
 	repaint();
 }
 
-void StagePage::frame(double)
+void RoomPage::frame(double)
 {
 	if (!isShowing())
 		return;
@@ -88,11 +72,10 @@ void StagePage::frame(double)
 	keys.updateNotes(ui.processor);
 }
 
-void StagePage::paint(juce::Graphics &g)
+void RoomPage::paint(juce::Graphics &g)
 {
 	const auto &p = ui::palette();
-	if (plan.isVisible())
-		ui::drawPanelFrame(g, plan.getBounds().toFloat());
+	ui::drawPanelFrame(g, plan.getBounds().toFloat());
 	ui::drawPanelFrame(g, panel.toFloat());
 	const auto title = [&g](const juce::String &text, juce::Rectangle<int> where, juce::Colour colour)
 	{
@@ -109,14 +92,12 @@ void StagePage::paint(juce::Graphics &g)
 		g.drawText(text, menu->getBounds().withX(panel.getX() + 16).withWidth(60), juce::Justification::centredLeft);
 }
 
-void StagePage::resized()
+void RoomPage::resized()
 {
 	auto area = getLocalBounds();
 	panel = area.removeFromRight(PANEL);
 	area.removeFromRight(GAP);
 	plan.setBounds(area);
-	scene.setBounds(area);
-	seen.setBounds(area.reduced(14).removeFromTop(38).removeFromLeft(190));
 	auto inner = panel.reduced(16, 12);
 	power.setBounds(inner.removeFromTop(34).removeFromRight(80));
 	const bool tight = inner.getHeight() < 560;

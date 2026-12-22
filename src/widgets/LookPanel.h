@@ -3,9 +3,9 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "MusicianView.h"
+#include "HaloView.h"
 
-// The look of the project: a skin for the window, and for each module its own skin and who plays it, mixed at will.
+// The look of the project: a skin for the window, and for each module its own, mixed at will.
 class LookPanel final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -14,15 +14,15 @@ public:
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 	static void open(UiContext &context);
-	static constexpr int WIDTH = 860, HEIGHT = 520;
+	static constexpr int WIDTH = 860, HEIGHT = 400;
 
 private:
 	void frame(double elapsedSeconds) override;
 	void refresh();
 	struct Column
 	{
-		std::unique_ptr<MusicianView> picture;
-		juce::ComboBox character, skin;
+		std::unique_ptr<HaloView> picture;
+		juce::ComboBox skin;
 	};
 	UiContext &ui;
 	juce::ComboBox window;

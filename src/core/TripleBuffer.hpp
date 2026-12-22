@@ -36,6 +36,9 @@ namespace instrument
 			return &slots[readIndex];
 		}
 
+		// Consumer side: the value consume() last gave.
+		const T &held() const { return slots[readIndex]; }
+
 	private:
 		static constexpr int INDEX_MASK = 0x3;
 		static constexpr int FRESH_FLAG = 0x4;

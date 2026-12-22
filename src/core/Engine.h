@@ -8,6 +8,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
 #include "core/KeyDelay.h"
+#include "core/LightMeter.h"
 #include "core/OutputStage.h"
 #include "core/QuietGate.h"
 #include "core/RoomDSP.h"
@@ -76,6 +77,8 @@ namespace instrument
 		BreathReading breath(int module) const { return {moduleAir[module].load(std::memory_order_relaxed), moduleInhales[module].load(std::memory_order_relaxed)}; }
 		unsigned takeStrokes(int module) { return struckKeys[module].exchange(0u, std::memory_order_relaxed); }
 		float roomNote(int module, int voice) const { return roomNotes[module][voice].load(std::memory_order_relaxed) - 1.0f; }
+		// What sounds now, for the one window that shows it; nullptr when it has the latest.
+		const SoundLight *readLight() { return light.read(); }
 
 	private:
 		LidFilter lid[NUM_MODULES];
@@ -89,6 +92,11 @@ namespace instrument
 		void playDelayedKeys(); // once per sample
 		void liftKey(int note, float velocity, unsigned modules);
 		void openVoice(int slot); // a slot the keyboard has just started, -1 for none
+		ModularVoice &voiceAt(int slot) // of RENDER_VOICES
+		{
+			return slot < VOICE_POOL_SIZE ? voices[slot] : slot == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[slot - VOICE_POOL_SIZE - 1];
+		}
+		void shine();
 
 		double sampleRate = 48000.0;
 		Model model;
@@ -135,6 +143,9 @@ namespace instrument
 
 		float blockModulePeakL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		float blockModulePeakR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
+		LightMeter light;
+		double blockPower[NUM_MODULES]{};
+		int blockSamples = 0;
 		float blockPeakL = 0.0f;
 		float blockPeakR = 0.0f;
 

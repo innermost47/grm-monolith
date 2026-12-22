@@ -14,6 +14,12 @@
 
 namespace instrument
 {
+	namespace
+	{
+		constexpr double UNSEEN = 1e-16;				  // mean square under which a mode sends no light
+		constexpr double PUSHING_FROM = 2.0 * PI * 1000.0; // rad/s, where a source that pushes the air is as loud as one that moves it
+	}
+
 	double ResonatorBank::gainForMass(double effectiveMass)
 	{
 		return std::clamp(effectiveMass / OUTPUT_REFERENCE_MASS, OUTPUT_GAIN_MIN, OUTPUT_GAIN_MAX);
@@ -205,6 +211,7 @@ namespace instrument
 			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
 		const bool guitar = instrumentBridge && noteMap->soundboard;
 		const bool doublets = p.detune > 0.0 && topology->hasDoublets();
+		halves = doublets && courseSize == 1 ? 2 : 1;
 		const double length = instrumentBridge ? mass / StringTopology::linearDensity(p) : 0.0;
 		if (threaded && sorted.count > 0 && length > noteMap->jawari->distance[0])
 			JawariContact::tune(*noteMap->jawari, sorted, length, mass, doublets);
@@ -444,6 +451,17 @@ namespace instrument
 		for (int k = 0; k < count; ++k)
 			y += at_v[k] * q[k];
 		return y;
+	}
+
+	void ResonatorBank::shine(ModuleLight &light, double dt, double gain, bool pushes) const
+	{
+		for (int k = 0; k < count; ++k)
+		{
+			const double speed = (q[k] - q1[k]) / dt, swing = omega[k] * q[k];
+			const double heard = gain * outputGain * at_p_cur[k] * (pushes ? omega[k] / PUSHING_FROM : 1.0);
+			if (const double power = 0.5 * heard * heard * (speed * speed + swing * swing); power > UNSEEN)
+				light.add(omega[k] / (2.0 * PI), power, k / (courseSize * halves));
+		}
 	}
 
 	double ResonatorBank::lipResonance(bool overblow, double fallback) const

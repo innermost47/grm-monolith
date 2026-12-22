@@ -483,6 +483,7 @@ namespace instrument
 	// The first control tick knows the transport phase before the first sample of the attack.
 	void ModularVoice::beginAttack(int i, const Model &m)
 	{
+		++attacks[i];
 		if (Drums::playsStrokes(m.modules[i]))
 			struckKeys[i] |= 1u << Drums::keyOf(strokeKey[i]);
 		// A new stroke replaces this wire's key history, never another module's.
@@ -974,6 +975,15 @@ namespace instrument
 				return true;
 		}
 		return false;
+	}
+
+	void ModularVoice::shine(SoundLight &light) const
+	{
+		if (!active)
+			return;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (!asleep(i))
+				bodies[i].shine(light.modules[static_cast<std::size_t>(i)], dt, fadeGain * moduleGain[i], bells[i].open() || headAir[i].enabled());
 	}
 
 	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)

@@ -9,6 +9,7 @@
 #include "models/DrivePoint.hpp"
 #include "models/ModeBuffer.hpp"
 #include "models/NoteMap.hpp"
+#include "models/SoundLight.hpp"
 #include "core/topologies/Topology.h"
 
 namespace instrument
@@ -57,6 +58,8 @@ namespace instrument
 		// Volume the body sweeps (m^3), what pushes the air behind it (0 for bodies that do not push air as a piston).
 		double volumeDisplacement() const;
 		double airSqueeze() const; // of the air under a pipe's film, as a share of its volume
+		// Adds each mode, as loud as it is heard. Where the air is pushed rather than moved (`pushes`), highs carry further.
+		void shine(ModuleLight &light, double dt, double gain, bool pushes) const;
 
 		// The excitation point for the coming sample, felt by self-sustained exciters.
 		DrivePoint drivePoint(double dt, double couplingForce = 0.0) const;
@@ -103,7 +106,7 @@ namespace instrument
 		double freeDisplacement(int k) const;
 
 		int count = 0;
-		int courseSize = 1;
+		int courseSize = 1, halves = 1; // wires per note, and modes per wire once split
 		int terminationCount = 0;
 		double terminationWeight = 0.0;
 		double reaction[BANK_MODE_CAPACITY], motion[BANK_MODE_CAPACITY];

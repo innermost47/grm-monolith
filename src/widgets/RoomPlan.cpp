@@ -6,12 +6,13 @@
 #include "../core/DirectPathDesign.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/RoomGeometry.h"
+#include "../light/Halo.h"
 #include "../models/ui.hpp"
 
 namespace
 {
 	constexpr double FRAME = 1.0 / 60.0;
-	constexpr float FLOOR_DB = -54.0f, SETTLES = 5.0f;
+	constexpr float HALO = 170.0f, SMALL_HALO = 58.0f; // px, the radius of one
 	constexpr double RINGS[] = {0.5, 1.0, 2.0, 5.0, 10.0, 20.0}; // m
 
 	juce::String prefixOf(int module) { return juce::String(instrument::ParameterRegistry::modulePrefix(module)); }
@@ -81,7 +82,6 @@ void RoomPlan::frame(double elapsed)
 	waited += elapsed;
 	if (!isShowing() || waited < FRAME)
 		return;
-	const float fall = std::exp(-SETTLES * static_cast<float>(waited));
 	waited = 0.0;
 	bool changed = false;
 	if (size->load() != shownSize)
@@ -92,10 +92,7 @@ void RoomPlan::frame(double elapsed)
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		auto &s = sources[static_cast<std::size_t>(m)];
-		const float peak = juce::jmax(ui.processor.getModulePeakL(m), ui.processor.getModulePeakR(m));
-		const float glow = juce::jmax(1.0f - juce::Decibels::gainToDecibels(peak, FLOOR_DB) / FLOOR_DB, s.glow * fall);
-		changed |= std::abs(glow - s.glow) > 0.004f || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
-		s.glow = glow;
+		changed |= std::exchange(s.lit, instrument::light::Halo::moves(ui.light[m])) || s.lit || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
 		s.shownPan = s.pan->load();
 		s.shownDistance = s.distance->load();
 	}
@@ -112,13 +109,7 @@ void RoomPlan::paint(juce::Graphics &g)
 		juce::Graphics::ScopedSaveState saved(g);
 		g.reduceClipRegion(walls);
 		for (int m = 0; m < static_cast<int>(sources.size()); ++m)
-		{
-			const auto &s = sources[static_cast<std::size_t>(m)];
-			const auto spot = placeOf(m);
-			const float reach = (large ? 190.0f : 62.0f) * (0.5f + 0.5f * s.glow);
-			g.setGradientFill(juce::ColourGradient(ui::moduleColour(m).withAlpha(0.12f + 0.45f * s.glow), spot, ui::moduleColour(m).withAlpha(0.0f), spot.translated(reach, 0.0f), true));
-			g.fillEllipse(juce::Rectangle<float>(2.0f * reach, 2.0f * reach).withCentre(spot));
-		}
+			instrument::light::Halo(ui.light[m], ui::moduleColour(m)).paint(g, placeOf(m), large ? HALO : SMALL_HALO);
 		if (large)
 			for (const double metres : RINGS)
 			{

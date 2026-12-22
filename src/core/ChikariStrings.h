@@ -16,6 +16,7 @@ namespace instrument
 		void strike(int key, double velocity);
 		void connect(SharedBridge &bridge);
 		double tick();
+		void shine(ModuleLight &light) const;
 
 	private:
 		std::unique_ptr<ResonatorBank[]> bodies = std::make_unique<ResonatorBank[]>(chikari::COUNT);

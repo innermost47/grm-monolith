@@ -73,10 +73,9 @@ int main(int argc, char **argv)
 	double now = 100.0;
 	bool passed = true;
 	const std::pair<const char *, instrument::MainView> views[] = {{"Overview", instrument::MainView::Overview}, {"Focus", instrument::MainView::Focus},
-		{"Stage", instrument::MainView::Stage}, {"Gestures", instrument::MainView::Gestures}};
+		{"Gestures", instrument::MainView::Gestures}, {"Room", instrument::MainView::Room}};
 	for (const auto &[name, which] : views)
 	{
-		view.player.store(true);
 		showView(*processor, editor, which);
 		std::vector<double> costs;
 		double moving = 0.0, pixels = 0.0;
