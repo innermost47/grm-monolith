@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/VoiceExciter.h"
 #include "core/VocalSolver.h"
+#include "core/topologies/VocalTractTopology.h"
 #include <algorithm>
 #include <cmath>
 
@@ -14,7 +15,7 @@ namespace instrument
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
 			phase[v] = static_cast<double>(v) / CHOIR_VOICES;
-			jitterScale[v] = 1.0;
+			jitterScale[v] = strength[v] = 1.0;
 			skipped[v] = v % 2 != 0; // the section does not growl in step
 			grain[v] = 1.0;
 			// Spread the section evenly across +/- CHOIR_SPREAD_CENTS.
@@ -24,7 +25,12 @@ namespace instrument
 		vibratoPhase = 0.0;
 		previousFlow = 0.0;
 		prime = true;
+		integrated = 0.0;
 		update(c);
+		// Throat singers hold a straight note.
+		const double vibrato = plan.throat != vocal::ClearThroat ? 0.0 : plan.style == vocal::Choir ? VIBRATO_DEPTH_CENTS : vocal::SOLO_VIBRATO_CENTS;
+		for (int v = 0; v < CHOIR_VOICES; ++v)
+			pitch[v].start(v, frequency, vibrato, sampleRate);
 		envelope.start(VOICE_ATTACK_SECONDS, VOICE_RELEASE_SECONDS, c.sampleRate);
 	}
 
@@ -32,6 +38,11 @@ namespace instrument
 	{
 		frequency = c.frequency;
 		sampleRate = c.sampleRate;
+		for (auto &p : pitch)
+			p.aim(frequency);
+		drivenByFlow = c.drivenByFlow;
+		flowKeep = std::exp(-2.0 * PI * vocal::FLOW_LEAK_HZ / sampleRate);
+		flowStep = 2.0 * PI * vocal::FLOW_REFERENCE_HZ / sampleRate;
 		closing = GLOTTAL_CLOSING_BREATHY + (GLOTTAL_CLOSING_PRESSED - GLOTTAL_CLOSING_BREATHY) * std::clamp(c.hardness, 0.0, 1.0);
 		if (plan.style != c.vocal.style)
 		{
@@ -42,7 +53,9 @@ namespace instrument
 		squeeze = plan.throat == vocal::ClearThroat ? 0.0
 			: vocal::THROAT_RELAXED + (vocal::THROAT_TIGHT - vocal::THROAT_RELAXED) * std::clamp(c.hardness, 0.0, 1.0);
 		aspiration = VocalSolver::aspiration(plan, closing);
-		drive = c.targetVelocity() * c.resistance() * VOICE_DRIVE_GAIN;
+		// A sung tract is a filter, not a load: the singer gives the same flow whatever it resonates or loses.
+		const double resistance = drivenByFlow ? 2.0 * PI * VocalTractTopology::bandwidthHz(vocal::FLOW_REFERENCE_HZ) * c.modalMass : c.resistance();
+		drive = c.targetVelocity() * resistance * VOICE_DRIVE_GAIN;
 	}
 
 	// Rosenberg pulse over one period: raised-cosine opening, quarter-cosine closing, then closed.
@@ -68,7 +81,11 @@ namespace instrument
 			const double vibrato = std::pow(2.0, VIBRATO_DEPTH_CENTS / CENTS_PER_OCTAVE * std::sin(2.0 * PI * vibratoPhase));
 			return gain * drive * legacyPulse(vibrato);
 		}
-		return gain * drive * sungPulse();
+		const double pulse = gain * drive * sungPulse();
+		if (!drivenByFlow)
+			return pulse;
+		integrated = flowKeep * integrated + flowStep * pulse;
+		return integrated;
 	}
 
 	// Retain the former operation and RNG order for saved sounds.
@@ -112,29 +129,29 @@ namespace instrument
 	double VoiceExciter::sungPulse()
 	{
 		const bool choir = plan.style == vocal::Choir;
+		const bool human = humanPitch();
 		const int section = choir ? CHOIR_VOICES : 1;
 		double flow = 0.0;
 		double air = 0.0;
 		for (int v = 0; v < section; ++v)
 		{
-			double ratio = 1.0;
+			double hertz = human ? pitch[v].next() * jitterScale[v] : frequency;
 			if (choir)
-			{
-				const double offset = static_cast<double>(v) / section;
-				const double cents = VIBRATO_DEPTH_CENTS * std::sin(2.0 * PI * (vibratoPhase + offset));
-				ratio = detune[v] * jitterScale[v] * std::exp2(cents / CENTS_PER_OCTAVE);
-			}
-			phase[v] += frequency * ratio / sampleRate;
+				hertz *= detune[v];
+			phase[v] += hertz / sampleRate;
 			if (phase[v] >= 1.0)
 			{
 				phase[v] -= std::floor(phase[v]);
 				if (squeeze > 0.0)
 					closeThroat(v);
 				// Period jitter is a cycle-to-cycle perturbation.
-				if (choir)
+				if (human)
+				{
 					jitterScale[v] = 1.0 + GLOTTAL_JITTER * noise(rng);
+					strength[v] = 1.0 + vocal::SHIMMER * noise(rng);
+				}
 			}
-			const double pulse = glottalFlow(phase[v], closing) * throatOpening(v);
+			const double pulse = glottalFlow(phase[v], closing) * throatOpening(v) * strength[v];
 			flow += pulse;
 			if (aspiration > 0.0)
 				air += pulse * noise(airRng);

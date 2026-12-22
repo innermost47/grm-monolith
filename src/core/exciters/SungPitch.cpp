@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/exciters/SungPitch.h"
+#include <algorithm>
+#include <cmath>
+#include "core/CoreConstants.hpp"
+#include "core/VocalConstants.hpp"
+
+namespace instrument
+{
+	void SungPitch::start(int singer, double hz, double depth, double sampleRate)
+	{
+		step = vocal::PITCH_REFRESH_SAMPLES / sampleRate;
+		slideKeep = std::exp(-step / vocal::SLIDE_SECONDS);
+		// The section takes neither its vibrato nor its drift from one another.
+		vibratoRate = VIBRATO_RATE_HZ * (1.0 + vocal::VIBRATO_RATE_SPREAD * singer);
+		vibratoCents = depth;
+		offset = vocal::DRIFT_SINGER_OFFSET * singer;
+		seconds = 0.0;
+		target = std::log2(hz);
+		current = target - vocal::SCOOP_CENTS / CENTS_PER_OCTAVE;
+		countdown = 0;
+	}
+
+	void SungPitch::aim(double hz)
+	{
+		target = std::log2(hz);
+	}
+
+	void SungPitch::refresh()
+	{
+		seconds += step;
+		current = target + (current - target) * slideKeep;
+		double drift = 0.0;
+		for (double rate : vocal::DRIFT_RATES_HZ)
+			drift += std::sin(2.0 * PI * rate * (seconds + offset));
+		const double settled = std::clamp((seconds - vocal::VIBRATO_DELAY_SECONDS) / vocal::VIBRATO_GROWTH_SECONDS, 0.0, 1.0);
+		const double cents = settled * vibratoCents * std::sin(2.0 * PI * vibratoRate * (seconds + offset));
+		hertz = std::exp2(current + cents / CENTS_PER_OCTAVE) * (1.0 + vocal::DRIFT_DEPTH * drift);
+	}
+
+	double SungPitch::next()
+	{
+		if (--countdown < 0)
+		{
+			refresh();
+			countdown = vocal::PITCH_REFRESH_SAMPLES - 1;
+		}
+		return hertz;
+	}
+}

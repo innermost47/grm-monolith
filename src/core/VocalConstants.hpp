@@ -28,6 +28,24 @@ namespace instrument::vocal
 	constexpr const char *HARMONIC_NAME = "Harmonic";
 	constexpr const char *STYLES[StyleCount] = {"Choir", "Solo", "Overtone", "Legacy (0.6.0)"};
 
+	// Pitch of a singer. The drift is the flutter of Klatt & Klatt ("Analysis, synthesis, and perception of voice
+	// quality variations among female and male talkers", JASA 87, 1990): three slow sines, here at their 25 % setting.
+	constexpr double DRIFT_RATES_HZ[] = {12.7, 7.1, 4.7};
+	constexpr double DRIFT_DEPTH = 0.25 / 50.0; // of the frequency, for each sine
+	constexpr double DRIFT_SINGER_OFFSET = 3.7; // s, between two singers of a section
+	// A solo vibrato is wider than that of a section, and comes once the note is settled. The depth, its onset, the
+	// slide, the scoop and the shimmer are estimates.
+	constexpr double SOLO_VIBRATO_CENTS = 45.0;
+	constexpr double VIBRATO_DELAY_SECONDS = 0.35, VIBRATO_GROWTH_SECONDS = 0.6;
+	constexpr double VIBRATO_RATE_SPREAD = 0.05; // from one singer of a section to the next
+	constexpr double SLIDE_SECONDS = 0.045;		 // time constant, from one note to the next
+	constexpr double SCOOP_CENTS = 70.0;		 // how far under the note a singer starts
+	constexpr double SHIMMER = 0.04;			 // how much a pulse differs in strength from the next
+	constexpr int PITCH_REFRESH_SAMPLES = 16;
+	// The tract is driven by the flow: under this frequency the integrated source leaks away, above it lies the voice.
+	constexpr double FLOW_LEAK_HZ = 15.0;
+	constexpr double FLOW_REFERENCE_HZ = 500.0; // first formant of a neutral 17 cm tract, c / 4L
+
 	// Source HNR design settings in dB. Index zero is exact silence of the
 	// aspiration source. These are control steps, not clinical thresholds.
 	constexpr int AIR_DB[] = {0, 40, 30, 20, 10, 0};

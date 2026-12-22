@@ -7,6 +7,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/PresetState.h"
 #include "core/VocalSolver.h"
+#include "core/exciters/SungPitch.h"
 #include "core/exciters/VoiceExciter.h"
 #include "core/topologies/VocalTractTopology.h"
 #include "models/LfoTarget.hpp"
@@ -218,7 +219,8 @@ namespace grmtest
 			const auto growl = listen(vocal::Kargyraa, 0.8), soft = listen(vocal::Kargyraa, 0.0);
 			std::printf("  octave below / 0.8 to 2.5 kHz over the note: clear %.0f / %.0f dB, squeezed %.0f / %.0f, kargyraa %.0f / %.0f, relaxed %.0f\n",
 				clear.below, clear.bright, squeezed.below, squeezed.bright, growl.below, growl.bright, soft.below);
-			return clear.below < -60.0 && squeezed.below < -20.0 && squeezed.bright > clear.bright + 3.0
+			// A clear voice is not perfectly regular either: its jitter and shimmer leave a faint floor there.
+			return clear.below < -40.0 && squeezed.below < -20.0 && squeezed.bright > clear.bright + 3.0
 				&& growl.below > -12.0 && soft.below < growl.below - 6.0;
 		}
 
@@ -248,12 +250,71 @@ namespace grmtest
 			}
 			return pass;
 		}
+
+		// The sum of the weighted formants must be the product of their filters, at every frequency and vowel.
+		bool chainedFormants()
+		{
+			constexpr int COUNT = VocalTractTopology::CHAIN_COUNT;
+			double worst = 0.0;
+			for (int who = 0; who < SINGER_COUNT; ++who)
+				for (double shape = 0.0; shape <= 1.0; shape += 0.05)
+				{
+					double f[COUNT];
+					BodyModuleParams tract;
+					tract.size = vocal::TRACT_LENGTHS[who];
+					tract.shape = shape;
+					tract.singer = who;
+					VocalTractTopology::chain(tract, f);
+					for (double hz = 105.0; hz < 7000.0; hz += 333.3)
+					{
+						double sum = 0.0, product = 1.0;
+						for (int k = 0; k < COUNT; ++k)
+						{
+							sum += VocalTractTopology::chainWeight(f, k) * vocal::FLOW_REFERENCE_HZ * vocal::FLOW_REFERENCE_HZ / (f[k] * f[k] - hz * hz);
+							product *= f[k] * f[k] / (f[k] * f[k] - hz * hz);
+						}
+						worst = std::max(worst, std::abs(sum / product - 1.0));
+					}
+				}
+			std::printf("  formants in a chain: worst error %.1e\n", worst);
+			return worst < 1e-6;
+		}
+
+		// A singer reaches the note from below, then moves around it: vibrato for a clear voice, drift only for a straight one.
+		bool livingPitch()
+		{
+			struct Swing { double first = 0.0, low = 1e9, high = -1e9; };
+			const auto sing = [](double vibratoCents)
+			{
+				SungPitch pitch;
+				pitch.start(0, 220.0, vibratoCents, DEFAULT_SAMPLE_RATE);
+				Swing swing;
+				for (int i = 0; i < 3.0 * DEFAULT_SAMPLE_RATE; ++i)
+				{
+					const double cents = CENTS_PER_OCTAVE * std::log2(pitch.next() / 220.0);
+					if (i == 0)
+						swing.first = cents;
+					if (i > 1.0 * DEFAULT_SAMPLE_RATE)
+					{
+						swing.low = std::min(swing.low, cents);
+						swing.high = std::max(swing.high, cents);
+					}
+				}
+				return swing;
+			};
+			const auto solo = sing(vocal::SOLO_VIBRATO_CENTS), straight = sing(0.0);
+			std::printf("  pitch starts %.0f cents off, vibrato %.0f to %.0f cents, straight %.0f to %.0f\n", solo.first, solo.low, solo.high, straight.low, straight.high);
+			return solo.first < -40.0 && solo.high > 40.0 && solo.high < 80.0 && solo.low < -40.0 && solo.low > -80.0
+				&& straight.high > 5.0 && straight.high < 30.0;
+		}
 	}
 
 	bool VocalTest::run()
 	{
+		const bool tube = chainedFormants(), human = livingPitch();
 		const bool source = noisePower(), older = migration(), clean = vowels(), focused = focus(), swept = sweep(), sexes = singers(), growls = throats();
 		std::printf("  source %d compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", source, older, clean, focused, swept, sexes, growls);
-		return source && older && clean && focused && swept && sexes && growls;
+		std::printf("  chained formants %d living pitch %d\n", tube, human);
+		return tube && human && source && older && clean && focused && swept && sexes && growls;
 	}
 }

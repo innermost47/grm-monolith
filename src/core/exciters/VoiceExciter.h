@@ -4,6 +4,7 @@
 #include <random>
 #include "core/CoreConstants.hpp"
 #include "core/exciters/Exciter.h"
+#include "core/exciters/SungPitch.h"
 #include "core/exciters/SustainEnvelope.h"
 
 namespace instrument
@@ -27,12 +28,17 @@ namespace instrument
 	private:
 		double legacyPulse(double vibrato);
 		double sungPulse();
+		bool humanPitch() const { return plan.style == vocal::Choir || plan.style == vocal::Solo; }
 		// What the ventricular folds let through of singer `v`'s flow, 0 to 1.
 		double throatOpening(int v) const;
 		void closeThroat(int v);
 		SustainEnvelope envelope;
 		VocalPlan plan;
+		SungPitch pitch[CHOIR_VOICES];
 		double jitterScale[CHOIR_VOICES] = {};
+		double strength[CHOIR_VOICES] = {}; // of the pulse under way
+		bool drivenByFlow = false;
+		double flowKeep = 0.0, flowStep = 0.0, integrated = 0.0;
 		double aspiration = 0.0;
 		double squeeze = 0.0;			   // see vocal::THROAT_RELAXED
 		bool skipped[CHOIR_VOICES] = {};   // kargyraa: the period between two closures

@@ -199,6 +199,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ShakeExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/StrikeExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/StrikePulse.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/SungPitch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/SustainEnvelope.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/VoiceExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/ExcitationContext.cpp

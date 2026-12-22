@@ -52,6 +52,29 @@ namespace instrument
 		}
 	}
 
+	bool VocalTractTopology::chained(const BodyModuleParams &p)
+	{
+		return p.geom == GEOM_VOCAL_TRACT && p.exciter == ExciterVoice && (p.vocal.style == vocal::Choir || p.vocal.style == vocal::Solo);
+	}
+
+	void VocalTractTopology::chain(const BodyModuleParams &p, double out[CHAIN_COUNT])
+	{
+		formants(p.shape, p.size, out, p.singer);
+		for (int k = FORMANT_COUNT; k < CHAIN_COUNT; ++k)
+			out[k] = (2 * k + 1) * SPEED_OF_SOUND / (4.0 * p.size);
+	}
+
+	// Residue of formant k in prod f_j^2 / (f_j^2 - f^2), the tube that lets the lowest frequencies through as they
+	// are. Their signs alternate.
+	double VocalTractTopology::chainWeight(const double (&f)[CHAIN_COUNT], int k)
+	{
+		double weight = f[k] * f[k] / (vocal::FLOW_REFERENCE_HZ * vocal::FLOW_REFERENCE_HZ);
+		for (int j = 0; j < CHAIN_COUNT; ++j)
+			if (j != k)
+				weight *= f[j] * f[j] / (f[j] * f[j] - f[k] * f[k]);
+		return weight;
+	}
+
 	// The lowest formant stands for the tract's "fundamental".
 	double VocalTractTopology::fundamental(const BodyModuleParams &p) const
 	{
@@ -73,6 +96,14 @@ namespace instrument
 	// Each formant is a resonance of the given bandwidth; the loss knob adds on top.
 	double VocalTractTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
+		if (chained(p))
+		{
+			double f[CHAIN_COUNT];
+			chain(p, f);
+			for (int k = 0; k < CHAIN_COUNT; ++k)
+				modes.push({f[k], chainWeight(f, k), 1.0, PI * bandwidthHz(f[k])});
+			return AirColumn::mass(TRACT_RADIUS, p.size);
+		}
 		double f[FORMANT_COUNT];
 		formants(p.shape, p.size, f, p.singer);
 		for (int k = 0; k < FORMANT_COUNT; ++k)

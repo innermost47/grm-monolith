@@ -19,6 +19,7 @@
 #include "core/Meend.h"
 #include "core/MeendConstants.hpp"
 #include "core/StringSetSolver.h"
+#include "core/topologies/VocalTractTopology.h"
 #include "core/StringSetConstants.hpp"
 #include "core/NoteScaling.h"
 #include "models/LfoTarget.hpp"
@@ -111,6 +112,7 @@ namespace instrument
 			: moduleF0[i] * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
+		c.drivenByFlow = VocalTractTopology::chained(p);
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
 			c.grainContact = set->contact;
 		c.flute = Flutes::of(p);
