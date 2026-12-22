@@ -120,7 +120,6 @@ int main()
 	board->mouseWheelMove(mouse(*board, {0.25f * width, centre}, {}, juce::ModifierKeys::commandModifier, 0, false), wheel);
 	const double after = board->view().start + 0.25 * (board->view().end - board->view().start);
 	check(board->view().end - board->view().start < 39.0 && std::abs(before - after) < 1e-6, "zooming keeps the moment under the pointer");
-	const auto framing = board->view();
 
 	const bool capture = juce::SystemStats::getEnvironmentVariable("GRM_PHRASE_PREVIEW", "") == "1";
 	if (capture)
@@ -153,6 +152,47 @@ int main()
 		lanes->setSelectedId(instrument::LfoVowel + 1, juce::sendNotificationSync);
 	}
 
+	// A take: the processor plays, a controller moves the vowel, the editor writes it.
+	{
+		length->setText("4", juce::sendNotificationSync);
+		auto *record = named<IconButton>(editor, "Phrase record");
+		check(record != nullptr, "the record button");
+		if (record == nullptr)
+			return 1;
+		const auto before = now();
+		constexpr double rate = 48000.0;
+		processor->setRateAndBufferSizeDetails(rate, 480);
+		processor->prepareToPlay(rate, 480);
+		auto &midi = processor->getMidiLearnManager();
+		int index = 0;
+		for (const auto &def : instrument::ParameterRegistry::definitions())
+		{
+			if (def.id == instrument::ParameterRegistry::modulePrefix(0) + instrument::ParameterRegistry::lfoTargetSuffix(instrument::LfoVowel))
+				midi.setMappedCC(index, 20);
+			++index;
+		}
+		record->setToggleState(true, juce::dontSendNotification);
+		record->onClick();
+		data.isPlaying.store(true);
+		juce::AudioBuffer<float> audio(processor->getTotalNumOutputChannels(), 480);
+		for (int block = 0; block < 300; ++block)
+		{
+			juce::MidiBuffer messages;
+			if (block >= 60 && block < 160)
+				messages.addEvent(juce::MidiMessage::controllerEvent(1, 20, block - 60), 100);
+			processor->processBlock(audio, messages);
+		}
+		record->setToggleState(false, juce::dontSendNotification);
+		record->onClick();
+		data.isPlaying.store(false);
+		const auto taken = now();
+		// Blocks 60 to 160 at 120 BPM: quarters 1.2 to 3.2.
+		check(std::abs(Phrase::valueAt(taken.curve(instrument::LfoVowel), 2.2, false) - 50.0f / 127.0f) < 0.03f, "a MIDI controller is recorded in the curve");
+		processor->edits().move(false);
+		check(now() == before, "one undo takes the whole take back");
+	}
+
+	const auto framing = board->view();
 	button(editor, "Close")->onClick();
 	check(!named<PhraseCanvas>(editor, "Phrase canvas") && data.phrases.enabled(0, 0), "closing keeps the phrase playing");
 	if (capture)

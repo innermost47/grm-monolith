@@ -38,9 +38,9 @@ public:
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
-	StepSequencerComponent(instrument::SequencerData& data, instrument::EditHistory& history, bool hostDriven, ExciterAccess exciters,
+	StepSequencerComponent(instrument::SequencerData& data, instrument::EditHistory& history, instrument::PhraseRecorder& recorder, bool hostDriven, ExciterAccess exciters,
 		const std::atomic<float>* midiModeParameter)
-		: seqData(data), edits(history), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter), phraseEditor(data, history, exciterAccess.controlOf)
+		: seqData(data), edits(history), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter), phraseEditor(data, history, recorder, exciterAccess.controlOf)
 	{
 		meter.setName("Bar signature");
 		meter.setTooltip("Bar signature. Auto follows the DAW, or 4/4 without a host.");

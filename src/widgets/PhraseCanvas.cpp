@@ -210,7 +210,7 @@ void PhraseCanvas::paint(juce::Graphics &g)
 
 	if (drawnPlayhead >= 0.0)
 	{
-		g.setColour(juce::Colour(palette.gold));
+		g.setColour(juce::Colour(recording ? palette.terracotta : palette.gold));
 		g.fillRect(frame.x(drawnPlayhead) - 0.75f, 0.0f, 1.5f, full.getHeight());
 	}
 }

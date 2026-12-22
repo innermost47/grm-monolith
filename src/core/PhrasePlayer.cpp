@@ -72,6 +72,8 @@ namespace instrument
 		}
 		if (!any)
 		{
+			if (recorder != nullptr)
+				recorder->idle();
 			for (auto &p : data.phrasePositions)
 				p.store(-1.0, std::memory_order_relaxed);
 			engine.renderRange(buses, start, count);
@@ -92,6 +94,8 @@ namespace instrument
 					continue;
 				play(t, elapsed, engine);
 				const double position = phrase->fold(elapsed);
+				if (recorder != nullptr)
+					recorder->watch(t, position, elapsed);
 				if (position < 0.0 && elapsed >= 0.0)
 					continue; // over
 				const double distance = phrase->nextChange(position) - position;
@@ -126,7 +130,7 @@ namespace instrument
 		const double elapsed = std::max(0.0, ppq - origin), folded = phrase->fold(elapsed);
 		const double position = folded < 0.0 ? phrase->length : folded;
 		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
-			if (const auto &curve = phrase->curve(target); !curve.empty())
+			if (const auto &curve = phrase->curve(target); !curve.empty() && !(recorder != nullptr && recorder->touched(module, target)))
 				frame.set(target, Phrase::valueAt(curve, position, GestureTargets::isSwitch(target)));
 	}
 }

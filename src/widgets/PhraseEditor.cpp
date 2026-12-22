@@ -27,8 +27,8 @@ namespace
 	constexpr int DEFAULT_SNAP = 7;
 }
 
-PhraseEditor::PhraseEditor(instrument::SequencerData &sequencer, instrument::EditHistory &history, ControlOf controls)
-	: data(sequencer), edits(history), controlOf(std::move(controls)), canvas(sequencer, history),
+PhraseEditor::PhraseEditor(instrument::SequencerData &sequencer, instrument::EditHistory &history, instrument::PhraseRecorder &recorder, ControlOf controls)
+	: data(sequencer), edits(history), tape(recorder), controlOf(std::move(controls)), canvas(sequencer, history),
 	  vblankAttachment(this, [this](double) { follow(); })
 {
 	setName("Phrase editor");
@@ -76,6 +76,9 @@ PhraseEditor::PhraseEditor(instrument::SequencerData &sequencer, instrument::Edi
 	shapes.onClick = [this] { chooseShape(); };
 	close_.setTooltip("Back to the four tracks. Click the preview to come back here.");
 	close_.onClick = [this] { close(); };
+	record.setName("Phrase record");
+	record.setColour(juce::TextButton::buttonOnColourId, juce::Colour(palette.terracottaDark));
+	record.onClick = [this] { record.getToggleState() ? startTake() : finishTake(); };
 	pencil.onClick = [this] { canvas.pencil = pencil.getToggleState(); };
 	loop.onClick = [this]
 	{
@@ -103,7 +106,7 @@ PhraseEditor::PhraseEditor(instrument::SequencerData &sequencer, instrument::Edi
 	canvas.onReadout = [this](const juce::String &text) { readout.setText(text, juce::dontSendNotification); };
 	canvas.describe = [this](int target, float travel) { return describe(target, travel); };
 
-	const std::initializer_list<juce::Component *> children = {&name, &steps, &lane, &shapes, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts,
+	const std::initializer_list<juce::Component *> children = {&name, &steps, &lane, &shapes, &record, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts,
 		&followHead, &fit, &readout, &tall, &close_, &canvas, &scroll};
 	for (auto *child : children)
 		addAndMakeVisible(child);
@@ -120,6 +123,7 @@ int PhraseEditor::laneOf(int whichPattern, int whichTrack) const
 
 void PhraseEditor::open(int newTrack, juce::Colour newColour)
 {
+	finishTake();
 	remember();
 	track = newTrack;
 	colour = newColour;
@@ -159,8 +163,42 @@ void PhraseEditor::load(int newPattern)
 	refresh();
 }
 
+void PhraseEditor::startTake()
+{
+	finishTake();
+	take = {};
+	beforeTake = data.phrases.get(pattern, track);
+	taking = true;
+	rolling = false;
+	canvas.recording = true;
+	record.setToggleState(true, juce::dontSendNotification);
+	tape.arm(track);
+}
+
+// The whole take is one step of the history, however many times the loop turned.
+void PhraseEditor::finishTake()
+{
+	record.setToggleState(false, juce::dontSendNotification);
+	if (!taking)
+		return;
+	auto phrase = data.phrases.edit(pattern, track);
+	take.drain(tape, phrase);
+	take.finish(phrase);
+	tape.arm(-1);
+	taking = canvas.recording = false;
+	if (beforeTake != nullptr && !(phrase == *beforeTake) && pattern == data.editedPattern.load())
+	{
+		data.phrases.restore(pattern, track, beforeTake);
+		edits.beginSequence();
+		data.phrases.set(pattern, track, std::move(phrase));
+		edits.endSequence();
+	}
+	canvas.repaint();
+}
+
 void PhraseEditor::close()
 {
+	finishTake();
 	remember();
 	if (tall.getToggleState())
 		tall.setToggleState(false, juce::sendNotificationSync);
@@ -181,6 +219,15 @@ void PhraseEditor::follow()
 	{
 		close();
 		return;
+	}
+	if (taking)
+	{
+		if (auto phrase = data.phrases.edit(pattern, track); take.drain(tape, phrase))
+			data.phrases.set(pattern, track, std::move(phrase));
+		const bool playing = data.phrasePattern.load() == pattern;
+		if ((rolling && !playing) || edited != pattern)
+			finishTake();
+		rolling = playing;
 	}
 	if (edited != pattern)
 	{
@@ -345,7 +392,8 @@ void PhraseEditor::resized()
 	left(steps, 48);
 	left(lane, 170, 3 * GAP);
 	left(shapes, 60);
-	left(pencil, BUTTON, 3 * GAP);
+	left(pencil, BUTTON);
+	left(record, BUTTON, 3 * GAP);
 	left(snap, 74, 3 * GAP);
 	left(loop, BUTTON);
 	left(lengthLabel, 34, 0);

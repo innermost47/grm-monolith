@@ -185,6 +185,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
   * Drag over the board to select. The right click cuts, copies, pastes, duplicates, splits and loops the selection. Ctrl+wheel zooms on the pointer, the wheel scrolls, the arrow at the right makes the editor taller.
   * The gold strip is the loop. Its button switches it off and keeps the range.
   * **Shapes** writes a ready-made gesture in the selection, or in the whole phrase: accents, di-ri-di-ri, barks, breaths before the bar, waves and swells.
+  * **Record** (the disc) writes what you do while the sequencer plays: the knobs you move, with the mouse or a MIDI controller, and the keys you play. A knob replaces its curve from the moment you touch it until it has rested for two beats; the other curves stay. The whole take is undone at once.
   * A curve takes the place of its knob while the sequencer plays; the LFOs and the DAW's automation of the other knobs go on. The keyboard keeps the knobs as they are set.
   * **Close** leaves a preview on the track; click it to come back. **Steps** gives the track back to its steps and keeps the phrase.
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. The host owns the main Play button and the tempo. Individual tracks can still be queued or stopped.

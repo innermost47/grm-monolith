@@ -28,6 +28,7 @@ public:
 	~GrmMonolithAudioProcessor() override;
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
+	instrument::PhraseRecorder& getPhraseRecorder() { return phraseRecorder; }
 
 	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
 	bool isHostDriven() const;
@@ -83,7 +84,8 @@ private:
 	instrument::MidiLearnManager midiLearn;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
-	instrument::PhrasePlayer phrasePlayer{sequencer};
+	instrument::PhraseRecorder phraseRecorder;
+	instrument::PhrasePlayer phrasePlayer{sequencer, &phraseRecorder};
 	void followPhrases(int pattern, double launchPpq, bool patternsMode);
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
 	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;

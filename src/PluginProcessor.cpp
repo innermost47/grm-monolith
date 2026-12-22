@@ -89,12 +89,27 @@ instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer
 	return buses;
 }
 
+namespace
+{
+	// Every knob a gesture can record, by module and target.
+	instrument::PhraseRecorder::Knobs gestureKnobs(juce::AudioProcessorValueTreeState &state)
+	{
+		instrument::PhraseRecorder::Knobs knobs{};
+		for (int m = 0; m < instrument::SEQ_TRACKS; ++m)
+			for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
+				knobs[static_cast<size_t>(m)][static_cast<size_t>(t)] =
+					state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(m) + instrument::ParameterRegistry::lfoTargetSuffix(t));
+		return knobs;
+	}
+}
+
 GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	: AudioProcessor(makeBuses()),
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
 	midiLearn(apvts),
 	presets(apvts, std::move(presetFolder)),
+	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange);
@@ -340,6 +355,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		playStepsUntil(position);
 		renderUntil(position);
 		controllers(msg);
+		if (msg.isNoteOnOrOff())
+			phraseRecorder.key(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f);
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
 		else if (msg.isNoteOff())

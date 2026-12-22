@@ -25,6 +25,7 @@ public:
 	void fit();
 
 	double snap = instrument::SEQ_STEP_IN_QUARTERS; // quarter notes, 0: free
+	bool recording = false;
 	bool pencil = false, ghosts = true, followPlayhead = true;
 
 	// Changes the phrase as one step of the history.

@@ -4,6 +4,7 @@
 #include <array>
 #include "core/Engine.h"
 #include "core/GestureSource.h"
+#include "core/PhraseRecorder.h"
 #include "models/SequencerData.h"
 
 namespace instrument
@@ -13,7 +14,7 @@ namespace instrument
 	class PhrasePlayer final : public GestureSource
 	{
 	public:
-		explicit PhrasePlayer(SequencerData &sequencer) : data(sequencer) {}
+		explicit PhrasePlayer(SequencerData &sequencer, PhraseRecorder *tape = nullptr) : data(sequencer), recorder(tape) {}
 
 		// The pattern to play from now on, and the musical position of its start (-1: none).
 		void follow(int pattern, double origin);
@@ -36,6 +37,7 @@ namespace instrument
 		void play(int track, double elapsed, Engine &engine);
 		bool plays(int track, const Engine &engine) const;
 		SequencerData &data;
+		PhraseRecorder *recorder;
 		std::array<Track, SEQ_TRACKS> tracks;
 		int current = -1;
 		double origin = 0.0;

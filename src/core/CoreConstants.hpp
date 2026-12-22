@@ -43,10 +43,15 @@ namespace instrument
 	constexpr int PHRASE_DEFAULT_BARS = 4;
 	constexpr double PHRASE_MIN_NOTE = 1.0 / 64.0; // quarter notes
 	constexpr float PHRASE_STROKE_TOLERANCE = 0.012f; // travel, for a curve drawn by hand
+	// Recording: a knob is in the hand until it rests this long, and a change that comes after a pause is a jump.
+	constexpr double PHRASE_TOUCH_QUARTERS = 2.0;
+	constexpr double PHRASE_STEP_QUARTERS = 0.12;
+	constexpr float PHRASE_CONTROLLER_STEP = 1.5f / 127.0f;
+	constexpr float PHRASE_RECORD_TOLERANCE = 0.6f / 127.0f; // MIDI 1.0 steps are redrawn as slopes
 	constexpr double PHRASE_BEND_OCTAVES = 3.0; // a full bend is an eighth-power curve
 	constexpr int PHRASE_BEND_STEPS = 8;		// points that redraw the rest of a bent segment cut in two
 	constexpr int PHRASE_SHAPE_KNOTS = 48;		// per quarter note: binary and triplet places fall on one
-	constexpr float PHRASE_SHAPE_TOLERANCE = 0.004f; // half a MIDI controller step
+	constexpr float PHRASE_SHAPE_TOLERANCE = 0.008f; // one MIDI controller step
 	constexpr double SCHEDULER_JUMP_TOLERANCE_SAMPLES = 1.0;
 	constexpr int MAX_STEP_EVENTS_PER_BLOCK = 64;
 	constexpr float SEQ_MIN_BPM = 20.0f;

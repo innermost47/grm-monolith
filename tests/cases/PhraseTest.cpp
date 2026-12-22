@@ -11,7 +11,10 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/PatternBank.h"
+#include "core/GestureShapes.h"
+#include "core/PhraseEdit.h"
 #include "core/PhrasePlayer.h"
+#include "core/PhraseTake.h"
 #include "support/AllocationTracker.h"
 #include "support/BandEnergy.h"
 #include "support/PresetSound.h"
@@ -232,12 +235,106 @@ namespace grmtest
 		}
 	}
 
+	namespace
+	{
+		bool sameOutside(const Phrase &a, const Phrase &b, int target, double from, double to)
+		{
+			bool same = true;
+			for (double t = 0.0; t <= a.length; t += 0.0137)
+				if (t < from || t > to)
+					same &= std::abs(Phrase::valueAt(a.curve(target), t, false) - Phrase::valueAt(b.curve(target), t, false)) < 0.02f;
+			return same;
+		}
+
+		bool shapes()
+		{
+			Phrase p;
+			p.curve(LfoVowel) = {{0.0, 0.2f, 0.7f}, {7.0, 0.9f, -0.6f}, {16.0, 0.3f}};
+			const auto before = p;
+			std::size_t points = 0;
+			bool outside = true, bounded = true;
+			for (const auto *list : {&GestureShapes::common(), &GestureShapes::of(LfoForce), &GestureShapes::of(LfoVowel), &GestureShapes::of(LfoCall), &GestureShapes::of(LfoCallPitch)})
+				for (const auto &shape : *list)
+				{
+					p = before;
+					GestureShapes::write(p, LfoVowel, shape, 4.5, 11.25, 4.0, 0.0f, 1.0f);
+					outside &= sameOutside(p, before, LfoVowel, 4.5, 11.25);
+					points = std::max(points, p.curve(LfoVowel).size());
+					for (const auto &q : p.curve(LfoVowel))
+						bounded &= q.value >= 0.0f && q.value <= 1.0f;
+				}
+			std::printf("    longest shape: %zu points over seven beats\n", points);
+			bool ok = check(outside && bounded && points < 320, "a shape in a selection leaves the rest as it was");
+			p = before;
+			GestureShapes::write(p, LfoNose, GestureShapes::of(LfoNose)[0], 0.0, 16.0, 4.0, 0.0f, 1.0f);
+			int breaths = 0;
+			for (const auto &q : p.curve(LfoNose))
+				breaths += q.value == 1.0f;
+			ok &= check(breaths == 4 && Phrase::valueAt(p.curve(LfoNose), 3.7, true) == 1.0f && Phrase::valueAt(p.curve(LfoNose), 4.1, true) == 0.0f, "a breath before each bar");
+
+			p = before;
+			const auto clip = PhraseEdit::copy(p, PhraseEdit::everyLane(), 3.0, 9.0);
+			PhraseEdit::paste(p, clip, 10.0);
+			bool copied = true;
+			for (double t = 0.01; t < 5.99; t += 0.1)
+				copied &= std::abs(Phrase::valueAt(p.curve(LfoVowel), 10.0 + t, false) - Phrase::valueAt(before.curve(LfoVowel), 3.0 + t, false)) < 0.02f;
+			return check(copied && sameOutside(p, before, LfoVowel, 10.0, 16.0), "a copied stretch keeps its bends and stays in its place") && ok;
+		}
+
+		// A 7-bit controller sweeps slowly, rests, then jumps, while a key is played over the loop's seam.
+		bool recording()
+		{
+			std::array<std::atomic<float>, LfoRateBase> knobs{};
+			PhraseRecorder::Knobs watched{};
+			for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+				watched[0][static_cast<std::size_t>(t)] = &knobs[static_cast<std::size_t>(t)];
+			PhraseRecorder recorder(watched);
+			PhraseTake take;
+			Phrase phrase = drone(8.0);
+			phrase.curve(LfoVowel) = {{0.0, 0.5f}, {8.0, 0.5f}};
+			phrase.curve(LfoMouth) = {{0.0, 0.1f}, {8.0, 0.9f}};
+			const auto before = phrase;
+			auto &knob = knobs[LfoVowel];
+			knob.store(GestureTargets::value(LfoVowel, 0.0f));
+			recorder.arm(0);
+			const auto sweep = [](double q) { return q < 3.0 ? (q - 1.0) / 2.0 : q < 4.0 ? 1.0 : 0.2; };
+			for (double song = 0.0; song < 10.0; song += 0.01)
+			{
+				if (song >= 1.0 && song < 4.3)
+					knob.store(GestureTargets::value(LfoVowel, static_cast<float>(std::round(sweep(song) * 127.0) / 127.0)));
+				recorder.watch(0, phrase.fold(song), song);
+				if (std::abs(song - 6.0) < 1e-6)
+					recorder.key(40, 0.9f);
+				if (std::abs(song - 9.0) < 1e-6)
+					recorder.key(40, 0.0f);
+				take.drain(recorder, phrase);
+			}
+			take.finish(phrase);
+			float worst = 0.0f, stair = 0.0f;
+			for (double q = 1.05; q < 2.95; q += 0.01)
+			{
+				worst = std::max(worst, std::abs(Phrase::valueAt(phrase.curve(LfoVowel), q, false) - static_cast<float>(sweep(q))));
+				stair = std::max(stair, std::abs(Phrase::valueAt(phrase.curve(LfoVowel), q + 0.002, false) - Phrase::valueAt(phrase.curve(LfoVowel), q, false)));
+			}
+			std::printf("    slow sweep: %zu points, largest error %.4f, largest jump in 1 ms %.4f\n", phrase.curve(LfoVowel).size(), worst, stair);
+			bool ok = check(worst < 0.02f && stair < 0.004f && phrase.curve(LfoVowel).size() < 24, "a 7-bit controller is written as slopes, not stairs");
+			ok &= check(Phrase::valueAt(phrase.curve(LfoVowel), 3.6, false) > 0.97f && std::abs(Phrase::valueAt(phrase.curve(LfoVowel), 4.05, false) - 0.2f) < 0.03f, "a jump after a rest stays a jump");
+			ok &= check(sameOutside(phrase, before, LfoVowel, 0.98, 6.32) && phrase.curve(LfoMouth) == before.curve(LfoMouth), "what was not touched is kept");
+			const auto played = std::count_if(phrase.notes.begin(), phrase.notes.end(), [](const auto &n) { return n.note == 40; });
+			ok &= check(played == 2 && std::abs(phrase.noteAt(0.5)->end() - 1.0) < 0.02 && std::abs(phrase.noteAt(7.0)->start - 6.0) < 0.02 && phrase.noteAt(3.0) == nullptr,
+						"a key held across the loop is written on both sides");
+			return ok;
+		}
+	}
+
 	bool PhraseTest::run()
 	{
 		bool ok = geometry();
 		ok &= playing();
 		ok &= droneAndSeek();
 		ok &= session();
+		ok &= shapes();
+		ok &= recording();
 		return exchange() && ok;
 	}
 }

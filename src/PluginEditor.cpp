@@ -16,7 +16,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	: AudioProcessorEditor(&p),
 	  processor(p),
 	  sizePreference(std::move(sizeFile)),
-	  sequencerComponent(p.getSequencerData(), p.edits(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
+	  sequencerComponent(p.getSequencerData(), p.edits(), p.getPhraseRecorder(), p.isHostDriven(), makeExciterAccess(p.getAPVTS()),
 						 p.getAPVTS().getRawParameterValue(instrument::SEQ_MIDI_MODE_ID)),
 	  patternSelector(p.getSequencerData(), p.edits(), p.getAPVTS()),
 	  presetBar(p.getPresetManager(), p.edits(), !p.isHostDriven(), [this](std::unique_ptr<Modal> shown)

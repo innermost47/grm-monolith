@@ -59,23 +59,24 @@ namespace instrument
 		const bool held = GestureTargets::isSwitch(target);
 		anchor(curve, from, held);
 		anchor(curve, to, held);
+		// Of two points at the same moment, the first belongs to what comes before and the last to what follows.
 		Phrase::Curve result;
 		for (const auto &p : curve)
-			if (p.time <= from)
+			if (p.time < from || (p.time == from && (result.empty() || result.back().time < from)))
 				result.push_back(p);
 		if (!result.empty())
 			result.back().bend = 0.0f;
+		if (!result.empty() && !points.empty() && result.back().time == points.front().time && result.back().value == points.front().value)
+			result.pop_back();
+		const auto after = std::find_if(curve.begin(), curve.end(), [&](const auto &p) { return p.time > to; });
+		const auto last = after != curve.begin() && (after - 1)->time == to ? after - 1 : after;
 		result.insert(result.end(), points.begin(), points.end());
-		// Two anchors at the end keep the value the outside had there.
-		bool first = true;
-		for (const auto &p : curve)
-			if (p.time >= to && to > from)
-			{
-				if (first && !result.empty())
-					result.back().bend = 0.0f;
-				first = false;
-				result.push_back(p);
-			}
+		if (!points.empty() && last != curve.end())
+			result.back().bend = 0.0f;
+		const bool same = !points.empty() && last != after && points.back().time == last->time && points.back().value == last->value;
+		if (same)
+			result.back() = *last;
+		result.insert(result.end(), same ? last + 1 : last, curve.end());
 		curve = std::move(result);
 	}
 
