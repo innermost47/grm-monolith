@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "StandaloneDisplay.hpp"
+#include "WorkAreaWindow.h"
 #include "style/IconLibrary.h"
 #include "support/EditorHarness.hpp"
 #include <cstdio>
@@ -116,7 +117,7 @@ int main()
     juce::DocumentWindow window("Display test", juce::Colours::black, juce::DocumentWindow::allButtons);
     window.setContentNonOwned(&editor, true);
     window.setVisible(true);
-    auto fitsDisplay = [&]
+    auto fitsDisplay = [&](const juce::DocumentWindow &window)
     {
         if (window.isFullScreen())
         {
@@ -138,7 +139,7 @@ int main()
 #if JUCE_WINDOWS
     window.setBounds(juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.translated(0, 60));
     standaloneDisplay::fitWorkArea(window);
-    ok &= fitsDisplay();
+    ok &= fitsDisplay(window);
 #endif
     window.setBounds(40, 50, 900, 520);
     const auto previous = window.getBounds();
@@ -157,7 +158,7 @@ int main()
     const auto resized = window.getBounds();
     ok &= editor.keyPressed(juce::KeyPress(juce::KeyPress::F11Key));
     flushChanges();
-    ok &= window.isFullScreen() && fitsDisplay();
+    ok &= window.isFullScreen() && fitsDisplay(window);
     ok &= screen->getShownIcon() == ui::IconId::leaveFullscreen;
     standaloneDisplay::save(window, full);
     ok &= full.getBoolValue(standaloneDisplay::fullScreenKey);
@@ -169,7 +170,7 @@ int main()
     ok &= screen->getShownIcon() == ui::IconId::enterFullscreen;
     standaloneDisplay::restore(window, full);
     flushChanges();
-    ok &= window.isFullScreen() && fitsDisplay();
+    ok &= window.isFullScreen() && fitsDisplay(window);
     ok &= screen->getShownIcon() == ui::IconId::leaveFullscreen;
     if (capture)
         ok &= preview(window, "build/display-work-area.png");
@@ -180,14 +181,15 @@ int main()
     ok &= canvas->getWidth() == 1560;
     window.setVisible(false);
     window.clearContentComponent();
-    juce::DocumentWindow reopened("Reopened", juce::Colours::black,
+    // The standalone window's own title bar: nothing to maximise with, so Windows needs the declared style.
+    WorkAreaWindow<juce::DocumentWindow> reopened("Reopened", juce::Colours::black,
         juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton);
     reopened.setContentNonOwned(&editor, true);
     reopened.setResizable(true, false);
     reopened.setVisible(true);
     standaloneDisplay::restore(reopened, full);
     flushChanges();
-    ok &= reopened.isFullScreen();
+    ok &= reopened.isFullScreen() && fitsDisplay(reopened);
     screen->onClick();
     flushChanges();
     ok &= !reopened.isFullScreen() && reopened.getBounds() == resized;

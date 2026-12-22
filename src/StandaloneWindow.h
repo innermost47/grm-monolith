@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "PluginEditor.h"
+#include "WorkAreaWindow.h"
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
-class StandaloneWindow final : public juce::StandaloneFilterWindow
+class StandaloneWindow final : public WorkAreaWindow<juce::StandaloneFilterWindow>
 {
 public:
-	using juce::StandaloneFilterWindow::StandaloneFilterWindow;
+	using WorkAreaWindow::WorkAreaWindow;
 
 	void closeButtonPressed() override
 	{

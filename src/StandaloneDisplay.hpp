@@ -13,19 +13,9 @@ namespace standaloneDisplay
 #if JUCE_WINDOWS
 		const auto bounds = window.getBounds();
 		const auto *display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(bounds);
-		if (!display || window.isMinimised())
-			return;
-
-		const auto area = display->userArea;
-		if (!window.isFullScreen())
-			window.setBounds(bounds.constrainedWithin(area));
-		else if (bounds != area)
-		{
-			// A custom title bar can make Windows maximise over the taskbar.
-			// Component::setBounds would also clear the peer's maximised state.
-			if (auto *peer = window.getPeer())
-				peer->setBounds((area.toFloat() * window.getDesktopScaleFactor()).toNearestInt(), true);
-		}
+		// A maximised window already fills the work area (WorkAreaWindow).
+		if (display && !window.isMinimised() && !window.isFullScreen())
+			window.setBounds(bounds.constrainedWithin(display->userArea));
 #else
 		juce::ignoreUnused(window);
 #endif
