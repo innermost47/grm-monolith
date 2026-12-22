@@ -6,6 +6,7 @@
 #include "core/PanLaw.h"
 #include "core/JingleCluster.h"
 #include "core/Drums.h"
+#include "core/Flutes.h"
 #include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
 #include "core/Tuning.h"
@@ -105,6 +106,8 @@ namespace instrument
 		c.vocal = p.vocal;
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
 			c.grainContact = set->contact;
+		c.flute = Flutes::of(p);
+		c.breath = std::clamp(p.shape, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);

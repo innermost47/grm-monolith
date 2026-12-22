@@ -122,6 +122,14 @@ On a **Membrane**, the **Drum** button turns the head into a real hand drum and 
 
 Choosing a drum sets the module's knobs to its dimensions, then every knob still turns. Without **KT** (key tracking) each key is a stroke, the same in every octave, and both hands share one head, so a muted stroke stops what rings. With **KT**, the keys play notes with the open stroke, like a set of tuned tablas. **Goatskin** joins the materials.
 
+### Flutes
+
+On an open or closed tube, the **Flutes** button turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao or pan flute. The menu sets the bore, the length and the breath.
+
+- The keys work like finger holes: the bore stays and the pipe gets shorter. Each tube of the pan flute has its own bore.
+- **Breath Noise** adds or removes the air around the note, from a clean tone to a windy one.
+- **Overblow** past its middle pushes the note towards the octave.
+
 ### Small bells
 
 On a **Bell**, the **Bells** button replaces the single bell with a set of small ones, shaken together: **Sleigh bells**, **Ghungroo** (a dancer's ankle bells), **Tambourine jingles** and **Frame drum rings**. No two bells of a set are quite alike, and each grain of the **Shake** exciter rings one of them. Frequencies come from Cook and Scavone's [Synthesis ToolKit](https://github.com/thestk/stk). **Grains** sets how busy the shake is, **Size** how high the bells are.
@@ -228,6 +236,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Ghungroo      | One short note for each step of the dancer.                                                                                                                   |
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
+| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder | Hold a key and turn Breath Noise. Overlapping keys play legato. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.

@@ -379,7 +379,7 @@ private:
 	{
 		if (!watcher.isModule())
 			return;
-		bodyOptions.setButtonText(watcher.hasStringOptions() ? "Body" : watcher.isDrum() ? "Drum" : watcher.isBell() ? "Bells" : "Play");
+		bodyOptions.setButtonText(watcher.hasStringOptions() ? "Body" : watcher.isDrum() ? "Drum" : watcher.isBell() ? "Bells" : watcher.isPipe() ? "Flutes" : "Play");
 		bodyOptions.setVisible(watcher.hasStringOptions() || watcher.hasPlayOptions());
 		const bool pick = watcher.exciter() == instrument::ExciterPluck;
 		sourceOptions.setButtonText(pick ? "Pluck" : "Voice");

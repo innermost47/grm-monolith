@@ -8,6 +8,7 @@
 #include "models/LfoParams.hpp"
 #include "widgets/StringCourseMenu.h"
 #include "widgets/DrumEditor.h"
+#include "widgets/FluteMenu.h"
 #include "widgets/JingleMenu.h"
 #include "widgets/MeendControl.h"
 #include "widgets/SitarEditor.h"
@@ -297,8 +298,11 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 			if (!strings)
 			{
 				shown->setMessage("Mono plays the last held key. Legato connects overlapping keys. Per-string modes require a string set and otherwise play polyphonically.");
-				if (state.getRawParameterValue(ms.prefix + "geom")->load() == instrument::GEOM_BELL)
+				const int geom = juce::roundToInt(state.getRawParameterValue(ms.prefix + "geom")->load());
+				if (geom == instrument::GEOM_BELL)
 					shown->addControl(std::make_unique<JingleMenu>(state, ms.prefix));
+				if (geom == instrument::GEOM_OPEN_TUBE || geom == instrument::GEOM_CLOSED_TUBE)
+					shown->addControl(std::make_unique<FluteMenu>(state, ms.prefix));
 				shown->addParameterMenu(state, ms.prefix + "voicing");
 				shown->addButton("Done");
 				presentDialog(std::move(shown));

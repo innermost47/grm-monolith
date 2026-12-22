@@ -12,6 +12,7 @@ namespace instrument
 		ScalingRole role = ScalingRole::Pinned;
 		double exponent = 0.0;
 		double spread = 0.0;
+		double ceiling = 0.0; // m.Hz: the dimension never exceeds ceiling / f (0: no limit)
 
 		static DimensionScaling pinned() { return {}; }
 		static DimensionScaling free() { return {ScalingRole::Free, 0.0, 0.0}; }

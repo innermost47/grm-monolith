@@ -19,6 +19,7 @@ public:
 	bool hasStringOptions() const;
 	bool isDrum() const;
 	bool isBell() const;
+	bool isPipe() const;
 	bool hasPlayOptions() const;
 	bool usesLips() const;
 	int exciter() const { return read("exciter"); }

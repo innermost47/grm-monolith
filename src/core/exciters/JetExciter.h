@@ -28,6 +28,14 @@ namespace instrument
 		int delaySamples = 1;
 		double velocityScale = 1.0;
 		double drive = 0.0;
+		double edge = 1.0, offset = 0.0; // see FluteSpec
+		double centring = 0.0, centringStep = 0.0;
+		// The jet's instability amplifies the fundamental and lets the harmonics pass by: two poles at the note it
+		// speaks, whose lag is a part of the travel time.
+		double listenKeep = 0.0, listenGain = 1.0, listened[2] = {};
+		double turbulence = JET_NOISE, chiff = 0.0, chiffDecay = 0.0, swing = 0.0;
+		double kick = 0.0, kickDecay = 0.0; // the first puff, before the jet finds the edge
+		double noiseKeep = 0.0, noiseGain = 1.0, coloured = 0.0; // one-pole spectrum of unit power
 		std::minstd_rand rng;
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
 	};

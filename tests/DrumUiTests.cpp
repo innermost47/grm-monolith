@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/DrumConstants.hpp"
+#include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
@@ -75,6 +76,29 @@ int main(int argc, char **argv)
 		std::abs(state.getRawParameterValue("m2_size")->load() / sleigh.diameter - 1.0) < 0.02, "choosing one builds its bells and shakes them");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/bells.png");
+	if (auto *done = button(editor, "Done"))
+		done->onClick();
+	auto *body = state.getParameter("m2_geom");
+	body->setValueNotifyingHost(body->convertTo0to1(static_cast<float>(instrument::GEOM_OPEN_TUBE)));
+	flushChanges();
+	auto *flutes = button(editor, "Flutes");
+	check(flutes != nullptr, "a tube offers the flutes of the world");
+	if (!flutes)
+		return 1;
+	flutes->onClick();
+	flushChanges();
+	auto *choices = named<juce::ComboBox>(editor, "Flute");
+	check(choices && choices->getNumItems() == instrument::FluteCount, "every flute is listed");
+	if (!choices)
+		return 1;
+	choices->setSelectedId(instrument::FlutePan + 1, juce::sendNotificationSync);
+	flushChanges();
+	const auto &pan = instrument::flutes::SPECS[instrument::FlutePan];
+	check(std::lround(state.getRawParameterValue("m2_exciter")->load()) == instrument::ExciterBlow &&
+		std::lround(state.getRawParameterValue("m2_geom")->load()) == instrument::GEOM_CLOSED_TUBE &&
+		std::abs(state.getRawParameterValue("m2_thickness")->load() / pan.bore - 1.0) < 0.02, "choosing one builds its bore and blows it");
+	if (argc > 1)
+		preview(editor, juce::String(argv[1]) + "/flutes.png");
 	std::printf("%s\n", passed ? "PASSED" : "FAILED");
 	return passed ? 0 : 1;
 }

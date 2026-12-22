@@ -3,6 +3,7 @@
 #include "core/NetworkSolver.h"
 #include "core/DrumConstants.hpp"
 #include "core/LoadedHead.h"
+#include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -99,6 +100,7 @@ namespace instrument
 			m.drum = readChoice(s, p + drums::PARAMETER);
 			LoadedHead::of(m.drum); // solved here, only read by the audio thread
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
+			m.flute = readChoice(s, p + flutes::PARAMETER);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
 			m.voicing = static_cast<Voicing>(readChoice(s, p + "voicing"));

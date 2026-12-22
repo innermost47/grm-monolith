@@ -5,6 +5,7 @@
 #include "models/DrumId.hpp"
 #include "models/DrumStroke.hpp"
 #include "models/ExciterType.hpp"
+#include "models/FluteId.hpp"
 #include "models/JingleId.hpp"
 #include "models/LfoParams.hpp"
 #include "models/LipGesture.hpp"
@@ -39,6 +40,7 @@ namespace instrument
 		Voicing voicing = Voicing::Poly;
 		int drum = DrumFree;
 		int jingles = JingleNone;
+		int flute = FluteFree;
 		DrumStroke stroke; // of the key being played (Drums)
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
@@ -84,7 +86,7 @@ namespace instrument
 		bool replacedBy(const BodyModuleParams &next) const
 		{
 			return (geom != next.geom) + (material != next.material) + (exciter != next.exciter) +
-				(stringSet != next.stringSet) + (drum != next.drum) + (jingles != next.jingles) + (keyboardEnabled != next.keyboardEnabled) > 1;
+				(stringSet != next.stringSet) + (drum != next.drum) + (jingles != next.jingles) + (flute != next.flute) + (keyboardEnabled != next.keyboardEnabled) > 1;
 		}
 
 		// How far above the bore's own pitch the coupled lips sound (semitones). A keytracked bore is

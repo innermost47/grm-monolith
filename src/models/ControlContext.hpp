@@ -16,6 +16,6 @@ namespace instrument
 		int voiceStyle = vocal::Choir;
 		int stringSet = 0, stringBridge = 0;
 		bool piano = false;
-		int drum = 0, jingles = 0;
+		int drum = 0, jingles = 0, flute = 0;
 	};
 }

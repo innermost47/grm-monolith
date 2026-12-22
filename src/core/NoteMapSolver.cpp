@@ -3,11 +3,13 @@
 #include "core/NoteMapSolver.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <string>
 #include "grm.hpp"
 #include "core/CoreConstants.hpp"
+#include "core/Flutes.h"
 #include "core/Tuning.h"
 
 namespace instrument
@@ -33,7 +35,8 @@ namespace instrument
 		if (!(ownF0 > 0.0) || !std::isfinite(ownF0))
 			throw std::domain_error("body without a fundamental");
 
-		const ScalingLaw law = topology.scaling();
+		const auto *flute = Flutes::of(params);
+		const ScalingLaw law = flute != nullptr ? Flutes::scaling(*flute, topology.scaling()) : topology.scaling();
 		const DimensionScaling scaling[DIMENSIONS] = {law.size, law.thickness, law.tension};
 		const double knobs[DIMENSIONS] = {params.size, params.thickness, params.tension};
 		double guess[DIMENSIONS] = {knobs[0], knobs[1], knobs[2]};
@@ -50,10 +53,11 @@ namespace instrument
 			{
 				nodes[d] = net.add_node(DIMENSION_NAMES[d], guess[d]);
 				const DimensionScaling &s = scaling[d];
+				const double limit = s.ceiling > 0.0 ? s.ceiling / frequency : std::numeric_limits<double>::infinity();
 				if (s.role == ScalingRole::Pinned)
-					measured[DIMENSION_NAMES[d]] = {knobs[d], GRM_EXACT_SIGMA_DEX};
+					measured[DIMENSION_NAMES[d]] = {std::min(knobs[d], limit), GRM_EXACT_SIGMA_DEX};
 				else if (s.role == ScalingRole::Scaled)
-					measured[DIMENSION_NAMES[d]] = {knobs[d] * std::pow(10.0, s.exponent * decades),
+					measured[DIMENSION_NAMES[d]] = {std::min(knobs[d] * std::pow(10.0, s.exponent * decades), limit),
 													s.spread * std::abs(decades) + GRM_EXACT_SIGMA_DEX};
 			}
 
