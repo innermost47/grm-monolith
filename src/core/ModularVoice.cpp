@@ -7,6 +7,7 @@
 #include "core/JingleCluster.h"
 #include "core/Drums.h"
 #include "core/Flutes.h"
+#include "core/ShakeConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
 #include "core/Tuning.h"
@@ -704,7 +705,8 @@ namespace instrument
 			else
 				restoreBody(i, m);
 
-			const auto context = excitation(i, params);
+			auto context = excitation(i, params);
+			context.shake = shaking::cadence(params.shakeCadence, transportPpq, bpm);
 			if (pendingAttack[i])
 				radiation[i].reset();
 			if (params.geom == GEOM_CLOSED_TUBE && params.exciter == ExciterLips &&

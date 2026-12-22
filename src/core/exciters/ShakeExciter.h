@@ -31,7 +31,10 @@ namespace instrument
 		double contactDecay = 0.0;
 		double grainContact = 1.0;
 		double sampleRate = 48000.0;
-		double reshakeCountdown = 0.0;
+		void shakeAgain();
+		double reshakeCountdown = 0.0, period = 1.0; // samples
+		double beats = 0.0;
+		bool onGrid = false, beatDue = false; // the transport moves, and has just reached a shake
 		double shakeEnergy = 1.0;
 		bool held = false;
 		unsigned hits = 0;

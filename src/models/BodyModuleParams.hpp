@@ -41,6 +41,7 @@ namespace instrument
 		int drum = DrumFree;
 		int jingles = JingleNone;
 		int flute = FluteFree;
+		int shakeCadence = 0; // see ShakeConstants
 		DrumStroke stroke; // of the key being played (Drums)
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch

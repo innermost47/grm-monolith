@@ -5,6 +5,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/ShakeConstants.hpp"
 #include <algorithm>
 #include <iterator>
 #include "core/StringSetConstants.hpp"
@@ -367,6 +368,9 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + keyrange::OCTAVE_ID, "Octave",
 					{std::begin(keyrange::OCTAVE_NAMES), std::end(keyrange::OCTAVE_NAMES)}, keyrange::OCTAVES));
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + shaking::CADENCE_ID, "Shake Rate",
+					{std::begin(shaking::CADENCES), std::end(shaking::CADENCES)}));
 			return p;
 		}();
 

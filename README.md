@@ -130,6 +130,10 @@ On an open or closed tube, the **Flutes** button turns the pipe into a flute of 
 - **Breath Noise** adds or removes the air around the note, from a clean tone to a windy one.
 - **Overblow** past its middle pushes the note towards the octave.
 
+### Shaking in time
+
+The **Shake** button of a shaken module sets how often a held note is shaken again: freely, or on quarter notes to thirty-seconds, triplets included. While the transport runs, the shakes land on the beat.
+
 ### Splitting the keyboard
 
 The button at the top of each module (**Body**, **Drum**, **Bells**, **Flutes** or **Play**) sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.

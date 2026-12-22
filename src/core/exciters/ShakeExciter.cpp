@@ -17,16 +17,28 @@ namespace instrument
 
 	void ShakeExciter::noteOn(const ExcitationContext &c)
 	{
+		beats = c.shake.beats;
 		update(c);
 		shakeEnergy = c.velocity;
-		energy += shakeEnergy;
+		shakeAgain();
 		held = true;
-		reshakeCountdown = sampleRate / SHAKE_RESHAKE_HZ;
+	}
+
+	void ShakeExciter::shakeAgain()
+	{
+		energy += shakeEnergy;
+		reshakeCountdown = period;
+		beatDue = false;
 	}
 
 	void ShakeExciter::update(const ExcitationContext &c)
 	{
 		sampleRate = c.sampleRate;
+		period = sampleRate / c.shake.hz;
+		onGrid = c.shake.synced && c.shake.beats != beats;
+		if (onGrid && std::floor(c.shake.beats) != std::floor(beats))
+			beatDue = true;
+		beats = c.shake.beats;
 		grainContact = c.grainContact;
 		// Hardness spans a few seeds to a cabasa's beads on a logarithmic scale: the ear hears ratios of density.
 		const double span = static_cast<double>(SHAKE_GRAINS_MAX) / SHAKE_GRAINS_MIN;
@@ -40,10 +52,15 @@ namespace instrument
 
 	double ShakeExciter::next(const DrivePoint &)
 	{
-		if (held && --reshakeCountdown <= 0.0)
+		--reshakeCountdown;
+		if (held && !onGrid && reshakeCountdown <= 0.0)
+			shakeAgain();
+		if (beatDue)
 		{
-			energy += shakeEnergy;
-			reshakeCountdown = sampleRate / SHAKE_RESHAKE_HZ;
+			// A note played just ahead of the beat has already made its shake.
+			if (held && reshakeCountdown < 0.5 * period)
+				shakeAgain();
+			beatDue = false;
 		}
 
 		// The grains keep hitting at their own rate while they move; the fading shake makes the hits softer, not

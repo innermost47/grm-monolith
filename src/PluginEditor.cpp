@@ -12,6 +12,7 @@
 #include "widgets/KeyRangeControl.h"
 #include "widgets/JingleMenu.h"
 #include "widgets/MeendControl.h"
+#include "widgets/ShakeDialog.hpp"
 #include "widgets/SitarEditor.h"
 #include "widgets/VoiceDialog.hpp"
 #include "widgets/PluckDialog.hpp"
@@ -277,8 +278,11 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		col->panels.back()->setSourceAction([this, ms]
 		{
 			auto &state = processor.getAPVTS();
-			if (state.getRawParameterValue(ms.prefix + "exciter")->load() == instrument::ExciterPluck)
+			const int exciter = juce::roundToInt(state.getRawParameterValue(ms.prefix + "exciter")->load());
+			if (exciter == instrument::ExciterPluck)
 				presentDialog(std::make_unique<PluckDialog>(state, ms.prefix, ms.title));
+			else if (exciter == instrument::ExciterShake)
+				presentDialog(std::make_unique<ShakeDialog>(state, ms.prefix, ms.title));
 			else
 				presentDialog(std::make_unique<VoiceDialog>(state, ms.prefix, ms.title));
 		});

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/ShakerTest.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <vector>
+#include "core/ShakeConstants.hpp"
 #include "core/exciters/ShakeExciter.h"
 #include "support/BandEnergy.h"
 #include "support/TestConstants.hpp"
@@ -36,7 +39,53 @@ namespace grmtest
 	{
 		const bool rate = hitsKeepTheirRate();
 		const bool smooth = contactsAreSmooth();
-		return rate && smooth;
+		const bool tempo = shakesFollowTheTempo();
+		return rate && smooth && tempo;
+	}
+
+	// Eighth-note triplets at 90 BPM, played 0.4 of a shake late: the next shakes land on the beat while the
+	// transport runs, and keep their pace from the note when it is stopped.
+	bool ShakerTest::shakesFollowTheTempo()
+	{
+		constexpr int TRIPLET = 4, SHAKES_HEARD = 12, CONTROL = 32;
+		constexpr double BPM = 90.0, LATE = 0.4, NEAR = 0.2;
+		bool ok = true;
+		for (const bool playing : {true, false})
+		{
+			ShakeExciter shaker;
+			ExcitationContext c;
+			c.sampleRate = DEFAULT_SAMPLE_RATE;
+			c.hardness = 1.0;
+			const double period = 60.0 / BPM * shaking::QUARTERS[TRIPLET];
+			const auto cadence = [&](int sample)
+			{
+				const double beats = LATE + (playing ? sample / (period * c.sampleRate) : 0.0);
+				return shaking::cadence(TRIPLET, beats * shaking::QUARTERS[TRIPLET], BPM);
+			};
+			c.shake = cadence(0);
+			shaker.noteOn(c);
+			std::vector<double> loud(static_cast<std::size_t>(SHAKES_HEARD / NEAR), 0.0); // over a fifth of a shake each
+			for (int i = 0; i < static_cast<int>(SHAKES_HEARD * period * c.sampleRate); ++i)
+			{
+				if (i % CONTROL == 0)
+				{
+					c.shake = cadence(i);
+					shaker.update(c);
+				}
+				const auto part = static_cast<std::size_t>(i / (NEAR * period * c.sampleRate));
+				loud[std::min(part, loud.size() - 1)] += std::abs(shaker.next({}));
+			}
+			// The fifth of a shake that follows a stroke is the loudest: just after the beat, or the note.
+			const int expected = playing ? static_cast<int>(std::lround((1.0 - LATE) / NEAR)) : 0;
+			const int parts = static_cast<int>(std::lround(1.0 / NEAR));
+			int right = 0;
+			for (int s = 1; s < SHAKES_HEARD; ++s)
+				right += static_cast<int>(std::max_element(loud.begin() + s * parts, loud.begin() + (s + 1) * parts) - loud.begin()) - s * parts == expected;
+			const bool good = right == SHAKES_HEARD - 1;
+			std::printf("    [%s] %s: %d of %d shakes in time\n", good ? "ok" : "FAIL", playing ? "transport running" : "transport stopped", right, SHAKES_HEARD - 1);
+			ok &= good;
+		}
+		return ok;
 	}
 
 	bool ShakerTest::hitsKeepTheirRate()

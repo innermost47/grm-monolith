@@ -305,7 +305,6 @@ namespace instrument
 	constexpr double SHAKE_COLLISIONS_PER_GRAIN_HZ = 21.5;
 	constexpr int SHAKE_GRAINS_MIN = 4;
 	constexpr int SHAKE_GRAINS_MAX = 512;
-	constexpr double SHAKE_RESHAKE_HZ = 6.0;
 	// A small grain's Hertzian contact lasts some tens of microseconds to a tenth of a millisecond (contact time
 	// grows with size and softness, Johnson, Contact Mechanics, 1985).
 	constexpr double SHAKE_COLLISION_SECONDS = 0.0001;

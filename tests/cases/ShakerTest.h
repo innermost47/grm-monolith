@@ -17,5 +17,6 @@ namespace grmtest
 	private:
 		static bool hitsKeepTheirRate();
 		static bool contactsAreSmooth();
+		static bool shakesFollowTheTempo();
 	};
 }
