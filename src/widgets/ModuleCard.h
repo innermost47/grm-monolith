@@ -8,6 +8,7 @@
 #include "IconButton.h"
 #include "ModuleControlWatcher.h"
 #include "ModulePowerSwitch.h"
+#include "InstrumentMenu.h"
 #include "ModuleSoundButton.h"
 #include "ParamKnob.h"
 #include "ParamMenu.h"

@@ -76,11 +76,9 @@ void GrmMonolithPluginEditor::buildDesk()
 	auto &style = grm::CustomLookAndFeel::getInstance();
 	juce::LookAndFeel::setDefaultLookAndFeel(&style); // of the menus and the tooltips, which are windows of their own
 	contentRoot.setLookAndFeel(&style);
-	if (dialog && !dialog->staysOverDesk)
-		dialog.reset();
+	dialog.reset(); // it may hold something of the desk
 	desk.reset();
 	desk = std::make_unique<Desk>(context, [this] { toggleFullScreen(); });
-	shownView = processor.viewState().view.load();
 	contentRoot.addAndMakeVisible(*desk, 0);
 	resized();
 	dressWindow();
@@ -104,8 +102,8 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	auto &view = processor.viewState();
 	if (view.look.read() != look)
 		buildDesk();
-	else if (std::exchange(shownView, view.view.load()) != view.view.load())
-		desk->refreshPlaces();
+	else
+		desk->followSession();
 	syncFullScreen();
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());

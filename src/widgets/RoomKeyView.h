@@ -19,7 +19,7 @@ public:
 	void mouseMove(const juce::MouseEvent &) override;
 	void mouseUp(const juce::MouseEvent &) override;
 	void mouseExit(const juce::MouseEvent &) override;
-	std::function<void()> onEdit; // a click asks for the settings of each module
+	std::function<void(int module)> onPick; // the curve that was clicked
 	static constexpr int HEIGHT = 56;
 
 private:

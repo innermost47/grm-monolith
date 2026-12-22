@@ -47,7 +47,7 @@ void MenuPill::paintButton(juce::Graphics &g, bool highlighted, bool down)
 	g.setColour(fill.withMultipliedAlpha(alpha));
 	g.fillRoundedRectangle(area, juce::jmin(ui::CONTROL_CORNER, area.getHeight() * 0.5f));
 	const auto &icons = IconLibrary::getInstance();
-	area.reduce(9.0f, 0.0f);
+	area.reduce(juce::jmin(9.0f, area.getWidth() * 0.1f), 0.0f);
 	const float side = juce::jmin(18.0f, area.getHeight() - 8.0f);
 	if (!icon.empty())
 	{

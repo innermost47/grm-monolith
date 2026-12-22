@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "ModulePages.h"
+#include "../../core/StringSetConstants.hpp"
+#include "../../models/ModuleGeom.hpp"
+#include "../KnobSheet.h"
+#include "ChikariPage.h"
+#include "DrumPage.h"
+#include "KeysPage.h"
+#include "SourcePage.h"
+#include "StringsPage.h"
+#include "TarabPage.h"
+
+using instrument::FocusTopic;
+
+std::vector<FocusTopic> ModulePages::of(const ModuleControlWatcher &watcher)
+{
+	std::vector<FocusTopic> topics{FocusTopic::Sound};
+	if (watcher.bodyOff())
+		return topics;
+	if (SourcePage::has(watcher.exciter()))
+		topics.push_back(FocusTopic::Source);
+	if (watcher.hasStringOptions())
+	{
+		topics.push_back(FocusTopic::Strings);
+		topics.push_back(FocusTopic::Tarab);
+		if (instrument::courses::hasChikari(static_cast<instrument::StringSet>(watcher.stringSet())))
+			topics.push_back(FocusTopic::Chikari);
+	}
+	if (watcher.body() == instrument::GEOM_MEMBRANE)
+		topics.push_back(FocusTopic::Drum);
+	topics.push_back(FocusTopic::Keys);
+	return topics;
+}
+
+juce::String ModulePages::nameOf(FocusTopic topic, const ModuleControlWatcher &watcher)
+{
+	switch (topic)
+	{
+	case FocusTopic::Source: return SourcePage::nameOf(watcher.exciter());
+	case FocusTopic::Strings: return "Strings";
+	case FocusTopic::Tarab: return "Tarab";
+	case FocusTopic::Chikari: return "Chikari";
+	case FocusTopic::Drum: return "Drum";
+	case FocusTopic::Keys: return "Keys";
+	default: return "Sound";
+	}
+}
+
+std::unique_ptr<ModulePage> ModulePages::make(FocusTopic topic, UiContext &context, ModuleControlWatcher &watcher, int module)
+{
+	switch (topic)
+	{
+	case FocusTopic::Source: return std::make_unique<SourcePage>(context, watcher, module);
+	case FocusTopic::Strings: return std::make_unique<StringsPage>(context, watcher, module);
+	case FocusTopic::Tarab: return std::make_unique<TarabPage>(context, watcher, module);
+	case FocusTopic::Chikari: return std::make_unique<ChikariPage>(context, watcher, module);
+	case FocusTopic::Drum: return std::make_unique<DrumPage>(context, watcher, module);
+	case FocusTopic::Keys: return std::make_unique<KeysPage>(context, watcher, module);
+	default: return std::make_unique<KnobSheet>(context, watcher, module);
+	}
+}
+
+FocusTopic ModulePages::instrumentOf(const ModuleControlWatcher &watcher)
+{
+	return watcher.hasStringOptions() ? FocusTopic::Strings : watcher.body() == instrument::GEOM_MEMBRANE ? FocusTopic::Drum : FocusTopic::Keys;
+}
+
+void ModulePages::open(UiContext &context, int module, FocusTopic topic)
+{
+	context.view.topic.store(static_cast<int>(topic));
+	context.show(instrument::MainView::Focus, module);
+}

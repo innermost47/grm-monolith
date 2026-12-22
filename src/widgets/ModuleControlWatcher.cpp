@@ -47,6 +47,8 @@ int ModuleControlWatcher::body() const
 	return instrument::power::soundingBody(static_cast<float>(read(instrument::power::ID)), read("geom"));
 }
 
+int ModuleControlWatcher::drum() const { return read(instrument::drums::PARAMETER); }
+
 bool ModuleControlWatcher::hasStringOptions() const
 {
 	return module && body() == instrument::GEOM_STRING && read("keytrack") != 0;

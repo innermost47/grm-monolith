@@ -10,22 +10,19 @@ namespace pitchMenu
 {
 	using namespace instrument;
 
-	// Pitch choices are grouped by octave but keep the same stable IDs as
-	// the flat host parameter. A pinned pitch is absolute, even when Sa moves.
-	inline void addPitches(juce::ComboBox &menu, int first, const juce::StringArray &items)
+	// The notes of a list, one line an octave. Their ids are those of the flat parameter: `first` is the one of MIDI note 0.
+	inline void addPitches(juce::PopupMenu &menu, int first, int chosen, const juce::StringArray &items)
 	{
-		for (int i = 0; i < first; ++i)
-			menu.addItem(items[i], i + 1);
-		if (first)
+		if (first > 0)
 			menu.addSeparator();
 		for (int start = 0; start < MIDI_KEY_COUNT; start += OCTAVE_SEMITONES)
 		{
 			juce::PopupMenu octave;
 			const int end = std::min(start + OCTAVE_SEMITONES, MIDI_KEY_COUNT);
 			for (int n = start; n < end; ++n)
-				octave.addItem(first + n + 1, items[first + n]);
+				octave.addItem(first + n + 1, items[first + n], true, first + n == chosen);
 			const auto range = Tuning::noteName(start) + " - " + Tuning::noteName(end - 1);
-			menu.getRootMenu()->addSubMenu(juce::String(range), octave);
+			menu.addSubMenu(juce::String(range), octave, true, nullptr, chosen >= first + start && chosen < first + end);
 		}
 	}
 }

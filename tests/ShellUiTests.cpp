@@ -100,19 +100,17 @@ int main(int argc, char **argv)
 	// The look: of the window, of each module; it belongs to the session.
 	auto &look = view.look;
 	const auto plain = ui::moduleColour(1);
-	check(press(editor, "Look") && named<juce::ComboBox>(editor, "look_window"), "the look has its dialog");
+	check(press(editor, "Look") && named<juce::ComboBox>(editor, "look_window"), "the look has its view");
 	auto *second = named<juce::ComboBox>(editor, "m2_look_skin");
 	if (!second)
 		return 1;
 	second->setSelectedId(2 + SkinEmbers, juce::sendNotificationSync);
 	frames(editor);
 	check(look.skins[1].load() == 1 + SkinEmbers && named<HaloView>(editor, "m2_halo"), "a module takes a skin of its own, seen on its halo");
-	check(ui::moduleColour(1) != plain && Skins::id() == SkinLacquer && named<juce::ComboBox>(editor, "look_window"), "the window is drawn again, its dialog stays");
+	check(ui::moduleColour(1) != plain && Skins::id() == SkinLacquer && named<juce::ComboBox>(editor, "look_window"), "the window is drawn again, on the same view");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]));
-	if (auto *done = button(editor, "Done"))
-		done->onClick();
-	frames(editor);
+	showView(*processor, editor, MainView::Room);
 	juce::MemoryBlock session;
 	processor->getStateInformation(session);
 	auto other = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("shell-other"));

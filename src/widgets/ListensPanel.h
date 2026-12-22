@@ -12,7 +12,7 @@ public:
 	ListensPanel(UiContext &context, int module);
 	~ListensPanel() override;
 	void resized() override;
-	static int heightFor(int modules) { return 28 + (modules - 1) * ROW; }
+	static constexpr int heightFor(int modules) { return 28 + (modules - 1) * ROW; }
 
 private:
 	class Tie;

@@ -129,15 +129,6 @@ namespace ui {
 		int modalButtonWidth = 110;
 		int modalMinHeight = 240;
 		int modalMaxHeight = 500;
-		int meendValueWidth = 80;
-		int sitarTabs = 36;
-		int drumWidth = 760, drumHeight = 484, drumHint = 44;
-		int sitarDiagram = 156;
-		int tarabWidth = 862;
-		int tarabHeight = 700;
-		int tarabChoiceWidth = 174;
-		int tarabIndexWidth = 44;
-		int tarabControlWidth = 144;
 		int notePickerPadding = 6;
 		int stepEditorMinWidth = 320;
 		float stepLaneAspect = 0.09f; // height of a curve against the width of its window

@@ -18,16 +18,6 @@ Modal::Modal(const juce::String &titleText)
 	addAndMakeVisible(message);
 }
 
-void Modal::setContent(std::unique_ptr<juce::Component> editor, int width, int height)
-{
-	dimensions.modalWidth = width;
-	dimensions.modalMinHeight = dimensions.modalMaxHeight = height;
-	contentEditor = std::move(editor);
-	addAndMakeVisible(*contentEditor);
-	message.setVisible(false);
-	resized();
-}
-
 void Modal::setMessage(const juce::String &text)
 {
 	message.setText(text, juce::dontSendNotification);
@@ -172,11 +162,6 @@ void Modal::resized()
 	body.removeFromBottom(spacing.xl);
 	for (auto it = rows.rbegin(); it != rows.rend(); ++it)
 		(*it)->setBounds(body.removeFromBottom(d.modalRow));
-	if (contentEditor)
-		contentEditor->setBounds(body.withTrimmedTop(spacing.lg));
-	else
-	{
-		body.removeFromBottom(spacing.lg);
-		message.setBounds(body);
-	}
+	body.removeFromBottom(spacing.lg);
+	message.setBounds(body);
 }

@@ -4,7 +4,6 @@
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
 #include "../style/Textures.h"
-#include "LookPanel.h"
 
 namespace
 {
@@ -71,7 +70,7 @@ NavRail::NavRail(UiContext &context) : ui(context)
 	}
 	look = std::make_unique<Item>("Look", ui::IconId::viewLook);
 	look->setTooltip("The look of this project: its skin, and those of its modules");
-	look->onClick = [this] { LookPanel::open(ui); };
+	look->onClick = [this] { ui.show(MainView::Look, -1); };
 	addAndMakeVisible(*look);
 	refresh();
 }
@@ -82,6 +81,7 @@ void NavRail::refresh()
 {
 	for (auto &[view, item] : views)
 		item->setToggleState(view == ui.view.shown(), juce::dontSendNotification);
+	look->setToggleState(ui.view.shown() == instrument::MainView::Look, juce::dontSendNotification);
 	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer};
 	for (std::size_t i = 0; i < docks.size(); ++i)
 		docks[i]->setToggleState(states[i]->load(), juce::dontSendNotification);

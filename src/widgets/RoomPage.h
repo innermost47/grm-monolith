@@ -11,8 +11,10 @@
 #include "RoomKeyView.h"
 #include "RoomModeWatcher.h"
 #include "RoomPlan.h"
+#include "Segments.h"
 
-// The room: its walls, and where each module stands in it.
+// The room: its walls, where each module stands in it, and how the keys move them. All at once when there is room, else one
+// subject at a time.
 class RoomPage final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -24,6 +26,10 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void select(int module);
+	void layWalls(juce::Rectangle<int> area);
+	void layPlace(juce::Rectangle<int> area);
+	void layKeys(juce::Rectangle<int> area);
+	void layPanel();
 
 	UiContext &ui;
 	RoomPlan plan;
@@ -31,9 +37,14 @@ private:
 	ParamMenu walls, floor, ceiling;
 	ParamKnob size, furnish, depth, phase;
 	RoomKeyView keys;
+	Segments subjects;
+	bool folded = false; // one subject at a time
 	std::unique_ptr<ParamValue> pan, distance;
+	std::unique_ptr<ParamMenu> curve;
+	std::unique_ptr<ParamKnob> turn;
+	std::unique_ptr<juce::ParameterAttachment> curveWatch;
 	std::unique_ptr<ListensPanel> listens;
 	std::unique_ptr<RoomModeWatcher> mode;
-	juce::Rectangle<int> panel;
+	juce::Rectangle<int> panel, wallsTitle, placeTitle, keysTitle, curveTitle;
 	int module = -1;
 };

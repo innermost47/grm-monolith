@@ -3,9 +3,10 @@
 #include "ParamMenu.h"
 #include "../models/ChoiceIconSet.hpp"
 #include "../style/MenuPlace.h"
+#include "PitchMenu.hpp"
 
 ParamMenu::ParamMenu(UiContext &context, const juce::String &parameterId, juce::Colour colour, int first)
-	: ParamControl(context, parameterId, colour), pill(parameterId), names(parameter.getAllValueStrings()), firstChoice(first),
+	: ParamControl(context, parameterId, colour), pill(parameterId), names(parameter.getAllValueStrings()), firstChoice(first), count(names.size()),
 	  link(parameter, [this](float value) { show(juce::roundToInt(value)); })
 {
 	if (const auto *set = ui::findChoiceIconSet(parameterId.toStdString()))
@@ -33,27 +34,43 @@ std::string ParamMenu::iconAt(int index) const
 void ParamMenu::show(int index)
 {
 	chosen = index;
-	pill.setChoice(nameAt(index), iconAt(index));
+	const int shown = index < count ? index : firstChoice;
+	pill.setChoice(nameAt(shown), iconAt(shown));
+}
+
+void ParamMenu::setCount(int choices)
+{
+	count = juce::jlimit(1, names.size(), choices);
+	refresh();
 }
 
 void ParamMenu::choose(int index)
 {
-	link.setValueAsCompleteGesture(static_cast<float>(index));
+	if (write)
+		write(index);
+	else
+		link.setValueAsCompleteGesture(static_cast<float>(index));
 	if (onPick)
 		onPick();
+}
+
+void ParamMenu::add(juce::PopupMenu &menu, int index) const
+{
+	juce::PopupMenu::Item line(nameAt(index));
+	line.setID(index + 1).setTicked(index == chosen).setEnabled(!isHeard || isHeard(index)).setImage(MenuPill::menuIcon(iconAt(index)));
+	menu.addItem(std::move(line));
 }
 
 void ParamMenu::open()
 {
 	juce::PopupMenu menu;
-	for (int i = firstChoice; i < names.size(); ++i)
-	{
-		juce::PopupMenu::Item line(nameAt(i));
-		line.setID(i + 1).setTicked(i == chosen).setEnabled(!isHeard || isHeard(i)).setImage(MenuPill::menuIcon(iconAt(i)));
-		menu.addItem(std::move(line));
-	}
+	const int plain = pitches >= 0 ? pitches : count;
+	for (int i = firstChoice; i < plain; ++i)
+		add(menu, i);
+	if (pitches >= 0)
+		pitchMenu::addPitches(menu, pitches, chosen, names);
 	constexpr int LONG = 14; // lines
-	menu.showMenuAsync(ui::menuOptions(pill).withMaximumNumColumns(names.size() > LONG ? 2 : 1).withMinimumNumColumns(names.size() > LONG ? 2 : 1),
+	menu.showMenuAsync(ui::menuOptions(pill).withMaximumNumColumns(plain > LONG ? 2 : 1).withMinimumNumColumns(plain > LONG ? 2 : 1),
 		[self = juce::Component::SafePointer<ParamMenu>(this)](int result)
 		{
 			if (self != nullptr && result > 0)

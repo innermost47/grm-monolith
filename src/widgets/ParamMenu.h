@@ -5,7 +5,7 @@
 #include "ParamControl.h"
 
 // A choice parameter: the chosen one with its icon, and the list of the others behind it.
-class ParamMenu final : public ParamControl
+class ParamMenu : public ParamControl
 {
 public:
 	// `first`: the first choice the list offers (a body's list leaves "Off" to the switch of the module).
@@ -24,6 +24,15 @@ public:
 	std::function<juce::String(int)> nameOf;
 	std::function<std::string(int)> iconOf;
 	void refresh() { show(chosen); }
+	const juce::String &getText() const { return pill.getChoice(); } // what it shows
+	// From this choice on, each is a MIDI note: the list groups them by octave.
+	void setPitches(int firstPitch) { pitches = firstPitch; }
+	// How many choices this body has; the parameter may keep one beyond, for a body that has more.
+	void setCount(int choices);
+	int getCount() const { return count; }
+
+protected:
+	std::function<void(int)> write; // in place of setting the parameter alone
 
 private:
 	void paint(juce::Graphics &) override {}
@@ -32,11 +41,13 @@ private:
 	void show(int index);
 	juce::String nameAt(int index) const;
 	std::string iconAt(int index) const;
+	void add(juce::PopupMenu &menu, int index) const;
 
 	MenuPill pill;
 	const juce::StringArray names;
 	std::vector<const char *> icons;
 	const int firstChoice;
+	int count = 0, pitches = -1;
 	int chosen = 0;
 	juce::ParameterAttachment link;
 };

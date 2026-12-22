@@ -9,13 +9,14 @@
 #include "models/ModuleGeom.hpp"
 #include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
-#include "widgets/DrumEditor.h"
+#include "widgets/DrumKeyboard.h"
 #include "widgets/ModuleCard.h"
 #include "widgets/ModulePowerSwitch.h"
 #include <cmath>
 #include <cstdio>
 
-// The percussion dialogs: a membrane offers its drums, a bell its sets of small bells, and choosing one builds it.
+// The instruments a body can be: a membrane offers its drums, a bell its sets of small bells, a tube its flutes, and choosing
+// one builds it. Their settings are pages of Focus.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -40,13 +41,13 @@ int main(int argc, char **argv)
 		return 1;
 	open->onClick();
 	flushChanges();
-	auto *menu = named<juce::ComboBox>(editor, "Drum");
-	check(menu && menu->getNumItems() == instrument::DrumCount, "every drum is listed");
+	auto *menu = control<ParamMenu>(editor, "m1_drum");
+	check(processor->viewState().shown() == instrument::MainView::Focus && menu && menu->getCount() == instrument::DrumCount, "every drum is listed, in Focus");
 	if (!menu)
 		return 1;
 	for (int drum = instrument::DrumCount - 1; drum >= instrument::DrumTabla; --drum)
 	{
-		menu->setSelectedId(drum + 1, juce::sendNotificationSync);
+		menu->choose(drum);
 		flushChanges();
 		const auto &head = instrument::drums::HEADS[drum];
 		const auto read = [&](const char *id) { return state.getRawParameterValue(juce::String("m1_") + id)->load(); };
@@ -88,9 +89,13 @@ int main(int argc, char **argv)
 	keys->refresh(3.0);
 	check(keys->glowOf(SLAP) == 0.0f, "and fades");
 
-	if (auto *done = button(editor, "Done"))
-		done->onClick();
+	// From a card of Overview, the same.
+	showView(*processor, editor, instrument::MainView::Overview);
+	auto *onCard = control<ParamMenu>(editor, "m1_drum");
+	if (onCard)
+		onCard->choose(instrument::DrumTabla);
 	flushChanges();
+	check(onCard && std::abs(state.getRawParameterValue("m1_size")->load() / instrument::drums::HEADS[instrument::DrumTabla].diameter - 1.0) < 0.01, "a drum picked on a card is built too");
 
 	set(state, "m2_geom", 4.0f);
 	flushChanges();
@@ -100,44 +105,38 @@ int main(int argc, char **argv)
 		return 1;
 	bells->onClick();
 	flushChanges();
-	auto *sets = named<juce::ComboBox>(editor, "Bells");
-	check(sets && sets->getNumItems() == instrument::JingleCount, "every set is listed");
+	auto *sets = control<ParamMenu>(editor, juce::String("m2_") + instrument::jingles::PARAMETER);
+	check(sets && sets->getCount() == instrument::JingleCount, "every set is listed");
 	if (!sets)
 		return 1;
-	sets->setSelectedId(instrument::JingleSleighBells + 1, juce::sendNotificationSync);
+	sets->choose(instrument::JingleSleighBells);
 	flushChanges();
 	const auto &sleigh = instrument::jingles::SETS[instrument::JingleSleighBells];
 	check(std::lround(state.getRawParameterValue("m2_exciter")->load()) == instrument::ExciterShake &&
 		std::abs(state.getRawParameterValue("m2_size")->load() / sleigh.diameter - 1.0) < 0.02, "choosing one builds its bells and shakes them");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/bells.png");
-	auto *delay = named<juce::Slider>(editor, "Note Delay");
-	auto *softer = named<juce::ToggleButton>(editor, "Softer Is Later");
+	auto *delay = control<ParamKnob>(editor, "m2_note_delay");
+	auto *softer = control<ParamSwitch>(editor, "m2_note_delay_soft");
 	check(delay && softer, "its keys can answer later");
 	if (delay && softer)
 	{
-		delay->setValue(40.0, juce::sendNotificationSync);
-		softer->setToggleState(true, juce::sendNotificationSync);
+		delay->getSlider().setValue(40.0, juce::sendNotificationSync);
+		softer->getButton().setToggleState(true, juce::sendNotificationSync);
 		flushChanges();
 		check(std::abs(state.getRawParameterValue("m2_note_delay")->load() - 40.0f) < 0.5f && state.getRawParameterValue("m2_note_delay_soft")->load() == 1.0f,
 			"by a fixed time, or the later the softer");
 	}
-	if (auto *done = button(editor, "Done"))
-		done->onClick();
 	auto *body = state.getParameter("m2_geom");
 	body->setValueNotifyingHost(body->convertTo0to1(static_cast<float>(instrument::GEOM_OPEN_TUBE)));
 	flushChanges();
-	auto *flutes = awaitSettings(editor, "m2_");
-	check(flutes != nullptr, "a tube offers the flutes of the world");
-	if (!flutes)
-		return 1;
-	flutes->onClick();
+	set(state, "m2_exciter", static_cast<float>(instrument::ExciterBlow));
 	flushChanges();
-	auto *choices = named<juce::ComboBox>(editor, "Flute");
-	check(choices && choices->getNumItems() == instrument::FluteCount, "every flute is listed");
+	auto *choices = control<ParamMenu>(editor, juce::String("m2_") + instrument::flutes::PARAMETER);
+	check(choices && choices->getCount() == instrument::FluteCount, "a blown tube lists the flutes of the world");
 	if (!choices)
 		return 1;
-	choices->setSelectedId(instrument::FlutePan + 1, juce::sendNotificationSync);
+	choices->choose(instrument::FlutePan);
 	flushChanges();
 	const auto &pan = instrument::flutes::SPECS[instrument::FlutePan];
 	check(std::lround(state.getRawParameterValue("m2_exciter")->load()) == instrument::ExciterBlow &&
@@ -145,17 +144,11 @@ int main(int argc, char **argv)
 		std::abs(state.getRawParameterValue("m2_thickness")->load() / pan.bore - 1.0) < 0.02, "choosing one builds its bore and blows it");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/flutes.png");
-	if (auto *done = button(editor, "Done"))
-		done->onClick();
 	set(state, "m2_exciter", static_cast<float>(instrument::ExciterLips));
 	flushChanges();
-	if (auto *settings = awaitSettings(editor, "m2_"))
-		settings->onClick();
-	flushChanges();
-	check(named<juce::ComboBox>(editor, "Flute") == nullptr && named<juce::Slider>(editor, "Note Delay") != nullptr,
+	check(control(editor, juce::String("m2_") + instrument::flutes::PARAMETER) == nullptr && control(editor, "m2_note_delay") != nullptr,
 		"a tube played with the lips offers no flute, and keeps its settings");
-	if (auto *done = button(editor, "Done"))
-		done->onClick();
+	showView(*processor, editor, instrument::MainView::Overview);
 
 	// The switch of the header: off, the module keeps its body; on, one that never had a body takes one.
 	const auto bodyOf = [&](const char *prefix) { return std::lround(state.getRawParameterValue(juce::String(prefix) + "geom")->load()); };

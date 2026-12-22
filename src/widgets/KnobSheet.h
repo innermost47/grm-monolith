@@ -7,14 +7,15 @@
 #include "ParamKnob.h"
 #include "ParamMenu.h"
 #include "ParamSwitch.h"
+#include "pages/ModulePage.h"
 
 // Every knob of a module that is heard, by section, with its value when there is room.
-class KnobSheet final : public juce::Component
+class KnobSheet final : public ModulePage
 {
 public:
 	KnobSheet(UiContext &context, ModuleControlWatcher &watcher, int module);
 
-	void refresh();
+	void refresh() override;
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 

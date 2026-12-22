@@ -5,30 +5,24 @@
 #include "../core/ModuleInstrument.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ModuleGeom.hpp"
-#include "ModuleDialogs.h"
 #include "ModuleTabs.h"
 
 namespace
 {
-	constexpr int GAP = 10, LEFT = 440, RIGHT = 330, PILL = 38, HEAD = 46;
+	constexpr int GAP = 10, LEFT = 440, RIGHT = 330, PILL = 38, HEAD = 46, TABS = 40;
 }
 
 ModuleFace::ModuleFace(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }), power(context.state, prefix, ui::moduleColour(m)),
-	  settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"), body(context, m),
+	  body(context, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
-	  sounds(context, m), knobs(context, watcher, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
+	  sounds(context, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
-	settings.setName(prefix + "settings");
-	settings.onClick = [this] { ModuleDialogs::showBody(ui, module); };
-	source.setName(prefix + "source");
-	source.onClick = [this] { ModuleDialogs::showSource(ui, module); };
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
-	for (auto *part : std::initializer_list<juce::Component *>{&power, &settings, &sounds, &geom, &material, &exciter, &knobs, &sides})
+	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &geom, &material, &exciter, &sides})
 		addAndMakeVisible(part);
-	addChildComponent(source);
 	addAndMakeVisible(body);
 	body.setHead(HEAD);
 	body.toBack();
@@ -46,12 +40,48 @@ void ModuleFace::showSide(int index)
 	listens.setVisible(index == static_cast<int>(instrument::FocusSide::Listens));
 }
 
+void ModuleFace::showPage(instrument::FocusTopic topic)
+{
+	shown = topic;
+	exciterShown = watcher.exciter();
+	page.reset();
+	page = ModulePages::make(topic, ui, watcher, module);
+	page->setName(prefix + "page");
+	addAndMakeVisible(*page);
+	resized();
+}
+
+// The tabs follow the body and what excites it; the page of the last module stays when this one has it too.
+void ModuleFace::refreshPages()
+{
+	topics = ModulePages::of(watcher);
+	juce::StringArray names;
+	for (const auto topic : topics)
+		names.add(ModulePages::nameOf(topic, watcher));
+	if (names != topicNames)
+	{
+		topicNames = names;
+		tabs = std::make_unique<Segments>("Pages", names);
+		tabs->setLit(ui::moduleColour(module), juce::Colour(ui::palette().obsidian));
+		tabs->onChoose = [this](int index)
+		{
+			ui.view.topic.store(static_cast<int>(topics[static_cast<std::size_t>(index)]));
+			showPage(topics[static_cast<std::size_t>(index)]);
+		};
+		addAndMakeVisible(*tabs);
+	}
+	const auto wanted = std::find(topics.begin(), topics.end(), static_cast<instrument::FocusTopic>(ui.view.topic.load()));
+	const auto topic = wanted == topics.end() ? instrument::FocusTopic::Sound : *wanted;
+	tabs->choose(static_cast<int>(std::find(topics.begin(), topics.end(), topic) - topics.begin()), false);
+	if (topic != shown || (topic == instrument::FocusTopic::Source && watcher.exciter() != exciterShown))
+		showPage(topic);
+	else
+		page->refresh();
+}
+
 void ModuleFace::refresh()
 {
 	const bool off = watcher.bodyOff();
-	settings.setVisible(watcher.hasStringOptions() || watcher.hasPlayOptions());
-	source.setVisible(!off && ModuleDialogs::hasSource(watcher.exciter()));
-	source.setButtonText(ModuleDialogs::sourceName(watcher.exciter()) + "...");
 	material.setEnabled(watcher.view("material").heard);
 	exciter.setEnabled(!off);
 	const juce::String wanted(off ? std::string() : instrument::ModuleInstrument::suffix(geom.getChoice(), watcher.exciter(), ui.state.getRawParameterValue(prefix + "keytrack")->load() >= 0.5f));
@@ -60,11 +90,11 @@ void ModuleFace::refresh()
 		instrument.reset();
 		if (wanted.isNotEmpty())
 		{
-			instrument = std::make_unique<ParamMenu>(ui, prefix + wanted, ui::moduleColour(module));
+			instrument = std::make_unique<InstrumentMenu>(ui, module, wanted.toStdString());
 			addAndMakeVisible(*instrument);
 		}
 	}
-	knobs.refresh();
+	refreshPages();
 	gestures.refresh();
 	breath.refresh();
 	resized();
@@ -103,13 +133,13 @@ void ModuleFace::resized()
 	picture = left;
 	auto top = picture.reduced(12, 10).removeFromTop(32);
 	power.setBounds(top.removeFromLeft(44).withSizeKeepingCentre(44, 24));
-	settings.setBounds(top.removeFromRight(32));
-	top.removeFromRight(4);
 	sounds.setBounds(top.removeFromRight(32));
-	top.removeFromRight(6);
-	source.setBounds(top.removeFromRight(72));
 	body.setBounds(picture);
-	knobs.setBounds(sheet);
+	auto pages = sheet;
+	if (tabs)
+		tabs->setBounds(pages.removeFromTop(12 + TABS).withTrimmedTop(12).reduced(12, 0));
+	if (page)
+		page->setBounds(pages);
 	auto inner = side.reduced(16, 12);
 	sides.setBounds(inner.removeFromTop(40));
 	inner.removeFromTop(12);

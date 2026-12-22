@@ -5,14 +5,14 @@
 #include "BodyView.h"
 #include "BreathPanel.h"
 #include "GestureTabs.h"
-#include "IconButton.h"
-#include "KnobSheet.h"
-#include "ModuleSoundButton.h"
+#include "InstrumentMenu.h"
 #include "ListensPanel.h"
 #include "ModulePowerSwitch.h"
+#include "ModuleSoundButton.h"
 #include "Segments.h"
+#include "pages/ModulePages.h"
 
-// A module on its own, in Focus: its body large, all its knobs, its gestures, its breath and what it listens to.
+// A module on its own, in Focus: its body large, its settings page by page, its gestures, its breath and what it listens to.
 class ModuleFace final : public juce::Component
 {
 public:
@@ -25,19 +25,24 @@ public:
 private:
 	void refresh();
 	void showSide(int side);
+	void refreshPages();
+	void showPage(instrument::FocusTopic topic);
 
 	UiContext &ui;
 	const int module;
 	const juce::String prefix;
 	ModuleControlWatcher watcher;
 	ModulePowerSwitch power;
-	IconButton settings;
-	juce::TextButton source;
 	BodyView body;
 	ParamMenu geom, material, exciter;
 	std::unique_ptr<ParamMenu> instrument;
 	ModuleSoundButton sounds;
-	KnobSheet knobs;
+	std::vector<instrument::FocusTopic> topics;
+	juce::StringArray topicNames;
+	std::unique_ptr<Segments> tabs;
+	std::unique_ptr<ModulePage> page;
+	instrument::FocusTopic shown = instrument::FocusTopic::Count;
+	int exciterShown = -1;
 	Segments sides;
 	GestureTabs gestures;
 	BreathPanel breath;

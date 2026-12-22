@@ -6,15 +6,13 @@
 #include "HaloView.h"
 
 // The look of the project: a skin for the window, and for each module its own, mixed at will.
-class LookPanel final : public juce::Component, private FrameClock::Listener
+class LookPage final : public juce::Component, private FrameClock::Listener
 {
 public:
-	explicit LookPanel(UiContext &context);
-	~LookPanel() override;
+	explicit LookPage(UiContext &context);
+	~LookPage() override;
 	void paint(juce::Graphics &g) override;
 	void resized() override;
-	static void open(UiContext &context);
-	static constexpr int WIDTH = 860, HEIGHT = 400;
 
 private:
 	void frame(double elapsedSeconds) override;
@@ -23,6 +21,7 @@ private:
 	{
 		std::unique_ptr<HaloView> picture;
 		juce::ComboBox skin;
+		juce::Rectangle<int> bounds;
 	};
 	UiContext &ui;
 	juce::ComboBox window;

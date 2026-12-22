@@ -6,7 +6,8 @@
 #include "../core/ParameterRegistry.h"
 #include "../core/VocalConstants.hpp"
 #include "../models/ModuleGeom.hpp"
-#include "ModuleDialogs.h"
+#include "pages/ModulePages.h"
+#include "pages/SourcePage.h"
 
 namespace
 {
@@ -19,7 +20,7 @@ namespace
 
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
-	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"), sounds(context, m),
+	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"), sounds(context, m),
 	  focus(instrument::MODULE_NAMES[m]), body(context, m), geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, watcher, m, GestureSlot::Layout::Card)
@@ -28,13 +29,13 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	settings.setName(prefix + "settings");
 	settings.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	sounds.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-	settings.onClick = [this] { ModuleDialogs::showBody(ui, module); };
+	settings.onClick = [this] { ModulePages::open(ui, module, ModulePages::instrumentOf(watcher)); };
 	focus.setTooltip("Open this module in Focus");
 	focus.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	focus.setColour(juce::TextButton::textColourOffId, ui::moduleInk(module));
 	focus.onClick = [this] { ui.show(instrument::MainView::Focus, module); };
 	source.setName(prefix + "source");
-	source.onClick = [this] { ModuleDialogs::showSource(ui, module); };
+	source.onClick = [this] { ModulePages::open(ui, module, instrument::FocusTopic::Source); };
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	body.setHead(HEAD);
@@ -52,9 +53,9 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 void ModuleCard::refresh()
 {
 	const bool off = watcher.bodyOff();
-	settings.setVisible(watcher.hasStringOptions() || watcher.hasPlayOptions());
-	source.setVisible(!off && ModuleDialogs::hasSource(watcher.exciter()));
-	source.setButtonText(ModuleDialogs::sourceName(watcher.exciter()));
+	settings.setVisible(!off);
+	source.setVisible(!off && SourcePage::has(watcher.exciter()));
+	source.setButtonText(SourcePage::nameOf(watcher.exciter()));
 	material.setEnabled(watcher.view("material").heard);
 	geom.setAlpha(off ? 0.5f : 1.0f);
 	exciter.setEnabled(!off);
@@ -67,7 +68,7 @@ void ModuleCard::refresh()
 		instrument.reset();
 		if (!wanted.empty())
 		{
-			instrument = std::make_unique<ParamMenu>(ui, prefix + juce::String(wanted), ui::moduleColour(module));
+			instrument = std::make_unique<InstrumentMenu>(ui, module, wanted);
 			addAndMakeVisible(*instrument);
 		}
 	}

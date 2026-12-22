@@ -5,6 +5,9 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "widgets/IconButton.h"
+#include "widgets/ParamKnob.h"
+#include "widgets/ParamMenu.h"
+#include "widgets/ParamSwitch.h"
 #include <cstdio>
 
 // Defined by juce_events on Windows and Linux (the desktop targets of the editor tests).
@@ -141,6 +144,24 @@ namespace grmtest::editor
 			juce::Thread::sleep(10);
 		}
 		return nullptr;
+	}
+
+	// The control of a parameter that is shown: a knob, a list, a switch.
+	template <typename T = ParamControl>
+	T *control(juce::Component &parent, const juce::String &id)
+	{
+		return findVisible<T>(parent, [&](const T &item) { return item.getParameterId() == id; });
+	}
+
+	// Turns to a page of the module in Focus, by its tab.
+	inline bool turnTo(juce::Component &parent, const juce::String &page)
+	{
+		auto *tab = awaitButton(parent, page);
+		if (tab == nullptr || !tab->onClick)
+			return false;
+		tab->onClick();
+		flushChanges();
+		return true;
 	}
 
 	inline bool preview(juce::Component &component, const juce::String &fileName)

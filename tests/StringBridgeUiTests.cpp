@@ -2,338 +2,292 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "core/ChikariConstants.hpp"
+#include "core/StringBridgeConstants.hpp"
 #include "core/StringSetConstants.hpp"
+#include "core/TarabConstants.hpp"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
 #include "models/StringBridge.hpp"
+#include "models/Voicing.hpp"
 #include "support/EditorHarness.hpp"
-#include "widgets/StringCourseMenu.h"
-#include "widgets/ParamSwitch.h"
-#include "widgets/SitarEditor.h"
+#include "widgets/pages/TarabStrip.h"
 #include <cstdio>
 #include <memory>
 
+using namespace grmtest::editor;
+using namespace instrument;
+
+// The pages of a string in Focus: its strings and their bridge, its keys, its tarab and its chikari. Each setting acts on its
+// own module, and nothing is shown that is not heard.
 namespace
 {
-	bool checkTarab(GrmMonolithAudioProcessor &processor, GrmMonolithPluginEditor &editor,
-					const juce::File &folder, bool snapshot)
+	struct Bench
 	{
-		using namespace grmtest::editor;
-		using namespace instrument;
-		auto *action = button(editor, "Tarab...");
-		if (!action || !action->onClick)
-			return false;
-		action->onClick();
-		auto *panel = named<TarabEditor>(editor, "Tarab");
-		if (!panel)
-			return false;
-		auto &state = processor.getAPVTS();
-		auto *raga = named<juce::ComboBox>(*panel, "Tarab Raga");
-		auto *tonic = named<juce::ComboBox>(*panel, "Tarab Sa");
-		auto *pin = named<juce::ComboBox>(*panel, "Tarab 1");
-		auto *mute = named<juce::ComboBox>(*panel, "Tarab 2");
-		auto *last = named<juce::ComboBox>(*panel, "Tarab 13");
-		auto *follow = button(*panel, "Reset all to raga");
-		auto *level = named<juce::Slider>(*panel, "Tarab pickup");
-		if (!raga || !tonic || !pin || !mute || !last || !follow || !level)
-			return false;
-		bool ok = held(!level->isEnabled(), __LINE__);
-		ok &= held(!follow->isEnabled(), __LINE__);
-		ok &= held(raga->getNumItems() == tarab::RAGA_COUNT, __LINE__);
-		ok &= held(tonic->getSelectedId() == 1 + tarab::DEFAULT_SA && pin->getDescription().contains("D3 (62)"), __LINE__);
-		ok &= held(panel->getLocalBounds().contains(last->getBounds()) && last->getHeight() >= ui::Dimensions{}.buttonHeight, __LINE__);
-		if (!ok)
-			std::printf("last wire %s in %s\n", last->getBounds().toString().toRawUTF8(), panel->getLocalBounds().toString().toRawUTF8());
-		juce::Label label;
-		ok &= held(tonic->getLookAndFeel().getOptionsForComboBoxPopupMenu(*tonic, label).getParentComponent() == named<juce::Component>(editor, ui::CONTENT_NAME), __LINE__);
-		set(state, "m1_tarab_enabled", 1.0f);
-		ok &= held(level->isEnabled() && level->getValue() == 0.0 && level->getTextFromValue(0.0) == "0.0 dB", __LINE__);
-		level->setValue(tarab::PICKUP_LIMIT_DB, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_tarab_level")->load() == tarab::PICKUP_LIMIT_DB, __LINE__);
-		level->setValue(0.0, juce::sendNotificationSync);
-		pin->setSelectedId(1 + tarab::FIRST_PIN + 60, juce::sendNotificationSync);
-		mute->setSelectedId(1 + tarab::MUTED, juce::sendNotificationSync);
-		last->setSelectedId(1 + tarab::FIRST_PIN + 127, juce::sendNotificationSync);
-		tonic->setSelectedId(1 + 61, juce::sendNotificationSync);
-		raga->setSelectedId(2, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_tarab_raga")->load() == 1.0f &&
-			state.getRawParameterValue("m1_tarab_tonic")->load() == 61.0f &&
-			state.getRawParameterValue("m1_tarab_wire_13")->load() == tarab::FIRST_PIN + 127 &&
-			state.getRawParameterValue("m2_tarab_enabled")->load() == 0.0f, __LINE__);
-		ok &= held(follow->isEnabled() && pin->getDescription().contains("C3 (60)") && mute->getDescription() == "Silent", __LINE__);
-		auto legacy = state.copyState().createXml();
+		GrmMonolithAudioProcessor &processor;
+		GrmMonolithPluginEditor &editor;
+		juce::AudioProcessorValueTreeState &state = processor.getAPVTS();
+		const bool snapshots;
+
+		float value(const juce::String &id) const { return state.getRawParameterValue(id)->load(); }
+		bool shown(const juce::String &id) const { return control(editor, id) != nullptr; }
+		bool acts(const juce::String &id) const { const auto *found = control(editor, id); return found && found->isEnabled(); }
+		void turn(const juce::String &id, float to) const
+		{
+			set(state, id, to);
+			flushChanges();
+		}
+		void press(const juce::String &id, bool on) const
+		{
+			if (auto *found = control<ParamSwitch>(editor, id))
+				found->getButton().setToggleState(on, juce::sendNotificationSync);
+			flushChanges();
+		}
+		void choose(const juce::String &id, int choice) const
+		{
+			if (auto *found = control<ParamMenu>(editor, id))
+				found->choose(choice);
+			flushChanges();
+		}
+		juce::String text(const juce::String &id) const { const auto *found = control<ParamMenu>(editor, id); return found ? found->getText() : juce::String("?"); }
+		void picture(const char *file) const
+		{
+			if (snapshots)
+				preview(editor, file);
+		}
+	};
+
+	bool checkStrings(const Bench &b)
+	{
+		bool ok = true;
+		for (auto type : {ExciterStrike, ExciterPluck})
+		{
+			b.turn("m1_exciter", type);
+			b.choose("m1_string_set", ClassicalGuitar); // under the picture
+			ok &= held(turnTo(b.editor, "Strings") && b.shown("m1_string_course") && b.shown("m1_string_bridge") && b.shown("m1_jawari_thread"), __LINE__);
+			for (const auto *id : {"m1_lid_closed", "m1_player_side", "m1_board_solo"})
+				ok &= held(b.shown(id) == (type == ExciterStrike), __LINE__);
+			ok &= held(!b.shown(juce::String("m1_") + AUTO_TANPURA_ID), __LINE__);
+			const auto strings = [&b] { const auto *course = control<ParamMenu>(b.editor, "m1_string_course"); return course ? course->getCount() - 1 : -1; };
+			ok &= held(strings() == courses::GUITAR_COUNT, __LINE__);
+			b.choose("m1_string_set", WireHarp);
+			b.choose("m1_string_course", courses::HARP_COUNT);
+			ok &= held(b.value("m1_string_course") == courses::HARP_COUNT && b.text("m1_string_course").contains("1245 Hz"), __LINE__);
+			b.choose("m1_string_set", Sitar); // fewer strings: the first choice shows, the number is kept
+			ok &= held(strings() == courses::SITAR_COUNT && b.text("m1_string_course") == "Shortest stop", __LINE__);
+			b.choose("m1_string_set", WireHarp);
+			ok &= held(b.text("m1_string_course").contains("String 35"), __LINE__);
+			b.choose("m1_string_set", Sitar);
+			b.choose("m1_string_course", courses::SITAR_COUNT);
+			b.choose("m1_string_bridge", GuitarWithJawari);
+			b.choose("m1_jawari_thread", 2);
+			ok &= held(b.value("m1_string_bridge") == GuitarWithJawari && b.value("m2_string_bridge") == FollowStringSet, __LINE__);
+			ok &= held(b.value("m1_jawari_thread") == 2 && b.value("m2_jawari_thread") == 0, __LINE__);
+			b.picture(type == ExciterStrike ? "strings-struck.png" : "strings-plucked.png");
+		}
+		b.choose("m1_string_set", Tanpura);
+		b.choose("m1_string_course", 0);
+		b.choose("m1_string_bridge", FollowStringSet);
+		b.choose("m1_jawari_thread", 0);
+		b.press(juce::String("m1_") + AUTO_TANPURA_ID, true);
+		ok &= held(b.value("m1_tanpura_auto") == 1, __LINE__);
+		b.press(juce::String("m1_") + AUTO_TANPURA_ID, false);
+
+		// The jawari has its curve, on the page of its strings and among the knobs.
+		b.choose("m1_string_set", Sitar);
+		const juce::String curve = juce::String("m1_") + bridge::CURVE_ID;
+		ok &= held(b.acts(curve) && turnTo(b.editor, "Sound") && b.acts(curve), __LINE__);
+		b.turn("m1_string_bridge", FixedBridge);
+		ok &= held(!b.shown(curve), __LINE__);
+		b.turn("m1_string_bridge", FollowStringSet);
+		std::printf("[%s] strings, bridge, thread, tanpura and piano\n", ok ? "PASS" : "FAIL");
+		return ok;
+	}
+
+	bool checkKeys(const Bench &b)
+	{
+		bool ok = held(turnTo(b.editor, "Keys"), __LINE__);
+		b.press("m1_sequencer", false);
+		ok &= held(b.value("m1_sequencer") == 0 && b.value("m2_sequencer") == 1, __LINE__);
+		b.press("m1_sequencer", true);
+		b.choose("m1_key_low", 40);
+		ok &= held(b.value("m1_key_low") == 40 && b.shown("m1_key_high") && b.shown("m1_key_octave") && b.shown("m1_bend_range") && b.shown("m1_key_trigger"), __LINE__);
+		b.choose("m1_key_low", 0);
+		ok &= held(b.shown("m1_meend_auto") && !b.acts("m1_meend_auto") && !b.acts("m1_meend_ms"), __LINE__);
+		b.choose("m1_voicing", static_cast<int>(Voicing::WireLegato));
+		ok &= held(b.value("m1_voicing") == static_cast<int>(Voicing::WireLegato) && b.value("m2_voicing") == 0, __LINE__);
+		ok &= held(b.acts("m1_meend_auto") && !b.acts("m1_meend_ms"), __LINE__);
+		b.press("m1_meend_auto", false);
+		ok &= held(b.acts("m1_meend_ms") && b.value("m2_meend_auto") == 1, __LINE__);
+		b.picture("keys.png");
+		b.press("m1_meend_auto", true);
+		b.choose("m1_string_set", ClassicalGuitar);
+		ok &= held(!b.shown("m1_meend_auto"), __LINE__); // a sitar only
+		b.choose("m1_string_set", Sitar);
+		std::printf("[%s] routes, range, voicing and meend\n", ok ? "PASS" : "FAIL");
+		return ok;
+	}
+
+	bool checkChikari(const Bench &b)
+	{
+		bool ok = held(turnTo(b.editor, "Chikari"), __LINE__);
+		b.press("m1_chikari_enabled", true);
+		ok &= held(b.value("m1_chikari_enabled") == 1 && b.value("m2_chikari_enabled") == 0 && b.shown("m1_chikari_pa"), __LINE__);
+		b.choose("m1_sitar_key_1", 60);
+		ok &= held(b.value("m1_sitar_key_1") == 60 && button(b.editor, "Usual keys"), __LINE__);
+		b.picture("chikari.png");
+		if (auto *usual = button(b.editor, "Usual keys"))
+			usual->onClick();
+		ok &= held(b.value("m1_sitar_key_1") == chikari::SWEEP, __LINE__);
+		b.choose("m1_string_set", ClassicalGuitar);
+		ok &= held(button(b.editor, "Chikari") == nullptr && b.shown("m1_size"), __LINE__);
+		b.choose("m1_string_set", Sitar);
+		std::printf("[%s] chikari\n", ok ? "PASS" : "FAIL");
+		return ok;
+	}
+
+	bool checkTarab(const Bench &b, const juce::File &folder)
+	{
+		if (!turnTo(b.editor, "Tarab"))
+			return missing(__LINE__) == 0;
+		auto *strip = named<TarabStrip>(b.editor, "Tarab strip");
+		if (!strip)
+			return missing(__LINE__) == 0;
+		const auto told = [strip](int wire) { return strip->wire(wire - 1).getDescription(); };
+		bool ok = held(!b.acts("m1_tarab_level") && !b.acts("m1_tarab_gap_ms"), __LINE__);
+		ok &= held(told(1).contains("D3 (62)") && strip->wire(0).getHeight() >= 100 && strip->getLocalBounds().contains(strip->wire(12).getBounds()), __LINE__);
+		b.press("m1_tarab_enabled", true);
+		auto *level = control<ParamKnob>(b.editor, "m1_tarab_level");
+		ok &= held(level && level->isEnabled() && level->getSlider().getTextFromValue(0.0) == "0.0 dB" && level->getSlider().getTextFromValue(-tarab::PICKUP_LIMIT_DB) == "Mute", __LINE__);
+
+		// A string pulled up is tuned by itself; a double-click gives it back to the raga.
+		auto &first = strip->wire(0);
+		const juce::Point<float> at(first.getWidth() * 0.5f, first.getHeight() * 0.6f);
+		dragMouse(first, at, at.translated(0.0f, -40.0f));
+		flushChanges();
+		ok &= held(first.isPinned() && first.pitch() > 62 && b.value("m2_tarab_wire_1") == tarab::AUTOMATIC, __LINE__);
+		auto *follow = button(b.editor, "Every string to the raga");
+		ok &= held(follow && follow->isEnabled(), __LINE__);
+		first.mouseDoubleClick(mouse(first, at, at, juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 2, false));
+		flushChanges();
+		ok &= held(!first.isPinned() && first.pitch() == 62 && follow && !follow->isEnabled(), __LINE__);
+
+		b.turn("m1_tarab_wire_1", tarab::FIRST_PIN + 60);
+		b.turn("m1_tarab_wire_2", tarab::MUTED);
+		b.turn("m1_tarab_wire_13", tarab::FIRST_PIN + 127);
+		b.choose("m1_tarab_tonic", 61);
+		b.choose("m1_tarab_raga", 1);
+		ok &= held(b.value("m1_tarab_raga") == 1 && b.value("m1_tarab_tonic") == 61 && b.value("m2_tarab_enabled") == 0, __LINE__);
+		ok &= held(told(1).contains("C3 (60)") && told(2) == "Silent" && follow->isEnabled(), __LINE__);
+
+		auto legacy = b.state.copyState().createXml();
 		for (int i = legacy->getNumChildElements(); --i >= 0;)
 		{
 			auto *param = legacy->getChildElement(i);
-			if (param->getStringAttribute(APVTS_PARAM_ID).endsWith("_sequencer") ||
-				param->getStringAttribute(APVTS_PARAM_ID).contains("_tarab_") ||
-				param->getStringAttribute(APVTS_PARAM_ID).contains("_sitar_key_"))
+			const auto id = param->getStringAttribute(APVTS_PARAM_ID);
+			if (id.endsWith("_sequencer") || id.contains("_tarab_") || id.contains("_sitar_key_"))
 				legacy->removeChildElement(param, true);
 		}
 		PresetLibrary library(folder, PresetLibrary::Removal::Permanently);
-		auto &presets = processor.getPresetManager();
-		set(state, "m1_sequencer", 0.0f);
+		auto &presets = b.processor.getPresetManager();
+		b.turn("m1_sequencer", 0.0f);
 		ok &= held(library.write("PreTarab", *legacy) && presets.saveUser("Pinned") && presets.loadUser("PreTarab"), __LINE__);
-		ok &= held(state.getRawParameterValue("m1_sequencer")->load() == 1.0f &&
-			state.getRawParameterValue("m1_tarab_enabled")->load() == 0.0f &&
-			state.getRawParameterValue("m1_tarab_tonic")->load() == tarab::DEFAULT_SA, __LINE__);
-		ok &= held(presets.loadUser("Pinned") && state.getRawParameterValue("m1_tarab_enabled")->load() == 1.0f &&
-			state.getRawParameterValue("m1_tarab_wire_1")->load() == tarab::FIRST_PIN + 60 &&
-			state.getRawParameterValue("m1_tarab_wire_2")->load() == tarab::MUTED, __LINE__);
-		ok &= held(state.getRawParameterValue("m1_sequencer")->load() == 0.0f, __LINE__);
+		ok &= held(b.value("m1_sequencer") == 1 && b.value("m1_tarab_enabled") == 0 && b.value("m1_tarab_tonic") == tarab::DEFAULT_SA, __LINE__);
+		ok &= held(presets.loadUser("Pinned") && b.value("m1_tarab_enabled") == 1 && b.value("m1_tarab_wire_1") == tarab::FIRST_PIN + 60 && b.value("m1_tarab_wire_2") == tarab::MUTED && b.value("m1_sequencer") == 0, __LINE__);
 		library.remove("PreTarab");
 		library.remove("Pinned");
-		follow->onClick();
-		ok &= held(!follow->isEnabled() && pin->getDescription().contains("C#3 (61)") &&
-			mute->getDescription().contains("Komal Ni") && last->getDescription() == "Silent", __LINE__);
-		set(state, "m1_tarab_tonic", tarab::DEFAULT_SA);
-		set(state, "m1_tarab_raga", 0.0f);
-		auto *play = findVisible<juce::ToggleButton>(*panel, [](const auto &toggle)
-			{ return toggle.getButtonText() == "Play tarab"; });
-		if (!play || play->getToggleState() || !play->isEnabled())
-			return false;
-		play->setToggleState(true, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_tarab_play")->load() == 1
-			&& state.getRawParameterValue("m2_tarab_play")->load() == 0, __LINE__);
-		auto *gap = named<juce::Slider>(*panel, "Tarab gap");
-		if (!gap || gap->isEnabled() || state.getRawParameterValue("m1_tarab_sweep")->load() != 0)
-			return false;
-		set(state, "m1_tarab_sweep", 1.0f);
-		ok &= held(!gap->isEnabled(), __LINE__);
-		set(state, "m1_tarab_auto", 0.0f);
-		gap->setValue(32.0, juce::sendNotificationSync);
-		ok &= held(gap->isEnabled() && state.getRawParameterValue("m1_tarab_gap_ms")->load() == 32
-			&& state.getRawParameterValue("m2_tarab_sweep")->load() == 0, __LINE__);
-		if (snapshot)
-			ok &= held(preview(editor, "tarab-preview.png"), __LINE__);
-		auto *playTab = button(*panel->getParentComponent(), "Play");
-		if (!playTab || !playTab->onClick)
-			return false;
-		playTab->onClick();
-		auto *forward = named<juce::ComboBox>(editor, "Key Tarab forward");
-		auto *first = named<juce::ComboBox>(editor, "Key Tarab row 1");
-		auto *resetKeys = button(editor, "Reset MIDI keys");
-		if (!forward || !first || !resetKeys || !resetKeys->onClick)
-			return false;
-		ok &= held(first->getHeight() >= ui::Dimensions{}.buttonHeight && first->getSelectedId() == 1 + tarab::FIRST_KEY, __LINE__);
-		forward->setSelectedId(1 + tarab::FIRST_KEY, juce::sendNotificationSync);
-		ok &= held(first->getSelectedId() == 1 + tarab::FORWARD_KEY, __LINE__);
-		first->setSelectedId(1 + 96, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_sitar_key_8")->load() == 96
-			&& state.getRawParameterValue("m2_sitar_key_8")->load() == tarab::FIRST_KEY, __LINE__);
-		ok &= held(presets.saveUser("Keys"), __LINE__);
-		resetKeys->onClick();
-		ok &= held(first->getSelectedId() == 1 + tarab::FIRST_KEY && forward->getSelectedId() == 1 + tarab::FORWARD_KEY, __LINE__);
-		ok &= held(presets.loadUser("Keys") && first->getSelectedId() == 97, __LINE__);
-		library.remove("Keys");
-		resetKeys->onClick();
-		if (snapshot)
-			ok &= held(preview(editor, "sitar-play.png"), __LINE__);
-		if (auto *close = button(editor, "Done"))
-			close->onClick();
-		else
-			ok = false;
-		std::printf("[%s] Tarab menus, editor scaling, pins, mutes and legacy preset round trip\n", ok ? "PASS" : "FAIL");
+		flushChanges();
+		follow = button(b.editor, "Every string to the raga");
+		if (follow)
+			follow->onClick();
+		flushChanges();
+		ok &= held(follow && !follow->isEnabled() && told(1).contains("C#3 (61)") && told(2).contains("Komal Ni") && told(13) == "Silent", __LINE__);
+		b.turn("m1_tarab_tonic", tarab::DEFAULT_SA);
+		b.turn("m1_tarab_raga", 0.0f);
+
+		b.press("m1_tarab_play", true);
+		ok &= held(b.value("m1_tarab_play") == 1 && b.value("m2_tarab_play") == 0, __LINE__);
+		ok &= held(!b.acts("m1_tarab_gap_ms") && !b.acts("m1_tarab_auto"), __LINE__);
+		b.press("m1_tarab_sweep", true);
+		ok &= held(!b.acts("m1_tarab_gap_ms") && b.acts("m1_tarab_auto"), __LINE__);
+		b.press("m1_tarab_auto", false);
+		ok &= held(b.acts("m1_tarab_gap_ms") && b.value("m2_tarab_sweep") == 0, __LINE__);
+		b.picture("tarab.png");
+
+		// Each string has its key; a key that is taken is given in exchange.
+		ok &= held(b.shown("m1_sitar_key_8") && b.shown("m1_sitar_key_6"), __LINE__);
+		b.choose("m1_sitar_key_6", tarab::FIRST_KEY);
+		ok &= held(b.value("m1_sitar_key_6") == tarab::FIRST_KEY && b.value("m1_sitar_key_8") == tarab::FORWARD_KEY, __LINE__);
+		b.choose("m1_sitar_key_8", 96);
+		ok &= held(b.value("m1_sitar_key_8") == 96 && b.value("m2_sitar_key_8") == tarab::FIRST_KEY, __LINE__);
+		if (auto *usual = button(b.editor, "Usual keys"))
+			usual->onClick();
+		flushChanges();
+		ok &= held(b.value("m1_sitar_key_8") == tarab::FIRST_KEY && b.value("m1_sitar_key_6") == tarab::FORWARD_KEY, __LINE__);
+		std::printf("[%s] tarab: raga, pulled strings, triggers and older presets\n", ok ? "PASS" : "FAIL");
+		return ok;
+	}
+
+	// Whatever is docked, every setting of every page is inside its page, large enough, and over no other.
+	bool checkRoom(const Bench &b)
+	{
+		bool ok = true;
+		auto &view = b.processor.viewState();
+		for (const bool docked : {false, true})
+		{
+			view.sequencer.store(true);
+			view.keyboard.store(docked);
+			view.mixer.store(docked);
+			showView(b.processor, b.editor, MainView::Overview);
+			showView(b.processor, b.editor, MainView::Focus);
+			for (const char *name : {"Sound", "Pluck", "Strings", "Tarab", "Chikari", "Keys"})
+			{
+				bool tidy = turnTo(b.editor, name);
+				auto *page = named<juce::Component>(b.editor, "m1_page");
+				std::vector<juce::Rectangle<int>> taken;
+				if (page)
+					for (auto *child : page->getChildren())
+						if (child->isVisible() && child->getName() != "" && dynamic_cast<ParamControl *>(child))
+						{
+							tidy &= page->getLocalBounds().contains(child->getBounds()) && child->getHeight() >= 24 && child->getWidth() >= 40;
+							for (const auto &other : taken)
+								tidy &= !other.intersects(child->getBounds());
+							taken.push_back(child->getBounds());
+						}
+				if (!held(page && tidy, __LINE__))
+					std::printf("  %s%s\n", name, docked ? ", everything docked" : "");
+				ok &= page && tidy;
+				b.picture((juce::String(name).toLowerCase() + (docked ? "-short.png" : "-page.png")).toRawUTF8());
+			}
+		}
+		std::printf("[%s] every page has room for its settings\n", ok ? "PASS" : "FAIL");
 		return ok;
 	}
 }
 
 int main(int argc, char **argv)
 {
-	using namespace grmtest::editor;
-	using namespace instrument;
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-strings");
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
-	auto &state = processor->getAPVTS();
 	GrmMonolithPluginEditor editor(*processor);
-	showView(*processor, editor, MainView::Focus);
+	const Bench bench{*processor, editor, processor->getAPVTS(), argc == 2 && juce::String(argv[1]) == "--preview"};
+	set(bench.state, "m1_geom", GEOM_STRING);
+	set(bench.state, "m1_keytrack", 1.0f);
+	flushChanges();
 	auto *open = awaitSettings(editor, "m1_");
 	if (!open || !open->onClick)
-	{
-		std::printf("Settings button missing, geom %.0f keytrack %.0f\n",
-			state.getRawParameterValue("m1_geom")->load(), state.getRawParameterValue("m1_keytrack")->load());
 		return missing(__LINE__);
-	}
-	auto *seq = named<AnalogSwitch>(editor, "m1_sequencer");
-	auto *kb = named<AnalogSwitch>(editor, "m1_keyboard");
-	if (!seq || !kb || !seq->getToggleState() || !kb->getToggleState() || seq->getScreenBounds().intersects(kb->getScreenBounds()))
-		return missing(__LINE__);
-	seq->setToggleState(false, juce::sendNotificationSync);
-	bool ok = !state.getRawParameterValue("m1_sequencer")->load() && state.getRawParameterValue("m2_sequencer")->load();
-	kb->setToggleState(false, juce::sendNotificationSync);
-	seq->setToggleState(true, juce::sendNotificationSync);
+	open->onClick(); // a card leads to the strings
 	flushChanges();
-	{
-		auto &data = processor->getSequencerData();
-		auto *signature = named<juce::ComboBox>(editor, "Bar signature");
-		if (!signature)
-			return missing(__LINE__);
-		signature->setSelectedId(608, juce::sendNotificationSync);
-		ok &= held(data.grid().count() == 12, __LINE__);
-		data.steps(0)[0].gate = data.steps(0)[0].hold = true;
-		set(state, "m1_lfo_sync", 1.0f);
-		set(state, "m1_lfo_triplet", 1.0f);
-		flushChanges();
-		if (argc == 2 && juce::String(argv[1]) == "--preview")
-			ok &= held(preview(editor, "routing.png"), __LINE__);
-	}
-	if (!ok) std::puts("Routing or signature failed");
-	kb->setToggleState(true, juce::sendNotificationSync);
-	for (auto type : {ExciterStrike, ExciterPluck})
-	{
-		set(state, "m1_exciter", type);
-		set(state, "m1_string_set", ClassicalGuitar);
-		open->onClick();
-		auto *modal = findVisible<Modal>(editor, [](const Modal &) { return true; });
-		if (!modal)
-		{
-			std::puts("Body did not present a visible modal");
-			return missing(__LINE__);
-		}
-		auto *layout = named<juce::ComboBox>(*modal, "String Set");
-		auto *course = named<StringCourseMenu>(*modal, "String number");
-		auto *bridgeMenu = named<juce::ComboBox>(*modal, "String Bridge");
-		auto *thread = named<juce::ComboBox>(*modal, "Jiva");
-		auto *voicing = named<juce::ComboBox>(*modal, "Voicing");
-		auto *automatic = named<juce::ToggleButton>(*modal, "Auto Meend");
-		auto *duration = named<juce::Slider>(*modal, "Meend Time");
-		if (!automatic || !duration || automatic->isEnabled() || duration->isEnabled())
-			return missing(__LINE__);
-		if (!voicing || !thread || voicing->getY() < thread->getBottom())
-			return missing(__LINE__);
-		if (thread->getNumItems() != static_cast<int>(std::size(bridge::THREAD_MM)))
-			return missing(__LINE__);
-		auto *done = button(*modal, "Done");
-		if (!layout || !course || !bridgeMenu || !done)
-		{
-			std::printf("Found layout %d, course %d, bridge %d, Done %d\n",
-				layout != nullptr, course != nullptr, bridgeMenu != nullptr, done != nullptr);
-			for (auto *child : modal->getChildren())
-				std::printf("  %s visible %d\n", child->getName().toRawUTF8(), child->isVisible());
-			return missing(__LINE__);
-		}
-		ok &= held(layout->getSelectedId() == ClassicalGuitar + 1 && course->getNumItems() == courses::GUITAR_COUNT + 1, __LINE__);
-		ok &= held(bridgeMenu->getNumItems() == StringBridgeCount, __LINE__);
-		ok &= held(layout->getBottom() <= course->getY() && course->getBottom() <= bridgeMenu->getY()
-			&& bridgeMenu->getBottom() <= thread->getY() && thread->getBottom() <= done->getY() && done->getBottom() <= editor.getHeight(), __LINE__);
-		auto *message = findVisible<juce::Label>(*modal, [](const auto &label)
-			{ return label.getText().startsWith("Strings count"); });
-		if (!message)
-			return missing(__LINE__);
-		const auto inner = message->getLookAndFeel().getLabelBorderSize(*message).subtractedFrom(message->getBounds());
-		ok &= held(inner.getHeight() >= 2.0f * message->getFont().getHeight() && message->getBottom() <= layout->getY(), __LINE__);
-		int switches = 0;
-		for (auto *child : modal->getChildren())
-			if (dynamic_cast<juce::ToggleButton *>(child))
-			{
-				++switches;
-				ok &= held(child->getY() >= voicing->getBottom() && child->getBottom() <= done->getY(), __LINE__);
-			}
-		ok &= held(switches == (type == ExciterStrike ? 4 : 1), __LINE__);
-		if (!ok) std::printf("Layout %d: %d switches, message %d, font %.2f\n", type, switches, inner.getHeight(), message->getFont().getHeight());
-		layout->setSelectedId(WireHarp + 1, juce::sendNotificationSync);
-		course->setSelectedId(courses::HARP_COUNT + 1, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_string_course")->load() == courses::HARP_COUNT, __LINE__);
-		set(state, "m1_string_set", Sitar);
-		ok &= held(course->getNumItems() == courses::SITAR_COUNT + 1 && course->getSelectedId() == 1, __LINE__);
-		set(state, "m1_string_set", WireHarp);
-		ok &= held(course->getSelectedId() == courses::HARP_COUNT + 1, __LINE__);
-		set(state, "m1_string_set", Sitar);
-		course->setSelectedId(courses::SITAR_COUNT + 1, juce::sendNotificationSync);
-		bridgeMenu->setSelectedId(GuitarWithJawari + 1, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_string_bridge")->load() == GuitarWithJawari, __LINE__);
-		ok &= held(state.getRawParameterValue("m2_string_bridge")->load() == FollowStringSet, __LINE__);
-		thread->setSelectedId(3, juce::sendNotificationSync);
-		ok &= held(state.getRawParameterValue("m1_jawari_thread")->load() == 2, __LINE__);
-		ok &= held(state.getRawParameterValue("m2_jawari_thread")->load() == 0, __LINE__);
-		if (!ok) std::puts("Bridge parameters failed");
-		if (type == ExciterPluck)
-		{
-			layout->setSelectedId(Tanpura + 1, juce::sendNotificationSync);
-			bridgeMenu->setSelectedId(FollowStringSet + 1, juce::sendNotificationSync);
-			course->setSelectedId(1, juce::sendNotificationSync);
-			thread->setSelectedId(1, juce::sendNotificationSync);
-			flushChanges();
-			auto *drone = findVisible<juce::ToggleButton>(*modal, [](const auto &toggle)
-				{ return toggle.getButtonText().startsWith("Auto tanpura"); });
-			if (!drone || !drone->isEnabled())
-				return missing(__LINE__);
-			drone->setToggleState(true, juce::sendNotificationSync);
-			ok &= held(state.getRawParameterValue("m1_tanpura_auto")->load() == 1, __LINE__);
-			if (!ok) std::puts("Toggle failed");
-			if (argc == 2 && juce::String(argv[1]) == "--preview")
-				ok &= held(preview(editor, "auto-tanpura.png"), __LINE__);
-			drone->setToggleState(false, juce::sendNotificationSync);
-			ok &= held(state.getRawParameterValue("m1_string_set")->load() == Tanpura &&
-				course->getNumItems() == courses::TANPURA_COUNT + 1 && course->getSelectedId() == 1, __LINE__);
-			layout->setSelectedId(Sitar + 1, juce::sendNotificationSync);
-			voicing->setSelectedId(static_cast<int>(Voicing::WireLegato) + 1, juce::sendNotificationSync);
-			flushChanges();
-			ok &= held(state.getRawParameterValue("m1_voicing")->load() == static_cast<int>(Voicing::WireLegato)
-				&& state.getRawParameterValue("m2_voicing")->load() == 0, __LINE__);
-			ok &= held(automatic->isEnabled() && automatic->getToggleState() && !duration->isEnabled(), __LINE__);
-			automatic->setToggleState(false, juce::sendNotificationSync);
-			duration->setValue(320.0, juce::sendNotificationSync);
-			flushChanges();
-			ok &= held(duration->isEnabled() && state.getRawParameterValue("m1_meend_auto")->load() == 0
-				&& std::abs(state.getRawParameterValue("m1_meend_ms")->load() - 320.0f) < 0.01f
-				&& state.getRawParameterValue("m2_meend_auto")->load() == 1, __LINE__);
-		}
-		if (argc == 2 && juce::String(argv[1]) == "--preview")
-			ok &= held(preview(editor, type == ExciterStrike ? "string-bridge-preview.png" : "voicing-preview.png"), __LINE__);
-		done->onClick();
-		ok &= held(!modal->isVisible(), __LINE__);
-		if (!ok) std::puts("Dialog failed");
-	}
-	open->onClick();
-	auto *chikariAction = button(editor, "Chikari...");
-	if (!chikariAction || !chikariAction->isEnabled())
-		return missing(__LINE__);
-	chikariAction->onClick();
-	auto *enableChikari = findVisible<juce::ToggleButton>(editor, [](const auto &toggle)
-		{ return toggle.getButtonText().startsWith("Enable Chikari"); });
-	auto *closeChikari = button(editor, "Done");
-	if (!enableChikari || !closeChikari || enableChikari->getToggleState())
-		return missing(__LINE__);
-	enableChikari->setToggleState(true, juce::sendNotificationSync);
-	flushChanges();
-	ok &= held(state.getRawParameterValue("m1_chikari_enabled")->load() == 1
-		&& state.getRawParameterValue("m2_chikari_enabled")->load() == 0, __LINE__);
-	if (!ok)
-		std::puts("Chikari routing failed");
-	if (argc == 2 && juce::String(argv[1]) == "--preview")
-		ok &= held(preview(editor, "chikari-preview.png"), __LINE__);
-	closeChikari->onClick();
-	open->onClick();
-	ok &= held(checkTarab(*processor, editor, folder, argc == 2 && juce::String(argv[1]) == "--preview"), __LINE__);
-	set(state, "m1_exciter", ExciterPluck);
-	set(state, "m1_string_set", Sitar);
-	set(state, "m1_string_bridge", FollowStringSet);
-	flushChanges();
-	auto *curve = findVisible<ParamControl>(*open->getParentComponent(), [](const auto &control)
-		{ return control.getCaption() == "Jawari"; });
-	if (!curve || !curve->isEnabled() || curve->getBottom() > open->getParentComponent()->getHeight())
-		return missing(__LINE__);
-	if (argc == 2 && juce::String(argv[1]) == "--preview")
-		ok &= held(preview(editor, "jawari-preview.png"), __LINE__);
-	// ModuleControlWatcher posts changes asynchronously. Wait for the actual
-	// component state, including messages posted by other pending callbacks.
-	auto waitForControl = [](auto ready, const char *description)
-	{
-		const auto deadline = juce::Time::getMillisecondCounterHiRes() + 500;
-		do
-		{
-			flushChanges();
-			if (ready())
-				return true;
-			juce::Thread::sleep(1);
-		} while (juce::Time::getMillisecondCounterHiRes() < deadline);
-		std::printf("Timed out waiting for %s\n", description);
-		return false;
-	};
-	set(state, "m1_string_bridge", FixedBridge);
-	ok &= held(waitForControl([&] { return !curve->isVisible() || !curve->isEnabled(); }, "disabled jawari"), __LINE__);
-	set(state, "m1_keytrack", 0.0f);
-	ok &= held(waitForControl([&] { return !open->isVisible(); }, "hidden string options"), __LINE__);
-	std::printf("[%s] String set, wire selection, bridge, piano switches and keytrack\n", ok ? "PASS" : "FAIL");
+	bool ok = held(processor->viewState().shown() == MainView::Focus && bench.shown("m1_string_course"), __LINE__);
+	ok &= checkStrings(bench);
+	ok &= checkKeys(bench);
+	ok &= checkChikari(bench);
+	ok &= checkTarab(bench, folder);
+	ok &= checkRoom(bench);
+	bench.turn("m1_keytrack", 0.0f);
+	ok &= held(button(editor, "Strings") == nullptr && button(editor, "Tarab") == nullptr && button(editor, "Keys") != nullptr, __LINE__);
+	std::printf("[%s] The pages of a string\n", ok ? "PASS" : "FAIL");
 	return ok && folder.deleteFile() ? 0 : 1;
 }

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <string>
+#include "KnobWriter.h"
+
+namespace instrument
+{
+	// Turns a module into the instrument picked in a menu: the drum, the set of bells, the flute or the singer it names, and the
+	// knobs that build it. Every knob still turns afterwards.
+	class InstrumentBuilder
+	{
+	public:
+		// `suffix`: the parameter that names the instrument (ModuleInstrument::suffix, or the singer).
+		static void choose(const KnobWriter &knobs, const std::string &suffix, int choice);
+
+	private:
+		static void drum(const KnobWriter &knobs, int id);
+		static void bells(const KnobWriter &knobs, int id);
+		static void flute(const KnobWriter &knobs, int id);
+	};
+}

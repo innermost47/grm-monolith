@@ -9,7 +9,7 @@
 
 RoomKeyView::RoomKeyView(juce::AudioProcessorValueTreeState &state)
 {
-	setTooltip("Distance of each module along the keyboard. Click to give each its own curve and phase.");
+	setTooltip("Distance of each module along the keyboard. Click a curve to set it.");
 	for (auto &row : notes)
 		std::fill_n(row, instrument::RENDER_VOICES, -1.0f);
 	follow(state, instrument::ROOM_KEY_DEPTH_ID, [this](float value) { depth = value; });
@@ -34,8 +34,15 @@ void RoomKeyView::follow(juce::AudioProcessorValueTreeState &state, const juce::
 
 void RoomKeyView::mouseUp(const juce::MouseEvent &event)
 {
-	if (event.mouseWasClicked() && contains(event.getPosition()) && onEdit)
-		onEdit();
+	if (!event.mouseWasClicked() || !contains(event.getPosition()) || !onPick)
+		return;
+	const auto area = plot();
+	const double note = instrument::MIDI_NOTE_NUMBER_MAX * juce::jlimit(0.0f, 1.0f, (event.position.x - area.getX()) / area.getWidth());
+	int nearest = 0;
+	for (int m = 1; m < instrument::NUM_MODULES; ++m)
+		if (std::abs(point(m, note).y - event.position.y) < std::abs(point(nearest, note).y - event.position.y))
+			nearest = m;
+	onPick(nearest);
 }
 
 void RoomKeyView::updateNotes(const GrmMonolithAudioProcessor &processor)

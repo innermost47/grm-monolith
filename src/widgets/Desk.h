@@ -23,7 +23,8 @@ public:
 	void undone(); // everything must be read again
 	bool togglePlay() { return transport.togglePlay(); }
 	PresetBar &presets() { return presetBar; }
-	void refreshPlaces(); // the session moved us elsewhere
+	void refreshPlaces(); // the view, or what is docked, has changed
+	void followSession(); // it may have moved us to another view
 	bool setFullScreen(bool on); // true when it changed
 
 	void paint(juce::Graphics &g) override;

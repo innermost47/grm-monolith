@@ -74,14 +74,15 @@ int main()
         if (!action) return missing(__LINE__);
         ok &= held(editor.getLocalBounds().contains(editor.getLocalArea(action, action->getLocalBounds())), __LINE__);
         action->onClick();
-        auto *done = button(editor, "Done");
-        auto *tool = named<juce::ComboBox>(editor, "Pluck Tool");
-        if (!done || !tool) return missing(__LINE__);
-        ok &= held(editor.getLocalBounds().contains(editor.getLocalArea(done, done->getLocalBounds())), __LINE__);
-        tool->setSelectedId(4, juce::sendNotificationSync);
+        auto *tool = control<ParamMenu>(editor, "m1_pluck_tool");
+        if (!tool) return missing(__LINE__);
+        ok &= held(editor.getLocalBounds().contains(editor.getLocalArea(tool, tool->getLocalBounds())), __LINE__);
+        tool->choose(3);
         flushChanges();
         ok &= held(processor->getAPVTS().getRawParameterValue("m1_pluck_tool")->load() == 3, __LINE__);
-        done->onClick();
+        showView(*processor, editor, instrument::MainView::Overview);
+        pluck = button(editor, "Pluck"); // the page was made again
+        if (!pluck) return missing(__LINE__);
         std::printf("%d x %d %s\n",size.x,size.y,ok ? "PASS" : "FAIL");
     }
     // Every note of the scale has its knob in view: C at the bottom, B at the top, written to the parameter.

@@ -15,6 +15,7 @@ namespace instrument
 			auto &s = const_cast<ViewState &>(shape);
 			number("view", s.view, static_cast<int>(MainView::Count));
 			number("module", s.module, NUM_MODULES);
+			number("topic", s.topic, static_cast<int>(FocusTopic::Count));
 			number("side", s.side, static_cast<int>(FocusSide::Count));
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("gesture" + juce::String(m + 1)).toRawUTF8(), s.gesture[static_cast<size_t>(m)], LFOS_PER_MODULE);

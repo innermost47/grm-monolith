@@ -21,7 +21,7 @@ private:
 	ModuleControlWatcher &watcher;
 	const int module;
 	const juce::String prefix;
-	ParamMenu singer, breathing;
+	ParamMenu breathing;
 	float air = -1.0f;
 	bool inhaling = false, blows = false;
 };

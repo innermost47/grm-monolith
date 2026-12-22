@@ -15,6 +15,7 @@ int main(int argc, char **argv)
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	auto &state = processor->getAPVTS();
 	processor->viewState().mixer.store(true);
+	processor->viewState().sequencer.store(false); // room for the whole panel
 	GrmMonolithPluginEditor editor(*processor);
 	showView(*processor, editor, instrument::MainView::Room);
 	bool passed = true;
@@ -88,22 +89,40 @@ int main(int argc, char **argv)
 
 	mode->setValueNotifyingHost(1.0f);
 	flushChanges();
-	if (!view->onEdit)
+	if (!view->onPick)
 		return 1;
-	view->onEdit();
-	auto *curve = named<juce::ComboBox>(editor, "Beta Curve");
-	auto *phase = named<juce::Slider>(editor, "Beta Phase");
-	auto *done = button(editor, "Done");
-	if (!curve || !phase || !done)
+	view->onPick(1);
+	auto *curve = control<ParamMenu>(*room, "m2_room_key_curve");
+	auto *phase = control<ParamKnob>(*room, "m2_room_key_phase");
+	if (!curve || !phase)
 		return 1;
 	const bool moved = phase->isEnabled();
-	curve->setSelectedId(instrument::RoomKeyLowNear + 1, juce::sendNotificationSync);
+	curve->choose(instrument::RoomKeyLowNear);
 	flushChanges();
-	check(moved && !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear, "the graph opens each module's curve; a ramp has no phase");
+	check(moved && !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear, "a click on the graph gives a module's curve; a ramp has no phase");
 	if (argc == 2)
 		preview(editor, argv[1]);
-	curve->setSelectedId(instrument::RoomKeyZone + 1, juce::sendNotificationSync);
-	done->onClick();
+	curve->choose(instrument::RoomKeyZone);
+	// Everything docked: one subject at a time, and all of them can be reached.
+	processor->viewState().keyboard.store(true);
+	processor->viewState().sequencer.store(true);
+	editor.setSize(1200, 740);
+	showView(*processor, editor, instrument::MainView::Overview);
+	showView(*processor, editor, instrument::MainView::Room, 1);
+	room = named<RoomPage>(editor, "Room");
+	bool reached = room && control(*room, "coup_walls") && !control(*room, "m2_distance") && turnTo(*room, "Place") && control(*room, "m2_distance") && turnTo(*room, "Keys");
+	for (const auto *id : {"m2_room_key_curve", "m2_room_key_phase", instrument::ROOM_KEY_DEPTH_ID, instrument::ROOM_KEY_PHASE_ID, instrument::ROOM_KEY_ID})
+	{
+		auto *part = room ? control(*room, id) : nullptr;
+		reached &= part && part->getHeight() >= 30 && room->getLocalBounds().contains(part->getBounds());
+	}
+	check(reached, "a short room shows its subjects one by one");
+	processor->viewState().keyboard.store(false);
+	processor->viewState().sequencer.store(false);
+	showView(*processor, editor, instrument::MainView::Overview);
+	showView(*processor, editor, instrument::MainView::Room);
+	room = named<RoomPage>(editor, "Room");
+	view = findVisible<RoomKeyView>(editor, [](const auto &) { return true; });
 	mode->setValueNotifyingHost(0.0f);
 
 	auto &presets = processor->getPresetManager();

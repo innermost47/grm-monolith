@@ -59,7 +59,6 @@ private:
 	instrument::light::LightBoard light;
 	UiContext context;
 	instrument::LookValues look;
-	int shownView = -1;
 	double lastFrame = 0.0, blinkAge = 0.0;
 	juce::Component contentRoot;
 	std::unique_ptr<Desk> desk;

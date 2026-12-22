@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "KeysPage.h"
+#include "../../core/CoreConstants.hpp"
+#include "../../core/KeyRangeConstants.hpp"
+#include "../../core/MeendConstants.hpp"
+#include "../../core/NoteDelayConstants.hpp"
+#include "../../core/TouchConstants.hpp"
+#include "../../core/WheelConstants.hpp"
+#include "../../models/DrumId.hpp"
+#include "../../models/ModuleGeom.hpp"
+#include "../../models/StringSet.hpp"
+#include "../../models/Voicing.hpp"
+
+KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
+{
+	using namespace instrument;
+	section("Played by", 2, 3);
+	toggle("keytrack", "Follows the notes", "Its body is tuned to each key; off, every key plays the body as it is");
+	toggle("keyboard", "Keyboard", "The keys of the keyboard play it");
+	toggle(SEQ_ROUTE_ID, "Sequencer", "Its track of the sequencer plays it");
+	section("Keys", 4);
+	menu(keyrange::LOW_ID, "From", "First key that plays this module").setPitches(0);
+	menu(keyrange::HIGH_ID, "To", "Last key that plays this module").setPitches(0);
+	menu(keyrange::OCTAVE_ID, "Octave", "Octave the keys sound on a module that follows the notes");
+	menu(wheels::RANGE_ID, "Pitch wheel", "How far the pitch wheel bends held notes. A sitar and a guzheng bend by their own reach.");
+	section("Touch");
+	voicing = &menu("voicing", "Notes at once", "Mono plays the last held key. Legato connects overlapping keys. Per-string modes need a string set.");
+	menu(touch::TRIGGER_ID, "Sounds", "Plays the module as the key goes down, or as it comes back up");
+	knob(notedelay::TIME_ID, "Delay", "How long after the key this module answers. The sequencer keeps its own timing.");
+	toggle(notedelay::SOFTER_ID, "Softer is later", "The softer the key, the longer the delay: none at full velocity");
+	automatic = &toggle(meend::AUTO_ID, "Meend by keys", "Sitar legato: the pull follows the spacing of the keys on this string. Turn off to set its time.");
+	travel = &knob(meend::TIME_ID, "Meend time", "How long the string is pulled from one note to the next");
+	follow("voicing");
+	follow(meend::AUTO_ID);
+	refresh();
+}
+
+void KeysPage::refreshMeend()
+{
+	const bool sitar = watcher.hasStringOptions() && watcher.stringSet() == instrument::Sitar;
+	show(*automatic, sitar);
+	show(*travel, sitar);
+	automatic->setEnabled(instrument::legato(static_cast<instrument::Voicing>(read("voicing"))));
+	travel->setEnabled(automatic->isEnabled() && read(instrument::meend::AUTO_ID) == 0);
+}
+
+void KeysPage::refresh()
+{
+	// A drum answers each key with a stroke: how many notes at once has no meaning there.
+	voicing->setEnabled(!(watcher.body() == instrument::GEOM_MEMBRANE && watcher.drum() != instrument::DrumFree && !watcher.followsNotes()));
+	refreshMeend();
+	repaint();
+}

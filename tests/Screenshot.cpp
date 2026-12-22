@@ -10,8 +10,8 @@
 
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
 //   GrmScreenshot <file.png> [name=value ...]
-// Names: view (0 to 4), module, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
-// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), look (the dialog), width, height.
+// Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
+// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), width, height.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -78,9 +78,6 @@ int main(int argc, char **argv)
 	instrument::ViewMemory::fromXml(options, processor->viewState());
 	GrmMonolithPluginEditor editor(*processor);
 	editor.setSize(options.getIntAttribute("width", Desk::WIDTH), options.getIntAttribute("height", Desk::HEIGHT));
-	if (options.hasAttribute("look"))
-		if (auto *look = dynamic_cast<juce::Button *>(findVisible<juce::Component>(editor, [](juce::Component &c) { return c.getName() == "Look"; })))
-			look->onClick();
 	editor.setTopLeftPosition(-20000, 0); // on the desktop, on no screen
 	editor.setOpaque(true);
 	editor.addToDesktop(0);

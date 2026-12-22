@@ -257,6 +257,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/GesturePreview.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/core/InstrumentBuilder.cpp
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
@@ -265,7 +266,6 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
-    src/widgets/DrumEditor.cpp
     src/widgets/DrumKeyboard.cpp
     src/widgets/EquationsPanel.cpp
     src/widgets/FocusPage.cpp
@@ -279,13 +279,12 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/KnobSheet.cpp
     src/widgets/LevelBar.cpp
     src/widgets/ListensPanel.cpp
-    src/widgets/LookPanel.cpp
+    src/widgets/LookPage.cpp
     src/widgets/MenuPill.cpp
     src/widgets/MixerDock.cpp
     src/widgets/Modal.cpp
     src/widgets/ModuleCard.cpp
     src/widgets/ModuleControlWatcher.cpp
-    src/widgets/ModuleDialogs.cpp
     src/widgets/ModuleFace.cpp
     src/widgets/ModulePlace.cpp
     src/widgets/ModulePowerSwitch.cpp
@@ -309,16 +308,27 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomPlan.cpp
     src/widgets/Segments.cpp
     src/widgets/SequencerDock.cpp
-    src/widgets/SitarEditor.cpp
     src/widgets/RoomPage.cpp
     src/widgets/StepCurveLanes.cpp
     src/widgets/StepEditor.cpp
     src/widgets/SympathyGraph.cpp
-    src/widgets/TarabEditor.cpp
     src/widgets/TrackLane.cpp
     src/widgets/TransportBar.cpp
     src/widgets/TuningColumn.cpp
     src/widgets/WaveView.cpp
+    src/widgets/pages/ChikariPage.cpp
+    src/widgets/pages/DrumPage.cpp
+    src/widgets/pages/KeysPage.cpp
+    src/widgets/pages/ModulePages.cpp
+    src/widgets/pages/SettingsPage.cpp
+    src/widgets/pages/SitarKeySet.cpp
+    src/widgets/pages/SitarSection.cpp
+    src/widgets/pages/SourcePage.cpp
+    src/widgets/pages/StringCourseMenu.cpp
+    src/widgets/pages/StringsPage.cpp
+    src/widgets/pages/TarabPage.cpp
+    src/widgets/pages/TarabStrip.cpp
+    src/widgets/pages/TarabWire.cpp
     src/style/Assets.cpp
     src/style/BodySketch.cpp
     src/style/BrushStroke.cpp

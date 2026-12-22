@@ -8,8 +8,7 @@
 
 namespace
 {
-	constexpr int PAD = 16, EDGE = 10, TITLE = 26, CELL = 82, MIN_ROW = 60, MAX_ROW = 104, SWITCHES = 34;
-	constexpr const char *PLAYED = "Played by";
+	constexpr int PAD = 16, EDGE = 6, TITLE = 26, CELL = 82, MIN_ROW = ParamKnob::MIN_HEIGHT, MAX_ROW = 104;
 
 	std::vector<std::pair<const char *, std::vector<std::string>>> layout()
 	{
@@ -18,8 +17,7 @@ namespace
 			mouth.push_back(organ.id);
 		auto snares = instrument::ParameterRegistry::snareUnitSuffixes();
 		snares.erase(std::remove(snares.begin(), snares.end(), std::string("snare_strands")), snares.end());
-		return {{PLAYED, {"keytrack", "keyboard", instrument::SEQ_ROUTE_ID}},
-				{"Body", {"pitch", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, instrument::bridge::CURVE_ID}},
+		return {{"Body", {"pitch", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, instrument::bridge::CURVE_ID}},
 				{"Resonance", {"pos", "pickup", "loss", "tilt", "detune", "key_spread"}},
 				{"Excitation", {"force", "hardness", "release"}},
 				{"Lips", {"lip_toot", "lip_nose", instrument::LIPS_SHUT_ID, "lip_call", "lip_interval"}},
@@ -65,7 +63,6 @@ bool KnobSheet::belongs(const Section &section) const
 
 void KnobSheet::refresh()
 {
-	constexpr const char *ROUTES[] = {"Follows the notes", "Keyboard", "Sequencer"};
 	for (auto &section : sections)
 	{
 		section.shown = false;
@@ -74,11 +71,7 @@ void KnobSheet::refresh()
 			auto &control = *section.controls[i];
 			const auto view = watcher.view(section.suffixes[i]);
 			control.setView(view);
-			const bool route = section.title == PLAYED;
-			if (route)
-				control.setCaption(ROUTES[i]);
-			// What is not heard on this body is not shown; how it is played always is.
-			control.setVisible(route || (belongs(section) && view.heard));
+			control.setVisible(belongs(section) && view.heard); // what is not heard on this body is not shown
 			section.shown |= control.isVisible();
 		}
 	}
@@ -93,7 +86,7 @@ void KnobSheet::count(int columns, int &rows, int &titles) const
 {
 	for (const auto &section : sections)
 	{
-		if (!section.shown || section.title == PLAYED)
+		if (!section.shown)
 			continue;
 		const auto shown = std::count_if(section.controls.begin(), section.controls.end(), [](const auto &c) { return c->isVisible(); });
 		rows += (static_cast<int>(shown) + columns - 1) / columns;
@@ -106,8 +99,6 @@ void KnobSheet::flow(juce::Rectangle<int> area)
 	std::vector<juce::Component *> cells;
 	for (auto &section : sections)
 	{
-		if (section.title == PLAYED)
-			continue;
 		if (section.shown && section.title == "Snares")
 			cells.push_back(&strands);
 		for (auto &control : section.controls)
@@ -130,7 +121,7 @@ void KnobSheet::resized()
 	const int columns = columnsIn(getWidth());
 	int rows = 0, titles = 0;
 	count(columns, rows, titles);
-	const int fixed = SWITCHES + titles * TITLE;
+	const int fixed = titles * TITLE;
 	titled = fixed + rows * MIN_ROW <= area.getHeight();
 	const int row = juce::jlimit(MIN_ROW, MAX_ROW, rows > 0 ? (area.getHeight() - fixed) / rows : MAX_ROW);
 	const int gap = titles > 0 ? juce::jlimit(0, 26, (area.getHeight() - fixed - rows * row) / titles) : 0;
@@ -138,14 +129,6 @@ void KnobSheet::resized()
 	{
 		if (!section.shown)
 			continue;
-		if (section.title == PLAYED)
-		{
-			auto line = area.removeFromTop(SWITCHES);
-			const int width = line.getWidth() / static_cast<int>(section.controls.size());
-			for (auto &control : section.controls)
-				control->setBounds(line.removeFromLeft(width).reduced(0, 3));
-			continue;
-		}
 		if (!titled)
 			break;
 		area.removeFromTop(gap);
@@ -181,6 +164,6 @@ void KnobSheet::paint(juce::Graphics &g)
 	g.setColour(ui::moduleInk(module));
 	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
 	for (const auto &section : sections)
-		if (section.shown && section.title != PLAYED)
+		if (section.shown)
 			g.drawText(section.title, PAD, section.top, getWidth() - 2 * PAD, TITLE, juce::Justification::centredLeft);
 }

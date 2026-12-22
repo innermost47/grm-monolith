@@ -23,6 +23,10 @@ public:
 	bool hasSnares() const;
 	bool hasMouth() const; // the body is a player's mouth
 	bool bodyOff() const;
+	int body() const; // GEOM_OFF while the module is switched off
+	int stringSet() const { return read("string_set"); }
+	int drum() const;
+	bool followsNotes() const { return read("keytrack") != 0; }
 	bool hasDirectInput() const;
 	instrument::ControlView view(const std::string &suffix) const;
 
@@ -30,7 +34,6 @@ private:
 	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
 	void handleAsyncUpdate() override;
 	int read(const char *suffix) const;
-	int body() const; // GEOM_OFF while the module is switched off
 
 	juce::AudioProcessorValueTreeState &apvts;
 	juce::String prefix;

@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "PluginEditor.h"
+#include "PluginProcessor.h"
+#include "core/ParameterRegistry.h"
+#include "models/DrumId.hpp"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
+#include "support/EditorHarness.hpp"
+#include <cstdio>
+#include <memory>
+#include <set>
+
+using namespace grmtest::editor;
+using namespace instrument;
+
+// Every parameter has its place in a view: nothing is left that a window over the desk would have to show.
+namespace
+{
+	struct Instrument
+	{
+		const char *name;
+		std::vector<std::pair<const char *, float>> values; // of the module Alpha
+	};
+
+	const std::vector<Instrument> INSTRUMENTS{
+		{"sitar", {{"geom", GEOM_STRING}, {"exciter", ExciterPluck}, {"keytrack", 1.0f}, {"string_set", Sitar}, {"tarab_enabled", 1.0f}, {"chikari_enabled", 1.0f}, {"voicing", 2.0f}}},
+		{"tanpura", {{"string_set", Tanpura}}},
+		{"piano", {{"exciter", ExciterStrike}, {"string_set", 0.0f}}},
+		{"bowed string", {{"exciter", ExciterBow}}},
+		{"drum", {{"exciter", ExciterStrike}, {"geom", GEOM_MEMBRANE}, {"drum", DrumDarbouka}}},
+		{"snare", {{"drum", 0.0f}, {"snares", 0.5f}}},
+		{"bells", {{"geom", GEOM_BELL}, {"exciter", ExciterShake}, {"keytrack", 0.0f}}},
+		{"flute", {{"geom", GEOM_OPEN_TUBE}, {"exciter", ExciterBlow}, {"keytrack", 1.0f}}},
+		{"horn", {{"geom", GEOM_CONE}, {"exciter", ExciterLips}}},
+		{"singer", {{"geom", GEOM_VOCAL_TRACT}, {"exciter", ExciterVoice}, {"voice_style", 2.0f}}},
+	};
+
+	void gather(juce::Component &parent, std::set<juce::String> &seen)
+	{
+		for (auto *child : parent.getChildren())
+			if (child->isVisible())
+			{
+				if (const auto *found = dynamic_cast<ParamControl *>(child))
+					seen.insert(found->getParameterId());
+				seen.insert(child->getName()); // the sliders that are not of the family carry their id as a name
+				gather(*child, seen);
+			}
+	}
+}
+
+int main()
+{
+	juce::ScopedJuceInitialiser_GUI runtime;
+	const auto folder = juce::File::createTempFile("grm-reach");
+	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+	auto &state = processor->getAPVTS();
+	GrmMonolithPluginEditor editor(*processor);
+	auto &view = processor->viewState();
+	view.sequencer.store(false); // room for whole panels
+	std::set<juce::String> seen;
+	bool alone = true;
+	const auto look = [&](MainView which) {
+		showView(*processor, editor, which);
+		gather(editor, seen);
+		alone &= findVisible<Modal>(editor, [](const auto &) { return true; }) == nullptr;
+	};
+	for (const auto &instrument : INSTRUMENTS)
+	{
+		for (const auto &[id, value] : instrument.values)
+			set(state, (juce::String("m1_") + id).toRawUTF8(), value);
+		flushChanges();
+		look(MainView::Overview);
+		for (int topic = 0; topic < static_cast<int>(FocusTopic::Count); ++topic)
+		{
+			view.topic.store(topic);
+			look(MainView::Focus);
+			showView(*processor, editor, MainView::Overview);
+		}
+		view.topic.store(0);
+		showView(*processor, editor, MainView::Focus);
+		if (&instrument == &INSTRUMENTS.front())
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot) // each gesture, free then in time
+				for (const float synced : {0.0f, 1.0f})
+				{
+					set(state, (juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_sync").toRawUTF8(), synced);
+					view.gesture[0].store(slot);
+					showView(*processor, editor, MainView::Overview);
+					look(MainView::Focus);
+				}
+		for (const char *side : {"Gestures", "Breath", "Listens"})
+			if (turnTo(editor, side))
+				gather(editor, seen);
+	}
+	view.keyboard.store(true);
+	view.mixer.store(true);
+	view.sequencer.store(true);
+	look(MainView::Overview);
+	view.keyboard.store(false);
+	view.mixer.store(false);
+	view.sequencer.store(false);
+	showView(*processor, editor, MainView::Overview);
+	for (int m = 0; m < NUM_MODULES; ++m)
+	{
+		showView(*processor, editor, MainView::Room, m);
+		gather(editor, seen);
+		showView(*processor, editor, MainView::Overview); // a view reads the chosen module when it is made
+	}
+	for (auto which : {MainView::Gestures, MainView::Look})
+		look(which);
+
+	// Kept for the sessions of older versions only: the organs of the mouth took their place.
+	const std::set<juce::String> gone{"m1_lip_mouth", "m1_lip_amount", "m1_lip_vowel", "m1_lip_didj", "m1_lip_phonation"};
+	int lost = 0;
+	for (const auto &def : ParameterRegistry::definitions())
+	{
+		const juce::String id(def.id);
+		const bool other = id.length() > 2 && id[0] == 'm' && id[2] == '_' && id[1] != '1'; // the four modules are alike
+		if (id == SEQ_MIDI_MODE_ID && named<juce::Component>(editor, "Keys play")) // the two words of the top bar
+			continue;
+		if (other || seen.count(id) != 0 || gone.count(id) != 0)
+			continue;
+		std::printf("  no place for %s\n", id.toRawUTF8());
+		++lost;
+	}
+	const bool ok = held(alone, __LINE__) && lost == 0;
+	std::printf("[%s] every parameter has its place in a view\n", ok ? "PASS" : "FAIL");
+	return ok ? 0 : 1;
+}

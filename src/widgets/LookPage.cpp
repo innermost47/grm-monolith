@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "LookPanel.h"
+#include "LookPage.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
@@ -8,10 +8,10 @@
 
 namespace
 {
-	constexpr int ROW = 38, GAP = 12, NAMES = 26;
+	constexpr int PAD = 18, ROW = 38, GAP = 12, NAMES = 40;
 }
 
-LookPanel::LookPanel(UiContext &context) : ui(context)
+LookPage::LookPage(UiContext &context) : ui(context)
 {
 	setName("Look");
 	auto &look = ui.view.look;
@@ -53,25 +53,15 @@ LookPanel::LookPanel(UiContext &context) : ui(context)
 	ui.frames.add(this);
 }
 
-LookPanel::~LookPanel() { ui.frames.remove(this); }
+LookPage::~LookPage() { ui.frames.remove(this); }
 
-void LookPanel::open(UiContext &context)
-{
-	auto dialog = std::make_unique<Modal>("Look of this project");
-	const ui::Dimensions sizes;
-	dialog->setContent(std::make_unique<LookPanel>(context), WIDTH + sizes.modalSide, HEIGHT);
-	dialog->addButton("Done");
-	dialog->staysOverDesk = true;
-	context.present(std::move(dialog));
-}
-
-void LookPanel::frame(double)
+void LookPage::frame(double)
 {
 	if (ui.view.look.read() != shown)
 		refresh();
 }
 
-void LookPanel::refresh()
+void LookPage::refresh()
 {
 	shown = ui.view.look.read();
 	window.setSelectedId(shown.skin + 1, juce::dontSendNotification);
@@ -80,37 +70,38 @@ void LookPanel::refresh()
 	repaint();
 }
 
-void LookPanel::paint(juce::Graphics &g)
+void LookPage::paint(juce::Graphics &g)
 {
 	const auto &p = ui::palette();
-	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.setColour(juce::Colour(p.mediumGrey));
-	g.drawText("Window", 0, window.getY(), 70, ROW, juce::Justification::centredLeft);
+	ui::drawPanelFrame(g, getLocalBounds().toFloat());
+	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
+	g.setColour(juce::Colour(p.gold));
+	g.drawText("The look of this project", PAD, window.getY(), window.getX() - PAD, ROW, juce::Justification::centredLeft);
 	for (int m = 0; m < static_cast<int>(columns.size()); ++m)
 	{
 		const auto &column = *columns[static_cast<std::size_t>(m)];
-		const auto place = column.picture->getBounds();
-		g.setColour(ui::moduleWell(m));
-		g.fillRoundedRectangle(place.withTrimmedTop(-NAMES).toFloat(), 16.0f);
+		ui::drawModuleFrame(g, column.bounds.toFloat(), m);
 		g.setColour(ui::moduleInk(m));
 		g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-		g.drawText(instrument::MODULE_NAMES[m], place.withY(place.getY() - NAMES + 4).withHeight(NAMES), juce::Justification::centred);
+		g.drawText(instrument::MODULE_NAMES[m], column.bounds.withHeight(NAMES), juce::Justification::centred);
 	}
 }
 
-void LookPanel::resized()
+void LookPage::resized()
 {
-	auto area = getLocalBounds();
+	auto area = getLocalBounds().reduced(PAD);
 	auto top = area.removeFromTop(ROW);
-	top.removeFromLeft(74);
+	top.removeFromLeft(220);
 	window.setBounds(top.removeFromLeft(260));
 	same.setBounds(top.removeFromRight(200));
-	area.removeFromTop(GAP + NAMES);
+	area.removeFromTop(GAP);
 	const int count = static_cast<int>(columns.size()), width = (area.getWidth() - (count - 1) * GAP) / count;
 	for (int m = 0; m < count; ++m)
 	{
 		auto column = area.withX(area.getX() + m * (width + GAP)).withWidth(width);
 		auto &c = *columns[static_cast<std::size_t>(m)];
+		c.bounds = column;
+		column = column.reduced(GAP).withTrimmedTop(NAMES - GAP);
 		c.skin.setBounds(column.removeFromBottom(ROW));
 		column.removeFromBottom(8);
 		c.picture->setBounds(column);

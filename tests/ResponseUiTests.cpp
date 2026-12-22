@@ -118,14 +118,12 @@ int main()
 
 	if (auto *settings = named<IconButton>(editor, "m1_settings"))
 		settings->onClick();
-	answers("the drum dialog is open over the playing sequencer");
-	auto *drums = named<juce::ComboBox>(editor, "Drum");
-	check(drums != nullptr, "the dialog lists the drums");
+	answers("the page of the drum is open over the playing sequencer");
+	auto *drums = control<ParamMenu>(editor, "m1_drum");
+	check(drums != nullptr, "Focus lists the drums");
 	if (drums)
-		drums->setSelectedId(instrument::DrumDjembe + 1, juce::sendNotificationSync);
+		drums->choose(instrument::DrumDjembe);
 	answers("a darbouka became a djembe");
-	if (auto *done = button(editor, "Done"))
-		done->onClick();
 
 	SlowDrawing slow;
 	editor.addAndMakeVisible(slow);
