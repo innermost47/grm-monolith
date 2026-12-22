@@ -7,7 +7,7 @@
 namespace instrument::courses
 {
 	constexpr const char *NAMES[StringSetCount]{
-		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura", "Guzheng"};
+		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura", "Guzheng", "Sarod"};
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;
@@ -33,6 +33,15 @@ namespace instrument::courses
 	constexpr double TANPURA_LENGTH = 1.010;
 	constexpr int TANPURA_KEYS[TANPURA_COUNT]{36, 43, 48, 48};
 	constexpr double TANPURA_GAUGE_MM[TANPURA_COUNT]{0.70, 0.55, 0.50, 0.50};
+	// Sarod in the style of Ali Akbar Khan, Sa at C4: lower Sa, Pa, Sa, Ma, bass first. Gauges of the Pyramid set
+	// (India Instruments): 0.41 and 0.25 mm bronze, 0.23 and 0.20 mm steel. Speaking length near 700 mm (Raga
+	// Junglism). The strings are stopped by the nail on a steel fingerboard without frets.
+	constexpr int SAROD_COUNT = 4;
+	constexpr double SAROD_LENGTH = 0.700;
+	constexpr int SAROD_KEYS[SAROD_COUNT]{48, 55, 60, 65};
+	constexpr double SAROD_GAUGE_MM[SAROD_COUNT]{0.41, 0.25, 0.23, 0.20};
+	// Instruments with chikari, the open drone strings of the rhythm.
+	constexpr bool hasChikari(StringSet set) { return set == Sitar || set == Sarod; }
 	constexpr bool openLayout(StringSet set) { return set == WireHarp || set == Tanpura || set == Guzheng; }
 	// A pressed layout plays the notes between its strings by raising the lower one, as the left hand does.
 	constexpr bool pressedLayout(StringSet set) { return set == Guzheng; }

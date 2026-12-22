@@ -42,8 +42,9 @@ Free software under the AGPL-3.0.
 ### 0.6.0
 
 - Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
-- Pick a **String Set** (classical guitar, violin, wire harp, sitar, tanpura or guzheng) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
+- Pick a **String Set** (classical guitar, violin, wire harp, sitar, tanpura, guzheng or sarod) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
 - The **Guzheng** has 21 strings on movable bridges, tuned to D pentatonic. The pitch wheel presses a string beside its bridge, up to a minor third.
+- The **Sarod** has no frets: with **One voice per string - Legato**, overlapping keys slide under the nail. It shares the chikari and tarab strings of the sitar.
 - Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and conserves energy.
 - The safety net isolates a body with negative loss before the bridge spreads it.
 
@@ -226,6 +227,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Sleigh Bells  | Hold any key to shake. Velocity sets how hard.                                                                                                                |
 | Ghungroo      | One short note for each step of the dancer.                                                                                                                   |
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
+| Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.

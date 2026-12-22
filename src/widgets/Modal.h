@@ -43,10 +43,11 @@ public:
 	juce::TextEditor &addTextField(const juce::String &text);
 	// A button of the bottom row, from left to right: onClick runs, then the dialog closes.
 	juce::TextButton &addButton(const juce::String &text, std::function<void()> onClick = nullptr);
-	void enableForChoice(juce::Button &button, juce::RangedAudioParameter &choice, int index)
+	void enableForChoice(juce::Button &button, juce::RangedAudioParameter &choice, int index) { enableForChoices(button, choice, {index}); }
+	void enableForChoices(juce::Button &button, juce::RangedAudioParameter &choice, std::vector<int> indices)
 	{
-		conditions.push_back(std::make_unique<juce::ParameterAttachment>(choice, [&button, index](float value)
-			{ button.setEnabled(juce::roundToInt(value) == index); }));
+		conditions.push_back(std::make_unique<juce::ParameterAttachment>(choice, [&button, indices = std::move(indices)](float value)
+			{ button.setEnabled(std::find(indices.begin(), indices.end(), juce::roundToInt(value)) != indices.end()); }));
 		conditions.back()->sendInitialUpdate();
 	}
 

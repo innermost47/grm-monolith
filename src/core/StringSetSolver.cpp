@@ -19,6 +19,7 @@ namespace instrument
 		case WireHarp: return courses::HARP_COUNT;
 		case Tanpura: return courses::TANPURA_COUNT;
 		case Sitar: return courses::SITAR_COUNT;
+		case Sarod: return courses::SAROD_COUNT;
 		case Guzheng: return courses::GUZHENG_COUNT;
 		default: return 0;
 		}
@@ -43,6 +44,8 @@ namespace instrument
 		case Sitar:
 			return {Tuning::noteFrequency(SITAR_KEYS[i]), SITAR_LENGTH, 0.0, SITAR_GAUGE_MM[i] * MM,
 					i == SITAR_COUNT - 1 ? MATERIAL_STEEL : MATERIAL_BELL_BRONZE};
+		case Sarod:
+			return {Tuning::noteFrequency(SAROD_KEYS[i]), SAROD_LENGTH, 0.0, SAROD_GAUGE_MM[i] * MM, i < 2 ? MATERIAL_BELL_BRONZE : MATERIAL_STEEL};
 		case Guzheng:
 		{
 			const double hz = Tuning::noteFrequency(GUZHENG_KEYS[i]);

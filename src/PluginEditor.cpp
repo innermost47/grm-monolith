@@ -332,7 +332,7 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				presentDialog(std::move(panel));
 			};
 			auto &chikariButton = shown->addButton("Chikari...", [showStrings] { showStrings(true); });
-			shown->enableForChoice(chikariButton, *state.getParameter(ms.prefix + "string_set"), instrument::Sitar);
+			shown->enableForChoices(chikariButton, *state.getParameter(ms.prefix + "string_set"), {instrument::Sitar, instrument::Sarod});
 			shown->addButton("Tarab...", [showStrings] { showStrings(false); });
 			presentDialog(std::move(shown));
 		});

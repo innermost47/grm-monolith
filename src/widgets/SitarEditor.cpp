@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/SitarEditor.h"
 #include "widgets/PitchMenu.hpp"
+#include "core/StringSetConstants.hpp"
 #include "models/StringSet.hpp"
 
 using namespace instrument;
@@ -12,7 +13,7 @@ SitarEditor::SitarEditor(juce::AudioProcessorValueTreeState &state, const juce::
 	  paLink(state, prefix + chikari::PA_ID, pa),
 	  layoutLink(*state.getParameter(prefix + "string_set"), [this](float value)
 	  {
-		  tabs[rhythm].setEnabled(juce::roundToInt(value) == Sitar);
+		  tabs[rhythm].setEnabled(courses::hasChikari(static_cast<StringSet>(juce::roundToInt(value))));
 		  if (!tabs[rhythm].isEnabled() && page == rhythm)
 			  select(tuning);
 	  })
@@ -27,7 +28,7 @@ SitarEditor::SitarEditor(juce::AudioProcessorValueTreeState &state, const juce::
 		tab.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::defaultPalette.obsidian));
 		tab.onClick = [this, i] { select(static_cast<Page>(i)); };
 	}
-	tabs[rhythm].setTooltip("Select the Sitar string set in Body to enable these rhythm strings.");
+	tabs[rhythm].setTooltip("Select the Sitar or Sarod string set in Body to enable these rhythm strings.");
 	addChildComponent(tarabPanel);
 	addChildComponent(enable);
 	addChildComponent(pa);

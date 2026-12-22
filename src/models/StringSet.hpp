@@ -14,6 +14,7 @@ namespace instrument
 		Sitar,
 		Tanpura,
 		Guzheng,
+		Sarod,
 		StringSetCount
 	};
 }

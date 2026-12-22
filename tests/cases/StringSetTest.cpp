@@ -183,7 +183,7 @@ namespace grmtest
 		std::printf("[%s] Independent auto tanpura, solved stroke spacing and transport\n", drone ? "PASS" : "FAIL");
 		if (!drone)
 			return false;
-		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar, instrument::Tanpura, instrument::Guzheng})
+		for (auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::WireHarp, instrument::Sitar, instrument::Tanpura, instrument::Guzheng, instrument::Sarod})
 		{
 			const bool ok = checkLayout(set);
 			std::printf("[%s] %s: mapping, forced wire, fractional pitch, impulse responses and piano priority\n",

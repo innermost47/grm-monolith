@@ -4,13 +4,14 @@
 #include "core/SitarWireSolver.h"
 #include "core/PluckConstants.hpp"
 #include "core/PluckSolver.h"
+#include "core/StringSetConstants.hpp"
 
 namespace instrument
 {
 	void ChikariSolver::apply(NoteMap &map, int raga, int tonic, bool enabled, bool includePa)
 	{
 		map.chikari = {};
-		if (!map.active || map.stringSet != Sitar || raga < 0 || raga >= tarab::RAGA_COUNT ||
+		if (!map.active || !courses::hasChikari(map.stringSet) || raga < 0 || raga >= tarab::RAGA_COUNT ||
 			tonic < MIDI_NOTE_MIN || tonic > MIDI_NOTE_MAX)
 			return;
 
