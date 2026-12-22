@@ -7,15 +7,16 @@
 
 namespace
 {
-	constexpr int GAP = 6;
+	constexpr int GAP = 6, KNOB_LINE = 32;
+	ParamKnob::Value placeOf(GestureSlot::Layout layout) { return layout == GestureSlot::Layout::Page ? ParamKnob::Value::Under : ParamKnob::Value::Beside; }
 	juce::String prefixOf(int module, int slot) { return instrument::ParameterRegistry::lfoPrefix(instrument::ParameterRegistry::modulePrefix(module), slot); }
 }
 
 GestureSlot::GestureSlot(UiContext &context, ModuleControlWatcher &watched, int m, int s, Layout shown)
 	: ui(context), watcher(watched), module(m), slot(s), layout(shown), prefix(prefixOf(m, s)), wave(context, m, s), target(context, prefix + "lfo_target", ui::moduleColour(m)),
-	  rate(context, prefix + "lfo_rate", ui::moduleColour(m), shown == Layout::Line ? juce::Justification::centredRight : shown == Layout::Page ? juce::Justification::centred : juce::Justification::centredLeft),
-	  division(context, prefix + "lfo_sync_division", ui::moduleColour(m), shown == Layout::Line ? juce::Justification::centredRight : shown == Layout::Page ? juce::Justification::centred : juce::Justification::centredLeft),
-	  depth(context, prefix + "lfo_depth", ui::moduleColour(m), shown == Layout::Page ? juce::Justification::centred : juce::Justification::centredRight)
+	  rate(context, prefix + "lfo_rate", ui::moduleColour(m), placeOf(shown)),
+	  division(context, prefix + "lfo_sync_division", ui::moduleColour(m), placeOf(shown)),
+	  depth(context, prefix + "lfo_depth", ui::moduleColour(m), placeOf(shown))
 {
 	target.nameOf = [this](int t) -> juce::String
 	{
@@ -37,10 +38,13 @@ GestureSlot::GestureSlot(UiContext &context, ModuleControlWatcher &watched, int 
 			return true;
 		return ui.gestures.available(module, slot, t) && (t >= instrument::LfoRateBase || watcher.view(instrument::ParameterRegistry::lfoTargetSuffix(t)).heard);
 	};
-	rate.textOf = [](double hz) { return juce::String(hz, 2) + " Hz"; };
-	division.textOf = [this](double index)
-	{ return juce::String(instrument::lfoSyncDivisionLabel(juce::roundToInt(index))) + (ui.state.getRawParameterValue(prefix + instrument::LFO_TRIPLET_ID)->load() >= 0.5f ? " T" : ""); };
-	depth.textOf = [](double share) { return juce::String(juce::roundToInt(100.0 * share)) + " %"; };
+	rate.setText([](double hz) { return juce::String(hz, 2) + " Hz"; });
+	division.setText([this](double index)
+	{ return juce::String(instrument::lfoSyncDivisionLabel(juce::roundToInt(index))) + (ui.state.getRawParameterValue(prefix + instrument::LFO_TRIPLET_ID)->load() >= 0.5f ? " T" : ""); });
+	depth.setText([](double share) { return juce::String(juce::roundToInt(100.0 * share)) + " %"; });
+	rate.setCaption("Pace");
+	division.setCaption("Pace");
+	depth.setCaption("Reach");
 	for (auto *part : std::initializer_list<juce::Component *>{&wave, &target, &rate, &depth})
 		addAndMakeVisible(part);
 	addChildComponent(division);
@@ -77,7 +81,7 @@ void GestureSlot::refresh()
 	division.setAlpha(moves ? 1.0f : 0.5f);
 	depth.setAlpha(moves ? 1.0f : 0.5f);
 	target.refresh();
-	division.refresh();
+	division.repaint(); // its text says when it is a triplet
 }
 
 void GestureSlot::paint(juce::Graphics &g)
@@ -92,8 +96,6 @@ void GestureSlot::paint(juce::Graphics &g)
 		return;
 	g.setColour(juce::Colour(ui::palette().mediumGrey));
 	g.drawText("Moves", target.getBounds().translated(0, -22).withHeight(20), juce::Justification::centredLeft);
-	g.drawText("Pace", rate.getBounds().translated(0, -20).withHeight(20), juce::Justification::centred);
-	g.drawText("Reach", depth.getBounds().translated(0, -20).withHeight(20), juce::Justification::centred);
 }
 
 void GestureSlot::resized()
@@ -101,11 +103,11 @@ void GestureSlot::resized()
 	auto area = getLocalBounds();
 	if (layout == Layout::Card)
 	{
-		auto values = area.removeFromBottom(22);
+		auto values = area.removeFromBottom(KNOB_LINE);
 		wave.setBounds(area.removeFromLeft(area.getWidth() * 42 / 100));
 		area.removeFromLeft(GAP);
 		target.setBounds(area.reduced(0, juce::jmax(0, (area.getHeight() - 42) / 2)));
-		values.reduce(4, 0);
+		values.reduce(4, 1);
 		depth.setBounds(values.removeFromRight(values.getWidth() / 2));
 		rate.setBounds(values);
 	}
@@ -115,19 +117,19 @@ void GestureSlot::resized()
 		area.removeFromLeft(20);
 		wave.setBounds(area.removeFromLeft(86));
 		area.removeFromLeft(GAP + 2);
-		auto values = area.removeFromRight(76);
+		auto values = area.removeFromRight(168).withSizeKeepingCentre(168, juce::jmin(KNOB_LINE, area.getHeight()));
 		area.removeFromRight(GAP);
 		target.setBounds(area.withSizeKeepingCentre(area.getWidth(), juce::jmin(36, area.getHeight())));
-		depth.setBounds(values.removeFromBottom(values.getHeight() / 2));
+		depth.setBounds(values.removeFromRight(values.getWidth() / 2));
 		rate.setBounds(values);
 	}
 	else
 	{
-		wave.setBounds(area.removeFromTop(juce::jlimit(54, 110, area.getHeight() - 200)));
+		wave.setBounds(area.removeFromTop(juce::jlimit(54, 110, area.getHeight() - 226)));
 		area.removeFromTop(26);
 		target.setBounds(area.removeFromTop(38));
-		area.removeFromTop(26);
-		auto values = area.removeFromTop(30);
+		area.removeFromTop(8);
+		auto values = area.removeFromTop(ParamKnob::WITH_VALUE);
 		rate.setBounds(values.removeFromLeft(values.getWidth() / 2));
 		depth.setBounds(values);
 		area.removeFromTop(8);

@@ -6,8 +6,8 @@
 #include "core/ParameterRegistry.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
-	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()),
-	  context{p, p.getAPVTS(), p.viewState(), gestures, frames, light,
+	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()), sequence(p.getAPVTS(), p.getSequencerData()),
+	  context{p, p.getAPVTS(), p.viewState(), gestures, sequence, frames, light,
 			  [this](const juce::String &id, juce::Component *target) { showMidiLearnMenu(id, target); },
 			  [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); },
 			  [this](instrument::MainView view, int module) { desk->show(view, module); }},
@@ -107,6 +107,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	syncFullScreen();
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());
+	sequence.advance();
 	light.take(processor.readLight(), elapsed);
 	if (const auto *bodies = processor.readBodies())
 		light.rest(*bodies);

@@ -55,6 +55,7 @@ private:
 	const juce::File sizePreference;
 	juce::Rectangle<int> initialSize;
 	instrument::GesturePreview gestures;
+	instrument::SequencePreview sequence;
 	FrameClock frames;
 	instrument::light::LightBoard light;
 	UiContext context;

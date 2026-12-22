@@ -5,7 +5,7 @@
 #include "ModuleControlWatcher.h"
 #include "ParamMenu.h"
 #include "ParamSwitch.h"
-#include "ParamValue.h"
+#include "ParamKnob.h"
 #include "WaveView.h"
 
 // One gesture of a module: its movement, what it moves, its pace and its reach.
@@ -36,6 +36,6 @@ private:
 	const juce::String prefix;
 	WaveView wave;
 	ParamMenu target;
-	ParamValue rate, division, depth;
+	ParamKnob rate, division, depth;
 	std::unique_ptr<ParamSwitch> tempo, triplet;
 };

@@ -11,7 +11,7 @@
 
 namespace
 {
-	constexpr int HEAD = 42, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, MAX_ROWS = 3, KNOB_ROW = 72, GESTURES = 108;
+	constexpr int HEAD = 42, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, MAX_ROWS = 3, KNOB_ROW = 72, GESTURES = 118;
 	constexpr int BODY_MIN = 84, BODY_MAX = 170;
 	// The first ones that are heard on this body are shown; Focus has them all.
 	constexpr const char *KNOBS[] = {"size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",

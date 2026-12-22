@@ -230,6 +230,8 @@ namespace ui {
 		}
 
 		const double absVal = std::abs(value);
+		if (trimmedUnit == "m" && absVal > 0.0 && absVal < 0.01) // a head is a fraction of a millimetre thick
+			return juce::String(1000.0 * value, absVal < 0.001 ? 2 : 1) + " mm";
 		juce::String numStr;
 
 		if (absVal == 0.0)
@@ -254,7 +256,7 @@ namespace ui {
 			std::snprintf(buf, sizeof(buf), "%.1e", value);
 			numStr = juce::String(buf);
 		}
-		else if (absVal < 0.001)
+		else if (absVal < 0.00005)
 		{
 			numStr = "0";
 		}

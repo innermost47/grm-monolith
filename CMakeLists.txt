@@ -259,6 +259,7 @@ target_sources(GrmMonolith PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/core/InstrumentBuilder.cpp
+    src/core/SequencePreview.cpp
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp

@@ -58,7 +58,22 @@ namespace grm
 			setColour(juce::TextEditor::highlightColourId, lightGrey.withAlpha(0.3f));
 			setColour(juce::TextEditor::highlightedTextColourId, textPrimary);
 			setColour(juce::CaretComponent::caretColourId, lightGrey);
+			setColour(juce::BubbleComponent::backgroundColourId, juce::Colour(palette.obsidian));
+			setColour(juce::BubbleComponent::outlineColourId, juce::Colour(palette.gold).withAlpha(0.35f));
+			setColour(juce::TooltipWindow::textColourId, textPrimary); // the value in a bubble too
 			setColour(juce::HyperlinkButton::textColourId, juce::Colour(palette.gold));
+		}
+
+		juce::Font getSliderPopupFont(juce::Slider &) { return juce::Font(juce::FontOptions(fontFamily.notoBold).withHeight(typography.regular)); }
+
+		void drawBubble(juce::Graphics &g, juce::BubbleComponent &bubble, const juce::Point<float> &tip, const juce::Rectangle<float> &body)
+		{
+			juce::Path shape;
+			shape.addBubble(body.reduced(0.75f), body.getUnion(juce::Rectangle<float>(tip.x, tip.y, 1.0f, 1.0f)), tip, 9.0f, juce::jmin(9.0f, body.getWidth() * 0.2f));
+			g.setColour(bubble.findColour(juce::BubbleComponent::backgroundColourId));
+			g.fillPath(shape);
+			g.setColour(bubble.findColour(juce::BubbleComponent::outlineColourId));
+			g.strokePath(shape, juce::PathStrokeType(1.0f));
 		}
 
 		juce::Typeface::Ptr getTypefaceForFont(const juce::Font &font)
@@ -699,13 +714,20 @@ namespace grm
 			const float bud = radius * (0.12f + 0.15f * sliderPosProportional);
 			g.fillEllipse(juce::Rectangle<float>(2.0f * bud, 2.0f * bud).withCentre(onArc(sliderPosProportional, arcRadius)));
 
-			if (const auto amount = modulation(slider))
+			// What moves the knob: a curve of the sequencer in amber, a gesture in white.
+			const auto light = [&](float at, float size, juce::Colour colour)
 			{
-				const float moved = juce::jlimit(0.0f, 1.0f, sliderPosProportional + *amount);
-				const float dot = juce::jmax(2.0f, radius * 0.13f);
-				g.setColour(juce::Colour(palette.warmWhite));
-				g.fillEllipse(juce::Rectangle<float>(2.0f * dot, 2.0f * dot).withCentre(onArc(moved, arcRadius)));
-			}
+				const float dot = juce::jmax(2.0f, radius * size);
+				const auto place = juce::Rectangle<float>(2.0f * dot, 2.0f * dot).withCentre(onArc(juce::jlimit(0.0f, 1.0f, at), arcRadius));
+				g.setColour(juce::Colour(palette.obsidian));
+				g.fillEllipse(place.expanded(1.5f));
+				g.setColour(colour);
+				g.fillEllipse(place);
+			};
+			if (const auto played = modulation(slider, Mover::Sequence))
+				light(*played, 0.17f, juce::Colour(palette.amber));
+			if (const auto amount = modulation(slider, Mover::Gesture))
+				light(sliderPosProportional + *amount, 0.13f, juce::Colour(palette.warmWhite));
 		}
 
 		void drawScrollbar(juce::Graphics &g, juce::ScrollBar &scrollbar, int x, int y, int width,
@@ -909,29 +931,30 @@ namespace grm
 			return caret;
 		}
 
-		static const juce::Identifier &getModAmountPropertyId()
-		{
-			static const juce::Identifier id("modAmount");
-			return id;
-		}
-
-		// A zero crossing still shows the ring. Only an absent value hides it.
-		static void setModulation(juce::Slider &slider, std::optional<float> amount)
+		// What moves a knob besides the hand: a gesture, by how much; a curve of the sequencer, to where. Shares of its travel.
+		enum class Mover { Gesture, Sequence };
+		static void setModulation(juce::Slider &slider, Mover mover, std::optional<float> amount)
 		{
 			auto &props = slider.getProperties();
-			const auto &id = getModAmountPropertyId();
+			const auto &id = moverId(mover);
 			const bool changed = amount && slider.isEnabled() ? props.set(id, *amount) : props.remove(id);
 			if (changed)
 				slider.repaint();
 		}
 
-		static std::optional<float> modulation(const juce::Slider &slider)
+		static std::optional<float> modulation(const juce::Slider &slider, Mover mover)
 		{
 			// A control or its parent may be disabled between the last VBlank and this paint.
 			if (slider.isEnabled())
-				if (const auto *value = slider.getProperties().getVarPointer(getModAmountPropertyId()))
+				if (const auto *value = slider.getProperties().getVarPointer(moverId(mover)))
 					return static_cast<float>(*value);
 			return std::nullopt;
+		}
+
+		static const juce::Identifier &moverId(Mover mover)
+		{
+			static const juce::Identifier gesture("modAmount"), sequence("sequencePosition");
+			return mover == Mover::Gesture ? gesture : sequence;
 		}
 
 		const juce::Identifier &getOctaveTunePropertyId()

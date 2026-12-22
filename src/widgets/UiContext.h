@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include "../core/GesturePreview.h"
+#include "../core/SequencePreview.h"
 #include "../light/LightBoard.h"
 #include "../models/ViewState.hpp"
 #include "FrameClock.h"
@@ -19,6 +20,7 @@ struct UiContext
 	juce::AudioProcessorValueTreeState &state;
 	instrument::ViewState &view;
 	instrument::GesturePreview &gestures;
+	const instrument::SequencePreview &sequence; // what its curves do to the knobs
 	FrameClock &frames;
 	const instrument::light::LightBoard &light; // up to date before the clock ticks
 	// The MIDI Learn menu of a parameter, over `target`.

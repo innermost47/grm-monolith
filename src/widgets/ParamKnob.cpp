@@ -33,6 +33,13 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 	adopt(*slider);
 }
 
+void ParamKnob::setText(std::function<juce::String(double)> textOf)
+{
+	slider->textFromValueFunction = std::move(textOf);
+	slider->updateText();
+	repaint();
+}
+
 juce::Rectangle<int> ParamKnob::captionBounds() const
 {
 	if (place == Value::Beside)
@@ -75,6 +82,9 @@ void ParamKnob::paint(juce::Graphics &g)
 void ParamKnob::frame(double elapsed)
 {
 	ParamControl::frame(elapsed);
-	if (isShowing())
-		grm::CustomLookAndFeel::setModulation(*slider, isEnabled() ? ui.gestures.amount(getParameterId()) : std::nullopt);
+	if (!isShowing())
+		return;
+	using Style = grm::CustomLookAndFeel;
+	Style::setModulation(*slider, Style::Mover::Gesture, isEnabled() ? ui.gestures.amount(getParameterId()) : std::nullopt);
+	Style::setModulation(*slider, Style::Mover::Sequence, isEnabled() ? ui.sequence.position(getParameterId()) : std::nullopt);
 }

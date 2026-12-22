@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "BodySketch.h"
 #include "../models/MaterialId.hpp"
+#include "../models/ModuleGeom.hpp"
 #include "../models/ui.hpp"
 #include "bodies/BodyDrawings.h"
 
@@ -16,10 +17,13 @@ namespace
 		Family family;
 	};
 
-	Matter matterOf(int material)
+	// A column of air is not heard through what its walls are made of: it wears the colour of its module.
+	Matter matterOf(const ui::BodyPose &pose)
 	{
 		using namespace instrument;
-		switch (material)
+		if (isAirColumn(pose.geom))
+			return {pose.colour.getARGB(), Family::Plain};
+		switch (pose.material)
 		{
 		case MATERIAL_STEEL: return {0xff9AA5AB, Family::Metal};
 		case MATERIAL_BRASS: return {0xffC9A444, Family::Metal};
@@ -45,7 +49,7 @@ namespace
 									{GEOM_CLOSED_TUBE, bodies::drawTube}, {GEOM_CONE, bodies::drawTube}, {GEOM_VOCAL_TRACT, bodies::drawMouth}};
 }
 
-BodySketch::BodySketch(const ui::BodyPose &shown) : pose(shown), matter(matterOf(shown.material).colour), family(matterOf(shown.material).family)
+BodySketch::BodySketch(const ui::BodyPose &shown) : pose(shown), matter(matterOf(shown).colour), family(matterOf(shown).family)
 {
 	for (const auto &d : DRAWINGS)
 		if (d.geom == pose.geom)

@@ -12,8 +12,7 @@ void bodies::drawTube(BodySketch &s)
 	const float w = 90.0f + 140.0f * s.pose.size, x0 = CX - w / 2.0f, bore = 7.0f + 20.0f * s.pose.thickness, flare = 0.35f + 0.65f * s.pose.shape;
 	const auto half = [&](float u) { return cone ? bore * (0.35f + 1.7f * flare * u) : bore; };
 	const Ribbon wall([&](float u) { return Spot(x0 + w * u, CY); }, half);
-	s.fill(wall.outline(), s.family == BodySketch::Family::Glass ? 0.25f : 0.5f);
-	s.grain([&](float v) { return wall.inner(v); });
+	s.fill(wall.outline(), 0.3f);
 	// The air inside: each slice moves as the lowest resonance moves it.
 	for (int j = 0; j < 9; ++j)
 	{

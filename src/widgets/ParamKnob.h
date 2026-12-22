@@ -12,6 +12,7 @@ public:
 	ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour accent, Value place = Value::Under);
 
 	juce::Slider &getSlider() { return *slider; }
+	void setText(std::function<juce::String(double)> textOf); // in place of the value with its unit
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 
