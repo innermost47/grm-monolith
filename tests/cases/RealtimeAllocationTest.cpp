@@ -89,6 +89,13 @@ namespace grmtest
 			settings.values[instrument::ROOM_KEY_ID] = static_cast<float>(e % 2);
 			for (int m = 1; m <= instrument::NUM_MODULES; ++m)
 				settings.values["m" + std::to_string(m) + "_exciter"] = static_cast<float>(e);
+			if (e == instrument::ExciterLips)
+			{
+				settings.values["m1_geom"] = static_cast<float>(instrument::GEOM_CLOSED_TUBE);
+				settings.values["m1_lip_didj"] = 1.0f;
+				settings.values["m1_lip_phonation"] = 1.0f;
+				settings.values["m1_lip_call"] = 1.0f;
+			}
 			instrument::Model withExciter;
 			instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, withExciter);
 

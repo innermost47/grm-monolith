@@ -117,9 +117,12 @@ namespace instrument
 			m.hardness = s[p + "hardness"];
 			m.lips.vowel = s[p + "lip_vowel"];
 			m.lips.vowelAmount = s[p + "lip_amount"];
+			m.lips.mouth = s[p + LIPS_MOUTH_ID];
 			m.lips.call = s[p + "lip_call"];
 			m.lips.interval = s[p + "lip_interval"];
 			m.lips.toot = s[p + "lip_toot"] >= 0.5f;
+			m.lips.phonation = s[p + LIPS_PHONATION_ID] >= 0.5f;
+			m.lips.didgeridoo = s[p + LIPS_DIDJ_ID] >= 0.5f;
 			m.lips.nose = s[p + "lip_nose"] >= 0.5f;
 			m.release = s[p + "release"];
 			m.outMix = s[p + "out_mix"];

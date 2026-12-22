@@ -26,17 +26,16 @@ namespace instrument
 			return definition.defaultValue;
 		}
 
-		// LfoHarmonic came in before the LFO-to-LFO targets: a sound saved without the harmonic knob stored
-		// those targets one index lower.
-		void shiftLfoTargets(juce::XmlElement &parameters)
+		// A target added before the LFO-to-LFO ones: a sound saved without its knob stored those one index lower.
+		void shiftLfoTargets(juce::XmlElement &parameters, const char *knob, int added)
 		{
-			const juce::String harmonic(ParameterRegistry::modulePrefix(0) + vocal::HARMONIC_ID);
-			if (parameters.getChildByAttribute(APVTS_PARAM_ID, harmonic) != nullptr)
+			const juce::String id(ParameterRegistry::modulePrefix(0) + knob);
+			if (parameters.getChildByAttribute(APVTS_PARAM_ID, id) != nullptr)
 				return;
 			for (auto *param : parameters.getChildWithTagNameIterator(APVTS_PARAM_TAG))
 			{
 				const int target = param->getIntAttribute(APVTS_PARAM_VALUE);
-				if (param->getStringAttribute(APVTS_PARAM_ID).endsWith("lfo_target") && target >= LfoHarmonic)
+				if (param->getStringAttribute(APVTS_PARAM_ID).endsWith("lfo_target") && target >= added)
 					param->setAttribute(APVTS_PARAM_VALUE, target + 1);
 			}
 		}
@@ -68,7 +67,9 @@ namespace instrument
 
 	void PresetState::upgrade(juce::XmlElement &parameters)
 	{
-		shiftLfoTargets(parameters);
+		// In the order the targets were added.
+		shiftLfoTargets(parameters, vocal::HARMONIC_ID, LfoHarmonic);
+		shiftLfoTargets(parameters, LIPS_MOUTH_ID, LfoMouth);
 		fillMissing(parameters);
 	}
 

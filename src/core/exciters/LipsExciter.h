@@ -11,12 +11,15 @@ namespace instrument
 	class LipsExciter final : public Exciter
 	{
 	public:
+		LipsExciter();
 		void noteOn(const ExcitationContext &context) override;
 		void noteOff() override { envelope.release(); }
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		bool isActive() const override { return envelope.isActive(); }
 		void stop() override { envelope.stop(); }
+		// Voice gating of the lip flow at the last sample, unit mean square, 1 without a voice.
+		double voiceGate() const { return gate; }
 
 	private:
 		SustainEnvelope envelope;
@@ -29,6 +32,9 @@ namespace instrument
 		double amount = 0.0, targetAmount = 0.0;
 		double call = 0.0, targetCall = 0.0, phase = 0.0, phaseStep = 0.0;
 		double cheeks = 0.0, inhalation = 0.0, inhaleStep = 0.0;
-		bool breathing = false;
+		double jetRatio = 1.0;
+		double targetStep = 0.0, sourceDepth = 0.0, cheekDrop = 0.0, apertureDrop = 0.0, attackSeconds = 0.0;
+		double gate = 1.0;
+		bool breathing = false, phonation = false;
 	};
 }

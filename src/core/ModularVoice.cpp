@@ -73,6 +73,7 @@ namespace instrument
 			bodyStale[i] = false;
 			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
 			bodies[i].reset();
+			radiation[i].reset();
 			exciters[i].stop();
 			for (auto &oscillator : lfos[i])
 				oscillator.reset();
@@ -110,6 +111,7 @@ namespace instrument
 			c.lips = p.lips;
 			c.lipFrequency = p.geom == GEOM_VOCAL_TRACT ? c.frequency * (p.lips.toot ? 2.0 : 1.0)
 				: bodies[i].lipResonance(p.lips.toot, c.frequency);
+			c.lipPull = std::exp2(p.lipPull() / SEMITONES_PER_OCTAVE);
 		}
 		c.hammer = bodies[i].hammerSpec();
 		c.pianoAmount = c.hammer.mass > 0.0 ? p.shape : 0.0;
@@ -459,6 +461,7 @@ namespace instrument
 	{
 		exciters[moduleIdx].stop();
 		bodies[moduleIdx].reset();
+		radiation[moduleIdx].reset();
 		lid[moduleIdx].reset();
 		snareBeds[moduleIdx].reset();
 		pendingAttack[moduleIdx] = false;
@@ -623,6 +626,13 @@ namespace instrument
 
 			const auto context = excitation(i, params);
 			if (pendingAttack[i])
+				radiation[i].reset();
+			if (params.geom == GEOM_CLOSED_TUBE && params.exciter == ExciterLips &&
+				params.lips.didgeridoo && params.lips.phonation && !params.lips.toot)
+				radiation[i].tune(context.lipFrequency * context.lipPull, sampleRate, params.lips);
+			else if (radiation[i].enabled())
+				radiation[i].reset();
+			if (pendingAttack[i])
 			{
 				pendingAttack[i] = false;
 				exciters[i].noteOn(params.exciter, context);
@@ -695,6 +705,7 @@ namespace instrument
 			break;
 		case LfoVowel:
 		case LfoVowelAmount:
+		case LfoMouth:
 		case LfoCall:
 		case LfoCallPitch:
 		case LfoToot:
@@ -745,6 +756,10 @@ namespace instrument
 			}
 			const double excitationForce = exciters[i].next(exciters[i].needsDrivePoint() ? bodies[i].drivePoint(dt, exciters[i].usesHammer() ? coupling[i] : 0.0) : DrivePoint{});
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
+			if (radiation[i].enabled())
+				// Lip flow is the product of both valve openings (Fletcher 2006): the voice
+				// modulates every radiated harmonic, hence sidebands around each of them.
+				v[i] += radiation[i].tick(bodies[i].firstModeVelocity(dt)) * exciters[i].voiceGate();
 			// the snare unit under the body, driven by the air the body has just pushed
 			if (snareBeds[i].isActive())
 				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);

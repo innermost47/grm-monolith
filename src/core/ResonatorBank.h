@@ -34,6 +34,10 @@ namespace instrument
 		int getCourseSize() const { return courseSize; }
 		int getModeCount() const { return count; }
 		double lipResonance(bool overblow, double fallback) const;
+		double firstModeVelocity(double dt) const
+		{
+			return count > 0 ? (q[0] - q1[0]) * at_p_cur[0] * outputGain / dt : 0.0;
+		}
 
 		// Displacement of the coupling point (m), where sympathetic springs attach.
 		double couplingDisplacement() const;

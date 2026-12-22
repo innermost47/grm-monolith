@@ -3,6 +3,7 @@
 #pragma once
 #include <bitset>
 #include "core/LidFilter.h"
+#include "core/DidjRadiation.h"
 #include "core/CoreConstants.hpp"
 #include "core/LfoRouting.hpp"
 #include "core/ResonatorBank.h"
@@ -130,6 +131,7 @@ namespace instrument
 		int controlCountdown = 0;
 
 		ResonatorBank bodies[NUM_MODULES];
+		DidjRadiation radiation[NUM_MODULES];
 		SympatheticCoupling sympathy;
 		SnareBed snareBeds[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];

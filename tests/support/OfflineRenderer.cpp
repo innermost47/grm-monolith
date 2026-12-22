@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "support/OfflineRenderer.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -41,11 +42,16 @@ namespace grmtest
 				settings.values[event.parameterId] = event.parameterValue;
 				applyModel(engine, settings, sampleRate);
 				break;
+			case ScenarioEventType::SoundChange:
+				for (const auto &[id, value] : event.sound)
+					settings.values[id] = value;
+				applyModel(engine, settings, sampleRate);
+				break;
 			}
 		}
 	}
 
-	std::vector<float> OfflineRenderer::render(const RenderScenario &scenario) const
+	std::vector<float> OfflineRenderer::render(const RenderScenario &scenario, std::vector<double> *load) const
 	{
 		instrument::Settings settings = instrument::ParameterRegistry::defaults();
 		for (const auto &[id, value] : scenario.parameterOverrides)
@@ -65,6 +71,8 @@ namespace grmtest
 
 		juce::AudioBuffer<float> buffer(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
 		size_t nextEvent = 0;
+		std::chrono::duration<double> spent{};
+		const int blocksPerSecond = static_cast<int>(scenario.sampleRate / RENDER_BLOCK_SIZE);
 
 		for (int block = 0; block < totalBlocks; ++block)
 		{
@@ -76,7 +84,17 @@ namespace grmtest
 			}
 
 			buffer.clear();
-			engine->render(buffer);
+			const auto start = std::chrono::steady_clock::now();
+			{
+				juce::ScopedNoDenormals noDenormals; // like the plugin's audio callback
+				engine->render(buffer);
+			}
+			spent += std::chrono::steady_clock::now() - start;
+			if (load != nullptr && (block + 1) % blocksPerSecond == 0)
+			{
+				load->push_back(spent.count() * scenario.sampleRate / (blocksPerSecond * RENDER_BLOCK_SIZE));
+				spent = {};
+			}
 
 			const float *left = buffer.getReadPointer(0);
 			const float *right = buffer.getReadPointer(1);

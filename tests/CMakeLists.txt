@@ -78,6 +78,8 @@ target_sources(GrmMonolithTests PRIVATE
     support/ListeningCopy.cpp
     support/OfflineRenderer.cpp
     support/PitchDetector.cpp
+    support/PresetSound.cpp
+    support/RenderCommand.cpp
     support/RoomFinishOverrides.cpp
     support/ScenarioCatalog.cpp
     support/SolvedRoom.cpp
@@ -94,6 +96,7 @@ target_compile_definitions(GrmMonolithTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_STANDALONE_APPLICATION=1
     GRM_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
+    GRM_PRESETS_DIR="${PROJECT_SOURCE_DIR}/assets/presets"
     GRM_ICONS_DIR="${PROJECT_SOURCE_DIR}/assets/icons"
 )
 

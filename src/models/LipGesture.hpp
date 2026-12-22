@@ -11,10 +11,13 @@ namespace instrument
 	{
 		double vowel = LIPS_VOWEL_DEFAULT;
 		double vowelAmount = LIPS_AMOUNT_DEFAULT;
+		double mouth = LIPS_MOUTH_DEFAULT; // 0 small, 1 large
 		double call = 0.0;
 		double interval = LIPS_CALL_INTERVAL;
 		bool toot = false;
 		bool nose = false;
+		bool didgeridoo = false;
+		bool phonation = false;
 
 		void modulate(int target, double amount)
 		{
@@ -22,6 +25,8 @@ namespace instrument
 				vowel = std::clamp(vowel + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoVowelAmount)
 				vowelAmount = std::clamp(vowelAmount + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
+			else if (target == LfoMouth)
+				mouth = std::clamp(mouth + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoCall)
 				call = std::clamp(call + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoCallPitch)

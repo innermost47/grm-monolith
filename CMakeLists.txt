@@ -109,6 +109,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DidjRadiation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NetworkSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteMapSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PianoScaleSolver.cpp

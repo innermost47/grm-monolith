@@ -372,12 +372,30 @@ namespace instrument
 	constexpr double LIPS_REST = 0.08;
 	constexpr double LIPS_FEEDBACK = 0.47;
 	// Fletcher et al., JASA 119 (2006), Fig. 2(d), Table I and II A, as in GRM Studio.
+	// Tarnopolsky et al. (2006), Figs. 10-11. SI units. See docs/DIDJ-02.md.
+	constexpr auto LIPS_PHONATION_ID = "lip_phonation";
+	constexpr double DIDJ_PRESSURE_LOW = 800.0, DIDJ_PRESSURE_HIGH = 2000.0;
+	constexpr double DIDJ_FLOW_LOW = 0.0001, DIDJ_FLOW_HIGH = 0.0003;
+	constexpr double DIDJ_DRONE_HZ = 70.0;
+	constexpr auto LIPS_MOUTH_ID = "lip_mouth";
+	constexpr auto LIPS_MOUTH_NAME = "Mouth Size";
+	constexpr auto LIPS_DIDJ_ID = "lip_didj";
+	// Fletcher et al. (2006), II B and Table I. See docs/DIDJ-01.md for the reduced geometry.
+	constexpr double DIDJ_OPEN_MM = 20.0, DIDJ_NARROW_MM = 10.0;
+	constexpr double DIDJ_BRANCH_HZ[] = {1500.0, 2500.0};
+	constexpr double DIDJ_BRANCH_Q = 10.0;
+	// Ratio of adjacent impedance peaks in Tarnopolsky et al. (2006), Fig. 4(d).
+	constexpr double DIDJ_FREQUENCY_RATIO = 1500.0 / 2100.0;
 	constexpr double LIPS_BRANCH_IMPEDANCE = 4.0e6; // sqrt(L/C), Pa s/m^3
 	constexpr double LIPS_LUNG_RESISTANCE = 2.0e6; // Pa s/m^3
-	constexpr double LIPS_GLOTTAL_INERTANCE = AIR_DENSITY * 0.005 / 20e-6; // rho length / area
+	constexpr double DIDJ_GLOTTAL_AREA = 20e-6;
+	constexpr double LIPS_GLOTTAL_INERTANCE = AIR_DENSITY * 0.005 / DIDJ_GLOTTAL_AREA; // rho length / area
 	constexpr double LIPS_TRACT_GAIN = 0.55; // normalised pressure per unit flow at lung resistance
 	constexpr double LIPS_AMOUNT_DEFAULT = 0.6;
 	constexpr double LIPS_VOWEL_DEFAULT = 0.25;
+	constexpr double LIPS_MOUTH_DEFAULT = 0.5;
+	// Mouth air volume at either end of the knob, over the neutral one. Resonances follow its square root.
+	constexpr double LIPS_MOUTH_VOLUME_SPAN = 4.0;
 	constexpr double LIPS_CALL_INTERVAL = 7.0;
 	constexpr double LIPS_CALL_MAX = 24.0;
 	constexpr double LIPS_MOTION_SECONDS = 0.015;
@@ -387,6 +405,9 @@ namespace instrument
 	constexpr double LIPS_NASAL_NOISE = 0.28;
 	constexpr double LIPS_PRESSURE_LIMIT = 2.0;
 	constexpr double LIPS_MAX_RATE = 0.33;
+	// Outward lips sound above the air column that carries them. Measured on the closed tube at neutral
+	// tension, within 5 cents from MIDI 24 to 60 (docs/DIDJ-02.md).
+	constexpr double LIPS_PULL_SEMITONES = 1.29;
 	constexpr double LIPS_MIN_MODE_RATIO = 1.1; // skip detuned members of the first doublet
 	constexpr double VOICE_DRIVE_GAIN = 2.0;
 	constexpr double BOW_SLIP_SMOOTHING_VELOCITY = 0.002; // m/s over which friction reverses

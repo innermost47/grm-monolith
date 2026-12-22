@@ -72,5 +72,12 @@ namespace instrument
 		LfoParams &lfoAt(int slot) { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
+
+		// How far above the bore's own pitch the coupled lips sound (semitones). A keytracked bore is
+		// cut lower by as much, so that the drone and not the empty tube plays the note.
+		double lipPull() const
+		{
+			return exciter == ExciterLips && lips.didgeridoo && lips.phonation && isAirColumn(geom) ? LIPS_PULL_SEMITONES : 0.0;
+		}
 	};
 }

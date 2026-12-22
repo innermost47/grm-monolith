@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace grmtest
 {
@@ -11,7 +13,8 @@ namespace grmtest
 		NoteOff,
 		SequencerTrigger,
 		SequencerRelease,
-		ParameterChange
+		ParameterChange,
+		SoundChange
 	};
 
 	struct ScenarioEvent
@@ -23,6 +26,7 @@ namespace grmtest
 		int moduleIndex = 0;
 		std::string parameterId;
 		float parameterValue = 0.0f;
+		std::vector<std::pair<std::string, float>> sound;
 
 		static ScenarioEvent noteOn(double timeSeconds, int note, float velocity)
 		{
@@ -60,6 +64,16 @@ namespace grmtest
 			e.timeSeconds = timeSeconds;
 			e.type = ScenarioEventType::SequencerRelease;
 			e.moduleIndex = moduleIndex;
+			return e;
+		}
+
+		// Every parameter of another preset at once, solved a single time.
+		static ScenarioEvent soundChange(double timeSeconds, std::vector<std::pair<std::string, float>> values)
+		{
+			ScenarioEvent e;
+			e.timeSeconds = timeSeconds;
+			e.type = ScenarioEventType::SoundChange;
+			e.sound = std::move(values);
 			return e;
 		}
 

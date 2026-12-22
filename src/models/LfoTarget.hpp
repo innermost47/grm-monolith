@@ -29,6 +29,7 @@ namespace instrument
 		LfoNose,
 		LfoVowelAmount,
 		LfoHarmonic,
+		LfoMouth,
 		LfoRateBase,
 		LfoDepthBase = LfoRateBase + LFOS_PER_MODULE,
 		LFO_TARGET_COUNT = LfoDepthBase + LFOS_PER_MODULE

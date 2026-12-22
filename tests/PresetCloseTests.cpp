@@ -8,6 +8,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "models/StringSet.hpp"
+#include "models/ModuleGeom.hpp"
 
 namespace
 {
@@ -50,11 +51,16 @@ namespace
 				entry.second = state.getRawParameterValue(entry.first)->load();
 			if (!NetworkSolver::solve(settings, 48000, *model))
 				return false;
+			if (names[slot] == "Factory / Didgeridoo" &&
+				(!model->modules[0].lips.phonation || !model->modules[0].lips.didgeridoo || model->modules[0].geom != GEOM_CLOSED_TUBE ||
+				 model->modules[0].physicalF0 < 65.0 || model->modules[0].physicalF0 > 66.0 || model->modules[0].lips.call != 0.0 ||
+				 model->modules[1].geom != GEOM_OFF || model->modules[2].geom != GEOM_OFF || model->modules[3].geom != GEOM_OFF))
+				return false;
 			if (names[slot] == "Factory / Sitar")
 			{
 				const auto &lead = model->modules[0];
 				const auto &drone = model->modules[2];
-				if (lead.stringSet != Sitar || !lead.keyboardEnabled || lead.sequencerEnabled ||
+				if (model->modules[1].geom != GEOM_MEMBRANE || lead.stringSet != Sitar || !lead.keyboardEnabled || lead.sequencerEnabled ||
 					drone.stringSet != Tanpura || !drone.autoTanpura || drone.keyboardEnabled || drone.sequencerEnabled)
 					return false;
 			}

@@ -140,7 +140,8 @@ namespace instrument
 		const bool vocalSource = knobs.geom == GEOM_VOCAL_TRACT && knobs.exciter == ExciterVoice
 			&& knobs.vocal.style != vocal::Legacy;
 		const double baseF0 = keytracked || vocalSource ? noteF0 : topology->fundamental(knobs);
-		double f0 = baseF0 * std::pow(2.0, knobs.pitchOffset / SEMITONES_PER_OCTAVE);
+		const double pull = keytracked ? knobs.lipPull() : 0.0;
+		double f0 = baseF0 * std::pow(2.0, (knobs.pitchOffset - pull) / SEMITONES_PER_OCTAVE);
 		// The solver scales dimensions by the interval from the body's own pitch. A geometry LFO
 		// moves that origin, so read the equivalent interval without changing the played frequency.
 		BodyModuleParams p = knobs;

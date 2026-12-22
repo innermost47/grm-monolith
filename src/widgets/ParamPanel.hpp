@@ -117,7 +117,7 @@ public:
 					  {prefix + instrument::vocal::HARMONIC_ID, ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
-			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", "lip_amount", "lip_call", "lip_interval"})},
+			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", instrument::LIPS_MOUTH_ID, "lip_amount", "lip_call", "lip_interval"})},
 			{"STRING", ids({instrument::bridge::CURVE_ID})},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
 		return specs;
@@ -163,6 +163,8 @@ public:
 	void resized() override
 	{
 		sourceOptions.setBounds(GAP, GAP, LIP_SWITCH_WIDTH, static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
+		// Lips has no source editor. Use its header slot for the alternate body page.
+		page.setBounds(sourceOptions.getBounds());
 		bodyOptions.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH,
 							  static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
 		layOut(true);
@@ -233,10 +235,8 @@ private:
 		{
 			showBodyRow &= both;
 			page.setVisible(both);
-			page.setButtonText(strings ? (showBodyRow ? "STRING    /    Lips" : "LIPS    /    String")
-				: (showBodyRow ? "SNARES    /    Lips" : "LIPS    /    Snares"));
+			page.setButtonText(showBodyRow ? "Lips" : strings ? "String" : "Snares");
 		}
-		ParamControl *lipTension = nullptr;
 		for (auto &section : sections)
 		{
 			if (section.title == "STRING" || section.title == "SNARES" || section.title == "LIPS")
@@ -244,7 +244,7 @@ private:
 				const bool visible = section.title == (lips && !showBodyRow ? "LIPS" : strings ? "STRING" : "SNARES");
 				if (apply)
 				{
-					section.divider->setVisible(visible && !both);
+					section.divider->setVisible(visible);
 					for (auto *c : section.members)
 					{
 						c->label->setVisible(visible);
@@ -253,27 +253,16 @@ private:
 				}
 				if (!visible)
 					continue;
-				if (both)
-					place(page, area.withHeight(DIVIDER_HEIGHT));
 			}
 			if (section.title.isNotEmpty())
 				place(*section.divider, area.removeFromTop(DIVIDER_HEIGHT));
 			const bool lipRow = section.title == "LIPS";
-			const bool moveTension = lips && !showBodyRow && section.title == "EXCITATION";
-			const int knobColumns = lipRow ? 5 : moveTension ? 2 : (roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS);
+			const int knobColumns = lipRow ? 5 : (roomView || section.title == "SNARES" ? 4 : KNOB_COLUMNS);
 			const int columnWidth = (area.getWidth() - (knobColumns - 1) * GAP) / knobColumns;
 
 			std::vector<ParamControl *> choices, switches, knobs;
-			// Reuse the same attachment, including MIDI learn and gesture history.
-			if (lipRow && lipTension)
-				knobs.push_back(lipTension);
 			for (auto *c : section.members)
 			{
-				if (moveTension && c->paramId == modPrefix + "hardness")
-				{
-					lipTension = c;
-					continue;
-				}
 				(c->selector != nullptr ? choices : (dynamic_cast<AnalogSwitch *>(c->control.get()) != nullptr ? switches : knobs)).push_back(c);
 			}
 
@@ -311,17 +300,13 @@ private:
 				{
 					auto cell = row.removeFromLeft(columnWidth);
 					row.removeFromLeft(GAP);
-					if (apply && (lipRow || knobs[j]->paramId == modPrefix + "hardness"))
+					if (apply && lipRow)
 					{
 						auto &knob = *knobs[j];
-						knob.compactName.clear();
-						if (lipRow)
-						{
-							if (knob.paramId == modPrefix + "hardness") knob.compactName = "Tension";
-							if (knob.paramId == modPrefix + "lip_amount") knob.compactName = "Amount";
-							if (knob.paramId == modPrefix + "lip_interval") knob.compactName = "Pitch";
-						}
-						knob.label->setMinimumHorizontalScale(lipRow ? 0.75f : 1.0f);
+						if (knob.paramId == modPrefix + instrument::LIPS_MOUTH_ID) knob.compactName = "Mouth";
+						if (knob.paramId == modPrefix + "lip_amount") knob.compactName = "Amount";
+						if (knob.paramId == modPrefix + "lip_interval") knob.compactName = "Pitch";
+						knob.label->setMinimumHorizontalScale(0.75f);
 						knob.label->setBorderSize(juce::BorderSize<int>(0));
 						refreshLabel(knob);
 						knob.label->setTooltip(knob.baseName);

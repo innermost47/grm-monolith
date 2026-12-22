@@ -39,7 +39,7 @@ namespace instrument
 		constexpr const char *LFO_TARGET_SUFFIXES[LfoRateBase] = {"", "pitch", "tension", "size", "thickness", "shape", "pos",
 																	   "pickup", "loss", "tilt", "pan", "force", "hardness",
 																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount",
-																	   vocal::HARMONIC_ID};
+																	   vocal::HARMONIC_ID, LIPS_MOUTH_ID};
 		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose", "Vowel Amount"};
 		constexpr const char *LFO_TARGET_NONE = "None";
 
@@ -73,6 +73,11 @@ namespace instrument
 				if (t == LfoHarmonic)
 				{
 					lfoTargetNames.emplace_back(vocal::HARMONIC_NAME);
+					continue;
+				}
+				if (t == LfoMouth)
+				{
+					lfoTargetNames.emplace_back(LIPS_MOUTH_NAME);
 					continue;
 				}
 				if (t >= LfoVowel)
@@ -339,6 +344,12 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
 					p.push_back(ParamDef::Bool(lfoPrefix(modulePrefix(i), slot) + LFO_TRIPLET_ID, "LFO triplet", false));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + LIPS_DIDJ_ID, "Didgeridoo tract", false));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + LIPS_PHONATION_ID, "Coupled lip voice", false));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Float(modulePrefix(i) + LIPS_MOUTH_ID, LIPS_MOUTH_NAME, 0.0f, 1.0f, toFloat(LIPS_MOUTH_DEFAULT)));
 			return p;
 		}();
 

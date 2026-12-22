@@ -212,7 +212,7 @@ namespace grmtest
 					ok ? "ok" : "FAIL", greyed, loudestGreyed, checks.size() - greyed, softestHeard, JUST_AUDIBLE_DB);
 		for (const auto &p : PLAYED)
 			ok = keyboardVelocity(p) && ok;
-		for (auto knob : {"lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_vowel", "lip_amount"})
+		for (auto knob : {"lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_vowel", "lip_amount", "lip_mouth"})
 		{
 			const auto low = render(PLAYED[ExciterLips], knob, 0.0f);
 			const auto high = render(PLAYED[ExciterLips], knob, 1.0f);

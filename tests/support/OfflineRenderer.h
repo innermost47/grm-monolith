@@ -11,6 +11,7 @@ namespace grmtest
 	class OfflineRenderer
 	{
 	public:
-		std::vector<float> render(const RenderScenario &scenario) const;
+		// `load`, when given, receives the engine's processing time in each second, as a fraction of real time.
+		std::vector<float> render(const RenderScenario &scenario, std::vector<double> *load = nullptr) const;
 	};
 }

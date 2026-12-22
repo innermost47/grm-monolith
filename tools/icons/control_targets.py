@@ -206,6 +206,13 @@ def vowel():
     return icon.polyline(ellipse(128, 128, 48, 20), closed=True, width=THIN)
 
 
+def mouth():
+    """The cavity of the mouth, squeezed from above and below."""
+    icon = Icon().polyline(ellipse(128, 128, 92, 34), closed=True)
+    arrow(icon, 128, 22, 128, 82)
+    return arrow(icon, 128, 234, 128, 174)
+
+
 def harmonic():
     """The harmonics of a held note, one of them brought forward."""
     icon = Icon()
@@ -222,7 +229,7 @@ ICONS = {
     "target-hit-point": hit_point,
     "target-diameter": diameter, "target-bore-radius": bore_radius, "target-tract-length": tract_length,
     "target-undercut": undercut, "target-kettle": kettle, "target-bell": bell, "target-aspect": aspect,
-    "target-taper": taper, "target-vowel": vowel, "target-harmonic": harmonic,
+    "target-taper": taper, "target-vowel": vowel, "target-mouth": mouth, "target-harmonic": harmonic,
 }
 
 

@@ -23,7 +23,8 @@ namespace instrument
 		HammerSpec hammer{};
 		double pianoAmount = 0.0;
 		int strings = 1;
-		double lipFrequency = 0.0;
+		double lipFrequency = 0.0; // Hz, the bore mode the lips lock to
+		double lipPull = 1.0;	   // the drone's frequency over that mode's
 		VocalPlan vocal;
 		PluckPlan pick;
 

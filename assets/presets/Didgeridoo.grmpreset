@@ -7,40 +7,40 @@
   <PARAM id="coup_2_3" value="1.0"/>
   <PARAM id="coup_2_4" value="1.0"/>
   <PARAM id="coup_3_4" value="1.0"/>
-  <PARAM id="coup_ceiling" value="0.0"/>
-  <PARAM id="coup_floor" value="0.0"/>
-  <PARAM id="coup_furnish" value="0.0"/>
+  <PARAM id="coup_ceiling" value="4.0"/>
+  <PARAM id="coup_floor" value="4.0"/>
+  <PARAM id="coup_furnish" value="0.5"/>
   <PARAM id="coup_level" value="0.0"/>
-  <PARAM id="coup_room" value="50.0"/>
-  <PARAM id="coup_walls" value="0.0"/>
+  <PARAM id="coup_room" value="12.0"/>
+  <PARAM id="coup_walls" value="6.0"/>
   <PARAM id="m1_detune" value="0.0"/>
-  <PARAM id="m1_distance" value="0.6648941040039062"/>
+  <PARAM id="m1_distance" value="0.3"/>
   <PARAM id="m1_exciter" value="7.0"/>
   <PARAM id="m1_force" value="20.0"/>
-  <PARAM id="m1_geom" value="6.0"/>
+  <PARAM id="m1_geom" value="7.0"/>
   <PARAM id="m1_hardness" value="0.7098821997642517"/>
   <PARAM id="m1_keytrack" value="1.0"/>
-  <PARAM id="m1_lfo_depth" value="0.1586824804544449"/>
-  <PARAM id="m1_lfo_rate" value="0.7604900002479553"/>
-  <PARAM id="m1_lfo_target" value="6.0"/>
+  <PARAM id="m1_lfo_depth" value="1.0"/>
+  <PARAM id="m1_lfo_rate" value="0.4"/>
+  <PARAM id="m1_lfo_target" value="13.0"/>
   <PARAM id="m1_lfo_wave" value="0.0"/>
   <PARAM id="m1_loss" value="9.999999747378752e-6"/>
   <PARAM id="m1_material" value="7.0"/>
-  <PARAM id="m1_out_mix" value="0.5170581340789795"/>
+  <PARAM id="m1_out_mix" value="0.4"/>
   <PARAM id="m1_pan" value="0.0"/>
-  <PARAM id="m1_pickup" value="0.2137248665094376"/>
-  <PARAM id="m1_pitch" value="0.0"/>
-  <PARAM id="m1_pos" value="0.3384221494197845"/>
+  <PARAM id="m1_pickup" value="0.99"/>
+  <PARAM id="m1_pitch" value="-0.11"/>
+  <PARAM id="m1_pos" value="0.01"/>
   <PARAM id="m1_release" value="0.0"/>
   <PARAM id="m1_shape" value="0.5640000104904175"/>
-  <PARAM id="m1_size" value="2.125569105148315"/>
+  <PARAM id="m1_size" value="1.3"/>
   <PARAM id="m1_snare_coupling" value="1.0"/>
   <PARAM id="m1_snare_head" value="3000.0"/>
   <PARAM id="m1_snare_level" value="1.0"/>
   <PARAM id="m1_snare_strands" value="3.0"/>
   <PARAM id="m1_snares" value="0.0"/>
   <PARAM id="m1_tension" value="79.99994659423828"/>
-  <PARAM id="m1_thickness" value="0.01360134221613407"/>
+  <PARAM id="m1_thickness" value="0.02"/>
   <PARAM id="m1_tilt" value="0.0"/>
   <PARAM id="m2_detune" value="0.0"/>
   <PARAM id="m2_distance" value="0.5"/>
@@ -131,7 +131,7 @@
   <PARAM id="m4_tilt" value="0.0"/>
   <PARAM id="m1_key_spread" value="0.3965715169906616"/>
   <PARAM id="m1_keyboard" value="1.0"/>
-  <PARAM id="m1_lfo_sync" value="1.0"/>
+  <PARAM id="m1_lfo_sync" value="0.0"/>
   <PARAM id="m1_lfo_sync_division" value="4.0"/>
   <PARAM id="m2_key_spread" value="-0.4559999704360962"/>
   <PARAM id="m2_keyboard" value="1.0"/>
@@ -148,8 +148,8 @@
   <PARAM id="coup_room_key" value="0.0"/>
   <PARAM id="coup_room_key_depth" value="0.6499999761581421"/>
   <PARAM id="coup_room_key_phase" value="0.0"/>
-  <PARAM id="m1_lip_vowel" value="0.2113175094127655"/>
-  <PARAM id="m1_lip_call" value="0.6944096684455872"/>
+  <PARAM id="m1_lip_vowel" value="0.75"/>
+  <PARAM id="m1_lip_call" value="0.0"/>
   <PARAM id="m1_lip_interval" value="15.83029937744141"/>
   <PARAM id="m1_lip_toot" value="0.0"/>
   <PARAM id="m1_lip_nose" value="0.0"/>
@@ -175,15 +175,15 @@
   <PARAM id="m1_2_lfo_sync" value="1.0"/>
   <PARAM id="m1_2_lfo_sync_division" value="5.0"/>
   <PARAM id="m1_3_lfo_wave" value="0.0"/>
-  <PARAM id="m1_3_lfo_target" value="14.0"/>
-  <PARAM id="m1_3_lfo_rate" value="1.999999403953552"/>
-  <PARAM id="m1_3_lfo_depth" value="1.0"/>
-  <PARAM id="m1_3_lfo_sync" value="1.0"/>
+  <PARAM id="m1_3_lfo_target" value="21.0"/>
+  <PARAM id="m1_3_lfo_rate" value="0.153"/>
+  <PARAM id="m1_3_lfo_depth" value="0.35"/>
+  <PARAM id="m1_3_lfo_sync" value="0.0"/>
   <PARAM id="m1_3_lfo_sync_division" value="2.0"/>
   <PARAM id="m1_4_lfo_wave" value="0.0"/>
-  <PARAM id="m1_4_lfo_target" value="0.0"/>
-  <PARAM id="m1_4_lfo_rate" value="1.999999403953552"/>
-  <PARAM id="m1_4_lfo_depth" value="0.0"/>
+  <PARAM id="m1_4_lfo_target" value="15.0"/>
+  <PARAM id="m1_4_lfo_rate" value="0.647"/>
+  <PARAM id="m1_4_lfo_depth" value="0.08"/>
   <PARAM id="m1_4_lfo_sync" value="0.0"/>
   <PARAM id="m1_4_lfo_sync_division" value="5.0"/>
   <PARAM id="m2_2_lfo_wave" value="0.0"/>
@@ -240,14 +240,14 @@
   <PARAM id="m4_4_lfo_depth" value="0.0"/>
   <PARAM id="m4_4_lfo_sync" value="0.0"/>
   <PARAM id="m4_4_lfo_sync_division" value="5.0"/>
-  <PARAM id="m1_lip_amount" value="0.422061562538147"/>
+  <PARAM id="m1_lip_amount" value="1.0"/>
   <PARAM id="m2_lip_amount" value="0.6000000238418579"/>
   <PARAM id="m3_lip_amount" value="0.6000000238418579"/>
   <PARAM id="m4_lip_amount" value="0.6000000238418579"/>
   <PARAM id="m1_5_lfo_wave" value="0.0"/>
-  <PARAM id="m1_5_lfo_target" value="0.0"/>
-  <PARAM id="m1_5_lfo_rate" value="1.999999403953552"/>
-  <PARAM id="m1_5_lfo_depth" value="0.0"/>
+  <PARAM id="m1_5_lfo_target" value="20.0"/>
+  <PARAM id="m1_5_lfo_rate" value="0.93"/>
+  <PARAM id="m1_5_lfo_depth" value="1.0"/>
   <PARAM id="m1_5_lfo_sync" value="0.0"/>
   <PARAM id="m1_5_lfo_sync_division" value="5.0"/>
   <PARAM id="m1_6_lfo_wave" value="0.0"/>
@@ -624,4 +624,7 @@
   <PARAM id="m4_6_lfo_triplet" value="0.0"/>
   <PARAM id="m4_7_lfo_triplet" value="0.0"/>
   <PARAM id="m4_8_lfo_triplet" value="0.0"/>
+  <PARAM id="m1_lip_didj" value="1.0"/>
+  <PARAM id="m1_lip_phonation" value="1.0"/>
+  <PARAM id="m1_lip_mouth" value="0.5"/>
 </PARAMS>

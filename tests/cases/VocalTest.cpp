@@ -85,6 +85,17 @@ namespace grmtest
 			if (!(first && next && first->getIntAttribute(APVTS_PARAM_VALUE) == vocal::Legacy &&
 				  next->getIntAttribute(APVTS_PARAM_VALUE) == vocal::Choir))
 				return false;
+			// Saved with the harmonic knob but before the mouth size: one index lower still.
+			juce::XmlElement recent("PARAMETERS");
+			auto *harmonic = recent.createNewChildElement(APVTS_PARAM_TAG);
+			harmonic->setAttribute(APVTS_PARAM_ID, "m1_" + juce::String(vocal::HARMONIC_ID));
+			harmonic->setAttribute(APVTS_PARAM_VALUE, 8);
+			auto *speed = recent.createNewChildElement(APVTS_PARAM_TAG);
+			speed->setAttribute(APVTS_PARAM_ID, "m1_lfo_target");
+			speed->setAttribute(APVTS_PARAM_VALUE, static_cast<int>(LfoMouth));
+			PresetState::upgrade(recent);
+			if (speed->getIntAttribute(APVTS_PARAM_VALUE) != LfoRateBase)
+				return false;
 			first->setAttribute(APVTS_PARAM_VALUE, static_cast<int>(vocal::Overtone));
 			PresetState::upgrade(state);
 			// A current sound is left as saved.

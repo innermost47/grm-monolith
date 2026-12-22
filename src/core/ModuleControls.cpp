@@ -43,7 +43,7 @@ namespace instrument
 		// The icon of each knob that is an LFO target, when its meaning does not change.
 		const std::map<std::string, std::string> &meanings()
 		{
-			static const std::map<std::string, std::string> m = {{"pos", "position"}, {"lip_vowel", "vowel"}, {"lip_amount", "force"},
+			static const std::map<std::string, std::string> m = {{"pos", "position"}, {"lip_vowel", "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {"lip_amount", "force"},
 				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"},
 				{vocal::HARMONIC_ID, "harmonic"}};
 			return m;

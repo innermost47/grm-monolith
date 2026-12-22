@@ -58,6 +58,7 @@
 #include "cases/SolverRobustnessTest.h"
 #include "cases/SolverThreadTest.h"
 #include "cases/TripleBufferStressTest.h"
+#include "support/RenderCommand.h"
 
 namespace
 {
@@ -82,6 +83,10 @@ namespace
 int main(int argc, char **argv)
 {
 	using namespace grmtest;
+
+	if (const auto *preset = flagValue(argc, argv, "--render"); *preset)
+		return RenderCommand::run(preset, flagValue(argc, argv, "--out"), flagValue(argc, argv, "--seconds"),
+			flagValue(argc, argv, "--set"), flagValue(argc, argv, "--events")) ? 0 : 1;
 
 	const bool record = hasFlag(argc, argv, "--record");
 	// the golden references are local (not tracked by git): a fresh clone, such as the CI, has none to compare with

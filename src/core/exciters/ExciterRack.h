@@ -29,6 +29,8 @@ namespace instrument
 		void hammerOn(const ExcitationContext &context);
 		bool needsDrivePoint() const { return current != nullptr && (current != &strike || usesHammer()); }
 		bool isActive() const;
+		// Voice gating of the radiated lip flow, 1 for every other exciter.
+		double voiceGate() const { return current == &lips ? lips.voiceGate() : 1.0; }
 
 	private:
 		Exciter *select(int exciterType);
