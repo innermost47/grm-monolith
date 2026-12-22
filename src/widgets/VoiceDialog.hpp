@@ -27,8 +27,8 @@ public:
 		  })
 	{
 		style.setTooltip("Choose a choir, a single singer or an overtone drone.");
-		air.setTooltip("Source harmonics-to-noise ratio. Lower values add more air.");
-		throat.setTooltip("The folds above the vocal folds. Squeezed: they beat with them, as in Mongolian singing. Kargyraa: once every two periods, an octave below the key. Pressed sets how hard.");
+		air.setTooltip("How much air leaks behind the closed folds, from a clean voice to a whisper.");
+		throat.setTooltip("The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
 		addControl(std::make_unique<SingerMenu>(state, prefix));
 		addButton("Done");
 		bodyBinding.sendInitialUpdate();
@@ -45,11 +45,11 @@ private:
 		if (classic)
 			setMessage("Original 0.6.0 choir with fixed breath noise. Select Choir for a clean pad.");
 		else if (focused && tract)
-			setMessage("Hold a low note and turn Harmonic, next to Vowel. Try A at 110 Hz with a 0.17 m tract. Lower HNR adds air.");
+			setMessage("Hold a low note and turn Harmonic, next to Vowel. Try A at 110 Hz with a 0.17 m tract.");
 		else if (focused)
-			setMessage("Select Vocal Tract to focus a harmonic. Other bodies hear a steady solo voice. Lower HNR adds air.");
+			setMessage("Select Vocal Tract to focus a harmonic. Other bodies hear a steady solo voice.");
 		else
-			setMessage("Choir layers three singers. Solo holds one steady voice. Lower HNR adds air. For a second pitch, select Overtone with Vocal Tract.");
+			setMessage("Choir layers three singers. Solo holds one steady voice. For a second pitch, select Overtone with Vocal Tract.");
 	}
 
 	juce::ComboBox &style, &air, &throat;

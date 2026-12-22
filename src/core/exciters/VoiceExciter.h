@@ -6,12 +6,13 @@
 #include "core/exciters/Exciter.h"
 #include "core/exciters/SungPitch.h"
 #include "core/exciters/SustainEnvelope.h"
+#include "core/voice/Larynx.h"
 
 namespace instrument
 {
-	// Glottis: a small choir of Rosenberg glottal pulse trains at the note's pitch, each slightly detuned, with
-	// vibrato, jitter and breath. Drives a vocal tract (formants) or any other body. Hardness goes from a
-	// breathy to a pressed voice.
+	// One singer or a section, each with their own lungs, folds and mouth. They give a vocal tract the flow of their
+	// glottis, and any other body the pressure it would make. Hardness goes from a breathy to a pressed voice.
+	// The Legacy style keeps the drawn pulses of 0.6.0.
 	class VoiceExciter final : public Exciter
 	{
 	public:
@@ -27,24 +28,16 @@ namespace instrument
 
 	private:
 		double legacyPulse(double vibrato);
-		double sungPulse();
-		bool humanPitch() const { return plan.style == vocal::Choir || plan.style == vocal::Solo; }
-		// What the ventricular folds let through of singer `v`'s flow, 0 to 1.
-		double throatOpening(int v) const;
-		void closeThroat(int v);
+		double sing(double support);
+		void gather();
+		int section() const { return plan.style == vocal::Choir ? CHOIR_VOICES : 1; }
 		SustainEnvelope envelope;
 		VocalPlan plan;
 		SungPitch pitch[CHOIR_VOICES];
-		double jitterScale[CHOIR_VOICES] = {};
-		double strength[CHOIR_VOICES] = {}; // of the pulse under way
+		Larynx singers[CHOIR_VOICES];
+		int who = 0;
 		bool drivenByFlow = false;
-		double flowKeep = 0.0, flowStep = 0.0, integrated = 0.0;
-		double aspiration = 0.0;
-		double squeeze = 0.0;			   // see vocal::THROAT_RELAXED
-		bool skipped[CHOIR_VOICES] = {};   // kargyraa: the period between two closures
-		double grain[CHOIR_VOICES] = {}; // of the closure under way
-		std::minstd_rand grainRng{EXCITER_NOISE_SEED + 2};
-		bool prime = true;
+		double flowScale = 0.0;
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};
 		double vibratoPhase = 0.0;
@@ -54,7 +47,6 @@ namespace instrument
 		double closing = 0.16;
 		double drive = 0.0;
 		std::minstd_rand rng;
-		std::minstd_rand airRng{EXCITER_NOISE_SEED};
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
 	};
 }

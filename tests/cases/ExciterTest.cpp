@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include "core/topologies/VocalTractTopology.h"
+#include "core/voice/SingerAirways.h"
 #include "core/exciters/ContactModel.h"
 #include "core/exciters/LipsExciter.h"
 #include "core/exciters/StrikePulse.h"
@@ -43,6 +45,7 @@ namespace grmtest
 		{
 			instrument::BodyModuleParams p;
 			p.geom = n.geom;
+			p.exciter = n.exciter;
 			p.material = n.material;
 			p.shape = n.shape;
 			p.size = n.size;
@@ -72,6 +75,10 @@ namespace grmtest
 			c.modalMass = bank.getMass();
 			c.damping = bank.getLowestDamping();
 			c.coupling = bank.getLowestDriveCoupling();
+			c.vocal = p.vocal;
+			c.drivenByFlow = instrument::VocalTractTopology::sung(p);
+			if (n.exciter == instrument::ExciterVoice)
+				c.mouth = instrument::SingerAirways::mouth(p, n.frequency); // the folds lean on the air of the mouth
 
 			instrument::ExciterRack rack;
 			rack.noteOn(n.exciter, c);

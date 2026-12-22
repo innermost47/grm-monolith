@@ -16,6 +16,7 @@ namespace grmtest
 			"Voice Organ", "Woman Singer", "Xiao"};
 		constexpr double RELEASE = 1.0;		   // s
 		constexpr double SMALLEST_TAIL = -15.0; // dB, half a second after the release, against the note
+		constexpr double QUIETEST_NOTE = -20.0;	   // dB, the energy of a held note: two silences must not pass for a tail
 	}
 
 	bool PresetRoomTest::run()
@@ -31,9 +32,9 @@ namespace grmtest
 			const auto level = [&](double from, double to)
 			{ return BandEnergy::totalDb(out, static_cast<std::size_t>(from * s.sampleRate), static_cast<std::size_t>(to * s.sampleRate)); };
 			// Half as long a stretch holds half the energy.
-			const double tail = level(1.5, 1.75) - level(0.5, 1.0) + 3.0;
-			std::printf("  %-22s tail %.1f dB\n", name, tail);
-			pass &= !s.parameterOverrides.empty() && tail > SMALLEST_TAIL;
+			const double held = level(0.5, 1.0), tail = level(1.5, 1.75) - held + 3.0;
+			std::printf("  %-22s held %.1f dB, tail %.1f dB\n", name, held, tail);
+			pass &= !s.parameterOverrides.empty() && held > QUIETEST_NOTE && tail > SMALLEST_TAIL;
 		}
 		return pass;
 	}

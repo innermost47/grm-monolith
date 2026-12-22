@@ -205,6 +205,12 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/SungPitch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/SustainEnvelope.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/VoiceExciter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/voice/AirwayAcoustics.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/voice/AirwayLoad.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/voice/FoldMuscles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/voice/Larynx.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/voice/SingerAirways.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/voice/VocalFolds.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/ExcitationContext.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/AirColumn.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/BarTopology.cpp

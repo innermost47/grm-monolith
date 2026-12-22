@@ -15,6 +15,7 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/RenderScenario.hpp"
+#include "core/topologies/VocalTractTopology.h"
 #include "support/OctaveProfile.h"
 #include "support/OfflineRenderer.h"
 #include "support/RoomFinishOverrides.h"
@@ -37,14 +38,16 @@ namespace grmtest
 			int exciter;
 			int geom;
 			int voiceStyle = vocal::Choir;
+			int note = NOTE;
 		};
 		// The body each exciter plays best, in ExciterType order.
 		constexpr Played PLAYED[EXCITER_TYPE_COUNT] = {{"strike", ExciterStrike, GEOM_BAR},	   {"pluck", ExciterPluck, GEOM_STRING},
 									 {"bow", ExciterBow, GEOM_STRING},		   {"blow", ExciterBlow, GEOM_OPEN_TUBE},
 									 {"reed", ExciterReed, GEOM_CLOSED_TUBE}, {"voice", ExciterVoice, GEOM_VOCAL_TRACT},
 									 {"shake", ExciterShake, GEOM_PLATE}, {"lips", ExciterLips, GEOM_CLOSED_TUBE}};
-		// The only voice whose tract follows the harmonic knob.
-		constexpr Played OVERTONE{"overtone", ExciterVoice, GEOM_VOCAL_TRACT, vocal::Overtone};
+		// The only voice whose tract follows the harmonic knob, on a throat singer's low drone: over a high note the
+		// harmonics soon pass the highest second resonance a tongue can shape.
+		constexpr Played OVERTONE{"overtone", ExciterVoice, GEOM_VOCAL_TRACT, vocal::Overtone, 45};
 
 		// About the smallest change of level a listener hears (Zwicker & Fastl, Psychoacoustics, 2007, ch. 7).
 		constexpr double JUST_AUDIBLE_DB = 1.0;
@@ -75,11 +78,13 @@ namespace grmtest
 			s.parameterOverrides = {{"m1_geom", static_cast<float>(p.geom)}, {"m1_exciter", static_cast<float>(p.exciter)},
 									{std::string("m1_") + vocal::STYLE_ID, static_cast<float>(p.voiceStyle)},
 									{"m1_out_mix", 1.0f}, {"m2_geom", 0.0f}};
+			if (p.exciter == ExciterVoice && p.geom == GEOM_VOCAL_TRACT)
+				s.parameterOverrides.push_back({"m1_size", static_cast<float>(VocalTractTopology::REFERENCE_LENGTH)}); // a singer's, not a module's
 			if (knob == "lip_interval")
 				s.parameterOverrides.push_back({"m1_lip_call", 0.8f});
 			RoomFinishOverrides::appendDeadest(s.parameterOverrides);
 			s.parameterOverrides.push_back({"m1_" + knob, value});
-			s.events = {ScenarioEvent::noteOn(0.0, NOTE, 1.0f), ScenarioEvent::noteOff(RELEASE_AT, NOTE)};
+			s.events = {ScenarioEvent::noteOn(0.0, p.note, 1.0f), ScenarioEvent::noteOff(RELEASE_AT, p.note)};
 			return OfflineRenderer().render(s);
 		}
 

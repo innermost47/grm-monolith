@@ -9,8 +9,5 @@ namespace instrument
 	{
 	public:
 		static VocalPlan solve(int style, int air, int throat = vocal::ClearThroat);
-		// Moving a velocity or LFO changes the closing duration. Evaluate
-		// only the remaining pulse-shape term on the audio thread.
-		static double aspiration(const VocalPlan &plan, double closing);
 	};
 }

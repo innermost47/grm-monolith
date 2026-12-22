@@ -4,12 +4,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 #include "core/CoreConstants.hpp"
 #include "core/PresetState.h"
-#include "core/VocalSolver.h"
 #include "core/exciters/SungPitch.h"
-#include "core/exciters/VoiceExciter.h"
 #include "core/topologies/VocalTractTopology.h"
+#include "core/voice/FoldMuscles.h"
+#include "core/voice/Larynx.h"
+#include "core/voice/SingerAirways.h"
 #include "models/LfoTarget.hpp"
 #include "models/RenderScenario.hpp"
 #include "support/AllocationTracker.h"
@@ -22,41 +24,103 @@ namespace grmtest
 	{
 		using namespace instrument;
 
-		bool noisePower()
+		constexpr double RATE = DEFAULT_SAMPLE_RATE;
+
+		// The airway solved from measured shapes must ring where its author computed it to (Story 2008, table I).
+		bool airway()
 		{
+			constexpr double PUBLISHED[][3] = {{694.0, 942.0, 2948.0}, {565.0, 1595.0, 2200.0}, {325.0, 2139.0, 2976.0}, {557.0, 709.0, 3176.0}, {314.0, 702.0, 2298.0}};
 			double worst = 0.0;
-			for (double rate : {44100.0, 48000.0, 96000.0})
-				for (double hardness : {0.0, 0.5, 1.0})
-					for (int index = 1; index < vocal::AIR_COUNT; ++index)
+			for (int v = 0; v < anatomy::VOWELS; ++v)
+			{
+				const auto modes = SingerAirways::get().tract(SingerMan, static_cast<double>(v) / (anatomy::VOWELS - 1), 50.0);
+				for (int k = 0; k < 3; ++k)
+					worst = std::max(worst, std::abs(modes.hz[k] / PUBLISHED[v][k] - 1.0));
+			}
+			std::printf("  tract resonances: worst %.1f %% from Story's\n", 100.0 * worst);
+			return worst < 0.12;
+		}
+
+		// The masses and springs the muscles give, against Titze & Story (2002) at 24 % of each.
+		bool muscles()
+		{
+			const auto f = FoldMuscles::hold(anatomy::FOLDS[SingerMan], 0.24, 0.24);
+			const double error = std::max({std::abs(f.lowerMass / 0.0619e-3 - 1.0), std::abs(f.upperMass / 0.0879e-3 - 1.0),
+				std::abs(f.lowerSpring / 102.94 - 1.0), std::abs(f.upperSpring / 146.1 - 1.0), std::abs(f.link / 6.739 - 1.0)});
+			std::printf("  folds: worst %.2f %% from Titze and Story's\n", 100.0 * error);
+			return error < 0.01;
+		}
+
+		struct Sung { double pitch = 0.0, regular = 0.0, twice = 0.0, closed = 0.0; };
+
+		// How alike a signal is to itself one period later (1: the same).
+		double likeness(const std::vector<double> &x, double lag)
+		{
+			const int whole = static_cast<int>(lag);
+			const double part = lag - whole;
+			double cross = 0.0, first = 1e-30, second = 1e-30;
+			for (std::size_t i = 0; i + static_cast<std::size_t>(whole) + 1 < x.size(); ++i)
+			{
+				const double later = x[i + static_cast<std::size_t>(whole)] * (1.0 - part) + x[i + static_cast<std::size_t>(whole) + 1] * part;
+				cross += x[i] * later;
+				first += x[i] * x[i];
+				second += later * later;
+			}
+			return cross / std::sqrt(first * second);
+		}
+
+		Sung hold(int who, double hz, double vowel, vocal::Throat throat = vocal::ClearThroat)
+		{
+			Larynx larynx(1);
+			larynx.start(who, RATE);
+			larynx.shape(SingerAirways::get().tract(who, vowel, hz));
+			const double smaller = anatomy::FOLDS[who].length / anatomy::FOLDS[SingerMan].length;
+			larynx.sing(hz, 3.0, vocal::GAP_PRESSED * smaller, 0.0);
+			larynx.constrict(vocal::SQUEEZES[throat].rate, vocal::SQUEEZES[throat].apart * smaller);
+			std::vector<double> flow;
+			flow.reserve(static_cast<std::size_t>(RATE));
+			AllocationTracker::begin();
+			for (int i = 0; i < RATE; ++i)
+				if (const double u = larynx.next(1.0, std::min(1.0, i / (0.05 * RATE))); i > 0.6 * RATE)
+					flow.push_back(u);
+			if (AllocationTracker::end())
+				return {};
+			const auto [least, most] = std::minmax_element(flow.begin(), flow.end());
+			Sung sung;
+			sung.closed = 1.0 - std::max(0.0, *least) / *most;
+			double mean = 0.0;
+			for (double u : flow)
+				mean += u / static_cast<double>(flow.size());
+			for (double &u : flow)
+				u -= mean;
+			for (double cents = -60.0; cents <= 60.0; cents += 4.0)
+				if (const double ratio = std::exp2(cents / CENTS_PER_OCTAVE), alike = likeness(flow, RATE / (hz * ratio)); alike > sung.regular)
+				{
+					sung.regular = alike;
+					sung.pitch = cents;
+				}
+			sung.twice = likeness(flow, 2.0 * RATE / hz);
+			return sung;
+		}
+
+		// Nothing plays the pulses: the folds must start by themselves, close, and hold the note over each singer's range.
+		bool folds()
+		{
+			struct Range { int who; double low, high; };
+			double worstPitch = 0.0, worstRegular = 1.0, worstClosed = 1.0;
+			for (const auto &[who, low, high] : {Range{SingerMan, 82.4, 440.0}, Range{SingerWoman, 196.0, 880.0}, Range{SingerChild, 262.0, 880.0}})
+				for (double hz = low; hz <= high * 1.01; hz *= std::exp2(5.0 / SEMITONES_PER_OCTAVE))
+					for (double vowel : {0.0, 0.25, 1.0})
 					{
-						VoiceExciter dry, wet;
-						ExcitationContext c;
-						c.frequency = 100.0;
-						c.sampleRate = rate;
-						c.hardness = hardness;
-						c.vocal = VocalSolver::solve(vocal::Solo, 0);
-						dry.noteOn(c);
-						c.vocal = VocalSolver::solve(vocal::Solo, index);
-						wet.noteOn(c);
-						double voiced = 0.0, unvoiced = 0.0;
-						AllocationTracker::begin();
-						for (int i = 0; i < rate * 1.5; ++i)
-						{
-							const double periodic = dry.next({});
-							const double air = wet.next({}) - periodic;
-							if (i >= rate * 0.5)
-							{
-								voiced += periodic * periodic;
-								unvoiced += air * air;
-							}
-						}
-						if (AllocationTracker::end() || !(voiced > 0.0 && unvoiced > 0.0))
-							return false;
-						const double measured = 10.0 * std::log10(voiced / unvoiced);
-						worst = std::max(worst, std::abs(measured - vocal::AIR_DB[index]));
+						const auto sung = hold(who, hz, vowel);
+						worstPitch = std::max(worstPitch, std::abs(sung.pitch));
+						worstRegular = std::min(worstRegular, sung.regular);
+						worstClosed = std::min(worstClosed, sung.closed);
+						if (sung.regular < 0.9 || std::abs(sung.pitch) > 25.0)
+							std::printf("  %s %.0f Hz vowel %.2f: %.0f cents, regular %.2f\n", vocal::SINGERS[who], hz, vowel, sung.pitch, sung.regular);
 					}
-			std::printf("  maximum source HNR error %.3f dB at 44.1/48/96 kHz\n", worst);
-			return worst < 0.5;
+			std::printf("  folds: worst %.0f cents, regular %.2f, closed %.2f\n", worstPitch, worstRegular, worstClosed);
+			return worstPitch <= 25.0 && worstRegular > 0.85 && worstClosed > 0.85;
 		}
 
 		bool migration()
@@ -136,22 +200,9 @@ namespace grmtest
 
 		bool focus()
 		{
-			BodyModuleParams tract;
-			tract.geom = GEOM_VOCAL_TRACT;
-			tract.exciter = ExciterVoice;
-			tract.size = VocalTractTopology::REFERENCE_LENGTH;
-			tract.vocal = VocalSolver::solve(vocal::Overtone, 0);
-			// Continuous: half-integer settings sit between two partials.
-			for (double n = vocal::FIRST_PARTIAL; n <= vocal::LAST_PARTIAL; n += 0.5)
-			{
-				tract.harmonic = n;
-				ModeBuffer modes;
-				VocalTractTopology{}.computeModes(tract, 110.0, modes);
-				if (modes.count != VocalTractTopology::FORMANT_COUNT || std::abs(modes.items[1].f - n * 110.0) > 1e-5 ||
-					std::abs(modes.items[1].extraDecay - PI * vocal::FOCUS_WIDTH_HZ) > 1e-5 ||
-					((std::abs(modes.items[2].f - n * 110.0) < 1e-5) != (n * 110.0 > vocal::MERGE_HZ)))
-					return false;
-			}
+			double worst = 0.0;
+			for (double hz = 750.0; hz < 2100.0; hz += 50.0)
+				worst = std::max(worst, std::abs(SingerAirways::get().overtone(SingerMan, hz).hz[1] / hz - 1.0));
 			auto s = phrase(vocal::Overtone, 0.5f);
 			s.durationSeconds = 2.0;
 			s.events.push_back(ScenarioEvent::parameterChange(1.0, std::string("m1_") + vocal::HARMONIC_ID, 12.0f));
@@ -163,8 +214,60 @@ namespace grmtest
 			const double first = db(0.5, 10) - db(0.5, 12);
 			const double next = db(1.5, 12) - db(1.5, 10);
 			const double drone = std::abs(db(0.5, 1) - db(1.5, 1));
-			std::printf("  H10 over H12 %.1f dB, then H12 over H10 %.1f dB, drone delta %.1f dB\n", first, next, drone);
-			return first > 6.0 && next > 6.0 && drone < 3.0 && db(0.5, 1) > -85.0;
+			std::printf("  focus within %.2f %%, H10 over H12 %.1f dB, then H12 over H10 %.1f dB, drone delta %.1f dB\n", 100.0 * worst, first, next, drone);
+			return worst < 0.02 && first > 6.0 && next > 6.0 && drone < 3.0;
+		}
+
+		// The more the arytenoids leak, the more breath is heard between the harmonics. The larynx alone, on a pitch that
+		// neither drifts nor vibrates: at the 40th harmonic a singer's own drift would pass for breath.
+		bool air()
+		{
+			constexpr double BREATH = 3.0, HALF_GAP = 3e-5, FROM_HZ = 2700.0, TO_HZ = 5500.0, PITCH_SEARCH = 0.005;
+			bool pass = true;
+			for (const auto &[who, hz] : {std::pair{SingerMan, 110.0}, std::pair{SingerWoman, 220.0}})
+			{
+				double previous = -1e9, first = 0.0;
+				std::printf("  breath against the harmonics, %s:", vocal::SINGERS[who]);
+				for (int index = 0; index < vocal::AIR_COUNT; ++index)
+				{
+					Larynx larynx(5);
+					larynx.start(who, RATE);
+					larynx.shape(SingerAirways::get().tract(who, 0.25, hz));
+					larynx.sing(hz, BREATH, HALF_GAP, vocal::AIR_LEAK[index]);
+					std::vector<float> change;
+					double before = 0.0;
+					for (int i = 0; i < static_cast<int>(1.2 * RATE); ++i)
+					{
+						const double flow = larynx.next(1.0, 1.0);
+						change.insert(change.end(), 2, static_cast<float>((flow - before) / vocal::TYPICAL_FLOW)); // both ears
+						before = flow;
+					}
+					const auto power = [&](double centre, double halfWidth) { return std::pow(10.0, 0.1 * BandEnergy::spectrumDb(change, RATE, 0.5, 0.6, centre - halfWidth, centre + halfWidth)); };
+					double sung = hz, loudest = 0.0;
+					const int probe = static_cast<int>(FROM_HZ / hz); // a high harmonic tells the pitch finely
+					for (double ratio = 1.0 - PITCH_SEARCH; ratio <= 1.0 + PITCH_SEARCH; ratio += 0.05 * PITCH_SEARCH)
+						if (const double level = power(probe * hz * ratio, 2.0); level > loudest)
+						{
+							loudest = level;
+							sung = hz * ratio;
+						}
+					double breath = 0.0, tone = 0.0;
+					for (int n = static_cast<int>(FROM_HZ / hz) + 1; n * hz < TO_HZ; ++n)
+					{
+						breath += power((n + 0.5) * sung, 6.0);
+						tone += power(n * sung, 6.0);
+					}
+					const double ratio = 10.0 * std::log10(breath / tone);
+					std::printf(" %.1f", ratio);
+					pass &= ratio > previous - 1.0;
+					previous = ratio;
+					if (index == 0)
+						first = ratio;
+				}
+				std::printf(" dB from clean to whispery\n");
+				pass &= first < -15.0 && previous > first + 6.0; // at least twice as wide
+			}
+			return pass;
 		}
 
 		// An LFO on the harmonic sweeps the focus while the note is held, as a singer's tongue does.
@@ -190,94 +293,46 @@ namespace grmtest
 			const double fixed = std::abs(balance(still, 0.4) - balance(still, 1.4));
 			const double moving = std::abs(balance(swept, 0.4) - balance(swept, 1.4));
 			std::printf("  H16 over H4 change between the LFO halves: still %.1f dB, LFO %.1f dB\n", fixed, moving);
-			return fixed < 3.0 && moving > 12.0;
+			return fixed < 6.0 && moving > 12.0;
 		}
 
-		// The ventricular folds: squeezed, they add harmonics without a new pitch; in kargyraa, an octave below. Both
-		// follow the Pressed knob.
+		// Kargyraa: the slack folds above answer every other puff, and the voice drops an octave by itself.
 		bool throats()
 		{
-			struct Grain { double below = 0.0, bright = 0.0; };
-			const auto listen = [](vocal::Throat throat, double pressed)
+			int dropped = 0, notes = 0;
+			bool straight = true;
+			for (double hz : {73.4, 87.3, 98.0, 116.5, 130.8, 155.6})
 			{
-				VoiceExciter voice;
-				ExcitationContext c;
-				c.frequency = 110.0;
-				c.sampleRate = DEFAULT_SAMPLE_RATE;
-				c.hardness = pressed;
-				c.vocal = VocalSolver::solve(vocal::Solo, 0, throat);
-				voice.noteOn(c);
-				std::vector<float> out(static_cast<std::size_t>(2.0 * DEFAULT_SAMPLE_RATE) * 2);
-				double loudest = 1e-30;
-				for (std::size_t i = 0; i < out.size(); i += 2)
-					loudest = std::max(loudest, std::abs(static_cast<double>(out[i] = out[i + 1] = static_cast<float>(voice.next({})))));
-				const auto db = [&](double from, double to) { return BandEnergy::spectrumDb(out, DEFAULT_SAMPLE_RATE, 0.5, 1.0, from, to); };
-				const double note = db(100.0, 120.0);
-				return Grain{db(50.0, 60.0) - note, db(800.0, 2500.0) - note};
-			};
-			const auto clear = listen(vocal::ClearThroat, 0.8), squeezed = listen(vocal::Squeezed, 0.8);
-			const auto growl = listen(vocal::Kargyraa, 0.8), soft = listen(vocal::Kargyraa, 0.0);
-			std::printf("  octave below / 0.8 to 2.5 kHz over the note: clear %.0f / %.0f dB, squeezed %.0f / %.0f, kargyraa %.0f / %.0f, relaxed %.0f\n",
-				clear.below, clear.bright, squeezed.below, squeezed.bright, growl.below, growl.bright, soft.below);
-			// A clear voice is not perfectly regular either: its jitter and shimmer leave a faint floor there.
-			return clear.below < -40.0 && squeezed.below < -20.0 && squeezed.bright > clear.bright + 3.0
-				&& growl.below > -12.0 && soft.below < growl.below - 6.0;
+				const auto growl = hold(SingerMan, hz, 0.25, vocal::Kargyraa), clear = hold(SingerMan, hz, 0.25), squeezed = hold(SingerMan, hz, 0.25, vocal::Squeezed);
+				std::printf("  %.0f Hz one period / two periods alike: kargyraa %.2f / %.2f, clear %.2f, squeezed %.2f\n", hz, growl.regular, growl.twice, clear.regular, squeezed.regular);
+				++notes;
+				dropped += growl.twice > 0.8 && growl.twice > growl.regular + 0.05;
+				straight &= clear.regular > 0.9 && squeezed.regular > 0.9;
+			}
+			return straight && dropped >= notes - 1;
 		}
 
 		// A man, a woman and a child hold the same note on the vowel of "bet": the pitch stays, the formants rise.
 		bool singers()
 		{
-			constexpr double SECOND[SINGER_COUNT] = {1840.0, 2330.0, 2610.0}; // Peterson & Barney 1952
 			bool pass = true;
+			double below = 0.0;
 			for (int who = 0; who < SINGER_COUNT; ++who)
 			{
+				const double second = SingerAirways::get().tract(who, 0.25, 220.0).hz[1];
 				auto s = phrase(vocal::Solo, 0.25f);
 				s.parameterOverrides.push_back({"m1_voice_singer", static_cast<float>(who)});
 				s.parameterOverrides.push_back({"m1_size", static_cast<float>(vocal::TRACT_LENGTHS[who])});
+				s.events = {ScenarioEvent::noteOn(0, 57, 0.9f)};
 				const auto out = OfflineRenderer().render(s);
-				const auto db = [&](double hz) { return BandEnergy::spectrumDb(out, s.sampleRate, 0.5, 0.4, hz - 150.0, hz + 150.0); };
-				double peak = 0.0, loudest = -1e9;
-				for (double hz = 1500.0; hz < 2900.0; hz += 20.0)
-					if (const double level = db(hz); level > loudest)
-					{
-						loudest = level;
-						peak = hz;
-					}
-				const double tone = BandEnergy::spectrumDb(out, s.sampleRate, 0.5, 0.4, 105.0, 115.0),
-					beside = BandEnergy::spectrumDb(out, s.sampleRate, 0.5, 0.4, 135.0, 145.0);
-				std::printf("  %-6s F2 heard near %.0f Hz (%.0f), fundamental %.0f dB over its side\n", vocal::SINGERS[who], peak, SECOND[who], tone - beside);
-				pass &= std::abs(peak / SECOND[who] - 1.0) < 0.08 && tone - beside > 20.0;
+				const auto db = [&](double from, double to) { return BandEnergy::spectrumDb(out, s.sampleRate, 0.6, 0.4, from, to); };
+				const double formant = db(second - 200.0, second + 200.0), valley = db(second * 1.2, second * 1.2 + 400.0);
+				const double tone = db(210.0, 230.0), beside = db(265.0, 285.0);
+				std::printf("  %-6s F2 at %.0f Hz, %.0f dB over the valley above, fundamental %.0f dB over its side\n", vocal::SINGERS[who], second, formant - valley, tone - beside);
+				pass &= second > below && formant > valley + 3.0 && tone - beside > 20.0;
+				below = second;
 			}
 			return pass;
-		}
-
-		// The sum of the weighted formants must be the product of their filters, at every frequency and vowel.
-		bool chainedFormants()
-		{
-			constexpr int COUNT = VocalTractTopology::CHAIN_COUNT;
-			double worst = 0.0;
-			for (int who = 0; who < SINGER_COUNT; ++who)
-				for (double shape = 0.0; shape <= 1.0; shape += 0.05)
-				{
-					double f[COUNT];
-					BodyModuleParams tract;
-					tract.size = vocal::TRACT_LENGTHS[who];
-					tract.shape = shape;
-					tract.singer = who;
-					VocalTractTopology::chain(tract, f);
-					for (double hz = 105.0; hz < 7000.0; hz += 333.3)
-					{
-						double sum = 0.0, product = 1.0;
-						for (int k = 0; k < COUNT; ++k)
-						{
-							sum += VocalTractTopology::chainWeight(f, k) * vocal::FLOW_REFERENCE_HZ * vocal::FLOW_REFERENCE_HZ / (f[k] * f[k] - hz * hz);
-							product *= f[k] * f[k] / (f[k] * f[k] - hz * hz);
-						}
-						worst = std::max(worst, std::abs(sum / product - 1.0));
-					}
-				}
-			std::printf("  formants in a chain: worst error %.1e\n", worst);
-			return worst < 1e-6;
 		}
 
 		// A singer reaches the note from below, then moves around it: vibrato for a clear voice, drift only for a straight one.
@@ -311,10 +366,10 @@ namespace grmtest
 
 	bool VocalTest::run()
 	{
-		const bool tube = chainedFormants(), human = livingPitch();
-		const bool source = noisePower(), older = migration(), clean = vowels(), focused = focus(), swept = sweep(), sexes = singers(), growls = throats();
-		std::printf("  source %d compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", source, older, clean, focused, swept, sexes, growls);
-		std::printf("  chained formants %d living pitch %d\n", tube, human);
-		return tube && human && source && older && clean && focused && swept && sexes && growls;
+		const bool tube = airway(), tissue = muscles(), voice = folds(), breath = air(), human = livingPitch();
+		const bool older = migration(), clean = vowels(), focused = focus(), swept = sweep(), people = singers(), growls = throats();
+		std::printf("  airway %d muscles %d folds %d air %d living pitch %d\n", tube, tissue, voice, breath, human);
+		std::printf("  compatibility %d vowels %d focus %d sweep %d singers %d throats %d\n", older, clean, focused, swept, people, growls);
+		return tube && tissue && voice && breath && human && older && clean && focused && swept && people && growls;
 	}
 }

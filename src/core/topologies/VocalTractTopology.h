@@ -20,13 +20,8 @@ namespace instrument
 		static constexpr int VOWEL_COUNT = 5;
 		static constexpr int FORMANT_COUNT = 5;
 		static constexpr double REFERENCE_LENGTH = vocal::TRACT_LENGTHS[SingerMan];
-		// A sung tract filters its formants one after the other, as Fant's all-pole tube: no hole between them, and
-		// each upper formant as loud as the ones below let it be. The other sounds keep formants of equal weight.
-		static bool chained(const BodyModuleParams &params);
-		// Without the resonances above F5, the tube would lose the brightness they lend to the voice below them.
-		static constexpr int CHAIN_COUNT = 8;
-		static void chain(const BodyModuleParams &params, double out[CHAIN_COUNT]);
-		static double chainWeight(const double (&formantHz)[CHAIN_COUNT], int k);
+		// A singer's voice goes through the airway measured on people (SingerAirways), driven by the flow of their glottis.
+		static bool sung(const BodyModuleParams &params);
 		static double bandwidthHz(double frequency);
 		// Formant frequencies (Hz) of the vowel at `shape` for a tract of length `size`.
 		static void formants(double shape, double size, double out[FORMANT_COUNT], int singer = SingerMan);

@@ -31,10 +31,10 @@ ROOM = {**HALL, "coup_level": 12.0}
 
 if __name__ == "__main__":
     write("Man Singer", [singer("Man", "eh", SOLO, voicing=LEGATO)], ROOM)
-    write("Woman Singer", [singer("Woman", "eh", SOLO, voicing=LEGATO)], ROOM)
-    write("Children Choir", [singer("Child", "a", CHOIR, pan=-0.3), singer("Child", "o", CHOIR, pan=0.3)], {**ROOM, "coup_level": 4.0})
+    write("Woman Singer", [singer("Woman", "eh", SOLO, distance=0.8, voicing=LEGATO)], ROOM)
+    write("Children Choir", [singer("Child", "a", CHOIR, distance=0.8, pan=-0.3), singer("Child", "o", CHOIR, distance=0.8, pan=0.3)], {**ROOM, "coup_level": 8.0})
     # The tongue walks over the harmonics while the note holds.
     walk = {"lfo_target": HARMONIC, "lfo_rate": 0.12, "lfo_depth": 0.35}
-    write("Mongolian Throat", [singer("Man", "eh", OVERTONE, voice_throat=SQUEEZED, hardness=0.8, voice_overtone=9.0, voicing=LEGATO, **walk)], {**ROOM, "coup_level": 2.0})
+    write("Mongolian Throat", [singer("Man", "eh", OVERTONE, voice_throat=SQUEEZED, hardness=0.8, voice_overtone=9.0, voicing=LEGATO, **walk)], ROOM)
     write("Kargyraa", [singer("Man", "eh", SOLO, voice_throat=KARGYRAA, hardness=0.8, voicing=LEGATO)], ROOM)
     print("5 presets written")

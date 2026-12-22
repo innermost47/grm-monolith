@@ -388,7 +388,7 @@ namespace instrument
 					return false;
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.jawariCurve, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
-						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.noise, m.vocal.formantSpacing, m.vocal.focusDecay, m.harmonic,
+						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.leak, m.harmonic,
 						 m.lips.vowel, m.lips.vowelAmount, m.lips.call, m.lips.interval}))
 				return false;
 		}

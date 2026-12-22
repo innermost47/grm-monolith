@@ -287,9 +287,7 @@ namespace instrument
 				for (int slot = 0; slot < tarab::CAPACITY; ++slot)
 					p.push_back(ParamDef::Menu(prefix + TarabTuning::wireId(slot), "Tarab " + std::to_string(slot + 1), pins));
 			}
-			std::vector<std::string> air{"Aspiration off"};
-			for (int n = 1; n < vocal::AIR_COUNT; ++n)
-				air.push_back("Source HNR " + std::to_string(vocal::AIR_DB[n]) + " dB");
+			const std::vector<std::string> air{std::begin(vocal::AIRS), std::end(vocal::AIRS)};
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
 				const auto prefix = modulePrefix(i);

@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "models/FoldAnatomy.hpp"
+#include "models/FoldMechanics.hpp"
+
+namespace instrument
+{
+	// What the muscles of the larynx make of the folds: the cricothyroid stretches them, the thyroarytenoid shortens and
+	// stiffens their body. Rules of Titze & Story, JASA 112, 2002, whose tissue curves they borrow.
+	class FoldMuscles
+	{
+	public:
+		static FoldMechanics hold(const FoldAnatomy &folds, double thyroarytenoid, double cricothyroid);
+		// The balance a singer finds for a pitch: the cricothyroid rises with it as the body relaxes.
+		static FoldMechanics reach(const FoldAnatomy &folds, double hz);
+		// The ventricular folds: no muscle of their own to speak of, a soft cushion as heavy as it is large. The squeeze
+		// of the larynx gives them the frequency.
+		static FoldMechanics ventricular(const FoldAnatomy &folds, double hz);
+	};
+}
