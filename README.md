@@ -4,18 +4,32 @@ VST3, CLAP, AU (macOS), LV2 (Linux) and Standalone physical modelling synthesize
 
 Four vibrating bodies, each struck, plucked, bowed, blown or sung, ring together in a room. Every body is
 made of a real material and obeys its own laws; a GRM network solves its fundamental, its impedance and how
-much energy it shares with the others. Start with Piano, Sitar, Voice Organ or Didgeridoo, or build
-a sound from scratch. Each preset stores the controls for a physical model. No samples are required.
+much energy it shares with the others. Blown and sung bodies have a player with
+lungs, a mouth, and lips or vocal folds. Start with Piano, Sitar, Didgeridoo or Man Singer, or build a sound
+from scratch. Each preset stores the controls for a physical model. No samples are required.
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith with keyboard and sequencer routing, triplet LFO sync and a 6/8 pattern](docs/screenshot-0.6.3.png)
+![GRM Monolith playing a sitar phrase over a tabla pattern](docs/screenshot-0.6.4.png)
 
 ## User Guide
 
 [https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/](https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/)
 
 ## Recent releases
+
+### 0.6.4
+
+- Hear the player: the [didgeridoo](docs/DIDJ-SOLVED.md) and the singers have lungs, a mouth with six organs, and lips or vocal folds that act on the air around them. **P** bursts the lips open and **Call** howls up to four octaves above the drone.
+- Let players [breathe](#breath): every wind instrument and singer spends its air, stops for a breath or breathes in time with the tempo.
+- Play 26 new [factory sounds](#presets): hand drums struck by a hand with one stroke per key, small bells, ten flutes, guzheng, sarod, singers and throat singing.
+- Draw or record **phrases** with notes of any length and one curve per knob, start from ready-made shapes, and add three **step curves** to each track.
+- Split or layer the keyboard with a key range and an octave per module. The pitch wheel, the modulation wheel and aftertouch work on every module that holds a note.
+- Let a module play when its key comes back up (**On release** in its settings): the speed of the lift sets the stroke. Or delay its answer by up to 200 ms, by a fixed time or the later the softer.
+- Tune each of the twelve notes with the **Tune** strip, up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Held notes, the sequencer and the sympathetic strings follow.
+- Switch a module or the **Room** off. Click the **Key Dist** graph to give each module its own distance curve and phase, and use the **Dry** / **Room** button of a mixer strip to let its separate output carry the room.
+- A preset change releases the previous notes at once, a silent instrument rests, and every knob can learn a MIDI controller.
+- Older sounds are converted. Those that use Lips, a sung vocal tract or a strike change on purpose.
 
 ### [0.6.3](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.3)
 
@@ -41,23 +55,16 @@ Free software under the AGPL-3.0.
 
 ### 0.6.0
 
-- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in the module's **settings**.
-- Pick a **String Set** (classical guitar, violin, wire harp, sitar, tanpura, guzheng or sarod) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
-- The **Guzheng** has 21 strings on movable bridges, tuned to D pentatonic. The pitch wheel presses a string beside its bridge, up to a minor third.
-- The **Sarod** has no frets: with **One voice per string - Legato**, overlapping keys slide under the nail. It shares the chikari and tarab strings of the sitar.
+- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
+- Pick a **String Set** (classical guitar, violin, wire harp or sitar) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
 - Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and conserves energy.
 - The safety net isolates a body with negative loss before the bridge spreads it.
 
 ### 0.5.3
 
-- Play **Lips** on any body: move the tongue, the jaw and the lips behind them, sing over a drone, overblow, burst a P.
+- Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
-- Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**. Click its graph to give each module its own curve (zone, narrow or wide zone, low or high keys near, always near) and its own phase.
-- Let a module play when its key comes back up (**On release** in its settings): the speed of the lift sets the stroke, the pedal holds it. Aftertouch, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
-- Delay a module's answer to its keys by up to 200 ms, by a fixed time or the later the softer. Short notes keep their length and the late module still rings with the others.
-- In a host, each module's separate output can carry the room: the **Dry** / **Room** button of its mixer strip. The four outputs then add up to the main mix.
-- Tune each of the twelve notes with the **Tune** strip on the right, up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Keys, held notes, the sequencer and the sympathetic strings follow.
-- Switch the room off with the **Room** button of its panel: every module leaves dry, at the level of its direct sound.
+- Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**.
 - Undo and redo edits across sounds, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
 - MIDI pattern loops stay on the beat when a DAW rounds a launch note one sample past the grid.
 
@@ -110,9 +117,9 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 | **Open Tube**   | Air column open at both ends, end corrections (Levine & Schwinger 1948), wall losses      | -                                                                                            |
 | **Closed Tube** | Air column closed at the mouthpiece: odd harmonics                                        | -                                                                                            |
 | **Cone**        | Truncated cone closed at its narrow end, `tan(kL) = -k x1` (Fletcher 1983)                | Taper: complete cone (all harmonics) to cylinder (odd), didgeridoo in between                |
-| **Vocal Tract** | Sung, the air of the throat and mouth solved from measured shapes (Story 2008); other exciters drive the formants of Peterson & Barney (1952) | Vowel a - e - i - o - u, for a man, a woman or a child |
+| **Vocal Tract** | Sung, the air of the throat and mouth solved from measured shapes (Story 2008); other exciters drive the formants of Peterson & Barney (1952) | Sung, the six organs of the mouth, for a man, a woman or a child; otherwise the vowel a - e - i - o - u |
 
-* **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar (sources in `src/core/MaterialLibrary.cpp`).
+* **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar, goatskin (sources in `src/core/MaterialLibrary.cpp`).
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
 * **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone). **Key Spread** independently places low and high notes across the stereo field for each module; its default is +15%, and negative values reverse the direction.
 
@@ -138,6 +145,14 @@ On an open or closed tube, the settings button turns the pipe into a flute of th
 - **Breath Noise** adds or removes the air around the note, from a clean tone to a windy one.
 - **Overblow** past its middle pushes the note towards the octave.
 
+### Breath
+
+Whoever blows or sings has lungs. The settings button of a blown module, and the **Voice** button of a sung one, choose their **Breathing**:
+
+* **Endless breath** never stops.
+* **Runs out of breath** spends the air that really leaves the player, then stops to breathe in. Playing louder shortens the phrase.
+* **Circular breathing** keeps the sound going from the cheeks while the nose draws air, in time with the tempo. A singer **breathes in time** instead, between two bars. No two breaths are alike.
+
 ### Shaking in time
 
 The **Shake** button of a shaken module sets how often a held note is shaken again: freely, or on quarter notes to thirty-seconds, triplets included. While the transport runs, the shakes land on the beat. **Once per note** plays a single shake per key or step, however long it is held: a stroke and the weaker return of the wrist, a little different each time.
@@ -148,9 +163,17 @@ The **pitch wheel** bends the held notes of every module, two semitones either w
 
 The **modulation wheel** (CC 1) adds a vibrato to the held notes, unless a knob has learned it.
 
+**Aftertouch**, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
+
 ### Splitting the keyboard
 
 The settings button at the top of each module sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
+
+The same settings choose when a module answers. **On release**, it plays as its key comes back up: the speed of the lift sets the stroke and the pedal holds it. **Note Delay** answers up to 200 ms later, by a fixed time or the later the softer. Short notes keep their length, and the late module still rings with the others.
+
+### Tuning the scale
+
+The **Tune** strip on the right moves each of the twelve notes by up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Keys, held notes, the sequencer and the sympathetic strings follow.
 
 ### Small bells
 
@@ -165,8 +188,8 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Bow**: rosin friction (Smith & Woodhouse 2000) solved implicitly against the body: true stick-slip at the body's pitch, sustained while the note is held.
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
 * **Reed** uses a pressure-controlled valve for clarinet-like sounds. Existing presets keep the original Reed model.
-* **Lips**: a person sealed on the instrument, from the lungs to the lips. Two lips of flesh buzz between the air of the mouth and that of the bore, and the player tightens them by ear. Try a low held note on **Closed Tube**, or on **Cone** for a flared didgeridoo. **Breath** and **Tension** set how it is blown. The **Mouth** page shapes the air behind the lips: **Jaw**, **Tongue**, **Height**, **Lips** and **Larynx** move the same mouth as the singers', and the drone changes colour because that air leans on the lips. **Call** sings over the drone, **Pitch** sets how far above it. **Toot** jumps to the next resonance, blown hard through tight lips as on a trumpet. **P** shuts the lips while the cheeks swell; they burst into the bore when it is let go, so a square LFO, a step curve or a phrase turns it into rhythm. **Nose** breathes in while the cheeks hold the sound. Lips do not buzz into a straw: a bore narrower than a trumpet's is widened to it. On a membrane, the button at the top moves on to the snares.
-* **Voice**: a singer from the lungs to the lips. The breath pushes two vocal folds apart, their tension and the draught of air bring them back, and the pulse, its closing and its breath noise come from that struggle: no pulse is played back. The folds have the masses and muscles of Titze & Story (2002), the airway the shapes Story measured (2008), and each leans on the other; on a high note the mouth opens, as a soprano's does. The Voice button of the module chooses a small **Choir**, a **Solo** singer or an **Overtone** drone, and a man, a woman or a child. A choir or solo singer slides to the note from below, drifts around it and takes a vibrato once it is settled. **Air** is what leaks behind the closed folds, **Pressed** how close they rest. **Throat** adds the folds above the vocal folds: **Squeezed** narrows the way out, as in Mongolian singing; in **Kargyraa** they are slack and close, and beat once for two pulses, an octave below the key ([Sakakibara et al.](https://acoustics.org/pressroom/httpdocs/144th/Sakakibara.htm)). On a **Vocal Tract**, the **Harmonic** knob next to **Vowel** moves the tongue until the mouth rings on a harmonic of the held note (an A at 110 Hz with a 0.17 m tract works well); it can be modulated by an LFO. Choose **Legacy (0.6.0)** for the earlier choir.
+* **Lips**: a person sealed on the instrument, from the lungs to the lips. Two lips of flesh buzz between the air of the mouth and that of the bore, and the player tightens them by ear. Try a low held note on **Closed Tube**, or on **Cone** for a flared didgeridoo. **Breath** and **Tension** set how it is blown. The **Mouth** page shapes the air behind the lips: **Jaw**, **Tongue**, **Height**, **Lips** and **Larynx** move the same mouth as the singers', and the drone changes colour because that air leans on the lips. **Call** sings over the drone, **Pitch** sets how far above it, up to a dingo's howl four octaves higher. **Toot** jumps to the next resonance, blown hard through tight lips as on a trumpet. **P** shuts the lips while the belly pushes and the cheeks swell; they burst into the bore when it is let go, so a square LFO, a step curve or a phrase turns it into rhythm. **Nose** breathes in while the cheeks hold the sound. Lips do not buzz into a straw: a bore narrower than a trumpet's is widened to it. On a membrane, the button at the top moves on to the snares.
+* **Voice**: a singer from the lungs to the lips. The breath pushes two vocal folds apart, their tension and the draught of air bring them back, and the pulse, its closing and its breath noise come from that struggle: no pulse is played back. The folds have the masses and muscles of Titze & Story (2002), the airway the shapes Story measured (2008), and each leans on the other; on a high note the mouth opens, as a soprano's does. The Voice button of the module chooses a small **Choir**, a **Solo** singer or an **Overtone** drone, and a man, a woman or a child. A choir or solo singer slides to the note from below, drifts around it and takes a vibrato once it is settled. **Air** is what leaks behind the closed folds, **Pressed** how close they rest. **Throat** adds the folds above the vocal folds: **Squeezed** narrows the way out, as in Mongolian singing; in **Kargyraa** they are slack and close, and beat once for two pulses, an octave below the key ([Sakakibara et al.](https://acoustics.org/pressroom/httpdocs/144th/Sakakibara.htm)). On a **Vocal Tract**, the **Mouth** row moves the **Jaw**, the **Tongue** and its **Height**, the **Lips**, the **Larynx** and the **Velum**, which opens the nose, and **Harmonic** moves the tongue until the mouth rings on a harmonic of the held note (an A at 110 Hz with a 0.17 m tract works well); it can be modulated by an LFO. Choose **Legacy (0.6.0)** for the earlier choir.
 * **Shake**: stochastic grain collisions, PhISEM (Cook 1997): the grains keep hitting at their own rate while the shake fades, only softer (as in Cook's simulated maraca), from 4 seeds to a cabasa's 512 beads; each grain is a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
 
 **Knobs that say what they do**: a module's knobs are named after what they set on its exciter and body (a bow's Pressure and Bow Speed, a reed's Breath and Embouchure, a voice's Pressed phonation, a shaker's Shake and Grains; Pluck, Bow, Drive or Hit Point; a string's Diameter, a tube's Bore Radius...). A knob is greyed only where turning it is not heard: every one is measured on every body and exciter by the test suite (less than 1 dB of change, about the smallest a listener hears).
@@ -185,12 +208,12 @@ For Lips, nothing is played back: the lungs push air through a throat left ajar 
 
 ### Room and output
 
-* Enable **Key Dist** to spread Alpha, Beta, Gamma and Delta over the full MIDI range (0–127). Each module sounds closest near the middle of its range. **Depth** controls how far it recedes away from that centre. **Phase** shifts all four curves together, wrapping at the ends of the keyboard. The graph shows the distances of active notes. Switch Key Dist off to return to the manual mixer distances.
+* Enable **Key Dist** to spread Alpha, Beta, Gamma and Delta over the full MIDI range (0–127). Each module sounds closest near the middle of its range. **Depth** controls how far it recedes away from that centre. **Phase** shifts all four curves together, wrapping at the ends of the keyboard. The graph shows the distances of active notes. Click it to give each module its own curve (zone, narrow or wide zone, low or high keys near, always near) and its own phase. Switch Key Dist off to return to the manual mixer distances.
 
-* **Room**: a physical room. Choose the material of the walls, floor and ceiling (19 measured materials, Vorländer 2008) and how much of the floor is furnished; the room's size sets its volume. Its reverberation time per frequency band follows Sabine plus the absorption of the air (ISO 9613-1), rendered by a 16-line feedback delay network with Jot's per-band losses (accurate graphic equalizer, Välimäki & Rämö). Each module has its own **Distance** from the listener: direct sound delayed and attenuated by the air, and first- and second-order early reflections from image sources (Allen & Berkley 1979).
+* **Room**: a physical room. Choose the material of the walls, floor and ceiling (19 measured materials, Vorländer 2008) and how much of the floor is furnished; the room's size sets its volume. Its reverberation time per frequency band follows Sabine plus the absorption of the air (ISO 9613-1), rendered by a 16-line feedback delay network with Jot's per-band losses (accurate graphic equalizer, Välimäki & Rämö). Each module has its own **Distance** from the listener: direct sound delayed and attenuated by the air, and first- and second-order early reflections from image sources (Allen & Berkley 1979). The **Room** button of its panel switches it off: every module then leaves dry, at the level of its direct sound.
 * **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**. A note at the default force peaks well below the compressor (about -20 to -7 dBFS depending on the body), so only very hard hits and dense chords lean into the warm saturation.
 * **No jumps**: changing a body while it rings (material, size, an LFO...) keeps the output continuous; the new body's own level comes with the next note.
-* **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. Enable them in the host (in Bitwig, the device's chain outputs).
+* **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. The **Dry** / **Room** button of its mixer strip lets that output carry the room; the four outputs then add up to the main mix. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
 * **Module switch**: the switch at the top of a module turns it on or off. Off, it keeps its body and its knobs. Picking a body switches it on.
@@ -249,10 +272,10 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Piano         | Play the keyboard and vary the attack velocity.                                                                                                               |
 | Sitar         | Play the melody on Alpha. Start transport to hear Gamma's automatic tanpura. Keyboard notes do not pluck the tanpura. Open Body to explore Chikari and Tarab. |
-| Man Singer, Woman Singer, Children Choir | Hold the same note on the first two, then turn Vowel. |
+| Man Singer, Woman Singer, Children Choir | Hold the same note on the first two, then turn Tongue, Jaw and Lips. |
 | Mongolian Throat, Kargyraa | Hold a low note and turn Pressed for the grain, Harmonic for the whistle. |
 | Voice Organ   | Hold a chord and listen to how the four modules blend.                                                                                                        |
-| Didgeridoo    | Hold a note or Shift-click a sequencer step to sustain a drone.                                                                                               |
+| Didgeridoo    | Hold a low C and turn Tongue. Raise Call for a howl, switch P on and off for rhythm. Shift-click a sequencer step to sustain the drone. |
 | Tabla         | C, C# and G# play the bayan, D to G the dayan, A, A# and B both. Open Drum to read the stroke of every key.                                                    |
 | Djembe        | C is the bass, D the tone, E the slap. The black keys are the other hand.                                                                                     |
 | Darbouka      | C is the doum, D the tek, E the ka, F the sak.                                                                                                                |

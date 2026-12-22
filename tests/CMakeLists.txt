@@ -131,13 +131,19 @@ target_link_libraries(GrmMonolithTests PRIVATE
 add_test(NAME golden_render COMMAND GrmMonolithTests)
 
 # Explicit integration targets use the real editor controls without opening an audio device.
-function(grm_add_editor_test name)
-    set(target Grm${name}Tests)
-    add_executable(${target} EXCLUDE_FROM_ALL ${name}Tests.cpp)
+# A console program that opens the real editor.
+function(grm_add_editor_program target source)
+    add_executable(${target} EXCLUDE_FROM_ALL ${source})
     target_link_libraries(${target} PRIVATE GrmMonolith)
     target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:GrmMonolith,INCLUDE_DIRECTORIES>)
     target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:GrmMonolith,COMPILE_DEFINITIONS>)
 endfunction()
+
+function(grm_add_editor_test name)
+    grm_add_editor_program(Grm${name}Tests ${name}Tests.cpp)
+endfunction()
+
+grm_add_editor_program(GrmScreenshot Screenshot.cpp)
 
 grm_add_editor_test(PresetClose)
 grm_add_editor_test(LfoUi)
