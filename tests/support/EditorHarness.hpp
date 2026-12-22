@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "JuceHeader.h"
+#include "widgets/IconButton.h"
 
 // Defined by juce_events on Windows and Linux (the desktop targets of the editor tests).
 namespace juce::detail
@@ -77,6 +78,19 @@ namespace grmtest::editor
 		{
 			flushChanges();
 			if (auto *found = button(parent, caption))
+				return found;
+			juce::Thread::sleep(10);
+		}
+		return nullptr;
+	}
+
+	// The settings button at the top of module `prefix` ("m1_"), the same one whatever its body.
+	inline IconButton *awaitSettings(juce::Component &parent, const juce::String &prefix)
+	{
+		for (int i = 0; i < 100; ++i)
+		{
+			flushChanges();
+			if (auto *found = named<IconButton>(parent, prefix + "settings"))
 				return found;
 			juce::Thread::sleep(10);
 		}

@@ -45,6 +45,7 @@ namespace ui {
 		phrase,
 		pencil,
 		record,
+		settings,
 		count
 	};
 
@@ -236,6 +237,7 @@ namespace ui {
 		{IconId::cornersOut, "corners-out.svg"},
 		{IconId::phrase, "phrase-curve.svg"},
 		{IconId::pencil, "phrase-pencil.svg"},
+		{IconId::settings, "settings.svg"},
 		{IconId::record, "phrase-record.svg"},
 		}
 	};

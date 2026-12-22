@@ -141,14 +141,10 @@ int main(int argc, char **argv)
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	auto &state = processor->getAPVTS();
 	GrmMonolithPluginEditor editor(*processor);
-	// The LFO target selector also has a Body tab.
-	auto *open = findVisible<juce::TextButton>(editor, [](const auto &item)
-	{
-		return item.getButtonText() == "Body" && dynamic_cast<ParamPanel *>(item.getParentComponent()) != nullptr;
-	});
+	auto *open = awaitSettings(editor, "m1_");
 	if (!open || !open->onClick)
 	{
-		std::printf("Body action missing, geom %.0f keytrack %.0f\n",
+		std::printf("Settings button missing, geom %.0f keytrack %.0f\n",
 			state.getRawParameterValue("m1_geom")->load(), state.getRawParameterValue("m1_keytrack")->load());
 		return 1;
 	}

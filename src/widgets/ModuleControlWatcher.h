@@ -17,9 +17,6 @@ public:
 	// False for a panel prefix that names no module (the room, the bridges).
 	bool isModule() const { return module; }
 	bool hasStringOptions() const;
-	bool isDrum() const;
-	bool isBell() const;
-	bool isPipe() const;
 	bool hasPlayOptions() const;
 	bool usesLips() const;
 	int exciter() const { return read("exciter"); }

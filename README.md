@@ -41,7 +41,7 @@ Free software under the AGPL-3.0.
 
 ### 0.6.0
 
-- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
+- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in the module's **settings**.
 - Pick a **String Set** (classical guitar, violin, wire harp, sitar, tanpura, guzheng or sarod) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
 - The **Guzheng** has 21 strings on movable bridges, tuned to D pentatonic. The pitch wheel presses a string beside its bridge, up to a minor third.
 - The **Sarod** has no frets: with **One voice per string - Legato**, overlapping keys slide under the nail. It shares the chikari and tarab strings of the sitar.
@@ -53,7 +53,7 @@ Free software under the AGPL-3.0.
 - Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
 - Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**. Click its graph to give each module its own curve (zone, narrow or wide zone, low or high keys near, always near) and its own phase.
-- Let a module play when its key comes back up (**On release** in its **Play**, **Body**, **Drum**, **Bells** or **Flutes** dialog): the speed of the lift sets the stroke, the pedal holds it. Aftertouch, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
+- Let a module play when its key comes back up (**On release** in its settings): the speed of the lift sets the stroke, the pedal holds it. Aftertouch, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
 - Delay a module's answer to its keys by up to 200 ms, by a fixed time or the later the softer. Short notes keep their length and the late module still rings with the others.
 - In a host, each module's separate output can carry the room: the **Dry** / **Room** button of its mixer strip. The four outputs then add up to the main mix.
 - Tune each of the twelve notes with the **Tune** strip on the right, up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Keys, held notes, the sequencer and the sympathetic strings follow.
@@ -118,7 +118,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 ### Hand drums
 
-On a **Membrane**, the **Drum** button turns the head into a real hand drum and shows what every key plays.
+On a **Membrane**, the settings button (the sliders at the top of the module) turns the head into a real hand drum and shows what every key plays.
 
 * **Tabla (dayan)** and **Bayan** carry their black load: the head is heavier at its centre, which makes the dayan's modes harmonic, and the bayan's follow published measurements ([Sathej & Adhikari 2009](https://arxiv.org/abs/0809.1320)). On the bayan's Ge, the heel of the hand presses the head and bends its pitch.
 * **Djembe** and **Darbouka** add the air of their shell: a bass stroke moves it, a slap at the rim leaves it still.
@@ -129,7 +129,7 @@ Choosing a drum sets the module's knobs to its dimensions, then every knob still
 
 ### Flutes
 
-On an open or closed tube, the **Flutes** button turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao, pan flute or dizi. The menu sets the bore, the length and the breath.
+On an open or closed tube, the settings button turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao, pan flute or dizi. The menu sets the bore, the length and the breath.
 
 - The keys work like finger holes: the bore stays and the pipe gets shorter. Each tube of the pan flute has its own bore.
 - The **dizi** has its film: a thin membrane over a hole near the mouth, which the air of the pipe shakes. It rings around 4 kHz ([Luan et al. 2024](https://arxiv.org/html/2409.04853v2)) and buzzes more as you blow harder: play louder or raise **Force**.
@@ -142,17 +142,17 @@ The **Shake** button of a shaken module sets how often a held note is shaken aga
 
 ### Pitch and modulation wheels
 
-The **pitch wheel** bends the held notes of every module, two semitones either way at first. The button at the top of the module changes the range or switches the bend off. A fretted string gets tighter, a violin or sarod string and a flute get shorter. A sitar and a guzheng keep their own reach, upwards only.
+The **pitch wheel** bends the held notes of every module, two semitones either way at first. The settings button of the module changes the range or switches the bend off. A fretted string gets tighter, a violin or sarod string and a flute get shorter. A sitar and a guzheng keep their own reach, upwards only.
 
 The **modulation wheel** (CC 1) adds a vibrato to the held notes, unless a knob has learned it.
 
 ### Splitting the keyboard
 
-The button at the top of each module (**Body**, **Drum**, **Bells**, **Flutes** or **Play**) sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
+The settings button at the top of each module sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
 
 ### Small bells
 
-On a **Bell**, the **Bells** button replaces the single bell with a set of small ones, shaken together: **Sleigh bells**, **Ghungroo** (a dancer's ankle bells), **Tambourine jingles** and **Frame drum rings**. No two bells of a set are quite alike, and each grain of the **Shake** exciter rings one of them. Frequencies come from Cook and Scavone's [Synthesis ToolKit](https://github.com/thestk/stk). **Grains** sets how busy the shake is, **Size** how high the bells are.
+On a **Bell**, the settings button replaces the single bell with a set of small ones, shaken together: **Sleigh bells**, **Ghungroo** (a dancer's ankle bells), **Tambourine jingles** and **Frame drum rings**. No two bells of a set are quite alike, and each grain of the **Shake** exciter rings one of them. Frequencies come from Cook and Scavone's [Synthesis ToolKit](https://github.com/thestk/stk). **Grains** sets how busy the shake is, **Size** how high the bells are.
 
 ### Exciters
 
@@ -164,7 +164,7 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
 * **Reed** uses a pressure-controlled valve for clarinet-like sounds. Existing presets keep the original Reed model.
 * **Lips** couples an outward-moving lip valve to the vocal tract and the vibrating body. Try a low held note on **Closed Tube** or **Cone**. Set **Breath** and **Tension**, sweep **Vowel** through A, E, I, O and U, then adjust **Amount** to blend the vowel into the breath. At zero, changing the vowel has no effect. **Mouth** changes the size of the mouth: smaller moves the bright formant up, larger moves it down. An LFO can work it like a player's cheeks and jaw. Turn up **Call** to sing over the drone. **Pitch** sets the call interval in semitones. **Toot** selects a higher resonance and **Nose** simulates an inhalation while the cheeks sustain the sound. On a membrane, the bottom section switches between Lips and Snares.
-* **Voice**: Rosenberg glottal pulses as a small **Choir**, a **Solo** singer or an **Overtone** drone, with vibrato, jitter and a solved breath level (the Voice button of the module). The same button gives a **Vocal Tract** the formants and the length of a man, a woman or a child: the note stays, the person changes. **Throat** adds the folds above the vocal folds: **Squeezed** for the pressed voice of Mongolian singing, **Kargyraa** for the growl an octave below the key ([Sakakibara et al.](https://acoustics.org/pressroom/httpdocs/144th/Sakakibara.htm)). **Pressed** sets how hard they close. On a **Vocal Tract**, the **Harmonic** knob next to **Vowel** focuses the formants on a harmonic of the held note (an A at 110 Hz with a 0.17 m tract works well); it can be modulated by an LFO. Choose **Legacy (0.6.0)** for the earlier choir.
+* **Voice**: Rosenberg glottal pulses as a small **Choir**, a **Solo** singer or an **Overtone** drone, with a solved breath level (the Voice button of the module). A choir or solo singer slides to the note from below, drifts around it and takes a vibrato once it is settled; on a **Vocal Tract** the formants filter one another in turn, as in a real throat. The same button gives a **Vocal Tract** the formants and the length of a man, a woman or a child: the note stays, the person changes. **Throat** adds the folds above the vocal folds: **Squeezed** for the pressed voice of Mongolian singing, **Kargyraa** for the growl an octave below the key ([Sakakibara et al.](https://acoustics.org/pressroom/httpdocs/144th/Sakakibara.htm)). **Pressed** sets how hard they close. On a **Vocal Tract**, the **Harmonic** knob next to **Vowel** focuses the formants on a harmonic of the held note (an A at 110 Hz with a 0.17 m tract works well); it can be modulated by an LFO. Choose **Legacy (0.6.0)** for the earlier choir.
 * **Shake**: stochastic grain collisions, PhISEM (Cook 1997): the grains keep hitting at their own rate while the shake fades, only softer (as in Cook's simulated maraca), from 4 seeds to a cabasa's 512 beads; each grain is a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
 
 **Knobs that say what they do**: a module's knobs are named after what they set on its exciter and body (a bow's Pressure and Bow Speed, a reed's Breath and Embouchure, a voice's Pressed phonation, a shaker's Shake and Grains; Pluck, Bow, Drive or Hit Point; a string's Diameter, a tube's Bore Radius...). A knob is greyed only where turning it is not heard: every one is measured on every body and exciter by the test suite (less than 1 dB of change, about the smallest a listener hears).

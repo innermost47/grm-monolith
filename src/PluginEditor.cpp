@@ -309,7 +309,9 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 				const int geom = juce::roundToInt(state.getRawParameterValue(ms.prefix + "geom")->load());
 				if (geom == instrument::GEOM_BELL)
 					shown->addControl(std::make_unique<JingleMenu>(state, ms.prefix));
-				if (geom == instrument::GEOM_OPEN_TUBE || geom == instrument::GEOM_CLOSED_TUBE)
+				// A tube the lips blow is a didgeridoo or a horn, not a flute.
+				const bool lips = state.getRawParameterValue(ms.prefix + "exciter")->load() == instrument::ExciterLips;
+				if (!lips && (geom == instrument::GEOM_OPEN_TUBE || geom == instrument::GEOM_CLOSED_TUBE))
 					shown->addControl(std::make_unique<FluteMenu>(state, ms.prefix));
 				shown->addParameterMenu(state, ms.prefix + "voicing");
 				shown->addControl(std::make_unique<KeyboardOptions>(state, ms.prefix));

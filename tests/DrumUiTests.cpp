@@ -30,7 +30,7 @@ int main(int argc, char **argv)
 	set(state, "m1_geom", 3.0f);
 	set(state, "m1_keytrack", 1.0f);
 	flushChanges();
-	auto *open = awaitButton(editor, "Drum");
+	auto *open = awaitSettings(editor, "m1_");
 	check(open != nullptr, "a membrane offers its drums");
 	if (!open)
 		return 1;
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
 
 	set(state, "m2_geom", 4.0f);
 	flushChanges();
-	auto *bells = awaitButton(editor, "Bells");
+	auto *bells = awaitSettings(editor, "m2_");
 	check(bells != nullptr, "a bell offers its sets of small bells");
 	if (!bells)
 		return 1;
@@ -92,7 +92,7 @@ int main(int argc, char **argv)
 	auto *body = state.getParameter("m2_geom");
 	body->setValueNotifyingHost(body->convertTo0to1(static_cast<float>(instrument::GEOM_OPEN_TUBE)));
 	flushChanges();
-	auto *flutes = awaitButton(editor, "Flutes");
+	auto *flutes = awaitSettings(editor, "m2_");
 	check(flutes != nullptr, "a tube offers the flutes of the world");
 	if (!flutes)
 		return 1;
@@ -110,6 +110,15 @@ int main(int argc, char **argv)
 		std::abs(state.getRawParameterValue("m2_thickness")->load() / pan.bore - 1.0) < 0.02, "choosing one builds its bore and blows it");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/flutes.png");
+	if (auto *done = button(editor, "Done"))
+		done->onClick();
+	set(state, "m2_exciter", static_cast<float>(instrument::ExciterLips));
+	flushChanges();
+	if (auto *settings = awaitSettings(editor, "m2_"))
+		settings->onClick();
+	flushChanges();
+	check(named<juce::ComboBox>(editor, "Flute") == nullptr && named<juce::Slider>(editor, "Note Delay") != nullptr,
+		"a tube played with the lips offers no flute, and keeps its settings");
 	std::printf("%s\n", passed ? "PASSED" : "FAILED");
 	return passed ? 0 : 1;
 }

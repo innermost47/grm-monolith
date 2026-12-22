@@ -12,6 +12,7 @@
 #include "../models/ExciterType.hpp"
 #include "../core/VocalConstants.hpp"
 #include "AnalogSwitch.h"
+#include "IconButton.h"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
 #include "RoomModeWatcher.h"
@@ -80,6 +81,7 @@ public:
 				addAndMakeVisible(power);
 				powerLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, instrument::ROOM_ON_ID, power);
 			}
+		bodyOptions.setName(prefix + "settings");
 		addChildComponent(bodyOptions);
 		addChildComponent(sourceOptions);
 		addChildComponent(page);
@@ -175,9 +177,9 @@ public:
 		sourceOptions.setBounds(GAP, GAP, LIP_SWITCH_WIDTH, static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
 		// Lips has no source editor. Use its header slot for the alternate body page.
 		page.setBounds(sourceOptions.getBounds());
-		bodyOptions.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH,
-							  static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
-		power.setBounds(bodyOptions.getBounds());
+		const int headerButton = static_cast<int>(HEADER_HEIGHT) - 2 * GAP;
+		bodyOptions.setBounds(getWidth() - headerButton - GAP, GAP, headerButton, headerButton);
+		power.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH, headerButton);
 		layOut(true);
 	}
 
@@ -389,7 +391,6 @@ private:
 	{
 		if (!watcher.isModule())
 			return;
-		bodyOptions.setButtonText(watcher.hasStringOptions() ? "Body" : watcher.isDrum() ? "Drum" : watcher.isBell() ? "Bells" : watcher.isPipe() ? "Flutes" : "Play");
 		bodyOptions.setVisible(watcher.hasStringOptions() || watcher.hasPlayOptions());
 		const bool pick = watcher.exciter() == instrument::ExciterPluck;
 		const bool shake = watcher.exciter() == instrument::ExciterShake;
@@ -480,7 +481,8 @@ private:
 	}
 
 	juce::AudioProcessorValueTreeState &apvtsRef;
-	juce::TextButton bodyOptions{"Body"}, sourceOptions{"Voice"}, power{"Room"};
+	IconButton bodyOptions{ui::IconId::settings, "Settings of this module: its instrument, its keys, its timing"};
+	juce::TextButton sourceOptions{"Voice"}, power{"Room"};
 	std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> powerLink;
 	juce::String modPrefix;
 	juce::String moduleTitle;

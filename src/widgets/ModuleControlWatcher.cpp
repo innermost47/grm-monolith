@@ -46,21 +46,6 @@ bool ModuleControlWatcher::hasStringOptions() const
 	return module && read("geom") == instrument::GEOM_STRING && read("keytrack") != 0;
 }
 
-bool ModuleControlWatcher::isDrum() const
-{
-	return module && read("geom") == instrument::GEOM_MEMBRANE;
-}
-
-bool ModuleControlWatcher::isBell() const
-{
-	return module && read("geom") == instrument::GEOM_BELL;
-}
-
-bool ModuleControlWatcher::isPipe() const
-{
-	return module && (read("geom") == instrument::GEOM_OPEN_TUBE || read("geom") == instrument::GEOM_CLOSED_TUBE);
-}
-
 bool ModuleControlWatcher::hasPlayOptions() const
 {
 	return module && !bodyOff() && read("geom") != instrument::GEOM_STRING;
