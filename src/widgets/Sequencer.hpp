@@ -17,7 +17,10 @@
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
 #include "../style/IconLibrary.h"
+#include "../core/PhraseEdit.h"
 #include "NoteGridPicker.h"
+#include "PhraseEditor.h"
+#include "PhrasePainter.h"
 
 class StepSequencerComponent : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
@@ -31,12 +34,13 @@ public:
 		std::function<float(int)> strikePositionOf; // normalized 0 (centre) .. 1 (edge)
 		std::function<juce::String(int)> strikePointLabelOf;
 		std::function<juce::String(int)> hardnessLabelOf;
+		PhraseEditor::ControlOf controlOf; // a knob's name and sense on a track, for the phrase editor
 	};
 
 	// `hostDriven`: inside a DAW the host transport is the master; play and tempo are not editable here.
 	StepSequencerComponent(instrument::SequencerData& data, instrument::EditHistory& history, bool hostDriven, ExciterAccess exciters,
 		const std::atomic<float>* midiModeParameter)
-		: seqData(data), edits(history), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter)
+		: seqData(data), edits(history), followsHost(hostDriven), exciterAccess(std::move(exciters)), midiMode(midiModeParameter), phraseEditor(data, history, exciterAccess.controlOf)
 	{
 		meter.setName("Bar signature");
 		meter.setTooltip("Bar signature. Auto follows the DAW, or 4/4 without a host.");
@@ -79,6 +83,13 @@ public:
 		addAndMakeVisible(meter);
 		addAndMakeVisible(triplets);
 		addAndMakeVisible(page);
+		addChildComponent(phraseEditor);
+		phraseEditor.onClose = [this] { repaint(); };
+		phraseEditor.onResize = [this](bool tall)
+		{
+			if (onTallChange)
+				onTallChange(tall);
+		};
 		refreshGrid();
 		vblankAttachment = juce::VBlankAttachment(this, [this](double) {
 			const float tempo = seqData.displayedTempo();
@@ -123,8 +134,15 @@ public:
 				const float strikePosition = exciterAccess.strikePositionOf ? exciterAccess.strikePositionOf(t) : 0.14f;
 				changed |= std::abs(strikePosition - drawnStrikePosition[t]) > 1.0e-4f;
 				drawnStrikePosition[t] = strikePosition;
+				const auto phrase = seqData.phrases.get(pattern, t);
+				const double position = phrase != nullptr && phrase->enabled ? phrasePosition(t) : -1.0;
+				changed |= phrase != drawnPhrase[t] || position != drawnPosition[t];
+				drawnPhrase[t] = phrase;
+				drawnPosition[t] = position;
 			}
-			if (changed)
+			if (changed && phraseEditor.isOpen())
+				repaint(getLocalBounds().removeFromTop(static_cast<int>(HEADER_HEIGHT)));
+			else if (changed)
 				repaint();
 			});
 	}
@@ -150,8 +168,12 @@ public:
 		resized();
 	}
 
+	// The phrase editor asks for more height, or gives it back.
+	std::function<void(bool)> onTallChange;
+
 	void resized() override
 	{
+		phraseEditor.setBounds(getLocalBounds().withTrimmedTop(static_cast<int>(HEADER_HEIGHT) + 1).reduced(3, 2));
 		auto controls = headerLayout(getLocalBounds().toFloat().removeFromTop(HEADER_HEIGHT)).controls.toNearestInt();
 		meter.setBounds(controls.removeFromLeft(96).reduced(2));
 		triplets.setBounds(controls.removeFromLeft(30).reduced(2));
@@ -166,6 +188,8 @@ public:
 		ui::drawPanelFrame(g, bounds);
 		drawHeader(g, bounds.removeFromTop(HEADER_HEIGHT));
 
+		if (phraseEditor.isOpen())
+			return;
 		const auto areas = trackAreas();
 		for (int t = 0; t < instrument::NUM_MODULES; ++t)
 			drawTrack(g, t, juce::String(instrument::MODULE_NAMES[t]).toUpperCase(), trackColour(t), areas[t]);
@@ -225,6 +249,17 @@ public:
 
 	void mouseMove(const juce::MouseEvent &e) override
 	{
+		if (phraseEditor.isOpen())
+		{
+			setTooltip({});
+			return;
+		}
+		for (int t = 0; t < instrument::NUM_MODULES; ++t)
+			if (trackHeaderLayout(trackAreas()[t]).phrase.contains(e.position) || (playsPhrase(t) && stepArea(trackAreas()[t]).contains(e.position)))
+			{
+				setTooltip("Phrase: held notes and gesture curves of any length, instead of the steps");
+				return;
+			}
 		for (auto area : trackAreas())
 			if (trackHeaderLayout(area).launch.contains(e.position))
 			{
@@ -374,7 +409,7 @@ private:
 
 	struct TrackHeaderLayout
 	{
-		juce::Rectangle<float> name, launch, solo, mute, exciter, random, clear, transposeDown, transposeUp;
+		juce::Rectangle<float> name, launch, solo, mute, exciter, phrase, random, clear, transposeDown, transposeUp;
 	};
 
 	// The four tracks' areas, Alpha and Beta on the left, Gamma and Delta on the right.
@@ -398,6 +433,8 @@ private:
 		l.launch = topRow.removeFromRight(20.0f).reduced(1.0f);
 		l.name = topRow;
 		l.exciter = header.removeFromTop(23.0f).reduced(0.0f, 2.0f);
+		l.phrase = l.exciter.removeFromRight(20.0f).reduced(1.0f, 0.0f);
+		l.exciter.removeFromRight(2.0f);
 		auto buttons = header.removeFromTop(18.0f);
 		const float buttonWidth = buttons.getWidth() / 4.0f;
 		l.random = buttons.removeFromLeft(buttonWidth).reduced(1.0f);
@@ -467,7 +504,17 @@ private:
 	bool lastDrawnHostPlaying = false;
 	bool lastDrawnPlayheadVisible = true;
 	juce::Component *headerCentre = nullptr;
+	PhraseEditor phraseEditor;
+	instrument::PhraseBank::Shared drawnPhrase[instrument::SEQ_TRACKS];
+	double drawnPosition[instrument::SEQ_TRACKS] = {-1.0, -1.0, -1.0, -1.0};
 	juce::VBlankAttachment vblankAttachment;
+
+	bool playsPhrase(int t) const { return seqData.phrases.enabled(seqData.editedPattern.load(), t); }
+	double phrasePosition(int t) const
+	{
+		return seqData.phrasePattern.load() == seqData.editedPattern.load() ? seqData.phrasePositions[static_cast<size_t>(t)].load() : -1.0;
+	}
+	static juce::Rectangle<float> stepArea(juce::Rectangle<float> trackArea) { return trackArea.reduced(4.0f).withTrimmedLeft(TRACK_HEADER_WIDTH); }
 
 	bool shouldShowPlayhead() const
 	{
@@ -596,10 +643,21 @@ private:
 			IconLibrary::getInstance().draw(g, icons->files[static_cast<size_t>(excType)], excContent.removeFromLeft(excContent.getHeight()), excColour);
 		g.drawText(excName, excContent, juce::Justification::centred);
 
-		drawIconBox(g, layout.random, ui::IconId::stepsDice, off, unlit);
+		const bool phrase = playsPhrase(trackIdx);
+		drawIconBox(g, layout.phrase, ui::IconId::phrase, phrase ? accent : off, phrase ? juce::Colour(palette.obsidian) : unlit);
+		drawIconBox(g, layout.random, ui::IconId::stepsDice, off, phrase ? unlit.withAlpha(0.3f) : unlit);
 		drawIconBox(g, layout.clear, ui::IconId::eraser, off, unlit);
 		drawIconBox(g, layout.transposeDown, ui::IconId::minus, off, unlit);
 		drawIconBox(g, layout.transposeUp, ui::IconId::plus, off, unlit);
+
+		if (phrase)
+		{
+			const int pattern = seqData.editedPattern.load();
+			if (const auto shown = seqData.phrases.get(pattern, trackIdx))
+				PhrasePainter::preview(g, r, *shown, seqData.grid(), phraseEditor.laneOf(pattern, trackIdx),
+					isMuted ? juce::Colour(palette.darkGrey) : accent, phrasePosition(trackIdx));
+			return;
+		}
 
 		int currentPlayingStep = shouldShowPlayhead() ? seqData.currentStep.load() : -1;
 		float stepW = r.getWidth() / static_cast<float>(last() - first);
@@ -726,7 +784,7 @@ private:
 		const auto rects = trackAreas();
 		for (int t = 0; t < instrument::NUM_MODULES; ++t)
 		{
-			if (rects[t].contains(pos))
+			if (rects[t].contains(pos) && !playsPhrase(t))
 			{
 				auto r = rects[t].reduced(4.0f);
 				r.removeFromLeft(TRACK_HEADER_WIDTH);
@@ -780,9 +838,24 @@ private:
 			});
 	}
 
+	template <class Change>
+	void changePhrase(int trackIdx, Change change)
+	{
+		const int pattern = seqData.editedPattern.load();
+		auto phrase = seqData.phrases.edit(pattern, trackIdx);
+		change(phrase);
+		seqData.phrases.set(pattern, trackIdx, std::move(phrase));
+	}
+
 	// Shift moves the melody by an octave.
 	void transposeTrack(int trackIdx, int direction, const juce::ModifierKeys& mods)
 	{
+		if (playsPhrase(trackIdx))
+		{
+			changePhrase(trackIdx, [semitones = direction * (mods.isShiftDown() ? instrument::OCTAVE_SEMITONES : 1)](instrument::Phrase &p)
+				{ instrument::PhraseEdit::shift(p, instrument::PhraseEdit::lane(instrument::NOTE_LANE), 0.0, p.length, 0.0, semitones, 0.0f); });
+			return;
+		}
 		seqData.transposeTrack(trackIdx, direction * (mods.isShiftDown() ? instrument::OCTAVE_SEMITONES : 1));
 	}
 
@@ -848,8 +921,17 @@ private:
 				track.solo.store(!track.solo.load());
 			else if (layout.exciter.contains(e.position))
 				exciterAccess.cycleExciter(t);
+			else if (layout.phrase.contains(e.position) || (playsPhrase(t) && stepArea(rects[t]).contains(e.position)))
+			{
+				phraseEditor.open(t, trackColour(t));
+				edits.beginSequence(); // the button going up closes this empty gesture
+			}
+			else if (playsPhrase(t) && layout.random.contains(e.position))
+				continue; // nothing in a phrase is drawn at random
 			else if (layout.random.contains(e.position))
 				seqData.randomizeTrack(t);
+			else if (layout.clear.contains(e.position) && playsPhrase(t))
+				changePhrase(t, [](instrument::Phrase &p) { instrument::PhraseEdit::erase(p, instrument::PhraseEdit::everyLane(), 0.0, p.length); });
 			else if (layout.clear.contains(e.position))
 				seqData.clearTrack(t);
 			else if (layout.transposeDown.contains(e.position))

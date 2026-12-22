@@ -180,6 +180,13 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 * **Tune** knobs mark octaves and have a firm detent at each octave. In the snare section, all four controls, including **Level**, fit on one row.
 * **Slide**, as on a TB-303 but with no oscillator: click a step again to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way. Click once more to clear the step.
 * **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
+* **Phrases**: the curve button of a track opens its phrase in place of the four grids. A phrase holds notes of any length and one curve for each knob of the module (breath, lip tension, vowel, mouth size, call, strike point, pan…), with no limit in bars. Overlapping notes slide, notes with a gap are attacked again, and a note that fills the loop goes on without a new breath.
+  * Choose what to draw in the menu next to the track's name; the notes and the other curves stay visible behind. Double-click adds a point or a note, a second double-click removes it. Drag to move, Alt-drag a line to bend it (or a note for its velocity), hold Ctrl to ignore the grid. The pencil draws freely.
+  * Drag over the board to select. The right click cuts, copies, pastes, duplicates, splits and loops the selection. Ctrl+wheel zooms on the pointer, the wheel scrolls, the arrow at the right makes the editor taller.
+  * The gold strip is the loop. Its button switches it off and keeps the range.
+  * **Shapes** writes a ready-made gesture in the selection, or in the whole phrase: accents, di-ri-di-ri, barks, breaths before the bar, waves and swells.
+  * A curve takes the place of its knob while the sequencer plays; the LFOs and the DAW's automation of the other knobs go on. The keyboard keeps the knobs as they are set.
+  * **Close** leaves a preview on the track; click it to come back. **Steps** gives the track back to its steps and keeps the phrase.
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. The host owns the main Play button and the tempo. Individual tracks can still be queued or stopped.
 * **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live pattern changes apply immediately while stopped.
 * Patterns are saved with the session; projects from before the patterns open as pattern A1.

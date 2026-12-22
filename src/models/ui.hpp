@@ -42,6 +42,9 @@ namespace ui {
 		stepsDice,
 		loop,
 		cornersOut,
+		phrase,
+		pencil,
+		record,
 		count
 	};
 
@@ -228,6 +231,9 @@ namespace ui {
 		{IconId::stepsDice, "steps-dice.svg"},
 		{IconId::loop, "loop.svg"},
 		{IconId::cornersOut, "corners-out.svg"},
+		{IconId::phrase, "phrase-curve.svg"},
+		{IconId::pencil, "phrase-pencil.svg"},
+		{IconId::record, "phrase-record.svg"},
 		}
 	};
 

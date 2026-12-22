@@ -224,6 +224,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/IconChoiceSelector.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/PatternSelector.cpp
+    src/widgets/PhrasePainter.cpp
+    src/widgets/PhraseCanvas.cpp
+    src/widgets/PhraseEditor.cpp
     src/widgets/ModuleControlWatcher.cpp
     src/widgets/MixerPanel.cpp
     src/widgets/RoomKeyView.cpp

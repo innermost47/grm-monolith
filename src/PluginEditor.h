@@ -48,6 +48,8 @@ private:
 	static constexpr int TOP_BAR_MARGIN = 2; // aligned with the columns' outer edges
 	static constexpr float MIXER_HEIGHT = 185.0f;
 	static constexpr int SEQUENCER_HEIGHT = 190;
+	static constexpr int TALL_SEQUENCER_HEIGHT = 460; // the phrase editor over the columns
+	bool tallSequencer = false;
 	static constexpr int TOOLTIP_DELAY_MS = 400;
 	static constexpr double MIDI_LEARN_BLINK_INTERVAL_MS = 700.0;
 

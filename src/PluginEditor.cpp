@@ -37,6 +37,15 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	contentRoot.addAndMakeVisible(logo);
 	contentRoot.addAndMakeVisible(sequencerComponent);
 	sequencerComponent.setHeaderCentre(patternSelector);
+	sequencerComponent.onTallChange = [this](bool tall)
+	{
+		if (tall == tallSequencer)
+			return;
+		tallSequencer = tall;
+		if (tall)
+			sequencerComponent.toFront(false);
+		resized();
+	};
 	patternSelector.onPatternsChanged = [this]
 	{
 		processor.syncPatternSound();
@@ -157,7 +166,7 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 			param->endChangeGesture();
 		}
 	};
-	auto controlLabel = [&apvts](int track, const char *suffix)
+	auto controlView = [&apvts](int track, const std::string &suffix)
 	{
 		const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
 		const auto read = [&apvts, &prefix](const char *parameter, float fallback)
@@ -170,8 +179,10 @@ StepSequencerComponent::ExciterAccess GrmMonolithPluginEditor::makeExciterAccess
 		const int exciter = static_cast<int>(std::lround(read("exciter", 0.0f)));
 		const bool keytrack = read("keytrack", 1.0f) >= 0.5f;
 		const int style = static_cast<int>(std::lround(read(instrument::vocal::STYLE_ID, 0.0f)));
-		return juce::String(instrument::ModuleControls::view(suffix, {geom, exciter, keytrack, style}).label);
+		return instrument::ModuleControls::view(suffix, {geom, exciter, keytrack, style});
 	};
+	const auto controlLabel = [controlView](int track, const char *suffix) { return juce::String(controlView(track, suffix).label); };
+	access.controlOf = [controlView](int track, int target) { return controlView(track, instrument::ParameterRegistry::lfoTargetSuffix(target)); };
 	access.strikePointLabelOf = [controlLabel](int track) { return controlLabel(track, "pos"); };
 	access.hardnessLabelOf = [controlLabel](int track) { return controlLabel(track, "hardness"); };
 	access.strikePositionOf = [&apvts](int track)
@@ -561,7 +572,7 @@ void GrmMonolithPluginEditor::resized()
 	bounds.removeFromTop(4);
 
 	auto sequencerArea = bounds.removeFromBottom(SEQUENCER_HEIGHT);
-	sequencerComponent.setBounds(sequencerArea);
+	sequencerComponent.setBounds(tallSequencer ? sequencerArea.withTop(sequencerArea.getBottom() - TALL_SEQUENCER_HEIGHT) : sequencerArea);
 
 	bounds.removeFromBottom(4);
 

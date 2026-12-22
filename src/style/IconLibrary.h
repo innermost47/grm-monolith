@@ -19,6 +19,11 @@ public:
 	// Icons of choice parameters (see ChoiceIconSet), addressed by their file name.
 	void draw(juce::Graphics& g, const std::string& file, juce::Rectangle<float> area, juce::Colour colour) const;
 	bool isLoaded(const std::string& file) const;
+	const Icon* find(const std::string& file) const
+	{
+		const auto found = choiceIcons.find(file);
+		return found != choiceIcons.end() ? &found->second : nullptr;
+	}
 
 private:
 	IconLibrary();
