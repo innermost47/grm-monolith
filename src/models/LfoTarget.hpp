@@ -36,6 +36,7 @@ namespace instrument
 		LfoLips,
 		LfoLarynx,
 		LfoVelum,
+		LfoShut,
 		LfoRateBase,
 		LfoDepthBase = LfoRateBase + LFOS_PER_MODULE,
 		LFO_TARGET_COUNT = LfoDepthBase + LFOS_PER_MODULE

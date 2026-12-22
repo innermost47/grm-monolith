@@ -4,28 +4,11 @@
 
 Usage: python tools/presets/split_presets.py
 """
-import os
-import re
-
 from percussion_presets import head
-from preset_file import OUT_DIR, write
+from preset_file import read, write
 
 SPLIT = 48  # C3, the lowest open string of the sitar
 SITAR_LEVEL, LIFT = 0.35, 9.0  # by ear and meter
-
-
-def read(name):
-    """The modules of a preset, and what does not belong to one."""
-    with open(os.path.join(OUT_DIR, name + ".grmpreset"), encoding="utf-8") as f:
-        values = re.findall(r'id="([^"]*)" value="([^"]*)"', f.read())
-    modules, shared = [{}, {}, {}, {}], {}
-    for key, value in values:
-        module = re.match(r"m(\d)_(.*)", key)
-        if module:
-            modules[int(module[1]) - 1][module[2]] = value
-        else:
-            shared[key] = value
-    return modules, shared
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@ namespace instrument
 	{
 	public:
 		static AirwayShape airway(int person, const MouthGesture &gesture);
+		// The same, its lips pressed on an instrument: sealed there, just behind them.
+		static AirwayShape blowing(int person, MouthGesture gesture);
 		static AirwayShape nose(int person, double narrowed = 1.0);
 		static double velarOpening(int person, const MouthGesture &gesture); // m^2
 		// The gesture of a vowel or between two, 0..1 from a to u: how the sounds saved with a vowel knob are read.

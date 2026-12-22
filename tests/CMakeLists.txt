@@ -13,6 +13,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/ChoiceIconTest.cpp
     cases/ReleaseVersionTest.cpp
     cases/SnareUnitTest.cpp
+    cases/DidjeridooTest.cpp
     cases/HostTailTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp

@@ -22,11 +22,13 @@ namespace instrument
 	// the sound is heard from the acoustic velocity, maximal at the open end (x = 1).
 	double ClosedTubeTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
-		for (int n = 1; n <= MODES_PER_MODULE; ++n)
+		for (int n = 1; n <= AirColumn::modes(p); ++n)
 		{
 			const double k = (2.0 * n - 1.0) * PI / 2.0;
 			const double f = (2.0 * n - 1.0) * f0;
-			modes.push({f, SQRT2 * std::cos(k * p.pos), SQRT2 * std::sin(k * p.pickup), AirColumn::wallDecay(f, p.thickness)});
+			if (f >= modes.upperHz)
+				break;
+			modes.push({f, SQRT2 * std::cos(k * p.pos), SQRT2 * std::sin(k * p.pickup), AirColumn::decay(p, f, SPEED_OF_SOUND / (4.0 * f0))});
 		}
 		return AirColumn::mass(p.thickness, SPEED_OF_SOUND / (4.0 * f0));
 	}

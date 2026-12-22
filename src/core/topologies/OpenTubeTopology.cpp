@@ -28,10 +28,12 @@ namespace instrument
 		// Past an octave or two the holes open above the film: it stays in the middle of what still sounds.
 		const double film = flute != nullptr && flute->membraneAt > 0.0
 			? std::min((flute->membraneAt + AirColumn::endCorrection(p.thickness)) / length, 0.5) : 0.0;
-		for (int n = 1; n <= MODES_PER_MODULE; ++n)
+		for (int n = 1; n <= AirColumn::modes(p); ++n)
 		{
 			const double f = n * f0;
-			modes.push({f, SQRT2 * std::cos(n * PI * p.pos), SQRT2 * std::cos(n * PI * p.pickup), AirColumn::wallDecay(f, p.thickness),
+			if (f >= modes.upperHz)
+				break;
+			modes.push({f, SQRT2 * std::cos(n * PI * p.pos), SQRT2 * std::cos(n * PI * p.pickup), AirColumn::decay(p, f, length),
 				SQRT2 * n * PI / length * std::sin(n * PI * film)});
 		}
 		return AirColumn::mass(p.thickness, length);

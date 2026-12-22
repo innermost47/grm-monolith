@@ -43,7 +43,7 @@ namespace ui
 							"target-pan.svg", "target-force.svg", "target-hardness.svg", "target-vowel.svg", "target-pressed.svg",
 							"target-pitch.svg", "target-overblow.svg", "target-breath.svg", "target-force.svg", "target-harmonic.svg",
 							"target-mouth.svg", "target-jaw.svg", "target-tongue.svg", "target-tongue-height.svg", "target-lips.svg",
-							"target-larynx.svg", "target-velum.svg"}};
+							"target-larynx.svg", "target-velum.svg", "target-burst.svg"}};
 		// Inter-LFO destinations use numbered text cells in the selector.
 		set.files.resize(instrument::LFO_TARGET_COUNT, "");
 		return set;

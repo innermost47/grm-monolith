@@ -126,7 +126,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DidjRadiation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bell.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NetworkSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteMapSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PianoScaleSolver.cpp
@@ -198,7 +198,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ExciterRack.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/JetExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/LipsExciter.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/LipTract.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Embouchure.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/PluckExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ReedExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ShakeExciter.cpp
@@ -213,6 +213,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/FoldMuscles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/HeadAirways.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Larynx.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Ear.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Lungs.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/Nose.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/NasalValve.cpp

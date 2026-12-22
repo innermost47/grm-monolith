@@ -5,6 +5,7 @@
 #include <cmath>
 #include "core/player/BreathConstants.hpp"
 #include "core/player/Physiques.hpp"
+#include "core/player/VocalAnatomy.hpp"
 
 namespace instrument
 {
@@ -20,6 +21,8 @@ namespace instrument
 		rate = sampleRate;
 		larynx.start(who, rate);
 		nose.tune(who, rate);
+		lips.start(rate);
+		shout = shut = 0.0;
 	}
 
 	void Player::sing(double hz, double breath, double gap, double leak)
@@ -43,6 +46,32 @@ namespace instrument
 		lungs.aim(pressure);
 	}
 
+	void Player::buzz(double hold, double size, double note, double pressure, double flow)
+	{
+		blow(pressure, flow);
+		lips.buzz(hold, size, note, flow);
+	}
+
+	void Player::call(double hz, double strength)
+	{
+		const double ajar = 0.5 * breath::PLAYING_GLOTTIS / physique::PEOPLE[who].folds.length;
+		larynx.sing(hz, ajar * std::pow(breath::SHOUTING_GAP / ajar, strength), 0.0);
+		const double push = strength * breath::SHOUT * larynx.threshold();
+		if (shout == 0.0 && push > 0.0)
+			larynx.ready();
+		shout = push;
+	}
+
+	double Player::buzzed(double support, bool sniff, double beyond, double impedance)
+	{
+		const double pressure = wantedPressure * support * blown(sniff);
+		const bool cheeks = lungs.sniffing();
+		shut += ((cheeks ? 1.0 : 0.0) - shut) / (breath::TONGUE_SECONDS * rate);
+		const double above = lips.throatPressure();
+		const double throat = larynx.pass(above, lips.throatImpedance() + shut * breath::SHUT_OFF, 1.0, shout * support * (1.0 - shut), cheeks);
+		return lips.next(pressure, throat, beyond, impedance);
+	}
+
 	void Player::rest()
 	{
 		lungs.rest();
@@ -56,7 +85,7 @@ namespace instrument
 		lungs.sniff(sniff);
 		const double share = std::max(0.0, lungs.push(true)) / wantedPressure;
 		const bool gasping = lungs.inhaling() && !lungs.sniffing();
-		lungs.spend(gasping ? -lungs.gasped() : wantedFlow * std::sqrt(share)); // Bernoulli
+		lungs.spend(gasping ? -lungs.gasped() : lips.closed() ? 0.0 : wantedFlow * std::sqrt(share)); // Bernoulli
 		const double inwards = lungs.drawn();
 		if (!sniffs && inwards > 0.0)
 			nose.reset();

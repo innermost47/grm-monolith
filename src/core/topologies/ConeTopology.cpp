@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/topologies/ConeTopology.h"
+#include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
 #include "core/topologies/AirColumn.h"
@@ -16,7 +17,8 @@ namespace instrument
 
 	double ConeTopology::taper(const BodyModuleParams &p)
 	{
-		return MIN_TAPER + (MAX_TAPER - MIN_TAPER) * p.shape;
+		const double taper = MIN_TAPER + (MAX_TAPER - MIN_TAPER) * p.shape;
+		return p.exciter == ExciterLips ? std::clamp(LIPS_NARROWEST_BORE / p.thickness, taper, MAX_TAPER) : taper;
 	}
 
 	// Distance from the virtual apex to the narrow end, over the cone length: x1 / L = tau / (1 - tau).
@@ -59,24 +61,34 @@ namespace instrument
 	{
 		const double apex = apexRatio(p);
 		const double first = root(1, apex);
-		for (int n = 1; n <= MODES_PER_MODULE; ++n)
+		const bool blown = p.exciter == ExciterLips;
+		for (int n = 1; n <= AirColumn::modes(p); ++n)
 		{
 			const double y = root(n, apex);
 			// Spherical wave from the virtual apex, r in units of the cone length: the lips drive the pressure
 			// sin(kr) / kr, the bell radiates the acoustic velocity, proportional to its gradient
 			// (kr cos kr - sin kr) / (kr)^2 (both bounded by 1).
+			// Lips lean on the bore itself: r2 sin(k (r2 - r)) / r, still at the narrow end, silent at the wide one, and the
+			// flow that goes with it, against the section of the wide end.
+			const double held = std::sqrt(2.0 / (1.0 - std::sin(2.0 * y) / (2.0 * y)));
 			auto pressure = [&](double xi)
 			{
+				if (blown)
+					return held * std::sin(y * (1.0 - xi)) * (1.0 + apex) / (xi + apex);
 				const double kr = y * (xi + apex);
 				return std::sin(kr) / kr;
 			};
 			auto velocity = [&](double xi)
 			{
+				if (blown)
+					return held * (std::cos(y * (1.0 - xi)) * (xi + apex) + std::sin(y * (1.0 - xi)) / y) / (1.0 + apex);
 				const double kr = y * (xi + apex);
 				return (kr * std::cos(kr) - std::sin(kr)) / (kr * kr);
 			};
 			const double f = f0 * y / first;
-			modes.push({f, pressure(p.pos), velocity(p.pickup), AirColumn::wallDecay(f, p.thickness)});
+			if (f >= modes.upperHz)
+				break;
+			modes.push({f, pressure(p.pos), velocity(p.pickup), AirColumn::decay(p, f, p.size)});
 		}
 		return AirColumn::mass(p.thickness, SPEED_OF_SOUND * first / (2.0 * PI * f0));
 	}

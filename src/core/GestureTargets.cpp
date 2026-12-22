@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/GestureTargets.h"
+#include "core/player/Mouth.h"
 #include <array>
 #include "core/ParameterRegistry.h"
 
@@ -38,9 +39,6 @@ namespace instrument
 			case LfoPan: return &p.pan;
 			case LfoForce: return &p.force;
 			case LfoHardness: return &p.hardness;
-			case LfoVowel: return &p.lips.vowel;
-			case LfoVowelAmount: return &p.lips.vowelAmount;
-			case LfoMouth: return &p.lips.mouth;
 			case LfoCall: return &p.lips.call;
 			case LfoCallPitch: return &p.lips.interval;
 			case LfoHarmonic: return &p.harmonic;
@@ -68,6 +66,10 @@ namespace instrument
 				params.lips.toot = frame.travel[i] >= 0.5f;
 			else if (t == LfoNose)
 				params.lips.nose = frame.travel[i] >= 0.5f;
+			else if (t == LfoShut)
+				params.lips.shut = frame.travel[i] >= 0.5f;
+			else if (t == LfoVowel) // of a phrase drawn before the mouth had organs
+				params.mouth = Mouth::vowel(frame.travel[i]);
 			else if (auto *target = field(params, t))
 				*target = value(t, frame.travel[i]);
 			body |= shapesBody(t);
@@ -81,6 +83,8 @@ namespace instrument
 			params.lips.toot = params.lips.toot && share >= 0.5f;
 		else if (target == LfoNose)
 			params.lips.nose = params.lips.nose && share >= 0.5f;
+		else if (target == LfoShut)
+			params.lips.shut = params.lips.shut && share >= 0.5f;
 		else if (auto *setting = field(params, target))
 		{
 			const auto &law = knob(target);

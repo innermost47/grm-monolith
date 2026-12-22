@@ -57,7 +57,7 @@ namespace instrument
 																	   "lip_vowel", "lip_call", "lip_interval", "lip_toot", "lip_nose", "lip_amount",
 																	   vocal::HARMONIC_ID, LIPS_MOUTH_ID,
 																	   mouth::ORGANS[0].id, mouth::ORGANS[1].id, mouth::ORGANS[2].id,
-																	   mouth::ORGANS[3].id, mouth::ORGANS[4].id, mouth::ORGANS[5].id};
+																	   mouth::ORGANS[3].id, mouth::ORGANS[4].id, mouth::ORGANS[5].id, LIPS_SHUT_ID};
 		constexpr const char *LIP_NAMES[] = {"Vowel", "Call", "Call Pitch", "Toot", "Nose", "Vowel Amount"};
 		constexpr const char *LFO_TARGET_NONE = "None";
 
@@ -96,6 +96,11 @@ namespace instrument
 				if (t == LfoHarmonic)
 				{
 					lfoTargetNames.emplace_back(vocal::HARMONIC_NAME);
+					continue;
+				}
+				if (t == LfoShut)
+				{
+					lfoTargetNames.emplace_back(LIPS_SHUT_NAME);
 					continue;
 				}
 				if (t == LfoMouth)
@@ -423,6 +428,8 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 					p.push_back(ParamDef::Float(modulePrefix(i) + mouth::of(t).id, mouth::of(t).name, 0.0f, 1.0f, toFloat(*rest.organ(t)), ""));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(modulePrefix(i) + LIPS_SHUT_ID, LIPS_SHUT_NAME, false));
 			return p;
 		}();
 

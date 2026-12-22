@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Anthony Charretier
 """Writes a factory preset. A parameter it leaves out takes its default when the preset is loaded."""
 import os
+import re
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 OUT_DIR = os.path.join(ROOT, "assets", "presets")
@@ -18,3 +19,17 @@ def write(name, modules, room):
     lines = [f'  <PARAM id="{key}" value="{float(value)}"/>' for key, value in sorted(values.items())]
     with open(os.path.join(OUT_DIR, name + ".grmpreset"), "w", encoding="utf-8", newline="\n") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n\n<PARAMS>\n' + "\n".join(lines) + "\n</PARAMS>\n")
+
+
+def read(name):
+    """The modules of a preset, and what does not belong to one."""
+    with open(os.path.join(OUT_DIR, name + ".grmpreset"), encoding="utf-8") as f:
+        values = re.findall(r'id="([^"]*)" value="([^"]*)"', f.read())
+    modules, shared = [{}, {}, {}, {}], {}
+    for key, value in values:
+        module = re.match(r"m(\d)_(.*)", key)
+        if module:
+            modules[int(module[1]) - 1][module[2]] = value
+        else:
+            shared[key] = value
+    return modules, shared

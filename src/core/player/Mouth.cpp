@@ -92,6 +92,14 @@ namespace instrument
 		return shape;
 	}
 
+	AirwayShape Mouth::blowing(int person, MouthGesture g)
+	{
+		g.lips = 1.0;
+		auto shape = airway(person, g);
+		shape.sealed = true;
+		return shape;
+	}
+
 	AirwayShape Mouth::nose(int person, double narrowed)
 	{
 		double total = 0.0;

@@ -8,6 +8,7 @@
 #include "core/PianoUnison.h"
 #include "core/DamperConstants.hpp"
 #include "core/Drums.h"
+#include "core/topologies/AirColumn.h"
 #include "core/topologies/TopologyRegistry.h"
 #include "core/topologies/StringTopology.h"
 
@@ -158,6 +159,7 @@ namespace instrument
 		builtMeend = knobs.meend;
 		builtBend = knobs.bend;
 		builtFrequency = f0;
+		builtThickness = p.thickness;
 
 		// Changing the number of wires invalidates the old group stride.
 		if (contactPointsEnabled)
@@ -188,13 +190,16 @@ namespace instrument
 		surfaceArea = topology->surfaceArea(p, f0);
 		outputGain = gainForMass(mass * p.piano.gainRatio);
 
+		blown = AirColumn::modes(p) > MODES_PER_MODULE;
+		centred = p.exciter == ExciterLips;
 		const double dt = 1.0 / sr;
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
 		lowestFrequency = lowest;
 
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
-		const int budget = piano ? BANK_MODE_CAPACITY : (threaded ? JIVA_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY : MODES_PER_MODULE);
+		const int budget = piano ? BANK_MODE_CAPACITY : (threaded ? JIVA_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY
+			: AirColumn::modes(p) * (p.detune > 0.0 ? 2 : 1));
 		const bool instrumentBridge = !piano && !contactPointsEnabled && noteMap && noteMap->active
 			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
 		const bool guitar = instrumentBridge && noteMap->soundboard;
@@ -275,6 +280,8 @@ namespace instrument
 			// factor that the low-frequency approximation drops.
 			if (piano)
 				b[k] *= 1.0 + p.shape * (radius * std::sin(wd * dt) / (wd * dt) - 1.0);
+			else if (blown)
+				b[k] *= radius * std::sin(wd * dt) / (wd * dt);
 		}
 		for (int k = newCount; k < count; ++k)
 			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
@@ -292,8 +299,8 @@ namespace instrument
 		computeResidual(sr);
 		// The vocal filter ends at F5. Coincident formants cannot be
 		// extrapolated into a high-frequency bath of mechanical modes.
-		// A jingle's partials are all there too.
-		if (vocalSource || cluster)
+		// A jingle's partials are all there too, and what lips blow into a bore must travel it before it is heard.
+		if (vocalSource || cluster || blown)
 			residualAdmittance = 0.0;
 		// Struck, a drum's head first moves as a mere mass: together its modes send F / M. Those above the bank send what
 		// its own leave out.
@@ -464,6 +471,16 @@ namespace instrument
 			const double feedback = courseSize > 1 ? courseSize * projection[k / courseSize] : 0.0;
 			point.freeVelocity += at_e[k] * (free - feedback * sum);
 			point.admittance += at_e[k] * at_e[k] * compliance * (1.0 - feedback);
+		}
+		if (centred)
+		{
+			// Over the two samples around this one, a force gives the modes exactly the work it does: lips and a bore that lean
+			// hard on each other never make energy between them.
+			double before = 0.0;
+			for (int k = 0; k < count; ++k)
+				before += at_e[k] * (q[k] - q1[k]);
+			point.freeVelocity = 0.5 * (point.freeVelocity + before);
+			point.admittance *= 0.5;
 		}
 		point.freeVelocity /= dt;
 		point.admittance /= dt;

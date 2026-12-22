@@ -21,7 +21,7 @@ namespace instrument
 		double squareOf(double hz) { return 4.0 * PI * PI * hz * hz; }
 	}
 
-	AirwayAcoustics::AirwayAcoustics(const AirwayShape &shape) : step(shape.step), velum(shape.velum / shape.step - 0.5)
+	AirwayAcoustics::AirwayAcoustics(const AirwayShape &shape) : step(shape.step), velum(shape.sealed ? AIRWAY_SECTIONS - 1.0 : shape.velum / shape.step - 0.5)
 	{
 		using namespace anatomy;
 		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
@@ -40,7 +40,7 @@ namespace instrument
 		inertance[AIRWAY_SECTIONS - 1] = anatomy::AIR_DENSITY * (0.5 * step + 8.0 * std::sqrt(opening / PI) / (3.0 * PI)) / opening;
 		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
 		{
-			mobility[i] = 1.0 / inertance[i];
+			mobility[i] = shape.sealed && i == AIRWAY_SECTIONS - 1 ? 0.0 : 1.0 / inertance[i];
 			link[i] = mobility[i] * mobility[i];
 			stiffness[i] += (i > 0 ? mobility[i - 1] : 0.0) + mobility[i];
 		}
@@ -132,7 +132,7 @@ namespace instrument
 		const int at = std::min(static_cast<int>(x), AIRWAY_SECTIONS - 2);
 		modes.velum[k] = pressure[at] + (x - at) * (pressure[at + 1] - pressure[at]);
 		// The flow out of the lips accelerates as p / L; a metre away the pressure is rho / 4 pi times that.
-		modes.radiated[k] = pressure[AIRWAY_SECTIONS - 1] / inertance[AIRWAY_SECTIONS - 1] * anatomy::AIR_DENSITY / (4.0 * PI);
+		modes.radiated[k] = pressure[AIRWAY_SECTIONS - 1] * mobility[AIRWAY_SECTIONS - 1] * anatomy::AIR_DENSITY / (4.0 * PI);
 	}
 
 	AirwayModes AirwayAcoustics::solve(const AirwayShape &shape, int wanted)

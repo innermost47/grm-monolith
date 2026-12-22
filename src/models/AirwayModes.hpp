@@ -14,7 +14,7 @@ namespace instrument
 		double hz[AIRWAY_MODES] = {};
 		double decay[AIRWAY_MODES] = {};	// 1/s
 		double glottis[AIRWAY_MODES] = {};	// sqrt(Pa / m^3)
-		double velum[AIRWAY_MODES] = {};	// the same at the soft palate, where air leaves for the nose
+		double velum[AIRWAY_MODES] = {};	// the same at the second door: the soft palate, or the lips of a sealed mouth
 		double radiated[AIRWAY_MODES] = {}; // times b', the pressure one metre in front of the lips
 		double end = 0.0; // m^2, of its open end
 

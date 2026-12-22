@@ -17,11 +17,11 @@ namespace instrument
 		AirwayModes nose(int singer, double narrowed) const; // its wings sucked in to that share of their width
 		double nostrils(int singer) const { return valve[singer]; } // m^2, the narrow place of the nose
 		double slimness() const { return slim; } // of that slit: its edge over a circle's of the same area
-		const AirwayModes &rest(int singer) const { return mouth[singer]; }
+		const AirwayModes &rest(int singer, bool sealed = false) const { return sealed ? blown[singer] : mouth[singer]; }
 
 	private:
 		SingerAirways();
-		AirwayModes below[SINGER_COUNT], nasal[SINGER_COUNT][anatomy::NASAL_SHAPES], mouth[SINGER_COUNT];
+		AirwayModes below[SINGER_COUNT], nasal[SINGER_COUNT][anatomy::NASAL_SHAPES], mouth[SINGER_COUNT], blown[SINGER_COUNT];
 		double valve[SINGER_COUNT], slim = 1.0;
 	};
 }

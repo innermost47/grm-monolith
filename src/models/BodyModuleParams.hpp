@@ -100,7 +100,9 @@ namespace instrument
 		SnareParams snare; // the snare unit the body drives (membranes only)
 
 		// Whether the player's own mouth makes the sound.
-		bool usesMouth() const { return geom == GEOM_VOCAL_TRACT || (exciter == ExciterVoice && vocal.style != vocal::Legacy); }
+		bool usesMouth() const { return geom == GEOM_VOCAL_TRACT || (exciter == ExciterVoice && vocal.style != vocal::Legacy) || exciter == ExciterLips; }
+		// Whether it is sealed on the instrument by the lips.
+		bool pressesMouth() const { return exciter == ExciterLips && geom != GEOM_VOCAL_TRACT; }
 
 		// Whether `next` is another instrument (a preset or a pattern sound was loaded) rather than this one being
 		// edited: an edit moves one selector at a time.
@@ -110,11 +112,11 @@ namespace instrument
 				(stringSet != next.stringSet) + (drum != next.drum) + (jingles != next.jingles) + (flute != next.flute) + (keyboardEnabled != next.keyboardEnabled) > 1;
 		}
 
-		// How far above the bore's own pitch the coupled lips sound (semitones). A keytracked bore is
-		// cut lower by as much, so that the drone and not the empty tube plays the note.
+		// How far above the bore's own pitch the lips sound (semitones), negative below. A keytracked bore is
+		// cut by as much, so that the drone and not the empty tube plays the note.
 		double lipPull() const
 		{
-			return exciter == ExciterLips && lips.didgeridoo && lips.phonation && isAirColumn(geom) ? LIPS_PULL_SEMITONES : 0.0;
+			return exciter == ExciterLips && isAirColumn(geom) ? LIPS_PULL_SEMITONES : 0.0;
 		}
 	};
 }

@@ -237,6 +237,13 @@ def lips():
     return arrow(icon, 236, 128, 192, 128)
 
 
+def burst():
+    """The lips let go: a puff of air leaves them."""
+    icon = Icon().polyline([(44, 60), (96, 116), (44, 128), (96, 140), (44, 196)])
+    icon.line(124, 104, 176, 72, THIN).line(124, 152, 176, 184, THIN)
+    return arrow(icon, 124, 128, 216, 128)
+
+
 def larynx():
     """The throat, its box sliding up and down."""
     icon = Icon().line(72, 32, 72, 224, THIN).line(184, 32, 184, 224, THIN)
@@ -269,7 +276,7 @@ ICONS = {
     "target-diameter": diameter, "target-bore-radius": bore_radius, "target-tract-length": tract_length,
     "target-undercut": undercut, "target-kettle": kettle, "target-bell": bell, "target-aspect": aspect,
     "target-taper": taper, "target-vowel": vowel, "target-mouth": mouth, "target-jaw": jaw,
-    "target-tongue": lambda: tongue_place(1, 0), "target-tongue-height": lambda: tongue_place(0, 1), "target-lips": lips,
+    "target-tongue": lambda: tongue_place(1, 0), "target-tongue-height": lambda: tongue_place(0, 1), "target-lips": lips, "target-burst": burst,
     "target-larynx": larynx, "target-velum": velum, "target-harmonic": harmonic,
 }
 

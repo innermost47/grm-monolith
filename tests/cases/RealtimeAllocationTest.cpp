@@ -92,8 +92,6 @@ namespace grmtest
 			if (e == instrument::ExciterLips)
 			{
 				settings.values["m1_geom"] = static_cast<float>(instrument::GEOM_CLOSED_TUBE);
-				settings.values["m1_lip_didj"] = 1.0f;
-				settings.values["m1_lip_phonation"] = 1.0f;
 				settings.values["m1_lip_call"] = 1.0f;
 			}
 			instrument::Model withExciter;

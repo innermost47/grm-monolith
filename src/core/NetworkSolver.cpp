@@ -143,17 +143,15 @@ namespace instrument
 			m.snare.coupling = s[p + snare[2]];
 			m.snare.strands = SNARE_STRAND_COUNTS[std::clamp(readChoice(s, p + snare[3]), 0, SNARE_STRAND_COUNT_CHOICES - 1)];
 			m.snare.level = s[p + snare[4]];
+			if (m.exciter == ExciterLips && isAirColumn(m.geom))
+				m.thickness = std::max(m.thickness, LIPS_NARROWEST_BORE);
 			m.force = s[p + "force"];
 			m.hardness = s[p + "hardness"];
-			m.lips.vowel = s[p + "lip_vowel"];
-			m.lips.vowelAmount = s[p + "lip_amount"];
-			m.lips.mouth = s[p + LIPS_MOUTH_ID];
 			m.lips.call = s[p + "lip_call"];
 			m.lips.interval = s[p + "lip_interval"];
 			m.lips.toot = s[p + "lip_toot"] >= 0.5f;
-			m.lips.phonation = s[p + LIPS_PHONATION_ID] >= 0.5f;
-			m.lips.didgeridoo = s[p + LIPS_DIDJ_ID] >= 0.5f;
 			m.lips.nose = s[p + "lip_nose"] >= 0.5f;
+			m.lips.shut = s[p + LIPS_SHUT_ID] >= 0.5f;
 			for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 				*m.mouth.organ(t) = s[p + mouth::of(t).id];
 			m.release = s[p + "release"];
@@ -394,7 +392,7 @@ namespace instrument
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.jawariCurve, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
 						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.leak, m.harmonic,
-						 m.lips.vowel, m.lips.vowelAmount, m.lips.call, m.lips.interval,
+						 m.lips.call, m.lips.interval,
 						 m.mouth.jaw, m.mouth.tongue, m.mouth.height, m.mouth.lips, m.mouth.larynx, m.mouth.velum}))
 				return false;
 		}

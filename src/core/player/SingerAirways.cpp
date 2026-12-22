@@ -50,6 +50,7 @@ namespace instrument
 					modes.velum[k] = modes.radiated[k] * 4.0 * PI / anatomy::AIR_DENSITY;
 			}
 			mouth[who] = AirwayAcoustics::solve(Mouth::airway(who, {}));
+			blown[who] = AirwayAcoustics::solve(Mouth::blowing(who, {}));
 		}
 	}
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/player/Embouchure.h"
 #include "core/player/Larynx.h"
 #include "core/player/Lungs.h"
 
@@ -11,7 +12,7 @@ namespace instrument
 	class Player
 	{
 	public:
-		explicit Player(unsigned seed) : lungs(seed + 8), larynx(seed), nose(seed + 7) {}
+		explicit Player(unsigned seed) : lungs(seed + 8), larynx(seed), nose(seed + 7), lips(seed + 9) {}
 		// A note begins. The same person goes on with the air they have; someone else arrives with `air` in the lungs (share
 		// of the vital capacity).
 		void take(int person, double air, double sampleRate);
@@ -32,6 +33,15 @@ namespace instrument
 		// Blows into an instrument: `flow` (m^3/s) at `pressure` (Pa), what the note asks for.
 		void blow(double pressure, double flow);
 		double blown(bool sniff = false); // the share of that pressure there is over this sample, none while breathing in; a `sniff` can be asked for
+		// Buzzes on an instrument, lips sealed on it. See Embouchure; `pressure` in Pa.
+		void press(const AirwayModes &sealedMouth) { lips.shape(sealedMouth); }
+		void buzz(double hold, double size, double note, double pressure, double flow);
+		void pinch(bool closed) { lips.shut(closed); } // the lips on a P, and off it
+		void tongue() { lips.start(rate); } // cuts the breath: the lips begin again
+		// Sings into that mouth at the same time: `strength` 0 leaves the glottis ajar, 1 shouts.
+		void call(double hz, double strength);
+		// The flow into the instrument (m^3/s), of which the lips feel the pressure for no flow and the impedance.
+		double buzzed(double support, bool sniff, double beyond, double impedance);
 		void rest(); // one sample between two notes
 		double sniff() const; // Pa, of the nose of someone who blows
 		const Lungs &chest() const { return lungs; }
@@ -43,6 +53,8 @@ namespace instrument
 		Lungs lungs;
 		Larynx larynx;
 		Nose nose; // of someone who blows; a singer's is behind the larynx
+		Embouchure lips;
+		double shout = 0.0, shut = 0.0; // Pa above the mouth's; how far the tongue cuts the mouth off the throat
 		bool sniffs = false;
 	};
 }

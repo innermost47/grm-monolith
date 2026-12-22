@@ -52,7 +52,7 @@ namespace
 			if (!NetworkSolver::solve(settings, 48000, *model))
 				return false;
 			if (names[slot] == "Factory / Didgeridoo" &&
-				(!model->modules[0].lips.phonation || !model->modules[0].lips.didgeridoo || model->modules[0].geom != GEOM_CLOSED_TUBE ||
+				(model->modules[0].exciter != ExciterLips || model->modules[0].geom != GEOM_CLOSED_TUBE ||
 				 model->modules[0].physicalF0 < 65.0 || model->modules[0].physicalF0 > 66.0 || model->modules[0].lips.call != 0.0 ||
 				 model->modules[1].geom != GEOM_OFF || model->modules[2].geom != GEOM_OFF || model->modules[3].geom != GEOM_OFF))
 				return false;

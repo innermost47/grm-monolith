@@ -53,41 +53,41 @@ int main()
 	std::printf("  lanes: ");
 	for (int i = 0; i < lanes->getNumItems(); ++i)
 		std::printf("%s%s", lanes->getItemText(i).toRawUTF8(), i + 1 < lanes->getNumItems() ? ", " : "\n");
-	bool hasVowel = false, hasMouth = false;
+	bool hasTongue = false, hasJaw = false;
 	for (int i = 0; i < lanes->getNumItems(); ++i)
 	{
-		hasVowel |= lanes->getItemText(i).startsWith("Vowel");
-		hasMouth |= lanes->getItemText(i).startsWith("Mouth");
+		hasTongue |= lanes->getItemText(i).startsWith("Tongue");
+		hasJaw |= lanes->getItemText(i).startsWith("Jaw");
 	}
-	check(hasVowel && hasMouth, "the didgeridoo's gestures are offered");
+	check(hasTongue && hasJaw, "the didgeridoo's gestures are offered");
 
 	const float width = static_cast<float>(board->getWidth()), top = 30.0f, bottom = static_cast<float>(board->getHeight()) - 6.0f;
 	const auto x = [&](double quarter) { return width * static_cast<float>(quarter / 16.0); };
-	lanes->setSelectedId(instrument::LfoVowel + 1, juce::sendNotificationSync);
-	const auto vowel = [&] { return now().curve(instrument::LfoVowel); };
+	lanes->setSelectedId(instrument::LfoTongue + 1, juce::sendNotificationSync);
+	const auto tongue = [&] { return now().curve(instrument::LfoTongue); };
 	const float centre = 0.5f * (top + bottom);
 	dragMouse(*board, {x(4.03), centre}, {x(4.03), centre}, 0, 2);
 	dragMouse(*board, {x(8.0), bottom}, {x(8.0), bottom}, 0, 2);
-	check(vowel().size() == 2 && near(vowel()[0].time, 4.0) && near(vowel()[1].time, 8.0), "a double click adds a point on the grid");
+	check(tongue().size() == 2 && near(tongue()[0].time, 4.0) && near(tongue()[1].time, 8.0), "a double click adds a point on the grid");
 	dragMouse(*board, {x(8.0), bottom}, {x(10.0), top - 20.0f});
-	check(vowel().size() == 2 && near(vowel()[1].time, 10.0) && vowel()[1].value > 0.99f, "a point is dragged, within the board");
+	check(tongue().size() == 2 && near(tongue()[1].time, 10.0) && tongue()[1].value > 0.99f, "a point is dragged, within the board");
 	processor->edits().move(false);
-	check(near(vowel()[1].time, 8.0), "undo takes the whole gesture back");
+	check(near(tongue()[1].time, 8.0), "undo takes the whole gesture back");
 	processor->edits().move(true);
-	check(near(vowel()[1].time, 10.0), "redo gives it again");
+	check(near(tongue()[1].time, 10.0), "redo gives it again");
 
 	dragMouse(*board, {x(3.0), top + 2.0f}, {x(11.0), top + 2.0f});
 	check(near(board->view().selectionStart, 3.0) && near(board->view().selectionEnd, 11.0), "dragging the board selects a stretch");
 	board->keyPressed(juce::KeyPress('D', juce::ModifierKeys::commandModifier, 0));
-	check(near(now().length, 19.0) && vowel().size() >= 4, "duplicating past the end makes the phrase longer");
+	check(near(now().length, 19.0) && tongue().size() >= 4, "duplicating past the end makes the phrase longer");
 	processor->edits().move(false);
-	check(near(now().length, 16.0) && vowel().size() == 2, "and is undone at once");
+	check(near(now().length, 16.0) && tongue().size() == 2, "and is undone at once");
 	board->setView(0.0, 16.0);
 
 	board->pencil = true;
 	dragMouse(*board, {x(12.0), bottom}, {x(14.0), top});
 	board->pencil = false;
-	check(vowel().size() >= 4 && near(vowel()[1].time, 10.0), "a drawn curve leaves the rest alone");
+	check(tongue().size() >= 4 && near(tongue()[1].time, 10.0), "a drawn curve leaves the rest alone");
 
 	const float strip = 4.0f;
 	dragMouse(*board, {x(16.0) - 2.0f, strip}, {x(12.0), strip});
@@ -114,7 +114,7 @@ int main()
 		p.loopStart = 0.0;
 		p.loopEnd = 32.0;
 		p.notes = {{0.0, 14.0, 36, 0.8f}, {14.0, 2.0, 38, 0.9f}, {15.5, 12.5, 36, 0.8f}, {29.0, 1.0, 43, 1.0f}, {30.0, 2.0, 41, 0.7f}};
-		p.curve(instrument::LfoVowel) = {{0.0, 0.1f, 0.4f}, {4.0, 0.9f}, {6.0, 0.3f, -0.5f}, {10.0, 0.75f}, {12.0, 0.2f}, {16.0, 0.95f, 0.6f}, {24.0, 0.15f}, {28.0, 0.8f}, {32.0, 0.1f}};
+		p.curve(instrument::LfoTongue) = {{0.0, 0.1f, 0.4f}, {4.0, 0.9f}, {6.0, 0.3f, -0.5f}, {10.0, 0.75f}, {12.0, 0.2f}, {16.0, 0.95f, 0.6f}, {24.0, 0.15f}, {28.0, 0.8f}, {32.0, 0.1f}};
 		p.curve(instrument::LfoMouth) = {{0.0, 0.6f}, {8.0, 0.2f}, {20.0, 0.9f}, {32.0, 0.6f}};
 		p.enabled = true;
 		p.arrange();
@@ -132,7 +132,7 @@ int main()
 		lanes->setSelectedId(1, juce::sendNotificationSync);
 		board->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
 		preview(editor, "phrase-editor-tall.png");
-		lanes->setSelectedId(instrument::LfoVowel + 1, juce::sendNotificationSync);
+		lanes->setSelectedId(instrument::LfoTongue + 1, juce::sendNotificationSync);
 	}
 
 	// A take: the processor plays, a controller moves the vowel, the editor writes it.
@@ -150,7 +150,7 @@ int main()
 		int index = 0;
 		for (const auto &def : instrument::ParameterRegistry::definitions())
 		{
-			if (def.id == instrument::ParameterRegistry::modulePrefix(0) + instrument::ParameterRegistry::lfoTargetSuffix(instrument::LfoVowel))
+			if (def.id == instrument::ParameterRegistry::modulePrefix(0) + instrument::ParameterRegistry::lfoTargetSuffix(instrument::LfoTongue))
 				midi.setMappedCC(index, 20);
 			++index;
 		}
@@ -170,7 +170,7 @@ int main()
 		data.isPlaying.store(false);
 		const auto taken = now();
 		// Blocks 60 to 160 at 120 BPM: quarters 1.2 to 3.2.
-		check(std::abs(Phrase::valueAt(taken.curve(instrument::LfoVowel), 2.2, false) - 50.0f / 127.0f) < 0.03f, "a MIDI controller is recorded in the curve");
+		check(std::abs(Phrase::valueAt(taken.curve(instrument::LfoTongue), 2.2, false) - 50.0f / 127.0f) < 0.03f, "a MIDI controller is recorded in the curve");
 		processor->edits().move(false);
 		check(now() == before, "one undo takes the whole take back");
 	}
@@ -185,7 +185,7 @@ int main()
 	check(board && (capture || (near(board->view().start, framing.start) && near(board->view().end, framing.end))) && board->view().lane == framing.lane,
 		  "a click on the preview finds the same framing");
 	button(editor, "Steps")->onClick();
-	check(!data.phrases.enabled(0, 0) && !now().curve(instrument::LfoVowel).empty(), "the steps come back and the phrase is kept");
+	check(!data.phrases.enabled(0, 0) && !now().curve(instrument::LfoTongue).empty(), "the steps come back and the phrase is kept");
 
 	// Steps become notes: a held step, a slide and a plain one, in each bar.
 	auto &steps = data.steps(1);

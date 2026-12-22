@@ -20,6 +20,7 @@ namespace instrument
 		constexpr double BARK = 0.36;			// quarters: 0.18 s at 120 BPM
 		constexpr double HOWL_RISE = 1.0 / 3.0, HOWL_HOLD = 0.6, HOWL_SETTLE = 0.32;
 		constexpr double CACKLE_TOP = 0.55;
+		constexpr double LIPS_SHUT = 0.2;		// quarters before a P bursts
 		constexpr double INHALE = 0.4;			// quarters: 0.2 s at 120 BPM
 
 		double inBeat(const Context &c) { return c.inBar - std::floor(c.inBar); }
@@ -112,12 +113,19 @@ namespace instrument
 		static const std::vector<GestureShape> nose = {
 			{"Breath before each bar", [](const Context &c) { return c.inBar >= c.barQuarters - INHALE ? 1.0 : 0.0; }},
 			{"Breath every other bar", [](const Context &c) { return c.bar % 2 == 1 && c.inBar >= c.barQuarters - INHALE ? 1.0 : 0.0; }}};
+		// The lips shut a little before the beat, and let go on it.
+		static const std::vector<GestureShape> burst = {
+			{"P on each beat", [](const Context &c) { return inBeat(c) >= 1.0 - LIPS_SHUT ? 1.0 : 0.0; }},
+			{"P off the beat", [](const Context &c) { return inBeat(c) >= 0.5 - LIPS_SHUT && inBeat(c) < 0.5 ? 1.0 : 0.0; }},
+			{"P-p-P", [](const Context &c)
+			 {
+				 const double x = std::fmod(c.inBar, 2.0);
+				 return (x >= 2.0 - LIPS_SHUT) || (x >= 0.75 - LIPS_SHUT && x < 0.75) || (x >= 1.5 - LIPS_SHUT && x < 1.5) ? 1.0 : 0.0;
+			 }}};
 		switch (target)
 		{
 		case LfoForce: return breath;
 		case LfoVowel:
-		case LfoVowelAmount:
-		case LfoMouth:
 		case LfoJaw:
 		case LfoTongue:
 		case LfoTongueHeight:
@@ -126,6 +134,7 @@ namespace instrument
 		case LfoCallPitch: return pitch;
 		case LfoToot: return toot;
 		case LfoNose: return nose;
+		case LfoShut: return burst;
 		default: return none;
 		}
 	}

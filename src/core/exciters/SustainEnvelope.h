@@ -12,6 +12,7 @@ namespace instrument
 		void release();
 		void stop();
 		double next();
+		bool isReleasing() const { return !rising && gain < 1.0; }
 		bool isActive() const { return gain > 0.0 || rising; }
 
 	private:

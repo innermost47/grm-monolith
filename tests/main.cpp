@@ -7,6 +7,7 @@
 #include "cases/ChoiceIconTest.h"
 #include "cases/ReleaseVersionTest.h"
 #include "cases/SnareUnitTest.h"
+#include "cases/DidjeridooTest.h"
 #include "cases/HostTailTest.h"
 #include "cases/LevelCalibrationTest.h"
 #include "cases/MultiOutputTest.h"
@@ -192,6 +193,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<BesselTest>());
 		runner.add(std::make_unique<ReleaseVersionTest>());
 		runner.add(std::make_unique<SnareUnitTest>());
+		runner.add(std::make_unique<DidjeridooTest>());
 		runner.add(std::make_unique<HostTailTest>());
 		runner.add(std::make_unique<LevelCalibrationTest>());
 		runner.add(std::make_unique<MultiOutputTest>());

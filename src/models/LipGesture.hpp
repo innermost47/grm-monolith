@@ -7,27 +7,20 @@
 
 namespace instrument
 {
+	// What someone who buzzes does besides holding a mouth (MouthGesture): the voice they sing into it, how far above the
+	// drone (semitones), the lips jumping to the next resonance, a breath through the nose, the
+	// lips shut on a P that bursts when they let go.
 	struct LipGesture
 	{
-		double vowel = LIPS_VOWEL_DEFAULT;
-		double vowelAmount = LIPS_AMOUNT_DEFAULT;
-		double mouth = LIPS_MOUTH_DEFAULT; // 0 small, 1 large
 		double call = 0.0;
 		double interval = LIPS_CALL_INTERVAL;
 		bool toot = false;
 		bool nose = false;
-		bool didgeridoo = false;
-		bool phonation = false;
+		bool shut = false;
 
 		void modulate(int target, double amount)
 		{
-			if (target == LfoVowel)
-				vowel = std::clamp(vowel + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
-			else if (target == LfoVowelAmount)
-				vowelAmount = std::clamp(vowelAmount + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
-			else if (target == LfoMouth)
-				mouth = std::clamp(mouth + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
-			else if (target == LfoCall)
+			if (target == LfoCall)
 				call = std::clamp(call + LFO_UNIT_DEPTH * amount, 0.0, 1.0);
 			else if (target == LfoCallPitch)
 				interval = std::clamp(interval + LFO_PITCH_DEPTH_SEMITONES * amount, -LIPS_CALL_MAX, LIPS_CALL_MAX);
@@ -35,6 +28,8 @@ namespace instrument
 				toot = static_cast<double>(toot) + amount >= 0.5;
 			else if (target == LfoNose)
 				nose = static_cast<double>(nose) + amount >= 0.5;
+			else if (target == LfoShut)
+				shut = static_cast<double>(shut) + amount >= 0.5;
 		}
 	};
 }

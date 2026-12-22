@@ -90,7 +90,7 @@ namespace grmtest
 		pass &= turn("Djembe", 48, "m1_force", 5.0f, 5.1f, SEPARATE);
 		pass &= turn("Didgeridoo", 36, "m1_lfo_rate", 1.0f, 1.1f);
 		pass &= turn("Didgeridoo", 36, "m1_force", 5.0f, 5.1f);
-		pass &= turn("Didgeridoo", 36, "m1_lip_vowel", 0.4f, 0.41f);
+		pass &= turn("Didgeridoo", 36, "m1_mouth_tongue", 0.4f, 0.41f);
 		pass &= turn("Man Singer", 48, "m1_force", 5.0f, 5.1f);
 		pass &= turn("Djembe", 48, "m1_force", 5.0f, 5.1f);
 		std::printf("--- %s: %s\n", name(), pass ? "PASSED" : "FAILED");

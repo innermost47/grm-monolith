@@ -31,6 +31,13 @@ namespace instrument::breath
 	constexpr double CHEEK_PUSH = 0.7; // of the pressure of the note
 	constexpr double REED_PRESSURE[] = {1500.0, 3000.0}, REED_FLOW[] = {1e-4, 2.5e-4}; // softest and loudest, estimates
 	constexpr double LIP_WIDTH = 0.012; // m, of the opening that blows a flute (estimate)
+	// Someone who buzzes: the glottis left ajar (Tarnopolsky et al., JASA 119, 2006, see it nearly shut), and the call sung
+	// over the drone, its folds brought together as it grows, up to so many times the least breath that makes a voice.
+	constexpr double LIP_PRESSURE[] = {800.0, 2000.0}, LIP_FLOW[] = {1.0e-4, 3.0e-4}; // softest and loudest drones, their figures 10 and 11
+	constexpr double PLAYING_GLOTTIS = 2.5e-5; // m^2
+	constexpr double SHOUTING_GAP = 3e-5; // m, half of what is left behind the folds (estimate)
+	constexpr double SHOUT = 16.0; // (estimate)
+	constexpr double TONGUE_SECONDS = 0.015, SHUT_OFF = 1e10; // for the tongue to shut the mouth off the throat; Pa.s/m^3
 	constexpr double EAR_DISTANCE = 0.3; // m, from the nose of someone who blows: it is nearer than the end of their pipe (estimate)
 	constexpr double STILL = 1e-6; // m^3/s, a nose that draws no more
 	constexpr double NOSE_SECONDS = 0.02; // for the air of a sniff to start and stop (estimate)

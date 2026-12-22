@@ -95,7 +95,7 @@ public:
 		addChildComponent(page);
 		page.onClick = [this]
 		{
-			showBodyRow = !showBodyRow;
+			++bay;
 			resized();
 		};
 		updateEnabledStates();
@@ -134,7 +134,7 @@ public:
 					  {prefix + instrument::vocal::HARMONIC_ID, ""}}},
 			{"RESONANCE", ids({"pos", "pickup", "loss", "tilt", "detune", "key_spread"})},
 			{"EXCITATION", ids({"exciter", "force", "hardness", "release"})},
-			{"LIPS", ids({"lip_toot", "lip_nose", "lip_vowel", instrument::LIPS_MOUTH_ID, "lip_amount", "lip_call", "lip_interval"})},
+			{"LIPS", ids({"lip_toot", "lip_nose", instrument::LIPS_SHUT_ID, "lip_call", "lip_interval"})},
 			{"STRING", ids({instrument::bridge::CURVE_ID})},
 			{"MOUTH", ids(organs)},
 			{"SNARES", ids(instrument::ParameterRegistry::snareUnitSuffixes())}};
@@ -265,19 +265,26 @@ private:
 		const bool lips = apply && watcher.usesLips();
 		const bool strings = apply && watcher.hasStringOptions();
 		const bool mouth = apply && watcher.hasMouth();
-		const bool both = lips && (watcher.hasSnares() || strings || mouth);
-		const juce::String bay = strings ? "STRING" : mouth ? "MOUTH" : "SNARES"; // under the module's own knobs
+		juce::StringArray rows; // under the module's own knobs
+		if (lips)
+			rows.add("LIPS");
+		if (mouth)
+			rows.add("MOUTH");
+		if (strings || (apply && watcher.hasSnares()) || rows.isEmpty())
+			rows.add(strings ? "STRING" : "SNARES");
+		const int row = static_cast<int>(bay % static_cast<std::size_t>(rows.size()));
 		if (apply)
 		{
-			showBodyRow &= both;
-			page.setVisible(both);
-			page.setButtonText(showBodyRow ? "Lips" : strings ? "String" : mouth ? "Mouth" : "Snares");
+			bay = static_cast<std::size_t>(row);
+			page.setVisible(rows.size() > 1);
+			const auto next = rows[(row + 1) % rows.size()];
+			page.setButtonText(next.substring(0, 1) + next.substring(1).toLowerCase());
 		}
 		for (auto &section : sections)
 		{
 			if (section.title == "STRING" || section.title == "MOUTH" || section.title == "SNARES" || section.title == "LIPS")
 			{
-				const bool visible = section.title == (lips && !showBodyRow ? "LIPS" : bay);
+				const bool visible = section.title == rows[row];
 				if (apply)
 				{
 					section.divider->setVisible(visible);
@@ -339,8 +346,6 @@ private:
 					if (apply && lipRow)
 					{
 						auto &knob = *knobs[j];
-						if (knob.paramId == modPrefix + instrument::LIPS_MOUTH_ID) knob.compactName = "Mouth";
-						if (knob.paramId == modPrefix + "lip_amount") knob.compactName = "Amount";
 						if (knob.paramId == modPrefix + "lip_interval") knob.compactName = "Pitch";
 						knob.label->setMinimumHorizontalScale(0.75f);
 						refreshLabel(knob);
@@ -520,7 +525,7 @@ private:
 	std::vector<Section> sections;
 	juce::TextButton page;
 	std::unique_ptr<ModulePowerSwitch> modulePower;
-	bool showBodyRow = false;
+	std::size_t bay = 0; // which of the rows that share the bottom
 	ModuleControlWatcher watcher;
 	std::unique_ptr<RoomKeyView> roomView;
 	std::unique_ptr<RoomModeWatcher> roomMode;

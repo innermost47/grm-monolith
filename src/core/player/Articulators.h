@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/AirwayModes.hpp"
+#include "models/AirwayShape.hpp"
 #include "models/BodyModuleParams.hpp"
 
 namespace instrument
@@ -27,7 +28,10 @@ namespace instrument
 		MouthGesture focused(double harmonic) const;
 		void solve(const BodyModuleParams &module);
 
+		AirwayShape shape(const MouthGesture &gesture) const;
+
 		int who = -1;
+		bool pressed = false; // on an instrument
 		unsigned count = 0;
 		double lengthened = 1.0, velar = 0.0, waited = 0.0;
 		// What the last answer was worked out from.

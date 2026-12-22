@@ -42,6 +42,8 @@ namespace instrument
 		}
 	}
 
+	AirwayShape Articulators::shape(const MouthGesture &g) const { return pressed ? Mouth::blowing(who, g) : Mouth::airway(who, g); }
+
 	MouthGesture Articulators::opened(const MouthGesture &gesture, double wanted) const
 	{
 		const double willing = std::min(1.0, gesture.lips / PARTED);
@@ -78,7 +80,7 @@ namespace instrument
 	{
 		const bool tract = p.geom == GEOM_VOCAL_TRACT;
 		// In front of any other body, an open mouth.
-		const MouthGesture wanted = tract ? p.mouth : anatomy::VOWEL_GESTURES[anatomy::VowelE];
+		const MouthGesture wanted = tract || pressed ? p.mouth : anatomy::VOWEL_GESTURES[anatomy::VowelE];
 		const double harmonic = tract && p.vocal.style == vocal::Overtone ? std::clamp(p.harmonic, vocal::FIRST_PARTIAL, vocal::LAST_PARTIAL) : 0.0;
 		const double stretch = tract ? p.size / vocal::TRACT_LENGTHS[who] : 1.0;
 		if (wanted == knobs && note == askedNote && harmonic == askedHarmonic && stretch == lengthened)
@@ -99,7 +101,7 @@ namespace instrument
 
 	void Articulators::solve(const BodyModuleParams &p)
 	{
-		AirwayAcoustics::follow(Mouth::airway(who, now), own);
+		AirwayAcoustics::follow(shape(now), own);
 		heard = stretched(own, lengthened);
 		++count;
 		velar = p.geom == GEOM_VOCAL_TRACT ? Mouth::velarOpening(who, now) : 0.0;
@@ -108,11 +110,12 @@ namespace instrument
 	const AirwayModes &Articulators::place(const BodyModuleParams &p, double note)
 	{
 		const int person = std::clamp(p.singer, 0, SINGER_COUNT - 1);
-		const bool other = person != who;
+		const bool other = person != who || pressed != p.pressesMouth();
 		if (other)
 		{
 			who = person;
-			own = SingerAirways::get().rest(who);
+			pressed = p.pressesMouth();
+			own = SingerAirways::get().rest(who, pressed);
 			askedNote = 0.0; // nothing of the last one's holds
 		}
 		const double before = lengthened;
@@ -127,7 +130,7 @@ namespace instrument
 
 	const AirwayModes &Articulators::move(const BodyModuleParams &p, double note, double seconds)
 	{
-		if (who != std::clamp(p.singer, 0, SINGER_COUNT - 1))
+		if (who != std::clamp(p.singer, 0, SINGER_COUNT - 1) || pressed != p.pressesMouth())
 			return place(p, note);
 		const double before = lengthened;
 		const MouthGesture goal = asked(p, note);

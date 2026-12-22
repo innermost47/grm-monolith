@@ -23,7 +23,6 @@ namespace instrument
 		constexpr int ATTACK_PERIODS = 10;
 		constexpr double FIRST_TENSION = 0.76; // pressed by the breath, the folds sing sharper than they ring
 		constexpr int FOLD_STEPS = 2; // per sample: the edges meet fast
-		constexpr double MIDDLE_HZ = 1.3;
 		constexpr double ARYTENOID_SECONDS = 0.04; // to swing the folds aside (estimate)
 		// Half the gap at the back of a deep breath, over the length of the folds: 1.5 cm^2 for a man (estimate).
 		constexpr double WIDE_OPEN = 0.3;
@@ -41,9 +40,14 @@ namespace instrument
 		constricted = false;
 		windpipe.tune(SingerAirways::get().lungs(who), sampleRate);
 		hiss.reset();
-		note = aside = flow = middle = last = clock = 0.0;
+		note = aside = flow = 0.0;
+		ready();
+	}
+
+	void Larynx::ready()
+	{
 		tension = FIRST_TENSION;
-		periods = 0;
+		ear.reset();
 	}
 
 	void Larynx::shape(const AirwayModes &tract, double velum) { head.tune(tract, who, velum, 1.0 / dt); }
@@ -76,49 +80,40 @@ namespace instrument
 		squeeze = apart;
 	}
 
-	// The singer hears the last two periods, so that a voice breaking into twos keeps its pitch.
 	void Larynx::listen(double wanted)
 	{
-		const double x = folds.lowerPosition();
-		middle += 2.0 * PI * MIDDLE_HZ * dt * (x - middle);
-		const double now = x - middle;
-		if (last < 0.0 && now >= 0.0)
-		{
-			crossed[0] = crossed[1];
-			crossed[1] = crossed[2];
-			crossed[2] = clock - dt * now / (now - last);
-			++periods;
-			if (periods > 2)
-			{
-				const double ratio = wanted * 0.5 * (crossed[2] - crossed[0]);
-				if (ratio > 0.4 && ratio < 2.5)
-					tension = std::clamp(tension * std::pow(ratio, periods < ATTACK_PERIODS ? EAR_ATTACK : EAR), TENSION_MIN, TENSION_MAX);
-			}
-		}
-		last = now;
-		clock += dt;
+		const double ratio = ear.hear(folds.lowerPosition(), wanted, dt);
+		if (ratio > 0.4 && ratio < 2.5)
+			tension = std::clamp(tension * std::pow(ratio, ear.periods() < ATTACK_PERIODS ? EAR_ATTACK : EAR), TENSION_MIN, TENSION_MAX);
 	}
 
 	double Larynx::next(double bend, double push, bool inhaling)
+	{
+		const double above = head.pressure();
+		const double passed = pass(above, head.impedance(), bend, push, inhaling);
+		head.advance(passed);
+		return passed;
+	}
+
+	double Larynx::pass(double above, double impedance, double bend, double push, bool inhaling)
 	{
 		aside += dt / ARYTENOID_SECONDS * ((inhaling ? 1.0 : 0.0) - aside);
 		const double away = aside * WIDE_OPEN * physique::PEOPLE[who].folds.length;
 		folds.adduct(0.0, behind + away);
 		ventricular.adduct(squeeze, away);
 		const double area = std::max(folds.area() + opening, SMALLEST_OPENING);
-		const double under = push - anatomy::LUNG_RESISTANCE * flow - windpipe.pressure(), above = head.pressure();
+		const double under = push - anatomy::LUNG_RESISTANCE * flow - windpipe.pressure();
 
 		// Both tubes answer this sample's flow at once: solve Bernoulli with their impedance.
-		const double drop = under - above + hiss.next(flow, area, dt), load = head.impedance() + windpipe.impedance();
+		const double drop = under - above + hiss.next(flow, area, dt), load = impedance + windpipe.impedance();
 		const auto loss = [](double opening) { return JET_LOSS * anatomy::AIR_DENSITY / (2.0 * opening * opening); };
 		const double upper = constricted ? loss(std::max(ventricular.area(), SMALLEST_LEAK)) : 0.0;
 		const double jet = loss(area) + upper; // one jet after the other
 		flow = std::copysign((std::sqrt(load * load + 4.0 * jet * std::abs(drop)) - load) / (2.0 * jet), drop);
-		head.advance(flow);
 		windpipe.advance(flow);
 
 		const double stretch = tension * bend;
-		const double beforeFolds = under - windpipe.impedance() * flow, beyond = above + head.impedance() * flow;
+		const double beforeFolds = under - windpipe.impedance() * flow, beyond = above + impedance * flow;
 		const double between = beyond + upper * flow * std::abs(flow);
 		for (int i = 0; i < FOLD_STEPS; ++i)
 		{
@@ -126,7 +121,7 @@ namespace instrument
 			if (constricted)
 				ventricular.move(between, beyond, bend * bend, dt / FOLD_STEPS);
 		}
-		if (aside < SINGING)
+		if (aside < SINGING && push != 0.0)
 			listen(note * bend);
 		return flow;
 	}

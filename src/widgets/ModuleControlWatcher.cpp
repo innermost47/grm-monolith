@@ -64,7 +64,7 @@ bool ModuleControlWatcher::usesLips() const
 
 bool ModuleControlWatcher::hasMouth() const
 {
-	return module && body() == instrument::GEOM_VOCAL_TRACT;
+	return module && (body() == instrument::GEOM_VOCAL_TRACT || usesLips());
 }
 
 bool ModuleControlWatcher::hasSnares() const

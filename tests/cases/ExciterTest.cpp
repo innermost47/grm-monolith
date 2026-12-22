@@ -9,7 +9,6 @@
 #include "core/exciters/ContactModel.h"
 #include "core/exciters/LipsExciter.h"
 #include "core/exciters/StrikePulse.h"
-#include "core/DidjRadiation.h"
 #include <cstdio>
 #include <vector>
 #include "core/CoreConstants.hpp"
@@ -31,6 +30,7 @@ namespace grmtest
 {
 	namespace
 	{
+		constexpr double DRONE_HZ = 70.0;
 		struct Note
 		{
 			int geom;
@@ -174,52 +174,6 @@ namespace grmtest
 			std::printf("      %s: sustain %.1f dB, pitch %.1f Hz (body %.1f Hz), %.1f dB down after release\n", label, sustain, pitch, n.frequency, decay);
 			return std::isfinite(sustain) && sustain > -200.0 && std::abs(pitch / n.frequency - 1.0) <= pitchTolerance && decay >= MIN_RELEASE_DROP_DB;
 		}
-		// DFT of the driving-point impulse response in MPa s/m^3.
-		double tractMagnitude(double rate, double vowel, double hz)
-		{
-			using namespace instrument;
-			LipTract tract;
-			tract.tune(vowel, rate, true);
-			std::complex<double> z{};
-			for (int i = 0; i < rate / 10; ++i)
-			{
-				// Cancel the bilinear inertance pole at Nyquist, then divide out the probe.
-				const double flow = i < 2 ? 1.0 : 0.0;
-				const double p = tract.history() + tract.impedance() * flow;
-				tract.advance(flow);
-				z += p * std::polar(1.0, -2.0 * PI * hz * i / rate);
-			}
-			return std::abs(z) / (2.0 * std::cos(PI * hz / rate)) * LIPS_LUNG_RESISTANCE / (1e6 * LIPS_TRACT_GAIN);
-		}
-
-		bool cheekBreath()
-		{
-			using namespace instrument;
-			ExcitationContext c;
-			c.frequency = c.lipFrequency = DIDJ_DRONE_HZ;
-			c.force = PARAM_FORCE_MAX;
-			c.lips.didgeridoo = c.lips.phonation = true;
-			c.lips.call = 1.0;
-			LipsExciter voice;
-			voice.noteOn(c);
-			double held = 0.0, resumed = 0.0;
-			for (int i = 0; i < c.sampleRate; ++i)
-			{
-				if (i == static_cast<int>(c.sampleRate / 4))
-				{
-					c.lips.nose = true;
-					voice.update(c);
-				}
-				const double sample = voice.next({});
-				if (!std::isfinite(sample))
-					return false;
-				if (i > 0.30 * c.sampleRate && i < 0.40 * c.sampleRate)
-					held += sample * sample;
-				if (i > 0.80 * c.sampleRate && i < 0.90 * c.sampleRate)
-					resumed += sample * sample;
-			}
-			return expect(held > 0.0 && resumed > held, "cheek reservoir maintains flow then recovers %.6g / %.6g", held, resumed);
-		}
 
 		// One breath does not last for ever in a flute, a reed or a didgeridoo. The player stops for another, or lets the
 		// cheeks blow while the nose draws: then the sound never stops.
@@ -234,10 +188,9 @@ namespace grmtest
 			{
 				ExcitationContext c;
 				c.sampleRate = RATE;
-				c.frequency = c.lipFrequency = DIDJ_DRONE_HZ;
+				c.frequency = c.lipFrequency = DRONE_HZ;
 				c.breathing = CircularBreath;
-				c.lips.didgeridoo = c.lips.phonation = true;
-				const double beat = SECONDS_PER_MINUTE / bpm;
+								const double beat = SECONDS_PER_MINUTE / bpm;
 				c.bars.beats = beats;
 				c.bars.seconds = beats * beat;
 				LipsExciter lips;
@@ -285,10 +238,10 @@ namespace grmtest
 				for (const double effort : {0.0, 0.5, 1.0})
 				{
 					const auto between = [effort](double low, double high) { return low * std::pow(high / low, effort); };
-					const double flow = between(DIDJ_FLOW_LOW, DIDJ_FLOW_HIGH);
+					const double flow = between(breath::LIP_FLOW[0], breath::LIP_FLOW[1]);
 					Player player{EXCITER_NOISE_SEED};
 					player.take(0, breath::FULL, RATE);
-					player.blow(between(DIDJ_PRESSURE_LOW, DIDJ_PRESSURE_HIGH), flow);
+					player.blow(between(breath::LIP_PRESSURE[0], breath::LIP_PRESSURE[1]), flow);
 					int sniffs = 0;
 					double drawing = 0.0, inhaled = 0.0, blown = 0.0, emptiest = 1.0, off = 0.0;
 					bool drew = false;
@@ -321,7 +274,7 @@ namespace grmtest
 			Player player{EXCITER_NOISE_SEED};
 			player.take(0, breath::FULL, RATE);
 			player.breathe(RunsOut);
-			player.blow(DIDJ_PRESSURE_LOW, DIDJ_FLOW_HIGH);
+			player.blow(breath::LIP_PRESSURE[0], breath::LIP_FLOW[1]);
 			for (int i = 0; i < static_cast<int>(3.0 * RATE); ++i)
 				player.blown();
 			const double spent = player.chest().air();
@@ -351,7 +304,7 @@ namespace grmtest
 			constexpr double RATE = 48000.0, BAR = 2.0, SECONDS = 60.0;
 			Player player{EXCITER_NOISE_SEED};
 			player.take(0, breath::FULL, RATE);
-			player.blow(DIDJ_PRESSURE_LOW, 1.7 * DIDJ_FLOW_LOW);
+			player.blow(breath::LIP_PRESSURE[0], 1.7 * breath::LIP_FLOW[0]);
 			std::vector<double> heard, volumes, levels;
 			double drawn = 0.0, edges = 0.0, middle = 0.0, last = 0.0;
 			for (int i = 0; i < static_cast<int>(SECONDS * RATE); ++i)
@@ -406,11 +359,10 @@ namespace grmtest
 			{
 				ExcitationContext c;
 				c.sampleRate = RATE;
-				c.frequency = c.lipFrequency = flute != nullptr ? 440.0 : DIDJ_DRONE_HZ;
+				c.frequency = c.lipFrequency = flute != nullptr ? 440.0 : DRONE_HZ;
 				c.flute = flute;
 				c.breathing = habit;
-				c.lips.didgeridoo = c.lips.phonation = true;
-				exciter.noteOn(c);
+								exciter.noteOn(c);
 				int silent = 0, breaths = 0;
 				bool quiet = false;
 				double energy = 0.0, usual = 0.0;
@@ -452,133 +404,6 @@ namespace grmtest
 			return pass;
 		}
 
-		bool coupledCalls(double rate)
-		{
-			using namespace instrument;
-			ExcitationContext c;
-			c.frequency = c.lipFrequency = DIDJ_DRONE_HZ;
-			c.sampleRate = rate;
-			c.lips.didgeridoo = c.lips.phonation = true;
-			c.lips.vowelAmount = 1.0;
-			c.lips.interval = SEMITONES_PER_OCTAVE * std::log2(1.5);
-			LipsExciter drone, voice;
-			drone.noteOn(c);
-			c.lips.call = 1.0;
-			voice.noteOn(c);
-			std::complex<double> silent{}, difference{}, sung{}, sum{};
-			for (int i = 0; i < 2 * rate; ++i)
-			{
-				// Impose a known 70 Hz downstream motion. A free lip valve can
-				// detune or lock to the voice, invalidating fixed-bin checks.
-				const DrivePoint point{c.targetVelocity() * std::sin(2.0 * PI * DIDJ_DRONE_HZ * i / rate)};
-				const double a = drone.next(point), b = voice.next(point);
-				if (!std::isfinite(a + b))
-					return false;
-				if (i < rate)
-					continue;
-				const double angle = -PI * DIDJ_DRONE_HZ * i / rate;
-				silent += a * std::polar(1.0, angle);
-				difference += b * std::polar(1.0, angle);
-				sung += b * std::polar(1.0, 3 * angle);
-				sum += b * std::polar(1.0, 5 * angle);
-			}
-			const double floor = std::abs(silent);
-			const bool sidebands = std::abs(difference) > floor && std::abs(sum) > floor && std::abs(sung) > floor;
-			return expect(sidebands, "70 + 105 Hz probe, components at 35/105/175 Hz %.6g %.6g %.6g",
-				std::abs(difference) / rate, std::abs(sung) / rate, std::abs(sum) / rate);
-		}
-
-		bool lipLoads()
-		{
-			using namespace instrument;
-			ExcitationContext context;
-			context.frequency = 70.0;
-			context.lips.vowel = 1.0;
-			context.lips.vowelAmount = 0.0;
-			LipsExciter legacy, didj;
-			legacy.noteOn(context);
-			context.lips.didgeridoo = true;
-			didj.noteOn(context);
-			for (int i = 0; i < 4800; ++i)
-				if (legacy.next({}) != didj.next({}))
-					return false;
-
-			context.lips.vowelAmount = 1.0;
-			didj.update(context);
-			for (int i = 0; i < 4800; ++i)
-			{
-				// Compare exactly the same valve, noise and pressure history at both loads.
-				auto loaded = didj;
-				const double free = didj.next({});
-				if (free > 0.0)
-				{
-					const double coupled = loaded.next({0.0, 1.0 / context.resistance()});
-					return expect(coupled > 0.0 && coupled < free,
-						"positive downstream load reduces drive from %.6g to %.6g N", free, coupled);
-				}
-			}
-			return false;
-		}
-
-		bool didgeridooTract(double rate)
-		{
-			const auto z = [rate](double v, double hz) { return tractMagnitude(rate, v, hz); };
-			const double open = z(0, 1450), narrow = z(0.5, 1450), high = z(1, 2025);
-			// Independent continuous circuit reference at 2025 Hz is 3.24 MPa s/m^3.
-			bool ok = expect(open < narrow && narrow > z(0.5, 2025) && high > z(1, 1450)
-				&& std::abs(high - 3.24) < 0.1 && z(1, 1500) < 0.4 && z(1, 2500) < 0.4,
-				"tract open %.3f, narrow %.3f, raised %.3f MPa s/m^3", open, narrow, high);
-			instrument::LipTract tract;
-			for (int i = 0; i < rate; ++i)
-			{
-				if (i % 32 == 0)
-					tract.tune(0.5 + 0.5 * std::sin(4.0 * instrument::PI * i / rate), rate, true);
-				const double flow = std::sin(2.0 * instrument::PI * 70 * i / rate);
-				const double p = tract.history() + tract.impedance() * flow;
-				tract.advance(flow);
-				if (!std::isfinite(p) || std::abs(p) > instrument::LIPS_PRESSURE_LIMIT)
-					return false;
-			}
-			return ok;
-		}
-
-		// A steady first mode must radiate the stored mean power of each harmonic.
-		// Levels are relative, so the common scale is fitted before comparing.
-		bool didgeridooRadiation(double rate)
-		{
-			using namespace instrument;
-			constexpr double drone = 70.0, settle = 0.5, span = 1.0;
-			constexpr int last = 40;
-			bool ok = true;
-			for (int profile = 0; profile < 3; ++profile)
-			{
-				DidjRadiation radiation;
-				LipGesture lips;
-				lips.vowel = 0.5 * profile;
-				lips.vowelAmount = 1.0;
-				radiation.tune(drone, rate, lips);
-				std::vector<float> out;
-				const int total = static_cast<int>((settle + span) * rate);
-				for (int i = 0; i < total; ++i)
-				{
-					const auto sample = static_cast<float>(radiation.tick(std::cos(2.0 * PI * drone * i / rate)));
-					out.insert(out.end(), {sample, sample});
-				}
-				double deviations[last + 1] = {}, offset = 0.0;
-				for (int n = didj::FIRST; n <= last; ++n)
-				{
-					deviations[n] = BandEnergy::spectrumDb(out, rate, settle, span, (n - 0.1) * drone, (n + 0.1) * drone)
-						- didj::LEVELS[static_cast<std::size_t>(profile)][static_cast<std::size_t>(n - didj::FIRST)];
-					offset += deviations[n] / (last - didj::FIRST + 1);
-				}
-				double worst = 0.0;
-				for (int n = didj::FIRST; n <= last; ++n)
-					worst = std::max(worst, std::abs(deviations[n] - offset));
-				ok &= expect(worst < 0.5, "radiation profile %.0f at %.0f Hz follows the table within %.2f dB", profile, rate, worst);
-			}
-			return ok;
-		}
-
 		// A stronger blow never makes a mode quieter, whatever the mallet and the pitch, and a stick climbs evenly.
 		bool evenBlows()
 		{
@@ -609,105 +434,13 @@ namespace grmtest
 			return expect(worst > 0.0 && steep < steepest, "a stronger blow is louder at every pitch: by %.2f dB at least, %.2f dB at most with a stick", worst, steep);
 		}
 
-		// Recorded drones keep energy up to 16 kHz: the factory one must not stop short, as under a filter.
-		bool didgeridooAir()
-		{
-			struct Band
-			{
-				double low, high, quietest, loudest; // dB of the whole, span of the drones listed in core/DidjConstants.hpp
-			};
-			constexpr Band bands[] = {{6400.0, 9600.0, -50.0, -39.0}, {9600.0, 12800.0, -58.0, -45.0}, {12800.0, 16000.0, -68.0, -50.0}};
-			constexpr double tolerance = 5.0;
-			RenderScenario s;
-			s.sampleRate = 48000.0;
-			s.durationSeconds = 1.6;
-			s.parameterOverrides = PresetSound::load("Didgeridoo");
-			s.events = {ScenarioEvent::noteOn(0.05, 36, 0.8f)};
-			const auto out = OfflineRenderer().render(s);
-			const auto level = [&](double low, double high) { return BandEnergy::spectrumDb(out, s.sampleRate, 1.0, 0.3, low, high); };
-			const double whole = level(20.0, 16000.0);
-			bool ok = true;
-			for (const auto &b : bands)
-			{
-				const double db = level(b.low, b.high) - whole;
-				ok &= expect(db > b.quietest - tolerance && db < b.loudest + tolerance, "didgeridoo from %.0f Hz to %.0f Hz: %.1f dB of the whole", b.low, b.high, db);
-			}
-			return ok;
-		}
-
-		// A smaller mouth resonates higher: energy leaves the 1 kHz region for the 2 kHz one.
-		bool mouthSize(double rate)
-		{
-			using namespace instrument;
-			const auto balance = [rate](double mouth)
-			{
-				LipGesture lips;
-				lips.vowel = 0.5;
-				lips.vowelAmount = 1.0;
-				lips.mouth = mouth;
-				DidjRadiation radiation;
-				radiation.tune(DIDJ_DRONE_HZ, rate, lips);
-				std::vector<float> out;
-				for (int i = 0; i < 0.7 * rate; ++i)
-				{
-					const auto sample = static_cast<float>(radiation.tick(std::sin(2.0 * PI * DIDJ_DRONE_HZ * i / rate)));
-					out.insert(out.end(), {sample, sample});
-				}
-				return BandEnergy::spectrumDb(out, rate, 0.2, 0.5, 2000, 2700) - BandEnergy::spectrumDb(out, rate, 0.2, 0.5, 850, 1300);
-			};
-			const double small = balance(0.0), neutral = balance(0.5), large = balance(1.0);
-			return expect(small > neutral + 4.0 && neutral > large + 1.0,
-				"mouth 2 kHz over 1 kHz: small %.1f, neutral %.1f, large %.1f dB", small, neutral, large);
-		}
-
-		// The voice gates the lip flow: sidebands around the radiated harmonics. The gate keeps
-		// the mean power of unrelated tones. At a locked 3:2 ratio they interfere, hence the 2 dB margin.
-		bool voiceGrowl(double rate)
-		{
-			using namespace instrument;
-			const auto render = [rate](double call)
-			{
-				ExcitationContext c;
-				c.frequency = c.lipFrequency = DIDJ_DRONE_HZ;
-				c.sampleRate = rate;
-				c.lips.didgeridoo = c.lips.phonation = true;
-				c.lips.call = call;
-				c.lips.interval = SEMITONES_PER_OCTAVE * std::log2(1.5);
-				LipsExciter lips;
-				lips.noteOn(c);
-				DidjRadiation radiation;
-				radiation.tune(DIDJ_DRONE_HZ, rate, c.lips);
-				std::vector<float> out;
-				for (int i = 0; i < 1.5 * rate; ++i)
-				{
-					const double velocity = std::sin(2.0 * PI * DIDJ_DRONE_HZ * i / rate);
-					lips.next({c.targetVelocity() * velocity});
-					const auto sample = static_cast<float>(radiation.tick(velocity) * lips.voiceGate());
-					out.insert(out.end(), {sample, sample});
-				}
-				return out;
-			};
-			const auto drone = render(0.0), growl = render(0.9);
-			const auto level = [rate](const std::vector<float> &out, double order)
-			{
-				return BandEnergy::spectrumDb(out, rate, 0.5, 1.0, (order - 0.1) * DIDJ_DRONE_HZ, (order + 0.1) * DIDJ_DRONE_HZ);
-			};
-			// Voice at 3/2 of the drone: H8 and H6 spread to 6.5 and 7.5.
-			const double clean = level(drone, 6.5) - level(drone, 8), rough = level(growl, 6.5) - level(growl, 8);
-			const double change = BandEnergy::spectrumDb(growl, rate, 0.5, 1.0, 200, 5000) - BandEnergy::spectrumDb(drone, rate, 0.5, 1.0, 200, 5000);
-			return expect(clean < -60.0 && rough > -15.0 && std::abs(change) < 2.0,
-				"growl sideband %.1f dB without voice, %.1f dB with, level change %.1f dB", clean, rough, change);
-		}
 	}
 
 	bool ExciterTest::run()
 	{
 		using namespace instrument;
-		bool ok = lipLoads() && cheekBreath() && (playersBreathe() & breathsInTime() & sniffsRefill() & sniffsLive());
-		ok &= didgeridooAir();
+		bool ok = (playersBreathe() & breathsInTime() & sniffsRefill() & sniffsLive());
 		ok &= evenBlows();
-		for (double rate : {44100.0, 48000.0, 96000.0})
-			ok &= didgeridooTract(rate) && coupledCalls(rate) && didgeridooRadiation(rate) && voiceGrowl(rate) && mouthSize(rate);
 
 		// Strikes and plucks are sample-rate independent.
 		for (int exciter : {ExciterStrike, ExciterPluck})

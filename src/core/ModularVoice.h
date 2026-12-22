@@ -4,7 +4,7 @@
 #include <bitset>
 #include <utility>
 #include "core/LidFilter.h"
-#include "core/DidjRadiation.h"
+#include "core/Bell.h"
 #include "core/PipeMembrane.h"
 #include "core/HeadRadiation.h"
 #include "core/CoreConstants.hpp"
@@ -170,7 +170,7 @@ namespace instrument
 		int controlCountdown = 0;
 
 		ResonatorBank bodies[NUM_MODULES];
-		DidjRadiation radiation[NUM_MODULES];
+		Bell bells[NUM_MODULES]; // of the bores that lips blow into
 		PipeMembrane film[NUM_MODULES];
 		HeadRadiation headAir[NUM_MODULES];
 		SympatheticCoupling sympathy;

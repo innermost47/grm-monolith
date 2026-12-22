@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <random>
 #include "core/exciters/Exciter.h"
-#include "core/exciters/LipTract.h"
 #include "core/exciters/SustainEnvelope.h"
 #include "core/player/Player.h"
 
 namespace instrument
 {
+	// A player whose lips buzz on the body, an air column first of all: lungs, throat, mouth and lips work in real units
+	// against the pressure and the flow of the bore. Another body is felt as a bore that would resist as much.
 	class LipsExciter final : public Exciter
 	{
 	public:
@@ -19,29 +19,19 @@ namespace instrument
 		double next(const DrivePoint &point) override;
 		bool isActive() const override { return envelope.isActive(); }
 		double nasalSound() const override { return player.sniff(); }
+		bool sniffing() const override { return envelope.isActive() && player.chest().sniffing(); }
 		void stop() override
 		{
 			envelope.stop();
 			player.leave();
 		}
-		// Voice gating of the lip flow at the last sample, unit mean square, 1 without a voice.
-		double voiceGate() const { return gate; }
 
 	private:
+		void attack(double sampleRate);
 		SustainEnvelope envelope;
-		LipTract tract;
 		Player player{EXCITER_NOISE_SEED + 6};
-		std::minstd_rand rng{EXCITER_NOISE_SEED + 2};
-		std::uniform_real_distribution<double> noise{-1.0, 1.0};
-		double scale = 1.0, drive = 0.0, blowing = 0.0;
-		double opening = 0.0, speed = 0.0;
-		double rotation = 0.0, targetRotation = 0.0, smoothing = 0.0;
-		double amount = 0.0, targetAmount = 0.0;
-		double call = 0.0, targetCall = 0.0, phase = 0.0, phaseStep = 0.0;
-		double cheeks = 0.0, inhalation = 0.0, inhaleStep = 0.0;
-		double jetRatio = 1.0;
-		double targetStep = 0.0, sourceDepth = 0.0, cheekDrop = 0.0, apertureDrop = 0.0, attackSeconds = 0.0;
-		double gate = 1.0;
-		bool breathing = false, sniffing = false, phonation = false;
+		double perVelocity = 0.0, perFlow = 0.0; // Pa for m/s of the body, N for m^3/s
+		int held = 0; // samples, the tongue still on the lips
+		bool toot = false, sniff = false;
 	};
 }

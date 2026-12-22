@@ -43,8 +43,8 @@ namespace instrument
 			}
 		}
 
-		// A sound saved with a vowel knob: its organs go where that vowel puts them, and an LFO on the vowel moves the one
-		// that travels most there.
+		// A sound saved with a vowel knob, a sung mouth's or that of lips on an instrument: its organs go where that vowel
+		// puts them, and an LFO on the vowel moves the one that travels most there.
 		void openMouths(juce::XmlElement &parameters)
 		{
 			constexpr double NEARBY = 0.05;
@@ -52,10 +52,15 @@ namespace instrument
 			{
 				const juce::String prefix(ParameterRegistry::modulePrefix(module));
 				const auto find = [&](const juce::String &suffix) { return parameters.getChildByAttribute(APVTS_PARAM_ID, prefix + suffix); };
-				const auto *geom = find("geom");
-				if (geom == nullptr || geom->getIntAttribute(APVTS_PARAM_VALUE) != GEOM_VOCAL_TRACT || find(mouth::of(LfoJaw).id) != nullptr)
+				const auto is = [&](const char *suffix, int value)
+				{
+					const auto *param = find(suffix);
+					return param != nullptr && param->getIntAttribute(APVTS_PARAM_VALUE) == value;
+				};
+				const bool sung = is("geom", GEOM_VOCAL_TRACT);
+				if ((!sung && !is("exciter", ExciterLips)) || find(mouth::of(LfoJaw).id) != nullptr)
 					continue;
-				const auto *shape = find("shape");
+				const auto *shape = find(sung ? "shape" : LIPS_VOWEL_ID);
 				const double vowel = shape != nullptr ? shape->getDoubleAttribute(APVTS_PARAM_VALUE) : 0.0;
 				auto place = Mouth::vowel(vowel), under = Mouth::vowel(vowel - NEARBY), over = Mouth::vowel(vowel + NEARBY);
 				const double span = std::min(vowel + NEARBY, 1.0) - std::max(vowel - NEARBY, 0.0);
@@ -76,7 +81,12 @@ namespace instrument
 				{
 					const juce::String lfo(ParameterRegistry::lfoPrefix("", slot));
 					auto *target = find(lfo + "lfo_target");
-					if (target == nullptr || target->getIntAttribute(APVTS_PARAM_VALUE) != LfoShape)
+					if (target == nullptr)
+						continue;
+					const int moved = target->getIntAttribute(APVTS_PARAM_VALUE);
+					if (moved == LfoMouth || moved == LfoVowelAmount) // the size of the mouth, and how much of it was heard
+						target->setAttribute(APVTS_PARAM_VALUE, moved == LfoMouth ? LfoJaw : LfoTongueHeight);
+					if (moved != (sung ? LfoShape : LfoVowel))
 						continue;
 					target->setAttribute(APVTS_PARAM_VALUE, busiest);
 					if (auto *depth = find(lfo + "lfo_depth"))
@@ -117,6 +127,7 @@ namespace instrument
 		shiftLfoTargets(parameters, LIPS_MOUTH_ID, LfoMouth);
 		for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 			shiftLfoTargets(parameters, mouth::of(t).id, t);
+		shiftLfoTargets(parameters, LIPS_SHUT_ID, LfoShut);
 		openMouths(parameters);
 		fillMissing(parameters);
 	}

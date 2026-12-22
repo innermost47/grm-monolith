@@ -11,7 +11,7 @@ namespace instrument::mouth
 	constexpr Organ ORGANS[] = {{"mouth_jaw", "Jaw", "jaw"}, {"mouth_tongue", "Tongue", "tongue"}, {"mouth_height", "Height", "tongue-height"},
 		{"mouth_lips", "Lips", "lips"}, {"mouth_larynx", "Larynx", "larynx"}, {"mouth_velum", "Velum", "velum"}};
 	constexpr int COUNT = sizeof(ORGANS) / sizeof(*ORGANS);
-	static_assert(LfoJaw + COUNT == LfoRateBase);
+	static_assert(LfoJaw + COUNT == LfoVelum + 1);
 	constexpr const Organ &of(int target) { return ORGANS[target - LfoJaw]; }
 	constexpr bool isOrgan(int target) { return target >= LfoJaw && target < LfoJaw + COUNT; }
 }

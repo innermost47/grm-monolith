@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
+#include "core/player/MouthAnatomy.hpp"
 #include "core/StepCurves.h"
 #include "core/JingleCluster.h"
 #include "core/Drums.h"
@@ -89,7 +90,7 @@ namespace instrument
 			bodyStale[i] = false;
 			modOut[i] = modOutL[i] = modOutR[i] = 0.0;
 			bodies[i].reset();
-			radiation[i].reset();
+			bells[i].reset();
 			film[i].reset();
 			headAir[i].reset();
 			exciters[i].stop();
@@ -117,9 +118,19 @@ namespace instrument
 			return false;
 		if (exciters[i].sniffing())
 		{
-			p.mouth.jaw = p.mouth.lips = 0.0;
-			p.mouth.velum = 1.0;
+			if (p.pressesMouth())
+			{
+				p.mouth.tongue = anatomy::SHUTTING_TONGUE;
+				p.mouth.height = anatomy::SHUTTING_HEIGHT;
+			}
+			else
+			{
+				p.mouth.jaw = p.mouth.lips = 0.0;
+				p.mouth.velum = 1.0;
+			}
 		}
+		if (p.pressesMouth() && p.lips.toot)
+			p.mouth.height = std::min(p.mouth.height, anatomy::TOOTING_HEIGHT);
 		const unsigned before = mouths[i].moves();
 		const bool sounding = exciters[i].isActive() || awake[i];
 		p.airway = sounding ? &mouths[i].move(p, playedNote(i, p), seconds) : &mouths[i].place(p, playedNote(i, p));
@@ -164,6 +175,9 @@ namespace instrument
 		if (p.exciter == ExciterLips)
 		{
 			c.lips = p.lips;
+			c.lipSpread = p.mouth.lips;
+			c.bore = isAirColumn(p.geom) ? bodies[i].bore() : 0.0;
+			c.mouth = p.pressesMouth() && p.airway != nullptr ? *p.airway : AirwayModes{};
 			c.lipFrequency = p.geom == GEOM_VOCAL_TRACT ? c.frequency * (p.lips.toot ? 2.0 : 1.0)
 				: bodies[i].lipResonance(p.lips.toot, c.frequency);
 			c.lipPull = std::exp2(p.lipPull() / SEMITONES_PER_OCTAVE);
@@ -575,7 +589,7 @@ namespace instrument
 	{
 		exciters[moduleIdx].stop();
 		bodies[moduleIdx].reset();
-		radiation[moduleIdx].reset();
+		bells[moduleIdx].reset();
 		film[moduleIdx].reset();
 		headAir[moduleIdx].reset();
 		lid[moduleIdx].reset();
@@ -843,13 +857,10 @@ namespace instrument
 			context.shake = shaking::cadence(params.shakeCadence, transportPpq, bpm);
 			if (bpm > 0.0)
 				context.bars = {barQuarters * SECONDS_PER_MINUTE / bpm, (transportPpq - barOrigin) / barQuarters, barQuarters};
-			if (pendingAttack[i])
-				radiation[i].reset();
-			if (params.geom == GEOM_CLOSED_TUBE && params.exciter == ExciterLips &&
-				params.lips.didgeridoo && params.lips.phonation && !params.lips.toot)
-				radiation[i].tune(context.lipFrequency * context.lipPull, sampleRate, params.lips);
-			else if (radiation[i].enabled())
-				radiation[i].reset();
+			if (context.bore > 0.0)
+				bells[i].tune(context.bore, sampleRate);
+			else
+				bells[i].reset();
 			if (context.flute != nullptr && context.flute->membraneAt > 0.0)
 				film[i].tune(params.thickness, context.frequency, context.velocityOf(flutes::FORCE, 1.0), sampleRate);
 			else if (film[i].enabled())
@@ -939,13 +950,11 @@ namespace instrument
 			modParams.harmonic = shifted(modParams.harmonic, lfoVal, LFO_UNIT_DEPTH * (vocal::LAST_PARTIAL - vocal::FIRST_PARTIAL),
 				vocal::FIRST_PARTIAL, vocal::LAST_PARTIAL);
 			break;
-		case LfoVowel:
-		case LfoVowelAmount:
-		case LfoMouth:
 		case LfoCall:
 		case LfoCallPitch:
 		case LfoToot:
 		case LfoNose:
+		case LfoShut:
 			modParams.lips.modulate(target, lfoVal);
 			return false;
 		default:
@@ -1007,10 +1016,8 @@ namespace instrument
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 			if (headAir[i].enabled())
 				v[i] = headAir[i].tick(v[i]);
-			if (radiation[i].enabled())
-				// Lip flow is the product of both valve openings (Fletcher 2006): the voice
-				// modulates every radiated harmonic, hence sidebands around each of them.
-				v[i] += radiation[i].tick(bodies[i].firstModeVelocity(dt)) * exciters[i].voiceGate();
+			if (bells[i].open())
+				v[i] = bells[i].radiated(v[i] / bodies[i].getOutputGain()) * vocal::PRESSURE_LEVEL * VocalTractTopology::outputGain();
 			if (film[i].enabled())
 				v[i] += film[i].tick(SPEED_OF_SOUND * bodies[i].airSqueeze()) * bodies[i].getOutputGain();
 			if (const double nose = exciters[i].nasalSound(); nose != 0.0)

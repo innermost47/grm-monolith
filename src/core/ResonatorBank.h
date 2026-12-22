@@ -37,10 +37,6 @@ namespace instrument
 		int getCourseSize() const { return courseSize; }
 		int getModeCount() const { return count; }
 		double lipResonance(bool overblow, double fallback) const;
-		double firstModeVelocity(double dt) const
-		{
-			return count > 0 ? (q[0] - q1[0]) * at_p_cur[0] * outputGain / dt : 0.0;
-		}
 
 		// Displacement of the coupling point (m), where sympathetic springs attach.
 		double couplingDisplacement() const;
@@ -48,6 +44,7 @@ namespace instrument
 		// Mechanical interface at the string termination, independent of the pickup.
 		int pianoKey() const { return keyIndex; }
 		// The sitar pull the bank was last set up with (BodyModuleParams::meend).
+		double bore() const { return builtThickness; } // m, BodyModuleParams::thickness of the body it plays
 		double meend() const { return builtMeend; }
 		double bend() const { return builtBend; } // likewise, BodyModuleParams::bend
 		double playedFrequency() const { return builtFrequency; }
@@ -94,7 +91,7 @@ namespace instrument
 
 	private:
 		double builtMeend = 0.0, builtBend = 0.0;
-		double builtFrequency = 0.0;
+		double builtFrequency = 0.0, builtThickness = 0.0;
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
 		// The topology's modes sorted by frequency (stable, so every listening position keeps the same order),
 		// split into doublets when detuned.
@@ -123,6 +120,7 @@ namespace instrument
 		double at_whole[MODES_PER_MODULE] = {}; // at_e with every bell of a set struck
 		int bell[MODES_PER_MODULE] = {};
 		bool cluster = false;
+		bool blown = false, centred = false; // a bore with lips on it; what lips feel, of any body
 		int struckBell = -1;
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
 		double at_p_cur[BANK_MODE_CAPACITY];

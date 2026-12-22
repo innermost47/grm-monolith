@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/player/Ear.h"
 #include "core/player/HeadAirways.h"
 #include "core/player/VocalFolds.h"
 #include "models/Singer.hpp"
@@ -15,6 +16,7 @@ namespace instrument
 	public:
 		explicit Larynx(unsigned seed) : head(seed + 1), hiss(seed) {}
 		void start(int singer, double sampleRate);
+		void ready(); // about to sing, after a silence
 		// The mouth as it now stands, and the soft palate open by so much (m^2).
 		void shape(const AirwayModes &tract, double velum = 0.0);
 		// How the note is sung: the pitch aimed at (Hz), half the gap left behind the folds (m) and the leak between the
@@ -27,6 +29,9 @@ namespace instrument
 		// `bend` around the note (vibrato), `push` from the lungs (Pa). The folds move aside while the singer is
 		// `inhaling`. The flow into the tract, m^3/s.
 		double next(double bend, double push, bool inhaling);
+
+		// The same into any air: `above` is its pressure for no flow (Pa), `impedance` what it answers a flow with.
+		double pass(double above, double impedance, double bend, double push, bool inhaling);
 
 		bool closed() const; // the folds are back in the airway, ready for the breath
 		const HeadAirways &above() const { return head; }
@@ -42,8 +47,7 @@ namespace instrument
 		double note = 0.0, behind = 0.0, squeeze = 0.0, opening = 0.0, aside = 0.0;
 		double tension = 1.0; // of the folds' own frequency, to reach the note
 		double flow = 0.0;
-		double middle = 0.0, last = 0.0, clock = 0.0, crossed[3] = {};
-		int periods = 0;
+		Ear ear;
 		Turbulence hiss;
 	};
 }

@@ -31,6 +31,8 @@ namespace instrument
 		double breath = 0.5;	   // of that flute, 0..1
 		ShakeCadence shake;
 		LipGesture lips;
+		double lipSpread = 0.8; // MouthGesture::lips of that player
+		double bore = 0.0; // m, radius of the tube the lips blow into, 0 for another body
 		HammerSpec hammer{};
 		double pianoAmount = 0.0;
 		double handGrain = 0.0; // of its force while it lands (HandContact)
@@ -43,7 +45,7 @@ namespace instrument
 		int singer = 0; // who plays, whatever they blow
 		Breathing breathing = EndlessBreath;
 		BarClock bars;
-		AirwayModes mouth; // of that person, for a sung voice
+		AirwayModes mouth; // of that person, for a sung voice or lips on an instrument
 		double velum = 0.0; // m^2, open behind it on the nose
 		bool drivenByFlow = false; // the body is that mouth: it takes the flow of the glottis
 		PluckPlan pick;

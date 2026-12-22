@@ -47,8 +47,8 @@ namespace instrument
 		// The icon of each knob that is an LFO target, when its meaning does not change.
 		const std::map<std::string, std::string> &meanings()
 		{
-			static const std::map<std::string, std::string> m = {{"pos", "position"}, {"lip_vowel", "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {"lip_amount", "force"},
-				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"},
+			static const std::map<std::string, std::string> m = {{"pos", "position"}, {LIPS_VOWEL_ID, "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {LIPS_AMOUNT_ID, "force"},
+				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"}, {LIPS_SHUT_ID, "burst"},
 				{vocal::HARMONIC_ID, "harmonic"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
 				{mouth::ORGANS[2].id, mouth::ORGANS[2].meaning}, {mouth::ORGANS[3].id, mouth::ORGANS[3].meaning},
 				{mouth::ORGANS[4].id, mouth::ORGANS[4].meaning}, {mouth::ORGANS[5].id, mouth::ORGANS[5].meaning}};
@@ -86,7 +86,8 @@ namespace instrument
 				bridge::usesJawari(context.stringBridge, context.stringSet)};
 		if (suffix.rfind("lip_", 0) == 0)
 		{
-			v.heard = e == ExciterLips;
+			const auto gone = {LIPS_VOWEL_ID, LIPS_AMOUNT_ID, LIPS_MOUTH_ID};
+			v.heard = e == ExciterLips && std::none_of(gone.begin(), gone.end(), [&](const char *id) { return suffix == id; });
 			return v;
 		}
 		const bool air = isAirColumn(geom);
@@ -106,9 +107,11 @@ namespace instrument
 		}
 		if (suffix.rfind(mouth::PREFIX, 0) == 0)
 		{
-			// The ear of an overtone singer holds the mouth; only a voice sends air through the nose.
+			// The ear of an overtone singer holds the mouth; only a voice sends air through the nose, and
+			// whoever blows shuts it off.
 			const bool sung = e == ExciterVoice && context.voiceStyle != vocal::Legacy;
-			v.heard = vocal && (suffix == mouth::of(LfoVelum).id ? sung : e != ExciterVoice || context.voiceStyle != vocal::Overtone);
+			v.heard = e == ExciterLips ? suffix != mouth::of(LfoVelum).id
+				: vocal && (suffix == mouth::of(LfoVelum).id ? sung : e != ExciterVoice || context.voiceStyle != vocal::Overtone);
 			return v;
 		}
 		if (suffix == "force")
@@ -149,7 +152,7 @@ namespace instrument
 		else if (suffix == "pickup")
 			v.heard = !vocal;
 		else if (suffix == "tilt") // a column's wall losses outweigh the loss the tilt shapes
-			v.heard = !air && !vocal;
+			v.heard = (!air || e == ExciterLips) && !vocal;
 		else if (suffix == "detune")
 			v.heard = topology->hasDoublets();
 		else if (suffix == "release") // a column's wall losses end a struck sound before the damper acts

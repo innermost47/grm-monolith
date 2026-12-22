@@ -15,7 +15,7 @@ namespace instrument
 		constexpr double ADDUCTION = 0.5;								 // of the muscles that bring the folds together
 		constexpr double RELAXED_BODY = 0.35, STRETCHED_BODY = 0.14; // thyroarytenoid from low to high notes, estimates
 		constexpr double SLACKEST = 0.12; // least cricothyroid effort that still sings, estimate
-		constexpr double BODY_OVER_COVER = 20.0, LINK = 5.0;				 // of the ventricular folds: they move as one cushion, estimates
+		constexpr double BODY_OVER_COVER = 20.0, LINK = 5.0;				 // of cushions, and of the ventricular folds, that move as one: estimates
 		constexpr double CUSHION_DAMPING = 0.2, CUSHION_TOP_DAMPING = 1.2; // softer and wetter than the vocal folds, estimates
 		constexpr int HALVINGS = 24;
 
@@ -76,7 +76,7 @@ namespace instrument
 		return folds;
 	}
 
-	FoldMechanics FoldMuscles::ventricular(const FoldAnatomy &a, double hz)
+	FoldMechanics FoldMuscles::cushion(const FoldAnatomy &a, double hz, double link)
 	{
 		FoldMechanics f;
 		f.length = a.length;
@@ -87,8 +87,14 @@ namespace instrument
 		f.bodyMass = face * (a.ligament + a.muscle);
 		const auto spring = [hz](double mass) { return mass * 4.0 * PI * PI * hz * hz; };
 		f.lowerSpring = f.upperSpring = spring(f.lowerMass);
-		f.link = LINK * f.lowerSpring;
+		f.link = link * f.lowerSpring;
 		f.bodySpring = BODY_OVER_COVER * spring(f.bodyMass);
+		return f;
+	}
+
+	FoldMechanics FoldMuscles::ventricular(const FoldAnatomy &a, double hz)
+	{
+		auto f = cushion(a, hz, LINK);
 		f.lowerDamping = CUSHION_DAMPING;
 		f.upperDamping = CUSHION_TOP_DAMPING;
 		return f;

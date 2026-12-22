@@ -106,30 +106,6 @@ namespace grmtest
 			return ok;
 		}
 
-		bool amountControl()
-		{
-			ExcitationContext c;
-			c.frequency = 110.0;
-			c.lips.vowelAmount = 0.0;
-			auto b = c;
-			b.lips.vowel = 1.0;
-			auto mod = b;
-			mod.lips.modulate(LfoVowelAmount, 1.0);
-			LipsExciter dry, other, wet;
-			dry.noteOn(c);
-			other.noteOn(b);
-			wet.noteOn(mod);
-			double delta = 0.0;
-			for (int i = 0; i < 4096; ++i)
-			{
-				const double x = dry.next({});
-				if (x != other.next({}))
-					return false;
-				delta += std::abs(wet.next({}) - x);
-			}
-			return std::isfinite(delta) && delta > 0.0;
-		}
-
 		bool simultaneous(bool shared)
 		{
 			auto model = std::make_unique<Model>();
@@ -140,7 +116,7 @@ namespace grmtest
 			solveMap(*model);
 			auto reference = std::make_unique<Model>(*model);
 			auto &q = reference->modules[0];
-			const int targets[] = {LfoPickup, LfoCall, LfoPan, LfoVowel};
+			const int targets[] = {LfoPickup, LfoCall, LfoPan, LfoCallPitch};
 			for (int slot = 0; slot < 4; ++slot)
 			{
 				auto &lfo = p.lfoAt(slot);
@@ -154,7 +130,7 @@ namespace grmtest
 			{
 				q.lips.call = LFO_UNIT_DEPTH * 0.25;
 				q.pan = LFO_PAN_DEPTH * 0.25;
-				q.lips.vowel += LFO_UNIT_DEPTH * 0.25;
+				q.lips.interval += LFO_PITCH_DEPTH_SEMITONES * 0.25;
 			}
 			auto a = std::make_unique<ModularVoice>();
 			auto b = std::make_unique<ModularVoice>();
@@ -249,7 +225,6 @@ namespace grmtest
 		using P = BodyModuleParams;
 		bool ok = matchesKnob(LfoPitch, &P::pitchOffset, LFO_PITCH_DEPTH_SEMITONES, false, GEOM_VOCAL_TRACT, ExciterVoice);
 		ok &= cascade();
-		ok &= amountControl();
 		ok &= smoothHold(false);
 		ok &= smoothHold(true);
 		ok &= simultaneous(true);

@@ -53,5 +53,8 @@ namespace instrument::anatomy
 	constexpr int NASAL_SHAPES = 6; // from open wings to wings sucked in halfway, solved beforehand
 	// The way through the soft palate, wide open: estimates.
 	constexpr double VELAR_OPENING = 1e-4, VELAR_LENGTH = 0.01; // m^2, m
+	// Where a tongue shuts the mouth off the throat while the cheeks blow: heaped up under the soft palate.
+	constexpr double SHUTTING_TONGUE = (VELUM_PLACE - 14.0) / 22.0, SHUTTING_HEIGHT = 1.0;
+	constexpr double TOOTING_HEIGHT = 0.35; // and how high at most it stays while the lips overblow (estimate)
 	constexpr double ORGAN_SECONDS = 0.03; // how fast a jaw or a tongue follows, time constant (estimate)
 }
