@@ -5,13 +5,14 @@
 #include "../core/ModuleControls.h"
 #include "../core/CoreConstants.hpp"
 #include "../core/DrumConstants.hpp"
+#include "../core/JingleConstants.hpp"
 #include "../models/ModuleGeom.hpp"
 #include "../models/ExciterType.hpp"
 #include "../core/VocalConstants.hpp"
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape", instrument::drums::PARAMETER};
+	constexpr const char *WATCHED[] = {"geom", "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -49,6 +50,11 @@ bool ModuleControlWatcher::isDrum() const
 	return module && read("geom") == instrument::GEOM_MEMBRANE;
 }
 
+bool ModuleControlWatcher::isBell() const
+{
+	return module && read("geom") == instrument::GEOM_BELL;
+}
+
 bool ModuleControlWatcher::hasPlayOptions() const
 {
 	return module && !bodyOff() && read("geom") != instrument::GEOM_STRING;
@@ -78,7 +84,7 @@ bool ModuleControlWatcher::hasDirectInput() const
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {
 	return instrument::ModuleControls::view(suffix, {read("geom"), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
-		read("string_set"), read("string_bridge"), exciter() == instrument::ExciterStrike && apvts.getRawParameterValue(prefix + "shape")->load() > 0.0f, read(instrument::drums::PARAMETER)});
+		read("string_set"), read("string_bridge"), exciter() == instrument::ExciterStrike && apvts.getRawParameterValue(prefix + "shape")->load() > 0.0f, read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER)});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()

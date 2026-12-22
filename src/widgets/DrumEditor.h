@@ -3,6 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "DrumKeyboard.h"
+#include "KnobWriter.h"
 #include "../models/ui.hpp"
 
 // The drum a membrane is: choosing one builds it (dimensions, skin, hands), then every knob still turns.
@@ -14,11 +15,9 @@ public:
 
 private:
 	void choose(int drum);
-	void set(const juce::String &suffix, double value);
 	void refresh();
 
-	juce::AudioProcessorValueTreeState &state;
-	const juce::String prefix;
+	const KnobWriter knobs;
 	const ui::Dimensions sizes;
 	const ui::Spacing space;
 	const ui::Typography type;

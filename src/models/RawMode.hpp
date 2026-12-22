@@ -15,5 +15,6 @@ namespace instrument
 		double at_p = 0.0;
 		double extraDecay = 0.0;
 		double at_v = 0.0;
+		int group = 0; // the bell of a set of jingles
 	};
 }

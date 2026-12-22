@@ -79,6 +79,9 @@ namespace instrument
 		// Decay rate (1/s) of the lowest mode.
 		double getLowestDamping() const { return lowestDamping; }
 		// Squared shape of the lowest mode at the excitation point.
+		// The bell of a set of jingles the exciter now drives; -1 for all of them. Other bodies ignore it.
+		void strikeBell(int index);
+		bool hasBells() const { return cluster; }
 		double getLowestDriveCoupling() const { return count > 0 ? courseSize * at_e[0] * at_e[0] : 0.0; }
 
 		// Stiffness M (2 pi f1)^2 of the lowest mode (N/m), 0 when silent.
@@ -112,6 +115,10 @@ namespace instrument
 		double tickPlane(double *now, double *previous, double force, double dt) const;
 		double a1[BANK_MODE_CAPACITY], a2[BANK_MODE_CAPACITY], b[BANK_MODE_CAPACITY];
 		double q[BANK_MODE_CAPACITY], q1[BANK_MODE_CAPACITY];
+		double at_whole[MODES_PER_MODULE] = {}; // at_e with every bell of a set struck
+		int bell[MODES_PER_MODULE] = {};
+		bool cluster = false;
+		int struckBell = -1;
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
 		double at_p_cur[BANK_MODE_CAPACITY];
 		double at_v[BANK_MODE_CAPACITY] = {}; // mean of each mode over the surface

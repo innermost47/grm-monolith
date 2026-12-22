@@ -154,6 +154,7 @@ namespace instrument
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
+		unsigned bellCollisions[NUM_MODULES] = {};
 		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
 		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
 		double moduleStrikeZone[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,

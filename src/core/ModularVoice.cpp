@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
+#include "core/JingleCluster.h"
 #include "core/Drums.h"
 #include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
@@ -102,6 +103,8 @@ namespace instrument
 			: moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
+		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
+			c.grainContact = set->contact;
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
@@ -831,6 +834,16 @@ namespace instrument
 				continue;
 			}
 			const double excitationForce = exciters[i].next(exciters[i].needsDrivePoint() ? bodies[i].drivePoint(dt, exciters[i].usesHammer() ? coupling[i] : 0.0) : DrivePoint{});
+			if (bodies[i].hasBells())
+			{
+				const unsigned collisions = exciters[i].collisions();
+				if (collisions != bellCollisions[i])
+				{
+					bellCollisions[i] = collisions;
+					// A linear congruential step: neighbouring collisions land on unrelated bells.
+					bodies[i].strikeBell(collisions == 0 ? -1 : static_cast<int>((collisions * 2654435761u >> 16) % JingleCluster::of(m.modules[i].jingles)->bells));
+				}
+			}
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 			if (radiation[i].enabled())
 				// Lip flow is the product of both valve openings (Fletcher 2006): the voice

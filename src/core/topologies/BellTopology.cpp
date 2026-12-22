@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
+#include "core/JingleCluster.h"
 #include "core/topologies/PlateMechanics.h"
 
 namespace instrument
@@ -38,6 +39,13 @@ namespace instrument
 
 	double BellTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
+		const double radius = std::sqrt(LAMBDA2_20 * PlateMechanics::flexuralFactor(p) / (2.0 * PI * f0));
+		const double mass = p.density * p.thickness * PI * radius * radius;
+		if (const auto *set = JingleCluster::of(p.jingles))
+		{
+			JingleCluster::write(*set, f0, modes);
+			return mass;
+		}
 		// Flat-plate ratios to the (2,0) mode, in increasing order.
 		ModeBuffer flat;
 		for (int n = 0; n <= MAX_CIRCLES; ++n)
@@ -65,8 +73,7 @@ namespace instrument
 			++index;
 		}
 
-		const double radius = std::sqrt(LAMBDA2_20 * PlateMechanics::flexuralFactor(p) / (2.0 * PI * f0));
-		return p.density * p.thickness * PI * radius * radius;
+		return mass;
 	}
 
 	// Bells of similar profiles: diameter and wall both ~ 1/f.

@@ -18,6 +18,8 @@ namespace instrument
 		double next(const DrivePoint &point) override;
 		bool isActive() const override;
 		void stop() override;
+		// Counts the collisions, so that a set of bells can tell which one each of them hits.
+		unsigned collisions() const { return hits; }
 
 	private:
 		double energy = 0.0;
@@ -27,10 +29,12 @@ namespace instrument
 		double contactRise = 0.0; // with contactForce, two cascaded decays: a smooth contact t e^(-t/tau) / tau^2
 		double contactForce = 0.0;
 		double contactDecay = 0.0;
+		double grainContact = 1.0;
 		double sampleRate = 48000.0;
 		double reshakeCountdown = 0.0;
 		double shakeEnergy = 1.0;
 		bool held = false;
+		unsigned hits = 0;
 		std::minstd_rand rng;
 		std::uniform_real_distribution<double> uniform{0.0, 1.0};
 	};

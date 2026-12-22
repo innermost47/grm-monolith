@@ -48,8 +48,8 @@ namespace instrument
 		const double up = std::pow(2.0, 0.5 * cents / CENTS_PER_OCTAVE);
 		for (const auto &m : in)
 		{
-			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2});
-			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2});
+			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group});
+			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group});
 		}
 	}
 
@@ -212,6 +212,11 @@ namespace instrument
 			const int k = newCount++;
 			kept[k] = index;
 			at_e[k] = pressureDriven ? r.at_v : r.at_e;
+			if (k < MODES_PER_MODULE)
+			{
+				at_whole[k] = at_e[k];
+				bell[k] = r.group;
+			}
 			at_v[k] = r.at_v;
 			at_p[k] = r.at_p;
 			if (!keepState || (piano && k >= previousCount))
@@ -270,6 +275,9 @@ namespace instrument
 		for (int k = newCount; k < count; ++k)
 			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
 		count = newCount;
+		cluster = knobs.geom == GEOM_BELL && knobs.jingles != JingleNone;
+		if (cluster)
+			strikeBell(struckBell);
 		setExtraDamping(extraDecay, dt);
 		if (contactPointsEnabled)
 			computeContactShapes(*topology, p, f0, kept);
@@ -280,7 +288,8 @@ namespace instrument
 		computeResidual(sr);
 		// The vocal filter ends at F5. Coincident formants cannot be
 		// extrapolated into a high-frequency bath of mechanical modes.
-		if (vocalSource)
+		// A jingle's partials are all there too.
+		if (vocalSource || cluster)
 			residualAdmittance = 0.0;
 		// No unresolved in-band tail for a complete piano spectrum.
 		if (piano && count + courseSize <= budget)
@@ -289,6 +298,15 @@ namespace instrument
 			residualInput = residualOutput = 0.0;
 		if (keepState)
 			keepOutputContinuous(previousCount, previousOmega, previousGain);
+	}
+
+	void ResonatorBank::strikeBell(int index)
+	{
+		struckBell = index;
+		if (!cluster)
+			return;
+		for (int k = 0; k < count; ++k)
+			at_e[k] = index < 0 || bell[k] == index ? at_whole[k] : 0.0;
 	}
 
 	void ResonatorBank::computeResidual(double sampleRate)

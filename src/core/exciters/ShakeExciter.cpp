@@ -27,12 +27,13 @@ namespace instrument
 	void ShakeExciter::update(const ExcitationContext &c)
 	{
 		sampleRate = c.sampleRate;
+		grainContact = c.grainContact;
 		// Hardness spans a few seeds to a cabasa's beads on a logarithmic scale: the ear hears ratios of density.
 		const double span = static_cast<double>(SHAKE_GRAINS_MAX) / SHAKE_GRAINS_MIN;
 		const int grains = static_cast<int>(std::lround(SHAKE_GRAINS_MIN * std::pow(span, std::clamp(c.hardness, 0.0, 1.0))));
 		collisionProbability = grains * SHAKE_COLLISIONS_PER_GRAIN_HZ / sampleRate;
 		energyDecay = std::exp(-1.0 / (SHAKE_ENERGY_DECAY_SECONDS * sampleRate));
-		contactDecay = std::exp(-1.0 / (SHAKE_COLLISION_SECONDS * sampleRate));
+		contactDecay = std::exp(-1.0 / (c.grainContact * sampleRate));
 		// A full-energy collision is a strike shared among the grains.
 		impulseScale = c.force * STRIKE_IMPULSE_SECONDS / std::sqrt(static_cast<double>(grains));
 	}
@@ -49,10 +50,11 @@ namespace instrument
 		// rarer (Cook, PhISEM), so a shake never thins out into isolated clicks.
 		if (energy > SILENT_ENERGY && uniform(rng) < collisionProbability)
 		{
+			++hits;
 			const double impulse = impulseScale * energy * uniform(rng);
 			// The contact rises and falls smoothly (t e^(-t/tau) / tau^2 carries the impulse J): a grain does not
 			// jump to its full force, so a collision is not a step of white noise.
-			contactRise += impulse / SHAKE_COLLISION_SECONDS;
+			contactRise += impulse / grainContact;
 		}
 
 		contactRise *= contactDecay;

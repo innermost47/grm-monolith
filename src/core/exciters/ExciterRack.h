@@ -23,6 +23,8 @@ namespace instrument
 		void update(const ExcitationContext &context);
 		void stop();
 		double next(const DrivePoint &point);
+		// 0 for an exciter that touches the whole body at once.
+		unsigned collisions() const { return current == &shake ? shake.collisions() : 0; }
 		bool usesHammer() const { return current == &strike && strike.usesHammer(); }
 		bool pushingString() const { return current == &pluck && pluck.pushing(); }
 		void retunePluck(const ExcitationContext &context) { pluck.retune(context); }

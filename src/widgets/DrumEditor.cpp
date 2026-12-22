@@ -16,7 +16,7 @@ namespace
 }
 
 DrumEditor::DrumEditor(juce::AudioProcessorValueTreeState &s, const juce::String &p)
-	: state(s), prefix(p),
+	: knobs(s, p),
 	  drumLink(*s.getParameter(p + instrument::drums::PARAMETER), [this](float value) { drum = juce::roundToInt(value); refresh(); }),
 	  trackLink(*s.getParameter(p + "keytrack"), [this](float value) { tracked = value >= 0.5f; refresh(); }),
 	  voicingLink(s, p + "voicing", filled(voicing, *s.getParameter(p + "voicing")))
@@ -37,37 +37,29 @@ DrumEditor::DrumEditor(juce::AudioProcessorValueTreeState &s, const juce::String
 	trackLink.sendInitialUpdate();
 }
 
-void DrumEditor::set(const juce::String &suffix, double value)
-{
-	auto *parameter = state.getParameter(prefix + suffix);
-	parameter->beginChangeGesture();
-	parameter->setValueNotifyingHost(parameter->convertTo0to1(static_cast<float>(value)));
-	parameter->endChangeGesture();
-}
-
 void DrumEditor::choose(int id)
 {
 	using namespace instrument;
-	set(drums::PARAMETER, id);
+	knobs.set(drums::PARAMETER, id);
 	if (id == DrumFree)
 		return;
-	set("keytrack", 0.0);
-	set("exciter", ExciterStrike);
-	set("pos", drums::NEUTRAL);
-	set("hardness", drums::NEUTRAL);
-	set("release", 0.0);
+	knobs.set("keytrack", 0.0);
+	knobs.set("exciter", ExciterStrike);
+	knobs.set("pos", drums::NEUTRAL);
+	knobs.set("hardness", drums::NEUTRAL);
+	knobs.set("release", 0.0);
 	if (id == DrumZones)
 		return;
 	const auto &head = drums::HEADS[id];
-	set("material", head.material);
-	set("size", head.diameter);
-	set("thickness", head.thickness);
-	set("tension", head.tension);
-	set("loss", head.loss);
-	set("tilt", head.tilt);
-	set("force", head.force);
-	set("pickup", drums::PICKUP);
-	set("pitch", 0.0);
+	knobs.set("material", head.material);
+	knobs.set("size", head.diameter);
+	knobs.set("thickness", head.thickness);
+	knobs.set("tension", head.tension);
+	knobs.set("loss", head.loss);
+	knobs.set("tilt", head.tilt);
+	knobs.set("force", head.force);
+	knobs.set("pickup", drums::PICKUP);
+	knobs.set("pitch", 0.0);
 }
 
 void DrumEditor::refresh()

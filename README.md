@@ -120,6 +120,10 @@ On a **Membrane**, the **Drum** button turns the head into a real hand drum and 
 
 Choosing a drum sets the module's knobs to its dimensions, then every knob still turns. Without **KT** (key tracking) each key is a stroke, the same in every octave, and both hands share one head, so a muted stroke stops what rings. With **KT**, the keys play notes with the open stroke, like a set of tuned tablas. **Goatskin** joins the materials.
 
+### Small bells
+
+On a **Bell**, the **Bells** button replaces the single bell with a set of small ones, shaken together: **Sleigh bells**, **Ghungroo** (a dancer's ankle bells), **Tambourine jingles** and **Frame drum rings**. No two bells of a set are quite alike, and each grain of the **Shake** exciter rings one of them. Frequencies come from Cook and Scavone's [Synthesis ToolKit](https://github.com/thestk/stk). **Grains** sets how busy the shake is, **Size** how high the bells are.
+
 ### Exciters
 
 One exciter per module, used by MIDI notes and by its sequencer track:
@@ -217,6 +221,10 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Djembe        | C is the bass, D the tone, E the slap. The black keys are the other hand.                                                                                     |
 | Darbouka      | C is the doum, D the tek, E the ka, F the sak.                                                                                                                |
 | Daf           | C is the doum, D the tek, G shakes the rings.                                                                                                                 |
+| Tambourine    | In each octave, C strikes the centre and B the rim. Hold a key to keep shaking.                                                                                    |
+| Sleigh Bells  | Hold any key to shake. Velocity sets how hard.                                                                                                                |
+| Ghungroo      | One short note for each step of the dancer.                                                                                                                   |
+| Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
 

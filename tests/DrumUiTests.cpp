@@ -3,12 +3,14 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/DrumConstants.hpp"
+#include "core/JingleConstants.hpp"
+#include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/DrumEditor.h"
 #include <cmath>
 #include <cstdio>
 
-// The drum dialog: it opens on a membrane, and choosing a drum builds it.
+// The percussion dialogs: a membrane offers its drums, a bell its sets of small bells, and choosing one builds it.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -50,6 +52,29 @@ int main(int argc, char **argv)
 		if (argc > 1)
 			preview(editor, juce::String(argv[1]) + "/drum-" + head.name + ".png");
 	}
+	if (auto *done = button(editor, "Done"))
+		done->onClick();
+	flushChanges();
+
+	set(state, "m2_geom", 4.0f);
+	flushChanges();
+	auto *bells = button(editor, "Bells");
+	check(bells != nullptr, "a bell offers its sets of small bells");
+	if (!bells)
+		return 1;
+	bells->onClick();
+	flushChanges();
+	auto *sets = named<juce::ComboBox>(editor, "Bells");
+	check(sets && sets->getNumItems() == instrument::JingleCount, "every set is listed");
+	if (!sets)
+		return 1;
+	sets->setSelectedId(instrument::JingleSleighBells + 1, juce::sendNotificationSync);
+	flushChanges();
+	const auto &sleigh = instrument::jingles::SETS[instrument::JingleSleighBells];
+	check(std::lround(state.getRawParameterValue("m2_exciter")->load()) == instrument::ExciterShake &&
+		std::abs(state.getRawParameterValue("m2_size")->load() / sleigh.diameter - 1.0) < 0.02, "choosing one builds its bells and shakes them");
+	if (argc > 1)
+		preview(editor, juce::String(argv[1]) + "/bells.png");
 	std::printf("%s\n", passed ? "PASSED" : "FAILED");
 	return passed ? 0 : 1;
 }

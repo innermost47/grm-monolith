@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/CoreConstants.hpp"
 #include "models/LipGesture.hpp"
 #include "models/VocalPlan.hpp"
 #include "models/PluckPlan.hpp"
@@ -19,6 +20,7 @@ namespace instrument
 		double modalMass = 1.0;	   // kg, of the driven body
 		double damping = 1.0;	   // 1/s, decay rate of the body's lowest mode
 		double coupling = 1.0;	   // squared shape of the lowest mode at the excitation point
+		double grainContact = SHAKE_COLLISION_SECONDS; // s, one grain on this body
 		LipGesture lips;
 		HammerSpec hammer{};
 		double pianoAmount = 0.0;

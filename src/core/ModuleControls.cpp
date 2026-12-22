@@ -3,6 +3,7 @@
 #include "core/ModuleControls.h"
 #include "core/StringBridgeConstants.hpp"
 #include "models/DrumId.hpp"
+#include "models/JingleId.hpp"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -90,6 +91,9 @@ namespace instrument
 		// their ratios, and only a bow (which feels the body's mobility) hears the trade.
 		const bool tradedAway = keytrack && topology->followsNote() && !air && geom != GEOM_STRING && e != ExciterBow;
 
+		// A set of jingles brings its own partials, struck and heard everywhere.
+		if (geom == GEOM_BELL && context.jingles != JingleNone && (suffix == "shape" || suffix == "pos" || suffix == "pickup"))
+			v.heard = false;
 		// Only an overtone voice focuses its tract on a harmonic of the note.
 		if (suffix == vocal::HARMONIC_ID)
 		{

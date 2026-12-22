@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ParameterRegistry.h"
 #include "core/DrumConstants.hpp"
+#include "core/JingleConstants.hpp"
 #include <algorithm>
 #include <iterator>
 #include "core/StringSetConstants.hpp"
@@ -353,6 +354,8 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + LIPS_MOUTH_ID, LIPS_MOUTH_NAME, 0.0f, 1.0f, toFloat(LIPS_MOUTH_DEFAULT)));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + drums::PARAMETER, "Drum", {std::begin(drums::NAMES), std::end(drums::NAMES)}));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + jingles::PARAMETER, "Bells", {std::begin(jingles::NAMES), std::end(jingles::NAMES)}));
 			return p;
 		}();
 
