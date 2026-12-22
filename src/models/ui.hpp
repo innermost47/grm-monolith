@@ -55,6 +55,7 @@ namespace ui {
 		moduleSounds,
 		viewGestures,
 		settings,
+		metronome,
 		count
 	};
 
@@ -205,6 +206,7 @@ namespace ui {
 		{IconId::phrase, "phrase-curve.svg"},
 		{IconId::pencil, "phrase-pencil.svg"},
 		{IconId::settings, "settings.svg"},
+		{IconId::metronome, "metronome.svg"},
 		{IconId::record, "phrase-record.svg"},
 		{IconId::viewOverview, "view-overview.svg"},
 		{IconId::viewFocus, "view-focus.svg"},

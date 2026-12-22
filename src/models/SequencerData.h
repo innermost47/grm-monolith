@@ -65,6 +65,8 @@ namespace instrument
 			return host > 0.f ? host : timing().tempo;
 		}
 		std::atomic<int> currentStep{-1};
+		std::atomic<int> songPlace{-1};		// where the song is (SongPlace, packed); -1 at rest
+		std::atomic<bool> metronome{false}; // of the standalone application
 
 		SequencerData();
 

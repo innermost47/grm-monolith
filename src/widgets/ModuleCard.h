@@ -10,7 +10,7 @@
 #include "ModulePowerSwitch.h"
 #include "InstrumentMenu.h"
 #include "ModuleSoundButton.h"
-#include "ParamKnob.h"
+#include "ControlCell.h"
 #include "ParamMenu.h"
 
 // A module at a glance, in Overview: its body, what it is made of, the knobs that are heard, and its gestures.
@@ -38,6 +38,7 @@ private:
 	ParamMenu geom, material, exciter;
 	std::unique_ptr<ParamMenu> instrument;
 	std::string instrumentId;
-	std::vector<std::unique_ptr<ParamKnob>> knobs;
+	std::vector<std::string> suffixes; // of the knobs
+	std::vector<std::unique_ptr<ParamControl>> knobs;
 	GestureTabs gestures;
 };

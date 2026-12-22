@@ -13,7 +13,7 @@ TransportBar::TransportBar(UiContext &context)
 	: ui(context), data(context.processor.getSequencerData()), host(context.processor.isHostDriven()),
 	  undo(ui::IconId::arrowCounterClockwise, "Undo (Ctrl+Z)"), redo(ui::IconId::arrowClockwise, "Redo (Ctrl+Y)"),
 	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar)", IconButton::Behaviour::momentary, ui::IconId::stop),
-	  keys("Keys play", {"Notes", "Patterns"}),
+	  metronome(context), place(context), keys("Keys play", {"Notes", "Patterns"}), load(context),
 	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value) { keys.choose(juce::roundToInt(value), false); })
 {
 	undo.setName("Undo");
@@ -63,7 +63,7 @@ TransportBar::TransportBar(UiContext &context)
 	keys.onChoose = [this](int index) { keysLink.setValueAsCompleteGesture(static_cast<float>(index)); };
 	keys.addMouseListener(this, true);
 	keysLink.sendInitialUpdate();
-	for (auto *part : std::initializer_list<juce::Component *>{&undo, &redo, &play, &tempo, &meter, &triplets, &keys})
+	for (auto *part : std::initializer_list<juce::Component *>{&undo, &redo, &play, &metronome, &place, &tempo, &meter, &triplets, &keys, &load})
 		addAndMakeVisible(part);
 	refresh();
 	ui.frames.add(this);
@@ -123,7 +123,7 @@ void TransportBar::mouseDown(const juce::MouseEvent &e)
 
 void TransportBar::paint(juce::Graphics &g)
 {
-	ui::drawPanelFrame(g, tempo.getBounds().getUnion(triplets.getBounds()).expanded(8, 2).toFloat());
+	ui::drawPanelFrame(g, place.getBounds().getUnion(triplets.getBounds()).expanded(8, 2).toFloat());
 }
 
 void TransportBar::resized()
@@ -133,9 +133,12 @@ void TransportBar::resized()
 	undo.setBounds(take(34, 34));
 	area.removeFromLeft(4);
 	redo.setBounds(take(34, 34));
-	area.removeFromLeft(20);
+	area.removeFromLeft(16);
 	play.setBounds(take(BUTTON + 6, BUTTON + 6));
-	area.removeFromLeft(2 * GAP + 6);
+	area.removeFromLeft(GAP);
+	metronome.setBounds(take(MetronomeView::WIDTH, 40));
+	area.removeFromLeft(2 * GAP);
+	place.setBounds(take(SongPlaceView::WIDTH, 36));
 	tempo.setBounds(take(104, 36));
 	area.removeFromLeft(GAP);
 	meter.setBounds(take(112, 34));
@@ -143,4 +146,5 @@ void TransportBar::resized()
 	triplets.setBounds(take(34, 34));
 	area.removeFromLeft(2 * GAP + 6);
 	keys.setBounds(take(168, 40));
+	load.setBounds(area.removeFromRight(LoadView::WIDTH + GAP).withTrimmedRight(GAP).withSizeKeepingCentre(LoadView::WIDTH, 40));
 }

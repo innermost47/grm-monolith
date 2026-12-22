@@ -4,6 +4,8 @@
 #include <JuceHeader.h>
 #include <optional>
 #include "core/ApvtsParameterSource.h"
+#include "core/LoadGauge.h"
+#include "core/Metronome.h"
 #include "core/MixerChannels.h"
 #include "core/Engine.h"
 #include "core/EditHistory.h"
@@ -72,6 +74,7 @@ public:
 	instrument::PatternSound currentSound() const { return soundSync->liveSound(); }
 
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
+	instrument::LoadGauge& loadGauge() { return load; }
 
 	float getModulePeakL(int i) const { return engine.getModulePeakL(i); }
 	float getModulePeakR(int i) const { return engine.getModulePeakR(i); }
@@ -120,6 +123,8 @@ private:
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
 	instrument::InternalClock internalClock;
+	instrument::Metronome metronome;
+	instrument::LoadGauge load;
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace loadTrace;
 #endif

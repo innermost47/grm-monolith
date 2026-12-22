@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "LoadView.h"
+#include "../PluginProcessor.h"
+
+namespace { constexpr double REFRESH_SECONDS = 0.25; } // a figure one can read
+
+LoadView::LoadView(UiContext &context) : ui(context)
+{
+	setName("Load");
+	setTooltip(ui.processor.isHostDriven()
+		? "The share of the time GRM Monolith takes to make the sound, and the blocks that took longer than they last. The host alone knows the Xruns of the audio driver. Click to count again."
+		: "The share of the time GRM Monolith takes to make the sound, and the Xruns of the audio driver. Click to count again.");
+	ui.frames.add(this);
+}
+
+LoadView::~LoadView() { ui.frames.remove(this); }
+
+void LoadView::frame(double elapsed)
+{
+	age += elapsed;
+	if (age < REFRESH_SECONDS)
+		return;
+	age = 0.0;
+	const auto now = ui.processor.loadGauge().read();
+	if (juce::roundToInt(100.0 * now.share) == juce::roundToInt(100.0 * shown.share) && now.late == shown.late)
+		return;
+	shown = now;
+	repaint();
+}
+
+void LoadView::mouseDown(const juce::MouseEvent &)
+{
+	ui.processor.loadGauge().forget();
+	age = REFRESH_SECONDS;
+}
+
+void LoadView::paint(juce::Graphics &g)
+{
+	const auto &p = ui::palette();
+	auto area = getLocalBounds().toFloat();
+	ui::drawPanelFrame(g, area);
+	area.reduce(11.0f, 5.0f);
+	const bool heavy = shown.share >= HEAVY;
+	auto bar = area.removeFromBottom(4.0f);
+	const auto line = [&](const juce::String &text, juce::Justification side, bool alarm)
+	{
+		g.setColour(juce::Colour(alarm ? p.terracottaLight : p.warmWhite));
+		g.drawText(text, area, side);
+	};
+	g.setFont(juce::FontOptions(ui::Typography{}.info));
+	line("CPU " + juce::String(juce::roundToInt(100.0 * shown.share)) + "%", juce::Justification::centredLeft, heavy);
+	line(juce::String(juce::jmin(999, shown.late)) + (shown.late == 1 ? " xrun" : " xruns"), juce::Justification::centredRight, shown.late > 0);
+	g.setColour(juce::Colour(p.obsidian));
+	g.fillRoundedRectangle(bar, 2.0f);
+	g.setColour(juce::Colour(heavy ? p.terracottaLight : p.gold));
+	g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * static_cast<float>(juce::jlimit(0.0, 1.0, shown.share))), 2.0f);
+}

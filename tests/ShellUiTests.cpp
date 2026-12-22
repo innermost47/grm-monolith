@@ -6,6 +6,9 @@
 #include "widgets/KeyboardDock.h"
 #include "widgets/HaloView.h"
 #include "widgets/RoomPlan.h"
+#include "models/SongPlace.hpp"
+#include "widgets/ModuleCard.h"
+#include "widgets/TransportBar.h"
 #include <cstdio>
 
 // The window itself: its views and what is docked, the look of the project, the body and the room pulled by the mouse, the
@@ -86,6 +89,52 @@ int main(int argc, char **argv)
 	listen(20);
 	keys->mouseUp(mouse(*keys, key, key, {}, 1, false));
 	check(silence < 1e-5f && loudest > 1e-4f, "a key of the screen is heard");
+
+	// The top bar: where the song is, its beats, what the sound costs.
+	{
+		auto &song = processor->getSequencerData();
+		SongPlace place;
+		place.bar = 6;
+		place.beat = 2;
+		song.songPlace.store(place.packed());
+		frames(editor);
+		const auto *shown = named<SongPlaceView>(editor, "Song place");
+		check(shown && shown->text() == "007 . 3" && named<MetronomeView>(editor, "Metronome dots") && named<LoadView>(editor, "Load"), "the bar and the beat are written, the load too");
+		song.songPlace.store(-1);
+		song.metronome.store(true);
+		juce::MemoryBlock saved;
+		processor->getStateInformation(saved);
+		song.metronome.store(false);
+		processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		check(song.metronome.load(), "a session remembers its metronome");
+		song.metronome.store(false);
+	}
+
+	// Overview: with nothing docked, a card gives the room it has to the knobs that did not fit.
+	{
+		const auto count = [&](bool docked)
+		{
+			view.sequencer.store(docked);
+			view.keyboard.store(false);
+			view.mixer.store(false);
+			showView(*processor, editor, MainView::Focus);
+			showView(*processor, editor, MainView::Overview);
+			int knobs = 0;
+			bool inside = true;
+			if (auto *card = named<ModuleCard>(editor, "m1_card"))
+				for (auto *child : card->getChildren())
+					if (child->isVisible() && (dynamic_cast<ParamKnob *>(child) != nullptr || dynamic_cast<ParamSwitch *>(child) != nullptr))
+					{
+						++knobs;
+						inside &= card->getLocalBounds().contains(child->getBounds());
+					}
+			return inside ? knobs : -1;
+		};
+		const int squeezed = count(true), roomy = count(false);
+		std::printf("  knobs of a card: %d squeezed, %d alone\n", squeezed, roomy);
+		check(squeezed >= 3 && roomy > squeezed && control(editor, "m1_pickup") && control(editor, "m1_pan"), "a tall card shows every knob that is heard");
+		view.sequencer.store(true);
+	}
 
 	// The room: a module pulled aside takes its sound with it.
 	showView(*processor, editor, MainView::Room);

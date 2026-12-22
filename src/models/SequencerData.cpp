@@ -167,6 +167,8 @@ namespace instrument
 		seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
 		seqXml->setAttribute("edited", editedPattern.load());
 		seqXml->setAttribute("liveMode", liveMode.load() ? 1 : 0);
+		if (metronome.load())
+			seqXml->setAttribute("metronome", 1);
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -321,6 +323,7 @@ namespace instrument
 		bpm.store(juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, static_cast<float>(seqXml.getDoubleAttribute("bpm", 120.0))));
 		editedPattern.store(juce::jlimit(0, SEQ_PATTERNS - 1, seqXml.getIntAttribute("edited", 0)));
 		liveMode.store(seqXml.getIntAttribute("liveMode", 0) != 0);
+		metronome.store(seqXml.getIntAttribute("metronome", 0) != 0);
 		livePendingPattern.store(-1);
 		for (auto &track : tracks)
 			track.running = track.requested = true;

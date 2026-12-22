@@ -3,7 +3,9 @@
 #include "ModuleCard.h"
 #include "../PluginProcessor.h"
 #include "../core/ModuleInstrument.h"
+#include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
+#include "../core/StringBridgeConstants.hpp"
 #include "../core/VocalConstants.hpp"
 #include "../models/ModuleGeom.hpp"
 #include "pages/ModulePages.h"
@@ -11,11 +13,25 @@
 
 namespace
 {
-	constexpr int HEAD = 42, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, MAX_ROWS = 3, KNOB_ROW = 72, GESTURES = 118;
-	constexpr int BODY_MIN = 84, BODY_MAX = 170;
-	// The first ones that are heard on this body are shown; Focus has them all.
+	constexpr int HEAD = 42, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, ROWS = 3, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
+	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
+	// Those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
 	constexpr const char *KNOBS[] = {"size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
 									 "loss", "release", "tilt", "pickup", "detune", "key_spread"};
+	std::vector<std::string> knobSuffixes()
+	{
+		std::vector<std::string> all(std::begin(KNOBS), std::end(KNOBS));
+		for (const char *suffix : {instrument::bridge::CURVE_ID, "lip_toot", "lip_nose", instrument::LIPS_SHUT_ID, "lip_call", "lip_interval"})
+			all.push_back(suffix);
+		for (const auto &organ : instrument::mouth::ORGANS)
+			all.push_back(organ.id);
+		for (const auto &suffix : instrument::ParameterRegistry::snareUnitSuffixes())
+			if (suffix != "snare_strands") // a list, in Focus
+				all.push_back(suffix);
+		for (const char *suffix : {"pan", "distance"})
+			all.push_back(suffix);
+		return all;
+	}
 }
 
 ModuleCard::ModuleCard(UiContext &context, int m)
@@ -42,9 +58,10 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &geom, &material, &exciter, &gestures})
 		addAndMakeVisible(part);
 	addChildComponent(source);
-	for (const auto *suffix : KNOBS)
+	suffixes = knobSuffixes();
+	for (const auto &suffix : suffixes)
 	{
-		knobs.push_back(std::make_unique<ParamKnob>(ui, prefix + suffix, ui::moduleColour(module)));
+		knobs.push_back(makeCell(ui, prefix + juce::String(suffix), ui::moduleColour(module)));
 		addChildComponent(*knobs.back());
 	}
 	refresh();
@@ -73,7 +90,7 @@ void ModuleCard::refresh()
 		}
 	}
 	for (std::size_t i = 0; i < knobs.size(); ++i)
-		knobs[i]->setView(watcher.view(KNOBS[i]));
+		knobs[i]->setView(watcher.view(suffixes[i]));
 	gestures.refresh();
 	resized();
 	repaint();
@@ -93,9 +110,14 @@ void ModuleCard::resized()
 {
 	auto area = getLocalBounds();
 	const int fixed = HEAD + 2 * (PILL + GAP) + GESTURES + GAP;
-	const int rows = juce::jlimit(0, MAX_ROWS, (area.getHeight() - fixed - BODY_MIN) / ParamKnob::MIN_HEIGHT);
-	const int spare = area.getHeight() - fixed - rows * ParamKnob::MIN_HEIGHT;
-	const int bodyHeight = juce::jlimit(BODY_MIN, BODY_MAX, spare * 3 / 5 + 20);
+	std::vector<ParamControl *> heard;
+	for (std::size_t i = 0; i < knobs.size(); ++i)
+		if (knobs[i]->isEnabled() && watcher.owns(suffixes[i]))
+			heard.push_back(knobs[i].get());
+	const int space = area.getHeight() - fixed, needed = (static_cast<int>(heard.size()) + COLUMNS - 1) / COLUMNS;
+	const int rows = juce::jlimit(0, juce::jmax(0, needed), juce::jmax(juce::jmin(ROWS, (space - BODY_MIN) / ParamKnob::MIN_HEIGHT), (space - BODY_FULL) / ParamKnob::MIN_HEIGHT));
+	const int spare = space - rows * ParamKnob::MIN_HEIGHT;
+	const int bodyHeight = rows > ROWS ? juce::jlimit(BODY_FULL, BODY_MAX, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, BODY_MAX - 70, spare * 3 / 5 + 20);
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	head.reduce(PAD, 0);
@@ -119,18 +141,15 @@ void ModuleCard::resized()
 	gestures.setBounds(area.removeFromBottom(GESTURES + GAP).withTrimmedBottom(GAP));
 	area.removeFromBottom(GAP);
 	pair(area.removeFromBottom(PILL), exciter, instrument.get());
-	int shown = 0;
-	const int height = rows > 0 ? juce::jmin(KNOB_ROW + 12, area.getHeight() / rows) : 0;
+	const int height = rows > 0 ? juce::jmin(KNOB_ROW, area.getHeight() / rows) : 0;
 	area = area.withSizeKeepingCentre(area.getWidth(), height * rows);
 	for (auto &knob : knobs)
+		knob->setVisible(false);
+	for (int shown = 0; shown < juce::jmin(static_cast<int>(heard.size()), rows * COLUMNS); ++shown)
 	{
-		const bool fits = knob->isEnabled() && shown < rows * COLUMNS;
-		knob->setVisible(fits);
-		if (!fits)
-			continue;
-		const int column = shown % COLUMNS, row = shown / COLUMNS;
-		knob->setBounds(area.getX() + area.getWidth() * column / COLUMNS, area.getY() + row * height, area.getWidth() / COLUMNS, height);
-		++shown;
+		auto &knob = *heard[static_cast<std::size_t>(shown)];
+		knob.setVisible(true);
+		knob.setBounds(area.getX() + area.getWidth() * (shown % COLUMNS) / COLUMNS, area.getY() + shown / COLUMNS * height, area.getWidth() / COLUMNS, height);
 	}
 }
 

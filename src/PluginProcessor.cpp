@@ -9,6 +9,7 @@
 #include "core/TouchConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include "core/PresetState.h"
+#include "models/SongPlace.hpp"
 
 juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::createLayout()
 {
@@ -230,6 +231,9 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	solver->setSampleRate(sampleRate);
 	engine.setHeard(channels.heard());
 	engine.prepare(sampleRate, samplesPerBlock, openStems());
+	load.prepare(sampleRate, samplesPerBlock);
+	if (!isHostDriven())
+		metronome.prepare(sampleRate);
 
 	instrument::Model initialModel;
 	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, initialModel))
@@ -247,12 +251,14 @@ void GrmMonolithAudioProcessor::releaseResources()
 	sequencer.hostPlaying.store(false);
 	sequencer.isPlaying.store(false);
 	sequencer.currentStep.store(-1);
+	sequencer.songPlace.store(-1);
 	sequencer.playingPattern.store(-1);
 }
 
 void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
 	juce::ScopedNoDenormals noDenormals;
+	const instrument::LoadGauge::Block measured(load, buffer.getNumSamples());
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
 #endif
@@ -402,6 +408,9 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	playStepsUntil(numSamples - 1);
 	renderUntil(numSamples);
 	engine.endBlock();
+	if (!host)
+		metronome.render(buses, transport, numSamples, sequencer.metronome.load());
+	sequencer.songPlace.store(instrument::SongPlace::at(transport).packed());
 #if GRM_LOAD_TRACE
 	traced.notes(engine.soundingNotes());
 #endif

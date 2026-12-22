@@ -32,7 +32,6 @@ private:
 	void count(int columns, int &rows, int &titles) const;
 	void flow(juce::Rectangle<int> area); // one after the other, without titles, when the sheet is short
 	bool titled = true;
-	bool belongs(const Section &section) const;
 
 	UiContext &ui;
 	ModuleControlWatcher &watcher;

@@ -24,10 +24,12 @@ public:
 		if (juce::Desktop::getInstance().getDisplays().displays.isEmpty())
 		{
 			headless = std::make_unique<juce::StandalonePluginHolder>(settings, false);
+			watchDriver(*headless);
 			return;
 		}
 		const auto colour = juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
 		window = std::make_unique<StandaloneWindow>(getApplicationName(), colour, settings, false);
+		watchDriver(*window->pluginHolder);
 		window->setVisible(true);
 		if (settings != nullptr)
 			standaloneDisplay::restore(*window, *settings);
@@ -56,6 +58,13 @@ public:
 	}
 
 private:
+	// The application owns the audio device: its Xruns are those of the driver.
+	static void watchDriver(juce::StandalonePluginHolder &holder)
+	{
+		if (auto *synth = dynamic_cast<GrmMonolithAudioProcessor *>(holder.processor.get()))
+			synth->loadGauge().driverCount = [&devices = holder.deviceManager] { return devices.getXRunCount(); };
+	}
+
 	juce::ApplicationProperties properties;
 	std::unique_ptr<StandaloneWindow> window;
 	std::unique_ptr<juce::StandalonePluginHolder> headless;

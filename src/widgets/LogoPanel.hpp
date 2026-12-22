@@ -25,9 +25,9 @@ public:
 	}
 
 private:
-	static constexpr float TEXT_HEIGHT = 17.0f;
-	static constexpr float TEXT_ALPHA = 0.85f;
-	static constexpr int PADDING = 12;
+	static constexpr float TEXT_HEIGHT = 23.0f;
+	static constexpr float TEXT_ALPHA = 1.0f;
+	static constexpr int PADDING = 8;
 
 	juce::String text;
 	juce::Typeface::Ptr title;

@@ -18,6 +18,8 @@ public:
 	bool isModule() const { return module; }
 	bool hasStringOptions() const;
 	bool hasPlayOptions() const;
+	// Whether this knob is one of the body and of what excites it now: lips, mouth and snares come and go.
+	bool owns(const std::string &suffix) const;
 	bool usesLips() const;
 	int exciter() const { return read("exciter"); }
 	bool hasSnares() const;

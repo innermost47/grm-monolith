@@ -4,7 +4,10 @@
 #include <functional>
 #include "../models/SequencerData.h"
 #include "IconButton.h"
+#include "LoadView.h"
+#include "MetronomeView.h"
 #include "Segments.h"
+#include "SongPlaceView.h"
 #include "UiContext.h"
 
 // Time and the past, at the top: undo, play, tempo, bar signature, and whether the keys play notes or patterns. Inside a host
@@ -31,10 +34,13 @@ private:
 	instrument::SequencerData &data;
 	const bool host;
 	IconButton undo, redo, play;
+	MetronomeView metronome;
+	SongPlaceView place;
 	juce::Slider tempo;
 	juce::ComboBox meter;
 	juce::TextButton triplets{"T"};
 	Segments keys;
+	LoadView load;
 	juce::ParameterAttachment keysLink;
 	float shownTempo = 0.0f;
 	bool shownPlaying = false, shownTriplets = false;

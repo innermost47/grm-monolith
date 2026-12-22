@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "KnobSheet.h"
+#include "ControlCell.h"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../core/StringBridgeConstants.hpp"
@@ -37,28 +38,13 @@ KnobSheet::KnobSheet(UiContext &context, ModuleControlWatcher &watched, int m)
 		section.suffixes = suffixes;
 		for (const auto &suffix : suffixes)
 		{
-			const auto id = prefix + juce::String(suffix);
-			if (dynamic_cast<juce::AudioParameterBool *>(ui.state.getParameter(id)) != nullptr)
-				section.controls.push_back(std::make_unique<ParamSwitch>(ui, id, ui::moduleColour(module)));
-			else
-				section.controls.push_back(std::make_unique<ParamKnob>(ui, id, ui::moduleColour(module)));
+			section.controls.push_back(makeCell(ui, prefix + juce::String(suffix), ui::moduleColour(module)));
 			addAndMakeVisible(*section.controls.back());
 		}
 		sections.push_back(std::move(section));
 	}
 	addChildComponent(strands);
 	refresh();
-}
-
-bool KnobSheet::belongs(const Section &section) const
-{
-	if (section.title == "Lips")
-		return watcher.usesLips();
-	if (section.title == "Mouth")
-		return watcher.hasMouth();
-	if (section.title == "Snares")
-		return watcher.hasSnares();
-	return true;
 }
 
 void KnobSheet::refresh()
@@ -71,7 +57,7 @@ void KnobSheet::refresh()
 			auto &control = *section.controls[i];
 			const auto view = watcher.view(section.suffixes[i]);
 			control.setView(view);
-			control.setVisible(belongs(section) && view.heard); // what is not heard on this body is not shown
+			control.setVisible(watcher.owns(section.suffixes[i]) && view.heard); // what is not heard on this body is not shown
 			section.shown |= control.isVisible();
 		}
 	}

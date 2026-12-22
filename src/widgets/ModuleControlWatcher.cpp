@@ -11,6 +11,9 @@
 #include "../models/ModuleGeom.hpp"
 #include "../models/ExciterType.hpp"
 #include "../core/VocalConstants.hpp"
+#include "../core/MouthConstants.hpp"
+#include "../core/ParameterRegistry.h"
+#include <algorithm>
 
 namespace
 {
@@ -95,4 +98,15 @@ void ModuleControlWatcher::handleAsyncUpdate()
 {
 	if (onChange)
 		onChange();
+}
+
+bool ModuleControlWatcher::owns(const std::string &suffix) const
+{
+	const auto &snares = instrument::ParameterRegistry::snareUnitSuffixes();
+	if (std::find(snares.begin(), snares.end(), suffix) != snares.end())
+		return hasSnares();
+	for (const auto &organ : instrument::mouth::ORGANS)
+		if (suffix == organ.id)
+			return hasMouth();
+	return suffix.rfind("lip_", 0) != 0 || usesLips();
 }
