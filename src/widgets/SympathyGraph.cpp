@@ -3,6 +3,7 @@
 #include "SympathyGraph.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
+#include "../style/BrushStroke.h"
 #include "ModuleCircle.h"
 
 namespace
@@ -86,7 +87,7 @@ void SympathyGraph::paint(juce::Graphics &g)
 		const float value = t.parameter->getValue();
 		const bool lit = static_cast<int>(i) == hovered || static_cast<int>(i) == pulled;
 		g.setColour(thread.withAlpha(lit ? 1.0f : 0.3f + 0.6f * value));
-		g.drawLine(juce::Line<float>(centreOf(t.from), centreOf(t.to)), 1.0f + 6.0f * value);
+		g.fillPath(BrushStroke::line(centreOf(t.from), centreOf(t.to), 1.0f + 7.0f * value, static_cast<int>(i)));
 	}
 	for (const auto &t : threads)
 	{
@@ -99,7 +100,7 @@ void SympathyGraph::paint(juce::Graphics &g)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		g.setColour(ui::moduleColour(m));
-		g.fillEllipse(juce::Rectangle<float>(2.0f * NODE, 2.0f * NODE).withCentre(centreOf(m)));
+		g.fillPath(BrushStroke::drop(centreOf(m), NODE, m));
 		g.setColour(juce::Colour(p.obsidian));
 		g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
 		g.drawText(juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * NODE, 2.0f * NODE).withCentre(centreOf(m)), juce::Justification::centred);

@@ -348,7 +348,9 @@ namespace instrument
 				if (lungs == nullptr)
 					lungs = voice.lungs(m);
 				struckKeys[m].fetch_or(voice.takeStrokes(m), std::memory_order_relaxed);
-				light.struck(m, voice.takeAttacks(m));
+				const unsigned attacks = voice.takeAttacks(m);
+				if (model.modules[m].geom != GEOM_OFF) // a module that is off sounds nothing, though its track plays
+					light.struck(m, attacks);
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				roomNotes[m][i].store(playing ? static_cast<float>(voice.getModuleNote(m) + 1.0) : 0.0f, std::memory_order_relaxed);
 			}

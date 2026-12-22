@@ -340,6 +340,7 @@ target_sources(GrmMonolith PRIVATE
     src/style/Assets.cpp
     src/style/BodySketch.cpp
     src/style/BrushStroke.cpp
+    src/style/BrushArc.cpp
     src/style/IconLibrary.cpp
     src/style/SketchShapes.cpp
     src/style/Skins.cpp

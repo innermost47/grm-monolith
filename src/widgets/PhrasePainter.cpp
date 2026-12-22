@@ -5,6 +5,7 @@
 #include "../core/GestureTargets.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
+#include "../style/BrushStroke.h"
 
 using instrument::GestureTargets;
 using instrument::Phrase;
@@ -15,6 +16,7 @@ namespace
 	constexpr float MIN_LINE_SPACING = 7.0f;	// pixels under which a level of the grid is left out
 	constexpr float MIN_LABEL_ROW = 7.0f;
 	constexpr float PLAYHEAD_WIDTH = 1.5f;
+	constexpr float FINE = 1.2f, NIB = 1.7f;	// a curve in front is written with the brush, those behind are fine lines
 	constexpr float FILL_ALPHA = 0.14f;
 	constexpr float NOTE_ALPHA = 0.35f;			// of a silent note; the rest follows its velocity
 
@@ -67,7 +69,10 @@ void PhrasePainter::curve(juce::Graphics &g, const ui::PhraseFrame &frame, const
 	if (path.isEmpty())
 		return;
 	g.setColour(colour);
-	g.strokePath(path, juce::PathStrokeType(thickness, juce::PathStrokeType::curved));
+	if (thickness > FINE && !GestureTargets::isSwitch(target))
+		g.fillPath(BrushStroke::along(path, NIB * thickness));
+	else
+		g.strokePath(path, juce::PathStrokeType(thickness, juce::PathStrokeType::curved));
 	if (!filled)
 		return;
 	path.lineTo(path.getCurrentPosition().x, frame.area.getBottom());
@@ -86,7 +91,7 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 			continue;
 		const auto box = frame.bounds(n).getIntersection(frame.area).reduced(0.5f, frame.rowHeight() > 4.0f ? 0.5f : 0.0f);
 		g.setColour(colour.withMultipliedAlpha(NOTE_ALPHA + (1.0f - NOTE_ALPHA) * n.velocity));
-		g.fillRoundedRectangle(box.withWidth(std::max(1.5f, box.getWidth())), 2.0f);
+		g.fillPath(BrushStroke::line({box.getX(), box.getCentreY()}, {box.getX() + std::max(1.5f, box.getWidth()), box.getCentreY()}, box.getHeight(), n.note));
 		if (labels && frame.rowHeight() >= MIN_LABEL_ROW && box.getWidth() > 20.0f)
 		{
 			g.setColour(juce::Colour(palette.obsidian));

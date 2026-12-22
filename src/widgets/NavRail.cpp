@@ -4,6 +4,7 @@
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
 #include "../style/Textures.h"
+#include "../style/BrushStroke.h"
 
 namespace
 {
@@ -36,7 +37,8 @@ private:
 		else
 		{
 			g.setColour(on ? juce::Colour(p.gold) : juce::Colour(p.darkGrey));
-			g.fillRoundedRectangle(area.removeFromTop(24.0f).withSizeKeepingCentre(26.0f, 6.0f).translated(0.0f, 2.0f), 3.0f);
+			const auto mark = area.removeFromTop(24.0f).withSizeKeepingCentre(30.0f, 7.0f).translated(0.0f, 2.0f);
+			g.fillPath(BrushStroke::line({mark.getX(), mark.getCentreY()}, {mark.getRight(), mark.getCentreY()}, mark.getHeight(), getName().length()));
 		}
 		g.setColour(ink);
 		g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));

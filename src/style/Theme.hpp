@@ -5,6 +5,7 @@
 #include <cmath>
 #include <optional>
 #include <BinaryData.h>
+#include "BrushArc.h"
 #include "IconLibrary.h"
 #include "Textures.h"
 #include "MenuPlace.h"
@@ -687,38 +688,15 @@ namespace grm
 				}
 			}
 
-			const auto centre = bounds.getCentre();
-			const auto onArc = [&](float proportion, float distance)
-			{
-				const float angle = rotaryStartAngle + proportion * (rotaryEndAngle - rotaryStartAngle);
-				return centre + juce::Point<float>(std::sin(angle), -std::cos(angle)) * distance;
-			};
-			// The value grows like a stem, thicker as it goes, and ends in a bud.
-			constexpr int STEM_POINTS = 24;
-			const float thin = radius * 0.03f, thick = radius * 0.17f;
-			juce::Path stem;
-			for (int i = 0; i <= 2 * STEM_POINTS + 1; ++i)
-			{
-				const bool outside = i <= STEM_POINTS;
-				const float along = sliderPosProportional * static_cast<float>(outside ? i : 2 * STEM_POINTS + 1 - i) / STEM_POINTS;
-				const float half = thin + thick * along;
-				const auto p = onArc(along, arcRadius + (outside ? half : -half));
-				if (i == 0)
-					stem.startNewSubPath(p);
-				else
-					stem.lineTo(p);
-			}
-			stem.closeSubPath();
+			const BrushArc brush{bounds.getCentre(), radius, arcRadius, rotaryStartAngle, rotaryEndAngle};
 			g.setColour(accentColour);
-			g.fillPath(stem);
-			const float bud = radius * (0.12f + 0.15f * sliderPosProportional);
-			g.fillEllipse(juce::Rectangle<float>(2.0f * bud, 2.0f * bud).withCentre(onArc(sliderPosProportional, arcRadius)));
+			g.fillPath(brush.stroke(sliderPosProportional));
 
 			// What moves the knob: a curve of the sequencer in amber, a gesture in white.
 			const auto light = [&](float at, float size, juce::Colour colour)
 			{
 				const float dot = juce::jmax(2.0f, radius * size);
-				const auto place = juce::Rectangle<float>(2.0f * dot, 2.0f * dot).withCentre(onArc(juce::jlimit(0.0f, 1.0f, at), arcRadius));
+				const auto place = juce::Rectangle<float>(2.0f * dot, 2.0f * dot).withCentre(brush.at(juce::jlimit(0.0f, 1.0f, at)));
 				g.setColour(juce::Colour(palette.obsidian));
 				g.fillEllipse(place.expanded(1.5f));
 				g.setColour(colour);

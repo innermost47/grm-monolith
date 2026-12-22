@@ -4,6 +4,7 @@
 #include "../PluginProcessor.h"
 #include "../core/PatternBank.h"
 #include "../core/Tuning.h"
+#include "../style/BrushStroke.h"
 
 namespace
 {
@@ -148,7 +149,8 @@ void PatternSelector::paint(juce::Graphics &g)
 		if (bank == PatternBank::bankOf(edited))
 		{
 			g.setColour(accent);
-			g.fillRect(cell.withTop(cell.getBottom() - BANK_MARK_HEIGHT).reduced(cell.getWidth() * 0.25f, 0.0f));
+			const float y = cell.getBottom() - BANK_MARK_HEIGHT;
+			g.fillPath(BrushStroke::line({cell.getX() + cell.getWidth() * 0.22f, y}, {cell.getRight() - cell.getWidth() * 0.22f, y}, 1.6f * BANK_MARK_HEIGHT, bank));
 		}
 		if (playing >= 0 && bank == PatternBank::bankOf(playing))
 		{

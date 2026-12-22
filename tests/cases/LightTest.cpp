@@ -110,7 +110,7 @@ namespace grmtest
 			const auto brightest = std::max_element(pitches.begin(), pitches.end(), [](const auto &a, const auto &b) { return a.power < b.power; });
 			const double partial = brightest->hz / low;
 			ok &= expect(brightest->mode < 8 && std::abs(partial - (brightest->mode + 1)) < 0.1, "its brightest light is mode %.0f of the string, at %.2f times the note", brightest->mode + 1.0, partial);
-			ok &= expect(rig.seen.modules[0].strokes == 1 && rig.seen.modules[1].strokes == 1, "one stroke was counted");
+			ok &= expect(rig.seen.modules[0].strokes == 1 && rig.seen.modules[1].strokes == 0, "one stroke was counted, none on a module that is off");
 			const float before = rig.at(high);
 			rig.engine->noteOn(64, 0.8f);
 			rig.play(0.3);
@@ -183,6 +183,8 @@ namespace grmtest
 			rig.play(0.2);
 			window.take(&rig.seen, 0.02);
 			ok &= expect(window[0].ages[0] == 0.0 && window[0].ages[1] < 0.0 && lit(window[0].level) > 0.5f, "a stroke starts a ring, and a loud note is bright: %.2f", lit(window[0].level));
+			const double wanted = Tuning::noteFrequency(57);
+			ok &= expect(std::abs(window[0].fundamental / wanted - 1.0) < 0.02, "the string is read at %.1f Hz for %.1f Hz", window[0].fundamental, wanted);
 			window.take(nullptr, 0.5);
 			return expect(window[0].ages[0] == 0.5, "the ring ages with time") && ok;
 		}

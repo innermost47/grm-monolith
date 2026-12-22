@@ -29,10 +29,9 @@ juce::Rectangle<float> BodyView::drawing() const { return getLocalBounds().withT
 
 juce::String BodyView::noteText() const
 {
-	for (int voice = 0; voice < instrument::RENDER_VOICES; ++voice)
-		if (const float key = ui.processor.roomNote(module, voice); key >= 0.0f)
-			return juce::String(instrument::Tuning::noteName(juce::roundToInt(key))) + ", " + juce::String(juce::roundToInt(instrument::Tuning::noteFrequency(key))) + " Hz";
-	return {};
+	// What sounds, not the key: a tube, a drum or a long string answers a key at its own pitch.
+	const float hz = ui.light[module].fundamental;
+	return hz <= 0.0f ? juce::String() : juce::String(instrument::Tuning::noteName(juce::roundToInt(instrument::Tuning::noteOf(hz)))) + ", " + juce::String(juce::roundToInt(hz)) + " Hz";
 }
 
 void BodyView::frame(double elapsed)

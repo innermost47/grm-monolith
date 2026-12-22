@@ -8,6 +8,7 @@
 #include "../core/RoomGeometry.h"
 #include "../light/Halo.h"
 #include "../models/ui.hpp"
+#include "../style/BrushStroke.h"
 
 namespace
 {
@@ -50,6 +51,7 @@ void RoomPlan::measure()
 	for (std::size_t i = 0; i < outline.size(); ++i)
 		i == 0 ? walls.startNewSubPath(listener + outline[i] * scale) : walls.lineTo(listener + outline[i] * scale);
 	walls.closeSubPath();
+	wallLine = BrushStroke::around(walls, large ? 5.0f : 3.2f);
 }
 
 juce::Point<float> RoomPlan::at(double distance, double azimuth) const
@@ -122,7 +124,7 @@ void RoomPlan::paint(juce::Graphics &g)
 			}
 	}
 	g.setColour(juce::Colour(p.gold).withAlpha(0.45f));
-	g.strokePath(walls, juce::PathStrokeType(large ? 2.4f : 1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+	g.fillPath(wallLine);
 	const float head = large ? 15.0f : 8.0f;
 	g.setColour(juce::Colour(p.warmWhite));
 	g.fillEllipse(juce::Rectangle<float>(2.0f * head, 1.5f * head).withCentre(listener));
@@ -134,7 +136,7 @@ void RoomPlan::paint(juce::Graphics &g)
 		const auto spot = placeOf(m);
 		const float r = large ? 20.0f : 10.0f;
 		g.setColour(ui::moduleColour(m));
-		g.fillEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(spot));
+		g.fillPath(BrushStroke::drop(spot, r, m));
 		if (large && m == ui.view.module.load())
 		{
 			g.setColour(juce::Colour(p.warmWhite));

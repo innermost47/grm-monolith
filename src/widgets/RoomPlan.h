@@ -42,7 +42,7 @@ private:
 	std::atomic<float> *size;
 	float shownSize = -1.0f, scale = 1.0f;
 	juce::Point<float> listener;
-	juce::Path walls;
+	juce::Path walls, wallLine;
 	int pulled = -1;
 	double waited = 0.0;
 };

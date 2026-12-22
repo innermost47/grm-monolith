@@ -10,6 +10,7 @@ namespace instrument::light
 	namespace
 	{
 		constexpr float DARK_DB = -78.0f, FULL_DB = -24.0f; // of the output, a note at full velocity staying under the compressor
+		constexpr int MAX_RANK = 1 << 30;
 		constexpr float REST_RANGE_DB = 40.0f;				// under the strongest mode of a body at rest
 	}
 
@@ -37,6 +38,8 @@ namespace instrument::light
 			auto &module = modules[m];
 			const auto &heard = latest->modules[m];
 			float whole = 0.0f;
+			int lowest = MAX_RANK;
+			module.fundamental = 0.0f;
 			for (std::size_t p = 0; p < module.level.size(); ++p)
 			{
 				const auto &pitch = heard.pitches[p];
@@ -44,6 +47,11 @@ namespace instrument::light
 				module.level[p] = levelOf(pitch.power);
 				module.hz[p] = pitch.hz;
 				module.mode[p] = pitch.mode;
+				if (module.level[p] > 0.0f && pitch.mode < lowest)
+				{
+					lowest = pitch.mode;
+					module.fundamental = pitch.hz;
+				}
 			}
 			module.loudness = levelOf(whole);
 			// The strokes given before the window opened are gone.

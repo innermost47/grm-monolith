@@ -10,6 +10,7 @@
 #include "../core/Tuning.h"
 #include "../style/MenuPlace.h"
 #include "../style/Theme.hpp"
+#include "../style/BrushStroke.h"
 #include "PhrasePainter.h"
 #include "StepEditor.h"
 
@@ -202,13 +203,13 @@ void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool hear
 		tail.startNewSubPath(centre);
 		tail.quadraticTo({(centre.x + end.x) * 0.5f, centre.y}, end);
 		g.setColour(ink.withAlpha(0.8f));
-		g.strokePath(tail, juce::PathStrokeType(slides ? 3.0f : radius * 0.9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+		g.fillPath(BrushStroke::along(tail, slides ? 5.0f : radius * 1.3f));
 	}
-	const auto disc = juce::Rectangle<float>(2.0f * radius, 2.0f * radius).withCentre(centre);
+	const auto drop = BrushStroke::drop(centre, radius, index);
 	g.setColour(ink.interpolatedWith(juce::Colour(p.obsidian), 0.75f * (1.0f - juce::jlimit(0.0f, 1.0f, hardness))));
-	g.fillEllipse(disc);
+	g.fillPath(drop);
 	g.setColour(ink.brighter(0.2f));
-	g.drawEllipse(disc, 1.4f);
+	g.strokePath(drop, juce::PathStrokeType(1.4f));
 }
 
 void TrackLane::paint(juce::Graphics &g)
