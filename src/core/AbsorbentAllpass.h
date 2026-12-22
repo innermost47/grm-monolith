@@ -13,6 +13,7 @@ namespace instrument
 	public:
 		void prepare(int capacity) { delay.prepare(capacity, ROOM_DECAY_DIFFUSER_MIN_LENGTH); }
 		void reset(double length, double lossGain) { delay.reset(length, lossGain); }
+		void settle(double length, double lossGain) { delay.settle(length, lossGain); }
 		double process(double x, double length, double gain, const LineLoss &loss);
 
 	private:

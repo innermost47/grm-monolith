@@ -15,9 +15,14 @@ namespace instrument
 	void AbsorbentDelay::reset(double length, double lossGain)
 	{
 		buffer.clear();
+		filter.reset();
+		settle(length, lossGain);
+	}
+
+	void AbsorbentDelay::settle(double length, double lossGain)
+	{
 		smoothedLength.snap(length);
 		smoothedGain.snap(lossGain);
-		filter.reset();
 	}
 
 	double AbsorbentDelay::read(double length, const LineLoss &loss)

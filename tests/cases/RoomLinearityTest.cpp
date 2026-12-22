@@ -24,6 +24,9 @@ namespace grmtest
 
 		constexpr double SECONDS = 2.0;
 		constexpr double REFERENCE_SCALE = 1e-4;	  // far below any nonlinearity: the linear reference
+		// The room's reference is far louder than its rest threshold instead: what the sleeping room does not hear of
+		// an attack played at its real level counts as an error too.
+		constexpr double ROOM_REFERENCE_SCALE = 1e4;
 		constexpr double MAX_ROOM_RESIDUAL_DB = -100.0; // a linear room differs only by rounding
 		const std::vector<int> CHORD = {48, 55, 60, 64};
 
@@ -118,7 +121,7 @@ namespace grmtest
 				for (double &x : *channel)
 					x *= headroomGain;
 			const auto wet = throughRoom(dry.model.room, in, 1.0);
-			const auto reference = throughRoom(dry.model.room, in, REFERENCE_SCALE);
+			const auto reference = throughRoom(dry.model.room, in, ROOM_REFERENCE_SCALE);
 			const double roomResidual = residualDb(wet, reference);
 
 			const double stageGain = dry.model.masterAutoGain; // master level 0 dB

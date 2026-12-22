@@ -27,7 +27,7 @@ namespace instrument
 		void prepare(double sampleRate);
 		// Silences the room without allocating (the audio thread's safety net uses it).
 		void reset();
-		// A room that has not sounded since its reset takes the configuration at once; one that sounds glides to it
+		// A room at rest takes the configuration at once and sleeps on; one that sounds glides to it
 		// (lengths, losses and distances: a source that moves is heard moving).
 		void applyConfig(const RoomConfig &config);
 		// The same room, dry unless `heard`; its modules then leave as they are, whatever their distance.
@@ -55,8 +55,10 @@ namespace instrument
 		EarlyReflections early;
 		RoomKeyRenderer keys;
 		bool prepared = false;
-		bool silentSinceReset = true;
+		bool untouched = true; // nothing has sounded since its reset, not even dry
 		QuietGate gate;
+		// Sets every glide at the configuration: for a room in which nothing is heard any more.
+		void settle();
 		void renderRoom(const ModuleSignals &in, double &l, double &r);
 		// Share of the room in what leaves; the rest is dry.
 		void mixDry(const ModuleSignals &in, double &l, double &r);

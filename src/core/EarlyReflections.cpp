@@ -16,14 +16,8 @@ namespace instrument
 	void EarlyReflections::reset(const RoomConfig &config)
 	{
 		for (int m = 0; m < NUM_MODULES; ++m)
-		{
 			delays[m].clear();
-			for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
-				taps[m][i].reset(config.images[m][i]);
-			feedLength[m].snap(config.direct_len[m]);
-		}
 		lateFilter.reset();
-		lateGain.snap(config.late_loss.gain);
 		for (int c = 0; c < REFLECTION_CLASS_COUNT; ++c)
 		{
 			beforeLeft[c].reset();
@@ -33,8 +27,21 @@ namespace instrument
 		{
 			surfaceLeft[s].reset();
 			surfaceRight[s].reset();
-			surfaceGain[s].snap(config.surface_loss[s].gain);
 		}
+		settle(config);
+	}
+
+	void EarlyReflections::settle(const RoomConfig &config)
+	{
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
+				taps[m][i].reset(config.images[m][i]);
+			feedLength[m].snap(config.direct_len[m]);
+		}
+		lateGain.snap(config.late_loss.gain);
+		for (int s = 0; s < ROOM_SURFACE_COUNT; ++s)
+			surfaceGain[s].snap(config.surface_loss[s].gain);
 	}
 
 	void EarlyReflections::process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed,

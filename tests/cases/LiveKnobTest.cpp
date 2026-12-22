@@ -33,7 +33,7 @@ namespace grmtest
 		}
 
 		// The load of a held note, still and while a knob turns, over the time the blocks last.
-		bool turn(const char *preset, int note, const char *knob, float from, float to)
+		bool turn(const char *preset, int note, const char *knob, float from, float to, unsigned outputs = 0)
 		{
 			auto settings = ParameterRegistry::defaults();
 			for (const auto &[id, value] : PresetSound::load(preset))
@@ -45,7 +45,7 @@ namespace grmtest
 				NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *models[i]);
 			}
 			auto engine = std::make_unique<Engine>();
-			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, outputs);
 			engine->updateModel(*models[0]);
 			juce::AudioBuffer<float> buffer(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
 			juce::ScopedNoDenormals noDenormals;
@@ -76,7 +76,7 @@ namespace grmtest
 				turning.push_back(share(start));
 			}
 			const double moved = median(turning);
-			std::printf("  %-16s %-14s silent %3.0f %%, still %3.0f %%, while the knob turns %3.0f %% (%.0f %% to take the model, worst block %.0f %%)%s\n", preset, knob, 100.0 * median(silent), 100.0 * median(still),
+			std::printf("  %s outputs, %-16s %-14s silent %3.0f %%, still %3.0f %%, while the knob turns %3.0f %% (%.0f %% to take the model, worst block %.0f %%)%s\n", outputs ? "separate" : "main    ", preset, knob, 100.0 * median(silent), 100.0 * median(still),
 				100.0 * moved, 100.0 * median(taking), 100.0 * *std::max_element(turning.begin(), turning.end()), moved < WORST_MEDIAN ? "" : "  TOO SLOW");
 			return moved < WORST_MEDIAN;
 		}
@@ -85,7 +85,10 @@ namespace grmtest
 	bool LiveKnobTest::run()
 	{
 		std::printf("--- %s ---\n", name());
-		bool pass = turn("Didgeridoo", 36, "m1_lfo_rate", 1.0f, 1.1f);
+		constexpr unsigned SEPARATE = (1u << NUM_MODULES) - 1; // a host that opens every output
+		bool pass = turn("Didgeridoo", 36, "m1_force", 5.0f, 5.1f, SEPARATE);
+		pass &= turn("Djembe", 48, "m1_force", 5.0f, 5.1f, SEPARATE);
+		pass &= turn("Didgeridoo", 36, "m1_lfo_rate", 1.0f, 1.1f);
 		pass &= turn("Didgeridoo", 36, "m1_force", 5.0f, 5.1f);
 		pass &= turn("Didgeridoo", 36, "m1_lip_vowel", 0.4f, 0.41f);
 		pass &= turn("Man Singer", 48, "m1_force", 5.0f, 5.1f);

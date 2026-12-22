@@ -95,13 +95,33 @@ namespace instrument
 		{
 			directLeft[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
 			directRight[m].reset(cfg.direct_len[m], cfg.direct_loss[m].gain);
-			directGain[m].snap(cfg.direct_gain[m]);
-			dryGain[m].snap(dryTarget(m));
 		}
 		early.reset(cfg);
 		keys.reset();
+		untouched = true;
+		settle();
+		gate.rest();
+	}
+
+	void RoomDSP::settle()
+	{
+		for (int i = 0; i < ROOM_LINES; ++i)
+		{
+			lines[i].settle(cfg.line_lens[i], cfg.loss[i].gain);
+			decays[i].settle(cfg.decay_lens[i], cfg.decay_loss[i].gain);
+		}
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			directLeft[m].settle(cfg.direct_len[m], cfg.direct_loss[m].gain);
+			directRight[m].settle(cfg.direct_len[m], cfg.direct_loss[m].gain);
+			directGain[m].snap(cfg.direct_gain[m]);
+		}
+		early.settle(cfg);
+		if (!untouched)
+			return; // the modules may be sounding dry
+		for (int m = 0; m < NUM_MODULES; ++m)
+			dryGain[m].snap(dryTarget(m));
 		presence = cfg.heard ? 1.0 : 0.0;
-		silentSinceReset = true;
 	}
 
 	void RoomDSP::applyConfig(const RoomConfig &config)
@@ -119,9 +139,8 @@ namespace instrument
 		dryAtDistance = atDistance;
 		cfg = config;
 		cfg.heard = config.heard && heard;
-		gate.wake(); // the paths glide to their new place before the next note
-		if (prepared && silentSinceReset)
-			reset();
+		if (prepared && gate.resting())
+			settle(); // it takes its new shape in its sleep
 	}
 
 	void RoomDSP::readLines(LineValues &out)
@@ -169,7 +188,7 @@ namespace instrument
 			l = r = 0.0;
 			return;
 		}
-		silentSinceReset = false;
+		untouched = false;
 		// Each module reaches the listener after its own travel, through the air.
 		const auto arrivals = keys.take();
 		double directL = arrivals.directLeft, directR = arrivals.directRight;
@@ -220,6 +239,7 @@ namespace instrument
 		double dryL = 0.0, dryR = 0.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
+			untouched = untouched && in.left[m] == 0.0 && in.right[m] == 0.0;
 			const double gain = dryGain[m].toward(dryTarget(m), ROOM_LOSS_SMOOTHING);
 			dryL += gain * in.left[m];
 			dryR += gain * in.right[m];

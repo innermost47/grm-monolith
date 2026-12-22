@@ -18,6 +18,8 @@ namespace instrument
 		void prepare(int capacity, double minLength);
 		// Silences the delay and sets its glides at these values, without allocating.
 		void reset(double length, double lossGain);
+		// Sets its glides at these values: for a delay that holds nothing audible.
+		void settle(double length, double lossGain);
 		// The sample written `length` samples ago, through its loss. Call once per sample, before write().
 		double read(double length, const LineLoss &loss);
 		void write(double x);

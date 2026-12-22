@@ -17,6 +17,7 @@ namespace instrument
 			wake();
 		}
 		void wake() { quiet = 0; }
+		void rest() { quiet = hold; } // nothing is left to die away
 		bool resting() const { return quiet >= hold; }
 		void observe(double level, double threshold)
 		{
