@@ -504,6 +504,8 @@ namespace instrument
 	constexpr double ROOM_SOURCE_DISTANCE_MAX = 30.0; // beyond the farthest wall of the largest room
 	constexpr double ROOM_SOURCE_DISTANCE_DEFAULT = 0.5;
 	constexpr const char *ROOM_KEY_ID = "coup_room_key";
+	constexpr const char *ROOM_ON_ID = "coup_room_on";
+	constexpr double ROOM_SWITCH_SECONDS = 0.02; // from the room to the dry sound and back
 	constexpr const char *ROOM_KEY_DEPTH_ID = "coup_room_key_depth";
 	constexpr const char *ROOM_KEY_PHASE_ID = "coup_room_key_phase";
 	constexpr double ROOM_KEY_HALF_TURN = 180.0;

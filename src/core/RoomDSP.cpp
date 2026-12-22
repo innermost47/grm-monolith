@@ -77,6 +77,7 @@ namespace instrument
 		early.prepare(sampleRate);
 		keys.prepare(sampleRate);
 		gate.prepare(sampleRate, ROOM_REST_SECONDS);
+		switchStep = 1.0 / std::max(1.0, ROOM_SWITCH_SECONDS * sampleRate);
 		prepared = true;
 		reset();
 	}
@@ -98,6 +99,7 @@ namespace instrument
 		}
 		early.reset(cfg);
 		keys.reset();
+		presence = cfg.heard ? 1.0 : 0.0;
 		silentSinceReset = true;
 	}
 
@@ -131,6 +133,21 @@ namespace instrument
 			return;
 		}
 
+		// Once out of hearing, the room dies away on its own, then costs nothing.
+		if (!cfg.heard && presence <= 0.0)
+		{
+			if (!gate.resting())
+				renderRoom({}, l, r);
+			mixDry(in, l, r);
+			return;
+		}
+		presence = std::clamp(presence + (cfg.heard ? switchStep : -switchStep), 0.0, 1.0);
+		renderRoom(in, l, r);
+		mixDry(in, l, r);
+	}
+
+	void RoomDSP::renderRoom(const ModuleSignals &in, double &l, double &r)
+	{
 		double fedLevel = keys.idle() ? 0.0 : 1.0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			fedLevel = std::max({fedLevel, std::abs(in.source[m]), std::abs(in.left[m]), std::abs(in.right[m])});
@@ -177,5 +194,19 @@ namespace instrument
 		l = directL + earlyL + cfg.wet * wetL;
 		r = directR + earlyR + cfg.wet * wetR;
 		gate.observe(std::max({fedLevel, std::abs(l), std::abs(r)}), ROOM_REST_LEVEL);
+	}
+
+	void RoomDSP::mixDry(const ModuleSignals &in, double &l, double &r)
+	{
+		if (presence >= 1.0)
+			return;
+		double dryL = 0.0, dryR = 0.0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			dryL += in.left[m];
+			dryR += in.right[m];
+		}
+		l = presence * l + (1.0 - presence) * dryL;
+		r = presence * r + (1.0 - presence) * dryR;
 	}
 }

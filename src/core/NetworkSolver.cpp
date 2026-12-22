@@ -541,7 +541,8 @@ namespace instrument
 		DirectPathDesign::design(geometry, distances, pans, sampleRate, outModel.room);
 		EarlyReflectionDesign::designImages(geometry, distances, pans, sampleRate, outModel.room);
 		auto &keys = outModel.roomKeys;
-		keys.enabled = s[ROOM_KEY_ID] >= 0.5f;
+		outModel.room.heard = s.get(ROOM_ON_ID, 1.0f) >= 0.5f;
+		keys.enabled = outModel.room.heard && s[ROOM_KEY_ID] >= 0.5f;
 		keys.depth = s[ROOM_KEY_DEPTH_ID];
 		keys.phaseDegrees = s[ROOM_KEY_PHASE_ID];
 		if (keys.enabled)

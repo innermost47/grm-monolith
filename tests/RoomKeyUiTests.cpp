@@ -88,6 +88,19 @@ int main(int argc, char **argv)
 		}
 		ok &= foundDepth && foundSwitch && foundPhase;
 	}
+	// The room switched off: nothing in its panel nor the distances act, and its own switch stays at hand.
+	auto *heard = state.getParameter(instrument::ROOM_ON_ID);
+	mode->setValueNotifyingHost(1.0f);
+	heard->setValueNotifyingHost(0.0f);
+	auto *power = childOf<juce::TextButton>(room);
+	ok &= power && power->isEnabled() && power->isVisible() && !power->getToggleState() && !view->isEnabled();
+	for (auto &item : room.getControls())
+		ok &= !item->control->isEnabled();
+	for (auto &[id, knob] : mixer.modulatableSliders())
+		ok &= knob->isEnabled() == !id.endsWith("_distance");
+	heard->setValueNotifyingHost(1.0f);
+	ok &= view->isEnabled();
+	mode->setValueNotifyingHost(0.0f);
 	ok &= toggle.getCentreX() == depthKnob.getCentreX() && toggle.getY() - depthKnob.getBottom() == 3;
 	{
 		GrmMonolithPluginEditor editor(*processor);

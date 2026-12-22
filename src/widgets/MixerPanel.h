@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include "RoomModeWatcher.h"
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
 #include "MixerKnob.h"
@@ -38,6 +39,6 @@ private:
 
 	std::vector<std::unique_ptr<ChannelStrip>> channels;
 	std::unique_ptr<ChannelStrip> masterChannel;
-	std::unique_ptr<juce::ParameterAttachment> keyMode;
+	std::unique_ptr<RoomModeWatcher> roomMode;
 };
 

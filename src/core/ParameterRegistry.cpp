@@ -375,6 +375,7 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + wheels::RANGE_ID, "Pitch Wheel",
 					{std::begin(wheels::RANGES), std::end(wheels::RANGES)}, wheels::DEFAULT_RANGE));
+			p.push_back(ParamDef::Bool(ROOM_ON_ID, "Room", true));
 			return p;
 		}();
 

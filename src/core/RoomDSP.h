@@ -51,5 +51,9 @@ namespace instrument
 		bool prepared = false;
 		bool silentSinceReset = true;
 		QuietGate gate;
+		void renderRoom(const ModuleSignals &in, double &l, double &r);
+		// Share of the room in what leaves; the rest is dry.
+		void mixDry(const ModuleSignals &in, double &l, double &r);
+		double presence = 1.0, switchStep = 1.0;
 	};
 }

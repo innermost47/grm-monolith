@@ -53,6 +53,7 @@ Free software under the AGPL-3.0.
 - Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
 - Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**.
+- Switch the room off with the **Room** button of its panel: every module leaves dry, at the level it has one metre away.
 - Undo and redo edits across sounds, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
 - MIDI pattern loops stay on the beat when a DAW rounds a launch note one sample past the grid.
 

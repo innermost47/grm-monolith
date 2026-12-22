@@ -14,6 +14,7 @@
 #include "AnalogSwitch.h"
 #include "IconChoiceSelector.h"
 #include "ModuleControlWatcher.h"
+#include "RoomModeWatcher.h"
 #include "RoomKeyView.h"
 #include "SectionDivider.h"
 #include "TuneSlider.h"
@@ -62,19 +63,22 @@ public:
 			{
 				roomView = std::make_unique<RoomKeyView>(apvts);
 				addAndMakeVisible(*roomView);
-				keyMode = std::make_unique<juce::ParameterAttachment>(*apvts.getParameter(instrument::ROOM_KEY_ID),
-					[this](float value)
+				roomMode = std::make_unique<RoomModeWatcher>(apvts, [this](bool heard, bool keyed)
+				{
+					roomView->setEnabled(keyed);
+					for (auto &item : controls)
 					{
-						const bool active = value >= 0.5f;
-						roomView->setEnabled(active);
-						for (auto &item : controls)
-							if (item->paramId == instrument::ROOM_KEY_DEPTH_ID || item->paramId == instrument::ROOM_KEY_PHASE_ID)
-							{
-								item->control->setEnabled(active);
-								item->label->setEnabled(active);
-							}
-					});
-				keyMode->sendInitialUpdate();
+						const bool ofKeys = item->paramId == instrument::ROOM_KEY_DEPTH_ID || item->paramId == instrument::ROOM_KEY_PHASE_ID;
+						item->control->setEnabled(ofKeys ? keyed : heard);
+						item->label->setEnabled(ofKeys ? keyed : heard);
+					}
+				});
+				power.setTooltip("Switch the room off: every module leaves dry.");
+				power.setClickingTogglesState(true);
+				power.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::defaultPalette.gold));
+				power.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::defaultPalette.obsidian));
+				addAndMakeVisible(power);
+				powerLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, instrument::ROOM_ON_ID, power);
 			}
 		addChildComponent(bodyOptions);
 		addChildComponent(sourceOptions);
@@ -167,6 +171,7 @@ public:
 		page.setBounds(sourceOptions.getBounds());
 		bodyOptions.setBounds(getWidth() - LIP_SWITCH_WIDTH - GAP, GAP, LIP_SWITCH_WIDTH,
 							  static_cast<int>(HEADER_HEIGHT) - 2 * GAP);
+		power.setBounds(bodyOptions.getBounds());
 		layOut(true);
 	}
 
@@ -469,7 +474,8 @@ private:
 	}
 
 	juce::AudioProcessorValueTreeState &apvtsRef;
-	juce::TextButton bodyOptions{"Body"}, sourceOptions{"Voice"};
+	juce::TextButton bodyOptions{"Body"}, sourceOptions{"Voice"}, power{"Room"};
+	std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> powerLink;
 	juce::String modPrefix;
 	juce::String moduleTitle;
 	juce::Colour headerColour;
@@ -480,5 +486,5 @@ private:
 	bool showBodyRow = false;
 	ModuleControlWatcher watcher;
 	std::unique_ptr<RoomKeyView> roomView;
-	std::unique_ptr<juce::ParameterAttachment> keyMode;
+	std::unique_ptr<RoomModeWatcher> roomMode;
 };
