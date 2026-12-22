@@ -181,6 +181,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadedHead.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Drums.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/BowExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ContactModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ExciterRack.cpp
@@ -229,6 +231,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PhrasePainter.cpp
     src/widgets/PhraseCanvas.cpp
     src/widgets/PhraseEditor.cpp
+    src/widgets/DrumEditor.cpp
+    src/widgets/DrumKeyboard.cpp
     src/widgets/ModuleControlWatcher.cpp
     src/widgets/MixerPanel.cpp
     src/widgets/RoomKeyView.cpp

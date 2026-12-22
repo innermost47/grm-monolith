@@ -5,6 +5,8 @@
 #include <cmath>
 #include "core/Bessel.h"
 #include "core/CoreConstants.hpp"
+#include "core/DrumConstants.hpp"
+#include "core/LoadedHead.h"
 
 namespace instrument
 {
@@ -34,6 +36,13 @@ namespace instrument
 		// with every mode excited, as a large head struck and heard off-axis; this is the 0.1 membrane sound.
 		// Shape 0.5: the exact ideal circular membrane. Shape 1: the air-loaded kettledrum.
 		constexpr double BESSEL_SHAPE = 0.5;
+
+		// The first eigenvalue of the head: a load at its centre lowers it.
+		double lowest(const BodyModuleParams &p)
+		{
+			const auto *head = LoadedHead::of(p.drum);
+			return head ? head->lowest() : J01;
+		}
 	}
 
 	// c = sqrt(T / sigma), sigma = rho * h
@@ -45,7 +54,7 @@ namespace instrument
 	// f_01 = j_01 c / (2 pi a), a = diameter / 2
 	double MembraneTopology::fundamental(const BodyModuleParams &p) const
 	{
-		return J01 * waveSpeed(p) / (PI * p.size);
+		return lowest(p) * waveSpeed(p) / (PI * p.size);
 	}
 
 	// Characteristic impedance sqrt(T sigma) over the diameter.
@@ -57,7 +66,7 @@ namespace instrument
 	// f_01 = j_01 c / (2 pi a)
 	double MembraneTopology::radius(const BodyModuleParams &p, double f0)
 	{
-		return J01 * waveSpeed(p) / (2.0 * PI * f0);
+		return lowest(p) * waveSpeed(p) / (2.0 * PI * f0);
 	}
 
 	double MembraneTopology::surfaceArea(const BodyModuleParams &p, double f0) const
@@ -68,6 +77,15 @@ namespace instrument
 
 	double MembraneTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
+		// The knob moves every stroke of the hand around the place it is written at.
+		const double pos = std::clamp(p.pos + p.stroke.pos - drums::NEUTRAL, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
+		const double bare = p.density * p.thickness * surfaceArea(p, f0);
+		if (const auto *head = LoadedHead::of(p.drum))
+		{
+			head->write(f0, head->cavityRatio(p.size), p.stroke, pos, p.pickup, modes);
+			return bare * head->meanDensity();
+		}
+
 		const double f11 = f0 * MODES[1].j / J01;
 		const double weylWeight = std::max(0.0, 1.0 - p.shape / BESSEL_SHAPE);
 		const double kettleWeight = std::max(0.0, (p.shape - BESSEL_SHAPE) / (1.0 - BESSEL_SHAPE));
@@ -79,7 +97,7 @@ namespace instrument
 			double f = f0 * mode.j / J01;
 			const double angularMean = mode.m == 0 ? 1.0 : 0.5;
 			const double norm = std::sqrt(angularMean) * std::abs(Bessel::firstKind(mode.m + 1, mode.j));
-			double atE = Bessel::firstKind(mode.m, mode.j * p.pos) / norm;
+			double atE = Bessel::firstKind(mode.m, mode.j * pos) / norm;
 			double atP = Bessel::firstKind(mode.m, mode.j * p.pickup) * std::cos(mode.m * PICKUP_ANGLE) / norm;
 			// Mean over the disc: only the axisymmetric modes sweep a volume, int J_0(j r) 2 r dr = 2 J_1(j) / j.
 			double atV = mode.m == 0 ? 2.0 * Bessel::firstKind(1, mode.j) / mode.j / norm : 0.0;
@@ -88,7 +106,7 @@ namespace instrument
 			const int k = ++index;
 			const double weylF = f0 * std::sqrt(static_cast<double>(k));
 			f = std::exp((1.0 - weylWeight) * std::log(f) + weylWeight * std::log(weylF));
-			atE = (1.0 - weylWeight) * atE + weylWeight * std::sin(k * PI * p.pos);
+			atE = (1.0 - weylWeight) * atE + weylWeight * std::sin(k * PI * pos);
 			atP = (1.0 - weylWeight) * atP + weylWeight * std::sin(k * PI * p.pickup);
 			atV = (1.0 - weylWeight) * atV + weylWeight * (k % 2 == 1 ? 2.0 / (k * PI) : 0.0); // mean of sin(k pi x)
 
@@ -98,9 +116,9 @@ namespace instrument
 				const double kettle = f11 * (1.0 + KETTLE_RATIO_STEP * (mode.m - 1));
 				f = std::exp((1.0 - kettleWeight) * std::log(f) + kettleWeight * std::log(kettle));
 			}
-			modes.push({f, atE, atP, 0.0, atV});
+			modes.push({f, atE, atP, p.stroke.palm, atV});
 		}
-		return p.density * p.thickness * surfaceArea(p, f0);
+		return bare;
 	}
 
 	// A set of timpani: the diameter follows the set, the head tension gives what the law asks, the film stays.

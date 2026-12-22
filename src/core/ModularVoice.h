@@ -50,7 +50,7 @@ namespace instrument
 			double strikeZone = SEQ_ARTICULATION_INHERIT, double hardness = SEQ_ARTICULATION_INHERIT);
 		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS), its exciter keeps driving it
 		// and its body follows the network's note map on the way. Returns false when the module holds no note.
-		bool glideModule(int moduleIdx, int noteNum, double strikeZone = SEQ_ARTICULATION_INHERIT,
+		bool glideModule(const Model &m, int moduleIdx, int noteNum, double strikeZone = SEQ_ARTICULATION_INHERIT,
 			double hardness = SEQ_ARTICULATION_INHERIT);
 		void releaseModule(int moduleIdx);
 		void release();
@@ -154,6 +154,8 @@ namespace instrument
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
+		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
+		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
 		double moduleStrikeZone[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,
 			SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT};
 		double moduleHardnessAmount[NUM_MODULES] = {SEQ_ARTICULATION_INHERIT, SEQ_ARTICULATION_INHERIT,

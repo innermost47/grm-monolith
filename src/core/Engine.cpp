@@ -145,7 +145,7 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx))
 			return;
-		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(moduleIdx, noteNum, strikeZone, hardness))
+		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, strikeZone, hardness))
 			triggerSequencerModule(moduleIdx, noteNum, velocity, strikeZone, hardness);
 	}
 

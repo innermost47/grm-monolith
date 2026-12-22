@@ -22,6 +22,9 @@ namespace instrument
 		// - Nylon: PA 6,6 unfilled, rho 1140 kg/m3 (ASTM D792), E 2.4-3.8 GPa (Proto Labs, Xometry datasheets); nu 0.39.
 		// - Mylar: PET film (Mylar A), rho 1390 kg/m3 (ASTM D1505), E 3.6-3.8 GPa MD (DuPont Teijin Mylar A datasheet,
 		//   other grades up to 5.1 GPa); nu 0.38.
+		// - Goatskin: dried skin, E 0.4 (85 % humidity) to 1.2 GPa (30 %) (parchment, Heritage Science 8, 2020,
+		//   s40494-020-0360-0). Density estimated from a calfskin head of 0.412 kg/m2 (Fletcher & Bassett, JASA 64, 1978)
+		//   at a usual 0.35-0.4 mm; nu estimated.
 		const MaterialProperties MATERIALS[MATERIAL_COUNT] = {
 			{"Steel", 7850.0, 200.0e9, 0.29, 0.01, 0.03},
 			{"Brass", 8530.0, 110.0e9, 0.33, 0.01, 0.05},
@@ -32,6 +35,7 @@ namespace instrument
 			{"Spruce", 449.0, 10.8e9, 0.37, 0.10, 0.10},
 			{"Nylon", 1140.0, 3.0e9, 0.39, 0.02, 0.23},
 			{"Mylar", 1390.0, 3.8e9, 0.38, 0.01, 0.15},
+			{"Goatskin", 1100.0, 0.8e9, 0.40, 0.20, 0.50},
 		};
 	}
 

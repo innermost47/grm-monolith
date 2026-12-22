@@ -7,6 +7,7 @@
 #include "core/ParameterRegistry.h"
 #include "models/LfoParams.hpp"
 #include "widgets/StringCourseMenu.h"
+#include "widgets/DrumEditor.h"
 #include "widgets/MeendControl.h"
 #include "widgets/SitarEditor.h"
 #include "widgets/VoiceDialog.hpp"
@@ -281,6 +282,15 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 		col->panels.back()->setBodyAction([this, ms]
 		{
 			auto &state = processor.getAPVTS();
+			if (state.getRawParameterValue(ms.prefix + "geom")->load() == instrument::GEOM_MEMBRANE)
+			{
+				auto drum = std::make_unique<Modal>(ms.title + " / Drum");
+				const ui::Dimensions sizes;
+				drum->setContent(std::make_unique<DrumEditor>(state, ms.prefix), sizes.drumWidth, sizes.drumHeight);
+				drum->addButton("Done");
+				presentDialog(std::move(drum));
+				return;
+			}
 			const bool strings = state.getRawParameterValue(ms.prefix + "geom")->load() == instrument::GEOM_STRING;
 			auto shown = std::make_unique<Modal>(ms.title + (strings ? " / Strings" : " / Keyboard"));
 			if (!strings)

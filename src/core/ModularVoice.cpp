@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include "core/PanLaw.h"
+#include "core/Drums.h"
+#include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
 #include "core/Tuning.h"
 #include "core/Meend.h"
@@ -101,9 +103,9 @@ namespace instrument
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
 		c.pick = p.pick;
-		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX);
+		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
-		const double hardnessMaximum = std::clamp(p.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
+		const double hardnessMaximum = std::clamp(p.hardness + p.stroke.hardness - drums::NEUTRAL, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double velocityHardness = hardnessMaximum * std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
 		const double stepHardness = moduleHardnessAmount[i] >= 0.0
 			? hardnessMaximum * std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
@@ -193,13 +195,14 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (routed & (1u << i))
+			if ((routed & (1u << i)) || !Drums::answers(m.modules[i], note))
 			{
 				silenceModule(i);
 				continue;
 			}
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
+			strokeKey[i] = note;
 			moduleKeyboardPosition[i] = keyboardPosition(note);
 			if (m.modules[i].keyboardEnabled)
 			{
@@ -319,7 +322,7 @@ namespace instrument
 		keyboardKey[i] = key;
 		latched[i] = false;
 		if (!(slide && (m.noteMaps[i].stringSet == Sitar ?
-			(fingerToKey(i, key, vel, m) || pullToKey(i, key, m)) : glideModule(i, key))))
+			(fingerToKey(i, key, vel, m) || pullToKey(i, key, m)) : glideModule(m, i, key))))
 		{
 			keyPull[i] = 0.0;
 			triggerModule(i, key, vel, m, sampleRate);
@@ -362,7 +365,7 @@ namespace instrument
 	void ModularVoice::triggerModule(int moduleIdx, int noteNum, double vel, const Model &m, double sr,
 		double strikeZone, double hardness)
 	{
-		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES)
+		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !Drums::answers(m.modules[moduleIdx], noteNum))
 			return;
 
 		active = true;
@@ -371,6 +374,7 @@ namespace instrument
 		setTiming(sr);
 
 		moduleF0[moduleIdx] = Tuning::noteFrequency(noteNum);
+		strokeKey[moduleIdx] = noteNum;
 		moduleHasNote[moduleIdx] = true;
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
 		gliding[moduleIdx] = false;
@@ -402,6 +406,8 @@ namespace instrument
 		chordKeys[i] = fretKeys[i];
 		chordDeadline[i] = keyboardClock + meend::CHORD_WINDOW_SECONDS;
 		gestures[i] = {0.0, 0.0, keyboardClock, 0.0};
+		strokeTime[i] = 0.0;
+		bodyStale[i] |= Drums::playsStrokes(module); // the hand lands elsewhere on the same head
 		controlCountdown = 0;
 		awake[i] = true;
 		dropped[i] = false;
@@ -426,9 +432,10 @@ namespace instrument
 		return happened;
 	}
 
-	bool ModularVoice::glideModule(int moduleIdx, int noteNum, double strikeZone, double hardness)
+	bool ModularVoice::glideModule(const Model &m, int moduleIdx, int noteNum, double strikeZone, double hardness)
 	{
-		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx])
+		// A hand cannot slide from one stroke to the next: it strikes again.
+		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx] || Drums::playsStrokes(m.modules[moduleIdx]))
 			return false;
 		glideTargetF0[moduleIdx] = Tuning::noteFrequency(noteNum);
 		moduleStrikeZone[moduleIdx] = strikeZone;
@@ -595,6 +602,8 @@ namespace instrument
 	BodyModuleParams ModularVoice::moduleParams(int i, const Model &m) const
 	{
 		BodyModuleParams params = m.modules[i];
+		params.stroke = Drums::stroke(params, strokeKey[i]);
+		params.pitchOffset += params.stroke.bend * (1.0 - std::exp(-strokeTime[i] / params.stroke.bendSeconds));
 		if (fingerPosition[i] > 0.0 && m.noteMaps[i].stringSet == Sitar && params.exciter == ExciterPluck)
 		{
 			params.pick = m.noteMaps[i].finger;
@@ -637,6 +646,7 @@ namespace instrument
 				keyPull[i] = phase >= 1.0 ? gesture.target
 					: gesture.start + (gesture.target - gesture.start) * Meend::progress(m.noteMaps[i].timing, phase);
 			}
+			strokeTime[i] += elapsed;
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 			if (asleep(i))
@@ -647,6 +657,9 @@ namespace instrument
 				continue;
 			}
 
+			// The heel of a hand is still pressing the head.
+			if (params.stroke.bend != 0.0 && strokeTime[i] < drums::BEND_SETTLED * params.stroke.bendSeconds)
+				bodyStale[i] = true;
 			// A gliding module changes body on its way.
 			if (advanceGlide(i))
 				bodyStale[i] = true;

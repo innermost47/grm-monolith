@@ -125,7 +125,7 @@ namespace grmtest
 			tick(*voice, *model, SETTLE_SECONDS);
 
 			const double from = Tuning::noteFrequency(FROM_NOTE), to = Tuning::noteFrequency(TO_NOTE);
-			bool ok = check(voice->glideModule(0, TO_NOTE), "a held note accepts a slide");
+			bool ok = check(voice->glideModule(*model, 0, TO_NOTE), "a held note accepts a slide");
 			tick(*voice, *model, SLIDE_TIME_CONSTANT_SECONDS);
 			const double remaining = std::log(to / voice->getModuleFrequency(0)) / std::log(to / from);
 			std::printf("    after one time constant (%.0f ms): %.3f of the interval left (exp(-1) = %.3f)\n",
@@ -147,7 +147,7 @@ namespace grmtest
 
 			auto idle = std::make_unique<ModularVoice>();
 			idle->arm(*model, DEFAULT_SAMPLE_RATE);
-			ok &= check(!idle->glideModule(0, TO_NOTE), "a module holding no note refuses a slide (it is played afresh)");
+			ok &= check(!idle->glideModule(*model, 0, TO_NOTE), "a module holding no note refuses a slide (it is played afresh)");
 			return ok;
 		}
 

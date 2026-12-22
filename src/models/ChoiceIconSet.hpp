@@ -54,7 +54,7 @@ namespace ui
 			{"geom", {"body-off.svg", "body-string.svg", "body-bar.svg", "body-membrane.svg", "body-bell.svg", "body-plate.svg",
 					  "body-open-tube.svg", "body-closed-tube.svg", "body-cone.svg", "body-vocal.svg"}},
 			{"material", {"mat-steel.svg", "mat-brass.svg", "mat-bell-bronze.svg", "mat-aluminium.svg", "mat-glass.svg",
-						  "mat-rosewood.svg", "mat-spruce.svg", "mat-nylon.svg", "mat-mylar.svg"}},
+						  "mat-rosewood.svg", "mat-spruce.svg", "mat-nylon.svg", "mat-mylar.svg", "mat-goatskin.svg"}},
 			{"exciter", {"exc-strike.svg", "exc-pluck.svg", "exc-bow.svg", "exc-blow.svg", "exc-reed.svg", "exc-voice.svg", "exc-shake.svg", "exc-lips.svg"}},
 			{"lfo_wave", {"wave-sine.svg", "wave-triangle.svg", "wave-saw.svg", "wave-square.svg", "wave-chaos.svg", "wave-smooth-hold.svg"}},
 			lfoTargetIconSet(),

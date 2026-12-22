@@ -109,6 +109,17 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
 * **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone). **Key Spread** independently places low and high notes across the stereo field for each module; its default is +15%, and negative values reverse the direction.
 
+### Hand drums
+
+On a **Membrane**, the **Drum** button turns the head into a real hand drum and shows what every key plays.
+
+* **Tabla (dayan)** and **Bayan** carry their black load: the head is heavier at its centre, which makes the dayan's modes harmonic, and the bayan's follow published measurements ([Sathej & Adhikari 2009](https://arxiv.org/abs/0809.1320)). On the bayan's Ge, the heel of the hand presses the head and bends its pitch.
+* **Djembe** and **Darbouka** add the air of their shell: a bass stroke moves it, a slap at the rim leaves it still.
+* **Daf** is a wide goatskin on a frame.
+* **Zones** works on any head: the keys go from its centre to its rim, and the black keys mute.
+
+Choosing a drum sets the module's knobs to its dimensions, then every knob still turns. Without **KT** (key tracking) each key is a stroke, the same in every octave, and both hands share one head, so a muted stroke stops what rings. With **KT**, the keys play notes with the open stroke, like a set of tuned tablas. **Goatskin** joins the materials.
+
 ### Exciters
 
 One exciter per module, used by MIDI notes and by its sequencer track:
@@ -202,6 +213,10 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Sitar         | Play the melody on Alpha. Start transport to hear Gamma's automatic tanpura. Keyboard notes do not pluck the tanpura. Open Body to explore Chikari and Tarab. |
 | Voice Organ   | Hold a chord and listen to how the four modules blend.                                                                                                        |
 | Didgeridoo    | Hold a note or Shift-click a sequencer step to sustain a drone.                                                                                               |
+| Tabla         | C, C# and G# play the bayan, D to G the dayan, A, A# and B both. Open Drum to read the stroke of every key.                                                    |
+| Djembe        | C is the bass, D the tone, E the slap. The black keys are the other hand.                                                                                     |
+| Darbouka      | C is the doum, D the tek, E the ka, F the sak.                                                                                                                |
+| Daf           | C is the doum, D the tek, G shakes the rings.                                                                                                                 |
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
 

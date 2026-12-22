@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/NetworkSolver.h"
+#include "core/DrumConstants.hpp"
+#include "core/LoadedHead.h"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -93,6 +95,8 @@ namespace instrument
 			m.size = s[p + "size"];
 			m.thickness = s[p + "thickness"];
 			m.tension = s[p + "tension"];
+			m.drum = readChoice(s, p + drums::PARAMETER);
+			LoadedHead::of(m.drum); // solved here, only read by the audio thread
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
 			m.voicing = static_cast<Voicing>(readChoice(s, p + "voicing"));

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "models/DrumId.hpp"
+#include "models/DrumStroke.hpp"
 #include "models/ExciterType.hpp"
 #include "models/LfoParams.hpp"
 #include "models/LipGesture.hpp"
@@ -34,6 +36,8 @@ namespace instrument
 		int jawariThread = 0;
 		int stringCourse = 0;
 		Voicing voicing = Voicing::Poly;
+		int drum = DrumFree;
+		DrumStroke stroke; // of the key being played (Drums)
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
 		bool sequencerEnabled = true;
@@ -78,7 +82,7 @@ namespace instrument
 		bool replacedBy(const BodyModuleParams &next) const
 		{
 			return (geom != next.geom) + (material != next.material) + (exciter != next.exciter) +
-				(stringSet != next.stringSet) + (keyboardEnabled != next.keyboardEnabled) > 1;
+				(stringSet != next.stringSet) + (drum != next.drum) + (keyboardEnabled != next.keyboardEnabled) > 1;
 		}
 
 		// How far above the bore's own pitch the coupled lips sound (semitones). A keytracked bore is

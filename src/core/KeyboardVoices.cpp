@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/KeyboardVoices.h"
+#include "core/Drums.h"
 #include "core/StringSetSolver.h"
 #include "core/Tuning.h"
 #include <algorithm>
@@ -26,7 +27,8 @@ namespace instrument
 		int group(const Model &model, int i, int key)
 		{
 			const auto &module = model.modules[i];
-			if (module.voicing == Voicing::Mono || module.voicing == Voicing::MonoLegato)
+			// Both hands play the same head: a stroke changes what still rings there.
+			if (Drums::playsStrokes(module) || module.voicing == Voicing::Mono || module.voicing == Voicing::MonoLegato)
 				return 0;
 			if (module.voicing == Voicing::Poly)
 				return -1;
@@ -60,7 +62,7 @@ namespace instrument
 			const auto &module = model.modules[i];
 			if (!module.keyboardEnabled || module.geom == GEOM_OFF)
 				continue;
-			if (!model.noteMaps[i].melodyKey(key))
+			if (!model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
 			{
 				routed |= 1u << i;
 				continue;
@@ -105,7 +107,7 @@ namespace instrument
 					continue;
 				const int lane = group(model, i, key);
 				int back = -1;
-				if (lane >= 0)
+				if (lane >= 0 && !Drums::playsStrokes(model.modules[i])) // lifting a hand strikes nothing
 					for (int j = down - 1; j >= 0; --j)
 						if ((destinations[pressed[j]] & (1u << i)) && model.noteMaps[i].melodyKey(pressed[j]) &&
 							group(model, i, pressed[j]) == lane &&
