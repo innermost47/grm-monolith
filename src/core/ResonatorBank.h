@@ -46,6 +46,7 @@ namespace instrument
 		int pianoKey() const { return keyIndex; }
 		// The sitar pull the bank was last set up with (BodyModuleParams::meend).
 		double meend() const { return builtMeend; }
+		double bend() const { return builtBend; } // likewise, BodyModuleParams::bend
 		double playedFrequency() const { return builtFrequency; }
 		bool undamped() const;
 		void acceptMotion(int order, double x, double v, double dt);
@@ -88,7 +89,7 @@ namespace instrument
 		double fundamentalStiffness() const;
 
 	private:
-		double builtMeend = 0.0;
+		double builtMeend = 0.0, builtBend = 0.0;
 		double builtFrequency = 0.0;
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
 		// The topology's modes sorted by frequency (stable, so every listening position keeps the same order),

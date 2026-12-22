@@ -48,6 +48,8 @@ namespace instrument
 		bool sequencerEnabled = true;
 		bool autoTanpura = false;
 		int lowKey = MIDI_NOTE_MIN, highKey = MIDI_NOTE_MAX; // the keyboard's share of this module
+		int bendRange = 0;	  // semitones of the pitch wheel, 0 for a module that ignores it
+		double bend = 0.0;	  // semitones the player bends the sounding note, without changing string or bore
 		int keyShift = 0; // semitones from the key to the note it plays
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly

@@ -60,6 +60,7 @@ namespace instrument
 		sustainPedalDown = false;
 		pedalLift = 0.0;
 		setPitchWheel(meend::WHEEL_CENTRE);
+		setModulationWheel(0.0);
 		divergence = false;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			blockModulePeakL[m] = blockModulePeakR[m] = 0.0f;
@@ -188,8 +189,13 @@ namespace instrument
 
 	void Engine::setPitchWheel(int value)
 	{
-		const double pull = std::clamp(static_cast<double>(value - meend::WHEEL_CENTRE) / (meend::WHEEL_TOP - meend::WHEEL_CENTRE), 0.0, 1.0);
-		voices.applyMeend(pull); // keyboard notes only: the sequencer is not under the player's fingers
+		const double travel = value - meend::WHEEL_CENTRE;
+		voices.applyWheel(travel / (travel > 0.0 ? meend::WHEEL_TOP - meend::WHEEL_CENTRE : meend::WHEEL_CENTRE)); // keyboard notes only: the sequencer is not under the player's fingers
+	}
+
+	void Engine::setModulationWheel(double depth)
+	{
+		voices.applyVibrato(std::clamp(depth, 0.0, 1.0));
 	}
 
 	void Engine::setPedalValue(int value)

@@ -19,7 +19,7 @@ namespace instrument
 
 	void ResonatorBank::reset()
 	{
-		builtFrequency = builtMeend = 0.0;
+		builtFrequency = builtMeend = builtBend = 0.0;
 		count = 0;
 		piano = false;
 		keyIndex = -1;
@@ -153,7 +153,9 @@ namespace instrument
 			p = NoteScaling::pulled(knobs, *noteMap, played);
 			f0 = played / ratio;
 		}
+		NoteScaling::bend(p, noteMap, f0);
 		builtMeend = knobs.meend;
+		builtBend = knobs.bend;
 		builtFrequency = f0;
 
 		// Changing the number of wires invalidates the old group stride.

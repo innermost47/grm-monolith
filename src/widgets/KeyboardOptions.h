@@ -4,13 +4,14 @@
 #include <JuceHeader.h>
 #include "PitchMenu.hpp"
 #include "../core/KeyRangeConstants.hpp"
+#include "../core/WheelConstants.hpp"
 #include "../models/ui.hpp"
 
-// The keys that play a module and the octave they sound, on one row.
-class KeyRangeControl final : public juce::Component
+// The keys that play a module, the octave they sound and the reach of the pitch wheel, on one row.
+class KeyboardOptions final : public juce::Component
 {
 public:
-	KeyRangeControl(juce::AudioProcessorValueTreeState &state, const juce::String &prefix)
+	KeyboardOptions(juce::AudioProcessorValueTreeState &state, const juce::String &prefix)
 	{
 		using namespace instrument;
 		const auto fill = [&](juce::ComboBox &menu, const char *suffix, const juce::String &tip)
@@ -24,24 +25,26 @@ public:
 		pitchMenu::addPitches(low, 0, fill(low, keyrange::LOW_ID, "First key that plays this module"));
 		pitchMenu::addPitches(high, 0, fill(high, keyrange::HIGH_ID, "Last key that plays this module"));
 		octave.addItemList(fill(octave, keyrange::OCTAVE_ID, "Octave the keys sound on a module that follows the notes"), 1);
+		bend.addItemList(fill(bend, wheels::RANGE_ID, "How far the pitch wheel bends held notes. A sitar and a guzheng bend by their own reach."), 1);
 		using Link = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
 		lowLink = std::make_unique<Link>(state, prefix + keyrange::LOW_ID, low);
 		highLink = std::make_unique<Link>(state, prefix + keyrange::HIGH_ID, high);
 		octaveLink = std::make_unique<Link>(state, prefix + keyrange::OCTAVE_ID, octave);
+		bendLink = std::make_unique<Link>(state, prefix + wheels::RANGE_ID, bend);
 	}
 
 	void resized() override
 	{
-		const int gap = ui::Spacing{}.md, width = (getWidth() - 2 * gap) / 3;
+		const int gap = ui::Spacing{}.md, width = (getWidth() - 3 * gap) / 4;
 		auto area = getLocalBounds();
-		low.setBounds(area.removeFromLeft(width));
-		area.removeFromLeft(gap);
-		high.setBounds(area.removeFromLeft(width));
-		area.removeFromLeft(gap);
-		octave.setBounds(area);
+		for (auto *menu : {&low, &high, &octave, &bend})
+		{
+			menu->setBounds(area.removeFromLeft(width));
+			area.removeFromLeft(gap);
+		}
 	}
 
 private:
-	juce::ComboBox low, high, octave;
-	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lowLink, highLink, octaveLink;
+	juce::ComboBox low, high, octave, bend;
+	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lowLink, highLink, octaveLink, bendLink;
 };

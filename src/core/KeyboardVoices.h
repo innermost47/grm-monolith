@@ -21,7 +21,9 @@ namespace instrument
 		void collect();
 		// The wheel pulls only the notes whose key is held, and a new note starts with the wheel where it is.
 		// A released note keeps the pull it had, so its release never bends.
-		void applyMeend(double pull);
+		// -1 at the bottom of the pitch wheel, 1 at its top.
+		void applyWheel(double travel);
+		void applyVibrato(double depth); // 0 to 1, on the same notes
 		ModularVoice &operator[](int slot) { return slots[slot]; }
 		const int *begin() const { return sounding.data(); }
 		const int *end() const { return begin() + count; }
@@ -37,6 +39,6 @@ namespace instrument
 		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};
 		int count = 0;
-		double meendPull = 0.0;
+		double wheel = 0.0, vibrato = 0.0;
 	};
 }

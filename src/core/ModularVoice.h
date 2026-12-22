@@ -71,7 +71,13 @@ namespace instrument
 		bool isKeyDown() const { return keyDown; }
 		bool isSustainedByPedal() const { return pedalSustained; }
 		// MIDI pitch wheel pull (0 at rest, 1 at the top) of the sitar modules; other modules ignore it.
-		void applyMeend(double pull) { meendPull = pull; }
+		// Pitch wheel, -1 at the bottom to 1 at the top. A sitar and a guzheng only pull up, by their own law.
+		void applyWheel(double travel)
+		{
+			meendPull = std::max(0.0, travel);
+			wheel = travel;
+		}
+		void applyVibrato(double depth) { vibratoDepth = depth; }
 		double getMeend() const { return meendPull; }
 		double getAge() const { return age; }
 		// What a module radiates (before its pan), and its panned output.
@@ -113,6 +119,9 @@ namespace instrument
 		bool keyDown = false;
 		bool pedalSustained = false;
 		double meendPull = 0.0;
+		double wheel = 0.0, wheelNow = 0.0, vibratoDepth = 0.0, vibratoPhase = 0.0;
+		void moveWheels(double elapsed);
+		double bendOf(const BodyModuleParams &params) const;
 		int keyboardKey[NUM_MODULES]{};
 		bool latched[NUM_MODULES]{};
 		double keyPull[NUM_MODULES]{}, keyboardClock = 0.0;

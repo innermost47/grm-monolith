@@ -21,6 +21,7 @@ namespace instrument
 		bool isLearning(int paramIndex) const { return learningParamIndex.load() == paramIndex; }
 		int getLearningParamIndex() const { return learningParamIndex.load(); }
 
+		bool isLearned(int cc) const; // by any parameter
 		int getMappedCC(int paramIndex) const;
 		void setMappedCC(int paramIndex, int cc);
 		void clearMapping(int paramIndex);

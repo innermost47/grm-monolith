@@ -5,6 +5,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
+#include "core/WheelConstants.hpp"
 #include "core/PresetState.h"
 
 juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::createLayout()
@@ -334,6 +335,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			engine.setPedalValue(msg.getControllerValue());
 		else if (msg.isPitchWheel())
 			engine.setPitchWheel(msg.getPitchWheelValue());
+		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(instrument::wheels::MODULATION))
+			engine.setModulationWheel(msg.getControllerValue() / 127.0);
 	};
 
 	for (const auto metadata : midiMessages)

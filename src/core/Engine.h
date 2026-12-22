@@ -49,6 +49,7 @@ namespace instrument
 		void setPedalValue(int value);
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
 		void setPitchWheel(int value);
+		void setModulationWheel(double depth); // 0 to 1
 		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);
 

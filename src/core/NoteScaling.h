@@ -14,6 +14,9 @@ namespace instrument
 	public:
 		static BodyModuleParams apply(const BodyModuleParams &params, const NoteMap &map, double frequency);
 		// The map entry a string set plays `frequency` on: wires are discrete, never interpolated.
+		// The body once the player has bent its note by `bend` semitones: a fretted string gets tighter, a string
+		// stopped without frets or a column gets shorter. A solid keeps its shape and only its pitch moves.
+		static void bend(BodyModuleParams &params, const NoteMap *map, double &frequency);
 		static int wireNote(double frequency);
 		// `params` played on `map` with the sitar pull it carries (tension and speaking length), and the
 		// frequency the pulled wire sounds.

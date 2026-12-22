@@ -8,6 +8,7 @@
 #include "core/Drums.h"
 #include "core/Flutes.h"
 #include "core/ShakeConstants.hpp"
+#include "core/WheelConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
 #include "core/Tuning.h"
@@ -102,7 +103,7 @@ namespace instrument
 		c.sampleRate = sampleRate;
 		// A pre-pulled string already has its bent frequency when the mizrab contacts it.
 		c.frequency = p.meend > 0.0 && bodies[i].playedFrequency() > 0.0 ? bodies[i].playedFrequency()
-			: moduleF0[i] * std::pow(2.0, p.pitchOffset / SEMITONES_PER_OCTAVE);
+			: moduleF0[i] * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
 		c.velocity = moduleVelocity[i];
 		c.vocal = p.vocal;
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
@@ -141,6 +142,8 @@ namespace instrument
 		keyDown = false;
 		pedalSustained = false;
 		keyboardClock = 0.0;
+		wheelNow = wheel; // a new note starts with the wheel where it is
+		vibratoPhase = 0.0;
 		age = 0.0;
 		silenceTime = 0.0;
 		active = true;
@@ -204,7 +207,7 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if ((routed & (1u << i)) || !m.modules[i].hearsKey(note) || !Drums::answers(m.modules[i], note))
+			if ((routed & (1u << i)) || !Drums::answers(m.modules[i], note))
 			{
 				silenceModule(i);
 				continue;
@@ -219,7 +222,7 @@ namespace instrument
 				bodyStale[i] = true;
 			}
 			moduleKeyboardPosition[i] = keyboardPosition(note);
-			if (m.modules[i].keyboardEnabled)
+			if (m.modules[i].hearsKey(note)) // the others only answer by sympathy
 			{
 				keyboardKey[i] = note;
 				latched[i] = false;
@@ -630,11 +633,28 @@ namespace instrument
 		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Guzheng)
-			params.meend = meendPull;
+			params.meend = params.bendRange > 0 ? meendPull : 0.0;
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Sitar)
 			params.meend = !keyHeld(i) && note >= 0 && !pendingAttack[i] ? bodies[i].meend()
-				: keyPull[i] + (1.0 - keyPull[i]) * meendPull;
+				: keyPull[i] + (1.0 - keyPull[i]) * (params.bendRange > 0 ? meendPull : 0.0);
+		params.bend = bendOf(params);
 		return params;
+	}
+
+	void ModularVoice::moveWheels(double elapsed)
+	{
+		wheelNow += (wheel - wheelNow) * (1.0 - std::exp(-elapsed / wheels::SMOOTHING_SECONDS));
+		if (std::abs(wheel - wheelNow) < wheels::SETTLED)
+			wheelNow = wheel;
+		vibratoPhase = std::fmod(vibratoPhase + elapsed * wheels::VIBRATO_HZ, 1.0);
+	}
+
+	double ModularVoice::bendOf(const BodyModuleParams &p) const
+	{
+		if (note < 0 || p.bendRange <= 0)
+			return 0.0;
+		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (p.stringSet == Sitar || p.stringSet == Guzheng);
+		return (ownHand ? 0.0 : wheelNow * p.bendRange) + vibratoDepth * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}
 
 	void ModularVoice::rebuildBody(int i, const Model &m)
@@ -652,6 +672,7 @@ namespace instrument
 	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm, double barQuarters)
 	{
 		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
+		moveWheels(elapsed);
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -696,7 +717,7 @@ namespace instrument
 						bodyChanged |= applyLfoModulation(i, target, params, routing.amount(target));
 			}
 			// A sitar pull changes the wire's tension, like an LFO changes a knob.
-			bodyChanged |= params.meend != bodies[i].meend();
+			bodyChanged |= params.meend != bodies[i].meend() || params.bend != bodies[i].bend();
 			if (bodyChanged)
 			{
 				bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);

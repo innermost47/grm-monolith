@@ -11,6 +11,7 @@
 #include "core/KeyboardVoices.h"
 #include "core/Meend.h"
 #include "core/MeendConstants.hpp"
+#include "core/WheelConstants.hpp"
 #include "core/MeendSolver.h"
 #include "core/NetworkSolver.h"
 #include "core/NoteScaling.h"
@@ -180,7 +181,7 @@ namespace grmtest
 				return false;
 			auto voices = std::make_unique<KeyboardVoices>();
 			const int first = voices->attack(*model, NOTE, 0.9, DEFAULT_SAMPLE_RATE);
-			voices->applyMeend(0.5);
+			voices->applyWheel(0.5);
 			const int second = voices->attack(*model, NOTE + 2, 0.9, DEFAULT_SAMPLE_RATE);
 			if (first < 0 || second < 0 || first == second)
 				return false;
@@ -191,10 +192,10 @@ namespace grmtest
 			const auto &law = model->noteMaps[0].meend[NoteScaling::wireNote(base)];
 			const bool started = b.getMeend() == 0.5 &&
 				std::abs(b.body(0).playedFrequency() - base * Meend::pitchRatio(law, 0.5 * law.reach)) < 1e-5;
-			voices->applyMeend(1.0);
+			voices->applyWheel(1.0);
 			const bool held = a.getMeend() == 1.0 && b.getMeend() == 1.0;
 			a.release();
-			voices->applyMeend(0.0);
+			voices->applyWheel(0.0);
 			const bool released = a.getMeend() == 1.0 && b.getMeend() == 0.0;
 			std::printf("  new note starts at the wheel %d, held notes follow %d, released note keeps its pull %d\n", started, held, released);
 			return started && held && released;
@@ -432,10 +433,10 @@ namespace grmtest
 			press(NOTE + 2);
 			settle();
 			ok &= std::abs(semitones(Meend::pitchRatio(law, voice.body(0).meend() * law.reach)) - 2.0) < 0.001;
-			voices->applyMeend(1.0);
+			voices->applyWheel(1.0);
 			settle();
 			ok &= voice.body(0).meend() == 1.0;
-			voices->applyMeend(0.0);
+			voices->applyWheel(0.0);
 			lift(NOTE + 2);
 			settle();
 			ok &= voice.assignedKey(0) == NOTE + 7 && voice.body(0).meend() == 1.0;
@@ -526,7 +527,7 @@ namespace grmtest
 				rest, bent, expected, semitones(bottom / rest), semitones(guitarTop / guitar), allocations);
 			const auto cents = [](double st) { return std::abs(st) * 100.0; };
 			return allocations == 0 && rest > 0.0 && std::abs(expected - 7.0) < 1e-6 && cents(bent - expected) < CENTS_TOLERANCE
-				&& cents(semitones(bottom / rest)) < CENTS_TOLERANCE && cents(semitones(guitarTop / guitar)) < CENTS_TOLERANCE;
+				&& cents(semitones(bottom / rest)) < CENTS_TOLERANCE && cents(semitones(guitarTop / guitar) - wheels::DEFAULT_RANGE) < CENTS_TOLERANCE;
 		}
 	}
 
@@ -609,7 +610,7 @@ namespace grmtest
 		};
 		return check("Hooke tension, monotonic pull and the observed fifth", law()) &&
 			check("Laws on stopped sitar notes only", solved()) &&
-			check("Wheel pulls the sitar only, upwards, without allocation", heard()) &&
+			check("Wheel pulls the sitar upwards by its own law, other strings by their range, without allocation", heard()) &&
 			check("Open strings and tarab never pulled", tarabUntouched()) &&
 			check("Only held notes follow the wheel", heldOnly()) &&
 			check("Automatic and manual keyboard meend timing", keyboardTiming()) &&

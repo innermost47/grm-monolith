@@ -88,6 +88,19 @@ namespace instrument
 		return q;
 	}
 
+	void NoteScaling::bend(BodyModuleParams &params, const NoteMap *map, double &frequency)
+	{
+		if (params.bend == 0.0)
+			return;
+		const double ratio = std::exp2(params.bend / SEMITONES_PER_OCTAVE);
+		frequency *= ratio;
+		const bool fretless = map != nullptr && (map->stringSet == Violin || map->stringSet == Sarod);
+		if (isAirColumn(params.geom) || (params.geom == GEOM_STRING && fretless))
+			params.size /= ratio;
+		else if (params.geom == GEOM_STRING || params.geom == GEOM_MEMBRANE)
+			params.tension *= ratio * ratio;
+	}
+
 	int NoteScaling::wireNote(double frequency)
 	{
 		const double position = std::clamp(Tuning::noteOf(frequency) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0);

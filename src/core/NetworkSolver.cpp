@@ -7,6 +7,7 @@
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ShakeConstants.hpp"
+#include "core/WheelConstants.hpp"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -107,6 +108,7 @@ namespace instrument
 			LoadedHead::of(m.drum); // solved here, only read by the audio thread
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
 			m.flute = readChoice(s, p + flutes::PARAMETER);
+			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");

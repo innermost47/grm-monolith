@@ -3,7 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "DrumKeyboard.h"
-#include "KeyRangeControl.h"
+#include "KeyboardOptions.h"
 #include "KnobWriter.h"
 #include "../models/ui.hpp"
 
@@ -24,7 +24,7 @@ private:
 	const ui::Typography type;
 	const ui::Palette palette;
 	juce::ComboBox drums, voicing;
-	KeyRangeControl range;
+	KeyboardOptions range;
 	juce::Label hint;
 	DrumKeyboard keyboard;
 	int drum = 0;

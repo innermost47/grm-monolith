@@ -23,6 +23,11 @@ namespace instrument
 			parameters[i] = apvts.getParameter(defs[i].id);
 	}
 
+	bool MidiLearnManager::isLearned(int cc) const
+	{
+		return std::any_of(std::begin(paramToCC), std::end(paramToCC), [cc](const auto &mapped) { return mapped.load() == cc; });
+	}
+
 	int MidiLearnManager::getMappedCC(int paramIndex) const
 	{
 		return isValidIndex(paramIndex) ? paramToCC[paramIndex].load() : -1;

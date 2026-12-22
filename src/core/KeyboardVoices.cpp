@@ -76,7 +76,7 @@ namespace instrument
 					const int last = voice.assignedKey(i);
 					if (last < 0 || voice.isFading() || group(model, i, last) != lane)
 						continue;
-					voice.applyMeend(meendPull);
+					voice.applyWheel(wheel);
 					const bool connect = canConnect(model, i, last, key);
 					if (!(connect && model.noteMaps[i].stringSet == Sitar && voice.preparePull(i, key, velocity, model)))
 						voice.playKey(i, key, velocity, model, connect);
@@ -200,7 +200,7 @@ namespace instrument
 			auto &voice = slots[i];
 			if (model.persistentStrings && !voice.isFading() && voice.getNote() == note)
 			{
-				voice.applyMeend(meendPull);
+				voice.applyWheel(wheel);
 				voice.restrike(model, velocity);
 				return -1;
 			}
@@ -225,16 +225,25 @@ namespace instrument
 			*pos = free;
 			++count;
 		}
-		slots[free].applyMeend(meendPull);
+		slots[free].applyWheel(wheel);
+		slots[free].applyVibrato(vibrato);
 		slots[free].start(model, note, velocity, sampleRate, routed);
 		return free;
 	}
 
-	void KeyboardVoices::applyMeend(double pull)
+	void KeyboardVoices::applyWheel(double travel)
 	{
-		meendPull = pull;
+		wheel = travel;
 		for (int i : *this)
 			if (slots[i].isKeyDown() && !slots[i].isFading())
-				slots[i].applyMeend(pull);
+				slots[i].applyWheel(travel);
+	}
+
+	void KeyboardVoices::applyVibrato(double depth)
+	{
+		vibrato = depth;
+		for (int i : *this)
+			if (slots[i].isKeyDown() && !slots[i].isFading())
+				slots[i].applyVibrato(depth);
 	}
 }

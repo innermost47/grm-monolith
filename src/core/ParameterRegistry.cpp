@@ -6,6 +6,7 @@
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ShakeConstants.hpp"
+#include "core/WheelConstants.hpp"
 #include <algorithm>
 #include <iterator>
 #include "core/StringSetConstants.hpp"
@@ -371,6 +372,9 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + shaking::CADENCE_ID, "Shake Rate",
 					{std::begin(shaking::CADENCES), std::end(shaking::CADENCES)}));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(modulePrefix(i) + wheels::RANGE_ID, "Pitch Wheel",
+					{std::begin(wheels::RANGES), std::end(wheels::RANGES)}, wheels::DEFAULT_RANGE));
 			return p;
 		}();
 

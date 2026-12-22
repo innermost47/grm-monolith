@@ -134,6 +134,12 @@ On an open or closed tube, the **Flutes** button turns the pipe into a flute of 
 
 The **Shake** button of a shaken module sets how often a held note is shaken again: freely, or on quarter notes to thirty-seconds, triplets included. While the transport runs, the shakes land on the beat.
 
+### Pitch and modulation wheels
+
+The **pitch wheel** bends the held notes of every module, two semitones either way at first. The button at the top of the module changes the range or switches the bend off. A fretted string gets tighter, a violin or sarod string and a flute get shorter. A sitar and a guzheng keep their own reach, upwards only.
+
+The **modulation wheel** (CC 1) adds a vibrato to the held notes, unless a knob has learned it.
+
 ### Splitting the keyboard
 
 The button at the top of each module (**Body**, **Drum**, **Bells**, **Flutes** or **Play**) sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
