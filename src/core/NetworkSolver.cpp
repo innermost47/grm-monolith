@@ -7,6 +7,7 @@
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ShakeConstants.hpp"
+#include "core/TemperamentConstants.hpp"
 #include "core/WheelConstants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -302,8 +303,8 @@ namespace instrument
 				map.finger = PluckSolver::solve(pluck::Pad, pluck::DEFAULT_SPAN, 0);
 			}
 			ChikariSolver::apply(map, readChoice(settings, prefix + tarab::RAGA_ID), readChoice(settings, prefix + tarab::TONIC_ID),
-				m.keyboardEnabled && settings[prefix + chikari::ENABLE_ID] >= 0.5f, settings[prefix + chikari::PA_ID] >= 0.5f);
-			TarabSolver::apply(settings, prefix, m, map);
+				m.keyboardEnabled && settings[prefix + chikari::ENABLE_ID] >= 0.5f, settings[prefix + chikari::PA_ID] >= 0.5f, outModel.temperament);
+			TarabSolver::apply(settings, prefix, m, map, outModel.temperament);
 			// Reserve the bass below the open melody wire only on the sitar module.
 			const bool reserveBass = map.stringSet == Sitar && map.active &&
 				(map.chikari.enabled || map.tarab.play || map.tarab.rates.slow > 0.0);
@@ -481,6 +482,8 @@ namespace instrument
 	void NetworkSolver::solveInto(const Settings &s, double sampleRate, RoomDesignCache &roomCache, Model &outModel)
 	{
 		outModel.solvedSampleRate = sampleRate;
+		for (int i = 0; i < OCTAVE_SEMITONES; ++i)
+			outModel.temperament.offset[i] = temperament::COMMA_SEMITONES * s.get(temperament::commaId(i), 0.0f);
 		readModuleParameters(s, outModel);
 		solveBodies(outModel);
 		solveNoteMaps(s, outModel);

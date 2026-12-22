@@ -188,10 +188,12 @@ namespace instrument
 
 	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed)
 	{
+		temperament = m.temperament;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			keyShift[i] = m.modules[i].keyShift;
 			moduleF0[i] = keyFrequency(i, n);
+			soundingKey[i] = n;
 		}
 		arm(m, sr);
 		note = n;
@@ -204,6 +206,7 @@ namespace instrument
 		pedalSustained = false;
 		keyDown = true;
 		velocity = vel;
+		retune(m);
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -267,6 +270,8 @@ namespace instrument
 		if (interior)
 			return true;
 		keyboardKey[i] = high;
+		if (base < moduleF0[i])
+			soundingKey[i] = key;
 		moduleF0[i] = base;
 		moduleKeyboardPosition[i] = keyboardPosition(Tuning::noteOf(base) - keyShift[i]);
 		if (key == high && pendingAttack[i])
@@ -316,6 +321,7 @@ namespace instrument
 		const double priorVelocity = moduleVelocity[i];
 		moduleVelocity[i] = velocity;
 		moduleF0[i] = target;
+		soundingKey[i] = key;
 		moduleKeyboardPosition[i] = keyboardPosition(key);
 		fretKeys[i].set(key - MIDI_NOTE_MIN);
 		gestures[i] = {0.0, 0.0, keyboardClock, 0.0};
@@ -392,7 +398,9 @@ namespace instrument
 		setTiming(sr);
 
 		keyShift[moduleIdx] = note >= 0 ? m.modules[moduleIdx].keyShift : 0; // the sequencer writes the notes themselves
+		retune(m);
 		moduleF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
+		soundingKey[moduleIdx] = noteNum;
 		strokeKey[moduleIdx] = noteNum;
 		moduleHasNote[moduleIdx] = true;
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
@@ -414,7 +422,7 @@ namespace instrument
 		const auto &module = m.modules[i];
 		if (keyboardKey[i] >= 0 && m.noteMaps[i].stringSet == Sitar && legato(module.voicing) && module.exciter == ExciterPluck)
 		{
-			const double pitch = keyboardKey[i] + keyShift[i] + module.pitchOffset;
+			const double pitch = temperament.note(keyboardKey[i] + keyShift[i]) + module.pitchOffset;
 			const int wire = StringSetSolver::select(Sitar, Tuning::noteFrequency(pitch), module.stringCourse);
 			if (wire >= 0 && pitch == courses::SITAR_KEYS[wire])
 				openKey[i] = keyboardKey[i];
@@ -457,6 +465,7 @@ namespace instrument
 		if (moduleIdx < 0 || moduleIdx >= NUM_MODULES || !moduleHeld[moduleIdx] || Drums::playsStrokes(m.modules[moduleIdx]))
 			return false;
 		glideTargetF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
+		soundingKey[moduleIdx] = noteNum;
 		moduleStrikeZone[moduleIdx] = strikeZone;
 		moduleHardnessAmount[moduleIdx] = hardness;
 		gliding[moduleIdx] = true;
@@ -595,9 +604,25 @@ namespace instrument
 		return false;
 	}
 
+	void ModularVoice::retune(const Model &m)
+	{
+		if (temperament == m.temperament)
+			return;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			const int key = soundingKey[i] + keyShift[i];
+			const double ratio = m.temperament.ratio(key) / temperament.ratio(key);
+			moduleF0[i] *= ratio;
+			glideTargetF0[i] *= ratio;
+			bodyStale[i] = true;
+		}
+		temperament = m.temperament;
+	}
+
 	void ModularVoice::updateLiveParams(const Model &m, double sr)
 	{
 		setTiming(sr);
+		retune(m);
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const bool routed = routedFrom(m.modules[i]);

@@ -12,6 +12,7 @@
 #include "widgets/MixerPanel.h"
 #include "widgets/PatternSelector.h"
 #include "widgets/PresetBar.h"
+#include "widgets/TemperamentStrip.h"
 #include "widgets/IconButton.h"
 #include "widgets/Modal.h"
 #include "services/UpdateChecker.h"
@@ -85,6 +86,7 @@ private:
 	};
 
 	std::vector<std::unique_ptr<Column>> columns;
+	std::unique_ptr<TemperamentStrip> temperament;
 
 	static StepSequencerComponent::ExciterAccess makeExciterAccess(juce::AudioProcessorValueTreeState& apvts);
 	void buildColumnLayout();

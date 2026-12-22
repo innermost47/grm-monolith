@@ -162,7 +162,11 @@ namespace instrument
 		LfoRouting::Oscillators lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		int keyShift[NUM_MODULES] = {}; // semitones from the key of a module to its note
-		double keyFrequency(int moduleIdx, int key) const { return Tuning::noteFrequency(key + keyShift[moduleIdx]); }
+		double keyFrequency(int moduleIdx, int key) const { return temperament.frequency(key + keyShift[moduleIdx]); }
+		Temperament temperament;
+		int soundingKey[NUM_MODULES] = {}; // the key moduleF0 comes from
+		// Sounding notes follow the scale when it changes.
+		void retune(const Model &model);
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};

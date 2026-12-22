@@ -19,7 +19,12 @@ namespace instrument
 	std::string Tuning::pitchClassName(int midiNote)
 	{
 		static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-		return names[((midiNote % OCTAVE_SEMITONES) + OCTAVE_SEMITONES) % OCTAVE_SEMITONES];
+		return names[pitchClass(midiNote)];
+	}
+
+	int Tuning::pitchClass(int midiNote)
+	{
+		return ((midiNote % OCTAVE_SEMITONES) + OCTAVE_SEMITONES) % OCTAVE_SEMITONES;
 	}
 
 	int Tuning::octaveOf(int midiNote)

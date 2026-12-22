@@ -8,5 +8,13 @@ namespace instrument
 	struct SteelWire
 	{
 		double hz, length, tension, dispersion, port, mass;
+
+		// The same wire, its peg turned: at a fixed length the tension follows the square of the pitch, the
+		// dispersion its inverse and the reaction at the pins the pitch itself.
+		SteelWire tuned(double ratio) const
+		{
+			const double square = ratio * ratio;
+			return {hz * ratio, length, tension * square, dispersion / square, port * ratio, mass};
+		}
 	};
 }

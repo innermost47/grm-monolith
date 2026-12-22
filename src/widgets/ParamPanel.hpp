@@ -312,7 +312,6 @@ private:
 						if (knob.paramId == modPrefix + "lip_amount") knob.compactName = "Amount";
 						if (knob.paramId == modPrefix + "lip_interval") knob.compactName = "Pitch";
 						knob.label->setMinimumHorizontalScale(0.75f);
-						knob.label->setBorderSize(juce::BorderSize<int>(0));
 						refreshLabel(knob);
 						knob.label->setTooltip(knob.baseName);
 					}
@@ -420,6 +419,7 @@ private:
 		ctrl->label = std::make_unique<juce::Label>("", displayName);
 		ctrl->label->setFont(juce::FontOptions(10.5f, juce::Font::bold));
 		ctrl->label->setJustificationType(juce::Justification::centred);
+		ctrl->label->setBorderSize({}); // the whole cell for the name: "KB" must not become "..."
 		ctrl->label->setColour(juce::Label::textColourId, juce::Colour(210, 215, 220));
 		if (displayName != juce::String(def.name))
 			ctrl->label->setTooltip(juce::String(def.name));

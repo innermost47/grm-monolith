@@ -371,6 +371,9 @@ void GrmMonolithPluginEditor::buildColumnLayout()
 	for (auto &col : columns)
 		for (auto &panel : col->panels)
 			col->container.addAndMakeVisible(*panel);
+
+	temperament = std::make_unique<TemperamentStrip>(apvts, rightClickCb);
+	contentRoot.addAndMakeVisible(*temperament);
 }
 
 void GrmMonolithPluginEditor::showMidiLearnMenu(int paramIndex, juce::Component *target)
@@ -599,6 +602,8 @@ void GrmMonolithPluginEditor::resized()
 	sequencerComponent.setBounds(tallSequencer ? sequencerArea.withTop(sequencerArea.getBottom() - TALL_SEQUENCER_HEIGHT) : sequencerArea);
 
 	bounds.removeFromBottom(4);
+
+	temperament->setBounds(bounds.removeFromRight(TemperamentStrip::WIDTH + TOP_BAR_MARGIN).withTrimmedRight(TOP_BAR_MARGIN));
 
 	juce::FlexBox columnsRow;
 	columnsRow.flexDirection = juce::FlexBox::Direction::row;

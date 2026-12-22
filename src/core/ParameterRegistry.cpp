@@ -6,6 +6,8 @@
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ShakeConstants.hpp"
+#include "core/TemperamentConstants.hpp"
+#include "core/Tuning.h"
 #include "core/WheelConstants.hpp"
 #include <algorithm>
 #include <iterator>
@@ -376,6 +378,9 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + wheels::RANGE_ID, "Pitch Wheel",
 					{std::begin(wheels::RANGES), std::end(wheels::RANGES)}, wheels::DEFAULT_RANGE));
 			p.push_back(ParamDef::Bool(ROOM_ON_ID, "Room", true));
+			for (int i = 0; i < OCTAVE_SEMITONES; ++i)
+				p.push_back(ParamDef::Float(temperament::commaId(i), "Tune " + Tuning::pitchClassName(i), toFloat(-temperament::MAX_COMMAS),
+										   toFloat(temperament::MAX_COMMAS), 0.0f, "commas"));
 			return p;
 		}();
 

@@ -43,7 +43,8 @@ namespace instrument
 		return table.at(static_cast<size_t>(midiNote));
 	}
 
-	void TarabSolver::apply(const Settings &settings, const std::string &prefix, const BodyModuleParams &params, NoteMap &map)
+	void TarabSolver::apply(const Settings &settings, const std::string &prefix, const BodyModuleParams &params, NoteMap &map,
+							const Temperament &temperament)
 	{
 		if (params.geom != GEOM_STRING || !map.active || settings[prefix + tarab::ENABLE_ID] < 0.5f)
 			return;
@@ -57,6 +58,7 @@ namespace instrument
 			if (note >= 0)
 			{
 				plan.wires[i] = &wire(note);
+				plan.tune[i] = temperament.ratio(note);
 				++plan.count;
 			}
 		}

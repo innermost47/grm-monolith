@@ -426,9 +426,9 @@ namespace grm
 			}
 		}
 
-		juce::BorderSize<int> getLabelBorderSize(juce::Label & /*label*/)
+		juce::BorderSize<int> getLabelBorderSize(juce::Label &label)
 		{
-			return juce::BorderSize<int>(1, 5, 1, 5);
+			return label.getBorderSize();
 		}
 
 		const juce::Identifier &getDrawTicksPropertyId()

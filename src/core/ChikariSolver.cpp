@@ -8,7 +8,7 @@
 
 namespace instrument
 {
-	void ChikariSolver::apply(NoteMap &map, int raga, int tonic, bool enabled, bool includePa)
+	void ChikariSolver::apply(NoteMap &map, int raga, int tonic, bool enabled, bool includePa, const Temperament &temperament)
 	{
 		map.chikari = {};
 		if (!map.active || !courses::hasChikari(map.stringSet) || raga < 0 || raga >= tarab::RAGA_COUNT ||
@@ -22,7 +22,7 @@ namespace instrument
 				continue;
 			const int offset = chikari::OFFSETS[i];
 			const int sizeAt = i == chikari::PANCHAM ? SitarWireSolver::FULL_SCALE : tarab::DEFAULT_SA + offset;
-			map.chikari.wires[i] = SitarWireSolver::solve(tonic + offset, chikari::GAUGE_MM[i], sizeAt);
+			map.chikari.wires[i] = SitarWireSolver::solve(tonic + offset, chikari::GAUGE_MM[i], sizeAt).tuned(temperament.ratio(tonic + offset));
 		}
 		if (!enabled)
 			return;

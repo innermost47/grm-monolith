@@ -3,6 +3,7 @@
 #include "core/TarabStrings.h"
 #include <cmath>
 #include <limits>
+#include <optional>
 #include "core/topologies/StringTopology.h"
 #include "core/ResonatorBank.h"
 
@@ -70,7 +71,7 @@ namespace instrument
 			return;
 		ExcitationContext contact;
 		contact.sampleRate = rate;
-		contact.frequency = plan.wires[i]->hz;
+		contact.frequency = plan.wires[i]->hz * plan.tune[i];
 		contact.pick = plan.nail;
 		contact.velocity = velocity;
 		// Independent little-finger input. The nail law sets separation time.
@@ -88,13 +89,13 @@ namespace instrument
 		plan.rates = design.rates;
 		plan.sweepShare = design.sweepShare;
 		if (sameRate && design.play == plan.play && design.position == plan.position && design.nail.width == plan.nail.width &&
-			design.wires == plan.wires && design.loss == plan.loss && design.tilt == plan.tilt && design.pickup == plan.pickup)
+			design.wires == plan.wires && design.tune == plan.tune && design.loss == plan.loss && design.tilt == plan.tilt && design.pickup == plan.pickup)
 			return;
 		stiffness = 0.0;
 		for (int i = 0; i < tarab::CAPACITY; ++i)
 		{
-			const auto *wire = design.wires[i];
-			const bool retain = sameRate && wire == plan.wires[i];
+			const auto wire = design.wires[i] ? std::optional(design.wires[i]->tuned(design.tune[i])) : std::nullopt;
+			const bool retain = sameRate && design.wires[i] == plan.wires[i];
 			if (!retain || design.nail.width == 0.0)
 				nails[i].stop();
 			counts[i] = 0;

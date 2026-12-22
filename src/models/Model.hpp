@@ -8,6 +8,7 @@
 #include "models/NoteMap.hpp"
 #include "models/RoomConfig.hpp"
 #include "models/RoomKeyMap.hpp"
+#include "models/Temperament.hpp"
 
 namespace instrument
 {
@@ -16,6 +17,7 @@ namespace instrument
 		BodyModuleParams modules[NUM_MODULES];
 		NoteMap noteMaps[NUM_MODULES]; // the body each module plays on every note (keytracked modules only)
 		bool persistentStrings = false; // every active module has a solved struck string per key
+		Temperament temperament;
 		CouplingMatrix coupling;
 		RoomConfig room;
 		RoomKeyMap roomKeys;

@@ -87,6 +87,32 @@ int main()
         done->onClick();
         std::printf("%d x %d %s\n",size.x,size.y,ok ? "PASS" : "FAIL");
     }
+    // Every note of the scale has its knob in view: C at the bottom, B at the top, written to the parameter.
+    if (auto *strip = findVisible<TemperamentStrip>(editor, [](const auto &) { return true; }))
+    {
+        const auto view = canvas->getLocalBounds();
+        int below = view.getBottom();
+        for (int i = 0; i < instrument::OCTAVE_SEMITONES; ++i)
+        {
+            const auto &knob = *strip->all()[static_cast<size_t>(i)];
+            const auto bounds = canvas->getLocalArea(&knob, knob.getLocalBounds());
+            ok &= view.contains(bounds) && bounds.getBottom() <= below && !bounds.isEmpty();
+            below = bounds.getY();
+            strip->all()[static_cast<size_t>(i)]->getSlider().setValue(0.5 * (i % 5) - 1.0, juce::sendNotificationSync);
+            ok &= std::abs(processor->getAPVTS().getRawParameterValue(instrument::temperament::commaId(i))->load() - (0.5f * (i % 5) - 1.0f)) < 1e-4f;
+        }
+        std::printf("scale strip %s\n", ok ? "PASS" : "FAIL");
+    }
+    else
+        ok = false;
+    const auto scenePath = juce::SystemStats::getEnvironmentVariable("GRM_EDITOR_PNG", "");
+    if (scenePath.isNotEmpty())
+    {
+        editor.setSize(1560, 822);
+        juce::MemoryOutputStream png;
+        juce::PNGImageFormat().writeImageToStream(editor.createComponentSnapshot(editor.getLocalBounds()), png);
+        juce::File(scenePath).replaceWithData(png.getData(), png.getDataSize());
+    }
     juce::DocumentWindow window("Display test", juce::Colours::black, juce::DocumentWindow::allButtons);
     window.setContentNonOwned(&editor, true);
     window.setVisible(true);

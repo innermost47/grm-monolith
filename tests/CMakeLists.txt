@@ -52,6 +52,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/KeyRangeTest.cpp
     cases/WheelTest.cpp
     cases/RoomSwitchTest.cpp
+    cases/TemperamentTest.cpp
     cases/PatternSoundTest.cpp
     cases/SessionStateTest.cpp
     cases/StepSchedulerTest.cpp

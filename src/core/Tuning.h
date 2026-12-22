@@ -14,6 +14,7 @@ namespace instrument
 		// "C#3" (C3 = 60); pitchClassName gives the name without its octave ("C#").
 		static std::string noteName(int midiNote);
 		static std::string pitchClassName(int midiNote);
+		static int pitchClass(int midiNote); // 0 for C
 		static int octaveOf(int midiNote);
 	};
 }

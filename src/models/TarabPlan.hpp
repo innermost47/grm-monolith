@@ -13,6 +13,7 @@ namespace instrument
 	struct TarabPlan
 	{
 		std::array<const SteelWire *, tarab::CAPACITY> wires{};
+		std::array<double, tarab::CAPACITY> tune{}; // what the peg adds to the pitch of the wire, as a ratio
 		double loss = 0.0, tilt = 0.0, pickup = 0.0, level = 0.0;
 		PluckPlan nail;
 		double position = 0.0, sweepShare = 1.0;

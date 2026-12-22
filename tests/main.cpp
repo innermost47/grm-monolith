@@ -59,6 +59,7 @@
 #include "cases/KeyRangeTest.h"
 #include "cases/WheelTest.h"
 #include "cases/RoomSwitchTest.h"
+#include "cases/TemperamentTest.h"
 #include "cases/PhraseTest.h"
 #include "cases/PatternSoundTest.h"
 #include "cases/SlideTest.h"
@@ -163,6 +164,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<KeyRangeTest>());
 		runner.add(std::make_unique<WheelTest>());
 		runner.add(std::make_unique<RoomSwitchTest>());
+		runner.add(std::make_unique<TemperamentTest>());
 		runner.add(std::make_unique<PatternSoundTest>());
 		runner.add(std::make_unique<SympathyTest>());
 		runner.add(std::make_unique<ExciterTest>());
