@@ -6,7 +6,7 @@
 #include "style/BrushArc.h"
 #include "style/BrushStroke.h"
 
-// The brush gives a hand to the drawings; what they tell stays exact.
+// The brush gives a hand to the drawings; what they tell stays exact, and a stroke is one plain colour.
 int main()
 {
 	bool passed = true;
@@ -41,8 +41,13 @@ int main()
 		last = now;
 	}
 	check(grows, "the stroke of a knob takes more ink as the value rises, and ends on it");
+	bool plain = true;
+	for (int i = 1; i < 100; ++i)
+		for (const float away : {-0.8f, -0.4f, 0.0f, 0.4f, 0.8f})
+			plain &= dial.stroke(1.0f).contains(dial.at(static_cast<float>(i) / 100.0f, away * dial.radius * (0.03f + 0.17f * static_cast<float>(i) / 100.0f)));
+	check(plain, "it leaves no bare paper inside");
 
-	const auto line = BrushStroke::line({20.0f, 50.0f}, {180.0f, 50.0f}, 12.0f, 3).getBounds();
+	const auto line = BrushStroke::line({20.0f, 50.0f}, {180.0f, 50.0f}, 12.0f).getBounds();
 	check(std::abs(line.getX() - 20.0f) < 0.1f && std::abs(line.getRight() - 180.0f) < 0.1f && line.getHeight() < 13.5f && line.getHeight() > 9.0f, "a stroke starts and stops where it is told");
 	bool full = true;
 	for (int seed = 0; seed < 8; ++seed)

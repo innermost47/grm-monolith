@@ -3,9 +3,13 @@
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/BodyView.h"
+#include "widgets/DockGrip.h"
 #include "widgets/KeyboardDock.h"
 #include "widgets/HaloView.h"
+#include "widgets/PhraseKeys.h"
+#include "widgets/PhraseRoll.h"
 #include "widgets/RoomPlan.h"
+#include "widgets/SequencerDock.h"
 #include "models/SongPlace.hpp"
 #include "widgets/ModuleCard.h"
 #include "widgets/TransportBar.h"
@@ -136,11 +140,104 @@ int main(int argc, char **argv)
 		view.sequencer.store(true);
 	}
 
+	// The edge of the sequencer shares the height with the view, for its lanes and for a phrase.
+	{
+		view.keyboard.store(false);
+		view.mixer.store(false);
+		view.sequencer.store(true);
+		showView(*processor, editor, MainView::Focus);
+		showView(*processor, editor, MainView::Overview);
+		auto *edge = named<DockGrip>(editor, "Dock edge");
+		auto *dock = named<SequencerDock>(editor, "Sequencer dock");
+		auto *page = named<juce::Component>(editor, "Overview");
+		if (!edge || !dock || !page)
+			return 1;
+		const auto pull = [&](float up)
+		{
+			pullMouse(*edge, {0.0f, -up});
+			frames(editor);
+		};
+		const int usual = dock->getHeight(), whole = page->getHeight() + usual;
+		const int row = page->getBottom();
+		pull(120.0f);
+		check(dock->getHeight() == usual + 120 && page->getHeight() + dock->getHeight() == whole && page->getBottom() == row - 120, "the edge of the sequencer is pulled up, the view gives its place");
+		pull(2000.0f);
+		check(page->isVisible() && page->getHeight() >= 200, "the lanes always leave a view that can be read");
+		pull(-2000.0f);
+		check(dock->getHeight() < usual && dock->getHeight() > 100, "and they keep a height that can be played");
+		edge->mouseDoubleClick(mouse(*edge, {}, {}, {}, 2, false));
+		check(dock->getHeight() == usual, "a double-click gives the usual height back");
+
+		press(editor, "m1_phrase");
+		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
+		if (!roll)
+			return 1;
+		const int phrase = dock->getHeight();
+		const float key = roll->boundsOf({0.0, 1.0, 60, 0.8f}).getHeight();
+		const int notes = juce::roundToInt(static_cast<float>(roll->getHeight()) / key);
+		pull(150.0f);
+		const float taller = roll->boundsOf({0.0, 1.0, 60, 0.8f}).getHeight();
+		check(dock->getHeight() == phrase + 150 && std::abs(taller - key) < 1.0f && juce::roundToInt(static_cast<float>(roll->getHeight()) / taller) > notes + 5, "a taller piano roll shows more notes, of the same height");
+		pull(2000.0f);
+		check(!page->isVisible() && dock->getHeight() == whole + 10 && view.phraseWhole.load(), "pulled to the top, a phrase has the place of the view");
+		juce::MemoryBlock kept;
+		processor->getStateInformation(kept);
+		press(editor, "Focus");
+		frames(editor);
+		check(named<juce::Component>(editor, "Focus") && dock->getHeight() == phrase + 150, "asking for a view gives it its place back");
+		press(editor, "Whole height");
+		const bool all = dock->getHeight() == whole + 10;
+		press(editor, "Whole height");
+		check(all && dock->getHeight() == phrase + 150, "a button does it too, there and back");
+		auto twin = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("shell-dock"));
+		twin->setStateInformation(kept.getData(), static_cast<int>(kept.getSize()));
+		check(twin->viewState().phraseHeight.load() == phrase + 150 && twin->viewState().phraseWhole.load() && twin->viewState().stepsHeight.load() == 0, "a session keeps the heights");
+		press(editor, "Close");
+		check(dock->getHeight() == usual, "the lanes have a height of their own");
+	}
+
 	// The room: a module pulled aside takes its sound with it.
 	showView(*processor, editor, MainView::Room);
 	auto *plan = named<RoomPlan>(editor, "Room plan");
 	if (!plan)
 		return 1;
+	{
+		// Closer: what is under the mouse stays there, and the modules come apart.
+		set(state, "m2_pan", 0.6f);
+		set(state, "m3_pan", -0.6f);
+		frames(editor);
+		const auto apart = [plan] { return plan->placeOf(0).getDistanceFrom(plan->placeOf(1)); };
+		const float together = apart();
+		const auto under = plan->placeOf(0);
+		juce::MouseWheelDetails wheel{0.0f, 0.6f, false, false, false};
+		plan->mouseWheelMove(mouse(*plan, under, under, {}, 0, false), wheel);
+		check(apart() > 1.8f * together && plan->placeOf(0).getDistanceFrom(under) < 1.0f, "the wheel comes closer to what is under the mouse");
+		const auto seen = plan->placeOf(1);
+		const juce::Point<float> floor(60.0f, 60.0f);
+		dragMouse(*plan, floor, floor.translated(20.0f, 30.0f));
+		check(plan->placeOf(1).getDistanceFrom(seen.translated(20.0f, 30.0f)) < 1.0f, "the floor is dragged with what stands on it");
+		juce::MemoryBlock kept;
+		processor->getStateInformation(kept);
+		auto twin = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("shell-room"));
+		twin->setStateInformation(kept.getData(), static_cast<int>(kept.getSize()));
+		check(std::abs(twin->viewState().room.zoom.load() - view.room.zoom.load()) < 1e-3f && std::abs(twin->viewState().room.y.load() - view.room.y.load()) < 1e-3f, "a session keeps what is seen of the room");
+		press(editor, "The whole room");
+		check(plan->showsWhole() && std::abs(apart() - together) < 0.5f, "the whole room comes back");
+		press(editor, "Frame the modules");
+		bool inside = apart() > 2.0f * together;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			inside &= plan->getLocalBounds().toFloat().reduced(20.0f).contains(plan->placeOf(m));
+		check(inside, "the modules are framed, all of them");
+		const float usualPlace = state.getParameter("m2_distance")->getDefaultValue();
+		set(state, "m2_distance", 4.0f);
+		frames(editor);
+		const auto second = plan->placeOf(1);
+		plan->mouseDown(mouse(*plan, second, second, juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 1, false));
+		plan->mouseDoubleClick(mouse(*plan, second, second, juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 2, false));
+		plan->mouseUp(mouse(*plan, second, second, {}, 2, false));
+		check(std::abs(state.getParameter("m2_distance")->getValue() - usualPlace) < 1e-3f, "a double-click takes a module back to its usual place");
+		plan->showWhole();
+	}
 	const auto at = plan->placeOf(0);
 	const float pan = state.getRawParameterValue("m1_pan")->load(), away = state.getRawParameterValue("m1_distance")->load();
 	dragMouse(*plan, at, at.translated(120.0f, -60.0f));

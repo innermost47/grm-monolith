@@ -10,8 +10,7 @@ namespace
 	constexpr float POINTED_OVER = 0.12f, POINTED_MOST = 26.0f; // over which it lands, and leaves: a share of the line, px at most
 	constexpr int SMOOTHED = 2;			  // neighbours on each side: a pen never changes its width at once
 	constexpr float SPACING = 4.0f;		  // px between two points of a curve
-	constexpr float WRIST = 70.0f;		  // px of a straight stroke for a turn of the wrist
-	constexpr float LANDING = 0.16f, LEAVING = 0.22f, HAND = 0.07f; // of the width of a straight stroke
+	constexpr float LANDING = 0.16f, LEAVING = 0.22f; // of the width of a straight stroke
 	constexpr float ROUND_ENDS = 0.5f;	  // of the width: how long the ends of a straight stroke take to open
 	constexpr float DROP_EDGE = 0.025f, DROP_LONG = 1.03f;
 
@@ -46,12 +45,6 @@ namespace
 			i == 0 ? path.startNewSubPath(points[i]) : path.lineTo(points[i]);
 		path.closeSubPath();
 	}
-}
-
-float BrushStroke::edge(float at, float seed)
-{
-	const float turns = juce::MathConstants<float>::twoPi * at;
-	return 0.6f * std::sin(turns + seed) + 0.4f * std::sin(2.26f * turns + 2.3f * seed);
 }
 
 juce::Path BrushStroke::along(const std::vector<juce::Point<float>> &points, float width)
@@ -116,7 +109,7 @@ juce::Path BrushStroke::around(const juce::Path &shape, float width)
 	return ring;
 }
 
-juce::Path BrushStroke::line(juce::Point<float> from, juce::Point<float> to, float width, int seed)
+juce::Path BrushStroke::line(juce::Point<float> from, juce::Point<float> to, float width)
 {
 	const float length = from.getDistanceFrom(to);
 	juce::Path path;
@@ -125,17 +118,17 @@ juce::Path BrushStroke::line(juce::Point<float> from, juce::Point<float> to, flo
 	const auto way = (to - from) / length;
 	const juce::Point<float> normal(-way.y, way.x);
 	const float open = juce::jmin(0.5f * length, ROUND_ENDS * width);
-	const auto half = [&](float at, float side)
+	const auto half = [&](float at)
 	{
 		const float along = at / length, end = juce::jmin(1.0f, juce::jmin(at, length - at) / open);
 		const float pressed = 1.0f + LANDING * std::exp(-at / (2.0f * width)) - LEAVING * along * along;
-		return 0.5f * width / (1.0f + LANDING) * pressed * std::sqrt(end * (2.0f - end)) * (1.0f + HAND * edge(at / WRIST, side + static_cast<float>(seed)));
+		return 0.5f * width / (1.0f + LANDING) * pressed * std::sqrt(end * (2.0f - end));
 	};
 	std::vector<juce::Point<float>> there, back;
 	const auto put = [&](float at)
 	{
-		there.push_back(from + way * at + normal * half(at, 1.0f));
-		back.push_back(from + way * at - normal * half(at, 4.0f));
+		there.push_back(from + way * at + normal * half(at));
+		back.push_back(from + way * at - normal * half(at));
 	};
 	constexpr int ROUND = 4; // points of an end
 	for (int i = 0; i < ROUND; ++i)

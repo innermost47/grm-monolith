@@ -4,6 +4,11 @@
 #include "../models/ui.hpp"
 #include "../core/CoreConstants.hpp"
 
+namespace
+{
+	constexpr int HEAD = 46, FOOT = 30, WRITTEN_FROM = 170; // px: shorter, the picture has the place of the text
+}
+
 RoomCard::RoomCard(UiContext &context) : ui(context), plan(context, false)
 {
 	setName("Room card");
@@ -31,16 +36,18 @@ void RoomCard::paint(juce::Graphics &g)
 	ui::drawPanelFrame(g, getLocalBounds().toFloat());
 	g.setColour(juce::Colour(ui::palette().gold));
 	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-	g.drawText("Room", 14, 0, 90, 46, juce::Justification::centredLeft);
+	g.drawText("Room", 14, 0, 90, HEAD, juce::Justification::centredLeft);
+	if (getHeight() < WRITTEN_FROM)
+		return;
 	g.setColour(juce::Colour(ui::palette().warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawText(text, getLocalBounds().removeFromBottom(30).reduced(8, 0), juce::Justification::centred);
+	g.drawText(text, getLocalBounds().removeFromBottom(FOOT).reduced(8, 0), juce::Justification::centred);
 }
 
 void RoomCard::resized()
 {
 	auto area = getLocalBounds();
-	auto head = area.removeFromTop(46);
+	auto head = area.removeFromTop(HEAD);
 	open.setBounds(head.removeFromRight(118).reduced(8, 8));
-	plan.setBounds(area.withTrimmedBottom(30).reduced(4, 0));
+	plan.setBounds(area.withTrimmedBottom(getHeight() < WRITTEN_FROM ? 4 : FOOT).reduced(4, 0));
 }

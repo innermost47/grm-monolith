@@ -272,6 +272,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
+    src/widgets/DockGrip.cpp
     src/widgets/DrumKeyboard.cpp
     src/widgets/EquationsPanel.cpp
     src/widgets/FocusPage.cpp
@@ -322,6 +323,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomCard.cpp
     src/widgets/RoomKeyView.cpp
     src/widgets/RoomPlan.cpp
+    src/widgets/RoomZoom.cpp
     src/widgets/Segments.cpp
     src/widgets/SequencerDock.cpp
     src/widgets/RoomPage.cpp

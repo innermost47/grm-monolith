@@ -19,7 +19,8 @@ using Touched = PhraseSheet::Touched;
 namespace
 {
 	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = 112;
-	constexpr int CURVE = 50, CURVE_MOST = 84, ROLL_LEAST = 116, MOST_CURVES = 4; // px
+	constexpr int CURVE = 50, CURVE_MOST = 84, ROLL_LEAST = 116, MOST_CURVES = 8; // px
+	constexpr float ROLL_SHARE = 0.42f; // of the height, at least
 	constexpr int STEPS = 0, PHRASE = 1;										   // what the track plays
 	constexpr int SHAPE_ID = 1000;
 	enum Shape { Reset, Flat, FirstReady };
@@ -38,7 +39,7 @@ PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 	  source("Track plays", {"Steps", "Phrase"}),
 	  pencil(ui::IconId::pencil, "Pencil: a click writes a note", IconButton::Behaviour::toggle), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle), followHead(ui::IconId::crosshair, "Follow the playhead", IconButton::Behaviour::toggle),
-	  fit(ui::IconId::cornersOut, "Show the whole phrase"), tall(ui::IconId::caretUp, "More or less room", IconButton::Behaviour::toggle, ui::IconId::caretDown)
+	  fit(ui::IconId::cornersOut, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
 	setName("Phrase editor");
 	const auto grey = juce::Colour(ui::palette().mediumGrey);
@@ -92,9 +93,13 @@ PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 		sheet.fit();
 		roll.fitPitch(true);
 	};
-	tall.setName("Phrase height");
-	tall.setToggleState(true, juce::dontSendNotification);
-	tall.onClick = [this] { if (onResize) onResize(); };
+	whole.setName("Whole height");
+	whole.onClick = [this]
+	{
+		ui.view.phraseWhole.store(!ui.view.phraseWhole.load());
+		if (onResize)
+			onResize();
+	};
 	scroll.setAutoHide(false);
 	scroll.setColour(juce::ScrollBar::thumbColourId, juce::Colour(ui::palette().darkGrey));
 	scroll.addListener(this);
@@ -104,7 +109,7 @@ PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 	roll.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
 	keys.onPlay = [this](int note, float velocity) { ui.processor.screenKeys().play(note, velocity); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &tall, &close_, &keys, &roll, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
 		addAndMakeVisible(child);
 	for (int i = 0; i < MOST_CURVES; ++i)
 	{
@@ -148,6 +153,8 @@ void PhraseEditor::open(int newTrack)
 	setVisible(true);
 	ui.processor.getPhraseRecorder().listenTo(track);
 	load(data.editedPattern.load());
+	if (onResize)
+		onResize();
 	roll.fitPitch(true);
 	roll.grabKeyboardFocus();
 }
@@ -286,8 +293,8 @@ void PhraseEditor::fillKnobs()
 
 int PhraseEditor::room() const
 {
-	const int free = getHeight() - TOOLBAR - SCROLL - ROLL_LEAST;
-	return juce::jlimit(0, MOST_CURVES, free / CURVE);
+	const int boards = getHeight() - TOOLBAR - SCROLL;
+	return juce::jlimit(0, MOST_CURVES, (boards - juce::jmax(ROLL_LEAST, juce::roundToInt(ROLL_SHARE * static_cast<float>(boards)))) / CURVE);
 }
 
 void PhraseEditor::showCurve(int target)
@@ -468,7 +475,8 @@ void PhraseEditor::resized()
 	left(followHead, BUTTON);
 	left(fit, BUTTON);
 	right(close_, 64);
-	right(tall, BUTTON);
+	right(whole, BUTTON);
+	whole.setToggleState(ui.view.phraseWhole.load(), juce::dontSendNotification);
 	readout.setBounds(bar);
 	scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT));
 	placeCurves();

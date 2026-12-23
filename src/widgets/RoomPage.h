@@ -11,6 +11,7 @@
 #include "RoomKeyView.h"
 #include "RoomModeWatcher.h"
 #include "RoomPlan.h"
+#include "RoomZoom.h"
 #include "Segments.h"
 
 // The room: its walls, where each module stands in it, and how the keys move them. All at once when there is room, else one
@@ -33,6 +34,7 @@ private:
 
 	UiContext &ui;
 	RoomPlan plan;
+	RoomZoom closer;
 	ParamSwitch power, keyed;
 	ParamMenu walls, floor, ceiling;
 	ParamKnob size, furnish, depth, phase;

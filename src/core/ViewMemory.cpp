@@ -7,10 +7,12 @@ namespace instrument
 	namespace
 	{
 		constexpr const char *TAG = "VIEW";
+		constexpr int TALLEST = 2000;	// px
+		constexpr float FARTHEST = 8.0f; // of the drawing of a room, from the listener
 
 		// The single list of what is kept, walked by both directions.
-		template <class Number, class Flag>
-		void visit(const ViewState &shape, Number number, Flag flag)
+		template <class Number, class Real, class Flag>
+		void visit(const ViewState &shape, Number number, Real real, Flag flag)
 		{
 			auto &s = const_cast<ViewState &>(shape);
 			number("view", s.view, static_cast<int>(MainView::Count));
@@ -22,6 +24,12 @@ namespace instrument
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);
+			number("stepsHeight", s.stepsHeight, TALLEST);
+			number("phraseHeight", s.phraseHeight, TALLEST);
+			real("roomZoom", s.room.zoom, 1.0f, RoomFraming::MOST);
+			real("roomX", s.room.x, -FARTHEST, FARTHEST);
+			real("roomY", s.room.y, -FARTHEST, FARTHEST);
+			flag("phraseWhole", s.phraseWhole);
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);
 			flag("mixer", s.mixer);
@@ -32,6 +40,7 @@ namespace instrument
 	{
 		auto xml = std::make_unique<juce::XmlElement>(TAG);
 		visit(state, [&](const char *name, std::atomic<int> &value, int) { xml->setAttribute(name, value.load()); },
+			  [&](const char *name, std::atomic<float> &value, float, float) { xml->setAttribute(name, static_cast<double>(value.load())); },
 			  [&](const char *name, std::atomic<bool> &value) { xml->setAttribute(name, value.load()); });
 		return xml;
 	}
@@ -43,6 +52,12 @@ namespace instrument
 				  const int kept = xml.getIntAttribute(name, value.load());
 				  if (kept >= 0 && kept < end)
 					  value.store(kept);
+			  },
+			  [&](const char *name, std::atomic<float> &value, float from, float to)
+			  {
+				  const double kept = xml.getDoubleAttribute(name, value.load());
+				  if (kept >= from && kept <= to)
+					  value.store(static_cast<float>(kept));
 			  },
 			  [&](const char *name, std::atomic<bool> &value) { value.store(xml.getBoolAttribute(name, value.load())); });
 	}

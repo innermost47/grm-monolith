@@ -15,9 +15,7 @@ public:
 	// The same nib around a closed shape.
 	static juce::Path around(const juce::Path &shape, float width);
 	// One straight stroke, pressed where it lands and lighter where it leaves.
-	static juce::Path line(juce::Point<float> from, juce::Point<float> to, float width, int seed = 0);
+	static juce::Path line(juce::Point<float> from, juce::Point<float> to, float width);
 	// The brush put down once: nearly round.
 	static juce::Path drop(juce::Point<float> centre, float radius, int seed = 0);
-
-	static float edge(float at, float seed); // -1 to 1, the edge a hand leaves; `at` in turns of the wrist
 };

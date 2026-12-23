@@ -125,15 +125,23 @@ void GestureSlot::resized()
 	}
 	else
 	{
-		wave.setBounds(area.removeFromTop(juce::jlimit(54, 110, area.getHeight() - 226)));
-		area.removeFromTop(26);
-		target.setBounds(area.removeFromTop(38));
-		area.removeFromTop(8);
-		auto values = area.removeFromTop(ParamKnob::WITH_VALUE);
+		// Squeezed, the wave goes first, then what is written under the knobs, then the switches.
+		constexpr int TITLE = 26, LIST = 38, APART = 8, SWITCHES = 30, WAVE = 54, REST = TITLE + LIST + 2 * APART + SWITCHES;
+		const int spare = area.getHeight() - REST - ParamKnob::MIN_HEIGHT;
+		wave.setVisible(spare >= WAVE);
+		const int knobs = spare >= WAVE ? juce::jlimit(ParamKnob::MIN_HEIGHT, ParamKnob::WITH_VALUE, area.getHeight() - REST - WAVE) : juce::jlimit(ParamKnob::MIN_HEIGHT, ParamKnob::WITH_VALUE, area.getHeight() - REST);
+		if (wave.isVisible())
+			wave.setBounds(area.removeFromTop(juce::jlimit(WAVE, 110, area.getHeight() - REST - knobs)));
+		area.removeFromTop(TITLE);
+		target.setBounds(area.removeFromTop(LIST));
+		area.removeFromTop(APART);
+		auto values = area.removeFromTop(knobs);
 		rate.setBounds(values.removeFromLeft(values.getWidth() / 2));
 		depth.setBounds(values);
-		area.removeFromTop(8);
-		auto switches = area.removeFromTop(30);
+		area.removeFromTop(APART);
+		tempo->setVisible(area.getHeight() >= SWITCHES);
+		triplet->setVisible(tempo->isVisible());
+		auto switches = area.removeFromTop(SWITCHES);
 		tempo->setBounds(switches.removeFromLeft(switches.getWidth() * 62 / 100));
 		triplet->setBounds(switches);
 	}

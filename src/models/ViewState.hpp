@@ -5,6 +5,7 @@
 #include <atomic>
 #include "core/CoreConstants.hpp"
 #include "models/Look.hpp"
+#include "models/RoomFraming.hpp"
 
 namespace instrument
 {
@@ -18,10 +19,13 @@ namespace instrument
 	{
 		std::atomic<int> view{static_cast<int>(MainView::Overview)};
 		std::atomic<bool> sequencer{true}, keyboard{false}, mixer{false}; // docked under the view
+		std::atomic<int> stepsHeight{0}, phraseHeight{0}; // of the sequencer with its lanes, with a phrase open, px; 0: the usual
+		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
 		std::atomic<int> module{0};		// the one Focus shows
 		std::atomic<int> topic{static_cast<int>(FocusTopic::Sound)}; // the page of its settings
 		std::atomic<int> side{static_cast<int>(FocusSide::Gestures)};
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
+		RoomFraming room;
 		Look look;
 
 		MainView shown() const { return static_cast<MainView>(view.load()); }

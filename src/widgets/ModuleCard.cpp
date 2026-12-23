@@ -14,6 +14,7 @@
 namespace
 {
 	constexpr int HEAD = 42, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, ROWS = 3, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
+	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
 	// Those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
 	constexpr const char *KNOBS[] = {"size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
@@ -109,7 +110,9 @@ void ModuleCard::paint(juce::Graphics &g)
 void ModuleCard::resized()
 {
 	auto area = getLocalBounds();
-	const int fixed = HEAD + 2 * (PILL + GAP) + GESTURES + GAP;
+	const bool moves = area.getHeight() - HEAD - LISTS - GESTURES >= BODY_MIN + ParamKnob::MIN_HEIGHT; // else the gestures are in their view
+	gestures.setVisible(moves);
+	const int fixed = HEAD + LISTS + (moves ? GESTURES : 0);
 	std::vector<ParamControl *> heard;
 	for (std::size_t i = 0; i < knobs.size(); ++i)
 		if (knobs[i]->isEnabled() && watcher.owns(suffixes[i]))
@@ -117,7 +120,7 @@ void ModuleCard::resized()
 	const int space = area.getHeight() - fixed, needed = (static_cast<int>(heard.size()) + COLUMNS - 1) / COLUMNS;
 	const int rows = juce::jlimit(0, juce::jmax(0, needed), juce::jmax(juce::jmin(ROWS, (space - BODY_MIN) / ParamKnob::MIN_HEIGHT), (space - BODY_FULL) / ParamKnob::MIN_HEIGHT));
 	const int spare = space - rows * ParamKnob::MIN_HEIGHT;
-	const int bodyHeight = rows > ROWS ? juce::jlimit(BODY_FULL, BODY_MAX, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, BODY_MAX - 70, spare * 3 / 5 + 20);
+	const int bodyHeight = rows == 0 ? space : rows > ROWS ? juce::jlimit(BODY_FULL, BODY_MAX, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, BODY_MAX - 70, spare * 3 / 5 + 20);
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	head.reduce(PAD, 0);
@@ -138,7 +141,7 @@ void ModuleCard::resized()
 		right->setBounds(row);
 	};
 	pair(area.removeFromTop(PILL), geom, &material);
-	gestures.setBounds(area.removeFromBottom(GESTURES + GAP).withTrimmedBottom(GAP));
+	gestures.setBounds(area.removeFromBottom((moves ? GESTURES : 0) + GAP).withTrimmedBottom(GAP));
 	area.removeFromBottom(GAP);
 	pair(area.removeFromBottom(PILL), exciter, instrument.get());
 	const int height = rows > 0 ? juce::jmin(KNOB_ROW, area.getHeight() / rows) : 0;

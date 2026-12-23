@@ -6,8 +6,9 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 98, TIGHT_LANE = 72, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330;
+	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 98, TIGHT_LANE = 72, LEAST_LANE = 56, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240;
 	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
+	constexpr int lanesHeight(int lane) { return HEADER + ROWS * (lane + GAP) + GAP; }
 }
 
 SequencerDock::SequencerDock(UiContext &context)
@@ -45,12 +46,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		lanes.push_back(std::make_unique<TrackLane>(ui, m));
-		lanes.back()->onPhrase = [this, m]
-		{
-			phraseEditor.open(m);
-			if (onHeightChange)
-				onHeightChange();
-		};
+		lanes.back()->onPhrase = [this, m] { phraseEditor.open(m); };
 		lanes.back()->laneShown = [this, m] { return phraseEditor.laneOf(data.editedPattern.load(), m); };
 		addAndMakeVisible(*lanes.back());
 	}
@@ -74,10 +70,14 @@ SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::preferredHeight(bool tight) const
 {
-	if (phraseEditor.isOpen() && phraseEditor.isTall())
+	if (holdsPhrase())
 		return tight ? TIGHT_PHRASE : PHRASE_HEIGHT;
-	return HEADER + ROWS * ((tight ? TIGHT_LANE : LANE) + GAP) + GAP;
+	return lanesHeight(tight ? TIGHT_LANE : LANE);
 }
+
+int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : lanesHeight(LEAST_LANE); }
+
+std::atomic<int> &SequencerDock::chosenHeight() const { return holdsPhrase() ? ui.view.phraseHeight : ui.view.stepsHeight; }
 
 void SequencerDock::touched(const juce::String &parameterId)
 {

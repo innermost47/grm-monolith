@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <memory>
+#include "DockGrip.h"
 #include "IconButton.h"
 #include "KeyboardDock.h"
 #include "LogoPanel.hpp"
@@ -35,6 +36,8 @@ public:
 
 private:
 	void makePage();
+	int sequencerHeight() const;
+	void pullSequencer(int up); // px, from where its edge was taken
 
 	UiContext &ui;
 	const bool host;
@@ -47,6 +50,9 @@ private:
 	SequencerDock sequencer;
 	MixerDock mixer;
 	KeyboardDock keyboard;
+	DockGrip edge; // of the sequencer
 	std::unique_ptr<juce::Component> page;
 	int shownView = -1;
+	int shared = 0; // px: the height the view and the sequencer share
+	int taken = 0, chosenBefore = 0; // px: what the sequencer had when its edge was taken, and what had been chosen for it
 };

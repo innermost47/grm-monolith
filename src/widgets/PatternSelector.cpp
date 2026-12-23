@@ -150,7 +150,7 @@ void PatternSelector::paint(juce::Graphics &g)
 		{
 			g.setColour(accent);
 			const float y = cell.getBottom() - BANK_MARK_HEIGHT;
-			g.fillPath(BrushStroke::line({cell.getX() + cell.getWidth() * 0.22f, y}, {cell.getRight() - cell.getWidth() * 0.22f, y}, 1.6f * BANK_MARK_HEIGHT, bank));
+			g.fillPath(BrushStroke::line({cell.getX() + cell.getWidth() * 0.22f, y}, {cell.getRight() - cell.getWidth() * 0.22f, y}, 1.6f * BANK_MARK_HEIGHT));
 		}
 		if (playing >= 0 && bank == PatternBank::bankOf(playing))
 		{

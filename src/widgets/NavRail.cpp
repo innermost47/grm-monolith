@@ -38,7 +38,7 @@ private:
 		{
 			g.setColour(on ? juce::Colour(p.gold) : juce::Colour(p.darkGrey));
 			const auto mark = area.removeFromTop(24.0f).withSizeKeepingCentre(30.0f, 7.0f).translated(0.0f, 2.0f);
-			g.fillPath(BrushStroke::line({mark.getX(), mark.getCentreY()}, {mark.getRight(), mark.getCentreY()}, mark.getHeight(), getName().length()));
+			g.fillPath(BrushStroke::line({mark.getX(), mark.getCentreY()}, {mark.getRight(), mark.getCentreY()}, mark.getHeight()));
 		}
 		g.setColour(ink);
 		g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));

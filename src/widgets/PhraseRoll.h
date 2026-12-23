@@ -50,7 +50,11 @@ private:
 	void run(int item, juce::Point<float> position);
 	void showMenu(juce::Point<float> position);
 	void setPointed(std::optional<int> note);
+	void showRows(int count); // around the note in the middle
+	void keepRows();		  // what is seen now is what was asked for
 
+	float rowAsked = 0.0f;	   // px for a semitone: a taller roll shows more of them
+	double middleAsked = 60.0; // note
 	juce::Rectangle<float> loopStrip, ruler;
 	instrument::Phrase::Notes taken, origin; // what is chosen, now and when the button went down
 	instrument::Phrase before;				 // the phrase when the button went down

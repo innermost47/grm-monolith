@@ -15,7 +15,7 @@ namespace
 }
 
 RoomPage::RoomPage(UiContext &context)
-	: ui(context), plan(context, true), power(context, instrument::ROOM_ON_ID, gold()), keyed(context, instrument::ROOM_KEY_ID, gold()), walls(context, "coup_walls", gold()),
+	: ui(context), plan(context, true), closer(plan), power(context, instrument::ROOM_ON_ID, gold()), keyed(context, instrument::ROOM_KEY_ID, gold()), walls(context, "coup_walls", gold()),
 	  floor(context, "coup_floor", gold()), ceiling(context, "coup_ceiling", gold()), size(context, "coup_room", gold()), furnish(context, "coup_furnish", gold()),
 	  depth(context, instrument::ROOM_KEY_DEPTH_ID, gold()), phase(context, instrument::ROOM_KEY_PHASE_ID, gold()), keys(context.state), subjects("Subjects", {"Walls", "Place", "Keys"})
 {
@@ -27,7 +27,7 @@ RoomPage::RoomPage(UiContext &context)
 	keys.onPick = [this](int m) { ui.view.module.store(m); select(m); };
 	subjects.onChoose = [this](int) { layPanel(); };
 	addChildComponent(subjects);
-	for (auto *part : std::initializer_list<juce::Component *>{&plan, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys})
+	for (auto *part : std::initializer_list<juce::Component *>{&plan, &closer, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys})
 		addAndMakeVisible(part);
 	plan.onSelect = [this](int m) { select(m); };
 	mode = std::make_unique<RoomModeWatcher>(ui.state, [this](bool heard, bool isKeyed)
@@ -118,6 +118,7 @@ void RoomPage::resized()
 	panel = area.removeFromRight(PANEL);
 	area.removeFromRight(GAP);
 	plan.setBounds(area);
+	closer.setBounds(area.removeFromBottom(RoomZoom::HEIGHT + 14).removeFromRight(RoomZoom::WIDTH + 14).withSize(RoomZoom::WIDTH, RoomZoom::HEIGHT));
 	layPanel();
 }
 

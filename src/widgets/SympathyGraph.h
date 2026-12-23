@@ -29,9 +29,12 @@ private:
 		float shown = -1.0f;
 	};
 	void frame(double elapsedSeconds) override;
+	juce::Rectangle<float> sheet() const { return getLocalBounds().toFloat().withTrimmedTop(TITLE); }
+	float node() const; // px, the radius of a module
 	juce::Point<float> centreOf(int module) const;
 	int threadAt(juce::Point<float> position) const;
 
+	static constexpr float TITLE = 38.0f; // px
 	UiContext &ui;
 	std::vector<Thread> threads;
 	int hovered = -1, pulled = -1;

@@ -56,6 +56,7 @@ namespace ui {
 		viewGestures,
 		settings,
 		metronome,
+		frameModules,
 		count
 	};
 
@@ -214,6 +215,7 @@ namespace ui {
 		{IconId::viewLook, "view-look.svg"},
 		{IconId::moduleSounds, "module-sounds.svg"},
 		{IconId::viewGestures, "wave-sine.svg"},
+		{IconId::frameModules, "frame-modules.svg"},
 		}
 	};
 

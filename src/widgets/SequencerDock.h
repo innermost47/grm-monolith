@@ -14,8 +14,11 @@ public:
 	explicit SequencerDock(UiContext &context);
 	~SequencerDock() override;
 
-	// The height it asks for, whatever the number of modules.
-	int preferredHeight(bool tight) const;
+	int preferredHeight(bool tight) const; // as long as no hand has chosen one, whatever the number of modules
+	int leastHeight() const;
+	std::atomic<int> &chosenHeight() const; // its lanes and a phrase have one each; 0: the preferred one
+	bool holdsPhrase() const { return phraseEditor.isOpen(); }
+	bool takesAll() const { return holdsPhrase() && ui.view.phraseWhole.load(); }
 	std::function<void()> onHeightChange; // the phrase editor asks for more room, or gives it back
 	void patternChanged();
 	void touched(const juce::String &parameterId); // a knob: its curve comes under the eyes

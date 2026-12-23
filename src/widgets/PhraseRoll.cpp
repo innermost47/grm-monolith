@@ -18,8 +18,8 @@ namespace
 {
 	constexpr float LOOP_HEIGHT = 9.0f, RULER_HEIGHT = 15.0f;
 	constexpr float VELOCITY_PIXELS = 80.0f;
-	constexpr int MIN_ROWS = 8, MAX_ROWS = 60, MOST_FITTED = 24, OCTAVE = 12;
-	constexpr float GOOD_ROW = 11.0f; // px
+	constexpr int MIN_ROWS = 8, MAX_ROWS = 72, MOST_FITTED = 36, OCTAVE = 12;
+	constexpr float GOOD_ROW = 15.0f; // px
 	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit };
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
@@ -34,6 +34,8 @@ void PhraseRoll::resized()
 	auto area = getLocalBounds().toFloat();
 	loopStrip = area.removeFromTop(LOOP_HEIGHT);
 	ruler = area.removeFromTop(RULER_HEIGHT);
+	if (rowAsked > 0.0f)
+		showRows(juce::roundToInt(frame.area.getHeight() / rowAsked));
 	if (onPitchChange)
 		onPitchChange();
 }
@@ -55,9 +57,23 @@ void PhraseRoll::fitPitch(bool always)
 	if (!always && !hidden)
 		return;
 	frame.fitNotes(notes, juce::jlimit(MIN_ROWS, MOST_FITTED, juce::roundToInt(frame.area.getHeight() / GOOD_ROW)));
+	keepRows();
 	if (onPitchChange)
 		onPitchChange();
 	repaint();
+}
+
+void PhraseRoll::showRows(int count)
+{
+	const int rows = juce::jlimit(MIN_ROWS, MAX_ROWS, count);
+	frame.lowNote = juce::jlimit(0, 128 - rows, juce::roundToInt(middleAsked - 0.5 * (rows - 1)));
+	frame.highNote = frame.lowNote + rows - 1;
+}
+
+void PhraseRoll::keepRows()
+{
+	rowAsked = frame.rowHeight();
+	middleAsked = 0.5 * (frame.lowNote + frame.highNote);
 }
 
 void PhraseRoll::shiftPitch(int semitones)
@@ -65,6 +81,7 @@ void PhraseRoll::shiftPitch(int semitones)
 	const int by = juce::jlimit(-frame.lowNote, 127 - frame.highNote, semitones);
 	frame.lowNote += by;
 	frame.highNote += by;
+	keepRows();
 	if (onPitchChange)
 		onPitchChange();
 	repaint();
@@ -72,9 +89,7 @@ void PhraseRoll::shiftPitch(int semitones)
 
 void PhraseRoll::zoomPitch(int semitones)
 {
-	const int rows = juce::jlimit(MIN_ROWS, MAX_ROWS, frame.highNote - frame.lowNote + 1 + semitones), middle = (frame.highNote + frame.lowNote) / 2;
-	frame.lowNote = juce::jlimit(0, 128 - rows, middle - rows / 2);
-	frame.highNote = frame.lowNote + rows - 1;
+	showRows(frame.highNote - frame.lowNote + 1 + semitones);
 	shiftPitch(0);
 }
 

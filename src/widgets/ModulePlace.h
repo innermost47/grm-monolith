@@ -15,6 +15,7 @@ public:
 	void begin();
 	void move(double pan, double metres); // -1 to 1; the distance stays with the keys when they hold it
 	void end();
+	void reset(); // straight ahead, at the usual distance
 	void learn(bool distance, juce::Component *target) const;
 	juce::String text() const;
 

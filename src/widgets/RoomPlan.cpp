@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "RoomPlan.h"
+#include <algorithm>
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/DirectPathDesign.h"
@@ -14,9 +15,28 @@ namespace
 {
 	constexpr double FRAME = 1.0 / 60.0;
 	constexpr float HALO = 170.0f, SMALL_HALO = 58.0f; // px, the radius of one
-	constexpr double RINGS[] = {0.5, 1.0, 2.0, 5.0, 10.0, 20.0}; // m
+	constexpr float DROP = 20.0f, SMALL_DROP = 10.0f;
+	// In the order they matter: the next ones come when there is room between the first.
+	constexpr double RINGS[] = {1.0, 5.0, 20.0, 0.5, 2.0, 10.0, 0.25, 0.7, 1.5, 3.0, 7.0, 15.0, 30.0, 0.35, 0.6, 0.85, 1.2, 2.5, 4.0}; // m
+	constexpr float RINGS_APART = 40.0f; // px
+	constexpr double NOTCH = 1.9;		 // how much closer for a full turn of `deltaY`, as a power of 2
+	constexpr double FLOOR_AHEAD = 1.0;	 // m kept in sight when the modules are framed
+	constexpr float FRAMED = 46.0f;		 // px around them
 
 	juce::String prefixOf(int module) { return juce::String(instrument::ParameterRegistry::modulePrefix(module)); }
+
+	juce::String written(double metres)
+	{
+		if (metres < 1.0)
+			return juce::String(juce::roundToInt(100.0 * metres)) + " cm";
+		return juce::String(metres, metres == std::floor(metres) ? 0 : 1) + " m";
+	}
+
+	// What is looked at stays between the walls; what is smaller than the sheet stands in its middle.
+	float within(float at, float from, float to, float half)
+	{
+		return to - from <= 2.0f * half ? 0.5f * (from + to) : juce::jlimit(from + half, to - half, at);
+	}
 }
 
 RoomPlan::RoomPlan(UiContext &context, bool isLarge) : ui(context), large(isLarge), size(context.state.getRawParameterValue("coup_room"))
@@ -34,24 +54,73 @@ RoomPlan::~RoomPlan() { ui.frames.remove(this); }
 void RoomPlan::measure()
 {
 	shownSize = size->load();
-	const instrument::RoomGeometry room(shownSize);
-	std::vector<juce::Point<float>> outline;
+	const instrument::RoomGeometry geometry(shownSize);
+	outline.clear();
 	constexpr int SIDES = 120;
 	for (int i = 0; i < SIDES; ++i)
 	{
 		const double angle = 2.0 * instrument::PI * i / SIDES;
-		const double r = ModulePlace::stretched(room.sourceDistanceLimit(angle) + instrument::ROOM_SOURCE_WALL_CLEARANCE);
+		const double r = ModulePlace::stretched(geometry.sourceDistanceLimit(angle) + instrument::ROOM_SOURCE_WALL_CLEARANCE);
 		outline.push_back({static_cast<float>(r * std::sin(angle)), static_cast<float>(-r * std::cos(angle))});
 	}
-	const auto box = juce::Rectangle<float>::findAreaContainingPoints(outline.data(), static_cast<int>(outline.size()));
-	const auto area = getLocalBounds().toFloat().reduced(large ? 34.0f : 8.0f);
-	scale = juce::jmin(area.getWidth() / juce::jmax(0.1f, box.getWidth()), area.getHeight() / juce::jmax(0.1f, box.getHeight()));
-	listener = area.getCentre() - box.getCentre() * scale;
+	room = juce::Rectangle<float>::findAreaContainingPoints(outline.data(), static_cast<int>(outline.size()));
+	area = getLocalBounds().toFloat().reduced(large ? 34.0f : 8.0f);
+	whole = juce::jmax(1.0f, juce::jmin(area.getWidth() / juce::jmax(0.1f, room.getWidth()), area.getHeight() / juce::jmax(0.1f, room.getHeight())));
+	place();
+}
+
+void RoomPlan::place()
+{
+	const auto &framing = ui.view.room;
+	shownZoom = framing.zoom.load();
+	shownMiddle = {framing.x.load(), framing.y.load()};
+	scale = whole * juce::jlimit(1.0f, instrument::RoomFraming::MOST, shownZoom);
+	const juce::Point<float> centre(within(shownMiddle.x, room.getX(), room.getRight(), 0.5f * area.getWidth() / scale),
+									within(shownMiddle.y, room.getY(), room.getBottom(), 0.5f * area.getHeight() / scale));
+	listener = area.getCentre() - centre * scale;
+	std::vector<juce::Point<float>> corners;
+	corners.reserve(outline.size());
+	for (const auto &corner : outline)
+		corners.push_back(listener + corner * scale);
+	traceWalls(corners);
+}
+
+void RoomPlan::traceWalls(const std::vector<juce::Point<float>> &corners)
+{
 	walls.clear();
-	for (std::size_t i = 0; i < outline.size(); ++i)
-		i == 0 ? walls.startNewSubPath(listener + outline[i] * scale) : walls.lineTo(listener + outline[i] * scale);
+	for (std::size_t i = 0; i < corners.size(); ++i)
+		i == 0 ? walls.startNewSubPath(corners[i]) : walls.lineTo(corners[i]);
 	walls.closeSubPath();
-	wallLine = BrushStroke::around(walls, large ? 5.0f : 3.2f);
+	// Its line is only drawn where it can be seen: closer, a wall is many times the sheet.
+	const float width = large ? 5.0f : 3.2f;
+	const auto seen = getLocalBounds().toFloat().expanded(60.0f);
+	const std::size_t count = corners.size();
+	const auto isSeen = [&](std::size_t i) { return juce::Rectangle<float>(corners[i], corners[(i + 1) % count]).expanded(1.0f).intersects(seen); };
+	std::size_t away = 0;
+	while (away < count && isSeen(away))
+		++away;
+	wallLine.clear();
+	if (away == count)
+	{
+		wallLine = BrushStroke::around(walls, width);
+		return;
+	}
+	juce::Path run;
+	for (std::size_t k = 1; k <= count; ++k)
+	{
+		const std::size_t i = (away + k) % count;
+		if (isSeen(i))
+		{
+			if (run.isEmpty())
+				run.startNewSubPath(corners[i]);
+			run.lineTo(corners[(i + 1) % count]);
+		}
+		else if (!run.isEmpty())
+		{
+			wallLine.addPath(BrushStroke::along(run, width));
+			run.clear();
+		}
+	}
 }
 
 juce::Point<float> RoomPlan::at(double distance, double azimuth) const
@@ -62,14 +131,14 @@ juce::Point<float> RoomPlan::at(double distance, double azimuth) const
 
 juce::Point<float> RoomPlan::placeOf(int module) const
 {
-	const auto &place = *places[static_cast<std::size_t>(module)];
-	return at(place.metres(), place.azimuth());
+	const auto &source = *places[static_cast<std::size_t>(module)];
+	return at(source.metres(), source.azimuth());
 }
 
 int RoomPlan::moduleAt(juce::Point<float> position) const
 {
 	int nearest = -1;
-	float best = large ? 30.0f : 18.0f;
+	float best = large ? 1.5f * DROP : 1.8f * SMALL_DROP;
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 		if (const float d = placeOf(m).getDistanceFrom(position); d < best)
 		{
@@ -77,6 +146,40 @@ int RoomPlan::moduleAt(juce::Point<float> position) const
 			nearest = m;
 		}
 	return nearest;
+}
+
+void RoomPlan::look(float zoomed, juce::Point<float> centre)
+{
+	auto &framing = ui.view.room;
+	framing.zoom.store(juce::jlimit(1.0f, instrument::RoomFraming::MOST, zoomed));
+	framing.x.store(centre.x);
+	framing.y.store(centre.y);
+	place();
+	// What is kept is what is seen: a sheet pushed against a wall comes back at once.
+	framing.x.store(middle().x);
+	framing.y.store(middle().y);
+	shownMiddle = middle();
+	repaint();
+}
+
+void RoomPlan::zoom(float factor, juce::Point<float> around)
+{
+	const auto under = (around - listener) / scale;
+	const float zoomed = juce::jlimit(1.0f, instrument::RoomFraming::MOST, ui.view.room.zoom.load() * factor);
+	look(zoomed, under - (around - area.getCentre()) / (whole * zoomed));
+}
+
+void RoomPlan::zoom(float factor) { zoom(factor, area.contains(listener) ? listener : area.getCentre()); }
+void RoomPlan::showWhole() { look(1.0f, {}); }
+
+void RoomPlan::frameModules()
+{
+	std::vector<juce::Point<float>> seen{{}, {0.0f, -static_cast<float>(ModulePlace::stretched(FLOOR_AHEAD))}};
+	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
+		seen.push_back((placeOf(m) - listener) / scale);
+	const auto box = juce::Rectangle<float>::findAreaContainingPoints(seen.data(), static_cast<int>(seen.size()));
+	const float margin = large ? FRAMED : 0.5f * FRAMED;
+	look(juce::jmin((area.getWidth() - 2.0f * margin) / juce::jmax(0.1f, box.getWidth()), (area.getHeight() - 2.0f * margin) / juce::jmax(0.1f, box.getHeight())) / whole, box.getCentre());
 }
 
 void RoomPlan::frame(double elapsed)
@@ -91,6 +194,11 @@ void RoomPlan::frame(double elapsed)
 		measure();
 		changed = true;
 	}
+	if (const auto &framing = ui.view.room; framing.zoom.load() != shownZoom || framing.x.load() != shownMiddle.x || framing.y.load() != shownMiddle.y)
+	{
+		place();
+		changed = true;
+	}
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		auto &s = sources[static_cast<std::size_t>(m)];
@@ -102,9 +210,43 @@ void RoomPlan::frame(double elapsed)
 		repaint();
 }
 
+void RoomPlan::paintRings(juce::Graphics &g) const
+{
+	const auto &p = ui::palette();
+	const auto sheet = getLocalBounds().toFloat().reduced(26.0f, 14.0f);
+	std::vector<float> drawn;
+	for (const double metres : RINGS)
+	{
+		const auto r = static_cast<float>(ModulePlace::stretched(metres)) * scale;
+		if (std::any_of(drawn.begin(), drawn.end(), [r](float other) { return std::abs(other - r) < RINGS_APART; }))
+			continue;
+		drawn.push_back(r);
+		g.setColour(juce::Colour(p.warmWhite).withAlpha(0.09f));
+		g.drawEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(listener), 1.0f);
+		// Its distance, ahead of the listener, or on the first side where it can be read.
+		for (const float turn : {0.0f, 0.125f, -0.125f, 0.25f, -0.25f, 0.375f, -0.375f, 0.5f})
+		{
+			const float angle = turn * juce::MathConstants<float>::twoPi;
+			const auto spot = listener + juce::Point<float>(std::sin(angle), -std::cos(angle)) * r;
+			if (!sheet.contains(spot))
+				continue;
+			g.setColour(juce::Colour(p.mediumGrey).withAlpha(0.8f));
+			g.setFont(juce::FontOptions(ui::Typography{}.regular));
+			g.drawText(written(metres), juce::Rectangle<float>(56.0f, 18.0f).withCentre(spot), juce::Justification::centred);
+			break;
+		}
+	}
+}
+
 void RoomPlan::paint(juce::Graphics &g)
 {
 	const auto &p = ui::palette();
+	if (!showsWhole()) // the floor goes past the sheet, whose corners are round
+	{
+		juce::Path sheet;
+		sheet.addRoundedRectangle(getLocalBounds().toFloat(), large ? ui::PANEL_CORNER : 0.6f * ui::PANEL_CORNER);
+		g.reduceClipRegion(sheet);
+	}
 	g.setColour(juce::Colour(p.obsidian));
 	g.fillPath(walls);
 	{
@@ -113,15 +255,7 @@ void RoomPlan::paint(juce::Graphics &g)
 		for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 			instrument::light::Halo(ui.light[m], ui::moduleColour(m)).paint(g, placeOf(m), large ? HALO : SMALL_HALO);
 		if (large)
-			for (const double metres : RINGS)
-			{
-				const auto r = static_cast<float>(ModulePlace::stretched(metres)) * scale;
-				g.setColour(juce::Colour(p.warmWhite).withAlpha(0.09f));
-				g.drawEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(listener), 1.0f);
-				g.setColour(juce::Colour(p.mediumGrey).withAlpha(0.8f));
-				g.setFont(juce::FontOptions(ui::Typography{}.regular));
-				g.drawText(juce::String(metres, metres < 1.0 ? 1 : 0) + " m", juce::Rectangle<float>(50.0f, 18.0f).withCentre(listener.translated(0.0f, -r)), juce::Justification::centred);
-			}
+			paintRings(g);
 	}
 	g.setColour(juce::Colour(p.gold).withAlpha(0.45f));
 	g.fillPath(wallLine);
@@ -134,7 +268,7 @@ void RoomPlan::paint(juce::Graphics &g)
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		const auto spot = placeOf(m);
-		const float r = large ? 20.0f : 10.0f;
+		const float r = large ? DROP : SMALL_DROP;
 		g.setColour(ui::moduleColour(m));
 		g.fillPath(BrushStroke::drop(spot, r, m));
 		if (large && m == ui.view.module.load())
@@ -151,13 +285,14 @@ void RoomPlan::paint(juce::Graphics &g)
 void RoomPlan::mouseMove(const juce::MouseEvent &e)
 {
 	const int m = moduleAt(e.position);
-	setMouseCursor(m >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
-	setTooltip(m < 0 ? juce::String() : places[static_cast<std::size_t>(m)]->text());
+	setMouseCursor(m >= 0 ? juce::MouseCursor::DraggingHandCursor : showsWhole() ? juce::MouseCursor::NormalCursor : juce::MouseCursor::UpDownLeftRightResizeCursor);
+	setTooltip(m >= 0 ? places[static_cast<std::size_t>(m)]->text() : juce::String("Wheel: closer or farther. Drag the floor to move it. Double-click: the modules, or the whole room."));
 }
 
 void RoomPlan::mouseDown(const juce::MouseEvent &e)
 {
 	const int m = moduleAt(e.position);
+	held = middle();
 	if (m < 0)
 		return;
 	if (e.mods.isPopupMenu())
@@ -172,8 +307,10 @@ void RoomPlan::mouseDown(const juce::MouseEvent &e)
 
 void RoomPlan::mouseDrag(const juce::MouseEvent &e)
 {
-	if (pulled < 0 || e.getDistanceFromDragStart() < 2)
+	if (e.getDistanceFromDragStart() < 2 || (pulled < 0 && (showsWhole() || e.mods.isPopupMenu())))
 		return;
+	if (pulled < 0)
+		return look(ui.view.room.zoom.load(), held - (e.position - e.mouseDownPosition) / scale);
 	const auto way = e.position - listener;
 	places[static_cast<std::size_t>(pulled)]->move(std::atan2(static_cast<double>(way.x), static_cast<double>(-way.y)) / instrument::DirectPathDesign::azimuth(1.0),
 													ModulePlace::metresOf(way.getDistanceFromOrigin() / scale));
@@ -183,4 +320,16 @@ void RoomPlan::mouseUp(const juce::MouseEvent &)
 {
 	if (pulled >= 0)
 		places[static_cast<std::size_t>(std::exchange(pulled, -1))]->end();
+}
+
+void RoomPlan::mouseDoubleClick(const juce::MouseEvent &e)
+{
+	if (const int m = moduleAt(e.position); m >= 0)
+		return places[static_cast<std::size_t>(m)]->reset();
+	showsWhole() ? frameModules() : showWhole();
+}
+
+void RoomPlan::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
+{
+	zoom(static_cast<float>(std::pow(2.0, NOTCH * wheel.deltaY)), e.position);
 }

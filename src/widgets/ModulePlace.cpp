@@ -40,6 +40,8 @@ void ModulePlace::move(double side, double metres)
 		write(distance, juce::jlimit(CLOSEST, instrument::ROOM_SOURCE_DISTANCE_MAX, metres));
 }
 
+void ModulePlace::reset() { move(pan.convertFrom0to1(pan.getDefaultValue()), distance.convertFrom0to1(distance.getDefaultValue())); }
+
 void ModulePlace::end()
 {
 	pan.endChangeGesture();
@@ -54,5 +56,5 @@ void ModulePlace::learn(bool away, juce::Component *target) const
 
 juce::String ModulePlace::text() const
 {
-	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Right-click for MIDI Learn (pan; distance with Shift).";
+	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the usual place. Right-click for MIDI Learn (pan; distance with Shift).";
 }

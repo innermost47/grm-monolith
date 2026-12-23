@@ -30,8 +30,7 @@ public:
 	int laneOf(int pattern, int whichTrack) const;
 	void showCurve(int target); // brings it under the eyes
 
-	std::function<void()> onClose, onResize;
-	bool isTall() const { return tall.getToggleState(); }
+	std::function<void()> onClose, onResize; // onResize: it asks for the room of the view, or gives it back
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
@@ -77,7 +76,7 @@ private:
 	juce::Label name, lengthLabel, length, readout;
 	Segments source;
 	juce::ComboBox knobs, snap;
-	IconButton pencil, loop, ghosts, followHead, fit, tall;
+	IconButton pencil, loop, ghosts, followHead, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};
 

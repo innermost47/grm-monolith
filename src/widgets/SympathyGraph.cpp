@@ -8,8 +8,8 @@
 
 namespace
 {
-	constexpr float NODE = 21.0f, HOLD = 16.0f, TRAVEL = 140.0f; // px: radius, reach of the mouse, pull for the whole range
-	constexpr float TITLE = 38.0f;
+	constexpr float NODE = 21.0f, SMALL_NODE = 11.0f, HOLD = 16.0f, TRAVEL = 140.0f; // px: radius, reach of the mouse, pull for the whole range
+	constexpr float NODE_SHARE = 0.13f; // of the height
 }
 
 SympathyGraph::SympathyGraph(UiContext &context) : ui(context)
@@ -28,9 +28,11 @@ SympathyGraph::~SympathyGraph() { ui.frames.remove(this); }
 
 juce::Point<float> SympathyGraph::centreOf(int module) const
 {
-	const auto area = getLocalBounds().toFloat().withTrimmedTop(TITLE).reduced(NODE + 18.0f, NODE + 14.0f);
-	return ModuleCircle::place(area, module);
+	const float r = node();
+	return ModuleCircle::place(sheet().reduced(r + 18.0f, r * 1.65f), module);
 }
+
+float SympathyGraph::node() const { return juce::jlimit(SMALL_NODE, NODE, NODE_SHARE * sheet().getHeight()); }
 
 juce::Point<float> SympathyGraph::labelAt(int a, int b) const
 {
@@ -87,7 +89,7 @@ void SympathyGraph::paint(juce::Graphics &g)
 		const float value = t.parameter->getValue();
 		const bool lit = static_cast<int>(i) == hovered || static_cast<int>(i) == pulled;
 		g.setColour(thread.withAlpha(lit ? 1.0f : 0.3f + 0.6f * value));
-		g.fillPath(BrushStroke::line(centreOf(t.from), centreOf(t.to), 1.0f + 7.0f * value, static_cast<int>(i)));
+		g.fillPath(BrushStroke::line(centreOf(t.from), centreOf(t.to), 1.0f + 7.0f * value));
 	}
 	for (const auto &t : threads)
 	{
@@ -100,10 +102,10 @@ void SympathyGraph::paint(juce::Graphics &g)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		g.setColour(ui::moduleColour(m));
-		g.fillPath(BrushStroke::drop(centreOf(m), NODE, m));
+		g.fillPath(BrushStroke::drop(centreOf(m), node(), m));
 		g.setColour(juce::Colour(p.obsidian));
 		g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-		g.drawText(juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * NODE, 2.0f * NODE).withCentre(centreOf(m)), juce::Justification::centred);
+		g.drawText(juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * node(), 2.0f * node()).withCentre(centreOf(m)), juce::Justification::centred);
 	}
 }
 

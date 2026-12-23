@@ -82,6 +82,18 @@ namespace grmtest::editor
 		c.mouseUp(mouse(c, to, from, mods, clicks, from != to));
 	}
 
+	// The same for a component that follows the mouse: the way is told in its parent.
+	inline void pullMouse(juce::Component &c, juce::Point<float> by)
+	{
+		const juce::ModifierKeys mods(juce::ModifierKeys::leftButtonModifier);
+		auto &parent = *c.getParentComponent();
+		const auto from = c.getLocalBounds().getCentre().toFloat(), start = parent.getLocalPoint(&c, from);
+		c.mouseDown(mouse(c, from, from, mods, 1, false));
+		for (int k = 1; k <= 8; ++k)
+			c.mouseDrag(mouse(c, c.getLocalPoint(&parent, start + by * (k / 8.0f)), from, mods, 1, true));
+		c.mouseUp(mouse(c, c.getLocalPoint(&parent, start + by), from, mods, 1, true));
+	}
+
 	// Clicks as the system sends them to the window: JUCE finds who is under the mouse and counts the clicks itself. The
 	// window must be on the desktop.
 	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks)

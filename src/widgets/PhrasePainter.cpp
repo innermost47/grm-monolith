@@ -91,7 +91,7 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 			continue;
 		const auto box = frame.bounds(n).getIntersection(frame.area).reduced(0.5f, frame.rowHeight() > 4.0f ? 0.5f : 0.0f);
 		g.setColour(colour.withMultipliedAlpha(NOTE_ALPHA + (1.0f - NOTE_ALPHA) * n.velocity));
-		g.fillPath(BrushStroke::line({box.getX(), box.getCentreY()}, {box.getX() + std::max(1.5f, box.getWidth()), box.getCentreY()}, box.getHeight(), n.note));
+		g.fillPath(BrushStroke::line({box.getX(), box.getCentreY()}, {box.getX() + std::max(1.5f, box.getWidth()), box.getCentreY()}, box.getHeight()));
 		if (labels && frame.rowHeight() >= MIN_LABEL_ROW && box.getWidth() > 20.0f)
 		{
 			g.setColour(juce::Colour(palette.obsidian));

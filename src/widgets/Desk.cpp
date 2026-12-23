@@ -14,6 +14,8 @@ namespace
 {
 	constexpr int MARGIN = 12, GAP = 10, TOP = 64;
 	constexpr int ROOMY_PAGE = 470; // px: under this height, what is docked makes itself small
+	constexpr int LEAST_PAGE = 250; // px: a view can be read down to this height
+	constexpr int GRIP = 16;		// px
 	constexpr const char *ENTER_TIP = "Enter full screen (F11)", *LEAVE_TIP = "Return to window (Esc or F11)";
 }
 
@@ -35,6 +37,19 @@ Desk::Desk(UiContext &context, std::function<void()> fullScreen)
 	transport.onUndone = [this] { undone(); };
 	rail.onDocks = [this] { resized(); };
 	sequencer.onHeightChange = [this] { resized(); };
+	edge.onTake = [this]
+	{
+		taken = sequencer.getHeight();
+		chosenBefore = sequencer.chosenHeight().load();
+	};
+	edge.onPull = [this](int up) { pullSequencer(up); };
+	edge.onDoubleClick = [this]
+	{
+		ui.view.phraseWhole.store(false);
+		sequencer.chosenHeight().store(0);
+		resized();
+	};
+	addChildComponent(edge);
 	refreshPlaces();
 }
 
@@ -59,6 +74,7 @@ void Desk::show(instrument::MainView view, int module)
 	if (module >= 0)
 		ui.view.module.store(module);
 	ui.view.view.store(static_cast<int>(view));
+	ui.view.phraseWhole.store(false); // it stands where the view would show
 	refreshPlaces();
 }
 
@@ -96,6 +112,24 @@ void Desk::paint(juce::Graphics &g)
 	Textures::lay(g, Textures::getInstance().wood());
 }
 
+int Desk::sequencerHeight() const
+{
+	if (sequencer.takesAll())
+		return shared;
+	if (const int chosen = sequencer.chosenHeight().load(); chosen > 0)
+		return juce::jlimit(sequencer.leastHeight(), juce::jmax(sequencer.leastHeight(), shared - GAP - LEAST_PAGE), chosen);
+	return sequencer.preferredHeight(shared - GAP - sequencer.preferredHeight(false) < ROOMY_PAGE);
+}
+
+void Desk::pullSequencer(int up)
+{
+	const int wanted = taken + up, most = shared - GAP - LEAST_PAGE;
+	const bool all = sequencer.holdsPhrase() && wanted > most + LEAST_PAGE / 2; // half of what is left of the view: a phrase takes it
+	ui.view.phraseWhole.store(all);
+	sequencer.chosenHeight().store(all ? chosenBefore : juce::jlimit(sequencer.leastHeight(), juce::jmax(sequencer.leastHeight(), most), wanted));
+	resized();
+}
+
 void Desk::resized()
 {
 	auto area = getLocalBounds().reduced(MARGIN, 0).withTrimmedBottom(MARGIN);
@@ -116,8 +150,6 @@ void Desk::resized()
 
 	const bool steps = ui.view.sequencer.load(), levels = ui.view.mixer.load(), keys = ui.view.keyboard.load();
 	const int mixerHeight = MixerDock::preferredHeight(static_cast<int>(steps) + static_cast<int>(levels) + static_cast<int>(keys));
-	const auto docked = [&](bool tight) { return (steps ? sequencer.preferredHeight(tight) + GAP : 0) + (levels ? mixerHeight + GAP : 0) + (keys ? KeyboardDock::preferredHeight() + GAP : 0); };
-	const bool tight = area.getHeight() - docked(false) < ROOMY_PAGE;
 	const auto dock = [&area](juce::Component &part, bool shown, int height)
 	{
 		part.setVisible(shown);
@@ -128,7 +160,14 @@ void Desk::resized()
 	};
 	dock(keyboard, keys, KeyboardDock::preferredHeight());
 	dock(mixer, levels, mixerHeight);
-	dock(sequencer, steps, sequencer.preferredHeight(tight));
+	shared = area.getHeight();
+	const int height = sequencerHeight();
+	dock(sequencer, steps, height);
+	edge.setVisible(steps);
+	edge.setBounds(sequencer.getBounds().withHeight(GRIP).translated(0, -(GRIP + GAP) / 2));
 	if (page)
+	{
+		page->setVisible(!steps || height < shared);
 		page->setBounds(area);
+	}
 }

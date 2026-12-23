@@ -12,6 +12,7 @@ namespace
 {
 	constexpr float HANDLE = 9.0f, REACH = 16.0f; // px: its diameter, and how near the mouse takes it
 	constexpr float FOOT = 24.0f; // px under the drawing, for the note and the breath
+	constexpr float HELD_FROM = 60.0f; // px of height: smaller, a body is only looked at
 	constexpr float HALO = 0.62f; // its radius, a share of the place: its rim is hardly seen
 }
 
@@ -49,7 +50,7 @@ void BodyView::paint(juce::Graphics &g)
 	const auto area = drawing();
 	motion.paintHalo(g, area.getCentre(), HALO * juce::jmin(area.getWidth(), static_cast<float>(getHeight())));
 	sketch.paint(g, area);
-	handles = sketch.getHandles();
+	handles = area.getHeight() >= HELD_FROM ? sketch.getHandles() : std::vector<ui::BodyHandle>();
 	const auto place = BodySketch::placedIn(area);
 	const auto &p = ui::palette();
 	for (int i = 0; i < static_cast<int>(handles.size()); ++i)

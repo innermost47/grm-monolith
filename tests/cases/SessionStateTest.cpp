@@ -93,6 +93,9 @@ namespace grmtest
 		shown.module.store(2);
 		shown.mixer.store(true);
 		shown.gesture[3].store(6);
+		shown.stepsHeight.store(333);
+		shown.room.zoom.store(3.5f);
+		shown.room.x.store(-1.25f);
 		for (bool dirty : {false, true})
 		{
 			const auto knobs = parameterTree(-9.0f);
@@ -105,7 +108,8 @@ namespace grmtest
 			if (session.view)
 				instrument::ViewMemory::fromXml(*session.view, found);
 			ok &= expect(found.look.read() == shown.look.read() && found.look.read().skinOf(2) == instrument::SkinNight && found.look.read().skinOf(0) == instrument::SkinMoss, "the project finds its look again");
-			ok &= expect(found.shown() == instrument::MainView::Room && found.module.load() == 2 && found.mixer.load() && found.gesture[3].load() == 6 && found.sequencer.load(),
+			ok &= expect(found.shown() == instrument::MainView::Room && found.module.load() == 2 && found.mixer.load() && found.gesture[3].load() == 6 && found.sequencer.load() &&
+							 found.stepsHeight.load() == 333 && found.room.zoom.load() == 3.5f && found.room.x.load() == -1.25f,
 						 "the window finds its view, its module, its docks and its gestures again");
 		}
 
