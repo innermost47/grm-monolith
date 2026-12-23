@@ -179,7 +179,7 @@ namespace instrument
 		{
 			const auto &snare = ParameterRegistry::snareUnitSuffixes();
 			if (std::find(snare.begin(), snare.end(), suffix) != snare.end())
-				v.heard = drivesSnareUnit(geom);
+				v.heard = drivesSnareUnit(geom) && (context.snares || suffix == snare.front()); // the others wait for them
 		}
 		return v;
 	}

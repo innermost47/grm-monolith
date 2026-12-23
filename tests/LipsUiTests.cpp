@@ -57,7 +57,17 @@ int main(int argc, char **argv)
 				taken.push_back(place);
 			}
 			check(lips == 5 && mouth == instrument::mouth::COUNT - 1, "the lips and every organ of the mouth they need, all but the velum");
-			check((snares > 0) == instrument::drivesSnareUnit(body), "the snares are those of a membrane");
+			check(snares == (instrument::drivesSnareUnit(body) ? 1 : 0), "the snares are those of a membrane; at rest, only what lays them on it is shown");
+			check(control<ParamKnob>(*sheet, "m1_gain") != nullptr, "the gain of the module is beside its place");
+			if (instrument::drivesSnareUnit(body))
+			{
+				set(state, "m1_snares", 0.5f);
+				frames(editor);
+				check(control<ParamKnob>(*sheet, "m1_snare_level") != nullptr, "once they touch the head, the rest of them can be set");
+				set(state, "m1_snares", 0.0f);
+				frames(editor);
+				check(control<ParamKnob>(*sheet, "m1_snare_level") == nullptr, "and no longer when they leave it");
+			}
 			check(tidy, crowded ? "none hides another with everything docked below" : "none hides another");
 			if (argc > 1)
 				preview(editor, juce::String(argv[1]) + "/lips-" + juce::String(static_cast<int>(body)) + (crowded ? "-crowded.png" : ".png"));

@@ -10,7 +10,7 @@
   <PARAM id="coup_ceiling" value="0.0"/>
   <PARAM id="coup_floor" value="0.0"/>
   <PARAM id="coup_furnish" value="0.0"/>
-  <PARAM id="coup_level" value="-1.0"/>
+  <PARAM id="coup_level" value="-5.0"/>
   <PARAM id="coup_room" value="50.0"/>
   <PARAM id="coup_walls" value="0.0"/>
   <PARAM id="m1_body_arch" value="25.0"/>
@@ -35,7 +35,7 @@
   <PARAM id="m1_keytrack" value="1.0"/>
   <PARAM id="m1_loss" value="0.0005"/>
   <PARAM id="m1_material" value="0.0"/>
-  <PARAM id="m1_out_mix" value="0.35"/>
+  <PARAM id="m1_out_mix" value="0.6"/>
   <PARAM id="m1_pluck_tool" value="3.0"/>
   <PARAM id="m1_pos" value="0.17"/>
   <PARAM id="m1_release" value="0.0"/>
@@ -71,7 +71,7 @@
   <PARAM id="m2_keytrack" value="1.0"/>
   <PARAM id="m2_loss" value="0.0005"/>
   <PARAM id="m2_material" value="0.0"/>
-  <PARAM id="m2_out_mix" value="0.35"/>
+  <PARAM id="m2_out_mix" value="0.6"/>
   <PARAM id="m2_pan" value="-0.3"/>
   <PARAM id="m2_pluck_tool" value="1.0"/>
   <PARAM id="m2_pos" value="0.3"/>
@@ -105,7 +105,7 @@
   <PARAM id="m4_distance" value="0.5"/>
   <PARAM id="m4_drum" value="3.0"/>
   <PARAM id="m4_exciter" value="0.0"/>
-  <PARAM id="m4_force" value="1.5"/>
+  <PARAM id="m4_force" value="2.25"/>
   <PARAM id="m4_geom" value="3.0"/>
   <PARAM id="m4_hardness" value="0.5"/>
   <PARAM id="m4_key_high" value="47.0"/>

@@ -50,6 +50,7 @@ private:
 	std::function<void()> onChange;
 	bool module = false;
 	std::atomic<bool> pickup{true}; // whether the string itself is heard
+	std::atomic<bool> snares{false}; // whether they touch the head
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModuleControlWatcher)
 };

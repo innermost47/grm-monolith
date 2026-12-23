@@ -9,6 +9,7 @@
 #include "core/GestureRouting.h"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/MixerConstants.hpp"
 #include "core/ModulePower.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -164,7 +165,7 @@ namespace instrument
 			for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 				*m.mouth.organ(t) = s[p + mouth::of(t).id];
 			m.release = s[p + "release"];
-			m.outMix = s[p + "out_mix"];
+			m.outMix = mixer::levelOf(s, p);
 			m.pan = s[p + "pan"];
 			m.keySpread = s[p + "key_spread"];
 			m.distance = s[p + "distance"];

@@ -54,14 +54,14 @@ PRESETS = {
     "Tabla": [{**head("Tabla"), "pan": 0.18}, {**head("Bayan"), "pan": -0.18}],
     "Djembe": [head("Djembe")],
     "Darbouka": [head("Darbouka")],
-    "Daf": [head("Daf"), jingles("Frame drum rings", out_mix=0.15)],
+    "Daf": [head("Daf"), jingles("Frame drum rings", out_mix=0.38)],
     "Sleigh Bells": [jingles("Sleigh bells")],
     "Ghungroo": [jingles("Ghungroo", pan=-0.25), jingles("Ghungroo", pan=0.25, pitch=1.2)],
     "Tambourine": [jingles("Tambourine jingles", force=20.0), {**head("Daf"), "size": 0.25, "tension": 2500, "force": 6.0, "drum": 1, "shape": 0.5, "out_mix": 0.2}],
     "Manjira": [cymbal(), cymbal(pitch=0.03, pan=0.1)],
 }
 
-LEVELS = {"Tabla": 6.0, "Djembe": 0.0, "Darbouka": 4.0, "Daf": 6.0, "Sleigh Bells": 6.0, "Ghungroo": 6.0, "Tambourine": 12.0, "Manjira": 0.0}  # dB, so that they sound as loud as each other
+LEVELS = {"Tabla": -2.0, "Djembe": -3.0, "Darbouka": 0.0, "Daf": 3.0, "Sleigh Bells": 6.0, "Ghungroo": 6.0, "Tambourine": 12.0, "Manjira": 0.0}  # dB, so that they sound as loud as each other
 
 
 if __name__ == "__main__":

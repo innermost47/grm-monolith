@@ -12,6 +12,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/Engine.h"
 #include "core/NetworkSolver.h"
+#include "core/MixerConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "support/PresetSound.h"
 #include "support/TestConstants.hpp"
@@ -134,6 +135,10 @@ namespace grmtest
 		bool ok = expect(same.wave == still.wave, "a model that brings nothing new changes nothing");
 		ok &= expect(solved.wave != still.wave, "a fader that moves is heard");
 		ok &= expect(alone.wave == solved.wave, "it sounds the same without a new model");
+		auto settings = band();
+		const float before = mixer::levelOf(settings, "m2_");
+		settings.values["m2_gain"] = 6.0f;
+		ok &= expect(std::abs(mixer::levelOf(settings, "m2_") / before - 1.9953f) < 1e-3f && mixer::isLevel("m2_gain") && !mixer::isLevel("m2_size"), "the gain of a module goes with its fader");
 		ok &= expect(still.load < 1.0, "four instruments at once are played in time");
 		return ok;
 	}

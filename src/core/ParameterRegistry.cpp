@@ -526,6 +526,8 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + midiroute::CHANNEL_ID, "MIDI Channel", channels));
 				p.back().session = true;
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Float(modulePrefix(i) + mixer::GAIN_ID, "Gain", toFloat(-mixer::MOST_GAIN), toFloat(mixer::MOST_GAIN), 0.0f, "dB"));
 			return p;
 		}();
 

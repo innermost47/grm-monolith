@@ -19,7 +19,8 @@
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::body::KIND_ID, instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER};
+	constexpr const char *SNARES = "snares"; // how hard they are pressed on the head
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::body::KIND_ID, instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, SNARES};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -31,12 +32,15 @@ ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &s
 	for (const auto *suffix : WATCHED)
 		apvts.addParameterListener(prefix + suffix, this);
 	pickup = read(instrument::body::LISTEN_ID, 1.0f) < 1.0f;
+	snares = read(SNARES, 0.0f) > 0.0f;
 }
 
 void ModuleControlWatcher::parameterChanged(const juce::String &id, float value)
 {
 	// Sliding from the string to its body changes nothing here until one of them is no longer heard.
 	if (id.endsWith(instrument::body::LISTEN_ID) && pickup.exchange(value < 1.0f) == (value < 1.0f))
+		return;
+	if (id.endsWith(juce::String("_") + SNARES) && snares.exchange(value > 0.0f) == (value > 0.0f))
 		return;
 	triggerAsyncUpdate();
 }
@@ -126,7 +130,7 @@ instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) co
 {
 	return instrument::ModuleControls::view(suffix, {body(), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
 		read("string_set"), read("string_bridge"), isPiano(), read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER), read(instrument::flutes::PARAMETER),
-		read(instrument::body::KIND_ID), pickup.load()});
+		read(instrument::body::KIND_ID), pickup.load(), snares.load()});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()

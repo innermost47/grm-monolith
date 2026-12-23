@@ -20,5 +20,6 @@ namespace instrument
 		int drum = 0, jingles = 0, flute = 0;
 		int body = BodyNone;	// under the bridge of a string
 		bool pickup = true;		// the string itself is heard, not only that body
+		bool snares = true;		// they touch the head
 	};
 }

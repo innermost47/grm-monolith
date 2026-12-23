@@ -4,7 +4,7 @@
   <PARAM id="coup_ceiling" value="4.0"/>
   <PARAM id="coup_floor" value="4.0"/>
   <PARAM id="coup_furnish" value="1.0"/>
-  <PARAM id="coup_level" value="6.0"/>
+  <PARAM id="coup_level" value="-2.0"/>
   <PARAM id="coup_room" value="12.0"/>
   <PARAM id="coup_walls" value="6.0"/>
   <PARAM id="m1_distance" value="0.5"/>

@@ -283,6 +283,7 @@ namespace grmtest
 		{
 			constexpr int BRIGHT = 4;
 			constexpr double WIDEST_DB = 18.0, THINNEST_DB = 16.0;
+			constexpr float QUIET_DB = -12.0f;
 			bool ok = true, full = true;
 			for (const auto &r : DRUM_REFERENCES)
 			{
@@ -290,6 +291,7 @@ namespace grmtest
 				s.sampleRate = RATE;
 				s.durationSeconds = 0.4;
 				s.parameterOverrides = PresetSound::load(r.preset);
+				s.parameterOverrides.emplace_back("coup_level", QUIET_DB); // the drum, not what the output stage adds to it
 				s.events = {ScenarioEvent::noteOn(0.05, r.key, 0.8f)};
 				const auto out = OfflineRenderer().render(s);
 				double level[DrumReference::BANDS], whole = 0.0, distance = 0.0;

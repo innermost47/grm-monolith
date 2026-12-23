@@ -3,6 +3,7 @@
 #include "ModuleCard.h"
 #include "../PluginProcessor.h"
 #include "../core/ModuleInstrument.h"
+#include "../core/MixerConstants.hpp"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../core/StringBridgeConstants.hpp"
@@ -30,7 +31,7 @@ namespace
 		for (const auto &suffix : instrument::ParameterRegistry::snareUnitSuffixes())
 			if (suffix != "snare_strands") // a list, in Focus
 				all.push_back(suffix);
-		for (const char *suffix : {"pan", "distance"})
+		for (const char *suffix : {instrument::mixer::GAIN_ID, "pan", "distance"})
 			all.push_back(suffix);
 		return all;
 	}

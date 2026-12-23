@@ -41,7 +41,7 @@ namespace instrument
 	{
 		auto &levels = faders->writeSlot();
 		for (int m = 0; m < NUM_MODULES; ++m)
-			levels.modules[m] = settings[ParameterRegistry::modulePrefix(m) + mixer::LEVEL_ID];
+			levels.modules[m] = mixer::levelOf(settings, ParameterRegistry::modulePrefix(m));
 		levels.master = settings[mixer::MASTER_ID];
 		levels.generation = generation;
 		levels.rank = rank;

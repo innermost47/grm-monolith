@@ -27,15 +27,15 @@ namespace instrument::drums
 		{"Free"},
 		{"Zones"},
 		// 5.5 in head (common size); tension for a first mode near middle C (estimate).
-		{"Tabla", 2.57, 0.492, 0.091, TABLA_RATIOS, 9, false, 0.0, 0.0, 0.0, false, 0.14, 0.0004, 3600.0, 0.006, 0.1, 3.0, MATERIAL_GOATSKIN, 0.8},
+		{"Tabla", 2.57, 0.492, 0.091, TABLA_RATIOS, 9, false, 0.0, 0.0, 0.0, false, 0.14, 0.0004, 3600.0, 0.006, 0.1, 3.0, MATERIAL_GOATSKIN, 2.0},
 		// 9 in head (common size); first mode near 90 Hz (estimate).
-		{"Bayan", 2.57, 0.29, 0.091, BAYAN_RATIOS, 10, true, 0.0, 0.0, 0.0, false, 0.23, 0.0005, 1150.0, 0.014, 0.4, 1.0, MATERIAL_GOATSKIN, 0.4},
+		{"Bayan", 2.57, 0.29, 0.091, BAYAN_RATIOS, 10, true, 0.0, 0.0, 0.0, false, 0.23, 0.0005, 1150.0, 0.014, 0.4, 1.0, MATERIAL_GOATSKIN, 1.0},
 		// 31 cm playing surface; tension for the measured tone. Bowl and throat are a maker's order of magnitude; the whole
 		// drum then rings at 78, 384, 563 and 754-813 Hz, where the four strokes were measured.
-		{"Djembe", 1.0, 0.0, 0.091, nullptr, 0, false, 0.013, 85.0, 3.3, false, 0.31, 0.0006, 13500.0, 0.022, 0.2, 5.0, MATERIAL_GOATSKIN, 0.12},
+		{"Djembe", 1.0, 0.0, 0.091, nullptr, 0, false, 0.013, 85.0, 3.3, false, 0.31, 0.0006, 13500.0, 0.022, 0.2, 5.0, MATERIAL_GOATSKIN, 0.3},
 		// 22 cm Mylar head on a goblet; bowl and throat are estimates.
-		{"Darbouka", 1.0, 0.0, 0.091, nullptr, 0, false, 0.004, 125.0, 5.0, false, 0.22, 0.00025, 7000.0, 0.012, 0.15, 5.0, MATERIAL_MYLAR, 0.35},
-		{"Daf", 1.0, 0.0, 0.091, nullptr, 0, false, 0.0, 0.0, 0.0, true, 0.53, 0.0004, 900.0, 0.007, 0.12, 1.2, MATERIAL_GOATSKIN, 0.2},
+		{"Darbouka", 1.0, 0.0, 0.091, nullptr, 0, false, 0.004, 125.0, 5.0, false, 0.22, 0.00025, 7000.0, 0.012, 0.15, 5.0, MATERIAL_MYLAR, 0.875},
+		{"Daf", 1.0, 0.0, 0.091, nullptr, 0, false, 0.0, 0.0, 0.0, true, 0.53, 0.0004, 900.0, 0.007, 0.12, 1.2, MATERIAL_GOATSKIN, 0.5},
 	};
 
 	// Resting one finger on the head takes this much from the modes that move under it (1/s, estimate).

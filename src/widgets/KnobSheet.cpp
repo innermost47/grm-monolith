@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "KnobSheet.h"
 #include "ControlCell.h"
+#include "../core/MixerConstants.hpp"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../core/StringBridgeConstants.hpp"
@@ -26,7 +27,7 @@ namespace
 				{"Lips", {"lip_call", "lip_interval", "lip_toot", "lip_nose", instrument::LIPS_SHUT_ID}},
 				{"Mouth", mouth},
 				{"Snares", snares},
-				{"Place", {"pan", "distance"}}};
+				{"Level and place", {instrument::mixer::GAIN_ID, "pan", "distance"}}};
 	}
 }
 
@@ -63,7 +64,7 @@ void KnobSheet::refresh()
 			section.shown |= control.isVisible();
 		}
 	}
-	strands.setVisible(watcher.hasSnares());
+	strands.setVisible(watcher.hasSnares() && watcher.view("snare_strands").heard);
 	resized();
 	repaint();
 }
