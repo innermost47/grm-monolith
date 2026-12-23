@@ -27,16 +27,19 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(PhraseSheet &shared) : PhraseBoard(shared) { setName("Phrase notes"); }
+PhraseRoll::PhraseRoll(PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), ruled(wanted == Ruler::With) { setName("Phrase notes"); }
 
-juce::Rectangle<float> PhraseRoll::plotArea() const { return getLocalBounds().toFloat().withTrimmedTop(LOOP_HEIGHT + RULER_HEIGHT); }
+juce::Rectangle<float> PhraseRoll::plotArea() const { return getLocalBounds().toFloat().withTrimmedTop(ruled ? LOOP_HEIGHT + RULER_HEIGHT : 0.0f); }
 
 void PhraseRoll::resized()
 {
 	PhraseBoard::resized();
 	auto area = getLocalBounds().toFloat();
-	loopStrip = area.removeFromTop(LOOP_HEIGHT);
-	ruler = area.removeFromTop(RULER_HEIGHT);
+	if (ruled)
+	{
+		loopStrip = area.removeFromTop(LOOP_HEIGHT);
+		ruler = area.removeFromTop(RULER_HEIGHT);
+	}
 	if (rowAsked > 0.0f)
 		showRows(frame.area.getHeight() / rowAsked);
 	if (onPitchChange)
@@ -207,7 +210,8 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 		g.drawText("Double-click to write a note, then drag its end.", plotArea(), juce::Justification::centred);
 	}
 	paintBeyond(g);
-	paintRuler(g);
+	if (ruled)
+		paintRuler(g);
 }
 
 void PhraseRoll::paintBeyond(juce::Graphics &g) const

@@ -5,7 +5,7 @@
 #include "UiContext.h"
 
 // The pages of steps of the edited pattern: one each bar, more when a bar has many steps. The one shown is lit, the one that
-// plays has a rim; the last button adds one, a right click repeats or removes one. The pages follow the playhead, or not.
+// plays has a rim; the last button adds one, a right click repeats or removes one. The pages follow the playhead, or not, and so do the phrases.
 class StepPages final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:

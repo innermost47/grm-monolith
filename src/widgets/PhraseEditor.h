@@ -3,7 +3,6 @@
 #pragma once
 #include <JuceHeader.h>
 #include <map>
-#include "../models/ControlView.hpp"
 #include "IconButton.h"
 #include "InstrumentName.h"
 #include "PhraseCurve.h"
@@ -14,6 +13,7 @@
 #include "RollPicker.h"
 #include "MenuPill.h"
 #include "Segments.h"
+#include "TrackKnobs.h"
 #include "UiContext.h"
 
 // A track of the sequencer over its full width: its notes on a piano roll and, under them, a curve for each knob it moves.
@@ -21,16 +21,13 @@
 class PhraseEditor final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
 public:
-	using ControlOf = std::function<instrument::ControlView(int track, int target)>;
-	PhraseEditor(UiContext &context, ControlOf controls);
+	PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls);
 	~PhraseEditor() override;
 
-	void open(int track); // a track that never had a phrase starts from its steps
+	void open(int track, int curve = instrument::NOTE_LANE); // with this curve in view; a track that never had a phrase starts from its steps
 	void close();
 	bool isOpen() const { return isVisible(); }
 	int openedTrack() const { return track; }
-	// The curve last touched, shown in front by the preview.
-	int laneOf(int pattern, int whichTrack) const;
 	void showCurve(int target); // brings it under the eyes
 
 	std::function<void()> onClose, onResize; // onResize: it asks for the room of the view, or gives it back
@@ -60,13 +57,11 @@ private:
 	void applyShape(int target, int index);
 	void setLength(const juce::String &text);
 	int room() const; // for how many curves
-	instrument::ControlView control(int target) const { return controlOf(track, target); }
-	juce::String describe(int target, float travel) const;
-	float knobTravel(int target) const; // where the knob stands
+	instrument::ControlView control(int target) const { return trackKnobs.control(target); }
 
 	UiContext &ui;
 	instrument::SequencerData &data;
-	ControlOf controlOf;
+	TrackKnobs trackKnobs;
 	int track = 0, pattern = -1;
 	std::map<std::pair<int, int>, instrument::PhraseView> views;
 	std::vector<int> shown; // the curves under the notes, from the top

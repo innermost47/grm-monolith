@@ -6,12 +6,13 @@
 #include "../models/SequencerData.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
+#include "LanePhrase.h"
 #include "ModuleControlWatcher.h"
 #include "UiContext.h"
 #include "Wheel.h"
 
 // One module in the sequencer: its instrument, its buttons, then its steps, one round stroke each. A stroke stands where the body is struck,
-// is as wide as it is strong and as full as it is hard; the letter under it makes it slide into the next one. A track that plays a phrase shows it in place of the steps.
+// is as wide as it is strong and as full as it is hard; the letter under it makes it slide into the next one. A track that plays a phrase has it in place of the steps.
 class TrackLane final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
@@ -20,8 +21,7 @@ public:
 
 	instrument::ControlView control(int target) const; // what a knob means on this track (StepCurves)
 	void showSteps(int first, int last);
-	std::function<void()> onPhrase; // the phrase of this track is asked for
-	std::function<int()> laneShown; // which curve its picture shows
+	std::function<void(int target)> onPhrase; // the roll of this track is asked for, with this curve or NOTE_LANE
 
 	juce::Point<float> strokeAt(int step) const; // the centre of a step's stroke
 	juce::Rectangle<float> noteBounds(int step) const;
@@ -39,7 +39,6 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	bool playsPhrase() const;
-	double phrasePosition() const;
 	int playhead() const; // the step that sounds, -1 for none
 	juce::Rectangle<float> stepsArea() const;
 	juce::Rectangle<float> column(int step) const;
@@ -63,6 +62,7 @@ private:
 	ModuleControlWatcher watcher;
 	const std::atomic<float> *position;
 	InstrumentName instrument;
+	LanePhrase written;
 	IconButton launch, solo, mute, phrase, more;
 	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room
 	bool tellsState = false;
@@ -75,7 +75,6 @@ private:
 	int drawnStep = -1, drawnPattern = -1;
 	unsigned drawnState = 0;
 	float drawnPosition = -1.0f;
-	double drawnPhraseAt = -1.0;
 	instrument::PhraseBank::Shared drawnPhrase;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackLane)

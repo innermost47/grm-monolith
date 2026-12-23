@@ -360,6 +360,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PhraseKeys.cpp
     src/widgets/PhraseEditor.cpp
     src/widgets/RollCard.cpp
+    src/widgets/LanePhrase.cpp
+    src/widgets/TrackKnobs.cpp
     src/widgets/RollPicker.cpp
     src/style/RollSketch.cpp
     src/widgets/PhrasePainter.cpp

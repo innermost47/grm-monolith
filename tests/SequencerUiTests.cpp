@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/EditorHarness.hpp"
+#include "core/PhraseEdit.h"
+#include "widgets/LanePhrase.h"
+#include "widgets/PhraseEditor.h"
 #include "widgets/RollPicker.h"
 #include "widgets/StepPages.h"
 #include "widgets/TrackLane.h"
@@ -103,5 +106,36 @@ int main()
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
 	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && w.processor->viewState().roll[1].load() == 0, "one is taken, the phrase is back");
+	named<PhraseEditor>(*w.editor, "Phrase editor")->close();
+
+	auto phrase = data.phrases.edit(3, 1);
+	phrase.enabled = true;
+	phrase.automates = false;
+	phrase.notes = {{0.0, 4.0, 60, 0.8f}};
+	phrase.length = phrase.loopEnd = 16.0;
+	data.phrases.set(3, 1, phrase);
+	frames(*w.editor);
+	auto *written = named<LanePhrase>(*w.editor, "m2_lane_phrase");
+	check(written != nullptr && named<PhraseEditor>(*w.editor, "Phrase editor") == nullptr, "a phrase is in its lane");
+	if (written == nullptr)
+		return 1;
+	const auto notes = [&] { return data.phrases.edit(3, 1).notes; };
+	auto &roll = written->board();
+	const auto frame = roll.getFrame();
+	const juce::Point<float> free{frame.x(8.1), frame.row(63).getCentreY()};
+	dragMouse(roll, free, free, 0, 2);
+	check(notes().size() == 2 && notes()[1].note == 63 && notes()[1].start == 8.0, "a double click writes a note there");
+	const auto last = roll.getFrame().bounds(notes()[1]).getCentre();
+	dragMouse(roll, last, last, 0, 2);
+	check(notes().size() == 1, "and removes one");
+	roll.mouseWheelMove(mouse(roll, free, free, juce::ModifierKeys(juce::ModifierKeys::ctrlModifier), 0, false), {0.0f, 1.0f, false, false, false});
+	const auto &view = written->getSheet().view();
+	check(view.end - view.start < 16.0 && press(*written, "m2_fit_phrase") && view.end - view.start >= 16.0, "it zooms, and one button shows it all again");
+	written->write(instrument::LfoHardness);
+	auto &curve = written->board();
+	dragMouse(curve, {20.0f, 40.0f}, {200.0f, 10.0f});
+	check(!data.phrases.edit(3, 1).curve(instrument::LfoHardness).empty() && notes().size() == 1, "a curve is drawn there too");
+	check(press(*written, "m2_open_roll") && named<PhraseEditor>(*w.editor, "Phrase editor") != nullptr && named<PhraseCurve>(*w.editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoHardness))) != nullptr,
+		  "its corner opens the roll, with that curve");
 	return passed ? 0 : 1;
 }

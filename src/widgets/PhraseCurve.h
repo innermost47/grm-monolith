@@ -12,6 +12,8 @@ public:
 	explicit PhraseCurve(PhraseSheet &sheet);
 
 	void show(int target);
+	void showNotes(bool shown) { withNotes = shown; } // faint, behind
+	void follow() override;
 	int getTarget() const { return target; }
 
 	std::function<juce::String(int target, float travel)> value; // a knob's travel in words
@@ -26,6 +28,7 @@ public:
 
 private:
 	enum class Drag { None, Pan, Draw, Stretch, Point, Bend };
+	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;
 	juce::String describe(juce::Point<float> position) const override;
 	bool isSwitch() const;
@@ -43,5 +46,5 @@ private:
 	instrument::Phrase::Curve stroke;
 	std::size_t grabbed = 0;
 	double grabTime = 0.0;
-	bool editing = false;
+	bool editing = false, withNotes = false;
 };

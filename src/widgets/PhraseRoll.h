@@ -4,13 +4,14 @@
 #include <optional>
 #include "PhraseBoard.h"
 
-// The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop. A click takes a note, a frame takes
+// The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop, or alone where room is short. A click takes a note, a frame takes
 // several, a double click adds or removes one; what is taken moves with the mouse and with the arrows. Two fingers, or the
 // wheel, go up and down the notes.
 class PhraseRoll final : public PhraseBoard
 {
 public:
-	explicit PhraseRoll(PhraseSheet &sheet);
+	enum class Ruler { With, Without };
+	explicit PhraseRoll(PhraseSheet &sheet, Ruler ruler = Ruler::With);
 
 	void fitPitch(); // shows every note
 	void shiftPitch(double semitones);
@@ -57,6 +58,7 @@ private:
 	void keepRows();			 // what is seen now is what was asked for
 	void reveal();				 // a note that has just come, or moved: the rest stays where the hand left it
 
+	const bool ruled;
 	float rowAsked = 0.0f;	   // px for a semitone: a taller roll shows more of them
 	double middleAsked = 60.0; // semitones
 	std::pair<int, int> place{-1, -1};	// the pattern and the track it shows

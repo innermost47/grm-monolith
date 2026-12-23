@@ -13,13 +13,13 @@ namespace
 }
 
 StepPages::StepPages(UiContext &context)
-	: ui(context), data(context.processor.getSequencerData()), follow(ui::IconId::crosshair, "The pages follow the playhead", IconButton::Behaviour::toggle)
+	: ui(context), data(context.processor.getSequencerData()), follow(ui::IconId::crosshair, "The steps and the phrases follow the playhead", IconButton::Behaviour::toggle)
 {
 	setName("Step pages");
 	follow.setName("Pages follow");
 	follow.setToggleState(ui.view.pagesFollow.load(), juce::dontSendNotification);
 	follow.onClick = [this] { ui.view.pagesFollow.store(follow.getToggleState()); };
-	addChildComponent(follow);
+	addAndMakeVisible(follow);
 	grid = data.grid();
 	ui.frames.add(this);
 }
@@ -50,9 +50,9 @@ int StepPages::pageOf(int step) const
 	return page;
 }
 
-int StepPages::width() const { return CAPTION + (count() + 1) * (CELL + GAP) - GAP + (count() > 1 ? GAP + FOLLOW : 0); }
+int StepPages::width() const { return CAPTION + (count() + 1) * (CELL + GAP) - GAP + GAP + FOLLOW; }
 
-juce::Rectangle<float> StepPages::cells() const { return getLocalBounds().withTrimmedLeft(CAPTION + (follow.isVisible() ? FOLLOW + GAP : 0)).toFloat(); }
+juce::Rectangle<float> StepPages::cells() const { return getLocalBounds().withTrimmedLeft(CAPTION + FOLLOW + GAP).toFloat(); }
 
 juce::Rectangle<float> StepPages::pageBounds(int page) const
 {
@@ -72,8 +72,6 @@ int StepPages::pageAt(juce::Point<float> position) const
 void StepPages::showStep(int step)
 {
 	firstStep = startOf(pageOf(juce::jlimit(0, grid.count() - 1, step)));
-	follow.setVisible(count() > 1);
-	resized();
 	repaint();
 	if (onChange)
 		onChange();

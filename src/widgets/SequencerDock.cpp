@@ -41,8 +41,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		lanes.push_back(std::make_unique<TrackLane>(ui, m));
-		lanes.back()->onPhrase = [this, m] { phraseEditor.open(m); };
-		lanes.back()->laneShown = [this, m] { return phraseEditor.laneOf(data.editedPattern.load(), m); };
+		lanes.back()->onPhrase = [this, m](int target) { phraseEditor.open(m, target); };
 		addAndMakeVisible(*lanes.back());
 	}
 	addChildComponent(phraseEditor);

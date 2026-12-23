@@ -12,7 +12,6 @@
 #include "../style/Theme.hpp"
 #include "../style/BrushStroke.h"
 #include "../style/TextWidth.h"
-#include "PhrasePainter.h"
 #include "StepEditor.h"
 
 namespace
@@ -34,6 +33,7 @@ namespace
 TrackLane::TrackLane(UiContext &context, int m)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), watcher(context.state, prefixOf(m), [this] { repaint(); }),
 	  position(context.state.getRawParameterValue(prefixOf(m) + "pos")), instrument(context, m),
+	  written(context, m, [this](int, int target) { return control(target); }),
 	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
 	  phrase(ui::IconId::roll, "Open the roll: held notes, and a curve for every knob, of any length", IconButton::Behaviour::momentary),
@@ -59,9 +59,11 @@ TrackLane::TrackLane(UiContext &context, int m)
 	});
 	add(solo, "solo", juce::Colour(ui::palette().gold), [this, &track] { edit([&track] { track.solo.store(!track.solo.load()); }); });
 	add(mute, "mute", juce::Colour(ui::palette().warmWhite), [this, &track] { edit([&track] { track.mute.store(!track.mute.load()); }); });
-	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(); });
+	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); });
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
 	addAndMakeVisible(instrument);
+	written.onOpen = [this](int target) { if (onPhrase) onPhrase(target); };
+	addChildComponent(written);
 	ui.frames.add(this);
 	refreshButtons();
 }
@@ -80,10 +82,6 @@ void TrackLane::edit(Change change)
 
 instrument::ControlView TrackLane::control(int target) const { return watcher.view(instrument::StepCurves::suffix(target)); }
 bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.editedPattern.load(), module); }
-double TrackLane::phrasePosition() const
-{
-	return data.phrasePattern.load() == data.editedPattern.load() ? data.phrasePositions[static_cast<size_t>(module)].load() : -1.0;
-}
 
 int TrackLane::playhead() const
 {
@@ -107,6 +105,8 @@ void TrackLane::refreshButtons()
 	solo.setToggleState(track.solo.load(), juce::dontSendNotification);
 	mute.setToggleState(track.mute.load(), juce::dontSendNotification);
 	phrase.setToggleState(playsPhrase(), juce::dontSendNotification);
+	written.setVisible(playsPhrase());
+	written.setAlpha(track.running.load() && data.isAudible(module) ? 1.0f : 0.5f);
 }
 
 void TrackLane::frame(double)
@@ -136,12 +136,6 @@ void TrackLane::frame(double)
 					repaint(column(one).expanded(2.0f).getSmallestIntegerContainer());
 		drawnStep = step;
 	}
-	const double at = playsPhrase() ? phrasePosition() : -1.0;
-	if (at != drawnPhraseAt && shown != nullptr)
-		for (const double one : {drawnPhraseAt, at})
-			if (one >= 0.0)
-				repaint(PhrasePainter::previewPlayhead(stepsArea(), *shown, one));
-	drawnPhraseAt = at;
 }
 
 juce::Rectangle<float> TrackLane::stepsArea() const { return getLocalBounds().toFloat().withTrimmedLeft(HEAD).reduced(PAD, 4.0f); }
@@ -261,11 +255,7 @@ void TrackLane::paint(juce::Graphics &g)
 	}
 
 	if (playsPhrase())
-	{
-		if (const auto shown = data.phrases.get(data.editedPattern.load(), module))
-			PhrasePainter::preview(g, stepsArea(), *shown, data.grid(), laneShown ? laneShown() : instrument::LfoNone, heard ? colour : juce::Colour(p.darkGrey), phrasePosition());
 		return;
-	}
 	const int sounding = playhead();
 	for (int i = first; i < last; ++i)
 		if (g.clipRegionIntersects(column(i).expanded(4.0f).getSmallestIntegerContainer()))
@@ -274,6 +264,7 @@ void TrackLane::paint(juce::Graphics &g)
 
 void TrackLane::resized()
 {
+	written.setBounds(stepsArea().toNearestInt());
 	const int side = juce::jlimit(22, 28, getHeight() / 3);
 	tellsState = getHeight() >= THREE_ROWS;
 	const int line = tellsState ? juce::jlimit(19, 23, (getHeight() - side) / 2 - EDGE) : 24, lines = tellsState ? 2 * line : line;
@@ -294,8 +285,6 @@ void TrackLane::mouseMove(const juce::MouseEvent &e)
 	const int step = stepAt(e.position.x);
 	if (step < 0)
 		setTooltip({});
-	else if (playsPhrase())
-		setTooltip("Click to open the phrase");
 	else if (noteBounds(step).contains(e.position))
 		setTooltip("Click for the note and the curves of the steps. The wheel moves the note.");
 	else if (isLit(step) && slideBounds(step).contains(e.position))
@@ -311,12 +300,6 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 	held = -1;
 	if (step < 0)
 		return;
-	if (playsPhrase())
-	{
-		if (onPhrase)
-			onPhrase();
-		return;
-	}
 	if (e.mods.isPopupMenu())
 	{
 		showStepMenu(step);
@@ -393,7 +376,7 @@ void TrackLane::mouseUp(const juce::MouseEvent &e)
 void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
 {
 	const int step = stepAt(e.position.x);
-	if (step < 0 || playsPhrase() || wheel.isInertial) // fingers that have left change nothing more
+	if (step < 0 || wheel.isInertial) // fingers that have left change nothing more
 		return;
 	if (std::exchange(turned, step) != step)
 		turns = {};
