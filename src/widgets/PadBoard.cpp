@@ -5,7 +5,7 @@
 
 namespace
 {
-	constexpr int GAP = 14;
+	constexpr int GAP = 14, LEAST_MAP = 40; // px, the head can no longer be read below
 	constexpr float PADS = 0.56f; // of the width
 	constexpr double SETTLE = 0.08, SPACING = 0.18; // s: for the drum to be solved again, and between two strokes under a turning hand
 }
@@ -71,4 +71,5 @@ void PadBoard::resized()
 	area.removeFromLeft(GAP);
 	settings.setBounds(area.removeFromBottom(PadSettings::HEIGHT));
 	map.setBounds(area);
+	map.setVisible(area.getHeight() >= LEAST_MAP);
 }

@@ -9,6 +9,7 @@
 #include "widgets/ParamKnob.h"
 #include "widgets/ParamMenu.h"
 #include "widgets/ParamSwitch.h"
+#include "widgets/Segments.h"
 #include <cstdio>
 
 // Defined by juce_events on Windows and Linux (the desktop targets of the editor tests).
@@ -223,6 +224,16 @@ namespace grmtest::editor
 		tab->onClick();
 		flushChanges();
 		return true;
+	}
+
+	// The same, on a page that may be too short to show it at once: its parts are turned until it appears.
+	template <typename T = ParamControl>
+	T *reach(juce::Component &page, const juce::String &id)
+	{
+		auto *parts = named<Segments>(page, "Parts");
+		for (int part = 0; parts != nullptr && part < parts->size() && control<T>(page, id) == nullptr; ++part)
+			parts->button(part).onClick();
+		return control<T>(page, id);
 	}
 
 	inline bool preview(juce::Component &component, const juce::String &fileName)

@@ -9,9 +9,11 @@
 #include "../ParamMenu.h"
 #include "../SwitchRow.h"
 #include "ModulePage.h"
+#include "PageParts.h"
 
 // A page made of sections: lists, then knobs, then switches together under them, laid out to fill the room it is given. It
-// never scrolls: when it is short, its hints go first, then the values under the knobs.
+// never scrolls: when it is short, its hints go first, then the values under the knobs; shorter still, it shows its sections in
+// parts.
 class SettingsPage : public ModulePage, private juce::AsyncUpdater, private juce::AudioProcessorValueTreeState::Listener
 {
 public:
@@ -24,6 +26,7 @@ public:
 protected:
 	// What follows belongs to it. `lists`, `dials`: how many stand on a row.
 	void section(const juce::String &title, int lists = 2, int dials = 6);
+	void call(const juce::String &name); // the last section, which has no title, where it needs a name
 	void say(int section, const juce::String &hint);
 	ParamMenu &menu(const juce::String &suffix, const juce::String &caption, const juce::String &tip = {});
 	template <class Menu>
@@ -62,10 +65,11 @@ private:
 		Kind kind;
 		juce::String caption;
 		int least = 0, most = 0;
+		bool wanted = true; // on the page, in sight or in another part of it
 	};
 	struct Section
 	{
-		juce::String title, hint;
+		juce::String title, name, hint;
 		int lists = 2, dials = 6;
 		std::vector<Item> items;
 		juce::Rectangle<int> titleArea, hintArea;
@@ -76,14 +80,28 @@ private:
 		Kind kind;
 		std::vector<Item *> items;
 		SwitchRow::Switches switches() const;
+		juce::String name() const;	  // that of its first control
+		int height(int width) const; // px it takes at least, what follows it included
+		int after() const;			 // px of those that follow it
+	};
+	// Rows that stay together: a section, or what a short page cuts of it.
+	struct Group
+	{
+		Section *section;
+		juce::String name;
+		bool titled;
+		std::vector<Row> rows;
+		int height(int width) const;
 	};
 	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
 	void handleAsyncUpdate() override { refresh(); }
 	static std::vector<Row> rowsOf(Section &section);
+	std::vector<Group> partInSight(const std::vector<Group> &groups, juce::Rectangle<int> &area);
+	void lay(std::vector<Group> &groups, juce::Rectangle<int> area);
 	void take(std::unique_ptr<juce::Component> part, Kind kind, const juce::String &caption = {}, int least = 0, int most = 0);
 
 	std::vector<Section> sections;
 	std::vector<std::pair<ParamKnob *, std::string>> heard; // whose meaning follows the body
 	juce::StringArray followed;
-	bool hints = true;
+	PageParts parts;
 };

@@ -151,7 +151,7 @@ namespace
 	{
 		if (!turnTo(b.editor, "Tarab"))
 			return missing(__LINE__) == 0;
-		auto *strip = named<TarabStrip>(b.editor, "Tarab strip");
+		auto *strip = named<TarabStrip>(b.editor, "The strings");
 		if (!strip)
 			return missing(__LINE__) == 0;
 		const auto told = [strip](int wire) { return strip->wire(wire - 1).getDescription(); };

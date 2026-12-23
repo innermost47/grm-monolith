@@ -63,10 +63,10 @@ int main(int argc, char **argv)
 			{
 				set(state, "m1_snares", 0.5f);
 				frames(editor);
-				check(control<ParamKnob>(*sheet, "m1_snare_level") != nullptr, "once they touch the head, the rest of them can be set");
+				check(reach<ParamKnob>(*sheet, "m1_snare_level") != nullptr, "once they touch the head, the rest of them can be set");
 				set(state, "m1_snares", 0.0f);
 				frames(editor);
-				check(control<ParamKnob>(*sheet, "m1_snare_level") == nullptr, "and no longer when they leave it");
+				check(reach<ParamKnob>(*sheet, "m1_snare_level") == nullptr, "and no longer when they leave it");
 			}
 			check(tidy, crowded ? "none hides another with everything docked below" : "none hides another");
 			if (argc > 1)

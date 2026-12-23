@@ -8,7 +8,7 @@ using namespace instrument;
 
 TarabStrip::TarabStrip(UiContext &context, int module, SitarKeySet &keys) : state(context.state), prefix(ParameterRegistry::modulePrefix(module))
 {
-	setName("Tarab strip");
+	setName("The strings");
 	for (int i = 0; i < tarab::CAPACITY; ++i)
 	{
 		wires.push_back(std::make_unique<TarabWire>(context, module, i));

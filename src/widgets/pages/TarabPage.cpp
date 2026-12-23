@@ -15,6 +15,7 @@ TarabPage::TarabPage(UiContext &context, ModuleControlWatcher &watched, int m) :
 			strip->refreshKeys();
 	});
 	section({}, 4, 7);
+	call("Tarab");
 	toggle(tarab::ENABLE_ID, "Tarab", "Thirteen strings under the frets that sound by sympathy");
 	level = &knob(tarab::LEVEL_ID, "Pickup", "Close pickup on the sympathetic strings. Mute leaves the bridge return. Double-click: unity.");
 	level->getSlider().textFromValueFunction = [](double db) { return db <= -tarab::PICKUP_LIMIT_DB ? juce::String("Mute") : juce::String(db, 1) + " dB"; };
@@ -33,6 +34,7 @@ TarabPage::TarabPage(UiContext &context, ModuleControlWatcher &watched, int m) :
 	strip = made.get();
 	fill(std::move(made), 150, 460);
 	section({});
+	call("Reset");
 	toRaga = &button("Every string to the raga", [this] { strip->followRaga(); });
 	button("Usual keys", [this] { keys->reset(sitar::ROW - 2, sitar::COUNT); });
 	for (const auto *id : {tarab::RAGA_ID, tarab::TONIC_ID, tarab::ENABLE_ID, tarab::SWEEP_ID, tarab::AUTO_ID})

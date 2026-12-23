@@ -11,7 +11,10 @@ namespace
 }
 
 SettingsPage::SettingsPage(UiContext &context, ModuleControlWatcher &watched, int m)
-	: ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)) {}
+	: ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), parts(*this, ui::moduleColour(m))
+{
+	parts.onTurn = [this] { resized(); };
+}
 
 SettingsPage::~SettingsPage()
 {
@@ -28,6 +31,8 @@ void SettingsPage::section(const juce::String &title, int lists, int dials)
 	added.dials = dials;
 	sections.push_back(std::move(added));
 }
+
+void SettingsPage::call(const juce::String &name) { sections.back().name = name; }
 
 void SettingsPage::say(int index, const juce::String &hint)
 {
@@ -104,11 +109,10 @@ void SettingsPage::follow(const juce::String &suffix)
 
 void SettingsPage::show(juce::Component &part, bool shown)
 {
-	if (part.isVisible() == shown)
-		return;
-	part.setVisible(shown);
-	resized();
-	repaint();
+	for (auto &section : sections)
+		for (auto &item : section.items)
+			if (item.part.get() == &part && std::exchange(item.wanted, shown) != shown)
+				return resized();
 }
 
 void SettingsPage::refreshKnobs()
@@ -140,7 +144,7 @@ std::vector<SettingsPage::Row> SettingsPage::rowsOf(Section &section)
 	};
 	for (auto &item : section.items)
 	{
-		if (!item.part->isVisible())
+		if (!item.wanted)
 			continue;
 		if (item.kind == Kind::Switch)
 		{
@@ -158,22 +162,108 @@ std::vector<SettingsPage::Row> SettingsPage::rowsOf(Section &section)
 	return rows;
 }
 
+int SettingsPage::Row::after() const { return kind == Kind::Dial ? 0 : GAP; }
+
+int SettingsPage::Row::height(int width) const
+{
+	switch (kind)
+	{
+	case Kind::Fill: return items.front()->least + GAP;
+	case Kind::Dial: return SHORT_DIAL;
+	case Kind::Switch: return SwitchRow::height(switches(), width) + GAP;
+	default: return (items.front()->caption.isNotEmpty() ? CAPTION : 0) + PILL + GAP;
+	}
+}
+
+juce::String SettingsPage::Row::name() const
+{
+	const auto &first = *items.front();
+	const auto *control = dynamic_cast<const ParamControl *>(first.part.get());
+	return first.caption.isNotEmpty() ? first.caption : control != nullptr ? control->getCaption() : first.part->getName();
+}
+
+int SettingsPage::Group::height(int width) const
+{
+	int sum = 0;
+	for (const auto &row : rows)
+		sum += row.height(width);
+	return sum;
+}
+
 void SettingsPage::resized()
 {
 	if (getHeight() <= 0)
 		return;
 	auto area = getLocalBounds().reduced(PAD, EDGE);
-	std::vector<std::vector<Row>> laid;
-	int fixed = 0, told = 0, dials = 0, least = 0, most = 0, shown = 0;
+	std::vector<Group> groups;
+	int least = 0;
 	for (auto &section : sections)
 	{
-		laid.push_back(rowsOf(section));
-		if (laid.back().empty())
-			continue;
-		++shown;
-		fixed += section.title.isNotEmpty() ? TITLE : 0;
-		told += section.hint.isNotEmpty() ? HINT : 0;
-		for (const auto &row : laid.back())
+		section.titleArea = section.hintArea = {};
+		for (auto &item : section.items)
+			item.part->setVisible(item.wanted);
+		if (auto rows = rowsOf(section); !rows.empty())
+		{
+			groups.push_back({&section, section.title.isNotEmpty() ? section.title : section.name, section.title.isNotEmpty(), std::move(rows)});
+			least += (groups.back().titled ? TITLE : 0) + groups.back().height(area.getWidth());
+		}
+	}
+	if (groups.empty() || least - groups.back().rows.back().after() <= area.getHeight())
+		parts.hide();
+	else
+		groups = partInSight(groups, area);
+	lay(groups, area);
+}
+
+std::vector<SettingsPage::Group> SettingsPage::partInSight(const std::vector<Group> &groups, juce::Rectangle<int> &area)
+{
+	const int room = PageParts::roomIn(area.getHeight());
+	std::vector<Group> cut; // a section that is too long is continued under the name of what comes next
+	std::vector<PageParts::Block> blocks;
+	for (const auto &group : groups)
+	{
+		int taken = 0;
+		for (const auto &row : group.rows)
+		{
+			const int height = juce::jmin(room, row.height(area.getWidth()));
+			if (taken == 0 || taken + height - row.after() > room)
+			{
+				const bool first = taken == 0;
+				cut.push_back({group.section, first ? group.name : row.name(), first && group.titled, {}});
+				blocks.push_back({cut.back().name, 0, cut.back().titled ? TITLE : 0});
+				taken = 0;
+			}
+			if (std::any_of(row.items.begin(), row.items.end(), [](const auto *item) { return item->part->isMouseOverOrDragging(true); }))
+				parts.hold(cut.back().name);
+			taken += height;
+			cut.back().rows.push_back(row);
+			blocks.back().height = taken;
+		}
+	}
+	const auto shown = parts.offer(blocks, area);
+	for (auto &section : sections)
+		for (auto &item : section.items)
+			item.part->setVisible(false);
+	std::vector<Group> found;
+	for (const int index : shown)
+	{
+		found.push_back(std::move(cut[static_cast<std::size_t>(index)]));
+		found.back().titled &= shown.size() > 1; // alone, its name is already in the light
+		for (auto &row : found.back().rows)
+			for (auto *item : row.items)
+				item->part->setVisible(true);
+	}
+	return found;
+}
+
+void SettingsPage::lay(std::vector<Group> &groups, juce::Rectangle<int> area)
+{
+	int fixed = 0, told = 0, dials = 0, most = 0, least = 0;
+	for (const auto &group : groups)
+	{
+		fixed += group.titled ? TITLE : 0;
+		told += group.section->hint.isNotEmpty() ? HINT : 0;
+		for (const auto &row : group.rows)
 			if (row.kind == Kind::Fill)
 			{
 				least += row.items.front()->least + GAP;
@@ -181,30 +271,25 @@ void SettingsPage::resized()
 			}
 			else if (row.kind == Kind::Dial)
 				++dials;
-			else if (row.kind == Kind::Switch)
-				fixed += SwitchRow::height(row.switches(), area.getWidth()) + GAP;
 			else
-				fixed += (row.items.front()->caption.isNotEmpty() ? CAPTION : 0) + PILL + GAP;
+				fixed += row.height(area.getWidth());
 	}
 	const int spare = area.getHeight() - fixed - least;
-	hints = spare - dials * SHORT_DIAL >= told;
+	const bool hints = spare - dials * SHORT_DIAL >= told;
 	const int forDials = spare - (hints ? told : 0);
 	const int dial = dials > 0 ? juce::jlimit(SHORT_DIAL, least > 0 ? DIAL : TALL_DIAL, forDials / dials) : 0;
 	int rest = juce::jmax(0, forDials - dials * dial);
 	const int grown = juce::jmin(rest, most - least);
 	rest -= grown;
-	const int between = shown > 1 ? juce::jmin(BETWEEN, rest / (shown - 1)) : 0;
-	for (std::size_t s = 0; s < sections.size(); ++s)
+	const int between = groups.size() > 1 ? juce::jmin(BETWEEN, rest / (static_cast<int>(groups.size()) - 1)) : 0;
+	for (auto &group : groups)
 	{
-		auto &section = sections[s];
-		section.titleArea = section.hintArea = {};
-		if (laid[s].empty())
-			continue;
-		if (section.title.isNotEmpty())
+		auto &section = *group.section;
+		if (group.titled)
 			section.titleArea = area.removeFromTop(TITLE);
 		if (hints && section.hint.isNotEmpty())
 			section.hintArea = area.removeFromTop(HINT);
-		for (auto &row : laid[s])
+		for (auto &row : group.rows)
 		{
 			if (row.kind == Kind::Fill)
 			{
@@ -235,6 +320,7 @@ void SettingsPage::resized()
 		}
 		area.removeFromTop(between);
 	}
+	repaint();
 }
 
 void SettingsPage::paint(juce::Graphics &g)

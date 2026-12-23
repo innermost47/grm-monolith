@@ -13,6 +13,7 @@ public:
 
 	void choose(int index, bool tell);
 	int getChosen() const { return chosen; }
+	int size() const { return static_cast<int>(buttons.size()); }
 	void setLit(juce::Colour fill, juce::Colour ink);
 	std::function<void(int)> onChoose;
 	juce::TextButton &button(int index) { return *buttons[static_cast<std::size_t>(index)]; }

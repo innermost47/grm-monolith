@@ -452,6 +452,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/pages/KeysPage.cpp
     src/widgets/pages/ModulePages.cpp
     src/widgets/pages/SettingsPage.cpp
+    src/widgets/pages/PageParts.cpp
     src/widgets/pages/SitarKeySet.cpp
     src/widgets/pages/SitarSection.cpp
     src/widgets/pages/SourcePage.cpp

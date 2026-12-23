@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "KnobSheet.h"
+#include <algorithm>
 #include "ControlCell.h"
 #include "../core/MixerConstants.hpp"
 #include "../core/MouthConstants.hpp"
@@ -11,6 +12,8 @@
 namespace
 {
 	constexpr int PAD = 16, EDGE = 6, TITLE = 26, CELL = 82, MIN_ROW = ParamKnob::MIN_HEIGHT, MAX_ROW = 104;
+	constexpr int LEAST_ROW = 44; // all of them small rather than a part of them
+	constexpr const char *SNARES = "Snares";
 
 	int rowsFor(int cells, int columns) { return (cells + columns - 1) / columns; }
 
@@ -26,19 +29,21 @@ namespace
 				{"Excitation", {"force", "hardness", "release"}},
 				{"Lips", {"lip_call", "lip_interval", "lip_toot", "lip_nose", instrument::LIPS_SHUT_ID}},
 				{"Mouth", mouth},
-				{"Snares", snares},
+				{SNARES, snares},
 				{"Level and place", {instrument::mixer::GAIN_ID, "pan", "distance"}}};
 	}
 }
 
 KnobSheet::KnobSheet(UiContext &context, ModuleControlWatcher &watched, int m)
-	: ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), strands(context, prefix + "snare_strands", ui::moduleColour(m))
+	: ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), strands(context, prefix + "snare_strands", ui::moduleColour(m)), parts(*this, ui::moduleColour(m))
 {
+	parts.onTurn = [this] { resized(); };
 	for (const auto &[title, suffixes] : layout())
 	{
 		Section section;
 		section.title = title;
 		section.suffixes = suffixes;
+		section.heard.assign(suffixes.size(), true);
 		for (const auto &suffix : suffixes)
 		{
 			section.controls.push_back(makeCell(ui, prefix + juce::String(suffix), ui::moduleColour(module)));
@@ -60,43 +65,59 @@ void KnobSheet::refresh()
 			auto &control = *section.controls[i];
 			const auto view = watcher.view(section.suffixes[i]);
 			control.setView(view);
-			control.setVisible(watcher.owns(section.suffixes[i]) && view.heard); // what is not heard on this body is not shown
-			section.shown |= control.isVisible();
+			section.heard[i] = watcher.owns(section.suffixes[i]) && view.heard; // what is not heard on this body is not shown
+			section.shown |= section.heard[i];
 		}
 	}
-	strands.setVisible(watcher.hasSnares() && watcher.view("snare_strands").heard);
+	stranded = watcher.hasSnares() && watcher.view("snare_strands").heard;
 	resized();
-	repaint();
 }
 
 std::vector<ParamControl *> KnobSheet::Section::knobs() const
 {
 	std::vector<ParamControl *> found;
-	for (const auto &control : controls)
-		if (control->isVisible() && dynamic_cast<ParamSwitch *>(control.get()) == nullptr)
-			found.push_back(control.get());
+	for (std::size_t i = 0; i < controls.size(); ++i)
+		if (heard[i] && dynamic_cast<ParamSwitch *>(controls[i].get()) == nullptr)
+			found.push_back(controls[i].get());
 	return found;
 }
 
 SwitchRow::Switches KnobSheet::Section::switches() const
 {
 	SwitchRow::Switches found;
-	for (const auto &control : controls)
-		if (auto *one = dynamic_cast<ParamSwitch *>(control.get()); one != nullptr && one->isVisible())
+	for (std::size_t i = 0; i < controls.size(); ++i)
+		if (auto *one = dynamic_cast<ParamSwitch *>(controls[i].get()); one != nullptr && heard[i])
 			found.push_back(one);
 	return found;
 }
 
+void KnobSheet::Section::keep(bool inSight)
+{
+	for (std::size_t i = 0; i < controls.size(); ++i)
+		controls[i]->setVisible(inSight && heard[i]);
+}
+
 int KnobSheet::columnsIn(int width) const { return juce::jmax(3, (width - 2 * PAD) / CELL); }
 
-void KnobSheet::count(int columns, int width, int &rows, int &titles, int &fixed) const
+KnobSheet::Shown KnobSheet::shownSections()
 {
-	for (const auto &section : sections)
+	Shown found;
+	for (auto &section : sections)
 	{
-		if (!section.shown)
-			continue;
-		rows += rowsFor(static_cast<int>(section.knobs().size()), columns);
-		fixed += TITLE + SwitchRow::height(section.switches(), width);
+		section.titled = section.shown;
+		section.keep(true);
+		if (section.shown)
+			found.push_back(&section);
+	}
+	return found;
+}
+
+void KnobSheet::count(const Shown &shown, int columns, int width, int &rows, int &titles, int &fixed)
+{
+	for (const auto *section : shown)
+	{
+		rows += rowsFor(static_cast<int>(section->knobs().size()), columns);
+		fixed += (section->titled ? TITLE : 0) + SwitchRow::height(section->switches(), width);
 		++titles;
 	}
 }
@@ -108,65 +129,108 @@ void KnobSheet::lay(const std::vector<juce::Component *> &cells, juce::Rectangle
 		cells[static_cast<std::size_t>(i)]->setBounds(area.getX() + i % columns * width, area.getY() + i / columns * row, width, row);
 }
 
-void KnobSheet::flow(juce::Rectangle<int> area)
+bool KnobSheet::flow(juce::Rectangle<int> area, int columns)
 {
 	std::vector<juce::Component *> cells;
 	SwitchRow::Switches switches;
-	for (auto &section : sections)
+	for (auto *section : shownSections())
 	{
-		if (!section.shown)
-			continue;
-		if (section.title == "Snares")
+		if (section->isCalled(SNARES))
 			cells.push_back(&strands);
-		const auto knobs = section.knobs();
+		const auto knobs = section->knobs();
 		cells.insert(cells.end(), knobs.begin(), knobs.end());
-		const auto own = section.switches();
+		const auto own = section->switches();
 		switches.insert(switches.end(), own.begin(), own.end());
 	}
-	const int columns = columnsIn(getWidth()), rows = juce::jmax(1, rowsFor(static_cast<int>(cells.size()), columns));
+	const int rows = juce::jmax(1, rowsFor(static_cast<int>(cells.size()), columns));
 	const int row = juce::jmin(MAX_ROW, (area.getHeight() - SwitchRow::height(switches, area.getWidth())) / rows);
+	if (row < LEAST_ROW)
+		return false;
+	for (auto &section : sections)
+		section.titled = false;
 	lay(cells, area, columns, row);
 	strands.setBounds(strands.getBounds().withSizeKeepingCentre(area.getWidth() / columns - 4, TITLE));
 	SwitchRow::lay(switches, area.withTrimmedTop(rows * row));
+	return true;
+}
+
+void KnobSheet::stack(const Shown &shown, juce::Rectangle<int> area, int columns)
+{
+	int rows = 0, titles = 0, fixed = 0;
+	count(shown, columns, area.getWidth(), rows, titles, fixed);
+	const int row = juce::jlimit(MIN_ROW, MAX_ROW, rows > 0 ? (area.getHeight() - fixed) / rows : MAX_ROW);
+	const int gap = titles > 0 ? juce::jlimit(0, 26, (area.getHeight() - fixed - rows * row) / titles) : 0;
+	for (auto *section : shown)
+	{
+		area.removeFromTop(gap);
+		if (section->titled)
+		{
+			section->top = area.getY();
+			auto title = area.removeFromTop(TITLE);
+			if (section->isCalled(SNARES))
+				strands.setBounds(title.withTrimmedLeft(110).withWidth(130).reduced(0, 1));
+		}
+		const auto knobs = section->knobs();
+		lay({knobs.begin(), knobs.end()}, area.removeFromTop(row * rowsFor(static_cast<int>(knobs.size()), columns)), columns, row);
+		const auto switches = section->switches();
+		SwitchRow::lay(switches, area.removeFromTop(SwitchRow::height(switches, area.getWidth())));
+	}
+}
+
+KnobSheet::Shown KnobSheet::partInSight(const Shown &shown, juce::Rectangle<int> &area, int columns)
+{
+	std::vector<PageParts::Block> blocks;
+	for (auto *section : shown)
+	{
+		int rows = 0, titles = 0, fixed = 0;
+		section->titled = section->isCalled(SNARES); // its list stands beside it
+		count({section}, columns, area.getWidth(), rows, titles, fixed);
+		if (std::any_of(section->controls.begin(), section->controls.end(), [](const auto &one) { return one->isMouseOverOrDragging(true); }))
+			parts.hold(section->title);
+		blocks.push_back({section->title, fixed + rows * MIN_ROW, section->titled ? 0 : TITLE});
+	}
+	const auto part = parts.offer(blocks, area);
+	for (auto &section : sections)
+		section.keep(false);
+	Shown found;
+	for (const int index : part)
+	{
+		auto *section = shown[static_cast<std::size_t>(index)];
+		section->keep(true);
+		section->titled |= part.size() > 1;
+		found.push_back(section);
+	}
+	for (auto &section : sections)
+		section.titled &= std::find(found.begin(), found.end(), &section) != found.end();
+	return found;
 }
 
 void KnobSheet::resized()
 {
 	auto area = getLocalBounds().reduced(PAD, EDGE);
 	const int columns = columnsIn(getWidth());
+	auto shown = shownSections();
+	strands.setVisible(stranded);
 	int rows = 0, titles = 0, fixed = 0;
-	count(columns, area.getWidth(), rows, titles, fixed);
-	titled = fixed + rows * MIN_ROW <= area.getHeight();
-	const int row = juce::jlimit(MIN_ROW, MAX_ROW, rows > 0 ? (area.getHeight() - fixed) / rows : MAX_ROW);
-	const int gap = titles > 0 ? juce::jlimit(0, 26, (area.getHeight() - fixed - rows * row) / titles) : 0;
-	for (auto &section : sections)
+	count(shown, columns, area.getWidth(), rows, titles, fixed);
+	const bool whole = fixed + rows * MIN_ROW <= area.getHeight();
+	if (whole || flow(area, columns))
+		parts.hide();
+	else
 	{
-		if (!section.shown)
-			continue;
-		if (!titled)
-			break;
-		area.removeFromTop(gap);
-		section.top = area.getY();
-		auto title = area.removeFromTop(TITLE);
-		if (section.title == "Snares")
-			strands.setBounds(title.withTrimmedLeft(110).withWidth(130).reduced(0, 1));
-		const auto knobs = section.knobs();
-		lay({knobs.begin(), knobs.end()}, area.removeFromTop(row * rowsFor(static_cast<int>(knobs.size()), columns)), columns, row);
-		const auto switches = section.switches();
-		SwitchRow::lay(switches, area.removeFromTop(SwitchRow::height(switches, area.getWidth())));
+		shown = partInSight(shown, area, columns);
+		strands.setVisible(stranded && std::any_of(shown.begin(), shown.end(), [](const auto *section) { return section->isCalled(SNARES); }));
 	}
-	if (!titled)
-		flow(area);
+	if (whole || parts.isShown())
+		stack(shown, area, columns);
 	repaint();
 }
 
 void KnobSheet::paint(juce::Graphics &g)
 {
-	if (!titled)
-		return;
 	g.setColour(ui::moduleInk(module));
 	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
 	for (const auto &section : sections)
-		if (section.shown)
+		if (section.shown && section.titled)
 			g.drawText(section.title, PAD, section.top, getWidth() - 2 * PAD, TITLE, juce::Justification::centredLeft);
 }
