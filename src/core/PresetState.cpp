@@ -105,6 +105,18 @@ namespace instrument
 			}
 		}
 
+		// Two modules used to start switched off with their level at zero: once given a body, they stayed silent.
+		void raiseSilentModules(SavedParameters &sound)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const juce::String prefix(ParameterRegistry::modulePrefix(m));
+				if (auto *level = sound.find(prefix + "out_mix"); level != nullptr && sound.value(prefix + "geom", GEOM_OFF) == GEOM_OFF &&
+					level->getDoubleAttribute(APVTS_PARAM_VALUE) == 0.0)
+					level->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(ParameterRegistry::defaults().get((prefix + "out_mix").toStdString(), 0.0f)));
+			}
+		}
+
 		void fillMissing(SavedParameters &sound)
 		{
 			for (const auto &def : ParameterRegistry::definitions())
@@ -136,6 +148,7 @@ namespace instrument
 		shiftLfoTargets(sound, LIPS_SHUT_ID, LfoShut);
 		openMouths(sound);
 		shareScale(sound);
+		raiseSilentModules(sound);
 		fillMissing(sound);
 	}
 

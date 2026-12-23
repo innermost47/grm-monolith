@@ -73,8 +73,8 @@ namespace instrument
 		constexpr ModuleDefaults MODULE_DEFAULTS[NUM_MODULES] = {
 			{GEOM_STRING, MATERIAL_STEEL, 0.7f},
 			{GEOM_PLATE, MATERIAL_STEEL, 0.7f},
-			{GEOM_OFF, MATERIAL_STEEL, 0.0f},
-			{GEOM_OFF, MATERIAL_STEEL, 0.0f}};
+			{GEOM_OFF, MATERIAL_STEEL, 0.7f},
+			{GEOM_OFF, MATERIAL_STEEL, 0.7f}};
 
 		void addLfoParameters(std::vector<ParamDef> &p, const std::string &module, int slot)
 		{
