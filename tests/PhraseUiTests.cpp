@@ -278,6 +278,39 @@ int main()
 		check(keys->down(black) < 1.0f, "and comes back up");
 	}
 
+	// Notes that overlap: together, or one voice that slides from one to the other.
+	{
+		auto &sequence = processor->getSequencerData();
+		const auto written = now();
+		const int shown = roll->getFrame().lowest() + 2;
+		auto chord = written;
+		chord.chords = true;
+		chord.notes = {{0.0, 4.0, shown, 0.8f}, {1.0, 2.0, shown + 4, 0.8f}};
+		sequence.phrases.set(0, 0, chord);
+		sequence.phrasePattern.store(0);
+		sequence.phrasePositions[0].store(1.5);
+		frames(editor);
+		auto *together = named<juce::Button>(editor, "Chords");
+		check(together != nullptr && together->isShowing() && together->getToggleState() && keys->down(shown) == 1.0f && keys->down(shown + 4) == 1.0f, "a chord has all its keys down, and its button is lit");
+		if (together != nullptr)
+		{
+			together->setToggleState(false, juce::dontSendNotification);
+			together->onClick();
+			for (int i = 0; i < 60; ++i)
+				frames(editor);
+			check(!now().chords && now().notes.size() == 2 && keys->down(shown) < 1.0f && keys->down(shown + 4) == 1.0f, "its button makes one line of them, which slides: the last key alone is down");
+			processor->edits().move(false);
+			frames(editor);
+			check(now().chords && together->getToggleState(), "one undo gives the chord back");
+		}
+		sequence.phrasePattern.store(-1); // the player has just stopped, and its place is still there
+		frames(editor);
+		sequence.phrasePositions[0].store(-1.0);
+		sequence.phrases.set(0, 0, written);
+		frames(editor);
+		check(now() == written, "the window goes through the moment the player stops");
+	}
+
 	// Two fingers on a pad, or a wheel.
 	{
 		const auto frame = [&]() -> const ui::PhraseFrame & { return roll->getFrame(); };

@@ -282,7 +282,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
   * **Piano roll**: notes held as long as wanted, on their keys.
   * **Drone roll**: one breath, one line. Draw its pitch over the keys (it falls on a key when it passes near, Ctrl sets it free), right-click to put a toot, a call, a P or a silence. For a didgeridoo, a singer, a bow, or anything that holds.
   * **Strings roll**: the four strings of a tanpura. Pull a stroke along its string for its moment, up or down for its force, and the gold line for the pace of the whole.
-* **Phrases**: the piano button of a track opens its phrase in a roll, in place of the four grids. A phrase holds notes of any length and one curve for each knob of the module (breath, lip tension, tongue, jaw, call, P, strike point, pan…), with no limit in bars. Overlapping notes slide, notes with a gap are attacked again, and a note that fills the loop goes on without a new breath.
+* **Phrases**: the piano button of a track opens its phrase in a roll, in place of the four grids. A phrase holds notes of any length and one curve for each knob of the module (breath, lip tension, tongue, jaw, call, P, strike point, pan…), with no limit in bars. Overlapping notes ring together, as they would under a hand: the module's **Notes at once** (Focus, Keys) says which of them share a string. The button beside the lock makes one line of them instead, and they slide. Notes with a gap are attacked again. A note that fills the loop goes on without a new breath, and a string is struck again at each turn.
   * Choose what to draw in the menu next to the track's name; the notes and the other curves stay visible behind. Double-click adds a point or a note, a second double-click removes it. Drag to move, Alt-drag a line to bend it (or a note for its velocity), hold Ctrl to ignore the grid. The pencil draws freely.
   * Drag over the board to select. The right click cuts, copies, pastes, duplicates, splits and loops the selection. Two fingers on a touchpad, or the wheel, go up and down the notes; sideways, or with Shift, along time; with Ctrl they zoom on the pointer. A line at the edge marks the notes out of sight. The arrow at the right makes the editor taller.
   * The gold strip is the loop. Its button switches it off and keeps the range.
@@ -353,7 +353,7 @@ The first time the window opens, a minute behind the curtain: a short visit of t
 | An dro | Two flutes, a guitar and a frame drum | Two traditional Breton an dro, as noted by the players of [The Session](https://thesession.org/tunes/9164) |
 | Drone and sticks | A didgeridoo and clapping sticks | An original piece; it quotes no clan song |
 | Steppe | Throat singing, a bowed fiddle and a trotting drum | The technique of khoomei; the melody was written for the demo |
-| Prelude in E minor | Four pianos, one voice each: a melody and the left hand | Chopin, opus 28 no. 4 (1839), checked against [an encoded edition](https://github.com/craigsapp/chopin-preludes); its time and its forces are those of a hand |
+| Prelude in E minor | One piano, both hands on one track | Chopin, opus 28 no. 4 (1839), checked against [an encoded edition](https://github.com/craigsapp/chopin-preludes); its time and its forces are those of a hand |
 
 The songs are written by the scripts of `tools/demos`, note by note.
 

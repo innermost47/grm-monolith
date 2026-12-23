@@ -56,6 +56,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomStereoBalanceTest.cpp
     cases/PatternTest.cpp
     cases/PhraseTest.cpp
+    cases/TrackChordsTest.cpp
     cases/RollsTest.cpp
     cases/StepCurveTest.cpp
     cases/DrumTest.cpp
@@ -117,6 +118,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/ListeningCopy.cpp
     support/OfflineRenderer.cpp
     support/PitchDetector.cpp
+    support/PhraseStage.cpp
     support/PresetSound.cpp
     support/RenderCommand.cpp
     support/RoomFinishOverrides.cpp

@@ -27,7 +27,9 @@ namespace
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
 	  instrument(context, 0), strings(context),
-	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
+	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed),
+	  chords(ui::IconId::rollSlide, "Notes that overlap ring together, as under the hands: the strings of the module say which ones can. Off, they slide into each other.", IconButton::Behaviour::toggle, ui::IconId::rollChord),
+	  loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle),
 	  fit(ui::IconId::fitWidth, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
@@ -68,6 +70,8 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	close_.onClick = [this] { close(); };
 	lock.setName("Lock notes");
 	lock.onClick = [this] { sheet.lock(instrument::NOTE_LANE, lock.getToggleState()); };
+	chords.setName("Chords");
+	chords.onClick = [this] { sheet.edit(Touched::Curves, [this](Phrase &p) { p.chords = chords.getToggleState(); }); };
 	loop.onClick = [this] { sheet.edit(Touched::Curves, [this](Phrase &p) { p.loop = loop.getToggleState(); }); };
 	ghosts.setToggleState(true, juce::dontSendNotification);
 	ghosts.onClick = [this]
@@ -97,7 +101,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = rack.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &lock, &chords, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
 	addChildComponent(strings);
 	addChildComponent(rolls);
@@ -176,6 +180,11 @@ void PhraseEditor::showKind()
 		strings.setVisible(alone);
 		resized();
 	}
+	if (const bool written = now != RollKind::Strings && now != RollKind::Drone; written != chords.isVisible()) // a drone is one line
+	{
+		chords.setVisible(written);
+		resized();
+	}
 	if (alone && (changed || strings.getModule() != track))
 	{
 		strings.show(track);
@@ -244,7 +253,7 @@ void PhraseEditor::followSteps()
 	auto now = sheet.phrase();
 	if (shorter)
 		PhraseEdit::resize(now, grid.patternQuarters());
-	now.notes = PhraseEdit::notesOf(steps, grid, now.length);
+	PhraseEdit::takeSteps(now, PhraseEdit::notesOf(steps, grid, now.length));
 	data.phrases.set(pattern, track, std::move(now));
 }
 
@@ -299,6 +308,7 @@ void PhraseEditor::refresh()
 	sheet.snap = chosen.quarters < 0.0 ? bar : chosen.quarters;
 	loop.setToggleState(phrase.loop, juce::dontSendNotification);
 	lock.setToggleState(sheet.isLocked(instrument::NOTE_LANE), juce::dontSendNotification);
+	chords.setToggleState(phrase.chords, juce::dontSendNotification);
 	length.show(juce::String(phrase.length / bar, 3).trimCharactersAtEnd("0").trimCharactersAtEnd("."));
 	const auto &view = sheet.view();
 	scroll.setRangeLimits(0.0, std::max(view.end, phrase.length * 1.05), juce::dontSendNotification);
@@ -312,7 +322,7 @@ Phrase PhraseEditor::resized(Phrase phrase, double quarters) const
 {
 	PhraseEdit::resize(phrase, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, quarters));
 	if (!phrase.enabled)
-		phrase.notes = PhraseEdit::notesOf(data.steps(pattern, track), sheet.grid(), phrase.length);
+		PhraseEdit::takeSteps(phrase, PhraseEdit::notesOf(data.steps(pattern, track), sheet.grid(), phrase.length));
 	return phrase;
 }
 
@@ -377,6 +387,8 @@ void PhraseEditor::resized()
 	bar.removeFromLeft(GAP);
 	left(kind, 142, 3 * GAP);
 	left(lock, BUTTON);
+	if (chords.isVisible())
+		left(chords, BUTTON);
 	left(snap, 86, 3 * GAP);
 	left(loop, BUTTON);
 	left(lengthLabel, 40, 0);

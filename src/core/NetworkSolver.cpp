@@ -315,7 +315,7 @@ namespace instrument
 	// Every keytracked body gets, from its own network, the body it is on every note (NoteMapSolver).
 	void NetworkSolver::solveNoteMaps(const Settings &settings, Model &outModel)
 	{
-		bool hasKeyboard = false;
+		bool hasKeys = false;
 		bool stringsOnly = true;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -370,12 +370,12 @@ namespace instrument
 			}
 			if (m.geom != GEOM_OFF)
 			{
-				hasKeyboard |= m.keyboardEnabled;
+				hasKeys |= m.keyboardEnabled || m.sequencerEnabled;
 				stringsOnly &= m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active
 					&& m.voicing == Voicing::Poly;
 			}
 		}
-		outModel.persistentStrings = hasKeyboard && stringsOnly;
+		outModel.persistentStrings = hasKeys && stringsOnly;
 	}
 
 	void NetworkSolver::readCoupling(const Settings &s, Model &outModel)

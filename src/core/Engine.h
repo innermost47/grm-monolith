@@ -48,6 +48,10 @@ namespace instrument
 		bool sings(int module, int note) const { return model.noteMaps[module].melodyKey(note); }
 		bool strikes(int module, int note) const { return model.noteMaps[module].openKey(note); }
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity); // the melody goes on
+		// The keys a track holds together, as a hand would on the keyboard.
+		void pressSequencerKey(int moduleIdx, int noteNum, float velocity);
+		void releaseSequencerKey(int moduleIdx, int noteNum);
+		bool keepsDriving(int module) const { return drivesHeldNote(model.modules[module].exciter); }
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		void releaseSequencerModule(int moduleIdx);
@@ -63,12 +67,12 @@ namespace instrument
 		void noteOff(int note, float velocity = -1.0f, unsigned modules = EVERY_MODULE);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down, unsigned modules = EVERY_MODULE);
-		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.
 		// The modules the mixer leaves heard, one bit each: the others fade out, and still shake their neighbours.
 		void setHeard(unsigned modules) { heard = modules; }
 		// The tanpuras that may play by themselves, one bit for each module: while the transport runs, and at rest.
 		void setDrones(unsigned rolling, unsigned resting) { dronesRolling = rolling; dronesResting = resting; }
-		void setGestures(const GestureSource *source) { sequencerVoice.follow(source); }
+		// Gestures the voices of the sequencer follow (nullptr: none). Kept by the caller as long as the engine renders.
+		void setGestures(const GestureSource *source);
 		void setPedalValue(int value, unsigned modules = EVERY_MODULE);
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
 		void setPitchWheel(int value, unsigned modules = EVERY_MODULE);
@@ -89,8 +93,8 @@ namespace instrument
 
 		float getModulePeakL(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksL[i].load() : 0.0f; }
 		float getModulePeakR(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksR[i].load() : 0.0f; }
-		// Audio thread: the notes of the keyboard that still sound.
-		int soundingNotes() const { return voices.size(); }
+		// Audio thread: the notes of the keyboard and of the tracks that still sound.
+		int soundingNotes() const { return voices.size() + trackVoices.size(); }
 		float getMasterPeakL() const { return masterPeakL.load(); }
 		float getMasterPeakR() const { return masterPeakR.load(); }
 		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.
@@ -112,10 +116,10 @@ namespace instrument
 		void playDelayedKeys(); // once per sample
 		void liftKey(int note, float velocity, unsigned modules);
 		void playGestures(int note, double strength, unsigned modules);
-		void openVoice(int slot); // a slot the keyboard has just started, -1 for none
+		void openVoice(int slot); // that keys have just started, -1 for none
 		ModularVoice &voiceAt(int slot) // of RENDER_VOICES
 		{
-			return slot < VOICE_POOL_SIZE ? voices[slot] : slot == VOICE_POOL_SIZE ? sequencerVoice : tanpuraVoices[slot - VOICE_POOL_SIZE - 1];
+			return slot < LINE_SLOT ? (*bank)[slot] : slot == LINE_SLOT ? sequencerVoice : tanpuraVoices[slot - AUTO_SLOT];
 		}
 		void shine();
 
@@ -124,7 +128,9 @@ namespace instrument
 		TransportState blockTransport;
 		double nextLfoPpq = 0.0;
 		PedalLifts pedals{};
-		KeyboardVoices voices;
+		const std::shared_ptr<VoiceBank> bank = std::make_shared<VoiceBank>();
+		KeyboardVoices voices{bank}, trackVoices{bank, KeyboardVoices::Player::Track};
+		const std::array<KeyboardVoices *, 2> played{&voices, &trackVoices};
 		ModularVoice sequencerVoice;
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
 		int nextStroke[NUM_MODULES]{}, countdown[NUM_MODULES]{};
@@ -183,7 +189,7 @@ namespace instrument
 		std::atomic<float> modulePeaksR[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};
 		std::atomic<float> masterPeakL{0.0f};
 		std::atomic<float> masterPeakR{0.0f};
-		// MIDI + 1 leaves zero for an idle key. Last slot is the sequencer track.
+		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
 		std::atomic<unsigned> struckKeys[NUM_MODULES]{};
 		std::atomic<float> moduleAir[NUM_MODULES]{-1.0f, -1.0f, -1.0f, -1.0f}; // see BreathReading

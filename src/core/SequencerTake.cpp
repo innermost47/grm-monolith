@@ -53,7 +53,10 @@ namespace instrument
 			if (!std::exchange(changed[t], true))
 				phrases[t] = data.phrases.edit(pattern, touch.track);
 			if (touch.target == LfoNone)
+			{
 				phrases[t].enabled = true;
+				phrases[t].chords |= phrases[t].notes.empty(); // the hands of the keyboard hold several keys
+			}
 			takes[t].add(touch, phrases[t]);
 		}
 		for (int t = 0; t < SEQ_TRACKS; ++t)

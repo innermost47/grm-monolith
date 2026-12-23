@@ -4,7 +4,7 @@
 #include <array>
 #include <memory>
 #include "core/HeldKeys.h"
-#include "core/ModularVoice.h"
+#include "core/VoiceBank.h"
 
 namespace instrument
 {
@@ -13,6 +13,15 @@ namespace instrument
 	class KeyboardVoices
 	{
 	public:
+		// Whose keys they are: a hand on the keyboard, or the tracks of the sequencer, whose notes are played as they are written
+		// and follow the gestures of the tracks, not the wheels.
+		enum class Player
+		{
+			Hand,
+			Track
+		};
+		explicit KeyboardVoices(std::shared_ptr<VoiceBank> shared = std::make_shared<VoiceBank>(), Player who = Player::Hand);
+		void follow(const GestureSource *source);
 		void reset();
 		// `replaced` flags the modules that have become another instrument (one bit each): their notes fade out.
 		void update(const Model &model, double sampleRate, unsigned replaced = 0);
@@ -49,13 +58,23 @@ namespace instrument
 	private:
 		static bool opens(Stroke stroke) { return stroke == Stroke::Press || asks(stroke); }
 		static bool asks(Stroke stroke) { return stroke == Stroke::Asked || stroke == Stroke::Direct; }
-		static unsigned waitingForLift(const Model &model);
+		unsigned waitingForLift(const Model &model) const;
+		bool written() const { return player == Player::Track; }
+		bool routes(const BodyModuleParams &module) const { return written() ? module.sequencerEnabled : module.keyboardEnabled; }
+		bool hears(const BodyModuleParams &module, int key) const { return written() || module.hearsKey(key); }
+		int wire(const Model &model, int module, int key) const;
+		bool canConnect(const Model &model, int module, int from, int to) const;
+		int group(const Model &model, int module, int key) const;
 		int strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke);
 		unsigned route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);
 		bool awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const;
 		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked);
+		const std::shared_ptr<VoiceBank> bank;
+		VoiceBank &slots = *bank;
+		const Player player;
+		const int most; // voices at once, unless every key has a string of its own
+		const GestureSource *gestures = nullptr;
 		std::array<HeldKeys, NUM_MODULES> held;
-		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};
 		int count = 0;
 		static constexpr int EVERY_KEY = -1;

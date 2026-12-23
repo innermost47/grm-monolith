@@ -27,13 +27,14 @@ namespace instrument
 	void RollSwitch::leave(Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid)
 	{
 		auto &aside = phrase.asides[phrase.drone];
-		aside = {phrase.notes, {}, {}};
+		aside = {phrase.notes, {}, {}, phrase.chords};
 		if (phrase.drone) // no step says a line: they stay as they were
 			std::swap(aside.pitch, phrase.curve(LfoPitch));
 		else if (const bool held = phrase.notes.size() == 1 && phrase.notes.front().start == 0.0 && phrase.notes.front().length >= phrase.length;
 				 !held || !PhraseEdit::notesOf(steps, grid, grid.patternQuarters()).empty()) // a held note that was only offered is not a step
 			PhraseEdit::toSteps(phrase, steps, grid);
-		phrase.notes = aside.steps = PhraseEdit::notesOf(steps, grid, phrase.length);
+		aside.steps = PhraseEdit::notesOf(steps, grid, phrase.length);
+		PhraseEdit::takeSteps(phrase, aside.steps);
 	}
 
 	void RollSwitch::play(Phrase &phrase, const PatternState::TrackSteps &steps, const SequencerGrid &grid, bool drone, int emptyNote)
@@ -43,6 +44,7 @@ namespace instrument
 		if (!aside.empty() && (drone || aside.steps == told))
 		{
 			phrase.notes = aside.notes;
+			phrase.chords = aside.chords;
 			if (drone)
 				phrase.curve(LfoPitch) = aside.pitch;
 			return;
@@ -51,8 +53,11 @@ namespace instrument
 			return;
 		const auto first = told.empty() ? PhraseNote{0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY} : told.front();
 		if (drone || told.empty())
+		{
 			PhraseLine::hold(phrase, first.note, first.velocity); // one breath
+			phrase.chords = true;
+		}
 		else
-			phrase.notes = told;
+			PhraseEdit::takeSteps(phrase, told);
 	}
 }

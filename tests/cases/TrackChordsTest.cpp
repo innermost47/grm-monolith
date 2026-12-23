@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/TrackChordsTest.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "core/ParameterRegistry.h"
+#include "core/PhraseEdit.h"
+#include "core/RollSwitch.h"
+#include "models/Voicing.hpp"
+#include "support/PhraseStage.h"
+
+namespace grmtest
+{
+	namespace
+	{
+		using namespace instrument;
+		constexpr double QUARTER = PhraseStage::QUARTER_SAMPLES;
+		constexpr float SAME = 1e-6f;
+
+		bool check(bool ok, const char *what)
+		{
+			std::printf("    [%s] %s\n", ok ? "ok" : "FAIL", what);
+			return ok;
+		}
+
+		Phrase chordsOf(Phrase::Notes notes, double length)
+		{
+			Phrase phrase;
+			phrase.enabled = phrase.chords = true;
+			phrase.length = phrase.loopEnd = length;
+			phrase.notes = std::move(notes);
+			return phrase;
+		}
+
+		float apart(const std::vector<float> &a, const std::vector<float> &b, double from = 0.0, double to = 1e9)
+		{
+			float largest = 0.0f;
+			const auto last = std::min({a.size(), b.size(), static_cast<std::size_t>(to * QUARTER)});
+			for (auto i = static_cast<std::size_t>(from * QUARTER); i < last; ++i)
+				largest = std::max(largest, std::abs(a[i] - b[i]));
+			return largest;
+		}
+
+		double level(const std::vector<float> &x, double from, double to)
+		{
+			double energy = 0.0;
+			const auto first = static_cast<std::size_t>(from * QUARTER), last = std::min(x.size(), static_cast<std::size_t>(to * QUARTER));
+			for (auto i = first; i < last; ++i)
+				energy += static_cast<double>(x[i]) * x[i];
+			return 10.0 * std::log10(energy / static_cast<double>(last - first) + 1e-30);
+		}
+
+		PhraseStage::Change voicing(Voicing mode)
+		{
+			return [mode](Settings &settings) { settings.values.at(std::string(ParameterRegistry::modulePrefix(0)) + "voicing") = static_cast<float>(mode); };
+		}
+
+		// A broken chord, a chord struck at once, a key struck again while it is held, one that outlasts the others.
+		const Phrase::Notes PLAYED = {{0.0, 3.0, 48, 0.7f}, {0.5, 2.5, 55, 0.5f}, {1.0, 0.75, 60, 0.6f}, {1.0, 0.75, 64, 0.6f}, {2.0, 1.0, 60, 0.8f}, {2.0, 0.5, 67, 0.4f}};
+
+		// The track is a hand: the same keys give the same sound, whatever the rule by which they share the strings.
+		bool likeAHand()
+		{
+			bool ok = true;
+			const std::pair<const char *, Voicing> cases[] = {{"Piano", Voicing::Poly}, {"Concert Flute", Voicing::Poly}, {"Concert Flute", Voicing::MonoLegato},
+				{"Sarod", Voicing::WireLegato}, {"Sarod", Voicing::PerWire}, {"Sitar", Voicing::MonoLegato}, {"Didgeridoo", Voicing::Mono}};
+			for (const auto &[preset, mode] : cases)
+			{
+				PhraseStage track(preset, true, voicing(mode)), hand(preset, true, voicing(mode));
+				track.data->phrases.set(0, 0, chordsOf(PLAYED, 4.0));
+				const auto written = track.play(0.0, 4.0, 480, true), played = hand.playByHand(PLAYED, 4.0, 480);
+				const float difference = apart(written, played);
+				std::printf("    %s, voicing %d: %.1f dB, %.1e from the hand, %zu allocations\n", preset, static_cast<int>(mode), level(written, 0.0, 4.0), difference, track.allocations);
+				ok &= level(written, 0.0, 4.0) > -80.0 && difference < SAME && track.allocations == 0;
+			}
+			return check(ok, "a track sounds as the hand that would play it, and allocates nothing");
+		}
+
+		bool chord()
+		{
+			const Phrase::Notes three = {{0.0, 2.0, 48, 0.7f}, {0.0, 2.0, 52, 0.7f}, {0.0, 2.0, 55, 0.7f}};
+			const auto played = [&](Phrase phrase, int block)
+			{
+				PhraseStage stage("Piano", true);
+				stage.data->phrases.set(0, 0, std::move(phrase));
+				return stage.play(0.0, 4.0, block);
+			};
+			const auto together = played(chordsOf(three, 4.0), 480);
+			auto line = chordsOf(three, 4.0);
+			line.chords = false;
+			std::vector<float> sum(together.size(), 0.0f);
+			for (const auto &note : three)
+			{
+				const auto alone = played(chordsOf({note}, 4.0), 480);
+				for (std::size_t i = 0; i < sum.size(); ++i)
+					sum[i] += alone[i];
+			}
+			const double missing = level(together, 0.0, 2.0) - level(sum, 0.0, 2.0), single = level(played(line, 480), 0.0, 2.0) - level(sum, 0.0, 2.0);
+			std::printf("    three keys: %+.2f dB from the sum of the three, %+.2f dB when they slide\n", missing, single);
+			bool ok = check(std::abs(missing) < 1.5 && single < -2.0, "the three keys of a chord are all heard");
+			ok &= check(apart(together, played(chordsOf(three, 4.0), 64)) < 1e-4f && apart(together, played(chordsOf(three, 4.0), 1777)) < 1e-4f, "the same at 64, 480 and 1777 samples a block");
+			return ok;
+		}
+
+		// A string struck for the whole loop is struck again at each turn; a breath goes on.
+		bool seam()
+		{
+			PhraseStage piano("Piano", true), flute("Concert Flute", true);
+			const Phrase::Notes held = {{0.0, 4.0, 60, 0.7f}, {0.0, 4.0, 64, 0.7f}};
+			piano.data->phrases.set(0, 0, chordsOf(held, 4.0));
+			flute.data->phrases.set(0, 0, chordsOf(held, 4.0));
+			const auto struck = piano.play(0.0, 12.0, 512), blown = flute.play(0.0, 12.0, 512);
+			const double again = level(struck, 8.0, 8.2) - level(struck, 7.7, 7.95);
+			double dip = 0.0;
+			for (double q = 2.0; q < 12.0; q += 0.05)
+				dip = std::min(dip, level(blown, q, q + 0.05) - level(blown, 2.0, 12.0));
+			std::printf("    where the loop turns: piano %+.1f dB, flutes never below %.1f dB\n", again, dip);
+			return check(again > 6.0 && dip > -9.0, "a loop strikes its strings again, and does not cut a breath");
+		}
+
+		// The composer lengthens and moves a chord while it sounds.
+		bool edited()
+		{
+			PhraseStage stage("Concert Flute", true, voicing(Voicing::Poly)), still("Concert Flute", true, voicing(Voicing::Poly));
+			const Phrase::Notes notes = {{0.0, 3.0, 48, 0.7f}, {0.0, 3.0, 55, 0.7f}};
+			stage.data->phrases.set(0, 0, chordsOf(notes, 8.0));
+			still.data->phrases.set(0, 0, chordsOf(notes, 8.0));
+			auto now = stage.play(0.0, 1.0, 480), before = still.play(0.0, 1.0, 480);
+			auto longer = notes;
+			for (auto &note : longer)
+				note = {note.start + 0.25, note.length + 1.0, note.note, note.velocity};
+			stage.data->phrases.set(0, 0, chordsOf(longer, 8.0));
+			now = stage.play(1.0, 4.0, 480);
+			before = still.play(1.0, 4.0, 480);
+			std::printf("    %.1e while they are the same, then %.1f dB against %.1f\n", apart(now, before, 0.0, 1.9), level(now, 2.6, 2.9), level(before, 2.6, 2.9));
+			return check(apart(now, before, 0.0, 1.9) < SAME && level(now, 2.6, 2.9) > level(before, 2.6, 2.9) + 2.0, "a chord that is moved or made longer while it sounds is not struck again");
+		}
+
+		// Eight keys under the hands and a chord on the track: nobody takes the strings of the other.
+		bool besideAHand()
+		{
+			PhraseStage stage("Concert Flute", true, voicing(Voicing::Poly));
+			stage.data->phrases.set(0, 0, chordsOf({{0.0, 4.0, 60, 0.7f}, {0.0, 4.0, 64, 0.7f}, {0.0, 4.0, 67, 0.7f}}, 4.0));
+			for (int k = 0; k < MAX_VOICES; ++k)
+				stage.engine->noteOn(72 + k, 0.5f);
+			stage.play(0.0, 1.0, 480);
+			const int all = stage.engine->soundingNotes();
+			int lit = 0;
+			for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
+				lit += stage.engine->roomNote(0, slot) >= 0.0f;
+			stage.player.stop(*stage.engine);
+			for (int k = 0; k < MAX_VOICES; ++k)
+				stage.engine->noteOff(72 + k);
+			stage.play(0.0, 0.01, 480);
+			bool still = false;
+			for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
+				still |= stage.engine->roomNote(0, slot) >= 72.0f;
+			std::printf("    %d notes sound, %d keys shown, the hands %s\n", all, lit, still ? "still there" : "gone");
+			return check(all == MAX_VOICES + 3 && lit == all && !still, "the hands and the track share the voices without taking those of the other");
+		}
+
+		// Two pianos on the same key: the second one leaves the string of the first alone.
+		bool twoTracks()
+		{
+			const auto both = [](Settings &settings)
+			{
+				const std::string first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(1);
+				std::vector<std::pair<std::string, float>> copied;
+				for (const auto &[id, value] : settings.values)
+					if (id.rfind(first, 0) == 0)
+						copied.emplace_back(second + id.substr(first.size()), value);
+				for (const auto &[id, value] : copied)
+					if (settings.values.count(id) != 0)
+						settings.values[id] = value;
+			};
+			PhraseStage alone("Piano", true, both), two("Piano", true, both);
+			for (auto *stage : {&alone, &two})
+				stage->data->phrases.set(0, 0, chordsOf({{0.0, 3.0, 60, 0.4f}}, 4.0));
+			two.data->phrases.set(0, 1, chordsOf({{1.0, 1.0, 60, 0.4f}}, 4.0));
+			alone.play(0.0, 4.0, 480);
+			two.play(0.0, 4.0, 480);
+			const float moved = apart(alone.stem, two.stem);
+			std::printf("    the first piano moved by %.1e, at %.1f dB\n", moved, level(alone.stem, 0.0, 3.0));
+			return check(level(alone.stem, 1.0, 2.0) > -80.0 && moved < 1e-4f, "two tracks on the same key do not strike for each other");
+		}
+
+		// The octave of the keyboard, its zone and its wait are for the hands: what is written sounds as written.
+		bool asWritten()
+		{
+			const auto set = [](const char *id, float value) { return [=](Settings &settings) { settings.values.at(std::string(ParameterRegistry::modulePrefix(0)) + id) = value; }; };
+			const auto play = [](const PhraseStage::Change &change)
+			{
+				PhraseStage stage("Piano", true, change);
+				stage.data->phrases.set(0, 0, chordsOf(PLAYED, 4.0));
+				return stage.play(0.0, 4.0, 480);
+			};
+			const auto plain = play({});
+			return check(apart(plain, play(set("keyboard", 0.0f))) < SAME && level(plain, 0.0, 4.0) > -80.0, "a module the keyboard does not play still has its chords");
+		}
+
+		bool kept()
+		{
+			auto data = std::make_unique<SequencerData>(), back = std::make_unique<SequencerData>();
+			auto phrase = chordsOf(PLAYED, 8.0);
+			phrase.asides[0] = {PLAYED, {}, {}, true};
+			data->phrases.set(1, 0, phrase);
+			phrase.chords = false;
+			data->phrases.set(1, 1, phrase);
+			const auto xml = data->toXml();
+			back->fromXml(*xml);
+			bool ok = check(back->phrases.get(1, 0)->chords && back->phrases.get(1, 0)->asides[0].chords && !back->phrases.get(1, 1)->chords, "a session keeps which phrases play chords");
+			back->fromXml(*juce::parseXML(xml->toString().replace(" chords=\"1\"", "")));
+			ok &= check(!back->phrases.get(1, 0)->chords && !back->phrases.get(1, 0)->asides[0].chords, "and one that was written before them goes on sliding");
+
+			auto &steps = data->steps(0, 0);
+			steps[0].gate.store(true);
+			steps[4].gate.store(true);
+			const auto grid = data->trackGrid(0, 0);
+			ok &= check(PhraseEdit::fromSteps(steps, grid, 60).chords, "the notes of plain steps ring together");
+			steps[0].slide.store(true);
+			steps[0].hold.store(true);
+			ok &= check(!PhraseEdit::fromSteps(steps, grid, 60).chords, "those of steps that slide go on sliding");
+
+			auto written = chordsOf(PLAYED, 8.0);
+			written.arrange();
+			const auto asSteps = RollSwitch::to(RollKind::Steps, &written, steps, grid, 60);
+			const auto returned = RollSwitch::to(RollKind::Piano, &asSteps, steps, grid, 60);
+			bool slid = false;
+			for (int i = 0; i < grid.count(); ++i)
+				slid |= steps[static_cast<std::size_t>(i)].gate.load() && steps[static_cast<std::size_t>(i)].slide.load();
+			return check(!slid && returned.chords && returned.notes == written.notes, "a chord does not become a slide in the steps, and comes back whole") && ok;
+		}
+	}
+
+	bool TrackChordsTest::run()
+	{
+		bool ok = likeAHand();
+		ok &= chord();
+		ok &= seam();
+		ok &= edited();
+		ok &= besideAHand();
+		ok &= twoTracks();
+		ok &= asWritten();
+		ok &= kept();
+		return ok;
+	}
+}

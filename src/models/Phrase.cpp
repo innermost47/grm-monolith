@@ -49,6 +49,14 @@ namespace instrument
 		return std::any_of(curves.begin(), curves.end(), [](const Curve &c) { return !c.empty(); });
 	}
 
+	bool Phrase::overlaps() const
+	{
+		for (std::size_t i = 1; i < notes.size(); ++i)
+			if (notes[i].start < reach[i - 1] - 0.5 * PHRASE_MIN_NOTE)
+				return true;
+		return false;
+	}
+
 	double Phrase::fold(double elapsed) const
 	{
 		if (looping())
@@ -121,6 +129,7 @@ namespace instrument
 	bool Phrase::operator==(const Phrase &o) const
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
-			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked && drone == o.drone && asides == o.asides;
+			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked && drone == o.drone && asides == o.asides &&
+			   chords == o.chords;
 	}
 }

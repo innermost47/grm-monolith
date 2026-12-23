@@ -34,13 +34,13 @@ private:
 	struct Key
 	{
 		float down = 0.0f, struck = 0.0f; // struck: just now
+		double since = -1.0;			  // where the note of the phrase that holds it starts
 	};
 
 	UiContext &ui;
 	PhraseRoll &roll;
 	PhraseSheet &sheet;
 	HeldKey hand;
-	double lastStart = -1.0; // of the note the phrase plays
 	std::array<Key, 128> keys;
 	std::bitset<128> held;
 	std::bitset<128> named; // where the rows are too low for every name: the Cs, then the notes of the phrase that have room

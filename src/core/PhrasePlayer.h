@@ -5,6 +5,7 @@
 #include "core/Engine.h"
 #include "core/GestureSource.h"
 #include "core/PhraseRecorder.h"
+#include "core/TrackKeys.h"
 #include "models/SequencerData.h"
 
 namespace instrument
@@ -34,11 +35,14 @@ namespace instrument
 			const Phrase *phrase = nullptr;
 			bool sounding = false;
 			PhraseNote held;
+			TrackKeys keys; // in place of the held note, when the notes ring together
+			bool holds() const { return sounding || keys.any(); }
 			double position = 0.0;
 			double sentence = 0.0; // where what it plays leaves time to breathe, past the end of the loop when it goes on there
 			double struck = NOTHING; // up to where the strokes on the open strings have been played
 		};
 		void play(int track, double elapsed, Engine &engine);
+		void slide(int track, const PhraseNote *note, bool turned, Engine &engine); // the one voice of a line
 		void readSentence(int track, double position);
 		bool plays(int track, const Engine &engine) const;
 		// What sounds there: strikes the open strings on its way, and gives the note of the melody.

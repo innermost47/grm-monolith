@@ -220,15 +220,22 @@ namespace instrument
 		return notes;
 	}
 
+	void PhraseEdit::takeSteps(Phrase &phrase, Phrase::Notes steps)
+	{
+		phrase.notes = std::move(steps);
+		phrase.arrange();
+		phrase.chords = !phrase.overlaps();
+	}
+
 	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote)
 	{
 		Phrase phrase;
 		phrase.enabled = true;
 		phrase.length = phrase.loopEnd = std::ceil(static_cast<double>(PHRASE_DEFAULT_BARS) / grid.barCount()) * grid.patternQuarters();
-		phrase.notes = notesOf(steps, grid, phrase.length);
-		if (phrase.notes.empty())
-			phrase.notes.push_back({0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY});
-		phrase.arrange();
+		auto notes = notesOf(steps, grid, phrase.length);
+		if (notes.empty())
+			notes.push_back({0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY});
+		takeSteps(phrase, std::move(notes));
 		return phrase;
 	}
 
@@ -243,7 +250,7 @@ namespace instrument
 			if (i >= line.size() || line[i].on)
 				continue;
 			const auto next = std::find_if(phrase.notes.begin() + static_cast<std::ptrdiff_t>(k), phrase.notes.end(), [&](const auto &o) { return o.start > n.start; });
-			const bool slides = next != phrase.notes.end() && next->start < n.end();
+			const bool slides = !phrase.together() && next != phrase.notes.end() && next->start < n.end();
 			// A held step lasts until the next one: nearer to it than to a single step.
 			line[i] = {true, (slides ? next->start - n.start : n.length) > 1.5 * length, slides, n.note, n.velocity};
 		}

@@ -290,6 +290,8 @@ namespace instrument
 		xml->setAttribute("moves", phrase.automates);
 		if (phrase.drone)
 			xml->setAttribute("drone", true);
+		if (phrase.chords)
+			xml->setAttribute("chords", true);
 		xml->setAttribute("length", phrase.length);
 		xml->setAttribute("loop", phrase.loop);
 		xml->setAttribute("from", phrase.loopStart);
@@ -313,6 +315,8 @@ namespace instrument
 			if (const auto &aside = phrase.asides[i]; !aside.empty())
 			{
 				auto *asideXml = xml->createNewChildElement(ASIDES[i]);
+				if (aside.chords)
+					asideXml->setAttribute("chords", true);
 				writeNotes(*asideXml, aside.notes);
 				if (!aside.steps.empty())
 					writeNotes(*asideXml->createNewChildElement("STEPS"), aside.steps);
@@ -327,6 +331,7 @@ namespace instrument
 		phrase.enabled = xml.getBoolAttribute("on");
 		phrase.automates = xml.getBoolAttribute("moves");
 		phrase.drone = xml.getBoolAttribute("drone");
+		phrase.chords = xml.getBoolAttribute("chords"); // before chords, every overlap was a slide
 		phrase.length = xml.getDoubleAttribute("length", PHRASE_DEFAULT_QUARTERS);
 		phrase.loop = xml.getBoolAttribute("loop", true);
 		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);
@@ -345,6 +350,7 @@ namespace instrument
 			if (const auto *asideXml = xml.getChildByName(ASIDES[i]))
 			{
 				auto &aside = phrase.asides[i];
+				aside.chords = asideXml->getBoolAttribute("chords");
 				aside.notes = readNotes(*asideXml);
 				if (const auto *steps = asideXml->getChildByName("STEPS"))
 					aside.steps = readNotes(*steps);

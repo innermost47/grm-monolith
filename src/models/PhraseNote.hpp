@@ -5,7 +5,7 @@
 
 namespace instrument
 {
-	// A held note of a phrase. Overlapping notes slide into each other, notes with a gap are attacked again.
+	// A held note of a phrase. Overlapping notes ring together, or slide into each other (Phrase::chords); notes with a gap are attacked again.
 	struct PhraseNote
 	{
 		double start = 0.0, length = 1.0; // quarter notes

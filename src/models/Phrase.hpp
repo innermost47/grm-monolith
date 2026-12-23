@@ -35,6 +35,7 @@ namespace instrument
 		PhraseLanes locked;						// what no hand and no take changes any more
 		bool drone = false;						// its pitch is written as a line, not note after note (PhraseLine)
 		std::array<PhraseAside, 2> asides;		// its notes, then its line, while the steps play (RollSwitch)
+		bool chords = false;					// its overlapping notes ring together as under a keyboard; one line that slides otherwise
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }
@@ -45,6 +46,8 @@ namespace instrument
 		bool moves() const { return enabled || automates; } // its curves are heard
 		bool hasCurves() const;
 		bool looping() const { return loop && loopEnd > loopStart; }
+		bool together() const { return chords && !drone; }
+		bool overlaps() const; // two of its notes at least (once arranged)
 
 		// Position in the phrase after `elapsed` quarters. Negative before the start or after a phrase that ends.
 		double fold(double elapsed) const;

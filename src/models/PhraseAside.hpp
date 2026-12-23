@@ -13,8 +13,9 @@ namespace instrument
 		std::vector<PhraseNote> notes;
 		std::vector<GesturePoint> pitch; // the line of a drone, which its steps do not follow
 		std::vector<PhraseNote> steps;	 // what the steps said when it left
+		bool chords = false;			 // see Phrase
 
 		bool empty() const { return notes.empty() && pitch.empty(); }
-		bool operator==(const PhraseAside &o) const { return notes == o.notes && pitch == o.pitch && steps == o.steps; }
+		bool operator==(const PhraseAside &o) const { return notes == o.notes && pitch == o.pitch && steps == o.steps && chords == o.chords; }
 	};
 }

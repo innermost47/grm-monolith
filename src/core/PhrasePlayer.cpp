@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 #include "core/GestureTargets.h"
 #include "core/player/BreathConstants.hpp"
 
@@ -63,7 +64,19 @@ namespace instrument
 		const double position = track.phrase != nullptr ? track.phrase->fold(elapsed) : -1.0;
 		const auto *note = listen(t, position, engine);
 		const bool turned = position < track.position; // the loop came round, or the song moved back
-		track.position = position;
+		const double since = std::exchange(track.position, position);
+		const bool together = track.phrase != nullptr && track.phrase->together();
+		if (!together || note == nullptr)
+			track.keys.lift(t, engine);
+		else if (track.keys.play(t, *track.phrase, position, since, turned, engine))
+			readSentence(t, position);
+		slide(t, together ? nullptr : note, turned, engine);
+	}
+
+	void PhrasePlayer::slide(int t, const PhraseNote *note, bool turned, Engine &engine)
+	{
+		auto &track = tracks[static_cast<std::size_t>(t)];
+		const double position = track.position;
 		if (note == nullptr)
 		{
 			if (track.sounding)
@@ -110,7 +123,7 @@ namespace instrument
 			auto &track = tracks[static_cast<std::size_t>(t)];
 			track.phrase = playing && data.phrases.moves(current, t) ? data.phrases.acquire(current, t) : nullptr;
 			any |= track.phrase != nullptr;
-			if (track.phrase == nullptr && track.sounding)
+			if (track.phrase == nullptr && track.holds())
 				play(t, 0.0, engine);
 		}
 		if (!any)
@@ -159,6 +172,7 @@ namespace instrument
 			auto &track = tracks[static_cast<std::size_t>(t)];
 			if (track.sounding)
 				engine.releaseSequencerModule(t);
+			track.keys.lift(t, engine);
 			track = {};
 			data.phrases.release(t);
 		}
@@ -167,7 +181,7 @@ namespace instrument
 	double PhrasePlayer::untilRest(int module, double ppq) const
 	{
 		const auto &track = tracks[static_cast<std::size_t>(module)];
-		return track.phrase != nullptr && track.sounding ? std::max(0.0, track.sentence - track.phrase->fold(ppq - origin)) : -1.0;
+		return track.phrase != nullptr && track.holds() ? std::max(0.0, track.sentence - track.phrase->fold(ppq - origin)) : -1.0;
 	}
 
 	void PhrasePlayer::gestures(int module, double ppq, GestureFrame &frame) const

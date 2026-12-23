@@ -27,6 +27,7 @@ namespace instrument
 	constexpr int BANK_MODE_CAPACITY = 640;
 	constexpr int MAX_RAW_MODES = BANK_MODE_CAPACITY;
 	constexpr int MAX_VOICES = 8; // conventional voice allocation
+	constexpr int TRACK_VOICES = 16; // of the notes that the tracks of the sequencer hold together, all four of them
 	constexpr int FADE_VOICES = 2; // spare slots while stolen voices fade
 
 	// ---- Sequencer -----------------------------------------------------------------
@@ -164,7 +165,9 @@ namespace instrument
 	constexpr int MIDI_KEY_COUNT = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 1;
 	constexpr int VOICE_POOL_SIZE = MIDI_KEY_COUNT + FADE_VOICES;
 	constexpr int AUTO_WIRES = 4;
-	constexpr int RENDER_VOICES = VOICE_POOL_SIZE + 1 + AUTO_WIRES;
+	// The slots of the rendered voices: those of the keys (VoiceBank), the line of the sequencer, the strings of a tanpura that plays by itself.
+	constexpr int LINE_SLOT = VOICE_POOL_SIZE, AUTO_SLOT = LINE_SLOT + 1;
+	constexpr int RENDER_VOICES = AUTO_SLOT + AUTO_WIRES;
 	constexpr int NOTE_MAP_MARGIN_SEMITONES = 36; // the pitch knob and the pitch LFO together (checked below)
 	constexpr int NOTE_MAP_LOWEST_NOTE = MIDI_NOTE_MIN - NOTE_MAP_MARGIN_SEMITONES;
 	constexpr int NOTE_MAP_SIZE = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 2 * NOTE_MAP_MARGIN_SEMITONES + 1;

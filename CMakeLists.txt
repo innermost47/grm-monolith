@@ -122,6 +122,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MidiRoutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhrasePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseEdit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseEvents.cpp

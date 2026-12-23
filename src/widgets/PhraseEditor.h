@@ -77,7 +77,7 @@ private:
 	bool offered = false; // the breath, to a drone
 	instrument::RollKind playing = instrument::RollKind::Steps; // as it is shown
 	juce::ComboBox snap;
-	IconButton lock, loop, ghosts, fit, whole;
+	IconButton lock, chords, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};
 

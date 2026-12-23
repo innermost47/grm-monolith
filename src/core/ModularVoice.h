@@ -74,6 +74,8 @@ namespace instrument
 		void sustainRelease();
 		void applyPedal(const PedalLifts &lifts);
 		void follow(const GestureSource *source) { gestureSource = source; }
+		// Its next note was written for a track: no key is given to it, and the octave of the keyboard does not move it.
+		void readWritten(bool isWritten) { written = isWritten; }
 		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy.
 		bool onBridge(int module, double lift, bool answering) const;
 		void updateLiveParams(const Model &model, double sampleRate);
@@ -172,7 +174,7 @@ namespace instrument
 		bool audition[NUM_MODULES] = {}; // sounding because the window asked, not from a key it is given to
 		bool routedFrom(int i, const BodyModuleParams &params) const
 		{
-			return autoSource ? params.autoTanpura : note < 0 ? params.sequencerEnabled : params.keyboardEnabled || audition[i];
+			return autoSource ? params.autoTanpura : written || note < 0 ? params.sequencerEnabled : params.keyboardEnabled || audition[i];
 		}
 		double age = 0.0;
 		double silenceTime = 0.0;
@@ -197,6 +199,8 @@ namespace instrument
 		GesturePlayer moving; // the gestures of every module: one may move the knobs of another
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		int keyShift[NUM_MODULES] = {}; // semitones from the key of a module to its note
+		bool written = false;
+		int shiftOf(const BodyModuleParams &params) const { return written ? 0 : params.keyShift; }
 		double keyFrequency(int moduleIdx, int key) const { return temperaments[moduleIdx].frequency(key + keyShift[moduleIdx]); }
 		Temperament temperaments[NUM_MODULES];
 		int soundingKey[NUM_MODULES] = {}; // the key moduleF0 comes from

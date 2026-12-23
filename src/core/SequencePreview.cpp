@@ -48,7 +48,8 @@ namespace instrument
 
 	void SequencePreview::readPhrase(int t)
 	{
-		const auto phrase = data.phrases.get(data.phrasePattern.load(), t);
+		const int pattern = data.phrasePattern.load();
+		const auto phrase = pattern >= 0 ? data.phrases.get(pattern, t) : nullptr; // the player may stop between two reads
 		if (phrase == nullptr)
 			return;
 		const double position = data.phrasePositions[static_cast<std::size_t>(t)].load();

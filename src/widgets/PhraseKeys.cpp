@@ -7,6 +7,7 @@
 #include "PianoLayout.h"
 #include "Wheel.h"
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -54,14 +55,17 @@ int PhraseKeys::keyAt(juce::Point<float> position) const
 
 void PhraseKeys::advance(double elapsed)
 {
-	std::bitset<128> now;
-	const double at = sheet.playhead();
-	const auto *note = at >= 0.0 && sheet.drawn().enabled ? sheet.drawn().noteAt(at) : nullptr;
-	const int sounding = note == nullptr ? -1 : roll.sings() ? juce::jlimit(0, 127, juce::roundToInt(roll.pitchOf(*note, at))) : note->note;
-	if (sounding >= 0)
-		now.set(static_cast<std::size_t>(sounding));
-	const bool again = note != nullptr && note->start != lastStart; // the same key, struck once more
-	lastStart = note != nullptr ? note->start : -1.0;
+	std::bitset<128> now, again; // again: the same key, struck once more
+	const auto &phrase = sheet.drawn();
+	if (const double at = sheet.playhead(); at >= 0.0 && phrase.enabled)
+		phrase.eachSounding(at, [&](const instrument::PhraseNote &note)
+		{
+			const auto key = static_cast<std::size_t>(roll.sings() ? juce::jlimit(0, 127, juce::roundToInt(roll.pitchOf(note, at))) : note.note);
+			if (!now[key])
+				again[key] = std::exchange(keys[key].since, note.start) != note.start;
+			now.set(key);
+			return phrase.together(); // a line plays its last note alone
+		});
 	for (int voice = 0; voice < instrument::VOICE_POOL_SIZE; ++voice)
 		if (const int key = juce::roundToInt(ui.processor.roomNote(sheet.getTrack(), voice)); key >= 0 && key < static_cast<int>(now.size()))
 			now.set(static_cast<std::size_t>(key));
@@ -76,7 +80,7 @@ void PhraseKeys::advance(double elapsed)
 	{
 		auto &key = keys[n];
 		const auto before = key;
-		const bool struck = now[n] && (!held[n] || (again && static_cast<int>(n) == sounding));
+		const bool struck = now[n] && (!held[n] || again[n]);
 		key.struck = struck ? 1.0f : fade(key.struck, FLASH);
 		key.down = now[n] ? 1.0f : fade(key.down, RELEASE);
 		if (key.down != before.down || key.struck != before.struck)

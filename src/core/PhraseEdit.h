@@ -34,6 +34,8 @@ namespace instrument
 		static void keepLocked(const Phrase &before, Phrase &after);
 		// The pattern's steps written as notes and repeated over `length`.
 		static Phrase::Notes notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length);
+		// The phrase plays those notes: the slides of the steps stay slides, everything else rings together.
+		static void takeSteps(Phrase &phrase, Phrase::Notes steps);
 		// A phrase of them; one held note when there is none.
 		static Phrase fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote);
 		// The way back: its first notes, as far as the bars of the pattern go, in the steps nearest to them. What a step has of its own (its curves, where

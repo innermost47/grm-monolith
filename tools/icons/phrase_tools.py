@@ -38,7 +38,23 @@ def hand():
     return icon.polygon([(102, 150), (214, 150), (214, 196), (194, 242), (122, 242), (92, 206)])
 
 
-ICONS = {"phrase-pencil": pencil, "phrase-record": record, "play-hand": hand}
+def chord():
+    """Three notes of a roll, held together."""
+    icon = Icon()
+    for y, x0, x1 in ((66, 58, 214), (128, 58, 178), (190, 58, 214)):
+        icon.line(x0, y, x1, y, 34)
+    return icon
+
+
+def slide():
+    """One note of a roll that slides into the next."""
+    icon = Icon()
+    icon.line(36, 190, 104, 190, 34)
+    icon.line(152, 66, 220, 66, 34)
+    return icon.line(112, 178, 144, 78, 14)
+
+
+ICONS = {"roll-chord": chord, "roll-slide": slide, "phrase-pencil": pencil, "phrase-record": record, "play-hand": hand}
 
 
 if __name__ == "__main__":

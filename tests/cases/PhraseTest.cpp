@@ -20,6 +20,7 @@
 #include "models/ModuleGeom.hpp"
 #include "support/AllocationTracker.h"
 #include "support/BandEnergy.h"
+#include "support/PhraseStage.h"
 #include "support/PresetSound.h"
 #include "support/TestConstants.hpp"
 
@@ -28,65 +29,14 @@ namespace grmtest
 	namespace
 	{
 		using namespace instrument;
-		constexpr double BPM = 120.0;
-		constexpr double QUARTER_SAMPLES = DEFAULT_SAMPLE_RATE * SECONDS_PER_MINUTE / BPM;
+		using Stage = PhraseStage;
+		constexpr double BPM = PhraseStage::BPM, QUARTER_SAMPLES = PhraseStage::QUARTER_SAMPLES;
 
 		bool check(bool ok, const char *what)
 		{
 			std::printf("    [%s] %s\n", ok ? "ok" : "FAIL", what);
 			return ok;
 		}
-
-		// The engine, one sequencer and its phrase player, run block by block like the plugin.
-		class Stage
-		{
-		public:
-			explicit Stage(const char *preset, bool alone = false)
-			{
-				auto settings = ParameterRegistry::defaults();
-				for (const auto &[id, value] : PresetSound::load(preset))
-					settings.values[id] = value;
-				for (int m = 1; alone && m < NUM_MODULES; ++m)
-					settings.values.at(std::string(ParameterRegistry::modulePrefix(m)) + "geom") = GEOM_OFF;
-				settings.values.at(std::string(ParameterRegistry::modulePrefix(0)) + SEQ_ROUTE_ID) = 1.0f;
-				auto model = std::make_unique<Model>();
-				NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
-				engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
-				engine->updateModel(*model);
-				engine->setGestures(&player);
-				player.follow(0, 0.0);
-			}
-
-			// Left channel from musical position `from`, for `quarters`.
-			std::vector<float> play(double from, double quarters, int block, bool countAllocations = false)
-			{
-				const int total = static_cast<int>(std::lround(quarters * QUARTER_SAMPLES));
-				std::vector<float> left(static_cast<size_t>(total)), right(static_cast<size_t>(total));
-				TransportState transport;
-				transport.playing = true;
-				transport.bpm = BPM;
-				if (countAllocations)
-					AllocationTracker::begin();
-				for (int at = 0; at < total; at += block)
-				{
-					transport.ppq = from + at / QUARTER_SAMPLES;
-					OutputBuses buses;
-					buses.mainLeft = left.data() + at;
-					buses.mainRight = right.data() + at;
-					engine->beginBlock(transport);
-					player.render(*engine, buses, transport, DEFAULT_SAMPLE_RATE, 0, std::min(block, total - at));
-					engine->endBlock();
-				}
-				if (countAllocations)
-					allocations = AllocationTracker::end();
-				return left;
-			}
-
-			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
-			std::unique_ptr<Engine> engine = std::make_unique<Engine>();
-			PhrasePlayer player{*data};
-			std::size_t allocations = 0;
-		};
 
 		double rmsDb(const std::vector<float> &x, double fromQuarter, double toQuarter)
 		{

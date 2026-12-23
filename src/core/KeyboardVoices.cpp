@@ -6,41 +6,52 @@
 #include "core/StringSetSolver.h"
 #include "core/Tuning.h"
 #include <algorithm>
+#include <utility>
 
 namespace instrument
 {
-	namespace
+	KeyboardVoices::KeyboardVoices(std::shared_ptr<VoiceBank> shared, Player who) : bank(std::move(shared)), player(who), most(who == Player::Track ? TRACK_VOICES : MAX_VOICES) {}
+
+	void KeyboardVoices::follow(const GestureSource *source)
 	{
-		// The same selector assigns the wire in the GRM note map and here.
-		int wire(const Model &model, int i, int key)
-		{
-			const auto &module = model.modules[i];
-			const double frequency = Tuning::noteFrequency(model.temperaments[i].note(key + module.keyShift) + module.pitchOffset);
-			return StringSetSolver::select(model.noteMaps[i].stringSet, frequency, module.stringCourse);
-		}
+		gestures = source;
+		for (int slot : *this)
+			slots[slot].follow(gestures);
+	}
 
-		bool canConnect(const Model &model, int i, int from, int to)
-		{
-			return legato(model.modules[i].voicing) &&
-				(model.noteMaps[i].stringSet != Sitar || wire(model, i, from) == wire(model, i, to));
-		}
+	// The same selector assigns the wire in the GRM note map and here.
+	int KeyboardVoices::wire(const Model &model, int i, int key) const
+	{
+		const auto &module = model.modules[i];
+		const int shift = written() ? 0 : module.keyShift;
+		const double frequency = Tuning::noteFrequency(model.temperaments[i].note(key + shift) + module.pitchOffset);
+		return StringSetSolver::select(model.noteMaps[i].stringSet, frequency, module.stringCourse);
+	}
 
-		int group(const Model &model, int i, int key)
-		{
-			const auto &module = model.modules[i];
-			// Both hands play the same head: a stroke changes what still rings there.
-			if (Drums::playsStrokes(module) || module.voicing == Voicing::Mono || module.voicing == Voicing::MonoLegato)
-				return 0;
-			if (module.voicing == Voicing::Poly)
-				return -1;
-			return wire(model, i, key);
-		}
+	bool KeyboardVoices::canConnect(const Model &model, int i, int from, int to) const
+	{
+		return legato(model.modules[i].voicing) &&
+			(model.noteMaps[i].stringSet != Sitar || wire(model, i, from) == wire(model, i, to));
+	}
+
+	int KeyboardVoices::group(const Model &model, int i, int key) const
+	{
+		const auto &module = model.modules[i];
+		// Both hands play the same head: a stroke changes what still rings there.
+		if (Drums::playsStrokes(module) || module.voicing == Voicing::Mono || module.voicing == Voicing::MonoLegato)
+			return 0;
+		if (module.voicing == Voicing::Poly)
+			return -1;
+		return wire(model, i, key);
 	}
 
 	void KeyboardVoices::reset()
 	{
 		for (int index : *this)
+		{
 			slots[index].reset();
+			slots.giveBack(index);
+		}
 		count = 0;
 		for (auto &keys : held)
 			keys.clear();
@@ -55,14 +66,14 @@ namespace instrument
 			const auto &module = model.modules[i];
 			const unsigned bit = 1u << i;
 			const bool asked = asks(stroke);
-			if (!(asked || module.keyboardEnabled) || module.geom == GEOM_OFF || (struck & bit) == 0)
+			if (!(asked || routes(module)) || module.geom == GEOM_OFF || (struck & bit) == 0)
 			{
 				// In the voice a key opens, the others ring by sympathy. One opened later leaves them where they are.
 				if (!opens(stroke))
 					routed |= bit;
 				continue;
 			}
-			if (!(asked || module.hearsKey(key)) || !(stroke == Stroke::Direct || model.noteMaps[i].melodyKey(key)) || !Drums::answers(module, key))
+			if (!(asked || hears(module, key)) || !(stroke == Stroke::Direct || model.noteMaps[i].melodyKey(key)) || !Drums::answers(module, key))
 			{
 				routed |= bit;
 				continue;
@@ -148,9 +159,11 @@ namespace instrument
 		return wasDown;
 	}
 
-	unsigned KeyboardVoices::waitingForLift(const Model &model)
+	unsigned KeyboardVoices::waitingForLift(const Model &model) const
 	{
 		unsigned modules = 0;
+		if (written()) // where it starts is where it sounds
+			return modules;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (model.modules[i].onRelease)
 				modules |= 1u << i;
@@ -207,7 +220,7 @@ namespace instrument
 				return -1;
 			}
 		const int slot = open(model, key, velocity, sampleRate, routed, struck, asked);
-		if (stroke == Stroke::Lift)
+		if (stroke == Stroke::Lift && slot >= 0)
 			for (int i = 0; i < NUM_MODULES; ++i)
 				if (struck & ~routed & (1u << i))
 					slots[slot].holdStroke(i);
@@ -216,8 +229,13 @@ namespace instrument
 
 	void KeyboardVoices::collect()
 	{
-		const auto last = std::remove_if(sounding.begin(), sounding.begin() + count,
-										 [this](int i) { return !slots[i].isActive(); });
+		const auto last = std::remove_if(sounding.begin(), sounding.begin() + count, [this](int slot)
+		{
+			const bool silent = !slots[slot].isActive();
+			if (silent)
+				slots.giveBack(slot);
+			return silent;
+		});
 		count = static_cast<int>(last - sounding.begin());
 	}
 
@@ -226,7 +244,7 @@ namespace instrument
 		collect();
 		// Re-enabling a route cannot resurrect keys played while it was off.
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (!model.modules[i].keyboardEnabled || model.modules[i].geom == GEOM_OFF || (replaced & (1u << i)))
+			if (!routes(model.modules[i]) || model.modules[i].geom == GEOM_OFF || (replaced & (1u << i)))
 				held[i].clear();
 		std::array<int, MIDI_KEY_COUNT> assigned{};
 		assigned.fill(-1);
@@ -254,7 +272,7 @@ namespace instrument
 							owner = i;
 					}
 				}
-				else if (i >= MAX_VOICES + FADE_VOICES || retained >= MAX_VOICES)
+				else if (retained >= most)
 					voice.fadeOut(sampleRate);
 				else
 					++retained;
@@ -265,14 +283,10 @@ namespace instrument
 
 	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked)
 	{
-		const int limit = model.persistentStrings ? MIDI_KEY_COUNT : MAX_VOICES;
-		int playing = 0, released = -1, held = -1, fading = -1, free = 0;
+		const int limit = model.persistentStrings ? MIDI_KEY_COUNT : most;
+		int playing = 0, released = -1, held = -1, fading = -1;
 		for (int i : *this)
 		{
-			if (i >= limit + FADE_VOICES)
-				break;
-			if (i == free)
-				++free;
 			auto &voice = slots[i];
 			int &candidate = voice.isFading() ? fading : (voice.isKeyDown() ? held : released);
 			if (candidate < 0 || voice.getAge() > slots[candidate].getAge())
@@ -284,21 +298,26 @@ namespace instrument
 		const int oldest = released >= 0 ? released : held;
 		if (playing >= limit && oldest >= 0)
 			slots[oldest].fadeOut(sampleRate);
-		if (free == limit + FADE_VOICES)
-			free = fading >= 0 ? fading : oldest;
+		int slot = count < limit + FADE_VOICES ? slots.take() : -1;
+		if (slot < 0)
+			slot = fading >= 0 ? fading : oldest;
 		else
 		{
 			// Preserve the established summation order without scanning the full pool per sample.
 			auto last = sounding.begin() + count;
-			auto pos = std::lower_bound(sounding.begin(), last, free);
+			auto pos = std::lower_bound(sounding.begin(), last, slot);
 			std::move_backward(pos, last, last + 1);
-			*pos = free;
+			*pos = slot;
 			++count;
 		}
+		if (slot < 0) // the others hold them all
+			return -1;
 		for (int m = 0; m < NUM_MODULES; ++m)
-			slots[free].hand(m) = hands[static_cast<std::size_t>(m)];
-		slots[free].start(model, note, velocity, sampleRate, routed, struck, asked);
-		return free;
+			slots[slot].hand(m) = hands[static_cast<std::size_t>(m)];
+		slots[slot].follow(gestures);
+		slots[slot].readWritten(written());
+		slots[slot].start(model, note, velocity, sampleRate, routed, struck, asked);
+		return slot;
 	}
 
 	void KeyboardVoices::setHand(double HandControls::*control, double value, unsigned modules, int key)

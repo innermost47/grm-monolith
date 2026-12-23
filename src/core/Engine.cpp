@@ -36,7 +36,8 @@ namespace instrument
 
 	void Engine::reset()
 	{
-		voices.reset();
+		for (auto *keys : played)
+			keys->reset();
 		delays.clear();
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -116,7 +117,8 @@ namespace instrument
 		configureBridges();
 		configureRooms();
 
-		voices.update(m, sampleRate, replaced);
+		for (auto *keys : played)
+			keys->update(m, sampleRate, replaced);
 		if (quiet)
 			landFaders();
 		if (sequencerVoice.isActive())
@@ -142,7 +144,7 @@ namespace instrument
 
 	bool Engine::silent() const
 	{
-		if (voices.size() > 0 || sequencerVoice.isActive())
+		if (soundingNotes() > 0 || sequencerVoice.isActive())
 			return false;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (model.noteMaps[i].board() && !rigs[i].resting())
@@ -168,13 +170,27 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
-		triggerTrack(sequencerVoice, VOICE_POOL_SIZE, moduleIdx, noteNum, velocity, touch, false);
+		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
 	}
 
 	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity)
 	{
 		if (acceptsStep(moduleIdx))
 			playGestures(noteNum, std::clamp<double>(velocity, 0.0, 1.0), 1u << moduleIdx);
+	}
+
+	void Engine::pressSequencerKey(int moduleIdx, int noteNum, float velocity)
+	{
+		if (acceptsStep(moduleIdx))
+			openVoice(trackVoices.attack(model, noteNum, std::clamp<double>(velocity, 0.0, 1.0), sampleRate, 1u << moduleIdx));
+	}
+
+	void Engine::releaseSequencerKey(int moduleIdx, int noteNum) { trackVoices.releaseKey(model, noteNum, pedals, 1u << moduleIdx); }
+
+	void Engine::setGestures(const GestureSource *source)
+	{
+		sequencerVoice.follow(source);
+		trackVoices.follow(source);
 	}
 
 	void Engine::tickTanpura()
@@ -188,7 +204,7 @@ namespace instrument
 				const int stroke = nextStroke[i];
 				const int course = courses::TANPURA_ORDER[stroke];
 				if (!model.modules[i].stringCourse || model.modules[i].stringCourse == course + 1)
-					triggerTrack(tanpuraVoices[stroke], VOICE_POOL_SIZE + 1 + stroke, i, courses::TANPURA_KEYS[course],
+					triggerTrack(tanpuraVoices[stroke], AUTO_SLOT + stroke, i, courses::TANPURA_KEYS[course],
 						model.tanpuraTouch[i][stroke], {}, true);
 				countdown[i] = model.tanpuraSamples[i][stroke];
 				nextStroke[i] = (stroke + 1) % AUTO_WIRES;
@@ -351,15 +367,16 @@ namespace instrument
 				raised |= damper::holds(pedal) && !damper::holds(lift) ? 1u << m : 0u;
 				pedal = lift;
 			}
-		for (int index : voices)
-		{
-			auto &v = voices[index];
-			if (!v.isActive() || v.isFading())
-				continue;
-			if (raised != 0 && v.isSustainedByPedal())
-				v.liftPedal(raised);
-			v.applyPedal(pedals);
-		}
+		for (auto *keys : played)
+			for (int index : *keys)
+			{
+				auto &v = (*keys)[index];
+				if (!v.isActive() || v.isFading())
+					continue;
+				if (raised != 0 && v.isSustainedByPedal())
+					v.liftPedal(raised);
+				v.applyPedal(pedals);
+			}
 		if (sequencerVoice.isActive())
 			sequencerVoice.applyPedal(pedals);
 	}
@@ -404,7 +421,7 @@ namespace instrument
 		{
 			if (light.slot() < RENDER_VOICES)
 			{
-				const int stroke = light.slot() - VOICE_POOL_SIZE - 1;
+				const int stroke = light.slot() - AUTO_SLOT;
 				voiceAt(light.slot()).shine(light.picture(), model, stroke >= 0 ? courses::TANPURA_ORDER[stroke] : -1);
 				continue;
 			}
@@ -422,7 +439,8 @@ namespace instrument
 
 	void Engine::endBlock()
 	{
-		voices.collect();
+		for (auto *keys : played)
+			keys->collect();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			modulePeaksL[m].store(blockModulePeakL[m]);
@@ -433,7 +451,8 @@ namespace instrument
 				auto &voice = voiceAt(i);
 				if (lungs == nullptr)
 					lungs = voice.lungs(m);
-				struckKeys[m].fetch_or(voice.takeStrokes(m), std::memory_order_relaxed);
+				if (const unsigned strokes = voice.takeStrokes(m))
+					struckKeys[m].fetch_or(strokes, std::memory_order_relaxed);
 				const unsigned attacks = voice.takeAttacks(m);
 				if (model.modules[m].geom != GEOM_OFF) // a module that is off sounds nothing, though its track plays
 					light.struck(m, attacks);
@@ -570,8 +589,9 @@ namespace instrument
 					strings.occupy(bank);
 				bridge.connect(bank);
 			};
-			for (int slot : voices)
-				attach(voices[slot]);
+			for (auto *keys : played)
+				for (int slot : *keys)
+					attach((*keys)[slot]);
 			attach(sequencerVoice);
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				attach(tanpuraVoices[k]);
@@ -630,12 +650,13 @@ namespace instrument
 			const double keyGain = headroomGain * keyMix;
 			for (int m = 0; m < NUM_MODULES; ++m)
 				stemKeyMix[m] = stemRooms[m] ? headroomGain * stemRooms[m]->keyRenderer().beginSample() : 0.0;
-			for (int voice : voices)
-				mixVoice(voices[voice], voice, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
-			mixVoice(sequencerVoice, VOICE_POOL_SIZE, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
+			for (auto *keys : played)
+				for (int voice : *keys)
+					mixVoice((*keys)[voice], voice, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
+			mixVoice(sequencerVoice, LINE_SLOT, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				if (tanpuraVoices[k].isActive())
-					mixVoice(tanpuraVoices[k], VOICE_POOL_SIZE + 1 + k, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
+					mixVoice(tanpuraVoices[k], AUTO_SLOT + k, modules, transportPpq, blockTransport.bpm, masterGain, keyGain);
 			if (divergence)
 				clearAfterDivergence();
 

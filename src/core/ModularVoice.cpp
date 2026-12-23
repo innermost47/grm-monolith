@@ -256,7 +256,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			temperaments[i] = m.temperaments[i];
-			keyShift[i] = m.modules[i].keyShift;
+			keyShift[i] = shiftOf(m.modules[i]);
 			moduleF0[i] = keyFrequency(i, n);
 			soundingKey[i] = n;
 		}
@@ -275,6 +275,8 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			if (awake[i] && (struck & (1u << i)) == 0)
+				continue; // it sounds a note of its own, which this stroke is not for
 			aside[i] = (routed & (1u << i)) != 0 || !Drums::answers(m.modules[i], note);
 			if (aside[i])
 			{
@@ -286,15 +288,15 @@ namespace instrument
 			strokeKey[i] = note;
 			setTouch(i, {});
 			landKnobs(i, m);
-			if (keyShift[i] != m.modules[i].keyShift)
+			if (const int shift = shiftOf(m.modules[i]); keyShift[i] != shift)
 			{
-				keyShift[i] = m.modules[i].keyShift;
+				keyShift[i] = shift;
 				moduleF0[i] = keyFrequency(i, note);
 				bodyStale[i] = true;
 			}
 			moduleKeyboardPosition[i] = keyboardPosition(note);
 			ask(i, (asked >> i & 1u) != 0);
-			if ((audition[i] || m.modules[i].hearsKey(note)) && (struck & (1u << i))) // the others only answer by sympathy
+			if ((written || audition[i] || m.modules[i].hearsKey(note)) && (struck & (1u << i))) // the others only answer by sympathy
 			{
 				keyboardKey[i] = note;
 				latched[i] = false;
@@ -464,7 +466,7 @@ namespace instrument
 		silenceTime = 0.0;
 		setTiming(sr);
 
-		keyShift[moduleIdx] = note >= 0 ? m.modules[moduleIdx].keyShift : 0; // the sequencer writes the notes themselves
+		keyShift[moduleIdx] = note >= 0 ? shiftOf(m.modules[moduleIdx]) : 0; // the sequencer writes the notes themselves
 		retune(m);
 		moduleF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
 		soundingKey[moduleIdx] = noteNum;
