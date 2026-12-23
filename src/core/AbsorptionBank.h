@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/simd/ModalKernels.h"
 #include "models/LineLoss.hpp"
 
 namespace instrument
@@ -53,8 +54,9 @@ namespace instrument
 			const auto &past1 = signals[last], &past2 = signals[before];
 			for (int i = 0; i < PATHS; ++i)
 				now[0][i] = (1.0 - pole[i]) * x[i] + pole[i] * past1[0][i];
+			const auto biquads = ModalKernels::get().biquads;
 			for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
-				section(sections[s], now[s], past1[s], past2[s], past1[s + 1], past2[s + 1], now[s + 1]);
+				biquads(WIDTH, sections[s].b0, WIDTH, now[s], past1[s], past2[s], past1[s + 1], past2[s + 1], now[s + 1]);
 			for (int i = 0; i < PATHS; ++i)
 				x[i] = now[ROOM_EQ_SECTIONS][i];
 		}
@@ -64,15 +66,8 @@ namespace instrument
 		using Values = double[WIDTH];
 		struct Section
 		{
-			Values b0, b1, b2, a1, a2;
+			Values b0, b1, b2, a1, a2; // side by side, as the kernel reads them
 		};
-
-		static void section(const Section &c, const double *__restrict x, const double *__restrict x1, const double *__restrict x2,
-							const double *__restrict y1, const double *__restrict y2, double *__restrict y)
-		{
-			for (int i = 0; i < WIDTH; ++i)
-				y[i] = c.b0[i] * x[i] + c.b1[i] * x1[i] + c.b2[i] * x2[i] - c.a1[i] * y1[i] - c.a2[i] * y2[i];
-		}
 
 		alignas(32) Values pole;
 		alignas(32) Section sections[ROOM_EQ_SECTIONS];

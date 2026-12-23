@@ -27,7 +27,7 @@ namespace instrument
 		void startPattern(int pattern, Engine &engine);
 		// Whether a model solved from the parameters is current: those read before the last pattern sound was
 		// written into them would bring the previous pattern's sound back.
-		bool accepts(const Model &model) const { return model.generation >= minimumGeneration; }
+		bool accepts(std::uint32_t generation) const { return generation >= minimumGeneration; }
 
 	private:
 		bool apply(int pattern, Engine &engine);

@@ -22,6 +22,7 @@
 #include "models/Model.hpp"
 #include "models/StepTouch.hpp"
 #include "models/OutputBuses.hpp"
+#include "models/MixLevels.hpp"
 #include "models/TransportState.hpp"
 
 namespace instrument
@@ -36,6 +37,8 @@ namespace instrument
 		void reset();
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).
 		bool updateModel(const Model &model);
+		// The faders alone have moved since.
+		void setLevels(const MixLevels &moved);
 		bool acceptsStep(int i) const
 		{
 			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura;

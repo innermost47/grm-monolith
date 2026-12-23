@@ -130,6 +130,16 @@ namespace instrument
 		return true;
 	}
 
+	void Engine::setLevels(const MixLevels &moved)
+	{
+		if (moved.rank < model.rank)
+			return;
+		std::copy_n(moved.modules, NUM_MODULES, levels);
+		model.masterLevel = moved.master;
+		if (silent())
+			landFaders();
+	}
+
 	bool Engine::silent() const
 	{
 		if (voices.size() > 0 || sequencerVoice.isActive())

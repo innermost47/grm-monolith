@@ -16,11 +16,7 @@ namespace instrument
 		for (auto &nail : nails)
 			nail.stop();
 		for (int i = 0; i < tarab::CAPACITY; ++i)
-			for (int k = 0; k < counts[i]; ++k)
-			{
-				auto &m = modes[i * MODES_PER_MODULE + k];
-				m.x = m.v = 0.0;
-			}
+			modes.still(i * MODES_PER_MODULE, counts[i]);
 		moving = false;
 	}
 
@@ -113,17 +109,15 @@ namespace instrument
 				const double radius = std::exp(-sigma / sampleRate);
 				const double angle = 2.0 * PI * hz / sampleRate;
 				const int index = i * MODES_PER_MODULE + counts[i]++;
-				auto &m = modes[index];
 				if (design.nail.width > 0.0)
 					drives[index] = StringTopology::contactShape(n, design.position, design.nail.width / wire->length)
 						/ (sampleRate * std::sqrt(wire->mass));
 				pickups[index] = gain * StringTopology::shape(n, design.pickup);
-				m.cosine = radius * std::cos(angle);
-				m.sine = radius * std::sin(angle);
-				m.port = (n % 2 ? wire->port : -wire->port) * (n * wire->hz / hz);
-				stiffness += m.port * m.port;
+				const double port = (n % 2 ? wire->port : -wire->port) * (n * wire->hz / hz);
+				modes.set(index, radius * std::cos(angle), radius * std::sin(angle), port);
+				stiffness += port * port;
 				if (!retain)
-					m.x = m.v = 0.0;
+					modes.still(index, 1);
 			}
 		}
 		plan = design;
@@ -143,15 +137,11 @@ namespace instrument
 			for (int i = 0; i < tarab::CAPACITY; ++i)
 			{
 				const double push = nails[i].next({});
-				for (int k = 0; k < counts[i]; ++k)
-				{
-					const int index = i * MODES_PER_MODULE + k;
-					// The mass-normalised mode receives the nail impulse before bridge exchange.
-					if (push != 0.0)
-						modes[index].v += push * drives[index];
-					force += modes[index].advance();
-					output += pickups[index] * modes[index].v;
-				}
+				const int from = i * MODES_PER_MODULE;
+				// The mass-normalised mode receives the nail impulse before bridge exchange.
+				if (push != 0.0)
+					modes.kick(from, counts[i], drives.get() + from, push);
+				force += modes.advance(from, counts[i], pickups.get() + from, output);
 			}
 	}
 
@@ -161,8 +151,7 @@ namespace instrument
 			return;
 		moving = true;
 		for (int i = 0; i < tarab::CAPACITY; ++i)
-			for (int k = 0; k < counts[i]; ++k)
-				modes[i * MODES_PER_MODULE + k].move(distance);
+			modes.move(i * MODES_PER_MODULE, counts[i], distance);
 	}
 
 	void TarabStrings::shine(ModuleLight &light, const SoundPath &path) const
@@ -174,9 +163,9 @@ namespace instrument
 			double whole = 0.0;
 			for (int k = 0; k < counts[i]; ++k)
 			{
-				const auto &m = modes[i * MODES_PER_MODULE + k];
-				const double hz = std::atan2(m.sine, m.cosine) * rate / (2.0 * PI), swing = std::hypot(m.x, m.v);
-				if (const double power = path.power(hz, pickups[i * MODES_PER_MODULE + k] * swing, m.port * swing); power > 0.0)
+				const int index = i * MODES_PER_MODULE + k;
+				const double hz = std::atan2(modes.sine(index), modes.cosine(index)) * rate / (2.0 * PI), swing = std::hypot(modes.x(index), modes.v(index));
+				if (const double power = path.power(hz, pickups[index] * swing, modes.port(index) * swing); power > 0.0)
 				{
 					light.add(hz, power, k);
 					whole += power;
@@ -190,8 +179,7 @@ namespace instrument
 	{
 		double total = 0.0;
 		for (int i = 0; i < tarab::CAPACITY; ++i)
-			for (int k = 0; k < counts[i]; ++k)
-				total += modes[i * MODES_PER_MODULE + k].energy();
+			total += modes.energy(i * MODES_PER_MODULE, counts[i]);
 		return total;
 	}
 }

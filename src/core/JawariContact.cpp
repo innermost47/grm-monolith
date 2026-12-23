@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/JawariContact.h"
+#include "core/simd/ModalKernels.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -163,33 +164,28 @@ namespace instrument
 	double JawariContact::project(int modes, const Row *normal, const double *previous, double *next, const double *pickup,
 		const double *bridge, double *carried) const
 	{
-		double rhs[N], lambda[N];
+		const auto &kernels = ModalKernels::get();
+		double rhs[N], lambda[N], reach[N];
 		double delta = 0.0;
 		const auto apply = [&](const Row &row, double amount)
 		{
-			for (int k = 0; k < modes; ++k)
-			{
-				const double change = row[k] * amount;
-				next[k] += change;
-				delta += pickup[k] * change;
-			}
+			delta += kernels.push(modes, row, amount, next, pickup);
 			if (carried != nullptr)
-				*carried += amount * std::inner_product(row, row + modes, bridge, 0.0);
+				*carried += amount * kernels.dot(modes, row, bridge);
 		};
 		if (implicit > 0.0)
-			apply(cotton, -implicit * std::inner_product(cotton, cotton + modes, next, 0.0)
-				- history * std::inner_product(cotton, cotton + modes, previous, 0.0));
+			apply(cotton, -implicit * kernels.dot(modes, cotton, next) - history * kernels.dot(modes, cotton, previous));
 		int focus = -1;
+		kernels.dots(points, JIVA_MODE_CAPACITY, modes, normal[0], next, reach);
 		for (int i = 0; i < points; ++i)
 		{
-			const auto &row = normal[i];
-			rhs[i] = -clearance[i] - std::inner_product(row, row + modes, next, 0.0);
+			rhs[i] = -clearance[i] - reach[i];
 			if (rhs[i] > 0.0)
 			{
 				// A moving support or a live geometry edit can move the previous
 				// endpoint through the barrier. Never do positive contact work
 				// by pushing it back past that endpoint in a single step.
-				const double oldGap = clearance[i] + std::inner_product(row, row + modes, previous, 0.0);
+				const double oldGap = clearance[i] + kernels.dot(modes, normal[i], previous);
 				rhs[i] += std::min(0.0, oldGap);
 				if (rhs[i] > 0.0 && (focus < 0 || rhs[i] > rhs[focus]))
 					focus = i;

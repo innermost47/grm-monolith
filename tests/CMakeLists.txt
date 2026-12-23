@@ -11,6 +11,8 @@ target_sources(GrmMonolithTests PRIVATE
     TestRunner.cpp
     cases/AppFoldersTest.cpp
     cases/BesselTest.cpp
+    cases/FaderMoveTest.cpp
+    cases/ModalKernelsTest.cpp
     cases/ChoiceIconTest.cpp
     cases/ReleaseVersionTest.cpp
     cases/SnareUnitTest.cpp
@@ -142,6 +144,8 @@ target_link_libraries(GrmMonolithTests PRIVATE
     juce::juce_recommended_config_flags
     cppgrm
 )
+
+grm_widen()
 
 add_test(NAME golden_render COMMAND GrmMonolithTests)
 

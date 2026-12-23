@@ -130,7 +130,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
-	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange, &shownBodies);
+	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange, &shownBodies, &levelExchange);
 	presets.onProgramsChanged = [this]
 	{ updateHostDisplay(ChangeDetails().withProgramChanged(true)); };
 	presets.onPresetSaved = [this](const juce::String &)
@@ -328,13 +328,16 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	gather(midiMessages, buffer.getNumSamples());
 
 	if (const auto* newModel = modelExchange.consume())
-		if (!patternsMode && soundSwitch.accepts(*newModel))
+		if (!patternsMode && soundSwitch.accepts(newModel->generation))
 		{
 			engine.updateModel(*newModel);
 #if GRM_LOAD_TRACE
 			traced.newModel();
 #endif
 		}
+	if (const auto *moved = levelExchange.consume())
+		if (!patternsMode && soundSwitch.accepts(moved->generation))
+			engine.setLevels(*moved);
 	soundSwitch.beginBlock(engine);
 	engine.setHeard(channels.heard());
 

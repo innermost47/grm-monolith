@@ -364,10 +364,10 @@ namespace grmtest
 
 			Model fromParameters;
 			fromParameters.generation = own.data->soundGeneration.load();
-			const bool stale = !own.soundSwitch->accepts(fromParameters);
+			const bool stale = !own.soundSwitch->accepts(fromParameters.generation);
 			own.data->soundGeneration.fetch_add(1); // PatternSoundSync wrote the pattern's sound into the parameters
 			fromParameters.generation = own.data->soundGeneration.load();
-			ok &= check(stale && own.soundSwitch->accepts(fromParameters),
+			ok &= check(stale && own.soundSwitch->accepts(fromParameters.generation),
 						"a model solved from the parameters before they hold the new sound is refused, a newer one taken");
 			return ok;
 		}

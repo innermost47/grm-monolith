@@ -13,8 +13,7 @@ namespace instrument
 	{
 		occupied.reset();
 		first = piano::KEY_COUNT;
-		for (int i = 0; i < offset.back(); ++i)
-			modes[i].x = modes[i].v = 0.0;
+		modes.still(0, offset.back());
 	}
 
 	void FreeStrings::configure(const PianoString *keys, double sampleRate, double amount)
@@ -42,9 +41,10 @@ namespace instrument
 				const double loss = response.decay - response.sharedDecay + n * n * response.quadraticDecay;
 				const double radius = std::exp(-dt * loss);
 				const double angle = 2.0 * PI * hz * dt;
-				modes[count++] = {radius * std::cos(angle), radius * std::sin(angle), n % 2 ? port : -port};
+				modes.set(count++, radius * std::cos(angle), radius * std::sin(angle), n % 2 ? port : -port);
 			}
 			offset[k + 1] = count;
+			weights[k] = (offset[k + 1] - offset[k]) * port * port;
 		}
 	}
 
@@ -57,11 +57,10 @@ namespace instrument
 		// Transfer normalized motion once, before the next direct strike.
 		for (int i = offset[key]; i < offset[key + 1]; ++i)
 		{
-			auto &mode = modes[i];
-			if (mode.x != 0.0 || mode.v != 0.0)
+			if (modes.x(i) != 0.0 || modes.v(i) != 0.0)
 			{
-				bank.acceptMotion(i - offset[key], mode.x, mode.v, dt);
-				mode.x = mode.v = 0.0;
+				bank.acceptMotion(i - offset[key], modes.x(i), modes.v(i), dt);
+				modes.still(i, 1);
 			}
 		}
 	}
@@ -71,19 +70,15 @@ namespace instrument
 		if (!scale)
 			return;
 		const int start = lifted ? 0 : damper::LAST_DAMPED + 1 - piano::FIRST_NOTE;
-		for (int i = offset[first]; i < offset[start]; ++i)
-			modes[i].x = modes[i].v = 0.0;
+		if (offset[first] < offset[start])
+			modes.still(offset[first], offset[start] - offset[first]);
 		first = start;
 		for (int k = first; k < piano::KEY_COUNT; ++k)
 		{
 			if (occupied[k])
 				continue;
-			for (int i = offset[k]; i < offset[k + 1]; ++i)
-			{
-				auto &m = modes[i];
-				force += m.advance();
-				weight += m.port * m.port;
-			}
+			force += modes.advance(offset[k], offset[k + 1] - offset[k]);
+			weight += weights[k];
 		}
 	}
 
@@ -91,16 +86,12 @@ namespace instrument
 	{
 		for (int k = first; k < piano::KEY_COUNT; ++k)
 			if (!occupied[k])
-				for (int i = offset[k]; i < offset[k + 1]; ++i)
-					modes[i].move(distance);
+				modes.move(offset[k], offset[k + 1] - offset[k], distance);
 		occupied.reset();
 	}
 
 	double FreeStrings::energy() const
 	{
-		double sum = 0.0;
-		for (int i = 0; i < offset.back(); ++i)
-			sum += modes[i].energy();
-		return sum;
+		return modes.energy(0, offset.back());
 	}
 }

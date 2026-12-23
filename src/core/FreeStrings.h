@@ -6,7 +6,7 @@
 #include <memory>
 #include "core/DamperConstants.hpp"
 #include "core/PianoConstants.hpp"
-#include "models/PassiveMode.hpp"
+#include "core/PassiveModes.h"
 #include "models/PianoString.hpp"
 
 namespace instrument
@@ -26,7 +26,8 @@ namespace instrument
 		double energy() const;
 
 	private:
-		std::unique_ptr<PassiveMode[]> modes = std::make_unique<PassiveMode[]>(damper::PASSIVE_CAPACITY);
+		PassiveModes modes{damper::PASSIVE_CAPACITY};
+		std::array<double, piano::KEY_COUNT> weights{}; // of each key on the bridge
 		std::array<int, piano::KEY_COUNT + 1> offset{};
 		std::bitset<piano::KEY_COUNT> occupied;
 		const PianoString *scale = nullptr;

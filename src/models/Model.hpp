@@ -30,5 +30,6 @@ namespace instrument
 		// SequencerData::soundGeneration when the parameters were read: a model older than the last pattern sound
 		// written into them is stale (PatternSoundSwitch).
 		std::uint32_t generation = 0;
+		std::uint32_t rank = 0; // MixLevels::rank
 	};
 }

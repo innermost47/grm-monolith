@@ -107,6 +107,26 @@ namespace grmtest
 			ok &= expect(!mixed, "a preset written one parameter at a time is solved once, never half loaded");
 		}
 
+		{
+			const auto models = std::make_unique<instrument::TripleBuffer<instrument::Model>>();
+			instrument::TripleBuffer<instrument::MixLevels> faders;
+			FakeParameterSource desk;
+			instrument::SolverThread light(desk, *models, nullptr, nullptr, nullptr, &faders);
+			light.setSampleRate(48000.0);
+			ok &= waitForModel(*models, received, [](const auto &) { return true; }, WAIT_TIMEOUT);
+			desk.set("m2_out_mix", 0.61f);
+			desk.set("coup_level", -7.0f);
+			const auto rank = received.rank;
+			const bool solved = waitForModel(*models, received, [](const auto &) { return true; }, QUIET_PERIOD);
+			const auto *moved = faders.consume();
+			ok &= expect(!solved && moved != nullptr && moved->modules[1] == 0.61f && moved->master == -7.0 && moved->rank > rank,
+						 "faders that move alone are sent as they are, and nothing is solved");
+			desk.set("m2_size", 0.7f);
+			ok &= expect(waitForModel(*models, received, [&](const auto &m) { return m.modules[1].size == 0.7f; }, WAIT_TIMEOUT) &&
+							 received.modules[1].outMix == 0.61f && received.rank > moved->rank,
+						 "the next model has them");
+		}
+
 		return ok;
 	}
 }

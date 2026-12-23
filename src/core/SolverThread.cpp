@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iterator>
 #include <vector>
+#include "core/MixerConstants.hpp"
 #include "core/NetworkSolver.h"
 #include "core/NoteFades.h"
 #include "core/ParameterRegistry.h"
@@ -21,8 +22,8 @@ namespace instrument
 	}
 
 	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out, const SequencerData *sequencerData,
-							   TripleBuffer<PatternModel> *patternOutput, TripleBuffer<SolvedBodies> *window)
-		: source(src), output(out), sequencer(sequencerData), shown(window)
+							   TripleBuffer<PatternModel> *patternOutput, TripleBuffer<SolvedBodies> *window, TripleBuffer<MixLevels> *levels)
+		: source(src), output(out), sequencer(sequencerData), shown(window), faders(levels)
 	{
 		if (sequencer != nullptr && patternOutput != nullptr)
 			patternSounds = std::make_unique<PatternSoundSolver>(*sequencer, *patternOutput);
@@ -36,6 +37,17 @@ namespace instrument
 			worker.join();
 	}
 
+	void SolverThread::sendFaders(const Settings &settings, std::uint32_t generation, std::uint32_t rank)
+	{
+		auto &levels = faders->writeSlot();
+		for (int m = 0; m < NUM_MODULES; ++m)
+			levels.modules[m] = settings[ParameterRegistry::modulePrefix(m) + mixer::LEVEL_ID];
+		levels.master = settings[mixer::MASTER_ID];
+		levels.generation = generation;
+		levels.rank = rank;
+		faders->publish();
+	}
+
 	void SolverThread::run()
 	{
 		const auto &defs = ParameterRegistry::definitions();
@@ -43,6 +55,10 @@ namespace instrument
 		std::vector<float> lastValues(defs.size());
 		for (std::size_t i = 0; i < defs.size(); ++i)
 			lastValues[i] = settings.values[defs[i].id];
+		std::vector<bool> isFader(defs.size());
+		for (std::size_t i = 0; i < defs.size(); ++i)
+			isFader[i] = faders != nullptr && mixer::isLevel(defs[i].id);
+		std::uint32_t rank = 0;
 
 		double solvedRate = 0.0;
 		bool dirty = true;
@@ -52,7 +68,7 @@ namespace instrument
 		while (!shouldStop.load())
 		{
 			std::uint32_t generation = 0;
-			bool selectorMoved = false;
+			bool selectorMoved = false, faderMoved = false;
 			const auto read = [&]
 			{
 				// Read before the parameters (PatternSoundSync writes them, then raises it).
@@ -66,7 +82,7 @@ namespace instrument
 						lastValues[i] = val;
 						settings.values[defs[i].id] = val;
 						selectorMoved |= defs[i].type == ParamType::Choice;
-						changed = true;
+						(isFader[i] ? faderMoved : changed) = true;
 					}
 				}
 				dirty |= changed;
@@ -89,6 +105,7 @@ namespace instrument
 				if (NetworkSolver::solve(settings, rate, slot, &roomCache))
 				{
 					slot.generation = generation;
+					slot.rank = ++rank;
 					output.publish(); // the sound first; nobody writes in this slot before the next solve
 					if (shown != nullptr)
 					{
@@ -99,6 +116,8 @@ namespace instrument
 				solvedRate = rate;
 				dirty = false;
 			}
+			else if (faderMoved)
+				sendFaders(settings, generation, ++rank);
 			if (patternSounds != nullptr)
 				patternSounds->update(rate, &roomCache);
 

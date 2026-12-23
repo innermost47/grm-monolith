@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ResonatorBank.h"
+#include "core/simd/ModalKernels.h"
 #include "core/BodyConstants.hpp"
 #include <algorithm>
 #include <cmath>
@@ -471,20 +472,13 @@ namespace instrument
 
 	double ResonatorBank::bridgeForce() const
 	{
-		double sum = 0.0;
-		for (int k = 0; k < terminationCount; ++k)
-			sum += reaction[k] * (q[k] + q1[k]);
-		return sum;
+		const auto &kernels = ModalKernels::get();
+		return kernels.dot(terminationCount, reaction, q) + kernels.dot(terminationCount, reaction, q1);
 	}
 
 	void ResonatorBank::moveBridge(double distance)
 	{
-		for (int k = 0; k < terminationCount; ++k)
-		{
-			const double delta = motion[k] * distance;
-			q[k] -= delta;
-			q1[k] -= delta;
-		}
+		ModalKernels::get().shift(terminationCount, motion, distance, q, q1);
 	}
 
 	double ResonatorBank::transverseEnergy(double dt) const
@@ -501,23 +495,11 @@ namespace instrument
 		return 0.5 * mass * sum / (dt * dt) + jawari.storedEnergy(count, q, q1);
 	}
 
-	double ResonatorBank::couplingDisplacement() const
-	{
-		double y = 0.0;
-		for (int k = 0; k < count; ++k)
-			y += at_p_cur[k] * q[k];
-		return y;
-	}
+	double ResonatorBank::couplingDisplacement() const { return ModalKernels::get().dot(count, at_p_cur, q); }
 
 	double ResonatorBank::volumeDisplacement() const { return surfaceArea * airSqueeze(); }
 
-	double ResonatorBank::airSqueeze() const
-	{
-		double y = 0.0;
-		for (int k = 0; k < count; ++k)
-			y += at_v[k] * q[k];
-		return y;
-	}
+	double ResonatorBank::airSqueeze() const { return ModalKernels::get().dot(count, at_v, q); }
 
 	double ResonatorBank::shine(ModuleLight &light, double dt, const SoundPath &path, bool pushes) const
 	{
@@ -551,6 +533,17 @@ namespace instrument
 	DrivePoint ResonatorBank::drivePoint(double dt, double couplingForce) const
 	{
 		DrivePoint point;
+		if (courseSize == 1)
+		{
+			const auto felt = ModalKernels::get().look({count, steps, a1, a2, b, damperRadius, at_e, q, q1, at_p_cur, couplingForce});
+			point.displacement = felt.displacement;
+			// Over the two samples around this one, a force gives the modes exactly the work it does: lips and a bore that lean
+			// hard on each other never make energy between them.
+			const double share = centred ? 0.5 : 1.0;
+			point.freeVelocity = share * (felt.moved + (centred ? felt.came * steps : 0.0)) / dt;
+			point.admittance = share * felt.yields / dt;
+			return point;
+		}
 		for (int k = 0; k < count; k += courseSize)
 		{
 			double free = 0.0, sum = 0.0, compliance = 0.0;
@@ -562,19 +555,9 @@ namespace instrument
 				compliance += given;
 				point.displacement += at_e[j] * q[j];
 			}
-			const double feedback = courseSize > 1 ? courseSize * projection[k / courseSize] : 0.0;
+			const double feedback = courseSize * projection[k / courseSize];
 			point.freeVelocity += at_e[k] * (free - feedback * sum);
 			point.admittance += at_e[k] * at_e[k] * compliance * (1.0 - feedback);
-		}
-		if (centred)
-		{
-			// Over the two samples around this one, a force gives the modes exactly the work it does: lips and a bore that lean
-			// hard on each other never make energy between them.
-			double before = 0.0;
-			for (int k = 0; k < count; ++k)
-				before += at_e[k] * (q[k] - q1[k]) * steps;
-			point.freeVelocity = 0.5 * (point.freeVelocity + before);
-			point.admittance *= 0.5;
 		}
 		point.freeVelocity /= dt;
 		point.admittance /= dt;
@@ -716,27 +699,25 @@ namespace instrument
 	// One step of every mode under forces that last the whole sample (dt): what it adds to the velocity heard over it.
 	double ResonatorBank::advance(double exciterForce, double couplingForce, double dt, const double *contactForces, int contacts)
 	{
-		double v_p = 0.0;
-		double previous[JIVA_MODE_CAPACITY];
+		const auto &kernels = ModalKernels::get();
+		double previous[JIVA_MODE_CAPACITY], extra[BANK_MODE_CAPACITY];
 		if (jawari.active())
 			std::copy_n(q1, count, previous);
-		for (int k = 0; k < count; ++k)
+		const bool driven = contacts > 0 || aside != 0.0;
+		if (driven)
 		{
-			double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
+			std::fill_n(extra, count, 0.0);
 			for (int g = 0; g < contacts; ++g)
-				drive += at_c[g][k] * contactForces[g];
-			if (aside != 0.0 && k < MODES_PER_MODULE)
-				drive -= at_s[k] * aside;
-			double q_next = freeDisplacement(k) + b[k] * drive;
-			double v_k = (q_next - q[k]) / dt;
-			q1[k] = q[k];
-			q[k] = q_next;
-
-			at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
-			if (centred)
-				at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips that slide along the body
-			v_p += at_p_cur[k] * v_k;
+				for (int k = 0; k < count; ++k)
+					extra[k] += at_c[g][k] * contactForces[g];
+			for (int k = 0; aside != 0.0 && k < std::min(count, MODES_PER_MODULE); ++k)
+				extra[k] -= at_s[k] * aside;
 		}
+		double v_p = kernels.step({count, a1, a2, b, damperRadius, at_e, at_p, driven ? extra : nullptr, q, q1, at_p_cur,
+								   exciterForce, couplingForce, PICKUP_SMOOTHING}) / dt;
+		if (centred)
+			for (int k = 0; k < count; ++k)
+				at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips that slide along the body
 		if (jawari.active())
 		{
 			double carried = 0.0;

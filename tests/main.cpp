@@ -5,6 +5,8 @@
 #include "TestRunner.h"
 #include "cases/AppFoldersTest.h"
 #include "cases/BesselTest.h"
+#include "cases/FaderMoveTest.h"
+#include "cases/ModalKernelsTest.h"
 #include "cases/ChoiceIconTest.h"
 #include "cases/ReleaseVersionTest.h"
 #include "cases/SnareUnitTest.h"
@@ -212,6 +214,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ChoiceIconTest>());
 		runner.add(std::make_unique<AppFoldersTest>());
 		runner.add(std::make_unique<BesselTest>());
+		runner.add(std::make_unique<FaderMoveTest>());
+		runner.add(std::make_unique<ModalKernelsTest>());
 		runner.add(std::make_unique<ReleaseVersionTest>());
 		runner.add(std::make_unique<SnareUnitTest>());
 		runner.add(std::make_unique<DidjeridooTest>());

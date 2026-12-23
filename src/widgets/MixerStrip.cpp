@@ -10,7 +10,6 @@ using Kind = instrument::MixerChannel::Kind;
 namespace
 {
 	constexpr int NAME = 22, INSTRUMENT = 16, KEYS = 26, HEAD = 34, GAP = 5, EDGE = 4;
-	constexpr const char *MASTER_LEVEL_ID = "coup_level";
 }
 
 MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : ui(context), channel(carried)
@@ -34,7 +33,7 @@ void MixerStrip::carryModule()
 	const auto colour = ui::moduleColour(module);
 	auto &processor = ui.processor;
 	setName(prefix + "strip");
-	level = std::make_unique<Fader>(ui, prefix + "out_mix", colour, [&processor, module] { return std::array<float, 2>{processor.getModulePeakL(module), processor.getModulePeakR(module)}; });
+	level = std::make_unique<Fader>(ui, prefix + instrument::mixer::LEVEL_ID, colour, [&processor, module] { return std::array<float, 2>{processor.getModulePeakL(module), processor.getModulePeakR(module)}; });
 	pan = std::make_unique<ParamKnob>(ui, prefix + "pan", colour, ParamKnob::Value::Beside);
 	instrument = std::make_unique<InstrumentName>(ui, module);
 	instrument->setJustificationType(juce::Justification::centred);
@@ -55,8 +54,8 @@ void MixerStrip::carryMaster()
 	const juce::Colour gold(ui::palette().gold);
 	auto &processor = ui.processor;
 	setName("Master strip");
-	level = std::make_unique<Fader>(ui, MASTER_LEVEL_ID, gold, [&processor] { return std::array<float, 2>{processor.getMasterPeakL(), processor.getMasterPeakR()}; });
-	gain = std::make_unique<ParamValue>(ui, MASTER_LEVEL_ID, gold, juce::Justification::centred);
+	level = std::make_unique<Fader>(ui, instrument::mixer::MASTER_ID, gold, [&processor] { return std::array<float, 2>{processor.getMasterPeakL(), processor.getMasterPeakR()}; });
+	gain = std::make_unique<ParamValue>(ui, instrument::mixer::MASTER_ID, gold, juce::Justification::centred);
 	gain->textOf = [](double db) { return juce::String(db, 1) + " dB"; };
 }
 

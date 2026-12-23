@@ -7,9 +7,11 @@
 #include "core/ParameterSource.h"
 #include "core/PatternSoundSolver.h"
 #include "core/TripleBuffer.hpp"
+#include "models/MixLevels.hpp"
 #include "models/Model.hpp"
 #include "models/PatternModel.hpp"
 #include "models/SequencerData.h"
+#include "models/Settings.hpp"
 #include "models/SolvedBodies.hpp"
 
 namespace instrument
@@ -22,7 +24,8 @@ namespace instrument
 	{
 	public:
 		SolverThread(const ParameterSource &source, TripleBuffer<Model> &output, const SequencerData *sequencer = nullptr,
-					 TripleBuffer<PatternModel> *patternOutput = nullptr, TripleBuffer<SolvedBodies> *shown = nullptr);
+					 TripleBuffer<PatternModel> *patternOutput = nullptr, TripleBuffer<SolvedBodies> *shown = nullptr,
+					 TripleBuffer<MixLevels> *faders = nullptr);
 		~SolverThread();
 
 		SolverThread(const SolverThread &) = delete;
@@ -32,11 +35,13 @@ namespace instrument
 
 	private:
 		void run();
+		void sendFaders(const Settings &settings, std::uint32_t generation, std::uint32_t rank);
 
 		const ParameterSource &source;
 		TripleBuffer<Model> &output;
 		const SequencerData *sequencer;
 		TripleBuffer<SolvedBodies> *shown; // the bodies alone, for the window
+		TripleBuffer<MixLevels> *faders;   // when only they have moved: nothing to solve
 		std::unique_ptr<PatternSoundSolver> patternSounds;
 		std::atomic<bool> shouldStop{false};
 		std::atomic<double> sampleRate{0.0};

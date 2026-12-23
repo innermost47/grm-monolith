@@ -4,7 +4,7 @@
 #include <array>
 #include "core/exciters/PluckExciter.h"
 #include <memory>
-#include "models/PassiveMode.hpp"
+#include "core/PassiveModes.h"
 #include "models/SoundLight.hpp"
 #include "models/SoundPath.hpp"
 #include "models/TarabPlan.hpp"
@@ -32,7 +32,7 @@ namespace instrument
 		int nextRow = -1, step = 1, firstRow = 0, elapsed = 0;
 		double gapSamples = 0.0, sweepVelocity = 0.0;
 		static constexpr int CAPACITY = tarab::CAPACITY * MODES_PER_MODULE;
-		std::unique_ptr<PassiveMode[]> modes = std::make_unique<PassiveMode[]>(CAPACITY);
+		PassiveModes modes{CAPACITY};
 		std::unique_ptr<double[]> pickups = std::make_unique<double[]>(CAPACITY);
 		std::unique_ptr<double[]> drives = std::make_unique<double[]>(CAPACITY);
 		std::array<PluckExciter, tarab::CAPACITY> nails;

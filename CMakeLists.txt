@@ -109,6 +109,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyDelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KnobGlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyboardVoices.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/ModalKernels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AppFolders.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareBed.cpp
@@ -269,6 +271,15 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/light/LightBoard.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/light/PitchColour.cpp
 )
+
+# One file is compiled for processors that take four doubles at once, and only runs on them (src/core/simd). A property of a
+# source belongs to a folder: each folder that compiles the core calls this.
+function(grm_widen)
+    if(MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+        set_source_files_properties("${PROJECT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp" PROPERTIES COMPILE_OPTIONS "/arch:AVX")
+    endif()
+endfunction()
+grm_widen()
 
 target_sources(GrmMonolith PRIVATE
     ${GRM_CORE_SOURCES}

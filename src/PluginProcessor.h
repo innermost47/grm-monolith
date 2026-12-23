@@ -122,6 +122,7 @@ private:
 	instrument::ApvtsParameterSource parameterSource;
 	instrument::MixerChannels channels{parameterSource};
 	instrument::TripleBuffer<instrument::Model> modelExchange;
+	instrument::TripleBuffer<instrument::MixLevels> levelExchange;
 	instrument::TripleBuffer<instrument::SolvedBodies> shownBodies;
 	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;

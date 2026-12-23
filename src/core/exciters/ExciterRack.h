@@ -29,7 +29,8 @@ namespace instrument
 		bool pushingString() const { return current == &pluck && pluck.pushing(); }
 		void retunePluck(const ExcitationContext &context) { pluck.retune(context); }
 		void hammerOn(const ExcitationContext &context);
-		bool needsDrivePoint() const { return current != nullptr && (current != &strike || usesHammer()); }
+		// Those that feel how the body moves under them: a plectrum, a shaken hand and a pair of lungs do not.
+		bool needsDrivePoint() const { return current == &bow || current == &jet || current == &lips || current == &reed || usesHammer(); }
 		bool isActive() const;
 		// See VoiceExciter, 0 for every other exciter.
 		double nasalFlow() const { return current == &voice ? voice.nasalFlow() : 0.0; }
