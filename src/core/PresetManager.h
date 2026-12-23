@@ -7,6 +7,7 @@
 #include "core/InstrumentNames.h"
 #include "core/KnobRests.h"
 #include "core/PresetLibrary.h"
+#include "models/SoundEntry.hpp"
 
 namespace instrument
 {
@@ -32,17 +33,21 @@ namespace instrument
 		bool hasUserPreset(const juce::String &name) const { return library.exists(name); }
 
 		juce::StringArray userPresetNames() const { return library.names(); }
+		juce::String userCategory(const juce::String &name) const { return library.category(name); }
 		static const juce::StringArray &factoryNames();
+		// The factory presets in the order of their shelves, by the name of their program; `index` is their rank among the factory programs.
+		static const std::vector<SoundEntry> &shelves();
+		static juce::String titleOf(const juce::String &name) { return name.fromLastOccurrenceOf("/", false, false).trim(); } // without "Factory"
 		// The parameters of a factory preset, brought up to date; nullptr when there is none of that name.
 		static std::unique_ptr<juce::XmlElement> factorySound(const juce::String &name);
 		// Saves the current sound as `name` (an existing preset of that name is replaced) and selects it.
-		bool saveUser(const juce::String &name);
+		bool saveUser(const juce::String &name, const juce::String &category = {});
 		bool loadUser(const juce::String &name);
-		// The loaded user preset: saved again with the current sound, renamed (refused when the name is taken),
-		// deleted. False when no user preset is loaded or the file operation fails.
-		bool saveCurrent();
-		bool renameCurrent(const juce::String &name);
-		bool removeCurrent();
+		// A user preset, loaded or not: renamed (refused when the name is taken), put in a category, deleted (what is heard
+		// stays). False when there is none of that name or the file operation fails.
+		bool renameUser(const juce::String &from, const juce::String &to);
+		bool moveUser(const juce::String &name, const juce::String &category) { return library.setCategory(name, category); }
+		bool removeUser(const juce::String &name);
 		// The rests of the knobs of a preset, which an older session did not keep; none when there is no such preset.
 		KnobRests::Values restsOf(const juce::String &name) const;
 		// Shows `name` as the loaded preset without loading it (a pattern's sound came from it); "" or a preset
@@ -66,6 +71,7 @@ namespace instrument
 		bool loadFactory(int slot, int program);
 		void setSelection(int index, const juce::String &name);
 		void select(const juce::String &name, bool notify = true);
+		void listChanged();
 
 		juce::AudioProcessorValueTreeState &apvts;
 		InstrumentNames &names; // of the current sound

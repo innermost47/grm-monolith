@@ -28,7 +28,7 @@ namespace instrument
 		static void apply(State &state, KnobRests &rests, int module, const ModuleSound &sound);
 
 		const PresetLibrary &files() const { return library; }
-		bool save(const juce::String &name, const ModuleSound &sound) const;
+		bool save(const juce::String &name, const ModuleSound &sound, const juce::String &category = {}) const;
 		std::optional<ModuleSound> read(const juce::String &name) const;
 
 		static constexpr const char *FOLDER = "Modules"; // in that of the presets

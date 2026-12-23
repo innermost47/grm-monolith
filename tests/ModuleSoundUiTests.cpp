@@ -3,7 +3,7 @@
 #include "core/KeyRangeConstants.hpp"
 #include "core/ModuleSounds.h"
 #include "models/ModuleGeom.hpp"
-#include "support/EditorHarness.hpp"
+#include "support/SoundBrowsing.hpp"
 #include "widgets/ModuleSoundButton.h"
 #include <cstdio>
 #include <set>
@@ -62,15 +62,7 @@ int main()
 		return missing(__LINE__);
 	const auto choose = [&](const juce::String &name)
 	{
-		const auto menu = sounds->menu();
-		for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
-			if (item.getItem().text == name && item.getItem().action)
-			{
-				item.getItem().action();
-				flushChanges();
-				return true;
-			}
-		return false;
+		return takeSound(editor, sounds, name);
 	};
 	set(state, "m3_pan", -0.4f);
 	set(state, "m3_distance", 3.0f);
@@ -94,7 +86,10 @@ int main()
 	// Saved by its dialog, then taken by another module.
 	set(state, "m3_force", 1.5f);
 	const auto mine = ModuleSounds::capture(state, 2);
-	check(choose("Save this sound..."), "the menu saves");
+	auto *browser = openBrowser(editor, sounds);
+	if (!browser)
+		return missing(__LINE__);
+	browser->saveNew();
 	auto *dialog = findVisible<Modal>(editor, [](const Modal &) { return true; });
 	auto *field = dialog ? findVisible<juce::TextEditor>(*dialog, [](const auto &) { return true; }) : nullptr;
 	auto *accept = dialog ? button(*dialog, "Save") : nullptr;
@@ -102,6 +97,7 @@ int main()
 		return missing(__LINE__);
 	field->setText("My strings");
 	accept->onClick();
+	browser->onDone();
 	flushChanges();
 	check(folder.getChildFile(ModuleSounds::FOLDER).getChildFile("My strings.grmpreset").existsAsFile() && !processor->getPresetManager().userPresetNames().contains("My strings"),
 		"in a folder of its own, not among the presets");

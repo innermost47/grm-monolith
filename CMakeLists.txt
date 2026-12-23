@@ -371,6 +371,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModuleFace.cpp
     src/widgets/ModulePlace.cpp
     src/widgets/ModulePowerSwitch.cpp
+    src/widgets/ModuleShelf.cpp
     src/widgets/ModuleSoundButton.cpp
     src/widgets/ModuleTabs.cpp
     src/widgets/ModuleViews.cpp
@@ -407,6 +408,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomKeySettings.cpp
     src/widgets/RoomPlan.cpp
     src/widgets/RoomZoom.cpp
+    src/widgets/RowList.cpp
     src/widgets/Segments.cpp
     src/widgets/SequencerDock.cpp
     src/widgets/SwitchRow.cpp
@@ -418,7 +420,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/LaneLoop.cpp
     src/widgets/LaneDrone.cpp
     src/widgets/ParamIcon.cpp
+    src/widgets/SoundBrowser.cpp
     src/widgets/SympathyGraph.cpp
+    src/widgets/TemplateShelf.cpp
     src/widgets/TrackLane.cpp
     src/widgets/TransportBar.cpp
     src/widgets/LibraryMenu.cpp

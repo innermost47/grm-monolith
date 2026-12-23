@@ -31,17 +31,43 @@ namespace instrument
 		return folder.getChildFile(legalName(name) + FILE_EXTENSION);
 	}
 
-	bool PresetLibrary::write(const juce::String &name, const juce::XmlElement &state) const
+	bool PresetLibrary::write(const juce::String &name, const juce::XmlElement &state, const juce::String &wanted) const
 	{
 		if (legalName(name).isEmpty() || !folder.createDirectory())
 			return false;
-		return state.writeTo(fileOf(name));
+		const auto place = wanted.trim().isNotEmpty() ? wanted.trim() : category(name);
+		if (place.isEmpty())
+			return state.writeTo(fileOf(name));
+		juce::XmlElement placed(state);
+		placed.setAttribute(CATEGORY, place);
+		return placed.writeTo(fileOf(name));
+	}
+
+	juce::String PresetLibrary::category(const juce::String &name) const
+	{
+		if (!exists(name))
+			return {};
+		const auto outside = juce::XmlDocument(fileOf(name)).getDocumentElement(true); // its first line says it
+		return outside != nullptr ? outside->getStringAttribute(CATEGORY).trim() : juce::String();
+	}
+
+	bool PresetLibrary::setCategory(const juce::String &name, const juce::String &wanted) const
+	{
+		const auto state = read(name); // which leaves its category behind
+		if (state == nullptr)
+			return false;
+		if (wanted.trim().isNotEmpty())
+			state->setAttribute(CATEGORY, wanted.trim());
+		return state->writeTo(fileOf(name));
 	}
 
 	std::unique_ptr<juce::XmlElement> PresetLibrary::read(const juce::String &name) const
 	{
 		const auto file = fileOf(name);
-		return file.existsAsFile() ? juce::XmlDocument::parse(file) : nullptr;
+		auto state = file.existsAsFile() ? juce::XmlDocument::parse(file) : nullptr;
+		if (state != nullptr)
+			state->removeAttribute(CATEGORY); // of the file, not of the sound
+		return state;
 	}
 
 	bool PresetLibrary::exists(const juce::String &name) const

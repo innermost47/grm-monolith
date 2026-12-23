@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/CoreConstants.hpp"
+#include "core/FactoryShelves.hpp"
 #include "core/GestureConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/KnobWriter.h"
@@ -23,7 +24,13 @@ namespace instrument
 	{
 		constexpr const char *FILE_TAG = "MODULE_SOUND";
 
-		juce::String titleOf(const juce::String &preset) { return preset.fromLastOccurrenceOf("/", false, false).trim(); }
+		// A module of an ensemble stands with its own kind.
+		std::string shelfOf(const ModuleSound &sound, const juce::String &category)
+		{
+			if (category != factoryShelves::TOGETHER)
+				return category.toStdString();
+			return static_cast<int>(sound.values.at("geom")) == GEOM_MEMBRANE ? factoryShelves::DRUMS : factoryShelves::STRINGS;
+		}
 
 		// The suffixes a sound is made of, in the order of the registry.
 		const std::vector<std::string> &suffixes()
@@ -83,9 +90,9 @@ namespace instrument
 		static const auto all = []
 		{
 			std::vector<ModuleSound> sounds;
-			for (const auto &preset : PresetManager::factoryNames())
+			for (const auto &preset : PresetManager::shelves())
 			{
-				const auto saved = PresetManager::factorySound(preset);
+				const auto saved = PresetManager::factorySound(preset.name);
 				if (saved == nullptr)
 					continue;
 				const SavedParameters parameters(*saved);
@@ -98,7 +105,7 @@ namespace instrument
 					if (heard && std::find(found.begin(), found.end(), sound) == found.end())
 						found.push_back(std::move(sound));
 				}
-				const auto title = titleOf(preset).toStdString();
+				const auto title = PresetManager::titleOf(preset.name).toStdString();
 				for (std::size_t i = 0; i < found.size(); ++i)
 				{
 					const auto named = [&](const ModuleSound &one)
@@ -112,7 +119,8 @@ namespace instrument
 					const auto instrument = named(found[i]);
 					const auto alike = [&](const ModuleSound &other) { return named(other) == instrument; };
 					const auto before = std::count_if(found.begin(), found.begin() + static_cast<std::ptrdiff_t>(i), alike);
-					found[i].name = found.size() == 1 ? title : title + ": " + instrument + (before > 0 ? " " + std::to_string(before + 1) : std::string());
+					found[i].name = found.size() == 1 || (instrument == title && before == 0) ? title : title + ": " + instrument + (before > 0 ? " " + std::to_string(before + 1) : std::string());
+					found[i].category = shelfOf(found[i], preset.category);
 				}
 				sounds.insert(sounds.end(), found.begin(), found.end());
 			}
@@ -124,7 +132,7 @@ namespace instrument
 	std::optional<ModuleSound> ModuleSounds::ofPreset(const juce::String &title, int module)
 	{
 		for (const auto &name : PresetManager::factoryNames())
-			if (titleOf(name) == title)
+			if (PresetManager::titleOf(name) == title)
 				if (const auto saved = PresetManager::factorySound(name))
 					return extract(SavedParameters(*saved), module);
 		return std::nullopt;
@@ -149,7 +157,7 @@ namespace instrument
 		knobs.place(power::ID, 1.0); // it is chosen to be heard
 	}
 
-	bool ModuleSounds::save(const juce::String &name, const ModuleSound &sound) const
+	bool ModuleSounds::save(const juce::String &name, const ModuleSound &sound, const juce::String &category) const
 	{
 		// As a preset holds its first module, so that an older sound is brought up to date the same way.
 		juce::XmlElement parameters(FILE_TAG);
@@ -160,7 +168,7 @@ namespace instrument
 			param->setAttribute(APVTS_PARAM_ID, prefix + juce::String(suffix));
 			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(value));
 		}
-		return library.write(name, parameters);
+		return library.write(name, parameters, category);
 	}
 
 	std::optional<ModuleSound> ModuleSounds::read(const juce::String &name) const

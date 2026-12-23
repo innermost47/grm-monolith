@@ -14,7 +14,7 @@ ProjectBar::ProjectBar(UiContext &context, ProjectFlow *projects) : ui(context),
 	addAndMakeVisible(logo);
 	if (flow == nullptr)
 		return;
-	name.setTooltip("The project: a new one, open, save");
+	name.setTooltip("The project: the sounds, the sequences and the look, in one file. A new one, open, save");
 	name.onClick = [this] { showMenu(); };
 	save.setName("Save project");
 	save.onClick = [this] { flow->save(); };

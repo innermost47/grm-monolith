@@ -11,6 +11,7 @@ namespace instrument
 	{
 		std::string name;
 		std::map<std::string, float> values;
+		std::string category{}; // of the factory's
 		bool operator==(const ModuleSound &other) const { return values == other.values; }
 	};
 }

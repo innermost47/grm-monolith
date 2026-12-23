@@ -163,8 +163,6 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 	{
 		if (project)
 			project->save();
-		else
-			desk->presets().saveShortcut();
 		return true;
 	}
 	if (home)
@@ -321,11 +319,11 @@ void GrmMonolithPluginEditor::requestStandaloneClose(std::function<void()> finis
 		processor.syncPatternSound();
 		finish();
 	};
-	// A project without a file comes back as it is when the application starts again: only its sound may be worth a name.
+	// A project without a file comes back as it is when the application starts again: nothing to ask.
 	if (project && project->getProject().hasFile())
 		project->close(std::move(leave));
 	else
-		desk->presets().requestClose(std::move(leave));
+		leave();
 }
 
 void GrmMonolithPluginEditor::presentDialog(std::unique_ptr<Modal> shown)

@@ -3,7 +3,7 @@
 #include "core/BodyConstants.hpp"
 #include "core/ModulePower.hpp"
 #include "models/StringSet.hpp"
-#include "support/EditorHarness.hpp"
+#include "support/SoundBrowsing.hpp"
 #include "widgets/InstrumentName.h"
 #include "widgets/MixerStrip.h"
 #include "widgets/ModuleCard.h"
@@ -171,22 +171,15 @@ int main()
 	}
 
 	// With the sound of one module: saved, it is proposed its name; taken, the instrument is called by the name of the file.
-	const auto choose = [&](int module, const juce::String &line)
+	const auto opener = [&](int module)
 	{
 		showView(*w.processor, *w.editor, MainView::Focus, module);
-		auto *sounds = named<ModuleSoundButton>(*w.editor, "m" + juce::String(module + 1) + "_sounds");
-		const auto menu = sounds ? sounds->menu() : juce::PopupMenu();
-		for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
-			if (item.getItem().text == line && item.getItem().action)
-			{
-				item.getItem().action();
-				frames(*w.editor);
-				return true;
-			}
-		return false;
+		return named<ModuleSoundButton>(*w.editor, "m" + juce::String(module + 1) + "_sounds");
 	};
-	if (!choose(0, "Save this sound..."))
+	auto *browser = openBrowser(*w.editor, opener(0));
+	if (!browser)
 		return missing(__LINE__);
+	browser->saveNew();
 	auto *dialog = findVisible<Modal>(*w.editor, [](const Modal &) { return true; });
 	auto *field = dialog ? findVisible<juce::TextEditor>(*dialog, [](const auto &) { return true; }) : nullptr;
 	auto *accept = dialog ? button(*dialog, "Save") : nullptr;
@@ -196,9 +189,9 @@ int main()
 	field->setText("Warm sitar");
 	accept->onClick();
 	frames(*w.editor);
-	check(choose(2, "Warm sitar") && w.called(2) == "Warm sitar" && w.called(0) == "Grand sitar", "taken by another module, it brings the name it was saved under");
+	check(takeSound(*w.editor, opener(2), "Warm sitar") && w.called(2) == "Warm sitar" && w.called(0) == "Grand sitar", "taken by another module, it brings the name it was saved under");
 	check(w.processor->edits().move(false) && w.called(2) == "Tabla (dayan)", "one undo for the sound and its name");
-	check(choose(0, "Sitar and Tabla: Sitar") && w.called(0) == "Sitar", "a sound of the factory is called what it is");
+	check(takeSound(*w.editor, opener(0), "Sitar and Tabla: Sitar") && w.called(0) == "Sitar", "a sound of the factory is called what it is");
 	check(w.processor->edits().move(false) && w.called(0) == "Grand sitar" && w.rename(0, "") && w.called(0) == "Sitar", "left empty, it takes its own name back");
 
 	std::printf("%s\n", passed ? "PASS" : "FAIL");

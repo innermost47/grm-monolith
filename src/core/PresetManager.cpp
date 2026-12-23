@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PresetManager.h"
+#include "core/FactoryShelves.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
 #include "BinaryData.h"
@@ -30,6 +31,20 @@ namespace instrument
 	const juce::StringArray &PresetManager::factoryNames()
 	{
 		return factoryResources().getAllKeys();
+	}
+
+	const std::vector<SoundEntry> &PresetManager::shelves()
+	{
+		static const auto all = []
+		{
+			std::vector<SoundEntry> places;
+			for (const auto &place : factoryShelves::PLACES)
+				for (int i = 0; i < factoryNames().size(); ++i)
+					if (titleOf(factoryNames()[i]) == place.name)
+						places.push_back({factoryNames()[i], place.category, false, i});
+			return places;
+		}();
+		return all;
 	}
 
 	std::unique_ptr<juce::XmlElement> PresetManager::factorySound(const juce::String &name)
@@ -105,14 +120,14 @@ namespace instrument
 		}
 	}
 
-	bool PresetManager::saveUser(const juce::String &name)
+	bool PresetManager::saveUser(const juce::String &name, const juce::String &category)
 	{
 		const bool edited = dirty.exchange(false);
 		const auto parameters = apvts.copyState().createXml();
 		const auto sound = parameters != nullptr ? PresetState::sound(*parameters) : nullptr;
 		if (sound != nullptr)
 			InstrumentNames::write(*sound, names.all());
-		if (sound == nullptr || !library.write(name, *sound))
+		if (sound == nullptr || !library.write(name, *sound, category))
 		{
 			if (edited)
 				dirty.store(true);
@@ -183,11 +198,6 @@ namespace instrument
 		selectedName = name;
 	}
 
-	bool PresetManager::saveCurrent()
-	{
-		return isUserPreset() && saveUser(currentName());
-	}
-
 	bool PresetManager::discardChanges()
 	{
 		if (current == 0)
@@ -203,25 +213,43 @@ namespace instrument
 		return isUserPreset() && loadUser(currentName());
 	}
 
-	bool PresetManager::renameCurrent(const juce::String &name)
+	bool PresetManager::renameUser(const juce::String &from, const juce::String &to)
 	{
-		const auto oldName = currentName();
-		if (!isUserPreset() || !library.rename(oldName, name))
+		const auto oldName = PresetLibrary::legalName(from), newName = PresetLibrary::legalName(to);
+		const bool loaded = isUserPreset() && currentName() == oldName;
+		if (!library.rename(oldName, newName))
 			return false;
-		select(name);
+		if (loaded)
+			select(newName);
+		else
+			listChanged();
 		if (onPresetRenamed)
-			onPresetRenamed(oldName, currentName());
+			onPresetRenamed(oldName, newName);
 		return true;
 	}
 
-	bool PresetManager::removeCurrent()
+	bool PresetManager::removeUser(const juce::String &name)
 	{
-		if (!isUserPreset() || !library.remove(currentName()))
+		const bool loaded = isUserPreset() && currentName() == PresetLibrary::legalName(name);
+		if (!library.remove(name))
 			return false;
-		setSelection(NO_PRESET, {});
+		if (loaded)
+			setSelection(NO_PRESET, {});
+		listChanged();
+		return true;
+	}
+
+	// The files have moved in the list: the loaded one keeps its name and takes its new number.
+	void PresetManager::listChanged()
+	{
+		const auto name = currentName();
+		const auto own = library.names();
+		if (factorySelected)
+			setSelection(1 + own.size() + factoryNames().indexOf(name), name);
+		else if (current > 0)
+			setSelection(own.contains(name) ? 1 + own.indexOf(name) : NO_PRESET, own.contains(name) ? name : juce::String());
 		if (onProgramsChanged)
 			onProgramsChanged();
-		return true;
 	}
 
 	void PresetManager::showLoaded(const juce::String &name)

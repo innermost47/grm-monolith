@@ -3,7 +3,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "widgets/PresetBar.h"
-#include "support/EditorHarness.hpp"
+#include "support/SoundBrowsing.hpp"
+#include <algorithm>
 #include <cstdio>
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
@@ -43,8 +44,7 @@ namespace
 		{
 			processor->setCurrentProgram(slot + 1);
 			if (presets.currentName() != names[slot] || processor->getProgramName(slot + 1) != names[slot] ||
-				presets.isUserPreset() || presets.isDirty() || presets.saveCurrent() || presets.renameCurrent("Wrong") ||
-				presets.removeCurrent() || mode->getValue() != 1.f)
+				presets.isUserPreset() || presets.isDirty() || presets.renameUser(names[slot], "Wrong") || presets.removeUser(names[slot]) || mode->getValue() != 1.f)
 				return false;
 			auto settings = ParameterRegistry::defaults();
 			for (auto &entry : settings.values)
@@ -87,106 +87,121 @@ namespace
 		return PresetLibrary(folder, PresetLibrary::Removal::Permanently).remove("Piano") && restored;
 	}
 
-	bool shortcut(const juce::File &folder, const juce::String &name)
+	// Ctrl+S is that of the project, or of the DAW: a template is saved from its browser, and only there.
+	bool shortcut(const juce::File &folder)
 	{
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 		auto &presets = processor->getPresetManager();
-		auto *knob = processor->getAPVTS().getParameter("m1_hardness");
+		if (!presets.saveUser("Kept"))
+			return false;
+		const juce::File file = folder.getChildFile("Kept.grmpreset");
+		const auto before = file.loadFileAsString();
+		processor->getAPVTS().getParameter("m1_hardness")->setValueNotifyingHost(0.1f);
 		GrmMonolithPluginEditor editor(*processor);
-		const juce::KeyPress save('s', juce::ModifierKeys::commandModifier, 0);
-		auto saveAs = [&]
-		{
-			if (!editor.keyPressed(save))
-				return false;
-			auto *modal = grmtest::editor::findVisible<Modal>(editor, [](const Modal &item) { return !item.isDismissed(); });
-			return modal && click(*modal, "Cancel");
-		};
-		knob->setValueNotifyingHost(0.1f);
-		if (!saveAs() || !presets.isDirty() || !presets.saveUser(name))
-			return false;
-		knob->setValueNotifyingHost(0.75f);
-		if (editor.keyPressed(juce::KeyPress('S')) || !editor.keyPressed(save) || presets.isDirty())
-			return false;
-		knob->setValueNotifyingHost(0.25f);
-		return presets.loadUser(name) && knob->getValue() == 0.75f && saveAs();
+		const bool taken = editor.keyPressed(juce::KeyPress('S', juce::ModifierKeys::commandModifier, 0));
+		return taken != processor->isHostDriven() && presets.isDirty() && file.loadFileAsString() == before && presets.removeUser("Kept");
 	}
 
-	bool dawSave(const juce::File &folder, const juce::String &name)
+	// What a session holds comes back with the name of its template and its star, saved or not.
+	bool reopened(const juce::File &folder)
 	{
-		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
-		auto &presets = processor->getPresetManager();
-		if (!processor->isHostDriven() || !presets.loadUser(name))
-			return false;
-		auto *knob = processor->getAPVTS().getParameter("m1_hardness");
-		const auto saved = knob->getValue();
-		knob->setValueNotifyingHost(0.125f);
-		GrmMonolithPluginEditor editor(*processor);
-		if (editor.keyPressed(juce::KeyPress('S', juce::ModifierKeys::commandModifier, 0)) || !presets.isDirty())
-			return false;
-		auto *box = grmtest::editor::findVisible<juce::ComboBox>(editor, [](const auto &item)
-			{ return item.getComponentID() == "presetSelector"; });
-		return box && box->getText() == name && presets.loadUser(name) && knob->getValue() == saved;
-	}
-
-	bool roundTrip(const juce::File &folder, const juce::String &name, const juce::String &choice)
-	{
-		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
-		auto &presets = processor->getPresetManager();
-		auto &state = processor->getAPVTS();
-		auto *knob = state.getParameter("m1_hardness");
-		const auto original = knob->getValue();
-		if (!presets.saveUser(name))
-			return false;
-		state.getParameter(instrument::SEQ_MIDI_MODE_ID)->setValueNotifyingHost(1.0f);
-		if (presets.isDirty())
-			return false;
-		knob->setValueNotifyingHost(0.0f);
-		knob->setValueNotifyingHost(original);
-		if (!presets.isDirty())
-			return false; // Moving back to the same value still needs a decision.
-		knob->setValueNotifyingHost(1.0f);
-
 		juce::MemoryBlock snapshot;
-		{
-			std::unique_ptr<Modal> dialog;
-			PresetBar bar(presets, processor->edits(), true, [&](std::unique_ptr<Modal> shown) { dialog = std::move(shown); });
-			auto *selector = bar.findChildWithID("presetSelector");
-			auto *combo = dynamic_cast<juce::ComboBox *>(selector);
-			if (combo == nullptr || combo->getText() != name + " *")
-				return false;
-			bar.requestClose([&]
-			{
-				processor->syncPatternSound();
-				processor->getStateInformation(snapshot);
-			});
-			if (!dialog || !click(*dialog, choice))
-				return false;
-			if (choice == "Cancel")
-			{
-				if (snapshot.getSize() != 0 || !presets.isDirty())
-					return false;
-				processor->getStateInformation(snapshot); // A DAW can save a dirty session without closing.
-			}
-		}
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+		if (!processor->getPresetManager().saveUser("Test & Keys", "My shelf"))
+			return false;
+		processor->getAPVTS().getParameter("m1_hardness")->setValueNotifyingHost(1.0f);
+		processor->getStateInformation(snapshot);
 		processor.reset();
 		auto restored = std::make_unique<GrmMonolithAudioProcessor>(folder);
 		restored->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
 		restored->syncPatternSound();
-		auto &selection = restored->getPresetManager();
-		auto &params = restored->getAPVTS();
-		auto *value = params.getParameter("m1_hardness");
-		if (selection.currentName() != name || selection.isDirty() != (choice == "Cancel") ||
-			value->getValue() != (choice == "Discard" ? original : 1.0f) ||
-			params.getParameter(instrument::SEQ_MIDI_MODE_ID)->getValue() != 1.0f)
+		auto &presets = restored->getPresetManager();
+		const auto *knob = restored->getAPVTS().getParameter("m1_hardness");
+		return presets.currentName() == "Test & Keys" && presets.isDirty() && knob->getValue() == 1.0f && presets.discardChanges() && knob->getValue() != 1.0f &&
+			!restored->getAPVTS().state.hasProperty("category") && presets.userCategory("Test & Keys") == "My shelf" && presets.removeUser("Test & Keys") &&
+			presets.currentName().isEmpty();
+	}
+
+	// The browser as a hand uses it: looks for a name, takes, saves, sorts, renames, deletes.
+	bool browse(const juce::File &folder)
+	{
+		using namespace grmtest::editor;
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
+		auto &presets = processor->getPresetManager();
+		GrmMonolithPluginEditor editor(*processor);
+		frames(editor);
+		bool passed = true;
+		const auto check = [&](bool ok, const char *what)
+		{
+			std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
+			passed &= ok;
+		};
+		auto *pill = findVisible<MenuPill>(editor, [](const auto &item) { return item.getComponentID() == "presetSelector"; });
+		if (pill == nullptr)
 			return false;
-		if (!selection.loadUser(name) || value->getValue() != (choice == "Save" ? 1.0f : original))
+		auto *browser = openBrowser(editor, pill);
+		if (browser == nullptr)
 			return false;
-		const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
-		if (!library.remove(name))
+		auto *search = findVisible<juce::TextEditor>(*browser, [](const auto &) { return true; });
+		auto *shelves = named<RowList>(*browser, "Categories");
+		auto *sounds = named<RowList>(*browser, "Sounds");
+		const auto pick = [&](RowList &list, const juce::String &text) { return pickLine(editor, &list, text); };
+		const auto type = [&](const char *text) { search->setText(text); frames(editor); };
+		const auto answered = [&](const char *with, const char *text = nullptr)
+		{
+			auto *asked = findVisible<Modal>(editor, [](const Modal &item) { return !item.isDismissed(); });
+			if (asked == nullptr)
+				return false;
+			if (text != nullptr)
+				if (auto *field = findVisible<juce::TextEditor>(*asked, [](const auto &) { return true; }))
+					field->setText(text);
+			const bool clicked = click(*asked, with);
+			flushChanges();
+			return clicked;
+		};
+		const auto choose = [&](const juce::String &name, const juce::String &what)
+		{
+			const auto menu = browser->menuOf({name, presets.userCategory(name), true, 0});
+			for (juce::PopupMenu::MenuItemIterator item(menu, true); item.next();)
+				if (item.getItem().text == what && item.getItem().action)
+				{
+					item.getItem().action();
+					return true;
+				}
 			return false;
-		restored->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
-		return selection.currentName().isEmpty() && selection.currentProgram() == instrument::PresetManager::NO_PRESET &&
-			value->getValue() == (choice == "Discard" ? original : 1.0f);
+		};
+
+		const auto everything = sounds->getRows().size();
+		check(static_cast<int>(everything) == 1 + presets.factoryNames().size() && shelves->lit() == 0, "it opens on all of them, Init and the factory's");
+		type("flu win");
+		check(!sounds->getRows().empty() && sounds->getRows().size() < everything && std::all_of(sounds->getRows().begin(), sounds->getRows().end(), [](const auto &row) { return row.text.contains("Flute"); }),
+			  "a few letters of the name and of the category are enough");
+		check(pick(*sounds, "Concert Flute") && presets.currentName() == "Factory / Concert Flute" && browser->isVisible() && browser->getParentComponent()->isVisible(), "a click takes it, and the browser stays to compare");
+		check(processor->edits().move(false) && presets.currentName() != "Factory / Concert Flute" && processor->edits().move(true), "one undo gives back the sound before");
+		type("zzz");
+		check(sounds->getRows().empty(), "nothing of that name is said, not hidden");
+		check(pick(*shelves, "Drums") && search->getText().isEmpty() && sounds->getRows().size() == 4, "a category shows its own, whatever was typed");
+
+		check(pick(*shelves, SoundBrowser::MINE) && sounds->getRows().empty(), "none is the user's yet");
+		browser->saveNew();
+		check(answered("Save", "My flute") && presets.isUserPreset() && sounds->getRows().size() == 1 && shelves->lit() == 1, "saved, it is among the user's");
+		check(choose("My flute", "New category...") && answered("Create", "Bal") && presets.userCategory("My flute") == "Bal" && !presets.isDirty(), "it goes in a category of its owner's");
+		check(pick(*shelves, "Bal") && sounds->getRows().size() == 1, "which stands beside the factory's");
+		const auto *knob = processor->getAPVTS().getRawParameterValue("m1_hardness");
+		const float before = knob->load();
+		set(processor->getAPVTS(), "m1_hardness", before < 0.5f ? 0.9f : 0.1f);
+		browser->saveNew();
+		check(answered("Save") && answered("Cancel") && presets.isDirty(), "a name that is taken is not written over without a yes");
+		browser->saveNew();
+		check(answered("Save") && answered("Replace") && !presets.isDirty() && presets.userCategory("My flute") == "Bal", "replaced, it keeps its category");
+		check(presets.saveUser("Aardvark") && choose("My flute", "Rename...") && answered("Rename", "Aardvark") && presets.hasUserPreset("My flute"), "it cannot take the name of another");
+		check(answered("OK") && choose("My flute", "Rename...") && answered("Rename", "Ze flute") && presets.hasUserPreset("Ze flute") && !presets.hasUserPreset("My flute") && presets.currentName() == "Aardvark",
+			  "renamed, and the loaded one stays the loaded one");
+		check(choose("Ze flute", "Delete...") && answered("Cancel") && presets.hasUserPreset("Ze flute"), "nothing is deleted without a yes");
+		check(presets.loadUser("Ze flute") && choose("Aardvark", "Delete...") && answered("Delete") && !presets.hasUserPreset("Aardvark") && presets.currentName() == "Ze flute" && presets.currentProgram() == 1,
+			  "the deletion of another leaves the loaded one, with its new number");
+		check(choose("Ze flute", "Delete...") && answered("Delete") && presets.currentProgram() == instrument::PresetManager::NO_PRESET, "that of the loaded one leaves its sound without a name");
+		return passed;
 	}
 }
 
@@ -194,25 +209,23 @@ int main()
 {
 	juce::ScopedJuceInitialiser_GUI juceRuntime;
 	const auto folder = juce::File::createTempFile("grm-close");
-	const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
-	const juce::String name("Test & Keys");
-	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-	bool ok = factoryBank(folder);
-	std::printf("[%s] Embedded sounds, GRM solve, sitar routing, discard and same-name user copy\n", ok ? "PASS" : "FAIL");
-	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-	ok &= shortcut(folder, name);
-	std::printf("[%s] Save shortcut for Init, edited and clean presets\n", ok ? "PASS" : "FAIL");
-	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
-	const bool daw = dawSave(folder, name);
-	std::printf("[%s] hosted Ctrl+S passes through without a star or overwrite\n", daw ? "PASS" : "FAIL");
-	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
-	ok &= daw;
-	for (const auto *choice : {"Cancel", "Discard", "Save"})
+	bool ok = true;
+	const auto check = [&](bool passed, const char *what)
 	{
-		const bool passed = roundTrip(folder, name, choice);
-		std::printf("[%s] %s and reopen\n", passed ? "PASS" : "FAIL", choice);
+		std::printf("[%s] %s\n", passed ? "PASS" : "FAIL", what);
 		ok &= passed;
-	}
-	library.remove(name);
-	return folder.deleteFile() && ok ? 0 : 1;
+	};
+	const auto &shelves = instrument::PresetManager::shelves();
+	check(static_cast<int>(shelves.size()) == instrument::PresetManager::factoryNames().size(), "every factory template has its place on a shelf");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+	check(factoryBank(folder), "Embedded sounds, GRM solve, sitar routing, discard and same-name user copy");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+	check(shortcut(folder), "Ctrl+S alone never writes a template");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
+	check(shortcut(folder), "in a DAW, Ctrl+S is the DAW's");
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+	check(reopened(folder), "a session comes back with its template, its star and its values");
+	check(browse(folder), "the browser of the templates");
+	folder.deleteRecursively();
+	return ok ? 0 : 1;
 }

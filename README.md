@@ -28,7 +28,7 @@ Free software under the AGPL-3.0.
 
 - Hear the player: the [didgeridoo](docs/DIDJ-SOLVED.md) and the singers have lungs, a mouth with six organs, and lips or vocal folds that act on the air around them. **P** bursts the lips open and **Call** howls up to four octaves above the drone.
 - Let players [breathe](#breath): every wind instrument and singer spends its air, stops for a breath or breathes in time with the tempo.
-- Play 26 new [factory sounds](#presets): hand drums struck by a hand with one stroke per key, small bells, ten flutes, guzheng, sarod, singers and throat singing.
+- Play 26 new [factory sounds](#sounds-templates-and-projects): hand drums struck by a hand with one stroke per key, small bells, ten flutes, guzheng, sarod, singers and throat singing.
 - Draw or record **phrases** with notes of any length and one curve per knob, start from ready-made shapes, and add three **step curves** to each track.
 - Split or layer the keyboard with a key range and an octave per module. The pitch wheel, the modulation wheel and aftertouch work on every module that holds a note.
 - Let a module play when its key comes back up (**On release** in its settings): the speed of the lift sets the stroke. Or delay its answer by up to 200 ms, by a fixed time or the later the softer.
@@ -39,7 +39,7 @@ Free software under the AGPL-3.0.
 
 ### 0.6.3
 
-- Start with four [factory presets](#presets) by Anthony Charretier. Use **Save As** to make a personal version.
+- Start with four [factory presets](#sounds-templates-and-projects) by Anthony Charretier. Save one to make a personal version.
 - Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
 - Let a four-string tanpura play a repeating drone. Its jawari thread and automatic strokes are adjustable independently of the melody. [Bridge model](docs/STR-11B.md) · [Timing study](docs/ROUTE.md)
 - Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per pattern, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
@@ -291,9 +291,17 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 * **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live pattern changes apply immediately while stopped.
 * Patterns are saved with the session; projects from before the patterns open as pattern A1.
 
-### Presets
+### Sounds, templates and projects
 
-**Init** restores the default sound. The **Factory /** entries are built into the instrument. Edit any of them and choose **Save As** to keep a user copy. The factory original stays available even if a personal preset has the same name.
+Three things can be saved, from the smallest to the largest:
+
+- a **sound** is one module. The shelf icon of a module opens the sounds it can take, whichever module they come from. The module keeps its place, its keys, its scale and its tracks.
+- a **template** is the four modules with their sympathy and their room. The name at the top right opens the templates. The sequences stay as they are.
+- a **project** is everything: sounds, sequences, mixer and look. The standalone keeps it in a file of its own (Ctrl+S); a DAW keeps it with its session.
+
+Sounds and templates open in the same browser: by category, or by typing a few letters of a name or a category. A click takes one and the browser stays open to compare; the up and down arrows go from one to the next, Return or a double-click closes it. **Save this…** keeps what is heard. Right-click one of yours to rename it, move it to a category (make as many as you like) or delete it.
+
+**Init** restores the default sound. The factory templates are built in and never change: save one to keep your own version.
 
 | Factory sound | Starting point                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -319,10 +327,10 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
 
-The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder. Up to 0.6.4 the plugin was called GRM Monolith: its sounds and settings are copied to the new folder at the first start, and the former one is left as it is. Sessions saved in a DAW find the plugin under its new name. Presets leave the MIDI mode unchanged. The session remembers the selected preset and the edited sound.
+Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder (`Presets/Modules` for the sounds of one module), with its category inside, so that it can be shared as it is. Up to 0.6.4 the plugin was called GRM Monolith: its sounds and settings are copied to the new folder at the first start, and the former one is left as it is. Sessions saved in a DAW find the plugin under its new name. Templates leave the MIDI mode unchanged. The session remembers the selected template and the edited sound.
 
-- **Standalone** marks edited presets with an asterisk. Ctrl+S saves changes to an existing edited preset and opens Save As for Init, factory sounds or a clean sound. Closing with unsaved edits offers Save, Discard or Cancel for a named preset.
-- **In a DAW**, Ctrl+S stays with the host and the preset bar hides the asterisk. Saving the project preserves its sound. Use the disk menu explicitly to update a shared preset file.
+- **Standalone** marks an edited template with an asterisk. Ctrl+S saves the project, never a template: a template is only written from its browser, and replacing one is always asked first.
+- **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves the sound.
 
 **Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection, instrument names and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
 
