@@ -5,6 +5,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
 #include "support/EditorHarness.hpp"
+#include "widgets/PianoLayout.h"
 #include "widgets/ParamKnob.h"
 #include "widgets/PhraseEditor.h"
 #include <cmath>
@@ -33,6 +34,7 @@ int main()
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("phrase-test"));
 	GrmMonolithPluginEditor editor(*processor);
+	openAside(editor);
 	for (int i = 0; i < processor->getNumPrograms(); ++i)
 		if (processor->getProgramName(i) == "Factory / Didgeridoo")
 			processor->setCurrentProgram(i);
@@ -103,15 +105,44 @@ int main()
 	processor->edits().move(false);
 	check(now() == full, "one undo gives them back");
 	{
-		juce::MidiBuffer heard;
 		const int shown = roll->getFrame().lowest() + 2;
-		const auto row = keys->rowOf(shown).getCentre();
-		dragMouse(*keys, row, row);
-		processor->screenKeys().drain(heard, *std::make_unique<instrument::Engine>());
-		int on = -1, off = -1;
-		for (const auto message : heard)
-			(message.getMessage().isNoteOn() ? on : off) = message.getMessage().getNoteNumber();
-		check(on == shown && off == shown, "a key of the piano is heard, then lifted");
+		processor->prepareToPlay(48000.0, 480);
+		const auto block = [&]
+		{
+			juce::AudioBuffer<float> audio(processor->getTotalNumOutputChannels(), 480);
+			juce::MidiBuffer none;
+			audio.clear();
+			processor->processBlock(audio, none);
+		};
+		const auto sounds = [&](int note)
+		{
+			for (int voice = 0; voice < instrument::VOICE_POOL_SIZE; ++voice)
+				if (juce::roundToInt(processor->roomNote(0, voice)) == note)
+					return true;
+			return false;
+		};
+		const juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
+
+		// A black key is short, with nothing in front of it; every row is as high; the key held goes down.
+		int black = shown;
+		while (!PianoLayout::isBlack(black))
+			++black;
+		const auto blackRow = keys->rowOf(black), whiteRow = keys->rowOf(black + 1);
+		check(near(blackRow.getHeight(), whiteRow.getHeight()) && near(blackRow.getHeight(), roll->boundsOf({0.0, 1.0, black, 1.0f}).getHeight()), "a black key is as high as a white one, and as its notes");
+		const auto shot = keys->createComponentSnapshot(keys->getLocalBounds(), true, 1.0f);
+		const auto brightAtTip = [&](juce::Rectangle<float> r) { return shot.getPixelAt(juce::roundToInt(r.getRight()) - 4, juce::roundToInt(r.getCentreY())).getBrightness(); };
+		check(brightAtTip(blackRow) < 0.3f && brightAtTip(whiteRow) > 0.6f, "no white key stands before a black one");
+		const auto at = keys->rowOf(black).getCentre();
+		keys->mouseDown(mouse(*keys, at, at, left, 1, false));
+		frames(editor);
+		block();
+		check(sounds(black) && !sounds(black + 1), "a key of the piano is heard by the module of the phrase");
+		check(keys->down(black) == 1.0f && keys->down(black + 1) == 0.0f, "the key played goes down, alone");
+		keys->mouseUp(mouse(*keys, at, at, left, 1, false));
+		for (int k = 0; k < 400 && sounds(black); ++k)
+			block();
+		frames(editor);
+		check(keys->down(black) < 1.0f, "and comes back up");
 	}
 
 	// Two fingers on a pad, or a wheel.
@@ -291,7 +322,7 @@ int main()
 	// Closing, hiding, coming back.
 	const auto kept = now();
 	button(editor, "Close")->onClick();
-	check(!named<PhraseRoll>(editor, "Phrase notes") && now() == kept, "closing keeps everything");
+	check(roll->findParentComponentOfClass<PhraseEditor>() != nullptr && !roll->isShowing() && now() == kept, "closing keeps everything");
 	press(editor, "m1_phrase");
 	press(editor, "Sequencer");
 	press(editor, "Sequencer");

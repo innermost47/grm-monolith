@@ -32,11 +32,11 @@ namespace
 }
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
-	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(roll, sheet),
+	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(context, roll, sheet),
 	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
 	  pencil(ui::IconId::pencil, "Pencil: a click writes a note", IconButton::Behaviour::toggle), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle), followHead(ui::IconId::crosshair, "Follow the playhead", IconButton::Behaviour::toggle),
-	  fit(ui::IconId::cornersOut, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
+	  fit(ui::IconId::fitWidth, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
 	setName("Phrase editor");
 	const auto grey = juce::Colour(ui::palette().mediumGrey);
@@ -114,7 +114,6 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	sheet.onChange = [this] { refresh(); };
 	roll.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	keys.onPlay = [this](int note, float velocity) { ui.processor.screenKeys().play(note, velocity); };
 	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
 		addAndMakeVisible(child);
 	for (int i = 0; i < MOST_CURVES; ++i)
@@ -255,7 +254,7 @@ void PhraseEditor::playPhrase(bool on)
 	sheet.end();
 }
 
-void PhraseEditor::frame(double)
+void PhraseEditor::frame(double elapsed)
 {
 	if (!isShowing())
 		return;
@@ -270,7 +269,7 @@ void PhraseEditor::frame(double)
 	const auto &view = sheet.view();
 	if (const double at = sheet.playhead(); sheet.followPlayhead && at >= 0.0 && !isMouseButtonDown(true) && (at < view.start || at > view.end))
 		sheet.setView(at, at + view.end - view.start);
-	keys.refresh();
+	keys.advance(elapsed);
 	roll.movePlayhead();
 	for (auto &lane : lanes)
 		if (lane.board->isVisible())

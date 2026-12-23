@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseKeys.h"
+#include "../PluginProcessor.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
+#include "PianoLayout.h"
 #include "Wheel.h"
+#include <cmath>
 
 namespace
 {
 	constexpr float BLACK_LENGTH = 0.62f, NAMED_ROW = 10.5f, NAME = 9.0f; // of a white key; px from which every row is named, and that a name takes
-	constexpr float SOFTEST = 0.35f;						 // a key pressed at its far end
+	constexpr float SOFTEST = 0.35f;								 // a key pressed at its far end
+	constexpr float CORNER = 3.0f, SINKS = 4.0f;					 // px: how far a key goes down
+	constexpr double FLASH = 9.0, RELEASE = 11.0;					 // 1/s: how fast the light of a stroke fades, and the key comes back
+	constexpr float STILL = 0.01f;
+	constexpr float EBONY = 0.16f; // of ivory in a black key, so that it shows on the dark ground
 	constexpr double CLOSER = 1.2;							 // for a notch
-	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseKeys::PhraseKeys(PhraseRoll &notes, PhraseSheet &shared) : roll(notes), sheet(shared)
+PhraseKeys::PhraseKeys(UiContext &context, PhraseRoll &notes, PhraseSheet &shared) : ui(context), roll(notes), sheet(shared)
 {
 	setName("Phrase keys");
 	setTooltip("Click to hear a key. Wheel, or two fingers: up and down. With Ctrl: more or fewer notes.");
@@ -24,15 +30,36 @@ juce::Rectangle<float> PhraseKeys::rowOf(int note) const
 	return roll.getFrame().row(note).translated(0.0f, static_cast<float>(roll.getY() - getY())).withX(0.0f).withWidth(static_cast<float>(getWidth()));
 }
 
-void PhraseKeys::refresh()
+void PhraseKeys::advance(double elapsed)
 {
+	std::bitset<128> now;
 	const double at = sheet.playhead();
 	const auto *note = at >= 0.0 && sheet.drawn().enabled ? sheet.drawn().noteAt(at) : nullptr;
-	const int now = note != nullptr ? note->note : -1;
-	if (const int last = std::exchange(sounding, now); last != now)
-		for (const int one : {last, now})
-			if (one >= 0)
-				repaint(rowOf(one).getSmallestIntegerContainer());
+	if (note != nullptr)
+		now.set(static_cast<std::size_t>(note->note));
+	const bool again = note != nullptr && note->start != lastStart; // the same key, struck once more
+	lastStart = note != nullptr ? note->start : -1.0;
+	for (int voice = 0; voice < instrument::VOICE_POOL_SIZE; ++voice)
+		if (const int key = juce::roundToInt(ui.processor.roomNote(sheet.getTrack(), voice)); key >= 0 && key < static_cast<int>(now.size()))
+			now.set(static_cast<std::size_t>(key));
+	if (pressed >= 0)
+		now.set(static_cast<std::size_t>(pressed));
+	const auto fade = [elapsed](float value, double rate)
+	{
+		const float left = value * static_cast<float>(std::exp(-rate * elapsed));
+		return left < STILL ? 0.0f : left;
+	};
+	for (std::size_t n = 0; n < keys.size(); ++n)
+	{
+		auto &key = keys[n];
+		const auto before = key;
+		const bool struck = now[n] && (!held[n] || (again && static_cast<int>(n) == note->note));
+		key.struck = struck ? 1.0f : fade(key.struck, FLASH);
+		key.down = now[n] ? 1.0f : fade(key.down, RELEASE);
+		if (key.down != before.down || key.struck != before.struck)
+			repaint(rowOf(static_cast<int>(n)).getSmallestIntegerContainer());
+	}
+	held = now;
 }
 
 void PhraseKeys::chooseNames()
@@ -65,45 +92,29 @@ void PhraseKeys::paint(juce::Graphics &g)
 	const auto &frame = roll.getFrame();
 	g.setColour(juce::Colour(p.obsidian));
 	g.fillRect(getLocalBounds());
-	const juce::Colour ivory(p.warmWhite), ebony(p.charcoalDark);
+	const juce::Colour ivory(p.warmWhite), dark(p.obsidian), ebony = juce::Colour(p.charcoalLight).interpolatedWith(ivory, EBONY);
 	const auto pointed = roll.pointedNote();
 	const bool everyName = frame.rowHeight() >= NAMED_ROW;
 	g.setFont(juce::FontOptions(everyName ? juce::jlimit(NAME, 12.0f, frame.rowHeight() * 0.85f) : NAME, juce::Font::bold));
 	g.reduceClipRegion(getLocalBounds().withTop(juce::roundToInt(frame.area.getY()) + roll.getY() - getY())); // the rows that pass under the ruler
-	for (int n = frame.lowest(); n <= frame.highest(); ++n)
+	for (int n = juce::jmax(0, frame.lowest()); n <= juce::jmin(127, frame.highest()); ++n)
 	{
+		// A white key takes the whole width, a black one is short and leaves the ground bare before it.
+		const auto &state = keys[static_cast<std::size_t>(n)];
 		const auto row = rowOf(n);
-		const bool black = isBlack(n), lit = n == sounding || n == pressed;
+		const bool black = PianoLayout::isBlack(n);
+		const float length = row.getWidth() * (black ? BLACK_LENGTH : 1.0f) - SINKS * state.down;
+		const auto key = row.withWidth(length).withTrimmedLeft(-CORNER).withTrimmedBottom(juce::jmin(1.0f, row.getHeight() * 0.12f));
 		auto colour = black ? ebony : ivory;
-		if (lit)
-			colour = sheet.ink();
-		else if (pointed && *pointed == n)
+		if (pointed && *pointed == n)
 			colour = colour.interpolatedWith(sheet.ink(), 0.35f);
-		if (black)
+		colour = colour.interpolatedWith(sheet.ink().interpolatedWith(ivory, 0.55f * state.struck), state.down);
+		g.setColour(colour);
+		g.fillRoundedRectangle(key, juce::jmin(CORNER, 0.3f * row.getHeight()));
+		if (named[static_cast<std::size_t>(n)])
 		{
-			// Between two white keys, that meet behind it.
-			g.setColour(ivory);
-			g.fillRect(row);
-			g.setColour(juce::Colour(p.obsidian).withAlpha(0.35f));
-			g.fillRect(row.withSizeKeepingCentre(row.getWidth(), 1.0f));
-			g.setColour(colour);
-			g.fillRoundedRectangle(row.withWidth(row.getWidth() * BLACK_LENGTH).withTrimmedLeft(-4.0f), 2.5f);
-		}
-		else
-		{
-			g.setColour(colour);
-			g.fillRect(row);
-			if (n % 12 == 0 || n % 12 == 5) // C and F: no black key under them
-			{
-				g.setColour(juce::Colour(p.obsidian).withAlpha(0.35f));
-				g.fillRect(row.withTop(row.getBottom() - 1.0f));
-			}
-		}
-		if (n >= 0 && n < static_cast<int>(named.size()) && named[static_cast<std::size_t>(n)])
-		{
-			g.setColour(juce::Colour(black && !lit ? p.mediumGrey : p.obsidian));
-			const auto place = black ? row.withWidth(row.getWidth() * BLACK_LENGTH) : row;
-			g.drawText(juce::String(instrument::Tuning::noteName(n)), place.withTrimmedRight(6.0f).expanded(0.0f, 3.0f), juce::Justification::centredRight, false);
+			g.setColour(black ? ivory.interpolatedWith(dark, state.down) : dark);
+			g.drawText(juce::String(instrument::Tuning::noteName(n)), key.withTrimmedRight(5.0f).expanded(0.0f, 3.0f), juce::Justification::centredRight, false);
 		}
 	}
 }
@@ -112,15 +123,12 @@ void PhraseKeys::press(int note, float velocity)
 {
 	if (note == pressed)
 		return;
-	if (onPlay)
-	{
-		if (pressed >= 0)
-			onPlay(pressed, 0.0f);
-		if (note >= 0)
-			onPlay(note, velocity);
-	}
+	auto &hand = ui.processor.screenKeys();
+	if (pressed >= 0)
+		hand.play(pressed, 0.0f, sheet.getTrack());
+	if (note >= 0)
+		hand.play(note, velocity, sheet.getTrack());
 	pressed = note;
-	repaint();
 }
 
 void PhraseKeys::mouseDown(const juce::MouseEvent &e) { mouseDrag(e); }

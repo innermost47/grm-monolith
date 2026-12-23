@@ -18,8 +18,8 @@ namespace
 
 LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls)
 	: ui(context), data(context.processor.getSequencerData()), track(m), knobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet, PhraseRoll::Ruler::Without),
-	  keys(roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. With the wheel: Ctrl on the notes for time, Ctrl on the keys for pitch."),
-	  further(ui::IconId::minus, "Zoom out"), fit(ui::IconId::cornersOut, "Show the whole phrase", IconButton::Behaviour::momentary)
+	  keys(context, roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. With the wheel: Ctrl on the notes for time, Ctrl on the keys for pitch."),
+	  further(ui::IconId::minus, "Zoom out"), fit(ui::IconId::fitWidth, "Show the whole phrase", IconButton::Behaviour::momentary)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
 	setName(prefix + "lane_phrase");
@@ -47,7 +47,6 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 	curve.value = [this](int which, float travel) { return knobs.describe(which, travel); };
 	curve.showNotes(true);
 	sheet.onChange = [this] { refresh(); };
-	keys.onPlay = [this](int note, float velocity) { ui.processor.screenKeys().play(note, velocity, track); };
 	roll.onPitchChange = [this]
 	{
 		const auto &frame = roll.getFrame();
@@ -124,7 +123,7 @@ void LanePhrase::visibilityChanged()
 		frame(0.0);
 }
 
-void LanePhrase::frame(double)
+void LanePhrase::frame(double elapsed)
 {
 	if (!isVisible() || data.phrases.get(data.editedPattern.load(), track) == nullptr)
 		return;
@@ -140,7 +139,7 @@ void LanePhrase::frame(double)
 		sheet.setView(at, at + view.end - view.start);
 	board().movePlayhead();
 	if (keys.isVisible())
-		keys.refresh();
+		keys.advance(elapsed);
 }
 
 void LanePhrase::look(double from) { sheet.setView(from, from + sheet.view().end - sheet.view().start); }

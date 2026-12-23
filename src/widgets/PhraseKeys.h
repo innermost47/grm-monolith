@@ -2,19 +2,20 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <array>
 #include <bitset>
-#include <functional>
 #include "PhraseRoll.h"
+#include "UiContext.h"
 
-// The piano at the left of the notes, a key for each row: it names them, lights the one that sounds and plays under the
-// mouse. The wheel moves the rows, with Ctrl it shows more or fewer.
+// The piano at the left of the notes, a key for each row, all as high: it names them, plays under the mouse, and each key goes
+// down and lights up when its note is played, by the phrase or by a hand. The wheel moves the rows, with Ctrl it shows more or fewer.
 class PhraseKeys final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-	PhraseKeys(PhraseRoll &roll, PhraseSheet &sheet);
+	PhraseKeys(UiContext &context, PhraseRoll &roll, PhraseSheet &sheet);
 
-	std::function<void(int note, float velocity)> onPlay; // a velocity of 0 lifts the key
-	void refresh();										  // once per refresh of the window
+	void advance(double elapsedSeconds); // once per refresh of the window
+	float down(int note) const { return keys[static_cast<std::size_t>(note)].down; } // 1 while it is played, then back to 0
 	juce::Rectangle<float> rowOf(int note) const;
 
 	void paint(juce::Graphics &g) override;
@@ -26,9 +27,18 @@ public:
 private:
 	void press(int note, float velocity);
 	void chooseNames();
+	struct Key
+	{
+		float down = 0.0f, struck = 0.0f; // struck: just now
+	};
+
+	UiContext &ui;
 	PhraseRoll &roll;
 	PhraseSheet &sheet;
-	int pressed = -1, sounding = -1;
+	int pressed = -1;
+	double lastStart = -1.0; // of the note the phrase plays
+	std::array<Key, 128> keys;
+	std::bitset<128> held;
 	std::bitset<128> named; // where the rows are too low for every name: the Cs, then the notes of the phrase that have room
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PhraseKeys)
 };
