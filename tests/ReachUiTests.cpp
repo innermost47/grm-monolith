@@ -5,6 +5,7 @@
 #include "core/GestureConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/RoomKeyConstants.hpp"
+#include "core/StringSetConstants.hpp"
 #include "core/TableWoods.h"
 #include "core/TemperamentConstants.hpp"
 #include "models/BodyKind.hpp"
@@ -15,6 +16,7 @@
 #include "widgets/GesturePicker.h"
 #include "widgets/PadSettings.h"
 #include "widgets/RoomKeyView.h"
+#include "widgets/StringsRoll.h"
 #include <cstdio>
 #include <memory>
 #include <set>
@@ -78,6 +80,10 @@ namespace
 				if (dynamic_cast<RoomKeyView *>(child) != nullptr && child->isEnabled()) // its points are drawn by hand (KeysUi)
 					for (int k = 0; k < RoomKeyShape::POINTS; ++k)
 						seen.insert("m1_" + juce::String(roomkeys::pointId(k)));
+				if (dynamic_cast<StringsRoll *>(child) != nullptr) // its drops are pulled by hand (SequencerUi)
+					for (int k = 1; k <= courses::TANPURA_COUNT; ++k)
+						for (const char *part : {courses::TANPURA_GAP_ID, courses::TANPURA_TOUCH_ID})
+							seen.insert("m1_" + juce::String(part) + juce::String(k));
 				if (auto *pads = dynamic_cast<PadSettings *>(child)) // one pad at a time
 					for (int pad = 0; pad < DRUM_PADS; ++pad)
 					{
@@ -120,6 +126,18 @@ int main()
 			set(state, (juce::String("m1_") + id).toRawUTF8(), value);
 		flushChanges();
 		look(MainView::Overview);
+		if (juce::String(instrument.name) == "tanpura") // left to itself, on its own roll
+		{
+			view.sequencer.store(true);
+			set(state, "m1_tanpura_auto", 1.0f);
+			showView(*processor, editor, MainView::Room); // what is docked shows with the next view
+			look(MainView::Overview);
+			alone &= press(editor, "m1_phrase");
+			look(MainView::Overview);
+			alone &= press(editor, "Close");
+			set(state, "m1_tanpura_auto", 0.0f);
+			view.sequencer.store(false);
+		}
 		for (int topic = 0; topic < static_cast<int>(FocusTopic::Count); ++topic)
 		{
 			view.topic.store(topic);

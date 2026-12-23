@@ -219,10 +219,18 @@ namespace
 			}
 			return least;
 		};
-		const double cloth = cost(*curtain), night = cost(*visitOf(*editor));
-		std::printf("  the curtain takes %.1f ms, the dark %.1f ms\n", cloth, night);
+		struct Plain final : juce::Component // the least a window costs, on this computer and at this moment
+		{
+			void paint(juce::Graphics &g) override
+			{
+				g.setColour(juce::Colours::black.withAlpha(0.5f));
+				g.fillAll();
+			}
+		} plain;
+		const double least = cost(plain), cloth = cost(*curtain), night = cost(*visitOf(*editor));
+		std::printf("  a plain veil takes %.1f ms, the curtain %.1f ms, the dark %.1f ms\n", least, cloth, night);
 		frames(*editor, 120);
-		return held(cloth < 12.0 && night < 8.0 && !curtain->isVisible(), __LINE__) ? 0 : 1;
+		return held(cloth < 8.0 * least && night < 4.0 * least && !curtain->isVisible(), __LINE__) ? 0 : 1;
 	}
 
 	// Nothing to hear: nothing is offered. An unsaved session: the home still tells it, after the visit.
