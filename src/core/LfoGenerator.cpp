@@ -26,11 +26,6 @@ namespace instrument
 		nextChaos = chaosDist(next);
 	}
 
-	bool LfoGenerator::isActive(const LfoParams &p)
-	{
-		return p.target != 0 && p.depth > LFO_MIN_DEPTH;
-	}
-
 	double LfoGenerator::advance(const LfoParams &p, double elapsedSeconds, double transportPpq, double bpm)
 	{
 		bool wrapped = false;

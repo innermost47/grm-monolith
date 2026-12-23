@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <algorithm>
+#include <array>
+#include "core/GestureConstants.hpp"
+#include "models/GestureRoute.hpp"
 
 namespace instrument
 {
@@ -57,12 +61,17 @@ namespace instrument
 	struct LfoParams
 	{
 		int wave = 0;
-		int target = 0;
 		double rate = 2.0;
 		double depth = 0.0;
 		bool syncToBpm = false;
 		int syncDivision = 5; // quarter note, matching 2 Hz at 120 BPM
 		bool triplet = false;
 		double barQuarters = 4.0;
+		std::array<GestureRoute, gestures::ROUTES> routes{};
+
+		bool aims() const
+		{
+			return std::any_of(routes.begin(), routes.end(), [](const GestureRoute &route) { return route.target != LfoNone; });
+		}
 	};
 }

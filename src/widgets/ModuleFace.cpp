@@ -16,7 +16,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }), power(context.state, prefix, ui::moduleColour(m)),
 	  body(context, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
-	  sounds(context, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, watcher, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
+	  sounds(context, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
@@ -95,7 +95,6 @@ void ModuleFace::refresh()
 		}
 	}
 	refreshPages();
-	gestures.refresh();
 	breath.refresh();
 	resized();
 	repaint();

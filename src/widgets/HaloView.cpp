@@ -28,7 +28,7 @@ int HaloView::gestures() const
 {
 	int count = 0;
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
-		count += ui.gestures.settings(module, s).target != instrument::LfoNone ? 1 : 0;
+		count += ui.gestures.settings(module, s).aims() ? 1 : 0;
 	return count;
 }
 
@@ -53,7 +53,7 @@ void HaloView::paint(juce::Graphics &g)
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
 	{
 		const auto gesture = ui.gestures.settings(module, s);
-		if (gesture.target == instrument::LfoNone)
+		if (!gesture.aims())
 			continue;
 		const float r = radius * (ORBIT + NEXT * static_cast<float>(orbit++));
 		const auto angle = static_cast<float>(ui.gestures.phase(module, s)) * juce::MathConstants<float>::twoPi;

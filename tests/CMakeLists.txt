@@ -34,6 +34,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/LoadTraceTest.cpp
     cases/RoomLoadTest.cpp
     cases/LiveLfoTest.cpp
+    cases/GestureRoutesTest.cpp
     cases/PresetLibraryTest.cpp
     cases/PresetSwitchTest.cpp
     cases/RealtimeAllocationTest.cpp

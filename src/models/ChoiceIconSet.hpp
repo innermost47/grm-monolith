@@ -78,9 +78,10 @@ namespace ui
 		return TARGET_ICON_PREFIX + meaning + ICON_EXTENSION;
 	}
 
-	// The icon set of a parameter id ("m2_exciter"), or nullptr when the parameter has none.
-	inline const ChoiceIconSet *findChoiceIconSet(const std::string &paramId)
+	// The icon set of a parameter id ("m2_exciter"), or nullptr when the parameter has none. Numbered ones share it ("m2_lfo_target3").
+	inline const ChoiceIconSet *findChoiceIconSet(const std::string &numbered)
 	{
+		const auto paramId = numbered.substr(0, numbered.find_last_not_of("0123456789") + 1);
 		for (const auto &set : choiceIconSets())
 		{
 			const std::string ending = std::string("_") + set.suffix;

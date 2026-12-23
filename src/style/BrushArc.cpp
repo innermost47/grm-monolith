@@ -17,20 +17,21 @@ juce::Point<float> BrushArc::at(float share, float away) const
 	return centre + juce::Point<float>(std::sin(angle), -std::cos(angle)) * (distance + away);
 }
 
-juce::Path BrushArc::stroke(float share) const
+juce::Path BrushArc::stroke(float share, float rest) const
 {
+	const float length = share - rest, outwards = length < 0.0f ? -1.0f : 1.0f; // always traced the same way round, as its bud
 	juce::Path path;
 	path.setUsingNonZeroWinding(true);
 	for (int i = 0; i <= 2 * POINTS + 1; ++i)
 	{
 		const bool outside = i <= POINTS;
-		const float along = share * static_cast<float>(outside ? i : 2 * POINTS + 1 - i) / POINTS;
-		const float half = radius * (THIN + THICK * along);
-		const auto p = at(along, outside ? half : -half);
+		const float along = length * static_cast<float>(outside ? i : 2 * POINTS + 1 - i) / POINTS;
+		const float half = radius * (THIN + THICK * std::abs(along));
+		const auto p = at(rest + along, outside ? outwards * half : -outwards * half);
 		i == 0 ? path.startNewSubPath(p) : path.lineTo(p);
 	}
 	path.closeSubPath();
-	const float bud = radius * (BUD + BUD_GROWS * share);
+	const float bud = radius * (BUD + BUD_GROWS * std::abs(length));
 	path.addEllipse(juce::Rectangle<float>(2.0f * bud, 2.0f * bud).withCentre(at(share)));
 	return path;
 }

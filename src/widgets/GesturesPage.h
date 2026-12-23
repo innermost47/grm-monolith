@@ -19,7 +19,6 @@ private:
 	UiContext &ui;
 	std::unique_ptr<juce::Component> circle;
 	ModuleTabs tabs;
-	std::unique_ptr<ModuleControlWatcher> watcher;
 	std::vector<std::unique_ptr<GestureSlot>> slots;
 	juce::Rectangle<int> list;
 };

@@ -19,14 +19,9 @@ GesturesPage::GesturesPage(UiContext &context) : ui(context), circle(std::make_u
 void GesturesPage::show(int module)
 {
 	slots.clear();
-	watcher = std::make_unique<ModuleControlWatcher>(ui.state, juce::String(instrument::ParameterRegistry::modulePrefix(module)), [this]
-	{
-		for (auto &slot : slots)
-			slot->refresh();
-	});
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
 	{
-		slots.push_back(std::make_unique<GestureSlot>(ui, *watcher, module, s, GestureSlot::Layout::Line));
+		slots.push_back(std::make_unique<GestureSlot>(ui, module, s, GestureSlot::Layout::Line));
 		addAndMakeVisible(*slots.back());
 	}
 	resized();

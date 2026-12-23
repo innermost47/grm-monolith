@@ -8,7 +8,7 @@
 #include "core/PipeMembrane.h"
 #include "core/HeadRadiation.h"
 #include "core/CoreConstants.hpp"
-#include "core/LfoRouting.hpp"
+#include "core/GesturePlayer.h"
 #include "core/GestureSource.h"
 #include "core/GlidingValue.h"
 #include "core/KnobGlide.h"
@@ -32,7 +32,6 @@ namespace instrument
 	class ModularVoice
 	{
 	public:
-		ModularVoice();
 		// Immediately clears every resonator, exciter and modulation state in this voice.
 		void reset();
 
@@ -111,7 +110,6 @@ namespace instrument
 		ExcitationContext excitation(int moduleIdx, const BodyModuleParams &params) const;
 		void updateModulation(const Model &model, double transportPpq, double bpm, double barQuarters, double barOrigin);
 		BodyModuleParams moduleParams(int moduleIdx, const Model &model) const;
-		LfoRouting advanceLfos(int moduleIdx, const BodyModuleParams &params, double elapsed, double transportPpq, double bpm, double barQuarters);
 		bool applyLfoModulation(int moduleIdx, int target, BodyModuleParams &modParams, double lfoVal);
 		bool advanceGlide(int moduleIdx);
 		bool pullToKey(int i, int key, const Model &model);
@@ -187,7 +185,7 @@ namespace instrument
 		double playedNote(int module, const BodyModuleParams &params) const;
 		// Gives the module the mouth it plays with, moved by `seconds`, at once for a new player. True once it has moved.
 		bool holdMouth(int module, BodyModuleParams &params, double seconds);
-		LfoRouting::Oscillators lfos[NUM_MODULES];
+		GesturePlayer moving; // the gestures of every module: one may move the knobs of another
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		int keyShift[NUM_MODULES] = {}; // semitones from the key of a module to its note
 		double keyFrequency(int moduleIdx, int key) const { return temperaments[moduleIdx].frequency(key + keyShift[moduleIdx]); }

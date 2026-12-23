@@ -57,13 +57,6 @@ namespace instrument
 		}
 	}
 
-	ModularVoice::ModularVoice()
-	{
-		for (int i = 0; i < NUM_MODULES; ++i)
-			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
-				lfos[i][slot].seed(LFO_CHAOS_SEED + static_cast<unsigned>(i + slot * NUM_MODULES));
-	}
-
 	void ModularVoice::reset()
 	{
 		active = diverged = keyDown = pedalSustained = false;
@@ -73,6 +66,7 @@ namespace instrument
 		age = silenceTime = 0.0;
 		glideKeep = velocity = 0.0;
 		controlCountdown = 0;
+		moving.reset();
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -95,8 +89,6 @@ namespace instrument
 			film[i].reset();
 			headAir[i].reset();
 			exciters[i].stop();
-			for (auto &oscillator : lfos[i])
-				oscillator.reset();
 			snareBeds[i].reset();
 		}
 	}
@@ -220,6 +212,7 @@ namespace instrument
 		controlCountdown = 0;
 		fadeGain = 1.0;
 		fadeStep = 0.0;
+		moving.reset();
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -240,8 +233,6 @@ namespace instrument
 			holdMouth(i, params, 0.0);
 			bodies[i].setup(params, moduleF0[i], sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
-			for (auto &oscillator : lfos[i])
-				oscillator.reset();
 			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
 			lid[i].reset();
@@ -811,6 +802,9 @@ namespace instrument
 	{
 		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
 		moveWheels(elapsed);
+		// Whether or not their module sounds here: they may move another one, and the next attack finds them where they should be.
+		moving.advance(m.gestures, [&m](int gesture) -> const LfoParams & { return m.modules[gesture / LFOS_PER_MODULE].lfoAt(gesture % LFOS_PER_MODULE); },
+			elapsed, transportPpq, bpm, barQuarters);
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -836,9 +830,6 @@ namespace instrument
 			if (asleep(i))
 			{
 				placed[i] = false;
-				// Only the phases keep running, so the next attack finds its LFOs where they should be.
-				if (routedFrom(params))
-					advanceLfos(i, params, elapsed, transportPpq, bpm, barQuarters);
 				continue;
 			}
 
@@ -855,12 +846,12 @@ namespace instrument
 				bodyChanged = GestureTargets::apply(frame, params);
 			}
 			if (routedFrom(params))
-			{
-				const auto routing = advanceLfos(i, params, elapsed, transportPpq, bpm, barQuarters);
-				for (int target = LfoNone + 1; target < LfoRateBase; ++target)
-					if (routing.active(target))
-						bodyChanged |= applyLfoModulation(i, target, params, routing.amount(target));
-			}
+				for (int k = 0; k < m.gestures.moved[static_cast<std::size_t>(i)]; ++k)
+				{
+					const auto &knob = m.gestures.knobs[static_cast<std::size_t>(i)][static_cast<std::size_t>(k)];
+					if (const auto amount = moving.given(knob.source))
+						bodyChanged |= applyLfoModulation(i, knob.target, params, *amount);
+				}
 			bodyChanged |= holdMouth(i, params, elapsed);
 			// A sitar pull changes the wire's tension, like an LFO changes a knob.
 			bodyChanged |= params.meend != bodies[i].meend() || params.bend != bodies[i].bend();
@@ -917,19 +908,6 @@ namespace instrument
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
 		sympathy.configure(m.coupling, bodies);
-	}
-
-	LfoRouting ModularVoice::advanceLfos(int i, const BodyModuleParams &params, double elapsed, double transportPpq, double bpm, double barQuarters)
-	{
-		LfoRouting::Settings slots;
-		for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
-		{
-			slots[slot] = params.lfoAt(slot);
-			slots[slot].barQuarters = barQuarters;
-		}
-		LfoRouting routing(slots);
-		routing.advance(slots, lfos[i], elapsed, transportPpq, bpm);
-		return routing;
 	}
 
 	bool ModularVoice::applyLfoModulation(int i, int target, BodyModuleParams &modParams, double lfoVal)

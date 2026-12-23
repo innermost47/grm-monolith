@@ -130,6 +130,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LightMeter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepScheduler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LfoGenerator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GestureRouting.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModularVoice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bell.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NetworkSolver.cpp
@@ -263,6 +264,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/TuningLibrary.cpp
     src/core/EditHistory.cpp
     src/core/GesturePreview.cpp
+    src/core/GestureMoves.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/core/InstrumentBuilder.cpp
@@ -293,6 +295,11 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/FocusPage.cpp
     src/widgets/GestureCircle.cpp
     src/widgets/GestureSlot.cpp
+    src/widgets/GestureMoveList.cpp
+    src/widgets/GestureMoveRow.cpp
+    src/widgets/GesturePicker.cpp
+    src/widgets/TargetSwitch.cpp
+    src/widgets/Popover.cpp
     src/widgets/GestureTabs.cpp
     src/widgets/GesturesPage.cpp
     src/widgets/HaloView.cpp

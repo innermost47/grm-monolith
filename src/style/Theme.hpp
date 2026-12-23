@@ -691,7 +691,7 @@ namespace grm
 
 			const BrushArc brush{bounds.getCentre(), radius, arcRadius, rotaryStartAngle, rotaryEndAngle};
 			g.setColour(accentColour);
-			g.fillPath(brush.stroke(sliderPosProportional));
+			g.fillPath(brush.stroke(sliderPosProportional, isSigned(slider) ? 0.5f : 0.0f));
 
 			// The sequencer holds a curve for it: a touch of amber between the ends of the dial.
 			if (isCurved(slider))
@@ -928,6 +928,10 @@ namespace grm
 			if (changed)
 				slider.repaint();
 		}
+
+		// A knob that goes both ways from its middle.
+		static void setSigned(juce::Slider &slider) { slider.getProperties().set("signedKnob", true); }
+		static bool isSigned(const juce::Slider &slider) { return slider.getProperties().contains("signedKnob"); }
 
 		// Whether the sequencer has a curve for this knob, playing or not.
 		static void setCurved(juce::Slider &slider, bool curved)

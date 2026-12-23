@@ -3,9 +3,12 @@
 #pragma once
 #include <memory>
 #include <vector>
+#include "../models/GestureRoute.hpp"
 #include "HaloView.h"
+#include "Popover.h"
 
-// The modules around each other, joined by ribbons as wide as they shake one another.
+// Who moves whom. The modules stand around each other; a gesture that reaches another module runs to it as the wave it is, at
+// its pace and by its reach. Behind, thin threads: how much the modules shake one another.
 class GestureCircle final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -13,20 +16,50 @@ public:
 	~GestureCircle() override;
 	void paint(juce::Graphics &g) override;
 	void resized() override;
+	void mouseMove(const juce::MouseEvent &e) override;
+	void mouseUp(const juce::MouseEvent &e) override;
+
+	int getFlowCount() const { return static_cast<int>(flows.size()); }
 
 private:
-	void frame(double elapsedSeconds) override;
-	juce::Point<float> centreOf(int module) const;
-
-	struct Ribbon
+	struct Thread
 	{
 		int from, to;
 		juce::RangedAudioParameter *parameter;
 		float shown = -1.0f;
 	};
+	struct Flow
+	{
+		int module, slot;
+		instrument::GestureRoute route;
+		juce::String title, knob;
+		std::vector<juce::Point<float>> course, beside; // where it goes at rest, and how far its wave swings there
+		float length = 0.0f;			   // px
+		juce::Rectangle<float> tag, reach; // its name, and all that it can touch
+	};
+	struct Caption
+	{
+		juce::String name, text;
+		juce::Rectangle<int> place;
+	};
+	void frame(double elapsedSeconds) override;
+	bool gatherFlows(); // true when they are not the same any more
+	void lay(); // the names, the waves between the halos, and their tags
+	void layFlow(Flow &flow, int lane, int lanes) const;
+	void layTag(Flow &flow, float place, std::vector<juce::Rectangle<float>> &taken) const;
+	void paintFlow(juce::Graphics &g, const Flow &flow) const;
+	const Flow *flowAt(juce::Point<float> position) const;
+	juce::Point<float> centreOf(int module) const, middle() const;
+	bool isLow() const; // too low for names under the halos
+	bool crosses(const Flow &flow) const;
+	float haloSide() const;
+
 	UiContext &ui;
 	std::vector<std::unique_ptr<HaloView>> halos;
-	std::vector<Ribbon> ribbons;
-	std::vector<juce::String> captions;
-	int selected = -1;
+	std::vector<Thread> threads;
+	std::vector<Flow> flows;
+	std::vector<Caption> captions;
+	juce::Component anchor; // where the picker of a flow opens
+	std::unique_ptr<Popover> picker;
+	int selected = -1, names = -1;
 };

@@ -39,7 +39,9 @@ int main()
 		return a.values.size() == b.values.size();
 	};
 
+	const auto start = juce::Time::getMillisecondCounterHiRes();
 	const auto &factory = ModuleSounds::factory();
+	check(juce::Time::getMillisecondCounterHiRes() - start < 700.0, "the list opens without a wait"); // 80 ms; 2300 when each knob was searched through all of them
 	std::set<std::string> names;
 	bool whole = true;
 	for (const auto &sound : factory)
@@ -81,6 +83,13 @@ int main()
 	check(value("m3_power") == 1.0f && same(beside, ModuleSounds::capture(state, 0)), "it is heard, and no other module moved");
 	check(processor->edits().move(false) && same(before, ModuleSounds::capture(state, 2)) && value("m3_power") == 0.0f, "one undo gives back what was there");
 	check(processor->edits().move(true) && same(*sitar, ModuleSounds::capture(state, 2)), "one redo, the sound again");
+
+	// What it does to the other modules is not of its sound.
+	set(state, "m3_2_lfo_target", static_cast<float>(LfoSize));
+	set(state, "m3_2_lfo_to2", 1.0f);
+	set(state, "m3_2_lfo_target2", static_cast<float>(LfoPitch));
+	const auto alone = ModuleSounds::capture(state, 2);
+	check(alone.values.at("2_lfo_target") == static_cast<float>(LfoSize) && alone.values.at("2_lfo_target2") == static_cast<float>(LfoNone), "its gestures come with it, not what they do elsewhere");
 
 	// Saved by its dialog, then taken by another module.
 	set(state, "m3_force", 1.5f);

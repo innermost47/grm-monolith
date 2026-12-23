@@ -36,7 +36,7 @@ void WaveView::frame(double)
 	if (!isShowing())
 		return;
 	const auto settings = ui.gestures.settings(module, slot);
-	const bool aims = settings.target != instrument::LfoNone;
+	const bool aims = settings.aims();
 	const auto now = static_cast<float>(ui.gestures.phase(module, slot));
 	if (settings.wave != shape || std::abs(static_cast<float>(settings.depth) - depth) > 1e-3f || aims != aimed)
 	{

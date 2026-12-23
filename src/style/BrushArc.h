@@ -14,5 +14,6 @@ public:
 	float start = 0.0f, end = 0.0f; // rad, clockwise from the top
 
 	juce::Point<float> at(float share, float away = 0.0f) const; // `away` from the middle of the stroke, outwards
-	juce::Path stroke(float share) const; // to be filled, up to this share of the dial
+	// To be filled: from where the knob rests, the start of the dial as a rule, up to this share of it.
+	juce::Path stroke(float share, float rest = 0.0f) const;
 };

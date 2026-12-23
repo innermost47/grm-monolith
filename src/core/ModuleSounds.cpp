@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModuleSounds.h"
 #include <algorithm>
+#include <cmath>
 #include "core/CoreConstants.hpp"
+#include "core/GestureConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/KnobWriter.h"
 #include "core/MixerConstants.hpp"
@@ -13,6 +15,7 @@
 #include "core/PresetState.h"
 #include "core/RoomKeyConstants.hpp"
 #include "core/TemperamentConstants.hpp"
+#include "models/LfoTarget.hpp"
 
 namespace instrument
 {
@@ -36,6 +39,23 @@ namespace instrument
 			}();
 			return all;
 		}
+
+		// A gesture that reaches another module is between the two of them, as sympathy is: it stays behind.
+		void leaveOthers(ModuleSound &sound, int module)
+		{
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				for (int route = 0; route < gestures::ROUTES; ++route)
+				{
+					const auto value = [&, prefix = ParameterRegistry::lfoPrefix("", slot)](const char *base) -> float & { return sound.values[prefix + gestures::routeId(base, route)]; };
+					auto &to = value(gestures::MODULE_ID);
+					if (gestures::moduleOf(static_cast<int>(std::lround(to)), module) != module)
+					{
+						value(gestures::TARGET_ID) = static_cast<float>(LfoNone);
+						value(gestures::AMOUNT_ID) = 1.0f;
+					}
+					to = static_cast<float>(gestures::OWN);
+				}
+		}
 	}
 
 	ModuleSounds::ModuleSounds(juce::File folder, PresetLibrary::Removal removal) : library(std::move(folder), removal) {}
@@ -47,13 +67,14 @@ namespace instrument
 		return !temperament::isScale(suffix) && !roomkeys::isCurve(suffix) && std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
 	}
 
-	ModuleSound ModuleSounds::extract(const juce::XmlElement &parameters, int module)
+	ModuleSound ModuleSounds::extract(const SavedParameters &parameters, int module)
 	{
 		ModuleSound sound;
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
 		for (const auto &suffix : suffixes())
-			if (const auto *param = parameters.getChildByAttribute(APVTS_PARAM_ID, prefix + juce::String(suffix)))
+			if (const auto *param = parameters.find(prefix + juce::String(suffix)))
 				sound.values[suffix] = static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE));
+		leaveOthers(sound, module);
 		return sound;
 	}
 
@@ -64,15 +85,16 @@ namespace instrument
 			std::vector<ModuleSound> sounds;
 			for (const auto &preset : PresetManager::factoryNames())
 			{
-				const auto parameters = PresetManager::factorySound(preset);
-				if (parameters == nullptr)
+				const auto saved = PresetManager::factorySound(preset);
+				if (saved == nullptr)
 					continue;
+				const SavedParameters parameters(*saved);
 				std::vector<ModuleSound> found;
 				for (int module = 0; module < NUM_MODULES; ++module)
 				{
-					const auto *on = parameters->getChildByAttribute(APVTS_PARAM_ID, juce::String(ParameterRegistry::modulePrefix(module)) + power::ID);
-					auto sound = extract(*parameters, module);
-					const bool heard = power::soundingBody(on != nullptr ? static_cast<float>(on->getDoubleAttribute(APVTS_PARAM_VALUE)) : 1.0f, static_cast<int>(sound.values["geom"])) != GEOM_OFF;
+					const auto on = static_cast<float>(parameters.value(juce::String(ParameterRegistry::modulePrefix(module)) + power::ID, 1.0));
+					auto sound = extract(parameters, module);
+					const bool heard = power::soundingBody(on, static_cast<int>(sound.values["geom"])) != GEOM_OFF;
 					if (heard && std::find(found.begin(), found.end(), sound) == found.end())
 						found.push_back(std::move(sound));
 				}
@@ -103,8 +125,8 @@ namespace instrument
 	{
 		for (const auto &name : PresetManager::factoryNames())
 			if (titleOf(name) == title)
-				if (const auto parameters = PresetManager::factorySound(name))
-					return extract(*parameters, module);
+				if (const auto saved = PresetManager::factorySound(name))
+					return extract(SavedParameters(*saved), module);
 		return std::nullopt;
 	}
 
@@ -114,6 +136,7 @@ namespace instrument
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
 		for (const auto &suffix : suffixes())
 			sound.values[suffix] = state.getRawParameterValue(prefix + juce::String(suffix))->load();
+		leaveOthers(sound, module);
 		return sound;
 	}
 
@@ -146,7 +169,7 @@ namespace instrument
 		if (parameters == nullptr || !parameters->hasTagName(FILE_TAG))
 			return std::nullopt;
 		PresetState::upgrade(*parameters);
-		auto sound = extract(*parameters, 0);
+		auto sound = extract(SavedParameters(*parameters), 0);
 		sound.name = PresetLibrary::legalName(name).toStdString();
 		return sound;
 	}

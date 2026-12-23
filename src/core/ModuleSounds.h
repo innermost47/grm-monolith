@@ -5,12 +5,13 @@
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "core/PresetLibrary.h"
+#include "core/SavedParameters.h"
 #include "models/ModuleSound.hpp"
 
 namespace instrument
 {
 	// The sounds a single module can take: those of the modules of the factory presets, and the user's, one file each.
-	// A sound is the body, what excites it and its gestures. Where the module sits, what plays it, its part of the
+	// A sound is the body, what excites it and the gestures it makes on itself. Where the module sits, what plays it, its part of the
 	// keyboard and its scale stay as they are. Message thread only.
 	class ModuleSounds
 	{
@@ -32,7 +33,7 @@ namespace instrument
 		static constexpr const char *FOLDER = "Modules"; // in that of the presets
 
 	private:
-		static ModuleSound extract(const juce::XmlElement &parameters, int module);
+		static ModuleSound extract(const SavedParameters &parameters, int module);
 		PresetLibrary library;
 	};
 }

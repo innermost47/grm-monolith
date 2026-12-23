@@ -40,7 +40,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"), sounds(context, m),
 	  focus(instrument::MODULE_NAMES[m]), body(context, m), geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
-	  gestures(context, watcher, m, GestureSlot::Layout::Card)
+	  gestures(context, m, GestureSlot::Layout::Card)
 {
 	setName(prefix + "card");
 	settings.setName(prefix + "settings");
@@ -92,7 +92,6 @@ void ModuleCard::refresh()
 	}
 	for (std::size_t i = 0; i < knobs.size(); ++i)
 		knobs[i]->setView(watcher.view(suffixes[i]));
-	gestures.refresh();
 	resized();
 	repaint();
 }

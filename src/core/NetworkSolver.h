@@ -20,6 +20,9 @@ namespace instrument
 		// time.
 		static bool solve(const Settings &settings, double sampleRate, Model &outModel, RoomDesignCache *roomCache = nullptr) noexcept;
 
+		// Which gestures run and what each knob follows, over all the modules.
+		static void planGestures(Model &outModel);
+
 	private:
 		static void solveInto(const Settings &settings, double sampleRate, RoomDesignCache &roomCache, Model &outModel);
 		static void readModuleParameters(const Settings &settings, Model &outModel);

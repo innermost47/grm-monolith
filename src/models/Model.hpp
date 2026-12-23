@@ -5,6 +5,7 @@
 #include "core/CoreConstants.hpp"
 #include "models/BodyModuleParams.hpp"
 #include "models/CouplingMatrix.hpp"
+#include "models/GesturePlan.hpp"
 #include "models/NoteMap.hpp"
 #include "models/RoomConfig.hpp"
 #include "models/RoomKeyMap.hpp"
@@ -19,6 +20,7 @@ namespace instrument
 		bool persistentStrings = false; // every active module has a solved struck string per key
 		Temperament temperaments[NUM_MODULES]; // the scale each module plays
 		CouplingMatrix coupling;
+		GesturePlan gestures; // of every module, solved together
 		RoomConfig room;
 		RoomKeyMap roomKeys;
 		double masterLevel = 0.0;

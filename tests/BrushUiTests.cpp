@@ -47,6 +47,10 @@ int main()
 			plain &= dial.stroke(1.0f).contains(dial.at(static_cast<float>(i) / 100.0f, away * dial.radius * (0.03f + 0.17f * static_cast<float>(i) / 100.0f)));
 	check(plain, "it leaves no bare paper inside");
 
+	const auto half = [&](float share) { return dial.stroke(share, 0.5f); };
+	check(half(0.8f).contains(dial.at(0.8f)) && half(0.8f).contains(dial.at(0.6f)) && !half(0.8f).contains(dial.at(0.4f)) && half(0.2f).contains(dial.at(0.2f)) && !half(0.2f).contains(dial.at(0.6f)) && std::abs(ink(half(0.8f)) / ink(half(0.2f)) - 1.0) < 0.1,
+		"a value that goes both ways is drawn from the middle, alike on both sides");
+
 	const auto line = BrushStroke::line({20.0f, 50.0f}, {180.0f, 50.0f}, 12.0f).getBounds();
 	check(std::abs(line.getX() - 20.0f) < 0.1f && std::abs(line.getRight() - 180.0f) < 0.1f && line.getHeight() < 13.5f && line.getHeight() > 9.0f, "a stroke starts and stops where it is told");
 	bool full = true;

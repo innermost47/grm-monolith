@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
+#include "core/ParameterRegistry.h"
 #include "core/ViewMemory.h"
+#include "models/LfoTarget.hpp"
 #include "support/EditorHarness.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -46,6 +48,14 @@ int main(int argc, char **argv)
 	for (int i = 0; i < processor->getNumPrograms(); ++i)
 		if (processor->getProgramName(i) == "Factory / " + juce::String(argc > 1 ? argv[1] : "Didgeridoo"))
 			processor->edits().choosePreset(i);
+	// Each module moves a knob of the next one: in the Gestures view, four waves that never rest.
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		const juce::String prefix = juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "8_";
+		set(processor->getAPVTS(), prefix + "lfo_to", static_cast<float>(1 + (m + 1) % instrument::NUM_MODULES));
+		set(processor->getAPVTS(), prefix + "lfo_target", static_cast<float>(instrument::LfoPan));
+		set(processor->getAPVTS(), prefix + "lfo_depth", 0.5f);
+	}
 	auto &data = processor->getSequencerData();
 	for (int track = 0; track < instrument::NUM_MODULES; ++track)
 		for (int step = track; step < 16; step += 3)

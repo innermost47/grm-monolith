@@ -15,8 +15,6 @@ namespace instrument
 		void seed(unsigned value);
 		void reset();
 
-		static bool isActive(const LfoParams &params);
-
 		// Advances a free-running phase by `elapsedSeconds`, or reads a tempo-locked phase from transport PPQ.
 		// Returns the output in [-depth, depth].
 		double advance(const LfoParams &params, double elapsedSeconds, double transportPpq = 0.0, double bpm = 120.0);

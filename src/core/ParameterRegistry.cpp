@@ -120,7 +120,7 @@ namespace instrument
 				lfoTargetNames.push_back(knob != p.end() ? knob->name : LFO_TARGET_SUFFIXES[t]);
 			}
 			p.push_back(ParamDef::Choice(prefix + "lfo_wave", name + "Wave", LFO_WAVE_NAMES, 0));
-			p.push_back(ParamDef::Choice(prefix + "lfo_target", name + "Target", lfoTargetNames, LfoNone));
+			p.push_back(ParamDef::Choice(prefix + gestures::TARGET_ID, name + "Target", lfoTargetNames, LfoNone));
 			p.push_back(ParamDef::LogFloat(prefix + "lfo_rate", name + "Rate", toFloat(LFO_RATE_MIN), toFloat(LFO_RATE_MAX), 2.0f, "Hz"));
 			p.push_back(ParamDef::Float(prefix + "lfo_depth", name + "Depth", 0.0f, 1.0f, 0.0f, ""));
 			p.push_back(ParamDef::Bool(prefix + "lfo_sync", name + "BPM Sync", false));
@@ -128,6 +128,26 @@ namespace instrument
 			for (int division = 0; division < LFO_SYNC_DIVISION_COUNT; ++division)
 				lfoSyncDivisions.emplace_back(lfoSyncDivisionLabel(division));
 			p.push_back(ParamDef::Choice(prefix + "lfo_sync_division", name + "Sync Division", std::move(lfoSyncDivisions), 5));
+		}
+
+		// What a gesture moves beside its first knob, and by how much, in any module.
+		void addGestureRoutes(std::vector<ParamDef> &p)
+		{
+			std::vector<std::string> modules = {"Own"};
+			modules.insert(modules.end(), std::begin(MODULE_NAMES), std::end(MODULE_NAMES));
+			const auto first = std::find_if(p.begin(), p.end(), [](const ParamDef &d) { return d.id == ParameterRegistry::modulePrefix(0) + gestures::TARGET_ID; });
+			const auto targets = first->choices;
+			for (int m = 0; m < NUM_MODULES; ++m)
+				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+					for (int route = 0; route < gestures::ROUTES; ++route)
+					{
+						const auto id = [prefix = ParameterRegistry::lfoPrefix(ParameterRegistry::modulePrefix(m), slot), route](const char *base) { return prefix + gestures::routeId(base, route); };
+						const std::string name = "LFO " + std::to_string(slot + 1) + " Target " + std::to_string(route + 1);
+						if (route > 0)
+							p.push_back(ParamDef::Choice(id(gestures::TARGET_ID), name, targets, LfoNone));
+						p.push_back(ParamDef::Menu(id(gestures::MODULE_ID), name + " Module", modules, gestures::OWN));
+						p.push_back(ParamDef::Float(id(gestures::AMOUNT_ID), name + " Amount", -1.0f, 1.0f, 1.0f, ""));
+					}
 		}
 
 		void addModuleParameters(std::vector<ParamDef> &p, int moduleIndex)
@@ -457,6 +477,7 @@ namespace instrument
 				for (int k = 0; k < RoomKeyShape::POINTS; ++k)
 					p.push_back(ParamDef::Float(modulePrefix(i) + roomkeys::pointId(k), "Key Distance Point " + std::to_string(k + 1), 0.0f, 1.0f, 0.5f, ""));
 			}
+			addGestureRoutes(p);
 			return p;
 		}();
 

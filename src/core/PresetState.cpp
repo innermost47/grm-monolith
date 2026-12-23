@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PresetState.h"
 #include "core/CoreConstants.hpp"
+#include "core/GestureConstants.hpp"
 #include "core/VocalConstants.hpp"
 #include "core/MouthConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -10,6 +11,7 @@
 #include "models/ModuleGeom.hpp"
 #include "models/LfoTarget.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/SavedParameters.h"
 
 namespace instrument
 {
@@ -17,64 +19,51 @@ namespace instrument
 	{
 		// An older patch that actually selected Voice keeps its sound.
 		// Other patches should still start with the new clean choir.
-		float missingValue(const juce::XmlElement &parameters, const ParamDef &definition)
+		float missingValue(const SavedParameters &sound, const ParamDef &definition)
 		{
 			const juce::String id(definition.id);
 			if (id.endsWith(vocal::STYLE_ID))
 			{
 				const auto prefix = id.upToLastOccurrenceOf(vocal::STYLE_ID, false, false);
-				const auto *exciter = parameters.getChildByAttribute(APVTS_PARAM_ID, prefix + "exciter");
-				if (exciter && exciter->getDoubleAttribute(APVTS_PARAM_VALUE) == ExciterVoice)
+				if (sound.value(prefix + "exciter", 0.0) == ExciterVoice)
 					return vocal::Legacy;
 			}
 			return definition.defaultValue;
 		}
 
-		void add(juce::XmlElement &parameters, const juce::String &id, double value)
-		{
-			auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
-			param->setAttribute(APVTS_PARAM_ID, id);
-			param->setAttribute(APVTS_PARAM_VALUE, value);
-		}
-
 		// The one scale the plugin had goes to each module, counted from C as it was.
-		void shareScale(juce::XmlElement &parameters)
+		void shareScale(SavedParameters &sound)
 		{
 			for (int d = 0; d < OCTAVE_SEMITONES; ++d)
 			{
 				const juce::String shared(temperament::degreeId(d));
-				const auto *param = parameters.getChildByAttribute(APVTS_PARAM_ID, shared);
-				if (param == nullptr)
+				if (sound.find(shared) == nullptr)
 					continue;
 				for (int m = 0; m < NUM_MODULES; ++m)
-					if (const auto own = juce::String(ParameterRegistry::modulePrefix(m)) + shared; parameters.getChildByAttribute(APVTS_PARAM_ID, own) == nullptr)
-						add(parameters, own, param->getDoubleAttribute(APVTS_PARAM_VALUE));
+					if (const auto own = juce::String(ParameterRegistry::modulePrefix(m)) + shared; sound.find(own) == nullptr)
+						sound.add(own, sound.value(shared, 0.0));
 			}
 		}
 
 		// A target added before the LFO-to-LFO ones: a sound saved without its knob stored those one index lower.
-		void shiftLfoTargets(juce::XmlElement &parameters, const char *knob, int added)
+		void shiftLfoTargets(SavedParameters &sound, const char *knob, int added)
 		{
-			const juce::String id(ParameterRegistry::modulePrefix(0) + knob);
-			if (parameters.getChildByAttribute(APVTS_PARAM_ID, id) != nullptr)
+			if (sound.find(juce::String(ParameterRegistry::modulePrefix(0)) + knob) != nullptr)
 				return;
-			for (auto *param : parameters.getChildWithTagNameIterator(APVTS_PARAM_TAG))
-			{
-				const int target = param->getIntAttribute(APVTS_PARAM_VALUE);
-				if (param->getStringAttribute(APVTS_PARAM_ID).endsWith("lfo_target") && target >= added)
+			for (const auto &[id, param] : sound)
+				if (const int target = param->getIntAttribute(APVTS_PARAM_VALUE); id.trimCharactersAtEnd("0123456789").endsWith(gestures::TARGET_ID) && target >= added)
 					param->setAttribute(APVTS_PARAM_VALUE, target + 1);
-			}
 		}
 
 		// A sound saved with a vowel knob, a sung mouth's or that of lips on an instrument: its organs go where that vowel
 		// puts them, and an LFO on the vowel moves the one that travels most there.
-		void openMouths(juce::XmlElement &parameters)
+		void openMouths(SavedParameters &sound)
 		{
 			constexpr double NEARBY = 0.05;
 			for (int module = 0; module < NUM_MODULES; ++module)
 			{
 				const juce::String prefix(ParameterRegistry::modulePrefix(module));
-				const auto find = [&](const juce::String &suffix) { return parameters.getChildByAttribute(APVTS_PARAM_ID, prefix + suffix); };
+				const auto find = [&](const juce::String &suffix) { return sound.find(prefix + suffix); };
 				const auto is = [&](const char *suffix, int value)
 				{
 					const auto *param = find(suffix);
@@ -91,7 +80,7 @@ namespace instrument
 				double travel = 0.0;
 				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 				{
-					add(parameters, prefix + mouth::of(t).id, *place.organ(t));
+					sound.add(prefix + mouth::of(t).id, *place.organ(t));
 					if (const double way = std::abs(*over.organ(t) - *under.organ(t)) / span; way > travel)
 					{
 						travel = way;
@@ -101,7 +90,7 @@ namespace instrument
 				for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
 				{
 					const juce::String lfo(ParameterRegistry::lfoPrefix("", slot));
-					auto *target = find(lfo + "lfo_target");
+					auto *target = find(lfo + gestures::TARGET_ID);
 					if (target == nullptr)
 						continue;
 					const int moved = target->getIntAttribute(APVTS_PARAM_VALUE);
@@ -116,14 +105,11 @@ namespace instrument
 			}
 		}
 
-		void fillMissing(juce::XmlElement &parameters)
+		void fillMissing(SavedParameters &sound)
 		{
 			for (const auto &def : ParameterRegistry::definitions())
-			{
-				if (def.session || parameters.getChildByAttribute(APVTS_PARAM_ID, def.id) != nullptr)
-					continue;
-				add(parameters, def.id, static_cast<double>(missingValue(parameters, def)));
-			}
+				if (!def.session && sound.find(def.id) == nullptr)
+					sound.add(def.id, static_cast<double>(missingValue(sound, def)));
 		}
 	}
 
@@ -141,15 +127,16 @@ namespace instrument
 
 	void PresetState::upgrade(juce::XmlElement &parameters)
 	{
+		SavedParameters sound(parameters);
 		// In the order the targets were added.
-		shiftLfoTargets(parameters, vocal::HARMONIC_ID, LfoHarmonic);
-		shiftLfoTargets(parameters, LIPS_MOUTH_ID, LfoMouth);
+		shiftLfoTargets(sound, vocal::HARMONIC_ID, LfoHarmonic);
+		shiftLfoTargets(sound, LIPS_MOUTH_ID, LfoMouth);
 		for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
-			shiftLfoTargets(parameters, mouth::of(t).id, t);
-		shiftLfoTargets(parameters, LIPS_SHUT_ID, LfoShut);
-		openMouths(parameters);
-		shareScale(parameters);
-		fillMissing(parameters);
+			shiftLfoTargets(sound, mouth::of(t).id, t);
+		shiftLfoTargets(sound, LIPS_SHUT_ID, LfoShut);
+		openMouths(sound);
+		shareScale(sound);
+		fillMissing(sound);
 	}
 
 	void PresetState::keepSession(juce::XmlElement &preset, const juce::XmlElement &current)

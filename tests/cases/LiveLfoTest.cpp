@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <memory>
 #include "core/ModularVoice.h"
+#include "core/NetworkSolver.h"
 #include "core/NoteMapSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/topologies/TopologyRegistry.h"
@@ -71,41 +72,6 @@ namespace grmtest
 			return ok;
 		}
 
-		bool cascade()
-		{
-			LfoRouting::Settings slots;
-			LfoRouting::Oscillators generators;
-			for (int s = 0; s < LFOS_PER_MODULE; ++s)
-			{
-				slots[s].wave = LFO_SQUARE_WAVE;
-				slots[s].depth = 1.0;
-				generators[s].reset();
-			}
-			// Slot 8 raises 3 from 1 to 8 Hz, 3 lowers 2 to quarter depth, 2 moves pan.
-			slots[7].target = LfoRateBase + 2;
-			slots[7].rate = 1.0;
-			slots[2].rate = 1.0;
-			slots[2].target = LfoDepthBase + 1;
-			slots[1].depth = 0.75;
-			slots[1].target = LfoPan;
-			LfoRouting routing(slots);
-			routing.advance(slots, generators, 0.08, 0.0, 120.0);
-			bool ok = routing.amount(LfoPan) == 0.25 && !routing.available(0, LfoPan)
-				&& !routing.available(0, LfoRateBase + 2) && !routing.available(1, LfoDepthBase + 7)
-				&& !routing.available(5, LfoRateBase + 5) && routing.available(0, LfoDepthBase + 2);
-			slots[2].syncToBpm = true;
-			slots[2].syncDivision = 4;
-			routing.advance(slots, generators, 0.0, 0.08, 120.0);
-			ok &= routing.amount(LfoPan) == 0.25;
-			slots[1].target = LfoDepthBase + 7;
-			LfoRouting cycle(slots);
-			ok &= !cycle.assigned(LfoRateBase + 2);
-			slots[1].target = LfoNone;
-			ok &= LfoRouting(slots).available(0, LfoPan);
-			std::printf("    [%s] eight LFOs, cascades, sync, ownership and feedback rejection\n", ok ? "ok" : "FAIL");
-			return ok;
-		}
-
 		bool simultaneous(bool shared)
 		{
 			auto model = std::make_unique<Model>();
@@ -120,7 +86,7 @@ namespace grmtest
 			for (int slot = 0; slot < 4; ++slot)
 			{
 				auto &lfo = p.lfoAt(slot);
-				lfo.target = shared ? LfoCall : targets[slot];
+				lfo.routes[0].target = shared ? LfoCall : targets[slot];
 				lfo.wave = LFO_SQUARE_WAVE;
 				lfo.depth = 0.25;
 			}
@@ -132,6 +98,7 @@ namespace grmtest
 				q.pan = LFO_PAN_DEPTH * 0.25;
 				q.lips.interval += LFO_PITCH_DEPTH_SEMITONES * 0.25;
 			}
+			NetworkSolver::planGestures(*model);
 			auto a = std::make_unique<ModularVoice>();
 			auto b = std::make_unique<ModularVoice>();
 			a->start(*model, A4_MIDI_NOTE, 1.0, DEFAULT_SAMPLE_RATE);
@@ -187,10 +154,11 @@ namespace grmtest
 					b->tick(*manual);
 				}
 			}
-			p.lfo.target = target;
+			p.lfo.routes[0].target = target;
 			p.lfo.wave = LFO_SQUARE_WAVE;
 			p.lfo.depth = 0.5;
 			p.lfo.syncToBpm = negative;
+			NetworkSolver::planGestures(*mod);
 			const double ppq = negative ? 0.75 * lfoSyncQuarterNotes(p.lfo.syncDivision) : 0.0;
 			auto &value = manual->modules[0].*field;
 			value += (ratio ? value : 1.0) * depth * p.lfo.depth * (negative ? -1.0 : 1.0);
@@ -227,7 +195,6 @@ namespace grmtest
 	{
 		using P = BodyModuleParams;
 		bool ok = matchesKnob(LfoPitch, &P::pitchOffset, LFO_PITCH_DEPTH_SEMITONES, false, GEOM_VOCAL_TRACT, ExciterVoice);
-		ok &= cascade();
 		ok &= smoothHold(false);
 		ok &= smoothHold(true);
 		ok &= simultaneous(true);

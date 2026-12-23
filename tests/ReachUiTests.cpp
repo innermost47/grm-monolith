@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "core/GestureConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/RoomKeyConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -9,6 +10,7 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
+#include "widgets/GesturePicker.h"
 #include "widgets/RoomKeyView.h"
 #include <cstdio>
 #include <memory>
@@ -56,6 +58,10 @@ namespace
 						seen.insert("m1_" + juce::String(roomkeys::pointId(k)));
 				if (const auto *found = dynamic_cast<ParamControl *>(child))
 					seen.insert(found->getParameterId());
+				if (const auto *picker = dynamic_cast<GesturePicker *>(child)) // it writes what the gesture moves, and where
+					for (int route = 0; route < gestures::ROUTES; ++route)
+						for (const char *part : {gestures::TARGET_ID, gestures::MODULE_ID})
+							seen.insert(juce::String(ParameterRegistry::lfoPrefix("m1_", picker->getSlot())) + juce::String(gestures::routeId(part, route)));
 				seen.insert(child->getName()); // the sliders that are not of the family carry their id as a name
 				gather(*child, seen);
 			}
@@ -98,8 +104,12 @@ int main()
 				{
 					set(state, (juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_sync").toRawUTF8(), synced);
 					view.gesture[0].store(slot);
+					for (int route = 0; route < gestures::ROUTES; ++route)
+						set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + juce::String(gestures::routeId(gestures::TARGET_ID, route)), static_cast<float>(LfoSize + route + 1));
 					showView(*processor, editor, MainView::Overview);
 					look(MainView::Focus);
+					alone &= press(editor, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_target");
+					gather(editor, seen);
 				}
 		for (const char *side : {"Gestures", "Breath", "Listens"})
 			if (turnTo(editor, side))

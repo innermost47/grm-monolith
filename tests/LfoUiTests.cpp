@@ -3,7 +3,13 @@
 #include "core/ParameterRegistry.h"
 #include "models/LfoParams.hpp"
 #include "support/EditorHarness.hpp"
-#include "widgets/ParamMenu.h"
+#include "core/GestureConstants.hpp"
+#include "core/GesturePreview.h"
+#include "models/ModuleGeom.hpp"
+#include "widgets/GestureCircle.h"
+#include "widgets/GesturePicker.h"
+#include "widgets/GesturesPage.h"
+#include "widgets/MenuPill.h"
 #include <cstdio>
 
 // The gestures of a module: eight of them, one shown at a time in a card, all of them in the Gestures view.
@@ -69,6 +75,10 @@ int main(int argc, char **argv)
 	legacy->removeChildElement(missing, true);
 
 	GrmMonolithPluginEditor editor(*processor);
+	editor.setTopLeftPosition(-20000, 0); // what is not on a screen does not move
+	editor.setOpaque(true);
+	editor.addToDesktop(0);
+	editor.setVisible(true);
 	frames(editor);
 	auto *card = named<juce::Component>(editor, "m1_card");
 	if (!card)
@@ -89,21 +99,78 @@ int main(int argc, char **argv)
 	}
 	check(one, "each number shows its own gesture, alone");
 
-	const auto route = [&](int slot, int target) { set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_target", static_cast<float>(target)); };
-	route(1, LfoPan);
-	route(2, LfoDepthBase + 1);
-	route(3, LfoRateBase + 2);
+	// What a gesture moves is chosen over all the modules, in a panel of its own.
+	const auto idOf = [](int slot, const char *base, int route = 0) { return juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + juce::String(gestures::routeId(base, route)); };
+	const auto aim = [&](int slot, int target) { set(state, idOf(slot, gestures::TARGET_ID), static_cast<float>(target)); };
+	const auto stored = [&](int slot, const char *base, int route = 0) { return state.getRawParameterValue(idOf(slot, base, route))->load(); };
+	aim(1, LfoPan);
+	aim(2, LfoDepthBase + 1);
+	aim(3, LfoRateBase + 2);
 	showView(*processor, editor, MainView::Gestures);
-	const auto offers = [&](int slot, int target)
+	auto *page = findVisible<GesturesPage>(editor, [](const auto &) { return true; });
+	if (!page)
+		return grmtest::editor::missing(__LINE__);
+	const auto open = [&](int slot)
 	{
-		auto *menu = findVisible<ParamMenu>(editor, [&](const ParamMenu &item) { return item.getParameterId() == juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_target"; });
-		return menu != nullptr && menu->isHeard(target);
+		press(*page, idOf(slot, gestures::TARGET_ID));
+		frames(editor);
+		return findVisible<GesturePicker>(editor, [slot](const auto &picker) { return picker.getSlot() == slot; });
 	};
-	check(!offers(7, LfoPan) && !offers(7, LfoDepthBase + 1), "a knob that moves already is not offered twice");
-	check(!offers(1, LfoDepthBase + 3) && !offers(7, LfoRateBase + 7), "gestures never move each other in a circle");
-	route(1, LfoNone);
+	const auto offers = [&](int slot, const char *knob)
+	{
+		auto *picker = open(slot);
+		auto *choice = picker ? named<juce::Button>(*picker, knob) : nullptr;
+		const bool offered = choice != nullptr && choice->isEnabled();
+		return picker != nullptr && press(*picker, "Done") && offered;
+	};
+	check(!offers(7, "Pan") && !offers(7, "Gesture 2 reach") && offers(7, "Size"), "a knob that moves already is not offered twice");
+	check(!offers(1, "Gesture 4 reach") && !offers(7, "Gesture 8 pace"), "gestures never move each other in a circle");
+	aim(1, LfoNone);
 	frames(editor);
-	check(offers(7, LfoPan), "a knob let go is offered again");
+	check(offers(7, "Pan"), "a knob let go is offered again");
+
+	auto *picker = open(7);
+	if (!picker)
+		return grmtest::editor::missing(__LINE__);
+	const auto choose = [&](const char *name)
+	{
+		const bool done = press(*picker, name);
+		flushChanges();
+		frames(editor);
+		return done;
+	};
+	check(choose("Size") && stored(7, gestures::TARGET_ID) == LfoSize && stored(7, gestures::MODULE_ID) == gestures::OWN && stored(7, gestures::AMOUNT_ID) == 1.0f, "a click and the gesture moves this knob, whole");
+	check(choose("Pick in Beta") && choose("Size") && stored(7, gestures::TARGET_ID, 1) == LfoSize && stored(7, gestures::MODULE_ID, 1) == 2.0f, "a knob of another module as well");
+	auto *circle = named<GestureCircle>(editor, "Gesture circle");
+	check(circle && circle->getFlowCount() == 1, "a wave runs from one module to the other");
+	auto *amount = named<juce::Slider>(*picker, idOf(7, gestures::AMOUNT_ID, 1));
+	if (!amount)
+		return grmtest::editor::missing(__LINE__);
+	amount->setValue(-0.5, juce::sendNotificationSync);
+	flushChanges();
+	check(std::abs(stored(7, gestures::AMOUNT_ID, 1) + 0.5f) < 1e-3f && GesturePreview(state).routing().owner(1, LfoSize) == 7, "by half, the other way");
+	check(choose("Pick in Alpha") && choose("Gesture 1 pace") && choose("Gesture 1 reach") && stored(7, gestures::TARGET_ID, 3) == LfoDepthBase, "the pace and the reach of a gesture too");
+	auto *fifth = named<juce::Button>(*picker, "Pan");
+	check(fifth && !fifth->isEnabled(), "four things at most");
+	auto *pill = named<MenuPill>(*page, idOf(7, gestures::TARGET_ID));
+	check(pill && pill->getChoice() == "+3  Size", "the list says how many");
+	check(press(*picker, "Drop Beta size") && (flushChanges(), frames(editor), circle->getFlowCount() == 0) && stored(7, gestures::TARGET_ID, 1) == LfoNone, "a cross lets one go");
+	check(processor->edits().move(false) && stored(7, gestures::TARGET_ID, 1) == LfoSize && std::abs(stored(7, gestures::AMOUNT_ID, 1) + 0.5f) < 1e-3f, "one undo gives it back, by the same amount");
+	set(state, "m2_geom", static_cast<float>(GEOM_OFF));
+	frames(editor);
+	frames(editor);
+	check(choose("Pick in Beta") && named<juce::Button>(*picker, "Loss (1/Q)") == nullptr, "a module that is off offers nothing");
+	press(*picker, "Done");
+	check(findVisible<GesturePicker>(editor, [](const auto &) { return true; }) == nullptr, "Done puts it away");
+	auto *window = open(7) ? findVisible<Popover>(editor, [](const auto &) { return true; }) : nullptr;
+	check(window && window->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)) && !window->isVisible(), "Escape too");
+	window = open(7) ? findVisible<Popover>(editor, [](const auto &) { return true; }) : nullptr;
+	if (window)
+		dragMouse(*window, {3.0f, 3.0f}, {3.0f, 3.0f});
+	check(window && !window->isVisible(), "and a click beside it");
+	for (int route = 0; route < gestures::ROUTES; ++route)
+		set(state, idOf(7, gestures::TARGET_ID, route), 0.0f);
+	frames(editor);
 	int rows = 0;
 	for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
 		rows += named<juce::Slider>(editor, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth") != nullptr;

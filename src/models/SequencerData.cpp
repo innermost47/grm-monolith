@@ -6,6 +6,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
+#include "core/SavedParameters.h"
 #include "core/StepCurves.h"
 #include "models/LfoTarget.hpp"
 
@@ -310,13 +311,9 @@ namespace instrument
 		PatternSound sound;
 		sound.preset = current.getStringAttribute(PRESET_NAME_ATTRIBUTE);
 		sound.dirty = current.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
-		sound.values.resize(defs.size());
-		for (size_t i = 0; i < defs.size(); ++i)
-		{
-			const auto *param = current.getChildByAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
-			sound.values[i] = param != nullptr ? static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE, defs[i].defaultValue))
-											   : defs[i].defaultValue;
-		}
+		const SavedParameters parameters(current);
+		for (const auto &def : defs)
+			sound.values.push_back(static_cast<float>(parameters.value(def.id, def.defaultValue)));
 		return sound;
 	}
 

@@ -63,6 +63,7 @@ private:
 	juce::Rectangle<int> initialSize;
 	instrument::GesturePreview gestures;
 	instrument::SequencePreview sequence;
+	ModuleViews modules;
 	FrameClock frames;
 	instrument::light::LightBoard light;
 	UiContext context;

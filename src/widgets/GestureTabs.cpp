@@ -3,7 +3,7 @@
 #include "GestureTabs.h"
 #include "../core/ParameterRegistry.h"
 
-GestureTabs::GestureTabs(UiContext &context, ModuleControlWatcher &watched, int m, GestureSlot::Layout how) : ui(context), watcher(watched), module(m), layout(how)
+GestureTabs::GestureTabs(UiContext &context, int m, GestureSlot::Layout how) : ui(context), module(m), layout(how)
 {
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
 	{
@@ -29,15 +29,9 @@ void GestureTabs::show(int index)
 	shown = index;
 	for (std::size_t i = 0; i < numbers.size(); ++i)
 		numbers[i]->setToggleState(static_cast<int>(i) == index, juce::dontSendNotification);
-	slot = std::make_unique<GestureSlot>(ui, watcher, module, index, layout);
+	slot = std::make_unique<GestureSlot>(ui, module, index, layout);
 	addAndMakeVisible(*slot);
 	resized();
-}
-
-void GestureTabs::refresh()
-{
-	if (slot)
-		slot->refresh();
 }
 
 void GestureTabs::frame(double)
@@ -47,7 +41,7 @@ void GestureTabs::frame(double)
 	show(ui.view.gesture[static_cast<std::size_t>(module)].load()); // Focus and the card share the chosen one
 	int now = 0;
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
-		now |= ui.gestures.settings(module, s).target != instrument::LfoNone ? 1 << s : 0;
+		now |= ui.gestures.settings(module, s).aims() ? 1 << s : 0;
 	if (now == std::exchange(aimed, now))
 		return;
 	for (std::size_t i = 0; i < numbers.size(); ++i)

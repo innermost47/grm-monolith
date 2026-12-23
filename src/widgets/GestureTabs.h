@@ -9,10 +9,9 @@
 class GestureTabs final : public juce::Component, private FrameClock::Listener
 {
 public:
-	GestureTabs(UiContext &context, ModuleControlWatcher &watcher, int module, GestureSlot::Layout layout);
+	GestureTabs(UiContext &context, int module, GestureSlot::Layout layout);
 	~GestureTabs() override;
 
-	void refresh();
 	void resized() override;
 
 private:
@@ -20,7 +19,6 @@ private:
 	void show(int slot);
 
 	UiContext &ui;
-	ModuleControlWatcher &watcher;
 	const int module;
 	const GestureSlot::Layout layout;
 	std::vector<std::unique_ptr<juce::TextButton>> numbers;

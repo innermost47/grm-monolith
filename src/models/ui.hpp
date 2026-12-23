@@ -58,6 +58,7 @@ namespace ui {
 		settings,
 		metronome,
 		frameModules,
+		cross,
 		count
 	};
 
@@ -218,6 +219,7 @@ namespace ui {
 		{IconId::moduleSounds, "module-sounds.svg"},
 		{IconId::viewGestures, "wave-sine.svg"},
 		{IconId::frameModules, "frame-modules.svg"},
+		{IconId::cross, "x.svg"},
 		}
 	};
 

@@ -4,6 +4,7 @@
 #include "core/DrumConstants.hpp"
 #include "core/LoadedHead.h"
 #include "core/FluteConstants.hpp"
+#include "core/GestureRouting.h"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ModulePower.hpp"
@@ -170,14 +171,33 @@ namespace instrument
 				auto &lfo = m.lfoAt(slot);
 				const auto prefix = ParameterRegistry::lfoPrefix(p, slot);
 				lfo.wave = readChoice(s, prefix + "lfo_wave");
-				lfo.target = readChoice(s, prefix + "lfo_target");
 				lfo.rate = s[prefix + "lfo_rate"];
 				lfo.depth = s[prefix + "lfo_depth"];
 				lfo.syncToBpm = s[prefix + "lfo_sync"] >= 0.5f;
 				lfo.triplet = s.get(prefix + LFO_TRIPLET_ID, 0.f) >= 0.5f;
 				lfo.syncDivision = readChoice(s, prefix + "lfo_sync_division");
+				for (int r = 0; r < gestures::ROUTES; ++r)
+				{
+					auto &route = lfo.routes[static_cast<std::size_t>(r)];
+					route.target = readChoice(s, prefix + gestures::routeId(gestures::TARGET_ID, r));
+					route.module = gestures::moduleOf(readChoice(s, prefix + gestures::routeId(gestures::MODULE_ID, r)), i);
+					route.amount = s.get(prefix + gestures::routeId(gestures::AMOUNT_ID, r), 1.0f);
+				}
 			}
 		}
+	}
+
+	void NetworkSolver::planGestures(Model &outModel)
+	{
+		GestureRouting::Gestures all;
+		std::array<bool, NUM_MODULES> on{};
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			on[static_cast<std::size_t>(i)] = outModel.modules[i].geom != GEOM_OFF;
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				all[static_cast<std::size_t>(GesturePlan::indexOf(i, slot))] = outModel.modules[i].lfoAt(slot);
+		}
+		outModel.gestures = GestureRouting(all).plan(on);
 	}
 
 	// For every active body: its fundamental and impedance at its own size, from its laws (relations) and
@@ -387,8 +407,13 @@ namespace instrument
 		for (const auto &m : model.modules)
 		{
 			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			{
 				if (!finite({m.lfoAt(slot).rate, m.lfoAt(slot).depth}))
 					return false;
+				for (const auto &route : m.lfoAt(slot).routes)
+					if (!finite({route.amount}))
+						return false;
+			}
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.jawariCurve, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
 						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.leak, m.harmonic,
@@ -507,6 +532,7 @@ namespace instrument
 					temperament::COMMA_SEMITONES * s.get(prefix + temperament::degreeId(d), 0.0f);
 		}
 		readModuleParameters(s, outModel);
+		planGestures(outModel);
 		solveBodies(outModel);
 		solveNoteMaps(s, outModel);
 		for (const auto &module : outModel.modules)

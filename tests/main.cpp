@@ -26,6 +26,7 @@
 #include "cases/LiveKnobTest.h"
 #include "cases/LoadTraceTest.h"
 #include "cases/RoomLoadTest.h"
+#include "cases/GestureRoutesTest.h"
 #include "cases/LiveLfoTest.h"
 #include "cases/PresetLibraryTest.h"
 #include "cases/PresetSwitchTest.h"
@@ -136,6 +137,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PanLfoTest>());
 		runner.add(std::make_unique<RoomKeyTest>());
 		runner.add(std::make_unique<LiveLfoTest>());
+		runner.add(std::make_unique<GestureRoutesTest>());
 		runner.add(std::make_unique<LiveKnobTest>());
 		runner.add(std::make_unique<LoadTraceTest>());
 		runner.add(std::make_unique<RoomLoadTest>());

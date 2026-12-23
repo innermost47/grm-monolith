@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <memory>
-#include "ModuleControlWatcher.h"
-#include "ParamMenu.h"
-#include "ParamSwitch.h"
+#include "GestureMoveList.h"
+#include "MenuPill.h"
 #include "ParamKnob.h"
+#include "ParamSwitch.h"
+#include "Popover.h"
 #include "WaveView.h"
 
 // One gesture of a module: its movement, what it moves, its pace and its reach.
-class GestureSlot final : public juce::Component, private juce::AsyncUpdater, private juce::AudioProcessorValueTreeState::Listener
+class GestureSlot final : public juce::Component, private FrameClock::Listener
 {
 public:
 	enum class Layout
@@ -18,24 +19,25 @@ public:
 		Line, // one row of the Gestures view, with its number
 		Page  // everything, in Focus
 	};
-	GestureSlot(UiContext &context, ModuleControlWatcher &watcher, int module, int slot, Layout layout);
+	GestureSlot(UiContext &context, int module, int slot, Layout layout);
 	~GestureSlot() override;
 
-	void refresh(); // the body changed: what each target means with it
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 
 private:
-	void handleAsyncUpdate() override { refresh(); }
-	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
+	void frame(double elapsedSeconds) override;
 
 	UiContext &ui;
-	ModuleControlWatcher &watcher;
 	const int module, slot;
 	const Layout layout;
 	const juce::String prefix;
 	WaveView wave;
-	ParamMenu target;
+	MenuPill moves;
+	std::unique_ptr<GestureMoveList> list;
 	ParamKnob rate, division, depth;
 	std::unique_ptr<ParamSwitch> tempo, triplet;
+	std::unique_ptr<Popover> picker;
+	bool aims = false;
+	int synced = -1;
 };

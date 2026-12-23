@@ -10,6 +10,7 @@
 #include "../models/ViewState.hpp"
 #include "FrameClock.h"
 #include "Modal.h"
+#include "ModuleViews.h"
 
 class GrmMonolithAudioProcessor;
 
@@ -21,6 +22,7 @@ struct UiContext
 	instrument::ViewState &view;
 	instrument::GesturePreview &gestures;
 	const instrument::SequencePreview &sequence; // what its curves do to the knobs
+	const ModuleViews &modules; // what the knobs of each mean
 	FrameClock &frames;
 	const instrument::light::LightBoard &light; // up to date before the clock ticks
 	// The MIDI Learn menu of a parameter, over `target`.
