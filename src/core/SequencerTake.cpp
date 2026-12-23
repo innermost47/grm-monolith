@@ -35,7 +35,7 @@ namespace instrument
 			// The curves of a phrase that was put aside stay silent.
 			auto phrase = kept != nullptr ? *kept : Phrase{};
 			if (kept == nullptr)
-				phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * data.grid(data.timing(pattern)).barQuarters();
+				phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * data.grid(pattern).barQuarters();
 			phrase.curves = {};
 			phrase.automates = true;
 			data.phrases.set(pattern, t, std::move(phrase));

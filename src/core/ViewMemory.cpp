@@ -31,6 +31,7 @@ namespace instrument
 			real("roomZoom", s.room.zoom, 1.0f, RoomFraming::MOST);
 			real("roomX", s.room.x, -FARTHEST, FARTHEST);
 			real("roomY", s.room.y, -FARTHEST, FARTHEST);
+			flag("pagesFollow", s.pagesFollow);
 			flag("phraseWhole", s.phraseWhole);
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);

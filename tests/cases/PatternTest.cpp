@@ -4,9 +4,12 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <vector>
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
 #include "core/PatternBank.h"
+#include "core/PatternPages.h"
+#include "core/PhraseEdit.h"
 #include "core/SequencerPlayer.h"
 #include "models/SequencerData.h"
 #include "support/LegacySession.h"
@@ -98,6 +101,57 @@ namespace grmtest
 
 			data->resetPattern(9);
 			ok &= check(!data->isEdited(9), "a cleared pattern is untouched again (notes back to their defaults)");
+			return ok;
+		}
+
+		// Bars of sixteen steps, each told by its first note.
+		std::vector<int> bars(const SequencerData &data)
+		{
+			std::vector<int> found;
+			for (int b = 0; b < data.grid().barCount(); ++b)
+			{
+				const auto &step = data.steps(1)[static_cast<size_t>(b * data.grid().barSteps())];
+				found.push_back(step.gate.load() ? step.note.load() : 0);
+			}
+			return found;
+		}
+
+		bool pages()
+		{
+			auto data = std::make_unique<SequencerData>();
+			const auto write = [&](int bar, int note)
+			{
+				auto &step = data->steps(1)[static_cast<size_t>(bar * SEQ_STEPS)];
+				step.gate.store(true);
+				step.note.store(note);
+			};
+			bool ok = check(data->grid().count() == SEQ_STEPS && data->grid().barCount() == 1, "a pattern starts with one bar");
+			write(0, 50);
+			ok &= check(PatternPages::add(*data) == 1 && bars(*data) == std::vector<int>{50, 0} && data->grid().count() == 2 * SEQ_STEPS, "a bar is added, empty");
+			write(1, 60);
+			ok &= check(PatternPages::repeat(*data, 0) == 1 && bars(*data) == std::vector<int>{50, 50, 60}, "a bar is repeated right after itself");
+			PatternPages::remove(*data, 0);
+			ok &= check(bars(*data) == std::vector<int>{50, 60}, "a bar is removed, the next ones come closer");
+			PatternBank::paste(*data, 5, PatternBank::copy(*data, 0));
+			ok &= check(data->grid(5).barCount() == 2 && data->steps(5, 1)[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied pattern has its bars");
+
+			auto found = std::make_unique<SequencerData>();
+			found->fromXml(*data->toXml());
+			ok &= check(bars(*found) == std::vector<int>{50, 60}, "the session keeps them");
+
+			const auto grid = data->grid();
+			const auto notes = PhraseEdit::notesOf(data->steps(1), grid, 4.0 * grid.patternQuarters());
+			ok &= check(notes.size() == 8 && notes[1].note == 60 && notes[1].start == grid.barQuarters() && notes[2].start == 2.0 * grid.barQuarters(), "a phrase takes the notes of every bar");
+
+			while (PatternPages::canAdd(*data))
+				PatternPages::add(*data);
+			ok &= check(data->grid().barCount() == SEQ_MAX_BARS && PatternPages::add(*data) == SEQ_MAX_BARS - 1, "eight bars at the most");
+			data->setTiming({120.0f, static_cast<std::int16_t>(SequencerGrid::signature(4, 4)), true}); // twelve steps a bar
+			ok &= check(data->grid().count() == 96 && data->grid().pageEnd(0) == 12, "a page never holds two bars");
+			while (PatternPages::canRemove(*data))
+				PatternPages::remove(*data, 0);
+			data->steps(1)[0].gate.store(false);
+			ok &= check(data->grid().barCount() == 1, "one bar at the least");
 			return ok;
 		}
 
@@ -220,6 +274,20 @@ namespace grmtest
 			return ok;
 		}
 
+		bool barsLaunch()
+		{
+			Launch l;
+			l.data->patterns[0].bars.store(2);
+			l.data->liveMode.store(true);
+			l.player.schedule({true, 0, 120, l.data->grid(0)}, DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, false);
+			l.play(0, false);
+			l.data->tracks[2].requested.store(false);
+			l.data->livePendingPattern.store(1);
+			bool ok = check(l.play(MID_BAR, false) == 0 && l.data->tracks[2].running.load(), "asked for within a bar: nothing changes yet");
+			ok &= check(l.play(SEQ_STEPS, false) == 1 && l.data->currentStep.load() == 0 && !l.data->tracks[2].running.load(), "at the next bar, in the middle of a pattern, the new one starts from its first step");
+			return ok;
+		}
+
 		bool notesModePlaysEditedPattern()
 		{
 			Launch l;
@@ -236,9 +304,11 @@ namespace grmtest
 	bool PatternTest::run()
 	{
 		bool ok = bankOperations();
+		ok &= pages();
 		ok &= sessionKeepsPatterns();
 		ok &= keysLaunchPatterns();
 		ok &= heldPatternTiming();
+		ok &= barsLaunch();
 		ok &= notesModePlaysEditedPattern();
 		return ok;
 	}

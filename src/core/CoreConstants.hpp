@@ -33,7 +33,9 @@ namespace instrument
 	constexpr const char *AUTO_TANPURA_ID = "tanpura_auto";
 	constexpr const char *SEQ_ROUTE_ID = "sequencer";
 	constexpr int SEQ_STEPS = 16; // default 4/4 bar and maximum visible page
-	constexpr int SEQ_CAPACITY = 3 * SEQ_STEPS;
+	constexpr int SEQ_BAR_CAPACITY = 3 * SEQ_STEPS; // the longest bar
+	constexpr int SEQ_MAX_BARS = 8;					// of a pattern, as long as they fit
+	constexpr int SEQ_CAPACITY = SEQ_MAX_BARS * SEQ_STEPS;
 	constexpr int SEQ_TRACKS = 4;
 	constexpr double SEQ_STEP_IN_QUARTERS = 0.25;
 	constexpr double SEQ_STEPS_PER_QUARTER = 4.0;

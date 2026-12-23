@@ -6,14 +6,14 @@
 #include "DockedPanel.h"
 #include "PatternSelector.h"
 #include "PhraseEditor.h"
+#include "StepPages.h"
 #include "TrackLane.h"
 
 // The sequencer under a view: the pattern bank, one lane a module, and the phrase of a track over them when it is opened.
-class SequencerDock final : public DockedPanel, private FrameClock::Listener
+class SequencerDock final : public DockedPanel
 {
 public:
 	explicit SequencerDock(UiContext &context);
-	~SequencerDock() override;
 
 	int leastHeight() const override;
 	int usualHeight(int shared, int panels) const override; // whatever the number of modules
@@ -29,17 +29,14 @@ public:
 	void resized() override;
 
 private:
-	void frame(double elapsedSeconds) override;
-	void refreshGrid();
+	void showSteps();
 	int preferredHeight(bool tight) const;
 
 	UiContext &ui;
 	instrument::SequencerData &data;
 	PatternSelector patterns;
-	juce::TextButton page;
+	StepPages pages;
 	IconButton dice, eraser;
 	std::vector<std::unique_ptr<TrackLane>> lanes;
 	PhraseEditor phraseEditor;
-	instrument::SequencerGrid grid{};
-	int first = 0, shownPattern = -1;
 };

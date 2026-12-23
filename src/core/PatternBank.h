@@ -19,6 +19,8 @@ namespace instrument
 		// "A1" to "D16".
 		static std::string name(int pattern);
 
+		static StepValues read(const StepState &step);
+		static void write(const StepValues &values, StepState &step);
 		static PatternSnapshot copy(const SequencerData &data, int pattern);
 		static void paste(SequencerData &data, int pattern, const PatternSnapshot &snapshot);
 		static void pasteSteps(SequencerData &data, int pattern, const PatternSnapshot &snapshot);

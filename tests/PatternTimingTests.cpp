@@ -58,6 +58,47 @@ namespace
 		return true;
 	}
 
+	// A pattern of three bars, then one of two launched on the second bar of it: which step plays at each moment.
+	bool checkBars(bool standalone)
+	{
+		using namespace instrument;
+		juce::AudioProcessor::setTypeOfNextNewPlugin(standalone ? juce::AudioProcessor::wrapperType_Standalone : juce::AudioProcessor::wrapperType_VST3);
+		constexpr int block = 257, bar = 96000, step = bar / SEQ_STEPS;
+		HostClock host;
+		host.position.setBpm(120);
+		host.position.setIsPlaying(true);
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("pattern-bars"));
+		processor->setPlayHead(&host);
+		processor->setRateAndBufferSizeDetails(48000, block);
+		processor->prepareToPlay(48000, block);
+		auto &data = processor->getSequencerData();
+		data.patterns[0].bars.store(3);
+		data.patterns[1].bars.store(2);
+		data.selectPattern(0);
+		data.liveMode.store(true);
+		data.isPlaying.store(true);
+		juce::AudioBuffer<float> audio(2, block);
+		juce::MidiBuffer midi;
+		const int from = standalone ? 0 : 4; // the bar the host starts at: the second of the pattern
+		constexpr int CHANGE = 5;
+		for (int start = 0; start < 9 * bar; start += block)
+		{
+			if (start / bar == CHANGE - 1 && start % bar > bar / 2 && start % bar <= bar / 2 + block)
+				data.livePendingPattern.store(1);
+			host.position.setPpqPosition(from * 4.0 + start / 24000.0);
+			host.position.setPpqPositionOfLastBarStart(4.0 * (from + start / bar));
+			processor->processBlock(audio, midi);
+			const int sample = start + block - 1, at = sample / bar, inBar = sample % bar / step;
+			const int expected = (at < CHANGE ? (from + at) % 3 : (at - CHANGE) % 2) * SEQ_STEPS + inBar;
+			if (data.currentStep.load() != expected || data.playingPattern.load() != int(at >= CHANGE))
+			{
+				std::printf("bar %d expected step %d got %d, pattern %d\n", at, expected, data.currentStep.load(), data.playingPattern.load());
+				return false;
+			}
+		}
+		return true;
+	}
+
 	bool checkLoop(int blockSize, double rate, int late, bool split)
 	{
 		using namespace instrument;
@@ -130,5 +171,11 @@ int main()
 			std::printf("[%s] %s 6/8 to %d/4 triplets and simultaneous track stop\n", passed ? "PASS" : "FAIL", standalone ? "Standalone" : "DAW", beats);
 			ok &= passed;
 		}
+	for (bool standalone : {false, true})
+	{
+		const bool passed = checkBars(standalone);
+		std::printf("[%s] %s three bars, then two launched within them\n", passed ? "PASS" : "FAIL", standalone ? "Standalone" : "DAW");
+		ok &= passed;
+	}
 	return ok ? 0 : 1;
 }

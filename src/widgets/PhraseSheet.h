@@ -20,7 +20,7 @@ public:
 	int getTrack() const { return track; }
 	juce::Colour ink() const { return colour; }
 	instrument::SequencerData &data() const { return sequencer; }
-	instrument::SequencerGrid grid() const { return sequencer.grid(sequencer.timing(pattern)); }
+	instrument::SequencerGrid grid() const { return sequencer.grid(pattern); }
 
 	instrument::Phrase phrase() const { return sequencer.phrases.edit(pattern, track); }
 	const instrument::Phrase &drawn() const; // the last one seen

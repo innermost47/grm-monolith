@@ -9,7 +9,8 @@ namespace grmtest
 	// edits change the edited pattern only; a session keeps every edited pattern and the edited
 	// pattern, and a session from before the bank is read into A1. In the patterns' MIDI mode a held key from C1
 	// starts its pattern at the next bar line, the last one pressed first, and let go stops it at once; in the notes'
-	// mode the edited pattern plays whatever the keys do.
+	// mode the edited pattern plays whatever the keys do. A pattern has as many bars as wanted: one is added, repeated or
+	// removed without touching the others, and what is launched starts at the next bar, not at the end of the pattern.
 	class PatternTest final : public TestCase
 	{
 	public:

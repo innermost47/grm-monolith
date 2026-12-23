@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/SessionStateTest.h"
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -113,7 +114,9 @@ namespace grmtest
 						 "the window finds its view, its module, its docks and its gestures again");
 		}
 
-		instrument::SequencerData original;
+		// Too large for the stack.
+		const auto kept = std::make_unique<std::array<instrument::SequencerData, 5>>();
+		auto &[original, outdated, newest, fromLegacy, mixer] = *kept;
 		fillPattern(original, 1);
 		juce::XmlElement saved("EMPTY");
 		auto restored = saveAndReload(*parameterTree(-3.0f), original, saved);
@@ -133,7 +136,6 @@ namespace grmtest
 		ok &= expect(params->getChildByName("SEQUENCER") == nullptr, "the parameter tree never carries a sequencer copy");
 
 		// A 0.1 session: parameters at the root, an outdated SEQUENCER first, the newest one last.
-		instrument::SequencerData outdated, newest;
 		fillPattern(outdated, 7);
 		fillPattern(newest, 8);
 		auto legacy = parameterTree(2.0f);
@@ -141,7 +143,6 @@ namespace grmtest
 		legacy->addChildElement(newest.toXml().release());
 		const auto parts = instrument::SessionState::decompose(*legacy, PARAMS_TAG);
 		ok &= expect(!parts.preset && !parts.presetDirty, "legacy sessions do not invent a preset or edits");
-		instrument::SequencerData fromLegacy;
 		if (parts.sequencer)
 			fromLegacy.fromXml(*parts.sequencer);
 		ok &= expect(samePattern(newest, fromLegacy), "a 0.1 session with stale copies restores its newest pattern");
@@ -150,7 +151,6 @@ namespace grmtest
 					 "a 0.1 session's parameters are kept and cleaned of the stale copies");
 
 		// Solo: with no solo every unmuted track plays; with solos only the soloed, unmuted ones do.
-		instrument::SequencerData mixer;
 		bool soloRule = mixer.isAudible(0) && mixer.isAudible(3);
 		mixer.tracks[1].mute.store(true);
 		soloRule &= !mixer.isAudible(1) && mixer.isAudible(2);

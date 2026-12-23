@@ -13,7 +13,7 @@ namespace
 }
 
 SequencerDock::SequencerDock(UiContext &context)
-	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
+	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context), pages(context),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
 {
@@ -34,13 +34,8 @@ SequencerDock::SequencerDock(UiContext &context)
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
 	eraser.onClick = [change] { change(&instrument::SequencerData::clearAll); };
-	page.setTooltip("Next page of this bar");
-	page.onClick = [this]
-	{
-		first = grid.pageEnd(first) == grid.count() ? 0 : grid.pageEnd(first);
-		refreshGrid();
-	};
-	addChildComponent(page);
+	addAndMakeVisible(pages);
+	pages.onChange = [this] { showSteps(); };
 	addAndMakeVisible(dice);
 	addAndMakeVisible(eraser);
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
@@ -62,11 +57,8 @@ SequencerDock::SequencerDock(UiContext &context)
 		if (onHeightChange)
 			onHeightChange();
 	};
-	ui.frames.add(this);
-	refreshGrid();
+	showSteps();
 }
-
-SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::preferredHeight(bool tight) const
 {
@@ -99,37 +91,11 @@ void SequencerDock::patternChanged()
 	repaint();
 }
 
-void SequencerDock::refreshGrid()
+void SequencerDock::showSteps()
 {
-	const auto now = data.grid();
-	if (now.meter != grid.meter || now.triplets != grid.triplets)
-		first = 0;
-	grid = now;
-	int number = 1, total = 0;
-	for (int start = 0; start < grid.count(); start = grid.pageEnd(start))
-	{
-		++total;
-		if (start == first)
-			number = total;
-	}
-	page.setButtonText(juce::String(number) + "/" + juce::String(total));
-	page.setVisible(total > 1);
 	for (auto &one : lanes)
-		one->showSteps(first, grid.pageEnd(first));
+		one->showSteps(pages.first(), pages.end());
 	resized();
-}
-
-void SequencerDock::frame(double)
-{
-	const auto now = data.grid();
-	const int pattern = data.editedPattern.load();
-	if (std::exchange(shownPattern, pattern) != pattern && first != 0)
-	{
-		first = 0;
-		refreshGrid();
-	}
-	if (now.meter != grid.meter || now.triplets != grid.triplets)
-		refreshGrid();
 }
 
 void SequencerDock::paint(juce::Graphics &g)
@@ -150,11 +116,8 @@ void SequencerDock::resized()
 		button->setBounds(header.removeFromRight(header.getHeight()));
 		header.removeFromRight(6);
 	}
-	if (page.isVisible())
-	{
-		page.setBounds(header.removeFromRight(48));
-		header.removeFromRight(6);
-	}
+	pages.setBounds(header.removeFromRight(pages.width()));
+	header.removeFromRight(10);
 	patterns.setBounds(header);
 	area.removeFromBottom(GAP);
 	phraseEditor.setBounds(area);

@@ -7,7 +7,7 @@ namespace instrument
 	void SequencerPlayer::reset()
 	{
 		scheduler.reset();
-		activeSteps = SEQ_STEPS;
+		activeSteps = barSteps = SEQ_STEPS;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			heldStep[t] = 0;
@@ -23,6 +23,7 @@ namespace instrument
 	int SequencerPlayer::schedule(const TransportState &transport, double sampleRate, int numSamples, bool allowLateKey)
 	{
 		activeSteps = transport.grid.count();
+		barSteps = transport.grid.barSteps();
 		patternStep %= activeSteps;
 		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK, allowLateKey);
 	}
@@ -70,7 +71,9 @@ namespace instrument
 
 	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step, bool patternsMode)
 	{
-		if (step == 0)
+		const bool bar = step % barSteps == 0; // what was asked for starts there, wherever its pattern stands
+		bool launched = false;
+		if (bar)
 			for (auto &track : data.tracks)
 				track.running.store(track.requested.load());
 		const bool liveMode = data.liveMode.load();
@@ -79,11 +82,12 @@ namespace instrument
 			livePattern = -1;
 			data.livePendingPattern.store(-1);
 		}
-		else if (step == 0)
+		else if (bar)
 		{
 			const int requested = data.livePendingPattern.exchange(-1);
-			if (requested >= 0 && requested < SEQ_PATTERNS)
+			if (requested >= 0 && requested < SEQ_PATTERNS && (step == 0 || requested != livePattern))
 			{
+				launched = true;
 				livePattern = requested;
 				data.selectPattern(requested);
 				releaseAll(engine);
@@ -104,7 +108,7 @@ namespace instrument
 			return;
 		}
 
-		const int patternPosition = patternsMode && !liveLaunchActive ? patternStep : step;
+		const int patternPosition = patternsMode && !liveLaunchActive ? patternStep : launched ? 0 : step;
 		data.currentStep.store(patternPosition);
 		if ((patternsMode || liveLaunchActive) && patternPosition == 0 && sounds != nullptr)
 			sounds->startPattern(pattern, engine); // its own sound, before its first note

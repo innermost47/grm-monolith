@@ -9,6 +9,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
 #include "core/InstrumentNames.h"
+#include "core/KnobRests.h"
 #include "core/ModuleInstrument.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"

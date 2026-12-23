@@ -31,13 +31,14 @@ namespace instrument
 		// so a boundary the host places exactly on its start position is played on the block's first sample.
 		const double length = t.grid.quarters();
 		const int steps = t.grid.count();
-		const double bar = steps * length;
-		const bool restarted = !running || grid.meter != t.grid.meter || grid.triplets != t.grid.triplets ||
+		const double bar = t.grid.barQuarters();
+		const bool restarted = !running || grid.meter != t.grid.meter || grid.triplets != t.grid.triplets || grid.bars != t.grid.bars ||
 			std::abs(std::remainder(t.barOrigin - origin, bar)) > jumpTolerance || std::abs(t.ppq - expectedPpq) > jumpTolerance;
 		if (restarted)
 		{
 			grid = t.grid;
 			origin = t.barOrigin;
+			firstStep = t.bar * t.grid.barSteps();
 			nextBoundary = std::ceil((t.ppq - origin - 0.5 * quartersPerSample) / length);
 		}
 
@@ -50,7 +51,7 @@ namespace instrument
 			// leave this boundary pending until the next block's MIDI is available.
 			if (offset >= numSamples || (allowLateKey && offset == numSamples - 1))
 				break;
-			const long long index = static_cast<long long>(nextBoundary);
+			const long long index = firstStep + static_cast<long long>(nextBoundary);
 			events[count].ppq = origin + nextBoundary * length;
 			events[count].sampleOffset = std::max(0, static_cast<int>(offset));
 			events[count].step = static_cast<int>(((index % steps) + steps) % steps);

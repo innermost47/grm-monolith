@@ -22,6 +22,7 @@ namespace instrument
 		std::atomic<bool> sequencer{true}, keyboard{false}, mixer{false}; // docked under the view
 		// Heights chosen for what is docked, px, 0 for the usual one: the sequencer with its lanes, with a phrase open, the others.
 		std::atomic<int> stepsHeight{0}, phraseHeight{0}, keyboardHeight{0}, mixerHeight{0};
+		std::atomic<bool> pagesFollow{true};			  // the pages of steps, the playhead
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
 		std::atomic<bool> keyDistance{false};			  // over the keyboard: how far the modules stand, else the keys that play them
 		std::atomic<int> module{0};		// the one Focus shows

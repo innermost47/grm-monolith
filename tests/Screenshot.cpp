@@ -14,7 +14,7 @@
 //   GrmScreenshot <file.png> [name=value ...]
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), width, height;
-// alone=1: as the standalone application, with a few projects behind it; press: a button, by its name; scroll: the notches the
+// alone=1: as the standalone application, with a few projects behind it; press: a button, by its name; bars: of the pattern; scroll: the notches the
 // notes of an open phrase go up.
 int main(int argc, char **argv)
 {
@@ -62,6 +62,7 @@ int main(int argc, char **argv)
 			s.velocity.store(step % 4 == 0 ? 0.9f : 0.6f);
 		}
 	};
+	data.patterns[0].bars.store(options.getIntAttribute("bars", 1));
 	steps(2, {{0, 38}, {3, 40}, {6, 38}, {8, 41}, {11, 40}, {14, 43}});
 	steps(3, {{0, 36}, {4, 37}, {8, 36}, {10, 36}, {12, 37}});
 	instrument::Phrase phrase;

@@ -293,12 +293,13 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	auto timing = sequencer.timing(selected);
 	auto transport = readTransport(numSamples, timing.tempo);
 	const double hostOrigin = transport.barOrigin;
-	transport.grid = sequencer.grid(timing);
+	transport.grid = sequencer.grid(selected);
 	if (!transport.playing || clockPattern != selected)
 		patternOrigin = 0.0;
 	clockPattern = selected;
 	if (!host || timing.meter)
 		transport.barOrigin = patternOrigin;
+	transport.bar = transport.grid.barAt(transport.barOrigin - patternOrigin);
 	const bool allowLateKey = patternsMode && !sequencer.liveMode.load() && isHostDriven();
 	int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples, allowLateKey);
 	if (!transport.playing)
@@ -341,9 +342,11 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 				continue;
 			clockPattern = launched;
 			const auto incoming = sequencer.timing(launched);
-			const auto grid = sequencer.grid(incoming);
+			const auto grid = sequencer.grid(launched);
+			// Launched on a bar in the middle of the last pattern, it starts from its own first step.
+			const bool inside = sequencer.liveMode.load() && (e.step != 0 || grid.bars != transport.grid.bars);
 			const double tempo = host ? transport.bpm : incoming.tempo;
-			if (grid.meter == transport.grid.meter && grid.triplets == transport.grid.triplets &&
+			if (!inside && grid.meter == transport.grid.meter && grid.triplets == transport.grid.triplets &&
 				tempo == transport.bpm && (!host || (timing.meter == 0) == (incoming.meter == 0)))
 				continue;
 
@@ -353,6 +356,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			patternOrigin = e.ppq;
 			transport.barOrigin = host && !timing.meter ? hostOrigin : patternOrigin;
 			transport.grid = grid;
+			transport.bar = grid.barAt(transport.barOrigin - patternOrigin);
 			const double perSample = tempo / (instrument::SECONDS_PER_MINUTE * getSampleRate());
 			if (!host && tempo != transport.bpm)
 			{

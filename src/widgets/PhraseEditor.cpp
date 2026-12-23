@@ -60,7 +60,7 @@ PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 	length.setTooltip("Length of the phrase in bars, as long as wanted. Click to type.");
 	length.onTextChange = [this] { setLength(length.getText()); };
 
-	source.setTooltip("What the track plays: its steps, or this phrase. Back on the steps, the notes of the first bar are written in them; the phrase is kept. The curves play over both.");
+	source.setTooltip("What the track plays: its steps, or this phrase. Back on the steps, its first notes are written in them, as far as their pages go; the phrase is kept. The curves play over both.");
 	source.onChoose = [this](int index) { playPhrase(index == PHRASE); };
 	knobs.setName("Phrase curves");
 	knobs.setTooltip("Open the curve of a knob. A dot marks those that are drawn. Turning a knob opens its curve too.");
@@ -173,13 +173,13 @@ void PhraseEditor::remember()
 void PhraseEditor::load(int newPattern)
 {
 	pattern = newPattern;
-	const auto grid = data.grid(data.timing(pattern));
+	const auto grid = data.grid(pattern);
 	if (data.phrases.get(pattern, track) == nullptr)
 	{
 		const auto &steps = data.steps(pattern, track);
 		auto phrase = PhraseEdit::fromSteps(steps, grid, instrument::SEQ_DEFAULT_NOTES[track]);
 		// A track without a step starts with one held note; otherwise it goes on with its steps until a note is touched.
-		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.barQuarters()).empty();
+		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.patternQuarters()).empty();
 		phrase.automates = !phrase.enabled;
 		if (phrase.enabled)
 			ui.processor.edits().beginSequence(pattern);
@@ -215,9 +215,12 @@ void PhraseEditor::followSteps()
 		return;
 	const auto &steps = data.steps(pattern, track);
 	const auto grid = sheet.grid();
-	if (PhraseEdit::tells(steps, phrase, grid))
+	const bool shorter = !phrase.hasCurves() && phrase.length < grid.patternQuarters(); // pages were added
+	if (!shorter && PhraseEdit::tells(steps, phrase, grid))
 		return;
 	auto now = sheet.phrase();
+	if (shorter)
+		PhraseEdit::resize(now, grid.patternQuarters());
 	now.notes = PhraseEdit::notesOf(steps, grid, now.length);
 	data.phrases.set(pattern, track, std::move(now));
 }

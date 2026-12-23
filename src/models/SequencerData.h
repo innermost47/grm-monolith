@@ -54,11 +54,12 @@ namespace instrument
 		PatternTiming timing() const { return timing(editedPattern.load()); }
 		void selectPattern(int pattern);
 		void setTiming(PatternTiming value);
-		SequencerGrid grid(PatternTiming value) const
+		SequencerGrid grid(int pattern) const
 		{
-			return {value.meter ? value.meter : hostMeter.load(), value.triplets};
+			const auto value = timing(pattern);
+			return {value.meter ? value.meter : hostMeter.load(), value.triplets, patterns[pattern].bars.load()};
 		}
-		SequencerGrid grid() const { return grid(timing()); }
+		SequencerGrid grid() const { return grid(editedPattern.load()); }
 		float displayedTempo() const
 		{
 			const float host = hostTempo.load();
@@ -101,12 +102,12 @@ namespace instrument
 
 		// A whole pattern back to its untouched state: no step on, every note at its track's default, no sound.
 		void resetPattern(int pattern);
+		static void resetStep(StepState &step, int trackIdx);
 		// Whether a pattern differs from its untouched state (what the interface marks and a session saves).
 		bool isEdited(int pattern) const;
 
 	private:
 		static void straightenCurves(StepState &step);
-		static void resetStep(StepState &step, int trackIdx);
 		static bool isUntouched(const StepState &step, int trackIdx);
 		static void writePhraseXml(juce::XmlElement &parent, const Phrase &phrase);
 		static Phrase readPhraseXml(const juce::XmlElement &phraseXml);

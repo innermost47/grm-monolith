@@ -32,10 +32,10 @@ namespace instrument
 		static Phrase::Notes notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length);
 		// A phrase of them; one held note when there is none.
 		static Phrase fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote);
-		// The way back: the notes of its first bar in the steps nearest to them. What a step has of its own (its curves, where
+		// The way back: its first notes, as far as the bars of the pattern go, in the steps nearest to them. What a step has of its own (its curves, where
 		// and how hard it is struck) stays.
 		static void toSteps(const Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid);
-		// Whether the steps already say what its first bar plays.
+		// Whether the steps already say what it plays over their bars.
 		static bool tells(const PatternState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid);
 		// Cuts the notes sounding at `time` in two.
 		static void split(Phrase &phrase, double time);
@@ -52,7 +52,7 @@ namespace instrument
 			int note = 0;
 			float velocity = 0.0f;
 		};
-		static std::vector<Step> firstBar(const Phrase &phrase, const SequencerGrid &grid);
+		static std::vector<Step> overSteps(const Phrase &phrase, const SequencerGrid &grid);
 		// Puts a point at `time` on the curve without changing its course.
 		static void anchor(Phrase::Curve &curve, double time, bool held);
 	};

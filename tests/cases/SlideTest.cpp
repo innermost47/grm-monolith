@@ -203,7 +203,8 @@ namespace grmtest
 			return false;
 		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 		engine->updateModel(*model);
-		SequencerData data;
+		const auto kept = std::make_unique<SequencerData>(); // too large for the stack
+		auto &data = *kept;
 		data.setTiming({90.f, 608, true});
 		data.selectPattern(1);
 		ok &= check(data.grid().count() == 18 && data.timing().tempo == 90.f, "Inherit rhythm for new patterns");

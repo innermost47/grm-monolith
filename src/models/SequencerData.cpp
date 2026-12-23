@@ -139,13 +139,14 @@ namespace instrument
 		sounds.clear(pattern);
 		phrases.clear(pattern);
 		patterns[pattern].timing.store({});
+		patterns[pattern].bars.store(1);
 	}
 
 	bool SequencerData::isEdited(int pattern) const
 	{
 		if (!isPattern(pattern))
 			return false;
-		if (patterns[pattern].timing.load().edited)
+		if (patterns[pattern].timing.load().edited || patterns[pattern].bars.load() != 1)
 			return true;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -196,6 +197,7 @@ namespace instrument
 		const auto value = timing(pattern);
 		patternXml->setAttribute("meter", static_cast<int>(value.meter));
 		patternXml->setAttribute("triplets", value.triplets);
+		patternXml->setAttribute("bars", patterns[pattern].bars.load());
 		patternXml->setAttribute("tempo", static_cast<double>(value.tempo));
 		patternXml->setAttribute("timingEdited", value.edited);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
@@ -356,6 +358,7 @@ namespace instrument
 			patterns[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) ? tempo : bpm.load()),
 				static_cast<std::int16_t>(SequencerGrid::valid(saved) ? saved : 0),
 				patternXml->getBoolAttribute("triplets"), patternXml->getBoolAttribute("timingEdited")});
+			patterns[p].bars.store(juce::jlimit(1, SEQ_MAX_BARS, patternXml->getIntAttribute("bars", 1)));
 			readTracksXml(*patternXml, p);
 			if (const auto *soundXml = patternXml->getChildByName("SOUND"))
 				sounds.set(p, readSoundXml(*soundXml));
