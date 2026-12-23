@@ -90,4 +90,4 @@ void RowList::listBoxItemDoubleClicked(int row, const juce::MouseEvent &)
 		onConfirm(row);
 }
 
-juce::String RowList::getTooltipForRow(int row) { return juce::isPositiveAndBelow(row, static_cast<int>(rows.size())) && rows[static_cast<std::size_t>(row)].marked ? "Right-click to rename, move or delete it" : juce::String(); }
+juce::String RowList::getTooltipForRow(int row) { return juce::isPositiveAndBelow(row, static_cast<int>(rows.size())) && rows[static_cast<std::size_t>(row)].marked ? "Right-click: rename, move or delete it" : juce::String(); }

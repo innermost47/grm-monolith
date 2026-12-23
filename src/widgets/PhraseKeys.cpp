@@ -23,7 +23,7 @@ namespace
 PhraseKeys::PhraseKeys(UiContext &context, PhraseRoll &notes, PhraseSheet &shared) : ui(context), roll(notes), sheet(shared)
 {
 	setName("Phrase keys");
-	setTooltip("Click to hear a key. Wheel, or two fingers: up and down. With Ctrl: more or fewer notes.");
+	setTooltip("A click plays a key. Wheel, or two fingers: up and down. With Ctrl: more or fewer notes.");
 }
 
 juce::Rectangle<float> PhraseKeys::rowOf(int note) const

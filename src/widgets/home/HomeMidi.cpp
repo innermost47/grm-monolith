@@ -41,7 +41,7 @@ void HomeMidi::refresh()
 	int count = 0;
 	for (int i = 0; i < learned.count(); ++i)
 		count += learned.getMappedCC(i) >= 0;
-	line("Learned controls", count == 0 ? juce::String("None yet. Right-click a knob, then move a controller.") : juce::String(count) + (count == 1 ? " knob" : " knobs"));
+	line("Learned controls", count == 0 ? juce::String("None yet. A right-click on a knob, then a move of a controller, links the two.") : juce::String(count) + (count == 1 ? " knob" : " knobs"));
 	if (count > 0)
 		button("Forget them all", [this] { forgetAll(); });
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)

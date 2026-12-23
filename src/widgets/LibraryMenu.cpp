@@ -25,7 +25,7 @@ void LibraryMenu::addTo(juce::PopupMenu &menu) const
 	for (const auto &name : mine)
 		deletion.addItem(name, line([name](const LibraryMenu &m) { m.remove(name); }));
 	menu.addSubMenu("Delete", deletion);
-	menu.addSectionHeader("Yours");
+	menu.addSectionHeader("The composer's");
 	for (const auto &name : mine)
 	{
 		juce::PopupMenu::Item item(name);

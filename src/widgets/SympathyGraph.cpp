@@ -82,7 +82,7 @@ void SympathyGraph::paint(juce::Graphics &g)
 	g.drawText("Sympathy", title, juce::Justification::centredLeft);
 	g.setColour(juce::Colour(p.mediumGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawText("Pull a thread", title, juce::Justification::centredRight);
+	g.drawText("Threads can be pulled", title, juce::Justification::centredRight);
 	const juce::Colour thread(p.gold);
 	for (std::size_t i = 0; i < threads.size(); ++i)
 	{
@@ -116,7 +116,7 @@ void SympathyGraph::mouseMove(const juce::MouseEvent &e)
 	if (std::exchange(hovered, now) == now)
 		return;
 	setTooltip(now < 0 ? juce::String() : juce::String(instrument::MODULE_NAMES[threads[static_cast<std::size_t>(now)].from]) + " and " +
-		instrument::MODULE_NAMES[threads[static_cast<std::size_t>(now)].to] + ": drag up or down. Double-click to free them.");
+		instrument::MODULE_NAMES[threads[static_cast<std::size_t>(now)].to] + ": a drag up or down ties them, a double-click frees them.");
 	setMouseCursor(now < 0 ? juce::MouseCursor::NormalCursor : juce::MouseCursor::UpDownResizeCursor);
 	repaint();
 }

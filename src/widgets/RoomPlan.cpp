@@ -287,7 +287,7 @@ void RoomPlan::mouseMove(const juce::MouseEvent &e)
 {
 	const int m = moduleAt(e.position);
 	setMouseCursor(m >= 0 ? juce::MouseCursor::DraggingHandCursor : showsWhole() ? juce::MouseCursor::NormalCursor : juce::MouseCursor::UpDownLeftRightResizeCursor);
-	setTooltip(m >= 0 ? places[static_cast<std::size_t>(m)]->text() : juce::String("Wheel: closer or farther. Drag the floor to move it. Double-click: the modules, or the whole room."));
+	setTooltip(m >= 0 ? places[static_cast<std::size_t>(m)]->text() : juce::String("Wheel: closer or farther. A drag on the floor moves it. Double-click: the modules, or the whole room."));
 }
 
 void RoomPlan::mouseDown(const juce::MouseEvent &e)

@@ -48,7 +48,7 @@ PatternSelector::PatternSelector(UiContext &context) : ui(context), seqData(cont
 	addAndMakeVisible(liveButton);
 	liveButton.setClickingTogglesState(true);
 	liveButton.setToggleState(seqData.liveMode.load(), juce::dontSendNotification);
-	liveButton.setTooltip("Live: launch at the next bar; click the queued pattern again to cancel");
+	liveButton.setTooltip("Live: launch at the next bar; a second click on the queued pattern cancels");
 	liveButton.setColour(juce::TextButton::buttonColourId, juce::Colour(ui::palette().charcoalDark));
 	liveButton.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().gold).withAlpha(0.9f));
 	liveButton.setColour(juce::TextButton::textColourOffId, juce::Colour(ui::palette().mediumGrey));

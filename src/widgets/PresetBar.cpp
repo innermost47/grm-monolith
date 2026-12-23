@@ -8,7 +8,7 @@ PresetBar::PresetBar(instrument::PresetManager &manager, instrument::EditHistory
 	: presets(manager), shelf(std::make_shared<TemplateShelf>(manager, history)), present(std::move(shows)), showEdits(standalone)
 {
 	pill.setComponentID("presetSelector");
-	pill.setTooltip("Templates: the sound of the four modules and their room. Choose one, save yours, sort them.");
+	pill.setTooltip("Templates: the sound of the four modules and their room. To choose, to save, to sort.");
 	pill.onClick = [this] { browser = SoundBrowser::open(pill, shelf, present); };
 	addAndMakeVisible(pill);
 	refresh();

@@ -235,7 +235,7 @@ void StringsRoll::mouseMove(const juce::MouseEvent &e)
 {
 	const int k = under(e.position);
 	setMouseCursor(k == NONE ? juce::MouseCursor::NormalCursor : k == END || k == 0 ? (k == 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::LeftRightResizeCursor) : juce::MouseCursor::DraggingHandCursor);
-	setTooltip(k == END ? juce::String("The whole cycle: ") + juce::String(length(), 2) + " s. Pull it to go slower or faster. Double-click: the cycle of a real tanpura."
+	setTooltip(k == END ? juce::String("The whole cycle: ") + juce::String(length(), 2) + " s. Pulled, it goes slower or faster. Double-click: the cycle of a real tanpura."
 			   : k == NONE ? juce::String()
 						   : juce::String(k == 0 ? "Up or down: its force. The cycle starts with it." : "Along the string: its moment. Up or down: its force. Double-click: the usual force."));
 }

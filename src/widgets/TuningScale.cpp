@@ -49,7 +49,7 @@ void TuningScale::layNotes(int on)
 		const juce::String name(Tuning::pitchClassName(note));
 		knob->setCaption(name);
 		knob->setText(cents);
-		knob->getSlider().setTooltip(name + ", in cents away from equal temperament. Double-click to bring it back.");
+		knob->getSlider().setTooltip(name + ", in cents away from equal temperament. A double-click brings it back.");
 		addAndMakeVisible(*knob);
 		notes.push_back(std::move(knob));
 	}

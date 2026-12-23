@@ -25,7 +25,7 @@ BodyPage::BodyPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 void BodyPage::refresh()
 {
 	const bool built = watcher.hasBody();
-	say(0, built ? "The strings push the bridge, the bridge moves the table, and the table sends the sound. Pull them in the drawing too."
+	say(0, built ? "The strings push the bridge, the bridge moves the table, and the table sends the sound. All of them can be pulled in the drawing too."
 				 : "Without a body, the string is heard by a pickup, as on an electric instrument.");
 	show(*wood, built);
 	show(*response, built);

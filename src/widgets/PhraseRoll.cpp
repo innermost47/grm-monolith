@@ -216,7 +216,7 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText(sheet.isLocked(NOTE_LANE) ? "The notes are locked." : sings() ? "Draw the line of the drone." : "Click to write a note, drag to make it longer.", plotArea(), juce::Justification::centred);
+		g.drawText(sheet.isLocked(NOTE_LANE) ? "The notes are locked." : sings() ? "The composer draws the line of the drone here." : "A click writes a note, a drag makes it longer.", plotArea(), juce::Justification::centred);
 	}
 	if (sings())
 		paintEvents(g);
@@ -924,7 +924,7 @@ void PhraseRoll::mouseMove(const juce::MouseEvent &e)
 	case Drag::Velocity: setMouseCursor(Cursor::UpDownResizeCursor); break;
 	case Drag::Sing:
 		setMouseCursor(Cursor::CrosshairCursor);
-		tip = "Draw the pitch: near a key it falls on it, with Ctrl it goes anywhere. Shift-drag: select. Alt-drag: the note underneath. Right-click: toots, calls, silences.";
+		tip = "A drag draws the pitch: near a key it falls on it, with Ctrl it goes anywhere. Shift-drag: select. Alt-drag: the note underneath. Right-click: toots, calls, silences.";
 		break;
 	default: setMouseCursor(Cursor::NormalCursor); break;
 	}

@@ -41,7 +41,7 @@ void InstrumentName::refresh()
 	const bool sounds = !ui.modules.of(module).bodyOff();
 	setText(name, juce::dontSendNotification);
 	setEditable(false, sounds);
-	setTooltip(sounds ? name + ". Double-click to give it another name; left empty, it takes its own back." : juce::String());
+	setTooltip(sounds ? name + ". A double-click gives it another name; left empty, it takes its own back." : juce::String());
 }
 
 void InstrumentName::edit()

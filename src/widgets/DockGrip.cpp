@@ -11,7 +11,7 @@ namespace
 
 DockGrip::DockGrip()
 {
-	setTooltip("Pull this edge to share the height. Double-click: the usual share.");
+	setTooltip("This edge is pulled to share the height. Double-click: the usual share.");
 	setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
 }
 

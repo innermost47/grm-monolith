@@ -44,7 +44,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), steps(shared), watcher(context.state, prefixOf(m), [this] { repaint(); }),
 	  hand(context, m), kit(hand.kit()), instrument(context, m),
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
-	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
+	  launch(ui::IconId::play, "Play / stop at the next bar. A second click cancels a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
 	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary),
 	  more(ui::IconId::settings, "Random steps, clear, transpose", IconButton::Behaviour::momentary),
@@ -415,14 +415,14 @@ void TrackLane::mouseMove(const juce::MouseEvent &e)
 	else if (noteBounds(step).contains(e.position))
 	{
 		const auto name = kit.plays() ? kit.nameOf(instrument::Drums::padOf(data.steps(module)[static_cast<size_t>(step)].note.load())) : juce::String();
-		setTooltip(kit.plays() ? (name.isNotEmpty() ? name : juce::String("No stroke")) + ". Click for the strokes, their names and the curves of the steps. The wheel changes the stroke."
-							   : juce::String("Click for the note and the curves of the steps. The wheel moves the note."));
+		setTooltip(kit.plays() ? (name.isNotEmpty() ? name : juce::String("No stroke")) + ". A click opens the strokes, their names and the curves of the steps. The wheel changes the stroke."
+							   : juce::String("A click opens the note and the curves of the steps. The wheel moves the note."));
 	}
 	else if (isLit(step) && slideBounds(step).contains(e.position))
 		setTooltip("Slide to the next step, with no new attack");
 	else
 		setTooltip("Click: the note is there. Double-click: remove it. Shift-click: hold. Shift-drag: select. Up or down: " + juce::String(watcher.view("pos").label).toLowerCase() +
-			". Drag sideways: velocity. Wheel: " + juce::String(watcher.view("hardness").label).toLowerCase() + ". Right-click for more.");
+			". Drag sideways: velocity. Wheel: " + juce::String(watcher.view("hardness").label).toLowerCase() + ". Right-click: more.");
 }
 
 void TrackLane::mouseDown(const juce::MouseEvent &e)

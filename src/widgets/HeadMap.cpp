@@ -13,7 +13,7 @@ namespace
 HeadMap::HeadMap(UiContext &context, int m) : ui(context), module(m), kit(context, m)
 {
 	setName("Drum head");
-	setTooltip("Where each pad lands on the head. Pull one towards the centre or the rim.");
+	setTooltip("Where each pad lands on the head. Each can be pulled towards the centre or the rim.");
 	ui.frames.add(this);
 }
 

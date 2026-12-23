@@ -3,7 +3,7 @@
 #include "ModuleSoundButton.h"
 #include "../core/ParameterRegistry.h"
 
-ModuleSoundButton::ModuleSoundButton(UiContext &context, int module) : IconButton(ui::IconId::moduleSounds, "Sounds of this module: choose one, save yours, sort them")
+ModuleSoundButton::ModuleSoundButton(UiContext &context, int module) : IconButton(ui::IconId::moduleSounds, "Sounds of this module: to choose, to save, to sort")
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(module)) + "sounds");
 	onClick = [this, &context, shelf = std::make_shared<ModuleShelf>(context, module)] { browser = SoundBrowser::open(*this, shelf, context.present); };

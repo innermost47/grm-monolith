@@ -19,7 +19,7 @@ namespace
 
 LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), track(m), knobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(sheet, PhraseRoll::Ruler::Without),
-	  keys(context, roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. With the wheel: Ctrl on the notes for time, Ctrl on the keys for pitch."),
+	  keys(context, roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. The wheel with Ctrl does it too: over the notes for time, over the keys for pitch."),
 	  further(ui::IconId::minus, "Zoom out"), fit(ui::IconId::fitWidth, "Show the whole phrase", IconButton::Behaviour::momentary)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
@@ -105,7 +105,7 @@ void LanePhrase::write(int which)
 	curve.setVisible(!notes);
 	const auto knob = notes ? instrument::ControlView{"Notes", {}, true} : knobs.control(target);
 	what.setChoice({}, notes ? std::string(NOTES_ICON) : ui::targetIcon(knob.meaning));
-	what.setTooltip("Written here: " + juce::String(knob.label).toLowerCase() + ". Click for the notes, or the curve of a knob.");
+	what.setTooltip("Written here: " + juce::String(knob.label).toLowerCase() + ". A click chooses the notes, or the curve of a knob.");
 	repaint();
 }
 

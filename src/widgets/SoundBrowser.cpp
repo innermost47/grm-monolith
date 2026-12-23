@@ -265,7 +265,7 @@ void SoundBrowser::paint(juce::Graphics &g)
 		return;
 	g.setColour(juce::Colour(p.mediumGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(category == MINE ? "Nothing of yours yet: save what you hear." : "Nothing of that name.", sounds.getBounds().reduced(20), juce::Justification::centred, 3);
+	g.drawFittedText(category == MINE ? "Nothing from the composer yet: what is heard can be saved here." : "Nothing of that name.", sounds.getBounds().reduced(20), juce::Justification::centred, 3);
 }
 
 // JUCE takes its own away as soon as the field is focused, which is when it opens.

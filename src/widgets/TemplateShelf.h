@@ -11,7 +11,7 @@ class TemplateShelf final : public SoundShelf
 public:
 	TemplateShelf(instrument::PresetManager &manager, instrument::EditHistory &history) : presets(manager), edits(history) {}
 	juce::String thing() const override { return "template"; }
-	juce::String advice() const override { return "The sound of the four modules and their room. Your sequences stay."; }
+	juce::String advice() const override { return "The sound of the four modules and their room. The sequences stay."; }
 	std::vector<instrument::SoundEntry> entries() const override;
 	bool isCurrent(const instrument::SoundEntry &entry) const override { return entry.index == presets.currentProgram(); }
 	juce::String proposed() const override { return presets.isUserPreset() ? presets.currentName() : juce::String(); }

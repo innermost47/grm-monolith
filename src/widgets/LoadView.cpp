@@ -23,8 +23,8 @@ LoadView::LoadView(UiContext &context) : ui(context)
 {
 	setName("Load");
 	setTooltip(juce::String("The share of the time ") + instrument::identity::NAME + " takes to make the sound, and the " + juce::String(ui.processor.isHostDriven()
-		? "blocks that took longer than they last. The host alone knows the Xruns of the audio driver. Click to count again."
-		: "Xruns of the audio driver. Click to count again."));
+		? "blocks that took longer than they last. The host alone knows the Xruns of the audio driver. A click counts again."
+		: "Xruns of the audio driver. A click counts again."));
 	ui.frames.add(this);
 }
 

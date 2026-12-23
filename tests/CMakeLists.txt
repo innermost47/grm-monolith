@@ -14,6 +14,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/FaderMoveTest.cpp
     cases/ModalKernelsTest.cpp
     cases/ChoiceIconTest.cpp
+    cases/ComposerVoiceTest.cpp
     cases/ReleaseVersionTest.cpp
     cases/SnareUnitTest.cpp
     cases/DidjeridooTest.cpp
@@ -135,6 +136,8 @@ target_compile_definitions(GrmMonolithTests PRIVATE
     JUCE_STANDALONE_APPLICATION=1
     GRM_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
     GRM_PRESETS_DIR="${PROJECT_SOURCE_DIR}/assets/presets"
+    GRM_SOURCE_DIR="${PROJECT_SOURCE_DIR}/src"
+    GRM_DEMOS_DIR="${PROJECT_SOURCE_DIR}/assets/demos"
     GRM_ICONS_DIR="${PROJECT_SOURCE_DIR}/assets/icons"
 )
 

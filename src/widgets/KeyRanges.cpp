@@ -123,7 +123,7 @@ void KeyRanges::mouseMove(const juce::MouseEvent &e)
 {
 	const auto [module, part] = holdAt(e.position);
 	setMouseCursor(part == Part::None ? juce::MouseCursor::NormalCursor : part == Part::Whole ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
-	setTooltip(juce::String(instrument::MODULE_NAMES[module]) + " (" + ui.modules.nameOf(module) + "): " + span(module) + ". Pull an end or the whole; double-click for the whole keyboard.");
+	setTooltip(juce::String(instrument::MODULE_NAMES[module]) + " (" + ui.modules.nameOf(module) + "): " + span(module) + ". An end or the whole can be pulled; a double-click gives the whole keyboard.");
 }
 
 void KeyRanges::mouseDown(const juce::MouseEvent &e)

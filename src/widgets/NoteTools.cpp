@@ -48,7 +48,7 @@ void NoteTools::setTrack(int)
 	{
 		tool.control = tool.lane == NOTE_LANE ? VELOCITY : knobs.control(tool.lane);
 		tool.number->setVisible(tool.control.heard);
-		tool.number->setTooltip(juce::String(tool.control.label) + (tool.lane == NOTE_LANE ? " of these notes" : " while these notes last: its curve is written there") + ". Pull it up or down, or double-click to type.");
+		tool.number->setTooltip(juce::String(tool.control.label) + (tool.lane == NOTE_LANE ? " of these notes" : " while these notes last: its curve is written there") + ". Pulled up or down, or typed after a double-click.");
 	}
 	resized();
 	repaint();

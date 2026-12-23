@@ -89,7 +89,7 @@ void HomePanel::play(const instrument::DemoSong &song)
 {
 	if (flow != nullptr)
 		return flow->start(song);
-	ui.present(Modal::choice("Load \"" + song.name + "\"?", "It takes the place of the sounds and of the sequences of this instance. The play button of your DAW starts it, at " +
+	ui.present(Modal::choice("Load \"" + song.name + "\"?", "It takes the place of the sounds and of the sequences of this instance. The composer starts it with the play button of the DAW, at " +
 		juce::String(juce::roundToInt(song.bpm)) + " BPM.", "Load", [safe = juce::Component::SafePointer<HomePanel>(this), &song]
 	{
 		if (safe != nullptr && instrument::ProjectBuilder(safe->ui.processor).build(song) && safe->onSession)

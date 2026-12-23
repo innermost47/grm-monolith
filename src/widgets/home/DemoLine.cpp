@@ -11,7 +11,7 @@ namespace
 DemoLine::DemoLine(const instrument::DemoSong &one) : juce::Button(one.name), song(one)
 {
 	setMouseCursor(juce::MouseCursor::PointingHandCursor);
-	setTooltip("Puts this song in the window, sounds and notes: change what you like, and take it again here as it was.");
+	setTooltip("Puts this song in the window, sounds and notes. The composer can change anything in it: taken here again, it is as it was.");
 }
 
 void DemoLine::paintButton(juce::Graphics &g, bool over, bool down)

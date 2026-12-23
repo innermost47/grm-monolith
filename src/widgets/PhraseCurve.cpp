@@ -61,7 +61,7 @@ void PhraseCurve::paintBoard(juce::Graphics &g)
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText(sheet.isLocked(target) ? "Locked" : "Draw its movement here", plotArea(), juce::Justification::centred);
+		g.drawText(sheet.isLocked(target) ? "Locked" : "Its movement is drawn here", plotArea(), juce::Justification::centred);
 		return;
 	}
 	PhrasePainter::curve(g, frame, p, target, sheet.ink().brighter(0.2f), 1.8f, true);
@@ -298,5 +298,5 @@ void PhraseCurve::mouseMove(const juce::MouseEvent &e)
 	const auto gesture = dragAt(e);
 	setMouseCursor(gesture == Drag::Draw ? juce::MouseCursor::CrosshairCursor : gesture == Drag::Point ? juce::MouseCursor::DraggingHandCursor
 		: gesture == Drag::Bend ? juce::MouseCursor::UpDownResizeCursor : gesture == Drag::Stretch ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
-	setTooltip("Draw. Shift-drag: select a stretch. Alt-drag: a point, or bend the line. Right-click: shapes and more.");
+	setTooltip("A drag draws. Shift-drag: select a stretch. Alt-drag: a point, or bend the line. Right-click: shapes and more.");
 }

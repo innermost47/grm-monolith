@@ -13,7 +13,7 @@ namespace
 	constexpr float STROKE = 4.6f, OTHERS = 1.8f, RING = 4.0f, NOTE = 4.5f, EDGE = 8.0f;
 	constexpr double SAMPLED = 0.5; // keys between two points of a curve
 	constexpr int LABEL = 78, LABEL_HEIGHT = 17;
-	constexpr const char *HINT = "Draw how far this module stands for each key. Double-click for its zone.", *OFF_HINT = "The keys move nothing: each module stays where the room has it";
+	constexpr const char *HINT = "A drag draws how far this module stands for each key. Double-click: its zone.", *OFF_HINT = "The keys move nothing: each module stays where the room has it";
 	constexpr const char *ROOM_SIZE_ID = "coup_room", *PAN_ID = "pan";
 }
 

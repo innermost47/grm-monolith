@@ -21,7 +21,7 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	section("Played by");
 	if (context.processor.standalone() != nullptr)
 		menu(std::make_unique<ControllerMenu>(context, m), "Controllers", "The controllers that play this module: one, several, or every one");
-	menu(midiroute::CHANNEL_ID, "MIDI channel", "This module only hears what is played on this channel. In a DAW, give each track its own.");
+	menu(midiroute::CHANNEL_ID, "MIDI channel", "This module only hears what is played on this channel. In a DAW, each track can have its own.");
 	toggle("keytrack", "Follows the notes", "Its body is tuned to each key; off, every key plays the body as it is");
 	toggle("keyboard", "Keyboard", "The keys of the keyboard play it");
 	toggle(SEQ_ROUTE_ID, "Sequencer", "Its track of the sequencer plays it");
@@ -35,7 +35,7 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	menu(touch::TRIGGER_ID, "Sounds", "Plays the module as the key goes down, or as it comes back up");
 	knob(notedelay::TIME_ID, "Delay", "How long after the key this module answers. The sequencer keeps its own timing.");
 	toggle(notedelay::SOFTER_ID, "Softer is later", "The softer the key, the longer the delay: none at full velocity");
-	automatic = &toggle(meend::AUTO_ID, "Meend by keys", "Sitar legato: the pull follows the spacing of the keys on this string. Turn off to set its time.");
+	automatic = &toggle(meend::AUTO_ID, "Meend by keys", "Sitar legato: the pull follows the spacing of the keys on this string. Off, its time is set by hand.");
 	travel = &knob(meend::TIME_ID, "Meend time", "How long the string is pulled from one note to the next");
 	follow("voicing");
 	follow(meend::AUTO_ID);

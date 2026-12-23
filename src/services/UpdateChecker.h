@@ -19,7 +19,7 @@ public:
 
 	// The newer release found, once (nothing while the check runs, nothing after it was taken).
 	std::optional<instrument::Release> take();
-	// "Don't ask again for this version", remembered in the plugin's settings for every project.
+	// "Do not ask the composer again for this version", remembered in the plugin's settings for every project.
 	void skip(const std::string &version);
 
 	static std::string currentVersion();

@@ -140,7 +140,7 @@ void GesturePicker::paint(juce::Graphics &g)
 	};
 	write(gestureOf(instrument::GesturePlan::indexOf(module, slot)) + " moves", side.withHeight(TABS), ui::moduleInk(module), true);
 	if (list.rows() == 0)
-		write("Nothing yet. Choose knobs or gestures, in any module.", side.withTrimmedTop(TABS + 4).withHeight(44), juce::Colour(p.mediumGrey), false);
+		write("Nothing yet. The composer chooses knobs or gestures here, in any module.", side.withTrimmedTop(TABS + 4).withHeight(44), juce::Colour(p.mediumGrey), false);
 	if (ui.modules.of(shown).bodyOff())
 		write(juce::String(instrument::MODULE_NAMES[shown]) + " is off", grid.withHeight(ROW).withTrimmedLeft(8), juce::Colour(p.mediumGrey), false);
 	for (const auto &[text, group] : {std::pair<const char *, const std::vector<Choice> *>{"Pace", &paces}, {"Reach", &reaches}})

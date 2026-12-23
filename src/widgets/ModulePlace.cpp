@@ -61,5 +61,5 @@ void ModulePlace::learn(bool away, juce::Component *target) const
 
 juce::String ModulePlace::text() const
 {
-	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the place it has in the preset. Right-click for MIDI Learn (pan; distance with Shift).";
+	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the place it has in the preset. Right-click: MIDI Learn (pan; distance with Shift).";
 }

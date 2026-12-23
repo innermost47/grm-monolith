@@ -42,7 +42,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	lengthLabel.setText("Bars", juce::dontSendNotification);
 	lengthLabel.setFont(juce::FontOptions(ui::Typography{}.regular));
 	lengthLabel.setColour(juce::Label::textColourId, grey);
-	length.setTooltip("Length of the phrase in bars, as long as wanted. Pull it up or down, or double-click to type.");
+	length.setTooltip("Length of the phrase in bars, as long as wanted. Pulled up or down, or typed after a double-click.");
 	length.onPull = [this](int bars, bool done) { pullLength(bars, done); };
 	length.onType = [this](const juce::String &text)
 	{
@@ -58,7 +58,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	rack.onHeight = [this] { placeBoards(); };
 	tools.onAppear = [this] { resized(); };
 	snap.setName("Phrase snap");
-	snap.setTooltip("Magnetic grid. Hold Ctrl to ignore it for one gesture.");
+	snap.setTooltip("Magnetic grid. Ctrl held ignores it for one gesture.");
 	for (int i = 0; i < static_cast<int>(std::size(SNAPS)); ++i)
 		snap.addItem(SNAPS[i].name, i + 1);
 	snap.onChange = [this] { refresh(); };
@@ -179,7 +179,7 @@ void PhraseEditor::showKind()
 	if (alone && (changed || strings.getModule() != track))
 	{
 		strings.show(track);
-		readout.setText("Pull a stroke along its string, up or down for its force. Pull the gold line for the pace.", juce::dontSendNotification);
+		readout.setText("A stroke is pulled along its string, up or down for its force. The gold line sets the pace.", juce::dontSendNotification);
 	}
 	if (now == RollKind::Drone && !offered && trackKnobs.control(instrument::LfoForce).heard)
 	{

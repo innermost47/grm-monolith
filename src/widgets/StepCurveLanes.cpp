@@ -19,7 +19,7 @@ StepCurveLanes::StepCurveLanes(UiContext &context, ControlOf controls, int track
 	  shown(static_cast<size_t>(visible.getLength())), vblankAttachment(this, [this] { refresh(); })
 {
 	setName("Step curves");
-	setTooltip("Drag across the steps to draw; right-click a step to give it back the setting of its module. Under a menu, the knob sets what a full bar means.");
+	setTooltip("A drag across the steps draws; a right-click gives a step back the setting of its module. Under a menu, the knob sets what a full bar means.");
 	for (auto &name : names)
 		addAndMakeVisible(name);
 	for (size_t c = 0; c < menus.size(); ++c)

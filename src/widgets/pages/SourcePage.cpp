@@ -38,7 +38,7 @@ void SourcePage::makePluck()
 void SourcePage::makeVoice()
 {
 	using namespace instrument::vocal;
-	menu(std::make_unique<InstrumentMenu>(ui, module, SINGER_ID), "Singer", "The formants of a man, a woman or a child. The note stays the one you play.");
+	menu(std::make_unique<InstrumentMenu>(ui, module, SINGER_ID), "Singer", "The formants of a man, a woman or a child. The note stays the one that is played.");
 	air = &menu(AIR_ID, "Air", "How much air leaks behind the closed folds, from a clean voice to a whisper.");
 	throat = &menu(THROAT_ID, "Throat", "The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
 	section("The breath in it");
@@ -49,7 +49,7 @@ void SourcePage::makeVoice()
 void SourcePage::makeShake()
 {
 	menu(instrument::shaking::CADENCE_ID, "Cadence");
-	say(0, "Hold a note to keep shaking. On a note value, the shakes land on the beat of the transport. Once per note plays a single shake, a little different each time.");
+	say(0, "The shaking lasts as long as the note is held. On a note value, the shakes land on the beat of the transport. Once per note plays a single shake, a little different each time.");
 	section("The shake");
 	knobs({"force", "hardness", "release"});
 }
@@ -61,7 +61,7 @@ void SourcePage::refreshPluck()
 	const bool string = watcher.body() == instrument::GEOM_STRING;
 	span->setEnabled(tool >= Mizrab);
 	width->setEnabled(string && tool != Classic);
-	say(0, tool == Classic ? juce::String("Classic preserves the original pluck. Choose a finger or pick to change the release on any body.")
+	say(0, tool == Classic ? juce::String("Classic preserves the original pluck. A finger or a pick changes the release on any body.")
 						   : juce::String(tool >= Mizrab ? "A longer tip bends more and releases more slowly. " : "The finger sets the release. Hardness controls the push. ") +
 								 (string ? "A wider contact softens the upper partials." : "Contact width applies to strings only."));
 	repaint();
@@ -74,10 +74,10 @@ void SourcePage::refreshVoice()
 	const bool tract = watcher.body() == instrument::GEOM_VOCAL_TRACT;
 	air->setEnabled(style != Legacy);
 	throat->setEnabled(style != Legacy);
-	say(0, style == Legacy ? "Original 0.6.0 choir with fixed breath noise. Select Choir for a clean pad."
-		   : style == Overtone && tract ? "Hold a low note and turn Harmonic. Try A at 110 Hz with a 0.17 m tract."
-		   : style == Overtone			? "Select Vocal Tract to focus a harmonic. Other bodies hear a steady solo voice."
-										: "Choir layers three singers. Solo holds one steady voice. For a second pitch, select Overtone with Vocal Tract.");
+	say(0, style == Legacy ? "Original 0.6.0 choir with fixed breath noise. Choir gives a clean pad."
+		   : style == Overtone && tract ? "On a low note held, Harmonic walks along the overtones: A at 110 Hz with a 0.17 m tract is a good place to begin."
+		   : style == Overtone			? "A Vocal Tract is what focuses a harmonic. Other bodies hear a steady solo voice."
+										: "Choir layers three singers. Solo holds one steady voice. Overtone with a Vocal Tract gives a second pitch.");
 	repaint();
 }
 

@@ -80,8 +80,8 @@ void LaneLoop::frame(double)
 	dial.show(face);
 	less.setEnabled(face.bars > 1);
 	more.setEnabled(written ? (face.bars + 1) * now.barQuarters() <= instrument::PHRASE_MAX_QUARTERS : face.bars < now.mostBars());
-	dial.setTooltip("Bar " + juce::String(face.bar) + " of " + juce::String(face.bars) + ". Click round the ring, or turn the wheel, for another" +
-		". Right-click to copy, cut, paste or duplicate" + (written ? "." : ", repeat or remove it."));
+	dial.setTooltip("Bar " + juce::String(face.bar) + " of " + juce::String(face.bars) + ". A click round the ring, or the wheel, goes to another" +
+		". Right-click: copy, cut, paste or duplicate" + (written ? "." : ", repeat or remove it."));
 }
 
 void LaneLoop::pick(double share)

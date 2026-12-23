@@ -18,7 +18,7 @@ juce::String LastKeyLabel::getText() const
 	const auto &routes = ui.processor.midiRoutes();
 	const auto key = routes.lastKey();
 	if (key.source < 0)
-		return "None yet. Play a key or a pad to read its channel.";
+		return "None yet. The channel of the next key or pad the composer plays shows here.";
 	return routes.nameOf(key.source) + ", channel " + juce::String(key.channel) + ", " + juce::String(instrument::Tuning::noteName(key.note));
 }
 

@@ -31,7 +31,7 @@ CurveRack::CurveRack(UiContext &context, PhraseSheet &shared, const TrackKnobs &
 	away.onClick = [this] { hide(away.getToggleState()); };
 	addAndMakeVisible(plus);
 	addAndMakeVisible(away);
-	setTooltip("Click a folded curve to open it");
+	setTooltip("A click opens a folded curve");
 }
 
 CurveRack::Lane CurveRack::makeLane()

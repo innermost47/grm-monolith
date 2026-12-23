@@ -16,13 +16,13 @@ TarabPage::TarabPage(UiContext &context, ModuleControlWatcher &watched, int m) :
 	});
 	section({}, 4, 7);
 	toggle(tarab::ENABLE_ID, "Tarab", "Thirteen strings under the frets that sound by sympathy");
-	level = &knob(tarab::LEVEL_ID, "Pickup", "Close pickup on the sympathetic strings. Mute leaves the bridge return. Double-click for unity.");
+	level = &knob(tarab::LEVEL_ID, "Pickup", "Close pickup on the sympathetic strings. Mute leaves the bridge return. Double-click: unity.");
 	level->getSlider().textFromValueFunction = [](double db) { return db <= -tarab::PICKUP_LIMIT_DB ? juce::String("Mute") : juce::String(db, 1) + " dB"; };
 	level->getSlider().updateText();
 	solo = &toggle(tarab::SOLO_ID, "Alone", "Hear only the sympathetic strings of this module");
 	play = &toggle(tarab::PLAY_ID, "Keys pluck", "Pluck the sympathetic strings with the little fingernail, each by its key");
 	sweep = &toggle(tarab::SWEEP_ID, "Sweep", "One little-finger stroke across the strings for each press of the two sweep keys");
-	automatic = &toggle(tarab::AUTO_ID, "By velocity", "A stronger key sweeps faster. Turn off to set the time between two strings.");
+	automatic = &toggle(tarab::AUTO_ID, "By velocity", "A stronger key sweeps faster. Off, the time between two strings is set by hand.");
 	gap = &knob(tarab::GAP_ID, "Time apart", "Time from one string to the next. Silent strings still take time to cross.");
 	menu(tarab::RAGA_ID, "Raga");
 	auto &sa = menu(tarab::TONIC_ID, "Sa");

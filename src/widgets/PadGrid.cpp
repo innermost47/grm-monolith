@@ -135,7 +135,7 @@ void PadGrid::mouseMove(const juce::MouseEvent &e)
 {
 	const int pad = padAt(e.position);
 	const auto stroke = pad >= 0 ? kit.stroke(pad) : instrument::DrumStroke{};
-	setTooltip(pad >= 0 && kit.plays() && stroke.plays() ? kit.nameOf(pad) + ", " + instrument::Tuning::noteName(DrumKit::keyOf(pad)) + ". Double-click its name, or right-click, to call it otherwise." : juce::String());
+	setTooltip(pad >= 0 && kit.plays() && stroke.plays() ? kit.nameOf(pad) + ", " + instrument::Tuning::noteName(DrumKit::keyOf(pad)) + ". A double-click on its name, or a right-click, calls it otherwise." : juce::String());
 }
 
 void PadGrid::mouseDown(const juce::MouseEvent &e)
