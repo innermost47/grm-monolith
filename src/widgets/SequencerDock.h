@@ -47,6 +47,7 @@ private:
 	instrument::SequencerData &data;
 	PatternSelector patterns;
 	IconButton whole, dice, eraser;
+	IconButton heard; // the notes, as they are written
 	juce::TextButton follow{"Follow"}; // in words: whoever is carried away must find it at once
 	int detailed = -1, focused = -1; // the module of Focus
 	bool rollReturns = false; // the last module of Focus had its roll open, this one plays its steps

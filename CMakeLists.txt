@@ -344,6 +344,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/DrumKit.cpp
     src/widgets/PadGrid.cpp
     src/widgets/HeadMap.cpp
+    src/widgets/HeldKey.cpp
+    src/widgets/NotePreview.cpp
     src/widgets/PadSettings.cpp
     src/widgets/PadBoard.cpp
     src/widgets/EquationsPanel.cpp

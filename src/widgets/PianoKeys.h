@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "HeldKey.h"
 #include "ParamWatch.h"
 #include "PianoLayout.h"
 #include "UiContext.h"
@@ -33,5 +34,5 @@ private:
 	ParamWatch heard;
 	std::array<int, 128> lit;	   // the module that sounds each key, -1 for none
 	std::array<bool, 128> answered{}; // by a module at least
-	int pressed = -1;
+	HeldKey hand;
 };

@@ -10,6 +10,7 @@
 #include "LaneLoop.h"
 #include "LanePhrase.h"
 #include "ModuleControlWatcher.h"
+#include "NotePreview.h"
 #include "ParamIcon.h"
 #include "StepCurveLanes.h"
 #include "StepSheet.h"
@@ -69,6 +70,7 @@ private:
 	void refreshButtons();
 	void openStep(int step);
 	void removeNote(int index);
+	void hear(int step); // as its track plays it
 	void write(int step, const juce::MouseEvent &e); // the note comes, the stroke under the hand
 	void holdStep(int step, const juce::MouseEvent &e);
 	void frameTo(float x); // selects from the step where the drag started
@@ -87,6 +89,7 @@ private:
 	ModuleControlWatcher watcher;
 	const StepHand hand;
 	const DrumKit &kit; // of the hand
+	NotePreview preview;
 	InstrumentName instrument;
 	LanePhrase written;
 	std::unique_ptr<StepCurveLanes> curves;

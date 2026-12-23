@@ -19,6 +19,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
+	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
 	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard.phrase)
 {
 	addAndMakeVisible(patterns);
@@ -42,6 +43,10 @@ SequencerDock::SequencerDock(UiContext &context)
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
 	addChildComponent(whole);
+	heard.setName("Hear notes");
+	heard.setToggleState(ui.view.notesHeard.load(), juce::dontSendNotification);
+	heard.onClick = [this] { ui.view.notesHeard.store(heard.getToggleState()); };
+	addAndMakeVisible(heard);
 	follow.setName("Lanes follow");
 	follow.setTooltip("The bars, the phrases and the roll go where the playhead is. Off, they stay where they are left.");
 	follow.setClickingTogglesState(true);
@@ -219,6 +224,7 @@ void SequencerDock::resized()
 	for (auto *button : {&eraser, &dice, &whole})
 		right(*button, header.getHeight());
 	right(follow, FOLLOW);
+	right(heard, header.getHeight());
 	right(clips, ClipTools::widthFor(header.getHeight()));
 	header.removeFromRight(4);
 	patterns.setBounds(header);

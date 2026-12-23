@@ -29,6 +29,7 @@ namespace instrument
 		// The key that has just been lifted plays the modules that wait for it, at `velocity`, or as it was struck
 		// when negative. Returns a new slot, like attack().
 		int attackOnRelease(const Model &model, int key, double velocity, double sampleRate, const PedalLifts &lifts, unsigned modules = ALL_MODULES);
+		void touchKey(int module, int key, const StepTouch &touch); // the stroke this key has just given, before it sounds
 		// False when the key was not down.
 		bool releaseKey(const Model &model, int key, const PedalLifts &lifts, unsigned modules = ALL_MODULES);
 		void collect();

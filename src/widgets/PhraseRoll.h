@@ -5,16 +5,17 @@
 #include "../core/PhraseLine.h"
 #include "../models/ControlView.hpp"
 #include "../models/PhraseEvent.hpp"
+#include "NotePreview.h"
 #include "PhraseBoard.h"
 
 // The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop, or alone where room is short. A click takes a note, a frame takes
 // several, a double click adds or removes one; what is taken moves with the mouse and with the arrows. Two fingers, or the
-// wheel, go up and down the notes. A drone is drawn there instead, as one line, with its events above it.
+// wheel, go up and down the notes. What is written or taken is heard (NotePreview). A drone is drawn there instead, as one line, with its events above it.
 class PhraseRoll final : public PhraseBoard
 {
 public:
 	enum class Ruler { With, Without };
-	explicit PhraseRoll(PhraseSheet &sheet, Ruler ruler = Ruler::With);
+	PhraseRoll(UiContext &context, PhraseSheet &sheet, Ruler ruler = Ruler::With);
 
 	void fitPitch(); // shows every note
 	void shiftPitch(double semitones);
@@ -68,6 +69,7 @@ private:
 	// Applies `change` to what is taken, in a phrase that holds the rest as it was.
 	void change(const instrument::Phrase &from, const instrument::Phrase::Notes &notes, const std::function<void(instrument::PhraseNote &, double length)> &how);
 	void nudge(double quarters, int semitones);
+	float shaded(float velocity, float y) const; // as the hand pulls it
 	void removeTaken(), confirmTaken();
 	void run(int item, juce::Point<float> position);
 	void showMenu(juce::Point<float> position);
@@ -77,6 +79,7 @@ private:
 	void reveal();				 // a note that has just come, or moved: the rest stays where the hand left it
 
 	const bool ruled;
+	NotePreview preview;
 	float rowAsked = 0.0f;	   // px for a semitone: a taller roll shows more of them
 	double middleAsked = 60.0; // semitones
 	std::pair<int, int> place{-1, -1};	// the pattern and the track it shows

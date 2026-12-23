@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <functional>
+#include "../HeldKey.h"
 #include "../SongStart.h"
 #include "../UiContext.h"
 #include "VisitCard.h"
@@ -35,7 +36,6 @@ private:
 	void go(int to);
 	void next();
 	void hear();
-	void hush();
 	void findLit();
 	void followHand();
 	void placeCard();
@@ -51,6 +51,6 @@ private:
 	juce::Component::SafePointer<juce::Component> lit;
 	juce::Rectangle<float> from, to, shown;
 	double travelled = 1.0; // 0 to 1, of the light on its way
-	double ringing = 0.0;	// s, until the key is lifted
+	HeldKey key;
 	VisitCard card;
 };

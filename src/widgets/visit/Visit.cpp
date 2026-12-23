@@ -47,7 +47,7 @@ Visit::Visit(UiContext &context, juce::Component &holder, SongStart starts)
 	: ui(context), window(holder), songs(std::move(starts)),
 	  before{ui.view.view.load(), ui.view.module.load(), ui.view.topic.load(), ui.view.side.load(),
 			 ui.view.sequencer.load(), ui.view.keyboard.load(), ui.view.mixer.load(), ui.view.phraseWhole.load()},
-	  sounding(firstThatSounds(ui.state)), module(sounding >= 0 ? sounding : before.module)
+	  sounding(firstThatSounds(ui.state)), module(sounding >= 0 ? sounding : before.module), key(context, module)
 {
 	setName("Visit");
 	ui.visiting = true;
@@ -63,7 +63,6 @@ Visit::Visit(UiContext &context, juce::Component &holder, SongStart starts)
 
 Visit::~Visit()
 {
-	hush();
 	ui.visiting = false;
 	ui.frames.remove(this);
 }
@@ -116,15 +115,7 @@ void Visit::next()
 
 void Visit::hear()
 {
-	hush();
-	ui.processor.screenKeys().play(KEY, FORCE, module);
-	ringing = RING;
-}
-
-void Visit::hush()
-{
-	if (std::exchange(ringing, 0.0) > 0.0)
-		ui.processor.screenKeys().play(KEY, 0.0f, module);
+	key.press(KEY, FORCE, RING);
 }
 
 // A button of what is lit may open another view: the visit goes on from there.
@@ -187,10 +178,6 @@ void Visit::placeCard()
 
 void Visit::frame(double elapsedSeconds)
 {
-	if (ringing > 0.0 && ringing <= elapsedSeconds)
-		hush();
-	else if (ringing > 0.0)
-		ringing -= elapsedSeconds;
 	followHand();
 	findLit(); // the desk may have been built again, the window resized
 	travelled = juce::jmin(1.0, travelled + elapsedSeconds / TRAVEL);

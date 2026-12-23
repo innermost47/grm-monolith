@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include <array>
 #include <bitset>
+#include "HeldKey.h"
 #include "PhraseRoll.h"
 #include "UiContext.h"
 
@@ -38,7 +39,7 @@ private:
 	UiContext &ui;
 	PhraseRoll &roll;
 	PhraseSheet &sheet;
-	int pressed = -1;
+	HeldKey hand;
 	double lastStart = -1.0; // of the note the phrase plays
 	std::array<Key, 128> keys;
 	std::bitset<128> held;

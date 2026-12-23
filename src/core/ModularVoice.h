@@ -43,6 +43,12 @@ namespace instrument
 		void restrike(const Model &model, double velocity, unsigned routed = 0, unsigned struck = ~0u, unsigned asked = 0);
 		void ask(int i, bool asked) { audition[i] = asked; }
 		// The stroke of a lifted key: no key will release it.
+		// Where and how hard the stroke that has not sounded yet lands.
+		void landAs(int i, const StepTouch &touch)
+		{
+			setTouch(i, touch);
+			bodyStale[i] = true;
+		}
 		void holdStroke(int i) { strokeHold[i] = touch::RELEASE_STROKE_SECONDS; }
 		int assignedKey(int i) const { return keyboardKey[i]; }
 		bool onCurrentFret(int i, int key) const { return fretKeys[i][key - MIDI_NOTE_MIN]; }

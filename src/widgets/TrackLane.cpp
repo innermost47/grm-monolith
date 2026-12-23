@@ -42,7 +42,7 @@ namespace
 
 TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), steps(shared), watcher(context.state, prefixOf(m), [this] { repaint(); }),
-	  hand(context, m), kit(hand.kit()), instrument(context, m),
+	  hand(context, m), kit(hand.kit()), preview(context, m), instrument(context, m),
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
 	  launch(ui::IconId::play, "Play / stop at the next bar. A second click cancels a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
@@ -465,6 +465,8 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 	held = step;
 	placed = !lit;
 	write(step, e);
+	if (placed)
+		hear(step);
 	heldStrike = hand.strike(state);
 	heldVelocity = state.velocity.load();
 	repaint();
@@ -567,6 +569,14 @@ void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheel
 			state.hardness.store(juce::jlimit(0.0f, 1.0f, now + 0.05f * static_cast<float>(way)));
 		}
 	});
+	if (noteBounds(step).contains(e.position))
+		hear(step);
+}
+
+void TrackLane::hear(int step)
+{
+	const auto &state = data.steps(module)[static_cast<size_t>(step)];
+	preview.once(state.note.load(), state.velocity.load(), data.touch(data.editedPattern.load(), module, step));
 }
 
 void TrackLane::openStep(int index)
@@ -584,12 +594,18 @@ void TrackLane::openStep(int index)
 	{
 		auto pads = std::make_unique<PadGrid>(ui, module); // it stays open: one looks for a stroke by ear
 		pads->setSize(PADS_WIDTH, PADS_HEIGHT);
+		pads->isHeard = [self] { return self != nullptr && self->ui.view.notesHeard.load(); };
 		pads->choose(instrument::Drums::padOf(step.note.load()));
 		pads->onPress = [write](int pad) { write(DrumKit::keyOf(pad)); };
 		notes = std::move(pads);
 	}
 	else
-		notes = std::make_unique<NoteGridPicker>(target.getWidth(), step.note.load(), colour, write);
+		notes = std::make_unique<NoteGridPicker>(target.getWidth(), step.note.load(), colour, [self, write, index](int note)
+		{
+			write(note);
+			if (self != nullptr)
+				self->hear(index);
+		});
 	auto below = curves != nullptr ? nullptr : std::make_unique<StepCurveLanes>(ui, [self](int, int control) { return self != nullptr ? self->control(control) : instrument::ControlView{}; },
 		module, index, juce::Range<int>(first(), last()), colour);
 	StepEditor::show(*this, target.toNearestInt(), std::make_unique<StepEditor>(std::move(notes), std::move(below)));

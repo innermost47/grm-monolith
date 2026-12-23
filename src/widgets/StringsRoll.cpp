@@ -20,7 +20,7 @@ namespace
 	constexpr float THREAD = 1.2f, GLOW = 9.0f;					  // px of a string at rest, more when it is loudest
 }
 
-StringsRoll::StringsRoll(UiContext &context) : ui(context)
+StringsRoll::StringsRoll(UiContext &context) : ui(context), preview(context)
 {
 	setName("Strings roll");
 	ui.frames.add(this);
@@ -31,6 +31,7 @@ StringsRoll::~StringsRoll() { ui.frames.remove(this); }
 void StringsRoll::show(int m)
 {
 	module = m;
+	preview.playOn(module);
 	held = NONE;
 	level = {};
 	now = read();
@@ -173,7 +174,14 @@ void StringsRoll::mouseDown(const juce::MouseEvent &e)
 		return;
 	before = now;
 	ui.processor.edits().beginSound();
+	hear(held);
 	repaint();
+}
+
+void StringsRoll::hear(int stroke)
+{
+	if (stroke != END)
+		preview.once(courses::TANPURA_KEYS[courses::TANPURA_ORDER[stroke]], now.touch[static_cast<std::size_t>(stroke)]);
 }
 
 void StringsRoll::mouseDrag(const juce::MouseEvent &e)
@@ -206,9 +214,12 @@ void StringsRoll::mouseDrag(const juce::MouseEvent &e)
 
 void StringsRoll::mouseUp(const juce::MouseEvent &)
 {
-	if (std::exchange(held, NONE) == NONE)
+	const int left = std::exchange(held, NONE);
+	if (left == NONE)
 		return;
 	ui.processor.edits().endSound();
+	if (left != END && now.touch != before.touch)
+		hear(left);
 	shownLength = SPARE * length();
 	repaint();
 }

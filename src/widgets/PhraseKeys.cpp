@@ -20,7 +20,7 @@ namespace
 	constexpr double CLOSER = 1.2;							 // for a notch
 }
 
-PhraseKeys::PhraseKeys(UiContext &context, PhraseRoll &notes, PhraseSheet &shared) : ui(context), roll(notes), sheet(shared)
+PhraseKeys::PhraseKeys(UiContext &context, PhraseRoll &notes, PhraseSheet &shared) : ui(context), roll(notes), sheet(shared), hand(context)
 {
 	setName("Phrase keys");
 	setTooltip("A click plays a key. Wheel, or two fingers: up and down. With Ctrl: more or fewer notes.");
@@ -65,8 +65,8 @@ void PhraseKeys::advance(double elapsed)
 	for (int voice = 0; voice < instrument::VOICE_POOL_SIZE; ++voice)
 		if (const int key = juce::roundToInt(ui.processor.roomNote(sheet.getTrack(), voice)); key >= 0 && key < static_cast<int>(now.size()))
 			now.set(static_cast<std::size_t>(key));
-	if (pressed >= 0)
-		now.set(static_cast<std::size_t>(pressed));
+	if (hand.note() >= 0)
+		now.set(static_cast<std::size_t>(hand.note()));
 	const auto fade = [elapsed](float value, double rate)
 	{
 		const float left = value * static_cast<float>(std::exp(-rate * elapsed));
@@ -157,14 +157,13 @@ void PhraseKeys::paintKey(juce::Graphics &g, int note) const
 
 void PhraseKeys::press(int note, float velocity)
 {
-	if (note == pressed)
+	if (note == hand.note())
 		return;
-	auto &hand = ui.processor.screenKeys();
-	if (pressed >= 0)
-		hand.play(pressed, 0.0f, sheet.getTrack());
+	hand.playOn(sheet.getTrack());
 	if (note >= 0)
-		hand.play(note, velocity, sheet.getTrack());
-	pressed = note;
+		hand.press(note, velocity);
+	else
+		hand.lift();
 }
 
 void PhraseKeys::mouseDown(const juce::MouseEvent &e) { mouseDrag(e); }

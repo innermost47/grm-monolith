@@ -14,7 +14,7 @@ namespace
 	constexpr float GLOW_OUT = 0.01f, TURNS_DARK = 0.55f, SOFTEST = 0.35f;
 }
 
-PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(context, m)
+PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(context, m), hand(context, m)
 {
 	setName("Pads");
 	ui.frames.add(this);
@@ -23,7 +23,6 @@ PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(contex
 PadGrid::~PadGrid()
 {
 	ui.frames.remove(this);
-	letGo();
 }
 
 juce::Rectangle<float> PadGrid::padBounds(int pad) const
@@ -47,32 +46,14 @@ void PadGrid::choose(int pad)
 		repaint();
 }
 
-void PadGrid::strike(int pad, float velocity)
-{
-	letGo();
-	held = DrumKit::keyOf(pad);
-	lift = 0.0;
-	ui.processor.screenKeys().play(held, velocity, module);
-}
-
-void PadGrid::letGo()
-{
-	if (const int key = std::exchange(held, -1); key >= 0)
-		ui.processor.screenKeys().play(key, 0.0f, module);
-}
-
 void PadGrid::sound(int pad)
 {
-	if (!kit.plays())
-		return;
-	strike(pad, 0.5f * (SOFTEST + 1.0f));
-	lift = STROKE_SECONDS;
+	if (kit.plays())
+		hand.press(DrumKit::keyOf(pad), 0.5f * (SOFTEST + 1.0f), STROKE_SECONDS);
 }
 
 void PadGrid::refresh(double elapsedSeconds)
 {
-	if (lift > 0.0 && (lift -= elapsedSeconds) <= 0.0)
-		letGo();
 	const auto fade = static_cast<float>(std::exp(-juce::jmax(0.0, elapsedSeconds) / GLOW_SECONDS));
 	const unsigned struck = takeStrokes ? takeStrokes() : 0u;
 	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
@@ -148,12 +129,12 @@ void PadGrid::mouseDown(const juce::MouseEvent &e)
 		return rename(pad);
 	const auto area = padBounds(pad);
 	if (isHeard())
-		strike(pad, juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f));
+		hand.press(DrumKit::keyOf(pad), juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f));
 	if (onPress)
 		onPress(pad);
 }
 
-void PadGrid::mouseUp(const juce::MouseEvent &) { letGo(); }
+void PadGrid::mouseUp(const juce::MouseEvent &) { hand.lift(); }
 
 juce::Rectangle<float> PadGrid::nameBounds(int pad) const { return padBounds(pad).withTrimmedBottom(padBounds(pad).getHeight() * 0.45f).reduced(0.5f * INSET); }
 
@@ -167,7 +148,7 @@ void PadGrid::rename(int pad)
 {
 	if (!kit.stroke(pad).plays())
 		return;
-	letGo();
+	hand.lift();
 	naming = std::make_unique<juce::TextEditor>("Pad name");
 	naming->setInputRestrictions(instrument::InstrumentNames::LONGEST_PAD);
 	naming->setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));

@@ -35,7 +35,7 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), ruled(wanted == Ruler::With) { setName("Phrase notes"); }
+PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), ruled(wanted == Ruler::With), preview(context) { setName("Phrase notes"); }
 
 juce::Rectangle<float> PhraseRoll::plotArea() const { return getLocalBounds().toFloat().withTrimmedTop(ruled ? LOOP_HEIGHT + RULER_HEIGHT : 0.0f); }
 
@@ -332,6 +332,7 @@ double PhraseRoll::pitchUnder(juce::Point<float> position, const juce::ModifierK
 void PhraseRoll::sing(const juce::MouseEvent &e)
 {
 	const double pitch = pitchUnder(e.position, e.mods), t = juce::jlimit(0.0, before.length, frame.time(e.position.x));
+	preview.slide(juce::jlimit(0, 127, juce::roundToInt(pitch)), instrument::SEQ_DEFAULT_VELOCITY);
 	auto p = before;
 	if (!moved)
 	{
@@ -460,6 +461,7 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 {
 	grabKeyboardFocus();
 	sheet.hand = NOTE_LANE;
+	preview.playOn(sheet.getTrack());
 	grab = e.position;
 	grabTime = frame.time(e.position.x);
 	moved = false;
@@ -525,6 +527,7 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 			written = !twice;
 			grabbed = taken.front();
 			grabTime = grabbed.end(); // its end is in the hand
+			preview.hear(grabbed.note, grabbed.velocity);
 		}
 		before = sheet.phrase();
 		origin = taken;
@@ -540,6 +543,8 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 	origin = taken;
 	if (drag != Drag::None && drag != Drag::Stretch && drag != Drag::Frame)
 		beginEdit(drag);
+	if (under && drag != Drag::None)
+		preview.hear(grabbed.note, grabbed.velocity);
 }
 
 void PhraseRoll::change(const Phrase &from, const Phrase::Notes &notes, const std::function<void(PhraseNote &, double)> &how)
@@ -555,6 +560,8 @@ void PhraseRoll::change(const Phrase &from, const Phrase::Notes &notes, const st
 	taken = std::move(now);
 	sheet.publish(std::move(p), Touched::Notes);
 }
+
+float PhraseRoll::shaded(float velocity, float y) const { return juce::jlimit(LEAST_VELOCITY, 1.0f, velocity + (grab.y - y) / VELOCITY_PIXELS); }
 
 void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 {
@@ -606,6 +613,7 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 		const double by = juce::jlimit(-earliest, std::max(-earliest, before.length - instrument::PHRASE_MIN_NOTE - last), sheet.snapped(grabbed.start + shift, e.mods) - grabbed.start);
 		const int semitones = juce::jlimit(instrument::SEQ_NOTE_MIN - low, instrument::SEQ_NOTE_MAX - high, frame.note(e.position.y) - frame.note(grab.y));
 		change(before, origin, [&](PhraseNote &n, double) { n.start += by; n.note += semitones; });
+		preview.move(grabbed.note + semitones, grabbed.velocity);
 		break;
 	}
 	case Drag::Start:
@@ -626,7 +634,7 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 		break;
 	}
 	case Drag::Velocity:
-		change(before, origin, [&](PhraseNote &n, double) { n.velocity = juce::jlimit(LEAST_VELOCITY, 1.0f, n.velocity + (grab.y - e.position.y) / VELOCITY_PIXELS); });
+		change(before, origin, [&](PhraseNote &n, double) { n.velocity = shaded(n.velocity, e.position.y); });
 		break;
 	case Drag::LoopStart:
 	case Drag::LoopEnd:
@@ -661,6 +669,10 @@ void PhraseRoll::mouseUp(const juce::MouseEvent &e)
 	}
 	else if (drag == Drag::Move && !moved && !e.mods.isShiftDown())
 		take({grabbed});
+	if (drag == Drag::Velocity && moved)
+		preview.once(grabbed.note, shaded(grabbed.velocity, e.position.y));
+	else
+		preview.letGo();
 	drag = Drag::None;
 	lasso = {};
 	if (std::exchange(editing, false))
@@ -713,6 +725,11 @@ void PhraseRoll::nudge(double quarters, int semitones)
 	const auto notes = taken;
 	change(sheet.phrase(), notes, [&](PhraseNote &n, double) { n.start = std::max(0.0, n.start + quarters); n.note += semitones; });
 	sheet.end();
+	if (semitones != 0)
+	{
+		preview.playOn(sheet.getTrack());
+		preview.once(taken.front().note, taken.front().velocity);
+	}
 }
 
 void PhraseRoll::confirmTaken()
@@ -768,7 +785,8 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 	{
 	case Add:
 		sheet.begin();
-		addNote(position, {});
+		if (addNote(position, {}))
+			preview.once(taken.front().note, taken.front().velocity);
 		sheet.end();
 		break;
 	case Remove:

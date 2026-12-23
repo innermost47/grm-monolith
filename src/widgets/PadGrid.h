@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include "DrumKit.h"
+#include "HeldKey.h"
 
 // The keys of a drum as sixteen pads, C1 at the lower left as on a drum machine: the name of each stroke and, on a small head,
 // the ring where it lands. A pad is played by a click, the louder the lower it is taken, and lights up when it is struck. A
@@ -44,12 +45,10 @@ private:
 	const DrumKit kit;
 	std::array<float, static_cast<std::size_t>(instrument::DRUM_PADS)> glow{};
 	unsigned long long drawn = 0;
-	int chosen = -1, held = -1;
+	int chosen = -1;
+	HeldKey hand;
 	std::unique_ptr<juce::TextEditor> naming;
 	juce::Rectangle<float> nameBounds(int pad) const;
 	void endNaming(int pad, bool kept);
-	double lift = 0.0; // s until a stroke nobody holds is let go
-	void strike(int pad, float velocity);
-	void letGo();
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PadGrid)
 };

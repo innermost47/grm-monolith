@@ -3,7 +3,7 @@
 #pragma once
 #include <array>
 #include "../core/StringSetConstants.hpp"
-#include "UiContext.h"
+#include "NotePreview.h"
 
 // The cycle of a tanpura that plays by itself: a line for each string, a drop where it is plucked. A drop is pulled along the
 // line for its moment, up or down for its force; the end of the cycle is pulled for its pace. The drops swell as their string sounds.
@@ -44,7 +44,10 @@ private:
 	int under(juce::Point<float> position) const; // a stroke, END, or NONE
 	juce::RangedAudioParameter *parameter(const char *id, int stroke) const;
 
+	void hear(int stroke); // a drop, with its force
+
 	UiContext &ui;
+	NotePreview preview;
 	int module = -1, held = NONE;
 	double shownLength = 3.0; // s across, which waits for the hand to let go
 	Cycle now, before;

@@ -261,6 +261,10 @@ int main()
 				last = note;
 			}
 		check(shared, "with nothing between them, each more than a row and a half");
+		processor->viewState().notesHeard.store(false); // the notes are written in silence, the piano is still one
+		block();
+		for (int i = 0; i < 1000 && (sounds(black) || sounds(black + 1)); ++i) // what was heard until here dies away
+			block();
 		const auto at = keys->rowOf(black).getCentre();
 		keys->mouseDown(mouse(*keys, at, at, left, 1, false));
 		frames(editor);

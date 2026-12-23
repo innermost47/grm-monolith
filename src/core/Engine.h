@@ -57,7 +57,7 @@ namespace instrument
 		static constexpr unsigned EVERY_MODULE = ~0u;
 		void noteOn(int note, float velocity, unsigned modules = EVERY_MODULE); // one bit each
 		// A module the window plays: it sounds at once, whatever keys it is given to.
-		void ask(int module, int note, float velocity);
+		void ask(int module, int note, float velocity, const StepTouch &touch = {});
 		void leave(int module, int note);
 		// `velocity` of the lift for the modules played by it; negative: as the key was struck.
 		void noteOff(int note, float velocity = -1.0f, unsigned modules = EVERY_MODULE);

@@ -14,7 +14,7 @@ namespace
 	constexpr const char *KEYBOARD_ID = "keyboard", *BODY_ID = "geom";
 }
 
-PianoKeys::PianoKeys(UiContext &context) : ui(context), heard(context.state)
+PianoKeys::PianoKeys(UiContext &context) : ui(context), hand(context), heard(context.state)
 {
 	setName("Keys");
 	lit.fill(-1);
@@ -83,7 +83,7 @@ void PianoKeys::paint(juce::Graphics &g)
 			const auto key = keyBounds(note);
 			const int module = lit[static_cast<std::size_t>(note)];
 			const auto still = black ? dark : light.withMultipliedBrightness(answered[static_cast<std::size_t>(note)] ? 1.0f : SILENT);
-			g.setColour(module >= 0 ? ui::moduleColour(module) : note == pressed ? juce::Colour(p.gold) : still);
+			g.setColour(module >= 0 ? ui::moduleColour(module) : note == hand.note() ? juce::Colour(p.gold) : still);
 			g.fillRoundedRectangle(key, CORNER);
 			if (black)
 			{
@@ -101,13 +101,12 @@ void PianoKeys::paint(juce::Graphics &g)
 
 void PianoKeys::press(int note, float velocity)
 {
-	if (note == pressed)
+	if (note == hand.note())
 		return;
-	if (pressed >= 0)
-		ui.processor.screenKeys().play(pressed, 0.0f);
-	pressed = note;
 	if (note >= 0)
-		ui.processor.screenKeys().play(note, velocity);
+		hand.press(note, velocity);
+	else
+		hand.lift();
 	repaint();
 }
 

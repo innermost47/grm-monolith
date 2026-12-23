@@ -168,6 +168,13 @@ namespace instrument
 		return strike(model, key, velocity, sampleRate, modules & ~waiting, stroke);
 	}
 
+	void KeyboardVoices::touchKey(int module, int key, const StepTouch &touch)
+	{
+		for (int slot : *this)
+			if (auto &voice = slots[slot]; !voice.isFading() && voice.assignedKey(module) == key)
+				voice.landAs(module, touch);
+	}
+
 	int KeyboardVoices::attackOnRelease(const Model &model, int key, double velocity, double sampleRate, const PedalLifts &lifts, unsigned modules)
 	{
 		modules &= waitingForLift(model);

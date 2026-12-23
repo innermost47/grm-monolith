@@ -284,6 +284,7 @@ namespace instrument
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
 			strokeKey[i] = note;
+			setTouch(i, {});
 			landKnobs(i, m);
 			if (keyShift[i] != m.modules[i].keyShift)
 			{
