@@ -39,11 +39,11 @@ private:
 
 	UiContext &ui;
 	ProjectFlow *const unsaved; // the session of the last time, when it is not in its file
-	LogoPanel logo{"GRM Monolith"};
+	LogoPanel logo;
 	std::vector<Topic> topics;
 	std::unique_ptr<juce::Component> page;
 	juce::String shown;
 	juce::TextButton closeButton{"Close"}, resumeButton{"Resume unsaved session"};
 	AnalogSwitch atStart;
-	juce::Rectangle<int> atStartText, version;
+	juce::Rectangle<int> atStartText, version, origin;
 };

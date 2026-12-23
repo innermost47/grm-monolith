@@ -2,6 +2,7 @@
 // Copyright(C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/AppFolders.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
@@ -620,5 +621,6 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
+	instrument::AppFolders::bringOver(); // before anything is read
 	return new GrmMonolithAudioProcessor();
 }

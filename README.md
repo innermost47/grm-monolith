@@ -1,4 +1,10 @@
-# GRM Monolith
+<img src="assets/app/icon.png" width="96" alt="The icon of GRMi Monolith: a standing stone, a string across it">
+
+# GRMi Monolith
+
+**Powered by Global Relational Model**
+
+*GRMi: Global Relational Model, with the i of innermost47. No tie with the Groupe de Recherches Musicales: any resemblance is purely acousmatic.*
 
 VST3, CLAP, AU (macOS), LV2 (Linux) and Standalone physical modelling synthesizer for Windows, macOS and Linux, built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
@@ -10,7 +16,7 @@ from scratch. Each preset stores the controls for a physical model. No samples a
 
 Free software under the AGPL-3.0.
 
-![GRM Monolith playing a sitar phrase over a tabla pattern](docs/screenshot-0.6.4.png)
+![GRMi Monolith playing a sitar phrase over a tabla pattern](docs/screenshot-0.6.4.png)
 
 ## User Guide
 
@@ -89,7 +95,7 @@ Free software under the AGPL-3.0.
 
 ## Video demo 
 
-[![GRM Monolith VST - 0.6.3 factory presets video demo](https://img.youtube.com/vi/Swc7jrR1aAU/maxresdefault.jpg)](https://www.youtube.com/watch?v=Swc7jrR1aAU)
+[![GRMi Monolith VST - 0.6.3 factory presets video demo](https://img.youtube.com/vi/Swc7jrR1aAU/maxresdefault.jpg)](https://www.youtube.com/watch?v=Swc7jrR1aAU)
 
 ## The GRM Family
 
@@ -313,7 +319,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
 
-The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grmpreset` file under `GRM Monolith/Presets` in the user application data folder. Presets leave the MIDI mode unchanged. The session remembers the selected preset and the edited sound.
+The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder. Up to 0.6.4 the plugin was called GRM Monolith: its sounds and settings are copied to the new folder at the first start, and the former one is left as it is. Sessions saved in a DAW find the plugin under its new name. Presets leave the MIDI mode unchanged. The session remembers the selected preset and the edited sound.
 
 - **Standalone** marks edited presets with an asterisk. Ctrl+S saves changes to an existing edited preset and opens Save As for Init, factory sounds or a clean sound. Closing with unsaved edits offers Save, Discard or Cancel for a named preset.
 - **In a DAW**, Ctrl+S stays with the host and the preset bar hides the asterisk. Saving the project preserves its sound. Use the disk menu explicitly to update a shared preset file.
@@ -388,10 +394,10 @@ cmake --build build -j
 
 ### Build Artifacts
 
-* **VST3**: `build/GrmMonolith_artefacts/Release/VST3/GRM Monolith.vst3`
-* **CLAP**: `build/GrmMonolith_artefacts/Release/CLAP/GRM Monolith.clap`
-* **LV2** (Linux): `build/GrmMonolith_artefacts/Release/LV2/GRM Monolith.lv2`
-* **Standalone**: `build/GrmMonolith_artefacts/Release/Standalone/GRM Monolith.exe`
+* **VST3**: `build/GrmMonolith_artefacts/Release/VST3/GRMi Monolith.vst3`
+* **CLAP**: `build/GrmMonolith_artefacts/Release/CLAP/GRMi Monolith.clap`
+* **LV2** (Linux): `build/GrmMonolith_artefacts/Release/LV2/GRMi Monolith.lv2`
+* **Standalone**: `build/GrmMonolith_artefacts/Release/Standalone/GRMi Monolith.exe`
 
 ### Tests
 

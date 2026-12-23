@@ -3,6 +3,8 @@
 #include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
 #include "StandaloneWindow.h"
+#include "core/AppFolders.h"
+#include "core/Identity.hpp"
 #include "core/ProjectManager.h"
 
 // Keep JUCE's settings location and route both the window close button and system quit through the editor.
@@ -21,6 +23,10 @@ public:
 #if JUCE_LINUX || JUCE_BSD
 		options.folderName = "~/.config";
 #endif
+		auto former = options;
+		former.applicationName = instrument::identity::FORMER_NAME;
+		instrument::AppFolders::bringOver();
+		instrument::AppFolders::bringFile(former.getDefaultFile(), options.getDefaultFile());
 		properties.setStorageParameters(options);
 		auto *settings = properties.getUserSettings();
 		auto holder = std::make_unique<juce::StandalonePluginHolder>(settings, false);

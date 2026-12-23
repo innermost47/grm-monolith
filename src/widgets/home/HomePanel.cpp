@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "HomePanel.h"
 #include "../../PluginProcessor.h"
+#include "../../core/Identity.hpp"
 #include "../../services/UpdateChecker.h"
 #include "../../style/Textures.h"
 #include "HomeAudio.h"
@@ -12,7 +13,7 @@
 
 namespace
 {
-	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30;
+	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30, ORIGIN = 92;
 }
 
 HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome)
@@ -121,6 +122,8 @@ void HomePanel::paint(juce::Graphics &g)
 		g.drawText("Show at start", atStartText, juce::Justification::centredLeft);
 	g.setColour(juce::Colour(p.mediumGrey));
 	g.drawText("Version " + juce::String(UpdateChecker::currentVersion()), version, juce::Justification::centredLeft);
+	g.setFont(juce::FontOptions(13.0f, juce::Font::italic));
+	g.drawFittedText(instrument::identity::ORIGIN, origin, juce::Justification::bottomLeft, 5, 1.0f);
 }
 
 void HomePanel::resized()
@@ -137,6 +140,7 @@ void HomePanel::resized()
 	auto foot = side.removeFromBottom(FOOT).withTrimmedLeft(8);
 	atStart.setBounds(foot.removeFromLeft(46).withSizeKeepingCentre(46, 24));
 	atStartText = foot.withTrimmedLeft(10);
+	origin = side.removeFromBottom(ORIGIN).withTrimmedLeft(8).withTrimmedBottom(GAP);
 	auto body = sheet().reduced(26, 18);
 	auto head = body.removeFromTop(HEAD - 18);
 	closeButton.setBounds(head.removeFromRight(90));

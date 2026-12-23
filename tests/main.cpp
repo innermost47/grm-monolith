@@ -3,6 +3,7 @@
 #include <cstring>
 #include <memory>
 #include "TestRunner.h"
+#include "cases/AppFoldersTest.h"
 #include "cases/BesselTest.h"
 #include "cases/ChoiceIconTest.h"
 #include "cases/ReleaseVersionTest.h"
@@ -209,6 +210,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PresetLibraryTest>());
 		runner.add(std::make_unique<PresetSwitchTest>());
 		runner.add(std::make_unique<ChoiceIconTest>());
+		runner.add(std::make_unique<AppFoldersTest>());
 		runner.add(std::make_unique<BesselTest>());
 		runner.add(std::make_unique<ReleaseVersionTest>());
 		runner.add(std::make_unique<SnareUnitTest>());

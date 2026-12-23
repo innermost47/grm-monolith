@@ -67,7 +67,8 @@ namespace grmtest
 	{
 		const auto folder = juce::File::createTempFile("grm-presets");
 		const instrument::PresetLibrary library(folder, instrument::PresetLibrary::Removal::Permanently);
-		bool ok = true;
+		bool ok = expect(instrument::PresetLibrary::defaultFolder().getFullPathName().replaceCharacter('\\', '/').endsWith("/GRMi Monolith/Presets"),
+						 "the sounds of the user stay in the folder where every release has looked for them");
 		ok &= expect(library.names().isEmpty(), "a new user folder holds no preset");
 		ok &= expect(library.write("Snare", state(3048.0f)) && library.write("Deep Pad", state(80.0f)), "two presets saved");
 		ok &= expect(library.names() == juce::StringArray{"Deep Pad", "Snare"}, "listed by name");

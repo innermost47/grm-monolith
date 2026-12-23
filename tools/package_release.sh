@@ -9,8 +9,8 @@ set -euo pipefail
 platform="$1"
 artefacts="$2"
 out="$3"
-name="GRM Monolith"
-prefix="GRM-Monolith-${platform}"
+name="GRMi Monolith"
+prefix="GRMi-Monolith-${platform}"
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"

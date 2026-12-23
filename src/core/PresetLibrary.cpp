@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PresetLibrary.h"
+#include "core/AppFolders.h"
 
 namespace instrument
 {
@@ -8,7 +9,7 @@ namespace instrument
 
 	juce::File PresetLibrary::defaultFolder()
 	{
-		return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("GRM Monolith").getChildFile("Presets");
+		return AppFolders::data().getChildFile("Presets");
 	}
 
 	juce::StringArray PresetLibrary::names() const

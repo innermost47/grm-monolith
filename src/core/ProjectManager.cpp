@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ProjectManager.h"
+#include "core/AppFolders.h"
 #include <algorithm>
 #include "PluginProcessor.h"
 #include "core/KnobWriter.h"
@@ -183,6 +184,6 @@ namespace instrument
 
 	juce::File ProjectManager::defaultFolder()
 	{
-		return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("GRM Monolith").getChildFile("Projects");
+		return AppFolders::documents().getChildFile("Projects");
 	}
 }

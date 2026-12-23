@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/LoadTrace.h"
+#include "core/AppFolders.h"
 #include <algorithm>
 #if JUCE_WINDOWS
 #ifndef NOMINMAX
@@ -63,7 +64,7 @@ namespace instrument
 
 	juce::File LoadTrace::defaultFolder()
 	{
-		return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("GRM Monolith").getChildFile("Load");
+		return AppFolders::data().getChildFile("Load");
 	}
 
 	void LoadTrace::push(const BlockLoad &load)

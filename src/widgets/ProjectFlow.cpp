@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "ProjectFlow.h"
+#include "../core/Identity.hpp"
 
 namespace
 {
@@ -63,7 +64,7 @@ void ProjectFlow::open(const juce::File &file)
 		if (project.open(file))
 			changed();
 		else
-			tell("Open a project", quoted(file.getFileNameWithoutExtension()) + (file.existsAsFile() ? " is not a project of GRM Monolith." : " is not there any more."));
+			tell("Open a project", quoted(file.getFileNameWithoutExtension()) + (file.existsAsFile() ? juce::String(" is not a project of ") + instrument::identity::NAME + "." : juce::String(" is not there any more.")));
 	}, {});
 }
 

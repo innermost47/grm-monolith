@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "UpdateChecker.h"
+#include "../core/Identity.hpp"
 #include "ReleaseVersion.h"
 #include "ServiceConstants.hpp"
 
 using namespace instrument;
 
-UpdateChecker::UpdateChecker() : juce::Thread("GRM Monolith update check")
+UpdateChecker::UpdateChecker() : juce::Thread("Update check")
 {
 	startThread(juce::Thread::Priority::low);
 }
@@ -42,8 +43,8 @@ std::string UpdateChecker::currentVersion()
 juce::PropertiesFile::Options UpdateChecker::settings()
 {
 	juce::PropertiesFile::Options options;
-	options.applicationName = SETTINGS_NAME;
-	options.folderName = SETTINGS_NAME;
+	options.applicationName = identity::NAME;
+	options.folderName = identity::NAME;
 	options.filenameSuffix = ".settings";
 	options.osxLibrarySubFolder = "Application Support";
 	return options;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
+#include "core/Identity.hpp"
 #include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
 #include "core/ParameterRegistry.h"
@@ -297,10 +298,10 @@ void GrmMonolithPluginEditor::refreshDialog()
 void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 {
 	const juce::String version(release.version);
-	auto shown = std::make_unique<Modal>("A new GRM Monolith is out");
-	shown->setMessage("GRM Monolith " + version + " is available (this one is " + juce::String(UpdateChecker::currentVersion()) +
+	auto shown = std::make_unique<Modal>(juce::String("A new ") + instrument::identity::NAME + " is out");
+	shown->setMessage(juce::String(instrument::identity::NAME) + " " + version + " is available (this one is " + juce::String(UpdateChecker::currentVersion()) +
 					  "). Its release page tells what is new and has the downloads for every system.");
-	shown->addLink("Get GRM Monolith " + version, juce::URL(release.url));
+	shown->addLink(juce::String("Get ") + instrument::identity::NAME + " " + version, juce::URL(release.url));
 	auto &again = shown->addCheckbox("Don't ask me again for this version");
 	shown->addButton("Close");
 	shown->onDismiss = [this, &again, version]

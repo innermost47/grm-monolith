@@ -26,7 +26,7 @@ namespace instrument
 
 		bool save() { return saveAs(current); }
 		bool saveAs(const juce::File &target);
-		bool open(const juce::File &source); // false when it is not a project of GRM Monolith; nothing has changed then
+		bool open(const juce::File &source); // false when it is not a project of GRMi Monolith; nothing has changed then
 		void start(const ProjectStart &start);
 
 		// Those whose file is still there, the latest first.

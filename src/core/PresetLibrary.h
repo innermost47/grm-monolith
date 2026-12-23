@@ -7,7 +7,7 @@
 namespace instrument
 {
 	// The user's presets: one XML file each in a folder (by default the user's application data folder,
-	// "GRM Monolith/Presets"), so they can be shared by copying files. Message thread only.
+	// "GRMi Monolith/Presets"), so they can be shared by copying files. Message thread only.
 	class PresetLibrary
 	{
 	public:

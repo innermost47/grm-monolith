@@ -22,7 +22,7 @@ private:
 
 	UiContext &ui;
 	ProjectFlow *flow;
-	LogoPanel logo{"GRM Monolith"};
+	LogoPanel logo;
 	MenuPill name{"Project"};
 	IconButton save{ui::IconId::floppyDisk, "Save the project (Ctrl+S)", IconButton::Behaviour::momentary};
 	double sinceLook = 0.0;

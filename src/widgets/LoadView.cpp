@@ -2,15 +2,16 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "LoadView.h"
 #include "../PluginProcessor.h"
+#include "../core/Identity.hpp"
 
 namespace { constexpr double REFRESH_SECONDS = 0.25; } // a figure one can read
 
 LoadView::LoadView(UiContext &context) : ui(context)
 {
 	setName("Load");
-	setTooltip(ui.processor.isHostDriven()
-		? "The share of the time GRM Monolith takes to make the sound, and the blocks that took longer than they last. The host alone knows the Xruns of the audio driver. Click to count again."
-		: "The share of the time GRM Monolith takes to make the sound, and the Xruns of the audio driver. Click to count again.");
+	setTooltip(juce::String("The share of the time ") + instrument::identity::NAME + " takes to make the sound, and the " + juce::String(ui.processor.isHostDriven()
+		? "blocks that took longer than they last. The host alone knows the Xruns of the audio driver. Click to count again."
+		: "Xruns of the audio driver. Click to count again."));
 	ui.frames.add(this);
 }
 

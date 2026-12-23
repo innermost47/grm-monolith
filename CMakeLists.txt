@@ -10,7 +10,7 @@ endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(GRM_BUILD_TESTS "Build the GRM Monolith test suite" ON)
+option(GRM_BUILD_TESTS "Build the GRMi Monolith test suite" ON)
 # Link-time optimisation makes every link generate the code of the whole plugin and JUCE again: worth it for a
 # release, too slow for a development build.
 if(GRM_BUILD_TESTS)
@@ -64,7 +64,10 @@ juce_add_plugin(GrmMonolith
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
-    PRODUCT_NAME "GRM Monolith"
+    PRODUCT_NAME "GRMi Monolith"
+    DESCRIPTION "GRMi Monolith (powered by Global Relational Model)"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/app/icon.png" # drawn by tools/icons/app_icon.py
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/app/icon-small.png"
     # the update check reads the GitHub API over HTTPS: on Linux only curl provides it
     NEEDS_CURL TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
@@ -106,6 +109,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyDelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KnobGlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyboardVoices.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AppFolders.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareBed.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareWires.cpp
