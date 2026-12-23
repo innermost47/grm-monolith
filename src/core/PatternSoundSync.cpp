@@ -18,6 +18,7 @@ namespace instrument
 		sound.preset = live.presetName();
 		sound.dirty = live.presetDirty();
 		sound.names = live.names();
+		sound.rests = live.rests();
 		return sound;
 	}
 

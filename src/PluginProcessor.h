@@ -11,6 +11,7 @@
 #include "core/EditHistory.h"
 #include "core/InstrumentNames.h"
 #include "core/InternalClock.h"
+#include "core/KnobRests.h"
 #include "core/PhrasePlayer.h"
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
@@ -50,6 +51,7 @@ public:
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 	instrument::PresetManager& getPresetManager() { return presets; }
 	instrument::InstrumentNames& instrumentNames() { return names; }
+	instrument::KnobRests& knobRests() { return rests; }
 	void nameInstrument(int module, const instrument::GivenName &name); // an edit of the sound, as a knob that turns
 	const instrument::ModuleSounds &getModuleSounds() const { return moduleSounds; }
 	const instrument::TuningLibrary &getTunings() const { return tunings; }
@@ -128,6 +130,7 @@ private:
 	instrument::TuningLibrary tunings;
 	instrument::RoomKeyLibrary keyLayouts;
 	instrument::InstrumentNames names;
+	instrument::KnobRests rests;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::PhraseRecorder phraseRecorder;

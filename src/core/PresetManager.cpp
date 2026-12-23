@@ -42,8 +42,8 @@ namespace instrument
 		return xml;
 	}
 
-	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, InstrumentNames &instruments, juce::File presetFolder)
-		: apvts(state), names(instruments), library(std::move(presetFolder))
+	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, InstrumentNames &instruments, KnobRests &knobRests, juce::File presetFolder)
+		: apvts(state), names(instruments), rests(knobRests), library(std::move(presetFolder))
 	{
 		listen(true);
 	}
@@ -95,6 +95,7 @@ namespace instrument
 	void PresetManager::applyDefaults()
 	{
 		names.set({});
+		rests.set(KnobRests().all());
 		for (const auto &def : ParameterRegistry::definitions())
 		{
 			if (def.session)
@@ -117,6 +118,7 @@ namespace instrument
 				dirty.store(true);
 			return false;
 		}
+		rests.set(KnobRests::of(*sound));
 		select(name);
 		if (onPresetSaved)
 			onPresetSaved(currentName());
@@ -150,9 +152,21 @@ namespace instrument
 			PresetState::keepSession(*xml, *now);
 		PresetState::upgrade(*xml);
 		names.set(InstrumentNames::take(*xml));
+		rests.set(KnobRests::of(*xml));
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
 		dirty.store(false);
 		return true;
+	}
+
+	KnobRests::Values PresetManager::restsOf(const juce::String &name) const
+	{
+		if (name == INIT_NAME)
+			return KnobRests().all();
+		auto sound = factoryNames().contains(name) ? factorySound(name) : library.read(name);
+		if (sound == nullptr)
+			return {};
+		PresetState::upgrade(*sound);
+		return KnobRests::of(*sound);
 	}
 
 	juce::String PresetManager::currentName() const

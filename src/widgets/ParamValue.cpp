@@ -9,7 +9,7 @@ ParamValue::ParamValue(UiContext &context, const juce::String &parameterId, juce
 	slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
 	slider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
 	slider.setAlpha(0.0f); // the value is drawn here, larger than a slider would
-	slider.setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
+	returnToRest(slider);
 	slider.onValueChange = [this] { repaint(); };
 	slider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
 	addAndMakeVisible(slider);

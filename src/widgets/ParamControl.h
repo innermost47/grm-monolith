@@ -33,6 +33,8 @@ protected:
 	// The value of `slider` in a bubble while it moves. It is drawn inside the window: on the desktop it would have a scale of
 	// its own, and take the clicks that fall under it.
 	void tellWhileDragged(juce::Slider &slider);
+	// A double-click on `slider` brings it back where the loaded sound has it.
+	void returnToRest(juce::Slider &slider) { resting = &slider; }
 	bool isBeingLearned() const { return midi == Midi::Waiting || midi == Midi::WaitingDark; }
 
 	UiContext &ui;
@@ -47,6 +49,6 @@ private:
 	Midi midi = Midi::None;
 	int controller = -1;
 	juce::Component *touchedPart = nullptr;
-	juce::Slider *told = nullptr;
+	juce::Slider *told = nullptr, *resting = nullptr;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ParamControl)
 };

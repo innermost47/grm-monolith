@@ -33,7 +33,8 @@ namespace instrument
 
 		auto &target = sounds[static_cast<size_t>(pattern)];
 		target.dirty = sound.dirty;
-		target.names = sound.names; // not heard: the sound keeps its version
+		target.names = sound.names; // not heard, nor the rests of the knobs: the sound keeps its version
+		target.rests = sound.rests;
 		auto &targetVersion = versions[static_cast<size_t>(pattern)];
 		if (targetVersion.load() == 0 || target.values != sound.values || target.preset != sound.preset)
 		{
@@ -67,6 +68,7 @@ namespace instrument
 				continue;
 			held.dirty = sound.dirty;
 			held.names = sound.names;
+			held.rests = sound.rests;
 			bool changed = false;
 			for (size_t i = 0; i < defs.size(); ++i)
 			{

@@ -149,6 +149,8 @@ namespace grmtest
 				};
 				live.names = [this]
 				{ return names.all(); };
+				live.rests = []
+				{ return KnobRests().all(); };
 				live.presetName = [this]
 				{ return preset; };
 				live.presetDirty = [this]

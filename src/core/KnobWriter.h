@@ -2,14 +2,16 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include "KnobRests.h"
 
 namespace instrument
 {
-	// Moves a module's knobs from a menu, each as one gesture the host can record.
+	// Moves a module's knobs from a menu, each as one gesture the host can record. With `rests`, what it writes is where a
+	// double-click brings them back.
 	class KnobWriter
 	{
 	public:
-		KnobWriter(juce::AudioProcessorValueTreeState &s, const juce::String &p) : state(s), prefix(p) {}
+		KnobWriter(juce::AudioProcessorValueTreeState &s, const juce::String &p, KnobRests *r = nullptr) : state(s), prefix(p), rests(r) {}
 		void set(const juce::String &suffix, double value) const
 		{
 			auto *parameter = state.getParameter(prefix + suffix);
@@ -22,10 +24,13 @@ namespace instrument
 		{
 			if (auto *parameter = state.getParameter(prefix + suffix))
 				parameter->setValueNotifyingHost(parameter->convertTo0to1(static_cast<float>(value)));
+			if (rests != nullptr)
+				rests->put((prefix + suffix).toStdString(), static_cast<float>(value));
 		}
 
 	private:
 		juce::AudioProcessorValueTreeState &state;
 		const juce::String prefix;
+		KnobRests *const rests;
 	};
 }

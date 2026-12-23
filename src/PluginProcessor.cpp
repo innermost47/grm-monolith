@@ -115,7 +115,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
 	tunings(presetFolder.getChildFile(instrument::TuningLibrary::FOLDER)),
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
-	presets(apvts, names, std::move(presetFolder)),
+	presets(apvts, names, rests, std::move(presetFolder)),
 	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
@@ -138,6 +138,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	{ writeSound(sound); };
 	live.names = [this]
 	{ return names.all(); };
+	live.rests = [this]
+	{ return rests.all(); };
 	live.presetName = [this]
 	{ return presets.currentName(); };
 	live.presetDirty = [this]
@@ -215,6 +217,7 @@ void GrmMonolithAudioProcessor::writeSound(const instrument::PatternSound& sound
 			param->setValueNotifyingHost(param->convertTo0to1(sound.values[i]));
 	}
 	names.set(sound.names);
+	rests.set(sound.rests);
 }
 
 void GrmMonolithAudioProcessor::nameInstrument(int module, const instrument::GivenName &name)
@@ -513,6 +516,7 @@ std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml()
 	const juce::ScopedLock guard(sessionLock);
 	const auto parameters = apvts.copyState().createXml();
 	instrument::InstrumentNames::write(*parameters, names.all());
+	instrument::KnobRests::write(*parameters, rests.all());
 	return instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
 											 pendingPreset.value_or(presets.currentName()), presets.isDirty());
 }
@@ -533,6 +537,10 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 	const juce::ScopedLock guard(sessionLock);
 	instrument::PresetState::upgrade(*parts.parameters);
 	names.set(instrument::InstrumentNames::take(*parts.parameters));
+	const bool rested = instrument::KnobRests::isIn(*parts.parameters);
+	rests.set(instrument::KnobRests::take(*parts.parameters));
+	if (!rested && parts.preset)
+		rests.set(presets.restsOf(*parts.preset));
 	apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
 	if (parts.sequencer)
 		sequencer.fromXml(*parts.sequencer);

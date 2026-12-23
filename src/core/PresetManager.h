@@ -5,6 +5,7 @@
 #include <functional>
 #include <atomic>
 #include "core/InstrumentNames.h"
+#include "core/KnobRests.h"
 #include "core/PresetLibrary.h"
 
 namespace instrument
@@ -14,7 +15,7 @@ namespace instrument
 	class PresetManager : private juce::AudioProcessorValueTreeState::Listener
 	{
 	public:
-		PresetManager(juce::AudioProcessorValueTreeState &apvts, InstrumentNames &names, juce::File presetFolder);
+		PresetManager(juce::AudioProcessorValueTreeState &apvts, InstrumentNames &names, KnobRests &rests, juce::File presetFolder);
 		~PresetManager() override;
 		bool isDirty() const { return dirty.load(); }
 		void restoreDirty(bool edited) { dirty.store(edited); }
@@ -42,6 +43,8 @@ namespace instrument
 		bool saveCurrent();
 		bool renameCurrent(const juce::String &name);
 		bool removeCurrent();
+		// The rests of the knobs of a preset, which an older session did not keep; none when there is no such preset.
+		KnobRests::Values restsOf(const juce::String &name) const;
 		// Shows `name` as the loaded preset without loading it (a pattern's sound came from it); "" or a preset
 		// deleted since: no preset.
 		void showLoaded(const juce::String &name);
@@ -66,6 +69,7 @@ namespace instrument
 
 		juce::AudioProcessorValueTreeState &apvts;
 		InstrumentNames &names; // of the current sound
+		KnobRests &rests;
 		PresetLibrary library;
 		int current = 0;
 		bool factorySelected = false;

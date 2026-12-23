@@ -162,10 +162,10 @@ namespace instrument
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const auto &from = start.instruments[static_cast<std::size_t>(m)];
-			const KnobWriter knobs(state, ParameterRegistry::modulePrefix(m));
+			const KnobWriter knobs(state, ParameterRegistry::modulePrefix(m), &processor.knobRests());
 			if (const auto sound = from.preset != nullptr ? ModuleSounds::ofPreset(from.preset, from.module) : std::nullopt)
 			{
-				ModuleSounds::apply(state, m, *sound);
+				ModuleSounds::apply(state, processor.knobRests(), m, *sound);
 				knobs.place("pan", ProjectStarts::PANS[m]);
 			}
 			else

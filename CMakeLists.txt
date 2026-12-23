@@ -126,6 +126,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ViewMemory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleInstrument.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InstrumentNames.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KnobRests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ScreenKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadTrace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LightMeter.cpp

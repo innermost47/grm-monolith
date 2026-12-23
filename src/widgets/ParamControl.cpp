@@ -107,6 +107,8 @@ void ParamControl::paint(juce::Graphics &g)
 
 void ParamControl::mouseDown(const juce::MouseEvent &e)
 {
+	if (resting != nullptr) // before a second click can come
+		resting->setDoubleClickReturnValue(true, ui.processor.knobRests().of(id.toStdString()));
 	if (e.mods.isPopupMenu() && ui.learn)
 		ui.learn(id, touchedPart != nullptr ? touchedPart : this);
 }

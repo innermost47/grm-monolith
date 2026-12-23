@@ -32,7 +32,7 @@ Fader::Fader(UiContext &context, const juce::String &parameterId, juce::Colour c
 		return db <= instrument::FaderScale::SILENCE_DB ? juce::String("Silent") : juce::String(db, 1) + " dB";
 	};
 	slider.updateText();
-	slider.setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
+	returnToRest(slider);
 	slider.onValueChange = [this] { repaint(); };
 	addAndMakeVisible(slider);
 	adopt(slider);

@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "core/KnobRests.h"
 #include "core/PresetLibrary.h"
 #include "core/SavedParameters.h"
 #include "models/ModuleSound.hpp"
@@ -24,7 +25,7 @@ namespace instrument
 		static std::optional<ModuleSound> ofPreset(const juce::String &title, int module); // of a factory preset, as it is there
 		static bool carries(const std::string &suffix);
 		static ModuleSound capture(const State &state, int module);
-		static void apply(State &state, int module, const ModuleSound &sound);
+		static void apply(State &state, KnobRests &rests, int module, const ModuleSound &sound);
 
 		const PresetLibrary &files() const { return library; }
 		bool save(const juce::String &name, const ModuleSound &sound) const;

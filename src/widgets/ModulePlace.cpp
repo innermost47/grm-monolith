@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "ModulePlace.h"
 #include <cmath>
+#include "../PluginProcessor.h"
 #include "../core/DirectPathDesign.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/RoomGeometry.h"
@@ -40,7 +41,11 @@ void ModulePlace::move(double side, double metres)
 		write(distance, juce::jlimit(CLOSEST, instrument::ROOM_SOURCE_DISTANCE_MAX, metres));
 }
 
-void ModulePlace::reset() { move(pan.convertFrom0to1(pan.getDefaultValue()), distance.convertFrom0to1(distance.getDefaultValue())); }
+void ModulePlace::reset()
+{
+	const auto &rests = ui.processor.knobRests();
+	move(rests.of((prefix + "pan").toStdString()), rests.of((prefix + "distance").toStdString()));
+}
 
 void ModulePlace::end()
 {
@@ -56,5 +61,5 @@ void ModulePlace::learn(bool away, juce::Component *target) const
 
 juce::String ModulePlace::text() const
 {
-	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the usual place. Right-click for MIDI Learn (pan; distance with Shift).";
+	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the place it has in the preset. Right-click for MIDI Learn (pan; distance with Shift).";
 }

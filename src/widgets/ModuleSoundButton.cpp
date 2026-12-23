@@ -33,7 +33,7 @@ bool ModuleSoundButton::take(const std::optional<instrument::ModuleSound> &sound
 	if (sound)
 		ui.processor.edits().changeSound([&]
 		{
-			instrument::ModuleSounds::apply(ui.state, module, *sound);
+			instrument::ModuleSounds::apply(ui.state, ui.processor.knobRests(), module, *sound);
 			ui.processor.nameInstrument(module, {called, ui.modules.of(module).instrumentId()});
 		});
 	return sound.has_value();

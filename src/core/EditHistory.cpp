@@ -118,6 +118,7 @@ namespace instrument
 		if (only < 0)
 		{
 			processor.instrumentNames().set(state.names);
+			processor.knobRests().set(state.rests);
 			presets.showLoaded(state.preset);
 		}
 		// Undo across a save must compare against what is now on disk. Never rewrite a preset file here.

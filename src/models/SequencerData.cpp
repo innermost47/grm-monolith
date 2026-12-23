@@ -5,6 +5,7 @@
 #include <random>
 #include "core/CoreConstants.hpp"
 #include "core/InstrumentNames.h"
+#include "core/KnobRests.h"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
 #include "core/SavedParameters.h"
@@ -302,6 +303,7 @@ namespace instrument
 			param->setAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
 			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(sound.values[i]));
 		}
+		KnobRests::write(*soundXml, sound.rests);
 	}
 
 	// Use the same migration rules as presets and host sessions.
@@ -314,6 +316,7 @@ namespace instrument
 		sound.preset = current.getStringAttribute(PRESET_NAME_ATTRIBUTE);
 		sound.dirty = current.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
 		sound.names = InstrumentNames::take(current);
+		sound.rests = KnobRests::take(current);
 		const SavedParameters parameters(current);
 		for (const auto &def : defs)
 			sound.values.push_back(static_cast<float>(parameters.value(def.id, def.defaultValue)));

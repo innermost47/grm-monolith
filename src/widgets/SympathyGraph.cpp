@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "SympathyGraph.h"
+#include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
@@ -155,6 +156,6 @@ void SympathyGraph::mouseDoubleClick(const juce::MouseEvent &e)
 		return;
 	auto &parameter = *threads[static_cast<std::size_t>(thread)].parameter;
 	parameter.beginChangeGesture();
-	parameter.setValueNotifyingHost(parameter.getDefaultValue());
+	parameter.setValueNotifyingHost(parameter.convertTo0to1(ui.processor.knobRests().of(parameter.getParameterID().toStdString())));
 	parameter.endChangeGesture();
 }

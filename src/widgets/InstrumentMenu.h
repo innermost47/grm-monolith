@@ -13,7 +13,7 @@ public:
 	InstrumentMenu(UiContext &context, int module, const std::string &suffix)
 		: ParamMenu(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + juce::String(suffix), ui::moduleColour(module))
 	{
-		write = [&context, knobs = instrument::KnobWriter(context.state, instrument::ParameterRegistry::modulePrefix(module)), suffix](int choice)
+		write = [&context, knobs = instrument::KnobWriter(context.state, instrument::ParameterRegistry::modulePrefix(module), &context.processor.knobRests()), suffix](int choice)
 		{ context.processor.edits().changeSound([&] { instrument::InstrumentBuilder::choose(knobs, suffix, choice); }); };
 	}
 };

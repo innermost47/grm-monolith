@@ -140,9 +140,9 @@ namespace instrument
 		return sound;
 	}
 
-	void ModuleSounds::apply(State &state, int module, const ModuleSound &sound)
+	void ModuleSounds::apply(State &state, KnobRests &rests, int module, const ModuleSound &sound)
 	{
-		const KnobWriter knobs(state, ParameterRegistry::modulePrefix(module));
+		const KnobWriter knobs(state, ParameterRegistry::modulePrefix(module), &rests);
 		for (const auto &[suffix, value] : sound.values)
 			if (carries(suffix))
 				knobs.place(juce::String(suffix), value);

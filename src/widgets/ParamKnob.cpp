@@ -24,7 +24,7 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 	// The attachment gives the parameter's own text, all its decimals included.
 	slider->textFromValueFunction = [unit = parameter.getLabel()](double v) { return ui::formatCompactSliderValue(v, unit); };
 	slider->updateText();
-	slider->setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
+	returnToRest(*slider);
 	tellWhileDragged(*slider);
 	slider->onValueChange = [this]
 	{
