@@ -45,12 +45,29 @@ namespace
 	};
 
 	bool allGoBack = true; // a double-click on any slider gives its usual value
+	bool gathered = true;  // the switches stand together under the knobs, each with its name in full
+
+	void checkSwitch(const juce::Component &parent, const ParamSwitch &lever)
+	{
+		const auto complain = [&lever](const char *how)
+		{
+			std::printf("  %s %s\n", lever.getParameterId().toRawUTF8(), how);
+			gathered = false;
+		};
+		if (lever.getWidth() < lever.preferredWidth() || !parent.getLocalBounds().contains(lever.getBounds()))
+			complain("is cut");
+		for (const auto *other : parent.getChildren())
+			if (dynamic_cast<const ParamKnob *>(other) != nullptr && other->isVisible() && other->getY() < lever.getBottom() && lever.getY() < other->getBottom())
+				return complain("stands among the knobs");
+	}
 
 	void gather(juce::Component &parent, std::set<juce::String> &seen)
 	{
 		for (auto *child : parent.getChildren())
 			if (child->isVisible())
 			{
+				if (const auto *lever = dynamic_cast<ParamSwitch *>(child))
+					checkSwitch(parent, *lever);
 				if (auto *slider = dynamic_cast<juce::Slider *>(child); slider != nullptr && !slider->isDoubleClickReturnEnabled() && slider->getName() != "Tempo") // which is typed
 				{
 					std::printf("  no way back on %s\n", slider->getName().toRawUTF8());
@@ -97,6 +114,13 @@ int main()
 		{
 			view.topic.store(topic);
 			look(MainView::Focus);
+			for (const bool squeezed : {true, false}) // the same page with less room
+			{
+				view.sequencer.store(squeezed);
+				view.keyboard.store(squeezed);
+				frames(editor);
+				gather(editor, seen);
+			}
 			showView(*processor, editor, MainView::Overview);
 		}
 		view.topic.store(0);
@@ -153,7 +177,7 @@ int main()
 		std::printf("  no place for %s\n", id.toRawUTF8());
 		++lost;
 	}
-	const bool ok = held(alone, __LINE__) && held(allGoBack, __LINE__) && lost == 0;
+	const bool ok = held(alone, __LINE__) && held(allGoBack, __LINE__) && held(gathered, __LINE__) && lost == 0;
 	std::printf("[%s] every parameter has its place in a view\n", ok ? "PASS" : "FAIL");
 	return ok ? 0 : 1;
 }

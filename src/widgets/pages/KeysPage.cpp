@@ -15,7 +15,7 @@
 KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
 {
 	using namespace instrument;
-	section("Played by", 2, 3);
+	section("Played by");
 	toggle("keytrack", "Follows the notes", "Its body is tuned to each key; off, every key plays the body as it is");
 	toggle("keyboard", "Keyboard", "The keys of the keyboard play it");
 	toggle(SEQ_ROUTE_ID, "Sequencer", "Its track of the sequencer plays it");

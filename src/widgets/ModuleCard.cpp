@@ -22,7 +22,7 @@ namespace
 	std::vector<std::string> knobSuffixes()
 	{
 		std::vector<std::string> all(std::begin(KNOBS), std::end(KNOBS));
-		for (const char *suffix : {instrument::bridge::CURVE_ID, "lip_toot", "lip_nose", instrument::LIPS_SHUT_ID, "lip_call", "lip_interval"})
+		for (const char *suffix : {instrument::bridge::CURVE_ID, "lip_call", "lip_interval", "lip_toot", "lip_nose", instrument::LIPS_SHUT_ID})
 			all.push_back(suffix);
 		for (const auto &organ : instrument::mouth::ORGANS)
 			all.push_back(organ.id);
@@ -113,11 +113,30 @@ void ModuleCard::resized()
 	gestures.setVisible(moves);
 	const int fixed = HEAD + LISTS + (moves ? GESTURES : 0);
 	std::vector<ParamControl *> heard;
+	SwitchRow::Switches switches;
 	for (std::size_t i = 0; i < knobs.size(); ++i)
-		if (knobs[i]->isEnabled() && watcher.owns(suffixes[i]))
+	{
+		knobs[i]->setVisible(false);
+		if (!knobs[i]->isEnabled() || !watcher.owns(suffixes[i]))
+			continue;
+		if (auto *one = dynamic_cast<ParamSwitch *>(knobs[i].get()))
+			switches.push_back(one);
+		else
 			heard.push_back(knobs[i].get());
-	const int space = area.getHeight() - fixed, needed = (static_cast<int>(heard.size()) + COLUMNS - 1) / COLUMNS;
-	const int rows = juce::jlimit(0, juce::jmax(0, needed), juce::jmax(juce::jmin(ROWS, (space - BODY_MIN) / ParamKnob::MIN_HEIGHT), (space - BODY_FULL) / ParamKnob::MIN_HEIGHT));
+	}
+	const int needed = (static_cast<int>(heard.size()) + COLUMNS - 1) / COLUMNS;
+	const auto rowsIn = [needed](int room)
+	{
+		return juce::jlimit(0, needed, juce::jmax(juce::jmin(ROWS, (room - BODY_MIN) / ParamKnob::MIN_HEIGHT), (room - BODY_FULL) / ParamKnob::MIN_HEIGHT));
+	};
+	int space = area.getHeight() - fixed, line = SwitchRow::height(switches, area.getWidth() - 2 * PAD);
+	if (rowsIn(space - line) < needed) // the knobs come first
+	{
+		switches.clear();
+		line = 0;
+	}
+	space -= line;
+	const int rows = rowsIn(space);
 	const int spare = space - rows * ParamKnob::MIN_HEIGHT;
 	const int bodyHeight = rows == 0 ? space : rows > ROWS ? juce::jlimit(BODY_FULL, BODY_MAX, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, BODY_MAX - 70, spare * 3 / 5 + 20);
 	auto head = area.removeFromTop(HEAD);
@@ -143,10 +162,11 @@ void ModuleCard::resized()
 	gestures.setBounds(area.removeFromBottom((moves ? GESTURES : 0) + GAP).withTrimmedBottom(GAP));
 	area.removeFromBottom(GAP);
 	pair(area.removeFromBottom(PILL), exciter, instrument.get());
-	const int height = rows > 0 ? juce::jmin(KNOB_ROW, area.getHeight() / rows) : 0;
-	area = area.withSizeKeepingCentre(area.getWidth(), height * rows);
-	for (auto &knob : knobs)
-		knob->setVisible(false);
+	const int height = rows > 0 ? juce::jmin(KNOB_ROW, (area.getHeight() - line) / rows) : 0;
+	area = area.withSizeKeepingCentre(area.getWidth(), height * rows + line);
+	for (auto *one : switches)
+		one->setVisible(true);
+	SwitchRow::lay(switches, area.removeFromBottom(line));
 	for (int shown = 0; shown < juce::jmin(static_cast<int>(heard.size()), rows * COLUMNS); ++shown)
 	{
 		auto &knob = *heard[static_cast<std::size_t>(shown)];

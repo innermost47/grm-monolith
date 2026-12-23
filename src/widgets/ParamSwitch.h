@@ -4,18 +4,18 @@
 #include "AnalogSwitch.h"
 #include "ParamControl.h"
 
-// An on/off parameter: a switch with its name beside it, or under it in a cell as tall as a knob's.
+// An on/off parameter: a switch with its name beside it.
 class ParamSwitch final : public ParamControl
 {
 public:
 	ParamSwitch(UiContext &context, const juce::String &parameterId, juce::Colour accent);
 	void resized() override;
 	AnalogSwitch &getButton() { return button; }
+	int preferredWidth() const; // px, its name in full
 
 private:
-	bool stacked() const { return getHeight() >= 50; }
-	juce::Rectangle<int> captionBounds() const override;
-	juce::Justification captionSide() const override { return stacked() ? juce::Justification::centred : juce::Justification::centredLeft; }
+	juce::Rectangle<int> captionBounds() const override { return getLocalBounds().withTrimmedLeft(LEVER_WIDTH + GAP); }
+	juce::Justification captionSide() const override { return juce::Justification::centredLeft; }
 
 	static constexpr int LEVER_WIDTH = 42, LEVER_HEIGHT = 22, GAP = 8;
 	AnalogSwitch button;

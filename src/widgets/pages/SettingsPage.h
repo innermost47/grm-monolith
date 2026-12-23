@@ -7,11 +7,11 @@
 #include "../ModuleControlWatcher.h"
 #include "../ParamKnob.h"
 #include "../ParamMenu.h"
-#include "../ParamSwitch.h"
+#include "../SwitchRow.h"
 #include "ModulePage.h"
 
-// A page made of sections: lists, then knobs and switches, laid out to fill the room it is given. It never scrolls: when it is
-// short, its hints go first, then the values under the knobs.
+// A page made of sections: lists, then knobs, then switches together under them, laid out to fill the room it is given. It
+// never scrolls: when it is short, its hints go first, then the values under the knobs.
 class SettingsPage : public ModulePage, private juce::AsyncUpdater, private juce::AudioProcessorValueTreeState::Listener
 {
 public:
@@ -55,7 +55,7 @@ protected:
 	const juce::String prefix;
 
 private:
-	enum class Kind { List, Dial, Fill };
+	enum class Kind { List, Dial, Switch, Fill };
 	struct Item
 	{
 		std::unique_ptr<juce::Component> part;
@@ -75,6 +75,7 @@ private:
 	{
 		Kind kind;
 		std::vector<Item *> items;
+		SwitchRow::Switches switches() const;
 	};
 	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
 	void handleAsyncUpdate() override { refresh(); }

@@ -5,7 +5,7 @@
 #include "GestureMoveList.h"
 #include "MenuPill.h"
 #include "ParamKnob.h"
-#include "ParamSwitch.h"
+#include "SwitchRow.h"
 #include "Popover.h"
 #include "WaveView.h"
 

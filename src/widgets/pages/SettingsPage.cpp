@@ -80,7 +80,7 @@ ParamSwitch &SettingsPage::toggle(const juce::String &suffix, const juce::String
 	auto &added = *made;
 	added.setCaption(caption);
 	added.getButton().setTooltip(tip);
-	take(std::move(made), Kind::Dial);
+	take(std::move(made), Kind::Switch);
 	return added;
 }
 
@@ -121,18 +121,40 @@ void SettingsPage::refreshKnobs()
 	}
 }
 
+SwitchRow::Switches SettingsPage::Row::switches() const
+{
+	SwitchRow::Switches found;
+	for (const auto *item : items)
+		found.push_back(static_cast<ParamSwitch *>(item->part.get()));
+	return found;
+}
+
 std::vector<SettingsPage::Row> SettingsPage::rowsOf(Section &section)
 {
 	std::vector<Row> rows;
+	Row switches{Kind::Switch, {}}; // those that stand among knobs come under them
+	const auto lay = [&]
+	{
+		if (!switches.items.empty())
+			rows.push_back(std::exchange(switches, {Kind::Switch, {}}));
+	};
 	for (auto &item : section.items)
 	{
 		if (!item.part->isVisible())
 			continue;
+		if (item.kind == Kind::Switch)
+		{
+			switches.items.push_back(&item);
+			continue;
+		}
+		if (item.kind != Kind::Dial)
+			lay();
 		const int most = item.kind == Kind::List ? section.lists : item.kind == Kind::Dial ? section.dials : 1;
 		if (rows.empty() || rows.back().kind != item.kind || static_cast<int>(rows.back().items.size()) >= most)
 			rows.push_back({item.kind, {}});
 		rows.back().items.push_back(&item);
 	}
+	lay();
 	return rows;
 }
 
@@ -159,6 +181,8 @@ void SettingsPage::resized()
 			}
 			else if (row.kind == Kind::Dial)
 				++dials;
+			else if (row.kind == Kind::Switch)
+				fixed += SwitchRow::height(row.switches(), area.getWidth()) + GAP;
 			else
 				fixed += (row.items.front()->caption.isNotEmpty() ? CAPTION : 0) + PILL + GAP;
 	}
@@ -185,6 +209,13 @@ void SettingsPage::resized()
 			if (row.kind == Kind::Fill)
 			{
 				row.items.front()->part->setBounds(area.removeFromTop(row.items.front()->least + grown));
+				area.removeFromTop(GAP);
+				continue;
+			}
+			if (row.kind == Kind::Switch)
+			{
+				const auto switches = row.switches();
+				SwitchRow::lay(switches, area.removeFromTop(SwitchRow::height(switches, area.getWidth())));
 				area.removeFromTop(GAP);
 				continue;
 			}

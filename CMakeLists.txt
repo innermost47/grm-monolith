@@ -359,6 +359,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomZoom.cpp
     src/widgets/Segments.cpp
     src/widgets/SequencerDock.cpp
+    src/widgets/SwitchRow.cpp
     src/widgets/RoomPage.cpp
     src/widgets/StepCurveLanes.cpp
     src/widgets/StepEditor.cpp

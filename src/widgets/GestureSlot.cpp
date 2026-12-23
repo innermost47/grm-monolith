@@ -117,8 +117,9 @@ void GestureSlot::resized()
 	else
 	{
 		// Squeezed, the wave goes first, then what is written under the knobs, then the switches, then the ease of the rows.
-		constexpr int HEAD = 32, APART = 8, SWITCHES = 30, WAVE = 54, CHOOSE = 112;
-		const int rest = HEAD + list->fullHeight() + 3 * APART + SWITCHES;
+		constexpr int HEAD = 32, APART = 8, WAVE = 54, CHOOSE = 112;
+		const SwitchRow::Switches switches{tempo.get(), triplet.get()};
+		const int line = SwitchRow::height(switches, area.getWidth()), rest = HEAD + list->fullHeight() + 3 * APART + line;
 		const int spare = area.getHeight() - rest - ParamKnob::MIN_HEIGHT;
 		wave.setVisible(spare >= WAVE);
 		const int knobs = juce::jlimit(ParamKnob::MIN_HEIGHT, ParamKnob::WITH_VALUE, area.getHeight() - rest - (wave.isVisible() ? WAVE : 0));
@@ -134,11 +135,9 @@ void GestureSlot::resized()
 		rate.setBounds(values.removeFromLeft(values.getWidth() / 2));
 		depth.setBounds(values);
 		area.removeFromTop(APART);
-		tempo->setVisible(area.getHeight() >= SWITCHES);
-		triplet->setVisible(tempo->isVisible());
-		auto switches = area.removeFromTop(SWITCHES);
-		tempo->setBounds(switches.removeFromLeft(switches.getWidth() * 62 / 100));
-		triplet->setBounds(switches);
+		for (auto *one : switches)
+			one->setVisible(area.getHeight() >= line);
+		SwitchRow::lay(switches, area.removeFromTop(line));
 	}
 	division.setBounds(rate.getBounds());
 }

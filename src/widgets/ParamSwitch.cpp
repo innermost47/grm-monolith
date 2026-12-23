@@ -10,17 +10,10 @@ ParamSwitch::ParamSwitch(UiContext &context, const juce::String &parameterId, ju
 	adopt(button);
 }
 
-juce::Rectangle<int> ParamSwitch::captionBounds() const
+int ParamSwitch::preferredWidth() const
 {
-	if (stacked())
-		return {0, getHeight() / 2 + LEVER_HEIGHT / 2 + 2, getWidth(), CAPTION_HEIGHT};
-	return getLocalBounds().withTrimmedLeft(LEVER_WIDTH + GAP);
+	const juce::Font font{juce::FontOptions(ui::Typography{}.regular)};
+	return LEVER_WIDTH + GAP + static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(font, getCaption()))) + 1;
 }
 
-void ParamSwitch::resized()
-{
-	if (stacked())
-		button.setBounds(juce::Rectangle<int>(LEVER_WIDTH, LEVER_HEIGHT).withCentre({getWidth() / 2, getHeight() / 2 - 6}));
-	else
-		button.setBounds(0, (getHeight() - LEVER_HEIGHT) / 2, LEVER_WIDTH, LEVER_HEIGHT);
-}
+void ParamSwitch::resized() { button.setBounds(0, (getHeight() - LEVER_HEIGHT) / 2, LEVER_WIDTH, LEVER_HEIGHT); }
