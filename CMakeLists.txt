@@ -346,6 +346,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/HeadMap.cpp
     src/widgets/HeldKey.cpp
     src/widgets/NotePreview.cpp
+    src/widgets/TarabBadge.cpp
     src/widgets/PadSettings.cpp
     src/widgets/PadBoard.cpp
     src/widgets/EquationsPanel.cpp

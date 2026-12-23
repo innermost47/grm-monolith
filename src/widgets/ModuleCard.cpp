@@ -40,7 +40,7 @@ namespace
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
 	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"), sounds(context, m),
-	  focus(instrument::MODULE_NAMES[m]), name(context, m), body(context, m),
+	  focus(instrument::MODULE_NAMES[m]), name(context, m), tarab(context, m), body(context, m),
 	  keys(context, prefix + "keyboard", ui::moduleColour(m), ui::IconId::roll, "The keys of the keyboard play it"),
 	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
 	  pitch(context, prefix + "keytrack", ui::moduleColour(m), ui::IconId::routePitch, "Follows the notes: its body is tuned to each key; off, every key plays the body as it is"),
@@ -61,11 +61,12 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	source.setName(prefix + "source");
 	source.onClick = [this] { ModulePages::open(ui, module, instrument::FocusTopic::Source); };
 	power.addMouseListener(this, true);
-	geom.onPick = [this] { power.switchOn(); };
 	body.setGround(HEAD, ui::PANEL_CORNER, false); // round like the card at the top
+	geom.onPick = [this] { power.switchOn(); };
 	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
 		addAndMakeVisible(part);
 	addChildComponent(source);
+	addChildComponent(tarab);
 	suffixes = knobSuffixes();
 	for (const auto &suffix : suffixes)
 	{
@@ -84,6 +85,7 @@ void ModuleCard::refresh()
 	for (auto *route : {&keys, &steps, &pitch})
 		route->setVisible(!off);
 	steps.setEnabled(!watcher.playsItself());
+	tarab.setVisible(!off && watcher.hasTarab());
 	material.setEnabled(watcher.view("material").heard);
 	geom.setAlpha(off ? 0.5f : 1.0f);
 	exciter.setEnabled(!off);
@@ -147,6 +149,7 @@ void ModuleCard::resized()
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	layRoutes();
+	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).reduced(PAD + 2, 0)); // under its switch
 	head.reduce(PAD, 0);
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));

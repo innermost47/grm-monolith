@@ -14,6 +14,7 @@
 #include "ControlCell.h"
 #include "ParamIcon.h"
 #include "ParamMenu.h"
+#include "TarabBadge.h"
 
 // A module at a glance, in Overview: its body, what it is made of, the knobs that are heard, and its gestures.
 class ModuleCard final : public juce::Component
@@ -38,6 +39,7 @@ private:
 	ModuleSoundButton sounds;
 	juce::TextButton focus, source;
 	InstrumentName name;
+	TarabBadge tarab;
 	BodyView body;
 	ParamIcon keys, steps, pitch; // what plays it, and whether its body follows the notes
 	ParamMenu geom, material, exciter;

@@ -11,6 +11,8 @@
 #include "models/StringBridge.hpp"
 #include "models/Voicing.hpp"
 #include "support/EditorHarness.hpp"
+#include "core/TarabTuning.h"
+#include "widgets/TarabBadge.h"
 #include "widgets/pages/TarabStrip.h"
 #include <cstdio>
 #include <memory>
@@ -268,6 +270,43 @@ namespace
 	}
 }
 
+namespace
+{
+	// Overview says what the sympathetic strings are tuned to, and leads to them.
+	bool checkBadge(const Bench &b)
+	{
+		b.turn("m1_string_set", Sitar);
+		b.turn("m1_tarab_enabled", 0.0f);
+		showView(b.processor, b.editor, MainView::Overview);
+		const auto says = [&b](const juce::String &words)
+		{
+			frames(b.editor);
+			auto *badge = named<TarabBadge>(b.editor, "m1_tarab");
+			return badge != nullptr && badge->getButtonText() == words;
+		};
+		bool ok = held(says("Tarab off") && named<TarabBadge>(b.editor, "m2_tarab") == nullptr, __LINE__);
+		b.turn("m1_tarab_enabled", 1.0f);
+		b.turn("m1_tarab_raga", 3.0f);
+		b.turn("m1_tarab_tonic", 60.0f);
+		for (int i = 0; i < tarab::CAPACITY; ++i)
+			b.turn("m1_" + juce::String(TarabTuning::wireId(i)), 0.0f);
+		ok &= held(says("Tarab: Bhairav in C"), __LINE__);
+		b.turn("m1_" + juce::String(TarabTuning::wireId(4)), 70.0f);
+		ok &= held(says("Tarab: Bhairav in C, retuned"), __LINE__);
+		press(b.editor, "m1_tarab");
+		frames(b.editor);
+		ok &= held(b.processor.viewState().shown() == MainView::Focus && b.processor.viewState().topic.load() == static_cast<int>(FocusTopic::Tarab), __LINE__);
+		showView(b.processor, b.editor, MainView::Overview);
+		b.turn("m1_string_set", ClassicalGuitar);
+		b.turn("m1_tarab_enabled", 0.0f);
+		frames(b.editor);
+		ok &= held(named<TarabBadge>(b.editor, "m1_tarab") == nullptr, __LINE__);
+		showView(b.processor, b.editor, MainView::Focus);
+		std::printf("[%s] the raga on the card\n", ok ? "PASS" : "FAIL");
+		return ok;
+	}
+}
+
 int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
@@ -289,6 +328,7 @@ int main(int argc, char **argv)
 	ok &= checkChikari(bench);
 	ok &= checkTarab(bench, folder);
 	ok &= checkRoom(bench);
+	ok &= checkBadge(bench);
 	bench.turn("m1_keytrack", 0.0f);
 	ok &= held(button(editor, "Strings") == nullptr && button(editor, "Tarab") == nullptr && button(editor, "Keys") != nullptr, __LINE__);
 	std::printf("[%s] The pages of a string\n", ok ? "PASS" : "FAIL");

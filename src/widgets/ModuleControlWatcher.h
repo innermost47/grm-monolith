@@ -18,6 +18,7 @@ public:
 	// False for a panel prefix that names no module (the room, the bridges).
 	bool isModule() const { return module; }
 	bool hasStringOptions() const;
+	bool hasTarab() const; // sympathetic strings, or an instrument that is built with them: a sitar, a sarod
 	bool hasPlayOptions() const;
 	// Whether this knob is one of the body and of what excites it now: lips, mouth and snares come and go.
 	bool owns(const std::string &suffix) const;

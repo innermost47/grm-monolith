@@ -15,12 +15,14 @@
 #include "../core/VocalConstants.hpp"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
+#include "../core/StringSetConstants.hpp"
+#include "../core/TarabConstants.hpp"
 #include <algorithm>
 
 namespace
 {
 	constexpr const char *SNARES = "snares"; // how hard they are pressed on the head
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::body::KIND_ID, instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, SNARES};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, SNARES};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -91,6 +93,8 @@ bool ModuleControlWatcher::hasStringOptions() const
 {
 	return module && body() == instrument::GEOM_STRING && read("keytrack") != 0;
 }
+
+bool ModuleControlWatcher::hasTarab() const { return hasStringOptions() && (read(instrument::tarab::ENABLE_ID) != 0 || instrument::courses::hasChikari(static_cast<instrument::StringSet>(stringSet()))); }
 
 bool ModuleControlWatcher::hasPlayOptions() const
 {
