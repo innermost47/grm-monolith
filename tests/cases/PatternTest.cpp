@@ -77,7 +77,7 @@ namespace grmtest
 			ok &= check(untouched, "a new session holds 64 untouched patterns");
 
 			data->editedPattern.store(3);
-			data->cycleStep(1, 5);
+			data->steps(1)[5].gate.store(true);
 			data->transposeTrack(2, 4);
 			ok &= check(data->isEdited(3) && !data->isEdited(0) && data->steps(3, 1)[5].gate.load(),
 						"the grid's edits change the edited pattern only");

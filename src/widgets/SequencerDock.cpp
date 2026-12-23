@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 98, TIGHT_LANE = 72, LEAST_LANE = 56, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240;
+	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 108, TIGHT_LANE = 82, LEAST_LANE = 66, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240;
 	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
 	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
 	constexpr int lanesHeight(int lane) { return HEADER + ROWS * (lane + GAP) + GAP; }

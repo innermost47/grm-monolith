@@ -17,12 +17,13 @@
 
 namespace
 {
-	constexpr float HEAD = 158.0f, NOTE_HEIGHT = 20.0f, PAD = 8.0f;
+	constexpr float HEAD = 158.0f, NOTE_HEIGHT = 20.0f, SLIDE_HEIGHT = 15.0f, PAD = 8.0f;
 	constexpr int LEFT = 12, EDGE = 6, THREE_ROWS = 70; // px: the name, the instrument and the buttons, one under the other from that height
 	constexpr float SMALLEST = 4.0f, LARGEST = 14.0f; // radius of a stroke, from the softest to the strongest
 	constexpr float VELOCITY_TRAVEL = 90.0f;		  // px of a sideways drag, from silent to full
 	constexpr int DRAG_THRESHOLD = 3;
-	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open };
+	constexpr float REACH = 2.0f; // px around a stroke, still on it
+	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove };
 	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename };
 
 	juce::Font nameFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
@@ -153,7 +154,13 @@ juce::Rectangle<float> TrackLane::column(int step) const
 }
 
 juce::Rectangle<float> TrackLane::noteBounds(int step) const { return column(step).removeFromTop(NOTE_HEIGHT); }
-juce::Rectangle<float> TrackLane::field(int step) const { return column(step).withTrimmedTop(NOTE_HEIGHT).reduced(0.0f, juce::jmin(LARGEST, getHeight() * 0.11f)); }
+juce::Rectangle<float> TrackLane::slideBounds(int step) const
+{
+	auto box = column(step).reduced(0.0f, 2.0f);
+	return box.removeFromBottom(SLIDE_HEIGHT).withSizeKeepingCentre(juce::jmin(SLIDE_HEIGHT, box.getWidth()), SLIDE_HEIGHT);
+}
+
+juce::Rectangle<float> TrackLane::field(int step) const { return column(step).withTrimmedTop(NOTE_HEIGHT).withTrimmedBottom(SLIDE_HEIGHT).reduced(0.0f, juce::jmin(LARGEST, getHeight() * 0.11f)); }
 
 int TrackLane::stepAt(float x) const
 {
@@ -174,6 +181,18 @@ juce::Point<float> TrackLane::strokeAt(int step) const
 {
 	const auto area = field(step);
 	return {area.getCentreX(), area.getBottom() - area.getHeight() * strikeOf(data.steps(module)[static_cast<size_t>(step)])};
+}
+
+float TrackLane::radiusOf(const instrument::StepState &step) const
+{
+	const auto box = column(first);
+	return SMALLEST + (juce::jmin(LARGEST, box.getWidth() * 0.46f, box.getHeight() * 0.2f) - SMALLEST) * step.velocity.load();
+}
+
+void TrackLane::strikeAt(instrument::StepState &step, int index, float y) const
+{
+	const auto area = field(index);
+	step.strikeZone.store(juce::jlimit(0.0f, 1.0f, (area.getBottom() - y) / juce::jmax(1.0f, area.getHeight())));
 }
 
 void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool heard) const
@@ -197,18 +216,23 @@ void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool hear
 	const auto ink = heard ? colour : juce::Colour(p.darkGrey);
 	const float velocity = step.velocity.load();
 	const float hardness = step.hardness.load() >= 0.0f ? step.hardness.load() : static_cast<float>(std::pow(velocity, instrument::MIDI_VELOCITY_HARDNESS_CURVE));
-	const float widest = juce::jmin(LARGEST, box.getWidth() * 0.46f, box.getHeight() * 0.22f);
-	const float radius = SMALLEST + (widest - SMALLEST) * velocity;
+	const float radius = radiusOf(step);
+	const auto letter = slideBounds(index);
+	const bool flows = step.slide.load();
+	g.setColour(flows ? ink : juce::Colour(p.obsidian).withAlpha(0.55f));
+	g.fillRoundedRectangle(letter, 4.0f);
+	g.setColour(juce::Colour(flows ? p.obsidian : p.mediumGrey));
+	g.setFont(juce::FontOptions(ui::Typography{}.small, juce::Font::bold));
+	g.drawText("S", letter, juce::Justification::centred);
 	if (step.slide.load() || step.hold.load())
 	{
 		// It flows into the next step, or stays until something else is played.
-		const bool slides = step.slide.load();
-		const auto end = slides && index + 1 < last ? strokeAt(index + 1) : juce::Point<float>(box.getRight() + 2.0f, centre.y);
+		const auto end = flows && index + 1 < last ? strokeAt(index + 1) : juce::Point<float>(box.getRight() + 2.0f, centre.y);
 		juce::Path tail;
 		tail.startNewSubPath(centre);
 		tail.quadraticTo({(centre.x + end.x) * 0.5f, centre.y}, end);
 		g.setColour(ink.withAlpha(0.8f));
-		g.fillPath(BrushStroke::along(tail, slides ? 5.0f : radius * 1.3f));
+		g.fillPath(BrushStroke::along(tail, flows ? 5.0f : radius * 1.3f));
 	}
 	const auto drop = BrushStroke::drop(centre, radius, index);
 	g.setColour(ink.interpolatedWith(juce::Colour(p.obsidian), 0.75f * (1.0f - juce::jlimit(0.0f, 1.0f, hardness))));
@@ -274,8 +298,10 @@ void TrackLane::mouseMove(const juce::MouseEvent &e)
 		setTooltip("Click to open the phrase");
 	else if (noteBounds(step).contains(e.position))
 		setTooltip("Click for the note and the curves of the steps. The wheel moves the note.");
+	else if (isLit(step) && slideBounds(step).contains(e.position))
+		setTooltip("Slide to the next step, with no new attack");
 	else
-		setTooltip("Click: note, slide, off. Shift-click: hold. Drag up or down: " + juce::String(watcher.view("pos").label).toLowerCase() +
+		setTooltip("Click: the note is there. Double-click: remove it. Shift-click: hold. Up or down: " + juce::String(watcher.view("pos").label).toLowerCase() +
 			". Drag sideways: velocity. Wheel: " + juce::String(watcher.view("hardness").label).toLowerCase() + ". Right-click for more.");
 }
 
@@ -301,15 +327,29 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 		openStep(step);
 		return;
 	}
+	auto &state = data.steps(module)[static_cast<size_t>(step)];
+	const bool lit = state.gate.load(), again = e.getNumberOfClicks() > 1;
+	if (lit && slideBounds(step).contains(e.position))
+	{
+		edit([&state] { instrument::SequencerData::setSlide(state, !state.slide.load()); });
+		return;
+	}
+	if (lit && again)
+	{
+		if (!placed) // or a double click on an empty place would write nothing
+			edit([&state] { instrument::SequencerData::silence(state); });
+		return;
+	}
 	ui.processor.edits().beginSequence();
 	held = step;
 	moved = false;
-	auto &state = data.steps(module)[static_cast<size_t>(step)];
-	wasOff = !state.gate.load();
+	placed = !lit;
+	// The stroke comes under the hand, unless the hand is already on it.
+	if (!lit || (!e.mods.isShiftDown() && strokeAt(step).getDistanceFrom(e.position) > radiusOf(state) + REACH))
+		strikeAt(state, step, e.position.y);
+	state.gate.store(true);
 	heldStrike = strikeOf(state);
 	heldVelocity = state.velocity.load();
-	if (wasOff)
-		state.gate.store(true);
 	repaint();
 }
 
@@ -345,8 +385,6 @@ void TrackLane::mouseUp(const juce::MouseEvent &e)
 		state.slide.store(false);
 		state.hold.store(!state.hold.load());
 	}
-	else if (!moved && !wasOff)
-		data.cycleStep(module, held);
 	held = -1;
 	ui.processor.edits().endSequence();
 	repaint();
@@ -396,6 +434,7 @@ void TrackLane::showStepMenu(int index)
 	juce::PopupMenu menu;
 	menu.addSectionHeader("Step " + juce::String(index + 1));
 	menu.addItem(Open, "Note and curves...");
+	menu.addItem(Remove, "Remove the note", step.gate.load());
 	menu.addItem(Slide, "Slide to the next step", true, step.gate.load() && step.slide.load());
 	menu.addItem(Hold, "Hold until the next attack or stop", true, step.gate.load() && step.hold.load());
 	menu.addSeparator();
@@ -413,6 +452,8 @@ void TrackLane::showStepMenu(int index)
 				step.strikeZone.store(instrument::SEQ_ARTICULATION_INHERIT);
 			else if (result == HardnessFollows)
 				step.hardness.store(instrument::SEQ_ARTICULATION_INHERIT);
+			else if (result == Remove)
+				instrument::SequencerData::silence(step);
 			else
 			{
 				const bool slide = result == Slide && !(step.gate.load() && step.slide.load()), hold = result == Hold && !(step.gate.load() && step.hold.load());

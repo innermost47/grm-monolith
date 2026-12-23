@@ -90,8 +90,10 @@ namespace instrument
 		std::array<std::atomic<int>, SEQ_CURVES> &curveTargets(int pattern, int trackIdx) { return patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(trackIdx)]; }
 		std::array<std::atomic<int>, SEQ_CURVES> &curveTargets(int trackIdx) { return curveTargets(editedPattern.load(), trackIdx); }
 		StepTouch touch(int pattern, int trackIdx, int stepIdx) const;
-		// A step's gate cycles Off -> Note -> Slide -> Off.
-		void cycleStep(int trackIdx, int stepIdx);
+		// A step taken away: its note stays for the next time.
+		static void silence(StepState &step);
+		// It flows into the next step, or no more. It cannot also hold.
+		static void setSlide(StepState &step, bool slides);
 		// Shifts the whole melody of a track; refused (returns false) when a note would leave SEQ_NOTE_MIN..SEQ_NOTE_MAX.
 		bool transposeTrack(int trackIdx, int semitones);
 

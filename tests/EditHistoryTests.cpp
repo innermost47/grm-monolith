@@ -56,7 +56,7 @@ int main()
 	seq.isPlaying.store(true);
 	seq.currentStep.store(7);
 	edits.beginSequence();
-	seq.cycleStep(0, 0);
+	seq.steps(0)[0].gate.store(true);
 	seq.steps(0)[0].note.store(42);
 	seq.steps(0)[0].velocity.store(0.3f);
 	seq.steps(1)[3].gate.store(true);

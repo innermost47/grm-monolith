@@ -63,16 +63,15 @@ namespace grmtest
 			bool ok = true;
 			auto data = std::make_unique<SequencerData>();
 			auto &step = data->steps(0)[3];
-			const auto state = [&] { return step.gate.load() ? (step.slide.load() ? 2 : 1) : 0; };
-			data->cycleStep(0, 3);
-			const int first = state();
-			data->cycleStep(0, 3);
-			const int second = state();
-			data->cycleStep(0, 3);
-			ok &= check(first == 1 && second == 2 && state() == 0, "a step's gate cycles Off -> Note -> Slide -> Off");
+			step.gate.store(true);
+			step.hold.store(true);
+			SequencerData::setSlide(step, true);
+			ok &= check(step.slide.load() && !step.hold.load(), "a step slides or holds, never both");
+			SequencerData::silence(step);
+			ok &= check(!step.gate.load() && !step.slide.load() && !step.hold.load(), "a step taken away leaves nothing behind");
 
-			data->cycleStep(0, 3);
-			data->cycleStep(0, 3);
+			step.gate.store(true);
+			SequencerData::setSlide(step, true);
 			auto copy = std::make_unique<SequencerData>();
 			copy->fromXml(*data->toXml());
 			ok &= check(copy->steps(0)[3].slide.load() && copy->steps(0)[3].gate.load(), "a slide is saved with the project");

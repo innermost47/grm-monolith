@@ -398,16 +398,17 @@ namespace instrument
 		}
 	}
 
-	void SequencerData::cycleStep(int trackIdx, int stepIdx)
+	void SequencerData::silence(StepState &step)
 	{
-		if (!isTrack(trackIdx) || stepIdx < 0 || stepIdx >= SEQ_CAPACITY)
-			return;
+		step.hold.store(false);
+		step.slide.store(false);
+		step.gate.store(false);
+	}
 
-		auto &s = steps(trackIdx)[static_cast<size_t>(stepIdx)];
-		const bool gate = s.gate.load(), slide = s.slide.load();
-		s.hold.store(false);
-		s.slide.store(gate && !slide);
-		s.gate.store(!(gate && slide));
+	void SequencerData::setSlide(StepState &step, bool slides)
+	{
+		step.hold.store(false);
+		step.slide.store(slides);
 	}
 
 	bool SequencerData::transposeTrack(int trackIdx, int semitones)

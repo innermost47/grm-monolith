@@ -4,7 +4,7 @@
 #include "widgets/StepPages.h"
 #include "widgets/TrackLane.h"
 
-// The sequencer under the hand: its pages.
+// The sequencer under the hand: its pages, and its steps.
 namespace
 {
 	using namespace grmtest::editor;
@@ -74,5 +74,29 @@ int main()
 	data.selectPattern(3);
 	frames(*w.editor);
 	check(pages.count() == 1, "another pattern has its own pages");
+
+	auto &step = data.steps(1)[4];
+	const auto field = lane.field(4);
+	const auto near = [](float a, float b) { return std::abs(a - b) < 0.03f; };
+	const auto at = [&field](float height) { return juce::Point<float>(field.getCentreX(), field.getBottom() - height * field.getHeight()); };
+	w.click(lane, at(0.8f));
+	check(step.gate.load() && near(step.strikeZone.load(), 0.8f), "a note stands where the click was");
+	dragMouse(lane, at(0.8f), at(0.8f), 0, 2);
+	check(step.gate.load(), "a double click on an empty place writes one");
+	w.click(lane, at(0.8f));
+	check(step.gate.load() && !step.slide.load() && near(step.strikeZone.load(), 0.8f), "a click on it changes nothing");
+	w.click(lane, at(0.1f));
+	check(step.gate.load() && !step.slide.load() && near(step.strikeZone.load(), 0.1f), "a click elsewhere brings it there");
+	dragMouse(lane, at(0.1f), at(0.6f));
+	check(near(step.strikeZone.load(), 0.6f) && !step.slide.load(), "it follows the hand");
+	w.click(lane, lane.slideBounds(4).getCentre());
+	check(step.slide.load() && step.gate.load() && near(step.strikeZone.load(), 0.6f), "its letter makes it slide");
+	w.click(lane, lane.slideBounds(4).getCentre());
+	check(!step.slide.load() && step.gate.load(), "and no more");
+	const auto away = at(0.6f);
+	dragMouse(lane, away, away, 0, 1);
+	dragMouse(lane, away, away, 0, 2);
+	check(!step.gate.load(), "a double click removes it");
+	check(w.processor->edits().move(false) && step.gate.load(), "undo brings it back");
 	return passed ? 0 : 1;
 }
