@@ -37,6 +37,7 @@ namespace instrument
 		std::array<std::atomic<int>, NUM_MODULES> roll{};	 // how its phrases are written (RollKind)
 		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a knob (LfoTarget)
 		static_assert(LfoRateBase < 31);
+		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
 		RoomFraming room;
 		Look look;
 

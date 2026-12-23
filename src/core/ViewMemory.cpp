@@ -11,8 +11,8 @@ namespace instrument
 		constexpr float FARTHEST = 8.0f; // of the drawing of a room, from the listener
 
 		// The single list of what is kept, walked by both directions.
-		template <class Number, class Real, class Flag>
-		void visit(const ViewState &shape, Number number, Real real, Flag flag)
+		template <class Number, class Real, class Flag, class Row>
+		void visit(const ViewState &shape, Number number, Real real, Flag flag, Row row)
 		{
 			auto &s = const_cast<ViewState &>(shape);
 			number("view", s.view, static_cast<int>(MainView::Count));
@@ -25,6 +25,8 @@ namespace instrument
 				number(("roll" + juce::String(m + 1)).toRawUTF8(), s.roll[static_cast<size_t>(m)], ROLL_KINDS);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], 1 << LfoRateBase);
+			for (int m = 0; m < NUM_MODULES; ++m)
+				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);
@@ -53,7 +55,14 @@ namespace instrument
 		auto xml = std::make_unique<juce::XmlElement>(TAG);
 		visit(state, [&](const char *name, std::atomic<int> &value, int) { xml->setAttribute(name, value.load()); },
 			  [&](const char *name, std::atomic<float> &value, float, float) { xml->setAttribute(name, static_cast<double>(value.load())); },
-			  [&](const char *name, std::atomic<bool> &value) { xml->setAttribute(name, value.load()); });
+			  [&](const char *name, std::atomic<bool> &value) { xml->setAttribute(name, value.load()); },
+			  [&](const char *name, const auto &values, int)
+			  {
+				  juce::StringArray all;
+				  for (const auto &value : values)
+					  all.add(juce::String(value.load()));
+				  xml->setAttribute(name, all.joinIntoString(" "));
+			  });
 		return xml;
 	}
 
@@ -71,6 +80,13 @@ namespace instrument
 				  if (kept >= from && kept <= to)
 					  value.store(static_cast<float>(kept));
 			  },
-			  [&](const char *name, std::atomic<bool> &value) { value.store(xml.getBoolAttribute(name, value.load())); });
+			  [&](const char *name, std::atomic<bool> &value) { value.store(xml.getBoolAttribute(name, value.load())); },
+			  [&](const char *name, auto &values, int end)
+			  {
+				  const auto kept = juce::StringArray::fromTokens(xml.getStringAttribute(name), false);
+				  for (int i = 0; i < juce::jmin(kept.size(), static_cast<int>(values.size())); ++i)
+					  if (const int one = kept[i].getIntValue(); one >= 0 && one < end)
+						  values[static_cast<size_t>(i)].store(one);
+			  });
 	}
 }

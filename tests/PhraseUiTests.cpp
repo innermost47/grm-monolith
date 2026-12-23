@@ -4,10 +4,12 @@
 #include "PluginEditor.h"
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
+#include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PianoLayout.h"
 #include "widgets/ParamKnob.h"
 #include "widgets/PhraseEditor.h"
+#include "widgets/SequencerDock.h"
 #include <cmath>
 #include <cstdio>
 
@@ -319,6 +321,32 @@ int main()
 		check(!board->isVisible() && rack->isVisible() && tongue() == kept, "all of them are put away at once, and still there");
 		away->setToggleState(false, juce::sendNotificationSync);
 		check(board->isVisible(), "and brought back");
+		// Each has the height it is given, and the notes the rest.
+		auto *other = named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoJaw)));
+		auto *edge = named<DockGrip>(editor, "Curve edge " + juce::String(static_cast<int>(instrument::LfoTongue)));
+		auto *panel = named<SequencerDock>(editor, "Sequencer dock");
+		if (other == nullptr || edge == nullptr || panel == nullptr)
+			return 1;
+		const auto roomy = [&]
+		{
+			panel->getEdge().onDoubleClick();
+			pullMouse(panel->getEdge(), {0.0f, -60.0f});
+		};
+		roomy();
+		const int own = board->getHeight(), beside = other->getHeight(), shared = panel->getHeight() - roll->getHeight();
+		pullMouse(*edge, {0.0f, -15.0f});
+		check(board->getHeight() == own + 15 && other->getHeight() == beside && panel->getHeight() - roll->getHeight() == shared + 15, "its edge pulled, a curve is taller, and only the notes and the view give way");
+		instrument::ViewState again;
+		instrument::ViewMemory::fromXml(*instrument::ViewMemory::toXml(processor->viewState()), again);
+		check(again.curveHeights[0][instrument::LfoTongue].load() == processor->viewState().curveHeights[0][instrument::LfoTongue].load() && again.curveHeights[0][instrument::LfoTongue].load() > 0, "the session keeps its height");
+		pullMouse(*edge, {0.0f, -2000.0f});
+		const int tall = panel->getHeight();
+		check(roll->getHeight() >= 100 && other->getHeight() >= beside && board->getHeight() > own + 60, "however far, the notes stay in sight");
+		pullMouse(*edge, {0.0f, 2000.0f});
+		check(panel->getHeight() <= tall && board->getHeight() <= own && board->getHeight() > 40 && !rack->isFolded(instrument::LfoTongue), "and it is never crushed");
+		edge->onDoubleClick();
+		roomy();
+		check(board->getHeight() == own && other->getHeight() == beside, "a double click gives the usual share back");
 	}
 
 	// Turning a knob brings its curve.

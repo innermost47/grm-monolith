@@ -66,6 +66,9 @@ SequencerDock::SequencerDock(UiContext &context)
 		if (onHeightChange)
 			onHeightChange();
 	};
+	// A curve that needs more than the notes can give pulls the edge of the panel with its own.
+	phraseEditor.getCurves().onTake = [this] { if (getEdge().onTake) getEdge().onTake(); };
+	phraseEditor.getCurves().onRoom = [this](int px) { if (getEdge().onPull) getEdge().onPull(px); };
 	ui.frames.add(this);
 }
 

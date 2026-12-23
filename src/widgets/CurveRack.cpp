@@ -36,7 +36,7 @@ CurveRack::CurveRack(UiContext &context, PhraseSheet &shared, const TrackKnobs &
 
 CurveRack::Lane CurveRack::makeLane()
 {
-	Lane lane{std::make_unique<PhraseCurve>(sheet), std::make_unique<PhraseCurveHead>()};
+	Lane lane{std::make_unique<PhraseCurve>(sheet), std::make_unique<PhraseCurveHead>(), std::make_unique<DockGrip>()};
 	auto &board = *lane.board;
 	auto &head = *lane.head;
 	board.onReadout = [this](const juce::String &text) { if (onReadout) onReadout(text); };
@@ -47,6 +47,10 @@ CurveRack::Lane CurveRack::makeLane()
 	head.onRemove = [this, &board] { remove(board.getTarget()); };
 	head.onLock = [this, &board](bool on) { sheet.lock(board.getTarget(), on); };
 	head.onFold = [this, &board] { fold(board.getTarget(), !isFolded(board.getTarget())); };
+	lane.edge->onTake = [this] { take(); };
+	lane.edge->onPull = [this, &board](int px) { pull(board.getTarget(), px); };
+	lane.edge->onDoubleClick = [this] { restoreHeights(); };
+	addChildComponent(*lane.edge);
 	addChildComponent(board);
 	addChildComponent(head);
 	return lane;
@@ -57,17 +61,13 @@ bool CurveRack::isFolded(int target) const { return (folds().load() >> target & 
 void CurveRack::fold(int target, bool on)
 {
 	folds().store(on ? folds().load() | 1 << target : folds().load() & ~(1 << target));
-	if (onHeight)
-		onHeight();
-	place();
+	changeHeight();
 }
 
 void CurveRack::hide(bool on)
 {
 	ui.view.curvesHidden.store(on);
-	if (onHeight)
-		onHeight();
-	place();
+	changeHeight();
 }
 
 void CurveRack::open()
@@ -110,9 +110,7 @@ void CurveRack::list()
 void CurveRack::follow()
 {
 	list();
-	if (onHeight)
-		onHeight();
-	place();
+	changeHeight();
 }
 
 void CurveRack::advance()
@@ -132,15 +130,110 @@ void CurveRack::advance()
 		place();
 }
 
-int CurveRack::heightIn(int boards) const
+// Folded, as tall as it was pulled, or an even part of what is left. Too many to be open together: the last ones are lines. Too
+// tall together: each gives back in proportion.
+std::vector<int> CurveRack::share(int room) const
 {
+	std::vector<int> heights(isHidden() ? 0 : shown.size(), FOLDED);
+	std::vector<std::size_t> open;
+	for (std::size_t i = 0; i < heights.size(); ++i)
+		if (!isFolded(shown[i]))
+			open.push_back(i);
+	const auto lines = [&] { return static_cast<int>(heights.size() - open.size()) * FOLDED; };
+	while (!open.empty() && static_cast<int>(open.size()) * LEAST + lines() > room)
+		open.pop_back();
+	int left = room - lines(), usual = 0;
+	for (const auto i : open)
+	{
+		heights[i] = chosen(shown[i]).load() > 0 ? juce::jmax(LEAST, chosen(shown[i]).load()) : 0;
+		left -= heights[i];
+		usual += heights[i] == 0;
+	}
+	for (const auto i : open)
+		if (heights[i] == 0)
+		{
+			heights[i] = juce::jlimit(LEAST, MOST, left / usual--);
+			left -= heights[i];
+		}
+	int over = -left, spare = 0;
+	for (const auto i : open)
+		spare += heights[i] - LEAST;
+	for (const auto i : open)
+		if (const int own = heights[i] - LEAST; over > 0 && own > 0)
+		{
+			const int given = (over * own + spare - 1) / spare;
+			heights[i] -= given;
+			over -= given;
+			spare -= own;
+		}
+	return heights;
+}
+
+int CurveRack::heightIn(int boards)
+{
+	shared = boards;
 	if (isHidden() || shown.empty())
 		return FOOT;
-	const auto folded = static_cast<int>(std::count_if(shown.begin(), shown.end(), [this](int t) { return isFolded(t); }));
-	const int open = static_cast<int>(shown.size()) - folded, lines = folded * FOLDED;
-	const int room = juce::jmax(0, boards - FOOT - juce::jmax(NOTES_LEAST, juce::roundToInt(NOTES_SHARE * static_cast<float>(boards))));
-	const int each = open > 0 ? juce::jlimit(LEAST, MOST, (boards - NOTES_LEAST - lines) / (open + 2)) : 0;
-	return FOOT + juce::jmin(room, lines + open * each);
+	int fixed = 0, usual = 0;
+	bool pulled = false;
+	for (const int t : shown)
+	{
+		const int own = isFolded(t) ? FOLDED : chosen(t).load();
+		fixed += own;
+		usual += own == 0;
+		pulled |= !isFolded(t) && own > 0;
+	}
+	// A hand may leave the notes less than they have by themselves.
+	const int notes = pulled ? NOTES_LEAST : juce::jmax(NOTES_LEAST, juce::roundToInt(NOTES_SHARE * static_cast<float>(boards)));
+	const int each = usual > 0 ? juce::jlimit(LEAST, MOST, (boards - NOTES_LEAST - fixed) / (usual + 2)) : 0;
+	return FOOT + juce::jmin(juce::jmax(0, boards - FOOT - notes), fixed + usual * each);
+}
+
+void CurveRack::take()
+{
+	taken = share(getHeight() - FOOT);
+	sharedThen = shared;
+	widened = false;
+	if (onTake)
+		onTake();
+}
+
+// Only this one changes: the others keep what they had when it was taken, so its edge stays under the hand. Once the notes
+// have given what they can, the whole panel grows.
+void CurveRack::pull(int target, int px)
+{
+	int others = 0, own = LEAST;
+	for (std::size_t i = 0; i < juce::jmin(taken.size(), shown.size()); ++i)
+	{
+		if (taken[i] > FOLDED)
+			chosen(shown[i]).store(taken[i]);
+		if (shown[i] == target)
+			own = taken[i];
+		else
+			others += isFolded(shown[i]) ? FOLDED : juce::jmax(LEAST, taken[i]); // one that had no room to be open will have it
+	}
+	const int fixed = FOOT + NOTES_LEAST + others, missing = juce::jmax(0, fixed + own + px - sharedThen);
+	if (onRoom && (missing > 0 || widened))
+	{
+		widened = true;
+		onRoom(missing);
+	}
+	chosen(target).store(juce::jlimit(LEAST, juce::jmax(LEAST, shared - fixed), own + px));
+	changeHeight();
+}
+
+void CurveRack::restoreHeights()
+{
+	for (const int t : shown)
+		chosen(t).store(0);
+	changeHeight();
+}
+
+void CurveRack::changeHeight()
+{
+	if (onHeight)
+		onHeight();
+	place();
 }
 
 void CurveRack::place()
@@ -148,32 +241,29 @@ void CurveRack::place()
 	auto area = getLocalBounds().withTrimmedBottom(FOOT);
 	while (lanes.size() < shown.size())
 		lanes.push_back(makeLane());
-	// What does not fit open is a line; what does not fit as a line is reached with the wheel.
-	const int count = isHidden() ? 0 : static_cast<int>(shown.size());
-	int open = 0;
-	for (int i = 0; i < count; ++i)
-		open += !isFolded(shown[static_cast<std::size_t>(i)]);
-	while (open > 0 && open * LEAST + (count - open) * FOLDED > area.getHeight())
-		--open;
-	const int each = open > 0 ? juce::jlimit(LEAST, MOST, (area.getHeight() - (count - open) * FOLDED) / open) : 0;
-	seen = static_cast<std::size_t>(open > 0 ? count : juce::jmin(count, area.getHeight() / FOLDED));
-	first = juce::jmin(first, static_cast<std::size_t>(count) - seen);
-	int left = open;
+	// What does not fit as a line is reached with the wheel.
+	const auto heights = share(area.getHeight());
+	const bool lines = std::all_of(heights.begin(), heights.end(), [](int h) { return h == FOLDED; });
+	seen = lines ? juce::jmin(heights.size(), static_cast<std::size_t>(area.getHeight() / FOLDED)) : heights.size();
+	first = juce::jmin(first, heights.size() - seen);
 	for (std::size_t i = 0; i < lanes.size(); ++i)
 	{
 		auto &lane = lanes[i];
-		const bool there = i >= first && i < first + seen;
+		const bool there = i >= first && i < first + seen, flat = !there || heights[i] == FOLDED;
 		lane.board->setVisible(there);
 		lane.head->setVisible(there);
+		lane.edge->setVisible(!flat);
 		if (!there)
 			continue;
 		const int target = shown[i];
-		const bool flat = isFolded(target) || left <= 0;
-		if (!flat)
-			--left;
-		auto row = area.removeFromTop(flat ? FOLDED : each).withTrimmedBottom(GAP);
+		auto row = area.removeFromTop(heights[i]);
+		if (flat)
+			row.removeFromBottom(GAP);
+		else
+			lane.edge->setBounds(row.removeFromTop(EDGE));
 		if (lane.board->getTarget() != target)
 			lane.board->show(target);
+		lane.edge->setName("Curve edge " + juce::String(target));
 		lane.board->setFlat(flat);
 		lane.head->show(knobs.control(target), ui::moduleInk(sheet.getTrack()), target == sheet.view().lane, flat, sheet.isLocked(target));
 		lane.head->setBounds(row.removeFromLeft(HEAD));
@@ -256,6 +346,7 @@ void CurveRack::remove(int target)
 void CurveRack::forget(int target)
 {
 	asked[static_cast<std::size_t>(target)] = false;
+	chosen(target).store(0);
 	sheet.setLane(sheet.view().lane == target ? static_cast<int>(instrument::NOTE_LANE) : sheet.view().lane);
 }
 

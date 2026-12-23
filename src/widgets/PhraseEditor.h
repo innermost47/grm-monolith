@@ -30,6 +30,8 @@ public:
 	int openedTrack() const { return track; }
 	void showCurve(int target); // brings it under the eyes
 
+	CurveRack &getCurves() { return rack; }
+
 	std::function<void()> onClose, onResize; // onResize: it asks for the room of the view, or gives it back
 
 	void paint(juce::Graphics &g) override;

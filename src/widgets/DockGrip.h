@@ -4,7 +4,7 @@
 #include <functional>
 #include <JuceHeader.h>
 
-// The edge between a view and what is docked under it: pulled, it shares the height again between them.
+// The upper edge of what can be made taller, a panel under a view or a curve under its notes: pulled, it shares the height again.
 class DockGrip final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -23,5 +23,6 @@ public:
 	void mouseDoubleClick(const juce::MouseEvent &) override;
 
 private:
-	float taken = 0.0f; // px, in the parent: this moves with the edge
+	float height(const juce::MouseEvent &e) const; // px, in the window: this moves with the edge, and so may its parent
+	float taken = 0.0f;
 };

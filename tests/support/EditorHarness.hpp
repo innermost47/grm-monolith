@@ -83,11 +83,11 @@ namespace grmtest::editor
 		c.mouseUp(mouse(c, to, from, mods, clicks, from != to));
 	}
 
-	// The same for a component that follows the mouse: the way is told in its parent.
+	// The same for a component that follows the mouse: the way is told in its window.
 	inline void pullMouse(juce::Component &c, juce::Point<float> by)
 	{
 		const juce::ModifierKeys mods(juce::ModifierKeys::leftButtonModifier);
-		auto &parent = *c.getParentComponent();
+		auto &parent = *c.getTopLevelComponent();
 		const auto from = c.getLocalBounds().getCentre().toFloat(), start = parent.getLocalPoint(&c, from);
 		c.mouseDown(mouse(c, from, from, mods, 1, false));
 		for (int k = 1; k <= 8; ++k)
