@@ -344,7 +344,7 @@ The first time the window opens, a minute behind the curtain: a short visit of t
 
 ### Songs to begin with
 
-**Home**, **Demos** holds five songs written for the engine, phrases, strokes and breath included. One click puts a song in the window, and everything in it can be opened and changed; taken again, it is as it was. In the Standalone it starts by itself, in a DAW the DAW starts it. What the window held is never replaced without a question.
+**Home**, **Demos** holds six songs written for the engine, phrases, strokes and breath included. One click puts a song in the window, and everything in it can be opened and changed; taken again, it is as it was. In the Standalone it starts by itself, in a DAW the DAW starts it. What the window held is never replaced without a question.
 
 | Song | What plays | Where it comes from |
 | ---- | ---------- | ------------------- |
@@ -353,6 +353,7 @@ The first time the window opens, a minute behind the curtain: a short visit of t
 | An dro | Two flutes, a guitar and a frame drum | Two traditional Breton an dro, as noted by the players of [The Session](https://thesession.org/tunes/9164) |
 | Drone and sticks | A didgeridoo and clapping sticks | An original piece; it quotes no clan song |
 | Steppe | Throat singing, a bowed fiddle and a trotting drum | The technique of khoomei; the melody was written for the demo |
+| Prelude in E minor | Four pianos, one voice each: a melody and the left hand | Chopin, opus 28 no. 4 (1839), checked against [an encoded edition](https://github.com/craigsapp/chopin-preludes); its time and its forces are those of a hand |
 
 The songs are written by the scripts of `tools/demos`, note by note.
 

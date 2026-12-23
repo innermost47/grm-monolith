@@ -24,7 +24,7 @@ const std::vector<instrument::VisitScene> &VisitScenes::all()
 		{"And behind each of them", "Focus opens one instrument whole: its body, its strings, its breath. There is a lot to find there, and nothing that "
 									"must be known to begin.",
 		 MainView::Focus, "Focus"},
-		{"The way back", "Home keeps five songs, the folders, the controllers and this visit. The two arrows at the top of the window take back what was done.",
+		{"The way back", "Home keeps six songs, the folders, the controllers and this visit. The two arrows at the top of the window take back what was done.",
 		 MainView::Overview, "Home"},
 		{"The composer takes a seat", "The evening can open with a raga: a sitar, a tanpura, then a tabla, all of it there to be opened and changed. "
 									  "Or with the silence before the first note."}};

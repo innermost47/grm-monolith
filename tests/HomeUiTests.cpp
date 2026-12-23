@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
+#include "core/DemoSongs.h"
 #include "support/EditorHarness.hpp"
 #include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
@@ -37,6 +38,19 @@ namespace
 		return a.values.size() == b.values.size() && std::all_of(a.values.begin(), a.values.end(), [&b](const auto &value)
 		{
 			return std::abs(value.second - b.values.at(value.first)) <= 1e-5f * std::max(1.0f, std::abs(value.second));
+		});
+	}
+
+	// Every song has the same room on its page, however many they are.
+	bool evenDemos(juce::Component &home)
+	{
+		std::vector<juce::Component *> lines;
+		for (const auto &song : instrument::DemoSongs::all())
+			if (auto *line = findVisible<juce::Button>(home, [&song](const auto &item) { return item.getName() == song.name; }))
+				lines.push_back(line);
+		return lines.size() == instrument::DemoSongs::all().size() && std::all_of(lines.begin(), lines.end(), [&](const auto *line)
+		{
+			return line->getHeight() == lines.front()->getHeight() && line->getHeight() >= 70 && line->getParentComponent()->getLocalBounds().contains(line->getBounds());
 		});
 	}
 
@@ -195,7 +209,7 @@ namespace
 		{
 			if (home() == nullptr)
 				press(editor, "Home");
-			return press(*home(), "Demos") && press(*home(), "Drone and sticks");
+			return press(*home(), "Demos") && evenDemos(*home()) && press(*home(), "Drone and sticks");
 		};
 		if (!held(takeSong(), __LINE__))
 			return 1;

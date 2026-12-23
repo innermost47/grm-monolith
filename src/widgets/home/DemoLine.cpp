@@ -6,6 +6,7 @@
 namespace
 {
 	constexpr float DISC = 40.0f, CORNER = 18.0f;
+	constexpr int SOURCE = 18; // px, of its last line
 }
 
 DemoLine::DemoLine(const instrument::DemoSong &one) : juce::Button(one.name), song(one)
@@ -38,8 +39,9 @@ void DemoLine::paintButton(juce::Graphics &g, bool over, bool down)
 	g.setColour(juce::Colour(p.gold));
 	g.drawText(song.tells, title, juce::Justification::centredLeft);
 	g.setColour(juce::Colour(p.warmWhite).withAlpha(0.8f));
-	g.drawFittedText(song.look, line.removeFromTop(36), juce::Justification::topLeft, 2, 1.0f);
+	const auto source = line.removeFromBottom(SOURCE);
+	g.drawFittedText(song.look, line, juce::Justification::topLeft, 2, 1.0f);
 	g.setColour(juce::Colour(p.mediumGrey).brighter(0.15f));
 	g.setFont(juce::FontOptions(12.5f, juce::Font::italic));
-	g.drawFittedText(song.source, line, juce::Justification::topLeft, 1, 0.8f);
+	g.drawFittedText(song.source, source, juce::Justification::centredLeft, 1, 0.8f);
 }

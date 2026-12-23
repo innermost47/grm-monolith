@@ -5,7 +5,7 @@
 
 namespace
 {
-	constexpr int LINE = 92, GAP = 6;
+	constexpr int LINE = 92, GAP = 6; // px, a line at most
 }
 
 HomeDemos::HomeDemos(std::function<void(const instrument::DemoSong &)> onPick)
@@ -21,9 +21,10 @@ HomeDemos::HomeDemos(std::function<void(const instrument::DemoSong &)> onPick)
 void HomeDemos::resized()
 {
 	auto area = getLocalBounds();
+	const int each = lines.empty() ? 0 : juce::jmin(LINE, (area.getHeight() + GAP) / static_cast<int>(lines.size()) - GAP);
 	for (auto &line : lines)
 	{
-		line->setBounds(area.removeFromTop(LINE));
+		line->setBounds(area.removeFromTop(each));
 		area.removeFromTop(GAP);
 	}
 }
