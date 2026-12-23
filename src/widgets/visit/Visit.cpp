@@ -50,6 +50,7 @@ Visit::Visit(UiContext &context, juce::Component &holder, SongStart starts)
 	  sounding(firstThatSounds(ui.state)), module(sounding >= 0 ? sounding : before.module)
 {
 	setName("Visit");
+	ui.visiting = true;
 	setWantsKeyboardFocus(true);
 	addAndMakeVisible(card);
 	card.onLeave = [this] { onClose(); };
@@ -63,6 +64,7 @@ Visit::Visit(UiContext &context, juce::Component &holder, SongStart starts)
 Visit::~Visit()
 {
 	hush();
+	ui.visiting = false;
 	ui.frames.remove(this);
 }
 

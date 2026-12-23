@@ -220,6 +220,49 @@ int main()
 		press(*w.editor, "Use Steps");
 	}
 
+	{
+		// In Focus, the roll is that of the module that is shown.
+		const int here = data.editedPattern.load();
+		const auto rolls = [&] { auto *open = named<PhraseEditor>(*w.editor, "Phrase editor"); return open != nullptr ? open->openedTrack() : -1; };
+		const auto focus = [&](int module)
+		{
+			w.processor->viewState().module.store(module);
+			frames(*w.editor);
+		};
+		for (const int track : {0, 1, 3})
+		{
+			auto phrase = data.phrases.edit(here, track);
+			phrase.enabled = track != 3;
+			data.phrases.set(here, track, std::move(phrase));
+		}
+		showView(*w.processor, *w.editor, MainView::Focus, 0);
+		press(*w.editor, "m1_phrase");
+		check(rolls() == 0, "in Focus, the roll of its module opens");
+		focus(1);
+		check(rolls() == 1, "another module, its own roll");
+		focus(3);
+		check(rolls() == -1 && shown(3) && !shown(0) && !shown(1), "a module that plays its steps shows them, with no roll over them");
+		focus(0);
+		check(rolls() == 0, "the roll comes back with the next that has one");
+		named<PhraseEditor>(*w.editor, "Phrase editor")->close();
+		focus(1);
+		check(rolls() == -1 && shown(1), "closed by hand, it stays closed");
+		showView(*w.processor, *w.editor, MainView::Overview);
+		press(*w.editor, "m1_phrase");
+		showView(*w.processor, *w.editor, MainView::Focus, 1);
+		frames(*w.editor);
+		check(rolls() == 1, "opened under Overview on another module, it follows Focus too");
+		named<PhraseEditor>(*w.editor, "Phrase editor")->close();
+		showView(*w.processor, *w.editor, MainView::Overview);
+		frames(*w.editor);
+		for (const int track : {0, 1})
+		{
+			auto phrase = data.phrases.edit(here, track);
+			phrase.enabled = false;
+			data.phrases.set(here, track, std::move(phrase));
+		}
+	}
+
 	// A tanpura plays by itself: its lane shows its strings, and starts it even at rest.
 	data.isPlaying.store(false);
 	data.currentStep.store(-1);

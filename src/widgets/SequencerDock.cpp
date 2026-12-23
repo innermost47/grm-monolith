@@ -69,12 +69,17 @@ SequencerDock::SequencerDock(UiContext &context)
 	{
 		lanes.push_back(std::make_unique<TrackLane>(ui, m, steps));
 		lanes.back()->addMouseListener(this, true);
-		lanes.back()->onPhrase = [this, m](int target) { phraseEditor.open(m, target); };
+		lanes.back()->onPhrase = [this, m](int target)
+		{
+			ui.view.module.store(m);
+			phraseEditor.open(m, target);
+		};
 		addAndMakeVisible(*lanes.back());
 	}
 	addChildComponent(phraseEditor);
 	phraseEditor.onClose = [this]
 	{
+		rollReturns = false;
 		if (onHeightChange)
 			onHeightChange();
 		repaint();
@@ -119,8 +124,31 @@ void SequencerDock::mouseDown(const juce::MouseEvent &e)
 		}
 }
 
+// In Focus, the roll is that of its module. A module that plays its steps shows them, and the roll comes back with the next one
+// that has it.
+void SequencerDock::followFocus()
+{
+	if (ui.visiting)
+		return;
+	const int now = ui.view.module.load();
+	rollReturns &= inFocus();
+	if (!inFocus() || (phraseEditor.isOpen() ? phraseEditor.openedTrack() == now : !rollReturns))
+		return;
+	if (RollChoice::of(ui, now) != instrument::RollKind::Steps)
+	{
+		rollReturns = false;
+		phraseEditor.open(now);
+	}
+	else if (phraseEditor.isOpen())
+	{
+		phraseEditor.close();
+		rollReturns = true;
+	}
+}
+
 void SequencerDock::frame(double)
 {
+	followFocus();
 	if (const int now = ui.view.module.load(); std::exchange(focused, now) != now)
 		steps.touch(now);
 	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : touchedTrack());

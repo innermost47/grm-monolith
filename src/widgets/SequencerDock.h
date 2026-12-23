@@ -41,6 +41,7 @@ private:
 	bool inFocus() const { return ui.view.shown() == instrument::MainView::Focus; }
 	int touchedTrack() const { return detailed >= 0 ? detailed : steps.getTrack(); }
 	int wantedTrack() const; // in detail, -1 for all of them
+	void followFocus();
 
 	UiContext &ui;
 	instrument::SequencerData &data;
@@ -48,6 +49,7 @@ private:
 	IconButton whole, dice, eraser;
 	juce::TextButton follow{"Follow"}; // in words: whoever is carried away must find it at once
 	int detailed = -1, focused = -1; // the module of Focus
+	bool rollReturns = false; // the last module of Focus had its roll open, this one plays its steps
 	StepSheet steps;
 	ClipTools clips;
 	std::vector<std::unique_ptr<TrackLane>> lanes;

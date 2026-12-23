@@ -132,9 +132,12 @@ namespace
 		Alone app(folder);
 		auto &view = app.processor->viewState();
 		auto &phrases = app.processor->getSequencerData().phrases;
-		auto phrase = phrases.edit(0, 0);
-		phrase.enabled = true;
-		phrases.set(0, 0, phrase);
+		for (const int track : {0, 2})
+		{
+			auto phrase = phrases.edit(0, track);
+			phrase.enabled = true;
+			phrases.set(0, track, phrase);
+		}
 		auto editor = app.open();
 		press(*visitOf(*editor), "Leave the visit");
 		view.view.store(static_cast<int>(MainView::Overview));

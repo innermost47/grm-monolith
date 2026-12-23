@@ -34,5 +34,6 @@ struct UiContext
 	std::function<void(const juce::String &parameterId)> touched; // a hand is on this knob
 	std::function<void()> home; // opens it over the window
 	bool blink = true; // of a MIDI controller to learn
+	bool visiting = false; // the views go by on their own: what is docked stays as it was left
 	BeatLight beat;	   // of what waits for its bar: a pattern, a track
 };
