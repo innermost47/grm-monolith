@@ -34,7 +34,7 @@ namespace
 		const auto &names = presets.factoryNames();
 		if (presets.programCount() != 1 + names.size())
 			return false;
-		for (const auto *name : {"Piano", "Sitar", "Voice Organ", "Didgeridoo"})
+		for (const auto *name : {"Piano", "Sitar", "Electric Sitar", "Voice Organ", "Didgeridoo"})
 			if (!names.contains("Factory / " + juce::String(name)))
 				return false;
 
@@ -56,12 +56,15 @@ namespace
 				 model->modules[0].physicalF0 < 65.0 || model->modules[0].physicalF0 > 66.0 || model->modules[0].lips.call != 0.0 ||
 				 model->modules[1].geom != GEOM_OFF || model->modules[2].geom != GEOM_OFF || model->modules[3].geom != GEOM_OFF))
 				return false;
-			if (names[slot] == "Factory / Sitar")
+			// One stands on its body, the other on a skin beside it. Both play over a tanpura that plays by itself.
+			const bool real = names[slot] == "Factory / Sitar";
+			if (real || names[slot] == "Factory / Electric Sitar")
 			{
 				const auto &lead = model->modules[0];
 				const auto &drone = model->modules[2];
-				if (model->modules[1].geom != GEOM_MEMBRANE || lead.stringSet != Sitar || !lead.keyboardEnabled || lead.sequencerEnabled ||
-					drone.stringSet != Tanpura || !drone.autoTanpura || drone.keyboardEnabled || drone.sequencerEnabled)
+				if (model->modules[1].geom != (real ? GEOM_OFF : GEOM_MEMBRANE) || model->noteMaps[0].bodied() != real || model->noteMaps[2].bodied() != real ||
+					lead.stringSet != Sitar || !lead.keyboardEnabled || lead.sequencerEnabled || drone.stringSet != Tanpura || !drone.autoTanpura ||
+					drone.keyboardEnabled || drone.sequencerEnabled)
 					return false;
 			}
 			auto *knob = state.getParameter("m1_hardness");

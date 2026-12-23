@@ -195,9 +195,10 @@ namespace grmtest
 		for (const auto *knob : {"size", "thickness", "tension", "shape", "pos", "pickup", "loss", "force", "pan"})
 			for (const int g : {GEOM_STRING, GEOM_MEMBRANE, GEOM_CLOSED_TUBE})
 				turns.push_back([=] { return turnBody(g, g == GEOM_CLOSED_TUBE ? static_cast<int>(ExciterLips) : 0, knob, true); });
-		for (const auto *preset : {"Sitar", "Sarod", "Guzheng", "Piano", "Tabla", "Djembe", "Daf", "Didgeridoo", "Man Singer", "Bansuri", "Pan Flute", "Sleigh Bells"})
+		for (const auto *preset : {"Sitar", "Electric Sitar", "Sarod", "Guzheng", "Piano", "Tabla", "Djembe", "Daf", "Didgeridoo", "Man Singer", "Bansuri", "Pan Flute", "Sleigh Bells"})
 			turns.push_back([=] { return turnPreset(preset, "m1_size"); });
-		for (const auto *id : {"m1_out_mix", "coup_level", "coup_room", "coup_furnish"})
+		for (const auto *id : {"m1_out_mix", "coup_level", "coup_room", "coup_furnish", "m1_body_width", "m1_body_thickness", "m1_body_arch", "m1_body_depth",
+							   "m1_body_hole", "m1_body_seat", "m1_body_bridge", "m1_body_listen", "m1_pos", "m1_jawari_curve"})
 			turns.push_back([=] { return turnPreset("Sitar", id); });
 
 		bool passed = true;
@@ -218,7 +219,7 @@ namespace grmtest
 				passed = false;
 			}
 		}
-		const std::vector<std::string> presets{"Sitar", "Sarod", "Guzheng", "Piano", "Tabla", "Djembe", "Daf", "Didgeridoo", "Man Singer", "Dizi", "Pan Flute", "Tambourine"};
+		const std::vector<std::string> presets{"Sitar", "Electric Sitar", "Sarod", "Guzheng", "Piano", "Tabla", "Djembe", "Daf", "Didgeridoo", "Man Singer", "Dizi", "Pan Flute", "Tambourine"};
 		std::vector<std::future<double>> apart;
 		for (const auto &preset : presets)
 			apart.push_back(std::async(std::launch::async, restless, preset));

@@ -11,7 +11,7 @@ namespace grmtest
 {
 	namespace
 	{
-		constexpr const char *MELODIC[] = {"Alto Recorder", "Bansuri", "Children Choir", "Concert Flute", "Dizi", "Guzheng", "Kargyraa",
+		constexpr const char *MELODIC[] = {"Alto Recorder", "Bansuri", "Children Choir", "Concert Flute", "Dizi", "Electric Sitar", "Guzheng", "Kargyraa",
 			"Man Singer", "Mongolian Throat", "Native American Flute", "Ney", "Pan Flute", "Quena", "Sarod", "Shakuhachi", "Sitar",
 			"Voice Organ", "Woman Singer", "Xiao"};
 		constexpr double RELEASE = 1.0;		   // s

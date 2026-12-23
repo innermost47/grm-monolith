@@ -123,6 +123,17 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
 * **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone). **Key Spread** independently places low and high notes across the stereo field for each module; its default is +15%, and negative values reverse the direction.
 
+### String bodies
+
+A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand.
+
+* Picking the strings of an instrument builds all of it: strings as measured, body, plectrum, and the place where it plucks.
+* Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin, one of five woods. Pull them in the drawing too: the table you see moving is the one that sounds.
+* **String / Body** goes from the string alone, as a pickup hears it, to what the body sends one metre away. **What it sends** draws its answer pitch by pitch, with the partials of your note standing on it.
+* The sympathetic and rhythm strings stand on the same bridge.
+
+What is solved, the sources and the estimates: [String bodies](docs/STRING-BODIES.md).
+
 ### Hand drums
 
 On a **Membrane**, the settings button (the sliders at the top of the module) turns the head into a real hand drum and shows what every key plays.
@@ -271,7 +282,8 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Factory sound | Starting point                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Piano         | Play the keyboard and vary the attack velocity.                                                                                                               |
-| Sitar         | Play the melody on Alpha. Start transport to hear Gamma's automatic tanpura. Keyboard notes do not pluck the tanpura. Open Body to explore Chikari and Tarab. |
+| Sitar         | A sitar on its own body, heard as its table sends it. Play the melody on Alpha, overlap two keys to slide, sweep the rhythm strings with C1. Start transport for Gamma's automatic tanpura. |
+| Electric Sitar | The former Sitar: a heavy string on a jawari, heard by pickups. |
 | Man Singer, Woman Singer, Children Choir | Hold the same note on the first two, then turn Tongue, Jaw and Lips. |
 | Mongolian Throat, Kargyraa | Hold a low note and turn Pressed for the grain, Harmonic for the whistle. |
 | Voice Organ   | Hold a chord and listen to how the four modules blend.                                                                                                        |
@@ -286,7 +298,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
 | Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and turn Breath Noise. Overlapping keys play legato. |
-| Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. |
+| Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. Start transport and a tanpura joins them. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
