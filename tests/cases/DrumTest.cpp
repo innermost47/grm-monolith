@@ -12,6 +12,7 @@
 #include "core/Drums.h"
 #include "core/LoadedHead.h"
 #include "core/MaterialLibrary.h"
+#include "core/ParameterRegistry.h"
 #include "support/DrumReference.hpp"
 #include "support/OfflineRenderer.h"
 #include "support/PresetSound.h"
@@ -49,7 +50,8 @@ namespace grmtest
 				{"m1_release", 0.0f}, {"m1_out_mix", 1.0f}, {"m1_key_spread", 0.0f}, {"m1_distance", 0.8f}, {"coup_room", 2.0f}};
 		}
 
-		std::vector<double> played(int drum, std::vector<ScenarioEvent> events, double seconds, double harder = 1.0)
+		std::vector<double> played(int drum, std::vector<ScenarioEvent> events, double seconds, double harder = 1.0,
+								   const std::vector<std::pair<std::string, float>> &pads = {})
 		{
 			RenderScenario s;
 			s.name = "drum";
@@ -57,6 +59,7 @@ namespace grmtest
 			s.durationSeconds = seconds;
 			s.parameterOverrides = built(drum);
 			s.parameterOverrides.push_back({"m1_force", static_cast<float>(harder * drums::HEADS[drum].force)});
+			s.parameterOverrides.insert(s.parameterOverrides.end(), pads.begin(), pads.end());
 			RoomFinishOverrides::appendDeadest(s.parameterOverrides);
 			s.events = std::move(events);
 			const auto stereo = OfflineRenderer().render(s);
@@ -121,6 +124,46 @@ namespace grmtest
 		}
 
 		double centroid(const std::vector<double> &x);
+
+		// A pad plays another stroke, elsewhere, harder, or nothing; the others stay as they were.
+		bool pads()
+		{
+			constexpr int KEY = FIRST_PAD_KEY, TONE = 2, SLAP = 4;
+			constexpr double SECONDS = 0.6;
+			const auto id = [](int pad, const char *what) { return "m1_" + ParameterRegistry::padId(pad, what); };
+			const auto play = [&](int pad, const std::vector<std::pair<std::string, float>> &set) { return played(DrumDjembe, {ScenarioEvent::noteOn(0.05, KEY + pad, 0.8f)}, SECONDS, 1.0, set); };
+			const auto apart = [](const std::vector<double> &a, const std::vector<double> &b)
+			{
+				double most = 0.0;
+				for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+					most = std::max(most, std::abs(a[i] - b[i]));
+				return most;
+			};
+			const auto tone = play(TONE, {}), slap = play(SLAP, {});
+			bool ok = check(apart(play(TONE, {{id(TONE, PAD_STROKE_ID), static_cast<float>(SLAP + 1)}}), slap) < 1e-9, "a pad plays the stroke it is given");
+			ok &= check(apart(play(SLAP, {{id(TONE, PAD_STROKE_ID), static_cast<float>(SLAP + 1)}}), slap) == 0.0, "and the others keep theirs");
+			ok &= check(energy(play(TONE, {{id(TONE, PAD_STROKE_ID), static_cast<float>(DrumPad::SILENT)}}), 0.0, SECONDS) < 1e-12, "or none");
+			const double middle = centroid(play(TONE, {{id(TONE, PAD_PLACE_ID), -0.6f}})), usual = centroid(tone);
+			std::printf("  a tone brought to the middle: %.0f Hz instead of %.0f Hz\n", middle, usual);
+			ok &= check(middle < 0.9 * usual, "near the middle, it is lower");
+			const double louder = 10.0 * std::log10(energy(play(TONE, {{id(TONE, PAD_FORCE_ID), 2.0f}}), 0.0, SECONDS) / energy(tone, 0.0, SECONDS));
+			std::printf("  twice the force: %+.1f dB\n", louder);
+			return ok & check(louder > 3.0, "harder, it is louder");
+		}
+
+		// What a step asks for lands there, wherever the stroke usually falls.
+		bool zones()
+		{
+			const auto at = [](float zone)
+			{
+				auto event = ScenarioEvent::sequencerTrigger(0.05, 0, FIRST_PAD_KEY + 2, 0.8f);
+				event.touch.strikeZone = zone;
+				return centroid(played(DrumDjembe, {event}, 0.6));
+			};
+			const double middle = at(-0.2f), edge = at(0.7f);
+			std::printf("  a step's zone: %.0f Hz near the middle, %.0f Hz near the edge\n", middle, edge);
+			return check(middle < 0.9 * edge, "the zone of a step moves the hand of a drum");
+		}
 
 		bool hands()
 		{
@@ -305,6 +348,8 @@ namespace grmtest
 	{
 		bool ok = modes();
 		ok &= hands();
+		ok &= pads();
+		ok &= zones();
 		ok &= basses();
 		ok &= recordings();
 		ok &= oneHead();

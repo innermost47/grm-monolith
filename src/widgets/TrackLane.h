@@ -4,6 +4,7 @@
 #include <functional>
 #include "../core/PhraseBank.h"
 #include "../models/SequencerData.h"
+#include "DrumKit.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
 #include "LanePhrase.h"
@@ -45,11 +46,12 @@ private:
 	float radiusOf(const instrument::StepState &step) const;
 	bool isLit(int step) const { return data.steps(module)[static_cast<size_t>(step)].gate.load(); }
 	int stepAt(float x) const;
-	float strikeOf(const instrument::StepState &step) const;
+	float strikeOf(const instrument::StepState &step) const; // where the body is struck, as the height of its stroke
+	void strikeAt(instrument::StepState &step, float height) const;
+	juce::String nameOf(const instrument::StepState &step) const; // of its note, or of the stroke of a drum
 	void paintStep(juce::Graphics &g, int step, bool sounding, bool heard) const;
 	void refreshButtons();
 	void openStep(int step);
-	void strikeAt(instrument::StepState &step, int index, float y) const;
 	void showStepMenu(int step);
 	void showTrackMenu();
 	void transpose(int semitones);
@@ -61,6 +63,7 @@ private:
 	instrument::SequencerData &data;
 	ModuleControlWatcher watcher;
 	const std::atomic<float> *position;
+	const DrumKit kit;
 	InstrumentName instrument;
 	LanePhrase written;
 	IconButton launch, solo, mute, phrase, more;
@@ -75,6 +78,7 @@ private:
 	int drawnStep = -1, drawnPattern = -1;
 	unsigned drawnState = 0;
 	float drawnPosition = -1.0f;
+	unsigned long long drawnKit = 0;
 	instrument::PhraseBank::Shared drawnPhrase;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackLane)

@@ -7,6 +7,7 @@
 #include "BodyConstants.hpp"
 #include "BodyDesigns.h"
 #include "DrumConstants.hpp"
+#include "ParameterRegistry.h"
 #include "FluteConstants.hpp"
 #include "Flutes.h"
 #include "JingleConstants.hpp"
@@ -67,10 +68,24 @@ namespace instrument
 			knobs.set(knob, value);
 	}
 
+	void InstrumentBuilder::pads(const KnobWriter &knobs)
+	{
+		for (int pad = 0; pad < DRUM_PADS; ++pad)
+			InstrumentBuilder::pad(knobs, pad, {});
+	}
+
+	void InstrumentBuilder::pad(const KnobWriter &knobs, int index, const DrumPad &pad)
+	{
+		knobs.place(ParameterRegistry::padId(index, PAD_STROKE_ID), pad.stroke);
+		knobs.place(ParameterRegistry::padId(index, PAD_PLACE_ID), pad.place);
+		knobs.place(ParameterRegistry::padId(index, PAD_FORCE_ID), pad.force);
+	}
+
 	void InstrumentBuilder::drum(const KnobWriter &knobs, int id)
 	{
 		knobs.set("keytrack", 0.0);
 		knobs.set("exciter", ExciterStrike);
+		pads(knobs);
 		knobs.set("pos", drums::NEUTRAL);
 		knobs.set("hardness", drums::NEUTRAL);
 		knobs.set("release", 0.0);

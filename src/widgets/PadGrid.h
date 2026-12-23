@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <functional>
+#include "DrumKit.h"
+
+// The keys of a drum as sixteen pads, C1 at the lower left as on a drum machine: the name of each stroke and, on a small head,
+// the ring where it lands. A pad is played by a click, the louder the lower it is taken, and lights up when it is struck.
+class PadGrid final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
+{
+public:
+	PadGrid(UiContext &context, int module);
+	~PadGrid() override;
+
+	std::function<void(int pad)> onPress;
+	std::function<unsigned()> takeStrokes; // those received since the last call, one bit per pad
+	void choose(int pad);
+	int getChosen() const { return chosen; }
+	float glowOf(int pad) const { return glow[static_cast<std::size_t>(pad)]; }
+	juce::Rectangle<float> padBounds(int pad) const;
+
+	void paint(juce::Graphics &g) override;
+	void mouseDown(const juce::MouseEvent &e) override;
+	void mouseUp(const juce::MouseEvent &e) override;
+	void mouseMove(const juce::MouseEvent &e) override;
+	void refresh(double elapsedSeconds);
+
+private:
+	void frame(double elapsedSeconds) override { refresh(elapsedSeconds); }
+	void paintPad(juce::Graphics &g, int pad) const;
+	int padAt(juce::Point<float> position) const;
+	static constexpr int SIDE = 4;
+
+	UiContext &ui;
+	const int module;
+	const DrumKit kit;
+	std::array<float, static_cast<std::size_t>(instrument::DRUM_PADS)> glow{};
+	unsigned long long drawn = 0;
+	int chosen = -1, held = -1;
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PadGrid)
+};

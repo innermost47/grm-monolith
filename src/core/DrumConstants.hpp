@@ -53,6 +53,7 @@ namespace instrument::drums
 	// One stroke per key of the octave, C first: the seven white keys, and the black ones between. The same keys in
 	// every octave. {name, force, position, hardness, hand, resting finger, palm, bend, seconds}; all estimates (the hands: HandConstants).
 	constexpr int STROKES = 12;
+	constexpr double MOST_PAD_FORCE = 2.0; // of the stroke's
 	constexpr DrumStroke REST{"", 0.0};
 	constexpr DrumStroke STROKE_TABLE[DrumCount][STROKES] = {
 		{},

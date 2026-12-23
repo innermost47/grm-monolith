@@ -219,7 +219,7 @@ namespace instrument
 				stepXml->setAttribute("slide", step.slide.load() ? 1 : 0);
 				stepXml->setAttribute("vel", static_cast<double>(step.velocity.load()));
 				stepXml->setAttribute("note", step.note.load());
-				if (step.strikeZone.load() >= 0.0f)
+				if (step.strikeZone.load() > SEQ_ARTICULATION_INHERIT)
 					stepXml->setAttribute("zone", static_cast<double>(step.strikeZone.load()));
 				if (step.hardness.load() >= 0.0f)
 					stepXml->setAttribute("hard", static_cast<double>(step.hardness.load()));
@@ -389,7 +389,7 @@ namespace instrument
 				step.note.store(stepXml->getIntAttribute("note", SEQ_DEFAULT_NOTES[t]));
 				const float zone = static_cast<float>(stepXml->getDoubleAttribute("zone", SEQ_ARTICULATION_INHERIT));
 				const float hard = static_cast<float>(stepXml->getDoubleAttribute("hard", SEQ_ARTICULATION_INHERIT));
-				step.strikeZone.store(zone < 0.0f ? SEQ_ARTICULATION_INHERIT : juce::jlimit(0.0f, 1.0f, zone));
+				step.strikeZone.store(zone <= SEQ_ARTICULATION_INHERIT ? SEQ_ARTICULATION_INHERIT : juce::jlimit(-SEQ_ZONE_BEYOND, 1.0f + SEQ_ZONE_BEYOND, zone));
 				step.hardness.store(hard < 0.0f ? SEQ_ARTICULATION_INHERIT : juce::jlimit(0.0f, 1.0f, hard));
 				for (int c = 0; c < SEQ_CURVES; ++c)
 					step.curves[static_cast<size_t>(c)].store(juce::jlimit(0.0f, 1.0f,

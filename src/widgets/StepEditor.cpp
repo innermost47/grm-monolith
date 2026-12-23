@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "StepEditor.h"
 
-StepEditor::StepEditor(std::unique_ptr<NoteGridPicker> notePicker, std::unique_ptr<StepCurveLanes> curveLanes)
-	: notes(std::move(notePicker)), curves(std::move(curveLanes))
+StepEditor::StepEditor(std::unique_ptr<juce::Component> picker, std::unique_ptr<StepCurveLanes> curveLanes)
+	: notes(std::move(picker)), curves(std::move(curveLanes))
 {
 	addAndMakeVisible(*notes);
 	addAndMakeVisible(*curves);

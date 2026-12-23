@@ -6,11 +6,12 @@
 #include "NoteGridPicker.h"
 #include "StepCurveLanes.h"
 
-// The window of a sequencer step: its note above, the curves of its track below.
+// The window of a sequencer step: its note or its stroke above, the curves of its track below.
 class StepEditor : public juce::Component
 {
 public:
-	StepEditor(std::unique_ptr<NoteGridPicker> notePicker, std::unique_ptr<StepCurveLanes> curveLanes);
+	StepEditor(std::unique_ptr<juce::Component> picker, // of its note, as large as it wants
+			   std::unique_ptr<StepCurveLanes> curveLanes);
 
 	// Shows it in a call-out pointing at `target` (in `from`'s coordinates), inside the plugin's editor: it takes the
 	// scale the host gives the editor.
@@ -19,7 +20,7 @@ public:
 	void resized() override;
 
 private:
-	const std::unique_ptr<NoteGridPicker> notes;
+	const std::unique_ptr<juce::Component> notes;
 	const std::unique_ptr<StepCurveLanes> curves;
 	ui::Dimensions dimensions;
 

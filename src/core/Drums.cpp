@@ -25,13 +25,37 @@ namespace instrument
 
 	bool Drums::answers(const BodyModuleParams &p, int key)
 	{
-		return !playsStrokes(p) || strokeAt(p.drum, key).plays();
+		return !playsStrokes(p) || padStroke(p.drum, p.pads, padOf(key)).plays();
 	}
+
+	int Drums::padOf(int key)
+	{
+		return key >= FIRST_PAD_KEY && key < FIRST_PAD_KEY + DRUM_PADS ? key - FIRST_PAD_KEY : keyOf(key);
+	}
+
+	DrumStroke Drums::padStroke(int drum, const DrumPads &pads, int index)
+	{
+		const auto &pad = pads[static_cast<std::size_t>(index)];
+		if (pad.stroke == DrumPad::SILENT)
+			return drums::REST;
+		auto stroke = strokeAt(drum, pad.stroke == DrumPad::AS_BUILT ? index : pad.stroke - 1);
+		if (pad.place != 0.0)
+			stroke.pos = std::clamp(stroke.pos + pad.place, 0.0, 1.0);
+		stroke.force *= pad.force;
+		return stroke;
+	}
+
+	double Drums::landing(const DrumStroke &stroke, double strikePoint)
+	{
+		return std::clamp(strikePoint + stroke.pos - drums::NEUTRAL, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
+	}
+
+	double Drums::strikePoint(const DrumStroke &stroke, double landing) { return landing - stroke.pos + drums::NEUTRAL; }
 
 	DrumStroke Drums::stroke(const BodyModuleParams &p, int key)
 	{
 		if (playsStrokes(p))
-			return strokeAt(p.drum, key);
+			return padStroke(p.drum, p.pads, padOf(key));
 		if (p.geom == GEOM_MEMBRANE && p.drum > DrumZones)
 			return strokeAt(p.drum, drums::OPEN_STROKE[p.drum]);
 		return {};

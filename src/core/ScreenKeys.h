@@ -6,21 +6,24 @@
 
 namespace instrument
 {
+	class Engine;
+
 	// The keys played on the window's own keyboard, on their way to the audio thread: one writer, one reader, no lock.
 	class ScreenKeys
 	{
 	public:
-		void play(int note, float velocity) { push(note, velocity); } // a velocity of 0 lifts the key
-		// Joins them to the keys of the block, in its first sample.
-		void drain(juce::MidiBuffer &midi);
+		static constexpr int EVERYONE = -1;
+		void play(int note, float velocity, int module = EVERYONE); // a velocity of 0 lifts the key
+		// Joins them to the keys of the block, in its first sample; those meant for one module go to it alone.
+		void drain(juce::MidiBuffer &midi, Engine &engine);
 
 	private:
 		struct Key
 		{
 			int note = 0;
 			float velocity = 0.0f;
+			int module = EVERYONE;
 		};
-		void push(int note, float velocity);
 
 		static constexpr int CAPACITY = 128;
 		juce::AbstractFifo fifo{CAPACITY};

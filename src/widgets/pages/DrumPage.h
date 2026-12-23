@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../DrumKeyboard.h"
+#include "../PadBoard.h"
 #include "SettingsPage.h"
 
-// A drum: the stroke of each key, lit as it is played, and its head.
+// A drum: the stroke of each pad, lit as it is played and free to change, and its head.
 class DrumPage final : public SettingsPage
 {
 public:
@@ -12,5 +12,5 @@ public:
 	void refresh() override;
 
 private:
-	DrumKeyboard *keyboard = nullptr;
+	PadBoard *pads = nullptr;
 };

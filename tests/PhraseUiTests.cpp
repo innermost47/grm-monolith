@@ -107,7 +107,7 @@ int main()
 		const int shown = roll->getFrame().lowest() + 2;
 		const auto row = keys->rowOf(shown).getCentre();
 		dragMouse(*keys, row, row);
-		processor->screenKeys().drain(heard);
+		processor->screenKeys().drain(heard, *std::make_unique<instrument::Engine>());
 		int on = -1, off = -1;
 		for (const auto message : heard)
 			(message.getMessage().isNoteOn() ? on : off) = message.getMessage().getNoteNumber();

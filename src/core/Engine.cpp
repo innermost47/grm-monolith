@@ -210,13 +210,13 @@ namespace instrument
 		}
 	}
 
-	void Engine::noteOn(int note, float velocity)
+	void Engine::noteOn(int note, float velocity, unsigned modules)
 	{
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (const int action = model.noteMaps[i].gesture(note))
+			if (const int action = (modules >> i & 1u) != 0 ? model.noteMaps[i].gesture(note) : 0)
 			{
 				rigs[i].wake();
 				drones[i].strike(action, strength);
@@ -227,7 +227,7 @@ namespace instrument
 		{
 			const auto &module = model.modules[m];
 			const double wait = module.noteDelay * (module.softerIsLater ? 1.0 - strength : 1.0);
-			if (!delays.press(m, note, velocity, std::llround(wait * sampleRate)))
+			if ((modules >> m & 1u) != 0 && !delays.press(m, note, velocity, std::llround(wait * sampleRate)))
 				now |= 1u << m;
 		}
 		if (now != 0)
@@ -260,13 +260,13 @@ namespace instrument
 		voiceCompressors[slot].reset();
 	}
 
-	void Engine::noteOff(int note, float velocity)
+	void Engine::noteOff(int note, float velocity, unsigned modules)
 	{
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		unsigned now = 0;
 		for (int m = 0; m < NUM_MODULES; ++m)
-			if (!delays.lift(m, note, velocity))
+			if ((modules >> m & 1u) != 0 && !delays.lift(m, note, velocity))
 				now |= 1u << m;
 		if (now != 0)
 			liftKey(note, velocity, now);

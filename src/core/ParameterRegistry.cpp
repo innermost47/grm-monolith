@@ -10,6 +10,7 @@
 #include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/RoomKeyConstants.hpp"
+#include "models/DrumPad.hpp"
 #include "models/RoomKeyShape.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -504,11 +505,25 @@ namespace instrument
 			}
 			addGestureRoutes(p);
 			addBodies(p);
+			std::vector<std::string> strokes{"As built"};
+			for (int key = 0; key < drums::STROKES; ++key)
+				strokes.push_back("Stroke of " + Tuning::pitchClassName(key));
+			strokes.push_back("Silent");
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int pad = 0; pad < DRUM_PADS; ++pad)
+				{
+					const auto name = "Pad " + std::to_string(pad + 1);
+					p.push_back(ParamDef::Menu(modulePrefix(i) + padId(pad, PAD_STROKE_ID), name + " Stroke", strokes));
+					p.push_back(ParamDef::Float(modulePrefix(i) + padId(pad, PAD_PLACE_ID), name + " Place", -1.0f, 1.0f, 0.0f, ""));
+					p.push_back(ParamDef::Float(modulePrefix(i) + padId(pad, PAD_FORCE_ID), name + " Force", 0.0f, toFloat(drums::MOST_PAD_FORCE), 1.0f, "x"));
+				}
 			return p;
 		}();
 
 		return defs;
 	}
+
+	std::string ParameterRegistry::padId(int pad, const char *what) { return "pad" + std::to_string(pad + 1) + "_" + what; }
 
 	std::string ParameterRegistry::roomSurfaceId(RoomSurface surface)
 	{

@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "models/BodyDesign.hpp"
 #include "models/DrumId.hpp"
+#include "models/DrumPad.hpp"
 #include "models/DrumStroke.hpp"
 #include "models/ExciterType.hpp"
 #include "models/FluteId.hpp"
@@ -103,6 +104,7 @@ namespace instrument
 		LfoParams &lfoAt(int slot) { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
+		DrumPads pads; // of a drum whose keys are strokes
 		bool pulledOff = false; // plucked by the finger that leaves it: `pos` is a share of what sounds, not of the whole string
 
 		// Whether the player's own mouth makes the sound.

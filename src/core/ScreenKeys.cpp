@@ -1,21 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ScreenKeys.h"
+#include "core/Engine.h"
 
 namespace instrument
 {
-	void ScreenKeys::push(int note, float velocity)
+	void ScreenKeys::play(int note, float velocity, int module)
 	{
 		const auto slot = fifo.write(1);
-		slot.forEach([&](int index) { keys[static_cast<std::size_t>(index)] = {note, velocity}; });
+		slot.forEach([&](int index) { keys[static_cast<std::size_t>(index)] = {note, velocity, module}; });
 	}
 
-	void ScreenKeys::drain(juce::MidiBuffer &midi)
+	void ScreenKeys::drain(juce::MidiBuffer &midi, Engine &engine)
 	{
 		const auto ready = fifo.read(fifo.getNumReady());
 		ready.forEach([&](int index)
 		{
 			const auto &key = keys[static_cast<std::size_t>(index)];
+			if (key.module != EVERYONE)
+			{
+				if (key.velocity > 0.0f)
+					engine.noteOn(key.note, key.velocity, 1u << key.module);
+				else
+					engine.noteOff(key.note, -1.0f, 1u << key.module);
+				return;
+			}
 			midi.addEvent(key.velocity > 0.0f ? juce::MidiMessage::noteOn(1, key.note, key.velocity) : juce::MidiMessage::noteOff(1, key.note), 0);
 		});
 	}

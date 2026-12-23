@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/EditorHarness.hpp"
+#include "core/DrumConstants.hpp"
+#include "core/InstrumentBuilder.h"
 #include "core/PhraseEdit.h"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
+#include "style/IconLibrary.h"
 #include "widgets/LanePhrase.h"
 #include "widgets/PhraseEditor.h"
 #include "widgets/RollPicker.h"
@@ -46,6 +51,20 @@ int main()
 		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
 		passed &= ok;
 	};
+
+	// Every button of a row has its drawing in its middle.
+	bool centred = true;
+	for (const auto &entry : ICON_FILES)
+		if (const auto *icon = IconLibrary::getInstance().find(entry.file))
+		{
+			const auto off = icon->outline.getBounds().getCentre() - icon->canvas.getCentre();
+			if (entry.id != IconId::play /* a triangle hangs by its weight */ && off.getDistanceFromOrigin() > 0.08f * icon->canvas.getWidth())
+			{
+				std::printf("    %s is off by %.0f, %.0f\n", entry.file, off.x, off.y);
+				centred = false;
+			}
+		}
+	check(centred, "every icon stands in the middle of its button");
 
 	auto &pages = w.pages();
 	check(pages.count() == 1 && pages.first() == 0, "one page at first");
@@ -102,6 +121,34 @@ int main()
 	dragMouse(lane, away, away, 0, 2);
 	check(!step.gate.load(), "a double click removes it");
 	check(w.processor->edits().move(false) && step.gate.load(), "undo brings it back");
+
+	// A drum: its strokes by name, each where the hand lands.
+	auto &state = w.processor->getAPVTS();
+	if (auto *menu = control<ParamMenu>(*w.editor, "m3_geom"))
+		menu->choose(GEOM_MEMBRANE);
+	set(state, "m3_exciter", static_cast<float>(ExciterStrike));
+	frames(*w.editor);
+	const InstrumentBuilder builder;
+	builder.choose(KnobWriter(state, "m3_"), drums::PARAMETER, DrumDjembe);
+	frames(*w.editor);
+	auto &drum = w.lane(2);
+	auto &stroke = data.steps(2)[0];
+	const auto low = [&](float height) { const auto f = drum.field(0); return juce::Point<float>(f.getCentreX(), f.getBottom() - height * f.getHeight()); };
+	stroke.note.store(36 + 4); // a slap, at 0.9 of the way to the rim
+	stroke.gate.store(true);
+	frames(*w.editor);
+	check(std::abs(drum.strokeAt(0).y - low(0.9f).y) < 1.0f, "a stroke is drawn where the hand lands");
+	w.click(drum, low(0.2f));
+	check(std::abs(drum.strokeAt(0).y - low(0.2f).y) < 1.0f && stroke.strikeZone.load() < 0.0f, "it can be brought anywhere on the head");
+	auto again = std::make_unique<SequencerData>();
+	again->fromXml(*data.toXml());
+	check(std::abs(again->steps(2)[0].strikeZone.load() - stroke.strikeZone.load()) < 1e-4f, "and the session keeps it there");
+	builder.choose(KnobWriter(state, "m3_"), drums::PARAMETER, DrumBayan);
+	data.steps(2)[1].note.store(38); // no stroke on that key
+	frames(*w.editor);
+	const auto second = drum.field(1).getCentre();
+	w.click(drum, second);
+	check(data.steps(2)[1].note.load() == 36, "a silent key gives way to the first that plays");
 
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");

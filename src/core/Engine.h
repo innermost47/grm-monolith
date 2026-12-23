@@ -46,9 +46,10 @@ namespace instrument
 		// The note sounding on sequencer track `moduleIdx` slides to `noteNum` without a new attack; a module that no
 		// longer sounds (silenced by the safety net) plays `noteNum` afresh instead.
 		void glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
-		void noteOn(int note, float velocity);
+		static constexpr unsigned EVERY_MODULE = ~0u;
+		void noteOn(int note, float velocity, unsigned modules = EVERY_MODULE); // one bit each
 		// `velocity` of the lift for the modules played by it; negative: as the key was struck.
-		void noteOff(int note, float velocity = -1.0f);
+		void noteOff(int note, float velocity = -1.0f, unsigned modules = EVERY_MODULE);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down);
 		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.

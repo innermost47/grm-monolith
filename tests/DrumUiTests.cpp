@@ -6,10 +6,12 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/ModulePower.hpp"
+#include "core/ParameterRegistry.h"
 #include "models/ModuleGeom.hpp"
 #include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
-#include "widgets/DrumKeyboard.h"
+#include "widgets/HeadMap.h"
+#include "widgets/PadGrid.h"
 #include "widgets/ModuleCard.h"
 #include "widgets/ModulePowerSwitch.h"
 #include <cmath>
@@ -61,8 +63,9 @@ int main(int argc, char **argv)
 	// A played key lights up, and only that one.
 	set(state, "m1_drum", static_cast<float>(instrument::DrumDjembe));
 	flushChanges();
-	auto *keys = findVisible<DrumKeyboard>(editor, [](const auto &) { return true; });
-	check(keys != nullptr, "the drum shows its keys");
+	frames(editor);
+	auto *keys = named<PadGrid>(editor, "Pads");
+	check(keys != nullptr, "the drum shows its pads");
 	if (!keys)
 		return 1;
 	constexpr int SLAP = 4, BLOCK = 512;
@@ -74,20 +77,44 @@ int main(int argc, char **argv)
 	for (int attempt = 0; attempt < 100 && keys->glowOf(SLAP) == 0.0f; ++attempt)
 	{
 		juce::MidiBuffer strike;
-		strike.addEvent(juce::MidiMessage::noteOff(1, 48 + SLAP), 0);
-		strike.addEvent(juce::MidiMessage::noteOn(1, 48 + SLAP, 0.8f), 1);
+		strike.addEvent(juce::MidiMessage::noteOff(1, 60 + SLAP), 0);
+		strike.addEvent(juce::MidiMessage::noteOn(1, 60 + SLAP, 0.8f), 1);
 		play(strike);
 		keys->refresh(1.0);
 		flushChanges();
 	}
 	int lit = 0;
-	for (int key = 0; key < 12; ++key)
+	for (int key = 0; key < instrument::DRUM_PADS; ++key)
 		lit += keys->glowOf(key) > 0.0f;
-	check(keys->glowOf(SLAP) > 0.9f && lit == 1, "a played key lights up, alone");
+	check(keys->glowOf(SLAP) > 0.9f && lit == 1, "a played key lights its pad, alone");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]) + "/drum-lit.png");
 	keys->refresh(3.0);
 	check(keys->glowOf(SLAP) == 0.0f, "and fades");
+	const auto pad = keys->padBounds(SLAP).getCentre();
+	dragMouse(*keys, pad, pad);
+	play({});
+	keys->refresh(0.0);
+	check(keys->glowOf(SLAP) == 1.0f && keys->getChosen() == SLAP, "a click plays a pad and chooses it");
+
+	// Its own map: another stroke, another place.
+	const auto knob = [&](const char *what) { return state.getRawParameterValue(juce::String("m1_") + instrument::ParameterRegistry::padId(SLAP, what))->load(); };
+	auto *stroke = control<ParamMenu>(editor, juce::String("m1_") + instrument::ParameterRegistry::padId(SLAP, instrument::PAD_STROKE_ID));
+	check(stroke && stroke->getText() == "As built: Slap", "its stroke is named");
+	auto *head = named<HeadMap>(editor, "Drum head");
+	if (!head || !stroke)
+		return 1;
+	const auto mark = head->markOf(SLAP), centre = head->getLocalBounds().toFloat().getCentre();
+	dragMouse(*head, mark, centre + (mark - centre) * 0.5f);
+	frames(editor);
+	check(std::abs(knob("place") + 0.45f) < 0.02f, "its mark on the head is pulled towards the centre");
+	stroke->choose(1);
+	frames(editor);
+	check(stroke->getText() == "Bass", "it can play another stroke");
+	check(press(editor, "As built") && knob("place") == 0.0f && knob("stroke") == 0.0f, "one button gives it back its own");
+	check(processor->edits().move(false) && knob("stroke") == 1.0f, "and undo the other");
+	set(state, juce::String("m1_") + instrument::ParameterRegistry::padId(SLAP, instrument::PAD_STROKE_ID), 0.0f);
+	frames(editor);
 
 	// From a card of Overview, the same.
 	showView(*processor, editor, instrument::MainView::Overview);

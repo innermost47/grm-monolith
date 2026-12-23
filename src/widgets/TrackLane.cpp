@@ -4,6 +4,7 @@
 #include "MenuPill.h"
 #include <cmath>
 #include "../PluginProcessor.h"
+#include "../core/Drums.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/PhraseEdit.h"
 #include "../core/StepCurves.h"
@@ -12,6 +13,7 @@
 #include "../style/Theme.hpp"
 #include "../style/BrushStroke.h"
 #include "../style/TextWidth.h"
+#include "PadGrid.h"
 #include "StepEditor.h"
 
 namespace
@@ -22,6 +24,8 @@ namespace
 	constexpr float VELOCITY_TRAVEL = 90.0f;		  // px of a sideways drag, from silent to full
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
+	constexpr int PADS_WIDTH = 372, PADS_HEIGHT = 236;
+	constexpr auto LOW = static_cast<float>(instrument::PARAM_POSITION_MIN), HIGH = static_cast<float>(instrument::PARAM_POSITION_MAX);
 	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove };
 	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename };
 
@@ -32,7 +36,7 @@ namespace
 
 TrackLane::TrackLane(UiContext &context, int m)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), watcher(context.state, prefixOf(m), [this] { repaint(); }),
-	  position(context.state.getRawParameterValue(prefixOf(m) + "pos")), instrument(context, m),
+	  position(context.state.getRawParameterValue(prefixOf(m) + "pos")), kit(context, m), instrument(context, m),
 	  written(context, m, [this](int, int target) { return control(target); }),
 	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
@@ -118,8 +122,10 @@ void TrackLane::frame(double)
 		(playsPhrase() ? 16u : 0u) | (data.isAudible(module) ? 32u : 0u);
 	const int pattern = data.editedPattern.load();
 	const auto shown = data.phrases.get(pattern, module);
-	if (now != drawnState || pattern != drawnPattern || shown != drawnPhrase || std::abs(position->load() - drawnPosition) > 1e-4f)
+	const auto drums = kit.signature();
+	if (now != drawnState || pattern != drawnPattern || shown != drawnPhrase || drums != drawnKit || std::abs(position->load() - drawnPosition) > 1e-4f)
 	{
+		drawnKit = drums;
 		drawnState = now;
 		drawnPattern = pattern;
 		drawnPhrase = shown;
@@ -166,9 +172,28 @@ int TrackLane::stepAt(float x) const
 
 float TrackLane::strikeOf(const instrument::StepState &step) const
 {
-	const float own = step.strikeZone.load();
-	constexpr auto low = static_cast<float>(instrument::PARAM_POSITION_MIN), high = static_cast<float>(instrument::PARAM_POSITION_MAX);
-	return juce::jlimit(0.0f, 1.0f, own >= 0.0f ? own : (position->load() - low) / (high - low));
+	const float own = step.strikeZone.load(), zone = own > instrument::SEQ_ARTICULATION_INHERIT ? own : (position->load() - LOW) / (HIGH - LOW);
+	if (!kit.plays())
+		return juce::jlimit(0.0f, 1.0f, zone);
+	return static_cast<float>(instrument::Drums::landing(kit.stroke(instrument::Drums::padOf(step.note.load())), LOW + zone * (HIGH - LOW)));
+}
+
+void TrackLane::strikeAt(instrument::StepState &step, float height) const
+{
+	height = juce::jlimit(0.0f, 1.0f, height);
+	if (!kit.plays())
+		return step.strikeZone.store(height);
+	// The knob goes where it sends this stroke of the hand there.
+	const auto knob = static_cast<float>(instrument::Drums::strikePoint(kit.stroke(instrument::Drums::padOf(step.note.load())), height));
+	step.strikeZone.store(juce::jlimit(-instrument::SEQ_ZONE_BEYOND, 1.0f + instrument::SEQ_ZONE_BEYOND, (knob - LOW) / (HIGH - LOW)));
+}
+
+juce::String TrackLane::nameOf(const instrument::StepState &step) const
+{
+	if (!kit.plays())
+		return juce::String(instrument::Tuning::noteName(step.note.load()));
+	const auto stroke = kit.stroke(instrument::Drums::padOf(step.note.load()));
+	return stroke.plays() ? DrumKit::initials(stroke) : juce::String("-");
 }
 
 juce::Point<float> TrackLane::strokeAt(int step) const
@@ -183,12 +208,6 @@ float TrackLane::radiusOf(const instrument::StepState &step) const
 	return SMALLEST + (juce::jmin(LARGEST, box.getWidth() * 0.46f, box.getHeight() * 0.2f) - SMALLEST) * step.velocity.load();
 }
 
-void TrackLane::strikeAt(instrument::StepState &step, int index, float y) const
-{
-	const auto area = field(index);
-	step.strikeZone.store(juce::jlimit(0.0f, 1.0f, (area.getBottom() - y) / juce::jmax(1.0f, area.getHeight())));
-}
-
 void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool heard) const
 {
 	const auto &step = data.steps(module)[static_cast<size_t>(index)];
@@ -199,7 +218,7 @@ void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool hear
 	g.fillRoundedRectangle(box, 8.0f);
 	g.setColour(juce::Colour(on ? p.warmWhite : p.coolGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(juce::String(instrument::Tuning::noteName(step.note.load())), noteBounds(index).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+	g.drawFittedText(nameOf(step), noteBounds(index).toNearestInt(), juce::Justification::centred, 1, 0.6f);
 	const auto centre = strokeAt(index);
 	if (!on)
 	{
@@ -286,7 +305,11 @@ void TrackLane::mouseMove(const juce::MouseEvent &e)
 	if (step < 0)
 		setTooltip({});
 	else if (noteBounds(step).contains(e.position))
-		setTooltip("Click for the note and the curves of the steps. The wheel moves the note.");
+	{
+		const auto stroke = kit.plays() ? kit.stroke(instrument::Drums::padOf(data.steps(module)[static_cast<size_t>(step)].note.load())) : instrument::DrumStroke{};
+		setTooltip(kit.plays() ? (stroke.plays() ? juce::String(stroke.name) : juce::String("No stroke")) + ". Click for the strokes and the curves of the steps. The wheel changes the stroke."
+							   : juce::String("Click for the note and the curves of the steps. The wheel moves the note."));
+	}
 	else if (isLit(step) && slideBounds(step).contains(e.position))
 		setTooltip("Slide to the next step, with no new attack");
 	else
@@ -328,8 +351,10 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 	moved = false;
 	placed = !lit;
 	// The stroke comes under the hand, unless the hand is already on it.
+	if (!lit && kit.plays())
+		state.note.store(kit.playing(state.note.load())); // a silent key would write nothing
 	if (!lit || (!e.mods.isShiftDown() && strokeAt(step).getDistanceFrom(e.position) > radiusOf(state) + REACH))
-		strikeAt(state, step, e.position.y);
+		strikeAt(state, (field(step).getBottom() - e.position.y) / juce::jmax(1.0f, field(step).getHeight()));
 	state.gate.store(true);
 	heldStrike = strikeOf(state);
 	heldVelocity = state.velocity.load();
@@ -348,7 +373,7 @@ void TrackLane::mouseDrag(const juce::MouseEvent &e)
 	// The hand goes one way or the other: the longer one is what it means.
 	if (std::abs(way.y) >= std::abs(way.x))
 	{
-		state.strikeZone.store(juce::jlimit(0.0f, 1.0f, heldStrike - way.y / juce::jmax(20.0f, field(held).getHeight())));
+		strikeAt(state, heldStrike - way.y / juce::jmax(20.0f, field(held).getHeight()));
 		instrument::SequencerData::setVelocity(state, heldVelocity);
 	}
 	else
@@ -387,7 +412,8 @@ void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheel
 	edit([&]
 	{
 		if (noteBounds(step).contains(e.position))
-			state.note.store(juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, state.note.load() + way));
+			state.note.store(kit.plays() ? DrumKit::keyOf(kit.nextPad(instrument::Drums::padOf(state.note.load()), way > 0 ? 1 : -1))
+									 : juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, state.note.load() + way));
 		else if (state.gate.load())
 		{
 			const float now = state.hardness.load() >= 0.0f ? state.hardness.load() : static_cast<float>(std::pow(state.velocity.load(), instrument::MIDI_VELOCITY_HARDNESS_CURVE));
@@ -401,11 +427,22 @@ void TrackLane::openStep(int index)
 	auto &step = data.steps(module)[static_cast<size_t>(index)];
 	juce::Component::SafePointer<TrackLane> self(this);
 	const auto target = noteBounds(index);
-	auto notes = std::make_unique<NoteGridPicker>(target.getWidth(), step.note.load(), colour, [self, &step](int note)
+	const auto write = [self, &step](int note)
 	{
 		if (self != nullptr)
 			self->edit([&] { step.note.store(note); step.gate.store(true); });
-	});
+	};
+	std::unique_ptr<juce::Component> notes;
+	if (kit.plays())
+	{
+		auto pads = std::make_unique<PadGrid>(ui, module); // it stays open: one looks for a stroke by ear
+		pads->setSize(PADS_WIDTH, PADS_HEIGHT);
+		pads->choose(instrument::Drums::padOf(step.note.load()));
+		pads->onPress = [write](int pad) { write(DrumKit::keyOf(pad)); };
+		notes = std::move(pads);
+	}
+	else
+		notes = std::make_unique<NoteGridPicker>(target.getWidth(), step.note.load(), colour, write);
 	auto curves = std::make_unique<StepCurveLanes>(data, ui.processor.edits(), [self](int, int control) { return self != nullptr ? self->control(control) : instrument::ControlView{}; },
 		module, index, juce::Range<int>(first, last), colour);
 	StepEditor::show(*this, target.toNearestInt(), std::make_unique<StepEditor>(std::move(notes), std::move(curves)));
@@ -421,7 +458,7 @@ void TrackLane::showStepMenu(int index)
 	menu.addItem(Slide, "Slide to the next step", true, step.gate.load() && step.slide.load());
 	menu.addItem(Hold, "Hold until the next attack or stop", true, step.gate.load() && step.hold.load());
 	menu.addSeparator();
-	menu.addItem(StrikeFollows, juce::String(watcher.view("pos").label) + " follows the module", true, step.strikeZone.load() < 0.0f);
+	menu.addItem(StrikeFollows, juce::String(watcher.view("pos").label) + " follows the module", true, step.strikeZone.load() <= instrument::SEQ_ARTICULATION_INHERIT);
 	menu.addItem(HardnessFollows, juce::String(watcher.view("hardness").label) + " follows the velocity", true, step.hardness.load() < 0.0f);
 	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(localAreaToGlobal(column(index).toNearestInt())), [self = juce::Component::SafePointer<TrackLane>(this), index, &step](int result)
 	{

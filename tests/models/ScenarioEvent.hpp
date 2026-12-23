@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "models/StepTouch.hpp"
 
 namespace grmtest
 {
@@ -27,6 +28,7 @@ namespace grmtest
 		std::string parameterId;
 		float parameterValue = 0.0f;
 		std::vector<std::pair<std::string, float>> sound;
+		instrument::StepTouch touch{};
 
 		static ScenarioEvent noteOn(double timeSeconds, int note, float velocity)
 		{

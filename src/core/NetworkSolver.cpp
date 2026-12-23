@@ -3,6 +3,7 @@
 #include "core/NetworkSolver.h"
 #include "core/BodyDesigns.h"
 #include "core/DrumConstants.hpp"
+#include "core/Drums.h"
 #include "core/LoadedHead.h"
 #include "core/FluteConstants.hpp"
 #include "core/GestureRouting.h"
@@ -118,6 +119,10 @@ namespace instrument
 			m.tension = s[p + "tension"];
 			m.drum = readChoice(s, p + drums::PARAMETER);
 			LoadedHead::of(m.drum); // solved here, only read by the audio thread
+			if (Drums::playsStrokes(m))
+				for (int pad = 0; pad < DRUM_PADS; ++pad)
+					m.pads[static_cast<size_t>(pad)] = {readChoice(s, p + ParameterRegistry::padId(pad, PAD_STROKE_ID)),
+						s.get(p + ParameterRegistry::padId(pad, PAD_PLACE_ID), 0.0f), s.get(p + ParameterRegistry::padId(pad, PAD_FORCE_ID), 1.0f)};
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
 			m.flute = readChoice(s, p + flutes::PARAMETER);
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);

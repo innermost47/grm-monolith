@@ -304,7 +304,11 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/home/HomeRows.cpp
     src/widgets/home/RecentLine.cpp
     src/widgets/home/StartCard.cpp
-    src/widgets/DrumKeyboard.cpp
+    src/widgets/DrumKit.cpp
+    src/widgets/PadGrid.cpp
+    src/widgets/HeadMap.cpp
+    src/widgets/PadSettings.cpp
+    src/widgets/PadBoard.cpp
     src/widgets/EquationsPanel.cpp
     src/widgets/FocusPage.cpp
     src/widgets/GestureCircle.cpp

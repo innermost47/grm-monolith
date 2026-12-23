@@ -483,7 +483,7 @@ namespace instrument
 	{
 		++attacks[i];
 		if (Drums::playsStrokes(m.modules[i]))
-			struckKeys[i] |= 1u << Drums::keyOf(strokeKey[i]);
+			struckKeys[i] |= 1u << Drums::padOf(strokeKey[i]);
 		// A new stroke replaces this wire's key history, never another module's.
 		openKey[i] = -1;
 		fingerPosition[i] = 0.0;
@@ -754,8 +754,12 @@ namespace instrument
 			params.pos = fingerPosition[i];
 			params.pulledOff = true;
 		}
-		if (moduleStrikeZone[i] >= 0.0)
-			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
+		if (moduleStrikeZone[i] > SEQ_ARTICULATION_INHERIT)
+		{
+			// From one stroke of a drum to the next the hand is elsewhere: the zone may go beyond the knob to reach the whole head.
+			const double zone = params.geom == GEOM_MEMBRANE ? moduleStrikeZone[i] : std::clamp(moduleStrikeZone[i], 0.0, 1.0);
+			params.pos = PARAM_POSITION_MIN + zone * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
+		}
 		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Guzheng)

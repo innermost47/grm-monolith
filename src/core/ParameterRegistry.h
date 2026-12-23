@@ -17,6 +17,7 @@ namespace instrument
 		static const std::vector<ParamDef> &definitions();
 
 		// "m1_" .. "m4_" for module index 0..3.
+		static std::string padId(int pad, const char *what); // "pad3_place", without the module
 		static std::string modulePrefix(int moduleIndex);
 
 		// Id suffix of the module parameter an LFO target modulates ("" for none, "pan" for pan...).

@@ -79,7 +79,7 @@ namespace instrument
 	double MembraneTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
 		// The knob moves every stroke of the hand around the place it is written at.
-		const double pos = std::clamp(p.pos + p.stroke.pos - drums::NEUTRAL, PARAM_POSITION_MIN, PARAM_POSITION_MAX);
+		const double pos = Drums::landing(p.stroke, p.pos);
 		const double bare = p.density * p.thickness * surfaceArea(p, f0);
 		if (const auto *head = LoadedHead::of(p.drum))
 		{

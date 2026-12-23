@@ -45,7 +45,7 @@ juce::Rectangle<float> IconLibrary::readCanvas(const juce::XmlElement& svg)
 {
 	const auto viewBox = juce::StringArray::fromTokens(svg.getStringAttribute("viewBox"), " ,", "");
 	if (viewBox.size() == 4)
-		return { 0.0f, 0.0f, viewBox[2].getFloatValue(), viewBox[3].getFloatValue() };
+		return { viewBox[0].getFloatValue(), viewBox[1].getFloatValue(), viewBox[2].getFloatValue(), viewBox[3].getFloatValue() };
 	return { 0.0f, 0.0f, (float)svg.getDoubleAttribute("width"), (float)svg.getDoubleAttribute("height") };
 }
 
