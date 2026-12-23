@@ -46,6 +46,13 @@ double PhraseSheet::playhead() const
 	return sequencer.phrasePattern.load() == pattern ? sequencer.phrasePositions[static_cast<std::size_t>(track)].load() : -1.0;
 }
 
+void PhraseSheet::followPlayhead()
+{
+	const double at = playhead();
+	if (at >= 0.0 && gestures == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() && (at < shown.start || at > shown.end))
+		setView(at, at + shown.end - shown.start);
+}
+
 void PhraseSheet::begin()
 {
 	if (gestures++ == 0)

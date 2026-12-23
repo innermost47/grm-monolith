@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 108, TIGHT_LANE = 82, LEAST_LANE = 66, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230;
+	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 108, TIGHT_LANE = 82, LEAST_LANE = 66, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78;
 	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
 	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
 	constexpr int lanesHeight(int lane) { return HEADER + ROWS * (lane + GAP) + GAP; }
@@ -16,7 +16,7 @@ namespace
 SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
-	  follow(ui::IconId::crosshair, "The steps and the phrases follow the playhead", IconButton::Behaviour::toggle), dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
+	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
 {
 	addAndMakeVisible(patterns);
@@ -41,6 +41,8 @@ SequencerDock::SequencerDock(UiContext &context)
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
 	addChildComponent(whole);
 	follow.setName("Lanes follow");
+	follow.setTooltip("The bars, the phrases and the roll go where the playhead is. Off, they stay where they are left.");
+	follow.setClickingTogglesState(true);
 	follow.setToggleState(ui.view.pagesFollow.load(), juce::dontSendNotification);
 	follow.onClick = [this] { ui.view.pagesFollow.store(follow.getToggleState()); };
 	addAndMakeVisible(follow);
@@ -129,13 +131,16 @@ void SequencerDock::resized()
 	auto area = getLocalBounds().reduced(12, 0);
 	auto header = area.removeFromTop(HEADER).reduced(0, 7);
 	header.removeFromLeft(84);
-	for (auto *button : {&eraser, &dice, &follow, &whole})
+	const auto right = [&header](juce::Component &button, int width)
 	{
-		if (!button->isVisible())
-			continue;
-		button->setBounds(header.removeFromRight(header.getHeight()));
+		if (!button.isVisible())
+			return;
+		button.setBounds(header.removeFromRight(width));
 		header.removeFromRight(6);
-	}
+	};
+	for (auto *button : {&eraser, &dice, &whole})
+		right(*button, header.getHeight());
+	right(follow, FOLLOW);
 	header.removeFromRight(4);
 	patterns.setBounds(header);
 	area.removeFromBottom(GAP);

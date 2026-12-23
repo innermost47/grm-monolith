@@ -38,7 +38,8 @@ private:
 	UiContext &ui;
 	instrument::SequencerData &data;
 	PatternSelector patterns;
-	IconButton whole, follow, dice, eraser;
+	IconButton whole, dice, eraser;
+	juce::TextButton follow{"Follow"}; // in words: whoever is carried away must find it at once
 	int detailed = -1;
 	std::vector<std::unique_ptr<TrackLane>> lanes;
 	PhraseEditor phraseEditor;

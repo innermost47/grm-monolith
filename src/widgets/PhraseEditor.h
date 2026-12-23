@@ -78,7 +78,7 @@ private:
 	RollPicker rolls;
 	Segments source;
 	juce::ComboBox knobs, snap;
-	IconButton pencil, loop, ghosts, followHead, fit, whole;
+	IconButton pencil, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};
 

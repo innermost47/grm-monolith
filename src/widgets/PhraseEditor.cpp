@@ -36,7 +36,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(context, roll, sheet),
 	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
 	  pencil(ui::IconId::pencil, "Pencil: a click writes a note", IconButton::Behaviour::toggle), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
-	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle), followHead(ui::IconId::crosshair, "Follow the playhead", IconButton::Behaviour::toggle),
+	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle),
 	  fit(ui::IconId::fitWidth, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
 	setName("Phrase editor");
@@ -92,8 +92,6 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 		sheet.ghosts = ghosts.getToggleState();
 		roll.repaint();
 	};
-	followHead.setToggleState(true, juce::dontSendNotification);
-	followHead.onClick = [this] { sheet.followPlayhead = followHead.getToggleState(); };
 	fit.setName("Whole phrase");
 	fit.onClick = [this]
 	{
@@ -116,7 +114,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
 		addAndMakeVisible(child);
 	for (int i = 0; i < MOST_CURVES; ++i)
 	{
@@ -268,9 +266,8 @@ void PhraseEditor::frame(double elapsed)
 	followSteps();
 	sheet.refresh();
 	sheet.recording = ui.processor.take().isOn();
-	const auto &view = sheet.view();
-	if (const double at = sheet.playhead(); sheet.followPlayhead && at >= 0.0 && !isMouseButtonDown(true) && (at < view.start || at > view.end))
-		sheet.setView(at, at + view.end - view.start);
+	if (ui.view.pagesFollow.load())
+		sheet.followPlayhead();
 	keys.advance(elapsed);
 	roll.movePlayhead();
 	for (auto &lane : lanes)
@@ -468,7 +465,6 @@ void PhraseEditor::resized()
 	left(lengthLabel, 40, 0);
 	left(length, 48, 3 * GAP);
 	left(ghosts, BUTTON);
-	left(followHead, BUTTON);
 	left(fit, BUTTON);
 	right(close_, 64);
 	right(whole, BUTTON);

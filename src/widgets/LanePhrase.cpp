@@ -136,9 +136,8 @@ void LanePhrase::frame(double elapsed)
 	sheet.refresh();
 	if (whole && sheet.drawn().length != length) // as it was: all of it
 		sheet.fit();
-	const auto &view = sheet.view();
-	if (const double at = sheet.playhead(); ui.view.pagesFollow.load() && at >= 0.0 && !isMouseButtonDown(true) && (at < view.start || at > view.end))
-		sheet.setView(at, at + view.end - view.start);
+	if (ui.view.pagesFollow.load())
+		sheet.followPlayhead();
 	board().movePlayhead();
 	if (keys.isVisible())
 		keys.advance(elapsed);

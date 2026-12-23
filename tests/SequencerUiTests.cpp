@@ -101,8 +101,11 @@ int main()
 	playhead(SEQ_STEPS + 7);
 	check(dial.shown().at == 0.75 && w.lane(0).getLoop().getDial().shown().at == 0.5, "every dial turns at its own pace");
 	playhead(0);
-	check(press(*w.editor, "Lanes follow") == true, "they can be asked not to");
-	w.processor->viewState().pagesFollow.store(false);
+	auto *follow = button(*w.editor, "Follow");
+	check(follow != nullptr && follow->getToggleState(), "a button says that they do, in words");
+	if (follow != nullptr)
+		follow->setToggleState(false, juce::sendNotificationSync);
+	check(!w.processor->viewState().pagesFollow.load(), "they can be asked not to");
 	check(playhead(SEQ_STEPS + 1) == 0, "then they stay");
 	data.selectPattern(3);
 	frames(*w.editor);
@@ -245,6 +248,21 @@ int main()
 	roll.mouseWheelMove(mouse(roll, free, free, juce::ModifierKeys(juce::ModifierKeys::shiftModifier), 0, false), {0.0f, -0.25f, false, false, false});
 	check(view.start > from, "with Shift, along time");
 	check(press(*written, "m2_zoom_out") && press(*written, "m2_fit_phrase") && span() >= 16.0, "and all of it again");
+	// The phrase in its lane, then in the roll: they stay where they are left unless asked to follow.
+	const auto follows = [&](const PhraseSheet &sheet, bool asked)
+	{
+		w.processor->viewState().pagesFollow.store(asked);
+		data.phrasePattern.store(3);
+		data.phrasePositions[1].store(13.0);
+		frames(*w.editor, 2);
+		const bool there = sheet.view().start <= 13.0 && sheet.view().end >= 13.0;
+		data.phrasePattern.store(-1);
+		return there;
+	};
+	for (int i = 0; i < 8 && written->getSheet().view().end >= 13.0; ++i)
+		press(*written, "m2_zoom_in");
+	check(!follows(written->getSheet(), false) && follows(written->getSheet(), true), "a phrase follows the playhead when it is asked to");
+	press(*written, "m2_fit_phrase");
 	const auto *keys = named<PhraseKeys>(*written, "Phrase keys");
 	check(keys != nullptr && std::abs(keys->rowOf(60).getCentreY() + keys->getY() - roll.getY() - roll.getFrame().row(60).getCentreY()) < 0.5f, "a piano names the notes, key by row");
 	check(press(*w.editor, "m2_bar_more") && data.phrases.edit(3, 1).length == 20.0 && press(*w.editor, "m2_bar_less") && data.phrases.edit(3, 1).length == 16.0, "a phrase has its bars too");

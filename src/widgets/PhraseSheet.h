@@ -37,6 +37,7 @@ public:
 
 	const instrument::PhraseView &view() const { return shown; }
 	void setView(double start, double end);
+	void followPlayhead(); // the page that holds it, when it has left the one shown
 	void keepRows(double low, double high) { shown.low = low; shown.high = high; } // only the notes show them
 	void fit() { setView(0.0, phrase().length); }
 	void select(double from, double to); // the same moment twice: nothing
@@ -50,7 +51,7 @@ public:
 	void duplicate(instrument::PhraseLanes lanes);
 
 	double snap = instrument::SEQ_STEP_IN_QUARTERS; // quarter notes, 0: free
-	bool pencil = false, ghosts = true, followPlayhead = true, recording = false;
+	bool pencil = false, ghosts = true, recording = false;
 	instrument::PhraseClip clipboard;
 	std::function<void()> onChange; // the view or the phrase
 	// Before anything goes; without it, nothing is asked. A detail is a note or a point, not all of them.
