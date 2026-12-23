@@ -15,7 +15,8 @@
 class HomePanel final : public juce::Component
 {
 public:
-	HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window);
+	// `welcome`: opened by the application as it starts. The session of the last time lies behind it, which a hand may not expect.
+	HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome = false);
 
 	std::function<void()> onClose; // asked by a hand, once
 	void show(const juce::String &topic);
@@ -37,11 +38,12 @@ private:
 	void close();
 
 	UiContext &ui;
+	ProjectFlow *const unsaved; // the session of the last time, when it is not in its file
 	LogoPanel logo{"GRM Monolith"};
 	std::vector<Topic> topics;
 	std::unique_ptr<juce::Component> page;
 	juce::String shown;
-	juce::TextButton closeButton{"Close"};
+	juce::TextButton closeButton{"Close"}, resumeButton{"Resume unsaved session"};
 	AnalogSwitch atStart;
 	juce::Rectangle<int> atStartText, version;
 };

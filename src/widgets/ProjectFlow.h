@@ -22,6 +22,7 @@ public:
 	void open(); // asks which file
 	void open(const juce::File &file);
 	void start(const instrument::ProjectStart &start);
+	void resume(Then then); // the home that opened with the application is left: what lies behind it is the session of the last time
 	void close(Then then); // the window closes: what is not wanted goes back to its file
 
 private:

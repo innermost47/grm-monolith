@@ -119,7 +119,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	refreshDialog();
 	retiredHome.reset();
 	if (auto *alone = std::exchange(welcomed, true) ? nullptr : processor.standalone(); alone != nullptr && alone->showsHome())
-		showHome();
+		showHome(true);
 	auto &view = processor.viewState();
 	if (std::exchange(projectChanged, false) || view.look.read() != look)
 		buildDesk();
@@ -218,10 +218,10 @@ WindowSize GrmMonolithPluginEditor::windowSize()
 	return size;
 }
 
-void GrmMonolithPluginEditor::showHome()
+void GrmMonolithPluginEditor::showHome(bool welcome)
 {
 	closeHome();
-	home = std::make_unique<HomePanel>(context, project.get(), windowSize());
+	home = std::make_unique<HomePanel>(context, project.get(), windowSize(), welcome);
 	home->onClose = [this] { closeHome(); };
 	contentRoot.addAndMakeVisible(*home);
 	home->setBounds(contentRoot.getLocalBounds());

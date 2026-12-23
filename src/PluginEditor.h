@@ -39,7 +39,7 @@ public:
 	void showUpdate(const instrument::Release &release);
 	// Shows a dialog over the window, in place of the one shown (freed at the next frame, never from its button).
 	void presentDialog(std::unique_ptr<Modal> shown);
-	void showHome();
+	void showHome(bool welcome = false);
 	void closeHome();
 	void requestStandaloneClose(std::function<void()> finish);
 

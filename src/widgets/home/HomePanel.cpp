@@ -15,7 +15,8 @@ namespace
 	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30;
 }
 
-HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window) : ui(context), atStart(juce::Colour(ui::palette().gold))
+HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome)
+	: ui(context), unsaved(welcome && projects != nullptr && projects->getProject().isModified() ? projects : nullptr), atStart(juce::Colour(ui::palette().gold))
 {
 	setName("Home");
 	setWantsKeyboardFocus(true);
@@ -33,11 +34,18 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 		return std::make_unique<HomeDisplay>(window, ui.processor.preferences(), [this]
 		{
 			ui.show(instrument::MainView::Look, -1);
-			close();
+			onClose();
 		});
 	});
 	closeButton.onClick = [this] { close(); };
 	addAndMakeVisible(closeButton);
+	if (unsaved != nullptr)
+	{
+		resumeButton.setColour(juce::TextButton::buttonColourId, juce::Colour(ui::palette().gold));
+		resumeButton.setColour(juce::TextButton::textColourOffId, juce::Colour(ui::palette().obsidian));
+		resumeButton.onClick = [this] { onClose(); };
+		addAndMakeVisible(resumeButton);
+	}
 	atStart.setName("Show at start");
 	if (alone != nullptr)
 	{
@@ -75,7 +83,13 @@ void HomePanel::show(const juce::String &name)
 
 void HomePanel::close()
 {
-	if (onClose)
+	if (unsaved != nullptr)
+		unsaved->resume([safe = juce::Component::SafePointer<HomePanel>(this)]
+		{
+			if (safe != nullptr)
+				safe->onClose();
+		});
+	else if (onClose)
 		onClose();
 }
 
@@ -124,7 +138,9 @@ void HomePanel::resized()
 	atStart.setBounds(foot.removeFromLeft(46).withSizeKeepingCentre(46, 24));
 	atStartText = foot.withTrimmedLeft(10);
 	auto body = sheet().reduced(26, 18);
-	closeButton.setBounds(body.removeFromTop(HEAD - 18).removeFromRight(90));
+	auto head = body.removeFromTop(HEAD - 18);
+	closeButton.setBounds(head.removeFromRight(90));
+	resumeButton.setBounds(head.withTrimmedRight(GAP).removeFromRight(210));
 	if (page != nullptr)
 		page->setBounds(body.withTrimmedTop(12));
 }

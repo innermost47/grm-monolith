@@ -76,6 +76,22 @@ void ProjectFlow::start(const instrument::ProjectStart &start)
 	}, {});
 }
 
+void ProjectFlow::resume(Then then)
+{
+	if (!project.isModified())
+	{
+		then();
+		return;
+	}
+	auto shown = std::make_unique<Modal>("Resume the last session?");
+	shown->setMessage("The session you left " + (project.hasFile() ? "has changes that are not in " + quoted(project.name()) : juce::String("was never saved")) +
+					  ". Closing this window brings it back as it was. You can also start with four silent bodies.");
+	shown->addButton("Resume", std::move(then));
+	shown->addButton("Start empty", [this] { start(instrument::ProjectStarts::all().front()); }); // which offers to save it first
+	shown->addButton("Go back");
+	present(std::move(shown));
+}
+
 void ProjectFlow::close(Then then)
 {
 	leave(then, [this] { project.open(project.file()); });

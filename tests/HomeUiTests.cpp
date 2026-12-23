@@ -238,6 +238,57 @@ namespace
 		return held(home() == nullptr, __LINE__) ? 0 : 1;
 	}
 
+	// The application starts over a session that was never saved: the home says so, and leaving it asks.
+	int unsavedSession(const juce::File &folder)
+	{
+		juce::PropertySet settings;
+		Application app(folder, settings);
+		app.project().start(instrument::ProjectStarts::all()[1]);
+		set(app.state(), "m1_hardness", 0.61f);
+		flushChanges();
+		for (const bool empty : {false, true})
+		{
+			GrmMonolithPluginEditor editor(*app.processor);
+			frames(editor);
+			const auto home = [&editor] { return named<HomePanel>(editor, "Home"); };
+			const auto dialog = [&editor] { return findVisible<Modal>(editor, [](const Modal &m) { return !m.isDismissed(); }); };
+			if (!held(home() != nullptr && named<juce::Button>(*home(), "Resume unsaved session") != nullptr, __LINE__))
+				return 1;
+			editor.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+			if (!held(dialog() != nullptr, __LINE__))
+				return 1;
+			button(*dialog(), "Go back")->onClick();
+			frames(editor);
+			if (!held(home() != nullptr && dialog() == nullptr, __LINE__))
+				return 1;
+			button(*home(), "Close")->onClick();
+			if (!empty)
+			{
+				button(*dialog(), "Resume")->onClick();
+				frames(editor);
+				if (!held(home() == nullptr && std::abs(app.read("m1_hardness") - 0.61f) < 1e-6f && app.project().isModified(), __LINE__))
+					return 1;
+				// Opened by a hand, it lies over what one was doing: it closes without a word.
+				press(editor, "Home");
+				if (!held(home() != nullptr && named<juce::Button>(*home(), "Resume unsaved session") == nullptr, __LINE__))
+					return 1;
+				button(*home(), "Close")->onClick();
+				frames(editor);
+				if (!held(home() == nullptr && dialog() == nullptr, __LINE__))
+					return 1;
+				continue;
+			}
+			button(*dialog(), "Start empty")->onClick();
+			if (!held(dialog() != nullptr && app.read("m1_geom") != 0.0f, __LINE__)) // nothing is lost without a word
+				return 1;
+			button(*dialog(), "Don't save")->onClick();
+			frames(editor);
+			if (!held(home() == nullptr && app.read("m1_geom") == 0.0f && !app.project().isModified(), __LINE__))
+				return 1;
+		}
+		return 0;
+	}
+
 	// Each module chooses its controllers and its channel, on its own page or in the home; what the DAW sends is told apart by the channel.
 	int controllers(const juce::File &folder)
 	{
@@ -366,7 +417,7 @@ int main()
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-home");
 	folder.createDirectory();
-	const int failed = keepsEverything(folder) + window(folder) + controllers(folder) + inHost(folder);
+	const int failed = keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL HOME CHECKS PASSED\n" : "FAIL: %d of the home checks\n", failed);
 	return failed;
