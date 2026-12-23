@@ -45,13 +45,17 @@ public:
 	std::pair<double, double> stretch() const; // what an operation applies to: the selection, or the whole phrase
 	double snapped(double time, const juce::ModifierKeys &mods) const;
 
+	bool isLocked(int lane) const { return drawn().locked[static_cast<std::size_t>(lane)]; }
+	void lock(int lane, bool on);
+
 	void copy(instrument::PhraseLanes lanes);
 	void paste(int lane, double at);
 	void erase(instrument::PhraseLanes lanes);
 	void duplicate(instrument::PhraseLanes lanes);
 
 	double snap = instrument::SEQ_STEP_IN_QUARTERS; // quarter notes, 0: free
-	bool pencil = false, ghosts = true, recording = false;
+	bool framing = false; // a drag over the notes takes them in a frame, instead of writing one
+	bool ghosts = true, recording = false;
 	instrument::PhraseClip clipboard;
 	std::function<void()> onChange; // the view or the phrase
 	// Before anything goes; without it, nothing is asked. A detail is a note or a point, not all of them.

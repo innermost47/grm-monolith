@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include <bitset>
 #include <vector>
 #include "models/GesturePoint.hpp"
 #include "models/LfoTarget.hpp"
@@ -9,6 +10,10 @@
 
 namespace instrument
 {
+	// The lanes of a phrase: the notes (NOTE_LANE), then a curve for each knob, by LfoTarget.
+	using PhraseLanes = std::bitset<LfoRateBase>;
+	constexpr int NOTE_LANE = LfoNone;
+
 	// What a sequencer track plays instead of its steps: notes held at any moment and continuous curves of the
 	// module's knobs. Its length has nothing to do with the pattern's bar, and an empty stretch costs nothing.
 	// Shared between threads as an immutable object (PhraseBank): edit a copy, arrange() it, publish it.
@@ -25,6 +30,7 @@ namespace instrument
 		std::array<Curve, LfoRateBase> curves;	// by time, one per knob an LFO can move
 		std::vector<double> reach;				// latest end among notes 0..i (arrange)
 		bool automates = false;					// its curves play even over the steps
+		PhraseLanes locked;						// what no hand and no take changes any more
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }

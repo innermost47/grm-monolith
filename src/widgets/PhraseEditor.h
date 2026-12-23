@@ -12,6 +12,7 @@
 #include "PhraseSheet.h"
 #include "RollPicker.h"
 #include "MenuPill.h"
+#include "NumberDrag.h"
 #include "Segments.h"
 #include "TrackKnobs.h"
 #include "UiContext.h"
@@ -55,7 +56,9 @@ private:
 	void fillShapes(juce::PopupMenu &menu, int target, int firstId) const;
 	void chooseShape(int target, juce::Component &from);
 	void applyShape(int target, int index);
-	void setLength(const juce::String &text);
+	void setLength(double quarters); // asks first when notes would go
+	void pullLength(int bars, bool done);
+	instrument::Phrase resized(instrument::Phrase phrase, double quarters) const;
 	int room() const; // for how many curves
 	instrument::ControlView control(int target) const { return trackKnobs.control(target); }
 
@@ -72,13 +75,15 @@ private:
 	PhraseRoll roll;
 	PhraseKeys keys;
 	std::vector<Lane> lanes;
-	juce::Label name, lengthLabel, length, readout;
+	juce::Label name, lengthLabel, readout;
+	NumberDrag length{"Phrase length"};
+	std::optional<instrument::Phrase> pulled; // the phrase as it was, while its length is in the hand
 	InstrumentName instrument;
 	MenuPill kind{"Roll"};
 	RollPicker rolls;
 	Segments source;
 	juce::ComboBox knobs, snap;
-	IconButton pencil, loop, ghosts, fit, whole;
+	IconButton select, lock, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};
 

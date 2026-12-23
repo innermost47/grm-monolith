@@ -351,6 +351,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/InstrumentName.cpp
     src/widgets/NavRail.cpp
     src/widgets/NoteGridPicker.cpp
+    src/widgets/NumberDrag.cpp
     src/widgets/OverviewPage.cpp
     src/widgets/ParamControl.cpp
     src/widgets/ParamKnob.cpp

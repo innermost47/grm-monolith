@@ -69,7 +69,7 @@ private:
 	instrument::PhraseNote grabbed;
 	Drag drag = Drag::None;
 	double grabTime = 0.0;
-	bool moved = false, editing = false;
+	bool moved = false, editing = false, written = false; // written: by the first of two clicks
 	juce::Rectangle<float> lasso;
 	std::optional<int> pointed;
 };

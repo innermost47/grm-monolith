@@ -14,6 +14,7 @@ namespace
 {
 	constexpr int BEND_LINES = 16;
 	constexpr float MIN_LINE_SPACING = 7.0f;	// pixels under which a level of the grid is left out
+	constexpr float SNAP_LINE = 0.16f, BEAT_LINE = 0.32f, BAR_LINE = 0.65f; // opacity
 	constexpr float MIN_LABEL_ROW = 10.0f;
 	constexpr float FINE = 1.2f, NIB = 1.7f;	// a curve in front is written with the brush, those behind are fine lines
 	constexpr float FILL_ALPHA = 0.14f;
@@ -115,10 +116,10 @@ void PhrasePainter::grid(juce::Graphics &g, const ui::PhraseFrame &frame, const 
 			g.fillRect(frame.x(k * step), frame.area.getY(), 1.0f, frame.area.getHeight());
 		return true;
 	};
-	lines(snap, 0.07f);
-	lines(beat, 0.13f);
+	lines(snap, SNAP_LINE);
+	lines(beat, BEAT_LINE);
 	double group = bar;
-	while (!lines(group, 0.32f))
+	while (!lines(group, BAR_LINE))
 		group *= 4.0;
 }
 

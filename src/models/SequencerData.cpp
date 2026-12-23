@@ -237,6 +237,8 @@ namespace instrument
 			writeSoundXml(*patternXml, *sound);
 	}
 
+	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : juce::String(ParameterRegistry::lfoTargetSuffix(lane)); }
+
 	// Curves are named after their knob: the order of the LFO targets may change, the ids never do.
 	void SequencerData::writePhraseXml(juce::XmlElement &parent, const Phrase &phrase)
 	{
@@ -247,6 +249,12 @@ namespace instrument
 		xml->setAttribute("loop", phrase.loop);
 		xml->setAttribute("from", phrase.loopStart);
 		xml->setAttribute("to", phrase.loopEnd);
+		juce::StringArray locked;
+		for (int lane = NOTE_LANE; lane < LfoRateBase; ++lane)
+			if (phrase.locked[static_cast<size_t>(lane)])
+				locked.add(laneId(lane));
+		if (!locked.isEmpty())
+			xml->setAttribute("locked", locked.joinIntoString(" "));
 		for (const auto &n : phrase.notes)
 		{
 			auto *noteXml = xml->createNewChildElement("NOTE");
@@ -277,6 +285,9 @@ namespace instrument
 		phrase.loop = xml.getBoolAttribute("loop", true);
 		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);
 		phrase.loopEnd = xml.getDoubleAttribute("to", phrase.length);
+		const auto locked = juce::StringArray::fromTokens(xml.getStringAttribute("locked"), " ", "");
+		for (int lane = NOTE_LANE; lane < LfoRateBase; ++lane)
+			phrase.locked[static_cast<size_t>(lane)] = locked.contains(laneId(lane));
 		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
 			phrase.notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
 				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)))});

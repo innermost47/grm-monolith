@@ -15,6 +15,8 @@ namespace instrument
 
 	void PhraseTake::add(const PhraseTouch &touch, Phrase &phrase)
 	{
+		if (phrase.locked[static_cast<std::size_t>(touch.target)])
+			return;
 		touch.target == LfoNone ? key(touch, phrase) : knob(touch, phrase);
 		lastPosition = touch.position;
 		lastSong = touch.song;

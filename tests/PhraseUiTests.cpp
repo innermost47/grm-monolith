@@ -97,12 +97,49 @@ int main()
 	dragMouse(*roll, noteAt(4.0, low + 13).translated(2.0f, 0.0f), noteAt(3.0, low + 13));
 	check(has(3.0, 7.0, low + 13), "and its left edge");
 	roll->fitPitch();
+	dragMouse(*roll, noteAt(0.5, low - 1), noteAt(8.0, low + 14), juce::ModifierKeys::shiftModifier);
+	check(roll->chosen().size() == 2 && now().notes.size() == 2, "a frame takes several, with Shift");
+	key(juce::KeyPress::escapeKey);
+	auto *select = named<IconButton>(editor, "Select notes");
+	if (select == nullptr)
+		return 1;
+	select->setToggleState(true, juce::sendNotificationSync);
 	dragMouse(*roll, noteAt(0.5, low - 1), noteAt(8.0, low + 14));
-	check(roll->chosen().size() == 2, "a frame takes several");
+	check(roll->chosen().size() == 2 && now().notes.size() == 2, "or while the button says so");
+	select->setToggleState(false, juce::sendNotificationSync);
 	dragMouse(*roll, noteAt(1.5, low), noteAt(2.5, low + 3));
 	check(has(2.0, 3.0, low + 3) && has(4.0, 8.0, low + 16), "they move together");
 	key('D', juce::ModifierKeys::commandModifier);
 	check(now().notes.size() == 4 && has(8.0, 9.0, low + 3) && roll->chosen().size() == 2, "and are copied after themselves");
+	// One click writes; the second one of a double click takes nothing back.
+	const auto four = now();
+	dragMouse(*roll, noteAt(12.1, low), noteAt(12.1, low));
+	const bool one = now().notes.size() == 5 && has(12.0, 12.25, low);
+	dragMouse(*roll, noteAt(12.1, low), noteAt(12.1, low), 0, 2);
+	check(one && now().notes.size() == 5 && question(editor) == nullptr, "a click writes a note, a double click no less and no more");
+	processor->edits().move(false);
+	flushChanges();
+	check(now() == four, "one undo takes it away");
+	auto *lock = named<IconButton>(editor, "Lock notes");
+	if (lock == nullptr)
+		return 1;
+	lock->setToggleState(true, juce::sendNotificationSync);
+	const auto closed = now();
+	dragMouse(*roll, noteAt(12.1, low), noteAt(13.0, low));
+	dragMouse(*roll, noteAt(2.5, low + 3), noteAt(6.0, low));
+	roll->keyPressed(juce::KeyPress('A', juce::ModifierKeys::commandModifier, 0));
+	const auto all = roll->chosen().size();
+	for (const int code : {juce::KeyPress::deleteKey, juce::KeyPress::upKey, juce::KeyPress::rightKey})
+		key(code);
+	key('D', juce::ModifierKeys::commandModifier);
+	key('X', juce::ModifierKeys::commandModifier);
+	key('V', juce::ModifierKeys::commandModifier);
+	check(now() == closed && all == 4 && question(editor) == nullptr, "locked, the notes are taken and copied, and nothing changes them");
+	lock->setToggleState(false, juce::sendNotificationSync);
+	key('A', juce::ModifierKeys::commandModifier);
+	key(juce::KeyPress::escapeKey);
+	dragMouse(*roll, noteAt(8.2, low + 1), noteAt(13.0, low + 17), juce::ModifierKeys::shiftModifier);
+	check(roll->chosen().size() == 2, "the copies are taken again");
 	const auto full = now();
 	check(key(juce::KeyPress::deleteKey) && answer(editor) && now().notes.size() == 2 && key(juce::KeyPress::deleteKey) && key(juce::KeyPress::upKey), "Delete removes them; nothing taken, the keys still do not reach the host");
 	processor->edits().move(false);
@@ -279,7 +316,20 @@ int main()
 	wheel.deltaY = 0.2f;
 	roll->mouseWheelMove(mouse(*roll, {0.25f * width, 60.0f}, {}, juce::ModifierKeys::commandModifier, 0, false), wheel);
 	check(span() < wide && std::abs(roll->getFrame().start + 0.25 * span() - before) < 1e-6, "zooming keeps the moment under the pointer");
+	auto *pull = dynamic_cast<NumberDrag *>(length->getParentComponent());
+	if (pull == nullptr)
+		return 1;
+	const auto grip = pull->getLocalBounds().toFloat().getCentre();
+	const double held = now().length, bar = data.trackGrid(0).barQuarters();
+	dragMouse(*pull, grip, grip.translated(0.0f, -25.0f));
+	check(near(now().length, held + 2.0 * bar), "pulled up, two bars more");
+	dragMouse(*pull, grip, grip.translated(0.0f, 25.0f));
+	check(near(now().length, held), "and down, as before");
+	dragMouse(*pull, {grip.x, 1.0f}, {grip.x, 1.0f});
+	check(near(now().length, held + bar), "the arrow above it adds one");
 	length->setText("4", juce::sendNotificationSync);
+	const bool loses = instrument::PhraseEdit::loses(now(), 4.0 * bar);
+	check((question(editor) != nullptr) == loses && (!loses || answer(editor)) && near(now().length, 4.0 * bar), "it asks before notes are lost, and only then");
 
 	// A take: the processor plays, a controller moves a knob, the record button of the top bar writes it.
 	constexpr double rate = 48000.0;

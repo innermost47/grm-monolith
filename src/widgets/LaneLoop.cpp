@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
+#include "../core/PhraseEdit.h"
 #include "../core/TrackBars.h"
 #include "../style/MenuPlace.h"
 
@@ -110,11 +111,7 @@ void LaneLoop::lengthen(int bars)
 bool LaneLoop::writtenFrom(int bar) const
 {
 	if (playsPhrase())
-	{
-		const double from = bar * phrase.getSheet().grid().barQuarters();
-		const auto &notes = phrase.getSheet().drawn().notes;
-		return std::any_of(notes.begin(), notes.end(), [from](const auto &n) { return n.end() > from + 1e-9; });
-	}
+		return instrument::PhraseEdit::loses(phrase.getSheet().drawn(), bar * phrase.getSheet().grid().barQuarters());
 	return TrackBars::written(data, track, bar, grid.barCount());
 }
 

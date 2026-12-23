@@ -109,6 +109,6 @@ namespace instrument
 	bool Phrase::operator==(const Phrase &o) const
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
-			   notes == o.notes && curves == o.curves && automates == o.automates;
+			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked;
 	}
 }

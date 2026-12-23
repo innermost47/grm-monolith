@@ -68,7 +68,8 @@ void PhraseSheet::end()
 
 void PhraseSheet::publish(Phrase phrase, Touched touched)
 {
-	phrase.enabled |= touched == Touched::Notes;
+	PhraseEdit::keepLocked(drawn(), phrase);
+	phrase.enabled |= touched == Touched::Notes && !phrase.locked[instrument::NOTE_LANE];
 	phrase.automates = !phrase.enabled;
 	phrase.arrange();
 	sequencer.phrases.set(pattern, track, std::move(phrase));
@@ -121,6 +122,11 @@ double PhraseSheet::snapped(double time, const juce::ModifierKeys &mods) const
 	return std::max(0.0, time);
 }
 
+void PhraseSheet::lock(int lane, bool on)
+{
+	edit(Touched::Curves, [&](Phrase &p) { p.locked[static_cast<std::size_t>(lane)] = on; });
+}
+
 void PhraseSheet::copy(instrument::PhraseLanes lanes)
 {
 	const auto [from, to] = stretch();
@@ -138,6 +144,9 @@ void PhraseSheet::paste(int lane, double at)
 
 void PhraseSheet::confirmErase(instrument::PhraseLanes lanes)
 {
+	lanes &= ~drawn().locked;
+	if (lanes.none())
+		return;
 	const bool notes = lanes[instrument::NOTE_LANE], whole = !shown.hasSelection();
 	confirm(!whole, notes ? "Delete notes" : "Delete a movement", juce::String("Delete ") + (notes ? "the notes" : "what is drawn") + (whole ? " of the whole phrase?" : " in the selection?"),
 		[this, lanes] { erase(lanes); });

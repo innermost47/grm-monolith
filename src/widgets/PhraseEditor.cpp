@@ -35,7 +35,8 @@ namespace
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(context, roll, sheet),
 	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
-	  pencil(ui::IconId::pencil, "Pencil: a click writes a note", IconButton::Behaviour::toggle), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
+	  select(ui::IconId::selectArea, "Take several notes: a drag draws a frame around them instead of writing one. Shift does it for one drag.", IconButton::Behaviour::toggle),
+	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle),
 	  fit(ui::IconId::fitWidth, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
@@ -50,13 +51,14 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	lengthLabel.setText("Bars", juce::dontSendNotification);
 	lengthLabel.setFont(juce::FontOptions(ui::Typography{}.regular));
 	lengthLabel.setColour(juce::Label::textColourId, grey);
-	length.setName("Phrase length");
-	length.setEditable(true);
-	length.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
-	length.setJustificationType(juce::Justification::centred);
-	length.setColour(juce::Label::backgroundColourId, juce::Colour(ui::palette().charcoalDark));
-	length.setTooltip("Length of the phrase in bars, as long as wanted. Click to type.");
-	length.onTextChange = [this] { setLength(length.getText()); };
+	length.setTooltip("Length of the phrase in bars, as long as wanted. Pull it up or down, or double-click to type.");
+	length.onPull = [this](int bars, bool done) { pullLength(bars, done); };
+	length.onType = [this](const juce::String &text)
+	{
+		if (const double bars = text.replaceCharacter(',', '.').getDoubleValue(); bars > 0.0)
+			setLength(bars * sheet.grid().barQuarters());
+		refresh();
+	};
 
 	kind.setTooltip("How the phrase is written");
 	kind.onClick = [this] { chooseRoll(!rolls.isVisible()); };
@@ -84,7 +86,10 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 
 	close_.setTooltip("Back to the four tracks. Everything is kept.");
 	close_.onClick = [this] { close(); };
-	pencil.onClick = [this] { sheet.pencil = pencil.getToggleState(); };
+	select.setName("Select notes");
+	select.onClick = [this] { sheet.framing = select.getToggleState(); };
+	lock.setName("Lock notes");
+	lock.onClick = [this] { sheet.lock(instrument::NOTE_LANE, lock.getToggleState()); };
 	loop.onClick = [this] { sheet.edit(Touched::Curves, [this](Phrase &p) { p.loop = loop.getToggleState(); }); };
 	ghosts.setToggleState(true, juce::dontSendNotification);
 	ghosts.onClick = [this]
@@ -114,7 +119,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &select, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
 		addAndMakeVisible(child);
 	for (int i = 0; i < MOST_CURVES; ++i)
 	{
@@ -241,7 +246,7 @@ void PhraseEditor::playPhrase(bool on)
 	if (on == sheet.drawn().enabled)
 		return;
 	if (on)
-		return sheet.edit(Touched::Notes, [](Phrase &) {});
+		return sheet.edit(Touched::Notes, [](Phrase &p) { p.enabled = true; });
 	sheet.begin();
 	auto phrase = sheet.phrase();
 	auto &steps = data.steps(pattern, track);
@@ -357,8 +362,8 @@ void PhraseEditor::refresh()
 	sheet.snap = chosen.quarters < 0.0 ? bar : chosen.quarters;
 	loop.setToggleState(phrase.loop, juce::dontSendNotification);
 	source.choose(phrase.enabled ? PHRASE : STEPS, false);
-	if (!length.isBeingEdited())
-		length.setText(juce::String(phrase.length / bar, 3).trimCharactersAtEnd("0").trimCharactersAtEnd("."), juce::dontSendNotification);
+	lock.setToggleState(sheet.isLocked(instrument::NOTE_LANE), juce::dontSendNotification);
+	length.show(juce::String(phrase.length / bar, 3).trimCharactersAtEnd("0").trimCharactersAtEnd("."));
 	const auto &view = sheet.view();
 	scroll.setRangeLimits(0.0, std::max(view.end, phrase.length * 1.05), juce::dontSendNotification);
 	scroll.setCurrentRange(view.start, view.end - view.start, juce::dontSendNotification);
@@ -373,17 +378,46 @@ void PhraseEditor::refresh()
 		}
 }
 
-void PhraseEditor::setLength(const juce::String &text)
+Phrase PhraseEditor::resized(Phrase phrase, double quarters) const
 {
-	const double wanted = text.replaceCharacter(',', '.').getDoubleValue() * sheet.grid().barQuarters();
-	if (wanted > 0.0)
-		sheet.edit(Touched::Curves, [&](Phrase &p)
-		{
-			PhraseEdit::resize(p, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, wanted));
-			if (!p.enabled)
-				p.notes = PhraseEdit::notesOf(data.steps(pattern, track), sheet.grid(), p.length);
-		});
+	PhraseEdit::resize(phrase, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, quarters));
+	if (!phrase.enabled)
+		phrase.notes = PhraseEdit::notesOf(data.steps(pattern, track), sheet.grid(), phrase.length);
+	return phrase;
+}
+
+void PhraseEditor::setLength(double quarters)
+{
+	const auto change = [this, quarters]
+	{
+		sheet.edit(Touched::Curves, [&](Phrase &p) { p = resized(p, quarters); });
+		sheet.fit();
+	};
+	auto own = sheet.phrase();
+	if (!own.enabled)
+		own.notes.clear(); // those of its steps, which keep them
+	if (!PhraseEdit::loses(own, quarters))
+		return change();
+	sheet.confirm(false, "Take bars away", "Something is written beyond bar " + juce::String(quarters / sheet.grid().barQuarters(), 2).trimCharactersAtEnd("0").trimCharactersAtEnd(".") + ". Take it away?", change);
+}
+
+// Seen while it is pulled; what is written comes back until the hand lets go.
+void PhraseEditor::pullLength(int bars, bool done)
+{
+	const double bar = sheet.grid().barQuarters();
+	if (!pulled)
+	{
+		pulled = sheet.phrase();
+		sheet.begin();
+	}
+	const double wanted = juce::jmax(pulled->length + bars * bar, juce::jmin(pulled->length, bar));
+	sheet.publish(done ? *pulled : resized(*pulled, wanted), Touched::Curves);
 	sheet.fit();
+	if (!done)
+		return;
+	pulled.reset();
+	sheet.end();
+	setLength(wanted);
 }
 
 void PhraseEditor::fillShapes(juce::PopupMenu &menu, int target, int firstId) const
@@ -459,7 +493,8 @@ void PhraseEditor::resized()
 	left(kind, 128);
 	left(source, 142, 3 * GAP);
 	left(knobs, 150, 3 * GAP);
-	left(pencil, BUTTON);
+	left(lock, BUTTON);
+	left(select, BUTTON);
 	left(snap, 86, 3 * GAP);
 	left(loop, BUTTON);
 	left(lengthLabel, 40, 0);

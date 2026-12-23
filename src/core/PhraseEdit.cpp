@@ -177,6 +177,23 @@ namespace instrument
 		phrase.arrange();
 	}
 
+	bool PhraseEdit::loses(const Phrase &phrase, double length)
+	{
+		constexpr double LEAST = 1e-6;
+		return std::any_of(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return n.end() > length + LEAST; }) ||
+			   std::any_of(phrase.curves.begin(), phrase.curves.end(), [&](const auto &curve) { return !curve.empty() && curve.back().time > length + LEAST; });
+	}
+
+	void PhraseEdit::keepLocked(const Phrase &before, Phrase &after)
+	{
+		const auto kept = before.locked & after.locked;
+		if (kept[NOTE_LANE])
+			after.notes = before.notes;
+		for (int target = NOTE_LANE + 1; target < LfoRateBase; ++target)
+			if (kept[static_cast<std::size_t>(target)])
+				after.curve(target) = before.curve(target);
+	}
+
 	Phrase::Notes PhraseEdit::notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length)
 	{
 		Phrase::Notes notes;

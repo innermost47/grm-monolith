@@ -22,8 +22,9 @@ namespace
 	constexpr int LEAST_FITTED = 8, MOST_FITTED = 36, OCTAVE = 12;
 	constexpr double AROUND = 2.0;	  // semitones left beyond a note that is brought in sight
 	constexpr float BEYOND = 2.5f;	  // px, of the mark of a note out of sight
-	constexpr float GOOD_ROW = 15.0f; // px
-	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit };
+	constexpr float GOOD_ROW = 15.0f, LINED_ROW = 7.0f; // px, the least for a line under each
+	constexpr float BLACK_ROW = 0.55f, ROW_LINE = 0.13f, OCTAVE_LINE = 0.45f; // opacity
+	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock };
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
@@ -169,12 +170,12 @@ void PhraseRoll::paintUnder(juce::Graphics &g)
 		const auto row = frame.row(n);
 		if (isBlack(n))
 		{
-			g.setColour(juce::Colour(ui::palette().obsidian).withAlpha(0.45f));
+			g.setColour(juce::Colour(ui::palette().obsidian).withAlpha(BLACK_ROW));
 			g.fillRect(row);
 		}
-		if (n % OCTAVE == 0)
+		if (n % OCTAVE == 0 || row.getHeight() >= LINED_ROW)
 		{
-			g.setColour(juce::Colour(ui::palette().warmWhite).withAlpha(0.10f));
+			g.setColour(juce::Colour(ui::palette().steelGrey).withAlpha(n % OCTAVE == 0 ? OCTAVE_LINE : ROW_LINE));
 			g.fillRect(row.withTop(row.getBottom() - 1.0f));
 		}
 		if (pointed && *pointed == n)
@@ -207,7 +208,7 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText("Double-click to write a note, then drag its end.", plotArea(), juce::Justification::centred);
+		g.drawText(sheet.isLocked(NOTE_LANE) ? "The notes are locked." : "Click to write a note, drag to make it longer.", plotArea(), juce::Justification::centred);
 	}
 	paintBeyond(g);
 	if (ruled)
@@ -276,15 +277,18 @@ PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) 
 	}
 	if (ruler.contains(at))
 		return Drag::Stretch;
+	const bool locked = p.locked[NOTE_LANE];
 	if (const auto i = noteAt(p, at))
 	{
+		if (locked)
+			return Drag::Frame;
 		if (e.mods.isAltDown())
 			return Drag::Velocity;
 		const auto box = frame.bounds(p.notes[*i]);
 		const float edge = std::min(REACH, box.getWidth() * 0.25f + REACH * 0.5f);
 		return at.x > box.getRight() - edge ? Drag::End : at.x < box.getX() + edge ? Drag::Start : Drag::Move;
 	}
-	return sheet.pencil ? Drag::End : Drag::Frame;
+	return sheet.framing || locked || e.mods.isShiftDown() ? Drag::Frame : Drag::End;
 }
 
 void PhraseRoll::beginEdit(Drag gesture)
@@ -331,9 +335,16 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 	if (drag == Drag::Pan)
 		return beginPan(e);
 	const bool twice = e.getNumberOfClicks() == 2;
+	if (!twice)
+		written = false;
 	if (under)
 	{
 		grabbed = p.notes[*under];
+		if (twice && std::exchange(written, false)) // the first click has just written it
+		{
+			drag = Drag::None;
+			return;
+		}
 		if (twice)
 		{
 			take({grabbed});
@@ -356,13 +367,14 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 		else if (!isTaken(grabbed))
 			take({grabbed});
 	}
-	else if (drag == Drag::End || (drag == Drag::Frame && twice))
+	else if (drag == Drag::End || (drag == Drag::Frame && twice && !p.locked[NOTE_LANE]))
 	{
 		beginEdit(Drag::End);
 		if (!addNote(e.position, e.mods))
 			drag = Drag::None;
 		else
 		{
+			written = !twice;
 			grabbed = taken.front();
 			grabTime = grabbed.end(); // its end is in the hand
 		}
@@ -510,7 +522,7 @@ void PhraseRoll::mouseUp(const juce::MouseEvent &e)
 
 void PhraseRoll::nudge(double quarters, int semitones)
 {
-	if (taken.empty())
+	if (taken.empty() || sheet.isLocked(NOTE_LANE))
 		return;
 	for (const auto &n : taken)
 		if (n.start + quarters < -1e-9 || n.start + quarters >= sheet.drawn().length || n.note + semitones < instrument::SEQ_NOTE_MIN || n.note + semitones > instrument::SEQ_NOTE_MAX)
@@ -523,7 +535,7 @@ void PhraseRoll::nudge(double quarters, int semitones)
 
 void PhraseRoll::confirmTaken()
 {
-	if (taken.empty())
+	if (taken.empty() || sheet.isLocked(NOTE_LANE))
 		return;
 	const auto count = static_cast<int>(taken.size());
 	sheet.confirm(true, count == 1 ? "Delete a note" : "Delete notes", (count == 1 ? "Delete the note " + juce::String(instrument::Tuning::noteName(taken.front().note)) : "Delete these " + juce::String(count) + " notes") + "?",
@@ -532,7 +544,7 @@ void PhraseRoll::confirmTaken()
 
 void PhraseRoll::removeTaken()
 {
-	if (taken.empty())
+	if (taken.empty() || sheet.isLocked(NOTE_LANE))
 		return;
 	const auto notes = std::exchange(taken, {});
 	sheet.edit(Touched::Notes, [&](Phrase &p)
@@ -566,6 +578,8 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 		notes.length = std::max(0.0, end - start);
 		return std::pair{notes, end};
 	};
+	if (sheet.isLocked(NOTE_LANE) && (item == Add || item == Split || item == Paste || item == Duplicate))
+		return;
 	switch (item)
 	{
 	case Add:
@@ -621,6 +635,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 		break;
 	case ZoomSelection: sheet.setView(from, to); break;
 	case Fit: sheet.fit(); fitPitch(); break;
+	case Lock: sheet.lock(NOTE_LANE, !sheet.isLocked(NOTE_LANE)); break;
 	default: break;
 	}
 }
@@ -629,8 +644,10 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 {
 	const bool onNote = noteAt(sheet.drawn(), position).has_value(), stretch = sheet.view().hasSelection(), some = stretch || !taken.empty();
 	juce::PopupMenu menu;
-	menu.addItem(onNote ? Remove : Add, onNote ? "Delete" : "Write a note here");
-	menu.addItem(Split, "Split the note here", onNote);
+	const bool locked = sheet.isLocked(NOTE_LANE);
+	menu.addItem(onNote ? Remove : Add, onNote ? "Delete" : "Write a note here", !locked);
+	menu.addItem(Split, "Split the note here", onNote && !locked);
+	menu.addItem(Lock, "Lock the notes", true, locked);
 	menu.addSeparator();
 	menu.addItem(Cut, "Cut", some);
 	menu.addItem(Copy, "Copy", some);

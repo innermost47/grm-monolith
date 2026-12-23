@@ -28,6 +28,10 @@ namespace instrument
 		static PhraseClip onLane(PhraseClip clip, int lane);
 		// Changes the length; a loop over the whole phrase follows it, what stands beyond is lost.
 		static void resize(Phrase &phrase, double length);
+		// Whether something is written that a phrase this long would lose.
+		static bool loses(const Phrase &phrase, double length);
+		// Gives back to `after` the lanes that were locked `before` and still are.
+		static void keepLocked(const Phrase &before, Phrase &after);
 		// The pattern's steps written as notes and repeated over `length`.
 		static Phrase::Notes notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length);
 		// A phrase of them; one held note when there is none.

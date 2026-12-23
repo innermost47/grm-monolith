@@ -521,7 +521,7 @@ void TrackLane::clear()
 				if (!written)
 					return data.clearTrack(module);
 				auto whole = data.phrases.edit(pattern, module);
-				instrument::PhraseEdit::erase(whole, instrument::PhraseEdit::everyLane(), 0.0, whole.length);
+				instrument::PhraseEdit::erase(whole, instrument::PhraseEdit::everyLane() & ~whole.locked, 0.0, whole.length);
 				data.phrases.set(pattern, module, std::move(whole));
 			});
 		}, "Clear");
@@ -573,7 +573,7 @@ void TrackLane::transpose(int semitones)
 		return;
 	}
 	auto whole = data.phrases.edit(pattern, module);
-	instrument::PhraseEdit::shift(whole, instrument::PhraseEdit::lane(instrument::NOTE_LANE), 0.0, whole.length, 0.0, semitones, 0.0f);
+	instrument::PhraseEdit::shift(whole, instrument::PhraseEdit::lane(instrument::NOTE_LANE) & ~whole.locked, 0.0, whole.length, 0.0, semitones, 0.0f);
 	data.phrases.set(pattern, module, std::move(whole));
 }
 
