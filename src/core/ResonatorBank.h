@@ -102,7 +102,12 @@ namespace instrument
 		static double collectModes(const Topology &topology, const BodyModuleParams &params, double f0, ModeBuffer &sorted);
 		void computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0, const int (&kept)[BANK_MODE_CAPACITY]);
 		void computeResidual(double sampleRate);
-		void keepOutputContinuous(int previousCount, const double (&previousOmega)[BANK_MODE_CAPACITY], double previousGain);
+		// How a mode turned at each sample before the body changed.
+		struct Turn
+		{
+			double cosine[BANK_MODE_CAPACITY], radius[BANK_MODE_CAPACITY];
+		};
+		void keepOutputContinuous(int previousCount, const Turn &before, double gainRatio);
 		double freeDisplacement(int k) const;
 
 		int count = 0;

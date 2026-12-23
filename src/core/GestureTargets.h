@@ -15,6 +15,11 @@ namespace instrument
 		// Brings a knob to `share` (0 to 1) of its travel; one with a centre, to that share of its distance from it.
 		static void scale(int target, float share, BodyModuleParams &params);
 		static bool isSwitch(int target) { return target == LfoToot || target == LfoNose || target == LfoShut; }
+		static bool isKnob(int target); // turned by a hand: neither a switch nor an organ of the mouth
+		static bool shapesBody(int target);
+		// The travel of a knob as `params` have it, and back.
+		static float read(int target, const BodyModuleParams &params);
+		static void write(int target, float travel, BodyModuleParams &params);
 		// A knob's value in its own units for a travel of 0 to 1, and back.
 		static float value(int target, float travel);
 		static float travel(int target, float value);

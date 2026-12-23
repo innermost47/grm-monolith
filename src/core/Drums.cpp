@@ -75,6 +75,16 @@ namespace instrument
 		return (stroke.palm > 0.0 || stroke.finger >= 0.0) && (held || seconds < drums::REST_SECONDS);
 	}
 
+	bool Drums::bending(const DrumStroke &stroke, double seconds)
+	{
+		return stroke.bend != 0.0 && seconds < drums::BEND_SETTLED * stroke.bendSeconds;
+	}
+
+	double Drums::bend(const DrumStroke &stroke, double seconds)
+	{
+		return bending(stroke, seconds) ? stroke.bend * (1.0 - std::exp(-seconds / stroke.bendSeconds)) : stroke.bend;
+	}
+
 	double Drums::radius(const BodyModuleParams &p)
 	{
 		return p.geom == GEOM_MEMBRANE && p.drum > DrumZones ? 0.5 * p.size : 0.0;

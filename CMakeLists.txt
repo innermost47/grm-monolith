@@ -104,6 +104,7 @@ juce_add_binary_data(GrmMonolithBinaryData
 set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Engine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyDelay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KnobGlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/KeyboardVoices.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareBed.cpp

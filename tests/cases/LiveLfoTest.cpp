@@ -204,6 +204,9 @@ namespace grmtest
 			{
 				a->updateLiveParams(*mod, DEFAULT_SAMPLE_RATE);
 				b->updateLiveParams(*manual, DEFAULT_SAMPLE_RATE);
+				// A held note glides to what the hand turned (KnobGlide): a new stroke on the ringing body has it at once.
+				a->restrike(*mod, 1.0);
+				b->restrike(*manual, 1.0);
 			}
 			double energy = 0.0, error = 0.0;
 			for (int i = 0; i < 8 * RENDER_BLOCK_SIZE; ++i)

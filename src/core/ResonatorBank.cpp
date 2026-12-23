@@ -180,8 +180,13 @@ namespace instrument
 		amount = p.shape;
 		const int previousCount = count;
 		const double previousGain = outputGain;
-		double previousOmega[BANK_MODE_CAPACITY];
-		std::copy(std::begin(omega), std::end(omega), std::begin(previousOmega));
+		Turn before;
+		for (int k = 0; k < previousCount; ++k)
+		{
+			const double radius = std::sqrt(a2[k]);
+			before.cosine[k] = radius > 0.0 ? a1[k] / (2.0 * radius) : 1.0;
+			before.radius[k] = radius * damperRadius[k];
+		}
 
 		ModeBuffer sorted;
 		sorted.upperHz = MODE_NYQUIST_RATIO * sr;
@@ -329,7 +334,7 @@ namespace instrument
 		if (!keepState)
 			residualInput = residualOutput = unsentVelocity = 0.0;
 		if (keepState)
-			keepOutputContinuous(previousCount, previousOmega, blown ? outputGain : previousGain);
+			keepOutputContinuous(previousCount, before, blown ? 1.0 : previousGain / outputGain);
 	}
 
 	void ResonatorBank::strikeBell(int index)
@@ -367,22 +372,32 @@ namespace instrument
 		contactResidualAdmittance = contactCount > 0 ? density * contactShape / (span * contactCount * 4.0 * mass) : 0.0;
 	}
 
-	// A body changed while it rings (material, size, tension, an LFO...): each mode keeps the velocity it gives
-	// the output, so the sound changes colour without a jump; the new body's own level comes with the next strike.
-	// Velocity amplitude is omega x displacement amplitude, the output is outputGain x velocity. The air of a bore whose walls
-	// move keeps its own velocity instead: its pressure leans on the lips, and what leaves the bell is its acceleration.
-	void ResonatorBank::keepOutputContinuous(int previousCount, const double (&previousOmega)[BANK_MODE_CAPACITY], double previousGain)
+	// A body changed while it rings (material, size, tension, an LFO...): each mode goes on from the point of its swing where
+	// it was, with the velocity it gives the output. The sound changes colour without a jump; the new body's own level comes
+	// with the next strike. The output is outputGain x velocity (`gainRatio`: the previous gain against the new one). The air of
+	// a bore whose walls move keeps its own velocity instead: its pressure leans on the lips, and what leaves the bell is its
+	// acceleration.
+	// A mode is q = A cos(phi) now and q1 = A / r cos(phi - theta) a sample ago, its velocity swings by 2 A sin(theta / 2) / dt.
+	void ResonatorBank::keepOutputContinuous(int previousCount, const Turn &before, double gainRatio)
 	{
 		const int kept = std::min(previousCount, count);
 		for (int k = 0; k < kept; ++k)
 		{
-			const double scale = (previousOmega[k] * previousGain) / (omega[k] * outputGain);
-			if (!std::isfinite(scale))
+			const double radius = std::sqrt(a2[k]), cosine = a1[k] / (2.0 * radius), sine = std::sqrt(std::max(0.0, 1.0 - cosine * cosine));
+			const double was = before.cosine[k], wasSine = std::sqrt(std::max(0.0, 1.0 - was * was)), damped = radius * damperRadius[k];
+			if (was == cosine && before.radius[k] == damped && gainRatio == 1.0)
 				continue;
-			q[k] *= scale;
-			q1[k] *= scale;
-			horizontal[k] *= scale;
-			previousHorizontal[k] *= scale;
+			const double scale = gainRatio * std::sqrt((1.0 - was) / (1.0 - cosine));
+			if (!std::isfinite(scale) || wasSine <= 0.0)
+				continue;
+			const auto follow = [&](double &now, double &previous)
+			{
+				const double swung = (before.radius[k] * previous - now * was) / wasSine; // A sin(phi)
+				previous = scale * (now * cosine + swung * sine) / damped;
+				now *= scale;
+			};
+			follow(q[k], q1[k]);
+			follow(horizontal[k], previousHorizontal[k]);
 		}
 	}
 

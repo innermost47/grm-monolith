@@ -15,6 +15,7 @@
 #include "cases/KickImpactTest.h"
 #include "cases/ShakerTest.h"
 #include "cases/ControlEffectTest.h"
+#include "cases/KnobTurnTest.h"
 #include "cases/ModuleControlsTest.h"
 #include "cases/ExciterTest.h"
 #include "cases/GoldenRenderTest.h"
@@ -209,6 +210,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ShakerTest>());
 		runner.add(std::make_unique<ModuleControlsTest>());
 		runner.add(std::make_unique<ControlEffectTest>());
+		runner.add(std::make_unique<KnobTurnTest>());
 	}
 
 	return runner.runAll() ? 0 : 1;

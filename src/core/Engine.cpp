@@ -108,11 +108,16 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (model.modules[i].replacedBy(m.modules[i]))
 				replaced |= 1u << i;
+		const bool quiet = silent();
 		model = m;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			levels[i] = m.modules[i].outMix;
 		configureBridges();
 		configureRooms();
 
 		voices.update(m, sampleRate, replaced);
+		if (quiet)
+			landFaders();
 		if (sequencerVoice.isActive())
 			sequencerVoice.updateLiveParams(m, sampleRate);
 		for (int i = 0; i < AUTO_WIRES; ++i)
@@ -123,6 +128,25 @@ namespace instrument
 				nextStroke[i] = countdown[i] = 0;
 		return true;
 	}
+
+	bool Engine::silent() const
+	{
+		if (voices.size() > 0 || sequencerVoice.isActive())
+			return false;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (model.noteMaps[i].soundboard && !rigs[i].resting())
+				return false;
+		return true;
+	}
+
+	void Engine::landFaders()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+			faders[i].snap(levels[i]);
+		master.snap(masterTarget());
+	}
+
+	double Engine::masterTarget() const { return std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain; }
 
 	// The sequencer has its own voice: it never steals a played note, and each track only excites its module
 	// while the four bodies keep ringing and singing together.
@@ -517,8 +541,7 @@ namespace instrument
 		auto *left = buses.mainLeft + startSample;
 		auto *right = buses.mainRight != nullptr ? buses.mainRight + startSample : nullptr;
 		const double headroomGain = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
-		const double levelGain = std::pow(10.0, model.masterLevel / DB_PER_AMPLITUDE_DECADE) * model.masterAutoGain;
-		const double masterGain = headroomGain * levelGain, unmastered = 1.0 / (levelGain * levelGain);
+		const double levelTarget = masterTarget();
 		const double ppqPerSample = blockTransport.bpm > 0.0 && sampleRate > 0.0
 			? blockTransport.bpm / (SECONDS_PER_MINUTE * sampleRate)
 			: 0.0;
@@ -531,7 +554,12 @@ namespace instrument
 			ModuleSignals modules;
 			playDelayedKeys();
 			for (int m = 0; m < NUM_MODULES; ++m)
+			{
 				gates[m].toward(gateTarget(m), mixer::GATE_SMOOTHING);
+				model.modules[m].outMix = faders[m].toward(levels[m], mixer::GATE_SMOOTHING);
+			}
+			const double levelGain = master.toward(levelTarget, mixer::GATE_SMOOTHING);
+			const double masterGain = headroomGain * levelGain, unmastered = 1.0 / (levelGain * levelGain);
 			if (blockTransport.playing)
 				tickTanpura();
 			exchangeBridgeMotion();

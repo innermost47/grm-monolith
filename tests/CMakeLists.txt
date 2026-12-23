@@ -21,6 +21,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/KickImpactTest.cpp
     cases/ShakerTest.cpp
     cases/ControlEffectTest.cpp
+    cases/KnobTurnTest.cpp
     cases/ModuleControlsTest.cpp
     ${PROJECT_SOURCE_DIR}/src/services/ReleaseVersion.cpp
     cases/ExciterTest.cpp

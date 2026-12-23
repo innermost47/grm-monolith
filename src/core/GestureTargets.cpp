@@ -45,12 +45,21 @@ namespace instrument
 			default: return p.mouth.organ(target);
 			}
 		}
-
-		bool shapesBody(int target)
-		{
-			return (target >= LfoPitch && target <= LfoTilt) || target == LfoHarmonic;
-		}
 	}
+
+	bool GestureTargets::shapesBody(int target) { return (target >= LfoPitch && target <= LfoTilt) || target == LfoHarmonic; }
+
+	bool GestureTargets::isKnob(int target)
+	{
+		return (target >= LfoPitch && target <= LfoHardness) || target == LfoCall || target == LfoCallPitch || target == LfoHarmonic;
+	}
+
+	float GestureTargets::read(int target, const BodyModuleParams &params)
+	{
+		return travel(target, static_cast<float>(*field(const_cast<BodyModuleParams &>(params), target)));
+	}
+
+	void GestureTargets::write(int target, float travel, BodyModuleParams &params) { *field(params, target) = value(target, travel); }
 
 	bool GestureTargets::apply(const GestureFrame &frame, BodyModuleParams &params)
 	{

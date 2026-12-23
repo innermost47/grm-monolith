@@ -18,6 +18,7 @@
 #include "core/WheelConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/GestureTargets.h"
+#include "core/MixerConstants.hpp"
 #include "core/Tuning.h"
 #include "core/Meend.h"
 #include "core/MeendConstants.hpp"
@@ -223,7 +224,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			keyboardKey[i] = -1;
-			latched[i] = false;
+			latched[i] = aside[i] = false;
 			keyPull[i] = 0.0;
 			gestures[i] = {};
 			chordKeys[i].reset();
@@ -234,6 +235,7 @@ namespace instrument
 			setTouch(i, {});
 			moduleHasNote[i] = false;
 			moduleKeyboardPosition[i] = 0.0;
+			knobs[i].land(m.modules[i]);
 			BodyModuleParams params = m.modules[i];
 			holdMouth(i, params, 0.0);
 			bodies[i].setup(params, moduleF0[i], sr, false, &m.noteMaps[i]);
@@ -243,7 +245,7 @@ namespace instrument
 			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
 			lid[i].reset();
-			bodyStale[i] = false;
+			bodyStale[i] = placed[i] = false;
 			moduleHeld[i] = awake[i] = dropped[i] = false;
 			moduleSilence[i] = 0.0;
 			moduleGain[i] = 1.0;
@@ -279,7 +281,8 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if ((routed & (1u << i)) || !Drums::answers(m.modules[i], note))
+			aside[i] = (routed & (1u << i)) != 0 || !Drums::answers(m.modules[i], note);
+			if (aside[i])
 			{
 				silenceModule(i);
 				continue;
@@ -287,6 +290,7 @@ namespace instrument
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
 			strokeKey[i] = note;
+			landKnobs(i, m);
 			if (keyShift[i] != m.modules[i].keyShift)
 			{
 				keyShift[i] = m.modules[i].keyShift;
@@ -476,6 +480,7 @@ namespace instrument
 		moduleVelocity[moduleIdx] = vel;
 		setTouch(moduleIdx, touch);
 		fingerPosition[moduleIdx] = 0.0;
+		landKnobs(moduleIdx, m);
 		rebuildBody(moduleIdx, m);
 		beginAttack(moduleIdx, m);
 	}
@@ -726,6 +731,12 @@ namespace instrument
 				exciters[i].stop();
 				pendingAttack[i] = false;
 			}
+			if (aside[i])
+				continue;
+			if (asleep(i) || pendingAttack[i])
+				knobs[i].land(m.modules[i]);
+			else
+				knobs[i].aim(m.modules[i]);
 			rebuildBody(i, m);
 		}
 		controlCountdown = 0;
@@ -734,6 +745,7 @@ namespace instrument
 	BodyModuleParams ModularVoice::moduleParams(int i, const Model &m) const
 	{
 		BodyModuleParams params = m.modules[i];
+		knobs[i].apply(params);
 		params.airway = params.usesMouth() ? mouths[i].air() : nullptr;
 		StepCurves::apply(moduleTouch[i], params);
 		params.stroke = Drums::stroke(params, strokeKey[i]);
@@ -742,7 +754,7 @@ namespace instrument
 			params.stroke.palm = 0.0;
 			params.stroke.finger = -1.0;
 		}
-		params.pitchOffset += params.stroke.bend * (1.0 - std::exp(-strokeTime[i] / params.stroke.bendSeconds));
+		params.pitchOffset += Drums::bend(params.stroke, strokeTime[i]);
 		if (fingerPosition[i] > 0.0 && m.noteMaps[i].stringSet == Sitar && params.exciter == ExciterPluck)
 		{
 			params.pick = m.noteMaps[i].finger;
@@ -776,6 +788,11 @@ namespace instrument
 			return 0.0;
 		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (p.stringSet == Sitar || p.stringSet == Guzheng);
 		return (ownHand ? 0.0 : wheelNow * p.bendRange) + vibratoDepth * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
+	}
+
+	void ModularVoice::landKnobs(int i, const Model &m)
+	{
+		bodyStale[i] |= knobs[i].land(m.modules[i]);
 	}
 
 	void ModularVoice::rebuildBody(int i, const Model &m)
@@ -813,10 +830,12 @@ namespace instrument
 			handRests[i] = moduleHeld[i];
 			// The hand leaves the head, which rings on without it.
 			bodyStale[i] |= rested && !Drums::rests(Drums::stroke(m.modules[i], strokeKey[i]), handRests[i], strokeTime[i]);
+			bodyStale[i] |= knobs[i].advance(elapsed);
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 			if (asleep(i))
 			{
+				placed[i] = false;
 				// Only the phases keep running, so the next attack finds its LFOs where they should be.
 				if (routedFrom(params))
 					advanceLfos(i, params, elapsed, transportPpq, bpm, barQuarters);
@@ -824,8 +843,7 @@ namespace instrument
 			}
 
 			// The heel of a hand is still pressing the head.
-			if (params.stroke.bend != 0.0 && strokeTime[i] < drums::BEND_SETTLED * params.stroke.bendSeconds)
-				bodyStale[i] = true;
+			bodyStale[i] |= Drums::bending(params.stroke, strokeTime[i] - elapsed);
 			// A gliding module changes body on its way.
 			if (advanceGlide(i))
 				bodyStale[i] = true;
@@ -867,7 +885,8 @@ namespace instrument
 			else if (film[i].enabled())
 				film[i].reset();
 			headAir[i].configure(Drums::radius(params), sampleRate);
-			if (pendingAttack[i])
+			const bool struck = pendingAttack[i];
+			if (struck)
 			{
 				pendingAttack[i] = false;
 				exciters[i].noteOn(params.exciter, context);
@@ -888,6 +907,12 @@ namespace instrument
 				pan += direction * availablePan;
 			}
 			PanLaw::gains(pan, panLeft[i], panRight[i]);
+			if (struck || !placed[i])
+			{
+				heardLeft[i].snap(panLeft[i]);
+				heardRight[i].snap(panRight[i]);
+				placed[i] = true;
+			}
 		}
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
@@ -1052,8 +1077,8 @@ namespace instrument
 		{
 			double sig = lid[i].tick(v[i], m.noteMaps[i]) * m.modules[i].outMix * fadeGain * moduleGain[i];
 			modOut[i] = sig; // The mono source that feeds room reflections stays unpanned by keyboard pitch.
-			modOutL[i] = sig * panLeft[i];
-			modOutR[i] = sig * panRight[i];
+			modOutL[i] = sig * heardLeft[i].toward(panLeft[i], mixer::GATE_SMOOTHING);
+			modOutR[i] = sig * heardRight[i].toward(panRight[i], mixer::GATE_SMOOTHING);
 
 			out.left += modOutL[i];
 			out.right += modOutR[i];

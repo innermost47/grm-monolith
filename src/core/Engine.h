@@ -131,7 +131,11 @@ namespace instrument
 		}
 		void configureRooms();
 		unsigned heard = MixerChannels::ALL;
-		GlidingValue gates[NUM_MODULES];
+		GlidingValue gates[NUM_MODULES], faders[NUM_MODULES], master;
+		double levels[NUM_MODULES]{}; // where the faders go: a level that moves never steps
+		void landFaders();
+		bool silent() const; // no voice, and nothing rings on in a soundboard or its wires
+		double masterTarget() const;
 		double gateTarget(int module) const { return (heard >> module & 1u) != 0 ? 1.0 : 0.0; }
 		double solo[NUM_MODULES]{};
 		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};

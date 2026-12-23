@@ -10,6 +10,8 @@
 #include "core/CoreConstants.hpp"
 #include "core/LfoRouting.hpp"
 #include "core/GestureSource.h"
+#include "core/GlidingValue.h"
+#include "core/KnobGlide.h"
 #include "core/ResonatorBank.h"
 #include "core/TouchConstants.hpp"
 #include "core/Tuning.h"
@@ -116,6 +118,7 @@ namespace instrument
 		bool fingerToKey(int i, int key, double velocity, const Model &model);
 		const MeendLaw &pullLaw(int i, double base, const Model &model) const;
 		void refreshKeys();
+		void landKnobs(int moduleIdx, const Model &model); // for a new stroke
 		void rebuildBody(int moduleIdx, const Model &model);
 		void restoreBody(int moduleIdx, const Model &model);
 		void setTouch(int moduleIdx, const StepTouch &touch);
@@ -196,6 +199,7 @@ namespace instrument
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};
+		bool aside[NUM_MODULES] = {};		  // this voice plays nothing on it: no body there
 		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
 		unsigned struckKeys[NUM_MODULES] = {}, attacks[NUM_MODULES] = {};
 		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
@@ -211,6 +215,9 @@ namespace instrument
 		bool pendingAttack[NUM_MODULES] = {};
 		double panOffset[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};
 		double panLeft[NUM_MODULES] = {}, panRight[NUM_MODULES] = {};
+		GlidingValue heardLeft[NUM_MODULES], heardRight[NUM_MODULES]; // the same, on their way
+		bool placed[NUM_MODULES] = {};
+		KnobGlide knobs[NUM_MODULES];
 		bool bodyStale[NUM_MODULES] = {false, false, false, false}; // set up for an LFO, or for a note it glided away from
 
 		double modOut[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};

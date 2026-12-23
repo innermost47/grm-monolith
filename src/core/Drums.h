@@ -21,6 +21,9 @@ namespace instrument
 		// Of the contact, against the head's.
 		static double patch(const BodyModuleParams &params);
 		// The hand still on the head this long after its stroke: as long as its key is held, and a moment more.
+		// Semitones the heel of the hand has added so far.
+		static double bend(const DrumStroke &stroke, double seconds);
+		static bool bending(const DrumStroke &stroke, double seconds);
 		static bool rests(const DrumStroke &stroke, bool held, double seconds);
 		static double radius(const BodyModuleParams &params); // m, 0 for a body that is no hand drum
 		static int keyOf(int semitone); // in the octave, 0 for C
