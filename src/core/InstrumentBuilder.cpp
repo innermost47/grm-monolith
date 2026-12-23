@@ -42,6 +42,7 @@ namespace instrument
 	{
 		const auto &built = courses::INSTRUMENTS[set];
 		body(knobs, built.body);
+		knobs.set("voicing", static_cast<int>(built.voicing));
 		if (set == GenericStrings)
 			return;
 		knobs.set("material", built.material);

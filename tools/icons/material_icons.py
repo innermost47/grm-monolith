@@ -24,7 +24,19 @@ def goatskin():
     return icon
 
 
-ICONS = {"mat-goatskin": goatskin}
+def coconut():
+    """Half a shell, its thick wall and its fibres."""
+    icon = Icon()
+    arc = lambda r, n: [(128 + r * math.cos(math.pi * i / n), 100 + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    icon.polyline(arc(100, 30), closed=True)
+    icon.polyline(arc(72, 24))
+    for turn in (0.2, 0.35, 0.5, 0.65, 0.8):
+        c, s = math.cos(math.pi * turn), math.sin(math.pi * turn)
+        icon.line(128 + 100 * c, 100 + 100 * s, 128 + 122 * c, 100 + 122 * s, 9)
+    return icon
+
+
+ICONS = {"mat-goatskin": goatskin, "mat-coconut": coconut}
 
 
 if __name__ == "__main__":

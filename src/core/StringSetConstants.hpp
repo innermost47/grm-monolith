@@ -18,14 +18,14 @@ namespace instrument::courses
 	// and the finger plucks a little nearer: 0.17 is an estimate, like the bow of the violin (3 cm) and the place of the harp,
 	// under the middle. Tanpura: Woodhouse, Euphonics 12.3. Guzheng: a seventh of the string (Zhang et al.). Sarod: by ear.
 	constexpr StringInstrument INSTRUMENTS[StringSetCount]{
-		{BodyNone, MATERIAL_STEEL, ExciterPluck, pluck::Classic, DEFAULT_STRIKE_POSITION},
-		{BodyGuitar, MATERIAL_NYLON, ExciterPluck, pluck::Nail, 0.20},
-		{BodyNone, MATERIAL_STEEL, ExciterBow, pluck::Classic, 0.09},
-		{BodyNone, MATERIAL_BRASS, ExciterPluck, pluck::Nail, 0.40},
-		{BodySitar, MATERIAL_STEEL, ExciterPluck, pluck::Mizrab, 0.17},
-		{BodyTanpura, MATERIAL_STEEL, ExciterPluck, pluck::Pad, 0.30},
-		{BodyGuzheng, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.143},
-		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.12}};
+		{BodyNone, MATERIAL_STEEL, ExciterPluck, pluck::Classic, DEFAULT_STRIKE_POSITION, Voicing::Poly},
+		{BodyGuitar, MATERIAL_NYLON, ExciterPluck, pluck::Nail, 0.20, Voicing::Poly},
+		{BodyNone, MATERIAL_STEEL, ExciterBow, pluck::Classic, 0.09, Voicing::Poly},
+		{BodyNone, MATERIAL_BRASS, ExciterPluck, pluck::Nail, 0.40, Voicing::PerWire},
+		{BodySitar, MATERIAL_STEEL, ExciterPluck, pluck::Mizrab, 0.17, Voicing::MonoLegato},
+		{BodyTanpura, MATERIAL_STEEL, ExciterPluck, pluck::Pad, 0.30, Voicing::PerWire},
+		{BodyGuzheng, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.143, Voicing::PerWire},
+		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Coconut, 0.12, Voicing::WireLegato}};
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;
@@ -63,6 +63,9 @@ namespace instrument::courses
 	constexpr double SAROD_GAUGE_MM[SAROD_COUNT]{0.41, 0.25, 0.23, 0.20};
 	// Instruments with chikari, the open drone strings of the rhythm.
 	constexpr bool hasChikari(StringSet set) { return set == Sitar || set == Sarod; }
+	// One melody over the length of each string: two keys that fall on the same one cannot sound together. (A guitarist would take
+	// the second note on another string, which the fixed places of the keys do not do yet.)
+	constexpr bool oneNoteAString(StringSet set) { return hasChikari(set); }
 	constexpr bool openLayout(StringSet set) { return set == WireHarp || set == Tanpura || set == Guzheng; }
 	// A pressed layout plays the notes between its strings by raising the lower one, as the left hand does.
 	constexpr bool pressedLayout(StringSet set) { return set == Guzheng; }

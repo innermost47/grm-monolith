@@ -177,19 +177,20 @@ namespace grmtest
 		// so its release never bends.
 		bool heldOnly()
 		{
+			constexpr int OTHER = courses::SITAR_KEYS[courses::SITAR_COUNT - 1] - 2; // stopped on the string below: one string holds one note
 			auto model = std::make_unique<Model>();
 			if (!NetworkSolver::solve(sitar(), DEFAULT_SAMPLE_RATE, *model))
 				return false;
 			auto voices = std::make_unique<KeyboardVoices>();
 			const int first = voices->attack(*model, NOTE, 0.9, DEFAULT_SAMPLE_RATE);
 			voices->applyWheel(0.5);
-			const int second = voices->attack(*model, NOTE + 2, 0.9, DEFAULT_SAMPLE_RATE);
+			const int second = voices->attack(*model, OTHER, 0.9, DEFAULT_SAMPLE_RATE);
 			if (first < 0 || second < 0 || first == second)
 				return false;
 			auto &a = (*voices)[first];
 			auto &b = (*voices)[second];
 			b.tick(*model);
-			const double base = Tuning::noteFrequency(NOTE + 2);
+			const double base = Tuning::noteFrequency(OTHER);
 			const auto &law = model->noteMaps[0].meend[NoteScaling::wireNote(base)];
 			const bool started = b.getMeend() == 0.5 &&
 				std::abs(b.body(0).playedFrequency() - base * Meend::pitchRatio(law, 0.5 * law.reach)) < 1e-5;

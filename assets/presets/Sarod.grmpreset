@@ -22,7 +22,7 @@
   <PARAM id="m1_out_mix" value="0.8"/>
   <PARAM id="m1_pickup" value="0.1"/>
   <PARAM id="m1_pluck_span" value="0.0"/>
-  <PARAM id="m1_pluck_tool" value="4.0"/>
+  <PARAM id="m1_pluck_tool" value="8.0"/>
   <PARAM id="m1_pos" value="0.12"/>
   <PARAM id="m1_release" value="0.0"/>
   <PARAM id="m1_string_set" value="7.0"/>

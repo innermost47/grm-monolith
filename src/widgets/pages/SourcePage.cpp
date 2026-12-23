@@ -62,6 +62,7 @@ void SourcePage::refreshPluck()
 	span->setEnabled(tool >= Mizrab);
 	width->setEnabled(string && tool != Classic);
 	say(0, tool == Classic ? juce::String("Classic preserves the original pluck. A finger or a pick changes the release on any body.")
+		   : tool == Coconut ? juce::String("The java of the sarod: a thick triangle of polished coconut shell, thinned at its tip.")
 						   : juce::String(tool >= Mizrab ? "A longer tip bends more and releases more slowly. " : "The finger sets the release. Hardness controls the push. ") +
 								 (string ? "A wider contact softens the upper partials." : "Contact width applies to strings only."));
 	repaint();

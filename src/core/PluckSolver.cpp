@@ -57,7 +57,7 @@ namespace instrument
 			const double d = courses::MM * THICKNESS[tool - Mizrab];
 			const double area = wire ? PI * d * d / 4.0 : BLADE_WIDTH * courses::MM * d;
 			const double inertia = area * d * d / (wire ? 16.0 : 12.0);
-			width = d;
+			width = courses::MM * EDGE[tool - Mizrab];
 			net.add_node("length", length);
 			net.add_log("free span", {{"length", 1.0}}, std::log10(length), GRM_EXACT_SIGMA_DEX);
 			net.add_log("tip inertia", {{"m", 1.0}, {"length", -1.0}},

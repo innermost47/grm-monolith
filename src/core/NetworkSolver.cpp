@@ -337,6 +337,8 @@ namespace instrument
 				map.lidDepth = m.lidShadow ? m.shape * (1.0 - map.soundboard->closedGain) : 0.0;
 				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
+			if (outModel.noteMaps[i].active && courses::oneNoteAString(outModel.noteMaps[i].stringSet) && m.voicing == Voicing::Poly)
+				outModel.modules[i].voicing = Voicing::PerWire;
 			StringBridgeSolver::apply(m, outModel.noteMaps[i]);
 			MeendSolver::apply(m, outModel.noteMaps[i]);
 			auto &map = outModel.noteMaps[i];

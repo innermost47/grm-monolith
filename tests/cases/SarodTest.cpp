@@ -74,6 +74,18 @@ namespace grmtest
 		std::printf("  widest step of the slide: %.2f st\n", widest);
 		check(still < 1e-9 && widest > 0.0 && widest < 0.5, "the nail passes between the semitones, no fret stops it");
 		check(std::abs(voice.getModuleFrequency(0) / Tuning::noteFrequency(TO) - 1.0) < 1e-3, "and lands on the note");
+
+		// Whatever was asked, two notes of one string cannot sound together; two strings can.
+		settings.values.at("m1_voicing") = static_cast<float>(Voicing::Poly);
+		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+			return false;
+		voices->reset();
+		voices->attack(*model, FROM, 0.8, DEFAULT_SAMPLE_RATE);
+		voices->attack(*model, TO, 0.8, DEFAULT_SAMPLE_RATE);
+		const int together = voices->size();
+		voices->attack(*model, courses::SAROD_KEYS[1], 0.8, DEFAULT_SAMPLE_RATE);
+		std::printf("  %d voice for two keys of one string, %d with another string\n", together, voices->size());
+		check(together == 1 && voices->size() == 2, "a string sounds one note at a time, two strings sound together");
 		return ok;
 	}
 }

@@ -15,6 +15,7 @@ span releases more slowly. The next pluck uses the new tip.
 | Nylon pick | 0.73 mm sheet | [Dunlop Nylon Standard gauge](https://www.bax-shop.co.uk/plectrums/dunlop-nylon-standard-0-73mm-plectrum-grey) |
 | Fingernail | 0.5 g and 3000 N/m | Lower mass and upper stiffness from the ranges proposed by [Cuzzucoli and Lombardo](https://www.cglib.org/wp-content/uploads/cglib.org/Musicology/Physical%20model%20of%20the%20plucking%20process%20in%20the%20classical%20guitar.pdf#page=3) |
 | Finger pad | Same effective mass, inverse stiffness from 1.5 ms roll-off | Existing soft endpoint of Monolith, a design constraint. The result is an equivalent spring for this pulse. |
+| Coconut java | 2.5 mm shell, 1 mm edge | The sarod is played with a triangle of polished coconut shell, the [java](https://en.wikipedia.org/wiki/Sarod). Thickness of a [sarod pick made of ebony](https://www.walmart.com/ip/John-Pearse-Guitar-Picks-Sarod-3-Pack-Ebony-Black-2-5mm/1746841266), 3 mm where it is held for [one of shell](https://reverb.com/item/39835269-coconut-palm-shell-guitar-pick-handmade-acoustic-specialty-wood-exotic-plectrum-6-pack-new). No size of a traditional java was found, and the edge it is thinned to is an estimate. Density and stiffness: [Ganou Koungang et al.](https://doi.org/10.1088/2053-1591/abbebb) |
 | Glass, brass, Mylar | 0.73 mm glass or brass, 0.125 mm PET | Virtual designs using the existing MaterialLibrary |
 
 MaterialLibrary supplies density and Young's modulus, including generic
@@ -38,9 +39,9 @@ the two specified constraints. A failed solve rejects the model.
 The restoring force follows a cosine down to its first zero. Sample
 averaging integrates the final fractional interval exactly. With peak
 F the release impulse must equal 2Ft/π at every sample rate. The
-regression checks all seven tools at 44.1, 48 and 96 kHz.
+regression checks all eight tools at 44.1, 48 and 96 kHz.
 
-The width constraint defaults to gauge, 10 mm for the pad or 1 mm for
+The width constraint defaults to gauge, the edge for the java, 10 mm for the pad or 1 mm for
 the nail. An override allows 1, 5, 10 or 20 mm. These are exploratory
 uniform loads. [Force reconstruction study](https://pubs.aip.org/asa/jasa/article/160/5/4344/3409072/Inverse-method-for-reconstructing-string-plucking)
 discusses why the effective width can differ from the physical width.

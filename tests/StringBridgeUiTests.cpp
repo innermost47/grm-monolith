@@ -114,6 +114,8 @@ namespace
 		b.choose("m1_key_low", 40);
 		ok &= held(b.value("m1_key_low") == 40 && b.shown("m1_key_high") && b.shown("m1_key_octave") && b.shown("m1_bend_range") && b.shown("m1_key_trigger"), __LINE__);
 		b.choose("m1_key_low", 0);
+		ok &= held(b.value("m1_voicing") == static_cast<int>(Voicing::MonoLegato), __LINE__); // a sitar comes with one hand on one string
+		b.choose("m1_voicing", static_cast<int>(Voicing::PerWire));
 		ok &= held(b.shown("m1_meend_auto") && !b.acts("m1_meend_auto") && !b.acts("m1_meend_ms"), __LINE__);
 		b.choose("m1_voicing", static_cast<int>(Voicing::WireLegato));
 		ok &= held(b.value("m1_voicing") == static_cast<int>(Voicing::WireLegato) && b.value("m2_voicing") == 0, __LINE__);

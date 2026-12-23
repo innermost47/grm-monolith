@@ -25,6 +25,9 @@ namespace instrument
 		// - Goatskin: dried skin, E 0.4 (85 % humidity) to 1.2 GPa (30 %) (parchment, Heritage Science 8, 2020,
 		//   s40494-020-0360-0). Density estimated from a calfskin head of 0.412 kg/m2 (Fletcher & Bassett, JASA 64, 1978)
 		//   at a usual 0.35-0.4 mm; nu estimated.
+		// - Coconut shell: rho 1490 +/- 220 kg/m3 (helium pycnometer) and E 4.6 GPa by indentation at 30 C (Ganou Koungang et al.,
+		//   Mater. Res. Express 7, 105306, 2020); 1.7-1.9 GPa in tension once soaked, nu 0.33 (Gludovatz et al., JMBBM 76, 2017),
+		//   8-10 GPa elsewhere (cited by Silliman & Schniepp, Wood Sci. Technol. 59, 2025): a wide spread.
 		const MaterialProperties MATERIALS[MATERIAL_COUNT] = {
 			{"Steel", 7850.0, 200.0e9, 0.29, 0.01, 0.03},
 			{"Brass", 8530.0, 110.0e9, 0.33, 0.01, 0.05},
@@ -36,6 +39,7 @@ namespace instrument
 			{"Nylon", 1140.0, 3.0e9, 0.39, 0.02, 0.23},
 			{"Mylar", 1390.0, 3.8e9, 0.38, 0.01, 0.15},
 			{"Goatskin", 1100.0, 0.8e9, 0.40, 0.20, 0.50},
+			{"Coconut Shell", 1490.0, 4.6e9, 0.33, 0.15, 0.60},
 		};
 	}
 

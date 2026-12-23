@@ -15,7 +15,7 @@ SITAR, TANPURA, GUZHENG, SAROD = 4, 5, 6, 7  # StringSet
 MEMBRANE, STRIKE, GOATSKIN = 3, 0, 9
 ONE_WIRE, PER_STRING, SLIDING = 2, 3, 4      # Voicing
 PLATE_AND_AIR = 2                            # StringBridge
-FINGER_PAD, MIZRAB, NYLON_PICK = 1, 3, 4     # pluck::Tool; the last stands for the hard plastic nails of the right hand
+FINGER_PAD, MIZRAB, NYLON_PICK, JAVA = 1, 3, 4, 8  # pluck::Tool; nylon stands for the hard plastic nails of the right hand
 BODIES = ["No body", "Sitar body", "Tanpura body", "Sarod body", "Guitar body", "Guzheng body"]  # BodyKind
 WOODS = ["Tun", "Teak", "Spruce", "RedCedar", "Paulownia", "Goatskin"]                            # TableWoods
 MUTED = -48.0  # dB, the pickup of the sympathetic strings: only the table is heard
@@ -56,7 +56,7 @@ PRESETS = {
     # The strings of the melody slide under the nail when keys overlap. The second module is the skin their bridge
     # stands on: a goatskin of 28 cm (estimate) which only the strings drive. Losses are set by ear.
     "Sarod": ([{"geom": STRING, "exciter": PLUCK, "string_set": SAROD, "voicing": SLIDING, "keytrack": 1, "material": STEEL,
-                "pluck_tool": NYLON_PICK, "pluck_span": 0, "pos": 0.12, "pickup": 0.1, "loss": 0.0006, "tilt": 0.2, "force": 7.0, "hardness": 1.0,
+                "pluck_tool": JAVA, "pluck_span": 0, "pos": 0.12, "pickup": 0.1, "loss": 0.0006, "tilt": 0.2, "force": 7.0, "hardness": 1.0,
                 "release": 0.0, "detune": 0.0, "key_spread": 0.0, "distance": 0.6, "out_mix": 0.8, "tarab_enabled": 1, "tarab_tonic": 60,
                 "tarab_level": 0.0, "chikari_enabled": 1},
                {"geom": MEMBRANE, "exciter": STRIKE, "keyboard": 0, "sequencer": 0, "keytrack": 0, "material": GOATSKIN, "shape": 0.5, "size": 0.28,

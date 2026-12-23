@@ -6,6 +6,7 @@
 #include "../../core/MeendConstants.hpp"
 #include "../../core/MidiRouteConstants.hpp"
 #include "../../core/NoteDelayConstants.hpp"
+#include "../../core/StringSetConstants.hpp"
 #include "../../core/TouchConstants.hpp"
 #include "../../core/WheelConstants.hpp"
 #include "../../PluginProcessor.h"
@@ -34,6 +35,10 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	voicing = &menu("voicing", "Notes at once", "Mono plays the last held key. Legato connects overlapping keys. Per-string modes need a string set.");
 	menu(touch::TRIGGER_ID, "Sounds", "Plays the module as the key goes down, or as it comes back up");
 	knob(notedelay::TIME_ID, "Delay", "How long after the key this module answers. The sequencer keeps its own timing.");
+	voicing->isHeard = [this](int choice)
+	{
+		return choice != static_cast<int>(Voicing::Poly) || !watcher.hasStringOptions() || !courses::oneNoteAString(static_cast<StringSet>(watcher.stringSet()));
+	};
 	toggle(notedelay::SOFTER_ID, "Softer is later", "The softer the key, the longer the delay: none at full velocity");
 	automatic = &toggle(meend::AUTO_ID, "Meend by keys", "Sitar legato: the pull follows the spacing of the keys on this string. Off, its time is set by hand.");
 	travel = &knob(meend::TIME_ID, "Meend time", "How long the string is pulled from one note to the next");
