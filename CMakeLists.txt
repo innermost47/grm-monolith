@@ -432,6 +432,11 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/LaneDrone.cpp
     src/widgets/ParamIcon.cpp
     src/widgets/SoundBrowser.cpp
+    src/widgets/SongStart.cpp
+    src/widgets/visit/Curtain.cpp
+    src/widgets/visit/Visit.cpp
+    src/widgets/visit/VisitCard.cpp
+    src/widgets/visit/VisitScenes.cpp
     src/widgets/SympathyGraph.cpp
     src/widgets/TemplateShelf.cpp
     src/widgets/TrackLane.cpp

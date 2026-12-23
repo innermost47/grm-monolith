@@ -337,6 +337,10 @@ Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user a
 - **Standalone** marks an edited template with an asterisk. Ctrl+S saves the project, never a template: a template is only written from its browser, and replacing one is always asked first.
 - **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves the sound.
 
+### The first visit
+
+The first time the window opens, a curtain stands before it. It opens on a short visit of the real window: one light goes from an instrument to the threads of sympathy, the room, the tracks, the gestures, Focus and Home, with two sentences at each stop. What is lit first can be pulled and heard at once. The visit can be left at any moment (Escape, or **Take a seat**), changes nothing in the project and gives the view back as it was. **Home**, **Behind the curtain** opens it again.
+
 ### Songs to begin with
 
 **Home**, **Demos** holds five songs written for the engine, phrases, strokes and breath included. One click puts a song in the window, and everything in it can be opened and changed; taken again, it is as it was. In the Standalone it starts by itself, in a DAW the DAW starts it. What the window held is never replaced without a question.

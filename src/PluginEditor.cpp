@@ -56,6 +56,8 @@ GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 	dialog.reset();
 	retiredDialog.reset();
 	home.reset();
+	visit.reset();
+	retiredVisit.reset();
 	retiredHome.reset();
 	desk.reset();
 	contentRoot.setLookAndFeel(nullptr);
@@ -116,8 +118,10 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	lastFrame = timestampSec;
 	refreshDialog();
 	retiredHome.reset();
-	if (auto *alone = std::exchange(welcomed, true) ? nullptr : processor.standalone(); alone != nullptr && alone->showsHome())
-		showHome(true);
+	retiredVisit.reset();
+	if (visit == nullptr)
+		if (auto *alone = std::exchange(welcomed, true) ? nullptr : processor.standalone(); alone != nullptr && alone->showsHome())
+			showHome(true);
 	auto &view = processor.viewState();
 	if (std::exchange(projectChanged, false) || view.look.read() != look)
 		buildDesk();
@@ -170,6 +174,8 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 			desk->undone();
 		return true;
 	}
+	if (visit && visit->keyPressed(key))
+		return true;
 	return !host && key == juce::KeyPress::spaceKey && desk->togglePlay();
 }
 
@@ -221,6 +227,7 @@ void GrmMonolithPluginEditor::showHome(bool welcome)
 	home = std::make_unique<HomePanel>(context, project.get(), windowSize(), welcome);
 	home->onClose = [this] { closeHome(); };
 	home->onSession = [this] { sessionChanged(); };
+	home->onVisit = [this] { showVisit(); };
 	contentRoot.addAndMakeVisible(*home);
 	home->setBounds(contentRoot.getLocalBounds());
 	home->grabKeyboardFocus();
@@ -230,6 +237,34 @@ void GrmMonolithPluginEditor::sessionChanged()
 {
 	projectChanged = true;
 	closeHome();
+	closeVisit(false);
+}
+
+void GrmMonolithPluginEditor::showVisit()
+{
+	closeHome();
+	visit = std::make_unique<Visit>(context, contentRoot, SongStart(context, project.get(), [this] { sessionChanged(); }));
+	visit->onClose = [this] { closeVisit(true); };
+	contentRoot.addAndMakeVisible(*visit);
+	visit->setBounds(contentRoot.getLocalBounds());
+	visit->grabKeyboardFocus();
+}
+
+void GrmMonolithPluginEditor::closeVisit(bool giveBack)
+{
+	if (visit == nullptr)
+		return;
+	if (giveBack)
+	{
+		visit->giveBack();
+		desk->refreshPlaces();
+	}
+	processor.preferences().setVisited();
+	if (!giveBack || project == nullptr || !project->getProject().isModified()) // else the home tells what became of the last session
+		welcomed = true;
+	visit->setVisible(false);
+	retiredVisit = std::move(visit);
+	grabKeyboardFocus();
 }
 
 void GrmMonolithPluginEditor::closeHome()
@@ -361,7 +396,7 @@ void GrmMonolithPluginEditor::resized()
 		desk->setFullScreen(isFullScreen());
 		desk->setBounds(contentRoot.getLocalBounds());
 	}
-	for (auto *over : std::initializer_list<juce::Component *>{home.get(), dialog.get()})
+	for (auto *over : std::initializer_list<juce::Component *>{home.get(), visit.get(), dialog.get()})
 		if (over != nullptr)
 			over->setBounds(contentRoot.getLocalBounds());
 }

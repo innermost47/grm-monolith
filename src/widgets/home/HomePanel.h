@@ -6,6 +6,7 @@
 #include "../AnalogSwitch.h"
 #include "../LogoPanel.hpp"
 #include "../ProjectFlow.h"
+#include "../SongStart.h"
 #include "../UiContext.h"
 #include "../WindowSize.h"
 #include "HomeTab.h"
@@ -22,6 +23,7 @@ public:
 
 	std::function<void()> onClose; // asked by a hand, once
 	std::function<void()> onSession; // another one is in the window
+	std::function<void()> onVisit;
 	void show(const juce::String &topic);
 
 	void paint(juce::Graphics &g) override;
@@ -39,16 +41,15 @@ private:
 	juce::Rectangle<int> panel() const { return getLocalBounds().withSizeKeepingCentre(1080, 660); }
 	juce::Rectangle<int> sheet() const { return panel().reduced(22).withTrimmedLeft(232); }
 	void close();
-	void play(const instrument::DemoSong &song);
 
 	UiContext &ui;
-	ProjectFlow *const flow;
+	const SongStart songs;
 	ProjectFlow *const unsaved; // the session of the last time, when it is not in its file
 	LogoPanel logo;
 	std::vector<Topic> topics;
 	std::unique_ptr<juce::Component> page;
 	juce::String shown;
-	juce::TextButton closeButton{"Close"}, resumeButton{"Resume unsaved session"};
+	juce::TextButton closeButton{"Close"}, visitButton{"Behind the curtain"}, resumeButton{"Resume unsaved session"};
 	AnalogSwitch atStart;
 	juce::Rectangle<int> atStartText, version, origin;
 };

@@ -13,6 +13,7 @@
 #include "widgets/ProjectFlow.h"
 #include "widgets/WindowSize.h"
 #include "widgets/home/HomePanel.h"
+#include "widgets/visit/Visit.h"
 #include "widgets/UiContext.h"
 
 class GrmMonolithAudioProcessor;
@@ -42,6 +43,8 @@ public:
 	void showHome(bool welcome = false);
 	void closeHome();
 	void sessionChanged(); // another project, a song
+	void showVisit(); // the first one, or again from the home
+	void closeVisit(bool giveBack); // the view it was opened on
 	void requestStandaloneClose(std::function<void()> finish);
 
 private:
@@ -74,6 +77,7 @@ private:
 	std::unique_ptr<ProjectFlow> project; // of the standalone; none inside a DAW
 	std::unique_ptr<Desk> desk;
 	std::unique_ptr<HomePanel> home, retiredHome;
+	std::unique_ptr<Visit> visit, retiredVisit;
 	std::unique_ptr<Modal> dialog, retiredDialog; // the dialog shown; one closed, freed at the next frame
 	bool welcomed = false, projectChanged = false;
 	juce::SharedResourcePointer<UpdateChecker> updates;

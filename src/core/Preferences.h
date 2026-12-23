@@ -13,8 +13,11 @@ namespace instrument
 
 		bool asksForDetails() const; // before a note, a step or a point is deleted
 		void askForDetails(bool ask);
+		bool hasVisited() const; // been shown round, once
+		void setVisited();
 
 	private:
+		void keep(const char *key, bool value);
 		juce::PropertiesFile open() const; // each time: other instances write it too
 		const juce::File file;
 	};

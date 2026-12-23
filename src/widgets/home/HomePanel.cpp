@@ -5,7 +5,6 @@
 #include "../../core/Identity.hpp"
 #include "../../services/UpdateChecker.h"
 #include "../../style/Textures.h"
-#include "../../core/ProjectBuilder.h"
 #include "HomeAudio.h"
 #include "HomeDemos.h"
 #include "HomeDisplay.h"
@@ -15,11 +14,12 @@
 
 namespace
 {
-	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30, ORIGIN = 92;
+	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30, ORIGIN = 92, VISIT = 36;
 }
 
 HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome)
-	: ui(context), flow(projects), unsaved(welcome && projects != nullptr && projects->getProject().isModified() ? projects : nullptr), atStart(juce::Colour(ui::palette().gold))
+	: ui(context), songs(context, projects, [safe = juce::Component::SafePointer<HomePanel>(this)] { if (safe != nullptr) safe->onSession(); }),
+	  unsaved(welcome && projects != nullptr && projects->getProject().isModified() ? projects : nullptr), atStart(juce::Colour(ui::palette().gold))
 {
 	setName("Home");
 	setWantsKeyboardFocus(true);
@@ -27,7 +27,7 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 	auto *alone = ui.processor.standalone();
 	if (alone != nullptr && projects != nullptr)
 		add("Projects", [projects] { return std::make_unique<HomeProjects>(*projects); });
-	add(DEMOS, [this] { return std::make_unique<HomeDemos>([this](const instrument::DemoSong &song) { play(song); }); });
+	add(DEMOS, [this] { return std::make_unique<HomeDemos>([this](const instrument::DemoSong &song) { songs.play(song); }); });
 	if (alone != nullptr && projects != nullptr)
 		add("Audio", [alone] { return std::make_unique<HomeAudio>(alone->devices); });
 	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui); });
@@ -42,6 +42,9 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 	});
 	closeButton.onClick = [this] { close(); };
 	addAndMakeVisible(closeButton);
+	visitButton.setTooltip("The visit of the first day: what stands where, in a minute. The project stays as it is.");
+	visitButton.onClick = [this] { onVisit(); };
+	addAndMakeVisible(visitButton);
 	if (unsaved != nullptr)
 	{
 		resumeButton.setColour(juce::TextButton::buttonColourId, juce::Colour(ui::palette().gold));
@@ -82,19 +85,6 @@ void HomePanel::show(const juce::String &name)
 	}
 	resized();
 	repaint();
-}
-
-// In a DAW the session belongs to its project: what stands in this window goes, and only the DAW can bring it back.
-void HomePanel::play(const instrument::DemoSong &song)
-{
-	if (flow != nullptr)
-		return flow->start(song);
-	ui.present(Modal::choice("Load \"" + song.name + "\"?", "It takes the place of the sounds and of the sequences of this instance. The composer starts it with the play button of the DAW, at " +
-		juce::String(juce::roundToInt(song.bpm)) + " BPM.", "Load", [safe = juce::Component::SafePointer<HomePanel>(this), &song]
-	{
-		if (safe != nullptr && instrument::ProjectBuilder(safe->ui.processor).build(song) && safe->onSession)
-			safe->onSession();
-	}));
 }
 
 void HomePanel::close()
@@ -155,6 +145,7 @@ void HomePanel::resized()
 	auto foot = side.removeFromBottom(FOOT).withTrimmedLeft(8);
 	atStart.setBounds(foot.removeFromLeft(46).withSizeKeepingCentre(46, 24));
 	atStartText = foot.withTrimmedLeft(10);
+	visitButton.setBounds(side.removeFromBottom(VISIT).withTrimmedLeft(8));
 	origin = side.removeFromBottom(ORIGIN).withTrimmedLeft(8).withTrimmedBottom(GAP);
 	auto body = sheet().reduced(26, 18);
 	auto head = body.removeFromTop(HEAD - 18);

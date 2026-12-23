@@ -596,7 +596,10 @@ juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
 {
 	const auto sizeFile = isHostDriven()
 		? instrument::PresetLibrary::defaultFolder().getSiblingFile("EditorSize.xml") : juce::File{};
-	return new GrmMonolithPluginEditor(*this, sizeFile);
+	auto editor = std::make_unique<GrmMonolithPluginEditor>(*this, sizeFile);
+	if (!choices.hasVisited())
+		editor->showVisit();
+	return editor.release();
 }
 
 std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml()
