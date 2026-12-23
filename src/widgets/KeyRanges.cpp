@@ -10,7 +10,7 @@
 
 namespace
 {
-	constexpr float THICK = 5.0f, CHOSEN = 8.0f, HANDLE = 5.0f, REACH = 11.0f;
+	constexpr float THICK = 5.0f, CHOSEN = 8.0f, HANDLE = 5.0f, REACH = 11.0f, LANE = 14.0f; // px, in lanes of that height or more
 	constexpr int LOWEST = instrument::MIDI_NOTE_MIN, HIGHEST = instrument::MIDI_NOTE_MAX;
 
 	// What stands past the ends of the keyboard is drawn at its last key.
@@ -72,15 +72,15 @@ void KeyRanges::paint(juce::Graphics &g)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		const auto area = bar(m);
-		const float y = area.getCentreY();
+		const float y = area.getCentreY(), fine = juce::jmin(1.0f, area.getHeight() / LANE);
 		const bool own = m == chosen;
 		const auto ink = ui::moduleColour(m).withMultipliedAlpha(own ? 1.0f : 0.55f);
 		g.setColour(ink);
-		g.fillPath(BrushStroke::line({area.getX() + HANDLE, y}, {area.getRight() - HANDLE, y}, own ? CHOSEN : THICK));
+		g.fillPath(BrushStroke::line({area.getX() + HANDLE, y}, {area.getRight() - HANDLE, y}, fine * (own ? CHOSEN : THICK)));
 		for (const float x : {area.getX() + HANDLE, area.getRight() - HANDLE})
 		{
 			g.setColour(own ? juce::Colour(ui::palette().warmWhite) : ink);
-			g.fillPath(BrushStroke::drop({x, y}, own ? HANDLE : HANDLE - 1.0f, m));
+			g.fillPath(BrushStroke::drop({x, y}, fine * (own ? HANDLE : HANDLE - 1.0f), m));
 		}
 	}
 }

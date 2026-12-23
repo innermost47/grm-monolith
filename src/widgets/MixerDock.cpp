@@ -2,9 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "MixerDock.h"
 
-MixerDock::MixerDock(UiContext &context)
+MixerDock::MixerDock(UiContext &context) : DockedPanel("Mixer dock", context.view.mixer), ui(context)
 {
-	setName("Mixer dock");
 	for (int strip = 0; strip <= instrument::mixer::CHANNELS; ++strip)
 	{
 		strips.push_back(std::make_unique<MixerStrip>(context, instrument::MixerChannel::at(strip)));

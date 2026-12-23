@@ -147,7 +147,7 @@ int main(int argc, char **argv)
 		view.sequencer.store(true);
 		showView(*processor, editor, MainView::Focus);
 		showView(*processor, editor, MainView::Overview);
-		auto *edge = named<DockGrip>(editor, "Dock edge");
+		auto *edge = named<DockGrip>(editor, "Sequencer dock edge");
 		auto *dock = named<SequencerDock>(editor, "Sequencer dock");
 		auto *page = named<juce::Component>(editor, "Overview");
 		if (!edge || !dock || !page)

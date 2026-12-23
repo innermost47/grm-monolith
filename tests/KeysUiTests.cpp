@@ -6,6 +6,8 @@
 #include "core/RoomKeyConstants.hpp"
 #include "core/ViewMemory.h"
 #include "widgets/KeyboardDock.h"
+#include "widgets/MixerDock.h"
+#include "widgets/SequencerDock.h"
 
 // The keyboard under a view: the part of it that plays each module, and how far each module stands for each key.
 namespace
@@ -184,11 +186,80 @@ namespace
 	}
 }
 
+// The upper edge of the keyboard, and of the mixer, is pulled like that of the sequencer.
+namespace
+{
+	int heights(const juce::File &folder)
+	{
+		Window w(folder);
+		auto *edge = named<DockGrip>(*w.editor, "Keyboard dock edge");
+		auto *page = named<juce::Component>(*w.editor, "Overview");
+		auto *steps = named<SequencerDock>(*w.editor, "Sequencer dock");
+		if (w.dock == nullptr || edge == nullptr || page == nullptr || steps == nullptr)
+			return missing(__LINE__);
+		auto &view = w.processor->viewState();
+		auto &keys = w.dock->getKeys();
+		int failed = 0;
+		const auto hold = [&failed](bool ok, int line) { failed += held(ok, line) ? 0 : 1; };
+		const auto pull = [&](DockGrip &grip, float up)
+		{
+			pullMouse(grip, {0.0f, -up});
+			frames(*w.editor);
+		};
+		const auto numbers = [&] { return named<juce::Component>(*w.dock, "Key range") != nullptr; };
+		const int usual = w.dock->getHeight(), lanes = steps->getHeight(), seen = page->getHeight(), key = keys.getHeight();
+		hold(numbers(), __LINE__);
+		pull(*edge, 100.0f);
+		hold(w.dock->getHeight() == usual + 100 && steps->getHeight() == lanes && page->getHeight() == seen - 100 && keys.getHeight() > key + 50, __LINE__);
+		view.keyDistance.store(true);
+		frames(*w.editor);
+		auto *curves = named<RoomKeyView>(*w.dock, "Key distances");
+		hold(curves != nullptr && curves->getHeight() > RoomKeyView::HEIGHT + 30 && curves->getBottom() < keys.getY(), __LINE__);
+		view.keyDistance.store(false);
+		frames(*w.editor);
+		pull(*edge, 2000.0f);
+		hold(page->getHeight() >= 250 && w.dock->getHeight() > usual + 100 && steps->getHeight() == lanes, __LINE__);
+		pull(*edge, -2000.0f);
+		auto *bars = named<KeyRanges>(*w.dock, "Key ranges");
+		hold(w.dock->getHeight() < usual && !numbers() && keys.getHeight() >= 40 && bars != nullptr && bars->getHeight() >= 28, __LINE__);
+		pull(*edge, 90.0f);
+		const int chosen = w.dock->getHeight();
+
+		// Everything open, each as tall as it can be: a view is still seen.
+		view.mixer.store(true);
+		press(*w.editor, "Sequencer"); // hidden, then back: the window shares its height again
+		press(*w.editor, "Sequencer");
+		frames(*w.editor);
+		auto *mixer = named<MixerDock>(*w.editor, "Mixer dock");
+		auto *rim = named<DockGrip>(*w.editor, "Mixer dock edge");
+		if (mixer == nullptr || rim == nullptr)
+			return missing(__LINE__);
+		const int folded = mixer->getHeight();
+		pull(*rim, 60.0f);
+		hold(mixer->getHeight() == folded + 60 && w.dock->getHeight() == chosen, __LINE__);
+		pull(*edge, 2000.0f);
+		pull(*rim, 2000.0f);
+		press(*w.editor, "m1_phrase");
+		frames(*w.editor);
+		hold(page->isVisible() && page->getHeight() >= 245 && page->getBottom() < steps->getY() && steps->getBottom() < mixer->getY() && mixer->getBottom() < w.dock->getY(), __LINE__);
+
+		instrument::ViewState found;
+		instrument::ViewMemory::fromXml(*instrument::ViewMemory::toXml(view), found);
+		hold(found.keyboardHeight.load() == view.keyboardHeight.load() && found.keyboardHeight.load() > 0 && found.mixerHeight.load() == view.mixerHeight.load() && found.mixerHeight.load() > 0, __LINE__);
+		button(*w.editor, "Close")->onClick();
+		for (auto *grip : {edge, rim})
+			grip->mouseDoubleClick(mouse(*grip, {}, {}, {}, 2, false));
+		hold(w.dock->getHeight() == usual && mixer->getHeight() == folded, __LINE__);
+		std::printf("  [%s] each panel under a view has the height its edge gives it\n", failed == 0 ? "ok" : "FAIL");
+		return failed;
+	}
+}
+
 int main()
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-keys");
-	const int failed = ranges(folder) + distances(folder);
+	const int failed = ranges(folder) + distances(folder) + heights(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL KEYBOARD CHECKS PASSED\n" : "FAIL: %d of the keyboard checks\n", failed);
 	return failed;

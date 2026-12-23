@@ -13,7 +13,6 @@
 namespace
 {
 	constexpr int MARGIN = 12, GAP = 10, TOP = 64;
-	constexpr int ROOMY_PAGE = 470; // px: under this height, what is docked makes itself small
 	constexpr int LEAST_PAGE = 250; // px: a view can be read down to this height
 	constexpr int GRIP = 16;		// px
 	constexpr const char *ENTER_TIP = "Enter full screen (F11)", *LEAVE_TIP = "Return to window (Esc or F11)";
@@ -28,8 +27,22 @@ Desk::Desk(UiContext &context, ProjectFlow *flow, std::function<void()> fullScre
 	setName("Desk");
 	for (auto *part : std::initializer_list<juce::Component *>{&transport, &project, &presetBar, &rail, &tuning})
 		addAndMakeVisible(part);
-	for (auto *dock : std::initializer_list<juce::Component *>{&sequencer, &mixer, &keyboard})
-		addChildComponent(dock);
+	for (auto *panel : panels)
+		addChildComponent(panel);
+	for (auto *panel : panels) // over them
+	{
+		auto &edge = panel->getEdge();
+		edge.onTake = [this, panel] { take(*panel); };
+		edge.onPull = [this, panel](int up) { pull(*panel, up); };
+		edge.onDoubleClick = [this, panel]
+		{
+			if (panel == &sequencer)
+				ui.view.phraseWhole.store(false);
+			panel->chosenHeight().store(0);
+			resized();
+		};
+		addChildComponent(edge);
+	}
 	fullScreenButton.setName("Full screen");
 	fullScreenButton.onClick = std::move(fullScreen);
 	if (!host)
@@ -37,19 +50,6 @@ Desk::Desk(UiContext &context, ProjectFlow *flow, std::function<void()> fullScre
 	transport.onUndone = [this] { undone(); };
 	rail.onDocks = [this] { resized(); };
 	sequencer.onHeightChange = [this] { resized(); };
-	edge.onTake = [this]
-	{
-		taken = sequencer.getHeight();
-		chosenBefore = sequencer.chosenHeight().load();
-	};
-	edge.onPull = [this](int up) { pullSequencer(up); };
-	edge.onDoubleClick = [this]
-	{
-		ui.view.phraseWhole.store(false);
-		sequencer.chosenHeight().store(0);
-		resized();
-	};
-	addChildComponent(edge);
 	refreshPlaces();
 }
 
@@ -112,21 +112,41 @@ void Desk::paint(juce::Graphics &g)
 	Textures::lay(g, Textures::getInstance().wood());
 }
 
-int Desk::sequencerHeight() const
+std::vector<int> Desk::heightsOf(const std::vector<DockedPanel *> &docked, int shared) const
 {
-	if (sequencer.takesAll())
-		return shared;
-	if (const int chosen = sequencer.chosenHeight().load(); chosen > 0)
-		return juce::jlimit(sequencer.leastHeight(), juce::jmax(sequencer.leastHeight(), shared - GAP - LEAST_PAGE), chosen);
-	return sequencer.preferredHeight(shared - GAP - sequencer.preferredHeight(false) < ROOMY_PAGE);
+	std::vector<int> heights;
+	int left = shared, spare = 0;
+	for (const auto *panel : docked)
+	{
+		const int chosen = panel->chosenHeight().load(), least = panel->leastHeight();
+		heights.push_back(chosen > 0 ? juce::jmax(least, chosen) : panel->usualHeight(left, static_cast<int>(docked.size())));
+		left -= heights.back() + GAP;
+		spare += heights.back() - least;
+	}
+	if (phraseTakesAll()) // the last one
+		heights.back() += left + GAP;
+	else if (const int missing = LEAST_PAGE - left; missing > 0 && spare > 0) // each gives a share of what it could do without
+		for (std::size_t i = 0; i < docked.size(); ++i)
+			heights[i] -= juce::jmin(spare, missing) * (heights[i] - docked[i]->leastHeight()) / spare;
+	return heights;
 }
 
-void Desk::pullSequencer(int up)
+void Desk::take(DockedPanel &panel)
 {
-	const int wanted = taken + up, most = shared - GAP - LEAST_PAGE;
-	const bool all = sequencer.holdsPhrase() && wanted > most + LEAST_PAGE / 2; // half of what is left of the view: a phrase takes it
-	ui.view.phraseWhole.store(all);
-	sequencer.chosenHeight().store(all ? chosenBefore : juce::jlimit(sequencer.leastHeight(), juce::jmax(sequencer.leastHeight(), most), wanted));
+	taken = panel.getHeight();
+	chosenBefore = panel.chosenHeight().load();
+	// The view gives way, or the phrase that has its place.
+	const int gives = !phraseTakesAll() ? page->getHeight() - LEAST_PAGE : &panel == &sequencer ? -GAP - LEAST_PAGE : sequencer.getHeight() - sequencer.leastHeight();
+	most = juce::jmax(panel.leastHeight(), taken + gives);
+}
+
+void Desk::pull(DockedPanel &panel, int up)
+{
+	const int wanted = taken + up;
+	bool all = false;
+	if (&panel == &sequencer)
+		ui.view.phraseWhole.store(all = sequencer.holdsPhrase() && wanted > most + LEAST_PAGE / 2); // half of what is left of the view: a phrase takes it
+	panel.chosenHeight().store(all ? chosenBefore : juce::jlimit(panel.leastHeight(), most, wanted));
 	resized();
 }
 
@@ -148,26 +168,24 @@ void Desk::resized()
 	tuning.setBounds(area.removeFromRight(TuningColumn::WIDTH));
 	area.removeFromRight(GAP);
 
-	const bool steps = ui.view.sequencer.load(), levels = ui.view.mixer.load(), keys = ui.view.keyboard.load();
-	const int mixerHeight = MixerDock::preferredHeight(static_cast<int>(steps) + static_cast<int>(levels) + static_cast<int>(keys));
-	const auto dock = [&area](juce::Component &part, bool shown, int height)
+	std::vector<DockedPanel *> docked;
+	for (auto *panel : panels)
 	{
-		part.setVisible(shown);
-		if (!shown)
-			return;
-		part.setBounds(area.removeFromBottom(height));
+		panel->setVisible(panel->isDocked());
+		panel->getEdge().setVisible(panel->isDocked());
+		if (panel->isDocked())
+			docked.push_back(panel);
+	}
+	const auto heights = heightsOf(docked, area.getHeight());
+	for (std::size_t i = 0; i < docked.size(); ++i)
+	{
+		docked[i]->setBounds(area.removeFromBottom(heights[i]));
+		docked[i]->getEdge().setBounds(docked[i]->getBounds().withHeight(GRIP).translated(0, -(GRIP + GAP) / 2));
 		area.removeFromBottom(GAP);
-	};
-	dock(keyboard, keys, KeyboardDock::preferredHeight());
-	dock(mixer, levels, mixerHeight);
-	shared = area.getHeight();
-	const int height = sequencerHeight();
-	dock(sequencer, steps, height);
-	edge.setVisible(steps);
-	edge.setBounds(sequencer.getBounds().withHeight(GRIP).translated(0, -(GRIP + GAP) / 2));
+	}
 	if (page)
 	{
-		page->setVisible(!steps || height < shared);
+		page->setVisible(!phraseTakesAll());
 		page->setBounds(area);
 	}
 }

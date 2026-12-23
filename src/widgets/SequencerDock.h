@@ -3,20 +3,21 @@
 #pragma once
 #include <memory>
 #include <vector>
+#include "DockedPanel.h"
 #include "PatternSelector.h"
 #include "PhraseEditor.h"
 #include "TrackLane.h"
 
 // The sequencer under a view: the pattern bank, one lane a module, and the phrase of a track over them when it is opened.
-class SequencerDock final : public juce::Component, private FrameClock::Listener
+class SequencerDock final : public DockedPanel, private FrameClock::Listener
 {
 public:
 	explicit SequencerDock(UiContext &context);
 	~SequencerDock() override;
 
-	int preferredHeight(bool tight) const; // as long as no hand has chosen one, whatever the number of modules
-	int leastHeight() const;
-	std::atomic<int> &chosenHeight() const; // its lanes and a phrase have one each; 0: the preferred one
+	int leastHeight() const override;
+	int usualHeight(int shared, int panels) const override; // whatever the number of modules
+	std::atomic<int> &chosenHeight() const override;		// its lanes and a phrase have one each
 	bool holdsPhrase() const { return phraseEditor.isOpen(); }
 	bool takesAll() const { return holdsPhrase() && ui.view.phraseWhole.load(); }
 	std::function<void()> onHeightChange; // the phrase editor asks for more room, or gives it back
@@ -30,6 +31,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void refreshGrid();
+	int preferredHeight(bool tight) const;
 
 	UiContext &ui;
 	instrument::SequencerData &data;

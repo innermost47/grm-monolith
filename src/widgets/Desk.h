@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <array>
 #include <memory>
-#include "DockGrip.h"
+#include <vector>
 #include "IconButton.h"
 #include "KeyboardDock.h"
 #include "MixerDock.h"
@@ -36,8 +37,10 @@ public:
 
 private:
 	void makePage();
-	int sequencerHeight() const;
-	void pullSequencer(int up); // px, from where its edge was taken
+	bool phraseTakesAll() const { return sequencer.isDocked() && sequencer.takesAll(); }
+	std::vector<int> heightsOf(const std::vector<DockedPanel *> &docked, int shared) const; // px
+	void take(DockedPanel &panel); // its edge comes in the hand
+	void pull(DockedPanel &panel, int up); // px, from where it was taken
 
 	UiContext &ui;
 	const bool host;
@@ -50,9 +53,8 @@ private:
 	SequencerDock sequencer;
 	MixerDock mixer;
 	KeyboardDock keyboard;
-	DockGrip edge; // of the sequencer
+	const std::array<DockedPanel *, 3> panels{&keyboard, &mixer, &sequencer}; // from the bottom
 	std::unique_ptr<juce::Component> page;
 	int shownView = -1;
-	int shared = 0; // px: the height the view and the sequencer share
-	int taken = 0, chosenBefore = 0; // px: what the sequencer had when its edge was taken, and what had been chosen for it
+	int taken = 0, most = 0, chosenBefore = 0; // px: what the panel had when its edge was taken, what it can have, what had been chosen
 };

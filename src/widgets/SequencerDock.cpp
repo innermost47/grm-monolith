@@ -7,16 +7,16 @@
 namespace
 {
 	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 98, TIGHT_LANE = 72, LEAST_LANE = 56, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240;
+	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
 	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
 	constexpr int lanesHeight(int lane) { return HEADER + ROWS * (lane + GAP) + GAP; }
 }
 
 SequencerDock::SequencerDock(UiContext &context)
-	: ui(context), data(context.processor.getSequencerData()), patterns(context),
+	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
 {
-	setName("Sequencer dock");
 	addAndMakeVisible(patterns);
 	patterns.onPatternsChanged = [this]
 	{
@@ -74,6 +74,8 @@ int SequencerDock::preferredHeight(bool tight) const
 		return tight ? TIGHT_PHRASE : PHRASE_HEIGHT;
 	return lanesHeight(tight ? TIGHT_LANE : LANE);
 }
+
+int SequencerDock::usualHeight(int shared, int) const { return preferredHeight(shared - preferredHeight(false) < ROOMY_VIEW); }
 
 int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : lanesHeight(LEAST_LANE); }
 

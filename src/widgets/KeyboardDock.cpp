@@ -5,21 +5,23 @@
 
 namespace
 {
-	constexpr int PAD = 10, GAP = 6, KEYS = 76, SIDE = 280, SUBJECT = 38, LETTER = 31;
-	constexpr int LEFT = SUBJECT + GAP + 32 + GAP + RoomKeySettings::HEIGHT, RIGHT = RoomKeyView::HEIGHT + GAP + KEYS;
+	constexpr int PAD = 10, GAP = 6, SIDE = 280, SUBJECT = 38, LINE = 32, LETTER = 31;
+	constexpr int OVER = RoomKeyView::HEIGHT, KEYS = 76; // what stands over the keys and the keys: they share the height so
+	constexpr int MOST_RANGES = 72;						 // px: four lines need no more, the keys take the rest
+	constexpr int FOLDED = SUBJECT + GAP + LINE, UNFOLDED = FOLDED + GAP + RoomKeySettings::HEIGHT;
 }
 
-int KeyboardDock::preferredHeight() { return 2 * PAD + juce::jmax(LEFT, RIGHT); }
+int KeyboardDock::leastHeight() const { return 2 * PAD + FOLDED; }
+int KeyboardDock::usualHeight(int, int) const { return 2 * PAD + juce::jmax(UNFOLDED, OVER + GAP + KEYS); }
 
 KeyboardDock::KeyboardDock(UiContext &context)
-	: ui(context), subject("Keyboard subject", {"Range", "Distance"}), letters(context, ModuleTabs::Size::Row), moves(context, instrument::ROOM_KEY_ID, juce::Colour(ui::palette().gold)),
+	: DockedPanel("Keyboard dock", context.view.keyboard), ui(context), subject("Keyboard subject", {"Range", "Distance"}), letters(context, ModuleTabs::Size::Row), moves(context, instrument::ROOM_KEY_ID, juce::Colour(ui::palette().gold)),
 	  keys(context), ranges(context), distances(context), mode(context.state, [this](bool heard, bool keyed)
 	  {
 		  moves.setEnabled(heard); // without a room, distance is only a level
 		  distances.setEnabled(keyed);
 	  })
 {
-	setName("Keyboard dock");
 	subject.button(0).setTooltip("The part of the keyboard that plays each module");
 	subject.button(1).setTooltip("How far each module stands in the room, key by key");
 	subject.onChoose = [this](int chosen) { ui.view.keyDistance.store(chosen == 1); };
@@ -65,14 +67,18 @@ void KeyboardDock::resized()
 	area.removeFromLeft(PAD);
 	subject.setBounds(side.removeFromTop(SUBJECT));
 	side.removeFromTop(GAP);
-	auto settings = side.removeFromBottom(RoomKeySettings::HEIGHT);
+	auto line = side.removeFromTop(LINE);
+	letters.setBounds(line.removeFromLeft(instrument::NUM_MODULES * LETTER));
+	moves.setBounds(line.withTrimmedLeft(2 * GAP));
+	side.removeFromTop(GAP);
 	for (auto *shown : std::initializer_list<juce::Component *>{range.get(), distance.get()})
 		if (shown != nullptr)
-			shown->setBounds(settings);
-	side.removeFromBottom(GAP);
-	letters.setBounds(side.removeFromLeft(instrument::NUM_MODULES * LETTER));
-	moves.setBounds(side.withTrimmedLeft(2 * GAP));
-	keys.setBounds(area.removeFromBottom(KEYS));
+		{
+			shown->setVisible(area.getHeight() >= UNFOLDED);
+			shown->setBounds(side.withHeight(RoomKeySettings::HEIGHT));
+		}
+	const int over = (area.getHeight() - GAP) * OVER / (OVER + KEYS);
+	keys.setBounds(area.removeFromBottom(area.getHeight() - GAP - (shownDistance ? over : juce::jmin(over, MOST_RANGES))));
 	area.removeFromBottom(GAP);
 	ranges.setBounds(area);
 	distances.setBounds(area);

@@ -51,7 +51,7 @@ void RoomKeyView::enablementChanged()
 	repaint();
 }
 
-juce::Rectangle<float> RoomKeyView::plot() const { return getLocalBounds().toFloat().reduced(linedUp ? 0.0f : EDGE, EDGE); }
+juce::Rectangle<float> RoomKeyView::plot() const { return getLocalBounds().toFloat().reduced(linedUp ? 0.0f : EDGE, juce::jmin(EDGE, EDGE * static_cast<float>(getHeight()) / HEIGHT)); }
 
 void RoomKeyView::lineUp(KeyScale keys)
 {

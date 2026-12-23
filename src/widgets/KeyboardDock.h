@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <memory>
+#include "DockedPanel.h"
 #include "KeyRanges.h"
 #include "KeyRangeSettings.h"
 #include "ModuleTabs.h"
@@ -12,14 +13,16 @@
 #include "Segments.h"
 
 // The keyboard under a view. Over its keys, either the part of it that plays each module, or how far each module stands for
-// each key; beside them, the numbers of the chosen module.
-class KeyboardDock final : public juce::Component, private FrameClock::Listener
+// each key; beside them, the numbers of the chosen module, as long as there is room for them.
+class KeyboardDock final : public DockedPanel, private FrameClock::Listener
 {
 public:
 	explicit KeyboardDock(UiContext &context);
 	~KeyboardDock() override;
 
-	static int preferredHeight();
+	int leastHeight() const override;
+	int usualHeight(int shared, int panels) const override;
+	std::atomic<int> &chosenHeight() const override { return ui.view.keyboardHeight; }
 	PianoKeys &getKeys() { return keys; }
 
 	void paint(juce::Graphics &g) override;
