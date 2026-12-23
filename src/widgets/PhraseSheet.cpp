@@ -129,6 +129,13 @@ void PhraseSheet::paste(int lane, double at)
 	edit(touchedBy(clip.lanes), [&](Phrase &p) { PhraseEdit::paste(p, clip, at); });
 }
 
+void PhraseSheet::confirmErase(instrument::PhraseLanes lanes)
+{
+	const bool notes = lanes[instrument::NOTE_LANE], whole = !shown.hasSelection();
+	confirm(!whole, notes ? "Delete notes" : "Delete a movement", juce::String("Delete ") + (notes ? "the notes" : "what is drawn") + (whole ? " of the whole phrase?" : " in the selection?"),
+		[this, lanes] { erase(lanes); });
+}
+
 void PhraseSheet::erase(instrument::PhraseLanes lanes)
 {
 	const auto [from, to] = stretch();

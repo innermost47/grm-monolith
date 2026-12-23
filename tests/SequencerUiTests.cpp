@@ -84,7 +84,7 @@ int main()
 	check(loop.first() == 0, "a click on the first half of the ring shows the first");
 	w.click(dial, dial.placeOf(0.75));
 	check(loop.first() == SEQ_STEPS, "and on the other half the second");
-	check(press(*w.editor, "m2_bar_less") && bars(1) == 1 && loop.first() == 0, "a button takes it off");
+	check(press(*w.editor, "m2_bar_less") && bars(1) == 2 && answer(*w.editor, "Take away") && bars(1) == 1 && loop.first() == 0, "a button takes it off, after a yes since a step is written there");
 	check(press(*w.editor, "m2_bar_more") && data.steps(1)[SEQ_STEPS + 2].gate.load(), "it comes back with its steps");
 	check(w.processor->edits().move(false) && bars(1) == 1 && w.processor->edits().move(false) && bars(1) == 2, "undo goes back over both");
 
@@ -129,7 +129,7 @@ int main()
 	const auto away = at(0.6f);
 	dragMouse(lane, away, away, 0, 1);
 	dragMouse(lane, away, away, 0, 2);
-	check(!step.gate.load(), "a double click removes it");
+	check(step.gate.load() && answer(*w.editor) && !step.gate.load(), "a double click removes it, after a yes");
 	check(w.processor->edits().move(false) && step.gate.load(), "undo brings it back");
 
 	// A drum: its strokes by name, each where the hand lands.
@@ -227,7 +227,12 @@ int main()
 	check(notes().size() == 2 && notes()[1].note == 63 && notes()[1].start == 8.0, "a double click writes a note there");
 	const auto last = roll.getFrame().bounds(notes()[1]).getCentre();
 	dragMouse(roll, last, last, 0, 2);
-	check(notes().size() == 1, "and removes one");
+	auto *asked = question(*w.editor);
+	auto *silent = asked != nullptr ? findVisible<juce::ToggleButton>(*asked, [](const auto &) { return true; }) : nullptr;
+	if (silent == nullptr)
+		return 1;
+	silent->setToggleState(true, juce::sendNotificationSync);
+	check(answer(*w.editor) && notes().size() == 1 && !w.processor->preferences().asksForDetails(), "and removes one, and it may ask no more for a note");
 	roll.mouseWheelMove(mouse(roll, free, free, juce::ModifierKeys(juce::ModifierKeys::ctrlModifier), 0, false), {0.0f, 1.0f, false, false, false});
 	const auto &view = written->getSheet().view();
 	check(view.end - view.start < 16.0 && press(*written, "m2_fit_phrase") && view.end - view.start >= 16.0, "it zooms, and one button shows it all again");

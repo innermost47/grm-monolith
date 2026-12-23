@@ -54,6 +54,7 @@ private:
 	void edit(int pattern);
 	void queueLaunch(int pattern);
 	void showMenu(int pattern);
+	void clear(int pattern);
 	void patternsChanged();
 
 	UiContext &ui;

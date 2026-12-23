@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <juce_data_structures/juce_data_structures.h>
+
+namespace instrument
+{
+	// What a person chose once for all their projects, the same in the application and in every host. Message thread only.
+	class Preferences
+	{
+	public:
+		explicit Preferences(const juce::File &presetFolder);
+
+		bool asksForDetails() const; // before a note, a step or a point is deleted
+		void askForDetails(bool ask);
+
+	private:
+		juce::PropertiesFile open() const; // each time: other instances write it too
+		const juce::File file;
+	};
+}

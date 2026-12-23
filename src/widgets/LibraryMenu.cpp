@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "LibraryMenu.h"
+#include "Deletion.h"
 
 LibraryMenu::LibraryMenu(UiContext &context, juce::Component &from, const instrument::PresetLibrary &files, const juce::String &what, const juce::String &of)
 	: ui(context), owner(from), library(files), thing(what), whose(of) {}
@@ -62,17 +63,13 @@ void LibraryMenu::save() const
 
 void LibraryMenu::remove(const juce::String &name) const
 {
-	auto shown = std::make_unique<Modal>("Delete a " + thing);
-	shown->setMessage("Delete \"" + name + "\"? It goes to the trash; the modules keep the " + thing + " they have.");
-	shown->addButton("Delete", line([name](const LibraryMenu &m)
+	Deletion::ask(ui, owner, "Delete a " + thing, "Delete \"" + name + "\"? It goes to the trash; the modules keep the " + thing + " they have.", line([name](const LibraryMenu &m)
 	{
 		if (!m.library.remove(name))
 			m.tell("The " + m.thing + " \"" + name + "\" could not be deleted.");
 		if (m.onChange)
 			m.onChange();
 	}));
-	shown->addButton("Cancel");
-	ui.present(std::move(shown));
 }
 
 void LibraryMenu::tell(const juce::String &message) const

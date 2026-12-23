@@ -58,6 +58,15 @@ juce::TextEditor &Modal::addTextField(const juce::String &text)
 	return editor;
 }
 
+std::unique_ptr<Modal> Modal::choice(const juce::String &title, const juce::String &message, const juce::String &button, std::function<void()> then)
+{
+	auto shown = std::make_unique<Modal>(title);
+	shown->setMessage(message);
+	shown->addButton(button, std::move(then));
+	shown->addButton("Cancel");
+	return shown;
+}
+
 juce::TextButton &Modal::addButton(const juce::String &text, std::function<void()> onClick)
 {
 	auto button = std::make_unique<juce::TextButton>(text);

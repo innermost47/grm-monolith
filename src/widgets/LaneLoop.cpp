@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "LaneLoop.h"
+#include "Deletion.h"
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
@@ -96,7 +97,28 @@ void LaneLoop::turn(int way)
 	showStep(grid.pageStart(juce::jlimit(0, grid.pageCount() - 1, grid.pageOf(firstStep) + way)));
 }
 
+// What a shorter track leaves out asks first, when something is written there.
 void LaneLoop::lengthen(int bars)
+{
+	const auto change = [this, bars] { setLength(bars); };
+	const int kept = (playsPhrase() ? phraseFace().bars : grid.barCount()) + bars;
+	if (bars >= 0 || !writtenFrom(kept))
+		return change();
+	Deletion::ask(ui, *this, "Take bars away", "Notes are written after bar " + juce::String(kept) + ". Take them away?" + Deletion::UNDO, change, "Take away");
+}
+
+bool LaneLoop::writtenFrom(int bar) const
+{
+	if (playsPhrase())
+	{
+		const double from = bar * phrase.getSheet().grid().barQuarters();
+		const auto &notes = phrase.getSheet().drawn().notes;
+		return std::any_of(notes.begin(), notes.end(), [from](const auto &n) { return n.end() > from + 1e-9; });
+	}
+	return TrackBars::written(data, track, bar, grid.barCount());
+}
+
+void LaneLoop::setLength(int bars)
 {
 	if (playsPhrase())
 		return phrase.setLength((phraseFace().bars + bars) * phrase.getSheet().grid().barQuarters());
@@ -132,16 +154,21 @@ void LaneLoop::showMenu()
 	{
 		if (self == nullptr || result == 0)
 			return;
-		self->edit([&, t = self->track]
+		if (result > Length)
+			return self->lengthen(result - Length - self->grid.barCount());
+		if (result == Repeat)
+			return self->edit([&] { return TrackBars::repeat(self->data, self->track, bar); });
+		const auto remove = [lane = self.getComponent(), bar]
 		{
-			if (result == Repeat)
-				return TrackBars::repeat(self->data, t, bar);
-			if (result == Remove)
-				TrackBars::remove(self->data, t, bar);
-			else
-				TrackBars::set(self->data, t, result - Length);
-			return juce::jmin(bar, TrackBars::count(self->data, t) - 1);
-		});
+			lane->edit([&]
+			{
+				TrackBars::remove(lane->data, lane->track, bar);
+				return juce::jmin(bar, TrackBars::count(lane->data, lane->track) - 1);
+			});
+		};
+		if (!TrackBars::written(self->data, self->track, bar, bar + 1))
+			return remove();
+		Deletion::ask(self->ui, *self, "Remove a bar", "Remove bar " + juce::String(bar + 1) + " with its notes?" + Deletion::UNDO, remove, "Remove");
 	});
 }
 

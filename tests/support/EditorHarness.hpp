@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "JuceHeader.h"
+#include "widgets/Modal.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "widgets/IconButton.h"
@@ -164,6 +165,19 @@ namespace grmtest::editor
 			return false;
 		found->onClick();
 		flushChanges();
+		return true;
+	}
+
+	// Whether the window asks something, by what its first button says; and the answer: a click on `caption`.
+	inline Modal *question(juce::Component &editor) { return findVisible<Modal>(editor, [](const auto &) { return true; }); }
+	inline bool answer(GrmMonolithPluginEditor &editor, const juce::String &caption = "Delete")
+	{
+		auto *asked = question(editor);
+		auto *found = asked != nullptr ? button(*asked, caption) : nullptr;
+		if (found == nullptr)
+			return false;
+		found->onClick();
+		frames(editor);
 		return true;
 	}
 

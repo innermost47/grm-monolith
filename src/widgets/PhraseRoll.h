@@ -50,7 +50,7 @@ private:
 	// Applies `change` to what is taken, in a phrase that holds the rest as it was.
 	void change(const instrument::Phrase &from, const instrument::Phrase::Notes &notes, const std::function<void(instrument::PhraseNote &, double length)> &how);
 	void nudge(double quarters, int semitones);
-	void removeTaken();
+	void removeTaken(), confirmTaken();
 	void run(int item, juce::Point<float> position);
 	void showMenu(juce::Point<float> position);
 	void setPointed(std::optional<int> note);

@@ -195,7 +195,14 @@ void PhraseCurve::run(int item, juce::Point<float> position)
 	{
 	case Remove:
 		if (const auto i = pointAt(position))
-			sheet.edit(Touched::Curves, [&](Phrase &p) { p.curve(target).erase(p.curve(target).begin() + static_cast<std::ptrdiff_t>(*i)); });
+			sheet.confirm(true, "Delete a point", "Delete this point of the curve?", [this, point = curve()[*i]]
+			{
+				sheet.edit(Touched::Curves, [&](Phrase &p)
+				{
+					auto &points = p.curve(target);
+					points.erase(std::remove(points.begin(), points.end(), point), points.end());
+				});
+			});
 		break;
 	case Straighten:
 		sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p)
@@ -250,7 +257,7 @@ bool PhraseCurve::keyPressed(const juce::KeyPress &key)
 	if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
 	{
 		if (sheet.view().hasSelection())
-			sheet.erase(PhraseEdit::lane(target));
+			sheet.confirmErase(PhraseEdit::lane(target));
 	}
 	else if (code == juce::KeyPress::escapeKey && sheet.view().hasSelection())
 		sheet.select(0.0, 0.0);

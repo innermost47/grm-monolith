@@ -220,11 +220,7 @@ void PresetBar::askName(const juce::String &title, const juce::String &button, c
 
 void PresetBar::confirm(const juce::String &title, const juce::String &message, const juce::String &button, std::function<void()> then)
 {
-	auto shown = std::make_unique<Modal>(title);
-	shown->setMessage(message);
-	shown->addButton(button, std::move(then));
-	shown->addButton("Cancel");
-	presentDialog(std::move(shown));
+	presentDialog(Modal::choice(title, message, button, std::move(then)));
 }
 
 void PresetBar::tell(const juce::String &title, const juce::String &message)

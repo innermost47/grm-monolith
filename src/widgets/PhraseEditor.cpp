@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseEditor.h"
+#include "Deletion.h"
 #include "../PluginProcessor.h"
 #include "../core/GestureShapes.h"
 #include "../core/GestureTargets.h"
@@ -112,6 +113,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 
 	const auto tell = [this](const juce::String &text) { readout.setText(text, juce::dontSendNotification); };
 	sheet.onChange = [this] { refresh(); };
+	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
 	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
@@ -418,7 +420,7 @@ void PhraseEditor::chooseShape(int target, juce::Component &from)
 void PhraseEditor::applyShape(int target, int index)
 {
 	if (index == Reset)
-		return sheet.erase(PhraseEdit::lane(target));
+		return sheet.confirmErase(PhraseEdit::lane(target));
 	const auto [from, to] = sheet.stretch();
 	const double bar = sheet.grid().barQuarters();
 	if (index == Flat)

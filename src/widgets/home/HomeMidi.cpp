@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "HomeMidi.h"
+#include "../Deletion.h"
 #include "../../PluginProcessor.h"
 
-HomeMidi::HomeMidi(GrmMonolithAudioProcessor &p) : processor(p)
+HomeMidi::HomeMidi(UiContext &context) : ui(context), processor(context.processor)
 {
 	if (processor.standalone() != nullptr)
 		plugged = juce::MidiDeviceListConnection::make([this] { refresh(); });
@@ -21,6 +22,16 @@ void HomeMidi::refreshLater()
 	});
 }
 
+void HomeMidi::forgetAll()
+{
+	Deletion::ask(ui, *this, "Forget the learned controls", juce::String("Forget what every controller moves?") + Deletion::UNDO, [this]
+	{
+		processor.getMidiLearnManager().clearAll();
+		processor.edits().captureMappings();
+		refreshLater();
+	}, "Forget");
+}
+
 void HomeMidi::refresh()
 {
 	clear();
@@ -30,12 +41,7 @@ void HomeMidi::refresh()
 		count += learned.getMappedCC(i) >= 0;
 	line("Learned controls", count == 0 ? juce::String("None yet. Right-click a knob, then move a controller.") : juce::String(count) + (count == 1 ? " knob" : " knobs"));
 	if (count > 0)
-		button("Forget them all", [this]
-		{
-			processor.getMidiLearnManager().clearAll();
-			processor.edits().captureMappings();
-			refreshLater();
-		});
+		button("Forget them all", [this] { forgetAll(); });
 	if (auto *alone = processor.standalone())
 	{
 		const auto inputs = juce::MidiInput::getAvailableDevices();

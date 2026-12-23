@@ -67,7 +67,10 @@ int main()
 	const int drone = now().notes[0].note;
 	check(std::abs(keys->rowOf(drone).getCentreY() + static_cast<float>(keys->getY()) - rowY(drone) - static_cast<float>(roll->getY())) < 0.6f, "the piano stands in front of the rows");
 	dragMouse(*roll, noteAt(8.0, drone), noteAt(8.0, drone), 0, 2);
-	check(now().notes.empty(), "a double click removes a note");
+	const bool asks = now().notes.size() == 1 && question(editor) != nullptr;
+	check(asks && answer(editor, "Cancel") && now().notes.size() == 1 && question(editor) == nullptr, "a double click asks before it removes a note, and a no keeps it");
+	dragMouse(*roll, noteAt(8.0, drone), noteAt(8.0, drone), 0, 2);
+	check(answer(editor) && now().notes.empty(), "a yes removes it");
 	const int low = roll->getFrame().lowest() + 4;
 	dragMouse(*roll, noteAt(1.1, low), noteAt(2.0, low), 0, 2);
 	check(now().notes.size() == 1 && near(now().notes[0].start, 1.0) && near(now().notes[0].end(), 2.0) && now().notes[0].note == low, "a double click writes one, and the drag gives its length");
@@ -101,7 +104,7 @@ int main()
 	key('D', juce::ModifierKeys::commandModifier);
 	check(now().notes.size() == 4 && has(8.0, 9.0, low + 3) && roll->chosen().size() == 2, "and are copied after themselves");
 	const auto full = now();
-	check(key(juce::KeyPress::deleteKey) && now().notes.size() == 2 && key(juce::KeyPress::deleteKey) && key(juce::KeyPress::upKey), "Delete removes them; nothing taken, the keys still do not reach the host");
+	check(key(juce::KeyPress::deleteKey) && answer(editor) && now().notes.size() == 2 && key(juce::KeyPress::deleteKey) && key(juce::KeyPress::upKey), "Delete removes them; nothing taken, the keys still do not reach the host");
 	processor->edits().move(false);
 	check(now() == full, "one undo gives them back");
 	{
@@ -243,10 +246,11 @@ int main()
 	dragMouse(*board, at(5.0, 0.5f), at(7.0, 0.5f), juce::ModifierKeys::shiftModifier);
 	check(near(roll->getFrame().start, 0.0) && tongue() == drawn, "Shift selects a stretch without drawing");
 	press(editor, "Curve reset");
+	check(tongue() == drawn && answer(editor), "a movement goes after a yes too");
 	check(near(valueAt(4.5), drawn.empty() ? 0.0 : Phrase::valueAt(drawn, 4.5, false)) || !tongue().empty(), "reset forgets the selected stretch only");
 	board->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
 	press(editor, "Curve reset");
-	check(tongue().empty(), "reset without a selection gives the knob back");
+	check(answer(editor) && tongue().empty(), "reset without a selection gives the knob back");
 	dragMouse(*board, at(2.0, 0.2f), at(6.0, 0.8f));
 
 	// Turning a knob brings its curve.

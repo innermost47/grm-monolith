@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "TrackLane.h"
+#include "Deletion.h"
 #include "MenuPill.h"
 #include <cmath>
 #include "../PluginProcessor.h"
@@ -397,7 +398,7 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 	if (lit && again)
 	{
 		if (!placed) // or a double click on an empty place would write nothing
-			edit([&state] { instrument::SequencerData::silence(state); });
+			removeNote(step);
 		return;
 	}
 	ui.processor.edits().beginSequence();
@@ -502,6 +503,30 @@ void TrackLane::openStep(int index)
 	StepEditor::show(*this, target.toNearestInt(), std::make_unique<StepEditor>(std::move(notes), std::move(below)));
 }
 
+void TrackLane::removeNote(int index)
+{
+	Deletion::askDetail(ui, *this, "Delete a note", "Delete the note of step " + juce::String(index + 1) + "?" + Deletion::UNDO,
+		[this, &step = data.steps(module)[static_cast<size_t>(index)]] { edit([&step] { instrument::SequencerData::silence(step); }); });
+}
+
+// Its steps, or its phrase with every curve.
+void TrackLane::clear()
+{
+	const bool written = playsPhrase();
+	Deletion::ask(ui, *this, written ? "Clear a phrase" : "Clear a track", juce::String(written ? "Clear the notes and the curves of this phrase?" : "Clear every step of this track?") + Deletion::UNDO,
+		[this, written, pattern = data.editedPattern.load()]
+		{
+			edit([&]
+			{
+				if (!written)
+					return data.clearTrack(module);
+				auto whole = data.phrases.edit(pattern, module);
+				instrument::PhraseEdit::erase(whole, instrument::PhraseEdit::everyLane(), 0.0, whole.length);
+				data.phrases.set(pattern, module, std::move(whole));
+			});
+		}, "Clear");
+}
+
 void TrackLane::showStepMenu(int index)
 {
 	auto &step = data.steps(module)[static_cast<size_t>(index)];
@@ -520,14 +545,14 @@ void TrackLane::showStepMenu(int index)
 			return;
 		if (result == Open)
 			return self->openStep(index);
+		if (result == Remove)
+			return self->removeNote(index);
 		self->edit([&]
 		{
 			if (result == StrikeFollows)
 				step.strikeZone.store(instrument::SEQ_ARTICULATION_INHERIT);
 			else if (result == HardnessFollows)
 				step.hardness.store(instrument::SEQ_ARTICULATION_INHERIT);
-			else if (result == Remove)
-				instrument::SequencerData::silence(step);
 			else
 			{
 				const bool slide = result == Slide && !(step.gate.load() && step.slide.load()), hold = result == Hold && !(step.gate.load() && step.hold.load());
@@ -577,23 +602,13 @@ void TrackLane::showTrackMenu()
 			return;
 		if (result == Rename)
 			return self->instrument.edit();
+		if (result == Clear)
+			return self->clear();
 		self->edit([&]
 		{
-			auto &data = self->data;
-			const int m = self->module, pattern = data.editedPattern.load();
 			switch (result)
 			{
-			case RandomSteps: data.randomizeTrack(m); break;
-			case Clear:
-				if (self->playsPhrase())
-				{
-					auto whole = data.phrases.edit(pattern, m);
-					instrument::PhraseEdit::erase(whole, instrument::PhraseEdit::everyLane(), 0.0, whole.length);
-					data.phrases.set(pattern, m, std::move(whole));
-				}
-				else
-					data.clearTrack(m);
-				break;
+			case RandomSteps: self->data.randomizeTrack(self->module); break;
 			case Up: self->transpose(1); break;
 			case Down: self->transpose(-1); break;
 			case OctaveUp: self->transpose(instrument::OCTAVE_SEMITONES); break;

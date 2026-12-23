@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "SequencerDock.h"
+#include "Deletion.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 
@@ -34,7 +35,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	dice.setName("random_all");
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
-	eraser.onClick = [change] { change(&instrument::SequencerData::clearAll); };
+	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of the four tracks of this pattern?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };

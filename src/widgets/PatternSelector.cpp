@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PatternSelector.h"
+#include "Deletion.h"
 #include "../PluginProcessor.h"
 #include "../core/PatternBank.h"
 #include "../core/Tuning.h"
@@ -308,15 +309,26 @@ void PatternSelector::showMenu(int pattern)
 								   return;
 							   break;
 						   case CLEAR:
-							   self.edits.beginSequence(pattern);
-							   self.seqData.resetPattern(pattern);
-							   break;
+							   self.clear(pattern);
+							   return;
 						   default:
 							   return;
 						   }
 						   self.edits.endSequence();
 						   self.patternsChanged();
 					   });
+}
+
+void PatternSelector::clear(int pattern)
+{
+	Deletion::ask(ui, *this, "Clear a pattern", "Clear the pattern " + juce::String(instrument::PatternBank::name(pattern)) + ": its steps, its phrases and its settings?" + Deletion::UNDO,
+		[this, pattern]
+		{
+			edits.beginSequence(pattern);
+			seqData.resetPattern(pattern);
+			edits.endSequence();
+			patternsChanged();
+		}, "Clear");
 }
 
 void PatternSelector::patternsChanged()

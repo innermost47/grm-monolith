@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "LanePhrase.h"
+#include "Deletion.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/PhraseEdit.h"
@@ -47,6 +48,7 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 	curve.value = [this](int which, float travel) { return knobs.describe(which, travel); };
 	curve.showNotes(true);
 	sheet.onChange = [this] { refresh(); };
+	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onPitchChange = [this]
 	{
 		const auto &frame = roll.getFrame();

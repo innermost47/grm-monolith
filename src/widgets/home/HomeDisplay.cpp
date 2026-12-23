@@ -8,7 +8,7 @@ namespace
 	juce::String percent(float scale) { return juce::String(juce::roundToInt(100.0f * scale)) + " %"; }
 }
 
-HomeDisplay::HomeDisplay(const WindowSize &size, std::function<void()> showLook) : window(size), look(std::move(showLook)) { refresh(); }
+HomeDisplay::HomeDisplay(const WindowSize &size, instrument::Preferences &preferences, std::function<void()> showLook) : window(size), kept(preferences), look(std::move(showLook)) { refresh(); }
 
 void HomeDisplay::refresh()
 {
@@ -27,6 +27,7 @@ void HomeDisplay::refresh()
 		toggle("Full screen", window.isFullScreen(), [this](bool) { window.toggleFullScreen(); }).setTooltip("F11");
 	line("Look of this project", Skins::current().name);
 	button("Change it", look);
+	toggle("Ask before deleting", kept.asksForDetails(), [this](bool on) { kept.askForDetails(on); }).setTooltip("A note, a step or a point of a curve. Anything larger always asks.");
 	resized();
 	repaint();
 }

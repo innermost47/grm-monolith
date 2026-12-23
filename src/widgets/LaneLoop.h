@@ -30,6 +30,8 @@ private:
 	void pick(double share);
 	void turn(int way);
 	void lengthen(int bars);
+	void setLength(int bars); // that many more, or less
+	bool writtenFrom(int bar) const;
 	void showMenu();
 	void edit(const std::function<int()> &change); // which bar to show then
 

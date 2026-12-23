@@ -62,6 +62,8 @@ private:
 	void paintStep(juce::Graphics &g, int step, bool sounding, bool heard) const;
 	void refreshButtons();
 	void openStep(int step);
+	void removeNote(int index);
+	void clear();
 	void showStepMenu(int step);
 	void showTrackMenu();
 	void transpose(int semitones);

@@ -53,6 +53,10 @@ public:
 	bool pencil = false, ghosts = true, followPlayhead = true, recording = false;
 	instrument::PhraseClip clipboard;
 	std::function<void()> onChange; // the view or the phrase
+	// Before anything goes; without it, nothing is asked. A detail is a note or a point, not all of them.
+	using Asking = std::function<void(bool detail, const juce::String &title, const juce::String &message, std::function<void()> then)>;
+	Asking confirm = [](bool, const juce::String &, const juce::String &, std::function<void()> then) { then(); };
+	void confirmErase(instrument::PhraseLanes lanes); // of the selected stretch, or of the whole
 
 private:
 	void changed();

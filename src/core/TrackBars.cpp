@@ -29,6 +29,16 @@ namespace instrument
 		return bar + 1;
 	}
 
+	bool TrackBars::written(const SequencerData &data, int track, int from, int to)
+	{
+		const int steps = data.grid().barSteps();
+		const auto &all = data.steps(track);
+		for (int s = from * steps; s < to * steps; ++s)
+			if (all[static_cast<size_t>(s)].gate.load())
+				return true;
+		return false;
+	}
+
 	void TrackBars::remove(SequencerData &data, int track, int bar)
 	{
 		const int last = count(data, track) - 1;

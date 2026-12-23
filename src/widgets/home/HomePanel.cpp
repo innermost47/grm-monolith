@@ -26,11 +26,11 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 		add("Projects", [projects] { return std::make_unique<HomeProjects>(*projects); });
 		add("Audio", [alone] { return std::make_unique<HomeAudio>(alone->devices); });
 	}
-	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui.processor); });
+	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui); });
 	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone != nullptr); });
 	add("Display", [this, window]
 	{
-		return std::make_unique<HomeDisplay>(window, [this]
+		return std::make_unique<HomeDisplay>(window, ui.processor.preferences(), [this]
 		{
 			ui.show(instrument::MainView::Look, -1);
 			close();

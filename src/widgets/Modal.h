@@ -23,6 +23,8 @@ public:
 	// A text to type, focused when the dialog shows: Return clicks the first button, Escape closes the dialog.
 	juce::TextEditor &addTextField(const juce::String &text);
 	// A button of the bottom row, from left to right: onClick runs, then the dialog closes.
+	// A question: `button` does it, "Cancel" does not.
+	static std::unique_ptr<Modal> choice(const juce::String &title, const juce::String &message, const juce::String &button, std::function<void()> then);
 	juce::TextButton &addButton(const juce::String &text, std::function<void()> onClick = nullptr);
 	// Covers `parent` and takes the keyboard.
 	void show(juce::Component &parent);

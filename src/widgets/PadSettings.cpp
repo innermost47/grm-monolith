@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PadSettings.h"
+#include "Deletion.h"
 #include "../PluginProcessor.h"
 #include "../core/Drums.h"
 #include "../core/InstrumentBuilder.h"
@@ -16,7 +17,8 @@ PadSettings::PadSettings(UiContext &context, int m) : ui(context), module(m), ki
 	built.setTooltip("This pad plays the stroke the drum was built with");
 	built.onClick = [this, writer] { ui.processor.edits().changeSound([&] { instrument::InstrumentBuilder::pad(writer(), pad, {}); }); };
 	all.setTooltip("Every pad plays the stroke the drum was built with");
-	all.onClick = [this, writer] { ui.processor.edits().changeSound([&] { instrument::InstrumentBuilder::pads(writer()); }); };
+	const auto rebuild = [this, writer] { ui.processor.edits().changeSound([&] { instrument::InstrumentBuilder::pads(writer()); }); };
+	all.onClick = [this, rebuild] { Deletion::ask(ui, *this, "Every pad as built", juce::String("Forget what was set on the sixteen pads?") + Deletion::UNDO, rebuild, "Forget"); };
 	addAndMakeVisible(built);
 	addAndMakeVisible(all);
 }

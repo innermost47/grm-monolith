@@ -337,7 +337,7 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 		if (twice)
 		{
 			take({grabbed});
-			removeTaken();
+			confirmTaken();
 			drag = Drag::None;
 			return;
 		}
@@ -521,6 +521,15 @@ void PhraseRoll::nudge(double quarters, int semitones)
 	sheet.end();
 }
 
+void PhraseRoll::confirmTaken()
+{
+	if (taken.empty())
+		return;
+	const auto count = static_cast<int>(taken.size());
+	sheet.confirm(true, count == 1 ? "Delete a note" : "Delete notes", (count == 1 ? "Delete the note " + juce::String(instrument::Tuning::noteName(taken.front().note)) : "Delete these " + juce::String(count) + " notes") + "?",
+		[this] { removeTaken(); });
+}
+
 void PhraseRoll::removeTaken()
 {
 	if (taken.empty())
@@ -565,7 +574,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 		sheet.end();
 		break;
 	case Remove:
-	case Delete: stretch ? sheet.erase(lane) : removeTaken(); break;
+	case Delete: stretch ? sheet.confirmErase(lane) : confirmTaken(); break;
 	case Split: sheet.edit(Touched::Notes, [&](Phrase &p) { PhraseEdit::split(p, at); }); break;
 	case Cut:
 	case Copy:

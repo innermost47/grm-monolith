@@ -273,6 +273,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/RoomKeyPen.cpp
     src/core/ProjectStarts.cpp
     src/core/ModuleSounds.cpp
+    src/core/Preferences.cpp
     src/core/TuningLibrary.cpp
     src/core/EditHistory.cpp
     src/core/GesturePreview.cpp
@@ -292,6 +293,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
+    src/widgets/Deletion.cpp
     src/widgets/DockGrip.cpp
     src/widgets/ProjectBar.cpp
     src/widgets/ProjectFlow.cpp
