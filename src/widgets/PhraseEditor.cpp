@@ -24,10 +24,9 @@ namespace
 	constexpr int DEFAULT_SNAP = 7;
 }
 
-PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
-	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs),
+PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
+	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs),
 	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
-	  select(ui::IconId::selectArea, "Take several notes: a drag draws a frame around them instead of writing one. Shift does it for one drag.", IconButton::Behaviour::toggle),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle),
 	  fit(ui::IconId::fitWidth, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
@@ -71,8 +70,6 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 
 	close_.setTooltip("Back to the four tracks. Everything is kept.");
 	close_.onClick = [this] { close(); };
-	select.setName("Select notes");
-	select.onClick = [this] { sheet.framing = select.getToggleState(); };
 	lock.setName("Lock notes");
 	lock.onClick = [this] { sheet.lock(instrument::NOTE_LANE, lock.getToggleState()); };
 	loop.onClick = [this] { sheet.edit(Touched::Curves, [this](Phrase &p) { p.loop = loop.getToggleState(); }); };
@@ -104,7 +101,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = rack.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &select, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
 	addChildComponent(rolls);
 	setVisible(false);
@@ -247,6 +244,12 @@ void PhraseEditor::frame(double elapsed)
 	rack.advance();
 }
 
+void PhraseEditor::act(instrument::ClipAct wanted)
+{
+	if (sheet.hand == instrument::NOTE_LANE || !rack.act(sheet.hand, wanted))
+		roll.act(wanted);
+}
+
 void PhraseEditor::showCurve(int target) { rack.bring(target); }
 
 void PhraseEditor::placeBoards()
@@ -346,7 +349,6 @@ void PhraseEditor::resized()
 	left(kind, 128);
 	left(source, 142, 3 * GAP);
 	left(lock, BUTTON);
-	left(select, BUTTON);
 	left(snap, 86, 3 * GAP);
 	left(loop, BUTTON);
 	left(lengthLabel, 40, 0);

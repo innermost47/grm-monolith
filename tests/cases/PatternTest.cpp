@@ -8,6 +8,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
 #include "core/PatternBank.h"
+#include "core/StepEdit.h"
 #include "core/TrackBars.h"
 #include "core/PhraseEdit.h"
 #include "core/SequencerPlayer.h"
@@ -116,6 +117,36 @@ namespace grmtest
 				found.push_back(step.gate.load() ? step.note.load() : 0);
 			}
 			return found;
+		}
+
+		// Steps go from a bar to another, to another track and to another pattern, with what each was set to.
+		bool clipboard()
+		{
+			auto data = std::make_unique<SequencerData>();
+			auto &from = data->steps(TRACK)[2];
+			from.gate.store(true);
+			from.note.store(57);
+			from.velocity.store(0.3f);
+			from.hardness.store(0.7f);
+			from.curves[0].store(0.9f);
+			const auto clip = StepEdit::copy(*data, TRACK, {2, 6});
+			const auto written = StepEdit::paste(*data, TRACK, SEQ_STEPS + 14, clip);
+			const auto &there = data->steps(TRACK)[SEQ_STEPS + 14];
+			bool ok = check(written == StepEdit::Stretch{SEQ_STEPS + 14, SEQ_STEPS + 18} && TrackBars::count(*data, TRACK) == 3 && PatternBank::read(there) == PatternBank::read(from), "steps are pasted whole, and the track is made as long as they need");
+			ok &= check(TrackBars::count(*data, 0) == 1 && !data->steps(0)[2].gate.load(), "the other tracks are left alone");
+			data->patterns[0].curveTargets[0][0].store(clip.targets[1]);
+			data->patterns[0].curveTargets[0][1].store(clip.targets[0]);
+			data->steps(0)[0].curves[2].store(0.2f);
+			data->patterns[0].curveTargets[0][2].store(LfoJaw);
+			StepEdit::paste(*data, 0, 0, clip);
+			ok &= check(data->steps(0)[0].note.load() == 57 && data->steps(0)[0].curves[1].load() == 0.9f && data->steps(0)[0].curves[2].load() == 0.2f, "on another track, a curve finds the knob it was for");
+			StepEdit::silence(*data, TRACK, {0, 4});
+			ok &= check(!StepEdit::written(*data, TRACK, {0, SEQ_STEPS}) && from.velocity.load() == 0.3f && StepEdit::written(*data, TRACK, {SEQ_STEPS, 2 * SEQ_STEPS}), "what is cut goes, and nothing else");
+			data->selectPattern(4);
+			StepEdit::paste(*data, TRACK, 0, clip);
+			ok &= check(data->steps(4, TRACK)[0].note.load() == 57 && data->steps(4, TRACK)[0].gate.load(), "another pattern takes it too");
+			const int most = TrackBars::most(*data) * data->grid().barSteps();
+			return check(StepEdit::paste(*data, TRACK, most - 1, clip) == StepEdit::Stretch{most - 1, most} && StepEdit::paste(*data, TRACK, most, clip) == StepEdit::Stretch{most, most}, "nothing is written beyond the longest track") && ok;
 		}
 
 		bool trackBars()
@@ -333,6 +364,7 @@ namespace grmtest
 	{
 		bool ok = bankOperations();
 		ok &= trackBars();
+		ok &= clipboard();
 		ok &= polymeter();
 		ok &= sessionKeepsPatterns();
 		ok &= keysLaunchPatterns();

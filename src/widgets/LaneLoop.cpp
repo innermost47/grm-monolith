@@ -14,7 +14,7 @@ using instrument::TrackBars;
 namespace
 {
 	constexpr int GAP = 2, BUTTON = 18, DIAL = 38, TOP = 5;
-	enum Item { Repeat = 1, Remove, Length }; // then a line for each length
+	enum Item { Repeat = 1, Remove, Copy, Cut, Paste, Duplicate, CopyAll, Length }; // then a line for each length
 }
 
 LaneLoop::LaneLoop(UiContext &context, int t, LanePhrase &written)
@@ -41,6 +41,7 @@ LaneLoop::~LaneLoop() { ui.frames.remove(this); }
 
 void LaneLoop::showStep(int step)
 {
+	grid = data.trackGrid(track); // it may just have been made longer
 	firstStep = grid.pageStart(grid.pageOf(juce::jlimit(0, grid.count() - 1, step)));
 	if (onChange)
 		onChange();
@@ -80,7 +81,7 @@ void LaneLoop::frame(double)
 	less.setEnabled(face.bars > 1);
 	more.setEnabled(written ? (face.bars + 1) * now.barQuarters() <= instrument::PHRASE_MAX_QUARTERS : face.bars < now.mostBars());
 	dial.setTooltip("Bar " + juce::String(face.bar) + " of " + juce::String(face.bars) + ". Click round the ring, or turn the wheel, for another" +
-		(written ? juce::String(".") : juce::String(". Right-click to repeat or remove it.")));
+		". Right-click to copy, cut, paste or duplicate" + (written ? "." : ", repeat or remove it."));
 }
 
 void LaneLoop::pick(double share)
@@ -135,15 +136,44 @@ void LaneLoop::edit(const std::function<int()> &change)
 	showStep(bar * grid.barSteps());
 }
 
+void LaneLoop::addClipItems(juce::PopupMenu &menu) const
+{
+	menu.addSectionHeader("What is in sight");
+	menu.addItem(Copy, "Copy");
+	menu.addItem(Cut, "Cut");
+	menu.addItem(Paste, "Paste over it", canPaste && canPaste());
+	menu.addItem(Duplicate, "Duplicate right after");
+	menu.addItem(CopyAll, "Copy the whole sequence");
+}
+
+bool LaneLoop::runClip(int item)
+{
+	using instrument::ClipAct;
+	if (item < Copy || item > CopyAll)
+		return false;
+	if (onClip)
+		onClip(item == Cut ? ClipAct::Cut : item == Paste ? ClipAct::Paste : item == Duplicate ? ClipAct::Duplicate : ClipAct::Copy, item == CopyAll);
+	return true;
+}
+
 void LaneLoop::showMenu()
 {
 	if (playsPhrase())
-		return;
+	{
+		juce::PopupMenu menu;
+		addClipItems(menu);
+		return menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this)](int result)
+		{
+			if (self != nullptr)
+				self->runClip(result);
+		});
+	}
 	const int bar = grid.barOf(firstStep), bars = grid.barCount(), most = grid.mostBars();
 	juce::PopupMenu menu;
 	menu.addSectionHeader("Bar " + juce::String(bar + 1) + " of " + juce::String(bars));
 	menu.addItem(Repeat, "Repeat it after itself", bars < most);
 	menu.addItem(Remove, "Remove it", bars > 1);
+	addClipItems(menu);
 	menu.addSectionHeader("Length of the track");
 	for (int b = 1; b <= most; ++b)
 		menu.addItem(Length + b, juce::String(b) + (b > 1 ? " bars" : " bar"), true, b == bars);
@@ -153,6 +183,8 @@ void LaneLoop::showMenu()
 			return;
 		if (result > Length)
 			return self->lengthen(result - Length - self->grid.barCount());
+		if (self->runClip(result))
+			return;
 		if (result == Repeat)
 			return self->edit([&] { return TrackBars::repeat(self->data, self->track, bar); });
 		const auto remove = [lane = self.getComponent(), bar]

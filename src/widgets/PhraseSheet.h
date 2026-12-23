@@ -13,7 +13,7 @@
 class PhraseSheet
 {
 public:
-	PhraseSheet(instrument::SequencerData &data, instrument::EditHistory &history) : sequencer(data), edits(history) {}
+	PhraseSheet(instrument::SequencerData &data, instrument::EditHistory &history, instrument::PhraseClip &copied) : clipboard(copied), sequencer(data), edits(history) {}
 
 	void open(int pattern, int track, const instrument::PhraseView &view, juce::Colour ink);
 	int getPattern() const { return pattern; }
@@ -42,21 +42,25 @@ public:
 	void fit() { setView(0.0, phrase().length); }
 	void select(double from, double to); // the same moment twice: nothing
 	void setLane(int lane);
-	std::pair<double, double> stretch() const; // what an operation applies to: the selection, or the whole phrase
+	using Stretch = std::pair<double, double>;
+	Stretch stretch() const; // what a shape applies to: the selection, or the whole phrase
+	Stretch piece() const;	 // what is copied: the selection, or the bars in sight when it is not there
+	bool seesSelection() const { return shown.hasSelection() && shown.selectionStart < shown.end && shown.selectionEnd > shown.start; }
 	double snapped(double time, const juce::ModifierKeys &mods) const;
 
 	bool isLocked(int lane) const { return drawn().locked[static_cast<std::size_t>(lane)]; }
 	void lock(int lane, bool on);
 
-	void copy(instrument::PhraseLanes lanes);
+	void copy(instrument::PhraseLanes lanes, Stretch part);
 	void paste(int lane, double at);
-	void erase(instrument::PhraseLanes lanes);
-	void duplicate(instrument::PhraseLanes lanes);
+	void erase(instrument::PhraseLanes lanes, Stretch part);
+	void duplicate(instrument::PhraseLanes lanes, Stretch part);
 
 	double snap = instrument::SEQ_STEP_IN_QUARTERS; // quarter notes, 0: free
 	bool framing = false; // a drag over the notes takes them in a frame, instead of writing one
 	bool ghosts = true, recording = false;
-	instrument::PhraseClip clipboard;
+	instrument::PhraseClip &clipboard; // of every phrase
+	int hand = instrument::NOTE_LANE;  // the lane that was clicked last
 	std::function<void()> onChange; // the view or the phrase
 	// Before anything goes; without it, nothing is asked. A detail is a note or a point, not all of them.
 	using Asking = std::function<void(bool detail, const juce::String &title, const juce::String &message, std::function<void()> then)>;

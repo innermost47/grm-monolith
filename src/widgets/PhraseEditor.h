@@ -21,7 +21,7 @@
 class PhraseEditor final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
 public:
-	PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls);
+	PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard);
 	~PhraseEditor() override;
 
 	void open(int track, int curve = instrument::NOTE_LANE); // with this curve in view; a track that never had a phrase starts from its steps
@@ -29,6 +29,8 @@ public:
 	bool isOpen() const { return isVisible(); }
 	int openedTrack() const { return track; }
 	void showCurve(int target); // brings it under the eyes
+	void act(instrument::ClipAct act); // on the notes, or on the curve that was clicked last
+	void setFraming(bool on) { sheet.framing = on; }
 
 	CurveRack &getCurves() { return rack; }
 
@@ -69,7 +71,7 @@ private:
 	RollPicker rolls;
 	Segments source;
 	juce::ComboBox snap;
-	IconButton select, lock, loop, ghosts, fit, whole;
+	IconButton lock, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};
 

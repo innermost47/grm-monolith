@@ -195,6 +195,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDesignCache.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackBars.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepEdit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternLauncher.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSounds.cpp
@@ -294,6 +295,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
     src/widgets/CurveRack.cpp
+    src/widgets/ClipTools.cpp
+    src/widgets/StepSheet.cpp
     src/widgets/Deletion.cpp
     src/widgets/DockGrip.cpp
     src/widgets/ProjectBar.cpp

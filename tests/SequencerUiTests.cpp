@@ -14,6 +14,7 @@
 #include "widgets/PhraseEditor.h"
 #include "widgets/PhraseKeys.h"
 #include "widgets/RollPicker.h"
+#include "widgets/SequencerDock.h"
 #include "widgets/TrackLane.h"
 
 // The sequencer under the hand: the bars of its tracks, its steps, and the way a phrase is written.
@@ -272,5 +273,68 @@ int main()
 	check(!data.phrases.edit(3, 1).curve(instrument::LfoHardness).empty() && notes().size() == 1, "a curve is drawn there too");
 	check(press(*written, "m2_open_roll") && named<PhraseEditor>(*w.editor, "Phrase editor") != nullptr && named<PhraseCurve>(*w.editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoHardness))) != nullptr,
 		  "its corner opens the roll, with that curve");
+
+	// Steps are selected, copied and pasted: in another bar, on another track, in another pattern.
+	press(*w.editor, "Close");
+	data.selectPattern(6);
+	frames(*w.editor);
+	auto &dock = *named<SequencerDock>(*w.editor, "Sequencer dock");
+	auto &one = w.lane(0);
+	const auto key = [&](int code, int modifiers = juce::ModifierKeys::commandModifier) { return dock.keyPressed(juce::KeyPress(code, modifiers, 0)); };
+	const auto lit = [&](int track, std::vector<int> wanted)
+	{
+		std::vector<int> found;
+		for (int s = 0; s < data.trackGrid(track).count(); ++s)
+			if (data.steps(track)[static_cast<size_t>(s)].gate.load())
+				found.push_back(s);
+		return found == wanted;
+	};
+	for (const int s : {1, 3})
+		w.click(one, one.strokeAt(s));
+	dragMouse(one, one.strokeAt(0), one.strokeAt(3), juce::ModifierKeys::shiftModifier);
+	check(lit(0, {1, 3}) && key('C') && lit(0, {1, 3}), "with Shift, a drag selects and writes nothing");
+	press(*w.editor, "m1_bar_more");
+	frames(*w.editor);
+	check(press(*w.editor, "Paste") && lit(0, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}), "what was copied is pasted in the bar in sight");
+	auto &two = w.lane(1);
+	two.mouseDown(mouse(two, {20.0f, 10.0f}, {20.0f, 10.0f}, juce::ModifierKeys::leftButtonModifier, 1, false));
+	dock.mouseDown(mouse(two, {20.0f, 10.0f}, {20.0f, 10.0f}, juce::ModifierKeys::leftButtonModifier, 1, false));
+	frames(*w.editor);
+	check(two.isChosen() && !one.isChosen() && named<ClipTools>(*w.editor, "Clipboard")->getTrack() == 1, "the chosen track shows itself, and the buttons tell its name");
+	w.processor->viewState().module.store(2);
+	frames(*w.editor);
+	check(w.lane(2).isChosen(), "the module that Focus turns to is chosen too");
+	dock.mouseDown(mouse(two, {20.0f, 10.0f}, {20.0f, 10.0f}, juce::ModifierKeys::leftButtonModifier, 1, false));
+	check(key('V') && lit(1, {1, 3}) && lit(0, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}), "or on the track that was touched last");
+	check(key('D') && lit(1, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}) && two.getLoop().first() == SEQ_STEPS, "a bar is duplicated after itself, and shown");
+	check(w.processor->edits().move(false) && lit(1, {1, 3}), "one undo takes it back");
+	frames(*w.editor);
+	check(key('X') && lit(1, {}) && w.processor->edits().move(false) && lit(1, {1, 3}), "a bar is cut at once, since it can be pasted");
+	auto *framing = named<IconButton>(*w.editor, "Select notes");
+	framing->setToggleState(true, juce::sendNotificationSync);
+	dragMouse(two, two.strokeAt(2), two.strokeAt(8));
+	framing->setToggleState(false, juce::sendNotificationSync);
+	w.processor->preferences().askForDetails(true);
+	check(lit(1, {1, 3}) && key(juce::KeyPress::deleteKey, 0) && lit(1, {1, 3}) && answer(*w.editor) && lit(1, {1}), "a button selects without Shift, and Delete asks");
+	two.actOn(ClipAct::Copy, true);
+	w.lane(3).actOn(ClipAct::Paste, false);
+	check(lit(3, {1}) && lit(1, {1}), "the menu of a dial copies a whole sequence to another track");
+	two.actOn(ClipAct::Duplicate, false);
+	check(lit(1, {1, SEQ_STEPS + 1}) && two.getLoop().first() == SEQ_STEPS, "and duplicates the bar in sight");
+	press(*w.editor, "m2_bar_more");
+	frames(*w.editor);
+	data.selectPattern(7);
+	frames(*w.editor);
+	check(key(juce::KeyPress::escapeKey, 0) && press(*w.editor, "Paste") && lit(1, {1}), "another pattern takes them too");
+	// The same buttons work on a roll: the bars in sight when nothing is chosen, with their curves.
+	press(*w.editor, "m2_phrase");
+	frames(*w.editor);
+	auto &sheet = *named<PhraseRoll>(*w.editor, "Phrase notes");
+	const auto whole = [&] { return data.phrases.edit(7, 1); };
+	const auto first = whole();
+	check(press(*w.editor, "Duplicate") && whole().length == 2.0 * first.length && whole().notes.size() == 2 * first.notes.size(), "a roll is duplicated by the bars in sight");
+	press(*w.editor, "Copy");
+	frames(*w.editor); // there is something to paste now
+	check(sheet.isVisible() && press(*w.editor, "Cut") && whole().notes.size() == first.notes.size() && press(*w.editor, "Paste") && whole().notes.size() == 2 * first.notes.size(), "cut and pasted back");
 	return passed ? 0 : 1;
 }

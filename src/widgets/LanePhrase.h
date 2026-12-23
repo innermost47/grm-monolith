@@ -15,7 +15,7 @@
 class LanePhrase final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
 public:
-	LanePhrase(UiContext &context, int track, TrackKnobs::ControlOf controls);
+	LanePhrase(UiContext &context, int track, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard);
 	~LanePhrase() override;
 
 	std::function<void(int target)> onOpen; // the whole roll is asked for, with this curve, or NOTE_LANE
@@ -25,6 +25,8 @@ public:
 	void setLength(double quarters);
 	const PhraseSheet &getSheet() const { return sheet; }
 	PhraseBoard &board();
+	void act(instrument::ClipAct act, bool all); // on the bars in sight, notes and curves, or on the whole phrase
+	void setFraming(bool on) { sheet.framing = on; }
 
 	void paintOverChildren(juce::Graphics &g) override;
 	void resized() override;

@@ -23,6 +23,7 @@ public:
 	void advance();			// once per refresh
 	void bring(int target); // a knob in the hand: its curve comes first
 	void add(int target);	// and stays, even with nothing drawn
+	bool act(int target, instrument::ClipAct act); // on this curve, if it is there
 	int heightIn(int boards); // px it takes of what it shares with the notes
 	juce::PopupMenu choices() const; // the knobs that can have a curve
 	const std::vector<int> &listed() const { return shown; }

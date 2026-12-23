@@ -17,8 +17,8 @@ namespace
 	constexpr const char *NOTES_ICON = "music-notes.svg";
 }
 
-LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls)
-	: ui(context), data(context.processor.getSequencerData()), track(m), knobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet, PhraseRoll::Ruler::Without),
+LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
+	: ui(context), data(context.processor.getSequencerData()), track(m), knobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(sheet, PhraseRoll::Ruler::Without),
 	  keys(context, roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. With the wheel: Ctrl on the notes for time, Ctrl on the keys for pitch."),
 	  further(ui::IconId::minus, "Zoom out"), fit(ui::IconId::fitWidth, "Show the whole phrase", IconButton::Behaviour::momentary)
 {
@@ -149,6 +149,23 @@ void LanePhrase::setLength(double quarters)
 {
 	sheet.edit(PhraseSheet::Touched::Notes, [&](instrument::Phrase &p) { instrument::PhraseEdit::resize(p, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, quarters)); });
 	sheet.fit();
+}
+
+void LanePhrase::act(instrument::ClipAct wanted, bool all)
+{
+	const auto every = instrument::PhraseEdit::everyLane();
+	sheet.select(0.0, 0.0);
+	const auto part = all ? sheet.stretch() : sheet.piece();
+	switch (wanted)
+	{
+	case instrument::ClipAct::Copy: return sheet.copy(every, part);
+	case instrument::ClipAct::Cut:
+		sheet.copy(every, part);
+		return sheet.erase(every, part);
+	case instrument::ClipAct::Paste: return sheet.paste(instrument::NOTE_LANE, part.first);
+	case instrument::ClipAct::Duplicate: return sheet.duplicate(every, part);
+	default: return;
+	}
 }
 
 void LanePhrase::zoom(int way)

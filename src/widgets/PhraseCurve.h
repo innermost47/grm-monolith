@@ -26,6 +26,7 @@ public:
 	void mouseUp(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	bool keyPressed(const juce::KeyPress &key) override;
+	void act(instrument::ClipAct act) override;
 
 private:
 	enum class Drag { None, Pan, Draw, Stretch, Point, Bend };

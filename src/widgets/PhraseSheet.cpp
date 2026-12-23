@@ -108,11 +108,19 @@ void PhraseSheet::setLane(int lane)
 	changed();
 }
 
-std::pair<double, double> PhraseSheet::stretch() const
+PhraseSheet::Stretch PhraseSheet::stretch() const
 {
 	if (shown.hasSelection())
 		return {shown.selectionStart, shown.selectionEnd};
 	return {0.0, drawn().length};
+}
+
+PhraseSheet::Stretch PhraseSheet::piece() const
+{
+	if (seesSelection())
+		return stretch();
+	const double bar = grid().barQuarters(), length = drawn().length;
+	return {std::min(length, std::floor(shown.start / bar + 1e-6) * bar), std::min(length, std::ceil(shown.end / bar - 1e-6) * bar)};
 }
 
 double PhraseSheet::snapped(double time, const juce::ModifierKeys &mods) const
@@ -127,11 +135,7 @@ void PhraseSheet::lock(int lane, bool on)
 	edit(Touched::Curves, [&](Phrase &p) { p.locked[static_cast<std::size_t>(lane)] = on; });
 }
 
-void PhraseSheet::copy(instrument::PhraseLanes lanes)
-{
-	const auto [from, to] = stretch();
-	clipboard = PhraseEdit::copy(phrase(), lanes, from, to);
-}
+void PhraseSheet::copy(instrument::PhraseLanes lanes, Stretch part) { clipboard = PhraseEdit::copy(phrase(), lanes, part.first, part.second); }
 
 // A curve copied alone goes to the curve it is pasted on.
 void PhraseSheet::paste(int lane, double at)
@@ -149,18 +153,17 @@ void PhraseSheet::confirmErase(instrument::PhraseLanes lanes)
 		return;
 	const bool notes = lanes[instrument::NOTE_LANE], whole = !shown.hasSelection();
 	confirm(!whole, notes ? "Delete notes" : "Delete a movement", juce::String("Delete ") + (notes ? "the notes" : "what is drawn") + (whole ? " of the whole phrase?" : " in the selection?"),
-		[this, lanes] { erase(lanes); });
+		[this, lanes] { erase(lanes, stretch()); });
 }
 
-void PhraseSheet::erase(instrument::PhraseLanes lanes)
+void PhraseSheet::erase(instrument::PhraseLanes lanes, Stretch part)
 {
-	const auto [from, to] = stretch();
-	edit(touchedBy(lanes), [&, from = from, to = to](Phrase &p) { PhraseEdit::erase(p, lanes, from, to); });
+	edit(touchedBy(lanes), [&](Phrase &p) { PhraseEdit::erase(p, lanes, part.first, part.second); });
 }
 
-void PhraseSheet::duplicate(instrument::PhraseLanes lanes)
+void PhraseSheet::duplicate(instrument::PhraseLanes lanes, Stretch part)
 {
-	const auto [from, to] = stretch();
+	const auto [from, to] = part;
 	const double length = to - from, start = to;
 	edit(touchedBy(lanes), [&, from = from](Phrase &p)
 	{

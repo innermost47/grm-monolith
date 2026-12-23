@@ -12,6 +12,7 @@
 #include "ModuleControlWatcher.h"
 #include "ParamIcon.h"
 #include "StepCurveLanes.h"
+#include "StepSheet.h"
 #include "UiContext.h"
 #include "Wheel.h"
 
@@ -21,12 +22,17 @@
 class TrackLane final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
-	TrackLane(UiContext &context, int module);
+	TrackLane(UiContext &context, int module, StepSheet &shared);
 	~TrackLane() override;
 
 	instrument::ControlView control(int target) const; // what a knob means on this track (StepCurves)
 	LaneLoop &getLoop() { return loop; }
 	void setDetailed(bool wanted);
+	void act(instrument::ClipAct act); // on the steps, or on the phrase that has their place
+	void actOn(instrument::ClipAct act, bool all);
+	bool canPaste() const;
+	bool isChosen() const { return curves == nullptr && steps.getTrack() == module; } // among the four: the clipboard acts on it
+	void setFraming(bool on) { written.setFraming(on); }
 	StepCurveLanes *getCurves() const { return curves.get(); } // in detail
 	std::function<void(int target)> onPhrase; // the roll of this track is asked for, with this curve or NOTE_LANE
 
@@ -63,6 +69,10 @@ private:
 	void refreshButtons();
 	void openStep(int step);
 	void removeNote(int index);
+	void write(int step, const juce::MouseEvent &e); // the note comes, the stroke under the hand
+	void holdStep(int step, const juce::MouseEvent &e);
+	void frameTo(float x); // selects from the step where the drag started
+	void paintSelection(juce::Graphics &g) const;
 	void clear();
 	void showStepMenu(int step);
 	void showTrackMenu();
@@ -73,6 +83,7 @@ private:
 	const int module;
 	const juce::Colour colour;
 	instrument::SequencerData &data;
+	StepSheet &steps;
 	ModuleControlWatcher watcher;
 	const StepHand hand;
 	const DrumKit &kit; // of the hand
@@ -86,6 +97,7 @@ private:
 	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room
 	bool tellsState = false;
 	int held = -1; // the step under the button of the mouse
+	int framed = -1; // the one a selection starts from
 	int turned = -1; // the one under the wheel
 	Wheel turns;
 	bool moved = false, placed = false; // placed: by the last press

@@ -6,6 +6,7 @@
 #include "../core/PhraseEdit.h"
 #include "../models/ui.hpp"
 #include "../style/MenuPlace.h"
+#include "ClipKeys.h"
 #include "PhrasePainter.h"
 
 using instrument::Phrase;
@@ -116,6 +117,7 @@ void PhraseCurve::mouseDown(const juce::MouseEvent &e)
 {
 	grabKeyboardFocus();
 	sheet.setLane(target);
+	sheet.hand = target;
 	if (e.mods.isPopupMenu())
 		return showMenu(e.position);
 	grab = e.position;
@@ -225,12 +227,12 @@ void PhraseCurve::run(int item, juce::Point<float> position)
 		});
 		break;
 	case Cut:
-		sheet.copy(lane);
-		sheet.erase(lane);
+		sheet.copy(lane, sheet.piece());
+		sheet.erase(lane, sheet.piece());
 		break;
-	case Copy: sheet.copy(lane); break;
+	case Copy: sheet.copy(lane, sheet.piece()); break;
 	case Paste: sheet.paste(target, at); break;
-	case Duplicate: sheet.duplicate(lane); break;
+	case Duplicate: sheet.duplicate(lane, sheet.piece()); break;
 	case SelectAll: sheet.select(0.0, sheet.drawn().length); break;
 	default:
 		if (item >= MENU_ITEMS && onMenu)
@@ -264,28 +266,30 @@ void PhraseCurve::showMenu(juce::Point<float> position)
 bool PhraseCurve::keyPressed(const juce::KeyPress &key)
 {
 	const int code = key.getKeyCode();
-	const juce::Point<float> middle(frame.x(sheet.view().hasSelection() ? sheet.view().selectionStart : std::max(sheet.view().start, 0.0)), frame.area.getCentreY());
-	const auto is = [&](char c) { return key == juce::KeyPress(c, juce::ModifierKeys::commandModifier, 0); };
-	if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
-	{
-		if (sheet.view().hasSelection())
-			sheet.confirmErase(PhraseEdit::lane(target));
-	}
+	if (const auto wanted = clipActOf(key))
+		act(*wanted);
 	else if (code == juce::KeyPress::escapeKey && sheet.view().hasSelection())
 		sheet.select(0.0, 0.0);
-	else if (is('A'))
-		run(SelectAll, middle);
-	else if (is('C'))
-		run(Copy, middle);
-	else if (is('X'))
-		run(Cut, middle);
-	else if (is('V'))
-		run(Paste, middle);
-	else if (is('D'))
-		run(Duplicate, middle);
 	else
 		return false;
 	return true;
+}
+
+void PhraseCurve::act(instrument::ClipAct wanted)
+{
+	using instrument::ClipAct;
+	switch (wanted)
+	{
+	case ClipAct::SelectAll: return run(SelectAll, pasting());
+	case ClipAct::Cut: return run(Cut, pasting());
+	case ClipAct::Copy: return run(Copy, pasting());
+	case ClipAct::Paste: return run(Paste, pasting());
+	case ClipAct::Duplicate: return run(Duplicate, pasting());
+	case ClipAct::Delete:
+		if (sheet.view().hasSelection())
+			sheet.confirmErase(PhraseEdit::lane(target));
+		break;
+	}
 }
 
 void PhraseCurve::mouseMove(const juce::MouseEvent &e)

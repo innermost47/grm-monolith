@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "../models/PhraseFrame.hpp"
+#include "../models/ClipAct.hpp"
 #include "PhraseSheet.h"
 
 // A board of the phrase editor: a stretch of time across, the grid, the selection and the playhead. What stands on it is up
@@ -12,6 +13,7 @@ public:
 	explicit PhraseBoard(PhraseSheet &sheet);
 
 	virtual void follow();	// the sheet changed
+	virtual void act(instrument::ClipAct act) = 0; // on what is selected here, or on the bars in sight
 	void movePlayhead();	// once per refresh
 	void zoom(float x, double factor); // the moment under the pointer stays there
 	float x(double time) const { return frame.x(time); }
@@ -33,6 +35,7 @@ protected:
 	virtual juce::String describe(juce::Point<float> position) const = 0;
 	virtual bool climb(double) { return false; } // by a share of what is in sight, for what goes up and down
 	void tell(juce::Point<float> position);
+	juce::Point<float> pasting() const { return {frame.x(sheet.piece().first), frame.area.getCentreY()}; }
 	bool inSelection(double time) const { return sheet.view().hasSelection() && time >= sheet.view().selectionStart && time < sheet.view().selectionEnd; }
 	// Pulls the board under the pointer.
 	void beginPan(const juce::MouseEvent &e) { grab = e.position; }

@@ -113,6 +113,17 @@ void CurveRack::follow()
 	changeHeight();
 }
 
+bool CurveRack::act(int target, instrument::ClipAct wanted)
+{
+	for (auto &lane : lanes)
+		if (lane.board->isVisible() && lane.board->getTarget() == target)
+		{
+			lane.board->act(wanted);
+			return true;
+		}
+	return false;
+}
+
 void CurveRack::advance()
 {
 	for (auto &lane : lanes)

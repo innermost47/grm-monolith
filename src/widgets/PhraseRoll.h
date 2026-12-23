@@ -30,6 +30,7 @@ public:
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;
 	bool keyPressed(const juce::KeyPress &key) override;
+	void act(instrument::ClipAct act) override;
 
 private:
 	enum class Drag { None, Pan, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };

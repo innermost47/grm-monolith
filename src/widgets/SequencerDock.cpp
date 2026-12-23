@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "SequencerDock.h"
+#include "ClipKeys.h"
 #include "Deletion.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
@@ -17,7 +18,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
-	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
+	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard.phrase)
 {
 	addAndMakeVisible(patterns);
 	patterns.onPatternsChanged = [this]
@@ -46,11 +47,27 @@ SequencerDock::SequencerDock(UiContext &context)
 	follow.setToggleState(ui.view.pagesFollow.load(), juce::dontSendNotification);
 	follow.onClick = [this] { ui.view.pagesFollow.store(follow.getToggleState()); };
 	addAndMakeVisible(follow);
+	steps.confirm = Deletion::asking(ui, *this);
+	steps.onChange = [this]
+	{
+		for (auto &one : lanes)
+			one->repaint();
+	};
+	clips.onAct = [this](instrument::ClipAct wanted) { act(wanted); };
+	clips.onFrame = [this](bool on)
+	{
+		steps.framing = on;
+		phraseEditor.setFraming(on);
+		for (auto &one : lanes)
+			one->setFraming(on);
+	};
+	addAndMakeVisible(clips);
 	addAndMakeVisible(dice);
 	addAndMakeVisible(eraser);
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
-		lanes.push_back(std::make_unique<TrackLane>(ui, m));
+		lanes.push_back(std::make_unique<TrackLane>(ui, m, steps));
+		lanes.back()->addMouseListener(this, true);
 		lanes.back()->onPhrase = [this, m](int target) { phraseEditor.open(m, target); };
 		addAndMakeVisible(*lanes.back());
 	}
@@ -76,8 +93,34 @@ SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::wantedTrack() const { return inFocus() && ui.view.trackDetail.load() ? ui.view.module.load() : -1; }
 
+void SequencerDock::act(instrument::ClipAct wanted) { phraseEditor.isOpen() ? phraseEditor.act(wanted) : lane(touchedTrack()).act(wanted); }
+
+bool SequencerDock::keyPressed(const juce::KeyPress &key)
+{
+	if (const auto wanted = clipActOf(key))
+	{
+		act(*wanted);
+		return true;
+	}
+	if (!key.isKeyCode(juce::KeyPress::escapeKey) || phraseEditor.isOpen() || !steps.hasSelection())
+		return false;
+	steps.clear();
+	return true;
+}
+
+void SequencerDock::mouseDown(const juce::MouseEvent &e)
+{
+	for (int m = 0; m < static_cast<int>(lanes.size()); ++m)
+		if (lanes[static_cast<size_t>(m)].get() == e.eventComponent || lanes[static_cast<size_t>(m)]->isParentOf(e.eventComponent))
+			steps.touch(m);
+}
+
 void SequencerDock::frame(double)
 {
+	if (const int now = ui.view.module.load(); std::exchange(focused, now) != now)
+		steps.touch(now);
+	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : touchedTrack());
+	clips.allowPaste(phraseEditor.isOpen() ? steps.clipboard.phrase.length > 0.0 : lane(touchedTrack()).canPaste());
 	const int before = detailed;
 	if (wantedTrack() == before && inFocus() == whole.isVisible())
 		return;
@@ -144,6 +187,7 @@ void SequencerDock::resized()
 	for (auto *button : {&eraser, &dice, &whole})
 		right(*button, header.getHeight());
 	right(follow, FOLLOW);
+	right(clips, ClipTools::widthFor(header.getHeight()));
 	header.removeFromRight(4);
 	patterns.setBounds(header);
 	area.removeFromBottom(GAP);

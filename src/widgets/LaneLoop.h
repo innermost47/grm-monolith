@@ -4,6 +4,7 @@
 #include "IconButton.h"
 #include "LanePhrase.h"
 #include "LoopDial.h"
+#include "../models/ClipAct.hpp"
 #include "UiContext.h"
 
 // How long a track is before it starts again, and where it stands: a dial that turns with it, and a button to take a bar off,
@@ -18,6 +19,8 @@ public:
 	int end() const { return grid.pageEnd(firstStep); }
 	void showStep(int step);	// the page that holds it
 	std::function<void()> onChange; // another page, or another length
+	std::function<void(instrument::ClipAct, bool all)> onClip; // on the page shown, or on every one
+	std::function<bool()> canPaste;
 	LoopDial &getDial() { return dial; }
 
 	void resized() override;
@@ -33,6 +36,8 @@ private:
 	void setLength(int bars); // that many more, or less
 	bool writtenFrom(int bar) const;
 	void showMenu();
+	void addClipItems(juce::PopupMenu &menu) const;
+	bool runClip(int item);
 	void edit(const std::function<int()> &change); // which bar to show then
 
 	UiContext &ui;

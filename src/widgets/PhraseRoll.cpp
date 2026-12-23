@@ -6,6 +6,7 @@
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/MenuPlace.h"
+#include "ClipKeys.h"
 #include "PhrasePainter.h"
 
 using instrument::NOTE_LANE;
@@ -319,6 +320,7 @@ bool PhraseRoll::addNote(juce::Point<float> position, const juce::ModifierKeys &
 void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 {
 	grabKeyboardFocus();
+	sheet.hand = NOTE_LANE;
 	grab = e.position;
 	grabTime = frame.time(e.position.x);
 	moved = false;
@@ -557,7 +559,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 {
 	const auto lane = PhraseEdit::lane(NOTE_LANE);
 	const double at = std::min(sheet.snapped(frame.time(position.x), {}), sheet.drawn().length);
-	const bool stretch = sheet.view().hasSelection();
+	const bool stretch = item == Delete ? sheet.view().hasSelection() : sheet.seesSelection();
 	const auto [from, to] = sheet.stretch();
 	// Without a stretch of time, what is taken stands for one: from its first note to its last end.
 	const auto clip = [this]
@@ -592,19 +594,20 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 	case Split: sheet.edit(Touched::Notes, [&](Phrase &p) { PhraseEdit::split(p, at); }); break;
 	case Cut:
 	case Copy:
-		if (stretch)
-			sheet.copy(lane);
-		else if (!taken.empty())
+		// Nothing chosen: the bars in sight, whole.
+		if (!stretch && !taken.empty())
 			sheet.clipboard = clip().first;
+		else
+			sheet.copy(stretch ? lane : PhraseEdit::everyLane(), sheet.piece());
 		if (item == Cut)
-			stretch ? sheet.erase(lane) : removeTaken();
+			!stretch && !taken.empty() ? removeTaken() : sheet.erase(stretch ? lane : PhraseEdit::everyLane(), sheet.piece());
 		break;
-	case CopyAll: sheet.copy(PhraseEdit::everyLane()); break;
+	case CopyAll: sheet.copy(PhraseEdit::everyLane(), sheet.stretch()); break;
 	case Paste: sheet.paste(NOTE_LANE, at); break;
 	case Duplicate:
-		if (stretch)
-			sheet.duplicate(lane);
-		else if (!taken.empty())
+		if (stretch || taken.empty())
+			sheet.duplicate(stretch ? lane : PhraseEdit::everyLane(), sheet.piece());
+		else
 		{
 			const auto [notes, end] = clip();
 			const double start = sheet.snap > 0.0 ? std::ceil(end / sheet.snap - 1e-9) * sheet.snap : end;
@@ -623,7 +626,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 			take(std::move(copies));
 		}
 		break;
-	case DuplicateAll: sheet.duplicate(PhraseEdit::everyLane()); break;
+	case DuplicateAll: sheet.duplicate(PhraseEdit::everyLane(), sheet.stretch()); break;
 	case SelectAll: take(sheet.drawn().notes); break;
 	case LoopSelection:
 		sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p)
@@ -649,11 +652,12 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 	menu.addItem(Split, "Split the note here", onNote && !locked);
 	menu.addItem(Lock, "Lock the notes", true, locked);
 	menu.addSeparator();
-	menu.addItem(Cut, "Cut", some);
-	menu.addItem(Copy, "Copy", some);
+	const auto of = [some](const char *verb) { return juce::String(verb) + (some ? "" : " the bars in sight, with their curves"); };
+	menu.addItem(Cut, of("Cut"));
+	menu.addItem(Copy, of("Copy"));
 	menu.addItem(CopyAll, "Copy with every curve", stretch);
 	menu.addItem(Paste, "Paste here", sheet.clipboard.length > 0.0);
-	menu.addItem(Duplicate, "Duplicate", some);
+	menu.addItem(Duplicate, of("Duplicate"));
 	menu.addItem(DuplicateAll, stretch ? "Duplicate with every curve" : "Duplicate the whole phrase");
 	menu.addItem(Delete, "Delete what is selected", some);
 	menu.addSeparator();
@@ -672,15 +676,12 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 // The arrows and Delete stay here even when they have nothing to move: a host would take them for itself.
 bool PhraseRoll::keyPressed(const juce::KeyPress &key)
 {
-	const auto command = juce::ModifierKeys::commandModifier;
 	const int code = key.getKeyCode();
-	const double playhead = sheet.playhead();
-	const double at = sheet.view().hasSelection() ? sheet.view().selectionStart : playhead >= 0.0 ? playhead : std::max(sheet.view().start, 0.0);
-	const juce::Point<float> middle(frame.x(at), frame.area.getCentreY());
-	const auto is = [&](char c) { return key == juce::KeyPress(c, command, 0); };
 	const double step = sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS;
 	const int interval = key.getModifiers().isShiftDown() ? OCTAVE : 1;
-	if (code == juce::KeyPress::upKey)
+	if (const auto wanted = clipActOf(key))
+		act(*wanted);
+	else if (code == juce::KeyPress::upKey)
 		nudge(0.0, interval);
 	else if (code == juce::KeyPress::downKey)
 		nudge(0.0, -interval);
@@ -688,26 +689,28 @@ bool PhraseRoll::keyPressed(const juce::KeyPress &key)
 		nudge(step, 0);
 	else if (code == juce::KeyPress::leftKey)
 		nudge(-step, 0);
-	else if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
-		run(Delete, middle);
 	else if (code == juce::KeyPress::escapeKey && (sheet.view().hasSelection() || !taken.empty()))
 	{
 		taken.clear();
 		sheet.select(0.0, 0.0);
 	}
-	else if (is('A'))
-		run(SelectAll, middle);
-	else if (is('V'))
-		run(Paste, middle);
-	else if (is('C'))
-		run(Copy, middle);
-	else if (is('X'))
-		run(Cut, middle);
-	else if (is('D'))
-		run(Duplicate, middle);
 	else
 		return false;
 	return true;
+}
+
+void PhraseRoll::act(instrument::ClipAct wanted)
+{
+	using instrument::ClipAct;
+	switch (wanted)
+	{
+	case ClipAct::SelectAll: return run(SelectAll, pasting());
+	case ClipAct::Cut: return run(Cut, pasting());
+	case ClipAct::Copy: return run(Copy, pasting());
+	case ClipAct::Paste: return run(Paste, pasting());
+	case ClipAct::Duplicate: return run(Duplicate, pasting());
+	case ClipAct::Delete: return run(Delete, pasting());
+	}
 }
 
 void PhraseRoll::mouseMove(const juce::MouseEvent &e)

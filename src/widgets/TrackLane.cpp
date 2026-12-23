@@ -27,10 +27,11 @@ namespace
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
 	constexpr int PADS_WIDTH = 372, PADS_HEIGHT = 236;
 	constexpr int BETWEEN = 2; // px, two buttons
+	constexpr int NAME_PAD = 6; // px, beside the name of the chosen track
 	constexpr unsigned OWN_PLAY = 512u;
 	constexpr int CURVE = 28;	  // px, of each curve in detail
 	constexpr float CURVES = 0.56f; // of the lane, at the most
-	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove };
+	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove, Clip }; // then the clipboard
 	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename };
 
 	juce::Font nameFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
@@ -38,10 +39,10 @@ namespace
 	juce::String prefixOf(int module) { return juce::String(instrument::ParameterRegistry::modulePrefix(module)); }
 }
 
-TrackLane::TrackLane(UiContext &context, int m)
-	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), watcher(context.state, prefixOf(m), [this] { repaint(); }),
+TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
+	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), steps(shared), watcher(context.state, prefixOf(m), [this] { repaint(); }),
 	  hand(context, m), kit(hand.kit()), instrument(context, m),
-	  written(context, m, [this](int, int target) { return control(target); }), loop(context, m, written),
+	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
 	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
 	  phrase(ui::IconId::roll, "Open the roll: held notes, and a curve for every knob, of any length", IconButton::Behaviour::momentary),
@@ -49,6 +50,7 @@ TrackLane::TrackLane(UiContext &context, int m)
 	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m)
 {
 	setName(prefixOf(module) + "track");
+	setWantsKeyboardFocus(true); // for the shortcuts, which the sequencer hears
 	const auto add = [this](IconButton &button, const char *name, juce::Colour lit, std::function<void()> click)
 	{
 		button.setName(prefixOf(module) + name);
@@ -72,6 +74,8 @@ TrackLane::TrackLane(UiContext &context, int m)
 			curves->showSteps({first(), last()});
 		repaint();
 	};
+	loop.canPaste = [this] { return canPaste(); };
+	loop.onClip = [this](instrument::ClipAct wanted, bool all) { actOn(wanted, all); };
 	addAndMakeVisible(loop);
 	addChildComponent(drone);
 	addChildComponent(ribbons);
@@ -117,6 +121,31 @@ void TrackLane::start()
 	}
 	refreshButtons();
 }
+
+// What is in sight, or everything, whatever is selected.
+void TrackLane::actOn(instrument::ClipAct wanted, bool all)
+{
+	steps.clear();
+	if (playsPhrase())
+		return written.act(wanted, all);
+	if (all)
+		steps.select(module, {0, data.trackGrid(module).count()});
+	act(wanted);
+	if (all)
+		steps.clear();
+}
+
+void TrackLane::act(instrument::ClipAct wanted)
+{
+	if (watcher.playsItself())
+		return;
+	if (playsPhrase())
+		return written.board().act(wanted);
+	if (const auto there = steps.act(wanted, module, {first(), last()}); there.second > there.first)
+		loop.showStep(there.first);
+}
+
+bool TrackLane::canPaste() const { return !watcher.playsItself() && (playsPhrase() ? steps.clipboard.phrase.length > 0.0 : !steps.clipboard.steps.empty()); }
 
 bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.editedPattern.load(), module); }
 
@@ -301,7 +330,16 @@ void TrackLane::paint(juce::Graphics &g)
 	const bool running = track.running.load(), heard = running && data.isAudible(module);
 	g.setColour(juce::Colour(p.charcoalDark));
 	g.fillRoundedRectangle(getLocalBounds().toFloat(), 14.0f);
-	g.setColour(ui::moduleInk(module).withMultipliedAlpha(heard ? 1.0f : 0.5f));
+	const auto name = title.withWidth(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]));
+	if (isChosen())
+	{
+		g.setColour(colour);
+		g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 14.0f, 2.0f);
+		g.fillRoundedRectangle(name.expanded(NAME_PAD, 0).toFloat(), 7.0f);
+		g.setColour(juce::Colour(p.obsidian));
+	}
+	else
+		g.setColour(ui::moduleInk(module).withMultipliedAlpha(heard ? 1.0f : 0.5f));
 	g.setFont(nameFont());
 	g.drawText(instrument::MODULE_NAMES[module], title, juce::Justification::centredLeft);
 	if (tellsState)
@@ -310,7 +348,7 @@ void TrackLane::paint(juce::Graphics &g)
 		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : watcher.playsItself() ? "By itself" : playsPhrase() ? "Phrase" : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
 		g.setColour(juce::Colour(p.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText(state, title.withTrimmedLeft(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]) + 8), juce::Justification::centredLeft);
+		g.drawText(state, title.withLeft(name.getRight() + 2 * NAME_PAD), juce::Justification::centredLeft);
 	}
 
 	if (playsPhrase() || watcher.playsItself())
@@ -319,6 +357,20 @@ void TrackLane::paint(juce::Graphics &g)
 	for (int i = first(); i < last(); ++i)
 		if (g.clipRegionIntersects(column(i).expanded(4.0f).getSmallestIntegerContainer()))
 			paintStep(g, i, i == sounding, heard);
+	paintSelection(g);
+}
+
+void TrackLane::paintSelection(juce::Graphics &g) const
+{
+	const auto [from, to] = steps.selected();
+	if (steps.getTrack() != module || from >= last() || to <= first() || !steps.hasSelection())
+		return;
+	const auto area = column(juce::jmax(from, first())).getUnion(column(juce::jmin(to, last()) - 1));
+	const auto light = juce::Colour(ui::palette().warmWhite);
+	g.setColour(light.withAlpha(0.1f));
+	g.fillRoundedRectangle(area, 8.0f);
+	g.setColour(light.withAlpha(0.75f));
+	g.drawRoundedRectangle(area.reduced(0.75f), 8.0f, 1.5f);
 }
 
 void TrackLane::resized()
@@ -337,7 +389,7 @@ void TrackLane::resized()
 	auto head = getLocalBounds().withWidth(static_cast<int>(NAMES)).withTrimmedTop(juce::jlimit(0, EDGE, (laneHeight() - lines - side) / 2));
 	auto names = head.removeFromTop(lines).withTrimmedLeft(LEFT);
 	title = names.removeFromTop(line);
-	instrument.setBounds(tellsState ? names : title.withTrimmedLeft(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]) + 8));
+	instrument.setBounds(tellsState ? names : title.withTrimmedLeft(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]) + 2 * NAME_PAD));
 	auto row = head.withTrimmedLeft(8).withTrimmedTop(tellsState ? 3 : 0).withHeight(side);
 	std::vector<juce::Component *> buttons{&launch, &solo, &mute};
 	if (watcher.isTanpura())
@@ -368,14 +420,15 @@ void TrackLane::mouseMove(const juce::MouseEvent &e)
 	else if (isLit(step) && slideBounds(step).contains(e.position))
 		setTooltip("Slide to the next step, with no new attack");
 	else
-		setTooltip("Click: the note is there. Double-click: remove it. Shift-click: hold. Up or down: " + juce::String(watcher.view("pos").label).toLowerCase() +
+		setTooltip("Click: the note is there. Double-click: remove it. Shift-click: hold. Shift-drag: select. Up or down: " + juce::String(watcher.view("pos").label).toLowerCase() +
 			". Drag sideways: velocity. Wheel: " + juce::String(watcher.view("hardness").label).toLowerCase() + ". Right-click for more.");
 }
 
 void TrackLane::mouseDown(const juce::MouseEvent &e)
 {
 	const int step = stepAt(e.position.x);
-	held = -1;
+	held = framed = -1;
+	moved = false;
 	if (step < 0)
 		return;
 	if (e.mods.isPopupMenu())
@@ -383,6 +436,12 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 		showStepMenu(step);
 		return;
 	}
+	if (steps.framing || e.mods.isShiftDown())
+	{
+		framed = step;
+		return;
+	}
+	steps.clear();
 	if (noteBounds(step).contains(e.position))
 	{
 		openStep(step);
@@ -403,21 +462,50 @@ void TrackLane::mouseDown(const juce::MouseEvent &e)
 	}
 	ui.processor.edits().beginSequence();
 	held = step;
-	moved = false;
 	placed = !lit;
+	write(step, e);
+	heldStrike = hand.strike(state);
+	heldVelocity = state.velocity.load();
+	repaint();
+}
+
+void TrackLane::write(int step, const juce::MouseEvent &e)
+{
+	auto &state = data.steps(module)[static_cast<size_t>(step)];
+	const bool lit = state.gate.load();
 	// The stroke comes under the hand, unless the hand is already on it.
 	if (!lit && kit.plays())
 		state.note.store(kit.playing(state.note.load())); // a silent key would write nothing
 	if (!lit || (!e.mods.isShiftDown() && strokeAt(step).getDistanceFrom(e.position) > radiusOf(state) + REACH))
 		hand.strikeAt(state, (field(step).getBottom() - e.position.y) / juce::jmax(1.0f, field(step).getHeight()));
 	state.gate.store(true);
-	heldStrike = hand.strike(state);
-	heldVelocity = state.velocity.load();
-	repaint();
+}
+
+void TrackLane::holdStep(int step, const juce::MouseEvent &e)
+{
+	edit([&]
+	{
+		write(step, e);
+		auto &state = data.steps(module)[static_cast<size_t>(step)];
+		state.slide.store(false);
+		state.hold.store(!state.hold.load());
+	});
+}
+
+void TrackLane::frameTo(float x)
+{
+	const auto area = stepsArea();
+	const int step = stepAt(juce::jlimit(area.getX(), area.getRight() - 1.0f, x));
+	steps.select(module, {juce::jmin(framed, step), juce::jmax(framed, step) + 1});
 }
 
 void TrackLane::mouseDrag(const juce::MouseEvent &e)
 {
+	if (framed >= 0 && (moved || e.getOffsetFromDragStart().toFloat().getDistanceFromOrigin() >= DRAG_THRESHOLD))
+	{
+		moved = true;
+		frameTo(e.position.x);
+	}
 	if (held < 0)
 		return;
 	const auto way = e.getOffsetFromDragStart().toFloat();
@@ -440,14 +528,17 @@ void TrackLane::mouseDrag(const juce::MouseEvent &e)
 
 void TrackLane::mouseUp(const juce::MouseEvent &e)
 {
+	if (const int step = std::exchange(framed, -1); step >= 0 && !moved)
+	{
+		if (!steps.framing)
+			holdStep(step, e);
+		else if (steps.holds(module, step))
+			steps.clear();
+		else
+			steps.select(module, {step, step + 1});
+	}
 	if (held < 0)
 		return;
-	auto &state = data.steps(module)[static_cast<size_t>(held)];
-	if (!moved && e.mods.isShiftDown())
-	{
-		state.slide.store(false);
-		state.hold.store(!state.hold.load());
-	}
 	held = -1;
 	ui.processor.edits().endSequence();
 	repaint();
@@ -537,6 +628,14 @@ void TrackLane::showStepMenu(int index)
 	menu.addItem(Slide, "Slide to the next step", true, step.gate.load() && step.slide.load());
 	menu.addItem(Hold, "Hold until the next attack or stop", true, step.gate.load() && step.hold.load());
 	menu.addSeparator();
+	const juce::String of = steps.holds(module, index) ? " the selection" : " this step";
+	const auto clip = [&menu](instrument::ClipAct wanted, const juce::String &text, bool enabled = true) { menu.addItem(Clip + static_cast<int>(wanted), text, enabled); };
+	clip(instrument::ClipAct::Copy, "Copy" + of);
+	clip(instrument::ClipAct::Cut, "Cut" + of);
+	clip(instrument::ClipAct::Paste, "Paste from here", canPaste());
+	clip(instrument::ClipAct::Duplicate, "Duplicate" + of);
+	clip(instrument::ClipAct::SelectAll, "Select every step");
+	menu.addSeparator();
 	menu.addItem(StrikeFollows, juce::String(watcher.view("pos").label) + " follows the module", true, step.strikeZone.load() <= instrument::SEQ_ARTICULATION_INHERIT);
 	menu.addItem(HardnessFollows, juce::String(watcher.view("hardness").label) + " follows the velocity", true, step.hardness.load() < 0.0f);
 	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(localAreaToGlobal(column(index).toNearestInt())), [self = juce::Component::SafePointer<TrackLane>(this), index, &step](int result)
@@ -545,6 +644,13 @@ void TrackLane::showStepMenu(int index)
 			return;
 		if (result == Open)
 			return self->openStep(index);
+		if (result >= Clip)
+		{
+			const auto wanted = static_cast<instrument::ClipAct>(result - Clip);
+			if (wanted == instrument::ClipAct::Paste || !self->steps.holds(self->module, index))
+				self->steps.select(self->module, {index, index + 1});
+			return self->act(wanted);
+		}
 		if (result == Remove)
 			return self->removeNote(index);
 		self->edit([&]
