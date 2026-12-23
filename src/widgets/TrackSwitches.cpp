@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "TrackSwitches.h"
+#include "../PluginProcessor.h"
+#include "../core/ParameterRegistry.h"
+#include "TrackHead.hpp"
+
+TrackSwitches::TrackSwitches(UiContext &context, int m)
+	: ui(context), module(m), data(context.processor.getSequencerData()),
+	  launch(ui::IconId::play, "Play / stop at the next bar. A second click cancels a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
+	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary)
+{
+	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
+	setName(prefix + "switches");
+	const auto add = [&](IconButton &button, const char *name, juce::Colour lit, std::function<void()> click)
+	{
+		button.setName(prefix + name);
+		button.setColour(juce::TextButton::buttonOnColourId, lit);
+		button.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
+		button.onClick = std::move(click);
+		addAndMakeVisible(button);
+	};
+	auto &track = data.tracks[static_cast<std::size_t>(module)];
+	add(launch, "launch", ui::moduleColour(module), [this] { start(); });
+	add(solo, "solo", juce::Colour(ui::palette().gold), [this, &track] { turn(track.solo); });
+	add(mute, "mute", juce::Colour(ui::palette().warmWhite), [this, &track] { turn(track.mute); });
+	ui.frames.add(this);
+	refresh();
+}
+
+TrackSwitches::~TrackSwitches() { ui.frames.remove(this); }
+
+bool TrackSwitches::rolling() const { return ui.processor.isHostDriven() ? data.hostPlaying.load() : data.isPlaying.load(); }
+
+void TrackSwitches::turn(std::atomic<bool> &on)
+{
+	ui.processor.edits().beginSequence();
+	on.store(!on.load());
+	ui.processor.edits().endSequence();
+	refresh();
+}
+
+void TrackSwitches::start()
+{
+	auto &track = data.tracks[static_cast<std::size_t>(module)];
+	const bool atRest = !rolling();
+	if (atRest && ui.modules.of(module).playsItself())
+	{
+		const bool wanted = !track.alone.load();
+		track.alone.store(wanted);
+		if (wanted) // it goes on when the transport starts
+		{
+			track.requested.store(true);
+			track.running.store(true);
+		}
+	}
+	else
+	{
+		const bool wanted = !track.requested.load();
+		track.requested.store(wanted);
+		if (atRest)
+			track.running.store(wanted);
+	}
+	refresh();
+}
+
+void TrackSwitches::refresh()
+{
+	const auto &track = data.tracks[static_cast<std::size_t>(module)];
+	const auto show = [](IconButton &button, bool on)
+	{
+		if (button.getToggleState() != on)
+			button.setToggleState(on, juce::dontSendNotification);
+	};
+	show(launch, ui.modules.of(module).playsItself() && !rolling() ? track.alone.load() : track.requested.load());
+	show(solo, track.solo.load());
+	show(mute, track.mute.load());
+	launch.setWaiting(rolling() && track.requested.load() != track.running.load(), ui.beat.lit());
+}
+
+void TrackSwitches::frame(double)
+{
+	if (isShowing())
+		refresh();
+}
+
+int TrackSwitches::widthFor(int side) { return COUNT * side + (COUNT - 1) * trackHead::BETWEEN; }
+
+void TrackSwitches::resized()
+{
+	auto row = getLocalBounds();
+	const int side = (getWidth() - (COUNT - 1) * trackHead::BETWEEN) / COUNT;
+	for (auto *button : {&launch, &solo, &mute})
+	{
+		button->setBounds(row.removeFromLeft(side).withSizeKeepingCentre(side, side));
+		row.removeFromLeft(trackHead::BETWEEN);
+	}
+}

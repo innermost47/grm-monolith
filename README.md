@@ -238,6 +238,7 @@ For Lips, nothing is played back: the lungs push air through a throat left ajar 
 * **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
 * **Module switch**: the switch at the top of a module turns it on or off. Off, it keeps its body and its knobs. Picking a body switches it on.
+* **Folded modules**: in **Overview**, a module that is off folds into a column and the others take its room. Click the column to open it, or fold any module with the small arrows under its settings: it goes on sounding, and its column shows its level. The session remembers which ones are folded.
 * **Module inputs**. Three small buttons under the drawing of each module, in **Overview**, say what plays it: the keyboard, its track of the sequencer, or both. With both off it only answers the other modules, by sympathy. Turning one off releases the notes it holds. The third button sets whether the body follows the notes or keeps its own pitch. The same switches are in **Focus**, under **Keys**.
 * In **Keys play patterns** mode, MIDI keys launch patterns globally. the sequencer button of each module still decides whether it receives steps. Each pattern and preset remembers its module inputs. Sounds saved before these inputs existed keep their keyboard setting, with the sequencer on.
 
@@ -257,7 +258,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 
 ### Sequencer
 
-* Four tracks, each with its own number of bars, up to eight. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
+* Four tracks, one open and the others on a line that shows their whole sequence, with their play, solo and mute buttons. Click a line to open its track. Each track has its own number of bars, up to eight. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
 * **Bars of a track**: the circle at the top of a track turns with it and shows the bar you see. The buttons under it add a bar or take one away; the other tracks keep theirs, so a one-bar tabla can turn under a four-bar melody. Click a part of the circle to see that bar, right-click to repeat what is written or choose a length. **Lanes follow**, in the header, keeps the bar that plays in sight.
 * **Place a note** by clicking a step: it is struck where you click, from one end of the body to the other. Drag it up or down to move the strike, sideways for its velocity; the wheel sets its hardness. Double-click removes it.
 * **In Focus**, the sequencer shows the track of the module you are on, in detail: its steps, and under them its velocity, its strike zone, its hardness and three knobs of your choice. **Every track** goes back to the four of them.

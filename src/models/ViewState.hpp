@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include "core/CoreConstants.hpp"
+#include "core/PlaceConstants.hpp"
 #include "models/LfoTarget.hpp"
 #include "models/Look.hpp"
 #include "models/RoomFraming.hpp"
@@ -38,6 +39,7 @@ namespace instrument
 		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a knob (LfoTarget)
 		static_assert(LfoRateBase < 31);
 		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
+		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
 		RoomFraming room;
 		Look look;
 

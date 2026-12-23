@@ -14,6 +14,7 @@ public:
 	ModuleViews(juce::AudioProcessorValueTreeState &state, const instrument::InstrumentNames &names);
 	const ModuleControlWatcher &of(int module) const { return *watchers[static_cast<std::size_t>(module)]; }
 	juce::String nameOf(int module) const;							// the name its instrument was given, else its own
+	juce::String saidOf(int module) const;							// the same, "Tanpura, off" when it is switched off
 	int version() const { return changes + given.version(); } // grows with each change
 
 private:

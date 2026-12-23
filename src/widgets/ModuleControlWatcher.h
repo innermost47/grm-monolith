@@ -37,6 +37,7 @@ public:
 	bool isTanpura() const;
 	bool playsItself() const; // a tanpura alone does
 	juce::String instrument() const;   // what it is called by itself, "Off" while the module is silent
+	juce::String asleep() const;	   // the same whether it is switched on or not, empty without a body
 	juce::String instrumentId() const; // ModuleInstrument::id, empty then
 	instrument::ControlView view(const std::string &suffix) const;
 

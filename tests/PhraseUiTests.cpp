@@ -446,8 +446,11 @@ int main()
 		button(editor, "Close")->onClick();
 		auto &step = data.steps(1)[0];
 		step.gate.store(true);
-		auto *lane = named<TrackLane>(editor, "m2_track");
+		processor->viewState().module.store(1); // its track opens
 		frames(editor);
+		auto *lane = named<TrackLane>(editor, "m2_track");
+		if (lane == nullptr)
+			return missing(__LINE__);
 		const int stood = step.note.load();
 		const auto over = lane->noteBounds(0).getCentre();
 		for (int part = 0; part < 10; ++part)
@@ -456,6 +459,8 @@ int main()
 		lane->mouseWheelMove(mouse(*lane, over, over, {}, 0, false), {0.0f, -0.234375f, false, false, false});
 		check(step.note.load() == stood, "a notch of a wheel by one");
 		step.gate.store(false);
+		processor->viewState().module.store(0);
+		frames(editor);
 		press(editor, "m1_phrase");
 		press(editor, "Whole phrase");
 	}

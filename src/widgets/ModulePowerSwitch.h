@@ -9,6 +9,7 @@ class ModulePowerSwitch final : public AnalogSwitch
 public:
 	ModulePowerSwitch(juce::AudioProcessorValueTreeState &, const juce::String &prefix, juce::Colour accentColour);
 	void switchOn();
+	std::function<void(bool on)> onTurn; // by a hand, here
 
 private:
 	void clicked() override;

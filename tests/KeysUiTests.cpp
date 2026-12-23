@@ -344,12 +344,12 @@ namespace
 		auto *rim = named<DockGrip>(*w.editor, "Mixer dock edge");
 		if (mixer == nullptr || rim == nullptr)
 			return missing(__LINE__);
-		const int folded = mixer->getHeight();
+		const int folded = mixer->getHeight(), gives = juce::jmin(60, page->getHeight() - 250); // a view keeps its least height
 		pull(*rim, 60.0f);
-		hold(mixer->getHeight() == folded + 60 && w.dock->getHeight() == chosen, __LINE__);
+		hold(gives > 20 && mixer->getHeight() == folded + gives && w.dock->getHeight() == chosen, __LINE__);
 		pull(*edge, 2000.0f);
 		pull(*rim, 2000.0f);
-		press(*w.editor, "m1_phrase");
+		press(*w.editor, "m2_phrase");
 		frames(*w.editor);
 		hold(page->isVisible() && page->getHeight() >= 245 && page->getBottom() < steps->getY() && steps->getBottom() < mixer->getY() && mixer->getBottom() < w.dock->getY(), __LINE__);
 

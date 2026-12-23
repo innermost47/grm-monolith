@@ -40,6 +40,8 @@ namespace
 		// What the lane of a module in the sequencer calls its instrument.
 		InstrumentName *inLane(int module)
 		{
+			processor->viewState().module.store(module); // its track opens
+			frames(*editor);
 			auto *lane = named<TrackLane>(*editor, "m" + juce::String(module + 1) + "_track");
 			return lane ? named<InstrumentName>(*lane, "m" + juce::String(module + 1) + "_instrument") : nullptr;
 		}
@@ -111,8 +113,9 @@ int main()
 			read(*child);
 		}
 	};
+	w.called(0); // its track is the one that is open
 	read(*w.editor);
-	check(everywhere && places == 3, "in Focus, in the sequencer and in the mixer");
+	check(everywhere && places == 4, "in Focus, in the sequencer, in the mixer and in the detail of its strip");
 	check(w.processor->edits().move(false) && w.called(0) == "Sitar", "undo gives it back its own");
 	check(w.processor->edits().move(true) && w.called(0) == "Grand sitar", "redo, the name again");
 	showView(*w.processor, *w.editor, MainView::Overview);

@@ -5,6 +5,7 @@
 #include <vector>
 #include "DockedPanel.h"
 #include "MixerStrip.h"
+#include "StripDetail.h"
 
 // The mixer under a view: sixteen strips side by side, the modules first, and the master last.
 class MixerDock final : public DockedPanel
@@ -25,5 +26,6 @@ private:
 	static constexpr int FOLDED = 122;
 
 	UiContext &ui;
-	std::vector<std::unique_ptr<MixerStrip>> strips;
+	std::vector<std::unique_ptr<MixerStrip>> strips; // the last one is the master's
+	StripDetail detail;								 // between them and the master
 };

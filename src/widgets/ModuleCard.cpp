@@ -14,7 +14,7 @@
 
 namespace
 {
-	constexpr int HEAD = 42, NAMES = 128, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, ROWS = 3, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
+	constexpr int HEAD = 42, NAMES = 128, PILL = 38, GAP = 6, PAD = 9, LEAST_COLUMNS = 3, COLUMN = 104, ROWS = 3, FOLD = 24, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
 	constexpr int ROUTE = 22, ROUTES_GAP = 4, ROUTES_FOOT = 5; // px
 	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
@@ -39,7 +39,8 @@ namespace
 
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
-	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"), sounds(context, m),
+	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"),
+	  fold(ui::IconId::foldCard, "Fold this module into a column. The others take its room."), sounds(context, m),
 	  focus(instrument::MODULE_NAMES[m]), name(context, m), tarab(context, m), body(context, m),
 	  keys(context, prefix + "keyboard", ui::moduleColour(m), ui::IconId::roll, "The keys of the keyboard play it"),
 	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
@@ -52,6 +53,10 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	settings.setName(prefix + "settings");
 	settings.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	sounds.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+	fold.setName(prefix + "fold_card");
+	fold.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+	fold.setAlpha(0.6f);
+	fold.onClick = [this] { if (onFold) onFold(); };
 	settings.onClick = [this] { ModulePages::open(ui, module, ModulePages::instrumentOf(watcher)); };
 	focus.setTooltip("Open this module in Focus");
 	focus.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
@@ -63,7 +68,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	body.setGround(HEAD, ui::PANEL_CORNER, false); // round like the card at the top
 	geom.onPick = [this] { power.switchOn(); };
-	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
+	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &fold, &sounds, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	addChildComponent(tarab);
@@ -116,6 +121,7 @@ void ModuleCard::paint(juce::Graphics &g)
 void ModuleCard::resized()
 {
 	auto area = getLocalBounds();
+	const int columns = juce::jmax(LEAST_COLUMNS, (area.getWidth() - 2 * PAD) / COLUMN); // a wide card has more of them side by side
 	const bool moves = area.getHeight() - HEAD - LISTS - GESTURES >= BODY_MIN + ParamKnob::MIN_HEIGHT; // else the gestures are in their view
 	gestures.setVisible(moves);
 	const int fixed = HEAD + LISTS + (moves ? GESTURES : 0);
@@ -131,7 +137,7 @@ void ModuleCard::resized()
 		else
 			heard.push_back(knobs[i].get());
 	}
-	const int needed = (static_cast<int>(heard.size()) + COLUMNS - 1) / COLUMNS;
+	const int needed = (static_cast<int>(heard.size()) + columns - 1) / columns;
 	const auto rowsIn = [needed](int room)
 	{
 		return juce::jlimit(0, needed, juce::jmax(juce::jmin(ROWS, (room - BODY_MIN) / ParamKnob::MIN_HEIGHT), (room - BODY_FULL) / ParamKnob::MIN_HEIGHT));
@@ -144,12 +150,13 @@ void ModuleCard::resized()
 	}
 	space -= line;
 	const int rows = rowsIn(space);
-	const int spare = space - rows * ParamKnob::MIN_HEIGHT;
-	const int bodyHeight = rows == 0 ? space : rows > ROWS ? juce::jlimit(BODY_FULL, BODY_MAX, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, BODY_MAX - 70, spare * 3 / 5 + 20);
+	const int spare = space - rows * ParamKnob::MIN_HEIGHT, most = juce::jmax(BODY_MAX, area.getWidth() * 2 / 5); // a wide card draws it larger
+	const int bodyHeight = rows == 0 ? space : rows > ROWS ? juce::jlimit(BODY_FULL, most, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, most - 70, spare * 3 / 5 + 20);
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	layRoutes();
-	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).reduced(PAD + 2, 0)); // under its switch
+	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).reduced(PAD + 2, 0).withTrimmedRight(FOLD)); // under its switch
+	fold.setBounds(body.getRight() - PAD - FOLD - 3, HEAD, FOLD, FOLD); // under the settings
 	head.reduce(PAD, 0);
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));
@@ -180,11 +187,11 @@ void ModuleCard::resized()
 	for (auto *one : switches)
 		one->setVisible(true);
 	SwitchRow::lay(switches, area.removeFromBottom(line));
-	for (int shown = 0; shown < juce::jmin(static_cast<int>(heard.size()), rows * COLUMNS); ++shown)
+	for (int shown = 0; shown < juce::jmin(static_cast<int>(heard.size()), rows * columns); ++shown)
 	{
 		auto &knob = *heard[static_cast<std::size_t>(shown)];
 		knob.setVisible(true);
-		knob.setBounds(area.getX() + area.getWidth() * (shown % COLUMNS) / COLUMNS, area.getY() + shown / COLUMNS * height, area.getWidth() / COLUMNS, height);
+		knob.setBounds(area.getX() + area.getWidth() * (shown % columns) / columns, area.getY() + shown / columns * height, area.getWidth() / columns, height);
 	}
 }
 

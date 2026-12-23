@@ -3,12 +3,13 @@
 #pragma once
 #include <cmath>
 #include <string>
+#include "core/PlaceConstants.hpp"
 #include "models/Settings.hpp"
 
 namespace instrument::mixer
 {
-	// Strips before the master: the modules first, then the places of the audio inputs and of the instruments to come.
-	constexpr int CHANNELS = 16;
+	// Strips before the master, one a place: the modules first, then the instruments and the audio inputs to come.
+	constexpr int CHANNELS = place::COUNT;
 	// Per module, and of the session: what is heard of the whole module, whoever plays it.
 	constexpr const char *MUTE_ID = "mute", *SOLO_ID = "solo";
 	constexpr const char *LEVEL_ID = "out_mix", *MASTER_ID = "coup_level"; // the faders: one per module, and that of the whole

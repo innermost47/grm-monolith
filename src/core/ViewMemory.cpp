@@ -8,6 +8,7 @@ namespace instrument
 	{
 		constexpr const char *TAG = "VIEW";
 		constexpr int TALLEST = 2000;	// px
+		constexpr int MOST_CARD_TURNS = 1 << 30;
 		constexpr float FARTHEST = 8.0f; // of the drawing of a room, from the listener
 
 		// The single list of what is kept, walked by both directions.
@@ -25,6 +26,7 @@ namespace instrument
 				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], 1 << LfoRateBase);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);
+			row("cards", s.cards, MOST_CARD_TURNS);
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);

@@ -5,6 +5,7 @@
 #include "core/ParameterRegistry.h"
 #include "models/ModuleGeom.hpp"
 #include "support/SoundBrowsing.hpp"
+#include "widgets/ModuleFold.h"
 #include "widgets/ModuleSoundButton.h"
 #include <cstdio>
 #include <set>
@@ -57,7 +58,10 @@ int main()
 	if (sitar == factory.end())
 		return missing(__LINE__);
 
-	// Through the menu, on the third module.
+	// Through the menu, on the third module: it is off, so a click on its column opens its card.
+	if (auto *folded = named<ModuleFold>(editor, "m3_fold"))
+		dragMouse(*folded, {30.0f, 200.0f}, {30.0f, 200.0f});
+	frames(editor);
 	auto *sounds = named<ModuleSoundButton>(editor, "m3_sounds");
 	if (!sounds)
 		return missing(__LINE__);

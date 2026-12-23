@@ -23,6 +23,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/StringLightTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp
+    cases/OpenCardsTest.cpp
     cases/PlacesTest.cpp
     cases/KickImpactTest.cpp
     cases/ShakerTest.cpp
@@ -204,3 +205,4 @@ grm_add_editor_test(KeysUi)
 grm_add_editor_test(PagesUi)
 grm_add_editor_test(PreviewUi)
 grm_add_editor_test(BodyPlayUi)
+grm_add_editor_test(ViewsUi)

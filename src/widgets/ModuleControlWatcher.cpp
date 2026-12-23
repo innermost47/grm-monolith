@@ -79,9 +79,11 @@ int ModuleControlWatcher::body() const
 
 int ModuleControlWatcher::drum() const { return read(instrument::drums::PARAMETER); }
 
-juce::String ModuleControlWatcher::instrument() const
+juce::String ModuleControlWatcher::instrument() const { return bodyOff() ? juce::String("Off") : asleep(); }
+
+juce::String ModuleControlWatcher::asleep() const
 {
-	return bodyOff() ? juce::String("Off") : juce::String(instrument::ModuleInstrument::name([this](const std::string &suffix) { return read(suffix.c_str(), 0.0f); }));
+	return read("geom") == instrument::GEOM_OFF ? juce::String() : juce::String(instrument::ModuleInstrument::name([this](const std::string &suffix) { return read(suffix.c_str(), 0.0f); }));
 }
 
 juce::String ModuleControlWatcher::instrumentId() const

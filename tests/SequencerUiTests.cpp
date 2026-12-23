@@ -16,6 +16,7 @@
 #include "widgets/RollPicker.h"
 #include "widgets/SequencerDock.h"
 #include "widgets/TrackLane.h"
+#include "widgets/TrackLine.h"
 
 // The sequencer under the hand: the bars of its tracks, its steps, and the way a phrase is written.
 namespace
@@ -34,7 +35,13 @@ namespace
 			openAside(*editor);
 			showView(*processor, *editor, MainView::Overview);
 		}
-		TrackLane &lane(int module) const { return *named<TrackLane>(*editor, "m" + juce::String(module + 1) + "_track"); }
+		TrackLane &lane(int module) const // it opens, the others are lines
+		{
+			if (processor->viewState().module.exchange(module) != module)
+				frames(*editor);
+			return *named<TrackLane>(*editor, "m" + juce::String(module + 1) + "_track");
+		}
+		bool lined(int module) const { return named<TrackLine>(*editor, "m" + juce::String(module + 1) + "_line") != nullptr; }
 		void click(juce::Component &on, juce::Point<float> at) const
 		{
 			dragMouse(on, at, at);
@@ -78,7 +85,7 @@ int main()
 	const bool added = press(*w.editor, "m2_bar_more");
 	frames(*w.editor);
 	check(added && bars(1) == 2 && loop.first() == SEQ_STEPS && dial.shown().bar == 2, "a button adds one, and shows it");
-	check(bars(0) == 1 && bars(2) == 1 && w.lane(0).getLoop().first() == 0, "on its track alone");
+	check(bars(0) == 1 && bars(2) == 1 && w.lane(0).getLoop().first() == 0 && &w.lane(1) == &lane, "on its track alone");
 	dragMouse(lane, lane.strokeAt(SEQ_STEPS + 2), lane.strokeAt(SEQ_STEPS + 2));
 	check(data.steps(1)[SEQ_STEPS + 2].gate.load() && !data.steps(1)[2].gate.load(), "its steps are written there");
 	w.click(dial, dial.placeOf(0.25));
@@ -110,7 +117,7 @@ int main()
 	check(playhead(SEQ_STEPS + 1) == 0, "then they stay");
 	data.selectPattern(3);
 	frames(*w.editor);
-	check(bars(1) == 1 && dial.shown().bars == 1, "another pattern has its own bars");
+	check(&w.lane(1) == &lane && bars(1) == 1 && dial.shown().bars == 1, "another pattern has its own bars");
 
 	auto &step = data.steps(1)[4];
 	const auto field = lane.field(4);
@@ -138,8 +145,7 @@ int main()
 
 	// A drum: its strokes by name, each where the hand lands.
 	auto &state = w.processor->getAPVTS();
-	if (auto *menu = control<ParamMenu>(*w.editor, "m3_geom"))
-		menu->choose(GEOM_MEMBRANE);
+	set(state, "m3_geom", static_cast<float>(GEOM_MEMBRANE));
 	set(state, "m3_exciter", static_cast<float>(ExciterStrike));
 	frames(*w.editor);
 	const InstrumentBuilder builder;
@@ -169,7 +175,7 @@ int main()
 	w.processor->viewState().module.store(2);
 	frames(*w.editor);
 	const auto shown = [&](int module) { return named<TrackLane>(*w.editor, "m" + juce::String(module + 1) + "_track") != nullptr; };
-	check(!shown(0) && !shown(1) && shown(2) && !shown(3) && drum.getCurves() != nullptr, "Focus shows the track of its module, with its curves");
+	check(!w.lined(0) && !w.lined(1) && shown(2) && !w.lined(3) && drum.getCurves() != nullptr, "Focus shows the track of its module, with its curves");
 	const auto lined = [&](int s) { return drum.getLocalArea(drum.getCurves(), drum.getCurves()->barBounds(0, s).toNearestInt()).toFloat().getCentreX() - drum.field(s).getCentreX(); };
 	check(std::abs(lined(0)) < 1.5f && std::abs(lined(15)) < 1.5f, "each curve stands under its steps");
 	w.processor->viewState().module.store(1);
@@ -178,12 +184,13 @@ int main()
 	const bool there = named<juce::Button>(*w.editor, "Every track") != nullptr;
 	w.processor->viewState().trackDetail.store(false);
 	frames(*w.editor);
-	check(there && shown(0) && shown(3) && lane.getCurves() == nullptr, "a button shows them all");
+	check(there && w.lined(0) && shown(1) && w.lined(3) && lane.getCurves() == nullptr, "a button shows them all");
 	w.processor->viewState().trackDetail.store(true);
 	showView(*w.processor, *w.editor, MainView::Overview);
 	frames(*w.editor);
-	check(shown(0) && shown(3) && lane.getCurves() == nullptr, "elsewhere they are simple");
+	check(shown(0) && w.lined(1) && w.lined(3) && lane.getCurves() == nullptr, "elsewhere they are simple");
 
+	w.lane(1);
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
 	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled(data.editedPattern.load(), 1), "one is taken, the phrase is back");
@@ -274,6 +281,7 @@ int main()
 	const auto ribbons = [&] { return named<LaneDrone>(*w.editor, "m4_drone"); };
 	check(named<juce::Button>(w.lane(3), "m4_tanpura_auto") != nullptr, "a tanpura has a button to play by itself");
 	check(ribbons() == nullptr && named<juce::Button>(w.lane(0), "m1_tanpura_auto") == nullptr, "the others have none");
+	w.lane(3);
 	set(state, "m4_tanpura_auto", 1.0f);
 	frames(*w.editor);
 	check(ribbons() != nullptr && named<LaneLoop>(*w.editor, "m4_loop") == nullptr, "its strings are there instead of its steps");
@@ -311,9 +319,10 @@ int main()
 	check(!data.steps(3)[2].gate.load(), "which are out of reach");
 	check(press(*w.editor, "m4_launch") && fourth.alone.load() && fourth.requested.load(), "its play button starts it at rest");
 	check(press(*w.editor, "m4_launch") && !fourth.alone.load() && fourth.requested.load(), "and stops it, ready for the transport");
-	clickWindow(w.lane(1), {w.lane(1).getWidth() - 5.0f, 5.0f}, 1);
+	auto *other = named<TrackLine>(*w.editor, "m2_line");
+	clickWindow(*other, {other->getWidth() - 5.0f, 5.0f}, 1);
 	frames(*w.editor);
-	check(w.processor->viewState().module.load() == 1, "a lane that is touched is the module every view shows");
+	check(w.processor->viewState().module.load() == 1, "a line that is clicked is the module every view shows");
 
 	// Asked while the song goes, a track waits for its bar and blinks with the beats.
 	{
@@ -346,9 +355,11 @@ int main()
 		data.songPlace.store(-1);
 	}
 	set(state, "m4_tanpura_auto", 0.0f);
+	w.lane(3);
 	frames(*w.editor);
 	check(ribbons() == nullptr && named<LaneLoop>(*w.editor, "m4_loop") != nullptr, "the steps are back");
 
+	w.lane(1);
 	auto phrase = data.phrases.edit(3, 1);
 	phrase.enabled = true;
 	phrase.automates = false;
@@ -434,15 +445,11 @@ int main()
 	frames(*w.editor);
 	check(press(*w.editor, "Paste") && lit(0, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}), "what was copied is pasted in the bar in sight");
 	auto &two = w.lane(1);
-	two.mouseDown(mouse(two, {20.0f, 10.0f}, {20.0f, 10.0f}, juce::ModifierKeys::leftButtonModifier, 1, false));
-	dock.mouseDown(mouse(two, {20.0f, 10.0f}, {20.0f, 10.0f}, juce::ModifierKeys::leftButtonModifier, 1, false));
-	frames(*w.editor);
 	check(two.isChosen() && !one.isChosen() && named<ClipTools>(*w.editor, "Clipboard")->getTrack() == 1, "the chosen track shows itself, and the buttons tell its name");
 	w.processor->viewState().module.store(2);
 	frames(*w.editor);
 	check(w.lane(2).isChosen(), "the module that Focus turns to is chosen too");
-	dock.mouseDown(mouse(two, {20.0f, 10.0f}, {20.0f, 10.0f}, juce::ModifierKeys::leftButtonModifier, 1, false));
-	check(key('V') && lit(1, {1, 3}) && lit(0, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}), "or on the track that was touched last");
+	check(&w.lane(1) == &two && key('V') && lit(1, {1, 3}) && lit(0, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}), "or on the track that is open now");
 	check(key('D') && lit(1, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}) && two.getLoop().first() == SEQ_STEPS, "a bar is duplicated after itself, and shown");
 	check(w.processor->edits().move(false) && lit(1, {1, 3}), "one undo takes it back");
 	frames(*w.editor);
@@ -455,7 +462,7 @@ int main()
 	check(lit(1, {1, 3}) && key(juce::KeyPress::deleteKey, 0) && lit(1, {1, 3}) && answer(*w.editor) && lit(1, {1}), "a button selects without Shift, and Delete asks");
 	two.actOn(ClipAct::Copy, true);
 	w.lane(3).actOn(ClipAct::Paste, false);
-	check(lit(3, {1}) && lit(1, {1}), "the menu of a dial copies a whole sequence to another track");
+	check(lit(3, {1}) && lit(1, {1}) && &w.lane(1) == &two, "the menu of a dial copies a whole sequence to another track");
 	two.actOn(ClipAct::Duplicate, false);
 	check(lit(1, {1, SEQ_STEPS + 1}) && two.getLoop().first() == SEQ_STEPS, "and duplicates the bar in sight");
 	press(*w.editor, "m2_bar_more");

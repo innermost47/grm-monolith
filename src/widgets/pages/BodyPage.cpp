@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "BodyPage.h"
 #include "../../core/BodyConstants.hpp"
+#include "../KnobTexts.h"
 #include "../ResponseView.h"
 
 BodyPage::BodyPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
@@ -14,7 +15,7 @@ BodyPage::BodyPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	knobs({body::WIDTH_ID, body::THICKNESS_ID, body::ARCH_ID, body::TENSION_ID, body::HOLE_ID});
 	section("Bowl, bridge and ear");
 	knobs({body::DEPTH_ID, body::BRIDGE_ID, body::SEAT_ID, body::LISTEN_ID, "pickup"});
-	dial(body::LISTEN_ID).setText([](double share) { return share <= 0.0 ? juce::String("String") : share >= 1.0 ? juce::String("Body") : juce::String(juce::roundToInt(100.0 * share)) + " % body"; });
+	dial(body::LISTEN_ID).setText(knobTexts::bodyListen);
 	section("What it sends");
 	auto view = std::make_unique<ResponseView>(ui, module);
 	response = view.get();

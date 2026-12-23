@@ -8,81 +8,87 @@
 
 namespace
 {
-	constexpr int TITLE = 30, VIEW_HEIGHT = 58, DOCK_HEIGHT = 52, GAP = 6;
+	constexpr int SIDE = 44, GAP = 6, EDGE = 10, RULE = 24; // px: a button, the line between the views and what opens under them
+	constexpr float ICON = 20.0f, CORNER = 14.0f;
 }
 
+// An icon whose name comes beside it when the mouse is there. A view is lit, a panel that is open is golden.
 class NavRail::Item final : public juce::Button
 {
 public:
-	Item(const juce::String &name, std::optional<ui::IconId> shown) : juce::Button(name), icon(shown)
+	enum class Kind { View, Panel };
+	Item(const juce::String &name, ui::IconId shown, Kind of, SideTip &shares) : juce::Button(name), icon(shown), kind(of), tip(shares)
 	{
 		setMouseCursor(juce::MouseCursor::PointingHandCursor);
 	}
 
 private:
+	juce::String said() const { return kind == Kind::View ? getName() : (getToggleState() ? "Hide the " : "Show the ") + getName().toLowerCase(); }
+	void mouseEnter(const juce::MouseEvent &e) override
+	{
+		juce::Button::mouseEnter(e);
+		tip.showBeside(*this, said());
+	}
+	void mouseExit(const juce::MouseEvent &e) override
+	{
+		juce::Button::mouseExit(e);
+		tip.hide();
+	}
+	void mouseDown(const juce::MouseEvent &e) override
+	{
+		tip.hide(); // it has been read, and what it says changes
+		juce::Button::mouseDown(e);
+	}
 	void paintButton(juce::Graphics &g, bool over, bool) override
 	{
 		const auto &p = ui::palette();
-		auto area = getLocalBounds().toFloat();
-		const bool on = getToggleState();
-		const auto fill = icon ? juce::Colour(p.warmWhite) : juce::Colour(p.gold).withAlpha(0.22f);
+		const bool on = getToggleState(), view = kind == Kind::View;
 		if (on || over)
 		{
-			g.setColour(on ? fill : juce::Colour(p.warmWhite).withAlpha(0.08f));
-			g.fillRoundedRectangle(area, 17.0f);
+			g.setColour(!on ? juce::Colour(p.warmWhite).withAlpha(0.08f) : view ? juce::Colour(p.warmWhite) : juce::Colour(p.gold).withAlpha(0.22f));
+			g.fillRoundedRectangle(getLocalBounds().toFloat(), CORNER);
 		}
-		const auto ink = juce::Colour(on && icon ? p.obsidian : p.warmWhite);
-		if (icon)
-			IconLibrary::getInstance().draw(g, *icon, area.removeFromTop(34.0f).withSizeKeepingCentre(20.0f, 20.0f).translated(0.0f, 3.0f), ink);
-		else
-		{
-			g.setColour(on ? juce::Colour(p.gold) : juce::Colour(p.darkGrey));
-			const auto mark = area.removeFromTop(24.0f).withSizeKeepingCentre(30.0f, 7.0f).translated(0.0f, 2.0f);
-			g.fillPath(BrushStroke::line({mark.getX(), mark.getCentreY()}, {mark.getRight(), mark.getCentreY()}, mark.getHeight()));
-		}
-		g.setColour(ink);
-		g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
-		g.drawText(getName(), area.withTrimmedBottom(4.0f), juce::Justification::centred);
+		IconLibrary::getInstance().draw(g, icon, getLocalBounds().toFloat().withSizeKeepingCentre(ICON, ICON), juce::Colour(!on ? p.warmWhite : view ? p.obsidian : p.gold));
 	}
 
-	const std::optional<ui::IconId> icon;
+	const ui::IconId icon;
+	const Kind kind;
+	SideTip &tip;
 };
 
 NavRail::NavRail(UiContext &context) : ui(context)
 {
 	using instrument::MainView;
 	const auto named = [](MainView view) { return juce::String(instrument::MAIN_VIEW_NAMES[static_cast<int>(view)]); };
+	const auto make = [this](const juce::String &name, ui::IconId icon, Item::Kind kind, std::function<void()> click)
+	{
+		auto item = std::make_unique<Item>(name, icon, kind, tip);
+		item->onClick = std::move(click);
+		addAndMakeVisible(*item);
+		return item;
+	};
 	for (const auto &[icon, view] : {std::pair{ui::IconId::viewOverview, MainView::Overview}, {ui::IconId::viewFocus, MainView::Focus}, {ui::IconId::viewGestures, MainView::Gestures}, {ui::IconId::viewRoom, MainView::Room}})
-	{
-		views.push_back({view, std::make_unique<Item>(named(view), icon)});
-		auto &item = *views.back().second;
-		item.onClick = [this, view = view] { ui.show(view, -1); };
-		addAndMakeVisible(item);
-	}
-	for (const auto &[name, dock] : {std::pair{"Sequencer", &ui.view.sequencer}, {"Keyboard", &ui.view.keyboard}, {"Mixer", &ui.view.mixer}})
-	{
-		docks.push_back(std::make_unique<Item>(name, std::nullopt));
-		docks.back()->onClick = [this, dock = dock]
+		views.push_back({view, make(named(view), icon, Item::Kind::View, [this, view = view] { ui.show(view, -1); })});
+	for (const auto &[name, icon, dock] : {std::tuple{"Sequencer", ui::IconId::dockSequencer, &ui.view.sequencer}, {"Keyboard", ui::IconId::roll, &ui.view.keyboard}, {"Mixer", ui::IconId::dockMixer, &ui.view.mixer}})
+		docks.push_back(make(name, icon, Item::Kind::Panel, [this, dock = dock]
 		{
 			dock->store(!dock->load());
 			refresh();
 			if (onDocks)
 				onDocks();
-		};
-		addAndMakeVisible(*docks.back());
-	}
-	look = std::make_unique<Item>(named(MainView::Look), ui::IconId::viewLook);
-	look->setTooltip("The look of this project: its skin, and those of its modules");
-	look->onClick = [this] { ui.show(MainView::Look, -1); };
-	addAndMakeVisible(*look);
-	home = std::make_unique<Item>("Home", ui::IconId::home);
-	home->setTooltip(ui.processor.isHostDriven() ? "MIDI, folders and display" : "Projects, audio, MIDI, folders and display");
-	home->onClick = [this] { ui.home(); };
-	addAndMakeVisible(*home);
+		}));
+	look = make(named(MainView::Look), ui::IconId::viewLook, Item::Kind::View, [this] { ui.show(MainView::Look, -1); });
+	home = make("Home", ui::IconId::home, Item::Kind::View, [this] { ui.home(); });
 	refresh();
 }
 
 NavRail::~NavRail() = default;
+
+void NavRail::parentHierarchyChanged()
+{
+	if (auto *parent = getParentComponent(); parent != nullptr && tip.getParentComponent() != parent)
+		parent->addChildComponent(tip);
+}
 
 void NavRail::refresh()
 {
@@ -97,28 +103,26 @@ void NavRail::refresh()
 void NavRail::paint(juce::Graphics &g)
 {
 	ui::drawPanelFrame(g, getLocalBounds().toFloat());
-	g.setColour(juce::Colour(ui::palette().mediumGrey));
-	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawText("View", 0, 6, getWidth(), TITLE, juce::Justification::centred);
-	g.drawText("Show below", 0, docks.front()->getY() - TITLE, getWidth(), TITLE, juce::Justification::centred);
+	g.setColour(juce::Colour(ui::palette().mediumGrey).withAlpha(0.4f));
+	const float y = static_cast<float>(docks.front()->getY()) - 0.5f * static_cast<float>(RULE);
+	g.fillPath(BrushStroke::line({0.5f * static_cast<float>(getWidth()) - 14.0f, y}, {0.5f * static_cast<float>(getWidth()) + 14.0f, y}, 1.6f));
 }
 
 void NavRail::resized()
 {
-	auto area = getLocalBounds().reduced(6, 6);
-	home->setBounds(area.removeFromBottom(VIEW_HEIGHT));
+	auto area = getLocalBounds().withSizeKeepingCentre(SIDE, getHeight() - 2 * EDGE);
+	home->setBounds(area.removeFromBottom(SIDE));
 	area.removeFromBottom(GAP);
-	look->setBounds(area.removeFromBottom(VIEW_HEIGHT));
-	area.removeFromTop(TITLE);
+	look->setBounds(area.removeFromBottom(SIDE));
 	for (auto &[view, item] : views)
 	{
-		item->setBounds(area.removeFromTop(VIEW_HEIGHT));
+		item->setBounds(area.removeFromTop(SIDE));
 		area.removeFromTop(GAP);
 	}
-	area.removeFromTop(GAP + TITLE);
+	area.removeFromTop(RULE - GAP);
 	for (auto &item : docks)
 	{
-		item->setBounds(area.removeFromTop(DOCK_HEIGHT));
+		item->setBounds(area.removeFromTop(SIDE));
 		area.removeFromTop(GAP);
 	}
 }

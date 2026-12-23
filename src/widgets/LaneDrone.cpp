@@ -14,6 +14,7 @@ namespace
 	constexpr float COLUMN = 2.0f, SPEED = 60.0f; // px, px/s
 	constexpr std::size_t KEPT = 2048;			  // columns, 34 s
 	constexpr float NAMES = 32.0f, END = 12.0f;	  // px: the notes at the left, the drops at the right
+	constexpr float WRITTEN_FROM = 14.0f;		  // px of a string: with less, its note is not written
 	constexpr float REST = 0.6f, WIDEST = 0.46f;  // px of a string at rest, share of its room when it is loudest: half of its width
 	constexpr float DROP = 1.6f;				  // px more than its ribbon
 	constexpr float OLDEST = 0.12f;				  // opacity of what leaves
@@ -88,6 +89,8 @@ void LaneDrone::paint(juce::Graphics &g)
 		const float drop = juce::jmin(END, DROP + REST + WIDEST * room * sounds);
 		g.setColour(ink.brighter(0.5f * sounds));
 		g.fillEllipse(juce::Rectangle<float>(2.0f * drop, 2.0f * drop).withCentre({right, middle}));
+		if (room < WRITTEN_FROM)
+			continue;
 		g.setColour(juce::Colour(ui::palette().mediumGrey).interpolatedWith(juce::Colour(ui::palette().warmWhite), sounds));
 		g.drawText(juce::String(instrument::Tuning::noteName(instrument::courses::TANPURA_KEYS[s])), juce::Rectangle<float>(0.0f, middle - 8.0f, NAMES - 6.0f, 16.0f), juce::Justification::centredRight);
 	}

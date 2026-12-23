@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include "SideTip.h"
 #include "UiContext.h"
 
 // The rail on the left: which view is shown, and what is docked under it.
@@ -17,8 +18,9 @@ public:
 	void refresh();
 	void paint(juce::Graphics &g) override;
 	void resized() override;
+	void parentHierarchyChanged() override;
 
-	static constexpr int WIDTH = 104;
+	static constexpr int WIDTH = 58;
 
 private:
 	class Item;
@@ -26,4 +28,5 @@ private:
 	std::vector<std::pair<instrument::MainView, std::unique_ptr<Item>>> views;
 	std::vector<std::unique_ptr<Item>> docks;
 	std::unique_ptr<Item> look, home;
+	SideTip tip; // over the view beside it
 };

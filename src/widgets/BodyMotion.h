@@ -12,7 +12,8 @@
 class BodyMotion
 {
 public:
-	BodyMotion(UiContext &context, int module);
+	enum class Asleep { Hidden, Shown }; // the body of a module that is switched off
+	BodyMotion(UiContext &context, int module, Asleep asleep = Asleep::Hidden);
 
 	bool advance(double elapsedSeconds); // true when it must be drawn again
 	const ui::BodyPose &pose() const { return now; }
@@ -29,6 +30,7 @@ private:
 
 	UiContext &ui;
 	const int module;
+	const bool always; // drawn, switched on or not
 	const juce::String prefix;
 	ui::BodyPose now;
 	BodyFigure figure;

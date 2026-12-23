@@ -22,6 +22,10 @@ class ModuleCard final : public juce::Component
 public:
 	ModuleCard(UiContext &context, int module);
 
+	ModulePowerSwitch &getPower() { return power; }
+	std::function<void()> onFold; // into a column: the others take its room
+	void setFoldable(bool canFold) { fold.setVisible(canFold); }
+
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent &e) override;
@@ -35,7 +39,7 @@ private:
 	const juce::String prefix;
 	ModuleControlWatcher watcher;
 	ModulePowerSwitch power;
-	IconButton settings;
+	IconButton settings, fold;
 	ModuleSoundButton sounds;
 	juce::TextButton focus, source;
 	InstrumentName name;

@@ -2,22 +2,29 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "MixerDock.h"
 
-MixerDock::MixerDock(UiContext &context) : DockedPanel("Mixer dock", context.view.mixer), ui(context)
+namespace
+{
+	constexpr int WIDTHS = 17, GAP = 2; // so many strips would fill the panel; px on each side of one
+}
+
+MixerDock::MixerDock(UiContext &context) : DockedPanel("Mixer dock", context.view.mixer), ui(context), detail(context)
 {
 	for (int strip = 0; strip <= instrument::mixer::CHANNELS; ++strip)
 	{
 		strips.push_back(std::make_unique<MixerStrip>(context, instrument::MixerChannel::at(strip)));
 		addAndMakeVisible(*strips.back());
 	}
+	addAndMakeVisible(detail);
 }
 
 void MixerDock::paint(juce::Graphics &g) { ui::drawPanelFrame(g, getLocalBounds().toFloat()); }
 
 void MixerDock::resized()
 {
-	const auto area = getLocalBounds().reduced(8);
-	const int count = static_cast<int>(strips.size());
-	for (int i = 0; i < count; ++i)
-		strips[static_cast<std::size_t>(i)]->setBounds(juce::Rectangle<int>::leftTopRightBottom(area.getX() + area.getWidth() * i / count, area.getY(),
-																								area.getX() + area.getWidth() * (i + 1) / count, area.getBottom()).reduced(2, 0));
+	auto area = getLocalBounds().reduced(8);
+	const int width = area.getWidth() / WIDTHS;
+	strips.back()->setBounds(area.removeFromRight(width).reduced(GAP, 0));
+	for (std::size_t i = 0; i + 1 < strips.size(); ++i)
+		strips[i]->setBounds(area.removeFromLeft(width).reduced(GAP, 0));
+	detail.setBounds(area.reduced(GAP + 2, 0));
 }

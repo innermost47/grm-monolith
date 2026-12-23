@@ -18,7 +18,7 @@ namespace
 	constexpr float EMPTY_LUNGS = 0.8f; // of the radius of a disc
 }
 
-BodyMotion::BodyMotion(UiContext &context, int m) : ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), figure(context, m), strings(context, m) { read(); }
+BodyMotion::BodyMotion(UiContext &context, int m, Asleep asleep) : ui(context), module(m), always(asleep == Asleep::Shown), prefix(instrument::ParameterRegistry::modulePrefix(m)), figure(context, m), strings(context, m) { read(); }
 
 const instrument::light::LightBoard::Module &BodyMotion::light() const { return ui.light[module]; }
 
@@ -31,7 +31,7 @@ float BodyMotion::share(const char *suffix) const
 void BodyMotion::read()
 {
 	const auto choice = [this](const char *suffix) { return ui.state.getRawParameterValue(prefix + suffix)->load(); };
-	now.geom = instrument::power::soundingBody(choice(instrument::power::ID), juce::roundToInt(choice("geom")));
+	now.geom = instrument::power::soundingBody(always ? 1.0f : choice(instrument::power::ID), juce::roundToInt(choice("geom")));
 	now.material = juce::roundToInt(choice("material"));
 	now.size = share("size");
 	now.thickness = share("thickness");

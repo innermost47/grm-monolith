@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "Fader.h"
+#include "MeterBar.h"
 
 namespace
 {
@@ -9,7 +10,6 @@ namespace
 	constexpr float CAP_SHARE = 0.36f, BAR_SHARE = 0.115f, WIDEST = 105.0f; // of the width; the marks have what is left
 	constexpr float DASHES_FROM = 90.0f; // px
 	constexpr float LABEL_HEIGHT = 15.0f;
-	constexpr double WARM_DB = -6.0; // from here the meter warms up
 }
 
 Fader::Fader(UiContext &context, const juce::String &parameterId, juce::Colour colour, Peaks peaks)
@@ -110,29 +110,8 @@ void Fader::paintStanding(juce::Graphics &g) const
 		g.drawText(juce::String(std::abs(db)), juce::Rectangle<float>(left, y - 8.0f, right - left, 16.0f), juce::Justification::centred);
 	}
 
-	const float warm = heightOf(scale.shareOfDb(WARM_DB));
 	for (std::size_t side = 0; side < sides.size(); ++side)
-	{
-		const juce::Rectangle<float> bar(right + static_cast<float>(side) * (barWidth + gap), area.getY(), barWidth, area.getHeight());
-		g.setColour(juce::Colour(p.obsidian));
-		g.fillRoundedRectangle(bar, 3.0f);
-		const float top = heightOf(sides[side].level);
-		if (sides[side].level > 0.0f)
-		{
-			g.setColour(accent);
-			g.fillRoundedRectangle(bar.withTop(juce::jmax(top, juce::jmin(warm, bar.getBottom()))), 3.0f);
-			if (top < warm)
-			{
-				g.setColour(juce::Colour(clips ? p.terracottaLight : p.amber));
-				g.fillRect(bar.withTop(top).withBottom(warm));
-			}
-		}
-		if (sides[side].held > 0.01f)
-		{
-			g.setColour(juce::Colour(p.warmWhite).withAlpha(0.85f));
-			g.fillRect(bar.withTop(heightOf(sides[side].held)).withHeight(2.0f));
-		}
-	}
+		MeterBar::paint(g, {right + static_cast<float>(side) * (barWidth + gap), area.getY(), barWidth, area.getHeight()}, sides[side], scale, accent, clips);
 
 	const auto cap = juce::Rectangle<float>(capWidth, CAP_HEIGHT).withCentre({groove.getCentreX(), heightOf(share())});
 	g.setColour(capColour());

@@ -29,13 +29,13 @@ class Icon:
                              for i in range(steps)])
 
     def line(self, x0, y0, x1, y1, width=STROKE):
-        """A segment with round caps."""
+        """A segment with round caps, turning the same way as they do: where they overlap, two ways would cancel out."""
         dx, dy = x1 - x0, y1 - y0
         length = math.hypot(dx, dy)
         if length == 0.0:
             return self.circle(x0, y0, width / 2)
         nx, ny = -dy / length * width / 2, dx / length * width / 2
-        self.polygon([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)])
+        self.polygon([(x0 - nx, y0 - ny), (x1 - nx, y1 - ny), (x1 + nx, y1 + ny), (x0 + nx, y0 + ny)])
         self.circle(x0, y0, width / 2)
         return self.circle(x1, y1, width / 2)
 

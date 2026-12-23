@@ -73,6 +73,9 @@ namespace ui {
 		routeSteps,
 		routePitch,
 		hand,
+		dockSequencer,
+		dockMixer,
+		foldCard,
 		count
 	};
 
@@ -248,6 +251,9 @@ namespace ui {
 		{IconId::routeSteps, "route-steps.svg"},
 		{IconId::routePitch, "route-pitch.svg"},
 		{IconId::hand, "play-hand.svg"},
+		{IconId::dockSequencer, "dock-sequencer.svg"},
+		{IconId::dockMixer, "dock-mixer.svg"},
+		{IconId::foldCard, "fold-card.svg"},
 		}
 	};
 

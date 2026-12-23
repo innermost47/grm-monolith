@@ -21,3 +21,11 @@ juce::String ModuleViews::nameOf(int module) const
 	const auto name = given.given(module, of(module).instrumentId());
 	return name.isNotEmpty() ? name : names[static_cast<std::size_t>(module)];
 }
+
+juce::String ModuleViews::saidOf(int module) const
+{
+	if (!of(module).bodyOff())
+		return nameOf(module);
+	const auto name = of(module).asleep();
+	return name.isEmpty() ? juce::String("off") : name + ", off";
+}

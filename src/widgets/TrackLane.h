@@ -14,6 +14,7 @@
 #include "ParamIcon.h"
 #include "StepCurveLanes.h"
 #include "StepSheet.h"
+#include "TrackSwitches.h"
 #include "UiContext.h"
 #include "Wheel.h"
 
@@ -53,8 +54,6 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	bool playsPhrase() const;
-	bool rolling() const; // the transport
-	void start(); // or stop
 	int first() const { return loop.first(); } // of the steps shown, and the one after them
 	int last() const { return loop.end(); }
 	int playhead() const; // the step that sounds, -1 for none
@@ -94,7 +93,8 @@ private:
 	LanePhrase written;
 	std::unique_ptr<StepCurveLanes> curves;
 	LaneLoop loop; // its length, and which of its steps are shown
-	IconButton launch, solo, mute, phrase, more;
+	TrackSwitches switches;
+	IconButton phrase, more;
 	ParamIcon drone; // of a tanpura: whether it plays by itself
 	LaneDrone ribbons;
 	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room

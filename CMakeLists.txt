@@ -186,6 +186,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TableModes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TableWoods.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteScaling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OpenCards.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Tuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TuningProfiles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OutputStage.cpp
@@ -368,6 +369,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/GestureTabs.cpp
     src/widgets/GesturesPage.cpp
     src/widgets/ModuleDisc.cpp
+    src/widgets/ModuleFold.cpp
     src/widgets/IconButton.cpp
     src/widgets/KeyboardDock.cpp
     src/widgets/KeyRangeSettings.cpp
@@ -376,6 +378,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/KnobSheet.cpp
     src/widgets/Fader.cpp
     src/widgets/MixerStrip.cpp
+    src/widgets/StripDetail.cpp
     src/widgets/LoadView.cpp
     src/widgets/MetronomeView.cpp
     src/widgets/SongPlaceView.cpp
@@ -396,6 +399,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModuleViews.cpp
     src/widgets/InstrumentName.cpp
     src/widgets/NavRail.cpp
+    src/widgets/SideTip.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/NumberDrag.cpp
     src/widgets/NoteTools.cpp
@@ -452,6 +456,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/SympathyGraph.cpp
     src/widgets/TemplateShelf.cpp
     src/widgets/TrackLane.cpp
+    src/widgets/TrackGlance.cpp
+    src/widgets/TrackLine.cpp
+    src/widgets/TrackSwitches.cpp
     src/widgets/TransportBar.cpp
     src/widgets/LibraryMenu.cpp
     src/widgets/ResponseView.cpp

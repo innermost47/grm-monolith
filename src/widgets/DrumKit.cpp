@@ -21,7 +21,6 @@ DrumKit::DrumKit(UiContext &context, int m) : names(context.processor.instrument
 	drumId = find("drum");
 	keytrack = find("keytrack");
 	strikePoint = find("pos");
-	power = find(instrument::power::ID);
 	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
 		knobs[static_cast<std::size_t>(pad)] = {find(ParameterRegistry::padId(pad, instrument::PAD_STROKE_ID)),
 			find(ParameterRegistry::padId(pad, instrument::PAD_PLACE_ID)), find(ParameterRegistry::padId(pad, instrument::PAD_FORCE_ID))};
@@ -29,7 +28,7 @@ DrumKit::DrumKit(UiContext &context, int m) : names(context.processor.instrument
 
 int DrumKit::drum() const
 {
-	return juce::roundToInt(geom->load()) == instrument::GEOM_MEMBRANE && power->load() >= 0.5f ? juce::roundToInt(drumId->load()) : static_cast<int>(instrument::DrumFree);
+	return juce::roundToInt(geom->load()) == instrument::GEOM_MEMBRANE ? juce::roundToInt(drumId->load()) : static_cast<int>(instrument::DrumFree);
 }
 
 bool DrumKit::plays() const { return drum() != instrument::DrumFree && keytrack->load() < 0.5f; }
@@ -111,7 +110,7 @@ unsigned long long DrumKit::sign(bool head, unsigned pads) const
 		sum = (sum ^ bits) * 1099511628211ull;
 	};
 	if (head)
-		for (const auto value : {geom, drumId, keytrack, strikePoint, power})
+		for (const auto value : {geom, drumId, keytrack, strikePoint})
 			add(value);
 	for (std::size_t pad = 0; pad < knobs.size(); ++pad)
 		if (pads >> pad & 1u)

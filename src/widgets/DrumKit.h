@@ -14,7 +14,7 @@ public:
 	DrumKit(UiContext &context, int module);
 
 	bool plays() const; // its keys are strokes, not notes
-	int drum() const;	// DrumId, DrumFree when there is none
+	int drum() const;	// DrumId, DrumFree when there is none; a drum that is switched off is still one
 	instrument::DrumPads pads() const;
 	instrument::DrumStroke stroke(int pad) const;
 	double landing(int pad) const; // where the hand lands with the Strike Point as it stands, 0 centre .. 1 rim
@@ -36,7 +36,7 @@ private:
 	const instrument::InstrumentNames &names;
 	const int module;
 	using Value = const std::atomic<float> *;
-	Value geom, drumId, keytrack, strikePoint, power;
+	Value geom, drumId, keytrack, strikePoint;
 	struct Knobs { Value stroke, place, force; };
 	std::array<Knobs, static_cast<std::size_t>(instrument::DRUM_PADS)> knobs;
 	unsigned long long sign(bool head, unsigned pads) const; // one bit each

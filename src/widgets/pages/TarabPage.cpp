@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "TarabPage.h"
 #include "../../core/TarabTuning.h"
+#include "../KnobTexts.h"
 
 using namespace instrument;
 
@@ -18,7 +19,7 @@ TarabPage::TarabPage(UiContext &context, ModuleControlWatcher &watched, int m) :
 	call("Tarab");
 	toggle(tarab::ENABLE_ID, "Tarab", "Thirteen strings under the frets that sound by sympathy");
 	level = &knob(tarab::LEVEL_ID, "Pickup", "Close pickup on the sympathetic strings. Mute leaves the bridge return. Double-click: unity.");
-	level->getSlider().textFromValueFunction = [](double db) { return db <= -tarab::PICKUP_LIMIT_DB ? juce::String("Mute") : juce::String(db, 1) + " dB"; };
+	level->getSlider().textFromValueFunction = knobTexts::tarabPickup;
 	level->getSlider().updateText();
 	solo = &toggle(tarab::SOLO_ID, "Alone", "Hear only the sympathetic strings of this module");
 	play = &toggle(tarab::PLAY_ID, "Keys pluck", "Pluck the sympathetic strings with the little fingernail, each by its key");

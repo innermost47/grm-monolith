@@ -20,6 +20,9 @@ namespace juce::detail
 
 namespace grmtest::editor
 {
+	// Line by line: a test that crashes has said how far it went.
+	inline const int unbuffered = std::setvbuf(stdout, nullptr, _IONBF, 0);
+
 	template <typename T, typename Match>
 	T *findVisible(juce::Component &parent, Match match)
 	{

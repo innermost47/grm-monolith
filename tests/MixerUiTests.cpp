@@ -48,10 +48,13 @@ int main(int argc, char **argv)
 			const bool wanted = tall || !(juce::String(id).endsWith("pan"));
 			tidy &= placed == wanted;
 		}
-		// Sixteen strips and the master, side by side; those that carry nothing yet have nothing to turn.
+		// Eight strips and the master, side by side; those that carry nothing yet have nothing to turn.
 		int strips = 0, right = 0;
-		for (auto *strip : mixer ? mixer->getChildren() : juce::Array<juce::Component *>{})
+		for (auto *child : mixer ? mixer->getChildren() : juce::Array<juce::Component *>{})
 		{
+			const auto *strip = dynamic_cast<const MixerStrip *>(child);
+			if (strip == nullptr)
+				continue;
 			tidy &= strip->getX() >= right && strip->getWidth() >= 60 && (strip->getNumChildComponents() == 0) == strip->getName().startsWith("Free");
 			right = strip->getRight();
 			++strips;

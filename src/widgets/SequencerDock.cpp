@@ -9,10 +9,10 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 108, TIGHT_LANE = 82, LEAST_LANE = 66, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78;
+	constexpr int HEADER = 48, GAP = 8, LANE = 112, TIGHT_LANE = 88, LEAST_LANE = 66, LINE = 34, LEAST_LINE = 26, LINE_GAP = 6, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78;
 	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
-	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
-	constexpr int lanesHeight(int lane) { return HEADER + ROWS * (lane + GAP) + GAP; }
+	constexpr int TRACKS = instrument::place::SEATED;
+	constexpr int lanesHeight(int lane, int line) { return HEADER + lane + (TRACKS - 1) * (line + LINE_GAP) + GAP; } // one track open, the others on a line
 }
 
 SequencerDock::SequencerDock(UiContext &context)
@@ -38,7 +38,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	dice.setName("random_all");
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
-	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of the four tracks of this pattern?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
+	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track of this pattern?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
@@ -73,13 +73,15 @@ SequencerDock::SequencerDock(UiContext &context)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		lanes.push_back(std::make_unique<TrackLane>(ui, m, steps));
-		lanes.back()->addMouseListener(this, true);
 		lanes.back()->onPhrase = [this, m](int target)
 		{
 			ui.view.module.store(m);
 			phraseEditor.open(m, target);
 		};
-		addAndMakeVisible(*lanes.back());
+		addChildComponent(*lanes.back());
+		lines.push_back(std::make_unique<TrackLine>(ui, m));
+		lines.back()->onOpen = [this, m] { ui.view.module.store(m); }; // every view shows the module that is worked on
+		addChildComponent(*lines.back());
 	}
 	addChildComponent(phraseEditor);
 	phraseEditor.onClose = [this]
@@ -104,7 +106,7 @@ SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::wantedTrack() const { return inFocus() && ui.view.trackDetail.load() ? ui.view.module.load() : -1; }
 
-void SequencerDock::act(instrument::ClipAct wanted) { phraseEditor.isOpen() ? phraseEditor.act(wanted) : lane(touchedTrack()).act(wanted); }
+void SequencerDock::act(instrument::ClipAct wanted) { phraseEditor.isOpen() ? phraseEditor.act(wanted) : lane(openTrack()).act(wanted); }
 
 bool SequencerDock::keyPressed(const juce::KeyPress &key)
 {
@@ -117,16 +119,6 @@ bool SequencerDock::keyPressed(const juce::KeyPress &key)
 		return false;
 	steps.clear();
 	return true;
-}
-
-void SequencerDock::mouseDown(const juce::MouseEvent &e)
-{
-	for (int m = 0; m < static_cast<int>(lanes.size()); ++m)
-		if (lanes[static_cast<size_t>(m)].get() == e.eventComponent || lanes[static_cast<size_t>(m)]->isParentOf(e.eventComponent))
-		{
-			steps.touch(m);
-			ui.view.module.store(m); // every view shows the module that is worked on
-		}
 }
 
 // In Focus, the roll is that of its module. A module that plays its steps shows them, and the roll comes back with the next one
@@ -154,12 +146,11 @@ void SequencerDock::followFocus()
 void SequencerDock::frame(double)
 {
 	followFocus();
-	if (const int now = ui.view.module.load(); std::exchange(focused, now) != now)
-		steps.touch(now);
-	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : touchedTrack());
-	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : touchedTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.phrase.length > 0.0 : lane(touchedTrack()).canPaste());
+	const bool another = opened != openTrack();
+	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack());
+	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.phrase.length > 0.0 : lane(openTrack()).canPaste());
 	const int before = detailed;
-	if (wantedTrack() == before && inFocus() == whole.isVisible())
+	if (!another && wantedTrack() == before && inFocus() == whole.isVisible())
 		return;
 	resized();
 	if ((before >= 0) != (detailed >= 0) && onHeightChange)
@@ -172,12 +163,12 @@ int SequencerDock::preferredHeight(bool tight) const
 		return tight ? TIGHT_PHRASE : PHRASE_HEIGHT;
 	if (wantedTrack() >= 0)
 		return tight ? TIGHT_DETAIL : DETAIL;
-	return lanesHeight(tight ? TIGHT_LANE : LANE);
+	return lanesHeight(tight ? TIGHT_LANE : LANE, LINE);
 }
 
 int SequencerDock::usualHeight(int shared, int) const { return preferredHeight(shared - preferredHeight(false) < ROOMY_VIEW); }
 
-int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : wantedTrack() >= 0 ? LEAST_DETAIL : lanesHeight(LEAST_LANE); }
+int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : wantedTrack() >= 0 ? LEAST_DETAIL : lanesHeight(LEAST_LANE, LEAST_LINE); }
 
 std::atomic<int> &SequencerDock::chosenHeight() const { return holdsPhrase() ? ui.view.phraseHeight : wantedTrack() >= 0 ? ui.view.detailHeight : ui.view.stepsHeight; }
 
@@ -230,16 +221,23 @@ void SequencerDock::resized()
 	patterns.setBounds(header);
 	area.removeFromBottom(GAP);
 	phraseEditor.setBounds(area);
-	const bool open = phraseEditor.isOpen();
-	const int height = (area.getHeight() - (ROWS - 1) * GAP) / ROWS, width = (area.getWidth() - (COLUMNS - 1) * GAP) / COLUMNS;
-	for (int m = 0; m < static_cast<int>(lanes.size()); ++m)
+	if (const int now = openTrack(); std::exchange(opened, now) != now)
+		steps.touch(now); // the clipboard acts on it
+	const bool tracks = !phraseEditor.isOpen(), others = tracks && detailed < 0;
+	const int line = juce::jlimit(LEAST_LINE, LINE, (area.getHeight() - LEAST_LANE) / (TRACKS - 1) - LINE_GAP);
+	const int height = others ? area.getHeight() - (TRACKS - 1) * (line + LINE_GAP) : area.getHeight();
+	for (int m = 0; m < TRACKS; ++m)
 	{
-		auto &one = *lanes[static_cast<size_t>(m)];
-		one.setDetailed(m == detailed);
-		one.setVisible(!open && (detailed < 0 || m == detailed));
-		if (m == detailed)
-			one.setBounds(area);
-		else
-			one.setBounds(area.getX() + (m % COLUMNS) * (width + GAP), area.getY() + (m / COLUMNS) * (height + GAP), width, height);
+		auto &open = *lanes[static_cast<size_t>(m)];
+		auto &brief = *lines[static_cast<size_t>(m)];
+		const bool here = m == opened;
+		open.setDetailed(m == detailed);
+		open.setVisible(tracks && here);
+		brief.setVisible(others && !here);
+		if (tracks && (here || others))
+		{
+			(here ? static_cast<juce::Component &>(open) : brief).setBounds(area.removeFromTop(here ? height : line));
+			area.removeFromTop(LINE_GAP);
+		}
 	}
 }
