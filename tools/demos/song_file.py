@@ -21,8 +21,9 @@ KNOBS = {"tune": "pitch", "breath": "force"}
 class Track:
     """What one module plays, in quarter notes."""
 
-    def __init__(self, drone=False):
-        self.notes, self.curves, self.drone, self.at = [], {}, drone, 0.0
+    def __init__(self, drone=False, chords=False):
+        """`chords`: the notes that overlap ring together, as under a keyboard; otherwise they slide into each other."""
+        self.notes, self.curves, self.drone, self.chords, self.at = [], {}, drone, chords, 0.0
 
     def note(self, start, length, key, velocity):
         self.notes.append((start, length, key, max(0.05, min(1.0, velocity))))
@@ -84,6 +85,8 @@ def write(rank, name, tells, look, source, bpm, length, modules, room):
         phrase = ET.SubElement(lane, "PHRASE", on="1", moves="0", length=repr(float(length)), loop="1", to=repr(float(length)), **{"from": "0.0"})
         if track.drone:
             phrase.set("drone", "1")
+        if track.chords:
+            phrase.set("chords", "1")
         for start, held, key, velocity in sorted(track.notes):
             ET.SubElement(phrase, "NOTE", at=f"{start:.4f}", length=f"{min(held, length - start):.4f}", note=str(key), vel=f"{velocity:.3f}")
         for knob, points in track.curves.items():

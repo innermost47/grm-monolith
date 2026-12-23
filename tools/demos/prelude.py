@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
 """Chopin's prelude in E minor, opus 28 no. 4 (1839, in the public domain): a melody that sighs over chords whose voices come
-down one at a time. Four pianos of one string each: the melody, and the three voices of the left hand.
+down one at a time. One piano and one track: both hands are on it.
 
-The notes were checked against the edition encoded at https://github.com/craigsapp/chopin-preludes . Where the score has more
-than four notes at once (bars 17, 24 and 25), the doubled ones are left out. The time, the forces and the pedal are ours.
+The notes were checked against the edition encoded at https://github.com/craigsapp/chopin-preludes . The time, the forces and
+the pedal are ours.
 The melody comes a little before the chords it is written with, as pianists play it: 30 ms on average, W. Goebl, "Melody lead
 in piano performance: Expressive device or artifact?", J. Acoust. Soc. Am. 110 (2001).
 Usage: python tools/demos/prelude.py
@@ -48,18 +48,12 @@ LEFT = {
     21: [(4, "C3 G3 -"), (2, "C3 Bb3 -"), (2, "C3 E3 A3")],
     22: [(2, "B2 E3 A3"), (2, "B2 E3 G#3"), (4, "B2 E3 G3")],
 }
-# What is not repeated chords: (bar, beat, length, voice from the bass, note).
-APART = [(12, 0.0, 1.7, 0, "B2"), (12, 0.0, 1.7, 1, "D#3"), (12, 0.0, 1.7, 2, "A3"),
-         (17, 0.0, 4.0, 0, "B1"), (17, 0.5, 0.5, 1, "A3"), (17, 0.5, 0.5, 2, "C4"), (17, 1.0, 0.5, 1, "A3"), (17, 1.0, 0.5, 2, "C4"), (17, 1.5, 0.5, 1, "A3"),
-         (17, 1.5, 0.5, 2, "C4"), (17, 2.0, 0.5, 1, "G3"), (17, 2.0, 0.5, 2, "D#4"), (17, 2.5, 0.5, 1, "G3"), (17, 2.5, 0.5, 2, "E4"), (17, 3.0, 0.5, 1, "G3"),
-         (17, 3.0, 0.5, 2, "E4"), (17, 3.5, 0.5, 1, "G3"), (17, 3.5, 0.5, 2, "E4"),
-         (18, 0.0, 0.5, 0, "A3"), (18, 0.0, 0.5, 1, "C4"), (18, 0.0, 0.5, 2, "E4"), (18, 0.5, 0.5, 0, "A3"), (18, 0.5, 0.5, 1, "C4"), (18, 0.5, 0.5, 2, "E4"),
-         (18, 1.0, 0.5, 0, "A2"), (18, 1.5, 0.5, 0, "E3"), (18, 1.5, 0.5, 1, "F#3"), (18, 1.5, 0.5, 2, "C4"),
-         (18, 2.0, 0.5, 0, "B2"), (18, 2.0, 0.5, 1, "E3"), (18, 2.0, 0.5, 2, "B3"), (18, 2.5, 0.5, 0, "B2"), (18, 2.5, 0.5, 1, "E3"), (18, 2.5, 0.5, 2, "B3"),
-         (18, 3.0, 0.5, 0, "C3"), (18, 3.0, 0.5, 1, "E3"), (18, 3.0, 0.5, 2, "A3"), (18, 3.5, 0.5, 0, "C3"), (18, 3.5, 0.5, 1, "E3"), (18, 3.5, 0.5, 2, "A3"),
-         (23, 0.0, 2.0, 0, "Bb2"), (23, 0.0, 2.0, 1, "C3"), (23, 0.0, 2.0, 2, "G3"),
-         (24, 0.0, 2.0, 0, "B1"), (24, 0.0, 2.0, 1, "F#3"), (24, 0.0, 2.0, 2, "B3"), (24, 2.0, 2.0, 0, "B1"), (24, 2.0, 2.0, 1, "F#3"), (24, 2.0, 2.0, 2, "B3"),
-         (25, 0.0, 5.0, 0, "E1"), (25, 0.0, 5.0, 1, "G3"), (25, 0.0, 5.0, 2, "B3")]
+# What is not repeated chords, the inner notes of the last bars among them: (bar, beat, length, notes from the bass up).
+APART = [(12, 0.0, 1.7, "B2 D#3 A3"),
+         (17, 0.0, 4.0, "B1 B2"), *((17, 0.5 * i, 0.5, "A3 C4 F#4 A4") for i in (1, 2, 3)), (17, 2.0, 0.5, "G3 B3 D#4 F#4"), *((17, 0.5 * i, 0.5, "G3 B3 E4") for i in (5, 6, 7)),
+         (18, 0.0, 0.5, "A3 C4 E4"), (18, 0.5, 0.5, "A3 C4 E4"), (18, 1.0, 0.5, "A2"), (18, 1.5, 0.5, "E3 F#3 C4"), (18, 2.0, 0.5, "B2 E3 B3"), (18, 2.5, 0.5, "B2 E3 B3"),
+         (18, 3.0, 0.5, "C3 E3 A3"), (18, 3.5, 0.5, "C3 E3 A3"),
+         (23, 0.0, 2.0, "Bb2 C3 G3"), (24, 0.0, 2.0, "B1 B2 E3 F#3 B3"), (24, 2.0, 2.0, "B1 F#2 B2 D#3 F#3 B3"), (25, 0.0, 5.0, "E1 E2 E3 G3 B3")]
 T = 1.0 / 3.0
 # The melody: (bar, [(length, note)]); a length below 0.1 is a grace note, taken from the note after it.
 RIGHT = [(0, [(0.75, "B3"), (0.25, "B4")]), (1, [(3, "B4"), (1, "C5")]), (2, [(3, "B4"), (1, "C5")]), (3, [(3, "B4"), (1, "C5")]), (4, [(3, "B4"), (1, "Bb4")]),
@@ -108,13 +102,13 @@ def clock(at):
     return PLAYED[i] + (at / GRAIN - i) * (PLAYED[i + 1] - PLAYED[i])
 
 
-melody, voices = Track(), [Track() for _ in range(3)]
+piano = Track(chords=True)
 APART_GAP = 0.012  # the hammer of a string comes back before it strikes again
 
 
-def strike(track, start, length, name, force, early=0.0):
+def strike(start, length, name, force, early=0.0):
     begun, end = clock(start) - early + random.uniform(-0.004, 0.004), clock(start + length) - early
-    track.note(max(0.0, begun), end - begun - APART_GAP, key(name), force * random.uniform(0.97, 1.03))
+    piano.note(max(0.0, begun), end - begun - APART_GAP, key(name), force * random.uniform(0.97, 1.03))
 
 
 def right_hand():
@@ -128,7 +122,7 @@ def right_hand():
                 force *= 0.82
             elif length == 1 and bar in (1, 2, 3, 13, 14, 15):  # the sigh leans on its upper note
                 force *= 1.08
-            strike(melody, at, length, name, force, LEAD)
+            strike(at, length, name, force, LEAD)
             at += length
 
 
@@ -144,12 +138,13 @@ def left_hand():
                         continue
                     moved = i == 0 and before[voice] not in (None, name)  # the voice that comes down is heard doing it
                     weight = (1.12 if moved else 1.0) * (1.06 if beat % 2.0 == 0.0 else 0.95 if beat % 1.0 else 1.0) * (1.05, 0.92, 1.0)[voice]
-                    strike(voices[voice], at + i * EIGHTH, EIGHTH, name, UNDER * weight * along(FORCE, at + i * EIGHTH), -0.004 * voice)
+                    strike(at + i * EIGHTH, EIGHTH, name, UNDER * weight * along(FORCE, at + i * EIGHTH), -0.004 * voice)
                     before[voice] = name
             at += count * EIGHTH
-    for bar, beat, length, voice, name in APART:
-        deep = 1.25 if key(name) < 36 else 1.0
-        strike(voices[voice], score(bar, beat), length, name, UNDER * deep * along(FORCE, score(bar, beat)), -0.004 * voice)
+    for bar, beat, length, names in APART:
+        for voice, name in enumerate(names.split()):
+            deep = 1.25 if key(name) < 36 else 1.0
+            strike(score(bar, beat), length, name, UNDER * deep * along(FORCE, score(bar, beat)), -0.004 * voice)
 
 
 if __name__ == "__main__":
@@ -157,10 +152,9 @@ if __name__ == "__main__":
     left_hand()
     length = float(int(clock(score(26, 1.0))) + 2)
     # The soft pedal from bar 19: the hammers strike with a part of their felt that is softer.
-    for track in (melody, *voices):
-        track.curve("hardness", [(0.0, 0.84), (clock(score(15)), 0.84), (clock(score(17, 0.5)), 0.92), (clock(score(18, 2.0)), 0.8), (clock(score(19)), 0.68), (clock(score(23)), 0.6), (length, 0.6)])
-    PIANO = {"release": 0.3}  # the dampers fall when a key is let go; the pedal is in the lengths
-    write(6, "Prelude in E minor", "Four pianos, one voice each", "The piano roll of Alpha: the time is that of a hand, its notes come before or after the bars.",
+    piano.curve("hardness", [(0.0, 0.84), (clock(score(15)), 0.84), (clock(score(17, 0.5)), 0.92), (clock(score(18, 2.0)), 0.8), (clock(score(19)), 0.68), (clock(score(23)), 0.6), (length, 0.6)])
+    write(6, "Prelude in E minor", "One piano, both hands on one track", "The piano roll of Alpha: the chords ring under the melody, and the time is that of a hand.",
           "Frédéric Chopin, prelude opus 28 no. 4, 1839, in the public domain.", BPM, length,
-          [("Piano", 0, {**PIANO, "pan": 0.08, "gain": 3.5}, melody)] + [("Piano", 0, {**PIANO, "pan": side, "gain": 3.5}, voice) for side, voice in zip((-0.12, -0.06, 0.0), voices)],
+          # The dampers fall when a key is let go; the pedal is in the lengths.
+          [("Piano", 0, {"release": 0.3, "pan": 0.0, "gain": 3.5}, piano), None, None, None],
           {**HALL, "coup_room": 10.0})
