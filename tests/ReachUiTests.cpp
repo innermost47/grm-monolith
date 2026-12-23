@@ -13,6 +13,7 @@
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/GesturePicker.h"
+#include "widgets/PadSettings.h"
 #include "widgets/RoomKeyView.h"
 #include <cstdio>
 #include <memory>
@@ -37,7 +38,8 @@ namespace
 		{"piano", {{"exciter", ExciterStrike}, {"string_set", 0.0f}, {"body_kind", BodyNone}}},
 		{"bowed string", {{"exciter", ExciterBow}}},
 		{"drum", {{"exciter", ExciterStrike}, {"geom", GEOM_MEMBRANE}, {"drum", DrumDarbouka}}},
-		{"snare", {{"drum", 0.0f}, {"snares", 0.5f}}},
+		{"drum by its strokes", {{"keytrack", 0.0f}}},
+		{"snare", {{"keytrack", 1.0f}, {"drum", 0.0f}, {"snares", 0.5f}}},
 		{"bells", {{"geom", GEOM_BELL}, {"exciter", ExciterShake}, {"keytrack", 0.0f}}},
 		{"flute", {{"geom", GEOM_OPEN_TUBE}, {"exciter", ExciterBlow}, {"keytrack", 1.0f}}},
 		{"horn", {{"geom", GEOM_CONE}, {"exciter", ExciterLips}}},
@@ -76,6 +78,14 @@ namespace
 				if (dynamic_cast<RoomKeyView *>(child) != nullptr && child->isEnabled()) // its points are drawn by hand (KeysUi)
 					for (int k = 0; k < RoomKeyShape::POINTS; ++k)
 						seen.insert("m1_" + juce::String(roomkeys::pointId(k)));
+				if (auto *pads = dynamic_cast<PadSettings *>(child)) // one pad at a time
+					for (int pad = 0; pad < DRUM_PADS; ++pad)
+					{
+						pads->show(pad);
+						for (auto *part : pads->getChildren())
+							if (const auto *found = dynamic_cast<ParamControl *>(part); found != nullptr && found->isVisible())
+								seen.insert(found->getParameterId());
+					}
 				if (const auto *found = dynamic_cast<ParamControl *>(child))
 					seen.insert(found->getParameterId());
 				if (const auto *picker = dynamic_cast<GesturePicker *>(child)) // it writes what the gesture moves, and where

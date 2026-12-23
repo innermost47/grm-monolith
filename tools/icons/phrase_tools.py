@@ -12,15 +12,6 @@ from svg_shapes import Icon
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "icons")
 
 
-def curve():
-    """A gesture curve with its points."""
-    points = [(28 + 200 * i / 40, 128 - 70 * math.sin(2 * math.pi * i / 40)) for i in range(41)]
-    icon = Icon().polyline(points)
-    for i in (0, 10, 30, 40):
-        icon.circle(*points[i], 19)
-    return icon
-
-
 def pencil():
     """A pencil, its point down on the left."""
     icon = Icon()
@@ -35,7 +26,7 @@ def record():
     return Icon().circle(128, 128, 78, 48)
 
 
-ICONS = {"phrase-curve": curve, "phrase-pencil": pencil, "phrase-record": record}
+ICONS = {"phrase-pencil": pencil, "phrase-record": record}
 
 
 if __name__ == "__main__":
