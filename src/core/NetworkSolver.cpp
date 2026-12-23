@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/NetworkSolver.h"
+#include "core/BodyDesigns.h"
 #include "core/DrumConstants.hpp"
 #include "core/LoadedHead.h"
 #include "core/FluteConstants.hpp"
@@ -130,6 +131,7 @@ namespace instrument
 			m.stringBridge = static_cast<StringBridge>(readChoice(s, p + "string_bridge"));
 			m.jawariCurve = s.get(p + bridge::CURVE_ID, 1.0f);
 			m.jawariThread = static_cast<int>(std::lround(s.get(p + bridge::THREAD_ID, 0.0f)));
+			m.body = BodyDesigns::read([&s, &p](const std::string &knob) { return static_cast<double>(s[p + knob]); });
 			m.boardSolo = s[p + "board_solo"] >= 0.5f;
 			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
@@ -433,8 +435,11 @@ namespace instrument
 					if (!finite({profile.distance[i], profile.gap[i]}))
 						return false;
 			}
-			if (!finite({map.tarab.level, map.tarab.loss, map.tarab.tilt, map.tarab.pickup}))
+			if (!finite({map.tarab.level, map.tarab.loss, map.tarab.tilt, map.tarab.pickup, map.listen}))
 				return false;
+			for (int k = 0; k < map.body.count; ++k)
+				if (!finite({map.body.frequency[k], map.body.loss[k], map.body.port[k], map.body.pressure[k]}))
+					return false;
 			const auto validWire = [&finite](const auto &wire)
 			{
 				return !wire || finite({wire->hz, wire->length, wire->tension, wire->port, wire->mass, wire->dispersion});

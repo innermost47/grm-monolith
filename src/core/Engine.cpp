@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Engine.h"
+#include "core/BodyConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include "core/MeendConstants.hpp"
 #include "core/PanLaw.h"
@@ -9,6 +10,12 @@
 
 namespace instrument
 {
+	namespace
+	{
+		// From what a microphone in front of a body measures (Pa) to the level of the modules, before the master's headroom.
+		const double MICROPHONE_GAIN = std::pow(10.0, -MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE) / body::MICROPHONE_FULL_SCALE;
+	}
+
 	void Engine::prepare(double sr, int, unsigned stems)
 	{
 		sampleRate = sr;
@@ -43,6 +50,7 @@ namespace instrument
 			solo[i] = model.noteMaps[i].pianoKeys && model.modules[i].boardSolo ? 1.0 : 0.0;
 			tarabSolo[i] = model.noteMaps[i].tarab.solo ? 1.0 : 0.0;
 			tarabLevel[i] = model.noteMaps[i].tarab.level;
+			bodyShare[i] = model.noteMaps[i].listen;
 			gates[i].snap(gateTarget(i));
 		}
 		for (auto &filter : lid)
@@ -134,7 +142,7 @@ namespace instrument
 		if (voices.size() > 0 || sequencerVoice.isActive())
 			return false;
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (model.noteMaps[i].soundboard && !rigs[i].resting())
+			if (model.noteMaps[i].board() && !rigs[i].resting())
 				return false;
 		return true;
 	}
@@ -142,7 +150,10 @@ namespace instrument
 	void Engine::landFaders()
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
 			faders[i].snap(levels[i]);
+			bodyShare[i] = model.noteMaps[i].listen;
+		}
 		master.snap(masterTarget());
 	}
 
@@ -410,7 +421,7 @@ namespace instrument
 		const double voiceGain = compressor.gainFor(voiceLeft * masterGain, voiceRight * masterGain);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const double gain = voiceGain * gates[m].current() * (1.0 - solo[m]) * (1.0 - tarabSolo[m]);
+			const double gain = voiceGain * gates[m].current() * (1.0 - solo[m]) * (1.0 - tarabSolo[m]) * (1.0 - bodyShare[m]);
 			const double mono = v.getModuleOutput(m) * gain;
 			const double left = v.getModuleOutputLeft(m) * gain, right = v.getModuleOutputRight(m) * gain;
 			modules.source[m] += mono;
@@ -473,7 +484,7 @@ namespace instrument
 			rigs[i].wake();
 			if (!model.noteMaps[i].pianoKeys)
 				lid[i].reset();
-			bridges[i].configure(model.noteMaps[i].soundboard, sampleRate);
+			bridges[i].configure(model.noteMaps[i].board(), sampleRate);
 			freeStrings[i].configure(model.noteMaps[i].pianoKeys, sampleRate, model.modules[i].shape);
 			sympatheticWires[i].configure(model.noteMaps[i].tarab, sampleRate);
 			drones[i].configure(module, model.noteMaps[i], sampleRate);
@@ -484,11 +495,12 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (!model.noteMaps[i].soundboard)
+			if (!model.noteMaps[i].board())
 			{
-				solo[i] = tarabSolo[i] = tarabLevel[i] = 0.0;
+				solo[i] = tarabSolo[i] = tarabLevel[i] = bodyShare[i] = 0.0;
 				continue;
 			}
+			bodyShare[i] += PICKUP_SMOOTHING * (model.noteMaps[i].listen - bodyShare[i]);
 			const auto &plan = model.noteMaps[i].tarab;
 			tarabSolo[i] += PICKUP_SMOOTHING * (static_cast<double>(plan.solo) - tarabSolo[i]);
 			tarabLevel[i] += PICKUP_SMOOTHING * (plan.level - tarabLevel[i]);
@@ -580,16 +592,16 @@ namespace instrument
 			ModuleSignals boardSignal;
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				if (!model.noteMaps[m].soundboard && !model.noteMaps[m].chikari.enabled)
+				if (!model.noteMaps[m].board() && !model.noteMaps[m].chikari.enabled)
 					continue;
 				if (rigs[m].resting())
 					continue;
 				const auto &module = model.modules[m];
 				const auto &map = model.noteMaps[m];
 				const double pressure = bridges[m].pressure();
-				const double emitted = map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
+				const double emitted = map.bodied() ? pressure * bodyShare[m] * MICROPHONE_GAIN : map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
 				const double pickup = sympatheticWires[m].sample() * tarabLevel[m];
-				const double direct = drones[m].tick();
+				const double direct = drones[m].tick() * (1.0 - bodyShare[m]);
 				rigs[m].observe(std::max({std::abs(emitted / board::REFERENCE_PRESSURE), std::abs(direct),
 					std::abs(sympatheticWires[m].sample())}), SILENCE_THRESHOLD);
 				const double signal = ((1.0 - tarabSolo[m]) * (emitted / board::REFERENCE_PRESSURE + direct) + pickup) * module.outMix * gates[m].current();

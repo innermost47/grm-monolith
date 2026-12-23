@@ -48,6 +48,7 @@
 #include "cases/PianoBenchmarkTest.h"
 #include "cases/PianoIdentificationTest.h"
 #include "cases/StringSetTest.h"
+#include "cases/StringBodyTest.h"
 #include "cases/StringBridgeTest.h"
 #include "cases/TarabTest.h"
 #include "cases/ChikariTest.h"
@@ -160,6 +161,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PersistentStringsTest>());
 		runner.add(std::make_unique<PianoIdentificationTest>());
 		runner.add(std::make_unique<StringSetTest>());
+		runner.add(std::make_unique<StringBodyTest>());
 		runner.add(std::make_unique<StringBridgeTest>());
 		runner.add(std::make_unique<TarabTest>());
 		runner.add(std::make_unique<ChikariTest>());

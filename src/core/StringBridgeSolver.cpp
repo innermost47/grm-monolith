@@ -5,6 +5,8 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include "core/BodyConstants.hpp"
+#include "core/BodySolver.h"
 #include "core/StringSetConstants.hpp"
 #include "grm.hpp"
 
@@ -21,6 +23,11 @@ namespace instrument
 		if (bridge::usesJawari(selection, map.stringSet))
 			map.jawari = jawari(params.jawariCurve, follow && map.stringSet == Tanpura && params.jawariThread == 0
 				? bridge::TANPURA_THREAD : params.jawariThread);
+		if (body::known(params.body.kind))
+		{
+			map.body = BodySolver::solve(params.body);
+			map.listen = params.body.listen;
+		}
 	}
 
 	const Soundboard &StringBridgeSolver::guitar()

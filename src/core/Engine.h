@@ -138,6 +138,7 @@ namespace instrument
 		double masterTarget() const;
 		double gateTarget(int module) const { return (heard >> module & 1u) != 0 ? 1.0 : 0.0; }
 		double solo[NUM_MODULES]{};
+		double bodyShare[NUM_MODULES]{}; // of what is heard, the share the body sends (BodyDesign::listen)
 		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};
 		double boardLeft[NUM_MODULES]{}, boardRight[NUM_MODULES]{};
 		SharedBridge bridges[NUM_MODULES];

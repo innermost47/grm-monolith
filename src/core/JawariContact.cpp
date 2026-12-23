@@ -160,7 +160,8 @@ namespace instrument
 		return true;
 	}
 
-	double JawariContact::project(int modes, const Row *normal, const double *previous, double *next, const double *pickup) const
+	double JawariContact::project(int modes, const Row *normal, const double *previous, double *next, const double *pickup,
+		const double *bridge, double *carried) const
 	{
 		double rhs[N], lambda[N];
 		double delta = 0.0;
@@ -172,6 +173,8 @@ namespace instrument
 				next[k] += change;
 				delta += pickup[k] * change;
 			}
+			if (carried != nullptr)
+				*carried += amount * std::inner_product(row, row + modes, bridge, 0.0);
 		};
 		if (implicit > 0.0)
 			apply(cotton, -implicit * std::inner_product(cotton, cotton + modes, next, 0.0)

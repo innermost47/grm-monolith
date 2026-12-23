@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "models/BodyDesign.hpp"
 #include "models/DrumId.hpp"
 #include "models/DrumStroke.hpp"
 #include "models/ExciterType.hpp"
@@ -42,6 +43,7 @@ namespace instrument
 		StringBridge stringBridge = FollowStringSet;
 		double jawariCurve = 1.0;
 		int jawariThread = 0;
+		BodyDesign body; // under the bridge of a string
 		int stringCourse = 0;
 		Voicing voicing = Voicing::Poly;
 		int drum = DrumFree;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ResonatorBank.h"
+#include "core/BodyConstants.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -37,6 +38,8 @@ namespace instrument
 		courseSize = 1;
 		terminationWeight = 0.0;
 		terminationCount = 0;
+		leansOnBody = false;
+		bridgePush = 0.0;
 		jawari.reset();
 		contactCount = 0;
 		for (auto &r : contactResidual)
@@ -136,6 +139,7 @@ namespace instrument
 
 		terminationCount = 0;
 		terminationWeight = 0.0;
+		leansOnBody = false;
 		jawari.reset();
 		const Topology *topology = TopologyRegistry::forGeometry(knobs.geom);
 		if (topology == nullptr)
@@ -192,10 +196,13 @@ namespace instrument
 		sorted.upperHz = MODE_NYQUIST_RATIO * sr;
 		const bool threaded = !contactPointsEnabled && keytracked && noteMap && noteMap->active
 			&& noteMap->jawari && noteMap->jawari->spring > 0.0 && p.geom == GEOM_STRING && !noteMap->pianoKeys;
-		if (threaded)
+		// Wrapping on a jawari, a string makes partials as high as the ear goes: none may be missing once a body sends them.
+		const bool wrapped = !contactPointsEnabled && keytracked && noteMap && noteMap->active && noteMap->bodied()
+			&& noteMap->jawari && p.geom == GEOM_STRING && !noteMap->pianoKeys;
+		if (threaded || wrapped)
 		{
 			sorted.stringLimit = JIVA_MODE_CAPACITY;
-			sorted.upperHz = std::min(sorted.upperHz, bridge::THREAD_BAND_HZ);
+			sorted.upperHz = std::min(sorted.upperHz, wrapped ? body::STRING_BAND_HZ : bridge::THREAD_BAND_HZ);
 		}
 		mass = collectModes(*topology, p, f0, sorted);
 		surfaceArea = topology->surfaceArea(p, f0);
@@ -210,11 +217,12 @@ namespace instrument
 
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
-		const int budget = piano ? BANK_MODE_CAPACITY : (threaded ? JIVA_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY
+		const int budget = piano ? BANK_MODE_CAPACITY : (threaded || wrapped ? JIVA_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY
 			: AirColumn::modes(p) * (p.detune > 0.0 ? 2 : 1));
 		const bool instrumentBridge = !piano && !contactPointsEnabled && noteMap && noteMap->active
 			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
-		const bool guitar = instrumentBridge && noteMap->soundboard;
+		const bool guitar = instrumentBridge && noteMap->board();
+		leansOnBody = guitar && noteMap->bodied();
 		const bool doublets = p.detune > 0.0 && topology->hasDoublets();
 		halves = doublets && courseSize == 1 ? 2 : 1;
 		const double length = instrumentBridge ? mass / StringTopology::linearDensity(p) : 0.0;
@@ -274,7 +282,8 @@ namespace instrument
 			{
 				const double norm = 2.0 * std::sqrt(mass) * std::sin(0.5 * w * dt) / dt;
 				const int harmonic = 1 + (guitar && doublets ? k / 2 : group / courseSize);
-				const double sign = harmonic % 2 == 1 ? 1.0 : -1.0;
+				// Slopes alternate at the far end. A body is drawn whole: its strings end where they are plucked and wrapped.
+				const double sign = leansOnBody || harmonic % 2 == 1 ? 1.0 : -1.0;
 				// The guitar port is T times the string slope at the end,
 				// divided by the normalization for modal potential energy.
 				const double coupling = guitar
@@ -650,7 +659,11 @@ namespace instrument
 			}
 			aside = 0.0;
 			if (jawari.active())
-				v_p += jawari.project(count, at_c, previous, q, at_p_cur) / dt;
+			{
+				double carried = 0.0;
+				v_p += jawari.project(count, at_c, previous, q, at_p_cur, motion, leansOnBody ? &carried : nullptr) / dt;
+				bridgePush -= mass * carried / dt;
+			}
 		}
 
 		// The forces, above the bank's top mode, through the residual admittance.

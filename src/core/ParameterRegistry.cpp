@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ParameterRegistry.h"
+#include "core/BodyConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
@@ -148,6 +149,30 @@ namespace instrument
 						p.push_back(ParamDef::Menu(id(gestures::MODULE_ID), name + " Module", modules, gestures::OWN));
 						p.push_back(ParamDef::Float(id(gestures::AMOUNT_ID), name + " Amount", -1.0f, 1.0f, 1.0f, ""));
 					}
+		}
+
+		// The body under the bridge of a string, as built for a sitar until another kind is chosen.
+		void addBodies(std::vector<ParamDef> &p)
+		{
+			std::vector<std::string> kinds;
+			for (const auto &shape : body::SHAPES)
+				kinds.emplace_back(shape.name);
+			const auto &usual = body::SHAPES[BodySitar];
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const auto id = [prefix = ParameterRegistry::modulePrefix(m)](const char *suffix) { return prefix + suffix; };
+				p.push_back(ParamDef::Menu(id(body::KIND_ID), "Body Kind", kinds));
+				p.push_back(ParamDef::Menu(id(body::WOOD_ID), "Table Wood", TableWoods::names(), usual.wood));
+				p.push_back(ParamDef::LogFloat(id(body::WIDTH_ID), "Table Width", body::MIN_WIDTH_CM, body::MAX_WIDTH_CM, toFloat(usual.width * 1e2), "cm"));
+				p.push_back(ParamDef::LogFloat(id(body::THICKNESS_ID), "Table Thickness", body::MIN_THICKNESS_MM, body::MAX_THICKNESS_MM, toFloat(usual.thickness * 1e3), "mm"));
+				p.push_back(ParamDef::Float(id(body::ARCH_ID), "Table Arch", 0.0f, body::MAX_ARCH_MM, toFloat(usual.arch * 1e3), "mm"));
+				p.push_back(ParamDef::LogFloat(id(body::TENSION_ID), "Skin Tension", body::MIN_TENSION, body::MAX_TENSION, toFloat(usual.tension), "N/m"));
+				p.push_back(ParamDef::LogFloat(id(body::DEPTH_ID), "Bowl Depth", body::MIN_DEPTH_CM, body::MAX_DEPTH_CM, toFloat(usual.depth * 1e2), "cm"));
+				p.push_back(ParamDef::Float(id(body::HOLE_ID), "Sound Hole", 0.0f, body::MAX_HOLE_CM, toFloat(usual.hole * 1e2), "cm"));
+				p.push_back(ParamDef::Float(id(body::SEAT_ID), "Bridge Seat", -1.0f, 1.0f, 0.0f, ""));
+				p.push_back(ParamDef::LogFloat(id(body::BRIDGE_ID), "Bridge Thickness", body::MIN_BRIDGE_MM, body::MAX_BRIDGE_MM, toFloat(usual.bridge.thickness * 1e3), "mm"));
+				p.push_back(ParamDef::Float(id(body::LISTEN_ID), "String / Body", 0.0f, 1.0f, 1.0f, ""));
+			}
 		}
 
 		void addModuleParameters(std::vector<ParamDef> &p, int moduleIndex)
@@ -478,6 +503,7 @@ namespace instrument
 					p.push_back(ParamDef::Float(modulePrefix(i) + roomkeys::pointId(k), "Key Distance Point " + std::to_string(k + 1), 0.0f, 1.0f, 0.5f, ""));
 			}
 			addGestureRoutes(p);
+			addBodies(p);
 			return p;
 		}();
 

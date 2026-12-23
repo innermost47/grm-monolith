@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <utility>
 #include "core/CoreConstants.hpp"
 #include "core/JawariContact.h"
 #include "models/BodyModuleParams.hpp"
@@ -54,6 +55,9 @@ namespace instrument
 		double bridgeForce() const;
 		double bridgeWeight() const { return terminationWeight; }
 		void moveBridge(double distance);
+		// What the string gave back to the bridge by touching it since the last call (N s): the tension at its end is only
+		// half of what a jawari feels. 0 without a body to feel it.
+		double takeBridgePush() { return std::exchange(bridgePush, 0.0); }
 		double transverseEnergy(double dt) const;
 		// Volume the body sweeps (m^3), what pushes the air behind it (0 for bodies that do not push air as a piston).
 		double volumeDisplacement() const;
@@ -114,6 +118,8 @@ namespace instrument
 		int courseSize = 1, halves = 1; // wires per note, and modes per wire once split
 		int terminationCount = 0;
 		double terminationWeight = 0.0;
+		bool leansOnBody = false; // the bridge stands on a body that is heard: it feels every contact
+		double bridgePush = 0.0;
 		double reaction[BANK_MODE_CAPACITY], motion[BANK_MODE_CAPACITY];
 		double projection[BANK_MODE_CAPACITY / 2] = {};
 		template <int Size>

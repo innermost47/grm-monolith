@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/BodyConstants.hpp"
 #include "core/JawariContact.h"
 #include "core/ModularVoice.h"
 #include "core/PluckSolver.h"
@@ -299,13 +300,14 @@ namespace grmtest
 				tail > attack * 1.0e-4 && stopped < tail * GOLDEN_TOLERANCE && !held->takeDivergence();
 		}
 
-		bool energy(StringBridge choice, int thread = 0)
+		bool energy(StringBridge choice, int thread = 0, int kind = BodyNone)
 		{
 			auto settings = ParameterRegistry::defaults();
 			settings.values.at("m1_exciter") = ExciterPluck;
 			settings.values.at("m1_string_set") = Sitar;
 			settings.values.at("m1_string_bridge") = choice;
 			settings.values.at("m1_jawari_thread") = static_cast<float>(thread);
+			settings.values.at(std::string("m1_") + body::KIND_ID) = static_cast<float>(kind);
 			auto model = std::make_unique<Model>();
 			double worst = 0.0, transfer = 0.0, pressure = 0.0, change = 0.0;
 			size_t allocations = 0;
@@ -319,6 +321,7 @@ namespace grmtest
 				auto control = map;
 				control.jawari.reset();
 				control.soundboard = nullptr;
+				control.body = {};
 				const double dt = 1.0 / rate;
 				for (int key : {piano::FIRST_KEY, courses::SITAR_KEYS[3], piano::CHECK_KEY, piano::LAST_KEY})
 					for (double cents : {0.0, PARAM_DETUNE_MAX_CENTS})
@@ -328,7 +331,7 @@ namespace grmtest
 						ResonatorBank driven, resting, fixed;
 						SharedBridge body;
 						AllocationTracker::begin();
-						body.configure(map.soundboard, rate);
+						body.configure(map.board(), rate);
 						const double hz = Tuning::noteFrequency(key);
 						driven.setup(module, hz, rate, false, &map);
 						resting.setup(module, hz, rate, false, &map);
@@ -360,9 +363,9 @@ namespace grmtest
 						allocations += AllocationTracker::end();
 					}
 			}
-			std::printf("  %s: peak E/E0 %.9f, max transfer %.6g, peak %.6g Pa, delta %.6g, allocations %zu\n",
-				bridge::NAMES[choice], worst, transfer, pressure, change, allocations);
-			const bool plate = choice != JawariBridge;
+			std::printf("  %s, %s: peak E/E0 %.9f, max transfer %.6g, peak %.6g Pa, delta %.6g, allocations %zu\n",
+				bridge::NAMES[choice], body::SHAPES[kind].name, worst, transfer, pressure, change, allocations);
+			const bool plate = choice != JawariBridge || kind != BodyNone;
 			return allocations == 0 && worst <= 1.0 + GOLDEN_TOLERANCE && change > GOLDEN_TOLERANCE &&
 				   (transfer > 0.0) == plate && (pressure > 0.0) == plate;
 		}
@@ -385,6 +388,12 @@ namespace grmtest
 		for (int thread = 1; thread < static_cast<int>(std::size(instrument::bridge::THREAD_MM)); ++thread)
 			check(energy(instrument::JawariBridge, thread), "Jiva passive contact");
 		check(energy(instrument::GuitarWithJawari, 2), "Jiva with guitar plate");
+		for (int kind = instrument::BodyNone + 1; kind < instrument::BodyKindCount; ++kind)
+		{
+			check(energy(instrument::JawariBridge, 0, kind), instrument::body::SHAPES[kind].name);
+			check(energy(instrument::JawariBridge, 2, kind), "Same body, jiva under the string");
+			check(energy(instrument::FixedBridge, 0, kind), "Same body, bare bridge");
+		}
 		for (int key : {36, 43, 48})
 			check(freeRing(instrument::Tanpura, 0, key), "Open drone survives note-off and responds to deliberate damping");
 		check(freeRing(instrument::Sitar, instrument::bridge::TANPURA_THREAD, 55), "Threaded sitar treble sustain");

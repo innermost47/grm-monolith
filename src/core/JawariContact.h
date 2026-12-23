@@ -20,8 +20,10 @@ namespace instrument
 		bool active() const { return points > 0; }
 		void configure(const JawariProfile &profile, int modes, double length, bool doublets, Row *normal,
 			double stepOverMass, double dt);
-		// Returns the change in pickup displacement caused by contact.
-		double project(int modes, const Row *normal, const double *previous, double *next, const double *pickup) const;
+		// Returns the change in pickup displacement caused by contact. `carried`, if any, gathers how far the contact moved the
+		// string along `bridge`, the shape each mode takes when the bridge moves: what the bridge is pushed back by.
+		double project(int modes, const Row *normal, const double *previous, double *next, const double *pickup,
+			const double *bridge = nullptr, double *carried = nullptr) const;
 
 	private:
 		static constexpr int N = bridge::CONTACTS;

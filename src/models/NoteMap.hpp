@@ -28,6 +28,10 @@ namespace instrument
 		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
 		const Soundboard *soundboard = nullptr;
+		Soundboard body;	 // the one the module's maker built (BodySolver), empty for none
+		double listen = 0.0; // see BodyDesign, for that body
+		bool bodied() const { return body.count > 0; }
+		const Soundboard *board() const { return bodied() ? &body : soundboard; } // what the bridge stands on, if it moves
 		std::optional<JawariProfile> jawari;
 		TarabPlan tarab;
 		ChikariPlan chikari;

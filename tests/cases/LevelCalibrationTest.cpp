@@ -6,9 +6,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/BodyConstants.hpp"
+#include "core/BodyDesigns.h"
 #include "core/CoreConstants.hpp"
 #include "core/Tuning.h"
 #include "models/ExciterType.hpp"
@@ -101,7 +104,16 @@ namespace grmtest
 								  // snare drum's batter head (far more air than a keytracked membrane moves)
 								  {"snare drum", GEOM_MEMBRANE, ExciterStrike, 0.0f, SNARE_DRUM},
 								  {"snare drum + snares", GEOM_MEMBRANE, ExciterStrike, 1.0f, SNARE_DRUM}};
-		for (const auto &p : natural)
+		std::vector<Played> played(std::begin(natural), std::end(natural));
+		// The same string on every body, as built.
+		for (int kind = BodySitar; kind < BodyKindCount; ++kind)
+		{
+			Played string{body::SHAPES[kind].name, GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}}};
+			for (const auto &[knob, value] : BodyDesigns::knobsOf(BodyDesigns::usual(kind)))
+				string.body.emplace_back("m1_" + knob, static_cast<float>(value));
+			played.push_back(string);
+		}
+		for (const auto &p : played)
 		{
 			const auto out = renderer.render(single(p));
 			double energy = 0.0;

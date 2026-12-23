@@ -8,67 +8,118 @@
 
 namespace instrument
 {
+	namespace
+	{
+		constexpr double SLIDE_SECONDS = 0.03; // PICKUP_SMOOTHING has settled well before
+	}
+
 	void SharedBridge::reset()
 	{
 		radiated = 0.0;
 		std::fill(std::begin(displacement), std::end(displacement), 0.0);
 		std::fill(std::begin(velocity), std::end(velocity), 0.0);
-		count = 0;
+		connected = 0;
 	}
 
 	void SharedBridge::configure(const Soundboard *design, double sampleRate)
 	{
-		if (design == model && dt == 1.0 / sampleRate)
+		const bool same = design == model && dt == 1.0 / sampleRate;
+		if (same && (!model || (count == model->count && std::equal(frequency, frequency + count, model->frequency) && std::equal(loss, loss + count, model->loss) &&
+								(sliding > 0 || (std::equal(port, port + count, model->port) && std::equal(gain, gain + count, model->pressure))))))
 			return;
-		reset();
 		model = design;
 		dt = 1.0 / sampleRate;
-		mobility = 0.0;
-		if (!model)
-			return;
+		if (!same)
+		{
+			reset();
+			sliding = 0;
+			count = 0;
+			mobility = 0.0;
+		}
+		if (model)
+			tune();
+	}
+
+	void SharedBridge::tune()
+	{
+		const bool ringing = count > 0;
 		for (int k = 0; k < model->count; ++k)
 		{
 			const double angle = 2.0 * PI * model->frequency[k] * dt;
 			const double radius = std::exp(-model->loss[k] * dt);
 			cosine[k] = radius * std::cos(angle);
 			sine[k] = radius * std::sin(angle);
-			mobility += model->port[k] * model->port[k];
+			frequency[k] = model->frequency[k];
+			loss[k] = model->loss[k];
+			if (k >= count)
+				port[k] = gain[k] = displacement[k] = velocity[k] = 0.0;
+		}
+		for (int k = model->count; k < count; ++k)
+			displacement[k] = velocity[k] = port[k] = gain[k] = 0.0;
+		count = model->count;
+		if (ringing)
+		{
+			sliding = static_cast<int>(SLIDE_SECONDS / dt);
+			return;
+		}
+		std::copy_n(model->port, count, port);
+		std::copy_n(model->pressure, count, gain);
+		mobility = 0.0;
+		for (int k = 0; k < count; ++k)
+			mobility += port[k] * port[k];
+	}
+
+	void SharedBridge::slide()
+	{
+		const bool there = --sliding == 0;
+		mobility = 0.0;
+		for (int k = 0; k < count; ++k)
+		{
+			port[k] = there ? model->port[k] : port[k] + PICKUP_SMOOTHING * (model->port[k] - port[k]);
+			gain[k] = there ? model->pressure[k] : gain[k] + PICKUP_SMOOTHING * (model->pressure[k] - gain[k]);
+			mobility += port[k] * port[k];
 		}
 	}
 
 	void SharedBridge::connect(ResonatorBank &bank)
 	{
-		if (bank.bridgeWeight() > 0.0 && count < static_cast<int>(std::size(ports)))
-			ports[count++] = &bank;
+		if (bank.bridgeWeight() > 0.0 && connected < static_cast<int>(std::size(ports)))
+			ports[connected++] = &bank;
 	}
 
 	void SharedBridge::tick(FreeStrings *strings, bool lifted, TarabStrings *tarab)
 	{
 		if (!model)
 		{
-			count = 0;
+			connected = 0;
 			return;
 		}
+		if (sliding > 0)
+			slide();
+		// What the strings struck the bridge with while they were wrapping on it, over the last sample.
+		double push = 0.0;
+		for (int i = 0; i < connected; ++i)
+			push += ports[i]->takeBridgePush();
 		double speed = 0.0, pressureDelta = 0.0, pressurePort = 0.0;
-		for (int k = 0; k < model->count; ++k)
+		for (int k = 0; k < count; ++k)
 		{
 			const double old = displacement[k], previousSpeed = velocity[k];
-			displacement[k] = cosine[k] * old + sine[k] * velocity[k];
-			velocity[k] = cosine[k] * velocity[k] - sine[k] * old;
-			speed += model->port[k] * velocity[k];
-			const double gain = model->pressure[k];
-			pressureDelta += gain * (velocity[k] - previousSpeed);
-			pressurePort += gain * model->port[k];
+			const double pushed = push != 0.0 ? velocity[k] + port[k] * push : velocity[k];
+			displacement[k] = cosine[k] * old + sine[k] * pushed;
+			velocity[k] = cosine[k] * pushed - sine[k] * old;
+			speed += port[k] * velocity[k];
+			pressureDelta += gain[k] * (velocity[k] - previousSpeed);
+			pressurePort += gain[k] * port[k];
 		}
 		radiated = pressureDelta / dt;
-		if (count == 0 && !strings && !tarab)
+		if (connected == 0 && !strings && !tarab)
 			return;
 		double force = 0.0, stiffness = 0.0;
 		if (strings)
 			strings->advance(lifted, force, stiffness);
 		if (tarab)
 			tarab->advance(force, stiffness);
-		for (int i = 0; i < count; ++i)
+		for (int i = 0; i < connected; ++i)
 		{
 			force += ports[i]->bridgeForce();
 			stiffness += ports[i]->bridgeWeight();
@@ -78,24 +129,23 @@ namespace instrument
 		const double half = dt * 0.5;
 		const double midSpeed = (speed + half * mobility * force) / (1.0 + half * half * mobility * stiffness);
 		const double impulse = dt * (force - half * stiffness * midSpeed);
-		for (int k = 0; k < model->count; ++k)
-			velocity[k] += model->port[k] * impulse;
+		for (int k = 0; k < count; ++k)
+			velocity[k] += port[k] * impulse;
 		radiated += pressurePort * impulse / dt;
-		for (int i = 0; i < count; ++i)
+		for (int i = 0; i < connected; ++i)
 			ports[i]->moveBridge(dt * midSpeed);
 		if (strings)
 			strings->move(dt * midSpeed);
 		if (tarab)
 			tarab->move(dt * midSpeed);
-		count = 0;
+		connected = 0;
 	}
 
 	double SharedBridge::energy() const
 	{
 		double sum = 0.0;
-		if (model)
-			for (int k = 0; k < model->count; ++k)
-				sum += displacement[k] * displacement[k] + velocity[k] * velocity[k];
+		for (int k = 0; k < count; ++k)
+			sum += displacement[k] * displacement[k] + velocity[k] * velocity[k];
 		return 0.5 * sum;
 	}
 }

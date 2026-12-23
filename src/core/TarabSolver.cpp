@@ -85,7 +85,7 @@ namespace instrument
 		plan.solo = plan.count > 0 && settings[prefix + tarab::SOLO_ID] >= 0.5f;
 		// A fixed termination has zero mobility. The optional sympathetic
 		// support uses the documented two-mode plate as an explicit proxy.
-		if (plan.count > 0 && !map.soundboard)
+		if (plan.count > 0 && !map.board())
 			map.soundboard = &StringBridgeSolver::guitar();
 	}
 }

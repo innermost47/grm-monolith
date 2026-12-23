@@ -158,6 +158,11 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/FeltHammer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SoundboardSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SharedBridge.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/BodyDesigns.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/BodySolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SymmetricModes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TableModes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TableWoods.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteScaling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Tuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TuningProfiles.cpp
