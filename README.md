@@ -339,7 +339,7 @@ Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user a
 
 ### The first visit
 
-The first time the window opens, a curtain stands before it. It opens on a short visit of the real window: one light goes from an instrument to the threads of sympathy, the room, the tracks, the gestures, Focus and Home, with two sentences at each stop. What is lit first can be pulled and heard at once. The visit can be left at any moment (Escape, or **Take a seat**), changes nothing in the project and gives the view back as it was. **Home**, **Behind the curtain** opens it again.
+The first time the window opens, a minute behind the curtain: a short visit of the real window, in the dark. One light goes from an instrument to the threads of sympathy, the room, the tracks, the gestures, Focus and Home, with two sentences at each stop. What is lit first can be pulled and heard at once. The visit can be left at any moment (Escape, or **Take a seat**), changes nothing in the project and gives the view back as it was. **Home**, **Behind the curtain** opens it again.
 
 ### Songs to begin with
 

@@ -196,17 +196,15 @@ namespace
 		return held(before < 1e-5f && after > 1e-3f, __LINE__) ? 0 : 1;
 	}
 
-	// The curtain parts without holding the window back.
+	// The dark does not hold the window back.
 	int light(const juce::File &folder)
 	{
 		Alone app(folder);
 		auto editor = app.open();
 		press(*visitOf(*editor), "Next stop");
 		frames(*editor, 20);
-		auto *curtain = named<juce::Component>(*editor, "Curtain");
-		if (!held(curtain != nullptr, __LINE__))
-			return 1;
-		juce::Image image(juce::Image::RGB, curtain->getWidth(), curtain->getHeight(), true, juce::SoftwareImageType()); // the slowest way to draw it
+		auto &visit = *visitOf(*editor);
+		juce::Image image(juce::Image::RGB, visit.getWidth(), visit.getHeight(), true, juce::SoftwareImageType()); // the slowest way to draw it
 		const auto cost = [&image](juce::Component &drawn)
 		{
 			double least = 1e9;
@@ -227,10 +225,9 @@ namespace
 				g.fillAll();
 			}
 		} plain;
-		const double least = cost(plain), cloth = cost(*curtain), night = cost(*visitOf(*editor));
-		std::printf("  a plain veil takes %.1f ms, the curtain %.1f ms, the dark %.1f ms\n", least, cloth, night);
-		frames(*editor, 120);
-		return held(cloth < 8.0 * least && night < 4.0 * least && !curtain->isVisible(), __LINE__) ? 0 : 1;
+		const double least = cost(plain), night = cost(visit);
+		std::printf("  a plain veil takes %.1f ms, the dark %.1f ms\n", least, night);
+		return held(night < 4.0 * least, __LINE__) ? 0 : 1;
 	}
 
 	// Nothing to hear: nothing is offered. An unsaved session: the home still tells it, after the visit.

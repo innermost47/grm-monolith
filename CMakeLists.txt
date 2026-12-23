@@ -433,7 +433,6 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ParamIcon.cpp
     src/widgets/SoundBrowser.cpp
     src/widgets/SongStart.cpp
-    src/widgets/visit/Curtain.cpp
     src/widgets/visit/Visit.cpp
     src/widgets/visit/VisitCard.cpp
     src/widgets/visit/VisitScenes.cpp

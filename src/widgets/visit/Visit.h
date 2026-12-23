@@ -4,10 +4,9 @@
 #include <functional>
 #include "../SongStart.h"
 #include "../UiContext.h"
-#include "Curtain.h"
 #include "VisitCard.h"
 
-// The first visit, over the real window: a curtain, one light that goes from place to place, a few words at each, then the seat.
+// The first visit, over the real window: a dark veil, one light that goes from place to place, a few words at each, then the seat.
 // What it lights can be touched where that leads nowhere else. It writes nothing in the project, and gives the view back as it was.
 class Visit final : public juce::Component, private FrameClock::Listener
 {
@@ -53,6 +52,5 @@ private:
 	juce::Rectangle<float> from, to, shown;
 	double travelled = 1.0; // 0 to 1, of the light on its way
 	double ringing = 0.0;	// s, until the key is lifted
-	Curtain curtain;
 	VisitCard card;
 };

@@ -51,7 +51,6 @@ Visit::Visit(UiContext &context, juce::Component &holder, SongStart starts)
 {
 	setName("Visit");
 	setWantsKeyboardFocus(true);
-	addAndMakeVisible(curtain);
 	addAndMakeVisible(card);
 	card.onLeave = [this] { onClose(); };
 	card.onBack = [this] { go(stop - 1); };
@@ -84,8 +83,6 @@ void Visit::go(int wanted)
 	const int last = static_cast<int>(scenes.size()) - 1;
 	stop = juce::jlimit(0, last, wanted);
 	const auto &scene = scenes[static_cast<std::size_t>(stop)];
-	if (stop > 0)
-		curtain.part();
 	// The same stage for each of its lights: the four tracks below, nothing else.
 	ui.view.sequencer.store(true);
 	ui.view.keyboard.store(false);
@@ -188,7 +185,6 @@ void Visit::placeCard()
 
 void Visit::frame(double elapsedSeconds)
 {
-	curtain.advance(elapsedSeconds);
 	if (ringing > 0.0 && ringing <= elapsedSeconds)
 		hush();
 	else if (ringing > 0.0)
@@ -227,7 +223,6 @@ void Visit::paint(juce::Graphics &g)
 
 void Visit::resized()
 {
-	curtain.setBounds(getLocalBounds());
 	findLit();
 	placeCard();
 }
