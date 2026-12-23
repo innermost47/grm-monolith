@@ -49,12 +49,7 @@ namespace instrument
 			double sum = 0.0;
 			for (const auto &pitch : module.pitches)
 				sum += pitch.power;
-			const auto scale = static_cast<float>(sum > 0.0 && std::isfinite(sum) ? power[m] / sum : 0.0);
-			for (auto &pitch : module.pitches)
-			{
-				pitch.power *= scale;
-				pitch.loudest *= scale;
-			}
+			module.scale(static_cast<float>(sum > 0.0 && std::isfinite(sum) ? power[m] / sum : 0.0));
 			module.strokes = counted[m];
 		}
 		exchange.publish();

@@ -4,6 +4,7 @@
 #include <array>
 #include <JuceHeader.h>
 #include "models/ModuleGeom.hpp"
+#include "models/StringsPose.hpp"
 #include "models/TablePose.hpp"
 
 namespace ui
@@ -19,5 +20,6 @@ namespace ui
 		bool struck = false; // by something that touches one point
 		juce::Colour colour;
 		TablePose table; // of a string
+		StringsPose strings; // on that table
 	};
 }

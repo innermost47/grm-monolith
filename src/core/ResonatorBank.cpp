@@ -500,16 +500,21 @@ namespace instrument
 		return y;
 	}
 
-	void ResonatorBank::shine(ModuleLight &light, double dt, const SoundPath &path, bool pushes) const
+	double ResonatorBank::shine(ModuleLight &light, double dt, const SoundPath &path, bool pushes) const
 	{
+		double whole = 0.0;
 		for (int k = 0; k < count; ++k)
 		{
 			const double hz = omega[k] / (2.0 * PI), speed = std::hypot((q[k] - q1[k]) * steps / dt, omega[k] * q[k]);
 			const double taken = outputGain * at_p_cur[k] * (pushes ? omega[k] / PUSHING_FROM : 1.0) * speed;
 			const double push = k < terminationCount ? 2.0 * reaction[k] * speed / omega[k] : 0.0;
 			if (const double power = path.power(hz, taken, push); power > UNSEEN)
+			{
 				light.add(hz, power, k / (courseSize * halves));
+				whole += power;
+			}
 		}
+		return whole;
 	}
 
 	double ResonatorBank::lipResonance(bool overblow, double fallback) const

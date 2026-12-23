@@ -3,6 +3,7 @@
 #pragma once
 #include "../BodySketch.h"
 #include "InstrumentPlan.h"
+#include "Strand.h"
 
 // A string on the body of an instrument: seen from above, then cut through under its bridge when there is room for it. Pulling
 // its wood, its bone or its strings turns the knobs that size them.
@@ -17,8 +18,9 @@ private:
 	void above();
 	void neck();
 	void table();
-	void strings();
+	void sympathetic();
 	void bridge();
+	void strings();
 	void hands();
 	void through();
 
@@ -27,7 +29,16 @@ private:
 	Spot put(Spot at) const { return at.transformedBy(turned); }
 	juce::FillType shaded(juce::Colour light, Spot from, juce::Colour dark, Spot to, bool round) const;
 	void pull(Spot at, Spot way, const char *knob);
-	float swayAt(float along, float reachUp) const; // of the played string, px, for 0 at the bridge and 1 at the nut
+	bool boxed() const { return plan.neck <= 0.0f; } // without a neck: every string has its own bridge
+	float foot() const { return plan.shoulder.y * unit + 8.0f; } // of the neck
+	float neckAt(float along) const; // px, half its width there
+	Spot bridgeUnder(const ui::StringPose &string) const;
+	Strand strand(const ui::StringPose &string, float ahead = 0.0f) const; // `ahead`: of the main bridge, px
+	void stand(Spot at, float reach, float depth); // a bridge seen from above
+	void pin(Spot at, float radius);
+	// The first string that a hand at `from` meets on its way, there along the strings.
+	const ui::StringPose *nearest(float from, bool leftwards) const;
+	const ui::StringPose *loudest() const; // the one the hand is on, in silence
 
 	BodySketch &s;
 	const ui::TablePose &t;

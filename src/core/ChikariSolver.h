@@ -11,5 +11,8 @@ namespace instrument
 	public:
 		static void apply(NoteMap &map, int raga, int tonic, bool enabled = false, bool includePa = true,
 						  const Temperament &temperament = {});
+		// A raga without Pa leaves the string of the lower Pa out.
+		static bool hasPancham(int raga, bool includePa);
+		static double length(int wire); // m, from the bridge to its pin, wherever it is tuned
 	};
 }

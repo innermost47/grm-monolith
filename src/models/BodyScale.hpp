@@ -15,5 +15,6 @@ namespace instrument
 		double bending = 1.0; // stiffness of a wound string against a plain one of the same mass
 		double open = 0.0;	  // Hz, of the string a finger stops to play it; 0 when the string sounds whole
 		WireLoss loss;		  // of the measured wire, unknown for a wound or a nylon string
+		int string = -1;	  // the one of its set that plays it, from the bass; -1 without a set
 	};
 }

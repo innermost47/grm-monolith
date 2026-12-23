@@ -2,11 +2,15 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/BodyConstants.hpp"
 #include "core/BodyDesigns.h"
+#include "core/ChikariConstants.hpp"
 #include "core/StringSetConstants.hpp"
+#include "core/TarabConstants.hpp"
+#include "style/BodySketch.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/BodyView.h"
 #include "widgets/InstrumentMenu.h"
 #include "widgets/ResponseView.h"
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -14,7 +18,8 @@
 using namespace grmtest::editor;
 using namespace instrument;
 
-// The body of a string: a menu builds the instrument, its drawing is pulled by the mouse, and its page shows what it sends.
+// The body of a string: a menu builds the instrument, its drawing is pulled by the mouse and moves as it sounds, string by
+// string, and its page shows what it sends.
 namespace
 {
 	constexpr float STEP = 0.12f;		 // of the knob's whole travel
@@ -24,6 +29,9 @@ namespace
 	constexpr double SOLVED_WITHIN = 8.0; // s
 	constexpr double RATE = 48000.0;
 	constexpr int MOMENTS = 10;
+	constexpr float SHEET_WIDTH = 270.0f, SHEET_HEIGHT = 400.0f, ZOOM = 2.0f; // of a tall drawing
+	constexpr int UNSEEN = 8;												  // of 255
+	constexpr float MARGIN = 5.0f;											  // px: the edges of a stroke, and the small bridge that stands ahead of the other
 	const std::vector<juce::String> WOODEN{"size", "tension", "pos", "pickup", "thickness", "body_width", "body_hole", "body_seat", "body_arch", "body_thickness", "body_depth", "body_bridge"};
 
 	struct Bench
@@ -89,6 +97,26 @@ namespace
 				processor->processBlock(audio, none);
 			return loudest;
 		}
+		// As silent as when it was opened, and seen so.
+		void hush()
+		{
+			processor->releaseResources();
+			processor->prepareToPlay(RATE, audio.getNumSamples());
+			juce::MidiBuffer none;
+			for (int block = 0; block < 60; ++block)
+				processor->processBlock(audio, none);
+			frames(editor, 120);
+		}
+		// A key that has just been struck, and is held.
+		void strike(int note)
+		{
+			juce::MidiBuffer midi;
+			midi.addEvent(juce::MidiMessage::noteOn(1, note, 0.9f), 0);
+			for (int block = 0; block < 12; ++block, midi.clear())
+				processor->processBlock(audio, midi);
+			frames(editor);
+		}
+		const BodyView *drawing() { return named<BodyView>(editor, "m1_body"); }
 	};
 
 	bool differ(const juce::Image &one, const juce::Image &other)
@@ -99,6 +127,43 @@ namespace
 					return true;
 		return false;
 	}
+
+	// One instrument upright on its sheet, magnified.
+	struct Sheet
+	{
+		explicit Sheet(const ui::BodyPose &pose) : sketch(pose, {0.0f, 0.0f, SHEET_WIDTH * ZOOM, SHEET_HEIGHT * ZOOM})
+		{
+			juce::Graphics g(image);
+			sketch.paint(g);
+		}
+		juce::Point<float> handle(const std::string &knob) const // px of the sheet
+		{
+			for (const auto &h : sketch.getHandles())
+				if (h.across == knob || h.along == knob)
+					return h.at;
+			return {};
+		}
+		// Where two of them differ, in px of the sheet, the section left out.
+		juce::Rectangle<float> against(const Sheet &other) const
+		{
+			const int last = juce::roundToInt((handle("body_width").y + (handle("body_width").x - 0.5f * SHEET_WIDTH) * 0.9f) * ZOOM);
+			juce::Rectangle<int> all;
+			for (int y = 0; y < last; ++y)
+				for (int x = 0; x < image.getWidth(); ++x)
+					if (apart(image.getPixelAt(x, y), other.image.getPixelAt(x, y)))
+						all = all.isEmpty() ? juce::Rectangle<int>(x, y, 1, 1) : all.getUnion({x, y, 1, 1});
+			return all.toFloat() / ZOOM;
+		}
+
+		static bool apart(juce::Colour a, juce::Colour b) // for an eye
+		{
+			const auto far = [](juce::uint8 one, juce::uint8 other) { return std::abs(one - other) > UNSEEN; };
+			return far(a.getRed(), b.getRed()) || far(a.getGreen(), b.getGreen()) || far(a.getBlue(), b.getBlue()) || far(a.getAlpha(), b.getAlpha());
+		}
+
+		const BodySketch sketch;
+		juce::Image image{juce::Image::ARGB, juce::roundToInt(SHEET_WIDTH * ZOOM), juce::roundToInt(SHEET_HEIGHT * ZOOM), true};
+	};
 
 	bool builds(Bench &bench)
 	{
@@ -217,6 +282,106 @@ namespace
 		return held(places.size() == WOODEN.size(), __LINE__) && held(moved > MOMENTS / 2, __LINE__) && held(farthest < 0.01f, __LINE__);
 	}
 
+	// The string that a key is played on is the one that is seen to move, over the length that sounds.
+	bool playsItsString(Bench &bench)
+	{
+		struct Played
+		{
+			int key;
+			std::size_t string;
+			float speaking;
+		};
+		bench.pick("m1_string_set", Sitar);
+		bench.turn("m1_" + juce::String(chikari::ENABLE_ID), 0.0f);
+		bench.turn("m1_" + juce::String(tarab::ENABLE_ID), 0.0f);
+		bench.play(57); // once its body is solved
+		bool ok = true;
+		for (const auto &[key, string, speaking] : {Played{38, 0, 1.0f}, Played{47, 1, 0.891f}, Played{52, 2, 0.891f}, Played{67, 3, 0.5f}})
+		{
+			bench.hush();
+			const auto *drawing = bench.drawing();
+			if (!held(drawing != nullptr && drawing->pose().strings.played.size() == static_cast<std::size_t>(courses::SITAR_COUNT), __LINE__))
+				return false;
+			const auto moving = [&] { return std::count_if(drawing->pose().strings.played.begin(), drawing->pose().strings.played.end(), [](const auto &s) { return s.energy > 0.0f; }); };
+			const bool still = moving() == 0;
+			bench.strike(key);
+			const auto &played = drawing->pose().strings.played[string];
+			const bool right = still && moving() == 1 && played.energy > 0.3f && std::abs(played.speaking - speaking) < 0.01f;
+			std::printf("  [%s] key %d moves string %d alone, by %.2f, over %.3f of its length\n", right ? "ok" : "FAIL", key, static_cast<int>(string) + 1, played.energy, played.speaking);
+			ok &= right;
+		}
+		return ok;
+	}
+
+	// Whatever string sounds, it moves from its bridge to the finger; beyond, and beside, nothing does.
+	bool movesAlone(Bench &bench)
+	{
+		bench.turn("m1_" + juce::String(chikari::ENABLE_ID), 1.0f);
+		bench.turn("m1_" + juce::String(tarab::ENABLE_ID), 1.0f);
+		bench.hush();
+		if (!held(bench.drawing() != nullptr, __LINE__))
+			return false;
+		const auto pose = bench.drawing()->pose();
+		const Sheet still(pose);
+		const float nut = still.handle("size").y, seat = still.handle("body_seat").y;
+		bool ok = true;
+		int moved = 0;
+		for (const auto strings : {&ui::StringsPose::played, &ui::StringsPose::drones, &ui::StringsPose::sympathetic})
+			for (std::size_t i = 0; i < (pose.strings.*strings).size(); ++i)
+				for (const float speaking : {1.0f, 0.5f})
+				{
+					auto sounding = pose;
+					auto &string = (sounding.strings.*strings)[i];
+					if (!string.there())
+						continue;
+					string.energy = 1.0f;
+					string.speaking = speaking;
+					sounding.time = 0.0;
+					const Sheet first(sounding);
+					juce::Rectangle<float> where;
+					for (const double later : {0.2, 0.45})
+					{
+						sounding.time = later;
+						const auto moves = Sheet(sounding).against(first);
+						where = where.isEmpty() ? moves : where.getUnion(moves);
+					}
+					const float finger = seat + (nut - seat) * string.reach * speaking, length = seat - finger;
+					const bool right = !where.isEmpty() && where.getY() > finger - MARGIN && where.getY() < finger + 0.35f * length && where.getBottom() < seat + MARGIN;
+					if (!right)
+						std::printf("  [FAIL] string %d sounds from %.0f to %.0f px, moves from %.0f to %.0f\n", static_cast<int>(i) + 1, finger, seat, where.getY(), where.getBottom());
+					ok &= right;
+					++moved;
+				}
+		std::printf("  %d strings, open and stopped, move between their bridge and the finger\n", moved);
+		return held(moved >= 2 * (courses::SITAR_COUNT + chikari::COUNT + 9), __LINE__) && ok;
+	}
+
+	// The wood is pushed aside inside its rim: nothing is laid over the table, nothing moves around it.
+	bool woodMoves(Bench &bench)
+	{
+		bool ok = true;
+		for (const int set : {static_cast<int>(Sitar), static_cast<int>(Sarod), static_cast<int>(ClassicalGuitar), static_cast<int>(Guzheng)})
+		{
+			bench.pick("m1_string_set", set);
+			bench.hush();
+			auto pose = bench.drawing()->pose();
+			const Sheet still(pose);
+			constexpr int SIDE = TableRelief::SIDE;
+			for (int row = 0; row < SIDE; ++row)
+				for (int column = 0; column < SIDE; ++column)
+				{
+					const float y = 2.0f * row / (SIDE - 1.0f) - 1.0f, x = 2.0f * column / (SIDE - 1.0f) - 1.0f;
+					pose.table.relief.height.push_back(juce::jmax(0.0f, 1.0f - x * x - y * y)); // as in the lowest mode
+				}
+			const auto where = Sheet(pose).against(still);
+			const float half = still.handle("body_width").x - 0.5f * SHEET_WIDTH;
+			const bool right = where.getWidth() > half && where.getX() > 0.5f * SHEET_WIDTH - half && where.getRight() < 0.5f * SHEET_WIDTH + half;
+			std::printf("  [%s] %-18s moves over %.0f px of a table of %.0f\n", right ? "ok" : "FAIL", courses::NAMES[set], where.getWidth(), 2.0f * half);
+			ok &= right;
+		}
+		return ok;
+	}
+
 	// The page of the body: the curve of what it sends is drawn once the solver has built it, and goes with it.
 	bool answers(Bench &bench)
 	{
@@ -283,6 +448,9 @@ int main()
 	check(undoes(bench), "one step back takes it down");
 	check(pulls(bench), "the drawing is pulled, and shows what its knobs do");
 	check(holdsStill(bench), "its handles hold still while it sounds");
+	check(playsItsString(bench), "the string that a key is played on is the one that moves");
+	check(movesAlone(bench), "a string moves from its bridge to the finger, and nothing else");
+	check(woodMoves(bench), "the wood moves inside its rim");
 	check(answers(bench), "the page of the body draws what it sends");
 	return passed ? 0 : 1;
 }

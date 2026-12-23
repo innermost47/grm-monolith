@@ -5,6 +5,7 @@
 #include "../light/TableRipple.h"
 #include "../models/BodyPose.hpp"
 #include "BodyFigure.h"
+#include "StringsMotion.h"
 
 // How the body of a module looks now, for whoever draws it: its measures as the knobs and the gestures make them, how much it
 // moves, its light, the air of who blows.
@@ -30,10 +31,11 @@ private:
 	const juce::String prefix;
 	ui::BodyPose now;
 	BodyFigure figure;
+	StringsMotion strings;
 	instrument::light::TableRipple ripple;
 	std::vector<float> shown; // the measures last drawn
 	float breath = -1.0f;
-	bool drawing = false, lit = false;
+	bool drawing = false, lit = false, relaid = false;
 	unsigned solved = 0;
 	double waited = 0.0;
 };

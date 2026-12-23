@@ -17,12 +17,13 @@ struct InstrumentPlan
 	float neck, nut;		  // half widths of the neck at the body, and at its end
 	int frets;				  // on the neck
 	bool arched;			  // frets that curve over the neck
-	int strings;
-	float spread;			  // half the width the strings take over the bridge
+	float spread;			  // half the width that carries the strings, where they cross their bridge
 	float bridge;			  // half its length
 	float opening;			  // where the sound hole is, towards the neck
 	bool boxed;				  // straight walls and a flat back, seen cut through; a round bowl otherwise
 	float small, large;		  // half widths drawn on a tall sheet, at both ends of the knob
+
+	static constexpr float FREE = 0.92f; // of the table: the rest is glued on its rim
 
 	static const InstrumentPlan &of(int kind);
 	sketch::Path outline(float scale = 1.0f) const; // of the body

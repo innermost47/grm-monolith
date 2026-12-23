@@ -10,6 +10,7 @@
 #include "cases/DidjeridooTest.h"
 #include "cases/HostTailTest.h"
 #include "cases/LightTest.h"
+#include "cases/StringLightTest.h"
 #include "cases/LevelCalibrationTest.h"
 #include "cases/MultiOutputTest.h"
 #include "cases/KickImpactTest.h"
@@ -210,6 +211,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<DidjeridooTest>());
 		runner.add(std::make_unique<HostTailTest>());
 		runner.add(std::make_unique<LightTest>());
+		runner.add(std::make_unique<StringLightTest>());
 		runner.add(std::make_unique<LevelCalibrationTest>());
 		runner.add(std::make_unique<MultiOutputTest>());
 		runner.add(std::make_unique<KickImpactTest>());

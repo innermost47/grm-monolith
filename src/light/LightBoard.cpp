@@ -54,6 +54,8 @@ namespace instrument::light
 				}
 			}
 			module.loudness = levelOf(whole);
+			module.strings = heard.strings;
+			module.strings.scale(whole > 0.0f ? 1.0f / whole : 0.0f);
 			// The strokes given before the window opened are gone.
 			const unsigned strokes = counting ? std::min(heard.strokes - counted[m], static_cast<unsigned>(RINGS)) : 0u;
 			counted[m] = heard.strokes;

@@ -17,13 +17,10 @@ namespace
 		Family family;
 	};
 
-	// A column of air is not heard through what its walls are made of: it wears the colour of its module.
-	Matter matterOf(const ui::BodyPose &pose)
+	Matter matterOf(int material)
 	{
 		using namespace instrument;
-		if (isAirColumn(pose.geom))
-			return {pose.colour.getARGB(), Family::Plain};
-		switch (pose.material)
+		switch (material)
 		{
 		case MATERIAL_STEEL: return {0xff9AA5AB, Family::Metal};
 		case MATERIAL_BRASS: return {0xffC9A444, Family::Metal};
@@ -38,6 +35,12 @@ namespace
 		}
 	}
 
+	// A column of air is not heard through what its walls are made of: it wears the colour of its module.
+	Matter matterOf(const ui::BodyPose &pose)
+	{
+		return instrument::isAirColumn(pose.geom) ? Matter{pose.colour.getARGB(), Family::Plain} : matterOf(pose.material);
+	}
+
 	constexpr float SHEETS[][2] = {{270.0f, 168.0f}, {270.0f, 218.0f}, {270.0f, 400.0f}}; // width and height of each layout
 
 	struct Drawing
@@ -50,6 +53,8 @@ namespace
 									{GEOM_BELL, bodies::drawBell}, {GEOM_PLATE, bodies::drawPlate}, {GEOM_OPEN_TUBE, bodies::drawTube},
 									{GEOM_CLOSED_TUBE, bodies::drawTube}, {GEOM_CONE, bodies::drawTube}, {GEOM_VOCAL_TRACT, bodies::drawMouth}};
 }
+
+juce::Colour BodySketch::colourOf(int material) { return juce::Colour(matterOf(material).colour); }
 
 BodySketch::Layout BodySketch::layoutOf(const ui::BodyPose &pose, juce::Rectangle<float> place)
 {

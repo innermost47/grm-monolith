@@ -47,6 +47,9 @@ namespace instrument
 			return 2.0 * std::clamp(midiNote / MIDI_NOTE_NUMBER_MAX, 0.0, 1.0) - 1.0;
 		}
 
+		// The pitch of `hz` once the module moves it by its semitones.
+		double transposed(double hz, const BodyModuleParams &p) { return hz * std::exp2(p.pitchOffset / SEMITONES_PER_OCTAVE); }
+
 		// The module's snare unit, switched off under bodies that do not drive one.
 		SnareParams snareUnit(const BodyModuleParams &p)
 		{
@@ -300,8 +303,7 @@ namespace instrument
 
 	const MeendLaw &ModularVoice::pullLaw(int i, double base, const Model &m) const
 	{
-		const double transpose = std::exp2(m.modules[i].pitchOffset / SEMITONES_PER_OCTAVE);
-		return m.noteMaps[i].meend[NoteScaling::wireNote(base * transpose)];
+		return m.noteMaps[i].meend[NoteScaling::wireNote(transposed(base, m.modules[i]))];
 	}
 
 	void ModularVoice::releaseChordKey(int i, int key)
@@ -981,13 +983,32 @@ namespace instrument
 		return false;
 	}
 
-	void ModularVoice::shine(SoundLight &light, const Model &m) const
+	void ModularVoice::shine(SoundLight &light, const Model &m, int string) const
 	{
 		if (!active)
 			return;
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (!asleep(i))
-				bodies[i].shine(light.modules[static_cast<std::size_t>(i)], dt, m.noteMaps[i].path(fadeGain * moduleGain[i]), bells[i].open() || headAir[i].enabled());
+		{
+			if (asleep(i))
+				continue;
+			auto &module = light.modules[static_cast<std::size_t>(i)];
+			shineString(module.strings, i, m, bodies[i].shine(module, dt, m.noteMaps[i].path(fadeGain * moduleGain[i]), bells[i].open() || headAir[i].enabled()),
+						m.modules[i].autoTanpura ? string : -1);
+		}
+	}
+
+	// A pull changes the pitch of a string, not where the finger stops it.
+	void ModularVoice::shineString(StringsLight &light, int i, const Model &m, double power, int string) const
+	{
+		const auto &map = m.noteMaps[i];
+		if (!map.active)
+			return;
+		const double hz = transposed(moduleF0[i], m.modules[i]);
+		const auto &note = map.notes[NoteScaling::wireNote(hz)];
+		if (string < 0)
+			string = note.string;
+		if (string >= 0)
+			light.played[static_cast<std::size_t>(string)].add(power, note.open > 0.0 ? std::min(1.0, note.open / hz) : 1.0);
 	}
 
 	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)

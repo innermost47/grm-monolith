@@ -350,7 +350,8 @@ namespace instrument
 		{
 			if (light.slot() < RENDER_VOICES)
 			{
-				voiceAt(light.slot()).shine(light.picture(), model);
+				const int stroke = light.slot() - VOICE_POOL_SIZE - 1;
+				voiceAt(light.slot()).shine(light.picture(), model, stroke >= 0 ? courses::TANPURA_ORDER[stroke] : -1);
 				continue;
 			}
 			for (int m = 0; m < NUM_MODULES; ++m)

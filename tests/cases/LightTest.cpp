@@ -4,26 +4,20 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <memory>
-#include <juce_audio_basics/juce_audio_basics.h>
 #include "core/BodyConstants.hpp"
-#include "core/Engine.h"
-#include "core/NetworkSolver.h"
-#include "core/ParameterRegistry.h"
 #include "core/Tuning.h"
 #include "light/LightBoard.h"
 #include "light/PitchColour.h"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "support/ExactSpectrum.h"
-#include "support/TestConstants.hpp"
+#include "support/LightRig.h"
 
 namespace grmtest
 {
 	namespace
 	{
 		using namespace instrument;
-		constexpr double LISTENED = 0.05; // s, about what the meter averages
 
 		bool expect(bool right, const char *format, double a = 0.0, double b = 0.0)
 		{
@@ -33,78 +27,14 @@ namespace grmtest
 			return right;
 		}
 
-		// One string alone, dry, and what its window would be told.
-		struct Rig
+		LightRig rigOf(int geom, int exciter, int body = BodyNone)
 		{
-			std::unique_ptr<Engine> engine = std::make_unique<Engine>();
-			std::unique_ptr<Model> model = std::make_unique<Model>();
-			SoundLight seen;
-			int pictures = 0;
-			double power = 0.0; // of the last moments rendered
-			std::vector<double> sound; // all that was rendered last, on the left
-
-			explicit Rig(int geom = GEOM_STRING, int exciter = ExciterPluck, int body = BodyNone)
-			{
-				auto s = ParameterRegistry::defaults();
-				s.values["m1_geom"] = static_cast<float>(geom);
-				s.values["m1_exciter"] = static_cast<float>(exciter);
-				s.values[std::string("m1_") + body::KIND_ID] = static_cast<float>(body);
-				s.values["m2_geom"] = 0.0f;
-				s.values["m1_out_mix"] = 0.5f;
-				s.values["m1_distance"] = 1.0f; // m, where it is heard as loud as its meter shows
-				s.values["coup_1_2"] = 0.0f;
-				s.values[ROOM_ON_ID] = 0.0f;
-				engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
-				NetworkSolver::solve(s, DEFAULT_SAMPLE_RATE, *model);
-				engine->updateModel(*model);
-			}
-
-			void play(double seconds, int block = RENDER_BLOCK_SIZE)
-			{
-				juce::AudioBuffer<float> buffer(RENDER_CHANNELS, block);
-				pictures = 0;
-				sound.clear();
-				const int blocks = static_cast<int>(seconds * DEFAULT_SAMPLE_RATE / block), last = std::max(1, static_cast<int>(LISTENED * DEFAULT_SAMPLE_RATE / block));
-				double sum = 0.0;
-				for (int b = 0; b < blocks; ++b)
-				{
-					buffer.clear();
-					engine->render(buffer);
-					sound.insert(sound.end(), buffer.getReadPointer(0), buffer.getReadPointer(0) + block);
-					if (b >= blocks - last)
-						for (int i = 0; i < block; ++i)
-							for (int c = 0; c < RENDER_CHANNELS; ++c)
-								sum += static_cast<double>(buffer.getSample(c, i)) * buffer.getSample(c, i);
-					if (const auto *now = engine->readLight())
-					{
-						seen = *now;
-						++pictures;
-					}
-				}
-				power = sum / (last * block);
-			}
-
-			double whole() const
-			{
-				double sum = 0.0;
-				for (const auto &pitch : seen.modules[0].pitches)
-					sum += pitch.power;
-				return sum;
-			}
-
-			float at(double hz) const
-			{
-				float most = 0.0f;
-				const int middle = light::pitchOf(hz);
-				for (int p = middle - 1; p <= middle + 1; ++p)
-					most = std::max(most, seen.modules[0].pitches[static_cast<std::size_t>(p)].power);
-				return most;
-			}
-		};
+			return LightRig({{"geom", static_cast<float>(geom)}, {"exciter", static_cast<float>(exciter)}, {body::KIND_ID, static_cast<float>(body)}});
+		}
 
 		bool followsTheSound()
 		{
-			Rig rig;
+			LightRig rig;
 			rig.play(0.3);
 			bool ok = expect(rig.whole() == 0.0, "nothing shines in silence");
 			const double low = Tuning::noteFrequency(57), high = Tuning::noteFrequency(64);
@@ -136,7 +66,7 @@ namespace grmtest
 			bool ok = true;
 			for (int body : {static_cast<int>(BodySitar), static_cast<int>(BodyGuitar)})
 			{
-				Rig rig(GEOM_STRING, ExciterPluck, body);
+				auto rig = rigOf(GEOM_STRING, ExciterPluck, body);
 				rig.engine->noteOn(KEY, 0.8f);
 				rig.play(0.4);
 				const auto length = static_cast<std::size_t>(WINDOW * DEFAULT_SAMPLE_RATE);
@@ -174,7 +104,7 @@ namespace grmtest
 			bool ok = true;
 			for (int block : {32, 256, 2048})
 			{
-				Rig rig;
+				LightRig rig;
 				rig.engine->noteOn(57, 0.8f);
 				rig.play(1.0, block);
 				const double wanted = std::min(60.0, DEFAULT_SAMPLE_RATE / block);
@@ -189,7 +119,7 @@ namespace grmtest
 			for (int geom = GEOM_STRING; geom <= GEOM_VOCAL_TRACT; ++geom)
 				for (int exciter : {static_cast<int>(ExciterStrike), static_cast<int>(isAirColumn(geom) ? ExciterLips : geom == GEOM_VOCAL_TRACT ? ExciterVoice : ExciterBow)})
 				{
-					Rig rig(geom, exciter);
+					auto rig = rigOf(geom, exciter);
 					rig.engine->noteOn(48, 0.8f);
 					rig.play(0.35);
 					const double gap = 10.0 * std::log10((rig.whole() + 1e-12) / (rig.power + 1e-12));
@@ -217,7 +147,7 @@ namespace grmtest
 
 		bool board()
 		{
-			Rig rig;
+			LightRig rig;
 			light::LightBoard window;
 			SolvedBodies bodies;
 			std::copy(std::begin(rig.model->modules), std::end(rig.model->modules), std::begin(bodies.modules));

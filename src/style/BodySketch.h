@@ -37,6 +37,8 @@ public:
 	void ear(float x, float y, float to, float span); // where the body is listened to
 	void ear(juce::Point<float> at, juce::Point<float> thread, juce::Point<float> to); // the same without its handle
 
+	static juce::Colour colourOf(int material); // MaterialId, as the eye sees it
+
 	const ui::BodyPose pose;
 	const juce::Colour matter;
 	const Family family; // of the matter

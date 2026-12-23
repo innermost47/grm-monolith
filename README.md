@@ -128,7 +128,8 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand. Each metal wire loses what its metal and the air take, and the jawari of a sitar has a stretch of its curve for every fret.
 
 * Picking the strings of an instrument builds all of it: strings as measured, body, plectrum, and the place where it plucks.
-* Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin, one of five woods. Pull them in the drawing too: the table you see moving is the one that sounds.
+* Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin, one of five woods. Pull them in the drawing too.
+* The drawing shows every string where it lies: the one that sounds moves from its bridge to the finger, and the veins of the wood swing with the modes of the table.
 * **String / Body** goes from the string alone, as a pickup hears it, to what the body sends one metre away. **What it sends** draws its answer pitch by pitch, with the partials of your note standing on it.
 * The sympathetic and rhythm strings stand on the same bridge.
 

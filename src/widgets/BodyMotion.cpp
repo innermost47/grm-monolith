@@ -7,20 +7,18 @@
 #include "../core/ModulePower.hpp"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
-#include "../core/TarabConstants.hpp"
 #include "../light/Halo.h"
 #include "../models/ExciterType.hpp"
 #include "../models/ui.hpp"
+#include "Swing.h"
 
 namespace
 {
 	constexpr double FRAME = 1.0 / 60.0;
-	constexpr float FLOOR_DB = -54.0f, SETTLES = 5.0f; // 1/s, how fast the drawing calms down
-	constexpr float STILL = 0.004f;
 	constexpr float EMPTY_LUNGS = 0.8f; // of the radius of a halo
 }
 
-BodyMotion::BodyMotion(UiContext &context, int m) : ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), figure(context, m) { read(); }
+BodyMotion::BodyMotion(UiContext &context, int m) : ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), figure(context, m), strings(context, m) { read(); }
 
 const instrument::light::LightBoard::Module &BodyMotion::light() const { return ui.light[module]; }
 
@@ -61,6 +59,8 @@ void BodyMotion::readTable()
 	if (!there)
 	{
 		figure.clear();
+		strings.clear();
+		now.strings = {};
 		return;
 	}
 	table.wood = wanted.wood;
@@ -73,7 +73,8 @@ void BodyMotion::readTable()
 	table.seat = share(body::SEAT_ID);
 	table.bridge = share(body::BRIDGE_ID);
 	table.listen = share(body::LISTEN_ID);
-	table.tarab = knob(instrument::tarab::ENABLE_ID) >= 0.5f;
+	relaid |= strings.refresh();
+	now.strings = strings.pose();
 }
 
 bool BodyMotion::advance(double elapsed)
@@ -81,25 +82,21 @@ bool BodyMotion::advance(double elapsed)
 	waited += elapsed;
 	if (waited < FRAME)
 		return false;
-	const auto step = static_cast<float>(waited);
-	now.time += waited;
-	waited = 0.0;
+	const double step = std::exchange(waited, 0.0);
+	now.time += step;
 	const float peak = juce::jmax(ui.processor.getModulePeakL(module), ui.processor.getModulePeakR(module));
-	const float heard = juce::jlimit(0.0f, 1.0f, 1.0f - juce::Decibels::gainToDecibels(peak, FLOOR_DB) / FLOOR_DB), before = now.energy;
-	now.energy = juce::jmax(heard, before * std::exp(-SETTLES * step));
-	if (now.energy < STILL)
-		now.energy = 0.0f;
+	const float before = std::exchange(now.energy, Swing::follow(now.energy, peak, step));
+	strings.advance(peak, step);
 	read();
 	std::vector<float> seen{static_cast<float>(now.geom), static_cast<float>(now.material), now.size, now.thickness, now.tension, now.shape, now.strike, now.listen};
 	seen.insert(seen.end(), now.organs.begin(), now.organs.end());
 	const auto &table = now.table;
 	seen.insert(seen.end(), {static_cast<float>(table.kind), static_cast<float>(table.wood), table.width, table.thickness, table.arch, table.tension, table.depth, table.hole,
-							 table.seat, table.bridge, table.listen, table.tarab ? 1.0f : 0.0f});
+							 table.seat, table.bridge, table.listen});
 	ripple.follow(figure.get(), light(), now.time);
 	now.table.relief = ripple.relief();
-	now.table.section = ripple.section(0.5f + 0.36f * (2.0f * table.seat - 1.0f));
 	const auto lungs = ui.processor.breath(module);
-	bool changed = now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling != drawing;
+	bool changed = std::exchange(relaid, false) || now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling != drawing;
 	changed |= std::exchange(lit, instrument::light::Halo::moves(light())) || lit;
 	changed |= std::exchange(solved, ui.light.solves()) != ui.light.solves();
 	shown = std::move(seen);

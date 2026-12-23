@@ -24,6 +24,7 @@ public:
 
 	// Where a knob's handle is, in this component; nothing when the body has none for it.
 	std::optional<juce::Point<float>> handleOf(const juce::String &suffix) const;
+	const ui::BodyPose &pose() const { return motion.pose(); } // as it is seen now
 
 private:
 	void frame(double elapsedSeconds) override;

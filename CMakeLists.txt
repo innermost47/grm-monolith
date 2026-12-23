@@ -139,6 +139,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PianoScaleSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringIdentification.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringSetSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringLayout.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StringBridgeSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JawariContact.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
@@ -285,6 +286,7 @@ target_sources(GrmMonolith PRIVATE
     src/light/Halo.cpp
     src/light/TableRipple.cpp
     src/widgets/BodyMotion.cpp
+    src/widgets/StringsMotion.cpp
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
@@ -405,6 +407,8 @@ target_sources(GrmMonolith PRIVATE
     src/style/bodies/BellDrawing.cpp
     src/style/bodies/InstrumentDrawing.cpp
     src/style/bodies/InstrumentPlan.cpp
+    src/style/bodies/Strand.cpp
+    src/style/bodies/TableVeins.cpp
     src/style/bodies/MembraneDrawing.cpp
     src/style/bodies/MouthDrawing.cpp
     src/style/bodies/PlateDrawing.cpp

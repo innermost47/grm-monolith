@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include "core/CoreConstants.hpp"
+#include "models/StringsLight.hpp"
 
 namespace instrument
 {
@@ -27,6 +28,7 @@ namespace instrument
 			int mode = 0;					 // its rank in the body, from the lowest
 		};
 		std::array<Pitch, light::PITCHES> pitches{};
+		StringsLight strings;
 		unsigned strokes = 0; // received so far
 
 		void add(double hz, double power, int mode)
@@ -42,6 +44,16 @@ namespace instrument
 			pitch.loudest = heard;
 			pitch.hz = static_cast<float>(hz);
 			pitch.mode = mode;
+		}
+
+		void scale(float by)
+		{
+			for (auto &pitch : pitches)
+			{
+				pitch.power *= by;
+				pitch.loudest *= by;
+			}
+			strings.scale(by);
 		}
 	};
 

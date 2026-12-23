@@ -170,13 +170,20 @@ namespace instrument
 		if (!moving)
 			return;
 		for (int i = 0; i < tarab::CAPACITY; ++i)
+		{
+			double whole = 0.0;
 			for (int k = 0; k < counts[i]; ++k)
 			{
 				const auto &m = modes[i * MODES_PER_MODULE + k];
 				const double hz = std::atan2(m.sine, m.cosine) * rate / (2.0 * PI), swing = std::hypot(m.x, m.v);
 				if (const double power = path.power(hz, pickups[i * MODES_PER_MODULE + k] * swing, m.port * swing); power > 0.0)
+				{
 					light.add(hz, power, k);
+					whole += power;
+				}
 			}
+			light.strings.sympathetic[static_cast<std::size_t>(i)].add(whole, 1.0);
+		}
 	}
 
 	double TarabStrings::energy() const

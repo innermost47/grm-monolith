@@ -16,6 +16,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/DidjeridooTest.cpp
     cases/HostTailTest.cpp
     cases/LightTest.cpp
+    cases/StringLightTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp
     cases/KickImpactTest.cpp
@@ -104,6 +105,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/FakeParameterSource.cpp
     support/GoldenStore.cpp
     support/LegacySession.cpp
+    support/LightRig.cpp
     support/LevelStatistics.cpp
     support/ListeningCopy.cpp
     support/OfflineRenderer.cpp

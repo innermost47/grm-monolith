@@ -61,6 +61,8 @@ void BodyView::paint(juce::Graphics &g)
 		g.setColour(juce::Colour(p.warmWhite));
 		g.drawEllipse(spot, 1.6f);
 	}
+	if (static_cast<float>(getHeight() - head) < FOOT) // no room left for what is written under it
+		return;
 	auto foot = getLocalBounds().removeFromBottom(static_cast<int>(FOOT)).reduced(12, 0);
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.setColour(juce::Colour(p.warmWhite));

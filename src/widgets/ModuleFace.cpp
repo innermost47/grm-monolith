@@ -142,7 +142,7 @@ void ModuleFace::resized()
 	pair(left.removeFromBottom(PILL), geom, &material);
 	left.removeFromBottom(8);
 	picture = left;
-	auto top = picture.reduced(12, 10).removeFromTop(32);
+	auto top = picture.reduced(12, 0).withTrimmedTop(juce::jlimit(0, 10, (picture.getHeight() - 32) / 2)).withHeight(32);
 	power.setBounds(top.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	sounds.setBounds(top.removeFromRight(32));
 	body.setBounds(picture);

@@ -102,7 +102,8 @@ namespace instrument
 		const Lungs *lungs(int module) const { return active ? exciters[module].lungs() : nullptr; }
 		unsigned takeStrokes(int module) { return std::exchange(struckKeys[module], 0u); }
 		unsigned takeAttacks(int module) { return std::exchange(attacks[module], 0u); } // how many since the last call
-		void shine(SoundLight &light, const Model &model) const; // adds what each of its bodies sounds
+		// Adds what each of its bodies sounds. `string`: the one a tanpura that plays by itself has under its finger.
+		void shine(SoundLight &light, const Model &model, int string = -1) const;
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:
@@ -116,6 +117,7 @@ namespace instrument
 		bool pullToKey(int i, int key, const Model &model);
 		bool fingerToKey(int i, int key, double velocity, const Model &model);
 		const MeendLaw &pullLaw(int i, double base, const Model &model) const;
+		void shineString(StringsLight &light, int i, const Model &model, double power, int string) const;
 		void refreshKeys();
 		void landKnobs(int moduleIdx, const Model &model); // for a new stroke
 		void rebuildBody(int moduleIdx, const Model &model);

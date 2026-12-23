@@ -149,6 +149,7 @@ namespace instrument
 			if (stopped)
 				map.notes[k].open = ref.hz;
 			map.notes[k].loss = loss(params.stringSet, index).resized(1.0, solved["tension"] / solved["openT"]);
+			map.notes[k].string = index;
 		}
 		map.stringSet = params.stringSet;
 		map.active = true;

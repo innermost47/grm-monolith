@@ -83,7 +83,7 @@ namespace instrument
 		if (plan.enabled)
 			for (int i = 0; i < chikari::COUNT; ++i)
 				if (plan.wires[i])
-					bodies[i].shine(light, 1.0 / rate, path, false);
+					light.strings.drones[static_cast<std::size_t>(i)].add(bodies[i].shine(light, 1.0 / rate, path, false), 1.0);
 	}
 
 	double ChikariStrings::tick()

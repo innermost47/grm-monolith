@@ -119,6 +119,28 @@ bridge [20]. Half a second after the pluck, the notes of the factory sitar from 
 On a body, that place is a place on the open string: when the other hand stops the string, the plucking hand stays where it
 is and the string gets shorter under it.
 
+## What the drawing shows
+
+Every string that sounds is drawn where it lies, and moves as much as the engine hears it, from its bridge to the finger that
+stops it. Beyond the finger it holds still. The veins of the wood, or rings on a skin, are pushed aside where the table stands
+high: the table swings in the solved modes that the partials of the moment wake, only slowed down for the eye. The number and
+the width of the veins are a look, not a measure.
+
+Seen from the front with the neck up, from one end of the bridge (-1) to the other (1):
+
+| Strings | Where they cross their bridge | Origin |
+|---|---|---|
+| Sitar, played, bass first | -0.46, -0.25, -0.02, 0.26: the room at the right of the main string is left to pull it | Measured on a photograph [21]; the same order in words [23] |
+| Sitar, rhythm | -0.65, -0.77, -0.84 | The same photograph [21] |
+| Sitar, sympathetic | on their small bridge, the longest at the right | The same photograph [21] |
+| Tanpura | low Sa of bronze at the left, two Sa of steel, Pa of brass at the right | Photograph of its bridge [22] |
+| Guitar | 11.8 mm between two strings | Yamaha C40 [24]; gauges of a set of nylon strings, winding included [25] |
+| Guzheng | each on a bridge of its own, as far from the end as its string is long | The lengths solved for its strings |
+
+Estimates: the sarod, the violin, the harp, the length of a guitar's saddle, and how the strings of a tanpura and of a guitar
+come together at the neck. The pins of the rhythm strings are drawn where the network puts them, a third and two thirds of the
+way up; on the photograph they seem to stand further, near 0.57 and 0.83 of the string, its perspective not corrected.
+
 ## The sitar
 
 The former factory sound had a string three times too thick and twenty times too tight for a sitar: it moved too little to
@@ -136,7 +158,9 @@ Raman heard it on a tanpura in 1921, and Siddiq finds the same on a sitar [17].
 whole add up to the compliance of table and bridge one after the other, that a thicker, smaller or more domed table is higher
 and a heavier bridge or a bigger bowl lower, that every corner of the knobs is a body, that a string which only answers by
 sympathy is heard through its body, and that the plucking hand stays in place. `Light` checks that the light follows what the
-body sends. `KnobTurn` turns every size under a held note without a click. `BodyUi` pulls every handle of the drawing.
+body sends, `StringLight` that each string is lit by its own sound alone, over the length that sounds. `KnobTurn` turns every
+size under a held note without a click. `BodyUi` pulls every handle of the drawing, and checks that nothing moves but the
+string that sounds, up to the finger, and the wood inside its rim.
 `StringSustain` compares the loss of a wire with the published law, checks that the curve fits on a real bridge, follows the same
 pluck with the engine and with hundreds of partials at four places of the neck, and listens to the factory sitar ring.
 
@@ -169,3 +193,8 @@ pluck with the engine and with hundreds of partials at four places of the neck, 
 19. K. Janssens, Sitar Factory, https://www.sitarfactory.be/maintenance/jawari/
 20. C. Issanchou, V. Acary, F. Pérignon, C. Touzé, J.-L. Le Carrou, JASA 143, 2018,
     https://perso.ensta-paris.fr/~touze/PDF/2018_NonSmoothString_JASA.pdf
+21. https://commons.wikimedia.org/wiki/File:Sitar3.jpg
+22. https://commons.wikimedia.org/wiki/File:Dsc01727du.jpg
+23. https://spkacademy.org/blog/sitar-tuning-101
+24. https://ca.yamaha.com/en/products/musical_instruments/guitars_basses/cl_guitars/cg_cgx/specs.html
+25. https://www.stewmac.com/strings-and-accessories/strings/acoustic-guitar-strings/daddario-pro-arte-composite-classical-guitar-strings
