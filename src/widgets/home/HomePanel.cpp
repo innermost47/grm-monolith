@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "HomePanel.h"
+#include "../../PluginProcessor.h"
+#include "../../services/UpdateChecker.h"
+#include "../../style/Textures.h"
+#include "HomeAudio.h"
+#include "HomeDisplay.h"
+#include "HomeFolders.h"
+#include "HomeMidi.h"
+#include "HomeProjects.h"
+
+namespace
+{
+	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30;
+}
+
+HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window) : ui(context), atStart(juce::Colour(ui::palette().gold))
+{
+	setName("Home");
+	setWantsKeyboardFocus(true);
+	addAndMakeVisible(logo);
+	auto *alone = ui.processor.standalone();
+	if (alone != nullptr && projects != nullptr)
+	{
+		add("Projects", [projects] { return std::make_unique<HomeProjects>(*projects); });
+		add("Audio", [alone] { return std::make_unique<HomeAudio>(alone->devices); });
+	}
+	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui.processor); });
+	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone != nullptr); });
+	add("Display", [this, window]
+	{
+		return std::make_unique<HomeDisplay>(window, [this]
+		{
+			ui.show(instrument::MainView::Look, -1);
+			close();
+		});
+	});
+	closeButton.onClick = [this] { close(); };
+	addAndMakeVisible(closeButton);
+	atStart.setName("Show at start");
+	if (alone != nullptr)
+	{
+		atStart.setClickingTogglesState(true);
+		atStart.setToggleState(alone->showsHome(), juce::dontSendNotification);
+		atStart.onClick = [this, alone] { alone->showHome(atStart.getToggleState()); };
+		addAndMakeVisible(atStart);
+	}
+	show(topics.front().tab->getName());
+}
+
+void HomePanel::add(const juce::String &name, std::function<std::unique_ptr<juce::Component>()> make)
+{
+	topics.push_back({std::make_unique<HomeTab>(name), std::move(make)});
+	auto &tab = *topics.back().tab;
+	tab.onClick = [this, name] { show(name); };
+	addAndMakeVisible(tab);
+}
+
+void HomePanel::show(const juce::String &name)
+{
+	for (const auto &topic : topics)
+	{
+		const bool on = topic.tab->getName() == name;
+		topic.tab->setToggleState(on, juce::dontSendNotification);
+		if (on && std::exchange(shown, name) != name)
+		{
+			page = topic.make();
+			addAndMakeVisible(*page);
+		}
+	}
+	resized();
+	repaint();
+}
+
+void HomePanel::close()
+{
+	if (onClose)
+		onClose();
+}
+
+void HomePanel::mouseDown(const juce::MouseEvent &e)
+{
+	if (!panel().contains(e.getPosition()))
+		close();
+}
+
+bool HomePanel::keyPressed(const juce::KeyPress &key)
+{
+	if (key == juce::KeyPress::escapeKey)
+		close();
+	return key == juce::KeyPress::escapeKey || key == juce::KeyPress::spaceKey; // the window behind does not play
+}
+
+void HomePanel::paint(juce::Graphics &g)
+{
+	const auto &p = ui::palette();
+	g.fillAll(juce::Colour(p.obsidian).withAlpha(0.84f));
+	const auto &textures = Textures::getInstance();
+	Textures::fillPanel(g, panel().toFloat(), juce::Colour(p.charcoalLight).interpolatedWith(juce::Colour(p.charcoal), 0.4f), textures.wood(), 32.0f);
+	Textures::fillPanel(g, sheet().toFloat(), juce::Colour(p.charcoal), textures.cloth(), 24.0f);
+	g.setColour(juce::Colour(p.warmWhite));
+	g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+	g.drawText(shown, sheet().reduced(26, 16).removeFromTop(HEAD - 16), juce::Justification::centredLeft);
+	g.setFont(juce::FontOptions(14.0f));
+	if (atStart.isVisible())
+		g.drawText("Show at start", atStartText, juce::Justification::centredLeft);
+	g.setColour(juce::Colour(p.mediumGrey));
+	g.drawText("Version " + juce::String(UpdateChecker::currentVersion()), version, juce::Justification::centredLeft);
+}
+
+void HomePanel::resized()
+{
+	auto side = panel().reduced(22).removeFromLeft(210);
+	logo.setBounds(side.removeFromTop(48));
+	side.removeFromTop(GAP);
+	for (auto &topic : topics)
+	{
+		topic.tab->setBounds(side.removeFromTop(TAB));
+		side.removeFromTop(GAP);
+	}
+	version = side.removeFromBottom(FOOT).withTrimmedLeft(8);
+	auto foot = side.removeFromBottom(FOOT).withTrimmedLeft(8);
+	atStart.setBounds(foot.removeFromLeft(46).withSizeKeepingCentre(46, 24));
+	atStartText = foot.withTrimmedLeft(10);
+	auto body = sheet().reduced(26, 18);
+	closeButton.setBounds(body.removeFromTop(HEAD - 18).removeFromRight(90));
+	if (page != nullptr)
+		page->setBounds(body.withTrimmedTop(12));
+}

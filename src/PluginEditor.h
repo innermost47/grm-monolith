@@ -10,6 +10,9 @@
 #include "style/Theme.hpp"
 #include "widgets/Desk.h"
 #include "widgets/Modal.h"
+#include "widgets/ProjectFlow.h"
+#include "widgets/WindowSize.h"
+#include "widgets/home/HomePanel.h"
 #include "widgets/UiContext.h"
 
 class GrmMonolithAudioProcessor;
@@ -36,6 +39,8 @@ public:
 	void showUpdate(const instrument::Release &release);
 	// Shows a dialog over the window, in place of the one shown (freed at the next frame, never from its button).
 	void presentDialog(std::unique_ptr<Modal> shown);
+	void showHome();
+	void closeHome();
 	void requestStandaloneClose(std::function<void()> finish);
 
 private:
@@ -50,6 +55,8 @@ private:
 	void readSizePreference();
 	void showMidiLearnMenu(const juce::String &parameterId, juce::Component *target);
 	bool isFullScreen() const;
+	float scale() const { return std::min(getWidth() / static_cast<float>(Desk::WIDTH), getHeight() / static_cast<float>(Desk::HEIGHT)); }
+	WindowSize windowSize();
 
 	GrmMonolithAudioProcessor &processor;
 	const juce::File sizePreference;
@@ -62,8 +69,11 @@ private:
 	instrument::LookValues look;
 	double lastFrame = 0.0, blinkAge = 0.0;
 	juce::Component contentRoot;
+	std::unique_ptr<ProjectFlow> project; // of the standalone; none inside a DAW
 	std::unique_ptr<Desk> desk;
+	std::unique_ptr<HomePanel> home, retiredHome;
 	std::unique_ptr<Modal> dialog, retiredDialog; // the dialog shown; one closed, freed at the next frame
+	bool welcomed = false, projectChanged = false;
 	juce::SharedResourcePointer<UpdateChecker> updates;
 	juce::TooltipWindow tooltipWindow{this, TOOLTIP_DELAY_MS};
 	juce::VBlankAttachment vblankAttachment;

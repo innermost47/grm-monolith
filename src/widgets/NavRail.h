@@ -25,5 +25,5 @@ private:
 	UiContext &ui;
 	std::vector<std::pair<instrument::MainView, std::unique_ptr<Item>>> views;
 	std::vector<std::unique_ptr<Item>> docks;
-	std::unique_ptr<Item> look;
+	std::unique_ptr<Item> look, home;
 };

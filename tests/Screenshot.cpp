@@ -3,6 +3,8 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "core/PhraseEdit.h"
+#include "core/ProjectManager.h"
+#include "core/StandaloneSession.h"
 #include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PhraseRoll.h"
@@ -11,7 +13,8 @@
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
 //   GrmScreenshot <file.png> [name=value ...]
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
-// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), width, height.
+// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), width, height;
+// alone=1: as the standalone application, with a few projects behind it; press: a button, by its name.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -33,6 +36,19 @@ int main(int argc, char **argv)
 	for (int i = 0; i < processor->getNumPrograms(); ++i)
 		if (processor->getProgramName(i) == "Factory / " + options.getStringAttribute("preset", "Sitar and Tabla"))
 			processor->edits().choosePreset(i);
+
+	juce::AudioDeviceManager devices;
+	juce::PropertySet settings;
+	if (options.getBoolAttribute("alone"))
+	{
+		processor->runAlone(devices, settings);
+		auto &project = processor->standalone()->project;
+		for (const auto *name : {"Bells at noon", "Desert percussion", "Drone for two", "Cave session"})
+		{
+			project.start(instrument::ProjectStarts::all()[static_cast<std::size_t>(juce::String(name).length() % 4)]);
+			project.saveAs(folder.getChildFile(name).withFileExtension(project.FILE_EXTENSION));
+		}
+	}
 
 	auto &data = processor->getSequencerData();
 	const auto steps = [&data](int track, std::initializer_list<std::pair<int, int>> strokes)

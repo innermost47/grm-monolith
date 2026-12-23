@@ -53,6 +53,8 @@ namespace instrument
 		return root;
 	}
 
+	void SessionState::forgetView(juce::XmlElement &root) { root.deleteAllChildElementsWithTagName(VIEW_TAG); }
+
 	SessionState::Parts SessionState::decompose(const juce::XmlElement &root, const juce::String &parametersTag)
 	{
 		Parts parts;

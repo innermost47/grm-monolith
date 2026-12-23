@@ -11,13 +11,23 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 			  [this](const juce::String &id, juce::Component *target) { showMidiLearnMenu(id, target); },
 			  [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); },
 			  [this](instrument::MainView view, int module) { desk->show(view, module); },
-			  [this](const juce::String &id) { desk->touched(id); }},
+			  [this](const juce::String &id) { desk->touched(id); },
+			  [this] { showHome(); }},
 	  vblankAttachment(this, [this](double timestampSec) { frame(timestampSec); })
 {
 	light.rest(*processor.readBodies(true));
 	contentRoot.setName(ui::CONTENT_NAME);
 	addAndMakeVisible(contentRoot);
 	addMouseListener(this, true);
+	if (auto *alone = processor.standalone())
+	{
+		project = std::make_unique<ProjectFlow>(alone->project, [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); });
+		project->onChange = [this]
+		{
+			projectChanged = true;
+			closeHome();
+		};
+	}
 	buildDesk();
 	setSize(Desk::WIDTH, Desk::HEIGHT);
 	setResizable(true, true);
@@ -43,6 +53,8 @@ GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 	removeMouseListener(this);
 	dialog.reset();
 	retiredDialog.reset();
+	home.reset();
+	retiredHome.reset();
 	desk.reset();
 	contentRoot.setLookAndFeel(nullptr);
 }
@@ -80,7 +92,7 @@ void GrmMonolithPluginEditor::buildDesk()
 	contentRoot.setLookAndFeel(&style);
 	dialog.reset(); // it may hold something of the desk
 	desk.reset();
-	desk = std::make_unique<Desk>(context, [this] { toggleFullScreen(); });
+	desk = std::make_unique<Desk>(context, project.get(), [this] { toggleFullScreen(); });
 	contentRoot.addAndMakeVisible(*desk, 0);
 	resized();
 	dressWindow();
@@ -101,8 +113,11 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	const double elapsed = lastFrame > 0.0 ? juce::jlimit(0.0, 0.5, timestampSec - lastFrame) : 0.0;
 	lastFrame = timestampSec;
 	refreshDialog();
+	retiredHome.reset();
+	if (auto *alone = std::exchange(welcomed, true) ? nullptr : processor.standalone(); alone != nullptr && alone->showsHome())
+		showHome();
 	auto &view = processor.viewState();
-	if (view.look.read() != look)
+	if (std::exchange(projectChanged, false) || view.look.read() != look)
 		buildDesk();
 	else
 		desk->followSession();
@@ -139,9 +154,14 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 		return true;
 	if (save)
 	{
-		desk->presets().saveShortcut();
+		if (project)
+			project->save();
+		else
+			desk->presets().saveShortcut();
 		return true;
 	}
+	if (home)
+		return home->keyPressed(key);
 	const bool redo = key == juce::KeyPress('Y', command, 0) || key == juce::KeyPress('Z', command | juce::ModifierKeys::shiftModifier, 0);
 	if (redo || key == juce::KeyPress('Z', command, 0))
 	{
@@ -167,6 +187,50 @@ void GrmMonolithPluginEditor::toggleFullScreen()
 		standaloneDisplay::toggle(*window);
 		syncFullScreen();
 	}
+}
+
+WindowSize GrmMonolithPluginEditor::windowSize()
+{
+	WindowSize size;
+	size.scale = [this] { return scale(); };
+	size.setScale = [this](float wanted)
+	{
+		if (isFullScreen())
+			toggleFullScreen();
+		setSize(juce::roundToInt(Desk::WIDTH * wanted), juce::roundToInt(Desk::HEIGHT * wanted));
+		if (auto *window = processor.isHostDriven() ? nullptr : findParentComponentOfClass<juce::DocumentWindow>())
+			standaloneDisplay::fitWorkArea(*window);
+	};
+	size.largest = [this]
+	{
+		const auto *display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(getScreenBounds());
+		return display == nullptr ? 1.0f : std::min(display->userArea.getWidth() / static_cast<float>(Desk::WIDTH), display->userArea.getHeight() / static_cast<float>(Desk::HEIGHT));
+	};
+	if (!processor.isHostDriven())
+	{
+		size.isFullScreen = [this] { return isFullScreen(); };
+		size.toggleFullScreen = [this] { toggleFullScreen(); };
+	}
+	return size;
+}
+
+void GrmMonolithPluginEditor::showHome()
+{
+	closeHome();
+	home = std::make_unique<HomePanel>(context, project.get(), windowSize());
+	home->onClose = [this] { closeHome(); };
+	contentRoot.addAndMakeVisible(*home);
+	home->setBounds(contentRoot.getLocalBounds());
+	home->grabKeyboardFocus();
+}
+
+void GrmMonolithPluginEditor::closeHome()
+{
+	if (home == nullptr)
+		return;
+	home->setVisible(false);
+	retiredHome = std::move(home); // its own button may still be running
+	grabKeyboardFocus();
 }
 
 void GrmMonolithPluginEditor::syncFullScreen()
@@ -245,11 +309,16 @@ void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 
 void GrmMonolithPluginEditor::requestStandaloneClose(std::function<void()> finish)
 {
-	desk->presets().requestClose([this, finish = std::move(finish)]
+	auto leave = [this, finish = std::move(finish)]
 	{
 		processor.syncPatternSound();
 		finish();
-	});
+	};
+	// A project without a file comes back as it is when the application starts again: only its sound may be worth a name.
+	if (project && project->getProject().hasFile())
+		project->close(std::move(leave));
+	else
+		desk->presets().requestClose(std::move(leave));
 }
 
 void GrmMonolithPluginEditor::presentDialog(std::unique_ptr<Modal> shown)
@@ -272,15 +341,16 @@ void GrmMonolithPluginEditor::paint(juce::Graphics &g)
 void GrmMonolithPluginEditor::resized()
 {
 	// The window scales what it shows; in full screen the desk also takes the width that is left.
-	const float scale = std::max(0.01f, std::min(getWidth() / static_cast<float>(Desk::WIDTH), getHeight() / static_cast<float>(Desk::HEIGHT)));
-	const int width = isFullScreen() ? juce::jmax(Desk::WIDTH, juce::roundToInt(getWidth() / scale)) : Desk::WIDTH;
+	const float drawn = std::max(0.01f, scale());
+	const int width = isFullScreen() ? juce::jmax(Desk::WIDTH, juce::roundToInt(getWidth() / drawn)) : Desk::WIDTH;
 	contentRoot.setBounds(0, 0, width, Desk::HEIGHT);
-	contentRoot.setTransform(juce::AffineTransform::scale(scale).translated(std::max(0.0f, 0.5f * (getWidth() - width * scale)), 0.0f));
+	contentRoot.setTransform(juce::AffineTransform::scale(drawn).translated(std::max(0.0f, 0.5f * (getWidth() - width * drawn)), 0.0f));
 	if (desk)
 	{
 		desk->setFullScreen(isFullScreen());
 		desk->setBounds(contentRoot.getLocalBounds());
 	}
-	if (dialog)
-		dialog->setBounds(contentRoot.getLocalBounds());
+	for (auto *over : std::initializer_list<juce::Component *>{home.get(), dialog.get()})
+		if (over != nullptr)
+			over->setBounds(contentRoot.getLocalBounds());
 }

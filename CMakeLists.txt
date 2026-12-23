@@ -256,6 +256,8 @@ target_sources(GrmMonolith PRIVATE
     src/core/ApvtsParameterSource.cpp
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
+    src/core/ProjectManager.cpp
+    src/core/ProjectStarts.cpp
     src/core/ModuleSounds.cpp
     src/core/TuningLibrary.cpp
     src/core/EditHistory.cpp
@@ -274,6 +276,17 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
     src/widgets/DockGrip.cpp
+    src/widgets/ProjectBar.cpp
+    src/widgets/ProjectFlow.cpp
+    src/widgets/home/HomeAudio.cpp
+    src/widgets/home/HomeDisplay.cpp
+    src/widgets/home/HomeFolders.cpp
+    src/widgets/home/HomeMidi.cpp
+    src/widgets/home/HomePanel.cpp
+    src/widgets/home/HomeProjects.cpp
+    src/widgets/home/HomeRows.cpp
+    src/widgets/home/RecentLine.cpp
+    src/widgets/home/StartCard.cpp
     src/widgets/DrumKeyboard.cpp
     src/widgets/EquationsPanel.cpp
     src/widgets/FocusPage.cpp

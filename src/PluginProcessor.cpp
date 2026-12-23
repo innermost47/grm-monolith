@@ -502,32 +502,33 @@ juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
 	return new GrmMonolithPluginEditor(*this, sizeFile);
 }
 
-void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
+std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml()
 {
 	const juce::ScopedLock guard(sessionLock);
 	const auto parameters = apvts.copyState().createXml();
-	const auto xml = instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
-													  pendingPreset.value_or(presets.currentName()), presets.isDirty());
-	copyXmlToBinary(*xml, destData);
+	return instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
+											 pendingPreset.value_or(presets.currentName()), presets.isDirty());
 }
+
+void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData) { copyXmlToBinary(*sessionXml(), destData); }
 
 void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
-	const std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
-	if (xmlState == nullptr)
-		return;
+	if (const auto session = getXmlFromBinary(data, sizeInBytes))
+		restore(*session);
+}
 
-	const auto parts = instrument::SessionState::decompose(*xmlState, apvts.state.getType().toString());
+bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
+{
+	const auto parts = instrument::SessionState::decompose(session, apvts.state.getType().toString());
+	if (parts.parameters == nullptr)
+		return false;
 	const juce::ScopedLock guard(sessionLock);
-	if (parts.parameters)
-	{
-		instrument::PresetState::upgrade(*parts.parameters);
-		apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
-	}
+	instrument::PresetState::upgrade(*parts.parameters);
+	apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
 	if (parts.sequencer)
 		sequencer.fromXml(*parts.sequencer);
-	if (parts.parameters)
-		soundSync->restoreSession(parts.preset, parts.presetDirty);
+	soundSync->restoreSession(parts.preset, parts.presetDirty);
 	if (parts.midiLearn)
 		midiLearn.fromXml(*parts.midiLearn);
 	else
@@ -535,6 +536,7 @@ void GrmMonolithAudioProcessor::setStateInformation(const void* data, int sizeIn
 	if (parts.view)
 		instrument::ViewMemory::fromXml(*parts.view, view);
 	history.invalidate();
+	return true;
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

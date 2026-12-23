@@ -5,10 +5,10 @@
 #include "DockGrip.h"
 #include "IconButton.h"
 #include "KeyboardDock.h"
-#include "LogoPanel.hpp"
 #include "MixerDock.h"
 #include "NavRail.h"
 #include "PresetBar.h"
+#include "ProjectBar.h"
 #include "SequencerDock.h"
 #include "TransportBar.h"
 #include "TuningColumn.h"
@@ -18,7 +18,7 @@
 class Desk final : public juce::Component
 {
 public:
-	Desk(UiContext &context, std::function<void()> fullScreen);
+	Desk(UiContext &context, ProjectFlow *project, std::function<void()> fullScreen); // no project inside a DAW
 
 	void show(instrument::MainView view, int module);
 	void touched(const juce::String &parameterId); // a hand is on this knob
@@ -42,7 +42,7 @@ private:
 	UiContext &ui;
 	const bool host;
 	TransportBar transport;
-	LogoPanel logo{"GRM Monolith"};
+	ProjectBar project;
 	PresetBar presetBar;
 	IconButton fullScreenButton;
 	NavRail rail;

@@ -22,5 +22,7 @@ namespace instrument
 
 		// `parametersTag` is the root tag of the parameter tree. Missing parts are left null.
 		static Parts decompose(const juce::XmlElement &root, const juce::String &parametersTag);
+
+		static void forgetView(juce::XmlElement &root); // what is left is what is heard
 	};
 }

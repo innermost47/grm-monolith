@@ -19,14 +19,14 @@ namespace
 	constexpr const char *ENTER_TIP = "Enter full screen (F11)", *LEAVE_TIP = "Return to window (Esc or F11)";
 }
 
-Desk::Desk(UiContext &context, std::function<void()> fullScreen)
-	: ui(context), host(context.processor.isHostDriven()), transport(context),
+Desk::Desk(UiContext &context, ProjectFlow *flow, std::function<void()> fullScreen)
+	: ui(context), host(context.processor.isHostDriven()), transport(context), project(context, flow),
 	  presetBar(context.processor.getPresetManager(), context.processor.edits(), !host, [&context](std::unique_ptr<Modal> shown) { context.present(std::move(shown)); }),
 	  fullScreenButton(ui::IconId::enterFullscreen, ENTER_TIP, IconButton::Behaviour::momentary, ui::IconId::leaveFullscreen),
 	  rail(context), tuning(context), sequencer(context), mixer(context), keyboard(context)
 {
 	setName("Desk");
-	for (auto *part : std::initializer_list<juce::Component *>{&transport, &logo, &presetBar, &rail, &tuning})
+	for (auto *part : std::initializer_list<juce::Component *>{&transport, &project, &presetBar, &rail, &tuning})
 		addAndMakeVisible(part);
 	for (auto *dock : std::initializer_list<juce::Component *>{&sequencer, &mixer, &keyboard})
 		addChildComponent(dock);
@@ -134,7 +134,7 @@ void Desk::resized()
 {
 	auto area = getLocalBounds().reduced(MARGIN, 0).withTrimmedBottom(MARGIN);
 	auto top = area.removeFromTop(TOP);
-	logo.setBounds(top.removeFromLeft(172));
+	project.setBounds(top.removeFromLeft(172));
 	if (fullScreenButton.isVisible())
 	{
 		fullScreenButton.setBounds(top.removeFromRight(38).withSizeKeepingCentre(38, 38));

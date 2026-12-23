@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "StandaloneWindow.h"
+#include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
+#include "StandaloneWindow.h"
+#include "core/ProjectManager.h"
 
 // Keep JUCE's settings location and route both the window close button and system quit through the editor.
 class StandaloneApp final : public juce::JUCEApplication
@@ -10,7 +12,7 @@ public:
 	const juce::String getApplicationName() override { return juce::CharPointer_UTF8(JucePlugin_Name); }
 	const juce::String getApplicationVersion() override { return JucePlugin_VersionString; }
 
-	void initialise(const juce::String &) override
+	void initialise(const juce::String &commandLine) override
 	{
 		juce::PropertiesFile::Options options;
 		options.applicationName = getApplicationName();
@@ -21,18 +23,17 @@ public:
 #endif
 		properties.setStorageParameters(options);
 		auto *settings = properties.getUserSettings();
+		auto holder = std::make_unique<juce::StandalonePluginHolder>(settings, false);
+		lend(*holder, *settings, commandLine);
 		if (juce::Desktop::getInstance().getDisplays().displays.isEmpty())
 		{
-			headless = std::make_unique<juce::StandalonePluginHolder>(settings, false);
-			watchDriver(*headless);
+			headless = std::move(holder);
 			return;
 		}
 		const auto colour = juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
-		window = std::make_unique<StandaloneWindow>(getApplicationName(), colour, settings, false);
-		watchDriver(*window->pluginHolder);
+		window = std::make_unique<StandaloneWindow>(getApplicationName(), colour, std::move(holder));
 		window->setVisible(true);
-		if (settings != nullptr)
-			standaloneDisplay::restore(*window, *settings);
+		standaloneDisplay::restore(*window, *settings);
 	}
 
 	void systemRequestedQuit() override
@@ -58,11 +59,16 @@ public:
 	}
 
 private:
-	// The application owns the audio device: its Xruns are those of the driver.
-	static void watchDriver(juce::StandalonePluginHolder &holder)
+	// The application owns the audio device, whose Xruns are those of the driver, and keeps the project; it may be started with one.
+	static void lend(juce::StandalonePluginHolder &holder, juce::PropertySet &settings, const juce::String &commandLine)
 	{
-		if (auto *synth = dynamic_cast<GrmMonolithAudioProcessor *>(holder.processor.get()))
-			synth->loadGauge().driverCount = [&devices = holder.deviceManager] { return devices.getXRunCount(); };
+		auto *synth = dynamic_cast<GrmMonolithAudioProcessor *>(holder.processor.get());
+		if (synth == nullptr)
+			return;
+		synth->loadGauge().driverCount = [&devices = holder.deviceManager] { return devices.getXRunCount(); };
+		synth->runAlone(holder.deviceManager, settings);
+		if (const auto path = commandLine.unquoted(); juce::File::isAbsolutePath(path) && juce::File(path).existsAsFile())
+			synth->standalone()->project.open(juce::File(path));
 	}
 
 	juce::ApplicationProperties properties;

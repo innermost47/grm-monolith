@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "NavRail.h"
+#include "../PluginProcessor.h"
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
 #include "../style/Textures.h"
@@ -51,9 +52,10 @@ private:
 NavRail::NavRail(UiContext &context) : ui(context)
 {
 	using instrument::MainView;
-	for (const auto &[name, icon, view] : {std::tuple{"Overview", ui::IconId::viewOverview, MainView::Overview}, {"Focus", ui::IconId::viewFocus, MainView::Focus}, {"Gestures", ui::IconId::viewGestures, MainView::Gestures}, {"Room", ui::IconId::viewRoom, MainView::Room}})
+	const auto named = [](MainView view) { return juce::String(instrument::MAIN_VIEW_NAMES[static_cast<int>(view)]); };
+	for (const auto &[icon, view] : {std::pair{ui::IconId::viewOverview, MainView::Overview}, {ui::IconId::viewFocus, MainView::Focus}, {ui::IconId::viewGestures, MainView::Gestures}, {ui::IconId::viewRoom, MainView::Room}})
 	{
-		views.push_back({view, std::make_unique<Item>(name, icon)});
+		views.push_back({view, std::make_unique<Item>(named(view), icon)});
 		auto &item = *views.back().second;
 		item.onClick = [this, view = view] { ui.show(view, -1); };
 		addAndMakeVisible(item);
@@ -70,10 +72,14 @@ NavRail::NavRail(UiContext &context) : ui(context)
 		};
 		addAndMakeVisible(*docks.back());
 	}
-	look = std::make_unique<Item>("Look", ui::IconId::viewLook);
+	look = std::make_unique<Item>(named(MainView::Look), ui::IconId::viewLook);
 	look->setTooltip("The look of this project: its skin, and those of its modules");
 	look->onClick = [this] { ui.show(MainView::Look, -1); };
 	addAndMakeVisible(*look);
+	home = std::make_unique<Item>("Home", ui::IconId::home);
+	home->setTooltip(ui.processor.isHostDriven() ? "MIDI, folders and display" : "Projects, audio, MIDI, folders and display");
+	home->onClick = [this] { ui.home(); };
+	addAndMakeVisible(*home);
 	refresh();
 }
 
@@ -101,6 +107,8 @@ void NavRail::paint(juce::Graphics &g)
 void NavRail::resized()
 {
 	auto area = getLocalBounds().reduced(6, 6);
+	home->setBounds(area.removeFromBottom(VIEW_HEIGHT));
+	area.removeFromBottom(GAP);
 	look->setBounds(area.removeFromBottom(VIEW_HEIGHT));
 	area.removeFromTop(TITLE);
 	for (auto &[view, item] : views)

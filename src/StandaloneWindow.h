@@ -8,7 +8,14 @@
 class StandaloneWindow final : public WorkAreaWindow<juce::StandaloneFilterWindow>
 {
 public:
-	using WorkAreaWindow::WorkAreaWindow;
+	template <class... Args>
+	explicit StandaloneWindow(Args &&...args) : WorkAreaWindow(std::forward<Args>(args)...)
+	{
+		// The home of the instrument does what this menu did.
+		for (auto *child : getChildren())
+			if (auto *button = dynamic_cast<juce::TextButton *>(child); button != nullptr && button->getButtonText() == "Options")
+				button->setVisible(false);
+	}
 
 	void closeButtonPressed() override
 	{

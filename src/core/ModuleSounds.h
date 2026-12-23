@@ -20,6 +20,7 @@ namespace instrument
 
 		// Named after their preset, and after their instrument too when the preset has several.
 		static const std::vector<ModuleSound> &factory();
+		static std::optional<ModuleSound> ofPreset(const juce::String &title, int module); // of a factory preset, as it is there
 		static bool carries(const std::string &suffix);
 		static ModuleSound capture(const State &state, int module);
 		static void apply(State &state, int module, const ModuleSound &sound);

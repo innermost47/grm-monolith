@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "IconButton.h"
+#include "LogoPanel.hpp"
+#include "MenuPill.h"
+#include "ProjectFlow.h"
+#include "UiContext.h"
+
+// The name of the plugin and, without a DAW, that of the project under it: its menu, and whether its file is up to date.
+class ProjectBar final : public juce::Component, private FrameClock::Listener
+{
+public:
+	ProjectBar(UiContext &context, ProjectFlow *flow); // null inside a DAW, which keeps the project itself
+	~ProjectBar() override;
+	void resized() override;
+
+private:
+	void frame(double elapsedSeconds) override;
+	void refresh();
+	void showMenu();
+
+	UiContext &ui;
+	ProjectFlow *flow;
+	LogoPanel logo{"GRM Monolith"};
+	MenuPill name{"Project"};
+	IconButton save{ui::IconId::floppyDisk, "Save the project (Ctrl+S)", IconButton::Behaviour::momentary};
+	double sinceLook = 0.0;
+};

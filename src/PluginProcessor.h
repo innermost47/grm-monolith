@@ -25,6 +25,7 @@
 #include "core/ScreenKeys.h"
 #include "core/SequencerTake.h"
 #include "core/SolverThread.h"
+#include "core/StandaloneSession.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
 #include "models/PatternModel.hpp"
@@ -51,6 +52,9 @@ public:
 	instrument::EditHistory& edits() { return history; }
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
+	// Given by the standalone application, null inside a DAW.
+	void runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings) { alone = std::make_unique<instrument::StandaloneSession>(*this, devices, settings); }
+	instrument::StandaloneSession *standalone() { return alone.get(); }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 	void releaseResources() override;
@@ -73,6 +77,8 @@ public:
 
 	void getStateInformation(juce::MemoryBlock& destData) override;
 	void setStateInformation(const void* data, int sizeInBytes) override;
+	std::unique_ptr<juce::XmlElement> sessionXml(); // all that a session keeps
+	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
 	void syncPatternSound();
 	void recallPatternSound();
 	instrument::PatternSound currentSound() const { return soundSync->liveSound(); }
@@ -131,6 +137,7 @@ private:
 	instrument::InternalClock internalClock;
 	instrument::Metronome metronome;
 	instrument::LoadGauge load;
+	std::unique_ptr<instrument::StandaloneSession> alone;
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace loadTrace;
 #endif

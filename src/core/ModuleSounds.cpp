@@ -20,6 +20,8 @@ namespace instrument
 	{
 		constexpr const char *FILE_TAG = "MODULE_SOUND";
 
+		juce::String titleOf(const juce::String &preset) { return preset.fromLastOccurrenceOf("/", false, false).trim(); }
+
 		// The suffixes a sound is made of, in the order of the registry.
 		const std::vector<std::string> &suffixes()
 		{
@@ -74,7 +76,7 @@ namespace instrument
 					if (heard && std::find(found.begin(), found.end(), sound) == found.end())
 						found.push_back(std::move(sound));
 				}
-				const auto title = preset.fromLastOccurrenceOf("/", false, false).trim().toStdString();
+				const auto title = titleOf(preset).toStdString();
 				for (std::size_t i = 0; i < found.size(); ++i)
 				{
 					const auto named = [&](const ModuleSound &one)
@@ -95,6 +97,15 @@ namespace instrument
 			return sounds;
 		}();
 		return all;
+	}
+
+	std::optional<ModuleSound> ModuleSounds::ofPreset(const juce::String &title, int module)
+	{
+		for (const auto &name : PresetManager::factoryNames())
+			if (titleOf(name) == title)
+				if (const auto parameters = PresetManager::factorySound(name))
+					return extract(*parameters, module);
+		return std::nullopt;
 	}
 
 	ModuleSound ModuleSounds::capture(const State &state, int module)

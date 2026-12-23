@@ -40,5 +40,11 @@ namespace instrument
 				v.skins[m] = skins[m].load();
 			return v;
 		}
+		void write(const LookValues &v)
+		{
+			skin.store(v.skin);
+			for (std::size_t m = 0; m < skins.size(); ++m)
+				skins[m].store(v.skins[m]);
+		}
 	};
 }

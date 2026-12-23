@@ -29,5 +29,6 @@ struct UiContext
 	// Shows `view`, on `module` when it is given.
 	std::function<void(instrument::MainView view, int module)> show;
 	std::function<void(const juce::String &parameterId)> touched; // a hand is on this knob
+	std::function<void()> home; // opens it over the window
 	bool blink = true; // of what waits: a MIDI controller to learn, a pattern to start
 };
