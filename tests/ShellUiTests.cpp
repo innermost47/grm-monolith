@@ -12,6 +12,7 @@
 #include "widgets/SequencerDock.h"
 #include "models/SongPlace.hpp"
 #include "widgets/ModuleCard.h"
+#include "widgets/ParamIcon.h"
 #include "widgets/TransportBar.h"
 #include <cstdio>
 
@@ -164,6 +165,28 @@ int main(int argc, char **argv)
 		check(song.metronome.load(), "a session remembers its metronome");
 		song.metronome.store(false);
 	}
+
+	// What plays a module is chosen on its card.
+	for (const char *suffix : {"keyboard", "sequencer", "keytrack"})
+	{
+		const juce::String id = juce::String("m1_") + suffix;
+		auto *button = named<IconButton>(editor, id);
+		auto *route = button != nullptr ? button->findParentComponentOfClass<ParamIcon>() : nullptr;
+		const auto read = [&] { return state.getRawParameterValue(id)->load(); };
+		const float before = read();
+		if (route != nullptr)
+		{
+			button->setToggleState(!button->getToggleState(), juce::sendNotificationSync);
+			flushChanges();
+		}
+		check(route != nullptr && read() == 1.0f - before && route->getParentComponent()->getLocalBounds().contains(route->getBounds()), "a card routes the keys, the steps and the notes");
+		set(state, id, before);
+	}
+	set(state, "m1_power", 0.0f);
+	frames(editor);
+	check(named<IconButton>(editor, "m1_keyboard") == nullptr, "a module that is off has none");
+	set(state, "m1_power", 1.0f);
+	frames(editor);
 
 	// Overview: with nothing docked, a card gives the room it has to the knobs that did not fit.
 	{

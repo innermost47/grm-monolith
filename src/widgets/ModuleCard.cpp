@@ -14,6 +14,7 @@
 namespace
 {
 	constexpr int HEAD = 42, NAMES = 128, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, ROWS = 3, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
+	constexpr int ROUTE = 22, ROUTES_GAP = 4, ROUTES_FOOT = 5; // px
 	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
 	// Those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
@@ -38,7 +39,11 @@ namespace
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
 	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"), sounds(context, m),
-	  focus(instrument::MODULE_NAMES[m]), name(context, m), body(context, m), geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
+	  focus(instrument::MODULE_NAMES[m]), name(context, m), body(context, m),
+	  keys(context, prefix + "keyboard", ui::moduleColour(m), ui::IconId::roll, "The keys of the keyboard play it"),
+	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
+	  pitch(context, prefix + "keytrack", ui::moduleColour(m), ui::IconId::routePitch, "Follows the notes: its body is tuned to each key; off, every key plays the body as it is"),
+	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, m, GestureSlot::Layout::Card)
 {
@@ -57,7 +62,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	body.setHead(HEAD);
-	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &name, &geom, &material, &exciter, &gestures})
+	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	suffixes = knobSuffixes();
@@ -75,6 +80,9 @@ void ModuleCard::refresh()
 	settings.setVisible(!off);
 	source.setVisible(!off && SourcePage::has(watcher.exciter()));
 	source.setButtonText(SourcePage::nameOf(watcher.exciter()));
+	for (auto *route : {&keys, &steps, &pitch})
+		route->setVisible(!off);
+	steps.setEnabled(!watcher.playsItself());
 	material.setEnabled(watcher.view("material").heard);
 	geom.setAlpha(off ? 0.5f : 1.0f);
 	exciter.setEnabled(!off);
@@ -142,6 +150,7 @@ void ModuleCard::resized()
 	const int bodyHeight = rows == 0 ? space : rows > ROWS ? juce::jlimit(BODY_FULL, BODY_MAX, space + HEAD - rows * KNOB_ROW) : juce::jlimit(BODY_MIN, BODY_MAX - 70, spare * 3 / 5 + 20);
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
+	layRoutes();
 	head.reduce(PAD, 0);
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));
@@ -177,6 +186,17 @@ void ModuleCard::resized()
 		auto &knob = *heard[static_cast<std::size_t>(shown)];
 		knob.setVisible(true);
 		knob.setBounds(area.getX() + area.getWidth() * (shown % COLUMNS) / COLUMNS, area.getY() + shown / COLUMNS * height, area.getWidth() / COLUMNS, height);
+	}
+}
+
+// At the foot of the drawing, across from the note it sounds.
+void ModuleCard::layRoutes()
+{
+	auto row = body.getBounds().reduced(PAD, 0).withTrimmedBottom(ROUTES_FOOT).removeFromBottom(ROUTE);
+	for (auto *route : {&pitch, &steps, &keys})
+	{
+		route->setBounds(row.removeFromRight(ROUTE));
+		row.removeFromRight(ROUTES_GAP);
 	}
 }
 

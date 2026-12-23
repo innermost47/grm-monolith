@@ -12,6 +12,7 @@
 #include "InstrumentMenu.h"
 #include "ModuleSoundButton.h"
 #include "ControlCell.h"
+#include "ParamIcon.h"
 #include "ParamMenu.h"
 
 // A module at a glance, in Overview: its body, what it is made of, the knobs that are heard, and its gestures.
@@ -26,6 +27,7 @@ public:
 
 private:
 	void refresh();
+	void layRoutes();
 
 	UiContext &ui;
 	const int module;
@@ -37,6 +39,7 @@ private:
 	juce::TextButton focus, source;
 	InstrumentName name;
 	BodyView body;
+	ParamIcon keys, steps, pitch; // what plays it, and whether its body follows the notes
 	ParamMenu geom, material, exciter;
 	std::unique_ptr<ParamMenu> instrument;
 	std::string instrumentId;
