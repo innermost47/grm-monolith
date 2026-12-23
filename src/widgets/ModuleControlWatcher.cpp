@@ -116,8 +116,11 @@ bool ModuleControlWatcher::bodyOff() const
 bool ModuleControlWatcher::hasDirectInput() const
 {
 	return read("keyboard") != 0 || read(instrument::SEQ_ROUTE_ID) != 0 ||
-		(hasStringOptions() && read("string_set") == instrument::Tanpura && read(instrument::AUTO_TANPURA_ID) != 0);
+		playsItself();
 }
+
+bool ModuleControlWatcher::isTanpura() const { return hasStringOptions() && read("string_set") == instrument::Tanpura; }
+bool ModuleControlWatcher::playsItself() const { return isTanpura() && read(instrument::AUTO_TANPURA_ID) != 0; }
 
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {

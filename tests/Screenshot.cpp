@@ -13,7 +13,7 @@
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
 //   GrmScreenshot <file.png> [name=value ...]
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
-// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), width, height;
+// a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
 // alone=1: as the standalone application, with a few projects behind it; press: buttons, by their names, one after the other between commas; bars: of each track, between commas; scroll: the notches the
 // notes of an open phrase go up.
 int main(int argc, char **argv)
@@ -100,7 +100,7 @@ int main(int argc, char **argv)
 	GrmMonolithPluginEditor editor(*processor);
 	editor.setSize(options.getIntAttribute("width", Desk::WIDTH), options.getIntAttribute("height", Desk::HEIGHT));
 	grmtest::editor::openAside(editor);
-	for (int i = 0; i < 40; ++i) // no screen gives them there
+	for (int i = 0; i < options.getIntAttribute("frames", 40); ++i) // no screen gives them there
 	{
 		if (i == 5 && options.hasAttribute("press"))
 			for (const auto &name : juce::StringArray::fromTokens(options.getStringAttribute("press"), ",", {}))

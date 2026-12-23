@@ -135,6 +135,7 @@ private:
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::PhraseRecorder phraseRecorder;
 	instrument::PhrasePlayer phrasePlayer{sequencer, &phraseRecorder};
+	void followDrones(bool playing);
 	void followPhrases(int pattern, double launchPpq, bool patternsMode);
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
 	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;

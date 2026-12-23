@@ -30,6 +30,43 @@ namespace grmtest
 			return std::abs(a / b - 1.0) < GOLDEN_TOLERANCE;
 		}
 
+		// The lane of a tanpura that plays by itself: allowed or not while the transport runs, and started at rest.
+		bool checkDroneSwitches(const Model &model)
+		{
+			const auto loudness = [&model](bool playing, unsigned rolling, unsigned resting)
+			{
+				auto engine = std::make_unique<Engine>();
+				engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+				engine->updateModel(model);
+				engine->setDrones(rolling, resting);
+				juce::AudioBuffer<float> block(2, RENDER_BLOCK_SIZE);
+				float peak = 0.0f;
+				const auto run = [&](double seconds)
+				{
+					peak = 0.0f;
+					for (int start = 0; start < seconds * DEFAULT_SAMPLE_RATE; start += RENDER_BLOCK_SIZE)
+					{
+						block.clear();
+						engine->beginBlock({playing, start / DEFAULT_SAMPLE_RATE, 60});
+						engine->renderRange(block, 0, RENDER_BLOCK_SIZE);
+						engine->endBlock();
+						peak = std::max(peak, block.getMagnitude(0, RENDER_BLOCK_SIZE));
+					}
+				};
+				run(0.5);
+				const float sounded = peak;
+				engine->setDrones(0, 0);
+				run(3.0); // released, its strings ring on
+				run(1.0); // longer than the time between two strokes: one more would be heard
+				return std::pair(sounded, peak);
+			};
+			const auto [rolling, left] = loudness(true, 1, 0);
+			const auto [resting, leftAtRest] = loudness(false, 0, 1);
+			std::printf("    auto tanpura: %.4f rolling, %.4f once stopped; %.4f at rest, %.4f once stopped\n", rolling, left, resting, leftAtRest);
+			return rolling > 0.0f && resting > 0.0f && left < 0.5f * rolling && leftAtRest < 0.5f * resting &&
+				   loudness(true, 0, 1).first == 0.0f && loudness(false, 1, 0).first == 0.0f;
+		}
+
 		bool checkDrone()
 		{
 			auto settings = ParameterRegistry::defaults();
@@ -79,7 +116,7 @@ namespace grmtest
 				if (peak <= 0.f)
 					return false;
 			}
-			return !path || ListeningCopy::write(audio, ListeningCopy::file(path));
+			return checkDroneSwitches(*model) && (!path || ListeningCopy::write(audio, ListeningCopy::file(path)));
 		}
 
 		bool checkLayout(StringSet set)

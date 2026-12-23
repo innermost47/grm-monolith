@@ -33,6 +33,8 @@ public:
 	int drum() const;
 	bool followsNotes() const { return read("keytrack") != 0; }
 	bool hasDirectInput() const;
+	bool isTanpura() const;
+	bool playsItself() const; // a tanpura alone does
 	juce::String instrument() const;   // what it is called by itself, "Off" while the module is silent
 	juce::String instrumentId() const; // ModuleInstrument::id, empty then
 	instrument::ControlView view(const std::string &suffix) const;

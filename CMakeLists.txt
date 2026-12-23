@@ -386,6 +386,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/StepEditor.cpp
     src/widgets/LoopDial.cpp
     src/widgets/LaneLoop.cpp
+    src/widgets/LaneDrone.cpp
+    src/widgets/ParamIcon.cpp
     src/widgets/SympathyGraph.cpp
     src/widgets/TrackLane.cpp
     src/widgets/TransportBar.cpp

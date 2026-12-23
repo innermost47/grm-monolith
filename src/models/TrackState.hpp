@@ -10,6 +10,7 @@ namespace instrument
 	{
 		// The UI changes requested. Only the audio thread commits it on a bar boundary.
 		std::atomic<bool> requested{true}, running{true};
+		std::atomic<bool> alone{false}; // a tanpura that plays by itself, while the transport is at rest. Never saved.
 		std::atomic<bool> mute{false};
 		std::atomic<bool> solo{false}; // while any track is soloed, only soloed tracks play
 	};

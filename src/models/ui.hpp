@@ -45,6 +45,7 @@ namespace ui {
 		stepsDice,
 		loop,
 		cornersOut,
+		fitWidth,
 		pencil,
 		record,
 		viewOverview,
@@ -59,6 +60,9 @@ namespace ui {
 		frameModules,
 		cross,
 		roll,
+		drone,
+		routeSteps,
+		routePitch,
 		count
 	};
 
@@ -206,6 +210,7 @@ namespace ui {
 		{IconId::stepsDice, "steps-dice.svg"},
 		{IconId::loop, "loop.svg"},
 		{IconId::cornersOut, "corners-out.svg"},
+		{IconId::fitWidth, "fit-width.svg"},
 		{IconId::pencil, "phrase-pencil.svg"},
 		{IconId::settings, "settings.svg"},
 		{IconId::metronome, "metronome.svg"},
@@ -220,6 +225,9 @@ namespace ui {
 		{IconId::frameModules, "frame-modules.svg"},
 		{IconId::cross, "x.svg"},
 		{IconId::roll, "piano-keys.svg"},
+		{IconId::drone, "drone.svg"},
+		{IconId::routeSteps, "route-steps.svg"},
+		{IconId::routePitch, "route-pitch.svg"},
 		}
 	};
 

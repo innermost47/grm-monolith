@@ -6,6 +6,7 @@
 #include "core/PhraseEdit.h"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
+#include "models/StringSet.hpp"
 #include "style/IconLibrary.h"
 #include "core/TrackBars.h"
 #include "widgets/LaneLoop.h"
@@ -183,6 +184,29 @@ int main()
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
 	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && w.processor->viewState().roll[1].load() == 0, "one is taken, the phrase is back");
 	named<PhraseEditor>(*w.editor, "Phrase editor")->close();
+
+	// A tanpura plays by itself: its lane shows its strings, and starts it even at rest.
+	data.isPlaying.store(false);
+	data.currentStep.store(-1);
+	set(state, "m4_geom", static_cast<float>(GEOM_STRING));
+	set(state, "m4_exciter", static_cast<float>(ExciterPluck));
+	set(state, "m4_string_set", static_cast<float>(Tanpura));
+	frames(*w.editor);
+	auto &fourth = data.tracks[3];
+	const auto ribbons = [&] { return named<LaneDrone>(*w.editor, "m4_drone"); };
+	check(named<juce::Button>(w.lane(3), "m4_tanpura_auto") != nullptr, "a tanpura has a button to play by itself");
+	check(ribbons() == nullptr && named<juce::Button>(w.lane(0), "m1_tanpura_auto") == nullptr, "the others have none");
+	set(state, "m4_tanpura_auto", 1.0f);
+	frames(*w.editor);
+	check(ribbons() != nullptr && named<LaneLoop>(*w.editor, "m4_loop") == nullptr, "its strings are there instead of its steps");
+	const auto place = w.lane(3).field(2).getCentre();
+	w.click(w.lane(3), place);
+	check(!data.steps(3)[2].gate.load(), "which are out of reach");
+	check(press(*w.editor, "m4_launch") && fourth.alone.load() && fourth.requested.load(), "its play button starts it at rest");
+	check(press(*w.editor, "m4_launch") && !fourth.alone.load() && fourth.requested.load(), "and stops it, ready for the transport");
+	set(state, "m4_tanpura_auto", 0.0f);
+	frames(*w.editor);
+	check(ribbons() == nullptr && named<LaneLoop>(*w.editor, "m4_loop") != nullptr, "the steps are back");
 
 	auto phrase = data.phrases.edit(3, 1);
 	phrase.enabled = true;

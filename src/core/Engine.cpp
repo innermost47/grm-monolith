@@ -166,7 +166,7 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (!model.modules[i].autoTanpura)
+			if (!model.modules[i].autoTanpura || !(droning >> i & 1u))
 				continue;
 			if (countdown[i] <= 0)
 			{
@@ -324,17 +324,24 @@ namespace instrument
 		endBlock();
 	}
 
-	void Engine::beginBlock(const TransportState &transport)
+	void Engine::followDrones()
 	{
-		if (blockTransport.playing && !transport.playing)
-			for (int m = 0; m < NUM_MODULES; ++m)
+		const unsigned wanted = blockTransport.playing ? dronesRolling : dronesResting, stopped = droning & ~wanted;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (stopped >> m & 1u)
 			{
 				nextStroke[m] = countdown[m] = 0;
 				for (int i = 0; i < AUTO_WIRES; ++i)
 					if (tanpuraVoices[i].isActive())
 						tanpuraVoices[i].releaseModule(m);
 			}
+		droning = wanted;
+	}
+
+	void Engine::beginBlock(const TransportState &transport)
+	{
 		blockTransport = transport;
+		followDrones();
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
 		if (!transport.playing)
 			blockTransport.ppq = nextLfoPpq;
@@ -569,7 +576,7 @@ namespace instrument
 			}
 			const double levelGain = master.toward(levelTarget, mixer::GATE_SMOOTHING);
 			const double masterGain = headroomGain * levelGain, unmastered = 1.0 / (levelGain * levelGain);
-			if (blockTransport.playing)
+			if (droning != 0)
 				tickTanpura();
 			exchangeBridgeMotion();
 			const double keyMix = room.keyRenderer().beginSample();

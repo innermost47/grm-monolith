@@ -265,6 +265,23 @@ void GrmMonolithAudioProcessor::releaseResources()
 	sequencer.playingPattern.store(-1);
 }
 
+// The lane of a tanpura that plays by itself starts and stops it, even at rest.
+void GrmMonolithAudioProcessor::followDrones(bool playing)
+{
+	unsigned rolling = 0, resting = 0;
+	for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
+	{
+		auto &track = sequencer.tracks[static_cast<std::size_t>(t)];
+		if (playing)
+			track.alone.store(false);
+		if (!sequencer.isAudible(t))
+			continue;
+		rolling |= track.running.load() ? 1u << t : 0u;
+		resting |= track.alone.load() ? 1u << t : 0u;
+	}
+	engine.setDrones(rolling, resting);
+}
+
 void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
 	juce::ScopedNoDenormals noDenormals;
@@ -314,6 +331,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();
 	const auto buses = outputBuses(buffer);
+	followDrones(transport.playing);
 	engine.beginBlock(transport);
 	followPhrases(sequencer.playingPattern.load(), 0.0, patternsMode);
 	int cursor = 0;

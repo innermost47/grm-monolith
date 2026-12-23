@@ -38,7 +38,7 @@ namespace instrument
 		bool updateModel(const Model &model);
 		bool acceptsStep(int i) const
 		{
-			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled;
+			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura;
 		}
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
@@ -55,6 +55,8 @@ namespace instrument
 		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.
 		// The modules the mixer leaves heard, one bit each: the others fade out, and still shake their neighbours.
 		void setHeard(unsigned modules) { heard = modules; }
+		// The tanpuras that may play by themselves, one bit for each module: while the transport runs, and at rest.
+		void setDrones(unsigned rolling, unsigned resting) { dronesRolling = rolling; dronesResting = resting; }
 		void setGestures(const GestureSource *source) { sequencerVoice.follow(source); }
 		void setPedalValue(int value);
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
@@ -114,6 +116,8 @@ namespace instrument
 		ModularVoice sequencerVoice;
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
 		int nextStroke[NUM_MODULES]{}, countdown[NUM_MODULES]{};
+		unsigned dronesRolling = EVERY_MODULE, dronesResting = 0, droning = 0; // those of this block
+		void followDrones();
 		void tickTanpura();
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
