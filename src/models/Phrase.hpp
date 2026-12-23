@@ -9,6 +9,7 @@
 #include "models/LfoTarget.hpp"
 #include "models/PhraseAside.hpp"
 #include "models/PhraseNote.hpp"
+#include "models/Quantize.hpp"
 
 namespace instrument
 {
@@ -36,6 +37,7 @@ namespace instrument
 		bool drone = false;						// its pitch is written as a line, not note after note (PhraseLine)
 		std::array<PhraseAside, 2> asides;		// its notes, then its line, while the steps play (RollSwitch)
 		bool chords = false;					// its overlapping notes ring together as under a keyboard; one line that slides otherwise
+		Quantize quantize;						// the grid of what is played
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }

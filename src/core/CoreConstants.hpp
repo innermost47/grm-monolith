@@ -47,6 +47,7 @@ namespace instrument
 	constexpr double PHRASE_MAX_QUARTERS = 262144.0;
 	constexpr int PHRASE_DEFAULT_BARS = 4;
 	constexpr double PHRASE_MIN_NOTE = 1.0 / 64.0; // quarter notes
+	constexpr double PHRASE_WIDEST_GRID = 4.0;	   // the same
 	constexpr float PHRASE_STROKE_TOLERANCE = 0.012f; // travel, for a curve drawn by hand
 	// Recording: a knob is in the hand until it rests this long, and a change that comes after a pause is a jump.
 	constexpr double PHRASE_TOUCH_QUARTERS = 2.0;

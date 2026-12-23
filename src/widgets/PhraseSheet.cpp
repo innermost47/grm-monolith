@@ -3,6 +3,7 @@
 #include "PhraseSheet.h"
 #include <cmath>
 #include "../core/PhraseEdit.h"
+#include "../core/Quantizer.h"
 
 using instrument::Phrase;
 using instrument::PhraseEdit;
@@ -92,6 +93,16 @@ void PhraseSheet::edit(Touched touched, const std::function<void(Phrase &)> &cha
 	change(p);
 	publish(std::move(p), touched);
 	end();
+}
+
+void PhraseSheet::quantize(const instrument::Quantize &grid)
+{
+	edit(Touched::Curves, [&grid](Phrase &p)
+	{
+		p.quantize = grid;
+		if (p.enabled) // the steps have their own
+			instrument::Quantizer::fit(p);
+	});
 }
 
 void PhraseSheet::setView(double start, double end)

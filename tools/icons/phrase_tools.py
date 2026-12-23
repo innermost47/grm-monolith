@@ -54,7 +54,15 @@ def slide():
     return icon.line(112, 178, 144, 78, 14)
 
 
-ICONS = {"roll-chord": chord, "roll-slide": slide, "phrase-pencil": pencil, "phrase-record": record, "play-hand": hand}
+def quantize():
+    """The lines of a grid, and a note that starts on one of them."""
+    icon = Icon()
+    for x in (48, 128, 208):
+        icon.line(x, 30, x, 226, 12)
+    return icon.line(145, 128, 226, 128, 46).line(38, 128, 92, 128, 14)
+
+
+ICONS = {"phrase-quantize": quantize, "roll-chord": chord, "roll-slide": slide, "phrase-pencil": pencil, "phrase-record": record, "play-hand": hand}
 
 
 if __name__ == "__main__":

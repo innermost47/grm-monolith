@@ -4,6 +4,7 @@
 #include <cmath>
 #include "../core/GestureTargets.h"
 #include "../core/NoteTraits.h"
+#include "../core/Quantizer.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
@@ -123,6 +124,23 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 			g.setFont(juce::FontOptions(std::min(frame.rowHeight(), 9.0f), juce::Font::bold));
 			g.drawText(juce::String(instrument::Tuning::noteName(n.note)), box.withTrimmedLeft(4.0f), juce::Justification::centredLeft, false);
 		}
+	}
+}
+
+void PhrasePainter::played(juce::Graphics &g, const ui::PhraseFrame &frame, const Phrase &phrase, juce::Colour colour)
+{
+	g.setColour(colour);
+	for (const auto &n : phrase.notes)
+	{
+		if (n.drift == 0.0)
+			continue;
+		const auto row = frame.bounds(n);
+		const float hand = frame.x(n.start + n.drift), grid = frame.x(instrument::Quantizer::turned(phrase, n) ? phrase.loopEnd : n.start);
+		const auto way = juce::Rectangle<float>::leftTopRightBottom(std::min(hand, grid), row.getCentreY() - 0.5f, std::max(hand, grid), row.getCentreY() + 0.5f);
+		const auto mark = juce::Rectangle<float>(hand - 0.75f, row.getY(), 1.5f, row.getHeight()).reduced(0.0f, 0.18f * row.getHeight());
+		for (const auto &part : {way, mark})
+			if (const auto seen = part.getIntersection(frame.area); !seen.isEmpty())
+				g.fillRect(seen);
 	}
 }
 

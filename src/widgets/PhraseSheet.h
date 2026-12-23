@@ -35,6 +35,7 @@ public:
 	void publish(instrument::Phrase phrase, Touched touched);
 	void end();
 	void edit(Touched touched, const std::function<void(instrument::Phrase &)> &change);
+	void quantize(const instrument::Quantize &grid);
 
 	// What its notes depend on besides, for whoever draws them.
 	const instrument::NoteVoice &getVoice() const { return voice; }

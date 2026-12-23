@@ -14,6 +14,10 @@ namespace instrument
 	{
 	public:
 		void add(const PhraseTouch &touch, Phrase &phrase); // to be arranged once all are added
+		// On a grid a note may go further than the hand: it is written once the playhead, now at `position`, is beyond it,
+		// not to be heard twice.
+		bool waits() const { return !waiting.empty(); }
+		bool follow(double position, Phrase &phrase); // whether it wrote something
 		// Closes the gestures in progress.
 		void finish(Phrase &phrase);
 
@@ -28,13 +32,22 @@ namespace instrument
 			double position = 0.0, song = 0.0;
 			float velocity = 0.0f;
 		};
+		struct Waiting
+		{
+			int note = 0;
+			double position = 0.0, length = 0.0; // as it was played, across the end of the loop if it was held there
+			float velocity = 0.0f;
+			double released = 0.0; // the playhead then
+		};
 		void knob(const PhraseTouch &touch, Phrase &phrase);
 		void key(const PhraseTouch &touch, Phrase &phrase);
 		void close(int target, Phrase &phrase);
 		void release(int note, double position, double song, Phrase &phrase);
+		void write(const Waiting &stroke, Phrase &phrase);
 		std::array<Stroke, LfoRateBase> strokes;
 		std::array<std::optional<Key>, 128> keys;
 		Phrase::Notes played;
+		std::vector<Waiting> waiting;
 		double lastPosition = 0.0, lastSong = 0.0;
 	};
 }

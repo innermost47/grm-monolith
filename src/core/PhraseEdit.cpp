@@ -132,11 +132,15 @@ namespace instrument
 			// What was sounding before the stretch stops there, what was in it is replaced.
 			erase(phrase, lane(NOTE_LANE), at, end);
 			for (auto &n : phrase.notes)
-				if (n.start < at)
-					n.length = std::min(n.length, at - n.start);
+				if (n.start < at && n.end() > at)
+				{
+					n.length = at - n.start;
+					n.settle(phrase.quantize.on());
+				}
 			for (auto n : clip.notes)
 			{
 				n.start += at;
+				n.settle(phrase.quantize.on());
 				if (n.start < end)
 					phrase.notes.push_back(n);
 			}
@@ -299,6 +303,8 @@ namespace instrument
 				tail.start = time;
 				tail.length = n.end() - time;
 				n.length = time - n.start;
+				n.settle(phrase.quantize.on());
+				tail.settle(phrase.quantize.on());
 				phrase.notes.push_back(tail);
 			}
 		}
@@ -311,6 +317,8 @@ namespace instrument
 			for (auto &n : phrase.notes)
 				if (n.start >= from && n.start < to)
 				{
+					if (quarters != 0.0)
+						n.settle(phrase.quantize.on());
 					n.start = std::max(0.0, n.start + quarters);
 					n.note += semitones;
 				}

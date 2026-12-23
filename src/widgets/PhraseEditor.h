@@ -15,6 +15,7 @@
 #include "MenuPill.h"
 #include "NoteTools.h"
 #include "NumberDrag.h"
+#include "QuantizePill.h"
 #include "TrackKnobs.h"
 #include "UiContext.h"
 
@@ -77,6 +78,7 @@ private:
 	bool offered = false; // the breath, to a drone
 	instrument::RollKind playing = instrument::RollKind::Steps; // as it is shown
 	juce::ComboBox snap;
+	QuantizePill quantize;
 	IconButton lock, chords, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};

@@ -60,8 +60,18 @@ namespace instrument
 			takes[t].add(touch, phrases[t]);
 		}
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			if (const auto i = static_cast<std::size_t>(t); changed[i])
+		{
+			const auto i = static_cast<std::size_t>(t);
+			if (takes[i].waits())
+			{
+				if (!changed[i])
+					phrases[i] = data.phrases.edit(pattern, t);
+				const double position = data.phrasePattern.load() == pattern ? data.phrasePositions[i].load() : -1.0;
+				changed[i] = takes[i].follow(position, phrases[i]) || changed[i];
+			}
+			if (changed[i])
 				data.phrases.set(pattern, t, std::move(phrases[i]));
+		}
 	}
 
 	void SequencerTake::commit()

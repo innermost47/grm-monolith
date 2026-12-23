@@ -9,7 +9,8 @@
 class Popover final : public juce::Component
 {
 public:
-	Popover(juce::Component &from, std::unique_ptr<juce::Component> content); // which has its size
+	enum class Side { Under, Above }; // of what opened it, where there is room
+	Popover(juce::Component &from, std::unique_ptr<juce::Component> content, Side side = Side::Under); // the content has its size
 	void close() { setVisible(false); }
 
 	void paint(juce::Graphics &g) override;
@@ -24,4 +25,5 @@ private:
 	juce::Rectangle<int> panel() const;
 	juce::Component::SafePointer<juce::Component> origin;
 	const std::unique_ptr<juce::Component> held;
+	const Side wanted;
 };

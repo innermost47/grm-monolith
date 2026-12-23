@@ -122,6 +122,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MidiRoutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhrasePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Quantizer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseEdit.cpp
@@ -407,6 +408,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PhraseCurve.cpp
     src/widgets/PhraseCurveHead.cpp
     src/widgets/PhraseKeys.cpp
+    src/widgets/QuantizePanel.cpp
+    src/widgets/QuantizePill.cpp
+    src/widgets/ValueKnob.cpp
     src/widgets/PhraseEditor.cpp
     src/widgets/RollCard.cpp
     src/widgets/LanePhrase.cpp

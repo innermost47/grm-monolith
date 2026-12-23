@@ -6,6 +6,7 @@
 #include "core/PhraseEvents.h"
 #include "core/PhraseLine.h"
 #include "core/ProjectManager.h"
+#include "core/Quantizer.h"
 #include "core/StandaloneSession.h"
 #include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
@@ -17,7 +18,7 @@
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
 // alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
-// notes of an open phrase go up; drone=1: the first module plays a line.
+// notes of an open phrase go up; drone=1: the first module plays a line; hand=1: chords as a hand plays them, brought to a grid.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -90,6 +91,14 @@ int main(int argc, char **argv)
 		instrument::PhraseEvents::write(phrase, instrument::LfoToot, 3.5, 0.0f);
 		instrument::PhraseEvents::write(phrase, instrument::LfoCall, 9.0, 0.0f);
 		instrument::PhraseEvents::write(phrase, instrument::LfoToot, 13.5, 0.0f);
+	}
+	if (options.getBoolAttribute("hand"))
+	{
+		phrase.chords = true;
+		phrase.notes = {{0.07, 1.8, 48, 0.8f}, {0.04, 0.8, 60, 0.7f}, {1.09, 0.7, 64, 0.5f}, {1.93, 0.9, 67, 0.8f}, {2.04, 1.9, 43, 0.6f}, {3.06, 0.4, 65, 0.5f}, {3.45, 0.5, 64, 0.7f},
+						{4.08, 1.9, 45, 0.8f}, {3.95, 0.9, 60, 0.6f}, {4.93, 0.5, 64, 0.5f}, {5.57, 0.5, 69, 0.8f}, {6.05, 1.8, 41, 0.7f}, {5.96, 1.8, 65, 0.6f}, {6.1, 1.7, 69, 0.6f}};
+		phrase.quantize = {0.5, false, 0.8f};
+		instrument::Quantizer::fit(phrase);
 	}
 	phrase.arrange();
 	data.phrases.set(0, 0, phrase);

@@ -85,6 +85,7 @@
 #include "cases/NoteDelayTest.h"
 #include "cases/PhraseTest.h"
 #include "cases/TrackChordsTest.h"
+#include "cases/QuantizeTest.h"
 #include "cases/RollsTest.h"
 #include "cases/StepCurveTest.h"
 #include "cases/PatternSoundTest.h"
@@ -189,6 +190,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PatternTest>());
 		runner.add(std::make_unique<PhraseTest>());
 		runner.add(std::make_unique<TrackChordsTest>());
+		runner.add(std::make_unique<QuantizeTest>());
 		runner.add(std::make_unique<RollsTest>());
 		runner.add(std::make_unique<StepCurveTest>());
 		runner.add(std::make_unique<DrumTest>());

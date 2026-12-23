@@ -10,6 +10,7 @@
 #include "widgets/PianoLayout.h"
 #include "widgets/ParamKnob.h"
 #include "widgets/PhraseEditor.h"
+#include "widgets/QuantizePanel.h"
 #include "widgets/SequencerDock.h"
 #include <cmath>
 #include <cstdio>
@@ -309,6 +310,79 @@ int main()
 		sequence.phrases.set(0, 0, written);
 		frames(editor);
 		check(now() == written, "the window goes through the moment the player stops");
+	}
+
+	// The grid of what was played.
+	{
+		auto &sequence = processor->getSequencerData();
+		const auto written = now();
+		const int row = roll->getFrame().lowest() + 2;
+		auto hand = written;
+		hand.chords = true;
+		hand.quantize = {};
+		hand.notes = {{1.06, 0.7, row, 0.8f}, {2.11, 0.7, row + 2, 0.8f}, {4.93, 0.7, row + 4, 0.8f}};
+		sequence.phrases.set(0, 0, hand);
+		frames(editor);
+		const auto played = now();
+		const auto starts = [&](double a, double b, double c)
+		{
+			const auto notes = now().notes;
+			return notes.size() == 3 && std::abs(notes[0].start - a) < 1e-4 && std::abs(notes[1].start - b) < 1e-4 && std::abs(notes[2].start - c) < 1e-4;
+		};
+		const auto choose = [&](const juce::String &what)
+		{
+			if (auto *choice = findVisible<juce::TextButton>(editor, [&](const auto &b) { return b.getButtonText() == what && dynamic_cast<Segments *>(b.getParentComponent()) != nullptr; }))
+				choice->onClick();
+			frames(editor);
+		};
+		auto *pill = named<MenuPill>(editor, "Quantize");
+		check(pill != nullptr && pill->getChoice() == "As played", "nothing is brought to a grid unless it is asked");
+		if (pill != nullptr)
+		{
+			dragMouse(*roll, noteAt(2.4, row + 2), noteAt(2.4, row + 2)); // it is chosen
+			pill->onClick();
+			frames(editor);
+			auto *panel = named<QuantizePanel>(editor, "Quantize panel");
+			check(panel != nullptr, "the button opens the grid beside it");
+			choose("1/4");
+			check(starts(1.0, 2.0, 5.0) && pill->getChoice() == "1/4" && roll->chosen().size() == 1 && roll->chosen().front() == now().notes[1], "each note goes to its place, and what was chosen stays chosen");
+			auto *strength = named<juce::Slider>(editor, "Strength");
+			check(strength != nullptr, "a knob says how far they go");
+			if (strength != nullptr)
+			{
+				strength->onDragStart();
+				for (const double v : {0.9, 0.7, 0.5})
+					strength->setValue(v, juce::sendNotificationSync);
+				strength->onDragEnd();
+				frames(editor);
+				check(starts(1.03, 2.055, 4.965) && pill->getChoice() == "1/4, 50 %", "half of the way leaves half of the hand's time, and the button says it");
+				processor->edits().move(false);
+				frames(editor);
+				check(starts(1.0, 2.0, 5.0) && near(strength->getValue(), 1.0), "one undo for the whole turn, and the panel follows it");
+			}
+			if (auto *triplets = named<juce::Button>(editor, "Triplets"))
+			{
+				triplets->setToggleState(true, juce::dontSendNotification);
+				triplets->onClick();
+				frames(editor);
+			}
+			check(starts(4.0 / 3.0, 2.0, 14.0 / 3.0), "triplets are three in the time of two");
+			choose("As played");
+			check(now().notes == played.notes && pill->getChoice() == "As played", "and as played, they are where the hand put them");
+			choose("1/4");
+			auto *window = named<Popover>(editor, "Popover");
+			if (window != nullptr)
+				window->close();
+			dragMouse(*roll, noteAt(2.4, row + 2), noteAt(3.4, row + 2), juce::ModifierKeys::commandModifier);
+			frames(editor);
+			const double put = now().notes[1].start;
+			check(now().notes[1].placed && put > 2.8 && put < 3.2, "a note moved by the mouse is placed there");
+			sequence.phrases.set(0, 0, [&] { auto p = now(); p.locked[instrument::NOTE_LANE] = true; return p; }());
+			frames(editor);
+			check(!pill->isEnabled(), "locked notes have no grid to go to");
+		}
+		sequence.phrases.set(0, 0, written);
+		frames(editor);
 	}
 
 	// Two fingers on a pad, or a wheel.

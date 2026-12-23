@@ -6,6 +6,7 @@
 #include "../core/NoteTraits.h"
 #include "../core/PhraseEdit.h"
 #include "../core/PhraseEvents.h"
+#include "../core/Quantizer.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/MenuPlace.h"
@@ -17,6 +18,7 @@ using instrument::NOTE_LANE;
 using instrument::Phrase;
 using instrument::PhraseEdit;
 using instrument::PhraseNote;
+using instrument::Quantizer;
 using Touched = PhraseSheet::Touched;
 
 namespace
@@ -28,8 +30,8 @@ namespace
 	constexpr double AROUND = 2.0;	  // semitones left beyond a note that is brought in sight
 	constexpr float BEYOND = 2.5f;	  // px, of the mark of a note out of sight
 	constexpr float GOOD_ROW = 15.0f, LINED_ROW = 7.0f; // px, the least for a line under each
-	constexpr float BLACK_ROW = 0.55f, ROW_LINE = 0.13f, OCTAVE_LINE = 0.45f; // opacity
-	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock, Silence, HoldAll, RemoveEvent, Event };
+	constexpr float PLAYED = 0.55f, BLACK_ROW = 0.55f, ROW_LINE = 0.13f, OCTAVE_LINE = 0.45f; // opacity
+	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock, Silence, HoldAll, RemoveEvent, ToGrid, AsPlayed, Event };
 	constexpr double MAGNET = 0.25;	 // semitones around a key that fall on it
 	constexpr float EVENT = 12.0f, EVENT_GAP = 2.0f; // px, of a line of events at the top
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
@@ -56,9 +58,18 @@ void PhraseRoll::resized()
 
 void PhraseRoll::follow()
 {
-	// What is taken and is no longer there was changed elsewhere.
+	// What is taken and is no longer there was changed elsewhere, or brought to the grid: it was played at the same time then.
 	const auto &notes = sheet.drawn().notes;
-	taken.erase(std::remove_if(taken.begin(), taken.end(), [&](const auto &n) { return std::find(notes.begin(), notes.end(), n) == notes.end(); }), taken.end());
+	Phrase::Notes still;
+	for (const auto &n : taken)
+	{
+		auto now = std::find(notes.begin(), notes.end(), n);
+		if (now == notes.end() && drag == Drag::None)
+			now = std::find_if(notes.begin(), notes.end(), [&n](const auto &o) { return Quantizer::isSame(n, o); });
+		if (now != notes.end())
+			still.push_back(*now);
+	}
+	taken = std::move(still);
 	const std::pair now{sheet.getPattern(), sheet.getTrack()};
 	if (std::exchange(place, now) != now)
 	{
@@ -202,6 +213,8 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 			if (!sings() || !instrument::PhraseEvents::shows(t)) // the line and its events are those curves
 				PhrasePainter::curve(g, frame, p, t, juce::Colour(palette.warmWhite).withAlpha(0.14f), 1.0f, false);
 	PhrasePainter::notes(g, frame, p, sheet.getVoice(), p.enabled ? sheet.ink() : sheet.ink().withMultipliedAlpha(0.6f), true);
+	if (ruled) // no room for it in a lane
+		PhrasePainter::played(g, frame, p, juce::Colour(palette.warmWhite).withAlpha(PLAYED));
 	g.setColour(juce::Colour(palette.warmWhite));
 	for (const auto &n : taken)
 		g.drawRoundedRectangle(frame.bounds(n).expanded(0.5f), 3.0f, 1.6f);
@@ -451,6 +464,7 @@ bool PhraseRoll::addNote(juce::Point<float> position, const juce::ModifierKeys &
 	n.start = t;
 	n.length = std::min(sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS, p.length - t);
 	n.note = juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, frame.note(position.y));
+	n.settle(p.quantize.on());
 	p.notes.push_back(n);
 	taken = {n};
 	sheet.publish(std::move(p), Touched::Notes);
@@ -554,7 +568,10 @@ void PhraseRoll::change(const Phrase &from, const Phrase::Notes &notes, const st
 	for (auto &n : p.notes)
 		if (std::find(notes.begin(), notes.end(), n) != notes.end())
 		{
+			const auto was = std::pair{n.start, n.length};
 			how(n, p.length);
+			if (was != std::pair{n.start, n.length})
+				n.settle(p.quantize.on());
 			now.push_back(n);
 		}
 	taken = std::move(now);
@@ -792,6 +809,8 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 	case Remove:
 	case Delete: sings() ? runDrone(Silence, position) : stretch ? sheet.confirmErase(lane) : confirmTaken(); break;
 	case Split: sheet.edit(Touched::Notes, [&](Phrase &p) { PhraseEdit::split(p, at); }); break;
+	case ToGrid:
+	case AsPlayed: sheet.edit(Touched::Notes, [&](Phrase &p) { Quantizer::hold(p, taken, item == ToGrid); }); break;
 	case Cut:
 	case Copy:
 		// Nothing chosen: the bars in sight, whole.
@@ -819,6 +838,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 				for (auto n : notes.notes)
 				{
 					n.start += start;
+					n.settle(p.quantize.on());
 					p.notes.push_back(n);
 					copies.push_back(n);
 				}
@@ -854,6 +874,12 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 	{
 		menu.addItem(onNote ? Remove : Add, onNote ? "Delete" : "Write a note here", !locked);
 		menu.addItem(Split, "Split the note here", onNote && !locked);
+		if (sheet.drawn().quantize.on())
+		{
+			const auto any = [this](bool placed) { return std::any_of(taken.begin(), taken.end(), [placed](const auto &n) { return n.placed == placed; }); };
+			menu.addItem(ToGrid, "Bring to the grid", any(true) && !locked);
+			menu.addItem(AsPlayed, "Leave as played", any(false) && !locked);
+		}
 	}
 	menu.addItem(Lock, "Lock the notes", true, locked);
 	menu.addSeparator();

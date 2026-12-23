@@ -7,7 +7,7 @@
 
 namespace { constexpr int EDGE = 8, APART = 6; constexpr float CORNER = 24.0f; }
 
-Popover::Popover(juce::Component &from, std::unique_ptr<juce::Component> content) : origin(&from), held(std::move(content))
+Popover::Popover(juce::Component &from, std::unique_ptr<juce::Component> content, Side side) : origin(&from), held(std::move(content)), wanted(side)
 {
 	setName("Popover");
 	addAndMakeVisible(*held);
@@ -27,13 +27,14 @@ void Popover::parentSizeChanged()
 		setBounds(window->getLocalBounds());
 }
 
-// Under what opened it, or above when there is more room, never out of the window.
+// On the side that was asked, or on the other when there is more room, never out of the window.
 juce::Rectangle<int> Popover::panel() const
 {
 	const auto size = held->getLocalBounds().expanded(PADDING);
 	const auto window = getLocalBounds().reduced(EDGE);
 	const auto anchor = origin != nullptr ? getLocalArea(origin.getComponent(), origin->getLocalBounds()) : window.withSizeKeepingCentre(0, 0);
-	const bool under = window.getBottom() - anchor.getBottom() >= juce::jmin(size.getHeight() + APART, anchor.getY() - window.getY());
+	const int needed = size.getHeight() + APART, above = anchor.getY() - window.getY(), below = window.getBottom() - anchor.getBottom();
+	const bool under = wanted == Side::Under ? below >= juce::jmin(needed, above) : above < juce::jmin(needed, below);
 	const auto place = size.withPosition(anchor.getCentreX() - size.getWidth() / 2, under ? anchor.getBottom() + APART : anchor.getY() - APART - size.getHeight());
 	return place.constrainedWithin(window);
 }

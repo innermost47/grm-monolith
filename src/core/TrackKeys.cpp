@@ -28,9 +28,11 @@ namespace instrument
 			const auto *note = asked[k];
 			bool stays = note != nullptr;
 			if (stays && turned)
-				// A breath that fills the loop goes on across its seam, a string is struck again.
-				stays = engine.keepsDriving(track) && (note->start == held.start ||
-					(phrase.looping() && held.end() >= phrase.loopEnd && note->start <= phrase.loopStart));
+			{
+				// A breath that fills the loop goes on across its seam, a string is struck again, unless its key was held there.
+				const bool seam = phrase.looping() && held.end() >= phrase.loopEnd && note->start <= phrase.loopStart;
+				stays = (seam && note->tied) || (engine.keepsDriving(track) && (seam || note->start == held.start));
+			}
 			else if (stays)
 				stays = note->start == held.start || note->start <= since; // the same note, or one a hand has just moved
 			if (stays)

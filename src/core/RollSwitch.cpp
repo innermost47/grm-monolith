@@ -58,6 +58,10 @@ namespace instrument
 			phrase.chords = true;
 		}
 		else
+		{
 			PhraseEdit::takeSteps(phrase, told);
+			for (auto &note : phrase.notes)
+				note.settle(phrase.quantize.on());
+		}
 	}
 }

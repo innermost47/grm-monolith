@@ -248,6 +248,15 @@ namespace instrument
 			noteXml->setAttribute("length", n.length);
 			noteXml->setAttribute("note", n.note);
 			noteXml->setAttribute("vel", static_cast<double>(n.velocity));
+			if (n.drift != 0.0 || n.held != 0.0)
+			{
+				noteXml->setAttribute("drift", n.drift);
+				noteXml->setAttribute("held", n.held);
+			}
+			if (n.placed)
+				noteXml->setAttribute("placed", true);
+			if (n.tied)
+				noteXml->setAttribute("tied", true);
 		}
 	}
 
@@ -256,7 +265,8 @@ namespace instrument
 		Phrase::Notes notes;
 		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
 			notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
-				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)))});
+				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY))),
+				n->getDoubleAttribute("drift"), n->getDoubleAttribute("held"), n->getBoolAttribute("placed"), n->getBoolAttribute("tied")});
 		return notes;
 	}
 
@@ -302,6 +312,15 @@ namespace instrument
 				locked.add(laneId(lane));
 		if (!locked.isEmpty())
 			xml->setAttribute("locked", locked.joinIntoString(" "));
+		if (phrase.quantize != Quantize{})
+		{
+			auto *grid = xml->createNewChildElement("QUANTIZE");
+			grid->setAttribute("grid", phrase.quantize.grid);
+			grid->setAttribute("triplets", phrase.quantize.triplets);
+			grid->setAttribute("strength", static_cast<double>(phrase.quantize.strength));
+			grid->setAttribute("swing", static_cast<double>(phrase.quantize.swing));
+			grid->setAttribute("ends", phrase.quantize.ends);
+		}
 		writeNotes(*xml, phrase.notes);
 		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
 		{
@@ -339,6 +358,14 @@ namespace instrument
 		const auto locked = juce::StringArray::fromTokens(xml.getStringAttribute("locked"), " ", "");
 		for (int lane = NOTE_LANE; lane < LfoRateBase; ++lane)
 			phrase.locked[static_cast<size_t>(lane)] = locked.contains(laneId(lane));
+		if (const auto *grid = xml.getChildByName("QUANTIZE"))
+		{
+			phrase.quantize.grid = juce::jlimit(0.0, PHRASE_WIDEST_GRID, grid->getDoubleAttribute("grid"));
+			phrase.quantize.triplets = grid->getBoolAttribute("triplets");
+			phrase.quantize.strength = juce::jlimit(0.0f, 1.0f, static_cast<float>(grid->getDoubleAttribute("strength", 1.0)));
+			phrase.quantize.swing = juce::jlimit(Quantize::STRAIGHT, Quantize::LONGEST_SWING, static_cast<float>(grid->getDoubleAttribute("swing", Quantize::STRAIGHT)));
+			phrase.quantize.ends = grid->getBoolAttribute("ends");
+		}
 		phrase.notes = readNotes(xml);
 		for (auto *curveXml : xml.getChildWithTagNameIterator("CURVE"))
 			for (int target = LfoNone + 1; target < LfoRateBase; ++target)
