@@ -5,7 +5,7 @@
 
 namespace instrument
 {
-	// Moves a module's knobs from a menu that builds an instrument, each as one gesture the host can record.
+	// Moves a module's knobs from a menu, each as one gesture the host can record.
 	class KnobWriter
 	{
 	public:
@@ -14,8 +14,14 @@ namespace instrument
 		{
 			auto *parameter = state.getParameter(prefix + suffix);
 			parameter->beginChangeGesture();
-			parameter->setValueNotifyingHost(parameter->convertTo0to1(static_cast<float>(value)));
+			place(suffix, value);
 			parameter->endChangeGesture();
+		}
+		// One of the many that a single step moves (EditHistory::changeSound).
+		void place(const juce::String &suffix, double value) const
+		{
+			if (auto *parameter = state.getParameter(prefix + suffix))
+				parameter->setValueNotifyingHost(parameter->convertTo0to1(static_cast<float>(value)));
 		}
 
 	private:

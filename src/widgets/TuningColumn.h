@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <memory>
-#include <vector>
-#include "UiContext.h"
+#include "ModuleTabs.h"
+#include "TuningScale.h"
 
-// The twelve notes of the octave, each tuned in commas: a column of keys, their colour going aside as they leave equal temperament.
-class TuningColumn final : public juce::Component
+// How the modules are tuned: their letters, and the scale of the chosen one.
+class TuningColumn final : public juce::Component, private FrameClock::Listener
 {
 public:
 	static constexpr int WIDTH = 68;
@@ -16,6 +16,10 @@ public:
 	void resized() override;
 
 private:
-	class Key;
-	std::vector<std::unique_ptr<Key>> keys;
+	void frame(double elapsedSeconds) override;
+	void showScale();
+	UiContext &ui;
+	ModuleTabs letters;
+	std::unique_ptr<TuningScale> scale;
+	int shown = -1;
 };

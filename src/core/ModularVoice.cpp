@@ -257,9 +257,9 @@ namespace instrument
 
 	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed, unsigned struck)
 	{
-		temperament = m.temperament;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			temperaments[i] = m.temperaments[i];
 			keyShift[i] = m.modules[i].keyShift;
 			moduleF0[i] = keyFrequency(i, n);
 			soundingKey[i] = n;
@@ -492,7 +492,7 @@ namespace instrument
 		const auto &module = m.modules[i];
 		if (keyboardKey[i] >= 0 && m.noteMaps[i].stringSet == Sitar && legato(module.voicing) && module.exciter == ExciterPluck)
 		{
-			const double pitch = temperament.note(keyboardKey[i] + keyShift[i]) + module.pitchOffset;
+			const double pitch = temperaments[i].note(keyboardKey[i] + keyShift[i]) + module.pitchOffset;
 			const int wire = StringSetSolver::select(Sitar, Tuning::noteFrequency(pitch), module.stringCourse);
 			if (wire >= 0 && pitch == courses::SITAR_KEYS[wire])
 				openKey[i] = keyboardKey[i];
@@ -694,17 +694,17 @@ namespace instrument
 
 	void ModularVoice::retune(const Model &m)
 	{
-		if (temperament == m.temperament)
-			return;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
+			if (temperaments[i] == m.temperaments[i])
+				continue;
 			const int key = soundingKey[i] + keyShift[i];
-			const double ratio = m.temperament.ratio(key) / temperament.ratio(key);
+			const double ratio = m.temperaments[i].ratio(key) / temperaments[i].ratio(key);
 			moduleF0[i] *= ratio;
 			glideTargetF0[i] *= ratio;
 			bodyStale[i] = true;
+			temperaments[i] = m.temperaments[i];
 		}
-		temperament = m.temperament;
 	}
 
 	void ModularVoice::updateLiveParams(const Model &m, double sr)

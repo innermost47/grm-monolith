@@ -54,9 +54,10 @@ void MenuPill::paintButton(juce::Graphics &g, bool highlighted, bool down)
 		icons.draw(g, icon, area.removeFromLeft(side).withSizeKeepingCentre(side, side), ink.withMultipliedAlpha(alpha));
 		area.removeFromLeft(7.0f);
 	}
-	if (area.getWidth() > 50.0f)
+	const bool caret = area.getWidth() > 50.0f;
+	if (caret)
 		icons.draw(g, ui::IconId::caretDown, area.removeFromRight(12.0f).withSizeKeepingCentre(11.0f, 11.0f), juce::Colour(ui::palette().mediumGrey).withMultipliedAlpha(alpha));
 	g.setColour(ink.withMultipliedAlpha(alpha));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(choice, area.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+	g.drawFittedText(choice, area.toNearestInt(), caret || !icon.empty() ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.7f);
 }

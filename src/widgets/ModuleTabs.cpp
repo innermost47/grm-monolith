@@ -9,12 +9,14 @@
 class ModuleTabs::Tab final : public juce::Button
 {
 public:
-	explicit Tab(int m) : juce::Button(instrument::MODULE_NAMES[m]), module(m) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+	Tab(int m, bool whole) : juce::Button(instrument::MODULE_NAMES[m]), module(m), named(whole) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
 	void setInstrument(const juce::String &name)
 	{
 		if (name == instrument)
 			return;
 		instrument = name;
+		if (!named)
+			setTooltip(getName() + ": " + name);
 		repaint();
 	}
 
@@ -24,15 +26,18 @@ private:
 		const bool on = getToggleState();
 		const auto &p = ui::palette();
 		g.setColour(on ? ui::moduleColour(module) : juce::Colour(p.charcoalLight).brighter(over ? 0.1f : 0.0f));
-		g.fillRoundedRectangle(getLocalBounds().toFloat(), 14.0f);
+		g.fillRoundedRectangle(getLocalBounds().toFloat(), juce::jmin(14.0f, 0.35f * getHeight()));
 		g.setColour(on ? juce::Colour(p.obsidian) : ui::moduleInk(module));
 		auto area = getLocalBounds().reduced(4, 4);
 		g.setFont(juce::FontOptions(ui::Typography{}.subtitle, juce::Font::bold));
+		if (!named)
+			return g.drawText(getName().substring(0, 1), getLocalBounds(), juce::Justification::centred);
 		g.drawText(getName(), area.removeFromTop(area.getHeight() / 2 + 1), juce::Justification::centred);
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.drawFittedText(instrument, area, juce::Justification::centred, 1, 0.7f);
 	}
 	const int module;
+	const bool named; // else its letter
 	juce::String instrument;
 };
 
@@ -46,11 +51,11 @@ juce::String ModuleTabs::instrumentOf(juce::AudioProcessorValueTreeState &state,
 	return instrument::ModuleInstrument::name([&](const std::string &suffix) { return state.getRawParameterValue(prefix + juce::String(suffix))->load(); });
 }
 
-ModuleTabs::ModuleTabs(UiContext &context) : ui(context)
+ModuleTabs::ModuleTabs(UiContext &context, Size wanted) : ui(context), size(wanted)
 {
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
-		tabs.push_back(std::make_unique<Tab>(m));
+		tabs.push_back(std::make_unique<Tab>(m, size == Size::Names));
 		tabs.back()->onClick = [this, m]
 		{
 			ui.view.module.store(m);
@@ -78,9 +83,22 @@ void ModuleTabs::frame(double)
 		onChoose(now);
 }
 
+int ModuleTabs::columns() const { return size == Size::Names ? static_cast<int>(tabs.size()) : 2; }
+
+int ModuleTabs::rows() const { return (static_cast<int>(tabs.size()) + columns() - 1) / columns(); }
+
+int ModuleTabs::preferredHeight() const
+{
+	constexpr int LETTER = 30;
+	return size == Size::Names ? HEIGHT : LETTER * rows();
+}
+
 void ModuleTabs::resized()
 {
-	const int count = static_cast<int>(tabs.size());
-	for (int m = 0; m < count; ++m)
-		tabs[static_cast<std::size_t>(m)]->setBounds(juce::Rectangle<int>::leftTopRightBottom(getWidth() * m / count, 0, getWidth() * (m + 1) / count, getHeight()).reduced(3, 0));
+	const int across = columns(), down = rows(), gap = size == Size::Names ? 3 : 2;
+	for (int m = 0; m < static_cast<int>(tabs.size()); ++m)
+	{
+		const int column = m % across, row = m / across;
+		tabs[static_cast<std::size_t>(m)]->setBounds(juce::Rectangle<int>::leftTopRightBottom(getWidth() * column / across, getHeight() * row / down, getWidth() * (column + 1) / across, getHeight() * (row + 1) / down).reduced(gap, down > 1 ? gap : 0));
+	}
 }

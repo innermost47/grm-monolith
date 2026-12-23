@@ -158,6 +158,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SharedBridge.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteScaling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Tuning.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TuningProfiles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OutputStage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PanLaw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ParameterRegistry.cpp
@@ -255,6 +256,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
     src/core/ModuleSounds.cpp
+    src/core/TuningLibrary.cpp
     src/core/EditHistory.cpp
     src/core/GesturePreview.cpp
     src/PluginProcessor.cpp
@@ -328,7 +330,10 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/SympathyGraph.cpp
     src/widgets/TrackLane.cpp
     src/widgets/TransportBar.cpp
+    src/widgets/LibraryMenu.cpp
     src/widgets/TuningColumn.cpp
+    src/widgets/TuningMenu.cpp
+    src/widgets/TuningScale.cpp
     src/widgets/WaveView.cpp
     src/widgets/pages/ChikariPage.cpp
     src/widgets/pages/DrumPage.cpp

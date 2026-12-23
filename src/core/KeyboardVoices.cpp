@@ -14,7 +14,7 @@ namespace instrument
 		int wire(const Model &model, int i, int key)
 		{
 			const auto &module = model.modules[i];
-			const double frequency = Tuning::noteFrequency(model.temperament.note(key + module.keyShift) + module.pitchOffset);
+			const double frequency = Tuning::noteFrequency(model.temperaments[i].note(key + module.keyShift) + module.pitchOffset);
 			return StringSetSolver::select(model.noteMaps[i].stringSet, frequency, module.stringCourse);
 		}
 

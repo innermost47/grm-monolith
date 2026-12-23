@@ -69,6 +69,7 @@
 #include "cases/WheelTest.h"
 #include "cases/RoomSwitchTest.h"
 #include "cases/TemperamentTest.h"
+#include "cases/TuningProfilesTest.h"
 #include "cases/TouchTest.h"
 #include "cases/NoteDelayTest.h"
 #include "cases/PhraseTest.h"
@@ -185,6 +186,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<WheelTest>());
 		runner.add(std::make_unique<RoomSwitchTest>());
 		runner.add(std::make_unique<TemperamentTest>());
+		runner.add(std::make_unique<TuningProfilesTest>());
 		runner.add(std::make_unique<TouchTest>());
 		runner.add(std::make_unique<NoteDelayTest>());
 		runner.add(std::make_unique<PatternSoundTest>());

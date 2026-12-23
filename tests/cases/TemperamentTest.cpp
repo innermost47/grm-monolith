@@ -37,7 +37,7 @@ namespace grmtest
 			settings.values.at("m1_geom") = static_cast<float>(geom);
 			settings.values.at("m1_exciter") = static_cast<float>(exciter);
 			settings.values.at("m1_string_set") = static_cast<float>(set);
-			settings.values.at(temperament::commaId(Tuning::pitchClass(KEY))) = static_cast<float>(commas);
+			settings.values.at("m1_" + temperament::degreeId(Tuning::pitchClass(KEY))) = static_cast<float>(commas);
 			settings.values.at("m2_geom") = GEOM_OFF;
 			return NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
 		};
@@ -120,7 +120,7 @@ namespace grmtest
 		settings.values.at("m1_string_set") = Sitar;
 		settings.values.at("m1_" + std::string(tarab::ENABLE_ID)) = 1.0f;
 		for (int i = 0; i < OCTAVE_SEMITONES; ++i)
-			settings.values.at(temperament::commaId(i)) = static_cast<float>(i % 3 - 1);
+			settings.values.at("m1_" + temperament::degreeId(i)) = static_cast<float>(i % 3 - 1);
 		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
 			return check(false, "sitar in commas"), false;
 		int wires = 0;
@@ -130,10 +130,28 @@ namespace grmtest
 			if (plan.wires[i])
 			{
 				const int key = static_cast<int>(std::lround(Tuning::noteOf(plan.wires[i]->hz)));
-				together &= std::abs(plan.wires[i]->hz * plan.tune[i] / model->temperament.frequency(key) - 1.0) < 1e-9;
+				together &= std::abs(plan.wires[i]->hz * plan.tune[i] / model->temperaments[0].frequency(key) - 1.0) < 1e-9;
 				++wires;
 			}
 		check(wires > 0 && together, "the sympathetic strings follow the scale");
+
+		// Two modules, two scales, one key: the first counts its third degree from C, the second from D.
+		auto pair = ParameterRegistry::defaults();
+		for (const char *module : {"m1_", "m2_"})
+		{
+			pair.values.at(module + std::string("geom")) = GEOM_OPEN_TUBE;
+			pair.values.at(module + std::string("exciter")) = ExciterBlow;
+		}
+		pair.values.at("m1_" + temperament::degreeId(4)) = static_cast<float>(FLAT);
+		pair.values.at("m2_" + temperament::degreeId(2)) = 1.0f;
+		pair.values.at("m2_" + std::string(temperament::TONIC_ID)) = 2.0f;
+		if (!NetworkSolver::solve(pair, DEFAULT_SAMPLE_RATE, *model))
+			return check(false, "two scales"), false;
+		auto &both = start(KEY);
+		both.tick(*model);
+		check(std::abs(cents(both.body(0).playedFrequency(), KEY) - FLAT * CENTS_PER_COMMA) < 1e-6 &&
+				  std::abs(cents(both.body(1).playedFrequency(), KEY) - CENTS_PER_COMMA) < 1e-6,
+			  "each module plays its own scale, from its own tonic");
 		return ok;
 	}
 }

@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "core/ParameterRegistry.h"
+#include "core/TemperamentConstants.hpp"
 #include "models/DrumId.hpp"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
@@ -36,11 +37,18 @@ namespace
 		{"singer", {{"geom", GEOM_VOCAL_TRACT}, {"exciter", ExciterVoice}, {"voice_style", 2.0f}}},
 	};
 
+	bool allGoBack = true; // a double-click on any slider gives its usual value
+
 	void gather(juce::Component &parent, std::set<juce::String> &seen)
 	{
 		for (auto *child : parent.getChildren())
 			if (child->isVisible())
 			{
+				if (auto *slider = dynamic_cast<juce::Slider *>(child); slider != nullptr && !slider->isDoubleClickReturnEnabled() && slider->getName() != "Tempo") // which is typed
+				{
+					std::printf("  no way back on %s\n", slider->getName().toRawUTF8());
+					allGoBack = false;
+				}
 				if (const auto *found = dynamic_cast<ParamControl *>(child))
 					seen.insert(found->getParameterId());
 				seen.insert(child->getName()); // the sliders that are not of the family carry their id as a name
@@ -110,8 +118,10 @@ int main()
 	for (auto which : {MainView::Gestures, MainView::Look})
 		look(which);
 
-	// Kept for the sessions of older versions only: the organs of the mouth took their place.
-	const std::set<juce::String> gone{"m1_lip_mouth", "m1_lip_amount", "m1_lip_vowel", "m1_lip_didj", "m1_lip_phonation"};
+	// Kept for the sessions of older versions only: the organs of the mouth and the scale of each module took their place.
+	std::set<juce::String> gone{"m1_lip_mouth", "m1_lip_amount", "m1_lip_vowel", "m1_lip_didj", "m1_lip_phonation"};
+	for (int d = 0; d < OCTAVE_SEMITONES; ++d)
+		gone.insert(juce::String(temperament::degreeId(d))); // one scale for all, now one for each
 	int lost = 0;
 	for (const auto &def : ParameterRegistry::definitions())
 	{
@@ -124,7 +134,7 @@ int main()
 		std::printf("  no place for %s\n", id.toRawUTF8());
 		++lost;
 	}
-	const bool ok = held(alone, __LINE__) && lost == 0;
+	const bool ok = held(alone, __LINE__) && held(allGoBack, __LINE__) && lost == 0;
 	std::printf("[%s] every parameter has its place in a view\n", ok ? "PASS" : "FAIL");
 	return ok ? 0 : 1;
 }

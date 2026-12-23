@@ -4,11 +4,12 @@
 #include "ParamControl.h"
 
 // A parameter as a knob: its name under it, its value under the name when there is room, and the light dot of the gesture
-// that moves it. Where names are out of place, the knob is small and its value alone stands beside it.
+// that moves it. Where names are out of place, the knob is small and its value alone stands beside it; where they are short,
+// name and value share a line.
 class ParamKnob final : public ParamControl
 {
 public:
-	enum class Value { Under, Beside };
+	enum class Value { Under, Beside, WithName };
 	ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour accent, Value place = Value::Under);
 
 	~ParamKnob() override;
@@ -24,7 +25,9 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	juce::Rectangle<int> captionBounds() const override;
-	bool showsValue() const { return place == Value::Beside || getHeight() >= WITH_VALUE; }
+	bool showsValue() const { return place != Value::Under || getHeight() >= WITH_VALUE; }
+	int textHeight() const { return CAPTION_HEIGHT * (place == Value::Under && showsValue() ? 2 : 1); }
+	juce::Justification captionSide() const override { return place == Value::WithName ? juce::Justification::centredRight : juce::Justification::centred; }
 	juce::Rectangle<int> valueBounds() const;
 
 	void hold(bool on);

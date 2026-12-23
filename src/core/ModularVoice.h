@@ -187,8 +187,8 @@ namespace instrument
 		LfoRouting::Oscillators lfos[NUM_MODULES];
 		double moduleF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		int keyShift[NUM_MODULES] = {}; // semitones from the key of a module to its note
-		double keyFrequency(int moduleIdx, int key) const { return temperament.frequency(key + keyShift[moduleIdx]); }
-		Temperament temperament;
+		double keyFrequency(int moduleIdx, int key) const { return temperaments[moduleIdx].frequency(key + keyShift[moduleIdx]); }
+		Temperament temperaments[NUM_MODULES];
 		int soundingKey[NUM_MODULES] = {}; // the key moduleF0 comes from
 		// Sounding notes follow the scale when it changes.
 		void retune(const Model &model);

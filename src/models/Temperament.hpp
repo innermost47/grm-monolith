@@ -7,7 +7,7 @@
 
 namespace instrument
 {
-	// How far each of the twelve notes of the scale sits from equal temperament, in semitones, the same in every octave.
+	// How far each of the twelve notes, from C, sits from equal temperament, in semitones, the same in every octave.
 	struct Temperament
 	{
 		std::array<double, OCTAVE_SEMITONES> offset{};

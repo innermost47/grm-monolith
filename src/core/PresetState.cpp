@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/VocalConstants.hpp"
 #include "core/MouthConstants.hpp"
+#include "core/TemperamentConstants.hpp"
 #include "core/player/Mouth.h"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
@@ -27,6 +28,28 @@ namespace instrument
 					return vocal::Legacy;
 			}
 			return definition.defaultValue;
+		}
+
+		void add(juce::XmlElement &parameters, const juce::String &id, double value)
+		{
+			auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
+			param->setAttribute(APVTS_PARAM_ID, id);
+			param->setAttribute(APVTS_PARAM_VALUE, value);
+		}
+
+		// The one scale the plugin had goes to each module, counted from C as it was.
+		void shareScale(juce::XmlElement &parameters)
+		{
+			for (int d = 0; d < OCTAVE_SEMITONES; ++d)
+			{
+				const juce::String shared(temperament::degreeId(d));
+				const auto *param = parameters.getChildByAttribute(APVTS_PARAM_ID, shared);
+				if (param == nullptr)
+					continue;
+				for (int m = 0; m < NUM_MODULES; ++m)
+					if (const auto own = juce::String(ParameterRegistry::modulePrefix(m)) + shared; parameters.getChildByAttribute(APVTS_PARAM_ID, own) == nullptr)
+						add(parameters, own, param->getDoubleAttribute(APVTS_PARAM_VALUE));
+			}
 		}
 
 		// A target added before the LFO-to-LFO ones: a sound saved without its knob stored those one index lower.
@@ -68,9 +91,7 @@ namespace instrument
 				double travel = 0.0;
 				for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 				{
-					auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
-					param->setAttribute(APVTS_PARAM_ID, prefix + mouth::of(t).id);
-					param->setAttribute(APVTS_PARAM_VALUE, *place.organ(t));
+					add(parameters, prefix + mouth::of(t).id, *place.organ(t));
 					if (const double way = std::abs(*over.organ(t) - *under.organ(t)) / span; way > travel)
 					{
 						travel = way;
@@ -101,9 +122,7 @@ namespace instrument
 			{
 				if (def.session || parameters.getChildByAttribute(APVTS_PARAM_ID, def.id) != nullptr)
 					continue;
-				auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
-				param->setAttribute(APVTS_PARAM_ID, def.id);
-				param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(missingValue(parameters, def)));
+				add(parameters, def.id, static_cast<double>(missingValue(parameters, def)));
 			}
 		}
 	}
@@ -129,6 +148,7 @@ namespace instrument
 			shiftLfoTargets(parameters, mouth::of(t).id, t);
 		shiftLfoTargets(parameters, LIPS_SHUT_ID, LfoShut);
 		openMouths(parameters);
+		shareScale(parameters);
 		fillMissing(parameters);
 	}
 

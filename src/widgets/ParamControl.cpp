@@ -3,6 +3,7 @@
 #include "ParamControl.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
+#include "../style/MenuPlace.h"
 
 namespace
 {
@@ -31,6 +32,18 @@ void ParamControl::adopt(juce::Component &touched)
 	touchedPart = &touched;
 	touched.addMouseListener(this, true);
 	touched.setTitle(caption);
+}
+
+void ParamControl::tellWhileDragged(juce::Slider &slider)
+{
+	told = &slider;
+	parentHierarchyChanged();
+}
+
+void ParamControl::parentHierarchyChanged()
+{
+	if (told != nullptr)
+		told->setPopupDisplayEnabled(true, false, ui::popupParent(*this));
 }
 
 void ParamControl::setCaption(const juce::String &text)

@@ -20,7 +20,7 @@ Fader::Fader(UiContext &context, const juce::String &parameterId, juce::Colour c
 	slider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
 	slider.setAlpha(0.0f);
 	slider.setSliderSnapsToMousePosition(false); // a click never makes the level jump
-	slider.setPopupDisplayEnabled(true, false, nullptr);
+	tellWhileDragged(slider);
 	// The parameter keeps its own law for the host; the hand moves along the decibels.
 	const auto range = parameter.getNormalisableRange();
 	slider.setNormalisableRange({range.start, range.end,

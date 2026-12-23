@@ -25,7 +25,7 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 	slider->textFromValueFunction = [unit = parameter.getLabel()](double v) { return ui::formatCompactSliderValue(v, unit); };
 	slider->updateText();
 	slider->setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
-	slider->setPopupDisplayEnabled(true, false, nullptr);
+	tellWhileDragged(*slider);
 	slider->onValueChange = [this]
 	{
 		if (showsValue())
@@ -67,15 +67,17 @@ juce::Rectangle<int> ParamKnob::captionBounds() const
 {
 	if (place == Value::Beside)
 		return {};
-	const int dial = juce::jmin(getHeight() - CAPTION_HEIGHT * (showsValue() ? 2 : 1), MAX_DIAL);
-	const int total = dial + CAPTION_HEIGHT * (showsValue() ? 2 : 1);
-	return {0, (getHeight() - total) / 2 + dial, getWidth(), CAPTION_HEIGHT};
+	const int dial = juce::jmin(getHeight() - textHeight(), MAX_DIAL);
+	const juce::Rectangle<int> line(0, (getHeight() - dial - textHeight()) / 2 + dial, getWidth(), CAPTION_HEIGHT);
+	return place == Value::WithName ? line.withTrimmedRight(getWidth() * 11 / 20) : line;
 }
 
 juce::Rectangle<int> ParamKnob::valueBounds() const
 {
 	if (place == Value::Beside)
 		return slider->getBounds().withX(slider->getRight() + 2).withRight(getWidth());
+	if (place == Value::WithName)
+		return captionBounds().withX(captionBounds().getRight() + 4).withRight(getWidth());
 	return captionBounds().translated(0, CAPTION_HEIGHT - 1);
 }
 
@@ -88,7 +90,7 @@ void ParamKnob::resized()
 		return;
 	}
 	const auto name = captionBounds();
-	const int dial = juce::jmin(getHeight() - CAPTION_HEIGHT * (showsValue() ? 2 : 1), MAX_DIAL);
+	const int dial = juce::jmin(getHeight() - textHeight(), MAX_DIAL);
 	slider->setBounds(juce::Rectangle<int>(0, name.getY() - dial, getWidth(), dial).withSizeKeepingCentre(juce::jmin(getWidth(), dial + 12), dial));
 }
 
@@ -99,7 +101,7 @@ void ParamKnob::paint(juce::Graphics &g)
 		return;
 	g.setColour(juce::Colour(ui::palette().mediumGrey).withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(slider->getTextFromValue(slider->getValue()), valueBounds(), place == Value::Beside ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.7f);
+	g.drawFittedText(slider->getTextFromValue(slider->getValue()), valueBounds(), place == Value::Under ? juce::Justification::centred : juce::Justification::centredLeft, 1, 0.7f);
 }
 
 void ParamKnob::frame(double elapsed)

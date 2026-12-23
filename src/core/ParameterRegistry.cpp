@@ -397,9 +397,12 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + wheels::RANGE_ID, "Pitch Wheel",
 					{std::begin(wheels::RANGES), std::end(wheels::RANGES)}, wheels::DEFAULT_RANGE));
 			p.push_back(ParamDef::Bool(ROOM_ON_ID, "Room", true));
-			for (int i = 0; i < OCTAVE_SEMITONES; ++i)
-				p.push_back(ParamDef::Float(temperament::commaId(i), "Tune " + Tuning::pitchClassName(i), toFloat(-temperament::MAX_COMMAS),
-										   toFloat(temperament::MAX_COMMAS), 0.0f, "commas"));
+			const auto degree = [&](const std::string &module, int d, const std::string &name)
+			{
+				p.push_back(ParamDef::Float(module + temperament::degreeId(d), name, toFloat(-temperament::MAX_COMMAS), toFloat(temperament::MAX_COMMAS), 0.0f, "commas"));
+			};
+			for (int i = 0; i < OCTAVE_SEMITONES; ++i) // the scale all modules shared: read in older sounds, no longer played
+				degree({}, i, "Tune " + Tuning::pitchClassName(i));
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(modulePrefix(i) + touch::TRIGGER_ID, "Key Trigger",
 					{std::begin(touch::TRIGGERS), std::end(touch::TRIGGERS)}));
@@ -437,6 +440,15 @@ namespace instrument
 					p.push_back(ParamDef::Bool(modulePrefix(i) + id, name, false));
 					p.back().session = true;
 				}
+			std::vector<std::string> tonics;
+			for (int i = 0; i < OCTAVE_SEMITONES; ++i)
+				tonics.push_back(Tuning::pitchClassName(i));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + temperament::TONIC_ID, "Scale Tonic", tonics));
+				for (int d = 0; d < OCTAVE_SEMITONES; ++d)
+					degree(modulePrefix(i), d, "Scale Degree " + std::to_string(d + 1));
+			}
 			return p;
 		}();
 

@@ -10,6 +10,7 @@
 #include <map>
 #include <set>
 #include "core/ParameterRegistry.h"
+#include "core/TemperamentConstants.hpp"
 #include "core/topologies/TopologyRegistry.h"
 #include "models/ExciterType.hpp"
 #include "models/LfoTarget.hpp"
@@ -145,6 +146,8 @@ namespace instrument
 		// A keytracked size still counts: the network scales every note from it (the instrument's scale).
 		else if (suffix == "pitch") // a vocal tract keeps its formants: only an exciter that plays the note follows
 			v.heard = topology->followsNote() || readsNoteFrequency(e);
+		else if (temperament::isScale(suffix)) // a body that keeps its own pitch has no scale
+			v.heard = (keytrack && topology->followsNote()) || readsNoteFrequency(e);
 		else if (suffix == "keytrack")
 			v.heard = topology->followsNote();
 		else if (suffix == "material")

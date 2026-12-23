@@ -4,6 +4,7 @@
 #include <algorithm>
 #include "core/CoreConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/KnobWriter.h"
 #include "core/MixerConstants.hpp"
 #include "core/ModuleInstrument.h"
 #include "core/ModulePower.hpp"
@@ -11,6 +12,7 @@
 #include "core/PresetManager.h"
 #include "core/PresetState.h"
 #include "core/RoomKeyConstants.hpp"
+#include "core/TemperamentConstants.hpp"
 
 namespace instrument
 {
@@ -40,7 +42,7 @@ namespace instrument
 	{
 		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID, mixer::MUTE_ID, mixer::SOLO_ID,
 											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID, roomkeys::CURVE_ID, roomkeys::PHASE_ID};
-		return std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
+		return !temperament::isScale(suffix) && std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
 	}
 
 	ModuleSound ModuleSounds::extract(const juce::XmlElement &parameters, int module)
@@ -106,12 +108,11 @@ namespace instrument
 
 	void ModuleSounds::apply(State &state, int module, const ModuleSound &sound)
 	{
-		const juce::String prefix(ParameterRegistry::modulePrefix(module));
+		const KnobWriter knobs(state, ParameterRegistry::modulePrefix(module));
 		for (const auto &[suffix, value] : sound.values)
-			if (auto *param = carries(suffix) ? state.getParameter(prefix + juce::String(suffix)) : nullptr)
-				param->setValueNotifyingHost(param->convertTo0to1(value));
-		if (auto *on = state.getParameter(prefix + power::ID)) // it is chosen to be heard
-			on->setValueNotifyingHost(1.0f);
+			if (carries(suffix))
+				knobs.place(juce::String(suffix), value);
+		knobs.place(power::ID, 1.0); // it is chosen to be heard
 	}
 
 	bool ModuleSounds::save(const juce::String &name, const ModuleSound &sound) const

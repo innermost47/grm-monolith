@@ -92,14 +92,15 @@ int main()
         int below = view.getBottom();
         for (int i = 0; i < instrument::OCTAVE_SEMITONES; ++i)
         {
-            auto *found = named<juce::Slider>(*strip, instrument::temperament::commaId(i));
+            const auto id = "m1_" + instrument::temperament::degreeId(i);
+            auto *found = named<juce::Slider>(*strip, id);
             if (!found) return missing(__LINE__);
             auto &knob = *found;
             const auto bounds = canvas->getLocalArea(&knob, knob.getLocalBounds());
             ok &= held(view.contains(bounds) && bounds.getBottom() <= below && !bounds.isEmpty(), __LINE__);
             below = bounds.getY();
             knob.setValue(0.5 * (i % 5) - 1.0, juce::sendNotificationSync);
-            ok &= held(std::abs(processor->getAPVTS().getRawParameterValue(instrument::temperament::commaId(i))->load() - (0.5f * (i % 5) - 1.0f)) < 1e-4f, __LINE__);
+            ok &= held(std::abs(processor->getAPVTS().getRawParameterValue(id)->load() - (0.5f * (i % 5) - 1.0f)) < 1e-4f, __LINE__);
         }
         std::printf("scale strip %s\n", ok ? "PASS" : "FAIL");
     }

@@ -82,6 +82,28 @@ namespace grmtest::editor
 		c.mouseUp(mouse(c, to, from, mods, clicks, from != to));
 	}
 
+	// Clicks as the system sends them to the window: JUCE finds who is under the mouse and counts the clicks itself. The
+	// window must be on the desktop.
+	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks)
+	{
+		auto *peer = target.getPeer();
+		if (peer == nullptr)
+			return false;
+		const auto place = peer->globalToLocal(target.localPointToGlobal(at));
+		auto time = juce::Time::currentTimeMillis();
+		const auto send = [&](int buttons, int later)
+		{
+			peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse, place, juce::ModifierKeys(buttons), juce::MouseInputSource::defaultPressure, 0.0f, time += later);
+		};
+		send(0, 0);
+		for (int i = 0; i < clicks; ++i)
+		{
+			send(juce::ModifierKeys::leftButtonModifier, 60);
+			send(0, 40);
+		}
+		return true;
+	}
+
 	// Delivers every pending message. Stopping the dispatch loop instead would post a quit that JUCE never
 	// clears, and every later asynchronous update (attachments, watchers) would be dropped.
 	inline void flushChanges()
