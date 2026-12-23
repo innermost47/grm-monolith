@@ -6,7 +6,6 @@
 #include "DockedPanel.h"
 #include "PatternSelector.h"
 #include "PhraseEditor.h"
-#include "StepPages.h"
 #include "TrackLane.h"
 
 // The sequencer under a view: the pattern bank, one lane a module, and the phrase of a track over them when it is opened.
@@ -29,14 +28,12 @@ public:
 	void resized() override;
 
 private:
-	void showSteps();
 	int preferredHeight(bool tight) const;
 
 	UiContext &ui;
 	instrument::SequencerData &data;
 	PatternSelector patterns;
-	StepPages pages;
-	IconButton dice, eraser;
+	IconButton follow, dice, eraser;
 	std::vector<std::unique_ptr<TrackLane>> lanes;
 	PhraseEditor phraseEditor;
 };

@@ -5,12 +5,14 @@
 #include "IconButton.h"
 #include "MenuPill.h"
 #include "PhraseCurve.h"
+#include "PhraseKeys.h"
 #include "PhraseRoll.h"
 #include "TrackKnobs.h"
 
 // The phrase of a track in its lane, where the steps would be: its notes, or the curve of one knob, written there as in the
-// roll. A menu says which; the rest stays behind, faint. The wheel and the fingers move and zoom as in the roll.
-class LanePhrase final : public juce::Component, private FrameClock::Listener
+// roll. A menu says which; the rest stays behind, faint. A piano names the notes; the wheel, the fingers, two bars and two buttons
+// move and zoom.
+class LanePhrase final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
 public:
 	LanePhrase(UiContext &context, int track, TrackKnobs::ControlOf controls);
@@ -19,6 +21,8 @@ public:
 	std::function<void(int target)> onOpen; // the whole roll is asked for, with this curve, or NOTE_LANE
 	void write(int target);					// a curve, or the notes
 	int getTarget() const { return target; }
+	void look(double from);		// from this moment on, as closely as now
+	void setLength(double quarters);
 	const PhraseSheet &getSheet() const { return sheet; }
 	PhraseBoard &board();
 
@@ -31,6 +35,8 @@ private:
 	void load();
 	void refresh();
 	void chooseTarget();
+	void zoom(int way); // both ways at once
+	void scrollBarMoved(juce::ScrollBar *bar, double start) override;
 	bool isWhole() const;
 
 	UiContext &ui;
@@ -41,8 +47,10 @@ private:
 	TrackKnobs knobs;
 	PhraseSheet sheet;
 	PhraseRoll roll;
+	PhraseKeys keys;
 	PhraseCurve curve;
-	IconButton open, fit;
+	juce::ScrollBar along{false}, up{true};
+	IconButton open, closer, further, fit;
 	MenuPill what{"Written here"};
 	juce::String readout;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LanePhrase)

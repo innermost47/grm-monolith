@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "LaneLoop.h"
+#include <cmath>
+#include "../PluginProcessor.h"
+#include "../core/ParameterRegistry.h"
+#include "../core/TrackBars.h"
+#include "../style/MenuPlace.h"
+
+using instrument::TrackBars;
+
+namespace
+{
+	constexpr int GAP = 2, BUTTON = 20, DIAL = 46;
+	enum Item { Repeat = 1, Remove, Length }; // then a line for each length
+}
+
+LaneLoop::LaneLoop(UiContext &context, int t, LanePhrase &written)
+	: ui(context), data(context.processor.getSequencerData()), track(t), phrase(written), dial(ui::moduleColour(t)),
+	  less(ui::IconId::minus, "One bar less, on this track alone. Its steps come back with it."), more(ui::IconId::plus, "One bar more, on this track alone")
+{
+	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
+	setName(prefix + "loop");
+	dial.setName(prefix + "loop_dial");
+	less.setName(prefix + "bar_less");
+	more.setName(prefix + "bar_more");
+	dial.onPick = [this](double share) { pick(share); };
+	dial.onTurn = [this](int way) { turn(way); };
+	dial.onMenu = [this] { showMenu(); };
+	less.onClick = [this] { lengthen(-1); };
+	more.onClick = [this] { lengthen(1); };
+	for (auto *child : std::initializer_list<juce::Component *>{&dial, &less, &more})
+		addAndMakeVisible(child);
+	grid = data.trackGrid(track);
+	ui.frames.add(this);
+}
+
+LaneLoop::~LaneLoop() { ui.frames.remove(this); }
+
+void LaneLoop::showStep(int step)
+{
+	firstStep = grid.pageStart(grid.pageOf(juce::jlimit(0, grid.count() - 1, step)));
+	if (onChange)
+		onChange();
+}
+
+instrument::LoopFace LaneLoop::phraseFace() const
+{
+	const auto &sheet = phrase.getSheet();
+	const double length = juce::jmax(instrument::PHRASE_MIN_QUARTERS, sheet.drawn().length), bar = sheet.grid().barQuarters(), at = sheet.playhead();
+	const int bars = juce::jmax(1, static_cast<int>(std::ceil(length / bar - 1e-6)));
+	const double here = at >= 0.0 ? at : sheet.view().start;
+	return {bars, juce::jlimit(1, bars, static_cast<int>(here / bar + 1e-6) + 1), bars, juce::jlimit(0.0, 1.0, sheet.view().start / length), juce::jlimit(0.0, 1.0, sheet.view().end / length), at >= 0.0 ? at / length : -1.0};
+}
+
+instrument::LoopFace LaneLoop::stepsFace(int step) const
+{
+	const double count = grid.count();
+	return {grid.pageCount(), grid.barOf(firstStep) + 1, grid.barCount(), firstStep / count, end() / count, step >= 0 ? (step + 1) / count : -1.0};
+}
+
+void LaneLoop::frame(double)
+{
+	const auto now = data.trackGrid(track);
+	const int edited = data.editedPattern.load();
+	if (const bool another = std::exchange(pattern, edited) != edited; another || now != grid)
+	{
+		grid = now;
+		showStep(another ? 0 : firstStep);
+	}
+	const int place = data.playingPattern.load() == edited ? data.stepOf(track) : -1, step = place < grid.count() ? place : -1;
+	const int page = step >= 0 ? grid.pageOf(step) : -1;
+	if (std::exchange(playing, page) != page && page >= 0 && ui.view.pagesFollow.load() && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() && grid.pageStart(page) != firstStep)
+		showStep(step);
+	const bool written = playsPhrase();
+	const auto face = written ? phraseFace() : stepsFace(step);
+	dial.show(face);
+	less.setEnabled(face.bars > 1);
+	more.setEnabled(written ? (face.bars + 1) * now.barQuarters() <= instrument::PHRASE_MAX_QUARTERS : face.bars < now.mostBars());
+	dial.setTooltip("Bar " + juce::String(face.bar) + " of " + juce::String(face.bars) + ". Click round the ring, or turn the wheel, for another" +
+		(written ? juce::String(".") : juce::String(". Right-click to repeat or remove it.")));
+}
+
+void LaneLoop::pick(double share)
+{
+	if (!playsPhrase())
+		return showStep(static_cast<int>(share * grid.count()));
+	const auto &face = dial.shown();
+	phrase.look(static_cast<int>(share * face.bars) * phrase.getSheet().grid().barQuarters());
+}
+
+void LaneLoop::turn(int way)
+{
+	if (playsPhrase())
+		return phrase.look(phrase.getSheet().view().start + way * phrase.getSheet().grid().barQuarters());
+	showStep(grid.pageStart(juce::jlimit(0, grid.pageCount() - 1, grid.pageOf(firstStep) + way)));
+}
+
+void LaneLoop::lengthen(int bars)
+{
+	if (playsPhrase())
+		return phrase.setLength((phraseFace().bars + bars) * phrase.getSheet().grid().barQuarters());
+	edit([&]
+	{
+		TrackBars::set(data, track, TrackBars::count(data, track) + bars);
+		return bars > 0 ? TrackBars::count(data, track) - 1 : grid.barOf(firstStep);
+	});
+}
+
+void LaneLoop::edit(const std::function<int()> &change)
+{
+	ui.processor.edits().beginSequence();
+	const int bar = change();
+	ui.processor.edits().endSequence();
+	grid = data.trackGrid(track);
+	showStep(bar * grid.barSteps());
+}
+
+void LaneLoop::showMenu()
+{
+	if (playsPhrase())
+		return;
+	const int bar = grid.barOf(firstStep), bars = grid.barCount(), most = grid.mostBars();
+	juce::PopupMenu menu;
+	menu.addSectionHeader("Bar " + juce::String(bar + 1) + " of " + juce::String(bars));
+	menu.addItem(Repeat, "Repeat it after itself", bars < most);
+	menu.addItem(Remove, "Remove it", bars > 1);
+	menu.addSectionHeader("Length of the track");
+	for (int b = 1; b <= most; ++b)
+		menu.addItem(Length + b, juce::String(b) + (b > 1 ? " bars" : " bar"), true, b == bars);
+	menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this), bar](int result)
+	{
+		if (self == nullptr || result == 0)
+			return;
+		self->edit([&, t = self->track]
+		{
+			if (result == Repeat)
+				return TrackBars::repeat(self->data, t, bar);
+			if (result == Remove)
+				TrackBars::remove(self->data, t, bar);
+			else
+				TrackBars::set(self->data, t, result - Length);
+			return juce::jmin(bar, TrackBars::count(self->data, t) - 1);
+		});
+	});
+}
+
+void LaneLoop::resized()
+{
+	const int side = juce::jmin(DIAL, getWidth(), getHeight() - BUTTON - GAP);
+	auto area = getLocalBounds().withSizeKeepingCentre(getWidth(), side + GAP + BUTTON);
+	dial.setBounds(area.removeFromTop(side).withSizeKeepingCentre(side, side));
+	auto row = area.removeFromBottom(BUTTON).withSizeKeepingCentre(2 * BUTTON + GAP, BUTTON);
+	less.setBounds(row.removeFromLeft(BUTTON));
+	more.setBounds(row.removeFromRight(BUTTON));
+}

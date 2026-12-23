@@ -139,14 +139,15 @@ namespace instrument
 		sounds.clear(pattern);
 		phrases.clear(pattern);
 		patterns[pattern].timing.store({});
-		patterns[pattern].bars.store(1);
+		for (auto &bars : patterns[pattern].bars)
+			bars.store(1);
 	}
 
 	bool SequencerData::isEdited(int pattern) const
 	{
 		if (!isPattern(pattern))
 			return false;
-		if (patterns[pattern].timing.load().edited || patterns[pattern].bars.load() != 1)
+		if (patterns[pattern].timing.load().edited || std::any_of(patterns[pattern].bars.begin(), patterns[pattern].bars.end(), [](const auto &bars) { return bars.load() != 1; }))
 			return true;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -197,13 +198,13 @@ namespace instrument
 		const auto value = timing(pattern);
 		patternXml->setAttribute("meter", static_cast<int>(value.meter));
 		patternXml->setAttribute("triplets", value.triplets);
-		patternXml->setAttribute("bars", patterns[pattern].bars.load());
 		patternXml->setAttribute("tempo", static_cast<double>(value.tempo));
 		patternXml->setAttribute("timingEdited", value.edited);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto *trackXml = patternXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
+			trackXml->setAttribute("bars", patterns[pattern].bars[static_cast<size_t>(t)].load());
 			for (int c = 0; c < SEQ_CURVES; ++c)
 				if (const auto knob = StepCurves::suffix(patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][static_cast<size_t>(c)].load()); !knob.empty())
 					trackXml->setAttribute("curve" + juce::String(c + 1), juce::String(knob));
@@ -358,7 +359,6 @@ namespace instrument
 			patterns[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) ? tempo : bpm.load()),
 				static_cast<std::int16_t>(SequencerGrid::valid(saved) ? saved : 0),
 				patternXml->getBoolAttribute("triplets"), patternXml->getBoolAttribute("timingEdited")});
-			patterns[p].bars.store(juce::jlimit(1, SEQ_MAX_BARS, patternXml->getIntAttribute("bars", 1)));
 			readTracksXml(*patternXml, p);
 			if (const auto *soundXml = patternXml->getChildByName("SOUND"))
 				sounds.set(p, readSoundXml(*soundXml));
@@ -372,6 +372,7 @@ namespace instrument
 			const int t = trackXml->getIntAttribute("index", -1);
 			if (!isTrack(t))
 				continue;
+			patterns[pattern].bars[static_cast<size_t>(t)].store(juce::jlimit(1, SEQ_MAX_BARS, trackXml->getIntAttribute("bars", 1)));
 			for (int c = 0; c < SEQ_CURVES; ++c)
 				curveTargets(pattern, t)[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
 			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
@@ -417,7 +418,7 @@ namespace instrument
 			return false;
 
 		auto &track = steps(trackIdx);
-		const int count = grid().count();
+		const int count = trackGrid(trackIdx).count();
 		for (int i = 0; i < count; ++i)
 		{
 			const auto &s = track[i];
@@ -445,7 +446,7 @@ namespace instrument
 		std::uniform_int_distribution<> scaleDist(0, 9);
 		int baseNote = (trackIdx == 0) ? 48 : ((trackIdx == 1) ? 60 : ((trackIdx == 2) ? 67 : 55));
 
-		for (int i = 0, count = grid().count(); i < count; ++i)
+		for (int i = 0, count = trackGrid(trackIdx).count(); i < count; ++i)
 		{
 			auto &s = steps(trackIdx)[i];
 			s.hold.store(false);
@@ -465,7 +466,7 @@ namespace instrument
 			return;
 
 		// The eraser silences the steps and keeps their melody.
-		for (int i = 0, count = grid().count(); i < count; ++i)
+		for (int i = 0, count = trackGrid(trackIdx).count(); i < count; ++i)
 		{
 			auto &s = steps(trackIdx)[i];
 			s.hold.store(false);

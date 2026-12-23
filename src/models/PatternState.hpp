@@ -8,13 +8,18 @@
 
 namespace instrument
 {
-	// One pattern: the steps of the four tracks, bar after bar.
+	// One pattern: the steps of each track, bar after bar, over as many bars as the track has.
 	struct PatternState
 	{
+		PatternState()
+		{
+			for (auto &each : bars)
+				each.store(1);
+		}
 		std::atomic<PatternTiming> timing{};
-		std::atomic<int> bars{1};
 		using TrackSteps = std::array<StepState, SEQ_CAPACITY>;
 		std::array<TrackSteps, SEQ_TRACKS> tracks;
+		std::array<std::atomic<int>, SEQ_TRACKS> bars;
 		std::array<std::array<std::atomic<int>, SEQ_CURVES>, SEQ_TRACKS> curveTargets{}; // see StepCurves
 	};
 }

@@ -7,7 +7,7 @@ namespace instrument
 	void SequencerPlayer::reset()
 	{
 		scheduler.reset();
-		activeSteps = barSteps = SEQ_STEPS;
+		barSteps = SEQ_STEPS;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			heldStep[t] = 0;
@@ -22,9 +22,7 @@ namespace instrument
 
 	int SequencerPlayer::schedule(const TransportState &transport, double sampleRate, int numSamples, bool allowLateKey)
 	{
-		activeSteps = transport.grid.count();
 		barSteps = transport.grid.barSteps();
-		patternStep %= activeSteps;
 		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK, allowLateKey);
 	}
 
@@ -108,12 +106,12 @@ namespace instrument
 			return;
 		}
 
-		const int patternPosition = patternsMode && !liveLaunchActive ? patternStep : launched ? 0 : step;
+		const int patternPosition = (patternsMode && !liveLaunchActive ? patternStep : launched ? 0 : step) % data.grid(pattern).count();
 		data.currentStep.store(patternPosition);
 		if ((patternsMode || liveLaunchActive) && patternPosition == 0 && sounds != nullptr)
 			sounds->startPattern(pattern, engine); // its own sound, before its first note
 		if (patternsMode)
-			patternStep = (patternStep + 1) % activeSteps;
+			++patternStep;
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -126,7 +124,8 @@ namespace instrument
 				sounding[t] = tied[t] = false;
 				continue;
 			}
-			const auto &s = data.steps(pattern, t)[static_cast<size_t>(patternPosition)];
+			const int count = data.trackGrid(pattern, t).count(), place = patternPosition % count;
+			const auto &s = data.steps(pattern, t)[static_cast<size_t>(place)];
 			const bool enabled = data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
 			const bool plays = enabled && s.gate.load();
 			// A held attack crosses rests and its own loop boundary, until another attack or a stop.
@@ -134,19 +133,19 @@ namespace instrument
 			{
 				const int previous = heldStep[t] - 1;
 				const auto &source = data.steps(pattern, t)[previous];
-				if (previous < activeSteps && source.gate.load() && source.hold.load() && (!plays || previous == patternPosition))
+				if (previous < count && source.gate.load() && source.hold.load() && (!plays || previous == place))
 					continue;
 			}
-			heldStep[t] = plays && s.hold.load() ? patternPosition + 1 : 0;
+			heldStep[t] = plays && s.hold.load() ? place + 1 : 0;
 			heldPattern[t] = pattern;
 			if (plays && sounding[t] && tied[t])
-				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, patternPosition));
+				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, place));
 			else
 			{
 				if (sounding[t])
 					engine.releaseSequencerModule(t);
 				if (plays)
-					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, patternPosition));
+					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, place));
 			}
 			sounding[t] = plays;
 			tied[t] = plays && s.slide.load();

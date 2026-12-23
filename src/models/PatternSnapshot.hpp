@@ -16,7 +16,7 @@ namespace instrument
 	struct PatternSnapshot
 	{
 		PatternTiming timing{};
-		int bars = 1;
+		std::array<int, SEQ_TRACKS> bars{};
 		std::array<std::array<StepValues, SEQ_CAPACITY>, SEQ_TRACKS> tracks;
 		std::array<std::array<int, SEQ_CURVES>, SEQ_TRACKS> curveTargets{};
 		std::array<std::shared_ptr<const Phrase>, SEQ_TRACKS> phrases;

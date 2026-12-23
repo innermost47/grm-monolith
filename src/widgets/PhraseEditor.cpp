@@ -185,7 +185,7 @@ void PhraseEditor::remember()
 void PhraseEditor::load(int newPattern)
 {
 	pattern = newPattern;
-	const auto grid = data.grid(pattern);
+	const auto grid = data.trackGrid(pattern, track);
 	if (data.phrases.get(pattern, track) == nullptr)
 	{
 		const auto &steps = data.steps(pattern, track);
@@ -227,7 +227,7 @@ void PhraseEditor::followSteps()
 		return;
 	const auto &steps = data.steps(pattern, track);
 	const auto grid = sheet.grid();
-	const bool shorter = !phrase.hasCurves() && phrase.length < grid.patternQuarters(); // pages were added
+	const bool shorter = !phrase.hasCurves() && phrase.length < grid.patternQuarters(); // bars were added
 	if (!shorter && PhraseEdit::tells(steps, phrase, grid))
 		return;
 	auto now = sheet.phrase();

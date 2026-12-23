@@ -34,13 +34,13 @@ namespace instrument
 	{
 		PatternSnapshot snapshot;
 		snapshot.timing = data.patterns[pattern].timing.load();
-		snapshot.bars = data.patterns[pattern].bars.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			for (size_t s = 0; s < SEQ_CAPACITY; ++s)
 				snapshot.tracks[static_cast<size_t>(t)][s] = read(data.steps(pattern, t)[s]);
 			for (size_t c = 0; c < SEQ_CURVES; ++c)
 				snapshot.curveTargets[static_cast<size_t>(t)][c] = data.patterns[pattern].curveTargets[static_cast<size_t>(t)][c].load();
+			snapshot.bars[static_cast<size_t>(t)] = data.patterns[pattern].bars[static_cast<size_t>(t)].load();
 			snapshot.phrases[static_cast<size_t>(t)] = data.phrases.get(pattern, t);
 		}
 		snapshot.sound = data.sounds.get(pattern);
@@ -49,13 +49,13 @@ namespace instrument
 
 	void PatternBank::pasteSteps(SequencerData &data, int pattern, const PatternSnapshot &snapshot)
 	{
-		data.patterns[pattern].bars.store(snapshot.bars);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			for (size_t s = 0; s < SEQ_CAPACITY; ++s)
 				write(snapshot.tracks[static_cast<size_t>(t)][s], data.steps(pattern, t)[s]);
 			for (size_t c = 0; c < SEQ_CURVES; ++c)
 				data.patterns[pattern].curveTargets[static_cast<size_t>(t)][c].store(snapshot.curveTargets[static_cast<size_t>(t)][c]);
+			data.patterns[pattern].bars[static_cast<size_t>(t)].store(snapshot.bars[static_cast<size_t>(t)]);
 			data.phrases.restore(pattern, t, snapshot.phrases[static_cast<size_t>(t)]);
 		}
 	}

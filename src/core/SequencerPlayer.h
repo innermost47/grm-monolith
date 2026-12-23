@@ -49,8 +49,8 @@ namespace instrument
 		StepEvent events[MAX_STEP_EVENTS_PER_BLOCK];
 		bool sounding[SEQ_TRACKS] = {false, false, false, false};
 		bool tied[SEQ_TRACKS] = {false, false, false, false}; // the sounding note slides into the next one
-		int patternStep = 0;
-		int activeSteps = SEQ_STEPS, barSteps = SEQ_STEPS;
+		int patternStep = 0; // since a key launched it: each track finds its own place in it
+		int barSteps = SEQ_STEPS;
 		int heldStep[SEQ_TRACKS]{};
 		int heldPattern[SEQ_TRACKS]{};
 		int livePattern = -1;

@@ -11,10 +11,11 @@ namespace instrument
 	{
 		listCurves();
 		positions.clear();
-		const int step = data.currentStep.load(), pattern = data.playingPattern.load();
+		const int pattern = data.playingPattern.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto index = static_cast<std::size_t>(t);
+			const int step = data.stepOf(t);
 			const bool plays = data.tracks[index].running.load() && data.isAudible(t);
 			if (plays && data.phrasePositions[index].load() >= 0.0)
 				readPhrase(t);

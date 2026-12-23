@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr float BLACK_LENGTH = 0.62f, NAMED_ROW = 10.5f; // of a white key; px from which every row is named
+	constexpr float BLACK_LENGTH = 0.62f, NAMED_ROW = 10.5f, NAME = 9.0f; // of a white key; px from which every row is named, and that a name takes
 	constexpr float SOFTEST = 0.35f;						 // a key pressed at its far end
 	constexpr double CLOSER = 1.2;							 // for a notch
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
@@ -35,8 +35,32 @@ void PhraseKeys::refresh()
 				repaint(rowOf(one).getSmallestIntegerContainer());
 }
 
+void PhraseKeys::chooseNames()
+{
+	named.reset();
+	const auto &frame = roll.getFrame();
+	if (frame.rowHeight() >= NAMED_ROW)
+	{
+		named.set();
+		return;
+	}
+	for (int n = 0; n < static_cast<int>(named.size()); n += 12)
+		named.set(static_cast<std::size_t>(n));
+	const int room = static_cast<int>(std::ceil(NAME / frame.rowHeight()));
+	const auto add = [this, room](int note)
+	{
+		for (int n = juce::jmax(0, note - room + 1); n < juce::jmin(static_cast<int>(named.size()), note + room); ++n)
+			if (named[static_cast<std::size_t>(n)])
+				return;
+		named.set(static_cast<std::size_t>(note));
+	};
+	for (const auto &note : sheet.drawn().notes)
+		add(note.note);
+}
+
 void PhraseKeys::paint(juce::Graphics &g)
 {
+	chooseNames();
 	const auto &p = ui::palette();
 	const auto &frame = roll.getFrame();
 	g.setColour(juce::Colour(p.obsidian));
@@ -44,7 +68,7 @@ void PhraseKeys::paint(juce::Graphics &g)
 	const juce::Colour ivory(p.warmWhite), ebony(p.charcoalDark);
 	const auto pointed = roll.pointedNote();
 	const bool everyName = frame.rowHeight() >= NAMED_ROW;
-	g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.0f, frame.rowHeight() * (everyName ? 0.85f : 1.4f)), juce::Font::bold));
+	g.setFont(juce::FontOptions(everyName ? juce::jlimit(NAME, 12.0f, frame.rowHeight() * 0.85f) : NAME, juce::Font::bold));
 	g.reduceClipRegion(getLocalBounds().withTop(juce::roundToInt(frame.area.getY()) + roll.getY() - getY())); // the rows that pass under the ruler
 	for (int n = frame.lowest(); n <= frame.highest(); ++n)
 	{
@@ -75,7 +99,7 @@ void PhraseKeys::paint(juce::Graphics &g)
 				g.fillRect(row.withTop(row.getBottom() - 1.0f));
 			}
 		}
-		if (everyName || n % 12 == 0)
+		if (n >= 0 && n < static_cast<int>(named.size()) && named[static_cast<std::size_t>(n)])
 		{
 			g.setColour(juce::Colour(black && !lit ? p.mediumGrey : p.obsidian));
 			const auto place = black ? row.withWidth(row.getWidth() * BLACK_LENGTH) : row;

@@ -32,7 +32,7 @@ namespace instrument
 		const double length = t.grid.quarters();
 		const int steps = t.grid.count();
 		const double bar = t.grid.barQuarters();
-		const bool restarted = !running || grid.meter != t.grid.meter || grid.triplets != t.grid.triplets || grid.bars != t.grid.bars ||
+		const bool restarted = !running || grid != t.grid ||
 			std::abs(std::remainder(t.barOrigin - origin, bar)) > jumpTolerance || std::abs(t.ppq - expectedPpq) > jumpTolerance;
 		if (restarted)
 		{

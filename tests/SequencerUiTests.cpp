@@ -7,13 +7,15 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "style/IconLibrary.h"
+#include "core/TrackBars.h"
+#include "widgets/LaneLoop.h"
 #include "widgets/LanePhrase.h"
 #include "widgets/PhraseEditor.h"
+#include "widgets/PhraseKeys.h"
 #include "widgets/RollPicker.h"
-#include "widgets/StepPages.h"
 #include "widgets/TrackLane.h"
 
-// The sequencer under the hand: its pages, its steps, and the way a phrase is written.
+// The sequencer under the hand: the bars of its tracks, its steps, and the way a phrase is written.
 namespace
 {
 	using namespace grmtest::editor;
@@ -30,7 +32,6 @@ namespace
 			openAside(*editor);
 			showView(*processor, *editor, MainView::Overview);
 		}
-		StepPages &pages() const { return *named<StepPages>(*editor, "Step pages"); }
 		TrackLane &lane(int module) const { return *named<TrackLane>(*editor, "m" + juce::String(module + 1) + "_track"); }
 		void click(juce::Component &on, juce::Point<float> at) const
 		{
@@ -66,21 +67,26 @@ int main()
 		}
 	check(centred, "every icon stands in the middle of its button");
 
-	auto &pages = w.pages();
-	check(pages.count() == 1 && pages.first() == 0, "one page at first");
-	w.click(pages, pages.addBounds().getCentre());
-	check(data.grid().barCount() == 2 && pages.count() == 2 && pages.first() == SEQ_STEPS, "the last button adds one, and shows it");
+	// Each track has its bars, and a dial that turns with them.
 	auto &lane = w.lane(1);
+	auto &loop = lane.getLoop();
+	auto &dial = loop.getDial();
+	const auto bars = [&](int track) { return TrackBars::count(data, track); };
+	check(bars(1) == 1 && loop.first() == 0 && dial.shown().bars == 1, "one bar at first");
+	const bool added = press(*w.editor, "m2_bar_more");
+	frames(*w.editor);
+	check(added && bars(1) == 2 && loop.first() == SEQ_STEPS && dial.shown().bar == 2, "a button adds one, and shows it");
+	check(bars(0) == 1 && bars(2) == 1 && w.lane(0).getLoop().first() == 0, "on its track alone");
 	dragMouse(lane, lane.strokeAt(SEQ_STEPS + 2), lane.strokeAt(SEQ_STEPS + 2));
 	check(data.steps(1)[SEQ_STEPS + 2].gate.load() && !data.steps(1)[2].gate.load(), "its steps are written there");
-	w.click(pages, pages.pageBounds(0).getCentre());
-	check(pages.first() == 0, "a click on a page shows it");
-	check(w.processor->edits().move(false) && w.processor->edits().move(false), "two changes to undo");
-	frames(*w.editor);
-	check(data.grid().barCount() == 1 && pages.count() == 1, "undo takes the page away");
+	w.click(dial, dial.placeOf(0.25));
+	check(loop.first() == 0, "a click on the first half of the ring shows the first");
+	w.click(dial, dial.placeOf(0.75));
+	check(loop.first() == SEQ_STEPS, "and on the other half the second");
+	check(press(*w.editor, "m2_bar_less") && bars(1) == 1 && loop.first() == 0, "a button takes it off");
+	check(press(*w.editor, "m2_bar_more") && data.steps(1)[SEQ_STEPS + 2].gate.load(), "it comes back with its steps");
+	check(w.processor->edits().move(false) && bars(1) == 1 && w.processor->edits().move(false) && bars(1) == 2, "undo goes back over both");
 
-	w.click(pages, pages.addBounds().getCentre());
-	w.click(pages, pages.pageBounds(0).getCentre());
 	w.processor->releaseResources(); // the audio is the test's alone
 	const auto playhead = [&](int step)
 	{
@@ -88,15 +94,18 @@ int main()
 		data.playingPattern.store(0);
 		data.currentStep.store(step);
 		frames(*w.editor, 1);
-		return pages.first();
+		return loop.first();
 	};
-	check(playhead(3) == 0 && playhead(SEQ_STEPS) == SEQ_STEPS && playhead(0) == 0, "the pages follow the playhead");
-	check(press(*w.editor, "Pages follow") == true, "it can be asked not to");
+	check(playhead(3) == 0 && playhead(SEQ_STEPS) == SEQ_STEPS && playhead(0) == 0, "the steps follow the playhead");
+	playhead(SEQ_STEPS + 7);
+	check(dial.shown().at == 0.75 && w.lane(0).getLoop().getDial().shown().at == 0.5, "every dial turns at its own pace");
+	playhead(0);
+	check(press(*w.editor, "Lanes follow") == true, "they can be asked not to");
 	w.processor->viewState().pagesFollow.store(false);
-	check(playhead(SEQ_STEPS + 1) == 0, "then the page stays");
+	check(playhead(SEQ_STEPS + 1) == 0, "then they stay");
 	data.selectPattern(3);
 	frames(*w.editor);
-	check(pages.count() == 1, "another pattern has its own pages");
+	check(bars(1) == 1 && dial.shown().bars == 1, "another pattern has its own bars");
 
 	auto &step = data.steps(1)[4];
 	const auto field = lane.field(4);
@@ -178,6 +187,18 @@ int main()
 	roll.mouseWheelMove(mouse(roll, free, free, juce::ModifierKeys(juce::ModifierKeys::ctrlModifier), 0, false), {0.0f, 1.0f, false, false, false});
 	const auto &view = written->getSheet().view();
 	check(view.end - view.start < 16.0 && press(*written, "m2_fit_phrase") && view.end - view.start >= 16.0, "it zooms, and one button shows it all again");
+	const auto span = [&] { return view.end - view.start; };
+	const double rows = roll.getFrame().rows();
+	check(press(*written, "m2_zoom_in") && span() < 16.0 && roll.getFrame().rows() < rows, "a button zooms, across and up");
+	const double from = view.start, lowest = roll.getFrame().low;
+	roll.mouseWheelMove(mouse(roll, free, free, juce::ModifierKeys(), 0, false), {0.0f, 0.25f, false, false, false});
+	check(roll.getFrame().low > lowest && view.start == from, "the wheel goes up the notes");
+	roll.mouseWheelMove(mouse(roll, free, free, juce::ModifierKeys(juce::ModifierKeys::shiftModifier), 0, false), {0.0f, -0.25f, false, false, false});
+	check(view.start > from, "with Shift, along time");
+	check(press(*written, "m2_zoom_out") && press(*written, "m2_fit_phrase") && span() >= 16.0, "and all of it again");
+	const auto *keys = named<PhraseKeys>(*written, "Phrase keys");
+	check(keys != nullptr && std::abs(keys->rowOf(60).getCentreY() + keys->getY() - roll.getY() - roll.getFrame().row(60).getCentreY()) < 0.5f, "a piano names the notes, key by row");
+	check(press(*w.editor, "m2_bar_more") && data.phrases.edit(3, 1).length == 20.0 && press(*w.editor, "m2_bar_less") && data.phrases.edit(3, 1).length == 16.0, "a phrase has its bars too");
 	written->write(instrument::LfoHardness);
 	auto &curve = written->board();
 	dragMouse(curve, {20.0f, 40.0f}, {200.0f, 10.0f});

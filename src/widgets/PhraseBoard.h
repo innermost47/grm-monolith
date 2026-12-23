@@ -13,6 +13,7 @@ public:
 
 	virtual void follow();	// the sheet changed
 	void movePlayhead();	// once per refresh
+	void zoom(float x, double factor); // the moment under the pointer stays there
 	float x(double time) const { return frame.x(time); }
 	const ui::PhraseFrame &getFrame() const { return frame; }
 
@@ -45,7 +46,6 @@ protected:
 	juce::Point<float> grab;
 
 private:
-	void zoom(float x, double factor); // the moment under the pointer stays there
 	double drawnPlayhead = -1.0;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PhraseBoard)
 };

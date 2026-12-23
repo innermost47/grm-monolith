@@ -7,6 +7,7 @@
 #include "DrumKit.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
+#include "LaneLoop.h"
 #include "LanePhrase.h"
 #include "ModuleControlWatcher.h"
 #include "UiContext.h"
@@ -21,7 +22,7 @@ public:
 	~TrackLane() override;
 
 	instrument::ControlView control(int target) const; // what a knob means on this track (StepCurves)
-	void showSteps(int first, int last);
+	LaneLoop &getLoop() { return loop; }
 	std::function<void(int target)> onPhrase; // the roll of this track is asked for, with this curve or NOTE_LANE
 
 	juce::Point<float> strokeAt(int step) const; // the centre of a step's stroke
@@ -40,6 +41,8 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	bool playsPhrase() const;
+	int first() const { return loop.first(); } // of the steps shown, and the one after them
+	int last() const { return loop.end(); }
 	int playhead() const; // the step that sounds, -1 for none
 	juce::Rectangle<float> stepsArea() const;
 	juce::Rectangle<float> column(int step) const;
@@ -66,10 +69,10 @@ private:
 	const DrumKit kit;
 	InstrumentName instrument;
 	LanePhrase written;
+	LaneLoop loop; // its length, and which of its steps are shown
 	IconButton launch, solo, mute, phrase, more;
 	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room
 	bool tellsState = false;
-	int first = 0, last = instrument::SEQ_STEPS;
 	int held = -1; // the step under the button of the mouse
 	int turned = -1; // the one under the wheel
 	Wheel turns;

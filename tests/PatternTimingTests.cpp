@@ -58,7 +58,7 @@ namespace
 		return true;
 	}
 
-	// A pattern of three bars, then one of two launched on the second bar of it: which step plays at each moment.
+	// A pattern with a track of three bars, then one with a track of two launched on the second bar of it: which step plays at each moment.
 	bool checkBars(bool standalone)
 	{
 		using namespace instrument;
@@ -72,8 +72,8 @@ namespace
 		processor->setRateAndBufferSizeDetails(48000, block);
 		processor->prepareToPlay(48000, block);
 		auto &data = processor->getSequencerData();
-		data.patterns[0].bars.store(3);
-		data.patterns[1].bars.store(2);
+		data.patterns[0].bars[1].store(3);
+		data.patterns[1].bars[2].store(2);
 		data.selectPattern(0);
 		data.liveMode.store(true);
 		data.isPlaying.store(true);

@@ -194,7 +194,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflections.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDesignCache.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternPages.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackBars.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternLauncher.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSounds.cpp
@@ -383,7 +383,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomPage.cpp
     src/widgets/StepCurveLanes.cpp
     src/widgets/StepEditor.cpp
-    src/widgets/StepPages.cpp
+    src/widgets/LoopDial.cpp
+    src/widgets/LaneLoop.cpp
     src/widgets/SympathyGraph.cpp
     src/widgets/TrackLane.cpp
     src/widgets/TransportBar.cpp

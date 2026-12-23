@@ -13,8 +13,8 @@ namespace
 }
 
 SequencerDock::SequencerDock(UiContext &context)
-	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context), pages(context),
-	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
+	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
+	  follow(ui::IconId::crosshair, "The steps and the phrases follow the playhead", IconButton::Behaviour::toggle), dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
 {
 	addAndMakeVisible(patterns);
@@ -34,8 +34,10 @@ SequencerDock::SequencerDock(UiContext &context)
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
 	eraser.onClick = [change] { change(&instrument::SequencerData::clearAll); };
-	addAndMakeVisible(pages);
-	pages.onChange = [this] { showSteps(); };
+	follow.setName("Lanes follow");
+	follow.setToggleState(ui.view.pagesFollow.load(), juce::dontSendNotification);
+	follow.onClick = [this] { ui.view.pagesFollow.store(follow.getToggleState()); };
+	addAndMakeVisible(follow);
 	addAndMakeVisible(dice);
 	addAndMakeVisible(eraser);
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
@@ -56,7 +58,6 @@ SequencerDock::SequencerDock(UiContext &context)
 		if (onHeightChange)
 			onHeightChange();
 	};
-	showSteps();
 }
 
 int SequencerDock::preferredHeight(bool tight) const
@@ -90,13 +91,6 @@ void SequencerDock::patternChanged()
 	repaint();
 }
 
-void SequencerDock::showSteps()
-{
-	for (auto &one : lanes)
-		one->showSteps(pages.first(), pages.end());
-	resized();
-}
-
 void SequencerDock::paint(juce::Graphics &g)
 {
 	ui::drawPanelFrame(g, getLocalBounds().toFloat());
@@ -110,13 +104,12 @@ void SequencerDock::resized()
 	auto area = getLocalBounds().reduced(12, 0);
 	auto header = area.removeFromTop(HEADER).reduced(0, 7);
 	header.removeFromLeft(84);
-	for (auto *button : {&eraser, &dice})
+	for (auto *button : {&eraser, &dice, &follow})
 	{
 		button->setBounds(header.removeFromRight(header.getHeight()));
 		header.removeFromRight(6);
 	}
-	pages.setBounds(header.removeFromRight(pages.width()));
-	header.removeFromRight(10);
+	header.removeFromRight(4);
 	patterns.setBounds(header);
 	area.removeFromBottom(GAP);
 	phraseEditor.setBounds(area);

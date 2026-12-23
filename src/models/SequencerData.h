@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <memory>
+#include <numeric>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
 #include "core/PatternSounds.h"
@@ -54,10 +56,21 @@ namespace instrument
 		PatternTiming timing() const { return timing(editedPattern.load()); }
 		void selectPattern(int pattern);
 		void setTiming(PatternTiming value);
-		SequencerGrid grid(int pattern) const
+		// How a track of a pattern is divided, and its bars. The pattern itself lasts until all its tracks start again together.
+		SequencerGrid trackGrid(int pattern, int trackIdx) const
 		{
 			const auto value = timing(pattern);
-			return {value.meter ? value.meter : hostMeter.load(), value.triplets, patterns[pattern].bars.load()};
+			SequencerGrid grid{value.meter ? value.meter : hostMeter.load(), value.triplets};
+			grid.bars = std::clamp(patterns[pattern].bars[static_cast<size_t>(trackIdx)].load(), 1, grid.mostBars());
+			return grid;
+		}
+		SequencerGrid trackGrid(int trackIdx) const { return trackGrid(editedPattern.load(), trackIdx); }
+		SequencerGrid grid(int pattern) const
+		{
+			auto grid = trackGrid(pattern, 0);
+			for (int t = 1; t < SEQ_TRACKS; ++t)
+				grid.bars = std::lcm(grid.bars, trackGrid(pattern, t).bars);
+			return grid;
 		}
 		SequencerGrid grid() const { return grid(editedPattern.load()); }
 		float displayedTempo() const
@@ -65,7 +78,12 @@ namespace instrument
 			const float host = hostTempo.load();
 			return host > 0.f ? host : timing().tempo;
 		}
-		std::atomic<int> currentStep{-1};
+		std::atomic<int> currentStep{-1};	// of the pattern that plays, and where a track of it stands
+		int stepOf(int trackIdx) const
+		{
+			const int step = currentStep.load(), pattern = playingPattern.load();
+			return step >= 0 && pattern >= 0 ? step % trackGrid(pattern, trackIdx).count() : -1;
+		}
 		std::atomic<int> songPlace{-1};		// where the song is (SongPlace, packed); -1 at rest
 		std::atomic<bool> metronome{false}; // of the standalone application
 

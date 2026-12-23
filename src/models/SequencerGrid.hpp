@@ -6,8 +6,8 @@
 
 namespace instrument
 {
-	// The steps of a pattern: its bars, and how each is divided. A zero signature follows the host. One triplet divides a
-	// denominator unit into three.
+	// The steps of a track, or of a whole pattern: their bars, and how each is divided. A zero signature follows the host. One
+	// triplet divides a denominator unit into three.
 	struct SequencerGrid
 	{
 		static constexpr int signature(int n, int d) { return n * 100 + d; }
@@ -21,13 +21,13 @@ namespace instrument
 		constexpr int division() const { return triplets ? 3 : 16 / denominator(); }
 		constexpr int barSteps() const { return numerator() * division(); }
 		constexpr int mostBars() const { return barSteps() * SEQ_MAX_BARS <= SEQ_CAPACITY ? SEQ_MAX_BARS : SEQ_CAPACITY / barSteps(); }
-		constexpr int barCount() const { return bars < 1 ? 1 : bars > mostBars() ? mostBars() : bars; }
+		constexpr int barCount() const { return bars < 1 ? 1 : bars; }
 		constexpr int count() const { return barCount() * barSteps(); }
 		constexpr int barOf(int step) const { return step / barSteps(); }
 		constexpr double barQuarters() const { return 4.0 * numerator() / denominator(); }
 		constexpr double patternQuarters() const { return barCount() * barQuarters(); }
 		constexpr double quarters() const { return 4.0 / (denominator() * division()); }
-		// Which bar of the pattern stands this far from its first one.
+		// Which bar stands this far from its first one.
 		int barAt(double fromFirst) const
 		{
 			const auto bar = static_cast<int>(std::llround(fromFirst / barQuarters()) % barCount());
@@ -56,6 +56,29 @@ namespace instrument
 				--end;
 			return end;
 		}
+		constexpr int pageCount() const
+		{
+			int pages = 0;
+			for (int start = 0; start < count(); start = pageEnd(start))
+				++pages;
+			return pages;
+		}
+		constexpr int pageStart(int page) const
+		{
+			int start = 0;
+			while (page-- > 0)
+				start = pageEnd(start);
+			return start;
+		}
+		constexpr int pageOf(int step) const
+		{
+			int page = 0;
+			for (int end = pageEnd(0); end <= step && end < count(); end = pageEnd(end))
+				++page;
+			return page;
+		}
+		constexpr bool operator==(const SequencerGrid &o) const { return meter == o.meter && triplets == o.triplets && bars == o.bars; }
+		constexpr bool operator!=(const SequencerGrid &o) const { return !(*this == o); }
 		static constexpr bool valid(int id)
 		{
 			const int d = id % 100;

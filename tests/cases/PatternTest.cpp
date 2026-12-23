@@ -8,7 +8,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
 #include "core/PatternBank.h"
-#include "core/PatternPages.h"
+#include "core/TrackBars.h"
 #include "core/PhraseEdit.h"
 #include "core/SequencerPlayer.h"
 #include "models/SequencerData.h"
@@ -104,55 +104,67 @@ namespace grmtest
 			return ok;
 		}
 
+		constexpr int TRACK = 1;
+
 		// Bars of sixteen steps, each told by its first note.
 		std::vector<int> bars(const SequencerData &data)
 		{
 			std::vector<int> found;
-			for (int b = 0; b < data.grid().barCount(); ++b)
+			for (int b = 0; b < TrackBars::count(data, TRACK); ++b)
 			{
-				const auto &step = data.steps(1)[static_cast<size_t>(b * data.grid().barSteps())];
+				const auto &step = data.steps(TRACK)[static_cast<size_t>(b * data.grid().barSteps())];
 				found.push_back(step.gate.load() ? step.note.load() : 0);
 			}
 			return found;
 		}
 
-		bool pages()
+		bool trackBars()
 		{
+			using Bars = std::vector<int>;
 			auto data = std::make_unique<SequencerData>();
 			const auto write = [&](int bar, int note)
 			{
-				auto &step = data->steps(1)[static_cast<size_t>(bar * SEQ_STEPS)];
+				auto &step = data->steps(TRACK)[static_cast<size_t>(bar * SEQ_STEPS)];
 				step.gate.store(true);
 				step.note.store(note);
 			};
-			bool ok = check(data->grid().count() == SEQ_STEPS && data->grid().barCount() == 1, "a pattern starts with one bar");
+			bool ok = check(data->trackGrid(TRACK).count() == SEQ_STEPS && data->grid().barCount() == 1, "a track starts with one bar");
 			write(0, 50);
-			ok &= check(PatternPages::add(*data) == 1 && bars(*data) == std::vector<int>{50, 0} && data->grid().count() == 2 * SEQ_STEPS, "a bar is added, empty");
+			TrackBars::set(*data, TRACK, 2);
+			ok &= check(bars(*data) == Bars{50, 0} && data->trackGrid(TRACK).count() == 2 * SEQ_STEPS, "a bar is added, empty");
+			ok &= check(TrackBars::count(*data, 0) == 1, "the other tracks keep theirs");
 			write(1, 60);
-			ok &= check(PatternPages::repeat(*data, 0) == 1 && bars(*data) == std::vector<int>{50, 50, 60}, "a bar is repeated right after itself");
-			PatternPages::remove(*data, 0);
-			ok &= check(bars(*data) == std::vector<int>{50, 60}, "a bar is removed, the next ones come closer");
+			TrackBars::set(*data, TRACK, 1);
+			ok &= check(bars(*data) == Bars{50}, "a bar is left out");
+			TrackBars::set(*data, TRACK, 2);
+			ok &= check(bars(*data) == Bars{50, 60}, "and comes back with its steps");
+			data->steps(0)[SEQ_STEPS].gate.store(true);
+			ok &= check(TrackBars::repeat(*data, TRACK, 0) == 1 && bars(*data) == Bars{50, 50, 60} && data->steps(0)[SEQ_STEPS].gate.load(), "a bar is repeated right after itself, on its track alone");
+			TrackBars::remove(*data, TRACK, 0);
+			ok &= check(bars(*data) == Bars{50, 60}, "a bar is removed, the next ones come closer");
 			PatternBank::paste(*data, 5, PatternBank::copy(*data, 0));
-			ok &= check(data->grid(5).barCount() == 2 && data->steps(5, 1)[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied pattern has its bars");
+			ok &= check(data->trackGrid(5, TRACK).barCount() == 2 && data->trackGrid(5, 0).barCount() == 1 && data->steps(5, TRACK)[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied pattern has its bars");
 
 			auto found = std::make_unique<SequencerData>();
 			found->fromXml(*data->toXml());
-			ok &= check(bars(*found) == std::vector<int>{50, 60}, "the session keeps them");
+			ok &= check(bars(*found) == Bars{50, 60} && TrackBars::count(*found, 0) == 1, "the session keeps them");
 
-			const auto grid = data->grid();
-			const auto notes = PhraseEdit::notesOf(data->steps(1), grid, 4.0 * grid.patternQuarters());
+			const auto grid = data->trackGrid(TRACK);
+			const auto notes = PhraseEdit::notesOf(data->steps(TRACK), grid, 4.0 * grid.patternQuarters());
 			ok &= check(notes.size() == 8 && notes[1].note == 60 && notes[1].start == grid.barQuarters() && notes[2].start == 2.0 * grid.barQuarters(), "a phrase takes the notes of every bar");
 
-			while (PatternPages::canAdd(*data))
-				PatternPages::add(*data);
-			ok &= check(data->grid().barCount() == SEQ_MAX_BARS && PatternPages::add(*data) == SEQ_MAX_BARS - 1, "eight bars at the most");
+			TrackBars::set(*data, 0, 3);
+			ok &= check(data->grid().barCount() == 6, "three bars and two: the pattern starts again after six");
+			TrackBars::set(*data, 0, 1);
+			TrackBars::set(*data, TRACK, SEQ_MAX_BARS + 1);
+			ok &= check(TrackBars::count(*data, TRACK) == SEQ_MAX_BARS && TrackBars::repeat(*data, TRACK, 0) == 0, "eight bars at the most");
 			data->setTiming({120.0f, static_cast<std::int16_t>(SequencerGrid::signature(4, 4)), true}); // twelve steps a bar
-			ok &= check(data->grid().count() == 96 && data->grid().pageEnd(0) == 12, "a page never holds two bars");
-			while (PatternPages::canRemove(*data))
-				PatternPages::remove(*data, 0);
-			data->steps(1)[0].gate.store(false);
-			ok &= check(data->grid().barCount() == 1, "one bar at the least");
-			return ok;
+			const auto triplets = data->trackGrid(TRACK);
+			ok &= check(triplets.count() == 96 && triplets.pageEnd(0) == 12, "a page never holds two bars");
+			ok &= check(triplets.pageCount() == 8 && triplets.pageStart(3) == 36 && triplets.pageOf(35) == 2 && triplets.pageOf(36) == 3, "and each is found");
+			for (int b = 0; b < SEQ_MAX_BARS; ++b)
+				TrackBars::remove(*data, TRACK, 0);
+			return ok & check(TrackBars::count(*data, TRACK) == 1, "one bar at the least");
 		}
 
 		bool sessionKeepsPatterns()
@@ -274,10 +286,26 @@ namespace grmtest
 			return ok;
 		}
 
+		// Each track turns on its own bars.
+		bool polymeter()
+		{
+			Launch l;
+			TrackBars::set(*l.data, 0, 2);
+			TrackBars::set(*l.data, 2, 3);
+			bool ok = true;
+			for (int bar = 0; bar < 7; ++bar)
+			{
+				l.player.schedule({true, 0, 120, l.data->grid(0)}, DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, false);
+				l.play(bar % 6 * SEQ_STEPS + 3, false);
+				ok &= l.data->stepOf(0) == bar % 2 * SEQ_STEPS + 3 && l.data->stepOf(1) == 3 && l.data->stepOf(2) == bar % 3 * SEQ_STEPS + 3;
+			}
+			return check(ok, "tracks of one, two and three bars each turn on their own");
+		}
+
 		bool barsLaunch()
 		{
 			Launch l;
-			l.data->patterns[0].bars.store(2);
+			TrackBars::set(*l.data, 0, 2);
 			l.data->liveMode.store(true);
 			l.player.schedule({true, 0, 120, l.data->grid(0)}, DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, false);
 			l.play(0, false);
@@ -304,7 +332,8 @@ namespace grmtest
 	bool PatternTest::run()
 	{
 		bool ok = bankOperations();
-		ok &= pages();
+		ok &= trackBars();
+		ok &= polymeter();
 		ok &= sessionKeepsPatterns();
 		ok &= keysLaunchPatterns();
 		ok &= heldPatternTiming();

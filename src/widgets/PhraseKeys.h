@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <bitset>
 #include <functional>
 #include "PhraseRoll.h"
 
@@ -24,8 +25,10 @@ public:
 
 private:
 	void press(int note, float velocity);
+	void chooseNames();
 	PhraseRoll &roll;
 	PhraseSheet &sheet;
 	int pressed = -1, sounding = -1;
+	std::bitset<128> named; // where the rows are too low for every name: the Cs, then the notes of the phrase that have room
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PhraseKeys)
 };
