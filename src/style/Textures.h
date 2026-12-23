@@ -3,7 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 
-// The light veils of matter laid over the flat colours: cloth on the panels, wood behind them, bamboo on the side rail.
+// The light veils of matter laid over the flat colours: cloth on the panels, wood behind them.
 // Each is drawn once from noise, repeats without a seam, and is shared by every window.
 class Textures
 {
@@ -12,7 +12,6 @@ public:
 
 	const juce::Image &cloth() const { return clothImage; }
 	const juce::Image &wood() const { return woodImage; }
-	const juce::Image &bamboo() const { return bambooImage; }
 
 	// Fills the current clip region, over what is already painted.
 	static void lay(juce::Graphics &g, const juce::Image &texture, float strength = 1.0f);
@@ -22,5 +21,5 @@ public:
 private:
 	Textures();
 
-	juce::Image clothImage, woodImage, bambooImage;
+	juce::Image clothImage, woodImage;
 };

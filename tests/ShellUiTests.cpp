@@ -41,6 +41,28 @@ int main(int argc, char **argv)
 		auto *rail = findVisible<NavRail>(editor, [](const auto &) { return true; });
 		check(rail && press(*rail, name) && findVisible<juce::Component>(*rail->getParentComponent(), [&](const auto &c) { return c.getName() == name && dynamic_cast<const juce::Button *>(&c) == nullptr; }), name);
 	}
+	// Between its items, the rail is made of what the other panels are made of.
+	if (auto *rail = findVisible<NavRail>(editor, [](const auto &) { return true; }))
+	{
+		const auto drawn = rail->createComponentSnapshot(rail->getLocalBounds());
+		juce::Image panel(juce::Image::ARGB, rail->getWidth(), rail->getHeight(), true);
+		{
+			juce::Graphics g(panel);
+			ui::drawPanelFrame(g, rail->getLocalBounds().toFloat());
+		}
+		juce::RectangleList<int> bare(rail->getLocalBounds().withTrimmedTop(rail->getHeight() / 2));
+		for (const auto *item : rail->getChildren())
+			bare.subtract(item->getBounds());
+		int seen = 0, other = 0;
+		for (int y = 0; y < rail->getHeight(); y += 3)
+			for (int x = 0; x < rail->getWidth(); x += 3)
+				if (bare.containsPoint(x, y))
+				{
+					++seen;
+					other += drawn.getPixelAt(x, y) == panel.getPixelAt(x, y) ? 0 : 1;
+				}
+		check(seen > 1000 && other == 0, "the rail is a panel like the others");
+	}
 	bool docks = shows("Sequencer dock") && !shows("Mixer dock") && !shows("Keyboard dock");
 	docks &= press(editor, "Mixer") && press(editor, "Keyboard") && shows("Mixer dock") && shows("Keyboard dock");
 	docks &= press(editor, "Sequencer") && !shows("Sequencer dock");

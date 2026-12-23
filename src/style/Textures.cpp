@@ -101,14 +101,6 @@ Textures::Textures()
 		woodImage = veil(0.042f, [&](int x, int y)
 			{ return 0.8f * std::sin(3.2f * (1.6f * at(rings, x, y) + 0.5f * at(knots, x, y))) + 0.6f * at(fibre, x, y); });
 	}
-	{
-		const auto fibre = grain(random, 1, 120), stripe = grain(random, 12, 60);
-		bambooImage = veil(0.036f, [&](int x, int y)
-		{
-			const float node = static_cast<float>(y % (SIDE / 2) - SIDE / 4);
-			return 0.8f * at(fibre, x, y) + 0.5f * at(stripe, x, y) - 3.0f * std::exp(-node * node / 5.0f) + 1.5f * std::exp(-(node + 6.0f) * (node + 6.0f) / 25.0f);
-		});
-	}
 }
 
 void Textures::lay(juce::Graphics &g, const juce::Image &texture, float strength)

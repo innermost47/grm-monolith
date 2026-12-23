@@ -12,7 +12,7 @@ namespace ui
 		const char *name;
 		ui::Palette palette;
 		std::array<std::uint32_t, 8> modules; // a colour for each, some in advance: there will be more of them one day
-		std::uint32_t light = 0xffFFE1B4;	  // what shines on the cloth, the wood and the bamboo
+		std::uint32_t light = 0xffFFE1B4;	  // what shines on the cloth and the wood
 		float matter = 1.0f;				  // how much their grain shows
 	};
 }

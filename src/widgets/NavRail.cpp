@@ -4,7 +4,6 @@
 #include "../PluginProcessor.h"
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
-#include "../style/Textures.h"
 #include "../style/BrushStroke.h"
 
 namespace
@@ -97,7 +96,7 @@ void NavRail::refresh()
 
 void NavRail::paint(juce::Graphics &g)
 {
-	Textures::fillPanel(g, getLocalBounds().toFloat(), juce::Colour(ui::palette().charcoal), Textures::getInstance().bamboo(), 24.0f);
+	ui::drawPanelFrame(g, getLocalBounds().toFloat());
 	g.setColour(juce::Colour(ui::palette().mediumGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.drawText("View", 0, 6, getWidth(), TITLE, juce::Justification::centred);

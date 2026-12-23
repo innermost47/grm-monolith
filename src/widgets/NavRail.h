@@ -6,7 +6,7 @@
 #include <vector>
 #include "UiContext.h"
 
-// The bamboo rail on the left: which view is shown, and what is docked under it.
+// The rail on the left: which view is shown, and what is docked under it.
 class NavRail final : public juce::Component
 {
 public:
