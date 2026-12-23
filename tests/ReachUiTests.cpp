@@ -3,11 +3,13 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "core/ParameterRegistry.h"
+#include "core/RoomKeyConstants.hpp"
 #include "core/TemperamentConstants.hpp"
 #include "models/DrumId.hpp"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
+#include "widgets/RoomKeyView.h"
 #include <cstdio>
 #include <memory>
 #include <set>
@@ -49,6 +51,9 @@ namespace
 					std::printf("  no way back on %s\n", slider->getName().toRawUTF8());
 					allGoBack = false;
 				}
+				if (dynamic_cast<RoomKeyView *>(child) != nullptr && child->isEnabled()) // its points are drawn by hand (KeysUi)
+					for (int k = 0; k < RoomKeyShape::POINTS; ++k)
+						seen.insert("m1_" + juce::String(roomkeys::pointId(k)));
 				if (const auto *found = dynamic_cast<ParamControl *>(child))
 					seen.insert(found->getParameterId());
 				seen.insert(child->getName()); // the sliders that are not of the family carry their id as a name
@@ -109,6 +114,7 @@ int main()
 	view.mixer.store(false);
 	view.sequencer.store(false);
 	showView(*processor, editor, MainView::Overview);
+	set(state, ROOM_KEY_ID, 1.0f); // the keys move the modules
 	for (int m = 0; m < NUM_MODULES; ++m)
 	{
 		showView(*processor, editor, MainView::Room, m);

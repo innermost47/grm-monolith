@@ -43,8 +43,8 @@ namespace instrument
 	bool ModuleSounds::carries(const std::string &suffix)
 	{
 		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID, mixer::MUTE_ID, mixer::SOLO_ID,
-											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID, roomkeys::CURVE_ID, roomkeys::PHASE_ID};
-		return !temperament::isScale(suffix) && std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
+											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID};
+		return !temperament::isScale(suffix) && !roomkeys::isCurve(suffix) && std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
 	}
 
 	ModuleSound ModuleSounds::extract(const juce::XmlElement &parameters, int module)

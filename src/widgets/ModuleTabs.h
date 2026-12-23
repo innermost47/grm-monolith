@@ -10,7 +10,7 @@
 class ModuleTabs final : public juce::Component, private FrameClock::Listener
 {
 public:
-	enum class Size { Names, Letters };
+	enum class Size { Names, Letters, Row }; // the letters in a square, or side by side
 	explicit ModuleTabs(UiContext &context, Size size = Size::Names);
 	~ModuleTabs() override;
 

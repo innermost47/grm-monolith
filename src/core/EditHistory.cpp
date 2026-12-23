@@ -28,6 +28,7 @@ namespace instrument
 		actions.clear();
 		cursor = 0;
 		sequence.reset();
+		sound.reset();
 		savedSounds.clear();
 		for (auto &start : starts)
 			start.reset();
@@ -46,7 +47,7 @@ namespace instrument
 	bool EditHistory::move(bool redo)
 	{
 		captureMappings();
-		if (sequence || applying || std::any_of(starts.begin(), starts.end(), [](const auto &s) { return s.has_value(); }))
+		if (sequence || sound || applying || std::any_of(starts.begin(), starts.end(), [](const auto &s) { return s.has_value(); }))
 			return false;
 		if (redo ? cursor == actions.size() : cursor == 0)
 			return false;
@@ -130,7 +131,7 @@ namespace instrument
 	void EditHistory::parameterGestureChanged(int index, bool starting)
 	{
 		auto *manager = juce::MessageManager::getInstanceWithoutCreating();
-		if (!manager || !manager->isThisTheMessageThread() || applying)
+		if (!manager || !manager->isThisTheMessageThread() || applying || sound)
 			return;
 		checkSession();
 		const auto i = static_cast<size_t>(index);
@@ -164,15 +165,29 @@ namespace instrument
 
 	void EditHistory::changeSound(const std::function<void()> &change)
 	{
+		beginSound();
+		change();
+		endSound();
+	}
+
+	void EditHistory::beginSound()
+	{
 		captureMappings();
 		processor.syncPatternSound();
-		const int pattern = processor.getSequencerData().editedPattern.load();
-		auto before = processor.currentSound();
-		change();
+		sound.emplace(processor.getSequencerData().editedPattern.load(), processor.currentSound());
+	}
+
+	void EditHistory::endSound()
+	{
+		checkSession();
+		if (!sound)
+			return;
+		auto [pattern, before] = std::move(*sound);
+		sound.reset();
 		auto after = processor.currentSound();
 		if (before == after)
 			return;
-		record([this, pattern, before = std::move(before), after = std::move(after)](bool redo)
+		record([this, pattern = pattern, before = std::move(before), after = std::move(after)](bool redo)
 		{
 			select(pattern);
 			applySound(redo ? after : before);

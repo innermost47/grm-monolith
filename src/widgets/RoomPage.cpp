@@ -9,7 +9,7 @@
 namespace
 {
 	constexpr int GAP = 10, PANEL = 452, PILL = 38, TITLE = 34;
-	constexpr int WALLS = TITLE + 3 * PILL + 14, PLACE = TITLE + ListensPanel::heightFor(instrument::NUM_MODULES), KEYS = TITLE + 176, BETWEEN = 34;
+	constexpr int WALLS = TITLE + 3 * PILL + 14, PLACE = TITLE + ListensPanel::heightFor(instrument::NUM_MODULES), KEYS = TITLE + 236, BETWEEN = 34;
 	constexpr int ALL = WALLS + PLACE + KEYS;
 	juce::Colour gold() { return juce::Colour(ui::palette().gold); }
 }
@@ -17,14 +17,14 @@ namespace
 RoomPage::RoomPage(UiContext &context)
 	: ui(context), plan(context, true), closer(plan), power(context, instrument::ROOM_ON_ID, gold()), keyed(context, instrument::ROOM_KEY_ID, gold()), walls(context, "coup_walls", gold()),
 	  floor(context, "coup_floor", gold()), ceiling(context, "coup_ceiling", gold()), size(context, "coup_room", gold()), furnish(context, "coup_furnish", gold()),
-	  depth(context, instrument::ROOM_KEY_DEPTH_ID, gold()), phase(context, instrument::ROOM_KEY_PHASE_ID, gold()), keys(context.state), subjects("Subjects", {"Walls", "Place", "Keys"})
+	  depth(context, instrument::ROOM_KEY_DEPTH_ID, gold()), phase(context, instrument::ROOM_KEY_PHASE_ID, gold()), keys(context), subjects("Subjects", {"Walls", "Place", "Keys"})
 {
 	setName("Room");
 	power.setCaption("On");
 	size.setCaption("Size");
 	furnish.setCaption("Furnish");
 	keyed.setCaption("Keys move the modules");
-	keys.onPick = [this](int m) { ui.view.module.store(m); select(m); };
+	phase.setText([](double degrees) { return juce::String(juce::roundToInt(degrees)) + juce::String::fromUTF8("\xc2\xb0"); });
 	subjects.onChoose = [this](int) { layPanel(); };
 	addChildComponent(subjects);
 	for (auto *part : std::initializer_list<juce::Component *>{&plan, &closer, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys})
@@ -36,8 +36,6 @@ RoomPage::RoomPage(UiContext &context)
 			part->setEnabled(heard);
 		for (auto *part : std::initializer_list<juce::Component *>{&depth, &phase, &keys})
 			part->setEnabled(isKeyed);
-		if (curveWatch)
-			curveWatch->sendInitialUpdate();
 		plan.setAlpha(heard ? 1.0f : 0.5f);
 		if (distance)
 			distance->setEnabled(!isKeyed);
@@ -64,18 +62,8 @@ void RoomPage::select(int m)
 	distance->textOf = [](double v) { return juce::String(v, v < 10.0 ? 2 : 1) + " m"; };
 	distance->setEnabled(ui.state.getRawParameterValue(instrument::ROOM_KEY_ID)->load() < 0.5f);
 	listens = std::make_unique<ListensPanel>(ui, m);
-	curveWatch.reset();
-	curve = std::make_unique<ParamMenu>(ui, prefix + instrument::roomkeys::CURVE_ID, ui::moduleColour(m));
-	turn = std::make_unique<ParamKnob>(ui, prefix + instrument::roomkeys::PHASE_ID, ui::moduleColour(m));
-	turn->setCaption("Its phase");
-	turn->getSlider().setTooltip("Moves this module's zone along the keyboard, on top of the room's phase");
-	curveWatch = std::make_unique<juce::ParameterAttachment>(*ui.state.getParameter(curve->getParameterId()), [this](float value)
-	{
-		curve->setEnabled(keys.isEnabled());
-		turn->setEnabled(keys.isEnabled() && value < instrument::RoomKeyLowNear); // only a zone can move along the keyboard
-	});
-	curveWatch->sendInitialUpdate();
-	for (auto *part : std::initializer_list<juce::Component *>{pan.get(), distance.get(), listens.get(), curve.get(), turn.get()})
+	curve = std::make_unique<RoomKeySettings>(ui, m);
+	for (auto *part : std::initializer_list<juce::Component *>{pan.get(), distance.get(), listens.get(), curve.get()})
 		addAndMakeVisible(part);
 	resized();
 	repaint();
@@ -86,7 +74,6 @@ void RoomPage::frame(double)
 	if (!isShowing())
 		return;
 	select(ui.view.module.load());
-	keys.updateNotes(ui.processor);
 }
 
 void RoomPage::paint(juce::Graphics &g)
@@ -103,9 +90,14 @@ void RoomPage::paint(juce::Graphics &g)
 	title("Room", wallsTitle, gold());
 	title("Key distance", keysTitle, gold());
 	title(instrument::MODULE_NAMES[module], placeTitle, ui::moduleInk(module));
+	if (curve && curve->isVisible())
+	{
+		g.setFont(juce::FontOptions(ui::Typography{}.subtitle, juce::Font::bold));
+		g.setColour(ui::moduleInk(module));
+		g.drawText(instrument::MODULE_NAMES[module], curveTitle, juce::Justification::centredLeft);
+	}
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.setColour(juce::Colour(p.mediumGrey));
-	g.drawText(juce::String(instrument::MODULE_NAMES[module]) + ", its curve", curveTitle, juce::Justification::centredLeft);
 	if (!walls.isVisible())
 		return;
 	for (const auto &[text, menu] : {std::pair<const char *, const ParamMenu *>{"Walls", &walls}, {"Floor", &floor}, {"Ceiling", &ceiling}})
@@ -145,7 +137,7 @@ void RoomPage::layPanel()
 	};
 	place(0, WALLS, {&power, &walls, &floor, &ceiling, &size, &furnish}, &RoomPage::layWalls);
 	place(1, PLACE, {pan.get(), distance.get(), listens.get()}, &RoomPage::layPlace);
-	place(2, KEYS + (folded ? 60 : between), {&keyed, &keys, &depth, &phase, curve.get(), turn.get()}, &RoomPage::layKeys);
+	place(2, KEYS + (folded ? 60 : between), {&keyed, &keys, &depth, &phase, curve.get()}, &RoomPage::layKeys);
 	repaint();
 }
 
@@ -181,16 +173,15 @@ void RoomPage::layKeys(juce::Rectangle<int> area)
 	auto head = area.removeFromTop(TITLE);
 	keyed.setBounds(head.removeFromRight(230));
 	keysTitle = head;
-	auto dials = area.removeFromBottom(juce::jmin(84, area.getHeight()));
+	// What is the module's under the curves, what is the room's beside them.
+	auto own = area.removeFromBottom(juce::jmin(RoomKeySettings::HEIGHT, area.getHeight()));
+	curveTitle = own.removeFromLeft(own.isEmpty() ? 0 : 60).withTrimmedTop(18);
+	if (curve)
+		curve->setBounds(own);
 	area.removeFromBottom(8);
-	keys.setBounds(area);
-	depth.setBounds(dials.removeFromLeft(80));
-	phase.setBounds(dials.removeFromLeft(80));
-	dials.removeFromLeft(10);
-	curveTitle = {};
-	if (!curve)
-		return;
-	turn->setBounds(dials.removeFromRight(84));
-	curveTitle = dials.removeFromTop(dials.isEmpty() ? 0 : 26);
-	curve->setBounds(dials.removeFromTop(PILL).withTrimmedRight(4));
+	auto dials = area.removeFromRight(84);
+	depth.setBounds(dials.removeFromTop(dials.getHeight() / 2));
+	phase.setBounds(dials);
+	area.removeFromRight(8);
+	keys.setBounds(area.withSizeKeepingCentre(area.getWidth(), juce::jmin(area.getHeight(), 150)));
 }

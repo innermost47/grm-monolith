@@ -257,6 +257,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
     src/core/ProjectManager.cpp
+    src/core/RoomKeyPen.cpp
     src/core/ProjectStarts.cpp
     src/core/ModuleSounds.cpp
     src/core/TuningLibrary.cpp
@@ -297,6 +298,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/HaloView.cpp
     src/widgets/IconButton.cpp
     src/widgets/KeyboardDock.cpp
+    src/widgets/KeyRangeSettings.cpp
+    src/widgets/KeyRanges.cpp
+    src/widgets/PianoKeys.cpp
     src/widgets/KnobSheet.cpp
     src/widgets/Fader.cpp
     src/widgets/MixerStrip.cpp
@@ -336,6 +340,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PresetBar.cpp
     src/widgets/RoomCard.cpp
     src/widgets/RoomKeyView.cpp
+    src/widgets/RoomKeySettings.cpp
     src/widgets/RoomPlan.cpp
     src/widgets/RoomZoom.cpp
     src/widgets/Segments.cpp

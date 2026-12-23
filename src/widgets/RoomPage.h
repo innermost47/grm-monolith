@@ -8,6 +8,7 @@
 #include "ParamMenu.h"
 #include "ParamSwitch.h"
 #include "ParamValue.h"
+#include "RoomKeySettings.h"
 #include "RoomKeyView.h"
 #include "RoomModeWatcher.h"
 #include "RoomPlan.h"
@@ -42,9 +43,7 @@ private:
 	Segments subjects;
 	bool folded = false; // one subject at a time
 	std::unique_ptr<ParamValue> pan, distance;
-	std::unique_ptr<ParamMenu> curve;
-	std::unique_ptr<ParamKnob> turn;
-	std::unique_ptr<juce::ParameterAttachment> curveWatch;
+	std::unique_ptr<RoomKeySettings> curve;
 	std::unique_ptr<ListensPanel> listens;
 	std::unique_ptr<RoomModeWatcher> mode;
 	juce::Rectangle<int> panel, wallsTitle, placeTitle, keysTitle, curveTitle;

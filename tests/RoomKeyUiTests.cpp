@@ -17,6 +17,10 @@ int main(int argc, char **argv)
 	processor->viewState().mixer.store(true);
 	processor->viewState().sequencer.store(false); // room for the whole panel
 	GrmMonolithPluginEditor editor(*processor);
+	editor.setTopLeftPosition(-20000, 0); // on the desktop, on no screen: its views follow the chosen module
+	editor.setOpaque(true);
+	editor.addToDesktop(0);
+	editor.setVisible(true);
 	auto *mixer = named<MixerDock>(editor, "Mixer dock");
 	processor->viewState().mixer.store(false); // the mixer stays alive; the room takes its place
 	showView(*processor, editor, instrument::MainView::Room);
@@ -90,17 +94,16 @@ int main(int argc, char **argv)
 
 	mode->setValueNotifyingHost(1.0f);
 	flushChanges();
-	if (!view->onPick)
-		return 1;
-	view->onPick(1);
+	processor->viewState().module.store(1);
+	frames(editor);
 	auto *curve = control<ParamMenu>(*room, "m2_room_key_curve");
-	auto *phase = control<ParamKnob>(*room, "m2_room_key_phase");
+	auto *phase = control<ParamValue>(*room, "m2_room_key_phase");
 	if (!curve || !phase)
-		return 1;
+		return missing(__LINE__);
 	const bool moved = phase->isEnabled();
 	curve->choose(instrument::RoomKeyLowNear);
 	flushChanges();
-	check(moved && !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear, "a click on the graph gives a module's curve; a ramp has no phase");
+	check(moved && !phase->isEnabled() && state.getRawParameterValue("m2_room_key_curve")->load() == instrument::RoomKeyLowNear, "the chosen module shows its curve; a ramp has no phase");
 	if (argc == 2)
 		preview(editor, argv[1]);
 	curve->choose(instrument::RoomKeyZone);

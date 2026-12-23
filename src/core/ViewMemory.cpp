@@ -32,6 +32,7 @@ namespace instrument
 			flag("phraseWhole", s.phraseWhole);
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);
+			flag("keyDistance", s.keyDistance);
 			flag("mixer", s.mixer);
 		}
 	}

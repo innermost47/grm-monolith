@@ -9,6 +9,7 @@
 #include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/RoomKeyConstants.hpp"
+#include "models/RoomKeyShape.hpp"
 #include "core/ShakeConstants.hpp"
 #include "core/TemperamentConstants.hpp"
 #include "core/Tuning.h"
@@ -448,6 +449,13 @@ namespace instrument
 				p.push_back(ParamDef::Menu(modulePrefix(i) + temperament::TONIC_ID, "Scale Tonic", tonics));
 				for (int d = 0; d < OCTAVE_SEMITONES; ++d)
 					degree(modulePrefix(i), d, "Scale Degree " + std::to_string(d + 1));
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + roomkeys::REPEATS_ID, "Key Distance Repeats",
+					{std::begin(roomkeys::REPEATS), std::end(roomkeys::REPEATS)}));
+				for (int k = 0; k < RoomKeyShape::POINTS; ++k)
+					p.push_back(ParamDef::Float(modulePrefix(i) + roomkeys::pointId(k), "Key Distance Point " + std::to_string(k + 1), 0.0f, 1.0f, 0.5f, ""));
 			}
 			return p;
 		}();

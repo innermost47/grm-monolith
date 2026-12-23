@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include "ParamWatch.h"
+#include "PianoLayout.h"
+#include "UiContext.h"
+
+// The keys to play with the mouse, lit in the colour of the module that sounds them; those that no module answers are darker.
+class PianoKeys final : public juce::Component, private FrameClock::Listener
+{
+public:
+	explicit PianoKeys(UiContext &context);
+	~PianoKeys() override;
+
+	const PianoLayout &getLayout() const { return layout; }
+	juce::Rectangle<float> keyBounds(int note) const { return layout.key(note, static_cast<float>(getHeight())); }
+
+	void paint(juce::Graphics &g) override;
+	void resized() override { layout = PianoLayout(static_cast<float>(getWidth())); }
+	void mouseDown(const juce::MouseEvent &e) override { mouseDrag(e); }
+	void mouseDrag(const juce::MouseEvent &e) override;
+	void mouseUp(const juce::MouseEvent &) override { press(-1, 0.0f); }
+
+private:
+	void frame(double elapsedSeconds) override;
+	int keyAt(juce::Point<float> position) const;
+	void press(int note, float velocity);
+	void listen(); // which keys play something
+
+	UiContext &ui;
+	PianoLayout layout;
+	ParamWatch heard;
+	std::array<int, 128> lit;	   // the module that sounds each key, -1 for none
+	std::array<bool, 128> answered{}; // by a module at least
+	int pressed = -1;
+};

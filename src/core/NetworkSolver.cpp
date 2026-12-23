@@ -570,10 +570,7 @@ namespace instrument
 		keys.enabled = outModel.room.heard && s[ROOM_KEY_ID] >= 0.5f;
 		keys.depth = s[ROOM_KEY_DEPTH_ID];
 		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			const auto p = ParameterRegistry::modulePrefix(m);
-			keys.shapes[m] = {readChoice(s, p + roomkeys::CURVE_ID), s[ROOM_KEY_PHASE_ID] + s.get(p + roomkeys::PHASE_ID, 0.0f)};
-		}
+			keys.shapes[m] = RoomKeyDesign::shape(m, [&s](const std::string &id) { return s.get(id, 0.0f); });
 		if (keys.enabled)
 			RoomKeyDesign::design(geometry, pans, sampleRate, keys);
 	}

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/RoomKeyTest.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <memory>
 #include "core/Engine.h"
 #include "core/NetworkSolver.h"
@@ -17,17 +19,21 @@ namespace grmtest
 {
 	namespace
 	{
+		double proximity(int module, double note, double phase = 0.0, int curve = instrument::RoomKeyZone, double period = instrument::MIDI_KEY_COUNT)
+		{
+			return instrument::RoomKeyDesign::proximity(module, note, {curve, phase, period});
+		}
+
 		bool zones()
 		{
-			using instrument::RoomKeyDesign;
 			for (int n = 0; n <= 127; ++n)
 				for (int m = 0; m < instrument::NUM_MODULES; ++m)
-					if ((RoomKeyDesign::proximity(m, n) > 0.5) != (n / 32 == m))
+					if ((proximity(m, n) > 0.5) != (n / 32 == m))
 						return false;
 			for (int m = 0; m < instrument::NUM_MODULES; ++m)
 			{
 				const double centre = 15.5 + 32 * m;
-				const auto curve = [=](double x) { return RoomKeyDesign::proximity(m, centre + x); };
+				const auto curve = [=](double x) { return proximity(m, centre + x); };
 				if (curve(0) != 1.0 || curve(16) != 0.5 || curve(8) < 0.93)
 					return false;
 				for (int i = 1; i <= 32; ++i)
@@ -43,7 +49,7 @@ namespace grmtest
 			for (int m = 0; m < NUM_MODULES; ++m)
 				for (int n = MIDI_NOTE_MIN; n <= MIDI_NOTE_MAX; ++n)
 				{
-					const auto near = [&](int curve, double phase = 0.0) { return RoomKeyDesign::proximity(m, n, phase, curve); };
+					const auto near = [&](int curve, double phase = 0.0) { return proximity(m, n, phase, curve); };
 					const double height = static_cast<double>(n) / MIDI_NOTE_MAX;
 					if (near(RoomKeyNarrow) > near(RoomKeyZone) || near(RoomKeyWide) < near(RoomKeyZone) || near(RoomKeyAlways) != 1.0 ||
 						near(RoomKeyHighNear) != height || std::abs(near(RoomKeyLowNear) + height - 1.0) > 1e-12 ||
@@ -66,17 +72,62 @@ namespace grmtest
 
 		bool phaseRotation()
 		{
-			using instrument::RoomKeyDesign;
 			for (int m = 0; m < instrument::NUM_MODULES; ++m)
 				for (int n = 0; n < 128; ++n)
 				{
-					const double reference = RoomKeyDesign::proximity(m, n);
-					if (RoomKeyDesign::proximity(m, (n + 32) % 128, 90) != reference ||
-						RoomKeyDesign::proximity(m, (n + 96) % 128, -90) != reference ||
-						RoomKeyDesign::proximity(m, n, -180) != RoomKeyDesign::proximity(m, n, 180))
+					const double reference = proximity(m, n);
+					if (proximity(m, (n + 32) % 128, 90) != reference || proximity(m, (n + 96) % 128, -90) != reference || proximity(m, n, -180) != proximity(m, n, 180))
 						return false;
 				}
-			return RoomKeyDesign::proximity(3, 0, 45) == RoomKeyDesign::proximity(3, 127, 45);
+			return proximity(3, 0, 45) == proximity(3, 127, 45);
+		}
+
+		// A curve drawn by hand goes through its points and never beyond them, and any curve can come back along the keyboard.
+		bool drawn()
+		{
+			using namespace instrument;
+			RoomKeyShape hand;
+			hand.curve = RoomKeyDrawn;
+			const double heights[RoomKeyShape::POINTS] = {0.0, 0.1, 0.4, 1.0, 0.9, 0.9, 0.2, 0.0, 0.0, 0.7, 0.3, 0.6};
+			std::copy(std::begin(heights), std::end(heights), hand.points);
+			for (int repeats = 0; repeats <= roomkeys::EVERY_OCTAVE; ++repeats)
+				for (const double phase : {0.0, 90.0, -137.0})
+				{
+					hand.period = roomkeys::period(repeats);
+					hand.phaseDegrees = phase;
+					for (int k = 0; k < RoomKeyShape::POINTS; ++k)
+					{
+						const double from = RoomKeyDesign::keyOf(k, hand), to = RoomKeyDesign::keyOf(k + 1, hand);
+						const double low = std::min(heights[k], heights[(k + 1) % RoomKeyShape::POINTS]), high = std::max(heights[k], heights[(k + 1) % RoomKeyShape::POINTS]);
+						for (const double turn : {-hand.period, 0.0, 3.0 * hand.period})
+							for (int i = 0; i <= 16; ++i)
+							{
+								const double height = 1.0 - RoomKeyDesign::proximity(2, turn + from + (to - from) * i / 16.0, hand);
+								if (height < low - 1e-9 || height > high + 1e-9 || (i == 0 && std::abs(height - heights[k]) > 1e-9))
+									return false;
+							}
+					}
+				}
+			// Every octave, each note of the scale has its own point.
+			hand.period = roomkeys::period(roomkeys::EVERY_OCTAVE);
+			hand.phaseDegrees = 0.0;
+			for (int n = MIDI_NOTE_MIN; n <= MIDI_NOTE_MAX; ++n)
+				if (std::abs(1.0 - RoomKeyDesign::proximity(0, n, hand) - heights[n % OCTAVE_SEMITONES]) > 1e-9)
+					return false;
+			for (int m = 0; m < NUM_MODULES; ++m)
+				for (int n = 0; n < 64; ++n)
+					if (proximity(m, n, 0.0, RoomKeyZone, 64.0) != proximity(m, n + 64, 0.0, RoomKeyZone, 64.0) || proximity(m, n, 0.0, RoomKeyZone, 64.0) != proximity(m, 2 * n + 0.5) ||
+						proximity(m, n, 0.0, RoomKeyLowNear, 64.0) != proximity(m, n, 0.0, RoomKeyLowNear))
+						return false;
+			auto settings = ParameterRegistry::defaults();
+			settings.values["m2_" + std::string(roomkeys::CURVE_ID)] = RoomKeyDrawn;
+			settings.values["m2_" + std::string(roomkeys::REPEATS_ID)] = 1.0f;
+			settings.values["m2_" + roomkeys::pointId(4)] = 0.75f;
+			auto model = std::make_unique<Model>();
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+				return false;
+			const auto &shape = model->roomKeys.shapes[1];
+			return shape.curve == RoomKeyDrawn && shape.period == 64.0 && shape.points[4] == 0.75 && shape.points[5] == 0.5 && model->roomKeys.shapes[0].period == MIDI_KEY_COUNT;
 		}
 
 		bool arrivals()
@@ -160,7 +211,7 @@ namespace grmtest
 		}
 
 		int onset(int note, float depth, bool enabled, float distance, bool sequencer, float phase = 0.0f,
-				  int curve = instrument::RoomKeyZone)
+				  int curve = instrument::RoomKeyZone, float height = 0.5f)
 		{
 			RenderScenario scenario;
 			scenario.durationSeconds = 0.08;
@@ -168,6 +219,8 @@ namespace grmtest
 				{"m1_distance", distance}, {"coup_room", 8.0f}, {instrument::ROOM_KEY_ID, enabled ? 1.0f : 0.0f},
 				{instrument::ROOM_KEY_DEPTH_ID, depth}, {instrument::ROOM_KEY_PHASE_ID, phase},
 				{"m1_" + std::string(instrument::roomkeys::CURVE_ID), static_cast<float>(curve)}};
+			for (int k = 0; k < instrument::RoomKeyShape::POINTS; ++k)
+				scenario.parameterOverrides.emplace_back("m1_" + instrument::roomkeys::pointId(k), height);
 			scenario.events.push_back(sequencer ? ScenarioEvent::sequencerTrigger(0, 0, note, 1) : ScenarioEvent::noteOn(0, note, 1));
 			const auto audio = OfflineRenderer().render(scenario);
 			for (size_t i = 0; i < audio.size(); ++i)
@@ -179,7 +232,7 @@ namespace grmtest
 
 	bool RoomKeyTest::run()
 	{
-		bool ok = zones() && curves() && phaseRotation() && arrivals() && unchangedStems() && noteMarkers();
+		bool ok = zones() && curves() && phaseRotation() && drawn() && arrivals() && unchangedStems() && noteMarkers();
 		for (bool seq : {false, true})
 		{
 			const int centre = onset(16, 1, true, 3, seq), farTime = onset(70, 1, true, 3, seq);
@@ -192,6 +245,7 @@ namespace grmtest
 						seq ? "sequencer" : "keyboard", centre, flat, middle, farTime, manual);
 			ok &= onset(70, 1, true, 3, seq, 0, instrument::RoomKeyAlways) == centre &&
 				  onset(100, 1, true, 3, seq, 0, instrument::RoomKeyHighNear) < onset(30, 1, true, 3, seq, 0, instrument::RoomKeyHighNear);
+			ok &= onset(70, 1, true, 3, seq, 0, instrument::RoomKeyDrawn, 0.0f) == centre && onset(16, 1, true, 3, seq, 0, instrument::RoomKeyDrawn, 1.0f) == farTime;
 			ok &= centre > 0 && centre < middle && flat > 0 && flat < middle && middle < farTime && manual > flat &&
 				  farTime == onset(70, 1, true, 1, seq) && manual == onset(70, 1, false, 3, seq);
 		}

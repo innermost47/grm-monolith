@@ -83,7 +83,7 @@ void ModuleTabs::frame(double)
 		onChoose(now);
 }
 
-int ModuleTabs::columns() const { return size == Size::Names ? static_cast<int>(tabs.size()) : 2; }
+int ModuleTabs::columns() const { return size == Size::Letters ? 2 : static_cast<int>(tabs.size()); }
 
 int ModuleTabs::rows() const { return (static_cast<int>(tabs.size()) + columns() - 1) / columns(); }
 

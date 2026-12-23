@@ -66,7 +66,7 @@ int main(int argc, char **argv)
 	check(std::abs(size->getValue() - before) < 1e-4f, "in one undo");
 
 	// A key of the screen is a key.
-	auto *keys = named<KeyboardDock>(editor, "Keyboard dock");
+	auto *keys = named<PianoKeys>(editor, "Keys");
 	if (!keys)
 		return 1;
 	juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels()), 512);

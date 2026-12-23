@@ -1,12 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <iterator>
+#include <string>
+#include "core/CoreConstants.hpp"
 
 namespace instrument::roomkeys
 {
 	// Per module, on top of the phase shared by the whole room.
+	constexpr const char *PREFIX = "room_key_";
 	constexpr const char *CURVE_ID = "room_key_curve";
 	constexpr const char *PHASE_ID = "room_key_phase";
+	constexpr const char *REPEATS_ID = "room_key_repeats";
+	inline std::string pointId(int point) { return "room_key_point" + std::to_string(point + 1); } // of a drawn curve: 0 near, 1 far
+	inline bool isCurve(const std::string &suffix) { return suffix.rfind(PREFIX, 0) == 0; }
 	// In the order of RoomKeyCurve.
-	constexpr const char *CURVES[] = {"Zone", "Narrow zone", "Wide zone", "Low keys near", "High keys near", "Always near"};
+	constexpr const char *CURVES[] = {"Zone", "Narrow zone", "Wide zone", "Low keys near", "High keys near", "Always near", "Drawn"};
+	// How often a curve comes back along the keyboard.
+	constexpr int TIMES[] = {1, 2, 3, 4, 6, 8};
+	constexpr const char *REPEATS[] = {"Once", "Twice", "3 times", "4 times", "6 times", "8 times", "Every octave"};
+	constexpr int EVERY_OCTAVE = static_cast<int>(std::size(TIMES));
+	// The keys after which it does.
+	inline double period(int repeats)
+	{
+		return repeats >= 0 && repeats < EVERY_OCTAVE ? static_cast<double>(MIDI_KEY_COUNT) / TIMES[repeats] : OCTAVE_SEMITONES;
+	}
 }

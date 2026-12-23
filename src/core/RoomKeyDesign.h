@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
+#include "core/RoomKeyConstants.hpp"
 #include "models/RoomKeyMap.hpp"
 
 namespace instrument
@@ -10,13 +12,32 @@ namespace instrument
 	{
 	public:
 		// 1 where the module is nearest, 0 where it is farthest.
-		static double proximity(int module, double note, double phaseDegrees = 0.0, int curve = RoomKeyZone);
+		static double proximity(int module, double note, const RoomKeyShape &shape = {});
 		static double position(int module, double note, double depth, const RoomKeyShape &shape)
 		{
-			return depth * (1.0 - proximity(module, note, shape.phaseDegrees, shape.curve));
+			return depth * (1.0 - proximity(module, note, shape));
 		}
+		// The key over which a point of a drawn curve stands. Those of the other repeats are whole periods away.
+		static double keyOf(int point, const RoomKeyShape &shape);
+		// The distance in the room of a position between the nearest (0) and the wall (1), in the direction of a pan.
+		static double metres(const RoomGeometry &geometry, double pan, double position);
 		static void design(const RoomGeometry &geometry, const double (&pans)[NUM_MODULES], double sampleRate, RoomKeyMap &map);
 		static void interpolate(const RoomKeyMap &map, int module, double position, RoomKeyPath &out);
 		static void blend(const RoomKeyPath &a, const RoomKeyPath &b, double fraction, RoomKeyPath &out);
+
+		// The shape of a module, the phase of the room with its own. `read`: the value of a parameter, by its id.
+		template <class Read>
+		static RoomKeyShape shape(int module, Read &&read)
+		{
+			const auto prefix = ParameterRegistry::modulePrefix(module);
+			const auto choice = [&](const char *id) { return static_cast<int>(read(prefix + id) + 0.5f); };
+			RoomKeyShape shape;
+			shape.curve = choice(roomkeys::CURVE_ID);
+			shape.phaseDegrees = read(std::string(ROOM_KEY_PHASE_ID)) + read(prefix + roomkeys::PHASE_ID);
+			shape.period = roomkeys::period(choice(roomkeys::REPEATS_ID));
+			for (int k = 0; k < RoomKeyShape::POINTS; ++k)
+				shape.points[k] = read(prefix + roomkeys::pointId(k));
+			return shape;
+		}
 	};
 }

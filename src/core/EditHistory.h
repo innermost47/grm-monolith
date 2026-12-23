@@ -27,6 +27,7 @@ namespace instrument
 		void endSequence();
 		void choosePreset(int program);
 		void changeSound(const std::function<void()> &change); // one step, however many parameters move
+		void beginSound(), endSound(); // the same around the gesture of a hand
 		void saved();
 		bool move(bool redo);
 
@@ -49,6 +50,7 @@ namespace instrument
 		std::atomic<bool> resetRequested{false};
 		Mappings previousMappings;
 		std::optional<SequenceEdit> sequence;
+		std::optional<std::pair<int, PatternSound>> sound; // before the change under way, with its pattern
 		bool wholePattern = false;
 		std::vector<std::optional<PatternSound>> starts;
 		std::map<juce::String, PatternSound> savedSounds;

@@ -22,6 +22,7 @@ namespace instrument
 		std::atomic<bool> sequencer{true}, keyboard{false}, mixer{false}; // docked under the view
 		std::atomic<int> stepsHeight{0}, phraseHeight{0}; // of the sequencer with its lanes, with a phrase open, px; 0: the usual
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
+		std::atomic<bool> keyDistance{false};			  // over the keyboard: how far the modules stand, else the keys that play them
 		std::atomic<int> module{0};		// the one Focus shows
 		std::atomic<int> topic{static_cast<int>(FocusTopic::Sound)}; // the page of its settings
 		std::atomic<int> side{static_cast<int>(FocusSide::Gestures)};

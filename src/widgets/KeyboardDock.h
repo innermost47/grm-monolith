@@ -1,44 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <array>
-#include <vector>
-#include "UiContext.h"
+#include <memory>
+#include "KeyRanges.h"
+#include "KeyRangeSettings.h"
+#include "ModuleTabs.h"
+#include "ParamSwitch.h"
+#include "PianoKeys.h"
+#include "RoomKeySettings.h"
+#include "RoomKeyView.h"
+#include "Segments.h"
 
-// The keyboard under a view: the keys to play, lit in the colour of the module that sounds them, and over them the part of the
-// keyboard each module answers to, whose ends are pulled.
-class KeyboardDock final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
+// The keyboard under a view. Over its keys, either the part of it that plays each module, or how far each module stands for
+// each key; beside them, the numbers of the chosen module.
+class KeyboardDock final : public juce::Component, private FrameClock::Listener
 {
 public:
 	explicit KeyboardDock(UiContext &context);
 	~KeyboardDock() override;
 
 	static int preferredHeight();
-	juce::Rectangle<float> keyBounds(int note) const;
-	juce::Rectangle<float> rangeBounds(int module) const;
+	PianoKeys &getKeys() { return keys; }
 
 	void paint(juce::Graphics &g) override;
-	void mouseMove(const juce::MouseEvent &e) override;
-	void mouseDown(const juce::MouseEvent &e) override;
-	void mouseDrag(const juce::MouseEvent &e) override;
-	void mouseUp(const juce::MouseEvent &e) override;
+	void resized() override;
 
 private:
-	struct End
-	{
-		int module = -1;
-		bool high = false;
-	};
 	void frame(double elapsedSeconds) override;
-	int keyAt(juce::Point<float> position) const;
-	End endAt(juce::Point<float> position) const;
-	juce::RangedAudioParameter &range(int module, bool high) const;
-	int limit(int module, bool high) const;
-	void press(int note, float velocity);
+	void refresh(); // for another module, or another subject
 
 	UiContext &ui;
-	std::array<int, 128> lit;		 // the module that sounds each key, -1 for none
-	std::vector<int> limits;		 // as drawn
-	int pressed = -1;
-	End pulled;
+	Segments subject;
+	ModuleTabs letters;
+	ParamSwitch moves; // the keys move the modules
+	PianoKeys keys;
+	KeyRanges ranges;
+	RoomKeyView distances;
+	std::unique_ptr<KeyRangeSettings> range;
+	std::unique_ptr<RoomKeySettings> distance;
+	RoomModeWatcher mode;
+	int shownModule = -1;
+	bool shownDistance = false;
 };
