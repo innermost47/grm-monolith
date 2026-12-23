@@ -59,6 +59,15 @@ juce::TextButton &HomeRows::button(const juce::String &text, std::function<void(
 	return added;
 }
 
+void HomeRows::place(const juce::String &name, std::unique_ptr<juce::Component> control)
+{
+	line(name);
+	addAndMakeVisible(*control);
+	rows.back().control = std::move(control);
+}
+
+int HomeRows::rowHeight() const { return rows.empty() ? ROW : juce::jmin(ROW, getHeight() / static_cast<int>(rows.size())); }
+
 void HomeRows::say(const juce::String &told)
 {
 	message = told;
@@ -72,7 +81,7 @@ void HomeRows::paint(juce::Graphics &g)
 	auto area = getLocalBounds();
 	for (const auto &row : rows)
 	{
-		auto line = area.removeFromTop(ROW);
+		auto line = area.removeFromTop(rowHeight());
 		g.setColour(juce::Colour(p.darkGrey).withAlpha(0.5f));
 		g.fillRect(line.removeFromBottom(1));
 		g.setColour(juce::Colour(p.warmWhite));
@@ -92,7 +101,7 @@ void HomeRows::resized()
 	auto area = getLocalBounds();
 	for (auto &row : rows)
 	{
-		auto line = area.removeFromTop(ROW).withSizeKeepingCentre(getWidth(), CONTROL);
+		auto line = area.removeFromTop(rowHeight()).withSizeKeepingCentre(getWidth(), juce::jmin(CONTROL, rowHeight() - 6));
 		for (auto button = row.buttons.rbegin(); button != row.buttons.rend(); ++button)
 		{
 			(*button)->setBounds(line.removeFromRight(BUTTON));
@@ -101,6 +110,8 @@ void HomeRows::resized()
 		line.removeFromLeft(NAME);
 		if (auto *lever = dynamic_cast<AnalogSwitch *>(row.control.get()))
 			lever->setBounds(line.removeFromLeft(46).withSizeKeepingCentre(46, 24));
+		else if (dynamic_cast<MenuPill *>(row.control.get()) == nullptr && row.control != nullptr)
+			row.control->setBounds(line);
 		else if (row.control != nullptr)
 			row.control->setBounds(line.removeFromLeft(juce::jmin(line.getWidth(), MENU)));
 	}

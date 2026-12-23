@@ -4,6 +4,7 @@
 #include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
 #include "core/ProjectManager.h"
+#include "widgets/ControllerMenu.h"
 #include "widgets/home/HomePanel.h"
 #include "widgets/home/RecentLine.h"
 
@@ -237,6 +238,114 @@ namespace
 		return held(home() == nullptr, __LINE__) ? 0 : 1;
 	}
 
+	// Each module chooses its controllers and its channel, on its own page or in the home; what the DAW sends is told apart by the channel.
+	int controllers(const juce::File &folder)
+	{
+		juce::PropertySet settings;
+		Application app(folder, settings);
+		GrmMonolithPluginEditor editor(*app.processor);
+		frames(editor);
+		if (auto *home = named<HomePanel>(editor, "Home"))
+			home->onClose();
+		frames(editor);
+		auto &routes = app.processor->midiRoutes();
+		app.processor->viewState().topic.store(static_cast<int>(instrument::FocusTopic::Keys));
+		showView(*app.processor, editor, MainView::Focus);
+		auto *menu = named<ControllerMenu>(editor, "m1_controllers");
+		if (menu == nullptr)
+			return missing(__LINE__);
+		const auto listed = [&menu](const juce::String &text)
+		{
+			const auto choices = menu->choices(); // the iterator only borrows it
+			for (juce::PopupMenu::MenuItemIterator line(choices); line.next();)
+				if (line.getItem().text.contains(text))
+					return true;
+			return false;
+		};
+		if (!held(menu->getPill().getChoice() == "Every controller" && routes.devicesOf(0).isEmpty(), __LINE__))
+			return 1;
+		app.project().saveAs(folder.getChildFile("Routes.grmproject"));
+		routes.choose(0, {instrument::MidiDevice{"away-1", "Travel keys"}});
+		frames(editor);
+		if (!held(menu->getPill().getChoice() == "Travel keys", __LINE__) || !held(listed("Travel keys (not plugged in)"), __LINE__) || !held(app.project().isModified(), __LINE__))
+		{
+			std::printf("  %s\n", menu->getPill().getChoice().toRawUTF8());
+			return 1;
+		}
+		juce::MemoryBlock state;
+		app.processor->getStateInformation(state);
+		menu->toggle("away-1");
+		if (!held(menu->getPill().getChoice() == "Every controller" && routes.devicesOf(0).isEmpty(), __LINE__))
+			return 1;
+		app.processor->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+		if (!held(routes.devicesOf(0).size() == 1 && routes.devicesOf(0)[0].name == "Travel keys", __LINE__))
+			return 1;
+		menu->toggle({});
+
+		press(editor, "Home");
+		auto *home = named<HomePanel>(editor, "Home");
+		if (home == nullptr)
+			return missing(__LINE__);
+		home->show("MIDI");
+		frames(editor);
+		for (const char *name : {"m1_controllers", "m2_controllers", "m3_controllers", "m4_controllers"})
+			if (!held(named<ControllerMenu>(*home, name) != nullptr, __LINE__))
+				return 1;
+		home->onClose();
+		frames(editor);
+
+		// Transport at rest: the pedal holds until it comes up, and a module only hears its channel.
+		constexpr int BLOCK = 512;
+		auto &processor = *app.processor;
+		processor.setPlayConfigDetails(0, 2, 48000.0, BLOCK);
+		processor.prepareToPlay(48000.0, BLOCK);
+		juce::AudioBuffer<float> audio(processor.getTotalNumOutputChannels(), BLOCK);
+		const auto run = [&](int blocks, const std::vector<juce::MidiMessage> &messages = {})
+		{
+			juce::MidiBuffer midi;
+			for (const auto &one : messages)
+				midi.addEvent(one, 0);
+			double energy = 0.0;
+			for (int b = 0; b < blocks; ++b, midi.clear())
+			{
+				processor.processBlock(audio, midi);
+				energy += std::pow(audio.getRMSLevel(0, 0, BLOCK), 2.0);
+			}
+			return energy;
+		};
+		const auto solve = [&]
+		{
+			flushChanges();
+			for (int i = 0; i < 40; ++i)
+			{
+				run(1);
+				juce::Thread::sleep(15);
+			}
+		};
+		for (const char *other : {"m2_geom", "m3_geom", "m4_geom"})
+			set(app.state(), other, 0.0f);
+		set(app.state(), "m1_geom", static_cast<float>(instrument::GEOM_STRING));
+		set(app.state(), instrument::ROOM_ON_ID, 0.0f);
+		solve();
+		const auto after = [&](bool pedal, int channel) // what is left of a note once its key is up
+		{
+			run(30, {juce::MidiMessage::controllerEvent(channel, 64, pedal ? 127 : 0), juce::MidiMessage::noteOn(channel, 60, 0.9f)});
+			run(40, {juce::MidiMessage::noteOff(channel, 60)});
+			const double left = run(20);
+			run(300, {juce::MidiMessage::controllerEvent(channel, 64, 0)});
+			return left;
+		};
+		const double dry = after(false, 1), held1 = after(true, 1);
+		std::printf("  after the key: %.3g without the pedal, %.3g with it\n", dry, held1);
+		if (!held(held1 > 10.0 * dry && held1 > 0.0, __LINE__))
+			return 1;
+		set(app.state(), "m1_midi_channel", 2.0f);
+		solve();
+		const double other = after(true, 1), same = after(true, 2);
+		std::printf("  on another channel: %.3g, on its own: %.3g\n", other, same);
+		return held(same > 1e6 * other && same > 0.0, __LINE__) ? 0 : 1;
+	}
+
 	// The DAW has the project and the devices: the home offers the rest.
 	int inHost(const juce::File &folder)
 	{
@@ -257,7 +366,7 @@ int main()
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-home");
 	folder.createDirectory();
-	const int failed = keepsEverything(folder) + window(folder) + inHost(folder);
+	const int failed = keepsEverything(folder) + window(folder) + controllers(folder) + inHost(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL HOME CHECKS PASSED\n" : "FAIL: %d of the home checks\n", failed);
 	return failed;

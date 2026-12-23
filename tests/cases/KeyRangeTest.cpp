@@ -101,7 +101,7 @@ namespace grmtest
 		check(peak(asked) > 0.0, "the window makes it sound");
 		voices->update(*model, DEFAULT_SAMPLE_RATE);
 		check(asked >= 0 && (*voices)[asked].keyHeld(1), "and holds it");
-		voices->releaseKey(*model, ASIDE, false, 0.0, 2u);
+		voices->releaseKey(*model, ASIDE, {}, 2u);
 		check(asked >= 0 && !(*voices)[asked].keyHeld(1), "until it lets go");
 		return ok;
 	}

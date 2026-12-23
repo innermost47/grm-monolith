@@ -111,6 +111,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareWires.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InternalClock.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MidiRoutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhrasePlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseBank.cpp
@@ -294,9 +295,13 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
+    src/core/ControllerInputs.cpp
     src/widgets/CurveRack.cpp
     src/widgets/ClipTools.cpp
     src/widgets/StepSheet.cpp
+    src/widgets/ControllerMenu.cpp
+    src/widgets/LastKeyLabel.cpp
+    src/widgets/MidiRouteChoice.cpp
     src/widgets/Deletion.cpp
     src/widgets/DockGrip.cpp
     src/widgets/ProjectBar.cpp

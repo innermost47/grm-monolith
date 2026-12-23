@@ -28,17 +28,17 @@ namespace instrument
 		int attack(const Model &model, int note, double velocity, double sampleRate, unsigned modules = ALL_MODULES, Stroke stroke = Stroke::Press);
 		// The key that has just been lifted plays the modules that wait for it, at `velocity`, or as it was struck
 		// when negative. Returns a new slot, like attack().
-		int attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift, unsigned modules = ALL_MODULES);
+		int attackOnRelease(const Model &model, int key, double velocity, double sampleRate, const PedalLifts &lifts, unsigned modules = ALL_MODULES);
 		// False when the key was not down.
-		bool releaseKey(const Model &model, int key, bool pedal, double lift, unsigned modules = ALL_MODULES);
+		bool releaseKey(const Model &model, int key, const PedalLifts &lifts, unsigned modules = ALL_MODULES);
 		void collect();
 		// The wheel pulls only the notes whose key is held, and a new note starts with the wheel where it is.
 		// A released note keeps the pull it had, so its release never bends.
 		// -1 at the bottom of the pitch wheel, 1 at its top.
-		void applyWheel(double travel);
-		void applyVibrato(double depth); // 0 to 1, on the same notes
-		void applyPressure(double amount); // aftertouch of the whole keyboard
-		void applyKeyPressure(int key, double amount); // and of one key
+		void applyWheel(double travel, unsigned modules = ALL_MODULES);
+		void applyVibrato(double depth, unsigned modules = ALL_MODULES); // 0 to 1, on the same notes
+		void applyPressure(double amount, unsigned modules = ALL_MODULES); // aftertouch of the whole keyboard
+		void applyKeyPressure(int key, double amount, unsigned modules = ALL_MODULES); // and of one key
 		ModularVoice &operator[](int slot) { return slots[slot]; }
 		const int *begin() const { return sounding.data(); }
 		const int *end() const { return begin() + count; }
@@ -55,6 +55,9 @@ namespace instrument
 		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};
 		int count = 0;
-		double wheel = 0.0, vibrato = 0.0, pressure = 0.0;
+		static constexpr int EVERY_KEY = -1;
+		// On the notes whose key is held, or on this one alone.
+		void setHand(double HandControls::*control, double value, unsigned modules, int key);
+		Hands hands{};
 	};
 }

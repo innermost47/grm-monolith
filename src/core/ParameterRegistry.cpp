@@ -6,6 +6,7 @@
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
+#include "core/MidiRouteConstants.hpp"
 #include "core/MixerConstants.hpp"
 #include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
@@ -517,6 +518,14 @@ namespace instrument
 					p.push_back(ParamDef::Float(modulePrefix(i) + padId(pad, PAD_PLACE_ID), name + " Place", -1.0f, 1.0f, 0.0f, ""));
 					p.push_back(ParamDef::Float(modulePrefix(i) + padId(pad, PAD_FORCE_ID), name + " Force", 0.0f, toFloat(drums::MOST_PAD_FORCE), 1.0f, "x"));
 				}
+			std::vector<std::string> channels{"Every channel"};
+			for (int c = 1; c <= midiroute::CHANNELS; ++c)
+				channels.push_back("Channel " + std::to_string(c));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + midiroute::CHANNEL_ID, "MIDI Channel", channels));
+				p.back().session = true;
+			}
 			return p;
 		}();
 

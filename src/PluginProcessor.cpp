@@ -105,6 +105,14 @@ namespace
 					state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(m) + instrument::ParameterRegistry::lfoTargetSuffix(t));
 		return knobs;
 	}
+
+	instrument::MidiRoutes::Channels midiChannels(juce::AudioProcessorValueTreeState &state)
+	{
+		instrument::MidiRoutes::Channels channels{};
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			channels[static_cast<size_t>(m)] = state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(m) + instrument::midiroute::CHANNEL_ID);
+		return channels;
+	}
 }
 
 GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
@@ -112,6 +120,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
 	midiLearn(apvts),
+	routes(midiChannels(apvts)),
 	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
 	tunings(presetFolder.getChildFile(instrument::TuningLibrary::FOLDER)),
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
@@ -240,6 +249,9 @@ unsigned GrmMonolithAudioProcessor::openStems() const
 void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
 	solver->setSampleRate(sampleRate);
+	arriving.prepare(MIDI_BYTES);
+	if (alone != nullptr)
+		alone->controllers.prepare(sampleRate);
 	engine.setHeard(channels.heard());
 	engine.prepare(sampleRate, samplesPerBlock, openStems());
 	load.prepare(sampleRate, samplesPerBlock);
@@ -256,6 +268,7 @@ void GrmMonolithAudioProcessor::releaseResources()
 	phrasePlayer.stop(engine);
 	phrasePlayer.follow(-1, 0.0);
 	engine.reset();
+	routes.forget();
 	sequencerPlayer.reset();
 	clockPattern = -1;
 	patternOrigin = 0.0;
@@ -283,6 +296,26 @@ void GrmMonolithAudioProcessor::followDrones(bool playing)
 	engine.setDrones(rolling, resting);
 }
 
+void GrmMonolithAudioProcessor::runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings)
+{
+	auto session = std::make_unique<instrument::StandaloneSession>(*this, routes, devices, settings);
+	const juce::SpinLock::ScopedLockType lock(aloneLock);
+	alone = std::move(session);
+}
+
+// What the host, the window and each controller send, side by side: which one it is says which modules hear it.
+void GrmMonolithAudioProcessor::gather(const juce::MidiBuffer &fromHost, int numSamples)
+{
+	for (int s = 0; s < instrument::MidiRoutes::SOURCES; ++s)
+		arriving[s].clear();
+	arriving[instrument::MidiRoutes::HOST].addEvents(fromHost, 0, -1, 0);
+	windowKeys.drain(arriving[instrument::MidiRoutes::WINDOW], engine);
+	if (const juce::SpinLock::ScopedTryLockType lock(aloneLock); lock.isLocked() && alone != nullptr && numSamples > 0)
+		alone->controllers.collect(arriving, numSamples);
+	if (const auto moved = routes.changed())
+		engine.restHands(moved);
+}
+
 void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
 	juce::ScopedNoDenormals noDenormals;
@@ -291,7 +324,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
 #endif
 	const bool patternsMode = keysPlayPatterns();
-	windowKeys.drain(midiMessages, engine);
+	gather(midiMessages, buffer.getNumSamples());
 
 	if (const auto* newModel = modelExchange.consume())
 		if (!patternsMode && soundSwitch.accepts(*newModel))
@@ -320,9 +353,10 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	transport.bar = transport.grid.barAt(transport.barOrigin - patternOrigin);
 	const bool allowLateKey = patternsMode && !sequencer.liveMode.load() && isHostDriven();
 	int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples, allowLateKey);
+	if (std::exchange(rolling, transport.playing) && !transport.playing)
+		engine.setSustainPedal(false); // at rest, the pedal is the player's
 	if (!transport.playing)
 	{
-		engine.setSustainPedal(false);
 		sequencer.currentStep.store(-1);
 		sequencer.playingPattern.store(-1);
 		sequencerPlayer.transportStopped(sequencer, engine);
@@ -393,50 +427,55 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	};
 
 	// Controllers act the same whether the keys play notes or patterns.
-	const auto controllers = [this](const juce::MidiMessage &msg)
+	const auto controllers = [this](const juce::MidiMessage &msg, unsigned modules)
 	{
 		midiLearn.processMidiMessage(msg);
 		if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
-			engine.setPedalValue(msg.getControllerValue());
+			engine.setPedalValue(msg.getControllerValue(), modules);
 		else if (msg.isPitchWheel())
-			engine.setPitchWheel(msg.getPitchWheelValue());
+			engine.setPitchWheel(msg.getPitchWheelValue(), modules);
 		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(instrument::wheels::MODULATION))
-			engine.setModulationWheel(msg.getControllerValue() / 127.0);
+			engine.setModulationWheel(msg.getControllerValue() / 127.0, modules);
 		else if (msg.isChannelPressure())
-			engine.setPressure(msg.getChannelPressureValue() / 127.0);
+			engine.setPressure(msg.getChannelPressureValue() / 127.0, modules);
 		else if (msg.isAftertouch())
-			engine.setKeyPressure(msg.getNoteNumber(), msg.getAfterTouchValue() / 127.0);
+			engine.setKeyPressure(msg.getNoteNumber(), msg.getAfterTouchValue() / 127.0, modules);
 	};
 
-	for (const auto metadata : midiMessages)
+	arriving.forEach([&](int source, const juce::MidiMessageMetadata &metadata)
 	{
 		const int position = juce::jlimit(0, numSamples - 1, metadata.samplePosition);
 		const auto msg = metadata.getMessage();
+		if (msg.getChannel() == 0)
+			return; // nothing here answers what is said to the whole system
+		const unsigned hearing = routes.heard(source, msg.getChannel());
 		if (patternsMode)
 		{
 			// PPQ and MIDI can round the same boundary to adjacent samples. Finish the MIDI
 			// group before triggering that step, including a loop's note-off/note-on pair.
 			playStepsUntil(position - 1 - (allowLateKey ? 1 : 0));
 			renderUntil(position);
-			controllers(msg);
+			controllers(msg, hearing);
 			if (msg.isNoteOn() || msg.isNoteOff())
 				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
-			continue; // the keys play the patterns, never notes
+			return; // the keys play the patterns, never notes
 		}
 
 		playStepsUntil(position);
 		renderUntil(position);
-		controllers(msg);
-		if (msg.isNoteOnOrOff())
-			phraseRecorder.key(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f);
+		controllers(msg, hearing);
+		if (!msg.isNoteOnOrOff())
+			return;
+		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
+		phraseRecorder.key(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f, played);
 		if (msg.isNoteOn())
-			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
-		else if (msg.isNoteOff())
+			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(), played);
+		else
 		{
 			const int lift = msg.getVelocity();
-			engine.noteOff(msg.getNoteNumber(), lift == 0 || lift == instrument::touch::UNMEASURED_VELOCITY ? -1.0f : msg.getFloatVelocity());
+			engine.noteOff(msg.getNoteNumber(), lift == 0 || lift == instrument::touch::UNMEASURED_VELOCITY ? -1.0f : msg.getFloatVelocity(), played);
 		}
-	}
+	});
 
 	playStepsUntil(numSamples - 1);
 	renderUntil(numSamples);
@@ -541,7 +580,7 @@ std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml()
 	instrument::InstrumentNames::write(*parameters, names.all());
 	instrument::KnobRests::write(*parameters, rests.all());
 	return instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
-											 pendingPreset.value_or(presets.currentName()), presets.isDirty());
+											 pendingPreset.value_or(presets.currentName()), presets.isDirty(), routes.toXml().get());
 }
 
 void GrmMonolithAudioProcessor::getStateInformation(juce::MemoryBlock& destData) { copyXmlToBinary(*sessionXml(), destData); }
@@ -572,6 +611,7 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 		midiLearn.fromXml(*parts.midiLearn);
 	else
 		midiLearn.clearAll();
+	routes.fromXml(parts.midiRoutes.get());
 	if (parts.view)
 		instrument::ViewMemory::fromXml(*parts.view, view);
 	history.invalidate();

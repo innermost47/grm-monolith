@@ -4,18 +4,24 @@
 #include "../../core/CoreConstants.hpp"
 #include "../../core/KeyRangeConstants.hpp"
 #include "../../core/MeendConstants.hpp"
+#include "../../core/MidiRouteConstants.hpp"
 #include "../../core/NoteDelayConstants.hpp"
 #include "../../core/TouchConstants.hpp"
 #include "../../core/WheelConstants.hpp"
+#include "../../PluginProcessor.h"
 #include "../../models/DrumId.hpp"
 #include "../../models/ModuleGeom.hpp"
 #include "../../models/StringSet.hpp"
 #include "../../models/Voicing.hpp"
+#include "../ControllerMenu.h"
 
 KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
 {
 	using namespace instrument;
 	section("Played by");
+	if (context.processor.standalone() != nullptr)
+		menu(std::make_unique<ControllerMenu>(context, m), "Controllers", "The controllers that play this module: one, several, or every one");
+	menu(midiroute::CHANNEL_ID, "MIDI channel", "This module only hears what is played on this channel. In a DAW, give each track its own.");
 	toggle("keytrack", "Follows the notes", "Its body is tuned to each key; off, every key plays the body as it is");
 	toggle("keyboard", "Keyboard", "The keys of the keyboard play it");
 	toggle(SEQ_ROUTE_ID, "Sequencer", "Its track of the sequencer plays it");

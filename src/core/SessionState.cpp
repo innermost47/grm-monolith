@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SessionState.h"
 #include "core/CoreConstants.hpp"
+#include "core/MidiRouteConstants.hpp"
 
 namespace instrument
 {
@@ -40,7 +41,8 @@ namespace instrument
 	}
 
 	std::unique_ptr<juce::XmlElement> SessionState::compose(const juce::XmlElement &parameters, const juce::XmlElement &sequencer,
-														 const juce::XmlElement &midiLearn, const juce::XmlElement &view, const juce::String &preset, bool dirty)
+														 const juce::XmlElement &midiLearn, const juce::XmlElement &view, const juce::String &preset, bool dirty,
+														 const juce::XmlElement *midiRoutes)
 	{
 		auto root = std::make_unique<juce::XmlElement>(ROOT_TAG);
 		root->setAttribute("version", FORMAT_VERSION);
@@ -50,6 +52,8 @@ namespace instrument
 		root->addChildElement(new juce::XmlElement(sequencer));
 		root->addChildElement(new juce::XmlElement(midiLearn));
 		root->addChildElement(new juce::XmlElement(view));
+		if (midiRoutes != nullptr)
+			root->addChildElement(new juce::XmlElement(*midiRoutes));
 		return root;
 	}
 
@@ -68,6 +72,7 @@ namespace instrument
 			parts.sequencer = copyOf(root.getChildByName(SEQUENCER_TAG));
 			parts.midiLearn = copyOf(root.getChildByName(MIDI_LEARN_TAG));
 			parts.view = copyOf(root.getChildByName(VIEW_TAG));
+			parts.midiRoutes = copyOf(root.getChildByName(midiroute::SESSION_TAG));
 		}
 		else if (root.hasTagName(parametersTag))
 		{

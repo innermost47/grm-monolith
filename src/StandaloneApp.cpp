@@ -66,6 +66,7 @@ private:
 		if (synth == nullptr)
 			return;
 		synth->loadGauge().driverCount = [&devices = holder.deviceManager] { return devices.getXRunCount(); };
+		holder.deviceManager.removeMidiInputDeviceCallback({}, &holder.player); // it would mix the controllers together
 		synth->runAlone(holder.deviceManager, settings);
 		if (const auto path = commandLine.unquoted(); juce::File::isAbsolutePath(path) && juce::File(path).existsAsFile())
 			synth->standalone()->project.open(juce::File(path));

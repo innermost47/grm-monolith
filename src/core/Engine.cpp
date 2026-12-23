@@ -69,8 +69,7 @@ namespace instrument
 			stem.reset();
 		blockTransport = {};
 		nextLfoPpq = 0.0;
-		sustainPedalDown = false;
-		pedalLift = 0.0;
+		pedals = {};
 		setPitchWheel(meend::WHEEL_CENTRE);
 		setModulationWheel(0.0);
 		divergence = false;
@@ -206,7 +205,7 @@ namespace instrument
 		if (sequencerVoice.isActive())
 		{
 			sequencerVoice.releaseModule(moduleIdx);
-			sequencerVoice.applyPedal(pedalLift);
+			sequencerVoice.applyPedal(pedals);
 		}
 	}
 
@@ -230,7 +229,7 @@ namespace instrument
 		openVoice(voices.attack(model, note, strength, sampleRate, 1u << module, KeyboardVoices::Stroke::Asked));
 	}
 
-	void Engine::leave(int module, int note) { voices.releaseKey(model, note, sustainPedalDown, pedalLift, 1u << module); }
+	void Engine::leave(int module, int note) { voices.releaseKey(model, note, pedals, 1u << module); }
 
 	void Engine::noteOn(int note, float velocity, unsigned modules)
 	{
@@ -263,8 +262,8 @@ namespace instrument
 
 	void Engine::liftKey(int note, float velocity, unsigned modules)
 	{
-		if (voices.releaseKey(model, note, sustainPedalDown, pedalLift, modules))
-			openVoice(voices.attackOnRelease(model, note, velocity, sampleRate, pedalLift, modules));
+		if (voices.releaseKey(model, note, pedals, modules))
+			openVoice(voices.attackOnRelease(model, note, velocity, sampleRate, pedals, modules));
 	}
 
 	void Engine::openVoice(int slot)
@@ -288,49 +287,62 @@ namespace instrument
 			liftKey(note, velocity, now);
 	}
 
-	void Engine::setPressure(double amount)
+	void Engine::setPressure(double amount, unsigned modules)
 	{
-		voices.applyPressure(std::clamp(amount, 0.0, 1.0));
+		voices.applyPressure(std::clamp(amount, 0.0, 1.0), modules);
 	}
 
-	void Engine::setKeyPressure(int note, double amount)
+	void Engine::setKeyPressure(int note, double amount, unsigned modules)
 	{
-		voices.applyKeyPressure(note, std::clamp(amount, 0.0, 1.0));
+		voices.applyKeyPressure(note, std::clamp(amount, 0.0, 1.0), modules);
 	}
 
-	void Engine::setSustainPedal(bool down)
+	void Engine::setSustainPedal(bool down, unsigned modules)
 	{
-		setPedalValue(down ? damper::FULL : 0);
+		setPedalValue(down ? damper::FULL : 0, modules);
 	}
 
-	void Engine::setPitchWheel(int value)
+	void Engine::setPitchWheel(int value, unsigned modules)
 	{
 		const double travel = value - meend::WHEEL_CENTRE;
-		voices.applyWheel(travel / (travel > 0.0 ? meend::WHEEL_TOP - meend::WHEEL_CENTRE : meend::WHEEL_CENTRE)); // keyboard notes only: the sequencer is not under the player's fingers
+		voices.applyWheel(travel / (travel > 0.0 ? meend::WHEEL_TOP - meend::WHEEL_CENTRE : meend::WHEEL_CENTRE), modules); // keyboard notes only: the sequencer is not under the player's fingers
 	}
 
-	void Engine::setModulationWheel(double depth)
+	void Engine::setModulationWheel(double depth, unsigned modules)
 	{
-		voices.applyVibrato(std::clamp(depth, 0.0, 1.0));
+		voices.applyVibrato(std::clamp(depth, 0.0, 1.0), modules);
 	}
 
-	void Engine::setPedalValue(int value)
+	void Engine::restHands(unsigned modules)
 	{
-		value = std::clamp(value, 0, damper::FULL);
-		const bool down = value >= damper::SWITCH;
-		pedalLift = static_cast<double>(value) / damper::FULL;
+		setPitchWheel(meend::WHEEL_CENTRE, modules);
+		setModulationWheel(0.0, modules);
+		setPressure(0.0, modules);
+		setPedalValue(0, modules);
+	}
+
+	void Engine::setPedalValue(int value, unsigned modules)
+	{
+		const double lift = static_cast<double>(std::clamp(value, 0, damper::FULL)) / damper::FULL;
+		unsigned raised = 0; // those whose pedal held their keys until now
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (modules >> m & 1u)
+			{
+				auto &pedal = pedals[static_cast<std::size_t>(m)];
+				raised |= damper::holds(pedal) && !damper::holds(lift) ? 1u << m : 0u;
+				pedal = lift;
+			}
 		for (int index : voices)
 		{
 			auto &v = voices[index];
 			if (!v.isActive() || v.isFading())
 				continue;
-			if (sustainPedalDown && !down && v.isSustainedByPedal())
-				v.liftPedal();
-			v.applyPedal(pedalLift);
+			if (raised != 0 && v.isSustainedByPedal())
+				v.liftPedal(raised);
+			v.applyPedal(pedals);
 		}
 		if (sequencerVoice.isActive())
-			sequencerVoice.applyPedal(pedalLift);
-		sustainPedalDown = down;
+			sequencerVoice.applyPedal(pedals);
 	}
 
 	void Engine::render(juce::AudioBuffer<float> &buffer)
@@ -531,7 +543,7 @@ namespace instrument
 			bool attached = false;
 			auto attach = [&](ModularVoice &voice)
 			{
-				if (!voice.onBridge(i, pedalLift, model.noteMaps[i].bodied()))
+				if (!voice.onBridge(i, pedals[static_cast<std::size_t>(i)], model.noteMaps[i].bodied()))
 					return;
 				attached = true;
 				auto &bank = voice.body(i);
@@ -550,7 +562,7 @@ namespace instrument
 				continue;
 			drones[i].connect(bridge);
 			auto &wires = sympatheticWires[i];
-			bridge.tick(piano ? &strings : nullptr, pedalLift == 1.0, wires.enabled() ? &wires : nullptr);
+			bridge.tick(piano ? &strings : nullptr, pedals[static_cast<std::size_t>(i)] == 1.0, wires.enabled() ? &wires : nullptr);
 		}
 	}
 

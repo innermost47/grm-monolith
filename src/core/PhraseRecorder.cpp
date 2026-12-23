@@ -76,10 +76,10 @@ namespace instrument
 		}
 	}
 
-	void PhraseRecorder::key(int note, float velocity)
+	void PhraseRecorder::key(int note, float velocity, unsigned modules)
 	{
 		const int index = listening.load(std::memory_order_relaxed);
-		if (index < 0 || !armed())
+		if (index < 0 || !armed() || (modules >> index & 1u) == 0)
 			return;
 		if (const auto &track = tracks[static_cast<std::size_t>(index)]; track.rolling)
 			push({LfoNone, track.position, track.song, velocity, note, index});

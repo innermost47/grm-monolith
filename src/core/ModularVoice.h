@@ -19,6 +19,7 @@
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
 #include "core/player/Articulators.h"
+#include "models/HandControls.hpp"
 #include "models/ExcitationContext.hpp"
 #include "models/Model.hpp"
 #include "models/MeendGesture.hpp"
@@ -51,7 +52,7 @@ namespace instrument
 		bool preparePull(int i, int key, double velocity, const Model &model);
 		void playKey(int i, int key, double velocity, const Model &model, bool connect);
 		void liftKey(int i, bool pedal);
-		void liftPedal();
+		void liftPedal(unsigned modules);
 		// Sets up silent bodies, ready for triggerModule (the sequencer's voice).
 		void arm(const Model &model, double sampleRate, bool automatic = false);
 		// Fades the voice out within VOICE_STEAL_FADE_SECONDS (stolen by a new note).
@@ -65,7 +66,7 @@ namespace instrument
 		void releaseModule(int moduleIdx);
 		void release();
 		void sustainRelease();
-		void applyPedal(double lift);
+		void applyPedal(const PedalLifts &lifts);
 		void follow(const GestureSource *source) { gestureSource = source; }
 		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy.
 		bool onBridge(int module, double lift, bool answering) const;
@@ -80,16 +81,14 @@ namespace instrument
 		int getNote() const { return note; }
 		bool isKeyDown() const { return keyDown; }
 		bool isSustainedByPedal() const { return pedalSustained; }
-		// MIDI pitch wheel pull (0 at rest, 1 at the top) of the sitar modules; other modules ignore it.
-		// Pitch wheel, -1 at the bottom to 1 at the top. A sitar and a guzheng only pull up, by their own law.
-		void applyWheel(double travel)
+		// What the hand of each module does beside the keys. A sitar and a guzheng only pull up, by their own law.
+		HandControls &hand(int module) { return hands[static_cast<std::size_t>(module)]; }
+		void applyWheels(const Hands &all)
 		{
-			meendPull = std::max(0.0, travel);
-			wheel = travel;
+			for (std::size_t i = 0; i < hands.size(); ++i)
+				hands[i].wheel = all[i].wheel;
 		}
-		void applyVibrato(double depth) { vibratoDepth = depth; }
-		void applyPressure(double amount) { pressure = amount; } // aftertouch, 0 to 1
-		double getMeend() const { return meendPull; }
+		double getMeend(int module = 0) const { return std::max(0.0, hands[static_cast<std::size_t>(module)].wheel); }
 		double getAge() const { return age; }
 		// What a module radiates (before its pan), and its panned output.
 		double getModuleOutput(int moduleIdx) const { return modOut[moduleIdx]; }
@@ -138,13 +137,12 @@ namespace instrument
 		bool diverged = false;
 		bool keyDown = false;
 		bool pedalSustained = false;
-		double meendPull = 0.0;
-		double wheel = 0.0, wheelNow = 0.0, vibratoDepth = 0.0, vibratoPhase = 0.0;
-		double pressure = 0.0, pressureNow = 0.0;
+		Hands hands{}, handsNow{}; // where they are, and where the sound has followed them
+		double vibratoPhase = 0.0;
 		double strokeHold[NUM_MODULES]{}; // seconds before a stroke of a lifted key is released
-		bool pedalDown = false;
+		bool pedalDown[NUM_MODULES]{};
 		void moveWheels(double elapsed);
-		double bendOf(const BodyModuleParams &params) const;
+		double bendOf(int moduleIdx, const BodyModuleParams &params) const;
 		int keyboardKey[NUM_MODULES]{};
 		bool latched[NUM_MODULES]{};
 		double keyPull[NUM_MODULES]{}, keyboardClock = 0.0;

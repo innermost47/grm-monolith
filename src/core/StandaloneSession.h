@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <juce_audio_devices/juce_audio_devices.h>
+#include "core/ControllerInputs.h"
 #include "core/ProjectManager.h"
 
 namespace instrument
@@ -9,14 +10,15 @@ namespace instrument
 	// What only exists without a DAW: the application's own audio and MIDI devices, its settings, its project.
 	struct StandaloneSession
 	{
-		StandaloneSession(GrmMonolithAudioProcessor &processor, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings)
-			: devices(itsDevices), settings(itsSettings), project(processor, itsSettings) {}
+		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings)
+			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes), project(processor, itsSettings) {}
 
 		bool showsHome() const { return settings.getBoolValue(HOME_KEY, true); } // when the application starts
 		void showHome(bool shown) { settings.setValue(HOME_KEY, shown); }
 
 		juce::AudioDeviceManager &devices;
 		juce::PropertySet &settings;
+		ControllerInputs controllers;
 		ProjectManager project;
 
 	private:

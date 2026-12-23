@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/KeyboardVoices.h"
+#include "core/DamperConstants.hpp"
 #include "core/Drums.h"
 #include "core/StringSetSolver.h"
 #include "core/Tuning.h"
@@ -76,7 +77,7 @@ namespace instrument
 				if (voice.isFading() || !(lane >= 0 && last >= 0 ? group(model, i, last) == lane
 																  : awaits(model, voice, i, key, stroke)))
 					continue;
-				voice.applyWheel(wheel);
+				voice.applyWheels(hands);
 				voice.ask(i, asked);
 				const bool connect = stroke != Stroke::Lift && last >= 0 && canConnect(model, i, last, key);
 				if (!(connect && model.noteMaps[i].stringSet == Sitar && voice.preparePull(i, key, velocity, model)))
@@ -98,7 +99,7 @@ namespace instrument
 			(model.persistentStrings || voice.assignedKey(module) < 0);
 	}
 
-	bool KeyboardVoices::releaseKey(const Model &model, int key, bool pedal, double lift, unsigned modules)
+	bool KeyboardVoices::releaseKey(const Model &model, int key, const PedalLifts &lifts, unsigned modules)
 	{
 		if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
 			return false;
@@ -140,9 +141,9 @@ namespace instrument
 				if (back >= 0)
 					voice.playKey(i, back, keys.velocity(back), model, canConnect(model, i, key, back));
 				else
-					voice.liftKey(i, pedal);
+					voice.liftKey(i, damper::holds(lifts[static_cast<std::size_t>(i)]));
 			}
-			voice.applyPedal(lift);
+			voice.applyPedal(lifts);
 		}
 		return wasDown;
 	}
@@ -167,7 +168,7 @@ namespace instrument
 		return strike(model, key, velocity, sampleRate, modules & ~waiting, stroke);
 	}
 
-	int KeyboardVoices::attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift, unsigned modules)
+	int KeyboardVoices::attackOnRelease(const Model &model, int key, double velocity, double sampleRate, const PedalLifts &lifts, unsigned modules)
 	{
 		modules &= waitingForLift(model);
 		if (modules == 0)
@@ -178,7 +179,7 @@ namespace instrument
 					velocity = held[i].velocity(key);
 		const int slot = strike(model, key, velocity, sampleRate, modules, Stroke::Lift);
 		if (slot >= 0)
-			slots[slot].applyPedal(lift);
+			slots[slot].applyPedal(lifts);
 		return slot;
 	}
 
@@ -194,7 +195,7 @@ namespace instrument
 				auto &voice = slots[i];
 				if (voice.isFading() || voice.getNote() != key)
 					continue;
-				voice.applyWheel(wheel);
+				voice.applyWheels(hands);
 				voice.restrike(model, velocity, 0, struck, asked);
 				return -1;
 			}
@@ -287,41 +288,28 @@ namespace instrument
 			*pos = free;
 			++count;
 		}
-		slots[free].applyWheel(wheel);
-		slots[free].applyVibrato(vibrato);
-		slots[free].applyPressure(pressure);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			slots[free].hand(m) = hands[static_cast<std::size_t>(m)];
 		slots[free].start(model, note, velocity, sampleRate, routed, struck, asked);
 		return free;
 	}
 
-	void KeyboardVoices::applyWheel(double travel)
+	void KeyboardVoices::setHand(double HandControls::*control, double value, unsigned modules, int key)
 	{
-		wheel = travel;
-		for (int i : *this)
-			if (slots[i].isKeyDown() && !slots[i].isFading())
-				slots[i].applyWheel(travel);
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			if ((modules >> m & 1u) == 0)
+				continue;
+			if (key == EVERY_KEY)
+				hands[static_cast<std::size_t>(m)].*control = value;
+			for (int i : *this)
+				if (slots[i].isKeyDown() && !slots[i].isFading() && (key == EVERY_KEY || slots[i].getNote() == key))
+					slots[i].hand(m).*control = value;
+		}
 	}
 
-	void KeyboardVoices::applyVibrato(double depth)
-	{
-		vibrato = depth;
-		for (int i : *this)
-			if (slots[i].isKeyDown() && !slots[i].isFading())
-				slots[i].applyVibrato(depth);
-	}
-
-	void KeyboardVoices::applyPressure(double amount)
-	{
-		pressure = amount;
-		for (int i : *this)
-			if (slots[i].isKeyDown() && !slots[i].isFading())
-				slots[i].applyPressure(amount);
-	}
-
-	void KeyboardVoices::applyKeyPressure(int key, double amount)
-	{
-		for (int i : *this)
-			if (slots[i].isKeyDown() && !slots[i].isFading() && slots[i].getNote() == key)
-				slots[i].applyPressure(amount);
-	}
+	void KeyboardVoices::applyWheel(double travel, unsigned modules) { setHand(&HandControls::wheel, travel, modules, EVERY_KEY); }
+	void KeyboardVoices::applyVibrato(double depth, unsigned modules) { setHand(&HandControls::vibrato, depth, modules, EVERY_KEY); }
+	void KeyboardVoices::applyPressure(double amount, unsigned modules) { setHand(&HandControls::pressure, amount, modules, EVERY_KEY); }
+	void KeyboardVoices::applyKeyPressure(int key, double amount, unsigned modules) { setHand(&HandControls::pressure, amount, modules, key); }
 }

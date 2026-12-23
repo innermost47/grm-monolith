@@ -32,6 +32,7 @@ namespace grmtest
 
 		constexpr int MAIN = courses::SITAR_COUNT - 1;
 		constexpr int NOTE = 60; // fifth parda of the main string, tuned to G3
+		constexpr PedalLifts PEDALS_DOWN{1.0, 1.0, 1.0, 1.0};
 		constexpr double SECONDS = 1.2, MEASURED_FROM = 0.6;
 		constexpr double CENTS_TOLERANCE = 10.0;
 
@@ -239,7 +240,7 @@ namespace grmtest
 			voices->attack(*model, NOTE + 2, 0.8, DEFAULT_SAMPLE_RATE);
 			const double mid = advance(0.16);
 			const double end = advance(0.17);
-			voices->releaseKey(*model, NOTE + 2, false, 0.0);
+			voices->releaseKey(*model, NOTE + 2, {});
 			const double back = advance(0.16);
 			std::printf("  manual 320 ms: halfway %.4f, end %.4f, return %.4f\n", mid, end, back);
 			return ok && std::abs(mid - 0.5) < 0.02 && std::abs(end - 1.0) < 1e-5
@@ -255,7 +256,7 @@ namespace grmtest
 			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
 				return false;
 			const auto press = [&](int key) { return voices->attack(*model, key, key == NOTE ? 0.6 : 0.9, DEFAULT_SAMPLE_RATE); };
-			const auto lift = [&](int key) { voices->releaseKey(*model, key, false, 0.0); };
+			const auto lift = [&](int key) { voices->releaseKey(*model, key, {}); };
 			for (bool highFirst : {false, true})
 				for (int gap : {0, 48})
 				{
@@ -302,7 +303,7 @@ namespace grmtest
 			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
 				return false;
 			const auto press = [&](int offset) { return voices->attack(*model, NOTE + offset, 0.8, DEFAULT_SAMPLE_RATE); };
-			const auto lift = [&](int offset) { voices->releaseKey(*model, NOTE + offset, false, 0.0); };
+			const auto lift = [&](int offset) { voices->releaseKey(*model, NOTE + offset, {}); };
 			const auto advance = [&](int samples)
 			{
 				while (samples-- > 0)
@@ -395,10 +396,10 @@ namespace grmtest
 			{
 				voices->attack(*model, key, 0.7, DEFAULT_SAMPLE_RATE);
 				ok &= ring(key);
-				voices->releaseKey(*model, key, false, 0.0);
+				voices->releaseKey(*model, key, {});
 				ok &= ring(open);
 			}
-			voices->releaseKey(*model, open, false, 0.0);
+			voices->releaseKey(*model, open, {});
 			return AllocationTracker::end() == 0 && ok && !voice.keyHeld(0) && voice.getAge() > 0.89 && voices->size() == 1;
 		}
 
@@ -412,7 +413,7 @@ namespace grmtest
 			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
 				return false;
 			auto press = [&](int key) { return voices->attack(*model, key, 0.8, DEFAULT_SAMPLE_RATE); };
-			auto lift = [&](int key) { voices->releaseKey(*model, key, false, 0.0); };
+			auto lift = [&](int key) { voices->releaseKey(*model, key, {}); };
 			const int first = press(NOTE);
 			if (first < 0)
 				return false;
@@ -477,9 +478,9 @@ namespace grmtest
 			const int poly = press(NOTE + 2);
 			if (shared < 0 || poly < 0 || shared == poly)
 				return false;
-			voices->releaseKey(*model, NOTE, true, 1.0);
+			voices->releaseKey(*model, NOTE, PEDALS_DOWN);
 			auto &owner = (*voices)[shared];
-			owner.liftPedal();
+			owner.liftPedal(KeyboardVoices::ALL_MODULES);
 			ok &= owner.keyHeld(0) && !owner.holdsModule(1) && !(*voices)[poly].holdsModule(0) && (*voices)[poly].keyHeld(1);
 			lift(NOTE + 2);
 			return ok && !owner.keyHeld(0) && !(*voices)[poly].keyHeld(1);

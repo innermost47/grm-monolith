@@ -29,7 +29,7 @@ namespace instrument
 		// Audio thread.
 		void watch(int track, double position, double song);
 		void idle();
-		void key(int note, float velocity);
+		void key(int note, float velocity, unsigned modules = ~0u); // those it plays
 		// Whether the knob is in the musician's hand.
 		bool touched(int track, int target) const
 		{

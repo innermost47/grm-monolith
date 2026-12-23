@@ -50,6 +50,7 @@ public:
 	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
 	bool isHostDriven() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
+	instrument::MidiRoutes& midiRoutes() { return routes; }
 	instrument::PresetManager& getPresetManager() { return presets; }
 	instrument::InstrumentNames& instrumentNames() { return names; }
 	instrument::KnobRests& knobRests() { return rests; }
@@ -62,7 +63,7 @@ public:
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
 	// Given by the standalone application, null inside a DAW.
-	void runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings) { alone = std::make_unique<instrument::StandaloneSession>(*this, devices, settings); }
+	void runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings);
 	instrument::StandaloneSession *standalone() { return alone.get(); }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -128,6 +129,9 @@ private:
 	instrument::ScreenKeys windowKeys;
 	instrument::SequencerData sequencer;
 	instrument::MidiLearnManager midiLearn;
+	instrument::MidiRoutes routes;
+	instrument::MidiMerge<instrument::MidiRoutes::SOURCES> arriving; // what each source sends in a block
+	bool rolling = false;											  // the transport, in the last block
 	instrument::ModuleSounds moduleSounds;
 	instrument::TuningLibrary tunings;
 	instrument::RoomKeyLibrary keyLayouts;
@@ -138,8 +142,10 @@ private:
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::PhraseRecorder phraseRecorder;
 	instrument::PhrasePlayer phrasePlayer{sequencer, &phraseRecorder};
+	void gather(const juce::MidiBuffer &fromHost, int numSamples);
 	void followDrones(bool playing);
 	void followPhrases(int pattern, double launchPpq, bool patternsMode);
+	static constexpr std::size_t MIDI_BYTES = 2048; // of each source, in a block, before anything is allocated
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
 	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;
 	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};
@@ -152,6 +158,7 @@ private:
 	instrument::Metronome metronome;
 	instrument::LoadGauge load;
 	std::unique_ptr<instrument::StandaloneSession> alone;
+	juce::SpinLock aloneLock; // it comes while the audio may already run
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace loadTrace;
 #endif

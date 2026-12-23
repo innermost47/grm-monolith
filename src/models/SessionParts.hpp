@@ -13,6 +13,7 @@ namespace instrument
 		std::unique_ptr<juce::XmlElement> sequencer;
 		std::unique_ptr<juce::XmlElement> midiLearn;
 		std::unique_ptr<juce::XmlElement> view; // absent in older sessions
+		std::unique_ptr<juce::XmlElement> midiRoutes; // the same
 		std::optional<juce::String> preset; // Absent in older sessions, empty for an unnamed sound.
 		bool presetDirty = false;
 	};

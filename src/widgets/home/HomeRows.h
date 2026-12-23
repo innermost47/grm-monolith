@@ -21,6 +21,7 @@ protected:
 	MenuPill &menu(const juce::String &name, const juce::String &choice, std::function<void(juce::PopupMenu &)> fill);
 	AnalogSwitch &toggle(const juce::String &name, bool on, std::function<void(bool)> change);
 	juce::TextButton &button(const juce::String &text, std::function<void()> onClick); // at the end of the last line
+	void place(const juce::String &name, std::unique_ptr<juce::Component> control);	 // over the whole line
 	void line(const juce::String &name, const juce::String &tells = {});				 // with nothing to change
 	void say(const juce::String &message);												 // under the lines
 
@@ -31,6 +32,7 @@ private:
 		std::unique_ptr<juce::Component> control;
 		std::vector<std::unique_ptr<juce::TextButton>> buttons;
 	};
+	int rowHeight() const; // the usual one, less when there are many
 	std::vector<Row> rows;
 	juce::String message;
 	static constexpr int ROW = 54, CONTROL = 40, NAME = 210, MENU = 340, BUTTON = 150, GAP = 10;

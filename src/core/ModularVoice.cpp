@@ -160,7 +160,7 @@ namespace instrument
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
 		if (drivesHeldNote(p.exciter))
-			c.force *= 1.0 + touch::PRESSURE_FORCE * pressureNow;
+			c.force *= 1.0 + touch::PRESSURE_FORCE * handsNow[static_cast<std::size_t>(i)].pressure;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness + p.stroke.hardness - drums::NEUTRAL, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double hardnessAmount = moduleHardnessAmount[i] >= 0.0 ? std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
@@ -202,10 +202,9 @@ namespace instrument
 		keyDown = false;
 		pedalSustained = false;
 		keyboardClock = 0.0;
-		pressureNow = pressure;
-		pedalDown = false;
+		std::fill(std::begin(pedalDown), std::end(pedalDown), false);
 		std::fill(std::begin(strokeHold), std::end(strokeHold), 0.0);
-		wheelNow = wheel; // a new note starts with the wheel where it is
+		handsNow = hands; // a new note starts with the wheel where it is
 		vibratoPhase = 0.0;
 		age = 0.0;
 		silenceTime = 0.0;
@@ -446,10 +445,10 @@ namespace instrument
 		refreshKeys();
 	}
 
-	void ModularVoice::liftPedal()
+	void ModularVoice::liftPedal(unsigned modules)
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (latched[i])
+			if (latched[i] && (modules >> i & 1u) != 0)
 				liftKey(i, false);
 	}
 
@@ -662,12 +661,15 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::applyPedal(double lift)
+	void ModularVoice::applyPedal(const PedalLifts &lifts)
 	{
-		pedalDown = lift >= static_cast<double>(damper::SWITCH) / damper::FULL;
 		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			const double lift = lifts[static_cast<std::size_t>(i)];
+			pedalDown[i] = damper::holds(lift);
 			if (moduleHasNote[i] && bodies[i].pianoKey() >= 0 && (!moduleHeld[i] || latched[i]))
 				bodies[i].setExtraDamping(moduleDamper[i] * (1.0 - lift), dt);
+		}
 	}
 
 	bool ModularVoice::onBridge(int module, double lift, bool answering) const
@@ -764,29 +766,36 @@ namespace instrument
 		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Guzheng)
-			params.meend = params.bendRange > 0 ? meendPull : 0.0;
+			params.meend = params.bendRange > 0 ? getMeend(i) : 0.0;
 		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Sitar)
 			params.meend = !keyHeld(i) && note >= 0 && !pendingAttack[i] ? bodies[i].meend()
-				: keyPull[i] + (1.0 - keyPull[i]) * (params.bendRange > 0 ? meendPull : 0.0);
-		params.bend = bendOf(params);
+				: keyPull[i] + (1.0 - keyPull[i]) * (params.bendRange > 0 ? getMeend(i) : 0.0);
+		params.bend = bendOf(i, params);
 		return params;
 	}
 
 	void ModularVoice::moveWheels(double elapsed)
 	{
-		wheelNow += (wheel - wheelNow) * (1.0 - std::exp(-elapsed / wheels::SMOOTHING_SECONDS));
-		if (std::abs(wheel - wheelNow) < wheels::SETTLED)
-			wheelNow = wheel;
-		pressureNow += (pressure - pressureNow) * (1.0 - std::exp(-elapsed / touch::SMOOTHING_SECONDS));
+		const double turn = 1.0 - std::exp(-elapsed / wheels::SMOOTHING_SECONDS), press = 1.0 - std::exp(-elapsed / touch::SMOOTHING_SECONDS);
+		for (std::size_t i = 0; i < hands.size(); ++i)
+		{
+			const auto &to = hands[i];
+			auto &now = handsNow[i];
+			now.wheel += (to.wheel - now.wheel) * turn;
+			if (std::abs(to.wheel - now.wheel) < wheels::SETTLED)
+				now.wheel = to.wheel;
+			now.pressure += (to.pressure - now.pressure) * press;
+		}
 		vibratoPhase = std::fmod(vibratoPhase + elapsed * wheels::VIBRATO_HZ, 1.0);
 	}
 
-	double ModularVoice::bendOf(const BodyModuleParams &p) const
+	double ModularVoice::bendOf(int i, const BodyModuleParams &p) const
 	{
 		if (note < 0 || p.bendRange <= 0)
 			return 0.0;
 		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (p.stringSet == Sitar || p.stringSet == Guzheng);
-		return (ownHand ? 0.0 : wheelNow * p.bendRange) + vibratoDepth * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
+		const auto &now = handsNow[static_cast<std::size_t>(i)];
+		return (ownHand ? 0.0 : now.wheel * p.bendRange) + hands[static_cast<std::size_t>(i)].vibrato * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}
 
 	void ModularVoice::landKnobs(int i, const Model &m)
@@ -817,7 +826,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			if (strokeHold[i] > 0.0 && (strokeHold[i] -= elapsed) <= 0.0)
-				liftKey(i, pedalDown);
+				liftKey(i, pedalDown[i]);
 			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive() && !gliding[i])
 				continue;
 			const auto &gesture = gestures[i];

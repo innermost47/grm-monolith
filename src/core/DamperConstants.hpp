@@ -10,6 +10,7 @@ namespace instrument::damper
 	constexpr int SWITCH = 64;
 	constexpr int FULL = 127;
 	constexpr int CONTROLLER = 64;
+	constexpr bool holds(double lift) { return lift >= static_cast<double>(SWITCH) / FULL; } // from 0, up, to 1, down
 	// Undispersed estimate over 88 keys gives 1574 orders below 2500 Hz.
 	constexpr int PASSIVE_CAPACITY = 1600;
 }

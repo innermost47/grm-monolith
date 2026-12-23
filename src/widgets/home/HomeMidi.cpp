@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "HomeMidi.h"
 #include "../Deletion.h"
+#include "../LastKeyLabel.h"
+#include "../MidiRouteChoice.h"
 #include "../../PluginProcessor.h"
 
 HomeMidi::HomeMidi(UiContext &context) : ui(context), processor(context.processor)
@@ -42,6 +44,11 @@ void HomeMidi::refresh()
 	line("Learned controls", count == 0 ? juce::String("None yet. Right-click a knob, then move a controller.") : juce::String(count) + (count == 1 ? " knob" : " knobs"));
 	if (count > 0)
 		button("Forget them all", [this] { forgetAll(); });
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		place(juce::String(instrument::MODULE_NAMES[m]) + " is played by", std::make_unique<MidiRouteChoice>(ui, m));
+	place("Last key", std::make_unique<LastKeyLabel>(ui));
+	if (processor.standalone() == nullptr)
+		say("Each module answers the tracks of the DAW that play on its channel.");
 	if (auto *alone = processor.standalone())
 	{
 		const auto inputs = juce::MidiInput::getAvailableDevices();

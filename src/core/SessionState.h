@@ -18,7 +18,8 @@ namespace instrument
 		using Parts = SessionParts;
 
 		static std::unique_ptr<juce::XmlElement> compose(const juce::XmlElement &parameters, const juce::XmlElement &sequencer,
-													  const juce::XmlElement &midiLearn, const juce::XmlElement &view, const juce::String &preset, bool dirty);
+													  const juce::XmlElement &midiLearn, const juce::XmlElement &view, const juce::String &preset, bool dirty,
+													  const juce::XmlElement *midiRoutes = nullptr);
 
 		// `parametersTag` is the root tag of the parameter tree. Missing parts are left null.
 		static Parts decompose(const juce::XmlElement &root, const juce::String &parametersTag);

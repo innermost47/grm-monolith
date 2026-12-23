@@ -109,7 +109,7 @@ namespace grmtest
 
 		auto &released = start(0.0, 0.0, KEY);
 		listen(released, SETTLE);
-		voices->releaseKey(*model, KEY, false, 0.0);
+		voices->releaseKey(*model, KEY, {});
 		voices->applyWheel(1.0);
 		listen(released, 0.05);
 		check(released.body(0).bend() == 0.0, "a released note keeps its pitch");

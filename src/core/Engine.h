@@ -54,20 +54,21 @@ namespace instrument
 		// `velocity` of the lift for the modules played by it; negative: as the key was struck.
 		void noteOff(int note, float velocity = -1.0f, unsigned modules = EVERY_MODULE);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
-		void setSustainPedal(bool down);
+		void setSustainPedal(bool down, unsigned modules = EVERY_MODULE);
 		// Gestures the sequencer's voice follows (nullptr: none). Kept by the caller as long as the engine renders.
 		// The modules the mixer leaves heard, one bit each: the others fade out, and still shake their neighbours.
 		void setHeard(unsigned modules) { heard = modules; }
 		// The tanpuras that may play by themselves, one bit for each module: while the transport runs, and at rest.
 		void setDrones(unsigned rolling, unsigned resting) { dronesRolling = rolling; dronesResting = resting; }
 		void setGestures(const GestureSource *source) { sequencerVoice.follow(source); }
-		void setPedalValue(int value);
+		void setPedalValue(int value, unsigned modules = EVERY_MODULE);
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
-		void setPitchWheel(int value);
-		void setModulationWheel(double depth); // 0 to 1
+		void setPitchWheel(int value, unsigned modules = EVERY_MODULE);
+		void setModulationWheel(double depth, unsigned modules = EVERY_MODULE); // 0 to 1
 		// Aftertouch, 0 to 1: of the whole keyboard, and of one key.
-		void setPressure(double amount);
-		void setKeyPressure(int note, double amount);
+		void setPressure(double amount, unsigned modules = EVERY_MODULE);
+		void setKeyPressure(int note, double amount, unsigned modules = EVERY_MODULE);
+		void restHands(unsigned modules); // nothing holds them any more: wheels, pressure and pedal are where they rest
 		// Renders a whole block (beginBlock + renderRange + endBlock).
 		void render(juce::AudioBuffer<float> &buffer);
 
@@ -114,8 +115,7 @@ namespace instrument
 		Model model;
 		TransportState blockTransport;
 		double nextLfoPpq = 0.0;
-		bool sustainPedalDown = false;
-		double pedalLift = 0.0;
+		PedalLifts pedals{};
 		KeyboardVoices voices;
 		ModularVoice sequencerVoice;
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
