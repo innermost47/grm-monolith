@@ -18,6 +18,10 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	light.rest(*processor.readBodies(true));
 	contentRoot.setName(ui::CONTENT_NAME);
 	addAndMakeVisible(contentRoot);
+	tips.setInterceptsMouseClicks(false, false);
+	tips.setAlwaysOnTop(true);
+	tooltipWindow.setOpaque(false); // its corners are round
+	addAndMakeVisible(tips);
 	addMouseListener(this, true);
 	if (auto *alone = processor.standalone())
 	{
@@ -345,6 +349,9 @@ void GrmMonolithPluginEditor::resized()
 	const int width = isFullScreen() ? juce::jmax(Desk::WIDTH, juce::roundToInt(getWidth() / drawn)) : Desk::WIDTH;
 	contentRoot.setBounds(0, 0, width, Desk::HEIGHT);
 	contentRoot.setTransform(juce::AffineTransform::scale(drawn).translated(std::max(0.0f, 0.5f * (getWidth() - width * drawn)), 0.0f));
+	const float read = std::max(1.0f, drawn);
+	tips.setBounds(0, 0, juce::roundToInt(getWidth() / read), juce::roundToInt(getHeight() / read));
+	tips.setTransform(juce::AffineTransform::scale(read));
 	if (desk)
 	{
 		desk->setFullScreen(isFullScreen());

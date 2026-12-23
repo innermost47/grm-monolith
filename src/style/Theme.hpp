@@ -107,13 +107,12 @@ namespace grm
 
 		juce::TextLayout layoutTooltipText(const juce::String &text, juce::Colour colour)
 		{
-			const float tooltipFontSize = 12.0f;
-			const int maxToolTipWidth = 400;
+			const int maxToolTipWidth = 460;
 
 			juce::AttributedString s;
 			s.setJustification(juce::Justification::centredLeft);
 
-			s.append(text, juce::Font(juce::FontOptions(fontFamily.notoRegular).withHeight(tooltipFontSize)), colour);
+			s.append(text, juce::Font(juce::FontOptions(fontFamily.notoRegular).withHeight(typography.regular)), colour);
 
 			juce::TextLayout tl;
 			tl.createLayoutWithBalancedLineLengths(s, (float)maxToolTipWidth);

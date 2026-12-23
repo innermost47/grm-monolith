@@ -94,6 +94,35 @@ int main(int argc, char **argv)
 	keys->mouseUp(mouse(*keys, key, key, {}, 1, false));
 	check(silence < 1e-5f && loudest > 1e-4f, "a key of the screen is heard");
 
+	// A tip is written as large as the rest: it grows with the window, and keeps its size in a small one.
+	{
+		juce::TooltipWindow *tip = nullptr;
+		for (auto *layer : editor.getChildren())
+			for (auto *child : layer->getChildren())
+				if (auto *found = dynamic_cast<juce::TooltipWindow *>(child))
+					tip = found;
+		if (!tip)
+			return 1;
+		const auto usualSize = editor.getBounds();
+		bool near = true;
+		const auto heightAt = [&](float scale)
+		{
+			editor.setSize(juce::roundToInt(Desk::WIDTH * scale), juce::roundToInt(Desk::HEIGHT * scale));
+			const juce::Point<int> pointer(editor.getWidth() / 3, editor.getHeight() / 3);
+			tip->displayTip(editor.localPointToGlobal(pointer), "Open this module in Focus");
+			const auto area = editor.getLocalArea(tip, tip->getLocalBounds());
+			near &= editor.getLocalBounds().contains(area) && area.toFloat().getPosition().getDistanceFrom(pointer.toFloat()) < 40.0f * juce::jmax(1.0f, scale);
+			if (argc > 2)
+				preview(editor, juce::String(argv[2]) + "-" + juce::String(juce::roundToInt(100.0f * scale)) + ".png");
+			tip->hideTip();
+			return area.getHeight();
+		};
+		const int small = heightAt(0.6f), usual = heightAt(1.0f), large = heightAt(1.5f);
+		std::printf("  a tip is %d px high in a small window, %d in the usual one, %d in a large one\n", small, usual, large);
+		check(near && usual >= 24 && small == usual && std::abs(large - 1.5f * static_cast<float>(usual)) <= 2.0f, "a tip is easy to read whatever the size of the window");
+		editor.setBounds(usualSize);
+	}
+
 	// The top bar: where the song is, its beats, what the sound costs.
 	{
 		auto &song = processor->getSequencerData();

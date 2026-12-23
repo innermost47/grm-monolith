@@ -76,7 +76,8 @@ private:
 	std::unique_ptr<Modal> dialog, retiredDialog; // the dialog shown; one closed, freed at the next frame
 	bool welcomed = false, projectChanged = false;
 	juce::SharedResourcePointer<UpdateChecker> updates;
-	juce::TooltipWindow tooltipWindow{this, TOOLTIP_DELAY_MS};
+	juce::Component tips; // over everything: a tip grows with the window, and keeps its size in a small one
+	juce::TooltipWindow tooltipWindow{&tips, TOOLTIP_DELAY_MS};
 	juce::VBlankAttachment vblankAttachment;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithPluginEditor)
