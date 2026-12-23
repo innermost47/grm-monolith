@@ -49,4 +49,20 @@ namespace instrument
 				return false;
 		return bars.load() == 1 && std::all_of(steps.begin(), steps.end(), [track](const auto &step) { return isUntouched(step, track); });
 	}
+
+	void TrackPattern::write(Steps &steps, const std::vector<DrawnStep> &drawn)
+	{
+		for (std::size_t i = 0; i < std::min(drawn.size(), steps.size()); ++i)
+		{
+			auto &s = steps[i];
+			s.gate.store(drawn[i].gate);
+			s.hold.store(drawn[i].hold);
+			s.slide.store(drawn[i].slide);
+			s.velocity.store(drawn[i].velocity);
+			s.note.store(drawn[i].note);
+			straightenCurves(s);
+			s.strikeZone.store(SEQ_ARTICULATION_INHERIT);
+			s.hardness.store(SEQ_ARTICULATION_INHERIT);
+		}
+	}
 }

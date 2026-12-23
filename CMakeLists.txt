@@ -216,6 +216,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternCue.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MelodyDraw.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MusicalScales.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/TrackPattern.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackBars.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepEdit.cpp
@@ -418,6 +420,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/SlotMenu.cpp
     src/widgets/PatternKeys.cpp
     src/widgets/PatternTools.cpp
+    src/widgets/KeyChoice.cpp
+    src/widgets/RandomNotes.cpp
     src/widgets/PhraseSheet.cpp
     src/widgets/PhraseBoard.cpp
     src/widgets/PhraseRoll.cpp

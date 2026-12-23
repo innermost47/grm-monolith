@@ -17,24 +17,25 @@
 #include "PadGrid.h"
 #include "RollChoice.h"
 #include "StepEditor.h"
+#include "RandomNotes.h"
 #include "TrackHead.hpp"
 
 namespace
 {
-	constexpr float LOOP = trackHead::LOOP, NAMES = trackHead::WIDTH - LOOP, NOTE_HEIGHT = 20.0f, SLIDE_HEIGHT = 15.0f, PAD = 8.0f;
+	constexpr float LOOP = trackHead::LOOP, NAMES = trackHead::WIDTH, NOTE_HEIGHT = 20.0f, SLIDE_HEIGHT = 15.0f, PAD = 8.0f;
 	constexpr int LEFT = trackHead::LEFT, EDGE = 6, THREE_ROWS = 70; // px: the name, the instrument and the buttons, one under the other from that height
 	constexpr float SMALLEST = 4.0f, LARGEST = 14.0f; // radius of a stroke, from the softest to the strongest
 	constexpr float VELOCITY_TRAVEL = 90.0f;		  // px of a sideways drag, from silent to full
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
 	constexpr int PADS_WIDTH = 372, PADS_HEIGHT = 236;
-	constexpr int TOOLS = 58; // px, the two rows under the patterns, at the most
+	constexpr int TOOLS = 88; // px, the rows under the patterns, at the most
 	constexpr int NAME_PAD = 6; // px, beside the name of the chosen track
 	constexpr unsigned OWN_PLAY = 512u;
 	constexpr int CURVE = 28;	  // px, of each curve in detail
 	constexpr float CURVES = 0.56f; // of the lane, at the most
 	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove, Clip }; // then the clipboard
-	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename, Kind }; // then the RollKind
+	enum TrackItem { Draw = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename, Kind }; // then the RollKind
 
 	juce::Font nameFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
 
@@ -45,9 +46,9 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), steps(shared), watcher(context.state, prefixOf(m), [this] { repaint(); }),
 	  hand(context, m), kit(hand.kit()), preview(context, m), instrument(context, m),
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
-	  switches(context, m), patterns(context, m, shared.clipboard), tools(m),
+	  switches(context, m), patterns(context, m, shared.clipboard), tools(context, m),
 	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary),
-	  more(ui::IconId::settings, "Random steps, clear, transpose", IconButton::Behaviour::momentary),
+	  more(ui::IconId::settings, "Random notes, clear, transpose", IconButton::Behaviour::momentary),
 	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m)
 {
 	setName(prefixOf(module) + "track");
@@ -64,7 +65,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	addAndMakeVisible(patterns);
 	tools.onAct = [this](SlotMenu::Act wanted) { patterns.act(wanted, data.shown(module)); };
 	tools.onTranspose = [this](int semitones) { edit([&] { transpose(semitones); }); };
-	tools.onDice = [this] { edit([this] { data.randomizeTrack(module); }); };
+	tools.onDice = [this] { rollDice(); };
 	addAndMakeVisible(tools);
 	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); });
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
@@ -195,7 +196,7 @@ void TrackLane::frame(double)
 		repaint();
 	}
 	if (tools.isVisible())
-		tools.allow(patterns.offerOf(data.shown(module)), !playsPhrase());
+		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, module), !kit.plays());
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);
@@ -209,7 +210,7 @@ void TrackLane::frame(double)
 	}
 }
 
-juce::Rectangle<float> TrackLane::stepsArea() const { return getLocalBounds().toFloat().withHeight(static_cast<float>(laneHeight())).withTrimmedLeft(NAMES + LOOP + static_cast<float>(trackHead::patternsWidth(getWidth()))).reduced(PAD, 4.0f); }
+juce::Rectangle<float> TrackLane::stepsArea() const { return getLocalBounds().toFloat().withHeight(static_cast<float>(laneHeight())).withTrimmedLeft(NAMES + static_cast<float>(trackHead::patternsWidth(getWidth()))).withTrimmedRight(LOOP).reduced(PAD, 4.0f); }
 
 juce::Rectangle<float> TrackLane::column(int step) const
 {
@@ -361,8 +362,8 @@ void TrackLane::resized()
 		curves->setColumns(steps.getX() - LEFT, steps.getRight() - LEFT);
 	}
 	written.setBounds(stepsArea().toNearestInt());
-	loop.setBounds(juce::Rectangle<float>(NAMES, 0.0f, LOOP, static_cast<float>(laneHeight())).toNearestInt());
-	const int side = juce::jlimit(22, 28, laneHeight() / 3);
+	loop.setBounds(getLocalBounds().withHeight(laneHeight()).removeFromRight(trackHead::LOOP));
+	const int side = juce::jlimit(22, 34, laneHeight() / 3);
 	tellsState = laneHeight() >= THREE_ROWS;
 	const int line = tellsState ? juce::jlimit(19, 23, (laneHeight() - side) / 2 - EDGE) : 24, lines = tellsState ? 2 * line : line;
 	auto head = getLocalBounds().withWidth(static_cast<int>(NAMES)).withTrimmedTop(juce::jlimit(0, EDGE, (laneHeight() - lines - side) / 2));
@@ -681,6 +682,20 @@ void TrackLane::transpose(int semitones)
 	data.phrases.set(id, std::move(whole));
 }
 
+// It writes over what it drew itself without a word, and asks before it takes the notes of a phrase away.
+void TrackLane::rollDice()
+{
+	const auto now = playsPhrase() ? data.phrases.get(data.shown(module)) : nullptr;
+	const auto draw = [this]
+	{
+		edit([this] { RandomNotes::draw(ui, module); });
+		diced = playsPhrase() ? data.phrases.get(data.shown(module)) : nullptr;
+	};
+	if (now == nullptr || now->notes.empty() || now == diced)
+		return draw();
+	Deletion::ask(ui, *this, "Random notes", juce::String("Replace the notes of this pattern with random ones?") + Deletion::UNDO, draw, "Replace");
+}
+
 void TrackLane::showTrackMenu()
 {
 	const bool written = playsPhrase(), itself = watcher.playsItself();
@@ -691,7 +706,7 @@ void TrackLane::showTrackMenu()
 		item.setID(id).setEnabled(enabled).setImage(MenuPill::menuIcon(icon));
 		menu.addItem(std::move(item));
 	};
-	line(RandomSteps, "Random steps", "steps-dice.svg", !written && !itself); // nothing in a phrase is drawn at random
+	line(Draw, "Random notes", "steps-dice.svg", RandomNotes::canDraw(ui, module));
 	line(Clear, written ? "Clear the phrase" : "Clear the steps", "eraser.svg", !itself);
 	menu.addSeparator();
 	line(Up, "Up a semitone", "plus.svg", !itself);
@@ -718,14 +733,15 @@ void TrackLane::showTrackMenu()
 			return self->instrument.edit();
 		if (result == Clear)
 			return self->clear();
+		if (result == Draw)
+			return self->rollDice();
 		if (result >= Kind)
 			return RollChoice::take(self->ui, self->module, static_cast<instrument::RollKind>(result - Kind));
 		self->edit([&]
 		{
 			switch (result)
 			{
-			case RandomSteps: self->data.randomizeTrack(self->module); break;
-			case Up: self->transpose(1); break;
+						case Up: self->transpose(1); break;
 			case Down: self->transpose(-1); break;
 			case OctaveUp: self->transpose(instrument::OCTAVE_SEMITONES); break;
 			case OctaveDown: self->transpose(-instrument::OCTAVE_SEMITONES); break;

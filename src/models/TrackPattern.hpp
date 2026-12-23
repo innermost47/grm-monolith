@@ -3,7 +3,9 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <vector>
 #include "core/CoreConstants.hpp"
+#include "models/DrawnStep.hpp"
 #include "models/StepState.hpp"
 
 namespace instrument
@@ -23,5 +25,6 @@ namespace instrument
 		static void resetStep(StepState &step, int track);
 		static bool isUntouched(const StepState &step, int track);
 		static void straightenCurves(StepState &step);
+		static void write(Steps &steps, const std::vector<DrawnStep> &drawn);
 	};
 }

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/EditorHarness.hpp"
+#include "core/MusicalScales.h"
+#include "core/PhraseEdit.h"
+#include "widgets/KeyChoice.h"
 #include "widgets/PatternKeys.h"
 #include "widgets/PhraseEditor.h"
 #include "widgets/PhraseRoll.h"
@@ -84,6 +87,47 @@ int main(int argc, char **argv)
 	auto *copies = named<juce::Button>(*editor, "m1_pattern_copy"), *pastes = named<juce::Button>(*editor, "m1_pattern_paste");
 	check(copies != nullptr && !copies->isEnabled() && pastes != nullptr && pastes->isEnabled() && press(*editor, "m1_pattern_paste") && data.isEdited(data.shown(0)), "a blank one has nothing to copy, and takes what was copied");
 	pick(0, 2);
+
+	// The dice draw in the key that is chosen under it.
+	auto *key = named<KeyChoice>(*editor, "m1_key");
+	check(key != nullptr && !key->getBounds().isEmpty(), "the key is there, under the tools");
+	if (key != nullptr)
+		key->take(2, MusicalScales::find("Dorian"));
+	const auto &dorian = MusicalScales::all()[static_cast<std::size_t>(data.keyScale.load())];
+	check(press(*editor, "m1_pattern_dice"), "the dice is pressed");
+	int written = 0;
+	bool inKey = true;
+	for (int i = 0; i < data.trackGrid(0).count(); ++i)
+		if (const auto &step = data.steps(0)[static_cast<std::size_t>(i)]; step.gate.load())
+		{
+			++written;
+			inKey &= dorian.has(step.note.load() - 2);
+		}
+	check(written > 1 && inKey && dorian.name == "Dorian", "every random note is in D Dorian");
+	processor->edits().move(false);
+	frames(*editor);
+
+	// In a phrase too: its notes, not its curves, and never those a hand wrote without asking.
+	const auto id = data.shown(0);
+	auto phrase = PhraseEdit::fromSteps(data.steps(0), data.trackGrid(0));
+	phrase.curve(LfoForce) = {{0.0, 0.25f}, {2.0, 0.75f}};
+	const auto notes = phrase.notes;
+	data.phrases.set(id, phrase);
+	frames(*editor);
+	check(press(*editor, "m1_pattern_dice") && data.phrases.get(id)->notes == notes && answer(*editor, "Replace"), "it asks before it replaces the notes of a phrase");
+	const auto drawn = data.phrases.get(id);
+	bool phraseInKey = !drawn->notes.empty() && drawn->notes != notes;
+	for (const auto &note : drawn->notes)
+		phraseInKey &= dorian.has(note.note - 2) && note.end() <= drawn->length + 1e-9;
+	check(phraseInKey && drawn->curve(LfoForce).size() == 2 && drawn->length == phrase.length, "the notes are drawn in the key, the curves stay");
+	frames(*editor);
+	check(press(*editor, "m1_pattern_dice") && data.phrases.get(id) != drawn, "and draws again without asking");
+	frames(*editor);
+	processor->edits().move(false);
+	processor->edits().move(false);
+	check(data.phrases.get(id)->notes == notes, "undone, the notes are back");
+	data.phrases.set(id, Phrase{});
+	frames(*editor);
 
 	// With the roll open, its keys are in its bar, and each pattern has its own phrase.
 	editor->setSize(1500, 940);

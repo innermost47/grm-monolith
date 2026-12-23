@@ -64,7 +64,6 @@ namespace instrument
 	constexpr float SEQ_MAX_BPM = 300.0f;
 	constexpr int SEQ_NOTE_MIN = 24;  // C0 (C3 = 60): the notes a step can hold, from the grid, the wheel or a transposition
 	constexpr int SEQ_NOTE_MAX = 107; // B5
-	constexpr double SEQ_RANDOM_SLIDE_CHANCE = 0.2; // share of the gated steps a random scene ties to the next one
 	// A step's values before any edit: off, no slide, this velocity, and each track's own note.
 	constexpr float SEQ_DEFAULT_VELOCITY = 0.8f;
 	constexpr int SEQ_CURVES = 3;				// curves of a track, each on a knob of its choice

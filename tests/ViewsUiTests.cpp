@@ -125,13 +125,18 @@ int main(int argc, char **argv)
 		data.clearAll();
 		for (const int step : {0, 4, 8, 12})
 			data.steps(1)[static_cast<std::size_t>(step)].gate.store(true);
-		data.steps(1)[4].note.store(72);
+		data.steps(1)[4].strikeZone.store(0.9f);
+		data.steps(1)[4].velocity.store(1.0f);
+		data.steps(1)[8].velocity.store(0.4f);
+		data.steps(1)[8].hold.store(true);
 		frames(editor, 12);
 		check(lane(0) != nullptr && line(0) == nullptr && lane(1) == nullptr && line(1) != nullptr && line(2) != nullptr && line(3) != nullptr, "one track is open, the others are lines");
 		if (line(1) == nullptr)
 			return missing(__LINE__);
 		const auto &marks = line(1)->getGlance().getMarks();
-		check(marks.size() == 4 && marks[1].from == 0.25f && marks[1].height > marks[0].height && marks[2].height == marks[0].height, "a line shows the whole sequence of its track");
+		check(marks.size() == 4 && marks[1].from == 0.25f, "a line shows the whole sequence of its track");
+		check(marks.size() == 4 && marks[1].height == 0.9f && marks[2].height == marks[0].height && marks[1].strength > marks[2].strength && marks[1].hardness > marks[2].hardness, "each step says what its circle says: how strong, where it strikes, how hard");
+		check(marks.size() == 4 && marks[2].until == 0.75f && marks[0].until < 0.0f, "and how long it is held");
 		check(line(1)->getGlance().getCells() == data.trackGrid(1).count() && line(2)->getGlance().getMarks().empty() && line(2)->getGlance().getCells() > 0, "its steps are there, even with nothing written");
 		auto &dial = line(1)->getDial();
 		check(dial.isVisible() && line(1)->getLocalBounds().contains(dial.getBounds()) && dial.getWidth() >= 24 && dial.shown().at < 0.0, "the circle of its loop stays on the line");

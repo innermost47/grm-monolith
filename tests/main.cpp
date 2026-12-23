@@ -68,6 +68,7 @@
 #include "cases/SafetyNetTest.h"
 #include "cases/SceneTest.h"
 #include "cases/PatternTest.h"
+#include "cases/MelodyDrawTest.h"
 #include "cases/DrumTest.h"
 #include "cases/JingleTest.h"
 #include "cases/GuzhengTest.h"
@@ -192,6 +193,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<SlideTest>());
 		runner.add(std::make_unique<SceneTest>());
 		runner.add(std::make_unique<PatternTest>());
+		runner.add(std::make_unique<MelodyDrawTest>());
 		runner.add(std::make_unique<PhraseTest>());
 		runner.add(std::make_unique<TrackChordsTest>());
 		runner.add(std::make_unique<QuantizeTest>());

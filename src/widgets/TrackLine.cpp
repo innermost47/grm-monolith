@@ -9,7 +9,7 @@
 
 namespace
 {
-	constexpr int CARET = 12, GAP = 6, MOST_BUTTON = 26, MOST_DIAL = 34, PAD = 8; // px
+	constexpr int CARET = 12, GAP = 5, MOST_BUTTON = 24, MOST_DIAL = 34, PAD = 8; // px
 	constexpr float CORNER = 10.0f;
 	juce::Font nameFont() { return juce::FontOptions(ui::Typography{}.regular, juce::Font::bold); }
 }
@@ -56,10 +56,10 @@ void TrackLine::resized()
 	auto area = getLocalBounds();
 	auto head = area.removeFromLeft(trackHead::WIDTH);
 	const int side = juce::jmin(MOST_BUTTON, getHeight() - 6);
-	const auto turning = head.removeFromRight(trackHead::LOOP);
+	const auto turning = area.removeFromRight(trackHead::LOOP);
 	dial.setBounds(turning.withSizeKeepingCentre(juce::jmin(MOST_DIAL, getHeight()), juce::jmin(MOST_DIAL, getHeight())));
 	switches.setBounds(head.removeFromRight(TrackSwitches::widthFor(side)).withSizeKeepingCentre(TrackSwitches::widthFor(side), side));
-	ribbons.setBounds(area.withTrimmedRight(PAD).reduced(0, 3));
+	ribbons.setBounds(area.withRight(getWidth() - PAD).reduced(0, 3));
 	patterns.setBounds(area.removeFromLeft(trackHead::patternsWidth(getWidth())).reduced(0, 3));
 	glance.setBounds(area.withTrimmedLeft(PAD).withTrimmedRight(PAD));
 }

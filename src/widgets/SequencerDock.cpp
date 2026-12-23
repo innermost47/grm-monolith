@@ -3,6 +3,7 @@
 #include "SequencerDock.h"
 #include "ClipKeys.h"
 #include "Deletion.h"
+#include "RandomNotes.h"
 #include "RollChoice.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
@@ -18,7 +19,7 @@ namespace
 SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), scenes(context),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
-	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
+	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, in one key"), eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
 	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
 {
@@ -28,17 +29,17 @@ SequencerDock::SequencerDock(UiContext &context)
 		ui.processor.syncSceneSound();
 		repaint();
 	};
-	const auto change = [this](void (instrument::SequencerData::*act)())
+	const auto change = [this](const std::function<void()> &act)
 	{
 		ui.processor.edits().beginSequence();
-		(data.*act)();
+		act();
 		ui.processor.edits().endSequence();
 		repaint();
 	};
 	dice.setName("random_all");
 	eraser.setName("clear_all");
-	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
-	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track, in the patterns that are shown?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
+	dice.onClick = [this, change] { change([this] { RandomNotes::drawSteps(ui); }); };
+	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track, in the patterns that are shown?" + juce::String(Deletion::UNDO), [this, change] { change([this] { data.clearAll(); }); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };

@@ -7,15 +7,18 @@
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
 
+using instrument::GlanceMark;
+
 namespace
 {
 	constexpr double EVERY = 0.1; // s, between two readings of what is written
-	constexpr float NOTE = 4.0f, STROKE = 7.0f, EDGE = 6.0f, HEAD = 1.5f, CELL_EDGE = 4.0f, BETWEEN = 1.0f, LEAST_CELL = 6.0f, DOT = 2.5f, LEAST_DOT = 9.0f; // px
+	constexpr float NOTE = 4.0f, EDGE = 6.0f, HEAD = 1.5f, CELL_EDGE = 4.0f, BETWEEN = 1.0f, LEAST_CELL = 6.0f, DOT = 2.5f, LEAST_DOT = 9.0f; // px
+	constexpr float SOFTEST = 0.25f, LINE = 5.0f, TAIL = 1.5f; // of a step: the length of its softest line, a share of it; its width and that of its tail, px
 	constexpr int LEAST_SPAN = 12; // semitones from the bottom to the top, at the least
 	constexpr float QUIET = 0.35f; // opacity of what is not heard now
 }
 
-TrackGlance::TrackGlance(UiContext &context, int m) : ui(context), module(m), data(context.processor.getSequencerData()), kit(context, m)
+TrackGlance::TrackGlance(UiContext &context, int m) : ui(context), module(m), data(context.processor.getSequencerData()), hand(context, m)
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "glance");
 	setInterceptsMouseClicks(false, false);
@@ -25,52 +28,61 @@ TrackGlance::TrackGlance(UiContext &context, int m) : ui(context), module(m), da
 
 TrackGlance::~TrackGlance() { ui.frames.remove(this); }
 
-void TrackGlance::settle(std::vector<Mark> &read, const std::vector<int> &notes) const
+void TrackGlance::settle(std::vector<GlanceMark> &read, const std::vector<int> &notes) const
 {
 	if (notes.empty())
 		return;
 	std::vector<int> rows(notes); // of a drum: one for each of its strokes
 	std::sort(rows.begin(), rows.end());
 	rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+	const bool drum = hand.kit().plays();
 	const float middle = 0.5f * static_cast<float>(rows.front() + rows.back());
 	const float span = static_cast<float>(std::max(LEAST_SPAN, rows.back() - rows.front()));
 	for (std::size_t i = 0; i < read.size(); ++i)
 	{
 		const auto row = static_cast<float>(std::lower_bound(rows.begin(), rows.end(), notes[i]) - rows.begin());
-		read[i].stroke = kit.plays();
-		read[i].height = !read[i].stroke ? 0.5f + (static_cast<float>(notes[i]) - middle) / span : rows.size() > 1 ? row / static_cast<float>(rows.size() - 1) : 0.5f;
+		read[i].struck = drum;
+		read[i].height = !drum ? 0.5f + (static_cast<float>(notes[i]) - middle) / span : rows.size() > 1 ? row / static_cast<float>(rows.size() - 1) : 0.5f;
 	}
 }
 
-void TrackGlance::readSteps(std::vector<Mark> &into) const
+void TrackGlance::readSteps(std::vector<GlanceMark> &into) const
 {
 	const auto &steps = data.steps(module);
 	const int count = data.trackGrid(module).count();
-	std::vector<int> notes;
+	const auto share = [count](int step) { return static_cast<float>(step) / static_cast<float>(count); };
 	for (int i = 0; i < count; ++i)
 	{
 		const auto &step = steps[static_cast<std::size_t>(i)];
 		if (!step.gate.load())
 			continue;
+		GlanceMark mark{share(i), share(i + 1), hand.strike(step), step.velocity.load(), StepHand::hardness(step)};
+		mark.struck = true;
 		int end = i + 1;
 		if (step.hold.load()) // until something else is played
 			while (end < count && !steps[static_cast<std::size_t>(end)].gate.load())
 				++end;
-		into.push_back({static_cast<float>(i) / static_cast<float>(count), static_cast<float>(end) / static_cast<float>(count), 0.0f, step.velocity.load()});
-		notes.push_back(step.note.load());
+		if (step.hold.load() || step.slide.load())
+		{
+			const bool flows = step.slide.load() && end < count;
+			mark.until = share(end);
+			mark.arrives = flows ? hand.strike(steps[static_cast<std::size_t>(end)]) : mark.height;
+		}
+		into.push_back(mark);
 	}
-	settle(into, notes);
 }
 
-void TrackGlance::readPhrase(std::vector<Mark> &into) const
+void TrackGlance::readPhrase(std::vector<GlanceMark> &into) const
 {
 	const auto phrase = data.phrases.get(data.shown(module));
 	if (phrase == nullptr || phrase->length <= 0.0)
 		return;
 	std::vector<int> notes;
+	const bool drum = hand.kit().plays(); // its strokes have no length: each has the room of a step
 	for (const auto &note : phrase->notes)
 	{
-		into.push_back({static_cast<float>(note.start / phrase->length), static_cast<float>(std::min(1.0, note.end() / phrase->length)), 0.0f, note.velocity});
+		const double end = drum ? note.start + data.trackGrid(module).quarters() : note.end();
+		into.push_back({static_cast<float>(note.start / phrase->length), static_cast<float>(std::min(1.0, end / phrase->length)), 0.0f, note.velocity});
 		notes.push_back(note.note);
 	}
 	settle(into, notes);
@@ -84,7 +96,7 @@ void TrackGlance::read()
 	const double count = phrase != nullptr ? phrase->length / now.barQuarters() : now.barCount();
 	const int cut = phrase != nullptr ? juce::jmax(1, static_cast<int>(std::ceil(count * now.numerator() - 1e-6))) : now.count();
 	const bool sounds = data.tracks[static_cast<std::size_t>(module)].running.load() && data.isAudible(module);
-	std::vector<Mark> notes;
+	std::vector<GlanceMark> notes;
 	written ? readPhrase(notes) : readSteps(notes);
 	if (notes == marks && count == bars && sounds == heard && cut == cells && now == grid)
 		return;
@@ -160,6 +172,20 @@ void TrackGlance::paintCells(juce::Graphics &g) const
 	}
 }
 
+// A step says there what its circle says on the open track: StepHand reads both.
+void TrackGlance::paintMark(juce::Graphics &g, const GlanceMark &mark, juce::Colour ink) const
+{
+	const auto area = getLocalBounds().toFloat().reduced(0.0f, EDGE);
+	const float thick = mark.struck ? LINE : NOTE, x = area.getX() + mark.from * area.getWidth() + BETWEEN;
+	const auto level = [&](float height) { return area.getBottom() - 0.5f * thick - height * (area.getHeight() - thick); };
+	const float step = mark.to > mark.from ? (mark.to - mark.from) * area.getWidth() - 2.0f * BETWEEN : LINE;
+	const float length = juce::jmax(thick, mark.struck ? step * (SOFTEST + (1.0f - SOFTEST) * mark.strength) : step);
+	g.setColour(mark.struck ? ink.interpolatedWith(juce::Colour(ui::palette().obsidian), 0.6f * (1.0f - juce::jlimit(0.0f, 1.0f, mark.hardness))) : ink.withMultipliedAlpha(0.45f + 0.55f * mark.strength));
+	g.fillRoundedRectangle(x, level(mark.height) - 0.5f * thick, length, thick, 0.5f * thick);
+	if (mark.until > mark.from)
+		g.drawLine(x + length - 0.5f * thick, level(mark.height), area.getX() + mark.until * area.getWidth(), level(mark.arrives), TAIL);
+}
+
 void TrackGlance::paint(juce::Graphics &g)
 {
 	const auto &p = ui::palette();
@@ -170,14 +196,8 @@ void TrackGlance::paint(juce::Graphics &g)
 	for (int bar = 0; bar < bars; ++bar)
 		g.fillRect(area.getX() + width * static_cast<float>(bar / bars), area.getY(), 1.0f, area.getHeight());
 	const auto ink = ui::moduleColour(module).withMultipliedAlpha(heard ? 1.0f : QUIET);
-	const bool phrase = data.phrases.enabled(data.shown(module));
 	for (const auto &mark : marks)
-	{
-		const float size = mark.stroke ? STROKE : NOTE;
-		const float y = area.getBottom() - size - mark.height * (area.getHeight() - size), x = area.getX() + mark.from * width + (mark.stroke && !phrase ? 0.5f * (width / static_cast<float>(cells) - size) : 0.0f); // in the middle of its step
-		g.setColour(ink.withMultipliedAlpha(0.45f + 0.55f * mark.strength));
-		g.fillRoundedRectangle(x, y, mark.stroke ? size : juce::jmax(size, (mark.to - mark.from) * width - 1.0f), size, 0.5f * size);
-	}
+		paintMark(g, mark, ink);
 	if (at >= 0.0f)
 	{
 		g.setColour(juce::Colour(p.warmWhite).withAlpha(0.85f));

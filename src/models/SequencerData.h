@@ -15,6 +15,7 @@
 #include "models/SceneState.hpp"
 #include "models/StepTouch.hpp"
 #include "models/TrackState.hpp"
+#include "models/DrawnStep.hpp"
 #include "models/SequencerGrid.hpp"
 
 namespace instrument
@@ -29,6 +30,7 @@ namespace instrument
 		std::unique_ptr<SceneState[]> scenes = std::make_unique<SceneState[]>(SEQ_SCENES);
 		PatternStore patterns;
 		std::array<TrackState, SEQ_TRACKS> tracks;
+		std::atomic<int> keyRoot{0}, keyScale; // of the notes drawn at random (MusicalScales)
 		std::atomic<int> editedScene{0};	// the scene the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingScene{-1}; // the scene the audio thread plays (-1: none), for the interface
 		std::atomic<bool> liveMode{false};	// clicking a scene queues it for the next bar
@@ -129,9 +131,8 @@ namespace instrument
 		// Shifts the whole melody of a track; refused (returns false) when a note would leave SEQ_NOTE_MIN..SEQ_NOTE_MAX.
 		bool transposeTrack(int trackIdx, int semitones);
 
-		void randomizeTrack(int trackIdx);
+		void writeSteps(int trackIdx, const std::vector<DrawnStep> &drawn); // in the pattern that is shown
 		void clearTrack(int trackIdx);
-		void randomizeAll();
 		void clearAll();
 
 		// Back to the untouched state: no step on, every note at its track's default; for a whole scene, no sound either.

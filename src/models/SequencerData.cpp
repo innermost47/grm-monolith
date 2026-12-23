@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "models/SequencerData.h"
 #include <algorithm>
-#include <random>
 #include "core/CoreConstants.hpp"
 #include "core/InstrumentNames.h"
 #include "core/KnobRests.h"
+#include "core/MusicalScales.h"
 #include "core/ParameterRegistry.h"
 #include "core/PlaceConstants.hpp"
 #include "core/PresetState.h"
@@ -23,6 +23,7 @@ namespace instrument
 
 	SequencerData::SequencerData()
 	{
+		keyScale.store(MusicalScales::usual());
 		for (auto &position : phrasePositions)
 			position.store(-1.0);
 		for (auto *each : {&heard, &places})
@@ -149,6 +150,10 @@ namespace instrument
 		seqXml->setAttribute("liveMode", liveMode.load() ? 1 : 0);
 		if (metronome.load())
 			seqXml->setAttribute("metronome", 1);
+		if (keyRoot.load() != 0)
+			seqXml->setAttribute("root", keyRoot.load());
+		if (keyScale.load() != MusicalScales::usual())
+			seqXml->setAttribute("scale", juce::String(MusicalScales::all()[static_cast<std::size_t>(keyScale.load())].name));
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -420,6 +425,8 @@ namespace instrument
 		editedScene.store(juce::jlimit(0, SEQ_SCENES - 1, seqXml.getIntAttribute("edited", 0)));
 		liveMode.store(seqXml.getIntAttribute("liveMode", 0) != 0);
 		metronome.store(seqXml.getIntAttribute("metronome", 0) != 0);
+		keyRoot.store(juce::jlimit(0, OCTAVE_SEMITONES - 1, seqXml.getIntAttribute("root", 0)));
+		keyScale.store(MusicalScales::find(seqXml.getStringAttribute("scale").toStdString()));
 		livePendingScene.store(-1);
 		for (auto &track : tracks)
 		{
@@ -537,33 +544,10 @@ namespace instrument
 		return true;
 	}
 
-	void SequencerData::randomizeTrack(int trackIdx)
+	void SequencerData::writeSteps(int trackIdx, const std::vector<DrawnStep> &drawn)
 	{
-		if (!isTrack(trackIdx))
-			return;
-
-		std::random_device rd;
-		std::mt19937 gen(rd());
-		std::uniform_int_distribution<> gateDist(0, 100);
-		std::uniform_real_distribution<float> velDist(0.4f, 1.0f);
-		std::bernoulli_distribution slideDist(SEQ_RANDOM_SLIDE_CHANCE);
-
-		static const int scaleIntervals[] = {0, 3, 5, 7, 10, 12, 15, 17, 19, 24};
-		std::uniform_int_distribution<> scaleDist(0, 9);
-		int baseNote = (trackIdx == 0) ? 48 : ((trackIdx == 1) ? 60 : ((trackIdx == 2) ? 67 : 55));
-
-		for (int i = 0, count = trackGrid(trackIdx).count(); i < count; ++i)
-		{
-			auto &s = steps(trackIdx)[i];
-			s.hold.store(false);
-			s.gate.store(gateDist(gen) < 45);
-			s.slide.store(s.gate.load() && slideDist(gen));
-			s.velocity.store(velDist(gen));
-			s.note.store(baseNote + scaleIntervals[scaleDist(gen)]);
-			TrackPattern::straightenCurves(s);
-			s.strikeZone.store(SEQ_ARTICULATION_INHERIT);
-			s.hardness.store(SEQ_ARTICULATION_INHERIT);
-		}
+		if (isTrack(trackIdx))
+			TrackPattern::write(steps(trackIdx), drawn);
 	}
 
 	void SequencerData::clearTrack(int trackIdx)
@@ -585,13 +569,7 @@ namespace instrument
 		}
 	}
 
-	// Those that are shown: a track nobody sees never fills up behind the composer's back.
-	void SequencerData::randomizeAll()
-	{
-		for (int t = 0; t < place::SEATED; ++t)
-			randomizeTrack(t);
-	}
-
+	// Those that are shown: a track nobody sees never changes behind the composer's back.
 	void SequencerData::clearAll()
 	{
 		for (int t = 0; t < place::SEATED; ++t)
