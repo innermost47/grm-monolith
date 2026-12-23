@@ -9,7 +9,7 @@
 
 namespace
 {
-	constexpr int TOOLS = 26, GAP = 3, ROWS = 3, KEYS = 32, BAR = 7;
+	constexpr int TOOLS = 26, GAP = 3, ROWS = 3, KEYS = 38, BAR = 7;
 	constexpr double CLOSER = 1.5, ROWS_CLOSER = 1.3, PITCHES = 128.0; // for a click
 	constexpr int NOTES_ID = 1000; // after the knobs
 	constexpr double WHOLE = 0.999; // of a phrase, or more

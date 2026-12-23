@@ -123,15 +123,23 @@ int main()
 		};
 		const juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
 
-		// A black key is short, with nothing in front of it; every row is as high; the key held goes down.
+		// Every row is as high; the white keys share them evenly, and go on in front of the black ones like those of a piano.
 		int black = shown;
 		while (!PianoLayout::isBlack(black))
 			++black;
-		const auto blackRow = keys->rowOf(black), whiteRow = keys->rowOf(black + 1);
-		check(near(blackRow.getHeight(), whiteRow.getHeight()) && near(blackRow.getHeight(), roll->boundsOf({0.0, 1.0, black, 1.0f}).getHeight()), "a black key is as high as a white one, and as its notes");
-		const auto shot = keys->createComponentSnapshot(keys->getLocalBounds(), true, 1.0f);
-		const auto brightAtTip = [&](juce::Rectangle<float> r) { return shot.getPixelAt(juce::roundToInt(r.getRight()) - 4, juce::roundToInt(r.getCentreY())).getBrightness(); };
-		check(brightAtTip(blackRow) < 0.3f && brightAtTip(whiteRow) > 0.6f, "no white key stands before a black one");
+		const auto row = [&](int note) { return roll->boundsOf({0.0, 1.0, note, 1.0f}).getHeight(); };
+		check(near(row(black), row(black + 1)) && near(keys->keyOf(black).getHeight(), row(black)), "a black key is on its row, as high as any other");
+		const int c = black - black % 12;
+		check(near(keys->keyOf(c).getBottom(), keys->rowOf(c).getBottom()) && near(keys->keyOf(c + 4).getY(), keys->rowOf(c + 4).getY()) && near(keys->keyOf(c + 11).getY(), keys->rowOf(c + 11).getY()),
+			  "the white ones meet the rows where two of them touch");
+		bool shared = true;
+		for (int note = c, last = -1; note <= c + 12; ++note)
+			if (!PianoLayout::isBlack(note))
+			{
+				shared &= keys->keyOf(note).getHeight() > 1.6f * row(note) && (last < 0 || std::abs(keys->keyOf(last).getY() - keys->keyOf(note).getBottom()) < 0.01f);
+				last = note;
+			}
+		check(shared, "with nothing between them, each more than a row and a half");
 		const auto at = keys->rowOf(black).getCentre();
 		keys->mouseDown(mouse(*keys, at, at, left, 1, false));
 		frames(editor);

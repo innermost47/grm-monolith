@@ -7,7 +7,7 @@
 #include "PhraseRoll.h"
 #include "UiContext.h"
 
-// The piano at the left of the notes, a key for each row, all as high: it names them, plays under the mouse, and each key goes
+// The piano at the left of the notes, a row for each key, all as high: it names them, plays under the mouse, and each key goes
 // down and lights up when its note is played, by the phrase or by a hand. The wheel moves the rows, with Ctrl it shows more or fewer.
 class PhraseKeys final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -17,6 +17,7 @@ public:
 	void advance(double elapsedSeconds); // once per refresh of the window
 	float down(int note) const { return keys[static_cast<std::size_t>(note)].down; } // 1 while it is played, then back to 0
 	juce::Rectangle<float> rowOf(int note) const;
+	juce::Rectangle<float> keyOf(int note) const; // a black one is on its row, a white one goes on beside them
 
 	void paint(juce::Graphics &g) override;
 	void mouseDown(const juce::MouseEvent &e) override;
@@ -27,6 +28,8 @@ public:
 private:
 	void press(int note, float velocity);
 	void chooseNames();
+	int keyAt(juce::Point<float> position) const;
+	void paintKey(juce::Graphics &g, int note) const;
 	struct Key
 	{
 		float down = 0.0f, struck = 0.0f; // struck: just now

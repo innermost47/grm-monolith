@@ -10,12 +10,13 @@
 
 namespace
 {
-	constexpr float BLACK_LENGTH = 0.62f, NAMED_ROW = 10.5f, NAME = 9.0f; // of a white key; px from which every row is named, and that a name takes
+	constexpr float BLACK_LENGTH = 0.58f;						 // of a white key
+	constexpr float NAMED_KEY = 11.5f, NAME = 9.0f, LARGEST_NAME = 12.0f; // px: a key high enough to be named, and the letters
+	constexpr float SEAM = 1.0f;								 // px between two keys
 	constexpr float SOFTEST = 0.35f;								 // a key pressed at its far end
 	constexpr float CORNER = 3.0f, SINKS = 4.0f;					 // px: how far a key goes down
 	constexpr double FLASH = 9.0, RELEASE = 11.0;					 // 1/s: how fast the light of a stroke fades, and the key comes back
 	constexpr float STILL = 0.01f;
-	constexpr float EBONY = 0.16f; // of ivory in a black key, so that it shows on the dark ground
 	constexpr double CLOSER = 1.2;							 // for a notch
 }
 
@@ -28,6 +29,27 @@ PhraseKeys::PhraseKeys(UiContext &context, PhraseRoll &notes, PhraseSheet &share
 juce::Rectangle<float> PhraseKeys::rowOf(int note) const
 {
 	return roll.getFrame().row(note).translated(0.0f, static_cast<float>(roll.getY() - getY())).withX(0.0f).withWidth(static_cast<float>(getWidth()));
+}
+
+juce::Rectangle<float> PhraseKeys::keyOf(int note) const
+{
+	const auto row = rowOf(note);
+	if (PianoLayout::isBlack(note))
+		return row.withWidth(row.getWidth() * BLACK_LENGTH);
+	const auto rows = PianoLayout::whiteRows(note);
+	return row.withTop(row.getBottom() - rows.getEnd() * row.getHeight()).withBottom(row.getBottom() - rows.getStart() * row.getHeight());
+}
+
+int PhraseKeys::keyAt(juce::Point<float> position) const
+{
+	const auto &frame = roll.getFrame();
+	const int row = juce::jlimit(frame.lowest(), frame.highest(), frame.note(position.y - static_cast<float>(roll.getY() - getY())));
+	if (PianoLayout::isBlack(row) && position.x < keyOf(row).getRight())
+		return row;
+	for (const int note : {row - 1, row, row + 1})
+		if (note >= 0 && note <= 127 && !PianoLayout::isBlack(note) && position.y >= keyOf(note).getY() && position.y < keyOf(note).getBottom())
+			return note;
+	return row;
 }
 
 void PhraseKeys::advance(double elapsed)
@@ -57,7 +79,7 @@ void PhraseKeys::advance(double elapsed)
 		key.struck = struck ? 1.0f : fade(key.struck, FLASH);
 		key.down = now[n] ? 1.0f : fade(key.down, RELEASE);
 		if (key.down != before.down || key.struck != before.struck)
-			repaint(rowOf(static_cast<int>(n)).getSmallestIntegerContainer());
+			repaint(keyOf(static_cast<int>(n)).getSmallestIntegerContainer());
 	}
 	held = now;
 }
@@ -65,22 +87,20 @@ void PhraseKeys::advance(double elapsed)
 void PhraseKeys::chooseNames()
 {
 	named.reset();
-	const auto &frame = roll.getFrame();
-	if (frame.rowHeight() >= NAMED_ROW)
+	const auto roomy = [this](int note) { return keyOf(note).getHeight() >= NAMED_KEY; };
+	std::array<float, 128> middles;
+	for (int n = 0; n < static_cast<int>(named.size()); ++n)
+		middles[static_cast<std::size_t>(n)] = keyOf(n).getCentreY();
+	const auto add = [&](int note)
 	{
-		named.set();
-		return;
-	}
-	for (int n = 0; n < static_cast<int>(named.size()); n += 12)
-		named.set(static_cast<std::size_t>(n));
-	const int room = static_cast<int>(std::ceil(NAME / frame.rowHeight()));
-	const auto add = [this, room](int note)
-	{
-		for (int n = juce::jmax(0, note - room + 1); n < juce::jmin(static_cast<int>(named.size()), note + room); ++n)
-			if (named[static_cast<std::size_t>(n)])
+		for (int n = 0; n < static_cast<int>(named.size()); ++n)
+			if (named[static_cast<std::size_t>(n)] && std::abs(middles[static_cast<std::size_t>(n)] - middles[static_cast<std::size_t>(note)]) < NAME)
 				return;
 		named.set(static_cast<std::size_t>(note));
 	};
+	for (int n = 0; n < static_cast<int>(named.size()); ++n)
+		if (n % 12 == 0 || roomy(n))
+			named.set(static_cast<std::size_t>(n));
 	for (const auto &note : sheet.drawn().notes)
 		add(note.note);
 }
@@ -88,35 +108,50 @@ void PhraseKeys::chooseNames()
 void PhraseKeys::paint(juce::Graphics &g)
 {
 	chooseNames();
-	const auto &p = ui::palette();
 	const auto &frame = roll.getFrame();
-	g.setColour(juce::Colour(p.obsidian));
+	g.setColour(juce::Colour(ui::palette().obsidian));
 	g.fillRect(getLocalBounds());
-	const juce::Colour ivory(p.warmWhite), dark(p.obsidian), ebony = juce::Colour(p.charcoalLight).interpolatedWith(ivory, EBONY);
-	const auto pointed = roll.pointedNote();
-	const bool everyName = frame.rowHeight() >= NAMED_ROW;
-	g.setFont(juce::FontOptions(everyName ? juce::jlimit(NAME, 12.0f, frame.rowHeight() * 0.85f) : NAME, juce::Font::bold));
 	g.reduceClipRegion(getLocalBounds().withTop(juce::roundToInt(frame.area.getY()) + roll.getY() - getY())); // the rows that pass under the ruler
-	for (int n = juce::jmax(0, frame.lowest()); n <= juce::jmin(127, frame.highest()); ++n)
+	for (const bool black : {false, true})
+		for (int n = juce::jmax(0, frame.lowest() - 1); n <= juce::jmin(127, frame.highest() + 1); ++n)
+			if (PianoLayout::isBlack(n) == black)
+				paintKey(g, n);
+}
+
+void PhraseKeys::paintKey(juce::Graphics &g, int note) const
+{
+	const auto &p = ui::palette();
+	const juce::Colour ivory(p.warmWhite), dark(p.obsidian);
+	const auto &state = keys[static_cast<std::size_t>(note)];
+	const bool black = PianoLayout::isBlack(note);
+	auto key = keyOf(note);
+	key = key.withWidth(key.getWidth() - SINKS * state.down);
+	const float corner = juce::jmin(CORNER, 0.3f * key.getHeight());
+	const auto rounded = [&](juce::Rectangle<float> area)
 	{
-		// A white key takes the whole width, a black one is short and leaves the ground bare before it.
-		const auto &state = keys[static_cast<std::size_t>(n)];
-		const auto row = rowOf(n);
-		const bool black = PianoLayout::isBlack(n);
-		const float length = row.getWidth() * (black ? BLACK_LENGTH : 1.0f) - SINKS * state.down;
-		const auto key = row.withWidth(length).withTrimmedLeft(-CORNER).withTrimmedBottom(juce::jmin(1.0f, row.getHeight() * 0.12f));
-		auto colour = black ? ebony : ivory;
-		if (pointed && *pointed == n)
-			colour = colour.interpolatedWith(sheet.ink(), 0.35f);
-		colour = colour.interpolatedWith(sheet.ink().interpolatedWith(ivory, 0.55f * state.struck), state.down);
-		g.setColour(colour);
-		g.fillRoundedRectangle(key, juce::jmin(CORNER, 0.3f * row.getHeight()));
-		if (named[static_cast<std::size_t>(n)])
-		{
-			g.setColour(black ? ivory.interpolatedWith(dark, state.down) : dark);
-			g.drawText(juce::String(instrument::Tuning::noteName(n)), key.withTrimmedRight(5.0f).expanded(0.0f, 3.0f), juce::Justification::centredRight, false);
-		}
+		juce::Path path;
+		path.addRoundedRectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight(), corner, corner, false, true, false, true);
+		g.fillPath(path);
+	};
+	auto colour = black ? juce::Colour(p.charcoalLight) : ivory;
+	if (const auto pointed = roll.pointedNote(); pointed && *pointed == note)
+		colour = colour.interpolatedWith(sheet.ink(), 0.35f);
+	colour = colour.interpolatedWith(sheet.ink().interpolatedWith(ivory, 0.55f * state.struck), state.down);
+	if (black) // it stands clear of the white ones
+	{
+		g.setColour(dark);
+		rounded(key);
+		key = key.withTrimmedRight(SEAM).reduced(0.0f, SEAM);
 	}
+	else
+		key = key.reduced(0.0f, 0.5f * SEAM);
+	g.setColour(colour);
+	rounded(key);
+	if (!named[static_cast<std::size_t>(note)])
+		return;
+	g.setFont(juce::FontOptions(juce::jlimit(NAME, LARGEST_NAME, key.getHeight() * 0.7f), juce::Font::bold));
+	g.setColour(black ? ivory.interpolatedWith(dark, state.down) : dark);
+	g.drawText(juce::String(instrument::Tuning::noteName(note)), key.withTrimmedRight(4.0f).expanded(0.0f, 3.0f), juce::Justification::centredRight, false);
 }
 
 void PhraseKeys::press(int note, float velocity)
@@ -135,10 +170,7 @@ void PhraseKeys::mouseDown(const juce::MouseEvent &e) { mouseDrag(e); }
 
 void PhraseKeys::mouseDrag(const juce::MouseEvent &e)
 {
-	const auto &frame = roll.getFrame();
-	const float y = e.position.y - static_cast<float>(roll.getY() - getY());
-	const int note = juce::jlimit(frame.lowest(), frame.highest(), frame.note(y));
-	press(note, juce::jlimit(SOFTEST, 1.0f, SOFTEST + (1.0f - SOFTEST) * e.position.x / static_cast<float>(getWidth())));
+	press(keyAt(e.position), juce::jlimit(SOFTEST, 1.0f, SOFTEST + (1.0f - SOFTEST) * e.position.x / static_cast<float>(getWidth())));
 }
 
 void PhraseKeys::mouseUp(const juce::MouseEvent &) { press(-1, 0.0f); }

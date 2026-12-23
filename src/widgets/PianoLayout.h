@@ -20,6 +20,19 @@ public:
 			return {x - white * 0.31f, 0.0f, white * 0.62f, height * 0.6f};
 		return juce::Rectangle<float>(x, 0.0f, white, height).reduced(0.8f, 0.0f);
 	}
+	// Beside rows that are all as high, one for each semitone, the white keys share those of their group evenly: three of them
+	// from C to E, four from F to B. In rows, up from that of the note.
+	static juce::Range<float> whiteRows(int note)
+	{
+		constexpr int SPLIT = 5, OCTAVE = 12; // semitones from C to E
+		const int key = note % OCTAVE, low = key < SPLIT ? 0 : SPLIT;
+		const float share = key < SPLIT ? 5.0f / 3.0f : 7.0f / 4.0f;
+		int before = 0;
+		for (int n = low; n < key; ++n)
+			before += isBlack(n) ? 0 : 1;
+		const float from = static_cast<float>(low - key) + share * static_cast<float>(before);
+		return {from, from + share};
+	}
 	int mostHeight() const { return juce::roundToInt(LONGEST * whiteWidth()); }
 	KeyScale scale() const
 	{

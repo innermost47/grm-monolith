@@ -15,7 +15,7 @@ using Touched = PhraseSheet::Touched;
 
 namespace
 {
-	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = 112;
+	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = 112, KEYS = 64;
 	constexpr int CURVE = 50, CURVE_MOST = 84, ROLL_LEAST = 116, MOST_CURVES = 8; // px
 	constexpr float ROLL_SHARE = 0.42f; // of the height, at least
 	constexpr int STEPS = 0, PHRASE = 1;										   // what the track plays
@@ -346,7 +346,7 @@ void PhraseEditor::placeCurves()
 		lane.board->setBounds(row);
 		lane.board->follow();
 	}
-	keys.setBounds(area.removeFromLeft(LEFT));
+	keys.setBounds(area.removeFromLeft(LEFT).removeFromRight(KEYS));
 	roll.setBounds(area);
 }
 
