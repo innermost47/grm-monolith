@@ -26,6 +26,7 @@ namespace instrument
 		std::atomic<bool> pagesFollow{true};			  // the pages of steps and the phrases of the lanes, the playhead
 		std::atomic<bool> trackDetail{true};			  // in Focus, the sequencer shows the track of its module, whole
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
+		std::atomic<bool> padsHeard{true};				  // a pad sounds when it is clicked, and when it is changed
 		std::atomic<bool> keyDistance{false};			  // over the keyboard: how far the modules stand, else the keys that play them
 		std::atomic<int> module{0};		// the one Focus shows
 		std::atomic<int> topic{static_cast<int>(FocusTopic::Sound)}; // the page of its settings

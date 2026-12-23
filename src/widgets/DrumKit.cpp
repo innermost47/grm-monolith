@@ -61,7 +61,7 @@ int DrumKit::playing(int note) const
 	return stroke(pad).plays() ? note : keyOf(stroke(0).plays() ? 0 : nextPad(0, 1));
 }
 
-unsigned long long DrumKit::signature() const
+unsigned long long DrumKit::sign(bool head, unsigned pads) const
 {
 	unsigned long long sum = 1469598103934665603ull;
 	const auto add = [&sum](Value value)
@@ -71,12 +71,18 @@ unsigned long long DrumKit::signature() const
 		std::memcpy(&bits, &now, sizeof bits);
 		sum = (sum ^ bits) * 1099511628211ull;
 	};
-	for (const auto value : {geom, drumId, keytrack, strikePoint, power})
-		add(value);
-	for (const auto &pad : knobs)
-		for (const auto value : {pad.stroke, pad.place, pad.force})
+	if (head)
+		for (const auto value : {geom, drumId, keytrack, strikePoint, power})
 			add(value);
+	for (std::size_t pad = 0; pad < knobs.size(); ++pad)
+		if (pads >> pad & 1u)
+			for (const auto value : {knobs[pad].stroke, knobs[pad].place, knobs[pad].force})
+				add(value);
 	return sum;
 }
+
+unsigned long long DrumKit::signature() const { return sign(true, ~0u); }
+unsigned long long DrumKit::signature(int pad) const { return sign(false, 1u << pad); }
+unsigned long long DrumKit::signatureBut(int pad) const { return sign(true, ~(1u << pad)); }
 
 juce::String DrumKit::initials(const instrument::DrumStroke &stroke) { return juce::String(stroke.name).substring(0, 2); }

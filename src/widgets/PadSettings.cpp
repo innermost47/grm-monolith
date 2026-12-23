@@ -8,7 +8,7 @@
 #include "../core/ParameterRegistry.h"
 #include "../core/Tuning.h"
 
-namespace { constexpr int TITLE = 58, PILL = 34, GAP = 8; }
+namespace { constexpr int TITLE = 58, PILL = 34, GAP = 8, HEAR = 60; }
 
 PadSettings::PadSettings(UiContext &context, int m) : ui(context), module(m), kit(context, m)
 {
@@ -19,6 +19,11 @@ PadSettings::PadSettings(UiContext &context, int m) : ui(context), module(m), ki
 	all.setTooltip("Every pad plays the stroke the drum was built with");
 	const auto rebuild = [this, writer] { ui.processor.edits().changeSound([&] { instrument::InstrumentBuilder::pads(writer()); }); };
 	all.onClick = [this, rebuild] { Deletion::ask(ui, *this, "Every pad as built", juce::String("Forget what was set on the sixteen pads?") + Deletion::UNDO, rebuild, "Forget"); };
+	heard.setTooltip("A pad sounds when it is clicked, and again when its stroke, its place or its force changes. Off, it is set in silence.");
+	heard.setClickingTogglesState(true);
+	heard.setToggleState(ui.view.padsHeard.load(), juce::dontSendNotification);
+	heard.onClick = [this] { ui.view.padsHeard.store(heard.getToggleState()); };
+	addAndMakeVisible(heard);
 	addAndMakeVisible(built);
 	addAndMakeVisible(all);
 }
@@ -74,6 +79,8 @@ void PadSettings::resized()
 	auto area = getLocalBounds();
 	auto head = area.removeFromTop(PILL);
 	title = head.removeFromLeft(TITLE);
+	heard.setBounds(head.removeFromRight(HEAR));
+	head.removeFromRight(GAP);
 	stroke->setBounds(head);
 	auto foot = area.removeFromBottom(PILL);
 	built.setBounds(foot.removeFromLeft((foot.getWidth() - GAP) / 2));

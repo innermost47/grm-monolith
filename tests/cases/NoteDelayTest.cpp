@@ -135,9 +135,9 @@ namespace grmtest
 		auto voices = std::make_unique<KeyboardVoices>();
 		const int slot = voices->attack(*model, KEY, 0.7, DEFAULT_SAMPLE_RATE, 2u);
 		const bool alone = !(*voices)[slot].holdsModule(0) && (*voices)[slot].holdsModule(1);
-		voices->attack(*model, KEY, 0.7, DEFAULT_SAMPLE_RATE, 1u, true);
+		voices->attack(*model, KEY, 0.7, DEFAULT_SAMPLE_RATE, 1u, KeyboardVoices::Stroke::Late);
 		check(alone && voices->size() == 1 && (*voices)[slot].holdsModule(0), "the late module joins the voice of its key");
-		voices->attack(*model, KEY, 0.7, DEFAULT_SAMPLE_RATE, 1u, true);
+		voices->attack(*model, KEY, 0.7, DEFAULT_SAMPLE_RATE, 1u, KeyboardVoices::Stroke::Late);
 		check(voices->size() == 2, "a second stroke keeps the first ringing");
 		return ok;
 	}

@@ -26,7 +26,7 @@ private:
 	int pad = -1;
 	std::unique_ptr<ParamMenu> stroke;
 	std::unique_ptr<ParamKnob> place, force;
-	juce::TextButton built{"As built"}, all{"All as built"};
+	juce::TextButton built{"As built"}, all{"All as built"}, heard{"Hear"};
 	juce::Rectangle<int> title;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PadSettings)
 };

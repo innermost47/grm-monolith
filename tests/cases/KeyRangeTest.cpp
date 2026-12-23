@@ -8,6 +8,7 @@
 #include "core/KeyRangeConstants.hpp"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
+#include "core/TouchConstants.hpp"
 #include "core/Tuning.h"
 #include "support/TestConstants.hpp"
 
@@ -77,6 +78,31 @@ namespace grmtest
 		set(0, keyrange::LOW_ID, SPLIT);
 		gestures &= NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && !model->noteMaps[0].openKey(36);
 		check(gestures, "the drone keys of a sitar stay inside its range");
+
+		// What the window plays sounds all the same: out of the range, without the keyboard, and at once.
+		set(1, "keyboard", 0);
+		set(1, touch::TRIGGER_ID, 1);
+		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+			return false;
+		constexpr int ASIDE = SPLIT - 5;
+		voices->reset();
+		const auto peak = [&](int slot)
+		{
+			double most = 0.0;
+			for (int i = 0; slot >= 0 && i < static_cast<int>(0.05 * DEFAULT_SAMPLE_RATE); ++i)
+			{
+				(*voices)[slot].tick(*model);
+				most = std::max(most, std::abs((*voices)[slot].getModuleOutput(1)));
+			}
+			return most;
+		};
+		check(peak(voices->attack(*model, ASIDE, 0.8, DEFAULT_SAMPLE_RATE, 2u)) == 0.0, "a key it is not given to leaves it silent");
+		const int asked = voices->attack(*model, ASIDE, 0.8, DEFAULT_SAMPLE_RATE, 2u, KeyboardVoices::Stroke::Asked);
+		check(peak(asked) > 0.0, "the window makes it sound");
+		voices->update(*model, DEFAULT_SAMPLE_RATE);
+		check(asked >= 0 && (*voices)[asked].keyHeld(1), "and holds it");
+		voices->releaseKey(*model, ASIDE, false, 0.0, 2u);
+		check(asked >= 0 && !(*voices)[asked].keyHeld(1), "until it lets go");
 		return ok;
 	}
 }

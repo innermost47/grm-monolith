@@ -20,9 +20,9 @@ namespace instrument
 			if (key.module != EVERYONE)
 			{
 				if (key.velocity > 0.0f)
-					engine.noteOn(key.note, key.velocity, 1u << key.module);
+					engine.ask(key.module, key.note, key.velocity);
 				else
-					engine.noteOff(key.note, -1.0f, 1u << key.module);
+					engine.leave(key.module, key.note);
 				return;
 			}
 			midi.addEvent(key.velocity > 0.0f ? juce::MidiMessage::noteOn(1, key.note, key.velocity) : juce::MidiMessage::noteOff(1, key.note), 0);

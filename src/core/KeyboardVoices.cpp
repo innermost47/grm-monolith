@@ -53,14 +53,15 @@ namespace instrument
 		{
 			const auto &module = model.modules[i];
 			const unsigned bit = 1u << i;
-			if (!module.keyboardEnabled || module.geom == GEOM_OFF || (struck & bit) == 0)
+			const bool asked = stroke == Stroke::Asked;
+			if (!(asked || module.keyboardEnabled) || module.geom == GEOM_OFF || (struck & bit) == 0)
 			{
 				// In the voice a key opens, the others ring by sympathy. One opened later leaves them where they are.
-				if (stroke != Stroke::Press)
+				if (!opens(stroke))
 					routed |= bit;
 				continue;
 			}
-			if (!module.hearsKey(key) || !model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
+			if (!(asked || module.hearsKey(key)) || !model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
 			{
 				routed |= bit;
 				continue;
@@ -76,6 +77,7 @@ namespace instrument
 																  : awaits(model, voice, i, key, stroke)))
 					continue;
 				voice.applyWheel(wheel);
+				voice.ask(i, asked);
 				const bool connect = stroke != Stroke::Lift && last >= 0 && canConnect(model, i, last, key);
 				if (!(connect && model.noteMaps[i].stringSet == Sitar && voice.preparePull(i, key, velocity, model)))
 					voice.playKey(i, key, velocity, model, connect);
@@ -92,7 +94,7 @@ namespace instrument
 	// The voice the key opened for the other modules, where this one has not been struck yet.
 	bool KeyboardVoices::awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const
 	{
-		return stroke != Stroke::Press && voice.isActive() && voice.getNote() == key &&
+		return !opens(stroke) && voice.isActive() && voice.getNote() == key &&
 			(model.persistentStrings || voice.assignedKey(module) < 0);
 	}
 
@@ -154,15 +156,15 @@ namespace instrument
 		return modules;
 	}
 
-	int KeyboardVoices::attack(const Model &model, int key, double velocity, double sampleRate, unsigned modules, bool late)
+	int KeyboardVoices::attack(const Model &model, int key, double velocity, double sampleRate, unsigned modules, Stroke stroke)
 	{
 		if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
 			return -1;
-		const unsigned waiting = waitingForLift(model);
+		const unsigned waiting = stroke == Stroke::Asked ? 0u : waitingForLift(model);
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (modules & waiting & (1u << i))
 				held[i].press(key, velocity);
-		return strike(model, key, velocity, sampleRate, modules & ~waiting, late ? Stroke::Late : Stroke::Press);
+		return strike(model, key, velocity, sampleRate, modules & ~waiting, stroke);
 	}
 
 	int KeyboardVoices::attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift, unsigned modules)
@@ -183,7 +185,7 @@ namespace instrument
 	int KeyboardVoices::strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke)
 	{
 		collect();
-		const unsigned routed = route(model, key, velocity, struck, stroke);
+		const unsigned routed = route(model, key, velocity, struck, stroke), asked = stroke == Stroke::Asked ? struck : 0u;
 		if (routed == ALL_MODULES)
 			return -1;
 		if (model.persistentStrings)
@@ -193,10 +195,10 @@ namespace instrument
 				if (voice.isFading() || voice.getNote() != key)
 					continue;
 				voice.applyWheel(wheel);
-				voice.restrike(model, velocity, 0, struck);
+				voice.restrike(model, velocity, 0, struck, asked);
 				return -1;
 			}
-		const int slot = open(model, key, velocity, sampleRate, routed, struck);
+		const int slot = open(model, key, velocity, sampleRate, routed, struck, asked);
 		if (stroke == Stroke::Lift)
 			for (int i = 0; i < NUM_MODULES; ++i)
 				if (struck & ~routed & (1u << i))
@@ -253,7 +255,7 @@ namespace instrument
 		}
 	}
 
-	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck)
+	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked)
 	{
 		const int limit = model.persistentStrings ? MIDI_KEY_COUNT : MAX_VOICES;
 		int playing = 0, released = -1, held = -1, fading = -1, free = 0;
@@ -288,7 +290,7 @@ namespace instrument
 		slots[free].applyWheel(wheel);
 		slots[free].applyVibrato(vibrato);
 		slots[free].applyPressure(pressure);
-		slots[free].start(model, note, velocity, sampleRate, routed, struck);
+		slots[free].start(model, note, velocity, sampleRate, routed, struck, asked);
 		return free;
 	}
 

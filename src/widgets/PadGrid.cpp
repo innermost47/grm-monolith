@@ -9,6 +9,7 @@
 namespace
 {
 	constexpr float GAP = 6.0f, CORNER = 10.0f, HEAD = 0.34f, INSET = 6.0f; // the head: a share of the pad
+	constexpr double STROKE_SECONDS = 0.3; // how long a stroke played by the view is held
 	constexpr double GLOW_SECONDS = 0.22; // time constant of a struck pad's light
 	constexpr float GLOW_OUT = 0.01f, TURNS_DARK = 0.55f, SOFTEST = 0.35f;
 }
@@ -22,8 +23,7 @@ PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(contex
 PadGrid::~PadGrid()
 {
 	ui.frames.remove(this);
-	if (held >= 0)
-		ui.processor.screenKeys().play(held, 0.0f, module);
+	letGo();
 }
 
 juce::Rectangle<float> PadGrid::padBounds(int pad) const
@@ -47,8 +47,32 @@ void PadGrid::choose(int pad)
 		repaint();
 }
 
+void PadGrid::strike(int pad, float velocity)
+{
+	letGo();
+	held = DrumKit::keyOf(pad);
+	lift = 0.0;
+	ui.processor.screenKeys().play(held, velocity, module);
+}
+
+void PadGrid::letGo()
+{
+	if (const int key = std::exchange(held, -1); key >= 0)
+		ui.processor.screenKeys().play(key, 0.0f, module);
+}
+
+void PadGrid::sound(int pad)
+{
+	if (!kit.plays())
+		return;
+	strike(pad, 0.5f * (SOFTEST + 1.0f));
+	lift = STROKE_SECONDS;
+}
+
 void PadGrid::refresh(double elapsedSeconds)
 {
+	if (lift > 0.0 && (lift -= elapsedSeconds) <= 0.0)
+		letGo();
 	const auto fade = static_cast<float>(std::exp(-juce::jmax(0.0, elapsedSeconds) / GLOW_SECONDS));
 	const unsigned struck = takeStrokes ? takeStrokes() : 0u;
 	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
@@ -121,14 +145,10 @@ void PadGrid::mouseDown(const juce::MouseEvent &e)
 		return;
 	choose(pad);
 	const auto area = padBounds(pad);
-	held = DrumKit::keyOf(pad);
-	ui.processor.screenKeys().play(held, juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f), module);
+	if (isHeard())
+		strike(pad, juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f));
 	if (onPress)
 		onPress(pad);
 }
 
-void PadGrid::mouseUp(const juce::MouseEvent &)
-{
-	if (const int key = std::exchange(held, -1); key >= 0)
-		ui.processor.screenKeys().play(key, 0.0f, module);
-}
+void PadGrid::mouseUp(const juce::MouseEvent &) { letGo(); }

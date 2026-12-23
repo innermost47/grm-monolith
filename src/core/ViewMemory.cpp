@@ -40,6 +40,7 @@ namespace instrument
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);
 			flag("keyDistance", s.keyDistance);
+			flag("padsHeard", s.padsHeard);
 			flag("mixer", s.mixer);
 		}
 	}

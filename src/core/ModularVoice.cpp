@@ -73,7 +73,7 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			moduleHeld[i] = awake[i] = dropped[i] = false;
+			moduleHeld[i] = awake[i] = dropped[i] = audition[i] = false;
 			moduleSilence[i] = 0.0;
 			moduleGain[i] = 1.0;
 			moduleHasNote[i] = false;
@@ -251,7 +251,7 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed, unsigned struck)
+	void ModularVoice::start(const Model &m, int n, double vel, double sr, unsigned routed, unsigned struck, unsigned asked)
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -262,10 +262,10 @@ namespace instrument
 		}
 		arm(m, sr);
 		note = n;
-		restrike(m, vel, routed, struck);
+		restrike(m, vel, routed, struck, asked);
 	}
 
-	void ModularVoice::restrike(const Model &m, double vel, unsigned routed, unsigned struck)
+	void ModularVoice::restrike(const Model &m, double vel, unsigned routed, unsigned struck, unsigned asked)
 	{
 		age = silenceTime = 0.0;
 		pedalSustained = false;
@@ -292,7 +292,8 @@ namespace instrument
 				bodyStale[i] = true;
 			}
 			moduleKeyboardPosition[i] = keyboardPosition(note);
-			if (m.modules[i].hearsKey(note) && (struck & (1u << i))) // the others only answer by sympathy
+			ask(i, (asked >> i & 1u) != 0);
+			if ((audition[i] || m.modules[i].hearsKey(note)) && (struck & (1u << i))) // the others only answer by sympathy
 			{
 				keyboardKey[i] = note;
 				latched[i] = false;
@@ -711,7 +712,7 @@ namespace instrument
 		retune(m);
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			const bool routed = routedFrom(m.modules[i]);
+			const bool routed = routedFrom(i, m.modules[i]);
 			if (!routed && moduleHeld[i])
 			{
 				pendingAttack[i] = false;
@@ -852,7 +853,7 @@ namespace instrument
 				gestureSource->gestures(i, transportPpq, frame);
 				bodyChanged = GestureTargets::apply(frame, params);
 			}
-			if (routedFrom(params))
+			if (routedFrom(i, params))
 				for (int k = 0; k < m.gestures.moved[static_cast<std::size_t>(i)]; ++k)
 				{
 					const auto &knob = m.gestures.knobs[static_cast<std::size_t>(i)][static_cast<std::size_t>(k)];

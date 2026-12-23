@@ -210,11 +210,8 @@ namespace instrument
 		}
 	}
 
-	void Engine::noteOn(int note, float velocity, unsigned modules)
+	void Engine::playGestures(int note, double strength, unsigned modules)
 	{
-		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
-			return;
-		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (const int action = (modules >> i & 1u) != 0 ? model.noteMaps[i].gesture(note) : 0)
 			{
@@ -222,6 +219,25 @@ namespace instrument
 				drones[i].strike(action, strength);
 				sympatheticWires[i].pluck(action, strength);
 			}
+	}
+
+	void Engine::ask(int module, int note, float velocity)
+	{
+		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
+			return;
+		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
+		playGestures(note, strength, 1u << module);
+		openVoice(voices.attack(model, note, strength, sampleRate, 1u << module, KeyboardVoices::Stroke::Asked));
+	}
+
+	void Engine::leave(int module, int note) { voices.releaseKey(model, note, sustainPedalDown, pedalLift, 1u << module); }
+
+	void Engine::noteOn(int note, float velocity, unsigned modules)
+	{
+		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
+			return;
+		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
+		playGestures(note, strength, modules);
 		unsigned now = 0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
@@ -239,7 +255,7 @@ namespace instrument
 		DelayedKey event;
 		while (delays.pop(event))
 			if (event.press)
-				openVoice(voices.attack(model, event.key, event.velocity, sampleRate, 1u << event.module, true));
+				openVoice(voices.attack(model, event.key, event.velocity, sampleRate, 1u << event.module, KeyboardVoices::Stroke::Late));
 			else
 				liftKey(event.key, event.velocity, 1u << event.module);
 		delays.advance();

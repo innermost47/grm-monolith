@@ -14,7 +14,7 @@ namespace instrument
 	public:
 		static constexpr int EVERYONE = -1;
 		void play(int note, float velocity, int module = EVERYONE); // a velocity of 0 lifts the key
-		// Joins them to the keys of the block, in its first sample; those meant for one module go to it alone.
+		// Joins them to the keys of the block, in its first sample; those meant for one module sound on it alone, whatever keys it is given to.
 		void drain(juce::MidiBuffer &midi, Engine &engine);
 
 	private:

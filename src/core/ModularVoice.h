@@ -36,10 +36,11 @@ namespace instrument
 		void reset();
 
 		// Plays `note` on every module (each with its own exciter).
-		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0, unsigned struck = ~0u);
+		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0, unsigned struck = ~0u, unsigned asked = 0);
 		// Reuse the same solved bodies, modal displacements and oscillator phases.
-// Modules out of `struck` only answer by sympathy.
-		void restrike(const Model &model, double velocity, unsigned routed = 0, unsigned struck = ~0u);
+		// Modules out of `struck` only answer by sympathy; those `asked` sound whatever keys they are given to.
+		void restrike(const Model &model, double velocity, unsigned routed = 0, unsigned struck = ~0u, unsigned asked = 0);
+		void ask(int i, bool asked) { audition[i] = asked; }
 		// The stroke of a lifted key: no key will release it.
 		void holdStroke(int i) { strokeHold[i] = touch::RELEASE_STROKE_SECONDS; }
 		int assignedKey(int i) const { return keyboardKey[i]; }
@@ -164,9 +165,10 @@ namespace instrument
 		int note = -1;
 		bool autoSource = false;
 		const GestureSource *gestureSource = nullptr;
-		bool routedFrom(const BodyModuleParams &params) const
+		bool audition[NUM_MODULES] = {}; // sounding because the window asked, not from a key it is given to
+		bool routedFrom(int i, const BodyModuleParams &params) const
 		{
-			return autoSource ? params.autoTanpura : note < 0 ? params.sequencerEnabled : params.keyboardEnabled;
+			return autoSource ? params.autoTanpura : note < 0 ? params.sequencerEnabled : params.keyboardEnabled || audition[i];
 		}
 		double age = 0.0;
 		double silenceTime = 0.0;

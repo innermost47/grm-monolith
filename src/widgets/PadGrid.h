@@ -14,7 +14,9 @@ public:
 
 	std::function<void(int pad)> onPress;
 	std::function<unsigned()> takeStrokes; // those received since the last call, one bit per pad
+	std::function<bool()> isHeard = [] { return true; }; // whether a click plays the pad, or only takes it
 	void choose(int pad);
+	void sound(int pad); // one short stroke, as a click in its middle
 	int getChosen() const { return chosen; }
 	float glowOf(int pad) const { return glow[static_cast<std::size_t>(pad)]; }
 	juce::Rectangle<float> padBounds(int pad) const;
@@ -37,5 +39,8 @@ private:
 	std::array<float, static_cast<std::size_t>(instrument::DRUM_PADS)> glow{};
 	unsigned long long drawn = 0;
 	int chosen = -1, held = -1;
+	double lift = 0.0; // s until a stroke nobody holds is let go
+	void strike(int pad, float velocity);
+	void letGo();
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PadGrid)
 };

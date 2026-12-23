@@ -108,6 +108,27 @@ int main(int argc, char **argv)
 	dragMouse(*head, mark, centre + (mark - centre) * 0.5f);
 	frames(editor);
 	check(std::abs(knob("place") + 0.45f) < 0.02f, "its mark on the head is pulled towards the centre");
+	// What changes is heard, and silence is a choice.
+	const auto sounds = [&](float force)
+	{
+		play({});
+		keys->refresh(3.0);
+		set(state, juce::String("m1_") + instrument::ParameterRegistry::padId(SLAP, instrument::PAD_FORCE_ID), force);
+		bool heard = false;
+		for (int i = 0; i < 30; ++i)
+		{
+			frames(editor, 1);
+			play({});
+			heard |= keys->glowOf(SLAP) > 0.0f;
+		}
+		return heard;
+	};
+	set(state, "m1_keyboard", 0.0f);
+	check(sounds(0.4f), "a pad that is changed is heard, even on a drum no key is given to");
+	processor->viewState().padsHeard.store(false);
+	check(!sounds(0.6f), "or not, when it is set in silence");
+	processor->viewState().padsHeard.store(true);
+	set(state, "m1_keyboard", 1.0f);
 	stroke->choose(1);
 	frames(editor);
 	check(stroke->getText() == "Bass", "it can play another stroke");

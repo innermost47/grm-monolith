@@ -17,9 +17,15 @@ namespace instrument
 		// `replaced` flags the modules that have become another instrument (one bit each): their notes fade out.
 		void update(const Model &model, double sampleRate, unsigned replaced = 0);
 		static constexpr unsigned ALL_MODULES = (1u << NUM_MODULES) - 1;
-		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid. Only `modules` feel the
-		// key; `late`: others felt it before, and share their voice with them.
-		int attack(const Model &model, int note, double velocity, double sampleRate, unsigned modules = ALL_MODULES, bool late = false);
+		enum class Stroke
+		{
+			Press, // the first modules to feel a key open its voice
+			Late,  // the others join it
+			Lift,  // the key comes back up
+			Asked  // the window asks its modules to sound, whatever keys they are given to
+		};
+		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid. Only `modules` feel the key.
+		int attack(const Model &model, int note, double velocity, double sampleRate, unsigned modules = ALL_MODULES, Stroke stroke = Stroke::Press);
 		// The key that has just been lifted plays the modules that wait for it, at `velocity`, or as it was struck
 		// when negative. Returns a new slot, like attack().
 		int attackOnRelease(const Model &model, int key, double velocity, double sampleRate, double lift, unsigned modules = ALL_MODULES);
@@ -39,17 +45,12 @@ namespace instrument
 		int size() const { return count; }
 
 	private:
-		enum class Stroke
-		{
-			Press, // the first modules to feel a key open its voice
-			Late,  // the others join it
-			Lift   // the key comes back up
-		};
+		static bool opens(Stroke stroke) { return stroke == Stroke::Press || stroke == Stroke::Asked; }
 		static unsigned waitingForLift(const Model &model);
 		int strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke);
 		unsigned route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);
 		bool awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const;
-		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck);
+		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked);
 		std::array<HeldKeys, NUM_MODULES> held;
 		std::unique_ptr<ModularVoice[]> slots = std::make_unique<ModularVoice[]>(VOICE_POOL_SIZE);
 		std::array<int, VOICE_POOL_SIZE> sounding{};

@@ -48,6 +48,9 @@ namespace instrument
 		void glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		static constexpr unsigned EVERY_MODULE = ~0u;
 		void noteOn(int note, float velocity, unsigned modules = EVERY_MODULE); // one bit each
+		// A module the window plays: it sounds at once, whatever keys it is given to.
+		void ask(int module, int note, float velocity);
+		void leave(int module, int note);
 		// `velocity` of the lift for the modules played by it; negative: as the key was struck.
 		void noteOff(int note, float velocity = -1.0f, unsigned modules = EVERY_MODULE);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
@@ -99,6 +102,7 @@ namespace instrument
 		KeyDelay delays;
 		void playDelayedKeys(); // once per sample
 		void liftKey(int note, float velocity, unsigned modules);
+		void playGestures(int note, double strength, unsigned modules);
 		void openVoice(int slot); // a slot the keyboard has just started, -1 for none
 		ModularVoice &voiceAt(int slot) // of RENDER_VOICES
 		{
