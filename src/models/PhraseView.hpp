@@ -12,6 +12,7 @@ namespace instrument
 		int lane = LfoNone; // the notes, or a knob
 		double start = 0.0, end = PHRASE_DEFAULT_QUARTERS;
 		double selectionStart = 0.0, selectionEnd = 0.0;
+		double low = 0.0, high = 0.0; // semitones in sight, the same twice before it was ever shown
 
 		bool hasSelection() const { return selectionEnd > selectionStart; }
 	};

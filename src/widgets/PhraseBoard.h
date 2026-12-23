@@ -21,6 +21,7 @@ public:
 	void paint(juce::Graphics &g) final;
 	void resized() override;
 	void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel) override;
+	void mouseMagnify(const juce::MouseEvent &e, float factor) override { zoom(e.position.x, factor); }
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;
 
@@ -29,6 +30,7 @@ protected:
 	virtual void paintUnder(juce::Graphics &) {}			// behind the grid
 	virtual void paintBoard(juce::Graphics &g) = 0;
 	virtual juce::String describe(juce::Point<float> position) const = 0;
+	virtual bool climb(double) { return false; } // by a share of what is in sight, for what goes up and down
 	void tell(juce::Point<float> position);
 	bool inSelection(double time) const { return sheet.view().hasSelection() && time >= sheet.view().selectionStart && time < sheet.view().selectionEnd; }
 	// Pulls the board under the pointer.
@@ -43,6 +45,7 @@ protected:
 	juce::Point<float> grab;
 
 private:
+	void zoom(float x, double factor); // the moment under the pointer stays there
 	double drawnPlayhead = -1.0;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PhraseBoard)
 };

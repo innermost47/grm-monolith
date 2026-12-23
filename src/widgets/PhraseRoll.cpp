@@ -18,7 +18,10 @@ namespace
 {
 	constexpr float LOOP_HEIGHT = 9.0f, RULER_HEIGHT = 15.0f;
 	constexpr float VELOCITY_PIXELS = 80.0f;
-	constexpr int MIN_ROWS = 8, MAX_ROWS = 72, MOST_FITTED = 36, OCTAVE = 12;
+	constexpr double MIN_ROWS = 8.0, MAX_ROWS = 72.0, PITCHES = 128.0;
+	constexpr int LEAST_FITTED = 8, MOST_FITTED = 36, OCTAVE = 12;
+	constexpr double AROUND = 2.0;	  // semitones left beyond a note that is brought in sight
+	constexpr float BEYOND = 2.5f;	  // px, of the mark of a note out of sight
 	constexpr float GOOD_ROW = 15.0f; // px
 	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit };
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
@@ -35,7 +38,7 @@ void PhraseRoll::resized()
 	loopStrip = area.removeFromTop(LOOP_HEIGHT);
 	ruler = area.removeFromTop(RULER_HEIGHT);
 	if (rowAsked > 0.0f)
-		showRows(juce::roundToInt(frame.area.getHeight() / rowAsked));
+		showRows(frame.area.getHeight() / rowAsked);
 	if (onPitchChange)
 		onPitchChange();
 }
@@ -45,52 +48,92 @@ void PhraseRoll::follow()
 	// What is taken and is no longer there was changed elsewhere.
 	const auto &notes = sheet.drawn().notes;
 	taken.erase(std::remove_if(taken.begin(), taken.end(), [&](const auto &n) { return std::find(notes.begin(), notes.end(), n) == notes.end(); }), taken.end());
-	if (drag == Drag::None)
-		fitPitch(false);
+	const std::pair now{sheet.getPattern(), sheet.getTrack()};
+	if (std::exchange(place, now) != now)
+	{
+		if (const auto &view = sheet.view(); view.high > view.low) // as this phrase was left
+		{
+			middleAsked = 0.5 * (view.low + view.high);
+			known = notes;
+			showRows(view.high - view.low);
+			shiftPitch(0.0);
+		}
+		else
+			fitPitch();
+	}
+	else if (drag == Drag::None)
+		reveal();
 	PhraseBoard::follow();
 }
 
-void PhraseRoll::fitPitch(bool always)
+void PhraseRoll::fitPitch()
 {
-	const auto &notes = sheet.drawn().notes;
-	const bool hidden = std::any_of(notes.begin(), notes.end(), [this](const auto &n) { return n.note < frame.lowNote || n.note > frame.highNote; });
-	if (!always && !hidden)
-		return;
-	frame.fitNotes(notes, juce::jlimit(MIN_ROWS, MOST_FITTED, juce::roundToInt(frame.area.getHeight() / GOOD_ROW)));
-	keepRows();
-	if (onPitchChange)
-		onPitchChange();
-	repaint();
+	known = sheet.drawn().notes;
+	frame.fitNotes(known, juce::jlimit(LEAST_FITTED, MOST_FITTED, juce::roundToInt(frame.area.getHeight() / GOOD_ROW)));
+	shiftPitch(0.0);
 }
 
-void PhraseRoll::showRows(int count)
+void PhraseRoll::reveal()
 {
-	const int rows = juce::jlimit(MIN_ROWS, MAX_ROWS, count);
-	frame.lowNote = juce::jlimit(0, 128 - rows, juce::roundToInt(middleAsked - 0.5 * (rows - 1)));
-	frame.highNote = frame.lowNote + rows - 1;
+	const auto &notes = sheet.drawn().notes;
+	int low = 128, high = -1; // of those that were not there
+	auto from = known.begin();
+	for (const auto &n : notes)
+	{
+		from = std::find_if(from, known.end(), [&n](const auto &k) { return k.start >= n.start; });
+		bool was = false;
+		for (auto k = from; k != known.end() && k->start == n.start; ++k)
+			was |= *k == n;
+		if (was)
+			continue;
+		low = std::min(low, n.note);
+		high = std::max(high, n.note);
+	}
+	known = notes;
+	if (high < 0 || (low >= frame.low && high + 1 <= frame.high))
+		return;
+	if (sheet.recording || high + 1 - low + 2.0 * AROUND > frame.rows())
+		return fitPitch();
+	shiftPitch(low < frame.low ? low - AROUND - frame.low : high + 1 + AROUND - frame.high);
+}
+
+void PhraseRoll::showRows(double count)
+{
+	const double rows = juce::jlimit(MIN_ROWS, MAX_ROWS, count);
+	frame.low = juce::jlimit(0.0, PITCHES - rows, middleAsked - 0.5 * rows);
+	frame.high = frame.low + rows;
 }
 
 void PhraseRoll::keepRows()
 {
 	rowAsked = frame.rowHeight();
-	middleAsked = 0.5 * (frame.lowNote + frame.highNote);
+	middleAsked = 0.5 * (frame.low + frame.high);
+	sheet.keepRows(frame.low, frame.high);
 }
 
-void PhraseRoll::shiftPitch(int semitones)
+void PhraseRoll::shiftPitch(double semitones)
 {
-	const int by = juce::jlimit(-frame.lowNote, 127 - frame.highNote, semitones);
-	frame.lowNote += by;
-	frame.highNote += by;
+	const double by = juce::jlimit(-frame.low, PITCHES - frame.high, semitones);
+	frame.low += by;
+	frame.high += by;
 	keepRows();
 	if (onPitchChange)
 		onPitchChange();
 	repaint();
 }
 
-void PhraseRoll::zoomPitch(int semitones)
+void PhraseRoll::zoomPitch(double factor, float y)
 {
-	showRows(frame.highNote - frame.lowNote + 1 + semitones);
-	shiftPitch(0);
+	const double at = frame.pitch(y), share = (at - frame.low) / frame.rows();
+	showRows(frame.rows() / factor);
+	shiftPitch(at - share * frame.rows() - frame.low);
+}
+
+bool PhraseRoll::climb(double share)
+{
+	if (share != 0.0)
+		shiftPitch(share * frame.rows());
+	return true;
 }
 
 void PhraseRoll::setPointed(std::optional<int> note)
@@ -118,9 +161,9 @@ std::optional<std::size_t> PhraseRoll::noteAt(const Phrase &p, juce::Point<float
 
 void PhraseRoll::paintUnder(juce::Graphics &g)
 {
-	for (int n = frame.lowNote; n <= frame.highNote; ++n)
+	for (int n = frame.lowest(); n <= frame.highest(); ++n)
 	{
-		const auto row = frame.area.withTop(frame.area.getBottom() - static_cast<float>(n - frame.lowNote + 1) * frame.rowHeight()).withHeight(frame.rowHeight());
+		const auto row = frame.row(n);
 		if (isBlack(n))
 		{
 			g.setColour(juce::Colour(ui::palette().obsidian).withAlpha(0.45f));
@@ -163,7 +206,17 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.drawText("Double-click to write a note, then drag its end.", plotArea(), juce::Justification::centred);
 	}
+	paintBeyond(g);
 	paintRuler(g);
+}
+
+void PhraseRoll::paintBeyond(juce::Graphics &g) const
+{
+	const auto plot = plotArea();
+	g.setColour(sheet.ink().withAlpha(0.8f));
+	for (const auto &n : sheet.drawn().notes)
+		if (const bool above = n.note >= frame.high, below = n.note + 1 <= frame.low; (above || below) && n.end() > frame.start && n.start < frame.end)
+			g.fillRect(juce::Rectangle<float>(frame.x(n.start), above ? plot.getY() : plot.getBottom() - BEYOND, juce::jmax(3.0f, frame.x(n.end()) - frame.x(n.start)), BEYOND).getIntersection(plot));
 }
 
 void PhraseRoll::paintRuler(juce::Graphics &g) const
@@ -447,7 +500,7 @@ void PhraseRoll::mouseUp(const juce::MouseEvent &e)
 	lasso = {};
 	if (std::exchange(editing, false))
 		sheet.end();
-	fitPitch(false);
+	reveal();
 	repaint();
 }
 
@@ -554,7 +607,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 		});
 		break;
 	case ZoomSelection: sheet.setView(from, to); break;
-	case Fit: sheet.fit(); fitPitch(true); break;
+	case Fit: sheet.fit(); fitPitch(); break;
 	default: break;
 	}
 }

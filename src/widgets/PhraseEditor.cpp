@@ -88,10 +88,11 @@ PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 	};
 	followHead.setToggleState(true, juce::dontSendNotification);
 	followHead.onClick = [this] { sheet.followPlayhead = followHead.getToggleState(); };
+	fit.setName("Whole phrase");
 	fit.onClick = [this]
 	{
 		sheet.fit();
-		roll.fitPitch(true);
+		roll.fitPitch();
 	};
 	whole.setName("Whole height");
 	whole.onClick = [this]
@@ -152,10 +153,12 @@ void PhraseEditor::open(int newTrack)
 	name.setColour(juce::Label::textColourId, ui::moduleInk(track));
 	setVisible(true);
 	ui.processor.getPhraseRecorder().listenTo(track);
+	const bool first = views.find({data.editedPattern.load(), track}) == views.end();
 	load(data.editedPattern.load());
 	if (onResize)
 		onResize();
-	roll.fitPitch(true);
+	if (first)
+		roll.fitPitch(); // its height is known now
 	roll.grabKeyboardFocus();
 }
 

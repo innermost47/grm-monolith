@@ -10,6 +10,7 @@
 #include "../light/Halo.h"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
+#include "Wheel.h"
 
 namespace
 {
@@ -19,7 +20,7 @@ namespace
 	// In the order they matter: the next ones come when there is room between the first.
 	constexpr double RINGS[] = {1.0, 5.0, 20.0, 0.5, 2.0, 10.0, 0.25, 0.7, 1.5, 3.0, 7.0, 15.0, 30.0, 0.35, 0.6, 0.85, 1.2, 2.5, 4.0}; // m
 	constexpr float RINGS_APART = 40.0f; // px
-	constexpr double NOTCH = 1.9;		 // how much closer for a full turn of `deltaY`, as a power of 2
+	constexpr double CLOSER = 1.36;		 // for a notch of the wheel
 	constexpr double FLOOR_AHEAD = 1.0;	 // m kept in sight when the modules are framed
 	constexpr float FRAMED = 46.0f;		 // px around them
 
@@ -331,5 +332,5 @@ void RoomPlan::mouseDoubleClick(const juce::MouseEvent &e)
 
 void RoomPlan::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
 {
-	zoom(static_cast<float>(std::pow(2.0, NOTCH * wheel.deltaY)), e.position);
+	zoom(static_cast<float>(Wheel::closer(wheel.deltaY, CLOSER)), e.position);
 }

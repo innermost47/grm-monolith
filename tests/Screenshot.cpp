@@ -14,7 +14,8 @@
 //   GrmScreenshot <file.png> [name=value ...]
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), width, height;
-// alone=1: as the standalone application, with a few projects behind it; press: a button, by its name.
+// alone=1: as the standalone application, with a few projects behind it; press: a button, by its name; scroll: the notches the
+// notes of an open phrase go up.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -103,6 +104,8 @@ int main(int argc, char **argv)
 	{
 		if (i == 5 && options.hasAttribute("press")) // a button, by its name
 			grmtest::editor::press(editor, options.getStringAttribute("press"));
+		if (auto *roll = named<PhraseRoll>(editor, "Phrase notes"); i == 10 && roll != nullptr && options.hasAttribute("scroll"))
+			roll->mouseWheelMove(mouse(*roll, {}, {}, {}, 0, false), {0.0f, 0.234375f * static_cast<float>(options.getDoubleAttribute("scroll")), false, false, false});
 		flushChanges();
 		if (options.hasAttribute("play"))
 			play(1.0 / 60.0);

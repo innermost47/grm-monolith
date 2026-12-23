@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseBoard.h"
-#include <cmath>
 #include "../models/ui.hpp"
 #include "PhrasePainter.h"
+#include "Wheel.h"
 
-namespace { constexpr double ZOOM_PER_NOTCH = 1.6, SCROLL_PER_NOTCH = 0.5; }
+namespace { constexpr double CLOSER = 1.55, ALONG = 0.12, UP = 0.25; } // for a notch: the zoom, the share of what is in sight
 
 PhraseBoard::PhraseBoard(PhraseSheet &shared) : sheet(shared) { setWantsKeyboardFocus(true); }
 
@@ -80,18 +80,24 @@ void PhraseBoard::mouseExit(const juce::MouseEvent &)
 		onReadout({});
 }
 
-void PhraseBoard::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
+void PhraseBoard::zoom(float x, double factor)
 {
 	const auto &view = sheet.view();
-	const double span = view.end - view.start;
+	const double span = view.end - view.start, at = frame.time(x), share = (at - view.start) / span;
+	const double zoomed = juce::jmin(span / factor, juce::jmax(span, sheet.drawn().length * 1.05));
+	sheet.setView(at - share * zoomed, at + (1.0 - share) * zoomed);
+}
+
+void PhraseBoard::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
+{
 	if (e.mods.isCommandDown())
-	{
-		// The moment under the pointer stays there.
-		const double at = frame.time(e.position.x), share = (at - view.start) / span;
-		const double zoomed = juce::jmin(span * std::pow(ZOOM_PER_NOTCH, -4.0 * wheel.deltaY), juce::jmax(span, sheet.drawn().length * 1.05));
-		sheet.setView(at - share * zoomed, at + (1.0 - share) * zoomed);
+		return zoom(e.position.x, Wheel::closer(wheel.deltaY, CLOSER));
+	// Two fingers go both ways at once. Where nothing goes up, or with Shift, a wheel runs along time.
+	const bool sideways = e.mods.isShiftDown() || !climb(UP * Wheel::notches(wheel.deltaY));
+	const double notches = Wheel::notches(wheel.deltaX + (sideways ? wheel.deltaY : 0.0f));
+	if (notches == 0.0)
 		return;
-	}
-	const double by = -(std::abs(wheel.deltaX) > std::abs(wheel.deltaY) ? wheel.deltaX : wheel.deltaY) * SCROLL_PER_NOTCH * span;
+	const auto &view = sheet.view();
+	const double by = -ALONG * notches * (view.end - view.start);
 	sheet.setView(view.start + by, view.end + by);
 }

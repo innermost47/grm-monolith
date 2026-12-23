@@ -3,26 +3,25 @@
 #include "PhraseKeys.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
+#include "Wheel.h"
 
 namespace
 {
 	constexpr float BLACK_LENGTH = 0.62f, NAMED_ROW = 10.5f; // of a white key; px from which every row is named
 	constexpr float SOFTEST = 0.35f;						 // a key pressed at its far end
-	constexpr int ROWS_PER_NOTCH = 3;
+	constexpr double CLOSER = 1.2;							 // for a notch
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
 PhraseKeys::PhraseKeys(PhraseRoll &notes, PhraseSheet &shared) : roll(notes), sheet(shared)
 {
 	setName("Phrase keys");
-	setTooltip("Click to hear a key. Wheel: up and down. Ctrl and wheel: more or fewer notes.");
+	setTooltip("Click to hear a key. Wheel, or two fingers: up and down. With Ctrl: more or fewer notes.");
 }
 
 juce::Rectangle<float> PhraseKeys::rowOf(int note) const
 {
-	const auto &frame = roll.getFrame();
-	const float height = frame.rowHeight();
-	return {0.0f, static_cast<float>(roll.getY() - getY()) + frame.area.getBottom() - static_cast<float>(note - frame.lowNote + 1) * height, static_cast<float>(getWidth()), height};
+	return roll.getFrame().row(note).translated(0.0f, static_cast<float>(roll.getY() - getY())).withX(0.0f).withWidth(static_cast<float>(getWidth()));
 }
 
 void PhraseKeys::refresh()
@@ -46,7 +45,8 @@ void PhraseKeys::paint(juce::Graphics &g)
 	const auto pointed = roll.pointedNote();
 	const bool everyName = frame.rowHeight() >= NAMED_ROW;
 	g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.0f, frame.rowHeight() * (everyName ? 0.85f : 1.4f)), juce::Font::bold));
-	for (int n = frame.lowNote; n <= frame.highNote; ++n)
+	g.reduceClipRegion(getLocalBounds().withTop(juce::roundToInt(frame.area.getY()) + roll.getY() - getY())); // the rows that pass under the ruler
+	for (int n = frame.lowest(); n <= frame.highest(); ++n)
 	{
 		const auto row = rowOf(n);
 		const bool black = isBlack(n), lit = n == sounding || n == pressed;
@@ -105,7 +105,7 @@ void PhraseKeys::mouseDrag(const juce::MouseEvent &e)
 {
 	const auto &frame = roll.getFrame();
 	const float y = e.position.y - static_cast<float>(roll.getY() - getY());
-	const int note = juce::jlimit(frame.lowNote, frame.highNote, frame.note(y));
+	const int note = juce::jlimit(frame.lowest(), frame.highest(), frame.note(y));
 	press(note, juce::jlimit(SOFTEST, 1.0f, SOFTEST + (1.0f - SOFTEST) * e.position.x / static_cast<float>(getWidth())));
 }
 
@@ -113,6 +113,6 @@ void PhraseKeys::mouseUp(const juce::MouseEvent &) { press(-1, 0.0f); }
 
 void PhraseKeys::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
 {
-	const int way = wheel.deltaY > 0.0f ? 1 : wheel.deltaY < 0.0f ? -1 : 0;
-	e.mods.isCommandDown() ? roll.zoomPitch(-2 * way) : roll.shiftPitch(ROWS_PER_NOTCH * way);
+	const auto there = e.getEventRelativeTo(&roll);
+	e.mods.isCommandDown() ? roll.zoomPitch(Wheel::closer(wheel.deltaY, CLOSER), there.position.y) : roll.mouseWheelMove(there, wheel);
 }

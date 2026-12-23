@@ -5,15 +5,16 @@
 #include "PhraseBoard.h"
 
 // The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop. A click takes a note, a frame takes
-// several, a double click adds or removes one; what is taken moves with the mouse and with the arrows.
+// several, a double click adds or removes one; what is taken moves with the mouse and with the arrows. Two fingers, or the
+// wheel, go up and down the notes.
 class PhraseRoll final : public PhraseBoard
 {
 public:
 	explicit PhraseRoll(PhraseSheet &sheet);
 
-	void fitPitch(bool always); // shows every note; unless `always`, only when one is out of sight
-	void shiftPitch(int semitones);
-	void zoomPitch(int semitones); // more, or fewer
+	void fitPitch(); // shows every note
+	void shiftPitch(double semitones);
+	void zoomPitch(double factor, float y); // the row under the pointer stays there
 	const instrument::Phrase::Notes &chosen() const { return taken; }
 	juce::Rectangle<float> boundsOf(const instrument::PhraseNote &note) const { return frame.bounds(note); }
 	std::optional<int> pointedNote() const { return pointed; }
@@ -36,6 +37,8 @@ private:
 	void paintBoard(juce::Graphics &g) override;
 	void paintRuler(juce::Graphics &g) const;
 	juce::String describe(juce::Point<float> position) const override;
+	bool climb(double share) override;
+	void paintBeyond(juce::Graphics &g) const; // where notes are out of sight
 
 	std::optional<std::size_t> noteAt(const instrument::Phrase &p, juce::Point<float> position) const;
 	bool isTaken(const instrument::PhraseNote &note) const;
@@ -50,12 +53,15 @@ private:
 	void run(int item, juce::Point<float> position);
 	void showMenu(juce::Point<float> position);
 	void setPointed(std::optional<int> note);
-	void showRows(int count); // around the note in the middle
-	void keepRows();		  // what is seen now is what was asked for
+	void showRows(double count); // around the middle
+	void keepRows();			 // what is seen now is what was asked for
+	void reveal();				 // a note that has just come, or moved: the rest stays where the hand left it
 
 	float rowAsked = 0.0f;	   // px for a semitone: a taller roll shows more of them
-	double middleAsked = 60.0; // note
+	double middleAsked = 60.0; // semitones
+	std::pair<int, int> place{-1, -1};	// the pattern and the track it shows
 	juce::Rectangle<float> loopStrip, ruler;
+	instrument::Phrase::Notes known;		 // that were there last time
 	instrument::Phrase::Notes taken, origin; // what is chosen, now and when the button went down
 	instrument::Phrase before;				 // the phrase when the button went down
 	instrument::PhraseNote grabbed;

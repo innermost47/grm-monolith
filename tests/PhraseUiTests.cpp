@@ -66,7 +66,7 @@ int main()
 	check(std::abs(keys->rowOf(drone).getCentreY() + static_cast<float>(keys->getY()) - rowY(drone) - static_cast<float>(roll->getY())) < 0.6f, "the piano stands in front of the rows");
 	dragMouse(*roll, noteAt(8.0, drone), noteAt(8.0, drone), 0, 2);
 	check(now().notes.empty(), "a double click removes a note");
-	const int low = roll->getFrame().lowNote + 4;
+	const int low = roll->getFrame().lowest() + 4;
 	dragMouse(*roll, noteAt(1.1, low), noteAt(2.0, low), 0, 2);
 	check(now().notes.size() == 1 && near(now().notes[0].start, 1.0) && near(now().notes[0].end(), 2.0) && now().notes[0].note == low, "a double click writes one, and the drag gives its length");
 	dragMouse(*roll, noteAt(4.1, low + 2), noteAt(5.0, low + 2), 0, 2);
@@ -91,6 +91,7 @@ int main()
 	check(has(4.0, 7.0, low + 13), "its right edge stretches it");
 	dragMouse(*roll, noteAt(4.0, low + 13).translated(2.0f, 0.0f), noteAt(3.0, low + 13));
 	check(has(3.0, 7.0, low + 13), "and its left edge");
+	roll->fitPitch();
 	dragMouse(*roll, noteAt(0.5, low - 1), noteAt(8.0, low + 14));
 	check(roll->chosen().size() == 2, "a frame takes several");
 	dragMouse(*roll, noteAt(1.5, low), noteAt(2.5, low + 3));
@@ -103,7 +104,7 @@ int main()
 	check(now() == full, "one undo gives them back");
 	{
 		juce::MidiBuffer heard;
-		const int shown = roll->getFrame().lowNote + 2;
+		const int shown = roll->getFrame().lowest() + 2;
 		const auto row = keys->rowOf(shown).getCentre();
 		dragMouse(*keys, row, row);
 		processor->screenKeys().drain(heard);
@@ -111,6 +112,75 @@ int main()
 		for (const auto message : heard)
 			(message.getMessage().isNoteOn() ? on : off) = message.getMessage().getNoteNumber();
 		check(on == shown && off == shown, "a key of the piano is heard, then lifted");
+	}
+
+	// Two fingers on a pad, or a wheel.
+	{
+		const auto frame = [&]() -> const ui::PhraseFrame & { return roll->getFrame(); };
+		const auto wheel = [&](juce::Component &over, float across, float up, int modifiers = 0)
+		{
+			juce::MouseWheelDetails turned{};
+			turned.deltaX = across;
+			turned.deltaY = up;
+			const auto at = over.getLocalBounds().getCentre().toFloat();
+			over.mouseWheelMove(mouse(over, at, at, modifiers, 0, false), turned);
+		};
+		roll->fitPitch();
+		const auto start = frame();
+		for (int part = 0; part < 100; ++part)
+			wheel(*roll, 0.0f, -0.0046875f); // two notches, a hundredth at a time
+		const double down = start.low - frame().low;
+		check(down > 0.3 * start.rows() && down < 0.7 * start.rows() && near(frame().start, start.start) && near(frame().end, start.end), "two fingers go down the notes, from anywhere on them, and time stays");
+		check(std::abs(keys->rowOf(60).getY() + static_cast<float>(keys->getY()) - roll->boundsOf({0.0, 1.0, 60, 1.0f}).getY() - static_cast<float>(roll->getY())) < 0.01f, "the piano goes with them, between two notes too");
+		wheel(*keys, 0.0f, 0.46875f);
+		check(near(frame().low, start.low), "the same over the piano, and back");
+		roll->mouseWheelMove(mouse(*roll, {200.0f, 60.0f}, {}, juce::ModifierKeys::commandModifier, 0, false), {0.0f, 0.46875f, false, false, false});
+		const auto close = frame();
+		wheel(*roll, -0.234375f, 0.0f);
+		const double along = frame().start - close.start;
+		check(along > 0.05 * (close.end - close.start) && near(frame().low, close.low), "sideways they go along time");
+		wheel(*roll, 0.0f, 0.234375f, juce::ModifierKeys::shiftModifier);
+		check(near(frame().start, close.start) && near(frame().low, close.low), "and so does a wheel with Shift");
+
+		// What the hand chose stays, and only what has just moved is brought in sight.
+		for (int i = 0; i < 40; ++i)
+			wheel(*roll, 0.0f, -0.234375f);
+		check(near(frame().low, 0.0), "down to the lowest note");
+		wheel(*roll, -0.234375f, 0.0f);
+		check(near(frame().low, 0.0), "going along time does not bring the notes back");
+		data.isPlaying.store(true);
+		frames(editor);
+		data.isPlaying.store(false);
+		check(near(frame().low, 0.0), "nor does playing");
+		roll->keyPressed(juce::KeyPress('A', juce::ModifierKeys::commandModifier, 0));
+		const auto moving = roll->chosen();
+		key(juce::KeyPress::upKey);
+		bool seen = !moving.empty();
+		for (const auto &n : roll->chosen())
+			seen &= n.note >= frame().low && n.note + 1 <= frame().high;
+		check(seen, "notes that move are brought in sight");
+		key(juce::KeyPress::downKey);
+		const auto left = frame();
+		button(editor, "Close")->onClick();
+		press(editor, "m1_phrase");
+		check(near(frame().low, left.low) && near(frame().high, left.high), "a phrase is opened again where it was left");
+
+		// The note of a step: a whole notch for a semitone.
+		button(editor, "Close")->onClick();
+		auto &step = data.steps(1)[0];
+		step.gate.store(true);
+		auto *lane = named<TrackLane>(editor, "m2_track");
+		frames(editor);
+		const int stood = step.note.load();
+		const auto over = lane->noteBounds(0).getCentre();
+		for (int part = 0; part < 10; ++part)
+			lane->mouseWheelMove(mouse(*lane, over, over, {}, 0, false), {0.0f, 0.0234375f, false, false, false});
+		check(step.note.load() == stood + 1, "two fingers on a step move it by a semitone, not by ten");
+		lane->mouseWheelMove(mouse(*lane, over, over, {}, 0, false), {0.0f, -0.234375f, false, false, false});
+		check(step.note.load() == stood, "a notch of a wheel by one");
+		step.gate.store(false);
+		press(editor, "m1_phrase");
+		press(editor, "Whole phrase");
 	}
 
 	// The curves.

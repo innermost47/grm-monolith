@@ -7,6 +7,7 @@
 #include "IconButton.h"
 #include "ModuleControlWatcher.h"
 #include "UiContext.h"
+#include "Wheel.h"
 
 // One module in the sequencer: its buttons, then its steps, one round stroke each. A stroke stands where the body is struck,
 // is as wide as it is strong and as full as it is hard. A track that plays a phrase shows it in place of the steps.
@@ -59,6 +60,8 @@ private:
 	IconButton launch, solo, mute, phrase, more;
 	int first = 0, last = instrument::SEQ_STEPS;
 	int held = -1; // the step under the button of the mouse
+	int turned = -1; // the one under the wheel
+	Wheel turns;
 	bool moved = false, wasOff = false;
 	float heldStrike = 0.0f, heldVelocity = 0.0f;
 	int drawnStep = -1, drawnPattern = -1;

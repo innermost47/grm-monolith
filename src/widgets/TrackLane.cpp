@@ -345,8 +345,12 @@ void TrackLane::mouseUp(const juce::MouseEvent &e)
 void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
 {
 	const int step = stepAt(e.position.x);
-	const int way = wheel.deltaY > 0.0f ? 1 : wheel.deltaY < 0.0f ? -1 : 0;
-	if (step < 0 || playsPhrase() || way == 0)
+	if (step < 0 || playsPhrase() || wheel.isInertial) // fingers that have left change nothing more
+		return;
+	if (std::exchange(turned, step) != step)
+		turns = {};
+	const int way = turns.steps(wheel);
+	if (way == 0)
 		return;
 	auto &state = data.steps(module)[static_cast<size_t>(step)];
 	edit([&]
