@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/KeyRangeConstants.hpp"
 #include "core/ModuleSounds.h"
+#include "core/ParameterRegistry.h"
 #include "models/ModuleGeom.hpp"
 #include "support/SoundBrowsing.hpp"
 #include "widgets/ModuleSoundButton.h"
@@ -75,6 +76,54 @@ int main()
 	check(value("m3_power") == 1.0f && same(beside, ModuleSounds::capture(state, 0)), "it is heard, and no other module moved");
 	check(processor->edits().move(false) && same(before, ModuleSounds::capture(state, 2)) && value("m3_power") == 0.0f, "one undo gives back what was there");
 	check(processor->edits().move(true) && same(*sitar, ModuleSounds::capture(state, 2)), "one redo, the sound again");
+
+	// The room, the threads and the other modules belong to the template and the project: no sound touches them.
+	{
+		const auto &knobs = ParameterRegistry::definitions();
+		set(state, "coup_room", 22.0f);
+		set(state, "coup_walls", 2.0f);
+		set(state, "coup_furnish", 0.3f);
+		set(state, "coup_1_2", 0.7f);
+		set(state, "m2_geom", static_cast<float>(GEOM_BAR));
+		flushChanges();
+		const auto elsewhere = [&]
+		{
+			std::vector<float> values;
+			for (const auto &knob : knobs)
+				values.push_back(juce::String(knob.id).startsWith("m2_") ? 0.0f : state.getRawParameterValue(juce::String(knob.id))->load());
+			return values;
+		};
+		const auto was = elsewhere();
+		const auto same = [&](const juce::String &after)
+		{
+			const auto is = elsewhere();
+			bool kept = true;
+			for (std::size_t i = 0; i < is.size(); ++i)
+				if (is[i] != was[i])
+				{
+					std::printf("    %s moved %s from %g to %g\n", after.toRawUTF8(), juce::String(knobs[i].id).toRawUTF8(), was[i], is[i]);
+					kept = false;
+				}
+			return kept;
+		};
+		bool kept = true;
+		for (const auto &sound : ModuleSounds::factory())
+		{
+			processor->edits().changeSound([&] { ModuleSounds::apply(state, processor->knobRests(), 1, sound); });
+			kept &= same(sound.name);
+		}
+		processor->syncPatternSound();
+		frames(editor);
+		check(kept && same("The pattern"), "no sound of a module moves the room, a thread or another module");
+
+		for (const char *thread : {"coup_1_2", "coup_2_3", "coup_2_4", "coup_1_3"})
+			set(state, thread, 1.0f);
+		set(state, "m2_geom", static_cast<float>(GEOM_OFF));
+		flushChanges();
+		processor->edits().changeSound([&] { ModuleSounds::apply(state, processor->knobRests(), 1, *sitar); });
+		check(value("coup_1_2") == 0.0f && value("coup_2_3") == 0.0f && value("coup_2_4") == 0.0f && value("coup_1_3") == 1.0f, "a thread to a body that was not there does not wake up with it");
+		check(processor->edits().move(false) && value("coup_1_2") == 1.0f && value("m2_geom") == GEOM_OFF, "one undo gives it back");
+	}
 
 	// What it does to the other modules is not of its sound.
 	set(state, "m3_2_lfo_target", static_cast<float>(LfoSize));

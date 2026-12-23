@@ -67,8 +67,6 @@ namespace instrument
 			for (const auto *knob : from.getChildWithTagNameIterator("PARAM"))
 				knobs.place(knob->getStringAttribute("id"), knob->getDoubleAttribute("value"));
 		};
-		if (const auto *room = xml->getChildByName("ROOM"))
-			place(KnobWriter(state, {}, &processor.knobRests()), *room);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const KnobWriter knobs(state, ParameterRegistry::modulePrefix(m), &processor.knobRests());
@@ -87,6 +85,8 @@ namespace instrument
 				ModuleSounds::apply(state, processor.knobRests(), m, *sound);
 			place(knobs, *module);
 		}
+		if (const auto *room = xml->getChildByName("ROOM")) // and the threads, once the bodies are there
+			place(KnobWriter(state, {}, &processor.knobRests()), *room);
 		settle();
 		return true;
 	}

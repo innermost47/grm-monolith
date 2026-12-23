@@ -151,6 +151,11 @@ namespace instrument
 	void ModuleSounds::apply(State &state, KnobRests &rests, int module, const ModuleSound &sound)
 	{
 		const KnobWriter knobs(state, ParameterRegistry::modulePrefix(module), &rests);
+		// A thread to a body that was not there was never heard: it must not wake up with this one and make the others ring.
+		if (juce::roundToInt(state.getRawParameterValue(juce::String(ParameterRegistry::modulePrefix(module)) + "geom")->load()) == GEOM_OFF)
+			for (int other = 0; other < NUM_MODULES; ++other)
+				if (other != module)
+					KnobWriter(state, {}, &rests).place(ParameterRegistry::couplingId(module, other), 0.0);
 		for (const auto &[suffix, value] : sound.values)
 			if (carries(suffix))
 				knobs.place(juce::String(suffix), value);

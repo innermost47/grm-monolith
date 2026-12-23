@@ -13,6 +13,7 @@ from preset_file import read  # noqa: E402
 
 PLACE = ("pan", "distance", "out_mix")  # of a module in its preset: they do not go with its sound (ModuleSounds::carries)
 HALL = {"coup_room": 12.0, "coup_walls": 3, "coup_floor": 3, "coup_ceiling": 3, "coup_furnish": 0.35}
+THREADS = {"coup_1_2": 0.5}  # the first two instruments answer each other a little
 PITCH_SPAN = 48.0  # semitones of the Tune knob, from one end to the other (PARAM_PITCH_MIN, PARAM_PITCH_MAX)
 KNOBS = {"tune": "pitch", "breath": "force"}
 
@@ -64,7 +65,7 @@ def write(rank, name, tells, look, source, bpm, length, modules, room):
     that string set (StringSet), "" a body of its own. `look`: what is worth opening. `length`: quarters."""
     song = ET.Element("DEMO", rank=str(rank), name=name, tells=tells, look=look, source=source)
     room_xml = ET.SubElement(song, "ROOM")
-    for key, value in sorted(room.items()):
+    for key, value in sorted({**THREADS, **room}.items()):
         ET.SubElement(room_xml, "PARAM", id=key, value=repr(float(value)))
     sequencer = ET.Element("SEQUENCER", bpm=str(float(bpm)), edited="0")
     pattern = ET.SubElement(sequencer, "PATTERN", index="0", meter="0", tempo=str(float(bpm)), timingEdited="1")

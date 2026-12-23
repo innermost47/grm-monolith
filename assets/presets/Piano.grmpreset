@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMS>
-  <PARAM id="coup_1_2" value="0.3759999871253967"/>
-  <PARAM id="coup_1_3" value="0.3680000007152557"/>
-  <PARAM id="coup_1_4" value="0.1599999964237213"/>
-  <PARAM id="coup_2_3" value="0.3440000116825104"/>
-  <PARAM id="coup_2_4" value="0.5040000081062317"/>
-  <PARAM id="coup_3_4" value="0.2360000014305115"/>
+  <PARAM id="coup_1_2" value="0.0"/>
+  <PARAM id="coup_1_3" value="0.0"/>
+  <PARAM id="coup_1_4" value="0.0"/>
+  <PARAM id="coup_2_3" value="0.0"/>
+  <PARAM id="coup_2_4" value="0.0"/>
+  <PARAM id="coup_3_4" value="0.0"/>
   <PARAM id="coup_ceiling" value="0.0"/>
   <PARAM id="coup_floor" value="0.0"/>
   <PARAM id="coup_furnish" value="0.0"/>

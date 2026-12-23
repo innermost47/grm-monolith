@@ -3,10 +3,10 @@
 <PARAMS>
   <PARAM id="coup_1_2" value="0.2482045441865921"/>
   <PARAM id="coup_1_3" value="0.2700424492359161"/>
-  <PARAM id="coup_1_4" value="0.248251810669899"/>
+  <PARAM id="coup_1_4" value="0.0"/>
   <PARAM id="coup_2_3" value="0.2406883984804153"/>
-  <PARAM id="coup_2_4" value="0.2851742804050446"/>
-  <PARAM id="coup_3_4" value="0.163324236869812"/>
+  <PARAM id="coup_2_4" value="0.0"/>
+  <PARAM id="coup_3_4" value="0.0"/>
   <PARAM id="coup_ceiling" value="0.0"/>
   <PARAM id="coup_floor" value="0.0"/>
   <PARAM id="coup_furnish" value="0.0"/>
