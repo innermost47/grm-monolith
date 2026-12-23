@@ -44,8 +44,9 @@ private:
 	UiContext &ui;
 	instrument::SequencerData &data;
 	const int track;
-	int scene = -1, target = instrument::NOTE_LANE;
-	std::map<int, instrument::PhraseView> views; // of each scene
+	int target = instrument::NOTE_LANE;
+	instrument::PatternId shown;
+	std::map<instrument::PatternId, instrument::PhraseView> views;
 	TrackKnobs knobs;
 	PhraseSheet sheet;
 	PhraseRoll roll;

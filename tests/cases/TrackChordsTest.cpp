@@ -69,7 +69,7 @@ namespace grmtest
 			for (const auto &[preset, mode] : cases)
 			{
 				PhraseStage track(preset, true, voicing(mode)), hand(preset, true, voicing(mode));
-				track.data->phrases.set(0, 0, chordsOf(PLAYED, 4.0));
+				track.data->phrases.set({0, 0}, chordsOf(PLAYED, 4.0));
 				const auto written = track.play(0.0, 4.0, 480, true), played = hand.playByHand(PLAYED, 4.0, 480);
 				const float difference = apart(written, played);
 				std::printf("    %s, voicing %d: %.1f dB, %.1e from the hand, %zu allocations\n", preset, static_cast<int>(mode), level(written, 0.0, 4.0), difference, track.allocations);
@@ -84,7 +84,7 @@ namespace grmtest
 			const auto played = [&](Phrase phrase, int block)
 			{
 				PhraseStage stage("Piano", true);
-				stage.data->phrases.set(0, 0, std::move(phrase));
+				stage.data->phrases.set({0, 0}, std::move(phrase));
 				return stage.play(0.0, 4.0, block);
 			};
 			const auto together = played(chordsOf(three, 4.0), 480);
@@ -109,8 +109,8 @@ namespace grmtest
 		{
 			PhraseStage piano("Piano", true), flute("Concert Flute", true);
 			const Phrase::Notes held = {{0.0, 4.0, 60, 0.7f}, {0.0, 4.0, 64, 0.7f}};
-			piano.data->phrases.set(0, 0, chordsOf(held, 4.0));
-			flute.data->phrases.set(0, 0, chordsOf(held, 4.0));
+			piano.data->phrases.set({0, 0}, chordsOf(held, 4.0));
+			flute.data->phrases.set({0, 0}, chordsOf(held, 4.0));
 			const auto struck = piano.play(0.0, 12.0, 512), blown = flute.play(0.0, 12.0, 512);
 			const double again = level(struck, 8.0, 8.2) - level(struck, 7.7, 7.95);
 			double dip = 0.0;
@@ -125,13 +125,13 @@ namespace grmtest
 		{
 			PhraseStage stage("Concert Flute", true, voicing(Voicing::Poly)), still("Concert Flute", true, voicing(Voicing::Poly));
 			const Phrase::Notes notes = {{0.0, 3.0, 48, 0.7f}, {0.0, 3.0, 55, 0.7f}};
-			stage.data->phrases.set(0, 0, chordsOf(notes, 8.0));
-			still.data->phrases.set(0, 0, chordsOf(notes, 8.0));
+			stage.data->phrases.set({0, 0}, chordsOf(notes, 8.0));
+			still.data->phrases.set({0, 0}, chordsOf(notes, 8.0));
 			auto now = stage.play(0.0, 1.0, 480), before = still.play(0.0, 1.0, 480);
 			auto longer = notes;
 			for (auto &note : longer)
 				note = {note.start + 0.25, note.length + 1.0, note.note, note.velocity};
-			stage.data->phrases.set(0, 0, chordsOf(longer, 8.0));
+			stage.data->phrases.set({0, 0}, chordsOf(longer, 8.0));
 			now = stage.play(1.0, 4.0, 480);
 			before = still.play(1.0, 4.0, 480);
 			std::printf("    %.1e while they are the same, then %.1f dB against %.1f\n", apart(now, before, 0.0, 1.9), level(now, 2.6, 2.9), level(before, 2.6, 2.9));
@@ -142,7 +142,7 @@ namespace grmtest
 		bool besideAHand()
 		{
 			PhraseStage stage("Concert Flute", true, voicing(Voicing::Poly));
-			stage.data->phrases.set(0, 0, chordsOf({{0.0, 4.0, 60, 0.7f}, {0.0, 4.0, 64, 0.7f}, {0.0, 4.0, 67, 0.7f}}, 4.0));
+			stage.data->phrases.set({0, 0}, chordsOf({{0.0, 4.0, 60, 0.7f}, {0.0, 4.0, 64, 0.7f}, {0.0, 4.0, 67, 0.7f}}, 4.0));
 			for (int k = 0; k < MAX_VOICES; ++k)
 				stage.engine->noteOn(72 + k, 0.5f);
 			stage.play(0.0, 1.0, 480);
@@ -177,8 +177,8 @@ namespace grmtest
 			};
 			PhraseStage alone("Piano", true, both), two("Piano", true, both);
 			for (auto *stage : {&alone, &two})
-				stage->data->phrases.set(0, 0, chordsOf({{0.0, 3.0, 60, 0.4f}}, 4.0));
-			two.data->phrases.set(0, 1, chordsOf({{1.0, 1.0, 60, 0.4f}}, 4.0));
+				stage->data->phrases.set({0, 0}, chordsOf({{0.0, 3.0, 60, 0.4f}}, 4.0));
+			two.data->phrases.set({0, 1}, chordsOf({{1.0, 1.0, 60, 0.4f}}, 4.0));
 			alone.play(0.0, 4.0, 480);
 			two.play(0.0, 4.0, 480);
 			const float moved = apart(alone.stem, two.stem);
@@ -193,7 +193,7 @@ namespace grmtest
 			const auto play = [](const PhraseStage::Change &change)
 			{
 				PhraseStage stage("Piano", true, change);
-				stage.data->phrases.set(0, 0, chordsOf(PLAYED, 4.0));
+				stage.data->phrases.set({0, 0}, chordsOf(PLAYED, 4.0));
 				return stage.play(0.0, 4.0, 480);
 			};
 			const auto plain = play({});
@@ -205,19 +205,19 @@ namespace grmtest
 			auto data = std::make_unique<SequencerData>(), back = std::make_unique<SequencerData>();
 			auto phrase = chordsOf(PLAYED, 8.0);
 			phrase.asides[0] = {PLAYED, {}, {}, true};
-			data->phrases.set(1, 0, phrase);
+			data->phrases.set({1, 0}, phrase);
 			phrase.chords = false;
-			data->phrases.set(1, 1, phrase);
+			data->phrases.set({1, 1}, phrase);
 			const auto xml = data->toXml();
 			back->fromXml(*xml);
-			bool ok = check(back->phrases.get(1, 0)->chords && back->phrases.get(1, 0)->asides[0].chords && !back->phrases.get(1, 1)->chords, "a session keeps which phrases play chords");
+			bool ok = check(back->phrases.get({1, 0})->chords && back->phrases.get({1, 0})->asides[0].chords && !back->phrases.get({1, 1})->chords, "a session keeps which phrases play chords");
 			back->fromXml(*juce::parseXML(xml->toString().replace(" chords=\"1\"", "")));
-			ok &= check(!back->phrases.get(1, 0)->chords && !back->phrases.get(1, 0)->asides[0].chords, "and one that was written before them goes on sliding");
+			ok &= check(!back->phrases.get({1, 0})->chords && !back->phrases.get({1, 0})->asides[0].chords, "and one that was written before them goes on sliding");
 
-			auto &steps = data->steps(0, 0);
+			auto &steps = data->steps({0, 0});
 			steps[0].gate.store(true);
 			steps[4].gate.store(true);
-			const auto grid = data->trackGrid(0, 0);
+			const auto grid = data->trackGrid({0, 0});
 			ok &= check(PhraseEdit::fromSteps(steps, grid).chords, "the notes of plain steps ring together");
 			steps[0].slide.store(true);
 			steps[0].hold.store(true);

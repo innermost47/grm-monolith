@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SequencerPlayer.h"
+#include <utility>
 
 namespace instrument
 {
@@ -67,8 +68,9 @@ namespace instrument
 			sounds->request(launcher.next()); // solve before the next sequencer step
 	}
 
-	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step, bool scenesMode)
+	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode)
 	{
+		const int step = event.step;
 		const bool bar = step % barSteps == 0; // what was asked for starts there, wherever its scene stands
 		bool launched = false;
 		if (bar)
@@ -99,6 +101,8 @@ namespace instrument
 		const bool liveLaunchActive = liveMode && liveScene >= 0;
 		const int scene = liveLaunchActive ? liveScene : scenesMode ? launcher.playing() : data.editedScene.load();
 		data.playingScene.store(scene);
+		cue.enter(scene, scenesMode || liveMode ? event.ppq : 0.0); // written on the time line of the song, or launched here
+		cue.turn(event.ppq, bar);
 		if (scene < 0)
 		{
 			data.currentStep.store(-1);
@@ -106,16 +110,20 @@ namespace instrument
 			return;
 		}
 
-		const int scenePosition = (scenesMode && !liveLaunchActive ? sceneStep : launched ? 0 : step) % data.grid(scene).count();
+		const int scenePosition = (scenesMode && !liveLaunchActive ? sceneStep : launched ? 0 : step) % cue.grid(scene).count();
 		data.currentStep.store(scenePosition);
 		if ((scenesMode || liveLaunchActive) && scenePosition == 0 && sounds != nullptr)
 			sounds->startScene(scene, engine); // its own sound, before its first note
 		if (scenesMode)
 			++sceneStep;
 
+		const auto &written = std::as_const(data); // it never makes room for a pattern
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			if (data.phrases.enabled(scene, t))
+			const auto pattern = cue.pattern(t);
+			const int count = data.trackGrid(pattern).count(), place = cue.place(t, scenePosition, event.ppq);
+			data.places[t].store(place, std::memory_order_relaxed);
+			if (data.phrases.enabled(pattern))
 			{
 				// PhrasePlayer has this track.
 				if (sounding[t])
@@ -124,31 +132,30 @@ namespace instrument
 				sounding[t] = tied[t] = false;
 				continue;
 			}
-			const int count = data.trackGrid(scene, t).count(), place = scenePosition % count;
-			const auto &s = data.steps(scene, t)[static_cast<size_t>(place)];
+			const auto &s = written.steps(pattern)[static_cast<size_t>(place)];
 			const bool enabled = data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
 			const bool strikes = enabled && s.gate.load() && engine.strikes(t, s.note.load());
 			if (strikes)
 				engine.strikeSequencerModule(t, s.note.load(), s.velocity.load()); // beside the melody: a rest for it
 			const bool plays = enabled && s.gate.load() && !strikes;
 			// A held attack crosses rests and its own loop boundary, until another attack or a stop.
-			if (enabled && sounding[t] && heldStep[t] && heldScene[t] == scene)
+			if (enabled && sounding[t] && heldStep[t] && heldPattern[t] == pattern)
 			{
 				const int previous = heldStep[t] - 1;
-				const auto &source = data.steps(scene, t)[previous];
+				const auto &source = written.steps(pattern)[static_cast<size_t>(previous)];
 				if (previous < count && source.gate.load() && source.hold.load() && (!plays || previous == place))
 					continue;
 			}
 			heldStep[t] = plays && s.hold.load() ? place + 1 : 0;
-			heldScene[t] = scene;
+			heldPattern[t] = pattern;
 			if (plays && sounding[t] && tied[t])
-				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(scene, t, place));
+				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, place));
 			else
 			{
 				if (sounding[t])
 					engine.releaseSequencerModule(t);
 				if (plays)
-					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(scene, t, place));
+					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, place));
 			}
 			sounding[t] = plays;
 			tied[t] = plays && s.slide.load();

@@ -6,7 +6,7 @@
 
 namespace instrument
 {
-	Phrase RollSwitch::to(RollKind kind, const Phrase *current, SceneState::TrackSteps &steps, const SequencerGrid &grid)
+	Phrase RollSwitch::to(RollKind kind, const Phrase *current, TrackPattern::Steps &steps, const SequencerGrid &grid)
 	{
 		auto phrase = current != nullptr ? *current : PhraseEdit::fromSteps(steps, grid);
 		const bool playing = current != nullptr && current->enabled;
@@ -24,7 +24,7 @@ namespace instrument
 		return phrase;
 	}
 
-	void RollSwitch::leave(Phrase &phrase, SceneState::TrackSteps &steps, const SequencerGrid &grid)
+	void RollSwitch::leave(Phrase &phrase, TrackPattern::Steps &steps, const SequencerGrid &grid)
 	{
 		auto &aside = phrase.asides[phrase.drone];
 		aside = {phrase.notes, {}, {}, phrase.chords};
@@ -36,7 +36,7 @@ namespace instrument
 		PhraseEdit::takeSteps(phrase, aside.steps);
 	}
 
-	void RollSwitch::play(Phrase &phrase, const SceneState::TrackSteps &steps, const SequencerGrid &grid, bool drone)
+	void RollSwitch::play(Phrase &phrase, const TrackPattern::Steps &steps, const SequencerGrid &grid, bool drone)
 	{
 		const auto &aside = phrase.asides[drone];
 		const auto told = PhraseEdit::notesOf(steps, grid, phrase.length);

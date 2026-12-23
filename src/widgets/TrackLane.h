@@ -12,6 +12,8 @@
 #include "ModuleControlWatcher.h"
 #include "NotePreview.h"
 #include "ParamIcon.h"
+#include "PatternKeys.h"
+#include "PatternTools.h"
 #include "StepCurveLanes.h"
 #include "StepSheet.h"
 #include "TrackSwitches.h"
@@ -94,6 +96,8 @@ private:
 	std::unique_ptr<StepCurveLanes> curves;
 	LaneLoop loop; // its length, and which of its steps are shown
 	TrackSwitches switches;
+	PatternKeys patterns;
+	PatternTools tools; // of the one that is shown
 	IconButton phrase, more;
 	ParamIcon drone; // of a tanpura: whether it plays by itself
 	LaneDrone ribbons;
@@ -105,7 +109,8 @@ private:
 	Wheel turns;
 	bool moved = false, placed = false; // placed: by the last press
 	float heldStrike = 0.0f, heldVelocity = 0.0f;
-	int drawnStep = -1, drawnScene = -1;
+	int drawnStep = -1;
+	instrument::PatternId drawnPattern;
 	unsigned drawnState = 0;
 	float drawnPosition = -1.0f;
 	unsigned long long drawnKit = 0;

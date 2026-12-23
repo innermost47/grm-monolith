@@ -41,7 +41,8 @@ namespace grmtest
 			auto engine = std::make_unique<Engine>();
 			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 			engine->updateModel(*model);
-			SequencerPlayer player;
+			PatternCue cue(data);
+			SequencerPlayer player(cue);
 			Take take;
 			const int total = static_cast<int>(seconds * DEFAULT_SAMPLE_RATE) / RENDER_BLOCK_SIZE * RENDER_BLOCK_SIZE;
 			const int lift = static_cast<int>(held * DEFAULT_SAMPLE_RATE) / RENDER_BLOCK_SIZE * RENDER_BLOCK_SIZE;
@@ -51,7 +52,7 @@ namespace grmtest
 			for (int at = 0; at < total; at += RENDER_BLOCK_SIZE)
 			{
 				if (at == 0)
-					player.playStep(data, *engine, 0, false);
+					player.playStep(data, *engine, {}, false);
 				else if (at == lift)
 					player.releaseAll(*engine);
 				OutputBuses buses;
@@ -149,11 +150,11 @@ namespace grmtest
 		step.curves[0].store(0.25f);
 		const auto copied = std::make_unique<SceneSnapshot>(SceneBank::copy(*data, 0));
 		SceneBank::paste(*data, 5, *copied);
-		passed &= check(data->curveTargets(5, 0)[2].load() == StepCurves::DAMPER && data->steps(5, 0)[0].curves[0].load() == 0.25f, "copied with the scene");
+		passed &= check(data->curveTargets({5, 0})[2].load() == StepCurves::DAMPER && data->steps({5, 0})[0].curves[0].load() == 0.25f, "copied with the scene");
 		auto restored = std::make_unique<SequencerData>();
 		restored->fromXml(*data->toXml());
-		passed &= check(restored->curveTargets(5, 0)[0].load() == LfoForce && restored->curveTargets(5, 0)[2].load() == StepCurves::DAMPER &&
-			std::abs(restored->steps(5, 0)[0].curves[0].load() - 0.25f) < 1e-6f, "saved with the session");
+		passed &= check(restored->curveTargets({5, 0})[0].load() == LfoForce && restored->curveTargets({5, 0})[2].load() == StepCurves::DAMPER &&
+			std::abs(restored->steps({5, 0})[0].curves[0].load() - 0.25f) < 1e-6f, "saved with the session");
 		passed &= check(copied->sameMusic(SceneBank::copy(*restored, 5)), "the session gives back the same scene");
 		data->clearTrack(0);
 		passed &= check(step.curves[0].load() == SEQ_CURVE_DEFAULT && targets[0].load() == LfoForce, "the eraser straightens the curves and keeps their knobs");

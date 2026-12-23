@@ -93,7 +93,7 @@ namespace grmtest
 			for (int block : {64, 480, 1777})
 			{
 				Stage stage("Didgeridoo");
-				stage.data->phrases.set(0, 0, phrase);
+				stage.data->phrases.set({0, 0}, phrase);
 				takes.push_back(stage.play(0.0, 8.0, block, block == 480));
 				if (block == 480)
 					ok &= check(stage.allocations == 0, "playing a phrase allocates nothing");
@@ -108,7 +108,7 @@ namespace grmtest
 
 			Stage stage("Didgeridoo");
 			phrase.curve(LfoVowel) = {{0.0, 0.9f}};
-			stage.data->phrases.set(0, 0, phrase);
+			stage.data->phrases.set({0, 0}, phrase);
 			const auto still = stage.play(0.0, 8.0, 480);
 			float moved = 0.0f;
 			for (size_t i = 0; i < still.size(); ++i)
@@ -120,7 +120,7 @@ namespace grmtest
 		bool droneAndSeek()
 		{
 			Stage stage("Didgeridoo");
-			stage.data->phrases.set(0, 0, drone(4.0));
+			stage.data->phrases.set({0, 0}, drone(4.0));
 			const auto out = stage.play(0.0, 24.0, 512);
 			double quietest = 0.0;
 			for (double q = 2.0; q < 24.0; q += 0.05)
@@ -129,13 +129,13 @@ namespace grmtest
 			bool ok = check(quietest > -9.0, "a drone goes through its loop without a new attack");
 
 			Stage late("Didgeridoo");
-			late.data->phrases.set(0, 0, drone(400.0));
+			late.data->phrases.set({0, 0}, drone(400.0));
 			ok &= check(rmsDb(late.play(333.25, 2.0, 512), 1.0, 2.0) > -40.0, "a transport started in bar 84 finds the held note");
 
 			Stage off("Didgeridoo");
 			auto muted = drone(4.0);
 			muted.enabled = false;
-			off.data->phrases.set(0, 0, muted);
+			off.data->phrases.set({0, 0}, muted);
 			return check(rmsDb(off.play(0.0, 2.0, 512), 0.0, 2.0) < -200.0, "a phrase turned off leaves the track to its steps") && ok;
 		}
 
@@ -149,11 +149,11 @@ namespace grmtest
 			phrase.curve(LfoMouth) = {{0.0, 0.25f, 0.5f}, {33.333333, 1.0f}};
 			phrase.curve(LfoToot) = {{8.0, 1.0f}, {9.0, 0.0f}};
 			phrase.locked[NOTE_LANE] = phrase.locked[LfoToot] = true;
-			data->phrases.set(5, 2, phrase);
+			data->phrases.set({5, 2}, phrase);
 			phrase.arrange();
 			auto back = std::make_unique<SequencerData>();
 			back->fromXml(*data->toXml());
-			bool ok = check(back->phrases.get(5, 2) && *back->phrases.get(5, 2) == phrase && !back->phrases.get(5, 1), "a session keeps the phrases, and what is locked in them");
+			bool ok = check(back->phrases.get({5, 2}) && *back->phrases.get({5, 2}) == phrase && !back->phrases.get({5, 1}), "a session keeps the phrases, and what is locked in them");
 			auto pulled = phrase;
 			pulled.notes.clear();
 			pulled.curve(LfoToot).clear();
@@ -163,9 +163,9 @@ namespace grmtest
 			ok &= check(PhraseEdit::loses(phrase, 20.0) && !PhraseEdit::loses(phrase, 100.0), "what a shorter phrase would lose is known");
 			const auto copied = SceneBank::copy(*back, 5);
 			SceneBank::paste(*back, 9, copied);
-			ok &= check(back->phrases.enabled(9, 2) && back->isEdited(9), "copying a scene copies its phrases");
+			ok &= check(back->phrases.enabled({9, 2}) && back->isEdited(9), "copying a scene copies its phrases");
 			back->resetScene(9);
-			return check(!back->phrases.get(9, 2) && !back->isEdited(9), "resetting a scene forgets them") && ok;
+			return check(!back->phrases.get({9, 2}) && !back->isEdited(9), "resetting a scene forgets them") && ok;
 		}
 
 		// A writer replaces the phrase while a reader walks it: every value read belongs to a single phrase.
@@ -181,18 +181,18 @@ namespace grmtest
 					p.curve(LfoVowel).push_back({i * 0.05, v});
 				return p;
 			};
-			bank.set(0, 0, uniform(0.0f));
+			bank.set({0, 0}, uniform(0.0f));
 			std::thread reader([&]
 							   {
 				while (!done.load())
 				{
-					const auto *p = bank.acquire(0, 0);
+					const auto *p = bank.acquire({0, 0});
 					for (const auto &point : p->curve(LfoVowel))
 						if (point.value != p->curve(LfoVowel)[0].value)
 							torn.store(true);
 				} });
 			for (int i = 0; i < 4000; ++i)
-				bank.set(0, 0, uniform(static_cast<float>(i % 7) / 7.0f));
+				bank.set({0, 0}, uniform(static_cast<float>(i % 7) / 7.0f));
 			done.store(true);
 			reader.join();
 			return check(!torn.load(), "a phrase edited while it plays is read whole");
@@ -338,11 +338,11 @@ namespace grmtest
 			Phrase curves;
 			curves.automates = true;
 			curves.curve(LfoTongue) = {{0.0, 0.2f}, {4.0, 0.8f}};
-			stage.data->phrases.set(0, 0, curves);
+			stage.data->phrases.set({0, 0}, curves);
 			const auto sound = stage.play(0.0, 2.0, RENDER_BLOCK_SIZE);
 			GestureFrame frame;
 			stage.player.gestures(0, 2.0, frame);
-			bool ok = check(rmsDb(sound, 0.0, 2.0) < -200.0 && !stage.data->phrases.enabled(0, 0) && frame.moved[LfoTongue] && std::abs(frame.travel[LfoTongue] - 0.5f) < 0.01f,
+			bool ok = check(rmsDb(sound, 0.0, 2.0) < -200.0 && !stage.data->phrases.enabled({0, 0}) && frame.moved[LfoTongue] && std::abs(frame.travel[LfoTongue] - 0.5f) < 0.01f,
 							"curves play over the steps, without a note of their own");
 
 			const SequencerGrid grid{SequencerGrid::signature(4, 4), false};
@@ -417,7 +417,7 @@ namespace grmtest
 				phrase.loop = loop > 0.0;
 				phrase.length = phrase.loopEnd = loop > 0.0 ? loop : 2.0 * (LENGTH + REST);
 				phrase.notes = std::move(notes);
-				stage.data->phrases.set(0, 0, std::move(phrase));
+				stage.data->phrases.set({0, 0}, std::move(phrase));
 				stage.engine->reset();
 				stage.player.stop(*stage.engine);
 				const auto sound = stage.play(0.0, to, 512);
@@ -445,7 +445,7 @@ namespace grmtest
 				phrase.enabled = true;
 				phrase.length = phrase.loopEnd = 8.0;
 				phrase.notes = std::move(notes);
-				stage.data->phrases.set(0, 0, std::move(phrase));
+				stage.data->phrases.set({0, 0}, std::move(phrase));
 				stage.engine->reset();
 				stage.player.stop(*stage.engine);
 				return stage.play(0.0, 4.0, 512);
@@ -453,7 +453,7 @@ namespace grmtest
 			const auto alone = play({{0.0, 4.0, MELODY, 0.8f}});
 			bool ok = besideTheMelody(alone, play({{0.0, 4.0, MELODY, 0.8f}, {1.0, 0.25, CHIKARI, 0.8f}, {2.0, 0.25, CHIKARI + 1, 0.8f}}), 1.0, 4.0, "a phrase");
 			ok &= check(rmsDb(play({{0.0, 4.0, LOW, 0.8f}}), 0.0, 4.0) < -200.0, "a key under the melody that strikes nothing is silent, as on the keyboard");
-			stage.data->phrases.set(0, 0, Phrase{});
+			stage.data->phrases.set({0, 0}, Phrase{});
 
 			// The same with steps: the held note crosses the stroke.
 			auto &steps = stage.data->steps(0);
@@ -462,13 +462,14 @@ namespace grmtest
 			steps[0].hold.store(true);
 			const auto pace = [&]
 			{
-				SequencerPlayer player;
+				PatternCue cue(*stage.data);
+				SequencerPlayer player(cue);
 				stage.engine->reset();
 				stage.player.stop(*stage.engine);
 				std::vector<float> sound;
 				for (int step = 0; step < 16; ++step)
 				{
-					player.playStep(*stage.data, *stage.engine, step, false);
+					player.playStep(*stage.data, *stage.engine, {0, step, step * SEQ_STEP_IN_QUARTERS}, false);
 					const auto more = stage.play(100.0 + 0.25 * step, 0.25, 480);
 					sound.insert(sound.end(), more.begin(), more.end());
 				}

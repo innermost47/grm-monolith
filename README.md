@@ -42,7 +42,7 @@ Free software under the AGPL-3.0.
 - Start with four [factory presets](#sounds-templates-and-projects) by Anthony Charretier. Save one to make a personal version.
 - Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
 - Let a four-string tanpura play a repeating drone. Its jawari thread and automatic strokes are adjustable independently of the melody. [Bridge model](docs/STR-11B.md) · [Timing study](docs/ROUTE.md)
-- Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per pattern, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
+- Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per scene, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
 - The standalone window remembers its size and full-screen state. The interface scales with Windows display settings.
 
 ### 0.6.2
@@ -71,20 +71,21 @@ Free software under the AGPL-3.0.
 - Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
 - Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**.
-- Undo and redo edits across sounds, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
-- MIDI pattern loops stay on the beat when a DAW rounds a launch note one sample past the grid.
+- Undo and redo edits across sounds, scenes, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
+- Loops of scenes launched by MIDI stay on the beat when a DAW rounds a launch note one sample past the grid.
 
 ### 0.5.2
 
-- **Live pattern launch** queues the selected pattern until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, pattern changes are immediate.
+- **Live scene launch** queues the selected scene until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, scene changes are immediate.
+- **Eight patterns for each track**, in every scene. Another one comes at the next bar on its own track, while the others go on. Under their keys: copy, paste, clone, clear, and move the whole pattern by a semitone or an octave. The tracks on a line keep the circle that tells where they are, and their steps, written or not.
 - Each step has three vertical bars for velocity, the exciter's drive point and its hardness control; the last two labels adapt to the selected exciter, with full names available on hover. Previously, only velocity was editable per step. Right-click the drive-point lane to restore the module setting or the hardness lane to restore velocity-shaped hardness.
 - The sequencer's step and note cells are slightly shorter to leave more room beneath them.
 - The four Snare controls fit on one row, keeping **Level** visible.
 
 ### 0.5.1
 
-- Patterns that use the same preset share edits immediately, including unsaved edits. Saving from any of them updates that preset for every linked pattern. Selecting a pattern updates the interface and preset list without changing the sound of the pattern currently playing in the DAW.
-- Pattern launch can retrigger from anywhere in a measure, including for patterns shorter than one bar.
+- Scenes that use the same preset share edits immediately, including unsaved edits. Saving from any of them updates that preset for every linked scene. Selecting a scene updates the interface and preset list without changing the sound of the scene currently playing in the DAW.
+- Scene launch can retrigger from anywhere in a measure, including for scenes shorter than one bar.
 - The sequencer playhead is hidden in **Keys play notes** mode. In a DAW, the **Host Playing** indicator follows the transport, including loop boundaries and stops between notes.
 - Each module has a **Keyboard** switch for keyboard mode. A module with Keyboard off can resonate sympathetically; its LFO, selected target and modulation ring are disabled while off, while sequencer triggering remains independent.
 - Each module has a signed **Key Spread** control, initially set to +15%, for stereo placement by note. It works with keyboard and sequencer notes, can be reversed independently per module, and does not affect the room.
@@ -240,7 +241,7 @@ For Lips, nothing is played back: the lungs push air through a throat left ajar 
 * **Module switch**: the switch at the top of a module turns it on or off. Off, it keeps its body and its knobs. Picking a body switches it on.
 * **Folded modules**: in **Overview**, a module that is off folds into a column and the others take its room. Click the column to open it, or fold any module with the small arrows under its settings: it goes on sounding, and its column shows its level. The session remembers which ones are folded.
 * **Module inputs**. Three small buttons under the drawing of each module, in **Overview**, say what plays it: the keyboard, its track of the sequencer, or both. With both off it only answers the other modules, by sympathy. Turning one off releases the notes it holds. The third button sets whether the body follows the notes or keeps its own pitch. The same switches are in **Focus**, under **Keys**.
-* In **Keys play patterns** mode, MIDI keys launch patterns globally. the sequencer button of each module still decides whether it receives steps. Each pattern and preset remembers its module inputs. Sounds saved before these inputs existed keep their keyboard setting, with the sequencer on.
+* In **Keys play scenes** mode, MIDI keys launch scenes globally. the sequencer button of each module still decides whether it receives steps. Each scene and preset remembers its module inputs. Sounds saved before these inputs existed keep their keyboard setting, with the sequencer on.
 
 ### Modulation
 
@@ -262,11 +263,12 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 * **Bars of a track**: the circle at the top of a track turns with it and shows the bar you see. The buttons under it add a bar or take one away; the other tracks keep theirs, so a one-bar tabla can turn under a four-bar melody. Click a part of the circle to see that bar, right-click to repeat what is written or choose a length. **Lanes follow**, in the header, keeps the bar that plays in sight.
 * **Place a note** by clicking a step: it is struck where you click, from one end of the body to the other. Drag it up or down to move the strike, sideways for its velocity; the wheel sets its hardness. Double-click removes it.
 * **In Focus**, the sequencer shows the track of the module you are on, in detail: its steps, and under them its velocity, its strike zone, its hardness and three knobs of your choice. **Every track** goes back to the four of them.
-* **Names**: each track shows the instrument of its module. Double-click the name, on the track or anywhere else it is shown, to call it what you want. The name is saved with the sound (preset, pattern, project). Another instrument on the same module has its own name; leave the name empty to get the original one back.
-* **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
-* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. With **Live** off, hold a key to launch its pattern on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the pattern running. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
-* **Shared preset state**: patterns can reference different presets, and patterns using the same preset share edits immediately, before saving. Saving from any linked pattern updates the preset for all of them. Selecting a pattern updates the panels and preset list without changing the sound of the pattern currently playing in the DAW. In patterns mode, a pattern's sound is switched at its launch point and solved in advance for a seamless change.
-* **Meter and tempo** belong to each pattern. A new pattern inherits the previous settings. Auto follows the DAW signature and bar position, with 4/4 as the default. Choose a signature to override it. The available meters span 1–6 over 2, 1–12 over 4 and 1–16 over 8 or 16. Unsupported host meters fall back to 4/4. The DAW always controls tempo. Standalone recalls each pattern's BPM.
+* **Names**: each track shows the instrument of its module. Double-click the name, on the track or anywhere else it is shown, to call it what you want. The name is saved with the sound (preset, scene, project). Another instrument on the same module has its own name; leave the name empty to get the original one back.
+* **64 scenes** (banks A to D, 16 each), chosen in the sequencer's header. A scene holds a tempo, a meter, a sound, and the patterns of every track. Right-click a scene to copy, paste, clone it to the next free one, or clear it. A lit dot marks a scene in use.
+* **8 patterns for each track**, in every scene: the row of keys beside its buttons, and in the bar of its roll. Each has its own steps or notes, its own bars and its own curves. Click one to see it: the track plays it from the next bar, from its first step, while the other tracks go on. Until then the one you hear stays lit and the new one blinks. Going back to a scene brings back the patterns you chose there. Right-click a key to copy, paste (on any track, in any scene), clone or clear a pattern. A tanpura that plays by itself has no patterns: its keys are hidden.
+* **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch scenes from C1. With **Live** off, hold a key to launch its scene on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the scene running. Optional **Live** mode queues the next scene for the next measure and can be cancelled by clicking the pending scene again; while stopped, scene changes are immediate.
+* **Shared preset state**: scenes can reference different presets, and scenes using the same preset share edits immediately, before saving. Saving from any linked scene updates the preset for all of them. Selecting a scene updates the panels and preset list without changing the sound of the scene currently playing in the DAW. In scenes mode, a scene's sound is switched at its launch point and solved in advance for a seamless change.
+* **Meter and tempo** belong to each scene. A new scene inherits the previous settings. Auto follows the DAW signature and bar position, with 4/4 as the default. Choose a signature to override it. The available meters span 1–6 over 2, 1–12 over 4 and 1–16 over 8 or 16. Unsupported host meters fall back to 4/4. The DAW always controls tempo. Standalone recalls each scene's BPM.
 * **T** divides each denominator unit into three. In 6/8 the two shaded groups contain six sixteenths each, or nine triplet steps each. The circle of the track shows the parts of a bar longer than its steps. Changing the grid preserves hidden steps. In 5/8 the shading groups eighths as 2+3, in 7/8 as 2+2+3.
 * **Track Play/Stop** queues a change at the next bar. Gold means pending. Click again to cancel. With transport stopped it sets the track's initial state. Mute and Solo remain separate.
 * **Hold** a drone by Shift-clicking a step number. An H sustains through rests and across the loop until another attack or stop. Shift-click again for a normal note.
@@ -296,8 +298,8 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
   * The keys of the piano go down when they are played; click them to hear a note.
   * **Steps** gives the track back to its steps and keeps the phrase.
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. The host owns the main Play button and the tempo. Individual tracks can still be queued or stopped.
-* **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live pattern changes apply immediately while stopped.
-* Patterns are saved with the session; projects from before the patterns open as pattern A1.
+* **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live scene changes apply immediately while stopped.
+* Scenes and patterns are saved with the session. In a project from before the scenes, each of the 64 patterns opens as a scene; one from before those opens in A1.
 
 ### Sounds, templates and projects
 
@@ -333,7 +335,7 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. Start transport and a tanpura joins them. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 
-For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play patterns** when the keyboard should launch patterns instead.
+For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. Choose **Keys play scenes** when the keyboard should launch scenes instead.
 
 Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder (`Presets/Modules` for the sounds of one module), with its category inside, so that it can be shared as it is. Up to 0.6.4 the plugin was called GRM Monolith: its sounds and settings are copied to the new folder at the first start, and the former one is left as it is. Sessions saved in a DAW find the plugin under its new name. Templates leave the MIDI mode unchanged. The session remembers the selected template and the edited sound.
 
@@ -359,7 +361,7 @@ The first time the window opens, a minute behind the curtain: a short visit of t
 
 The songs are written by the scripts of `tools/demos`, note by note.
 
-**Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection, instrument names and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
+**Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, scenes, patterns, sequencer edits, preset selection, instrument names and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
 
 ### MIDI and sessions
 
@@ -444,7 +446,7 @@ build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # rec
 
 The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
 exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
-sample accuracy, patterns (bank, MIDI retriggering, Live launches and a sound per pattern), session save and reload, the
+sample accuracy, scenes (bank, MIDI retriggering, Live launches and a sound per scene), the patterns of each track, session save and reload, the
 real-time path (no allocation, lock-free exchange), the room (reverberation time against Sabine, echo density,
 materials, early reflections), the output stage (never full scale), the membrane's deep bass, the snare wires,
 the shaker's grains, that every greyed knob is inaudible and every named one heard, user presets, the update

@@ -12,8 +12,8 @@ stored per module and default to on. KT is separate from input selection.
 
 Turning a source off releases its held notes and cancels pending attacks.
 Re-enabling it waits for a new event. A disabled step also breaks a slide.
-The global pattern launcher still consumes MIDI notes in pattern mode.
-Each step checks the routing of the sound loaded for that pattern. Input
+The global scene launcher still consumes MIDI notes in scenes mode.
+Each step checks the routing of the sound loaded for that scene. Input
 selection is discrete. The GRM continues to solve the bodies and coupling.
 
 Auto tanpura is a separate transport-driven source on a Tanpura set. The table above describes the two manual routes when Auto tanpura is off.

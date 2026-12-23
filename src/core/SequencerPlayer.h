@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
+#include "core/PatternCue.h"
 #include "core/SceneLauncher.h"
 #include "core/SceneSoundSwitch.h"
 #include "core/StepScheduler.h"
@@ -20,6 +21,7 @@ namespace instrument
 	class SequencerPlayer
 	{
 	public:
+		explicit SequencerPlayer(PatternCue &playing) : cue(playing) {}
 		void reset();
 		// The scenes' own sounds, switched at their first step (none: every scene plays the current sound).
 		void attachSounds(SceneSoundSwitch *soundSwitch) { sounds = soundSwitch; }
@@ -28,9 +30,10 @@ namespace instrument
 		int schedule(const TransportState &transport, double sampleRate, int numSamples, bool allowLateKey);
 		const StepEvent &event(int index) const { return events[index]; }
 
+		// At a bar, a track goes to the pattern that was chosen for it (PatternCue).
 		// Plays every audible (see SequencerData), gated track of `step` in the scene of the MIDI mode: a track tied
 		// by the previous step's slide glides to its new note, the others release their note and trigger the new one.
-		void playStep(SequencerData &data, Engine &engine, int step, bool scenesMode);
+		void playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode);
 
 		// The scenes' mode: a key launches immediately, or queues for the next bar in Live mode.
 		void sceneKey(int note, bool pressed, SequencerData &data, Engine &engine);
@@ -43,6 +46,7 @@ namespace instrument
 		void transportStopped(SequencerData &data, Engine &engine);
 
 	private:
+		PatternCue &cue;
 		StepScheduler scheduler;
 		SceneLauncher launcher;
 		SceneSoundSwitch *sounds = nullptr;
@@ -52,7 +56,7 @@ namespace instrument
 		int sceneStep = 0; // since a key launched it: each track finds its own place in it
 		int barSteps = SEQ_STEPS;
 		int heldStep[SEQ_TRACKS]{};
-		int heldScene[SEQ_TRACKS]{};
+		PatternId heldPattern[SEQ_TRACKS]{};
 		int liveScene = -1;
 	};
 }

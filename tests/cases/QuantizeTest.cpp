@@ -165,9 +165,9 @@ namespace grmtest
 			phrase.notes[3].settle(true);
 			phrase = fitted(phrase, {0.5, true, 0.75f, 0.6f, true});
 			phrase.notes[5].tied = true;
-			written.phrases.set(0, 1, phrase);
+			written.phrases.set({0, 1}, phrase);
 			read.fromXml(*written.toXml());
-			const auto back = read.phrases.edit(0, 1);
+			const auto back = read.phrases.edit({0, 1});
 			return check(back.quantize == phrase.quantize && sameNotes(back.notes, phrase.notes) && near(back.notes[2].drift, phrase.notes[2].drift), "a session keeps the grid, and what was played");
 		}
 
@@ -207,7 +207,7 @@ namespace grmtest
 				PhraseStage stage("Piano", true);
 				auto phrase = phraseOf({{0.0, 1.0, 60, 0.7f}, {3.0, 1.0, 60, 0.7f}}, 4.0);
 				phrase.notes[0].tied = tied;
-				stage.data->phrases.set(0, 0, phrase);
+				stage.data->phrases.set({0, 0}, phrase);
 				const auto sound = stage.play(0.0, 5.0, 480);
 				const auto energy = [&sound](double from, double to)
 				{

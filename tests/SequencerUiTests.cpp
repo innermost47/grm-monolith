@@ -100,8 +100,12 @@ int main()
 	const auto playhead = [&](int step)
 	{
 		data.isPlaying.store(true);
-		data.playingScene.store(0);
-		data.currentStep.store(step);
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			const auto pattern = data.shown(t);
+			data.heard[static_cast<std::size_t>(t)].store(pattern.index());
+			data.places[static_cast<std::size_t>(t)].store(step % data.trackGrid(pattern).count());
+		}
 		frames(*w.editor, 1);
 		return loop.first();
 	};
@@ -193,18 +197,18 @@ int main()
 	w.lane(1);
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
-	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled(data.editedScene.load(), 1), "one is taken, the phrase is back");
+	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled({data.editedScene.load(), 1}), "one is taken, the phrase is back");
 
 	const auto openRoll = [&]() -> PhraseRoll * { auto *editor = named<PhraseEditor>(*w.editor, "Phrase editor"); return editor != nullptr ? findVisible<PhraseRoll>(*editor, [](const auto &) { return true; }) : nullptr; };
 	{
 		// A drone is drawn as one line.
 		const int here = data.editedScene.load();
-		const auto before = data.phrases.edit(here, 1);
+		const auto before = data.phrases.edit({here, 1});
 		press(*w.editor, "Roll");
 		check(!named<juce::Button>(*w.editor, "Use Strings roll")->isEnabled(), "strings need a tanpura, and the card says so");
 		press(*w.editor, "Use Drone roll");
 		frames(*w.editor);
-		const auto line = [&] { return data.phrases.edit(here, 1); };
+		const auto line = [&] { return data.phrases.edit({here, 1}); };
 		check(line().drone && line().enabled && line().notes == before.notes, "a phrase becomes a drone with its own notes");
 		auto &roll = *openRoll();
 		const auto &seen = roll.getFrame();
@@ -218,7 +222,7 @@ int main()
 		press(*w.editor, "Roll");
 		press(*w.editor, "Use Steps");
 		frames(*w.editor);
-		check(!data.phrases.enabled(here, 1) && line().curve(instrument::LfoPitch).empty() && !named<PhraseEditor>(*w.editor, "Phrase editor"), "its steps are in the lane, unbent");
+		check(!data.phrases.enabled({here, 1}) && line().curve(instrument::LfoPitch).empty() && !named<PhraseEditor>(*w.editor, "Phrase editor"), "its steps are in the lane, unbent");
 		press(*w.editor, "m2_phrase");
 		press(*w.editor, "Roll");
 		press(*w.editor, "Use Drone roll");
@@ -238,9 +242,9 @@ int main()
 		};
 		for (const int track : {0, 1, 3})
 		{
-			auto phrase = data.phrases.edit(here, track);
+			auto phrase = data.phrases.edit({here, track});
 			phrase.enabled = track != 3;
-			data.phrases.set(here, track, std::move(phrase));
+			data.phrases.set({here, track}, std::move(phrase));
 		}
 		showView(*w.processor, *w.editor, MainView::Focus, 0);
 		press(*w.editor, "m1_phrase");
@@ -264,15 +268,16 @@ int main()
 		frames(*w.editor);
 		for (const int track : {0, 1})
 		{
-			auto phrase = data.phrases.edit(here, track);
+			auto phrase = data.phrases.edit({here, track});
 			phrase.enabled = false;
-			data.phrases.set(here, track, std::move(phrase));
+			data.phrases.set({here, track}, std::move(phrase));
 		}
 	}
 
 	// A tanpura plays by itself: its lane shows its strings, and starts it even at rest.
 	data.isPlaying.store(false);
-	data.currentStep.store(-1);
+	for (auto &one : data.heard)
+		one.store(-1);
 	set(state, "m4_geom", static_cast<float>(GEOM_STRING));
 	set(state, "m4_exciter", static_cast<float>(ExciterPluck));
 	set(state, "m4_string_set", static_cast<float>(Tanpura));
@@ -307,7 +312,7 @@ int main()
 	press(*w.editor, "Roll");
 	press(*w.editor, "Use Piano roll");
 	frames(*w.editor);
-	check(state.getRawParameterValue("m4_tanpura_auto")->load() < 0.5f && data.phrases.enabled(data.editedScene.load(), 3) && openRoll() != nullptr, "a tanpura takes a piano roll");
+	check(state.getRawParameterValue("m4_tanpura_auto")->load() < 0.5f && data.phrases.enabled({data.editedScene.load(), 3}) && openRoll() != nullptr, "a tanpura takes a piano roll");
 	press(*w.editor, "Roll");
 	press(*w.editor, "Use Strings roll");
 	frames(*w.editor);
@@ -360,18 +365,18 @@ int main()
 	check(ribbons() == nullptr && named<LaneLoop>(*w.editor, "m4_loop") != nullptr, "the steps are back");
 
 	w.lane(1);
-	auto phrase = data.phrases.edit(3, 1);
+	auto phrase = data.phrases.edit({3, 1});
 	phrase.enabled = true;
 	phrase.automates = false;
 	phrase.notes = {{0.0, 4.0, 60, 0.8f}};
 	phrase.length = phrase.loopEnd = 16.0;
-	data.phrases.set(3, 1, phrase);
+	data.phrases.set({3, 1}, phrase);
 	frames(*w.editor);
 	auto *written = named<LanePhrase>(*w.editor, "m2_lane_phrase");
 	check(written != nullptr && named<PhraseEditor>(*w.editor, "Phrase editor") == nullptr, "a phrase is in its lane");
 	if (written == nullptr)
 		return 1;
-	const auto notes = [&] { return data.phrases.edit(3, 1).notes; };
+	const auto notes = [&] { return data.phrases.edit({3, 1}).notes; };
 	auto &roll = written->board();
 	const auto frame = roll.getFrame();
 	const juce::Point<float> free{frame.x(8.1), frame.row(63).getCentreY()};
@@ -401,11 +406,11 @@ int main()
 	const auto follows = [&](const PhraseSheet &sheet, bool asked)
 	{
 		w.processor->viewState().pagesFollow.store(asked);
-		data.phraseScene.store(3);
+		data.heard[1].store(instrument::PatternId{3, 1}.index());
 		data.phrasePositions[1].store(13.0);
 		frames(*w.editor, 2);
 		const bool there = sheet.view().start <= 13.0 && sheet.view().end >= 13.0;
-		data.phraseScene.store(-1);
+		data.heard[1].store(-1);
 		return there;
 	};
 	for (int i = 0; i < 8 && written->getSheet().view().end >= 13.0; ++i)
@@ -414,11 +419,11 @@ int main()
 	press(*written, "m2_fit_phrase");
 	const auto *keys = named<PhraseKeys>(*written, "Phrase keys");
 	check(keys != nullptr && std::abs(keys->rowOf(60).getCentreY() + keys->getY() - roll.getY() - roll.getFrame().row(60).getCentreY()) < 0.5f, "a piano names the notes, key by row");
-	check(press(*w.editor, "m2_bar_more") && data.phrases.edit(3, 1).length == 20.0 && press(*w.editor, "m2_bar_less") && data.phrases.edit(3, 1).length == 16.0, "a phrase has its bars too");
+	check(press(*w.editor, "m2_bar_more") && data.phrases.edit({3, 1}).length == 20.0 && press(*w.editor, "m2_bar_less") && data.phrases.edit({3, 1}).length == 16.0, "a phrase has its bars too");
 	written->write(instrument::LfoHardness);
 	auto &curve = written->board();
 	dragMouse(curve, {20.0f, 40.0f}, {200.0f, 10.0f});
-	check(!data.phrases.edit(3, 1).curve(instrument::LfoHardness).empty() && notes().size() == 1, "a curve is drawn there too");
+	check(!data.phrases.edit({3, 1}).curve(instrument::LfoHardness).empty() && notes().size() == 1, "a curve is drawn there too");
 	check(press(*written, "m2_open_roll") && named<PhraseEditor>(*w.editor, "Phrase editor") != nullptr && named<PhraseCurve>(*w.editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoHardness))) != nullptr,
 		  "its corner opens the roll, with that curve");
 
@@ -474,7 +479,7 @@ int main()
 	press(*w.editor, "m2_phrase");
 	frames(*w.editor);
 	auto &sheet = *named<PhraseRoll>(*w.editor, "Phrase notes");
-	const auto whole = [&] { return data.phrases.edit(7, 1); };
+	const auto whole = [&] { return data.phrases.edit({7, 1}); };
 	const auto first = whole();
 	check(press(*w.editor, "Duplicate") && whole().length == 2.0 * first.length && whole().notes.size() == 2 * first.notes.size(), "a roll is duplicated by the bars in sight");
 	press(*w.editor, "Copy");

@@ -4,6 +4,7 @@
 #include <array>
 #include "core/Engine.h"
 #include "core/GestureSource.h"
+#include "core/PatternCue.h"
 #include "core/PhraseRecorder.h"
 #include "core/TrackKeys.h"
 #include "models/SequencerData.h"
@@ -15,11 +16,7 @@ namespace instrument
 	class PhrasePlayer final : public GestureSource
 	{
 	public:
-		explicit PhrasePlayer(SequencerData &sequencer, PhraseRecorder *tape = nullptr) : data(sequencer), recorder(tape) {}
-
-		// The scene to play from now on, and the musical position of its start (-1: none).
-		void follow(int scene, double origin);
-		int scene() const { return current; }
+		PhrasePlayer(SequencerData &sequencer, const PatternCue &playing, PhraseRecorder *tape = nullptr) : data(sequencer), cue(playing), recorder(tape) {}
 
 		// Renders the range, split at every note of a phrase. `transport` gives the position of sample 0 of the block.
 		void render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count);
@@ -32,8 +29,10 @@ namespace instrument
 		static constexpr double NOTHING = -1.0;
 		struct Track
 		{
+			PatternId pattern;
 			const Phrase *phrase = nullptr;
 			bool sounding = false;
+			bool fresh = false; // it has just come to this pattern
 			PhraseNote held;
 			TrackKeys keys; // in place of the held note, when the notes ring together
 			bool holds() const { return sounding || keys.any(); }
@@ -47,11 +46,11 @@ namespace instrument
 		bool plays(int track, const Engine &engine) const;
 		// What sounds there: strikes the open strings on its way, and gives the note of the melody.
 		const PhraseNote *listen(int track, double position, Engine &engine);
+		void take(int track, bool playing, Engine &engine); // the pattern of the cue
 		SequencerData &data;
+		const PatternCue &cue;
 		PhraseRecorder *recorder;
 		std::array<Track, SEQ_TRACKS> tracks;
-		int current = -1;
-		double origin = 0.0;
 		double breathing = 0.0; // quarters, of the shortest rest one can breathe in
 	};
 }

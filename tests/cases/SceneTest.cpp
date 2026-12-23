@@ -7,6 +7,7 @@
 #include <vector>
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
+#include "core/PatternBank.h"
 #include "core/SceneBank.h"
 #include "core/StepEdit.h"
 #include "core/TrackBars.h"
@@ -40,7 +41,7 @@ namespace grmtest
 			{
 				for (int s = 0; s < SEQ_STEPS; ++s)
 				{
-					auto &step = data.steps(scene, t)[static_cast<size_t>(s)];
+					auto &step = data.steps({scene, t})[static_cast<size_t>(s)];
 					step.gate.store(s % stride == 0);
 					step.slide.store(s % (2 * stride) == 0);
 					step.velocity.store(0.1f * static_cast<float>(1 + (s + t) % 9));
@@ -55,8 +56,8 @@ namespace grmtest
 			{
 				for (int s = 0; s < SEQ_STEPS; ++s)
 				{
-					const auto &x = a.steps(pa, t)[static_cast<size_t>(s)];
-					const auto &y = b.steps(pb, t)[static_cast<size_t>(s)];
+					const auto &x = a.steps({pa, t})[static_cast<size_t>(s)];
+					const auto &y = b.steps({pb, t})[static_cast<size_t>(s)];
 					if (x.gate.load() != y.gate.load() || x.slide.load() != y.slide.load() || x.note.load() != y.note.load() ||
 						std::abs(x.velocity.load() - y.velocity.load()) > 1e-6f)
 						return false;
@@ -80,14 +81,14 @@ namespace grmtest
 			data->editedScene.store(3);
 			data->steps(1)[5].gate.store(true);
 			data->transposeTrack(2, 4);
-			ok &= check(data->isEdited(3) && !data->isEdited(0) && data->steps(3, 1)[5].gate.load(),
+			ok &= check(data->isEdited(3) && !data->isEdited(0) && data->steps({3, 1})[5].gate.load(),
 						"the grid's edits change the edited scene only");
 
 			writeMelody(*data, 0, 3, 40);
 			SceneBank::paste(*data, 9, SceneBank::copy(*data, 0));
 			ok &= check(sameScene(*data, 0, *data, 9), "a pasted scene is the copied one");
-			data->steps(9, 0)[0].gate.store(false);
-			ok &= check(data->steps(0, 0)[0].gate.load(), "editing the pasted scene leaves its source alone");
+			data->steps({9, 0})[0].gate.store(false);
+			ok &= check(data->steps({0, 0})[0].gate.load(), "editing the pasted scene leaves its source alone");
 
 			const int first = SceneBank::clone(*data, 0);
 			const int second = SceneBank::clone(*data, 0);
@@ -132,19 +133,19 @@ namespace grmtest
 			const auto clip = StepEdit::copy(*data, TRACK, {2, 6});
 			const auto written = StepEdit::paste(*data, TRACK, SEQ_STEPS + 14, clip);
 			const auto &there = data->steps(TRACK)[SEQ_STEPS + 14];
-			bool ok = check(written == StepEdit::Stretch{SEQ_STEPS + 14, SEQ_STEPS + 18} && TrackBars::count(*data, TRACK) == 3 && SceneBank::read(there) == SceneBank::read(from), "steps are pasted whole, and the track is made as long as they need");
+			bool ok = check(written == StepEdit::Stretch{SEQ_STEPS + 14, SEQ_STEPS + 18} && TrackBars::count(*data, TRACK) == 3 && PatternBank::read(there) == PatternBank::read(from), "steps are pasted whole, and the track is made as long as they need");
 			ok &= check(TrackBars::count(*data, 0) == 1 && !data->steps(0)[2].gate.load(), "the other tracks are left alone");
-			data->scenes[0].curveTargets[0][0].store(clip.targets[1]);
-			data->scenes[0].curveTargets[0][1].store(clip.targets[0]);
+			data->curveTargets({0, 0})[0].store(clip.targets[1]);
+			data->curveTargets({0, 0})[1].store(clip.targets[0]);
 			data->steps(0)[0].curves[2].store(0.2f);
-			data->scenes[0].curveTargets[0][2].store(LfoJaw);
+			data->curveTargets({0, 0})[2].store(LfoJaw);
 			StepEdit::paste(*data, 0, 0, clip);
 			ok &= check(data->steps(0)[0].note.load() == 57 && data->steps(0)[0].curves[1].load() == 0.9f && data->steps(0)[0].curves[2].load() == 0.2f, "on another track, a curve finds the knob it was for");
 			StepEdit::silence(*data, TRACK, {0, 4});
 			ok &= check(!StepEdit::written(*data, TRACK, {0, SEQ_STEPS}) && from.velocity.load() == 0.3f && StepEdit::written(*data, TRACK, {SEQ_STEPS, 2 * SEQ_STEPS}), "what is cut goes, and nothing else");
 			data->selectScene(4);
 			StepEdit::paste(*data, TRACK, 0, clip);
-			ok &= check(data->steps(4, TRACK)[0].note.load() == 57 && data->steps(4, TRACK)[0].gate.load(), "another scene takes it too");
+			ok &= check(data->steps({4, TRACK})[0].note.load() == 57 && data->steps({4, TRACK})[0].gate.load(), "another scene takes it too");
 			const int most = TrackBars::most(*data) * data->grid().barSteps();
 			return check(StepEdit::paste(*data, TRACK, most - 1, clip) == StepEdit::Stretch{most - 1, most} && StepEdit::paste(*data, TRACK, most, clip) == StepEdit::Stretch{most, most}, "nothing is written beyond the longest track") && ok;
 		}
@@ -174,7 +175,7 @@ namespace grmtest
 			TrackBars::remove(*data, TRACK, 0);
 			ok &= check(bars(*data) == Bars{50, 60}, "a bar is removed, the next ones come closer");
 			SceneBank::paste(*data, 5, SceneBank::copy(*data, 0));
-			ok &= check(data->trackGrid(5, TRACK).barCount() == 2 && data->trackGrid(5, 0).barCount() == 1 && data->steps(5, TRACK)[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied scene has its bars");
+			ok &= check(data->trackGrid({5, TRACK}).barCount() == 2 && data->trackGrid({5, 0}).barCount() == 1 && data->steps({5, TRACK})[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied scene has its bars");
 
 			auto found = std::make_unique<SequencerData>();
 			found->fromXml(*data->toXml());
@@ -235,12 +236,13 @@ namespace grmtest
 		{
 			std::unique_ptr<Engine> engine = std::make_unique<Engine>();
 			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
-			SequencerPlayer player;
+			PatternCue cue{*data};
+			SequencerPlayer player{cue};
 
 			Launch() { engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE); }
 			int play(int step, bool scenesMode)
 			{
-				player.playStep(*data, *engine, step, scenesMode);
+				player.playStep(*data, *engine, {0, step, step * SEQ_STEP_IN_QUARTERS}, scenesMode);
 				return data->playingScene.load();
 			}
 			void keyDown(int note) { player.sceneKey(note, true, *engine); }

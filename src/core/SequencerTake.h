@@ -18,11 +18,12 @@ namespace instrument
 
 		void start();
 		void finish();
-		bool isOn() const { return scene >= 0; }
+		bool isOn() const { return patterns.front().valid(); }
 		void advance(); // once per refresh of the window
 
 	private:
-		void open(int scene);
+		PatternId played(int track) const; // the one that is heard, or the one that is shown while nothing plays
+		void open();
 		void commit(); // one step of the history, however many times the loop turned
 		void drain();
 
@@ -31,7 +32,7 @@ namespace instrument
 		PhraseRecorder &tape;
 		std::array<PhraseTake, SEQ_TRACKS> takes;
 		std::array<PhraseBank::Shared, SEQ_TRACKS> before; // what an undo gives back
-		int scene = -1;
+		SequencerData::ScenePatterns patterns; // that it writes in
 		bool rolling = false;
 	};
 }

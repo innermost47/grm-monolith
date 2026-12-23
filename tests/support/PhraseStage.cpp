@@ -29,7 +29,7 @@ namespace grmtest
 		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 		engine->updateModel(*model);
 		engine->setGestures(&player);
-		player.follow(0, 0.0);
+		cue.enter(0);
 	}
 
 	std::vector<float> PhraseStage::play(double from, double quarters, int block, bool countAllocations)

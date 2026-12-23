@@ -85,8 +85,8 @@ namespace grmtest
 		bool switches()
 		{
 			auto data = std::make_unique<SequencerData>();
-			auto &steps = data->steps(0, 1);
-			const auto grid = data->trackGrid(0, 1);
+			auto &steps = data->steps({0, 1});
+			const auto grid = data->trackGrid({0, 1});
 			for (const int s : {0, 6, 8})
 			{
 				steps[static_cast<std::size_t>(s)].gate.store(true);
@@ -110,11 +110,11 @@ namespace grmtest
 			auto again = turn(RollKind::Steps, &notes);
 
 			// Through a session.
-			data->phrases.set(0, 1, again);
+			data->phrases.set({0, 1}, again);
 			const auto xml = data->toXml();
 			auto read = std::make_unique<SequencerData>();
 			read->fromXml(*xml);
-			again = read->phrases.edit(0, 1);
+			again = read->phrases.edit({0, 1});
 			ok &= check(again.asides[0].notes.size() == notes.notes.size() && again.asides[1].notes.size() == 2 && !again.asides[1].pitch.empty(), "a session keeps what was put aside");
 			ok &= check(turn(RollKind::Piano, &again).notes.size() == notes.notes.size(), "the notes beyond the steps are found again");
 			const auto line = turn(RollKind::Drone, &again);
@@ -123,7 +123,7 @@ namespace grmtest
 			ok &= check(turn(RollKind::Piano, &again).notes == PhraseEdit::notesOf(steps, grid, 16.0), "steps that changed since are the ones that play");
 
 			// Nothing written stays nothing, whatever plays it.
-			auto &none = data->steps(0, 2);
+			auto &none = data->steps({0, 2});
 			auto empty = RollSwitch::to(RollKind::Piano, nullptr, none, grid);
 			bool blank = empty.enabled && empty.notes.empty() && empty.together();
 			for (const auto kind : {RollKind::Drone, RollKind::Steps, RollKind::Piano, RollKind::Steps, RollKind::Drone})

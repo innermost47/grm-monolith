@@ -27,7 +27,7 @@ public:
 
 private:
 	void frame(double elapsedSeconds) override;
-	bool playsPhrase() const { return data.phrases.enabled(data.editedScene.load(), track); }
+	bool playsPhrase() const { return data.phrases.enabled(data.shown(track)); }
 	instrument::LoopFace phraseFace() const;
 	instrument::LoopFace stepsFace(int step) const;
 	void pick(double share);
@@ -47,6 +47,7 @@ private:
 	LoopDial dial;
 	IconButton less, more;
 	instrument::SequencerGrid grid{};
-	int firstStep = 0, playing = -1, scene = -1;
+	int firstStep = 0, playing = -1;
+	instrument::PatternId shown;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LaneLoop)
 };

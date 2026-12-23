@@ -69,7 +69,7 @@ int main(int argc, char **argv)
 	};
 	const auto bars = juce::StringArray::fromTokens(options.getStringAttribute("bars", "1"), ",", {});
 	for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
-		data.scenes[0].bars[static_cast<size_t>(t)].store(bars[t % bars.size()].getIntValue());
+		data.patterns.write({0, t}).bars.store(bars[t % bars.size()].getIntValue());
 	steps(2, {{0, 38}, {3, 40}, {6, 38}, {8, 41}, {11, 40}, {14, 43}});
 	steps(3, {{0, 36}, {4, 37}, {8, 36}, {10, 36}, {12, 37}});
 	instrument::Phrase phrase;
@@ -101,7 +101,7 @@ int main(int argc, char **argv)
 		instrument::Quantizer::fit(phrase);
 	}
 	phrase.arrange();
-	data.phrases.set(0, 0, phrase);
+	data.phrases.set({0, 0}, phrase);
 
 	juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels()), 512);
 	const auto play = [&](double seconds)
@@ -135,7 +135,7 @@ int main(int argc, char **argv)
 			roll->mouseWheelMove(mouse(*roll, {}, {}, {}, 0, false), {0.0f, 0.234375f * static_cast<float>(options.getDoubleAttribute("scroll")), false, false, false});
 		if (auto *roll = named<PhraseRoll>(editor, "Phrase notes"); i == 12 && roll != nullptr && options.hasAttribute("take"))
 		{
-			const auto at = roll->boundsOf(data.phrases.edit(0, 0).notes[static_cast<std::size_t>(options.getIntAttribute("take"))]).getCentre();
+			const auto at = roll->boundsOf(data.phrases.edit({0, 0}).notes[static_cast<std::size_t>(options.getIntAttribute("take"))]).getCentre();
 			dragMouse(*roll, at, at);
 		}
 		flushChanges();

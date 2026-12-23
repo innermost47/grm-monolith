@@ -214,7 +214,7 @@ namespace
 		if (!held(takeSong(), __LINE__))
 			return 1;
 		frames(editor);
-		if (!held(home() == nullptr && !project.hasFile() && !project.isModified() && data.phrases.enabled(0, 0) && data.phrases.get(0, 0)->drone && app.read("m1_geom") == static_cast<float>(instrument::GEOM_CLOSED_TUBE), __LINE__))
+		if (!held(home() == nullptr && !project.hasFile() && !project.isModified() && data.phrases.enabled({0, 0}) && data.phrases.get({0, 0})->drone && app.read("m1_geom") == static_cast<float>(instrument::GEOM_CLOSED_TUBE), __LINE__))
 			return 1;
 		const auto wait = [](int times)
 		{
@@ -228,14 +228,14 @@ namespace
 		if (!held(data.isPlaying.load(), __LINE__))
 			return 1;
 		data.isPlaying.store(false);
-		const auto written = data.phrases.edit(0, 0);
+		const auto written = data.phrases.edit({0, 0});
 		set(app.state(), "m1_size", 0.4f);
-		data.phrases.set(0, 0, {});
+		data.phrases.set({0, 0}, {});
 		flushChanges();
 		if (!held(takeSong() && question(editor) != nullptr && answer(editor, "Don't save"), __LINE__)) // the work is not lost without a word
 			return 1;
 		frames(editor);
-		if (!held(home() == nullptr && data.phrases.edit(0, 0) == written && std::abs(app.read("m1_size") - 1.3f) < 1e-3f, __LINE__))
+		if (!held(home() == nullptr && data.phrases.edit({0, 0}) == written && std::abs(app.read("m1_size") - 1.3f) < 1e-3f, __LINE__))
 			return 1;
 		wait(100);
 		data.isPlaying.store(false);
@@ -243,7 +243,7 @@ namespace
 		if (!held(press(editor, "Home") && press(*home(), "Projects") && press(*home(), "Hand drums"), __LINE__))
 			return 1;
 		frames(editor);
-		if (!held(home() == nullptr && question(editor) == nullptr && !data.phrases.enabled(0, 0), __LINE__))
+		if (!held(home() == nullptr && question(editor) == nullptr && !data.phrases.enabled({0, 0}), __LINE__))
 			return 1;
 
 		// Ctrl+S writes the project; leaving it changed asks.
@@ -467,8 +467,8 @@ namespace
 		return held(home != nullptr && named<juce::Button>(*home, "MIDI") != nullptr && named<juce::Button>(*home, "Display") != nullptr && named<juce::Button>(*home, "Projects") == nullptr &&
 						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) &&
 					   // A song asks before it takes the place of what is there, and the DAW starts it.
-					   held(press(*home, "Demos") && press(*home, "An dro") && !processor->getSequencerData().phrases.enabled(0, 0) && answer(editor, "Load"), __LINE__) &&
-					   held(processor->getSequencerData().phrases.enabled(0, 0) && !processor->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;
+					   held(press(*home, "Demos") && press(*home, "An dro") && !processor->getSequencerData().phrases.enabled({0, 0}) && answer(editor, "Load"), __LINE__) &&
+					   held(processor->getSequencerData().phrases.enabled({0, 0}) && !processor->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;
 	}
 }
 

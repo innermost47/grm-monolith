@@ -78,17 +78,17 @@ bool LanePhrase::isWhole() const { return sheet.view().end - sheet.view().start 
 
 void LanePhrase::load()
 {
-	if (scene >= 0)
-		views[scene] = sheet.view();
-	scene = data.editedScene.load();
-	auto view = views.find(scene);
+	if (shown.valid())
+		views[shown] = sheet.view();
+	shown = data.shown(track);
+	auto view = views.find(shown);
 	if (view == views.end())
 	{
 		instrument::PhraseView fresh;
-		fresh.end = data.phrases.edit(scene, track).length;
-		view = views.emplace(scene, fresh).first;
+		fresh.end = data.phrases.edit(shown).length;
+		view = views.emplace(shown, fresh).first;
 	}
-	sheet.open(scene, track, view->second, ui::moduleColour(track));
+	sheet.open(shown, view->second, ui::moduleColour(track));
 	write(sheet.view().lane);
 }
 
@@ -128,9 +128,9 @@ void LanePhrase::visibilityChanged()
 
 void LanePhrase::frame(double elapsed)
 {
-	if (!isVisible() || data.phrases.get(data.editedScene.load(), track) == nullptr)
+	if (!isVisible() || data.phrases.get(data.shown(track)) == nullptr)
 		return;
-	if (data.editedScene.load() != scene)
+	if (data.shown(track) != shown)
 		load();
 	const bool whole = isWhole();
 	const double length = sheet.drawn().length;

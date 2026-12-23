@@ -57,6 +57,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/GraphicEqualizerTest.cpp
     cases/RoomStereoBalanceTest.cpp
     cases/SceneTest.cpp
+    cases/PatternTest.cpp
     cases/PhraseTest.cpp
     cases/TrackChordsTest.cpp
     cases/QuantizeTest.cpp
@@ -186,6 +187,7 @@ grm_add_editor_test(VoiceUi)
 grm_add_editor_test(DisplayUi)
 grm_add_editor_test(PhraseUi)
 grm_add_editor_test(StepCurveUi)
+grm_add_editor_test(PatternUi)
 grm_add_editor_test(ResponseUi)
 grm_add_editor_test(DrumUi)
 grm_add_editor_test(ShellUi)

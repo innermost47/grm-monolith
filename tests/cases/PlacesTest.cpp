@@ -220,13 +220,14 @@ namespace grmtest
 		{ // its track: chords, then a line that slides; nothing is allocated
 			Stage stage(settingsOf(2));
 			auto data = std::make_unique<SequencerData>();
-			PhrasePlayer player(*data);
+			PatternCue cue(*data);
+			PhrasePlayer player(*data, cue);
 			data->tracks[PLACE].running.store(true);
 			Phrase phrase;
 			phrase.enabled = phrase.chords = true;
 			phrase.notes = {{0.0, 0.5, 50}, {0.0, 0.5, 70}, {1.0, 0.75, 52}, {1.5, 0.5, 55}};
-			data->phrases.set(0, PLACE, phrase);
-			player.follow(0, 0.0);
+			data->phrases.set({0, PLACE}, phrase);
+			cue.enter(0);
 			TransportState transport;
 			transport.playing = true;
 			const int beat = static_cast<int>(DEFAULT_SAMPLE_RATE * SECONDS_PER_MINUTE / transport.bpm);
@@ -256,7 +257,7 @@ namespace grmtest
 			stage.tones->asked.clear();
 			stage.tones->slides = true;
 			phrase.chords = false;
-			data->phrases.set(0, PLACE, phrase);
+			data->phrases.set({0, PLACE}, phrase);
 			play(2);
 			const auto pressed = std::count_if(asked.begin(), asked.end(), [](const ToneSet::Asked &a) { return a.press && a.note == 55; });
 			const auto first = std::count_if(asked.begin(), asked.end(), [](const ToneSet::Asked &a) { return a.press && a.note == 52; });
@@ -273,15 +274,15 @@ namespace grmtest
 					count = std::max(count, 1 + track->getIntAttribute("index"));
 				return count;
 			};
-			data->steps(0, 0)[0].gate.store(true);
+			data->steps({0, 0})[0].gate.store(true);
 			const auto blank = data->toXml();
 			check(tracksOf(*blank) == place::SEATED && tracksOf(*blank->getChildByName("PATTERN")) == place::SEATED, "a session has the tracks of those who sit there");
-			data->steps(0, PLACE)[3].gate.store(true);
+			data->steps({0, PLACE})[3].gate.store(true);
 			data->tracks[PLACE].mute.store(true);
 			again->fromXml(*data->toXml());
-			check(again->steps(0, PLACE)[3].gate.load() && again->tracks[PLACE].mute.load(), "what is written on the fifth track comes back");
+			check(again->steps({0, PLACE})[3].gate.load() && again->tracks[PLACE].mute.load(), "what is written on the fifth track comes back");
 			again->fromXml(*blank);
-			check(!again->steps(0, PLACE)[3].gate.load() && !again->tracks[PLACE].mute.load(), "and goes away with the next session");
+			check(!again->steps({0, PLACE})[3].gate.load() && !again->tracks[PLACE].mute.load(), "and goes away with the next session");
 		}
 		return ok;
 	}

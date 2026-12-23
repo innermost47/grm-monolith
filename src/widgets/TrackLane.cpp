@@ -21,13 +21,14 @@
 
 namespace
 {
-	constexpr float LOOP = 46, NAMES = trackHead::WIDTH - LOOP, NOTE_HEIGHT = 20.0f, SLIDE_HEIGHT = 15.0f, PAD = 8.0f;
+	constexpr float LOOP = trackHead::LOOP, NAMES = trackHead::WIDTH - LOOP, NOTE_HEIGHT = 20.0f, SLIDE_HEIGHT = 15.0f, PAD = 8.0f;
 	constexpr int LEFT = trackHead::LEFT, EDGE = 6, THREE_ROWS = 70; // px: the name, the instrument and the buttons, one under the other from that height
 	constexpr float SMALLEST = 4.0f, LARGEST = 14.0f; // radius of a stroke, from the softest to the strongest
 	constexpr float VELOCITY_TRAVEL = 90.0f;		  // px of a sideways drag, from silent to full
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
 	constexpr int PADS_WIDTH = 372, PADS_HEIGHT = 236;
+	constexpr int TOOLS = 58; // px, the two rows under the patterns, at the most
 	constexpr int NAME_PAD = 6; // px, beside the name of the chosen track
 	constexpr unsigned OWN_PLAY = 512u;
 	constexpr int CURVE = 28;	  // px, of each curve in detail
@@ -44,7 +45,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), steps(shared), watcher(context.state, prefixOf(m), [this] { repaint(); }),
 	  hand(context, m), kit(hand.kit()), preview(context, m), instrument(context, m),
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
-	  switches(context, m),
+	  switches(context, m), patterns(context, m, shared.clipboard), tools(m),
 	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary),
 	  more(ui::IconId::settings, "Random steps, clear, transpose", IconButton::Behaviour::momentary),
 	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m)
@@ -60,6 +61,11 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 		addAndMakeVisible(button);
 	};
 	addAndMakeVisible(switches);
+	addAndMakeVisible(patterns);
+	tools.onAct = [this](SlotMenu::Act wanted) { patterns.act(wanted, data.shown(module)); };
+	tools.onTranspose = [this](int semitones) { edit([&] { transpose(semitones); }); };
+	tools.onDice = [this] { edit([this] { data.randomizeTrack(module); }); };
+	addAndMakeVisible(tools);
 	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); });
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
 	addAndMakeVisible(instrument);
@@ -119,7 +125,7 @@ void TrackLane::act(instrument::ClipAct wanted)
 
 bool TrackLane::canPaste() const { return !watcher.playsItself() && (playsPhrase() ? steps.clipboard.phrase.length > 0.0 : !steps.clipboard.steps.empty()); }
 
-bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.editedScene.load(), module); }
+bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.shown(module)); }
 
 int TrackLane::curvesHeight() const
 {
@@ -144,8 +150,8 @@ int TrackLane::playhead() const
 {
 	const auto *mode = ui.state.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID);
 	const bool rolling = data.hostPlaying.load() || data.isPlaying.load() || juce::roundToInt(mode->load()) == instrument::SEQ_MIDI_MODE_SCENES;
-	// Not on a scene that is edited while another one plays.
-	return rolling && data.playingScene.load() == data.editedScene.load() ? data.stepOf(module) : -1;
+	// Not on a pattern that is shown while another one plays.
+	return rolling && data.hears(data.shown(module)) ? data.stepOf(module) : -1;
 }
 
 void TrackLane::refreshButtons()
@@ -157,6 +163,8 @@ void TrackLane::refreshButtons()
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
 	loop.setVisible(!itself);
+	patterns.setVisible(!itself);
+	tools.setVisible(!itself);
 	if (curves != nullptr)
 		curves->setVisible(!itself && !written);
 	this->written.setAlpha(track.running.load() && data.isAudible(module) ? 1.0f : 0.5f);
@@ -170,13 +178,13 @@ void TrackLane::frame(double)
 	const unsigned now = (track.running.load() ? 1u : 0u) | (track.requested.load() ? 2u : 0u) | (track.solo.load() ? 4u : 0u) | (track.mute.load() ? 8u : 0u) |
 		(playsPhrase() ? 16u : 0u) | (data.isAudible(module) ? 32u : 0u) |
 		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u);
-	const int scene = data.editedScene.load();
-	const auto shown = data.phrases.get(scene, module);
+	const auto pattern = data.shown(module);
+	const auto shown = data.phrases.get(pattern);
 	const auto drums = kit.signature();
-	if (now != drawnState || scene != drawnScene || shown != drawnPhrase || drums != drawnKit || std::abs(hand.knob() - drawnPosition) > 1e-4f)
+	if (now != drawnState || pattern != drawnPattern || shown != drawnPhrase || drums != drawnKit || std::abs(hand.knob() - drawnPosition) > 1e-4f)
 	{
 		drawnKit = drums;
-		drawnScene = scene;
+		drawnPattern = pattern;
 		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY)) != 0; // steps, a phrase or a tanpura
 		drawnState = now;
 		drawnPhrase = shown;
@@ -186,6 +194,8 @@ void TrackLane::frame(double)
 			resized();
 		repaint();
 	}
+	if (tools.isVisible())
+		tools.allow(patterns.offerOf(data.shown(module)), !playsPhrase());
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);
@@ -199,7 +209,7 @@ void TrackLane::frame(double)
 	}
 }
 
-juce::Rectangle<float> TrackLane::stepsArea() const { return getLocalBounds().toFloat().withHeight(static_cast<float>(laneHeight())).withTrimmedLeft(NAMES + LOOP).reduced(PAD, 4.0f); }
+juce::Rectangle<float> TrackLane::stepsArea() const { return getLocalBounds().toFloat().withHeight(static_cast<float>(laneHeight())).withTrimmedLeft(NAMES + LOOP + static_cast<float>(trackHead::patternsWidth(getWidth()))).reduced(PAD, 4.0f); }
 
 juce::Rectangle<float> TrackLane::column(int step) const
 {
@@ -314,7 +324,7 @@ void TrackLane::paint(juce::Graphics &g)
 	{
 		const bool waiting = track.requested.load() != running;
 		const auto kind = RollChoice::of(ui, module);
-		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.editedScene.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
+		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.shown(module)) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
 		g.setColour(juce::Colour(p.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.drawText(state, title.withLeft(name.getRight() + 2 * NAME_PAD), juce::Justification::centredLeft);
@@ -358,6 +368,8 @@ void TrackLane::resized()
 	auto head = getLocalBounds().withWidth(static_cast<int>(NAMES)).withTrimmedTop(juce::jlimit(0, EDGE, (laneHeight() - lines - side) / 2));
 	auto names = head.removeFromTop(lines).withTrimmedLeft(LEFT);
 	title = names.removeFromTop(line);
+	patterns.setBounds(trackHead::WIDTH, title.getY(), trackHead::patternsWidth(getWidth()), line); // at the top, beside the name
+	tools.setBounds(patterns.getBounds().withTop(patterns.getBottom() + EDGE).withBottom(juce::jmin(laneHeight() - EDGE, patterns.getBottom() + EDGE + TOOLS)));
 	instrument.setBounds(tellsState ? names : title.withTrimmedLeft(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]) + 2 * NAME_PAD));
 	auto row = head.withTrimmedLeft(8).withTrimmedTop(tellsState ? 3 : 0).withHeight(side);
 	std::vector<juce::Component *> buttons;
@@ -545,7 +557,7 @@ void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheel
 void TrackLane::hear(int step)
 {
 	const auto &state = data.steps(module)[static_cast<size_t>(step)];
-	preview.once(state.note.load(), state.velocity.load(), data.touch(data.editedScene.load(), module, step));
+	preview.once(state.note.load(), state.velocity.load(), data.touch(data.shown(module), step));
 }
 
 void TrackLane::openStep(int index)
@@ -591,15 +603,15 @@ void TrackLane::clear()
 {
 	const bool written = playsPhrase();
 	Deletion::ask(ui, *this, written ? "Clear a phrase" : "Clear a track", juce::String(written ? "Clear the notes and the curves of this phrase?" : "Clear every step of this track?") + Deletion::UNDO,
-		[this, written, scene = data.editedScene.load()]
+		[this, written, id = data.shown(module)]
 		{
 			edit([&]
 			{
 				if (!written)
 					return data.clearTrack(module);
-				auto whole = data.phrases.edit(scene, module);
+				auto whole = data.phrases.edit(id);
 				instrument::PhraseEdit::erase(whole, instrument::PhraseEdit::everyLane() & ~whole.locked, 0.0, whole.length);
-				data.phrases.set(scene, module, std::move(whole));
+				data.phrases.set(id, std::move(whole));
 			});
 		}, "Clear");
 }
@@ -658,15 +670,15 @@ void TrackLane::showStepMenu(int index)
 
 void TrackLane::transpose(int semitones)
 {
-	const int scene = data.editedScene.load();
 	if (!playsPhrase())
 	{
 		data.transposeTrack(module, semitones);
 		return;
 	}
-	auto whole = data.phrases.edit(scene, module);
+	const auto id = data.shown(module);
+	auto whole = data.phrases.edit(id);
 	instrument::PhraseEdit::shift(whole, instrument::PhraseEdit::lane(instrument::NOTE_LANE) & ~whole.locked, 0.0, whole.length, 0.0, semitones, 0.0f);
-	data.phrases.set(scene, module, std::move(whole));
+	data.phrases.set(id, std::move(whole));
 }
 
 void TrackLane::showTrackMenu()

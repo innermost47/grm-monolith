@@ -134,9 +134,9 @@ namespace
 		auto &phrases = app.processor->getSequencerData().phrases;
 		for (const int track : {0, 2})
 		{
-			auto phrase = phrases.edit(0, track);
+			auto phrase = phrases.edit({0, track});
 			phrase.enabled = true;
-			phrases.set(0, track, phrase);
+			phrases.set({0, track}, phrase);
 		}
 		auto editor = app.open();
 		press(*visitOf(*editor), "Leave the visit");
@@ -264,7 +264,7 @@ namespace
 			if (!held(toTheEnd(*editor) && press(*visitOf(*editor), "Next stop"), __LINE__))
 				return 1;
 			frames(*editor);
-			if (!held(visitOf(*editor) == nullptr && homeOf(*editor) == nullptr && app.processor->getSequencerData().phrases.enabled(0, 0), __LINE__))
+			if (!held(visitOf(*editor) == nullptr && homeOf(*editor) == nullptr && app.processor->getSequencerData().phrases.enabled({0, 0}), __LINE__))
 				return 1;
 		}
 		juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
@@ -273,9 +273,9 @@ namespace
 		frames(*editor);
 		if (!held(toTheEnd(*editor) && button(*editor, "Load " + name) != nullptr && press(*visitOf(*editor), "Next stop") && answer(*editor, "Cancel"), __LINE__))
 			return 1;
-		if (!held(visitOf(*editor) != nullptr && !hosted->getSequencerData().phrases.enabled(0, 0) && press(*visitOf(*editor), "Next stop") && answer(*editor, "Load"), __LINE__))
+		if (!held(visitOf(*editor) != nullptr && !hosted->getSequencerData().phrases.enabled({0, 0}) && press(*visitOf(*editor), "Next stop") && answer(*editor, "Load"), __LINE__))
 			return 1;
-		return held(visitOf(*editor) == nullptr && hosted->getSequencerData().phrases.enabled(0, 0) && !hosted->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;
+		return held(visitOf(*editor) == nullptr && hosted->getSequencerData().phrases.enabled({0, 0}) && !hosted->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;
 	}
 }
 

@@ -289,7 +289,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 void GrmMonolithAudioProcessor::releaseResources()
 {
 	phrasePlayer.stop(engine);
-	phrasePlayer.follow(-1, 0.0);
+	cue.enter(-1);
 	engine.reset();
 	routes.forget();
 	sequencerPlayer.reset();
@@ -370,7 +370,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	auto timing = sequencer.timing(selected);
 	auto transport = readTransport(numSamples, timing.tempo);
 	const double hostOrigin = transport.barOrigin;
-	transport.grid = sequencer.grid(selected);
+	transport.grid = cue.grid(selected);
 	if (!transport.playing || clockScene != selected)
 		sceneOrigin = 0.0;
 	clockScene = selected;
@@ -386,15 +386,18 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		sequencer.currentStep.store(-1);
 		sequencer.playingScene.store(-1);
 		sequencerPlayer.transportStopped(sequencer, engine);
-		phrasePlayer.follow(-1, 0.0);
+		cue.enter(-1);
 	}
+	// Keys playing notes: the song has its own time line, whatever bar the transport starts from. A launched scene starts
+	// where it was launched (SequencerPlayer).
+	else if (!scenesMode && !sequencer.liveMode.load())
+		cue.enter(sequencer.editedScene.load());
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	buffer.clear();
 	const auto buses = outputBuses(buffer);
 	followDrones(transport.playing);
 	engine.beginBlock(transport);
-	followPhrases(sequencer.playingScene.load(), 0.0, scenesMode);
 	int cursor = 0;
 	int nextStep = 0;
 	int scheduleStart = 0;
@@ -414,14 +417,13 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			const auto e = sequencerPlayer.event(nextStep++);
 			const int boundary = scheduleStart + e.sampleOffset;
 			renderUntil(boundary);
-			sequencerPlayer.playStep(sequencer, engine, e.step, scenesMode);
+			sequencerPlayer.playStep(sequencer, engine, e, scenesMode);
 			const int launched = sequencer.playingScene.load();
-			followPhrases(launched, e.ppq, scenesMode);
 			if (launched < 0 || launched == clockScene)
 				continue;
 			clockScene = launched;
 			const auto incoming = sequencer.timing(launched);
-			const auto grid = sequencer.grid(launched);
+			const auto grid = cue.grid(launched);
 			// Launched on a bar in the middle of the last scene, it starts from its own first step.
 			const bool inside = sequencer.liveMode.load() && (e.step != 0 || grid.bars != transport.grid.bars);
 			const double tempo = host ? transport.bpm : incoming.tempo;
@@ -512,16 +514,6 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 #if GRM_LOAD_TRACE
 	traced.notes(engine.soundingNotes());
 #endif
-}
-
-// Keys playing notes: the phrase stands on the song's own time line, whatever bar the transport starts from. A
-// launched scene starts its phrases where it was launched.
-void GrmMonolithAudioProcessor::followPhrases(int scene, double launchPpq, bool scenesMode)
-{
-	if (!scenesMode && !sequencer.liveMode.load())
-		phrasePlayer.follow(sequencer.editedScene.load(), 0.0);
-	else if (scene != phrasePlayer.scene())
-		phrasePlayer.follow(scene, launchPpq);
 }
 
 bool GrmMonolithAudioProcessor::isHostDriven() const

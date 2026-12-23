@@ -9,6 +9,7 @@ namespace
 {
 	constexpr float EDGE = 4.0f, TRACK = 3.0f, SEEN = 4.5f, BETWEEN = 3.0f; // px: around the ring, its width, that of what is in sight, between two parts
 	constexpr float STROKE = 9.0f;											 // the size of the brush, as BrushArc takes it
+	constexpr int TELLS_ALL = 36;											 // px: with less, the bar alone, large enough to be read
 	constexpr int MOST_PARTS = 16;											 // cut in the ring; beyond, it is whole
 	constexpr float TURN = juce::MathConstants<float>::twoPi;
 }
@@ -60,7 +61,7 @@ void LoopDial::paint(juce::Graphics &g)
 	}
 	g.setColour(juce::Colour(p.warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.small, juce::Font::bold));
-	g.drawFittedText(face.bars > 1 ? juce::String(face.bar) + "/" + juce::String(face.bars) : juce::String(1), getLocalBounds().reduced(juce::roundToInt(EDGE + SEEN)), juce::Justification::centred, 1, 0.6f);
+	g.drawFittedText(face.bars > 1 && getWidth() >= TELLS_ALL ? juce::String(face.bar) + "/" + juce::String(face.bars) : juce::String(face.bar), getLocalBounds().reduced(juce::roundToInt(EDGE + SEEN)), juce::Justification::centred, 1, 0.6f);
 }
 
 void LoopDial::mouseDown(const juce::MouseEvent &e)

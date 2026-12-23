@@ -149,13 +149,13 @@ int main()
 	auto *roll = named<PhraseRoll>(*b.editor, "Phrase notes");
 	if (writer == nullptr || roll == nullptr)
 		return missing(__LINE__);
-	const auto phrase = [&] { return data.phrases.edit(data.editedScene.load(), 0); };
+	const auto phrase = [&] { return data.phrases.edit({data.editedScene.load(), 0}); };
 	const auto clear = [&](std::initializer_list<instrument::PhraseNote> notes)
 	{
 		auto p = phrase();
 		p.notes = notes;
 		p.enabled = true;
-		data.phrases.set(data.editedScene.load(), 0, std::move(p));
+		data.phrases.set({data.editedScene.load(), 0}, std::move(p));
 		frames(*b.editor);
 	};
 	instrument::PhraseNote sixty;
@@ -187,14 +187,14 @@ int main()
 		auto p = phrase();
 		p.drone = true;
 		p.notes.clear();
-		data.phrases.set(data.editedScene.load(), 0, std::move(p));
+		data.phrases.set({data.editedScene.load(), 0}, std::move(p));
 		frames(*b.editor);
 	}
 	both("the line of a drone is heard under the hand", 62, [&] { dragMouse(*roll, key(60, 0.2), key(62, 2.0)); });
 	{
 		auto p = phrase();
 		p.drone = false;
-		data.phrases.set(data.editedScene.load(), 0, std::move(p));
+		data.phrases.set({data.editedScene.load(), 0}, std::move(p));
 	}
 	clear({sixty});
 	writer->close();

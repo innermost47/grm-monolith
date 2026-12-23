@@ -274,7 +274,7 @@ namespace instrument
 		else if (!target.scene.sameMusic(source.scene))
 		{
 			select(target.target);
-			SceneBank::pasteSteps(data, target.target, target.scene);
+			SceneBank::pasteMusic(data, target.target, target.scene, source.scene);
 		}
 	}
 }

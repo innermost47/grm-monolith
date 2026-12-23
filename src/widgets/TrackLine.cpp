@@ -9,17 +9,21 @@
 
 namespace
 {
-	constexpr int CARET = 12, GAP = 6, MOST_BUTTON = 26, PAD = 8; // px
+	constexpr int CARET = 12, GAP = 6, MOST_BUTTON = 26, MOST_DIAL = 34, PAD = 8; // px
 	constexpr float CORNER = 10.0f;
 	juce::Font nameFont() { return juce::FontOptions(ui::Typography{}.regular, juce::Font::bold); }
 }
 
-TrackLine::TrackLine(UiContext &context, int m) : ui(context), module(m), switches(context, m), glance(context, m), ribbons(context, m)
+TrackLine::TrackLine(UiContext &context, int m, instrument::SequenceClipboard &copied) : ui(context), module(m), switches(context, m), patterns(context, m, copied), glance(context, m), dial(ui::moduleColour(m)), ribbons(context, m)
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "line");
 	setMouseCursor(juce::MouseCursor::PointingHandCursor);
 	addAndMakeVisible(switches);
+	addAndMakeVisible(patterns);
 	addAndMakeVisible(glance);
+	dial.setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "line_dial");
+	dial.setInterceptsMouseClicks(false, false); // a click opens the track, there as elsewhere
+	addAndMakeVisible(dial);
 	addChildComponent(ribbons);
 	ui.frames.add(this);
 	refresh();
@@ -32,6 +36,8 @@ void TrackLine::refresh()
 	shown = ui.modules.version();
 	itself = ui.modules.of(module).playsItself();
 	glance.setVisible(!itself);
+	dial.setVisible(!itself);
+	patterns.setVisible(!itself); // its cycle is not in them
 	ribbons.setVisible(itself);
 	setTooltip("Open the track of " + juce::String(instrument::MODULE_NAMES[module]) + ": " + ui.modules.saidOf(module));
 	repaint();
@@ -41,6 +47,8 @@ void TrackLine::frame(double)
 {
 	if (isShowing() && (shown != ui.modules.version() || itself != ui.modules.of(module).playsItself()))
 		refresh();
+	if (dial.isVisible())
+		dial.show(glance.face());
 }
 
 void TrackLine::resized()
@@ -48,9 +56,12 @@ void TrackLine::resized()
 	auto area = getLocalBounds();
 	auto head = area.removeFromLeft(trackHead::WIDTH);
 	const int side = juce::jmin(MOST_BUTTON, getHeight() - 6);
-	switches.setBounds(head.removeFromRight(TrackSwitches::widthFor(side) + PAD).withTrimmedRight(PAD).withSizeKeepingCentre(TrackSwitches::widthFor(side), side));
-	glance.setBounds(area.withTrimmedRight(PAD));
+	const auto turning = head.removeFromRight(trackHead::LOOP);
+	dial.setBounds(turning.withSizeKeepingCentre(juce::jmin(MOST_DIAL, getHeight()), juce::jmin(MOST_DIAL, getHeight())));
+	switches.setBounds(head.removeFromRight(TrackSwitches::widthFor(side)).withSizeKeepingCentre(TrackSwitches::widthFor(side), side));
 	ribbons.setBounds(area.withTrimmedRight(PAD).reduced(0, 3));
+	patterns.setBounds(area.removeFromLeft(trackHead::patternsWidth(getWidth())).reduced(0, 3));
+	glance.setBounds(area.withTrimmedLeft(PAD).withTrimmedRight(PAD));
 }
 
 void TrackLine::paint(juce::Graphics &g)

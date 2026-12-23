@@ -20,7 +20,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
-	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard.phrase)
+	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
 {
 	addAndMakeVisible(scenes);
 	scenes.onScenesChanged = [this]
@@ -38,7 +38,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	dice.setName("random_all");
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
-	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track of this scene?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
+	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track, in the patterns that are shown?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
@@ -79,7 +79,7 @@ SequencerDock::SequencerDock(UiContext &context)
 			phraseEditor.open(m, target);
 		};
 		addChildComponent(*lanes.back());
-		lines.push_back(std::make_unique<TrackLine>(ui, m));
+		lines.push_back(std::make_unique<TrackLine>(ui, m, steps.clipboard));
 		lines.back()->onOpen = [this, m] { ui.view.module.store(m); }; // every view shows the module that is worked on
 		addChildComponent(*lines.back());
 	}

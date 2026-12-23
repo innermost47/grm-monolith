@@ -55,7 +55,7 @@ int main(int argc, char **argv)
 		double quarters = 0.0;
 		bool inside = true;
 		for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
-			if (const auto phrase = data.phrases.get(0, t))
+			if (const auto phrase = data.phrases.get({0, t}))
 			{
 				quarters = std::max(quarters, phrase->length);
 				inside &= !phrase->notes.empty() && std::all_of(phrase->notes.begin(), phrase->notes.end(), [&](const auto &n) { return n.end() <= phrase->length + 1e-6; });

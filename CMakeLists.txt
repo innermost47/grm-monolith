@@ -213,6 +213,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflections.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDesignCache.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternCue.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/models/TrackPattern.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackBars.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepEdit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneLauncher.cpp
@@ -410,6 +414,10 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ParamSwitch.cpp
     src/widgets/ParamValue.cpp
     src/widgets/SceneSelector.cpp
+    src/widgets/SlotRow.cpp
+    src/widgets/SlotMenu.cpp
+    src/widgets/PatternKeys.cpp
+    src/widgets/PatternTools.cpp
     src/widgets/PhraseSheet.cpp
     src/widgets/PhraseBoard.cpp
     src/widgets/PhraseRoll.cpp

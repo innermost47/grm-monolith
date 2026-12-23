@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "SlotMenu.h"
+
+void SlotMenu::show(SlotRow &row, int slot, const SlotOffer &offer, std::function<void(Act)> then)
+{
+	juce::PopupMenu menu;
+	menu.addSectionHeader(offer.title);
+	menu.addItem(static_cast<int>(Act::Copy), "Copy");
+	menu.addItem(static_cast<int>(Act::Paste), "Paste", offer.paste);
+	menu.addItem(static_cast<int>(Act::Clone), "Clone to the next free one", offer.clone);
+	menu.addSeparator();
+	menu.addItem(static_cast<int>(Act::Clear), "Clear", offer.clear);
+	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&row).withTargetScreenArea(row.localAreaToGlobal(row.slotBounds(slot).toNearestInt())),
+					   [safe = juce::Component::SafePointer<SlotRow>(&row), then = std::move(then)](int result)
+					   {
+						   if (safe != nullptr && result > 0)
+							   then(static_cast<Act>(result));
+					   });
+}

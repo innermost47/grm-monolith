@@ -8,8 +8,7 @@
 namespace instrument
 {
 	// The scenes as the interface handles them: where each lies (bank, slot, name), and copying one onto another
-	// (its steps and its sound).
-	// Interface thread: every step is written atomically, the audio thread may play a scene while it changes.
+	// (its patterns and its sound).
 	class SceneBank
 	{
 	public:
@@ -19,11 +18,10 @@ namespace instrument
 		// "A1" to "D16".
 		static std::string name(int scene);
 
-		static StepValues read(const StepState &step);
-		static void write(const StepValues &values, StepState &step);
 		static SceneSnapshot copy(const SequencerData &data, int scene);
 		static void paste(SequencerData &data, int scene, const SceneSnapshot &snapshot);
-		static void pasteSteps(SequencerData &data, int scene, const SceneSnapshot &snapshot);
+		// Only the patterns that differ from `now`, and each is the one its track plays.
+		static void pasteMusic(SequencerData &data, int scene, const SceneSnapshot &snapshot, const SceneSnapshot &now);
 		// The first untouched scene after `scene` in its bank (going round to the bank's start); -1 when every
 		// other scene of the bank is in use.
 		static int cloneTarget(const SequencerData &data, int scene);

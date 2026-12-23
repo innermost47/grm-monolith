@@ -163,7 +163,8 @@ namespace grmtest
 				data->steps(0)[s].note.store(s == 0 ? FROM_NOTE : TO_NOTE);
 			}
 			data->steps(0)[0].slide.store(slide);
-			SequencerPlayer player;
+			PatternCue cue(*data);
+			SequencerPlayer player(cue);
 
 			const int stepSamples = static_cast<int>(STEP_SECONDS * DEFAULT_SAMPLE_RATE);
 			const int window = static_cast<int>(ATTACK_WINDOW_SECONDS * DEFAULT_SAMPLE_RATE);
@@ -171,7 +172,7 @@ namespace grmtest
 			float before = 0.0f, after = 0.0f;
 			for (int step = 0; step < 2; ++step)
 			{
-				player.playStep(*data, *engine, step, false);
+				player.playStep(*data, *engine, {0, step, step * SEQ_STEP_IN_QUARTERS}, false);
 				buffer.clear();
 				engine->render(buffer);
 				const int from = step == 0 ? stepSamples - window : 0;
@@ -214,12 +215,13 @@ namespace grmtest
 		auto saved = data.toXml();
 		data.fromXml(*saved);
 		ok &= check(data.grid().count() == 18 && data.timing(1).tempo == 135.f && data.timing(1).meter == 304 && data.steps(0)[0].hold && !data.tracks[1].running, "Session restores meter, hold and track state");
-		SequencerPlayer player;
+		PatternCue cue(data);
+		SequencerPlayer player(cue);
 		player.schedule({true, 0, 120, data.grid()}, DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, false);
 		juce::AudioBuffer<float> block(2, RENDER_BLOCK_SIZE);
 		auto play = [&](int step)
 		{
-			player.playStep(data, *engine, step, false);
+			player.playStep(data, *engine, {0, step, step * SEQ_STEP_IN_QUARTERS}, false);
 			block.clear();
 			engine->render(block);
 			return block.getMagnitude(0, RENDER_BLOCK_SIZE);

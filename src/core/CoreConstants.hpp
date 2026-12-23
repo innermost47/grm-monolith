@@ -78,6 +78,7 @@ namespace instrument
 	constexpr int SEQ_SCENE_BANKS = 4;
 	constexpr int SEQ_SCENES_PER_BANK = 16;
 	constexpr int SEQ_SCENES = SEQ_SCENE_BANKS * SEQ_SCENES_PER_BANK;
+	constexpr int SEQ_PATTERNS = 8; // of each track, in every scene
 	constexpr int SEQ_SCENE_KEY_FIRST = 36;
 	// A parameter in the JUCE value tree's XML (AudioProcessorValueTreeState): <PARAM id value/>.
 	constexpr const char *APVTS_PARAM_TAG = "PARAM";

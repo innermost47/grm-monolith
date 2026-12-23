@@ -46,7 +46,7 @@ namespace
 		phrase.enabled = true;
 		phrase.length = phrase.loopEnd = 16.0;
 		phrase.notes = {{0.0, 4.0, 60, 0.9f}, {8.0, 4.0, 60, 0.9f}};
-		data.phrases.set(0, 0, std::move(phrase));
+		data.phrases.set({0, 0}, std::move(phrase));
 		frames(editor);
 		check(press(editor, "m1_open_roll"), "the lane opens the roll");
 		frames(editor);
@@ -54,7 +54,7 @@ namespace
 		check(roll != nullptr && named<NoteTools>(editor, "Note tools") == nullptr, "no tools before a note is taken");
 		if (roll == nullptr)
 			return;
-		const auto now = [&] { return data.phrases.edit(0, 0); };
+		const auto now = [&] { return data.phrases.edit({0, 0}); };
 		const auto middle = [&](double quarter) { return juce::Point<float>(roll->x(quarter), roll->boundsOf({0.0, 1.0, 60, 1.0f}).getCentreY()); };
 		dragMouse(*roll, middle(2.0), middle(2.0));
 		frames(editor);
@@ -128,16 +128,16 @@ int main()
 	auto *keys = named<PhraseKeys>(editor, "Phrase keys");
 	auto *rack = named<CurveRack>(editor, "Curves");
 	auto *length = named<juce::Label>(editor, "Phrase length");
-	check(roll && keys && rack && length && data.phrases.enabled(0, 0), "the track's button opens its phrase");
+	check(roll && keys && rack && length && data.phrases.enabled({0, 0}), "the track's button opens its phrase");
 	if (!roll || !keys || !rack || !length)
 		return 1;
-	const auto now = [&] { return data.phrases.edit(0, 0); };
+	const auto now = [&] { return data.phrases.edit({0, 0}); };
 	check(now().notes.empty() && near(now().length, 16.0) && now().chords, "without steps the roll is blank");
 	data.editedScene.store(5);
 	frames(editor);
-	check(data.phrases.enabled(5, 0) && data.phrases.edit(5, 0).notes.empty(), "and so is a new scene, with the roll open");
+	check(data.phrases.enabled({5, 0}) && data.phrases.edit({5, 0}).notes.empty(), "and so is a new scene, with the roll open");
 	data.editedScene.store(0);
-	data.phrases.set(0, 0, [&] { auto p = now(); p.notes = {{0.0, 16.0, 48, 0.8f}}; p.arrange(); return p; }());
+	data.phrases.set({0, 0}, [&] { auto p = now(); p.notes = {{0.0, 16.0, 48, 0.8f}}; p.arrange(); return p; }());
 	frames(editor);
 	bool hasTongue = false, hasJaw = false;
 	const auto offered = rack->choices();
@@ -293,8 +293,8 @@ int main()
 		auto chord = written;
 		chord.chords = true;
 		chord.notes = {{0.0, 4.0, shown, 0.8f}, {1.0, 2.0, shown + 4, 0.8f}};
-		sequence.phrases.set(0, 0, chord);
-		sequence.phraseScene.store(0);
+		sequence.phrases.set({0, 0}, chord);
+		sequence.heard[0].store(instrument::PatternId{0, 0}.index());
 		sequence.phrasePositions[0].store(1.5);
 		frames(editor);
 		auto *together = named<juce::Button>(editor, "Chords");
@@ -310,10 +310,10 @@ int main()
 			frames(editor);
 			check(now().chords && together->getToggleState(), "one undo gives the chord back");
 		}
-		sequence.phraseScene.store(-1); // the player has just stopped, and its place is still there
+		sequence.heard[0].store(-1); // the player has just stopped, and its place is still there
 		frames(editor);
 		sequence.phrasePositions[0].store(-1.0);
-		sequence.phrases.set(0, 0, written);
+		sequence.phrases.set({0, 0}, written);
 		frames(editor);
 		check(now() == written, "the window goes through the moment the player stops");
 	}
@@ -327,7 +327,7 @@ int main()
 		hand.chords = true;
 		hand.quantize = {};
 		hand.notes = {{1.06, 0.7, row, 0.8f}, {2.11, 0.7, row + 2, 0.8f}, {4.93, 0.7, row + 4, 0.8f}};
-		sequence.phrases.set(0, 0, hand);
+		sequence.phrases.set({0, 0}, hand);
 		frames(editor);
 		const auto played = now();
 		const auto starts = [&](double a, double b, double c)
@@ -383,11 +383,11 @@ int main()
 			frames(editor);
 			const double put = now().notes[1].start;
 			check(now().notes[1].placed && put > 2.8 && put < 3.2, "a note moved by the mouse is placed there");
-			sequence.phrases.set(0, 0, [&] { auto p = now(); p.locked[instrument::NOTE_LANE] = true; return p; }());
+			sequence.phrases.set({0, 0}, [&] { auto p = now(); p.locked[instrument::NOTE_LANE] = true; return p; }());
 			frames(editor);
 			check(!pill->isEnabled(), "locked notes have no grid to go to");
 		}
-		sequence.phrases.set(0, 0, written);
+		sequence.phrases.set({0, 0}, written);
 		frames(editor);
 	}
 
@@ -634,9 +634,9 @@ int main()
 		// The fourth module plays steps, and nobody opened it.
 		data.steps(3)[0].gate.store(true);
 		record(3, instrument::LfoForce, 21);
-		const auto taken = data.phrases.get(0, 3);
+		const auto taken = data.phrases.get({0, 3});
 		check(taken != nullptr && !taken->enabled && taken->automates && !taken->curve(instrument::LfoForce).empty() && taken->notes.empty(), "a module on its steps keeps them, with the curve over them");
-		check(data.phrases.get(0, 1) == nullptr && data.phrases.get(0, 2) == nullptr, "a module nobody touched is left as it was");
+		check(data.phrases.get({0, 1}) == nullptr && data.phrases.get({0, 2}) == nullptr, "a module nobody touched is left as it was");
 	}
 
 	// Closing, hiding, coming back.
@@ -653,13 +653,13 @@ int main()
 	press(editor, "Roll");
 	press(editor, "Use Steps");
 	const auto &steps = data.steps(0);
-	bool same = !data.phrases.enabled(0, 0) && data.phrases.moves(0, 0) && now().curves == kept.curves;
+	bool same = !data.phrases.enabled({0, 0}) && data.phrases.moves({0, 0}) && now().curves == kept.curves;
 	for (const auto &n : kept.notes)
 		if (n.start < 4.0)
 			same &= steps[static_cast<std::size_t>(std::lround(n.start * 4.0))].gate.load() && steps[static_cast<std::size_t>(std::lround(n.start * 4.0))].note.load() == n.note;
 	check(same && !kept.notes.empty(), "back on the steps, they hold the notes of the first bar, and the curves play on");
 	processor->edits().move(false);
-	check(data.phrases.enabled(0, 0) && now() == kept, "undone at once");
+	check(data.phrases.enabled({0, 0}) && now() == kept, "undone at once");
 	noteLooks();
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;

@@ -17,6 +17,7 @@
 #include "NumberDrag.h"
 #include "QuantizePill.h"
 #include "TrackKnobs.h"
+#include "PatternKeys.h"
 #include "UiContext.h"
 
 // A track of the sequencer over its full width, as it is played (RollKind): its notes on a piano roll or the line of its drone and, under them, a curve for each knob it moves.
@@ -24,7 +25,7 @@
 class PhraseEditor final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
 public:
-	PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard);
+	PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard);
 	~PhraseEditor() override;
 
 	void open(int track, int curve = instrument::NOTE_LANE); // with this curve in view; a track that never had a phrase starts from its steps
@@ -45,7 +46,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void scrollBarMoved(juce::ScrollBar *, double start) override;
-	void load(int scene);
+	void load(instrument::PatternId pattern);
 	void chooseRoll(bool choosing);
 	void remember();
 	void refresh();		 // the sheet changed
@@ -60,8 +61,9 @@ private:
 	UiContext &ui;
 	instrument::SequencerData &data;
 	TrackKnobs trackKnobs;
-	int track = 0, scene = -1;
-	std::map<std::pair<int, int>, instrument::PhraseView> views;
+	int track = 0;
+	instrument::PatternId pattern;
+	std::map<instrument::PatternId, instrument::PhraseView> views;
 
 	PhraseSheet sheet;
 	PhraseRoll roll;
@@ -72,6 +74,7 @@ private:
 	NumberDrag length{"Phrase length"};
 	std::optional<instrument::Phrase> pulled; // the phrase as it was, while its length is in the hand
 	InstrumentName instrument;
+	PatternKeys patterns; // where there is room
 	MenuPill kind{"Roll"};
 	RollPicker rolls;
 	StringsRoll strings;

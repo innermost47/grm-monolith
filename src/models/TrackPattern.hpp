@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include <atomic>
+#include "core/CoreConstants.hpp"
+#include "models/StepState.hpp"
+
+namespace instrument
+{
+	// One of the patterns of a track: its steps, bar after bar, over as many bars as it has. Every value is atomic: the audio
+	// thread may play it while it changes.
+	struct TrackPattern
+	{
+		using Steps = std::array<StepState, SEQ_CAPACITY>;
+		Steps steps;
+		std::atomic<int> bars{1};
+		std::array<std::atomic<int>, SEQ_CURVES> curveTargets{}; // see StepCurves
+
+		// Back to its untouched state: no step on, every note at the default of its track.
+		void reset(int track);
+		bool isUntouched(int track) const;
+		static void resetStep(StepState &step, int track);
+		static bool isUntouched(const StepState &step, int track);
+		static void straightenCurves(StepState &step);
+	};
+}

@@ -82,7 +82,7 @@ namespace grmtest
 
 		void gateFirstStep(SequencerData &data, int scene)
 		{
-			auto &step = data.steps(scene, 0)[0];
+			auto &step = data.steps({scene, 0})[0];
 			step.gate.store(true);
 			step.note.store(NOTE);
 		}
@@ -299,7 +299,8 @@ namespace grmtest
 			std::unique_ptr<SceneSoundSwitch> soundSwitch = std::make_unique<SceneSoundSwitch>(*data, *solved);
 			std::unique_ptr<SceneSoundSolver> solver = std::make_unique<SceneSoundSolver>(*data, *solved);
 			std::unique_ptr<RoomDesignCache> roomCache = std::make_unique<RoomDesignCache>();
-			SequencerPlayer player;
+			PatternCue cue{*data};
+			SequencerPlayer player{cue};
 
 			explicit Stage(bool sceneHasSound)
 			{
@@ -317,7 +318,7 @@ namespace grmtest
 			void barLine()
 			{
 				soundSwitch->beginBlock(*engine);
-				player.playStep(*data, *engine, 0, true);
+				player.playStep(*data, *engine, {}, true);
 			}
 			// The pitch of the first note, heard once its attack is over.
 			double heardPitch(double expected)

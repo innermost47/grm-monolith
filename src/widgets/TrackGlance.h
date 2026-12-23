@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
+#include "../models/LoopFace.hpp"
 #include "../models/SequencerData.h"
 #include "DrumKit.h"
 #include "UiContext.h"
@@ -23,6 +24,8 @@ public:
 		bool operator==(const Mark &o) const { return from == o.from && to == o.to && height == o.height && strength == o.strength && stroke == o.stroke; }
 	};
 	const std::vector<Mark> &getMarks() const { return marks; }
+	int getCells() const { return cells; }
+	instrument::LoopFace face() const; // the whole of it is in sight
 	void paint(juce::Graphics &g) override;
 
 private:
@@ -33,6 +36,7 @@ private:
 	void settle(std::vector<Mark> &read, const std::vector<int> &notes) const; // how high each stands
 	float playhead() const; // share of the loop, -1 for none
 	juce::Rectangle<int> around(float share) const;
+	void paintCells(juce::Graphics &g) const;
 
 	UiContext &ui;
 	const int module;
@@ -40,6 +44,8 @@ private:
 	const DrumKit kit;
 	std::vector<Mark> marks;
 	double bars = 1.0, waited = 0.0;
+	int cells = 0; // of its grid: its steps, or the beats of a phrase
+	instrument::SequencerGrid grid{};
 	float at = -1.0f; // the playhead drawn last
 	bool heard = false;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackGlance)

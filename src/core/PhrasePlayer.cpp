@@ -10,10 +10,16 @@
 
 namespace instrument
 {
-	void PhrasePlayer::follow(int scene, double start)
+	void PhrasePlayer::take(int t, bool playing, Engine &engine)
 	{
-		current = scene;
-		origin = start;
+		auto &track = tracks[static_cast<std::size_t>(t)];
+		if (const auto pattern = playing ? cue.pattern(t) : PatternId{}; pattern != track.pattern)
+		{
+			track.pattern = pattern;
+			track.fresh = true;
+			track.keys.lift(t, engine);
+		}
+		track.phrase = playing && data.phrases.moves(track.pattern) ? data.phrases.acquire(track.pattern) : nullptr;
 	}
 
 	bool PhrasePlayer::plays(int t, const Engine &engine) const
@@ -63,7 +69,7 @@ namespace instrument
 		auto &track = tracks[static_cast<std::size_t>(t)];
 		const double position = track.phrase != nullptr ? track.phrase->fold(elapsed) : -1.0;
 		const auto *note = listen(t, position, engine);
-		const bool turned = position < track.position; // the loop came round, or the song moved back
+		const bool turned = track.fresh || position < track.position; // the loop came round, or the song moved back
 		const double since = std::exchange(track.position, position);
 		const bool together = track.phrase != nullptr && track.phrase->together();
 		if (!together || note == nullptr)
@@ -71,6 +77,7 @@ namespace instrument
 		else if (track.keys.play(t, *track.phrase, position, since, turned, engine))
 			readSentence(t, position);
 		slide(t, together ? nullptr : note, turned, engine);
+		track.fresh = false;
 	}
 
 	void PhrasePlayer::slide(int t, const PhraseNote *note, bool turned, Engine &engine)
@@ -89,7 +96,7 @@ namespace instrument
 			// A drone that fills the loop goes on across its seam without a new attack.
 			const bool seam = turned && track.phrase->looping() && track.held.end() >= track.phrase->loopEnd &&
 							  note->start <= track.phrase->loopStart && note->note == track.held.note;
-			if (seam || (note->start == track.held.start && note->note == track.held.note))
+			if (seam || (!track.fresh && note->start == track.held.start && note->note == track.held.note))
 			{
 				if (note->length != track.held.length || seam)
 					readSentence(t, position);
@@ -114,14 +121,13 @@ namespace instrument
 
 	void PhrasePlayer::render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count)
 	{
-		const bool playing = transport.playing && current >= 0 && transport.bpm > 0.0;
+		const bool playing = transport.playing && cue.scene() >= 0 && transport.bpm > 0.0;
 		breathing = breath::QUICKEST * transport.bpm / SECONDS_PER_MINUTE;
-		data.phraseScene.store(playing ? current : -1, std::memory_order_relaxed);
 		bool any = false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto &track = tracks[static_cast<std::size_t>(t)];
-			track.phrase = playing && data.phrases.moves(current, t) ? data.phrases.acquire(current, t) : nullptr;
+			take(t, playing, engine);
 			any |= track.phrase != nullptr;
 			if (track.phrase == nullptr && track.holds())
 				play(t, 0.0, engine);
@@ -141,13 +147,14 @@ namespace instrument
 		while (start < end)
 		{
 			// Half a sample ahead: a note starts on the sample nearest to its place.
-			const double elapsed = transport.ppq - origin + (start + 0.5) * perSample;
+			const double now = transport.ppq + (start + 0.5) * perSample;
 			int until = end;
 			for (int t = 0; t < SEQ_TRACKS; ++t)
 			{
 				const auto *phrase = tracks[static_cast<std::size_t>(t)].phrase;
 				if (phrase == nullptr)
 					continue;
+				const double elapsed = now - cue.origin(t);
 				play(t, elapsed, engine);
 				const double position = phrase->fold(elapsed);
 				if (recorder != nullptr)
@@ -181,7 +188,7 @@ namespace instrument
 	double PhrasePlayer::untilRest(int module, double ppq) const
 	{
 		const auto &track = tracks[static_cast<std::size_t>(module)];
-		return track.phrase != nullptr && track.holds() ? std::max(0.0, track.sentence - track.phrase->fold(ppq - origin)) : -1.0;
+		return track.phrase != nullptr && track.holds() ? std::max(0.0, track.sentence - track.phrase->fold(ppq - cue.origin(module))) : -1.0;
 	}
 
 	void PhrasePlayer::gestures(int module, double ppq, GestureFrame &frame) const
@@ -190,7 +197,7 @@ namespace instrument
 		if (phrase == nullptr)
 			return;
 		// Past the end, a phrase that does not loop rests on its last values.
-		const double elapsed = std::max(0.0, ppq - origin), folded = phrase->fold(elapsed);
+		const double elapsed = std::max(0.0, ppq - cue.origin(module)), folded = phrase->fold(elapsed);
 		const double position = folded < 0.0 ? phrase->length : folded;
 		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
 			if (const auto &curve = phrase->curve(target); !curve.empty() && !(recorder != nullptr && recorder->touched(module, target)))

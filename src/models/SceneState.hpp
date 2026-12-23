@@ -4,22 +4,13 @@
 #include <array>
 #include "models/SceneTiming.hpp"
 #include "core/CoreConstants.hpp"
-#include "models/StepState.hpp"
 
 namespace instrument
 {
-	// One scene: the steps of each track, bar after bar, over as many bars as the track has.
+	// One scene: its tempo and its meter, and which of its patterns each track plays there (PatternStore holds them).
 	struct SceneState
 	{
-		SceneState()
-		{
-			for (auto &each : bars)
-				each.store(1);
-		}
 		std::atomic<SceneTiming> timing{};
-		using TrackSteps = std::array<StepState, SEQ_CAPACITY>;
-		std::array<TrackSteps, SEQ_TRACKS> tracks;
-		std::array<std::atomic<int>, SEQ_TRACKS> bars;
-		std::array<std::array<std::atomic<int>, SEQ_CURVES>, SEQ_TRACKS> curveTargets{}; // see StepCurves
+		std::array<std::atomic<int>, SEQ_TRACKS> chosen{};
 	};
 }

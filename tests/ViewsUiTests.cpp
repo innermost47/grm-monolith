@@ -132,6 +132,16 @@ int main(int argc, char **argv)
 			return missing(__LINE__);
 		const auto &marks = line(1)->getGlance().getMarks();
 		check(marks.size() == 4 && marks[1].from == 0.25f && marks[1].height > marks[0].height && marks[2].height == marks[0].height, "a line shows the whole sequence of its track");
+		check(line(1)->getGlance().getCells() == data.trackGrid(1).count() && line(2)->getGlance().getMarks().empty() && line(2)->getGlance().getCells() > 0, "its steps are there, even with nothing written");
+		auto &dial = line(1)->getDial();
+		check(dial.isVisible() && line(1)->getLocalBounds().contains(dial.getBounds()) && dial.getWidth() >= 24 && dial.shown().at < 0.0, "the circle of its loop stays on the line");
+		data.places[1].store(7);
+		data.heard[1].store(data.shown(1).index());
+		frames(editor);
+		check(std::abs(dial.shown().at - 8.0 / data.trackGrid(1).count()) < 1e-9 && dial.shown().bar == 1, "and tells where it plays");
+		picture("playing");
+		data.places[1].store(-1);
+		frames(editor);
 		check(lane(0)->getWidth() == line(1)->getWidth() && lane(0)->getY() < line(1)->getY() && lane(0)->getHeight() > 2 * line(1)->getHeight(), "in one column, in the order of the modules");
 		picture("tracks");
 		const bool wasMuted = data.tracks[1].mute.load();

@@ -5,28 +5,28 @@
 
 namespace instrument
 {
-	PhraseBank::Shared PhraseBank::get(int scene, int track) const
+	PhraseBank::Shared PhraseBank::get(PatternId id) const
 	{
 		const std::lock_guard<std::mutex> guard(lock);
-		return phrases[slot(scene, track)];
+		return phrases[slot(id)];
 	}
 
-	Phrase PhraseBank::edit(int scene, int track) const
+	Phrase PhraseBank::edit(PatternId id) const
 	{
-		const auto current = get(scene, track);
+		const auto current = get(id);
 		return current ? *current : Phrase{};
 	}
 
-	void PhraseBank::set(int scene, int track, Phrase phrase)
+	void PhraseBank::set(PatternId id, Phrase phrase)
 	{
 		phrase.arrange();
-		restore(scene, track, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
+		restore(id, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
 	}
 
-	void PhraseBank::restore(int scene, int track, Shared phrase)
+	void PhraseBank::restore(PatternId id, Shared phrase)
 	{
 		const std::lock_guard<std::mutex> guard(lock);
-		const auto i = slot(scene, track);
+		const auto i = slot(id);
 		live[i].store(phrase.get());
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
 		moving[i].store(phrase && phrase->moves(), std::memory_order_release);
@@ -38,18 +38,12 @@ namespace instrument
 					  retired.end());
 	}
 
-	void PhraseBank::clear(int scene)
-	{
-		for (int t = 0; t < SEQ_TRACKS; ++t)
-			restore(scene, t, nullptr);
-	}
-
 	// The announcement is checked against the live pointer again: a writer that swapped in between has either
 	// seen it, and keeps the phrase, or the loop takes the new one.
-	const Phrase *PhraseBank::acquire(int scene, int track)
+	const Phrase *PhraseBank::acquire(PatternId id)
 	{
-		auto &current = live[slot(scene, track)];
-		auto &mine = announced[static_cast<std::size_t>(track)];
+		auto &current = live[slot(id)];
+		auto &mine = announced[static_cast<std::size_t>(id.track)];
 		const Phrase *phrase = current.load();
 		for (;;)
 		{

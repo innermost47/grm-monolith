@@ -29,7 +29,8 @@ namespace grmtest
 
 		std::unique_ptr<instrument::SequencerData> data = std::make_unique<instrument::SequencerData>();
 		std::unique_ptr<instrument::Engine> engine = std::make_unique<instrument::Engine>();
-		instrument::PhrasePlayer player{*data};
+		instrument::PatternCue cue{*data};
+		instrument::PhrasePlayer player{*data, cue};
 		std::size_t allocations = 0;
 		std::vector<float> stem; // what the first module alone sent, of the last play()
 	};

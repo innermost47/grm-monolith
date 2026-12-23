@@ -8,10 +8,15 @@ namespace instrument
 	void SequencerTake::start()
 	{
 		finish();
-		const int playing = data.phraseScene.load();
 		rolling = false;
 		tape.arm(true);
-		open(playing >= 0 ? playing : data.editedScene.load());
+		open();
+	}
+
+	PatternId SequencerTake::played(int track) const
+	{
+		const auto heard = data.heardOn(track);
+		return heard.valid() ? heard : data.shown(track);
 	}
 
 	void SequencerTake::finish()
@@ -20,25 +25,25 @@ namespace instrument
 			return;
 		commit();
 		tape.arm(false);
-		scene = -1;
+		patterns = {};
 	}
 
-	void SequencerTake::open(int which)
+	void SequencerTake::open()
 	{
-		scene = which;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
+			const auto id = patterns[static_cast<std::size_t>(t)] = played(t);
 			auto &kept = before[static_cast<std::size_t>(t)];
-			kept = data.phrases.get(scene, t);
-			if (data.phrases.moves(scene, t))
+			kept = data.phrases.get(id);
+			if (data.phrases.moves(id))
 				continue;
 			// The curves of a phrase that was put aside stay silent.
 			auto phrase = kept != nullptr ? *kept : Phrase{};
 			if (kept == nullptr)
-				phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * data.grid(scene).barQuarters();
+				phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * data.trackGrid(id).barQuarters();
 			phrase.curves = {};
 			phrase.automates = true;
-			data.phrases.set(scene, t, std::move(phrase));
+			data.phrases.set(id, std::move(phrase));
 		}
 	}
 
@@ -51,7 +56,7 @@ namespace instrument
 		{
 			const auto t = static_cast<std::size_t>(touch.track);
 			if (!std::exchange(changed[t], true))
-				phrases[t] = data.phrases.edit(scene, touch.track);
+				phrases[t] = data.phrases.edit(patterns[t]);
 			if (touch.target == LfoNone)
 			{
 				phrases[t].enabled = true;
@@ -65,12 +70,12 @@ namespace instrument
 			if (takes[i].waits())
 			{
 				if (!changed[i])
-					phrases[i] = data.phrases.edit(scene, t);
-				const double position = data.phraseScene.load() == scene ? data.phrasePositions[i].load() : -1.0;
+					phrases[i] = data.phrases.edit(patterns[i]);
+				const double position = data.hears(patterns[i]) ? data.phrasePositions[i].load() : -1.0;
 				changed[i] = takes[i].follow(position, phrases[i]) || changed[i];
 			}
 			if (changed[i])
-				data.phrases.set(scene, t, std::move(phrases[i]));
+				data.phrases.set(patterns[i], std::move(phrases[i]));
 		}
 	}
 
@@ -83,21 +88,21 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
-			taken[i] = data.phrases.edit(scene, t);
+			taken[i] = data.phrases.edit(patterns[i]);
 			takes[i].finish(taken[i]);
 			const auto &old = before[i];
 			const bool opened = old == nullptr || !old->moves(); // for this take
 			changed[i] = opened ? taken[i].enabled || taken[i].hasCurves() : !(taken[i] == *old);
 			any |= changed[i];
-			data.phrases.restore(scene, t, old);
+			data.phrases.restore(patterns[i], old);
 			before[i] = nullptr;
 		}
 		if (!any)
 			return;
-		edits.beginSequence(scene);
+		edits.beginSequence(patterns.front().scene);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			if (const auto i = static_cast<std::size_t>(t); changed[i])
-				data.phrases.set(scene, t, std::move(taken[i]));
+				data.phrases.set(patterns[i], std::move(taken[i]));
 		edits.endSequence();
 	}
 
@@ -105,15 +110,18 @@ namespace instrument
 	{
 		if (!isOn())
 			return;
-		const int playing = data.phraseScene.load();
-		if (playing >= 0 && playing != scene)
+		const bool playing = data.heardOn(0).valid();
+		bool another = false;
+		for (int t = 0; t < SEQ_TRACKS && playing; ++t)
+			another |= played(t) != patterns[static_cast<std::size_t>(t)];
+		if (another)
 		{
 			commit();
-			open(playing);
+			open();
 		}
 		drain();
-		if (rolling && playing < 0)
+		if (rolling && !playing)
 			return finish();
-		rolling = playing >= 0;
+		rolling = playing;
 	}
 }

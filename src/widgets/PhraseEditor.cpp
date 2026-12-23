@@ -13,6 +13,7 @@ using Touched = PhraseSheet::Touched;
 
 namespace
 {
+	constexpr int PATTERNS = 132, ROOMY = 1180; // px: the patterns, from that width
 	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = CurveRack::HEAD, KEYS = 64;
 
 	struct Snap
@@ -24,9 +25,9 @@ namespace
 	constexpr int DEFAULT_SNAP = 7;
 }
 
-PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
-	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
-	  instrument(context, 0), strings(context), quantize(sheet),
+PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard)
+	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard.phrase), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
+	  instrument(context, 0), patterns(context, 0, clipboard), strings(context), quantize(sheet),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed),
 	  chords(ui::IconId::rollSlide, "Notes that overlap ring together, as under the hands: the strings of the module say which ones can. Off, they slide into each other.", IconButton::Behaviour::toggle, ui::IconId::rollChord),
 	  loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
@@ -101,7 +102,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = rack.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &lock, &chords, &snap, &quantize, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &patterns, &kind, &lock, &chords, &snap, &quantize, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
 	addChildComponent(strings);
 	addChildComponent(rolls);
@@ -123,16 +124,17 @@ void PhraseEditor::open(int newTrack, int curve)
 	name.setText(juce::String(instrument::MODULE_NAMES[track]), juce::dontSendNotification);
 	name.setColour(juce::Label::textColourId, ui::moduleInk(track));
 	instrument.setModule(track);
+	patterns.setModule(track);
 	tools.setTrack(track);
 	setVisible(true);
 	chooseRoll(false);
 	ui.processor.getPhraseRecorder().listenTo(track);
-	const bool first = views.find({data.editedScene.load(), track}) == views.end();
-	scene = -1;
+	const bool first = views.find(data.shown(track)) == views.end();
+	pattern = {};
 	offered = false;
 	playing = RollChoice::of(ui, track);
 	if (playing != RollKind::Strings)
-		load(data.editedScene.load());
+		load(data.shown(track));
 	showKind();
 	if (onResize)
 		onResize();
@@ -167,8 +169,8 @@ void PhraseEditor::showKind()
 {
 	const auto now = RollChoice::of(ui, track);
 	const bool alone = now == RollKind::Strings, changed = std::exchange(playing, now) != now;
-	if (changed && !alone && data.editedScene.load() != scene)
-		load(data.editedScene.load());
+	if (changed && !alone && data.shown(track) != pattern)
+		load(data.shown(track));
 	kind.setChoice(instrument::rollInfo(now).name, instrument::rollInfo(now).icon);
 	if (alone != strings.isVisible())
 	{
@@ -200,36 +202,36 @@ void PhraseEditor::showKind()
 
 void PhraseEditor::remember()
 {
-	if (scene >= 0 && isVisible() && playing != RollKind::Strings)
-		views[{scene, track}] = sheet.view();
+	if (pattern.valid() && isVisible() && playing != RollKind::Strings)
+		views[pattern] = sheet.view();
 }
 
-void PhraseEditor::load(int newScene)
+void PhraseEditor::load(instrument::PatternId id)
 {
-	scene = newScene;
-	const auto grid = data.trackGrid(scene, track);
-	if (data.phrases.get(scene, track) == nullptr)
+	pattern = id;
+	const auto grid = data.trackGrid(pattern);
+	if (data.phrases.get(pattern) == nullptr)
 	{
-		const auto &steps = data.steps(scene, track);
+		const auto &steps = data.steps(pattern);
 		auto phrase = PhraseEdit::fromSteps(steps, grid);
 		// A track without a step starts from a blank roll; otherwise it goes on with its steps until a note is touched.
 		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.sceneQuarters()).empty();
 		phrase.automates = !phrase.enabled;
 		if (phrase.enabled)
-			ui.processor.edits().beginSequence(scene);
-		data.phrases.set(scene, track, std::move(phrase));
-		if (data.phrases.enabled(scene, track))
+			ui.processor.edits().beginSequence(pattern.scene);
+		data.phrases.set(pattern, std::move(phrase));
+		if (data.phrases.enabled(pattern))
 			ui.processor.edits().endSequence();
 	}
-	auto view = views.find({scene, track});
+	auto view = views.find(pattern);
 	if (view == views.end())
 	{
 		instrument::PhraseView fresh;
-		fresh.end = data.phrases.edit(scene, track).length;
-		view = views.emplace(std::pair{scene, track}, fresh).first;
+		fresh.end = data.phrases.edit(pattern).length;
+		view = views.emplace(pattern, fresh).first;
 	}
 	rack.open();
-	sheet.open(scene, track, view->second, ui::moduleColour(track));
+	sheet.open(pattern, view->second, ui::moduleColour(track));
 }
 
 void PhraseEditor::close()
@@ -246,7 +248,7 @@ void PhraseEditor::followSteps()
 	const auto &phrase = sheet.drawn();
 	if (phrase.enabled)
 		return;
-	const auto &steps = data.steps(scene, track);
+	const auto &steps = data.steps(pattern);
 	const auto grid = sheet.grid();
 	const bool shorter = !phrase.hasCurves() && phrase.length < grid.sceneQuarters(); // bars were added
 	if (!shorter && PhraseEdit::tells(steps, phrase, grid))
@@ -255,7 +257,7 @@ void PhraseEditor::followSteps()
 	if (shorter)
 		PhraseEdit::resize(now, grid.sceneQuarters());
 	PhraseEdit::takeSteps(now, PhraseEdit::notesOf(steps, grid, now.length));
-	data.phrases.set(scene, track, std::move(now));
+	data.phrases.set(pattern, std::move(now));
 }
 
 void PhraseEditor::frame(double elapsed)
@@ -265,10 +267,10 @@ void PhraseEditor::frame(double elapsed)
 	showKind();
 	if (playing == RollKind::Strings)
 		return;
-	if (const int edited = data.editedScene.load(); edited != scene || data.phrases.get(edited, track) == nullptr)
+	if (const auto shown = data.shown(track); shown != pattern || data.phrases.get(shown) == nullptr)
 	{
 		remember();
-		load(edited);
+		load(shown);
 	}
 	followSteps();
 	sheet.setVoice(trackKnobs.voice());
@@ -324,7 +326,7 @@ Phrase PhraseEditor::resized(Phrase phrase, double quarters) const
 {
 	PhraseEdit::resize(phrase, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, quarters));
 	if (!phrase.enabled)
-		PhraseEdit::takeSteps(phrase, PhraseEdit::notesOf(data.steps(scene, track), sheet.grid(), phrase.length));
+		PhraseEdit::takeSteps(phrase, PhraseEdit::notesOf(data.steps(pattern), sheet.grid(), phrase.length));
 	return phrase;
 }
 
@@ -387,6 +389,9 @@ void PhraseEditor::resized()
 	name.setBounds(names.removeFromTop(names.getHeight() / 2));
 	instrument.setBounds(names);
 	bar.removeFromLeft(GAP);
+	patterns.setVisible(playing != RollKind::Strings && getWidth() >= ROOMY);
+	if (patterns.isVisible())
+		left(patterns, PATTERNS, 3 * GAP);
 	left(kind, 142, 3 * GAP);
 	left(lock, BUTTON);
 	if (chords.isVisible())

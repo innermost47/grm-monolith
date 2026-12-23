@@ -2,36 +2,31 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include "models/SceneTiming.hpp"
 #include <optional>
 #include "core/CoreConstants.hpp"
+#include "models/PatternSnapshot.hpp"
 #include "models/SceneSound.hpp"
-#include "models/Phrase.hpp"
-#include "models/StepValues.hpp"
-#include <memory>
+#include "models/SceneTiming.hpp"
 
 namespace instrument
 {
-	// A scene copied out of the shared state, its steps and its sound: what the clipboard holds.
+	// A scene copied out of the shared state, its patterns and its sound: what the clipboard holds.
 	struct SceneSnapshot
 	{
 		SceneTiming timing{};
-		std::array<int, SEQ_TRACKS> bars{};
-		std::array<std::array<StepValues, SEQ_CAPACITY>, SEQ_TRACKS> tracks;
-		std::array<std::array<int, SEQ_CURVES>, SEQ_TRACKS> curveTargets{};
-		std::array<std::shared_ptr<const Phrase>, SEQ_TRACKS> phrases;
-		// Whether both play the same steps, curves and phrases.
+		std::array<int, SEQ_TRACKS> chosen{};
+		std::array<std::array<PatternSnapshot::Shared, SEQ_PATTERNS>, SEQ_TRACKS> patterns;
+		std::optional<SceneSound> sound;
+
+		const PatternSnapshot::Shared &pattern(int track, int which) const { return patterns[static_cast<std::size_t>(track)][static_cast<std::size_t>(which)]; }
+		// Whether both hold the same steps, curves and phrases.
 		bool sameMusic(const SceneSnapshot &other) const
 		{
-			return bars == other.bars && tracks == other.tracks && curveTargets == other.curveTargets && samePhrases(other);
-		}
-		bool samePhrases(const SceneSnapshot &other) const
-		{
-			for (std::size_t t = 0; t < phrases.size(); ++t)
-				if (phrases[t] != other.phrases[t] && !(phrases[t] && other.phrases[t] && *phrases[t] == *other.phrases[t]))
-					return false;
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				for (int p = 0; p < SEQ_PATTERNS; ++p)
+					if (!PatternSnapshot::same(pattern(t, p), other.pattern(t, p)))
+						return false;
 			return true;
 		}
-		std::optional<SceneSound> sound;
 	};
 }

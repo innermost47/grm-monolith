@@ -82,7 +82,7 @@ private:
 	NotePreview preview;
 	float rowAsked = 0.0f;	   // px for a semitone: a taller roll shows more of them
 	double middleAsked = 60.0; // semitones
-	std::pair<int, int> place{-1, -1};	// the scene and the track it shows
+	instrument::PatternId place; // the pattern it shows
 	juce::Rectangle<float> loopStrip, ruler;
 	instrument::Phrase::Notes known;		 // that were there last time
 	instrument::Phrase::Notes taken, origin; // what is chosen, now and when the button went down

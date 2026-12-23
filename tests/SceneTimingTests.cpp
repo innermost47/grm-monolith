@@ -72,8 +72,8 @@ namespace
 		processor->setRateAndBufferSizeDetails(48000, block);
 		processor->prepareToPlay(48000, block);
 		auto &data = processor->getSequencerData();
-		data.scenes[0].bars[1].store(3);
-		data.scenes[1].bars[2].store(2);
+		data.patterns.write({0, 1}).bars.store(3);
+		data.patterns.write({1, 2}).bars.store(2);
 		data.selectScene(0);
 		data.liveMode.store(true);
 		data.isPlaying.store(true);

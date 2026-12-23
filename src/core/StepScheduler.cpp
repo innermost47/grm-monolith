@@ -32,15 +32,19 @@ namespace instrument
 		const double length = t.grid.quarters();
 		const int steps = t.grid.count();
 		const double bar = t.grid.barQuarters();
-		const bool restarted = !running || grid != t.grid ||
+		const bool restarted = !running || grid.meter != t.grid.meter || grid.triplets != t.grid.triplets ||
 			std::abs(std::remainder(t.barOrigin - origin, bar)) > jumpTolerance || std::abs(t.ppq - expectedPpq) > jumpTolerance;
 		if (restarted)
 		{
-			grid = t.grid;
 			origin = t.barOrigin;
 			firstStep = t.bar * t.grid.barSteps();
 			nextBoundary = std::ceil((t.ppq - origin - 0.5 * quartersPerSample) / length);
 		}
+
+		// Another number of bars only changes where the steps are counted from.
+		else if (grid.bars != t.grid.bars)
+			firstStep = (t.bar - static_cast<int>(std::lround((t.barOrigin - origin) / bar))) * t.grid.barSteps();
+		grid = t.grid;
 
 		// A boundary belongs to the block holding its nearest sample.
 		int count = 0;

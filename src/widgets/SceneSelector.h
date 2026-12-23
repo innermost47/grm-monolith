@@ -8,13 +8,14 @@
 #include "../core/EditHistory.h"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
+#include "CellRow.h"
+#include "SlotMenu.h"
 #include "UiContext.h"
 
-// The scene bank in the sequencer's header: the MIDI mode (keys play notes or scenes), the banks A to D and
-// the shown bank's 16 scenes. The edited scene is lit in gold, the scenes in use are marked, and the audio
-// scene is lit in light gold. In Live mode a click queues a bar-boundary launch; the pending slot blinks gold.
-// A right click copies, pastes, clones or clears a scene. Refreshed by VBlankAttachment.
-class SceneSelector : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
+// The scenes in the sequencer's header: LIVE, the banks A to D and the shown bank's 16 scenes. The edited scene is lit in gold, the
+// scenes in use are marked, and the one that plays is lit in light gold. In Live mode a click queues a launch at the next bar; the
+// scene that waits blinks. A right click copies, pastes, clones or clears a scene.
+class SceneSelector : public juce::Component, private FrameClock::Listener
 {
 public:
 	explicit SceneSelector(UiContext &context);
@@ -27,33 +28,16 @@ public:
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent &e) override;
-	void mouseMove(const juce::MouseEvent &e) override;
-	void mouseExit(const juce::MouseEvent &e) override;
 
 private:
 	void frame(double elapsedSeconds) override;
-	// What the selector last drew: a frame repaints only when one of them changes.
-	struct Shown
-	{
-		int edited = -1, playing = -1, bank = -1, pending = -1;
-		bool liveMode = false;
-		std::uint16_t used = 0; // one bit per scene of the shown bank
-
-		bool operator==(const Shown &other) const
-		{
-			return edited == other.edited && playing == other.playing && bank == other.bank && pending == other.pending &&
-				   liveMode == other.liveMode && used == other.used;
-		}
-	};
-
-	juce::Rectangle<float> bankBounds(int bank) const;
-	juce::Rectangle<float> slotBounds(int slot) const;
-	int bankAt(juce::Point<float> position) const;
-	int slotAt(juce::Point<float> position) const;
-	Shown current() const;
+	int sceneAt(int slot) const;
+	void showBank(int bank);
+	SlotLook lookOf(int slot) const;
 	void edit(int scene);
 	void queueLaunch(int scene);
-	void showMenu(int scene);
+	void showMenu(int slot);
+	void act(SlotMenu::Act wanted, int scene);
 	void clear(int scene);
 	void scenesChanged();
 
@@ -61,13 +45,11 @@ private:
 	instrument::SequencerData &seqData;
 	instrument::EditHistory &edits;
 	juce::TextButton liveButton{"LIVE"};
-	const ui::Palette &palette = ui::palette();
+	SlotRow slots;
+	CellRow banks;
 	int shownBank = 0;
-	int hoveredSlot = -1;
-	bool blinkOn = true;
-	Shown drawn;
+	int drawnEdited = -1, drawnPlaying = -1; // under the banks
 	std::optional<instrument::SceneSnapshot> clipboard;
-	juce::Rectangle<float> banksArea, slotsArea;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SceneSelector)
 };

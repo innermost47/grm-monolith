@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "models/TrackPattern.hpp"
+#include <algorithm>
+#include "core/StepCurves.h"
+
+namespace instrument
+{
+	void TrackPattern::straightenCurves(StepState &step)
+	{
+		for (auto &curve : step.curves)
+			curve.store(SEQ_CURVE_DEFAULT);
+	}
+
+	void TrackPattern::resetStep(StepState &step, int track)
+	{
+		step.gate.store(false);
+		step.slide.store(false);
+		step.hold.store(false);
+		step.velocity.store(SEQ_DEFAULT_VELOCITY);
+		step.note.store(SEQ_DEFAULT_NOTES[track]);
+		step.strikeZone.store(SEQ_ARTICULATION_INHERIT);
+		step.hardness.store(SEQ_ARTICULATION_INHERIT);
+		straightenCurves(step);
+	}
+
+	bool TrackPattern::isUntouched(const StepState &step, int track)
+	{
+		return !step.gate.load() && !step.slide.load() && !step.hold.load() && step.velocity.load() == SEQ_DEFAULT_VELOCITY &&
+			   step.note.load() == SEQ_DEFAULT_NOTES[track] &&
+			   step.strikeZone.load() == SEQ_ARTICULATION_INHERIT &&
+			   step.hardness.load() == SEQ_ARTICULATION_INHERIT &&
+			   std::all_of(step.curves.begin(), step.curves.end(), [](const auto &curve) { return curve.load() == SEQ_CURVE_DEFAULT; });
+	}
+
+	void TrackPattern::reset(int track)
+	{
+		for (auto &step : steps)
+			resetStep(step, track);
+		for (std::size_t c = 0; c < SEQ_CURVES; ++c)
+			curveTargets[c].store(StepCurves::DEFAULTS[c]);
+		bars.store(1);
+	}
+
+	bool TrackPattern::isUntouched(int track) const
+	{
+		for (std::size_t c = 0; c < SEQ_CURVES; ++c)
+			if (curveTargets[c].load() != StepCurves::DEFAULTS[c])
+				return false;
+		return bars.load() == 1 && std::all_of(steps.begin(), steps.end(), [track](const auto &step) { return isUntouched(step, track); });
+	}
+}

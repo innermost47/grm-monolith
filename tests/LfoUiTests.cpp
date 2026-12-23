@@ -204,17 +204,17 @@ int main(int argc, char **argv)
 	// While a sequence plays, its curves hold the knobs, in their own colour: a phrase at its place, the steps by their share.
 	{
 		auto &data = processor->getSequencerData();
-		Phrase phrase = data.phrases.edit(0, 0);
+		Phrase phrase = data.phrases.edit({0, 0});
 		phrase.enabled = true;
 		phrase.curve(LfoSize) = {{0.0, 0.2f, 0.0f}, {4.0, 0.6f, 0.0f}};
-		data.phrases.set(0, 0, phrase);
-		data.phraseScene.store(0);
+		data.phrases.set({0, 0}, phrase);
+		data.heard[0].store(instrument::PatternId{0, 0}.index());
 		data.phrasePositions[0].store(2.0);
-		data.curveTargets(0, 1)[0].store(LfoTension);
-		data.steps(0, 1)[3].gate.store(true);
-		data.steps(0, 1)[3].curves[0].store(0.5f);
-		data.playingScene.store(0);
-		data.currentStep.store(3);
+		data.curveTargets({0, 1})[0].store(LfoTension);
+		data.steps({0, 1})[3].gate.store(true);
+		data.steps({0, 1})[3].curves[0].store(0.5f);
+		data.heard[1].store(instrument::PatternId{0, 1}.index());
+		data.places[1].store(3);
 		SequencePreview preview(state, data); // what every knob of the window reads
 		const auto played = [&](const char *id)
 		{
@@ -225,8 +225,8 @@ int main(int argc, char **argv)
 		check(size && std::abs(*size - 0.4f) < 1e-4f, "the curve of a phrase shows on its knob, where it is");
 		check(tension && std::abs(*tension - 0.5f * state.getParameter("m2_tension")->getValue()) < 1e-4f, "the curve of the steps too");
 		data.phrasePositions[0].store(-1.0);
-		data.currentStep.store(-1);
-		data.playingScene.store(-1);
+		data.heard[1].store(-1);
+		data.places[1].store(-1);
 		check(!played("m1_size") && !played("m2_tension"), "at rest, nothing moves them");
 	}
 

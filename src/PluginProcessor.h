@@ -143,12 +143,12 @@ private:
 	instrument::InstrumentNames names;
 	instrument::KnobRests rests;
 	instrument::PresetManager presets;
-	instrument::SequencerPlayer sequencerPlayer;
+	instrument::PatternCue cue{sequencer};
+	instrument::SequencerPlayer sequencerPlayer{cue};
 	instrument::PhraseRecorder phraseRecorder;
-	instrument::PhrasePlayer phrasePlayer{sequencer, &phraseRecorder};
+	instrument::PhrasePlayer phrasePlayer{sequencer, cue, &phraseRecorder};
 	void gather(const juce::MidiBuffer &fromHost, int numSamples);
 	void followDrones(bool playing);
-	void followPhrases(int scene, double launchPpq, bool scenesMode);
 	static constexpr std::size_t MIDI_BYTES = 2048; // of each source, in a block, before anything is allocated
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
 	instrument::TripleBuffer<instrument::SceneModel> sceneModelExchange;
