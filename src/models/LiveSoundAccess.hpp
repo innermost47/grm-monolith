@@ -4,7 +4,7 @@
 #include <functional>
 #include <juce_core/juce_core.h>
 #include "core/ParameterSource.h"
-#include "models/PatternSound.hpp"
+#include "models/SceneSound.hpp"
 
 namespace instrument
 {
@@ -12,7 +12,7 @@ namespace instrument
 	{
 		const ParameterSource *parameters = nullptr;
 		// Writes a sound's values into the parameters, the session's excepted, with the names of its instruments and the rests of its knobs.
-		std::function<void(const PatternSound &)> write;
+		std::function<void(const SceneSound &)> write;
 		std::function<GivenNames()> names;
 		std::function<std::vector<float>()> rests;
 		std::function<juce::String()> presetName;

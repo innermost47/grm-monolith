@@ -18,7 +18,7 @@ namespace instrument
 	constexpr int NOTE_LANE = LfoNone;
 
 	// What a sequencer track plays instead of its steps: notes held at any moment and continuous curves of the
-	// module's knobs. Its length has nothing to do with the pattern's bar, and an empty stretch costs nothing.
+	// module's knobs. Its length has nothing to do with the scene's bar, and an empty stretch costs nothing.
 	// Shared between threads as an immutable object (PhraseBank): edit a copy, arrange() it, publish it.
 	struct Phrase
 	{

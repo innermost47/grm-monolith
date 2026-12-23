@@ -133,10 +133,10 @@ int main()
 		return 1;
 	const auto now = [&] { return data.phrases.edit(0, 0); };
 	check(now().notes.empty() && near(now().length, 16.0) && now().chords, "without steps the roll is blank");
-	data.editedPattern.store(5);
+	data.editedScene.store(5);
 	frames(editor);
-	check(data.phrases.enabled(5, 0) && data.phrases.edit(5, 0).notes.empty(), "and so is a new pattern, with the roll open");
-	data.editedPattern.store(0);
+	check(data.phrases.enabled(5, 0) && data.phrases.edit(5, 0).notes.empty(), "and so is a new scene, with the roll open");
+	data.editedScene.store(0);
 	data.phrases.set(0, 0, [&] { auto p = now(); p.notes = {{0.0, 16.0, 48, 0.8f}}; p.arrange(); return p; }());
 	frames(editor);
 	bool hasTongue = false, hasJaw = false;
@@ -294,7 +294,7 @@ int main()
 		chord.chords = true;
 		chord.notes = {{0.0, 4.0, shown, 0.8f}, {1.0, 2.0, shown + 4, 0.8f}};
 		sequence.phrases.set(0, 0, chord);
-		sequence.phrasePattern.store(0);
+		sequence.phraseScene.store(0);
 		sequence.phrasePositions[0].store(1.5);
 		frames(editor);
 		auto *together = named<juce::Button>(editor, "Chords");
@@ -310,7 +310,7 @@ int main()
 			frames(editor);
 			check(now().chords && together->getToggleState(), "one undo gives the chord back");
 		}
-		sequence.phrasePattern.store(-1); // the player has just stopped, and its place is still there
+		sequence.phraseScene.store(-1); // the player has just stopped, and its place is still there
 		frames(editor);
 		sequence.phrasePositions[0].store(-1.0);
 		sequence.phrases.set(0, 0, written);

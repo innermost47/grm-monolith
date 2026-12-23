@@ -7,17 +7,17 @@
 
 namespace instrument
 {
-	// A pattern's own sound: every parameter's raw value, indexed like ParameterRegistry::definitions() (the
+	// A scene's own sound: every parameter's raw value, indexed like ParameterRegistry::definitions() (the
 	// session's ones are kept but never applied), the preset it was loaded from ("" when none), the names given to its
 	// instruments, and where a double-click brings its knobs back (KnobRests).
-	struct PatternSound
+	struct SceneSound
 	{
 		std::vector<float> values;
 		juce::String preset;
 		bool dirty = false;
 		GivenNames names;
 		std::vector<float> rests;
-		bool operator==(const PatternSound &other) const
+		bool operator==(const SceneSound &other) const
 		{
 			return values == other.values && preset == other.preset && dirty == other.dirty && names == other.names && rests == other.rests;
 		}

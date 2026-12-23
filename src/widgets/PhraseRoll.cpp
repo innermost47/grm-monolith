@@ -70,7 +70,7 @@ void PhraseRoll::follow()
 			still.push_back(*now);
 	}
 	taken = std::move(still);
-	const std::pair now{sheet.getPattern(), sheet.getTrack()};
+	const std::pair now{sheet.getScene(), sheet.getTrack()};
 	if (std::exchange(place, now) != now)
 	{
 		if (const auto &view = sheet.view(); view.high > view.low) // as this phrase was left

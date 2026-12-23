@@ -6,7 +6,7 @@
 
 namespace instrument
 {
-	// What was copied last in the sequencer, for every track and every pattern: steps on one side, a stretch of a phrase on the other.
+	// What was copied last in the sequencer, for every track and every scene: steps on one side, a stretch of a phrase on the other.
 	struct SequenceClipboard
 	{
 		StepClip steps;

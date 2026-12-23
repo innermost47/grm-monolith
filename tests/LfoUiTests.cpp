@@ -208,12 +208,12 @@ int main(int argc, char **argv)
 		phrase.enabled = true;
 		phrase.curve(LfoSize) = {{0.0, 0.2f, 0.0f}, {4.0, 0.6f, 0.0f}};
 		data.phrases.set(0, 0, phrase);
-		data.phrasePattern.store(0);
+		data.phraseScene.store(0);
 		data.phrasePositions[0].store(2.0);
 		data.curveTargets(0, 1)[0].store(LfoTension);
 		data.steps(0, 1)[3].gate.store(true);
 		data.steps(0, 1)[3].curves[0].store(0.5f);
-		data.playingPattern.store(0);
+		data.playingScene.store(0);
 		data.currentStep.store(3);
 		SequencePreview preview(state, data); // what every knob of the window reads
 		const auto played = [&](const char *id)
@@ -226,7 +226,7 @@ int main(int argc, char **argv)
 		check(tension && std::abs(*tension - 0.5f * state.getParameter("m2_tension")->getValue()) < 1e-4f, "the curve of the steps too");
 		data.phrasePositions[0].store(-1.0);
 		data.currentStep.store(-1);
-		data.playingPattern.store(-1);
+		data.playingScene.store(-1);
 		check(!played("m1_size") && !played("m2_tension"), "at rest, nothing moves them");
 	}
 

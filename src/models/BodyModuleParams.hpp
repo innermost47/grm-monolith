@@ -103,7 +103,7 @@ namespace instrument
 		// Whether it is sealed on the instrument by the lips.
 		bool pressesMouth() const { return exciter == ExciterLips && geom != GEOM_VOCAL_TRACT; }
 
-		// Whether `next` is another instrument (a preset or a pattern sound was loaded) rather than this one being
+		// Whether `next` is another instrument (a preset or a scene sound was loaded) rather than this one being
 		// edited: an edit moves one selector at a time.
 		bool replacedBy(const BodyModuleParams &next) const
 		{

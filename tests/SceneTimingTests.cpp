@@ -21,16 +21,16 @@ namespace
 		host.position.setBpm(120);
 		host.position.setIsPlaying(true);
 		host.position.setTimeSignature(juce::AudioPlayHead::TimeSignature{6, 8});
-		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("pattern-grid"));
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("scene-grid"));
 		processor->setPlayHead(&host);
 		constexpr int block = 257;
 		processor->setRateAndBufferSizeDetails(48000, block);
 		processor->prepareToPlay(48000, block);
 		auto &data = processor->getSequencerData();
 		data.setTiming({120.f, static_cast<std::int16_t>(standalone ? 608 : 0), false});
-		data.selectPattern(1);
+		data.selectScene(1);
 		data.setTiming({60.f, static_cast<std::int16_t>(SequencerGrid::signature(beats, 4)), true});
-		data.selectPattern(0);
+		data.selectScene(0);
 		data.liveMode.store(true);
 		data.isPlaying.store(true);
 		juce::AudioBuffer<float> audio(2, block);
@@ -40,7 +40,7 @@ namespace
 		{
 			if (start == block)
 			{
-				data.livePendingPattern.store(1);
+				data.livePendingScene.store(1);
 				data.tracks[0].requested.store(false);
 			}
 			host.position.setPpqPosition(start / 24000.0);
@@ -49,16 +49,16 @@ namespace
 			const int sample = start + block - 1;
 			const bool changed = sample >= 72000;
 			const int expected = changed ? ((sample - 72000) / interval) % (beats * 3) : sample / 6000;
-			if (data.currentStep.load() != expected || data.playingPattern.load() != int(changed) || data.tracks[0].running.load() == changed)
+			if (data.currentStep.load() != expected || data.playingScene.load() != int(changed) || data.tracks[0].running.load() == changed)
 			{
-				std::printf("sample %d expected step %d got %d, pattern %d\n", sample, expected, data.currentStep.load(), data.playingPattern.load());
+				std::printf("sample %d expected step %d got %d, scene %d\n", sample, expected, data.currentStep.load(), data.playingScene.load());
 				return false;
 			}
 		}
 		return true;
 	}
 
-	// A pattern with a track of three bars, then one with a track of two launched on the second bar of it: which step plays at each moment.
+	// A scene with a track of three bars, then one with a track of two launched on the second bar of it: which step plays at each moment.
 	bool checkBars(bool standalone)
 	{
 		using namespace instrument;
@@ -67,32 +67,32 @@ namespace
 		HostClock host;
 		host.position.setBpm(120);
 		host.position.setIsPlaying(true);
-		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("pattern-bars"));
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("scene-bars"));
 		processor->setPlayHead(&host);
 		processor->setRateAndBufferSizeDetails(48000, block);
 		processor->prepareToPlay(48000, block);
 		auto &data = processor->getSequencerData();
-		data.patterns[0].bars[1].store(3);
-		data.patterns[1].bars[2].store(2);
-		data.selectPattern(0);
+		data.scenes[0].bars[1].store(3);
+		data.scenes[1].bars[2].store(2);
+		data.selectScene(0);
 		data.liveMode.store(true);
 		data.isPlaying.store(true);
 		juce::AudioBuffer<float> audio(2, block);
 		juce::MidiBuffer midi;
-		const int from = standalone ? 0 : 4; // the bar the host starts at: the second of the pattern
+		const int from = standalone ? 0 : 4; // the bar the host starts at: the second of the scene
 		constexpr int CHANGE = 5;
 		for (int start = 0; start < 9 * bar; start += block)
 		{
 			if (start / bar == CHANGE - 1 && start % bar > bar / 2 && start % bar <= bar / 2 + block)
-				data.livePendingPattern.store(1);
+				data.livePendingScene.store(1);
 			host.position.setPpqPosition(from * 4.0 + start / 24000.0);
 			host.position.setPpqPositionOfLastBarStart(4.0 * (from + start / bar));
 			processor->processBlock(audio, midi);
 			const int sample = start + block - 1, at = sample / bar, inBar = sample % bar / step;
 			const int expected = (at < CHANGE ? (from + at) % 3 : (at - CHANGE) % 2) * SEQ_STEPS + inBar;
-			if (data.currentStep.load() != expected || data.playingPattern.load() != int(at >= CHANGE))
+			if (data.currentStep.load() != expected || data.playingScene.load() != int(at >= CHANGE))
 			{
-				std::printf("bar %d expected step %d got %d, pattern %d\n", at, expected, data.currentStep.load(), data.playingPattern.load());
+				std::printf("bar %d expected step %d got %d, scene %d\n", at, expected, data.currentStep.load(), data.playingScene.load());
 				return false;
 			}
 		}
@@ -109,7 +109,7 @@ namespace
 		HostClock host;
 		host.position.setBpm(bpm);
 		host.position.setIsPlaying(true);
-		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("pattern-timing"));
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("scene-timing"));
 		processor->setPlayHead(&host);
 		processor->setRateAndBufferSizeDetails(rate, blockSize);
 		processor->prepareToPlay(rate, blockSize);
@@ -132,8 +132,8 @@ namespace
 			if (attack < end)
 			{
 				if (nextBar > 0)
-					midi.addEvent(juce::MidiMessage::noteOff(1, SEQ_PATTERN_KEY_FIRST), attack - start);
-				midi.addEvent(juce::MidiMessage::noteOn(1, SEQ_PATTERN_KEY_FIRST, 1.0f), attack - start);
+					midi.addEvent(juce::MidiMessage::noteOff(1, SEQ_SCENE_KEY_FIRST), attack - start);
+				midi.addEvent(juce::MidiMessage::noteOn(1, SEQ_SCENE_KEY_FIRST, 1.0f), attack - start);
 				++nextBar;
 			}
 			processor->processBlock(audio, midi);

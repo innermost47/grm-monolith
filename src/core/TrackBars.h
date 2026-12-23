@@ -5,7 +5,7 @@
 
 namespace instrument
 {
-	// The bars of a track in the edited pattern: it turns on its own, however long the others are. Interface thread; a bar is
+	// The bars of a track in the edited scene: it turns on its own, however long the others are. Interface thread; a bar is
 	// written before the track reaches it.
 	class TrackBars
 	{

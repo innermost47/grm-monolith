@@ -64,7 +64,7 @@ void TrackGlance::readSteps(std::vector<Mark> &into) const
 
 void TrackGlance::readPhrase(std::vector<Mark> &into) const
 {
-	const auto phrase = data.phrases.get(data.editedPattern.load(), module);
+	const auto phrase = data.phrases.get(data.editedScene.load(), module);
 	if (phrase == nullptr || phrase->length <= 0.0)
 		return;
 	std::vector<int> notes;
@@ -78,9 +78,9 @@ void TrackGlance::readPhrase(std::vector<Mark> &into) const
 
 void TrackGlance::read()
 {
-	const bool written = data.phrases.enabled(data.editedPattern.load(), module);
+	const bool written = data.phrases.enabled(data.editedScene.load(), module);
 	const auto grid = data.trackGrid(module);
-	const auto phrase = written ? data.phrases.get(data.editedPattern.load(), module) : nullptr;
+	const auto phrase = written ? data.phrases.get(data.editedScene.load(), module) : nullptr;
 	const double count = phrase != nullptr ? phrase->length / grid.barQuarters() : grid.barCount();
 	const bool sounds = data.tracks[static_cast<std::size_t>(module)].running.load() && data.isAudible(module);
 	std::vector<Mark> now;
@@ -95,14 +95,14 @@ void TrackGlance::read()
 
 float TrackGlance::playhead() const
 {
-	const int pattern = data.editedPattern.load();
-	if (!data.phrases.enabled(pattern, module))
+	const int scene = data.editedScene.load();
+	if (!data.phrases.enabled(scene, module))
 	{
-		const int step = data.playingPattern.load() == pattern ? data.stepOf(module) : -1;
+		const int step = data.playingScene.load() == scene ? data.stepOf(module) : -1;
 		return step >= 0 ? static_cast<float>(step) / static_cast<float>(data.trackGrid(module).count()) : -1.0f;
 	}
-	const auto phrase = data.phrases.get(pattern, module);
-	const double now = data.phrasePattern.load() == pattern ? data.phrasePositions[static_cast<std::size_t>(module)].load() : -1.0;
+	const auto phrase = data.phrases.get(scene, module);
+	const double now = data.phraseScene.load() == scene ? data.phrasePositions[static_cast<std::size_t>(module)].load() : -1.0;
 	return now >= 0.0 && phrase != nullptr && phrase->length > 0.0 ? static_cast<float>(now / phrase->length) : -1.0f;
 }
 

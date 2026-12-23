@@ -9,7 +9,7 @@
 class RollChoice
 {
 public:
-	static instrument::RollKind of(const UiContext &ui, int track); // in the pattern on the desk
+	static instrument::RollKind of(const UiContext &ui, int track); // in the scene on the desk
 	static const char *refusal(const UiContext &ui, int track, instrument::RollKind kind); // why this track cannot take it, "" when it can
 	static void take(UiContext &ui, int track, instrument::RollKind kind);
 

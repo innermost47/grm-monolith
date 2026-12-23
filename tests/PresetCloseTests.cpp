@@ -81,7 +81,7 @@ namespace
 		if (!presets.saveUser("Piano") || !presets.isUserPreset() || presets.currentProgram() != 1)
 			return false;
 		processor->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
-		processor->syncPatternSound();
+		processor->syncSceneSound();
 		const bool restored = presets.currentName() == names[piano] && !presets.isUserPreset() &&
 			presets.currentProgram() == 2 + piano && presets.loadUser("Piano") && presets.isUserPreset();
 		return PresetLibrary(folder, PresetLibrary::Removal::Permanently).remove("Piano") && restored;
@@ -114,7 +114,7 @@ namespace
 		processor.reset();
 		auto restored = std::make_unique<GrmMonolithAudioProcessor>(folder);
 		restored->setStateInformation(snapshot.getData(), static_cast<int>(snapshot.getSize()));
-		restored->syncPatternSound();
+		restored->syncSceneSound();
 		auto &presets = restored->getPresetManager();
 		const auto *knob = restored->getAPVTS().getParameter("m1_hardness");
 		return presets.currentName() == "Test & Keys" && presets.isDirty() && knob->getValue() == 1.0f && presets.discardChanges() && knob->getValue() != 1.0f &&

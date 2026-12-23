@@ -50,13 +50,13 @@ namespace instrument
 		bool removeUser(const juce::String &name);
 		// The rests of the knobs of a preset, which an older session did not keep; none when there is no such preset.
 		KnobRests::Values restsOf(const juce::String &name) const;
-		// Shows `name` as the loaded preset without loading it (a pattern's sound came from it); "" or a preset
+		// Shows `name` as the loaded preset without loading it (a scene's sound came from it); "" or a preset
 		// deleted since: no preset.
 		void showLoaded(const juce::String &name);
 
 		// Called when the list of programs or the selected one changes by a save, a rename or a deletion.
 		std::function<void()> onProgramsChanged;
-		// Called after a preset is saved or renamed, so patterns attached to it follow the saved preset.
+		// Called after a preset is saved or renamed, so scenes attached to it follow the saved preset.
 		std::function<void(const juce::String &)> onPresetSaved;
 		std::function<void(const juce::String &, const juce::String &)> onPresetRenamed;
 

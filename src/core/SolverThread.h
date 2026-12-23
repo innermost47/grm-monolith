@@ -5,11 +5,11 @@
 #include <thread>
 #include <memory>
 #include "core/ParameterSource.h"
-#include "core/PatternSoundSolver.h"
+#include "core/SceneSoundSolver.h"
 #include "core/TripleBuffer.hpp"
 #include "models/MixLevels.hpp"
 #include "models/Model.hpp"
-#include "models/PatternModel.hpp"
+#include "models/SceneModel.hpp"
 #include "models/SequencerData.h"
 #include "models/Settings.hpp"
 #include "models/SolvedBodies.hpp"
@@ -19,12 +19,12 @@ namespace instrument
 	// Background worker: polls the parameters, solves the GRM network when they or the sample rate
 	// change, and publishes the resulting model to the audio thread through a triple buffer.
 	// A failed solve publishes nothing, so the audio thread keeps the last valid model. With the sequencer, it also
-	// stamps each model with the sound generation and solves the patterns' sounds ahead (PatternSoundSolver).
+	// stamps each model with the sound generation and solves the scenes' sounds ahead (SceneSoundSolver).
 	class SolverThread
 	{
 	public:
 		SolverThread(const ParameterSource &source, TripleBuffer<Model> &output, const SequencerData *sequencer = nullptr,
-					 TripleBuffer<PatternModel> *patternOutput = nullptr, TripleBuffer<SolvedBodies> *shown = nullptr,
+					 TripleBuffer<SceneModel> *sceneOutput = nullptr, TripleBuffer<SolvedBodies> *shown = nullptr,
 					 TripleBuffer<MixLevels> *faders = nullptr);
 		~SolverThread();
 
@@ -44,7 +44,7 @@ namespace instrument
 		const SequencerData *sequencer;
 		TripleBuffer<SolvedBodies> *shown; // the bodies alone, for the window
 		TripleBuffer<MixLevels> *faders;   // when only they have moved: nothing to solve
-		std::unique_ptr<PatternSoundSolver> patternSounds;
+		std::unique_ptr<SceneSoundSolver> sceneSounds;
 		std::atomic<bool> shouldStop{false};
 		std::atomic<double> sampleRate{0.0};
 		std::atomic<std::uint32_t> finished{0};

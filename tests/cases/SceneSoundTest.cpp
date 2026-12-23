@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "cases/PatternSoundTest.h"
+#include "cases/SceneSoundTest.h"
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -14,17 +14,17 @@
 #include "core/ModuleInstrument.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
-#include "core/PatternBank.h"
-#include "core/PatternSoundSolver.h"
-#include "core/PatternSoundSwitch.h"
-#include "core/PatternSoundSync.h"
+#include "core/SceneBank.h"
+#include "core/SceneSoundSolver.h"
+#include "core/SceneSoundSwitch.h"
+#include "core/SceneSoundSync.h"
 #include "core/RoomDesignCache.h"
 #include "core/SequencerPlayer.h"
 #include "core/TripleBuffer.hpp"
 #include "core/Tuning.h"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
-#include "models/PatternModel.hpp"
+#include "models/SceneModel.hpp"
 #include "models/SequencerData.h"
 #include "support/FakeParameterSource.h"
 #include "support/PitchDetector.h"
@@ -38,7 +38,7 @@ namespace grmtest
 
 		constexpr int NOTE = 60;
 		constexpr float OCTAVE_UP = 12.0f;
-		constexpr int PATTERN_A = 0, PATTERN_B = 3, UNTOUCHED = 9;
+		constexpr int SCENE_A = 0, SCENE_B = 3, UNTOUCHED = 9;
 		constexpr double LISTEN_FROM_SECONDS = 0.15, LISTEN_SECONDS = 0.2;
 		// The string's stiffness sharpens its upper octave by some tens of cents: the check only tells an octave (1200)
 		// from a unison (0).
@@ -71,18 +71,18 @@ namespace grmtest
 			return settings;
 		}
 
-		PatternSound stringSound(float pitch, const char *preset)
+		SceneSound stringSound(float pitch, const char *preset)
 		{
 			const auto settings = stringSettings(pitch);
-			PatternSound sound{{}, preset};
+			SceneSound sound{{}, preset};
 			for (const auto &def : ParameterRegistry::definitions())
 				sound.values.push_back(settings[def.id]);
 			return sound;
 		}
 
-		void gateFirstStep(SequencerData &data, int pattern)
+		void gateFirstStep(SequencerData &data, int scene)
 		{
-			auto &step = data.steps(pattern, 0)[0];
+			auto &step = data.steps(scene, 0)[0];
 			step.gate.store(true);
 			step.note.store(NOTE);
 		}
@@ -91,25 +91,25 @@ namespace grmtest
 		{
 			auto data = std::make_unique<SequencerData>();
 			const auto a = stringSound(0.0f, "A"), b = stringSound(OCTAVE_UP, "B");
-			bool ok = check(!data->sounds.has(PATTERN_A) && data->sounds.version(PATTERN_A) == 0, "a new pattern has no sound");
-			gateFirstStep(*data, PATTERN_A);
-			data->sounds.set(PATTERN_A, a);
-			const auto first = data->sounds.version(PATTERN_A);
-			data->sounds.set(PATTERN_A, a);
-			ok &= check(first != 0 && data->sounds.version(PATTERN_A) == first, "the same sound again keeps its version");
-			data->sounds.set(PATTERN_A, b);
-			ok &= check(data->sounds.version(PATTERN_A) != first && data->sounds.get(PATTERN_A)->preset == "B",
-						"a new sound gives the pattern a new version");
-			data->sounds.set(PATTERN_A, a);
+			bool ok = check(!data->sounds.has(SCENE_A) && data->sounds.version(SCENE_A) == 0, "a new scene has no sound");
+			gateFirstStep(*data, SCENE_A);
+			data->sounds.set(SCENE_A, a);
+			const auto first = data->sounds.version(SCENE_A);
+			data->sounds.set(SCENE_A, a);
+			ok &= check(first != 0 && data->sounds.version(SCENE_A) == first, "the same sound again keeps its version");
+			data->sounds.set(SCENE_A, b);
+			ok &= check(data->sounds.version(SCENE_A) != first && data->sounds.get(SCENE_A)->preset == "B",
+						"a new sound gives the scene a new version");
+			data->sounds.set(SCENE_A, a);
 
-			const int target = PatternBank::clone(*data, PATTERN_A);
-			ok &= check(target >= 0 && data->sounds.get(target)->values == a.values, "a clone takes the pattern's sound");
-			PatternBank::paste(*data, UNTOUCHED, PatternBank::copy(*data, UNTOUCHED + 1));
-			ok &= check(!data->sounds.has(UNTOUCHED), "pasting a pattern without a sound leaves none");
+			const int target = SceneBank::clone(*data, SCENE_A);
+			ok &= check(target >= 0 && data->sounds.get(target)->values == a.values, "a clone takes the scene's sound");
+			SceneBank::paste(*data, UNTOUCHED, SceneBank::copy(*data, UNTOUCHED + 1));
+			ok &= check(!data->sounds.has(UNTOUCHED), "pasting a scene without a sound leaves none");
 
 			auto copy = std::make_unique<SequencerData>();
 			copy->fromXml(*data->toXml());
-			const auto read = copy->sounds.get(PATTERN_A);
+			const auto read = copy->sounds.get(SCENE_A);
 			ok &= check(read && read->values == a.values && read->preset == "A" && copy->sounds.has(target) &&
 							!copy->sounds.has(UNTOUCHED),
 						"the sounds are saved with the session and read back");
@@ -119,15 +119,15 @@ namespace grmtest
 			older->getChildByName("PATTERN")->getChildByName("SOUND")->removeChildElement(param, true);
 			copy->fromXml(*older);
 			const auto &defs = ParameterRegistry::definitions();
-			ok &= check(copy->sounds.get(PATTERN_A)->values[indexOf("m1_pitch")] == defs[indexOf("m1_pitch")].defaultValue,
+			ok &= check(copy->sounds.get(SCENE_A)->values[indexOf("m1_pitch")] == defs[indexOf("m1_pitch")].defaultValue,
 						"a parameter missing from a saved sound (added since) takes its default");
 
-			data->resetPattern(PATTERN_A);
-			ok &= check(!data->sounds.has(PATTERN_A), "clearing a pattern clears its sound");
+			data->resetScene(SCENE_A);
+			ok &= check(!data->sounds.has(SCENE_A), "clearing a scene clears its sound");
 			return ok;
 		}
 
-		// The parameters (a fake), the preset shown, and the sync between them and the active pattern.
+		// The parameters (a fake), the preset shown, and the sync between them and the active scene.
 		struct Live
 		{
 			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
@@ -135,13 +135,13 @@ namespace grmtest
 			InstrumentNames names;
 			juce::String preset = "A";
 			bool dirty = false;
-			std::unique_ptr<PatternSoundSync> sync;
+			std::unique_ptr<SceneSoundSync> sync;
 
 			Live()
 			{
-				PatternSoundSync::Live live;
+				SceneSoundSync::Live live;
 				live.parameters = &parameters;
-				live.write = [this](const PatternSound &sound)
+				live.write = [this](const SceneSound &sound)
 				{
 					const auto &defs = ParameterRegistry::definitions();
 					for (std::size_t i = 0; i < defs.size(); ++i)
@@ -162,36 +162,36 @@ namespace grmtest
 					preset = name;
 					dirty = edited;
 				};
-				sync = std::make_unique<PatternSoundSync>(*data, std::move(live));
+				sync = std::make_unique<SceneSoundSync>(*data, std::move(live));
 			}
 			float tension() const { return parameters.valueAt(indexOf("m1_tension")); }
-			float storedTension(int pattern) const { return data->sounds.get(pattern)->values[indexOf("m1_tension")]; }
+			float storedTension(int scene) const { return data->sounds.get(scene)->values[indexOf("m1_tension")]; }
 		};
 
 		bool sessionKeepsLiveEdits()
 		{
 			Live live;
-			live.sync->update(PATTERN_A);
-			live.data->sounds.set(PATTERN_B, stringSound(0.0f, "Old"));
-			live.data->editedPattern.store(PATTERN_B);
+			live.sync->update(SCENE_A);
+			live.data->sounds.set(SCENE_B, stringSound(0.0f, "Old"));
+			live.data->editedScene.store(SCENE_B);
 			live.parameters.set("m1_tension", 152.0f);
 			live.sync->restoreSession(juce::String("Keys"), true);
-			live.sync->update(PATTERN_B);
+			live.sync->update(SCENE_B);
 			bool ok = check(live.preset == "Keys" && live.dirty && live.tension() == 152.0f &&
-							live.storedTension(PATTERN_B) == live.tension() && !live.data->sounds.has(PATTERN_A),
-							"session edits win over the older pattern snapshot on the first timer tick");
+							live.storedTension(SCENE_B) == live.tension() && !live.data->sounds.has(SCENE_A),
+							"session edits win over the older scene snapshot on the first timer tick");
 
 			Live restored;
 			restored.data->fromXml(*live.data->toXml());
 			restored.sync->restoreSession(std::nullopt, false);
-			ok &= check(restored.preset == "Keys" && restored.dirty, "an older session can recover the pattern's preset");
-			const auto edited = *restored.data->sounds.get(PATTERN_B);
-			restored.data->sounds.set(PATTERN_A, edited);
+			ok &= check(restored.preset == "Keys" && restored.dirty, "an older session can recover the scene's preset");
+			const auto edited = *restored.data->sounds.get(SCENE_B);
+			restored.data->sounds.set(SCENE_A, edited);
 			auto saved = edited;
 			saved.dirty = false;
 			restored.data->sounds.replacePreset(saved);
-			ok &= check(!restored.data->sounds.get(PATTERN_A)->dirty && !restored.data->sounds.get(PATTERN_B)->dirty,
-						"saving clears the edit mark on every linked pattern");
+			ok &= check(!restored.data->sounds.get(SCENE_A)->dirty && !restored.data->sounds.get(SCENE_B)->dirty,
+						"saving clears the edit mark on every linked scene");
 			restored.sync->restoreSession(juce::String(), false);
 			ok &= check(restored.preset.isEmpty() && !restored.dirty, "an unnamed session stays unnamed");
 			return ok;
@@ -210,30 +210,30 @@ namespace grmtest
 
 			Live live;
 			auto &data = *live.data;
-			gateFirstStep(data, PATTERN_A);
-			gateFirstStep(data, PATTERN_B);
-			live.sync->update(PATTERN_A);
+			gateFirstStep(data, SCENE_A);
+			gateFirstStep(data, SCENE_B);
+			live.sync->update(SCENE_A);
 			live.names.give(0, {"  Grand sitar ", sitar});
 			ok &= check(live.names.given(0, sitar) == "Grand sitar" && live.names.given(0, idOf(strings)).isEmpty() && live.names.given(1, sitar).isEmpty(),
 						"a name is that of one instrument of one module");
-			const auto version = data.sounds.version(PATTERN_A);
-			live.sync->update(PATTERN_A);
-			ok &= check(data.sounds.get(PATTERN_A)->names[0].instrument.name == "Grand sitar" && data.sounds.version(PATTERN_A) == version, "it goes into the pattern's sound, which is not solved again");
+			const auto version = data.sounds.version(SCENE_A);
+			live.sync->update(SCENE_A);
+			ok &= check(data.sounds.get(SCENE_A)->names[0].instrument.name == "Grand sitar" && data.sounds.version(SCENE_A) == version, "it goes into the scene's sound, which is not solved again");
 
-			live.sync->update(PATTERN_B);
+			live.sync->update(SCENE_B);
 			live.preset = "Other";
 			live.names.set({});
-			live.sync->update(PATTERN_B);
-			live.sync->update(PATTERN_A);
-			ok &= check(live.names.given(0, sitar) == "Grand sitar", "back on its pattern, it is there again");
-			live.sync->update(PATTERN_B);
-			ok &= check(live.names.given(0, sitar).isEmpty(), "the other pattern has none");
+			live.sync->update(SCENE_B);
+			live.sync->update(SCENE_A);
+			ok &= check(live.names.given(0, sitar) == "Grand sitar", "back on its scene, it is there again");
+			live.sync->update(SCENE_B);
+			ok &= check(live.names.given(0, sitar).isEmpty(), "the other scene has none");
 
 			auto copy = std::make_unique<SequencerData>();
 			copy->fromXml(*data.toXml());
-			ok &= check(copy->sounds.get(PATTERN_A)->names == data.sounds.get(PATTERN_A)->names && copy->sounds.get(PATTERN_B)->names == GivenNames{}, "the session keeps it");
+			ok &= check(copy->sounds.get(SCENE_A)->names == data.sounds.get(SCENE_A)->names && copy->sounds.get(SCENE_B)->names == GivenNames{}, "the session keeps it");
 
-			auto named = data.sounds.get(PATTERN_A)->names;
+			auto named = data.sounds.get(SCENE_A)->names;
 			named[1].pads[5] = {"Dhun", Drums::strokeId(DrumTabla, {}, 5)};
 			juce::XmlElement sound("PARAMS");
 			InstrumentNames::write(sound, named);
@@ -254,7 +254,7 @@ namespace grmtest
 			return ok;
 		}
 
-		bool activePatternOwnsTheSound()
+		bool activeSceneOwnsTheSound()
 		{
 			Live live;
 			auto &data = *live.data;
@@ -263,56 +263,56 @@ namespace grmtest
 
 			live.parameters.set("m1_tension", 100.0f);
 			for (int p = 0; p < 3; ++p)
-				live.sync->update(p); // patterns 1 to 3 made under preset A
+				live.sync->update(p); // scenes 1 to 3 made under preset A
 			live.sync->update(3);
-			live.preset = "B"; // then preset B loaded on pattern 4
+			live.preset = "B"; // then preset B loaded on scene 4
 			live.parameters.set("m1_tension", 200.0f);
 			live.sync->update(3);
 			bool ok = check(live.storedTension(0) == 100.0f && live.storedTension(2) == 100.0f &&
 								data.sounds.get(2)->preset == "A" && live.storedTension(3) == 200.0f &&
 								data.sounds.get(3)->preset == "B",
-							"patterns 1-3 keep preset A's sound, pattern 4 preset B's");
+							"scenes 1-3 keep preset A's sound, scene 4 preset B's");
 
 			const auto generation = data.soundGeneration.load();
 			live.sync->update(1);
 			ok &= check(live.tension() == 100.0f && live.preset == "A" && data.soundGeneration.load() > generation,
-						"back on pattern 2, the parameters and the preset shown are its own");
+						"back on scene 2, the parameters and the preset shown are its own");
 
 			live.parameters.set("m1_tension", 150.0f);
 			live.sync->update(1);
 			live.sync->update(3);
 			ok &= check(live.storedTension(1) == 150.0f && live.tension() == 200.0f,
-						"a knob turned on a pattern stays with it when another one plays");
+						"a knob turned on a scene stays with it when another one plays");
 
 			live.sync->update(UNTOUCHED);
 			ok &= check(live.tension() == 200.0f && !data.sounds.has(UNTOUCHED),
-						"an untouched pattern keeps the sound playing and takes none");
+						"an untouched scene keeps the sound playing and takes none");
 			return ok;
 		}
 
-		// An engine, the patterns' sounds solved ahead and the player, as the processor wires them.
+		// An engine, the scenes' sounds solved ahead and the player, as the processor wires them.
 		struct Stage
 		{
 			std::unique_ptr<Engine> engine = std::make_unique<Engine>();
 			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
-			std::unique_ptr<TripleBuffer<PatternModel>> solved = std::make_unique<TripleBuffer<PatternModel>>();
-			std::unique_ptr<PatternSoundSwitch> soundSwitch = std::make_unique<PatternSoundSwitch>(*data, *solved);
-			std::unique_ptr<PatternSoundSolver> solver = std::make_unique<PatternSoundSolver>(*data, *solved);
+			std::unique_ptr<TripleBuffer<SceneModel>> solved = std::make_unique<TripleBuffer<SceneModel>>();
+			std::unique_ptr<SceneSoundSwitch> soundSwitch = std::make_unique<SceneSoundSwitch>(*data, *solved);
+			std::unique_ptr<SceneSoundSolver> solver = std::make_unique<SceneSoundSolver>(*data, *solved);
 			std::unique_ptr<RoomDesignCache> roomCache = std::make_unique<RoomDesignCache>();
 			SequencerPlayer player;
 
-			explicit Stage(bool patternHasSound)
+			explicit Stage(bool sceneHasSound)
 			{
 				engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 				auto current = std::make_unique<Model>();
 				NetworkSolver::solve(stringSettings(0.0f), DEFAULT_SAMPLE_RATE, *current);
 				engine->updateModel(*current);
 				player.attachSounds(soundSwitch.get());
-				gateFirstStep(*data, PATTERN_B);
-				if (patternHasSound)
-					data->sounds.set(PATTERN_B, stringSound(OCTAVE_UP, "B"));
+				gateFirstStep(*data, SCENE_B);
+				if (sceneHasSound)
+					data->sounds.set(SCENE_B, stringSound(OCTAVE_UP, "B"));
 			}
-			void pressKey() { player.patternKey(SEQ_PATTERN_KEY_FIRST + PATTERN_B, true, *engine); }
+			void pressKey() { player.sceneKey(SEQ_SCENE_KEY_FIRST + SCENE_B, true, *engine); }
 			void solve() { solver->update(DEFAULT_SAMPLE_RATE, roomCache.get()); }
 			void barLine()
 			{
@@ -358,24 +358,24 @@ namespace grmtest
 			// The two first notes compared with each other: the same string, its own sound an octave up.
 			std::printf("    first note: %.1f Hz with its own sound (an octave up), %.1f Hz without one (%+.0f cents apart)\n",
 						switched, kept, cents(switched, kept));
-			bool ok = check(std::abs(cents(switched, kept) - 1200.0) < MAX_PITCH_ERROR_CENTS && own.data->soundPattern.load() == PATTERN_B,
-							"a pattern starting at its bar line plays its first note with its own sound");
-			ok &= check(none.data->soundPattern.load() == PATTERN_B && !none.data->sounds.has(PATTERN_B),
-						"a pattern without a sound plays on with the current one");
+			bool ok = check(std::abs(cents(switched, kept) - 1200.0) < MAX_PITCH_ERROR_CENTS && own.data->soundScene.load() == SCENE_B,
+							"a scene starting at its bar line plays its first note with its own sound");
+			ok &= check(none.data->soundScene.load() == SCENE_B && !none.data->sounds.has(SCENE_B),
+						"a scene without a sound plays on with the current one");
 
 			Stage late(true);
 			late.pressKey();
 			late.barLine(); // the key came too late: nothing solved yet
-			const bool startedOnTime = late.data->playingPattern.load() == PATTERN_B && late.data->soundPattern.load() != PATTERN_B;
+			const bool startedOnTime = late.data->playingScene.load() == SCENE_B && late.data->soundScene.load() != SCENE_B;
 			late.solve();
 			late.soundSwitch->beginBlock(*late.engine);
-			ok &= check(startedOnTime && late.data->soundPattern.load() == PATTERN_B,
-						"a sound solved too late: the pattern starts on time, its sound follows as soon as it is ready");
+			ok &= check(startedOnTime && late.data->soundScene.load() == SCENE_B,
+						"a sound solved too late: the scene starts on time, its sound follows as soon as it is ready");
 
 			Model fromParameters;
 			fromParameters.generation = own.data->soundGeneration.load();
 			const bool stale = !own.soundSwitch->accepts(fromParameters.generation);
-			own.data->soundGeneration.fetch_add(1); // PatternSoundSync wrote the pattern's sound into the parameters
+			own.data->soundGeneration.fetch_add(1); // SceneSoundSync wrote the scene's sound into the parameters
 			fromParameters.generation = own.data->soundGeneration.load();
 			ok &= check(stale && own.soundSwitch->accepts(fromParameters.generation),
 						"a model solved from the parameters before they hold the new sound is refused, a newer one taken");
@@ -383,11 +383,11 @@ namespace grmtest
 		}
 	}
 
-	bool PatternSoundTest::run()
+	bool SceneSoundTest::run()
 	{
 		bool ok = soundsAreKept();
 		ok &= sessionKeepsLiveEdits();
-		ok &= activePatternOwnsTheSound();
+		ok &= activeSceneOwnsTheSound();
 		ok &= namesGoWithTheSound();
 		ok &= soundSwitchesAtTheBar();
 		return ok;

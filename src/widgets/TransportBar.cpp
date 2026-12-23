@@ -14,7 +14,7 @@ TransportBar::TransportBar(UiContext &context)
 	  undo(ui::IconId::arrowCounterClockwise, "Undo (Ctrl+Z)"), redo(ui::IconId::arrowClockwise, "Redo (Ctrl+Y)"),
 	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar)", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  record(ui::IconId::record, "Record: while the sequencer plays, the knobs the composer moves are written as curves, on the four modules. The keys played go in the phrase that is open.", IconButton::Behaviour::momentary),
-	  metronome(context), place(context), keys("Keys play", {"Notes", "Patterns"}), load(context),
+	  metronome(context), place(context), keys("Keys play", {"Notes", "Scenes"}), load(context),
 	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value) { keys.choose(juce::roundToInt(value), false); })
 {
 	undo.setName("Undo");
@@ -68,7 +68,7 @@ TransportBar::TransportBar(UiContext &context)
 	triplets.setTooltip("Triplets: divide each denominator unit into three steps");
 	triplets.onClick = [this] { setTiming([](auto &t) { t.triplets = !t.triplets; }); };
 
-	keys.setTooltip("What the MIDI keys play: notes, or patterns. Right-click: MIDI Learn.");
+	keys.setTooltip("What the MIDI keys play: notes, or scenes. Right-click: MIDI Learn.");
 	keys.setLit(juce::Colour(ui::palette().gold), juce::Colour(ui::palette().obsidian));
 	keys.onChoose = [this](int index) { keysLink.setValueAsCompleteGesture(static_cast<float>(index)); };
 	keys.addMouseListener(this, true);
@@ -81,7 +81,7 @@ TransportBar::TransportBar(UiContext &context)
 
 TransportBar::~TransportBar() { ui.frames.remove(this); }
 
-void TransportBar::setTiming(const std::function<void(instrument::PatternTiming &)> &change)
+void TransportBar::setTiming(const std::function<void(instrument::SceneTiming &)> &change)
 {
 	ui.processor.edits().beginSequence();
 	auto timing = data.timing();

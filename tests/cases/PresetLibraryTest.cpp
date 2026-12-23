@@ -48,7 +48,7 @@ namespace grmtest
 							 "the MIDI mode is a parameter (automatable) of the session, a body's tension of the sound");
 
 			auto playing = state(80.0f);
-			addParam(playing, SEQ_MIDI_MODE_ID, static_cast<float>(SEQ_MIDI_MODE_PATTERNS));
+			addParam(playing, SEQ_MIDI_MODE_ID, static_cast<float>(SEQ_MIDI_MODE_SCENES));
 			const auto saved = PresetState::sound(playing);
 			ok &= expect(valueOf(*saved, "m1_tension", -1.0f) == 80.0f && valueOf(*saved, SEQ_MIDI_MODE_ID, -1.0f) == -1.0f,
 						 "a saved preset keeps the sound, not the MIDI mode");
@@ -57,7 +57,7 @@ namespace grmtest
 			addParam(older, SEQ_MIDI_MODE_ID, static_cast<float>(SEQ_MIDI_MODE_NOTES)); // a preset saved before the filter
 			PresetState::keepSession(older, playing);
 			ok &= expect(valueOf(older, "m1_tension", -1.0f) == 3048.0f &&
-							 valueOf(older, SEQ_MIDI_MODE_ID, -1.0f) == static_cast<float>(SEQ_MIDI_MODE_PATTERNS),
+							 valueOf(older, SEQ_MIDI_MODE_ID, -1.0f) == static_cast<float>(SEQ_MIDI_MODE_SCENES),
 						 "loading a preset changes the sound and leaves the MIDI mode as it is");
 			return ok;
 		}

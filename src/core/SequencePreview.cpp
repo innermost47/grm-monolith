@@ -11,7 +11,7 @@ namespace instrument
 	{
 		listCurves();
 		positions.clear();
-		const int pattern = data.playingPattern.load();
+		const int scene = data.playingScene.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto index = static_cast<std::size_t>(t);
@@ -19,10 +19,10 @@ namespace instrument
 			const bool plays = data.tracks[index].running.load() && data.isAudible(t);
 			if (plays && data.phrasePositions[index].load() >= 0.0)
 				readPhrase(t);
-			if (plays && step >= 0 && pattern >= 0 && !data.phrases.enabled(pattern, t))
+			if (plays && step >= 0 && scene >= 0 && !data.phrases.enabled(scene, t))
 			{
-				if (data.steps(pattern, t)[static_cast<std::size_t>(step)].gate.load())
-					touches[index] = data.touch(pattern, t, step);
+				if (data.steps(scene, t)[static_cast<std::size_t>(step)].gate.load())
+					touches[index] = data.touch(scene, t, step);
 				readSteps(t);
 			}
 			else
@@ -34,7 +34,7 @@ namespace instrument
 	{
 		std::array<PhraseBank::Shared, SEQ_TRACKS> now;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			now[static_cast<std::size_t>(t)] = data.phrases.get(data.editedPattern.load(), t);
+			now[static_cast<std::size_t>(t)] = data.phrases.get(data.editedScene.load(), t);
 		if (now == listed)
 			return;
 		listed = std::move(now);
@@ -48,8 +48,8 @@ namespace instrument
 
 	void SequencePreview::readPhrase(int t)
 	{
-		const int pattern = data.phrasePattern.load();
-		const auto phrase = pattern >= 0 ? data.phrases.get(pattern, t) : nullptr; // the player may stop between two reads
+		const int scene = data.phraseScene.load();
+		const auto phrase = scene >= 0 ? data.phrases.get(scene, t) : nullptr; // the player may stop between two reads
 		if (phrase == nullptr)
 			return;
 		const double position = data.phrasePositions[static_cast<std::size_t>(t)].load();

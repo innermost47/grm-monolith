@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 #include "core/ParameterRegistry.h"
 #include <cstdio>
 
@@ -69,15 +69,15 @@ int main()
 		  seq.steps(0)[0].velocity.load() == 0.3f && seq.liveMode.load(), "grid redo restores the entire gesture");
 
 	edits.beginSequence(1);
-	instrument::PatternBank::clone(seq, 0);
-	seq.editedPattern.store(1);
+	instrument::SceneBank::clone(seq, 0);
+	seq.editedScene.store(1);
 	edits.endSequence();
-	check(key('Z') && !seq.isEdited(1) && seq.editedPattern.load() == 0 && key('Y') &&
-		  seq.isEdited(1) && seq.editedPattern.load() == 1, "clone undo and redo with selection");
+	check(key('Z') && !seq.isEdited(1) && seq.editedScene.load() == 0 && key('Y') &&
+		  seq.isEdited(1) && seq.editedScene.load() == 1, "clone undo and redo with selection");
 	gesture(0.8f);
-	processor->syncPatternSound();
+	processor->syncSceneSound();
 	check(key('Z') && seq.sounds.get(0) == seq.sounds.get(1) && param->getValue() == 0.25f,
-		  "linked patterns follow edits");
+		  "linked scenes follow edits");
 	learn.startLearn(1);
 	learn.processMidiMessage(juce::MidiMessage::controllerEvent(1, 21, 64));
 	check(key('Z') && learn.getMappedCC(1) == -1 && key('Y') && learn.getMappedCC(1) == 21, "MIDI learn");

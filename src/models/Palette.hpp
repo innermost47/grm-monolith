@@ -25,7 +25,7 @@ namespace ui
 		std::uint32_t amber = 0xffE0A860;
 		std::uint32_t amberWarm = 0xffDFA35E;
 		std::uint32_t gold = 0xffD9A54E;
-		std::uint32_t goldLight = 0xffF0D08A; // the playing pattern's fill, bordered in gold
+		std::uint32_t goldLight = 0xffF0D08A; // the playing scene's fill, bordered in gold
 		std::uint32_t mauve = 0xff9C86B8;
 		std::uint32_t teal = 0xff79A9AA;
 		std::uint32_t cyan = 0xff8FBFC0;

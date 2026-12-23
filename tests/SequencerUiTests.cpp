@@ -100,7 +100,7 @@ int main()
 	const auto playhead = [&](int step)
 	{
 		data.isPlaying.store(true);
-		data.playingPattern.store(0);
+		data.playingScene.store(0);
 		data.currentStep.store(step);
 		frames(*w.editor, 1);
 		return loop.first();
@@ -115,9 +115,9 @@ int main()
 		follow->setToggleState(false, juce::sendNotificationSync);
 	check(!w.processor->viewState().pagesFollow.load(), "they can be asked not to");
 	check(playhead(SEQ_STEPS + 1) == 0, "then they stay");
-	data.selectPattern(3);
+	data.selectScene(3);
 	frames(*w.editor);
-	check(&w.lane(1) == &lane && bars(1) == 1 && dial.shown().bars == 1, "another pattern has its own bars");
+	check(&w.lane(1) == &lane && bars(1) == 1 && dial.shown().bars == 1, "another scene has its own bars");
 
 	auto &step = data.steps(1)[4];
 	const auto field = lane.field(4);
@@ -193,12 +193,12 @@ int main()
 	w.lane(1);
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
-	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled(data.editedPattern.load(), 1), "one is taken, the phrase is back");
+	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled(data.editedScene.load(), 1), "one is taken, the phrase is back");
 
 	const auto openRoll = [&]() -> PhraseRoll * { auto *editor = named<PhraseEditor>(*w.editor, "Phrase editor"); return editor != nullptr ? findVisible<PhraseRoll>(*editor, [](const auto &) { return true; }) : nullptr; };
 	{
 		// A drone is drawn as one line.
-		const int here = data.editedPattern.load();
+		const int here = data.editedScene.load();
 		const auto before = data.phrases.edit(here, 1);
 		press(*w.editor, "Roll");
 		check(!named<juce::Button>(*w.editor, "Use Strings roll")->isEnabled(), "strings need a tanpura, and the card says so");
@@ -229,7 +229,7 @@ int main()
 
 	{
 		// In Focus, the roll is that of the module that is shown.
-		const int here = data.editedPattern.load();
+		const int here = data.editedScene.load();
 		const auto rolls = [&] { auto *open = named<PhraseEditor>(*w.editor, "Phrase editor"); return open != nullptr ? open->openedTrack() : -1; };
 		const auto focus = [&](int module)
 		{
@@ -307,7 +307,7 @@ int main()
 	press(*w.editor, "Roll");
 	press(*w.editor, "Use Piano roll");
 	frames(*w.editor);
-	check(state.getRawParameterValue("m4_tanpura_auto")->load() < 0.5f && data.phrases.enabled(data.editedPattern.load(), 3) && openRoll() != nullptr, "a tanpura takes a piano roll");
+	check(state.getRawParameterValue("m4_tanpura_auto")->load() < 0.5f && data.phrases.enabled(data.editedScene.load(), 3) && openRoll() != nullptr, "a tanpura takes a piano roll");
 	press(*w.editor, "Roll");
 	press(*w.editor, "Use Strings roll");
 	frames(*w.editor);
@@ -401,11 +401,11 @@ int main()
 	const auto follows = [&](const PhraseSheet &sheet, bool asked)
 	{
 		w.processor->viewState().pagesFollow.store(asked);
-		data.phrasePattern.store(3);
+		data.phraseScene.store(3);
 		data.phrasePositions[1].store(13.0);
 		frames(*w.editor, 2);
 		const bool there = sheet.view().start <= 13.0 && sheet.view().end >= 13.0;
-		data.phrasePattern.store(-1);
+		data.phraseScene.store(-1);
 		return there;
 	};
 	for (int i = 0; i < 8 && written->getSheet().view().end >= 13.0; ++i)
@@ -422,9 +422,9 @@ int main()
 	check(press(*written, "m2_open_roll") && named<PhraseEditor>(*w.editor, "Phrase editor") != nullptr && named<PhraseCurve>(*w.editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoHardness))) != nullptr,
 		  "its corner opens the roll, with that curve");
 
-	// Steps are selected, copied and pasted: in another bar, on another track, in another pattern.
+	// Steps are selected, copied and pasted: in another bar, on another track, in another scene.
 	press(*w.editor, "Close");
-	data.selectPattern(6);
+	data.selectScene(6);
 	frames(*w.editor);
 	auto &dock = *named<SequencerDock>(*w.editor, "Sequencer dock");
 	auto &one = w.lane(0);
@@ -467,9 +467,9 @@ int main()
 	check(lit(1, {1, SEQ_STEPS + 1}) && two.getLoop().first() == SEQ_STEPS, "and duplicates the bar in sight");
 	press(*w.editor, "m2_bar_more");
 	frames(*w.editor);
-	data.selectPattern(7);
+	data.selectScene(7);
 	frames(*w.editor);
-	check(key(juce::KeyPress::escapeKey, 0) && press(*w.editor, "Paste") && lit(1, {1}), "another pattern takes them too");
+	check(key(juce::KeyPress::escapeKey, 0) && press(*w.editor, "Paste") && lit(1, {1}), "another scene takes them too");
 	// The same buttons work on a roll: the bars in sight when nothing is chosen, with their curves.
 	press(*w.editor, "m2_phrase");
 	frames(*w.editor);

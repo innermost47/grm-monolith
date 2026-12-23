@@ -14,8 +14,8 @@ namespace instrument
 			sounding[t] = tied[t] = false;
 		}
 		launcher.reset();
-		patternStep = 0;
-		livePattern = -1;
+		sceneStep = 0;
+		liveScene = -1;
 		if (sounds != nullptr)
 			sounds->reset();
 	}
@@ -26,50 +26,50 @@ namespace instrument
 		return scheduler.process(transport, sampleRate, numSamples, events, MAX_STEP_EVENTS_PER_BLOCK, allowLateKey);
 	}
 
-	void SequencerPlayer::patternKey(int note, bool pressed, SequencerData &data, Engine &engine)
+	void SequencerPlayer::sceneKey(int note, bool pressed, SequencerData &data, Engine &engine)
 	{
-		const int pattern = note - SEQ_PATTERN_KEY_FIRST;
-		if (pattern < 0 || pattern >= SEQ_PATTERNS)
+		const int scene = note - SEQ_SCENE_KEY_FIRST;
+		if (scene < 0 || scene >= SEQ_SCENES)
 			return;
 		if (data.liveMode.load())
 		{
 			if (pressed)
 			{
 				if (sounds != nullptr)
-					sounds->request(pattern);
-				data.livePendingPattern.store(pattern);
+					sounds->request(scene);
+				data.livePendingScene.store(scene);
 			}
-			return; // launch notes are momentary; the pattern keeps playing until another one is launched
+			return; // launch notes are momentary; the scene keeps playing until another one is launched
 		}
-		patternKey(note, pressed, engine);
+		sceneKey(note, pressed, engine);
 	}
 
-	void SequencerPlayer::patternKey(int note, bool pressed, Engine &engine)
+	void SequencerPlayer::sceneKey(int note, bool pressed, Engine &engine)
 	{
-		const int pattern = note - SEQ_PATTERN_KEY_FIRST;
-		if (pattern < 0 || pattern >= SEQ_PATTERNS)
+		const int scene = note - SEQ_SCENE_KEY_FIRST;
+		if (scene < 0 || scene >= SEQ_SCENES)
 			return;
 		if (pressed)
 		{
-			// A repeated note-on for the active key must not rewind the running pattern.
-			if (pattern == launcher.playing())
+			// A repeated note-on for the active key must not rewind the running scene.
+			if (scene == launcher.playing())
 				return;
-			launcher.press(pattern);
-			patternStep = 0;
+			launcher.press(scene);
+			sceneStep = 0;
 			releaseAll(engine);
 		}
-		else if (launcher.release(pattern))
+		else if (launcher.release(scene))
 		{
-			patternStep = 0;
+			sceneStep = 0;
 			releaseAll(engine);
 		}
 		if (sounds != nullptr)
 			sounds->request(launcher.next()); // solve before the next sequencer step
 	}
 
-	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step, bool patternsMode)
+	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, int step, bool scenesMode)
 	{
-		const bool bar = step % barSteps == 0; // what was asked for starts there, wherever its pattern stands
+		const bool bar = step % barSteps == 0; // what was asked for starts there, wherever its scene stands
 		bool launched = false;
 		if (bar)
 			for (auto &track : data.tracks)
@@ -77,45 +77,45 @@ namespace instrument
 		const bool liveMode = data.liveMode.load();
 		if (!liveMode)
 		{
-			livePattern = -1;
-			data.livePendingPattern.store(-1);
+			liveScene = -1;
+			data.livePendingScene.store(-1);
 		}
 		else if (bar)
 		{
-			const int requested = data.livePendingPattern.exchange(-1);
-			if (requested >= 0 && requested < SEQ_PATTERNS && (step == 0 || requested != livePattern))
+			const int requested = data.livePendingScene.exchange(-1);
+			if (requested >= 0 && requested < SEQ_SCENES && (step == 0 || requested != liveScene))
 			{
 				launched = true;
-				livePattern = requested;
-				data.selectPattern(requested);
+				liveScene = requested;
+				data.selectScene(requested);
 				releaseAll(engine);
 			}
 		}
-		if (liveMode && livePattern < 0)
+		if (liveMode && liveScene < 0)
 		{
-			livePattern = data.editedPattern.load();
+			liveScene = data.editedScene.load();
 		}
 
-		const bool liveLaunchActive = liveMode && livePattern >= 0;
-		const int pattern = liveLaunchActive ? livePattern : patternsMode ? launcher.playing() : data.editedPattern.load();
-		data.playingPattern.store(pattern);
-		if (pattern < 0)
+		const bool liveLaunchActive = liveMode && liveScene >= 0;
+		const int scene = liveLaunchActive ? liveScene : scenesMode ? launcher.playing() : data.editedScene.load();
+		data.playingScene.store(scene);
+		if (scene < 0)
 		{
 			data.currentStep.store(-1);
 			releaseAll(engine);
 			return;
 		}
 
-		const int patternPosition = (patternsMode && !liveLaunchActive ? patternStep : launched ? 0 : step) % data.grid(pattern).count();
-		data.currentStep.store(patternPosition);
-		if ((patternsMode || liveLaunchActive) && patternPosition == 0 && sounds != nullptr)
-			sounds->startPattern(pattern, engine); // its own sound, before its first note
-		if (patternsMode)
-			++patternStep;
+		const int scenePosition = (scenesMode && !liveLaunchActive ? sceneStep : launched ? 0 : step) % data.grid(scene).count();
+		data.currentStep.store(scenePosition);
+		if ((scenesMode || liveLaunchActive) && scenePosition == 0 && sounds != nullptr)
+			sounds->startScene(scene, engine); // its own sound, before its first note
+		if (scenesMode)
+			++sceneStep;
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			if (data.phrases.enabled(pattern, t))
+			if (data.phrases.enabled(scene, t))
 			{
 				// PhrasePlayer has this track.
 				if (sounding[t])
@@ -124,31 +124,31 @@ namespace instrument
 				sounding[t] = tied[t] = false;
 				continue;
 			}
-			const int count = data.trackGrid(pattern, t).count(), place = patternPosition % count;
-			const auto &s = data.steps(pattern, t)[static_cast<size_t>(place)];
+			const int count = data.trackGrid(scene, t).count(), place = scenePosition % count;
+			const auto &s = data.steps(scene, t)[static_cast<size_t>(place)];
 			const bool enabled = data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
 			const bool strikes = enabled && s.gate.load() && engine.strikes(t, s.note.load());
 			if (strikes)
 				engine.strikeSequencerModule(t, s.note.load(), s.velocity.load()); // beside the melody: a rest for it
 			const bool plays = enabled && s.gate.load() && !strikes;
 			// A held attack crosses rests and its own loop boundary, until another attack or a stop.
-			if (enabled && sounding[t] && heldStep[t] && heldPattern[t] == pattern)
+			if (enabled && sounding[t] && heldStep[t] && heldScene[t] == scene)
 			{
 				const int previous = heldStep[t] - 1;
-				const auto &source = data.steps(pattern, t)[previous];
+				const auto &source = data.steps(scene, t)[previous];
 				if (previous < count && source.gate.load() && source.hold.load() && (!plays || previous == place))
 					continue;
 			}
 			heldStep[t] = plays && s.hold.load() ? place + 1 : 0;
-			heldPattern[t] = pattern;
+			heldScene[t] = scene;
 			if (plays && sounding[t] && tied[t])
-				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, place));
+				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(scene, t, place));
 			else
 			{
 				if (sounding[t])
 					engine.releaseSequencerModule(t);
 				if (plays)
-					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, t, place));
+					engine.triggerSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(scene, t, place));
 			}
 			sounding[t] = plays;
 			tied[t] = plays && s.slide.load();
@@ -172,13 +172,13 @@ namespace instrument
 		releaseAll(engine);
 		for (auto &track : data.tracks)
 			track.running.store(track.requested.load());
-		patternStep = 0;
-		livePattern = -1;
+		sceneStep = 0;
+		liveScene = -1;
 
-		const int pending = data.livePendingPattern.exchange(-1);
-		if (pending >= 0 && pending < SEQ_PATTERNS)
+		const int pending = data.livePendingScene.exchange(-1);
+		if (pending >= 0 && pending < SEQ_SCENES)
 		{
-			data.selectPattern(pending);
+			data.selectScene(pending);
 			if (sounds != nullptr)
 				sounds->request(pending);
 		}

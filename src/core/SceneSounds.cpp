@@ -1,54 +1,54 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/PatternSounds.h"
+#include "core/SceneSounds.h"
 #include "core/ParameterRegistry.h"
 
 namespace instrument
 {
 	namespace
 	{
-		bool isPattern(int pattern) { return pattern >= 0 && pattern < SEQ_PATTERNS; }
+		bool isScene(int scene) { return scene >= 0 && scene < SEQ_SCENES; }
 	}
 
-	std::uint32_t PatternSounds::version(int pattern) const
+	std::uint32_t SceneSounds::version(int scene) const
 	{
-		return isPattern(pattern) ? versions[static_cast<size_t>(pattern)].load() : 0;
+		return isScene(scene) ? versions[static_cast<size_t>(scene)].load() : 0;
 	}
 
-	std::optional<PatternSound> PatternSounds::get(int pattern) const
+	std::optional<SceneSound> SceneSounds::get(int scene) const
 	{
-		if (!isPattern(pattern))
+		if (!isScene(scene))
 			return std::nullopt;
 		const std::lock_guard<std::mutex> guard(lock); // checked under the lock: a clear may come in between
-		if (!has(pattern))
+		if (!has(scene))
 			return std::nullopt;
-		return sounds[static_cast<size_t>(pattern)];
+		return sounds[static_cast<size_t>(scene)];
 	}
 
-	void PatternSounds::set(int pattern, const PatternSound &sound)
+	void SceneSounds::set(int scene, const SceneSound &sound)
 	{
-		if (!isPattern(pattern) || sound.values.size() != ParameterRegistry::definitions().size())
+		if (!isScene(scene) || sound.values.size() != ParameterRegistry::definitions().size())
 			return;
 		const std::lock_guard<std::mutex> guard(lock);
 
-		auto &target = sounds[static_cast<size_t>(pattern)];
+		auto &target = sounds[static_cast<size_t>(scene)];
 		target.dirty = sound.dirty;
 		target.names = sound.names; // not heard, nor the rests of the knobs: the sound keeps its version
 		target.rests = sound.rests;
-		auto &targetVersion = versions[static_cast<size_t>(pattern)];
+		auto &targetVersion = versions[static_cast<size_t>(scene)];
 		if (targetVersion.load() == 0 || target.values != sound.values || target.preset != sound.preset)
 		{
 			target = sound;
 			targetVersion.store(++lastVersion);
 		}
 
-		// A pattern edit is an unsaved edit to its loaded preset. Keep every other pattern using that preset on the
-		// same sound immediately; session parameters remain local to each pattern.
+		// A scene edit is an unsaved edit to its loaded preset. Keep every other scene using that preset on the
+		// same sound immediately; session parameters remain local to each scene.
 		if (sound.preset.isNotEmpty())
-			updateLinked(sound, pattern);
+			updateLinked(sound, scene);
 	}
 
-	void PatternSounds::replacePreset(const PatternSound &saved)
+	void SceneSounds::replacePreset(const SceneSound &saved)
 	{
 		if (saved.preset.isEmpty() || saved.values.size() != ParameterRegistry::definitions().size())
 			return;
@@ -56,10 +56,10 @@ namespace instrument
 		updateLinked(saved, -1);
 	}
 
-	void PatternSounds::updateLinked(const PatternSound &sound, int except)
+	void SceneSounds::updateLinked(const SceneSound &sound, int except)
 	{
 		const auto &defs = ParameterRegistry::definitions();
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
+		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
 			if (p == except || !has(p))
 				continue;
@@ -82,40 +82,40 @@ namespace instrument
 		}
 	}
 
-	void PatternSounds::renamePreset(const juce::String &oldName, const juce::String &newName)
+	void SceneSounds::renamePreset(const juce::String &oldName, const juce::String &newName)
 	{
 		if (oldName.isEmpty() || newName.isEmpty() || oldName == newName)
 			return;
 		const std::lock_guard<std::mutex> guard(lock);
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
+		for (int p = 0; p < SEQ_SCENES; ++p)
 			if (has(p) && sounds[static_cast<size_t>(p)].preset == oldName)
 				sounds[static_cast<size_t>(p)].preset = newName;
 	}
 
-	void PatternSounds::clear(int pattern)
+	void SceneSounds::clear(int scene)
 	{
-		if (!isPattern(pattern))
+		if (!isScene(scene))
 			return;
 		const std::lock_guard<std::mutex> guard(lock);
-		versions[static_cast<size_t>(pattern)].store(0);
-		sounds[static_cast<size_t>(pattern)] = {};
+		versions[static_cast<size_t>(scene)].store(0);
+		sounds[static_cast<size_t>(scene)] = {};
 	}
 
-	void PatternSounds::clearAll()
+	void SceneSounds::clearAll()
 	{
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
+		for (int p = 0; p < SEQ_SCENES; ++p)
 			clear(p);
 	}
 
-	bool PatternSounds::settingsOf(int pattern, Settings &settings) const
+	bool SceneSounds::settingsOf(int scene, Settings &settings) const
 	{
-		if (!isPattern(pattern))
+		if (!isScene(scene))
 			return false;
 		const auto &defs = ParameterRegistry::definitions();
 		const std::lock_guard<std::mutex> guard(lock);
-		if (!has(pattern))
+		if (!has(scene))
 			return false;
-		const auto &values = sounds[static_cast<size_t>(pattern)].values;
+		const auto &values = sounds[static_cast<size_t>(scene)].values;
 		for (size_t i = 0; i < defs.size(); ++i)
 			settings.values[defs[i].id] = values[i];
 		return true;

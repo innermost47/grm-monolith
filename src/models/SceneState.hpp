@@ -2,21 +2,21 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include "models/PatternTiming.hpp"
+#include "models/SceneTiming.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/StepState.hpp"
 
 namespace instrument
 {
-	// One pattern: the steps of each track, bar after bar, over as many bars as the track has.
-	struct PatternState
+	// One scene: the steps of each track, bar after bar, over as many bars as the track has.
+	struct SceneState
 	{
-		PatternState()
+		SceneState()
 		{
 			for (auto &each : bars)
 				each.store(1);
 		}
-		std::atomic<PatternTiming> timing{};
+		std::atomic<SceneTiming> timing{};
 		using TrackSteps = std::array<StepState, SEQ_CAPACITY>;
 		std::array<TrackSteps, SEQ_TRACKS> tracks;
 		std::array<std::atomic<int>, SEQ_TRACKS> bars;

@@ -6,7 +6,7 @@
 
 namespace instrument
 {
-	// A step's values at one moment, outside the shared state (a copied pattern).
+	// A step's values at one moment, outside the shared state (a copied scene).
 	struct StepValues
 	{
 		bool gate = false;

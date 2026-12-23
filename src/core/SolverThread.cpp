@@ -22,11 +22,11 @@ namespace instrument
 	}
 
 	SolverThread::SolverThread(const ParameterSource &src, TripleBuffer<Model> &out, const SequencerData *sequencerData,
-							   TripleBuffer<PatternModel> *patternOutput, TripleBuffer<SolvedBodies> *window, TripleBuffer<MixLevels> *levels)
+							   TripleBuffer<SceneModel> *sceneOutput, TripleBuffer<SolvedBodies> *window, TripleBuffer<MixLevels> *levels)
 		: source(src), output(out), sequencer(sequencerData), shown(window), faders(levels)
 	{
-		if (sequencer != nullptr && patternOutput != nullptr)
-			patternSounds = std::make_unique<PatternSoundSolver>(*sequencer, *patternOutput);
+		if (sequencer != nullptr && sceneOutput != nullptr)
+			sceneSounds = std::make_unique<SceneSoundSolver>(*sequencer, *sceneOutput);
 		worker = std::thread(&SolverThread::run, this);
 	}
 
@@ -71,7 +71,7 @@ namespace instrument
 			bool selectorMoved = false, faderMoved = false;
 			const auto read = [&]
 			{
-				// Read before the parameters (PatternSoundSync writes them, then raises it).
+				// Read before the parameters (SceneSoundSync writes them, then raises it).
 				generation = sequencer != nullptr ? sequencer->soundGeneration.load() : 0;
 				bool changed = false;
 				for (std::size_t i = 0; i < defs.size(); ++i)
@@ -118,8 +118,8 @@ namespace instrument
 			}
 			else if (faderMoved)
 				sendFaders(settings, generation, ++rank);
-			if (patternSounds != nullptr)
-				patternSounds->update(rate, &roomCache);
+			if (sceneSounds != nullptr)
+				sceneSounds->update(rate, &roomCache);
 			finished.fetch_add(1);
 
 			std::this_thread::sleep_for(POLL_INTERVAL);

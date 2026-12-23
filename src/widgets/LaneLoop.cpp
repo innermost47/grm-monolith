@@ -65,13 +65,13 @@ instrument::LoopFace LaneLoop::stepsFace(int step) const
 void LaneLoop::frame(double)
 {
 	const auto now = data.trackGrid(track);
-	const int edited = data.editedPattern.load();
-	if (const bool another = std::exchange(pattern, edited) != edited; another || now != grid)
+	const int edited = data.editedScene.load();
+	if (const bool another = std::exchange(scene, edited) != edited; another || now != grid)
 	{
 		grid = now;
 		showStep(another ? 0 : firstStep);
 	}
-	const int place = data.playingPattern.load() == edited ? data.stepOf(track) : -1, step = place < grid.count() ? place : -1;
+	const int place = data.playingScene.load() == edited ? data.stepOf(track) : -1, step = place < grid.count() ? place : -1;
 	const int page = step >= 0 ? grid.pageOf(step) : -1;
 	if (std::exchange(playing, page) != page && page >= 0 && ui.view.pagesFollow.load() && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() && grid.pageStart(page) != firstStep)
 		showStep(step);

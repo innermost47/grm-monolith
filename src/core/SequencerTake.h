@@ -10,7 +10,7 @@
 namespace instrument
 {
 	// One recording of what the hands do while the sequencer plays: the knobs of the four modules in their curves, over the
-	// steps or the phrase of each, and the keys in the phrase that listens. It follows the pattern that plays. Interface thread.
+	// steps or the phrase of each, and the keys in the phrase that listens. It follows the scene that plays. Interface thread.
 	class SequencerTake
 	{
 	public:
@@ -18,11 +18,11 @@ namespace instrument
 
 		void start();
 		void finish();
-		bool isOn() const { return pattern >= 0; }
+		bool isOn() const { return scene >= 0; }
 		void advance(); // once per refresh of the window
 
 	private:
-		void open(int pattern);
+		void open(int scene);
 		void commit(); // one step of the history, however many times the loop turned
 		void drain();
 
@@ -31,7 +31,7 @@ namespace instrument
 		PhraseRecorder &tape;
 		std::array<PhraseTake, SEQ_TRACKS> takes;
 		std::array<PhraseBank::Shared, SEQ_TRACKS> before; // what an undo gives back
-		int pattern = -1;
+		int scene = -1;
 		bool rolling = false;
 	};
 }

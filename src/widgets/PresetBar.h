@@ -5,7 +5,7 @@
 #include "SoundBrowser.h"
 #include "TemplateShelf.h"
 
-// The template that is loaded, whoever loaded it (a hand, a pattern, the host), with a star once it was touched. It opens
+// The template that is loaded, whoever loaded it (a hand, a scene, the host), with a star once it was touched. It opens
 // the browser of the templates.
 class PresetBar final : public juce::Component
 {

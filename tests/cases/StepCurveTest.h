@@ -6,7 +6,7 @@
 namespace grmtest
 {
 	// Curves per step: a full bar is the knob's own setting, half a bar half of it; the note, the damper and the
-	// body follow; patterns, sessions and the audio thread keep them.
+	// body follow; scenes, sessions and the audio thread keep them.
 	class StepCurveTest final : public TestCase
 	{
 	public:

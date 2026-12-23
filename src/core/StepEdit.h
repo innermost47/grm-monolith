@@ -7,7 +7,7 @@
 
 namespace instrument
 {
-	// The steps of a track in the edited pattern, a stretch at a time: [from, to). Interface thread.
+	// The steps of a track in the edited scene, a stretch at a time: [from, to). Interface thread.
 	class StepEdit
 	{
 	public:

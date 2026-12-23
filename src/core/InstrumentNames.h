@@ -7,7 +7,7 @@
 
 namespace instrument
 {
-	// The names given to the instruments of the modules, and to the strokes of their drums. They belong to the sound: a preset, a pattern and the session keep
+	// The names given to the instruments of the modules, and to the strokes of their drums. They belong to the sound: a preset, a scene and the session keep
 	// them with its parameters. Any thread but the audio's.
 	class InstrumentNames
 	{

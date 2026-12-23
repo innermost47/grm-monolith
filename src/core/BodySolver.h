@@ -16,7 +16,7 @@ namespace instrument
 	{
 	public:
 		// Throws std::domain_error when a relation is left unsolved. The last bodies built are kept: turning a knob of the
-		// string, or going back to a pattern, does not build them again. Never on the audio thread.
+		// string, or going back to a scene, does not build them again. Never on the audio thread.
 		static Soundboard solve(const BodyDesign &design);
 		// How its table moves, for whoever draws it: nothing until solve() has built it.
 		static std::shared_ptr<const TableFigure> figure(const BodyDesign &design);

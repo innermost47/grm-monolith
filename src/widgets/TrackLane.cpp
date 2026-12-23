@@ -119,7 +119,7 @@ void TrackLane::act(instrument::ClipAct wanted)
 
 bool TrackLane::canPaste() const { return !watcher.playsItself() && (playsPhrase() ? steps.clipboard.phrase.length > 0.0 : !steps.clipboard.steps.empty()); }
 
-bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.editedPattern.load(), module); }
+bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.editedScene.load(), module); }
 
 int TrackLane::curvesHeight() const
 {
@@ -143,9 +143,9 @@ void TrackLane::setDetailed(bool wanted)
 int TrackLane::playhead() const
 {
 	const auto *mode = ui.state.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID);
-	const bool rolling = data.hostPlaying.load() || data.isPlaying.load() || juce::roundToInt(mode->load()) == instrument::SEQ_MIDI_MODE_PATTERNS;
-	// Not on a pattern that is edited while another one plays.
-	return rolling && data.playingPattern.load() == data.editedPattern.load() ? data.stepOf(module) : -1;
+	const bool rolling = data.hostPlaying.load() || data.isPlaying.load() || juce::roundToInt(mode->load()) == instrument::SEQ_MIDI_MODE_SCENES;
+	// Not on a scene that is edited while another one plays.
+	return rolling && data.playingScene.load() == data.editedScene.load() ? data.stepOf(module) : -1;
 }
 
 void TrackLane::refreshButtons()
@@ -170,13 +170,13 @@ void TrackLane::frame(double)
 	const unsigned now = (track.running.load() ? 1u : 0u) | (track.requested.load() ? 2u : 0u) | (track.solo.load() ? 4u : 0u) | (track.mute.load() ? 8u : 0u) |
 		(playsPhrase() ? 16u : 0u) | (data.isAudible(module) ? 32u : 0u) |
 		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u);
-	const int pattern = data.editedPattern.load();
-	const auto shown = data.phrases.get(pattern, module);
+	const int scene = data.editedScene.load();
+	const auto shown = data.phrases.get(scene, module);
 	const auto drums = kit.signature();
-	if (now != drawnState || pattern != drawnPattern || shown != drawnPhrase || drums != drawnKit || std::abs(hand.knob() - drawnPosition) > 1e-4f)
+	if (now != drawnState || scene != drawnScene || shown != drawnPhrase || drums != drawnKit || std::abs(hand.knob() - drawnPosition) > 1e-4f)
 	{
 		drawnKit = drums;
-		drawnPattern = pattern;
+		drawnScene = scene;
 		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY)) != 0; // steps, a phrase or a tanpura
 		drawnState = now;
 		drawnPhrase = shown;
@@ -314,7 +314,7 @@ void TrackLane::paint(juce::Graphics &g)
 	{
 		const bool waiting = track.requested.load() != running;
 		const auto kind = RollChoice::of(ui, module);
-		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
+		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.editedScene.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
 		g.setColour(juce::Colour(p.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.drawText(state, title.withLeft(name.getRight() + 2 * NAME_PAD), juce::Justification::centredLeft);
@@ -545,7 +545,7 @@ void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheel
 void TrackLane::hear(int step)
 {
 	const auto &state = data.steps(module)[static_cast<size_t>(step)];
-	preview.once(state.note.load(), state.velocity.load(), data.touch(data.editedPattern.load(), module, step));
+	preview.once(state.note.load(), state.velocity.load(), data.touch(data.editedScene.load(), module, step));
 }
 
 void TrackLane::openStep(int index)
@@ -591,15 +591,15 @@ void TrackLane::clear()
 {
 	const bool written = playsPhrase();
 	Deletion::ask(ui, *this, written ? "Clear a phrase" : "Clear a track", juce::String(written ? "Clear the notes and the curves of this phrase?" : "Clear every step of this track?") + Deletion::UNDO,
-		[this, written, pattern = data.editedPattern.load()]
+		[this, written, scene = data.editedScene.load()]
 		{
 			edit([&]
 			{
 				if (!written)
 					return data.clearTrack(module);
-				auto whole = data.phrases.edit(pattern, module);
+				auto whole = data.phrases.edit(scene, module);
 				instrument::PhraseEdit::erase(whole, instrument::PhraseEdit::everyLane() & ~whole.locked, 0.0, whole.length);
-				data.phrases.set(pattern, module, std::move(whole));
+				data.phrases.set(scene, module, std::move(whole));
 			});
 		}, "Clear");
 }
@@ -658,15 +658,15 @@ void TrackLane::showStepMenu(int index)
 
 void TrackLane::transpose(int semitones)
 {
-	const int pattern = data.editedPattern.load();
+	const int scene = data.editedScene.load();
 	if (!playsPhrase())
 	{
 		data.transposeTrack(module, semitones);
 		return;
 	}
-	auto whole = data.phrases.edit(pattern, module);
+	auto whole = data.phrases.edit(scene, module);
 	instrument::PhraseEdit::shift(whole, instrument::PhraseEdit::lane(instrument::NOTE_LANE) & ~whole.locked, 0.0, whole.length, 0.0, semitones, 0.0f);
-	data.phrases.set(pattern, module, std::move(whole));
+	data.phrases.set(scene, module, std::move(whole));
 }
 
 void TrackLane::showTrackMenu()

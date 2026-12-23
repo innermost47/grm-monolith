@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/PatternSoundSync.h"
+#include "core/SceneSoundSync.h"
 #include "core/ParameterRegistry.h"
 
 namespace instrument
 {
-	PatternSoundSync::PatternSoundSync(SequencerData &sequencer, Live liveParameters)
+	SceneSoundSync::SceneSoundSync(SequencerData &sequencer, Live liveParameters)
 		: data(sequencer), live(std::move(liveParameters)) {}
 
-	PatternSound PatternSoundSync::liveSound() const
+	SceneSound SceneSoundSync::liveSound() const
 	{
-		PatternSound sound;
+		SceneSound sound;
 		const auto count = ParameterRegistry::definitions().size();
 		sound.values.resize(count);
 		for (std::size_t i = 0; i < count; ++i)
@@ -22,16 +22,16 @@ namespace instrument
 		return sound;
 	}
 
-	void PatternSoundSync::keepLiveSound()
+	void SceneSoundSync::keepLiveSound()
 	{
 		if (selected >= 0 && (data.isEdited(selected) || data.sounds.has(selected)))
 			data.sounds.set(selected, liveSound());
 	}
 
-	void PatternSoundSync::restoreSession(const std::optional<juce::String> &preset, bool dirty)
+	void SceneSoundSync::restoreSession(const std::optional<juce::String> &preset, bool dirty)
 	{
-		selected = data.editedPattern.load();
-		lastHeard = data.soundPattern.load();
+		selected = data.editedScene.load();
+		lastHeard = data.soundScene.load();
 		if (preset)
 			live.showPreset(*preset, dirty);
 		else if (const auto sound = data.sounds.get(selected))
@@ -41,14 +41,14 @@ namespace instrument
 		data.soundGeneration.fetch_add(1);
 	}
 
-	void PatternSoundSync::update(int selectedPattern)
+	void SceneSoundSync::update(int selectedScene)
 	{
-		const int heard = data.soundPattern.load();
-		const bool switched = selectedPattern != selected || heard != lastHeard;
-		if (selectedPattern != selected)
+		const int heard = data.soundScene.load();
+		const bool switched = selectedScene != selected || heard != lastHeard;
+		if (selectedScene != selected)
 		{
-			keepLiveSound(); // what was tweaked since the last call stays with the pattern left
-			selected = selectedPattern;
+			keepLiveSound(); // what was tweaked since the last call stays with the scene left
+			selected = selectedScene;
 			if (const auto sound = data.sounds.get(selected))
 			{
 				live.write(*sound);

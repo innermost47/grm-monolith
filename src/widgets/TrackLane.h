@@ -105,7 +105,7 @@ private:
 	Wheel turns;
 	bool moved = false, placed = false; // placed: by the last press
 	float heldStrike = 0.0f, heldVelocity = 0.0f;
-	int drawnStep = -1, drawnPattern = -1;
+	int drawnStep = -1, drawnScene = -1;
 	unsigned drawnState = 0;
 	float drawnPosition = -1.0f;
 	unsigned long long drawnKit = 0;

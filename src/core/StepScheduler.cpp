@@ -47,7 +47,7 @@ namespace instrument
 		while (count < capacity)
 		{
 			const double offset = std::floor((origin + nextBoundary * length - t.ppq) / quartersPerSample + 0.5);
-			// A pattern key may be rounded to the next sample by the host. At the block edge
+			// A scene key may be rounded to the next sample by the host. At the block edge
 			// leave this boundary pending until the next block's MIDI is available.
 			if (offset >= numSamples || (allowLateKey && offset == numSamples - 1))
 				break;

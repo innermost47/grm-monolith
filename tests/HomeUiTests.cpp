@@ -96,7 +96,7 @@ namespace
 		{
 			project.start(start);
 			flushChanges();
-			app.processor->syncPatternSound();
+			app.processor->syncSceneSound();
 			for (int m = 0; m < instrument::NUM_MODULES; ++m)
 			{
 				const auto &from = start.instruments[static_cast<std::size_t>(m)];
@@ -125,7 +125,7 @@ namespace
 		if (!held(project.open(file), __LINE__))
 			return 1;
 		flushChanges();
-		app.processor->syncPatternSound();
+		app.processor->syncSceneSound();
 		if (!held(std::abs(app.read("m1_hardness") - 0.75f) < 1e-6f && app.read(instrument::SEQ_MIDI_MODE_ID) == 1.0f && data.steps(1)[3].gate.load() && data.steps(1)[3].note.load() == 67 &&
 					  view.shown() == MainView::Room && view.look.skin.load() == instrument::SkinMoss && !project.isModified() && project.name() == "Cave session", __LINE__))
 			return 1;

@@ -45,7 +45,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void scrollBarMoved(juce::ScrollBar *, double start) override;
-	void load(int pattern);
+	void load(int scene);
 	void chooseRoll(bool choosing);
 	void remember();
 	void refresh();		 // the sheet changed
@@ -60,7 +60,7 @@ private:
 	UiContext &ui;
 	instrument::SequencerData &data;
 	TrackKnobs trackKnobs;
-	int track = 0, pattern = -1;
+	int track = 0, scene = -1;
 	std::map<std::pair<int, int>, instrument::PhraseView> views;
 
 	PhraseSheet sheet;

@@ -10,9 +10,9 @@
 
 namespace instrument
 {
-	void PhrasePlayer::follow(int pattern, double start)
+	void PhrasePlayer::follow(int scene, double start)
 	{
-		current = pattern;
+		current = scene;
 		origin = start;
 	}
 
@@ -116,7 +116,7 @@ namespace instrument
 	{
 		const bool playing = transport.playing && current >= 0 && transport.bpm > 0.0;
 		breathing = breath::QUICKEST * transport.bpm / SECONDS_PER_MINUTE;
-		data.phrasePattern.store(playing ? current : -1, std::memory_order_relaxed);
+		data.phraseScene.store(playing ? current : -1, std::memory_order_relaxed);
 		bool any = false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{

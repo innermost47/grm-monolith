@@ -354,7 +354,7 @@ void GrmMonolithPluginEditor::requestStandaloneClose(std::function<void()> finis
 {
 	auto leave = [this, finish = std::move(finish)]
 	{
-		processor.syncPatternSound();
+		processor.syncSceneSound();
 		finish();
 	};
 	// A project without a file comes back as it is when the application starts again: nothing to ask.

@@ -83,8 +83,8 @@ int main(int argc, char **argv)
 	}
 	// A project from before the damper came first.
 	auto old = data.toXml();
-	for (auto *pattern : old->getChildWithTagNameIterator("PATTERN"))
-		for (auto *one : pattern->getChildWithTagNameIterator("TRACK"))
+	for (auto *scene : old->getChildWithTagNameIterator("PATTERN"))
+		for (auto *one : scene->getChildWithTagNameIterator("TRACK"))
 			for (const char *name : {"curve1", "curve2", "curve3"})
 				one->removeAttribute(name);
 	auto read = std::make_unique<instrument::SequencerData>();

@@ -13,7 +13,7 @@ namespace instrument
 	public:
 		// The parameters as a preset saves them: `parameters` without the session's.
 		static std::unique_ptr<juce::XmlElement> sound(const juce::XmlElement &parameters);
-		// Brings a sound saved by an older version (preset, host session or pattern) to the current parameters:
+		// Brings a sound saved by an older version (preset, host session or scene) to the current parameters:
 		// stored LFO targets follow the targets added since, and a missing parameter takes the value that keeps
 		// the old sound (never an active slot inherited from the previously loaded sound).
 		static void upgrade(juce::XmlElement &parameters);

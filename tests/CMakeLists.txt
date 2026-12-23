@@ -56,7 +56,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomReverbTimeTest.cpp
     cases/GraphicEqualizerTest.cpp
     cases/RoomStereoBalanceTest.cpp
-    cases/PatternTest.cpp
+    cases/SceneTest.cpp
     cases/PhraseTest.cpp
     cases/TrackChordsTest.cpp
     cases/QuantizeTest.cpp
@@ -80,7 +80,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/TuningProfilesTest.cpp
     cases/TouchTest.cpp
     cases/NoteDelayTest.cpp
-    cases/PatternSoundTest.cpp
+    cases/SceneSoundTest.cpp
     cases/SessionStateTest.cpp
     cases/StepSchedulerTest.cpp
     cases/SympathyTest.cpp
@@ -180,7 +180,7 @@ grm_add_editor_test(LfoUi)
 grm_add_editor_test(RoomKeyUi)
 grm_add_editor_test(EditHistory)
 grm_add_editor_test(LipsUi)
-grm_add_editor_test(PatternTiming)
+grm_add_editor_test(SceneTiming)
 grm_add_editor_test(StringBridgeUi)
 grm_add_editor_test(VoiceUi)
 grm_add_editor_test(DisplayUi)

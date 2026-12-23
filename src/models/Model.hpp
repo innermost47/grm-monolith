@@ -29,8 +29,8 @@ namespace instrument
 		int tanpuraSamples[NUM_MODULES][AUTO_WIRES]{}; // from one string to the next, of each that plays by itself
 		float tanpuraTouch[NUM_MODULES][AUTO_WIRES]{}; // how hard each is plucked
 		double solvedSampleRate = 0.0;
-		// SequencerData::soundGeneration when the parameters were read: a model older than the last pattern sound
-		// written into them is stale (PatternSoundSwitch).
+		// SequencerData::soundGeneration when the parameters were read: a model older than the last scene sound
+		// written into them is stale (SceneSoundSwitch).
 		std::uint32_t generation = 0;
 		std::uint32_t rank = 0; // MixLevels::rank
 		std::array<SeatPlan, place::COUNT - NUM_MODULES> seats; // who holds the places after the modules

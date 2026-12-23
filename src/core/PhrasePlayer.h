@@ -17,9 +17,9 @@ namespace instrument
 	public:
 		explicit PhrasePlayer(SequencerData &sequencer, PhraseRecorder *tape = nullptr) : data(sequencer), recorder(tape) {}
 
-		// The pattern to play from now on, and the musical position of its start (-1: none).
-		void follow(int pattern, double origin);
-		int pattern() const { return current; }
+		// The scene to play from now on, and the musical position of its start (-1: none).
+		void follow(int scene, double origin);
+		int scene() const { return current; }
 
 		// Renders the range, split at every note of a phrase. `transport` gives the position of sample 0 of the block.
 		void render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count);

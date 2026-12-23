@@ -198,10 +198,10 @@ namespace instrument
 				after.curve(target) = before.curve(target);
 	}
 
-	Phrase::Notes PhraseEdit::notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length)
+	Phrase::Notes PhraseEdit::notesOf(const SceneState::TrackSteps &steps, const SequencerGrid &grid, double length)
 	{
 		Phrase::Notes notes;
-		const double step = grid.quarters(), whole = grid.patternQuarters();
+		const double step = grid.quarters(), whole = grid.sceneQuarters();
 		const int count = grid.count();
 		for (double start = 0.0; start < length; start += whole)
 			for (int i = 0; i < count; ++i)
@@ -231,11 +231,11 @@ namespace instrument
 		phrase.chords = !phrase.overlaps();
 	}
 
-	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid)
+	Phrase PhraseEdit::fromSteps(const SceneState::TrackSteps &steps, const SequencerGrid &grid)
 	{
 		Phrase phrase;
 		phrase.enabled = true;
-		phrase.length = phrase.loopEnd = std::ceil(static_cast<double>(PHRASE_DEFAULT_BARS) / grid.barCount()) * grid.patternQuarters();
+		phrase.length = phrase.loopEnd = std::ceil(static_cast<double>(PHRASE_DEFAULT_BARS) / grid.barCount()) * grid.sceneQuarters();
 		takeSteps(phrase, notesOf(steps, grid, phrase.length));
 		return phrase;
 	}
@@ -258,7 +258,7 @@ namespace instrument
 		return line;
 	}
 
-	bool PhraseEdit::tells(const PatternState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid)
+	bool PhraseEdit::tells(const SceneState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid)
 	{
 		const auto line = overSteps(phrase, grid);
 		for (std::size_t i = 0; i < line.size() && static_cast<double>(i) * grid.quarters() < phrase.length; ++i)
@@ -272,7 +272,7 @@ namespace instrument
 		return true;
 	}
 
-	void PhraseEdit::toSteps(const Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid)
+	void PhraseEdit::toSteps(const Phrase &phrase, SceneState::TrackSteps &steps, const SequencerGrid &grid)
 	{
 		const auto line = overSteps(phrase, grid);
 		for (std::size_t i = 0; i < line.size(); ++i)

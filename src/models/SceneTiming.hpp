@@ -7,17 +7,17 @@
 namespace instrument
 {
 	// Publish meter, subdivision and standalone tempo as one lock-free value.
-	struct PatternTiming
+	struct SceneTiming
 	{
 		float tempo = 0.f; // uninitialised until selection
 		std::int16_t meter = 0; // follow host
 		bool triplets = false;
 		bool edited = false;
 
-		bool operator==(const PatternTiming &other) const
+		bool operator==(const SceneTiming &other) const
 		{
 			return tempo == other.tempo && meter == other.meter && triplets == other.triplets && edited == other.edited;
 		}
 	};
-	static_assert(std::atomic<PatternTiming>::is_always_lock_free);
+	static_assert(std::atomic<SceneTiming>::is_always_lock_free);
 }

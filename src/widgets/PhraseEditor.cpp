@@ -127,12 +127,12 @@ void PhraseEditor::open(int newTrack, int curve)
 	setVisible(true);
 	chooseRoll(false);
 	ui.processor.getPhraseRecorder().listenTo(track);
-	const bool first = views.find({data.editedPattern.load(), track}) == views.end();
-	pattern = -1;
+	const bool first = views.find({data.editedScene.load(), track}) == views.end();
+	scene = -1;
 	offered = false;
 	playing = RollChoice::of(ui, track);
 	if (playing != RollKind::Strings)
-		load(data.editedPattern.load());
+		load(data.editedScene.load());
 	showKind();
 	if (onResize)
 		onResize();
@@ -167,8 +167,8 @@ void PhraseEditor::showKind()
 {
 	const auto now = RollChoice::of(ui, track);
 	const bool alone = now == RollKind::Strings, changed = std::exchange(playing, now) != now;
-	if (changed && !alone && data.editedPattern.load() != pattern)
-		load(data.editedPattern.load());
+	if (changed && !alone && data.editedScene.load() != scene)
+		load(data.editedScene.load());
 	kind.setChoice(instrument::rollInfo(now).name, instrument::rollInfo(now).icon);
 	if (alone != strings.isVisible())
 	{
@@ -200,36 +200,36 @@ void PhraseEditor::showKind()
 
 void PhraseEditor::remember()
 {
-	if (pattern >= 0 && isVisible() && playing != RollKind::Strings)
-		views[{pattern, track}] = sheet.view();
+	if (scene >= 0 && isVisible() && playing != RollKind::Strings)
+		views[{scene, track}] = sheet.view();
 }
 
-void PhraseEditor::load(int newPattern)
+void PhraseEditor::load(int newScene)
 {
-	pattern = newPattern;
-	const auto grid = data.trackGrid(pattern, track);
-	if (data.phrases.get(pattern, track) == nullptr)
+	scene = newScene;
+	const auto grid = data.trackGrid(scene, track);
+	if (data.phrases.get(scene, track) == nullptr)
 	{
-		const auto &steps = data.steps(pattern, track);
+		const auto &steps = data.steps(scene, track);
 		auto phrase = PhraseEdit::fromSteps(steps, grid);
 		// A track without a step starts from a blank roll; otherwise it goes on with its steps until a note is touched.
-		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.patternQuarters()).empty();
+		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.sceneQuarters()).empty();
 		phrase.automates = !phrase.enabled;
 		if (phrase.enabled)
-			ui.processor.edits().beginSequence(pattern);
-		data.phrases.set(pattern, track, std::move(phrase));
-		if (data.phrases.enabled(pattern, track))
+			ui.processor.edits().beginSequence(scene);
+		data.phrases.set(scene, track, std::move(phrase));
+		if (data.phrases.enabled(scene, track))
 			ui.processor.edits().endSequence();
 	}
-	auto view = views.find({pattern, track});
+	auto view = views.find({scene, track});
 	if (view == views.end())
 	{
 		instrument::PhraseView fresh;
-		fresh.end = data.phrases.edit(pattern, track).length;
-		view = views.emplace(std::pair{pattern, track}, fresh).first;
+		fresh.end = data.phrases.edit(scene, track).length;
+		view = views.emplace(std::pair{scene, track}, fresh).first;
 	}
 	rack.open();
-	sheet.open(pattern, track, view->second, ui::moduleColour(track));
+	sheet.open(scene, track, view->second, ui::moduleColour(track));
 }
 
 void PhraseEditor::close()
@@ -246,16 +246,16 @@ void PhraseEditor::followSteps()
 	const auto &phrase = sheet.drawn();
 	if (phrase.enabled)
 		return;
-	const auto &steps = data.steps(pattern, track);
+	const auto &steps = data.steps(scene, track);
 	const auto grid = sheet.grid();
-	const bool shorter = !phrase.hasCurves() && phrase.length < grid.patternQuarters(); // bars were added
+	const bool shorter = !phrase.hasCurves() && phrase.length < grid.sceneQuarters(); // bars were added
 	if (!shorter && PhraseEdit::tells(steps, phrase, grid))
 		return;
 	auto now = sheet.phrase();
 	if (shorter)
-		PhraseEdit::resize(now, grid.patternQuarters());
+		PhraseEdit::resize(now, grid.sceneQuarters());
 	PhraseEdit::takeSteps(now, PhraseEdit::notesOf(steps, grid, now.length));
-	data.phrases.set(pattern, track, std::move(now));
+	data.phrases.set(scene, track, std::move(now));
 }
 
 void PhraseEditor::frame(double elapsed)
@@ -265,7 +265,7 @@ void PhraseEditor::frame(double elapsed)
 	showKind();
 	if (playing == RollKind::Strings)
 		return;
-	if (const int edited = data.editedPattern.load(); edited != pattern || data.phrases.get(edited, track) == nullptr)
+	if (const int edited = data.editedScene.load(); edited != scene || data.phrases.get(edited, track) == nullptr)
 	{
 		remember();
 		load(edited);
@@ -324,7 +324,7 @@ Phrase PhraseEditor::resized(Phrase phrase, double quarters) const
 {
 	PhraseEdit::resize(phrase, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, quarters));
 	if (!phrase.enabled)
-		PhraseEdit::takeSteps(phrase, PhraseEdit::notesOf(data.steps(pattern, track), sheet.grid(), phrase.length));
+		PhraseEdit::takeSteps(phrase, PhraseEdit::notesOf(data.steps(scene, track), sheet.grid(), phrase.length));
 	return phrase;
 }
 

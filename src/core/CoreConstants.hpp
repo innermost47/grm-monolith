@@ -35,7 +35,7 @@ namespace instrument
 	constexpr const char *SEQ_ROUTE_ID = "sequencer";
 	constexpr int SEQ_STEPS = 16; // default 4/4 bar and maximum visible page
 	constexpr int SEQ_BAR_CAPACITY = 3 * SEQ_STEPS; // the longest bar
-	constexpr int SEQ_MAX_BARS = 8;					// of a pattern, as long as they fit
+	constexpr int SEQ_MAX_BARS = 8;					// of a scene, as long as they fit
 	constexpr int SEQ_CAPACITY = SEQ_MAX_BARS * SEQ_STEPS;
 	constexpr int SEQ_TRACKS = 6; // one for each place that keys play (place::PLAYED)
 	constexpr double SEQ_STEP_IN_QUARTERS = 0.25;
@@ -64,7 +64,7 @@ namespace instrument
 	constexpr float SEQ_MAX_BPM = 300.0f;
 	constexpr int SEQ_NOTE_MIN = 24;  // C0 (C3 = 60): the notes a step can hold, from the grid, the wheel or a transposition
 	constexpr int SEQ_NOTE_MAX = 107; // B5
-	constexpr double SEQ_RANDOM_SLIDE_CHANCE = 0.2; // share of the gated steps a random pattern ties to the next one
+	constexpr double SEQ_RANDOM_SLIDE_CHANCE = 0.2; // share of the gated steps a random scene ties to the next one
 	// A step's values before any edit: off, no slide, this velocity, and each track's own note.
 	constexpr float SEQ_DEFAULT_VELOCITY = 0.8f;
 	constexpr int SEQ_CURVES = 3;				// curves of a track, each on a knob of its choice
@@ -72,13 +72,13 @@ namespace instrument
 	constexpr float SEQ_ZONE_BEYOND = 0.55f; // of the Strike Point knob on each side, for the strokes of a drum
 	constexpr float SEQ_ARTICULATION_INHERIT = -1.0f; // use the module's Strike Point / velocity-driven Hardness
 	constexpr int SEQ_DEFAULT_NOTES[SEQ_TRACKS] = {48, 60, 67, 72, 52, 62};
-	// Patterns: the steps of every track, one bar each, in banks A to D (as GRM Hand Pan). In the patterns' MIDI mode,
-	// key SEQ_PATTERN_KEY_FIRST (C1, C3 = 60) plays the first pattern of bank A and the next keys the following
+	// Scenes: the steps of every track, one bar each, in banks A to D (as GRM Hand Pan). In the scenes' MIDI mode,
+	// key SEQ_SCENE_KEY_FIRST (C1, C3 = 60) plays the first scene of bank A and the next keys the following
 	// ones, bank after bank (A: C1-D#2, B: E2-G3, C: G#3-B4, D: C5-D#6).
-	constexpr int SEQ_PATTERN_BANKS = 4;
-	constexpr int SEQ_PATTERNS_PER_BANK = 16;
-	constexpr int SEQ_PATTERNS = SEQ_PATTERN_BANKS * SEQ_PATTERNS_PER_BANK;
-	constexpr int SEQ_PATTERN_KEY_FIRST = 36;
+	constexpr int SEQ_SCENE_BANKS = 4;
+	constexpr int SEQ_SCENES_PER_BANK = 16;
+	constexpr int SEQ_SCENES = SEQ_SCENE_BANKS * SEQ_SCENES_PER_BANK;
+	constexpr int SEQ_SCENE_KEY_FIRST = 36;
 	// A parameter in the JUCE value tree's XML (AudioProcessorValueTreeState): <PARAM id value/>.
 	constexpr const char *APVTS_PARAM_TAG = "PARAM";
 	constexpr const char *PRESET_NAME_ATTRIBUTE = "preset";
@@ -89,9 +89,9 @@ namespace instrument
 	// What the MIDI keys play: the automatable session parameter SEQ_MIDI_MODE_ID.
 	constexpr const char *SEQ_MIDI_MODE_ID = "seq_midi_mode";
 	constexpr int SEQ_MIDI_MODE_NOTES = 0;
-	// How often the parameters follow the selected pattern's sound (PatternSoundSync), on the interface's thread.
-	constexpr int PATTERN_SOUND_SYNC_HZ = 60;
-	constexpr int SEQ_MIDI_MODE_PATTERNS = 1;
+	// How often the parameters follow the selected scene's sound (SceneSoundSync), on the interface's thread.
+	constexpr int SCENE_SOUND_SYNC_HZ = 60;
+	constexpr int SEQ_MIDI_MODE_SCENES = 1;
 	constexpr int MIDI_NOTE_NUMBER_MAX = 127;
 
 	// Slide (TB-303 style): the pitch glides exponentially, with a fixed time whatever the interval. The 303 slides

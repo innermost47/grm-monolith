@@ -130,7 +130,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
-	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange, &shownBodies, &levelExchange);
+	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &sceneModelExchange, &shownBodies, &levelExchange);
 	presets.onProgramsChanged = [this]
 	{ updateHostDisplay(ChangeDetails().withProgramChanged(true)); };
 	presets.onPresetSaved = [this](const juce::String &)
@@ -143,9 +143,9 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 
 	sequencerPlayer.attachSounds(&soundSwitch);
 	engine.setGestures(&phrasePlayer);
-	instrument::PatternSoundSync::Live live;
+	instrument::SceneSoundSync::Live live;
 	live.parameters = &parameterSource;
-	live.write = [this](const instrument::PatternSound& sound)
+	live.write = [this](const instrument::SceneSound& sound)
 	{ writeSound(sound); };
 	live.names = [this]
 	{ return names.all(); };
@@ -167,8 +167,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 		else
 			pendingPreset = name;
 	};
-	soundSync = std::make_unique<instrument::PatternSoundSync>(sequencer, std::move(live));
-	startTimerHz(instrument::PATTERN_SOUND_SYNC_HZ);
+	soundSync = std::make_unique<instrument::SceneSoundSync>(sequencer, std::move(live));
+	startTimerHz(instrument::SCENE_SOUND_SYNC_HZ);
 }
 
 GrmMonolithAudioProcessor::~GrmMonolithAudioProcessor()
@@ -178,14 +178,14 @@ GrmMonolithAudioProcessor::~GrmMonolithAudioProcessor()
 	releaseResources();
 }
 
-bool GrmMonolithAudioProcessor::keysPlayPatterns() const
+bool GrmMonolithAudioProcessor::keysPlayScenes() const
 {
-	return static_cast<int>(midiModeParam->load()) == instrument::SEQ_MIDI_MODE_PATTERNS;
+	return static_cast<int>(midiModeParam->load()) == instrument::SEQ_MIDI_MODE_SCENES;
 }
 
 void GrmMonolithAudioProcessor::timerCallback()
 {
-	syncPatternSound();
+	syncSceneSound();
 	history.captureMappings();
 	if (startsAt && static_cast<std::int32_t>(solver->turns() - *startsAt) >= 0)
 	{
@@ -203,17 +203,17 @@ void GrmMonolithAudioProcessor::playWhenSolved()
 		startsAt = solver->turns() + 2; // the turn under way may have read before
 }
 
-void GrmMonolithAudioProcessor::recallPatternSound()
+void GrmMonolithAudioProcessor::recallSceneSound()
 {
 	const juce::ScopedLock guard(sessionLock);
-	if (const auto sound = sequencer.sounds.get(sequencer.editedPattern.load()))
+	if (const auto sound = sequencer.sounds.get(sequencer.editedScene.load()))
 	{
 		writeSound(*sound);
 		soundSync->restoreSession(sound->preset, sound->dirty);
 	}
 }
 
-void GrmMonolithAudioProcessor::syncPatternSound()
+void GrmMonolithAudioProcessor::syncSceneSound()
 {
 	const juce::ScopedLock guard(sessionLock);
 	if (pendingPreset)
@@ -222,13 +222,13 @@ void GrmMonolithAudioProcessor::syncPatternSound()
 		pendingPreset.reset();
 		presets.showLoaded(name);
 	}
-	// The parameters and preset bar follow the pattern selected in the interface. In patterns mode, processBlock
-	// deliberately ignores the solver models from these parameters so selecting another pattern cannot replace the
+	// The parameters and preset bar follow the scene selected in the interface. In scenes mode, processBlock
+	// deliberately ignores the solver models from these parameters so selecting another scene cannot replace the
 	// sound that the DAW is currently playing.
-	soundSync->update(sequencer.editedPattern.load());
+	soundSync->update(sequencer.editedScene.load());
 }
 
-void GrmMonolithAudioProcessor::writeSound(const instrument::PatternSound& sound)
+void GrmMonolithAudioProcessor::writeSound(const instrument::SceneSound& sound)
 {
 	const auto& defs = instrument::ParameterRegistry::definitions();
 	for (size_t i = 0; i < defs.size() && i < sound.values.size(); ++i)
@@ -293,13 +293,13 @@ void GrmMonolithAudioProcessor::releaseResources()
 	engine.reset();
 	routes.forget();
 	sequencerPlayer.reset();
-	clockPattern = -1;
-	patternOrigin = 0.0;
+	clockScene = -1;
+	sceneOrigin = 0.0;
 	sequencer.hostPlaying.store(false);
 	sequencer.isPlaying.store(false);
 	sequencer.currentStep.store(-1);
 	sequencer.songPlace.store(-1);
-	sequencer.playingPattern.store(-1);
+	sequencer.playingScene.store(-1);
 }
 
 // The lane of a tanpura that plays by itself starts and stops it, even at rest.
@@ -346,11 +346,11 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
 #endif
-	const bool patternsMode = keysPlayPatterns();
+	const bool scenesMode = keysPlayScenes();
 	gather(midiMessages, buffer.getNumSamples());
 
 	if (const auto* newModel = modelExchange.consume())
-		if (!patternsMode && soundSwitch.accepts(newModel->generation))
+		if (!scenesMode && soundSwitch.accepts(newModel->generation))
 		{
 			engine.updateModel(*newModel);
 #if GRM_LOAD_TRACE
@@ -358,33 +358,33 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 #endif
 		}
 	if (const auto *moved = levelExchange.consume())
-		if (!patternsMode && soundSwitch.accepts(moved->generation))
+		if (!scenesMode && soundSwitch.accepts(moved->generation))
 			engine.setLevels(*moved);
 	soundSwitch.beginBlock(engine);
 	engine.setHeard(channels.heard());
 
 	const int numSamples = buffer.getNumSamples();
 	const bool host = isHostDriven();
-	const int playing = sequencer.playingPattern.load();
-	const int selected = patternsMode && playing >= 0 ? playing : sequencer.editedPattern.load();
+	const int playing = sequencer.playingScene.load();
+	const int selected = scenesMode && playing >= 0 ? playing : sequencer.editedScene.load();
 	auto timing = sequencer.timing(selected);
 	auto transport = readTransport(numSamples, timing.tempo);
 	const double hostOrigin = transport.barOrigin;
 	transport.grid = sequencer.grid(selected);
-	if (!transport.playing || clockPattern != selected)
-		patternOrigin = 0.0;
-	clockPattern = selected;
+	if (!transport.playing || clockScene != selected)
+		sceneOrigin = 0.0;
+	clockScene = selected;
 	if (!host || timing.meter)
-		transport.barOrigin = patternOrigin;
-	transport.bar = transport.grid.barAt(transport.barOrigin - patternOrigin);
-	const bool allowLateKey = patternsMode && !sequencer.liveMode.load() && isHostDriven();
+		transport.barOrigin = sceneOrigin;
+	transport.bar = transport.grid.barAt(transport.barOrigin - sceneOrigin);
+	const bool allowLateKey = scenesMode && !sequencer.liveMode.load() && isHostDriven();
 	int stepCount = sequencerPlayer.schedule(transport, getSampleRate(), numSamples, allowLateKey);
 	if (std::exchange(rolling, transport.playing) && !transport.playing)
 		engine.setSustainPedal(false); // at rest, the pedal is the player's
 	if (!transport.playing)
 	{
 		sequencer.currentStep.store(-1);
-		sequencer.playingPattern.store(-1);
+		sequencer.playingScene.store(-1);
 		sequencerPlayer.transportStopped(sequencer, engine);
 		phrasePlayer.follow(-1, 0.0);
 	}
@@ -394,7 +394,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	const auto buses = outputBuses(buffer);
 	followDrones(transport.playing);
 	engine.beginBlock(transport);
-	followPhrases(sequencer.playingPattern.load(), 0.0, patternsMode);
+	followPhrases(sequencer.playingScene.load(), 0.0, scenesMode);
 	int cursor = 0;
 	int nextStep = 0;
 	int scheduleStart = 0;
@@ -414,15 +414,15 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			const auto e = sequencerPlayer.event(nextStep++);
 			const int boundary = scheduleStart + e.sampleOffset;
 			renderUntil(boundary);
-			sequencerPlayer.playStep(sequencer, engine, e.step, patternsMode);
-			const int launched = sequencer.playingPattern.load();
-			followPhrases(launched, e.ppq, patternsMode);
-			if (launched < 0 || launched == clockPattern)
+			sequencerPlayer.playStep(sequencer, engine, e.step, scenesMode);
+			const int launched = sequencer.playingScene.load();
+			followPhrases(launched, e.ppq, scenesMode);
+			if (launched < 0 || launched == clockScene)
 				continue;
-			clockPattern = launched;
+			clockScene = launched;
 			const auto incoming = sequencer.timing(launched);
 			const auto grid = sequencer.grid(launched);
-			// Launched on a bar in the middle of the last pattern, it starts from its own first step.
+			// Launched on a bar in the middle of the last scene, it starts from its own first step.
 			const bool inside = sequencer.liveMode.load() && (e.step != 0 || grid.bars != transport.grid.bars);
 			const double tempo = host ? transport.bpm : incoming.tempo;
 			if (!inside && grid.meter == transport.grid.meter && grid.triplets == transport.grid.triplets &&
@@ -430,12 +430,12 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 				continue;
 
 			// The outgoing bar owns this boundary. Discard its remaining events, including
-			// the stale tempo, and schedule the new pattern after its already-played attack.
+			// the stale tempo, and schedule the new scene after its already-played attack.
 			timing = incoming;
-			patternOrigin = e.ppq;
-			transport.barOrigin = host && !timing.meter ? hostOrigin : patternOrigin;
+			sceneOrigin = e.ppq;
+			transport.barOrigin = host && !timing.meter ? hostOrigin : sceneOrigin;
 			transport.grid = grid;
-			transport.bar = grid.barAt(transport.barOrigin - patternOrigin);
+			transport.bar = grid.barAt(transport.barOrigin - sceneOrigin);
 			const double perSample = tempo / (instrument::SECONDS_PER_MINUTE * getSampleRate());
 			if (!host && tempo != transport.bpm)
 			{
@@ -452,7 +452,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		}
 	};
 
-	// Controllers act the same whether the keys play notes or patterns.
+	// Controllers act the same whether the keys play notes or scenes.
 	const auto controllers = [this](const juce::MidiMessage &msg, unsigned modules)
 	{
 		midiLearn.processMidiMessage(msg);
@@ -475,7 +475,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		if (msg.getChannel() == 0)
 			return; // nothing here answers what is said to the whole system
 		const unsigned hearing = routes.heard(source, msg.getChannel());
-		if (patternsMode)
+		if (scenesMode)
 		{
 			// PPQ and MIDI can round the same boundary to adjacent samples. Finish the MIDI
 			// group before triggering that step, including a loop's note-off/note-on pair.
@@ -483,8 +483,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			renderUntil(position);
 			controllers(msg, hearing);
 			if (msg.isNoteOn() || msg.isNoteOff())
-				sequencerPlayer.patternKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
-			return; // the keys play the patterns, never notes
+				sequencerPlayer.sceneKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
+			return; // the keys play the scenes, never notes
 		}
 
 		playStepsUntil(position);
@@ -515,13 +515,13 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 }
 
 // Keys playing notes: the phrase stands on the song's own time line, whatever bar the transport starts from. A
-// launched pattern starts its phrases where it was launched.
-void GrmMonolithAudioProcessor::followPhrases(int pattern, double launchPpq, bool patternsMode)
+// launched scene starts its phrases where it was launched.
+void GrmMonolithAudioProcessor::followPhrases(int scene, double launchPpq, bool scenesMode)
 {
-	if (!patternsMode && !sequencer.liveMode.load())
-		phrasePlayer.follow(sequencer.editedPattern.load(), 0.0);
-	else if (pattern != phrasePlayer.pattern())
-		phrasePlayer.follow(pattern, launchPpq);
+	if (!scenesMode && !sequencer.liveMode.load())
+		phrasePlayer.follow(sequencer.editedScene.load(), 0.0);
+	else if (scene != phrasePlayer.scene())
+		phrasePlayer.follow(scene, launchPpq);
 }
 
 bool GrmMonolithAudioProcessor::isHostDriven() const

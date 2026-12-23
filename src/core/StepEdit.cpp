@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/StepEdit.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 #include "core/TrackBars.h"
 
 namespace instrument
@@ -11,7 +11,7 @@ namespace instrument
 		std::array<int, SEQ_CURVES> targetsOf(const SequencerData &data, int track)
 		{
 			std::array<int, SEQ_CURVES> targets{};
-			const auto &all = data.patterns[data.editedPattern.load()].curveTargets[static_cast<size_t>(track)];
+			const auto &all = data.scenes[data.editedScene.load()].curveTargets[static_cast<size_t>(track)];
 			for (size_t c = 0; c < targets.size(); ++c)
 				targets[c] = all[c].load();
 			return targets;
@@ -24,7 +24,7 @@ namespace instrument
 		clip.targets = targetsOf(data, track);
 		const auto &all = data.steps(track);
 		for (int s = stretch.first; s < stretch.second; ++s)
-			clip.steps.push_back(PatternBank::read(all[static_cast<size_t>(s)]));
+			clip.steps.push_back(SceneBank::read(all[static_cast<size_t>(s)]));
 		return clip;
 	}
 
@@ -43,12 +43,12 @@ namespace instrument
 			auto &step = all[static_cast<size_t>(s)];
 			const auto &from = clip.steps[static_cast<size_t>(s - at)];
 			auto values = from;
-			values.curves = PatternBank::read(step).curves;
+			values.curves = SceneBank::read(step).curves;
 			for (size_t c = 0; c < targets.size(); ++c)
 				for (size_t o = 0; o < targets.size(); ++o)
 					if (clip.targets[o] == targets[c])
 						values.curves[c] = from.curves[o];
-			PatternBank::write(values, step);
+			SceneBank::write(values, step);
 		}
 		return {at, end};
 	}

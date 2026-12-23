@@ -9,7 +9,7 @@
 namespace instrument
 {
 	// Where a double-click brings each knob back: its value in the sound that was loaded last, a preset, the sound of one
-	// module or an instrument picked in a menu. They belong to the sound: a pattern and the session keep them with its
+	// module or an instrument picked in a menu. They belong to the sound: a scene and the session keep them with its
 	// parameters. Any thread but the audio's.
 	class KnobRests
 	{

@@ -93,7 +93,7 @@ void Desk::followSession()
 
 void Desk::touched(const juce::String &parameterId) { sequencer.touched(parameterId); }
 
-void Desk::undone() { sequencer.patternChanged(); }
+void Desk::undone() { sequencer.sceneChanged(); }
 
 bool Desk::setFullScreen(bool on)
 {

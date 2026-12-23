@@ -114,7 +114,7 @@ namespace instrument
 	{
 		if (target == juce::File() || !target.getParentDirectory().createDirectory())
 			return false;
-		processor.syncPatternSound();
+		processor.syncSceneSound();
 		if (!processor.sessionXml()->writeTo(target))
 			return false;
 		settle(target);
@@ -141,7 +141,7 @@ namespace instrument
 			ViewMemory::fromXml(*shown, view);
 			view.look.write(look);
 		}
-		processor.syncPatternSound();
+		processor.syncSceneSound();
 		settle(source.hasFileExtension(FILE_EXTENSION) ? source : juce::File()); // an older state is not written over
 		if (hasFile())
 			remember();

@@ -17,7 +17,7 @@ namespace instrument
 {
 	namespace
 	{
-		bool isPattern(int pattern) { return pattern >= 0 && pattern < SEQ_PATTERNS; }
+		bool isScene(int scene) { return scene >= 0 && scene < SEQ_SCENES; }
 		bool isTrack(int trackIdx) { return trackIdx >= 0 && trackIdx < SEQ_TRACKS; }
 	}
 
@@ -25,23 +25,23 @@ namespace instrument
 	{
 		for (auto &position : phrasePositions)
 			position.store(-1.0);
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
-			resetPattern(p);
+		for (int p = 0; p < SEQ_SCENES; ++p)
+			resetScene(p);
 	}
 
-	SequencerData::TrackSteps &SequencerData::steps(int pattern, int trackIdx)
+	SequencerData::TrackSteps &SequencerData::steps(int scene, int trackIdx)
 	{
-		return patterns[static_cast<size_t>(pattern)].tracks[static_cast<size_t>(trackIdx)];
+		return scenes[static_cast<size_t>(scene)].tracks[static_cast<size_t>(trackIdx)];
 	}
 
-	const SequencerData::TrackSteps &SequencerData::steps(int pattern, int trackIdx) const
+	const SequencerData::TrackSteps &SequencerData::steps(int scene, int trackIdx) const
 	{
-		return patterns[static_cast<size_t>(pattern)].tracks[static_cast<size_t>(trackIdx)];
+		return scenes[static_cast<size_t>(scene)].tracks[static_cast<size_t>(trackIdx)];
 	}
 
-	SequencerData::TrackSteps &SequencerData::steps(int trackIdx) { return steps(editedPattern.load(), trackIdx); }
+	SequencerData::TrackSteps &SequencerData::steps(int trackIdx) { return steps(editedScene.load(), trackIdx); }
 
-	const SequencerData::TrackSteps &SequencerData::steps(int trackIdx) const { return steps(editedPattern.load(), trackIdx); }
+	const SequencerData::TrackSteps &SequencerData::steps(int trackIdx) const { return steps(editedScene.load(), trackIdx); }
 
 	bool SequencerData::isAudible(int trackIdx) const
 	{
@@ -63,10 +63,10 @@ namespace instrument
 		step.velocity.store(juce::jlimit(0.05f, 1.0f, velocity));
 	}
 
-	StepTouch SequencerData::touch(int pattern, int trackIdx, int stepIdx) const
+	StepTouch SequencerData::touch(int scene, int trackIdx, int stepIdx) const
 	{
-		const auto &step = steps(pattern, trackIdx)[static_cast<size_t>(stepIdx)];
-		const auto &targets = patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(trackIdx)];
+		const auto &step = steps(scene, trackIdx)[static_cast<size_t>(stepIdx)];
+		const auto &targets = scenes[static_cast<size_t>(scene)].curveTargets[static_cast<size_t>(trackIdx)];
 		StepTouch touch;
 		touch.strikeZone = step.strikeZone.load();
 		touch.hardness = step.hardness.load();
@@ -102,81 +102,81 @@ namespace instrument
 			   std::all_of(step.curves.begin(), step.curves.end(), [](const auto &curve) { return curve.load() == SEQ_CURVE_DEFAULT; });
 	}
 
-	void SequencerData::selectPattern(int pattern)
+	void SequencerData::selectScene(int scene)
 	{
-		if (!isPattern(pattern) || pattern == editedPattern.load())
+		if (!isScene(scene) || scene == editedScene.load())
 			return;
-		const int current = editedPattern.load();
-		auto previous = patterns[current].timing.load();
+		const int current = editedScene.load();
+		auto previous = scenes[current].timing.load();
 		if (previous.tempo <= 0.f)
 		{
 			auto initialized = previous;
 			initialized.tempo = bpm.load();
-			if (patterns[current].timing.compare_exchange_strong(previous, initialized))
+			if (scenes[current].timing.compare_exchange_strong(previous, initialized))
 				previous = initialized;
 		}
 		previous.edited = false;
-		auto target = patterns[pattern].timing.load();
+		auto target = scenes[scene].timing.load();
 		if (!target.edited && target.tempo <= 0.f)
-			patterns[pattern].timing.compare_exchange_strong(target, previous);
-		editedPattern.store(pattern);
+			scenes[scene].timing.compare_exchange_strong(target, previous);
+		editedScene.store(scene);
 	}
 
-	void SequencerData::setTiming(PatternTiming value)
+	void SequencerData::setTiming(SceneTiming value)
 	{
 		value.edited = true;
-		patterns[editedPattern.load()].timing.store(value);
+		scenes[editedScene.load()].timing.store(value);
 	}
 
-	void SequencerData::resetPattern(int pattern)
+	void SequencerData::resetScene(int scene)
 	{
-		if (!isPattern(pattern))
+		if (!isScene(scene))
 			return;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			for (auto &s : steps(pattern, t))
+			for (auto &s : steps(scene, t))
 				resetStep(s, t);
 			for (size_t c = 0; c < SEQ_CURVES; ++c)
-				curveTargets(pattern, t)[c].store(StepCurves::DEFAULTS[c]);
+				curveTargets(scene, t)[c].store(StepCurves::DEFAULTS[c]);
 		}
-		sounds.clear(pattern);
-		phrases.clear(pattern);
-		patterns[pattern].timing.store({});
-		for (auto &bars : patterns[pattern].bars)
+		sounds.clear(scene);
+		phrases.clear(scene);
+		scenes[scene].timing.store({});
+		for (auto &bars : scenes[scene].bars)
 			bars.store(1);
 	}
 
-	bool SequencerData::isEdited(int pattern) const
+	bool SequencerData::isEdited(int scene) const
 	{
-		if (!isPattern(pattern))
+		if (!isScene(scene))
 			return false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			if (isTrackEdited(pattern, t))
+			if (isTrackEdited(scene, t))
 				return true;
-		return patterns[pattern].timing.load().edited;
+		return scenes[scene].timing.load().edited;
 	}
 
-	bool SequencerData::isTrackEdited(int pattern, int trackIdx) const
+	bool SequencerData::isTrackEdited(int scene, int trackIdx) const
 	{
-		const auto &where = patterns[static_cast<size_t>(pattern)];
+		const auto &where = scenes[static_cast<size_t>(scene)];
 		const auto t = static_cast<size_t>(trackIdx);
-		if (where.bars[t].load() != 1 || phrases.get(pattern, trackIdx))
+		if (where.bars[t].load() != 1 || phrases.get(scene, trackIdx))
 			return true;
 		for (size_t c = 0; c < SEQ_CURVES; ++c)
 			if (where.curveTargets[t][c].load() != StepCurves::DEFAULTS[c])
 				return true;
-		const auto &row = steps(pattern, trackIdx);
+		const auto &row = steps(scene, trackIdx);
 		return !std::all_of(row.begin(), row.end(), [trackIdx](const auto &step) { return isUntouched(step, trackIdx); });
 	}
 
-	// <SEQUENCER bpm edited> <TRACK index mute solo/>... <PATTERN index> <TRACK index> <STEP .../>... </TRACK>...
-	// [<SOUND preset> <PARAM id value/>... </SOUND>] </PATTERN>... </SEQUENCER>. Only the patterns edited or
+	// <SEQUENCER bpm edited> <TRACK index mute solo/>... <SCENE index> <TRACK index> <STEP .../>... </TRACK>...
+	// [<SOUND preset> <PARAM id value/>... </SOUND>] </SCENE>... </SEQUENCER>. Only the scenes edited or
 	// holding a sound are written; the others are untouched.
 	std::unique_ptr<juce::XmlElement> SequencerData::toXml() const
 	{
 		auto seqXml = std::make_unique<juce::XmlElement>("SEQUENCER");
 		seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
-		seqXml->setAttribute("edited", editedPattern.load());
+		seqXml->setAttribute("edited", editedScene.load());
 		seqXml->setAttribute("liveMode", liveMode.load() ? 1 : 0);
 		if (metronome.load())
 			seqXml->setAttribute("metronome", 1);
@@ -191,38 +191,38 @@ namespace instrument
 			trackXml->setAttribute("running", tracks[t].requested.load());
 			trackXml->setAttribute("solo", tracks[t].solo.load() ? 1 : 0);
 		}
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
+		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
-			if (isEdited(p) || sounds.has(p) || (p == editedPattern.load() && patterns[p].timing.load().tempo > 0.f))
-				writePatternXml(*seqXml, p);
+			if (isEdited(p) || sounds.has(p) || (p == editedScene.load() && scenes[p].timing.load().tempo > 0.f))
+				writeSceneXml(*seqXml, p);
 		}
 		return seqXml;
 	}
 
-	void SequencerData::writePatternXml(juce::XmlElement &parent, int pattern) const
+	void SequencerData::writeSceneXml(juce::XmlElement &parent, int scene) const
 	{
-		auto *patternXml = parent.createNewChildElement("PATTERN");
-		patternXml->setAttribute("index", pattern);
-		const auto value = timing(pattern);
-		patternXml->setAttribute("meter", static_cast<int>(value.meter));
-		patternXml->setAttribute("triplets", value.triplets);
-		patternXml->setAttribute("tempo", static_cast<double>(value.tempo));
-		patternXml->setAttribute("timingEdited", value.edited);
+		auto *sceneXml = parent.createNewChildElement("PATTERN");
+		sceneXml->setAttribute("index", scene);
+		const auto value = timing(scene);
+		sceneXml->setAttribute("meter", static_cast<int>(value.meter));
+		sceneXml->setAttribute("triplets", value.triplets);
+		sceneXml->setAttribute("tempo", static_cast<double>(value.tempo));
+		sceneXml->setAttribute("timingEdited", value.edited);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			if (t >= place::SEATED && !isTrackEdited(pattern, t))
+			if (t >= place::SEATED && !isTrackEdited(scene, t))
 				continue;
-			auto *trackXml = patternXml->createNewChildElement("TRACK");
+			auto *trackXml = sceneXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
-			trackXml->setAttribute("bars", patterns[pattern].bars[static_cast<size_t>(t)].load());
+			trackXml->setAttribute("bars", scenes[scene].bars[static_cast<size_t>(t)].load());
 			for (int c = 0; c < SEQ_CURVES; ++c)
 			{
-				const auto knob = StepCurves::suffix(patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][static_cast<size_t>(c)].load());
+				const auto knob = StepCurves::suffix(scenes[static_cast<size_t>(scene)].curveTargets[static_cast<size_t>(t)][static_cast<size_t>(c)].load());
 				trackXml->setAttribute("curve" + juce::String(c + 1), knob.empty() ? juce::String("none") : juce::String(knob));
 			}
 			for (int s = 0; s < SEQ_CAPACITY; ++s)
 			{
-				const auto &step = steps(pattern, t)[static_cast<size_t>(s)];
+				const auto &step = steps(scene, t)[static_cast<size_t>(s)];
 				if (isUntouched(step, t))
 					continue;
 				auto *stepXml = trackXml->createNewChildElement("STEP");
@@ -240,11 +240,11 @@ namespace instrument
 					if (const float share = step.curves[static_cast<size_t>(c)].load(); share != SEQ_CURVE_DEFAULT)
 						stepXml->setAttribute("c" + juce::String(c + 1), static_cast<double>(share));
 			}
-			if (const auto phrase = phrases.get(pattern, t))
+			if (const auto phrase = phrases.get(scene, t))
 				writePhraseXml(*trackXml, *phrase);
 		}
-		if (const auto sound = sounds.get(pattern))
-			writeSoundXml(*patternXml, *sound);
+		if (const auto sound = sounds.get(scene))
+			writeSoundXml(*sceneXml, *sound);
 	}
 
 	static constexpr const char *ASIDES[] = {"NOTES_ASIDE", "LINE_ASIDE"}; // Phrase::asides
@@ -397,7 +397,7 @@ namespace instrument
 		return phrase;
 	}
 
-	void SequencerData::writeSoundXml(juce::XmlElement &parent, const PatternSound &sound)
+	void SequencerData::writeSoundXml(juce::XmlElement &parent, const SceneSound &sound)
 	{
 		const auto &defs = ParameterRegistry::definitions();
 		auto *soundXml = parent.createNewChildElement("SOUND");
@@ -414,12 +414,12 @@ namespace instrument
 	}
 
 	// Use the same migration rules as presets and host sessions.
-	PatternSound SequencerData::readSoundXml(const juce::XmlElement &soundXml)
+	SceneSound SequencerData::readSoundXml(const juce::XmlElement &soundXml)
 	{
 		const auto &defs = ParameterRegistry::definitions();
 		juce::XmlElement current(soundXml);
 		PresetState::upgrade(current);
-		PatternSound sound;
+		SceneSound sound;
 		sound.preset = current.getStringAttribute(PRESET_NAME_ATTRIBUTE);
 		sound.dirty = current.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
 		sound.names = InstrumentNames::take(current);
@@ -433,17 +433,17 @@ namespace instrument
 	void SequencerData::fromXml(const juce::XmlElement &seqXml)
 	{
 		bpm.store(juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, static_cast<float>(seqXml.getDoubleAttribute("bpm", 120.0))));
-		editedPattern.store(juce::jlimit(0, SEQ_PATTERNS - 1, seqXml.getIntAttribute("edited", 0)));
+		editedScene.store(juce::jlimit(0, SEQ_SCENES - 1, seqXml.getIntAttribute("edited", 0)));
 		liveMode.store(seqXml.getIntAttribute("liveMode", 0) != 0);
 		metronome.store(seqXml.getIntAttribute("metronome", 0) != 0);
-		livePendingPattern.store(-1);
+		livePendingScene.store(-1);
 		for (auto &track : tracks)
 		{
 			track.running = track.requested = true;
 			track.mute = track.solo = false;
 		}
-		for (int p = 0; p < SEQ_PATTERNS; ++p)
-			resetPattern(p);
+		for (int p = 0; p < SEQ_SCENES; ++p)
+			resetScene(p);
 
 		for (auto *trackXml : seqXml.getChildWithTagNameIterator("TRACK"))
 		{
@@ -454,42 +454,42 @@ namespace instrument
 			tracks[t].running = tracks[t].requested = trackXml->getBoolAttribute("running", true);
 			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
 		}
-		// A session from before the patterns kept its steps in the tracks themselves: they become pattern A1.
+		// A session from before the scenes kept its steps in the tracks themselves: they become scene A1.
 		readTracksXml(seqXml, 0);
-		for (auto *patternXml : seqXml.getChildWithTagNameIterator("PATTERN"))
+		for (auto *sceneXml : seqXml.getChildWithTagNameIterator("PATTERN"))
 		{
-			const int p = patternXml->getIntAttribute("index", -1);
-			if (!isPattern(p))
+			const int p = sceneXml->getIntAttribute("index", -1);
+			if (!isScene(p))
 				continue;
-			const int saved = patternXml->getIntAttribute("meter");
-			const auto tempo = static_cast<float>(patternXml->getDoubleAttribute("tempo", bpm.load()));
-			patterns[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) && tempo > 0.0f ? tempo : bpm.load()),
+			const int saved = sceneXml->getIntAttribute("meter");
+			const auto tempo = static_cast<float>(sceneXml->getDoubleAttribute("tempo", bpm.load()));
+			scenes[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) && tempo > 0.0f ? tempo : bpm.load()),
 				static_cast<std::int16_t>(SequencerGrid::valid(saved) ? saved : 0),
-				patternXml->getBoolAttribute("triplets"), patternXml->getBoolAttribute("timingEdited")});
-			readTracksXml(*patternXml, p);
-			if (const auto *soundXml = patternXml->getChildByName("SOUND"))
+				sceneXml->getBoolAttribute("triplets"), sceneXml->getBoolAttribute("timingEdited")});
+			readTracksXml(*sceneXml, p);
+			if (const auto *soundXml = sceneXml->getChildByName("SOUND"))
 				sounds.set(p, readSoundXml(*soundXml));
 		}
 	}
 
-	void SequencerData::readTracksXml(const juce::XmlElement &parent, int pattern)
+	void SequencerData::readTracksXml(const juce::XmlElement &parent, int scene)
 	{
 		for (auto *trackXml : parent.getChildWithTagNameIterator("TRACK"))
 		{
 			const int t = trackXml->getIntAttribute("index", -1);
 			if (!isTrack(t))
 				continue;
-			patterns[pattern].bars[static_cast<size_t>(t)].store(juce::jlimit(1, SEQ_MAX_BARS, trackXml->getIntAttribute("bars", 1)));
+			scenes[scene].bars[static_cast<size_t>(t)].store(juce::jlimit(1, SEQ_MAX_BARS, trackXml->getIntAttribute("bars", 1)));
 			for (int c = 0; c < SEQ_CURVES; ++c)
-				curveTargets(pattern, t)[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
+				curveTargets(scene, t)[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
 			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
-				phrases.set(pattern, t, readPhraseXml(*phraseXml));
+				phrases.set(scene, t, readPhraseXml(*phraseXml));
 			for (auto *stepXml : trackXml->getChildWithTagNameIterator("STEP"))
 			{
 				const int s = stepXml->getIntAttribute("index", -1);
 				if (s < 0 || s >= SEQ_CAPACITY)
 					continue;
-				auto &step = steps(pattern, t)[static_cast<size_t>(s)];
+				auto &step = steps(scene, t)[static_cast<size_t>(s)];
 				step.gate.store(stepXml->getIntAttribute("gate", 0) != 0);
 				step.hold.store(stepXml->getBoolAttribute("hold"));
 				step.slide.store(stepXml->getIntAttribute("slide", 0) != 0); // older projects: no slide
@@ -507,9 +507,9 @@ namespace instrument
 			for (size_t c = 0; c < SEQ_CURVES; ++c)
 				if (!trackXml->hasAttribute("curve" + juce::String(static_cast<int>(c) + 1)))
 				{
-					const auto &all = steps(pattern, t);
+					const auto &all = steps(scene, t);
 					const bool flat = std::all_of(all.begin(), all.end(), [c](const auto &s) { return s.curves[c].load() == SEQ_CURVE_DEFAULT; });
-					curveTargets(pattern, t)[c].store(flat ? StepCurves::DEFAULTS[c] : LfoNone);
+					curveTargets(scene, t)[c].store(flat ? StepCurves::DEFAULTS[c] : LfoNone);
 				}
 		}
 	}

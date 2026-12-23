@@ -17,7 +17,7 @@ RollKind RollChoice::of(const UiContext &ui, int track)
 	if (playsItself(ui, track))
 		return RollKind::Strings;
 	const auto &data = ui.processor.getSequencerData();
-	return instrument::RollSwitch::of(data.phrases.get(data.editedPattern.load(), track).get());
+	return instrument::RollSwitch::of(data.phrases.get(data.editedScene.load(), track).get());
 }
 
 const char *RollChoice::refusal(const UiContext &ui, int track, RollKind kind)
@@ -40,9 +40,9 @@ void RollChoice::take(UiContext &ui, int track, RollKind kind)
 void RollChoice::write(UiContext &ui, int track, RollKind kind)
 {
 	auto &data = ui.processor.getSequencerData();
-	const int pattern = data.editedPattern.load();
+	const int scene = data.editedScene.load();
 	ui.processor.edits().beginSequence();
-	const auto current = data.phrases.get(pattern, track);
-	data.phrases.set(pattern, track, instrument::RollSwitch::to(kind, current.get(), data.steps(pattern, track), data.trackGrid(pattern, track)));
+	const auto current = data.phrases.get(scene, track);
+	data.phrases.set(scene, track, instrument::RollSwitch::to(kind, current.get(), data.steps(scene, track), data.trackGrid(scene, track)));
 	ui.processor.edits().endSequence();
 }

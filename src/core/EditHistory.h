@@ -23,7 +23,7 @@ namespace instrument
 		~EditHistory() override;
 		void invalidate() { resetRequested.store(true); }
 		void captureMappings();
-		void beginSequence(int pattern = -1);
+		void beginSequence(int scene = -1);
 		void endSequence();
 		void choosePreset(int program);
 		void changeSound(const std::function<void()> &change); // one step, however many parameters move
@@ -39,10 +39,10 @@ namespace instrument
 		void record(Action action);
 		void checkSession();
 		Mappings mappings() const;
-		SequenceEdit grid(int pattern) const;
+		SequenceEdit grid(int scene) const;
 		void restoreGrid(const SequenceEdit &target, const SequenceEdit &source, bool whole);
-		void select(int pattern);
-		void applySound(const PatternSound &state, int only = -1);
+		void select(int scene);
+		void applySound(const SceneSound &state, int only = -1);
 		GrmMonolithAudioProcessor &processor;
 		std::deque<Action> actions;
 		size_t cursor = 0;
@@ -50,9 +50,9 @@ namespace instrument
 		std::atomic<bool> resetRequested{false};
 		Mappings previousMappings;
 		std::optional<SequenceEdit> sequence;
-		std::optional<std::pair<int, PatternSound>> sound; // before the change under way, with its pattern
-		bool wholePattern = false;
-		std::vector<std::optional<PatternSound>> starts;
-		std::map<juce::String, PatternSound> savedSounds;
+		std::optional<std::pair<int, SceneSound>> sound; // before the change under way, with its scene
+		bool wholeScene = false;
+		std::vector<std::optional<SceneSound>> starts;
+		std::map<juce::String, SceneSound> savedSounds;
 	};
 }

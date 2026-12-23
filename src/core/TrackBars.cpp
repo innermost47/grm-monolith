@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/TrackBars.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 
 namespace instrument
 {
 	void TrackBars::set(SequencerData &data, int track, int bars)
 	{
-		data.patterns[data.editedPattern.load()].bars[static_cast<size_t>(track)].store(juce::jlimit(1, most(data), bars));
+		data.scenes[data.editedScene.load()].bars[static_cast<size_t>(track)].store(juce::jlimit(1, most(data), bars));
 	}
 
 	void TrackBars::copy(SequencerData &data, int track, int from, int to)
@@ -15,7 +15,7 @@ namespace instrument
 		const int steps = data.grid().barSteps();
 		auto &all = data.steps(track);
 		for (int s = 0; s < steps; ++s)
-			PatternBank::write(PatternBank::read(all[static_cast<size_t>(from * steps + s)]), all[static_cast<size_t>(to * steps + s)]);
+			SceneBank::write(SceneBank::read(all[static_cast<size_t>(from * steps + s)]), all[static_cast<size_t>(to * steps + s)]);
 	}
 
 	int TrackBars::repeat(SequencerData &data, int track, int bar)

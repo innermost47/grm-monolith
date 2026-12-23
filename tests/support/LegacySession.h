@@ -7,8 +7,8 @@
 
 namespace grmtest
 {
-	// Sequencer XML as the versions before the pattern bank saved it: one <TRACK index mute solo> per track at the
-	// root, holding its <STEP index gate [slide] vel note/>. Written from the edited pattern; withSlides false gives
+	// Sequencer XML as the versions before the scene bank saved it: one <TRACK index mute solo> per track at the
+	// root, holding its <STEP index gate [slide] vel note/>. Written from the edited scene; withSlides false gives
 	// the format from before the slide (ticket S1), whose steps carry no slide attribute.
 	class LegacySession
 	{

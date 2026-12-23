@@ -7,7 +7,7 @@
 #include <vector>
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 #include "core/SequencerPlayer.h"
 #include "core/StepCurves.h"
 #include "core/Tuning.h"
@@ -147,18 +147,18 @@ namespace grmtest
 		targets[0].store(LfoForce);
 		targets[2].store(StepCurves::DAMPER);
 		step.curves[0].store(0.25f);
-		const auto copied = std::make_unique<PatternSnapshot>(PatternBank::copy(*data, 0));
-		PatternBank::paste(*data, 5, *copied);
-		passed &= check(data->curveTargets(5, 0)[2].load() == StepCurves::DAMPER && data->steps(5, 0)[0].curves[0].load() == 0.25f, "copied with the pattern");
+		const auto copied = std::make_unique<SceneSnapshot>(SceneBank::copy(*data, 0));
+		SceneBank::paste(*data, 5, *copied);
+		passed &= check(data->curveTargets(5, 0)[2].load() == StepCurves::DAMPER && data->steps(5, 0)[0].curves[0].load() == 0.25f, "copied with the scene");
 		auto restored = std::make_unique<SequencerData>();
 		restored->fromXml(*data->toXml());
 		passed &= check(restored->curveTargets(5, 0)[0].load() == LfoForce && restored->curveTargets(5, 0)[2].load() == StepCurves::DAMPER &&
 			std::abs(restored->steps(5, 0)[0].curves[0].load() - 0.25f) < 1e-6f, "saved with the session");
-		passed &= check(copied->sameMusic(PatternBank::copy(*restored, 5)), "the session gives back the same pattern");
+		passed &= check(copied->sameMusic(SceneBank::copy(*restored, 5)), "the session gives back the same scene");
 		data->clearTrack(0);
 		passed &= check(step.curves[0].load() == SEQ_CURVE_DEFAULT && targets[0].load() == LfoForce, "the eraser straightens the curves and keeps their knobs");
-		data->resetPattern(0);
-		passed &= check(!data->isEdited(0), "a reset pattern has none");
+		data->resetScene(0);
+		passed &= check(!data->isEdited(0), "a reset scene has none");
 		return passed;
 	}
 }

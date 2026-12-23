@@ -69,7 +69,7 @@ int main(int argc, char **argv)
 	};
 	const auto bars = juce::StringArray::fromTokens(options.getStringAttribute("bars", "1"), ",", {});
 	for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
-		data.patterns[0].bars[static_cast<size_t>(t)].store(bars[t % bars.size()].getIntValue());
+		data.scenes[0].bars[static_cast<size_t>(t)].store(bars[t % bars.size()].getIntValue());
 	steps(2, {{0, 38}, {3, 40}, {6, 38}, {8, 41}, {11, 40}, {14, 43}});
 	steps(3, {{0, 36}, {4, 37}, {8, 36}, {10, 36}, {12, 37}});
 	instrument::Phrase phrase;

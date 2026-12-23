@@ -22,7 +22,7 @@ namespace instrument
 		bool running = false;
 		SequencerGrid grid{};
 		double origin = 0.0;
-		int firstStep = 0; // of the pattern, at the origin
+		int firstStep = 0; // of the scene, at the origin
 		double expectedPpq = 0.0;
 		double nextBoundary = 0.0; // index of the next step boundary to play, in steps from ppq 0
 	};

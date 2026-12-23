@@ -10,13 +10,13 @@ using instrument::PhraseEdit;
 
 namespace { constexpr double MIN_VISIBLE = 0.25, SPARE = 1.05; } // quarter notes, and how far beyond the end one can look
 
-void PhraseSheet::open(int newPattern, int newTrack, const instrument::PhraseView &view, juce::Colour ink)
+void PhraseSheet::open(int newScene, int newTrack, const instrument::PhraseView &view, juce::Colour ink)
 {
-	pattern = newPattern;
+	scene = newScene;
 	track = newTrack;
 	shown = view;
 	colour = ink;
-	seen = sequencer.phrases.get(pattern, track);
+	seen = sequencer.phrases.get(scene, track);
 	changed();
 }
 
@@ -34,7 +34,7 @@ const Phrase &PhraseSheet::drawn() const
 
 bool PhraseSheet::refresh()
 {
-	auto now = sequencer.phrases.get(pattern, track);
+	auto now = sequencer.phrases.get(scene, track);
 	if (now == seen)
 		return false;
 	seen = std::move(now);
@@ -52,7 +52,7 @@ void PhraseSheet::setVoice(const instrument::NoteVoice &now)
 
 double PhraseSheet::playhead() const
 {
-	return sequencer.phrasePattern.load() == pattern ? sequencer.phrasePositions[static_cast<std::size_t>(track)].load() : -1.0;
+	return sequencer.phraseScene.load() == scene ? sequencer.phrasePositions[static_cast<std::size_t>(track)].load() : -1.0;
 }
 
 void PhraseSheet::followPlayhead()
@@ -81,8 +81,8 @@ void PhraseSheet::publish(Phrase phrase, Touched touched)
 	phrase.enabled |= touched == Touched::Notes && !phrase.locked[instrument::NOTE_LANE];
 	phrase.automates = !phrase.enabled;
 	phrase.arrange();
-	sequencer.phrases.set(pattern, track, std::move(phrase));
-	seen = sequencer.phrases.get(pattern, track);
+	sequencer.phrases.set(scene, track, std::move(phrase));
+	seen = sequencer.phrases.get(scene, track);
 	changed();
 }
 

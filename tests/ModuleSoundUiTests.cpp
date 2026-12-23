@@ -116,9 +116,9 @@ int main()
 			processor->edits().changeSound([&] { ModuleSounds::apply(state, processor->knobRests(), 1, sound); });
 			kept &= same(sound.name);
 		}
-		processor->syncPatternSound();
+		processor->syncSceneSound();
 		frames(editor);
-		check(kept && same("The pattern"), "no sound of a module moves the room, a thread or another module");
+		check(kept && same("The scene"), "no sound of a module moves the room, a thread or another module");
 
 		for (const char *thread : {"coup_1_2", "coup_2_3", "coup_2_4", "coup_1_3"})
 			set(state, thread, 1.0f);

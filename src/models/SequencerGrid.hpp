@@ -6,7 +6,7 @@
 
 namespace instrument
 {
-	// The steps of a track, or of a whole pattern: their bars, and how each is divided. A zero signature follows the host. One
+	// The steps of a track, or of a whole scene: their bars, and how each is divided. A zero signature follows the host. One
 	// triplet divides a denominator unit into three.
 	struct SequencerGrid
 	{
@@ -25,7 +25,7 @@ namespace instrument
 		constexpr int count() const { return barCount() * barSteps(); }
 		constexpr int barOf(int step) const { return step / barSteps(); }
 		constexpr double barQuarters() const { return 4.0 * numerator() / denominator(); }
-		constexpr double patternQuarters() const { return barCount() * barQuarters(); }
+		constexpr double sceneQuarters() const { return barCount() * barQuarters(); }
 		constexpr double quarters() const { return 4.0 / (denominator() * division()); }
 		// Which bar stands this far from its first one.
 		int barAt(double fromFirst) const

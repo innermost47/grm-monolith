@@ -16,14 +16,14 @@ class PhraseSheet
 public:
 	PhraseSheet(instrument::SequencerData &data, instrument::EditHistory &history, instrument::PhraseClip &copied) : clipboard(copied), sequencer(data), edits(history) {}
 
-	void open(int pattern, int track, const instrument::PhraseView &view, juce::Colour ink);
-	int getPattern() const { return pattern; }
+	void open(int scene, int track, const instrument::PhraseView &view, juce::Colour ink);
+	int getScene() const { return scene; }
 	int getTrack() const { return track; }
 	juce::Colour ink() const { return colour; }
 	instrument::SequencerData &data() const { return sequencer; }
-	instrument::SequencerGrid grid() const { return sequencer.trackGrid(pattern, track); }
+	instrument::SequencerGrid grid() const { return sequencer.trackGrid(scene, track); }
 
-	instrument::Phrase phrase() const { return sequencer.phrases.edit(pattern, track); }
+	instrument::Phrase phrase() const { return sequencer.phrases.edit(scene, track); }
 	const instrument::Phrase &drawn() const; // the last one seen
 	bool refresh();							 // whether somebody else changed it
 	double playhead() const;				 // quarter notes, negative when it does not play
@@ -79,7 +79,7 @@ private:
 
 	instrument::SequencerData &sequencer;
 	instrument::EditHistory &edits;
-	int pattern = 0, track = 0;
+	int scene = 0, track = 0;
 	juce::Colour colour;
 	instrument::PhraseView shown;
 	instrument::NoteVoice voice;

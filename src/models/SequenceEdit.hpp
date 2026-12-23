@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "models/PatternSnapshot.hpp"
+#include "models/SceneSnapshot.hpp"
 
 namespace instrument
 {
-	// One grid gesture or pattern operation. Transport and the playhead never belong to an edit.
+	// One grid gesture or scene operation. Transport and the playhead never belong to an edit.
 	struct SequenceEdit
 	{
 		int target = 0, selected = 0;
-		PatternSnapshot pattern;
+		SceneSnapshot scene;
 		std::array<bool, SEQ_TRACKS> mute{}, solo{};
 		bool live = false;
 	};

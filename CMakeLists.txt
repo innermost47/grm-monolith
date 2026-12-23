@@ -212,15 +212,15 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflectionDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/EarlyReflections.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomDesignCache.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackBars.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StepEdit.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternLauncher.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneLauncher.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetState.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSounds.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSoundSync.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSoundSolver.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternSoundSwitch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSounds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSoundSync.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSoundSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSoundSwitch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RoomNetworkDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DirectPathDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SurfaceMaterialLibrary.cpp
@@ -409,7 +409,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ParamMenu.cpp
     src/widgets/ParamSwitch.cpp
     src/widgets/ParamValue.cpp
-    src/widgets/PatternSelector.cpp
+    src/widgets/SceneSelector.cpp
     src/widgets/PhraseSheet.cpp
     src/widgets/PhraseBoard.cpp
     src/widgets/PhraseRoll.cpp

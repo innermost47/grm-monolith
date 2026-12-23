@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "PatternSelector.h"
+#include "SceneSelector.h"
 #include "Deletion.h"
 #include "../PluginProcessor.h"
-#include "../core/PatternBank.h"
+#include "../core/SceneBank.h"
 #include "../core/Tuning.h"
 #include "../style/BrushStroke.h"
 
@@ -43,12 +43,12 @@ namespace
 	}
 }
 
-PatternSelector::PatternSelector(UiContext &context) : ui(context), seqData(context.processor.getSequencerData()), edits(context.processor.edits())
+SceneSelector::SceneSelector(UiContext &context) : ui(context), seqData(context.processor.getSequencerData()), edits(context.processor.edits())
 {
 	addAndMakeVisible(liveButton);
 	liveButton.setClickingTogglesState(true);
 	liveButton.setToggleState(seqData.liveMode.load(), juce::dontSendNotification);
-	liveButton.setTooltip("Live: launch at the next bar; a second click on the queued pattern cancels");
+	liveButton.setTooltip("Live: launch at the next bar; a second click on the queued scene cancels");
 	liveButton.setColour(juce::TextButton::buttonColourId, juce::Colour(ui::palette().charcoalDark));
 	liveButton.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().gold).withAlpha(0.9f));
 	liveButton.setColour(juce::TextButton::textColourOffId, juce::Colour(ui::palette().mediumGrey));
@@ -60,84 +60,84 @@ PatternSelector::PatternSelector(UiContext &context) : ui(context), seqData(cont
 		seqData.liveMode.store(enabled);
 		if (!enabled)
 		{
-			seqData.livePendingPattern.store(-1);
-			seqData.requestedSound.store(seqData.soundPattern.load());
+			seqData.livePendingScene.store(-1);
+			seqData.requestedSound.store(seqData.soundScene.load());
 		}
 		edits.endSequence();
 	};
-	shownBank = instrument::PatternBank::bankOf(seqData.editedPattern.load());
+	shownBank = instrument::SceneBank::bankOf(seqData.editedScene.load());
 	ui.frames.add(this);
 }
 
-PatternSelector::~PatternSelector() { ui.frames.remove(this); }
+SceneSelector::~SceneSelector() { ui.frames.remove(this); }
 
-void PatternSelector::frame(double)
+void SceneSelector::frame(double)
 {
 	const auto now = current();
 	if (liveButton.getToggleState() != now.liveMode)
 		liveButton.setToggleState(now.liveMode, juce::dontSendNotification);
 	const bool before = blinkOn;
-	blinkOn = now.pending < 0 || ui.beat.lit(); // the queued pattern waits for its bar
+	blinkOn = now.pending < 0 || ui.beat.lit(); // the queued scene waits for its bar
 	if (now == drawn && blinkOn == before)
 		return;
 	drawn = now;
 	repaint();
 }
 
-PatternSelector::Shown PatternSelector::current() const
+SceneSelector::Shown SceneSelector::current() const
 {
 	Shown s;
-	s.edited = seqData.editedPattern.load();
-	s.playing = seqData.playingPattern.load();
+	s.edited = seqData.editedScene.load();
+	s.playing = seqData.playingScene.load();
 	s.bank = shownBank;
-	s.pending = seqData.livePendingPattern.load();
+	s.pending = seqData.livePendingScene.load();
 	s.liveMode = seqData.liveMode.load();
-	for (int slot = 0; slot < instrument::SEQ_PATTERNS_PER_BANK; ++slot)
-		if (seqData.isEdited(instrument::PatternBank::index(shownBank, slot)))
+	for (int slot = 0; slot < instrument::SEQ_SCENES_PER_BANK; ++slot)
+		if (seqData.isEdited(instrument::SceneBank::index(shownBank, slot)))
 			s.used = static_cast<std::uint16_t>(s.used | (1u << slot));
 	return s;
 }
 
-void PatternSelector::resized()
+void SceneSelector::resized()
 {
 	auto area = getLocalBounds().toFloat();
 	liveButton.setBounds(area.removeFromLeft(LIVE_WIDTH).toNearestInt());
 	area.removeFromLeft(SECTION_GAP);
-	const float banksWidth = BANK_WIDTH * instrument::SEQ_PATTERN_BANKS + CELL_GAP * (instrument::SEQ_PATTERN_BANKS - 1);
+	const float banksWidth = BANK_WIDTH * instrument::SEQ_SCENE_BANKS + CELL_GAP * (instrument::SEQ_SCENE_BANKS - 1);
 	banksArea = area.removeFromLeft(banksWidth);
 	area.removeFromLeft(SECTION_GAP);
 	slotsArea = area;
 }
 
-juce::Rectangle<float> PatternSelector::bankBounds(int bank) const
+juce::Rectangle<float> SceneSelector::bankBounds(int bank) const
 {
-	return cellOf(banksArea, bank, instrument::SEQ_PATTERN_BANKS);
+	return cellOf(banksArea, bank, instrument::SEQ_SCENE_BANKS);
 }
 
-juce::Rectangle<float> PatternSelector::slotBounds(int slot) const
+juce::Rectangle<float> SceneSelector::slotBounds(int slot) const
 {
-	return cellOf(slotsArea, slot, instrument::SEQ_PATTERNS_PER_BANK);
+	return cellOf(slotsArea, slot, instrument::SEQ_SCENES_PER_BANK);
 }
 
-int PatternSelector::bankAt(juce::Point<float> position) const
+int SceneSelector::bankAt(juce::Point<float> position) const
 {
-	return cellIndexAt(banksArea, instrument::SEQ_PATTERN_BANKS, position);
+	return cellIndexAt(banksArea, instrument::SEQ_SCENE_BANKS, position);
 }
 
-int PatternSelector::slotAt(juce::Point<float> position) const
+int SceneSelector::slotAt(juce::Point<float> position) const
 {
-	return cellIndexAt(slotsArea, instrument::SEQ_PATTERNS_PER_BANK, position);
+	return cellIndexAt(slotsArea, instrument::SEQ_SCENES_PER_BANK, position);
 }
 
-void PatternSelector::paint(juce::Graphics &g)
+void SceneSelector::paint(juce::Graphics &g)
 {
-	using instrument::PatternBank;
-	const int edited = seqData.editedPattern.load(), playing = seqData.playingPattern.load();
-	const int pending = seqData.livePendingPattern.load();
+	using instrument::SceneBank;
+	const int edited = seqData.editedScene.load(), playing = seqData.playingScene.load();
+	const int pending = seqData.livePendingScene.load();
 	const juce::Colour accent(palette.gold), live(palette.goldLight);
 	g.setFont(juce::FontOptions(LABEL_FONT, juce::Font::bold));
 
-	for (int bank = 0; bank < instrument::SEQ_PATTERN_BANKS; ++bank)
+	for (int bank = 0; bank < instrument::SEQ_SCENE_BANKS; ++bank)
 	{
 		const auto cell = bankBounds(bank);
 		const bool shown = bank == shownBank;
@@ -145,36 +145,36 @@ void PatternSelector::paint(juce::Graphics &g)
 		g.fillRoundedRectangle(cell, CELL_CORNER);
 		g.setColour(juce::Colour(shown ? palette.warmWhite : palette.mediumGrey));
 		g.drawText(juce::String::charToString(static_cast<juce::juce_wchar>('A' + bank)), cell, juce::Justification::centred);
-		// The banks holding the edited and the playing patterns, marked under their letter.
-		if (bank == PatternBank::bankOf(edited))
+		// The banks holding the edited and the playing scenes, marked under their letter.
+		if (bank == SceneBank::bankOf(edited))
 		{
 			g.setColour(accent);
 			const float y = cell.getBottom() - BANK_MARK_HEIGHT;
 			g.fillPath(BrushStroke::line({cell.getX() + cell.getWidth() * 0.22f, y}, {cell.getRight() - cell.getWidth() * 0.22f, y}, 1.6f * BANK_MARK_HEIGHT));
 		}
-		if (playing >= 0 && bank == PatternBank::bankOf(playing))
+		if (playing >= 0 && bank == SceneBank::bankOf(playing))
 		{
 			g.setColour(accent);
 			g.drawRoundedRectangle(bankBounds(bank).reduced(0.5f), CELL_CORNER, PLAYING_BORDER);
 		}
 	}
 
-	for (int slot = 0; slot < instrument::SEQ_PATTERNS_PER_BANK; ++slot)
+	for (int slot = 0; slot < instrument::SEQ_SCENES_PER_BANK; ++slot)
 	{
-		const int pattern = PatternBank::index(shownBank, slot);
+		const int scene = SceneBank::index(shownBank, slot);
 		const auto cell = slotBounds(slot);
-		const bool isEdited = pattern == edited, isUsed = seqData.isEdited(pattern), isPlaying = pattern == playing;
+		const bool isEdited = scene == edited, isUsed = seqData.isEdited(scene), isPlaying = scene == playing;
 		const auto idle = juce::Colour(slot == hoveredSlot ? palette.charcoalLight : palette.charcoalDark);
 		g.setColour(isPlaying ? live : isEdited ? accent : idle);
 		g.fillRoundedRectangle(cell, CELL_CORNER);
 		g.setColour(juce::Colour(palette.darkGrey));
 		g.drawRoundedRectangle(cell.reduced(0.5f), CELL_CORNER, 1.0f);
-		if (isPlaying && pattern != pending)
+		if (isPlaying && scene != pending)
 		{
 			g.setColour(accent);
 			g.drawRoundedRectangle(cell.reduced(PLAYING_BORDER * 0.5f), CELL_CORNER, PLAYING_BORDER);
 		}
-		if (pattern == pending && blinkOn)
+		if (scene == pending && blinkOn)
 		{
 			g.setColour(accent);
 			g.drawRoundedRectangle(cell.reduced(0.8f), CELL_CORNER, 2.0f);
@@ -191,7 +191,7 @@ void PatternSelector::paint(juce::Graphics &g)
 	}
 }
 
-void PatternSelector::mouseDown(const juce::MouseEvent &e)
+void SceneSelector::mouseDown(const juce::MouseEvent &e)
 {
 	if (const int bank = bankAt(e.position); bank >= 0)
 	{
@@ -202,36 +202,36 @@ void PatternSelector::mouseDown(const juce::MouseEvent &e)
 	const int slot = slotAt(e.position);
 	if (slot < 0)
 		return;
-	const int pattern = instrument::PatternBank::index(shownBank, slot);
+	const int scene = instrument::SceneBank::index(shownBank, slot);
 	if (e.mods.isPopupMenu())
-		showMenu(pattern);
+		showMenu(scene);
 	else if (seqData.liveMode.load())
-		queueLaunch(pattern);
+		queueLaunch(scene);
 	else
-		edit(pattern);
+		edit(scene);
 }
 
-void PatternSelector::queueLaunch(int pattern)
+void SceneSelector::queueLaunch(int scene)
 {
 	if (!seqData.isPlaying.load() && !seqData.hostPlaying.load())
 	{
-		seqData.livePendingPattern.store(-1);
-		seqData.requestedSound.store(pattern);
-		seqData.selectPattern(pattern);
+		seqData.livePendingScene.store(-1);
+		seqData.requestedSound.store(scene);
+		seqData.selectScene(scene);
 		blinkOn = true;
-		patternsChanged();
+		scenesChanged();
 		return;
 	}
 
-	const int pending = seqData.livePendingPattern.load();
-	const int next = pending == pattern ? -1 : pattern;
-	seqData.requestedSound.store(next >= 0 ? next : seqData.soundPattern.load());
-	seqData.livePendingPattern.store(next);
+	const int pending = seqData.livePendingScene.load();
+	const int next = pending == scene ? -1 : scene;
+	seqData.requestedSound.store(next >= 0 ? next : seqData.soundScene.load());
+	seqData.livePendingScene.store(next);
 	blinkOn = true;
 	repaint();
 }
 
-void PatternSelector::mouseMove(const juce::MouseEvent &e)
+void SceneSelector::mouseMove(const juce::MouseEvent &e)
 {
 	const int slot = slotAt(e.position);
 	if (slot == hoveredSlot)
@@ -239,50 +239,50 @@ void PatternSelector::mouseMove(const juce::MouseEvent &e)
 	hoveredSlot = slot;
 	if (slot >= 0)
 	{
-		const int pattern = instrument::PatternBank::index(shownBank, slot);
-		setTooltip(juce::String(instrument::PatternBank::name(pattern)) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) +
-				   "key " + juce::String(instrument::Tuning::noteName(instrument::SEQ_PATTERN_KEY_FIRST + pattern)));
+		const int scene = instrument::SceneBank::index(shownBank, slot);
+		setTooltip(juce::String(instrument::SceneBank::name(scene)) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) +
+				   "key " + juce::String(instrument::Tuning::noteName(instrument::SEQ_SCENE_KEY_FIRST + scene)));
 	}
 	else
 		setTooltip({});
 	repaint();
 }
 
-void PatternSelector::mouseExit(const juce::MouseEvent &)
+void SceneSelector::mouseExit(const juce::MouseEvent &)
 {
 	hoveredSlot = -1;
 	setTooltip({});
 	repaint();
 }
 
-void PatternSelector::showSelectedBank()
+void SceneSelector::showSelectedBank()
 {
-	shownBank = instrument::PatternBank::bankOf(seqData.editedPattern.load());
+	shownBank = instrument::SceneBank::bankOf(seqData.editedScene.load());
 	repaint();
 }
 
-void PatternSelector::edit(int pattern)
+void SceneSelector::edit(int scene)
 {
-	if (pattern == seqData.editedPattern.load())
+	if (scene == seqData.editedScene.load())
 		return;
-	seqData.selectPattern(pattern);
-	patternsChanged();
+	seqData.selectScene(scene);
+	scenesChanged();
 }
 
-void PatternSelector::showMenu(int pattern)
+void SceneSelector::showMenu(int scene)
 {
-	using instrument::PatternBank;
+	using instrument::SceneBank;
 	juce::PopupMenu menu;
-	menu.addSectionHeader("Pattern " + juce::String(PatternBank::name(pattern)));
+	menu.addSectionHeader("Scene " + juce::String(SceneBank::name(scene)));
 	menu.addItem(COPY, "Copy");
 	menu.addItem(PASTE, "Paste", clipboard.has_value());
-	menu.addItem(CLONE, "Clone to next free slot", PatternBank::cloneTarget(seqData, pattern) >= 0);
+	menu.addItem(CLONE, "Clone to next free slot", SceneBank::cloneTarget(seqData, scene) >= 0);
 	menu.addSeparator();
-	menu.addItem(CLEAR, "Clear", seqData.isEdited(pattern));
+	menu.addItem(CLEAR, "Clear", seqData.isEdited(scene));
 
 	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(
-						   localAreaToGlobal(slotBounds(instrument::PatternBank::slotOf(pattern)).toNearestInt())),
-					   [safe = juce::Component::SafePointer<PatternSelector>(this), pattern](int result)
+						   localAreaToGlobal(slotBounds(instrument::SceneBank::slotOf(scene)).toNearestInt())),
+					   [safe = juce::Component::SafePointer<SceneSelector>(this), scene](int result)
 					   {
 						   if (safe == nullptr)
 							   return;
@@ -290,48 +290,48 @@ void PatternSelector::showMenu(int pattern)
 						   switch (result)
 						   {
 						   case COPY:
-							   self.clipboard = PatternBank::copy(self.seqData, pattern);
+							   self.clipboard = SceneBank::copy(self.seqData, scene);
 							   return;
 						   case PASTE:
-							   self.edits.beginSequence(pattern);
-							   PatternBank::paste(self.seqData, pattern, *self.clipboard);
+							   self.edits.beginSequence(scene);
+							   SceneBank::paste(self.seqData, scene, *self.clipboard);
 							   break;
 						   case CLONE:
-							   if (const int target = PatternBank::cloneTarget(self.seqData, pattern); target >= 0)
+							   if (const int target = SceneBank::cloneTarget(self.seqData, scene); target >= 0)
 							   {
 								   self.edits.beginSequence(target);
-								   PatternBank::clone(self.seqData, pattern);
-								   self.seqData.selectPattern(target);
+								   SceneBank::clone(self.seqData, scene);
+								   self.seqData.selectScene(target);
 							   }
 							   else
 								   return;
 							   break;
 						   case CLEAR:
-							   self.clear(pattern);
+							   self.clear(scene);
 							   return;
 						   default:
 							   return;
 						   }
 						   self.edits.endSequence();
-						   self.patternsChanged();
+						   self.scenesChanged();
 					   });
 }
 
-void PatternSelector::clear(int pattern)
+void SceneSelector::clear(int scene)
 {
-	Deletion::ask(ui, *this, "Clear a pattern", "Clear the pattern " + juce::String(instrument::PatternBank::name(pattern)) + ": its steps, its phrases and its settings?" + Deletion::UNDO,
-		[this, pattern]
+	Deletion::ask(ui, *this, "Clear a scene", "Clear the scene " + juce::String(instrument::SceneBank::name(scene)) + ": its steps, its phrases and its settings?" + Deletion::UNDO,
+		[this, scene]
 		{
-			edits.beginSequence(pattern);
-			seqData.resetPattern(pattern);
+			edits.beginSequence(scene);
+			seqData.resetScene(scene);
 			edits.endSequence();
-			patternsChanged();
+			scenesChanged();
 		}, "Clear");
 }
 
-void PatternSelector::patternsChanged()
+void SceneSelector::scenesChanged()
 {
 	repaint();
-	if (onPatternsChanged)
-		onPatternsChanged();
+	if (onScenesChanged)
+		onScenesChanged();
 }

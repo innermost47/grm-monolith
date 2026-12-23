@@ -3,7 +3,7 @@
 #include "core/EditHistory.h"
 #include "PluginProcessor.h"
 #include "core/ParameterRegistry.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 #include <algorithm>
 
 namespace instrument
@@ -53,7 +53,7 @@ namespace instrument
 			return false;
 		const juce::ScopedValueSetter<bool> guard(applying, true);
 		actions[redo ? cursor++ : --cursor](redo);
-		processor.syncPatternSound();
+		processor.syncSceneSound();
 		return true;
 	}
 
@@ -84,10 +84,10 @@ namespace instrument
 		previousMappings = std::move(current);
 	}
 
-	void EditHistory::select(int pattern)
+	void EditHistory::select(int scene)
 	{
-		processor.getSequencerData().selectPattern(pattern);
-		processor.syncPatternSound();
+		processor.getSequencerData().selectScene(scene);
+		processor.syncSceneSound();
 	}
 
 	void EditHistory::saved()
@@ -97,7 +97,7 @@ namespace instrument
 		savedSounds.insert_or_assign(current.preset, std::move(current));
 	}
 
-	void EditHistory::applySound(const PatternSound &state, int only)
+	void EditHistory::applySound(const SceneSound &state, int only)
 	{
 		const auto &defs = ParameterRegistry::definitions();
 		auto &presets = processor.getPresetManager();
@@ -153,11 +153,11 @@ namespace instrument
 		auto after = processor.currentSound();
 		if (before.values[i] == after.values[i])
 			return;
-		const int pattern = processor.getSequencerData().editedPattern.load();
-		record([this, before = std::move(before), after = std::move(after), index, pattern](bool redo)
+		const int scene = processor.getSequencerData().editedScene.load();
+		record([this, before = std::move(before), after = std::move(after), index, scene](bool redo)
 		{
 			if (!ParameterRegistry::definitions()[static_cast<size_t>(index)].session)
-				select(pattern);
+				select(scene);
 			applySound(redo ? after : before, index);
 		});
 	}
@@ -177,8 +177,8 @@ namespace instrument
 	void EditHistory::beginSound()
 	{
 		captureMappings();
-		processor.syncPatternSound();
-		sound.emplace(processor.getSequencerData().editedPattern.load(), processor.currentSound());
+		processor.syncSceneSound();
+		sound.emplace(processor.getSequencerData().editedScene.load(), processor.currentSound());
 	}
 
 	void EditHistory::endSound()
@@ -186,26 +186,26 @@ namespace instrument
 		checkSession();
 		if (!sound)
 			return;
-		auto [pattern, before] = std::move(*sound);
+		auto [scene, before] = std::move(*sound);
 		sound.reset();
 		auto after = processor.currentSound();
 		if (before == after)
 			return;
-		record([this, pattern = pattern, before = std::move(before), after = std::move(after)](bool redo)
+		record([this, scene = scene, before = std::move(before), after = std::move(after)](bool redo)
 		{
-			select(pattern);
+			select(scene);
 			applySound(redo ? after : before);
 		});
-		processor.syncPatternSound();
+		processor.syncSceneSound();
 	}
 
-	SequenceEdit EditHistory::grid(int pattern) const
+	SequenceEdit EditHistory::grid(int scene) const
 	{
 		auto &data = processor.getSequencerData();
 		SequenceEdit state;
-		state.target = pattern;
-		state.selected = data.editedPattern.load();
-		state.pattern = PatternBank::copy(data, pattern);
+		state.target = scene;
+		state.selected = data.editedScene.load();
+		state.scene = SceneBank::copy(data, scene);
 		state.live = data.liveMode.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -215,12 +215,12 @@ namespace instrument
 		return state;
 	}
 
-	void EditHistory::beginSequence(int pattern)
+	void EditHistory::beginSequence(int scene)
 	{
 		captureMappings();
-		processor.syncPatternSound();
-		wholePattern = pattern >= 0;
-		sequence = grid(wholePattern ? pattern : processor.getSequencerData().editedPattern.load());
+		processor.syncSceneSound();
+		wholeScene = scene >= 0;
+		sequence = grid(wholeScene ? scene : processor.getSequencerData().editedScene.load());
 	}
 
 	void EditHistory::endSequence()
@@ -231,13 +231,13 @@ namespace instrument
 		auto before = std::move(*sequence);
 		sequence.reset();
 		auto after = grid(before.target);
-		if (wholePattern && after.target == after.selected)
-			processor.recallPatternSound();
-		if (before.pattern.sameMusic(after.pattern) && before.live == after.live && before.pattern.timing == after.pattern.timing &&
+		if (wholeScene && after.target == after.selected)
+			processor.recallSceneSound();
+		if (before.scene.sameMusic(after.scene) && before.live == after.live && before.scene.timing == after.scene.timing &&
 			before.mute == after.mute && before.solo == after.solo &&
-			(!wholePattern || (before.pattern.sound == after.pattern.sound && before.selected == after.selected)))
+			(!wholeScene || (before.scene.sound == after.scene.sound && before.selected == after.selected)))
 			return;
-		record([this, before = std::move(before), after = std::move(after), whole = wholePattern](bool redo)
+		record([this, before = std::move(before), after = std::move(after), whole = wholeScene](bool redo)
 		{
 			restoreGrid(redo ? after : before, redo ? before : after, whole);
 		});
@@ -251,12 +251,12 @@ namespace instrument
 			data.liveMode.store(target.live);
 			if (!target.live)
 			{
-				data.livePendingPattern.store(-1);
-				data.requestedSound.store(data.soundPattern.load());
+				data.livePendingScene.store(-1);
+				data.requestedSound.store(data.soundScene.load());
 			}
 		}
-		if (!(target.pattern.timing == source.pattern.timing))
-			data.patterns[target.target].timing.store(target.pattern.timing);
+		if (!(target.scene.timing == source.scene.timing))
+			data.scenes[target.target].timing.store(target.scene.timing);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			if (target.mute[t] != source.mute[t])
@@ -267,14 +267,14 @@ namespace instrument
 		if (whole)
 		{
 			select(target.selected);
-			PatternBank::paste(data, target.target, target.pattern);
+			SceneBank::paste(data, target.target, target.scene);
 			if (target.target == target.selected)
-				processor.recallPatternSound();
+				processor.recallSceneSound();
 		}
-		else if (!target.pattern.sameMusic(source.pattern))
+		else if (!target.scene.sameMusic(source.scene))
 		{
 			select(target.target);
-			PatternBank::pasteSteps(data, target.target, target.pattern);
+			SceneBank::pasteSteps(data, target.target, target.scene);
 		}
 	}
 }

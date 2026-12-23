@@ -21,7 +21,7 @@ namespace grmtest
 			return condition;
 		}
 
-		void fillPattern(instrument::SequencerData &data, int seed)
+		void fillScene(instrument::SequencerData &data, int seed)
 		{
 			data.bpm.store(97.0f + static_cast<float>(seed));
 			for (int t = 0; t < instrument::SEQ_TRACKS; ++t)
@@ -37,7 +37,7 @@ namespace grmtest
 			}
 		}
 
-		bool samePattern(const instrument::SequencerData &a, const instrument::SequencerData &b)
+		bool sameScene(const instrument::SequencerData &a, const instrument::SequencerData &b)
 		{
 			if (a.bpm.load() != b.bpm.load())
 				return false;
@@ -84,7 +84,7 @@ namespace grmtest
 	{
 		bool ok = true;
 
-		// An untouched sequencer has no pattern sound to carry the preset name.
+		// An untouched sequencer has no scene sound to carry the preset name.
 		const juce::String name("Keys & Bells");
 		const juce::XmlElement empty("SEQUENCER"), midi("MIDI_LEARN");
 		instrument::ViewState shown;
@@ -117,27 +117,27 @@ namespace grmtest
 		// Too large for the stack.
 		const auto kept = std::make_unique<std::array<instrument::SequencerData, 5>>();
 		auto &[original, outdated, newest, fromLegacy, mixer] = *kept;
-		fillPattern(original, 1);
+		fillScene(original, 1);
 		juce::XmlElement saved("EMPTY");
 		auto restored = saveAndReload(*parameterTree(-3.0f), original, saved);
-		ok &= expect(samePattern(original, *restored), "pattern, notes, velocities, mutes, solos and tempo survive a save/reload");
+		ok &= expect(sameScene(original, *restored), "scene, notes, velocities, mutes, solos and tempo survive a save/reload");
 
 		// Several sessions in a row: edit, save, reload, edit again... the latest edit must always win.
 		auto params = parameterTree(-3.0f);
 		bool latestWins = true;
 		for (int session = 2; session < 6; ++session)
 		{
-			fillPattern(original, session);
+			fillScene(original, session);
 			auto reloaded = saveAndReload(*params, original, saved);
-			latestWins &= samePattern(original, *reloaded);
+			latestWins &= sameScene(original, *reloaded);
 			params = instrument::SessionState::decompose(saved, PARAMS_TAG).parameters;
 		}
-		ok &= expect(latestWins, "after several save/reload cycles the latest pattern is always the one restored");
+		ok &= expect(latestWins, "after several save/reload cycles the latest scene is always the one restored");
 		ok &= expect(params->getChildByName("SEQUENCER") == nullptr, "the parameter tree never carries a sequencer copy");
 
 		// A 0.1 session: parameters at the root, an outdated SEQUENCER first, the newest one last.
-		fillPattern(outdated, 7);
-		fillPattern(newest, 8);
+		fillScene(outdated, 7);
+		fillScene(newest, 8);
 		auto legacy = parameterTree(2.0f);
 		legacy->addChildElement(outdated.toXml().release());
 		legacy->addChildElement(newest.toXml().release());
@@ -145,7 +145,7 @@ namespace grmtest
 		ok &= expect(!parts.preset && !parts.presetDirty, "legacy sessions do not invent a preset or edits");
 		if (parts.sequencer)
 			fromLegacy.fromXml(*parts.sequencer);
-		ok &= expect(samePattern(newest, fromLegacy), "a 0.1 session with stale copies restores its newest pattern");
+		ok &= expect(sameScene(newest, fromLegacy), "a 0.1 session with stale copies restores its newest scene");
 		ok &= expect(parts.parameters && parts.parameters->getChildByName("SEQUENCER") == nullptr &&
 						 parts.parameters->getChildByName("PARAM") != nullptr,
 					 "a 0.1 session's parameters are kept and cleaned of the stale copies");

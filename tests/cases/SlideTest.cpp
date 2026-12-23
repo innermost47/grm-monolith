@@ -205,10 +205,10 @@ namespace grmtest
 		const auto kept = std::make_unique<SequencerData>(); // too large for the stack
 		auto &data = *kept;
 		data.setTiming({90.f, 608, true});
-		data.selectPattern(1);
-		ok &= check(data.grid().count() == 18 && data.timing().tempo == 90.f, "Inherit rhythm for new patterns");
+		data.selectScene(1);
+		ok &= check(data.grid().count() == 18 && data.timing().tempo == 90.f, "Inherit rhythm for new scenes");
 		data.setTiming({135.f, 304, false});
-		data.selectPattern(0);
+		data.selectScene(0);
 		data.steps(0)[0].gate = data.steps(0)[0].hold = true;
 		data.tracks[1].requested = false;
 		auto saved = data.toXml();

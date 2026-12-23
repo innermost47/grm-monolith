@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
-#include "models/PatternState.hpp"
+#include "models/SceneState.hpp"
 #include "models/PhraseClip.hpp"
 #include "models/SequencerGrid.hpp"
 
@@ -32,17 +32,17 @@ namespace instrument
 		static bool loses(const Phrase &phrase, double length);
 		// Gives back to `after` the lanes that were locked `before` and still are.
 		static void keepLocked(const Phrase &before, Phrase &after);
-		// The pattern's steps written as notes and repeated over `length`.
-		static Phrase::Notes notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length);
+		// The scene's steps written as notes and repeated over `length`.
+		static Phrase::Notes notesOf(const SceneState::TrackSteps &steps, const SequencerGrid &grid, double length);
 		// The phrase plays those notes: the slides of the steps stay slides, everything else rings together.
 		static void takeSteps(Phrase &phrase, Phrase::Notes steps);
 		// A phrase of them; a blank one when there is none.
-		static Phrase fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid);
-		// The way back: its first notes, as far as the bars of the pattern go, in the steps nearest to them. What a step has of its own (its curves, where
+		static Phrase fromSteps(const SceneState::TrackSteps &steps, const SequencerGrid &grid);
+		// The way back: its first notes, as far as the bars of the scene go, in the steps nearest to them. What a step has of its own (its curves, where
 		// and how hard it is struck) stays.
-		static void toSteps(const Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid);
+		static void toSteps(const Phrase &phrase, SceneState::TrackSteps &steps, const SequencerGrid &grid);
 		// Whether the steps already say what it plays over their bars.
-		static bool tells(const PatternState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid);
+		static bool tells(const SceneState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid);
 		// Cuts the notes sounding at `time` in two.
 		static void split(Phrase &phrase, double time);
 		// Moves what starts in [from, to] by `quarters`; notes also by `semitones`, points by `travel`, their

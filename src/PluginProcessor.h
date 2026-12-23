@@ -19,8 +19,8 @@
 #include "core/LoadTrace.h"
 #endif
 #include "core/MidiLearnManager.h"
-#include "core/PatternSoundSwitch.h"
-#include "core/PatternSoundSync.h"
+#include "core/SceneSoundSwitch.h"
+#include "core/SceneSoundSync.h"
 #include "core/ModuleSounds.h"
 #include "core/Preferences.h"
 #include "core/RoomKeyLibrary.h"
@@ -32,11 +32,11 @@
 #include "core/StandaloneSession.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
-#include "models/PatternModel.hpp"
+#include "models/SceneModel.hpp"
 #include "models/SequencerData.h"
 #include "models/ViewState.hpp"
 
-// The timer keeps the parameters and preset bar on the selected pattern's sound (PatternSoundSync): it runs editor or not.
+// The timer keeps the parameters and preset bar on the selected scene's sound (SceneSoundSync): it runs editor or not.
 class GrmMonolithAudioProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -90,10 +90,10 @@ public:
 	void setStateInformation(const void* data, int sizeInBytes) override;
 	std::unique_ptr<juce::XmlElement> sessionXml(); // all that a session keeps
 	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
-	void syncPatternSound();
+	void syncSceneSound();
 	void playWhenSolved(); // starts the transport of the standalone once what was just written can be heard
-	void recallPatternSound();
-	instrument::PatternSound currentSound() const { return soundSync->liveSound(); }
+	void recallSceneSound();
+	instrument::SceneSound currentSound() const { return soundSync->liveSound(); }
 
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
 	instrument::LoadGauge& loadGauge() { return load; }
@@ -117,10 +117,10 @@ private:
 	void nameChanged();
 	static BusesProperties makeBuses();
 	instrument::OutputBuses outputBuses(juce::AudioBuffer<float>& buffer);
-	bool keysPlayPatterns() const;
+	bool keysPlayScenes() const;
 	void timerCallback() override;
 	unsigned openStems() const; // the separate outputs the host has enabled
-	void writeSound(const instrument::PatternSound& sound);
+	void writeSound(const instrument::SceneSound& sound);
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
 	instrument::MixerChannels channels{parameterSource};
@@ -148,12 +148,12 @@ private:
 	instrument::PhrasePlayer phrasePlayer{sequencer, &phraseRecorder};
 	void gather(const juce::MidiBuffer &fromHost, int numSamples);
 	void followDrones(bool playing);
-	void followPhrases(int pattern, double launchPpq, bool patternsMode);
+	void followPhrases(int scene, double launchPpq, bool scenesMode);
 	static constexpr std::size_t MIDI_BYTES = 2048; // of each source, in a block, before anything is allocated
 	std::atomic<float> *midiModeParam = nullptr; // what the MIDI keys play (instrument::SEQ_MIDI_MODE_ID)
-	instrument::TripleBuffer<instrument::PatternModel> patternModelExchange;
-	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};
-	std::unique_ptr<instrument::PatternSoundSync> soundSync;
+	instrument::TripleBuffer<instrument::SceneModel> sceneModelExchange;
+	instrument::SceneSoundSwitch soundSwitch{sequencer, sceneModelExchange};
+	std::unique_ptr<instrument::SceneSoundSync> soundSync;
 	juce::CriticalSection sessionLock;
 	std::optional<std::uint32_t> startsAt; // turn of the solver
 	std::optional<juce::String> pendingPreset;
@@ -167,8 +167,8 @@ private:
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace loadTrace;
 #endif
-	double patternOrigin = 0.0;
-	int clockPattern = -1;
+	double sceneOrigin = 0.0;
+	int clockScene = -1;
 	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge
 	bool expectedHostPpqValid = false;
 

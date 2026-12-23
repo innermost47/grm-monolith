@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "cases/PatternTest.h"
+#include "cases/SceneTest.h"
 #include <cmath>
 #include <cstdio>
 #include <memory>
 #include <vector>
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 #include "core/StepEdit.h"
 #include "core/TrackBars.h"
 #include "core/PhraseEdit.h"
@@ -31,16 +31,16 @@ namespace grmtest
 			return ok;
 		}
 
-		int key(int pattern) { return SEQ_PATTERN_KEY_FIRST + pattern; }
+		int key(int scene) { return SEQ_SCENE_KEY_FIRST + scene; }
 
-		// Gives a pattern a recognisable melody: every `stride`-th step on, notes from `firstNote`.
-		void writeMelody(SequencerData &data, int pattern, int stride, int firstNote)
+		// Gives a scene a recognisable melody: every `stride`-th step on, notes from `firstNote`.
+		void writeMelody(SequencerData &data, int scene, int stride, int firstNote)
 		{
 			for (int t = 0; t < SEQ_TRACKS; ++t)
 			{
 				for (int s = 0; s < SEQ_STEPS; ++s)
 				{
-					auto &step = data.steps(pattern, t)[static_cast<size_t>(s)];
+					auto &step = data.steps(scene, t)[static_cast<size_t>(s)];
 					step.gate.store(s % stride == 0);
 					step.slide.store(s % (2 * stride) == 0);
 					step.velocity.store(0.1f * static_cast<float>(1 + (s + t) % 9));
@@ -49,7 +49,7 @@ namespace grmtest
 			}
 		}
 
-		bool samePattern(const SequencerData &a, int pa, const SequencerData &b, int pb)
+		bool sameScene(const SequencerData &a, int pa, const SequencerData &b, int pb)
 		{
 			for (int t = 0; t < SEQ_TRACKS; ++t)
 			{
@@ -67,41 +67,41 @@ namespace grmtest
 
 		bool bankOperations()
 		{
-			bool ok = check(PatternBank::name(0) == "A1" && PatternBank::name(SEQ_PATTERNS_PER_BANK + 4) == "B5" &&
-								PatternBank::name(SEQ_PATTERNS - 1) == "D16",
-							"64 patterns named A1 to D16");
+			bool ok = check(SceneBank::name(0) == "A1" && SceneBank::name(SEQ_SCENES_PER_BANK + 4) == "B5" &&
+								SceneBank::name(SEQ_SCENES - 1) == "D16",
+							"64 scenes named A1 to D16");
 
 			auto data = std::make_unique<SequencerData>();
 			bool untouched = true;
-			for (int p = 0; p < SEQ_PATTERNS; ++p)
+			for (int p = 0; p < SEQ_SCENES; ++p)
 				untouched &= !data->isEdited(p);
-			ok &= check(untouched, "a new session holds 64 untouched patterns");
+			ok &= check(untouched, "a new session holds 64 untouched scenes");
 
-			data->editedPattern.store(3);
+			data->editedScene.store(3);
 			data->steps(1)[5].gate.store(true);
 			data->transposeTrack(2, 4);
 			ok &= check(data->isEdited(3) && !data->isEdited(0) && data->steps(3, 1)[5].gate.load(),
-						"the grid's edits change the edited pattern only");
+						"the grid's edits change the edited scene only");
 
 			writeMelody(*data, 0, 3, 40);
-			PatternBank::paste(*data, 9, PatternBank::copy(*data, 0));
-			ok &= check(samePattern(*data, 0, *data, 9), "a pasted pattern is the copied one");
+			SceneBank::paste(*data, 9, SceneBank::copy(*data, 0));
+			ok &= check(sameScene(*data, 0, *data, 9), "a pasted scene is the copied one");
 			data->steps(9, 0)[0].gate.store(false);
-			ok &= check(data->steps(0, 0)[0].gate.load(), "editing the pasted pattern leaves its source alone");
+			ok &= check(data->steps(0, 0)[0].gate.load(), "editing the pasted scene leaves its source alone");
 
-			const int first = PatternBank::clone(*data, 0);
-			const int second = PatternBank::clone(*data, 0);
-			ok &= check(first == 1 && second == 2 && samePattern(*data, 0, *data, 2),
-						"a clone goes to the first untouched pattern after its source");
-			const int last = PatternBank::index(0, SEQ_PATTERNS_PER_BANK - 1);
+			const int first = SceneBank::clone(*data, 0);
+			const int second = SceneBank::clone(*data, 0);
+			ok &= check(first == 1 && second == 2 && sameScene(*data, 0, *data, 2),
+						"a clone goes to the first untouched scene after its source");
+			const int last = SceneBank::index(0, SEQ_SCENES_PER_BANK - 1);
 			writeMelody(*data, last, 2, 50);
-			ok &= check(PatternBank::clone(*data, last) == 4, "a clone from the bank's end goes round to its start");
-			for (int s = 0; s < SEQ_PATTERNS_PER_BANK; ++s)
-				writeMelody(*data, PatternBank::index(0, s), 2, 50);
-			ok &= check(PatternBank::clone(*data, 0) == -1, "a full bank refuses a clone (no pattern overwritten)");
+			ok &= check(SceneBank::clone(*data, last) == 4, "a clone from the bank's end goes round to its start");
+			for (int s = 0; s < SEQ_SCENES_PER_BANK; ++s)
+				writeMelody(*data, SceneBank::index(0, s), 2, 50);
+			ok &= check(SceneBank::clone(*data, 0) == -1, "a full bank refuses a clone (no scene overwritten)");
 
-			data->resetPattern(9);
-			ok &= check(!data->isEdited(9), "a cleared pattern is untouched again (notes back to their defaults)");
+			data->resetScene(9);
+			ok &= check(!data->isEdited(9), "a cleared scene is untouched again (notes back to their defaults)");
 			return ok;
 		}
 
@@ -119,7 +119,7 @@ namespace grmtest
 			return found;
 		}
 
-		// Steps go from a bar to another, to another track and to another pattern, with what each was set to.
+		// Steps go from a bar to another, to another track and to another scene, with what each was set to.
 		bool clipboard()
 		{
 			auto data = std::make_unique<SequencerData>();
@@ -132,19 +132,19 @@ namespace grmtest
 			const auto clip = StepEdit::copy(*data, TRACK, {2, 6});
 			const auto written = StepEdit::paste(*data, TRACK, SEQ_STEPS + 14, clip);
 			const auto &there = data->steps(TRACK)[SEQ_STEPS + 14];
-			bool ok = check(written == StepEdit::Stretch{SEQ_STEPS + 14, SEQ_STEPS + 18} && TrackBars::count(*data, TRACK) == 3 && PatternBank::read(there) == PatternBank::read(from), "steps are pasted whole, and the track is made as long as they need");
+			bool ok = check(written == StepEdit::Stretch{SEQ_STEPS + 14, SEQ_STEPS + 18} && TrackBars::count(*data, TRACK) == 3 && SceneBank::read(there) == SceneBank::read(from), "steps are pasted whole, and the track is made as long as they need");
 			ok &= check(TrackBars::count(*data, 0) == 1 && !data->steps(0)[2].gate.load(), "the other tracks are left alone");
-			data->patterns[0].curveTargets[0][0].store(clip.targets[1]);
-			data->patterns[0].curveTargets[0][1].store(clip.targets[0]);
+			data->scenes[0].curveTargets[0][0].store(clip.targets[1]);
+			data->scenes[0].curveTargets[0][1].store(clip.targets[0]);
 			data->steps(0)[0].curves[2].store(0.2f);
-			data->patterns[0].curveTargets[0][2].store(LfoJaw);
+			data->scenes[0].curveTargets[0][2].store(LfoJaw);
 			StepEdit::paste(*data, 0, 0, clip);
 			ok &= check(data->steps(0)[0].note.load() == 57 && data->steps(0)[0].curves[1].load() == 0.9f && data->steps(0)[0].curves[2].load() == 0.2f, "on another track, a curve finds the knob it was for");
 			StepEdit::silence(*data, TRACK, {0, 4});
 			ok &= check(!StepEdit::written(*data, TRACK, {0, SEQ_STEPS}) && from.velocity.load() == 0.3f && StepEdit::written(*data, TRACK, {SEQ_STEPS, 2 * SEQ_STEPS}), "what is cut goes, and nothing else");
-			data->selectPattern(4);
+			data->selectScene(4);
 			StepEdit::paste(*data, TRACK, 0, clip);
-			ok &= check(data->steps(4, TRACK)[0].note.load() == 57 && data->steps(4, TRACK)[0].gate.load(), "another pattern takes it too");
+			ok &= check(data->steps(4, TRACK)[0].note.load() == 57 && data->steps(4, TRACK)[0].gate.load(), "another scene takes it too");
 			const int most = TrackBars::most(*data) * data->grid().barSteps();
 			return check(StepEdit::paste(*data, TRACK, most - 1, clip) == StepEdit::Stretch{most - 1, most} && StepEdit::paste(*data, TRACK, most, clip) == StepEdit::Stretch{most, most}, "nothing is written beyond the longest track") && ok;
 		}
@@ -173,19 +173,19 @@ namespace grmtest
 			ok &= check(TrackBars::repeat(*data, TRACK, 0) == 1 && bars(*data) == Bars{50, 50, 60} && data->steps(0)[SEQ_STEPS].gate.load(), "a bar is repeated right after itself, on its track alone");
 			TrackBars::remove(*data, TRACK, 0);
 			ok &= check(bars(*data) == Bars{50, 60}, "a bar is removed, the next ones come closer");
-			PatternBank::paste(*data, 5, PatternBank::copy(*data, 0));
-			ok &= check(data->trackGrid(5, TRACK).barCount() == 2 && data->trackGrid(5, 0).barCount() == 1 && data->steps(5, TRACK)[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied pattern has its bars");
+			SceneBank::paste(*data, 5, SceneBank::copy(*data, 0));
+			ok &= check(data->trackGrid(5, TRACK).barCount() == 2 && data->trackGrid(5, 0).barCount() == 1 && data->steps(5, TRACK)[SEQ_STEPS].note.load() == 60 && data->grid(6).barCount() == 1, "a copied scene has its bars");
 
 			auto found = std::make_unique<SequencerData>();
 			found->fromXml(*data->toXml());
 			ok &= check(bars(*found) == Bars{50, 60} && TrackBars::count(*found, 0) == 1, "the session keeps them");
 
 			const auto grid = data->trackGrid(TRACK);
-			const auto notes = PhraseEdit::notesOf(data->steps(TRACK), grid, 4.0 * grid.patternQuarters());
+			const auto notes = PhraseEdit::notesOf(data->steps(TRACK), grid, 4.0 * grid.sceneQuarters());
 			ok &= check(notes.size() == 8 && notes[1].note == 60 && notes[1].start == grid.barQuarters() && notes[2].start == 2.0 * grid.barQuarters(), "a phrase takes the notes of every bar");
 
 			TrackBars::set(*data, 0, 3);
-			ok &= check(data->grid().barCount() == 6, "three bars and two: the pattern starts again after six");
+			ok &= check(data->grid().barCount() == 6, "three bars and two: the scene starts again after six");
 			TrackBars::set(*data, 0, 1);
 			TrackBars::set(*data, TRACK, SEQ_MAX_BARS + 1);
 			ok &= check(TrackBars::count(*data, TRACK) == SEQ_MAX_BARS && TrackBars::repeat(*data, TRACK, 0) == 0, "eight bars at the most");
@@ -198,14 +198,14 @@ namespace grmtest
 			return ok & check(TrackBars::count(*data, TRACK) == 1, "one bar at the least");
 		}
 
-		bool sessionKeepsPatterns()
+		bool sessionKeepsScenes()
 		{
 			auto data = std::make_unique<SequencerData>();
 			writeMelody(*data, 0, 2, 40);
 			writeMelody(*data, 17, 3, 45);
-			writeMelody(*data, SEQ_PATTERNS - 1, 5, 50);
+			writeMelody(*data, SEQ_SCENES - 1, 5, 50);
 			data->tracks[2].mute.store(true);
-			data->editedPattern.store(17);
+			data->editedScene.store(17);
 
 			const auto xml = data->toXml();
 			int written = 0;
@@ -214,23 +214,23 @@ namespace grmtest
 			auto copy = std::make_unique<SequencerData>();
 			copy->fromXml(*xml);
 			bool same = true;
-			for (int p = 0; p < SEQ_PATTERNS; ++p)
-				same &= samePattern(*data, p, *copy, p);
-			bool ok = check(same, "every pattern is saved with the session");
-			ok &= check(written == 3, "only the edited patterns are written");
-			ok &= check(copy->editedPattern.load() == 17 && copy->tracks[2].mute.load(), "the edited pattern and the mixer are restored");
+			for (int p = 0; p < SEQ_SCENES; ++p)
+				same &= sameScene(*data, p, *copy, p);
+			bool ok = check(same, "every scene is saved with the session");
+			ok &= check(written == 3, "only the edited scenes are written");
+			ok &= check(copy->editedScene.load() == 17 && copy->tracks[2].mute.load(), "the edited scene and the mixer are restored");
 
 			auto older = std::make_unique<SequencerData>();
-			older->fromXml(*LegacySession::sequencerXml(*data, true)); // the edited pattern (17), as saved before P
+			older->fromXml(*LegacySession::sequencerXml(*data, true)); // the edited scene (17), as saved before P
 			bool othersUntouched = true;
-			for (int p = 1; p < SEQ_PATTERNS; ++p)
+			for (int p = 1; p < SEQ_SCENES; ++p)
 				othersUntouched &= !older->isEdited(p);
-			ok &= check(samePattern(*data, 17, *older, 0) && othersUntouched && older->tracks[2].mute.load(),
+			ok &= check(sameScene(*data, 17, *older, 0) && othersUntouched && older->tracks[2].mute.load(),
 						"a session from before the bank is read into A1");
 			return ok;
 		}
 
-		// The pattern each step plays, through the sequencer player in a MIDI mode.
+		// The scene each step plays, through the sequencer player in a MIDI mode.
 		struct Launch
 		{
 			std::unique_ptr<Engine> engine = std::make_unique<Engine>();
@@ -238,30 +238,30 @@ namespace grmtest
 			SequencerPlayer player;
 
 			Launch() { engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE); }
-			int play(int step, bool patternsMode)
+			int play(int step, bool scenesMode)
 			{
-				player.playStep(*data, *engine, step, patternsMode);
-				return data->playingPattern.load();
+				player.playStep(*data, *engine, step, scenesMode);
+				return data->playingScene.load();
 			}
-			void keyDown(int note) { player.patternKey(note, true, *engine); }
-			void keyUp(int note) { player.patternKey(note, false, *engine); }
+			void keyDown(int note) { player.sceneKey(note, true, *engine); }
+			void keyUp(int note) { player.sceneKey(note, false, *engine); }
 		};
 
-		bool keysLaunchPatterns()
+		bool keysLaunchScenes()
 		{
 			Launch l;
 			l.keyDown(key(2));
-			bool ok = check(l.play(MID_BAR, true) == 2, "a key pressed mid-bar launches its pattern at the next step");
-			ok &= check(l.play(BAR_LINE, true) == 2 && l.play(MID_BAR, true) == 2, "the launched pattern keeps playing");
+			bool ok = check(l.play(MID_BAR, true) == 2, "a key pressed mid-bar launches its scene at the next step");
+			ok &= check(l.play(BAR_LINE, true) == 2 && l.play(MID_BAR, true) == 2, "the launched scene keeps playing");
 
 			l.keyDown(key(7));
-			ok &= check(l.play(MID_BAR, true) == 7, "a second key launches its pattern without waiting for the bar line");
+			ok &= check(l.play(MID_BAR, true) == 7, "a second key launches its scene without waiting for the bar line");
 			ok &= check(l.play(BAR_LINE, true) == 7, "the last key pressed keeps playing");
 
 			l.keyUp(key(2));
 			ok &= check(l.play(MID_BAR + 1, true) == 7, "letting go a key that is not playing changes nothing");
 			l.keyUp(key(7));
-			ok &= check(l.play(MID_BAR + 2, true) == -1, "letting go the playing pattern's key stops it at once");
+			ok &= check(l.play(MID_BAR + 2, true) == -1, "letting go the playing scene's key stops it at once");
 			ok &= check(l.play(BAR_LINE, true) == -1, "no key held: nothing starts at the bar line");
 
 			l.keyDown(key(4));
@@ -272,20 +272,20 @@ namespace grmtest
 						"let go, the previous held key takes over at the next step");
 
 			Launch outside;
-			outside.keyDown(SEQ_PATTERN_KEY_FIRST - 1);
-			outside.keyDown(SEQ_PATTERN_KEY_FIRST + SEQ_PATTERNS);
+			outside.keyDown(SEQ_SCENE_KEY_FIRST - 1);
+			outside.keyDown(SEQ_SCENE_KEY_FIRST + SEQ_SCENES);
 			ok &= check(outside.play(BAR_LINE, true) == -1, "the keys outside C1 to D#6 launch nothing");
-			outside.keyDown(key(SEQ_PATTERNS - 1));
-			ok &= check(outside.play(BAR_LINE, true) == SEQ_PATTERNS - 1, "D#6 launches D16");
+			outside.keyDown(key(SEQ_SCENES - 1));
+			ok &= check(outside.play(BAR_LINE, true) == SEQ_SCENES - 1, "D#6 launches D16");
 			return ok;
 		}
 
-		bool heldPatternTiming()
+		bool heldSceneTiming()
 		{
 			Launch l;
 			const auto press = [&](bool down)
 			{
-				l.player.patternKey(key(2), down, *l.data, *l.engine);
+				l.player.sceneKey(key(2), down, *l.data, *l.engine);
 			};
 			const auto step = [&](int grid, int position)
 			{
@@ -309,7 +309,7 @@ namespace grmtest
 			press(false);
 			ok &= check(l.play(1, true) == -1, "key release stops playback");
 			l.data->liveMode.store(true);
-			l.data->editedPattern.store(4);
+			l.data->editedScene.store(4);
 			press(true);
 			press(false);
 			ok &= check(l.play(MID_BAR, true) == 4 && step(0, 0) && step(1, 1),
@@ -341,36 +341,36 @@ namespace grmtest
 			l.player.schedule({true, 0, 120, l.data->grid(0)}, DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE, false);
 			l.play(0, false);
 			l.data->tracks[2].requested.store(false);
-			l.data->livePendingPattern.store(1);
+			l.data->livePendingScene.store(1);
 			bool ok = check(l.play(MID_BAR, false) == 0 && l.data->tracks[2].running.load(), "asked for within a bar: nothing changes yet");
-			ok &= check(l.play(SEQ_STEPS, false) == 1 && l.data->currentStep.load() == 0 && !l.data->tracks[2].running.load(), "at the next bar, in the middle of a pattern, the new one starts from its first step");
+			ok &= check(l.play(SEQ_STEPS, false) == 1 && l.data->currentStep.load() == 0 && !l.data->tracks[2].running.load(), "at the next bar, in the middle of a scene, the new one starts from its first step");
 			return ok;
 		}
 
-		bool notesModePlaysEditedPattern()
+		bool notesModePlaysEditedScene()
 		{
 			Launch l;
-			l.data->editedPattern.store(5);
+			l.data->editedScene.store(5);
 			l.keyDown(key(2));
 			bool ok = check(l.play(BAR_LINE, false) == 5 && l.play(MID_BAR, false) == 5,
-							"in the notes' mode the edited pattern plays, whatever the keys");
-			l.data->editedPattern.store(6);
-			ok &= check(l.play(MID_BAR + 1, false) == 6, "choosing another pattern to edit plays it from the next step");
+							"in the notes' mode the edited scene plays, whatever the keys");
+			l.data->editedScene.store(6);
+			ok &= check(l.play(MID_BAR + 1, false) == 6, "choosing another scene to edit plays it from the next step");
 			return ok;
 		}
 	}
 
-	bool PatternTest::run()
+	bool SceneTest::run()
 	{
 		bool ok = bankOperations();
 		ok &= trackBars();
 		ok &= clipboard();
 		ok &= polymeter();
-		ok &= sessionKeepsPatterns();
-		ok &= keysLaunchPatterns();
-		ok &= heldPatternTiming();
+		ok &= sessionKeepsScenes();
+		ok &= keysLaunchScenes();
+		ok &= heldSceneTiming();
 		ok &= barsLaunch();
-		ok &= notesModePlaysEditedPattern();
+		ok &= notesModePlaysEditedScene();
 		return ok;
 	}
 }

@@ -86,7 +86,7 @@ StepCurveLanes::Reading StepCurveLanes::read(int step) const
 	return reading;
 }
 
-// Undo, another pattern or the grid behind may change what is shown.
+// Undo, another scene or the grid behind may change what is shown.
 void StepCurveLanes::refresh()
 {
 	bool changed = false;

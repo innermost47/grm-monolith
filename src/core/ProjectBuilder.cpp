@@ -30,8 +30,8 @@ namespace instrument
 
 	void ProjectBuilder::settle()
 	{
-		processor.getPresetManager().restoreDirty(false); // first: the pattern keeps this with its sound
-		processor.syncPatternSound();
+		processor.getPresetManager().restoreDirty(false); // first: the scene keeps this with its sound
+		processor.syncSceneSound();
 		processor.edits().invalidate(); // there is nothing to go back to
 	}
 

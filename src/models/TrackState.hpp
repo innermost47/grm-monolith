@@ -5,7 +5,7 @@
 
 namespace instrument
 {
-	// What a sequencer track keeps across patterns (it plays its module, with that module's exciter).
+	// What a sequencer track keeps across scenes (it plays its module, with that module's exciter).
 	struct TrackState
 	{
 		// The UI changes requested. Only the audio thread commits it on a bar boundary.

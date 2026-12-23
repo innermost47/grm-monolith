@@ -5,28 +5,28 @@
 
 namespace instrument
 {
-	PhraseBank::Shared PhraseBank::get(int pattern, int track) const
+	PhraseBank::Shared PhraseBank::get(int scene, int track) const
 	{
 		const std::lock_guard<std::mutex> guard(lock);
-		return phrases[slot(pattern, track)];
+		return phrases[slot(scene, track)];
 	}
 
-	Phrase PhraseBank::edit(int pattern, int track) const
+	Phrase PhraseBank::edit(int scene, int track) const
 	{
-		const auto current = get(pattern, track);
+		const auto current = get(scene, track);
 		return current ? *current : Phrase{};
 	}
 
-	void PhraseBank::set(int pattern, int track, Phrase phrase)
+	void PhraseBank::set(int scene, int track, Phrase phrase)
 	{
 		phrase.arrange();
-		restore(pattern, track, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
+		restore(scene, track, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
 	}
 
-	void PhraseBank::restore(int pattern, int track, Shared phrase)
+	void PhraseBank::restore(int scene, int track, Shared phrase)
 	{
 		const std::lock_guard<std::mutex> guard(lock);
-		const auto i = slot(pattern, track);
+		const auto i = slot(scene, track);
 		live[i].store(phrase.get());
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
 		moving[i].store(phrase && phrase->moves(), std::memory_order_release);
@@ -38,17 +38,17 @@ namespace instrument
 					  retired.end());
 	}
 
-	void PhraseBank::clear(int pattern)
+	void PhraseBank::clear(int scene)
 	{
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			restore(pattern, t, nullptr);
+			restore(scene, t, nullptr);
 	}
 
 	// The announcement is checked against the live pointer again: a writer that swapped in between has either
 	// seen it, and keeps the phrase, or the loop takes the new one.
-	const Phrase *PhraseBank::acquire(int pattern, int track)
+	const Phrase *PhraseBank::acquire(int scene, int track)
 	{
-		auto &current = live[slot(pattern, track)];
+		auto &current = live[slot(scene, track)];
 		auto &mine = announced[static_cast<std::size_t>(track)];
 		const Phrase *phrase = current.load();
 		for (;;)

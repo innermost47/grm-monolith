@@ -11,7 +11,7 @@ namespace
 ClipTools::ClipTools()
 	: frame(ui::IconId::selectArea, "Select: a drag draws a frame around notes or steps instead of writing. Shift does it for one drag alone.", IconButton::Behaviour::toggle),
 	  copy(ui::IconId::copySimple, "Copy what is selected, or the bars in sight (Ctrl+C)"), cut(ui::IconId::scissors, "Cut what is selected, or the bars in sight (Ctrl+X)"),
-	  paste(ui::IconId::clipboard, "Paste on the selection, or from the first bar in sight: here, in another bar, on another track, in another pattern (Ctrl+V)"),
+	  paste(ui::IconId::clipboard, "Paste on the selection, or from the first bar in sight: here, in another bar, on another track, in another scene (Ctrl+V)"),
 	  duplicate(ui::IconId::duplicate, "Duplicate what is selected, or the bars in sight, right after (Ctrl+D). It grows longer if it has to.")
 {
 	setName("Clipboard");

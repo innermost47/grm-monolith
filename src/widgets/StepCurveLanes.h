@@ -22,7 +22,7 @@ public:
 	enum Own { Velocity, Strike, Hardness, OWN }; // what every step has; the knobs come after
 	static constexpr int LANES = OWN + instrument::SEQ_CURVES;
 
-	// Shows the steps `shown` of the edited pattern; `step` is the one being edited, or none (-1).
+	// Shows the steps `shown` of the edited scene; `step` is the one being edited, or none (-1).
 	StepCurveLanes(UiContext &context, ControlOf controls, int track, int step, juce::Range<int> shown, juce::Colour accent);
 
 	void showSteps(juce::Range<int> visible);

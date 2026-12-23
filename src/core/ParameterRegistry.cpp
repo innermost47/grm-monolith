@@ -282,11 +282,11 @@ namespace instrument
 			p.push_back(ParamDef::Float("coup_furnish", "Furnishing", toFloat(ROOM_FURNISHING_MIN), toFloat(ROOM_FURNISHING_MAX), toFloat(ROOM_FURNISHING_DEFAULT), ""));
 			p.push_back(ParamDef::Float("coup_level", "Master Level", -30.0f, 12.0f, 0.0f, "dB"));
 
-			auto midiMode = ParamDef::Choice(SEQ_MIDI_MODE_ID, "MIDI Mode", {"Keys play notes", "Keys play patterns"}, SEQ_MIDI_MODE_NOTES);
+			auto midiMode = ParamDef::Choice(SEQ_MIDI_MODE_ID, "MIDI Mode", {"Keys play notes", "Keys play scenes"}, SEQ_MIDI_MODE_NOTES);
 			midiMode.session = true;
 			p.push_back(midiMode);
 
-			// Appended so existing pattern sounds keep their parameter indices.
+			// Appended so existing scene sounds keep their parameter indices.
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Float(modulePrefix(i) + "key_spread", "Key Spread", -1.0f, 1.0f, 0.15f, "L/R"));
 			for (int i = 0; i < NUM_MODULES; ++i)

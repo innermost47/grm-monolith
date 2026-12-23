@@ -55,7 +55,7 @@ void OverviewPage::unfold(int module)
 
 void OverviewPage::frame(double)
 {
-	// A preset, a pattern or a host turns the switches too.
+	// A preset, a scene or a host turns the switches too.
 	if (isShowing() && std::exchange(heard, ui.modules.version()) != ui.modules.version() && open.open(powered()) != shown)
 		lay();
 }

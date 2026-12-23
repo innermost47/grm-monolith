@@ -4,25 +4,25 @@
 #include <JuceHeader.h>
 #include <functional>
 #include <optional>
-#include "../models/PatternSnapshot.hpp"
+#include "../models/SceneSnapshot.hpp"
 #include "../core/EditHistory.h"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
 #include "UiContext.h"
 
-// The pattern bank in the sequencer's header: the MIDI mode (keys play notes or patterns), the banks A to D and
-// the shown bank's 16 patterns. The edited pattern is lit in gold, the patterns in use are marked, and the audio
-// pattern is lit in light gold. In Live mode a click queues a bar-boundary launch; the pending slot blinks gold.
-// A right click copies, pastes, clones or clears a pattern. Refreshed by VBlankAttachment.
-class PatternSelector : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
+// The scene bank in the sequencer's header: the MIDI mode (keys play notes or scenes), the banks A to D and
+// the shown bank's 16 scenes. The edited scene is lit in gold, the scenes in use are marked, and the audio
+// scene is lit in light gold. In Live mode a click queues a bar-boundary launch; the pending slot blinks gold.
+// A right click copies, pastes, clones or clears a scene. Refreshed by VBlankAttachment.
+class SceneSelector : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
-	explicit PatternSelector(UiContext &context);
-	~PatternSelector() override;
+	explicit SceneSelector(UiContext &context);
+	~SceneSelector() override;
 	void showSelectedBank();
 
-	// Called when the steps the grid shows may have changed (another pattern edited, pasted or cleared).
-	std::function<void()> onPatternsChanged;
+	// Called when the steps the grid shows may have changed (another scene edited, pasted or cleared).
+	std::function<void()> onScenesChanged;
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
@@ -37,7 +37,7 @@ private:
 	{
 		int edited = -1, playing = -1, bank = -1, pending = -1;
 		bool liveMode = false;
-		std::uint16_t used = 0; // one bit per pattern of the shown bank
+		std::uint16_t used = 0; // one bit per scene of the shown bank
 
 		bool operator==(const Shown &other) const
 		{
@@ -51,11 +51,11 @@ private:
 	int bankAt(juce::Point<float> position) const;
 	int slotAt(juce::Point<float> position) const;
 	Shown current() const;
-	void edit(int pattern);
-	void queueLaunch(int pattern);
-	void showMenu(int pattern);
-	void clear(int pattern);
-	void patternsChanged();
+	void edit(int scene);
+	void queueLaunch(int scene);
+	void showMenu(int scene);
+	void clear(int scene);
+	void scenesChanged();
 
 	UiContext &ui;
 	instrument::SequencerData &seqData;
@@ -66,8 +66,8 @@ private:
 	int hoveredSlot = -1;
 	bool blinkOn = true;
 	Shown drawn;
-	std::optional<instrument::PatternSnapshot> clipboard;
+	std::optional<instrument::SceneSnapshot> clipboard;
 	juce::Rectangle<float> banksArea, slotsArea;
 
-	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternSelector)
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SceneSelector)
 };

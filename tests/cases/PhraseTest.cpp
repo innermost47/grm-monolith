@@ -10,7 +10,7 @@
 #include "core/GestureTargets.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
-#include "core/PatternBank.h"
+#include "core/SceneBank.h"
 #include "core/GestureShapes.h"
 #include "core/PhraseEdit.h"
 #include "core/PhrasePlayer.h"
@@ -161,11 +161,11 @@ namespace grmtest
 			PhraseEdit::keepLocked(phrase, pulled);
 			ok &= check(pulled.notes == phrase.notes && pulled.curve(LfoToot) == phrase.curve(LfoToot) && pulled.curve(LfoMouth).empty(), "a locked lane is given back, the others go");
 			ok &= check(PhraseEdit::loses(phrase, 20.0) && !PhraseEdit::loses(phrase, 100.0), "what a shorter phrase would lose is known");
-			const auto copied = PatternBank::copy(*back, 5);
-			PatternBank::paste(*back, 9, copied);
-			ok &= check(back->phrases.enabled(9, 2) && back->isEdited(9), "copying a pattern copies its phrases");
-			back->resetPattern(9);
-			return check(!back->phrases.get(9, 2) && !back->isEdited(9), "resetting a pattern forgets them") && ok;
+			const auto copied = SceneBank::copy(*back, 5);
+			SceneBank::paste(*back, 9, copied);
+			ok &= check(back->phrases.enabled(9, 2) && back->isEdited(9), "copying a scene copies its phrases");
+			back->resetScene(9);
+			return check(!back->phrases.get(9, 2) && !back->isEdited(9), "resetting a scene forgets them") && ok;
 		}
 
 		// A writer replaces the phrase while a reader walks it: every value read belongs to a single phrase.

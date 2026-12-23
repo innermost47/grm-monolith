@@ -19,7 +19,7 @@ namespace instrument
 		SequencePreview(juce::AudioProcessorValueTreeState &parameters, const SequencerData &sequencer) : state(parameters), data(sequencer) {}
 
 		void advance();
-		// Whether a curve of the edited pattern holds this parameter when it plays.
+		// Whether a curve of the edited scene holds this parameter when it plays.
 		bool isCurved(const juce::String &parameterId) const { return curved.count(parameterId.toStdString()) > 0; }
 		// Where a curve holds this parameter now, a share of its travel; nothing when none does.
 		std::optional<float> position(const juce::String &parameterId) const;

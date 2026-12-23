@@ -4,14 +4,14 @@
 #include <memory>
 #include <vector>
 #include "DockedPanel.h"
-#include "PatternSelector.h"
+#include "SceneSelector.h"
 #include "ClipTools.h"
 #include "PhraseEditor.h"
 #include "StepSheet.h"
 #include "TrackLane.h"
 #include "TrackLine.h"
 
-// The sequencer under a view: the pattern bank, one lane a module, and the phrase of a track over them when it is opened.
+// The sequencer under a view: the scene bank, one lane a module, and the phrase of a track over them when it is opened.
 // In Focus, the track of its module alone, in detail.
 class SequencerDock final : public DockedPanel, private FrameClock::Listener
 {
@@ -25,7 +25,7 @@ public:
 	bool holdsPhrase() const { return phraseEditor.isOpen(); }
 	bool takesAll() const { return holdsPhrase() && ui.view.phraseWhole.load(); }
 	std::function<void()> onHeightChange; // the phrase editor asks for more room, or gives it back
-	void patternChanged();
+	void sceneChanged();
 	void touched(const juce::String &parameterId); // a knob: its curve comes under the eyes
 	TrackLane &lane(int module) { return *lanes[static_cast<size_t>(module)]; }
 
@@ -45,7 +45,7 @@ private:
 
 	UiContext &ui;
 	instrument::SequencerData &data;
-	PatternSelector patterns;
+	SceneSelector scenes;
 	IconButton whole, dice, eraser;
 	IconButton heard; // the notes, as they are written
 	juce::TextButton follow{"Follow"}; // in words: whoever is carried away must find it at once

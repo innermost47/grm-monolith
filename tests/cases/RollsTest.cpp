@@ -93,7 +93,7 @@ namespace grmtest
 				steps[static_cast<std::size_t>(s)].note.store(50 + s);
 			}
 			const auto turn = [&](RollKind kind, const Phrase *from) { return RollSwitch::to(kind, from, steps, grid); };
-			const auto says = [&] { return PhraseEdit::notesOf(steps, grid, grid.patternQuarters()); };
+			const auto says = [&] { return PhraseEdit::notesOf(steps, grid, grid.sceneQuarters()); };
 			const auto first = says();
 			auto drone = turn(RollKind::Drone, nullptr);
 			bool ok = check(drone.enabled && drone.drone && drone.notes.size() == 1 && drone.notes.front().note == 50 && drone.notes.front().length == drone.length, "from the steps, a drone is one breath on their first note");

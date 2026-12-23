@@ -10,7 +10,7 @@
 #include "SongPlaceView.h"
 #include "UiContext.h"
 
-// Time and the past, at the top: undo, play, tempo, bar signature, and whether the keys play notes or patterns. Inside a host
+// Time and the past, at the top: undo, play, tempo, bar signature, and whether the keys play notes or scenes. Inside a host
 // the host's transport is the master: play and tempo only show it.
 class TransportBar final : public juce::Component, private FrameClock::Listener
 {
@@ -28,7 +28,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void refresh();
-	void setTiming(const std::function<void(instrument::PatternTiming &)> &change);
+	void setTiming(const std::function<void(instrument::SceneTiming &)> &change);
 
 	UiContext &ui;
 	instrument::SequencerData &data;

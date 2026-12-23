@@ -16,16 +16,16 @@ namespace
 }
 
 SequencerDock::SequencerDock(UiContext &context)
-	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
+	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), scenes(context),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
 	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard.phrase)
 {
-	addAndMakeVisible(patterns);
-	patterns.onPatternsChanged = [this]
+	addAndMakeVisible(scenes);
+	scenes.onScenesChanged = [this]
 	{
-		ui.processor.syncPatternSound();
+		ui.processor.syncSceneSound();
 		repaint();
 	};
 	const auto change = [this](void (instrument::SequencerData::*act)())
@@ -38,7 +38,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	dice.setName("random_all");
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
-	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track of this pattern?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
+	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track of this scene?" + juce::String(Deletion::UNDO), [change] { change(&instrument::SequencerData::clearAll); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
 	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
@@ -184,9 +184,9 @@ void SequencerDock::touched(const juce::String &parameterId)
 			return phraseEditor.showCurve(t);
 }
 
-void SequencerDock::patternChanged()
+void SequencerDock::sceneChanged()
 {
-	patterns.showSelectedBank();
+	scenes.showSelectedBank();
 	repaint();
 }
 
@@ -195,7 +195,7 @@ void SequencerDock::paint(juce::Graphics &g)
 	ui::drawPanelFrame(g, getLocalBounds().toFloat());
 	g.setColour(juce::Colour(ui::palette().gold));
 	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-	g.drawText("Patterns", 14, 0, 80, HEADER, juce::Justification::centredLeft);
+	g.drawText("Scenes", 14, 0, 80, HEADER, juce::Justification::centredLeft);
 }
 
 void SequencerDock::resized()
@@ -218,7 +218,7 @@ void SequencerDock::resized()
 	right(heard, header.getHeight());
 	right(clips, ClipTools::widthFor(header.getHeight()));
 	header.removeFromRight(4);
-	patterns.setBounds(header);
+	scenes.setBounds(header);
 	area.removeFromBottom(GAP);
 	phraseEditor.setBounds(area);
 	if (const int now = openTrack(); std::exchange(opened, now) != now)

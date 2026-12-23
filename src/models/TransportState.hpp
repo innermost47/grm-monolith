@@ -13,6 +13,6 @@ namespace instrument
 		double bpm = 120.0;
 		SequencerGrid grid{};
 		double barOrigin = 0.0;
-		int bar = 0; // of the pattern: the one that starts at barOrigin
+		int bar = 0; // of the scene: the one that starts at barOrigin
 	};
 }

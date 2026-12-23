@@ -100,7 +100,7 @@ int main()
 		}
 	});
 
-	auto &step = data.steps(data.editedPattern.load(), 0)[0];
+	auto &step = data.steps(data.editedScene.load(), 0)[0];
 	step.gate.store(true);
 	step.hold.store(true);
 	data.isPlaying.store(true);
