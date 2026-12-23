@@ -14,7 +14,7 @@
 //   GrmScreenshot <file.png> [name=value ...]
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
-// alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; press: buttons, by their names, one after the other between commas; bars: of each track, between commas; scroll: the notches the
+// alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
 // notes of an open phrase go up.
 int main(int argc, char **argv)
 {
@@ -109,6 +109,11 @@ int main(int argc, char **argv)
 				grmtest::editor::press(editor, name);
 		if (auto *roll = named<PhraseRoll>(editor, "Phrase notes"); i == 10 && roll != nullptr && options.hasAttribute("scroll"))
 			roll->mouseWheelMove(mouse(*roll, {}, {}, {}, 0, false), {0.0f, 0.234375f * static_cast<float>(options.getDoubleAttribute("scroll")), false, false, false});
+		if (auto *roll = named<PhraseRoll>(editor, "Phrase notes"); i == 12 && roll != nullptr && options.hasAttribute("take"))
+		{
+			const auto at = roll->boundsOf(data.phrases.edit(0, 0).notes[static_cast<std::size_t>(options.getIntAttribute("take"))]).getCentre();
+			dragMouse(*roll, at, at);
+		}
 		flushChanges();
 		if (options.hasAttribute("play"))
 			play(1.0 / 60.0);

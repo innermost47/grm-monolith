@@ -11,6 +11,7 @@
 #include "PhraseSheet.h"
 #include "RollPicker.h"
 #include "MenuPill.h"
+#include "NoteTools.h"
 #include "NumberDrag.h"
 #include "Segments.h"
 #include "TrackKnobs.h"
@@ -63,6 +64,7 @@ private:
 	PhraseRoll roll;
 	PhraseKeys keys;
 	CurveRack rack;
+	NoteTools tools;
 	juce::Label name, lengthLabel, readout;
 	NumberDrag length{"Phrase length"};
 	std::optional<instrument::Phrase> pulled; // the phrase as it was, while its length is in the hand

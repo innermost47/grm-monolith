@@ -3,6 +3,7 @@
 #pragma once
 #include <functional>
 #include "../models/ControlView.hpp"
+#include "../models/NoteVoice.hpp"
 #include "../models/Phrase.hpp"
 #include "UiContext.h"
 
@@ -18,6 +19,8 @@ public:
 	instrument::ControlView control(int target) const { return controlOf(track, target); }
 	float travel(int target) const; // where the knob stands
 	juce::String describe(int target, float travel) const;
+	juce::String valueText(int target, float travel) const; // without its name
+	instrument::NoteVoice voice() const; // what the notes of the track depend on
 	void fill(juce::PopupMenu &menu, const instrument::Phrase &phrase) const; // a dot marks the curves that are drawn
 
 private:

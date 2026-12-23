@@ -46,6 +46,8 @@ namespace instrument
 		// Moves what starts in [from, to] by `quarters`; notes also by `semitones`, points by `travel`, their
 		// distance to the middle of the stretch multiplied by `scale`.
 		static void shift(Phrase &phrase, PhraseLanes lanes, double from, double to, double quarters, int semitones, float travel, float scale = 1.0f);
+		// Brings the curve of a knob up by `by` in [from, to]; one that was not written yet starts flat, where the knob stands.
+		static void raise(Phrase &phrase, int target, double from, double to, float by, float knob);
 		// Drops the points a straight line replaces within `tolerance` (Douglas-Peucker).
 		static Phrase::Curve simplify(const Phrase::Curve &points, float tolerance);
 

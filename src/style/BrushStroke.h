@@ -16,6 +16,8 @@ public:
 	static juce::Path around(const juce::Path &shape, float width);
 	// One straight stroke, pressed where it lands and lighter where it leaves.
 	static juce::Path line(juce::Point<float> from, juce::Point<float> to, float width);
+	// The same stroke where the hand presses more or less, and does not go straight. `centres` and `widths` are evenly spread, two at least.
+	static juce::Path ribbon(const std::vector<juce::Point<float>> &centres, const std::vector<float> &widths);
 	// The brush put down once: nearly round.
 	static juce::Path drop(juce::Point<float> centre, float radius, int seed = 0);
 };

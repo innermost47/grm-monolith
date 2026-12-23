@@ -25,7 +25,7 @@ namespace
 }
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
-	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs),
+	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
 	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle),
@@ -61,6 +61,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	source.setTooltip("What the track plays: its steps, or this phrase. Back on the steps, its first notes are written in them, as far as their pages go; the phrase is kept. The curves play over both.");
 	source.onChoose = [this](int index) { playPhrase(index == PHRASE); };
 	rack.onHeight = [this] { placeBoards(); };
+	tools.onAppear = [this] { resized(); };
 	snap.setName("Phrase snap");
 	snap.setTooltip("Magnetic grid. Hold Ctrl to ignore it for one gesture.");
 	for (int i = 0; i < static_cast<int>(std::size(SNAPS)); ++i)
@@ -101,7 +102,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = rack.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
 	addChildComponent(rolls);
 	setVisible(false);
@@ -122,6 +123,7 @@ void PhraseEditor::open(int newTrack, int curve)
 	name.setText(juce::String(instrument::MODULE_NAMES[track]), juce::dontSendNotification);
 	name.setColour(juce::Label::textColourId, ui::moduleInk(track));
 	instrument.setModule(track);
+	tools.setTrack(track);
 	setVisible(true);
 	chooseRoll(false);
 	ui.processor.getPhraseRecorder().listenTo(track);
@@ -235,7 +237,9 @@ void PhraseEditor::frame(double elapsed)
 		load(edited);
 	}
 	followSteps();
+	sheet.setVoice(trackKnobs.voice());
 	sheet.refresh();
+	tools.refresh();
 	sheet.recording = ui.processor.take().isOn();
 	if (ui.view.pagesFollow.load())
 		sheet.followPlayhead();
@@ -358,6 +362,8 @@ void PhraseEditor::resized()
 	right(close_, 64);
 	right(whole, BUTTON);
 	whole.setToggleState(ui.view.phraseWhole.load(), juce::dontSendNotification);
+	if (tools.isVisible())
+		left(tools, tools.width(), 0);
 	readout.setBounds(bar);
 	scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT));
 	rolls.setBounds(getLocalBounds().withTrimmedTop(TOOLBAR));

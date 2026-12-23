@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include <functional>
 #include "../core/EditHistory.h"
+#include "../models/NoteVoice.hpp"
 #include "../models/PhraseClip.hpp"
 #include "../models/PhraseView.hpp"
 #include "../models/SequencerData.h"
@@ -34,6 +35,10 @@ public:
 	void publish(instrument::Phrase phrase, Touched touched);
 	void end();
 	void edit(Touched touched, const std::function<void(instrument::Phrase &)> &change);
+
+	// What its notes depend on besides, for whoever draws them.
+	const instrument::NoteVoice &getVoice() const { return voice; }
+	void setVoice(const instrument::NoteVoice &now);
 
 	const instrument::PhraseView &view() const { return shown; }
 	void setView(double start, double end);
@@ -76,6 +81,7 @@ private:
 	int pattern = 0, track = 0;
 	juce::Colour colour;
 	instrument::PhraseView shown;
+	instrument::NoteVoice voice;
 	instrument::PhraseBank::Shared seen;
 	int gestures = 0;
 };

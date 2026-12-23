@@ -18,6 +18,9 @@ public:
 	void zoomPitch(double factor, float y); // the row under the pointer stays there
 	const instrument::Phrase::Notes &chosen() const { return taken; }
 	juce::Rectangle<float> boundsOf(const instrument::PhraseNote &note) const { return frame.bounds(note); }
+	// Moves the chosen notes by `by`: their velocity, or a knob (by its travel, from where it stands: `knob`) for as long as they last.
+	// From where they were when the hand took them; `done` when it lets go.
+	void shapeChosen(int lane, float by, float knob, bool done);
 	std::optional<int> pointedNote() const { return pointed; }
 
 	std::function<void()> onPitchChange; // its rows, or the one under the pointer
@@ -70,7 +73,7 @@ private:
 	instrument::PhraseNote grabbed;
 	Drag drag = Drag::None;
 	double grabTime = 0.0;
-	bool moved = false, editing = false, written = false; // written: by the first of two clicks
+	bool moved = false, editing = false, shaping = false, written = false; // written: by the first of two clicks
 	juce::Rectangle<float> lasso;
 	std::optional<int> pointed;
 };

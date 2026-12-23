@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <array>
 #include "models/BodyModuleParams.hpp"
+#include "models/NoteFade.hpp"
 
 namespace instrument
 {
@@ -9,5 +11,6 @@ namespace instrument
 	struct SolvedBodies
 	{
 		BodyModuleParams modules[NUM_MODULES];
+		std::array<std::array<NoteFade, MIDI_KEY_COUNT>, NUM_MODULES> fades{}; // of each key
 	};
 }

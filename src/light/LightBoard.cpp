@@ -73,6 +73,7 @@ namespace instrument::light
 		++rested;
 		for (std::size_t m = 0; m < modules.size(); ++m)
 		{
+			modules[m].fades = bodies.fades[m];
 			auto &resting = modules[m].resting;
 			resting.fill(0.0f);
 			auto body = bodies.modules[m];

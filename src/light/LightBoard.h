@@ -23,6 +23,7 @@ namespace instrument::light
 			std::array<double, RINGS> ages{};	// s since its last strokes, the latest first; negative: none
 			float loudness = 0.0f;				// 0 to 1, of all it sounds
 			float fundamental = 0.0f;			// Hz, of the lowest of its modes that sounds; 0 in silence
+			std::array<NoteFade, MIDI_KEY_COUNT> fades{}; // how each key dies away
 			StringsLight strings;				// what each of its strings sounds, as a share of the whole
 		};
 

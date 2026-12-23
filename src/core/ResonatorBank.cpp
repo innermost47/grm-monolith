@@ -124,6 +124,22 @@ namespace instrument
 		contactCount = SNARE_CONTACT_POINTS;
 	}
 
+	// A mode that pushes a bridge of admittance Y gives it half its coupling squared times Re Y, a second, of its amplitude
+	// (first order: the power of its force over twice its energy). The strings of a course push together.
+	double ResonatorBank::getLowestFade(const Soundboard *board) const
+	{
+		if (board == nullptr || terminationCount == 0)
+			return lowestDamping;
+		const double coupling = 2.0 * reaction[0] * motion[0], w = omega[0];
+		double conductance = 0.0;
+		for (int b = 0; b < board->count; ++b)
+		{
+			const double wb = 2.0 * PI * board->frequency[b], loss = 2.0 * board->loss[b] * w, detuned = wb * wb - w * w;
+			conductance += board->port[b] * board->port[b] * w * loss / (detuned * detuned + loss * loss);
+		}
+		return lowestDamping - lowestShared + 0.5 * courseSize * coupling * conductance;
+	}
+
 	void ResonatorBank::setup(const BodyModuleParams &knobs, double noteF0, double sr, bool keepState, const NoteMap *noteMap,
 		bool solvedOpenWire)
 	{
@@ -291,7 +307,10 @@ namespace instrument
 					* tilt * p.loss / DEFAULT_BODY_LOSS;
 			}
 			if (k == 0)
+			{
 				lowestDamping = sigma;
+				lowestShared = shared;
+			}
 			const double local = std::max(0.0, sigma - shared);
 			const double w = 2.0 * PI * r.f;
 			omega[k] = w;

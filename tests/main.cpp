@@ -72,6 +72,7 @@
 #include "cases/ModulePowerTest.h"
 #include "cases/KeyRangeTest.h"
 #include "cases/WheelTest.h"
+#include "cases/NoteLookTest.h"
 #include "cases/MidiRoutesTest.h"
 #include "cases/RoomSwitchTest.h"
 #include "cases/TemperamentTest.h"
@@ -193,6 +194,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<MetronomeTest>());
 		runner.add(std::make_unique<KeyRangeTest>());
 		runner.add(std::make_unique<WheelTest>());
+		runner.add(std::make_unique<NoteLookTest>());
 		runner.add(std::make_unique<MidiRoutesTest>());
 		runner.add(std::make_unique<RoomSwitchTest>());
 		runner.add(std::make_unique<TemperamentTest>());

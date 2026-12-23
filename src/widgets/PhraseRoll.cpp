@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseRoll.h"
 #include <cmath>
+#include "../core/NoteTraits.h"
 #include "../core/PhraseEdit.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
@@ -18,7 +19,7 @@ using Touched = PhraseSheet::Touched;
 namespace
 {
 	constexpr float LOOP_HEIGHT = 9.0f, RULER_HEIGHT = 15.0f;
-	constexpr float VELOCITY_PIXELS = 80.0f;
+	constexpr float VELOCITY_PIXELS = 80.0f, LEAST_VELOCITY = 0.05f;
 	constexpr double MIN_ROWS = 8.0, MAX_ROWS = 72.0, PITCHES = 128.0;
 	constexpr int LEAST_FITTED = 8, MOST_FITTED = 36, OCTAVE = 12;
 	constexpr double AROUND = 2.0;	  // semitones left beyond a note that is brought in sight
@@ -194,7 +195,7 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	if (sheet.ghosts)
 		for (int t = NOTE_LANE + 1; t < instrument::LfoRateBase; ++t)
 			PhrasePainter::curve(g, frame, p, t, juce::Colour(palette.warmWhite).withAlpha(0.14f), 1.0f, false);
-	PhrasePainter::notes(g, frame, p, p.enabled ? sheet.ink() : sheet.ink().withMultipliedAlpha(0.6f), true);
+	PhrasePainter::notes(g, frame, p, sheet.getVoice(), p.enabled ? sheet.ink() : sheet.ink().withMultipliedAlpha(0.6f), true);
 	g.setColour(juce::Colour(palette.warmWhite));
 	for (const auto &n : taken)
 		g.drawRoundedRectangle(frame.bounds(n).expanded(0.5f), 3.0f, 1.6f);
@@ -262,7 +263,11 @@ juce::String PhraseRoll::describe(juce::Point<float> position) const
 {
 	const auto &p = sheet.drawn();
 	if (const auto i = noteAt(p, position))
-		return juce::String(instrument::Tuning::noteName(p.notes[*i].note)) + "   velocity " + juce::String(juce::roundToInt(100.0f * p.notes[*i].velocity)) + " %";
+	{
+		const double fall = instrument::NoteTraits::fall(p, p.notes[*i], sheet.getVoice());
+		return juce::String(instrument::Tuning::noteName(p.notes[*i].note)) + "   velocity " + juce::String(juce::roundToInt(100.0f * p.notes[*i].velocity)) + " %" +
+			(fall > 0.0 ? "   dies away in " + juce::String(fall, 1) + " s" : juce::String());
+	}
 	return juce::String(instrument::Tuning::noteName(juce::jlimit(0, 127, frame.note(position.y))));
 }
 
@@ -479,7 +484,7 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 		break;
 	}
 	case Drag::Velocity:
-		change(before, origin, [&](PhraseNote &n, double) { n.velocity = juce::jlimit(0.05f, 1.0f, n.velocity + (grab.y - e.position.y) / VELOCITY_PIXELS); });
+		change(before, origin, [&](PhraseNote &n, double) { n.velocity = juce::jlimit(LEAST_VELOCITY, 1.0f, n.velocity + (grab.y - e.position.y) / VELOCITY_PIXELS); });
 		break;
 	case Drag::LoopStart:
 	case Drag::LoopEnd:
@@ -520,6 +525,39 @@ void PhraseRoll::mouseUp(const juce::MouseEvent &e)
 		sheet.end();
 	reveal();
 	repaint();
+}
+
+void PhraseRoll::shapeChosen(int lane, float by, float knob, bool done)
+{
+	if (taken.empty() || sheet.isLocked(lane))
+		return;
+	if (!std::exchange(shaping, true))
+	{
+		before = sheet.phrase();
+		origin = taken;
+		sheet.begin();
+	}
+	if (lane == NOTE_LANE)
+		change(before, origin, [by](PhraseNote &n, double) { n.velocity = juce::jlimit(LEAST_VELOCITY, 1.0f, n.velocity + by); });
+	else
+	{
+		auto p = before;
+		auto notes = origin;
+		std::sort(notes.begin(), notes.end(), [](const auto &a, const auto &b) { return a.start < b.start; });
+		for (std::size_t i = 0; i < notes.size();) // notes that touch are one stretch
+		{
+			const double from = notes[i].start;
+			double to = notes[i].end();
+			for (++i; i < notes.size() && notes[i].start <= to; ++i)
+				to = std::max(to, notes[i].end());
+			PhraseEdit::raise(p, lane, from, std::min(to, p.length), by, knob);
+		}
+		sheet.publish(std::move(p), Touched::Curves);
+	}
+	if (!done)
+		return;
+	shaping = false;
+	sheet.end();
 }
 
 void PhraseRoll::nudge(double quarters, int semitones)

@@ -3,6 +3,7 @@
 #include "PhrasePainter.h"
 #include <cmath>
 #include "../core/GestureTargets.h"
+#include "../core/NoteTraits.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
@@ -18,7 +19,10 @@ namespace
 	constexpr float MIN_LABEL_ROW = 10.0f;
 	constexpr float FINE = 1.2f, NIB = 1.7f;	// a curve in front is written with the brush, those behind are fine lines
 	constexpr float FILL_ALPHA = 0.14f;
-	constexpr float NOTE_ALPHA = 0.35f;			// of a silent note; the rest follows its velocity
+	constexpr float FAINTEST = 0.2f, THINNEST = 0.4f; // opacity of a note that has died away, share of its row of one that is barely played
+	constexpr float PALE = 0.3f;				// how far towards white the hardest stroke goes
+	constexpr float LOOK_EVERY = 6.0f;			// px, between two moments of a note that moves
+	constexpr int FADING = 9, MOST_MOMENTS = 160; // moments of a note that only fades, and of any
 
 	juce::Path curvePath(const ui::PhraseFrame &frame, const Phrase &phrase, int target)
 	{
@@ -82,9 +86,10 @@ void PhrasePainter::curve(juce::Graphics &g, const ui::PhraseFrame &frame, const
 	g.fillPath(path);
 }
 
-void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const Phrase &phrase, juce::Colour colour, bool labels)
+void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const Phrase &phrase, const instrument::NoteVoice &voice, juce::Colour colour, bool labels)
 {
 	const ui::Palette &palette = ui::palette();
+	const bool moves = instrument::NoteTraits::moves(phrase, voice);
 	for (const auto &n : phrase.notes)
 	{
 		const auto whole = frame.bounds(n);
@@ -92,8 +97,26 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 			continue;
 		const auto box = whole.withLeft(std::max(whole.getX(), frame.area.getX())).withRight(std::min(whole.getRight(), frame.area.getRight()))
 							 .reduced(0.5f, frame.rowHeight() > 4.0f ? 0.5f : 0.0f);
-		g.setColour(colour.withMultipliedAlpha(NOTE_ALPHA + (1.0f - NOTE_ALPHA) * n.velocity));
-		g.fillPath(BrushStroke::line({box.getX(), box.getCentreY()}, {box.getX() + std::max(1.5f, box.getWidth()), box.getCentreY()}, box.getHeight()));
+		const float width = std::max(1.5f, box.getWidth());
+		const int count = moves ? juce::jlimit(2, MOST_MOMENTS, juce::roundToInt(width / LOOK_EVERY)) : FADING;
+		const auto moments = instrument::NoteTraits::along(phrase, n, voice, std::max(n.start, frame.time(box.getX())), std::min(n.end(), frame.time(box.getRight())), count);
+		std::vector<juce::Point<float>> centres;
+		std::vector<float> widths;
+		for (std::size_t i = 0; i < moments.size(); ++i)
+		{
+			centres.emplace_back(box.getX() + width * static_cast<float>(i) / static_cast<float>(moments.size() - 1), box.getCentreY() - moments[i].semitones * frame.rowHeight());
+			widths.push_back(box.getHeight() * (THINNEST + (1.0f - THINNEST) * moments[i].drive));
+		}
+		const auto ink = [&](const instrument::NoteMoment &m)
+		{
+			return colour.interpolatedWith(juce::Colour(palette.warmWhite).withAlpha(colour.getFloatAlpha()), PALE * m.hardness).withMultipliedAlpha(FAINTEST + (1.0f - FAINTEST) * m.level);
+		};
+		juce::ColourGradient fading(ink(moments.front()), box.getX(), 0.0f, ink(moments.back()), box.getX() + width, 0.0f, false);
+		const auto every = std::max<std::size_t>(1, moments.size() / FADING);
+		for (std::size_t i = every; i + every < moments.size(); i += every)
+			fading.addColour(static_cast<double>(i) / static_cast<double>(moments.size() - 1), ink(moments[i]));
+		g.setGradientFill(fading);
+		g.fillPath(BrushStroke::ribbon(centres, widths));
 		if (labels && frame.rowHeight() >= MIN_LABEL_ROW && box.getWidth() > 20.0f)
 		{
 			g.setColour(juce::Colour(palette.obsidian));

@@ -109,35 +109,42 @@ juce::Path BrushStroke::around(const juce::Path &shape, float width)
 	return ring;
 }
 
-juce::Path BrushStroke::line(juce::Point<float> from, juce::Point<float> to, float width)
+juce::Path BrushStroke::line(juce::Point<float> from, juce::Point<float> to, float width) { return ribbon({from, to}, {width, width}); }
+
+juce::Path BrushStroke::ribbon(const std::vector<juce::Point<float>> &centres, const std::vector<float> &widths)
 {
-	const float length = from.getDistanceFrom(to);
 	juce::Path path;
-	if (length <= 0.0f || width <= 0.0f)
+	const auto last = centres.size() - 1;
+	float length = 0.0f;
+	for (std::size_t i = 1; i <= last; ++i)
+		length += centres[i].getDistanceFrom(centres[i - 1]);
+	const float first = widths.front(), end = widths.back();
+	if (length <= 0.0f || (first <= 0.0f && end <= 0.0f))
 		return path;
-	const auto way = (to - from) / length;
-	const juce::Point<float> normal(-way.y, way.x);
-	const float open = juce::jmin(0.5f * length, ROUND_ENDS * width);
-	const auto half = [&](float at)
-	{
-		const float along = at / length, end = juce::jmin(1.0f, juce::jmin(at, length - at) / open);
-		const float pressed = 1.0f + LANDING * std::exp(-at / (2.0f * width)) - LEAVING * along * along;
-		return 0.5f * width / (1.0f + LANDING) * pressed * std::sqrt(end * (2.0f - end));
-	};
+	const float landing = juce::jmin(0.5f * length, ROUND_ENDS * first), leaving = juce::jmin(0.5f * length, ROUND_ENDS * end);
 	std::vector<juce::Point<float>> there, back;
 	const auto put = [&](float at)
 	{
-		there.push_back(from + way * at + normal * half(at));
-		back.push_back(from + way * at - normal * half(at));
+		const float along = at / length, place = along * static_cast<float>(last);
+		const auto i = juce::jmin(last - 1, static_cast<std::size_t>(place));
+		const float share = place - static_cast<float>(i);
+		const auto way = centres[i + 1] - centres[i];
+		const auto normal = juce::Point<float>(-way.y, way.x) / juce::jmax(1e-4f, way.getDistanceFromOrigin());
+		const float width = widths[i] + share * (widths[i + 1] - widths[i]);
+		const float open = juce::jmin(1.0f, juce::jmin(at / juce::jmax(1e-4f, landing), (length - at) / juce::jmax(1e-4f, leaving)));
+		const float pressed = 1.0f + LANDING * std::exp(-at / (2.0f * juce::jmax(1e-4f, first))) - LEAVING * along * along;
+		const float half = 0.5f * width / (1.0f + LANDING) * pressed * std::sqrt(open * (2.0f - open));
+		there.push_back(centres[i] + way * share + normal * half);
+		back.push_back(centres[i] + way * share - normal * half);
 	};
 	constexpr int ROUND = 4; // points of an end
 	for (int i = 0; i < ROUND; ++i)
-		put(open * static_cast<float>(i * i) / (ROUND * ROUND));
-	const int steps = juce::jmax(1, static_cast<int>(std::ceil((length - 2.0f * open) / (2.0f * SPACING))));
+		put(landing * static_cast<float>(i * i) / (ROUND * ROUND));
+	const int steps = juce::jmax(1, static_cast<int>(std::ceil((length - landing - leaving) / (2.0f * SPACING))));
 	for (int i = 0; i <= steps; ++i)
-		put(open + (length - 2.0f * open) * static_cast<float>(i) / static_cast<float>(steps));
+		put(landing + (length - landing - leaving) * static_cast<float>(i) / static_cast<float>(steps));
 	for (int i = ROUND - 1; i >= 0; --i)
-		put(length - open * static_cast<float>(i * i) / (ROUND * ROUND));
+		put(length - leaving * static_cast<float>(i * i) / (ROUND * ROUND));
 	there.insert(there.end(), back.rbegin(), back.rend());
 	trace(path, there);
 	return path;

@@ -3,8 +3,10 @@
 #include "TrackKnobs.h"
 #include "../PluginProcessor.h"
 #include "../core/GestureTargets.h"
+#include "../core/NoteTraits.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ChoiceIconSet.hpp"
+#include "../models/ExciterType.hpp"
 #include "../style/IconLibrary.h"
 
 using instrument::GestureTargets;
@@ -25,9 +27,27 @@ juce::String TrackKnobs::describe(int target, float travel) const
 	const juce::String label = control(target).label;
 	if (GestureTargets::isSwitch(target))
 		return label + (travel >= 0.5f ? " on" : " off");
+	return label + " " + valueText(target, travel);
+}
+
+juce::String TrackKnobs::valueText(int target, float travel) const
+{
 	const auto *parameter = ui.state.getParameter(idOf(track, target));
-	return label + " " + (parameter != nullptr ? ui::formatCompactSliderValue(GestureTargets::value(target, travel), parameter->getLabel())
+	return (parameter != nullptr ? ui::formatCompactSliderValue(GestureTargets::value(target, travel), parameter->getLabel())
 											   : juce::String(juce::roundToInt(100.0f * travel)) + " %");
+}
+
+instrument::NoteVoice TrackKnobs::voice() const
+{
+	instrument::NoteVoice voice;
+	for (const int target : instrument::NoteTraits::SHOWN)
+		if (control(target).heard)
+			voice.rest[static_cast<std::size_t>(target)] = travel(target);
+	const juce::String exciter = juce::String(instrument::ParameterRegistry::modulePrefix(track)) + "exciter";
+	voice.struck = !instrument::drivesHeldNote(juce::roundToInt(ui.state.getRawParameterValue(exciter)->load()));
+	voice.fades = ui.light[track].fades;
+	voice.secondsPerQuarter = 60.0 / juce::jmax(1.0f, ui.processor.getSequencerData().displayedTempo());
+	return voice;
 }
 
 void TrackKnobs::fill(juce::PopupMenu &menu, const instrument::Phrase &phrase) const

@@ -44,7 +44,7 @@ void PhraseCurve::follow()
 void PhraseCurve::paintUnder(juce::Graphics &g)
 {
 	if (withNotes)
-		PhrasePainter::notes(g, frame, sheet.drawn(), sheet.ink().withMultipliedAlpha(0.3f), false);
+		PhrasePainter::notes(g, frame, sheet.drawn(), sheet.getVoice(), sheet.ink().withMultipliedAlpha(0.3f), false);
 }
 
 bool PhraseCurve::isSwitch() const { return instrument::GestureTargets::isSwitch(target); }

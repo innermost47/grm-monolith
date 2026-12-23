@@ -7,6 +7,7 @@
 #include <iterator>
 #include <vector>
 #include "core/NetworkSolver.h"
+#include "core/NoteFades.h"
 #include "core/ParameterRegistry.h"
 #include "models/Settings.hpp"
 
@@ -46,6 +47,7 @@ namespace instrument
 		double solvedRate = 0.0;
 		bool dirty = true;
 		RoomDesignCache roomCache;
+		const auto fades = std::make_unique<NoteFades>();
 
 		while (!shouldStop.load())
 		{
@@ -87,12 +89,12 @@ namespace instrument
 				if (NetworkSolver::solve(settings, rate, slot, &roomCache))
 				{
 					slot.generation = generation;
+					output.publish(); // the sound first; nobody writes in this slot before the next solve
 					if (shown != nullptr)
 					{
-						std::copy(std::begin(slot.modules), std::end(slot.modules), std::begin(shown->writeSlot().modules));
+						fades->solve(slot, rate, shown->writeSlot());
 						shown->publish();
 					}
-					output.publish();
 				}
 				solvedRate = rate;
 				dirty = false;

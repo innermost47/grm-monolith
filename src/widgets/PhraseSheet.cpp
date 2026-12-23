@@ -41,6 +41,14 @@ bool PhraseSheet::refresh()
 	return true;
 }
 
+void PhraseSheet::setVoice(const instrument::NoteVoice &now)
+{
+	if (voice == now)
+		return;
+	voice = now;
+	changed();
+}
+
 double PhraseSheet::playhead() const
 {
 	return sequencer.phrasePattern.load() == pattern ? sequencer.phrasePositions[static_cast<std::size_t>(track)].load() : -1.0;

@@ -89,6 +89,9 @@ namespace instrument
 		static double gainForMass(double effectiveMass);
 		// Decay rate (1/s) of the lowest mode.
 		double getLowestDamping() const { return lowestDamping; }
+		double getLowestFrequency() const { return lowestFrequency; }
+		// The same once its strings lean on `board` (none: they lean on nothing that moves): what the bridge takes besides.
+		double getLowestFade(const Soundboard *board) const;
 		// Squared shape of the lowest mode at the excitation point.
 		// The bell of a set of jingles the exciter now drives; -1 for all of them. Other bodies ignore it.
 		void strikeBell(int index);
@@ -172,7 +175,7 @@ namespace instrument
 		double surfaceArea = 0.0; // m^2, see Topology::surfaceArea
 		double outputGain = 1.0;
 		double lowestFrequency = 0.0;
-		double lowestDamping = 1.0;
+		double lowestDamping = 1.0, lowestShared = 0.0; // of it, what a course of strings gives to its bridge
 		int keyIndex = -1;
 		const double *pad = nullptr;
 		double amount = 0.0, extraDecay = 0.0;

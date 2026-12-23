@@ -207,6 +207,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DirectPathDesign.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SurfaceMaterialLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteFades.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteTraits.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DrumAir.cpp
@@ -361,6 +363,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/NavRail.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/NumberDrag.cpp
+    src/widgets/NoteTools.cpp
     src/widgets/OverviewPage.cpp
     src/widgets/ParamControl.cpp
     src/widgets/ParamKnob.cpp

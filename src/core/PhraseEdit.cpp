@@ -332,6 +332,25 @@ namespace instrument
 		phrase.arrange();
 	}
 
+	void PhraseEdit::raise(Phrase &phrase, int target, double from, double to, float by, float knob)
+	{
+		if (phrase.curve(target).empty())
+			phrase.curve(target) = {{0.0, knob}};
+		auto points = copy(phrase, lane(target), from, to).curves[static_cast<std::size_t>(target)];
+		// Of two points at an edge, only one belongs to the stretch.
+		while (points.size() > 1 && points[1].time <= 0.0)
+			points.erase(points.begin());
+		while (points.size() > 1 && points[points.size() - 2].time >= to - from)
+			points.pop_back();
+		for (auto &p : points)
+		{
+			p.time += from;
+			p.value = std::clamp(p.value + by, 0.0f, 1.0f);
+		}
+		write(phrase, target, from, to, points);
+		phrase.arrange();
+	}
+
 	Phrase::Curve PhraseEdit::simplify(const Phrase::Curve &points, float tolerance)
 	{
 		if (points.size() < 3)

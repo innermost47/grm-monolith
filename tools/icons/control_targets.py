@@ -259,6 +259,14 @@ def velum():
     return arrow(icon, 200, 100, 120, 72)
 
 
+def velocity():
+    """Three strokes, each harder than the last."""
+    icon = Icon()
+    for x, height in [(64, 56), (128, 104)]:
+        icon.line(x, 204, x, 204 - height)
+    return icon.line(192, 204, 192, 52)
+
+
 def harmonic():
     """The harmonics of a held note, one of them brought forward."""
     icon = Icon()
@@ -277,7 +285,7 @@ ICONS = {
     "target-undercut": undercut, "target-kettle": kettle, "target-bell": bell, "target-aspect": aspect,
     "target-taper": taper, "target-vowel": vowel, "target-mouth": mouth, "target-jaw": jaw,
     "target-tongue": lambda: tongue_place(1, 0), "target-tongue-height": lambda: tongue_place(0, 1), "target-lips": lips, "target-burst": burst,
-    "target-larynx": larynx, "target-velum": velum, "target-harmonic": harmonic,
+    "target-larynx": larynx, "target-velum": velum, "target-harmonic": harmonic, "target-velocity": velocity,
 }
 
 

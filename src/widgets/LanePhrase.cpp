@@ -133,6 +133,7 @@ void LanePhrase::frame(double elapsed)
 		load();
 	const bool whole = isWhole();
 	const double length = sheet.drawn().length;
+	sheet.setVoice(knobs.voice());
 	sheet.refresh();
 	if (whole && sheet.drawn().length != length) // as it was: all of it
 		sheet.fit();

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/GestureTargets.h"
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
 #include "core/ViewMemory.h"
@@ -27,6 +28,82 @@ namespace
 	}
 
 	bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
+
+	// The notes tell what they do, and are changed there: their velocity, and the knobs for as long as they last.
+	void noteLooks()
+	{
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("phrase-look"));
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		for (int i = 0; i < processor->getNumPrograms(); ++i)
+			if (processor->getProgramName(i) == "Factory / Sitar")
+				processor->setCurrentProgram(i);
+		flushChanges();
+		processor->prepareToPlay(48000.0, 512); // its bodies are solved
+		auto &data = processor->getSequencerData();
+		instrument::Phrase phrase;
+		phrase.enabled = true;
+		phrase.length = phrase.loopEnd = 16.0;
+		phrase.notes = {{0.0, 4.0, 60, 0.9f}, {8.0, 4.0, 60, 0.9f}};
+		data.phrases.set(0, 0, std::move(phrase));
+		frames(editor);
+		check(press(editor, "m1_open_roll"), "the lane opens the roll");
+		frames(editor);
+		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
+		check(roll != nullptr && named<NoteTools>(editor, "Note tools") == nullptr, "no tools before a note is taken");
+		if (roll == nullptr)
+			return;
+		const auto now = [&] { return data.phrases.edit(0, 0); };
+		const auto middle = [&](double quarter) { return juce::Point<float>(roll->x(quarter), roll->boundsOf({0.0, 1.0, 60, 1.0f}).getCentreY()); };
+		dragMouse(*roll, middle(2.0), middle(2.0));
+		frames(editor);
+		auto *tools = named<NoteTools>(editor, "Note tools");
+		auto *velocity = named<NumberDrag>(editor, "Note velocity");
+		auto *force = named<NumberDrag>(editor, "Note knob " + juce::String(static_cast<int>(instrument::LfoForce)));
+		auto *pitch = named<NumberDrag>(editor, "Note knob " + juce::String(static_cast<int>(instrument::LfoPitch)));
+		check(tools != nullptr && velocity != nullptr && force != nullptr && pitch != nullptr, "a taken note shows what can be changed");
+		if (velocity == nullptr || force == nullptr || pitch == nullptr)
+		{
+			std::printf("  %d chosen, tools %d, velocity %d, force %d, pitch %d\n", static_cast<int>(roll->chosen().size()), tools != nullptr, velocity != nullptr, force != nullptr, pitch != nullptr);
+			return;
+		}
+		// How much ink stands on a column of the roll.
+		const auto ink = [&](double quarter, float up = 0.0f)
+		{
+			const auto image = roll->createComponentSnapshot(roll->getLocalBounds());
+			const auto row = roll->boundsOf({0.0, 1.0, 60, 1.0f}).translated(0.0f, -up * roll->getFrame().rowHeight());
+			float sum = 0.0f;
+			for (int y = static_cast<int>(row.getY()); y < static_cast<int>(row.getBottom()); ++y)
+				sum += image.getPixelAt(static_cast<int>(roll->x(quarter)), y).getBrightness();
+			return sum;
+		};
+		const float whole = ink(9.1);
+		velocity->onPull(-4, false);
+		velocity->onPull(-10, true);
+		frames(editor);
+		check(std::abs(now().notes[0].velocity - 0.4f) < 1e-4f && std::abs(now().notes[1].velocity - 0.9f) < 1e-6f && roll->chosen().size() == 1, "its velocity is pulled, and it stays taken");
+		check(ink(1.1) < 0.9f * whole, "played softer, it is thinner and fainter");
+		processor->edits().move(false);
+		frames(editor);
+		check(std::abs(now().notes[0].velocity - 0.9f) < 1e-6f && std::abs(ink(1.1) - whole) < 0.05f * whole, "the whole pull is undone at once");
+
+		dragMouse(*roll, middle(2.0), middle(2.0));
+		frames(editor);
+		const float knob = instrument::GestureTargets::travel(instrument::LfoForce, processor->getAPVTS().getRawParameterValue("m1_force")->load());
+		force->onPull(-6, true);
+		frames(editor);
+		const auto at = [&](int target, double t) { return instrument::Phrase::valueAt(now().curve(target), t, false); };
+		check(std::abs(at(instrument::LfoForce, 1.0) - (knob - 0.3f)) < 1e-4f && std::abs(at(instrument::LfoForce, 4.0) - knob) < 1e-4f && std::abs(at(instrument::LfoForce, 9.0) - knob) < 1e-4f,
+			  "its force is a curve for as long as it lasts, and the others keep the knob");
+		check(ink(1.1) < 0.95f * ink(9.1), "which is seen on it");
+		pitch->onType("2");
+		frames(editor);
+		check(std::abs(instrument::GestureTargets::value(instrument::LfoPitch, at(instrument::LfoPitch, 2.0)) - 2.0f) < 1e-3f && ink(2.0, 2.0f) > ink(10.0, 2.0f) + 1.0f, "two semitones up, it is drawn two rows higher");
+		set(processor->getAPVTS(), "m1_loss", 0.01f);
+		juce::Thread::sleep(400); // the bodies are solved again
+		frames(editor);
+		check(ink(11.8) < 0.8f * ink(8.4), "a body that loses more makes its notes fade");
+	}
 }
 
 int main()
@@ -461,6 +538,7 @@ int main()
 	check(same && !kept.notes.empty(), "back on the steps, they hold the notes of the first bar, and the curves play on");
 	processor->edits().move(false);
 	check(data.phrases.enabled(0, 0) && now() == kept, "undone at once");
+	noteLooks();
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }
