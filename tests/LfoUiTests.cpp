@@ -172,6 +172,32 @@ int main(int argc, char **argv)
 	for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
 		rows += named<juce::Slider>(editor, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth") != nullptr;
 	check(rows == LFOS_PER_MODULE, "the Gestures view has them all");
+
+	// On the tempo or free, in triplets or not: beside every gesture, in its view and on a card.
+	const auto keeps = [&](juce::Component &where, int slot)
+	{
+		const auto seen = [&](const char *id) { return named<juce::Button>(where, idOf(slot, id)) != nullptr; };
+		const auto pace = [&](const char *id) { return named<juce::Slider>(where, idOf(slot, id)) != nullptr; };
+		const auto turn = [&](const char *id)
+		{
+			if (auto *key = named<juce::Button>(where, idOf(slot, id)))
+				key->setToggleState(!key->getToggleState(), juce::sendNotificationSync);
+			frames(editor);
+			return stored(slot, id) >= 0.5f;
+		};
+		const bool free = seen("lfo_sync") && !seen(LFO_TRIPLET_ID) && pace("lfo_rate") && !pace("lfo_sync_division");
+		const bool held = turn("lfo_sync") && seen(LFO_TRIPLET_ID) && !pace("lfo_rate") && pace("lfo_sync_division") && turn(LFO_TRIPLET_ID);
+		const auto now = GesturePreview(state).settings(0, slot);
+		return free && held && now.syncToBpm && now.triplet && !turn(LFO_TRIPLET_ID) && !turn("lfo_sync") && pace("lfo_rate");
+	};
+	bool timed = true;
+	for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+		timed &= keeps(*page, slot);
+	check(timed, "each follows the tempo when asked, in triplets too");
+	showView(*processor, editor, MainView::Overview);
+	auto *shown = named<juce::Component>(editor, "m1_card");
+	check(shown && press(*shown, "m1_gesture_5") && (frames(editor), keeps(*shown, 4)), "and so it does on its card");
+	showView(*processor, editor, MainView::Gestures);
 	if (argc > 1)
 		preview(editor, argv[1]);
 

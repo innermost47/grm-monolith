@@ -8,7 +8,8 @@
 
 namespace
 {
-	constexpr int GAP = 6, KNOB_LINE = 32;
+	constexpr int GAP = 6, KNOB_LINE = 32, KEY = 24;
+	constexpr const char *TEMPO_TIP = "Follows the tempo, from eight bars down to a thirty-second note", *TRIPLET_TIP = "Triplets: three in the time of two";
 	ParamKnob::Value placeOf(GestureSlot::Layout layout) { return layout == GestureSlot::Layout::Page ? ParamKnob::Value::Under : ParamKnob::Value::Beside; }
 	juce::String prefixOf(int module, int slot) { return instrument::ParameterRegistry::lfoPrefix(instrument::ParameterRegistry::modulePrefix(module), slot); }
 }
@@ -44,6 +45,14 @@ GestureSlot::GestureSlot(UiContext &context, int m, int s, Layout shown)
 		addAndMakeVisible(*tempo);
 		addAndMakeVisible(*triplet);
 	}
+	else
+	{
+		tempoIcon = std::make_unique<ParamIcon>(ui, prefix + "lfo_sync", ui::moduleColour(module), ui::IconId::metronome, TEMPO_TIP);
+		tripletKey = std::make_unique<ParamButton>(ui, prefix + instrument::LFO_TRIPLET_ID, ui::moduleColour(module), "T");
+		tripletKey->getButton().setTooltip(TRIPLET_TIP);
+		addAndMakeVisible(*tempoIcon);
+		addChildComponent(*tripletKey);
+	}
 	frame(0.0);
 	ui.frames.add(this);
 }
@@ -57,6 +66,8 @@ void GestureSlot::frame(double)
 	{
 		for (auto *knob : {&rate, &division, &depth})
 			knob->setAlpha(aims ? 1.0f : 0.5f);
+		if (tempoIcon)
+			tempoIcon->setAlpha(aims ? 1.0f : 0.5f);
 		repaint();
 	}
 	if (const int inTime = now.syncToBpm ? 1 + (now.triplet ? 1 : 0) : 0; std::exchange(synced, inTime) != inTime)
@@ -65,6 +76,8 @@ void GestureSlot::frame(double)
 		division.setVisible(inTime != 0);
 		if (triplet)
 			triplet->setEnabled(inTime != 0);
+		if (tripletKey)
+			tripletKey->setVisible(inTime != 0);
 		division.repaint(); // its text says when it is a triplet
 	}
 	if (layout == Layout::Page)
@@ -89,6 +102,14 @@ void GestureSlot::paint(juce::Graphics &g)
 	g.drawText(aims ? "Moves" : "Moves nothing yet", moves.getBounds().withX(0).withRight(moves.getX() - GAP), juce::Justification::centredLeft);
 }
 
+void GestureSlot::layValues(juce::Rectangle<int> row)
+{
+	depth.setBounds(row.removeFromRight((row.getWidth() - 2 * KEY) * 45 / 100));
+	tempoIcon->setBounds(row.removeFromLeft(KEY).withSizeKeepingCentre(KEY, KEY));
+	tripletKey->setBounds(row.removeFromRight(KEY).withSizeKeepingCentre(KEY - 2, KEY - 2));
+	rate.setBounds(row.withTrimmedLeft(2));
+}
+
 void GestureSlot::resized()
 {
 	auto area = getLocalBounds();
@@ -98,9 +119,7 @@ void GestureSlot::resized()
 		wave.setBounds(area.removeFromLeft(area.getWidth() * 42 / 100));
 		area.removeFromLeft(GAP);
 		moves.setBounds(area.reduced(0, juce::jmax(0, (area.getHeight() - 42) / 2)));
-		values.reduce(4, 1);
-		depth.setBounds(values.removeFromRight(values.getWidth() / 2));
-		rate.setBounds(values);
+		layValues(values.reduced(4, 1));
 	}
 	else if (layout == Layout::Line)
 	{
@@ -108,11 +127,10 @@ void GestureSlot::resized()
 		area.removeFromLeft(20);
 		wave.setBounds(area.removeFromLeft(86));
 		area.removeFromLeft(GAP + 2);
-		auto values = area.removeFromRight(168).withSizeKeepingCentre(168, juce::jmin(KNOB_LINE, area.getHeight()));
+		auto values = area.removeFromRight(232).withSizeKeepingCentre(232, juce::jmin(KNOB_LINE, area.getHeight()));
 		area.removeFromRight(GAP);
 		moves.setBounds(area.withSizeKeepingCentre(area.getWidth(), juce::jmin(36, area.getHeight())));
-		depth.setBounds(values.removeFromRight(values.getWidth() / 2));
-		rate.setBounds(values);
+		layValues(values);
 	}
 	else
 	{

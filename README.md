@@ -254,7 +254,7 @@ Use **LFO** to modulate another oscillator in the same module. **R1–R8** contr
 2. On LFO 3, select **LFO → D2**. Raise Depth to vary how far the tongue moves.
 3. On LFO 4, choose **Smooth S&H**, select **LFO → R3** and raise Depth. LFO 3 now speeds up and slows down as it changes LFO 2's depth.
 
-Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars down to a thirty-second note. Modulation rings preview the movement. Individual voices can run at different phases.
+Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **Gestures** and on each card of **Overview**, makes it follow the tempo; **T** then counts in triplets. In **Focus** both are written out. Sync follows the host tempo from eight bars down to a thirty-second note. Modulation rings preview the movement. Individual voices can run at different phases.
 
 ### Sequencer
 

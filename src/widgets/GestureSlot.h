@@ -4,6 +4,8 @@
 #include <memory>
 #include "GestureMoveList.h"
 #include "MenuPill.h"
+#include "ParamButton.h"
+#include "ParamIcon.h"
 #include "ParamKnob.h"
 #include "SwitchRow.h"
 #include "Popover.h"
@@ -27,6 +29,7 @@ public:
 
 private:
 	void frame(double elapsedSeconds) override;
+	void layValues(juce::Rectangle<int> row); // pace, in hertz or on the tempo, then reach
 
 	UiContext &ui;
 	const int module, slot;
@@ -36,7 +39,9 @@ private:
 	MenuPill moves;
 	std::unique_ptr<GestureMoveList> list;
 	ParamKnob rate, division, depth;
-	std::unique_ptr<ParamSwitch> tempo, triplet;
+	std::unique_ptr<ParamSwitch> tempo, triplet; // in words where there is room
+	std::unique_ptr<ParamIcon> tempoIcon;
+	std::unique_ptr<ParamButton> tripletKey;
 	std::unique_ptr<Popover> picker;
 	bool aims = false;
 	int synced = -1;

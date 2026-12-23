@@ -5,7 +5,7 @@
 #include "../models/ui.hpp"
 #include "GestureCircle.h"
 
-namespace { constexpr int LIST = 470, GAP = 10; }
+namespace { constexpr int LIST = 552, GAP = 10; }
 
 GesturesPage::GesturesPage(UiContext &context) : ui(context), circle(std::make_unique<GestureCircle>(context)), tabs(context)
 {
