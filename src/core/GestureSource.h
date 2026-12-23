@@ -12,5 +12,7 @@ namespace instrument
 		virtual ~GestureSource() = default;
 		// The knobs `module` moves at this musical position; those it does not move keep the player's setting.
 		virtual void gestures(int module, double ppq, GestureFrame &frame) const = 0;
+		// Quarters until `module` has a rest long enough to breathe in, negative when it is not known.
+		virtual double untilRest(int, double) const { return -1.0; }
 	};
 }

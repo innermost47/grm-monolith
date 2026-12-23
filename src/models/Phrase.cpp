@@ -87,6 +87,20 @@ namespace instrument
 		return std::min(next, looping() && position < loopEnd ? loopEnd : length);
 	}
 
+	double Phrase::sentenceEnd(double position, double shortest) const
+	{
+		double end = position;
+		eachSounding(position, [&end](const PhraseNote &note)
+		{
+			end = std::max(end, note.end());
+			return true;
+		});
+		for (auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
+			 it != notes.end() && it->start < end + shortest; ++it)
+			end = std::max(end, it->end());
+		return end;
+	}
+
 	float Phrase::valueAt(const Curve &curve, double position, bool held)
 	{
 		if (curve.empty())

@@ -25,6 +25,7 @@ namespace instrument
 		void stop(Engine &engine);
 
 		void gestures(int module, double ppq, GestureFrame &frame) const override;
+		double untilRest(int module, double ppq) const override;
 
 	private:
 		static constexpr double NOTHING = -1.0;
@@ -34,9 +35,11 @@ namespace instrument
 			bool sounding = false;
 			PhraseNote held;
 			double position = 0.0;
+			double sentence = 0.0; // where what it plays leaves time to breathe, past the end of the loop when it goes on there
 			double struck = NOTHING; // up to where the strokes on the open strings have been played
 		};
 		void play(int track, double elapsed, Engine &engine);
+		void readSentence(int track, double position);
 		bool plays(int track, const Engine &engine) const;
 		// What sounds there: strikes the open strings on its way, and gives the note of the melody.
 		const PhraseNote *listen(int track, double position, Engine &engine);
@@ -45,5 +48,6 @@ namespace instrument
 		std::array<Track, SEQ_TRACKS> tracks;
 		int current = -1;
 		double origin = 0.0;
+		double breathing = 0.0; // quarters, of the shortest rest one can breathe in
 	};
 }

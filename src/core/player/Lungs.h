@@ -61,6 +61,6 @@ namespace instrument
 		double depth = 1.0; // of the next breath, against the usual
 		double litres = 0.0, seconds = 0.0; // m^3 and s, planned for it
 		double wait = 0.0, beat = 0.5; // s, to the beat the next breath ends on, and between two
-		bool timed = false, aside = false, asking = false, cheeked = true, breathingIn = false, asked = false;
+		bool timed = false, lasts = false, aside = false, asking = false, cheeked = true, breathingIn = false, asked = false;
 	};
 }

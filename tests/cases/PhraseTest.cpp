@@ -455,6 +455,36 @@ namespace grmtest
 			return check(apart(alone, struck, 0.0, at) < -200.0 && heard > -60.0 && std::abs(melody) < 1.5 && low < -20.0, "a rhythm key strikes its open string, and the melody goes on");
 		}
 
+		// A singer breathes in time when nobody has written the rests, and in the rests when the sentence is written.
+		bool sentence()
+		{
+			Stage stage("Mongolian Throat", true);
+			constexpr double LENGTH = 24.0, REST = 1.0, LOOP = 16.0; // quarters: twelve seconds, half of one
+			const auto quietest = [&](std::vector<PhraseNote> notes, double from, double to, double loop = 0.0)
+			{
+				Phrase phrase;
+				phrase.enabled = true;
+				phrase.loop = loop > 0.0;
+				phrase.length = phrase.loopEnd = loop > 0.0 ? loop : 2.0 * (LENGTH + REST);
+				phrase.notes = std::move(notes);
+				stage.data->phrases.set(0, 0, std::move(phrase));
+				stage.engine->reset();
+				stage.player.stop(*stage.engine);
+				const auto sound = stage.play(0.0, to, 512);
+				double least = 0.0;
+				for (double at = from; at < to - 0.25; at += 0.1)
+					least = std::min(least, rmsDb(sound, at, at + 0.2));
+				return least - rmsDb(sound, from, to);
+			};
+			const double held = quietest({{0.0, LENGTH, 48, 0.8f}}, 1.0, LENGTH - 0.2);
+			const double cut = quietest({{0.0, LENGTH / 2.0, 48, 0.8f}, {LENGTH / 2.0, LENGTH / 2.0, 48, 0.8f}}, 1.0, LENGTH - 0.2);
+			const double again = quietest({{0.0, LENGTH, 48, 0.8f}, {LENGTH + REST, LENGTH, 48, 0.8f}}, LENGTH + REST + 1.0, 2.0 * LENGTH);
+			const double endless = quietest({{0.0, LOOP, 48, 0.8f}}, 1.0, 2.0 * LOOP, LOOP);
+			std::printf("    a throat, quietest 100 ms with the room: %.1f dB in a sentence, %.1f dB in two notes that touch, %.1f dB in the next one, %.1f dB when it never ends\n", held, cut, again, endless);
+			return check(held > -8.0 && cut > -12.0 && again > -8.0, "a sentence is sung in one breath, and the next after the rest that was written") &&
+				   check(endless < held - 5.0, "a drone that never ends is breathed in time");
+		}
+
 		// The keys that strike the open strings of a sitar do so from its track too, beside the melody.
 		bool openStrings()
 		{
@@ -512,6 +542,7 @@ namespace grmtest
 		ok &= hand();
 		ok &= steps();
 		ok &= openStrings();
+		ok &= sentence();
 		return exchange() && ok;
 	}
 }

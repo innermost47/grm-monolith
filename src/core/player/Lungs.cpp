@@ -71,14 +71,16 @@ namespace instrument
 
 	// The air chooses the bar line, or the beat, the next breath ends on: the last one reached with the note still held and
 	// that a breath can make up for, without ever living on less than a reserve. Blowing harder empties the lungs and the
-	// cheeks faster: the breaths come closer together.
+	// cheeks faster: the breaths come closer together. A singer who has the air for it waits for the end of the sentence.
 	void Lungs::count(const BarClock &clock)
 	{
 		timed = habit == CircularBreath && clock.seconds > 0.0;
+		lasts = false;
 		if (!timed)
 			return;
 		beat = clock.seconds / clock.beats;
 		const double spare = volume - capacity * muscles.needed(wanted / breath::SUSTAINED);
+		lasts = !cheeked && clock.rest >= 0.0 && clock.rest * spending <= spare; // it is written where a singer breathes
 		const double time = usual();
 		const double back = time * (easiest() / Inhalation::PEAK - (cheeked ? spending : 0.0)); // the cheeks are filled again
 		const double kept = breath::SNIFF_UNDER * capacity;
@@ -98,7 +100,7 @@ namespace instrument
 	// A breath in time ends as the bar begins, so it starts as early as it is long.
 	bool Lungs::due() const
 	{
-		return timed && breath::FULL * capacity - volume > breath::SPENT * capacity && wait <= seconds + (cheeked ? 0.0 : breath::CLOSING_SECONDS);
+		return timed && !lasts && breath::FULL * capacity - volume > breath::SPENT * capacity && wait <= seconds + (cheeked ? 0.0 : breath::CLOSING_SECONDS);
 	}
 
 	double Lungs::push(bool ready)

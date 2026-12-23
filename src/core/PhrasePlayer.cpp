@@ -3,7 +3,9 @@
 #include "core/PhrasePlayer.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include "core/GestureTargets.h"
+#include "core/player/BreathConstants.hpp"
 
 namespace instrument
 {
@@ -17,6 +19,17 @@ namespace instrument
 	{
 		return tracks[static_cast<std::size_t>(t)].phrase != nullptr && tracks[static_cast<std::size_t>(t)].phrase->enabled && data.tracks[static_cast<std::size_t>(t)].running.load() &&
 			   engine.acceptsStep(t) && data.isAudible(t);
+	}
+
+	void PhrasePlayer::readSentence(int t, double position)
+	{
+		auto &track = tracks[static_cast<std::size_t>(t)];
+		const auto &phrase = *track.phrase;
+		track.sentence = phrase.sentenceEnd(position, breathing);
+		if (!phrase.looping() || track.sentence + breathing <= phrase.loopEnd || phrase.noteAt(phrase.loopStart) == nullptr)
+			return;
+		const double after = phrase.sentenceEnd(phrase.loopStart, breathing);
+		track.sentence = after + breathing > phrase.loopEnd ? std::numeric_limits<double>::infinity() : phrase.loopEnd + after - phrase.loopStart;
 	}
 
 	const PhraseNote *PhrasePlayer::listen(int t, double position, Engine &engine)
@@ -65,6 +78,8 @@ namespace instrument
 							  note->start <= track.phrase->loopStart && note->note == track.held.note;
 			if (seam || (note->start == track.held.start && note->note == track.held.note))
 			{
+				if (note->length != track.held.length || seam)
+					readSentence(t, position);
 				track.held = *note;
 				return;
 			}
@@ -73,6 +88,7 @@ namespace instrument
 			{
 				engine.glideSequencerModule(t, note->note, note->velocity);
 				track.held = *note;
+				readSentence(t, position);
 				return;
 			}
 			engine.releaseSequencerModule(t);
@@ -80,11 +96,13 @@ namespace instrument
 		engine.triggerSequencerModule(t, note->note, note->velocity);
 		track.sounding = true;
 		track.held = *note;
+		readSentence(t, position);
 	}
 
 	void PhrasePlayer::render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count)
 	{
 		const bool playing = transport.playing && current >= 0 && transport.bpm > 0.0;
+		breathing = breath::QUICKEST * transport.bpm / SECONDS_PER_MINUTE;
 		data.phrasePattern.store(playing ? current : -1, std::memory_order_relaxed);
 		bool any = false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
@@ -144,6 +162,12 @@ namespace instrument
 			track = {};
 			data.phrases.release(t);
 		}
+	}
+
+	double PhrasePlayer::untilRest(int module, double ppq) const
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		return track.phrase != nullptr && track.sounding ? std::max(0.0, track.sentence - track.phrase->fold(ppq - origin)) : -1.0;
 	}
 
 	void PhrasePlayer::gestures(int module, double ppq, GestureFrame &frame) const

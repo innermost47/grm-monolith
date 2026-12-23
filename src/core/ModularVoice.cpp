@@ -884,7 +884,12 @@ namespace instrument
 			auto context = excitation(i, params);
 			context.shake = shaking::cadence(params.shakeCadence, transportPpq, bpm);
 			if (bpm > 0.0)
-				context.bars = {barQuarters * SECONDS_PER_MINUTE / bpm, (transportPpq - barOrigin) / barQuarters, barQuarters};
+			{
+				const double beat = SECONDS_PER_MINUTE / bpm;
+				context.bars = {barQuarters * beat, (transportPpq - barOrigin) / barQuarters, barQuarters};
+				if (gestureSource != nullptr)
+					context.bars.rest = beat * gestureSource->untilRest(i, transportPpq);
+			}
 			if (context.bore > 0.0)
 				bells[i].tune(context.bore, sampleRate);
 			else

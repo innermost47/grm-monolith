@@ -67,6 +67,9 @@ namespace instrument
 		// The first moment after `position` where what sounds may change, or the loop turns.
 		double nextChange(double position) const;
 
+		// The end of what is played from `position` on, up to a rest of `shortest` quarters.
+		double sentenceEnd(double position, double shortest) const;
+
 		// The knob's travel at `position`. A switch holds each value until its next point.
 		static float valueAt(const Curve &curve, double position, bool held);
 
