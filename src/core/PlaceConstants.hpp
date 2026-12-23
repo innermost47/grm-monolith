@@ -8,7 +8,7 @@
 namespace instrument::place
 {
 	constexpr int COUNT = 8;
-	constexpr int PLAYED = 6; // the first ones: keys and tracks play them. The others only listen to an audio input.
+	constexpr int PLAYED = SEQ_TRACKS; // the first ones: keys and tracks play them. The others only listen to an audio input.
 	constexpr int FRETS = NUM_MODULES, FIELDS = FRETS + 1, FIRST_INPUT = PLAYED;
 	constexpr int SEATED = NUM_MODULES; // those that hold something in the application today, first to last
 	constexpr unsigned EVERY = (1u << COUNT) - 1u;

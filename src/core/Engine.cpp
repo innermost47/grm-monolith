@@ -11,7 +11,7 @@ namespace instrument
 	void Engine::seat(int place, std::shared_ptr<Instrument> instrument)
 	{
 		jassert(place >= NUM_MODULES && place < place::COUNT);
-		seats[static_cast<std::size_t>(place - NUM_MODULES)].sit(std::move(instrument));
+		seatOf(place).sit(std::move(instrument));
 	}
 
 	void Engine::prepare(double sr, int, unsigned stems)
@@ -119,8 +119,8 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
-		if (auto *seat = seatAt(moduleIdx))
-			return seat->startLine(noteNum, velocity, touch);
+		if (!place::isModule(moduleIdx))
+			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
 		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
 	}
 
@@ -134,16 +134,16 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx))
 			return;
-		if (auto *seat = seatAt(moduleIdx))
-			seat->press(Seat::Player::Chords, noteNum, velocity);
+		if (!place::isModule(moduleIdx))
+			seatOf(moduleIdx).press(Seat::Player::Chords, noteNum, velocity);
 		else
 			openVoice(trackVoices.attack(model, noteNum, std::clamp<double>(velocity, 0.0, 1.0), sampleRate, 1u << moduleIdx));
 	}
 
 	void Engine::releaseSequencerKey(int moduleIdx, int noteNum)
 	{
-		if (auto *seat = seatAt(moduleIdx))
-			seat->lift(Seat::Player::Chords, noteNum);
+		if (!place::isModule(moduleIdx))
+			seatOf(moduleIdx).lift(Seat::Player::Chords, noteNum);
 		else
 			trackVoices.releaseKey(model, noteNum, pedals, 1u << moduleIdx);
 	}
@@ -189,16 +189,16 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
-		if (auto *seat = seatAt(moduleIdx))
-			seat->slideLine(noteNum, velocity, touch);
+		if (!place::isModule(moduleIdx))
+			seatOf(moduleIdx).slideLine(noteNum, velocity, touch);
 		else if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, touch))
 			triggerSequencerModule(moduleIdx, noteNum, velocity, touch);
 	}
 
 	void Engine::releaseSequencerModule(int moduleIdx)
 	{
-		if (auto *seat = seatAt(moduleIdx))
-			seat->endLine();
+		if (!place::isModule(moduleIdx))
+			seatOf(moduleIdx).endLine();
 		else if (sequencerVoice.isActive())
 		{
 			sequencerVoice.releaseModule(moduleIdx);
@@ -218,8 +218,8 @@ namespace instrument
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
-		if (auto *seat = seatAt(module))
-			return seat->press(Seat::Player::Hand, note, strength, touch);
+		if (!place::isModule(module))
+			return seatOf(module).press(Seat::Player::Hand, note, strength, touch);
 		if (!touch.onBody)
 			playGestures(note, strength, 1u << module);
 		openVoice(voices.attack(model, note, strength, sampleRate, 1u << module, touch.onBody ? KeyboardVoices::Stroke::Direct : KeyboardVoices::Stroke::Asked));
@@ -228,8 +228,8 @@ namespace instrument
 
 	void Engine::leave(int module, int note)
 	{
-		if (auto *seat = seatAt(module))
-			seat->lift(Seat::Player::Hand, note);
+		if (!place::isModule(module))
+			seatOf(module).lift(Seat::Player::Hand, note);
 		else
 			voices.releaseKey(model, note, pedals, 1u << module);
 	}
@@ -509,7 +509,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 			rigs[i].configure(model.modules[i], model.noteMaps[i], sampleRate);
 		for (int p = NUM_MODULES; p < place::COUNT; ++p)
-			seats[static_cast<std::size_t>(p - NUM_MODULES)].configure(model.seat(p));
+			seatOf(p).configure(model.seat(p));
 	}
 
 	void Engine::exchangeBridgeMotion()

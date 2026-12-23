@@ -23,6 +23,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/StringLightTest.cpp
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp
+    cases/PlacesTest.cpp
     cases/KickImpactTest.cpp
     cases/ShakerTest.cpp
     cases/ControlEffectTest.cpp
@@ -103,6 +104,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp
     cases/TripleBufferStressTest.cpp
+    support/ToneSet.cpp
     support/AllocationTracker.cpp
     support/BandEnergy.cpp
     support/ExactSpectrum.cpp

@@ -37,7 +37,7 @@ namespace instrument
 	constexpr int SEQ_BAR_CAPACITY = 3 * SEQ_STEPS; // the longest bar
 	constexpr int SEQ_MAX_BARS = 8;					// of a pattern, as long as they fit
 	constexpr int SEQ_CAPACITY = SEQ_MAX_BARS * SEQ_STEPS;
-	constexpr int SEQ_TRACKS = 4;
+	constexpr int SEQ_TRACKS = 6; // one for each place that keys play (place::PLAYED)
 	constexpr double SEQ_STEP_IN_QUARTERS = 0.25;
 	constexpr double SEQ_STEPS_PER_QUARTER = 4.0;
 	constexpr double SECONDS_PER_MINUTE = 60.0;
@@ -71,8 +71,8 @@ namespace instrument
 	constexpr float SEQ_CURVE_DEFAULT = 1.0f; // a step's share of that knob: all of it
 	constexpr float SEQ_ZONE_BEYOND = 0.55f; // of the Strike Point knob on each side, for the strokes of a drum
 	constexpr float SEQ_ARTICULATION_INHERIT = -1.0f; // use the module's Strike Point / velocity-driven Hardness
-	constexpr int SEQ_DEFAULT_NOTES[SEQ_TRACKS] = {48, 60, 67, 72};
-	// Patterns: the four tracks' steps, one bar each, in banks A to D (as GRM Hand Pan). In the patterns' MIDI mode,
+	constexpr int SEQ_DEFAULT_NOTES[SEQ_TRACKS] = {48, 60, 67, 72, 52, 62};
+	// Patterns: the steps of every track, one bar each, in banks A to D (as GRM Hand Pan). In the patterns' MIDI mode,
 	// key SEQ_PATTERN_KEY_FIRST (C1, C3 = 60) plays the first pattern of bank A and the next keys the following
 	// ones, bank after bank (A: C1-D#2, B: E2-G3, C: G#3-B4, D: C5-D#6).
 	constexpr int SEQ_PATTERN_BANKS = 4;

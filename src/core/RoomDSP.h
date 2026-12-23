@@ -33,6 +33,8 @@ namespace instrument
 		void applyConfig(const RoomConfig &config, bool heard);
 		void process(const SpotSignals &in, double &l, double &r);
 		RoomKeyRenderer &keyRenderer() { return keys; }
+		// The spots it still listens to: what has left one goes on to the listener, though nobody stands there any more.
+		int listening() const { return spots; }
 
 	private:
 		RoomConfig cfg;

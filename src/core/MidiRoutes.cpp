@@ -19,11 +19,11 @@ namespace instrument
 	unsigned MidiRoutes::heard(int source, int channel) const
 	{
 		if (source == WINDOW)
-			return EVERY_MODULE;
+			return EVERY_PLACE;
 		unsigned modules = 0;
 		for (std::size_t m = 0; m < channels.size(); ++m)
 		{
-			const int wanted = juce::roundToInt(channels[m]->load(std::memory_order_relaxed));
+			const int wanted = channelOf(m);
 			const bool same = wanted == midiroute::EVERY_CHANNEL || wanted == channel;
 			// The host is not a controller: nothing chosen among them silences it.
 			const bool from = source == HOST || (sources[m].load(std::memory_order_relaxed) >> source & 1u) != 0;
@@ -54,7 +54,7 @@ namespace instrument
 		unsigned modules = 0;
 		for (std::size_t m = 0; m < channels.size(); ++m)
 		{
-			const int channel = juce::roundToInt(channels[m]->load(std::memory_order_relaxed));
+			const int channel = channelOf(m);
 			const auto from = sources[m].load(std::memory_order_relaxed);
 			const bool other = std::exchange(knownChannels[m], channel) != channel;
 			if ((std::exchange(knownSources[m], from) != from) || other)
@@ -134,7 +134,7 @@ namespace instrument
 			devices.clear();
 		if (xml != nullptr)
 			for (const auto *module : xml->getChildWithTagNameIterator(MODULE_TAG))
-				if (const int m = module->getIntAttribute(INDEX, -1); m >= 0 && m < NUM_MODULES)
+				if (const int m = module->getIntAttribute(INDEX, -1); m >= 0 && m < place::PLAYED)
 					for (const auto *device : module->getChildWithTagNameIterator(DEVICE_TAG))
 						if (const auto id = device->getStringAttribute(ID); id.isNotEmpty())
 							chosen[static_cast<std::size_t>(m)].addIfNotAlreadyThere({id, device->getStringAttribute(NAME, id)});

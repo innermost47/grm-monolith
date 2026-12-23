@@ -46,6 +46,7 @@ namespace instrument
 	void Seat::configure(const SeatPlan &wanted)
 	{
 		plan = wanted;
+		dismiss();
 		for (std::size_t k = 0; k < ways.size(); ++k)
 		{
 			auto &way = ways[k];
@@ -58,6 +59,19 @@ namespace instrument
 		}
 		if (who == nullptr || who->resting())
 			settle();
+	}
+
+	void Seat::dismiss()
+	{
+		const unsigned here = (1u << plan.count) - 1u;
+		for (auto &player : keys)
+			for (auto &key : player)
+			{
+				const unsigned gone = std::exchange(key.pieces, key.pieces & here) & ~here;
+				for (int k = plan.count; who != nullptr && k < place::MOST_PIECES; ++k)
+					if ((gone >> k & 1u) != 0)
+						who->lift(k, key.note, -1.0);
+			}
 	}
 
 	unsigned Seat::piecesOf(int key) const

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/RoomDSP.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include "core/DirectPathDesign.h"
@@ -36,6 +37,29 @@ namespace instrument
 		// and each sums every line once (equal energy, the network's whole reverberant energy).
 		constexpr int LEFT_WALSH_ROW = 1;
 		constexpr int RIGHT_WALSH_ROW = 2;
+
+		// How one spot is heard, set aside while the rest of the room changes.
+		struct SpotPath
+		{
+			double length = 0.0, gain = 0.0;
+			LineLoss loss;
+			std::array<ImageTap, ROOM_IMAGE_SOURCES> images;
+
+			void read(const RoomConfig &room, int spot)
+			{
+				length = room.direct_len[spot];
+				gain = room.direct_gain[spot];
+				loss = room.direct_loss[spot];
+				std::copy_n(room.images[spot], ROOM_IMAGE_SOURCES, images.begin());
+			}
+			void write(RoomConfig &room, int spot) const
+			{
+				room.direct_len[spot] = length;
+				room.direct_gain[spot] = gain;
+				room.direct_loss[spot] = loss;
+				std::copy(images.begin(), images.end(), room.images[spot]);
+			}
+		};
 
 		// In-place fast Walsh-Hadamard transform, normalised (orthogonal: energy preserving).
 		void hadamard(double (&y)[ROOM_LINES])
@@ -137,9 +161,16 @@ namespace instrument
 	void RoomDSP::configure(const RoomConfig &config, bool heard, bool atDistance)
 	{
 		dryAtDistance = atDistance;
+		if (gate.resting())
+			spots = config.spots;
+		std::array<SpotPath, place::SPOTS> left; // by those who have gone, whose last sound is still on its way
+		for (int s = config.spots; s < spots; ++s)
+			left[static_cast<std::size_t>(s)].read(cfg, s);
 		cfg = config;
+		for (int s = config.spots; s < spots; ++s)
+			left[static_cast<std::size_t>(s)].write(cfg, s);
 		cfg.heard = config.heard && heard;
-		spots = gate.resting() ? cfg.spots : std::max(spots, cfg.spots);
+		spots = std::max(spots, cfg.spots);
 		if (!prepared)
 			return;
 		arrange();

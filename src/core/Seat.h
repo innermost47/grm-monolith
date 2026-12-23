@@ -26,10 +26,11 @@ namespace instrument
 		static constexpr int MOST_AHEAD = 64; // samples rendered at once
 
 		void sit(std::shared_ptr<Instrument> instrument); // nullptr: it leaves. Never while the place is being rendered.
-		bool taken() const { return who != nullptr && plan.count > 0; }
+		bool taken() const { return who != nullptr; }
 		bool sounds() const { return who != nullptr && !who->resting(); }
 		void prepare(double sampleRate);
 		void reset();
+		// An instrument that is no longer in the set lets its notes go, and fades out.
 		void configure(const SeatPlan &wanted);
 
 		// Whether one of its instruments answers this key.
@@ -58,6 +59,7 @@ namespace instrument
 		Held &held(Player player, int key) { return keys[static_cast<std::size_t>(player)][static_cast<std::size_t>(key)]; }
 		unsigned piecesOf(int key) const;
 		bool heldByAnother(int note, int piece) const;
+		void dismiss();
 		void settle();
 
 		std::shared_ptr<Instrument> who;

@@ -110,7 +110,7 @@ namespace
 	instrument::MidiRoutes::Channels midiChannels(juce::AudioProcessorValueTreeState &state)
 	{
 		instrument::MidiRoutes::Channels channels{};
-		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		for (int m = 0; m < instrument::place::PLAYED; ++m)
 			channels[static_cast<size_t>(m)] = state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(m) + instrument::midiroute::CHANNEL_ID);
 		return channels;
 	}

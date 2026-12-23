@@ -7,6 +7,7 @@
 #include "core/InstrumentNames.h"
 #include "core/KnobRests.h"
 #include "core/ParameterRegistry.h"
+#include "core/PlaceConstants.hpp"
 #include "core/PresetState.h"
 #include "core/SavedParameters.h"
 #include "core/StepCurves.h"
@@ -22,6 +23,8 @@ namespace instrument
 
 	SequencerData::SequencerData()
 	{
+		for (auto &position : phrasePositions)
+			position.store(-1.0);
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
 			resetPattern(p);
 	}
@@ -147,20 +150,23 @@ namespace instrument
 	{
 		if (!isPattern(pattern))
 			return false;
-		if (patterns[pattern].timing.load().edited || std::any_of(patterns[pattern].bars.begin(), patterns[pattern].bars.end(), [](const auto &bars) { return bars.load() != 1; }))
-			return true;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-		{
-			if (phrases.get(pattern, t))
+			if (isTrackEdited(pattern, t))
 				return true;
-			for (size_t c = 0; c < SEQ_CURVES; ++c)
-				if (patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][c].load() != StepCurves::DEFAULTS[c])
-					return true;
-			for (const auto &s : steps(pattern, t))
-				if (!isUntouched(s, t))
-					return true;
-		}
-		return false;
+		return patterns[pattern].timing.load().edited;
+	}
+
+	bool SequencerData::isTrackEdited(int pattern, int trackIdx) const
+	{
+		const auto &where = patterns[static_cast<size_t>(pattern)];
+		const auto t = static_cast<size_t>(trackIdx);
+		if (where.bars[t].load() != 1 || phrases.get(pattern, trackIdx))
+			return true;
+		for (size_t c = 0; c < SEQ_CURVES; ++c)
+			if (where.curveTargets[t][c].load() != StepCurves::DEFAULTS[c])
+				return true;
+		const auto &row = steps(pattern, trackIdx);
+		return !std::all_of(row.begin(), row.end(), [trackIdx](const auto &step) { return isUntouched(step, trackIdx); });
 	}
 
 	// <SEQUENCER bpm edited> <TRACK index mute solo/>... <PATTERN index> <TRACK index> <STEP .../>... </TRACK>...
@@ -177,6 +183,8 @@ namespace instrument
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
+			if (t >= place::SEATED && !tracks[t].mute.load() && !tracks[t].solo.load())
+				continue; // nobody sits there yet
 			auto *trackXml = seqXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
 			trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
@@ -202,6 +210,8 @@ namespace instrument
 		patternXml->setAttribute("timingEdited", value.edited);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
+			if (t >= place::SEATED && !isTrackEdited(pattern, t))
+				continue;
 			auto *trackXml = patternXml->createNewChildElement("TRACK");
 			trackXml->setAttribute("index", t);
 			trackXml->setAttribute("bars", patterns[pattern].bars[static_cast<size_t>(t)].load());
@@ -428,7 +438,10 @@ namespace instrument
 		metronome.store(seqXml.getIntAttribute("metronome", 0) != 0);
 		livePendingPattern.store(-1);
 		for (auto &track : tracks)
+		{
 			track.running = track.requested = true;
+			track.mute = track.solo = false;
+		}
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
 			resetPattern(p);
 
@@ -581,15 +594,16 @@ namespace instrument
 		}
 	}
 
+	// Those that are shown: a track nobody sees never fills up behind the composer's back.
 	void SequencerData::randomizeAll()
 	{
-		for (int t = 0; t < SEQ_TRACKS; ++t)
+		for (int t = 0; t < place::SEATED; ++t)
 			randomizeTrack(t);
 	}
 
 	void SequencerData::clearAll()
 	{
-		for (int t = 0; t < SEQ_TRACKS; ++t)
+		for (int t = 0; t < place::SEATED; ++t)
 			clearTrack(t);
 	}
 }

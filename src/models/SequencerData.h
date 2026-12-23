@@ -35,7 +35,7 @@ namespace instrument
 		PatternSounds sounds;
 		PhraseBank phrases; // tracks that play a phrase instead of their steps
 		std::atomic<int> phrasePattern{-1};	// the pattern whose phrases the audio plays, and where each stands
-		std::array<std::atomic<double>, SEQ_TRACKS> phrasePositions{-1.0, -1.0, -1.0, -1.0}; // -1: silent track
+		std::array<std::atomic<double>, SEQ_TRACKS> phrasePositions; // -1: silent track
 		std::atomic<int> soundPattern{-1};	// patterns' mode: the pattern whose sound the audio plays (-1: none yet)
 		std::atomic<int> requestedSound{-1}; // patterns' mode: the pattern a held key asks for, solved ahead
 		// Raised each time a pattern's sound is written into the parameters: models solved from the parameters
@@ -125,6 +125,7 @@ namespace instrument
 		static void resetStep(StepState &step, int trackIdx);
 		// Whether a pattern differs from its untouched state (what the interface marks and a session saves).
 		bool isEdited(int pattern) const;
+		bool isTrackEdited(int pattern, int trackIdx) const;
 
 	private:
 		static void straightenCurves(StepState &step);

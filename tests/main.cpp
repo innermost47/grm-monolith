@@ -17,6 +17,7 @@
 #include "cases/StringLightTest.h"
 #include "cases/LevelCalibrationTest.h"
 #include "cases/MultiOutputTest.h"
+#include "cases/PlacesTest.h"
 #include "cases/KickImpactTest.h"
 #include "cases/ShakerTest.h"
 #include "cases/ControlEffectTest.h"
@@ -232,6 +233,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<StringLightTest>());
 		runner.add(std::make_unique<LevelCalibrationTest>());
 		runner.add(std::make_unique<MultiOutputTest>());
+		runner.add(std::make_unique<PlacesTest>());
 		runner.add(std::make_unique<KickImpactTest>());
 		runner.add(std::make_unique<ShakerTest>());
 		runner.add(std::make_unique<ModuleControlsTest>());

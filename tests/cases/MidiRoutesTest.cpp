@@ -25,8 +25,8 @@ namespace grmtest
 			std::printf("    [%s] %s\n", passed ? "ok" : "FAIL", what);
 			ok &= passed;
 		};
-		constexpr unsigned ALPHA = 1, BETA = 2, GAMMA = 4, EVERY = MidiRoutes::EVERY_MODULE;
-		std::array<std::atomic<float>, NUM_MODULES> channels{};
+		constexpr unsigned ALPHA = 1, BETA = 2, GAMMA = 4, EVERY = MidiRoutes::EVERY_PLACE, OTHERS = EVERY & ~(ALPHA | BETA | GAMMA);
+		std::array<std::atomic<float>, place::PLAYED> channels{};
 		MidiRoutes::Channels chosen;
 		for (std::size_t m = 0; m < chosen.size(); ++m)
 			chosen[m] = &channels[m];
@@ -42,7 +42,8 @@ namespace grmtest
 		routes.choose(0, {keys});
 		routes.choose(1, {pads});
 		routes.choose(2, {pads});
-		routes.choose(3, {away});
+		for (int p = 3; p < place::PLAYED; ++p)
+			routes.choose(p, {away});
 		channels[1].store(1.0f);
 		channels[2].store(2.0f);
 		check(routes.changed() == EVERY && routes.changed() == 0, "a module that listens elsewhere is told once");
@@ -50,7 +51,7 @@ namespace grmtest
 		check(routes.heard(MidiRoutes::HOST, 1) == (EVERY & ~GAMMA) && routes.heard(MidiRoutes::HOST, 2) == (EVERY & ~BETA), "a DAW tells the modules apart by the channel alone");
 		check(routes.heard(MidiRoutes::WINDOW, 1) == EVERY, "the keyboard on the screen plays them all");
 		routes.sourceOf(away);
-		check((routes.heard(fromKeys, 1) & 8u) == 0 && routes.heard(routes.sourceOf(away), 1) == 8u, "a controller that is plugged in later is found");
+		check((routes.heard(fromKeys, 1) & OTHERS) == 0 && routes.heard(routes.sourceOf(away), 1) == OTHERS, "a controller that is plugged in later is found");
 
 		check(routes.press(fromPads, 1, 40) == BETA && routes.lastKey().source == fromPads && routes.lastKey().channel == 1 && routes.lastKey().note == 40, "the last key is known");
 		channels[1].store(7.0f);

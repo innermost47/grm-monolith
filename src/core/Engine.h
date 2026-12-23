@@ -3,7 +3,6 @@
 #pragma once
 #include <atomic>
 #include <memory>
-#include <utility>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
@@ -39,11 +38,11 @@ namespace instrument
 		bool acceptsStep(int i) const
 		{
 			return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura
-									  : seatAt(i) != nullptr && model.place(i).sequencerEnabled;
+									  : i < place::PLAYED && seatOf(i).taken() && model.seat(i).count > 0 && model.place(i).sequencerEnabled;
 		}
 		// What a key does on a module: it plays its melody, or strikes the open strings beside it (chikari, tarab). A key under a
 		// sitar's melody that has neither is silent, as on the keyboard.
-		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatAt(i) != nullptr && seatAt(i)->hears(note); }
+		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatOf(i).hears(note); }
 		bool strikes(int i, int note) const { return place::isModule(i) && model.noteMaps[i].openKey(note); }
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
@@ -102,21 +101,14 @@ namespace instrument
 		const SoundLight *readLight() { return light.read(); }
 
 	private:
-		Seat *seatAt(int place) { return const_cast<Seat *>(std::as_const(*this).seatAt(place)); }
-		// nullptr for a module, and for a place nobody holds.
-		const Seat *seatAt(int place) const
-		{
-			if (place < NUM_MODULES || place >= place::COUNT)
-				return nullptr;
-			const auto &seat = seats[static_cast<std::size_t>(place - NUM_MODULES)];
-			return seat.taken() ? &seat : nullptr;
-		}
+		Seat &seatOf(int place) { return seats[static_cast<std::size_t>(place - NUM_MODULES)]; }
+		const Seat &seatOf(int place) const { return seats[static_cast<std::size_t>(place - NUM_MODULES)]; }
 		template <class Action>
 		void eachSeat(unsigned places, Action action) // those taken
 		{
 			for (int p = NUM_MODULES; p < place::COUNT; ++p)
-				if (auto *seat = (places >> p & 1u) != 0 ? seatAt(p) : nullptr)
-					action(*seat, p);
+				if ((places >> p & 1u) != 0 && seatOf(p).taken())
+					action(seatOf(p), p);
 		}
 		void setSeatHands(double HandControls::*control, double value, unsigned places);
 		void mixVoice(ModularVoice &voice, int index, ModuleSignals &modules, double transportPpq, double bpm);

@@ -41,14 +41,14 @@ namespace instrument
 
 	void Mixdown::configure(const Model &model)
 	{
-		spots = model.room.spots;
-		places = std::min(spots, place::COUNT);
 		for (int p = 0; p < place::COUNT; ++p)
 			levels[p] = model.place(p).outMix;
 		masterLevel = model.masterLevel;
 		autoGain = model.masterAutoGain;
 		masterGoal = masterTarget();
 		room.applyConfig(model.room);
+		spots = room.listening();
+		places = std::min(spots, place::COUNT);
 		room.keyRenderer().configure(model.roomKeys);
 		for (int p = 0; p < place::COUNT; ++p)
 			if (auto *stem = stemRooms[p].get())
