@@ -350,7 +350,7 @@ namespace instrument
 				map.finger = PluckSolver::solve(pluck::Pad, pluck::DEFAULT_SPAN, 0);
 			}
 			ChikariSolver::apply(map, readChoice(settings, prefix + tarab::RAGA_ID), readChoice(settings, prefix + tarab::TONIC_ID),
-				m.keyboardEnabled && settings[prefix + chikari::ENABLE_ID] >= 0.5f, settings[prefix + chikari::PA_ID] >= 0.5f, outModel.temperaments[i]);
+				m.isPlayed() && settings[prefix + chikari::ENABLE_ID] >= 0.5f, settings[prefix + chikari::PA_ID] >= 0.5f, outModel.temperaments[i]);
 			TarabSolver::apply(settings, prefix, m, map, outModel.temperaments[i]);
 			// Reserve the bass below the open melody wire only on the sitar module.
 			const bool reserveBass = map.stringSet == Sitar && map.active &&
@@ -363,7 +363,7 @@ namespace instrument
 				if (!map.chikari.handles(action) && !map.tarab.handles(action))
 					continue;
 				const int key = static_cast<int>(std::lround(settings.get(prefix + sitar::id(j), static_cast<float>(action))));
-				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && m.hearsKey(key) && !map.openKey(key))
+				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && !map.openKey(key))
 					map.gestures[key] = static_cast<unsigned char>(action);
 			}
 			if (m.geom != GEOM_OFF)

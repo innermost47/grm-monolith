@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <memory>
 #include "core/KeyboardVoices.h"
+#include "core/Engine.h"
 #include "core/KeyRangeConstants.hpp"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
@@ -74,9 +75,21 @@ namespace grmtest
 		set(0, "chikari_enabled", 1);
 		set(0, keyrange::LOW_ID, 0);
 		set(0, keyrange::HIGH_ID, 127);
-		bool gestures = NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && model->noteMaps[0].openKey(36);
-		set(0, keyrange::LOW_ID, SPLIT);
-		gestures &= NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && !model->noteMaps[0].openKey(36);
+		auto engine = std::make_unique<Engine>();
+		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+		juce::AudioBuffer<float> block(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
+		const auto strikes = [&](int low)
+		{
+			set(0, keyrange::LOW_ID, static_cast<float>(low));
+			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model))
+				return false;
+			engine->reset();
+			engine->updateModel(*model);
+			engine->noteOn(36, 0.8f, 1u);
+			engine->render(block);
+			return block.getMagnitude(0, RENDER_BLOCK_SIZE) > 0.0f;
+		};
+		const bool gestures = strikes(0) && !strikes(SPLIT);
 		check(gestures, "the drone keys of a sitar stay inside its range");
 
 		// What the window plays sounds all the same: out of the range, without the keyboard, and at once.

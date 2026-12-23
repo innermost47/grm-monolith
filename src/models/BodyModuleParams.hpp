@@ -63,7 +63,8 @@ namespace instrument
 		int bendRange = 0;	  // semitones of the pitch wheel, 0 for a module that ignores it
 		double bend = 0.0;	  // semitones the player bends the sounding note, without changing string or bore
 		int keyShift = 0; // semitones from the key to the note it plays
-		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
+		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
+		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }
 		bool stemInRoom = false; // its separate output carries the room
 		double noteDelay = 0.0; // s between a key and the module's answer
 		bool softerIsLater = false; // the delay grows as the key is struck softer, none at full velocity

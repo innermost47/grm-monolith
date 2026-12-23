@@ -43,6 +43,11 @@ namespace instrument
 		{
 			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura;
 		}
+		// What a key does on a module: it plays its melody, or strikes the open strings beside it (chikari, tarab). A key under a
+		// sitar's melody that has neither is silent, as on the keyboard.
+		bool sings(int module, int note) const { return model.noteMaps[module].melodyKey(note); }
+		bool strikes(int module, int note) const { return model.noteMaps[module].openKey(note); }
+		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity); // the melody goes on
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		void releaseSequencerModule(int moduleIdx);

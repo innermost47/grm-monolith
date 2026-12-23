@@ -19,11 +19,36 @@ namespace instrument
 			   engine.acceptsStep(t) && data.isAudible(t);
 	}
 
+	const PhraseNote *PhrasePlayer::listen(int t, double position, Engine &engine)
+	{
+		auto &track = tracks[static_cast<std::size_t>(t)];
+		if (!plays(t, engine))
+		{
+			track.struck = NOTHING;
+			return nullptr;
+		}
+		const double struck = position < track.struck ? NOTHING : track.struck; // the loop came round
+		const PhraseNote *sung = nullptr;
+		track.phrase->eachSounding(position, [&](const PhraseNote &note)
+		{
+			if (engine.strikes(t, note.note))
+			{
+				if (note.start > struck)
+					engine.strikeSequencerModule(t, note.note, note.velocity);
+			}
+			else if (sung == nullptr)
+				sung = &note;
+			return true;
+		});
+		track.struck = position;
+		return sung;
+	}
+
 	void PhrasePlayer::play(int t, double elapsed, Engine &engine)
 	{
 		auto &track = tracks[static_cast<std::size_t>(t)];
 		const double position = track.phrase != nullptr ? track.phrase->fold(elapsed) : -1.0;
-		const auto *note = plays(t, engine) ? track.phrase->noteAt(position) : nullptr;
+		const auto *note = listen(t, position, engine);
 		const bool turned = position < track.position; // the loop came round, or the song moved back
 		track.position = position;
 		if (note == nullptr)

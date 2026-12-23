@@ -62,18 +62,13 @@ namespace instrument
 
 	const PhraseNote *Phrase::noteAt(double position) const
 	{
-		if (position < 0.0)
-			return nullptr;
-		auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
-		while (it != notes.begin())
+		const PhraseNote *found = nullptr;
+		eachSounding(position, [&found](const PhraseNote &note)
 		{
-			--it;
-			if (it->end() > position)
-				return &*it;
-			if (reach[static_cast<std::size_t>(it - notes.begin())] <= position)
-				return nullptr;
-		}
-		return nullptr;
+			found = &note;
+			return false;
+		});
+		return found;
 	}
 
 	double Phrase::nextChange(double position) const
@@ -84,8 +79,11 @@ namespace instrument
 		const auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
 		if (it != notes.end())
 			next = it->start;
-		if (const auto *sounding = noteAt(position))
-			next = std::min(next, sounding->end());
+		eachSounding(position, [&next](const PhraseNote &note)
+		{
+			next = std::min(next, note.end());
+			return true;
+		});
 		return std::min(next, looping() && position < loopEnd ? loopEnd : length);
 	}
 

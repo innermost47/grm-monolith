@@ -11,6 +11,7 @@ from song_file import HALL, Track, write
 from tala import play, strike, theka
 
 SA = 60
+SA_WIRE, HIGH_SA_WIRE = 40, 41  # the keys that strike the two rhythm strings
 JHALA, LAST = 160.0, 192.0  # first beats
 DEGREES = {"S": 0, "R": 2, "G": 4, "M": 6, "P": 7, "D": 9, "N": 11}  # M is sharp in Yaman
 
@@ -77,8 +78,9 @@ assert at == JHALA
 
 # The end: the pulse on the melody string, the rhythm strings between, then the cadence three times.
 for i, name in enumerate("G G M P D P M G R G M G R R S S".split()):
-    for k, (what, force) in enumerate(((name, 0.82), (None, 0.42), (None, 0.5), (None, 0.42))):
-        sitar.note(JHALA + i + 0.25 * k, 0.25, key(name) if what else 41 if k == 2 else 40, force + 0.012 * i)
+    sitar.note(JHALA + i, 1.0, key(name), 0.82 + 0.012 * i)  # it goes on under the strokes
+    for k, (wire, force) in enumerate(((SA_WIRE, 0.42), (HIGH_SA_WIRE, 0.5), (SA_WIRE, 0.42))):
+        sitar.note(JHALA + i + 0.25 * (k + 1), 0.25, wire, force + 0.012 * i)
 CADENCE = "N, R G M D N S' - - -"
 SPAN = 0.25 * 10
 BEGIN = LAST - 2 * SPAN - 0.25 * 6  # its third Sa falls on the first beat

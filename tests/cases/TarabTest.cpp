@@ -298,7 +298,10 @@ namespace grmtest
 				ok &= std::isfinite(sum) && (sum > 0) == audible;
 			}
 			const auto allocations = AllocationTracker::end();
+			// Its track of the sequencer plucks them as well as the keyboard: they rest when neither plays the module.
 			settings.values.at("m1_keyboard") = 0;
+			ok &= NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && plan.play;
+			settings.values.at("m1_sequencer") = 0;
 			return ok && allocations == 0 && NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) && !plan.play;
 		}
 

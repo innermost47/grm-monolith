@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <vector>
@@ -47,9 +48,23 @@ namespace instrument
 
 		// Position in the phrase after `elapsed` quarters. Negative before the start or after a phrase that ends.
 		double fold(double elapsed) const;
+		// Shows `visit` the notes sounding at `position`, the last one started first, until it answers false.
+		template <class Visit>
+		void eachSounding(double position, Visit visit) const
+		{
+			if (position < 0.0)
+				return;
+			auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
+			while (it != notes.begin())
+			{
+				--it;
+				if ((it->end() > position && !visit(*it)) || reach[static_cast<std::size_t>(it - notes.begin())] <= position)
+					return;
+			}
+		}
 		// The note sounding at `position`: the last one started there (nullptr: silence).
 		const PhraseNote *noteAt(double position) const;
-		// The first moment after `position` where the sounding note may change, or the loop turns.
+		// The first moment after `position` where what sounds may change, or the loop turns.
 		double nextChange(double position) const;
 
 		// The knob's travel at `position`. A switch holds each value until its next point.

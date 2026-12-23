@@ -166,9 +166,15 @@ namespace instrument
 	// while the four bodies keep ringing and singing together.
 	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch)
 	{
-		if (!acceptsStep(moduleIdx))
+		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
 		triggerTrack(sequencerVoice, VOICE_POOL_SIZE, moduleIdx, noteNum, velocity, touch, false);
+	}
+
+	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity)
+	{
+		if (acceptsStep(moduleIdx))
+			playGestures(noteNum, std::clamp<double>(velocity, 0.0, 1.0), 1u << moduleIdx);
 	}
 
 	void Engine::tickTanpura()
@@ -204,7 +210,7 @@ namespace instrument
 
 	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch)
 	{
-		if (!acceptsStep(moduleIdx))
+		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
 		if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, touch))
 			triggerSequencerModule(moduleIdx, noteNum, velocity, touch);
@@ -246,11 +252,12 @@ namespace instrument
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
-		playGestures(note, strength, modules);
 		unsigned now = 0;
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const auto &module = model.modules[m];
+			if (module.hearsKey(note))
+				playGestures(note, strength, modules & 1u << m);
 			const double wait = module.noteDelay * (module.softerIsLater ? 1.0 - strength : 1.0);
 			if ((modules >> m & 1u) != 0 && !delays.press(m, note, velocity, std::llround(wait * sampleRate)))
 				now |= 1u << m;

@@ -62,8 +62,8 @@ namespace instrument
 				++plan.count;
 			}
 		}
-		plan.play = params.keyboardEnabled && settings.get(prefix + tarab::PLAY_ID, 0.f) >= 0.5f;
-		if (params.keyboardEnabled && settings.get(prefix + tarab::SWEEP_ID, 0.f) >= 0.5f)
+		plan.play = params.isPlayed() && settings.get(prefix + tarab::PLAY_ID, 0.f) >= 0.5f;
+		if (params.isPlayed() && settings.get(prefix + tarab::SWEEP_ID, 0.f) >= 0.5f)
 		{
 			const bool automatic = settings.get(prefix + tarab::AUTO_ID, 1.f) >= 0.5f;
 			const auto gap = std::clamp(settings.get(prefix + tarab::GAP_ID, tarab::DEFAULT_GAP_MS),

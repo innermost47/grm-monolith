@@ -16,6 +16,8 @@
 #include "core/PhrasePlayer.h"
 #include "core/PhraseRecorder.h"
 #include "core/PhraseTake.h"
+#include "core/SequencerPlayer.h"
+#include "models/ModuleGeom.hpp"
 #include "support/AllocationTracker.h"
 #include "support/BandEnergy.h"
 #include "support/PresetSound.h"
@@ -39,11 +41,14 @@ namespace grmtest
 		class Stage
 		{
 		public:
-			explicit Stage(const char *preset)
+			explicit Stage(const char *preset, bool alone = false)
 			{
 				auto settings = ParameterRegistry::defaults();
 				for (const auto &[id, value] : PresetSound::load(preset))
 					settings.values[id] = value;
+				for (int m = 1; alone && m < NUM_MODULES; ++m)
+					settings.values.at(std::string(ParameterRegistry::modulePrefix(m)) + "geom") = GEOM_OFF;
+				settings.values.at(std::string(ParameterRegistry::modulePrefix(0)) + SEQ_ROUTE_ID) = 1.0f;
 				auto model = std::make_unique<Model>();
 				NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
 				engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
@@ -419,6 +424,83 @@ namespace grmtest
 		}
 	}
 
+	namespace
+	{
+		constexpr int MELODY = 62, CHIKARI = 40, LOW = 30; // a D of the main string, the string of Sa, a key under them all
+		constexpr double MELODY_LOW = 285.0, MELODY_HIGH = 302.0, UNDER = 200.0; // Hz
+
+		std::vector<float> both(const std::vector<float> &left)
+		{
+			std::vector<float> stereo;
+			for (const float x : left)
+				stereo.insert(stereo.end(), {x, x});
+			return stereo;
+		}
+
+		double apart(const std::vector<float> &a, const std::vector<float> &b, double from, double to)
+		{
+			std::vector<float> difference(a.size());
+			for (std::size_t i = 0; i < a.size(); ++i)
+				difference[i] = a[i] - b[i];
+			return rmsDb(difference, from, to);
+		}
+
+		bool besideTheMelody(const std::vector<float> &alone, const std::vector<float> &struck, double at, double end, const char *who)
+		{
+			const auto hz = [&](const std::vector<float> &x, double low, double high)
+			{ return BandEnergy::spectrumDb(both(x), DEFAULT_SAMPLE_RATE, (end - 1.0) * SECONDS_PER_MINUTE / BPM, 0.45, low, high); };
+			const double heard = apart(alone, struck, at, at + 0.4), melody = hz(struck, MELODY_LOW, MELODY_HIGH) - hz(alone, MELODY_LOW, MELODY_HIGH);
+			const double low = hz(struck, 30.0, UNDER) - hz(struck, UNDER, 8000.0);
+			std::printf("    %s: the open string %.1f dB, the melody %+.2f dB, under it %.1f dB\n", who, heard, melody, low);
+			return check(apart(alone, struck, 0.0, at) < -200.0 && heard > -60.0 && std::abs(melody) < 1.5 && low < -20.0, "a rhythm key strikes its open string, and the melody goes on");
+		}
+
+		// The keys that strike the open strings of a sitar do so from its track too, beside the melody.
+		bool openStrings()
+		{
+			Stage stage("Sitar and Tabla", true);
+			const auto play = [&stage](Phrase::Notes notes)
+			{
+				Phrase phrase;
+				phrase.enabled = true;
+				phrase.length = phrase.loopEnd = 8.0;
+				phrase.notes = std::move(notes);
+				stage.data->phrases.set(0, 0, std::move(phrase));
+				stage.engine->reset();
+				stage.player.stop(*stage.engine);
+				return stage.play(0.0, 4.0, 512);
+			};
+			const auto alone = play({{0.0, 4.0, MELODY, 0.8f}});
+			bool ok = besideTheMelody(alone, play({{0.0, 4.0, MELODY, 0.8f}, {1.0, 0.25, CHIKARI, 0.8f}, {2.0, 0.25, CHIKARI + 1, 0.8f}}), 1.0, 4.0, "a phrase");
+			ok &= check(rmsDb(play({{0.0, 4.0, LOW, 0.8f}}), 0.0, 4.0) < -200.0, "a key under the melody that strikes nothing is silent, as on the keyboard");
+			stage.data->phrases.set(0, 0, Phrase{});
+
+			// The same with steps: the held note crosses the stroke.
+			auto &steps = stage.data->steps(0);
+			steps[0].gate.store(true);
+			steps[0].note.store(MELODY);
+			steps[0].hold.store(true);
+			const auto pace = [&]
+			{
+				SequencerPlayer player;
+				stage.engine->reset();
+				stage.player.stop(*stage.engine);
+				std::vector<float> sound;
+				for (int step = 0; step < 16; ++step)
+				{
+					player.playStep(*stage.data, *stage.engine, step, false);
+					const auto more = stage.play(100.0 + 0.25 * step, 0.25, 480);
+					sound.insert(sound.end(), more.begin(), more.end());
+				}
+				return sound;
+			};
+			const auto held = pace();
+			steps[4].gate.store(true);
+			steps[4].note.store(CHIKARI);
+			return besideTheMelody(held, pace(), 1.0, 4.0, "steps") && ok;
+		}
+	}
+
 	bool PhraseTest::run()
 	{
 		bool ok = geometry();
@@ -429,6 +511,7 @@ namespace grmtest
 		ok &= recording();
 		ok &= hand();
 		ok &= steps();
+		ok &= openStrings();
 		return exchange() && ok;
 	}
 }

@@ -127,7 +127,10 @@ namespace instrument
 			const int count = data.trackGrid(pattern, t).count(), place = patternPosition % count;
 			const auto &s = data.steps(pattern, t)[static_cast<size_t>(place)];
 			const bool enabled = data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
-			const bool plays = enabled && s.gate.load();
+			const bool strikes = enabled && s.gate.load() && engine.strikes(t, s.note.load());
+			if (strikes)
+				engine.strikeSequencerModule(t, s.note.load(), s.velocity.load()); // beside the melody: a rest for it
+			const bool plays = enabled && s.gate.load() && !strikes;
 			// A held attack crosses rests and its own loop boundary, until another attack or a stop.
 			if (enabled && sounding[t] && heldStep[t] && heldPattern[t] == pattern)
 			{

@@ -238,67 +238,67 @@
      <NOTE at="157.5000" length="0.4850" note="62" vel="0.624" />
      <NOTE at="158.0000" length="0.9700" note="59" vel="0.800" />
      <NOTE at="159.0000" length="0.9700" note="62" vel="0.800" />
-     <NOTE at="160.0000" length="0.2500" note="64" vel="0.820" />
+     <NOTE at="160.0000" length="1.0000" note="64" vel="0.820" />
      <NOTE at="160.2500" length="0.2500" note="40" vel="0.420" />
      <NOTE at="160.5000" length="0.2500" note="41" vel="0.500" />
      <NOTE at="160.7500" length="0.2500" note="40" vel="0.420" />
-     <NOTE at="161.0000" length="0.2500" note="64" vel="0.832" />
+     <NOTE at="161.0000" length="1.0000" note="64" vel="0.832" />
      <NOTE at="161.2500" length="0.2500" note="40" vel="0.432" />
      <NOTE at="161.5000" length="0.2500" note="41" vel="0.512" />
      <NOTE at="161.7500" length="0.2500" note="40" vel="0.432" />
-     <NOTE at="162.0000" length="0.2500" note="66" vel="0.844" />
+     <NOTE at="162.0000" length="1.0000" note="66" vel="0.844" />
      <NOTE at="162.2500" length="0.2500" note="40" vel="0.444" />
      <NOTE at="162.5000" length="0.2500" note="41" vel="0.524" />
      <NOTE at="162.7500" length="0.2500" note="40" vel="0.444" />
-     <NOTE at="163.0000" length="0.2500" note="67" vel="0.856" />
+     <NOTE at="163.0000" length="1.0000" note="67" vel="0.856" />
      <NOTE at="163.2500" length="0.2500" note="40" vel="0.456" />
      <NOTE at="163.5000" length="0.2500" note="41" vel="0.536" />
      <NOTE at="163.7500" length="0.2500" note="40" vel="0.456" />
-     <NOTE at="164.0000" length="0.2500" note="69" vel="0.868" />
+     <NOTE at="164.0000" length="1.0000" note="69" vel="0.868" />
      <NOTE at="164.2500" length="0.2500" note="40" vel="0.468" />
      <NOTE at="164.5000" length="0.2500" note="41" vel="0.548" />
      <NOTE at="164.7500" length="0.2500" note="40" vel="0.468" />
-     <NOTE at="165.0000" length="0.2500" note="67" vel="0.880" />
+     <NOTE at="165.0000" length="1.0000" note="67" vel="0.880" />
      <NOTE at="165.2500" length="0.2500" note="40" vel="0.480" />
      <NOTE at="165.5000" length="0.2500" note="41" vel="0.560" />
      <NOTE at="165.7500" length="0.2500" note="40" vel="0.480" />
-     <NOTE at="166.0000" length="0.2500" note="66" vel="0.892" />
+     <NOTE at="166.0000" length="1.0000" note="66" vel="0.892" />
      <NOTE at="166.2500" length="0.2500" note="40" vel="0.492" />
      <NOTE at="166.5000" length="0.2500" note="41" vel="0.572" />
      <NOTE at="166.7500" length="0.2500" note="40" vel="0.492" />
-     <NOTE at="167.0000" length="0.2500" note="64" vel="0.904" />
+     <NOTE at="167.0000" length="1.0000" note="64" vel="0.904" />
      <NOTE at="167.2500" length="0.2500" note="40" vel="0.504" />
      <NOTE at="167.5000" length="0.2500" note="41" vel="0.584" />
      <NOTE at="167.7500" length="0.2500" note="40" vel="0.504" />
-     <NOTE at="168.0000" length="0.2500" note="62" vel="0.916" />
+     <NOTE at="168.0000" length="1.0000" note="62" vel="0.916" />
      <NOTE at="168.2500" length="0.2500" note="40" vel="0.516" />
      <NOTE at="168.5000" length="0.2500" note="41" vel="0.596" />
      <NOTE at="168.7500" length="0.2500" note="40" vel="0.516" />
-     <NOTE at="169.0000" length="0.2500" note="64" vel="0.928" />
+     <NOTE at="169.0000" length="1.0000" note="64" vel="0.928" />
      <NOTE at="169.2500" length="0.2500" note="40" vel="0.528" />
      <NOTE at="169.5000" length="0.2500" note="41" vel="0.608" />
      <NOTE at="169.7500" length="0.2500" note="40" vel="0.528" />
-     <NOTE at="170.0000" length="0.2500" note="66" vel="0.940" />
+     <NOTE at="170.0000" length="1.0000" note="66" vel="0.940" />
      <NOTE at="170.2500" length="0.2500" note="40" vel="0.540" />
      <NOTE at="170.5000" length="0.2500" note="41" vel="0.620" />
      <NOTE at="170.7500" length="0.2500" note="40" vel="0.540" />
-     <NOTE at="171.0000" length="0.2500" note="64" vel="0.952" />
+     <NOTE at="171.0000" length="1.0000" note="64" vel="0.952" />
      <NOTE at="171.2500" length="0.2500" note="40" vel="0.552" />
      <NOTE at="171.5000" length="0.2500" note="41" vel="0.632" />
      <NOTE at="171.7500" length="0.2500" note="40" vel="0.552" />
-     <NOTE at="172.0000" length="0.2500" note="62" vel="0.964" />
+     <NOTE at="172.0000" length="1.0000" note="62" vel="0.964" />
      <NOTE at="172.2500" length="0.2500" note="40" vel="0.564" />
      <NOTE at="172.5000" length="0.2500" note="41" vel="0.644" />
      <NOTE at="172.7500" length="0.2500" note="40" vel="0.564" />
-     <NOTE at="173.0000" length="0.2500" note="62" vel="0.976" />
+     <NOTE at="173.0000" length="1.0000" note="62" vel="0.976" />
      <NOTE at="173.2500" length="0.2500" note="40" vel="0.576" />
      <NOTE at="173.5000" length="0.2500" note="41" vel="0.656" />
      <NOTE at="173.7500" length="0.2500" note="40" vel="0.576" />
-     <NOTE at="174.0000" length="0.2500" note="60" vel="0.988" />
+     <NOTE at="174.0000" length="1.0000" note="60" vel="0.988" />
      <NOTE at="174.2500" length="0.2500" note="40" vel="0.588" />
      <NOTE at="174.5000" length="0.2500" note="41" vel="0.668" />
      <NOTE at="174.7500" length="0.2500" note="40" vel="0.588" />
-     <NOTE at="175.0000" length="0.2500" note="60" vel="1.000" />
+     <NOTE at="175.0000" length="1.0000" note="60" vel="1.000" />
      <NOTE at="175.2500" length="0.2500" note="40" vel="0.600" />
      <NOTE at="175.5000" length="0.2500" note="41" vel="0.680" />
      <NOTE at="175.7500" length="0.2500" note="40" vel="0.600" />

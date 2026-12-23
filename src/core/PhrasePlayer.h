@@ -27,15 +27,19 @@ namespace instrument
 		void gestures(int module, double ppq, GestureFrame &frame) const override;
 
 	private:
+		static constexpr double NOTHING = -1.0;
 		struct Track
 		{
 			const Phrase *phrase = nullptr;
 			bool sounding = false;
 			PhraseNote held;
 			double position = 0.0;
+			double struck = NOTHING; // up to where the strokes on the open strings have been played
 		};
 		void play(int track, double elapsed, Engine &engine);
 		bool plays(int track, const Engine &engine) const;
+		// What sounds there: strikes the open strings on its way, and gives the note of the melody.
+		const PhraseNote *listen(int track, double position, Engine &engine);
 		SequencerData &data;
 		PhraseRecorder *recorder;
 		std::array<Track, SEQ_TRACKS> tracks;
