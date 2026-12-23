@@ -169,7 +169,7 @@ namespace
 		frames(editor);
 		if (!held(home() != nullptr, __LINE__)) // offered at start
 			return 1;
-		for (const auto *topic : {"Projects", "Audio", "MIDI", "Folders", "Display"})
+		for (const auto *topic : {"Projects", "Demos", "Audio", "MIDI", "Folders", "Display"})
 			if (!held(press(*home(), topic), __LINE__))
 				return 1;
 		if (!held(press(*home(), "Projects") && named<juce::Button>(*home(), "Hand drums") != nullptr, __LINE__))
@@ -187,6 +187,49 @@ namespace
 		press(*home(), "Hand drums");
 		frames(editor);
 		if (!held(home() == nullptr && view.shown() == MainView::Overview && app.read("m2_geom") == static_cast<float>(instrument::GEOM_MEMBRANE), __LINE__))
+			return 1;
+
+		// A song: its instruments, its phrases, and it plays once its sounds are solved. Taken again, it is as it was.
+		auto &data = app.processor->getSequencerData();
+		const auto takeSong = [&]
+		{
+			if (home() == nullptr)
+				press(editor, "Home");
+			return press(*home(), "Demos") && press(*home(), "Drone and sticks");
+		};
+		if (!held(takeSong(), __LINE__))
+			return 1;
+		frames(editor);
+		if (!held(home() == nullptr && !project.hasFile() && !project.isModified() && data.phrases.enabled(0, 0) && data.phrases.get(0, 0)->drone && app.read("m1_geom") == static_cast<float>(instrument::GEOM_CLOSED_TUBE), __LINE__))
+			return 1;
+		const auto wait = [](int times)
+		{
+			for (int i = 0; i < times; ++i)
+			{
+				juce::Thread::sleep(20);
+				juce::Timer::callPendingTimersSynchronously();
+			}
+		};
+		wait(100);
+		if (!held(data.isPlaying.load(), __LINE__))
+			return 1;
+		data.isPlaying.store(false);
+		const auto written = data.phrases.edit(0, 0);
+		set(app.state(), "m1_size", 0.4f);
+		data.phrases.set(0, 0, {});
+		flushChanges();
+		if (!held(takeSong() && question(editor) != nullptr && answer(editor, "Don't save"), __LINE__)) // the work is not lost without a word
+			return 1;
+		frames(editor);
+		if (!held(home() == nullptr && data.phrases.edit(0, 0) == written && std::abs(app.read("m1_size") - 1.3f) < 1e-3f, __LINE__))
+			return 1;
+		wait(100);
+		data.isPlaying.store(false);
+		// To listen is not to change: the next start does not ask.
+		if (!held(press(editor, "Home") && press(*home(), "Projects") && press(*home(), "Hand drums"), __LINE__))
+			return 1;
+		frames(editor);
+		if (!held(home() == nullptr && question(editor) == nullptr && !data.phrases.enabled(0, 0), __LINE__))
 			return 1;
 
 		// Ctrl+S writes the project; leaving it changed asks.
@@ -408,7 +451,10 @@ namespace
 			return 1;
 		auto *home = named<HomePanel>(editor, "Home");
 		return held(home != nullptr && named<juce::Button>(*home, "MIDI") != nullptr && named<juce::Button>(*home, "Display") != nullptr && named<juce::Button>(*home, "Projects") == nullptr &&
-						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) ? 0 : 1;
+						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) &&
+					   // A song asks before it takes the place of what is there, and the DAW starts it.
+					   held(press(*home, "Demos") && press(*home, "An dro") && !processor->getSequencerData().phrases.enabled(0, 0) && answer(editor, "Load"), __LINE__) &&
+					   held(processor->getSequencerData().phrases.enabled(0, 0) && !processor->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;
 	}
 }
 

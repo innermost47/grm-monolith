@@ -120,6 +120,7 @@ namespace instrument
 				sendFaders(settings, generation, ++rank);
 			if (patternSounds != nullptr)
 				patternSounds->update(rate, &roomCache);
+			finished.fetch_add(1);
 
 			std::this_thread::sleep_for(POLL_INTERVAL);
 		}

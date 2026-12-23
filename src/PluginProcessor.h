@@ -91,6 +91,7 @@ public:
 	std::unique_ptr<juce::XmlElement> sessionXml(); // all that a session keeps
 	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
 	void syncPatternSound();
+	void playWhenSolved(); // starts the transport of the standalone once what was just written can be heard
 	void recallPatternSound();
 	instrument::PatternSound currentSound() const { return soundSync->liveSound(); }
 
@@ -154,6 +155,7 @@ private:
 	instrument::PatternSoundSwitch soundSwitch{sequencer, patternModelExchange};
 	std::unique_ptr<instrument::PatternSoundSync> soundSync;
 	juce::CriticalSection sessionLock;
+	std::optional<std::uint32_t> startsAt; // turn of the solver
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
 	instrument::SequencerTake sequencerTake{sequencer, history, phraseRecorder};

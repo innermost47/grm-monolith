@@ -4,10 +4,9 @@
 #include "core/AppFolders.h"
 #include <algorithm>
 #include "PluginProcessor.h"
-#include "core/KnobWriter.h"
 #include "core/ModulePower.hpp"
-#include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
+#include "core/ProjectBuilder.h"
 #include "core/SessionState.h"
 #include "core/ViewMemory.h"
 
@@ -151,30 +150,17 @@ namespace instrument
 
 	void ProjectManager::start(const ProjectStart &start)
 	{
-		// The controllers stay on the desk: what they turn is learned once.
-		auto parameters = processor.getAPVTS().copyState();
-		for (const auto &def : ParameterRegistry::definitions())
-			if (auto child = parameters.getChildWithProperty(APVTS_PARAM_ID, juce::String(def.id)); child.isValid())
-				child.setProperty(APVTS_PARAM_VALUE, def.defaultValue, nullptr);
-		processor.restore(*SessionState::compose(*parameters.createXml(), *std::make_unique<SequencerData>()->toXml(), *processor.getMidiLearnManager().toXml(),
-												 *ViewMemory::toXml(ViewState{}), {}, false));
-		processor.getSequencerData().isPlaying.store(false);
-		auto &state = processor.getAPVTS();
-		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			const auto &from = start.instruments[static_cast<std::size_t>(m)];
-			const KnobWriter knobs(state, ParameterRegistry::modulePrefix(m), &processor.knobRests());
-			if (const auto sound = from.preset != nullptr ? ModuleSounds::ofPreset(from.preset, from.module) : std::nullopt)
-			{
-				ModuleSounds::apply(state, processor.knobRests(), m, *sound);
-				knobs.place("pan", ProjectStarts::PANS[m]);
-			}
-			else
-				knobs.place("geom", GEOM_OFF);
-		}
-		processor.syncPatternSound();
-		processor.getPresetManager().restoreDirty(false);
+		ProjectBuilder(processor).build(start);
 		settle({});
+	}
+
+	bool ProjectManager::start(const DemoSong &song)
+	{
+		if (!ProjectBuilder(processor).build(song))
+			return false;
+		settle({});
+		processor.playWhenSolved();
+		return true;
 	}
 
 	bool ProjectManager::keepsView() const { return settings.getBoolValue(VIEW_KEY, true); }

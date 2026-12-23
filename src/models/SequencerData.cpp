@@ -417,7 +417,7 @@ namespace instrument
 				continue;
 			const int saved = patternXml->getIntAttribute("meter");
 			const auto tempo = static_cast<float>(patternXml->getDoubleAttribute("tempo", bpm.load()));
-			patterns[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) ? tempo : bpm.load()),
+			patterns[p].timing.store({juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, std::isfinite(tempo) && tempo > 0.0f ? tempo : bpm.load()),
 				static_cast<std::int16_t>(SequencerGrid::valid(saved) ? saved : 0),
 				patternXml->getBoolAttribute("triplets"), patternXml->getBoolAttribute("timingEdited")});
 			readTracksXml(*patternXml, p);

@@ -4,6 +4,7 @@
 #include <vector>
 #include <juce_data_structures/juce_data_structures.h>
 #include "core/ProjectStarts.h"
+#include "models/DemoSong.hpp"
 #include "models/RecentProject.hpp"
 
 class GrmMonolithAudioProcessor;
@@ -28,6 +29,7 @@ namespace instrument
 		bool saveAs(const juce::File &target);
 		bool open(const juce::File &source); // false when it is not a project of GRMi Monolith; nothing has changed then
 		void start(const ProjectStart &start);
+		bool start(const DemoSong &song); // it has no file of its own: saving it asks for one
 
 		// Those whose file is still there, the latest first.
 		std::vector<RecentProject> recent() const;

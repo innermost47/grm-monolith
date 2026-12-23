@@ -28,11 +28,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	if (auto *alone = processor.standalone())
 	{
 		project = std::make_unique<ProjectFlow>(alone->project, [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); });
-		project->onChange = [this]
-		{
-			projectChanged = true;
-			closeHome();
-		};
+		project->onChange = [this] { sessionChanged(); };
 	}
 	buildDesk();
 	setSize(Desk::WIDTH, Desk::HEIGHT);
@@ -224,9 +220,16 @@ void GrmMonolithPluginEditor::showHome(bool welcome)
 	closeHome();
 	home = std::make_unique<HomePanel>(context, project.get(), windowSize(), welcome);
 	home->onClose = [this] { closeHome(); };
+	home->onSession = [this] { sessionChanged(); };
 	contentRoot.addAndMakeVisible(*home);
 	home->setBounds(contentRoot.getLocalBounds());
 	home->grabKeyboardFocus();
+}
+
+void GrmMonolithPluginEditor::sessionChanged()
+{
+	projectChanged = true;
+	closeHome();
 }
 
 void GrmMonolithPluginEditor::closeHome()

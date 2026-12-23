@@ -5,7 +5,9 @@
 #include "../../core/Identity.hpp"
 #include "../../services/UpdateChecker.h"
 #include "../../style/Textures.h"
+#include "../../core/ProjectBuilder.h"
 #include "HomeAudio.h"
+#include "HomeDemos.h"
 #include "HomeDisplay.h"
 #include "HomeFolders.h"
 #include "HomeMidi.h"
@@ -17,17 +19,17 @@ namespace
 }
 
 HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome)
-	: ui(context), unsaved(welcome && projects != nullptr && projects->getProject().isModified() ? projects : nullptr), atStart(juce::Colour(ui::palette().gold))
+	: ui(context), flow(projects), unsaved(welcome && projects != nullptr && projects->getProject().isModified() ? projects : nullptr), atStart(juce::Colour(ui::palette().gold))
 {
 	setName("Home");
 	setWantsKeyboardFocus(true);
 	addAndMakeVisible(logo);
 	auto *alone = ui.processor.standalone();
 	if (alone != nullptr && projects != nullptr)
-	{
 		add("Projects", [projects] { return std::make_unique<HomeProjects>(*projects); });
+	add(DEMOS, [this] { return std::make_unique<HomeDemos>([this](const instrument::DemoSong &song) { play(song); }); });
+	if (alone != nullptr && projects != nullptr)
 		add("Audio", [alone] { return std::make_unique<HomeAudio>(alone->devices); });
-	}
 	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui); });
 	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone != nullptr); });
 	add("Display", [this, window]
@@ -80,6 +82,19 @@ void HomePanel::show(const juce::String &name)
 	}
 	resized();
 	repaint();
+}
+
+// In a DAW the session belongs to its project: what stands in this window goes, and only the DAW can bring it back.
+void HomePanel::play(const instrument::DemoSong &song)
+{
+	if (flow != nullptr)
+		return flow->start(song);
+	ui.present(Modal::choice("Load \"" + song.name + "\"?", "It takes the place of the sounds and of the sequences of this instance. The play button of your DAW starts it, at " +
+		juce::String(juce::roundToInt(song.bpm)) + " BPM.", "Load", [safe = juce::Component::SafePointer<HomePanel>(this), &song]
+	{
+		if (safe != nullptr && instrument::ProjectBuilder(safe->ui.processor).build(song) && safe->onSession)
+			safe->onSession();
+	}));
 }
 
 void HomePanel::close()

@@ -92,6 +92,7 @@ target_include_directories(GrmMonolith_Standalone PRIVATE "${CMAKE_CURRENT_SOURC
 file(GLOB GRM_ICON_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.svg")
 
 file(GLOB GRM_FACTORY_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/presets/*.grmpreset")
+file(GLOB GRM_DEMO_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/demos/*.grmdemo")
 juce_add_binary_data(GrmMonolithBinaryData
     SOURCES
         assets/fonts/title.ttf
@@ -101,6 +102,7 @@ juce_add_binary_data(GrmMonolithBinaryData
         assets/images/grm-equations.svg
         ${GRM_ICON_FILES}
         ${GRM_FACTORY_FILES}
+        ${GRM_DEMO_FILES}
 )
 
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
@@ -290,6 +292,8 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
     src/core/ProjectManager.cpp
+    src/core/ProjectBuilder.cpp
+    src/core/DemoSongs.cpp
     src/core/RoomKeyLayouts.cpp
     src/core/RoomKeyLibrary.cpp
     src/core/RoomKeyPen.cpp
@@ -327,6 +331,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ProjectBar.cpp
     src/widgets/ProjectFlow.cpp
     src/widgets/home/HomeAudio.cpp
+    src/widgets/home/HomeDemos.cpp
+    src/widgets/home/DemoLine.cpp
     src/widgets/home/HomeDisplay.cpp
     src/widgets/home/HomeFolders.cpp
     src/widgets/home/HomeMidi.cpp

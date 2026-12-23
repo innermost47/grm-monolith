@@ -166,6 +166,7 @@ endfunction()
 grm_add_editor_program(GrmScreenshot Screenshot.cpp)
 
 grm_add_editor_test(PresetClose)
+grm_add_editor_test(Demo)
 grm_add_editor_test(LfoUi)
 grm_add_editor_test(RoomKeyUi)
 grm_add_editor_test(EditHistory)

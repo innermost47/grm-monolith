@@ -187,9 +187,20 @@ void GrmMonolithAudioProcessor::timerCallback()
 {
 	syncPatternSound();
 	history.captureMappings();
+	if (startsAt && static_cast<std::int32_t>(solver->turns() - *startsAt) >= 0)
+	{
+		startsAt.reset();
+		sequencer.isPlaying.store(true);
+	}
 #if GRM_LOAD_TRACE
 	loadTrace.write(presets.currentName(), openStems());
 #endif
+}
+
+void GrmMonolithAudioProcessor::playWhenSolved()
+{
+	if (!isHostDriven())
+		startsAt = solver->turns() + 2; // the turn under way may have read before
 }
 
 void GrmMonolithAudioProcessor::recallPatternSound()

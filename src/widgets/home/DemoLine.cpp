@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "DemoLine.h"
+#include "../../models/ui.hpp"
+
+namespace
+{
+	constexpr float DISC = 40.0f, CORNER = 18.0f;
+}
+
+DemoLine::DemoLine(const instrument::DemoSong &one) : juce::Button(one.name), song(one)
+{
+	setMouseCursor(juce::MouseCursor::PointingHandCursor);
+	setTooltip("Puts this song in the window, sounds and notes: change what you like, and take it again here as it was.");
+}
+
+void DemoLine::paintButton(juce::Graphics &g, bool over, bool down)
+{
+	const auto &p = ui::palette();
+	g.setColour(juce::Colour(p.charcoalLight).withAlpha(down ? 0.95f : over ? 0.8f : 0.45f));
+	g.fillRoundedRectangle(getLocalBounds().toFloat(), CORNER);
+	auto line = getLocalBounds().reduced(16, 8);
+	const auto disc = line.removeFromLeft(juce::roundToInt(DISC)).toFloat().withSizeKeepingCentre(DISC, DISC);
+	g.setColour(juce::Colour(over ? p.goldLight : p.gold));
+	g.fillEllipse(disc);
+	juce::Path play;
+	const auto c = disc.getCentre();
+	play.addTriangle(c.x - 5.0f, c.y - 8.0f, c.x - 5.0f, c.y + 8.0f, c.x + 9.0f, c.y);
+	g.setColour(juce::Colour(p.obsidian));
+	g.fillPath(play);
+	line.removeFromLeft(16);
+	auto title = line.removeFromTop(22);
+	const juce::Font bold{juce::FontOptions(16.0f, juce::Font::bold)};
+	g.setColour(juce::Colour(p.warmWhite));
+	g.setFont(bold);
+	g.drawText(song.name, title.removeFromLeft(170), juce::Justification::centredLeft);
+	g.setFont(juce::FontOptions(14.0f));
+	g.setColour(juce::Colour(p.gold));
+	g.drawText(song.tells, title, juce::Justification::centredLeft);
+	g.setColour(juce::Colour(p.warmWhite).withAlpha(0.8f));
+	g.drawFittedText(song.look, line.removeFromTop(36), juce::Justification::topLeft, 2, 1.0f);
+	g.setColour(juce::Colour(p.mediumGrey).brighter(0.15f));
+	g.setFont(juce::FontOptions(12.5f, juce::Font::italic));
+	g.drawFittedText(song.source, line, juce::Justification::topLeft, 1, 0.8f);
+}

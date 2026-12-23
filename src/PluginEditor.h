@@ -41,6 +41,7 @@ public:
 	void presentDialog(std::unique_ptr<Modal> shown);
 	void showHome(bool welcome = false);
 	void closeHome();
+	void sessionChanged(); // another project, a song
 	void requestStandaloneClose(std::function<void()> finish);
 
 private:

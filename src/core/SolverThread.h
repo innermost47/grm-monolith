@@ -32,6 +32,8 @@ namespace instrument
 		SolverThread &operator=(const SolverThread &) = delete;
 
 		void setSampleRate(double sr) { sampleRate.store(sr); }
+		// Counts the turns of the worker: what was written before a turn began is solved when it ends.
+		std::uint32_t turns() const { return finished.load(); }
 
 	private:
 		void run();
@@ -45,6 +47,7 @@ namespace instrument
 		std::unique_ptr<PatternSoundSolver> patternSounds;
 		std::atomic<bool> shouldStop{false};
 		std::atomic<double> sampleRate{0.0};
+		std::atomic<std::uint32_t> finished{0};
 		std::thread worker;
 	};
 }

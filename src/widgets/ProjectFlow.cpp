@@ -77,6 +77,15 @@ void ProjectFlow::start(const instrument::ProjectStart &start)
 	}, {});
 }
 
+void ProjectFlow::start(const instrument::DemoSong &song)
+{
+	leave([this, &song]
+	{
+		if (project.start(song))
+			changed();
+	}, {});
+}
+
 void ProjectFlow::resume(Then then)
 {
 	if (!project.isModified())

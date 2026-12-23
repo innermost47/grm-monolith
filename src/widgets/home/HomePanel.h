@@ -18,7 +18,10 @@ public:
 	// `welcome`: opened by the application as it starts. The session of the last time lies behind it, which a hand may not expect.
 	HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome = false);
 
+	static constexpr const char *DEMOS = "Demos";
+
 	std::function<void()> onClose; // asked by a hand, once
+	std::function<void()> onSession; // another one is in the window
 	void show(const juce::String &topic);
 
 	void paint(juce::Graphics &g) override;
@@ -36,8 +39,10 @@ private:
 	juce::Rectangle<int> panel() const { return getLocalBounds().withSizeKeepingCentre(1080, 660); }
 	juce::Rectangle<int> sheet() const { return panel().reduced(22).withTrimmedLeft(232); }
 	void close();
+	void play(const instrument::DemoSong &song);
 
 	UiContext &ui;
+	ProjectFlow *const flow;
 	ProjectFlow *const unsaved; // the session of the last time, when it is not in its file
 	LogoPanel logo;
 	std::vector<Topic> topics;

@@ -337,6 +337,20 @@ Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user a
 - **Standalone** marks an edited template with an asterisk. Ctrl+S saves the project, never a template: a template is only written from its browser, and replacing one is always asked first.
 - **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves the sound.
 
+### Songs to begin with
+
+**Home**, **Demos** holds five songs written for the engine, phrases, strokes and breath included. One click puts a song in the window, and everything in it can be opened and changed; taken again, it is as it was. In the Standalone it starts by itself, in a DAW the DAW starts it. What the window held is never replaced without a question.
+
+| Song | What plays | Where it comes from |
+| ---- | ---------- | ------------------- |
+| Evening raga | A sitar over a tanpura, then a tabla joins | Raga Yaman; the scale and its phrases are the tradition's, this melody was written for the demo |
+| Delhi kaida | A tabla alone: theme, variations, tihai | The kaida taught to every student of the Delhi school |
+| An dro | Two flutes, a guitar and a frame drum | Two traditional Breton an dro, as noted by the players of [The Session](https://thesession.org/tunes/9164) |
+| Drone and sticks | A didgeridoo and clapping sticks | An original piece; it quotes no clan song |
+| Steppe | Throat singing, a bowed fiddle and a trotting drum | The technique of khoomei; the melody was written for the demo |
+
+The songs are written by the scripts of `tools/demos`, note by note.
+
 **Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection, instrument names and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
 
 ### MIDI and sessions
