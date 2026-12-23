@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "core/LidFilter.h"
 #include <atomic>
 #include <memory>
+#include <utility>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/KeyboardVoices.h"
 #include "core/KeyDelay.h"
-#include "core/GlidingValue.h"
 #include "core/LightMeter.h"
-#include "core/MixerChannels.h"
-#include "core/MixerConstants.hpp"
-#include "core/OutputStage.h"
-#include "core/QuietGate.h"
-#include "core/RoomDSP.h"
-#include "core/SharedBridge.h"
-#include "core/ChikariStrings.h"
+#include "core/Mixdown.h"
+#include "core/ModuleRig.h"
+#include "core/Seat.h"
 #include "core/VoiceCompressor.h"
 #include "models/BreathReading.hpp"
 #include "models/Model.hpp"
@@ -27,11 +22,13 @@
 
 namespace instrument
 {
-	// Real-time audio engine: voice allocation, mixing, room and master stage; each module's own stem for the
-	// host's extra outputs (dry, panned, through its own never-clipping stage).
+	// Real-time audio engine: who plays what. The keys and the tracks reach the voices of the GRM modules, or the instrument that sits
+	// in another place; what they sound goes through the mixdown. A module and its place have the same number.
 	class Engine
 	{
 	public:
+		// An instrument takes a place no GRM module holds, or leaves it (nullptr). Never while a block is rendered; before prepare().
+		void seat(int place, std::shared_ptr<Instrument> instrument);
 		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0);
 		// Immediately silences every voice and clears all room, compressor and meter state.
 		void reset();
@@ -41,17 +38,18 @@ namespace instrument
 		void setLevels(const MixLevels &moved);
 		bool acceptsStep(int i) const
 		{
-			return i >= 0 && i < NUM_MODULES && model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura;
+			return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura
+									  : seatAt(i) != nullptr && model.place(i).sequencerEnabled;
 		}
 		// What a key does on a module: it plays its melody, or strikes the open strings beside it (chikari, tarab). A key under a
 		// sitar's melody that has neither is silent, as on the keyboard.
-		bool sings(int module, int note) const { return model.noteMaps[module].melodyKey(note); }
-		bool strikes(int module, int note) const { return model.noteMaps[module].openKey(note); }
+		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatAt(i) != nullptr && seatAt(i)->hears(note); }
+		bool strikes(int i, int note) const { return place::isModule(i) && model.noteMaps[i].openKey(note); }
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
 		void pressSequencerKey(int moduleIdx, int noteNum, float velocity);
 		void releaseSequencerKey(int moduleIdx, int noteNum);
-		bool keepsDriving(int module) const { return drivesHeldNote(model.modules[module].exciter); }
+		bool keepsDriving(int i) const { return place::isModule(i) && drivesHeldNote(model.modules[i].exciter); }
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		void releaseSequencerModule(int moduleIdx);
@@ -67,8 +65,7 @@ namespace instrument
 		void noteOff(int note, float velocity = -1.0f, unsigned modules = EVERY_MODULE);
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down, unsigned modules = EVERY_MODULE);
-		// The modules the mixer leaves heard, one bit each: the others fade out, and still shake their neighbours.
-		void setHeard(unsigned modules) { heard = modules; }
+		void setHeard(unsigned places) { mixdown.setHeard(places); }
 		// The tanpuras that may play by themselves, one bit for each module: while the transport runs, and at rest.
 		void setDrones(unsigned rolling, unsigned resting) { dronesRolling = rolling; dronesResting = resting; }
 		// Gestures the voices of the sequencer follow (nullptr: none). Kept by the caller as long as the engine renders.
@@ -91,12 +88,12 @@ namespace instrument
 		void renderRange(const OutputBuses &buses, int startSample, int numSamples);
 		void endBlock();
 
-		float getModulePeakL(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksL[i].load() : 0.0f; }
-		float getModulePeakR(int i) const { return (i >= 0 && i < NUM_MODULES) ? modulePeaksR[i].load() : 0.0f; }
+		float getModulePeakL(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakLeft(i) : 0.0f; }
+		float getModulePeakR(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakRight(i) : 0.0f; }
 		// Audio thread: the notes of the keyboard and of the tracks that still sound.
 		int soundingNotes() const { return voices.size() + trackVoices.size(); }
-		float getMasterPeakL() const { return masterPeakL.load(); }
-		float getMasterPeakR() const { return masterPeakR.load(); }
+		float getMasterPeakL() const { return mixdown.masterPeakLeft(); }
+		float getMasterPeakR() const { return mixdown.masterPeakRight(); }
 		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.
 		BreathReading breath(int module) const { return {moduleAir[module].load(std::memory_order_relaxed), moduleInhales[module].load(std::memory_order_relaxed)}; }
 		unsigned takeStrokes(int module) { return struckKeys[module].exchange(0u, std::memory_order_relaxed); }
@@ -105,15 +102,29 @@ namespace instrument
 		const SoundLight *readLight() { return light.read(); }
 
 	private:
-		LidFilter lid[NUM_MODULES];
-		void mixVoice(ModularVoice &voice, int index, ModuleSignals &modules,
-				  double transportPpq, double bpm, double masterGain, double keyGain);
-		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
+		Seat *seatAt(int place) { return const_cast<Seat *>(std::as_const(*this).seatAt(place)); }
+		// nullptr for a module, and for a place nobody holds.
+		const Seat *seatAt(int place) const
+		{
+			if (place < NUM_MODULES || place >= place::COUNT)
+				return nullptr;
+			const auto &seat = seats[static_cast<std::size_t>(place - NUM_MODULES)];
+			return seat.taken() ? &seat : nullptr;
+		}
+		template <class Action>
+		void eachSeat(unsigned places, Action action) // those taken
+		{
+			for (int p = NUM_MODULES; p < place::COUNT; ++p)
+				if (auto *seat = (places >> p & 1u) != 0 ? seatAt(p) : nullptr)
+					action(*seat, p);
+		}
+		void setSeatHands(double HandControls::*control, double value, unsigned places);
+		void mixVoice(ModularVoice &voice, int index, ModuleSignals &modules, double transportPpq, double bpm);
+		void radiateRigs(ModuleSignals &boards);
 		void clearAfterDivergence();
-		void renderStem(int module, const ModuleSignals &played, const ModuleSignals &board, double headroomGain, double levelGain,
-						double &left, double &right);
 		KeyDelay delays;
 		void playDelayedKeys(); // once per sample
+		void pressKey(int note, float velocity, unsigned places, KeyboardVoices::Stroke stroke);
 		void liftKey(int note, float velocity, unsigned modules);
 		void playGestures(int note, double strength, unsigned modules);
 		void openVoice(int slot); // that keys have just started, -1 for none
@@ -139,56 +150,18 @@ namespace instrument
 		void tickTanpura();
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
-		RoomDSP room;
-		// The same room around one module alone, for each separate output the host has enabled: their sum is the
-		// main mix before its output stage. Dry until its module asks for the room.
-		std::unique_ptr<RoomDSP> stemRooms[NUM_MODULES];
-		double stemKeyMix[NUM_MODULES] = {};
-		template <class Action>
-		void eachRoom(Action action)
-		{
-			action(room);
-			for (auto &stem : stemRooms)
-				if (stem)
-					action(*stem);
-		}
-		void configureRooms();
-		unsigned heard = MixerChannels::ALL;
-		GlidingValue gates[NUM_MODULES], faders[NUM_MODULES], master;
-		double levels[NUM_MODULES]{}; // where the faders go: a level that moves never steps
-		void landFaders();
+		std::array<Seat, place::COUNT - NUM_MODULES> seats;
+		Mixdown mixdown;
 		bool silent() const; // no voice, and nothing rings on in a soundboard or its wires
-		double masterTarget() const;
-		double gateTarget(int module) const { return (heard >> module & 1u) != 0 ? 1.0 : 0.0; }
-		double solo[NUM_MODULES]{};
-		double bodyShare[NUM_MODULES]{}; // of what is heard, the share the body sends (BodyDesign::listen)
-		double tarabSolo[NUM_MODULES]{}, tarabLevel[NUM_MODULES]{};
-		double boardLeft[NUM_MODULES]{}, boardRight[NUM_MODULES]{};
-		SharedBridge bridges[NUM_MODULES];
-		FreeStrings freeStrings[NUM_MODULES];
-		TarabStrings sympatheticWires[NUM_MODULES];
-		ChikariStrings drones[NUM_MODULES];
 		// One per module: its soundboard, free strings, sympathetic wires and drones.
-		QuietGate rigs[NUM_MODULES];
-		void configureBridges();
+		ModuleRig rigs[NUM_MODULES];
+		void configureRigs();
 		void exchangeBridgeMotion();
-		bool roomPrepared = false;
-		OutputStage output;
-		OutputStage stemOutputs[NUM_MODULES];
 		bool divergence = false; // a module diverged during this sample
 
-		float blockModulePeakL[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
-		float blockModulePeakR[NUM_MODULES] = {0.0f, 0.0f, 0.0f, 0.0f};
 		LightMeter light;
-		double blockPower[NUM_MODULES]{};
 		int blockSamples = 0;
-		float blockPeakL = 0.0f;
-		float blockPeakR = 0.0f;
 
-		std::atomic<float> modulePeaksL[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};
-		std::atomic<float> modulePeaksR[NUM_MODULES]{0.0f, 0.0f, 0.0f, 0.0f};
-		std::atomic<float> masterPeakL{0.0f};
-		std::atomic<float> masterPeakR{0.0f};
 		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
 		std::atomic<unsigned> struckKeys[NUM_MODULES]{};

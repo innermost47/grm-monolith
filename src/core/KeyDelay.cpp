@@ -9,7 +9,7 @@ namespace instrument
 	{
 		count = 0;
 		now = 0;
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::PLAYED; ++m)
 		{
 			std::fill_n(waited[m], MIDI_KEY_COUNT, 0);
 			std::fill_n(lastDue[m], MIDI_KEY_COUNT, 0);

@@ -59,8 +59,8 @@ namespace grmtest
 			buses.mainRight = channels[1].data();
 			for (int m = 0; m < instrument::NUM_MODULES && withStems; ++m)
 			{
-				buses.moduleLeft[m] = channels[2 + 2 * m].data();
-				buses.moduleRight[m] = channels[3 + 2 * m].data();
+				buses.placeLeft[m] = channels[2 + 2 * m].data();
+				buses.placeRight[m] = channels[3 + 2 * m].data();
 			}
 
 			const int blocks = static_cast<int>(DURATION_SECONDS * DEFAULT_SAMPLE_RATE / RENDER_BLOCK_SIZE);

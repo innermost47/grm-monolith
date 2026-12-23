@@ -4,6 +4,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/RoomGeometry.h"
 #include "models/RoomConfig.hpp"
+#include "models/RoomStands.hpp"
 
 namespace instrument
 {
@@ -19,8 +20,7 @@ namespace instrument
 		static double pan(double azimuth);
 		// The distance a module plays at: the one asked for, held inside the room in the direction of its pan.
 		static double distance(const RoomGeometry &geometry, double askedDistance, double pan);
-		static void design(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES], const double (&pans)[NUM_MODULES],
-						   double sampleRate, RoomConfig &room);
+		static void design(const RoomGeometry &geometry, const RoomStands &stands, double sampleRate, RoomConfig &room);
 		// What a direct path's delay must hold at this sample rate: the farthest a source may stand.
 		static int capacity(double sampleRate);
 	};

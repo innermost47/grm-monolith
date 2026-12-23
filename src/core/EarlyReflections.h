@@ -12,9 +12,9 @@
 
 namespace instrument
 {
-	// Every module's early reflections (EarlyReflectionDesign): one delay per module holding what its source
+	// Every source's early reflections (EarlyReflectionDesign): one delay per spot holding what its source
 	// radiates, read by each of its image sources and by the network's feed, which leaves when the direct sound
-	// arrives. The reflections of one class are filtered together, once for every module: through the filter of
+	// arrives. The reflections of one class are filtered together, once for every source: through the filter of
 	// the surface they met first, then of the one they met last (shared with the single reflections from it).
 	class EarlyReflections
 	{
@@ -27,16 +27,16 @@ namespace instrument
 		void settle(const RoomConfig &config);
 		// The losses of the surfaces and of the feed.
 		void configure(const RoomConfig &config);
-		// One sample: the reflections in l and r, and what the modules feed the network.
-		void process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed,
+		// One sample: the reflections in l and r, and what the first `spots` sources feed the network.
+		void process(const double (&source)[place::SPOTS], int spots, const RoomConfig &config, double &l, double &r, double &feed,
 					 RoomArrivals arrivals = {});
 
 	private:
-		DelayBuffer delays[NUM_MODULES];
-		GlidingTap taps[NUM_MODULES][ROOM_IMAGE_SOURCES];
-		GlidingValue feedLength[NUM_MODULES];
-		QuietGate rest[NUM_MODULES]; // a module that no longer sounds has no reflection left to follow
-		void settle(int module, const RoomConfig &config);
+		DelayBuffer delays[place::SPOTS];
+		GlidingTap taps[place::SPOTS][ROOM_IMAGE_SOURCES];
+		GlidingValue feedLength[place::SPOTS];
+		QuietGate rest[place::SPOTS]; // a source that no longer sounds has no reflection left to follow
+		void settle(int spot, const RoomConfig &config);
 
 		static constexpr int TWICE_REFLECTED = REFLECTION_CLASS_COUNT - REFLECTION_WALL_WALL;
 		static constexpr int FEED_PATH = 2 * ROOM_SURFACE_COUNT;

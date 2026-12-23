@@ -45,13 +45,14 @@ namespace instrument
 				gains[i].snap(gainTarget[i]);
 			}
 		}
-		// The samples written a length ago, through their losses. Call once per sample, before write().
-		void read(double (&out)[COUNT])
+		// The samples written a length ago, through their losses: of every delay, or of the first ones when nothing is in the
+		// others. Call once per sample, before write().
+		void read(double (&out)[COUNT], int used = COUNT)
 		{
-			for (int i = 0; i < COUNT; ++i)
+			for (int i = 0; i < used; ++i)
 				out[i] = buffers[i].read(lengths[i].toward(lengthTarget[i], ROOM_LINE_LENGTH_SMOOTHING));
-			losses.process(out);
-			for (int i = 0; i < COUNT; ++i)
+			losses.process(out, used);
+			for (int i = 0; i < used; ++i)
 				out[i] *= gains[i].toward(gainTarget[i], ROOM_LOSS_SMOOTHING);
 		}
 		void write(int i, double x) { buffers[i].write(x); }

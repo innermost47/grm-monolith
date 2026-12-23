@@ -40,8 +40,8 @@ namespace instrument
 	void SolverThread::sendFaders(const Settings &settings, std::uint32_t generation, std::uint32_t rank)
 	{
 		auto &levels = faders->writeSlot();
-		for (int m = 0; m < NUM_MODULES; ++m)
-			levels.modules[m] = mixer::levelOf(settings, ParameterRegistry::modulePrefix(m));
+		for (int p = 0; p < place::COUNT; ++p)
+			levels.places[p] = mixer::levelOf(settings, ParameterRegistry::modulePrefix(p));
 		levels.master = settings[mixer::MASTER_ID];
 		levels.generation = generation;
 		levels.rank = rank;

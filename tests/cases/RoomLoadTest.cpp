@@ -86,7 +86,7 @@ namespace grmtest
 				const auto start = Clock::now();
 				for (int i = 0; i < RENDER_BLOCK_SIZE; ++i, ++n)
 				{
-					ModuleSignals in;
+					SpotSignals in;
 					const double x = std::sin(0.03 * n);
 					for (int m = 0; m < modules; ++m)
 						in.source[m] = in.left[m] = in.right[m] = x;

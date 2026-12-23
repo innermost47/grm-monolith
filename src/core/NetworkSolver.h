@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/RoomDesignCache.h"
+#include "models/RoomStands.hpp"
 #include "models/Model.hpp"
 #include "models/Settings.hpp"
 
@@ -25,6 +26,9 @@ namespace instrument
 
 	private:
 		static void solveInto(const Settings &settings, double sampleRate, RoomDesignCache &roomCache, Model &outModel);
+		static void readPlace(const Settings &settings, const std::string &prefix, PlaceParams &place);
+		static void readSeats(const Settings &settings, Model &outModel);
+		static RoomStands standsOf(const Model &model);
 		static void readModuleParameters(const Settings &settings, Model &outModel);
 		static void solveBodies(Model &outModel);
 		static void solveNoteMaps(const Settings &settings, Model &outModel);

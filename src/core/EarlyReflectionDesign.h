@@ -5,6 +5,7 @@
 #include "core/RoomAbsorption.h"
 #include "core/RoomAcoustics.h"
 #include "models/RoomConfig.hpp"
+#include "models/RoomStands.hpp"
 
 namespace instrument
 {
@@ -20,10 +21,9 @@ namespace instrument
 		// What belongs to the room alone: room.surface_loss and room.late_loss.
 		static void designSurfaces(const RoomAcoustics &acoustics, const RoomAbsorption::SurfaceAbsorption &surfaceAlpha,
 								   double sampleRate, RoomConfig &room);
-		// What belongs to each module, from where it stands: room.images.
-		static void designImages(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES],
-								 const double (&pans)[NUM_MODULES], double sampleRate, RoomConfig &room);
-		// What a module's delay must hold at this sample rate: its longest image path in the largest room, or its
+		// What belongs to each instrument, from where it stands: room.images.
+		static void designImages(const RoomGeometry &geometry, const RoomStands &stands, double sampleRate, RoomConfig &room);
+		// What a source's delay must hold at this sample rate: its longest image path in the largest room, or its
 		// farthest direct sound.
 		static int capacity(double sampleRate);
 

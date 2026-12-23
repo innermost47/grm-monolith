@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/CoreConstants.hpp"
+
+namespace instrument
+{
+	// What the player settles for a place, whatever sounds there: who plays it, how loud it is and where it stands.
+	struct PlaceParams
+	{
+		bool keyboardEnabled = true; // whether MIDI keyboard notes excite it directly
+		bool sequencerEnabled = true;
+		int lowKey = MIDI_NOTE_MIN, highKey = MIDI_NOTE_MAX; // its share of the keyboard
+		int keyShift = 0; // semitones from the key to the note it plays
+		double noteDelay = 0.0; // s between a key and its answer
+		bool softerIsLater = false; // the delay grows as the key is struck softer, none at full velocity
+		bool stemInRoom = false; // its separate output carries the room
+		double outMix = 0.0;
+		double pan = 0.0;
+		double distance = ROOM_SOURCE_DISTANCE_DEFAULT; // m, from the listener (asked: DirectPathDesign holds it in the room)
+
+		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
+		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }
+		// How long the answer to a key struck this hard waits, in seconds.
+		double waitFor(double strength) const { return noteDelay * (softerIsLater ? 1.0 - strength : 1.0); }
+	};
+}

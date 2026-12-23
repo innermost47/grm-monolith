@@ -10,7 +10,7 @@ namespace instrument
 	void EarlyReflections::prepare(double sampleRate)
 	{
 		const int capacity = EarlyReflectionDesign::capacity(sampleRate);
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::SPOTS; ++m)
 		{
 			delays[m].prepare(capacity);
 			rest[m].prepare(sampleRate, ROOM_REST_SECONDS);
@@ -19,7 +19,7 @@ namespace instrument
 
 	void EarlyReflections::reset(const RoomConfig &config)
 	{
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::SPOTS; ++m)
 		{
 			delays[m].clear();
 			rest[m].rest();
@@ -29,16 +29,16 @@ namespace instrument
 		settle(config);
 	}
 
-	void EarlyReflections::settle(int module, const RoomConfig &config)
+	void EarlyReflections::settle(int spot, const RoomConfig &config)
 	{
 		for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
-			taps[module][i].reset(config.images[module][i]);
-		feedLength[module].snap(config.direct_len[module]);
+			taps[spot][i].reset(config.images[spot][i]);
+		feedLength[spot].snap(config.direct_len[spot]);
 	}
 
 	void EarlyReflections::settle(const RoomConfig &config)
 	{
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::SPOTS; ++m)
 			settle(m, config);
 		lateGain.snap(config.late_loss.gain);
 		for (int s = 0; s < ROOM_SURFACE_COUNT; ++s)
@@ -57,12 +57,12 @@ namespace instrument
 		last.configure(FEED_PATH, config.late_loss);
 	}
 
-	void EarlyReflections::process(const double (&source)[NUM_MODULES], const RoomConfig &config, double &l, double &r, double &feed,
+	void EarlyReflections::process(const double (&source)[place::SPOTS], int spots, const RoomConfig &config, double &l, double &r, double &feed,
 								   RoomArrivals arrivals)
 	{
 		auto &left = arrivals.left, &right = arrivals.right;
 		double arrived = arrivals.feed;
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < spots; ++m)
 		{
 			if (rest[m].resting())
 			{

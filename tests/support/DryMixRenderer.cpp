@@ -44,8 +44,8 @@ namespace grmtest
 		{
 			stems[2 * m].assign(RENDER_BLOCK_SIZE, 0.0f);
 			stems[2 * m + 1].assign(RENDER_BLOCK_SIZE, 0.0f);
-			buses.moduleLeft[m] = stems[2 * m].data();
-			buses.moduleRight[m] = stems[2 * m + 1].data();
+			buses.placeLeft[m] = stems[2 * m].data();
+			buses.placeRight[m] = stems[2 * m + 1].data();
 		}
 
 		const int blocks = static_cast<int>(seconds * DEFAULT_SAMPLE_RATE / RENDER_BLOCK_SIZE);

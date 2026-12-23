@@ -48,7 +48,7 @@ namespace grmtest
 			OutputBuses buses;
 			buses.mainLeft = left.data() + at;
 			buses.mainRight = right.data() + at;
-			buses.moduleLeft[0] = stem.data() + at;
+			buses.placeLeft[0] = stem.data() + at;
 			engine->beginBlock(transport);
 			player.render(*engine, buses, transport, DEFAULT_SAMPLE_RATE, 0, std::min(block, total - at));
 			engine->endBlock();

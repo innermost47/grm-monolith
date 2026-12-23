@@ -472,8 +472,8 @@ namespace grmtest
 			std::array<float, RENDER_BLOCK_SIZE> main{}, left{}, right{};
 			OutputBuses buses;
 			buses.mainLeft = main.data();
-			buses.moduleLeft[0] = left.data();
-			buses.moduleRight[0] = right.data();
+			buses.placeLeft[0] = left.data();
+			buses.placeRight[0] = right.data();
 			int next = 0;
 			bool audible = false;
 			for (int block = 0; block < blocks; ++block)

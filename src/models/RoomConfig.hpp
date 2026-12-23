@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/PlaceConstants.hpp"
 #include "models/ImageTap.hpp"
 #include "models/LineLoss.hpp"
 #include "models/ReflectionClass.hpp"
@@ -18,14 +19,16 @@ namespace instrument
 		int decay_lens[ROOM_LINES] = {};
 		LineLoss decay_loss[ROOM_LINES] = {};
 		double diffuser_gain[ROOM_DIFFUSERS] = {};
-		// Each module's direct sound: its travel time to the listener (samples), its spreading 1/r and what the air
+		// The spots sound may leave from: the first ones, up to the last that is taken.
+		int spots = NUM_MODULES;
+		// The direct sound of each: its travel time to the listener (samples), its spreading 1/r and what the air
 		// takes on the way (DirectPathDesign).
-		double direct_len[NUM_MODULES] = {};
-		double direct_gain[NUM_MODULES] = {};
-		LineLoss direct_loss[NUM_MODULES] = {};
-		// Each module's early reflections (EarlyReflectionDesign) and what one reflection from each kind of surface
+		double direct_len[place::SPOTS] = {};
+		double direct_gain[place::SPOTS] = {};
+		LineLoss direct_loss[place::SPOTS] = {};
+		// Its early reflections (EarlyReflectionDesign) and what one reflection from each kind of surface
 		// takes from them.
-		ImageTap images[NUM_MODULES][ROOM_IMAGE_SOURCES] = {};
+		ImageTap images[place::SPOTS][ROOM_IMAGE_SOURCES] = {};
 		LineLoss surface_loss[ROOM_SURFACE_COUNT] = {};
 		// What the network's feed loses: the diffuse field's decay over the time the early reflections cover, so the
 		// network carries the reflections that come after theirs (RoomLossDesign::designLateFeed).

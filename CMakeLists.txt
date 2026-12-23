@@ -176,6 +176,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/FeltHammer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SoundboardSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SharedBridge.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleRig.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Seat.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Mixdown.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/BodyDesigns.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/BodySolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SymmetricModes.cpp

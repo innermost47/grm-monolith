@@ -8,6 +8,8 @@ namespace instrument
 {
 	MixerChannels::MixerChannels(const ParameterSource &source) : values(source)
 	{
+		mutes.fill(NOWHERE);
+		solos.fill(NOWHERE);
 		const auto &defs = ParameterRegistry::definitions();
 		for (std::size_t i = 0; i < defs.size(); ++i)
 			for (std::size_t m = 0; m < mutes.size(); ++m)
@@ -25,8 +27,8 @@ namespace instrument
 		unsigned muted = 0, alone = 0;
 		for (std::size_t m = 0; m < mutes.size(); ++m)
 		{
-			muted |= (values.valueAt(mutes[m]) >= 0.5f ? 1u : 0u) << m;
-			alone |= (values.valueAt(solos[m]) >= 0.5f ? 1u : 0u) << m;
+			muted |= (isOn(mutes[m]) ? 1u : 0u) << m;
+			alone |= (isOn(solos[m]) ? 1u : 0u) << m;
 		}
 		return (alone != 0 ? alone : ALL) & ~muted;
 	}

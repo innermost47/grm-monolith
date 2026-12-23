@@ -19,7 +19,7 @@ namespace instrument
 		at = 0;
 	}
 
-	void LightMeter::advance(int samples, const double (&sent)[NUM_MODULES])
+	void LightMeter::advance(int samples, const double *sent)
 	{
 		if (samples <= 0)
 			return;

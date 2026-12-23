@@ -83,10 +83,10 @@ namespace grmtest
 				{
 					MixLevels levels;
 					for (int m = 0; m < NUM_MODULES; ++m)
-						levels.modules[m] = LEVEL;
+						levels.places[m] = LEVEL;
 					if (way != Way::Same)
 						settings.values["m4_out_mix"] = LEVEL + 0.3f * static_cast<float>(b - blocks / 4) / static_cast<float>(blocks);
-					levels.modules[3] = settings.values["m4_out_mix"];
+					levels.places[3] = settings.values["m4_out_mix"];
 					if (way != Way::Alone)
 						NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model, &rooms);
 					const auto start = Clock::now();

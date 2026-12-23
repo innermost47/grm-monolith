@@ -30,11 +30,10 @@ namespace grmtest
 		instrument::RoomConfig room;
 		instrument::RoomNetworkDesign::design(acoustics, DEFAULT_SAMPLE_RATE, room);
 		instrument::EarlyReflectionDesign::designSurfaces(acoustics, surfaces, DEFAULT_SAMPLE_RATE, room);
-		double distances[instrument::NUM_MODULES], pans[instrument::NUM_MODULES];
-		std::fill(std::begin(distances), std::end(distances), distance);
-		std::fill(std::begin(pans), std::end(pans), pan);
-		instrument::DirectPathDesign::design(geometry, distances, pans, DEFAULT_SAMPLE_RATE, room);
-		instrument::EarlyReflectionDesign::designImages(geometry, distances, pans, DEFAULT_SAMPLE_RATE, room);
+		instrument::RoomStands stands;
+		stands.at.fill({pan, distance});
+		instrument::DirectPathDesign::design(geometry, stands, DEFAULT_SAMPLE_RATE, room);
+		instrument::EarlyReflectionDesign::designImages(geometry, stands, DEFAULT_SAMPLE_RATE, room);
 		return room;
 	}
 
@@ -69,9 +68,9 @@ namespace grmtest
 			loss.gain = 0.0;
 	}
 
-	instrument::ModuleSignals SolvedRoom::firstModule(double left, double right)
+	instrument::SpotSignals SolvedRoom::firstModule(double left, double right)
 	{
-		instrument::ModuleSignals signals;
+		instrument::SpotSignals signals;
 		signals.source[0] = (left + right) / instrument::SQRT2;
 		signals.left[0] = left;
 		signals.right[0] = right;

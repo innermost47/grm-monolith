@@ -92,15 +92,15 @@ namespace instrument
 		RoomLossDesign::designLateFeed(acoustics, sampleRate, room.late_loss);
 	}
 
-	void EarlyReflectionDesign::designImages(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES],
-											 const double (&pans)[NUM_MODULES], double sampleRate, RoomConfig &room)
+	void EarlyReflectionDesign::designImages(const RoomGeometry &geometry, const RoomStands &stands, double sampleRate, RoomConfig &room)
 	{
 		const RoomPoint head = geometry.listener();
 
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < stands.count; ++m)
 		{
-			const double azimuth = DirectPathDesign::azimuth(pans[m]);
-			const RoomPoint source = geometry.source(DirectPathDesign::distance(geometry, askedDistances[m], pans[m]), azimuth);
+			const auto &stand = stands.at[static_cast<std::size_t>(m)];
+			const double azimuth = DirectPathDesign::azimuth(stand.pan);
+			const RoomPoint source = geometry.source(DirectPathDesign::distance(geometry, stand.distance, stand.pan), azimuth);
 			int image = 0;
 			for (int x = 0; x < AXIS_IMAGE_COUNT; ++x)
 			{

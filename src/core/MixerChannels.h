@@ -3,7 +3,7 @@
 #pragma once
 #include <array>
 #include <cstddef>
-#include "CoreConstants.hpp"
+#include "PlaceConstants.hpp"
 #include "ParameterSource.h"
 
 namespace instrument
@@ -13,13 +13,15 @@ namespace instrument
 	{
 	public:
 		explicit MixerChannels(const ParameterSource &source);
-		// One bit a module: those not muted, among those in solo when there is one.
+		// One bit a place: those not muted, among those in solo when there is one.
 		unsigned heard() const;
 
-		static constexpr unsigned ALL = (1u << NUM_MODULES) - 1u;
+		static constexpr unsigned ALL = place::EVERY;
 
 	private:
 		const ParameterSource &values;
-		std::array<std::size_t, NUM_MODULES> mutes{}, solos{};
+		static constexpr std::size_t NOWHERE = ~std::size_t{0}; // a place that has no strip of its own yet is always heard
+		bool isOn(std::size_t parameter) const { return parameter != NOWHERE && values.valueAt(parameter) >= 0.5f; }
+		std::array<std::size_t, place::COUNT> mutes, solos;
 	};
 }

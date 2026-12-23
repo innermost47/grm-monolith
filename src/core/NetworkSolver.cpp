@@ -97,6 +97,63 @@ namespace instrument
 		}
 	}
 
+	// What belongs to a place, whoever holds it.
+	void NetworkSolver::readPlace(const Settings &s, const std::string &p, PlaceParams &place)
+	{
+		place.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
+		std::tie(place.lowKey, place.highKey) = std::minmax(readChoice(s, p + keyrange::LOW_ID), readChoice(s, p + keyrange::HIGH_ID));
+		place.keyShift = OCTAVE_SEMITONES * (readChoice(s, p + keyrange::OCTAVE_ID) - keyrange::OCTAVES);
+		place.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
+		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
+		place.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
+		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;
+		place.outMix = mixer::levelOf(s, p);
+		place.pan = s[p + "pan"];
+		place.distance = s[p + "distance"];
+	}
+
+	// The places after the modules, when something sits there. Moving the place moves its whole set: each instrument has its spot
+	// around it, and its share of the keys.
+	void NetworkSolver::readSeats(const Settings &s, Model &outModel)
+	{
+		for (int p = NUM_MODULES; p < place::COUNT; ++p)
+		{
+			const auto prefix = ParameterRegistry::modulePrefix(p);
+			auto &seat = outModel.seats[static_cast<std::size_t>(p - NUM_MODULES)];
+			seat = {};
+			seat.count = std::clamp(readChoice(s, prefix + place::PIECES_ID), 0, place::pieces(p));
+			if (seat.count == 0)
+				continue;
+			readPlace(s, prefix, seat.place);
+			for (int k = 0; k < seat.count; ++k)
+			{
+				const auto id = prefix + place::PIECE_ID + std::to_string(k + 1) + "_";
+				auto &stand = seat.stands[static_cast<std::size_t>(k)];
+				stand.level = s.get(id + mixer::LEVEL_ID, 1.0f);
+				stand.pan = std::clamp(seat.place.pan + s[id + "pan"], -1.0, 1.0);
+				stand.distance = seat.place.distance + s[id + "distance"];
+				std::tie(stand.lowKey, stand.highKey) = std::minmax(static_cast<int>(s.get(id + keyrange::LOW_ID, MIDI_NOTE_MIN)),
+					static_cast<int>(s.get(id + keyrange::HIGH_ID, MIDI_NOTE_MAX)));
+			}
+		}
+	}
+
+	RoomStands NetworkSolver::standsOf(const Model &model)
+	{
+		RoomStands stands;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			stands.at[static_cast<std::size_t>(m)] = {model.modules[m].pan, model.modules[m].distance};
+		for (int p = NUM_MODULES; p < place::COUNT; ++p)
+			for (int k = 0; k < model.seat(p).count; ++k)
+			{
+				const int spot = place::spot(p, k);
+				const auto &stand = model.seat(p).stands[static_cast<std::size_t>(k)];
+				stands.at[static_cast<std::size_t>(spot)] = {stand.pan, stand.distance};
+				stands.count = std::max(stands.count, spot + 1);
+			}
+		return stands;
+	}
+
 	void NetworkSolver::readModuleParameters(const Settings &s, Model &outModel)
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -115,11 +172,9 @@ namespace instrument
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.breathing = static_cast<Breathing>(std::clamp(static_cast<int>(s.get(p + breath::PARAMETER, 0.0f)), 0, BREATHING_COUNT - 1));
 			m.keytrack = s[p + "keytrack"] >= 0.5f;
-			m.keyboardEnabled = s[p + "keyboard"] >= 0.5f;
-			std::tie(m.lowKey, m.highKey) = std::minmax(readChoice(s, p + keyrange::LOW_ID), readChoice(s, p + keyrange::HIGH_ID));
-			// A body that keeps its own pitch, or a drum's strokes, has no octave to play in.
-			m.keyShift = s[p + "keytrack"] >= 0.5f ? OCTAVE_SEMITONES * (readChoice(s, p + keyrange::OCTAVE_ID) - keyrange::OCTAVES) : 0;
-			m.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
+			readPlace(s, p, m);
+			if (!m.keytrack)
+				m.keyShift = 0; // a body that keeps its own pitch, or a drum's strokes, has no octave to play in
 			m.pitchOffset = s[p + "pitch"];
 			m.size = s[p + "size"];
 			m.thickness = s[p + "thickness"];
@@ -133,9 +188,6 @@ namespace instrument
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
 			m.flute = readChoice(s, p + flutes::PARAMETER);
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
-			m.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
-			m.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
-			m.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;
 			m.onRelease = s.get(p + touch::TRIGGER_ID, 0.0f) >= 0.5f;
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
@@ -171,10 +223,7 @@ namespace instrument
 			for (int t = LfoJaw; t < LfoJaw + mouth::COUNT; ++t)
 				*m.mouth.organ(t) = s[p + mouth::of(t).id];
 			m.release = s[p + "release"];
-			m.outMix = mixer::levelOf(s, p);
-			m.pan = s[p + "pan"];
 			m.keySpread = s[p + "key_spread"];
-			m.distance = s[p + "distance"];
 
 			const auto &material = MaterialLibrary::get(m.material);
 			m.density = material.density;
@@ -439,6 +488,11 @@ namespace instrument
 				return false;
 		}
 
+		for (const auto &seat : model.seats)
+			for (int k = 0; k < seat.count; ++k)
+				if (const auto &stand = seat.stands[static_cast<std::size_t>(k)]; !finite({seat.place.outMix, stand.level, stand.pan, stand.distance}))
+					return false;
+
 		for (const auto &map : model.noteMaps)
 		{
 			if (map.jawari)
@@ -506,7 +560,7 @@ namespace instrument
 			if (!finiteLoss(r.loss[i]) || !finiteLoss(r.decay_loss[i]))
 				return false;
 		}
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < r.spots; ++m)
 		{
 			if (!finiteLoss(r.direct_loss[m]) || !finite({r.direct_len[m], r.direct_gain[m]}))
 				return false;
@@ -552,6 +606,7 @@ namespace instrument
 					temperament::COMMA_SEMITONES * s.get(prefix + temperament::degreeId(d), 0.0f);
 		}
 		readModuleParameters(s, outModel);
+		readSeats(s, outModel);
 		planGestures(outModel);
 		solveBodies(outModel);
 		solveNoteMaps(s, outModel);
@@ -604,14 +659,9 @@ namespace instrument
 
 		const RoomGeometry geometry(size);
 
-		double distances[NUM_MODULES], pans[NUM_MODULES];
-		for (int m = 0; m < NUM_MODULES; ++m)
-		{
-			distances[m] = outModel.modules[static_cast<size_t>(m)].distance;
-			pans[m] = outModel.modules[static_cast<size_t>(m)].pan;
-		}
-		DirectPathDesign::design(geometry, distances, pans, sampleRate, outModel.room);
-		EarlyReflectionDesign::designImages(geometry, distances, pans, sampleRate, outModel.room);
+		const auto stands = standsOf(outModel);
+		DirectPathDesign::design(geometry, stands, sampleRate, outModel.room);
+		EarlyReflectionDesign::designImages(geometry, stands, sampleRate, outModel.room);
 		auto &keys = outModel.roomKeys;
 		outModel.room.heard = s.get(ROOM_ON_ID, 1.0f) >= 0.5f;
 		keys.enabled = outModel.room.heard && s[ROOM_KEY_ID] >= 0.5f;
@@ -619,7 +669,7 @@ namespace instrument
 		for (int m = 0; m < NUM_MODULES; ++m)
 			keys.shapes[m] = RoomKeyDesign::shape(m, [&s](const std::string &id) { return s.get(id, 0.0f); });
 		if (keys.enabled)
-			RoomKeyDesign::design(geometry, pans, sampleRate, keys);
+			RoomKeyDesign::design(geometry, stands, sampleRate, keys);
 	}
 
 	void NetworkSolver::solveMasterGain(Model &outModel)

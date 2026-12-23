@@ -64,23 +64,25 @@ namespace instrument
 		return std::exp2(-square * (ROOM_KEY_CURVATURE + (1.0 - ROOM_KEY_CURVATURE) * square));
 	}
 
-	void RoomKeyDesign::design(const RoomGeometry &geometry, const double (&pans)[NUM_MODULES], double sampleRate, RoomKeyMap &map)
+	void RoomKeyDesign::design(const RoomGeometry &geometry, const RoomStands &stands, double sampleRate, RoomKeyMap &map)
 	{
+		auto placed = stands;
+		placed.count = NUM_MODULES;
 		RoomConfig scratch;
 		for (int k = 0; k <= ROOM_KEY_INTERVALS; ++k)
 		{
-			double distances[NUM_MODULES];
 			const double fraction = static_cast<double>(k) / ROOM_KEY_INTERVALS;
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
-				const double distance = metres(geometry, pans[m], fraction);
-				distances[m] = distance;
+				auto &stand = placed.at[static_cast<std::size_t>(m)];
+				const double distance = metres(geometry, stand.pan, fraction);
+				stand.distance = distance;
 				auto &path = map.paths[m][k];
 				path.length = distance / SPEED_OF_SOUND * sampleRate;
 				RoomLossDesign::designAirTap(distance, sampleRate, path.gain, path.pole);
 				path.gain /= distance;
 			}
-			EarlyReflectionDesign::designImages(geometry, distances, pans, sampleRate, scratch);
+			EarlyReflectionDesign::designImages(geometry, placed, sampleRate, scratch);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				std::copy_n(scratch.images[m], ROOM_IMAGE_SOURCES, map.paths[m][k].images);
 		}

@@ -45,19 +45,20 @@ namespace instrument
 			}
 		}
 
-		// One sample of every path, in place.
-		void process(double (&x)[PATHS])
+		// One sample of every path, or of the first ones when the others are silent, in place.
+		void process(double (&x)[PATHS], int paths = PATHS)
 		{
+			const int width = (paths + 3) / 4 * 4;
 			const int last = newest, before = (newest + 2) % 3;
 			newest = (newest + 1) % 3;
 			auto &now = signals[newest];
 			const auto &past1 = signals[last], &past2 = signals[before];
-			for (int i = 0; i < PATHS; ++i)
+			for (int i = 0; i < paths; ++i)
 				now[0][i] = (1.0 - pole[i]) * x[i] + pole[i] * past1[0][i];
 			const auto biquads = ModalKernels::get().biquads;
 			for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
-				biquads(WIDTH, sections[s].b0, WIDTH, now[s], past1[s], past2[s], past1[s + 1], past2[s + 1], now[s + 1]);
-			for (int i = 0; i < PATHS; ++i)
+				biquads(width, sections[s].b0, WIDTH, now[s], past1[s], past2[s], past1[s + 1], past2[s + 1], now[s + 1]);
+			for (int i = 0; i < paths; ++i)
 				x[i] = now[ROOM_EQ_SECTIONS][i];
 		}
 

@@ -51,7 +51,7 @@ namespace grmtest
 			const int length = static_cast<int>(RESPONSE_SECONDS * DEFAULT_SAMPLE_RATE);
 			for (int i = 0; i < length; ++i)
 			{
-				instrument::ModuleSignals in;
+				instrument::SpotSignals in;
 				in.source[0] = i == 0 ? 1.0 : 0.0;
 				double l, r;
 				dsp.process(in, l, r);

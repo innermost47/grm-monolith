@@ -18,6 +18,7 @@
 #include "models/MaterialId.hpp"
 #include "models/ModuleGeom.hpp"
 #include "models/PianoResponse.hpp"
+#include "models/PlaceParams.hpp"
 #include "models/Singer.hpp"
 #include "models/SnareParams.hpp"
 #include "models/StringSet.hpp"
@@ -28,7 +29,8 @@
 
 namespace instrument
 {
-	struct BodyModuleParams
+	// A GRM module: what sounds there, in the place it holds.
+	struct BodyModuleParams : PlaceParams
 	{
 		// User settings
 		int geom = GEOM_OFF;
@@ -57,19 +59,10 @@ namespace instrument
 		DrumStroke stroke; // of the key being played (Drums)
 		bool lidShadow = false, boardSolo = false;
 		bool keytrack = true;	 // true: the body is scaled to play the note; false: it plays its own pitch
-		bool sequencerEnabled = true;
 		bool autoTanpura = false;
-		int lowKey = MIDI_NOTE_MIN, highKey = MIDI_NOTE_MAX; // the keyboard's share of this module
 		int bendRange = 0;	  // semitones of the pitch wheel, 0 for a module that ignores it
 		double bend = 0.0;	  // semitones the player bends the sounding note, without changing string or bore
-		int keyShift = 0; // semitones from the key to the note it plays
-		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
-		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }
-		bool stemInRoom = false; // its separate output carries the room
-		double noteDelay = 0.0; // s between a key and the module's answer
-		bool softerIsLater = false; // the delay grows as the key is struck softer, none at full velocity
 		bool onRelease = false; // a key plays the module as it comes back up
-		bool keyboardEnabled = true; // whether MIDI keyboard notes excite this module directly
 		double pitchOffset = 0.0; // semitones
 		double size = 0.65;		 // m: string/bar length, membrane/plate/bell diameter, tube or vocal tract length
 		double thickness = 0.001; // m: string diameter, bar/plate/membrane thickness, tube bore radius
@@ -84,10 +77,7 @@ namespace instrument
 		double force = 3.0;		 // excitation strength
 		double hardness = 0.5;	 // 0..1, exciter specific (mallet hardness, plectrum, bow pressure...)
 		double release = 0.5;	 // 0..1 damping applied when the note is released
-		double outMix = 0.0;
-		double pan = 0.0;
 		double keySpread = 0.15; // signed keyboard pitch pan: -1 reverses, +1 follows low-left/high-right
-		double distance = ROOM_SOURCE_DISTANCE_DEFAULT; // m, from the listener (asked: DirectPathDesign holds it in the room)
 
 		// Material properties (from MaterialLibrary)
 		double density = 7850.0;

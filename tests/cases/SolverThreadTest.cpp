@@ -119,7 +119,7 @@ namespace grmtest
 			const auto rank = received.rank;
 			const bool solved = waitForModel(*models, received, [](const auto &) { return true; }, QUIET_PERIOD);
 			const auto *moved = faders.consume();
-			ok &= expect(!solved && moved != nullptr && moved->modules[1] == 0.61f && moved->master == -7.0 && moved->rank > rank,
+			ok &= expect(!solved && moved != nullptr && moved->places[1] == 0.61f && moved->master == -7.0 && moved->rank > rank,
 						 "faders that move alone are sent as they are, and nothing is solved");
 			desk.set("m2_size", 0.7f);
 			ok &= expect(waitForModel(*models, received, [&](const auto &m) { return m.modules[1].size == 0.7f; }, WAIT_TIMEOUT) &&

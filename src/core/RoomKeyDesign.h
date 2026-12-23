@@ -4,6 +4,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/RoomGeometry.h"
 #include "core/RoomKeyConstants.hpp"
+#include "models/RoomStands.hpp"
 #include "models/RoomKeyMap.hpp"
 #include "models/RoomKeySetting.hpp"
 
@@ -22,7 +23,7 @@ namespace instrument
 		static double keyOf(int point, const RoomKeyShape &shape);
 		// The distance in the room of a position between the nearest (0) and the wall (1), in the direction of a pan.
 		static double metres(const RoomGeometry &geometry, double pan, double position);
-		static void design(const RoomGeometry &geometry, const double (&pans)[NUM_MODULES], double sampleRate, RoomKeyMap &map);
+		static void design(const RoomGeometry &geometry, const RoomStands &stands, double sampleRate, RoomKeyMap &map);
 		static void interpolate(const RoomKeyMap &map, int module, double position, RoomKeyPath &out);
 		static void blend(const RoomKeyPath &a, const RoomKeyPath &b, double fraction, RoomKeyPath &out);
 

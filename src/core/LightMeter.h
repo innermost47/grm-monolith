@@ -17,7 +17,7 @@ namespace instrument
 		void prepare(double sampleRate) { rate = sampleRate; }
 		void reset();
 		// A block of `samples` has gone by, where each module sent that much power (the sum of its squares).
-		void advance(int samples, const double (&sent)[NUM_MODULES]);
+		void advance(int samples, const double *sent);
 		void struck(int module, unsigned strokes) { counted[module] += strokes; }
 		// While due(), what sounds in slot() is added to picture(), then step().
 		bool due() const { return owed >= 1.0; }

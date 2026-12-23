@@ -70,7 +70,7 @@ namespace instrument
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
 			diffusers[d].prepare(RoomLossDesign::diffuserDelay(d, sampleRate));
 		const int directCapacity = DirectPathDesign::capacity(sampleRate);
-		for (int i = 0; i < 2 * NUM_MODULES; ++i)
+		for (int i = 0; i < 2 * place::SPOTS; ++i)
 			direct.prepare(i, directCapacity, 1.0);
 		early.prepare(sampleRate);
 		keys.prepare(sampleRate);
@@ -82,6 +82,7 @@ namespace instrument
 
 	void RoomDSP::reset()
 	{
+		spots = cfg.spots;
 		arrange();
 		lines.reset();
 		decays.reset();
@@ -102,7 +103,7 @@ namespace instrument
 			lines.configure(i, cfg.line_lens[i], cfg.loss[i]);
 			decays.configure(i, cfg.decay_lens[i], cfg.decay_loss[i]);
 		}
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::SPOTS; ++m)
 			for (int side = 0; side < 2; ++side)
 				direct.configure(2 * m + side, cfg.direct_len[m], cfg.direct_loss[m]);
 		early.configure(cfg);
@@ -113,12 +114,12 @@ namespace instrument
 		lines.settle();
 		decays.settle();
 		direct.settle();
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::SPOTS; ++m)
 			directGain[m].snap(cfg.direct_gain[m]);
 		early.settle(cfg);
 		if (!untouched)
 			return; // the modules may be sounding dry
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < place::SPOTS; ++m)
 			dryGain[m].snap(dryTarget(m));
 		presence = cfg.heard ? 1.0 : 0.0;
 	}
@@ -138,6 +139,7 @@ namespace instrument
 		dryAtDistance = atDistance;
 		cfg = config;
 		cfg.heard = config.heard && heard;
+		spots = gate.resting() ? cfg.spots : std::max(spots, cfg.spots);
 		if (!prepared)
 			return;
 		arrange();
@@ -145,12 +147,12 @@ namespace instrument
 			settle(); // it takes its new shape in its sleep
 	}
 
-	void RoomDSP::process(const ModuleSignals &in, double &l, double &r)
+	void RoomDSP::process(const SpotSignals &in, double &l, double &r)
 	{
 		if (!prepared)
 		{
 			l = r = 0.0;
-			for (int m = 0; m < NUM_MODULES; ++m)
+			for (int m = 0; m < spots; ++m)
 			{
 				l += in.left[m];
 				r += in.right[m];
@@ -171,10 +173,10 @@ namespace instrument
 		mixDry(in, l, r);
 	}
 
-	void RoomDSP::renderRoom(const ModuleSignals &in, double &l, double &r)
+	void RoomDSP::renderRoom(const SpotSignals &in, double &l, double &r)
 	{
 		double fedLevel = keys.idle() ? 0.0 : 1.0;
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < spots; ++m)
 			fedLevel = std::max({fedLevel, std::abs(in.source[m]), std::abs(in.left[m]), std::abs(in.right[m])});
 		if (gate.resting() && fedLevel < ROOM_REST_LEVEL)
 		{
@@ -182,12 +184,12 @@ namespace instrument
 			return;
 		}
 		untouched = false;
-		// Each module reaches the listener after its own travel, through the air.
+		// Each source reaches the listener after its own travel, through the air.
 		const auto arrivals = keys.take();
 		double directL = arrivals.directLeft, directR = arrivals.directRight;
-		double travelled[2 * NUM_MODULES];
-		direct.read(travelled);
-		for (int m = 0; m < NUM_MODULES; ++m)
+		double travelled[2 * place::SPOTS];
+		direct.read(travelled, 2 * spots);
+		for (int m = 0; m < spots; ++m)
 		{
 			const double gain = directGain[m].toward(cfg.direct_gain[m], ROOM_LOSS_SMOOTHING);
 			directL += gain * travelled[2 * m];
@@ -198,7 +200,7 @@ namespace instrument
 		// Then its reflections from the walls, the floor and the ceiling; the diffuse field it feeds from the moment
 		// it is heard does not depend on where it stands (it depends on the source's power alone).
 		double earlyL, earlyR, fed;
-		early.process(in.source, cfg, earlyL, earlyR, fed, arrivals);
+		early.process(in.source, spots, cfg, earlyL, earlyR, fed, arrivals);
 
 		double diffused = fed;
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
@@ -224,16 +226,16 @@ namespace instrument
 		gate.observe(std::max({fedLevel, std::abs(l), std::abs(r)}), ROOM_REST_LEVEL);
 	}
 
-	void RoomDSP::mixDry(const ModuleSignals &in, double &l, double &r)
+	void RoomDSP::mixDry(const SpotSignals &in, double &l, double &r)
 	{
 		if (presence >= 1.0)
 		{
-			for (int m = 0; m < NUM_MODULES; ++m)
+			for (int m = 0; m < spots; ++m)
 				dryGain[m].snap(dryTarget(m));
 			return;
 		}
 		double dryL = 0.0, dryR = 0.0;
-		for (int m = 0; m < NUM_MODULES; ++m)
+		for (int m = 0; m < spots; ++m)
 		{
 			untouched = untouched && in.left[m] == 0.0 && in.right[m] == 0.0;
 			const double gain = dryGain[m].toward(dryTarget(m), ROOM_LOSS_SMOOTHING);

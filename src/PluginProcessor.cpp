@@ -88,8 +88,8 @@ instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer
 		if (bus == nullptr || !bus->isEnabled() || bus->getNumberOfChannels() == 0)
 			continue;
 		auto stem = getBusBuffer(buffer, false, m + 1);
-		buses.moduleLeft[m] = stem.getWritePointer(0);
-		buses.moduleRight[m] = stem.getNumChannels() > 1 ? stem.getWritePointer(1) : nullptr;
+		buses.placeLeft[m] = stem.getWritePointer(0);
+		buses.placeRight[m] = stem.getNumChannels() > 1 ? stem.getWritePointer(1) : nullptr;
 	}
 	return buses;
 }

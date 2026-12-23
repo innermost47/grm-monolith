@@ -22,12 +22,13 @@ namespace instrument
 		return std::clamp(askedDistance, ROOM_SOURCE_DISTANCE_MIN, geometry.sourceDistanceLimit(azimuth(pan)));
 	}
 
-	void DirectPathDesign::design(const RoomGeometry &geometry, const double (&askedDistances)[NUM_MODULES], const double (&pans)[NUM_MODULES],
-								  double sampleRate, RoomConfig &room)
+	void DirectPathDesign::design(const RoomGeometry &geometry, const RoomStands &stands, double sampleRate, RoomConfig &room)
 	{
-		for (int m = 0; m < NUM_MODULES; ++m)
+		room.spots = stands.count;
+		for (int m = 0; m < stands.count; ++m)
 		{
-			const double r = distance(geometry, askedDistances[m], pans[m]);
+			const auto &stand = stands.at[static_cast<std::size_t>(m)];
+			const double r = distance(geometry, stand.distance, stand.pan);
 			room.direct_len[m] = r / SPEED_OF_SOUND * sampleRate;
 			room.direct_gain[m] = 1.0 / r;
 			RoomLossDesign::designAirPath(static_cast<int>(std::lround(room.direct_len[m])), sampleRate, room.direct_loss[m]);

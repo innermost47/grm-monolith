@@ -9,6 +9,7 @@
 #include "models/NoteMap.hpp"
 #include "models/RoomConfig.hpp"
 #include "models/RoomKeyMap.hpp"
+#include "models/SeatPlan.hpp"
 #include "models/Temperament.hpp"
 
 namespace instrument
@@ -32,5 +33,8 @@ namespace instrument
 		// written into them is stale (PatternSoundSwitch).
 		std::uint32_t generation = 0;
 		std::uint32_t rank = 0; // MixLevels::rank
+		std::array<SeatPlan, place::COUNT - NUM_MODULES> seats; // who holds the places after the modules
+		const SeatPlan &seat(int place) const { return seats[static_cast<std::size_t>(place - NUM_MODULES)]; }
+		const PlaceParams &place(int place) const { return place::isModule(place) ? modules[place] : seat(place).place; }
 	};
 }
