@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <string>
 #include "models/BodyModuleParams.hpp"
 #include "models/HammerSpec.hpp"
 
@@ -15,10 +16,14 @@ namespace instrument
 		static bool answers(const BodyModuleParams &params, int key);
 		// The sixteen keys a player can change, from C1; elsewhere on the keyboard, the first twelve again.
 		static int padOf(int key);
+		static int strokeOf(const DrumPads &pads, int pad); // of the drum, from its C; -1 for a silent pad
+		static std::string strokeId(int drum, const DrumPads &pads, int pad); // what a name is given to
 		static DrumStroke padStroke(int drum, const DrumPads &pads, int pad);
 		static DrumStroke stroke(const BodyModuleParams &params, int key);
 		// The hand of this stroke, its mass 0 when the module is not struck by one.
 		static HammerSpec hand(const BodyModuleParams &params, double firmness);
+		static double handRest(const BodyModuleParams &params); // N.s/m, 0 when the hand leaves
+		static bool struckByHand(const BodyModuleParams &params);
 		static double handSpeed(const BodyModuleParams &params, double velocity);
 		static double handLevel(const BodyModuleParams &params);
 		// Of the contact, against the head's.

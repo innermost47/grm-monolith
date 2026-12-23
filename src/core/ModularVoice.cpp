@@ -187,6 +187,7 @@ namespace instrument
 			c.handGrain = hand::GRAIN;
 			c.handSpeed = speed;
 			c.handLevel = Drums::handLevel(p);
+			c.handRest = Drums::handRest(p);
 		}
 		c.strings = bodies[i].getCourseSize();
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);

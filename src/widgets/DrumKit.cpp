@@ -12,7 +12,7 @@
 using instrument::Drums;
 using instrument::ParameterRegistry;
 
-DrumKit::DrumKit(UiContext &context, int module)
+DrumKit::DrumKit(UiContext &context, int m) : names(context.processor.instrumentNames()), module(m)
 {
 	const juce::String prefix(ParameterRegistry::modulePrefix(module));
 	const auto find = [&](const juce::String &suffix) { return context.state.getRawParameterValue(prefix + suffix); };
@@ -42,6 +42,23 @@ instrument::DrumPads DrumKit::pads() const
 }
 
 instrument::DrumStroke DrumKit::stroke(int pad) const { return Drums::padStroke(drum(), pads(), pad); }
+
+juce::String DrumKit::strokeId(int pad) const { return Drums::strokeId(drum(), pads(), pad); }
+juce::String DrumKit::given(int pad) const { return names.givenPad(module, pad, strokeId(pad)); }
+
+juce::String DrumKit::nameOf(int pad) const
+{
+	const auto one = stroke(pad);
+	const auto name = one.plays() ? given(pad) : juce::String();
+	return name.isNotEmpty() ? name : juce::String(one.name);
+}
+
+juce::String DrumKit::labelOf(int pad) const
+{
+	const auto one = stroke(pad);
+	const auto name = one.plays() ? given(pad) : juce::String();
+	return name.isNotEmpty() ? name : juce::String(one.brief);
+}
 
 double DrumKit::landing(int pad) const { return Drums::landing(stroke(pad), strikePoint->load()); }
 
@@ -81,8 +98,6 @@ unsigned long long DrumKit::sign(bool head, unsigned pads) const
 	return sum;
 }
 
-unsigned long long DrumKit::signature() const { return sign(true, ~0u); }
+unsigned long long DrumKit::signature() const { return sign(true, ~0u) ^ static_cast<unsigned long long>(names.version()); }
 unsigned long long DrumKit::signature(int pad) const { return sign(false, 1u << pad); }
 unsigned long long DrumKit::signatureBut(int pad) const { return sign(true, ~(1u << pad)); }
-
-juce::String DrumKit::initials(const instrument::DrumStroke &stroke) { return juce::String(stroke.name).substring(0, 2); }

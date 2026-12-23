@@ -25,7 +25,7 @@ namespace instrument
 		double next(const DrivePoint &point);
 		// 0 for an exciter that touches the whole body at once.
 		unsigned collisions() const { return current == &shake ? shake.collisions() : 0; }
-		bool usesHammer() const { return current == &strike && strike.usesHammer(); }
+		bool usesHammer() const { return current == &strike && strike.feels(); }
 		bool pushingString() const { return current == &pluck && pluck.pushing(); }
 		void retunePluck(const ExcitationContext &context) { pluck.retune(context); }
 		void hammerOn(const ExcitationContext &context);

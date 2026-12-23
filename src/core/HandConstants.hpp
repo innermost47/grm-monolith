@@ -32,6 +32,12 @@ namespace instrument::hand
 		{0.2 * HAND_MASS, 40.0, 0.055},
 	};
 
+	// A hand that stays on the head holds it down under itself, and the head around it goes on alone, shorter and tighter.
+	// For each pad of flesh, in N.s/m (estimate): a whole flat hand is then 160, inside the 50-250 N.s/m of the driving
+	// point impedance of a hand (ISO 10068 gives its range).
+	constexpr double RESTING = 4.0;
+	constexpr double FIRM_PALM = 150.0;	 // 1/s: DrumStroke::palm of a hand that rests with all of it
+	constexpr double SETTLING = 0.003;	 // s, the time it takes to lie there (estimate)
 	constexpr double SPEED = 5.0;		// m/s, a full blow at the drum's own force (estimate)
 	constexpr double LIFT = 400.0;		// m/s^2, the player takes the hand back: a hand that lingers chokes the head (estimate)
 	constexpr double FIRMNESS_OCTAVES = 4.0; // of the flesh's stiffening, over the Hardness knob (estimate)

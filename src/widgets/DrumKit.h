@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "../core/InstrumentNames.h"
 #include "../models/DrumPad.hpp"
 #include "../models/DrumStroke.hpp"
 #include "UiContext.h"
@@ -17,16 +18,21 @@ public:
 	instrument::DrumPads pads() const;
 	instrument::DrumStroke stroke(int pad) const;
 	double landing(int pad) const; // where the hand lands with the Strike Point as it stands, 0 centre .. 1 rim
+	juce::String nameOf(int pad) const;	 // the one it was given, else that of its stroke; empty when it is silent
+	juce::String labelOf(int pad) const; // the same where there is room for four letters
+	juce::String strokeId(int pad) const;
 	int nextPad(int pad, int way) const; // the nearest that plays, `way` 1 or -1; itself when none does
 	int playing(int note) const;		 // this key, or the first one that plays when it is silent
 	unsigned long long signature() const; // changes with whatever it reads
 	unsigned long long signature(int pad) const; // with what is set on this pad
 	unsigned long long signatureBut(int pad) const; // with all the rest
 
-	static juce::String initials(const instrument::DrumStroke &stroke); // "Do" for Doum
 	static int keyOf(int pad) { return instrument::FIRST_PAD_KEY + pad; }
 
 private:
+	juce::String given(int pad) const;
+	const instrument::InstrumentNames &names;
+	const int module;
 	using Value = const std::atomic<float> *;
 	Value geom, drumId, keytrack, strikePoint, power;
 	struct Knobs { Value stroke, place, force; };

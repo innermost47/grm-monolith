@@ -8,6 +8,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
+#include "core/Drums.h"
 #include "core/InstrumentNames.h"
 #include "core/KnobRests.h"
 #include "core/ModuleInstrument.h"
@@ -217,7 +218,7 @@ namespace grmtest
 						"a name is that of one instrument of one module");
 			const auto version = data.sounds.version(PATTERN_A);
 			live.sync->update(PATTERN_A);
-			ok &= check(data.sounds.get(PATTERN_A)->names[0].name == "Grand sitar" && data.sounds.version(PATTERN_A) == version, "it goes into the pattern's sound, which is not solved again");
+			ok &= check(data.sounds.get(PATTERN_A)->names[0].instrument.name == "Grand sitar" && data.sounds.version(PATTERN_A) == version, "it goes into the pattern's sound, which is not solved again");
 
 			live.sync->update(PATTERN_B);
 			live.preset = "Other";
@@ -232,13 +233,22 @@ namespace grmtest
 			copy->fromXml(*data.toXml());
 			ok &= check(copy->sounds.get(PATTERN_A)->names == data.sounds.get(PATTERN_A)->names && copy->sounds.get(PATTERN_B)->names == GivenNames{}, "the session keeps it");
 
+			auto named = data.sounds.get(PATTERN_A)->names;
+			named[1].pads[5] = {"Dhun", Drums::strokeId(DrumTabla, {}, 5)};
 			juce::XmlElement sound("PARAMS");
-			InstrumentNames::write(sound, data.sounds.get(PATTERN_A)->names);
+			InstrumentNames::write(sound, named);
 			const auto read = InstrumentNames::take(sound);
-			ok &= check(read == data.sounds.get(PATTERN_A)->names && sound.getNumAttributes() == 0, "a saved sound gives it back, and keeps only its parameters");
+			ok &= check(read == named && sound.getNumAttributes() == 0, "a saved sound gives it back, and keeps only its parameters");
 
 			live.names.give(0, {juce::String::repeatedString("m", 90), sitar});
 			ok &= check(live.names.given(0, sitar).length() == InstrumentNames::LONGEST, "no name is too long for the window");
+			DrumPads pads;
+			live.names.givePad(0, 5, {"Dhun", Drums::strokeId(DrumTabla, pads, 5)});
+			pads[5].stroke = 3;
+			ok &= check(live.names.givenPad(0, 5, Drums::strokeId(DrumTabla, {}, 5)) == "Dhun" && live.names.givenPad(0, 5, Drums::strokeId(DrumTabla, pads, 5)).isEmpty() &&
+							live.names.givenPad(0, 5, Drums::strokeId(DrumBayan, {}, 5)).isEmpty(),
+						"a stroke has its name while its pad plays it");
+			live.names.givePad(0, 5, {});
 			live.names.give(0, {" ", sitar});
 			ok &= check(live.names.all() == GivenNames{}, "an empty name is none");
 			return ok;

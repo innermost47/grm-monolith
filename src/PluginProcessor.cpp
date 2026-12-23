@@ -234,6 +234,17 @@ void GrmMonolithAudioProcessor::writeSound(const instrument::PatternSound& sound
 void GrmMonolithAudioProcessor::nameInstrument(int module, const instrument::GivenName &name)
 {
 	names.give(module, name);
+	nameChanged();
+}
+
+void GrmMonolithAudioProcessor::nameStroke(int module, int pad, const instrument::GivenName &name)
+{
+	names.givePad(module, pad, name);
+	nameChanged();
+}
+
+void GrmMonolithAudioProcessor::nameChanged()
+{
 	presets.restoreDirty(true);
 	updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 }

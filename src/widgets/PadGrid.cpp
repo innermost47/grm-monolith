@@ -114,7 +114,7 @@ void PadGrid::paintPad(juce::Graphics &g, int pad) const
 		return;
 	g.setFont(juce::FontOptions(type.regular, juce::Font::bold));
 	g.setColour(juce::Colour(dark ? p.obsidian : p.warmWhite));
-	g.drawFittedText(stroke.name, text.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+	g.drawFittedText(kit.nameOf(pad), text.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
 	const auto head = foot.removeFromRight(side).withSizeKeepingCentre(side - 3.0f, side - 3.0f);
 	const auto ink = dark ? juce::Colour(p.obsidian) : colour;
 	g.setColour(ink.withAlpha(0.18f));
@@ -135,7 +135,7 @@ void PadGrid::mouseMove(const juce::MouseEvent &e)
 {
 	const int pad = padAt(e.position);
 	const auto stroke = pad >= 0 ? kit.stroke(pad) : instrument::DrumStroke{};
-	setTooltip(pad >= 0 && kit.plays() && stroke.plays() ? juce::String(stroke.name) + ", " + instrument::Tuning::noteName(DrumKit::keyOf(pad)) : juce::String());
+	setTooltip(pad >= 0 && kit.plays() && stroke.plays() ? kit.nameOf(pad) + ", " + instrument::Tuning::noteName(DrumKit::keyOf(pad)) + ". Double-click its name, or right-click, to call it otherwise." : juce::String());
 }
 
 void PadGrid::mouseDown(const juce::MouseEvent &e)
@@ -144,6 +144,8 @@ void PadGrid::mouseDown(const juce::MouseEvent &e)
 	if (pad < 0 || !kit.plays())
 		return;
 	choose(pad);
+	if (e.mods.isPopupMenu())
+		return rename(pad);
 	const auto area = padBounds(pad);
 	if (isHeard())
 		strike(pad, juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f));
@@ -152,3 +154,41 @@ void PadGrid::mouseDown(const juce::MouseEvent &e)
 }
 
 void PadGrid::mouseUp(const juce::MouseEvent &) { letGo(); }
+
+juce::Rectangle<float> PadGrid::nameBounds(int pad) const { return padBounds(pad).withTrimmedBottom(padBounds(pad).getHeight() * 0.45f).reduced(0.5f * INSET); }
+
+void PadGrid::mouseDoubleClick(const juce::MouseEvent &e)
+{
+	if (const int pad = padAt(e.position); pad >= 0 && kit.plays() && nameBounds(pad).contains(e.position))
+		rename(pad);
+}
+
+void PadGrid::rename(int pad)
+{
+	if (!kit.stroke(pad).plays())
+		return;
+	letGo();
+	naming = std::make_unique<juce::TextEditor>("Pad name");
+	naming->setInputRestrictions(instrument::InstrumentNames::LONGEST_PAD);
+	naming->setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
+	naming->setText(kit.nameOf(pad), false);
+	naming->setTooltip("Left empty, the stroke takes its own name back");
+	naming->setBounds(nameBounds(pad).toNearestInt());
+	naming->onReturnKey = [this, pad] { endNaming(pad, true); };
+	naming->onFocusLost = [this, pad] { endNaming(pad, true); };
+	naming->onEscapeKey = [this, pad] { endNaming(pad, false); };
+	addAndMakeVisible(*naming);
+	naming->selectAll();
+	naming->grabKeyboardFocus();
+}
+
+void PadGrid::endNaming(int pad, bool kept)
+{
+	if (naming == nullptr || !naming->isVisible())
+		return;
+	naming->setVisible(false); // it goes with the next one: this is called by itself
+	const auto text = naming->getText().trim();
+	if (kept && text != kit.nameOf(pad))
+		ui.processor.edits().changeSound([&] { ui.processor.nameStroke(module, pad, {text, kit.strokeId(pad)}); });
+	repaint();
+}

@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <functional>
+#include <memory>
 #include "DrumKit.h"
 
 // The keys of a drum as sixteen pads, C1 at the lower left as on a drum machine: the name of each stroke and, on a small head,
-// the ring where it lands. A pad is played by a click, the louder the lower it is taken, and lights up when it is struck.
+// the ring where it lands. A pad is played by a click, the louder the lower it is taken, and lights up when it is struck. A
+// double-click on a name changes it, a right click too.
 class PadGrid final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
@@ -17,6 +19,7 @@ public:
 	std::function<bool()> isHeard = [] { return true; }; // whether a click plays the pad, or only takes it
 	void choose(int pad);
 	void sound(int pad); // one short stroke, as a click in its middle
+	const DrumKit &getKit() const { return kit; }
 	int getChosen() const { return chosen; }
 	float glowOf(int pad) const { return glow[static_cast<std::size_t>(pad)]; }
 	juce::Rectangle<float> padBounds(int pad) const;
@@ -25,7 +28,10 @@ public:
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseUp(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
+	void mouseDoubleClick(const juce::MouseEvent &e) override;
 	void refresh(double elapsedSeconds);
+	void rename(int pad); // writes on the pad itself
+	juce::TextEditor *getNaming() const { return naming.get(); }
 
 private:
 	void frame(double elapsedSeconds) override { refresh(elapsedSeconds); }
@@ -39,6 +45,9 @@ private:
 	std::array<float, static_cast<std::size_t>(instrument::DRUM_PADS)> glow{};
 	unsigned long long drawn = 0;
 	int chosen = -1, held = -1;
+	std::unique_ptr<juce::TextEditor> naming;
+	juce::Rectangle<float> nameBounds(int pad) const;
+	void endNaming(int pad, bool kept);
 	double lift = 0.0; // s until a stroke nobody holds is let go
 	void strike(int pad, float velocity);
 	void letGo();

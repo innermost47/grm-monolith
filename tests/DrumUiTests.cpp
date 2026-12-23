@@ -97,6 +97,30 @@ int main(int argc, char **argv)
 	keys->refresh(0.0);
 	check(keys->glowOf(SLAP) == 1.0f && keys->getChosen() == SLAP, "a click plays a pad and chooses it");
 
+	// A stroke is called as its player calls it: a double-click on its name.
+	const auto &kit = keys->getKit();
+	const auto call = [&](const char *name)
+	{
+		const auto written = keys->padBounds(SLAP).getTopLeft().translated(14.0f, 12.0f);
+		dragMouse(*keys, written, written, 0, 2);
+		keys->mouseDoubleClick(mouse(*keys, written, written, juce::ModifierKeys(), 2, false));
+		if (auto *text = keys->getNaming(); text != nullptr && text->isVisible())
+		{
+			text->setText(name, false);
+			text->onReturnKey();
+		}
+		frames(editor);
+	};
+	check(kit.labelOf(SLAP) == "Slap" && kit.labelOf(SLAP + 3) == "Clo", "on a step, four letters tell them apart");
+	call("Pa!");
+	check(kit.labelOf(SLAP) == "Pa!" && kit.nameOf(SLAP) == "Pa!" && kit.nameOf(SLAP + 1) != "Pa!", "a stroke takes the name it is given");
+	processor->edits().move(false);
+	frames(editor);
+	check(kit.nameOf(SLAP) == "Slap", "which one step back takes away");
+	call("Pa!");
+	call("");
+	check(kit.nameOf(SLAP) == "Slap", "left empty, it has its own again");
+
 	// Its own map: another stroke, another place.
 	const auto knob = [&](const char *what) { return state.getRawParameterValue(juce::String("m1_") + instrument::ParameterRegistry::padId(SLAP, what))->load(); };
 	auto *stroke = control<ParamMenu>(editor, juce::String("m1_") + instrument::ParameterRegistry::padId(SLAP, instrument::PAD_STROKE_ID));

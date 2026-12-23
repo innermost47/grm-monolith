@@ -262,8 +262,8 @@ juce::String TrackLane::nameOf(const instrument::StepState &step) const
 {
 	if (!kit.plays())
 		return juce::String(instrument::Tuning::noteName(step.note.load()));
-	const auto stroke = kit.stroke(instrument::Drums::padOf(step.note.load()));
-	return stroke.plays() ? DrumKit::initials(stroke) : juce::String("-");
+	const auto label = kit.labelOf(instrument::Drums::padOf(step.note.load()));
+	return label.isNotEmpty() ? label : juce::String("-");
 }
 
 juce::Point<float> TrackLane::strokeAt(int step) const
@@ -414,8 +414,8 @@ void TrackLane::mouseMove(const juce::MouseEvent &e)
 		setTooltip({});
 	else if (noteBounds(step).contains(e.position))
 	{
-		const auto stroke = kit.plays() ? kit.stroke(instrument::Drums::padOf(data.steps(module)[static_cast<size_t>(step)].note.load())) : instrument::DrumStroke{};
-		setTooltip(kit.plays() ? (stroke.plays() ? juce::String(stroke.name) : juce::String("No stroke")) + ". Click for the strokes and the curves of the steps. The wheel changes the stroke."
+		const auto name = kit.plays() ? kit.nameOf(instrument::Drums::padOf(data.steps(module)[static_cast<size_t>(step)].note.load())) : juce::String();
+		setTooltip(kit.plays() ? (name.isNotEmpty() ? name : juce::String("No stroke")) + ". Click for the strokes, their names and the curves of the steps. The wheel changes the stroke."
 							   : juce::String("Click for the note and the curves of the steps. The wheel moves the note."));
 	}
 	else if (isLit(step) && slideBounds(step).contains(e.position))

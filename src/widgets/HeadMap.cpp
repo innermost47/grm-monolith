@@ -81,7 +81,7 @@ void HeadMap::paint(juce::Graphics &g)
 		g.setColour(lit ? colour : colour.interpolatedWith(juce::Colour(p.obsidian), 0.65f));
 		g.fillEllipse(spot);
 		g.setColour(juce::Colour(lit ? p.obsidian : p.warmWhite));
-		g.drawText(DrumKit::initials(stroke), spot, juce::Justification::centred, false);
+		g.drawText(kit.labelOf(pad), spot, juce::Justification::centred, false);
 	};
 	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
 		if (pad != chosen)

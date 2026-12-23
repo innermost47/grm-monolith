@@ -5,6 +5,8 @@
 #include <cmath>
 #include <complex>
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include <vector>
 #include "core/Bessel.h"
 #include "core/CoreConstants.hpp"
@@ -401,6 +403,28 @@ namespace grmtest
 		const auto rings = played(DrumTabla, {ScenarioEvent::noteOn(0.05, C3 + 5, 0.8f), ScenarioEvent::noteOff(0.1, C3 + 5)}, 1.2);
 		const auto choked = played(DrumTabla, {ScenarioEvent::noteOn(0.05, C3 + 5, 0.8f), ScenarioEvent::noteOff(0.1, C3 + 5), ScenarioEvent::noteOn(0.3, C3 + 6, 0.05f)}, 1.2);
 		ok &= check(energy(choked, 0.4, 0.6) < 0.1 * energy(rings, 0.4, 0.6), "a closed stroke stops the ringing head");
+
+		// The hand that stays holds the head under it, and the rest of it is still heard: a Ke is a thud, not a click.
+		const auto thud = stroke(DrumBayan, C3 + 3), ringing = stroke(DrumBayan, C3);
+		const double left = 10.0 * std::log10(energy(thud, 0.0, 0.1) / energy(ringing, 0.0, 0.1)), gone = 10.0 * std::log10(energy(thud, 0.3, 0.4) / energy(thud, 0.0, 0.1));
+		std::printf("  bayan: Ke %.1f dB from Ge in its first tenth of a second, %.1f dB two tenths later\n", left, gone);
+		ok &= check(left > -12.0 && gone < -12.0, "a Ke is heard, and short");
+
+		// On a step four letters are left: no two strokes are written alike.
+		bool distinct = true;
+		for (int drum = DrumZones; drum < DrumCount; ++drum)
+			for (int a = 0; a < drums::STROKES; ++a)
+			{
+				const auto one = Drums::padStroke(drum, {}, a);
+				distinct &= one.plays() == (*one.brief != 0) && std::strlen(one.brief) <= 4;
+				for (int b = 0; b < a; ++b)
+				{
+					const auto other = Drums::padStroke(drum, {}, b);
+					const auto same = [](const DrumStroke &s) { return std::string(s.name).substr(0, std::string(s.name).find(" (")); };
+					distinct &= !one.plays() || !other.plays() || (same(one) == same(other)) == (std::strcmp(one.brief, other.brief) == 0);
+				}
+			}
+		ok &= check(distinct, "on a step, each stroke of a drum has its own short name");
 		return ok;
 	}
 }

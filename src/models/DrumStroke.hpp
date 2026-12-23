@@ -17,6 +17,7 @@ namespace instrument
 		double palm = 0.0;		// 1/s, damping of the whole head by a hand left on it
 		double bend = 0.0;		// semitones the heel of the hand adds while pressing
 		double bendSeconds = 0.1;
+		const char *brief = ""; // its name in four letters, for a step
 		bool plays() const { return force > 0.0; }
 	};
 }

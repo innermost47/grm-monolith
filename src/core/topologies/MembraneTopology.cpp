@@ -84,7 +84,10 @@ namespace instrument
 		if (const auto *head = LoadedHead::of(p.drum))
 		{
 			const double mass = bare * head->meanDensity();
-			head->write(f0, p.size, mass, p.stroke, pos, Drums::patch(p), p.pickup, p.loss, modes);
+			auto stroke = p.stroke;
+			if (Drums::struckByHand(p))
+				stroke.palm = 0.0; // the hand itself is there (StrikeExciter)
+			head->write(f0, p.size, mass, stroke, pos, Drums::patch(p), p.pickup, p.loss, modes);
 			return mass;
 		}
 

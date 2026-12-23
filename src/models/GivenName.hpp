@@ -4,15 +4,24 @@
 #include <array>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
+#include "models/DrumPad.hpp"
 
 namespace instrument
 {
-	// The name somebody gave the instrument of a module. It holds while the module is that instrument: another one has its own.
+	// The name somebody gave a thing. It holds while the thing is what was named: another one has its own.
 	struct GivenName
 	{
 		juce::String name;		 // empty: none
-		juce::String instrument; // the one that has it (ModuleInstrument::id)
+		juce::String instrument; // what has it: an instrument (ModuleInstrument::id), the stroke of a drum (Drums::strokeId)
 		bool operator==(const GivenName &other) const { return name == other.name && instrument == other.instrument; }
 	};
-	using GivenNames = std::array<GivenName, NUM_MODULES>;
+
+	// Of a module: its instrument, and the strokes of its pads when it is a drum.
+	struct ModuleNames
+	{
+		GivenName instrument;
+		std::array<GivenName, static_cast<std::size_t>(DRUM_PADS)> pads;
+		bool operator==(const ModuleNames &other) const { return instrument == other.instrument && pads == other.pads; }
+	};
+	using GivenNames = std::array<ModuleNames, NUM_MODULES>;
 }

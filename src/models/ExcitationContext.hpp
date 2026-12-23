@@ -38,6 +38,7 @@ namespace instrument
 		double handGrain = 0.0; // of its force while it lands (HandContact)
 		double handSpeed = 0.0; // m/s, of a hand on a drum (0: none); the hammer is then that hand
 		double handLevel = 1.0; // from the real drum's forces to the instrument's
+		double handRest = 0.0;	// N.s/m, what the flesh of that hand resists when it stays on the head (0: it leaves)
 		int strings = 1;
 		double lipFrequency = 0.0; // Hz, the bore mode the lips lock to
 		double lipPull = 1.0;	   // the drone's frequency over that mode's

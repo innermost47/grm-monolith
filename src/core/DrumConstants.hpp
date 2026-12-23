@@ -69,7 +69,7 @@ namespace instrument::drums
 		 {"Tun (Dhun)", 0.9, 0.3, 0.5, HandFinger}},
 		// Bayan. The heel of the hand presses the head after the stroke and raises it.
 		{{"Ge", 1.0, 0.4, 0.3, HandFingers, -1.0, 0.0, 1.5, 0.12}, {"Ge, sliding up", 1.0, 0.4, 0.3, HandFingers, -1.0, 0.0, 7.0, 0.16}, REST,
-		 {"Ke", 0.6, 0.3, 0.5, HandFingers, -1.0, 150.0}, REST, REST, REST, REST, {"Ge, sliding down", 1.0, 0.4, 0.3, HandFingers, -1.0, 0.0, -5.0, 0.2},
+		 {"Ke", 1.0, 0.3, 0.5, HandFingers, -1.0, 150.0}, REST, REST, REST, REST, {"Ge, sliding down", 1.0, 0.4, 0.3, HandFingers, -1.0, 0.0, -5.0, 0.2},
 		 {"Ge (Dha)", 1.0, 0.4, 0.3, HandFingers, -1.0, 0.0, 1.5, 0.12}, {"Ge (Dhin)", 0.9, 0.4, 0.3, HandFingers, -1.0, 0.0, 2.5, 0.12},
 		 {"Ge (Dhun)", 1.0, 0.35, 0.3, HandFingers, -1.0, 0.0, 4.0, 0.2}},
 		// Djembe. The hand lies across the rim: flat fingers 8 cm long are centred 4 cm inside it, the tips of a slap less.
@@ -85,6 +85,17 @@ namespace instrument::drums
 		 {"Ka", 1.0, 0.84, 0.5, HandFingertips}, {"Pa", 0.8, 0.45, 0.5, HandFingers, -1.0, 110.0}, {"Ka, light", 0.7, 0.86, 0.5, HandFingertips}, {"Rings", 0.3, 0.9, 0.3, HandFingers},
 		 {"Finger roll", 0.8, 0.9, 0.5, HandTip}, {"Doum, sliding", 1.0, 0.3, 0.5, HandFingers, -1.0, 0.0, 3.0, 0.15}, {"Finger roll, other hand", 0.7, 0.89, 0.5, HandTip},
 		 {"Snap", 0.8, 0.92, 0.7, HandTip}},
+	};
+	// The same strokes in four letters: a dot is muted, a prime the other hand, a plus or a minus the way it slides. No two
+	// different strokes of a drum are written alike.
+	constexpr const char *BRIEFS[DrumCount][STROKES] = {
+		{"", "", "", "", "", "", "", "", "", "", "", ""},
+		{"Cen", "Cen.", "Nea", "Nea.", "Mid", "Off", "Off.", "Out", "Out.", "Edg", "Edg.", "Rim"},
+		{"", "", "Na", "", "Tin", "Tun", "Te", "Ti", "Tak", "Na", "Tin", "Tun"},
+		{"Ge", "Ge+", "", "Ke", "", "", "", "", "Ge-", "Ge", "Ge", "Ge"},
+		{"Bass", "Bas'", "Tone", "Ton'", "Slap", "Ton.", "Sla'", "Clo", "Clo'", "Palo", "Bas.", "Fing"},
+		{"Doum", "Dou.", "Tek", "tek", "Ka", "Sak", "ka", "Pa", "Roll", "Snap", "Rol'", "Rim"},
+		{"Doum", "Dou.", "Tek", "tek", "Ka", "Pa", "ka", "Ring", "Roll", "Dou+", "Rol'", "Snap"},
 	};
 	// The stroke a drum plays when its keys play notes (keytrack on).
 	constexpr int OPEN_STROKE[DrumCount] = {0, 0, 5, 0, 2, 2, 0};

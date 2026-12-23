@@ -33,12 +33,22 @@ namespace instrument
 		return key >= FIRST_PAD_KEY && key < FIRST_PAD_KEY + DRUM_PADS ? key - FIRST_PAD_KEY : keyOf(key);
 	}
 
+	int Drums::strokeOf(const DrumPads &pads, int index)
+	{
+		const int wanted = pads[static_cast<std::size_t>(index)].stroke;
+		return wanted == DrumPad::SILENT ? -1 : keyOf(wanted == DrumPad::AS_BUILT ? index : wanted - 1);
+	}
+
+	std::string Drums::strokeId(int drum, const DrumPads &pads, int index) { return "stroke:" + std::to_string(drum) + "." + std::to_string(strokeOf(pads, index)); }
+
 	DrumStroke Drums::padStroke(int drum, const DrumPads &pads, int index)
 	{
 		const auto &pad = pads[static_cast<std::size_t>(index)];
-		if (pad.stroke == DrumPad::SILENT)
+		const int which = strokeOf(pads, index);
+		if (which < 0)
 			return drums::REST;
-		auto stroke = strokeAt(drum, pad.stroke == DrumPad::AS_BUILT ? index : pad.stroke - 1);
+		auto stroke = strokeAt(drum, which);
+		stroke.brief = drums::BRIEFS[std::clamp(drum, 0, DrumCount - 1)][which];
 		if (pad.place != 0.0)
 			stroke.pos = std::clamp(stroke.pos + pad.place, 0.0, 1.0);
 		stroke.force *= pad.force;
@@ -61,12 +71,11 @@ namespace instrument
 		return {};
 	}
 
-	namespace
+	bool Drums::struckByHand(const BodyModuleParams &p) { return p.geom == GEOM_MEMBRANE && p.exciter == ExciterStrike && p.stroke.hand != HandNone; }
+
+	double Drums::handRest(const BodyModuleParams &p)
 	{
-		bool struckByHand(const BodyModuleParams &p)
-		{
-			return p.geom == GEOM_MEMBRANE && p.exciter == ExciterStrike && p.stroke.hand != HandNone;
-		}
+		return struckByHand(p) ? hand::RESTING * hand::PARTS[p.stroke.hand].pads * p.stroke.palm / hand::FIRM_PALM : 0.0;
 	}
 
 	HammerSpec Drums::hand(const BodyModuleParams &p, double firmness)
