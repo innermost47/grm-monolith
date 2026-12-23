@@ -61,7 +61,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	source.onClick = [this] { ModulePages::open(ui, module, instrument::FocusTopic::Source); };
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
-	body.setHead(HEAD);
+	body.setGround(HEAD, ui::PANEL_CORNER, false); // round like the card at the top
 	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
 		addAndMakeVisible(part);
 	addChildComponent(source);
@@ -108,11 +108,6 @@ void ModuleCard::refresh()
 void ModuleCard::paint(juce::Graphics &g)
 {
 	ui::drawModuleFrame(g, getLocalBounds().toFloat(), module);
-	// The well its body lives in, round like the card at the top.
-	juce::Path well;
-	well.addRoundedRectangle(0.0f, 0.0f, static_cast<float>(getWidth()), static_cast<float>(body.getBottom()), ui::PANEL_CORNER, ui::PANEL_CORNER, true, true, false, false);
-	g.setColour(ui::moduleWell(module));
-	g.fillPath(well);
 }
 
 void ModuleCard::resized()

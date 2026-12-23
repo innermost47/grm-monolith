@@ -11,6 +11,7 @@
 namespace
 {
 	constexpr int GAP = 10, LEFT = 440, RIGHT = 330, PILL = 38, HEAD = 46, TABS = 40;
+	constexpr float CORNER = 18.0f;
 }
 
 ModuleFace::ModuleFace(UiContext &context, int m)
@@ -28,7 +29,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	addChildComponent(stand);
 	addChildComponent(table);
 	addAndMakeVisible(body);
-	body.setHead(HEAD);
+	body.setGround(HEAD, CORNER, true);
 	body.toBack();
 	for (auto *part : std::initializer_list<juce::Component *>{&gestures, &breath, &listens})
 		addChildComponent(part);
@@ -111,8 +112,6 @@ void ModuleFace::paint(juce::Graphics &g)
 {
 	for (const auto &panel : {juce::Rectangle<int>(0, 0, LEFT, getHeight()), sheet, side})
 		ui::drawModuleFrame(g, panel.toFloat(), module);
-	g.setColour(ui::moduleWell(module));
-	g.fillRoundedRectangle(picture.toFloat(), 18.0f);
 }
 
 void ModuleFace::resized()

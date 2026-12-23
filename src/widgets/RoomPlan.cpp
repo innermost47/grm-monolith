@@ -7,7 +7,7 @@
 #include "../core/DirectPathDesign.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/RoomGeometry.h"
-#include "../light/Halo.h"
+#include "../light/WellLight.h"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
 #include "Wheel.h"
@@ -15,7 +15,7 @@
 namespace
 {
 	constexpr double FRAME = 1.0 / 60.0;
-	constexpr float HALO = 170.0f, SMALL_HALO = 58.0f; // px, the radius of one
+	constexpr float GLOW = 170.0f, SMALL_GLOW = 58.0f; // px, how far the light of a module falls on the floor
 	constexpr float DROP = 20.0f, SMALL_DROP = 10.0f;
 	// In the order they matter: the next ones come when there is room between the first.
 	constexpr double RINGS[] = {1.0, 5.0, 20.0, 0.5, 2.0, 10.0, 0.25, 0.7, 1.5, 3.0, 7.0, 15.0, 30.0, 0.35, 0.6, 0.85, 1.2, 2.5, 4.0}; // m
@@ -203,7 +203,7 @@ void RoomPlan::frame(double elapsed)
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		auto &s = sources[static_cast<std::size_t>(m)];
-		changed |= std::exchange(s.lit, instrument::light::Halo::moves(ui.light[m])) || s.lit || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
+		changed |= std::exchange(s.lit, instrument::light::WellLight::moves(ui.light[m])) || s.lit || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
 		s.shownPan = s.pan->load();
 		s.shownDistance = s.distance->load();
 	}
@@ -254,7 +254,7 @@ void RoomPlan::paint(juce::Graphics &g)
 		juce::Graphics::ScopedSaveState saved(g);
 		g.reduceClipRegion(walls);
 		for (int m = 0; m < static_cast<int>(sources.size()); ++m)
-			instrument::light::Halo(ui.light[m], ui::moduleColour(m)).paint(g, placeOf(m), large ? HALO : SMALL_HALO);
+			instrument::light::WellLight(ui.light[m], juce::Colour(p.obsidian), ui::moduleColour(m)).paintGlow(g, placeOf(m), large ? GLOW : SMALL_GLOW);
 		if (large)
 			paintRings(g);
 	}

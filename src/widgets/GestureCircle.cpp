@@ -17,7 +17,7 @@ namespace
 	constexpr int CAPTION = 42, LOW = 480; // px
 	constexpr float SIDE = 0.46f;		   // of the height, each module
 	constexpr int COURSE = 72;			   // points of a wave
-	constexpr float RIM = 0.44f;		   // of a halo, where its waves leave and land
+	constexpr float RIM = 0.44f;		   // of a disc, where its waves leave and land
 	constexpr float TURNS = 3.0f, SWELL = 0.1f, SWELL_MOST = 0.05f; // of a wave on its way; their height, of its length and at most of the panel's
 	constexpr float THICK = 11.0f, DROP = 8.0f, EDGE = 6.0f;		// px: its stroke at full reach, where it lands, what stays free around
 	constexpr float TAG_HEIGHT = 40.0f, TAG_PAD = 11.0f;
@@ -46,9 +46,9 @@ GestureCircle::GestureCircle(UiContext &context) : ui(context), captions(static_
 	for (int a = 0; a < instrument::NUM_MODULES; ++a)
 	{
 		captions[static_cast<std::size_t>(a)].name = instrument::MODULE_NAMES[a];
-		halos.push_back(std::make_unique<HaloView>(ui, a));
-		halos.back()->onClick = [this, a] { ui.view.module.store(a); };
-		addAndMakeVisible(*halos.back());
+		discs.push_back(std::make_unique<ModuleDisc>(ui, a));
+		discs.back()->onClick = [this, a] { ui.view.module.store(a); };
+		addAndMakeVisible(*discs.back());
 		for (int b = a + 1; b < instrument::NUM_MODULES; ++b)
 			threads.push_back({a, b, ui.state.getParameter(instrument::ParameterRegistry::couplingId(a, b))});
 	}
@@ -61,7 +61,7 @@ GestureCircle::~GestureCircle() { ui.frames.remove(this); }
 
 bool GestureCircle::isLow() const { return getHeight() < LOW; }
 
-float GestureCircle::haloSide() const { return SIDE * static_cast<float>(getHeight()) - (isLow() ? 0.0f : static_cast<float>(CAPTION)); }
+float GestureCircle::discSide() const { return SIDE * static_cast<float>(getHeight()) - (isLow() ? 0.0f : static_cast<float>(CAPTION)); }
 
 juce::Point<float> GestureCircle::centreOf(int module) const
 {
@@ -80,9 +80,9 @@ juce::Point<float> GestureCircle::middle() const
 
 void GestureCircle::resized()
 {
-	const float side = haloSide();
-	for (int m = 0; m < static_cast<int>(halos.size()); ++m)
-		halos[static_cast<std::size_t>(m)]->setBounds(juce::Rectangle<float>(side, side).withCentre(centreOf(m)).toNearestInt());
+	const float side = discSide();
+	for (int m = 0; m < static_cast<int>(discs.size()); ++m)
+		discs[static_cast<std::size_t>(m)]->setBounds(juce::Rectangle<float>(side, side).withCentre(centreOf(m)).toNearestInt());
 	lay();
 }
 
@@ -138,7 +138,7 @@ void GestureCircle::layFlow(Flow &flow, int lane, int lanes) const
 {
 	const int low = juce::jmin(flow.module, flow.route.module), high = juce::jmax(flow.module, flow.route.module);
 	const auto p = centreOf(low), q = centreOf(high), way = q - p;
-	const float length = juce::jmax(1.0f, way.getDistanceFromOrigin()), rim = RIM * haloSide();
+	const float length = juce::jmax(1.0f, way.getDistanceFromOrigin()), rim = RIM * discSide();
 	const auto along = way / length;
 	juce::Point<float> aside(-along.y, along.x);
 	const auto out = (p + q) * 0.5f - middle();
@@ -200,12 +200,12 @@ void GestureCircle::lay()
 	std::vector<juce::Rectangle<float>> taken;
 	for (int m = 0; m < static_cast<int>(captions.size()); ++m)
 	{
-		const auto halo = halos[static_cast<std::size_t>(m)]->getBounds();
+		const auto disc = discs[static_cast<std::size_t>(m)]->getBounds();
 		auto &caption = captions[static_cast<std::size_t>(m)];
 		const int wide = 24 + juce::jmax(ui::textWidth(juce::FontOptions(17.0f, juce::Font::bold), caption.name), ui::textWidth(textFont(), caption.text));
-		const bool left = halo.getCentreX() < getWidth() / 2;
-		caption.place = isLow() ? juce::Rectangle<int>(wide, CAPTION).withPosition(left ? halo.getRight() - 8 : halo.getX() + 8 - wide, halo.getCentreY() - CAPTION / 2)
-								: juce::Rectangle<int>(wide, CAPTION).withCentre({halo.getCentreX(), halo.getBottom() + CAPTION / 2});
+		const bool left = disc.getCentreX() < getWidth() / 2;
+		caption.place = isLow() ? juce::Rectangle<int>(wide, CAPTION).withPosition(left ? disc.getRight() - 8 : disc.getX() + 8 - wide, disc.getCentreY() - CAPTION / 2)
+								: juce::Rectangle<int>(wide, CAPTION).withCentre({disc.getCentreX(), disc.getBottom() + CAPTION / 2});
 		caption.place = caption.place.constrainedWithin(getLocalBounds().reduced(4));
 		taken.push_back(caption.place.toFloat());
 	}

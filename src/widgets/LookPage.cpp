@@ -39,7 +39,7 @@ LookPage::LookPage(UiContext &context) : ui(context)
 		auto column = std::make_unique<Column>();
 		const auto at = static_cast<std::size_t>(m);
 		const juce::String prefix(instrument::ParameterRegistry::modulePrefix(m));
-		column->picture = std::make_unique<HaloView>(ui, m);
+		column->picture = std::make_unique<ModuleDisc>(ui, m);
 		column->skin.setName(prefix + "look_skin");
 		column->skin.addItem("As the window", 1);
 		column->skin.addSeparator();

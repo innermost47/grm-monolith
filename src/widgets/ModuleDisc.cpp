@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HaloView.h"
+#include "ModuleDisc.h"
 #include <cmath>
 #include "../core/ParameterRegistry.h"
 #include "../models/LfoParams.hpp"
@@ -16,15 +16,15 @@ namespace
 	constexpr int TRAIL_STEPS = 12;
 }
 
-HaloView::HaloView(UiContext &context, int m) : ui(context), module(m), motion(context, m)
+ModuleDisc::ModuleDisc(UiContext &context, int m) : ui(context), module(m), motion(context, m)
 {
-	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "halo");
+	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "disc");
 	ui.frames.add(this);
 }
 
-HaloView::~HaloView() { ui.frames.remove(this); }
+ModuleDisc::~ModuleDisc() { ui.frames.remove(this); }
 
-int HaloView::gestures() const
+int ModuleDisc::gestures() const
 {
 	int count = 0;
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
@@ -32,7 +32,7 @@ int HaloView::gestures() const
 	return count;
 }
 
-void HaloView::frame(double elapsed)
+void ModuleDisc::frame(double elapsed)
 {
 	if (!isShowing())
 		return;
@@ -42,12 +42,12 @@ void HaloView::frame(double elapsed)
 		repaint();
 }
 
-void HaloView::paint(juce::Graphics &g)
+void ModuleDisc::paint(juce::Graphics &g)
 {
 	const auto area = getLocalBounds().toFloat();
 	const auto centre = area.getCentre();
 	const float radius = 0.5f * juce::jmin(area.getWidth(), area.getHeight());
-	motion.paintHalo(g, centre, radius);
+	motion.paintDisc(g, centre, radius);
 	BodySketch(motion.pose(), juce::Rectangle<float>(BODY * radius, BODY * radius).withCentre(centre)).paint(g);
 	int orbit = 0;
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
@@ -72,7 +72,7 @@ void HaloView::paint(juce::Graphics &g)
 	}
 }
 
-void HaloView::mouseUp(const juce::MouseEvent &e)
+void ModuleDisc::mouseUp(const juce::MouseEvent &e)
 {
 	if (onClick && !e.mods.isPopupMenu() && e.mouseWasClicked())
 		onClick();

@@ -3,13 +3,13 @@
 #pragma once
 #include "BodyMotion.h"
 
-// A module as a halo around its small body. Its gestures turn around it, each where it stands in its cycle, as large as it
+// A module in a round light, which lives with its sound. Its gestures turn around it, each where it stands in its cycle, as large as it
 // reaches.
-class HaloView final : public juce::Component, private FrameClock::Listener
+class ModuleDisc final : public juce::Component, private FrameClock::Listener
 {
 public:
-	HaloView(UiContext &context, int module);
-	~HaloView() override;
+	ModuleDisc(UiContext &context, int module);
+	~ModuleDisc() override;
 	void paint(juce::Graphics &g) override;
 	void mouseUp(const juce::MouseEvent &e) override;
 	std::function<void()> onClick;

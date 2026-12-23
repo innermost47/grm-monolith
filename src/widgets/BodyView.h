@@ -5,7 +5,7 @@
 #include "../models/BodyHandle.hpp"
 #include "BodyMotion.h"
 
-// The body of a module in its halo, alive: it moves as it sounds, and pulling its lines turns the knobs. The note it plays and
+// The body of a module on its living ground, alive: it moves as it sounds, and pulling its lines turns the knobs. The note it plays and
 // the breath of who blows are written under it.
 class BodyView final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
@@ -13,7 +13,8 @@ public:
 	BodyView(UiContext &context, int module);
 	~BodyView() override;
 
-	void setHead(int height) { head = height; } // px at its top, which others are drawn over
+	// px at its top, which others are drawn over; its corners, round at the foot too or not.
+	void setGround(int headHeight, float cornerRadius, bool footToo);
 
 	void paint(juce::Graphics &g) override;
 	void mouseMove(const juce::MouseEvent &e) override;
@@ -40,6 +41,8 @@ private:
 	juce::AffineTransform placed; // from the sheet they are drawn on
 	BodyMotion motion;
 	int head = 0;
+	float corner = 0.0f;
+	bool roundFoot = false;
 	juce::String note;
 	int hovered = -1, pulled = -1;
 	float acrossFrom = 0.0f, alongFrom = 0.0f;

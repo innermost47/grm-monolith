@@ -13,7 +13,6 @@ namespace
 	constexpr float HANDLE = 9.0f, REACH = 16.0f; // px: its diameter, and how near the mouse takes it
 	constexpr float FOOT = 24.0f; // px under the drawing, for the note and the breath
 	constexpr float HELD_FROM = 60.0f; // px of height: smaller, a body is only looked at
-	constexpr float HALO = 0.62f; // its radius, a share of the place: its rim is hardly seen
 }
 
 BodyView::BodyView(UiContext &context, int m) : ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), motion(context, m)
@@ -23,6 +22,13 @@ BodyView::BodyView(UiContext &context, int m) : ui(context), module(m), prefix(i
 }
 
 BodyView::~BodyView() { ui.frames.remove(this); }
+
+void BodyView::setGround(int headHeight, float cornerRadius, bool footToo)
+{
+	head = headHeight;
+	corner = cornerRadius;
+	roundFoot = footToo;
+}
 
 juce::RangedAudioParameter *BodyView::parameterOf(const std::string &suffix) const { return suffix.empty() ? nullptr : ui.state.getParameter(prefix + juce::String(suffix)); }
 
@@ -48,7 +54,9 @@ void BodyView::paint(juce::Graphics &g)
 {
 	const auto area = drawing();
 	const BodySketch sketch(motion.pose(), area);
-	motion.paintHalo(g, area.getCentre(), HALO * juce::jmin(area.getWidth(), static_cast<float>(getHeight())));
+	juce::Path ground;
+	ground.addRoundedRectangle(0.0f, 0.0f, static_cast<float>(getWidth()), static_cast<float>(getHeight()), corner, corner, true, true, roundFoot, roundFoot);
+	motion.paintGround(g, ground);
 	sketch.paint(g);
 	handles = area.getHeight() >= HELD_FROM ? sketch.getHandles() : std::vector<ui::BodyHandle>();
 	placed = sketch.placed();

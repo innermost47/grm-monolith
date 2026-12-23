@@ -7,7 +7,7 @@
 #include "../core/ModulePower.hpp"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
-#include "../light/Halo.h"
+#include "../light/WellLight.h"
 #include "../models/ExciterType.hpp"
 #include "../models/ui.hpp"
 #include "Swing.h"
@@ -15,7 +15,7 @@
 namespace
 {
 	constexpr double FRAME = 1.0 / 60.0;
-	constexpr float EMPTY_LUNGS = 0.8f; // of the radius of a halo
+	constexpr float EMPTY_LUNGS = 0.8f; // of the radius of a disc
 }
 
 BodyMotion::BodyMotion(UiContext &context, int m) : ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), figure(context, m), strings(context, m) { read(); }
@@ -97,7 +97,7 @@ bool BodyMotion::advance(double elapsed)
 	now.table.relief = ripple.relief();
 	const auto lungs = ui.processor.breath(module);
 	bool changed = std::exchange(relaid, false) || now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling != drawing;
-	changed |= std::exchange(lit, instrument::light::Halo::moves(light())) || lit;
+	changed |= std::exchange(lit, instrument::light::WellLight::moves(light())) || lit;
 	changed |= std::exchange(solved, ui.light.solves()) != ui.light.solves();
 	shown = std::move(seen);
 	breath = lungs.air;
@@ -105,8 +105,10 @@ bool BodyMotion::advance(double elapsed)
 	return changed;
 }
 
-void BodyMotion::paintHalo(juce::Graphics &g, juce::Point<float> centre, float radius) const
+void BodyMotion::paintGround(juce::Graphics &g, const juce::Path &ground) const { instrument::light::WellLight(light(), ui::moduleWell(module), now.colour).paint(g, ground); }
+
+void BodyMotion::paintDisc(juce::Graphics &g, juce::Point<float> centre, float radius) const
 {
 	const float full = breath < 0.0f ? 1.0f : EMPTY_LUNGS + (1.0f - EMPTY_LUNGS) * juce::jlimit(0.0f, 1.0f, breath);
-	instrument::light::Halo(light(), now.colour).paint(g, centre, radius * full);
+	instrument::light::WellLight(light(), ui::moduleWell(module), now.colour).paintGlow(g, centre, radius * full);
 }

@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 #include "../models/GestureRoute.hpp"
-#include "HaloView.h"
+#include "ModuleDisc.h"
 #include "Popover.h"
 
 // Who moves whom. The modules stand around each other; a gesture that reaches another module runs to it as the wave it is, at
@@ -44,18 +44,18 @@ private:
 	};
 	void frame(double elapsedSeconds) override;
 	bool gatherFlows(); // true when they are not the same any more
-	void lay(); // the names, the waves between the halos, and their tags
+	void lay(); // the names, the waves between the discs, and their tags
 	void layFlow(Flow &flow, int lane, int lanes) const;
 	void layTag(Flow &flow, float place, std::vector<juce::Rectangle<float>> &taken) const;
 	void paintFlow(juce::Graphics &g, const Flow &flow) const;
 	const Flow *flowAt(juce::Point<float> position) const;
 	juce::Point<float> centreOf(int module) const, middle() const;
-	bool isLow() const; // too low for names under the halos
+	bool isLow() const; // too low for names under the discs
 	bool crosses(const Flow &flow) const;
-	float haloSide() const;
+	float discSide() const;
 
 	UiContext &ui;
-	std::vector<std::unique_ptr<HaloView>> halos;
+	std::vector<std::unique_ptr<ModuleDisc>> discs;
 	std::vector<Thread> threads;
 	std::vector<Flow> flows;
 	std::vector<Caption> captions;

@@ -5,7 +5,7 @@
 #include "widgets/BodyView.h"
 #include "widgets/DockGrip.h"
 #include "widgets/KeyboardDock.h"
-#include "widgets/HaloView.h"
+#include "widgets/ModuleDisc.h"
 #include "widgets/PhraseKeys.h"
 #include "widgets/PhraseRoll.h"
 #include "widgets/RoomPlan.h"
@@ -329,7 +329,7 @@ int main(int argc, char **argv)
 		return 1;
 	second->setSelectedId(2 + SkinEmbers, juce::sendNotificationSync);
 	frames(editor);
-	check(look.skins[1].load() == 1 + SkinEmbers && named<HaloView>(editor, "m2_halo"), "a module takes a skin of its own, seen on its halo");
+	check(look.skins[1].load() == 1 + SkinEmbers && named<ModuleDisc>(editor, "m2_disc"), "a module takes a skin of its own, seen on its halo");
 	check(ui::moduleColour(1) != plain && Skins::id() == SkinLacquer && named<juce::ComboBox>(editor, "look_window"), "the window is drawn again, on the same view");
 	if (argc > 1)
 		preview(editor, juce::String(argv[1]));

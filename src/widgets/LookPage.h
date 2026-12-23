@@ -3,7 +3,7 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "HaloView.h"
+#include "ModuleDisc.h"
 
 // The look of the project: a skin for the window, and for each module its own, mixed at will.
 class LookPage final : public juce::Component, private FrameClock::Listener
@@ -19,7 +19,7 @@ private:
 	void refresh();
 	struct Column
 	{
-		std::unique_ptr<HaloView> picture;
+		std::unique_ptr<ModuleDisc> picture;
 		juce::ComboBox skin;
 		juce::Rectangle<int> bounds;
 	};

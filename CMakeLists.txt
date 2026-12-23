@@ -286,7 +286,7 @@ target_sources(GrmMonolith PRIVATE
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
-    src/light/Halo.cpp
+    src/light/WellLight.cpp
     src/light/TableRipple.cpp
     src/widgets/BodyMotion.cpp
     src/widgets/StringsMotion.cpp
@@ -322,7 +322,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/Popover.cpp
     src/widgets/GestureTabs.cpp
     src/widgets/GesturesPage.cpp
-    src/widgets/HaloView.cpp
+    src/widgets/ModuleDisc.cpp
     src/widgets/IconButton.cpp
     src/widgets/KeyboardDock.cpp
     src/widgets/KeyRangeSettings.cpp

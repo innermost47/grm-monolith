@@ -5,6 +5,7 @@
 #include "core/ChikariConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include "core/TarabConstants.hpp"
+#include "light/WellLight.h"
 #include "style/BodySketch.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/BodyView.h"
@@ -428,6 +429,25 @@ namespace
 		const bool gone = held(page && named<ResponseView>(*page, "Body response") == nullptr && control<ParamMenu>(*page, "m1_body_wood") == nullptr, __LINE__);
 		return curve && knobs && gone;
 	}
+
+	// The ground lives with the sound, and stays a ground: what it holds is read over it, however loud.
+	bool groundLives()
+	{
+		using namespace instrument::light;
+		const auto dark = juce::Colour(ui::palette().obsidian), colour = ui::moduleColour(0);
+		auto heard = std::make_unique<LightBoard::Module>();
+		const WellLight ground(*heard, dark, colour);
+		for (int p = 0; p < PITCHES; ++p)
+			heard->hz[static_cast<std::size_t>(p)] = static_cast<float>(20.0 * std::exp2(static_cast<double>(p) / PER_OCTAVE));
+		if (ground.at(0.0f) != dark || WellLight::moves(*heard))
+			return false;
+		const auto changed = [&](float height) { return ground.at(height).getPerceivedBrightness() - dark.getPerceivedBrightness(); };
+		heard->level[PER_OCTAVE] = 0.9f; // a low note
+		heard->loudness = 0.5f;
+		const float foot = changed(0.0f), top = changed(1.0f);
+		heard->level.fill(1.0f);
+		return WellLight::moves(*heard) && foot > 0.02f && top < 0.3f * foot && changed(0.5f) > foot && ground.at(0.5f).getPerceivedBrightness() < 0.45f;
+	}
 }
 
 int main()
@@ -452,5 +472,6 @@ int main()
 	check(movesAlone(bench), "a string moves from its bridge to the finger, and nothing else");
 	check(woodMoves(bench), "the wood moves inside its rim");
 	check(answers(bench), "the page of the body draws what it sends");
+	check(groundLives(), "its ground lives with the sound, softly");
 	return passed ? 0 : 1;
 }

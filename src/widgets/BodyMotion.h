@@ -17,7 +17,8 @@ public:
 	bool advance(double elapsedSeconds); // true when it must be drawn again
 	const ui::BodyPose &pose() const { return now; }
 	const instrument::light::LightBoard::Module &light() const;
-	void paintHalo(juce::Graphics &g, juce::Point<float> centre, float radius) const; // full lungs, full radius
+	void paintGround(juce::Graphics &g, const juce::Path &ground) const; // what it is drawn on, lit by what it sounds
+	void paintDisc(juce::Graphics &g, juce::Point<float> centre, float radius) const; // the same without a frame, fading into what is behind: full lungs, full radius
 	float air() const { return breath; } // 0 to 1; negative when nobody blows
 	bool inhaling() const { return drawing; }
 

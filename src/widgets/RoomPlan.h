@@ -5,7 +5,7 @@
 #include <vector>
 #include "ModulePlace.h"
 
-// The room seen from above, around the listener: each module where its pan and its distance put it, in its halo.
+// The room seen from above, around the listener: each module where its pan and its distance put it, in its light.
 // Distances are drawn on a logarithmic scale, as the ear hears them: walls look bent because they are far at their corners.
 // The wheel comes closer to what is under the mouse, a drag of the floor moves the sheet; both are kept with the session.
 class RoomPlan final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
