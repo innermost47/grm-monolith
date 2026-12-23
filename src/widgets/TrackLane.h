@@ -4,17 +4,18 @@
 #include <functional>
 #include "../core/PhraseBank.h"
 #include "../models/SequencerData.h"
-#include "DrumKit.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
 #include "LaneLoop.h"
 #include "LanePhrase.h"
 #include "ModuleControlWatcher.h"
+#include "StepCurveLanes.h"
 #include "UiContext.h"
 #include "Wheel.h"
 
 // One module in the sequencer: its instrument, its buttons, then its steps, one round stroke each. A stroke stands where the body is struck,
 // is as wide as it is strong and as full as it is hard; the letter under it makes it slide into the next one. A track that plays a phrase has it in place of the steps.
+// In detail, the curves of the steps stand under them.
 class TrackLane final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
@@ -23,6 +24,8 @@ public:
 
 	instrument::ControlView control(int target) const; // what a knob means on this track (StepCurves)
 	LaneLoop &getLoop() { return loop; }
+	void setDetailed(bool wanted);
+	StepCurveLanes *getCurves() const { return curves.get(); } // in detail
 	std::function<void(int target)> onPhrase; // the roll of this track is asked for, with this curve or NOTE_LANE
 
 	juce::Point<float> strokeAt(int step) const; // the centre of a step's stroke
@@ -44,13 +47,13 @@ private:
 	int first() const { return loop.first(); } // of the steps shown, and the one after them
 	int last() const { return loop.end(); }
 	int playhead() const; // the step that sounds, -1 for none
+	int curvesHeight() const;
+	int laneHeight() const { return getHeight() - curvesHeight(); }
 	juce::Rectangle<float> stepsArea() const;
 	juce::Rectangle<float> column(int step) const;
 	float radiusOf(const instrument::StepState &step) const;
 	bool isLit(int step) const { return data.steps(module)[static_cast<size_t>(step)].gate.load(); }
 	int stepAt(float x) const;
-	float strikeOf(const instrument::StepState &step) const; // where the body is struck, as the height of its stroke
-	void strikeAt(instrument::StepState &step, float height) const;
 	juce::String nameOf(const instrument::StepState &step) const; // of its note, or of the stroke of a drum
 	void paintStep(juce::Graphics &g, int step, bool sounding, bool heard) const;
 	void refreshButtons();
@@ -65,10 +68,11 @@ private:
 	const juce::Colour colour;
 	instrument::SequencerData &data;
 	ModuleControlWatcher watcher;
-	const std::atomic<float> *position;
-	const DrumKit kit;
+	const StepHand hand;
+	const DrumKit &kit; // of the hand
 	InstrumentName instrument;
 	LanePhrase written;
+	std::unique_ptr<StepCurveLanes> curves;
 	LaneLoop loop; // its length, and which of its steps are shown
 	IconButton launch, solo, mute, phrase, more;
 	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room

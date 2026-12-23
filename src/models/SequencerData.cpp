@@ -133,8 +133,8 @@ namespace instrument
 		{
 			for (auto &s : steps(pattern, t))
 				resetStep(s, t);
-			for (auto &target : curveTargets(pattern, t))
-				target.store(LfoNone);
+			for (size_t c = 0; c < SEQ_CURVES; ++c)
+				curveTargets(pattern, t)[c].store(StepCurves::DEFAULTS[c]);
 		}
 		sounds.clear(pattern);
 		phrases.clear(pattern);
@@ -153,8 +153,8 @@ namespace instrument
 		{
 			if (phrases.get(pattern, t))
 				return true;
-			for (const auto &target : patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)])
-				if (target.load() != LfoNone)
+			for (size_t c = 0; c < SEQ_CURVES; ++c)
+				if (patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][c].load() != StepCurves::DEFAULTS[c])
 					return true;
 			for (const auto &s : steps(pattern, t))
 				if (!isUntouched(s, t))
@@ -206,8 +206,10 @@ namespace instrument
 			trackXml->setAttribute("index", t);
 			trackXml->setAttribute("bars", patterns[pattern].bars[static_cast<size_t>(t)].load());
 			for (int c = 0; c < SEQ_CURVES; ++c)
-				if (const auto knob = StepCurves::suffix(patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][static_cast<size_t>(c)].load()); !knob.empty())
-					trackXml->setAttribute("curve" + juce::String(c + 1), juce::String(knob));
+			{
+				const auto knob = StepCurves::suffix(patterns[static_cast<size_t>(pattern)].curveTargets[static_cast<size_t>(t)][static_cast<size_t>(c)].load());
+				trackXml->setAttribute("curve" + juce::String(c + 1), knob.empty() ? juce::String("none") : juce::String(knob));
+			}
 			for (int s = 0; s < SEQ_CAPACITY; ++s)
 			{
 				const auto &step = steps(pattern, t)[static_cast<size_t>(s)];
@@ -396,6 +398,14 @@ namespace instrument
 					step.curves[static_cast<size_t>(c)].store(juce::jlimit(0.0f, 1.0f,
 						static_cast<float>(stepXml->getDoubleAttribute("c" + juce::String(c + 1), SEQ_CURVE_DEFAULT))));
 			}
+			// An older project says nothing of a curve without a knob: one that was drawn stays without.
+			for (size_t c = 0; c < SEQ_CURVES; ++c)
+				if (!trackXml->hasAttribute("curve" + juce::String(static_cast<int>(c) + 1)))
+				{
+					const auto &all = steps(pattern, t);
+					const bool flat = std::all_of(all.begin(), all.end(), [c](const auto &s) { return s.curves[c].load() == SEQ_CURVE_DEFAULT; });
+					curveTargets(pattern, t)[c].store(flat ? StepCurves::DEFAULTS[c] : LfoNone);
+				}
 		}
 	}
 

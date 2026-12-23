@@ -3,7 +3,7 @@
 #pragma once
 #include <JuceHeader.h>
 
-// The light veils of matter laid over the flat colours: cloth on the panels, wood behind them.
+// The light veils of matter laid over the flat colours: cloth on the panels, wood on what is made of it.
 // Each is drawn once from noise, repeats without a seam, and is shared by every window.
 class Textures
 {

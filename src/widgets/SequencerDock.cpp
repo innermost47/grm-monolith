@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 108, TIGHT_LANE = 82, LEAST_LANE = 66, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240;
+	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 108, TIGHT_LANE = 82, LEAST_LANE = 66, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230;
 	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
 	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
 	constexpr int lanesHeight(int lane) { return HEADER + ROWS * (lane + GAP) + GAP; }
@@ -14,6 +14,7 @@ namespace
 
 SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), patterns(context),
+	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
 	  follow(ui::IconId::crosshair, "The steps and the phrases follow the playhead", IconButton::Behaviour::toggle), dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
 	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
 {
@@ -34,6 +35,10 @@ SequencerDock::SequencerDock(UiContext &context)
 	eraser.setName("clear_all");
 	dice.onClick = [change] { change(&instrument::SequencerData::randomizeAll); };
 	eraser.onClick = [change] { change(&instrument::SequencerData::clearAll); };
+	whole.setName("Every track");
+	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
+	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
+	addChildComponent(whole);
 	follow.setName("Lanes follow");
 	follow.setToggleState(ui.view.pagesFollow.load(), juce::dontSendNotification);
 	follow.onClick = [this] { ui.view.pagesFollow.store(follow.getToggleState()); };
@@ -58,20 +63,37 @@ SequencerDock::SequencerDock(UiContext &context)
 		if (onHeightChange)
 			onHeightChange();
 	};
+	ui.frames.add(this);
+}
+
+SequencerDock::~SequencerDock() { ui.frames.remove(this); }
+
+int SequencerDock::wantedTrack() const { return inFocus() && ui.view.trackDetail.load() ? ui.view.module.load() : -1; }
+
+void SequencerDock::frame(double)
+{
+	const int before = detailed;
+	if (wantedTrack() == before && inFocus() == whole.isVisible())
+		return;
+	resized();
+	if ((before >= 0) != (detailed >= 0) && onHeightChange)
+		onHeightChange();
 }
 
 int SequencerDock::preferredHeight(bool tight) const
 {
 	if (holdsPhrase())
 		return tight ? TIGHT_PHRASE : PHRASE_HEIGHT;
+	if (wantedTrack() >= 0)
+		return tight ? TIGHT_DETAIL : DETAIL;
 	return lanesHeight(tight ? TIGHT_LANE : LANE);
 }
 
 int SequencerDock::usualHeight(int shared, int) const { return preferredHeight(shared - preferredHeight(false) < ROOMY_VIEW); }
 
-int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : lanesHeight(LEAST_LANE); }
+int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : wantedTrack() >= 0 ? LEAST_DETAIL : lanesHeight(LEAST_LANE); }
 
-std::atomic<int> &SequencerDock::chosenHeight() const { return holdsPhrase() ? ui.view.phraseHeight : ui.view.stepsHeight; }
+std::atomic<int> &SequencerDock::chosenHeight() const { return holdsPhrase() ? ui.view.phraseHeight : wantedTrack() >= 0 ? ui.view.detailHeight : ui.view.stepsHeight; }
 
 void SequencerDock::touched(const juce::String &parameterId)
 {
@@ -101,11 +123,15 @@ void SequencerDock::paint(juce::Graphics &g)
 
 void SequencerDock::resized()
 {
+	detailed = wantedTrack();
+	whole.setVisible(inFocus());
 	auto area = getLocalBounds().reduced(12, 0);
 	auto header = area.removeFromTop(HEADER).reduced(0, 7);
 	header.removeFromLeft(84);
-	for (auto *button : {&eraser, &dice, &follow})
+	for (auto *button : {&eraser, &dice, &follow, &whole})
 	{
+		if (!button->isVisible())
+			continue;
 		button->setBounds(header.removeFromRight(header.getHeight()));
 		header.removeFromRight(6);
 	}
@@ -117,7 +143,12 @@ void SequencerDock::resized()
 	const int height = (area.getHeight() - (ROWS - 1) * GAP) / ROWS, width = (area.getWidth() - (COLUMNS - 1) * GAP) / COLUMNS;
 	for (int m = 0; m < static_cast<int>(lanes.size()); ++m)
 	{
-		lanes[static_cast<size_t>(m)]->setVisible(!open);
-		lanes[static_cast<size_t>(m)]->setBounds(area.getX() + (m % COLUMNS) * (width + GAP), area.getY() + (m / COLUMNS) * (height + GAP), width, height);
+		auto &one = *lanes[static_cast<size_t>(m)];
+		one.setDetailed(m == detailed);
+		one.setVisible(!open && (detailed < 0 || m == detailed));
+		if (m == detailed)
+			one.setBounds(area);
+		else
+			one.setBounds(area.getX() + (m % COLUMNS) * (width + GAP), area.getY() + (m / COLUMNS) * (height + GAP), width, height);
 	}
 }

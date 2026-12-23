@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "../models/StepState.hpp"
+#include "DrumKit.h"
+#include "UiContext.h"
+
+// Where the steps of a track strike the body of its module and how hard, from 0 to 1, as the interface draws and writes them.
+class StepHand
+{
+public:
+	StepHand(UiContext &context, int module);
+
+	const DrumKit &kit() const { return drum; }
+	float knob() const { return position->load(); } // where the module strikes, that a step may follow
+
+	float strike(const instrument::StepState &step) const; // on a drum, where the hand lands
+	void strikeAt(instrument::StepState &step, float place) const;
+	static float hardness(const instrument::StepState &step);
+
+private:
+	const DrumKit drum;
+	const std::atomic<float> *position;
+};

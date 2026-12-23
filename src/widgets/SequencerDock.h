@@ -9,10 +9,12 @@
 #include "TrackLane.h"
 
 // The sequencer under a view: the pattern bank, one lane a module, and the phrase of a track over them when it is opened.
-class SequencerDock final : public DockedPanel
+// In Focus, the track of its module alone, in detail.
+class SequencerDock final : public DockedPanel, private FrameClock::Listener
 {
 public:
 	explicit SequencerDock(UiContext &context);
+	~SequencerDock() override;
 
 	int leastHeight() const override;
 	int usualHeight(int shared, int panels) const override; // whatever the number of modules
@@ -28,12 +30,16 @@ public:
 	void resized() override;
 
 private:
+	void frame(double elapsedSeconds) override;
 	int preferredHeight(bool tight) const;
+	bool inFocus() const { return ui.view.shown() == instrument::MainView::Focus; }
+	int wantedTrack() const; // in detail, -1 for all of them
 
 	UiContext &ui;
 	instrument::SequencerData &data;
 	PatternSelector patterns;
-	IconButton follow, dice, eraser;
+	IconButton whole, follow, dice, eraser;
+	int detailed = -1;
 	std::vector<std::unique_ptr<TrackLane>> lanes;
 	PhraseEditor phraseEditor;
 };

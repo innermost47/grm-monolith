@@ -21,6 +21,7 @@ namespace
 		explicit Window(const juce::File &folder) : processor(std::make_unique<GrmMonolithAudioProcessor>(folder))
 		{
 			processor->viewState().mixer.store(true);
+			processor->viewState().trackDetail.store(false); // every track, in Focus too
 			editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
 			openAside(*editor);
 			frames(*editor);

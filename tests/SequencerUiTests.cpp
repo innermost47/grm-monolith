@@ -159,6 +159,26 @@ int main()
 	w.click(drum, second);
 	check(data.steps(2)[1].note.load() == 36, "a silent key gives way to the first that plays");
 
+	// In Focus, one track in detail.
+	showView(*w.processor, *w.editor, MainView::Focus);
+	w.processor->viewState().module.store(2);
+	frames(*w.editor);
+	const auto shown = [&](int module) { return named<TrackLane>(*w.editor, "m" + juce::String(module + 1) + "_track") != nullptr; };
+	check(!shown(0) && !shown(1) && shown(2) && !shown(3) && drum.getCurves() != nullptr, "Focus shows the track of its module, with its curves");
+	const auto lined = [&](int s) { return drum.getLocalArea(drum.getCurves(), drum.getCurves()->barBounds(0, s).toNearestInt()).toFloat().getCentreX() - drum.field(s).getCentreX(); };
+	check(std::abs(lined(0)) < 1.5f && std::abs(lined(15)) < 1.5f, "each curve stands under its steps");
+	w.processor->viewState().module.store(1);
+	frames(*w.editor);
+	check(shown(1) && !shown(2) && drum.getCurves() == nullptr, "and follows it");
+	const bool there = named<juce::Button>(*w.editor, "Every track") != nullptr;
+	w.processor->viewState().trackDetail.store(false);
+	frames(*w.editor);
+	check(there && shown(0) && shown(3) && lane.getCurves() == nullptr, "a button shows them all");
+	w.processor->viewState().trackDetail.store(true);
+	showView(*w.processor, *w.editor, MainView::Overview);
+	frames(*w.editor);
+	check(shown(0) && shown(3) && lane.getCurves() == nullptr, "elsewhere they are simple");
+
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
 	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && w.processor->viewState().roll[1].load() == 0, "one is taken, the phrase is back");

@@ -6,9 +6,10 @@ StepEditor::StepEditor(std::unique_ptr<juce::Component> picker, std::unique_ptr<
 	: notes(std::move(picker)), curves(std::move(curveLanes))
 {
 	addAndMakeVisible(*notes);
-	addAndMakeVisible(*curves);
+	if (curves != nullptr)
+		addAndMakeVisible(*curves);
 	const int width = std::max(notes->getWidth(), dimensions.stepEditorMinWidth);
-	setSize(width, notes->getHeight() + StepCurveLanes::LANES * juce::roundToInt(static_cast<float>(width) * dimensions.stepLaneAspect));
+	setSize(width, notes->getHeight() + (curves != nullptr ? StepCurveLanes::LANES * juce::roundToInt(static_cast<float>(width) * dimensions.stepLaneAspect) : 0));
 }
 
 void StepEditor::show(juce::Component &from, juce::Rectangle<int> target, std::unique_ptr<StepEditor> editor)
@@ -25,5 +26,6 @@ void StepEditor::resized()
 {
 	auto area = getLocalBounds();
 	notes->setBounds(area.removeFromTop(notes->getHeight()).withSizeKeepingCentre(notes->getWidth(), notes->getHeight()));
-	curves->setBounds(area.reduced(dimensions.notePickerPadding, 0).withTrimmedBottom(dimensions.notePickerPadding));
+	if (curves != nullptr)
+		curves->setBounds(area.reduced(dimensions.notePickerPadding, 0).withTrimmedBottom(dimensions.notePickerPadding));
 }

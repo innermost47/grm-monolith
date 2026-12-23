@@ -11,18 +11,24 @@
 #include "../models/ControlView.hpp"
 #include "../models/SequencerData.h"
 #include "../models/ui.hpp"
+#include "StepHand.h"
 
-// The four curves of a track, one bar per step: the velocity, and three on knobs picked from a menu. A drag draws
-// across the steps; a right click brings a step back to the knob's own setting.
+// The curves of a track, one bar per step: how hard, where and with what it strikes, then three on knobs picked from a menu.
+// A drag draws across the steps; a right click brings a step back to the setting of its module.
 class StepCurveLanes : public juce::Component, public juce::SettableTooltipClient
 {
 public:
 	using ControlOf = std::function<instrument::ControlView(int track, int target)>;
-	static constexpr int LANES = 1 + instrument::SEQ_CURVES;
+	enum Own { Velocity, Strike, Hardness, OWN }; // what every step has; the knobs come after
+	static constexpr int LANES = OWN + instrument::SEQ_CURVES;
 
-	// Shows the steps `shown` of the edited pattern; `step` is the one being edited.
-	StepCurveLanes(instrument::SequencerData &data, instrument::EditHistory &history, ControlOf controls, int track, int step,
-		juce::Range<int> shown, juce::Colour accent);
+	// Shows the steps `shown` of the edited pattern; `step` is the one being edited, or none (-1).
+	StepCurveLanes(UiContext &context, ControlOf controls, int track, int step, juce::Range<int> shown, juce::Colour accent);
+
+	void showSteps(juce::Range<int> visible);
+	void setPlaying(int step);
+	void setColumns(float from, float to); // px: the steps stand there, under those of their lane
+	juce::Rectangle<float> barBounds(int lane, int step) const;
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
@@ -34,26 +40,30 @@ private:
 	struct Reading
 	{
 		std::array<float, LANES> share{};
-		bool gate = false;
-		bool operator==(const Reading &o) const { return share == o.share && gate == o.gate; }
+		bool gate = false, follows[OWN]{}; // the setting of the module
+		bool operator==(const Reading &o) const { return share == o.share && gate == o.gate && follows[Strike] == o.follows[Strike] && follows[Hardness] == o.follows[Hardness]; }
 	};
 
 	void fillMenus();
 	void refresh();
 	Reading read(int step) const;
-	bool aimed(int lane) const { return lane == 0 || targets[static_cast<size_t>(lane - 1)] != instrument::LfoNone; }
+	bool aimed(int lane) const { return heard[static_cast<size_t>(lane)]; } // at a knob one can hear
 	juce::Rectangle<float> laneBounds(int lane) const;
-	juce::Rectangle<float> barBounds(int lane, int step) const;
 	void draw(juce::Point<float> from, juce::Point<float> to, bool reset);
 	void write(int step, float share);
+	void giveBack(int step);
 
 	instrument::SequencerData &data;
 	instrument::EditHistory &edits;
 	const ControlOf controlOf;
 	const int track, current;
-	const juce::Range<int> steps;
+	const StepHand hand;
+	juce::Range<int> steps;
 	const juce::Colour accent;
-	juce::Label velocity;
+	std::array<juce::Label, OWN> names;
+	std::array<bool, LANES> heard{};
+	float columnsFrom = -1.0f, columnsTo = -1.0f; // px, where they were asked for
+	int playing = -1;
 	std::array<juce::ComboBox, instrument::SEQ_CURVES> menus;
 	std::array<int, instrument::SEQ_CURVES> targets{};
 	std::vector<Reading> shown;

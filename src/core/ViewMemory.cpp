@@ -28,12 +28,14 @@ namespace instrument
 				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);
 			number("stepsHeight", s.stepsHeight, TALLEST);
 			number("phraseHeight", s.phraseHeight, TALLEST);
+			number("detailHeight", s.detailHeight, TALLEST);
 			number("keyboardHeight", s.keyboardHeight, TALLEST);
 			number("mixerHeight", s.mixerHeight, TALLEST);
 			real("roomZoom", s.room.zoom, 1.0f, RoomFraming::MOST);
 			real("roomX", s.room.x, -FARTHEST, FARTHEST);
 			real("roomY", s.room.y, -FARTHEST, FARTHEST);
 			flag("pagesFollow", s.pagesFollow);
+			flag("trackDetail", s.trackDetail);
 			flag("phraseWhole", s.phraseWhole);
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);

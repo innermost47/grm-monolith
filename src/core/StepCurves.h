@@ -16,6 +16,8 @@ namespace instrument
 		static constexpr int DAMPER = LfoRateBase;
 		static constexpr int TARGET_COUNT = DAMPER + 1; // 0 is no target
 
+		static constexpr int DEFAULTS[SEQ_CURVES] = {DAMPER, LfoNone, LfoNone};
+
 		// Strike point and hardness already have their own lane in every step.
 		static bool offers(int target);
 		// The parameter's name without its module; what a session saves, the numbers may move.

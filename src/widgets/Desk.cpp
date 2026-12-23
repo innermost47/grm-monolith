@@ -3,7 +3,6 @@
 #include "Desk.h"
 #include "../PluginProcessor.h"
 #include "../models/ui.hpp"
-#include "../style/Textures.h"
 #include "FocusPage.h"
 #include "GesturesPage.h"
 #include "LookPage.h"
@@ -109,7 +108,6 @@ bool Desk::setFullScreen(bool on)
 void Desk::paint(juce::Graphics &g)
 {
 	g.fillAll(juce::Colour(ui::palette().obsidian));
-	Textures::lay(g, Textures::getInstance().wood());
 }
 
 std::vector<int> Desk::heightsOf(const std::vector<DockedPanel *> &docked, int shared) const

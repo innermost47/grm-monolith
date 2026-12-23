@@ -244,7 +244,10 @@ int main(int argc, char **argv)
 		twin->setStateInformation(kept.getData(), static_cast<int>(kept.getSize()));
 		check(twin->viewState().phraseHeight.load() == phrase + 150 && twin->viewState().phraseWhole.load() && twin->viewState().stepsHeight.load() == 0, "a session keeps the heights");
 		press(editor, "Close");
-		check(dock->getHeight() == usual, "the lanes have a height of their own");
+		const int detail = dock->getHeight();
+		press(editor, "Overview");
+		frames(editor);
+		check(detail > usual && dock->getHeight() == usual, "the lanes have a height of their own");
 	}
 
 	// The room: a module pulled aside takes its sound with it.

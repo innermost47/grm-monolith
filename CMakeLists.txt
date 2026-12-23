@@ -382,6 +382,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/SwitchRow.cpp
     src/widgets/RoomPage.cpp
     src/widgets/StepCurveLanes.cpp
+    src/widgets/StepHand.cpp
     src/widgets/StepEditor.cpp
     src/widgets/LoopDial.cpp
     src/widgets/LaneLoop.cpp

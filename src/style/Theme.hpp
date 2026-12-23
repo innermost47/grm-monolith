@@ -241,7 +241,9 @@ namespace grm
 			if (!button.isEnabled())
 				alpha = opacity.alpha03;
 
-			const auto glyphArea = button.getLocalBounds().toFloat().reduced(static_cast<float>(dimensions.iconButtonPadding));
+			constexpr float MOST_PADDING = 0.22f; // of a small button
+			const float side = static_cast<float>(juce::jmin(button.getWidth(), button.getHeight()));
+			const auto glyphArea = button.getLocalBounds().toFloat().reduced(juce::jmin(static_cast<float>(dimensions.iconButtonPadding), MOST_PADDING * side));
 			IconLibrary::getInstance().draw(g, button.getShownIcon(), glyphArea, button.findColour(isOn ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId).withAlpha(alpha));
 		}
 

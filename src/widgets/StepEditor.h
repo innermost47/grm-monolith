@@ -6,7 +6,7 @@
 #include "NoteGridPicker.h"
 #include "StepCurveLanes.h"
 
-// The window of a sequencer step: its note or its stroke above, the curves of its track below.
+// The window of a sequencer step: its note or its stroke above, the curves of its track below, unless they are already in sight.
 class StepEditor : public juce::Component
 {
 public:

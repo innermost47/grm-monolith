@@ -45,13 +45,23 @@ int main(int argc, char **argv)
 	const float left = width * 0.3f + 4.0f, bar = (width - left) / instrument::SEQ_STEPS;
 	const auto at = [&](int lane, int step, float height)
 	{ return juce::Point<float>(left + (static_cast<float>(step) + 0.5f) * bar, row * static_cast<float>(lane + 1) - (row - 4.0f) * height); };
+	constexpr int FREE = StepCurveLanes::OWN; // the first curve with a menu
+	const auto &third = data.steps(0)[2];
 	const auto share = [&](int step) { return data.steps(0)[static_cast<size_t>(step)].curves[0].load(); };
 
-	dragMouse(*lanes, at(1, 0, 0.5f), at(1, 4, 0.5f));
-	check(share(2) == 1.0f, "a curve without a knob cannot be drawn");
+	check(knob->getSelectedId() == instrument::StepCurves::DAMPER + 1, "the first free curve is on the damper");
+	dragMouse(*lanes, at(FREE + 1, 0, 0.5f), at(FREE + 1, 4, 0.5f));
+	check(third.curves[1].load() == 1.0f, "a curve without a knob cannot be drawn");
+	dragMouse(*lanes, at(StepCurveLanes::Strike, 2, 0.8f), at(StepCurveLanes::Strike, 2, 0.8f));
+	dragMouse(*lanes, at(StepCurveLanes::Hardness, 2, 0.3f), at(StepCurveLanes::Hardness, 2, 0.3f));
+	check(std::abs(third.strikeZone.load() - 0.8f) < 0.05f && std::abs(third.hardness.load() - 0.3f) < 0.05f, "where it strikes and how hard have their curves");
+	const auto back = at(StepCurveLanes::Strike, 2, 0.8f);
+	lanes->mouseDown(mouse(*lanes, back, back, juce::ModifierKeys(juce::ModifierKeys::rightButtonModifier), 1, false));
+	lanes->mouseUp(mouse(*lanes, back, back, {}, 1, false));
+	check(third.strikeZone.load() == instrument::SEQ_ARTICULATION_INHERIT, "a right click gives them back to the module");
 	knob->setSelectedId(instrument::LfoForce + 1, juce::sendNotificationSync);
 	check(data.curveTargets(0)[0].load() == instrument::LfoForce, "the menu gives the curve its knob");
-	dragMouse(*lanes, at(1, 0, 0.02f), at(1, 15, 0.98f));
+	dragMouse(*lanes, at(FREE, 0, 0.02f), at(FREE, 15, 0.98f));
 	bool rising = true;
 	for (int s = 1; s < instrument::SEQ_STEPS; ++s)
 		rising &= share(s) > share(s - 1);
@@ -61,9 +71,9 @@ int main(int argc, char **argv)
 	check(processor->edits().move(false) && data.steps(0)[5].velocity.load() == instrument::SEQ_DEFAULT_VELOCITY && processor->edits().move(false) && share(0) == 1.0f,
 		"each drag is one undo");
 	processor->edits().move(true);
-	const auto third = at(1, 3, 0.3f);
-	lanes->mouseDown(mouse(*lanes, third, third, juce::ModifierKeys(juce::ModifierKeys::rightButtonModifier), 1, false));
-	lanes->mouseUp(mouse(*lanes, third, third, {}, 1, false));
+	const auto fourth = at(FREE, 3, 0.3f);
+	lanes->mouseDown(mouse(*lanes, fourth, fourth, juce::ModifierKeys(juce::ModifierKeys::rightButtonModifier), 1, false));
+	lanes->mouseUp(mouse(*lanes, fourth, fourth, {}, 1, false));
 	check(share(3) == 1.0f && share(2) < 0.5f, "a right click gives a step back the knob's setting");
 
 	if (auto *second = named<juce::ComboBox>(editor, "Step curve 2"))
@@ -71,6 +81,15 @@ int main(int argc, char **argv)
 		second->setSelectedId(instrument::StepCurves::DAMPER + 1, juce::sendNotificationSync);
 		check(data.curveTargets(0)[1].load() == instrument::StepCurves::DAMPER && second->getText().isNotEmpty(), "the damper is among the knobs");
 	}
+	// A project from before the damper came first.
+	auto old = data.toXml();
+	for (auto *pattern : old->getChildWithTagNameIterator("PATTERN"))
+		for (auto *one : pattern->getChildWithTagNameIterator("TRACK"))
+			for (const char *name : {"curve1", "curve2", "curve3"})
+				one->removeAttribute(name);
+	auto read = std::make_unique<instrument::SequencerData>();
+	read->fromXml(*old);
+	check(read->curveTargets(0)[0].load() == instrument::LfoNone && read->curveTargets(1)[0].load() == instrument::StepCurves::DAMPER, "in an older project, a curve drawn without a knob still moves none");
 	if (argc > 1)
 		preview(editor, argv[1]);
 	std::printf("%s\n", passed ? "PASSED" : "FAILED");

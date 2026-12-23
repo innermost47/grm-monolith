@@ -11,7 +11,7 @@ using instrument::TrackBars;
 
 namespace
 {
-	constexpr int GAP = 2, BUTTON = 20, DIAL = 46;
+	constexpr int GAP = 2, BUTTON = 18, DIAL = 38, TOP = 5;
 	enum Item { Repeat = 1, Remove, Length }; // then a line for each length
 }
 
@@ -148,9 +148,9 @@ void LaneLoop::showMenu()
 void LaneLoop::resized()
 {
 	const int side = juce::jmin(DIAL, getWidth(), getHeight() - BUTTON - GAP);
-	auto area = getLocalBounds().withSizeKeepingCentre(getWidth(), side + GAP + BUTTON);
+	auto area = getLocalBounds().withTrimmedTop(juce::jmin(TOP, getHeight() - side - GAP - BUTTON));
 	dial.setBounds(area.removeFromTop(side).withSizeKeepingCentre(side, side));
-	auto row = area.removeFromBottom(BUTTON).withSizeKeepingCentre(2 * BUTTON + GAP, BUTTON);
+	auto row = area.withTrimmedTop(GAP).removeFromTop(BUTTON).withSizeKeepingCentre(2 * BUTTON + GAP, BUTTON);
 	less.setBounds(row.removeFromLeft(BUTTON));
 	more.setBounds(row.removeFromRight(BUTTON));
 }

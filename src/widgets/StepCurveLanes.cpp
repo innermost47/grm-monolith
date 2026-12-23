@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "StepCurveLanes.h"
+#include "../PluginProcessor.h"
 #include <algorithm>
 #include <cmath>
 
 namespace
 {
 	constexpr float NAME_SHARE = 0.3f; // of the width, for the names of the curves
-	constexpr float LANE_GAP = 4.0f, BAR_GAP = 1.0f, BAR_CORNER = 1.5f;
+	constexpr float LANE_GAP = 4.0f, BAR_GAP = 1.0f, MOST_CORNER = 5.0f;
+	constexpr float FOLLOWING = 0.5f; // opacity of a bar that is where the module has it
 	constexpr int NO_TARGET_ID = 1; // a target's id in the menus is its number after this one
 }
 
-StepCurveLanes::StepCurveLanes(instrument::SequencerData &sequencer, instrument::EditHistory &history, ControlOf controls, int trackIndex,
-							   int step, juce::Range<int> visible, juce::Colour colour)
-	: data(sequencer), edits(history), controlOf(std::move(controls)), track(trackIndex), current(step), steps(visible), accent(colour),
+StepCurveLanes::StepCurveLanes(UiContext &context, ControlOf controls, int trackIndex, int step, juce::Range<int> visible, juce::Colour colour)
+	: data(context.processor.getSequencerData()), edits(context.processor.edits()), controlOf(std::move(controls)), track(trackIndex), current(step),
+	  hand(context, trackIndex), steps(visible), accent(colour),
 	  shown(static_cast<size_t>(visible.getLength())), vblankAttachment(this, [this] { refresh(); })
 {
 	setName("Step curves");
-	setTooltip("Drag across the steps to draw. The knob sets what a full bar means; right-click a step to give it back that setting.");
-	velocity.setText("Velocity", juce::dontSendNotification);
-	velocity.setColour(juce::Label::textColourId, juce::Colour(palette.warmWhite));
-	addAndMakeVisible(velocity);
+	setTooltip("Drag across the steps to draw; right-click a step to give it back the setting of its module. Under a menu, the knob sets what a full bar means.");
+	for (auto &name : names)
+		addAndMakeVisible(name);
 	for (size_t c = 0; c < menus.size(); ++c)
 	{
 		menus[c].setName("Step curve " + juce::String(c + 1));
@@ -40,6 +41,17 @@ StepCurveLanes::StepCurveLanes(instrument::SequencerData &sequencer, instrument:
 
 void StepCurveLanes::fillMenus()
 {
+	const auto name = [this](int lane, const juce::String &text, bool plays)
+	{
+		heard[static_cast<size_t>(lane)] = plays;
+		auto &label = names[static_cast<size_t>(lane)];
+		label.setText(text, juce::dontSendNotification);
+		label.setColour(juce::Label::textColourId, juce::Colour(plays ? palette.warmWhite : palette.coolGrey));
+	};
+	const auto strike = controlOf(track, instrument::LfoPosition), hardness = controlOf(track, instrument::LfoHardness);
+	name(Velocity, "Velocity", true);
+	name(Strike, strike.label, strike.heard);
+	name(Hardness, hardness.label, hardness.heard);
 	const auto &chosen = data.curveTargets(track);
 	for (size_t c = 0; c < menus.size(); ++c)
 	{
@@ -55,6 +67,7 @@ void StepCurveLanes::fillMenus()
 				menus[c].addItem(view.label, t + NO_TARGET_ID);
 		}
 		menus[c].setSelectedId(targets[c] + NO_TARGET_ID, juce::dontSendNotification);
+		heard[OWN + c] = targets[c] != instrument::LfoNone && controlOf(track, targets[c]).heard;
 	}
 }
 
@@ -63,9 +76,13 @@ StepCurveLanes::Reading StepCurveLanes::read(int step) const
 	const auto &state = data.steps(track)[static_cast<size_t>(step)];
 	Reading reading;
 	reading.gate = state.gate.load();
-	reading.share[0] = state.velocity.load();
+	reading.share[Velocity] = state.velocity.load();
+	reading.share[Strike] = hand.strike(state);
+	reading.share[Hardness] = StepHand::hardness(state);
+	reading.follows[Strike] = state.strikeZone.load() <= instrument::SEQ_ARTICULATION_INHERIT;
+	reading.follows[Hardness] = state.hardness.load() < 0.0f;
 	for (size_t c = 0; c < state.curves.size(); ++c)
-		reading.share[c + 1] = state.curves[c].load();
+		reading.share[OWN + c] = state.curves[c].load();
 	return reading;
 }
 
@@ -94,7 +111,8 @@ juce::Rectangle<float> StepCurveLanes::laneBounds(int lane) const
 {
 	const auto area = getLocalBounds().toFloat();
 	const float height = area.getHeight() / static_cast<float>(LANES);
-	return area.withTrimmedLeft(area.getWidth() * NAME_SHARE + LANE_GAP).withHeight(height).translated(0.0f, height * static_cast<float>(lane)).withTrimmedTop(LANE_GAP);
+	const auto across = columnsTo > columnsFrom ? area.withLeft(columnsFrom).withRight(columnsTo) : area.withTrimmedLeft(area.getWidth() * NAME_SHARE + LANE_GAP);
+	return across.withHeight(height).translated(0.0f, height * static_cast<float>(lane)).withTrimmedTop(LANE_GAP);
 }
 
 juce::Rectangle<float> StepCurveLanes::barBounds(int lane, int step) const
@@ -104,6 +122,34 @@ juce::Rectangle<float> StepCurveLanes::barBounds(int lane, int step) const
 	return area.withWidth(width).translated(width * static_cast<float>(step - steps.getStart()), 0.0f).reduced(BAR_GAP, 0.0f);
 }
 
+void StepCurveLanes::showSteps(juce::Range<int> visible)
+{
+	if (visible == steps)
+		return;
+	steps = visible;
+	shown.assign(static_cast<size_t>(steps.getLength()), {});
+	refresh();
+	repaint();
+}
+
+void StepCurveLanes::setPlaying(int step)
+{
+	const int before = std::exchange(playing, step);
+	if (before == step)
+		return;
+	for (const int one : {before, step})
+		if (steps.contains(one))
+			repaint(barBounds(0, one).withBottom(static_cast<float>(getHeight())).getSmallestIntegerContainer());
+}
+
+void StepCurveLanes::setColumns(float from, float to)
+{
+	columnsFrom = from;
+	columnsTo = to;
+	resized();
+	repaint();
+}
+
 void StepCurveLanes::resized()
 {
 	for (int lane = 0; lane < LANES; ++lane)
@@ -111,10 +157,10 @@ void StepCurveLanes::resized()
 		const auto row = laneBounds(lane);
 		const auto name = juce::Rectangle<float>(0.0f, row.getY(), row.getX() - LANE_GAP, row.getHeight())
 							  .withSizeKeepingCentre(row.getX() - LANE_GAP, std::min(row.getHeight(), static_cast<float>(dimensions.buttonHeight)));
-		if (lane == 0)
-			velocity.setBounds(name.toNearestInt());
+		if (lane < OWN)
+			names[static_cast<size_t>(lane)].setBounds(name.toNearestInt());
 		else
-			menus[static_cast<size_t>(lane - 1)].setBounds(name.toNearestInt());
+			menus[static_cast<size_t>(lane - OWN)].setBounds(name.toNearestInt());
 	}
 }
 
@@ -124,19 +170,20 @@ void StepCurveLanes::paint(juce::Graphics &g)
 		for (int s = steps.getStart(); s < steps.getEnd(); ++s)
 		{
 			const auto bar = barBounds(lane, s);
-			g.setColour(juce::Colour(palette.obsidian).withAlpha(aimed(lane) ? 1.0f : opacity.alpha04));
-			g.fillRoundedRectangle(bar, BAR_CORNER);
+			const float corner = juce::jmin(MOST_CORNER, bar.getWidth() * 0.12f);
+			g.setColour(juce::Colour(s == playing ? palette.darkGrey : palette.obsidian).withAlpha(aimed(lane) ? 1.0f : opacity.alpha04));
+			g.fillRoundedRectangle(bar, corner);
 			const auto &reading = shown[static_cast<size_t>(s - steps.getStart())];
 			if (aimed(lane))
 			{
 				const float height = bar.getHeight() * juce::jlimit(0.0f, 1.0f, reading.share[static_cast<size_t>(lane)]);
-				g.setColour(accent.withAlpha(reading.gate ? 1.0f : opacity.alpha02));
-				g.fillRoundedRectangle(bar.withTop(bar.getBottom() - height), BAR_CORNER);
+				g.setColour(accent.withAlpha(!reading.gate ? opacity.alpha02 : lane < OWN && reading.follows[lane] ? FOLLOWING : 1.0f));
+				g.fillRoundedRectangle(bar.withTop(bar.getBottom() - height), corner);
 			}
 			if (s == current)
 			{
 				g.setColour(juce::Colour(palette.warmWhite));
-				g.drawRoundedRectangle(bar, BAR_CORNER, 1.0f);
+				g.drawRoundedRectangle(bar, corner, 1.0f);
 			}
 		}
 }
@@ -144,10 +191,25 @@ void StepCurveLanes::paint(juce::Graphics &g)
 void StepCurveLanes::write(int step, float share)
 {
 	auto &state = data.steps(track)[static_cast<size_t>(step)];
-	if (drawing == 0)
+	if (drawing == Velocity)
 		instrument::SequencerData::setVelocity(state, share);
+	else if (drawing == Strike)
+		hand.strikeAt(state, share);
+	else if (drawing == Hardness)
+		state.hardness.store(share);
 	else
-		state.curves[static_cast<size_t>(drawing - 1)].store(share);
+		state.curves[static_cast<size_t>(drawing - OWN)].store(share);
+}
+
+void StepCurveLanes::giveBack(int step)
+{
+	auto &state = data.steps(track)[static_cast<size_t>(step)];
+	if (drawing == Strike)
+		state.strikeZone.store(instrument::SEQ_ARTICULATION_INHERIT);
+	else if (drawing == Hardness)
+		state.hardness.store(instrument::SEQ_ARTICULATION_INHERIT);
+	else
+		write(step, drawing == Velocity ? instrument::SEQ_DEFAULT_VELOCITY : instrument::SEQ_CURVE_DEFAULT);
 }
 
 // Every step the pen crossed since the last event, so that a quick drag leaves no hole.
@@ -164,7 +226,7 @@ void StepCurveLanes::draw(juce::Point<float> from, juce::Point<float> to, bool r
 		const float along = start == end ? 1.0f : static_cast<float>(s - start) / static_cast<float>(end - start);
 		const float y = from.y + (to.y - from.y) * along;
 		const float drawn = juce::jlimit(0.0f, 1.0f, (area.getBottom() - y) / std::max(1.0f, area.getHeight()));
-		write(s, !reset ? drawn : drawing == 0 ? instrument::SEQ_DEFAULT_VELOCITY : instrument::SEQ_CURVE_DEFAULT);
+		reset ? giveBack(s) : write(s, drawn);
 		if (s == end)
 			break;
 	}
