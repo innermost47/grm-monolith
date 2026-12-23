@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/EditorHarness.hpp"
+#include "widgets/RollPicker.h"
 #include "widgets/StepPages.h"
 #include "widgets/TrackLane.h"
 
-// The sequencer under the hand: its pages, and its steps.
+// The sequencer under the hand: its pages, its steps, and the way a phrase is written.
 namespace
 {
 	using namespace grmtest::editor;
@@ -98,5 +99,9 @@ int main()
 	dragMouse(lane, away, away, 0, 2);
 	check(!step.gate.load(), "a double click removes it");
 	check(w.processor->edits().move(false) && step.gate.load(), "undo brings it back");
+
+	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
+	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
+	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && w.processor->viewState().roll[1].load() == 0, "one is taken, the phrase is back");
 	return passed ? 0 : 1;
 }

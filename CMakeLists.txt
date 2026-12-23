@@ -359,6 +359,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PhraseCurveHead.cpp
     src/widgets/PhraseKeys.cpp
     src/widgets/PhraseEditor.cpp
+    src/widgets/RollCard.cpp
+    src/widgets/RollPicker.cpp
+    src/style/RollSketch.cpp
     src/widgets/PhrasePainter.cpp
     src/widgets/PresetBar.cpp
     src/widgets/RoomCard.cpp

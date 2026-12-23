@@ -14,7 +14,7 @@ const IconLibrary& IconLibrary::getInstance()
 IconLibrary::IconLibrary()
 {
 	for (const auto& entry : ICON_FILES)
-		icons[static_cast<std::size_t>(entry.id)] = load(entry.file);
+		choiceIcons.emplace(entry.file, icons[static_cast<std::size_t>(entry.id)] = load(entry.file));
 	for (const auto& set : ui::choiceIconSets())
 		for (const auto* file : set.files)
 			if (*file != 0)

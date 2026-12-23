@@ -11,6 +11,8 @@
 #include "PhraseKeys.h"
 #include "PhraseRoll.h"
 #include "PhraseSheet.h"
+#include "RollPicker.h"
+#include "MenuPill.h"
 #include "Segments.h"
 #include "UiContext.h"
 
@@ -45,6 +47,7 @@ private:
 	void frame(double elapsedSeconds) override;
 	void scrollBarMoved(juce::ScrollBar *, double start) override;
 	void load(int pattern);
+	void chooseRoll(bool choosing);
 	void remember();
 	void refresh();		 // the sheet changed
 	void followSteps(); // the notes of a track that plays its steps are its steps
@@ -76,6 +79,8 @@ private:
 	std::vector<Lane> lanes;
 	juce::Label name, lengthLabel, length, readout;
 	InstrumentName instrument;
+	MenuPill kind{"Roll"};
+	RollPicker rolls;
 	Segments source;
 	juce::ComboBox knobs, snap;
 	IconButton pencil, loop, ghosts, followHead, fit, whole;

@@ -36,7 +36,7 @@ TrackLane::TrackLane(UiContext &context, int m)
 	  position(context.state.getRawParameterValue(prefixOf(m) + "pos")), instrument(context, m),
 	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
-	  phrase(ui::IconId::phrase, "Phrase: held notes and gesture curves of any length, instead of the steps", IconButton::Behaviour::momentary),
+	  phrase(ui::IconId::roll, "Open the roll: held notes, and a curve for every knob, of any length", IconButton::Behaviour::momentary),
 	  more(ui::IconId::settings, "Random steps, clear, transpose", IconButton::Behaviour::momentary)
 {
 	setName(prefixOf(module) + "track");
