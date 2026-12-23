@@ -9,16 +9,18 @@ class PianoLayout
 {
 public:
 	static constexpr int FIRST = 21, LAST = 108;
+	static constexpr float LONGEST = 4.5f; // a white key, in its widths: longer, it looks stretched
 	explicit PianoLayout(float across = 0.0f) : width(across) {}
 
 	static bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 	juce::Rectangle<float> key(int note, float height) const
 	{
-		const float white = width / static_cast<float>(whitesBefore(LAST + 1)), x = white * static_cast<float>(whitesBefore(note));
+		const float white = whiteWidth(), x = white * static_cast<float>(whitesBefore(note));
 		if (isBlack(note))
 			return {x - white * 0.31f, 0.0f, white * 0.62f, height * 0.6f};
 		return juce::Rectangle<float>(x, 0.0f, white, height).reduced(0.8f, 0.0f);
 	}
+	int mostHeight() const { return juce::roundToInt(LONGEST * whiteWidth()); }
 	KeyScale scale() const
 	{
 		std::vector<float> middles;
@@ -26,8 +28,19 @@ public:
 			middles.push_back(key(note, 1.0f).getCentreX());
 		return {FIRST, std::move(middles)};
 	}
+	// The same evenly spread, for what is a curve over the keys: it has no kink, and what stands for a key is still over it.
+	KeyScale evenScale() const
+	{
+		const float step = whiteWidth() * 7.0f / 12.0f;
+		auto drift = juce::Range<float>::emptyRange(key(FIRST, 1.0f).getCentreX());
+		for (int note = FIRST; note <= LAST; ++note)
+			drift = drift.getUnionWith(key(note, 1.0f).getCentreX() - step * static_cast<float>(note - FIRST));
+		const float from = drift.getStart() + 0.5f * drift.getLength();
+		return KeyScale::even(FIRST, LAST, from, from + step * static_cast<float>(LAST - FIRST));
+	}
 
 private:
+	float whiteWidth() const { return width / static_cast<float>(whitesBefore(LAST + 1)); }
 	static int whitesBefore(int note)
 	{
 		int count = 0;

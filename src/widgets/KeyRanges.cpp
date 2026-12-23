@@ -10,7 +10,9 @@
 
 namespace
 {
-	constexpr float THICK = 5.0f, CHOSEN = 8.0f, HANDLE = 5.0f, REACH = 11.0f, LANE = 14.0f; // px, in lanes of that height or more
+	constexpr float THICK = 5.0f, CHOSEN = 8.0f, HANDLE = 5.0f, REACH = 11.0f, LANE = 14.0f; // px, in lanes of that height
+	constexpr float THICKEST = 1.5f;														 // times that, in taller ones
+	constexpr float WORDS = 18.0f, WORDS_WIDTH = 160.0f, NAME_WIDTH = 50.0f;				 // px, over the stroke
 	constexpr int LOWEST = instrument::MIDI_NOTE_MIN, HIGHEST = instrument::MIDI_NOTE_MAX;
 
 	// What stands past the ends of the keyboard is drawn at its last key.
@@ -45,6 +47,11 @@ int KeyRanges::key(int module, bool high) const
 	return juce::roundToInt(parameter.convertFrom0to1(parameter.getValue()));
 }
 
+juce::String KeyRanges::span(int module) const
+{
+	return juce::String(instrument::Tuning::noteName(key(module, false))) + " to " + juce::String(instrument::Tuning::noteName(key(module, true)));
+}
+
 void KeyRanges::lineUp(const PianoLayout &keys)
 {
 	piano = keys;
@@ -72,9 +79,18 @@ void KeyRanges::paint(juce::Graphics &g)
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		const auto area = bar(m);
-		const float y = area.getCentreY(), fine = juce::jmin(1.0f, area.getHeight() / LANE);
-		const bool own = m == chosen;
+		const bool own = m == chosen, told = area.getHeight() >= WORDS + LANE;
+		const float y = area.getCentreY() + (told ? 0.5f * WORDS : 0.0f), fine = juce::jmin(THICKEST, (area.getHeight() - (told ? WORDS : 0.0f)) / LANE);
 		const auto ink = ui::moduleColour(m).withMultipliedAlpha(own ? 1.0f : 0.55f);
+		if (told)
+		{
+			auto words = juce::Rectangle<float>(area.getX(), y - fine * HANDLE - WORDS, WORDS_WIDTH, WORDS).constrainedWithin(getLocalBounds().toFloat());
+			g.setFont(juce::FontOptions(ui::Typography{}.regular));
+			g.setColour(ui::moduleInk(m));
+			g.drawText(instrument::MODULE_NAMES[m], words.removeFromLeft(NAME_WIDTH), juce::Justification::centredLeft);
+			g.setColour(juce::Colour(ui::palette().mediumGrey));
+			g.drawText(span(m), words, juce::Justification::centredLeft);
+		}
 		g.setColour(ink);
 		g.fillPath(BrushStroke::line({area.getX() + HANDLE, y}, {area.getRight() - HANDLE, y}, fine * (own ? CHOSEN : THICK)));
 		for (const float x : {area.getX() + HANDLE, area.getRight() - HANDLE})
@@ -100,8 +116,7 @@ void KeyRanges::mouseMove(const juce::MouseEvent &e)
 {
 	const auto [module, part] = holdAt(e.position);
 	setMouseCursor(part == Part::None ? juce::MouseCursor::NormalCursor : part == Part::Whole ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
-	setTooltip(juce::String(instrument::MODULE_NAMES[module]) + ": " + juce::String(instrument::Tuning::noteName(key(module, false))) + " to " +
-			   juce::String(instrument::Tuning::noteName(key(module, true))) + ". Pull an end or the whole; double-click for the whole keyboard.");
+	setTooltip(juce::String(instrument::MODULE_NAMES[module]) + ": " + span(module) + ". Pull an end or the whole; double-click for the whole keyboard.");
 }
 
 void KeyRanges::mouseDown(const juce::MouseEvent &e)

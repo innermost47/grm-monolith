@@ -6,7 +6,8 @@
 #include "PianoLayout.h"
 #include "UiContext.h"
 
-// The part of the keyboard that plays each module, a stroke over its keys: pulled by an end, or moved as a whole.
+// The part of the keyboard that plays each module, a stroke over its keys: pulled by an end, or moved as a whole. Its name and
+// its keys are written over it when there is room.
 class KeyRanges final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
@@ -34,6 +35,7 @@ private:
 	Hold holdAt(juce::Point<float> position) const;
 	juce::RangedAudioParameter &limit(int module, bool high) const;
 	int key(int module, bool high) const;
+	juce::String span(int module) const; // in words
 	void place(int module, int low, int high);
 	void release();
 

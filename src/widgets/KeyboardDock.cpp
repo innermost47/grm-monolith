@@ -6,8 +6,7 @@
 namespace
 {
 	constexpr int PAD = 10, GAP = 6, SIDE = 280, SUBJECT = 38, LINE = 32, LETTER = 31;
-	constexpr int OVER = RoomKeyView::HEIGHT, KEYS = 76; // what stands over the keys and the keys: they share the height so
-	constexpr int MOST_RANGES = 72;						 // px: four lines need no more, the keys take the rest
+	constexpr int OVER = RoomKeyView::HEIGHT, KEYS = 76; // what stands over the keys and the keys: they share the height so, up to the longest keys
 	constexpr int FOLDED = SUBJECT + GAP + LINE, UNFOLDED = FOLDED + GAP + RoomKeySettings::HEIGHT;
 }
 
@@ -77,11 +76,10 @@ void KeyboardDock::resized()
 			shown->setVisible(area.getHeight() >= UNFOLDED);
 			shown->setBounds(side.withHeight(RoomKeySettings::HEIGHT));
 		}
-	const int over = (area.getHeight() - GAP) * OVER / (OVER + KEYS);
-	keys.setBounds(area.removeFromBottom(area.getHeight() - GAP - (shownDistance ? over : juce::jmin(over, MOST_RANGES))));
+	keys.setBounds(area.removeFromBottom(juce::jmin((area.getHeight() - GAP) * KEYS / (OVER + KEYS), PianoLayout(static_cast<float>(area.getWidth())).mostHeight())));
 	area.removeFromBottom(GAP);
 	ranges.setBounds(area);
 	distances.setBounds(area);
 	ranges.lineUp(keys.getLayout());
-	distances.lineUp(keys.getLayout().scale());
+	distances.lineUp(keys.getLayout().evenScale());
 }

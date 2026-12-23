@@ -110,6 +110,13 @@ namespace
 		if (!held(view->isEnabled(), __LINE__))
 			return 1;
 
+		// The keys are evenly spread along a curve, which so has no kink; what stands for a key is over it.
+		const auto &keys = w.dock->getKeys();
+		const float step = view->at(1, 61).x - view->at(1, 60).x;
+		for (int note = PianoLayout::FIRST; note < PianoLayout::LAST; ++note)
+			if (const auto key = keys.keyBounds(note); !held(std::abs(view->at(1, note + 1).x - view->at(1, note).x - step) < 0.01f && std::abs(view->at(1, note).x - key.getCentreX()) < 0.4f * key.getWidth(), __LINE__))
+				return 1;
+
 		// A click draws at once, over the key it falls on; what it does not touch stays.
 		const auto curve = [&] { std::vector<float> ys; for (int note = PianoLayout::FIRST; note <= PianoLayout::LAST; ++note) ys.push_back(view->at(1, note).y); return ys; };
 		const auto zone = curve();
@@ -210,14 +217,19 @@ namespace
 		const int usual = w.dock->getHeight(), lanes = steps->getHeight(), seen = page->getHeight(), key = keys.getHeight();
 		hold(numbers(), __LINE__);
 		pull(*edge, 100.0f);
-		hold(w.dock->getHeight() == usual + 100 && steps->getHeight() == lanes && page->getHeight() == seen - 100 && keys.getHeight() > key + 50, __LINE__);
+		hold(w.dock->getHeight() == usual + 100 && steps->getHeight() == lanes && page->getHeight() == seen - 100, __LINE__);
+		// A key never looks stretched: what it does not take goes to the curves over it.
+		const auto shape = [&keys] { return keys.keyBounds(60).getHeight() / keys.keyBounds(60).getWidth(); };
+		const auto place = keys.getBounds();
+		hold(keys.getHeight() > key && shape() < 5.0f, __LINE__);
 		view.keyDistance.store(true);
 		frames(*w.editor);
 		auto *curves = named<RoomKeyView>(*w.dock, "Key distances");
-		hold(curves != nullptr && curves->getHeight() > RoomKeyView::HEIGHT + 30 && curves->getBottom() < keys.getY(), __LINE__);
+		hold(curves != nullptr && curves->getHeight() > RoomKeyView::HEIGHT + 80 && curves->getBottom() < keys.getY() && keys.getBounds() == place, __LINE__);
+		pull(*edge, 2000.0f);
+		hold(keys.getHeight() == place.getHeight() && curves->getHeight() > 2 * keys.getHeight(), __LINE__);
 		view.keyDistance.store(false);
 		frames(*w.editor);
-		pull(*edge, 2000.0f);
 		hold(page->getHeight() >= 250 && w.dock->getHeight() > usual + 100 && steps->getHeight() == lanes, __LINE__);
 		pull(*edge, -2000.0f);
 		auto *bars = named<KeyRanges>(*w.dock, "Key ranges");
