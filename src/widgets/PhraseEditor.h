@@ -3,10 +3,9 @@
 #pragma once
 #include <JuceHeader.h>
 #include <map>
+#include "CurveRack.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
-#include "PhraseCurve.h"
-#include "PhraseCurveHead.h"
 #include "PhraseKeys.h"
 #include "PhraseRoll.h"
 #include "PhraseSheet.h"
@@ -37,11 +36,6 @@ public:
 	void resized() override;
 
 private:
-	struct Lane
-	{
-		std::unique_ptr<PhraseCurve> board;
-		std::unique_ptr<PhraseCurveHead> head;
-	};
 	void frame(double elapsedSeconds) override;
 	void scrollBarMoved(juce::ScrollBar *, double start) override;
 	void load(int pattern);
@@ -50,31 +44,21 @@ private:
 	void refresh();		 // the sheet changed
 	void followSteps(); // the notes of a track that plays its steps are its steps
 	void playPhrase(bool on);
-	void listCurves();	 // which are shown
-	void placeCurves();
-	void fillKnobs();	 // the menu that opens a curve
-	void fillShapes(juce::PopupMenu &menu, int target, int firstId) const;
-	void chooseShape(int target, juce::Component &from);
-	void applyShape(int target, int index);
+	void placeBoards();	 // the notes, and the curves under them
 	void setLength(double quarters); // asks first when notes would go
 	void pullLength(int bars, bool done);
 	instrument::Phrase resized(instrument::Phrase phrase, double quarters) const;
-	int room() const; // for how many curves
-	instrument::ControlView control(int target) const { return trackKnobs.control(target); }
 
 	UiContext &ui;
 	instrument::SequencerData &data;
 	TrackKnobs trackKnobs;
 	int track = 0, pattern = -1;
 	std::map<std::pair<int, int>, instrument::PhraseView> views;
-	std::vector<int> shown; // the curves under the notes, from the top
-	std::array<instrument::ControlView, instrument::LfoRateBase> listed;
-	instrument::PhraseLanes used;
 
 	PhraseSheet sheet;
 	PhraseRoll roll;
 	PhraseKeys keys;
-	std::vector<Lane> lanes;
+	CurveRack rack;
 	juce::Label name, lengthLabel, readout;
 	NumberDrag length{"Phrase length"};
 	std::optional<instrument::Phrase> pulled; // the phrase as it was, while its length is in the hand
@@ -82,7 +66,7 @@ private:
 	MenuPill kind{"Roll"};
 	RollPicker rolls;
 	Segments source;
-	juce::ComboBox knobs, snap;
+	juce::ComboBox snap;
 	IconButton select, lock, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};
 	juce::ScrollBar scroll{false};

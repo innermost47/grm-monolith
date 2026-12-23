@@ -293,6 +293,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
     src/widgets/Desk.cpp
+    src/widgets/CurveRack.cpp
     src/widgets/Deletion.cpp
     src/widgets/DockGrip.cpp
     src/widgets/ProjectBar.cpp

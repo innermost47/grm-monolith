@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include "core/CoreConstants.hpp"
+#include "models/LfoTarget.hpp"
 #include "models/Look.hpp"
 #include "models/RollKind.hpp"
 #include "models/RoomFraming.hpp"
@@ -24,6 +25,7 @@ namespace instrument
 		// Heights chosen for what is docked, px, 0 for the usual one: the sequencer with its lanes, with a phrase open, with one track in detail, the others.
 		std::atomic<int> stepsHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};
 		std::atomic<bool> pagesFollow{true};			  // the pages of steps and the phrases of the lanes, the playhead
+		std::atomic<bool> curvesHidden{false};			  // those of a phrase, under its notes
 		std::atomic<bool> trackDetail{true};			  // in Focus, the sequencer shows the track of its module, whole
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
 		std::atomic<bool> padsHeard{true};				  // a pad sounds when it is clicked, and when it is changed
@@ -33,6 +35,8 @@ namespace instrument
 		std::atomic<int> side{static_cast<int>(FocusSide::Gestures)};
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
 		std::array<std::atomic<int>, NUM_MODULES> roll{};	 // how its phrases are written (RollKind)
+		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a knob (LfoTarget)
+		static_assert(LfoRateBase < 31);
 		RoomFraming room;
 		Look look;
 

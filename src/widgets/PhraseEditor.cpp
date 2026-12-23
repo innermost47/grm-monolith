@@ -3,25 +3,17 @@
 #include "PhraseEditor.h"
 #include "Deletion.h"
 #include "../PluginProcessor.h"
-#include "../core/GestureShapes.h"
-#include "../core/GestureTargets.h"
 #include "../core/PhraseEdit.h"
 #include "../style/MenuPlace.h"
 
-using instrument::GestureShapes;
-using instrument::GestureTargets;
 using instrument::Phrase;
 using instrument::PhraseEdit;
 using Touched = PhraseSheet::Touched;
 
 namespace
 {
-	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = 112, KEYS = 64;
-	constexpr int CURVE = 50, CURVE_MOST = 84, ROLL_LEAST = 116, MOST_CURVES = 8; // px
-	constexpr float ROLL_SHARE = 0.42f; // of the height, at least
+	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = CurveRack::HEAD, KEYS = 64;
 	constexpr int STEPS = 0, PHRASE = 1;										   // what the track plays
-	constexpr int SHAPE_ID = 1000;
-	enum Shape { Reset, Flat, FirstReady };
 
 	struct Snap
 	{
@@ -33,7 +25,7 @@ namespace
 }
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
-	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(context, roll, sheet),
+	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs),
 	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
 	  select(ui::IconId::selectArea, "Take several notes: a drag draws a frame around them instead of writing one. Shift does it for one drag.", IconButton::Behaviour::toggle),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
@@ -69,14 +61,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	};
 	source.setTooltip("What the track plays: its steps, or this phrase. Back on the steps, its first notes are written in them, as far as their pages go; the phrase is kept. The curves play over both.");
 	source.onChoose = [this](int index) { playPhrase(index == PHRASE); };
-	knobs.setName("Phrase curves");
-	knobs.setTooltip("Open the curve of a knob. A dot marks those that are drawn. Turning a knob opens its curve too.");
-	knobs.setTextWhenNothingSelected("Curve of...");
-	knobs.onChange = [this]
-	{
-		if (const int target = knobs.getSelectedId(); target > instrument::LfoNone)
-			showCurve(target);
-	};
+	rack.onHeight = [this] { placeBoards(); };
 	snap.setName("Phrase snap");
 	snap.setTooltip("Magnetic grid. Hold Ctrl to ignore it for one gesture.");
 	for (int i = 0; i < static_cast<int>(std::size(SNAPS)); ++i)
@@ -117,25 +102,10 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls)
 	const auto tell = [this](const juce::String &text) { readout.setText(text, juce::dontSendNotification); };
 	sheet.onChange = [this] { refresh(); };
 	sheet.confirm = Deletion::asking(ui, *this);
-	roll.onReadout = tell;
+	roll.onReadout = rack.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &knobs, &select, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &select, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
-	for (int i = 0; i < MOST_CURVES; ++i)
-	{
-		Lane lane{std::make_unique<PhraseCurve>(sheet), std::make_unique<PhraseCurveHead>()};
-		auto &board = *lane.board;
-		auto &head = *lane.head;
-		board.onReadout = tell;
-		board.value = [this](int target, float travel) { return trackKnobs.describe(target, travel); };
-		board.extendMenu = [this, &board](juce::PopupMenu &menu, juce::Point<float>) { fillShapes(menu, board.getTarget(), SHAPE_ID); };
-		board.onMenu = [this, &board](int result) { applyShape(board.getTarget(), result - SHAPE_ID); };
-		head.onShapes = [this, &board, &head] { chooseShape(board.getTarget(), head); };
-		head.onReset = [this, &board] { applyShape(board.getTarget(), Reset); };
-		addChildComponent(board);
-		addChildComponent(head);
-		lanes.push_back(std::move(lane));
-	}
 	addChildComponent(rolls);
 	setVisible(false);
 	ui.frames.add(this);
@@ -210,9 +180,8 @@ void PhraseEditor::load(int newPattern)
 		fresh.end = data.phrases.edit(pattern, track).length;
 		view = views.emplace(std::pair{pattern, track}, fresh).first;
 	}
-	shown.clear();
+	rack.open();
 	sheet.open(pattern, track, view->second, ui::moduleColour(track));
-	fillKnobs();
 }
 
 void PhraseEditor::close()
@@ -275,81 +244,16 @@ void PhraseEditor::frame(double elapsed)
 		sheet.followPlayhead();
 	keys.advance(elapsed);
 	roll.movePlayhead();
-	for (auto &lane : lanes)
-		if (lane.board->isVisible())
-			lane.board->movePlayhead();
-	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-		if (const auto now = control(t); now.label != listed[static_cast<std::size_t>(t)].label || now.heard != listed[static_cast<std::size_t>(t)].heard)
-		{
-			fillKnobs();
-			listCurves();
-			break;
-		}
+	rack.advance();
 }
 
-void PhraseEditor::fillKnobs()
-{
-	const auto &phrase = sheet.drawn();
-	knobs.clear(juce::dontSendNotification);
-	used = {};
-	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-	{
-		listed[static_cast<std::size_t>(t)] = control(t);
-		used[static_cast<std::size_t>(t)] = !phrase.curve(t).empty();
-	}
-	trackKnobs.fill(*knobs.getRootMenu(), phrase);
-	knobs.setSelectedId(0, juce::dontSendNotification);
-}
+void PhraseEditor::showCurve(int target) { rack.bring(target); }
 
-int PhraseEditor::room() const
-{
-	const int boards = getHeight() - TOOLBAR - SCROLL;
-	return juce::jlimit(0, MOST_CURVES, (boards - juce::jmax(ROLL_LEAST, juce::roundToInt(ROLL_SHARE * static_cast<float>(boards)))) / CURVE);
-}
-
-void PhraseEditor::showCurve(int target)
-{
-	if (std::find(shown.begin(), shown.end(), target) == shown.end())
-		shown.insert(shown.begin(), target);
-	sheet.setLane(target);
-}
-
-// The curves that are drawn, and the one that was asked for: those already in view keep their place.
-void PhraseEditor::listCurves()
-{
-	const auto &phrase = sheet.drawn();
-	const int front = sheet.view().lane;
-	shown.erase(std::remove_if(shown.begin(), shown.end(), [&](int t) { return t != front && phrase.curve(t).empty(); }), shown.end());
-	const auto has = [this](int t) { return std::find(shown.begin(), shown.end(), t) != shown.end(); };
-	if (front != instrument::NOTE_LANE && !has(front))
-		shown.insert(shown.begin(), front);
-	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-		if (!phrase.curve(t).empty() && !has(t))
-			shown.push_back(t);
-	placeCurves();
-}
-
-void PhraseEditor::placeCurves()
+void PhraseEditor::placeBoards()
 {
 	auto area = getLocalBounds().withTrimmedTop(TOOLBAR).withTrimmedBottom(SCROLL);
-	const int count = juce::jmin(room(), static_cast<int>(shown.size()));
-	const int each = count > 0 ? juce::jlimit(CURVE, CURVE_MOST, (area.getHeight() - ROLL_LEAST) / (count + 2)) : 0;
-	for (int i = MOST_CURVES - 1; i >= 0; --i)
-	{
-		auto &lane = lanes[static_cast<std::size_t>(i)];
-		lane.board->setVisible(i < count);
-		lane.head->setVisible(i < count);
-		if (i >= count)
-			continue;
-		const int target = shown[static_cast<std::size_t>(i)];
-		auto row = area.removeFromBottom(each);
-		if (lane.board->getTarget() != target)
-			lane.board->show(target);
-		lane.head->show(control(target), ui::moduleInk(track), !sheet.drawn().curve(target).empty(), target == sheet.view().lane);
-		lane.head->setBounds(row.removeFromLeft(LEFT));
-		lane.board->setBounds(row);
-		lane.board->follow();
-	}
+	rack.setBounds(area.removeFromBottom(rack.heightIn(area.getHeight())));
+	area.removeFromBottom(GAP);
 	keys.setBounds(area.removeFromLeft(LEFT).removeFromRight(KEYS));
 	roll.setBounds(area);
 }
@@ -368,14 +272,8 @@ void PhraseEditor::refresh()
 	scroll.setRangeLimits(0.0, std::max(view.end, phrase.length * 1.05), juce::dontSendNotification);
 	scroll.setCurrentRange(view.start, view.end - view.start, juce::dontSendNotification);
 	roll.follow();
-	listCurves();
+	rack.follow();
 	keys.repaint();
-	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-		if (used[static_cast<std::size_t>(t)] != !phrase.curve(t).empty())
-		{
-			fillKnobs();
-			break;
-		}
 }
 
 Phrase PhraseEditor::resized(Phrase phrase, double quarters) const
@@ -420,51 +318,6 @@ void PhraseEditor::pullLength(int bars, bool done)
 	setLength(wanted);
 }
 
-void PhraseEditor::fillShapes(juce::PopupMenu &menu, int target, int firstId) const
-{
-	menu.addSectionHeader(control(target).label);
-	menu.addItem(firstId + Reset, "Reset: give the knob back", !sheet.drawn().curve(target).empty());
-	menu.addItem(firstId + Flat, "Flat, where the knob stands");
-	menu.addSeparator();
-	int id = firstId + FirstReady;
-	const auto &own = GestureShapes::of(target);
-	for (const auto &shape : own)
-		menu.addItem(id++, shape.name);
-	if (!own.empty())
-		menu.addSeparator();
-	for (const auto &shape : GestureShapes::common())
-		menu.addItem(id++, shape.name);
-}
-
-void PhraseEditor::chooseShape(int target, juce::Component &from)
-{
-	sheet.setLane(target);
-	juce::PopupMenu menu;
-	fillShapes(menu, target, SHAPE_ID);
-	menu.showMenuAsync(ui::menuOptions(from), [safe = juce::Component::SafePointer<PhraseEditor>(this), target](int result)
-	{
-		if (safe != nullptr && result >= SHAPE_ID)
-			safe->applyShape(target, result - SHAPE_ID);
-	});
-}
-
-void PhraseEditor::applyShape(int target, int index)
-{
-	if (index == Reset)
-		return sheet.confirmErase(PhraseEdit::lane(target));
-	const auto [from, to] = sheet.stretch();
-	const double bar = sheet.grid().barQuarters();
-	if (index == Flat)
-	{
-		const float level = trackKnobs.travel(target);
-		return sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p) { PhraseEdit::write(p, target, from, to, {{from, level}, {to, level}}); });
-	}
-	const auto &own = GestureShapes::of(target), &common = GestureShapes::common();
-	const auto i = static_cast<std::size_t>(index - FirstReady);
-	const auto &shape = i < own.size() ? own[i] : common[i - own.size()];
-	sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p) { GestureShapes::write(p, target, shape, from, to, bar, 0.0f, 1.0f); });
-}
-
 void PhraseEditor::scrollBarMoved(juce::ScrollBar *, double start) { sheet.setView(start, start + sheet.view().end - sheet.view().start); }
 
 void PhraseEditor::paint(juce::Graphics &g)
@@ -492,7 +345,6 @@ void PhraseEditor::resized()
 	bar.removeFromLeft(GAP);
 	left(kind, 128);
 	left(source, 142, 3 * GAP);
-	left(knobs, 150, 3 * GAP);
 	left(lock, BUTTON);
 	left(select, BUTTON);
 	left(snap, 86, 3 * GAP);
@@ -507,5 +359,5 @@ void PhraseEditor::resized()
 	readout.setBounds(bar);
 	scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT));
 	rolls.setBounds(getLocalBounds().withTrimmedTop(TOOLBAR));
-	placeCurves();
+	placeBoards();
 }

@@ -46,18 +46,19 @@ int main()
 		return 1;
 	auto *roll = named<PhraseRoll>(editor, "Phrase notes");
 	auto *keys = named<PhraseKeys>(editor, "Phrase keys");
-	auto *knobs = named<juce::ComboBox>(editor, "Phrase curves");
+	auto *rack = named<CurveRack>(editor, "Curves");
 	auto *length = named<juce::Label>(editor, "Phrase length");
-	check(roll && keys && knobs && length && data.phrases.enabled(0, 0), "the track's button opens its phrase");
-	if (!roll || !keys || !knobs || !length)
+	check(roll && keys && rack && length && data.phrases.enabled(0, 0), "the track's button opens its phrase");
+	if (!roll || !keys || !rack || !length)
 		return 1;
 	const auto now = [&] { return data.phrases.edit(0, 0); };
 	check(now().notes.size() == 1 && near(now().notes[0].length, 16.0), "without steps the phrase starts with one held note");
 	bool hasTongue = false, hasJaw = false;
-	for (int i = 0; i < knobs->getNumItems(); ++i)
+	const auto offered = rack->choices();
+	for (juce::PopupMenu::MenuItemIterator i(offered); i.next();)
 	{
-		hasTongue |= knobs->getItemText(i).startsWith("Tongue");
-		hasJaw |= knobs->getItemText(i).startsWith("Jaw");
+		hasTongue |= i.getItem().text.startsWith("Tongue");
+		hasJaw |= i.getItem().text.startsWith("Jaw");
 	}
 	check(hasTongue && hasJaw, "the didgeridoo's knobs are offered");
 
@@ -170,7 +171,8 @@ int main()
 		const auto row = [&](int note) { return roll->boundsOf({0.0, 1.0, note, 1.0f}).getHeight(); };
 		check(near(row(black), row(black + 1)) && near(keys->keyOf(black).getHeight(), row(black)), "a black key is on its row, as high as any other");
 		const int c = black - black % 12;
-		check(near(keys->keyOf(c).getBottom(), keys->rowOf(c).getBottom()) && near(keys->keyOf(c + 4).getY(), keys->rowOf(c + 4).getY()) && near(keys->keyOf(c + 11).getY(), keys->rowOf(c + 11).getY()),
+		const auto level = [](float a, float b) { return std::abs(a - b) < 0.01f; }; // px, of which nothing is seen
+		check(level(keys->keyOf(c).getBottom(), keys->rowOf(c).getBottom()) && level(keys->keyOf(c + 4).getY(), keys->rowOf(c + 4).getY()) && level(keys->keyOf(c + 11).getY(), keys->rowOf(c + 11).getY()),
 			  "the white ones meet the rows where two of them touch");
 		bool shared = true;
 		for (int note = c, last = -1; note <= c + 12; ++note)
@@ -263,7 +265,7 @@ int main()
 	}
 
 	// The curves.
-	knobs->setSelectedId(instrument::LfoTongue, juce::sendNotificationSync);
+	rack->add(instrument::LfoTongue);
 	auto *board = named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoTongue)));
 	check(board != nullptr, "the curve of a knob opens under the notes");
 	if (board == nullptr)
@@ -282,13 +284,42 @@ int main()
 	flushChanges();
 	dragMouse(*board, at(5.0, 0.5f), at(7.0, 0.5f), juce::ModifierKeys::shiftModifier);
 	check(near(roll->getFrame().start, 0.0) && tongue() == drawn, "Shift selects a stretch without drawing");
-	press(editor, "Curve reset");
+	board->keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
 	check(tongue() == drawn && answer(editor), "a movement goes after a yes too");
 	check(near(valueAt(4.5), drawn.empty() ? 0.0 : Phrase::valueAt(drawn, 4.5, false)) || !tongue().empty(), "reset forgets the selected stretch only");
 	board->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
-	press(editor, "Curve reset");
-	check(answer(editor) && tongue().empty(), "reset without a selection gives the knob back");
+	press(editor, "Delete the curve");
+	check(answer(editor) && tongue().empty() && rack->listed().empty(), "the cross deletes the curve, and its line leaves");
+	rack->add(instrument::LfoJaw);
+	rack->add(instrument::LfoTongue);
+	check(rack->listed().size() == 2, "two curves wait to be drawn, one under the other");
+	board = named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoTongue)));
+	if (board == nullptr)
+		return 1;
 	dragMouse(*board, at(2.0, 0.2f), at(6.0, 0.8f));
+	{
+		const auto kept = tongue();
+		const int open = board->getHeight(), notes = roll->getHeight();
+		press(editor, "Fold the curve");
+		frames(editor);
+		check(rack->isFolded(instrument::LfoTongue) && board->isVisible() && 2 * board->getHeight() < open && roll->getHeight() > notes, "folded, a curve is a line, and the notes take the room");
+		const auto place = board->getBounds().getCentre().toFloat();
+		dragMouse(*rack, place, place);
+		check(!rack->isFolded(instrument::LfoTongue) && board->getHeight() == open, "a click opens it again");
+		auto *away = named<IconButton>(editor, "Put the curves away");
+		auto *lock = named<IconButton>(editor, "Lock the curve");
+		if (away == nullptr || lock == nullptr)
+			return 1;
+		lock->setToggleState(true, juce::sendNotificationSync);
+		dragMouse(*board, at(1.0, 0.9f), at(7.0, 0.1f));
+		press(editor, "Delete the curve");
+		check(tongue() == kept && question(editor) == nullptr, "locked, neither the pencil nor the cross touches it");
+		lock->setToggleState(false, juce::sendNotificationSync);
+		away->setToggleState(true, juce::sendNotificationSync);
+		check(!board->isVisible() && rack->isVisible() && tongue() == kept, "all of them are put away at once, and still there");
+		away->setToggleState(false, juce::sendNotificationSync);
+		check(board->isVisible(), "and brought back");
+	}
 
 	// Turning a knob brings its curve.
 	if (auto *page = dynamic_cast<juce::Component *>(&editor))

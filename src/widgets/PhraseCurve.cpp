@@ -27,6 +27,12 @@ void PhraseCurve::show(int which)
 	repaint();
 }
 
+void PhraseCurve::setFlat(bool on)
+{
+	flat = on;
+	setInterceptsMouseClicks(!on, !on);
+}
+
 void PhraseCurve::follow()
 {
 	if (withNotes)
@@ -48,11 +54,13 @@ void PhraseCurve::paintBoard(juce::Graphics &g)
 	const auto &p = sheet.drawn();
 	g.setColour(juce::Colour(palette.obsidian));
 	g.fillRect(getLocalBounds().removeFromTop(1));
+	if (flat)
+		return PhrasePainter::curve(g, frame, p, target, sheet.ink().withAlpha(0.75f), 1.0f, false);
 	if (p.curve(target).empty())
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText("Draw its movement here", plotArea(), juce::Justification::centred);
+		g.drawText(sheet.isLocked(target) ? "Locked" : "Draw its movement here", plotArea(), juce::Justification::centred);
 		return;
 	}
 	PhrasePainter::curve(g, frame, p, target, sheet.ink().brighter(0.2f), 1.8f, true);
@@ -97,6 +105,8 @@ PhraseCurve::Drag PhraseCurve::dragAt(const juce::MouseEvent &e) const
 		return Drag::Pan;
 	if (e.mods.isShiftDown())
 		return Drag::Stretch;
+	if (sheet.isLocked(target))
+		return Drag::None;
 	if (e.mods.isAltDown())
 		return pointAt(e.position) ? Drag::Point : segmentAt(e.position) ? Drag::Bend : Drag::None;
 	return Drag::Draw;
@@ -191,6 +201,8 @@ void PhraseCurve::run(int item, juce::Point<float> position)
 	const auto lane = PhraseEdit::lane(target);
 	const auto [from, to] = sheet.stretch();
 	const double at = std::min(sheet.snapped(frame.time(position.x), {}), sheet.drawn().length);
+	if (sheet.isLocked(target) && (item == Remove || item == Straighten || item == Paste || item == Duplicate))
+		return;
 	switch (item)
 	{
 	case Remove:
@@ -229,17 +241,17 @@ void PhraseCurve::run(int item, juce::Point<float> position)
 
 void PhraseCurve::showMenu(juce::Point<float> position)
 {
-	const bool some = !curve().empty();
+	const bool some = !curve().empty(), free = !sheet.isLocked(target);
 	juce::PopupMenu menu;
 	if (extendMenu)
 		extendMenu(menu, position);
 	menu.addSeparator();
-	menu.addItem(Remove, "Delete this point", pointAt(position).has_value());
-	menu.addItem(Straighten, "Straighten the bends", some && !isSwitch());
-	menu.addItem(Cut, "Cut", some);
+	menu.addItem(Remove, "Delete this point", free && pointAt(position).has_value());
+	menu.addItem(Straighten, "Straighten the bends", free && some && !isSwitch());
+	menu.addItem(Cut, "Cut", free && some);
 	menu.addItem(Copy, "Copy", some);
-	menu.addItem(Paste, "Paste here", sheet.clipboard.length > 0.0);
-	menu.addItem(Duplicate, "Duplicate", some);
+	menu.addItem(Paste, "Paste here", free && sheet.clipboard.length > 0.0);
+	menu.addItem(Duplicate, "Duplicate", free && some);
 	menu.addItem(SelectAll, "Select all");
 	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(juce::Rectangle<int>(1, 1).withPosition(localPointToGlobal(position.toInt()))),
 		[safe = juce::Component::SafePointer<PhraseCurve>(this), position](int result)

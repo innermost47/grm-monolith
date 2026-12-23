@@ -13,6 +13,7 @@ public:
 
 	void show(int target);
 	void showNotes(bool shown) { withNotes = shown; } // faint, behind
+	void setFlat(bool on); // a line to look at: a click goes to who holds it
 	void follow() override;
 	int getTarget() const { return target; }
 
@@ -46,5 +47,5 @@ private:
 	instrument::Phrase::Curve stroke;
 	std::size_t grabbed = 0;
 	double grabTime = 0.0;
-	bool editing = false, withNotes = false;
+	bool editing = false, withNotes = false, flat = false;
 };

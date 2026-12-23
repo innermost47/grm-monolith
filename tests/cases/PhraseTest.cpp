@@ -193,11 +193,19 @@ namespace grmtest
 			phrase.loopEnd = 20.0;
 			phrase.curve(LfoMouth) = {{0.0, 0.25f, 0.5f}, {33.333333, 1.0f}};
 			phrase.curve(LfoToot) = {{8.0, 1.0f}, {9.0, 0.0f}};
+			phrase.locked[NOTE_LANE] = phrase.locked[LfoToot] = true;
 			data->phrases.set(5, 2, phrase);
 			phrase.arrange();
 			auto back = std::make_unique<SequencerData>();
 			back->fromXml(*data->toXml());
-			bool ok = check(back->phrases.get(5, 2) && *back->phrases.get(5, 2) == phrase && !back->phrases.get(5, 1), "a session keeps the phrases");
+			bool ok = check(back->phrases.get(5, 2) && *back->phrases.get(5, 2) == phrase && !back->phrases.get(5, 1), "a session keeps the phrases, and what is locked in them");
+			auto pulled = phrase;
+			pulled.notes.clear();
+			pulled.curve(LfoToot).clear();
+			pulled.curve(LfoMouth).clear();
+			PhraseEdit::keepLocked(phrase, pulled);
+			ok &= check(pulled.notes == phrase.notes && pulled.curve(LfoToot) == phrase.curve(LfoToot) && pulled.curve(LfoMouth).empty(), "a locked lane is given back, the others go");
+			ok &= check(PhraseEdit::loses(phrase, 20.0) && !PhraseEdit::loses(phrase, 100.0), "what a shorter phrase would lose is known");
 			const auto copied = PatternBank::copy(*back, 5);
 			PatternBank::paste(*back, 9, copied);
 			ok &= check(back->phrases.enabled(9, 2) && back->isEdited(9), "copying a pattern copies its phrases");
@@ -292,6 +300,7 @@ namespace grmtest
 			PhraseRecorder recorder(watched);
 			PhraseTake take;
 			Phrase phrase = drone(8.0);
+			phrase.locked[LfoMouth] = true;
 			phrase.curve(LfoVowel) = {{0.0, 0.5f}, {8.0, 0.5f}};
 			phrase.curve(LfoMouth) = {{0.0, 0.1f}, {8.0, 0.9f}};
 			const auto before = phrase;
@@ -305,6 +314,7 @@ namespace grmtest
 			{
 				if (song >= 1.0 && song < 4.3)
 					knob.store(GestureTargets::value(LfoVowel, static_cast<float>(std::round(sweep(song) * 127.0) / 127.0)));
+				knobs[LfoMouth].store(GestureTargets::value(LfoMouth, static_cast<float>(song / 10.0)));
 				recorder.watch(0, phrase.fold(song), song);
 				if (std::abs(song - 6.0) < 1e-6)
 					recorder.key(40, 0.9f);
@@ -324,7 +334,7 @@ namespace grmtest
 			std::printf("    slow sweep: %zu points, largest error %.4f, largest jump in 1 ms %.4f\n", phrase.curve(LfoVowel).size(), worst, stair);
 			bool ok = check(worst < 0.02f && stair < 0.004f && phrase.curve(LfoVowel).size() < 24, "a 7-bit controller is written as slopes, not stairs");
 			ok &= check(Phrase::valueAt(phrase.curve(LfoVowel), 3.6, false) > 0.97f && std::abs(Phrase::valueAt(phrase.curve(LfoVowel), 4.05, false) - 0.2f) < 0.03f, "a jump after a rest stays a jump");
-			ok &= check(sameOutside(phrase, before, LfoVowel, 0.98, 6.32) && phrase.curve(LfoMouth) == before.curve(LfoMouth), "what was not touched is kept");
+			ok &= check(sameOutside(phrase, before, LfoVowel, 0.98, 6.32) && phrase.curve(LfoMouth) == before.curve(LfoMouth), "what was not touched is kept, and what is locked, however its knob turns");
 			const auto played = std::count_if(phrase.notes.begin(), phrase.notes.end(), [](const auto &n) { return n.note == 40; });
 			ok &= check(played == 2 && std::abs(phrase.noteAt(0.5)->end() - 1.0) < 0.02 && std::abs(phrase.noteAt(7.0)->start - 6.0) < 0.02 && phrase.noteAt(3.0) == nullptr,
 						"a key held across the loop is written on both sides");

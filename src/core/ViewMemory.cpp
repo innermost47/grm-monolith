@@ -23,6 +23,8 @@ namespace instrument
 				number(("gesture" + juce::String(m + 1)).toRawUTF8(), s.gesture[static_cast<size_t>(m)], LFOS_PER_MODULE);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("roll" + juce::String(m + 1)).toRawUTF8(), s.roll[static_cast<size_t>(m)], ROLL_KINDS);
+			for (int m = 0; m < NUM_MODULES; ++m)
+				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], 1 << LfoRateBase);
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);
@@ -35,6 +37,7 @@ namespace instrument
 			real("roomX", s.room.x, -FARTHEST, FARTHEST);
 			real("roomY", s.room.y, -FARTHEST, FARTHEST);
 			flag("pagesFollow", s.pagesFollow);
+			flag("curvesHidden", s.curvesHidden);
 			flag("trackDetail", s.trackDetail);
 			flag("phraseWhole", s.phraseWhole);
 			flag("sequencer", s.sequencer);
