@@ -229,7 +229,7 @@ void TrackLane::paint(juce::Graphics &g)
 	g.setColour(juce::Colour(p.mediumGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	const bool waiting = track.requested.load() != running;
-	const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : playsPhrase() ? "Phrase" : "Steps";
+	const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : playsPhrase() ? "Phrase" : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
 	g.drawText(state, title.withTrimmedLeft(juce::roundToInt(juce::GlyphArrangement::getStringWidth(juce::Font(juce::FontOptions(17.0f, juce::Font::bold)), name)) + 8), juce::Justification::centredLeft);
 
 	if (playsPhrase())

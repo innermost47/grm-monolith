@@ -7,7 +7,7 @@ namespace
 {
 	constexpr float NIB_ANGLE = -0.7f;	  // rad, the way the nib is held (up to the right): a line along it is a hairline
 	constexpr float HAIRLINE = 0.22f;	  // of the width of a full stroke
-	constexpr float POINTED_OVER = 0.12f; // share of the line over which it lands, and leaves
+	constexpr float POINTED_OVER = 0.12f, POINTED_MOST = 26.0f; // over which it lands, and leaves: a share of the line, px at most
 	constexpr int SMOOTHED = 2;			  // neighbours on each side: a pen never changes its width at once
 	constexpr float SPACING = 4.0f;		  // px between two points of a curve
 	constexpr float WRIST = 70.0f;		  // px of a straight stroke for a turn of the wrist
@@ -69,13 +69,17 @@ juce::Path BrushStroke::along(const std::vector<juce::Point<float>> &points, flo
 		normals[static_cast<std::size_t>(i)] = {-way.y / length, way.x / length};
 		raw[static_cast<std::size_t>(i)] = nib(way);
 	}
+	float length = 0.0f;
+	for (std::size_t i = 1; i < points.size(); ++i)
+		length += points[i].getDistanceFrom(points[i - 1]);
+	const float pointed = juce::jmin(POINTED_OVER, POINTED_MOST / juce::jmax(1.0f, length));
 	for (int i = 0; i < count; ++i)
 	{
 		float sum = 0.0f;
 		for (int k = -SMOOTHED; k <= SMOOTHED; ++k)
 			sum += raw[static_cast<std::size_t>(juce::jlimit(0, count - 1, i + k))];
 		const float along = static_cast<float>(i) / static_cast<float>(count - 1);
-		const float ends = juce::jmin(1.0f, juce::jmin(along, 1.0f - along) / POINTED_OVER);
+		const float ends = juce::jmin(1.0f, juce::jmin(along, 1.0f - along) / pointed);
 		half[static_cast<std::size_t>(i)] = 0.5f * width * sum / (2 * SMOOTHED + 1) * std::sin(0.5f * juce::MathConstants<float>::pi * ends);
 	}
 	for (int i = 0; i < count; ++i)

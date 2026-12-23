@@ -2,17 +2,18 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "SequencerDock.h"
 #include "../PluginProcessor.h"
+#include "../core/ParameterRegistry.h"
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 98, TIGHT_LANE = 72, PHRASE_HEIGHT = 420;
+	constexpr int HEADER = 48, GAP = 8, COLUMNS = 2, LANE = 98, TIGHT_LANE = 72, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330;
 	constexpr int ROWS = (instrument::NUM_MODULES + COLUMNS - 1) / COLUMNS;
 }
 
 SequencerDock::SequencerDock(UiContext &context)
 	: ui(context), data(context.processor.getSequencerData()), patterns(context),
 	  dice(ui::IconId::stepsDice, "Random steps on every track"), eraser(ui::IconId::eraser, "Clear every track"),
-	  phraseEditor(data, context.processor.edits(), context.processor.getPhraseRecorder(), [this](int track, int target) { return lane(track).control(target); })
+	  phraseEditor(context, [this](int track, int target) { return lane(track).control(target); })
 {
 	setName("Sequencer dock");
 	addAndMakeVisible(patterns);
@@ -46,7 +47,7 @@ SequencerDock::SequencerDock(UiContext &context)
 		lanes.push_back(std::make_unique<TrackLane>(ui, m));
 		lanes.back()->onPhrase = [this, m]
 		{
-			phraseEditor.open(m, ui::moduleColour(m));
+			phraseEditor.open(m);
 			if (onHeightChange)
 				onHeightChange();
 		};
@@ -60,9 +61,8 @@ SequencerDock::SequencerDock(UiContext &context)
 			onHeightChange();
 		repaint();
 	};
-	phraseEditor.onResize = [this](bool more)
+	phraseEditor.onResize = [this]
 	{
-		tall = more;
 		if (onHeightChange)
 			onHeightChange();
 	};
@@ -74,9 +74,21 @@ SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::preferredHeight(bool tight) const
 {
-	if (phraseEditor.isOpen() && tall)
-		return PHRASE_HEIGHT;
+	if (phraseEditor.isOpen() && phraseEditor.isTall())
+		return tight ? TIGHT_PHRASE : PHRASE_HEIGHT;
 	return HEADER + ROWS * ((tight ? TIGHT_LANE : LANE) + GAP) + GAP;
+}
+
+void SequencerDock::touched(const juce::String &parameterId)
+{
+	if (!phraseEditor.isOpen())
+		return;
+	const auto prefix = juce::String(instrument::ParameterRegistry::modulePrefix(phraseEditor.openedTrack()));
+	if (!parameterId.startsWith(prefix))
+		return;
+	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
+		if (parameterId == prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(t)))
+			return phraseEditor.showCurve(t);
 }
 
 void SequencerDock::patternChanged()

@@ -234,6 +234,7 @@ namespace instrument
 	{
 		auto *xml = parent.createNewChildElement("PHRASE");
 		xml->setAttribute("on", phrase.enabled);
+		xml->setAttribute("moves", phrase.automates);
 		xml->setAttribute("length", phrase.length);
 		xml->setAttribute("loop", phrase.loop);
 		xml->setAttribute("from", phrase.loopStart);
@@ -263,6 +264,7 @@ namespace instrument
 	{
 		Phrase phrase;
 		phrase.enabled = xml.getBoolAttribute("on");
+		phrase.automates = xml.getBoolAttribute("moves");
 		phrase.length = xml.getDoubleAttribute("length", PHRASE_DEFAULT_QUARTERS);
 		phrase.loop = xml.getBoolAttribute("loop", true);
 		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);

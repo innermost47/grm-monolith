@@ -29,6 +29,7 @@ namespace instrument
 		const auto i = slot(pattern, track);
 		live[i].store(phrase.get());
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
+		moving[i].store(phrase && phrase->moves(), std::memory_order_release);
 		phrases[i].swap(phrase);
 		if (phrase)
 			retired.push_back(std::move(phrase));

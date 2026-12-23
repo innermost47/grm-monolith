@@ -10,7 +10,8 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	  context{p, p.getAPVTS(), p.viewState(), gestures, sequence, frames, light,
 			  [this](const juce::String &id, juce::Component *target) { showMidiLearnMenu(id, target); },
 			  [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); },
-			  [this](instrument::MainView view, int module) { desk->show(view, module); }},
+			  [this](instrument::MainView view, int module) { desk->show(view, module); },
+			  [this](const juce::String &id) { desk->touched(id); }},
 	  vblankAttachment(this, [this](double timestampSec) { frame(timestampSec); })
 {
 	light.rest(*processor.readBodies(true));
@@ -29,6 +30,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 {
 	dress();
+	processor.take().finish();
 	if (sizePreference != juce::File{} && getLocalBounds() != initialSize && getWidth() >= MIN_WINDOW_WIDTH && getHeight() >= MIN_WINDOW_HEIGHT)
 	{
 		juce::XmlElement size("EditorSize");
@@ -107,6 +109,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	syncFullScreen();
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());
+	processor.take().advance();
 	sequence.advance();
 	light.take(processor.readLight(), elapsed);
 	if (const auto *bodies = processor.readBodies())

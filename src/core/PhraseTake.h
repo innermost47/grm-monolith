@@ -3,7 +3,7 @@
 #pragma once
 #include <array>
 #include <optional>
-#include "core/PhraseRecorder.h"
+#include "models/PhraseTouch.hpp"
 #include "models/Phrase.hpp"
 
 namespace instrument
@@ -13,8 +13,7 @@ namespace instrument
 	class PhraseTake
 	{
 	public:
-		// Applies everything new. Returns whether the phrase changed.
-		bool drain(PhraseRecorder &recorder, Phrase &phrase);
+		void add(const PhraseTouch &touch, Phrase &phrase); // to be arranged once all are added
 		// Closes the gestures in progress.
 		void finish(Phrase &phrase);
 

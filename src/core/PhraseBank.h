@@ -29,6 +29,9 @@ namespace instrument
 		// Whether the track plays its phrase in this pattern (any thread, no lock).
 		bool enabled(int pattern, int track) const { return playing[slot(pattern, track)].load(std::memory_order_acquire); }
 
+		// Whether its curves are heard, over the steps or not.
+		bool moves(int pattern, int track) const { return moving[slot(pattern, track)].load(std::memory_order_acquire); }
+
 		// Audio thread only. Valid until the next acquire for the same track.
 		const Phrase *acquire(int pattern, int track);
 		void release(int track) { announced[static_cast<std::size_t>(track)].store(nullptr); }
@@ -38,7 +41,7 @@ namespace instrument
 		mutable std::mutex lock;
 		std::array<Shared, SEQ_PATTERNS * SEQ_TRACKS> phrases;
 		std::array<std::atomic<const Phrase *>, SEQ_PATTERNS * SEQ_TRACKS> live{};
-		std::array<std::atomic<bool>, SEQ_PATTERNS * SEQ_TRACKS> playing{};
+		std::array<std::atomic<bool>, SEQ_PATTERNS * SEQ_TRACKS> playing{}, moving{};
 		std::array<std::atomic<const Phrase *>, SEQ_TRACKS> announced{};
 		std::vector<Shared> retired;
 	};

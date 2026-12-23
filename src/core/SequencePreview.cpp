@@ -9,6 +9,7 @@ namespace instrument
 {
 	void SequencePreview::advance()
 	{
+		listCurves();
 		positions.clear();
 		const int step = data.currentStep.load(), pattern = data.playingPattern.load();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
@@ -17,7 +18,7 @@ namespace instrument
 			const bool plays = data.tracks[index].running.load() && data.isAudible(t);
 			if (plays && data.phrasePositions[index].load() >= 0.0)
 				readPhrase(t);
-			else if (plays && step >= 0 && pattern >= 0 && !data.phrases.enabled(pattern, t))
+			if (plays && step >= 0 && pattern >= 0 && !data.phrases.enabled(pattern, t))
 			{
 				if (data.steps(pattern, t)[static_cast<std::size_t>(step)].gate.load())
 					touches[index] = data.touch(pattern, t, step);
@@ -26,6 +27,22 @@ namespace instrument
 			else
 				touches[index] = {};
 		}
+	}
+
+	void SequencePreview::listCurves()
+	{
+		std::array<PhraseBank::Shared, SEQ_TRACKS> now;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			now[static_cast<std::size_t>(t)] = data.phrases.get(data.editedPattern.load(), t);
+		if (now == listed)
+			return;
+		listed = std::move(now);
+		curved.clear();
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			if (const auto &phrase = listed[static_cast<std::size_t>(t)]; phrase != nullptr && phrase->moves())
+				for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+					if (!phrase->curve(target).empty())
+						curved.insert(ParameterRegistry::modulePrefix(t) + ParameterRegistry::lfoTargetSuffix(target));
 	}
 
 	void SequencePreview::readPhrase(int t)

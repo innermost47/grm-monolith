@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "PhraseKeys.h"
+#include "../core/Tuning.h"
+#include "../models/ui.hpp"
+
+namespace
+{
+	constexpr float BLACK_LENGTH = 0.62f, NAMED_ROW = 10.5f; // of a white key; px from which every row is named
+	constexpr float SOFTEST = 0.35f;						 // a key pressed at its far end
+	constexpr int ROWS_PER_NOTCH = 3;
+	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
+}
+
+PhraseKeys::PhraseKeys(PhraseRoll &notes, PhraseSheet &shared) : roll(notes), sheet(shared)
+{
+	setName("Phrase keys");
+	setTooltip("Click to hear a key. Wheel: up and down. Ctrl and wheel: more or fewer notes.");
+}
+
+juce::Rectangle<float> PhraseKeys::rowOf(int note) const
+{
+	const auto &frame = roll.getFrame();
+	const float height = frame.rowHeight();
+	return {0.0f, static_cast<float>(roll.getY() - getY()) + frame.area.getBottom() - static_cast<float>(note - frame.lowNote + 1) * height, static_cast<float>(getWidth()), height};
+}
+
+void PhraseKeys::refresh()
+{
+	const double at = sheet.playhead();
+	const auto *note = at >= 0.0 && sheet.drawn().enabled ? sheet.drawn().noteAt(at) : nullptr;
+	const int now = note != nullptr ? note->note : -1;
+	if (const int last = std::exchange(sounding, now); last != now)
+		for (const int one : {last, now})
+			if (one >= 0)
+				repaint(rowOf(one).getSmallestIntegerContainer());
+}
+
+void PhraseKeys::paint(juce::Graphics &g)
+{
+	const auto &p = ui::palette();
+	const auto &frame = roll.getFrame();
+	g.setColour(juce::Colour(p.obsidian));
+	g.fillRect(getLocalBounds());
+	const juce::Colour ivory(p.warmWhite), ebony(p.charcoalDark);
+	const auto pointed = roll.pointedNote();
+	const bool everyName = frame.rowHeight() >= NAMED_ROW;
+	g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.0f, frame.rowHeight() * (everyName ? 0.85f : 1.4f)), juce::Font::bold));
+	for (int n = frame.lowNote; n <= frame.highNote; ++n)
+	{
+		const auto row = rowOf(n);
+		const bool black = isBlack(n), lit = n == sounding || n == pressed;
+		auto colour = black ? ebony : ivory;
+		if (lit)
+			colour = sheet.ink();
+		else if (pointed && *pointed == n)
+			colour = colour.interpolatedWith(sheet.ink(), 0.35f);
+		if (black)
+		{
+			// Between two white keys, that meet behind it.
+			g.setColour(ivory);
+			g.fillRect(row);
+			g.setColour(juce::Colour(p.obsidian).withAlpha(0.35f));
+			g.fillRect(row.withSizeKeepingCentre(row.getWidth(), 1.0f));
+			g.setColour(colour);
+			g.fillRoundedRectangle(row.withWidth(row.getWidth() * BLACK_LENGTH).withTrimmedLeft(-4.0f), 2.5f);
+		}
+		else
+		{
+			g.setColour(colour);
+			g.fillRect(row);
+			if (n % 12 == 0 || n % 12 == 5) // C and F: no black key under them
+			{
+				g.setColour(juce::Colour(p.obsidian).withAlpha(0.35f));
+				g.fillRect(row.withTop(row.getBottom() - 1.0f));
+			}
+		}
+		if (everyName || n % 12 == 0)
+		{
+			g.setColour(juce::Colour(black && !lit ? p.mediumGrey : p.obsidian));
+			const auto place = black ? row.withWidth(row.getWidth() * BLACK_LENGTH) : row;
+			g.drawText(juce::String(instrument::Tuning::noteName(n)), place.withTrimmedRight(6.0f).expanded(0.0f, 3.0f), juce::Justification::centredRight, false);
+		}
+	}
+}
+
+void PhraseKeys::press(int note, float velocity)
+{
+	if (note == pressed)
+		return;
+	if (onPlay)
+	{
+		if (pressed >= 0)
+			onPlay(pressed, 0.0f);
+		if (note >= 0)
+			onPlay(note, velocity);
+	}
+	pressed = note;
+	repaint();
+}
+
+void PhraseKeys::mouseDown(const juce::MouseEvent &e) { mouseDrag(e); }
+
+void PhraseKeys::mouseDrag(const juce::MouseEvent &e)
+{
+	const auto &frame = roll.getFrame();
+	const float y = e.position.y - static_cast<float>(roll.getY() - getY());
+	const int note = juce::jlimit(frame.lowNote, frame.highNote, frame.note(y));
+	press(note, juce::jlimit(SOFTEST, 1.0f, SOFTEST + (1.0f - SOFTEST) * e.position.x / static_cast<float>(getWidth())));
+}
+
+void PhraseKeys::mouseUp(const juce::MouseEvent &) { press(-1, 0.0f); }
+
+void PhraseKeys::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
+{
+	const int way = wheel.deltaY > 0.0f ? 1 : wheel.deltaY < 0.0f ? -1 : 0;
+	e.mods.isCommandDown() ? roll.zoomPitch(-2 * way) : roll.shiftPitch(ROWS_PER_NOTCH * way);
+}

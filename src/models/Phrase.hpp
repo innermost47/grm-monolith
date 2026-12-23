@@ -17,13 +17,14 @@ namespace instrument
 		using Curve = std::vector<GesturePoint>;
 		using Notes = std::vector<PhraseNote>;
 
-		bool enabled = false; // plays in place of the steps
+		bool enabled = false; // its notes play in place of the steps
 		double length = PHRASE_DEFAULT_QUARTERS;
 		bool loop = true;
 		double loopStart = 0.0, loopEnd = PHRASE_DEFAULT_QUARTERS;
 		Notes notes;							// by start
 		std::array<Curve, LfoRateBase> curves;	// by time, one per knob an LFO can move
 		std::vector<double> reach;				// latest end among notes 0..i (arrange)
+		bool automates = false;					// its curves play even over the steps
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }
@@ -31,6 +32,8 @@ namespace instrument
 		// Sorts, keeps everything inside the phrase and prepares the search of the note sounding at a moment.
 		void arrange();
 		bool isUntouched() const;
+		bool moves() const { return enabled || automates; } // its curves are heard
+		bool hasCurves() const;
 		bool looping() const { return loop && loopEnd > loopStart; }
 
 		// Position in the phrase after `elapsed` quarters. Negative before the start or after a phrase that ends.

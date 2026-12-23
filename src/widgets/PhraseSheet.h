@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <JuceHeader.h>
+#include <functional>
+#include "../core/EditHistory.h"
+#include "../models/PhraseClip.hpp"
+#include "../models/PhraseView.hpp"
+#include "../models/SequencerData.h"
+
+// The phrase on the desk and how it is looked at, shared by the boards that show it: the notes, and a curve for each knob.
+// Every change is written in the project at once; a gesture is one step of the undo history.
+class PhraseSheet
+{
+public:
+	PhraseSheet(instrument::SequencerData &data, instrument::EditHistory &history) : sequencer(data), edits(history) {}
+
+	void open(int pattern, int track, const instrument::PhraseView &view, juce::Colour ink);
+	int getPattern() const { return pattern; }
+	int getTrack() const { return track; }
+	juce::Colour ink() const { return colour; }
+	instrument::SequencerData &data() const { return sequencer; }
+	instrument::SequencerGrid grid() const { return sequencer.grid(sequencer.timing(pattern)); }
+
+	instrument::Phrase phrase() const { return sequencer.phrases.edit(pattern, track); }
+	const instrument::Phrase &drawn() const; // the last one seen
+	bool refresh();							 // whether somebody else changed it
+	double playhead() const;				 // quarter notes, negative when it does not play
+
+	// A gesture: begin, publish as often as it moves, end. Touching a note makes the track play its phrase; touching a
+	// curve leaves it on its steps, with the curve over them.
+	enum class Touched { Notes, Curves };
+	void begin();
+	void publish(instrument::Phrase phrase, Touched touched);
+	void end();
+	void edit(Touched touched, const std::function<void(instrument::Phrase &)> &change);
+
+	const instrument::PhraseView &view() const { return shown; }
+	void setView(double start, double end);
+	void fit() { setView(0.0, phrase().length); }
+	void select(double from, double to); // the same moment twice: nothing
+	void setLane(int lane);
+	std::pair<double, double> stretch() const; // what an operation applies to: the selection, or the whole phrase
+	double snapped(double time, const juce::ModifierKeys &mods) const;
+
+	void copy(instrument::PhraseLanes lanes);
+	void paste(int lane, double at);
+	void erase(instrument::PhraseLanes lanes);
+	void duplicate(instrument::PhraseLanes lanes);
+
+	double snap = instrument::SEQ_STEP_IN_QUARTERS; // quarter notes, 0: free
+	bool pencil = false, ghosts = true, followPlayhead = true, recording = false;
+	instrument::PhraseClip clipboard;
+	std::function<void()> onChange; // the view or the phrase
+
+private:
+	void changed();
+	static Touched touchedBy(instrument::PhraseLanes lanes) { return lanes[instrument::NOTE_LANE] ? Touched::Notes : Touched::Curves; }
+
+	instrument::SequencerData &sequencer;
+	instrument::EditHistory &edits;
+	int pattern = 0, track = 0;
+	juce::Colour colour;
+	instrument::PhraseView shown;
+	instrument::PhraseBank::Shared seen;
+	int gestures = 0;
+};

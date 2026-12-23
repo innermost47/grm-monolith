@@ -14,6 +14,7 @@
 #include "core/GestureShapes.h"
 #include "core/PhraseEdit.h"
 #include "core/PhrasePlayer.h"
+#include "core/PhraseRecorder.h"
 #include "core/PhraseTake.h"
 #include "support/AllocationTracker.h"
 #include "support/BandEnergy.h"
@@ -296,7 +297,9 @@ namespace grmtest
 			const auto before = phrase;
 			auto &knob = knobs[LfoVowel];
 			knob.store(GestureTargets::value(LfoVowel, 0.0f));
-			recorder.arm(0);
+			recorder.arm(true);
+			recorder.listenTo(0);
+			PhraseTouch touch;
 			const auto sweep = [](double q) { return q < 3.0 ? (q - 1.0) / 2.0 : q < 4.0 ? 1.0 : 0.2; };
 			for (double song = 0.0; song < 10.0; song += 0.01)
 			{
@@ -307,7 +310,9 @@ namespace grmtest
 					recorder.key(40, 0.9f);
 				if (std::abs(song - 9.0) < 1e-6)
 					recorder.key(40, 0.0f);
-				take.drain(recorder, phrase);
+				while (recorder.pull(touch))
+					take.add(touch, phrase);
+				phrase.arrange();
 			}
 			take.finish(phrase);
 			float worst = 0.0f, stair = 0.0f;
@@ -325,6 +330,83 @@ namespace grmtest
 						"a key held across the loop is written on both sides");
 			return ok;
 		}
+
+		// A knob that the mouse holds still is heard in place of its curve, and written for as long as it is held.
+		bool hand()
+		{
+			std::array<std::atomic<float>, LfoRateBase> knobs{};
+			PhraseRecorder::Knobs watched{};
+			for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+				watched[2][static_cast<std::size_t>(t)] = &knobs[static_cast<std::size_t>(t)];
+			PhraseRecorder recorder(watched);
+			const auto run = [&](double from, double to)
+			{
+				for (double song = from; song < to; song += 0.01)
+					recorder.watch(2, song, song);
+			};
+			run(0.0, 1.0);
+			bool ok = check(!recorder.touched(2, LfoJaw), "a knob nobody touches follows its curve");
+			recorder.hold(2, LfoJaw, true);
+			run(1.0, 9.0);
+			ok &= check(recorder.touched(2, LfoJaw) && !recorder.touched(2, LfoTongue) && !recorder.touched(1, LfoJaw), "a held one is in the hand, without recording");
+			PhraseTouch touch;
+			ok &= check(!recorder.pull(touch), "and nothing is written");
+			recorder.arm(true);
+			run(9.0, 12.0);
+			recorder.hold(2, LfoJaw, false);
+			run(12.0, 16.0);
+			PhraseTake take;
+			Phrase phrase;
+			phrase.automates = true;
+			while (recorder.pull(touch))
+				take.add(touch, phrase);
+			take.finish(phrase);
+			const auto &curve = phrase.curve(LfoJaw);
+			ok &= check(!recorder.touched(2, LfoJaw) && !curve.empty() && curve.front().time < 9.2 && curve.back().time > 11.8 && curve.back().time < 14.1, "a take writes it while it is held");
+			return ok;
+		}
+
+		// Curves over the steps, and the notes from the steps to the phrase and back.
+		bool steps()
+		{
+			Stage stage("Didgeridoo");
+			Phrase curves;
+			curves.automates = true;
+			curves.curve(LfoTongue) = {{0.0, 0.2f}, {4.0, 0.8f}};
+			stage.data->phrases.set(0, 0, curves);
+			const auto sound = stage.play(0.0, 2.0, RENDER_BLOCK_SIZE);
+			GestureFrame frame;
+			stage.player.gestures(0, 2.0, frame);
+			bool ok = check(rmsDb(sound, 0.0, 2.0) < -200.0 && !stage.data->phrases.enabled(0, 0) && frame.moved[LfoTongue] && std::abs(frame.travel[LfoTongue] - 0.5f) < 0.01f,
+							"curves play over the steps, without a note of their own");
+
+			const SequencerGrid grid{SequencerGrid::signature(4, 4), false};
+			auto data = std::make_unique<SequencerData>();
+			auto &track = data->steps(0);
+			const auto put = [&track](std::size_t i, int note, bool hold, bool slide)
+			{
+				track[i].gate.store(true);
+				track[i].note.store(note);
+				track[i].hold.store(hold);
+				track[i].slide.store(slide);
+			};
+			put(0, 40, false, true);
+			put(1, 43, false, false);
+			put(4, 45, true, false);
+			put(12, 47, false, false);
+			auto phrase = PhraseEdit::fromSteps(track, grid, 36);
+			ok &= check(PhraseEdit::tells(track, phrase, grid), "steps written as notes are read back the same");
+			phrase.notes[3].note = 50;
+			phrase.notes.push_back({2.0, 0.25, 52, 0.6f});
+			phrase.arrange();
+			ok &= check(!PhraseEdit::tells(track, phrase, grid), "a moved note is seen");
+			track[12].hardness.store(0.3f);
+			PhraseEdit::toSteps(phrase, track, grid);
+			ok &= check(PhraseEdit::tells(track, phrase, grid) && track[12].note.load() == 50 && track[12].hardness.load() == 0.3f && track[8].gate.load() && track[8].note.load() == 52 &&
+							track[4].hold.load() && track[0].slide.load() && !track[2].gate.load(),
+						"the notes go back to the steps, which keep the rest of what they hold");
+			return ok;
+		}
 	}
 
 	bool PhraseTest::run()
@@ -335,6 +417,8 @@ namespace grmtest
 		ok &= session();
 		ok &= shapes();
 		ok &= recording();
+		ok &= hand();
+		ok &= steps();
 		return exchange() && ok;
 	}
 }

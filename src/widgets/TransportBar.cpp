@@ -13,6 +13,7 @@ TransportBar::TransportBar(UiContext &context)
 	: ui(context), data(context.processor.getSequencerData()), host(context.processor.isHostDriven()),
 	  undo(ui::IconId::arrowCounterClockwise, "Undo (Ctrl+Z)"), redo(ui::IconId::arrowClockwise, "Redo (Ctrl+Y)"),
 	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar)", IconButton::Behaviour::momentary, ui::IconId::stop),
+	  record(ui::IconId::record, "Record: while the sequencer plays, the knobs you move are written as curves, on the four modules. The keys you play go in the phrase that is open.", IconButton::Behaviour::momentary),
 	  metronome(context), place(context), keys("Keys play", {"Notes", "Patterns"}), load(context),
 	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value) { keys.choose(juce::roundToInt(value), false); })
 {
@@ -28,6 +29,15 @@ TransportBar::TransportBar(UiContext &context)
 	redo.onClick = [step] { step(true); };
 	play.onClick = [this] { togglePlay(); };
 	play.setEnabled(!host);
+	record.setName("Record");
+	record.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().terracotta));
+	record.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().warmWhite));
+	record.onClick = [this]
+	{
+		auto &take = ui.processor.take();
+		take.isOn() ? take.finish() : take.start();
+		refresh();
+	};
 
 	tempo.setName("Tempo");
 	tempo.setSliderStyle(juce::Slider::LinearBarVertical);
@@ -63,7 +73,7 @@ TransportBar::TransportBar(UiContext &context)
 	keys.onChoose = [this](int index) { keysLink.setValueAsCompleteGesture(static_cast<float>(index)); };
 	keys.addMouseListener(this, true);
 	keysLink.sendInitialUpdate();
-	for (auto *part : std::initializer_list<juce::Component *>{&undo, &redo, &play, &metronome, &place, &tempo, &meter, &triplets, &keys, &load})
+	for (auto *part : std::initializer_list<juce::Component *>{&undo, &redo, &play, &record, &metronome, &place, &tempo, &meter, &triplets, &keys, &load})
 		addAndMakeVisible(part);
 	refresh();
 	ui.frames.add(this);
@@ -102,6 +112,8 @@ void TransportBar::refresh()
 	if (!tempo.isMouseButtonDown())
 		tempo.setValue(shownTempo, juce::dontSendNotification);
 	play.setToggleState(shownPlaying, juce::dontSendNotification);
+	shownRecording = ui.processor.take().isOn();
+	record.setToggleState(shownRecording, juce::dontSendNotification);
 	triplets.setToggleState(shownTriplets, juce::dontSendNotification);
 	meter.changeItemText(1, "Auto " + signature(grid.meter));
 	meter.setSelectedId(shownMeter == 0 ? 1 : shownMeter, juce::dontSendNotification);
@@ -111,7 +123,7 @@ void TransportBar::frame(double)
 {
 	const auto timing = data.timing();
 	if (data.displayedTempo() != shownTempo || (host ? data.hostPlaying.load() : data.isPlaying.load()) != shownPlaying || timing.triplets != shownTriplets ||
-		timing.meter != shownMeter || data.hostMeter.load() != shownHostMeter)
+		timing.meter != shownMeter || ui.processor.take().isOn() != shownRecording || data.hostMeter.load() != shownHostMeter)
 		refresh();
 }
 
@@ -133,18 +145,20 @@ void TransportBar::resized()
 	undo.setBounds(take(34, 34));
 	area.removeFromLeft(4);
 	redo.setBounds(take(34, 34));
-	area.removeFromLeft(16);
+	area.removeFromLeft(GAP + 2);
 	play.setBounds(take(BUTTON + 6, BUTTON + 6));
+	area.removeFromLeft(GAP);
+	record.setBounds(take(36, 36));
 	area.removeFromLeft(GAP);
 	metronome.setBounds(take(MetronomeView::WIDTH, 40));
 	area.removeFromLeft(2 * GAP);
 	place.setBounds(take(SongPlaceView::WIDTH, 36));
-	tempo.setBounds(take(104, 36));
+	tempo.setBounds(take(94, 36));
 	area.removeFromLeft(GAP);
-	meter.setBounds(take(112, 34));
+	meter.setBounds(take(102, 34));
 	area.removeFromLeft(GAP);
 	triplets.setBounds(take(34, 34));
-	area.removeFromLeft(2 * GAP + 6);
-	keys.setBounds(take(168, 40));
+	area.removeFromLeft(2 * GAP);
+	keys.setBounds(take(146, 40));
 	load.setBounds(area.removeFromRight(LoadView::WIDTH + GAP).withTrimmedRight(GAP).withSizeKeepingCentre(LoadView::WIDTH, 40));
 }

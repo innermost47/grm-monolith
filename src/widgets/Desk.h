@@ -20,6 +20,7 @@ public:
 	Desk(UiContext &context, std::function<void()> fullScreen);
 
 	void show(instrument::MainView view, int module);
+	void touched(const juce::String &parameterId); // a hand is on this knob
 	void undone(); // everything must be read again
 	bool togglePlay() { return transport.togglePlay(); }
 	PresetBar &presets() { return presetBar; }

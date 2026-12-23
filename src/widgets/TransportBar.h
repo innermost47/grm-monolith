@@ -33,7 +33,7 @@ private:
 	UiContext &ui;
 	instrument::SequencerData &data;
 	const bool host;
-	IconButton undo, redo, play;
+	IconButton undo, redo, play, record;
 	MetronomeView metronome;
 	SongPlaceView place;
 	juce::Slider tempo;
@@ -43,6 +43,6 @@ private:
 	LoadView load;
 	juce::ParameterAttachment keysLink;
 	float shownTempo = 0.0f;
-	bool shownPlaying = false, shownTriplets = false;
+	bool shownPlaying = false, shownRecording = false, shownTriplets = false;
 	int shownMeter = -1, shownHostMeter = -1;
 };

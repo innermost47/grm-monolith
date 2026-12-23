@@ -5,7 +5,7 @@
 #include "core/PhraseEdit.h"
 #include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
-#include "widgets/PhraseCanvas.h"
+#include "widgets/PhraseRoll.h"
 #include <cstdio>
 
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
@@ -53,6 +53,7 @@ int main(int argc, char **argv)
 	phrase.loopEnd = 16.0;
 	phrase.notes = {{0.0, 3.0, 60, 0.8f}, {3.0, 1.0, 62, 0.7f}, {4.0, 3.5, 64, 0.9f}, {8.0, 2.0, 67, 0.8f}, {10.0, 2.0, 64, 0.7f}, {12.0, 4.0, 60, 0.8f}};
 	phrase.curve(instrument::LfoForce) = {{0.0, 0.3f, 0.4f}, {4.0, 0.8f}, {7.0, 0.4f, -0.5f}, {10.0, 0.9f}, {13.0, 0.35f}, {16.0, 0.3f}};
+	phrase.curve(instrument::LfoTension) = {{0.0, 0.5f}, {5.0, 0.5f, 0.3f}, {6.0, 0.58f}, {8.0, 0.5f}};
 	phrase.arrange();
 	data.phrases.set(0, 0, phrase);
 
@@ -84,6 +85,8 @@ int main(int argc, char **argv)
 	editor.setVisible(true);
 	for (int i = 0; i < 40; ++i) // no screen gives them there
 	{
+		if (i == 5 && options.hasAttribute("press")) // a button, by its name
+			grmtest::editor::press(editor, options.getStringAttribute("press"));
 		flushChanges();
 		if (options.hasAttribute("play"))
 			play(1.0 / 60.0);

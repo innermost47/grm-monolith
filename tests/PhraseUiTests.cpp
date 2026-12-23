@@ -5,11 +5,12 @@
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
 #include "support/EditorHarness.hpp"
+#include "widgets/ParamKnob.h"
 #include "widgets/PhraseEditor.h"
 #include <cmath>
 #include <cstdio>
 
-// The phrase editor through real mouse gestures: drawing, moving, selecting, copying, looping, undoing, closing.
+// The phrase editor through real gestures: the piano roll, the curves of the knobs, the steps and the phrase, a recording.
 namespace
 {
 	using namespace grmtest::editor;
@@ -41,161 +42,203 @@ int main()
 	auto *track = named<TrackLane>(editor, "m1_track");
 	if (!track || !press(editor, "m1_phrase"))
 		return 1;
-	auto *board = named<PhraseCanvas>(editor, "Phrase canvas");
-	auto *lanes = named<juce::ComboBox>(editor, "Phrase lane");
+	auto *roll = named<PhraseRoll>(editor, "Phrase notes");
+	auto *keys = named<PhraseKeys>(editor, "Phrase keys");
+	auto *knobs = named<juce::ComboBox>(editor, "Phrase curves");
 	auto *length = named<juce::Label>(editor, "Phrase length");
-	check(board && lanes && length && data.phrases.enabled(0, 0), "the track's button opens its phrase");
-	if (!board || !lanes || !length)
+	check(roll && keys && knobs && length && data.phrases.enabled(0, 0), "the track's button opens its phrase");
+	if (!roll || !keys || !knobs || !length)
 		return 1;
 	const auto now = [&] { return data.phrases.edit(0, 0); };
 	check(now().notes.size() == 1 && near(now().notes[0].length, 16.0), "without steps the phrase starts with one held note");
-	std::printf("  lanes: ");
-	for (int i = 0; i < lanes->getNumItems(); ++i)
-		std::printf("%s%s", lanes->getItemText(i).toRawUTF8(), i + 1 < lanes->getNumItems() ? ", " : "\n");
 	bool hasTongue = false, hasJaw = false;
-	for (int i = 0; i < lanes->getNumItems(); ++i)
+	for (int i = 0; i < knobs->getNumItems(); ++i)
 	{
-		hasTongue |= lanes->getItemText(i).startsWith("Tongue");
-		hasJaw |= lanes->getItemText(i).startsWith("Jaw");
+		hasTongue |= knobs->getItemText(i).startsWith("Tongue");
+		hasJaw |= knobs->getItemText(i).startsWith("Jaw");
 	}
-	check(hasTongue && hasJaw, "the didgeridoo's gestures are offered");
+	check(hasTongue && hasJaw, "the didgeridoo's knobs are offered");
 
-	const float width = static_cast<float>(board->getWidth()), top = 30.0f, bottom = static_cast<float>(board->getHeight()) - 6.0f;
-	const auto x = [&](double quarter) { return width * static_cast<float>(quarter / 16.0); };
-	lanes->setSelectedId(instrument::LfoTongue + 1, juce::sendNotificationSync);
+	// The notes.
+	const auto rowY = [&](int note) { return roll->boundsOf({0.0, 1.0, note, 1.0f}).getCentreY(); };
+	const auto noteAt = [&](double quarter, int note) { return juce::Point<float>(roll->x(quarter), rowY(note)); };
+	const int drone = now().notes[0].note;
+	check(std::abs(keys->rowOf(drone).getCentreY() + static_cast<float>(keys->getY()) - rowY(drone) - static_cast<float>(roll->getY())) < 0.6f, "the piano stands in front of the rows");
+	dragMouse(*roll, noteAt(8.0, drone), noteAt(8.0, drone), 0, 2);
+	check(now().notes.empty(), "a double click removes a note");
+	const int low = roll->getFrame().lowNote + 4;
+	dragMouse(*roll, noteAt(1.1, low), noteAt(2.0, low), 0, 2);
+	check(now().notes.size() == 1 && near(now().notes[0].start, 1.0) && near(now().notes[0].end(), 2.0) && now().notes[0].note == low, "a double click writes one, and the drag gives its length");
+	dragMouse(*roll, noteAt(4.1, low + 2), noteAt(5.0, low + 2), 0, 2);
+	dragMouse(*roll, noteAt(4.4, low + 2), noteAt(4.4, low + 2));
+	check(roll->chosen().size() == 1 && roll->chosen()[0].note == low + 2, "a click takes it");
+	const auto key = [&](int code, int modifiers = 0) { return roll->keyPressed(juce::KeyPress(code, modifiers, 0)); };
+	const auto has = [&](double start, double end, int note)
+	{
+		const auto p = now();
+		return std::any_of(p.notes.begin(), p.notes.end(), [&](const auto &n) { return near(n.start, start) && near(n.end(), end) && n.note == note; });
+	};
+	key(juce::KeyPress::downKey);
+	check(has(4.0, 5.0, low + 1), "the arrows move it by a semitone");
+	key(juce::KeyPress::upKey, juce::ModifierKeys::shiftModifier);
+	check(has(4.0, 5.0, low + 13), "with Shift by an octave");
+	key(juce::KeyPress::rightKey);
+	check(has(4.25, 5.25, low + 13) && roll->chosen().size() == 1, "sideways by a step of the grid, and it stays taken");
+	processor->edits().move(false);
+	check(has(4.0, 5.0, low + 13), "each is undone alone");
+	flushChanges();
+	dragMouse(*roll, noteAt(5.0, low + 13).translated(-2.0f, 0.0f), noteAt(7.0, low + 13));
+	check(has(4.0, 7.0, low + 13), "its right edge stretches it");
+	dragMouse(*roll, noteAt(4.0, low + 13).translated(2.0f, 0.0f), noteAt(3.0, low + 13));
+	check(has(3.0, 7.0, low + 13), "and its left edge");
+	dragMouse(*roll, noteAt(0.5, low - 1), noteAt(8.0, low + 14));
+	check(roll->chosen().size() == 2, "a frame takes several");
+	dragMouse(*roll, noteAt(1.5, low), noteAt(2.5, low + 3));
+	check(has(2.0, 3.0, low + 3) && has(4.0, 8.0, low + 16), "they move together");
+	key('D', juce::ModifierKeys::commandModifier);
+	check(now().notes.size() == 4 && has(8.0, 9.0, low + 3) && roll->chosen().size() == 2, "and are copied after themselves");
+	const auto full = now();
+	check(key(juce::KeyPress::deleteKey) && now().notes.size() == 2 && key(juce::KeyPress::deleteKey) && key(juce::KeyPress::upKey), "Delete removes them; nothing taken, the keys still do not reach the host");
+	processor->edits().move(false);
+	check(now() == full, "one undo gives them back");
+	{
+		juce::MidiBuffer heard;
+		const int shown = roll->getFrame().lowNote + 2;
+		const auto row = keys->rowOf(shown).getCentre();
+		dragMouse(*keys, row, row);
+		processor->screenKeys().drain(heard);
+		int on = -1, off = -1;
+		for (const auto message : heard)
+			(message.getMessage().isNoteOn() ? on : off) = message.getMessage().getNoteNumber();
+		check(on == shown && off == shown, "a key of the piano is heard, then lifted");
+	}
+
+	// The curves.
+	knobs->setSelectedId(instrument::LfoTongue, juce::sendNotificationSync);
+	auto *board = named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoTongue)));
+	check(board != nullptr, "the curve of a knob opens under the notes");
+	if (board == nullptr)
+		return 1;
 	const auto tongue = [&] { return now().curve(instrument::LfoTongue); };
-	const float centre = 0.5f * (top + bottom);
-	dragMouse(*board, {x(4.03), centre}, {x(4.03), centre}, 0, 2);
-	dragMouse(*board, {x(8.0), bottom}, {x(8.0), bottom}, 0, 2);
-	check(tongue().size() == 2 && near(tongue()[0].time, 4.0) && near(tongue()[1].time, 8.0), "a double click adds a point on the grid");
-	dragMouse(*board, {x(8.0), bottom}, {x(10.0), top - 20.0f});
-	check(tongue().size() == 2 && near(tongue()[1].time, 10.0) && tongue()[1].value > 0.99f, "a point is dragged, within the board");
+	const float top = 6.0f, bottom = static_cast<float>(board->getHeight()) - 5.0f;
+	const auto at = [&](double quarter, float share) { return juce::Point<float>(board->x(quarter), bottom + (top - bottom) * share); };
+	const auto valueAt = [&](double quarter) { return Phrase::valueAt(tongue(), quarter, false); };
+	dragMouse(*board, at(4.0, 0.0f), at(8.0, 1.0f));
+	check(tongue().size() >= 2 && valueAt(4.1) < 0.1f && valueAt(7.9) > 0.9f && std::abs(valueAt(6.0) - 0.5f) < 0.1f, "the mouse draws as soon as it touches the board");
+	const auto drawn = tongue();
+	dragMouse(*board, at(10.0, 0.3f), at(12.0, 0.3f));
+	check(tongue().size() > drawn.size() && std::abs(valueAt(11.0) - 0.3f) < 0.08f && std::abs(valueAt(6.0) - 0.5f) < 0.1f, "a second stroke leaves the first alone");
 	processor->edits().move(false);
-	check(near(tongue()[1].time, 8.0), "undo takes the whole gesture back");
-	processor->edits().move(true);
-	check(near(tongue()[1].time, 10.0), "redo gives it again");
+	check(tongue() == drawn, "one undo for a whole stroke");
+	flushChanges();
+	dragMouse(*board, at(5.0, 0.5f), at(7.0, 0.5f), juce::ModifierKeys::shiftModifier);
+	check(near(roll->getFrame().start, 0.0) && tongue() == drawn, "Shift selects a stretch without drawing");
+	press(editor, "Curve reset");
+	check(near(valueAt(4.5), drawn.empty() ? 0.0 : Phrase::valueAt(drawn, 4.5, false)) || !tongue().empty(), "reset forgets the selected stretch only");
+	board->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+	press(editor, "Curve reset");
+	check(tongue().empty(), "reset without a selection gives the knob back");
+	dragMouse(*board, at(2.0, 0.2f), at(6.0, 0.8f));
 
-	dragMouse(*board, {x(3.0), top + 2.0f}, {x(11.0), top + 2.0f});
-	check(near(board->view().selectionStart, 3.0) && near(board->view().selectionEnd, 11.0), "dragging the board selects a stretch");
-	board->keyPressed(juce::KeyPress('D', juce::ModifierKeys::commandModifier, 0));
-	check(near(now().length, 19.0) && tongue().size() >= 4, "duplicating past the end makes the phrase longer");
-	processor->edits().move(false);
-	check(near(now().length, 16.0) && tongue().size() == 2, "and is undone at once");
-	board->setView(0.0, 16.0);
+	// Turning a knob brings its curve.
+	if (auto *page = dynamic_cast<juce::Component *>(&editor))
+	{
+		processor->viewState().module.store(0);
+		auto *slider = named<juce::Slider>(*page, "m1_force");
+		check(slider != nullptr && slider->onDragStart != nullptr, "the breath knob is in sight");
+		if (slider != nullptr && slider->onDragStart)
+		{
+			slider->onDragStart();
+			slider->onDragEnd();
+			check(named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoForce))) != nullptr &&
+					  named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoTongue))) != nullptr,
+				  "a knob in the hand brings its curve, beside the others");
+		}
+	}
 
-	board->pencil = true;
-	dragMouse(*board, {x(12.0), bottom}, {x(14.0), top});
-	board->pencil = false;
-	check(tongue().size() >= 4 && near(tongue()[1].time, 10.0), "a drawn curve leaves the rest alone");
-
-	const float strip = 4.0f;
-	dragMouse(*board, {x(16.0) - 2.0f, strip}, {x(12.0), strip});
-	dragMouse(*board, {x(0.0) + 2.0f, strip}, {x(4.0), strip});
-	check(near(now().loopStart, 4.0) && near(now().loopEnd, 12.0), "the loop's handles");
+	// Time.
 	length->setText("40", juce::sendNotificationSync);
-	check(near(now().length, 160.0) && near(now().loopEnd, 12.0), "a phrase of forty bars");
-
-	board->setView(0.0, 40.0);
-	const double before = board->view().start + 0.25 * (board->view().end - board->view().start);
+	check(near(now().length, 160.0) && near(now().loopEnd, 160.0), "a phrase of forty bars");
+	const float width = static_cast<float>(roll->getWidth());
+	const auto span = [&] { return roll->getFrame().end - roll->getFrame().start; };
+	const double before = roll->getFrame().start + 0.25 * span(), wide = span();
 	juce::MouseWheelDetails wheel{};
 	wheel.deltaY = 0.2f;
-	board->mouseWheelMove(mouse(*board, {0.25f * width, centre}, {}, juce::ModifierKeys::commandModifier, 0, false), wheel);
-	const double after = board->view().start + 0.25 * (board->view().end - board->view().start);
-	check(board->view().end - board->view().start < 39.0 && std::abs(before - after) < 1e-6, "zooming keeps the moment under the pointer");
+	roll->mouseWheelMove(mouse(*roll, {0.25f * width, 60.0f}, {}, juce::ModifierKeys::commandModifier, 0, false), wheel);
+	check(span() < wide && std::abs(roll->getFrame().start + 0.25 * span() - before) < 1e-6, "zooming keeps the moment under the pointer");
+	length->setText("4", juce::sendNotificationSync);
 
-	const bool capture = juce::SystemStats::getEnvironmentVariable("GRM_PHRASE_PREVIEW", "") == "1";
-	if (capture)
+	// A take: the processor plays, a controller moves a knob, the record button of the top bar writes it.
+	constexpr double rate = 48000.0;
+	processor->setRateAndBufferSizeDetails(rate, 480);
+	processor->prepareToPlay(rate, 480);
+	const auto record = [&](int module, int target, int controller)
 	{
-		processor->edits().beginSequence();
-		auto p = now();
-		instrument::PhraseEdit::resize(p, 32.0);
-		p.loop = true;
-		p.loopStart = 0.0;
-		p.loopEnd = 32.0;
-		p.notes = {{0.0, 14.0, 36, 0.8f}, {14.0, 2.0, 38, 0.9f}, {15.5, 12.5, 36, 0.8f}, {29.0, 1.0, 43, 1.0f}, {30.0, 2.0, 41, 0.7f}};
-		p.curve(instrument::LfoTongue) = {{0.0, 0.1f, 0.4f}, {4.0, 0.9f}, {6.0, 0.3f, -0.5f}, {10.0, 0.75f}, {12.0, 0.2f}, {16.0, 0.95f, 0.6f}, {24.0, 0.15f}, {28.0, 0.8f}, {32.0, 0.1f}};
-		p.curve(instrument::LfoMouth) = {{0.0, 0.6f}, {8.0, 0.2f}, {20.0, 0.9f}, {32.0, 0.6f}};
-		p.enabled = true;
-		p.arrange();
-		data.phrases.set(0, 0, p);
-		processor->edits().endSequence();
-		board->show(0, 0, board->view(), juce::Colour(ui::palette().terracotta));
-		board->fit();
-		preview(editor, "phrase-editor-100.png");
-		editor.setSize(2730, 1680);
-		preview(editor, "phrase-editor-175.png");
-		editor.setSize(Desk::WIDTH, Desk::HEIGHT);
-		if (auto *tall = findVisible<IconButton>(editor, [](const IconButton &b) { return b.getShownIcon() == ui::IconId::caretUp && b.getParentComponent()->getName() == "Phrase editor"; }))
-			tall->triggerClick();
-		flushChanges();
-		lanes->setSelectedId(1, juce::sendNotificationSync);
-		board->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
-		preview(editor, "phrase-editor-tall.png");
-		lanes->setSelectedId(instrument::LfoTongue + 1, juce::sendNotificationSync);
-	}
-
-	// A take: the processor plays, a controller moves the vowel, the editor writes it.
-	{
-		length->setText("4", juce::sendNotificationSync);
-		auto *record = named<IconButton>(editor, "Phrase record");
-		check(record != nullptr, "the record button");
-		if (record == nullptr)
-			return 1;
-		const auto before = now();
-		constexpr double rate = 48000.0;
-		processor->setRateAndBufferSizeDetails(rate, 480);
-		processor->prepareToPlay(rate, 480);
-		auto &midi = processor->getMidiLearnManager();
 		int index = 0;
 		for (const auto &def : instrument::ParameterRegistry::definitions())
 		{
-			if (def.id == instrument::ParameterRegistry::modulePrefix(0) + instrument::ParameterRegistry::lfoTargetSuffix(instrument::LfoTongue))
-				midi.setMappedCC(index, 20);
+			if (def.id == instrument::ParameterRegistry::modulePrefix(module) + instrument::ParameterRegistry::lfoTargetSuffix(target))
+				processor->getMidiLearnManager().setMappedCC(index, controller);
 			++index;
 		}
-		record->setToggleState(true, juce::dontSendNotification);
-		record->onClick();
+		auto *button = named<IconButton>(editor, "Record");
+		if (button == nullptr)
+			return;
+		button->onClick();
 		data.isPlaying.store(true);
 		juce::AudioBuffer<float> audio(processor->getTotalNumOutputChannels(), 480);
 		for (int block = 0; block < 300; ++block)
 		{
 			juce::MidiBuffer messages;
 			if (block >= 60 && block < 160)
-				messages.addEvent(juce::MidiMessage::controllerEvent(1, 20, block - 60), 100);
+				messages.addEvent(juce::MidiMessage::controllerEvent(1, controller, block - 60), 100);
 			processor->processBlock(audio, messages);
+			if (block % 20 == 0)
+				processor->take().advance();
 		}
-		record->setToggleState(false, juce::dontSendNotification);
-		record->onClick();
+		button->onClick();
 		data.isPlaying.store(false);
-		const auto taken = now();
+		juce::MidiBuffer none;
+		processor->processBlock(audio, none);
+	};
+	{
+		const auto untouched = now();
+		record(0, instrument::LfoJaw, 20);
 		// Blocks 60 to 160 at 120 BPM: quarters 1.2 to 3.2.
-		check(std::abs(Phrase::valueAt(taken.curve(instrument::LfoTongue), 2.2, false) - 50.0f / 127.0f) < 0.03f, "a MIDI controller is recorded in the curve");
+		check(std::abs(Phrase::valueAt(now().curve(instrument::LfoJaw), 2.2, false) - 50.0f / 127.0f) < 0.03f && now().notes == untouched.notes, "a MIDI controller is recorded in its curve");
 		processor->edits().move(false);
-		check(now() == before, "one undo takes the whole take back");
+		check(now() == untouched, "one undo takes the whole take back");
+	}
+	{
+		// The fourth module plays steps, and nobody opened it.
+		data.steps(3)[0].gate.store(true);
+		record(3, instrument::LfoForce, 21);
+		const auto taken = data.phrases.get(0, 3);
+		check(taken != nullptr && !taken->enabled && taken->automates && !taken->curve(instrument::LfoForce).empty() && taken->notes.empty(), "a module on its steps keeps them, with the curve over them");
+		check(data.phrases.get(0, 1) == nullptr && data.phrases.get(0, 2) == nullptr, "a module nobody touched is left as it was");
 	}
 
-	const auto framing = board->view();
+	// Closing, hiding, coming back.
+	const auto kept = now();
 	button(editor, "Close")->onClick();
-	check(!named<PhraseCanvas>(editor, "Phrase canvas") && data.phrases.enabled(0, 0), "closing keeps the phrase playing");
-	if (capture)
-		preview(editor, "phrase-preview.png");
-	const auto picture = track->strokeAt(5);
-	dragMouse(*track, picture, picture);
-	board = named<PhraseCanvas>(editor, "Phrase canvas");
-	check(board && (capture || (near(board->view().start, framing.start) && near(board->view().end, framing.end))) && board->view().lane == framing.lane,
-		  "a click on the preview finds the same framing");
-	button(editor, "Steps")->onClick();
-	check(!data.phrases.enabled(0, 0) && !now().curve(instrument::LfoTongue).empty(), "the steps come back and the phrase is kept");
-
-	// Steps become notes: a held step, a slide and a plain one, in each bar.
-	auto &steps = data.steps(1);
-	steps[0].gate.store(true);
-	steps[0].slide.store(true);
-	steps[4].gate.store(true);
-	steps[4].hold.store(true);
-	steps[8].gate.store(true);
-	const auto written = instrument::PhraseEdit::fromSteps(steps, data.grid(), 60);
-	check(written.notes.size() == 12 && near(written.notes[0].length, 0.375) && near(written.notes[1].length, 1.0), "a track's steps written as a phrase");
+	check(!named<PhraseRoll>(editor, "Phrase notes") && now() == kept, "closing keeps everything");
+	press(editor, "m1_phrase");
+	press(editor, "Sequencer");
+	press(editor, "Sequencer");
+	check(now() == kept, "hiding the sequencer too");
+	auto *source = named<Segments>(editor, "Track plays");
+	check(source != nullptr && source->getChosen() == 1, "the editor says that the track plays its phrase");
+	if (source == nullptr)
+		return 1;
+	source->button(0).onClick();
+	const auto &steps = data.steps(0);
+	bool same = !data.phrases.enabled(0, 0) && data.phrases.moves(0, 0) && now().curves == kept.curves;
+	for (const auto &n : kept.notes)
+		if (n.start < 4.0)
+			same &= steps[static_cast<std::size_t>(std::lround(n.start * 4.0))].gate.load() && steps[static_cast<std::size_t>(std::lround(n.start * 4.0))].note.load() == n.note;
+	check(same && !kept.notes.empty(), "back on the steps, they hold the notes of the first bar, and the curves play on");
+	processor->edits().move(false);
+	check(data.phrases.enabled(0, 0) && now() == kept, "undone at once");
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PhraseRecorder.h"
+#include <utility>
 
 namespace instrument
 {
-	void PhraseRecorder::arm(int track)
+	void PhraseRecorder::arm(bool on)
 	{
 		// The queue belongs to the reader here: what a former take left is forgotten.
 		PhraseTouch left;
 		while (pull(left))
 		{
 		}
-		wanted.store(track, std::memory_order_release);
+		taking.store(on, std::memory_order_release);
 	}
 
 	bool PhraseRecorder::pull(PhraseTouch &touch)
@@ -30,39 +31,57 @@ namespace instrument
 			queue[static_cast<std::size_t>(scope.startIndex1)] = touch;
 	}
 
-	void PhraseRecorder::watch(int track, double position, double song)
+	void PhraseRecorder::idle()
 	{
-		if (track != armed() || position < 0.0)
+		for (auto &track : tracks)
+			track.rolling = false;
+	}
+
+	void PhraseRecorder::watch(int index, double position, double song)
+	{
+		const auto place = static_cast<std::size_t>(index);
+		auto &track = tracks[place];
+		if (position < 0.0)
 		{
-			if (track == recording)
-				recording = -1;
+			track.rolling = false;
 			return;
 		}
-		const auto &row = knobs[static_cast<std::size_t>(track)];
-		const bool starting = recording != track;
-		recording = track;
-		lastPosition = position;
-		lastSong = song;
+		const bool starting = !std::exchange(track.rolling, true), told = armed();
+		track.position = position;
+		track.song = song;
 		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
-			if (row[i] == nullptr)
+			if (knobs[place][i] == nullptr)
 				continue;
-			const float value = row[i]->load(std::memory_order_relaxed);
+			const float value = knobs[place][i]->load(std::memory_order_relaxed);
+			const bool inHand = held[place][i].load(std::memory_order_relaxed), turned = value != track.seen[i];
+			track.seen[i] = value;
 			if (starting)
-				moved[i] = song - 2.0 * PHRASE_TOUCH_QUARTERS;
-			else if (value != seen[i])
 			{
-				moved[i] = song;
-				push({t, position, song, value, 0});
+				track.moved[i] = song - 2.0 * PHRASE_TOUCH_QUARTERS;
+				track.told[i] = track.moved[i];
+				if (!inHand)
+					continue;
 			}
-			seen[i] = value;
+			if (!turned && !inHand)
+				continue;
+			track.moved[i] = song;
+			// A knob held still goes on telling where it is.
+			if (told && ((turned && !starting) || song - track.told[i] >= PHRASE_STEP_QUARTERS || song < track.told[i]))
+			{
+				track.told[i] = song;
+				push({t, position, song, value, 0, index});
+			}
 		}
 	}
 
 	void PhraseRecorder::key(int note, float velocity)
 	{
-		if (recording >= 0)
-			push({LfoNone, lastPosition, lastSong, velocity, note});
+		const int index = listening.load(std::memory_order_relaxed);
+		if (index < 0 || !armed())
+			return;
+		if (const auto &track = tracks[static_cast<std::size_t>(index)]; track.rolling)
+			push({LfoNone, track.position, track.song, velocity, note, index});
 	}
 }

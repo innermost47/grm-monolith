@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include "core/EditHistory.h"
+#include "core/PhraseRecorder.h"
+#include "core/PhraseTake.h"
+#include "models/SequencerData.h"
+
+namespace instrument
+{
+	// One recording of what the hands do while the sequencer plays: the knobs of the four modules in their curves, over the
+	// steps or the phrase of each, and the keys in the phrase that listens. It follows the pattern that plays. Interface thread.
+	class SequencerTake
+	{
+	public:
+		SequencerTake(SequencerData &sequencer, EditHistory &history, PhraseRecorder &recorder) : data(sequencer), edits(history), tape(recorder) {}
+
+		void start();
+		void finish();
+		bool isOn() const { return pattern >= 0; }
+		void advance(); // once per refresh of the window
+
+	private:
+		void open(int pattern);
+		void commit(); // one step of the history, however many times the loop turned
+		void drain();
+
+		SequencerData &data;
+		EditHistory &edits;
+		PhraseRecorder &tape;
+		std::array<PhraseTake, SEQ_TRACKS> takes;
+		std::array<PhraseBank::Shared, SEQ_TRACKS> before; // what an undo gives back
+		int pattern = -1;
+		bool rolling = false;
+	};
+}

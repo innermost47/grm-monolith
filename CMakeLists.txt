@@ -261,6 +261,7 @@ target_sources(GrmMonolith PRIVATE
     src/PluginEditor.cpp
     src/core/InstrumentBuilder.cpp
     src/core/SequencePreview.cpp
+    src/core/SequencerTake.cpp
     src/services/ReleaseVersion.cpp
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
@@ -307,7 +308,12 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ParamSwitch.cpp
     src/widgets/ParamValue.cpp
     src/widgets/PatternSelector.cpp
-    src/widgets/PhraseCanvas.cpp
+    src/widgets/PhraseSheet.cpp
+    src/widgets/PhraseBoard.cpp
+    src/widgets/PhraseRoll.cpp
+    src/widgets/PhraseCurve.cpp
+    src/widgets/PhraseCurveHead.cpp
+    src/widgets/PhraseKeys.cpp
     src/widgets/PhraseEditor.cpp
     src/widgets/PhrasePainter.cpp
     src/widgets/PresetBar.cpp

@@ -15,7 +15,7 @@ namespace instrument
 
 	bool PhrasePlayer::plays(int t, const Engine &engine) const
 	{
-		return tracks[static_cast<std::size_t>(t)].phrase != nullptr && data.tracks[static_cast<std::size_t>(t)].running.load() &&
+		return tracks[static_cast<std::size_t>(t)].phrase != nullptr && tracks[static_cast<std::size_t>(t)].phrase->enabled && data.tracks[static_cast<std::size_t>(t)].running.load() &&
 			   engine.acceptsStep(t) && data.isAudible(t);
 	}
 
@@ -65,7 +65,7 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto &track = tracks[static_cast<std::size_t>(t)];
-			track.phrase = playing && data.phrases.enabled(current, t) ? data.phrases.acquire(current, t) : nullptr;
+			track.phrase = playing && data.phrases.moves(current, t) ? data.phrases.acquire(current, t) : nullptr;
 			any |= track.phrase != nullptr;
 			if (track.phrase == nullptr && track.sounding)
 				play(t, 0.0, engine);
@@ -96,8 +96,8 @@ namespace instrument
 				const double position = phrase->fold(elapsed);
 				if (recorder != nullptr)
 					recorder->watch(t, position, elapsed);
-				if (position < 0.0 && elapsed >= 0.0)
-					continue; // over
+				if (!phrase->enabled || (position < 0.0 && elapsed >= 0.0))
+					continue; // no note of its own, or over
 				const double distance = phrase->nextChange(position) - position;
 				if (distance < (end - start) * perSample)
 					until = std::min(until, start + std::max(1, static_cast<int>(std::ceil(distance / perSample))));

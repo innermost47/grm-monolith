@@ -44,6 +44,10 @@ namespace instrument
 	}
 
 	bool Phrase::isUntouched() const { return *this == Phrase{}; }
+	bool Phrase::hasCurves() const
+	{
+		return std::any_of(curves.begin(), curves.end(), [](const Curve &c) { return !c.empty(); });
+	}
 
 	double Phrase::fold(double elapsed) const
 	{
@@ -105,6 +109,6 @@ namespace instrument
 	bool Phrase::operator==(const Phrase &o) const
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
-			   notes == o.notes && curves == o.curves;
+			   notes == o.notes && curves == o.curves && automates == o.automates;
 	}
 }

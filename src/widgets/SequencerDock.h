@@ -18,6 +18,7 @@ public:
 	int preferredHeight(bool tight) const;
 	std::function<void()> onHeightChange; // the phrase editor asks for more room, or gives it back
 	void patternChanged();
+	void touched(const juce::String &parameterId); // a knob: its curve comes under the eyes
 	TrackLane &lane(int module) { return *lanes[static_cast<size_t>(module)]; }
 
 	void paint(juce::Graphics &g) override;
@@ -36,5 +37,4 @@ private:
 	PhraseEditor phraseEditor;
 	instrument::SequencerGrid grid{};
 	int first = 0, shownPattern = -1;
-	bool tall = false;
 };

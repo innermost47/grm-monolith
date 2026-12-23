@@ -177,21 +177,19 @@ namespace instrument
 		phrase.arrange();
 	}
 
-	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote)
+	Phrase::Notes PhraseEdit::notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length)
 	{
-		Phrase phrase;
-		phrase.enabled = true;
+		Phrase::Notes notes;
 		const double step = grid.quarters(), bar = grid.barQuarters();
-		phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * bar;
 		const int count = grid.count();
-		for (int b = 0; b < PHRASE_DEFAULT_BARS; ++b)
+		for (double start = 0.0; start < length; start += bar)
 			for (int i = 0; i < count; ++i)
 			{
 				const auto &s = steps[static_cast<std::size_t>(i)];
 				if (!s.gate.load())
 					continue;
 				PhraseNote n;
-				n.start = b * bar + i * step;
+				n.start = start + i * step;
 				n.note = s.note.load();
 				n.velocity = s.velocity.load();
 				int until = i + 1;
@@ -200,12 +198,69 @@ namespace instrument
 						++until;
 				// A slide reaches into the next step, which glides from it.
 				n.length = (until - i + (s.slide.load() ? 0.5 : 0.0)) * step;
-				phrase.notes.push_back(n);
+				notes.push_back(n);
 			}
+		return notes;
+	}
+
+	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote)
+	{
+		Phrase phrase;
+		phrase.enabled = true;
+		phrase.length = phrase.loopEnd = PHRASE_DEFAULT_BARS * grid.barQuarters();
+		phrase.notes = notesOf(steps, grid, phrase.length);
 		if (phrase.notes.empty())
 			phrase.notes.push_back({0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY});
 		phrase.arrange();
 		return phrase;
+	}
+
+	std::vector<PhraseEdit::Step> PhraseEdit::firstBar(const Phrase &phrase, const SequencerGrid &grid)
+	{
+		const double length = grid.quarters();
+		std::vector<Step> bar(static_cast<std::size_t>(grid.count()));
+		for (std::size_t k = 0; k < phrase.notes.size(); ++k)
+		{
+			const auto &n = phrase.notes[k];
+			const auto i = static_cast<std::size_t>(std::llround(n.start / length));
+			if (i >= bar.size() || bar[i].on)
+				continue;
+			const auto next = std::find_if(phrase.notes.begin() + static_cast<std::ptrdiff_t>(k), phrase.notes.end(), [&](const auto &o) { return o.start > n.start; });
+			const bool slides = next != phrase.notes.end() && next->start < n.end();
+			// A held step lasts until the next one: nearer to it than to a single step.
+			bar[i] = {true, (slides ? next->start - n.start : n.length) > 1.5 * length, slides, n.note, n.velocity};
+		}
+		return bar;
+	}
+
+	bool PhraseEdit::tells(const PatternState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid)
+	{
+		const auto bar = firstBar(phrase, grid);
+		for (std::size_t i = 0; i < bar.size(); ++i)
+		{
+			const auto &s = steps[i];
+			if (s.gate.load() != bar[i].on)
+				return false;
+			if (bar[i].on && (s.note.load() != bar[i].note || s.velocity.load() != bar[i].velocity || s.hold.load() != bar[i].hold || s.slide.load() != bar[i].slide))
+				return false;
+		}
+		return true;
+	}
+
+	void PhraseEdit::toSteps(const Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid)
+	{
+		const auto bar = firstBar(phrase, grid);
+		for (std::size_t i = 0; i < bar.size(); ++i)
+		{
+			auto &s = steps[i];
+			s.gate.store(bar[i].on);
+			if (!bar[i].on)
+				continue;
+			s.note.store(bar[i].note);
+			s.velocity.store(bar[i].velocity);
+			s.hold.store(bar[i].hold);
+			s.slide.store(bar[i].slide);
+		}
 	}
 
 	void PhraseEdit::split(Phrase &phrase, double time)

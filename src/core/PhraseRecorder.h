@@ -9,39 +9,50 @@
 
 namespace instrument
 {
-	// Watches a module's knobs while its phrase plays, from the audio thread: whatever moves them (mouse, MIDI
-	// controller, host) is stamped at its own place, before any smoothing, and handed to the interface without lock.
+	// Watches the knobs of the modules while their phrases play, from the audio thread: whatever moves them (mouse, MIDI
+	// controller, host) is stamped at its own place, before any smoothing. A knob in the hand is heard instead of its curve;
+	// while a take is on, what it does is handed to the interface without lock.
 	class PhraseRecorder
 	{
 	public:
 		using Knobs = std::array<std::array<const std::atomic<float> *, LfoRateBase>, SEQ_TRACKS>;
 		explicit PhraseRecorder(const Knobs &parameters = {}) : knobs(parameters) {}
 
-		// Interface: the track to record (-1: none), and what happened since the last call.
-		void arm(int track);
-		int armed() const { return wanted.load(std::memory_order_acquire); }
+		// Interface: a take begins or ends, and what happened since the last call.
+		void arm(bool on);
+		bool armed() const { return taking.load(std::memory_order_acquire); }
+		void listenTo(int track) { listening.store(track, std::memory_order_relaxed); } // whose phrase takes the keys, -1: none
 		bool pull(PhraseTouch &touch);
+		// The mouse holds this knob, or lets it go.
+		void hold(int track, int target, bool on) { held[static_cast<std::size_t>(track)][static_cast<std::size_t>(target)].store(on, std::memory_order_relaxed); }
 
 		// Audio thread.
 		void watch(int track, double position, double song);
-		void idle() { recording = -1; }
+		void idle();
 		void key(int note, float velocity);
-		// Whether the knob is in the musician's hand: it is heard instead of its curve.
+		// Whether the knob is in the musician's hand.
 		bool touched(int track, int target) const
 		{
-			return track == recording && lastSong - moved[static_cast<std::size_t>(target)] <= PHRASE_TOUCH_QUARTERS;
+			const auto &t = tracks[static_cast<std::size_t>(track)];
+			return t.rolling && t.song - t.moved[static_cast<std::size_t>(target)] <= PHRASE_TOUCH_QUARTERS;
 		}
 
 	private:
+		struct Track
+		{
+			bool rolling = false;
+			double position = 0.0, song = 0.0;
+			std::array<float, LfoRateBase> seen{};
+			std::array<double, LfoRateBase> moved{}, told{};
+		};
 		void push(const PhraseTouch &touch);
 		static constexpr int CAPACITY = 4096;
 		Knobs knobs;
-		std::atomic<int> wanted{-1};
+		std::atomic<bool> taking{false};
+		std::atomic<int> listening{-1};
+		std::array<std::array<std::atomic<bool>, LfoRateBase>, SEQ_TRACKS> held{};
 		juce::AbstractFifo fifo{CAPACITY};
 		std::array<PhraseTouch, CAPACITY> queue;
-		int recording = -1;
-		double lastPosition = 0.0, lastSong = 0.0;
-		std::array<float, LfoRateBase> seen{};
-		std::array<double, LfoRateBase> moved{};
+		std::array<Track, SEQ_TRACKS> tracks;
 	};
 }

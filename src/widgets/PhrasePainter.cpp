@@ -14,7 +14,7 @@ namespace
 {
 	constexpr int BEND_LINES = 16;
 	constexpr float MIN_LINE_SPACING = 7.0f;	// pixels under which a level of the grid is left out
-	constexpr float MIN_LABEL_ROW = 7.0f;
+	constexpr float MIN_LABEL_ROW = 10.0f;
 	constexpr float PLAYHEAD_WIDTH = 1.5f;
 	constexpr float FINE = 1.2f, NIB = 1.7f;	// a curve in front is written with the brush, those behind are fine lines
 	constexpr float FILL_ALPHA = 0.14f;

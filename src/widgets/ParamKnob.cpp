@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "ParamKnob.h"
+#include <utility>
+#include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../style/Theme.hpp"
 #include "TuneSlider.h"
@@ -29,8 +31,29 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 		if (showsValue())
 			repaint();
 	};
+	slider->onDragStart = [this]
+	{
+		hold(true);
+		if (ui.touched)
+			ui.touched(getParameterId());
+	};
+	slider->onDragEnd = [this] { hold(false); };
 	addAndMakeVisible(*slider);
 	adopt(*slider);
+}
+
+ParamKnob::~ParamKnob() { hold(false); }
+
+// In the hand, a knob is heard in place of its curve.
+void ParamKnob::hold(bool on)
+{
+	if (std::exchange(held, on) == on)
+		return;
+	const auto &id = getParameterId();
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
+			if (id == juce::String(instrument::ParameterRegistry::modulePrefix(m) + instrument::ParameterRegistry::lfoTargetSuffix(t)))
+				ui.processor.getPhraseRecorder().hold(m, t, on);
 }
 
 void ParamKnob::setText(std::function<juce::String(double)> textOf)
@@ -86,5 +109,6 @@ void ParamKnob::frame(double elapsed)
 		return;
 	using Style = grm::CustomLookAndFeel;
 	Style::setModulation(*slider, Style::Mover::Gesture, isEnabled() ? ui.gestures.amount(getParameterId()) : std::nullopt);
+	Style::setCurved(*slider, isEnabled() && ui.sequence.isCurved(getParameterId()));
 	Style::setModulation(*slider, Style::Mover::Sequence, isEnabled() ? ui.sequence.position(getParameterId()) : std::nullopt);
 }

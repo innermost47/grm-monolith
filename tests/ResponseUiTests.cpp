@@ -4,7 +4,7 @@
 #include "PluginEditor.h"
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
-#include "widgets/PhraseCanvas.h"
+#include "widgets/PhraseRoll.h"
 #include <atomic>
 #include <cstdio>
 #include <thread>
@@ -109,7 +109,7 @@ int main()
 	{
 		check(press(editor, "m1_phrase"), "the curve button is there");
 		run(SETTLE_MS);
-		check(named<PhraseCanvas>(editor, "Phrase canvas") != nullptr, "the curve button opens the held note's phrase");
+		check(named<PhraseRoll>(editor, "Phrase notes") != nullptr, "the curve button opens the held note's phrase");
 		answers("the phrase editor is open");
 		if (auto *close = button(editor, "Close"))
 			close->onClick();

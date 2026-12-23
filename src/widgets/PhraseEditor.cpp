@@ -1,22 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseEditor.h"
+#include "../PluginProcessor.h"
 #include "../core/GestureShapes.h"
 #include "../core/GestureTargets.h"
+#include "../core/ParameterRegistry.h"
 #include "../core/PhraseEdit.h"
 #include "../models/ChoiceIconSet.hpp"
 #include "../style/IconLibrary.h"
+#include "../style/MenuPlace.h"
 
 using instrument::GestureShapes;
 using instrument::GestureTargets;
 using instrument::Phrase;
 using instrument::PhraseEdit;
+using Touched = PhraseSheet::Touched;
 
 namespace
 {
-	constexpr int TOOLBAR_HEIGHT = 26, SCROLL_HEIGHT = 9, BUTTON = 24, GAP = 4;
-	constexpr int NOTES_ID = 1; // the lanes' menu ids are their LfoTarget, plus one
+	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = 112;
+	constexpr int CURVE = 50, CURVE_MOST = 84, ROLL_LEAST = 116, MOST_CURVES = 4; // px
+	constexpr int STEPS = 0, PHRASE = 1;										   // what the track plays
 	constexpr int SHAPE_ID = 1000;
+	enum Shape { Reset, Flat, FirstReady };
 
 	struct Snap
 	{
@@ -27,33 +33,40 @@ namespace
 	constexpr int DEFAULT_SNAP = 7;
 }
 
-PhraseEditor::PhraseEditor(instrument::SequencerData &sequencer, instrument::EditHistory &history, instrument::PhraseRecorder &recorder, ControlOf controls)
-	: data(sequencer), edits(history), tape(recorder), controlOf(std::move(controls)), canvas(sequencer, history),
-	  vblankAttachment(this, [this](double) { follow(); })
+PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
+	: ui(context), data(context.processor.getSequencerData()), controlOf(std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(roll, sheet),
+	  source("Track plays", {"Steps", "Phrase"}),
+	  pencil(ui::IconId::pencil, "Pencil: a click writes a note", IconButton::Behaviour::toggle), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
+	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle), followHead(ui::IconId::crosshair, "Follow the playhead", IconButton::Behaviour::toggle),
+	  fit(ui::IconId::cornersOut, "Show the whole phrase"), tall(ui::IconId::caretUp, "More or less room", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
 	setName("Phrase editor");
-	name.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-	readout.setFont(juce::FontOptions(10.5f));
+	const auto grey = juce::Colour(ui::palette().mediumGrey);
+	name.setFont(juce::FontOptions(17.0f, juce::Font::bold));
+	readout.setFont(juce::FontOptions(ui::Typography{}.regular));
 	readout.setJustificationType(juce::Justification::centredRight);
-	readout.setColour(juce::Label::textColourId, juce::Colour(palette.mediumGrey));
-	readout.setMinimumHorizontalScale(0.8f);
+	readout.setColour(juce::Label::textColourId, grey);
+	readout.setMinimumHorizontalScale(0.7f);
 	lengthLabel.setText("Bars", juce::dontSendNotification);
-	lengthLabel.setFont(juce::FontOptions(10.5f));
-	lengthLabel.setColour(juce::Label::textColourId, juce::Colour(palette.mediumGrey));
+	lengthLabel.setFont(juce::FontOptions(ui::Typography{}.regular));
+	lengthLabel.setColour(juce::Label::textColourId, grey);
 	length.setName("Phrase length");
 	length.setEditable(true);
-	length.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+	length.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
 	length.setJustificationType(juce::Justification::centred);
-	length.setColour(juce::Label::backgroundColourId, juce::Colour(palette.charcoalDark));
+	length.setColour(juce::Label::backgroundColourId, juce::Colour(ui::palette().charcoalDark));
 	length.setTooltip("Length of the phrase in bars, as long as wanted. Click to type.");
 	length.onTextChange = [this] { setLength(length.getText()); };
 
-	lane.setName("Phrase lane");
-	lane.setTooltip("What is drawn: the notes, or one of the module's knobs. A dot marks the curves in use.");
-	lane.onChange = [this]
+	source.setTooltip("What the track plays: its steps, or this phrase. Back on the steps, the notes of the first bar are written in them; the phrase is kept. The curves play over both.");
+	source.onChoose = [this](int index) { playPhrase(index == PHRASE); };
+	knobs.setName("Phrase curves");
+	knobs.setTooltip("Open the curve of a knob. A dot marks those that are drawn. Turning a knob opens its curve too.");
+	knobs.setTextWhenNothingSelected("Curve of...");
+	knobs.onChange = [this]
 	{
-		if (lane.getSelectedId() >= NOTES_ID)
-			canvas.setLane(lane.getSelectedId() - NOTES_ID);
+		if (const int target = knobs.getSelectedId(); target > instrument::LfoNone)
+			showCurve(target);
 	};
 	snap.setName("Phrase snap");
 	snap.setTooltip("Magnetic grid. Hold Ctrl to ignore it for one gesture.");
@@ -62,95 +75,106 @@ PhraseEditor::PhraseEditor(instrument::SequencerData &sequencer, instrument::Edi
 	snap.onChange = [this] { refresh(); };
 	snap.setSelectedId(DEFAULT_SNAP + 1, juce::dontSendNotification);
 
-	steps.setTooltip("Give the track back to its steps. The phrase is kept.");
-	steps.onClick = [this]
-	{
-		edits.beginSequence();
-		auto phrase = canvas.phrase();
-		phrase.enabled = false;
-		data.phrases.set(pattern, track, std::move(phrase));
-		edits.endSequence();
-		close();
-	};
-	shapes.setTooltip("Write a ready-made gesture in the selection, or in the whole phrase");
-	shapes.onClick = [this] { chooseShape(); };
-	close_.setTooltip("Back to the four tracks. Click the preview to come back here.");
+	close_.setTooltip("Back to the four tracks. Everything is kept.");
 	close_.onClick = [this] { close(); };
-	record.setName("Phrase record");
-	record.setColour(juce::TextButton::buttonOnColourId, juce::Colour(palette.terracottaDark));
-	record.onClick = [this] { record.getToggleState() ? startTake() : finishTake(); };
-	pencil.onClick = [this] { canvas.pencil = pencil.getToggleState(); };
-	loop.onClick = [this]
-	{
-		canvas.edit([this](Phrase &p) { p.loop = loop.getToggleState(); });
-	};
+	pencil.onClick = [this] { sheet.pencil = pencil.getToggleState(); };
+	loop.onClick = [this] { sheet.edit(Touched::Curves, [this](Phrase &p) { p.loop = loop.getToggleState(); }); };
 	ghosts.setToggleState(true, juce::dontSendNotification);
 	ghosts.onClick = [this]
 	{
-		canvas.ghosts = ghosts.getToggleState();
-		canvas.repaint();
+		sheet.ghosts = ghosts.getToggleState();
+		roll.repaint();
 	};
 	followHead.setToggleState(true, juce::dontSendNotification);
-	followHead.onClick = [this] { canvas.followPlayhead = followHead.getToggleState(); };
-	fit.onClick = [this] { canvas.fit(); };
-	tall.onClick = [this]
+	followHead.onClick = [this] { sheet.followPlayhead = followHead.getToggleState(); };
+	fit.onClick = [this]
 	{
-		if (onResize)
-			onResize(tall.getToggleState());
+		sheet.fit();
+		roll.fitPitch(true);
 	};
+	tall.setName("Phrase height");
+	tall.setToggleState(true, juce::dontSendNotification);
+	tall.onClick = [this] { if (onResize) onResize(); };
 	scroll.setAutoHide(false);
-	scroll.setColour(juce::ScrollBar::thumbColourId, juce::Colour(palette.darkGrey));
+	scroll.setColour(juce::ScrollBar::thumbColourId, juce::Colour(ui::palette().darkGrey));
 	scroll.addListener(this);
 
-	canvas.onChange = [this] { refresh(); };
-	canvas.onReadout = [this](const juce::String &text) { readout.setText(text, juce::dontSendNotification); };
-	canvas.describe = [this](int target, float travel) { return describe(target, travel); };
-
-	const std::initializer_list<juce::Component *> children = {&name, &steps, &lane, &shapes, &record, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts,
-		&followHead, &fit, &readout, &tall, &close_, &canvas, &scroll};
-	for (auto *child : children)
+	const auto tell = [this](const juce::String &text) { readout.setText(text, juce::dontSendNotification); };
+	sheet.onChange = [this] { refresh(); };
+	roll.onReadout = tell;
+	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
+	keys.onPlay = [this](int note, float velocity) { ui.processor.screenKeys().play(note, velocity); };
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &tall, &close_, &keys, &roll, &scroll})
 		addAndMakeVisible(child);
+	for (int i = 0; i < MOST_CURVES; ++i)
+	{
+		Lane lane{std::make_unique<PhraseCurve>(sheet), std::make_unique<PhraseCurveHead>()};
+		auto &board = *lane.board;
+		auto &head = *lane.head;
+		board.onReadout = tell;
+		board.value = [this](int target, float travel) { return describe(target, travel); };
+		board.extendMenu = [this, &board](juce::PopupMenu &menu, juce::Point<float>) { fillShapes(menu, board.getTarget(), SHAPE_ID); };
+		board.onMenu = [this, &board](int result) { applyShape(board.getTarget(), result - SHAPE_ID); };
+		head.onShapes = [this, &board, &head] { chooseShape(board.getTarget(), head); };
+		head.onReset = [this, &board] { applyShape(board.getTarget(), Reset); };
+		addChildComponent(board);
+		addChildComponent(head);
+		lanes.push_back(std::move(lane));
+	}
 	setVisible(false);
+	ui.frames.add(this);
+}
+
+PhraseEditor::~PhraseEditor()
+{
+	ui.frames.remove(this);
+	ui.processor.getPhraseRecorder().listenTo(-1);
 }
 
 int PhraseEditor::laneOf(int whichPattern, int whichTrack) const
 {
 	if (whichPattern == pattern && whichTrack == track && isVisible())
-		return canvas.view().lane;
+		return sheet.view().lane;
 	const auto found = views.find({whichPattern, whichTrack});
 	return found != views.end() ? found->second.lane : static_cast<int>(instrument::NOTE_LANE);
 }
 
-void PhraseEditor::open(int newTrack, juce::Colour newColour)
+void PhraseEditor::open(int newTrack)
 {
-	finishTake();
 	remember();
 	track = newTrack;
-	colour = newColour;
-	const int edited = data.editedPattern.load();
-	if (const auto existing = data.phrases.get(edited, track); existing == nullptr || !existing->enabled)
-	{
-		edits.beginSequence();
-		auto phrase = existing != nullptr ? *existing : PhraseEdit::fromSteps(data.steps(edited, track), data.grid(), instrument::SEQ_DEFAULT_NOTES[track]);
-		phrase.enabled = true;
-		data.phrases.set(edited, track, std::move(phrase));
-		edits.endSequence();
-	}
-	name.setText(juce::String(instrument::MODULE_NAMES[track]).toUpperCase(), juce::dontSendNotification);
-	name.setColour(juce::Label::textColourId, colour);
+	name.setText(juce::String(instrument::MODULE_NAMES[track]), juce::dontSendNotification);
+	name.setColour(juce::Label::textColourId, ui::moduleInk(track));
 	setVisible(true);
-	load(edited);
+	ui.processor.getPhraseRecorder().listenTo(track);
+	load(data.editedPattern.load());
+	roll.fitPitch(true);
+	roll.grabKeyboardFocus();
 }
 
 void PhraseEditor::remember()
 {
 	if (pattern >= 0 && isVisible())
-		views[{pattern, track}] = canvas.view();
+		views[{pattern, track}] = sheet.view();
 }
 
 void PhraseEditor::load(int newPattern)
 {
 	pattern = newPattern;
+	const auto grid = data.grid(data.timing(pattern));
+	if (data.phrases.get(pattern, track) == nullptr)
+	{
+		const auto &steps = data.steps(pattern, track);
+		auto phrase = PhraseEdit::fromSteps(steps, grid, instrument::SEQ_DEFAULT_NOTES[track]);
+		// A track without a step starts with one held note; otherwise it goes on with its steps until a note is touched.
+		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.barQuarters()).empty();
+		phrase.automates = !phrase.enabled;
+		if (phrase.enabled)
+			ui.processor.edits().beginSequence(pattern);
+		data.phrases.set(pattern, track, std::move(phrase));
+		if (data.phrases.enabled(pattern, track))
+			ui.processor.edits().endSequence();
+	}
 	auto view = views.find({pattern, track});
 	if (view == views.end())
 	{
@@ -158,113 +182,98 @@ void PhraseEditor::load(int newPattern)
 		fresh.end = data.phrases.edit(pattern, track).length;
 		view = views.emplace(std::pair{pattern, track}, fresh).first;
 	}
-	canvas.show(pattern, track, view->second, colour);
-	fillLanes();
-	refresh();
-}
-
-void PhraseEditor::startTake()
-{
-	finishTake();
-	take = {};
-	beforeTake = data.phrases.get(pattern, track);
-	taking = true;
-	rolling = false;
-	canvas.recording = true;
-	record.setToggleState(true, juce::dontSendNotification);
-	tape.arm(track);
-}
-
-// The whole take is one step of the history, however many times the loop turned.
-void PhraseEditor::finishTake()
-{
-	record.setToggleState(false, juce::dontSendNotification);
-	if (!taking)
-		return;
-	auto phrase = data.phrases.edit(pattern, track);
-	take.drain(tape, phrase);
-	take.finish(phrase);
-	tape.arm(-1);
-	taking = canvas.recording = false;
-	if (beforeTake != nullptr && !(phrase == *beforeTake) && pattern == data.editedPattern.load())
-	{
-		data.phrases.restore(pattern, track, beforeTake);
-		edits.beginSequence();
-		data.phrases.set(pattern, track, std::move(phrase));
-		edits.endSequence();
-	}
-	canvas.repaint();
+	shown.clear();
+	sheet.open(pattern, track, view->second, ui::moduleColour(track));
+	fillKnobs();
 }
 
 void PhraseEditor::close()
 {
-	finishTake();
 	remember();
-	if (tall.getToggleState())
-		tall.setToggleState(false, juce::sendNotificationSync);
-	if (onResize)
-		onResize(false);
+	ui.processor.getPhraseRecorder().listenTo(-1);
 	setVisible(false);
 	if (onClose)
 		onClose();
 }
 
-// The edited pattern, an undo or a loaded session can change under the editor.
-void PhraseEditor::follow()
+void PhraseEditor::followSteps()
+{
+	const auto &phrase = sheet.drawn();
+	if (phrase.enabled)
+		return;
+	const auto &steps = data.steps(pattern, track);
+	const auto grid = sheet.grid();
+	if (PhraseEdit::tells(steps, phrase, grid))
+		return;
+	auto now = sheet.phrase();
+	now.notes = PhraseEdit::notesOf(steps, grid, now.length);
+	data.phrases.set(pattern, track, std::move(now));
+}
+
+void PhraseEditor::playPhrase(bool on)
+{
+	if (on == sheet.drawn().enabled)
+		return;
+	if (on)
+		return sheet.edit(Touched::Notes, [](Phrase &) {});
+	sheet.begin();
+	auto phrase = sheet.phrase();
+	auto &steps = data.steps(pattern, track);
+	const auto grid = sheet.grid();
+	// A held note that was never touched does not become a step.
+	if (!(phrase.notes == PhraseEdit::fromSteps(steps, grid, instrument::SEQ_DEFAULT_NOTES[track]).notes))
+		PhraseEdit::toSteps(phrase, steps, grid);
+	phrase.enabled = false;
+	sheet.publish(std::move(phrase), Touched::Curves);
+	sheet.end();
+}
+
+void PhraseEditor::frame(double)
 {
 	if (!isShowing())
 		return;
-	const int edited = data.editedPattern.load();
-	if (!data.phrases.enabled(edited, track))
-	{
-		close();
-		return;
-	}
-	if (taking)
-	{
-		if (auto phrase = data.phrases.edit(pattern, track); take.drain(tape, phrase))
-			data.phrases.set(pattern, track, std::move(phrase));
-		const bool playing = data.phrasePattern.load() == pattern;
-		if ((rolling && !playing) || edited != pattern)
-			finishTake();
-		rolling = playing;
-	}
-	if (edited != pattern)
+	if (const int edited = data.editedPattern.load(); edited != pattern || data.phrases.get(edited, track) == nullptr)
 	{
 		remember();
 		load(edited);
 	}
+	followSteps();
+	sheet.refresh();
+	sheet.recording = ui.processor.take().isOn();
+	const auto &view = sheet.view();
+	if (const double at = sheet.playhead(); sheet.followPlayhead && at >= 0.0 && !isMouseButtonDown(true) && (at < view.start || at > view.end))
+		sheet.setView(at, at + view.end - view.start);
+	keys.refresh();
+	roll.movePlayhead();
+	for (auto &lane : lanes)
+		if (lane.board->isVisible())
+			lane.board->movePlayhead();
 	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-		if (const auto view = controlOf(track, t); view.label != listed[static_cast<size_t>(t)].label || view.heard != listed[static_cast<size_t>(t)].heard)
+		if (const auto now = control(t); now.label != listed[static_cast<std::size_t>(t)].label || now.heard != listed[static_cast<std::size_t>(t)].heard)
 		{
-			fillLanes();
+			fillKnobs();
+			listCurves();
 			break;
 		}
 }
 
-juce::String PhraseEditor::laneName(int target) const
+void PhraseEditor::fillKnobs()
 {
-	return target == instrument::NOTE_LANE ? juce::String("Notes") : juce::String(listed[static_cast<size_t>(target)].label);
-}
-
-void PhraseEditor::fillLanes()
-{
-	const auto phrase = canvas.phrase();
-	lane.clear(juce::dontSendNotification);
-	lane.addItem("Notes", NOTES_ID);
+	const auto &phrase = sheet.drawn();
+	knobs.clear(juce::dontSendNotification);
 	used = {};
-	auto &menu = *lane.getRootMenu();
+	auto &menu = *knobs.getRootMenu();
 	const auto &icons = IconLibrary::getInstance();
 	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
 	{
-		const auto i = static_cast<size_t>(t);
-		listed[i] = controlOf(track, t);
+		const auto i = static_cast<std::size_t>(t);
+		listed[i] = control(t);
 		used[i] = !phrase.curve(t).empty();
 		if (!listed[i].heard && !used[i])
 			continue; // a knob this body and this exciter do not have
-		juce::PopupMenu::Item item(laneName(t) + (used[i] ? juce::String::fromUTF8("  \xe2\x80\xa2") : juce::String()));
-		item.itemID = t + NOTES_ID;
-		item.colour = juce::Colour(listed[i].heard ? palette.warmWhite : palette.mediumGrey);
+		juce::PopupMenu::Item item(juce::String(listed[i].label) + (used[i] ? juce::String::fromUTF8("  \xe2\x80\xa2") : juce::String()));
+		item.itemID = t;
+		item.colour = juce::Colour(listed[i].heard ? ui::palette().warmWhite : ui::palette().mediumGrey);
 		auto image = std::make_unique<juce::DrawablePath>();
 		if (const auto *icon = icons.find(ui::targetIcon(listed[i].meaning)))
 			image->setPath(icon->outline);
@@ -272,111 +281,171 @@ void PhraseEditor::fillLanes()
 		item.image = std::move(image);
 		menu.addItem(item);
 	}
-	lane.setSelectedId(canvas.view().lane + NOTES_ID, juce::dontSendNotification);
-	if (lane.getSelectedId() == 0)
+	knobs.setSelectedId(0, juce::dontSendNotification);
+}
+
+int PhraseEditor::room() const
+{
+	const int free = getHeight() - TOOLBAR - SCROLL - ROLL_LEAST;
+	return juce::jlimit(0, MOST_CURVES, free / CURVE);
+}
+
+void PhraseEditor::showCurve(int target)
+{
+	if (std::find(shown.begin(), shown.end(), target) == shown.end())
+		shown.insert(shown.begin(), target);
+	sheet.setLane(target);
+}
+
+// The curves that are drawn, and the one that was asked for: those already in view keep their place.
+void PhraseEditor::listCurves()
+{
+	const auto &phrase = sheet.drawn();
+	const int front = sheet.view().lane;
+	shown.erase(std::remove_if(shown.begin(), shown.end(), [&](int t) { return t != front && phrase.curve(t).empty(); }), shown.end());
+	const auto has = [this](int t) { return std::find(shown.begin(), shown.end(), t) != shown.end(); };
+	if (front != instrument::NOTE_LANE && !has(front))
+		shown.insert(shown.begin(), front);
+	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
+		if (!phrase.curve(t).empty() && !has(t))
+			shown.push_back(t);
+	placeCurves();
+}
+
+void PhraseEditor::placeCurves()
+{
+	auto area = getLocalBounds().withTrimmedTop(TOOLBAR).withTrimmedBottom(SCROLL);
+	const int count = juce::jmin(room(), static_cast<int>(shown.size()));
+	const int each = count > 0 ? juce::jlimit(CURVE, CURVE_MOST, (area.getHeight() - ROLL_LEAST) / (count + 2)) : 0;
+	for (int i = MOST_CURVES - 1; i >= 0; --i)
 	{
-		canvas.setLane(instrument::NOTE_LANE);
-		lane.setSelectedId(NOTES_ID, juce::dontSendNotification);
+		auto &lane = lanes[static_cast<std::size_t>(i)];
+		lane.board->setVisible(i < count);
+		lane.head->setVisible(i < count);
+		if (i >= count)
+			continue;
+		const int target = shown[static_cast<std::size_t>(i)];
+		auto row = area.removeFromBottom(each);
+		if (lane.board->getTarget() != target)
+			lane.board->show(target);
+		lane.head->show(control(target), ui::moduleInk(track), !sheet.drawn().curve(target).empty(), target == sheet.view().lane);
+		lane.head->setBounds(row.removeFromLeft(LEFT));
+		lane.board->setBounds(row);
+		lane.board->follow();
 	}
+	keys.setBounds(area.removeFromLeft(LEFT));
+	roll.setBounds(area);
 }
 
 void PhraseEditor::refresh()
 {
-	const auto phrase = canvas.phrase();
-	const double bar = data.grid().barQuarters();
+	const auto &phrase = sheet.drawn();
+	const double bar = sheet.grid().barQuarters();
 	const auto &chosen = SNAPS[std::max(0, snap.getSelectedId() - 1)];
-	if (const double quarters = chosen.quarters < 0.0 ? bar : chosen.quarters; canvas.snap != quarters)
-	{
-		canvas.snap = quarters;
-		canvas.repaint();
-	}
+	sheet.snap = chosen.quarters < 0.0 ? bar : chosen.quarters;
 	loop.setToggleState(phrase.loop, juce::dontSendNotification);
+	source.choose(phrase.enabled ? PHRASE : STEPS, false);
 	if (!length.isBeingEdited())
 		length.setText(juce::String(phrase.length / bar, 3).trimCharactersAtEnd("0").trimCharactersAtEnd("."), juce::dontSendNotification);
-	const auto &view = canvas.view();
+	const auto &view = sheet.view();
 	scroll.setRangeLimits(0.0, std::max(view.end, phrase.length * 1.05), juce::dontSendNotification);
 	scroll.setCurrentRange(view.start, view.end - view.start, juce::dontSendNotification);
-	shapes.setEnabled(view.lane != instrument::NOTE_LANE);
+	roll.follow();
+	listCurves();
+	keys.repaint();
 	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-		if (used[static_cast<size_t>(t)] != !phrase.curve(t).empty())
+		if (used[static_cast<std::size_t>(t)] != !phrase.curve(t).empty())
 		{
-			fillLanes();
+			fillKnobs();
 			break;
 		}
 }
 
 void PhraseEditor::setLength(const juce::String &text)
 {
-	const double bar = data.grid().barQuarters();
-	const double wanted = text.replaceCharacter(',', '.').getDoubleValue() * bar;
+	const double wanted = text.replaceCharacter(',', '.').getDoubleValue() * sheet.grid().barQuarters();
 	if (wanted > 0.0)
-		canvas.edit([&](Phrase &p) { PhraseEdit::resize(p, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, wanted)); });
-	canvas.fit();
+		sheet.edit(Touched::Curves, [&](Phrase &p)
+		{
+			PhraseEdit::resize(p, juce::jlimit(instrument::PHRASE_MIN_QUARTERS, instrument::PHRASE_MAX_QUARTERS, wanted));
+			if (!p.enabled)
+				p.notes = PhraseEdit::notesOf(data.steps(pattern, track), sheet.grid(), p.length);
+		});
+	sheet.fit();
 }
 
-void PhraseEditor::fillShapes(juce::PopupMenu &menu)
+float PhraseEditor::knobTravel(int target) const
 {
-	const int target = canvas.view().lane;
-	int id = SHAPE_ID;
-	menu.addSectionHeader(laneName(target));
+	const auto *value = ui.state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(track) + instrument::ParameterRegistry::lfoTargetSuffix(target));
+	return value != nullptr ? GestureTargets::travel(target, value->load()) : 0.0f;
+}
+
+void PhraseEditor::fillShapes(juce::PopupMenu &menu, int target, int firstId) const
+{
+	menu.addSectionHeader(control(target).label);
+	menu.addItem(firstId + Reset, "Reset: give the knob back", !sheet.drawn().curve(target).empty());
+	menu.addItem(firstId + Flat, "Flat, where the knob stands");
+	menu.addSeparator();
+	int id = firstId + FirstReady;
 	const auto &own = GestureShapes::of(target);
-	const auto &common = GestureShapes::common();
 	for (const auto &shape : own)
 		menu.addItem(id++, shape.name);
 	if (!own.empty())
 		menu.addSeparator();
-	for (const auto &shape : common)
+	for (const auto &shape : GestureShapes::common())
 		menu.addItem(id++, shape.name);
 }
 
-void PhraseEditor::chooseShape()
+void PhraseEditor::chooseShape(int target, juce::Component &from)
 {
+	sheet.setLane(target);
 	juce::PopupMenu menu;
-	fillShapes(menu);
-	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(shapes),
-					   [safe = juce::Component::SafePointer<PhraseEditor>(this)](int result)
-					   {
-						   if (safe != nullptr && result >= SHAPE_ID)
-							   safe->applyShape(result - SHAPE_ID);
-					   });
+	fillShapes(menu, target, SHAPE_ID);
+	menu.showMenuAsync(ui::menuOptions(from), [safe = juce::Component::SafePointer<PhraseEditor>(this), target](int result)
+	{
+		if (safe != nullptr && result >= SHAPE_ID)
+			safe->applyShape(target, result - SHAPE_ID);
+	});
 }
 
-void PhraseEditor::applyShape(int index)
+void PhraseEditor::applyShape(int target, int index)
 {
-	const int target = canvas.view().lane;
+	if (index == Reset)
+		return sheet.erase(PhraseEdit::lane(target));
+	const auto [from, to] = sheet.stretch();
+	const double bar = sheet.grid().barQuarters();
+	if (index == Flat)
+	{
+		const float level = knobTravel(target);
+		return sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p) { PhraseEdit::write(p, target, from, to, {{from, level}, {to, level}}); });
+	}
 	const auto &own = GestureShapes::of(target), &common = GestureShapes::common();
-	const auto i = static_cast<size_t>(index);
+	const auto i = static_cast<std::size_t>(index - FirstReady);
 	const auto &shape = i < own.size() ? own[i] : common[i - own.size()];
-	const auto [from, to] = canvas.stretch();
-	const double bar = data.grid().barQuarters();
-	canvas.edit([&, from = from, to = to](Phrase &p) { GestureShapes::write(p, target, shape, from, to, bar, 0.0f, 1.0f); });
+	sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p) { GestureShapes::write(p, target, shape, from, to, bar, 0.0f, 1.0f); });
 }
 
 juce::String PhraseEditor::describe(int target, float travel) const
 {
+	const juce::String label = control(target).label;
 	if (GestureTargets::isSwitch(target))
-		return laneName(target) + (travel >= 0.5f ? " on" : " off");
-	return laneName(target) + " " + juce::String(juce::roundToInt(100.0f * travel)) + " %";
+		return label + (travel >= 0.5f ? " on" : " off");
+	const auto *parameter = ui.state.getParameter(instrument::ParameterRegistry::modulePrefix(track) + instrument::ParameterRegistry::lfoTargetSuffix(target));
+	return label + " " + (parameter != nullptr ? ui::formatCompactSliderValue(GestureTargets::value(target, travel), parameter->getLabel())
+											   : juce::String(juce::roundToInt(100.0f * travel)) + " %");
 }
 
-void PhraseEditor::scrollBarMoved(juce::ScrollBar *, double start)
-{
-	const auto &view = canvas.view();
-	canvas.setView(start, start + view.end - view.start);
-}
+void PhraseEditor::scrollBarMoved(juce::ScrollBar *, double start) { sheet.setView(start, start + sheet.view().end - sheet.view().start); }
 
 void PhraseEditor::paint(juce::Graphics &g)
 {
-	g.setColour(juce::Colour(palette.charcoal));
-	g.fillRect(getLocalBounds());
-	g.setColour(colour.withAlpha(0.6f));
-	g.fillRect(getLocalBounds().removeFromTop(TOOLBAR_HEIGHT).removeFromLeft(3).reduced(0, 3));
+	g.setColour(juce::Colour(ui::palette().charcoal));
+	g.fillRoundedRectangle(getLocalBounds().toFloat(), 10.0f);
 }
 
 void PhraseEditor::resized()
 {
-	auto area = getLocalBounds();
-	auto bar = area.removeFromTop(TOOLBAR_HEIGHT).reduced(0, 2);
+	auto bar = getLocalBounds().removeFromTop(TOOLBAR).reduced(6, 3);
 	const auto left = [&](juce::Component &c, int width, int gap = GAP)
 	{
 		c.setBounds(bar.removeFromLeft(width));
@@ -387,23 +456,20 @@ void PhraseEditor::resized()
 		c.setBounds(bar.removeFromRight(width));
 		bar.removeFromRight(GAP);
 	};
-	bar.removeFromLeft(6);
-	left(name, 64);
-	left(steps, 48);
-	left(lane, 170, 3 * GAP);
-	left(shapes, 60);
+	left(name, LEFT - 38);
+	left(source, 142, 3 * GAP);
+	left(knobs, 150, 3 * GAP);
 	left(pencil, BUTTON);
-	left(record, BUTTON, 3 * GAP);
-	left(snap, 74, 3 * GAP);
+	left(snap, 86, 3 * GAP);
 	left(loop, BUTTON);
-	left(lengthLabel, 34, 0);
+	left(lengthLabel, 40, 0);
 	left(length, 48, 3 * GAP);
 	left(ghosts, BUTTON);
 	left(followHead, BUTTON);
 	left(fit, BUTTON);
-	right(close_, 52);
+	right(close_, 64);
 	right(tall, BUTTON);
 	readout.setBounds(bar);
-	scroll.setBounds(area.removeFromBottom(SCROLL_HEIGHT));
-	canvas.setBounds(area);
+	scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT));
+	placeCurves();
 }

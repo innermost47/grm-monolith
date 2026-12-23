@@ -66,7 +66,6 @@ namespace instrument
 	const std::vector<GestureShape> &GestureShapes::common()
 	{
 		static const std::vector<GestureShape> shapes = {
-			{"Flat", [](const Context &) { return 1.0; }},
 			{"Rise", [](const Context &c) { return c.x; }},
 			{"Fall", [](const Context &c) { return 1.0 - c.x; }},
 			{"Swell", [](const Context &c) { return 4.0 * c.x * (1.0 - c.x); }},

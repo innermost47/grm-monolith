@@ -22,6 +22,7 @@
 #include "core/ModuleSounds.h"
 #include "core/PresetManager.h"
 #include "core/ScreenKeys.h"
+#include "core/SequencerTake.h"
 #include "core/SolverThread.h"
 #include "core/TripleBuffer.hpp"
 #include "models/Model.hpp"
@@ -38,6 +39,7 @@ public:
 
 	instrument::SequencerData& getSequencerData() { return sequencer; }
 	instrument::PhraseRecorder& getPhraseRecorder() { return phraseRecorder; }
+	instrument::SequencerTake& take() { return sequencerTake; }
 
 	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
 	bool isHostDriven() const;
@@ -122,6 +124,7 @@ private:
 	juce::CriticalSection sessionLock;
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
+	instrument::SequencerTake sequencerTake{sequencer, history, phraseRecorder};
 	instrument::InternalClock internalClock;
 	instrument::Metronome metronome;
 	instrument::LoadGauge load;

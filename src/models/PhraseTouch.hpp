@@ -12,5 +12,6 @@ namespace instrument
 		double song = 0.0;	   // quarter notes since the phrase started, loops included
 		float value = 0.0f;	   // the knob in its own units, or the velocity (0: the key is released)
 		int note = 0;
+		int track = 0;
 	};
 }

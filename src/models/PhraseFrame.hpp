@@ -26,10 +26,10 @@ namespace ui
 			const float left = x(n.start), right = x(n.end());
 			return {left, area.getBottom() - static_cast<float>(n.note - lowNote + 1) * rowHeight(), right - left, rowHeight()};
 		}
-		// Shows every note, and at least an octave and a half.
-		void fitNotes(const instrument::Phrase::Notes &notes)
+		// Shows every note, and at least `span` semitones.
+		void fitNotes(const instrument::Phrase::Notes &notes, int span = 18)
 		{
-			constexpr int SPAN = 18, MARGIN = 2;
+			constexpr int MARGIN = 2;
 			int low = 127, high = 0;
 			for (const auto &n : notes)
 			{
@@ -38,7 +38,7 @@ namespace ui
 			}
 			if (notes.empty())
 				low = high = instrument::SEQ_DEFAULT_NOTES[0];
-			const int missing = std::max(2 * MARGIN, SPAN - (high - low));
+			const int missing = std::max(2 * MARGIN, span - (high - low));
 			lowNote = std::max(0, low - missing / 2);
 			highNote = std::min(127, lowNote + (high - low) + missing);
 		}

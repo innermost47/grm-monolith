@@ -13,20 +13,11 @@ namespace instrument
 		double endOf(const Phrase &phrase) { return phrase.looping() ? phrase.loopEnd : phrase.length; }
 	}
 
-	bool PhraseTake::drain(PhraseRecorder &recorder, Phrase &phrase)
+	void PhraseTake::add(const PhraseTouch &touch, Phrase &phrase)
 	{
-		bool changed = false;
-		PhraseTouch touch;
-		while (recorder.pull(touch))
-		{
-			touch.target == LfoNone ? key(touch, phrase) : knob(touch, phrase);
-			lastPosition = touch.position;
-			lastSong = touch.song;
-			changed = true;
-		}
-		if (changed)
-			phrase.arrange();
-		return changed;
+		touch.target == LfoNone ? key(touch, phrase) : knob(touch, phrase);
+		lastPosition = touch.position;
+		lastSong = touch.song;
 	}
 
 	void PhraseTake::knob(const PhraseTouch &touch, Phrase &phrase)

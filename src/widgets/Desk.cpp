@@ -76,6 +76,8 @@ void Desk::followSession()
 		refreshPlaces();
 }
 
+void Desk::touched(const juce::String &parameterId) { sequencer.touched(parameterId); }
+
 void Desk::undone() { sequencer.patternChanged(); }
 
 bool Desk::setFullScreen(bool on)
@@ -98,7 +100,7 @@ void Desk::resized()
 {
 	auto area = getLocalBounds().reduced(MARGIN, 0).withTrimmedBottom(MARGIN);
 	auto top = area.removeFromTop(TOP);
-	logo.setBounds(top.removeFromLeft(196));
+	logo.setBounds(top.removeFromLeft(172));
 	if (fullScreenButton.isVisible())
 	{
 		fullScreenButton.setBounds(top.removeFromRight(38).withSizeKeepingCentre(38, 38));

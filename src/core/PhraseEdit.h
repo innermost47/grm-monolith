@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <vector>
 #include "models/PatternState.hpp"
 #include "models/PhraseClip.hpp"
 #include "models/SequencerGrid.hpp"
@@ -27,8 +28,15 @@ namespace instrument
 		static PhraseClip onLane(PhraseClip clip, int lane);
 		// Changes the length; a loop over the whole phrase follows it, what stands beyond is lost.
 		static void resize(Phrase &phrase, double length);
-		// The pattern's steps written as notes and repeated to fill the phrase; one held note when there is none.
+		// The pattern's steps written as notes and repeated over `length`.
+		static Phrase::Notes notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length);
+		// A phrase of them; one held note when there is none.
 		static Phrase fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote);
+		// The way back: the notes of its first bar in the steps nearest to them. What a step has of its own (its curves, where
+		// and how hard it is struck) stays.
+		static void toSteps(const Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid);
+		// Whether the steps already say what its first bar plays.
+		static bool tells(const PatternState::TrackSteps &steps, const Phrase &phrase, const SequencerGrid &grid);
 		// Cuts the notes sounding at `time` in two.
 		static void split(Phrase &phrase, double time);
 		// Moves what starts in [from, to] by `quarters`; notes also by `semitones`, points by `travel`, their
@@ -38,6 +46,13 @@ namespace instrument
 		static Phrase::Curve simplify(const Phrase::Curve &points, float tolerance);
 
 	private:
+		struct Step
+		{
+			bool on = false, hold = false, slide = false;
+			int note = 0;
+			float velocity = 0.0f;
+		};
+		static std::vector<Step> firstBar(const Phrase &phrase, const SequencerGrid &grid);
 		// Puts a point at `time` on the curve without changing its course.
 		static void anchor(Phrase::Curve &curve, double time, bool held);
 	};

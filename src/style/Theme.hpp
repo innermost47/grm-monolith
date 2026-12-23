@@ -6,6 +6,7 @@
 #include <optional>
 #include <BinaryData.h>
 #include "BrushArc.h"
+#include "BrushStroke.h"
 #include "IconLibrary.h"
 #include "Textures.h"
 #include "MenuPlace.h"
@@ -692,6 +693,14 @@ namespace grm
 			g.setColour(accentColour);
 			g.fillPath(brush.stroke(sliderPosProportional));
 
+			// The sequencer holds a curve for it: a touch of amber between the ends of the dial.
+			if (isCurved(slider))
+			{
+				const auto foot = bounds.getCentre().translated(0.0f, arcRadius);
+				g.setColour(juce::Colour(palette.amber));
+				g.fillPath(BrushStroke::line(foot.translated(-0.26f * radius, 0.0f), foot.translated(0.26f * radius, 0.0f), juce::jmax(2.5f, 0.16f * radius)));
+			}
+
 			// What moves the knob: a curve of the sequencer in amber, a gesture in white.
 			const auto light = [&](float at, float size, juce::Colour colour)
 			{
@@ -919,6 +928,16 @@ namespace grm
 			if (changed)
 				slider.repaint();
 		}
+
+		// Whether the sequencer has a curve for this knob, playing or not.
+		static void setCurved(juce::Slider &slider, bool curved)
+		{
+			static const juce::Identifier id("sequenceCurve");
+			auto &props = slider.getProperties();
+			if (curved ? props.set(id, true) : props.remove(id))
+				slider.repaint();
+		}
+		static bool isCurved(const juce::Slider &slider) { return slider.getProperties().contains("sequenceCurve"); }
 
 		static std::optional<float> modulation(const juce::Slider &slider, Mover mover)
 		{

@@ -11,6 +11,8 @@ public:
 	enum class Value { Under, Beside };
 	ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour accent, Value place = Value::Under);
 
+	~ParamKnob() override;
+
 	juce::Slider &getSlider() { return *slider; }
 	void setText(std::function<juce::String(double)> textOf); // in place of the value with its unit
 	void paint(juce::Graphics &g) override;
@@ -25,7 +27,10 @@ private:
 	bool showsValue() const { return place == Value::Beside || getHeight() >= WITH_VALUE; }
 	juce::Rectangle<int> valueBounds() const;
 
+	void hold(bool on);
+
 	const Value place;
+	bool held = false;
 
 	std::unique_ptr<juce::Slider> slider;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> link;

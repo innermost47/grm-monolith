@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "PhraseSheet.h"
+#include <cmath>
+#include "../core/PhraseEdit.h"
+
+using instrument::Phrase;
+using instrument::PhraseEdit;
+
+namespace { constexpr double MIN_VISIBLE = 0.25, SPARE = 1.05; } // quarter notes, and how far beyond the end one can look
+
+void PhraseSheet::open(int newPattern, int newTrack, const instrument::PhraseView &view, juce::Colour ink)
+{
+	pattern = newPattern;
+	track = newTrack;
+	shown = view;
+	colour = ink;
+	seen = sequencer.phrases.get(pattern, track);
+	changed();
+}
+
+void PhraseSheet::changed()
+{
+	if (onChange)
+		onChange();
+}
+
+const Phrase &PhraseSheet::drawn() const
+{
+	static const Phrase none;
+	return seen != nullptr ? *seen : none;
+}
+
+bool PhraseSheet::refresh()
+{
+	auto now = sequencer.phrases.get(pattern, track);
+	if (now == seen)
+		return false;
+	seen = std::move(now);
+	changed();
+	return true;
+}
+
+double PhraseSheet::playhead() const
+{
+	return sequencer.phrasePattern.load() == pattern ? sequencer.phrasePositions[static_cast<std::size_t>(track)].load() : -1.0;
+}
+
+void PhraseSheet::begin()
+{
+	if (gestures++ == 0)
+		edits.beginSequence();
+}
+
+void PhraseSheet::end()
+{
+	if (--gestures == 0)
+		edits.endSequence();
+	changed();
+}
+
+void PhraseSheet::publish(Phrase phrase, Touched touched)
+{
+	phrase.enabled |= touched == Touched::Notes;
+	phrase.automates = !phrase.enabled;
+	phrase.arrange();
+	sequencer.phrases.set(pattern, track, std::move(phrase));
+	seen = sequencer.phrases.get(pattern, track);
+	changed();
+}
+
+void PhraseSheet::edit(Touched touched, const std::function<void(Phrase &)> &change)
+{
+	begin();
+	auto p = phrase();
+	change(p);
+	publish(std::move(p), touched);
+	end();
+}
+
+void PhraseSheet::setView(double start, double end)
+{
+	const double longest = std::max(drawn().length * SPARE, MIN_VISIBLE);
+	const double span = juce::jlimit(MIN_VISIBLE, longest, end - start);
+	shown.start = juce::jlimit(0.0, longest - span, start);
+	shown.end = shown.start + span;
+	changed();
+}
+
+void PhraseSheet::select(double from, double to)
+{
+	shown.selectionStart = std::max(0.0, std::min(from, to));
+	shown.selectionEnd = std::min(std::max(from, to), drawn().length);
+	changed();
+}
+
+void PhraseSheet::setLane(int lane)
+{
+	shown.lane = lane;
+	changed();
+}
+
+std::pair<double, double> PhraseSheet::stretch() const
+{
+	if (shown.hasSelection())
+		return {shown.selectionStart, shown.selectionEnd};
+	return {0.0, drawn().length};
+}
+
+double PhraseSheet::snapped(double time, const juce::ModifierKeys &mods) const
+{
+	if (snap > 0.0 && !mods.isCommandDown())
+		time = std::round(time / snap) * snap;
+	return std::max(0.0, time);
+}
+
+void PhraseSheet::copy(instrument::PhraseLanes lanes)
+{
+	const auto [from, to] = stretch();
+	clipboard = PhraseEdit::copy(phrase(), lanes, from, to);
+}
+
+// A curve copied alone goes to the curve it is pasted on.
+void PhraseSheet::paste(int lane, double at)
+{
+	if (clipboard.length <= 0.0)
+		return;
+	const auto clip = PhraseEdit::onLane(clipboard, lane);
+	edit(touchedBy(clip.lanes), [&](Phrase &p) { PhraseEdit::paste(p, clip, at); });
+}
+
+void PhraseSheet::erase(instrument::PhraseLanes lanes)
+{
+	const auto [from, to] = stretch();
+	edit(touchedBy(lanes), [&, from = from, to = to](Phrase &p) { PhraseEdit::erase(p, lanes, from, to); });
+}
+
+void PhraseSheet::duplicate(instrument::PhraseLanes lanes)
+{
+	const auto [from, to] = stretch();
+	const double length = to - from, start = to;
+	edit(touchedBy(lanes), [&, from = from](Phrase &p)
+	{
+		const auto clip = PhraseEdit::copy(p, lanes, from, start);
+		if (start + length > p.length)
+			PhraseEdit::resize(p, start + length);
+		PhraseEdit::paste(p, clip, start);
+	});
+	select(start, start + length);
+	setView(shown.start, std::max(shown.end, shown.selectionEnd));
+}
