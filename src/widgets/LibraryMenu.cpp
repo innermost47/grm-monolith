@@ -26,7 +26,13 @@ void LibraryMenu::addTo(juce::PopupMenu &menu) const
 	menu.addSubMenu("Delete", deletion);
 	menu.addSectionHeader("Yours");
 	for (const auto &name : mine)
-		menu.addItem(name, line([name](const LibraryMenu &m) { m.take(name); }));
+	{
+		juce::PopupMenu::Item item(name);
+		item.action = line([name](const LibraryMenu &m) { m.take(name); });
+		if (dress)
+			dress(item, name);
+		menu.addItem(std::move(item));
+	}
 }
 
 void LibraryMenu::take(const juce::String &name) const

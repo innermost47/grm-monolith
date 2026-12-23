@@ -14,6 +14,7 @@ public:
 
 	std::function<bool(const juce::String &name)> onSave, onTake; // false: it could not be done
 	std::function<void()> onChange;								  // the library has more or less than before
+	std::function<void(juce::PopupMenu::Item &line, const juce::String &name)> dress; // the line of one of them, if it has more than a name
 	void addTo(juce::PopupMenu &menu) const;
 
 private:

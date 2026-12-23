@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr int GAP = 10, PANEL = 452, PILL = 38, TITLE = 34;
+	constexpr int GAP = 10, PANEL = 452, PILL = 38, TITLE = 34, LEFT = 114;
 	constexpr int WALLS = TITLE + 3 * PILL + 14, PLACE = TITLE + ListensPanel::heightFor(instrument::NUM_MODULES), KEYS = TITLE + 236, BETWEEN = 34;
 	constexpr int ALL = WALLS + PLACE + KEYS;
 	juce::Colour gold() { return juce::Colour(ui::palette().gold); }
@@ -17,22 +17,22 @@ namespace
 RoomPage::RoomPage(UiContext &context)
 	: ui(context), plan(context, true), closer(plan), power(context, instrument::ROOM_ON_ID, gold()), keyed(context, instrument::ROOM_KEY_ID, gold()), walls(context, "coup_walls", gold()),
 	  floor(context, "coup_floor", gold()), ceiling(context, "coup_ceiling", gold()), size(context, "coup_room", gold()), furnish(context, "coup_furnish", gold()),
-	  depth(context, instrument::ROOM_KEY_DEPTH_ID, gold()), phase(context, instrument::ROOM_KEY_PHASE_ID, gold()), keys(context), subjects("Subjects", {"Walls", "Place", "Keys"})
+	  depth(context, instrument::ROOM_KEY_DEPTH_ID, gold()), phase(context, instrument::ROOM_KEY_PHASE_ID, gold()), keys(context), layouts(context), subjects("Subjects", {"Walls", "Place", "Keys"})
 {
 	setName("Room");
 	power.setCaption("On");
 	size.setCaption("Size");
 	furnish.setCaption("Furnish");
-	keyed.setCaption("Keys move the modules");
+	keyed.setCaption("Keys move them");
 	phase.setText([](double degrees) { return juce::String(juce::roundToInt(degrees)) + juce::String::fromUTF8("\xc2\xb0"); });
 	subjects.onChoose = [this](int) { layPanel(); };
 	addChildComponent(subjects);
-	for (auto *part : std::initializer_list<juce::Component *>{&plan, &closer, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys})
+	for (auto *part : std::initializer_list<juce::Component *>{&plan, &closer, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys, &layouts})
 		addAndMakeVisible(part);
 	plan.onSelect = [this](int m) { select(m); };
 	mode = std::make_unique<RoomModeWatcher>(ui.state, [this](bool heard, bool isKeyed)
 	{
-		for (auto *part : std::initializer_list<juce::Component *>{&keyed, &walls, &floor, &ceiling, &size, &furnish})
+		for (auto *part : std::initializer_list<juce::Component *>{&keyed, &layouts, &walls, &floor, &ceiling, &size, &furnish})
 			part->setEnabled(heard);
 		for (auto *part : std::initializer_list<juce::Component *>{&depth, &phase, &keys})
 			part->setEnabled(isKeyed);
@@ -137,7 +137,7 @@ void RoomPage::layPanel()
 	};
 	place(0, WALLS, {&power, &walls, &floor, &ceiling, &size, &furnish}, &RoomPage::layWalls);
 	place(1, PLACE, {pan.get(), distance.get(), listens.get()}, &RoomPage::layPlace);
-	place(2, KEYS + (folded ? 60 : between), {&keyed, &keys, &depth, &phase, curve.get()}, &RoomPage::layKeys);
+	place(2, KEYS + (folded ? 60 : between), {&keyed, &layouts, &keys, &depth, &phase, curve.get()}, &RoomPage::layKeys);
 	repaint();
 }
 
@@ -171,8 +171,9 @@ void RoomPage::layPlace(juce::Rectangle<int> area)
 void RoomPage::layKeys(juce::Rectangle<int> area)
 {
 	auto head = area.removeFromTop(TITLE);
-	keyed.setBounds(head.removeFromRight(230));
-	keysTitle = head;
+	keyed.setBounds(head.removeFromRight(keyed.preferredWidth()));
+	keysTitle = head.removeFromLeft(LEFT);
+	layouts.setBounds(head.withTrimmedRight(2 * GAP).withSizeKeepingCentre(juce::jmax(0, head.getWidth() - 2 * GAP), juce::jmin(TITLE, head.getHeight())));
 	// What is the module's under the curves, what is the room's beside them.
 	auto own = area.removeFromBottom(juce::jmin(RoomKeySettings::HEIGHT, area.getHeight()));
 	curveTitle = own.removeFromLeft(own.isEmpty() ? 0 : 60).withTrimmedTop(18);

@@ -5,7 +5,7 @@
 
 namespace
 {
-	constexpr int PAD = 10, GAP = 6, SIDE = 280, SUBJECT = 38, LINE = 32, LETTER = 31;
+	constexpr int PAD = 10, GAP = 6, SIDE = 280, SUBJECT = 38, LINE = 32, LETTER = 31, LAYOUTS = 112;
 	constexpr int OVER = RoomKeyView::HEIGHT, KEYS = 76; // what stands over the keys and the keys: they share the height so, up to the longest keys
 	constexpr int FOLDED = SUBJECT + GAP + LINE, UNFOLDED = FOLDED + GAP + RoomKeySettings::HEIGHT;
 }
@@ -14,10 +14,11 @@ int KeyboardDock::leastHeight() const { return 2 * PAD + FOLDED; }
 int KeyboardDock::usualHeight(int, int) const { return 2 * PAD + juce::jmax(UNFOLDED, OVER + GAP + KEYS); }
 
 KeyboardDock::KeyboardDock(UiContext &context)
-	: DockedPanel("Keyboard dock", context.view.keyboard), ui(context), subject("Keyboard subject", {"Range", "Distance"}), letters(context, ModuleTabs::Size::Row), moves(context, instrument::ROOM_KEY_ID, juce::Colour(ui::palette().gold)),
+	: DockedPanel("Keyboard dock", context.view.keyboard), ui(context), subject("Keyboard subject", {"Range", "Distance"}), layouts(context), letters(context, ModuleTabs::Size::Row), moves(context, instrument::ROOM_KEY_ID, juce::Colour(ui::palette().gold)),
 	  keys(context), ranges(context), distances(context), mode(context.state, [this](bool heard, bool keyed)
 	  {
 		  moves.setEnabled(heard); // without a room, distance is only a level
+		  layouts.setEnabled(heard);
 		  distances.setEnabled(keyed);
 	  })
 {
@@ -26,7 +27,7 @@ KeyboardDock::KeyboardDock(UiContext &context)
 	subject.onChoose = [this](int chosen) { ui.view.keyDistance.store(chosen == 1); };
 	moves.setCaption("Keys move them");
 	moves.getButton().setTooltip("The keys move the modules in the room, along these curves");
-	for (auto *part : std::initializer_list<juce::Component *>{&subject, &letters, &moves, &keys, &ranges, &distances})
+	for (auto *part : std::initializer_list<juce::Component *>{&subject, &layouts, &letters, &moves, &keys, &ranges, &distances})
 		addAndMakeVisible(part);
 	refresh();
 	ui.frames.add(this);
@@ -54,6 +55,7 @@ void KeyboardDock::refresh()
 	ranges.setVisible(!shownDistance);
 	distances.setVisible(shownDistance);
 	moves.setVisible(shownDistance);
+	layouts.setVisible(shownDistance);
 	resized();
 }
 
@@ -64,7 +66,9 @@ void KeyboardDock::resized()
 	auto area = getLocalBounds().reduced(PAD);
 	auto side = area.removeFromLeft(SIDE);
 	area.removeFromLeft(PAD);
-	subject.setBounds(side.removeFromTop(SUBJECT));
+	auto head = side.removeFromTop(SUBJECT);
+	layouts.setBounds(head.removeFromRight(LAYOUTS));
+	subject.setBounds(head.withTrimmedRight(GAP));
 	side.removeFromTop(GAP);
 	auto line = side.removeFromTop(LINE);
 	letters.setBounds(line.removeFromLeft(instrument::NUM_MODULES * LETTER));

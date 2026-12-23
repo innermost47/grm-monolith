@@ -264,6 +264,8 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
     src/core/ProjectManager.cpp
+    src/core/RoomKeyLayouts.cpp
+    src/core/RoomKeyLibrary.cpp
     src/core/RoomKeyPen.cpp
     src/core/ProjectStarts.cpp
     src/core/ModuleSounds.cpp
@@ -354,6 +356,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PresetBar.cpp
     src/widgets/RoomCard.cpp
     src/widgets/RoomKeyView.cpp
+    src/widgets/RoomKeyLayoutLine.cpp
+    src/widgets/RoomKeyLayoutMenu.cpp
     src/widgets/RoomKeySettings.cpp
     src/widgets/RoomPlan.cpp
     src/widgets/RoomZoom.cpp

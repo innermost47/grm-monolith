@@ -5,6 +5,7 @@
 #include "core/RoomGeometry.h"
 #include "core/RoomKeyConstants.hpp"
 #include "models/RoomKeyMap.hpp"
+#include "models/RoomKeySetting.hpp"
 
 namespace instrument
 {
@@ -25,19 +26,22 @@ namespace instrument
 		static void interpolate(const RoomKeyMap &map, int module, double position, RoomKeyPath &out);
 		static void blend(const RoomKeyPath &a, const RoomKeyPath &b, double fraction, RoomKeyPath &out);
 
-		// The shape of a module, the phase of the room with its own. `read`: the value of a parameter, by its id.
+		// What the knobs of a module say. `read`: the value of a parameter, by its id.
 		template <class Read>
-		static RoomKeyShape shape(int module, Read &&read)
+		static RoomKeySetting setting(int module, Read &&read)
 		{
 			const auto prefix = ParameterRegistry::modulePrefix(module);
 			const auto choice = [&](const char *id) { return static_cast<int>(read(prefix + id) + 0.5f); };
-			RoomKeyShape shape;
-			shape.curve = choice(roomkeys::CURVE_ID);
-			shape.phaseDegrees = read(std::string(ROOM_KEY_PHASE_ID)) + read(prefix + roomkeys::PHASE_ID);
-			shape.period = roomkeys::period(choice(roomkeys::REPEATS_ID));
+			RoomKeySetting setting;
+			setting.curve = choice(roomkeys::CURVE_ID);
+			setting.phase = read(prefix + roomkeys::PHASE_ID);
+			setting.repeats = choice(roomkeys::REPEATS_ID);
 			for (int k = 0; k < RoomKeyShape::POINTS; ++k)
-				shape.points[k] = read(prefix + roomkeys::pointId(k));
-			return shape;
+				setting.points[static_cast<std::size_t>(k)] = read(prefix + roomkeys::pointId(k));
+			return setting;
 		}
+		// The shape of a module, the phase of the room with its own.
+		template <class Read>
+		static RoomKeyShape shape(int module, Read &&read) { return setting(module, read).shape(read(std::string(ROOM_KEY_PHASE_ID))); }
 	};
 }

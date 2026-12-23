@@ -20,7 +20,7 @@ namespace instrument
 		int tonic = ANY_TONIC; // the one it is usually played on, 0 for C
 		std::array<double, OCTAVE_SEMITONES> commas{};
 
-		bool sameScale(const TuningProfile &other) const
+		bool sameAs(const TuningProfile &other) const
 		{
 			for (std::size_t i = 0; i < commas.size(); ++i)
 				if (std::abs(commas[i] - other.commas[i]) > SAME_COMMAS)

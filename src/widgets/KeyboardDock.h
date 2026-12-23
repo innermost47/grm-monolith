@@ -8,6 +8,7 @@
 #include "ModuleTabs.h"
 #include "ParamSwitch.h"
 #include "PianoKeys.h"
+#include "RoomKeyLayoutMenu.h"
 #include "RoomKeySettings.h"
 #include "RoomKeyView.h"
 #include "Segments.h"
@@ -34,6 +35,7 @@ private:
 
 	UiContext &ui;
 	Segments subject;
+	RoomKeyLayoutMenu layouts; // of the distances
 	ModuleTabs letters;
 	ParamSwitch moves; // the keys move the modules
 	PianoKeys keys;

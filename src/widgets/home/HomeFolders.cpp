@@ -3,6 +3,7 @@
 #include "HomeFolders.h"
 #include "../../core/ModuleSounds.h"
 #include "../../core/ProjectManager.h"
+#include "../../core/RoomKeyLibrary.h"
 #include "../../core/TuningLibrary.h"
 
 HomeFolders::HomeFolders(bool withProjects)
@@ -22,4 +23,5 @@ HomeFolders::HomeFolders(bool withProjects)
 	place("Sounds", sounds);
 	place("Sounds of a module", sounds.getChildFile(instrument::ModuleSounds::FOLDER));
 	place("Scales", sounds.getChildFile(instrument::TuningLibrary::FOLDER));
+	place("Key distances", sounds.getChildFile(instrument::RoomKeyLibrary::FOLDER));
 }

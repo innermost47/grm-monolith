@@ -8,6 +8,7 @@
 #include "ParamMenu.h"
 #include "ParamSwitch.h"
 #include "ParamValue.h"
+#include "RoomKeyLayoutMenu.h"
 #include "RoomKeySettings.h"
 #include "RoomKeyView.h"
 #include "RoomModeWatcher.h"
@@ -40,6 +41,7 @@ private:
 	ParamMenu walls, floor, ceiling;
 	ParamKnob size, furnish, depth, phase;
 	RoomKeyView keys;
+	RoomKeyLayoutMenu layouts;
 	Segments subjects;
 	bool folded = false; // one subject at a time
 	std::unique_ptr<ParamValue> pan, distance;

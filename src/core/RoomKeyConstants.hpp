@@ -3,6 +3,7 @@
 #pragma once
 #include <iterator>
 #include <string>
+#include <vector>
 #include "core/CoreConstants.hpp"
 
 namespace instrument::roomkeys
@@ -13,6 +14,13 @@ namespace instrument::roomkeys
 	constexpr const char *PHASE_ID = "room_key_phase";
 	constexpr const char *REPEATS_ID = "room_key_repeats";
 	inline std::string pointId(int point) { return "room_key_point" + std::to_string(point + 1); } // of a drawn curve: 0 near, 1 far
+	inline std::vector<std::string> suffixes() // all that a module has
+	{
+		std::vector<std::string> all{CURVE_ID, PHASE_ID, REPEATS_ID};
+		for (int k = 0; k < OCTAVE_SEMITONES; ++k)
+			all.push_back(pointId(k));
+		return all;
+	}
 	inline bool isCurve(const std::string &suffix) { return suffix.rfind(PREFIX, 0) == 0; }
 	// In the order of RoomKeyCurve.
 	constexpr const char *CURVES[] = {"Zone", "Narrow zone", "Wide zone", "Low keys near", "High keys near", "Always near", "Drawn"};

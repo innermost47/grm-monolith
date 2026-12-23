@@ -4,6 +4,9 @@
 #include "core/KeyRangeConstants.hpp"
 #include "core/ModuleSounds.h"
 #include "core/RoomKeyConstants.hpp"
+#include "core/RoomKeyDesign.h"
+#include "core/RoomKeyLayouts.h"
+#include "core/RoomKeyPen.h"
 #include "core/ViewMemory.h"
 #include "widgets/KeyboardDock.h"
 #include "widgets/MixerDock.h"
@@ -196,6 +199,104 @@ namespace
 // The upper edge of the keyboard, and of the mixer, is pulled like that of the sequencer.
 namespace
 {
+	// The four curves as a whole: those that come with the plugin, and the user's, which every project finds.
+	int layouts(const juce::File &folder, const juce::String &picture)
+	{
+		using namespace instrument;
+		Window w(folder);
+		if (!turnTo(*w.dock, "Distance"))
+			return missing(__LINE__);
+		frames(*w.editor);
+		auto *pill = named<RoomKeyLayoutMenu>(*w.dock, "Key layout");
+		auto *view = named<RoomKeyView>(*w.dock, "Key distances");
+		if (pill == nullptr || view == nullptr)
+			return missing(__LINE__);
+		int failed = 0;
+		const auto hold = [&failed](bool ok, int line) { failed += held(ok, line) ? 0 : 1; };
+		const auto choose = [](Window &window, const juce::String &name)
+		{
+			auto *menuOf = named<RoomKeyLayoutMenu>(*window.dock, "Key layout");
+			const auto menu = menuOf != nullptr ? menuOf->menu() : juce::PopupMenu();
+			for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
+				if (item.getItem().text == name && item.getItem().action)
+				{
+					item.getItem().action();
+					frames(*window.editor);
+					return true;
+				}
+			return false;
+		};
+		const auto now = [&w] { return RoomKeyLibrary::capture(w.state()); };
+		const auto away = [&w](int module, double key) { return 1.0 - RoomKeyDesign::proximity(module, key, RoomKeyPen::read(w.state(), module)); };
+
+		const auto &all = RoomKeyLayouts::all();
+		hold(pill->getChoice() == "Zones" && now().sameAs(all.front()) && w.read(ROOM_KEY_ID) == 0.0f, __LINE__);
+		for (const auto &layout : all)
+		{
+			hold(choose(w, layout.name) && now().sameAs(layout) && pill->getChoice() == juce::String(layout.shortName) && w.read(ROOM_KEY_ID) == 1.0f && view->isEnabled(), __LINE__);
+			hold(std::count_if(all.begin(), all.end(), [&](const auto &other) { return other.sameAs(layout); }) == 1, __LINE__);
+		}
+		hold(choose(w, "Two hands, two modules each"), __LINE__);
+		for (const int m : {0, 1})
+			hold(away(m, 40) < 0.05 && away(m, 84) > 0.95 && away(m + 2, 40) > 0.95 && away(m + 2, 84) < 0.05, __LINE__);
+		hold(choose(w, "Alpha stays, the others pass") && away(0, 24) == 0.0 && away(0, 100) == 0.0, __LINE__);
+		for (const auto &[m, key] : {std::pair<int, double>{1, 36.0}, {2, 64.0}, {3, 92.0}})
+			hold(away(m, key) < 0.01 && away(m, key - 30.0) > 0.8 && away(m, key + 30.0) > 0.8, __LINE__);
+		hold(choose(w, "Round the notes of an octave"), __LINE__);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			hold(std::abs(away(m, 61) - away(m, 73)) < 1e-6 && away(m, 61 + 3 * m) < 0.01, __LINE__);
+
+		// Each line of the menu shows its curves.
+		{
+			const auto menu = pill->menu();
+			juce::Image sheet(juce::Image::ARGB, 360, 40 * static_cast<int>(all.size()), true);
+			int drawn = 0;
+			{
+				juce::Graphics g(sheet);
+				g.fillAll(juce::Colour(ui::palette().charcoalDark));
+				for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
+					if (auto *line = item.getItem().customComponent.get())
+					{
+						int width = 0, height = 0;
+						line->getIdealSize(width, height);
+						line->setSize(width, height);
+						g.drawImageAt(line->createComponentSnapshot(line->getLocalBounds()), 0, 40 * drawn++);
+					}
+			}
+			hold(drawn == static_cast<int>(all.size()), __LINE__);
+			if (picture.isNotEmpty())
+				if (juce::FileOutputStream out{juce::File(picture)}; out.openedOk())
+					juce::PNGImageFormat().writeImageToStream(sheet, out);
+		}
+
+		// One step to undo it, its switch too.
+		Window fresh(folder);
+		turnTo(*fresh.dock, "Distance");
+		frames(*fresh.editor);
+		hold(choose(fresh, "Always near") && fresh.read(ROOM_KEY_ID) == 1.0f && fresh.undo() && fresh.read(ROOM_KEY_ID) == 0.0f && RoomKeyLibrary::capture(fresh.state()).sameAs(all.front()), __LINE__);
+
+		// Drawn on, then kept: another project finds it.
+		const juce::Point<float> from(300.0f, 30.0f), to(500.0f, 12.0f);
+		dragMouse(*view, from, to);
+		frames(*w.editor);
+		hold(pill->getChoice() == "Edited" && choose(w, "Save this layout..."), __LINE__);
+		auto *dialog = findVisible<Modal>(*w.editor, [](const Modal &) { return true; });
+		auto *field = dialog != nullptr ? findVisible<juce::TextEditor>(*dialog, [](const auto &) { return true; }) : nullptr;
+		auto *save = dialog != nullptr ? button(*dialog, "Save") : nullptr;
+		if (field == nullptr || save == nullptr)
+			return missing(__LINE__);
+		field->setText("Mine");
+		save->onClick();
+		frames(*w.editor);
+		hold(folder.getChildFile(RoomKeyLibrary::FOLDER).getChildFile("Mine.grmpreset").existsAsFile() && pill->getChoice() == "Mine", __LINE__);
+		hold(!w.processor->getPresetManager().userPresetNames().contains("Mine"), __LINE__); // no sound of its own
+		hold(choose(fresh, "Mine") && RoomKeyLibrary::capture(fresh.state()).sameAs(now()) && !now().sameAs(all.front()), __LINE__);
+		PresetLibrary(folder.getChildFile(RoomKeyLibrary::FOLDER), PresetLibrary::Removal::Permanently).remove("Mine");
+		hold(!choose(w, "Mine") && pill->getChoice() == "Edited", __LINE__);
+		std::printf("  [%s] the four curves are chosen, kept and found again by name\n", failed == 0 ? "ok" : "FAIL");
+		return failed;
+	}
+
 	int heights(const juce::File &folder)
 	{
 		Window w(folder);
@@ -267,11 +368,11 @@ namespace
 	}
 }
 
-int main()
+int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-keys");
-	const int failed = ranges(folder) + distances(folder) + heights(folder);
+	const int failed = ranges(folder) + distances(folder) + layouts(folder, argc > 1 ? juce::String(argv[1]) : juce::String()) + heights(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL KEYBOARD CHECKS PASSED\n" : "FAIL: %d of the keyboard checks\n", failed);
 	return failed;

@@ -20,6 +20,7 @@
 #include "core/PatternSoundSwitch.h"
 #include "core/PatternSoundSync.h"
 #include "core/ModuleSounds.h"
+#include "core/RoomKeyLibrary.h"
 #include "core/TuningLibrary.h"
 #include "core/PresetManager.h"
 #include "core/ScreenKeys.h"
@@ -49,6 +50,7 @@ public:
 	instrument::PresetManager& getPresetManager() { return presets; }
 	const instrument::ModuleSounds &getModuleSounds() const { return moduleSounds; }
 	const instrument::TuningLibrary &getTunings() const { return tunings; }
+	const instrument::RoomKeyLibrary &getKeyLayouts() const { return keyLayouts; }
 	instrument::EditHistory& edits() { return history; }
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
@@ -121,6 +123,7 @@ private:
 	instrument::MidiLearnManager midiLearn;
 	instrument::ModuleSounds moduleSounds;
 	instrument::TuningLibrary tunings;
+	instrument::RoomKeyLibrary keyLayouts;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::PhraseRecorder phraseRecorder;
