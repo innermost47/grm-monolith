@@ -87,8 +87,8 @@ is and the string gets shorter under it.
 The former factory sound had a string three times too thick and twenty times too tight for a sitar: it moved too little to
 touch its jawari, so its brightness came from the pickup of its sympathetic strings. It is kept as **Electric Sitar**, which
 it is. On its own strings, plucked with 6 N of force and heard through the body, middle C blooms: its spectral centroid climbs
-from 1.1 kHz in the first 80 ms to between 1.5 and 2.0 kHz in the next half second, then falls. The sympathetic strings are
-heard through the table.
+from 1.0 kHz in the first 80 ms to 1.4 kHz in the next half second (1.8 kHz with the sympathetic strings off), then falls back
+to 1.0 kHz. The sympathetic strings are heard through the table.
 
 Plucking at a node does not silence the partial that has its node there, on a tanpura or a sitar: the bridge makes it again.
 Raman heard it on a tanpura in 1921, and Siddiq finds the same on a sitar [17].
