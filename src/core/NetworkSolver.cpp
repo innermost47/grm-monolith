@@ -19,6 +19,7 @@
 #include <tuple>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <string>
 #include "grm.hpp"
 #include "core/CoreConstants.hpp"
@@ -380,12 +381,12 @@ namespace instrument
 			if (!(sampleRate > 0.0) || !std::isfinite(sampleRate) || !ParameterRegistry::sanitize(s, sanitized))
 				return false;
 
-			Model result;
+			const auto result = std::make_unique<Model>(); // too large for the stack of a host's thread
 			RoomDesignCache uncached;
-			solveInto(sanitized, sampleRate, roomCache != nullptr ? *roomCache : uncached, result);
-			if (!hasOnlyFiniteValues(result))
+			solveInto(sanitized, sampleRate, roomCache != nullptr ? *roomCache : uncached, *result);
+			if (!hasOnlyFiniteValues(*result))
 				return false;
-			outModel = result;
+			outModel = *result;
 			return true;
 		}
 		catch (...)

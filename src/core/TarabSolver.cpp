@@ -79,6 +79,7 @@ namespace instrument
 		}
 		plan.loss = params.loss;
 		plan.tilt = params.tilt;
+		plan.ownLoss = map.bodied();
 		plan.pickup = params.pickup;
 		const double db = settings[prefix + tarab::LEVEL_ID];
 		plan.level = db <= -tarab::PICKUP_LIMIT_DB ? 0.0 : std::pow(10.0, db / DB_PER_AMPLITUDE_DECADE);

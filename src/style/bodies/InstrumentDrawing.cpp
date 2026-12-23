@@ -248,8 +248,8 @@ void InstrumentDrawing::hands()
 {
 	const float speaking = nut - seat, touch = seat + speaking * s.pose.strike;
 	const float x = swayAt(s.pose.strike, juce::jmin(9.0f, 0.16f * unit));
-	s.line(put(segment({x + 24.0f, touch + 10.0f}, {x + 3.0f, touch + 1.0f})), 3.0f, 0.95f, BONE);
-	pull({x + 27.0f, touch + 11.0f}, {0.0f, speaking}, "pos");
+	s.line(put(segment({24.0f, touch + 10.0f}, {x + 3.0f, touch + 1.0f})), 3.0f, 0.95f, BONE);
+	pull({27.0f, touch + 11.0f}, {0.0f, speaking}, "pos"); // a handle holds still for the hand, whatever sounds
 	if (t.listen >= 1.0f) // only the body is heard
 		return;
 	const float at = seat + speaking * s.pose.listen, side = -juce::jmax(24.0f, plan.neck * unit + 18.0f);
@@ -272,7 +272,8 @@ void InstrumentDrawing::through()
 		const float next = t.section[juce::jmin(i + 1, t.section.size() - 1)];
 		return LIFT * (t.section[i] + (next - t.section[i]) * (at - i));
 	};
-	const auto heightAt = [=](float across) { return -rise * (1.0f - across * across) - lift(across); };
+	const auto restAt = [rise](float across) { return -rise * (1.0f - across * across); };
+	const auto heightAt = [=](float across) { return restAt(across) - lift(across); };
 
 	Path inside;
 	inside.startNewSubPath(-half, 0.0f);
@@ -339,14 +340,15 @@ void InstrumentDrawing::through()
 	s.line(lay(oval(wire.x, wire.y, radius, radius)), 1.4f, 1.0f);
 
 	const auto grip = [&](Spot at, Spot way, const char *knob) { s.pull(rim + at, way, knob); };
-	const float gauge = x + radius + 9.0f + 26.0f * s.pose.thickness;
-	s.line(lay(segment({wire.x + radius, wire.y}, {gauge, wire.y})), 1.0f, 0.4f, BONE);
-	grip({gauge, wire.y}, {26.0f, 0.0f}, "thickness");
+	const float carried = lift(0.6f * plan.bridge); // px, by the table under it: the handles stay where it rests
+	const Spot gauge(x + radius + 9.0f + 26.0f * s.pose.thickness, over + carried - radius - 0.4f);
+	s.line(lay(segment({wire.x + radius, wire.y}, gauge)), 1.0f, 0.4f, BONE);
+	grip(gauge, {26.0f, 0.0f}, "thickness");
 	if (skin)
 		grip({-half - 4.0f, fold}, {0.0f, FOLD}, instrument::body::TENSION_ID);
 	else
-		grip({-0.55f * half, heightAt(-0.55f) - 0.5f * thick - 6.0f}, {0.0f, -LEVER}, instrument::body::ARCH_ID);
-	grip({0.62f * half, heightAt(0.62f) + 0.5f * thick + 7.0f}, {0.0f, LEVER}, instrument::body::THICKNESS_ID);
-	grip({-reach - 7.0f, single ? top + 4.0f : top}, {0.0f, -LEVER}, instrument::body::BRIDGE_ID);
+		grip({-0.55f * half, restAt(-0.55f) - 0.5f * thick - 6.0f}, {0.0f, -LEVER}, instrument::body::ARCH_ID);
+	grip({0.62f * half, restAt(0.62f) + 0.5f * thick + 7.0f}, {0.0f, LEVER}, instrument::body::THICKNESS_ID);
+	grip({-reach - 7.0f, top + carried + (single ? 4.0f : 0.0f)}, {0.0f, -LEVER}, instrument::body::BRIDGE_ID);
 	grip({0.0f, deep}, {0.0f, deepest - 14.0f}, instrument::body::DEPTH_ID);
 }

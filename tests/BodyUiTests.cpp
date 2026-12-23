@@ -8,6 +8,7 @@
 #include "widgets/InstrumentMenu.h"
 #include "widgets/ResponseView.h"
 #include <cstdio>
+#include <map>
 #include <set>
 
 using namespace grmtest::editor;
@@ -22,6 +23,8 @@ namespace
 	constexpr float SEEN = 0.7f;		 // px a handle moves for that step, at least: the drawing shows what the knob does
 	constexpr double SOLVED_WITHIN = 8.0; // s
 	constexpr double RATE = 48000.0;
+	constexpr int MOMENTS = 10;
+	const std::vector<juce::String> WOODEN{"size", "tension", "pos", "pickup", "thickness", "body_width", "body_hole", "body_seat", "body_arch", "body_thickness", "body_depth", "body_bridge"};
 
 	struct Bench
 	{
@@ -91,6 +94,15 @@ namespace
 		}
 	};
 
+	bool differ(const juce::Image &one, const juce::Image &other)
+	{
+		for (int y = 0; y < one.getHeight(); ++y)
+			for (int x = 0; x < one.getWidth(); ++x)
+				if (one.getPixelAt(x, y) != other.getPixelAt(x, y))
+					return true;
+		return false;
+	}
+
 	bool builds(Bench &bench)
 	{
 		bool ok = true;
@@ -135,7 +147,6 @@ namespace
 	// Each handle is where the knob puts it, and pulling it there turns the knob.
 	bool pulls(Bench &bench)
 	{
-		const std::vector<juce::String> wooden{"size", "tension", "pos", "pickup", "thickness", "body_width", "body_hole", "body_seat", "body_arch", "body_thickness", "body_depth", "body_bridge"};
 		const std::vector<juce::String> skinned{"size", "tension", "pos", "pickup", "thickness", "body_width", "body_hole", "body_seat", "body_tension", "body_depth", "body_bridge"};
 		const std::set<juce::String> fine{"body_hole", "body_arch", "body_thickness", "body_bridge"};
 		bool ok = true;
@@ -143,7 +154,7 @@ namespace
 		{
 			bench.pick("m1_string_set", set);
 			bench.turn("m1_body_listen", 0.5f); // string and body: both ears are drawn
-			for (const auto &suffix : body::SHAPES[courses::INSTRUMENTS[set].body].skin ? skinned : wooden)
+			for (const auto &suffix : body::SHAPES[courses::INSTRUMENTS[set].body].skin ? skinned : WOODEN)
 			{
 				const auto id = "m1_" + suffix;
 				const float usual = bench.share(id), low = 0.4f;
@@ -176,6 +187,37 @@ namespace
 			}
 		}
 		return ok;
+	}
+
+	// What a hand would take holds still while the instrument sounds and its drawing moves.
+	bool holdsStill(Bench &bench)
+	{
+		bench.pick("m1_string_set", Sitar);
+		bench.turn("m1_body_listen", 0.5f);
+		bench.play(57);
+		auto *drawing = named<BodyView>(bench.editor, "m1_body");
+		if (!held(drawing != nullptr, __LINE__))
+			return false;
+		std::map<juce::String, juce::Point<float>> places;
+		juce::Image last;
+		float farthest = 0.0f;
+		int moved = 0;
+		for (int moment = 0; moment < MOMENTS; ++moment)
+		{
+			juce::MidiBuffer midi;
+			if (moment == 0)
+				midi.addEvent(juce::MidiMessage::noteOn(1, 57, 0.9f), 0);
+			for (int block = 0; block < 4; ++block, midi.clear())
+				bench.processor->processBlock(bench.audio, midi);
+			for (const auto &suffix : WOODEN)
+				if (const auto at = bench.handle(suffix))
+					farthest = juce::jmax(farthest, places.emplace(suffix, *at).first->second.getDistanceFrom(*at));
+			const auto now = drawing->createComponentSnapshot(drawing->getLocalBounds());
+			moved += last.isValid() && differ(last, now) ? 1 : 0;
+			last = now;
+		}
+		std::printf("  %d handles, %.3f px of their place at most, over %d drawings that moved\n", static_cast<int>(places.size()), farthest, moved);
+		return held(places.size() == WOODEN.size(), __LINE__) && held(moved > MOMENTS / 2, __LINE__) && held(farthest < 0.01f, __LINE__);
 	}
 
 	// The page of the body: the curve of what it sends is drawn once the solver has built it, and goes with it.
@@ -243,6 +285,7 @@ int main()
 	check(builds(bench), "a menu builds the whole instrument, and it sounds");
 	check(undoes(bench), "one step back takes it down");
 	check(pulls(bench), "the drawing is pulled, and shows what its knobs do");
+	check(holdsStill(bench), "its handles hold still while it sounds");
 	check(answers(bench), "the page of the body draws what it sends");
 	return passed ? 0 : 1;
 }

@@ -236,9 +236,9 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	if (!isHostDriven())
 		metronome.prepare(sampleRate);
 
-	instrument::Model initialModel;
-	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, initialModel))
-		engine.updateModel(initialModel);
+	const auto initialModel = std::make_unique<instrument::Model>();
+	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, *initialModel))
+		engine.updateModel(*initialModel);
 }
 
 void GrmMonolithAudioProcessor::releaseResources()

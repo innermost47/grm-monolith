@@ -49,7 +49,7 @@
   <PARAM id="m1_tarab_raga" value="1.0"/>
   <PARAM id="m1_tarab_sweep" value="1.0"/>
   <PARAM id="m1_tarab_tonic" value="60.0"/>
-  <PARAM id="m1_tilt" value="-0.2"/>
+  <PARAM id="m1_tilt" value="0.0"/>
   <PARAM id="m1_voicing" value="2.0"/>
   <PARAM id="m2_body_arch" value="28.0"/>
   <PARAM id="m2_body_bridge" value="8.0"/>
@@ -79,7 +79,7 @@
   <PARAM id="m2_sequencer" value="0.0"/>
   <PARAM id="m2_string_set" value="5.0"/>
   <PARAM id="m2_tanpura_auto" value="1.0"/>
-  <PARAM id="m2_tilt" value="-0.2"/>
+  <PARAM id="m2_tilt" value="0.0"/>
   <PARAM id="m3_distance" value="0.5"/>
   <PARAM id="m3_drum" value="2.0"/>
   <PARAM id="m3_exciter" value="0.0"/>

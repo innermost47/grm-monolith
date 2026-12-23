@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/StringSetSolver.h"
+#include <array>
 #include <cmath>
 #include <stdexcept>
+#include <vector>
 #include "core/MaterialLibrary.h"
 #include "core/StringSetConstants.hpp"
 #include "core/Tuning.h"
+#include "core/WireLossSolver.h"
 #include "grm.hpp"
 
 namespace instrument
@@ -60,6 +63,24 @@ namespace instrument
 		}
 		default: throw std::invalid_argument("No open string layout");
 		}
+	}
+
+	const WireLoss &StringSetSolver::loss(StringSet set, int index)
+	{
+		static const auto table = []
+		{
+			std::array<std::vector<WireLoss>, StringSetCount> losses;
+			for (int s = 0; s < StringSetCount; ++s)
+				for (int i = 0; i < count(static_cast<StringSet>(s)); ++i)
+				{
+					const auto own = wire(static_cast<StringSet>(s), i);
+					const auto &metal = MaterialLibrary::get(own.material);
+					const double speed = 2.0 * own.length * own.hz, mu = PI * own.diameter * own.diameter * metal.density / 4.0;
+					losses[static_cast<std::size_t>(s)].push_back(own.diameter > 0.0 ? WireLossSolver::solve(own.diameter, metal.density, metal.young, mu * speed * speed) : WireLoss{});
+				}
+			return losses;
+		}();
+		return table.at(static_cast<std::size_t>(set)).at(static_cast<std::size_t>(index));
 	}
 
 	int StringSetSolver::select(StringSet set, double hz, int preference)
@@ -127,6 +148,7 @@ namespace instrument
 				map.notes[k].bending = std::pow(ref.core / solved["diameter"], 4.0);
 			if (stopped)
 				map.notes[k].open = ref.hz;
+			map.notes[k].loss = loss(params.stringSet, index).resized(1.0, solved["tension"] / solved["openT"]);
 		}
 		map.stringSet = params.stringSet;
 		map.active = true;

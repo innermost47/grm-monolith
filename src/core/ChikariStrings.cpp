@@ -36,6 +36,8 @@ namespace instrument
 			p.pitchOffset = p.meend = p.detune = 0.0;
 			p.pick = next.mizrab;
 			p.piano = {};
+			p.wire = wire->loss;
+			p.shorter = map.bodied() ? courses::SITAR_LENGTH / wire->length : 1.0;
 			bodies[i].setup(p, wire->hz, sr, keep, &map, true);
 			auto &c = contacts[i];
 			c.pick = next.mizrab;

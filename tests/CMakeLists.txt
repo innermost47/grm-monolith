@@ -78,6 +78,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/PianoIdentificationTest.cpp
     cases/StringSetTest.cpp
     cases/StringBodyTest.cpp
+    cases/StringSustainTest.cpp
     cases/StringBridgeTest.cpp
     cases/TarabTest.cpp
     cases/ChikariTest.cpp
@@ -95,6 +96,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/AllocationTracker.cpp
     support/BandEnergy.cpp
     support/ExactSpectrum.cpp
+    support/FineString.cpp
     support/IconFiles.cpp
     support/OctaveProfile.cpp
     support/DryMixRenderer.cpp

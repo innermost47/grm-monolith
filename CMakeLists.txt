@@ -143,6 +143,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SitarWireSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/WireLossSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ChikariSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ChikariStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/VocalSolver.cpp

@@ -29,7 +29,8 @@ namespace instrument
 	void ResonatorBank::reset()
 	{
 		builtFrequency = builtMeend = builtBend = aside = 0.0;
-		count = 0;
+		count = heard = 0;
+		steps = 1;
 		piano = false;
 		keyIndex = -1;
 		pad = nullptr;
@@ -185,6 +186,7 @@ namespace instrument
 		const int previousCount = count;
 		const double previousGain = outputGain;
 		Turn before;
+		before.steps = steps;
 		for (int k = 0; k < previousCount; ++k)
 		{
 			const double radius = std::sqrt(a2[k]);
@@ -204,6 +206,16 @@ namespace instrument
 			sorted.stringLimit = JIVA_MODE_CAPACITY;
 			sorted.upperHz = std::min(sorted.upperHz, wrapped ? body::STRING_BAND_HZ : bridge::THREAD_BAND_HZ);
 		}
+		const double heardHz = sorted.upperHz;
+		steps = 1;
+		if (wrapped)
+		{
+			double dispersion = 0.0;
+			StringTopology::modalProperties(p, f0, dispersion);
+			const double finest = StringTopology::partial(f0, dispersion, body::WRAP_MODES + 1), step = MODE_NYQUIST_RATIO * sr;
+			steps = std::clamp(static_cast<int>(std::ceil(finest / step)), 1, body::MAX_WRAP_STEPS);
+			sorted.upperHz = std::max(heardHz, std::min(finest, step * steps));
+		}
 		mass = collectModes(*topology, p, f0, sorted);
 		surfaceArea = topology->surfaceArea(p, f0);
 		outputGain = gainForMass(mass * p.piano.gainRatio);
@@ -211,7 +223,7 @@ namespace instrument
 		blown = AirColumn::modes(p) > MODES_PER_MODULE;
 		const bool leaned = keepState && centred;
 		centred = p.exciter == ExciterLips;
-		const double dt = 1.0 / sr;
+		const double dt = 1.0 / (sr * steps);
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
 		lowestFrequency = lowest;
 
@@ -230,15 +242,19 @@ namespace instrument
 			JawariContact::tune(*noteMap->jawari, sorted, length, mass, doublets);
 		steadyPickup = true;
 		int newCount = 0;
+		heard = 0;
 		int kept[BANK_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
 		for (int index = 0; index < sorted.count; ++index)
 		{
 			const RawMode &r = sorted.items[index];
-			if (newCount >= budget || r.f >= MODE_NYQUIST_RATIO * sr)
+			if (newCount >= budget || r.f >= MODE_NYQUIST_RATIO * sr * steps)
 				break;
 			if (!(r.f > 0.0))
 				continue;
 			const int k = newCount++;
+			const bool silent = r.f >= heardHz;
+			if (!silent)
+				heard = newCount;
 			kept[k] = index;
 			at_e_to[k] = pressureDriven ? r.at_v : r.at_e;
 			if (!(leaned && centred) || k >= previousCount)
@@ -250,9 +266,9 @@ namespace instrument
 				at_s[k] = r.at_s;
 			}
 			at_v[k] = r.at_v;
-			at_p[k] = r.at_p;
+			at_p[k] = silent ? 0.0 : r.at_p;
 			if (!keepState || (piano && k >= previousCount))
-				at_p_cur[k] = r.at_p;
+				at_p_cur[k] = at_p[k];
 			steadyPickup &= at_p_cur[k] == at_p[k];
 
 			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
@@ -265,7 +281,10 @@ namespace instrument
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
 			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : r.solid * generic + r.extraDecay;
-			if (threaded)
+			// On a body the supports are solved: the wire loses what its metal and the air take, and no more.
+			if (leansOnBody && p.wire.known())
+				sigma = p.wire.rate(r.f) * tilt * p.loss / DEFAULT_BODY_LOSS;
+			else if (threaded)
 			{
 				const double beta = PI * (1 + (doublets ? k / 2 : k)) / length;
 				sigma = (bridge::SIGMA_0 + beta * (bridge::SIGMA_1 + bridge::SIGMA_3 * beta * beta))
@@ -278,7 +297,9 @@ namespace instrument
 			omega[k] = w;
 			// Project the centered displacement onto the normalized potential
 			// energy coordinate of the discrete oscillator. Slopes alternate at L.
-			if (boardPort || guitar)
+			if (silent)
+				reaction[k] = motion[k] = 0.0;
+			else if (boardPort || guitar)
 			{
 				const double norm = 2.0 * std::sqrt(mass) * std::sin(0.5 * w * dt) / dt;
 				const int harmonic = 1 + (guitar && doublets ? k / 2 : group / courseSize);
@@ -313,13 +334,13 @@ namespace instrument
 		cluster = knobs.geom == GEOM_BELL && knobs.jingles != JingleNone;
 		if (cluster)
 			strikeBell(struckBell);
-		setExtraDamping(extraDecay, dt);
+		setExtraDamping(extraDecay, 1.0 / sr);
 		if (contactPointsEnabled)
 			computeContactShapes(*topology, p, f0, kept);
 		else
 			contactCount = 0;
 		if (instrumentBridge && noteMap->jawari)
-			jawari.configure(*noteMap->jawari, count, length, doublets, at_c, dt * dt / mass, dt);
+			jawari.configure(noteMap->jawari->upNeck(p.shorter), count, length, doublets, at_c, dt * dt / mass, dt);
 		computeResidual(sr);
 		// The vocal filter ends at F5. Coincident formants cannot be
 		// extrapolated into a high-frequency bath of mechanical modes.
@@ -357,16 +378,16 @@ namespace instrument
 
 	void ResonatorBank::computeResidual(double sampleRate)
 	{
-		const int span = std::min(RESIDUAL_DENSITY_MODES, count);
+		const int span = std::min(RESIDUAL_DENSITY_MODES, heard);
 		if (span < 2)
 		{
 			residualAdmittance = contactResidualAdmittance = 0.0;
 			return;
 		}
-		const double topHz = omega[count - 1] / (2.0 * PI);
-		const double bandHz = (omega[count - 1] - omega[count - span]) / (2.0 * PI);
+		const double topHz = omega[heard - 1] / (2.0 * PI);
+		const double bandHz = (omega[heard - 1] - omega[heard - span]) / (2.0 * PI);
 		double shape = 0.0;
-		for (int k = count - span; k < count; ++k)
+		for (int k = heard - span; k < heard; ++k)
 			shape += at_e[k] * at_e[k];
 		shape /= span;
 		const double density = bandHz > 0.0 ? (span - 1) / bandHz : 0.0;
@@ -376,7 +397,7 @@ namespace instrument
 		// at the contact points, the same density through their own shapes
 		double contactShape = 0.0;
 		for (int g = 0; g < contactCount; ++g)
-			for (int k = count - span; k < count; ++k)
+			for (int k = heard - span; k < heard; ++k)
 				contactShape += at_c[g][k] * at_c[g][k];
 		contactResidualAdmittance = contactCount > 0 ? density * contactShape / (span * contactCount * 4.0 * mass) : 0.0;
 	}
@@ -386,7 +407,7 @@ namespace instrument
 	// with the next strike. The output is outputGain x velocity (`gainRatio`: the previous gain against the new one). The air of
 	// a bore whose walls move keeps its own velocity instead: its pressure leans on the lips, and what leaves the bell is its
 	// acceleration.
-	// A mode is q = A cos(phi) now and q1 = A / r cos(phi - theta) a sample ago, its velocity swings by 2 A sin(theta / 2) / dt.
+	// A mode is q = A cos(phi) now and q1 = A / r cos(phi - theta) a step ago, its velocity swings by 2 A sin(theta / 2) / step.
 	void ResonatorBank::keepOutputContinuous(int previousCount, const Turn &before, double gainRatio)
 	{
 		const int kept = std::min(previousCount, count);
@@ -396,7 +417,8 @@ namespace instrument
 			const double was = before.cosine[k], wasSine = std::sqrt(std::max(0.0, 1.0 - was * was)), damped = radius * damperRadius[k];
 			if (was == cosine && before.radius[k] == damped && gainRatio == 1.0)
 				continue;
-			const double scale = gainRatio * std::sqrt((1.0 - was) / (1.0 - cosine));
+			const double scale = gainRatio * (steps * before.steps == 1 ? std::sqrt((1.0 - was) / (1.0 - cosine))
+											: before.steps * std::acos(was) / (steps * std::acos(cosine)));
 			if (!std::isfinite(scale) || wasSine <= 0.0)
 				continue;
 			const auto follow = [&](double &now, double &previous)
@@ -449,6 +471,7 @@ namespace instrument
 	double ResonatorBank::transverseEnergy(double dt) const
 	{
 		double sum = 0.0;
+		dt /= steps;
 		for (int k = 0; k < count; ++k)
 		{
 			const double angle = omega[k] * dt * 0.5;
@@ -481,7 +504,7 @@ namespace instrument
 	{
 		for (int k = 0; k < count; ++k)
 		{
-			const double hz = omega[k] / (2.0 * PI), speed = std::hypot((q[k] - q1[k]) / dt, omega[k] * q[k]);
+			const double hz = omega[k] / (2.0 * PI), speed = std::hypot((q[k] - q1[k]) * steps / dt, omega[k] * q[k]);
 			const double taken = outputGain * at_p_cur[k] * (pushes ? omega[k] / PUSHING_FROM : 1.0) * speed;
 			const double push = k < terminationCount ? 2.0 * reaction[k] * speed / omega[k] : 0.0;
 			if (const double power = path.power(hz, taken, push); power > UNSEEN)
@@ -509,10 +532,10 @@ namespace instrument
 			double free = 0.0, sum = 0.0, compliance = 0.0;
 			for (int j = k; j < k + courseSize; ++j)
 			{
-				const double next = freeDisplacement(j) + b[j] * at_p_cur[j] * couplingForce;
+				const auto [next, given] = ahead(j, b[j] * at_p_cur[j] * couplingForce);
 				free += next - q[j];
 				sum += next - damperRadius[j] * damperRadius[j] * q1[j];
-				compliance += b[j];
+				compliance += given;
 				point.displacement += at_e[j] * q[j];
 			}
 			const double feedback = courseSize > 1 ? courseSize * projection[k / courseSize] : 0.0;
@@ -525,7 +548,7 @@ namespace instrument
 			// hard on each other never make energy between them.
 			double before = 0.0;
 			for (int k = 0; k < count; ++k)
-				before += at_e[k] * (q[k] - q1[k]);
+				before += at_e[k] * (q[k] - q1[k]) * steps;
 			point.freeVelocity = 0.5 * (point.freeVelocity + before);
 			point.admittance *= 0.5;
 		}
@@ -638,33 +661,9 @@ namespace instrument
 			v_p = tickPlane(q, q1, exciterForce, dt);
 		else
 		{
-			double previous[JIVA_MODE_CAPACITY];
-			if (jawari.active())
-				std::copy_n(q1, count, previous);
-			for (int k = 0; k < count; ++k)
-			{
-				double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
-				for (int g = 0; g < contacts; ++g)
-					drive += at_c[g][k] * contactForces[g];
-				if (aside != 0.0 && k < MODES_PER_MODULE)
-					drive -= at_s[k] * aside;
-				double q_next = freeDisplacement(k) + b[k] * drive;
-				double v_k = (q_next - q[k]) / dt;
-				q1[k] = q[k];
-				q[k] = q_next;
-
-				at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
-				if (centred)
-					at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips that slide along the body
-				v_p += at_p_cur[k] * v_k;
-			}
+			for (int s = 0; s < steps; ++s)
+				v_p += advance(exciterForce, couplingForce, dt, contactForces, contacts);
 			aside = 0.0;
-			if (jawari.active())
-			{
-				double carried = 0.0;
-				v_p += jawari.project(count, at_c, previous, q, at_p_cur, motion, leansOnBody ? &carried : nullptr) / dt;
-				bridgePush -= mass * carried / dt;
-			}
 		}
 
 		// The forces, above the bank's top mode, through the residual admittance.
@@ -690,15 +689,62 @@ namespace instrument
 		return v_p * outputGain;
 	}
 
+	// One step of every mode under forces that last the whole sample (dt): what it adds to the velocity heard over it.
+	double ResonatorBank::advance(double exciterForce, double couplingForce, double dt, const double *contactForces, int contacts)
+	{
+		double v_p = 0.0;
+		double previous[JIVA_MODE_CAPACITY];
+		if (jawari.active())
+			std::copy_n(q1, count, previous);
+		for (int k = 0; k < count; ++k)
+		{
+			double drive = at_e[k] * exciterForce + at_p_cur[k] * couplingForce;
+			for (int g = 0; g < contacts; ++g)
+				drive += at_c[g][k] * contactForces[g];
+			if (aside != 0.0 && k < MODES_PER_MODULE)
+				drive -= at_s[k] * aside;
+			double q_next = freeDisplacement(k) + b[k] * drive;
+			double v_k = (q_next - q[k]) / dt;
+			q1[k] = q[k];
+			q[k] = q_next;
+
+			at_p_cur[k] += PICKUP_SMOOTHING * (at_p[k] - at_p_cur[k]);
+			if (centred)
+				at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips that slide along the body
+			v_p += at_p_cur[k] * v_k;
+		}
+		if (jawari.active())
+		{
+			double carried = 0.0;
+			v_p += jawari.project(count, at_c, previous, q, at_p_cur, motion, leansOnBody ? &carried : nullptr) / dt;
+			bridgePush -= mass * carried * steps / dt;
+		}
+		return v_p;
+	}
+
 	// Next displacement of mode k without new force: a damped radius r becomes r * damperRadius.
 	double ResonatorBank::freeDisplacement(int k) const
 	{
 		return damperRadius[k] * (a1[k] * q[k] - damperRadius[k] * a2[k] * q1[k]);
 	}
 
+	ResonatorBank::Ahead ResonatorBank::ahead(int k, double push) const
+	{
+		Ahead out{freeDisplacement(k) + push, b[k]};
+		double before = q[k], givenBefore = 0.0;
+		for (int s = 1; s < steps; ++s)
+		{
+			const double turn = damperRadius[k] * a1[k], loss = damperRadius[k] * damperRadius[k] * a2[k];
+			before = std::exchange(out.next, turn * out.next - loss * before + push);
+			givenBefore = std::exchange(out.given, turn * out.given - loss * givenBefore + b[k]);
+		}
+		return out;
+	}
+
 	void ResonatorBank::setExtraDamping(double decayPerSecond, double dt)
 	{
 		extraDecay = decayPerSecond;
+		dt /= steps;
 		if (!pad || decayPerSecond == 0.0)
 		{
 			std::fill_n(damperRadius, count, std::exp(-decayPerSecond * dt));

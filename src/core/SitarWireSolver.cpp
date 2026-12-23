@@ -6,6 +6,7 @@
 #include "core/MaterialLibrary.h"
 #include "core/StringSetConstants.hpp"
 #include "core/Tuning.h"
+#include "core/WireLossSolver.h"
 #include "core/topologies/StringTopology.h"
 #include "grm.hpp"
 
@@ -45,6 +46,7 @@ namespace instrument
 		const auto result = network.solve();
 		if (!result.converged || !(result.cost <= 1.0))
 			throw std::domain_error("Unresolved open sitar wire");
-		return {f, result["L"], result["T"], result["B"], result["port"], result["mass"]};
+		return {f, result["L"], result["T"], result["B"], result["port"], result["mass"],
+				WireLossSolver::solve(diameter, steel.density, steel.young, result["T"])};
 	}
 }

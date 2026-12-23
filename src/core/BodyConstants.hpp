@@ -80,5 +80,9 @@ namespace instrument::body
 
 	constexpr double HIGHEST_HZ = 16000.0; // modes above it are left out
 	constexpr double STRING_BAND_HZ = 14000.0; // of a string on a jawari
+	// The curve of a jawari shrinks with the string that a finger shortens, so it takes as many modes to follow at every parda.
+	// The finest of them only meet the curve: nobody hears them. See docs/STRING-BODIES.md for what fewer would lose.
+	constexpr int WRAP_MODES = 53;
+	constexpr int MAX_WRAP_STEPS = 4; // of the string in a sample, to carry them
 	constexpr double DEAF_PORT = 1e-4;	   // kg^(-1/2): under it the bridge does not move a mode
 }

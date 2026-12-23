@@ -42,10 +42,10 @@ namespace grmtest
 			float tailBroken = 0.0f; // the broken module's meter, last TAIL_SECONDS
 		};
 
-		Model defaultModel()
+		std::unique_ptr<Model> defaultModel()
 		{
-			Model model;
-			NetworkSolver::solve(ParameterRegistry::defaults(), DEFAULT_SAMPLE_RATE, model);
+			auto model = std::make_unique<Model>();
+			NetworkSolver::solve(ParameterRegistry::defaults(), DEFAULT_SAMPLE_RATE, *model);
 			return model;
 		}
 
@@ -86,12 +86,11 @@ namespace grmtest
 		bool brokenModule(const char *what, const std::function<void(BodyModuleParams &)> &breakIt)
 		{
 			// What the others play without the broken module: their level, which nothing may duck.
-			Model alone = defaultModel();
-			alone.modules[BROKEN_MODULE].outMix = 0.0;
-			const float healthy = playChord(alone).tailMaster;
-			Model model = defaultModel();
-			breakIt(model.modules[BROKEN_MODULE]);
-			const Listening l = playChord(model);
+			const auto alone = defaultModel(), model = defaultModel();
+			alone->modules[BROKEN_MODULE].outMix = 0.0;
+			const float healthy = playChord(*alone).tailMaster;
+			breakIt(model->modules[BROKEN_MODULE]);
+			const Listening l = playChord(*model);
 			const bool ok = l.finite && l.tailMaster > MIN_SHARE_OF_HEALTHY * healthy && l.tailBroken == 0.0f;
 			std::printf("[%s] %s: output %s, the others still play (%.3f, %.3f without the broken module), the broken module silenced (%.1e)\n",
 						ok ? "PASS" : "FAIL", what, l.finite ? "finite" : "NOT FINITE", l.tailMaster, healthy, l.tailBroken);
@@ -172,16 +171,16 @@ namespace grmtest
 		// A room that turns every sample into NaN: silence while it lasts, sound again once the model is sane.
 		bool poisonedRoom()
 		{
-			Model poisoned = defaultModel();
-			poisoned.room.wet = std::numeric_limits<double>::quiet_NaN();
+			const auto poisoned = defaultModel();
+			poisoned->room.wet = std::numeric_limits<double>::quiet_NaN();
 			auto engine = std::make_unique<Engine>();
 			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
-			engine->updateModel(poisoned);
+			engine->updateModel(*poisoned);
 			for (int note : CHORD)
 				engine->noteOn(note, VELOCITY);
 			const Listening during = listen(*engine, RENDER_SECONDS);
 
-			engine->updateModel(defaultModel());
+			engine->updateModel(*defaultModel());
 			for (int note : CHORD)
 				engine->noteOn(note, VELOCITY);
 			const Listening after = listen(*engine, RENDER_SECONDS);

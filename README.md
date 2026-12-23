@@ -57,7 +57,7 @@ Free software under the AGPL-3.0.
 
 - Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
 - Pick a **String Set** (classical guitar, violin, wire harp or sitar) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
-- Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and conserves energy.
+- Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and never adds energy.
 - The safety net isolates a body with negative loss before the bridge spreads it.
 
 ### 0.5.3
@@ -125,7 +125,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 ### String bodies
 
-A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand.
+A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand. Each metal wire loses what its metal and the air take, and the jawari of a sitar has a stretch of its curve for every fret.
 
 * Picking the strings of an instrument builds all of it: strings as measured, body, plectrum, and the place where it plucks.
 * Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin, one of five woods. Pull them in the drawing too: the table you see moving is the one that sounds.

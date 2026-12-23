@@ -39,6 +39,7 @@ namespace instrument
 		double tickHorizontal(double force, double dt);
 		int getCourseSize() const { return courseSize; }
 		int getModeCount() const { return count; }
+		int getSteps() const { return steps; } // within a sample
 		double lipResonance(bool overblow, double fallback) const;
 
 		// Displacement of the coupling point (m), where sympathetic springs attach.
@@ -111,11 +112,21 @@ namespace instrument
 		struct Turn
 		{
 			double cosine[BANK_MODE_CAPACITY], radius[BANK_MODE_CAPACITY];
+			int steps;
 		};
 		void keepOutputContinuous(int previousCount, const Turn &before, double gainRatio);
 		double freeDisplacement(int k) const;
+		// Where mode k is after the coming sample, moved by `push` (m) at each of its steps, and how far a newton on it takes it.
+		struct Ahead
+		{
+			double next, given;
+		};
+		Ahead ahead(int k, double push) const;
+		double advance(double exciterForce, double couplingForce, double dt, const double *contactForces, int contacts);
 
 		int count = 0;
+		int heard = 0; // of those modes: the finer ones only meet a jawari
+		int steps = 1; // of the bank within a sample
 		int courseSize = 1, halves = 1; // wires per note, and modes per wire once split
 		int terminationCount = 0;
 		double terminationWeight = 0.0;

@@ -34,15 +34,16 @@ namespace instrument
 			q.thickness *= std::exp(scale.logThickness);
 			q.piano.dispersionRatio *= scale.bending;
 			q.tension *= sizeRatio * sizeRatio * std::exp(scale.logTension);
+			q.wire = scale.loss.resized(params.thickness / DEFAULT_BODY_THICKNESS, sizeRatio * sizeRatio * params.tension / DEFAULT_BODY_TENSION);
 			q.size *= std::exp(scale.logSize) * std::sqrt(params.tension / DEFAULT_BODY_TENSION)
 					  * DEFAULT_BODY_THICKNESS / params.thickness
 					  * Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + index) / frequency;
 			if (map.bodied() && scale.open > 0.0)
 			{
-				const double shorter = std::max(1.0, frequency / scale.open);
+				q.shorter = std::max(1.0, frequency / scale.open);
 				if (!params.pulledOff)
-					q.pos = kept(params.pos, shorter);
-				q.pickup = kept(params.pickup, shorter);
+					q.pos = kept(params.pos, q.shorter);
+				q.pickup = kept(params.pickup, q.shorter);
 			}
 			return q;
 		}
@@ -112,7 +113,10 @@ namespace instrument
 		if (isAirColumn(params.geom) || (params.geom == GEOM_STRING && fretless))
 			params.size /= ratio;
 		else if (params.geom == GEOM_STRING || params.geom == GEOM_MEMBRANE)
+		{
 			params.tension *= ratio * ratio;
+			params.wire = params.wire.resized(1.0, ratio * ratio);
+		}
 	}
 
 	int NoteScaling::wireNote(double frequency)
@@ -131,6 +135,7 @@ namespace instrument
 		{
 			const double tension = Meend::tensionRatio(law, std::min(params.meend, 1.0) * law.reach);
 			q.tension *= tension;
+			q.wire = q.wire.resized(1.0, tension);
 			frequency *= std::sqrt(tension);
 			return q;
 		}
@@ -138,6 +143,7 @@ namespace instrument
 		const double pull = std::min(params.meend, 1.0) * law.reach;
 		const double tension = Meend::tensionRatio(law, pull), length = Meend::lengthRatio(law, pull);
 		q.tension *= tension;
+		q.wire = q.wire.resized(1.0, tension);
 		q.size *= length;
 		frequency *= std::sqrt(tension) / length;
 		return q;

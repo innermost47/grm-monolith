@@ -21,6 +21,7 @@
 #include "models/SnareParams.hpp"
 #include "models/StringSet.hpp"
 #include "models/StringBridge.hpp"
+#include "models/WireLoss.hpp"
 #include "models/Voicing.hpp"
 #include "models/Breathing.hpp"
 
@@ -94,6 +95,8 @@ namespace instrument
 		// Solved by the GRM network
 		double physicalF0 = 0.0; // Hz, fundamental of the body at its own size
 		double impedance = 1.0;	 // drive-point impedance (N.s/m), used for sympathetic coupling
+		WireLoss wire;			 // of the string that sounds: with it, the usual loss and tilt are the wire's own
+		double shorter = 1.0;	 // the times it is shorter than the open string of the instrument, once that has a body
 
 		LfoParams lfo;
 		LfoParams extraLfos[LFOS_PER_MODULE - 1];

@@ -32,9 +32,9 @@ def body(name):
             "body_hole": 100 * float(hole), "body_bridge": 1000 * float(plate)}
 
 
-# The strings as they were measured: the three knobs that size them stay in the middle. Their losses are those of steel and
-# bronze wires in the air (docs/STRING-BODIES.md).
-WIRE = {"geom": STRING, "exciter": PLUCK, "keytrack": 1, "material": STEEL, "loss": 0.0005, "tilt": -0.2, "release": 0.0, "detune": 0.0,
+# The strings as they were measured: the three knobs that size them stay in the middle, and so do Loss and Brightness, where
+# each wire loses what its metal and the air take (docs/STRING-BODIES.md).
+WIRE = {"geom": STRING, "exciter": PLUCK, "keytrack": 1, "material": STEEL, "loss": 0.0005, "tilt": 0.0, "release": 0.0, "detune": 0.0,
         "key_spread": 0.0, "out_mix": 1.0}
 
 PRESETS = {

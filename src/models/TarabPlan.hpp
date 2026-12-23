@@ -28,5 +28,6 @@ namespace instrument
 			return sweepKey(key) || (play && key >= tarab::FIRST_KEY && key < tarab::FIRST_KEY + tarab::CAPACITY);
 		}
 		int count = 0;
+		bool ownLoss = false; // its wires lose what their metal and the air take, `loss` and `tilt` around it
 	};
 }

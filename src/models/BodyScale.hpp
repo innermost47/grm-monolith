@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/WireLoss.hpp"
 
 namespace instrument
 {
@@ -13,5 +14,6 @@ namespace instrument
 		double logTension = 0.0;
 		double bending = 1.0; // stiffness of a wound string against a plain one of the same mass
 		double open = 0.0;	  // Hz, of the string a finger stops to play it; 0 when the string sounds whole
+		WireLoss loss;		  // of the measured wire, unknown for a wound or a nylon string
 	};
 }

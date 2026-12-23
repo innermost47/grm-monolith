@@ -57,17 +57,54 @@ lowest modes between both published pairs. No other quantity was adjusted, and n
 
 ## The strings
 
-With a string set, **Size**, **Thickness** and **Tension** in their usual place are the strings as measured. The losses in
-their usual place are those of a metal wire in the air. The law of Valette and Cuesta, with the constants identified on a
-steel string by Issanchou et al. [12], gives for the lowest partial and the slope that follows:
+With a string set, **Size**, **Thickness** and **Tension** in their usual place are the strings as measured. On a body, each
+metal wire loses what its own metal and the air take from it, and nothing more: the body takes the rest. Its law is the one of
+Valette and Cuesta, with the constants identified on a steel string by Issanchou et al. [12], solved for the diameter, the
+density and the tension of that wire. **Loss** and **Brightness** leave it as it is in their usual place. Alone, both ends held
+still, the four strings of the sitar would take this long to fall by 60 dB:
 
-| Wire | 1/Q at the lowest partial | Slope |
+| Wire | Its lowest partial | Its partials near 3 kHz |
 |---|---|---|
-| Sitar, steel 0.30 mm | 5.6e-4 | −0.2 |
-| Sitar, bronze 0.41 and 0.56 mm | 4.7e-4, 3.8e-4 | −0.1, 0.0 |
-| Tanpura, steel 0.50 mm | 4.5e-4 | −0.1 |
+| Steel 0.30 mm, 196 Hz | 16 s | 2.4 s |
+| Bronze 0.41 mm, 147 Hz | 27 s | 2.4 s |
+| Bronze 0.56 mm, 110 Hz | 41 s | 1.5 s |
+| Bronze 0.71 mm, 73 Hz | 64 s | 0.3 s |
 
-**Loss** starts at 5e-4 and **Brightness** at 0. Nylon loses more than that: its own law is still to be added.
+Bronze and brass borrow the constants of steel (estimate). Nylon and wound strings lose more: they keep the usual law of the
+module until their own is added.
+
+### The curve that each parda meets
+
+The curve of a jawari was measured under an open string ([STR-11B](STR-11B.md)). A finger pulls the string down to its parda,
+which ends 8 mm under it at two octaves once the bridge is finished (T. Marcotty [18]; 8 to 11 mm for K. Janssens [19]). So the
+string leaves the bridge more steeply, further forward. On a plain parabola it would run out of curve twelve semitones up the
+neck, and T. Marcotty writes that at this stage of the work the string is good on the first five pardas only. The maker then
+files on, until it "gives an equally strong and colourful tone on every fret" [18]. B. Godden asks for the same tone all the way
+up the frets too, and notes that the area of contact gets smaller as the pitch gets higher [18].
+
+The same tone is the same figure at another scale. A string *r* times shorter, plucked by the same hand, keeps the same slope:
+it has to meet a curve *r* times tighter, with *r* times less of it ahead. From one parda to the next, that is a single curve
+whose slope grows as exp(*d* / 10.1 mm): the "exponentially inclined curve" that K. Janssens tells his readers to file [19]. It
+takes 29.1 mm in front of the top, and a sitar's bridge is 25 to 30 mm wide [19]. Nothing had to be adjusted for these to agree.
+
+The engine takes the stretch in front of each parda as a parabola, as the measured one. The rhythm strings, which are shorter
+than the main one, follow the same rule. The open strings, and every string without a body, keep the measured curve.
+
+### How finely the string is followed
+
+At two octaves, the string wraps on 2.6 mm of bridge. Seventeen partials are heard there, too few to draw that: moved by so few
+partials, the string hit the bridge with much more than what was touching it, and lost it all. The high notes were choked.
+Whatever is stopped, the engine now follows 53 partials, with up to four steps in a sample to carry them. Those above 14 kHz
+only meet the curve, and nobody hears them. A high note costs what a low one always did.
+
+| What is left at two octaves (784 Hz), after | 20 ms | 50 ms | 100 ms | 200 ms |
+|---|---|---|---|---|
+| 17 partials | −2.4 dB | −12.1 dB | −15.2 dB | −18.4 dB |
+| 53 partials, three steps | −0.6 dB | −2.4 dB | −5.3 dB | −8.9 dB |
+| 300 partials, 800 kHz | −0.6 dB | −2.0 dB | −5.0 dB | −8.3 dB |
+
+With hundreds of partials, a contact that bounces and one that does not lose the same, as Issanchou et al. found on a tanpura's
+bridge [20]. Half a second after the pluck, the notes of the factory sitar from C4 to C5 are 10 dB louder than they were.
 
 ### Where the hand plucks
 
@@ -87,8 +124,8 @@ is and the string gets shorter under it.
 The former factory sound had a string three times too thick and twenty times too tight for a sitar: it moved too little to
 touch its jawari, so its brightness came from the pickup of its sympathetic strings. It is kept as **Electric Sitar**, which
 it is. On its own strings, plucked with 6 N of force and heard through the body, middle C blooms: its spectral centroid climbs
-from 1.0 kHz in the first 80 ms to 1.4 kHz in the next half second (1.8 kHz with the sympathetic strings off), then falls back
-to 1.0 kHz. The sympathetic strings are heard through the table.
+from 1.0 kHz in the first 80 ms to 1.5 kHz in the next half second (1.8 kHz with the sympathetic strings off), and is still at
+1.4 kHz a second later. The sympathetic strings are heard through the table.
 
 Plucking at a node does not silence the partial that has its node there, on a tanpura or a sitar: the bridge makes it again.
 Raman heard it on a tanpura in 1921, and Siddiq finds the same on a sitar [17].
@@ -100,6 +137,8 @@ whole add up to the compliance of table and bridge one after the other, that a t
 and a heavier bridge or a bigger bowl lower, that every corner of the knobs is a body, that a string which only answers by
 sympathy is heard through its body, and that the plucking hand stays in place. `Light` checks that the light follows what the
 body sends. `KnobTurn` turns every size under a held note without a click. `BodyUi` pulls every handle of the drawing.
+`StringSustain` compares the loss of a wire with the published law, checks that the curve fits on a real bridge, follows the same
+pluck with the engine and with hundreds of partials at four places of the neck, and listens to the factory sitar ring.
 
 ## Sources
 
@@ -125,3 +164,8 @@ body sends. `KnobTurn` turns every size under a held note without a click. `Body
 15. J. Woodhouse, https://euphonics.org/12-3-getting-a-buzz/
 16. Zhang et al., https://arxiv.org/abs/1910.05447
 17. S. Siddiq, Archives of Acoustics, 2012, https://journals.pan.pl//Content/101574/PDF/10_paper.pdf
+18. B. Godden, "How to do Sitar and Tamboura Jawari", and T. Marcotty, "Djovari: Giving Life to the Sitar", in one text,
+    https://pdfcoffee.com/sitar-jawari-pdf-free.html
+19. K. Janssens, Sitar Factory, https://www.sitarfactory.be/maintenance/jawari/
+20. C. Issanchou, V. Acary, F. Pérignon, C. Touzé, J.-L. Le Carrou, JASA 143, 2018,
+    https://perso.ensta-paris.fr/~touze/PDF/2018_NonSmoothString_JASA.pdf

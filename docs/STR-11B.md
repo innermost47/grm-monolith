@@ -126,9 +126,10 @@ parabola with base B = 300 mm, height h = 13 mm, apex at 150 mm, right
 edge at 173 mm and far end at L = 1060 mm. The GRM solves the static
 tangent x = L (1 − √(1 − B/L)). This leaves 10.55223 mm of exposed bridge.
 The gap at distance d beyond the tangent is 4 h d² / B². At the edge
-it reaches 64.3353 µm. The measured open-string profile remains fixed
-as the speaking length changes. Fret height and moving tangency under
-lateral bends are outside this model.
+it reaches 64.3353 µm. Without a body, the measured open-string profile
+remains fixed as the speaking length changes. On a body, each parda meets
+its own stretch of the curve ([STRING-BODIES](STRING-BODIES.md)). Moving
+tangency under lateral bends is outside this model.
 
 The rigid obstacle uses the Signorini condition described in
 [Issanchou et al. (2018)](https://doi.org/10.1121/1.5039740). Monolith

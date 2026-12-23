@@ -89,7 +89,7 @@ namespace instrument
 		plan.rates = design.rates;
 		plan.sweepShare = design.sweepShare;
 		if (sameRate && design.play == plan.play && design.position == plan.position && design.nail.width == plan.nail.width &&
-			design.wires == plan.wires && design.tune == plan.tune && design.loss == plan.loss && design.tilt == plan.tilt && design.pickup == plan.pickup)
+			design.wires == plan.wires && design.tune == plan.tune && design.loss == plan.loss && design.tilt == plan.tilt && design.ownLoss == plan.ownLoss && design.pickup == plan.pickup)
 			return;
 		stiffness = 0.0;
 		for (int i = 0; i < tarab::CAPACITY; ++i)
@@ -107,7 +107,9 @@ namespace instrument
 				const double hz = StringTopology::partial(wire->hz, wire->dispersion, n);
 				if (hz >= MODE_NYQUIST_RATIO * sampleRate)
 					break;
-				const double sigma = PI * hz * design.loss * std::pow(hz / wire->hz, design.tilt) + MODE_BASE_DAMPING;
+				const double slope = std::pow(hz / wire->hz, design.tilt);
+				const double sigma = design.ownLoss ? wire->loss.rate(hz) * slope * design.loss / DEFAULT_BODY_LOSS
+													: PI * hz * design.loss * slope + MODE_BASE_DAMPING;
 				const double radius = std::exp(-sigma / sampleRate);
 				const double angle = 2.0 * PI * hz / sampleRate;
 				const int index = i * MODES_PER_MODULE + counts[i]++;
