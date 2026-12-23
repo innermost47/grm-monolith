@@ -231,15 +231,12 @@ namespace instrument
 		phrase.chords = !phrase.overlaps();
 	}
 
-	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote)
+	Phrase PhraseEdit::fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid)
 	{
 		Phrase phrase;
 		phrase.enabled = true;
 		phrase.length = phrase.loopEnd = std::ceil(static_cast<double>(PHRASE_DEFAULT_BARS) / grid.barCount()) * grid.patternQuarters();
-		auto notes = notesOf(steps, grid, phrase.length);
-		if (notes.empty())
-			notes.push_back({0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY});
-		takeSteps(phrase, std::move(notes));
+		takeSteps(phrase, notesOf(steps, grid, phrase.length));
 		return phrase;
 	}
 

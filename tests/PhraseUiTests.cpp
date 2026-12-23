@@ -132,7 +132,13 @@ int main()
 	if (!roll || !keys || !rack || !length)
 		return 1;
 	const auto now = [&] { return data.phrases.edit(0, 0); };
-	check(now().notes.size() == 1 && near(now().notes[0].length, 16.0), "without steps the phrase starts with one held note");
+	check(now().notes.empty() && near(now().length, 16.0) && now().chords, "without steps the roll is blank");
+	data.editedPattern.store(5);
+	frames(editor);
+	check(data.phrases.enabled(5, 0) && data.phrases.edit(5, 0).notes.empty(), "and so is a new pattern, with the roll open");
+	data.editedPattern.store(0);
+	data.phrases.set(0, 0, [&] { auto p = now(); p.notes = {{0.0, 16.0, 48, 0.8f}}; p.arrange(); return p; }());
+	frames(editor);
 	bool hasTongue = false, hasJaw = false;
 	const auto offered = rack->choices();
 	for (juce::PopupMenu::MenuItemIterator i(offered); i.next();)

@@ -36,8 +36,8 @@ namespace instrument
 		static Phrase::Notes notesOf(const PatternState::TrackSteps &steps, const SequencerGrid &grid, double length);
 		// The phrase plays those notes: the slides of the steps stay slides, everything else rings together.
 		static void takeSteps(Phrase &phrase, Phrase::Notes steps);
-		// A phrase of them; one held note when there is none.
-		static Phrase fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote);
+		// A phrase of them; a blank one when there is none.
+		static Phrase fromSteps(const PatternState::TrackSteps &steps, const SequencerGrid &grid);
 		// The way back: its first notes, as far as the bars of the pattern go, in the steps nearest to them. What a step has of its own (its curves, where
 		// and how hard it is struck) stays.
 		static void toSteps(const Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid);

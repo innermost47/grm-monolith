@@ -109,7 +109,7 @@ int main()
 	{
 		check(press(editor, "m1_phrase"), "the curve button is there");
 		run(SETTLE_MS);
-		check(named<PhraseRoll>(editor, "Phrase notes") != nullptr, "the curve button opens the held note's phrase");
+		check(named<PhraseRoll>(editor, "Phrase notes") != nullptr, "the curve button opens the phrase");
 		answers("the phrase editor is open");
 		if (auto *close = button(editor, "Close"))
 			close->onClick();

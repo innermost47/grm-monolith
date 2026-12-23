@@ -211,8 +211,8 @@ void PhraseEditor::load(int newPattern)
 	if (data.phrases.get(pattern, track) == nullptr)
 	{
 		const auto &steps = data.steps(pattern, track);
-		auto phrase = PhraseEdit::fromSteps(steps, grid, instrument::SEQ_DEFAULT_NOTES[track]);
-		// A track without a step starts with one held note; otherwise it goes on with its steps until a note is touched.
+		auto phrase = PhraseEdit::fromSteps(steps, grid);
+		// A track without a step starts from a blank roll; otherwise it goes on with its steps until a note is touched.
 		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.patternQuarters()).empty();
 		phrase.automates = !phrase.enabled;
 		if (phrase.enabled)

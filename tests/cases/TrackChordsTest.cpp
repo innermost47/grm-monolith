@@ -218,15 +218,15 @@ namespace grmtest
 			steps[0].gate.store(true);
 			steps[4].gate.store(true);
 			const auto grid = data->trackGrid(0, 0);
-			ok &= check(PhraseEdit::fromSteps(steps, grid, 60).chords, "the notes of plain steps ring together");
+			ok &= check(PhraseEdit::fromSteps(steps, grid).chords, "the notes of plain steps ring together");
 			steps[0].slide.store(true);
 			steps[0].hold.store(true);
-			ok &= check(!PhraseEdit::fromSteps(steps, grid, 60).chords, "those of steps that slide go on sliding");
+			ok &= check(!PhraseEdit::fromSteps(steps, grid).chords, "those of steps that slide go on sliding");
 
 			auto written = chordsOf(PLAYED, 8.0);
 			written.arrange();
-			const auto asSteps = RollSwitch::to(RollKind::Steps, &written, steps, grid, 60);
-			const auto returned = RollSwitch::to(RollKind::Piano, &asSteps, steps, grid, 60);
+			const auto asSteps = RollSwitch::to(RollKind::Steps, &written, steps, grid);
+			const auto returned = RollSwitch::to(RollKind::Piano, &asSteps, steps, grid);
 			bool slid = false;
 			for (int i = 0; i < grid.count(); ++i)
 				slid |= steps[static_cast<std::size_t>(i)].gate.load() && steps[static_cast<std::size_t>(i)].slide.load();

@@ -359,7 +359,7 @@ namespace grmtest
 			put(1, 43, false, false);
 			put(4, 45, true, false);
 			put(12, 47, false, false);
-			auto phrase = PhraseEdit::fromSteps(track, grid, 36);
+			auto phrase = PhraseEdit::fromSteps(track, grid);
 			ok &= check(PhraseEdit::tells(track, phrase, grid), "steps written as notes are read back the same");
 			phrase.notes[3].note = 50;
 			phrase.notes.push_back({2.0, 0.25, 52, 0.6f});

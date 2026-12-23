@@ -43,6 +43,6 @@ void RollChoice::write(UiContext &ui, int track, RollKind kind)
 	const int pattern = data.editedPattern.load();
 	ui.processor.edits().beginSequence();
 	const auto current = data.phrases.get(pattern, track);
-	data.phrases.set(pattern, track, instrument::RollSwitch::to(kind, current.get(), data.steps(pattern, track), data.trackGrid(pattern, track), instrument::SEQ_DEFAULT_NOTES[track]));
+	data.phrases.set(pattern, track, instrument::RollSwitch::to(kind, current.get(), data.steps(pattern, track), data.trackGrid(pattern, track)));
 	ui.processor.edits().endSequence();
 }

@@ -6,9 +6,9 @@
 
 namespace instrument
 {
-	Phrase RollSwitch::to(RollKind kind, const Phrase *current, PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote)
+	Phrase RollSwitch::to(RollKind kind, const Phrase *current, PatternState::TrackSteps &steps, const SequencerGrid &grid)
 	{
-		auto phrase = current != nullptr ? *current : PhraseEdit::fromSteps(steps, grid, emptyNote);
+		auto phrase = current != nullptr ? *current : PhraseEdit::fromSteps(steps, grid);
 		const bool playing = current != nullptr && current->enabled;
 		if (kind == RollKind::Steps)
 		{
@@ -16,7 +16,7 @@ namespace instrument
 				leave(phrase, steps, grid);
 		}
 		else if (!playing)
-			play(phrase, steps, grid, kind == RollKind::Drone, emptyNote);
+			play(phrase, steps, grid, kind == RollKind::Drone);
 		phrase.enabled = kind != RollKind::Steps;
 		phrase.automates = !phrase.enabled;
 		phrase.drone = kind == RollKind::Drone;
@@ -30,14 +30,13 @@ namespace instrument
 		aside = {phrase.notes, {}, {}, phrase.chords};
 		if (phrase.drone) // no step says a line: they stay as they were
 			std::swap(aside.pitch, phrase.curve(LfoPitch));
-		else if (const bool held = phrase.notes.size() == 1 && phrase.notes.front().start == 0.0 && phrase.notes.front().length >= phrase.length;
-				 !held || !PhraseEdit::notesOf(steps, grid, grid.patternQuarters()).empty()) // a held note that was only offered is not a step
+		else
 			PhraseEdit::toSteps(phrase, steps, grid);
 		aside.steps = PhraseEdit::notesOf(steps, grid, phrase.length);
 		PhraseEdit::takeSteps(phrase, aside.steps);
 	}
 
-	void RollSwitch::play(Phrase &phrase, const PatternState::TrackSteps &steps, const SequencerGrid &grid, bool drone, int emptyNote)
+	void RollSwitch::play(Phrase &phrase, const PatternState::TrackSteps &steps, const SequencerGrid &grid, bool drone)
 	{
 		const auto &aside = phrase.asides[drone];
 		const auto told = PhraseEdit::notesOf(steps, grid, phrase.length);
@@ -51,10 +50,9 @@ namespace instrument
 		}
 		if (phrase.locked[NOTE_LANE] && !phrase.notes.empty())
 			return;
-		const auto first = told.empty() ? PhraseNote{0.0, phrase.length, emptyNote, SEQ_DEFAULT_VELOCITY} : told.front();
-		if (drone || told.empty())
+		if (drone && !told.empty())
 		{
-			PhraseLine::hold(phrase, first.note, first.velocity); // one breath
+			PhraseLine::hold(phrase, told.front().note, told.front().velocity); // one breath
 			phrase.chords = true;
 		}
 		else

@@ -14,10 +14,10 @@ namespace instrument
 	public:
 		static RollKind of(const Phrase *phrase) { return phrase == nullptr || !phrase->enabled ? RollKind::Steps : phrase->drone ? RollKind::Drone : RollKind::Piano; }
 		// `current`: nullptr when the track only ever had steps, which are rewritten when notes come back to them.
-		static Phrase to(RollKind kind, const Phrase *current, PatternState::TrackSteps &steps, const SequencerGrid &grid, int emptyNote);
+		static Phrase to(RollKind kind, const Phrase *current, PatternState::TrackSteps &steps, const SequencerGrid &grid);
 
 	private:
 		static void leave(Phrase &phrase, PatternState::TrackSteps &steps, const SequencerGrid &grid);
-		static void play(Phrase &phrase, const PatternState::TrackSteps &steps, const SequencerGrid &grid, bool drone, int emptyNote);
+		static void play(Phrase &phrase, const PatternState::TrackSteps &steps, const SequencerGrid &grid, bool drone);
 	};
 }

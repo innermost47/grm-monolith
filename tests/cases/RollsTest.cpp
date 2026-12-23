@@ -92,7 +92,7 @@ namespace grmtest
 				steps[static_cast<std::size_t>(s)].gate.store(true);
 				steps[static_cast<std::size_t>(s)].note.store(50 + s);
 			}
-			const auto turn = [&](RollKind kind, const Phrase *from) { return RollSwitch::to(kind, from, steps, grid, 45); };
+			const auto turn = [&](RollKind kind, const Phrase *from) { return RollSwitch::to(kind, from, steps, grid); };
 			const auto says = [&] { return PhraseEdit::notesOf(steps, grid, grid.patternQuarters()); };
 			const auto first = says();
 			auto drone = turn(RollKind::Drone, nullptr);
@@ -122,11 +122,16 @@ namespace grmtest
 			steps[2].gate.store(true);
 			ok &= check(turn(RollKind::Piano, &again).notes == PhraseEdit::notesOf(steps, grid, 16.0), "steps that changed since are the ones that play");
 
-			// Nothing at all, and what was only offered.
+			// Nothing written stays nothing, whatever plays it.
 			auto &none = data->steps(0, 2);
-			auto empty = RollSwitch::to(RollKind::Piano, nullptr, none, grid, 45);
-			empty = RollSwitch::to(RollKind::Steps, &empty, none, grid, 45);
-			return check(PhraseEdit::notesOf(none, grid, 4.0).empty(), "an untouched held note does not become a step") && ok;
+			auto empty = RollSwitch::to(RollKind::Piano, nullptr, none, grid);
+			bool blank = empty.enabled && empty.notes.empty() && empty.together();
+			for (const auto kind : {RollKind::Drone, RollKind::Steps, RollKind::Piano, RollKind::Steps, RollKind::Drone})
+			{
+				empty = RollSwitch::to(kind, &empty, none, grid);
+				blank &= empty.notes.empty();
+			}
+			return check(blank && PhraseEdit::notesOf(none, grid, 4.0).empty(), "a new roll is blank, and so are the steps it leaves") && ok;
 		}
 
 		bool cycles()
