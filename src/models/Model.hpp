@@ -25,7 +25,8 @@ namespace instrument
 		RoomKeyMap roomKeys;
 		double masterLevel = 0.0;
 		double masterAutoGain = 1.0;
-		int tanpuraSamples[AUTO_WIRES]{};
+		int tanpuraSamples[NUM_MODULES][AUTO_WIRES]{}; // from one string to the next, of each that plays by itself
+		float tanpuraTouch[NUM_MODULES][AUTO_WIRES]{}; // how hard each is plucked
 		double solvedSampleRate = 0.0;
 		// SequencerData::soundGeneration when the parameters were read: a model older than the last pattern sound
 		// written into them is stale (PatternSoundSwitch).

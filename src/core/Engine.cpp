@@ -183,8 +183,8 @@ namespace instrument
 				const int course = courses::TANPURA_ORDER[stroke];
 				if (!model.modules[i].stringCourse || model.modules[i].stringCourse == course + 1)
 					triggerTrack(tanpuraVoices[stroke], VOICE_POOL_SIZE + 1 + stroke, i, courses::TANPURA_KEYS[course],
-						courses::TANPURA_TOUCH, {}, true);
-				countdown[i] = model.tanpuraSamples[stroke];
+						model.tanpuraTouch[i][stroke], {}, true);
+				countdown[i] = model.tanpuraSamples[i][stroke];
 				nextStroke[i] = (stroke + 1) % AUTO_WIRES;
 			}
 			--countdown[i];

@@ -4,14 +4,15 @@
 #include <memory>
 #include <vector>
 #include "RollCard.h"
+#include "UiContext.h"
 
-// Over the phrase: the ways to write it, one card each.
+// Over the roll: what can play the track, one card each.
 class RollPicker final : public juce::Component
 {
 public:
 	RollPicker();
-	void open(juce::Colour ink, int taken);
-	std::function<void(int)> onPick;
+	void open(const UiContext &ui, int track);
+	std::function<void(instrument::RollKind)> onPick;
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;

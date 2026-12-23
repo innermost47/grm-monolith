@@ -528,6 +528,13 @@ namespace instrument
 			}
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Float(modulePrefix(i) + mixer::GAIN_ID, "Gain", toFloat(-mixer::MOST_GAIN), toFloat(mixer::MOST_GAIN), 0.0f, "dB"));
+			for (int i = 0; i < NUM_MODULES; ++i)
+				for (int k = 0; k < AUTO_WIRES; ++k)
+				{
+					const auto number = std::to_string(k + 1);
+					p.push_back(ParamDef::Float(modulePrefix(i) + courses::TANPURA_GAP_ID + number, "Tanpura Wait " + number, toFloat(courses::TANPURA_LEAST_GAP), toFloat(courses::TANPURA_MOST_GAP), toFloat(courses::TANPURA_GAPS[k]), "s"));
+					p.push_back(ParamDef::Float(modulePrefix(i) + courses::TANPURA_TOUCH_ID + number, "Tanpura Force " + number, 0.0f, 1.0f, courses::TANPURA_TOUCH));
+				}
 			return p;
 		}();
 

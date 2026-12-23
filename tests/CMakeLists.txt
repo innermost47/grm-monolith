@@ -55,6 +55,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/RoomStereoBalanceTest.cpp
     cases/PatternTest.cpp
     cases/PhraseTest.cpp
+    cases/RollsTest.cpp
     cases/StepCurveTest.cpp
     cases/DrumTest.cpp
     cases/JingleTest.cpp

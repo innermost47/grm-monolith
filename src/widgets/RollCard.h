@@ -9,7 +9,7 @@ class RollCard final : public juce::Component
 {
 public:
 	explicit RollCard(instrument::RollKind kind);
-	void show(juce::Colour ink, bool taken);
+	void show(juce::Colour ink, bool taken, const char *refusal); // refusal: why it cannot be taken here, "" when it can
 	std::function<void()> onTake;
 
 	void paint(juce::Graphics &g) override;

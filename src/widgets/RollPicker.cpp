@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "RollPicker.h"
 #include "../models/ui.hpp"
+#include "RollChoice.h"
 
 namespace { constexpr int CARD = 264, TALLEST = 330, GAP = 12, PAD = 10; }
 
@@ -11,15 +12,16 @@ RollPicker::RollPicker()
 	for (int kind = 0; kind < instrument::ROLL_KINDS; ++kind)
 	{
 		cards.push_back(std::make_unique<RollCard>(static_cast<instrument::RollKind>(kind)));
-		cards.back()->onTake = [this, kind] { if (onPick) onPick(kind); };
+		cards.back()->onTake = [this, kind] { if (onPick) onPick(static_cast<instrument::RollKind>(kind)); };
 		addAndMakeVisible(*cards.back());
 	}
 }
 
-void RollPicker::open(juce::Colour ink, int taken)
+void RollPicker::open(const UiContext &ui, int track)
 {
-	for (std::size_t i = 0; i < cards.size(); ++i)
-		cards[i]->show(ink, static_cast<int>(i) == taken);
+	const int taken = static_cast<int>(RollChoice::of(ui, track));
+	for (int i = 0; i < static_cast<int>(cards.size()); ++i)
+		cards[static_cast<std::size_t>(i)]->show(ui::moduleColour(track), i == taken, RollChoice::refusal(ui, track, static_cast<instrument::RollKind>(i)));
 	setVisible(true);
 	toFront(false);
 }

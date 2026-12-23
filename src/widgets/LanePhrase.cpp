@@ -46,6 +46,7 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 	};
 	roll.onReadout = curve.onReadout = tell;
 	curve.value = [this](int which, float travel) { return knobs.describe(which, travel); };
+	roll.control = [this](int which) { return knobs.control(which); };
 	curve.showNotes(true);
 	sheet.onChange = [this] { refresh(); };
 	sheet.confirm = Deletion::asking(ui, *this);

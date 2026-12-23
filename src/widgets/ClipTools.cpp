@@ -33,6 +33,13 @@ ClipTools::ClipTools()
 	}
 }
 
+void ClipTools::allow(bool work, bool canPaste)
+{
+	for (auto *tool : {&frame, &copy, &cut, &duplicate})
+		tool->setEnabled(work);
+	paste.setEnabled(work && canPaste);
+}
+
 void ClipTools::showTrack(int module)
 {
 	if (std::exchange(track, module) != module)

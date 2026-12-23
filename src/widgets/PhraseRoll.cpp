@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseRoll.h"
 #include <cmath>
+#include "../core/GestureTargets.h"
 #include "../core/NoteTraits.h"
 #include "../core/PhraseEdit.h"
+#include "../core/PhraseEvents.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/MenuPlace.h"
+#include "../style/TextWidth.h"
 #include "ClipKeys.h"
 #include "PhrasePainter.h"
 
@@ -26,7 +29,9 @@ namespace
 	constexpr float BEYOND = 2.5f;	  // px, of the mark of a note out of sight
 	constexpr float GOOD_ROW = 15.0f, LINED_ROW = 7.0f; // px, the least for a line under each
 	constexpr float BLACK_ROW = 0.55f, ROW_LINE = 0.13f, OCTAVE_LINE = 0.45f; // opacity
-	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock };
+	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock, Silence, HoldAll, RemoveEvent, Event };
+	constexpr double MAGNET = 0.25;	 // semitones around a key that fall on it
+	constexpr float EVENT = 12.0f, EVENT_GAP = 2.0f; // px, of a line of events at the top
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
@@ -194,7 +199,8 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	const auto &p = sheet.drawn();
 	if (sheet.ghosts)
 		for (int t = NOTE_LANE + 1; t < instrument::LfoRateBase; ++t)
-			PhrasePainter::curve(g, frame, p, t, juce::Colour(palette.warmWhite).withAlpha(0.14f), 1.0f, false);
+			if (!sings() || !instrument::PhraseEvents::shows(t)) // the line and its events are those curves
+				PhrasePainter::curve(g, frame, p, t, juce::Colour(palette.warmWhite).withAlpha(0.14f), 1.0f, false);
 	PhrasePainter::notes(g, frame, p, sheet.getVoice(), p.enabled ? sheet.ink() : sheet.ink().withMultipliedAlpha(0.6f), true);
 	g.setColour(juce::Colour(palette.warmWhite));
 	for (const auto &n : taken)
@@ -210,8 +216,10 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText(sheet.isLocked(NOTE_LANE) ? "The notes are locked." : "Click to write a note, drag to make it longer.", plotArea(), juce::Justification::centred);
+		g.drawText(sheet.isLocked(NOTE_LANE) ? "The notes are locked." : sings() ? "Draw the line of the drone." : "Click to write a note, drag to make it longer.", plotArea(), juce::Justification::centred);
 	}
+	if (sings())
+		paintEvents(g);
 	paintBeyond(g);
 	if (ruled)
 		paintRuler(g);
@@ -262,6 +270,12 @@ void PhraseRoll::paintRuler(juce::Graphics &g) const
 juce::String PhraseRoll::describe(juce::Point<float> position) const
 {
 	const auto &p = sheet.drawn();
+	if (sings())
+	{
+		const double pitch = pitchUnder(position, {});
+		const int key = juce::roundToInt(pitch), cents = juce::roundToInt(100.0 * (pitch - key));
+		return juce::String(instrument::Tuning::noteName(juce::jlimit(0, 127, key))) + (cents != 0 ? (cents > 0 ? " +" : " ") + juce::String(cents) + " ct" : juce::String());
+	}
 	if (const auto i = noteAt(p, position))
 	{
 		const double fall = instrument::NoteTraits::fall(p, p.notes[*i], sheet.getVoice());
@@ -284,6 +298,8 @@ PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) 
 	if (ruler.contains(at))
 		return Drag::Stretch;
 	const bool locked = p.locked[NOTE_LANE];
+	if (sings() && !sheet.framing && !e.mods.isShiftDown() && !e.mods.isAltDown())
+		return locked || p.locked[instrument::LfoPitch] ? Drag::None : Drag::Sing;
 	if (const auto i = noteAt(p, at))
 	{
 		if (locked)
@@ -295,6 +311,124 @@ PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) 
 		return at.x > box.getRight() - edge ? Drag::End : at.x < box.getX() + edge ? Drag::Start : Drag::Move;
 	}
 	return sheet.framing || locked || e.mods.isShiftDown() ? Drag::Frame : Drag::End;
+}
+
+double PhraseRoll::knob() const
+{
+	const auto &rest = sheet.getVoice().rest[instrument::LfoPitch];
+	return rest ? instrument::GestureTargets::value(instrument::LfoPitch, *rest) : 0.0;
+}
+
+double PhraseRoll::pitchUnder(juce::Point<float> position, const juce::ModifierKeys &mods) const
+{
+	const double pitch = frame.pitch(position.y) - 0.5, key = std::round(pitch), away = pitch - key; // a row is centred on its key
+	if (mods.isCommandDown())
+		return pitch;
+	const double left = std::max(0.0, std::abs(away) - MAGNET) / (0.5 - MAGNET) * 0.5;
+	return key + std::copysign(left, away);
+}
+
+// A click holds a key for one step of the grid; as soon as the hand goes on, it is the line it draws.
+void PhraseRoll::sing(const juce::MouseEvent &e)
+{
+	const double pitch = pitchUnder(e.position, e.mods), t = juce::jlimit(0.0, before.length, frame.time(e.position.x));
+	auto p = before;
+	if (!moved)
+	{
+		const double step = sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS, start = std::floor(t / step + 1e-9) * step;
+		stroke = {{t, pitch}};
+		instrument::PhraseLine::write(p, {{start, pitch}, {std::min(start + step, p.length), pitch}}, knob());
+	}
+	else
+	{
+		while (!stroke.empty() && (t >= grabTime ? stroke.back().time >= t : stroke.back().time <= t)) // going back over it draws it again
+			stroke.pop_back();
+		stroke.push_back({t, pitch});
+		auto line = stroke;
+		if (line.front().time > line.back().time)
+			std::reverse(line.begin(), line.end());
+		instrument::PhraseLine::write(p, line, knob());
+	}
+	sheet.publish(std::move(p), Touched::Notes);
+}
+
+juce::Rectangle<float> PhraseRoll::boundsOf(const instrument::PhraseEvent &event, int row) const
+{
+	const float left = frame.x(event.from);
+	return {left, plotArea().getY() + 2.0f + static_cast<float>(row) * (EVENT + EVENT_GAP), std::max(4.0f, frame.x(event.to) - left), EVENT};
+}
+
+std::optional<instrument::PhraseEvent> PhraseRoll::eventAt(juce::Point<float> position) const
+{
+	for (const auto &event : instrument::PhraseEvents::of(sheet.drawn()))
+		for (int row = 0; row < static_cast<int>(std::size(instrument::PhraseEvents::KINDS)); ++row)
+			if (instrument::PhraseEvents::KINDS[row] == event.target && boundsOf(event, row).expanded(3.0f, 1.0f).contains(position))
+				return event;
+	return {};
+}
+
+void PhraseRoll::paintEvents(juce::Graphics &g) const
+{
+	const auto &palette = ui::palette();
+	const juce::Font font{juce::FontOptions(9.5f, juce::Font::bold)};
+	g.setFont(font);
+	for (const auto &event : instrument::PhraseEvents::of(sheet.drawn()))
+		for (int row = 0; row < static_cast<int>(std::size(instrument::PhraseEvents::KINDS)); ++row)
+		{
+			if (instrument::PhraseEvents::KINDS[row] != event.target || event.to < frame.start || event.from > frame.end)
+				continue;
+			const auto box = boundsOf(event, row);
+			g.setColour(juce::Colour(palette.goldLight));
+			g.fillRoundedRectangle(box, 0.5f * EVENT);
+			const juce::String name = control ? juce::String(control(event.target).label) : juce::String();
+			const auto width = static_cast<float>(ui::textWidth(font, name));
+			const bool inside = width + 8.0f <= box.getWidth();
+			g.setColour(juce::Colour(inside ? palette.obsidian : palette.goldLight));
+			g.drawText(name, inside ? box : box.withX(box.getRight() + 3.0f).withWidth(width + 2.0f), inside ? juce::Justification::centred : juce::Justification::centredLeft, false);
+		}
+}
+
+void PhraseRoll::droneMenu(juce::PopupMenu &menu, juce::Point<float> position) const
+{
+	const auto &p = sheet.drawn();
+	if (const auto event = eventAt(position))
+		menu.addItem(RemoveEvent, "Remove the " + juce::String(control ? control(event->target).label : "event").toLowerCase(), !p.locked[static_cast<std::size_t>(event->target)]);
+	for (const int target : instrument::PhraseEvents::KINDS)
+		if (control && control(target).heard)
+			menu.addItem(Event + target, juce::String(control(target).label) + " here", !p.locked[static_cast<std::size_t>(target)]);
+	menu.addSeparator();
+	const bool free = !p.locked[NOTE_LANE];
+	menu.addItem(Silence, sheet.seesSelection() ? "Silence in the selection" : "Silence for a beat here", free);
+	menu.addItem(HoldAll, "One line from end to end", free);
+}
+
+void PhraseRoll::runDrone(int item, juce::Point<float> position)
+{
+	const double at = sheet.snapped(frame.time(position.x), {}), beat = 4.0 / sheet.grid().denominator();
+	const auto rest = [this](int target) { return sheet.getVoice().rest[static_cast<std::size_t>(target)].value_or(0.0f); };
+	if (item == Silence)
+	{
+		const auto part = sheet.seesSelection() ? sheet.stretch() : PhraseSheet::Stretch{at, std::min(at + beat, sheet.drawn().length)};
+		return sheet.edit(Touched::Notes, [&](Phrase &p) { instrument::PhraseLine::silence(p, part.first, part.second); });
+	}
+	if (item == HoldAll)
+	{
+		const auto hold = [this] { sheet.edit(Touched::Notes, [this](Phrase &p)
+		{
+			instrument::PhraseLine::hold(p, p.notes.empty() ? instrument::SEQ_DEFAULT_NOTES[sheet.getTrack()] : p.notes.front().note, p.notes.empty() ? instrument::SEQ_DEFAULT_VELOCITY : p.notes.front().velocity);
+			p.curve(instrument::LfoPitch).clear();
+		}); };
+		if (sheet.drawn().notes.size() < 2 && sheet.drawn().curve(instrument::LfoPitch).empty())
+			return hold();
+		return sheet.confirm(false, "One line from end to end", "Replace what is drawn by one held note?", hold);
+	}
+	if (item == RemoveEvent)
+	{
+		if (const auto event = eventAt(position))
+			sheet.edit(Touched::Curves, [&](Phrase &p) { instrument::PhraseEvents::remove(p, *event, rest(event->target)); });
+		return;
+	}
+	sheet.edit(Touched::Curves, [&](Phrase &p) { instrument::PhraseEvents::write(p, item - Event, at, rest(item - Event)); });
 }
 
 void PhraseRoll::beginEdit(Drag gesture)
@@ -341,6 +475,13 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 	drag = dragAt(p, e);
 	if (drag == Drag::Pan)
 		return beginPan(e);
+	if (drag == Drag::Sing)
+	{
+		before = p;
+		stroke.clear();
+		beginEdit(Drag::Sing);
+		return sing(e);
+	}
 	const bool twice = e.getNumberOfClicks() == 2;
 	if (!twice)
 		written = false;
@@ -431,6 +572,7 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 	switch (drag)
 	{
 	case Drag::Pan: return pan(e);
+	case Drag::Sing: sing(e); break;
 	case Drag::Stretch:
 	{
 		sheet.select(sheet.snapped(grabTime, e.mods), sheet.snapped(now, e.mods));
@@ -595,7 +737,9 @@ void PhraseRoll::removeTaken()
 
 void PhraseRoll::run(int item, juce::Point<float> position)
 {
-	const auto lane = PhraseEdit::lane(NOTE_LANE);
+	if (item >= Silence)
+		return runDrone(item, position);
+	const auto lane = PhraseEdit::lane(NOTE_LANE) | (sings() ? PhraseEdit::lane(instrument::LfoPitch) : instrument::PhraseLanes{});
 	const double at = std::min(sheet.snapped(frame.time(position.x), {}), sheet.drawn().length);
 	const bool stretch = item == Delete ? sheet.view().hasSelection() : sheet.seesSelection();
 	const auto [from, to] = sheet.stretch();
@@ -628,7 +772,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 		sheet.end();
 		break;
 	case Remove:
-	case Delete: stretch ? sheet.confirmErase(lane) : confirmTaken(); break;
+	case Delete: sings() ? runDrone(Silence, position) : stretch ? sheet.confirmErase(lane) : confirmTaken(); break;
 	case Split: sheet.edit(Touched::Notes, [&](Phrase &p) { PhraseEdit::split(p, at); }); break;
 	case Cut:
 	case Copy:
@@ -686,8 +830,13 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 	const bool onNote = noteAt(sheet.drawn(), position).has_value(), stretch = sheet.view().hasSelection(), some = stretch || !taken.empty();
 	juce::PopupMenu menu;
 	const bool locked = sheet.isLocked(NOTE_LANE);
-	menu.addItem(onNote ? Remove : Add, onNote ? "Delete" : "Write a note here", !locked);
-	menu.addItem(Split, "Split the note here", onNote && !locked);
+	if (sings())
+		droneMenu(menu, position);
+	else
+	{
+		menu.addItem(onNote ? Remove : Add, onNote ? "Delete" : "Write a note here", !locked);
+		menu.addItem(Split, "Split the note here", onNote && !locked);
+	}
 	menu.addItem(Lock, "Lock the notes", true, locked);
 	menu.addSeparator();
 	const auto of = [some](const char *verb) { return juce::String(verb) + (some ? "" : " the bars in sight, with their curves"); };
@@ -697,7 +846,8 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 	menu.addItem(Paste, "Paste here", sheet.clipboard.length > 0.0);
 	menu.addItem(Duplicate, of("Duplicate"));
 	menu.addItem(DuplicateAll, stretch ? "Duplicate with every curve" : "Duplicate the whole phrase");
-	menu.addItem(Delete, "Delete what is selected", some);
+	if (!sings())
+		menu.addItem(Delete, "Delete what is selected", some);
 	menu.addSeparator();
 	menu.addItem(LoopSelection, "Loop the selection", stretch);
 	menu.addItem(ZoomSelection, "Zoom to the selection", stretch);
@@ -772,6 +922,10 @@ void PhraseRoll::mouseMove(const juce::MouseEvent &e)
 		tip = "Click: take, Shift: one more. Drag or arrows: move, Shift and arrows: an octave. Edges: length. Alt-drag: velocity. Double-click: remove. Ctrl: off the grid.";
 		break;
 	case Drag::Velocity: setMouseCursor(Cursor::UpDownResizeCursor); break;
+	case Drag::Sing:
+		setMouseCursor(Cursor::CrosshairCursor);
+		tip = "Draw the pitch: near a key it falls on it, with Ctrl it goes anywhere. Shift-drag: select. Alt-drag: the note underneath. Right-click: toots, calls, silences.";
+		break;
 	default: setMouseCursor(Cursor::NormalCursor); break;
 	}
 	setTooltip(tip);

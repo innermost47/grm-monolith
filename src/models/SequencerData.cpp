@@ -237,6 +237,49 @@ namespace instrument
 			writeSoundXml(*patternXml, *sound);
 	}
 
+	static constexpr const char *ASIDES[] = {"NOTES_ASIDE", "LINE_ASIDE"}; // Phrase::asides
+
+	static void writeNotes(juce::XmlElement &xml, const Phrase::Notes &notes)
+	{
+		for (const auto &n : notes)
+		{
+			auto *noteXml = xml.createNewChildElement("NOTE");
+			noteXml->setAttribute("at", n.start);
+			noteXml->setAttribute("length", n.length);
+			noteXml->setAttribute("note", n.note);
+			noteXml->setAttribute("vel", static_cast<double>(n.velocity));
+		}
+	}
+
+	static Phrase::Notes readNotes(const juce::XmlElement &xml)
+	{
+		Phrase::Notes notes;
+		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
+			notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
+				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)))});
+		return notes;
+	}
+
+	static juce::String pointsText(const Phrase::Curve &curve)
+	{
+		juce::StringArray points;
+		for (const auto &p : curve)
+			points.add(juce::String(p.time, 6) + " " + juce::String(p.value, 5) + (p.bend != 0.0f ? " " + juce::String(p.bend, 3) : juce::String()));
+		return points.joinIntoString(";");
+	}
+
+	static Phrase::Curve readPoints(const juce::String &text)
+	{
+		Phrase::Curve curve;
+		for (const auto &point : juce::StringArray::fromTokens(text, ";", ""))
+		{
+			const auto values = juce::StringArray::fromTokens(point.trim(), " ", "");
+			if (values.size() >= 2)
+				curve.push_back({values[0].getDoubleValue(), values[1].getFloatValue(), values[2].getFloatValue()});
+		}
+		return curve;
+	}
+
 	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : juce::String(ParameterRegistry::lfoTargetSuffix(lane)); }
 
 	// Curves are named after their knob: the order of the LFO targets may change, the ids never do.
@@ -245,6 +288,8 @@ namespace instrument
 		auto *xml = parent.createNewChildElement("PHRASE");
 		xml->setAttribute("on", phrase.enabled);
 		xml->setAttribute("moves", phrase.automates);
+		if (phrase.drone)
+			xml->setAttribute("drone", true);
 		xml->setAttribute("length", phrase.length);
 		xml->setAttribute("loop", phrase.loop);
 		xml->setAttribute("from", phrase.loopStart);
@@ -255,25 +300,25 @@ namespace instrument
 				locked.add(laneId(lane));
 		if (!locked.isEmpty())
 			xml->setAttribute("locked", locked.joinIntoString(" "));
-		for (const auto &n : phrase.notes)
-		{
-			auto *noteXml = xml->createNewChildElement("NOTE");
-			noteXml->setAttribute("at", n.start);
-			noteXml->setAttribute("length", n.length);
-			noteXml->setAttribute("note", n.note);
-			noteXml->setAttribute("vel", static_cast<double>(n.velocity));
-		}
+		writeNotes(*xml, phrase.notes);
 		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
 		{
 			if (phrase.curve(target).empty())
 				continue;
 			auto *curveXml = xml->createNewChildElement("CURVE");
 			curveXml->setAttribute("knob", juce::String(ParameterRegistry::lfoTargetSuffix(target)));
-			juce::StringArray points;
-			for (const auto &p : phrase.curve(target))
-				points.add(juce::String(p.time, 6) + " " + juce::String(p.value, 5) + (p.bend != 0.0f ? " " + juce::String(p.bend, 3) : juce::String()));
-			curveXml->addTextElement(points.joinIntoString(";"));
+			curveXml->addTextElement(pointsText(phrase.curve(target)));
 		}
+		for (std::size_t i = 0; i < phrase.asides.size(); ++i)
+			if (const auto &aside = phrase.asides[i]; !aside.empty())
+			{
+				auto *asideXml = xml->createNewChildElement(ASIDES[i]);
+				writeNotes(*asideXml, aside.notes);
+				if (!aside.steps.empty())
+					writeNotes(*asideXml->createNewChildElement("STEPS"), aside.steps);
+				if (!aside.pitch.empty())
+					asideXml->createNewChildElement("PITCH")->addTextElement(pointsText(aside.pitch));
+			}
 	}
 
 	Phrase SequencerData::readPhraseXml(const juce::XmlElement &xml)
@@ -281,6 +326,7 @@ namespace instrument
 		Phrase phrase;
 		phrase.enabled = xml.getBoolAttribute("on");
 		phrase.automates = xml.getBoolAttribute("moves");
+		phrase.drone = xml.getBoolAttribute("drone");
 		phrase.length = xml.getDoubleAttribute("length", PHRASE_DEFAULT_QUARTERS);
 		phrase.loop = xml.getBoolAttribute("loop", true);
 		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);
@@ -288,20 +334,22 @@ namespace instrument
 		const auto locked = juce::StringArray::fromTokens(xml.getStringAttribute("locked"), " ", "");
 		for (int lane = NOTE_LANE; lane < LfoRateBase; ++lane)
 			phrase.locked[static_cast<size_t>(lane)] = locked.contains(laneId(lane));
-		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
-			phrase.notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
-				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY)))});
+		phrase.notes = readNotes(xml);
 		for (auto *curveXml : xml.getChildWithTagNameIterator("CURVE"))
 			for (int target = LfoNone + 1; target < LfoRateBase; ++target)
 			{
-				if (curveXml->getStringAttribute("knob") != juce::String(ParameterRegistry::lfoTargetSuffix(target)))
-					continue;
-				for (const auto &point : juce::StringArray::fromTokens(curveXml->getAllSubText(), ";", ""))
-				{
-					const auto values = juce::StringArray::fromTokens(point.trim(), " ", "");
-					if (values.size() >= 2)
-						phrase.curve(target).push_back({values[0].getDoubleValue(), values[1].getFloatValue(), values[2].getFloatValue()});
-				}
+				if (curveXml->getStringAttribute("knob") == juce::String(ParameterRegistry::lfoTargetSuffix(target)))
+					phrase.curve(target) = readPoints(curveXml->getAllSubText());
+			}
+		for (std::size_t i = 0; i < phrase.asides.size(); ++i)
+			if (const auto *asideXml = xml.getChildByName(ASIDES[i]))
+			{
+				auto &aside = phrase.asides[i];
+				aside.notes = readNotes(*asideXml);
+				if (const auto *steps = asideXml->getChildByName("STEPS"))
+					aside.steps = readNotes(*steps);
+				if (const auto *pitch = asideXml->getChildByName("PITCH"))
+					aside.pitch = readPoints(pitch->getAllSubText());
 			}
 		return phrase;
 	}

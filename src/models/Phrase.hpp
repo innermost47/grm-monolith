@@ -6,6 +6,7 @@
 #include <vector>
 #include "models/GesturePoint.hpp"
 #include "models/LfoTarget.hpp"
+#include "models/PhraseAside.hpp"
 #include "models/PhraseNote.hpp"
 
 namespace instrument
@@ -31,6 +32,8 @@ namespace instrument
 		std::vector<double> reach;				// latest end among notes 0..i (arrange)
 		bool automates = false;					// its curves play even over the steps
 		PhraseLanes locked;						// what no hand and no take changes any more
+		bool drone = false;						// its pitch is written as a line, not note after note (PhraseLine)
+		std::array<PhraseAside, 2> asides;		// its notes, then its line, while the steps play (RollSwitch)
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }

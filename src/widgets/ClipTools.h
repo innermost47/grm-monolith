@@ -13,7 +13,7 @@ public:
 
 	std::function<void(instrument::ClipAct)> onAct;
 	std::function<void(bool)> onFrame; // a drag selects, or writes
-	void allowPaste(bool can) { paste.setEnabled(can); }
+	void allow(bool work, bool canPaste); // nothing to copy where a tanpura plays by itself
 	void showTrack(int module);
 	int getTrack() const { return track; }
 

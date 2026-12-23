@@ -19,10 +19,12 @@ RollCard::RollCard(instrument::RollKind which) : kind(which)
 	addAndMakeVisible(take);
 }
 
-void RollCard::show(juce::Colour colour, bool taken)
+void RollCard::show(juce::Colour colour, bool taken, const char *refusal)
 {
 	ink = colour;
-	take.setButtonText(taken ? "In use" : "Use it");
+	const bool allowed = *refusal == 0;
+	take.setButtonText(!allowed ? refusal : taken ? "In use" : "Use it");
+	take.setEnabled(allowed);
 	take.setToggleState(taken, juce::dontSendNotification);
 	take.setColour(juce::TextButton::buttonOnColourId, ink);
 	take.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));

@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/RollsTest.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "core/CoreConstants.hpp"
+#include "core/GestureTargets.h"
+#include "core/NetworkSolver.h"
+#include "core/ParameterRegistry.h"
+#include "core/PhraseEdit.h"
+#include "core/PhraseEvents.h"
+#include "core/PhraseLine.h"
+#include "core/RollSwitch.h"
+#include "core/StringSetConstants.hpp"
+#include "models/SequencerData.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	namespace
+	{
+		using namespace instrument;
+
+		bool check(bool ok, const char *what)
+		{
+			std::printf("    [%s] %s\n", ok ? "ok" : "FAIL", what);
+			return ok;
+		}
+
+		double pitchAt(const Phrase &phrase, double time, double knob = 0.0)
+		{
+			const auto *note = phrase.noteAt(time);
+			return note != nullptr ? PhraseLine::pitchAt(phrase, *note, time, knob) : -1.0;
+		}
+
+		bool near(double a, double b, double by = 0.06) { return std::abs(a - b) < by; }
+
+		bool lines()
+		{
+			Phrase p;
+			p.length = 8.0;
+			PhraseLine::hold(p, 38, 0.8f);
+			PhraseLine::write(p, {{2.0, 38.0}, {3.0, 41.0}, {4.0, 40.5}}, 0.0);
+			p.arrange();
+			bool ok = check(p.notes.size() == 1 && near(pitchAt(p, 3.0), 41.0) && near(pitchAt(p, 2.5), 39.5) && near(pitchAt(p, 3.99), 40.5), "a drone follows the line that is drawn");
+			ok &= check(near(pitchAt(p, 1.0), 38.0) && near(pitchAt(p, 6.0), 38.0), "and stays itself around it");
+			PhraseLine::silence(p, 4.0, 5.0);
+			ok &= check(p.noteAt(4.5) == nullptr && p.noteAt(3.9) != nullptr && p.noteAt(5.1) != nullptr, "a silence cuts it");
+			PhraseLine::write(p, {{3.5, 40.0}, {5.5, 40.0}}, 0.0);
+			ok &= check(p.notes.size() == 1 && near(pitchAt(p, 4.5), 40.0), "drawn over, the silence is closed and nothing begins again");
+
+			// Over two notes the line goes through, whatever they are.
+			Phrase two;
+			two.length = 4.0;
+			two.notes = {{0.0, 2.0, 40, 0.8f}, {2.0, 2.0, 45, 0.8f}};
+			two.arrange();
+			PhraseLine::write(two, {{1.0, 42.0}, {3.0, 44.0}}, 1.5);
+			ok &= check(near(pitchAt(two, 1.99, 1.5), 43.0) && near(pitchAt(two, 2.01, 1.5), 43.0) && near(pitchAt(two, 0.5, 1.5), 40.0) && near(pitchAt(two, 3.5, 1.5), 45.0), "a line goes through two notes, wherever the knob stands");
+			Phrase bare;
+			bare.length = 4.0;
+			PhraseLine::write(bare, {{1.0, 50.2}, {2.0, 52.0}}, 0.0);
+			PhraseLine::write(bare, {{2.0, 52.0}, {2.0, 52.0}}, 0.0);
+			PhraseLine::write(bare, {}, 0.0);
+			return check(bare.notes.size() == 1 && bare.notes.front().start == 1.0 && near(bare.notes.front().length, 1.0) && near(pitchAt(bare, 1.0), 50.2), "over nothing, the line is a breath of its own") && ok;
+		}
+
+		bool events()
+		{
+			Phrase p;
+			p.length = 8.0;
+			PhraseEvents::write(p, LfoToot, 2.0, 0.0f);
+			PhraseEvents::write(p, LfoCall, 5.0, 0.0f);
+			p.arrange();
+			auto all = PhraseEvents::of(p);
+			bool ok = check(all.size() == 2 && all[0].target == LfoToot && near(all[0].from, 2.0) && near(all[0].to, 2.5) && all[1].target == LfoCall && all[1].from > 5.0 && all[1].to < 6.0, "a toot and a call are where they were put");
+			PhraseEvents::remove(p, all[1], 0.0f);
+			PhraseEvents::remove(p, all[0], 0.0f);
+			p.arrange();
+			const auto flat = [&](int target) { return std::all_of(p.curve(target).begin(), p.curve(target).end(), [](const auto &q) { return q.value == 0.0f; }); };
+			return check(PhraseEvents::of(p).empty() && flat(LfoToot) && flat(LfoCall), "taken away, nothing is left of them") && ok;
+		}
+
+		bool switches()
+		{
+			auto data = std::make_unique<SequencerData>();
+			auto &steps = data->steps(0, 1);
+			const auto grid = data->trackGrid(0, 1);
+			for (const int s : {0, 6, 8})
+			{
+				steps[static_cast<std::size_t>(s)].gate.store(true);
+				steps[static_cast<std::size_t>(s)].note.store(50 + s);
+			}
+			const auto turn = [&](RollKind kind, const Phrase *from) { return RollSwitch::to(kind, from, steps, grid, 45); };
+			const auto says = [&] { return PhraseEdit::notesOf(steps, grid, grid.patternQuarters()); };
+			const auto first = says();
+			auto drone = turn(RollKind::Drone, nullptr);
+			bool ok = check(drone.enabled && drone.drone && drone.notes.size() == 1 && drone.notes.front().note == 50 && drone.notes.front().length == drone.length, "from the steps, a drone is one breath on their first note");
+			PhraseLine::write(drone, {{1.0, 50.0}, {2.0, 53.0}}, 0.0);
+			PhraseLine::silence(drone, 3.0, 3.5);
+			drone.arrange();
+			auto back = turn(RollKind::Steps, &drone);
+			ok &= check(!back.enabled && says() == first && back.curve(LfoPitch).empty(), "back on the steps, they are as they were, and the line does not bend them");
+			auto notes = turn(RollKind::Piano, &back);
+			ok &= check(notes.enabled && !notes.drone && notes.notes == PhraseEdit::notesOf(steps, grid, notes.length), "as notes, they say what the steps say");
+			notes.length = notes.loopEnd = 16.0;
+			notes.notes.push_back({9.0, 2.0, 62, 0.5f});
+			notes.arrange();
+			auto again = turn(RollKind::Steps, &notes);
+
+			// Through a session.
+			data->phrases.set(0, 1, again);
+			const auto xml = data->toXml();
+			auto read = std::make_unique<SequencerData>();
+			read->fromXml(*xml);
+			again = read->phrases.edit(0, 1);
+			ok &= check(again.asides[0].notes.size() == notes.notes.size() && again.asides[1].notes.size() == 2 && !again.asides[1].pitch.empty(), "a session keeps what was put aside");
+			ok &= check(turn(RollKind::Piano, &again).notes.size() == notes.notes.size(), "the notes beyond the steps are found again");
+			const auto line = turn(RollKind::Drone, &again);
+			ok &= check(line.notes.size() == 2 && near(pitchAt(line, 1.99), 53.0), "and so is the line");
+			steps[2].gate.store(true);
+			ok &= check(turn(RollKind::Piano, &again).notes == PhraseEdit::notesOf(steps, grid, 16.0), "steps that changed since are the ones that play");
+
+			// Nothing at all, and what was only offered.
+			auto &none = data->steps(0, 2);
+			auto empty = RollSwitch::to(RollKind::Piano, nullptr, none, grid, 45);
+			empty = RollSwitch::to(RollKind::Steps, &empty, none, grid, 45);
+			return check(PhraseEdit::notesOf(none, grid, 4.0).empty(), "an untouched held note does not become a step") && ok;
+		}
+
+		bool cycles()
+		{
+			auto settings = ParameterRegistry::defaults();
+			for (const int m : {0, 2})
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(m);
+				settings.values[prefix + "geom"] = static_cast<float>(GEOM_STRING);
+				settings.values[prefix + "exciter"] = static_cast<float>(ExciterPluck);
+				settings.values[prefix + "string_set"] = static_cast<float>(Tanpura);
+				settings.values[prefix + AUTO_TANPURA_ID] = 1.0f;
+			}
+			settings.values["m3_tanpura_gap1"] = 0.5f;
+			settings.values["m3_tanpura_touch4"] = 0.25f;
+			auto model = std::make_unique<Model>();
+			NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
+			const auto seconds = [&](int m, int k) { return model->tanpuraSamples[m][k] / DEFAULT_SAMPLE_RATE; };
+			bool ok = check(near(seconds(0, 0), courses::TANPURA_GAPS[0], 0.001) && near(seconds(2, 0), 0.5, 0.001) && near(seconds(2, 3), courses::TANPURA_GAPS[3], 0.001), "each tanpura has its own cycle");
+			return check(near(model->tanpuraTouch[2][3], 0.25) && near(model->tanpuraTouch[0][3], courses::TANPURA_TOUCH), "and its own touch") && ok;
+		}
+	}
+
+	bool RollsTest::run()
+	{
+		bool ok = lines();
+		ok &= events();
+		ok &= switches();
+		return cycles() && ok;
+	}
+}

@@ -63,6 +63,12 @@ namespace instrument
 		}
 
 		// Relative spread (1 sigma) to an uncertainty in dex (log10 units).
+		// Seconds, from string `i` of a tanpura that plays by itself to the next one.
+		double readGap(const Settings &s, const std::string &prefix, int i)
+		{
+			return std::max(courses::TANPURA_LEAST_GAP, static_cast<double>(s.get(prefix + courses::TANPURA_GAP_ID + std::to_string(i + 1), static_cast<float>(courses::TANPURA_GAPS[i]))));
+		}
+
 		double relativeToDex(double relative)
 		{
 			return std::log10(1.0 + relative);
@@ -547,10 +553,11 @@ namespace instrument
 		planGestures(outModel);
 		solveBodies(outModel);
 		solveNoteMaps(s, outModel);
-		for (const auto &module : outModel.modules)
+		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			if (!module.autoTanpura)
+			if (!outModel.modules[m].autoTanpura)
 				continue;
+			const auto prefix = ParameterRegistry::modulePrefix(m);
 			grm::Network rhythm;
 			rhythm.add_node("rate", sampleRate);
 			rhythm.add_log("sample rate", {{"rate", 1.0}}, std::log10(sampleRate), GRM_EXACT_SIGMA_DEX);
@@ -558,7 +565,7 @@ namespace instrument
 			{
 				const auto id = "gap" + std::to_string(i);
 				rhythm.add_node(id, sampleRate);
-				rhythm.add_log(id + " seconds", {{id, 1.0}, {"rate", -1.0}}, std::log10(courses::TANPURA_GAPS[i]), GRM_EXACT_SIGMA_DEX);
+				rhythm.add_log(id + " seconds", {{id, 1.0}, {"rate", -1.0}}, std::log10(readGap(s, prefix, i)), GRM_EXACT_SIGMA_DEX);
 			}
 			const auto solved = rhythm.solve();
 			if (!solved.converged || !(solved.cost <= 1.0))
@@ -568,9 +575,9 @@ namespace instrument
 			{
 				const auto start = std::lround(elapsed);
 				elapsed += solved["gap" + std::to_string(i)];
-				outModel.tanpuraSamples[i] = static_cast<int>(std::lround(elapsed) - start);
+				outModel.tanpuraSamples[m][i] = static_cast<int>(std::lround(elapsed) - start);
+				outModel.tanpuraTouch[m][i] = s.get(prefix + courses::TANPURA_TOUCH_ID + std::to_string(i + 1), courses::TANPURA_TOUCH);
 			}
-			break;
 		}
 		readCoupling(s, outModel);
 		solveRoom(s, sampleRate, roomCache, outModel);

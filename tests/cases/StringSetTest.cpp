@@ -79,7 +79,7 @@ namespace grmtest
 			if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !model->modules[0].autoTanpura)
 				return false;
 			const int expected[]{36960, 31680, 29280, 46080};
-			if (!std::equal(std::begin(expected), std::end(expected), model->tanpuraSamples))
+			if (!std::equal(std::begin(expected), std::end(expected), model->tanpuraSamples[0]))
 				return false;
 			auto engine = std::make_unique<Engine>();
 			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);

@@ -3,6 +3,7 @@
 #include "SequencerDock.h"
 #include "ClipKeys.h"
 #include "Deletion.h"
+#include "RollChoice.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 
@@ -123,7 +124,7 @@ void SequencerDock::frame(double)
 	if (const int now = ui.view.module.load(); std::exchange(focused, now) != now)
 		steps.touch(now);
 	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : touchedTrack());
-	clips.allowPaste(phraseEditor.isOpen() ? steps.clipboard.phrase.length > 0.0 : lane(touchedTrack()).canPaste());
+	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : touchedTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.phrase.length > 0.0 : lane(touchedTrack()).canPaste());
 	const int before = detailed;
 	if (wantedTrack() == before && inFocus() == whole.isVisible())
 		return;

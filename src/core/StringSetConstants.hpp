@@ -48,6 +48,9 @@ namespace instrument::courses
 	constexpr double TANPURA_GAPS[]{0.77, 0.66, 0.61, 0.96};
 	constexpr int TANPURA_ORDER[]{1, 2, 3, 0};
 	constexpr float TANPURA_TOUCH = 84.f / 127.f; // listening reference, not a measured force
+	// The cycle can be played otherwise: the wait after each string, and its force.
+	constexpr const char *TANPURA_GAP_ID = "tanpura_gap", *TANPURA_TOUCH_ID = "tanpura_touch"; // then 1 to 4, in the order they are plucked
+	constexpr double TANPURA_LEAST_GAP = 0.1, TANPURA_MOST_GAP = 4.0; // s
 	constexpr double TANPURA_LENGTH = 1.010;
 	constexpr int TANPURA_KEYS[TANPURA_COUNT]{36, 43, 48, 48};
 	constexpr double TANPURA_GAUGE_MM[TANPURA_COUNT]{0.70, 0.55, 0.50, 0.50};

@@ -8,12 +8,12 @@
 
 using instrument::Phrase;
 using instrument::PhraseEdit;
+using instrument::RollKind;
 using Touched = PhraseSheet::Touched;
 
 namespace
 {
 	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = CurveRack::HEAD, KEYS = 64;
-	constexpr int STEPS = 0, PHRASE = 1;										   // what the track plays
 
 	struct Snap
 	{
@@ -26,7 +26,7 @@ namespace
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
-	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
+	  instrument(context, 0), strings(context),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle),
 	  fit(ui::IconId::fitWidth, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
@@ -51,15 +51,10 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 		refresh();
 	};
 
-	kind.setTooltip("How the phrase is written");
+	kind.setTooltip("What plays the track: its steps, notes on a piano, the line of a drone, or its own strings. Nothing written is lost.");
 	kind.onClick = [this] { chooseRoll(!rolls.isVisible()); };
-	rolls.onPick = [this](int picked)
-	{
-		ui.view.roll[static_cast<std::size_t>(track)].store(picked);
-		chooseRoll(false);
-	};
-	source.setTooltip("What the track plays: its steps, or this phrase. Back on the steps, its first notes are written in them, as far as their pages go; the phrase is kept. The curves play over both.");
-	source.onChoose = [this](int index) { playPhrase(index == PHRASE); };
+	rolls.onPick = [this](instrument::RollKind picked) { takeRoll(picked); };
+	roll.control = [this](int target) { return trackKnobs.control(target); };
 	rack.onHeight = [this] { placeBoards(); };
 	tools.onAppear = [this] { resized(); };
 	snap.setName("Phrase snap");
@@ -102,8 +97,9 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = rack.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &source, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &kind, &lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
+	addChildComponent(strings);
 	addChildComponent(rolls);
 	setVisible(false);
 	ui.frames.add(this);
@@ -128,7 +124,12 @@ void PhraseEditor::open(int newTrack, int curve)
 	chooseRoll(false);
 	ui.processor.getPhraseRecorder().listenTo(track);
 	const bool first = views.find({data.editedPattern.load(), track}) == views.end();
-	load(data.editedPattern.load());
+	pattern = -1;
+	offered = false;
+	playing = RollChoice::of(ui, track);
+	if (playing != RollKind::Strings)
+		load(data.editedPattern.load());
+	showKind();
 	if (onResize)
 		onResize();
 	if (first)
@@ -140,18 +141,56 @@ void PhraseEditor::open(int newTrack, int curve)
 
 void PhraseEditor::chooseRoll(bool choosing)
 {
-	const int now = ui.view.roll[static_cast<std::size_t>(track)].load();
-	const auto &info = instrument::ROLLS[static_cast<std::size_t>(now)];
+	const auto &info = instrument::rollInfo(RollChoice::of(ui, track));
 	kind.setChoice(info.name, info.icon);
 	if (choosing)
-		rolls.open(ui::moduleColour(track), now);
+		rolls.open(ui, track);
 	else
 		rolls.setVisible(false);
 }
 
+void PhraseEditor::takeRoll(RollKind wanted)
+{
+	RollChoice::take(ui, track, wanted);
+	chooseRoll(false);
+	if (wanted == RollKind::Steps) // they are in the lane
+		return close();
+	sheet.refresh();
+	showKind();
+}
+
+void PhraseEditor::showKind()
+{
+	const auto now = RollChoice::of(ui, track);
+	const bool alone = now == RollKind::Strings, changed = std::exchange(playing, now) != now;
+	if (changed && !alone && data.editedPattern.load() != pattern)
+		load(data.editedPattern.load());
+	kind.setChoice(instrument::rollInfo(now).name, instrument::rollInfo(now).icon);
+	if (alone != strings.isVisible())
+	{
+		for (auto *part : std::initializer_list<juce::Component *>{&lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &keys, &roll, &rack, &scroll})
+			part->setVisible(!alone);
+		if (alone)
+			tools.setVisible(false);
+		readout.setText({}, juce::dontSendNotification);
+		strings.setVisible(alone);
+		resized();
+	}
+	if (alone && (changed || strings.getModule() != track))
+	{
+		strings.show(track);
+		readout.setText("Pull a stroke along its string, up or down for its force. Pull the gold line for the pace.", juce::dontSendNotification);
+	}
+	if (now == RollKind::Drone && !offered && trackKnobs.control(instrument::LfoForce).heard)
+	{
+		rack.add(instrument::LfoForce); // what a drone lives by; taken off, it stays off
+		offered = true;
+	}
+}
+
 void PhraseEditor::remember()
 {
-	if (pattern >= 0 && isVisible())
+	if (pattern >= 0 && isVisible() && playing != RollKind::Strings)
 		views[{pattern, track}] = sheet.view();
 }
 
@@ -209,27 +248,12 @@ void PhraseEditor::followSteps()
 	data.phrases.set(pattern, track, std::move(now));
 }
 
-void PhraseEditor::playPhrase(bool on)
-{
-	if (on == sheet.drawn().enabled)
-		return;
-	if (on)
-		return sheet.edit(Touched::Notes, [](Phrase &p) { p.enabled = true; });
-	sheet.begin();
-	auto phrase = sheet.phrase();
-	auto &steps = data.steps(pattern, track);
-	const auto grid = sheet.grid();
-	// A held note that was never touched does not become a step.
-	if (!(phrase.notes == PhraseEdit::fromSteps(steps, grid, instrument::SEQ_DEFAULT_NOTES[track]).notes))
-		PhraseEdit::toSteps(phrase, steps, grid);
-	phrase.enabled = false;
-	sheet.publish(std::move(phrase), Touched::Curves);
-	sheet.end();
-}
-
 void PhraseEditor::frame(double elapsed)
 {
 	if (!isShowing())
+		return;
+	showKind();
+	if (playing == RollKind::Strings)
 		return;
 	if (const int edited = data.editedPattern.load(); edited != pattern || data.phrases.get(edited, track) == nullptr)
 	{
@@ -250,6 +274,8 @@ void PhraseEditor::frame(double elapsed)
 
 void PhraseEditor::act(instrument::ClipAct wanted)
 {
+	if (playing == RollKind::Strings)
+		return;
 	if (sheet.hand == instrument::NOTE_LANE || !rack.act(sheet.hand, wanted))
 		roll.act(wanted);
 }
@@ -272,7 +298,6 @@ void PhraseEditor::refresh()
 	const auto &chosen = SNAPS[std::max(0, snap.getSelectedId() - 1)];
 	sheet.snap = chosen.quarters < 0.0 ? bar : chosen.quarters;
 	loop.setToggleState(phrase.loop, juce::dontSendNotification);
-	source.choose(phrase.enabled ? PHRASE : STEPS, false);
 	lock.setToggleState(sheet.isLocked(instrument::NOTE_LANE), juce::dontSendNotification);
 	length.show(juce::String(phrase.length / bar, 3).trimCharactersAtEnd("0").trimCharactersAtEnd("."));
 	const auto &view = sheet.view();
@@ -350,8 +375,7 @@ void PhraseEditor::resized()
 	name.setBounds(names.removeFromTop(names.getHeight() / 2));
 	instrument.setBounds(names);
 	bar.removeFromLeft(GAP);
-	left(kind, 128);
-	left(source, 142, 3 * GAP);
+	left(kind, 142, 3 * GAP);
 	left(lock, BUTTON);
 	left(snap, 86, 3 * GAP);
 	left(loop, BUTTON);
@@ -367,5 +391,6 @@ void PhraseEditor::resized()
 	readout.setBounds(bar);
 	scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT));
 	rolls.setBounds(getLocalBounds().withTrimmedTop(TOOLBAR));
+	strings.setBounds(rolls.getBounds());
 	placeBoards();
 }

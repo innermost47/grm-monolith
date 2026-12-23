@@ -6,9 +6,8 @@
 
 namespace instrument
 {
-	// The ways to write a phrase: on the notes of a piano, one day on the fields of a hand pan or the strings of a guitar.
-	// Kept with the session: new ones at the end.
-	enum class RollKind { Piano, Count };
+	// What plays a track, and how it is written. One day the fields of a hand pan, the strings of a guitar.
+	enum class RollKind { Steps, Piano, Drone, Strings, Count };
 	inline constexpr int ROLL_KINDS = static_cast<int>(RollKind::Count);
 
 	struct RollInfo
@@ -17,6 +16,10 @@ namespace instrument
 	};
 
 	inline constexpr std::array<RollInfo, static_cast<std::size_t>(ROLL_KINDS)> ROLLS{{
-		{"Piano roll", "piano-keys.svg", "Each note on its key, along time, and a curve for every knob. It suits any instrument."},
+		{"Steps", "route-steps.svg", "One stroke a step, along the bars. For rhythms, and for figures that come back."},
+		{"Piano roll", "piano-keys.svg", "Each note on its key, along time, as long as it is held. It suits any instrument."},
+		{"Drone roll", "target-pitch.svg", "One breath, one line: its pitch is drawn, and what happens on it. For a didgeridoo, a singer, a bow."},
+		{"Strings roll", "drone.svg", "Four open strings in turn, for ever. Pull each one in time and in force. For a tanpura."},
 	}};
+	inline constexpr const RollInfo &rollInfo(RollKind kind) { return ROLLS[static_cast<std::size_t>(kind)]; }
 }

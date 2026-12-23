@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <optional>
+#include "../core/PhraseLine.h"
+#include "../models/ControlView.hpp"
+#include "../models/PhraseEvent.hpp"
 #include "PhraseBoard.h"
 
 // The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop, or alone where room is short. A click takes a note, a frame takes
 // several, a double click adds or removes one; what is taken moves with the mouse and with the arrows. Two fingers, or the
-// wheel, go up and down the notes.
+// wheel, go up and down the notes. A drone is drawn there instead, as one line, with its events above it.
 class PhraseRoll final : public PhraseBoard
 {
 public:
@@ -22,6 +25,10 @@ public:
 	// From where they were when the hand took them; `done` when it lets go.
 	void shapeChosen(int lane, float by, float knob, bool done);
 	std::optional<int> pointedNote() const { return pointed; }
+	double knob() const; // semitones where Tune stands
+	double pitchOf(const instrument::PhraseNote &note, double time) const { return instrument::PhraseLine::pitchAt(sheet.drawn(), note, time, knob()); }
+	bool sings() const { return sheet.drawn().enabled && sheet.drawn().drone; } // a drone: a drag draws its pitch
+	std::function<instrument::ControlView(int target)> control; // what a knob means on this track
 
 	std::function<void()> onPitchChange; // its rows, or the one under the pointer
 
@@ -36,7 +43,7 @@ public:
 	void act(instrument::ClipAct act) override;
 
 private:
-	enum class Drag { None, Pan, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	enum class Drag { None, Pan, Sing, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	juce::Rectangle<float> plotArea() const override;
 	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;
@@ -50,6 +57,13 @@ private:
 	void take(instrument::Phrase::Notes notes);
 	Drag dragAt(const instrument::Phrase &p, const juce::MouseEvent &e) const;
 	void beginEdit(Drag gesture);
+	double pitchUnder(juce::Point<float> position, const juce::ModifierKeys &mods) const; // drawn near a key, it falls on it
+	void sing(const juce::MouseEvent &e);
+	std::optional<instrument::PhraseEvent> eventAt(juce::Point<float> position) const;
+	juce::Rectangle<float> boundsOf(const instrument::PhraseEvent &event, int row) const;
+	void paintEvents(juce::Graphics &g) const;
+	void droneMenu(juce::PopupMenu &menu, juce::Point<float> position) const;
+	void runDrone(int item, juce::Point<float> position);
 	bool addNote(juce::Point<float> position, const juce::ModifierKeys &mods); // and takes it
 	// Applies `change` to what is taken, in a phrase that holds the rest as it was.
 	void change(const instrument::Phrase &from, const instrument::Phrase::Notes &notes, const std::function<void(instrument::PhraseNote &, double length)> &how);
@@ -73,6 +87,7 @@ private:
 	instrument::PhraseNote grabbed;
 	Drag drag = Drag::None;
 	double grabTime = 0.0;
+	instrument::PhraseLine::Line stroke; // under the hand, in a drone
 	bool moved = false, editing = false, shaping = false, written = false; // written: by the first of two clicks
 	juce::Rectangle<float> lasso;
 	std::optional<int> pointed;

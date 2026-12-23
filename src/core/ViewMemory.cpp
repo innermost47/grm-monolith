@@ -22,8 +22,6 @@ namespace instrument
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("gesture" + juce::String(m + 1)).toRawUTF8(), s.gesture[static_cast<size_t>(m)], LFOS_PER_MODULE);
 			for (int m = 0; m < NUM_MODULES; ++m)
-				number(("roll" + juce::String(m + 1)).toRawUTF8(), s.roll[static_cast<size_t>(m)], ROLL_KINDS);
-			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], 1 << LfoRateBase);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);

@@ -15,6 +15,7 @@
 #include "../style/BrushStroke.h"
 #include "../style/TextWidth.h"
 #include "PadGrid.h"
+#include "RollChoice.h"
 #include "StepEditor.h"
 
 namespace
@@ -32,7 +33,7 @@ namespace
 	constexpr int CURVE = 28;	  // px, of each curve in detail
 	constexpr float CURVES = 0.56f; // of the lane, at the most
 	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove, Clip }; // then the clipboard
-	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename };
+	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename, Kind }; // then the RollKind
 
 	juce::Font nameFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
 
@@ -45,7 +46,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
 	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
-	  phrase(ui::IconId::roll, "Open the roll: held notes, and a curve for every knob, of any length", IconButton::Behaviour::momentary),
+	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary),
 	  more(ui::IconId::settings, "Random steps, clear, transpose", IconButton::Behaviour::momentary),
 	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m)
 {
@@ -188,7 +189,6 @@ void TrackLane::refreshButtons()
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
 	loop.setVisible(!itself);
-	phrase.setVisible(!itself);
 	if (curves != nullptr)
 		curves->setVisible(!itself && !written);
 	this->written.setAlpha(track.running.load() && data.isAudible(module) ? 1.0f : 0.5f);
@@ -346,7 +346,8 @@ void TrackLane::paint(juce::Graphics &g)
 	if (tellsState)
 	{
 		const bool waiting = track.requested.load() != running;
-		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : watcher.playsItself() ? "By itself" : playsPhrase() ? "Phrase" : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
+		const auto kind = RollChoice::of(ui, module);
+		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
 		g.setColour(juce::Colour(p.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.drawText(state, title.withLeft(name.getRight() + 2 * NAME_PAD), juce::Justification::centredLeft);
@@ -395,8 +396,7 @@ void TrackLane::resized()
 	std::vector<juce::Component *> buttons{&launch, &solo, &mute};
 	if (watcher.isTanpura())
 		buttons.push_back(&drone);
-	if (!watcher.playsItself())
-		buttons.push_back(&phrase);
+	buttons.push_back(&phrase);
 	buttons.push_back(&more);
 	const int each = juce::jmin(side, (row.getWidth() + BETWEEN) / static_cast<int>(buttons.size()) - BETWEEN);
 	for (auto *button : buttons)
@@ -702,6 +702,16 @@ void TrackLane::showTrackMenu()
 	line(OctaveUp, "Up an octave", "caret-up.svg", !itself);
 	line(OctaveDown, "Down an octave", "caret-down.svg", !itself);
 	menu.addSeparator();
+	juce::PopupMenu kinds;
+	const auto now = RollChoice::of(ui, module);
+	for (int k = 0; k < instrument::ROLL_KINDS; ++k)
+	{
+		const auto kind = static_cast<instrument::RollKind>(k);
+		juce::PopupMenu::Item item(instrument::rollInfo(kind).name);
+		item.setID(Kind + k).setTicked(kind == now).setEnabled(*RollChoice::refusal(ui, module, kind) == 0).setImage(MenuPill::menuIcon(instrument::rollInfo(kind).icon));
+		kinds.addItem(std::move(item));
+	}
+	menu.addSubMenu("Played by", kinds);
 	line(Rename, "Name the instrument...", "phrase-pencil.svg", !watcher.bodyOff());
 	menu.showMenuAsync(ui::menuOptions(more), [self = juce::Component::SafePointer<TrackLane>(this)](int result)
 	{
@@ -711,6 +721,8 @@ void TrackLane::showTrackMenu()
 			return self->instrument.edit();
 		if (result == Clear)
 			return self->clear();
+		if (result >= Kind)
+			return RollChoice::take(self->ui, self->module, static_cast<instrument::RollKind>(result - Kind));
 		self->edit([&]
 		{
 			switch (result)

@@ -9,15 +9,16 @@
 #include "PhraseKeys.h"
 #include "PhraseRoll.h"
 #include "PhraseSheet.h"
+#include "RollChoice.h"
 #include "RollPicker.h"
+#include "StringsRoll.h"
 #include "MenuPill.h"
 #include "NoteTools.h"
 #include "NumberDrag.h"
-#include "Segments.h"
 #include "TrackKnobs.h"
 #include "UiContext.h"
 
-// A track of the sequencer over its full width: its notes on a piano roll and, under them, a curve for each knob it moves.
+// A track of the sequencer over its full width, as it is played (RollKind): its notes on a piano roll or the line of its drone and, under them, a curve for each knob it moves.
 // Whatever is drawn is in the project at once. The curves play over the steps as well as over the phrase.
 class PhraseEditor final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
@@ -48,7 +49,8 @@ private:
 	void remember();
 	void refresh();		 // the sheet changed
 	void followSteps(); // the notes of a track that plays its steps are its steps
-	void playPhrase(bool on);
+	void takeRoll(instrument::RollKind kind);
+	void showKind();	 // what plays the track may change from anywhere
 	void placeBoards();	 // the notes, and the curves under them
 	void setLength(double quarters); // asks first when notes would go
 	void pullLength(int bars, bool done);
@@ -71,7 +73,9 @@ private:
 	InstrumentName instrument;
 	MenuPill kind{"Roll"};
 	RollPicker rolls;
-	Segments source;
+	StringsRoll strings;
+	bool offered = false; // the breath, to a drone
+	instrument::RollKind playing = instrument::RollKind::Steps; // as it is shown
 	juce::ComboBox snap;
 	IconButton lock, loop, ghosts, fit, whole;
 	juce::TextButton close_{"Close"};

@@ -186,8 +186,39 @@ int main()
 
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
-	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && w.processor->viewState().roll[1].load() == 0, "one is taken, the phrase is back");
-	named<PhraseEditor>(*w.editor, "Phrase editor")->close();
+	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled(data.editedPattern.load(), 1), "one is taken, the phrase is back");
+
+	const auto openRoll = [&]() -> PhraseRoll * { auto *editor = named<PhraseEditor>(*w.editor, "Phrase editor"); return editor != nullptr ? findVisible<PhraseRoll>(*editor, [](const auto &) { return true; }) : nullptr; };
+	{
+		// A drone is drawn as one line.
+		const int here = data.editedPattern.load();
+		const auto before = data.phrases.edit(here, 1);
+		press(*w.editor, "Roll");
+		check(!named<juce::Button>(*w.editor, "Use Strings roll")->isEnabled(), "strings need a tanpura, and the card says so");
+		press(*w.editor, "Use Drone roll");
+		frames(*w.editor);
+		const auto line = [&] { return data.phrases.edit(here, 1); };
+		check(line().drone && line().enabled && line().notes == before.notes, "a phrase becomes a drone with its own notes");
+		auto &roll = *openRoll();
+		const auto &seen = roll.getFrame();
+		const auto from = juce::Point<float>(seen.x(0.5), seen.area.getCentreY()), to = from.translated(0.3f * seen.area.getWidth(), -40.0f);
+		dragMouse(roll, from, to);
+		frames(*w.editor);
+		check(!line().curve(instrument::LfoPitch).empty() && line().noteAt(0.5 * (seen.time(from.x) + seen.time(to.x))) != nullptr, "a drag over the keys draws its pitch");
+		w.processor->edits().move(false);
+		check(line().curve(instrument::LfoPitch).empty(), "undone at once");
+		w.processor->edits().move(true);
+		press(*w.editor, "Roll");
+		press(*w.editor, "Use Steps");
+		frames(*w.editor);
+		check(!data.phrases.enabled(here, 1) && line().curve(instrument::LfoPitch).empty() && !named<PhraseEditor>(*w.editor, "Phrase editor"), "its steps are in the lane, unbent");
+		press(*w.editor, "m2_phrase");
+		press(*w.editor, "Roll");
+		press(*w.editor, "Use Drone roll");
+		check(line().drone && !line().curve(instrument::LfoPitch).empty(), "and the line is found again");
+		press(*w.editor, "Roll");
+		press(*w.editor, "Use Steps");
+	}
 
 	// A tanpura plays by itself: its lane shows its strings, and starts it even at rest.
 	data.isPlaying.store(false);
@@ -203,6 +234,35 @@ int main()
 	set(state, "m4_tanpura_auto", 1.0f);
 	frames(*w.editor);
 	check(ribbons() != nullptr && named<LaneLoop>(*w.editor, "m4_loop") == nullptr, "its strings are there instead of its steps");
+	check(press(*w.editor, "m4_phrase"), "its roll opens like any other");
+	frames(*w.editor);
+	auto *strings = named<StringsRoll>(*w.editor, "Strings roll");
+	check(strings != nullptr && openRoll() == nullptr, "it is that of its strings");
+	if (strings != nullptr)
+	{
+		const auto value = [&](const char *id) { return state.getRawParameterValue(id)->load(); };
+		const float first = value("m4_tanpura_gap1"), second = value("m4_tanpura_gap2"), force = value("m4_tanpura_touch2"), end = strings->endX();
+		dragMouse(*strings, strings->dropAt(1), strings->dropAt(1).translated(40.0f, 30.0f));
+		frames(*w.editor);
+		check(value("m4_tanpura_gap1") > first && std::abs(value("m4_tanpura_gap1") + value("m4_tanpura_gap2") - first - second) < 1e-3f && value("m4_tanpura_touch2") < force && std::abs(strings->endX() - end) < 1.0f, "a pluck is pulled later and softer, the others stay");
+		w.processor->edits().move(false);
+		frames(*w.editor);
+		check(std::abs(value("m4_tanpura_gap1") - first) < 1e-4f && std::abs(value("m4_tanpura_touch2") - force) < 1e-4f, "one undo puts it back");
+		dragMouse(*strings, {strings->endX(), 40.0f}, {strings->endX() - 100.0f, 40.0f});
+		frames(*w.editor);
+		check(value("m4_tanpura_gap1") < first && std::abs(value("m4_tanpura_gap1") / value("m4_tanpura_gap2") - first / second) < 0.01f, "the end pulled in plays the whole cycle faster");
+		w.processor->edits().move(false);
+	}
+	press(*w.editor, "Roll");
+	press(*w.editor, "Use Piano roll");
+	frames(*w.editor);
+	check(state.getRawParameterValue("m4_tanpura_auto")->load() < 0.5f && data.phrases.enabled(data.editedPattern.load(), 3) && openRoll() != nullptr, "a tanpura takes a piano roll");
+	press(*w.editor, "Roll");
+	press(*w.editor, "Use Strings roll");
+	frames(*w.editor);
+	check(state.getRawParameterValue("m4_tanpura_auto")->load() > 0.5f && named<StringsRoll>(*w.editor, "Strings roll") != nullptr, "and its strings again");
+	named<PhraseEditor>(*w.editor, "Phrase editor")->close();
+	frames(*w.editor);
 	const auto place = w.lane(3).field(2).getCentre();
 	w.click(w.lane(3), place);
 	check(!data.steps(3)[2].gate.load(), "which are out of reach");

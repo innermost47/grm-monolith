@@ -57,8 +57,9 @@ void PhraseKeys::advance(double elapsed)
 	std::bitset<128> now;
 	const double at = sheet.playhead();
 	const auto *note = at >= 0.0 && sheet.drawn().enabled ? sheet.drawn().noteAt(at) : nullptr;
-	if (note != nullptr)
-		now.set(static_cast<std::size_t>(note->note));
+	const int sounding = note == nullptr ? -1 : roll.sings() ? juce::jlimit(0, 127, juce::roundToInt(roll.pitchOf(*note, at))) : note->note;
+	if (sounding >= 0)
+		now.set(static_cast<std::size_t>(sounding));
 	const bool again = note != nullptr && note->start != lastStart; // the same key, struck once more
 	lastStart = note != nullptr ? note->start : -1.0;
 	for (int voice = 0; voice < instrument::VOICE_POOL_SIZE; ++voice)
@@ -75,7 +76,7 @@ void PhraseKeys::advance(double elapsed)
 	{
 		auto &key = keys[n];
 		const auto before = key;
-		const bool struck = now[n] && (!held[n] || (again && static_cast<int>(n) == note->note));
+		const bool struck = now[n] && (!held[n] || (again && static_cast<int>(n) == sounding));
 		key.struck = struck ? 1.0f : fade(key.struck, FLASH);
 		key.down = now[n] ? 1.0f : fade(key.down, RELEASE);
 		if (key.down != before.down || key.struck != before.struck)

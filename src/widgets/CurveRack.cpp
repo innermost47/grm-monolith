@@ -100,7 +100,7 @@ void CurveRack::list()
 {
 	const auto &phrase = sheet.drawn();
 	const int front = sheet.view().lane;
-	const auto belongs = [&](int t) { return t == front || asked[static_cast<std::size_t>(t)] || !phrase.curve(t).empty(); };
+	const auto belongs = [&](int t) { return t == front || asked[static_cast<std::size_t>(t)] || (!phrase.curve(t).empty() && !(phrase.enabled && phrase.drone && t == instrument::LfoPitch)); }; // the line of a drone is that curve
 	shown.erase(std::remove_if(shown.begin(), shown.end(), [&](int t) { return !belongs(t); }), shown.end());
 	for (int t = instrument::NOTE_LANE + 1; t < instrument::LfoRateBase; ++t)
 		if (belongs(t) && std::find(shown.begin(), shown.end(), t) == shown.end())

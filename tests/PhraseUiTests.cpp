@@ -525,11 +525,11 @@ int main()
 	press(editor, "Sequencer");
 	press(editor, "Sequencer");
 	check(now() == kept, "hiding the sequencer too");
-	auto *source = named<Segments>(editor, "Track plays");
-	check(source != nullptr && source->getChosen() == 1, "the editor says that the track plays its phrase");
-	if (source == nullptr)
-		return 1;
-	source->button(0).onClick();
+	press(editor, "m1_phrase");
+	auto *plays = named<MenuPill>(editor, "Roll");
+	check(plays != nullptr && plays->getChoice() == "Piano roll", "the editor says that the track plays its notes");
+	press(editor, "Roll");
+	press(editor, "Use Steps");
 	const auto &steps = data.steps(0);
 	bool same = !data.phrases.enabled(0, 0) && data.phrases.moves(0, 0) && now().curves == kept.curves;
 	for (const auto &n : kept.notes)

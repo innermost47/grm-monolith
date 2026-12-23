@@ -3,6 +3,8 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "core/PhraseEdit.h"
+#include "core/PhraseEvents.h"
+#include "core/PhraseLine.h"
 #include "core/ProjectManager.h"
 #include "core/StandaloneSession.h"
 #include "core/ViewMemory.h"
@@ -15,7 +17,7 @@
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
 // alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
-// notes of an open phrase go up.
+// notes of an open phrase go up; drone=1: the first module plays a line.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -76,6 +78,19 @@ int main(int argc, char **argv)
 	phrase.notes = {{0.0, 3.0, 60, 0.8f}, {3.0, 1.0, 62, 0.7f}, {4.0, 3.5, 64, 0.9f}, {8.0, 2.0, 67, 0.8f}, {10.0, 2.0, 64, 0.7f}, {12.0, 4.0, 60, 0.8f}};
 	phrase.curve(instrument::LfoForce) = {{0.0, 0.3f, 0.4f}, {4.0, 0.8f}, {7.0, 0.4f, -0.5f}, {10.0, 0.9f}, {13.0, 0.35f}, {16.0, 0.3f}};
 	phrase.curve(instrument::LfoTension) = {{0.0, 0.5f}, {5.0, 0.5f, 0.3f}, {6.0, 0.58f}, {8.0, 0.5f}};
+	if (options.getBoolAttribute("drone")) // a line, with a toot, a call and a silence
+	{
+		using instrument::PhraseLine;
+		phrase.drone = true;
+		PhraseLine::hold(phrase, 38, 0.8f);
+		phrase.curve(instrument::LfoTension).clear();
+		PhraseLine::write(phrase, {{1.0, 38.0}, {1.6, 39.0}, {2.4, 38.0}}, 0.0);
+		PhraseLine::write(phrase, {{5.0, 38.0}, {6.0, 40.2}, {6.6, 39.8}, {7.0, 40.2}, {7.4, 39.8}, {9.0, 38.0}}, 0.0);
+		PhraseLine::silence(phrase, 11.0, 11.5);
+		instrument::PhraseEvents::write(phrase, instrument::LfoToot, 3.5, 0.0f);
+		instrument::PhraseEvents::write(phrase, instrument::LfoCall, 9.0, 0.0f);
+		instrument::PhraseEvents::write(phrase, instrument::LfoToot, 13.5, 0.0f);
+	}
 	phrase.arrange();
 	data.phrases.set(0, 0, phrase);
 

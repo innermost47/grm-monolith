@@ -6,7 +6,6 @@
 #include "core/CoreConstants.hpp"
 #include "models/LfoTarget.hpp"
 #include "models/Look.hpp"
-#include "models/RollKind.hpp"
 #include "models/RoomFraming.hpp"
 
 namespace instrument
@@ -34,7 +33,6 @@ namespace instrument
 		std::atomic<int> topic{static_cast<int>(FocusTopic::Sound)}; // the page of its settings
 		std::atomic<int> side{static_cast<int>(FocusSide::Gestures)};
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
-		std::array<std::atomic<int>, NUM_MODULES> roll{};	 // how its phrases are written (RollKind)
 		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a knob (LfoTarget)
 		static_assert(LfoRateBase < 31);
 		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
