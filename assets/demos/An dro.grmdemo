@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <DEMO rank="3" name="An dro" tells="Two flutes, guitar and frame drum" look="The breath of the two flutes, a curve under their notes: one speaks while the other breathes." source="Two traditional tunes from Brittany (thesession.org, 9164 and 9144). Accompaniment written for this demo.">
  <ROOM>
+  <PARAM id="coup_1_2" value="0.5" />
   <PARAM id="coup_ceiling" value="3.0" />
   <PARAM id="coup_floor" value="3.0" />
   <PARAM id="coup_furnish" value="0.35" />

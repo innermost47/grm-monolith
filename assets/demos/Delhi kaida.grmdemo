@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <DEMO rank="2" name="Delhi kaida" tells="A tabla solo in teental" look="Its strokes, on the piano roll of Alpha and Beta: the same syllables, never twice the same force." source="Traditional theme of the Delhi school (Music Mark, A Common Approach, 2023). Variations written for this demo.">
  <ROOM>
+  <PARAM id="coup_1_2" value="0.5" />
   <PARAM id="coup_ceiling" value="3.0" />
   <PARAM id="coup_floor" value="3.0" />
   <PARAM id="coup_furnish" value="0.35" />

@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <DEMO rank="1" name="Evening raga" tells="Sitar, tanpura and tabla in Yaman" look="The line of the sitar on its piano roll: each bend is a string pulled aside. Then the strings of the tanpura, on their own roll." source="The raga, the tala and the strokes of the composition are traditional; the melody was written for this demo by their rules.">
  <ROOM>
+  <PARAM id="coup_1_2" value="0.5" />
   <PARAM id="coup_ceiling" value="3.0" />
   <PARAM id="coup_floor" value="3.0" />
   <PARAM id="coup_furnish" value="0.35" />

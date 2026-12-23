@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <DEMO rank="4" name="Drone and sticks" tells="A didgeridoo and a pair of sticks" look="The drone roll of Alpha: one line for a whole breath. Under it, what the breath, the tongue and the jaw do on each step." source="An original piece: the songs of the clans belong to them, none is quoted.">
  <ROOM>
+  <PARAM id="coup_1_2" value="0.5" />
   <PARAM id="coup_ceiling" value="3.0" />
   <PARAM id="coup_floor" value="3.0" />
   <PARAM id="coup_furnish" value="0.35" />
