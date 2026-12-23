@@ -22,7 +22,7 @@ struct UiContext
 	instrument::ViewState &view;
 	instrument::GesturePreview &gestures;
 	const instrument::SequencePreview &sequence; // what its curves do to the knobs
-	const ModuleViews &modules; // what the knobs of each mean
+	const ModuleViews &modules; // what the knobs of each mean, what its instrument is called
 	FrameClock &frames;
 	const instrument::light::LightBoard &light; // up to date before the clock ticks
 	// The MIDI Learn menu of a parameter, over `target`.

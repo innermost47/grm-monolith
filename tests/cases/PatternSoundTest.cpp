@@ -8,6 +8,8 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/Engine.h"
+#include "core/InstrumentNames.h"
+#include "core/ModuleInstrument.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/PatternBank.h"
@@ -128,6 +130,7 @@ namespace grmtest
 		{
 			std::unique_ptr<SequencerData> data = std::make_unique<SequencerData>();
 			FakeParameterSource parameters;
+			InstrumentNames names;
 			juce::String preset = "A";
 			bool dirty = false;
 			std::unique_ptr<PatternSoundSync> sync;
@@ -136,13 +139,16 @@ namespace grmtest
 			{
 				PatternSoundSync::Live live;
 				live.parameters = &parameters;
-				live.write = [this](const std::vector<float> &values)
+				live.write = [this](const PatternSound &sound)
 				{
 					const auto &defs = ParameterRegistry::definitions();
 					for (std::size_t i = 0; i < defs.size(); ++i)
 						if (!defs[i].session)
-							parameters.set(defs[i].id, values[i]);
+							parameters.set(defs[i].id, sound.values[i]);
+					names.set(sound.names);
 				};
+				live.names = [this]
+				{ return names.all(); };
 				live.presetName = [this]
 				{ return preset; };
 				live.presetDirty = [this]
@@ -177,11 +183,61 @@ namespace grmtest
 			ok &= check(restored.preset == "Keys" && restored.dirty, "an older session can recover the pattern's preset");
 			const auto edited = *restored.data->sounds.get(PATTERN_B);
 			restored.data->sounds.set(PATTERN_A, edited);
-			restored.data->sounds.replacePreset("Keys", edited.values);
+			auto saved = edited;
+			saved.dirty = false;
+			restored.data->sounds.replacePreset(saved);
 			ok &= check(!restored.data->sounds.get(PATTERN_A)->dirty && !restored.data->sounds.get(PATTERN_B)->dirty,
 						"saving clears the edit mark on every linked pattern");
 			restored.sync->restoreSession(juce::String(), false);
 			ok &= check(restored.preset.isEmpty() && !restored.dirty, "an unnamed session stays unnamed");
+			return ok;
+		}
+
+		bool namesGoWithTheSound()
+		{
+			// What the instrument is, from one version to the next: its parameter and its choice.
+			auto strings = stringSettings(0.0f);
+			strings.values["m1_keytrack"] = 1.0f;
+			strings.values["m1_string_set"] = 2.0f;
+			const auto idOf = [](const Settings &settings) { return juce::String(ModuleInstrument::id([&settings](const std::string &suffix) { return settings["m1_" + suffix]; })); };
+			const auto sitar = idOf(strings);
+			strings.values["m1_string_set"] = 3.0f;
+			bool ok = check(sitar == "string_set:2" && idOf(strings) != sitar, "an instrument is known by its parameter and its choice");
+
+			Live live;
+			auto &data = *live.data;
+			gateFirstStep(data, PATTERN_A);
+			gateFirstStep(data, PATTERN_B);
+			live.sync->update(PATTERN_A);
+			live.names.give(0, {"  Grand sitar ", sitar});
+			ok &= check(live.names.given(0, sitar) == "Grand sitar" && live.names.given(0, idOf(strings)).isEmpty() && live.names.given(1, sitar).isEmpty(),
+						"a name is that of one instrument of one module");
+			const auto version = data.sounds.version(PATTERN_A);
+			live.sync->update(PATTERN_A);
+			ok &= check(data.sounds.get(PATTERN_A)->names[0].name == "Grand sitar" && data.sounds.version(PATTERN_A) == version, "it goes into the pattern's sound, which is not solved again");
+
+			live.sync->update(PATTERN_B);
+			live.preset = "Other";
+			live.names.set({});
+			live.sync->update(PATTERN_B);
+			live.sync->update(PATTERN_A);
+			ok &= check(live.names.given(0, sitar) == "Grand sitar", "back on its pattern, it is there again");
+			live.sync->update(PATTERN_B);
+			ok &= check(live.names.given(0, sitar).isEmpty(), "the other pattern has none");
+
+			auto copy = std::make_unique<SequencerData>();
+			copy->fromXml(*data.toXml());
+			ok &= check(copy->sounds.get(PATTERN_A)->names == data.sounds.get(PATTERN_A)->names && copy->sounds.get(PATTERN_B)->names == GivenNames{}, "the session keeps it");
+
+			juce::XmlElement sound("PARAMS");
+			InstrumentNames::write(sound, data.sounds.get(PATTERN_A)->names);
+			const auto read = InstrumentNames::take(sound);
+			ok &= check(read == data.sounds.get(PATTERN_A)->names && sound.getNumAttributes() == 0, "a saved sound gives it back, and keeps only its parameters");
+
+			live.names.give(0, {juce::String::repeatedString("m", 90), sitar});
+			ok &= check(live.names.given(0, sitar).length() == InstrumentNames::LONGEST, "no name is too long for the window");
+			live.names.give(0, {" ", sitar});
+			ok &= check(live.names.all() == GivenNames{}, "an empty name is none");
 			return ok;
 		}
 
@@ -319,6 +375,7 @@ namespace grmtest
 		bool ok = soundsAreKept();
 		ok &= sessionKeepsLiveEdits();
 		ok &= activePatternOwnsTheSound();
+		ok &= namesGoWithTheSound();
 		ok &= soundSwitchesAtTheBar();
 		return ok;
 	}

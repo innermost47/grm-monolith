@@ -70,10 +70,7 @@ int main(int argc, char **argv)
 
 	GrmMonolithPluginEditor editor(*processor);
 	editor.setSize(Desk::WIDTH, Desk::HEIGHT);
-	editor.setTopLeftPosition(-20000, 0);
-	editor.setOpaque(true);
-	editor.addToDesktop(0);
-	editor.setVisible(true);
+	openAside(editor);
 	auto *watched = new Watched(editor);
 	editor.setCachedComponentImage(watched); // which it now owns
 	juce::Image picture(juce::Image::RGB, Desk::WIDTH, Desk::HEIGHT, true, juce::SoftwareImageType());

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <random>
 #include "core/CoreConstants.hpp"
+#include "core/InstrumentNames.h"
 #include "core/ParameterRegistry.h"
 #include "core/PresetState.h"
 #include "core/SavedParameters.h"
@@ -294,6 +295,7 @@ namespace instrument
 		auto *soundXml = parent.createNewChildElement("SOUND");
 		soundXml->setAttribute(PRESET_NAME_ATTRIBUTE, sound.preset);
 		soundXml->setAttribute(PRESET_DIRTY_ATTRIBUTE, sound.dirty);
+		InstrumentNames::write(*soundXml, sound.names);
 		for (size_t i = 0; i < defs.size(); ++i)
 		{
 			auto *param = soundXml->createNewChildElement(APVTS_PARAM_TAG);
@@ -311,6 +313,7 @@ namespace instrument
 		PatternSound sound;
 		sound.preset = current.getStringAttribute(PRESET_NAME_ATTRIBUTE);
 		sound.dirty = current.getBoolAttribute(PRESET_DIRTY_ATTRIBUTE);
+		sound.names = InstrumentNames::take(current);
 		const SavedParameters parameters(current);
 		for (const auto &def : defs)
 			sound.values.push_back(static_cast<float>(parameters.value(def.id, def.defaultValue)));

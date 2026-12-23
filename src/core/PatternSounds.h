@@ -27,7 +27,7 @@ namespace instrument
 		// Patterns whose sound does not change keep their version.
 		void set(int pattern, const PatternSound &sound);
 		// Replaces a saved preset's sound in every pattern that uses it. Session parameters are kept per pattern.
-		void replacePreset(const juce::String &preset, const std::vector<float> &values);
+		void replacePreset(const PatternSound &saved);
 		// Renames the preset attached to every matching pattern without changing its sound version.
 		void renamePreset(const juce::String &oldName, const juce::String &newName);
 		void clear(int pattern);
@@ -37,7 +37,7 @@ namespace instrument
 		bool settingsOf(int pattern, Settings &settings) const;
 
 	private:
-		void updateLinked(const juce::String &preset, const std::vector<float> &values, bool dirty, int except);
+		void updateLinked(const PatternSound &sound, int except);
 		mutable std::mutex lock;
 		std::array<PatternSound, SEQ_PATTERNS> sounds;
 		std::array<std::atomic<std::uint32_t>, SEQ_PATTERNS> versions{};

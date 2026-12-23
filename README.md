@@ -248,6 +248,7 @@ Free rates range from 0.05 to 20 Hz. Sync follows the host tempo from eight bars
 ### Sequencer
 
 * Four tracks share a one-bar grid. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
+* **Names**: each track shows the instrument of its module. Double-click the name, on the track or anywhere else it is shown, to call it what you want. The name is saved with the sound (preset, pattern, project). Another instrument on the same module has its own name; leave the name empty to get the original one back.
 * **64 patterns** (banks A to D, 16 each), chosen in the sequencer's header: right-click a pattern to copy, paste, clone it to the next free slot, or clear it. A lit dot marks a pattern in use.
 * **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch patterns from C1. With **Live** off, hold a key to launch its pattern on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the pattern running. Optional **Live** mode queues the next pattern for the next measure and can be cancelled by clicking the pending pattern again; while stopped, pattern changes are immediate.
 * **Shared preset state**: patterns can reference different presets, and patterns using the same preset share edits immediately, before saving. Saving from any linked pattern updates the preset for all of them. Selecting a pattern updates the panels and preset list without changing the sound of the pattern currently playing in the DAW. In patterns mode, a pattern's sound is switched at its launch point and solved in advance for a seamless change.
@@ -308,7 +309,7 @@ The disk icon opens Save, Save As, Rename and Delete. Each user sound is a `.grm
 - **Standalone** marks edited presets with an asterisk. Ctrl+S saves changes to an existing edited preset and opens Save As for Init, factory sounds or a clean sound. Closing with unsaved edits offers Save, Discard or Cancel for a named preset.
 - **In a DAW**, Ctrl+S stays with the host and the preset bar hides the asterisk. Saving the project preserves its sound. Use the disk menu explicitly to update a shared preset file.
 
-**Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
+**Ctrl+Z** undoes an edit. **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. Use Command instead of Ctrl on macOS. History covers knob gestures, patterns, sequencer edits, preset selection, instrument names and MIDI Learn. It leaves preset files, playback and incoming automation alone. A DAW may intercept shortcuts before they reach the editor.
 
 ### MIDI and sessions
 

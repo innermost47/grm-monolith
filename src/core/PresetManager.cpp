@@ -42,8 +42,8 @@ namespace instrument
 		return xml;
 	}
 
-	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, juce::File presetFolder)
-		: apvts(state), library(std::move(presetFolder))
+	PresetManager::PresetManager(juce::AudioProcessorValueTreeState &state, InstrumentNames &instruments, juce::File presetFolder)
+		: apvts(state), names(instruments), library(std::move(presetFolder))
 	{
 		listen(true);
 	}
@@ -73,19 +73,19 @@ namespace instrument
 
 	juce::String PresetManager::programName(int index) const
 	{
-		const auto names = library.names();
-		if (juce::isPositiveAndBelow(index - 1, names.size()))
-			return names[index - 1];
-		const int slot = index - 1 - names.size();
+		const auto own = library.names();
+		if (juce::isPositiveAndBelow(index - 1, own.size()))
+			return own[index - 1];
+		const int slot = index - 1 - own.size();
 		return juce::isPositiveAndBelow(slot, factoryNames().size()) ? factoryNames()[slot] : juce::String(INIT_NAME);
 	}
 
 	void PresetManager::loadProgram(int index)
 	{
-		const auto names = library.names();
-		if (juce::isPositiveAndBelow(index - 1, names.size()) && loadUser(names[index - 1]))
+		const auto own = library.names();
+		if (juce::isPositiveAndBelow(index - 1, own.size()) && loadUser(own[index - 1]))
 			return;
-		if (loadFactory(index - 1 - names.size(), index))
+		if (loadFactory(index - 1 - own.size(), index))
 			return;
 		applyDefaults();
 		dirty.store(false);
@@ -94,6 +94,7 @@ namespace instrument
 
 	void PresetManager::applyDefaults()
 	{
+		names.set({});
 		for (const auto &def : ParameterRegistry::definitions())
 		{
 			if (def.session)
@@ -107,7 +108,10 @@ namespace instrument
 	{
 		const bool edited = dirty.exchange(false);
 		const auto parameters = apvts.copyState().createXml();
-		if (parameters == nullptr || !library.write(name, *PresetState::sound(*parameters)))
+		const auto sound = parameters != nullptr ? PresetState::sound(*parameters) : nullptr;
+		if (sound != nullptr)
+			InstrumentNames::write(*sound, names.all());
+		if (sound == nullptr || !library.write(name, *sound))
 		{
 			if (edited)
 				dirty.store(true);
@@ -145,6 +149,7 @@ namespace instrument
 		if (const auto now = apvts.copyState().createXml())
 			PresetState::keepSession(*xml, *now);
 		PresetState::upgrade(*xml);
+		names.set(InstrumentNames::take(*xml));
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
 		dirty.store(false);
 		return true;

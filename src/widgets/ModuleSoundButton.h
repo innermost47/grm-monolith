@@ -14,7 +14,7 @@ public:
 	juce::PopupMenu menu(); // each line does what it says
 
 private:
-	bool take(const std::optional<instrument::ModuleSound> &sound);
+	bool take(const std::optional<instrument::ModuleSound> &sound, const juce::String &called); // its instrument is called so
 
 	UiContext &ui;
 	const int module;

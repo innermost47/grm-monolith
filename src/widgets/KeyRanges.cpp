@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "KeyRanges.h"
+#include <numeric>
 #include "../PluginProcessor.h"
 #include "../core/KeyRangeConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
+#include "../style/TextWidth.h"
 
 namespace
 {
 	constexpr float THICK = 5.0f, CHOSEN = 8.0f, HANDLE = 5.0f, REACH = 11.0f, LANE = 14.0f; // px, in lanes of that height
 	constexpr float THICKEST = 1.5f;														 // times that, in taller ones
-	constexpr float WORDS = 18.0f, WORDS_WIDTH = 160.0f, NAME_WIDTH = 50.0f;				 // px, over the stroke
+	constexpr float WORDS = 18.0f;																 // px, over the stroke
 	constexpr int LOWEST = instrument::MIDI_NOTE_MIN, HIGHEST = instrument::MIDI_NOTE_MAX;
 
 	// What stands past the ends of the keyboard is drawn at its last key.
@@ -61,7 +63,7 @@ void KeyRanges::lineUp(const PianoLayout &keys)
 
 void KeyRanges::frame(double)
 {
-	if (isShowing() && (moved.moved() | (std::exchange(shownModule, ui.view.module.load()) != ui.view.module.load())))
+	if (isShowing() && (moved.moved() | (std::exchange(shownModule, ui.view.module.load()) != ui.view.module.load()) | (std::exchange(names, ui.modules.version()) != ui.modules.version())))
 		repaint();
 }
 
@@ -84,12 +86,17 @@ void KeyRanges::paint(juce::Graphics &g)
 		const auto ink = ui::moduleColour(m).withMultipliedAlpha(own ? 1.0f : 0.55f);
 		if (told)
 		{
-			auto words = juce::Rectangle<float>(area.getX(), y - fine * HANDLE - WORDS, WORDS_WIDTH, WORDS).constrainedWithin(getLocalBounds().toFloat());
-			g.setFont(juce::FontOptions(ui::Typography{}.regular));
-			g.setColour(ui::moduleInk(m));
-			g.drawText(instrument::MODULE_NAMES[m], words.removeFromLeft(NAME_WIDTH), juce::Justification::centredLeft);
-			g.setColour(juce::Colour(ui::palette().mediumGrey));
-			g.drawText(span(m), words, juce::Justification::centredLeft);
+			const juce::Font font(juce::FontOptions(ui::Typography{}.regular));
+			const std::pair<juce::String, juce::Colour> written[] = {{instrument::MODULE_NAMES[m], ui::moduleInk(m)}, {ui.modules.nameOf(m), juce::Colour(ui::palette().warmWhite)}, {span(m), juce::Colour(ui::palette().mediumGrey)}};
+			const auto width = [&font](const juce::String &text) { return static_cast<float>(ui::textWidth(font, text) + 9); };
+			const float all = std::accumulate(std::begin(written), std::end(written), 0.0f, [&width](float sum, const auto &one) { return sum + width(one.first); });
+			auto words = juce::Rectangle<float>(area.getX(), y - fine * HANDLE - WORDS, all, WORDS).constrainedWithin(getLocalBounds().toFloat());
+			g.setFont(font);
+			for (const auto &[text, colour] : written)
+			{
+				g.setColour(colour);
+				g.drawText(text, words.removeFromLeft(width(text)), juce::Justification::centredLeft);
+			}
 		}
 		g.setColour(ink);
 		g.fillPath(BrushStroke::line({area.getX() + HANDLE, y}, {area.getRight() - HANDLE, y}, fine * (own ? CHOSEN : THICK)));
@@ -116,7 +123,7 @@ void KeyRanges::mouseMove(const juce::MouseEvent &e)
 {
 	const auto [module, part] = holdAt(e.position);
 	setMouseCursor(part == Part::None ? juce::MouseCursor::NormalCursor : part == Part::Whole ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
-	setTooltip(juce::String(instrument::MODULE_NAMES[module]) + ": " + span(module) + ". Pull an end or the whole; double-click for the whole keyboard.");
+	setTooltip(juce::String(instrument::MODULE_NAMES[module]) + " (" + ui.modules.nameOf(module) + "): " + span(module) + ". Pull an end or the whole; double-click for the whole keyboard.");
 }
 
 void KeyRanges::mouseDown(const juce::MouseEvent &e)

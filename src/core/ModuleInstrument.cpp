@@ -11,6 +11,19 @@
 
 namespace instrument
 {
+	namespace
+	{
+		// The parameter that names it, and its choice.
+		std::pair<std::string, int> chosen(const ModuleInstrument::Reader &value)
+		{
+			const auto choice = [&value](const std::string &id) { return static_cast<int>(value(id) + 0.5f); };
+			const auto menu = ModuleInstrument::suffix(choice("geom"), choice("exciter"), choice("keytrack") != 0);
+			// The first choice of a menu is a body left as it is; a voice always has a style.
+			const std::string named = !menu.empty() && (choice(menu) > 0 || menu == vocal::STYLE_ID) ? menu : "geom";
+			return {named, choice(named)};
+		}
+	}
+
 	std::string ModuleInstrument::suffix(int geom, int exciter, bool keytrack)
 	{
 		if (geom == GEOM_OFF)
@@ -28,18 +41,19 @@ namespace instrument
 		return {};
 	}
 
-	std::string ModuleInstrument::name(const std::function<float(const std::string &)> &value)
+	std::string ModuleInstrument::name(const Reader &value)
 	{
-		const auto choice = [&value](const std::string &id) { return static_cast<int>(value(id) + 0.5f); };
-		const auto text = [&choice](const std::string &id)
-		{
-			for (const auto &def : ParameterRegistry::definitions())
-				if (def.id == ParameterRegistry::modulePrefix(0) + id)
-					return def.choices.at(static_cast<std::size_t>(choice(id)));
-			return std::string();
-		};
-		const auto menu = suffix(choice("geom"), choice("exciter"), choice("keytrack") != 0);
-		// The first choice of a menu is a body left as it is; a voice always has a style.
-		return text(!menu.empty() && (choice(menu) > 0 || menu == vocal::STYLE_ID) ? menu : "geom");
+		const auto [suffix, choice] = chosen(value);
+		const auto id = ParameterRegistry::modulePrefix(0) + suffix;
+		for (const auto &def : ParameterRegistry::definitions())
+			if (def.id == id)
+				return def.choices.at(static_cast<std::size_t>(choice));
+		return {};
+	}
+
+	std::string ModuleInstrument::id(const Reader &value)
+	{
+		const auto [suffix, choice] = chosen(value);
+		return suffix + ":" + std::to_string(choice);
 	}
 }

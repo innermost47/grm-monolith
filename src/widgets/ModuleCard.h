@@ -6,6 +6,7 @@
 #include "BodyView.h"
 #include "GestureTabs.h"
 #include "IconButton.h"
+#include "InstrumentName.h"
 #include "ModuleControlWatcher.h"
 #include "ModulePowerSwitch.h"
 #include "InstrumentMenu.h"
@@ -34,6 +35,7 @@ private:
 	IconButton settings;
 	ModuleSoundButton sounds;
 	juce::TextButton focus, source;
+	InstrumentName name;
 	BodyView body;
 	ParamMenu geom, material, exciter;
 	std::unique_ptr<ParamMenu> instrument;

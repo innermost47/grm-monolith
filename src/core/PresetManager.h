@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
 #include <atomic>
+#include "core/InstrumentNames.h"
 #include "core/PresetLibrary.h"
 
 namespace instrument
@@ -13,7 +14,7 @@ namespace instrument
 	class PresetManager : private juce::AudioProcessorValueTreeState::Listener
 	{
 	public:
-		PresetManager(juce::AudioProcessorValueTreeState &apvts, juce::File presetFolder);
+		PresetManager(juce::AudioProcessorValueTreeState &apvts, InstrumentNames &names, juce::File presetFolder);
 		~PresetManager() override;
 		bool isDirty() const { return dirty.load(); }
 		void restoreDirty(bool edited) { dirty.store(edited); }
@@ -64,6 +65,7 @@ namespace instrument
 		void select(const juce::String &name, bool notify = true);
 
 		juce::AudioProcessorValueTreeState &apvts;
+		InstrumentNames &names; // of the current sound
 		PresetLibrary library;
 		int current = 0;
 		bool factorySelected = false;

@@ -19,10 +19,7 @@ int main()
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	auto &state = processor->getAPVTS();
 	GrmMonolithPluginEditor editor(*processor);
-	editor.setOpaque(true);
-	editor.addToDesktop(0);
-	editor.setVisible(true);
-	editor.setAlwaysOnTop(true); // a click goes to the window that is really under the mouse
+	openAside(editor);
 	frames(editor);
 	bool passed = true;
 	const auto check = [&](bool ok, const char *what)

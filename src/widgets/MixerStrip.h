@@ -4,11 +4,12 @@
 #include <memory>
 #include "../models/MixerChannel.hpp"
 #include "Fader.h"
+#include "InstrumentName.h"
 #include "ParamButton.h"
 #include "ParamKnob.h"
 #include "ParamValue.h"
 
-// One source of the mixer, from top to bottom: its place, its fader and its meter, its mute and its solo, its name. Folded
+// One source of the mixer, from top to bottom: its place, its fader and its meter, its mute and its solo, its names. Folded
 // when there is no height: the name, the level lying down, the keys. A strip that carries nothing has a number and nothing
 // to turn.
 class MixerStrip final : public juce::Component
@@ -22,10 +23,11 @@ public:
 	void resized() override;
 	void mouseDown(const juce::MouseEvent &) override;
 
-	static constexpr int STANDING_FROM = 160, OUTPUT_FROM = 280; // px
+	static constexpr int STANDING_FROM = 160, NAMED_FROM = 185, OUTPUT_FROM = 280; // px: from what height it has a fader, its instrument, its output
 
 private:
 	bool standing() const { return getHeight() >= STANDING_FROM; }
+	juce::Rectangle<int> takeNames(juce::Rectangle<int> &area) const; // off the edge they are written along
 	juce::Rectangle<int> nameBounds() const;
 	void carryModule();
 	void carryMaster();
@@ -36,5 +38,6 @@ private:
 	std::unique_ptr<Fader> level;
 	std::unique_ptr<ParamKnob> pan;
 	std::unique_ptr<ParamValue> gain; // the master's
+	std::unique_ptr<InstrumentName> instrument;
 	std::unique_ptr<ParamButton> mute, solo, output; // in a host, whether the module's own output carries the room
 };

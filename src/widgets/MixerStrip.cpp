@@ -9,7 +9,7 @@ using Kind = instrument::MixerChannel::Kind;
 
 namespace
 {
-	constexpr int NAME = 22, KEYS = 26, HEAD = 34, GAP = 5, EDGE = 4;
+	constexpr int NAME = 22, INSTRUMENT = 16, KEYS = 26, HEAD = 34, GAP = 5, EDGE = 4;
 	constexpr const char *MASTER_LEVEL_ID = "coup_level";
 }
 
@@ -21,7 +21,7 @@ MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : u
 		carryMaster();
 	else
 		setName("Free strip " + juce::String(channel.index + 1));
-	for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), mute.get(), solo.get(), output.get()})
+	for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), instrument.get(), mute.get(), solo.get(), output.get()})
 		if (part != nullptr)
 			addAndMakeVisible(part);
 }
@@ -36,6 +36,9 @@ void MixerStrip::carryModule()
 	setName(prefix + "strip");
 	level = std::make_unique<Fader>(ui, prefix + "out_mix", colour, [&processor, module] { return std::array<float, 2>{processor.getModulePeakL(module), processor.getModulePeakR(module)}; });
 	pan = std::make_unique<ParamKnob>(ui, prefix + "pan", colour, ParamKnob::Value::Beside);
+	instrument = std::make_unique<InstrumentName>(ui, module);
+	instrument->setJustificationType(juce::Justification::centred);
+	instrument->addMouseListener(this, false); // a click there chooses the module too
 	mute = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::MUTE_ID, juce::Colour(p.terracottaLight), "M");
 	mute->getButton().setTooltip("Mute the module, whoever plays it: the keyboard, the sequencer, the other bodies");
 	solo = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::SOLO_ID, juce::Colour(p.gold), "S");
@@ -57,10 +60,15 @@ void MixerStrip::carryMaster()
 	gain->textOf = [](double db) { return juce::String(db, 1) + " dB"; };
 }
 
+juce::Rectangle<int> MixerStrip::takeNames(juce::Rectangle<int> &area) const
+{
+	return standing() ? area.removeFromBottom(getHeight() >= NAMED_FROM ? NAME + INSTRUMENT : NAME) : area.removeFromTop(NAME);
+}
+
 juce::Rectangle<int> MixerStrip::nameBounds() const
 {
 	auto area = getLocalBounds().reduced(EDGE, 5);
-	return standing() ? area.removeFromBottom(NAME) : area.removeFromTop(NAME);
+	return takeNames(area).withHeight(NAME);
 }
 
 void MixerStrip::paint(juce::Graphics &g)
@@ -98,10 +106,12 @@ void MixerStrip::resized()
 		return;
 	auto area = getLocalBounds().reduced(EDGE, 5);
 	const bool stands = standing();
-	if (stands)
-		area.removeFromBottom(NAME);
-	else
-		area.removeFromTop(NAME);
+	const auto names = takeNames(area);
+	if (instrument)
+	{
+		instrument->setVisible(names.getHeight() > NAME);
+		instrument->setBounds(names.withTrimmedTop(NAME));
+	}
 	if (pan)
 		pan->setVisible(stands);
 	if (stands)

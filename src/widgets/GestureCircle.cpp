@@ -7,10 +7,10 @@
 #include "../models/LfoParams.hpp"
 #include "../models/ui.hpp"
 #include "../style/BrushStroke.h"
+#include "../style/TextWidth.h"
 #include "GestureNames.h"
 #include "GesturePicker.h"
 #include "ModuleCircle.h"
-#include "ModuleTabs.h"
 
 namespace
 {
@@ -38,7 +38,6 @@ namespace
 	}
 	juce::Font titleFont() { return juce::FontOptions(ui::Typography{}.regular, juce::Font::bold); }
 	juce::Font textFont() { return juce::FontOptions(ui::Typography{}.regular); }
-	float widthOf(const juce::Font &font, const juce::String &text) { return juce::GlyphArrangement::getStringWidth(font, text); }
 }
 
 GestureCircle::GestureCircle(UiContext &context) : ui(context), captions(static_cast<std::size_t>(instrument::NUM_MODULES))
@@ -99,7 +98,7 @@ void GestureCircle::frame(double)
 		int moving = 0;
 		for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
 			moving += ui.gestures.settings(m, s).aims() ? 1 : 0;
-		const auto text = ModuleTabs::instrumentOf(ui.state, m) + ", " + (moving == 0 ? juce::String("no gesture") : juce::String(moving) + (moving > 1 ? " gestures" : " gesture"));
+		const auto text = ui.modules.nameOf(m) + ", " + (moving == 0 ? juce::String("no gesture") : juce::String(moving) + (moving > 1 ? " gestures" : " gesture"));
 		moved |= std::exchange(captions[static_cast<std::size_t>(m)].text, text) != text;
 	}
 	if (moved)
@@ -181,7 +180,7 @@ void GestureCircle::layTag(Flow &flow, float place, std::vector<juce::Rectangle<
 	const auto panel = getLocalBounds().toFloat().reduced(EDGE);
 	const auto tagAt = [&](float u, bool brief)
 	{
-		const float wide = 2.0f * TAG_PAD + juce::jmax(widthOf(titleFont(), flow.title), brief ? 0.0f : widthOf(textFont(), flow.knob));
+		const float wide = 2.0f * TAG_PAD + static_cast<float>(juce::jmax(ui::textWidth(titleFont(), flow.title), brief ? 0 : ui::textWidth(textFont(), flow.knob)));
 		return juce::Rectangle<float>(wide, brief ? 0.5f * TAG_HEIGHT : TAG_HEIGHT).withCentre(flow.course[static_cast<std::size_t>(juce::roundToInt(u * COURSE))]).constrainedWithin(panel);
 	};
 	flow.tag = tagAt(place, true);
@@ -203,7 +202,7 @@ void GestureCircle::lay()
 	{
 		const auto halo = halos[static_cast<std::size_t>(m)]->getBounds();
 		auto &caption = captions[static_cast<std::size_t>(m)];
-		const int wide = 24 + juce::roundToInt(juce::jmax(widthOf(juce::FontOptions(17.0f, juce::Font::bold), caption.name), widthOf(textFont(), caption.text)));
+		const int wide = 24 + juce::jmax(ui::textWidth(juce::FontOptions(17.0f, juce::Font::bold), caption.name), ui::textWidth(textFont(), caption.text));
 		const bool left = halo.getCentreX() < getWidth() / 2;
 		caption.place = isLow() ? juce::Rectangle<int>(wide, CAPTION).withPosition(left ? halo.getRight() - 8 : halo.getX() + 8 - wide, halo.getCentreY() - CAPTION / 2)
 								: juce::Rectangle<int>(wide, CAPTION).withCentre({halo.getCentreX(), halo.getBottom() + CAPTION / 2});

@@ -75,10 +75,7 @@ int main(int argc, char **argv)
 	legacy->removeChildElement(missing, true);
 
 	GrmMonolithPluginEditor editor(*processor);
-	editor.setTopLeftPosition(-20000, 0); // what is not on a screen does not move
-	editor.setOpaque(true);
-	editor.addToDesktop(0);
-	editor.setVisible(true);
+	openAside(editor);
 	frames(editor);
 	auto *card = named<juce::Component>(editor, "m1_card");
 	if (!card)

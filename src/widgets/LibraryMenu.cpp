@@ -45,7 +45,7 @@ void LibraryMenu::save() const
 {
 	auto shown = std::make_unique<Modal>("Save the " + thing + " of " + whose);
 	shown->setMessage("Name of the " + thing + ". A " + thing + " of the same name is replaced.");
-	auto &field = shown->addTextField({});
+	auto &field = shown->addTextField(called ? called() : juce::String());
 	shown->addButton("Save", line([&field](const LibraryMenu &m)
 	{
 		const auto name = field.getText();

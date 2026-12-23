@@ -45,5 +45,5 @@ private:
 	ParamWatch moved;
 	Hold held;
 	int grabbed = 0, lowBefore = 0, highBefore = 0;
-	int shownModule = -1;
+	int shownModule = -1, names = -1; // the module, and the version of what they are called
 };

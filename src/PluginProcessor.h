@@ -9,6 +9,7 @@
 #include "core/MixerChannels.h"
 #include "core/Engine.h"
 #include "core/EditHistory.h"
+#include "core/InstrumentNames.h"
 #include "core/InternalClock.h"
 #include "core/PhrasePlayer.h"
 #include "core/SequencerPlayer.h"
@@ -48,6 +49,8 @@ public:
 	bool isHostDriven() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 	instrument::PresetManager& getPresetManager() { return presets; }
+	instrument::InstrumentNames& instrumentNames() { return names; }
+	void nameInstrument(int module, const instrument::GivenName &name); // an edit of the sound, as a knob that turns
 	const instrument::ModuleSounds &getModuleSounds() const { return moduleSounds; }
 	const instrument::TuningLibrary &getTunings() const { return tunings; }
 	const instrument::RoomKeyLibrary &getKeyLayouts() const { return keyLayouts; }
@@ -109,7 +112,7 @@ private:
 	bool keysPlayPatterns() const;
 	void timerCallback() override;
 	unsigned openStems() const; // the separate outputs the host has enabled
-	void writeSound(const std::vector<float>& values);
+	void writeSound(const instrument::PatternSound& sound);
 	juce::AudioProcessorValueTreeState apvts;
 	instrument::ApvtsParameterSource parameterSource;
 	instrument::MixerChannels channels{parameterSource};
@@ -124,6 +127,7 @@ private:
 	instrument::ModuleSounds moduleSounds;
 	instrument::TuningLibrary tunings;
 	instrument::RoomKeyLibrary keyLayouts;
+	instrument::InstrumentNames names;
 	instrument::PresetManager presets;
 	instrument::SequencerPlayer sequencerPlayer;
 	instrument::PhraseRecorder phraseRecorder;

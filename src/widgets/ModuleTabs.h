@@ -6,7 +6,8 @@
 #include <vector>
 #include "UiContext.h"
 
-// The modules by name, with the instrument each one is, to choose the one a view shows. Where room is short, their letters.
+// The modules by name, with the instrument each one is, to choose the one a view shows. A double-click gives the instrument
+// another name. Where room is short, their letters.
 class ModuleTabs final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -16,7 +17,6 @@ public:
 
 	std::function<void(int)> onChoose; // the view already remembers it
 	void resized() override;
-	static juce::String instrumentOf(juce::AudioProcessorValueTreeState &state, int module);
 	int preferredHeight() const;
 	static constexpr int HEIGHT = 46;
 
@@ -28,5 +28,5 @@ private:
 	UiContext &ui;
 	const Size size;
 	std::vector<std::unique_ptr<Tab>> tabs;
-	int shown = -1;
+	int shown = -1, names = -1; // the module, and the version of what they are called
 };

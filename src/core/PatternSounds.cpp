@@ -33,6 +33,7 @@ namespace instrument
 
 		auto &target = sounds[static_cast<size_t>(pattern)];
 		target.dirty = sound.dirty;
+		target.names = sound.names; // not heard: the sound keeps its version
 		auto &targetVersion = versions[static_cast<size_t>(pattern)];
 		if (targetVersion.load() == 0 || target.values != sound.values || target.preset != sound.preset)
 		{
@@ -43,18 +44,18 @@ namespace instrument
 		// A pattern edit is an unsaved edit to its loaded preset. Keep every other pattern using that preset on the
 		// same sound immediately; session parameters remain local to each pattern.
 		if (sound.preset.isNotEmpty())
-			updateLinked(sound.preset, sound.values, sound.dirty, pattern);
+			updateLinked(sound, pattern);
 	}
 
-	void PatternSounds::replacePreset(const juce::String &preset, const std::vector<float> &values)
+	void PatternSounds::replacePreset(const PatternSound &saved)
 	{
-		if (preset.isEmpty() || values.size() != ParameterRegistry::definitions().size())
+		if (saved.preset.isEmpty() || saved.values.size() != ParameterRegistry::definitions().size())
 			return;
 		const std::lock_guard<std::mutex> guard(lock);
-		updateLinked(preset, values, false, -1);
+		updateLinked(saved, -1);
 	}
 
-	void PatternSounds::updateLinked(const juce::String &preset, const std::vector<float> &values, bool dirty, int except)
+	void PatternSounds::updateLinked(const PatternSound &sound, int except)
 	{
 		const auto &defs = ParameterRegistry::definitions();
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
@@ -62,15 +63,16 @@ namespace instrument
 			if (p == except || !has(p))
 				continue;
 			auto &held = sounds[static_cast<size_t>(p)];
-			if (held.preset != preset)
+			if (held.preset != sound.preset)
 				continue;
-			held.dirty = dirty;
+			held.dirty = sound.dirty;
+			held.names = sound.names;
 			bool changed = false;
 			for (size_t i = 0; i < defs.size(); ++i)
 			{
-				if (defs[i].session || held.values[i] == values[i])
+				if (defs[i].session || held.values[i] == sound.values[i])
 					continue;
-				held.values[i] = values[i];
+				held.values[i] = sound.values[i];
 				changed = true;
 			}
 			if (changed)

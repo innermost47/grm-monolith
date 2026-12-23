@@ -96,10 +96,7 @@ int main(int argc, char **argv)
 	instrument::ViewMemory::fromXml(options, processor->viewState());
 	GrmMonolithPluginEditor editor(*processor);
 	editor.setSize(options.getIntAttribute("width", Desk::WIDTH), options.getIntAttribute("height", Desk::HEIGHT));
-	editor.setTopLeftPosition(-20000, 0); // on the desktop, on no screen
-	editor.setOpaque(true);
-	editor.addToDesktop(0);
-	editor.setVisible(true);
+	grmtest::editor::openAside(editor);
 	for (int i = 0; i < 40; ++i) // no screen gives them there
 	{
 		if (i == 5 && options.hasAttribute("press")) // a button, by its name

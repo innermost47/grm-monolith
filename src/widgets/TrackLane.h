@@ -5,11 +5,12 @@
 #include "../core/PhraseBank.h"
 #include "../models/SequencerData.h"
 #include "IconButton.h"
+#include "InstrumentName.h"
 #include "ModuleControlWatcher.h"
 #include "UiContext.h"
 #include "Wheel.h"
 
-// One module in the sequencer: its buttons, then its steps, one round stroke each. A stroke stands where the body is struck,
+// One module in the sequencer: its instrument, its buttons, then its steps, one round stroke each. A stroke stands where the body is struck,
 // is as wide as it is strong and as full as it is hard. A track that plays a phrase shows it in place of the steps.
 class TrackLane final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
@@ -57,7 +58,10 @@ private:
 	instrument::SequencerData &data;
 	ModuleControlWatcher watcher;
 	const std::atomic<float> *position;
+	InstrumentName instrument;
 	IconButton launch, solo, mute, phrase, more;
+	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room
+	bool tellsState = false;
 	int first = 0, last = instrument::SEQ_STEPS;
 	int held = -1; // the step under the button of the mouse
 	int turned = -1; // the one under the wheel

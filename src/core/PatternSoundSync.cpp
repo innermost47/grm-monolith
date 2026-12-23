@@ -17,6 +17,7 @@ namespace instrument
 			sound.values[i] = live.parameters->valueAt(i);
 		sound.preset = live.presetName();
 		sound.dirty = live.presetDirty();
+		sound.names = live.names();
 		return sound;
 	}
 
@@ -49,7 +50,7 @@ namespace instrument
 			selected = selectedPattern;
 			if (const auto sound = data.sounds.get(selected))
 			{
-				live.write(sound->values);
+				live.write(*sound);
 				live.showPreset(sound->preset, sound->dirty);
 			}
 		}

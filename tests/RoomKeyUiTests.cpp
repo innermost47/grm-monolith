@@ -17,10 +17,7 @@ int main(int argc, char **argv)
 	processor->viewState().mixer.store(true);
 	processor->viewState().sequencer.store(false); // room for the whole panel
 	GrmMonolithPluginEditor editor(*processor);
-	editor.setTopLeftPosition(-20000, 0); // on the desktop, on no screen: its views follow the chosen module
-	editor.setOpaque(true);
-	editor.addToDesktop(0);
-	editor.setVisible(true);
+	openAside(editor);
 	auto *mixer = named<MixerDock>(editor, "Mixer dock");
 	processor->viewState().mixer.store(false); // the mixer stays alive; the room takes its place
 	showView(*processor, editor, instrument::MainView::Room);

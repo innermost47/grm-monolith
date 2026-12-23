@@ -3,19 +3,22 @@
 #pragma once
 #include <vector>
 #include <juce_core/juce_core.h>
+#include "models/GivenName.hpp"
 
 namespace instrument
 {
 	// A pattern's own sound: every parameter's raw value, indexed like ParameterRegistry::definitions() (the
-	// session's ones are kept but never applied), and the preset it was loaded from ("" when none).
+	// session's ones are kept but never applied), the preset it was loaded from ("" when none), and the names given to its
+	// instruments.
 	struct PatternSound
 	{
 		std::vector<float> values;
 		juce::String preset;
 		bool dirty = false;
+		GivenNames names;
 		bool operator==(const PatternSound &other) const
 		{
-			return values == other.values && preset == other.preset && dirty == other.dirty;
+			return values == other.values && preset == other.preset && dirty == other.dirty && names == other.names;
 		}
 	};
 }

@@ -37,10 +37,7 @@ namespace
 		{
 			processor->setRateAndBufferSizeDetails(RATE, audio.getNumSamples());
 			processor->prepareToPlay(RATE, audio.getNumSamples());
-			editor.setTopLeftPosition(-20000, 0); // what is not on a screen does not move
-			editor.setOpaque(true);
-			editor.addToDesktop(0);
-			editor.setVisible(true);
+			openAside(editor);
 			processor->viewState().sequencer.store(false); // the whole drawing
 			showView(*processor, editor, MainView::Focus);
 		}

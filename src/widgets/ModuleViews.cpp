@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "ModuleViews.h"
+#include "../core/ParameterRegistry.h"
+
+ModuleViews::ModuleViews(juce::AudioProcessorValueTreeState &state, const instrument::InstrumentNames &instruments) : given(instruments)
+{
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		watchers.push_back(std::make_unique<ModuleControlWatcher>(state, juce::String(instrument::ParameterRegistry::modulePrefix(m)), [this, m]
+		{
+			names[static_cast<std::size_t>(m)] = of(m).instrument();
+			++changes;
+		}));
+		names.push_back(of(m).instrument());
+	}
+}
+
+juce::String ModuleViews::nameOf(int module) const
+{
+	const auto name = given.given(module, of(module).instrumentId());
+	return name.isNotEmpty() ? name : names[static_cast<std::size_t>(module)];
+}

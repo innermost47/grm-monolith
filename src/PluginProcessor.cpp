@@ -115,21 +115,16 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
 	tunings(presetFolder.getChildFile(instrument::TuningLibrary::FOLDER)),
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
-	presets(apvts, std::move(presetFolder)),
+	presets(apvts, names, std::move(presetFolder)),
 	phraseRecorder(gestureKnobs(apvts)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &patternModelExchange, &shownBodies);
 	presets.onProgramsChanged = [this]
 	{ updateHostDisplay(ChangeDetails().withProgramChanged(true)); };
-	presets.onPresetSaved = [this](const juce::String &name)
+	presets.onPresetSaved = [this](const juce::String &)
 	{
-		std::vector<float> values;
-		const auto &defs = instrument::ParameterRegistry::definitions();
-		values.reserve(defs.size());
-		for (std::size_t i = 0; i < defs.size(); ++i)
-			values.push_back(parameterSource.valueAt(i));
-		sequencer.sounds.replacePreset(name, values);
+		sequencer.sounds.replacePreset(currentSound());
 		history.saved();
 	};
 	presets.onPresetRenamed = [this](const juce::String &oldName, const juce::String &newName)
@@ -139,8 +134,10 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	engine.setGestures(&phrasePlayer);
 	instrument::PatternSoundSync::Live live;
 	live.parameters = &parameterSource;
-	live.write = [this](const std::vector<float>& values)
-	{ writeSound(values); };
+	live.write = [this](const instrument::PatternSound& sound)
+	{ writeSound(sound); };
+	live.names = [this]
+	{ return names.all(); };
 	live.presetName = [this]
 	{ return presets.currentName(); };
 	live.presetDirty = [this]
@@ -187,7 +184,7 @@ void GrmMonolithAudioProcessor::recallPatternSound()
 	const juce::ScopedLock guard(sessionLock);
 	if (const auto sound = sequencer.sounds.get(sequencer.editedPattern.load()))
 	{
-		writeSound(sound->values);
+		writeSound(*sound);
 		soundSync->restoreSession(sound->preset, sound->dirty);
 	}
 }
@@ -207,16 +204,24 @@ void GrmMonolithAudioProcessor::syncPatternSound()
 	soundSync->update(sequencer.editedPattern.load());
 }
 
-void GrmMonolithAudioProcessor::writeSound(const std::vector<float>& values)
+void GrmMonolithAudioProcessor::writeSound(const instrument::PatternSound& sound)
 {
 	const auto& defs = instrument::ParameterRegistry::definitions();
-	for (size_t i = 0; i < defs.size() && i < values.size(); ++i)
+	for (size_t i = 0; i < defs.size() && i < sound.values.size(); ++i)
 	{
 		if (defs[i].session)
 			continue;
 		if (auto* param = apvts.getParameter(defs[i].id))
-			param->setValueNotifyingHost(param->convertTo0to1(values[i]));
+			param->setValueNotifyingHost(param->convertTo0to1(sound.values[i]));
 	}
+	names.set(sound.names);
+}
+
+void GrmMonolithAudioProcessor::nameInstrument(int module, const instrument::GivenName &name)
+{
+	names.give(module, name);
+	presets.restoreDirty(true);
+	updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 }
 
 unsigned GrmMonolithAudioProcessor::openStems() const
@@ -507,6 +512,7 @@ std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml()
 {
 	const juce::ScopedLock guard(sessionLock);
 	const auto parameters = apvts.copyState().createXml();
+	instrument::InstrumentNames::write(*parameters, names.all());
 	return instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
 											 pendingPreset.value_or(presets.currentName()), presets.isDirty());
 }
@@ -526,6 +532,7 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 		return false;
 	const juce::ScopedLock guard(sessionLock);
 	instrument::PresetState::upgrade(*parts.parameters);
+	names.set(instrument::InstrumentNames::take(*parts.parameters));
 	apvts.replaceState(juce::ValueTree::fromXml(*parts.parameters));
 	if (parts.sequencer)
 		sequencer.fromXml(*parts.sequencer);

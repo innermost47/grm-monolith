@@ -3,6 +3,7 @@
 #pragma once
 #include <memory>
 #include "IconButton.h"
+#include "InstrumentName.h"
 #include "ListensPanel.h"
 #include "ParamKnob.h"
 #include "ParamMenu.h"
@@ -44,6 +45,7 @@ private:
 	RoomKeyLayoutMenu layouts;
 	Segments subjects;
 	bool folded = false; // one subject at a time
+	InstrumentName instrument;
 	std::unique_ptr<ParamValue> pan, distance;
 	std::unique_ptr<RoomKeySettings> curve;
 	std::unique_ptr<ListensPanel> listens;

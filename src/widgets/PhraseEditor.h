@@ -5,6 +5,7 @@
 #include <map>
 #include "../models/ControlView.hpp"
 #include "IconButton.h"
+#include "InstrumentName.h"
 #include "PhraseCurve.h"
 #include "PhraseCurveHead.h"
 #include "PhraseKeys.h"
@@ -74,6 +75,7 @@ private:
 	PhraseKeys keys;
 	std::vector<Lane> lanes;
 	juce::Label name, lengthLabel, length, readout;
+	InstrumentName instrument;
 	Segments source;
 	juce::ComboBox knobs, snap;
 	IconButton pencil, loop, ghosts, followHead, fit, whole;

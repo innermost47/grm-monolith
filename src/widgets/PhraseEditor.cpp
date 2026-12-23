@@ -36,14 +36,15 @@ namespace
 
 PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 	: ui(context), data(context.processor.getSequencerData()), controlOf(std::move(controls)), sheet(data, context.processor.edits()), roll(sheet), keys(roll, sheet),
-	  source("Track plays", {"Steps", "Phrase"}),
+	  instrument(context, 0), source("Track plays", {"Steps", "Phrase"}),
 	  pencil(ui::IconId::pencil, "Pencil: a click writes a note", IconButton::Behaviour::toggle), loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
 	  ghosts(ui::IconId::ghost, "Show the curves behind the notes", IconButton::Behaviour::toggle), followHead(ui::IconId::crosshair, "Follow the playhead", IconButton::Behaviour::toggle),
 	  fit(ui::IconId::cornersOut, "Show the whole phrase"), whole(ui::IconId::caretUp, "Take the room of the view, or give it back. The edge above can be pulled too.", IconButton::Behaviour::toggle, ui::IconId::caretDown)
 {
 	setName("Phrase editor");
 	const auto grey = juce::Colour(ui::palette().mediumGrey);
-	name.setFont(juce::FontOptions(17.0f, juce::Font::bold));
+	name.setFont(juce::FontOptions(ui::Typography{}.subtitle, juce::Font::bold));
+	name.setBorderSize({});
 	readout.setFont(juce::FontOptions(ui::Typography{}.regular));
 	readout.setJustificationType(juce::Justification::centredRight);
 	readout.setColour(juce::Label::textColourId, grey);
@@ -110,7 +111,7 @@ PhraseEditor::PhraseEditor(UiContext &context, ControlOf controls)
 	roll.onReadout = tell;
 	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
 	keys.onPlay = [this](int note, float velocity) { ui.processor.screenKeys().play(note, velocity); };
-	for (auto *child : std::initializer_list<juce::Component *>{&name, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
+	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &source, &knobs, &pencil, &snap, &loop, &lengthLabel, &length, &ghosts, &followHead, &fit, &readout, &whole, &close_, &keys, &roll, &scroll})
 		addAndMakeVisible(child);
 	for (int i = 0; i < MOST_CURVES; ++i)
 	{
@@ -151,6 +152,7 @@ void PhraseEditor::open(int newTrack)
 	track = newTrack;
 	name.setText(juce::String(instrument::MODULE_NAMES[track]), juce::dontSendNotification);
 	name.setColour(juce::Label::textColourId, ui::moduleInk(track));
+	instrument.setModule(track);
 	setVisible(true);
 	ui.processor.getPhraseRecorder().listenTo(track);
 	const bool first = views.find({data.editedPattern.load(), track}) == views.end();
@@ -466,7 +468,10 @@ void PhraseEditor::resized()
 		c.setBounds(bar.removeFromRight(width));
 		bar.removeFromRight(GAP);
 	};
-	left(name, LEFT - 38);
+	auto names = bar.removeFromLeft(LEFT - 38).expanded(0, 2).withTrimmedLeft(6);
+	name.setBounds(names.removeFromTop(names.getHeight() / 2));
+	instrument.setBounds(names);
+	bar.removeFromLeft(GAP);
 	left(source, 142, 3 * GAP);
 	left(knobs, 150, 3 * GAP);
 	left(pencil, BUTTON);

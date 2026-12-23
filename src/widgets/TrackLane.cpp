@@ -11,24 +11,28 @@
 #include "../style/MenuPlace.h"
 #include "../style/Theme.hpp"
 #include "../style/BrushStroke.h"
+#include "../style/TextWidth.h"
 #include "PhrasePainter.h"
 #include "StepEditor.h"
 
 namespace
 {
 	constexpr float HEAD = 158.0f, NOTE_HEIGHT = 20.0f, PAD = 8.0f;
+	constexpr int LEFT = 12, EDGE = 6, THREE_ROWS = 70; // px: the name, the instrument and the buttons, one under the other from that height
 	constexpr float SMALLEST = 4.0f, LARGEST = 14.0f; // radius of a stroke, from the softest to the strongest
 	constexpr float VELOCITY_TRAVEL = 90.0f;		  // px of a sideways drag, from silent to full
 	constexpr int DRAG_THRESHOLD = 3;
 	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open };
-	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown };
+	enum TrackItem { RandomSteps = 1, Clear, Up, Down, OctaveUp, OctaveDown, Rename };
+
+	juce::Font nameFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
 
 	juce::String prefixOf(int module) { return juce::String(instrument::ParameterRegistry::modulePrefix(module)); }
 }
 
 TrackLane::TrackLane(UiContext &context, int m)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), watcher(context.state, prefixOf(m), [this] { repaint(); }),
-	  position(context.state.getRawParameterValue(prefixOf(m) + "pos")),
+	  position(context.state.getRawParameterValue(prefixOf(m) + "pos")), instrument(context, m),
 	  launch(ui::IconId::play, "Play / stop at the next bar. Click again to cancel a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
 	  phrase(ui::IconId::phrase, "Phrase: held notes and gesture curves of any length, instead of the steps", IconButton::Behaviour::momentary),
@@ -56,6 +60,7 @@ TrackLane::TrackLane(UiContext &context, int m)
 	add(mute, "mute", juce::Colour(ui::palette().warmWhite), [this, &track] { edit([&track] { track.mute.store(!track.mute.load()); }); });
 	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(); });
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
+	addAndMakeVisible(instrument);
 	ui.frames.add(this);
 	refreshButtons();
 }
@@ -219,18 +224,17 @@ void TrackLane::paint(juce::Graphics &g)
 	const bool running = track.running.load(), heard = running && data.isAudible(module);
 	g.setColour(juce::Colour(p.charcoalDark));
 	g.fillRoundedRectangle(getLocalBounds().toFloat(), 14.0f);
-	auto head = getLocalBounds().withWidth(static_cast<int>(HEAD)).withTrimmedLeft(12);
-	const bool tall = getHeight() >= 78;
-	auto title = head.removeFromTop(tall ? 40 : 26);
 	g.setColour(ui::moduleInk(module).withMultipliedAlpha(heard ? 1.0f : 0.5f));
-	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-	const juce::String name = instrument::MODULE_NAMES[module];
-	g.drawText(name, title, juce::Justification::centredLeft);
-	g.setColour(juce::Colour(p.mediumGrey));
-	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	const bool waiting = track.requested.load() != running;
-	const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : playsPhrase() ? "Phrase" : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
-	g.drawText(state, title.withTrimmedLeft(juce::roundToInt(juce::GlyphArrangement::getStringWidth(juce::Font(juce::FontOptions(17.0f, juce::Font::bold)), name)) + 8), juce::Justification::centredLeft);
+	g.setFont(nameFont());
+	g.drawText(instrument::MODULE_NAMES[module], title, juce::Justification::centredLeft);
+	if (tellsState)
+	{
+		const bool waiting = track.requested.load() != running;
+		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : playsPhrase() ? "Phrase" : data.phrases.moves(data.editedPattern.load(), module) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
+		g.setColour(juce::Colour(p.mediumGrey));
+		g.setFont(juce::FontOptions(ui::Typography{}.regular));
+		g.drawText(state, title.withTrimmedLeft(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]) + 8), juce::Justification::centredLeft);
+	}
 
 	if (playsPhrase())
 	{
@@ -247,7 +251,13 @@ void TrackLane::paint(juce::Graphics &g)
 void TrackLane::resized()
 {
 	const int side = juce::jlimit(22, 28, getHeight() / 3);
-	auto row = juce::Rectangle<int>(8, getHeight() >= 78 ? 42 : 27, static_cast<int>(HEAD) - 10, side);
+	tellsState = getHeight() >= THREE_ROWS;
+	const int line = tellsState ? juce::jlimit(19, 23, (getHeight() - side) / 2 - EDGE) : 24, lines = tellsState ? 2 * line : line;
+	auto head = getLocalBounds().withWidth(static_cast<int>(HEAD)).withTrimmedTop(juce::jlimit(0, EDGE, (getHeight() - lines - side) / 2));
+	auto names = head.removeFromTop(lines).withTrimmedLeft(LEFT);
+	title = names.removeFromTop(line);
+	instrument.setBounds(tellsState ? names : title.withTrimmedLeft(ui::textWidth(nameFont(), instrument::MODULE_NAMES[module]) + 8));
+	auto row = head.withTrimmedLeft(8).withTrimmedTop(tellsState ? 3 : 0).withHeight(side);
 	for (auto *button : {&launch, &solo, &mute, &phrase, &more})
 	{
 		button->setBounds(row.removeFromLeft(side));
@@ -444,10 +454,14 @@ void TrackLane::showTrackMenu()
 	line(Down, "Down a semitone", "minus.svg");
 	line(OctaveUp, "Up an octave", "caret-up.svg");
 	line(OctaveDown, "Down an octave", "caret-down.svg");
+	menu.addSeparator();
+	line(Rename, "Name the instrument...", "phrase-pencil.svg", !watcher.bodyOff());
 	menu.showMenuAsync(ui::menuOptions(more), [self = juce::Component::SafePointer<TrackLane>(this)](int result)
 	{
 		if (self == nullptr || result == 0)
 			return;
+		if (result == Rename)
+			return self->instrument.edit();
 		self->edit([&]
 		{
 			auto &data = self->data;

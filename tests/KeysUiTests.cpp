@@ -25,10 +25,7 @@ namespace
 			processor->viewState().module.store(1);
 			editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
 			editor->setSize(Desk::WIDTH, Desk::HEIGHT);
-			editor->setTopLeftPosition(-20000, 0);
-			editor->setOpaque(true);
-			editor->addToDesktop(0);
-			editor->setVisible(true);
+			openAside(*editor);
 			frames(*editor);
 			dock = named<KeyboardDock>(*editor, "Keyboard dock");
 		}

@@ -6,7 +6,7 @@
 #include "core/ParameterRegistry.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
-	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()), sequence(p.getAPVTS(), p.getSequencerData()), modules(p.getAPVTS()),
+	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()), sequence(p.getAPVTS(), p.getSequencerData()), modules(p.getAPVTS(), p.instrumentNames()),
 	  context{p, p.getAPVTS(), p.viewState(), gestures, sequence, modules, frames, light,
 			  [this](const juce::String &id, juce::Component *target) { showMidiLearnMenu(id, target); },
 			  [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); },

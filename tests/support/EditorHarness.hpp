@@ -94,8 +94,21 @@ namespace grmtest::editor
 		c.mouseUp(mouse(c, c.getLocalPoint(&parent, start + by), from, mods, 1, true));
 	}
 
+	// Opens a window on the desktop, on no screen: what is not on a desktop does not move. Each program has a place of its own
+	// there, for a click goes to the window that is really under the mouse.
+	inline void openAside(juce::Component &window)
+	{
+		constexpr int FAR_LEFT = -20000, WIDE = 1700, TALL = 1200, ACROSS = 10, DOWN = 10; // px
+		const auto program = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getFileName();
+		const int place = static_cast<int>(static_cast<unsigned>(program.hashCode()) % (ACROSS * DOWN));
+		window.setTopLeftPosition(FAR_LEFT - WIDE * (place % ACROSS), TALL * (place / ACROSS));
+		window.setOpaque(true); // or it would be drawn another way than the application's
+		window.addToDesktop(0);
+		window.setVisible(true);
+	}
+
 	// Clicks as the system sends them to the window: JUCE finds who is under the mouse and counts the clicks itself. The
-	// window must be on the desktop.
+	// window must be on the desktop (openAside).
 	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks)
 	{
 		auto *peer = target.getPeer();

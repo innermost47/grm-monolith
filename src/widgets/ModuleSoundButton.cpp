@@ -12,7 +12,8 @@ ModuleSoundButton::ModuleSoundButton(UiContext &context, int m)
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "sounds");
 	const auto &sounds = ui.processor.getModuleSounds();
 	mine.onSave = [this, &sounds](const juce::String &name) { return sounds.save(name, instrument::ModuleSounds::capture(ui.state, module)); };
-	mine.onTake = [this, &sounds](const juce::String &name) { return take(sounds.read(name)); };
+	mine.onTake = [this, &sounds](const juce::String &name) { return take(sounds.read(name), name); };
+	mine.called = [this] { return ui.processor.instrumentNames().given(module, ui.modules.of(module).instrumentId()); };
 	onClick = [this] { menu().showMenuAsync(ui::menuOptions(*this)); };
 }
 
@@ -23,13 +24,17 @@ juce::PopupMenu ModuleSoundButton::menu()
 	all.addSectionHeader("Factory");
 	const juce::Component::SafePointer<ModuleSoundButton> self(this);
 	for (const auto &sound : instrument::ModuleSounds::factory())
-		all.addItem(juce::String(sound.name), [self, &sound] { if (self) self->take(sound); });
+		all.addItem(juce::String(sound.name), [self, &sound] { if (self) self->take(sound, {}); });
 	return all;
 }
 
-bool ModuleSoundButton::take(const std::optional<instrument::ModuleSound> &sound)
+bool ModuleSoundButton::take(const std::optional<instrument::ModuleSound> &sound, const juce::String &called)
 {
 	if (sound)
-		ui.processor.edits().changeSound([this, &sound] { instrument::ModuleSounds::apply(ui.state, module, *sound); });
+		ui.processor.edits().changeSound([&]
+		{
+			instrument::ModuleSounds::apply(ui.state, module, *sound);
+			ui.processor.nameInstrument(module, {called, ui.modules.of(module).instrumentId()});
+		});
 	return sound.has_value();
 }

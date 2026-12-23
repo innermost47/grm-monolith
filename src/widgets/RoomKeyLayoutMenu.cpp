@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "RoomKeyLayoutMenu.h"
 #include "../PluginProcessor.h"
+#include "../core/ParameterRegistry.h"
 #include "../core/RoomKeyLayouts.h"
 #include "RoomKeyLayoutLine.h"
 

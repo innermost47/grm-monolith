@@ -1,26 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "ModuleTabs.h"
-#include "../core/ModuleInstrument.h"
-#include "../core/ModulePower.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
+#include "InstrumentName.h"
 
 class ModuleTabs::Tab final : public juce::Button
 {
 public:
-	Tab(int m, bool whole) : juce::Button(instrument::MODULE_NAMES[m]), module(m), named(whole) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
-	void setInstrument(const juce::String &name)
+	Tab(UiContext &context, int m, bool whole) : juce::Button(instrument::MODULE_NAMES[m]), module(m)
 	{
-		if (name == instrument)
+		setMouseCursor(juce::MouseCursor::PointingHandCursor);
+		if (!whole)
 			return;
-		instrument = name;
-		if (!named)
-			setTooltip(getName() + ": " + name);
-		repaint();
+		name = std::make_unique<InstrumentName>(context, m);
+		name->setJustificationType(juce::Justification::centred);
+		name->setInterceptsMouseClicks(false, true); // the click is the tab's, but in the text it writes
+		addAndMakeVisible(*name);
+		buttonStateChanged();
+	}
+	juce::String getTooltip() override { return name ? name->getTooltip() : juce::Button::getTooltip(); }
+	void mouseDoubleClick(const juce::MouseEvent &) override
+	{
+		if (name)
+			name->edit();
 	}
 
 private:
+	void buttonStateChanged() override
+	{
+		if (name)
+			name->setInk(getToggleState() ? juce::Colour(ui::palette().obsidian) : ui::moduleInk(module));
+	}
+	juce::Rectangle<int> text() const { return getLocalBounds().reduced(4, 4); }
+	void resized() override
+	{
+		if (name)
+			name->setBounds(text().withTrimmedTop(text().getHeight() / 2 + 1));
+	}
 	void paintButton(juce::Graphics &g, bool over, bool) override
 	{
 		const bool on = getToggleState();
@@ -28,34 +45,21 @@ private:
 		g.setColour(on ? ui::moduleColour(module) : juce::Colour(p.charcoalLight).brighter(over ? 0.1f : 0.0f));
 		g.fillRoundedRectangle(getLocalBounds().toFloat(), juce::jmin(14.0f, 0.35f * getHeight()));
 		g.setColour(on ? juce::Colour(p.obsidian) : ui::moduleInk(module));
-		auto area = getLocalBounds().reduced(4, 4);
 		g.setFont(juce::FontOptions(ui::Typography{}.subtitle, juce::Font::bold));
-		if (!named)
-			return g.drawText(getName().substring(0, 1), getLocalBounds(), juce::Justification::centred);
-		g.drawText(getName(), area.removeFromTop(area.getHeight() / 2 + 1), juce::Justification::centred);
-		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawFittedText(instrument, area, juce::Justification::centred, 1, 0.7f);
+		if (name)
+			g.drawText(getName(), text().withHeight(text().getHeight() / 2 + 1), juce::Justification::centred);
+		else
+			g.drawText(getName().substring(0, 1), getLocalBounds(), juce::Justification::centred);
 	}
 	const int module;
-	const bool named; // else its letter
-	juce::String instrument;
+	std::unique_ptr<InstrumentName> name; // none: the letter of the module
 };
-
-juce::String ModuleTabs::instrumentOf(juce::AudioProcessorValueTreeState &state, int module)
-{
-	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
-	const auto choice = [&](const juce::String &suffix) { return juce::roundToInt(state.getRawParameterValue(prefix + suffix)->load()); };
-	const int geom = instrument::power::soundingBody(static_cast<float>(choice(instrument::power::ID)), choice("geom"));
-	if (geom == 0)
-		return "Off";
-	return instrument::ModuleInstrument::name([&](const std::string &suffix) { return state.getRawParameterValue(prefix + juce::String(suffix))->load(); });
-}
 
 ModuleTabs::ModuleTabs(UiContext &context, Size wanted) : ui(context), size(wanted)
 {
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
-		tabs.push_back(std::make_unique<Tab>(m, size == Size::Names));
+		tabs.push_back(std::make_unique<Tab>(ui, m, size == Size::Names));
 		tabs.back()->onClick = [this, m]
 		{
 			ui.view.module.store(m);
@@ -72,8 +76,9 @@ void ModuleTabs::frame(double)
 {
 	if (!isShowing())
 		return;
-	for (int m = 0; m < static_cast<int>(tabs.size()); ++m)
-		tabs[static_cast<std::size_t>(m)]->setInstrument(instrumentOf(ui.state, m));
+	if (size != Size::Names && std::exchange(names, ui.modules.version()) != ui.modules.version())
+		for (int m = 0; m < static_cast<int>(tabs.size()); ++m)
+			tabs[static_cast<std::size_t>(m)]->setTooltip(juce::String(instrument::MODULE_NAMES[m]) + ": " + ui.modules.nameOf(m));
 	const int now = ui.view.module.load();
 	if (std::exchange(shown, now) == now)
 		return;

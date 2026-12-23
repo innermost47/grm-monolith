@@ -13,7 +13,7 @@
 
 namespace
 {
-	constexpr int HEAD = 42, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, ROWS = 3, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
+	constexpr int HEAD = 42, NAMES = 128, PILL = 38, GAP = 6, PAD = 9, COLUMNS = 3, ROWS = 3, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
 	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
 	// Those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
@@ -38,7 +38,7 @@ namespace
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
 	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"), sounds(context, m),
-	  focus(instrument::MODULE_NAMES[m]), body(context, m), geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
+	  focus(instrument::MODULE_NAMES[m]), name(context, m), body(context, m), geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, m, GestureSlot::Layout::Card)
 {
@@ -51,12 +51,13 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	focus.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	focus.setColour(juce::TextButton::textColourOffId, ui::moduleInk(module));
 	focus.onClick = [this] { ui.show(instrument::MainView::Focus, module); };
+	name.setJustificationType(juce::Justification::centred);
 	source.setName(prefix + "source");
 	source.onClick = [this] { ModulePages::open(ui, module, instrument::FocusTopic::Source); };
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	body.setHead(HEAD);
-	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &geom, &material, &exciter, &gestures})
+	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &sounds, &focus, &name, &geom, &material, &exciter, &gestures})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	suffixes = knobSuffixes();
@@ -145,8 +146,12 @@ void ModuleCard::resized()
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));
 	sounds.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));
-	source.setBounds(head.removeFromRight(62).withSizeKeepingCentre(58, 28));
-	focus.setBounds(head.withWidth(74).withSizeKeepingCentre(74, 30));
+	if (source.isVisible())
+		source.setBounds(head.removeFromRight(62).withSizeKeepingCentre(58, 28));
+	head.removeFromLeft(GAP);
+	auto names = head.removeFromLeft(juce::jmin(NAMES, head.getWidth())).reduced(0, 3);
+	focus.setBounds(names.removeFromTop(names.getHeight() / 2));
+	name.setBounds(names);
 
 	area.reduce(PAD, 0);
 	area.removeFromTop(GAP);

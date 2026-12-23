@@ -9,6 +9,7 @@
 #include "../core/DrumConstants.hpp"
 #include "../core/FluteConstants.hpp"
 #include "../core/JingleConstants.hpp"
+#include "../core/ModuleInstrument.h"
 #include "../models/ModuleGeom.hpp"
 #include "../models/ExciterType.hpp"
 #include "../core/VocalConstants.hpp"
@@ -71,6 +72,16 @@ int ModuleControlWatcher::body() const
 }
 
 int ModuleControlWatcher::drum() const { return read(instrument::drums::PARAMETER); }
+
+juce::String ModuleControlWatcher::instrument() const
+{
+	return bodyOff() ? juce::String("Off") : juce::String(instrument::ModuleInstrument::name([this](const std::string &suffix) { return read(suffix.c_str(), 0.0f); }));
+}
+
+juce::String ModuleControlWatcher::instrumentId() const
+{
+	return bodyOff() ? juce::String() : juce::String(instrument::ModuleInstrument::id([this](const std::string &suffix) { return read(suffix.c_str(), 0.0f); }));
+}
 
 bool ModuleControlWatcher::hasStringOptions() const
 {

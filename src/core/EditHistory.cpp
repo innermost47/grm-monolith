@@ -116,12 +116,15 @@ namespace instrument
 		if (only >= 0 && defs[static_cast<size_t>(only)].session)
 			return;
 		if (only < 0)
+		{
+			processor.instrumentNames().set(state.names);
 			presets.showLoaded(state.preset);
+		}
 		// Undo across a save must compare against what is now on disk. Never rewrite a preset file here.
 		const auto now = processor.currentSound();
 		const auto saved = savedSounds.find(now.preset);
 		const auto &reference = saved != savedSounds.end() ? saved->second : state;
-		bool dirty = reference.dirty || reference.preset != now.preset;
+		bool dirty = reference.dirty || reference.preset != now.preset || !(reference.names == now.names);
 		for (size_t i = 0; i < defs.size(); ++i)
 			if (!defs[i].session && !juce::approximatelyEqual(reference.values[i], now.values[i]))
 				dirty = true;

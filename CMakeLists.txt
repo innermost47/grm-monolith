@@ -125,6 +125,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ViewMemory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleInstrument.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InstrumentNames.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ScreenKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LoadTrace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LightMeter.cpp
@@ -336,6 +337,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModulePowerSwitch.cpp
     src/widgets/ModuleSoundButton.cpp
     src/widgets/ModuleTabs.cpp
+    src/widgets/ModuleViews.cpp
+    src/widgets/InstrumentName.cpp
     src/widgets/NavRail.cpp
     src/widgets/NoteGridPicker.cpp
     src/widgets/OverviewPage.cpp

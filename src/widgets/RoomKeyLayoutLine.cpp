@@ -4,6 +4,7 @@
 #include "../core/RoomKeyDesign.h"
 #include "../models/ui.hpp"
 #include "../style/MenuPlace.h"
+#include "../style/TextWidth.h"
 #include "PianoLayout.h"
 
 namespace
@@ -17,7 +18,7 @@ RoomKeyLayoutLine::RoomKeyLayoutLine(const instrument::RoomKeyLayout &shown, boo
 void RoomKeyLayoutLine::getIdealSize(int &width, int &height)
 {
 	const juce::Font font{juce::FontOptions(ui::Typography{}.regular)};
-	width = 2 * EDGE + TICK + APART + PICTURE + juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, juce::String(layout.name)));
+	width = 2 * EDGE + TICK + APART + PICTURE + ui::textWidth(font, juce::String(layout.name));
 	height = ui::MENU_ROW;
 }
 
