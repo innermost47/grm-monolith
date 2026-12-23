@@ -13,7 +13,13 @@ IconButton::IconButton(ui::IconId iconToShow, const juce::String& tooltip, Behav
 
 IconId IconButton::getShownIcon() const
 {
-	return getToggleState() && iconWhenOn.has_value() ? *iconWhenOn : icon;
+	return getToggleState() != waiting && iconWhenOn.has_value() ? *iconWhenOn : icon;
+}
+
+void IconButton::setWaiting(bool isWaiting, bool nowLit)
+{
+	if ((std::exchange(waiting, isWaiting) != isWaiting) | (std::exchange(lit, nowLit) != nowLit))
+		repaint();
 }
 
 void IconButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)

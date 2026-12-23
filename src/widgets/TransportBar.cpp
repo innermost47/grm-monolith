@@ -160,5 +160,6 @@ void TransportBar::resized()
 	triplets.setBounds(take(34, 34));
 	area.removeFromLeft(2 * GAP);
 	keys.setBounds(take(146, 40));
-	load.setBounds(area.removeFromRight(LoadView::WIDTH + GAP).withTrimmedRight(GAP).withSizeKeepingCentre(LoadView::WIDTH, 40));
+	const int width = LoadView::width();
+	load.setBounds(area.removeFromRight(width + GAP).withTrimmedRight(GAP).withSizeKeepingCentre(width, 40));
 }

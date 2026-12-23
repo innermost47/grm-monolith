@@ -13,7 +13,7 @@ public:
 	void paint(juce::Graphics &g) override;
 	void mouseDown(const juce::MouseEvent &) override;
 
-	static constexpr int WIDTH = 104;
+	static int width(); // of the largest figures it may show, side by side
 	static constexpr double HEAVY = 0.7; // from here the sound is at risk
 
 private:

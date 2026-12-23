@@ -112,7 +112,10 @@ void SequencerDock::mouseDown(const juce::MouseEvent &e)
 {
 	for (int m = 0; m < static_cast<int>(lanes.size()); ++m)
 		if (lanes[static_cast<size_t>(m)].get() == e.eventComponent || lanes[static_cast<size_t>(m)]->isParentOf(e.eventComponent))
+		{
 			steps.touch(m);
+			ui.view.module.store(m); // every view shows the module that is worked on
+		}
 }
 
 void SequencerDock::frame(double)

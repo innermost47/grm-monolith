@@ -27,6 +27,9 @@ public:
 		std::optional<ui::IconId> iconWhenOn = std::nullopt);
 
 	ui::IconId getShownIcon() const;
+	bool isLit() const { return waiting ? lit : getToggleState(); }
+	// What it asked for comes later: until then it shows what is coming, and `nowLit` makes it blink.
+	void setWaiting(bool isWaiting, bool nowLit);
 
 protected:
 	void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
@@ -34,6 +37,7 @@ protected:
 private:
 	ui::IconId icon;
 	std::optional<ui::IconId> iconWhenOn;
+	bool waiting = false, lit = false;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(IconButton)
 };

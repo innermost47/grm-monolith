@@ -7,7 +7,7 @@
 #include "UiContext.h"
 
 // A tanpura that plays by itself, in place of the steps of its lane: a ribbon for each string, as wide as the string sounds,
-// that runs from the right with time. What is seen is what was heard.
+// that runs from the right with time. What is seen is what was heard, even while another view was there.
 class LaneDrone final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -16,7 +16,6 @@ public:
 
 	float level(int string) const { return now[static_cast<std::size_t>(string)]; } // 0 still .. 1
 	void paint(juce::Graphics &g) override;
-	void resized() override;
 
 private:
 	static constexpr int STRINGS = instrument::courses::TANPURA_COUNT;
@@ -27,7 +26,8 @@ private:
 
 	UiContext &ui;
 	const int module;
-	std::vector<Levels> past; // one for each column, round and round
+	int columns() const; // that fit
+	std::vector<Levels> past; // one for each column, round and round, more than any lane shows
 	std::size_t head = 0;	  // the latest
 	Levels now{}, most{};	  // the most since the last column
 	double due = 0.0;		  // columns, not yet reached

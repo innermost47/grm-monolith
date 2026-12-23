@@ -232,7 +232,7 @@ namespace grm
 		void drawIconButton(juce::Graphics &g, IconButton &button, bool shouldDrawButtonAsHighlighted,
 							bool shouldDrawButtonAsDown) override
 		{
-			const bool isOn = button.getToggleState();
+			const bool isOn = button.isLit();
 			drawButtonBackground(g, button,
 								 button.findColour(isOn ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId),
 								 shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);

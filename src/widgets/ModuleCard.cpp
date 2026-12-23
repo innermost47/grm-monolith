@@ -193,6 +193,7 @@ void ModuleCard::layRoutes()
 		route->setBounds(row.removeFromRight(ROUTE));
 		row.removeFromRight(ROUTES_GAP);
 	}
+	body.keepFoot(body.getRight() - row.getRight() - PAD);
 }
 
 void ModuleCard::mouseDown(const juce::MouseEvent &e)

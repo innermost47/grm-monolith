@@ -218,6 +218,7 @@ void TrackLane::frame(double)
 			resized();
 		repaint();
 	}
+	launch.setWaiting(rolling() && track.requested.load() != track.running.load(), ui.beat.lit());
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);

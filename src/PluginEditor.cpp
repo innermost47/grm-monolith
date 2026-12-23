@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
 #include "core/Identity.hpp"
+#include "models/SongPlace.hpp"
 #include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
 #include "core/ParameterRegistry.h"
@@ -134,6 +135,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	light.take(processor.readLight(), elapsed);
 	if (const auto *bodies = processor.readBodies())
 		light.rest(*bodies);
+	context.beat.advance(elapsed, data.songPlace.load(), 60.0 / juce::jmax(1.0, static_cast<double>(data.displayedTempo())) * instrument::SongPlace::beatQuarters(data.grid()));
 	blinkAge += elapsed;
 	if (blinkAge >= MIDI_LEARN_BLINK_SECONDS)
 	{

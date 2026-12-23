@@ -15,6 +15,8 @@ public:
 
 	// px at its top, which others are drawn over; its corners, round at the foot too or not.
 	void setGround(int headHeight, float cornerRadius, bool footToo);
+	void keepFoot(int px) { taken = px; } // of its foot, at the right: others are drawn there
+	juce::Rectangle<int> airBounds() const; // what it says of the breath
 
 	void paint(juce::Graphics &g) override;
 	void mouseMove(const juce::MouseEvent &e) override;
@@ -31,7 +33,10 @@ private:
 	void frame(double elapsedSeconds) override;
 	int handleAt(juce::Point<float> position) const;
 	juce::Rectangle<float> drawing() const;
+	juce::Rectangle<int> foot() const;
+	juce::String airText() const;
 	juce::String noteText() const;
+	void paintAir(juce::Graphics &g) const;
 	juce::RangedAudioParameter *parameterOf(const std::string &suffix) const;
 
 	UiContext &ui;
@@ -43,6 +48,7 @@ private:
 	int head = 0;
 	float corner = 0.0f;
 	bool roundFoot = false;
+	int taken = 0;
 	juce::String note;
 	int hovered = -1, pulled = -1;
 	float acrossFrom = 0.0f, alongFrom = 0.0f;

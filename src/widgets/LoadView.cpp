@@ -3,8 +3,21 @@
 #include "LoadView.h"
 #include "../PluginProcessor.h"
 #include "../core/Identity.hpp"
+#include "../style/TextWidth.h"
 
-namespace { constexpr double REFRESH_SECONDS = 0.25; } // a figure one can read
+namespace
+{
+	constexpr double REFRESH_SECONDS = 0.25; // a figure one can read
+	constexpr int MOST_LATE = 999, MOST_SHARE = 999, SIDES = 11, BETWEEN = 12; // px
+	juce::Font font() { return juce::FontOptions(ui::Typography{}.info); }
+	juce::String shareText(double share) { return "CPU " + juce::String(juce::jmin(MOST_SHARE, juce::roundToInt(100.0 * share))) + "%"; }
+	juce::String lateText(int late) { return late > MOST_LATE ? juce::String(MOST_LATE) + "+ xruns" : juce::String(late) + (late == 1 ? " xrun" : " xruns"); }
+}
+
+int LoadView::width()
+{
+	return ui::textWidth(font(), shareText(MOST_SHARE)) + BETWEEN + ui::textWidth(font(), lateText(MOST_LATE + 1)) + 2 * SIDES;
+}
 
 LoadView::LoadView(UiContext &context) : ui(context)
 {
@@ -41,7 +54,7 @@ void LoadView::paint(juce::Graphics &g)
 	const auto &p = ui::palette();
 	auto area = getLocalBounds().toFloat();
 	ui::drawPanelFrame(g, area);
-	area.reduce(11.0f, 5.0f);
+	area.reduce(SIDES, 5.0f);
 	const bool heavy = shown.share >= HEAVY;
 	auto bar = area.removeFromBottom(4.0f);
 	const auto line = [&](const juce::String &text, juce::Justification side, bool alarm)
@@ -49,9 +62,9 @@ void LoadView::paint(juce::Graphics &g)
 		g.setColour(juce::Colour(alarm ? p.terracottaLight : p.warmWhite));
 		g.drawText(text, area, side);
 	};
-	g.setFont(juce::FontOptions(ui::Typography{}.info));
-	line("CPU " + juce::String(juce::roundToInt(100.0 * shown.share)) + "%", juce::Justification::centredLeft, heavy);
-	line(juce::String(juce::jmin(999, shown.late)) + (shown.late == 1 ? " xrun" : " xruns"), juce::Justification::centredRight, shown.late > 0);
+	g.setFont(font());
+	line(shareText(shown.share), juce::Justification::centredLeft, heavy);
+	line(lateText(shown.late), juce::Justification::centredRight, shown.late > 0);
 	g.setColour(juce::Colour(p.obsidian));
 	g.fillRoundedRectangle(bar, 2.0f);
 	g.setColour(juce::Colour(heavy ? p.terracottaLight : p.gold));

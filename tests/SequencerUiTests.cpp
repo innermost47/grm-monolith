@@ -208,6 +208,40 @@ int main()
 	check(!data.steps(3)[2].gate.load(), "which are out of reach");
 	check(press(*w.editor, "m4_launch") && fourth.alone.load() && fourth.requested.load(), "its play button starts it at rest");
 	check(press(*w.editor, "m4_launch") && !fourth.alone.load() && fourth.requested.load(), "and stops it, ready for the transport");
+	clickWindow(w.lane(1), {w.lane(1).getWidth() - 5.0f, 5.0f}, 1);
+	frames(*w.editor);
+	check(w.processor->viewState().module.load() == 1, "a lane that is touched is the module every view shows");
+
+	// Asked while the song goes, a track waits for its bar and blinks with the beats.
+	{
+		auto &asked = data.tracks[1];
+		asked.running.store(true);
+		asked.requested.store(false);
+		data.hostPlaying.store(true);
+		frames(*w.editor);
+		auto *stopping = named<IconButton>(*w.editor, "m2_launch");
+		const auto beatAt = [&](int place)
+		{
+			data.songPlace.store(place);
+			frames(*w.editor, 1);
+			return stopping->isLit();
+		};
+		bool dark = false;
+		const bool onBeat = beatAt(3) && beatAt(4);
+		for (int i = 0; i < 90 && !dark; ++i)
+			dark = !beatAt(4);
+		check(onBeat && dark && beatAt(5) && stopping->getShownIcon() == ui::IconId::stop, "a track that waits to stop shows it, lit on each beat");
+		asked.running.store(false);
+		frames(*w.editor);
+		check(!stopping->isLit() && stopping->getShownIcon() == ui::IconId::play, "once stopped it blinks no more");
+		asked.requested.store(true);
+		data.songPlace.store(6);
+		frames(*w.editor, 1);
+		check(stopping->isLit() && stopping->getShownIcon() == ui::IconId::play, "and one that waits to play shows that");
+		asked.running.store(true);
+		data.hostPlaying.store(false);
+		data.songPlace.store(-1);
+	}
 	set(state, "m4_tanpura_auto", 0.0f);
 	frames(*w.editor);
 	check(ribbons() == nullptr && named<LaneLoop>(*w.editor, "m4_loop") != nullptr, "the steps are back");

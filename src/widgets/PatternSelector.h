@@ -64,7 +64,6 @@ private:
 	const ui::Palette &palette = ui::palette();
 	int shownBank = 0;
 	int hoveredSlot = -1;
-	double blinkAge = 0.0;
 	bool blinkOn = true;
 	Shown drawn;
 	std::optional<instrument::PatternSnapshot> clipboard;

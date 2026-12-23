@@ -7,12 +7,15 @@
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
 #include "../style/BodySketch.h"
+#include "../style/TextWidth.h"
 
 namespace
 {
 	constexpr float HANDLE = 9.0f, REACH = 16.0f; // px: its diameter, and how near the mouse takes it
 	constexpr float FOOT = 24.0f; // px under the drawing, for the note and the breath
 	constexpr float HELD_FROM = 60.0f; // px of height: smaller, a body is only looked at
+	constexpr int SIDE = 12, ARC = 28; // px
+	juce::Font footFont() { return juce::FontOptions(ui::Typography{}.regular); }
 }
 
 BodyView::BodyView(UiContext &context, int m) : ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), motion(context, m)
@@ -71,15 +74,31 @@ void BodyView::paint(juce::Graphics &g)
 	}
 	if (static_cast<float>(getHeight() - head) < FOOT) // no room left for what is written under it
 		return;
-	auto foot = getLocalBounds().removeFromBottom(static_cast<int>(FOOT)).reduced(12, 0);
-	g.setFont(juce::FontOptions(ui::Typography{}.regular));
+	g.setFont(footFont());
 	g.setColour(juce::Colour(p.warmWhite));
-	g.drawText(note, foot, juce::Justification::centredLeft);
+	g.drawText(note, foot(), juce::Justification::centredLeft);
+	if (motion.air() >= 0.0f)
+		paintAir(g);
+}
+
+juce::Rectangle<int> BodyView::foot() const { return getLocalBounds().removeFromBottom(static_cast<int>(FOOT)).reduced(SIDE, 0).withTrimmedRight(taken); }
+juce::String BodyView::airText() const { return motion.inhaling() ? "Breathing in" : "Blowing"; }
+
+juce::Rectangle<int> BodyView::airBounds() const
+{
+	const auto font = footFont();
+	const int words = ui::textWidth(font, "Breathing in") + 6, note = ui::textWidth(font, noteText()) + SIDE; // the same room for both words
+	const int free = foot().getWidth() - note - ARC;
+	return foot().removeFromRight(ARC + (free >= words ? words : 0)); // the arc says it alone where there is no room
+}
+
+void BodyView::paintAir(juce::Graphics &g) const
+{
+	const auto &p = ui::palette();
 	const float air = motion.air();
 	const bool inhaling = motion.inhaling();
-	if (air < 0.0f)
-		return;
-	auto arc = foot.removeFromRight(28).toFloat().withSizeKeepingCentre(22.0f, 22.0f);
+	auto words = airBounds();
+	const auto arc = words.removeFromRight(ARC).toFloat().withSizeKeepingCentre(22.0f, 22.0f);
 	juce::Path whole, full;
 	constexpr float FROM = -2.2f, TO = 2.2f;
 	whole.addCentredArc(arc.getCentreX(), arc.getCentreY(), 10.0f, 10.0f, 0.0f, FROM, TO, true);
@@ -88,7 +107,7 @@ void BodyView::paint(juce::Graphics &g)
 	g.strokePath(whole, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 	g.setColour(inhaling ? juce::Colour(p.warmWhite) : ui::moduleInk(module));
 	g.strokePath(full, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-	g.drawText(inhaling ? "Breathing in" : "Blowing", foot.withTrimmedRight(6), juce::Justification::centredRight);
+	g.drawText(airText(), words.withTrimmedRight(6), juce::Justification::centredRight);
 }
 
 int BodyView::handleAt(juce::Point<float> position) const

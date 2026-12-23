@@ -9,6 +9,7 @@
 #include "style/BodySketch.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/BodyView.h"
+#include "widgets/ParamIcon.h"
 #include "widgets/InstrumentMenu.h"
 #include "widgets/ResponseView.h"
 #include <cmath>
@@ -448,6 +449,25 @@ namespace
 		heard->level.fill(1.0f);
 		return WellLight::moves(*heard) && foot > 0.02f && top < 0.3f * foot && changed(0.5f) > foot && ground.at(0.5f).getPerceivedBrightness() < 0.45f;
 	}
+
+	// Those who play a module are drawn at the foot of its card: what it says of the breath leaves them their room.
+	bool breathesAside(Bench &bench)
+	{
+		bench.processor->viewState().view.store(static_cast<int>(MainView::Overview));
+		set(bench.state, "m2_geom", static_cast<float>(GEOM_CLOSED_TUBE));
+		set(bench.state, "m2_exciter", static_cast<float>(ExciterLips));
+		flushChanges();
+		frames(bench.editor);
+		auto *drawing = named<BodyView>(bench.editor, "m2_body");
+		auto *card = drawing != nullptr ? drawing->getParentComponent() : nullptr;
+		if (card == nullptr)
+			return false;
+		const auto said = card->getLocalArea(drawing, drawing->airBounds());
+		for (const char *route : {"m2_keyboard", "m2_sequencer", "m2_keytrack"})
+			if (auto *shown = control<ParamIcon>(*card, route); shown == nullptr || shown->getBounds().intersects(said))
+				return false;
+		return !said.isEmpty();
+	}
 }
 
 int main()
@@ -472,6 +492,7 @@ int main()
 	check(movesAlone(bench), "a string moves from its bridge to the finger, and nothing else");
 	check(woodMoves(bench), "the wood moves inside its rim");
 	check(answers(bench), "the page of the body draws what it sends");
+	check(breathesAside(bench), "the breath is told beside those who play the module");
 	check(groundLives(), "its ground lives with the sound, softly");
 	return passed ? 0 : 1;
 }

@@ -8,6 +8,7 @@
 #include "../core/SequencePreview.h"
 #include "../light/LightBoard.h"
 #include "../models/ViewState.hpp"
+#include "BeatLight.h"
 #include "FrameClock.h"
 #include "Modal.h"
 #include "ModuleViews.h"
@@ -32,5 +33,6 @@ struct UiContext
 	std::function<void(instrument::MainView view, int module)> show;
 	std::function<void(const juce::String &parameterId)> touched; // a hand is on this knob
 	std::function<void()> home; // opens it over the window
-	bool blink = true; // of what waits: a MIDI controller to learn, a pattern to start
+	bool blink = true; // of a MIDI controller to learn
+	BeatLight beat;	   // of what waits for its bar: a pattern, a track
 };

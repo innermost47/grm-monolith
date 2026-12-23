@@ -12,13 +12,14 @@
 namespace
 {
 	constexpr float COLUMN = 2.0f, SPEED = 60.0f; // px, px/s
+	constexpr std::size_t KEPT = 2048;			  // columns, 34 s
 	constexpr float NAMES = 32.0f, END = 12.0f;	  // px: the notes at the left, the drops at the right
 	constexpr float REST = 0.6f, WIDEST = 0.46f;  // px of a string at rest, share of its room when it is loudest: half of its width
 	constexpr float DROP = 1.6f;				  // px more than its ribbon
 	constexpr float OLDEST = 0.12f;				  // opacity of what leaves
 }
 
-LaneDrone::LaneDrone(UiContext &context, int m) : ui(context), module(m)
+LaneDrone::LaneDrone(UiContext &context, int m) : ui(context), module(m), past(KEPT)
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(module)) + "drone");
 	setInterceptsMouseClicks(false, false);
@@ -27,15 +28,11 @@ LaneDrone::LaneDrone(UiContext &context, int m) : ui(context), module(m)
 
 LaneDrone::~LaneDrone() { ui.frames.remove(this); }
 
-void LaneDrone::resized()
-{
-	past.assign(static_cast<std::size_t>(juce::jmax(2, static_cast<int>((static_cast<float>(getWidth()) - NAMES - END) / COLUMN) + 1)), Levels{});
-	head = 0;
-}
+int LaneDrone::columns() const { return juce::jlimit(2, static_cast<int>(past.size()), static_cast<int>((static_cast<float>(getWidth()) - NAMES - END) / COLUMN) + 1); }
 
 void LaneDrone::frame(double elapsed)
 {
-	if (!isShowing() || past.empty())
+	if (!moving && !ui.modules.of(module).playsItself())
 		return;
 	const auto &heard = ui.light[module].strings.played;
 	const float peak = juce::jmax(ui.processor.getModulePeakL(module), ui.processor.getModulePeakR(module));
@@ -48,8 +45,8 @@ void LaneDrone::frame(double elapsed)
 	due += elapsed * SPEED / COLUMN;
 	if (due < 1.0 || !moving)
 		return;
-	const auto columns = juce::jmin(past.size(), static_cast<std::size_t>(due));
-	for (std::size_t i = 0; i < columns; ++i)
+	const auto passed = juce::jmin(past.size(), static_cast<std::size_t>(due));
+	for (std::size_t i = 0; i < passed; ++i)
 	{
 		head = (head + 1) % past.size();
 		past[head] = most;
@@ -65,7 +62,7 @@ float LaneDrone::line(int string) const { return static_cast<float>(getHeight())
 juce::Path LaneDrone::ribbon(int string) const
 {
 	const float right = static_cast<float>(getWidth()) - END, middle = line(string), room = static_cast<float>(getHeight()) / STRINGS;
-	const auto count = static_cast<int>(past.size());
+	const int count = columns();
 	const auto half = [&](int back) { return REST + WIDEST * room * past[(head + past.size() - static_cast<std::size_t>(back)) % past.size()][static_cast<std::size_t>(string)]; };
 	juce::Path path;
 	path.preallocateSpace(6 * count + 8);

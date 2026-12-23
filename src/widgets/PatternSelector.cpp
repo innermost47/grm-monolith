@@ -15,7 +15,7 @@ namespace
 	constexpr float SECTION_GAP = 10.0f;
 	constexpr float CELL_CORNER = 10.0f;
 	constexpr float USED_MARK_SIZE = 4.0f;
-	constexpr float BANK_MARK_HEIGHT = 3.0f, BLINK_SECONDS = 0.33f;
+	constexpr float BANK_MARK_HEIGHT = 3.0f;
 	constexpr float LABEL_FONT = 14.0f;
 	constexpr float PLAYING_BORDER = 1.5f;
 
@@ -71,14 +71,13 @@ PatternSelector::PatternSelector(UiContext &context) : ui(context), seqData(cont
 
 PatternSelector::~PatternSelector() { ui.frames.remove(this); }
 
-void PatternSelector::frame(double elapsed)
+void PatternSelector::frame(double)
 {
 	const auto now = current();
 	if (liveButton.getToggleState() != now.liveMode)
 		liveButton.setToggleState(now.liveMode, juce::dontSendNotification);
 	const bool before = blinkOn;
-	blinkAge = now.pending >= 0 ? blinkAge + elapsed : 0.0;
-	blinkOn = std::fmod(blinkAge, 2.0 * BLINK_SECONDS) < BLINK_SECONDS; // the queued pattern waits for its bar
+	blinkOn = now.pending < 0 || ui.beat.lit(); // the queued pattern waits for its bar
 	if (now == drawn && blinkOn == before)
 		return;
 	drawn = now;
@@ -229,7 +228,6 @@ void PatternSelector::queueLaunch(int pattern)
 	seqData.requestedSound.store(next >= 0 ? next : seqData.soundPattern.load());
 	seqData.livePendingPattern.store(next);
 	blinkOn = true;
-	blinkAge = 0.0;
 	repaint();
 }
 
