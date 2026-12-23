@@ -19,5 +19,6 @@ namespace instrument
 		double strikeZone = SEQ_ARTICULATION_INHERIT;
 		double hardness = SEQ_ARTICULATION_INHERIT;
 		std::array<Knob, SEQ_CURVES> knobs{};
+		bool onBody = false; // a hand is on the body itself, even when this key has another use
 	};
 }

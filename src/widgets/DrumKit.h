@@ -18,6 +18,8 @@ public:
 	instrument::DrumPads pads() const;
 	instrument::DrumStroke stroke(int pad) const;
 	double landing(int pad) const; // where the hand lands with the Strike Point as it stands, 0 centre .. 1 rim
+	int padAt(double landing) const;	 // the one that lands nearest, -1 when none plays
+	float zoneAt(int pad, double landing) const; // the travel of the Strike Point that takes its stroke there; pad -1: that of a note
 	juce::String nameOf(int pad) const;	 // the one it was given, else that of its stroke; empty when it is silent
 	juce::String labelOf(int pad) const; // the same where there is room for four letters
 	juce::String strokeId(int pad) const;

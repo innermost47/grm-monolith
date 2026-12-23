@@ -344,6 +344,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/DrumKit.cpp
     src/widgets/PadGrid.cpp
     src/widgets/HeadMap.cpp
+    src/widgets/DrawingHand.cpp
     src/widgets/HeldKey.cpp
     src/widgets/NotePreview.cpp
     src/widgets/TarabBadge.cpp

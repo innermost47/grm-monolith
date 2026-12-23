@@ -23,5 +23,5 @@ void NotePreview::slide(int note, float velocity)
 void NotePreview::once(int note, float velocity, const instrument::StepTouch &touch)
 {
 	if (on())
-		key.press(note, velocity, LEAST, touch);
+		key.press(note, velocity, HeldKey::SPEAKS, touch);
 }

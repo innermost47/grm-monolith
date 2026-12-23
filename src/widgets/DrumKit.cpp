@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "DrumKit.h"
+#include <cmath>
 #include <cstring>
 #include "../PluginProcessor.h"
 #include "../core/Drums.h"
@@ -61,6 +62,27 @@ juce::String DrumKit::labelOf(int pad) const
 }
 
 double DrumKit::landing(int pad) const { return Drums::landing(stroke(pad), strikePoint->load()); }
+
+int DrumKit::padAt(double place) const
+{
+	int found = -1;
+	double best = 0.0;
+	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
+		if (stroke(pad).plays())
+			if (const double far = std::abs(landing(pad) - place); found < 0 || far < best)
+			{
+				best = far;
+				found = pad;
+			}
+	return found;
+}
+
+float DrumKit::zoneAt(int pad, double place) const
+{
+	using namespace instrument;
+	const double point = Drums::strikePoint(pad >= 0 ? stroke(pad) : Drums::openStroke(drum()), place);
+	return static_cast<float>(juce::jlimit(0.0, 1.0, (point - PARAM_POSITION_MIN) / (PARAM_POSITION_MAX - PARAM_POSITION_MIN)));
+}
 
 int DrumKit::nextPad(int pad, int way) const
 {

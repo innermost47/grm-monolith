@@ -13,11 +13,10 @@ public:
 	void hear(int note, float velocity, const instrument::StepTouch &touch = {});
 	void move(int note, float velocity);  // the one that is held goes to another row
 	void slide(int note, float velocity); // along a line that is drawn
-	void letGo() { key.letGo(LEAST); }
+	void letGo() { key.letGo(HeldKey::SPEAKS); }
 	void once(int note, float velocity, const instrument::StepTouch &touch = {}); // without a hand that holds it
 
 private:
-	static constexpr double LEAST = 0.3; // s, the time a flute or a bow needs to speak
 	bool on() const { return ui.view.notesHeard.load(); }
 
 	UiContext &ui;

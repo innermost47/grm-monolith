@@ -13,6 +13,12 @@
 
 namespace instrument
 {
+	namespace
+	{
+		// A scale or a Tune that lowers the note of an open string lowers the string with it: it is not stopped on the one below.
+		const double TUNED = std::exp2(0.5 / OCTAVE_SEMITONES);
+	}
+
 	int StringSetSolver::count(StringSet set)
 	{
 		switch (set)
@@ -101,7 +107,7 @@ namespace instrument
 				if (hz * hz >= wire(set, chosen).hz * next)
 					chosen = i;
 			}
-			else if (hz >= next)
+			else if (hz * TUNED >= next)
 				chosen = i;
 		}
 		return chosen;

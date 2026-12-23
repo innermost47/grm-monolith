@@ -29,6 +29,7 @@ namespace instrument
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
 		std::atomic<bool> padsHeard{true};				  // a pad sounds when it is clicked, and when it is changed
 		std::atomic<bool> notesHeard{true};				  // those a hand writes, in the rolls and in the steps
+		std::atomic<bool> bodyPlayed{false};			  // in Focus, a click on the drawing of a body sounds it; else it pulls its knobs
 		std::atomic<bool> keyDistance{false};			  // over the keyboard: how far the modules stand, else the keys that play them
 		std::atomic<int> module{0};		// the one Focus shows
 		std::atomic<int> topic{static_cast<int>(FocusTopic::Sound)}; // the page of its settings

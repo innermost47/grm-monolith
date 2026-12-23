@@ -5,6 +5,7 @@
 #include "BodyView.h"
 #include "BreathPanel.h"
 #include "GestureTabs.h"
+#include "IconButton.h"
 #include "InstrumentMenu.h"
 #include "ListensPanel.h"
 #include "ModulePowerSwitch.h"
@@ -39,6 +40,7 @@ private:
 	ParamMenu table;
 	std::unique_ptr<ParamMenu> instrument;
 	ModuleSoundButton sounds;
+	IconButton played; // by a click on its drawing
 	std::vector<instrument::FocusTopic> topics;
 	juce::StringArray topicNames;
 	std::unique_ptr<Segments> tabs;

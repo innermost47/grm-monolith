@@ -19,18 +19,27 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	  body(context, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  stand(context, m, instrument::body::KIND_ID), table(context, prefix + instrument::body::WOOD_ID, ui::moduleColour(m)),
-	  sounds(context, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
+	  sounds(context, m), played(ui::IconId::hand, "Play it here: a click on the drawing sounds it where it is touched. Off, the points of the drawing are pulled.", IconButton::Behaviour::toggle),
+	  sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
-	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &geom, &material, &exciter, &sides})
+	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &played, &geom, &material, &exciter, &sides})
 		addAndMakeVisible(part);
 	addChildComponent(stand);
 	addChildComponent(table);
 	addAndMakeVisible(body);
 	body.setGround(HEAD, CORNER, true);
 	body.toBack();
+	played.setName(prefix + "played");
+	played.setToggleState(ui.view.bodyPlayed.load(), juce::dontSendNotification);
+	played.onClick = [this]
+	{
+		ui.view.bodyPlayed.store(played.getToggleState());
+		body.setPlayed(played.getToggleState());
+	};
+	body.setPlayed(played.getToggleState());
 	for (auto *part : std::initializer_list<juce::Component *>{&gestures, &breath, &listens})
 		addChildComponent(part);
 	sides.choose(ui.view.side.load(), false);
@@ -144,6 +153,8 @@ void ModuleFace::resized()
 	auto top = picture.reduced(12, 0).withTrimmedTop(juce::jlimit(0, 10, (picture.getHeight() - 32) / 2)).withHeight(32);
 	power.setBounds(top.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	sounds.setBounds(top.removeFromRight(32));
+	top.removeFromRight(6);
+	played.setBounds(top.removeFromRight(32));
 	body.setBounds(picture);
 	auto pages = sheet;
 	if (tabs)

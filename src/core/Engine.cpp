@@ -241,8 +241,9 @@ namespace instrument
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
-		playGestures(note, strength, 1u << module);
-		openVoice(voices.attack(model, note, strength, sampleRate, 1u << module, KeyboardVoices::Stroke::Asked));
+		if (!touch.onBody)
+			playGestures(note, strength, 1u << module);
+		openVoice(voices.attack(model, note, strength, sampleRate, 1u << module, touch.onBody ? KeyboardVoices::Stroke::Direct : KeyboardVoices::Stroke::Asked));
 		voices.touchKey(module, note, touch);
 	}
 

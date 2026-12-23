@@ -20,6 +20,7 @@ namespace instrument
 		static std::string strokeId(int drum, const DrumPads &pads, int pad); // what a name is given to
 		static DrumStroke padStroke(int drum, const DrumPads &pads, int pad);
 		static DrumStroke stroke(const BodyModuleParams &params, int key);
+		static DrumStroke openStroke(int drum); // the one it rings with, when its keys are notes
 		// The hand of this stroke, its mass 0 when the module is not struck by one.
 		static HammerSpec hand(const BodyModuleParams &params, double firmness);
 		static double handRest(const BodyModuleParams &params); // N.s/m, 0 when the hand leaves

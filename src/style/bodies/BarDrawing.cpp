@@ -19,4 +19,5 @@ void bodies::drawBar(BodySketch &s)
 	s.hold({x0 + w, CY}, "size", 75.0f, "", 1.0f);
 	s.hold({CX, CY + half + 7.0f}, "", 1.0f, "thickness", 60.0f);
 	s.hold({x, CY - half - 38.0f}, "pos", w, "", 1.0f);
+	s.play({{x0, CY}, {x0 + w, CY}});
 }

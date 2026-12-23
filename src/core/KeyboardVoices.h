@@ -22,7 +22,8 @@ namespace instrument
 			Press, // the first modules to feel a key open its voice
 			Late,  // the others join it
 			Lift,  // the key comes back up
-			Asked  // the window asks its modules to sound, whatever keys they are given to
+			Asked, // the window asks its modules to sound, whatever keys they are given to
+			Direct // the same with a hand on the body itself, whatever this key is for
 		};
 		// Returns a new slot, or -1 if a ringing key was restruck or the note was invalid. Only `modules` feel the key.
 		int attack(const Model &model, int note, double velocity, double sampleRate, unsigned modules = ALL_MODULES, Stroke stroke = Stroke::Press);
@@ -46,7 +47,8 @@ namespace instrument
 		int size() const { return count; }
 
 	private:
-		static bool opens(Stroke stroke) { return stroke == Stroke::Press || stroke == Stroke::Asked; }
+		static bool opens(Stroke stroke) { return stroke == Stroke::Press || asks(stroke); }
+		static bool asks(Stroke stroke) { return stroke == Stroke::Asked || stroke == Stroke::Direct; }
 		static unsigned waitingForLift(const Model &model);
 		int strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke);
 		unsigned route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);

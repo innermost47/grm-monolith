@@ -34,4 +34,5 @@ void bodies::drawBell(BodySketch &s)
 	s.hold({CX, foot - tall - 14.0f}, "", 1.0f, "shape", -60.0f);
 	s.hold({CX - r, foot}, "", 1.0f, "thickness", -60.0f);
 	s.hold({CX - r + 2.0f * r * s.pose.strike, foot + 18.0f}, "pos", 2.0f * r, "", 1.0f);
+	s.play({{CX - r, foot}, {CX + r, foot}});
 }

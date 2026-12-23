@@ -66,10 +66,10 @@ namespace instrument
 	{
 		if (playsStrokes(p))
 			return padStroke(p.drum, p.pads, padOf(key));
-		if (p.geom == GEOM_MEMBRANE && p.drum > DrumZones)
-			return strokeAt(p.drum, drums::OPEN_STROKE[p.drum]);
-		return {};
+		return p.geom == GEOM_MEMBRANE ? openStroke(p.drum) : DrumStroke{};
 	}
+
+	DrumStroke Drums::openStroke(int drum) { return drum > DrumZones ? strokeAt(drum, drums::OPEN_STROKE[drum]) : DrumStroke{}; }
 
 	bool Drums::struckByHand(const BodyModuleParams &p) { return p.geom == GEOM_MEMBRANE && p.exciter == ExciterStrike && p.stroke.hand != HandNone; }
 

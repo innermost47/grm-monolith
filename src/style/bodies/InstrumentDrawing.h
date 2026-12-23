@@ -22,6 +22,7 @@ private:
 	void bridge();
 	void strings();
 	void hands();
+	void lines(); // the strings, for a hand that plays them here
 	void through();
 
 	// From the plan (px, the neck up, the middle of the table at the origin) to the sheet.

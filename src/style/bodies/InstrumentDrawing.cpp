@@ -165,6 +165,7 @@ void InstrumentDrawing::above()
 	bridge();
 	strings();
 	hands();
+	lines();
 }
 
 void InstrumentDrawing::neck()
@@ -320,6 +321,23 @@ void InstrumentDrawing::hands()
 		s.ear(put(Spot(side, heard.y)), put(Spot(side + 12.0f, heard.y)), put(Spot(heard.x - 2.0f, heard.y)));
 		pull({side - 11.0f, heard.y}, {0.0f, nut - strand(*string).still(0.0f).y}, "pickup");
 	}
+}
+
+void InstrumentDrawing::lines()
+{
+	using On = ui::TouchLine::On;
+	const auto lay = [this](const std::vector<ui::StringPose> &strings, On on)
+	{
+		for (std::size_t i = 0; i < strings.size(); ++i)
+			if (strings[i].there())
+			{
+				const auto drawn = strand(strings[i]);
+				s.play({put(drawn.still(0.0f)), put(drawn.still(1.0f)), on, static_cast<int>(i)});
+			}
+	};
+	const auto &strings = s.pose.strings;
+	lay(strings.played, strings.played.size() > 1 ? On::String : On::Body); // one alone stands for those of every key
+	lay(strings.drones, On::Drone);
 }
 
 // Under the bridge, as if the instrument were sawn: the table and its arch, the bridge on its feet, the air in the bowl.

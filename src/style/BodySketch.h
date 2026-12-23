@@ -6,6 +6,7 @@
 #include <JuceHeader.h>
 #include "../models/BodyHandle.hpp"
 #include "../models/BodyPose.hpp"
+#include "../models/TouchLine.hpp"
 #include "SketchShapes.h"
 
 // The drawing of a body, made of its matter and of its measures: what is seen is what the knobs say. It is drawn on a sheet
@@ -23,6 +24,7 @@ public:
 
 	void paint(juce::Graphics &g) const;
 	const std::vector<ui::BodyHandle> &getHandles() const { return handles; }
+	const std::vector<ui::TouchLine> &getLines() const { return lines; } // where a hand plays it
 	const juce::AffineTransform &placed() const { return fitted; } // from the sheet to the place
 
 	// What the drawings (see bodies/) are written with.
@@ -34,6 +36,7 @@ public:
 	void grain(const std::function<juce::Path(float)> &across); // the veins or the shine of the matter, from -1 to 1 across it
 	void hold(juce::Point<float> at, const char *across, float acrossSpan, const char *along, float alongSpan);
 	void pull(juce::Point<float> at, juce::Point<float> way, const char *knob); // one knob, `way` taking it through its whole travel
+	void play(ui::TouchLine line) { lines.push_back(line); }
 	void ear(float x, float y, float to, float span); // where the body is listened to
 	void ear(juce::Point<float> at, juce::Point<float> thread, juce::Point<float> to); // the same without its handle
 
@@ -56,4 +59,5 @@ private:
 	juce::AffineTransform fitted;
 	std::vector<Stroke> strokes;
 	std::vector<ui::BodyHandle> handles;
+	std::vector<ui::TouchLine> lines;
 };

@@ -23,4 +23,5 @@ void bodies::drawPlate(BodySketch &s)
 	s.hold({CX, CY + h + thick + 5.0f}, "", 1.0f, "thickness", 70.0f);
 	s.hold({CX - w * back, CY - h}, "", 1.0f, "shape", -90.0f);
 	s.hold({x, CY - 38.0f}, "pos", 2.0f * w, "", 1.0f);
+	s.play({{CX - w, CY}, {CX + w, CY}});
 }

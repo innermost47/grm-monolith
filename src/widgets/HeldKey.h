@@ -9,6 +9,8 @@
 class HeldKey final : private FrameClock::Listener
 {
 public:
+	static constexpr double SPEAKS = 0.3; // s, the time a flute or a bow needs to be heard
+
 	explicit HeldKey(UiContext &context, int module = instrument::ScreenKeys::EVERYONE);
 	~HeldKey() override;
 

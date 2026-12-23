@@ -214,8 +214,26 @@ namespace grmtest
 		}
 	}
 
+	// A scale that lowers a note a little lowers its open string: the note does not go to the string below, and the next one does.
+	bool checkOpenStrings()
+	{
+		for (const auto set : {instrument::ClassicalGuitar, instrument::Violin, instrument::Sitar, instrument::Sarod})
+			for (int i = 1; i < instrument::StringSetSolver::count(set); ++i)
+			{
+				const double open = instrument::Tuning::noteOf(instrument::StringSetSolver::wire(set, i).hz);
+				for (const auto &[below, string] : {std::pair(0.0, i), std::pair(0.3, i), std::pair(1.0, i - 1)})
+					if (instrument::StringSetSolver::select(set, instrument::Tuning::noteFrequency(open - below), 0) != string)
+						return false;
+			}
+		return true;
+	}
+
 	bool StringSetTest::run()
 	{
+		const bool open = checkOpenStrings();
+		std::printf("[%s] An open string keeps its note in a scale that lowers it\n", open ? "PASS" : "FAIL");
+		if (!open)
+			return false;
 		const bool drone = checkDrone();
 		std::printf("[%s] Independent auto tanpura, solved stroke spacing and transport\n", drone ? "PASS" : "FAIL");
 		if (!drone)

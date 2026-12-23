@@ -27,10 +27,12 @@ void bodies::drawMembrane(BodySketch &s)
 			1.1f + 1.1f * s.pose.thickness, 0.5f);
 	}
 	s.line(oval(CX, top, rx, ry), 2.0f + 3.0f * s.pose.thickness, 1.0f);
-	const float x = CX - rx + 2.0f * rx * s.pose.strike;
+	// Both points are a distance from the centre: the stick is on one side, the ear on the other.
+	const float x = CX + rx * s.pose.strike;
 	s.line(segment({x + 14.0f, top - 38.0f}, {x, top - 5.0f}), 3.0f, 0.9f, BONE);
-	s.ear(CX - rx + 2.0f * rx * s.pose.listen, 24.0f, top - 4.0f, 2.0f * rx);
+	s.ear(CX - rx * s.pose.listen, 24.0f, top - 4.0f, -rx);
 	s.hold({CX + rx, top}, "size", 72.0f, "", 1.0f);
 	s.hold({CX, top + ry + 5.0f}, "", 1.0f, "tension", -80.0f);
-	s.hold({x + 14.0f, top - 41.0f}, "pos", 2.0f * rx, "", 1.0f);
+	s.hold({x + 14.0f, top - 41.0f}, "pos", rx, "", 1.0f);
+	s.play({{CX, top}, {CX + rx, top}, ui::TouchLine::On::Body, 0, ry / rx});
 }

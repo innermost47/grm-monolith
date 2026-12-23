@@ -54,7 +54,7 @@ namespace instrument
 		{
 			const auto &module = model.modules[i];
 			const unsigned bit = 1u << i;
-			const bool asked = stroke == Stroke::Asked;
+			const bool asked = asks(stroke);
 			if (!(asked || module.keyboardEnabled) || module.geom == GEOM_OFF || (struck & bit) == 0)
 			{
 				// In the voice a key opens, the others ring by sympathy. One opened later leaves them where they are.
@@ -62,7 +62,7 @@ namespace instrument
 					routed |= bit;
 				continue;
 			}
-			if (!(asked || module.hearsKey(key)) || !model.noteMaps[i].melodyKey(key) || !Drums::answers(module, key))
+			if (!(asked || module.hearsKey(key)) || !(stroke == Stroke::Direct || model.noteMaps[i].melodyKey(key)) || !Drums::answers(module, key))
 			{
 				routed |= bit;
 				continue;
@@ -161,7 +161,7 @@ namespace instrument
 	{
 		if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
 			return -1;
-		const unsigned waiting = stroke == Stroke::Asked ? 0u : waitingForLift(model);
+		const unsigned waiting = asks(stroke) ? 0u : waitingForLift(model);
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (modules & waiting & (1u << i))
 				held[i].press(key, velocity);
@@ -193,7 +193,7 @@ namespace instrument
 	int KeyboardVoices::strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke)
 	{
 		collect();
-		const unsigned routed = route(model, key, velocity, struck, stroke), asked = stroke == Stroke::Asked ? struck : 0u;
+		const unsigned routed = route(model, key, velocity, struck, stroke), asked = asks(stroke) ? struck : 0u;
 		if (routed == ALL_MODULES)
 			return -1;
 		if (model.persistentStrings)

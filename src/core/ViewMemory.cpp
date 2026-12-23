@@ -45,6 +45,7 @@ namespace instrument
 			flag("keyDistance", s.keyDistance);
 			flag("padsHeard", s.padsHeard);
 			flag("notesHeard", s.notesHeard);
+			flag("bodyPlayed", s.bodyPlayed);
 			flag("mixer", s.mixer);
 		}
 	}

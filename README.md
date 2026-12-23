@@ -135,6 +135,7 @@ A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar 
 
 * Picking the strings of an instrument builds all of it: strings as measured, body, plectrum, and the place where it plucks.
 * Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin, one of five woods. Pull them in the drawing too.
+* The hand at the top of a drawing, in **Focus**, plays it: a click plucks the string that is touched, at the place where it is touched, a hand drawn across the strings sounds each of them, and a drum answers with the stroke that lands there. Off, the points of the drawing are pulled.
 * The drawing shows every string where it lies: the one that sounds moves from its bridge to the finger, and the veins of the wood swing with the modes of the table.
 * **String / Body** goes from the string alone, as a pickup hears it, to what the body sends one metre away. **What it sends** draws its answer pitch by pitch, with the partials of your note standing on it.
 * The sympathetic and rhythm strings stand on the same bridge.

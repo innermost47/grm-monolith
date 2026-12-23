@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""Icons of the phrase editor's tools, written to assets/icons/phrase-*.svg.
+"""Icons of the tools a hand works with: those of the phrase editor, and the hand that plays a drawing. Written to assets/icons.
 
 Usage: python tools/icons/phrase_tools.py
 """
@@ -26,7 +26,19 @@ def record():
     return Icon().circle(128, 128, 78, 48)
 
 
-ICONS = {"phrase-pencil": pencil, "phrase-record": record}
+def hand():
+    """A finger that taps."""
+    icon = Icon()
+    for x0, y0, x1, y1 in ((120, 14, 120, 34), (62, 40, 76, 54), (178, 40, 164, 54)):
+        icon.line(x0, y0, x1, y1, 16)  # what it wakes
+    icon.line(120, 78, 120, 170, 36)
+    for x, top in ((160, 142), (196, 152)):
+        icon.line(x, top, x, 176, 36)
+    icon.line(66, 160, 104, 204, 32)  # the thumb
+    return icon.polygon([(102, 150), (214, 150), (214, 196), (194, 242), (122, 242), (92, 206)])
+
+
+ICONS = {"phrase-pencil": pencil, "phrase-record": record, "play-hand": hand}
 
 
 if __name__ == "__main__":

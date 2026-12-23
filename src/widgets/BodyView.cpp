@@ -5,6 +5,7 @@
 #include "../core/ModuleControls.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/Tuning.h"
+#include "../models/ModuleGeom.hpp"
 #include "../models/ui.hpp"
 #include "../style/BodySketch.h"
 #include "../style/TextWidth.h"
@@ -12,6 +13,7 @@
 namespace
 {
 	constexpr float HANDLE = 9.0f, REACH = 16.0f; // px: its diameter, and how near the mouse takes it
+	constexpr float MARK = 14.0f; // px, the ring where a hand would play
 	constexpr float FOOT = 24.0f; // px under the drawing, for the note and the breath
 	constexpr float HELD_FROM = 60.0f; // px of height: smaller, a body is only looked at
 	constexpr int SIDE = 12, ARC = 28; // px
@@ -48,6 +50,8 @@ void BodyView::frame(double elapsed)
 {
 	if (!isShowing())
 		return;
+	if (hand)
+		hand->listen(ui.light[module].fundamental);
 	const bool moved = motion.advance(elapsed), renamed = std::exchange(note, noteText()) != note;
 	if (moved || renamed)
 		repaint();
@@ -61,7 +65,8 @@ void BodyView::paint(juce::Graphics &g)
 	ground.addRoundedRectangle(0.0f, 0.0f, static_cast<float>(getWidth()), static_cast<float>(getHeight()), corner, corner, true, true, roundFoot, roundFoot);
 	motion.paintGround(g, ground);
 	sketch.paint(g);
-	handles = area.getHeight() >= HELD_FROM ? sketch.getHandles() : std::vector<ui::BodyHandle>();
+	handles = area.getHeight() >= HELD_FROM && hand == nullptr ? sketch.getHandles() : std::vector<ui::BodyHandle>();
+	lines = struck() ? sketch.getLines() : std::vector<ui::TouchLine>();
 	placed = sketch.placed();
 	const auto &p = ui::palette();
 	for (int i = 0; i < static_cast<int>(handles.size()); ++i)
@@ -71,6 +76,11 @@ void BodyView::paint(juce::Graphics &g)
 		g.fillEllipse(spot);
 		g.setColour(juce::Colour(p.warmWhite));
 		g.drawEllipse(spot, 1.6f);
+	}
+	if (const auto place = mark())
+	{
+		g.setColour(ui::moduleColour(module));
+		g.drawEllipse(juce::Rectangle<float>(MARK, MARK).withCentre(*place), 2.2f);
 	}
 	if (static_cast<float>(getHeight() - head) < FOOT) // no room left for what is written under it
 		return;
@@ -131,8 +141,62 @@ std::optional<juce::Point<float>> BodyView::handleOf(const juce::String &suffix)
 	return std::nullopt;
 }
 
+void BodyView::setPlayed(bool byHand)
+{
+	if (byHand == (hand != nullptr))
+		return;
+	hand = byHand ? std::make_unique<DrawingHand>(ui, module) : nullptr;
+	pointed.reset();
+	hovered = pulled = -1;
+	setMouseCursor(byHand ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+	setTooltip(byHand ? "A click sounds it where it is touched; a hand drawn across the strings sounds each of them." : juce::String());
+	repaint();
+}
+
+bool BodyView::struck() const
+{
+	const auto choice = [this](const char *suffix) { return juce::roundToInt(ui.state.getRawParameterValue(prefix + suffix)->load()); };
+	instrument::ControlContext context{choice("geom"), choice("exciter"), choice("keytrack") != 0};
+	context.jingles = choice("jingles");
+	return instrument::ModuleControls::view("pos", context).heard;
+}
+
+std::vector<ui::TouchLine> BodyView::getLines() const
+{
+	auto all = lines;
+	for (auto &line : all)
+	{
+		line.from = line.from.transformedBy(placed);
+		line.to = line.to.transformedBy(placed);
+	}
+	return all;
+}
+
+std::optional<juce::Point<float>> BodyView::mark() const
+{
+	if (hand == nullptr || !pointed)
+		return std::nullopt;
+	const auto here = getLines();
+	const int line = hand->nearest(here, *pointed);
+	return line < 0 ? std::nullopt : std::optional(here[static_cast<std::size_t>(line)].nearestTo(*pointed));
+}
+
+void BodyView::point(std::optional<juce::Point<float>> place)
+{
+	const auto refresh = [this]
+	{
+		if (const auto at = mark())
+			repaint(juce::Rectangle<float>(MARK, MARK).expanded(3.0f).withCentre(*at).getSmallestIntegerContainer());
+	};
+	refresh();
+	pointed = place;
+	refresh();
+}
+
 void BodyView::mouseMove(const juce::MouseEvent &e)
 {
+	if (hand)
+		return point(e.position);
 	const int now = handleAt(e.position);
 	if (std::exchange(hovered, now) == now)
 		return;
@@ -152,12 +216,20 @@ void BodyView::mouseMove(const juce::MouseEvent &e)
 
 void BodyView::mouseExit(const juce::MouseEvent &)
 {
+	point(std::nullopt);
 	if (std::exchange(hovered, -1) != -1)
 		repaint();
 }
 
 void BodyView::mouseDown(const juce::MouseEvent &e)
 {
+	if (hand)
+	{
+		point(e.position);
+		if (!e.mods.isPopupMenu() && motion.pose().geom != instrument::GEOM_OFF)
+			hand->touch(getLines(), e.position);
+		return;
+	}
 	pulled = handleAt(e.position);
 	if (pulled < 0)
 		return;
@@ -179,6 +251,13 @@ void BodyView::mouseDown(const juce::MouseEvent &e)
 
 void BodyView::mouseDrag(const juce::MouseEvent &e)
 {
+	if (hand)
+	{
+		point(e.position);
+		if (!e.mods.isPopupMenu() && motion.pose().geom != instrument::GEOM_OFF)
+			hand->sweep(getLines(), e.position);
+		return;
+	}
 	if (pulled < 0 || pulled >= static_cast<int>(handles.size()))
 		return;
 	const auto h = handles[static_cast<std::size_t>(pulled)];
@@ -195,6 +274,8 @@ void BodyView::mouseDrag(const juce::MouseEvent &e)
 
 void BodyView::mouseUp(const juce::MouseEvent &)
 {
+	if (hand)
+		return hand->leave();
 	if (pulled < 0 || pulled >= static_cast<int>(handles.size()))
 		return;
 	const auto h = handles[static_cast<std::size_t>(std::exchange(pulled, -1))];

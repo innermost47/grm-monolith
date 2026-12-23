@@ -31,5 +31,6 @@ void bodies::drawString(BodySketch &s)
 	s.hold({cut.x - round - 3.0f, cut.y}, "", 1.0f, "thickness", -90.0f);
 	s.hold({x0 + w + 4.0f, CY}, "size", 75.0f, "", 1.0f);
 	s.hold({touch.x, CY - 38.0f}, "pos", w, "", 1.0f);
+	s.play({{x0, CY}, {x0 + w, CY}});
 	s.hold({CX, CY + 34.0f}, "", 1.0f, "tension", 120.0f);
 }

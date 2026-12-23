@@ -32,6 +32,7 @@ void bodies::drawTube(BodySketch &s)
 	s.hold({x0 + w + 8.0f, CY}, "size", 75.0f, "", 1.0f);
 	s.hold({CX, CY - half(0.5f) - 6.0f}, "", 1.0f, "thickness", -60.0f);
 	s.hold({x, CY + half(s.pose.strike) + 14.0f}, "pos", w, "", 1.0f);
+	s.play({{x0, CY}, {x0 + w, CY}});
 	if (cone)
 		s.hold({x0 + w, CY + half(1.0f) + 6.0f}, "", 1.0f, "shape", 60.0f);
 }

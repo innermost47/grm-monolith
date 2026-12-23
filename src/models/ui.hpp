@@ -69,6 +69,7 @@ namespace ui {
 		drone,
 		routeSteps,
 		routePitch,
+		hand,
 		count
 	};
 
@@ -240,6 +241,7 @@ namespace ui {
 		{IconId::drone, "drone.svg"},
 		{IconId::routeSteps, "route-steps.svg"},
 		{IconId::routePitch, "route-pitch.svg"},
+		{IconId::hand, "play-hand.svg"},
 		}
 	};
 
