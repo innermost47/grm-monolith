@@ -125,6 +125,8 @@ namespace instrument
 			// B follows E d^4: only the core bends.
 			if (ref.core > 0.0)
 				map.notes[k].bending = std::pow(ref.core / solved["diameter"], 4.0);
+			if (stopped)
+				map.notes[k].open = ref.hz;
 		}
 		map.stringSet = params.stringSet;
 		map.active = true;

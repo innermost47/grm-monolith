@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <cmath>
+#include "core/CoreConstants.hpp"
 #include "core/TableWoods.h"
 #include "models/BodyKind.hpp"
 #include "models/BodyShape.hpp"
@@ -8,6 +10,7 @@
 // The bodies of the string instruments. Sources, units and estimates: docs/STRING-BODIES.md.
 namespace instrument::body
 {
+	constexpr const char *PREFIX = "body_"; // of the knobs below
 	constexpr const char *KIND_ID = "body_kind", *WOOD_ID = "body_wood", *WIDTH_ID = "body_width", *THICKNESS_ID = "body_thickness",
 						 *ARCH_ID = "body_arch", *TENSION_ID = "body_tension", *DEPTH_ID = "body_depth", *HOLE_ID = "body_hole",
 						 *SEAT_ID = "body_seat", *BRIDGE_ID = "body_bridge", *LISTEN_ID = "body_listen";
@@ -31,11 +34,12 @@ namespace instrument::body
 	// Timoshenko), for a modulus of 1 GPa: an estimate, nobody has published the stiffness of a dried gourd.
 	constexpr double GOURD_WALL = 2000.0; // N
 
-	// Bone along its length: the middle of 15 to 24 GPa (bovine, Abdel-Wahab, Alam and Silberschmidt, Loughborough University,
-	// 2011), 1990 kg/m3. Its loss, with the joints of the bridge: an estimate.
+	// Bone along its length: the middle of 15 to 24 GPa (bovine, Abdel-Wahab, Alam and Silberschmidt, Journal of the Mechanical
+	// Behavior of Biomedical Materials 4(5), 2011), 1990 kg/m3. They measure a loss factor of 0.035 to 0.1 on fresh bone; that of
+	// a dried and polished bridge, with its joints, is an estimate.
 	constexpr double BONE_DENSITY = 1990.0, BONE_YOUNG = 19.5e9, BONE_LOSS = 0.02;
-	// Indian rosewood, The Wood Database.
-	constexpr double ROSEWOOD_DENSITY = 830.0, ROSEWOOD_YOUNG = 11.5e9;
+	// East Indian rosewood, The Wood Database.
+	constexpr double ROSEWOOD_DENSITY = 855.0, ROSEWOOD_YOUNG = 12.3e9;
 
 	// Bridges. Sitar: the three drawn with their tabli by Klaas Janssens, 6.8 to 8.3 cm wide, feet 0.65 to 0.9 cm wide and 2.5 to
 	// 3.4 cm long, 12 to 14 cm above the lower rim, that is in the middle of the free table. Every thickness is an estimate, as
@@ -58,11 +62,11 @@ namespace instrument::body
 	// usual sizes of a classical guitar. Guzheng: 163 x 34 cm, table 8 mm, both long walls holding it firmly (estimates).
 	constexpr BodyShape SHAPES[BodyKindCount] = {
 		{"No body", 1.0, 0.0, 0.0, 1.0, false, false, 0.0, {}, TableWoods::Tun, 0.34, 0.007, 0.025, 2500.0, 0.22, 0.0},
-		{"Sitar", 0.79, 0.0125, GOURD_WALL, 1.0, false, false, 0.67, SITAR_BRIDGE, TableWoods::Tun, 0.34, 0.007, 0.025, 2500.0, 0.22, 0.0},
-		{"Tanpura", 0.79, 0.0125, GOURD_WALL, 1.0, false, false, 0.67, TANPURA_BRIDGE, TableWoods::Tun, 0.41, 0.007, 0.028, 2500.0, 0.30, 0.0},
-		{"Sarod", 0.95, 0.005, 0.0, 1.0, false, true, 0.67, SAROD_BRIDGE, TableWoods::Goatskin, 0.25, 0.0004, 0.0, 2500.0, 0.17, 0.0},
-		{"Guitar", 0.80, 0.006, GUITAR_WALL, GUITAR_BRACES, false, false, 1.86, GUITAR_BRIDGE, TableWoods::Spruce, 0.365, 0.0025, 0.002, 2500.0, 0.095, 0.0425},
-		{"Guzheng", 4.60, 0.010, GUZHENG_WALL, 1.0, true, false, 0.90, GUZHENG_BRIDGE, TableWoods::Paulownia, 0.34, 0.008, 0.030, 2500.0, 0.09, 0.040},
+		{"Sitar body", 0.79, 0.0125, GOURD_WALL, 1.0, false, false, 0.67, SITAR_BRIDGE, TableWoods::Tun, 0.34, 0.007, 0.025, 2500.0, 0.22, 0.0},
+		{"Tanpura body", 0.79, 0.0125, GOURD_WALL, 1.0, false, false, 0.67, TANPURA_BRIDGE, TableWoods::Tun, 0.41, 0.007, 0.028, 2500.0, 0.30, 0.0},
+		{"Sarod body", 0.95, 0.005, 0.0, 1.0, false, true, 0.67, SAROD_BRIDGE, TableWoods::Goatskin, 0.25, 0.0004, 0.0, 2500.0, 0.17, 0.0},
+		{"Guitar body", 0.80, 0.006, GUITAR_WALL, GUITAR_BRACES, false, false, 1.86, GUITAR_BRIDGE, TableWoods::Spruce, 0.365, 0.0025, 0.002, 2500.0, 0.095, 0.0425},
+		{"Guzheng body", 4.60, 0.010, GUZHENG_WALL, 1.0, true, false, 0.90, GUZHENG_BRIDGE, TableWoods::Paulownia, 0.34, 0.008, 0.030, 2500.0, 0.09, 0.040},
 	};
 	constexpr bool known(int kind) { return kind > BodyNone && kind < BodyKindCount; }
 
@@ -71,6 +75,8 @@ namespace instrument::body
 	constexpr double LISTENING_DISTANCE = 1.0, LISTENING_TILT = 0.52, LISTENING_TURN = 0.79; // m, rad, rad
 	// The microphone there is at full scale for 1 Pa (94 dB), the level sound level calibrators work at.
 	constexpr double MICROPHONE_FULL_SCALE = 1.0; // Pa
+	// From there to the level of the modules, before the master's headroom.
+	inline const double MICROPHONE_GAIN = std::pow(10.0, -MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE) / MICROPHONE_FULL_SCALE;
 
 	constexpr double HIGHEST_HZ = 16000.0; // modes above it are left out
 	constexpr double STRING_BAND_HZ = 14000.0; // of a string on a jawari

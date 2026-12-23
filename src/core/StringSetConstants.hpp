@@ -1,13 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "models/StringSet.hpp"
 #include "core/CoreConstants.hpp"
+#include "core/PluckConstants.hpp"
+#include "models/BodyKind.hpp"
+#include "models/ExciterType.hpp"
+#include "models/MaterialId.hpp"
+#include "models/StringInstrument.hpp"
+#include "models/StringSet.hpp"
 
 namespace instrument::courses
 {
 	constexpr const char *NAMES[StringSetCount]{
 		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura", "Guzheng", "Sarod"};
+	// How each is played. Guitar: the sound hole ends a fifth of the string away from the bridge, and the hand stays between
+	// both. Sitar: the hand rests where the neck meets the gourd, 19 to 21 cm from the bridge on the drawings of Klaas Janssens,
+	// and the finger plucks a little nearer: 0.17 is an estimate, like the bow of the violin (3 cm) and the place of the harp,
+	// under the middle. Tanpura: Woodhouse, Euphonics 12.3. Guzheng: a seventh of the string (Zhang et al.). Sarod: by ear.
+	constexpr StringInstrument INSTRUMENTS[StringSetCount]{
+		{BodyNone, MATERIAL_STEEL, ExciterPluck, pluck::Classic, DEFAULT_STRIKE_POSITION},
+		{BodyGuitar, MATERIAL_NYLON, ExciterPluck, pluck::Nail, 0.20},
+		{BodyNone, MATERIAL_STEEL, ExciterBow, pluck::Classic, 0.09},
+		{BodyNone, MATERIAL_BRASS, ExciterPluck, pluck::Nail, 0.40},
+		{BodySitar, MATERIAL_STEEL, ExciterPluck, pluck::Mizrab, 0.17},
+		{BodyTanpura, MATERIAL_STEEL, ExciterPluck, pluck::Pad, 0.30},
+		{BodyGuzheng, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.143},
+		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.12}};
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;

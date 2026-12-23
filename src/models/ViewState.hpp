@@ -12,7 +12,7 @@ namespace instrument
 	enum class MainView { Overview, Focus, Stage, Gestures, Room, Look, Count }; // saved with the session: new ones at the end
 	inline constexpr const char *MAIN_VIEW_NAMES[static_cast<int>(MainView::Count)] = {"Overview", "Focus", "Stage", "Gestures", "Room", "Look"};
 	enum class FocusSide { Gestures, Breath, Listens, Count };
-	enum class FocusTopic { Sound, Source, Strings, Tarab, Chikari, Drum, Keys, Count }; // saved too
+	enum class FocusTopic { Sound, Source, Strings, Tarab, Chikari, Drum, Keys, Body, Count }; // saved too
 
 	// What the window shows, kept with the session: closing the window, the host's project or the Standalone finds it again.
 	// Written by the interface, read by whichever thread saves the session.

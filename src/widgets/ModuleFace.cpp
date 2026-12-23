@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "ModuleFace.h"
 #include "../PluginProcessor.h"
+#include "../core/BodyConstants.hpp"
 #include "../core/ModuleInstrument.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ModuleGeom.hpp"
@@ -16,6 +17,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }), power(context.state, prefix, ui::moduleColour(m)),
 	  body(context, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
+	  stand(context, m, instrument::body::KIND_ID), table(context, prefix + instrument::body::WOOD_ID, ui::moduleColour(m)),
 	  sounds(context, m), sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
 	power.addMouseListener(this, true);
@@ -23,6 +25,8 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
 	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &geom, &material, &exciter, &sides})
 		addAndMakeVisible(part);
+	addChildComponent(stand);
+	addChildComponent(table);
 	addAndMakeVisible(body);
 	body.setHead(HEAD);
 	body.toBack();
@@ -94,6 +98,9 @@ void ModuleFace::refresh()
 			addAndMakeVisible(*instrument);
 		}
 	}
+	stand.setVisible(!off && watcher.hasStringOptions() && !watcher.isPiano());
+	table.setVisible(stand.isVisible());
+	table.setEnabled(watcher.hasBody());
 	refreshPages();
 	breath.refresh();
 	resized();
@@ -127,6 +134,11 @@ void ModuleFace::resized()
 	};
 	pair(left.removeFromBottom(PILL), exciter, instrument.get());
 	left.removeFromBottom(6);
+	if (stand.isVisible())
+	{
+		pair(left.removeFromBottom(PILL), stand, &table);
+		left.removeFromBottom(6);
+	}
 	pair(left.removeFromBottom(PILL), geom, &material);
 	left.removeFromBottom(8);
 	picture = left;

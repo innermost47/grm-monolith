@@ -36,6 +36,7 @@ private:
 	const int module;
 	const juce::String prefix;
 	std::vector<ui::BodyHandle> handles;
+	juce::AffineTransform placed; // from the sheet they are drawn on
 	BodyMotion motion;
 	int head = 0;
 	juce::String note;

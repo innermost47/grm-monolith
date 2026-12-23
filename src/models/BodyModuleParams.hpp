@@ -100,6 +100,7 @@ namespace instrument
 		LfoParams &lfoAt(int slot) { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
+		bool pulledOff = false; // plucked by the finger that leaves it: `pos` is a share of what sounds, not of the whole string
 
 		// Whether the player's own mouth makes the sound.
 		bool usesMouth() const { return geom == GEOM_VOCAL_TRACT || (exciter == ExciterVoice && vocal.style != vocal::Legacy) || exciter == ExciterLips; }

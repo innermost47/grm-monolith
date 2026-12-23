@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModuleControls.h"
+#include "core/BodyConstants.hpp"
 #include "core/StringBridgeConstants.hpp"
 #include "core/Flutes.h"
 #include "core/MouthConstants.hpp"
@@ -56,6 +57,18 @@ namespace instrument
 			return m;
 		}
 
+		// The knobs of the body under the bridge, named as short as a knob is wide.
+		ControlView bodyKnob(const std::string &suffix, const ControlContext &context)
+		{
+			static const std::map<std::string, const char *> names = {{body::KIND_ID, "Body"}, {body::WOOD_ID, "Table"}, {body::WIDTH_ID, "Table Width"},
+				{body::THICKNESS_ID, "Thickness"}, {body::ARCH_ID, "Arch"}, {body::TENSION_ID, "Skin Tension"}, {body::DEPTH_ID, "Bowl Depth"},
+				{body::HOLE_ID, "Sound Hole"}, {body::SEAT_ID, "Bridge Seat"}, {body::BRIDGE_ID, "Bridge Height"}, {body::LISTEN_ID, "String / Body"}};
+			const bool string = context.geom == GEOM_STRING && context.keytrack && !context.piano, built = string && body::known(context.body);
+			const bool skin = built && body::SHAPES[context.body].skin;
+			const bool heard = suffix == body::KIND_ID ? string : suffix == body::ARCH_ID ? built && !skin : suffix == body::TENSION_ID ? skin : built;
+			return {names.at(suffix), suffix, heard};
+		}
+
 		std::string registryName(const std::string &suffix)
 		{
 			const std::string id = ParameterRegistry::modulePrefix(0) + suffix;
@@ -81,6 +94,8 @@ namespace instrument
 			return v;
 		}
 
+		if (suffix.rfind(body::PREFIX, 0) == 0)
+			return bodyKnob(suffix, context);
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
 		if (suffix == bridge::CURVE_ID)
 			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && !context.piano &&
@@ -153,7 +168,7 @@ namespace instrument
 		else if (suffix == "material")
 			v.heard = !air && !vocal;
 		else if (suffix == "pickup")
-			v.heard = !vocal;
+			v.heard = !vocal && (context.pickup || geom != GEOM_STRING || !keytrack || context.piano || !body::known(context.body));
 		else if (suffix == "tilt") // a column's wall losses outweigh the loss the tilt shapes
 			v.heard = (!air || e == ExciterLips) && !vocal;
 		else if (suffix == "detune")

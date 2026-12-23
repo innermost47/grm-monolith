@@ -3,6 +3,7 @@
 #include "core/BodySolver.h"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <deque>
 #include <iterator>
 #include <mutex>
@@ -71,6 +72,26 @@ namespace instrument
 								 table.towards(k, wave * kx, wave * ky)});
 			}
 			return modes;
+		}
+	}
+
+	namespace
+	{
+		BodyResponse responseOf(const Soundboard &body)
+		{
+			BodyResponse out;
+			for (int p = 0; p < BodyResponse::POINTS; ++p)
+			{
+				const double w = 2.0 * PI * BodyResponse::hzOf(p);
+				std::complex<double> sum;
+				for (int k = 0; k < body.count; ++k)
+				{
+					const double own = 2.0 * PI * body.frequency[k];
+					sum += body.port[k] * body.pressure[k] * w * w / std::complex<double>(own * own - w * w, 2.0 * body.loss[k] * w);
+				}
+				out.pressure[p] = static_cast<float>(std::abs(sum));
+			}
+			return out;
 		}
 	}
 
@@ -348,6 +369,7 @@ namespace instrument
 				}
 		}
 		out.plateCount = out.count;
+		out.response = figure->response = responseOf(out);
 		return {out, figure};
 	}
 }

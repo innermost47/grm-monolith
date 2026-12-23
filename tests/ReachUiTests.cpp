@@ -5,7 +5,9 @@
 #include "core/GestureConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/RoomKeyConstants.hpp"
+#include "core/TableWoods.h"
 #include "core/TemperamentConstants.hpp"
+#include "models/BodyKind.hpp"
 #include "models/DrumId.hpp"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
@@ -30,8 +32,9 @@ namespace
 
 	const std::vector<Instrument> INSTRUMENTS{
 		{"sitar", {{"geom", GEOM_STRING}, {"exciter", ExciterPluck}, {"keytrack", 1.0f}, {"string_set", Sitar}, {"tarab_enabled", 1.0f}, {"chikari_enabled", 1.0f}, {"voicing", 2.0f}}},
-		{"tanpura", {{"string_set", Tanpura}}},
-		{"piano", {{"exciter", ExciterStrike}, {"string_set", 0.0f}}},
+		{"tanpura", {{"string_set", Tanpura}, {"body_kind", BodyTanpura}}},
+		{"sarod", {{"string_set", Sarod}, {"body_kind", BodySarod}, {"body_wood", TableWoods::Goatskin}}},
+		{"piano", {{"exciter", ExciterStrike}, {"string_set", 0.0f}, {"body_kind", BodyNone}}},
 		{"bowed string", {{"exciter", ExciterBow}}},
 		{"drum", {{"exciter", ExciterStrike}, {"geom", GEOM_MEMBRANE}, {"drum", DrumDarbouka}}},
 		{"snare", {{"drum", 0.0f}, {"snares", 0.5f}}},

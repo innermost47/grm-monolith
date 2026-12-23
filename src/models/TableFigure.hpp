@@ -3,10 +3,11 @@
 #pragma once
 #include <array>
 #include <vector>
+#include "models/BodyResponse.hpp"
 
 namespace instrument
 {
-	// How the table of a body moves in each of its lowest modes, seen from above, for whoever draws it.
+	// How the table of a body moves in each of its lowest modes, seen from above, and what it sends, for whoever draws it.
 	struct TableFigure
 	{
 		static constexpr int SIDE = 33, MODES = 24; // points across and along the free table, and modes
@@ -18,5 +19,6 @@ namespace instrument
 			std::array<float, SIDE * SIDE> shape{}; // from the tail to the neck, left to right; 0 out of the table
 		};
 		std::vector<Mode> modes;
+		BodyResponse response; // of the whole body
 	};
 }

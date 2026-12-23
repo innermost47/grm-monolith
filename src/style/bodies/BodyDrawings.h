@@ -7,6 +7,7 @@
 namespace bodies
 {
 	void drawString(BodySketch &s);
+	void drawInstrument(BodySketch &s); // a string on a body somebody built
 	void drawBar(BodySketch &s);
 	void drawMembrane(BodySketch &s);
 	void drawBell(BodySketch &s);

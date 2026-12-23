@@ -9,6 +9,13 @@
 
 namespace instrument
 {
+	namespace
+	{
+		// A place on the instrument, seen from a string a finger makes `shorter`: the hand that plucks stays where it is, and
+		// never comes nearer to the finger than it is to the bridge on the open string.
+		double kept(double at, double shorter) { return std::clamp(at * shorter, at, std::max(at, 1.0 - at)); }
+	}
+
 	BodyModuleParams NoteScaling::apply(const BodyModuleParams &params, const NoteMap &map, double frequency)
 	{
 		if (!map.active || !(frequency > 0.0))
@@ -30,6 +37,13 @@ namespace instrument
 			q.size *= std::exp(scale.logSize) * std::sqrt(params.tension / DEFAULT_BODY_TENSION)
 					  * DEFAULT_BODY_THICKNESS / params.thickness
 					  * Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + index) / frequency;
+			if (map.bodied() && scale.open > 0.0)
+			{
+				const double shorter = std::max(1.0, frequency / scale.open);
+				if (!params.pulledOff)
+					q.pos = kept(params.pos, shorter);
+				q.pickup = kept(params.pickup, shorter);
+			}
 			return q;
 		}
 		const int lower = std::min(static_cast<int>(position), NOTE_MAP_SIZE - 2);

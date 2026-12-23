@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
+#include "../light/TableRipple.h"
 #include "../models/BodyPose.hpp"
-#include "UiContext.h"
+#include "BodyFigure.h"
 
 // How the body of a module looks now, for whoever draws it: its measures as the knobs and the gestures make them, how much it
 // moves, its light, the air of who blows.
@@ -21,12 +22,15 @@ public:
 
 private:
 	void read();
+	void readTable(); // the body under the bridge, for a string that has one
 	float share(const char *suffix) const; // of the knob's travel, the gesture that moves it with it
 
 	UiContext &ui;
 	const int module;
 	const juce::String prefix;
 	ui::BodyPose now;
+	BodyFigure figure;
+	instrument::light::TableRipple ripple;
 	std::vector<float> shown; // the measures last drawn
 	float breath = -1.0f;
 	bool drawing = false, lit = false;

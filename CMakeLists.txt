@@ -279,6 +279,7 @@ target_sources(GrmMonolith PRIVATE
     src/services/UpdateChecker.cpp
     src/widgets/AnalogSwitch.cpp
     src/light/Halo.cpp
+    src/light/TableRipple.cpp
     src/widgets/BodyMotion.cpp
     src/widgets/BodyView.cpp
     src/widgets/BreathPanel.cpp
@@ -364,10 +365,12 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/TrackLane.cpp
     src/widgets/TransportBar.cpp
     src/widgets/LibraryMenu.cpp
+    src/widgets/ResponseView.cpp
     src/widgets/TuningColumn.cpp
     src/widgets/TuningMenu.cpp
     src/widgets/TuningScale.cpp
     src/widgets/WaveView.cpp
+    src/widgets/pages/BodyPage.cpp
     src/widgets/pages/ChikariPage.cpp
     src/widgets/pages/DrumPage.cpp
     src/widgets/pages/KeysPage.cpp
@@ -391,6 +394,8 @@ target_sources(GrmMonolith PRIVATE
     src/style/Textures.cpp
     src/style/bodies/BarDrawing.cpp
     src/style/bodies/BellDrawing.cpp
+    src/style/bodies/InstrumentDrawing.cpp
+    src/style/bodies/InstrumentPlan.cpp
     src/style/bodies/MembraneDrawing.cpp
     src/style/bodies/MouthDrawing.cpp
     src/style/bodies/PlateDrawing.cpp

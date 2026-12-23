@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "SettingsPage.h"
+#include <algorithm>
 #include "../../core/ParameterRegistry.h"
 
 namespace
@@ -66,6 +67,11 @@ void SettingsPage::knobs(std::initializer_list<const char *> suffixes)
 {
 	for (const char *suffix : suffixes)
 		heard.emplace_back(&knob(suffix, {}), suffix);
+}
+
+ParamKnob &SettingsPage::dial(const juce::String &suffix)
+{
+	return *std::find_if(heard.begin(), heard.end(), [&suffix](const auto &one) { return suffix == juce::String(one.second); })->first;
 }
 
 ParamSwitch &SettingsPage::toggle(const juce::String &suffix, const juce::String &caption, const juce::String &tip)

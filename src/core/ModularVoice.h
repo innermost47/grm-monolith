@@ -66,7 +66,8 @@ namespace instrument
 		void sustainRelease();
 		void applyPedal(double lift);
 		void follow(const GestureSource *source) { gestureSource = source; }
-		bool onBridge(int module, double lift) const;
+		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy.
+		bool onBridge(int module, double lift, bool answering) const;
 		void updateLiveParams(const Model &model, double sampleRate);
 		// Fades one module out and lets its key go: the instrument that played it is gone.
 		void dropModule(int moduleIdx);
@@ -101,7 +102,7 @@ namespace instrument
 		const Lungs *lungs(int module) const { return active ? exciters[module].lungs() : nullptr; }
 		unsigned takeStrokes(int module) { return std::exchange(struckKeys[module], 0u); }
 		unsigned takeAttacks(int module) { return std::exchange(attacks[module], 0u); } // how many since the last call
-		void shine(SoundLight &light) const; // adds what each of its bodies sounds
+		void shine(SoundLight &light, const Model &model) const; // adds what each of its bodies sounds
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:

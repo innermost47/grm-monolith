@@ -7,11 +7,23 @@
 #include <cstdio>
 #include <exception>
 #include <initializer_list>
+#include <memory>
+#include <string>
+#include <juce_audio_basics/juce_audio_basics.h>
 #include "core/BodyConstants.hpp"
 #include "core/BodyDesigns.h"
 #include "core/BodySolver.h"
 #include "core/CoreConstants.hpp"
+#include "core/Engine.h"
+#include "core/NetworkSolver.h"
+#include "core/NoteScaling.h"
+#include "core/ParameterRegistry.h"
+#include "core/StringSetConstants.hpp"
 #include "core/TableModes.h"
+#include "core/Tuning.h"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
+#include "support/TestConstants.hpp"
 
 namespace grmtest
 {
@@ -123,6 +135,68 @@ namespace grmtest
 		}
 
 		// Every corner of the knobs is a body, for every kind.
+		// Mean level (dBFS) of a string nobody plays, shaken by the one a key plucks on another module, which is not heard.
+		double answers(int kind)
+		{
+			auto s = ParameterRegistry::defaults();
+			for (const char *module : {"m1_", "m2_"})
+			{
+				s.values[std::string(module) + "geom"] = static_cast<float>(GEOM_STRING);
+				s.values[std::string(module) + "exciter"] = static_cast<float>(ExciterPluck);
+			}
+			s.values[std::string("m1_") + body::KIND_ID] = static_cast<float>(kind);
+			s.values[std::string("m1_") + "keyboard"] = 0.0f;
+			s.values["m2_out_mix"] = 0.0f;
+			s.values["coup_1_2"] = 0.3f;
+			s.values[ROOM_ON_ID] = 0.0f;
+			auto engine = std::make_unique<Engine>();
+			auto model = std::make_unique<Model>();
+			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
+			NetworkSolver::solve(s, DEFAULT_SAMPLE_RATE, *model);
+			engine->updateModel(*model);
+			engine->noteOn(57, 0.8f);
+			juce::AudioBuffer<float> buffer(RENDER_CHANNELS, static_cast<int>(DEFAULT_SAMPLE_RATE));
+			buffer.clear();
+			engine->render(buffer);
+			return 20.0 * std::log10(buffer.getRMSLevel(0, 0, buffer.getNumSamples()) + 1e-15);
+		}
+
+		bool sympathy()
+		{
+			const double alone = answers(BodyNone), body = answers(BodySitar);
+			std::printf("  a string that only answers: %.1f dBFS, on a body %.1f dBFS\n", alone, body);
+			return alone > -70.0 && std::abs(body - alone) < 20.0;
+		}
+
+		// The hand that plucks stays where it is on the instrument while the other one shortens the string.
+		bool handStays()
+		{
+			constexpr double AT = 0.2;
+			bool ok = true;
+			for (int set : {static_cast<int>(Sitar), static_cast<int>(Tanpura)})
+				for (int kind : {static_cast<int>(BodyNone), static_cast<int>(BodySitar)})
+				{
+					auto s = ParameterRegistry::defaults();
+					s.values["m1_geom"] = static_cast<float>(GEOM_STRING);
+					s.values["m1_string_set"] = static_cast<float>(set);
+					s.values["m1_pos"] = static_cast<float>(AT);
+					s.values[std::string("m1_") + body::KIND_ID] = static_cast<float>(kind);
+					auto model = std::make_unique<Model>();
+					NetworkSolver::solve(s, DEFAULT_SAMPLE_RATE, *model);
+					const int open = set == Sitar ? courses::SITAR_KEYS[courses::SITAR_COUNT - 1] : courses::TANPURA_KEYS[courses::TANPURA_COUNT - 1];
+					const bool stays = set == Sitar && kind != BodyNone;
+					for (int above : {0, 5, 12, 40})
+					{
+						const auto played = NoteScaling::apply(model->modules[0], model->noteMaps[0], Tuning::noteFrequency(open + above));
+						const double wanted = stays ? std::min(AT * std::exp2(above / 12.0), 1.0 - AT) : AT;
+						ok &= std::abs(played.pos - wanted) < 1e-6;
+						if (stays)
+							std::printf("  %d semitones above the open string: plucked at %.3f of what sounds\n", above, played.pos);
+					}
+				}
+			return ok;
+		}
+
 		bool corners()
 		{
 			constexpr double CM = 1e-2, MM = 1e-3;
@@ -166,6 +240,8 @@ namespace grmtest
 		check(guitar(), "The two lowest modes of a guitar");
 		check(behaves(), "Thicker, domed, wider, deeper, heavier");
 		check(corners(), "Any size a knob can ask for");
+		check(sympathy(), "A string that moves by sympathy is heard through its body");
+		check(handStays(), "The plucking hand stays in place on a string that a finger stops");
 		return ok;
 	}
 }

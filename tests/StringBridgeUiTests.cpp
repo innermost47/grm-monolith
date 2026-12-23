@@ -62,8 +62,9 @@ namespace
 		bool ok = true;
 		for (auto type : {ExciterStrike, ExciterPluck})
 		{
-			b.turn("m1_exciter", type);
-			b.choose("m1_string_set", ClassicalGuitar); // under the picture
+			b.choose("m1_string_set", ClassicalGuitar); // under the picture: it comes with the nail that plucks it
+			ok &= held(b.value("m1_exciter") == ExciterPluck, __LINE__);
+			b.turn("m1_exciter", type); // and is struck all the same if one wants to
 			ok &= held(turnTo(b.editor, "Strings") && b.shown("m1_string_course") && b.shown("m1_string_bridge") && b.shown("m1_jawari_thread"), __LINE__);
 			for (const auto *id : {"m1_lid_closed", "m1_player_side", "m1_board_solo"})
 				ok &= held(b.shown(id) == (type == ExciterStrike), __LINE__);

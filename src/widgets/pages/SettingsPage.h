@@ -37,6 +37,7 @@ protected:
 	ParamKnob &knob(const juce::String &suffix, const juce::String &caption, const juce::String &tip = {});
 	// Knobs of the module that belong to the subject: named and shown as the body and the exciter say (ModuleControls).
 	void knobs(std::initializer_list<const char *> suffixes);
+	ParamKnob &dial(const juce::String &suffix); // one of those
 	ParamSwitch &toggle(const juce::String &suffix, const juce::String &caption, const juce::String &tip = {});
 	juce::TextButton &button(const juce::String &text, std::function<void()> onClick, const juce::String &tip = {});
 	// Takes the height the rest leaves, between two bounds.

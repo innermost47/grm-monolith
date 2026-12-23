@@ -667,9 +667,9 @@ namespace instrument
 				bodies[i].setExtraDamping(moduleDamper[i] * (1.0 - lift), dt);
 	}
 
-	bool ModularVoice::onBridge(int module, double lift) const
+	bool ModularVoice::onBridge(int module, double lift, bool answering) const
 	{
-		return active && !isFading() && awake[module] && !dropped[module] && moduleHasNote[module] &&
+		return active && !isFading() && (answering ? !asleep(module) : awake[module]) && !dropped[module] && moduleHasNote[module] &&
 			   (moduleHeld[module] || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0);
 	}
 
@@ -750,6 +750,7 @@ namespace instrument
 		{
 			params.pick = m.noteMaps[i].finger;
 			params.pos = fingerPosition[i];
+			params.pulledOff = true;
 		}
 		if (moduleStrikeZone[i] >= 0.0)
 			params.pos = PARAM_POSITION_MIN + moduleStrikeZone[i] * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
@@ -980,13 +981,13 @@ namespace instrument
 		return false;
 	}
 
-	void ModularVoice::shine(SoundLight &light) const
+	void ModularVoice::shine(SoundLight &light, const Model &m) const
 	{
 		if (!active)
 			return;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (!asleep(i))
-				bodies[i].shine(light.modules[static_cast<std::size_t>(i)], dt, fadeGain * moduleGain[i], bells[i].open() || headAir[i].enabled());
+				bodies[i].shine(light.modules[static_cast<std::size_t>(i)], dt, m.noteMaps[i].path(fadeGain * moduleGain[i]), bells[i].open() || headAir[i].enabled());
 	}
 
 	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)

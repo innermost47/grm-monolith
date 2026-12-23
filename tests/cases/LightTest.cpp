@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <memory>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "core/BodyConstants.hpp"
 #include "core/Engine.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
@@ -14,6 +15,7 @@
 #include "light/PitchColour.h"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
+#include "support/ExactSpectrum.h"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -39,12 +41,14 @@ namespace grmtest
 			SoundLight seen;
 			int pictures = 0;
 			double power = 0.0; // of the last moments rendered
+			std::vector<double> sound; // all that was rendered last, on the left
 
-			explicit Rig(int geom = GEOM_STRING, int exciter = ExciterPluck)
+			explicit Rig(int geom = GEOM_STRING, int exciter = ExciterPluck, int body = BodyNone)
 			{
 				auto s = ParameterRegistry::defaults();
 				s.values["m1_geom"] = static_cast<float>(geom);
 				s.values["m1_exciter"] = static_cast<float>(exciter);
+				s.values[std::string("m1_") + body::KIND_ID] = static_cast<float>(body);
 				s.values["m2_geom"] = 0.0f;
 				s.values["m1_out_mix"] = 0.5f;
 				s.values["m1_distance"] = 1.0f; // m, where it is heard as loud as its meter shows
@@ -59,12 +63,14 @@ namespace grmtest
 			{
 				juce::AudioBuffer<float> buffer(RENDER_CHANNELS, block);
 				pictures = 0;
+				sound.clear();
 				const int blocks = static_cast<int>(seconds * DEFAULT_SAMPLE_RATE / block), last = std::max(1, static_cast<int>(LISTENED * DEFAULT_SAMPLE_RATE / block));
 				double sum = 0.0;
 				for (int b = 0; b < blocks; ++b)
 				{
 					buffer.clear();
 					engine->render(buffer);
+					sound.insert(sound.end(), buffer.getReadPointer(0), buffer.getReadPointer(0) + block);
 					if (b >= blocks - last)
 						for (int i = 0; i < block; ++i)
 							for (int c = 0; c < RENDER_CHANNELS; ++c)
@@ -119,6 +125,47 @@ namespace grmtest
 			rig.engine->noteOff(64);
 			rig.play(6.0);
 			ok &= expect(rig.whole() < 1e-8, "the light dies with the sound");
+			return ok;
+		}
+
+		// On a body, the partials that shine are those the body sends, as loud as it sends them.
+		bool throughItsBody()
+		{
+			constexpr double WINDOW = 0.08, SEEN_DB = -30.0;
+			constexpr int KEY = 57;
+			bool ok = true;
+			for (int body : {static_cast<int>(BodySitar), static_cast<int>(BodyGuitar)})
+			{
+				Rig rig(GEOM_STRING, ExciterPluck, body);
+				rig.engine->noteOn(KEY, 0.8f);
+				rig.play(0.4);
+				const auto length = static_cast<std::size_t>(WINDOW * DEFAULT_SAMPLE_RATE);
+				std::vector<double> last(rig.sound.end() - static_cast<std::ptrdiff_t>(length), rig.sound.end());
+				for (std::size_t i = 0; i < length; ++i)
+					last[i] *= 0.5 - 0.5 * std::cos(2.0 * PI * static_cast<double>(i) / static_cast<double>(length));
+				const auto spectrum = ExactSpectrum::power(last);
+				const auto heardAt = [&](double hz)
+				{
+					double sum = 0.0;
+					for (int bin = -2; bin <= 2; ++bin)
+						sum += spectrum[static_cast<std::size_t>(std::lround(hz * WINDOW)) + bin];
+					return sum;
+				};
+				const auto &pitches = rig.seen.modules[0].pitches;
+				double most = 0.0, worst = 0.0;
+				for (const auto &pitch : pitches)
+					most = std::max(most, static_cast<double>(pitch.power));
+				std::vector<double> gaps;
+				for (const auto &pitch : pitches)
+					if (pitch.power > most * std::pow(10.0, SEEN_DB / 10.0) && pitch.loudest > 0.9f * pitch.power)
+						gaps.push_back(10.0 * std::log10(heardAt(pitch.hz) / pitch.power));
+				double mean = 0.0;
+				for (const double gap : gaps)
+					mean += gap / static_cast<double>(gaps.size());
+				for (const double gap : gaps)
+					worst = std::max(worst, std::abs(gap - mean));
+				ok &= expect(gaps.size() >= 5 && worst < 3.0, "%.0f partials through a body: the light of each is within %.1f dB of its sound", static_cast<double>(gaps.size()), worst);
+			}
 			return ok;
 		}
 
@@ -193,7 +240,7 @@ namespace grmtest
 	bool LightTest::run()
 	{
 		std::printf("--- %s ---\n", name());
-		const bool ok = followsTheSound() & everyBlockSize() & everyBody() & colours() & board();
+		const bool ok = followsTheSound() & throughItsBody() & everyBlockSize() & everyBody() & colours() & board();
 		std::printf("--- %s: %s\n", name(), ok ? "PASSED" : "FAILED");
 		return ok;
 	}

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <atomic>
 #include <functional>
 #include <string>
 #include "../models/ControlView.hpp"
@@ -25,6 +26,8 @@ public:
 	bool hasSnares() const;
 	bool hasMouth() const; // the body is a player's mouth
 	bool bodyOff() const;
+	bool isPiano() const;
+	bool hasBody() const; // a string standing on one somebody built
 	int body() const; // GEOM_OFF while the module is switched off
 	int stringSet() const { return read("string_set"); }
 	int drum() const;
@@ -33,14 +36,16 @@ public:
 	instrument::ControlView view(const std::string &suffix) const;
 
 private:
-	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }
+	void parameterChanged(const juce::String &id, float value) override;
 	void handleAsyncUpdate() override;
 	int read(const char *suffix) const;
+	float read(const char *suffix, float none) const; // as it is, or `none` when the module has no such knob
 
 	juce::AudioProcessorValueTreeState &apvts;
 	juce::String prefix;
 	std::function<void()> onChange;
 	bool module = false;
+	std::atomic<bool> pickup{true}; // whether the string itself is heard
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModuleControlWatcher)
 };

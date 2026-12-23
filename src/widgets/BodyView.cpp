@@ -46,16 +46,16 @@ void BodyView::frame(double elapsed)
 
 void BodyView::paint(juce::Graphics &g)
 {
-	const BodySketch sketch(motion.pose());
 	const auto area = drawing();
+	const BodySketch sketch(motion.pose(), area);
 	motion.paintHalo(g, area.getCentre(), HALO * juce::jmin(area.getWidth(), static_cast<float>(getHeight())));
-	sketch.paint(g, area);
+	sketch.paint(g);
 	handles = area.getHeight() >= HELD_FROM ? sketch.getHandles() : std::vector<ui::BodyHandle>();
-	const auto place = BodySketch::placedIn(area);
+	placed = sketch.placed();
 	const auto &p = ui::palette();
 	for (int i = 0; i < static_cast<int>(handles.size()); ++i)
 	{
-		const auto spot = juce::Rectangle<float>(HANDLE, HANDLE).expanded(i == hovered || i == pulled ? 2.0f : 0.0f).withCentre(handles[static_cast<std::size_t>(i)].at.transformedBy(place));
+		const auto spot = juce::Rectangle<float>(HANDLE, HANDLE).expanded(i == hovered || i == pulled ? 2.0f : 0.0f).withCentre(handles[static_cast<std::size_t>(i)].at.transformedBy(placed));
 		g.setColour(i == hovered || i == pulled ? ui::moduleColour(module) : ui::moduleWell(module));
 		g.fillEllipse(spot);
 		g.setColour(juce::Colour(p.warmWhite));
@@ -83,11 +83,10 @@ void BodyView::paint(juce::Graphics &g)
 
 int BodyView::handleAt(juce::Point<float> position) const
 {
-	const auto place = BodySketch::placedIn(drawing());
 	int nearest = -1;
 	float best = REACH;
 	for (std::size_t i = 0; i < handles.size(); ++i)
-		if (const float d = handles[i].at.transformedBy(place).getDistanceFrom(position); d < best)
+		if (const float d = handles[i].at.transformedBy(placed).getDistanceFrom(position); d < best)
 		{
 			best = d;
 			nearest = static_cast<int>(i);
@@ -99,7 +98,7 @@ std::optional<juce::Point<float>> BodyView::handleOf(const juce::String &suffix)
 {
 	for (const auto &h : handles)
 		if (suffix == juce::String(h.across) || suffix == juce::String(h.along))
-			return h.at.transformedBy(BodySketch::placedIn(drawing()));
+			return h.at.transformedBy(placed);
 	return std::nullopt;
 }
 
@@ -154,7 +153,7 @@ void BodyView::mouseDrag(const juce::MouseEvent &e)
 	if (pulled < 0 || pulled >= static_cast<int>(handles.size()))
 		return;
 	const auto h = handles[static_cast<std::size_t>(pulled)];
-	const float scale = juce::jmax(0.01f, BodySketch::placedIn(drawing()).getScaleFactor());
+	const float scale = juce::jmax(0.01f, placed.getScaleFactor());
 	const auto way = e.getOffsetFromDragStart().toFloat() / scale;
 	const auto turn = [this](const std::string &suffix, float value)
 	{

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "models/StringSet.hpp"
 #include "ModuleControlWatcher.h"
+#include "../core/BodyConstants.hpp"
 #include "../core/ModuleControls.h"
 #include "../core/ModulePower.hpp"
 #include "../core/CoreConstants.hpp"
@@ -17,7 +18,7 @@
 
 namespace
 {
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::body::KIND_ID, instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -28,6 +29,15 @@ ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &s
 		return;
 	for (const auto *suffix : WATCHED)
 		apvts.addParameterListener(prefix + suffix, this);
+	pickup = read(instrument::body::LISTEN_ID, 1.0f) < 1.0f;
+}
+
+void ModuleControlWatcher::parameterChanged(const juce::String &id, float value)
+{
+	// Sliding from the string to its body changes nothing here until one of them is no longer heard.
+	if (id.endsWith(instrument::body::LISTEN_ID) && pickup.exchange(value < 1.0f) == (value < 1.0f))
+		return;
+	triggerAsyncUpdate();
 }
 
 ModuleControlWatcher::~ModuleControlWatcher()
@@ -44,6 +54,16 @@ int ModuleControlWatcher::read(const char *suffix) const
 	const auto *value = apvts.getRawParameterValue(prefix + suffix);
 	return value != nullptr ? static_cast<int>(std::lround(value->load())) : 0;
 }
+
+float ModuleControlWatcher::read(const char *suffix, float none) const
+{
+	const auto *value = apvts.getRawParameterValue(prefix + suffix);
+	return value != nullptr ? value->load() : none;
+}
+
+bool ModuleControlWatcher::isPiano() const { return exciter() == instrument::ExciterStrike && read("shape", 0.0f) > 0.0f; }
+
+bool ModuleControlWatcher::hasBody() const { return hasStringOptions() && !isPiano() && instrument::body::known(read(instrument::body::KIND_ID)); }
 
 int ModuleControlWatcher::body() const
 {
@@ -91,7 +111,8 @@ bool ModuleControlWatcher::hasDirectInput() const
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {
 	return instrument::ModuleControls::view(suffix, {body(), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
-		read("string_set"), read("string_bridge"), exciter() == instrument::ExciterStrike && apvts.getRawParameterValue(prefix + "shape")->load() > 0.0f, read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER), read(instrument::flutes::PARAMETER)});
+		read("string_set"), read("string_bridge"), isPiano(), read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER), read(instrument::flutes::PARAMETER),
+		read(instrument::body::KIND_ID), pickup.load()});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()

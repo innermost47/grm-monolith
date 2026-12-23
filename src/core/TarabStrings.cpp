@@ -163,7 +163,7 @@ namespace instrument
 				modes[i * MODES_PER_MODULE + k].move(distance);
 	}
 
-	void TarabStrings::shine(ModuleLight &light, double gain) const
+	void TarabStrings::shine(ModuleLight &light, const SoundPath &path) const
 	{
 		if (!moving)
 			return;
@@ -171,9 +171,9 @@ namespace instrument
 			for (int k = 0; k < counts[i]; ++k)
 			{
 				const auto &m = modes[i * MODES_PER_MODULE + k];
-				const double heard = gain * pickups[i * MODES_PER_MODULE + k];
-				if (const double power = 0.5 * heard * heard * (m.x * m.x + m.v * m.v); power > 0.0)
-					light.add(std::atan2(m.sine, m.cosine) * rate / (2.0 * PI), power, k);
+				const double hz = std::atan2(m.sine, m.cosine) * rate / (2.0 * PI), swing = std::hypot(m.x, m.v);
+				if (const double power = path.power(hz, pickups[i * MODES_PER_MODULE + k] * swing, m.port * swing); power > 0.0)
+					light.add(hz, power, k);
 			}
 	}
 

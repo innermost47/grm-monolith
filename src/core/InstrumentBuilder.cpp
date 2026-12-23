@@ -3,11 +3,16 @@
 #include "InstrumentBuilder.h"
 #include "../models/ExciterType.hpp"
 #include "../models/ModuleGeom.hpp"
+#include "../models/StringSet.hpp"
+#include "BodyConstants.hpp"
+#include "BodyDesigns.h"
 #include "DrumConstants.hpp"
 #include "FluteConstants.hpp"
 #include "Flutes.h"
 #include "JingleConstants.hpp"
 #include "ShakeConstants.hpp"
+#include "StringBridgeConstants.hpp"
+#include "StringSetConstants.hpp"
 #include "VocalConstants.hpp"
 
 namespace instrument
@@ -17,14 +22,49 @@ namespace instrument
 		knobs.set(suffix, choice);
 		if (suffix == vocal::SINGER_ID) // every singer has a tract, the first one too
 			knobs.set("size", vocal::TRACT_LENGTHS[choice]);
+		if (suffix == "string_set")
+			strings(knobs, choice);
 		if (choice == 0) // the body as it is
 			return;
+		if (suffix == body::KIND_ID)
+			body(knobs, choice);
 		if (suffix == drums::PARAMETER)
 			drum(knobs, choice);
 		else if (suffix == jingles::PARAMETER)
 			bells(knobs, choice);
 		else if (suffix == flutes::PARAMETER)
 			flute(knobs, choice);
+	}
+
+	// Its strings as they were measured, on what they stand on, under the hand that plays them.
+	void InstrumentBuilder::strings(const KnobWriter &knobs, int set)
+	{
+		const auto &built = courses::INSTRUMENTS[set];
+		body(knobs, built.body);
+		if (set == GenericStrings)
+			return;
+		knobs.set("material", built.material);
+		knobs.set("size", DEFAULT_BODY_SIZE);
+		knobs.set("thickness", DEFAULT_BODY_THICKNESS);
+		knobs.set("tension", DEFAULT_BODY_TENSION);
+		knobs.set("loss", DEFAULT_BODY_LOSS); // of a metal wire in the air (docs/STRING-BODIES.md)
+		knobs.set("tilt", 0.0);
+		knobs.set("pitch", 0.0);
+		for (const char *own : {"string_bridge", bridge::THREAD_ID}) // the ones it is built with
+			knobs.set(own, 0.0);
+		knobs.set(bridge::CURVE_ID, 1.0);
+		knobs.set("exciter", built.exciter);
+		if (built.exciter == ExciterPluck)
+			knobs.set(pluck::TOOL, built.tool);
+		knobs.set("pos", built.place);
+	}
+
+	void InstrumentBuilder::body(const KnobWriter &knobs, int kind)
+	{
+		if (kind == BodyNone)
+			return knobs.set(body::KIND_ID, kind);
+		for (const auto &[knob, value] : BodyDesigns::knobsOf(BodyDesigns::usual(kind)))
+			knobs.set(knob, value);
 	}
 
 	void InstrumentBuilder::drum(const KnobWriter &knobs, int id)

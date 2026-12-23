@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "Halo.h"
 #include <cmath>
-#include "PitchColour.h"
+#include "ScreenColour.h"
 
 namespace instrument::light
 {
@@ -15,11 +15,6 @@ namespace instrument::light
 		constexpr float REST_EXPOSURE = 0.35f, REST = 0.34f;
 		constexpr double RING_SECONDS = 0.9;			// from the body to the rim
 		constexpr float RING_FROM = 0.25f, RING_ALPHA = 0.4f;
-
-		juce::Colour seen(const LinearColour &c)
-		{
-			return juce::Colour::fromFloatRGBA(PitchColour::encoded(c.r), PitchColour::encoded(c.g), PitchColour::encoded(c.b), 1.0f);
-		}
 	}
 
 	bool Halo::moves(const LightBoard::Module &light) { return light.loudness > 0.0f || (light.ages.front() >= 0.0 && light.ages.front() < RING_SECONDS); }
@@ -57,7 +52,7 @@ namespace instrument::light
 				still += glows[k].still * share;
 			}
 			const float own = -FULL * std::expm1(-EXPOSURE * sounding), rest = -REST * std::expm1(-REST_EXPOSURE * still) * (1.0f - own), alpha = own + rest;
-			const auto tint = sounding > 0.0f ? module.interpolatedWith(seen(colour * (1.0f / sounding)), own / alpha) : module;
+			const auto tint = sounding > 0.0f ? module.interpolatedWith(screenColour(colour * (1.0f / sounding)), own / alpha) : module;
 			gradient.addColour(along, tint.withAlpha(alpha));
 		}
 		g.setGradientFill(gradient);

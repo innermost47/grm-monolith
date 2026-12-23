@@ -4,6 +4,7 @@
 #include "../../core/StringSetConstants.hpp"
 #include "../../models/ModuleGeom.hpp"
 #include "../KnobSheet.h"
+#include "BodyPage.h"
 #include "ChikariPage.h"
 #include "DrumPage.h"
 #include "KeysPage.h"
@@ -23,6 +24,8 @@ std::vector<FocusTopic> ModulePages::of(const ModuleControlWatcher &watcher)
 	if (watcher.hasStringOptions())
 	{
 		topics.push_back(FocusTopic::Strings);
+		if (!watcher.isPiano())
+			topics.push_back(FocusTopic::Body);
 		topics.push_back(FocusTopic::Tarab);
 		if (instrument::courses::hasChikari(static_cast<instrument::StringSet>(watcher.stringSet())))
 			topics.push_back(FocusTopic::Chikari);
@@ -39,6 +42,7 @@ juce::String ModulePages::nameOf(FocusTopic topic, const ModuleControlWatcher &w
 	{
 	case FocusTopic::Source: return SourcePage::nameOf(watcher.exciter());
 	case FocusTopic::Strings: return "Strings";
+	case FocusTopic::Body: return "Body";
 	case FocusTopic::Tarab: return "Tarab";
 	case FocusTopic::Chikari: return "Chikari";
 	case FocusTopic::Drum: return "Drum";
@@ -53,6 +57,7 @@ std::unique_ptr<ModulePage> ModulePages::make(FocusTopic topic, UiContext &conte
 	{
 	case FocusTopic::Source: return std::make_unique<SourcePage>(context, watcher, module);
 	case FocusTopic::Strings: return std::make_unique<StringsPage>(context, watcher, module);
+	case FocusTopic::Body: return std::make_unique<BodyPage>(context, watcher, module);
 	case FocusTopic::Tarab: return std::make_unique<TarabPage>(context, watcher, module);
 	case FocusTopic::Chikari: return std::make_unique<ChikariPage>(context, watcher, module);
 	case FocusTopic::Drum: return std::make_unique<DrumPage>(context, watcher, module);

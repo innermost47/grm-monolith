@@ -10,12 +10,6 @@
 
 namespace instrument
 {
-	namespace
-	{
-		// From what a microphone in front of a body measures (Pa) to the level of the modules, before the master's headroom.
-		const double MICROPHONE_GAIN = std::pow(10.0, -MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE) / body::MICROPHONE_FULL_SCALE;
-	}
-
 	void Engine::prepare(double sr, int, unsigned stems)
 	{
 		sampleRate = sr;
@@ -356,15 +350,17 @@ namespace instrument
 		{
 			if (light.slot() < RENDER_VOICES)
 			{
-				voiceAt(light.slot()).shine(light.picture());
+				voiceAt(light.slot()).shine(light.picture(), model);
 				continue;
 			}
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
 				auto &module = light.picture().modules[static_cast<std::size_t>(m)];
-				sympatheticWires[m].shine(module, tarabLevel[m]);
+				auto path = model.noteMaps[m].path(1.0);
 				if (!rigs[m].resting())
-					drones[m].shine(module);
+					drones[m].shine(module, path);
+				path.taken = tarabLevel[m]; // the wires under the strings have their own pickup
+				sympatheticWires[m].shine(module, path);
 			}
 		}
 	}
@@ -511,7 +507,7 @@ namespace instrument
 			bool attached = false;
 			auto attach = [&](ModularVoice &voice)
 			{
-				if (!voice.onBridge(i, pedalLift))
+				if (!voice.onBridge(i, pedalLift, model.noteMaps[i].bodied()))
 					return;
 				attached = true;
 				auto &bank = voice.body(i);
@@ -599,7 +595,7 @@ namespace instrument
 				const auto &module = model.modules[m];
 				const auto &map = model.noteMaps[m];
 				const double pressure = bridges[m].pressure();
-				const double emitted = map.bodied() ? pressure * bodyShare[m] * MICROPHONE_GAIN : map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
+				const double emitted = map.bodied() ? pressure * bodyShare[m] * body::MICROPHONE_GAIN : map.pianoKeys ? lid[m].tick(pressure, map) * module.shape : pressure;
 				const double pickup = sympatheticWires[m].sample() * tarabLevel[m];
 				const double direct = drones[m].tick() * (1.0 - bodyShare[m]);
 				rigs[m].observe(std::max({std::abs(emitted / board::REFERENCE_PRESSURE), std::abs(direct),

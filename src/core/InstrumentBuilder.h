@@ -6,8 +6,8 @@
 
 namespace instrument
 {
-	// Turns a module into the instrument picked in a menu: the drum, the set of bells, the flute or the singer it names, and the
-	// knobs that build it. Every knob still turns afterwards.
+	// Turns a module into the instrument picked in a menu: the strings and the body, the drum, the set of bells, the flute or the
+	// singer it names, and the knobs that build it. Every knob still turns afterwards.
 	class InstrumentBuilder
 	{
 	public:
@@ -18,5 +18,7 @@ namespace instrument
 		static void drum(const KnobWriter &knobs, int id);
 		static void bells(const KnobWriter &knobs, int id);
 		static void flute(const KnobWriter &knobs, int id);
+		static void strings(const KnobWriter &knobs, int set);
+		static void body(const KnobWriter &knobs, int kind);
 	};
 }

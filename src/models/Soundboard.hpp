@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/SoundboardConstants.hpp"
+#include "models/BodyResponse.hpp"
 
 namespace instrument
 {
@@ -15,5 +16,6 @@ namespace instrument
 		double closedGain = 1.0, corner = 0.0;
 		int count = 0;
 		int plateCount = 0;
+		BodyResponse response; // silent for a board nobody asked it of
 	};
 }

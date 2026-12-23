@@ -35,6 +35,8 @@ private:
 	ModulePowerSwitch power;
 	BodyView body;
 	ParamMenu geom, material, exciter;
+	InstrumentMenu stand; // what the bridge of a string stands on
+	ParamMenu table;
 	std::unique_ptr<ParamMenu> instrument;
 	ModuleSoundButton sounds;
 	std::vector<instrument::FocusTopic> topics;

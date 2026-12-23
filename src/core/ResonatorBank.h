@@ -11,6 +11,7 @@
 #include "models/ModeBuffer.hpp"
 #include "models/NoteMap.hpp"
 #include "models/SoundLight.hpp"
+#include "models/SoundPath.hpp"
 #include "core/topologies/Topology.h"
 
 namespace instrument
@@ -63,7 +64,7 @@ namespace instrument
 		double volumeDisplacement() const;
 		double airSqueeze() const; // of the air under a pipe's film, as a share of its volume
 		// Adds each mode, as loud as it is heard. Where the air is pushed rather than moved (`pushes`), highs carry further.
-		void shine(ModuleLight &light, double dt, double gain, bool pushes) const;
+		void shine(ModuleLight &light, double dt, const SoundPath &path, bool pushes) const;
 
 		// The excitation point for the coming sample, felt by self-sustained exciters.
 		DrivePoint drivePoint(double dt, double couplingForce = 0.0) const;

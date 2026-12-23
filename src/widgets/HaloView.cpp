@@ -48,7 +48,7 @@ void HaloView::paint(juce::Graphics &g)
 	const auto centre = area.getCentre();
 	const float radius = 0.5f * juce::jmin(area.getWidth(), area.getHeight());
 	motion.paintHalo(g, centre, radius);
-	BodySketch(motion.pose()).paint(g, juce::Rectangle<float>(BODY * radius, BODY * radius).withCentre(centre));
+	BodySketch(motion.pose(), juce::Rectangle<float>(BODY * radius, BODY * radius).withCentre(centre)).paint(g);
 	int orbit = 0;
 	for (int s = 0; s < instrument::LFOS_PER_MODULE; ++s)
 	{

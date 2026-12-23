@@ -13,6 +13,8 @@
 #include "core/CoreConstants.hpp"
 #include "models/BodyScale.hpp"
 #include "models/PianoString.hpp"
+#include "core/BodyConstants.hpp"
+#include "models/SoundPath.hpp"
 #include "models/Soundboard.hpp"
 
 namespace instrument
@@ -32,6 +34,8 @@ namespace instrument
 		double listen = 0.0; // see BodyDesign, for that body
 		bool bodied() const { return body.count > 0; }
 		const Soundboard *board() const { return bodied() ? &body : soundboard; } // what the bridge stands on, if it moves
+		// Of a string whose own pickup has this gain, and of the strings on the same bridge.
+		SoundPath path(double own) const { return {own * (1.0 - listen), listen * body::MICROPHONE_GAIN, &body.response}; }
 		std::optional<JawariProfile> jawari;
 		TarabPlan tarab;
 		ChikariPlan chikari;

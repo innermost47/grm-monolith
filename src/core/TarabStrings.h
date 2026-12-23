@@ -6,6 +6,7 @@
 #include <memory>
 #include "models/PassiveMode.hpp"
 #include "models/SoundLight.hpp"
+#include "models/SoundPath.hpp"
 #include "models/TarabPlan.hpp"
 
 namespace instrument
@@ -21,7 +22,7 @@ namespace instrument
 		void move(double distance);
 		double energy() const;
 		double sample() const { return output; }
-		void shine(ModuleLight &light, double gain) const;
+		void shine(ModuleLight &light, const SoundPath &path) const;
 
 	private:
 		void touch(int row, double velocity);
