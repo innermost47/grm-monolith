@@ -42,7 +42,7 @@ Free software under the AGPL-3.0.
 - Start with four [factory presets](#sounds-templates-and-projects) by Anthony Charretier. Save one to make a personal version.
 - Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
 - Let a four-string tanpura play a repeating drone. Its jawari thread and automatic strokes are adjustable independently of the melody. [Bridge model](docs/STR-11B.md) · [Timing study](docs/ROUTE.md)
-- Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per scene, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
+- Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per pattern, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
 - The standalone window remembers its size and full-screen state. The interface scales with Windows display settings.
 
 ### 0.6.2
@@ -71,21 +71,20 @@ Free software under the AGPL-3.0.
 - Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
 - Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
 - Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**.
-- Undo and redo edits across sounds, scenes, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
-- Loops of scenes launched by MIDI stay on the beat when a DAW rounds a launch note one sample past the grid.
+- Undo and redo edits across sounds, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
+- MIDI pattern loops stay on the beat when a DAW rounds a launch note one sample past the grid.
 
 ### 0.5.2
 
-- **Live scene launch** queues the selected scene until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, scene changes are immediate.
-- **Eight patterns for each track**, in every scene. Another one comes at the next bar on its own track, while the others go on. Under their keys: copy, paste, clone, clear, and move the whole pattern by a semitone or an octave. The tracks on a line keep the circle that tells where they are, and their steps, written or not.
+- **Live pattern launch** queues the selected pattern until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, pattern changes are immediate.
 - Each step has three vertical bars for velocity, the exciter's drive point and its hardness control; the last two labels adapt to the selected exciter, with full names available on hover. Previously, only velocity was editable per step. Right-click the drive-point lane to restore the module setting or the hardness lane to restore velocity-shaped hardness.
 - The sequencer's step and note cells are slightly shorter to leave more room beneath them.
 - The four Snare controls fit on one row, keeping **Level** visible.
 
 ### 0.5.1
 
-- Scenes that use the same preset share edits immediately, including unsaved edits. Saving from any of them updates that preset for every linked scene. Selecting a scene updates the interface and preset list without changing the sound of the scene currently playing in the DAW.
-- Scene launch can retrigger from anywhere in a measure, including for scenes shorter than one bar.
+- Patterns that use the same preset share edits immediately, including unsaved edits. Saving from any of them updates that preset for every linked pattern. Selecting a pattern updates the interface and preset list without changing the sound of the pattern currently playing in the DAW.
+- Pattern launch can retrigger from anywhere in a measure, including for patterns shorter than one bar.
 - The sequencer playhead is hidden in **Keys play notes** mode. In a DAW, the **Host Playing** indicator follows the transport, including loop boundaries and stops between notes.
 - Each module has a **Keyboard** switch for keyboard mode. A module with Keyboard off can resonate sympathetically; its LFO, selected target and modulation ring are disabled while off, while sequencer triggering remains independent.
 - Each module has a signed **Key Spread** control, initially set to +15%, for stereo placement by note. It works with keyboard and sequencer notes, can be reversed independently per module, and does not affect the room.
@@ -259,13 +258,15 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 
 ### Sequencer
 
-* Four tracks, one open and the others on a line that shows their whole sequence, with their play, solo and mute buttons. Click a line to open its track. Each track has its own number of bars, up to eight. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
-* **Bars of a track**: the circle at the top of a track turns with it and shows the bar you see. The buttons under it add a bar or take one away; the other tracks keep theirs, so a one-bar tabla can turn under a four-bar melody. Click a part of the circle to see that bar, right-click to repeat what is written or choose a length. **Lanes follow**, in the header, keeps the bar that plays in sight.
+* Four tracks, one open and the others on a line that shows their whole sequence, with their play, solo and mute buttons and the circle of their loop. On a line, each step says what its circle says on the open track: the longer it is, the louder; its height is where it strikes, its colour how hard. Click a line to open its track. Each track has its own number of bars, up to eight. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
+* **Bars of a track**: the circle at the right of a track turns with it and shows the bar you see. The buttons under it add a bar or take one away; the other tracks keep theirs, so a one-bar tabla can turn under a four-bar melody. Click a part of the circle to see that bar, right-click to repeat what is written or choose a length. **Lanes follow**, in the header, keeps the bar that plays in sight.
 * **Place a note** by clicking a step: it is struck where you click, from one end of the body to the other. Drag it up or down to move the strike, sideways for its velocity; the wheel sets its hardness. Double-click removes it.
 * **In Focus**, the sequencer shows the track of the module you are on, in detail: its steps, and under them its velocity, its strike zone, its hardness and three knobs of your choice. **Every track** goes back to the four of them.
 * **Names**: each track shows the instrument of its module. Double-click the name, on the track or anywhere else it is shown, to call it what you want. The name is saved with the sound (preset, scene, project). Another instrument on the same module has its own name; leave the name empty to get the original one back.
 * **64 scenes** (banks A to D, 16 each), chosen in the sequencer's header. A scene holds a tempo, a meter, a sound, and the patterns of every track. Right-click a scene to copy, paste, clone it to the next free one, or clear it. A lit dot marks a scene in use.
-* **8 patterns for each track**, in every scene: the row of keys beside its buttons, and in the bar of its roll. Each has its own steps or notes, its own bars and its own curves. Click one to see it: the track plays it from the next bar, from its first step, while the other tracks go on. Until then the one you hear stays lit and the new one blinks. Going back to a scene brings back the patterns you chose there. Right-click a key to copy, paste (on any track, in any scene), clone or clear a pattern. A tanpura that plays by itself has no patterns: its keys are hidden.
+* **8 patterns for each track**, in every scene: the row of keys beside its buttons, and in the bar of its roll. Each has its own steps or notes, its own bars and its own curves. Click one to see it: the track plays it from the next bar, from its first step, while the other tracks go on. Until then the one you hear stays lit and the new one blinks. Going back to a scene brings back the patterns you chose there. Right-click a key to copy, paste (on any track, in any scene), clone or clear a pattern. On the open track, the same tools stand under the keys, with the arrows that move the whole pattern by a semitone or an octave. A tanpura that plays by itself has no patterns: its keys are hidden.
+* **The dice** draw a pattern at random, on the steps or in a roll, where the curves stay. Under them, the root, then the scale and its mode: the modes of the major and the two minor scales, the pentatonic ones, a few others, and the ragas. The whole sequencer has one key, so that the tracks go together. The notes follow measured rules of melody: small steps round a centre, a question, an answer, and the root at the end. Rhythms are drawn on the strong places of the bar, or spread evenly like a tresillo or a samba. A drum goes from its deepest strokes to its lightest.
+* **What the dice draw** is chosen with the small sliders beside the key: a rhythm and its notes, the rhythm alone or the notes alone. The dice can listen to another track, and play in its silences or on its strokes, with notes that agree with those that ring there. Notes written in a roll are never replaced without asking.
 * **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch scenes from C1. With **Live** off, hold a key to launch its scene on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the scene running. Optional **Live** mode queues the next scene for the next measure and can be cancelled by clicking the pending scene again; while stopped, scene changes are immediate.
 * **Shared preset state**: scenes can reference different presets, and scenes using the same preset share edits immediately, before saving. Saving from any linked scene updates the preset for all of them. Selecting a scene updates the panels and preset list without changing the sound of the scene currently playing in the DAW. In scenes mode, a scene's sound is switched at its launch point and solved in advance for a seamless change.
 * **Meter and tempo** belong to each scene. A new scene inherits the previous settings. Auto follows the DAW signature and bar position, with 4/4 as the default. Choose a signature to override it. The available meters span 1–6 over 2, 1–12 over 4 and 1–16 over 8 or 16. Unsupported host meters fall back to 4/4. The DAW always controls tempo. Standalone recalls each scene's BPM.
@@ -446,7 +447,7 @@ build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # rec
 
 The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
 exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
-sample accuracy, scenes (bank, MIDI retriggering, Live launches and a sound per scene), the patterns of each track, session save and reload, the
+sample accuracy, scenes (bank, MIDI retriggering, Live launches and a sound per scene), the patterns of each track, the notes drawn at random, session save and reload, the
 real-time path (no allocation, lock-free exchange), the room (reverberation time against Sabine, echo density,
 materials, early reflections), the output stage (never full scale), the membrane's deep bass, the snare wires,
 the shaker's grains, that every greyed knob is inaudible and every named one heard, user presets, the update

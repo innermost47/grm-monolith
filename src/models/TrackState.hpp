@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <atomic>
+#include "models/DrawRules.hpp"
 
 namespace instrument
 {
@@ -13,5 +14,6 @@ namespace instrument
 		std::atomic<bool> alone{false}; // a tanpura that plays by itself, while the transport is at rest. Never saved.
 		std::atomic<bool> mute{false};
 		std::atomic<bool> solo{false}; // while any track is soloed, only soloed tracks play
+		DrawRules draw;
 	};
 }

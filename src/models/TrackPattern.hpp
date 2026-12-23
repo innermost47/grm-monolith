@@ -26,5 +26,7 @@ namespace instrument
 		static bool isUntouched(const StepState &step, int track);
 		static void straightenCurves(StepState &step);
 		static void write(Steps &steps, const std::vector<DrawnStep> &drawn);
+		// The first `count` steps. A silent one whose note was never chosen has the one before it.
+		static std::vector<DrawnStep> read(const Steps &steps, int count, int track);
 	};
 }

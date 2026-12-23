@@ -101,6 +101,6 @@ void KeyChoice::showScales()
 void KeyChoice::resized()
 {
 	auto area = getLocalBounds();
-	root.setBounds(area.removeFromLeft((getWidth() - GAP) * 3 / 10));
+	root.setBounds(area.removeFromLeft(getWidth() / 4 - GAP / 2));
 	scale.setBounds(area.withTrimmedLeft(GAP));
 }

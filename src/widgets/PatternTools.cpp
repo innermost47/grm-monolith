@@ -12,8 +12,8 @@ namespace
 
 PatternTools::PatternTools(UiContext &context, int module)
 	: copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
-	  clone(ui::IconId::duplicate, "Clone this pattern into the next free one"), dice(ui::IconId::stepsDice, "Random notes, in the key below"), clear(ui::IconId::eraser, "Clear this pattern"),
-	  key(context, instrument::ParameterRegistry::modulePrefix(module)),
+	  clone(ui::IconId::duplicate, "Clone this pattern into the next free one"), dice(ui::IconId::stepsDice, "Draw at random, in the key below"), clear(ui::IconId::eraser, "Clear this pattern"),
+	  key(context, instrument::ParameterRegistry::modulePrefix(module)), rules(context, module),
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
 	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up")
 {
@@ -34,6 +34,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(dice, "pattern_dice", [this] { if (onDice) onDice(); });
 	add(clear, "pattern_clear", acts(SlotMenu::Act::Clear));
 	addAndMakeVisible(key);
+	addAndMakeVisible(rules);
 	add(octaveDown, "pattern_octave_down", moves(-instrument::OCTAVE_SEMITONES));
 	add(down, "pattern_down", moves(-1));
 	add(up, "pattern_up", moves(1));
@@ -47,6 +48,7 @@ void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey)
 	copy.setEnabled(offer.clear);
 	clear.setEnabled(offer.clear);
 	dice.setEnabled(draws);
+	rules.setEnabled(draws);
 	key.setEnabled(draws && inKey);
 	for (auto *button : {&octaveDown, &down, &up, &octaveUp})
 		button->setEnabled(offer.clear);
@@ -67,7 +69,9 @@ void PatternTools::resized()
 	for (auto *button : {&copy, &paste, &clone, &dice, &clear})
 		button->setBounds(cell(0, column++));
 	key.setVisible(rows() > 1);
-	key.setBounds(cell(1, 0).getUnion(cell(1, COLUMNS - 1)));
+	key.setBounds(cell(1, 0).getUnion(cell(1, COLUMNS - 2)));
+	rules.setVisible(rows() > 1);
+	rules.setBounds(cell(1, COLUMNS - 1));
 	for (const auto &[button, place] : {std::pair{&octaveDown, 0}, {&down, 1}, {&up, 3}, {&octaveUp, 4}})
 	{
 		button->setVisible(rows() > 2);

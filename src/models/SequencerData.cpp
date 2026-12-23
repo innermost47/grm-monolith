@@ -164,6 +164,13 @@ namespace instrument
 			trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
 			trackXml->setAttribute("running", tracks[t].requested.load());
 			trackXml->setAttribute("solo", tracks[t].solo.load() ? 1 : 0);
+			const auto &draw = tracks[t].draw;
+			if (draw.what.load() != DrawAll)
+				trackXml->setAttribute("draws", draw.what.load());
+			if (draw.track.load() != DrawRules::ALONE)
+				trackXml->setAttribute("listens", draw.track.load());
+			if (draw.beside.load() != DrawAnswers)
+				trackXml->setAttribute("beside", draw.beside.load());
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
@@ -432,6 +439,9 @@ namespace instrument
 		{
 			track.running = track.requested = true;
 			track.mute = track.solo = false;
+			track.draw.what = DrawAll;
+			track.draw.track = DrawRules::ALONE;
+			track.draw.beside = DrawAnswers;
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 			resetScene(p);
@@ -444,6 +454,10 @@ namespace instrument
 			tracks[t].mute.store(trackXml->getIntAttribute("mute", 0) != 0);
 			tracks[t].running = tracks[t].requested = trackXml->getBoolAttribute("running", true);
 			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
+			tracks[t].draw.what.store(juce::jlimit(0, DrawWhatCount - 1, trackXml->getIntAttribute("draws", DrawAll)));
+			tracks[t].draw.beside.store(juce::jlimit(0, DrawBesideCount - 1, trackXml->getIntAttribute("beside", DrawAnswers)));
+			if (const int other = trackXml->getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != t)
+				tracks[t].draw.track.store(other);
 		}
 		// A session from before the scenes kept its steps in the tracks themselves: they become scene A1.
 		readTracksXml(seqXml, 0);

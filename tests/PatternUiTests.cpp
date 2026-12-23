@@ -3,6 +3,7 @@
 #include "support/EditorHarness.hpp"
 #include "core/MusicalScales.h"
 #include "core/PhraseEdit.h"
+#include "widgets/DrawMenu.h"
 #include "widgets/KeyChoice.h"
 #include "widgets/PatternKeys.h"
 #include "widgets/PhraseEditor.h"
@@ -106,6 +107,33 @@ int main(int argc, char **argv)
 	check(written > 1 && inKey && dorian.name == "Dorian", "every random note is in D Dorian");
 	processor->edits().move(false);
 	frames(*editor);
+
+	// The rhythm alone, in the silences of another track.
+	auto *rules = named<DrawMenu>(*editor, "m1_draw_rules");
+	check(rules != nullptr && !rules->getBounds().isEmpty(), "how it draws stands beside the key");
+	if (rules != nullptr)
+	{
+		for (int i = 0; i < data.trackGrid(1).count(); ++i)
+			data.steps(1)[static_cast<std::size_t>(i)].gate.store(i % 2 == 0);
+		for (const int item : {DrawMenu::What + DrawRhythm, DrawMenu::Other + 1, DrawMenu::Beside + DrawAnswers})
+			rules->take(item);
+		int over = 0, own = 0;
+		for (int turn = 0; turn < 8; ++turn)
+		{
+			press(*editor, "m1_pattern_dice");
+			frames(*editor, 1);
+			for (int i = 0; i < data.trackGrid(0).count(); ++i)
+				if (data.steps(0)[static_cast<std::size_t>(i)].gate.load())
+					++(i % 2 == 0 ? over : own);
+		}
+		check(own > 2 * over && rules->said() == "Random rhythm, answering Beta", "its rhythm answers the other track");
+		for (int turn = 0; turn < 8; ++turn)
+			processor->edits().move(false);
+		for (const int item : {DrawMenu::What + DrawAll, static_cast<int>(DrawMenu::Alone)})
+			rules->take(item);
+		data.clearTrack(1);
+		frames(*editor);
+	}
 
 	// In a phrase too: its notes, not its curves, and never those a hand wrote without asking.
 	const auto id = data.shown(0);

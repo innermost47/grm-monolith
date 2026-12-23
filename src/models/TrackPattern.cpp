@@ -65,4 +65,19 @@ namespace instrument
 			s.hardness.store(SEQ_ARTICULATION_INHERIT);
 		}
 	}
+
+	std::vector<DrawnStep> TrackPattern::read(const Steps &steps, int count, int track)
+	{
+		std::vector<DrawnStep> now;
+		const auto last = std::min(steps.begin() + count, steps.end());
+		const auto first = std::find_if(steps.begin(), last, [](const StepState &s) { return s.gate.load(); });
+		int before = first != last ? first->note.load() : SEQ_DEFAULT_NOTES[track];
+		for (auto s = steps.begin(); s != last; ++s)
+		{
+			if (s->gate.load() || s->note.load() != SEQ_DEFAULT_NOTES[track])
+				before = s->note.load();
+			now.push_back({s->gate.load(), s->hold.load(), s->slide.load(), before, s->velocity.load()});
+		}
+		return now;
+	}
 }

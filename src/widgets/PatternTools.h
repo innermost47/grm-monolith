@@ -4,12 +4,13 @@
 #include <array>
 #include <functional>
 #include "../models/SlotOffer.hpp"
+#include "DrawMenu.h"
 #include "IconButton.h"
 #include "KeyChoice.h"
 #include "SlotMenu.h"
 
 // What is done to the pattern a track shows, under its keys: copy it, paste over it, clone it, draw its notes at random, clear it;
-// the key they are drawn in; then move all of it by an octave or a semitone. Where there is no room for a row, those above it stay.
+// the key they are drawn in and what they listen to; then move all of it by an octave or a semitone. Where there is no room for a row, those above it stay.
 class PatternTools final : public juce::Component
 {
 public:
@@ -20,6 +21,7 @@ public:
 	std::function<void()> onDice;
 	void allow(const SlotOffer &offer, bool draws, bool inKey); // a drum has no key
 	KeyChoice &getKey() { return key; }
+	DrawMenu &getRules() { return rules; }
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
@@ -31,6 +33,7 @@ private:
 
 	IconButton copy, paste, clone, dice, clear;
 	KeyChoice key;
+	DrawMenu rules;
 	IconButton octaveDown, down, up, octaveUp;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternTools)
 };

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <memory>
 #include <set>
+#include "core/HeardSteps.h"
 #include "core/MelodyConstants.hpp"
 #include "core/MelodyDraw.h"
 #include "core/MusicalScales.h"
@@ -127,7 +128,7 @@ namespace grmtest
 			ok &= check(std::abs(sum / total - CENTRE) < 2.0 && far * 50 < total, "it stays round its centre");
 			ok &= check(byStep == static_cast<int>(DRAWS), "it comes home by the note beside");
 			ok &= check(repeats * 200 < leaps && forbidden == 0, "it does not insist on one note");
-			ok &= check(gated[0] / bars > gated[1] / (3 * bars) && gated[1] / 3 > gated[2] / 4 && gated[2] / 4 > gated[3] / 8, "the stronger the place, the likelier a note");
+			ok &= check(gated[0] / bars > gated[1] / (3 * bars) && gated[1] / 3 > gated[2] / 4 && gated[1] / 3 > gated[3] / 8, "the bar and the beats have more notes than what lies between them");
 			return ok & check(slides > 0 && badSlides == 0, "it slides to the next step only, and never far");
 		}
 
@@ -172,6 +173,123 @@ namespace grmtest
 			return ok & check(repeatable, "one seed gives one melody");
 		}
 
+		bool rhythmsAreKnown()
+		{
+			const auto turned = [](std::vector<bool> rhythm, const std::vector<int> &wanted)
+			{
+				for (std::size_t turn = 0; turn < rhythm.size(); ++turn)
+				{
+					std::vector<int> places;
+					for (std::size_t i = 0; i < rhythm.size(); ++i)
+						if (rhythm[i])
+							places.push_back(static_cast<int>(i));
+					if (places == wanted)
+						return true;
+					std::rotate(rhythm.begin(), rhythm.begin() + 1, rhythm.end());
+				}
+				return false;
+			};
+			std::set<std::vector<bool>> drawn;
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+			{
+				std::vector<bool> rhythm;
+				for (const auto &one : MelodyDraw({}, seed).melody(scale("Dorian"), 0, CENTRE))
+					rhythm.push_back(one.gate);
+				drawn.insert(rhythm);
+			}
+			std::printf("    %d rhythms of one bar in %u draws\n", static_cast<int>(drawn.size()), DRAWS);
+			return check(turned(MelodyDraw::spread(3, 8), {0, 3, 6}) && turned(MelodyDraw::spread(5, 8), {0, 2, 3, 5, 6}) && turned(MelodyDraw::spread(5, 16), {0, 3, 6, 9, 12}) && turned(MelodyDraw::spread(7, 16), {0, 3, 5, 7, 10, 12, 14}),
+				"the tresillo, the cinquillo, the bossa nova and the samba come out of one rule") & check(drawn.size() > DRAWS / 3, "two draws seldom have the same rhythm");
+		}
+
+		bool keepsWhatItIsAsked()
+		{
+			bool notesStay = true, rhythmStays = true;
+			int moved = 0, others = 0;
+			const SequencerGrid grid{SequencerGrid::common, false, 2};
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+			{
+				const auto first = MelodyDraw(grid, seed).melody(scale("Dorian"), 2, CENTRE);
+				MelodyDraw rhythm(grid, seed + DRAWS), notes(grid, seed + DRAWS);
+				rhythm.keep(first, DrawRhythm);
+				notes.keep(first, DrawPitches);
+				const auto beaten = rhythm.melody(scale("Dorian"), 2, CENTRE), sung = notes.melody(scale("Dorian"), 2, CENTRE);
+				for (std::size_t i = 0; i < first.size(); ++i)
+				{
+					notesStay &= beaten[i].note == first[i].note;
+					moved += beaten[i].gate != first[i].gate ? 1 : 0;
+					rhythmStays &= sung[i].gate == first[i].gate && sung[i].hold == first[i].hold && sung[i].velocity == first[i].velocity;
+					others += sung[i].gate && sung[i].note != first[i].note ? 1 : 0;
+				}
+			}
+			bool ok = check(notesStay && moved > static_cast<int>(DRAWS), "another rhythm on the same notes");
+			return ok & check(rhythmStays && others > static_cast<int>(DRAWS), "other notes on the same rhythm");
+		}
+
+		bool listensToAnother()
+		{
+			auto data = std::make_unique<SequencerData>();
+			const SequencerGrid grid{SequencerGrid::common, false, 2};
+			auto &steps = data->steps(1);
+			for (auto &step : steps)
+				step.gate.store(false);
+			for (const int i : {0, 3, 6, 8, 11, 14}) // one bar, which comes round again
+			{
+				steps[static_cast<std::size_t>(i)].gate.store(true);
+				steps[static_cast<std::size_t>(i)].note.store(i < 8 ? 60 : 67);
+			}
+			const auto heard = HeardSteps::of(*data, 1, grid);
+			bool ok = check(heard.size() == 32 && heard[3].struck && heard[19].struck && !heard[1].struck && heard[1].notes == 1u && heard[24].notes == 1u << 7, "it hears the strokes and the notes of the other, over its own bars");
+			int over[2]{}, played[2]{}, grating[2]{}, strong[2]{};
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+				for (const auto how : {DrawAnswers, DrawAlong})
+				{
+					MelodyDraw draw(grid, seed);
+					draw.listen(heard, how);
+					const auto drawn = draw.melody(scale("Major (Ionian)"), 0, CENTRE);
+					for (std::size_t i = 0; i < drawn.size(); ++i)
+					{
+						played[how] += drawn[i].gate ? 1 : 0;
+						over[how] += drawn[i].gate && heard[i].struck ? 1 : 0;
+					}
+				}
+			// Alone, then beside it, on the beats of one rhythm.
+			std::vector<DrawnStep> beats(32);
+			for (std::size_t i = 0; i < beats.size(); i += 4)
+				beats[i].gate = true;
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+				for (const int beside : {0, 1})
+				{
+					MelodyDraw draw(grid, seed);
+					draw.keep(beats, DrawPitches);
+					if (beside != 0)
+						draw.listen(heard, DrawAlong);
+					const auto drawn = draw.melody(scale("Major (Ionian)"), 0, CENTRE);
+					for (std::size_t i = 0; i < drawn.size(); i += 4)
+						for (int pc = 0; pc < OCTAVE_SEMITONES; ++pc)
+							if ((heard[i].notes >> pc & 1u) != 0)
+							{
+								const int apart = (drawn[i].note - pc) % OCTAVE_SEMITONES, interval = std::min(apart, OCTAVE_SEMITONES - apart);
+								++strong[beside];
+								grating[beside] += interval == 1 || interval == 2 || interval == melody::TRITONE ? 1 : 0;
+							}
+				}
+			std::printf("    on its strokes: %.0f %% answering, %.0f %% along; dissonant beats: %.0f %% alone, %.0f %% beside it\n", 100.0 * over[DrawAnswers] / played[DrawAnswers], 100.0 * over[DrawAlong] / played[DrawAlong],
+				100.0 * grating[0] / strong[0], 100.0 * grating[1] / strong[1]);
+			ok &= check(over[DrawAnswers] * 6 < played[DrawAnswers], "answering, it plays in its silences");
+			ok &= check(over[DrawAlong] * 10 > played[DrawAlong] * 6, "along, on its strokes");
+			ok &= check(grating[1] * 2 < grating[0], "its notes agree with those that ring");
+
+			// A phrase is heard as well, its notes a little off the steps.
+			Phrase phrase;
+			phrase.enabled = true;
+			phrase.length = phrase.loopEnd = 4.0;
+			phrase.notes = {{0.03, 1.5, 62, 0.8f}, {1.97, 0.5, 69, 0.8f}};
+			data->phrases.set(data->shown(2), phrase);
+			const auto sung = HeardSteps::of(*data, 2, grid);
+			return ok & check(sung[0].struck && sung[8].struck && sung[16].struck && !sung[4].struck && sung[4].notes == 1u << 2 && sung[8].notes == 1u << 9 && sung[12].notes == 0u, "a phrase is heard too, round its loop");
+		}
+
 		bool drumsAreStruck()
 		{
 			const std::vector<StrokeSpot> spots{{36, 0.8}, {37, 0.05}, {38, 0.5}, {39, 0.95}};
@@ -213,7 +331,11 @@ namespace grmtest
 			bool ok = check(!plain->hasAttribute("root") && !plain->hasAttribute("scale") && data->keyScale.load() == MusicalScales::usual(), "nothing is written for the usual key");
 			data->keyRoot.store(2);
 			data->keyScale.store(MusicalScales::find("Yaman"));
+			data->tracks[3].draw.what = DrawRhythm;
+			data->tracks[3].draw.track = 1;
+			data->tracks[3].draw.beside = DrawAlong;
 			back->fromXml(*data->toXml());
+			ok &= check(back->tracks[3].draw.what == DrawRhythm && back->tracks[3].draw.track == 1 && back->tracks[3].draw.beside == DrawAlong && back->tracks[0].draw.track == DrawRules::ALONE, "and how each track is drawn");
 			ok &= check(back->keyRoot.load() == 2 && back->keyScale.load() == MusicalScales::find("Yaman"), "a session keeps the one that is chosen, by its name");
 			back->fromXml(*plain);
 			return ok & check(back->keyRoot.load() == 0 && back->keyScale.load() == MusicalScales::usual(), "an older one has the usual key");
@@ -227,6 +349,9 @@ namespace grmtest
 		ok &= goesLikeAMelody();
 		ok &= tellsItsMode();
 		ok &= answersItself();
+		ok &= rhythmsAreKnown();
+		ok &= keepsWhatItIsAsked();
+		ok &= listensToAnother();
 		ok &= drumsAreStruck();
 		return ok & sessionKeepsTheKey();
 	}

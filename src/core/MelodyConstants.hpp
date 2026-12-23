@@ -23,6 +23,13 @@ namespace instrument::melody
 	constexpr double NOTE_CHANCE[LEVELS]{0.95, 0.65, 0.40, 0.15}, STROKE_CHANCE[LEVELS]{0.95, 0.75, 0.60, 0.30};
 	constexpr double LOUDNESS[LEVELS]{0.95, 0.82, 0.70, 0.60}, LOUDNESS_SPREAD = 0.06;
 	constexpr double STROKE_PLACE[LEVELS]{0.0, 0.35, 0.65, 0.85}, STROKE_SPREAD = 0.25; // among its strokes, from the deepest to the lightest
+	// A rhythm is drawn place by place, or spread as evenly as it can be: a rule that gives the tresillo (3 notes over 8), the cinquillo
+	// (5 over 8), the bossa nova (5 over 16) or the samba (7 over 16), each from any of its notes (Toussaint, "The Euclidean Algorithm
+	// Generates Traditional Musical Rhythms", 2005).
+	constexpr double EVEN_CHANCE = 0.5, FEWEST = 0.3, MOST = 0.63; // of the steps
+	// Beside another track. Along: on its strokes, seldom elsewhere. Answering: in its silences, seldom on its strokes.
+	constexpr double ALONG = 0.85, ASIDE = 0.2, OVER = 0.1, IN_SILENCE = 1.5, LIKELIEST = 0.95;
+	constexpr double DISSONANT_STRONG = 0.1, DISSONANT = 0.5; // a second, a seventh or a tritone against what it plays
 	constexpr double KEPT = 0.85, ADDED = 0.10; // of the rhythm of the question, in its answer
 	constexpr int MOST_REPEATS = 1;				// of one note, in a row, by chance
 	constexpr int WIDEST_LEAP = OCTAVE_SEMITONES, SLIDE_REACH = 3; // semitones
