@@ -7,7 +7,7 @@
 #include "ProjectFlow.h"
 #include "UiContext.h"
 
-// The name of the plugin and, without a DAW, that of the project under it: its menu, and whether its file is up to date.
+// The name of the plugin and, without a DAW, that of the project under it, with a star once something is not in its file.
 class ProjectBar final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -26,4 +26,5 @@ private:
 	MenuPill name{"Project"};
 	IconButton save{ui::IconId::floppyDisk, "Save the project (Ctrl+S)", IconButton::Behaviour::momentary};
 	double sinceLook = 0.0;
+	int settled = -1; // ProjectManager
 };

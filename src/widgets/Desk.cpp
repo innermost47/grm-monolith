@@ -19,7 +19,7 @@ namespace
 
 Desk::Desk(UiContext &context, ProjectFlow *flow, std::function<void()> fullScreen)
 	: ui(context), host(context.processor.isHostDriven()), transport(context), project(context, flow),
-	  presetBar(context.processor.getPresetManager(), context.processor.edits(), !host, [&context](std::unique_ptr<Modal> shown) { context.present(std::move(shown)); }),
+	  presetBar(context),
 	  fullScreenButton(ui::IconId::enterFullscreen, ENTER_TIP, IconButton::Behaviour::momentary, ui::IconId::leaveFullscreen),
 	  rail(context), tuning(context), sequencer(context), mixer(context), keyboard(context)
 {

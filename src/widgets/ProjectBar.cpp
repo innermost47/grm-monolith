@@ -33,16 +33,19 @@ ProjectBar::~ProjectBar()
 void ProjectBar::refresh()
 {
 	const auto &project = flow->getProject();
-	const bool upToDate = !project.isModified() && project.hasFile();
+	const bool modified = project.isModified();
+	settled = project.settled();
 	name.setChoice(project.name());
-	save.setToggleState(!upToDate, juce::dontSendNotification);
-	save.setTooltip(upToDate ? "Saved" : "Save the project (Ctrl+S)");
+	name.setStar(modified);
+	save.setToggleState(modified, juce::dontSendNotification);
+	save.setTooltip(modified || !project.hasFile() ? "Save the project (Ctrl+S)" : "Saved");
 }
 
 void ProjectBar::frame(double elapsed)
 {
 	sinceLook += elapsed;
-	if (sinceLook < LOOK_EVERY || juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown())
+	const bool due = sinceLook >= LOOK_EVERY && !juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown();
+	if (!due && settled == flow->getProject().settled())
 		return;
 	sinceLook = 0.0;
 	refresh();

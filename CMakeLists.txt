@@ -309,6 +309,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/ApvtsParameterSource.cpp
     src/core/MidiLearnManager.cpp
     src/core/PresetManager.cpp
+    src/core/ProjectContent.cpp
     src/core/ProjectManager.cpp
     src/core/ProjectBuilder.cpp
     src/core/DemoSongs.cpp
@@ -346,6 +347,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/MidiRouteChoice.cpp
     src/widgets/Deletion.cpp
     src/widgets/DockGrip.cpp
+    src/widgets/FileQuestion.cpp
     src/widgets/ProjectBar.cpp
     src/widgets/ProjectFlow.cpp
     src/widgets/home/HomeAudio.cpp

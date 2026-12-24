@@ -7,14 +7,13 @@
 #include "core/ModulePower.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/ProjectBuilder.h"
-#include "core/SessionState.h"
 #include "core/ViewMemory.h"
 
 namespace instrument
 {
 	namespace
 	{
-		constexpr const char *FILE_KEY = "projectFile", *SAVED_KEY = "projectSaved", *RECENT_KEY = "recentProjects", *VIEW_KEY = "projectKeepsView";
+		constexpr const char *FILE_KEY = "projectFile", *UNSAVED_KEY = "projectUnsaved", *RECENT_KEY = "recentProjects", *VIEW_KEY = "projectKeepsView";
 		constexpr const char *SESSION_KEY = "filterState"; // where JUCE keeps the state of the application (StandalonePluginHolder)
 		constexpr const char *ENTRY = "PROJECT", *PATH = "path", *OPENED = "opened", *VIEW = "view", *BODIES = "bodies";
 
@@ -36,32 +35,47 @@ namespace instrument
 		}
 	}
 
-	ProjectManager::ProjectManager(GrmMonolithAudioProcessor &owner, juce::PropertySet &kept)
-		: processor(owner), settings(kept), current(fileAt(kept.getValue(FILE_KEY))), saved(kept.getValue(SAVED_KEY).getLargeIntValue())
+	ProjectManager::ProjectManager(GrmMonolithAudioProcessor &owner, juce::PropertySet &with)
+		: processor(owner), settings(with), current(fileAt(with.getValue(FILE_KEY))), saved(owner), kept(saved)
 	{
-		if (hasFile() && !current.existsAsFile())
-			current = juce::File(); // moved or deleted since: what it held is still in the window
-		if (!settings.containsKey(SAVED_KEY) && !settings.containsKey(SESSION_KEY)) // a window that comes from before the projects was never saved
+		const bool gone = hasFile() && !current.existsAsFile(); // moved or deleted since: what it held is only in the window
+		if (gone)
+			current = juce::File();
+		if (!settings.containsKey(SESSION_KEY))
 			settle({});
-	}
-
-	juce::int64 ProjectManager::fingerprint() const
-	{
-		const auto look = processor.viewState().look.read();
-		auto session = processor.sessionXml();
-		SessionState::forgetView(*session); // to look at another page is not to change the project; to dress it otherwise is
-		auto text = session->toString(juce::XmlElement::TextFormat().singleLine().withoutHeader()) + juce::String(look.skin);
-		for (const int skin : look.skins)
-			text << ' ' << skin;
-		return text.hashCode64();
+		else // up to 0.6.4, a session without a file never said whether it was saved
+			leftUnsaved = gone || settings.getBoolValue(UNSAVED_KEY, !hasFile());
+		startTimer(KEEP_EVERY);
 	}
 
 	void ProjectManager::settle(const juce::File &file)
 	{
 		current = file;
-		saved = fingerprint();
+		saved = ProjectContent(processor);
+		leftUnsaved = false;
+		++settles;
+		keep();
+	}
+
+	// As JUCE does when the application closes, but with its file and its state beside it: a session that comes back under the name
+	// of another project would be written over it.
+	void ProjectManager::keep()
+	{
+		processor.syncSceneSound();
+		juce::MemoryBlock session;
+		processor.getStateInformation(session);
+		kept = ProjectContent(processor);
+		settings.setValue(SESSION_KEY, session.toBase64Encoding());
 		settings.setValue(FILE_KEY, pathOf(current));
-		settings.setValue(SAVED_KEY, saved);
+		settings.setValue(UNSAVED_KEY, leftUnsaved || kept != saved);
+		if (auto *file = dynamic_cast<juce::PropertiesFile *>(&settings))
+			file->saveIfNeeded();
+	}
+
+	void ProjectManager::timerCallback()
+	{
+		if (!juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown() && ProjectContent(processor) != kept)
+			keep();
 	}
 
 	void ProjectManager::remember()
@@ -161,6 +175,12 @@ namespace instrument
 		settle({});
 		processor.playWhenSolved();
 		return true;
+	}
+
+	void ProjectManager::discard()
+	{
+		if (!hasFile() || !open(current))
+			start(ProjectStarts::all().front());
 	}
 
 	bool ProjectManager::keepsView() const { return settings.getBoolValue(VIEW_KEY, true); }

@@ -353,16 +353,21 @@ void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 
 void GrmMonolithPluginEditor::requestStandaloneClose(std::function<void()> finish)
 {
-	auto leave = [this, finish = std::move(finish)]
+	if (project == nullptr)
+		return finish();
+	project->close([this, finish = std::move(finish)]
 	{
-		processor.syncSceneSound();
+		project->getProject().keep();
 		finish();
-	};
-	// A project without a file comes back as it is when the application starts again: nothing to ask.
-	if (project && project->getProject().hasFile())
-		project->close(std::move(leave));
-	else
-		leave();
+	});
+}
+
+void GrmMonolithPluginEditor::openProject(const juce::File &file)
+{
+	if (project == nullptr)
+		return;
+	welcomed = true; // straight to it
+	project->open(file);
 }
 
 void GrmMonolithPluginEditor::presentDialog(std::unique_ptr<Modal> shown)

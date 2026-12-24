@@ -89,7 +89,8 @@ public:
 
 	void getStateInformation(juce::MemoryBlock& destData) override;
 	void setStateInformation(const void* data, int sizeInBytes) override;
-	std::unique_ptr<juce::XmlElement> sessionXml(); // all that a session keeps
+	// All that a session keeps. `workAlone`: without its sounds nor what is only of the moment (ProjectContent).
+	std::unique_ptr<juce::XmlElement> sessionXml(bool workAlone = false);
 	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
 	void syncSceneSound();
 	void followRolls(); // a blank pattern opens in the roll its track was in

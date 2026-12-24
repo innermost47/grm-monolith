@@ -196,14 +196,17 @@ namespace instrument
 	// [<SOUND preset> <PARAM id value/>... </SOUND>] </PATTERN>... </SEQUENCER>. A scene was called a pattern, and still is
 	// here: only those edited or holding a sound are written, with the first pattern of each track and those of its others that
 	// are edited.
-	std::unique_ptr<juce::XmlElement> SequencerData::toXml() const
+	std::unique_ptr<juce::XmlElement> SequencerData::toXml(bool workAlone) const
 	{
 		auto seqXml = std::make_unique<juce::XmlElement>("SEQUENCER");
-		seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
-		seqXml->setAttribute("edited", editedScene.load());
-		seqXml->setAttribute("liveMode", liveMode.load() ? 1 : 0);
-		if (metronome.load())
-			seqXml->setAttribute("metronome", 1);
+		if (!workAlone)
+		{
+			seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
+			seqXml->setAttribute("edited", editedScene.load());
+			seqXml->setAttribute("liveMode", liveMode.load() ? 1 : 0);
+			if (metronome.load())
+				seqXml->setAttribute("metronome", 1);
+		}
 		if (keyRoot.load() != 0)
 			seqXml->setAttribute("root", keyRoot.load());
 		if (keyScale.load() != MusicalScales::usual())
@@ -231,14 +234,14 @@ namespace instrument
 		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
 			const auto &chosen = scenes[p].chosen;
-			if (isEdited(p) || sounds.has(p) || (p == editedScene.load() && scenes[p].timing.load().tempo > 0.f) ||
-				std::any_of(chosen.begin(), chosen.end(), [](const auto &one) { return one.load() != 0; }))
-				writeSceneXml(*seqXml, p);
+			if (isEdited(p) || (!workAlone && (sounds.has(p) || (p == editedScene.load() && scenes[p].timing.load().tempo > 0.f) ||
+				std::any_of(chosen.begin(), chosen.end(), [](const auto &one) { return one.load() != 0; }))))
+				writeSceneXml(*seqXml, p, workAlone);
 		}
 		return seqXml;
 	}
 
-	void SequencerData::writeSceneXml(juce::XmlElement &parent, int scene) const
+	void SequencerData::writeSceneXml(juce::XmlElement &parent, int scene, bool workAlone) const
 	{
 		auto *sceneXml = parent.createNewChildElement("PATTERN");
 		sceneXml->setAttribute("index", scene);
@@ -250,14 +253,19 @@ namespace instrument
 		juce::StringArray played;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			played.add(juce::String(chosen(scene, t).pattern));
+			bool written = false;
 			for (int p = 0; p < SEQ_PATTERNS; ++p)
-				if (const PatternId id{scene, t, p}; (p == 0 && t < place::SEATED) || isEdited(id) || phrases.isLent(id))
+			{
+				const PatternId id{scene, t, p};
+				written |= isEdited(id);
+				if (isEdited(id) || (!workAlone && ((p == 0 && t < place::SEATED) || phrases.isLent(id))))
 					writeTrackXml(*sceneXml, id);
+			}
+			played.add(juce::String(workAlone && !written ? 0 : chosen(scene, t).pattern)); // among blank ones, it is only looked at
 		}
 		if (played.joinIntoString("").containsAnyOf("123456789"))
 			sceneXml->setAttribute("chosen", played.joinIntoString(" "));
-		if (const auto sound = sounds.get(scene))
+		if (const auto sound = workAlone ? std::nullopt : sounds.get(scene))
 			writeSoundXml(*sceneXml, *sound);
 	}
 
@@ -459,13 +467,16 @@ namespace instrument
 		auto *soundXml = parent.createNewChildElement("SOUND");
 		soundXml->setAttribute(PRESET_NAME_ATTRIBUTE, sound.preset);
 		soundXml->setAttribute(PRESET_DIRTY_ATTRIBUTE, sound.dirty);
-		InstrumentNames::write(*soundXml, sound.names);
-		for (size_t i = 0; i < defs.size(); ++i)
+		// From the last to the first: JUCE walks through all the children to add one behind them.
+		static const juce::Identifier TAG(APVTS_PARAM_TAG), ID(APVTS_PARAM_ID), VALUE(APVTS_PARAM_VALUE);
+		for (size_t i = defs.size(); i-- > 0;)
 		{
-			auto *param = soundXml->createNewChildElement(APVTS_PARAM_TAG);
-			param->setAttribute(APVTS_PARAM_ID, juce::String(defs[i].id));
-			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(sound.values[i]));
+			auto param = std::make_unique<juce::XmlElement>(TAG);
+			param->setAttribute(ID, juce::String(defs[i].id));
+			param->setAttribute(VALUE, static_cast<double>(sound.values[i]));
+			soundXml->prependChildElement(param.release());
 		}
+		InstrumentNames::write(*soundXml, sound.names);
 		KnobRests::write(*soundXml, sound.rests);
 	}
 

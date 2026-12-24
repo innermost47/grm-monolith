@@ -119,7 +119,9 @@ namespace instrument
 
 		SequencerData();
 
-		std::unique_ptr<juce::XmlElement> toXml() const;
+		// `workAlone`: what the composer wrote and nothing of the moment (the scene in the window, Live, the metronome, a roll that is
+		// only lent), nor the sounds of the scenes (ProjectContent).
+		std::unique_ptr<juce::XmlElement> toXml(bool workAlone = false) const;
 		void fromXml(const juce::XmlElement &sequencerElement);
 
 		// The steps of a pattern, or of the one a track shows. The first reading makes room for them: the audio thread only takes
@@ -167,7 +169,7 @@ namespace instrument
 	private:
 		static void writePhraseXml(juce::XmlElement &parent, const Phrase &phrase);
 		static Phrase readPhraseXml(const juce::XmlElement &phraseXml);
-		void writeSceneXml(juce::XmlElement &parent, int scene) const;
+		void writeSceneXml(juce::XmlElement &parent, int scene, bool workAlone) const;
 		void writeTrackXml(juce::XmlElement &parent, PatternId id) const;
 		void readTracksXml(const juce::XmlElement &parent, int scene);
 		static void writeSoundXml(juce::XmlElement &parent, const SceneSound &sound);

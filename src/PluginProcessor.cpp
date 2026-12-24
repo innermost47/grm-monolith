@@ -602,9 +602,21 @@ juce::AudioProcessorEditor* GrmMonolithAudioProcessor::createEditor()
 	return editor.release();
 }
 
-std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml()
+std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml(bool workAlone)
 {
 	const juce::ScopedLock guard(sessionLock);
+	if (workAlone)
+	{
+		juce::XmlElement ofSession(apvts.state.getType().toString());
+		for (const auto &def : instrument::ParameterRegistry::definitions())
+			if (def.session)
+			{
+				auto *param = ofSession.createNewChildElement(instrument::APVTS_PARAM_TAG);
+				param->setAttribute(instrument::APVTS_PARAM_ID, juce::String(def.id));
+				param->setAttribute(instrument::APVTS_PARAM_VALUE, static_cast<double>(apvts.getRawParameterValue(def.id)->load()));
+			}
+		return instrument::SessionState::compose(ofSession, *sequencer.toXml(true), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view), {}, false, routes.toXml().get());
+	}
 	const auto parameters = apvts.copyState().createXml();
 	instrument::InstrumentNames::write(*parameters, names.all());
 	instrument::KnobRests::write(*parameters, rests.all());

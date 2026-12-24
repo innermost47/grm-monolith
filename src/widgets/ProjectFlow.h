@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include "../core/ProjectManager.h"
+#include "FileQuestion.h"
 #include "Modal.h"
 
 // What a hand asks of the project of the standalone, with the question each of them takes: nothing is lost without a word.
@@ -24,7 +25,7 @@ public:
 	void start(const instrument::ProjectStart &start);
 	void start(const instrument::DemoSong &song);
 	void resume(Then then); // the home that opened with the application is left: what lies behind it is the session of the last time
-	void close(Then then); // the window closes: what is not wanted goes back to its file
+	void close(Then then); // the window closes: what is not wanted does not come back the next time
 
 private:
 	void leave(Then then, Then discard); // offers to save what `then` would lose
@@ -33,5 +34,5 @@ private:
 
 	instrument::ProjectManager &project;
 	std::function<void(std::unique_ptr<Modal>)> present;
-	std::unique_ptr<juce::FileChooser> chooser;
+	FileQuestion files;
 };

@@ -32,29 +32,19 @@ void ProjectFlow::saveAs(Then then)
 {
 	const auto folder = project.folder();
 	folder.createDirectory();
-	chooser = std::make_unique<juce::FileChooser>("Save the project", folder.getChildFile(project.name() + instrument::ProjectManager::FILE_EXTENSION), PATTERN);
-	chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-						 [this, then = std::move(then)](const juce::FileChooser &asked)
-						 {
-							 const auto file = asked.getResult();
-							 if (file == juce::File())
-								 return;
-							 if (!project.saveAs(file.withFileExtension(instrument::ProjectManager::FILE_EXTENSION)))
-								 tell("Save the project", quoted(file.getFileNameWithoutExtension()) + " could not be written there.");
-							 else if (then)
-								 then();
-						 });
+	files.ask(FileQuestion::For::Saving, "Save the project", folder.getChildFile(project.name() + instrument::ProjectManager::FILE_EXTENSION), PATTERN,
+			  [this, then = std::move(then)](const juce::File &file)
+			  {
+				  if (!project.saveAs(file.withFileExtension(instrument::ProjectManager::FILE_EXTENSION)))
+					  tell("Save the project", quoted(file.getFileNameWithoutExtension()) + " could not be written there.");
+				  else if (then)
+					  then();
+			  });
 }
 
 void ProjectFlow::open()
 {
-	chooser = std::make_unique<juce::FileChooser>("Open a project", project.folder(), PATTERN + ";*.*");
-	chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-						 [this](const juce::FileChooser &asked)
-						 {
-							 if (asked.getResult() != juce::File())
-								 open(asked.getResult());
-						 });
+	files.ask(FileQuestion::For::Opening, "Open a project", project.folder(), PATTERN + ";*.*", [this](const juce::File &file) { open(file); });
 }
 
 void ProjectFlow::open(const juce::File &file)
@@ -104,7 +94,7 @@ void ProjectFlow::resume(Then then)
 
 void ProjectFlow::close(Then then)
 {
-	leave(then, [this] { project.open(project.file()); });
+	leave(then, [this] { project.discard(); });
 }
 
 void ProjectFlow::leave(Then then, Then discard)
@@ -115,7 +105,7 @@ void ProjectFlow::leave(Then then, Then discard)
 		return;
 	}
 	auto shown = std::make_unique<Modal>("Unsaved changes");
-	shown->setMessage(project.hasFile() ? "Save the changes made to " + quoted(project.name()) + "?" : juce::String("This project has no file yet. Save it?"));
+	shown->setMessage(project.hasFile() ? "Save the changes made to " + quoted(project.name()) + "?" : juce::String("This project has no file yet: what is not saved is lost. Save it?"));
 	shown->addButton("Save", [this, then] { save(then); });
 	shown->addButton("Don't save", [then, discard]
 	{

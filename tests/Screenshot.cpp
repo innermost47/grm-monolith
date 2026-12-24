@@ -17,7 +17,7 @@
 //   GrmScreenshot <file.png> [name=value ...]
 // Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
-// alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
+// alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; project: the name of the last one; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
 // notes of an open phrase go up; drone=1: the first module plays a line; hand=1: chords as a hand plays them, brought to a grid.
 int main(int argc, char **argv)
 {
@@ -47,9 +47,9 @@ int main(int argc, char **argv)
 	{
 		processor->runAlone(devices, settings);
 		auto &project = processor->standalone()->project;
-		for (const auto *name : {"Bells at noon", "Desert percussion", "Drone for two", "Cave session"})
+		for (const auto &name : std::initializer_list<juce::String>{"Bells at noon", "Desert percussion", "Drone for two", options.getStringAttribute("project", "Cave session")})
 		{
-			project.start(instrument::ProjectStarts::all()[static_cast<std::size_t>(juce::String(name).length() % 4)]);
+			project.start(instrument::ProjectStarts::all()[static_cast<std::size_t>(name.length() % 4)]);
 			project.saveAs(folder.getChildFile(name).withFileExtension(project.FILE_EXTENSION));
 		}
 		if (options.getBoolAttribute("unsaved"))

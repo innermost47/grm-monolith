@@ -313,7 +313,9 @@ Three things can be saved, from the smallest to the largest:
 - a **template** is the four modules with their sympathy and their room. The name at the top right opens the templates. The sequences stay as they are.
 - a **project** is everything: sounds, sequences, mixer and look. The standalone keeps it in a file of its own (Ctrl+S); a DAW keeps it with its session.
 
-Sounds and templates open in the same browser: by category, or by typing a few letters of a name or a category. A click takes one and the browser stays open to compare; the up and down arrows go from one to the next, Return or a double-click closes it. **Save this…** keeps what is heard. Right-click one of yours to rename it, move it to a category (make as many as you like) or delete it.
+A template is only a place to start from: choosing one changes the sound, one undo gives back the former one, and what you change afterwards belongs to your project. Nothing is ever written back into a template by itself.
+
+Sounds and templates open in the same browser: by category, or by typing a few letters of a name or a category. A click takes one and the browser stays open to compare; the up and down arrows go from one to the next, Return or a double-click closes it. **Save as a template…** (or **Save this sound…** for one module) keeps what is heard. Right-click one of yours to rename it, move it to a category (make as many as you like) or delete it.
 
 **Init** restores the default sound. The factory templates are built in and never change: save one to keep your own version.
 
@@ -343,8 +345,9 @@ For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 
 
 Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder (`Presets/Modules` for the sounds of one module), with its category inside, so that it can be shared as it is. Up to 0.6.4 the plugin was called GRM Monolith: its sounds and settings are copied to the new folder at the first start, and the former one is left as it is. Sessions saved in a DAW find the plugin under its new name. Templates leave the MIDI mode unchanged. The session remembers the selected template and the edited sound.
 
-- **Standalone** marks an edited template with an asterisk. Ctrl+S saves the project, never a template: a template is only written from its browser, and replacing one is always asked first.
-- **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves the sound.
+- **Standalone** puts an asterisk beside the name of the project as soon as something is not in its file. Looking at another page or another scene, playing, Live and the metronome do not count, and neither does what you undo. Ctrl+S saves the project and asks where the first time. Closing the window with something unsaved asks: save, don't save, or cancel. What you refuse does not come back.
+- **If the application stops by itself** (a crash, a power cut, the end of the Windows session), nothing is lost but the last seconds: the session is kept each time you save, and every 20 seconds while you change something. The home then offers to resume it, and the asterisk tells that it is not in its file yet.
+- **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves everything.
 
 ### The first visit
 

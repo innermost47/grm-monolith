@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/DemoSongs.h"
+#include "support/Application.hpp"
 #include "support/EditorHarness.hpp"
 #include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
@@ -14,23 +15,6 @@ namespace
 {
 	using namespace grmtest::editor;
 	using instrument::MainView;
-
-	struct Application
-	{
-		explicit Application(const juce::File &presets, juce::PropertySet &kept) : settings(kept)
-		{
-			juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-			processor = std::make_unique<GrmMonolithAudioProcessor>(presets);
-			processor->runAlone(devices, settings);
-		}
-		instrument::ProjectManager &project() { return processor->standalone()->project; }
-		juce::AudioProcessorValueTreeState &state() { return processor->getAPVTS(); }
-		float read(const char *id) { return state().getRawParameterValue(id)->load(); }
-
-		juce::PropertySet &settings;
-		juce::AudioDeviceManager devices;
-		std::unique_ptr<GrmMonolithAudioProcessor> processor;
-	};
 
 	// To the rounding of a knob's travel.
 	bool alike(const instrument::ModuleSound &a, const instrument::ModuleSound &b)
@@ -154,16 +138,11 @@ namespace
 
 		// The application starts again: its state comes from its settings, and it still knows the file.
 		set(app.state(), "m1_hardness", 0.25f);
-		app.processor->getStateInformation(state);
+		project.keep();
 		{
 			juce::PropertySet copy(settings);
 			Application again(folder, copy);
-			again.processor->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
-			again.processor->runAlone(again.devices, copy);
-			if (!held(again.project().name() == "Cave session" && again.project().isModified(), __LINE__))
-				return 1;
-			set(again.state(), "m1_hardness", 0.75f);
-			if (!held(!again.project().isModified(), __LINE__))
+			if (!held(again.project().name() == "Cave session" && again.project().isModified() && std::abs(again.read("m1_hardness") - 0.25f) < 1e-6f, __LINE__))
 				return 1;
 		}
 		other.deleteFile();

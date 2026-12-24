@@ -30,28 +30,34 @@ public:
 		properties.setStorageParameters(options);
 		auto *settings = properties.getUserSettings();
 		auto holder = std::make_unique<juce::StandalonePluginHolder>(settings, false);
-		lend(*holder, *settings, commandLine);
+		lend(*holder, *settings);
+		const auto given = commandLine.unquoted();
+		const auto project = juce::File::isAbsolutePath(given) && juce::File(given).existsAsFile() ? juce::File(given) : juce::File();
 		if (juce::Desktop::getInstance().getDisplays().displays.isEmpty())
 		{
 			headless = std::move(holder);
+			if (auto *alone = session(); alone != nullptr && project != juce::File())
+				alone->project.open(project);
 			return;
 		}
 		const auto colour = juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
 		window = std::make_unique<StandaloneWindow>(getApplicationName(), colour, std::move(holder));
 		window->setVisible(true);
 		standaloneDisplay::restore(*window, *settings);
+		// Asked of the window: what the last session left unsaved is not lost without a word.
+		if (auto *editor = dynamic_cast<GrmMonolithPluginEditor *>(window->getAudioProcessor()->getActiveEditor()); editor != nullptr && project != juce::File())
+			editor->openProject(project);
 	}
 
+	// The system may not wait for the answer to a question: the session is kept first.
 	void systemRequestedQuit() override
 	{
+		if (auto *alone = session())
+			alone->project.keep();
 		if (window != nullptr)
 			window->closeButtonPressed();
 		else
-		{
-			if (headless != nullptr)
-				headless->savePluginState();
 			quit();
-		}
 	}
 
 	void shutdown() override
@@ -65,8 +71,15 @@ public:
 	}
 
 private:
-	// The application owns the audio device, whose Xruns are those of the driver, and keeps the project; it may be started with one.
-	static void lend(juce::StandalonePluginHolder &holder, juce::PropertySet &settings, const juce::String &commandLine)
+	instrument::StandaloneSession *session()
+	{
+		auto *processor = window != nullptr ? window->getAudioProcessor() : headless != nullptr ? headless->processor.get() : nullptr;
+		auto *synth = dynamic_cast<GrmMonolithAudioProcessor *>(processor);
+		return synth != nullptr ? synth->standalone() : nullptr;
+	}
+
+	// The application owns the audio device, whose Xruns are those of the driver, and keeps the project.
+	static void lend(juce::StandalonePluginHolder &holder, juce::PropertySet &settings)
 	{
 		auto *synth = dynamic_cast<GrmMonolithAudioProcessor *>(holder.processor.get());
 		if (synth == nullptr)
@@ -74,8 +87,6 @@ private:
 		synth->loadGauge().driverCount = [&devices = holder.deviceManager] { return devices.getXRunCount(); };
 		holder.deviceManager.removeMidiInputDeviceCallback({}, &holder.player); // it would mix the controllers together
 		synth->runAlone(holder.deviceManager, settings);
-		if (const auto path = commandLine.unquoted(); juce::File::isAbsolutePath(path) && juce::File(path).existsAsFile())
-			synth->standalone()->project.open(juce::File(path));
 	}
 
 	juce::ApplicationProperties properties;

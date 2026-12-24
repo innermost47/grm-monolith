@@ -4,24 +4,24 @@
 #include "MenuPill.h"
 #include "SoundBrowser.h"
 #include "TemplateShelf.h"
+#include "UiContext.h"
 
-// The template that is loaded, whoever loaded it (a hand, a scene, the host), with a star once it was touched. It opens
-// the browser of the templates.
-class PresetBar final : public juce::Component
+// The template that the sound started from, whoever loaded it (a hand, a scene, the host). What is changed since belongs to the
+// project, never to the template. It opens the browser of the templates.
+class PresetBar final : public juce::Component, private FrameClock::Listener
 {
 public:
-	PresetBar(instrument::PresetManager &manager, instrument::EditHistory &history, bool standalone, SoundBrowser::Present present);
+	explicit PresetBar(UiContext &context);
+	~PresetBar() override;
 	void resized() override { pill.setBounds(getLocalBounds().reduced(GAP, 4)); }
 
 private:
-	void refresh();
+	void frame(double elapsedSeconds) override;
 
+	UiContext &ui;
 	instrument::PresetManager &presets;
 	const std::shared_ptr<TemplateShelf> shelf;
-	const SoundBrowser::Present present;
-	const bool showEdits; // a DAW keeps the sound itself
 	MenuPill pill{"Template"};
 	std::unique_ptr<Popover> browser;
-	juce::VBlankAttachment vblank{this, [this](double) { refresh(); }};
 	static constexpr int GAP = 6;
 };

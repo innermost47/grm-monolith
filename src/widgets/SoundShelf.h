@@ -10,6 +10,7 @@ class SoundShelf
 public:
 	virtual ~SoundShelf() = default;
 	virtual juce::String thing() const = 0;	   // "template"
+	virtual juce::String keeping() const = 0;  // the gesture that makes a new one of what is heard
 	virtual juce::String advice() const = 0;   // what taking one does, and leaves alone
 	virtual std::vector<instrument::SoundEntry> entries() const = 0; // the factory's in the order of its shelves, then the user's
 	virtual bool isCurrent(const instrument::SoundEntry &entry) const = 0;

@@ -14,7 +14,7 @@ namespace
 	juce::String capital(const juce::String &word) { return word.substring(0, 1).toUpperCase() + word.substring(1); }
 }
 
-SoundBrowser::SoundBrowser(std::shared_ptr<SoundShelf> held, Present shows) : shelf(std::move(held)), present(std::move(shows)), save("Save this " + shelf->thing() + "...")
+SoundBrowser::SoundBrowser(std::shared_ptr<SoundShelf> held, Present shows) : shelf(std::move(held)), present(std::move(shows)), save(shelf->keeping() + "...")
 {
 	setName("Sound browser");
 	search.setName("Search");
@@ -195,7 +195,7 @@ void SoundBrowser::saveNew()
 		search.setText({}, false);
 		refresh();
 	};
-	ask("Save this " + shelf->thing(), home.isEmpty() ? "Its name:" : "Its name, in " + quoted(home) + ":", "Save", shelf->proposed(), [this, write](const juce::String &name)
+	ask(shelf->keeping(), home.isEmpty() ? "Its name:" : "Its name, in " + quoted(home) + ":", "Save", shelf->proposed(), [this, write](const juce::String &name)
 	{
 		if (!shelf->holds(name))
 			return write(name);

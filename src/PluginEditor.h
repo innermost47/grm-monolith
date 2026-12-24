@@ -45,6 +45,7 @@ public:
 	void sessionChanged(); // another project, a song
 	void showVisit(); // the first one, or again from the home
 	void closeVisit(bool giveBack); // the view it was opened on
+	void openProject(const juce::File &file); // the application was started with it
 	void requestStandaloneClose(std::function<void()> finish);
 
 private:

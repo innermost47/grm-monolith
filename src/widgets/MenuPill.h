@@ -11,6 +11,8 @@ public:
 	explicit MenuPill(const juce::String &name);
 
 	void setChoice(const juce::String &text, const std::string &iconFile = {});
+	void setStar(bool shown); // just after the text, whatever its length: something is not saved
+	bool hasStar() const { return star; }
 	void setInk(juce::Colour colour);
 	const juce::String &getChoice() const { return choice; }
 
@@ -24,4 +26,6 @@ private:
 	juce::String choice;
 	std::string icon;
 	juce::Colour ink;
+	bool star = false;
+	static constexpr float STAR = 11.0f; // px
 };

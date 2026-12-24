@@ -20,6 +20,12 @@ void MenuPill::setChoice(const juce::String &text, const std::string &iconFile)
 	repaint();
 }
 
+void MenuPill::setStar(bool shown)
+{
+	if (std::exchange(star, shown) != shown)
+		repaint();
+}
+
 void MenuPill::setInk(juce::Colour colour)
 {
 	if (std::exchange(ink, colour) != colour)
@@ -57,7 +63,14 @@ void MenuPill::paintButton(juce::Graphics &g, bool highlighted, bool down)
 	const bool caret = area.getWidth() > 50.0f;
 	if (caret)
 		icons.draw(g, ui::IconId::caretDown, area.removeFromRight(12.0f).withSizeKeepingCentre(11.0f, 11.0f), juce::Colour(ui::palette().mediumGrey).withMultipliedAlpha(alpha));
+	const juce::Font font(juce::FontOptions(ui::Typography{}.regular));
+	g.setFont(font);
+	if (star)
+	{
+		const auto place = area.removeFromRight(STAR);
+		g.setColour(juce::Colour(ui::palette().gold).withMultipliedAlpha(alpha));
+		g.drawText("*", place.withX(juce::jmin(place.getX(), area.getX() + juce::GlyphArrangement::getStringWidth(font, choice) + 2.0f)), juce::Justification::centred, false);
+	}
 	g.setColour(ink.withMultipliedAlpha(alpha));
-	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.drawFittedText(choice, area.toNearestInt(), caret || !icon.empty() ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.7f);
 }
