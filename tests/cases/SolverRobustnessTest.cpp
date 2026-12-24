@@ -15,6 +15,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "support/TestConstants.hpp"
+#include "support/TestPart.h"
 
 namespace grmtest
 {
@@ -60,7 +61,8 @@ namespace grmtest
 
 		std::atomic<int> accepted{0}, rejected{0}, failures{0};
 
-		// Every probe stands alone: the parameters are shared out between the cores.
+		// Every probe stands alone: the parameters are shared out between the cores, and between the programs when there are several.
+		const TestPart part = TestPart::current();
 		const auto &definitions = instrument::ParameterRegistry::definitions();
 		std::atomic<std::size_t> next{0};
 		const auto probe = [&](const instrument::ParamDef &def)
@@ -97,12 +99,13 @@ namespace grmtest
 				}
 			}
 		};
-		std::vector<std::thread> workers(std::clamp(std::thread::hardware_concurrency() / 2, 1u, 8u));
+		std::vector<std::thread> workers(std::clamp(std::thread::hardware_concurrency() / (2 * static_cast<unsigned>(part.of)), 1u, 8u));
 		for (auto &worker : workers)
 			worker = std::thread([&]
 			{
 				for (std::size_t i = next++; i < definitions.size(); i = next++)
-					probe(definitions[i]);
+					if (part.holds(static_cast<int>(i)))
+						probe(definitions[i]);
 			});
 		for (auto &worker : workers)
 			worker.join();

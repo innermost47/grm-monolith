@@ -102,6 +102,7 @@
 #include "cases/SolverThreadTest.h"
 #include "cases/TripleBufferStressTest.h"
 #include "support/RenderCommand.h"
+#include "support/TestPart.h"
 
 namespace
 {
@@ -140,6 +141,9 @@ int main(int argc, char **argv)
 	TestRunner runner;
 	// --only Name1,Name2: run just these test cases
 	runner.select(flagValue(argc, argv, "--only"));
+	// --part 2/4: of the long ones, only this share of their cases
+	if (const std::string part = flagValue(argc, argv, "--part"); !part.empty() && !TestPart::current().read(part))
+		return 1;
 	if (!skipGolden)
 		runner.add(std::make_unique<GoldenRenderTest>(
 			GoldenStore(!record && *comparison ? comparison : GRM_GOLDEN_DIR),

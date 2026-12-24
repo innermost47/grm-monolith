@@ -9,6 +9,7 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "support/OfflineRenderer.h"
+#include "support/TestPart.h"
 
 namespace grmtest
 {
@@ -72,12 +73,15 @@ namespace grmtest
 
 	bool ExtremeSettingsTest::run()
 	{
-		int broken = 0;
+		int broken = 0, rendered = 0, place = 0;
 		float quietest = 1.0f;
 		for (int geom = GEOM_STRING; geom < GEOM_COUNT; ++geom)
 		{
 			for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
 			{
+				if (!TestPart::current().holds(place++))
+					continue;
+				++rendered;
 				const Outcome o = render(geom, exciter);
 				quietest = std::fmin(quietest, o.tailPeak);
 				if (!o.finite || o.tailPeak < MIN_TAIL_PEAK)
@@ -88,8 +92,8 @@ namespace grmtest
 			}
 		}
 		const bool ok = broken == 0;
-		std::printf("[%s] loss pushed to its maximum while the sequencer plays, every body and exciter: %d broken, quietest tail %.3f (need > %.3f)\n",
-					ok ? "PASS" : "FAIL", broken, quietest, MIN_TAIL_PEAK);
+		std::printf("[%s] loss pushed to its maximum while the sequencer plays, every body and exciter (%d of %d here): %d broken, quietest tail %.3f (need > %.3f)\n",
+					ok ? "PASS" : "FAIL", rendered, place, broken, quietest, MIN_TAIL_PEAK);
 		return ok;
 	}
 }
