@@ -4,29 +4,40 @@
 #include <cstdint>
 #include "core/RoomDesignCache.h"
 #include "core/TripleBuffer.hpp"
+#include "models/Lineup.hpp"
 #include "models/SceneModel.hpp"
 #include "models/SequencerData.h"
 #include "models/Settings.hpp"
 
 namespace instrument
 {
-	// The scenes' MIDI mode, on the solver's thread: solves the sound of the scene a held key asks for
-	// (SequencerData::requestedSound) before its next step, and publishes it for SceneSoundSwitch.
+	// On the solver's thread, what will be heard from the next bar: the sound of the scene that a held key asks for
+	// (SequencerData::requestedSound), or the scene that plays with the instruments of the patterns that were just chosen.
+	// Solved before its first step, and published for SceneSoundSwitch.
 	class SceneSoundSolver
 	{
 	public:
 		SceneSoundSolver(const SequencerData &data, TripleBuffer<SceneModel> &output);
 
-		// Solves the requested sound when it, its version or the sample rate changed since the last call;
+		// Solves what is awaited when it, its version or the sample rate changed since the last call;
 		// returns true when a model was published.
 		bool update(double sampleRate, RoomDesignCache *roomCache);
 
 	private:
+		struct Want
+		{
+			int scene = -1;
+			std::uint32_t version = 0;
+			Lineup lineup;
+			double rate = 0.0;
+			bool operator==(const Want &other) const { return scene == other.scene && version == other.version && lineup == other.lineup && rate == other.rate; }
+		};
+		bool isAsked() const; // for a scene whose sound is not in place yet
+		bool solve(const Want &wanted, RoomDesignCache *roomCache);
+
 		const SequencerData &data;
 		TripleBuffer<SceneModel> &output;
 		Settings settings;
-		int solvedScene = -1;
-		std::uint32_t solvedVersion = 0;
-		double solvedRate = 0.0;
+		Want published, heard; // the last one sent; the last of what is heard already
 	};
 }

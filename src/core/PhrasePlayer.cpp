@@ -158,7 +158,7 @@ namespace instrument
 				play(t, elapsed, engine);
 				const double position = phrase->fold(elapsed);
 				if (recorder != nullptr)
-					recorder->watch(t, position, elapsed);
+					recorder->watch(t, position, elapsed, data.knobs.writes.load(std::memory_order_acquire));
 				if (!phrase->enabled || (position < 0.0 && elapsed >= 0.0))
 					continue; // no note of its own, or over
 				const double distance = phrase->nextChange(position) - position;

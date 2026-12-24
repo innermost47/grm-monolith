@@ -229,6 +229,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneLauncher.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSounds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InstrumentKnobs.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternInstruments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSoundSync.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSoundSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneSoundSwitch.cpp

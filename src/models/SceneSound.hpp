@@ -4,12 +4,14 @@
 #include <vector>
 #include <juce_core/juce_core.h>
 #include "models/GivenName.hpp"
+#include "models/ModuleInstruments.hpp"
 
 namespace instrument
 {
 	// A scene's own sound: every parameter's raw value, indexed like ParameterRegistry::definitions() (the
 	// session's ones are kept but never applied), the preset it was loaded from ("" when none), the names given to its
-	// instruments, and where a double-click brings its knobs back (KnobRests).
+	// instruments, and where a double-click brings its knobs back (KnobRests). A module may play several instruments, one pattern
+	// after the other: these are the values of the ones that are shown (PatternInstruments).
 	struct SceneSound
 	{
 		std::vector<float> values;
@@ -17,9 +19,10 @@ namespace instrument
 		bool dirty = false;
 		GivenNames names;
 		std::vector<float> rests;
+		SceneInstruments instruments;
 		bool operator==(const SceneSound &other) const
 		{
-			return values == other.values && preset == other.preset && dirty == other.dirty && names == other.names && rests == other.rests;
+			return values == other.values && preset == other.preset && dirty == other.dirty && names == other.names && rests == other.rests && instruments == other.instruments;
 		}
 	};
 }

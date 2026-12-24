@@ -10,6 +10,11 @@ void SlotMenu::show(SlotRow &row, int slot, const SlotOffer &offer, std::functio
 	menu.addItem(static_cast<int>(Act::Paste), "Paste", offer.paste);
 	menu.addItem(static_cast<int>(Act::Clone), "Clone to the next free one", offer.clone);
 	menu.addSeparator();
+	if (offer.spread.isNotEmpty())
+	{
+		menu.addItem(static_cast<int>(Act::Spread), offer.spread);
+		menu.addSeparator();
+	}
 	menu.addItem(static_cast<int>(Act::Clear), "Clear", offer.clear);
 	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&row).withTargetScreenArea(row.localAreaToGlobal(row.slotBounds(slot).toNearestInt())),
 					   [safe = juce::Component::SafePointer<SlotRow>(&row), then = std::move(then)](int result)

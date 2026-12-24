@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "models/LfoTarget.hpp"
 #include "models/PhraseTouch.hpp"
@@ -27,7 +28,7 @@ namespace instrument
 		void hold(int track, int target, bool on) { held[static_cast<std::size_t>(track)][static_cast<std::size_t>(target)].store(on, std::memory_order_relaxed); }
 
 		// Audio thread.
-		void watch(int track, double position, double song);
+		void watch(int track, double position, double song, std::uint32_t writes = 0); // KnobsHold::writes: a sound that comes into the knobs is no hand
 		void idle();
 		void key(int note, float velocity, unsigned modules = ~0u); // those it plays
 		// Whether the knob is in the musician's hand.
@@ -44,6 +45,7 @@ namespace instrument
 			double position = 0.0, song = 0.0;
 			std::array<float, LfoRateBase> seen{};
 			std::array<double, LfoRateBase> moved{}, told{};
+			std::uint32_t writes = 0;
 		};
 		void push(const PhraseTouch &touch);
 		static constexpr int CAPACITY = 4096;

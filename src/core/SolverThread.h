@@ -17,7 +17,8 @@
 namespace instrument
 {
 	// Background worker: polls the parameters, solves the GRM network when they or the sample rate
-	// change, and publishes the resulting model to the audio thread through a triple buffer.
+	// change, and publishes the resulting model to the audio thread through a triple buffer. While a pattern is shown and
+	// another one is heard, it is the instrument of that one that is sent, and the window has the bodies of its own.
 	// A failed solve publishes nothing, so the audio thread keeps the last valid model. With the sequencer, it also
 	// stamps each model with the sound generation and solves the scenes' sounds ahead (SceneSoundSolver).
 	class SolverThread
@@ -37,7 +38,18 @@ namespace instrument
 
 	private:
 		void run();
-		void sendFaders(const Settings &settings, std::uint32_t generation, std::uint32_t rank);
+		// What was read of the knobs, whole: whose sound it is, and what is heard instead of it (KnobsHold).
+		struct Reading
+		{
+			std::uint32_t generation = 0;
+			int scene = -1;
+			Lineup held, heard;
+			std::uint32_t version = 0; // of the scene's sound, when another instrument of it is heard
+			bool isHeard() const { return heard == held; }
+		};
+		void hear(Reading &reading) const;
+		void compose(const Settings &settings, const Reading &reading, Settings &heard) const;
+		void sendFaders(const Settings &settings, const Reading &reading, std::uint32_t rank);
 
 		const ParameterSource &source;
 		TripleBuffer<Model> &output;

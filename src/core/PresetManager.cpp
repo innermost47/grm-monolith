@@ -105,6 +105,8 @@ namespace instrument
 		applyDefaults();
 		dirty.store(false);
 		setSelection(0, INIT_NAME);
+		if (onLoaded)
+			onLoaded();
 	}
 
 	void PresetManager::applyDefaults()
@@ -145,6 +147,8 @@ namespace instrument
 		if (!applySound(library.read(name)))
 			return false;
 		select(name, false);
+		if (onLoaded)
+			onLoaded();
 		return true;
 	}
 
@@ -156,6 +160,8 @@ namespace instrument
 		if (!applySound(factorySound(name)))
 			return false;
 		setSelection(program, name);
+		if (onLoaded)
+			onLoaded();
 		return true;
 	}
 

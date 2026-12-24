@@ -6,16 +6,13 @@
 #include "core/CoreConstants.hpp"
 #include "core/FactoryShelves.hpp"
 #include "core/GestureConstants.hpp"
-#include "core/KeyRangeConstants.hpp"
+#include "core/InstrumentKnobs.h"
 #include "core/KnobWriter.h"
-#include "core/MixerConstants.hpp"
 #include "core/ModuleInstrument.h"
 #include "core/ModulePower.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/PresetManager.h"
 #include "core/PresetState.h"
-#include "core/RoomKeyConstants.hpp"
-#include "core/TemperamentConstants.hpp"
 #include "models/LfoTarget.hpp"
 
 namespace instrument
@@ -30,21 +27,6 @@ namespace instrument
 			if (category != factoryShelves::TOGETHER)
 				return category.toStdString();
 			return static_cast<int>(sound.values.at("geom")) == GEOM_MEMBRANE ? factoryShelves::DRUMS : factoryShelves::STRINGS;
-		}
-
-		// The suffixes a sound is made of, in the order of the registry.
-		const std::vector<std::string> &suffixes()
-		{
-			static const auto all = []
-			{
-				std::vector<std::string> found;
-				const auto prefix = ParameterRegistry::modulePrefix(0);
-				for (const auto &def : ParameterRegistry::definitions())
-					if (!def.session && def.id.rfind(prefix, 0) == 0 && ModuleSounds::carries(def.id.substr(prefix.size())))
-						found.push_back(def.id.substr(prefix.size()));
-				return found;
-			}();
-			return all;
 		}
 
 		// A gesture that reaches another module is between the two of them, as sympathy is: it stays behind.
@@ -67,18 +49,11 @@ namespace instrument
 
 	ModuleSounds::ModuleSounds(juce::File folder, PresetLibrary::Removal removal) : library(std::move(folder), removal) {}
 
-	bool ModuleSounds::carries(const std::string &suffix)
-	{
-		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID, mixer::MUTE_ID, mixer::SOLO_ID,
-											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID};
-		return !temperament::isScale(suffix) && !roomkeys::isCurve(suffix) && std::find(std::begin(stays), std::end(stays), suffix) == std::end(stays);
-	}
-
 	ModuleSound ModuleSounds::extract(const SavedParameters &parameters, int module)
 	{
 		ModuleSound sound;
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
-		for (const auto &suffix : suffixes())
+		for (const auto &suffix : InstrumentKnobs::suffixes())
 			if (const auto *param = parameters.find(prefix + juce::String(suffix)))
 				sound.values[suffix] = static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE));
 		leaveOthers(sound, module);
@@ -142,7 +117,7 @@ namespace instrument
 	{
 		ModuleSound sound;
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
-		for (const auto &suffix : suffixes())
+		for (const auto &suffix : InstrumentKnobs::suffixes())
 			sound.values[suffix] = state.getRawParameterValue(prefix + juce::String(suffix))->load();
 		leaveOthers(sound, module);
 		return sound;
@@ -157,7 +132,7 @@ namespace instrument
 				if (other != module)
 					KnobWriter(state, {}, &rests).place(ParameterRegistry::couplingId(module, other), 0.0);
 		for (const auto &[suffix, value] : sound.values)
-			if (carries(suffix))
+			if (InstrumentKnobs::carries(suffix))
 				knobs.place(juce::String(suffix), value);
 		knobs.place(power::ID, 1.0); // it is chosen to be heard
 	}

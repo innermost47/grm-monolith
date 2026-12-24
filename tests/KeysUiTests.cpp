@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/EditorHarness.hpp"
+#include "core/InstrumentKnobs.h"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ModuleSounds.h"
 #include "core/RoomKeyConstants.hpp"
@@ -189,7 +190,7 @@ namespace
 		// It is where the module stands, not its sound; and the window remembers what the keyboard shows.
 		ViewState again;
 		ViewMemory::fromXml(*ViewMemory::toXml(w.processor->viewState()), again);
-		return held(!ModuleSounds::carries("room_key_point3") && !ModuleSounds::carries(roomkeys::REPEATS_ID) && !ModuleSounds::carries(roomkeys::CURVE_ID) && again.keyDistance.load(), __LINE__) ? 0 : 1;
+		return held(!InstrumentKnobs::carries("room_key_point3") && !InstrumentKnobs::carries(roomkeys::REPEATS_ID) && !InstrumentKnobs::carries(roomkeys::CURVE_ID) && again.keyDistance.load(), __LINE__) ? 0 : 1;
 	}
 }
 

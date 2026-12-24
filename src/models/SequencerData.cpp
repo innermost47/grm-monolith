@@ -3,10 +3,12 @@
 #include "models/SequencerData.h"
 #include <algorithm>
 #include "core/CoreConstants.hpp"
+#include "core/InstrumentKnobs.h"
 #include "core/InstrumentNames.h"
 #include "core/KnobRests.h"
 #include "core/MusicalScales.h"
 #include "core/ParameterRegistry.h"
+#include "core/PatternInstruments.h"
 #include "core/PlaceConstants.hpp"
 #include "core/PresetState.h"
 #include "core/RollSwitch.h"
@@ -40,6 +42,15 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			all[static_cast<size_t>(t)] = chosen(scene, t);
 		return all;
+	}
+
+	Lineup SequencerData::lineupIn(int scene) const
+	{
+		auto patterns = chosenIn(scene);
+		for (auto &id : patterns)
+			if (const auto plays = heardOn(id.track); plays.scene == scene)
+				id = plays;
+		return sounds.lineup(patterns);
 	}
 
 	void SequencerData::choose(PatternId id)
@@ -266,7 +277,10 @@ namespace instrument
 		if (played.joinIntoString("").containsAnyOf("123456789"))
 			sceneXml->setAttribute("chosen", played.joinIntoString(" "));
 		if (const auto sound = workAlone ? std::nullopt : sounds.get(scene))
+		{
 			writeSoundXml(*sceneXml, *sound);
+			writeInstrumentsXml(*sceneXml, *sound);
+		}
 	}
 
 	void SequencerData::writeTrackXml(juce::XmlElement &parent, PatternId id) const
@@ -497,6 +511,78 @@ namespace instrument
 		return sound;
 	}
 
+	// Of the modules that play several instruments: which one each pattern has, and those that SOUND does not hold, by their knobs alone.
+	void SequencerData::writeInstrumentsXml(juce::XmlElement &parent, const SceneSound &sound)
+	{
+		const auto &defs = ParameterRegistry::definitions();
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			const auto &all = sound.instruments[static_cast<size_t>(m)];
+			if (all.isPlain())
+				continue;
+			auto *xml = parent.createNewChildElement("INSTRUMENTS");
+			juce::StringArray of;
+			for (const auto number : all.of)
+				of.add(juce::String(static_cast<int>(number)));
+			xml->setAttribute("module", m);
+			xml->setAttribute("of", of.joinIntoString(" "));
+			xml->setAttribute("settled", static_cast<int>(all.settled));
+			xml->setAttribute("shown", static_cast<int>(all.shown));
+			for (const auto &[number, part] : all.others)
+			{
+				auto whole = sound;
+				PatternInstruments::put(whole, m, part);
+				auto *one = xml->createNewChildElement("INSTRUMENT");
+				one->setAttribute("number", number);
+				const auto &places = InstrumentKnobs::of(m);
+				for (size_t i = places.size(); i-- > 0;)
+				{
+					auto param = std::make_unique<juce::XmlElement>(APVTS_PARAM_TAG);
+					param->setAttribute(APVTS_PARAM_ID, juce::String(defs[places[i]].id));
+					param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(part.values[i]));
+					one->prependChildElement(param.release());
+				}
+				GivenNames names{};
+				names[static_cast<size_t>(m)] = part.names;
+				InstrumentNames::write(*one, names);
+				KnobRests::write(*one, whole.rests);
+			}
+		}
+	}
+
+	// Each is read as the sound of the scene with its knobs in it: it is brought up to date the same way.
+	void SequencerData::readInstrumentsXml(const juce::XmlElement &sceneXml, const juce::XmlElement &soundXml, SceneSound &sound)
+	{
+		for (const auto *xml : sceneXml.getChildWithTagNameIterator("INSTRUMENTS"))
+		{
+			const int m = xml->getIntAttribute("module", -1);
+			if (m < 0 || m >= NUM_MODULES)
+				continue;
+			auto &all = sound.instruments[static_cast<size_t>(m)];
+			const auto number = [](int read) { return static_cast<std::uint8_t>(juce::jlimit(0, SEQ_PATTERNS - 1, read)); };
+			const auto of = juce::StringArray::fromTokens(xml->getStringAttribute("of"), " ", "");
+			for (int p = 0; p < juce::jmin(SEQ_PATTERNS, of.size()); ++p)
+				all.of[static_cast<size_t>(p)] = number(of[p].getIntValue());
+			all.settled = static_cast<std::uint8_t>(xml->getIntAttribute("settled", 1) | 1);
+			all.shown = number(xml->getIntAttribute("shown"));
+			for (const auto *one : xml->getChildWithTagNameIterator("INSTRUMENT"))
+			{
+				const auto its = number(one->getIntAttribute("number"));
+				if (its == all.shown)
+					continue;
+				juce::XmlElement whole(soundXml), own(*one);
+				const auto names = InstrumentNames::take(own);
+				const SavedParameters parameters(whole);
+				for (const auto *param : one->getChildWithTagNameIterator(APVTS_PARAM_TAG))
+					if (auto *into = parameters.find(param->getStringAttribute(APVTS_PARAM_ID)))
+						*into = *param; // its rest too
+				auto part = PatternInstruments::take(readSoundXml(whole), m);
+				part.names = names[static_cast<size_t>(m)];
+				all.others[its] = std::move(part);
+			}
+		}
+	}
+
 	void SequencerData::fromXml(const juce::XmlElement &seqXml)
 	{
 		bpm.store(juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, static_cast<float>(seqXml.getDoubleAttribute("bpm", 120.0))));
@@ -549,7 +635,11 @@ namespace instrument
 			for (int t = 0; t < juce::jmin(SEQ_TRACKS, played.size()); ++t)
 				choose({p, t, played[t].getIntValue()});
 			if (const auto *soundXml = sceneXml->getChildByName("SOUND"))
-				sounds.set(p, readSoundXml(*soundXml));
+			{
+				auto sound = readSoundXml(*soundXml);
+				readInstrumentsXml(*sceneXml, *soundXml, sound);
+				sounds.place(p, sound);
+			}
 		}
 	}
 

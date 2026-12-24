@@ -5,11 +5,13 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "core/MidiLearnManager.h"
 #include "core/PatternHold.h"
+#include "models/PatternInstrument.hpp"
 #include "models/SequenceEdit.hpp"
 
 class GrmMonolithAudioProcessor;
@@ -27,14 +29,27 @@ namespace instrument
 		void beginSequence(int scene = -1);
 		void endSequence();
 		void choosePreset(int program);
-		void changeSound(const std::function<void()> &change); // one step, however many parameters move
+		// One step, however many parameters move. An instrument that was picked meanwhile is for the pattern in sight, its other patterns
+		// keep theirs (PatternInstruments): those of these modules (one bit each) were picked whatever has changed.
+		void changeSound(const std::function<void()> &change, unsigned picked = 0);
+		void changeWholeSound(const std::function<void()> &change); // the same, for all the patterns of the scene
 		void beginSound(), endSound(); // the same around the gesture of a hand
+		// While a sequence is changed: a pattern comes with its instrument.
+		void bringInstrument(PatternId id, const PatternInstrument &instrument);
 		void saved();
 		bool move(bool redo);
 
 	private:
 		using Action = std::function<void(bool)>;
 		using Mappings = std::vector<int>;
+		// The sound before a change, and the patterns it was made on: they stay in sight meanwhile.
+		struct Start
+		{
+			int scene = 0;
+			SceneSound sound;
+			SequencerData::ScenePatterns shown{};
+			std::unique_ptr<PatternHold> hold;
+		};
 		void parameterValueChanged(int, float) override {}
 		void parameterGestureChanged(int index, bool starting) override;
 		void record(Action action);
@@ -43,7 +58,16 @@ namespace instrument
 		SequenceEdit grid(int scene) const;
 		void restoreGrid(const SequenceEdit &target, const SequenceEdit &source, bool whole);
 		void select(int scene);
-		void applySound(const SceneSound &state, int only = -1);
+		Start start(std::optional<int> held) const; // the track whose pattern stays in sight, or PatternHold::EVERY_TRACK
+		void pick(const Start &before, SceneSound &after, unsigned modules);
+		void close(unsigned picked, bool whole); // the change under way
+		// Undoing: the knobs take a sound, as the patterns in sight have it; the instrument of one module comes back; one knob does.
+		void wear(SceneSound state);
+		void bringBack(const SceneSound &state, PatternId shown);
+		void turn(const SceneSound &state, int index, PatternId shown);
+		void lookAt(const SceneSound &state, PatternId shown); // unless the instrument is in sight
+		void write(std::size_t index, float value);
+		void tellDirty(const SceneSound &state);
 		GrmMonolithAudioProcessor &processor;
 		std::deque<Action> actions;
 		size_t cursor = 0;
@@ -52,9 +76,9 @@ namespace instrument
 		Mappings previousMappings;
 		std::optional<SequenceEdit> sequence;
 		std::optional<PatternHold> hold; // of the patterns under the gesture
-		std::optional<std::pair<int, SceneSound>> sound; // before the change under way, with its scene
+		std::optional<Start> sound;		 // before the change under way
 		bool wholeScene = false;
-		std::vector<std::optional<SceneSound>> starts;
+		std::vector<std::optional<Start>> starts; // the same, for each knob in a hand
 		std::map<juce::String, SceneSound> savedSounds;
 	};
 }

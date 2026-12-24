@@ -5,10 +5,11 @@
 #include "../models/SlotOffer.hpp"
 #include "SlotRow.h"
 
-// The menu of a key, the same for a scene and for a pattern: copy, paste, clone to the next free one, clear.
+// The menu of a key, the same for a scene and for a pattern: copy, paste, clone to the next free one, clear. A pattern may give
+// its instrument to the others.
 class SlotMenu
 {
 public:
-	enum class Act { Copy = 1, Paste, Clone, Clear };
+	enum class Act { Copy = 1, Paste, Clone, Clear, Spread };
 	static void show(SlotRow &row, int slot, const SlotOffer &offer, std::function<void(Act)> then); // not called once the row is gone
 };

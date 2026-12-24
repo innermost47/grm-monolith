@@ -12,8 +12,7 @@
 namespace instrument
 {
 	// The sounds a single module can take: those of the modules of the factory presets, and the user's, one file each.
-	// A sound is the body, what excites it and the gestures it makes on itself. Where the module sits, what plays it, its part of the
-	// keyboard and its scale stay as they are. Message thread only.
+	// A sound is the instrument (InstrumentKnobs) and the gestures it makes on itself: where the module sits stays as it is. Message thread only.
 	class ModuleSounds
 	{
 	public:
@@ -23,7 +22,6 @@ namespace instrument
 		// Named after their preset, and after their instrument too when the preset has several.
 		static const std::vector<ModuleSound> &factory();
 		static std::optional<ModuleSound> ofPreset(const juce::String &title, int module); // of a factory preset, as it is there
-		static bool carries(const std::string &suffix);
 		static ModuleSound capture(const State &state, int module);
 		static void apply(State &state, KnobRests &rests, int module, const ModuleSound &sound);
 

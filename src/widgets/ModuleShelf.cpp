@@ -31,7 +31,7 @@ bool ModuleShelf::take(const instrument::SoundEntry &entry)
 		ModuleSounds::apply(ui.state, ui.processor.knobRests(), module, *sound);
 		// The user's own name goes on the instrument; the factory's is that of the instrument already.
 		ui.processor.nameInstrument(module, {entry.mine ? entry.name : juce::String(), ui.modules.of(module).instrumentId()});
-	});
+	}, 1u << module);
 	return true;
 }
 

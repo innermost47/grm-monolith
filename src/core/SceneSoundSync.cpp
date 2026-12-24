@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SceneSoundSync.h"
+#include <utility>
 #include "core/ParameterRegistry.h"
+#include "core/PatternInstruments.h"
 
 namespace instrument
 {
@@ -11,6 +13,11 @@ namespace instrument
 	SceneSound SceneSoundSync::liveSound() const
 	{
 		SceneSound sound;
+		if (auto kept = data.sounds.get(selected))
+		{
+			PatternInstruments::show(*kept, played);
+			sound.instruments = std::move(kept->instruments);
+		}
 		const auto count = ParameterRegistry::definitions().size();
 		sound.values.resize(count);
 		for (std::size_t i = 0; i < count; ++i)
@@ -24,36 +31,85 @@ namespace instrument
 
 	void SceneSoundSync::keepLiveSound()
 	{
-		if (selected >= 0 && (data.isEdited(selected) || data.sounds.has(selected)))
+		if (selected >= 0 && isKept(selected))
 			data.sounds.set(selected, liveSound());
+	}
+
+	SequencerData::ScenePatterns SceneSoundSync::patternsOf(int scene) const
+	{
+		auto patterns = data.chosenIn(scene);
+		for (auto &id : patterns)
+			if (const auto shown = data.shown(id.track); shown.scene == scene) // or its scene is not the one in the window
+				id = shown;
+		return patterns;
+	}
+
+	unsigned SceneSoundSync::written(const SequencerData &data, int scene, int track)
+	{
+		unsigned patterns = 0;
+		for (int p = 0; p < SEQ_PATTERNS; ++p)
+			patterns |= data.isEdited(PatternId{scene, track, p}) ? 1u << p : 0u;
+		return patterns;
+	}
+
+	// A blank pattern opens with the instrument of the one its track comes from, as it does in its roll (RollLender).
+	void SceneSoundSync::lend(int scene)
+	{
+		for (int t = 0; t < NUM_MODULES; ++t)
+		{
+			const auto id = data.chosen(scene, t), from = std::exchange(seen[static_cast<std::size_t>(t)], id);
+			if (from.valid() && from.scene == scene && from != id && !data.isEdited(id))
+				data.sounds.lend(id, data.sounds.instrumentOf(from));
+		}
 	}
 
 	void SceneSoundSync::restoreSession(const std::optional<juce::String> &preset, bool dirty)
 	{
 		selected = data.editedScene.load();
+		seen = data.chosenIn(selected);
+		const auto kept = data.sounds.get(selected);
+		played = kept ? PatternInstruments::shown(*kept) : Lineup{}; // what was in the knobs when it was saved
+		data.knobs.hold(selected, played);
 		lastHeard = data.soundScene.load();
 		if (preset)
 			live.showPreset(*preset, dirty);
-		else if (const auto sound = data.sounds.get(selected))
-			live.showPreset(sound->preset, sound->dirty);
+		else if (kept)
+			live.showPreset(kept->preset, kept->dirty);
 		else
 			live.showPreset({}, false);
 		data.soundGeneration.fetch_add(1);
 	}
 
+	void SceneSoundSync::recall(int selectedScene)
+	{
+		selected = -1;
+		if (selectedScene >= 0)
+			seen = data.chosenIn(selectedScene);
+		update(selectedScene);
+	}
+
 	void SceneSoundSync::update(int selectedScene)
 	{
+		if (selectedScene >= 0)
+			lend(selectedScene);
 		const int heard = data.soundScene.load();
-		const bool switched = selectedScene != selected || heard != lastHeard;
-		if (selectedScene != selected)
+		const auto wanted = selectedScene >= 0 ? data.sounds.lineup(patternsOf(selectedScene)) : Lineup{};
+		const bool moved = selectedScene != selected || wanted != played;
+		const bool switched = moved || heard != lastHeard;
+		if (moved)
 		{
-			keepLiveSound(); // what was tweaked since the last call stays with the scene left
+			keepLiveSound(); // what was tweaked since the last call stays with the scene and the patterns left
 			selected = selectedScene;
-			if (const auto sound = data.sounds.get(selected))
+			played = wanted;
+			const KnobsHold::Writing writing(data.knobs);
+			if (auto sound = data.sounds.get(selected))
 			{
+				PatternInstruments::show(*sound, wanted);
+				data.sounds.place(selected, *sound);
 				live.write(*sound);
 				live.showPreset(sound->preset, sound->dirty);
 			}
+			data.knobs.hold(selected, played);
 		}
 		// Once the parameters hold the new sound (or the audio switched sounds on its own), the models solved from
 		// them are current again.
@@ -63,5 +119,85 @@ namespace instrument
 			data.soundGeneration.fetch_add(1);
 		}
 		keepLiveSound();
+	}
+
+	void SceneSoundSync::hold(const SceneSound &sound)
+	{
+		if (selected < 0)
+			return;
+		if (isKept(selected) || !PatternInstruments::isPlain(sound))
+			data.sounds.place(selected, sound);
+		seen = data.chosenIn(selected);
+		played = PatternInstruments::shown(sound);
+		data.knobs.hold(selected, played);
+	}
+
+	void SceneSoundSync::align(SceneSound &sound) const
+	{
+		if (selected < 0)
+			return;
+		auto lineup = PatternInstruments::shown(sound);
+		for (const auto &id : patternsOf(selected))
+			if (id.track < NUM_MODULES)
+				lineup.of[static_cast<std::size_t>(id.track)] = static_cast<std::uint8_t>(sound.instruments[static_cast<std::size_t>(id.track)].number(id.pattern));
+		PatternInstruments::show(sound, lineup);
+	}
+
+	void SceneSoundSync::loaded()
+	{
+		if (selected < 0)
+			return;
+		auto sound = liveSound();
+		PatternInstruments::Written shown{};
+		if (isKept(selected))
+			for (const auto &id : patternsOf(selected))
+				if (id.track < NUM_MODULES)
+					shown[static_cast<std::size_t>(id.track)] = static_cast<std::uint8_t>(1u << id.pattern);
+		PatternInstruments::gather(sound, shown);
+		hold(sound);
+	}
+
+	std::optional<SceneSound> SceneSoundSync::soundOf(int scene) const
+	{
+		return scene == selected && scene >= 0 ? std::make_optional(liveSound()) : data.sounds.get(scene);
+	}
+
+	std::optional<PatternInstrument> SceneSoundSync::instrumentOf(PatternId id) const
+	{
+		if (!id.valid() || id.track >= NUM_MODULES)
+			return std::nullopt;
+		const auto sound = soundOf(id.scene);
+		const int number = data.sounds.instrumentOf(id);
+		auto part = sound ? PatternInstruments::find(*sound, id.track, number) : std::nullopt;
+		return part ? std::make_optional(PatternInstrument{id, number, std::move(*part)}) : std::nullopt;
+	}
+
+	void SceneSoundSync::change(int scene, const SceneSound &sound)
+	{
+		data.sounds.place(scene, sound);
+		if (scene == selected)
+			recall(scene);
+	}
+
+	void SceneSoundSync::bring(PatternId id, const PatternInstrument &instrument)
+	{
+		if (!id.valid() || id.track >= NUM_MODULES || id.track != instrument.from.track)
+			return;
+		if (auto sound = soundOf(id.scene))
+		{
+			PatternInstruments::bring(*sound, id.track, id.pattern, instrument.part, written(data, id.scene, id.track), id.scene == instrument.from.scene ? instrument.number : -1);
+			change(id.scene, *sound);
+		}
+	}
+
+	void SceneSoundSync::spread(PatternId id)
+	{
+		if (!id.valid() || id.track >= NUM_MODULES)
+			return;
+		if (auto sound = soundOf(id.scene))
+		{
+			PatternInstruments::spread(*sound, id.track, id.pattern);
+			change(id.scene, *sound);
+		}
 	}
 }

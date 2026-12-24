@@ -114,6 +114,8 @@ namespace instrument
 		data.currentStep.store(scenePosition);
 		if ((scenesMode || liveLaunchActive) && scenePosition == 0 && sounds != nullptr)
 			sounds->startScene(scene, engine); // its own sound, before its first note
+		if (sounds != nullptr && (bar || scenePosition == 0))
+			sounds->turnPatterns(scene, engine); // and the instruments of the patterns that come in
 		if (scenesMode)
 			++sceneStep;
 

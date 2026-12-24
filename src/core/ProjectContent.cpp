@@ -5,6 +5,7 @@
 #include <cmath>
 #include "PluginProcessor.h"
 #include "core/ParameterRegistry.h"
+#include "core/PatternInstruments.h"
 #include "core/SessionState.h"
 
 namespace instrument
@@ -25,6 +26,40 @@ namespace instrument
 		}
 	}
 
+	namespace
+	{
+		// The same instruments for the same patterns, those that are not shown too.
+		bool sameInstruments(const SceneSound &a, const SceneSound &b)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const auto &mine = a.instruments[static_cast<std::size_t>(m)], &its = b.instruments[static_cast<std::size_t>(m)];
+				if (mine.of != its.of || mine.settled != its.settled || mine.others.size() != its.others.size())
+					return false;
+				for (const auto &[number, part] : mine.others)
+				{
+					const auto other = its.others.find(number);
+					if (other == its.others.end() || !(part.names == other->second.names))
+						return false;
+					auto one = a, two = b;
+					PatternInstruments::put(one, m, part);
+					PatternInstruments::put(two, m, other->second);
+					if (!sameValues(one.values, two.values) || !sameValues(one.rests, two.rests))
+						return false;
+				}
+			}
+			return true;
+		}
+
+		SceneSound told(const SequencerData &data, SceneSound sound, int scene)
+		{
+			PatternInstruments::Written written{};
+			for (int m = 0; m < NUM_MODULES; ++m)
+				written[static_cast<std::size_t>(m)] = static_cast<std::uint8_t>(SceneSoundSync::written(data, scene, m));
+			return PatternInstruments::told(std::move(sound), written);
+		}
+	}
+
 	ProjectContent::ProjectContent(GrmMonolithAudioProcessor &processor)
 	{
 		processor.syncSceneSound(); // the scene in the window has the sound of the knobs
@@ -36,11 +71,13 @@ namespace instrument
 			written << ' ' << skin;
 
 		const auto &data = processor.getSequencerData();
-		const auto live = processor.currentSound();
+		const auto live = told(data, processor.currentSound(), data.editedScene.load()); // whatever pattern is looked at
 		Sounds loose{live};
 		for (int scene = 0; scene < SEQ_SCENES; ++scene)
 		{
 			auto sound = data.sounds.get(scene);
+			if (sound)
+				sound = told(data, std::move(*sound), scene);
 			if (data.isEdited(scene))
 				scenes.emplace(scene, sound ? std::move(*sound) : live);
 			else if (sound)
@@ -53,7 +90,7 @@ namespace instrument
 
 	bool ProjectContent::same(const SceneSound &a, const SceneSound &b)
 	{
-		return a.preset == b.preset && a.names == b.names && sameValues(a.values, b.values) && sameValues(a.rests, b.rests);
+		return a.preset == b.preset && a.names == b.names && sameValues(a.values, b.values) && sameValues(a.rests, b.rests) && sameInstruments(a, b);
 	}
 
 	bool ProjectContent::holds(const Sounds &sounds, const SceneSound &one)

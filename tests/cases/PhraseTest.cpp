@@ -328,6 +328,25 @@ namespace grmtest
 			take.finish(phrase);
 			const auto &curve = phrase.curve(LfoJaw);
 			ok &= check(!recorder.touched(2, LfoJaw) && !curve.empty() && curve.front().time < 9.2 && curve.back().time > 11.8 && curve.back().time < 14.1, "a take writes it while it is held");
+
+			// The instrument of another pattern comes into the knobs while a take is on (KnobsHold).
+			std::uint32_t writes = 0;
+			const auto roll = [&](double from, double to)
+			{
+				for (double song = from; song < to; song += 0.01)
+					recorder.watch(2, song, song, writes);
+			};
+			roll(16.0, 20.0);
+			writes = 1;
+			knobs[LfoTongue].store(0.4f);
+			roll(20.0, 20.02);
+			knobs[LfoTongue].store(0.8f);
+			writes = 2;
+			roll(20.02, 21.0);
+			ok &= check(!recorder.touched(2, LfoTongue) && !recorder.pull(touch), "a sound that comes into the knobs is no hand on them");
+			knobs[LfoTongue].store(0.5f);
+			roll(21.0, 21.2);
+			ok &= check(recorder.touched(2, LfoTongue) && recorder.pull(touch) && touch.target == LfoTongue, "the next turn of a knob is");
 			return ok;
 		}
 

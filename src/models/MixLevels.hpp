@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include "core/PlaceConstants.hpp"
+#include "models/Lineup.hpp"
 
 namespace instrument
 {
@@ -13,5 +14,7 @@ namespace instrument
 		double master = 0.0;		  // dB
 		std::uint32_t generation = 0; // Model::generation
 		std::uint32_t rank = 0;		  // among all the solver sends: what comes before the engine's model is already in it
+		int scene = -1;				  // Model::scene, Model::lineup
+		Lineup lineup;
 	};
 }

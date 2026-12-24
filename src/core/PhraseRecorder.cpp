@@ -37,7 +37,7 @@ namespace instrument
 			track.rolling = false;
 	}
 
-	void PhraseRecorder::watch(int index, double position, double song)
+	void PhraseRecorder::watch(int index, double position, double song, std::uint32_t writes)
 	{
 		const auto place = static_cast<std::size_t>(index);
 		auto &track = tracks[place];
@@ -47,6 +47,7 @@ namespace instrument
 			return;
 		}
 		const bool starting = !std::exchange(track.rolling, true), told = armed();
+		const bool written = writes % 2 != 0 || std::exchange(track.writes, writes) != writes;
 		track.position = position;
 		track.song = song;
 		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
@@ -55,7 +56,7 @@ namespace instrument
 			if (knobs[place][i] == nullptr)
 				continue;
 			const float value = knobs[place][i]->load(std::memory_order_relaxed);
-			const bool inHand = held[place][i].load(std::memory_order_relaxed), turned = value != track.seen[i];
+			const bool inHand = held[place][i].load(std::memory_order_relaxed), turned = value != track.seen[i] && !written;
 			track.seen[i] = value;
 			if (starting)
 			{

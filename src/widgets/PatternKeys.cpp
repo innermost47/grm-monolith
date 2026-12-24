@@ -5,9 +5,13 @@
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/PatternBank.h"
+#include "../core/PatternInstruments.h"
 
 using instrument::PatternBank;
 using instrument::PatternId;
+using instrument::PatternInstrument;
+using instrument::PatternInstruments;
+using instrument::PatternSnapshot;
 
 namespace
 {
@@ -21,8 +25,10 @@ PatternKeys::PatternKeys(UiContext &context, int m, instrument::SequenceClipboar
 	row.look = [this](int slot) { return lookOf(slot); };
 	row.tip = [this](int slot)
 	{
-		return nameOf(idOf(slot)) + (data.liveMode.load() ? ". A click launches it at the next bar, where it appears; a second click keeps the one that plays." : ". A click plays it from the next bar, the other tracks go on.") +
-			" Right-click: copy, paste, clone or clear it.";
+		const auto id = idOf(slot);
+		const auto plays = instrumentOf(id);
+		return nameOf(id) + (plays.isEmpty() ? plays : ", played by " + plays) + (data.liveMode.load() ? ". A click launches it at the next bar, where it appears; a second click keeps the one that plays." : ". A click plays it from the next bar, the other tracks go on.") +
+			" An instrument chosen here is for this pattern. Right-click: copy, paste, clone or clear it.";
 	};
 	row.onPick = [this](int slot) { pick(idOf(slot)); };
 	row.onMenu = [this](int slot) { showMenu(slot); };
@@ -61,7 +67,29 @@ void PatternKeys::edit(PatternId id, Change change)
 	data.show(id);
 }
 
-SlotOffer PatternKeys::offerOf(PatternId id) const { return {nameOf(id), clipboard.hasPattern, PatternBank::cloneTarget(data, id).valid(), data.isEdited(id)}; }
+SlotOffer PatternKeys::offerOf(PatternId id) const
+{
+	const auto sound = id.track < instrument::NUM_MODULES ? data.sounds.get(id.scene) : std::nullopt;
+	const bool several = sound && !sound->instruments[static_cast<std::size_t>(id.track)].others.empty();
+	return {nameOf(id), clipboard.hasPattern, PatternBank::cloneTarget(data, id).valid(), data.isEdited(id),
+			several ? "Give its instrument to every pattern (" + instrumentOf(id) + ")" : juce::String()};
+}
+
+juce::String PatternKeys::instrumentOf(PatternId id) const
+{
+	const auto played = ui.processor.instrumentOf(id);
+	return played ? PatternInstruments::nameOf(played->part) : juce::String();
+}
+
+void PatternKeys::write(PatternId id, const PatternSnapshot::Shared &pattern, const std::optional<PatternInstrument> &instrument)
+{
+	edit(id, [&]
+	{
+		PatternBank::paste(data, id, pattern);
+		if (pattern != nullptr && instrument)
+			ui.processor.edits().bringInstrument(id, *instrument);
+	});
+}
 
 void PatternKeys::showMenu(int slot)
 {
@@ -76,13 +104,16 @@ void PatternKeys::act(SlotMenu::Act wanted, PatternId id)
 	case SlotMenu::Act::Copy:
 		clipboard.pattern = PatternBank::copy(data, id);
 		clipboard.hasPattern = true;
+		clipboard.instrument = ui.processor.instrumentOf(id);
 		return;
 	case SlotMenu::Act::Paste:
-		return edit(id, [&] { PatternBank::paste(data, id, clipboard.pattern); });
+		return write(id, clipboard.pattern, clipboard.instrument);
 	case SlotMenu::Act::Clone:
 		if (const auto free = PatternBank::cloneTarget(data, id); free.valid())
-			edit(free, [&] { PatternBank::paste(data, free, PatternBank::copy(data, id)); });
+			write(free, PatternBank::copy(data, id), ui.processor.instrumentOf(id));
 		return;
+	case SlotMenu::Act::Spread:
+		return ui.processor.edits().changeWholeSound([&] { ui.processor.spreadInstrument(id); });
 	case SlotMenu::Act::Clear:
 		return clear(id);
 	}

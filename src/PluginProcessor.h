@@ -96,8 +96,15 @@ public:
 	void followRolls(); // a blank pattern opens in the roll its track was in
 	instrument::RollLender &rollLender() { return rolls; }
 	void playWhenSolved(); // starts the transport of the standalone once what was just written can be heard
+	std::uint32_t solverTurns() const { return solver->turns(); }
 	void recallSceneSound();
 	instrument::SceneSound currentSound() const { return soundSync->liveSound(); }
+	// The instruments of the patterns (SceneSoundSync). A sound the knobs have already, and which of its instruments are in sight.
+	void holdSound(const instrument::SceneSound& sound);
+	void alignSound(instrument::SceneSound& sound) const { soundSync->align(sound); }
+	std::optional<instrument::PatternInstrument> instrumentOf(instrument::PatternId id) const { return soundSync->instrumentOf(id); }
+	void bringInstrument(instrument::PatternId id, const instrument::PatternInstrument& brought);
+	void spreadInstrument(instrument::PatternId id);
 
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
 	instrument::LoadGauge& loadGauge() { return load; }

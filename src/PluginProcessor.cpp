@@ -133,6 +133,11 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &sceneModelExchange, &shownBodies, &levelExchange);
 	presets.onProgramsChanged = [this]
 	{ updateHostDisplay(ChangeDetails().withProgramChanged(true)); };
+	presets.onLoaded = [this]
+	{
+		const juce::ScopedLock guard(sessionLock);
+		soundSync->loaded();
+	};
 	presets.onPresetSaved = [this](const juce::String &)
 	{
 		sequencer.sounds.replacePreset(currentSound());
@@ -213,11 +218,25 @@ void GrmMonolithAudioProcessor::playWhenSolved()
 void GrmMonolithAudioProcessor::recallSceneSound()
 {
 	const juce::ScopedLock guard(sessionLock);
-	if (const auto sound = sequencer.sounds.get(sequencer.editedScene.load()))
-	{
-		writeSound(*sound);
-		soundSync->restoreSession(sound->preset, sound->dirty);
-	}
+	soundSync->recall(sequencer.editedScene.load());
+}
+
+void GrmMonolithAudioProcessor::holdSound(const instrument::SceneSound& sound)
+{
+	const juce::ScopedLock guard(sessionLock);
+	soundSync->hold(sound);
+}
+
+void GrmMonolithAudioProcessor::bringInstrument(instrument::PatternId id, const instrument::PatternInstrument& brought)
+{
+	const juce::ScopedLock guard(sessionLock);
+	soundSync->bring(id, brought);
+}
+
+void GrmMonolithAudioProcessor::spreadInstrument(instrument::PatternId id)
+{
+	const juce::ScopedLock guard(sessionLock);
+	soundSync->spread(id);
 }
 
 void GrmMonolithAudioProcessor::syncSceneSound()
@@ -291,6 +310,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	const auto initialModel = std::make_unique<instrument::Model>();
 	if (instrument::NetworkSolver::solve(instrument::ParameterRegistry::snapshot(parameterSource), sampleRate, *initialModel))
 		engine.updateModel(*initialModel);
+	soundSwitch.holds(instrument::Lineup::at(sequencer.knobs.lineup.load()));
 }
 
 void GrmMonolithAudioProcessor::releaseResources()
@@ -358,17 +378,16 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	gather(midiMessages, buffer.getNumSamples());
 
 	if (const auto* newModel = modelExchange.consume())
-		if (!scenesMode && soundSwitch.accepts(newModel->generation))
+		if (!scenesMode && soundSwitch.take(*newModel, engine))
 		{
-			engine.updateModel(*newModel);
 #if GRM_LOAD_TRACE
 			traced.newModel();
 #endif
 		}
 	if (const auto *moved = levelExchange.consume())
-		if (!scenesMode && soundSwitch.accepts(moved->generation))
-			engine.setLevels(*moved);
-	soundSwitch.beginBlock(engine);
+		if (!scenesMode)
+			soundSwitch.take(*moved, engine);
+	soundSwitch.beginBlock(engine, scenesMode || sequencer.liveMode.load(), isNonRealtime());
 	engine.setHeard(channels.heard());
 
 	const int numSamples = buffer.getNumSamples();

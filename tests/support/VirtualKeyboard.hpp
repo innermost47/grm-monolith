@@ -49,11 +49,17 @@ namespace grmtest
 			up(key);
 			wait(after);
 		}
-		// Until the solver has answered: it works on a thread of its own.
+		// Until the solver has answered: it works on a thread of its own, and a busy machine makes it late.
 		void settle(int milliseconds = 700)
 		{
-			for (const auto end = juce::Time::getMillisecondCounterHiRes() + milliseconds; juce::Time::getMillisecondCounterHiRes() < end; juce::Thread::sleep(5))
+			constexpr double LATEST = 20000.0;
+			const auto turn = processor.solverTurns() + 2; // the one under way may have read before
+			const auto begun = juce::Time::getMillisecondCounterHiRes();
+			for (double spent = 0.0; spent < milliseconds || (static_cast<std::int32_t>(processor.solverTurns() - turn) < 0 && spent < LATEST); spent = juce::Time::getMillisecondCounterHiRes() - begun)
+			{
 				block();
+				juce::Thread::sleep(5);
+			}
 		}
 
 		// What is heard from here on.

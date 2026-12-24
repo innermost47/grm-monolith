@@ -22,6 +22,6 @@ AssemblyDice::AssemblyDice(UiContext &context, int module)
 		{
 			InstrumentBuilder::assemble(knobs, next);
 			context.processor.instrumentNames().give(module, {}); // the one before had it
-		});
+		}, 1u << module);
 	};
 }

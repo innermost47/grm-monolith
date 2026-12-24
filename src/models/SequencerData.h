@@ -11,6 +11,7 @@
 #include "core/PatternStore.h"
 #include "core/PhraseBank.h"
 #include "core/SceneSounds.h"
+#include "models/KnobsHold.hpp"
 #include "models/PatternId.hpp"
 #include "models/RollKind.hpp"
 #include "models/SceneState.hpp"
@@ -57,6 +58,9 @@ namespace instrument
 		// Raised each time a scene's sound is written into the parameters: models solved from the parameters
 		// before that are stale (SceneSoundSwitch).
 		std::atomic<std::uint32_t> soundGeneration{0};
+		KnobsHold knobs; // whose sound the parameters are
+		// The instruments that the patterns of a scene have: those that are heard, or else those that were chosen.
+		Lineup lineupIn(int scene) const;
 		std::atomic<bool> isPlaying{false};
 		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a scene is launched
 		std::atomic<float> bpm{120.0f};
@@ -172,6 +176,8 @@ namespace instrument
 		void writeSceneXml(juce::XmlElement &parent, int scene, bool workAlone) const;
 		void writeTrackXml(juce::XmlElement &parent, PatternId id) const;
 		void readTracksXml(const juce::XmlElement &parent, int scene);
+		static void writeInstrumentsXml(juce::XmlElement &parent, const SceneSound &sound);
+		static void readInstrumentsXml(const juce::XmlElement &sceneXml, const juce::XmlElement &soundXml, SceneSound &sound);
 		static void writeSoundXml(juce::XmlElement &parent, const SceneSound &sound);
 		static SceneSound readSoundXml(const juce::XmlElement &soundXml);
 	};

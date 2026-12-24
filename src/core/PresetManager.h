@@ -56,6 +56,8 @@ namespace instrument
 
 		// Called when the list of programs or the selected one changes by a save, a rename or a deletion.
 		std::function<void()> onProgramsChanged;
+		// Called once a whole sound has come into the knobs, under its name.
+		std::function<void()> onLoaded;
 		// Called after a preset is saved or renamed, so scenes attached to it follow the saved preset.
 		std::function<void(const juce::String &)> onPresetSaved;
 		std::function<void(const juce::String &, const juce::String &)> onPresetRenamed;

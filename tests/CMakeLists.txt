@@ -83,6 +83,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/TouchTest.cpp
     cases/NoteDelayTest.cpp
     cases/SceneSoundTest.cpp
+    cases/PatternInstrumentsTest.cpp
     cases/SessionStateTest.cpp
     cases/StepSchedulerTest.cpp
     cases/SympathyTest.cpp
@@ -201,6 +202,7 @@ grm_add_editor_test(ReachUi)
 grm_add_editor_test(BodyUi)
 grm_add_editor_test(MixerUi)
 grm_add_editor_test(SelectionUi)
+grm_add_editor_test(PatternSoundUi)
 grm_add_editor_test(FrameCostUi)
 grm_add_editor_test(BrushUi)
 grm_add_editor_test(TuningUi)

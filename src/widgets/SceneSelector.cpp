@@ -181,6 +181,8 @@ void SceneSelector::act(SlotMenu::Act wanted, int scene)
 	}
 	case SlotMenu::Act::Clear:
 		return clear(scene);
+	case SlotMenu::Act::Spread:
+		return; // offered by patterns alone
 	}
 	edits.endSequence();
 	scenesChanged();

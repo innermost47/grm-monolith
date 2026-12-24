@@ -8,4 +8,5 @@ struct SlotOffer
 {
 	juce::String title;
 	bool paste = false, clone = false, clear = false;
+	juce::String spread; // one more thing, of a pattern: its instrument, for all of them
 };

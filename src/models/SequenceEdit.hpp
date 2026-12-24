@@ -12,5 +12,7 @@ namespace instrument
 		SceneSnapshot scene;
 		std::array<bool, SEQ_TRACKS> mute{}, solo{};
 		bool live = false;
+		PatternId brought{-1, -1, -1};	 // a pattern that came with its instrument
+		std::optional<SceneSound> sound; // then, that of the knobs
 	};
 }

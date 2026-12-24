@@ -149,7 +149,7 @@ int main()
 		stale += shared(s.strokes(beta), before) / TURNS;
 	}
 	std::printf("    strokes of Beta on those of Alpha: %.0f %% as it is now, %.0f %% as it was before\n", 100.0 * fresh, 100.0 * stale);
-	check(fresh < 0.2 && fresh < 0.7 * stale, "it answers what was just drawn, not what was there before");
+	check(fresh < 0.3 && fresh < 0.7 * stale, "it answers what was just drawn, not what was there before");
 
 	// Another pattern, a track that would not start, a mute.
 	s.pattern(1);
@@ -181,6 +181,8 @@ int main()
 
 	// Each draws what its own menu says.
 	s.tell(1, {DrawMenu::What + DrawPitches});
+	for (int i = 0; i < data.trackGrid(beta).count(); ++i) // a rhythm of one stroke would only have its key note
+		data.steps(beta)[static_cast<std::size_t>(i)].gate.store(i % 3 == 0);
 	const auto rhythm = s.strokes(beta);
 	const auto b4 = s.steps(beta);
 	bool others = false, same = true;

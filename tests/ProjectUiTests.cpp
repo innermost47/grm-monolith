@@ -206,6 +206,49 @@ namespace
 		d.write(5);
 	}
 
+	// Each pattern with its instrument (PATTERN-SOUNDS): choosing one changes the project, to look at another does not.
+	void instruments(const juce::File &folder)
+	{
+		juce::PropertySet settings;
+		Desktop d(folder, settings);
+		Hand hand;
+		hand.where = folder.getChildFile("Two.grmproject");
+		const auto look = [&](int pattern) { d.data().choose({0, 0, pattern}); d.app.processor->syncSceneSound(); frames(d.editor()); };
+		const auto body = [&](const juce::String &sound) { return takeSound(d.editor(), named<juce::Button>(d.editor(), "m1_sounds"), sound); };
+		check(body("Sitar"), "a sitar");
+		d.write(2, 1); // on another track: where notes are written, which pattern plays is the project's too
+		d.save();
+		check(d.title() == "Two", "saved");
+		look(1);
+		check(d.title() == "Two", "a blank pattern is looked at: nothing has changed");
+		check(body("Bansuri") && d.title() == "Two *", "a flute is chosen for it: that is the project's");
+		d.save();
+		const float flute = d.app.read("m1_geom");
+		look(0);
+		check(d.title() == "Two" && d.app.read("m1_geom") != flute, "saved, and the first one looked at: nothing has changed");
+		look(4);
+		look(1);
+		look(3);
+		check(d.title() == "Two", "nor by going from one to the other");
+		look(1);
+		auto *knob = d.app.state().getParameter("m1_hardness");
+		const auto turn = [&](float to) { knob->beginChangeGesture(); knob->setValueNotifyingHost(to); knob->endChangeGesture(); };
+		const float was = knob->getValue();
+		turn(was < 0.5f ? 0.9f : 0.1f);
+		look(0);
+		check(d.title() == "Two *", "a knob turned on the flute is seen from the first one");
+		check(d.undo() && d.title() == "Two" && d.app.read("m1_geom") == flute, "undone, there is nothing to save");
+		look(0);
+		juce::MemoryBlock session;
+		d.app.processor->getStateInformation(session);
+		settings.setValue("filterState", session.toBase64Encoding());
+		Desktop again(folder, settings);
+		check(again.app.read("m1_geom") != flute && again.data().sounds.instrumentOf({0, 0, 1}) != again.data().sounds.instrumentOf({0, 0, 0}), "the application started again: the sitar in sight");
+		again.data().choose({0, 0, 1});
+		again.app.processor->syncSceneSound();
+		check(again.app.read("m1_geom") == flute, "and the flute on its pattern");
+	}
+
 	void shortcut(const juce::File &folder)
 	{
 		juce::PropertySet settings;
@@ -456,7 +499,7 @@ int main()
 	juce::ScopedJuceInitialiser_GUI juceRuntime;
 	const auto root = juce::File::createTempFile("grm-project-ui");
 	const std::pair<const char *, void (*)(const juce::File &)> scenes[] = {
-		{"star", star}, {"templates", templates}, {"shortcut", shortcut}, {"closing", closing}, {"fall", fall}, {"starts", starts}, {"host", host}, {"cost", cost}};
+		{"star", star}, {"templates", templates}, {"instruments", instruments}, {"shortcut", shortcut}, {"closing", closing}, {"fall", fall}, {"starts", starts}, {"host", host}, {"cost", cost}};
 	for (const auto &[name, play] : scenes)
 	{
 		std::printf("%s\n", name);

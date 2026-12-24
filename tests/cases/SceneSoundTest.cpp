@@ -317,7 +317,7 @@ namespace grmtest
 			void solve() { solver->update(DEFAULT_SAMPLE_RATE, roomCache.get()); }
 			void barLine()
 			{
-				soundSwitch->beginBlock(*engine);
+				soundSwitch->beginBlock(*engine, true);
 				player.playStep(*data, *engine, {}, true);
 			}
 			// The pitch of the first note, heard once its attack is over.
@@ -369,16 +369,17 @@ namespace grmtest
 			late.barLine(); // the key came too late: nothing solved yet
 			const bool startedOnTime = late.data->playingScene.load() == SCENE_B && late.data->soundScene.load() != SCENE_B;
 			late.solve();
-			late.soundSwitch->beginBlock(*late.engine);
+			late.soundSwitch->beginBlock(*late.engine, true);
 			ok &= check(startedOnTime && late.data->soundScene.load() == SCENE_B,
 						"a sound solved too late: the scene starts on time, its sound follows as soon as it is ready");
 
-			Model fromParameters;
-			fromParameters.generation = own.data->soundGeneration.load();
-			const bool stale = !own.soundSwitch->accepts(fromParameters.generation);
+			const auto fromParameters = std::make_unique<Model>();
+			NetworkSolver::solve(stringSettings(0.0f), DEFAULT_SAMPLE_RATE, *fromParameters);
+			fromParameters->generation = own.data->soundGeneration.load();
+			const bool stale = !own.soundSwitch->take(*fromParameters, *own.engine);
 			own.data->soundGeneration.fetch_add(1); // SceneSoundSync wrote the scene's sound into the parameters
-			fromParameters.generation = own.data->soundGeneration.load();
-			ok &= check(stale && own.soundSwitch->accepts(fromParameters.generation),
+			fromParameters->generation = own.data->soundGeneration.load();
+			ok &= check(stale && own.soundSwitch->take(*fromParameters, *own.engine),
 						"a model solved from the parameters before they hold the new sound is refused, a newer one taken");
 			return ok;
 		}

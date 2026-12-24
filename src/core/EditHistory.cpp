@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/EditHistory.h"
 #include "PluginProcessor.h"
+#include "core/InstrumentKnobs.h"
 #include "core/ParameterRegistry.h"
+#include "core/PatternInstruments.h"
 #include "core/SceneBank.h"
 #include <algorithm>
 
@@ -98,31 +100,56 @@ namespace instrument
 		savedSounds.insert_or_assign(current.preset, std::move(current));
 	}
 
-	void EditHistory::applySound(const SceneSound &state, int only)
+	EditHistory::Start EditHistory::start(std::optional<int> held) const
+	{
+		const auto &data = processor.getSequencerData();
+		Start start{data.editedScene.load(), processor.currentSound(), {}, held ? std::make_unique<PatternHold>(data, *held) : nullptr};
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			start.shown[static_cast<size_t>(t)] = data.shown(t);
+		return start;
+	}
+
+	void EditHistory::pick(const Start &before, SceneSound &after, unsigned modules)
+	{
+		if (modules == 0)
+			return;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (const auto shown = before.shown[static_cast<size_t>(m)]; (modules >> m & 1u) != 0 && shown.scene == before.scene)
+				PatternInstruments::choose(after, before.sound, m, shown.pattern, SceneSoundSync::written(processor.getSequencerData(), before.scene, m));
+		processor.holdSound(after);
+	}
+
+	void EditHistory::write(std::size_t index, float value)
+	{
+		auto *param = processor.getAPVTS().getParameter(ParameterRegistry::definitions()[index].id);
+		const float place = param->convertTo0to1(value);
+		if (juce::approximatelyEqual(param->getValue(), place))
+			return;
+		param->beginChangeGesture();
+		param->setValueNotifyingHost(place);
+		param->endChangeGesture();
+	}
+
+	void EditHistory::wear(SceneSound state)
 	{
 		const auto &defs = ParameterRegistry::definitions();
-		auto &presets = processor.getPresetManager();
+		processor.alignSound(state);
+		const KnobsHold::Writing writing(processor.getSequencerData().knobs);
 		for (size_t i = 0; i < defs.size(); ++i)
-		{
-			if (only >= 0 ? i != static_cast<size_t>(only) : defs[i].session)
-				continue;
-			auto *param = processor.getAPVTS().getParameter(defs[i].id);
-			const float value = param->convertTo0to1(state.values[i]);
-			if (juce::approximatelyEqual(param->getValue(), value))
-				continue;
-			param->beginChangeGesture();
-			param->setValueNotifyingHost(value);
-			param->endChangeGesture();
-		}
-		if (only >= 0 && defs[static_cast<size_t>(only)].session)
-			return;
-		if (only < 0)
-		{
-			processor.instrumentNames().set(state.names);
-			processor.knobRests().set(state.rests);
-			presets.showLoaded(state.preset);
-		}
+			if (!defs[i].session)
+				write(i, state.values[i]);
+		processor.instrumentNames().set(state.names);
+		processor.knobRests().set(state.rests);
+		processor.getPresetManager().showLoaded(state.preset);
+		tellDirty(state);
+		state.dirty = processor.getPresetManager().isDirty();
+		processor.holdSound(state);
+	}
+
+	void EditHistory::tellDirty(const SceneSound &state)
+	{
 		// Undo across a save must compare against what is now on disk. Never rewrite a preset file here.
+		const auto &defs = ParameterRegistry::definitions();
 		const auto now = processor.currentSound();
 		const auto saved = savedSounds.find(now.preset);
 		const auto &reference = saved != savedSounds.end() ? saved->second : state;
@@ -130,7 +157,44 @@ namespace instrument
 		for (size_t i = 0; i < defs.size(); ++i)
 			if (!defs[i].session && !juce::approximatelyEqual(reference.values[i], now.values[i]))
 				dirty = true;
-		presets.restoreDirty(dirty);
+		processor.getPresetManager().restoreDirty(dirty);
+	}
+
+	void EditHistory::lookAt(const SceneSound &state, PatternId shown)
+	{
+		auto &data = processor.getSequencerData();
+		if (!shown.valid() || shown.track >= NUM_MODULES)
+			return;
+		const auto &all = state.instruments[static_cast<size_t>(shown.track)];
+		if (all.number(data.shown(shown.track).pattern) != all.shown)
+			data.show(shown);
+	}
+
+	void EditHistory::bringBack(const SceneSound &state, PatternId shown)
+	{
+		auto sound = processor.currentSound();
+		PatternInstruments::restore(sound, state, shown.track);
+		lookAt(state, shown);
+		wear(std::move(sound));
+	}
+
+	void EditHistory::turn(const SceneSound &state, int index, PatternId shown)
+	{
+		const auto place = static_cast<size_t>(index);
+		const int module = InstrumentKnobs::moduleOf(place);
+		auto sound = processor.currentSound();
+		const int number = module >= 0 ? state.instruments[static_cast<size_t>(module)].shown : 0;
+		if (module < 0 || sound.instruments[static_cast<size_t>(module)].shown == number)
+		{
+			write(place, state.values[place]);
+			if (!ParameterRegistry::definitions()[place].session)
+				tellDirty(state);
+			return;
+		}
+		// Another pattern of this track is in sight, with another instrument: it is that one that turned.
+		PatternInstruments::turn(sound, module, number, place, state.values[place]);
+		lookAt(state, shown);
+		wear(std::move(sound));
 	}
 
 	void EditHistory::parameterGestureChanged(int index, bool starting)
@@ -140,62 +204,85 @@ namespace instrument
 			return;
 		checkSession();
 		const auto i = static_cast<size_t>(index);
-		auto &start = starts[i];
+		const int module = InstrumentKnobs::moduleOf(i);
 		if (starting)
 		{
 			captureMappings();
-			start = processor.currentSound();
+			starts[i] = start(module >= 0 ? std::make_optional(module) : std::nullopt);
 			return;
 		}
-		if (!start)
+		if (!starts[i])
 			return;
-		auto before = std::move(*start);
-		start.reset();
+		auto before = std::move(*starts[i]);
+		starts[i].reset();
 		auto after = processor.currentSound();
-		if (before.values[i] == after.values[i])
+		if (before.sound.values[i] == after.values[i])
 			return;
-		const int scene = processor.getSequencerData().editedScene.load();
-		record([this, before = std::move(before), after = std::move(after), index, scene](bool redo)
+		const auto shown = module >= 0 ? before.shown[static_cast<size_t>(module)] : PatternId{};
+		const bool picked = module >= 0 && (InstrumentKnobs::picked(before.sound.values, after.values) >> module & 1u) != 0;
+		if (picked)
+			pick(before, after, 1u << module);
+		record([this, before = std::move(before.sound), after = std::move(after), index, scene = before.scene, shown, picked](bool redo)
 		{
 			if (!ParameterRegistry::definitions()[static_cast<size_t>(index)].session)
 				select(scene);
-			applySound(redo ? after : before, index);
+			if (picked)
+				bringBack(redo ? after : before, shown);
+			else
+				turn(redo ? after : before, index, shown);
 		});
 	}
 
 	void EditHistory::choosePreset(int program)
 	{
-		changeSound([this, program] { processor.getPresetManager().loadProgram(program); });
+		changeWholeSound([this, program] { processor.getPresetManager().loadProgram(program); });
 	}
 
-	void EditHistory::changeSound(const std::function<void()> &change)
+	void EditHistory::changeSound(const std::function<void()> &change, unsigned picked)
 	{
 		beginSound();
+		const KnobsHold::Writing writing(processor.getSequencerData().knobs);
 		change();
-		endSound();
+		close(picked, false);
+	}
+
+	void EditHistory::changeWholeSound(const std::function<void()> &change)
+	{
+		beginSound();
+		const KnobsHold::Writing writing(processor.getSequencerData().knobs);
+		change();
+		close(0, true);
 	}
 
 	void EditHistory::beginSound()
 	{
 		captureMappings();
 		processor.syncSceneSound();
-		sound.emplace(processor.getSequencerData().editedScene.load(), processor.currentSound());
+		sound.emplace(start(PatternHold::EVERY_TRACK));
 	}
 
-	void EditHistory::endSound()
+	void EditHistory::endSound() { close(0, false); }
+
+	void EditHistory::close(unsigned picked, bool whole)
 	{
 		checkSession();
 		if (!sound)
 			return;
-		auto [scene, before] = std::move(*sound);
+		auto before = std::move(*sound);
 		sound.reset();
 		auto after = processor.currentSound();
-		if (before == after)
+		if (before.sound == after)
 			return;
-		record([this, scene = scene, before = std::move(before), after = std::move(after)](bool redo)
+		if (!whole)
+			pick(before, after, picked | InstrumentKnobs::picked(before.sound.values, after.values));
+		record([this, before = std::move(before.sound), after = std::move(after), scene = before.scene, shown = before.shown](bool redo)
 		{
 			select(scene);
-			applySound(redo ? after : before);
+			const auto &state = redo ? after : before;
+			for (int m = 0; m < NUM_MODULES; ++m)
+				if (const auto i = static_cast<size_t>(m); !(before.instruments[i] == after.instruments[i]) || !(PatternInstruments::take(before, m) == PatternInstruments::take(after, m)))
+					lookAt(state, shown[i]);
+			wear(state);
 		});
 		processor.syncSceneSound();
 	}
@@ -227,6 +314,18 @@ namespace instrument
 		sequence = grid(wholeScene ? scene : processor.getSequencerData().editedScene.load());
 	}
 
+	void EditHistory::bringInstrument(PatternId id, const PatternInstrument &instrument)
+	{
+		if (!sequence || !id.valid() || id.track != instrument.from.track)
+			return;
+		if (id.scene == processor.getSequencerData().editedScene.load())
+		{
+			sequence->brought = id;
+			sequence->sound = processor.currentSound();
+		}
+		processor.bringInstrument(id, instrument);
+	}
+
 	void EditHistory::endSequence()
 	{
 		hold.reset();
@@ -238,8 +337,13 @@ namespace instrument
 		auto after = grid(before.target);
 		if (wholeScene && after.target == after.selected)
 			processor.recallSceneSound();
+		if (before.sound)
+		{
+			after.brought = before.brought;
+			after.sound = processor.currentSound();
+		}
 		if (before.scene.sameMusic(after.scene) && before.live == after.live && before.scene.timing == after.scene.timing &&
-			before.mute == after.mute && before.solo == after.solo &&
+			before.mute == after.mute && before.solo == after.solo && before.sound == after.sound &&
 			(!wholeScene || (before.scene.sound == after.scene.sound && before.selected == after.selected)))
 			return;
 		record([this, before = std::move(before), after = std::move(after), whole = wholeScene](bool redo)
@@ -281,5 +385,7 @@ namespace instrument
 			select(target.target);
 			SceneBank::pasteMusic(data, target.target, target.scene, source.scene);
 		}
+		if (!whole && target.sound)
+			bringBack(*target.sound, target.brought);
 	}
 }

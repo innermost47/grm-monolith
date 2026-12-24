@@ -45,7 +45,7 @@ namespace instrument
 		}
 		data.scenes[scene].timing.store(snapshot.timing);
 		if (snapshot.sound)
-			data.sounds.set(scene, *snapshot.sound);
+			data.sounds.place(scene, *snapshot.sound);
 		else
 			data.sounds.clear(scene);
 	}

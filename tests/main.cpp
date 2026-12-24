@@ -93,6 +93,7 @@
 #include "cases/RollsTest.h"
 #include "cases/StepCurveTest.h"
 #include "cases/SceneSoundTest.h"
+#include "cases/PatternInstrumentsTest.h"
 #include "cases/SlideTest.h"
 #include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
@@ -223,6 +224,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<TouchTest>());
 		runner.add(std::make_unique<NoteDelayTest>());
 		runner.add(std::make_unique<SceneSoundTest>());
+		runner.add(std::make_unique<PatternInstrumentsTest>());
 		runner.add(std::make_unique<SympathyTest>());
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());
