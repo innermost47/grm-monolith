@@ -41,7 +41,7 @@ private:
 	bool inFocus() const { return ui.view.shown() == instrument::MainView::Focus; }
 	int openTrack() const { return ui.view.module.load(); }
 	int wantedTrack() const; // in detail, -1 for all of them
-	void followFocus();
+	void followModule();
 
 	UiContext &ui;
 	instrument::SequencerData &data;
@@ -51,7 +51,7 @@ private:
 	juce::TextButton follow{"Follow"}; // in words: whoever is carried away must find it at once
 	int detailed = -1; // the module of Focus
 	int opened = -1;   // the module whose track is open
-	bool rollReturns = false; // the last module of Focus had its roll open, this one plays its steps
+	bool rollReturns = false; // the last module had its roll open, this one plays its steps
 	StepSheet steps;
 	ClipTools clips;
 	std::vector<std::unique_ptr<TrackLane>> lanes; // one is shown, that of the module that is worked on

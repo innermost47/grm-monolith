@@ -23,6 +23,9 @@ MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : u
 	for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), instrument.get(), mute.get(), solo.get(), output.get()})
 		if (part != nullptr)
 			addAndMakeVisible(part);
+	if (channel.kind == Kind::Module)
+		for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), instrument.get()})
+			part->addMouseListener(this, true); // the whole strip chooses its module, but for its keys: muting a track must not carry away what is being written
 }
 
 void MixerStrip::carryModule()
@@ -37,7 +40,6 @@ void MixerStrip::carryModule()
 	pan = std::make_unique<ParamKnob>(ui, prefix + "pan", colour, ParamKnob::Value::Beside);
 	instrument = std::make_unique<InstrumentName>(ui, module);
 	instrument->setJustificationType(juce::Justification::centred);
-	instrument->addMouseListener(this, false); // a click there chooses the module too
 	mute = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::MUTE_ID, juce::Colour(p.terracottaLight), "M");
 	mute->getButton().setTooltip("Mute the module, whoever plays it: the keyboard, the sequencer, the other bodies");
 	solo = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::SOLO_ID, juce::Colour(p.gold), "S");
@@ -81,8 +83,11 @@ void MixerStrip::paint(juce::Graphics &g)
 	g.fillRoundedRectangle(frame, 12.0f);
 	if (!master && ui.view.module.load() == channel.index)
 	{
-		g.setColour(ui::moduleColour(channel.index).withAlpha(0.6f));
-		g.drawRoundedRectangle(frame.reduced(0.75f), 11.5f, 1.5f);
+		const auto colour = ui::moduleColour(channel.index);
+		g.setColour(colour.withAlpha(0.14f));
+		g.fillRoundedRectangle(frame, 12.0f);
+		g.setColour(colour);
+		g.drawRoundedRectangle(frame.reduced(1.0f), 11.0f, 2.0f);
 	}
 	g.setColour(master ? juce::Colour(p.gold) : ui::moduleInk(channel.index));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
@@ -145,9 +150,6 @@ void MixerStrip::resized()
 
 void MixerStrip::mouseDown(const juce::MouseEvent &)
 {
-	if (channel.kind != Kind::Module)
-		return;
-	ui.view.module.store(channel.index); // Focus, the room and the gestures follow
-	if (auto *dock = getParentComponent())
-		dock->repaint();
+	if (channel.kind == Kind::Module)
+		ui.view.module.store(channel.index); // every view and every panel follows
 }

@@ -24,13 +24,13 @@ namespace
 			mouth.push_back(organ.id);
 		auto snares = instrument::ParameterRegistry::snareUnitSuffixes();
 		snares.erase(std::remove(snares.begin(), snares.end(), std::string("snare_strands")), snares.end());
-		return {{"Body", {"pitch", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, instrument::bridge::CURVE_ID}},
+		return {{"Level and place", {instrument::mixer::GAIN_ID, "pan", "distance"}}, // the gain is always the first knob of a module
+				{"Body", {"pitch", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, instrument::bridge::CURVE_ID}},
 				{"Resonance", {"pos", "pickup", "loss", "tilt", "detune", "key_spread"}},
 				{"Excitation", {"force", "hardness", "release"}},
 				{"Lips", {"lip_call", "lip_interval", "lip_toot", "lip_nose", instrument::LIPS_SHUT_ID}},
 				{"Mouth", mouth},
-				{SNARES, snares},
-				{"Level and place", {instrument::mixer::GAIN_ID, "pan", "distance"}}};
+				{SNARES, snares}};
 	}
 }
 

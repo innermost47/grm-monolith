@@ -8,10 +8,11 @@
 #include "StripDetail.h"
 
 // The mixer under a view: sixteen strips side by side, the modules first, and the master last.
-class MixerDock final : public DockedPanel
+class MixerDock final : public DockedPanel, private FrameClock::Listener
 {
 public:
 	explicit MixerDock(UiContext &context);
+	~MixerDock() override;
 
 	// Tall alone under a view, lower beside another panel, folded when the three are open.
 	int leastHeight() const override { return FOLDED; }
@@ -24,8 +25,10 @@ public:
 
 private:
 	static constexpr int FOLDED = 122;
+	void frame(double elapsedSeconds) override;
 
 	UiContext &ui;
 	std::vector<std::unique_ptr<MixerStrip>> strips; // the last one is the master's
 	StripDetail detail;								 // between them and the master
+	int chosen = -1;								 // the module whose strip is lit
 };

@@ -127,15 +127,14 @@ bool SequencerDock::keyPressed(const juce::KeyPress &key)
 	return true;
 }
 
-// In Focus, the roll is that of its module. A module that plays its steps shows them, and the roll comes back with the next one
-// that has it.
-void SequencerDock::followFocus()
+// The roll is that of the module that is worked on, wherever it was chosen. One that plays its steps shows them, and the roll comes
+// back with the next one that has it.
+void SequencerDock::followModule()
 {
 	if (ui.visiting)
 		return;
 	const int now = ui.view.module.load();
-	rollReturns &= inFocus();
-	if (!inFocus() || (phraseEditor.isOpen() ? phraseEditor.openedTrack() == now : !rollReturns))
+	if (phraseEditor.isOpen() ? phraseEditor.openedTrack() == now : !rollReturns)
 		return;
 	if (RollChoice::of(ui, now) != instrument::RollKind::Steps)
 	{
@@ -151,7 +150,7 @@ void SequencerDock::followFocus()
 
 void SequencerDock::frame(double)
 {
-	followFocus();
+	followModule();
 	const bool another = opened != openTrack();
 	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack());
 	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.holdsPhrase() : lane(openTrack()).canPaste());

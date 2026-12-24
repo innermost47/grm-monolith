@@ -15,6 +15,16 @@ MixerDock::MixerDock(UiContext &context) : DockedPanel("Mixer dock", context.vie
 		addAndMakeVisible(*strips.back());
 	}
 	addAndMakeVisible(detail);
+	ui.frames.add(this);
+}
+
+MixerDock::~MixerDock() { ui.frames.remove(this); }
+
+// Wherever a module is chosen, its strip is lit.
+void MixerDock::frame(double)
+{
+	if (isShowing() && std::exchange(chosen, ui.view.module.load()) != ui.view.module.load())
+		repaint();
 }
 
 void MixerDock::paint(juce::Graphics &g) { ui::drawPanelFrame(g, getLocalBounds().toFloat()); }

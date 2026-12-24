@@ -18,8 +18,8 @@ namespace
 	constexpr int ROUTE = 22, ROUTES_GAP = 4, ROUTES_FOOT = 5; // px
 	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
-	// Those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
-	constexpr const char *KNOBS[] = {"size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
+	// The gain, then those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
+	constexpr const char *KNOBS[] = {instrument::mixer::GAIN_ID, "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
 									 "loss", "release", "tilt", "pickup", "detune", "key_spread"};
 	std::vector<std::string> knobSuffixes()
 	{
@@ -31,7 +31,7 @@ namespace
 		for (const auto &suffix : instrument::ParameterRegistry::snareUnitSuffixes())
 			if (suffix != "snare_strands") // a list, in Focus
 				all.push_back(suffix);
-		for (const char *suffix : {instrument::mixer::GAIN_ID, "pan", "distance"})
+		for (const char *suffix : {"pan", "distance"})
 			all.push_back(suffix);
 		return all;
 	}
