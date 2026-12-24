@@ -50,6 +50,8 @@ namespace instrument
 		double velum = 0.0; // m^2, open behind it on the nose
 		bool drivenByFlow = false; // the body is that mouth: it takes the flow of the glottis
 		PluckPlan pick;
+		double swing = 1.0; // of a mallet: how much faster than its key asks it comes
+		double gain = 1.0;	// of this stroke in the mix (ExciterRack)
 
 		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives
 		// this body at its peak, so a held tone sits at a playing level, not at the strike's crest.

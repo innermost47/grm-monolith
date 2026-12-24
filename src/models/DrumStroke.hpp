@@ -18,6 +18,16 @@ namespace instrument
 		double bend = 0.0;		// semitones the heel of the hand adds while pressing
 		double bendSeconds = 0.1;
 		const char *brief = ""; // its name in four letters, for a step
+		double swing = 1.0;		// how much faster than its key asks it comes: the player's share of the force
+		double gain = 1.0;		// how loud it is heard, the same stroke
 		bool plays() const { return force > 0.0; }
+		// What the hand did when it landed stays done, whatever is set since.
+		void keepBlow(const DrumStroke &landed)
+		{
+			force = landed.force;
+			hardness = landed.hardness;
+			swing = landed.swing;
+			gain = landed.gain;
+		}
 	};
 }

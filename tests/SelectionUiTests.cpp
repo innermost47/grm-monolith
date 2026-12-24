@@ -60,19 +60,7 @@ namespace
 		template <class T> T *part(const char *suffix, int module) { return named<T>(*editor, "m" + juce::String(module + 1) + "_" + suffix); }
 		void click(juce::Component &target, juce::Point<float> at, int button = juce::ModifierKeys::leftButtonModifier, juce::Point<float> by = {})
 		{
-			auto *peer = target.getPeer();
-			const auto place = peer->globalToLocal(target.localPointToGlobal(at));
-			static auto time = juce::Time::currentTimeMillis();
-			const auto send = [&](juce::Point<float> where, int buttons)
-			{
-				peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse, where, juce::ModifierKeys(buttons), juce::MouseInputSource::defaultPressure, 0.0f, time += 30);
-			};
-			time += 2000; // never the second click of a double one
-			send(place, 0);
-			send(place, button);
-			for (int k = 1; k <= 6 && !by.isOrigin(); ++k)
-				send(place + by * (k / 6.0f), button);
-			send(place + by, 0);
+			dragWindow(target, at, by, button);
 			frames(*editor);
 		}
 		// All that shows the module that is worked on says the same.

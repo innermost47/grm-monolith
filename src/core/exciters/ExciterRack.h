@@ -14,7 +14,8 @@
 namespace instrument
 {
 	// One instance of every exciter for a module of a voice, preallocated: switching exciters never allocates.
-	// Only the exciter of the latest note sounds; the others are stopped.
+	// Only the exciter of the latest note sounds; the others are stopped. The gain of a stroke is taken here: the body being linear,
+	// what plays it meets it at its own scale and gives it that much more or less, and what rings from before stays as it is.
 	class ExciterRack
 	{
 	public:
@@ -32,10 +33,11 @@ namespace instrument
 		// Those that feel how the body moves under them: a plectrum, a shaken hand and a pair of lungs do not.
 		bool needsDrivePoint() const { return current == &bow || current == &jet || current == &lips || current == &reed || usesHammer(); }
 		bool isActive() const;
+		double strokeGain() const { return gain; } // of the latest one
 		// See VoiceExciter, 0 for every other exciter.
-		double nasalFlow() const { return current == &voice ? voice.nasalFlow() : 0.0; }
+		double nasalFlow() const { return current == &voice ? gain * voice.nasalFlow() : 0.0; }
 		// See Exciter.
-		double nasalSound() const { return current != nullptr ? current->nasalSound() : 0.0; }
+		double nasalSound() const { return current != nullptr ? gain * current->nasalSound() : 0.0; }
 		const Lungs *lungs() const { return current != nullptr && current->isActive() ? current->lungs() : nullptr; }
 		bool sniffing() const { return current != nullptr && current->sniffing(); }
 
@@ -52,5 +54,6 @@ namespace instrument
 		VoiceExciter voice;
 		ShakeExciter shake;
 		Exciter *current = nullptr;
+		double gain = 1.0; // of the latest stroke, from the moment it lands
 	};
 }

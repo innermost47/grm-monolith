@@ -36,6 +36,7 @@ namespace instrument
 		if (current != nullptr && current != next)
 			current->stop();
 		current = next;
+		gain = context.gain;
 		current->noteOn(context);
 	}
 
@@ -61,6 +62,7 @@ namespace instrument
 	void ExciterRack::hammerOn(const ExcitationContext &context)
 	{
 		stop();
+		gain = 1.0;
 		// Half an oscillation of the GRM fingertip spring, from contact to separation.
 		finger.trigger(context.force * context.velocity * STRIKE_IMPULSE_SECONDS,
 			2.0 * context.pick.release, 1.0 / context.sampleRate);
@@ -68,7 +70,9 @@ namespace instrument
 
 	double ExciterRack::next(const DrivePoint &point)
 	{
-		return (current != nullptr) ? current->next(point) : finger.next();
+		if (current == nullptr)
+			return finger.next();
+		return gain * current->next({point.freeVelocity / gain, point.admittance, point.displacement / gain});
 	}
 
 	bool ExciterRack::isActive() const

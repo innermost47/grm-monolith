@@ -22,8 +22,11 @@ DrumKit::DrumKit(UiContext &context, int m) : names(context.processor.instrument
 	keytrack = find("keytrack");
 	strikePoint = find("pos");
 	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
-		knobs[static_cast<std::size_t>(pad)] = {find(ParameterRegistry::padId(pad, instrument::PAD_STROKE_ID)),
-			find(ParameterRegistry::padId(pad, instrument::PAD_PLACE_ID)), find(ParameterRegistry::padId(pad, instrument::PAD_FORCE_ID))};
+	{
+		const auto of = [&](const char *what) { return find(ParameterRegistry::padId(pad, what)); };
+		knobs[static_cast<std::size_t>(pad)] = {of(instrument::PAD_STROKE_ID), of(instrument::PAD_PLACE_ID), of(instrument::PAD_FORCE_ID),
+			of(instrument::PAD_HARDNESS_ID), of(instrument::PAD_GAIN_ID)};
+	}
 }
 
 int DrumKit::drum() const
@@ -37,7 +40,7 @@ instrument::DrumPads DrumKit::pads() const
 {
 	instrument::DrumPads found;
 	for (std::size_t i = 0; i < found.size(); ++i)
-		found[i] = {juce::roundToInt(knobs[i].stroke->load()), knobs[i].place->load(), knobs[i].force->load()};
+		found[i] = {juce::roundToInt(knobs[i].stroke->load()), knobs[i].place->load(), knobs[i].force->load(), knobs[i].hardness->load(), knobs[i].gain->load()};
 	return found;
 }
 
@@ -114,7 +117,7 @@ unsigned long long DrumKit::sign(bool head, unsigned pads) const
 			add(value);
 	for (std::size_t pad = 0; pad < knobs.size(); ++pad)
 		if (pads >> pad & 1u)
-			for (const auto value : {knobs[pad].stroke, knobs[pad].place, knobs[pad].force})
+			for (const auto value : {knobs[pad].stroke, knobs[pad].place, knobs[pad].force, knobs[pad].hardness, knobs[pad].gain})
 				add(value);
 	return sum;
 }

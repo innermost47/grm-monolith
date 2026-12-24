@@ -195,6 +195,19 @@ namespace instrument
 			}
 		}
 
+		// How each pad of a drum is struck, besides its stroke, its place and its force.
+		void addPadBlows(std::vector<ParamDef> &p)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+				for (int pad = 0; pad < DRUM_PADS; ++pad)
+				{
+					const auto name = "Pad " + std::to_string(pad + 1);
+					const auto id = [&](const char *what) { return ParameterRegistry::modulePrefix(m) + ParameterRegistry::padId(pad, what); };
+					p.push_back(ParamDef::Float(id(PAD_HARDNESS_ID), name + " Hardness", -1.0f, 1.0f, 0.0f, ""));
+					p.push_back(ParamDef::Float(id(PAD_GAIN_ID), name + " Mix Gain", toFloat(-mixer::MOST_GAIN), toFloat(mixer::MOST_GAIN), 0.0f, "dB"));
+				}
+		}
+
 		void addModuleParameters(std::vector<ParamDef> &p, int moduleIndex)
 		{
 			const std::string prefix = ParameterRegistry::modulePrefix(moduleIndex);
@@ -554,13 +567,14 @@ namespace instrument
 					p.push_back(ParamDef::Float(modulePrefix(i) + courses::TANPURA_TOUCH_ID + number, "Tanpura Force " + number, 0.0f, 1.0f, courses::TANPURA_TOUCH));
 				}
 			addAssembly(p);
+			addPadBlows(p);
 			return p;
 		}();
 
 		return defs;
 	}
 
-	std::string ParameterRegistry::padId(int pad, const char *what) { return "pad" + std::to_string(pad + 1) + "_" + what; }
+	std::string ParameterRegistry::padId(int pad, const char *what) { return PAD_PREFIX + std::to_string(pad + 1) + "_" + what; }
 
 	std::string ParameterRegistry::roomSurfaceId(RoomSurface surface)
 	{

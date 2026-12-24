@@ -3,6 +3,7 @@
 #include "core/Drums.h"
 #include <algorithm>
 #include <cmath>
+#include "core/CoreConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/HandConstants.hpp"
 
@@ -52,6 +53,9 @@ namespace instrument
 		if (pad.place != 0.0)
 			stroke.pos = std::clamp(stroke.pos + pad.place, 0.0, 1.0);
 		stroke.force *= pad.force;
+		stroke.swing = pad.force;
+		stroke.hardness += pad.hardness * (pad.hardness > 0.0 ? 1.0 - stroke.hardness : stroke.hardness);
+		stroke.gain = std::pow(10.0, pad.gain / DB_PER_AMPLITUDE_DECADE);
 		return stroke;
 	}
 

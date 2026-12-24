@@ -94,6 +94,7 @@ namespace instrument
 			headAir[i].reset();
 			exciters[i].stop();
 			snareBeds[i].reset();
+			strokeScales[i].reset();
 		}
 	}
 
@@ -180,10 +181,12 @@ namespace instrument
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
 		if (drivesHeldNote(p.exciter))
 			c.force *= 1.0 + touch::PRESSURE_FORCE * handsNow[static_cast<std::size_t>(i)].pressure;
+		c.swing = p.exciter == ExciterStrike ? p.stroke.swing : 1.0;
+		c.gain = p.stroke.gain;
 		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness + p.stroke.hardness - drums::NEUTRAL, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double hardnessAmount = moduleHardnessAmount[i] >= 0.0 ? std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
-			: std::pow(normalizedVelocity, MIDI_VELOCITY_HARDNESS_CURVE);
+			: std::pow(std::min(normalizedVelocity * c.swing, 1.0), MIDI_VELOCITY_HARDNESS_CURVE);
 		const double stepHardness = p.exciter == ExciterStrike ? ContactModel::struckHardness(hardnessMaximum, hardnessAmount)
 			: hardnessMaximum * hardnessAmount;
 		c.hardness = moduleHardnessAmount[i] >= 0.0 && bodies[i].hammerSpec().mass > 0.0 ? hardnessMaximum : stepHardness;
@@ -268,6 +271,7 @@ namespace instrument
 			if (drivesSnareUnit(m.modules[i].geom))
 				snareBeds[i].configure(snareUnit(m.modules[i]), sr);
 			snareBeds[i].reset();
+			strokeScales[i].reset();
 		}
 	}
 
@@ -825,7 +829,11 @@ namespace instrument
 				knobs[i].aim(m.modules[i]);
 			turning[i] = !unheard && (turning[i] || (turned >> i & 1u) != 0);
 			if ((turned >> i & 1u) != 0)
+			{
+				const auto landed = strokes[i];
 				strokes[i] = Drums::stroke(m.modules[i], strokeKey[i]);
+				strokes[i].keepBlow(landed);
+			}
 			atRest[i] = (turned >> i & 1u) != 0 ? bodies[i].geometry() != GEOM_STRING || m.modules[i].geom != GEOM_STRING : atRest[i] && turning[i];
 			if (!turning[i])
 				rebuildBody(i, m);
@@ -906,6 +914,7 @@ namespace instrument
 		headAir[i].reset();
 		lid[i].reset();
 		snareBeds[i].reset();
+		strokeScales[i].reset();
 		atRest[i] = false;
 	}
 
@@ -1024,7 +1033,10 @@ namespace instrument
 			else
 				exciters[i].update(context);
 			if (drivesSnareUnit(params.geom) || snareBeds[i].isActive())
+			{
 				snareBeds[i].configure(snareUnit(params), sampleRate);
+				strokeScales[i].setDecay(bodies[i].getLowestDamping(), dt);
+			}
 
 			// Pan, keyboard position and modulation change together at the control rate.
 			double pan = std::clamp(params.pan + panOffset[i], -1.0, 1.0);
@@ -1209,9 +1221,12 @@ namespace instrument
 				v[i] += film[i].tick(SPEED_OF_SOUND * bodies[i].airSqueeze()) * bodies[i].getOutputGain();
 			if (const double nose = exciters[i].nasalSound(); nose != 0.0)
 				v[i] += nose * vocal::PRESSURE_LEVEL * (m.modules[i].geom == GEOM_VOCAL_TRACT ? bodies[i].getOutputGain() : VocalTractTopology::outputGain());
-			// the snare unit under the body, driven by the air the body has just pushed
+			// the snare unit under the body, driven by the air the body has just pushed, before any gain of the mix
 			if (snareBeds[i].isActive())
-				v[i] += snareBeds[i].tick(bodies[i].volumeDisplacement(), dt);
+			{
+				const double scale = strokeScales[i].follow(excitationForce, exciters[i].strokeGain());
+				v[i] += scale * snareBeds[i].tick(bodies[i].volumeDisplacement() / scale, dt);
+			}
 			// Safety net: a module that diverges is silenced alone, before it reaches the others or the output.
 			if (!(std::abs(v[i]) < MODULE_DIVERGENCE_LIMIT))
 			{

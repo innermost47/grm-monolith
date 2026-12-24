@@ -43,7 +43,7 @@ namespace instrument
 			hammer.strike(c.hammer, c.strings, speed * c.velocity, c.sampleRate);
 		}
 		if (amount < 1.0)
-			pulse.trigger(c.force * c.velocity * STRIKE_IMPULSE_SECONDS, ContactModel::contactTime(c.hardness, c.velocity), 1.0 / c.sampleRate);
+			pulse.trigger(c.force * c.velocity * STRIKE_IMPULSE_SECONDS, ContactModel::contactTime(c.hardness, c.velocity * c.swing), 1.0 / c.sampleRate);
 	}
 
 	// The flesh follows the head and holds it back: F = -R v, with v the velocity this force leaves.

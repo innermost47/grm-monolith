@@ -117,6 +117,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareBed.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SnareWires.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StrokeScale.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PresetLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InternalClock.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MidiRoutes.cpp

@@ -37,7 +37,7 @@ private:
 	const int module;
 	using Value = const std::atomic<float> *;
 	Value geom, drumId, keytrack, strikePoint;
-	struct Knobs { Value stroke, place, force; };
+	struct Knobs { Value stroke, place, force, hardness, gain; };
 	std::array<Knobs, static_cast<std::size_t>(instrument::DRUM_PADS)> knobs;
 	unsigned long long sign(bool head, unsigned pads) const; // one bit each
 };

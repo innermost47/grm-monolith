@@ -17,6 +17,7 @@
 #include "core/TouchConstants.hpp"
 #include "core/Tuning.h"
 #include "core/SnareBed.h"
+#include "core/StrokeScale.h"
 #include "core/AnsweringThreads.h"
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
@@ -231,6 +232,7 @@ namespace instrument
 		AnsweringThreads threads;
 		int answerKey[NUM_MODULES] = {ANSWER_KEY, ANSWER_KEY, ANSWER_KEY, ANSWER_KEY};
 		SnareBed snareBeds[NUM_MODULES];
+		StrokeScale strokeScales[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];
 		Articulators mouths[NUM_MODULES];
 		// The note a module plays, bends and tuning included (Hz).

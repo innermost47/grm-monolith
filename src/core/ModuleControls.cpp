@@ -6,6 +6,7 @@
 #include "core/Flutes.h"
 #include "core/MouthConstants.hpp"
 #include "models/DrumId.hpp"
+#include "models/DrumPad.hpp"
 #include "models/JingleId.hpp"
 #include <algorithm>
 #include <map>
@@ -100,6 +101,11 @@ namespace instrument
 
 		if (suffix.rfind(body::PREFIX, 0) == 0)
 			return bodyKnob(suffix, context);
+		if (suffix.rfind(PAD_PREFIX, 0) == 0) // the strokes of a drum whose keys are not notes
+		{
+			v.heard = geom == GEOM_MEMBRANE && context.drum != DrumFree && !keytrack;
+			return v;
+		}
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
 		if (suffix == bridge::CURVE_ID)
 			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && (!context.piano || stands(context)) &&

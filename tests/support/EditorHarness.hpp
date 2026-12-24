@@ -157,6 +157,27 @@ namespace grmtest::editor
 		return true;
 	}
 
+	// Pulls with the button held, as the system sends it to the window; `by` the origin: one click, never the second of a double one.
+	inline bool dragWindow(juce::Component &target, juce::Point<float> at, juce::Point<float> by, int finger = juce::ModifierKeys::leftButtonModifier)
+	{
+		auto *peer = target.getPeer();
+		if (peer == nullptr)
+			return false;
+		const auto place = peer->globalToLocal(target.localPointToGlobal(at));
+		static auto time = juce::Time::currentTimeMillis();
+		const auto send = [&](juce::Point<float> where, int buttons)
+		{
+			peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse, where, juce::ModifierKeys(buttons), juce::MouseInputSource::defaultPressure, 0.0f, time += 30);
+		};
+		time += 2000;
+		send(place, 0);
+		send(place, finger);
+		for (int k = 1; k <= 6 && !by.isOrigin(); ++k)
+			send(place + by * (k / 6.0f), finger);
+		send(place + by, 0);
+		return true;
+	}
+
 	// Delivers every pending message. Stopping the dispatch loop instead would post a quit that JUCE never
 	// clears, and every later asynchronous update (attachments, watchers) would be dropped.
 	// Another thread may have put its message in the queue and not have woken the loop yet, which then looks empty: one of

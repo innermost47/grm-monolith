@@ -177,6 +177,8 @@ namespace instrument
 		knobs.place(ParameterRegistry::padId(index, PAD_STROKE_ID), pad.stroke);
 		knobs.place(ParameterRegistry::padId(index, PAD_PLACE_ID), pad.place);
 		knobs.place(ParameterRegistry::padId(index, PAD_FORCE_ID), pad.force);
+		knobs.place(ParameterRegistry::padId(index, PAD_HARDNESS_ID), pad.hardness);
+		knobs.place(ParameterRegistry::padId(index, PAD_GAIN_ID), pad.gain);
 	}
 
 	void InstrumentBuilder::drum(const KnobWriter &knobs, int id)

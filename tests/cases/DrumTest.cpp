@@ -15,6 +15,8 @@
 #include "core/LoadedHead.h"
 #include "core/MaterialLibrary.h"
 #include "core/ParameterRegistry.h"
+#include "models/ExciterType.hpp"
+#include "support/ChangeStage.hpp"
 #include "support/DrumReference.hpp"
 #include "support/OfflineRenderer.h"
 #include "support/PresetSound.h"
@@ -165,6 +167,149 @@ namespace grmtest
 			const double middle = at(-0.2f), edge = at(0.7f);
 			std::printf("  a step's zone: %.0f Hz near the middle, %.0f Hz near the edge\n", middle, edge);
 			return check(middle < 0.9 * edge, "the zone of a step moves the hand of a drum");
+		}
+
+		// The blow of a pad: its force and its hardness change the sound itself, its gain only how loud that very sound is; and what
+		// rings on the head keeps the level it was given.
+		bool blows()
+		{
+			constexpr int LOW = 0, OPEN = 2, MALLET_EDGE = 9;
+			constexpr double SECONDS = 0.7, NEXT = 0.3;
+			const std::pair<std::string, float> CLEAN{"coup_level", -30.0f}; // the drum alone: the warmth of the output stage goes with the level
+			const auto set = [](int pad, const char *what, float value) { return std::pair<std::string, float>{"m1_" + ParameterRegistry::padId(pad, what), value}; };
+			const auto hit = [](int pad, double at = 0.05) { return ScenarioEvent::noteOn(at, FIRST_PAD_KEY + pad, 0.6f); };
+			// What is left of `a` once `b` is taken away, dB under `b`.
+			const auto left = [](const std::vector<double> &a, const std::vector<double> &b, double scale, double from, double to)
+			{
+				std::vector<double> rest(a.size());
+				for (std::size_t i = 0; i < a.size(); ++i)
+					rest[i] = a[i] - scale * b[i];
+				return 10.0 * std::log10(energy(rest, from, to) / (scale * scale * energy(b, from, to)) + 1e-30);
+			};
+			bool ok = true;
+			const struct { int drum, pad; } HEADS[] = {{DrumZones, MALLET_EDGE}, {DrumDjembe, OPEN}, {DrumTabla, OPEN}, {DrumDaf, OPEN}};
+			for (const auto &h : HEADS)
+			{
+				const char *name = drums::HEADS[h.drum].name;
+				const auto play = [&](std::vector<std::pair<std::string, float>> with)
+				{
+					with.push_back(CLEAN);
+					return played(h.drum, {hit(h.pad)}, SECONDS, 1.0, with);
+				};
+				const auto usual = play({}), softer = play({set(h.pad, PAD_HARDNESS_ID, -1.0f)}), firmer = play({set(h.pad, PAD_HARDNESS_ID, 1.0f)});
+				std::printf("  %s: centre %.0f Hz with the softest hand, %.0f as built, %.0f with the hardest\n", name, centroid(softer), centroid(usual), centroid(firmer));
+				ok &= check(centroid(softer) < 0.97 * centroid(usual) && centroid(firmer) > 1.02 * centroid(usual), "a pad has its own hardness");
+				const auto quiet = play({set(h.pad, PAD_GAIN_ID, -12.0f)});
+				const double other = left(quiet, usual, std::pow(10.0, -12.0 / 20.0), 0.0, SECONDS);
+				std::printf("  %s: 12 dB quieter in the mix, %.0f dB of it is another sound\n", name, other);
+				ok &= check(other < -60.0, "its gain leaves the stroke as it is");
+				const auto strong = play({set(h.pad, PAD_FORCE_ID, 2.0f)});
+				const double louder = std::sqrt(energy(strong, 0.0, SECONDS) / energy(usual, 0.0, SECONDS)), changed = left(strong, usual, louder, 0.0, SECONDS);
+				std::printf("  %s: twice the force, %+.1f dB, %.0f dB of it is another sound\n", name, 20.0 * std::log10(louder), changed);
+				ok &= check(louder > 1.4 && changed > -30.0, "its force changes the sound too");
+			}
+
+			// Whatever plays the head, the gain is that of the mix. A bow is chaotic: its level is compared.
+			for (const int exciter : {static_cast<int>(ExciterPluck), static_cast<int>(ExciterBow), static_cast<int>(ExciterShake)})
+			{
+				const auto play = [&](float gain) { return played(DrumZones, {hit(OPEN)}, SECONDS, 1.0, {CLEAN, {"m1_exciter", static_cast<float>(exciter)}, set(OPEN, PAD_GAIN_ID, gain)}); };
+				const auto usual = play(0.0f), quiet = play(-12.0f);
+				const double level = 10.0 * std::log10(energy(quiet, 0.0, SECONDS) / energy(usual, 0.0, SECONDS));
+				std::printf("  another exciter (%d) on that head: %+.1f dB for a pad 12 dB lower\n", exciter, level);
+				ok &= check(energy(usual, 0.0, SECONDS) > 0.0 && std::abs(level + 12.0) < 0.5, "a pad that is plucked, bowed or shaken has its gain too");
+			}
+
+			// A step that has a hardness of its own keeps it, between the limits the pad gives.
+			const auto step = [&](float asked, float pad)
+			{
+				auto event = ScenarioEvent::sequencerTrigger(0.05, 0, FIRST_PAD_KEY + OPEN, 0.8f);
+				event.touch.hardness = asked;
+				return centroid(played(DrumZones, {event}, SECONDS, 1.0, {CLEAN, set(OPEN, PAD_HARDNESS_ID, pad)}));
+			};
+			std::printf("  a step at 20 %% then 100 %% of the hardness: %.0f and %.0f Hz as built, %.0f and %.0f Hz on a pad set softer\n", step(0.2f, 0.0f), step(1.0f, 0.0f), step(0.2f, -0.8f), step(1.0f, -0.8f));
+			ok &= check(step(0.2f, 0.0f) < step(1.0f, 0.0f) && step(1.0f, -0.8f) < step(1.0f, 0.0f), "a step plays its own hardness, on the pad as it is set");
+
+			// Two pads far apart in the mix, in a tight roll: nothing jumps higher than the loud one alone does.
+			std::vector<ScenarioEvent> roll, loud;
+			for (int i = 0; i < 8; ++i)
+			{
+				roll.push_back(hit(i % 2 == 0 ? LOW : OPEN, 0.05 + 0.06 * i));
+				if (i % 2 == 0)
+					loud.push_back(roll.back());
+			}
+			const std::vector<std::pair<std::string, float>> far{CLEAN, set(LOW, PAD_GAIN_ID, 24.0f), set(OPEN, PAD_GAIN_ID, -24.0f)};
+			const auto steepest = [](const std::vector<double> &x)
+			{
+				double most = 0.0;
+				for (std::size_t i = 1; i < x.size(); ++i)
+					most = std::max(most, std::abs(x[i] - x[i - 1]));
+				return most;
+			};
+			for (const int drum : {static_cast<int>(DrumZones), static_cast<int>(DrumDjembe)})
+			{
+				const double more = 20.0 * std::log10(steepest(played(drum, roll, SECONDS, 1.0, far)) / steepest(played(drum, loud, SECONDS, 1.0, far)));
+				std::printf("  %s: pads 48 dB apart in a roll, the wave moves %+.1f dB from the loud one alone\n", drums::HEADS[drum].name, more);
+				ok &= check(more < 3.0, "no click between a loud pad and a quiet one");
+			}
+
+			// A pad set low, or high, struck on a bass that rings: the bass goes on, neither cut nor louder than when the pad is as built.
+			for (int drum : {static_cast<int>(DrumZones), static_cast<int>(DrumDjembe), static_cast<int>(DrumDaf)})
+			{
+				const auto bass = played(drum, {hit(LOW)}, SECONDS);
+				const auto low = played(drum, {hit(LOW), hit(OPEN, NEXT)}, SECONDS, 1.0, {set(OPEN, PAD_GAIN_ID, -24.0f)});
+				const double hz = peak(bass, 50.0, 400.0, 0.1, 0.3), kept = tone(low, hz, NEXT + 0.05, SECONDS) / tone(bass, hz, NEXT + 0.05, SECONDS);
+				double before = 0.0, after = 0.0;
+				for (std::size_t i = 1; i < low.size(); ++i)
+					if (const double t = static_cast<double>(i) / RATE; t > 0.05 && t < NEXT + 0.1)
+						(t < NEXT ? before : after) = std::max(t < NEXT ? before : after, std::abs(low[i] - low[i - 1]));
+				std::printf("  %s: under a pad 24 dB lower, the bass at %.0f Hz keeps %+.1f dB; the wave moves %+.1f dB from the bass's own attack\n", drums::HEADS[drum].name, hz, 20.0 * std::log10(kept), 20.0 * std::log10(after / before));
+				ok &= check(kept > 0.3 && kept < 1.3, "what rings keeps its level");
+				ok &= check(after < before, "a quiet pad is no click on it");
+			}
+
+			// Snares answer the air of the head: they are heard with it, whatever the level of the pad. Strands that bounce never do so
+			// twice alike, to the sample: how much and how bright they rattle is compared, not the wave.
+			constexpr double SOON = 0.13;
+			const auto snare = [&](const std::vector<ScenarioEvent> &events, float gain, float strainer = 1.0f)
+			{
+				return played(DrumZones, events, SECONDS, 1.0, {CLEAN, {"m1_material", 8.0f}, {"m1_size", 0.356f}, {"m1_thickness", 0.000076f}, {"m1_tension", 3000.0f}, {"m1_force", 6.0f}, {"m1_hardness", 0.85f},
+					{"m1_snares", strainer}, set(OPEN, PAD_GAIN_ID, gain)});
+			};
+			const std::vector<ScenarioEvent> once{hit(OPEN)}, twice{hit(LOW), hit(OPEN, SOON)};
+			const auto rattle = snare(once, 0.0f), bare = snare(once, 0.0f, 0.0f);
+			ok &= check(clackDb(rattle) > clackDb(bare) + 6.0, "the snares are heard");
+			std::printf("  snares: %+.1f dB with them, %+.1f dB above 3 kHz\n", 10.0 * std::log10(energy(rattle, 0.0, SECONDS) / energy(bare, 0.0, SECONDS)), clackDb(rattle) - clackDb(bare));
+			for (const float gain : {-12.0f, -6.0f, 6.0f})
+			{
+				const auto other = snare(once, gain);
+				const double level = 10.0 * std::log10(energy(other, 0.0, SECONDS) / energy(rattle, 0.0, SECONDS)) - gain, bright = clackDb(other) - clackDb(rattle);
+				std::printf("  snares, %+.0f dB in the mix: %+.1f dB from it, %+.1f dB above 3 kHz\n", gain, level, bright);
+				ok &= check(std::abs(level) < 0.5 && std::abs(bright) < 2.5, "they rattle as much, whatever the gain of the pad");
+			}
+			// A loud stroke, then a pad 24 dB lower: its snares do not rattle at the scale of the quiet one.
+			const auto alone = snare({hit(LOW)}, 0.0f), low = snare(twice, -24.0f), usual = snare(twice, 0.0f);
+			const auto from = [&](const std::vector<double> &x) { return energy(x, SOON, SOON + 0.1); };
+			const double wanted = from(alone) + std::pow(10.0, -24.0 / 10.0) * from(usual), extra = 10.0 * std::log10(from(low) / wanted);
+			std::printf("  a loud stroke, then a pad 24 dB lower: %+.1f dB from the one and the other, the second alone %+.1f dB from the first\n", extra, 10.0 * std::log10(from(usual) / from(alone)) - 24.0);
+			ok &= check(std::abs(extra) < 3.0, "a quiet pad does not raise the snares of the stroke before");
+
+			// Turned while the stroke rings, its blow is for the next one.
+			auto sound = ParameterRegistry::defaults();
+			for (const auto &[id, value] : built(DrumDjembe))
+				sound.values[id] = value;
+			const auto blow = ChangeStage::with(sound, {set(OPEN, PAD_GAIN_ID, 12.0f), set(OPEN, PAD_FORCE_ID, 0.3f), set(OPEN, PAD_HARDNESS_ID, 1.0f)});
+			const auto still = ChangeStage::play(sound, {}, 0.1, 0.01, 0.5, {{FIRST_PAD_KEY + OPEN}}), turned = ChangeStage::play(sound, {blow}, 0.1, 0.01, 0.5, {{FIRST_PAD_KEY + OPEN}});
+			double apart = 0.0;
+			for (std::size_t i = 0; i < still.size(); ++i)
+				apart = std::max(apart, static_cast<double>(std::abs(still[i] - turned[i])));
+			std::printf("  a stroke that rings while its pad is set: %.0f dB from what it was\n", ChangeStage::decibels(apart) - ChangeStage::peak(still, 0.0, 0.5));
+			ok &= check(ChangeStage::decibels(apart) < ChangeStage::peak(still, 0.0, 0.5) - 60.0, "it goes on as it was struck");
+
+			// Another octave plays the same pads; keys that are notes play none.
+			const auto octave = played(DrumDjembe, {ScenarioEvent::noteOn(0.05, C3 + 12 + OPEN, 0.6f)}, SECONDS, 1.0, {set(OPEN, PAD_GAIN_ID, -12.0f), CLEAN});
+			ok &= check(left(octave, played(DrumDjembe, {hit(OPEN)}, SECONDS, 1.0, {CLEAN}), std::pow(10.0, -12.0 / 20.0), 0.0, SECONDS) < -60.0, "the other octaves play the pad as it is set");
+			const auto note = [&](float gain) { return played(DrumDjembe, {hit(OPEN)}, SECONDS, 1.0, {{"m1_keytrack", 1.0f}, set(OPEN, PAD_GAIN_ID, gain), set(OPEN, PAD_HARDNESS_ID, gain / 24.0f)}); };
+			return ok & check(note(0.0f) == note(-24.0f), "with keys that are notes, a pad changes nothing");
 		}
 
 		bool hands()
@@ -353,6 +498,7 @@ namespace grmtest
 		bool ok = modes();
 		ok &= hands();
 		ok &= pads();
+		ok &= blows();
 		ok &= zones();
 		ok &= basses();
 		ok &= recordings();
