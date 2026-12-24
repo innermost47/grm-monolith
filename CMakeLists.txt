@@ -190,6 +190,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TableWoods.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteScaling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OpenCards.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OpenTracks.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Tuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TuningProfiles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/OutputStage.cpp
@@ -470,6 +471,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RoomPage.cpp
     src/widgets/StepCurveLanes.cpp
     src/widgets/StepHand.cpp
+    src/widgets/StepPen.cpp
     src/widgets/StepEditor.cpp
     src/widgets/LoopDial.cpp
     src/widgets/LaneLoop.cpp
@@ -488,6 +490,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/TrackLane.cpp
     src/widgets/TrackGlance.cpp
     src/widgets/TrackLine.cpp
+    src/widgets/TrackStack.cpp
+    src/widgets/FoldButton.cpp
     src/widgets/TrackSwitches.cpp
     src/widgets/TransportBar.cpp
     src/widgets/LibraryMenu.cpp

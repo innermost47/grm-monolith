@@ -12,16 +12,15 @@ using instrument::GlanceMark;
 namespace
 {
 	constexpr double EVERY = 0.1; // s, between two readings of what is written
-	constexpr float NOTE = 4.0f, EDGE = 6.0f, HEAD = 1.5f, CELL_EDGE = 4.0f, BETWEEN = 1.0f, LEAST_CELL = 6.0f, DOT = 2.5f, LEAST_DOT = 9.0f; // px
+	constexpr float NOTE = 4.0f, EDGE = 6.0f, HEAD = 1.5f, CELL_EDGE = 4.0f, BETWEEN = 1.0f, LEAST_CELL = 6.0f, DOT = 2.5f, LEAST_DOT = 9.0f, LEAST_HOVER = 5.0f; // px
 	constexpr float SOFTEST = 0.25f, LINE = 5.0f, TAIL = 1.5f; // of a step: the length of its softest line, a share of it; its width and that of its tail, px
 	constexpr int LEAST_SPAN = 12; // semitones from the bottom to the top, at the least
 	constexpr float QUIET = 0.35f; // opacity of what is not heard now
 }
 
-TrackGlance::TrackGlance(UiContext &context, int m) : ui(context), module(m), data(context.processor.getSequencerData()), hand(context, m)
+TrackGlance::TrackGlance(UiContext &context, int m, const StepSheet &shared) : ui(context), module(m), data(context.processor.getSequencerData()), hand(context, m), pen(context, hand, m), sheet(shared)
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "glance");
-	setInterceptsMouseClicks(false, false);
 	ui.frames.add(this);
 	read();
 }
@@ -48,7 +47,7 @@ void TrackGlance::settle(std::vector<GlanceMark> &read, const std::vector<int> &
 
 void TrackGlance::readSteps(std::vector<GlanceMark> &into) const
 {
-	const auto &steps = data.steps(module);
+	const auto &steps = std::as_const(data).steps(module);
 	const int count = data.trackGrid(module).count();
 	const auto share = [count](int step) { return static_cast<float>(step) / static_cast<float>(count); };
 	for (int i = 0; i < count; ++i)
@@ -149,27 +148,87 @@ void TrackGlance::frame(double elapsed)
 			repaint(around(one));
 }
 
+juce::Rectangle<float> TrackGlance::cell(int step, int steps) const
+{
+	const auto area = getLocalBounds().toFloat().reduced(0.0f, CELL_EDGE);
+	const float width = area.getWidth() / static_cast<float>(playsSteps() ? cells : bars * grid.numerator());
+	return area.withX(area.getX() + width * static_cast<float>(step)).withWidth(width * static_cast<float>(steps)).getIntersection(area).reduced(BETWEEN, 0.0f);
+}
+
+int TrackGlance::stepAt(float x) const
+{
+	if (!playsSteps() || cells < 1 || x < 0.0f || x >= static_cast<float>(getWidth()))
+		return -1;
+	return juce::jmin(cells - 1, static_cast<int>(x * static_cast<float>(cells) / static_cast<float>(getWidth())));
+}
+
+void TrackGlance::hover(int step)
+{
+	const bool writes = step >= 0 && !sheet.framing;
+	setTooltip(writes ? "Click: the note is there. Double-click: remove it. The rest is on the open track." : playsSteps() ? "" : "Its notes are written on the open track, or in its roll");
+	setMouseCursor(writes ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+	const int now = writes ? step : -1;
+	if (const int before = std::exchange(hovered, now); before != now)
+		repaint();
+}
+
+void TrackGlance::mouseMove(const juce::MouseEvent &e) { hover(stepAt(e.position.x)); }
+
+void TrackGlance::mouseDown(const juce::MouseEvent &e)
+{
+	if (e.mods.isPopupMenu())
+		return;
+	if (onChoose)
+		onChoose();
+	read(); // the pattern may just have changed
+	const int step = stepAt(e.position.x), before = std::exchange(pressed, step);
+	if (step < 0 || sheet.framing)
+		return;
+	if (!data.steps(module)[static_cast<std::size_t>(step)].gate.load())
+		return write(step);
+	const bool again = e.getNumberOfClicks() > 1 && before == step;
+	if (again && !placed) // or a double click on an empty place would write nothing
+		pen.remove(*this, step, [this] { read(); });
+	if (!again)
+		placed = false;
+}
+
+void TrackGlance::write(int step)
+{
+	ui.processor.edits().beginSequence();
+	pen.place(data.steps(module)[static_cast<std::size_t>(step)]);
+	ui.processor.edits().endSequence();
+	placed = true;
+	pen.hear(step);
+	read();
+	if (onWrite)
+		onWrite(step);
+}
+
 // Written or not, its steps are there, as on the open track. Where they would be too thin, its beats.
 void TrackGlance::paintCells(juce::Graphics &g) const
 {
 	const auto &p = ui::palette();
 	const bool phrase = data.phrases.enabled(data.shown(module)), thin = !phrase && static_cast<float>(getWidth()) < LEAST_CELL * static_cast<float>(cells);
 	const int each = thin ? juce::jmax(1, grid.division()) : 1;
-	const auto area = getLocalBounds().toFloat().reduced(0.0f, CELL_EDGE);
-	const float width = area.getWidth() / static_cast<float>(phrase ? bars * grid.numerator() : cells);
 	for (int i = 0; i < cells; i += each)
 	{
-		const auto cell = area.withX(area.getX() + width * static_cast<float>(i)).withWidth(width * static_cast<float>(each)).getIntersection(area).reduced(BETWEEN, 0.0f);
-		if (!g.clipRegionIntersects(cell.getSmallestIntegerContainer()))
+		const auto box = cell(i, each);
+		if (!g.clipRegionIntersects(box.getSmallestIntegerContainer()))
 			continue;
 		const bool strong = (phrase || thin ? i / each : grid.groupOf(i)) % 2 == 0;
 		g.setColour(juce::Colour(strong ? p.darkGrey : p.charcoalLight).withAlpha(0.75f));
-		g.fillRoundedRectangle(cell, 3.0f);
-		if (phrase || cell.getWidth() < LEAST_DOT || data.steps(module)[static_cast<std::size_t>(i)].gate.load())
+		g.fillRoundedRectangle(box, 3.0f);
+		if (phrase || box.getWidth() < LEAST_DOT || std::as_const(data).steps(module)[static_cast<std::size_t>(i)].gate.load())
 			continue;
 		g.setColour(juce::Colour(p.coolGrey).withAlpha(0.7f));
-		g.fillEllipse(juce::Rectangle<float>(DOT, DOT).withCentre(cell.getCentre()));
+		g.fillEllipse(juce::Rectangle<float>(DOT, DOT).withCentre(box.getCentre()));
 	}
+	if (hovered < 0 || hovered >= cells)
+		return;
+	const auto under = cell(hovered);
+	g.setColour(ui::moduleColour(module).withAlpha(0.45f));
+	g.fillRoundedRectangle(under.withSizeKeepingCentre(juce::jmax(LEAST_HOVER, under.getWidth()), under.getHeight()), 3.0f);
 }
 
 // A step says there what its circle says on the open track: StepHand reads both.

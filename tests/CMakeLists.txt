@@ -24,6 +24,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/LevelCalibrationTest.cpp
     cases/MultiOutputTest.cpp
     cases/OpenCardsTest.cpp
+    cases/OpenTracksTest.cpp
     cases/PlacesTest.cpp
     cases/KickImpactTest.cpp
     cases/ShakerTest.cpp
@@ -210,6 +211,7 @@ grm_add_editor_test(BodyUi)
 grm_add_editor_test(MixerUi)
 grm_add_editor_test(CardModesUi)
 grm_add_editor_test(SelectionUi)
+grm_add_editor_test(FoldUi)
 grm_add_editor_test(PatternSoundUi)
 grm_add_editor_test(PianoUi)
 target_sources(GrmPianoUiTests PRIVATE support/OfflineRenderer.cpp)

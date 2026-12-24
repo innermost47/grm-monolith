@@ -18,6 +18,7 @@
 #include "cases/LevelCalibrationTest.h"
 #include "cases/MultiOutputTest.h"
 #include "cases/OpenCardsTest.h"
+#include "cases/OpenTracksTest.h"
 #include "cases/PlacesTest.h"
 #include "cases/KickImpactTest.h"
 #include "cases/ShakerTest.h"
@@ -262,6 +263,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<LevelCalibrationTest>());
 		runner.add(std::make_unique<MultiOutputTest>());
 		runner.add(std::make_unique<OpenCardsTest>());
+		runner.add(std::make_unique<OpenTracksTest>());
 		runner.add(std::make_unique<PlacesTest>());
 		runner.add(std::make_unique<KickImpactTest>());
 		runner.add(std::make_unique<ShakerTest>());

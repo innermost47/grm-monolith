@@ -4,17 +4,18 @@
 #include <functional>
 #include "../core/PhraseBank.h"
 #include "../models/SequencerData.h"
+#include "FoldButton.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
 #include "LaneDrone.h"
 #include "LaneLoop.h"
 #include "LanePhrase.h"
 #include "ModuleControlWatcher.h"
-#include "NotePreview.h"
 #include "ParamIcon.h"
 #include "PatternKeys.h"
 #include "PatternTools.h"
 #include "StepCurveLanes.h"
+#include "StepPen.h"
 #include "StepSheet.h"
 #include "TrackSwitches.h"
 #include "UiContext.h"
@@ -36,9 +37,11 @@ public:
 	void act(instrument::ClipAct act); // on the steps, or on the phrase that has their place
 	void actOn(instrument::ClipAct act, bool all);
 	bool canPaste() const;
-	bool isChosen() const { return curves == nullptr && steps.getTrack() == module; } // among the four: the clipboard acts on it
+	bool isChosen() const { return curves == nullptr && ui.view.module.load() == module; } // among the four: the clipboard acts on it
+	bool choosesBy(const juce::Component &pressed) const; // all of it but the keys that start, silence or fold a track, and its patterns
 	void setFraming(bool on) { written.setFraming(on); }
 	StepCurveLanes *getCurves() const { return curves.get(); } // in detail
+	std::function<void()> onFold;
 	std::function<void(int target)> onPhrase; // the roll of this track is asked for, with this curve or NOTE_LANE
 
 	juce::Point<float> strokeAt(int step) const; // the centre of a step's stroke
@@ -73,7 +76,6 @@ private:
 	void refreshButtons();
 	void openStep(int step);
 	void removeNote(int index);
-	void hear(int step); // as its track plays it
 	void write(int step, const juce::MouseEvent &e); // the note comes, the stroke under the hand
 	void holdStep(int step, const juce::MouseEvent &e);
 	void frameTo(float x); // selects from the step where the drag started
@@ -92,7 +94,8 @@ private:
 	ModuleControlWatcher watcher;
 	const StepHand hand;
 	const DrumKit &kit; // of the hand
-	NotePreview preview;
+	StepPen pen;
+	FoldButton fold;
 	InstrumentName instrument;
 	LanePhrase written;
 	std::unique_ptr<StepCurveLanes> curves;
@@ -103,7 +106,7 @@ private:
 	IconButton phrase, more;
 	ParamIcon drone; // of a tanpura: whether it plays by itself
 	LaneDrone ribbons;
-	juce::Rectangle<int> title; // what the module is called, and what its track is doing where there is room
+	juce::Rectangle<int> title; // after what the module is called, what its track is doing where there is room
 	bool tellsState = false;
 	int held = -1; // the step under the button of the mouse
 	int framed = -1; // the one a selection starts from

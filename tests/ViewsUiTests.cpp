@@ -151,10 +151,10 @@ int main(int argc, char **argv)
 		picture("tracks");
 		const bool wasMuted = data.tracks[1].mute.load();
 		check(press(*line(1), "m2_mute") && data.tracks[1].mute.load() != wasMuted && lane(0) != nullptr && press(*line(1), "m2_mute"), "its buttons work there, and open nothing");
-		dragMouse(*line(1), {60.0f, 10.0f}, {60.0f, 10.0f});
+		check(press(*line(1), "m2_track_fold") && lane(1) != nullptr && lane(0) != nullptr && line(1) == nullptr && view.module.load() == 1, "the left of a line opens its track");
 		frames(editor);
-		check(lane(1) != nullptr && line(0) != nullptr && line(1) == nullptr && view.module.load() == 1, "a click on a line opens its track");
-		check(lane(1)->getY() > line(0)->getY(), "where it stands");
+		check(press(*lane(0), "m1_track_fold") && line(0) != nullptr && lane(1) != nullptr && lane(1)->getY() > line(0)->getY(), "where it stands, and folds the other");
+		frames(editor);
 		picture("second");
 	}
 

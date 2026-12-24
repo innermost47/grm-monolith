@@ -12,6 +12,7 @@
 #include "widgets/RollPicker.h"
 #include "widgets/Segments.h"
 #include <cstdio>
+#include <memory>
 
 // Defined by juce_events on Windows and Linux (the desktop targets of the editor tests).
 namespace juce::detail
@@ -100,22 +101,41 @@ namespace grmtest::editor
 		c.mouseUp(mouse(c, c.getLocalPoint(&parent, start + by), from, mods, 1, true));
 	}
 
-	// Opens a window on the desktop, on no screen: what is not on a desktop does not move. Each program has a place of its own
-	// there, for a click goes to the window that is really under the mouse.
+	// A place on the desktop that no other test holds while this program runs, left of every screen. Windows sends a click to the
+	// window that is under the mouse, and no longer tells one from another past 16 bits of its own pixels.
+	inline juce::Point<int> placeAside()
+	{
+		constexpr int REACH = 32000, SCREENS = 5000, WIDE = 1950, TALL = 1350; // the first two in pixels of the screen
+		static std::unique_ptr<juce::InterProcessLock> kept;
+		static const int place = []
+		{
+			constexpr int MOST = 1000;
+			for (int i = 0; i < MOST; ++i)
+				if (auto lock = std::make_unique<juce::InterProcessLock>("grm-test-place-" + juce::String(i)); lock->enter(0))
+				{
+					kept = std::move(lock);
+					return i;
+				}
+			return 0;
+		}();
+		const auto *screen = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+		const double scale = screen != nullptr ? screen->scale : 1.0;
+		const int reach = static_cast<int>(REACH / scale), across = juce::jmax(1, static_cast<int>((REACH - SCREENS) / scale) / WIDE), down = 2 * reach / TALL;
+		return {-reach + WIDE * (place % across), -reach + TALL * (place / across % down)};
+	}
+
+	// Opens a window on the desktop, on no screen: what is not on a desktop does not move.
 	inline void openAside(juce::Component &window)
 	{
-		constexpr int FAR_LEFT = -20000, WIDE = 1700, TALL = 1200, ACROSS = 10, DOWN = 10; // px
-		const auto program = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getFileName();
-		const int place = static_cast<int>(static_cast<unsigned>(program.hashCode()) % (ACROSS * DOWN));
-		window.setTopLeftPosition(FAR_LEFT - WIDE * (place % ACROSS), TALL * (place / ACROSS));
+		window.setTopLeftPosition(placeAside());
 		window.setOpaque(true); // or it would be drawn another way than the application's
 		window.addToDesktop(0);
 		window.setVisible(true);
 	}
 
 	// Clicks as the system sends them to the window: JUCE finds who is under the mouse and counts the clicks itself. The
-	// window must be on the desktop (openAside).
-	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks, int finger = juce::ModifierKeys::leftButtonModifier)
+	// window must be on the desktop (openAside). `whileDown` looks at what the press did, before anything else may undo it.
+	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks, int finger = juce::ModifierKeys::leftButtonModifier, const std::function<void()> &whileDown = {})
 	{
 		auto *peer = target.getPeer();
 		if (peer == nullptr)
@@ -130,6 +150,8 @@ namespace grmtest::editor
 		for (int i = 0; i < clicks; ++i)
 		{
 			send(finger, 60);
+			if (whileDown)
+				whileDown();
 			send(0, 40);
 		}
 		return true;

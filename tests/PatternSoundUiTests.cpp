@@ -648,10 +648,10 @@ namespace
 		check(reachable(0), "in the smallest window too");
 		auto *line = named<TrackLine>(*s.editor, "m2_line");
 		check(line != nullptr, "the second track is a line under it");
-		if (line != nullptr)
-			dragMouse(*line, {static_cast<float>(line->getWidth()) - 60.0f, static_cast<float>(line->getHeight()) * 0.5f}, {static_cast<float>(line->getWidth()) - 60.0f, static_cast<float>(line->getHeight()) * 0.5f});
+		press(*s.editor, "m2_track_fold");
+		press(*s.editor, "m1_track_fold");
 		s.look();
-		check(named<TrackLine>(*s.editor, "m1_line") != nullptr && reachable(0), "once another track is open, the line of the tanpura still has them");
+		check(named<TrackLine>(*s.editor, "m1_line") != nullptr && reachable(0), "once another track is open and this one folded, the line of the tanpura still has them");
 		s.click(1);
 		check(s.data.shown(0).pattern == 1 && !drones(), "and they answer there");
 	}

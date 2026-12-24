@@ -76,13 +76,13 @@ namespace
 			frames(*editor);
 		}
 		// All that shows the module that is worked on says the same.
-		bool agrees(int module)
+		bool agrees(int module, bool open = true) // its track is, or it is a line
 		{
 			bool same = view.module.load() == module;
 			if (auto *detail = named<StripDetail>(*editor, "Strip detail"))
 				same &= detail->getModule() == module;
 			if (view.sequencer.load() && named<PhraseEditor>(*editor, "Phrase editor") == nullptr)
-				same &= part<TrackLane>("track", module) != nullptr;
+				same &= open ? part<TrackLane>("track", module) != nullptr : part<TrackLine>("line", module) != nullptr;
 			for (int m = 0; m < NUM_MODULES; ++m)
 				if (auto *strip = part<MixerStrip>("strip", m))
 					same &= lit(*strip, m) == (m == module);
@@ -115,7 +115,7 @@ namespace
 		const bool tall = fader.getHeight() > 60;
 		s.click(fader, middle(fader), juce::ModifierKeys::leftButtonModifier, tall ? juce::Point<float>(0.0f, 24.0f) : juce::Point<float>(-24.0f, 0.0f));
 		check(s.agrees(1) && value(id(1, "out_mix")) < before, where + ": a fader that is pulled chooses its strip, and goes with the hand");
-		if (auto *pan = control(*s.editor, id(2, "pan")); tall && pan != nullptr)
+		if (auto *pan = control(*s.part<MixerStrip>("strip", 2), id(2, "pan")); tall && pan != nullptr)
 		{
 			const float centred = value(id(2, "pan"));
 			s.click(*pan, middle(*pan).withX(17.0f), juce::ModifierKeys::leftButtonModifier, {0.0f, -40.0f});
@@ -190,18 +190,18 @@ int main()
 	auto &dock = *named<MixerDock>(*s.editor, "Mixer dock");
 	auto *drawn = new Redrawn(dock);
 	dock.setCachedComponentImage(drawn);
-	const auto follows = [&](int module, const char *what)
+	const auto follows = [&](int module, const char *what, bool open = true)
 	{
-		check(drawn->times > 0 && s.agrees(module), what);
+		check(drawn->times > 0 && s.agrees(module, open), what);
 		drawn->times = 0;
 	};
 	drawn->times = 0;
 	auto &line = *s.part<TrackLine>("line", 2);
-	s.click(line, {40.0f, static_cast<float>(line.getHeight()) * 0.5f});
-	follows(2, "a click on a track of the sequencer lights its strip");
-	auto &again = *s.part<TrackLine>("line", 0);
+	s.click(line, {static_cast<float>(line.getWidth()) - 5.0f, 5.0f});
+	follows(2, "a click on a track of the sequencer lights its strip", false);
+	auto &again = *s.part<TrackLine>("line", 1);
 	s.click(again, middle(again.getGlance()) + again.getGlance().getPosition().toFloat());
-	follows(0, "so does a click on its sequence in small");
+	follows(1, "so does a click on its sequence in small", false);
 	auto &keyboard = *named<KeyboardDock>(*s.editor, "Keyboard dock");
 	auto *letter = named<juce::Button>(keyboard, "Delta");
 	s.click(*letter, middle(*letter));
@@ -209,6 +209,7 @@ int main()
 	auto *ranges = findVisible<KeyRanges>(keyboard, [](const auto &) { return true; });
 	s.click(*ranges, {static_cast<float>(ranges->getWidth()) * 0.5f, static_cast<float>(ranges->getHeight()) * 0.375f});
 	follows(1, "so does its part of the keys");
+	s.processor->getSequencerData().clearTrack(1); // the step that was written there
 	for (int i = 0; i < 10; ++i)
 		frames(*s.editor);
 	check(drawn->times == 0, "nothing is drawn again while nothing changes");

@@ -164,9 +164,9 @@ int main()
 	{
 		auto *one = named<IconButton>(b.editor, id);
 		const auto before = std::tuple(b.value("voicing"), b.value("breathing"), b.value("keyboard"));
-		asks &= held(one != nullptr && clickWindow(*one, one->getLocalBounds().getCentre().toFloat(), 1, juce::ModifierKeys::rightButtonModifier), __LINE__);
-		frames(b.editor);
-		asks &= held(juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0, __LINE__);
+		bool open = false; // at once: it goes when the window of another program comes in front
+		const auto look = [&open] { open = juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0; };
+		asks &= held(one != nullptr && clickWindow(*one, one->getLocalBounds().getCentre().toFloat(), 1, juce::ModifierKeys::rightButtonModifier, look) && open, __LINE__);
 		juce::PopupMenu::dismissAllActiveMenus();
 		frames(b.editor);
 		asks &= held(before == std::tuple(b.value("voicing"), b.value("breathing"), b.value("keyboard")), __LINE__);

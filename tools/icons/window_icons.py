@@ -38,7 +38,17 @@ def fold():
     return icon
 
 
-ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold}
+def tracks(way):
+    """Two arrows, over and under: towards each other they fold the tracks, away from each other they open them."""
+    icon = Icon()
+    for side in (-1, 1):
+        tip = 128 + side * (30 if way < 0 else 92)
+        foot = tip - side * way * 50
+        icon.polyline([(70, foot), (128, tip), (186, foot)], 20)
+    return icon
+
+
+ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1)}
 
 
 if __name__ == "__main__":

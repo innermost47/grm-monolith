@@ -6,24 +6,37 @@
 #include "../models/LoopFace.hpp"
 #include "../models/SequencerData.h"
 #include "StepHand.h"
+#include "StepPen.h"
+#include "StepSheet.h"
 #include "UiContext.h"
 
-// The whole sequence of a track in one small picture, its steps or its notes, with the bars and the playhead: to be read, not
-// written in.
-class TrackGlance final : public juce::Component, private FrameClock::Listener
+// The whole sequence of a track in one small picture, its steps or its notes, with the bars and the playhead. A click writes a step
+// there, a double-click removes one; what else a step has is set on the open track.
+class TrackGlance final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:
-	TrackGlance(UiContext &context, int module);
+	TrackGlance(UiContext &context, int module, const StepSheet &shared);
 	~TrackGlance() override;
 
 	const std::vector<instrument::GlanceMark> &getMarks() const { return marks; }
 	int getCells() const { return cells; }
 	instrument::LoopFace face() const; // the whole of it is in sight
+	juce::Rectangle<float> cell(int step, int steps = 1) const;
+	std::function<void()> onChoose; // a hand is on it
+	std::function<void(int step)> onWrite;
+
 	void paint(juce::Graphics &g) override;
+	void mouseDown(const juce::MouseEvent &e) override;
+	void mouseMove(const juce::MouseEvent &e) override;
+	void mouseExit(const juce::MouseEvent &) override { hover(-1); }
 
 private:
 	void frame(double elapsedSeconds) override;
 	void read();
+	bool playsSteps() const { return !data.phrases.enabled(data.shown(module)); }
+	int stepAt(float x) const; // -1 where none can be written
+	void hover(int step);
+	void write(int step);
 	void readSteps(std::vector<instrument::GlanceMark> &into) const;
 	void readPhrase(std::vector<instrument::GlanceMark> &into) const;
 	void settle(std::vector<instrument::GlanceMark> &read, const std::vector<int> &notes) const; // how high each note stands
@@ -34,13 +47,17 @@ private:
 
 	UiContext &ui;
 	const int module;
-	const instrument::SequencerData &data;
+	instrument::SequencerData &data;
 	const StepHand hand;
+	StepPen pen;
+	const StepSheet &sheet;
 	std::vector<instrument::GlanceMark> marks;
 	double bars = 1.0, waited = 0.0;
 	int cells = 0; // of its grid: its steps, or the beats of a phrase
 	instrument::SequencerGrid grid{};
 	float at = -1.0f; // the playhead drawn last
 	bool heard = false;
+	int hovered = -1, pressed = -1; // steps
+	bool placed = false;			// by the last press
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackGlance)
 };

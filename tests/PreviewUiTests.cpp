@@ -12,6 +12,7 @@
 #include "widgets/RollChoice.h"
 #include "widgets/StringsRoll.h"
 #include "widgets/TrackLane.h"
+#include "widgets/TrackLine.h"
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -131,6 +132,17 @@ int main()
 		const auto at = lane->strokeAt(2);
 		dragMouse(*lane, at, at);
 	});
+	view.openTracks.store(instrument::OpenTracks::BY_HAND);
+	frames(*b.editor);
+	both("so is one that is written on a folded track", 64, [&]
+	{
+		data.steps(0)[2].gate.store(false);
+		auto &glance = named<TrackLine>(*b.editor, "m1_line")->getGlance();
+		const auto at = glance.cell(2).getCentre();
+		dragMouse(glance, at, at);
+	});
+	view.openTracks.store(instrument::OpenTracks::AS_CHOSEN);
+	frames(*b.editor);
 	both("the note that is picked for a step is heard", -1, [&]
 	{
 		const auto at = lane->noteBounds(2).getCentre();

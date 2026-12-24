@@ -22,8 +22,8 @@ namespace instrument
 	{
 		std::atomic<int> view{static_cast<int>(MainView::Overview)};
 		std::atomic<bool> sequencer{true}, keyboard{false}, mixer{false}; // docked under the view
-		// Heights chosen for what is docked, px, 0 for the usual one: the sequencer with its lanes, with a phrase open, with one track in detail, the others.
-		std::atomic<int> stepsHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};
+		// Heights chosen for what is docked, px, 0 for the usual one: the sequencer with its lanes, with every track folded, with a phrase open, with one track in detail, the others.
+		std::atomic<int> stepsHeight{0}, linesHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};
 		std::atomic<bool> pagesFollow{true};			  // the pages of steps and the phrases of the lanes, the playhead
 		std::atomic<bool> curvesHidden{false};			  // those of a phrase, under its notes
 		std::atomic<bool> trackDetail{true};			  // in Focus, the sequencer shows the track of its module, whole
@@ -40,6 +40,7 @@ namespace instrument
 		static_assert(LfoRateBase < 31);
 		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
 		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
+		std::atomic<int> openTracks{0}; // of the sequencer (OpenTracks)
 		RoomFraming room;
 		Look look;
 

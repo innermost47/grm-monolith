@@ -10,18 +10,18 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, LANE = 112, TIGHT_LANE = 88, LEAST_LANE = 66, LINE = 34, LEAST_LINE = 26, LINE_GAP = 6, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78;
+	constexpr int HEADER = 48, GAP = 8, LANE = 112, TIGHT_LANE = 88, LEAST_LANE = 66, LINE = 34, LEAST_LINE = 26, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78, FOLD = 26, FOLD_GAP = 3, TITLE = 70;
 	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
-	constexpr int TRACKS = instrument::place::SEATED;
-	constexpr int lanesHeight(int lane, int line) { return HEADER + lane + (TRACKS - 1) * (line + LINE_GAP) + GAP; } // one track open, the others on a line
+	int tracksHeight(int open, int lane, int line) { return HEADER + TrackStack::heightFor(open, lane, line) + GAP; }
 }
 
 SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), scenes(context),
+	  unfoldAll(ui::IconId::unfoldTracks, "Open every track"), foldAll(ui::IconId::foldTracks, "Fold every track on a line"),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
 	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, or has a blank roll, in one key"), eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
-	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
+	  steps(data, context.processor.edits()), tracks(context, steps), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
 {
 	addAndMakeVisible(scenes);
 	scenes.onScenesChanged = [this]
@@ -36,6 +36,12 @@ SequencerDock::SequencerDock(UiContext &context)
 		ui.processor.edits().endSequence();
 		repaint();
 	};
+	unfoldAll.setName("Unfold tracks");
+	foldAll.setName("Fold tracks");
+	unfoldAll.onClick = [this] { tracks.foldAll(false); };
+	foldAll.onClick = [this] { tracks.foldAll(true); };
+	addChildComponent(unfoldAll);
+	addChildComponent(foldAll);
 	dice.setName("random_all");
 	eraser.setName("clear_all");
 	dice.onClick = [this] { RandomNotes::rollAll(ui, *this); };
@@ -55,35 +61,29 @@ SequencerDock::SequencerDock(UiContext &context)
 	follow.onClick = [this] { ui.view.pagesFollow.store(follow.getToggleState()); };
 	addAndMakeVisible(follow);
 	steps.confirm = Deletion::asking(ui, *this);
-	steps.onChange = [this]
-	{
-		for (auto &one : lanes)
-			one->repaint();
-	};
+	steps.onChange = [this] { tracks.repaint(); };
 	clips.onAct = [this](instrument::ClipAct wanted) { act(wanted); };
 	clips.onFrame = [this](bool on)
 	{
 		steps.framing = on;
 		phraseEditor.setFraming(on);
-		for (auto &one : lanes)
-			one->setFraming(on);
+		tracks.setFraming(on);
 	};
 	addAndMakeVisible(clips);
 	addAndMakeVisible(dice);
 	addAndMakeVisible(eraser);
-	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	tracks.onPhrase = [this](int module, int target)
 	{
-		lanes.push_back(std::make_unique<TrackLane>(ui, m, steps));
-		lanes.back()->onPhrase = [this, m](int target)
-		{
-			ui.view.module.store(m);
-			phraseEditor.open(m, target);
-		};
-		addChildComponent(*lanes.back());
-		lines.push_back(std::make_unique<TrackLine>(ui, m, steps.clipboard));
-		lines.back()->onOpen = [this, m] { ui.view.module.store(m); }; // every view shows the module that is worked on
-		addChildComponent(*lines.back());
-	}
+		ui.view.module.store(module);
+		phraseEditor.open(module, target);
+	};
+	tracks.onFold = [this]
+	{
+		refreshFolds();
+		if (onHeightChange)
+			onHeightChange();
+	};
+	addAndMakeVisible(tracks);
 	addChildComponent(phraseEditor);
 	phraseEditor.onClose = [this]
 	{
@@ -107,7 +107,7 @@ SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::wantedTrack() const { return inFocus() && ui.view.trackDetail.load() ? ui.view.module.load() : -1; }
 
-void SequencerDock::act(instrument::ClipAct wanted) { phraseEditor.isOpen() ? phraseEditor.act(wanted) : lane(openTrack()).act(wanted); }
+void SequencerDock::act(instrument::ClipAct wanted) { phraseEditor.isOpen() ? phraseEditor.act(wanted) : tracks.act(wanted); }
 
 bool SequencerDock::keyPressed(const juce::KeyPress &key)
 {
@@ -125,6 +125,13 @@ bool SequencerDock::keyPressed(const juce::KeyPress &key)
 		return false;
 	steps.clear();
 	return true;
+}
+
+void SequencerDock::refreshFolds()
+{
+	const int open = tracks.openCount();
+	unfoldAll.setEnabled(open < TrackStack::COUNT);
+	foldAll.setEnabled(open > 0);
 }
 
 // The roll is that of the module that is worked on, wherever it was chosen. One that plays its steps shows them, and the roll comes
@@ -151,15 +158,17 @@ void SequencerDock::followModule()
 void SequencerDock::frame(double)
 {
 	followModule();
-	const bool another = opened != openTrack();
-	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack());
-	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.holdsPhrase() : lane(openTrack()).canPaste());
+	const bool another = tracks.follow();
+	const int worked = phraseEditor.isOpen() ? phraseEditor.openedTrack() : ui.view.module.load();
+	clips.showTrack(worked);
+	clips.allow(RollChoice::of(ui, worked) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.holdsPhrase() : lane(worked).canPaste());
 	const int before = detailed;
 	if (!another && wantedTrack() == before && inFocus() == whole.isVisible())
 		return;
 	resized();
-	if ((before >= 0) != (detailed >= 0) && onHeightChange)
+	if (onHeightChange && (another || (before >= 0) != (detailed >= 0)))
 		onHeightChange();
+	tracks.reveal(ui.view.module.load());
 }
 
 int SequencerDock::preferredHeight(bool tight) const
@@ -168,14 +177,14 @@ int SequencerDock::preferredHeight(bool tight) const
 		return tight ? TIGHT_PHRASE : PHRASE_HEIGHT;
 	if (wantedTrack() >= 0)
 		return tight ? TIGHT_DETAIL : DETAIL;
-	return lanesHeight(tight ? TIGHT_LANE : LANE, LINE);
+	return tracksHeight(tracks.openCount(), tight ? TIGHT_LANE : LANE, LINE);
 }
 
 int SequencerDock::usualHeight(int shared, int) const { return preferredHeight(shared - preferredHeight(false) < ROOMY_VIEW); }
 
-int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : wantedTrack() >= 0 ? LEAST_DETAIL : lanesHeight(LEAST_LANE, LEAST_LINE); }
+int SequencerDock::leastHeight() const { return holdsPhrase() ? LEAST_PHRASE : wantedTrack() >= 0 ? LEAST_DETAIL : tracksHeight(juce::jmin(1, tracks.openCount()), LEAST_LANE, LEAST_LINE); } // more of them scroll
 
-std::atomic<int> &SequencerDock::chosenHeight() const { return holdsPhrase() ? ui.view.phraseHeight : wantedTrack() >= 0 ? ui.view.detailHeight : ui.view.stepsHeight; }
+std::atomic<int> &SequencerDock::chosenHeight() const { return holdsPhrase() ? ui.view.phraseHeight : wantedTrack() >= 0 ? ui.view.detailHeight : tracks.openCount() == 0 ? ui.view.linesHeight : ui.view.stepsHeight; }
 
 void SequencerDock::touched(const juce::String &parameterId)
 {
@@ -200,7 +209,7 @@ void SequencerDock::paint(juce::Graphics &g)
 	ui::drawPanelFrame(g, getLocalBounds().toFloat());
 	g.setColour(juce::Colour(ui::palette().gold));
 	g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-	g.drawText("Scenes", 14, 0, 80, HEADER, juce::Justification::centredLeft);
+	g.drawText("Scenes", scenes.getX() - TITLE, 0, TITLE, HEADER, juce::Justification::centredLeft);
 }
 
 void SequencerDock::resized()
@@ -209,7 +218,16 @@ void SequencerDock::resized()
 	whole.setVisible(inFocus());
 	auto area = getLocalBounds().reduced(12, 0);
 	auto header = area.removeFromTop(HEADER).reduced(0, 7);
-	header.removeFromLeft(84);
+	const bool all = !phraseEditor.isOpen() && detailed < 0;
+	for (auto *button : {&unfoldAll, &foldAll})
+	{
+		button->setVisible(all);
+		if (all)
+			button->setBounds(header.removeFromLeft(FOLD).withSizeKeepingCentre(FOLD, FOLD));
+		header.removeFromLeft(all ? FOLD_GAP : 0);
+	}
+	refreshFolds();
+	header.removeFromLeft(TITLE + (all ? GAP : 2));
 	const auto right = [&header](juce::Component &button, int width)
 	{
 		if (!button.isVisible())
@@ -226,23 +244,9 @@ void SequencerDock::resized()
 	scenes.setBounds(header);
 	area.removeFromBottom(GAP);
 	phraseEditor.setBounds(area);
-	if (const int now = openTrack(); std::exchange(opened, now) != now)
-		steps.touch(now); // the clipboard acts on it
-	const bool tracks = !phraseEditor.isOpen(), others = tracks && detailed < 0;
-	const int line = juce::jlimit(LEAST_LINE, LINE, (area.getHeight() - LEAST_LANE) / (TRACKS - 1) - LINE_GAP);
-	const int height = others ? area.getHeight() - (TRACKS - 1) * (line + LINE_GAP) : area.getHeight();
-	for (int m = 0; m < TRACKS; ++m)
-	{
-		auto &open = *lanes[static_cast<size_t>(m)];
-		auto &brief = *lines[static_cast<size_t>(m)];
-		const bool here = m == opened;
-		open.setDetailed(m == detailed);
-		open.setVisible(tracks && here);
-		brief.setVisible(others && !here);
-		if (tracks && (here || others))
-		{
-			(here ? static_cast<juce::Component &>(open) : brief).setBounds(area.removeFromTop(here ? height : line));
-			area.removeFromTop(LINE_GAP);
-		}
-	}
+	tracks.setVisible(!phraseEditor.isOpen());
+	tracks.setDetailed(detailed);
+	tracks.setBounds(area);
+	tracks.arrange();
+	repaint();
 }

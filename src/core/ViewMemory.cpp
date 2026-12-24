@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ViewMemory.h"
+#include "core/OpenTracks.h"
 
 namespace instrument
 {
@@ -31,6 +32,8 @@ namespace instrument
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("skin" + juce::String(m + 1)).toRawUTF8(), s.look.skins[static_cast<size_t>(m)], SkinCount + 1);
 			number("stepsHeight", s.stepsHeight, TALLEST);
+			number("linesHeight", s.linesHeight, TALLEST);
+			number("openTracks", s.openTracks, OpenTracks::END);
 			number("phraseHeight", s.phraseHeight, TALLEST);
 			number("detailHeight", s.detailHeight, TALLEST);
 			number("keyboardHeight", s.keyboardHeight, TALLEST);
