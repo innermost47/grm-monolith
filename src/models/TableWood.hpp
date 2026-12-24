@@ -13,5 +13,7 @@ namespace instrument
 		double shear;		  // Pa, in the same plane
 		double poisson;		  // strain across the grain for a pull along it
 		double loss;		  // 1/Q of the assembled table
+		double stretched = 0.0; // m, how thick a skin is once it is stretched and dry, 0 for a wood
+		bool skin() const { return stretched > 0.0; }
 	};
 }

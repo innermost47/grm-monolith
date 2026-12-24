@@ -8,6 +8,7 @@
 #include "models/MaterialId.hpp"
 #include "models/StringInstrument.hpp"
 #include "models/StringSet.hpp"
+#include "models/WireScale.hpp"
 
 namespace instrument::courses
 {
@@ -17,15 +18,17 @@ namespace instrument::courses
 	// both. Sitar: the hand rests where the neck meets the gourd, 19 to 21 cm from the bridge on the drawings of Klaas Janssens,
 	// and the finger plucks a little nearer: 0.17 is an estimate, like the bow of the violin (3 cm) and the place of the harp,
 	// under the middle. Tanpura: Woodhouse, Euphonics 12.3. Guzheng: a seventh of the string (Zhang et al.). Sarod: by ear.
+	// The melody of a sitar stays on its main string once the low keys pluck its open ones. That of a sarod keeps its four
+	// strings beside the rhythm, and leaves the lowest one to the sympathetic strings, whose keys go up to it.
 	constexpr StringInstrument INSTRUMENTS[StringSetCount]{
-		{BodyNone, MATERIAL_STEEL, ExciterPluck, pluck::Classic, DEFAULT_STRIKE_POSITION, Voicing::Poly},
-		{BodyGuitar, MATERIAL_NYLON, ExciterPluck, pluck::Nail, 0.20, Voicing::Poly},
-		{BodyNone, MATERIAL_STEEL, ExciterBow, pluck::Classic, 0.09, Voicing::Poly},
-		{BodyNone, MATERIAL_BRASS, ExciterPluck, pluck::Nail, 0.40, Voicing::PerWire},
-		{BodySitar, MATERIAL_STEEL, ExciterPluck, pluck::Mizrab, 0.17, Voicing::MonoLegato},
-		{BodyTanpura, MATERIAL_STEEL, ExciterPluck, pluck::Pad, 0.30, Voicing::PerWire},
-		{BodyGuzheng, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.143, Voicing::PerWire},
-		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Coconut, 0.12, Voicing::WireLegato}};
+		{BodyNone, MATERIAL_STEEL, ExciterPluck, pluck::Classic, DEFAULT_STRIKE_POSITION, Voicing::Poly, Neck::Frets, 0, {0, 0}},
+		{BodyGuitar, MATERIAL_NYLON, ExciterPluck, pluck::Nail, 0.20, Voicing::Poly, Neck::Frets, 0, {0, 0}},
+		{BodyNone, MATERIAL_STEEL, ExciterBow, pluck::Classic, 0.09, Voicing::Poly, Neck::Smooth, 0, {0, 0}},
+		{BodyNone, MATERIAL_BRASS, ExciterPluck, pluck::Nail, 0.40, Voicing::PerWire, Neck::Open, 0, {0, 0}},
+		{BodySitar, MATERIAL_STEEL, ExciterPluck, pluck::Mizrab, 0.17, Voicing::MonoLegato, Neck::HighFrets, 62, {3, 3}},
+		{BodyTanpura, MATERIAL_STEEL, ExciterPluck, pluck::Pad, 0.30, Voicing::PerWire, Neck::Open, 0, {0, 0}},
+		{BodyGuzheng, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.143, Voicing::PerWire, Neck::Pressed, 0, {0, 0}},
+		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Coconut, 0.12, Voicing::WireLegato, Neck::Smooth, 60, {0, 1}}};
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;
@@ -61,14 +64,24 @@ namespace instrument::courses
 	constexpr double SAROD_LENGTH = 0.700;
 	constexpr int SAROD_KEYS[SAROD_COUNT]{48, 55, 60, 65};
 	constexpr double SAROD_GAUGE_MM[SAROD_COUNT]{0.41, 0.25, 0.23, 0.20};
-	// Instruments with chikari, the open drone strings of the rhythm.
-	constexpr bool hasChikari(StringSet set) { return set == Sitar || set == Sarod; }
+	// The matter of every string, MaterialId, or as the instrument is built with them. A menu starts with that one; sounds
+	// saved before it say another matter with the material of the module.
+	constexpr const char *MATTER_ID = "string_matter", *AS_BUILT_NAME = "Strings as built";
+	constexpr int AS_BUILT = -1;
+	constexpr int matterOf(StringSet set, int choice, int material)
+	{
+		return set == GenericStrings ? AS_BUILT : choice > 0 ? choice - 1 : material != INSTRUMENTS[set].material ? material : AS_BUILT;
+	}
+	constexpr Neck neckOf(StringSet set) { return INSTRUMENTS[set].neck; }
+	// Instruments with chikari, the open drone strings of the rhythm, and with sympathetic strings.
+	constexpr bool hasChikari(StringSet set) { return INSTRUMENTS[set].sa > 0; }
 	// One melody over the length of each string: two keys that fall on the same one cannot sound together. (A guitarist would take
 	// the second note on another string, which the fixed places of the keys do not do yet.)
 	constexpr bool oneNoteAString(StringSet set) { return hasChikari(set); }
-	constexpr bool openLayout(StringSet set) { return set == WireHarp || set == Tanpura || set == Guzheng; }
+	constexpr bool openLayout(StringSet set) { return neckOf(set) == Neck::Open || neckOf(set) == Neck::Pressed; }
 	// A pressed layout plays the notes between its strings by raising the lower one, as the left hand does.
-	constexpr bool pressedLayout(StringSet set) { return set == Guzheng; }
+	constexpr bool pressedLayout(StringSet set) { return neckOf(set) == Neck::Pressed; }
+	constexpr bool pulledLayout(StringSet set) { return neckOf(set) == Neck::HighFrets; }
 
 	// Guzheng of 21 strings in D pentatonic, bass first (Acoustics of the Guzheng, BioResources, 73.41 to 1174.7 Hz).
 	// Lowest string 950 mm at 0.02057 kg/m and 400 N (Zhang et al., arXiv:1910.05447); the highest speaks over about
@@ -101,5 +114,18 @@ namespace instrument::courses
 	constexpr double harpGaugeMm(int i)
 	{
 		return i < 6 ? 1.2 : i < 19 ? 0.9 : i < 30 ? 0.7 : 0.75;
+	}
+
+	// The open strings a melody instrument can carry beside its own are as long as its highest string. The others borrow the
+	// sitar's.
+	constexpr WireScale openScale(StringSet set)
+	{
+		switch (set)
+		{
+		case ClassicalGuitar: return {GUITAR_LENGTH, GUITAR_KEYS[GUITAR_COUNT - 1]};
+		case Violin: return {VIOLIN_LENGTH, VIOLIN_KEYS[VIOLIN_COUNT - 1]};
+		case Sarod: return {SAROD_LENGTH, SAROD_KEYS[SAROD_COUNT - 1]};
+		default: return {SITAR_LENGTH, SITAR_KEYS[SITAR_COUNT - 1]};
+		}
 	}
 }

@@ -5,6 +5,10 @@
 namespace instrument::hammer
 {
 	// Stulov, Acta Acustica, section 9, eqs. 12–16. N is one-based.
+	// What strikes the strings of an instrument: a hard ball, or the felt hammer that a piano has for the same note.
+	constexpr const char *TOOL_ID = "strike_tool", *TOOLS[]{"Mallet", "Piano hammer"};
+	enum Tool { Mallet, Felt };
+
 	constexpr double MASS_G = 11.074, MASS_LINEAR = -0.074, MASS_QUADRATIC = 0.0001;
 	constexpr double POWER = 3.7, POWER_LINEAR = 0.015;
 	constexpr double MEMORY = 0.9894, MEMORY_LINEAR = 0.000088;

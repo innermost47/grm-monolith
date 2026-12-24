@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/BodyKind.hpp"
+#include "models/BridgeKind.hpp"
 
 namespace instrument
 {
@@ -19,12 +20,13 @@ namespace instrument
 		double seat = 0.0;		// of the bridge: 0 as the instrument is built, -1 at the lower rim, 1 towards the neck
 		double bridge = 0.0;	// thickness of the plate the strings stand on
 		double listen = 1.0;	// from the string alone (0) to what the body sends into the air (1)
+		int carrier = BridgeAsBuilt; // the bridge itself, BridgeKind
 
 		// Whether both are the same piece of lutherie, wherever they are listened to.
 		bool sameBody(const BodyDesign &o) const
 		{
 			return kind == o.kind && wood == o.wood && width == o.width && thickness == o.thickness && arch == o.arch &&
-				   tension == o.tension && depth == o.depth && hole == o.hole && seat == o.seat && bridge == o.bridge;
+				   tension == o.tension && depth == o.depth && hole == o.hole && seat == o.seat && bridge == o.bridge && carrier == o.carrier;
 		}
 	};
 }

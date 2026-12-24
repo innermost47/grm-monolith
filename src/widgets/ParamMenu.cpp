@@ -33,8 +33,8 @@ std::string ParamMenu::iconAt(int index) const
 
 void ParamMenu::show(int index)
 {
-	chosen = index;
-	const int shown = index < count ? index : firstChoice;
+	chosen = lineOf ? lineOf(index) : index;
+	const int shown = chosen < count ? chosen : firstChoice;
 	pill.setChoice(nameAt(shown), iconAt(shown));
 }
 

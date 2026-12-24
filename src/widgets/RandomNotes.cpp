@@ -12,6 +12,7 @@
 #include "../core/MusicalScales.h"
 #include "../core/PhraseEdit.h"
 #include "../core/StringSetConstants.hpp"
+#include "../core/StringSetSolver.h"
 #include "DrumKit.h"
 
 using namespace instrument;
@@ -27,10 +28,12 @@ namespace
 		return spots;
 	}
 
-	// The lowest strings of a sitar are struck by their own keys: a melody stays above them.
+	// The low keys of a sitar or a sarod pluck its open strings: a melody stays above them.
 	int lowestOf(UiContext &ui, int track)
 	{
-		return ui.modules.of(track).hasStringOptions() && ui.modules.of(track).stringSet() == Sitar ? courses::SITAR_KEYS[courses::SITAR_COUNT - 1] : SEQ_NOTE_MIN;
+		const auto &module = ui.modules.of(track);
+		const auto set = static_cast<StringSet>(module.stringSet());
+		return module.hasStringOptions() && courses::hasChikari(set) ? StringSetSolver::openKey(set, courses::INSTRUMENTS[set].melody[1]) : SEQ_NOTE_MIN;
 	}
 
 	// The register of the track, by whole octaves near what is written there.

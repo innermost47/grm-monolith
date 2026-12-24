@@ -179,7 +179,7 @@ namespace instrument
 			c.lipPull = std::exp2(p.lipPull() / SEMITONES_PER_OCTAVE);
 		}
 		c.hammer = bodies[i].hammerSpec();
-		c.pianoAmount = c.hammer.mass > 0.0 ? p.shape : 0.0;
+		c.pianoAmount = c.hammer.mass > 0.0 ? (p.felt ? 1.0 : p.shape) : 0.0;
 		if (const double speed = Drums::handSpeed(p, normalizedVelocity); speed > 0.0)
 		{
 			// A faster hand meets stiffer flesh by itself: velocity does not touch its firmness.
@@ -381,7 +381,7 @@ namespace instrument
 			return false;
 		const double target = keyFrequency(i, key);
 		const bool hammer = target > moduleF0[i];
-		const double length = key == openKey[i] ? courses::SITAR_LENGTH : pullLaw(i, target, m).speaking;
+		const double length = key == openKey[i] ? openLength[i] : pullLaw(i, target, m).speaking;
 		const auto &finger = m.noteMaps[i].finger;
 		if (length <= finger.width || finger.release <= 0.0)
 			return false;
@@ -415,7 +415,7 @@ namespace instrument
 		const bool slide = connect && keyHeld(i) && key != keyboardKey[i];
 		keyboardKey[i] = key;
 		latched[i] = false;
-		if (!(slide && (m.noteMaps[i].stringSet == Sitar ?
+		if (!(slide && (courses::pulledLayout(m.noteMaps[i].stringSet) ?
 			(fingerToKey(i, key, vel, m) || pullToKey(i, key, m)) : glideModule(m, i, key))))
 		{
 			keyPull[i] = 0.0;
@@ -492,12 +492,16 @@ namespace instrument
 		openKey[i] = -1;
 		fingerPosition[i] = 0.0;
 		const auto &module = m.modules[i];
-		if (keyboardKey[i] >= 0 && m.noteMaps[i].stringSet == Sitar && legato(module.voicing) && module.exciter == ExciterPluck)
+		if (keyboardKey[i] >= 0 && courses::pulledLayout(m.noteMaps[i].stringSet) && legato(module.voicing) && module.exciter == ExciterPluck)
 		{
 			const double pitch = temperaments[i].note(keyboardKey[i] + keyShift[i]) + module.pitchOffset;
-			const int wire = StringSetSolver::select(Sitar, Tuning::noteFrequency(pitch), module.stringCourse);
-			if (wire >= 0 && pitch == courses::SITAR_KEYS[wire])
+			const auto set = m.noteMaps[i].stringSet;
+			const int wire = StringSetSolver::select(set, Tuning::noteFrequency(pitch), module.stringCourse);
+			if (wire >= 0 && pitch == StringSetSolver::openKey(set, wire))
+			{
 				openKey[i] = keyboardKey[i];
+				openLength[i] = StringSetSolver::wire(set, wire).length;
+			}
 		}
 		fretKeys[i].reset();
 		if (keyboardKey[i] >= MIDI_NOTE_MIN)
@@ -755,7 +759,7 @@ namespace instrument
 			params.stroke.finger = -1.0;
 		}
 		params.pitchOffset += Drums::bend(params.stroke, strokeTime[i]);
-		if (fingerPosition[i] > 0.0 && m.noteMaps[i].stringSet == Sitar && params.exciter == ExciterPluck)
+		if (fingerPosition[i] > 0.0 && courses::pulledLayout(m.noteMaps[i].stringSet) && params.exciter == ExciterPluck)
 		{
 			params.pick = m.noteMaps[i].finger;
 			params.pos = fingerPosition[i];
@@ -767,11 +771,11 @@ namespace instrument
 			const double zone = params.geom == GEOM_MEMBRANE ? moduleStrikeZone[i] : std::clamp(moduleStrikeZone[i], 0.0, 1.0);
 			params.pos = PARAM_POSITION_MIN + zone * (PARAM_POSITION_MAX - PARAM_POSITION_MIN);
 		}
-		if (m.noteMaps[i].pianoKeys && moduleHardnessAmount[i] >= 0.0)
+		if ((m.noteMaps[i].pianoKeys || params.felt) && moduleHardnessAmount[i] >= 0.0)
 			params.hardness *= std::clamp(moduleHardnessAmount[i], 0.0, 1.0);
-		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Guzheng)
+		if (m.noteMaps[i].active && courses::pressedLayout(m.noteMaps[i].stringSet))
 			params.meend = params.bendRange > 0 ? getMeend(i) : 0.0;
-		if (m.noteMaps[i].active && m.noteMaps[i].stringSet == Sitar)
+		if (m.noteMaps[i].active && courses::pulledLayout(m.noteMaps[i].stringSet))
 			params.meend = !keyHeld(i) && note >= 0 && !pendingAttack[i] ? bodies[i].meend()
 				: keyPull[i] + (1.0 - keyPull[i]) * (params.bendRange > 0 ? getMeend(i) : 0.0);
 		params.bend = bendOf(i, params);
@@ -797,7 +801,7 @@ namespace instrument
 	{
 		if (note < 0 || p.bendRange <= 0)
 			return 0.0;
-		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (p.stringSet == Sitar || p.stringSet == Guzheng);
+		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (courses::pulledLayout(p.stringSet) || courses::pressedLayout(p.stringSet));
 		const auto &now = handsNow[static_cast<std::size_t>(i)];
 		return (ownHand ? 0.0 : now.wheel * p.bendRange) + hands[static_cast<std::size_t>(i)].vibrato * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}

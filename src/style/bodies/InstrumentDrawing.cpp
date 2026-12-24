@@ -47,8 +47,17 @@ namespace
 		case TableWoods::RedCedar: return {juce::Colour(0xffA85F3A), 40, 0.004f};
 		case TableWoods::Paulownia: return {juce::Colour(0xffCFB184), 22, 0.018f};
 		case TableWoods::Goatskin: return {juce::Colour(0xffD9C6A2), 0, 0.0f};
+		case TableWoods::Snakeskin: return {juce::Colour(0xffA8925C), 0, 0.0f};
 		default: return {juce::Colour(0xff8E4F30), 30, 0.012f}; // tun
 		}
+	}
+
+	// Another bridge than the one of the body, as wide as it is on the usual size of that body.
+	constexpr float STRUNG = 0.9f; // of its width, between its outer strings
+	bool own(const ui::TablePose &t) { return t.carrier == instrument::BridgeAsBuilt; }
+	float widthOf(const ui::TablePose &t)
+	{
+		return juce::jmin(0.9f, static_cast<float>(instrument::body::bridgeOf(t.kind, t.carrier).width / instrument::body::SHAPES[t.kind].width));
 	}
 
 	float between(float low, float high, float share) { return low + (high - low) * juce::jlimit(0.0f, 1.0f, share); }
@@ -58,7 +67,8 @@ void bodies::drawInstrument(BodySketch &s) { InstrumentDrawing drawn(s); }
 
 InstrumentDrawing::InstrumentDrawing(BodySketch &sheet)
 	: s(sheet), t(sheet.pose.table), plan(InstrumentPlan::of(t.kind)), wood(grainOf(t.wood).colour), bowl(plan.boxed ? CASE : GOURD),
-	  skin(instrument::body::SHAPES[t.kind].skin)
+	  skin(instrument::TableWoods::get(t.wood).skin()), spread(own(t) ? plan.spread : STRUNG * widthOf(t)), bearing(own(t) ? plan.bridge : widthOf(t)),
+	  carved(t.carrier == instrument::BridgeViolin || t.carrier == instrument::BridgePiano ? MAPLE : BONE)
 {
 	using Layout = BodySketch::Layout;
 	const float size = s.pose.size;
@@ -95,7 +105,7 @@ InstrumentDrawing::InstrumentDrawing(BodySketch &sheet)
 	}
 	turned = (cut ? juce::AffineTransform() : juce::AffineTransform::rotation(juce::MathConstants<float>::halfPi)).translated(middle);
 	nut = -end;
-	const float low = 0.72f * plan.length * unit, usual = -static_cast<float>(instrument::body::SHAPES[t.kind].bridge.seat / (0.5 * instrument::body::SHAPES[t.kind].width)) * unit;
+	const float low = 0.72f * plan.length * unit, usual = -static_cast<float>(instrument::body::SHAPES[t.kind].seat / (0.5 * instrument::body::SHAPES[t.kind].width)) * unit;
 	seat = usual - (2.0f * t.seat - 1.0f) * low;
 	above();
 	if (cut)
@@ -120,7 +130,7 @@ float InstrumentDrawing::neckAt(float along) const
 
 InstrumentDrawing::Spot InstrumentDrawing::bridgeUnder(const ui::StringPose &string) const
 {
-	const float x = string.laid.over * plan.spread * unit;
+	const float x = string.laid.over * spread * unit;
 	if (!boxed() || string.laid.stands <= 0.0f)
 		return {x, seat};
 	const float tail = plan.tail() * unit * stretch;
@@ -131,7 +141,7 @@ Strand InstrumentDrawing::strand(const ui::StringPose &string, float ahead) cons
 {
 	const auto bridge = bridgeUnder(string) + Spot(0.0f, ahead);
 	const float ends = boxed() ? nut : seat + (nut - seat) * string.reach;
-	return {s, string, bridge, {string.laid.end * (boxed() ? plan.spread * unit : neckAt(ends)), ends}, juce::jmin(SWING, 0.16f * unit)};
+	return {s, string, bridge, {string.laid.end * (boxed() ? spread * unit : neckAt(ends)), ends}, juce::jmin(SWING, 0.16f * unit)};
 }
 
 const ui::StringPose *InstrumentDrawing::nearest(float from, bool leftwards) const
@@ -208,7 +218,7 @@ void InstrumentDrawing::table()
 		s.fill(put(edge), juce::FillType(Textures::getInstance().wood(), juce::AffineTransform::rotation(juce::MathConstants<float>::halfPi).scaled(0.45f).followedBy(turned)));
 	const TableVeins veins(plan, unit, stretch, t.relief);
 	const auto grain = grainOf(t.wood);
-	s.fill(put(skin ? veins.skin() : veins.wood(grain.veins, grain.wander)), 0.5f, wood.darker(0.9f));
+	s.fill(put(t.wood == instrument::TableWoods::Snakeskin ? veins.scales() : skin ? veins.skin() : veins.wood(grain.veins, grain.wander)), 0.5f, wood.darker(0.9f));
 	s.line(put(inside), 1.1f, 0.5f, BONE); // the inlay along the rim
 	s.line(put(edge), 4.0f, 1.0f, bowl.darker(0.35f));
 	s.line(put(edge), 1.8f, 1.0f);
@@ -221,7 +231,7 @@ void InstrumentDrawing::table()
 		s.line(put(oval(at.x, at.y, r + 5.0f, r + 5.0f)), 1.0f, 0.4f, BONE);
 	}
 	const float open = static_cast<float>(instrument::body::WIDEST_HOLE) * unit * juce::jmin(1.0f, plan.length);
-	const float aside = boxed() ? 4.0f : plan.spread * unit + 7.0f; // of the strings
+	const float aside = boxed() ? 4.0f : spread * unit + 7.0f; // of the strings
 	pull({-open * t.hole * 0.7f - aside, plan.opening * unit * stretch - open * t.hole * 0.7f}, {-juce::jmax(LEVER, open), 0.0f}, instrument::body::HOLE_ID);
 	const float shrink = unit / between(plan.small, plan.large, t.width);
 	pull({unit, 0.14f * unit}, {(plan.large - plan.small) * shrink, 0.0f}, instrument::body::WIDTH_ID);
@@ -232,7 +242,7 @@ void InstrumentDrawing::stand(Spot at, float reach, float depth)
 	s.fill(put(box(at.x - reach + 1.5f, at.y - 0.5f * depth + 2.5f, at.x + reach + 1.5f, at.y + 0.5f * depth + 2.5f)), 0.4f, juce::Colours::black);
 	Path plate;
 	plate.addRoundedRectangle(at.x - reach, at.y - 0.5f * depth, 2.0f * reach, depth, 1.6f);
-	s.fill(put(plate), shaded(BONE, {at.x, at.y - depth}, BONE.darker(0.45f), {at.x, at.y + depth}, false));
+	s.fill(put(plate), shaded(carved, {at.x, at.y - depth}, carved.darker(0.45f), {at.x, at.y + depth}, false));
 }
 
 void InstrumentDrawing::pin(Spot at, float radius) { s.fill(put(oval(at.x, at.y, radius, radius)), 0.95f, BONE); }
@@ -243,7 +253,7 @@ void InstrumentDrawing::sympathetic()
 	const auto &strings = s.pose.strings.sympathetic;
 	if (strings.empty())
 		return;
-	const float ahead = -0.12f * unit, half = plan.spread * unit;
+	const float ahead = -0.12f * unit, half = spread * unit;
 	const auto &ends = instrument::layout::SYMPATHETIC_OVER;
 	stand({0.5f * (ends[0] + ends[1]) * half, seat + ahead}, 0.5f * (ends[0] - ends[1]) * half + 1.5f, 3.0f);
 	for (const auto &string : strings)
@@ -284,7 +294,8 @@ void InstrumentDrawing::strings()
 
 void InstrumentDrawing::bridge()
 {
-	const float half = plan.bridge * unit, thick = 6.0f;
+	const float half = bearing * unit;
+	const float thick = own(t) ? 6.0f : juce::jlimit(2.5f, 7.0f, 6.0f * static_cast<float>(instrument::body::bridgeOf(t.kind, t.carrier).foot / instrument::body::BRIDGES[instrument::BridgeSitar].foot));
 	if (boxed())
 		for (const auto &string : s.pose.strings.played)
 			stand(bridgeUnder(string), 3.0f, 4.0f);
@@ -292,7 +303,7 @@ void InstrumentDrawing::bridge()
 		stand({0.0f, seat}, half, thick);
 	pull({-half - 6.0f, seat}, {0.0f, -2.0f * 0.72f * plan.length * unit}, instrument::body::SEAT_ID);
 	// The end of the strings, which makes them longer.
-	const float end = boxed() ? plan.spread * unit : plan.nut * unit;
+	const float end = boxed() ? spread * unit : plan.nut * unit;
 	s.line(put(segment({-end, nut}, {end, nut})), 3.0f, 1.0f, BONE);
 	pull({-end - (boxed() ? -4.0f : 8.0f), nut}, {0.0f, -NUT_TRAVEL}, "size");
 	if (!boxed())
@@ -387,20 +398,20 @@ void InstrumentDrawing::through()
 		}
 
 	// The bridge, and the strings over it.
-	const auto &shape = instrument::body::SHAPES[t.kind];
+	const auto &shape = instrument::body::bridgeOf(t.kind, t.carrier);
 	const bool single = boxed();
-	const float reach = single ? 7.0f : plan.bridge * half, tall = between(3.0f, 17.0f, t.bridge);
-	const float feet = shape.bridge.hollow ? FOOT : 0.0f, stands = heightAt(0.6f * plan.bridge) - 0.5f * thick, under = stands - feet, top = under - tall;
+	const float reach = single ? 7.0f : bearing * half, tall = between(3.0f, 17.0f, t.bridge);
+	const float feet = shape.hollow ? FOOT : 0.0f, stands = heightAt(0.6f * bearing) - 0.5f * thick, under = stands - feet, top = under - tall;
 	if (single)
-		s.fill(lay(poly({{-reach, stands}, {-2.0f, top - 6.0f}, {2.0f, top - 6.0f}, {reach, stands}}, true)), 1.0f, BONE.darker(0.15f));
+		s.fill(lay(poly({{-reach, stands}, {-2.0f, top - 6.0f}, {2.0f, top - 6.0f}, {reach, stands}}, true)), 1.0f, carved.darker(0.15f));
 	else
 	{
 		Path plate;
 		plate.addRoundedRectangle(-reach, top, 2.0f * reach, tall, juce::jmin(2.5f, 0.5f * tall));
 		if (feet > 0.0f)
 			for (float side : {-1.0f, 1.0f})
-				s.fill(lay(box(side * reach * 0.89f - 3.0f, under - 1.0f, side * reach * 0.89f + 3.0f, heightAt(side * plan.bridge * 0.89f) - 0.4f * thick)), 1.0f, BONE.darker(0.35f));
-		s.fill(lay(plate), juce::ColourGradient(BONE, rim.translated(0.0f, top), BONE.darker(0.4f), rim.translated(0.0f, under), false));
+				s.fill(lay(box(side * reach * 0.89f - 3.0f, under - 1.0f, side * reach * 0.89f + 3.0f, heightAt(side * bearing * 0.89f) - 0.4f * thick)), 1.0f, carved.darker(0.35f));
+		s.fill(lay(plate), juce::ColourGradient(carved, rim.translated(0.0f, top), carved.darker(0.4f), rim.translated(0.0f, under), false));
 	}
 	const float over = single ? top - 6.0f : top;
 	const auto cross = [&](const ui::StringPose &string) // where its right side is
@@ -408,7 +419,7 @@ void InstrumentDrawing::through()
 		const auto drawn = strand(string);
 		const float radius = CUT * drawn.half(), middle = 0.5f * string.speaking;
 		const float hop = juce::jmin(HOP, drawn.at(middle).getDistanceFrom(drawn.still(middle)));
-		const Spot wire(single ? 0.0f : string.laid.over * plan.spread * half, over - radius - 0.4f - hop);
+		const Spot wire(single ? 0.0f : string.laid.over * spread * half, over - radius - 0.4f - hop);
 		s.fill(lay(oval(wire.x, wire.y, radius, radius)), 1.0f, drawn.metal());
 		if (string.energy > 0.0f)
 			s.line(lay(oval(wire.x, wire.y, radius, radius)), 1.2f, juce::jmin(1.0f, 2.0f * string.energy));
@@ -428,7 +439,7 @@ void InstrumentDrawing::through()
 						side = edge;
 
 	const auto grip = [&](Spot at, Spot way, const char *knob) { s.pull(rim + at, way, knob); };
-	const float carried = lift(0.6f * plan.bridge); // px, by the table under it: the handles stay where it rests
+	const float carried = lift(0.6f * bearing); // px, by the table under it: the handles stay where it rests
 	const Spot gauge(14.0f + 26.0f * s.pose.thickness, over + carried - 2.0f);
 	s.line(lay(segment(side, gauge)), 1.0f, 0.4f, BONE);
 	grip(gauge, {26.0f, 0.0f}, "thickness");

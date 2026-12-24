@@ -41,24 +41,24 @@ namespace instrument
 		}
 	}
 
-	std::vector<LaidString> StringLayout::played(StringSet set)
+	std::vector<LaidString> StringLayout::played(StringSet set, int matter)
 	{
 		std::vector<LaidString> strings;
 		const int count = StringSetSolver::count(set);
+		const bool built = matter == courses::AS_BUILT;
 		for (int i = 0; i < count; ++i)
 		{
-			const auto wire = StringSetSolver::wire(set, i);
+			const auto wire = StringSetSolver::wire(set, i, matter);
 			LaidString string;
 			string.hz = wire.hz;
 			string.length = wire.length;
 			string.metal = wire.diameter > 0.0 ? wire.material : courses::INSTRUMENTS[set].material;
 			string.diameter = wire.diameter > 0.0 ? wire.diameter : plain(wire, string.metal);
 			if (set == Guzheng)
-			{
-				string.diameter = courses::GUZHENG_GAUGE_MM[i] * courses::MM;
 				string.stands = static_cast<float>(wire.length / courses::guzhengRail(wire.length));
-			}
-			if (set == ClassicalGuitar)
+			if (set == Guzheng && built)
+				string.diameter = courses::GUZHENG_GAUGE_MM[i] * courses::MM;
+			if (set == ClassicalGuitar && built)
 			{
 				string.diameter = layout::GUITAR_GAUGE_INCH[i] * layout::INCH;
 				string.metal = i < layout::GUITAR_WOUND ? MATERIAL_STEEL : MATERIAL_NYLON; // silver-plated: it shines like steel
@@ -69,17 +69,17 @@ namespace instrument
 		return strings;
 	}
 
-	std::vector<LaidString> StringLayout::drones(int raga, bool includePa)
+	std::vector<LaidString> StringLayout::drones(StringSet set, int raga, bool includePa)
 	{
 		std::vector<LaidString> strings(chikari::COUNT);
 		for (int i = 0; i < chikari::COUNT; ++i)
 			if (i != chikari::PANCHAM || ChikariSolver::hasPancham(raga, includePa))
-				strings[static_cast<std::size_t>(i)] = {Tuning::noteFrequency(tarab::DEFAULT_SA + chikari::OFFSETS[i]), ChikariSolver::length(i), chikari::GAUGE_MM[i] * courses::MM, MATERIAL_STEEL,
+				strings[static_cast<std::size_t>(i)] = {Tuning::noteFrequency(courses::INSTRUMENTS[set].sa + chikari::OFFSETS[i]), ChikariSolver::length(set, i), chikari::GAUGE_MM[i] * courses::MM, MATERIAL_STEEL,
 														layout::DRONES_OVER[i], layout::DRONES_END[i]};
 		return strings;
 	}
 
-	std::vector<LaidString> StringLayout::sympathetic(int raga, int tonic, const std::vector<int> &choices)
+	std::vector<LaidString> StringLayout::sympathetic(StringSet set, int raga, int tonic, const std::vector<int> &choices)
 	{
 		std::vector<LaidString> strings(choices.size());
 		for (std::size_t i = 0; i < choices.size(); ++i)
@@ -87,7 +87,7 @@ namespace instrument
 			const int note = TarabTuning::pitch(raga, tonic, static_cast<int>(i), choices[i]);
 			if (note < 0)
 				continue;
-			const auto &wire = TarabSolver::wire(note);
+			const auto &wire = TarabSolver::wire(set, note);
 			const float share = choices.size() > 1 ? static_cast<float>(i) / (choices.size() - 1.0f) : 0.0f;
 			const auto between = [share](const float (&ends)[2]) { return ends[0] + (ends[1] - ends[0]) * share; };
 			strings[i] = {wire.hz, wire.length, tarab::GAUGE_MM * courses::MM, MATERIAL_STEEL, between(layout::SYMPATHETIC_OVER), between(layout::SYMPATHETIC_END)};

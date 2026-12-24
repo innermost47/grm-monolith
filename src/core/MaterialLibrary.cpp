@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/MaterialLibrary.h"
 #include <algorithm>
+#include "core/WireConstants.hpp"
 
 namespace instrument
 {
@@ -28,18 +29,28 @@ namespace instrument
 		// - Coconut shell: rho 1490 +/- 220 kg/m3 (helium pycnometer) and E 4.6 GPa by indentation at 30 C (Ganou Koungang et al.,
 		//   Mater. Res. Express 7, 105306, 2020); 1.7-1.9 GPa in tension once soaked, nu 0.33 (Gludovatz et al., JMBBM 76, 2017),
 		//   8-10 GPa elsewhere (cited by Silliman & Schniepp, Wood Sci. Technol. 59, 2025): a wide spread.
+		// - Gut: harp strings, rho 1283 to 1329 kg/m3 (Lynch-Aird & Woodhouse, Materials 16(15), 5444, 2023, table 1), E 5.5 to
+		//   6.5 GPa, much the same at any stress (the same, Materials 11(11), 2160, 2018); nu estimated.
+		// - Silk: of the silkworm, rho 1300 to 1380 kg/m3, E 5 to 6 GPa (IRCAM Modalys material table); nu estimated.
+		// - Snakeskin: python, 0.5 to 0.6 mm thick on an erhu. No density nor modulus of a dried one is published: those of the
+		//   goatskin, borrowed, with a wider spread.
+		// What a string loses: WireConstants.
+		constexpr double METAL = wires::VISCOELASTIC_ANGLE, SOFT = wires::NYLON_ANGLE, INNER = wires::THERMOELASTIC_LOSS;
 		const MaterialProperties MATERIALS[MATERIAL_COUNT] = {
-			{"Steel", 7850.0, 200.0e9, 0.29, 0.01, 0.03},
-			{"Brass", 8530.0, 110.0e9, 0.33, 0.01, 0.05},
-			{"Bell Bronze", 8600.0, 100.0e9, 0.34, 0.02, 0.10},
-			{"Aluminium", 2700.0, 68.9e9, 0.33, 0.01, 0.02},
-			{"Glass", 2500.0, 72.0e9, 0.23, 0.02, 0.05},
-			{"Rosewood", 1025.0, 22.0e9, 0.30, 0.08, 0.04},
-			{"Spruce", 449.0, 10.8e9, 0.37, 0.10, 0.10},
-			{"Nylon", 1140.0, 3.0e9, 0.39, 0.02, 0.23},
-			{"Mylar", 1390.0, 3.8e9, 0.38, 0.01, 0.15},
-			{"Goatskin", 1100.0, 0.8e9, 0.40, 0.20, 0.50},
-			{"Coconut Shell", 1490.0, 4.6e9, 0.33, 0.15, 0.60},
+			{"Steel", 7850.0, 200.0e9, 0.29, 0.01, 0.03, METAL, INNER},
+			{"Brass", 8530.0, 110.0e9, 0.33, 0.01, 0.05, METAL, INNER},
+			{"Bell Bronze", 8600.0, 100.0e9, 0.34, 0.02, 0.10, METAL, INNER},
+			{"Aluminium", 2700.0, 68.9e9, 0.33, 0.01, 0.02, METAL, INNER},
+			{"Glass", 2500.0, 72.0e9, 0.23, 0.02, 0.05, wires::GLASS_ANGLE, INNER},
+			{"Rosewood", 1025.0, 22.0e9, 0.30, 0.08, 0.04, wires::WOOD_ANGLE, INNER},
+			{"Spruce", 449.0, 10.8e9, 0.37, 0.10, 0.10, wires::WOOD_ANGLE, INNER},
+			{"Nylon", 1140.0, 3.0e9, 0.39, 0.02, 0.23, SOFT, INNER},
+			{"Mylar", 1390.0, 3.8e9, 0.38, 0.01, 0.15, SOFT, INNER},
+			{"Goatskin", 1100.0, 0.8e9, 0.40, 0.20, 0.50, SOFT, INNER},
+			{"Coconut Shell", 1490.0, 4.6e9, 0.33, 0.15, 0.60, wires::WOOD_ANGLE, INNER},
+			{"Gut", 1310.0, 6.0e9, 0.40, 0.02, 0.09, SOFT, INNER},
+			{"Silk", 1340.0, 5.5e9, 0.38, 0.03, 0.09, SOFT, INNER},
+			{"Snakeskin", 1100.0, 0.8e9, 0.40, 0.30, 0.60, SOFT, INNER},
 		};
 	}
 

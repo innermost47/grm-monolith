@@ -39,12 +39,13 @@ namespace instrument
 
 	const TableWood &TableWoods::get(int id)
 	{
-		static const TableWood skin = []
+		static const auto stretched = [](int material, double thickness)
 		{
-			const auto &hide = MaterialLibrary::get(MATERIAL_GOATSKIN);
-			return TableWood{hide.name, hide.density, hide.young, hide.young, hide.young / (2.0 * (1.0 + hide.poisson)), hide.poisson, body::SKIN_LOSS};
-		}();
-		return id == Goatskin ? skin : WOODS[std::clamp(id, 0, static_cast<int>(Goatskin) - 1)];
+			const auto &hide = MaterialLibrary::get(material);
+			return TableWood{hide.name, hide.density, hide.young, hide.young, hide.young / (2.0 * (1.0 + hide.poisson)), hide.poisson, body::SKIN_LOSS, thickness};
+		};
+		static const TableWood goat = stretched(MATERIAL_GOATSKIN, body::GOATSKIN_THICKNESS), python = stretched(MATERIAL_SNAKESKIN, body::SNAKESKIN_THICKNESS);
+		return id == Goatskin ? goat : id == Snakeskin ? python : WOODS[std::clamp(id, 0, static_cast<int>(Goatskin) - 1)];
 	}
 
 	std::vector<std::string> TableWoods::names()

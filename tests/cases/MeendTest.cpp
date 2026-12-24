@@ -56,7 +56,7 @@ namespace grmtest
 			for (int parda = 1; parda <= meend::PARDA_COUNT; ++parda)
 			{
 				double tension = 0.0;
-				auto law = MeendSolver::fretted(MAIN, open * std::exp2(parda / SEMITONES_PER_OCTAVE), tension);
+				auto law = MeendSolver::fretted(StringSetSolver::wire(Sitar, MAIN), open * std::exp2(parda / SEMITONES_PER_OCTAVE), tension);
 				const double small = 1e-4;
 				const double hooke = 1.0 + law.stiffness * small * small / 2.0 * (1.0 / law.speaking + 1.0 / law.behind)
 					/ (law.speaking + law.behind);

@@ -29,6 +29,7 @@ namespace instrument
 		PluckPlan finger;
 		StringSet stringSet = GenericStrings;
 		const PianoString *pianoKeys = nullptr; // shared immutable scale, owned by PianoScaleSolver
+		const PianoString *hammers = nullptr;	// the same scale, for its hammers alone: they strike other strings
 		const Soundboard *soundboard = nullptr;
 		Soundboard body;	 // the one the module's maker built (BodySolver), empty for none
 		double listen = 0.0; // see BodyDesign, for that body

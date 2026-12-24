@@ -4,22 +4,45 @@
 #include "../models/ExciterType.hpp"
 #include "../models/ModuleGeom.hpp"
 #include "../models/StringSet.hpp"
+#include <cmath>
 #include "BodyConstants.hpp"
 #include "BodyDesigns.h"
+#include "ChikariConstants.hpp"
 #include "DrumConstants.hpp"
 #include "ParameterRegistry.h"
 #include "FluteConstants.hpp"
+#include "HammerConstants.hpp"
 #include "Flutes.h"
 #include "JingleConstants.hpp"
+#include "ModulePower.hpp"
 #include "ShakeConstants.hpp"
 #include "StringBridgeConstants.hpp"
 #include "StringSetConstants.hpp"
+#include "TableWoods.h"
+#include "TarabConstants.hpp"
 #include "VocalConstants.hpp"
 
 namespace instrument
 {
+	namespace
+	{
+		// The strings meet the top that comes with their bridge.
+		void ownTop(const KnobWriter &knobs)
+		{
+			for (const char *own : {"string_bridge", instrument::bridge::THREAD_ID})
+				knobs.set(own, 0.0);
+			knobs.set(instrument::bridge::CURVE_ID, 1.0);
+		}
+	}
+
 	void InstrumentBuilder::choose(const KnobWriter &knobs, const std::string &suffix, int choice)
 	{
+		if (suffix == body::WOOD_ID)
+			return table(knobs, choice);
+		if (suffix == body::CARRIER_ID)
+			return bridge(knobs, choice);
+		if (suffix == courses::MATTER_ID)
+			return restring(knobs, choice);
 		knobs.set(suffix, choice);
 		if (suffix == vocal::SINGER_ID) // every singer has a tract, the first one too
 			knobs.set("size", vocal::TRACT_LENGTHS[choice]);
@@ -45,16 +68,18 @@ namespace instrument
 		knobs.set("voicing", static_cast<int>(built.voicing));
 		if (set == GenericStrings)
 			return;
-		knobs.set("material", built.material);
+		restring(knobs, 0);
 		knobs.set("size", DEFAULT_BODY_SIZE);
 		knobs.set("thickness", DEFAULT_BODY_THICKNESS);
 		knobs.set("tension", DEFAULT_BODY_TENSION);
 		knobs.set("loss", DEFAULT_BODY_LOSS); // of a metal wire in the air (docs/STRING-BODIES.md)
 		knobs.set("tilt", 0.0);
 		knobs.set("pitch", 0.0);
-		for (const char *own : {"string_bridge", bridge::THREAD_ID}) // the ones it is built with
-			knobs.set(own, 0.0);
-		knobs.set(bridge::CURVE_ID, 1.0);
+		ownTop(knobs);
+		for (const char *open : {tarab::ENABLE_ID, chikari::ENABLE_ID}) // its open strings with it
+			knobs.set(open, courses::hasChikari(static_cast<StringSet>(set)));
+		if (built.sa > 0)
+			knobs.set(tarab::TONIC_ID, built.sa);
 		knobs.set("exciter", built.exciter);
 		if (built.exciter == ExciterPluck)
 			knobs.set(pluck::TOOL, built.tool);
@@ -67,6 +92,58 @@ namespace instrument
 			return knobs.set(body::KIND_ID, kind);
 		for (const auto &[knob, value] : BodyDesigns::knobsOf(BodyDesigns::usual(kind)))
 			knobs.set(knob, value);
+		knobs.set("string_bridge", FollowStringSet);
+	}
+
+	// Another table on the same body. A skin is stretched where a wood is carved: from one to the other its thickness changes.
+	void InstrumentBuilder::table(const KnobWriter &knobs, int wood)
+	{
+		const auto &before = TableWoods::get(static_cast<int>(std::lround(knobs.get(body::WOOD_ID)))), &now = TableWoods::get(wood);
+		knobs.set(body::WOOD_ID, wood);
+		if (before.stretched == now.stretched)
+			return;
+		const auto usual = BodyDesigns::usual(static_cast<int>(std::lround(knobs.get(body::KIND_ID))));
+		const double carved = TableWoods::get(usual.wood).skin() ? body::WOOD_SHARE * usual.width : usual.thickness;
+		knobs.set(body::THICKNESS_ID, 1e3 * (now.skin() ? now.stretched : carved));
+		knobs.set(body::TENSION_ID, usual.tension);
+	}
+
+	// Another bridge under the same strings: as high as it usually is, with its own top.
+	void InstrumentBuilder::bridge(const KnobWriter &knobs, int carrier)
+	{
+		knobs.set(body::CARRIER_ID, carrier);
+		knobs.set(body::BRIDGE_ID, 1e3 * body::bridgeOf(static_cast<int>(std::lround(knobs.get(body::KIND_ID))), carrier).thickness);
+		ownTop(knobs);
+	}
+
+	// Every string in another matter. The one of the module says how the instrument is built.
+	void InstrumentBuilder::restring(const KnobWriter &knobs, int matter)
+	{
+		knobs.set(courses::MATTER_ID, matter);
+		knobs.set("material", courses::INSTRUMENTS[static_cast<std::size_t>(std::lround(knobs.get("string_set")))].material);
+	}
+
+	// Its strings as they are built first, then each part in place of theirs.
+	void InstrumentBuilder::assemble(const KnobWriter &knobs, const Assembly &parts)
+	{
+		knobs.set("geom", GEOM_STRING);
+		knobs.set(power::ID, 1.0);
+		knobs.set("keytrack", 1.0);
+		knobs.set("shape", 0.0); // those of the piano would take their place
+		choose(knobs, "string_set", parts.strings);
+		body(knobs, parts.body);
+		table(knobs, parts.table);
+		bridge(knobs, parts.bridge);
+		restring(knobs, parts.matter);
+		knobs.set("exciter", parts.exciter);
+		if (parts.exciter == ExciterPluck)
+			knobs.set(pluck::TOOL, parts.tool);
+		if (parts.exciter == ExciterStrike)
+			knobs.set(hammer::TOOL_ID, parts.tool);
+		knobs.set("pos", parts.place);
+		knobs.set("force", DEFAULT_STRIKE_FORCE);
+		knobs.set("hardness", DEFAULT_HARDNESS);
+		knobs.set(tarab::ENABLE_ID, parts.sympathy);
 	}
 
 	void InstrumentBuilder::pads(const KnobWriter &knobs)

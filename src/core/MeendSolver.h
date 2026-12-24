@@ -13,14 +13,14 @@ namespace instrument
 	{
 	public:
 		// Fills map.meend for a keytracked sitar and clears it for any other body.
-		// The left hand pressing a guzheng string beside its bridge.
+		// The left hand pressing a string beside its bridge, as on a guzheng.
 		static MeendLaw pressed(const OpenString &wire, double tension);
 		static void apply(const BodyModuleParams &params, NoteMap &map);
 		// Lateral force (N) that plays the observed meend at the easiest parda of the main string.
 		static double fingerForce();
 		static double requiredForce(double availableTravel);
 		static MeendTiming timing(double manualMs);
-		// The unpulled law of `hz` stopped on sitar wire `wire`, and that wire's tension (N).
-		static MeendLaw fretted(int wire, double hz, double &tension);
+		// The unpulled law of `hz` stopped on this string, and its tension (N).
+		static MeendLaw fretted(const OpenString &wire, double hz, double &tension);
 	};
 }

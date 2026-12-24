@@ -4,7 +4,7 @@
 
 namespace instrument
 {
-	// Measured elastic properties of a material and the relative spread of the published values.
+	// Measured elastic properties of a material, the relative spread of the published values, and what a string made of it loses.
 	struct MaterialProperties
 	{
 		const char *name;
@@ -13,5 +13,7 @@ namespace instrument
 		double poisson;		   // dimensionless
 		double densitySpread;  // relative (1 sigma)
 		double youngSpread;	   // relative (1 sigma)
+		double bendingLoss;	   // 1/Q of what bends
+		double innerLoss;	   // 1/Q of a stretched string, the same at every frequency
 	};
 }

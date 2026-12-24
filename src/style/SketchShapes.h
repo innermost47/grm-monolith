@@ -13,7 +13,7 @@ namespace sketch
 
 	constexpr float TURN = juce::MathConstants<float>::twoPi, HALF_TURN = juce::MathConstants<float>::pi;
 	constexpr float CX = 135.0f, CY = 88.0f; // the middle of the sheet
-	const juce::Colour BONE(0xffEDE8E0), SHADE(0xff2A1810), POST(0xff8A6A48);
+	const juce::Colour BONE(0xffEDE8E0), MAPLE(0xffD9B98A), SHADE(0xff2A1810), POST(0xff8A6A48);
 
 	Path poly(const std::vector<Spot> &points, bool closed = false);
 	// An oval that a mode can bend: `lobes` waves of `bend` around it.

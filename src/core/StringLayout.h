@@ -12,10 +12,10 @@ namespace instrument
 	{
 	public:
 		// Those its notes are played on, in the order StringSetSolver counts them. None without a set.
-		static std::vector<LaidString> played(StringSet set);
+		static std::vector<LaidString> played(StringSet set, int matter = -1); // courses::AS_BUILT
 		// The open strings of its rhythm, as chikari counts them, where the network put their pins.
-		static std::vector<LaidString> drones(int raga, bool includePa);
+		static std::vector<LaidString> drones(StringSet set, int raga, bool includePa);
 		// The sympathetic ones, one for each choice of the tarab page.
-		static std::vector<LaidString> sympathetic(int raga, int tonic, const std::vector<int> &choices);
+		static std::vector<LaidString> sympathetic(StringSet set, int raga, int tonic, const std::vector<int> &choices);
 	};
 }

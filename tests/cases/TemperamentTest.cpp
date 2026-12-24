@@ -8,7 +8,7 @@
 #include "core/KeyboardVoices.h"
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
-#include "core/SitarWireSolver.h"
+#include "core/FreeWireSolver.h"
 #include "core/StringSetConstants.hpp"
 #include "core/TarabConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -106,8 +106,8 @@ namespace grmtest
 		check(std::abs(cents(sequencer->body(0).playedFrequency(), KEY) - FLAT * CENTS_PER_COMMA) < 1e-6, "the sequencer plays the same scale");
 
 		// Turning a peg by hand must agree with the network solving the wire at its new pitch.
-		const auto direct = SitarWireSolver::solve(KEY + 1, tarab::GAUGE_MM, KEY);
-		const auto turned = SitarWireSolver::solve(KEY, tarab::GAUGE_MM, KEY).tuned(std::exp2(1.0 / SEMITONES_PER_OCTAVE));
+		const auto direct = FreeWireSolver::solve(courses::openScale(Sitar), KEY + 1, tarab::GAUGE_MM, KEY);
+		const auto turned = FreeWireSolver::solve(courses::openScale(Sitar), KEY, tarab::GAUGE_MM, KEY).tuned(std::exp2(1.0 / SEMITONES_PER_OCTAVE));
 		const auto same = [](double a, double b) { return std::abs(a / b - 1.0) < 1e-4; };
 		check(same(turned.hz, direct.hz) && same(turned.length, direct.length) && same(turned.tension, direct.tension) &&
 				  same(turned.dispersion, direct.dispersion) && same(turned.port, direct.port) && same(turned.mass, direct.mass),

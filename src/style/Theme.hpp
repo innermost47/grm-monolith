@@ -237,7 +237,7 @@ namespace grm
 								 button.findColour(isOn ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId),
 								 shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
 
-			float alpha = (isOn || shouldDrawButtonAsHighlighted) ? 1.0f : opacity.alpha08;
+			float alpha = (isOn || shouldDrawButtonAsHighlighted) ? 1.0f : button.isFaint() ? opacity.alpha06 : opacity.alpha08;
 			if (!button.isEnabled())
 				alpha = opacity.alpha03;
 

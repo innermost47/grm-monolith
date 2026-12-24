@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/BodyKind.hpp"
+#include "models/BridgeKind.hpp"
 #include "models/TableRelief.hpp"
 
 namespace ui
@@ -13,6 +14,7 @@ namespace ui
 		int kind = instrument::BodyNone, wood = 0;
 		float width = 0.5f, thickness = 0.5f, arch = 0.5f, tension = 0.5f, depth = 0.5f, hole = 0.0f, seat = 0.5f, bridge = 0.3f;
 		float listen = 1.0f;	// the share of the sound the body sends
+		int carrier = instrument::BridgeAsBuilt;
 		instrument::TableRelief relief; // the neck above
 	};
 }

@@ -20,9 +20,9 @@ namespace instrument
 		const bool follow = selection == FollowStringSet;
 		if (selection == GuitarBridge || selection == GuitarWithJawari || (follow && map.stringSet == ClassicalGuitar))
 			map.soundboard = &guitar();
-		if (bridge::usesJawari(selection, map.stringSet))
-			map.jawari = jawari(params.jawariCurve, follow && map.stringSet == Tanpura && params.jawariThread == 0
-				? bridge::TANPURA_THREAD : params.jawariThread);
+		const auto top = bridge::topOf(selection, map.stringSet, params.body.kind, params.body.carrier);
+		if (top.jawari)
+			map.jawari = jawari(params.jawariCurve, params.jawariThread == 0 ? top.thread : params.jawariThread);
 		if (body::known(params.body.kind))
 		{
 			map.body = BodySolver::solve(params.body);

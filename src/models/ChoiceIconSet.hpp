@@ -49,13 +49,29 @@ namespace ui
 		return set;
 	}
 
+	inline const std::vector<const char *> &materialIcons()
+	{
+		static const std::vector<const char *> files{"mat-steel.svg", "mat-brass.svg", "mat-bell-bronze.svg", "mat-aluminium.svg", "mat-glass.svg",
+													 "mat-rosewood.svg", "mat-spruce.svg", "mat-nylon.svg", "mat-mylar.svg", "mat-goatskin.svg", "mat-coconut.svg",
+													 "mat-gut.svg", "mat-silk.svg", "mat-snakeskin.svg"};
+		return files;
+	}
+
+	// The matter of every string: the first choice leaves them as they are built.
+	inline ChoiceIconSet stringMatterIconSet()
+	{
+		ChoiceIconSet set{"string_matter", {"body-string.svg"}};
+		set.files.insert(set.files.end(), materialIcons().begin(), materialIcons().end());
+		return set;
+	}
+
 	inline const std::vector<ChoiceIconSet> &choiceIconSets()
 	{
 		static const std::vector<ChoiceIconSet> sets = {
+			stringMatterIconSet(),
 			{"geom", {"body-off.svg", "body-string.svg", "body-bar.svg", "body-membrane.svg", "body-bell.svg", "body-plate.svg",
 					  "body-open-tube.svg", "body-closed-tube.svg", "body-cone.svg", "body-vocal.svg"}},
-			{"material", {"mat-steel.svg", "mat-brass.svg", "mat-bell-bronze.svg", "mat-aluminium.svg", "mat-glass.svg",
-						  "mat-rosewood.svg", "mat-spruce.svg", "mat-nylon.svg", "mat-mylar.svg", "mat-goatskin.svg", "mat-coconut.svg"}},
+			{"material", materialIcons()},
 			{"exciter", {"exc-strike.svg", "exc-pluck.svg", "exc-bow.svg", "exc-blow.svg", "exc-reed.svg", "exc-voice.svg", "exc-shake.svg", "exc-lips.svg"}},
 			{"lfo_wave", {"wave-sine.svg", "wave-triangle.svg", "wave-saw.svg", "wave-square.svg", "wave-chaos.svg", "wave-smooth-hold.svg"}},
 			lfoTargetIconSet(),

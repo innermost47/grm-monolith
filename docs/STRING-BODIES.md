@@ -6,7 +6,8 @@ sample or a curve drawn by hand. With **No body**, the string is heard by a pick
 theirs bit for bit.
 
 Picking strings in the menu of a module builds the instrument: its strings as they were measured, the body they stand on,
-what plucks them and where. Every size still turns afterwards, by its knob or by pulling the drawing.
+what plucks them and where. Every size still turns afterwards, by its knob or by pulling the drawing. Every part can then be
+replaced by the one of another instrument: see [Any part with any other](#any-part-with-any-other).
 
 ## What is solved
 
@@ -70,8 +71,9 @@ still, the four strings of the sitar would take this long to fall by 60 dB:
 | Bronze 0.56 mm, 110 Hz | 41 s | 1.5 s |
 | Bronze 0.71 mm, 73 Hz | 64 s | 0.3 s |
 
-Bronze and brass borrow the constants of steel (estimate). Nylon and wound strings lose more: they keep the usual law of the
-module until their own is added.
+Bronze and brass borrow the constants of steel (estimate). The strings of a guitar, a violin and a guzheng as built, whose
+winding is not described, keep the usual law of the module. Strings of another matter follow the law above with what that
+matter loses, given in the next part.
 
 ### The curve that each parda meets
 
@@ -119,6 +121,56 @@ bridge [20]. Half a second after the pluck, the notes of the factory sitar from 
 On a body, that place is a place on the open string: when the other hand stops the string, the plucking hand stays where it
 is and the string gets shorter under it.
 
+## Any part with any other
+
+Strings, matter of the strings, body, table, bridge and gesture are chosen apart. No combination is refused: the network solves
+the one it is given, and what does not work well in wood does not work well here either. A heavy piano hammer on a light nylon
+string stays on it, chokes it, and leaves the body to answer alone.
+
+### The matter of the strings
+
+Another matter keeps the pull and the mass of each string, and its diameter follows: that is how a maker replaces a steel string
+by a gut one on a body built for that pull. Its stiffness and its losses are then those of its matter and of its new diameter.
+
+| Matter | Density, modulus | Loss when it bends | Origin |
+|---|---|---|---|
+| Nylon | 1140 kg/m³, 3 GPa | 0.04 | Woodhouse, a range of nylon strings [26] |
+| Gut | 1310 kg/m³, 6.0 GPa | that of nylon | 1283 to 1329 kg/m³ [27]; 5.5 to 6.5 GPa, much the same at any stress [28]; it dies about as fast as nylon [26] |
+| Silk | 1340 kg/m³, 5.5 GPa | that of nylon (estimate) | 1300 to 1380 kg/m³, 5 to 6 GPa [29] |
+| Wood | see the bodies | 0.02 | The order of what a table loses (estimate) |
+| Glass | 2500 kg/m³, 72 GPa | 0.001 | Estimate |
+
+### The bridges
+
+| Bridge | What is taken | Origin |
+|---|---|---|
+| Violin | Maple, 47.1 mm wide, 36.8 mm high, 4.5 mm thick at the feet and 1.5 at the top | A bridge measured before it was modelled [30] |
+| | It bends at its waist, first near 3 kHz on hard ground: the modulus of the plate follows from it | [31], [32] |
+| | A third of it is cut out | Estimate |
+| Piano | A beam of maple glued all along, 3.5 cm high and 3 cm wide, 10 cm of it under the strings | 3 to 4 cm high, 2.5 to 3.5 cm wide on a grand piano [33]; the length is an estimate |
+
+With a body, the bridge says what the string meets: the curve of a jawari on a sitar's, that curve and its thread on a tanpura's,
+a flat edge on the others. Sitar strings on a guitar as built therefore ring like those of a guitar; they buzz again on the
+bridge of a sitar. The top can still be chosen apart, on the page of the strings.
+
+### The tables of skin
+
+A table can be of goatskin or of snakeskin, on any body. A skin is stretched: it has a tension, no arch and no braces. A python's
+is 0.5 to 0.6 mm thick on an erhu [34]. Nobody has published the density nor the modulus of a dried one: it borrows those of the
+goatskin (estimate). A wooden table on a body made for a skin is as thick for its width as a sitar's.
+
+### The sarod
+
+Its eleven sympathetic strings (nine to eleven on most, fifteen on Ali Akbar Khan's [35]) and its rhythm strings are 70 cm long,
+as the others. No gauge was found for the sympathetic ones: they keep the sitar's 0.23 mm (estimate). As on the sitar, the keys
+below the lowest string of the melody are free: they pluck the rhythm strings, and the sympathetic ones when **Keys pluck** is
+lit.
+
+### Thrown by dice
+
+The dice draw the six parts at once, and the tool that plucks or strikes. They keep to what strings are really made of; the rest
+of the list stays in the menu.
+
 ## What the drawing shows
 
 Every string that sounds is drawn where it lies, and moves as much as the engine hears it, from its bridge to the finger that
@@ -161,6 +213,7 @@ sympathy is heard through its body, and that the plucking hand stays in place. `
 body sends, `StringLight` that each string is lit by its own sound alone, over the length that sounds. `KnobTurn` turns every
 size under a held note without a click. `BodyUi` pulls every handle of the drawing, and checks that nothing moves but the
 string that sounds, up to the finger, and the wood inside its rim.
+`AssemblyUi` builds instruments part by part and at random, listens to each, and checks that those plucked are in tune.
 `StringSustain` compares the loss of a wire with the published law, checks that the curve fits on a real bridge, follows the same
 pluck with the engine and with hundreds of partials at four places of the neck, and listens to the factory sitar ring.
 
@@ -198,3 +251,14 @@ pluck with the engine and with hundreds of partials at four places of the neck, 
 23. https://spkacademy.org/blog/sitar-tuning-101
 24. https://ca.yamaha.com/en/products/musical_instruments/guitars_basses/cl_guitars/cg_cgx/specs.html
 25. https://www.stewmac.com/strings-and-accessories/strings/acoustic-guitar-strings/daddario-pro-arte-composite-classical-guitar-strings
+26. J. Woodhouse, https://euphonics.org/7-2-2-the-damping-criterion-for-string-selection/
+27. N. Lynch-Aird, J. Woodhouse, Materials 16(15), 2023, table 1, https://pmc.ncbi.nlm.nih.gov/articles/PMC10419811/
+28. N. Lynch-Aird, J. Woodhouse, Materials 11(11), 2018, https://www.mdpi.com/1996-1944/11/11/2160
+29. IRCAM, Modalys, https://support.ircam.fr/docs/Modalys/3.6/Objects/ObjectProperties/object_properties_material.html
+30. R. Kabala, B. Niewczyk, B. Gapinski, Vibrations in Physical Systems 29, 2018,
+    https://yadda.icm.edu.pl/baztech/element/bwmeta1.element.baztech-91018995-f8d0-4e1d-9e56-0bb737a7a8d8/c/Kabala_Niewczyk_Gapinski_Violin_29_2018.pdf
+31. J. Woodhouse, https://engweb.swan.ac.uk/~adhikaris/BmUSD06/Presentations/JWoodhouse.pdf
+32. J. McLennan, thesis, https://newt.phys.unsw.edu.au/music/people/mclennan/McLennanThesisComplete.pdf
+33. K. Ege, X. Boutillon, 2013, https://ppi-lms.polytechnique.fr/xavier.boutillon/Annexes/Ege2013.pdf
+34. https://webbut.unitbv.ro/index.php/Series_II/article/download/2840/2523
+35. https://en.wikipedia.org/wiki/Sarod

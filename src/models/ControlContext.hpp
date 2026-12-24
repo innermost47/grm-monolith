@@ -21,5 +21,6 @@ namespace instrument
 		int body = BodyNone;	// under the bridge of a string
 		bool pickup = true;		// the string itself is heard, not only that body
 		bool snares = true;		// they touch the head
+		int table = 0, carrier = 0; // of that body: TableWoods, BridgeKind
 	};
 }

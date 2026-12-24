@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include "core/ChikariSolver.h"
 #include "core/KeyboardVoices.h"
 #include "core/NetworkSolver.h"
 #include "core/NoteScaling.h"
 #include "core/ParameterRegistry.h"
 #include "core/StringSetConstants.hpp"
+#include "core/TarabSolver.h"
 #include "core/Tuning.h"
 #include "support/TestConstants.hpp"
 
@@ -46,6 +48,26 @@ namespace grmtest
 		}
 		check(playable, "the published gauges reach their notes under a light, even tension");
 		check(map.chikari.enabled && map.chikari.handles(chikari::SWEEP), "the sarod has its drone strings");
+
+		// Its open strings are as long as the others, and the keys below its melody are theirs, as on a sitar.
+		check(std::abs(ChikariSolver::length(Sarod, 0) / courses::SAROD_LENGTH - ChikariSolver::length(Sitar, 0) / courses::SITAR_LENGTH) < 1e-6 &&
+				  TarabSolver::wire(Sarod, FROM).tension > TarabSolver::wire(Sitar, FROM).tension,
+			  "its rhythm strings and its sympathetic ones have its own length");
+		const auto lowest = [&settings](bool plucked)
+		{
+			settings.values.at("m1_tarab_enabled") = 1.0f;
+			settings.values.at("m1_tarab_play") = plucked ? 1.0f : 0.0f;
+			auto kept = std::make_unique<Model>();
+			int key = 0;
+			if (NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *kept))
+				while (key < 127 && !kept->noteMaps[0].melodyKey(key))
+					++key;
+			return key;
+		};
+		const int above = lowest(false), higher = lowest(true);
+		std::printf("  the melody starts at %d, at %d once the sympathetic strings are plucked too\n", above, higher);
+		check(above == courses::SAROD_KEYS[0] && higher == courses::SAROD_KEYS[1], "the low keys are kept for the open strings");
+		settings.values.at("m1_tarab_enabled") = settings.values.at("m1_tarab_play") = 0.0f;
 
 		const auto open = NoteScaling::apply(model->modules[0], map, Tuning::noteFrequency(FROM));
 		const auto stopped = NoteScaling::apply(model->modules[0], map, Tuning::noteFrequency(TO));

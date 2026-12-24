@@ -15,6 +15,7 @@ namespace
 	constexpr float POINTED = 0.4f;				// of its breadth where it ends
 	constexpr float UNEVEN = 0.7f;				// of the space between two veins, at most
 	constexpr int RINGS = 7, SIDES = 72;
+	constexpr float SCALE = 0.115f, LONGER = 1.5f; // of half the table: a scale is a lozenge, this much longer than it is wide
 }
 
 TableVeins::TableVeins(const InstrumentPlan &plan, float half, float stretch, const instrument::TableRelief &seen)
@@ -96,5 +97,47 @@ Path TableVeins::skin() const
 		}
 		all.addPath(line);
 	}
+	return all;
+}
+
+Path TableVeins::ribbon(const std::function<Spot(float)> &at, float from, float to) const
+{
+	const int steps = juce::jmax(2, juce::roundToInt((to - from) / STEP));
+	std::vector<Spot> left, right;
+	for (int i = 0; i <= steps; ++i)
+	{
+		const float y = from + (to - from) * static_cast<float>(i) / static_cast<float>(steps);
+		const auto still = at(y);
+		const float middle = still.x + pushed(still);
+		left.push_back({middle - 0.5f * FINE - 0.15f, still.y});
+		right.push_back({middle + 0.5f * FINE + 0.15f, still.y});
+	}
+	left.insert(left.end(), right.rbegin(), right.rend());
+	return poly(left, true);
+}
+
+Path TableVeins::scales() const
+{
+	Path all;
+	const float wide = SCALE * unit, tall = free / unit * 2.0f * unit, slope = 1.0f / LONGER;
+	for (const float lean : {-slope, slope})
+		for (float start = -unit - tall; start < unit + tall; start += wide)
+		{
+			const auto line = [start, lean](float y) { return Spot(start + lean * y, y); };
+			// The part of that line that lies on the table.
+			bool within = false;
+			float from = 0.0f;
+			for (float y = -2.2f * unit; y <= 2.2f * unit; y += 0.5f * STEP)
+			{
+				const float x = line(y).x;
+				const auto spans = std::abs(x) < unit ? inside(x) : std::vector<Span>{};
+				const bool here = std::any_of(spans.begin(), spans.end(), [y](const Span &span) { return y > span.from && y < span.to; });
+				if (here && !within)
+					from = y;
+				if (!here && within)
+					all.addPath(ribbon(line, from, y));
+				within = here;
+			}
+		}
 	return all;
 }

@@ -13,6 +13,7 @@ namespace instrument
 	public:
 		static void apply(const Settings &settings, const std::string &prefix, const BodyModuleParams &params, NoteMap &map,
 						  const Temperament &temperament = {});
-		static const SteelWire &wire(int midiNote);
+		// The one that sounds this note beside the strings of `set`, tuned at its pegs.
+		static const SteelWire &wire(StringSet set, int midiNote);
 	};
 }

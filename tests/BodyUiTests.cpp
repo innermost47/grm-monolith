@@ -218,7 +218,7 @@ namespace
 		{
 			bench.pick("m1_string_set", set);
 			bench.turn("m1_body_listen", 0.5f); // string and body: both ears are drawn
-			for (const auto &suffix : body::SHAPES[courses::INSTRUMENTS[set].body].skin ? skinned : WOODEN)
+			for (const auto &suffix : TableWoods::get(body::SHAPES[courses::INSTRUMENTS[set].body].wood).skin() ? skinned : WOODEN)
 			{
 				const auto id = "m1_" + suffix;
 				const float usual = bench.share(id), low = 0.4f;

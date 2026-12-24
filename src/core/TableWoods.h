@@ -20,6 +20,7 @@ namespace instrument
 			RedCedar,
 			Paulownia,
 			Goatskin,
+			Snakeskin,
 			Count
 		};
 		static const TableWood &get(int id);

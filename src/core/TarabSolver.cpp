@@ -6,9 +6,11 @@
 #include "core/PluckSolver.h"
 #include "core/PluckConstants.hpp"
 #include <cmath>
+#include <mutex>
 #include <stdexcept>
 #include "grm.hpp"
-#include "core/SitarWireSolver.h"
+#include "core/FreeWireSolver.h"
+#include "core/StringSetConstants.hpp"
 #include "core/StringBridgeSolver.h"
 #include "core/TarabTuning.h"
 
@@ -31,16 +33,21 @@ namespace instrument
 		}
 	}
 
-	const SteelWire &TarabSolver::wire(int midiNote)
+	const SteelWire &TarabSolver::wire(StringSet set, int midiNote)
 	{
-		static const auto table = []
+		struct Harness
 		{
+			std::once_flag strung;
 			std::array<SteelWire, MIDI_KEY_COUNT> wires{};
+		};
+		static std::array<Harness, StringSetCount> harnesses;
+		auto &harness = harnesses.at(static_cast<size_t>(set));
+		std::call_once(harness.strung, [&harness, set]
+		{
 			for (int i = 0; i < MIDI_KEY_COUNT; ++i)
-				wires[i] = SitarWireSolver::solve(i, tarab::GAUGE_MM, i);
-			return wires;
-		}();
-		return table.at(static_cast<size_t>(midiNote));
+				harness.wires[static_cast<size_t>(i)] = FreeWireSolver::solve(courses::openScale(set), i, tarab::GAUGE_MM, i);
+		});
+		return harness.wires.at(static_cast<size_t>(midiNote));
 	}
 
 	void TarabSolver::apply(const Settings &settings, const std::string &prefix, const BodyModuleParams &params, NoteMap &map,
@@ -57,7 +64,7 @@ namespace instrument
 			const int note = TarabTuning::pitch(raga, tonic, i, choice);
 			if (note >= 0)
 			{
-				plan.wires[i] = &wire(note);
+				plan.wires[i] = &wire(params.stringSet, note);
 				plan.tune[i] = temperament.ratio(note);
 				++plan.count;
 			}

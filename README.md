@@ -131,14 +131,17 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 ### String bodies
 
-A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand. Each metal wire loses what its metal and the air take, and the jawari of a sitar has a stretch of its curve for every fret.
+A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand. Each string loses what its matter and the air take, and the jawari of a sitar has a stretch of its curve for every fret.
 
 * Picking the strings of an instrument builds all of it: strings as measured, body, plectrum, and the place where it plucks.
-* Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin, one of five woods. Pull them in the drawing too.
+* **Every part can come from another instrument**: the strings, their matter (steel, bronze, brass, nylon, gut, silk...), the body, its table (five woods, goatskin or snakeskin), the bridge (sitar, tanpura, sarod, guitar, guzheng, violin or piano) and the gesture. Sitar strings on a guitar, over the bridge of a piano, under a bow: the network solves what it is given.
+* **The dice** at the top of a module draw all of these at once. Throw them again, or undo to get the last one back.
+* A chosen matter keeps the pull and the mass of each string; its diameter follows. On a body, the bridge brings its own top: pick the sitar's for a jawari.
+* Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin. Pull them in the drawing too.
 * The hand at the top of a drawing, in **Focus**, plays it: a click plucks the string that is touched, at the place where it is touched, a hand drawn across the strings sounds each of them, and a drum answers with the stroke that lands there. Off, the points of the drawing are pulled.
 * The drawing shows every string where it lies: the one that sounds moves from its bridge to the finger, and the veins of the wood swing with the modes of the table.
 * **String / Body** goes from the string alone, as a pickup hears it, to what the body sends one metre away. **What it sends** draws its answer pitch by pitch, with the partials of your note standing on it.
-* The sympathetic and rhythm strings stand on the same bridge.
+* The sympathetic and rhythm strings of a sitar or a sarod stand on the same bridge, and come with its strings. The keys below its melody pluck them.
 
 What is solved, the sources and the estimates: [String bodies](docs/STRING-BODIES.md).
 

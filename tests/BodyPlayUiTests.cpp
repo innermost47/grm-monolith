@@ -148,6 +148,7 @@ int main(int argc, char **argv)
 		b.knob("m1_exciter", ExciterPluck);
 		b.knob("m1_keytrack", 1.0f);
 		b.knob("m1_string_set", static_cast<float>(set));
+		b.knob("m1_material", static_cast<float>(courses::INSTRUMENTS[set].material));
 		b.knob("m1_body_kind", static_cast<float>(kind));
 		b.knob("m1_voicing", static_cast<float>(voicing));
 	};

@@ -51,9 +51,9 @@ namespace instrument
 		// The modes of the bare table, each with what the bridge, the air and the listener know of it.
 		std::vector<TableMode> bareTable(const BodyDesign &design, const TablePlate &plate, const TableModes &table)
 		{
-			const auto &shape = shapeOf(design).bridge;
+			const auto &shape = body::bridgeOf(design.kind, design.carrier);
 			// Pressed evenly over the length of its feet, which stand on the table where it still moves.
-			const double seat = std::clamp(shape.seat + design.seat * plate.along, 0.5 * shape.foot - plate.along, plate.along - 0.5 * shape.foot);
+			const double seat = std::clamp(shapeOf(design).seat + design.seat * plate.along, 0.5 * shape.foot - plate.along, plate.along - 0.5 * shape.foot);
 			const double foot = std::min(0.5 * shape.feet, 0.9 * plate.across);
 			constexpr double GAUSS = 0.7745966692414834, SIDE = 5.0 / 18.0, MIDDLE = 8.0 / 18.0;
 			const auto pressed = [&](int mode, double x)
@@ -102,6 +102,7 @@ namespace instrument
 		const double free = design.width - 2.0 * shape.rim;
 		if (!(free > 0.0) || !(design.thickness > 0.0) || !(design.depth > 0.0))
 			throw std::domain_error("a table without a size");
+		const double braces = wood.skin() ? 1.0 : shape.braces; // nothing is glued under a skin
 		const double held = 1.0 - wood.poisson * wood.poisson * wood.across / wood.along;
 
 		grm::Network n;
@@ -116,17 +117,17 @@ namespace instrument
 		relation("halfAcross", 0.5 * free, {{"width", 1.0}}, 0.5);
 		relation("halfAlong", 0.5 * free * shape.length, {{"halfAcross", 1.0}}, shape.length);
 		relation("surfaceMass", wood.density * design.thickness, {{"density", 1.0}, {"thickness", 1.0}}, 1.0);
-		relation("bendAlong", 10.0, {{"youngAlong", 1.0}, {"thickness", 3.0}}, shape.braces / (12.0 * held));
-		relation("bendAcross", 1.0, {{"youngAcross", 1.0}, {"thickness", 3.0}}, shape.braces / (12.0 * held));
+		relation("bendAlong", 10.0, {{"youngAlong", 1.0}, {"thickness", 3.0}}, braces / (12.0 * held));
+		relation("bendAcross", 1.0, {{"youngAcross", 1.0}, {"thickness", 3.0}}, braces / (12.0 * held));
 		relation("bendBoth", 1.0, {{"bendAcross", 1.0}}, wood.poisson);
-		relation("twist", 1.0, {{"shear", 1.0}, {"thickness", 3.0}}, shape.braces / 12.0);
+		relation("twist", 1.0, {{"shear", 1.0}, {"thickness", 3.0}}, braces / 12.0);
 		relation("stretchAlong", 1e-8, {{"youngAlong", -1.0}, {"thickness", -1.0}}, 1.0);
 		relation("stretchAcross", 1e-7, {{"youngAcross", -1.0}, {"thickness", -1.0}}, 1.0);
 		relation("stretchBoth", 1e-8, {{"stretchAlong", 1.0}}, wood.poisson);
 		relation("sheared", 1e-7, {{"shear", -1.0}, {"thickness", -1.0}}, 1.0);
 		relation("volume", 0.01, {{"halfAcross", 1.0}, {"halfAlong", 1.0}, {"depth", 1.0}}, PI * shape.bowl);
 		relation("airSpring", 1e7, {{"volume", -1.0}}, AIR_DENSITY * SPEED_OF_SOUND * SPEED_OF_SOUND);
-		const bool arched = !shape.skin && design.arch > 0.0;
+		const bool arched = !wood.skin() && design.arch > 0.0;
 		if (arched)
 		{
 			n.add_node("arch", design.arch, false, true);
@@ -169,8 +170,8 @@ namespace instrument
 			plate.plugArea = result["plugArea"];
 			plate.plugMass = result["plugMass"];
 		}
-		plate.wall = shape.wall;
-		plate.tension = shape.skin ? design.tension : 0.0;
+		plate.wall = wood.skin() ? 0.0 : shape.wall;
+		plate.tension = wood.skin() ? design.tension : 0.0;
 		return plate;
 	}
 
@@ -178,7 +179,7 @@ namespace instrument
 	// ringing on hard ground as the beam does. What does not ring with the string stays with the feet.
 	BridgeMotion BodySolver::bridge(const BodyDesign &design)
 	{
-		const auto &shape = shapeOf(design).bridge;
+		const auto &shape = body::bridgeOf(design.kind, design.carrier);
 		if (!(design.bridge > 0.0))
 			throw std::domain_error("a bridge without a thickness");
 		const double whole = shape.density * shape.width * shape.foot * design.bridge + shape.legs, exact = GRM_EXACT_SIGMA_DEX;
@@ -331,7 +332,7 @@ namespace instrument
 			port *= norm;
 			flow *= norm;
 			towards *= norm;
-			const double elastic = (wood + bone) * norm * norm, rubbed = (loss * wood + shape.bridge.loss * bone) / (wood + bone);
+			const double elastic = (wood + bone) * norm * norm, rubbed = (loss * wood + body::bridgeOf(design.kind, design.carrier).loss * bone) / (wood + bone);
 			// What the mode bends and what it blows settle how fast it swings, how fast it dies and how far it is heard. A body
 			// small against its wavelength sends air all round, a large one only in front of it.
 			const double hz = std::sqrt(squared) / (2.0 * PI);

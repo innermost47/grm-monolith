@@ -49,9 +49,9 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 
 void KeysPage::refreshMeend()
 {
-	const bool sitar = watcher.hasStringOptions() && watcher.stringSet() == instrument::Sitar;
-	show(*automatic, sitar);
-	show(*travel, sitar);
+	const bool pulls = watcher.hasStringOptions() && instrument::courses::pulledLayout(static_cast<instrument::StringSet>(watcher.stringSet()));
+	show(*automatic, pulls);
+	show(*travel, pulls);
 	automatic->setEnabled(instrument::legato(static_cast<instrument::Voicing>(read("voicing"))));
 	travel->setEnabled(automatic->isEnabled() && read(instrument::meend::AUTO_ID) == 0);
 }

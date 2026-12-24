@@ -17,18 +17,19 @@ namespace
 ModuleFace::ModuleFace(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }), power(context.state, prefix, ui::moduleColour(m)),
 	  body(context, m),
-	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
-	  stand(context, m, instrument::body::KIND_ID), table(context, prefix + instrument::body::WOOD_ID, ui::moduleColour(m)),
-	  sounds(context, m), played(ui::IconId::hand, "Play it here: a click on the drawing sounds it where it is touched. Off, the points of the drawing are pulled.", IconButton::Behaviour::toggle),
+	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1), material(context, m), exciter(context, prefix + "exciter", ui::moduleColour(m)),
+	  stand(context, m, instrument::body::KIND_ID), table(context, m, instrument::body::WOOD_ID), bridge(context, m, instrument::body::CARRIER_ID),
+	  sounds(context, m), dice(context, m), played(ui::IconId::hand, "Play it here: a click on the drawing sounds it where it is touched. Off, the points of the drawing are pulled.", IconButton::Behaviour::toggle),
 	  sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
-	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &played, &geom, &material, &exciter, &sides})
+	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &dice, &played, &geom, &material, &exciter, &sides})
 		addAndMakeVisible(part);
 	addChildComponent(stand);
 	addChildComponent(table);
+	addChildComponent(bridge);
 	addAndMakeVisible(body);
 	body.setGround(HEAD, CORNER, true);
 	body.toBack();
@@ -96,7 +97,7 @@ void ModuleFace::refreshPages()
 void ModuleFace::refresh()
 {
 	const bool off = watcher.bodyOff();
-	material.setEnabled(watcher.view("material").heard);
+	material.refresh(watcher);
 	exciter.setEnabled(!off);
 	const juce::String wanted(off ? std::string() : instrument::ModuleInstrument::suffix(geom.getChoice(), watcher.exciter(), ui.state.getRawParameterValue(prefix + "keytrack")->load() >= 0.5f));
 	if (instrument == nullptr ? wanted.isNotEmpty() : instrument->getParameterId() != prefix + wanted)
@@ -110,7 +111,9 @@ void ModuleFace::refresh()
 	}
 	stand.setVisible(!off && watcher.hasStringOptions() && !watcher.isPiano());
 	table.setVisible(stand.isVisible());
-	table.setEnabled(watcher.hasBody());
+	bridge.setVisible(stand.isVisible());
+	for (auto *part : {&table, &bridge})
+		part->setEnabled(watcher.hasBody());
 	refreshPages();
 	breath.refresh();
 	resized();
@@ -144,7 +147,14 @@ void ModuleFace::resized()
 	left.removeFromBottom(6);
 	if (stand.isVisible())
 	{
-		pair(left.removeFromBottom(PILL), stand, &table);
+		auto row = left.removeFromBottom(PILL);
+		const int third = (row.getWidth() - 16) / 3;
+		for (auto *part : {&stand, &table})
+		{
+			part->setBounds(row.removeFromLeft(third));
+			row.removeFromLeft(8);
+		}
+		bridge.setBounds(row);
 		left.removeFromBottom(6);
 	}
 	pair(left.removeFromBottom(PILL), geom, &material);
@@ -153,6 +163,8 @@ void ModuleFace::resized()
 	auto top = picture.reduced(12, 0).withTrimmedTop(juce::jlimit(0, 10, (picture.getHeight() - 32) / 2)).withHeight(32);
 	power.setBounds(top.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	sounds.setBounds(top.removeFromRight(32));
+	top.removeFromRight(6);
+	dice.setBounds(top.removeFromRight(32));
 	top.removeFromRight(6);
 	played.setBounds(top.removeFromRight(32));
 	body.setBounds(picture);

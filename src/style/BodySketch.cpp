@@ -32,6 +32,9 @@ namespace
 		case MATERIAL_MYLAR: return {0xffC4CBCF, Family::Glass};
 		case MATERIAL_GOATSKIN: return {0xffCFB58F, Family::Skin};
 		case MATERIAL_COCONUT: return {0xff5E4636, Family::Wood};
+		case MATERIAL_GUT: return {0xffD9BE86, Family::Plain};
+		case MATERIAL_SILK: return {0xffE6DDC0, Family::Plain};
+		case MATERIAL_SNAKESKIN: return {0xff8C7A4E, Family::Skin};
 		default: return {0xffD8D2C6, Family::Plain};
 		}
 	}

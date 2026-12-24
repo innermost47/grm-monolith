@@ -13,6 +13,6 @@ namespace instrument
 						  const Temperament &temperament = {});
 		// A raga without Pa leaves the string of the lower Pa out.
 		static bool hasPancham(int raga, bool includePa);
-		static double length(int wire); // m, from the bridge to its pin, wherever it is tuned
+		static double length(StringSet set, int wire); // m, from the bridge to its pin, wherever it is tuned
 	};
 }

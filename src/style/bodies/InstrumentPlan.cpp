@@ -19,8 +19,7 @@ namespace
 	float freeLength(int kind) { return static_cast<float>(instrument::body::SHAPES[kind].length); }
 	float bridgeOf(int kind)
 	{
-		const auto &s = instrument::body::SHAPES[kind];
-		return static_cast<float>(s.bridge.width / s.width);
+		return static_cast<float>(instrument::body::bridgeOf(kind, instrument::BridgeAsBuilt).width / instrument::body::SHAPES[kind].width);
 	}
 
 	std::vector<InstrumentPlan> plans()

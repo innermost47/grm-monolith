@@ -92,13 +92,14 @@ namespace grmtest
 				lightness += board.port[k] * board.port[k];
 			}
 			const TableModes table(BodySolver::plate(design));
-			const auto &shape = body::SHAPES[kind].bridge;
+			const auto &shape = body::bridgeOf(kind, BridgeAsBuilt);
+			const double seat = body::SHAPES[kind].seat;
 			const double foot = std::min(0.5 * shape.feet, 0.9 * BodySolver::plate(design).across);
 			double under = 0.0;
 			for (int k = 0; k < table.count(); ++k)
 			{
 				const auto pressed = [&](double x)
-				{ return (5.0 * table.at(k, x, shape.seat - 0.3872983346207417 * shape.foot) + 8.0 * table.at(k, x, shape.seat) + 5.0 * table.at(k, x, shape.seat + 0.3872983346207417 * shape.foot)) / 18.0; };
+				{ return (5.0 * table.at(k, x, seat - 0.3872983346207417 * shape.foot) + 8.0 * table.at(k, x, seat) + 5.0 * table.at(k, x, seat + 0.3872983346207417 * shape.foot)) / 18.0; };
 				under += std::pow(0.5 * ((1.0 + shape.lean) * pressed(foot) + (1.0 - shape.lean) * pressed(-foot)), 2) / table.squared(k);
 			}
 			// A plate over two feet bends as a beam: 48 E I / l^3, less towards a foot.

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "core/BodyConstants.hpp"
+#include "core/MaterialLibrary.h"
 #include "core/NetworkSolver.h"
 #include "core/NoteScaling.h"
 #include "core/ParameterRegistry.h"
@@ -38,7 +39,10 @@ namespace grmtest
 		{
 			constexpr double D = 0.43e-3, MU = 1.17e-3, T = 180.5, E = 1.95e11, ETA = 1.8e-5, RHO = 1.2;
 			const double section = PI * D * D / 4.0, inertia = PI * std::pow(D, 4.0) / 64.0;
-			const auto loss = WireLossSolver::solve(D, MU / section, E, T);
+			auto steel = MaterialLibrary::get(MATERIAL_STEEL);
+			steel.density = MU / section;
+			steel.young = E;
+			const auto loss = WireLossSolver::solve(D, steel, T);
 			double worst = 0.0;
 			for (const double hz : {90.0, 300.0, 1000.0, 3000.0, 7200.0})
 			{

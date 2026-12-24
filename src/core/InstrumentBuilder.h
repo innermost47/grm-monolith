@@ -3,6 +3,7 @@
 #pragma once
 #include <string>
 #include "KnobWriter.h"
+#include "models/Assembly.hpp"
 #include "models/DrumPad.hpp"
 
 namespace instrument
@@ -14,6 +15,7 @@ namespace instrument
 	public:
 		// `suffix`: the parameter that names the instrument (ModuleInstrument::suffix, or the singer).
 		static void choose(const KnobWriter &knobs, const std::string &suffix, int choice);
+		static void assemble(const KnobWriter &knobs, const Assembly &parts);
 		static void pads(const KnobWriter &knobs); // of a drum, each as it was built
 		static void pad(const KnobWriter &knobs, int index, const DrumPad &pad);
 
@@ -22,6 +24,9 @@ namespace instrument
 		static void bells(const KnobWriter &knobs, int id);
 		static void flute(const KnobWriter &knobs, int id);
 		static void strings(const KnobWriter &knobs, int set);
+		static void table(const KnobWriter &knobs, int wood);
+		static void bridge(const KnobWriter &knobs, int carrier);
+		static void restring(const KnobWriter &knobs, int matter);
 		static void body(const KnobWriter &knobs, int kind);
 	};
 }

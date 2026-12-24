@@ -36,7 +36,38 @@ def coconut():
     return icon
 
 
-ICONS = {"mat-goatskin": goatskin, "mat-coconut": coconut}
+def gut():
+    """A coil of twisted gut, tied in its middle."""
+    icon = Icon()
+    for r in (92, 70, 48):
+        icon.polyline([(128 + r * math.cos(2 * math.pi * i / 40), 128 + 0.62 * r * math.sin(2 * math.pi * i / 40)) for i in range(40)], closed=True)
+    icon.line(128, 60, 128, 196, 18)
+    return icon
+
+
+def silk():
+    """A cocoon and the thread drawn from it."""
+    icon = Icon()
+    oval = lambda k: [(112 + k * 66 * math.cos(2 * math.pi * i / 40), 112 + k * 46 * math.sin(2 * math.pi * i / 40)) for i in range(40)]
+    icon.polyline(oval(1.0), closed=True)
+    for turn in (-0.45, 0.0, 0.45):
+        half = 46 * math.sqrt(1 - turn * turn)
+        icon.polyline([(112 + 66 * turn - 10 * math.sin(math.pi * i / 12), 112 - half + 2 * half * i / 12) for i in range(13)], 9)
+    icon.polyline([(170 + 58 * i / 20, 134 + 66 * i / 20 + 14 * math.sin(2 * math.pi * i / 20)) for i in range(21)])
+    return icon
+
+
+def snakeskin():
+    """Scales, one row between two others."""
+    icon = Icon()
+    for row in range(3):
+        for column in range(3 if row % 2 == 0 else 2):
+            x, y = 60 + 68 * column + (34 if row % 2 else 0), 72 + 56 * row
+            icon.polyline([(x, y - 50), (x + 30, y), (x, y + 50), (x - 30, y)], closed=True)
+    return icon
+
+
+ICONS = {"mat-goatskin": goatskin, "mat-coconut": coconut, "mat-gut": gut, "mat-silk": silk, "mat-snakeskin": snakeskin}
 
 
 if __name__ == "__main__":

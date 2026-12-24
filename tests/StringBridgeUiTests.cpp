@@ -159,7 +159,9 @@ namespace
 		if (!strip)
 			return missing(__LINE__) == 0;
 		const auto told = [strip](int wire) { return strip->wire(wire - 1).getDescription(); };
-		bool ok = held(!b.acts("m1_tarab_level") && !b.acts("m1_tarab_gap_ms"), __LINE__);
+		bool ok = held(b.value("m1_tarab_enabled") == 1 && b.acts("m1_tarab_level"), __LINE__); // a sitar comes with them
+		b.press("m1_tarab_enabled", false);
+		ok &= held(!b.acts("m1_tarab_level") && !b.acts("m1_tarab_gap_ms"), __LINE__);
 		ok &= held(told(1).contains("D3 (62)") && strip->wire(0).getHeight() >= 100 && strip->getLocalBounds().contains(strip->wire(12).getBounds()), __LINE__);
 		b.press("m1_tarab_enabled", true);
 		auto *level = control<ParamKnob>(b.editor, "m1_tarab_level");

@@ -167,7 +167,7 @@ to off. The key assignment is a performance choice. Timing and direction
 come from the player's note-ons. Key release leaves the string ringing.
 
 The [wire network](STR-11A.md) supplies mass M in kg, length L in m,
-tension in N, dispersion and bridge coupling via SitarWireSolver.
+tension in N, dispersion and bridge coupling via FreeWireSolver.
 PluckSolver solves the [nail contact](PLUCK.md) in the GRM. Its constraint
 is t² k / m = π² / 4. With the guitar proxy m = 0.5 g and k = 3000 N/m,
 release takes about 0.641 ms. The nominal 1 mm footprint is a modelling

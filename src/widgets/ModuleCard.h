@@ -9,7 +9,9 @@
 #include "InstrumentName.h"
 #include "ModuleControlWatcher.h"
 #include "ModulePowerSwitch.h"
+#include "AssemblyDice.h"
 #include "InstrumentMenu.h"
+#include "MaterialMenu.h"
 #include "ModuleSoundButton.h"
 #include "ControlCell.h"
 #include "ParamIcon.h"
@@ -41,12 +43,15 @@ private:
 	ModulePowerSwitch power;
 	IconButton settings, fold;
 	ModuleSoundButton sounds;
+	AssemblyDice dice;
 	juce::TextButton focus, source;
 	InstrumentName name;
 	TarabBadge tarab;
 	BodyView body;
 	ParamIcon keys, steps, pitch; // what plays it, and whether its body follows the notes
-	ParamMenu geom, material, exciter;
+	ParamMenu geom;
+	MaterialMenu material;
+	ParamMenu exciter;
 	std::unique_ptr<ParamMenu> instrument;
 	std::string instrumentId;
 	std::vector<std::string> suffixes; // of the knobs

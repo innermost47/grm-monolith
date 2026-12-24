@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/Meend.h"
+#include "core/StringSetConstants.hpp"
 #include "core/Tuning.h"
 #include "core/PianoConstants.hpp"
 
@@ -14,6 +15,35 @@ namespace instrument
 		// A place on the instrument, seen from a string a finger makes `shorter`: the hand that plucks stays where it is, and
 		// never comes nearer to the finger than it is to the bridge on the open string.
 		double kept(double at, double shorter) { return std::clamp(at * shorter, at, std::max(at, 1.0 - at)); }
+	}
+
+	namespace
+	{
+		// The center setting uses the measured felt of this key. The extremes borrow the softest and hardest fits while
+		// retaining the key's mass.
+		HammerSpec feltOf(const PianoString *keys, const HammerSpec &measured, double hardness)
+		{
+			const double bias = (hardness - DEFAULT_HARDNESS) / DEFAULT_HARDNESS;
+			const auto &other = keys[bias < 0.0 ? 0 : piano::KEY_COUNT - 1].response.hammer;
+			auto felt = measured;
+			auto morph = [t = std::abs(bias)](double x, double y) { return x + t * (y - x); };
+			felt.stiffness = std::exp(morph(std::log(felt.stiffness), std::log(other.stiffness)));
+			felt.memory = morph(felt.memory, other.memory);
+			felt.exponent = morph(felt.exponent, other.exponent);
+			felt.relaxation = morph(felt.relaxation, other.relaxation);
+			return felt;
+		}
+
+		// The hammer a piano has for this note, on a string that is not its own: the same felt covers another share of it.
+		void strikeWithFelt(BodyModuleParams &q, const NoteMap &map, double hardness, double frequency)
+		{
+			if (map.hammers == nullptr)
+				return;
+			const auto key = std::clamp(std::lround(Tuning::noteOf(frequency)) - piano::FIRST_NOTE, 0L, piano::KEY_COUNT - 1L);
+			const auto &own = map.hammers[key];
+			q.piano.hammer = feltOf(map.hammers, own.response.hammer, hardness);
+			q.piano.hammer.widthFraction *= own.length / q.size;
+		}
 	}
 
 	BodyModuleParams NoteScaling::apply(const BodyModuleParams &params, const NoteMap &map, double frequency)
@@ -45,6 +75,7 @@ namespace instrument
 					q.pos = kept(params.pos, q.shorter);
 				q.pickup = kept(params.pickup, q.shorter);
 			}
+			strikeWithFelt(q, map, params.hardness, frequency);
 			return q;
 		}
 		const int lower = std::min(static_cast<int>(position), NOTE_MAP_SIZE - 2);
@@ -78,18 +109,8 @@ namespace instrument
 			const auto &course = key - index < 0.5 ? lo.response : hi.response;
 			q.piano.key = key - index < 0.5 ? index : index + 1;
 			q.piano.strings = course.strings;
-			q.piano.hammer = course.hammer;
-			// The center setting uses this key's measured felt. The extremes
-			// borrow the softest and hardest fits while retaining the key's mass.
-			const double bias = (params.hardness - DEFAULT_HARDNESS) / DEFAULT_HARDNESS;
-			const auto &other = map.pianoKeys[bias < 0.0 ? 0 : piano::KEY_COUNT - 1].response.hammer;
-			auto &felt = q.piano.hammer;
-			auto morph = [t = std::abs(bias)](double x, double y) { return x + t * (y - x); };
-			felt.stiffness = std::exp(morph(std::log(felt.stiffness), std::log(other.stiffness)));
-			felt.memory = morph(felt.memory, other.memory);
-			felt.exponent = morph(felt.exponent, other.exponent);
-			felt.relaxation = morph(felt.relaxation, other.relaxation);
-			felt.widthFraction *= amount;
+			q.piano.hammer = feltOf(map.pianoKeys, course.hammer, params.hardness);
+			q.piano.hammer.widthFraction *= amount;
 			q.piano.halfSpan = std::pow(course.halfSpan, amount);
 			q.piano.sharedDecay = loss * blend(lo.response.sharedDecay, hi.response.sharedDecay);
 			q.piano.decay = loss * blend(lo.response.decay, hi.response.decay);
@@ -100,6 +121,7 @@ namespace instrument
 				: (PARAM_POSITION_MAX - params.pos) / (PARAM_POSITION_MAX - DEFAULT_STRIKE_POSITION);
 			q.pos += amount * travel * offset;
 		}
+		strikeWithFelt(q, map, params.hardness, frequency);
 		return q;
 	}
 
@@ -109,7 +131,7 @@ namespace instrument
 			return;
 		const double ratio = std::exp2(params.bend / SEMITONES_PER_OCTAVE);
 		frequency *= ratio;
-		const bool fretless = map != nullptr && (map->stringSet == Violin || map->stringSet == Sarod);
+		const bool fretless = map != nullptr && courses::neckOf(map->stringSet) == Neck::Smooth;
 		if (isAirColumn(params.geom) || (params.geom == GEOM_STRING && fretless))
 			params.size /= ratio;
 		else if (params.geom == GEOM_STRING || params.geom == GEOM_MEMBRANE)

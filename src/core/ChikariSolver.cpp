@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ChikariSolver.h"
 #include <array>
-#include "core/SitarWireSolver.h"
+#include "core/FreeWireSolver.h"
 #include "core/PluckConstants.hpp"
 #include "core/PluckSolver.h"
 #include "core/StringSetConstants.hpp"
@@ -12,21 +12,26 @@ namespace instrument
 	namespace
 	{
 		// The key a wire is as long as: its pin does not move when it is tuned elsewhere.
-		int sizedAt(int wire) { return wire == chikari::PANCHAM ? SitarWireSolver::FULL_SCALE : tarab::DEFAULT_SA + chikari::OFFSETS[wire]; }
+		int sizedAt(StringSet set, int wire) { return wire == chikari::PANCHAM ? FreeWireSolver::FULL_SCALE : courses::INSTRUMENTS[set].sa + chikari::OFFSETS[wire]; }
 	}
 
 	bool ChikariSolver::hasPancham(int raga, bool includePa) { return includePa && tarab::DEGREES[raga][chikari::PA_DEGREE] == chikari::PA_INTERVAL; }
 
-	double ChikariSolver::length(int wire)
+	double ChikariSolver::length(StringSet set, int wire)
 	{
 		static const auto table = []
 		{
-			std::array<double, chikari::COUNT> lengths{};
-			for (int i = 0; i < chikari::COUNT; ++i)
-				lengths[static_cast<std::size_t>(i)] = SitarWireSolver::solve(tarab::DEFAULT_SA + chikari::OFFSETS[i], chikari::GAUGE_MM[i], sizedAt(i)).length;
+			std::array<std::array<double, chikari::COUNT>, StringSetCount> lengths{};
+			for (int s = 0; s < StringSetCount; ++s)
+			{
+				const auto set = static_cast<StringSet>(s);
+				for (int i = 0; courses::hasChikari(set) && i < chikari::COUNT; ++i)
+					lengths[static_cast<std::size_t>(s)][static_cast<std::size_t>(i)] =
+						FreeWireSolver::solve(courses::openScale(set), courses::INSTRUMENTS[set].sa + chikari::OFFSETS[i], chikari::GAUGE_MM[i], sizedAt(set, i)).length;
+			}
 			return lengths;
 		}();
-		return table.at(static_cast<std::size_t>(wire));
+		return table.at(static_cast<std::size_t>(set)).at(static_cast<std::size_t>(wire));
 	}
 
 	void ChikariSolver::apply(NoteMap &map, int raga, int tonic, bool enabled, bool includePa, const Temperament &temperament)
@@ -41,7 +46,7 @@ namespace instrument
 			if (i == chikari::PANCHAM && !hasPancham(raga, includePa))
 				continue;
 			const int offset = chikari::OFFSETS[i];
-			map.chikari.wires[i] = SitarWireSolver::solve(tonic + offset, chikari::GAUGE_MM[i], sizedAt(i)).tuned(temperament.ratio(tonic + offset));
+			map.chikari.wires[i] = FreeWireSolver::solve(courses::openScale(map.stringSet), tonic + offset, chikari::GAUGE_MM[i], sizedAt(map.stringSet, i)).tuned(temperament.ratio(tonic + offset));
 		}
 		if (!enabled)
 			return;

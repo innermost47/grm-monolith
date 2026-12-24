@@ -17,7 +17,7 @@ ONE_WIRE, PER_STRING, SLIDING = 2, 3, 4      # Voicing
 PLATE_AND_AIR = 2                            # StringBridge
 FINGER_PAD, MIZRAB, NYLON_PICK, JAVA = 1, 3, 4, 8  # pluck::Tool; nylon stands for the hard plastic nails of the right hand
 BODIES = ["No body", "Sitar body", "Tanpura body", "Sarod body", "Guitar body", "Guzheng body"]  # BodyKind
-WOODS = ["Tun", "Teak", "Spruce", "RedCedar", "Paulownia", "Goatskin"]                            # TableWoods
+WOODS = ["Tun", "Teak", "Spruce", "RedCedar", "Paulownia", "Goatskin", "Snakeskin"]               # TableWoods
 MUTED = -48.0  # dB, the pickup of the sympathetic strings: only the table is heard
 
 
@@ -26,9 +26,10 @@ def body(name):
     with open(os.path.join(ROOT, "src", "core", "BodyConstants.hpp"), encoding="utf-8") as f:
         code = f.read()
     *_, bridge, wood, width, thickness, arch, tension, depth, hole = [v.strip() for v in re.search(r'\{"%s", ([^}]*)\}' % name, code).group(1).split(",")]
-    plate = re.search(r"BridgeShape %s\{([^}]*)\}" % bridge, code).group(1).split(",")[-1]
+    number = lambda value: float(value if value[0].isdigit() else re.search(r"\b%s = ([\d.]+)" % value, code).group(1))
+    plate = re.search(r'\{"%s bridge", ([^{]*), \{' % bridge.removeprefix("Bridge"), code).group(1).split(",")[-1]
     return {"body_kind": BODIES.index(name), "body_wood": WOODS.index(wood.split("::")[1]), "body_width": 100 * float(width),
-            "body_thickness": 1000 * float(thickness), "body_arch": 1000 * float(arch), "body_tension": tension, "body_depth": 100 * float(depth),
+            "body_thickness": 1000 * number(thickness), "body_arch": 1000 * float(arch), "body_tension": tension, "body_depth": 100 * float(depth),
             "body_hole": 100 * float(hole), "body_bridge": 1000 * float(plate)}
 
 

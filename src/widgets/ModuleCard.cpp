@@ -14,7 +14,7 @@
 
 namespace
 {
-	constexpr int HEAD = 42, NAMES = 128, PILL = 38, GAP = 6, PAD = 9, LEAST_COLUMNS = 3, COLUMN = 104, ROWS = 3, FOLD = 24, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
+	constexpr int HEAD = 42, NAMES = 128, PILL = 38, GAP = 6, PAD = 9, LEAST_COLUMNS = 3, COLUMN = 104, ROWS = 3, FOLD = 24, SMALL_GAP = 6, KNOB_ROW = ParamKnob::WITH_VALUE, GESTURES = 118;
 	constexpr int ROUTE = 22, ROUTES_GAP = 4, ROUTES_FOOT = 5; // px
 	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
@@ -40,13 +40,13 @@ namespace
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
 	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"),
-	  fold(ui::IconId::foldCard, "Fold this module into a column. The others take its room."), sounds(context, m),
+	  fold(ui::IconId::foldCard, "Fold this module into a column. The others take its room."), sounds(context, m), dice(context, m),
 	  focus(instrument::MODULE_NAMES[m]), name(context, m), tarab(context, m), body(context, m),
 	  keys(context, prefix + "keyboard", ui::moduleColour(m), ui::IconId::roll, "The keys of the keyboard play it"),
 	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
 	  pitch(context, prefix + "keytrack", ui::moduleColour(m), ui::IconId::routePitch, "Follows the notes: its body is tuned to each key; off, every key plays the body as it is"),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
-	  material(context, prefix + "material", ui::moduleColour(m)), exciter(context, prefix + "exciter", ui::moduleColour(m)),
+	  material(context, m), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, m, GestureSlot::Layout::Card)
 {
 	setName(prefix + "card");
@@ -54,8 +54,11 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	settings.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	sounds.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	fold.setName(prefix + "fold_card");
-	fold.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-	fold.setAlpha(0.6f);
+	for (auto *small : std::initializer_list<IconButton *>{&fold, &dice})
+	{
+		small->setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+		small->setFaint(true);
+	}
 	fold.onClick = [this] { if (onFold) onFold(); };
 	settings.onClick = [this] { ModulePages::open(ui, module, ModulePages::instrumentOf(watcher)); };
 	focus.setTooltip("Open this module in Focus");
@@ -68,7 +71,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	body.setGround(HEAD, ui::PANEL_CORNER, false); // round like the card at the top
 	geom.onPick = [this] { power.switchOn(); };
-	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &fold, &sounds, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
+	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &fold, &sounds, &dice, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	addChildComponent(tarab);
@@ -91,7 +94,7 @@ void ModuleCard::refresh()
 		route->setVisible(!off);
 	steps.setEnabled(!watcher.playsItself());
 	tarab.setVisible(!off && watcher.hasTarab());
-	material.setEnabled(watcher.view("material").heard);
+	material.refresh(watcher);
 	geom.setAlpha(off ? 0.5f : 1.0f);
 	exciter.setEnabled(!off);
 	gestures.setEnabled(!off && watcher.hasDirectInput());
@@ -155,8 +158,9 @@ void ModuleCard::resized()
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	layRoutes();
-	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).reduced(PAD + 2, 0).withTrimmedRight(FOLD)); // under its switch
+	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).reduced(PAD + 2, 0).withTrimmedRight(2 * FOLD + SMALL_GAP)); // under its switch
 	fold.setBounds(body.getRight() - PAD - FOLD - 3, HEAD, FOLD, FOLD); // under the settings
+	dice.setBounds(fold.getBounds().translated(-FOLD - SMALL_GAP, 0));
 	head.reduce(PAD, 0);
 	power.setBounds(head.removeFromLeft(44).withSizeKeepingCentre(44, 24));
 	settings.setBounds(head.removeFromRight(30).withSizeKeepingCentre(30, 30));

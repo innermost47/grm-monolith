@@ -12,6 +12,6 @@ public:
 	void refresh() override;
 
 private:
-	ParamMenu *wood = nullptr;
+	ParamMenu *wood = nullptr, *carrier = nullptr;
 	juce::Component *response = nullptr;
 };

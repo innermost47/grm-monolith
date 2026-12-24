@@ -68,12 +68,12 @@ namespace grmtest
 					ok = expect(false, "the strings of set %.0f lie as they should", set);
 			}
 			ok = expect(ok, "every set lies in order on its instrument, no string over another");
-			const auto drones = StringLayout::drones(0, true);
+			const auto drones = StringLayout::drones(Sitar, 0, true);
 			ok &= expect(std::abs(drones[0].length / drones[1].length - 1.5) < 0.02 && std::abs(drones[1].length / drones[2].length - 2.0) < 0.02,
 						 "the strings of the rhythm end on their pins, %.3f, %.3f and %.3f m from the bridge", drones[0].length, drones[1].length, drones[2].length);
 			constexpr int MALKAUNS = 4;
-			ok &= expect(StringLayout::drones(MALKAUNS, true)[chikari::PANCHAM].length == 0.0, "a raga without Pa leaves the string of Pa out");
-			const auto tarabs = StringLayout::sympathetic(0, tarab::DEFAULT_SA, std::vector<int>(tarab::CAPACITY, tarab::AUTOMATIC));
+			ok &= expect(StringLayout::drones(Sitar, MALKAUNS, true)[chikari::PANCHAM].length == 0.0, "a raga without Pa leaves the string of Pa out");
+			const auto tarabs = StringLayout::sympathetic(Sitar, 0, tarab::DEFAULT_SA, std::vector<int>(tarab::CAPACITY, tarab::AUTOMATIC));
 			bool shorter = true;
 			int there = 0;
 			for (const auto &string : tarabs)
@@ -149,7 +149,7 @@ namespace grmtest
 			rig.play(1.0);
 			const auto &strings = rig.light().strings;
 			const int first = brightest(strings.sympathetic);
-			const auto laid = StringLayout::sympathetic(0, tarab::DEFAULT_SA, std::vector<int>(tarab::CAPACITY, tarab::AUTOMATIC));
+			const auto laid = StringLayout::sympathetic(Sitar, 0, tarab::DEFAULT_SA, std::vector<int>(tarab::CAPACITY, tarab::AUTOMATIC));
 			const double ratio = laid[static_cast<std::size_t>(first)].hz / Tuning::noteFrequency(tarab::DEFAULT_SA);
 			return expect(strings.sympathetic[static_cast<std::size_t>(first)].power > 0.0f && std::abs(ratio - std::round(ratio)) < 0.01 && std::round(ratio) >= 1.0,
 						  "a sympathetic string answers a note that is %.0f time its pitch", ratio);

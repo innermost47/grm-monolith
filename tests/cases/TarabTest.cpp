@@ -69,10 +69,10 @@ namespace grmtest
 			const auto &steel = MaterialLibrary::get(MATERIAL_STEEL);
 			const double d = tarab::GAUGE_MM * courses::MM;
 			const double mu = steel.density * PI * d * d / 4.0;
-			const auto &ref = TarabSolver::wire(courses::SITAR_KEYS[3]);
+			const auto &ref = TarabSolver::wire(Sitar, courses::SITAR_KEYS[3]);
 			for (int k = 0; k < MIDI_KEY_COUNT; ++k)
 			{
-				const auto &w = TarabSolver::wire(k);
+				const auto &w = TarabSolver::wire(Sitar, k);
 				const double hz = std::sqrt(w.tension / mu) / (2.0 * w.length);
 				const double B = PI * PI * PI * steel.young * std::pow(d, 4) / (64.0 * w.tension * w.length * w.length);
 				if (!(std::abs(w.hz / Tuning::noteFrequency(k) - 1.0) < GOLDEN_TOLERANCE &&

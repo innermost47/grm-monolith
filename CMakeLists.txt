@@ -159,7 +159,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/JawariContact.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TarabSolver.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SitarWireSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FreeWireSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/WireLossSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ChikariSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ChikariStrings.cpp
@@ -217,6 +217,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternCue.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternStore.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MelodyDraw.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AssemblyDraw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HeardSteps.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MusicalScales.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/TrackPattern.cpp
@@ -402,6 +403,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModulePowerSwitch.cpp
     src/widgets/ModuleShelf.cpp
     src/widgets/ModuleSoundButton.cpp
+    src/widgets/AssemblyDice.cpp
+    src/widgets/MaterialMenu.cpp
     src/widgets/ModuleTabs.cpp
     src/widgets/ModuleViews.cpp
     src/widgets/InstrumentName.cpp

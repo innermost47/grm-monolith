@@ -30,6 +30,9 @@ public:
 	bool isLit() const { return waiting ? lit : getToggleState(); }
 	// What it asked for comes later: until then it shows what is coming, and `nowLit` makes it blink.
 	void setWaiting(bool isWaiting, bool nowLit);
+	// One of the least of its view: paler until the pointer is on it. (Component::setAlpha would redraw it through a layer of its own.)
+	void setFaint(bool isFaint) { faint = isFaint; }
+	bool isFaint() const { return faint; }
 
 protected:
 	void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
@@ -37,7 +40,7 @@ protected:
 private:
 	ui::IconId icon;
 	std::optional<ui::IconId> iconWhenOn;
-	bool waiting = false, lit = false;
+	bool waiting = false, lit = false, faint = false;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(IconButton)
 };

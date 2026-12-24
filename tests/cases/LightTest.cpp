@@ -10,6 +10,7 @@
 #include "light/PitchColour.h"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
+#include "models/StringBridge.hpp"
 #include "support/ExactSpectrum.h"
 #include "support/LightRig.h"
 
@@ -66,7 +67,8 @@ namespace grmtest
 			bool ok = true;
 			for (int body : {static_cast<int>(BodySitar), static_cast<int>(BodyGuitar)})
 			{
-				auto rig = rigOf(GEOM_STRING, ExciterPluck, body);
+				// On a flat edge: a jawari pushes the body by its contact too, and that push belongs to no partial.
+				LightRig rig({{"geom", GEOM_STRING}, {"exciter", ExciterPluck}, {body::KIND_ID, static_cast<float>(body)}, {"string_bridge", FixedBridge}});
 				rig.engine->noteOn(KEY, 0.8f);
 				rig.play(0.4);
 				const auto length = static_cast<std::size_t>(WINDOW * DEFAULT_SAMPLE_RATE);

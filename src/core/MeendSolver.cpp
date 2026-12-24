@@ -17,6 +17,15 @@ namespace instrument
 {
 	namespace
 	{
+		// The wire of the main string of a sitar, on which the pull of a finger was observed.
+		OpenString observed() { return StringSetSolver::wire(Sitar, courses::SITAR_COUNT - 1); }
+
+		double tensionOf(const OpenString &wire)
+		{
+			const double wave = 2.0 * wire.length * wire.hz;
+			return wire.tension > 0.0 ? wire.tension : MaterialLibrary::get(wire.material).density * PI * wire.diameter * wire.diameter / 4.0 * wave * wave;
+		}
+
 		// The pull at which `relation` (a function of the pull) vanishes, between rest and the parda's end.
 		template <class Relation>
 		double solvePull(Relation relation)
@@ -31,9 +40,8 @@ namespace instrument
 		}
 	}
 
-	MeendLaw MeendSolver::fretted(int wire, double hz, double &tension)
+	MeendLaw MeendSolver::fretted(const OpenString &ref, double hz, double &tension)
 	{
-		const auto ref = StringSetSolver::wire(Sitar, wire);
 		const auto &material = MaterialLibrary::get(ref.material);
 		const double area = PI * ref.diameter * ref.diameter / 4.0;
 		grm::Network network;
@@ -61,13 +69,12 @@ namespace instrument
 
 	double MeendSolver::requiredForce(double availableTravel)
 	{
-		const int main = courses::SITAR_COUNT - 1;
-		const double open = StringSetSolver::wire(Sitar, main).hz;
+		const auto main = observed();
 		double easiest = std::numeric_limits<double>::infinity();
 		for (int parda = 1; parda <= meend::PARDA_COUNT; ++parda)
 		{
 			double tension = 0.0;
-			const auto law = fretted(main, open * std::exp2(parda / SEMITONES_PER_OCTAVE), tension);
+			const auto law = fretted(main, main.hz * std::exp2(parda / SEMITONES_PER_OCTAVE), tension);
 			if (Meend::pitchRatio(law, availableTravel) < meend::OBSERVED_RATIO)
 				continue;
 			const double pull = solvePull([law](double d) { return std::log10(Meend::pitchRatio(law, d) / meend::OBSERVED_RATIO); });
@@ -103,7 +110,7 @@ namespace instrument
 			static const double distance = []
 			{
 				double tension = 0.0;
-				const auto law = fretted(courses::SITAR_COUNT - 1, Tuning::noteFrequency(meend::REFERENCE_KEY), tension);
+				const auto law = fretted(observed(), Tuning::noteFrequency(meend::REFERENCE_KEY), tension);
 				const double ratio = std::exp2(meend::WHOLE_TONE / SEMITONES_PER_OCTAVE);
 				return solvePull([=](double d) { return std::log10(Meend::pitchRatio(law, d) / ratio); });
 			}();
@@ -131,12 +138,14 @@ namespace instrument
 
 	MeendLaw MeendSolver::pressed(const OpenString &wire, double tension)
 	{
-		const auto &steel = MaterialLibrary::get(MATERIAL_STEEL);
+		// Only the core of a wound string stretches.
+		const auto &pulled = MaterialLibrary::get(wire.core > 0.0 ? MATERIAL_STEEL : wire.material);
+		const double thick = wire.core > 0.0 ? wire.core : wire.diameter;
 		MeendLaw law;
 		law.kind = MeendKind::Press;
 		law.speaking = wire.length;
 		law.behind = courses::guzhengRail(wire.length) - wire.length;
-		law.stiffness = steel.young * PI * wire.core * wire.core / (4.0 * tension);
+		law.stiffness = pulled.young * PI * thick * thick / (4.0 * tension);
 		const double ceiling = std::exp2(meend::PRESS_SEMITONES / SEMITONES_PER_OCTAVE);
 		law.reach = solvePull([law, ceiling](double d) { return std::log10(Meend::pitchRatio(law, d) / ceiling); });
 		return law;
@@ -146,25 +155,25 @@ namespace instrument
 	{
 		map.timing = {};
 		std::fill(std::begin(map.meend), std::end(map.meend), MeendLaw{});
-		if (map.active && map.stringSet == Guzheng)
+		if (map.active && courses::pressedLayout(map.stringSet))
 		{
 			for (int k = 0; k < NOTE_MAP_SIZE; ++k)
 			{
 				const double hz = Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + k);
-				const auto wire = StringSetSolver::wire(Guzheng, StringSetSolver::select(Guzheng, hz, params.stringCourse));
-				map.meend[k] = pressed(wire, wire.tension * hz * hz / (wire.hz * wire.hz));
+				const auto wire = StringSetSolver::wire(map.stringSet, StringSetSolver::select(map.stringSet, hz, params.stringCourse), params.matter);
+				map.meend[k] = pressed(wire, tensionOf(wire) * hz * hz / (wire.hz * wire.hz));
 			}
 			return;
 		}
-		if (!map.active || map.stringSet != Sitar)
+		if (!map.active || !courses::pulledLayout(map.stringSet))
 			return;
 		const double force = fingerForce();
 		const double ceiling = std::exp2(meend::MAX_SEMITONES / SEMITONES_PER_OCTAVE);
 		for (int k = 0; k < NOTE_MAP_SIZE; ++k)
 		{
 			const double hz = Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + k);
-			const int wire = StringSetSolver::select(Sitar, hz, params.stringCourse);
-			if (wire < 0 || !(hz > StringSetSolver::wire(Sitar, wire).hz))
+			const auto wire = StringSetSolver::wire(map.stringSet, StringSetSolver::select(map.stringSet, hz, params.stringCourse), params.matter);
+			if (!(hz > wire.hz))
 				continue; // an open string has no parda to pull it along
 			double tension = 0.0;
 			auto law = fretted(wire, hz, tension);

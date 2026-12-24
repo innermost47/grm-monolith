@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModuleInstrument.h"
+#include "core/BodyConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/StringSetConstants.hpp"
 #include "core/VocalConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
@@ -21,6 +23,16 @@ namespace instrument
 			// The first choice of a menu is a body left as it is; a voice always has a style.
 			const std::string named = !menu.empty() && (choice(menu) > 0 || menu == vocal::STYLE_ID) ? menu : "geom";
 			return {named, choice(named)};
+		}
+
+		// Strings on another body than theirs: both are named.
+		std::string elsewhere(const ModuleInstrument::Reader &value, const std::string &suffix, int choice)
+		{
+			const int kind = static_cast<int>(value(body::KIND_ID) + 0.5f);
+			if (suffix != "string_set" || choice == GenericStrings || !body::known(kind) || kind == courses::INSTRUMENTS[choice].body)
+				return {};
+			const std::string name = body::SHAPES[kind].name;
+			return " / " + name.substr(0, name.find(' '));
 		}
 	}
 
@@ -47,7 +59,7 @@ namespace instrument
 		const auto id = ParameterRegistry::modulePrefix(0) + suffix;
 		for (const auto &def : ParameterRegistry::definitions())
 			if (def.id == id)
-				return def.choices.at(static_cast<std::size_t>(choice));
+				return def.choices.at(static_cast<std::size_t>(choice)) + elsewhere(value, suffix, choice);
 		return {};
 	}
 

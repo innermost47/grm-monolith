@@ -14,6 +14,7 @@ public:
 private:
 	StringCourseMenu *course = nullptr;
 	ParamSwitch *drone = nullptr;
+	ParamMenu *top = nullptr, *tool = nullptr;
 	std::vector<ParamSwitch *> piano;
 	int strings = -1;
 };

@@ -29,6 +29,7 @@
 #include "core/NoteDelayConstants.hpp"
 #include "core/NoteMapSolver.h"
 #include "core/PianoScaleSolver.h"
+#include "core/HammerConstants.hpp"
 #include "core/SoundboardSolver.h"
 #include "core/StringSetSolver.h"
 #include "core/StringBridgeSolver.h"
@@ -134,11 +135,16 @@ namespace instrument
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
+			const bool pianoStrings = m.exciter == ExciterStrike && s[p + "shape"] > 0.0f;
+			m.matter = m.geom == GEOM_STRING && m.keytrack && !pianoStrings ? courses::matterOf(m.stringSet, static_cast<int>(s.get(p + courses::MATTER_ID, 0.0f)), m.material) : courses::AS_BUILT;
+			if (m.matter != courses::AS_BUILT)
+				m.material = m.matter;
 			m.voicing = static_cast<Voicing>(readChoice(s, p + "voicing"));
 			m.stringBridge = static_cast<StringBridge>(readChoice(s, p + "string_bridge"));
 			m.jawariCurve = s.get(p + bridge::CURVE_ID, 1.0f);
 			m.jawariThread = static_cast<int>(std::lround(s.get(p + bridge::THREAD_ID, 0.0f)));
 			m.body = BodyDesigns::read([&s, &p](const std::string &knob) { return static_cast<double>(s[p + knob]); });
+			m.felt = m.geom == GEOM_STRING && m.exciter == ExciterStrike && !pianoStrings && s.get(p + hammer::TOOL_ID, 0.0f) >= 0.5f;
 			m.boardSolo = s[p + "board_solo"] >= 0.5f;
 			m.lidShadow = s[p + "lid_closed"] >= 0.5f && s[p + "player_side"] < 0.5f;
 			m.shape = s[p + "shape"];
@@ -328,6 +334,8 @@ namespace instrument
 				map.lidDepth = m.lidShadow ? m.shape * (1.0 - map.soundboard->closedGain) : 0.0;
 				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
 			}
+			if (m.felt && outModel.noteMaps[i].active)
+				outModel.noteMaps[i].hammers = PianoScaleSolver::reference().data();
 			if (outModel.noteMaps[i].active && courses::oneNoteAString(outModel.noteMaps[i].stringSet) && m.voicing == Voicing::Poly)
 				outModel.modules[i].voicing = Voicing::PerWire;
 			StringBridgeSolver::apply(m, outModel.noteMaps[i]);
@@ -336,7 +344,7 @@ namespace instrument
 			const auto prefix = ParameterRegistry::modulePrefix(i);
 			outModel.modules[i].autoTanpura = map.active && map.stringSet == Tanpura &&
 				settings.get(prefix + AUTO_TANPURA_ID, 0.f) >= 0.5f;
-			if (map.active && map.stringSet == Sitar && legato(m.voicing))
+			if (map.active && courses::pulledLayout(map.stringSet) && legato(m.voicing))
 			{
 				const bool automatic = settings.get(prefix + meend::AUTO_ID, 1.f) >= 0.5f;
 				map.timing = MeendSolver::timing(automatic ? 0.0 : settings.get(prefix + meend::TIME_ID, meend::DEFAULT_MS));
@@ -345,10 +353,10 @@ namespace instrument
 			ChikariSolver::apply(map, readChoice(settings, prefix + tarab::RAGA_ID), readChoice(settings, prefix + tarab::TONIC_ID),
 				m.isPlayed() && settings[prefix + chikari::ENABLE_ID] >= 0.5f, settings[prefix + chikari::PA_ID] >= 0.5f, outModel.temperaments[i]);
 			TarabSolver::apply(settings, prefix, m, map, outModel.temperaments[i]);
-			// Reserve the bass below the open melody wire only on the sitar module.
-			const bool reserveBass = map.stringSet == Sitar && map.active &&
+			// An instrument with open strings beside its melody gives them its low keys.
+			const bool reserveBass = map.active && courses::hasChikari(map.stringSet) &&
 				(map.chikari.enabled || map.tarab.play || map.tarab.rates.slow > 0.0);
-			map.melodyFloor = reserveBass ? courses::SITAR_KEYS[courses::SITAR_COUNT - 1] : MIDI_NOTE_MIN;
+			map.melodyFloor = reserveBass ? StringSetSolver::openKey(map.stringSet, courses::INSTRUMENTS[map.stringSet].melody[map.tarab.play]) : MIDI_NOTE_MIN;
 			map.gestures.fill(0);
 			for (int j = 0; j < sitar::COUNT; ++j)
 			{

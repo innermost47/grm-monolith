@@ -71,6 +71,39 @@ namespace instrument
 		}
 	}
 
+	OpenString StringSetSolver::wire(StringSet set, int i, int matter)
+	{
+		auto string = wire(set, i);
+		if (matter == courses::AS_BUILT)
+			return string;
+		const double wave = 2.0 * string.length * string.hz, density = MaterialLibrary::get(matter).density;
+		const double mass = string.diameter > 0.0 ? MaterialLibrary::get(string.material).density * PI * string.diameter * string.diameter / 4.0
+												  : string.tension / (wave * wave);
+		grm::Network network;
+		network.add_node("mass", mass);
+		network.add_node("diameter", std::sqrt(4.0 * mass / (PI * density)));
+		network.add_log("same pull", {{"mass", 1.0}}, std::log10(mass), GRM_EXACT_SIGMA_DEX);
+		network.add_log("round string", {{"mass", 1.0}, {"diameter", -2.0}}, std::log10(PI * density / 4.0), GRM_EXACT_SIGMA_DEX);
+		const auto solved = network.solve();
+		if (!solved.converged || !(solved.cost <= 1.0))
+			throw std::domain_error("Unresolved string of another matter");
+		return {string.hz, string.length, 0.0, solved["diameter"], matter};
+	}
+
+	int StringSetSolver::openKey(StringSet set, int index) { return static_cast<int>(std::lround(Tuning::noteOf(wire(set, index).hz))); }
+
+	namespace
+	{
+		WireLoss ownLoss(const OpenString &string)
+		{
+			if (!(string.diameter > 0.0))
+				return {};
+			const auto &matter = MaterialLibrary::get(string.material);
+			const double speed = 2.0 * string.length * string.hz, mu = PI * string.diameter * string.diameter * matter.density / 4.0;
+			return WireLossSolver::solve(string.diameter, matter, mu * speed * speed);
+		}
+	}
+
 	const WireLoss &StringSetSolver::loss(StringSet set, int index)
 	{
 		static const auto table = []
@@ -78,12 +111,7 @@ namespace instrument
 			std::array<std::vector<WireLoss>, StringSetCount> losses;
 			for (int s = 0; s < StringSetCount; ++s)
 				for (int i = 0; i < count(static_cast<StringSet>(s)); ++i)
-				{
-					const auto own = wire(static_cast<StringSet>(s), i);
-					const auto &metal = MaterialLibrary::get(own.material);
-					const double speed = 2.0 * own.length * own.hz, mu = PI * own.diameter * own.diameter * metal.density / 4.0;
-					losses[static_cast<std::size_t>(s)].push_back(own.diameter > 0.0 ? WireLossSolver::solve(own.diameter, metal.density, metal.young, mu * speed * speed) : WireLoss{});
-				}
+					losses[static_cast<std::size_t>(s)].push_back(ownLoss(wire(static_cast<StringSet>(s), i)));
 			return losses;
 		}();
 		return table.at(static_cast<std::size_t>(set)).at(static_cast<std::size_t>(index));
@@ -117,11 +145,19 @@ namespace instrument
 	{
 		// Separate the observed full-length wire from its speaking segment.
 		// A string can be specified by either open tension or measured gauge.
+		const bool built = params.matter == courses::AS_BUILT;
+		std::vector<OpenString> strings;
+		std::vector<WireLoss> losses;
+		for (int i = 0; i < count(params.stringSet); ++i)
+		{
+			strings.push_back(wire(params.stringSet, i, params.matter));
+			losses.push_back(built ? loss(params.stringSet, i) : ownLoss(strings.back()));
+		}
 		for (int k = 0; k < NOTE_MAP_SIZE; ++k)
 		{
 			const double hz = Tuning::noteFrequency(NOTE_MAP_LOWEST_NOTE + k);
 			const int index = select(params.stringSet, hz, params.stringCourse);
-			const auto ref = wire(params.stringSet, index);
+			const auto &ref = strings.at(static_cast<std::size_t>(index));
 			const bool stopped = !courses::openLayout(params.stringSet) && hz > ref.hz;
 			grm::Network network;
 			network.add_node("mu", PI * params.density * DEFAULT_BODY_THICKNESS * DEFAULT_BODY_THICKNESS / 4.0);
@@ -154,7 +190,7 @@ namespace instrument
 				map.notes[k].bending = std::pow(ref.core / solved["diameter"], 4.0);
 			if (stopped)
 				map.notes[k].open = ref.hz;
-			map.notes[k].loss = loss(params.stringSet, index).resized(1.0, solved["tension"] / solved["openT"]);
+			map.notes[k].loss = losses[static_cast<std::size_t>(index)].resized(1.0, solved["tension"] / solved["openT"]);
 			map.notes[k].string = index;
 		}
 		map.stringSet = params.stringSet;

@@ -62,9 +62,9 @@ namespace instrument
 		{
 			static const std::map<std::string, const char *> names = {{body::KIND_ID, "Body"}, {body::WOOD_ID, "Table"}, {body::WIDTH_ID, "Table Width"},
 				{body::THICKNESS_ID, "Thickness"}, {body::ARCH_ID, "Arch"}, {body::TENSION_ID, "Skin Tension"}, {body::DEPTH_ID, "Bowl Depth"},
-				{body::HOLE_ID, "Sound Hole"}, {body::SEAT_ID, "Bridge Seat"}, {body::BRIDGE_ID, "Bridge Height"}, {body::LISTEN_ID, "String / Body"}};
+				{body::HOLE_ID, "Sound Hole"}, {body::SEAT_ID, "Bridge Seat"}, {body::BRIDGE_ID, "Bridge Height"}, {body::LISTEN_ID, "String / Body"}, {body::CARRIER_ID, "Bridge"}};
 			const bool string = context.geom == GEOM_STRING && context.keytrack && !context.piano, built = string && body::known(context.body);
-			const bool skin = built && body::SHAPES[context.body].skin;
+			const bool skin = built && TableWoods::get(context.table).skin();
 			const bool heard = suffix == body::KIND_ID ? string : suffix == body::ARCH_ID ? built && !skin : suffix == body::TENSION_ID ? skin : built;
 			return {names.at(suffix), suffix, heard};
 		}
@@ -99,7 +99,7 @@ namespace instrument
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
 		if (suffix == bridge::CURVE_ID)
 			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && !context.piano &&
-				bridge::usesJawari(context.stringBridge, context.stringSet)};
+				bridge::topOf(context.stringBridge, context.stringSet, context.body, context.carrier).jawari};
 		if (suffix.rfind("lip_", 0) == 0)
 		{
 			const auto gone = {LIPS_VOWEL_ID, LIPS_AMOUNT_ID, LIPS_MOUTH_ID};

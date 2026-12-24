@@ -44,10 +44,12 @@ namespace instrument
 		double harmonic = vocal::DEFAULT_PARTIAL; // F2 / F0 of an overtone voice
 		double meend = 0.0; // sitar pull, as a share of the note's reach (MIDI pitch wheel)
 		StringSet stringSet = GenericStrings;
+		int matter = -1; // of every string of that set, MaterialId, or as it is built with them (courses::AS_BUILT)
 		StringBridge stringBridge = FollowStringSet;
 		double jawariCurve = 1.0;
 		int jawariThread = 0;
 		BodyDesign body; // under the bridge of a string
+		bool felt = false; // struck by the hammer of a piano, whatever the strings (hammer::Felt)
 		int stringCourse = 0;
 		Voicing voicing = Voicing::Poly;
 		int drum = DrumFree;

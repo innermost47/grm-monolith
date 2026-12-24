@@ -46,6 +46,8 @@ private:
 	const InstrumentPlan &plan;
 	const juce::Colour wood, bowl;
 	const bool skin;
+	const float spread, bearing; // half widths of what carries the strings and of the whole bridge, for half a table of 1
+	const juce::Colour carved;	 // the bridge
 	float unit = 0.0f, stretch = 1.0f;	// px of half a table; how much longer a box grows with its strings
 	float nut = 0.0f, seat = 0.0f;		// px along the strings from the middle of the table, towards the tail
 	juce::AffineTransform turned;

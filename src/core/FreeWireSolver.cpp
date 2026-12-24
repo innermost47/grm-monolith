@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "core/SitarWireSolver.h"
+#include "core/FreeWireSolver.h"
 #include <cmath>
 #include <stdexcept>
 #include "core/MaterialLibrary.h"
@@ -12,14 +12,14 @@
 
 namespace instrument
 {
-	SteelWire SitarWireSolver::solve(int note, double gaugeMm, int sizeAt)
+	SteelWire FreeWireSolver::solve(const WireScale &scale, int note, double gaugeMm, int sizeAt)
 	{
 		const auto &steel = MaterialLibrary::get(MATERIAL_STEEL);
 		const double diameter = gaugeMm * courses::MM;
 		const double area = PI * diameter * diameter / 4.0;
 		const double f = Tuning::noteFrequency(note);
-		const double reference = Tuning::noteFrequency(courses::SITAR_KEYS[courses::SITAR_COUNT - 1]);
-		const double length = courses::SITAR_LENGTH;
+		const double reference = Tuning::noteFrequency(scale.key);
+		const double length = scale.length;
 		grm::Network network;
 		network.add_node("mu", area * steel.density);
 		network.add_node("T", DEFAULT_BODY_TENSION);
@@ -45,8 +45,8 @@ namespace instrument
 			std::log10(2.0), GRM_EXACT_SIGMA_DEX);
 		const auto result = network.solve();
 		if (!result.converged || !(result.cost <= 1.0))
-			throw std::domain_error("Unresolved open sitar wire");
+			throw std::domain_error("Unresolved open wire");
 		return {f, result["L"], result["T"], result["B"], result["port"], result["mass"],
-				WireLossSolver::solve(diameter, steel.density, steel.young, result["T"])};
+				WireLossSolver::solve(diameter, steel, result["T"])};
 	}
 }

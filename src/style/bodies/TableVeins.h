@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <functional>
 #include <vector>
 #include "../../models/TableRelief.hpp"
 #include "InstrumentPlan.h"
@@ -16,6 +17,7 @@ public:
 	// `count`: across the table. `wander`: how far they stray from straight, as a share of `unit`. To be filled.
 	sketch::Path wood(int count, float wander) const;
 	sketch::Path skin() const; // to be filled too
+	sketch::Path scales() const; // of a snake
 
 private:
 	struct Span
@@ -24,6 +26,7 @@ private:
 	};
 	std::vector<Span> inside(float across) const; // where a line along the strings runs over the table
 	float pushed(sketch::Spot at) const;		  // px, aside
+	sketch::Path ribbon(const std::function<sketch::Spot(float)> &at, float from, float to) const; // a line of even breadth, carried by the table
 
 	const instrument::TableRelief &relief;
 	const float unit, free; // px; half the length of the part that moves

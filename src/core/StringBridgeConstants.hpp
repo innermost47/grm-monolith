@@ -3,15 +3,19 @@
 #pragma once
 #include "models/StringBridge.hpp"
 #include "models/StringSet.hpp"
+#include "core/BodyConstants.hpp"
 
 namespace instrument::bridge
 {
 	// Creative curvature range, relative to the measured reference parabola.
 	constexpr const char *CURVE_ID = "jawari_curve";
 	constexpr float MIN_CURVE = 0.125f, MAX_CURVE = 8.0f;
-	constexpr bool usesJawari(int selection, int set)
+	// What the strings meet: what is asked for, else the top of the bridge they stand on. Without a body it comes with them.
+	constexpr BridgeTop topOf(int selection, int set, int kind, int carrier)
 	{
-		return selection == JawariBridge || selection == GuitarWithJawari || (selection == FollowStringSet && (set == Sitar || set == Tanpura));
+		const BridgeTop own = body::known(kind) || carrier != BridgeAsBuilt ? body::bridgeOf(kind, carrier).top
+							: set == Sitar ? body::BRIDGES[BridgeSitar].top : set == Tanpura ? body::BRIDGES[BridgeTanpura].top : BridgeTop{};
+		return selection == FollowStringSet ? own : BridgeTop{selection == JawariBridge || selection == GuitarWithJawari, 0};
 	}
 
 	constexpr const char *NAMES[StringBridgeCount]{

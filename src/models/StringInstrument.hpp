@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/Neck.hpp"
 #include "models/Voicing.hpp"
 
 namespace instrument
@@ -15,5 +16,9 @@ namespace instrument
 		int tool;	  // pluck::Tool
 		double place; // along the open string, from its bridge
 		Voicing voicing;
+		Neck neck;
+		int sa;		   // MIDI key its open strings of rhythm and of sympathy are tuned from, 0 for an instrument without them
+		int melody[2]; // the string whose keys, and those above, stay to the melody once the low ones pluck its open strings: those
+					   // of the rhythm, then those of sympathy too
 	};
 }

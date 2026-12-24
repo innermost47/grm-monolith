@@ -23,7 +23,9 @@ public:
 	// Names a line for the current body, in place of the parameter's own name.
 	std::function<juce::String(int)> nameOf;
 	std::function<std::string(int)> iconOf;
-	void refresh() { show(chosen); }
+	// The line a value stands for, when an older sound says it in another way.
+	std::function<int(int)> lineOf;
+	void refresh() { show(juce::roundToInt(parameter.convertFrom0to1(parameter.getValue()))); }
 	const juce::String &getText() const { return pill.getChoice(); } // what it shows
 	// From this choice on, each is a MIDI note: the list groups them by octave.
 	void setPitches(int firstPitch) { pitches = firstPitch; }

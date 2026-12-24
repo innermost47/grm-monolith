@@ -23,9 +23,10 @@ namespace grmtest
 			{
 				const std::set<std::string> labels(def.choices.begin(), def.choices.end());
 				ok &= !labels.empty() && labels.count("") == 0 && labels.size() == def.choices.size();
-				continue;
 			}
 			const auto *set = ui::findChoiceIconSet(def.id);
+			if (def.menu && set == nullptr)
+				continue;
 			if (set == nullptr)
 			{
 				// The tempo-synced rate is a discrete rotary control, not an icon selector.

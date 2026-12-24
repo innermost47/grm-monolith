@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <iterator>
 #include "core/StringSetConstants.hpp"
+#include "core/HammerConstants.hpp"
 #include "core/StringBridgeConstants.hpp"
 #include "core/PluckConstants.hpp"
 #include "core/TarabTuning.h"
@@ -172,8 +173,25 @@ namespace instrument
 				p.push_back(ParamDef::LogFloat(id(body::DEPTH_ID), "Bowl Depth", body::MIN_DEPTH_CM, body::MAX_DEPTH_CM, toFloat(usual.depth * 1e2), "cm"));
 				p.push_back(ParamDef::Float(id(body::HOLE_ID), "Sound Hole", 0.0f, body::MAX_HOLE_CM, toFloat(usual.hole * 1e2), "cm"));
 				p.push_back(ParamDef::Float(id(body::SEAT_ID), "Bridge Seat", -1.0f, 1.0f, 0.0f, ""));
-				p.push_back(ParamDef::LogFloat(id(body::BRIDGE_ID), "Bridge Thickness", body::MIN_BRIDGE_MM, body::MAX_BRIDGE_MM, toFloat(usual.bridge.thickness * 1e3), "mm"));
+				p.push_back(ParamDef::LogFloat(id(body::BRIDGE_ID), "Bridge Thickness", body::MIN_BRIDGE_MM, body::MAX_BRIDGE_MM, toFloat(body::bridgeOf(BodySitar, BridgeAsBuilt).thickness * 1e3), "mm"));
 				p.push_back(ParamDef::Float(id(body::LISTEN_ID), "String / Body", 0.0f, 1.0f, 1.0f, ""));
+			}
+		}
+
+		// What an instrument can be assembled from, beside its body: the matter of its strings, its bridge, what strikes them.
+		void addAssembly(std::vector<ParamDef> &p)
+		{
+			auto matters = MaterialLibrary::names();
+			matters.insert(matters.begin(), courses::AS_BUILT_NAME);
+			std::vector<std::string> bridges;
+			for (const auto &shape : body::BRIDGES)
+				bridges.emplace_back(shape.name);
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(m);
+				p.push_back(ParamDef::Menu(prefix + courses::MATTER_ID, "String Matter", matters));
+				p.push_back(ParamDef::Menu(prefix + body::CARRIER_ID, "Bridge", bridges));
+				p.push_back(ParamDef::Menu(prefix + hammer::TOOL_ID, "Struck With", {std::begin(hammer::TOOLS), std::end(hammer::TOOLS)}));
 			}
 		}
 
@@ -535,6 +553,7 @@ namespace instrument
 					p.push_back(ParamDef::Float(modulePrefix(i) + courses::TANPURA_GAP_ID + number, "Tanpura Wait " + number, toFloat(courses::TANPURA_LEAST_GAP), toFloat(courses::TANPURA_MOST_GAP), toFloat(courses::TANPURA_GAPS[k]), "s"));
 					p.push_back(ParamDef::Float(modulePrefix(i) + courses::TANPURA_TOUCH_ID + number, "Tanpura Force " + number, 0.0f, 1.0f, courses::TANPURA_TOUCH));
 				}
+			addAssembly(p);
 			return p;
 		}();
 

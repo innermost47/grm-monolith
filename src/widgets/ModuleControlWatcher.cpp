@@ -22,7 +22,7 @@
 namespace
 {
 	constexpr const char *SNARES = "snares"; // how hard they are pressed on the head
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, SNARES};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, SNARES};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -136,7 +136,7 @@ instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) co
 {
 	return instrument::ModuleControls::view(suffix, {body(), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
 		read("string_set"), read("string_bridge"), isPiano(), read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER), read(instrument::flutes::PARAMETER),
-		read(instrument::body::KIND_ID), pickup.load(), snares.load()});
+		read(instrument::body::KIND_ID), pickup.load(), snares.load(), read(instrument::body::WOOD_ID), read(instrument::body::CARRIER_ID)});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()

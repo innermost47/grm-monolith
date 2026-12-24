@@ -135,7 +135,10 @@ int main()
 	frames(*w.editor);
 
 	set(state, "m1_string_set", static_cast<float>(Tanpura));
-	check(w.called(0) == "Tanpura", "another instrument has its own name");
+	check(w.called(0) == "Tanpura / Sitar", "other strings on its body have their own name");
+	set(state, "m1_body_kind", static_cast<float>(BodyTanpura));
+	check(w.called(0) == "Tanpura", "another instrument too");
+	set(state, "m1_body_kind", static_cast<float>(BodySitar));
 	set(state, "m1_string_set", static_cast<float>(Sitar));
 	check(w.called(0) == "Grand sitar", "the first one, the name it was given");
 	set(state, "m1_power", 0.0f);

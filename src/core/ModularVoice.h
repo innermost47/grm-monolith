@@ -159,6 +159,7 @@ namespace instrument
 		std::bitset<MIDI_KEY_COUNT> chordKeys[NUM_MODULES];
 		double chordDeadline[NUM_MODULES]{};
 		int openKey[NUM_MODULES]{};
+		double openLength[NUM_MODULES]{}; // m, of the string that key left open
 		double fingerPosition[NUM_MODULES]{};
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};

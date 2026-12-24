@@ -11,9 +11,9 @@ namespace instrument
 {
 	// 1/Q = R / (2 pi mu f) + 4 pi^2 mu E I a f^2 / T^2 + 1/Q0, with R = 2 pi h + 2 pi d sqrt(pi h rho f) the friction of the
 	// air of viscosity h, and an amplitude that falls at pi f / Q: one relation for each power of the frequency.
-	WireLoss WireLossSolver::solve(double diameter, double density, double young, double tension)
+	WireLoss WireLossSolver::solve(double diameter, const MaterialProperties &matter, double tension)
 	{
-		const double section = PI * diameter * diameter / 4.0, stiffness = young * PI * std::pow(diameter, 4.0) / 64.0;
+		const double density = matter.density, section = PI * diameter * diameter / 4.0, stiffness = matter.young * PI * std::pow(diameter, 4.0) / 64.0;
 		grm::Network network;
 		network.add_node("mu", section * density);
 		network.add_node("T", tension);
@@ -24,9 +24,9 @@ namespace instrument
 		network.add_log("air that clings", {{"still", 1.0}, {"mu", 1.0}}, std::log10(PI * wires::AIR_VISCOSITY), GRM_EXACT_SIGMA_DEX);
 		network.add_log("air it stirs", {{"stirred", 1.0}, {"mu", 1.0}},
 			std::log10(PI * diameter * std::sqrt(PI * wires::AIR_VISCOSITY * AIR_DENSITY)), GRM_EXACT_SIGMA_DEX);
-		network.add_log("metal", {{"inner", 1.0}}, std::log10(PI * wires::THERMOELASTIC_LOSS), GRM_EXACT_SIGMA_DEX);
+		network.add_log("matter", {{"inner", 1.0}}, std::log10(PI * matter.innerLoss), GRM_EXACT_SIGMA_DEX);
 		network.add_log("bending", {{"bending", 1.0}, {"mu", -1.0}, {"T", 2.0}},
-			std::log10(4.0 * PI * PI * PI * stiffness * wires::VISCOELASTIC_ANGLE), GRM_EXACT_SIGMA_DEX);
+			std::log10(4.0 * PI * PI * PI * stiffness * matter.bendingLoss), GRM_EXACT_SIGMA_DEX);
 		const auto solved = network.solve();
 		if (!solved.converged || !(solved.cost <= 1.0))
 			throw std::domain_error("Unresolved wire loss");

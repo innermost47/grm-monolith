@@ -6,7 +6,9 @@
 #include "BreathPanel.h"
 #include "GestureTabs.h"
 #include "IconButton.h"
+#include "AssemblyDice.h"
 #include "InstrumentMenu.h"
+#include "MaterialMenu.h"
 #include "ListensPanel.h"
 #include "ModulePowerSwitch.h"
 #include "ModuleSoundButton.h"
@@ -35,11 +37,13 @@ private:
 	ModuleControlWatcher watcher;
 	ModulePowerSwitch power;
 	BodyView body;
-	ParamMenu geom, material, exciter;
-	InstrumentMenu stand; // what the bridge of a string stands on
-	ParamMenu table;
+	ParamMenu geom;
+	MaterialMenu material;
+	ParamMenu exciter;
+	InstrumentMenu stand, table, bridge; // what the strings stand on
 	std::unique_ptr<ParamMenu> instrument;
 	ModuleSoundButton sounds;
+	AssemblyDice dice;
 	IconButton played; // by a click on its drawing
 	std::vector<instrument::FocusTopic> topics;
 	juce::StringArray topicNames;

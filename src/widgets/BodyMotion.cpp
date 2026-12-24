@@ -64,6 +64,7 @@ void BodyMotion::readTable()
 		return;
 	}
 	table.wood = wanted.wood;
+	table.carrier = wanted.carrier;
 	table.width = share(body::WIDTH_ID);
 	table.thickness = share(body::THICKNESS_ID);
 	table.arch = share(body::ARCH_ID);
@@ -92,7 +93,7 @@ bool BodyMotion::advance(double elapsed)
 	seen.insert(seen.end(), now.organs.begin(), now.organs.end());
 	const auto &table = now.table;
 	seen.insert(seen.end(), {static_cast<float>(table.kind), static_cast<float>(table.wood), table.width, table.thickness, table.arch, table.tension, table.depth, table.hole,
-							 table.seat, table.bridge, table.listen});
+							 table.seat, table.bridge, table.listen, static_cast<float>(table.carrier)});
 	ripple.follow(figure.get(), light(), now.time);
 	now.table.relief = ripple.relief();
 	const auto lungs = ui.processor.breath(module);

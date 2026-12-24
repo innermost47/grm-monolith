@@ -31,7 +31,7 @@ namespace instrument
 	bool KeyboardVoices::canConnect(const Model &model, int i, int from, int to) const
 	{
 		return legato(model.modules[i].voicing) &&
-			(model.noteMaps[i].stringSet != Sitar || wire(model, i, from) == wire(model, i, to));
+			(!courses::pulledLayout(model.noteMaps[i].stringSet) || wire(model, i, from) == wire(model, i, to));
 	}
 
 	int KeyboardVoices::group(const Model &model, int i, int key) const
@@ -91,7 +91,7 @@ namespace instrument
 				voice.applyWheels(hands);
 				voice.ask(i, asked);
 				const bool connect = stroke != Stroke::Lift && last >= 0 && canConnect(model, i, last, key);
-				if (!(connect && model.noteMaps[i].stringSet == Sitar && voice.preparePull(i, key, velocity, model)))
+				if (!(connect && courses::pulledLayout(model.noteMaps[i].stringSet) && voice.preparePull(i, key, velocity, model)))
 					voice.playKey(i, key, velocity, model, connect);
 				if (stroke == Stroke::Lift)
 					voice.holdStroke(i);
@@ -127,8 +127,8 @@ namespace instrument
 			{
 				if ((modules & (1u << i)) == 0)
 					continue;
-				const bool sitar = model.noteMaps[i].stringSet == Sitar;
-				if (sitar)
+				const bool pulls = courses::pulledLayout(model.noteMaps[i].stringSet);
+				if (pulls)
 					voice.releaseChordKey(i, key);
 				if (voice.assignedKey(i) != key || !voice.keyHeld(i))
 					continue;
@@ -138,11 +138,11 @@ namespace instrument
 				if (lane >= 0 && !Drums::playsStrokes(model.modules[i]) && !model.modules[i].onRelease) // lifting a hand strikes nothing
 					for (int j = keys.size() - 1; j >= 0; --j)
 						if (model.noteMaps[i].melodyKey(keys[j]) && group(model, i, keys[j]) == lane &&
-							(!sitar || voice.onCurrentFret(i, keys[j])))
+							(!pulls || voice.onCurrentFret(i, keys[j])))
 						{
 							// Later legato notes keep last-key priority. Inside the
 							// attack chord, return by pitch regardless of MIDI order.
-							if (!sitar || !voice.inAttackChord(i, keys[j]))
+							if (!pulls || !voice.inAttackChord(i, keys[j]))
 							{
 								back = keys[j];
 								break;

@@ -14,7 +14,7 @@ using namespace instrument;
 
 namespace
 {
-	enum Menu { Set, Material, Drones, Pancham, Tarab, Raga, Tonic, FirstWire };
+	enum Menu { Set, Material, Matter, Drones, Pancham, Tarab, Raga, Tonic, FirstWire };
 	constexpr float SLOWED = 1.0f / 3.0f; // of the octaves between two strings, what is left between their paces
 
 	// `peak`: of the whole module, each string giving its share of the power.
@@ -34,7 +34,7 @@ namespace
 StringsMotion::StringsMotion(UiContext &context, int m) : ui(context), module(m)
 {
 	const std::string prefix = ParameterRegistry::modulePrefix(module);
-	std::vector<std::string> ids{"string_set", "material", chikari::ENABLE_ID, chikari::PA_ID, tarab::ENABLE_ID, tarab::RAGA_ID, tarab::TONIC_ID};
+	std::vector<std::string> ids{"string_set", "material", courses::MATTER_ID, chikari::ENABLE_ID, chikari::PA_ID, tarab::ENABLE_ID, tarab::RAGA_ID, tarab::TONIC_ID};
 	for (int i = 0; i < tarab::CAPACITY; ++i)
 		ids.push_back(TarabTuning::wireId(i));
 	for (const auto &id : ids)
@@ -64,18 +64,18 @@ void StringsMotion::lay()
 		return strings;
 	};
 	now = {};
-	now.played = posed(StringLayout::played(set));
-	now.ownMetal = !now.played.empty() && choice(Material) == courses::INSTRUMENTS[set].material;
+	now.played = posed(StringLayout::played(set, courses::matterOf(set, choice(Matter), choice(Material))));
+	now.ownMetal = !now.played.empty();
 	if (now.played.empty()) // every key has its string: one stands for them all
 		now.played.push_back({{1.0, 1.0, 1.0}});
 	if (courses::hasChikari(set) && choice(Drones) != 0)
-		now.drones = posed(StringLayout::drones(choice(Raga), choice(Pancham) != 0));
+		now.drones = posed(StringLayout::drones(set, choice(Raga), choice(Pancham) != 0));
 	if (choice(Tarab) != 0)
 	{
 		std::vector<int> wires;
 		for (std::size_t i = FirstWire; i < menus.size(); ++i)
 			wires.push_back(choice(i));
-		now.sympathetic = posed(StringLayout::sympathetic(choice(Raga), choice(Tonic), wires));
+		now.sympathetic = posed(StringLayout::sympathetic(set, choice(Raga), choice(Tonic), wires));
 	}
 	double longest = 0.0, thick = 0.0;
 	for (const auto &string : now.played)

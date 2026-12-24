@@ -29,6 +29,7 @@ namespace instrument
 		for (const auto &s : SIZES)
 			design.*s.size = value(s.id) * s.unit;
 		design.listen = value(body::LISTEN_ID);
+		design.carrier = static_cast<int>(std::lround(value(body::CARRIER_ID)));
 		return design;
 	}
 
@@ -44,13 +45,13 @@ namespace instrument
 		design.tension = shape.tension;
 		design.depth = shape.depth;
 		design.hole = shape.hole;
-		design.bridge = shape.bridge.thickness;
+		design.bridge = body::bridgeOf(kind, BridgeAsBuilt).thickness;
 		return design;
 	}
 
 	std::vector<std::pair<std::string, double>> BodyDesigns::knobsOf(const BodyDesign &design)
 	{
-		std::vector<std::pair<std::string, double>> knobs{{body::KIND_ID, design.kind}, {body::WOOD_ID, design.wood}};
+		std::vector<std::pair<std::string, double>> knobs{{body::KIND_ID, design.kind}, {body::WOOD_ID, design.wood}, {body::CARRIER_ID, design.carrier}};
 		for (const auto &s : SIZES)
 			knobs.emplace_back(s.id, design.*s.size / s.unit);
 		return knobs;

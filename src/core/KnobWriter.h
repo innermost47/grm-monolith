@@ -19,6 +19,11 @@ namespace instrument
 			place(suffix, value);
 			parameter->endChangeGesture();
 		}
+		double get(const juce::String &suffix) const
+		{
+			const auto *value = state.getRawParameterValue(prefix + suffix);
+			return value != nullptr ? value->load() : 0.0;
+		}
 		// One of the many that a single step moves (EditHistory::changeSound).
 		void place(const juce::String &suffix, double value) const
 		{
