@@ -19,4 +19,5 @@ public:
 
 private:
 	static Then guarded(juce::Component &owner, Then then);
+	static void present(UiContext &ui, std::unique_ptr<Modal> question); // what it is about stays in sight until the answer
 };

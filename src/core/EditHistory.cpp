@@ -220,11 +220,15 @@ namespace instrument
 		captureMappings();
 		processor.syncSceneSound();
 		wholeScene = scene >= 0;
+		hold.reset(); // a hand that was never seen leaving
+		if (!wholeScene)
+			hold.emplace(processor.getSequencerData());
 		sequence = grid(wholeScene ? scene : processor.getSequencerData().editedScene.load());
 	}
 
 	void EditHistory::endSequence()
 	{
+		hold.reset();
 		checkSession();
 		if (!sequence)
 			return;

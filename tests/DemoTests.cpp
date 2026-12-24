@@ -34,7 +34,7 @@ int main(int argc, char **argv)
 	constexpr double RATE = 48000.0;
 	constexpr int BLOCK = 512;
 	const auto &songs = instrument::DemoSongs::all();
-	check(songs.size() >= 5, "the songs are there");
+	check(songs.size() >= 5 && (only.isEmpty() || std::any_of(songs.begin(), songs.end(), [&](const auto &song) { return song.name == only; })), "the songs are there");
 	for (const auto &song : songs)
 	{
 		if (only.isNotEmpty() && song.name != only)

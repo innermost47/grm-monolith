@@ -47,6 +47,20 @@ namespace instrument
 			scenes[id.scene].chosen[static_cast<size_t>(id.track)].store(id.pattern);
 	}
 
+	void SequencerData::show(PatternId id)
+	{
+		if (!launches(id))
+			choose(id);
+	}
+
+	PatternId SequencerData::shown(int track) const
+	{
+		if (const auto id = PatternId::at((*held)[static_cast<size_t>(track)].pattern.load()); id.valid())
+			return id;
+		const auto wanted = chosen(editedScene.load(), track), plays = heardOn(track);
+		return liveMode.load() && plays.scene == wanted.scene ? plays : wanted; // at rest nothing is heard, and no scene is that one
+	}
+
 	bool SequencerData::isAudible(int trackIdx) const
 	{
 		const auto &track = tracks[static_cast<size_t>(trackIdx)];

@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
+#include "../core/PatternHold.h"
 #include "../core/PhraseEdit.h"
 #include "../core/TrackBars.h"
 #include "../style/MenuPlace.h"
@@ -158,11 +159,12 @@ bool LaneLoop::runClip(int item)
 
 void LaneLoop::showMenu()
 {
+	const auto hold = std::make_shared<instrument::PatternHold>(data, track);
 	if (playsPhrase())
 	{
 		juce::PopupMenu menu;
 		addClipItems(menu);
-		return menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this)](int result)
+		return menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this), hold](int result)
 		{
 			if (self != nullptr)
 				self->runClip(result);
@@ -177,7 +179,7 @@ void LaneLoop::showMenu()
 	menu.addSectionHeader("Length of the track");
 	for (int b = 1; b <= most; ++b)
 		menu.addItem(Length + b, juce::String(b) + (b > 1 ? " bars" : " bar"), true, b == bars);
-	menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this), bar](int result)
+	menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this), bar, hold](int result)
 	{
 		if (self == nullptr || result == 0)
 			return;

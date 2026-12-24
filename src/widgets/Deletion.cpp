@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "Deletion.h"
 #include "../PluginProcessor.h"
+#include "../core/PatternHold.h"
 
 Deletion::Then Deletion::guarded(juce::Component &owner, Then then)
 {
@@ -12,9 +13,15 @@ Deletion::Then Deletion::guarded(juce::Component &owner, Then then)
 	};
 }
 
+void Deletion::present(UiContext &ui, std::unique_ptr<Modal> question)
+{
+	question->onDismiss = [hold = std::make_shared<instrument::PatternHold>(ui.processor.getSequencerData())]() mutable { hold.reset(); };
+	ui.present(std::move(question));
+}
+
 void Deletion::ask(UiContext &ui, juce::Component &owner, const juce::String &title, const juce::String &message, Then then, const juce::String &button)
 {
-	ui.present(Modal::choice(title, message, button, guarded(owner, std::move(then))));
+	present(ui, Modal::choice(title, message, button, guarded(owner, std::move(then))));
 }
 
 void Deletion::askDetail(UiContext &ui, juce::Component &owner, const juce::String &title, const juce::String &message, Then then)
@@ -30,7 +37,7 @@ void Deletion::askDetail(UiContext &ui, juce::Component &owner, const juce::Stri
 		then();
 	});
 	*silent = &shown->addCheckbox("Do not ask again for notes, steps and points");
-	ui.present(std::move(shown));
+	present(ui, std::move(shown));
 }
 
 std::function<void(bool, const juce::String &, const juce::String &, Deletion::Then)> Deletion::asking(UiContext &ui, juce::Component &owner)

@@ -44,6 +44,13 @@ namespace instrument
 		// where it is in its phrase, -1 for none.
 		std::array<std::atomic<int>, SEQ_TRACKS> heard, places;
 		std::array<std::atomic<double>, SEQ_TRACKS> phrasePositions;
+		struct Held
+		{
+			std::atomic<int> pattern{-1}; // as an index; -1: none
+			int hands = 0;				  // thread of the interface
+		};
+		using Hands = std::array<Held, SEQ_TRACKS>;
+		const std::shared_ptr<Hands> held = std::make_shared<Hands>(); // PatternHold: a window may be closed after the processor
 		std::atomic<int> soundScene{-1};	// scenes' mode: the scene whose sound the audio plays (-1: none yet)
 		std::atomic<int> requestedSound{-1}; // scenes' mode: the scene a held key asks for, solved ahead
 		// Raised each time a scene's sound is written into the parameters: models solved from the parameters
@@ -64,11 +71,16 @@ namespace instrument
 		SceneTiming timing() const { return timing(editedScene.load()); }
 		void selectScene(int scene);
 
-		// The pattern that a track plays in a scene: the one of the edited scene is what the grid shows.
+		// The pattern that a track plays in a scene, from the next bar on.
 		PatternId chosen(int scene, int track) const { return {scene, track, std::clamp(scenes[scene].chosen[static_cast<size_t>(track)].load(), 0, SEQ_PATTERNS - 1)}; }
-		PatternId shown(int track) const { return chosen(editedScene.load(), track); }
+		// Choosing it launches it: its scene is played live, and what is asked for starts at the next bar.
+		bool launches(PatternId id) const { return liveMode.load() && heardOn(id.track).scene == id.scene; }
+		// The pattern that the interface shows and writes: the chosen one or, played live, the one that is heard. PatternHold keeps
+		// it there.
+		PatternId shown(int track) const;
 		ScenePatterns chosenIn(int scene) const;
 		void choose(PatternId id); // heard at the next bar when its scene plays
+		void show(PatternId id);   // what was just changed is seen, unless that launches it
 		// Whether it is the one the audio plays: until its bar comes, the one that is shown may not be.
 		bool hears(PatternId id) const { return id.valid() && heard[static_cast<size_t>(id.track)].load() == id.index(); }
 		PatternId heardOn(int track) const { return PatternId::at(heard[static_cast<size_t>(track)].load()); }

@@ -19,8 +19,12 @@ PatternKeys::PatternKeys(UiContext &context, int m, instrument::SequenceClipboar
 	: ui(context), module(m), data(context.processor.getSequencerData()), clipboard(copied), row(context, instrument::SEQ_PATTERNS)
 {
 	row.look = [this](int slot) { return lookOf(slot); };
-	row.tip = [this](int slot) { return nameOf(idOf(slot)) + ". A click plays it from the next bar, the other tracks go on. Right-click: copy, paste, clone or clear it."; };
-	row.onPick = [this](int slot) { data.choose(idOf(slot)); };
+	row.tip = [this](int slot)
+	{
+		return nameOf(idOf(slot)) + (data.liveMode.load() ? ". A click launches it at the next bar, where it appears; a second click keeps the one that plays." : ". A click plays it from the next bar, the other tracks go on.") +
+			" Right-click: copy, paste, clone or clear it.";
+	};
+	row.onPick = [this](int slot) { pick(idOf(slot)); };
 	row.onMenu = [this](int slot) { showMenu(slot); };
 	addAndMakeVisible(row);
 	setModule(m);
@@ -38,9 +42,14 @@ void PatternKeys::resized() { row.setBounds(getLocalBounds().withSizeKeepingCent
 SlotLook PatternKeys::lookOf(int slot) const
 {
 	const auto id = idOf(slot);
-	const auto heard = data.heardOn(module);
-	const bool plays = heard.valid() && heard.scene == id.scene, shown = data.shown(module) == id;
-	return {shown, plays && heard == id, plays && shown && heard != id, data.isEdited(id)};
+	const bool plays = data.heardOn(module).scene == id.scene, heard = data.hears(id);
+	return {data.shown(module) == id, heard, plays && !heard && data.chosen(id.scene, module) == id, data.isEdited(id)};
+}
+
+void PatternKeys::pick(PatternId id)
+{
+	const bool again = data.launches(id) && data.chosen(id.scene, module) == id; // it was waiting for its bar
+	data.choose(again ? data.heardOn(module) : id);
 }
 
 template <class Change>
@@ -49,7 +58,7 @@ void PatternKeys::edit(PatternId id, Change change)
 	ui.processor.edits().beginSequence(id.scene == data.editedScene.load() ? -1 : id.scene); // its patterns alone, or the whole of a scene out of sight
 	change();
 	ui.processor.edits().endSequence();
-	data.choose(id); // what changed is what is seen
+	data.show(id);
 }
 
 SlotOffer PatternKeys::offerOf(PatternId id) const { return {nameOf(id), clipboard.hasPattern, PatternBank::cloneTarget(data, id).valid(), data.isEdited(id)}; }

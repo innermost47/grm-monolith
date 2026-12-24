@@ -54,7 +54,7 @@ void SlotRow::paintSlot(juce::Graphics &g, int slot) const
 	const float corner = juce::jmin(CORNER, 0.3f * juce::jmin(cell.getWidth(), cell.getHeight()));
 	const auto ink = module < 0 ? juce::Colour(p.gold) : ui::moduleColour(module);
 	const auto light = module < 0 ? juce::Colour(p.goldLight) : ink.brighter(0.35f);
-	const bool filled = state.heard || (state.shown && (!state.waiting || lit));
+	const bool filled = state.heard || (state.waiting ? lit : state.shown);
 	g.setColour(state.heard ? light : filled ? ink : juce::Colour(slot == hovered ? p.charcoalLight : p.charcoal));
 	g.fillRoundedRectangle(cell, corner);
 	g.setColour(juce::Colour(p.darkGrey));

@@ -31,7 +31,7 @@ namespace instrument
 				if (const PatternId id{scene, t, p}; !PatternSnapshot::same(snapshot.pattern(t, p), now.pattern(t, p)))
 				{
 					PatternBank::paste(data, id, snapshot.pattern(t, p));
-					data.choose(id);
+					data.show(id);
 				}
 	}
 

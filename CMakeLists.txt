@@ -215,6 +215,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SceneBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternBank.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternCue.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternHold.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternStore.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MelodyDraw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AssemblyDraw.cpp

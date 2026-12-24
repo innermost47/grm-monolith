@@ -9,6 +9,7 @@
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "core/MidiLearnManager.h"
+#include "core/PatternHold.h"
 #include "models/SequenceEdit.hpp"
 
 class GrmMonolithAudioProcessor;
@@ -50,6 +51,7 @@ namespace instrument
 		std::atomic<bool> resetRequested{false};
 		Mappings previousMappings;
 		std::optional<SequenceEdit> sequence;
+		std::optional<PatternHold> hold; // of the patterns under the gesture
 		std::optional<std::pair<int, SceneSound>> sound; // before the change under way, with its scene
 		bool wholeScene = false;
 		std::vector<std::optional<SceneSound>> starts;

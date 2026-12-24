@@ -21,6 +21,7 @@ public:
 private:
 	instrument::PatternId idOf(int slot) const { return {data.editedScene.load(), module, slot}; }
 	SlotLook lookOf(int slot) const;
+	void pick(instrument::PatternId id);
 	void showMenu(int slot);
 	void clear(instrument::PatternId id);
 	template <class Change> void edit(instrument::PatternId id, Change change);

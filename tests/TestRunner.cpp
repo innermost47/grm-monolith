@@ -31,7 +31,13 @@ namespace grmtest
 	bool TestRunner::runAll()
 	{
 		int failures = 0;
-		int ran = 0;
+		int ran = 0, missing = 0;
+		for (const auto &name : selection)
+			if (std::none_of(tests.begin(), tests.end(), [&](const auto &test) { return name == test->name(); }))
+			{
+				std::printf("[FAIL] no test is called %s\n", name.c_str());
+				++missing;
+			}
 		for (auto &test : tests)
 		{
 			if (!selected(test->name()))
@@ -44,8 +50,8 @@ namespace grmtest
 				++failures;
 		}
 
-		std::printf("\n%s (%d/%d test cases passed)\n", failures == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
+		std::printf("\n%s (%d/%d test cases passed)\n", failures + missing == 0 ? "ALL TESTS PASSED" : "TESTS FAILED",
 					ran - failures, ran);
-		return failures == 0;
+		return failures + missing == 0;
 	}
 }

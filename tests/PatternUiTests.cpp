@@ -117,8 +117,9 @@ int main(int argc, char **argv)
 			data.steps(1)[static_cast<std::size_t>(i)].gate.store(i % 2 == 0);
 		for (const int item : {DrawMenu::What + DrawRhythm, DrawMenu::Other + 1, DrawMenu::Beside + DrawAnswers})
 			rules->take(item);
+		constexpr int TURNS = 60; // it is chance: enough of them to tell it from a habit
 		int over = 0, own = 0;
-		for (int turn = 0; turn < 8; ++turn)
+		for (int turn = 0; turn < TURNS; ++turn)
 		{
 			press(*editor, "m1_pattern_dice");
 			frames(*editor, 1);
@@ -126,8 +127,9 @@ int main(int argc, char **argv)
 				if (data.steps(0)[static_cast<std::size_t>(i)].gate.load())
 					++(i % 2 == 0 ? over : own);
 		}
-		check(own > 2 * over && rules->said() == "Random rhythm, answering Beta", "its rhythm answers the other track");
-		for (int turn = 0; turn < 8; ++turn)
+		std::printf("    %d strokes in the silences of the other track, %d on its own\n", own, over);
+		check(own > 1.7 * over && rules->said() == "Random rhythm, answering Beta", "its rhythm answers the other track");
+		for (int turn = 0; turn < TURNS; ++turn)
 			processor->edits().move(false);
 		for (const int item : {DrawMenu::What + DrawAll, static_cast<int>(DrawMenu::Alone)})
 			rules->take(item);

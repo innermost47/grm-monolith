@@ -590,7 +590,7 @@ void TrackLane::openStep(int index)
 		});
 	auto below = curves != nullptr ? nullptr : std::make_unique<StepCurveLanes>(ui, [self](int, int control) { return self != nullptr ? self->control(control) : instrument::ControlView{}; },
 		module, index, juce::Range<int>(first(), last()), colour);
-	StepEditor::show(*this, target.toNearestInt(), std::make_unique<StepEditor>(std::move(notes), std::move(below)));
+	StepEditor::show(*this, target.toNearestInt(), std::make_unique<StepEditor>(std::move(notes), std::move(below), std::make_unique<instrument::PatternHold>(data, module)));
 }
 
 void TrackLane::removeNote(int index)
@@ -637,7 +637,7 @@ void TrackLane::showStepMenu(int index)
 	menu.addSeparator();
 	menu.addItem(StrikeFollows, juce::String(watcher.view("pos").label) + " follows the module", true, step.strikeZone.load() <= instrument::SEQ_ARTICULATION_INHERIT);
 	menu.addItem(HardnessFollows, juce::String(watcher.view("hardness").label) + " follows the velocity", true, step.hardness.load() < 0.0f);
-	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(localAreaToGlobal(column(index).toNearestInt())), [self = juce::Component::SafePointer<TrackLane>(this), index, &step](int result)
+	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(localAreaToGlobal(column(index).toNearestInt())), [self = juce::Component::SafePointer<TrackLane>(this), index, &step, hold = std::make_shared<instrument::PatternHold>(data, module)](int result)
 	{
 		if (self == nullptr || result == 0)
 			return;
@@ -725,7 +725,7 @@ void TrackLane::showTrackMenu()
 	}
 	menu.addSubMenu("Played by", kinds);
 	line(Rename, "Name the instrument...", "phrase-pencil.svg", !watcher.bodyOff());
-	menu.showMenuAsync(ui::menuOptions(more), [self = juce::Component::SafePointer<TrackLane>(this)](int result)
+	menu.showMenuAsync(ui::menuOptions(more), [self = juce::Component::SafePointer<TrackLane>(this), hold = std::make_shared<instrument::PatternHold>(data, module)](int result)
 	{
 		if (self == nullptr || result == 0)
 			return;
