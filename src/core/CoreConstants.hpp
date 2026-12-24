@@ -444,6 +444,7 @@ namespace instrument
 	constexpr double VOICE_STEAL_FADE_SECONDS = 0.03; // of a note that gives way to another
 	constexpr double VOICE_HEARD_SECONDS = 0.1;		 // over which the loudness of a note is followed down
 	constexpr double SOUND_CHANGE_FADE_SECONDS = 0.03; // notes of an instrument another preset replaces
+	constexpr double BODY_TURN_SECONDS = 0.01;		   // a body under a note goes as long before another takes its place, which takes as long to come
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
 	constexpr double SILENCE_HOLD_SECONDS = 0.12; // continuous silence, not a waveform's zero crossing
 	// The tail told to the host: endless. The plugin plays its own sequencer on the host's transport, which no
@@ -562,8 +563,12 @@ namespace instrument
 	// Shortest decay all-pass, as a share of its line: Dattorro's smallest, 672 / 4453 samples (decay diffuser 1).
 	constexpr double ROOM_DECAY_DIFFUSER_MIN_RATIO = 672.0 / 4453.0;
 	constexpr double ROOM_DECAY_DIFFUSER_MIN_LENGTH = 1.0; // samples: the all-pass's feedback is never delay-free
-	constexpr double ROOM_LINE_LENGTH_SMOOTHING = 0.0005;
+	// How a length changes under a sound (GlidingLength): the share of what is left it covers in a sample, the share of that speed it
+	// gathers in one (four times as much and more: it never goes too far), and its limit, in speeds of sound: 22 m in a quarter of a second.
+	constexpr double ROOM_LENGTH_SMOOTHING = 0.0005, ROOM_LENGTH_GATHERING = 0.0025, ROOM_FASTEST_MOVE = 0.25;
+	constexpr double ROOM_LENGTH_SETTLED = 1e-7; // samples
 	constexpr double ROOM_LOSS_SMOOTHING = 0.001;
+	constexpr int ROOM_LOSS_TURN = 1024; // samples walls take to become others under a sound
 	constexpr double ROOM_MIN_SMOOTHED_LENGTH = 64.0;
 	// Below one, the feedback alone keeps the network stable: no clipping inside the loop, the room stays linear
 	// (measured on 08/12/2026, RoomLinearity test: the former clamp at 3.0 turned the tail of loud notes into

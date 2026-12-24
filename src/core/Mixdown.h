@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include "core/EasedValue.h"
 #include "core/GlidingValue.h"
 #include "core/MixerConstants.hpp"
 #include "core/OutputStage.h"
@@ -78,7 +79,8 @@ namespace instrument
 		int spots = NUM_MODULES, places = NUM_MODULES; // those that sound, first to last
 		SpotSignals sent; // to the room
 		unsigned heard = place::EVERY;
-		GlidingValue gates[place::COUNT], faders[place::COUNT], master;
+		GlidingValue gates[place::COUNT];
+		EasedValue faders[place::COUNT], master;
 		double levels[place::COUNT]{}; // where the faders go: a level that moves never steps
 		double masterLevel = 0.0, autoGain = 1.0, masterGoal = 1.0;
 		double headroom = 1.0;

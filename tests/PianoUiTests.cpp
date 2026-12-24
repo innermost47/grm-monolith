@@ -296,6 +296,50 @@ namespace
 		check(other.called() == "Piano / Tanpura" && other.shows(courses::MATTER_ID) == 1 + MATERIAL_BELL_BRONZE && other.chord() == sound, "saved and opened again, it is the same instrument");
 	}
 
+	// The switches of its table, heard at once and on the next note.
+	void boardOnly()
+	{
+		Bench b;
+		VirtualKeyboard hands(*b.processor);
+		for (const char *other : {"m2_geom", "m3_geom", "m4_geom"})
+			set(b.state, other, 0.0f);
+		check(turnTo(*b.editor, "Strings"), "its strings have a page");
+		const auto level = [&hands]
+		{
+			hands.settle();
+			hands.listen();
+			for (const int key : {48, 60, 72})
+				hands.down(key, 0.8f);
+			hands.wait(0.6);
+			for (const int key : {48, 60, 72})
+				hands.up(key);
+			const double heard = hands.level(0.0, 0.6);
+			hands.wait(1.5);
+			return heard;
+		};
+		const double whole = level();
+		auto *solo = control<ParamSwitch>(*b.editor, "m1_board_solo");
+		check(solo != nullptr, "Board only is there");
+		solo->getButton().triggerClick();
+		b.look();
+		const double board = level();
+		std::printf("    whole %.1f dB, board only %.1f dB, knob %.0f\n", whole, board, b.read("board_solo"));
+		check(board < whole - 6.0 && board > -70.0, "pressed, the strings are not heard any more, the board is");
+
+		// Struck strings that are not those of a piano have no such table: the switch is there only when it does something.
+		const auto there = [&b]
+		{
+			b.look();
+			const auto *one = control<ParamSwitch>(*b.editor, "m1_board_solo");
+			return one != nullptr && one->isShowing();
+		};
+		check(there(), "it is in sight for a piano");
+		set(b.state, "m1_shape", 0.0f);
+		check(!there(), "the Piano knob at zero, a plain struck string: it is gone");
+		set(b.state, "m1_shape", 0.5f);
+		check(there(), "half a piano: it is back");
+	}
+
 	void thrown()
 	{
 		Bench b;
@@ -324,7 +368,7 @@ int main(int argc, char **argv)
 	if (argc > 2 && juce::String(argv[1]) == "--part")
 		TestPart::current().read(argv[2]);
 	int place = 0;
-	for (auto *one : {&onABody, &restrung, &fromTheList, &underTheHands, &twoPatterns, &kept, &thrown})
+	for (auto *one : {&onABody, &restrung, &fromTheList, &underTheHands, &twoPatterns, &kept, &thrown, &boardOnly})
 	{
 		if (!TestPart::current().holds(place++))
 			continue;

@@ -24,9 +24,11 @@ namespace instrument
 		void occupy(ResonatorBank &bank);
 		void advance(bool lifted, double &force, double &weight);
 		void move(double distance);
+		void soften(double by) { modes.soften(0, offset.back(), by); }
 		double energy() const;
 
 	private:
+		void lean(); // a step towards the strength that is wanted
 		PassiveModes modes{damper::PASSIVE_CAPACITY};
 		std::array<double, piano::KEY_COUNT> weights{}; // of each key on the bridge
 		std::array<int, piano::KEY_COUNT + 1> offset{};
@@ -35,7 +37,8 @@ namespace instrument
 		const PianoString *scale = nullptr;
 		const WireLoss *losses = nullptr;
 		bool carried = false, wrapped = false; // by another body than its table, on a jawari
-		double dt = 0.0, strength = 0.0;
+		double dt = 0.0, strength = 0.0, wanted = 0.0; // how much of a piano they are, now and once they have followed the knob
+		int untilStep = 0; // samples
 		int first = piano::KEY_COUNT;
 	};
 }

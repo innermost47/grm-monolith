@@ -44,6 +44,7 @@ namespace instrument
 		AllpassDiffuser diffusers[ROOM_DIFFUSERS];
 		AbsorbentDelays<2 * place::SPOTS> direct; // left then right of each source
 		GlidingValue directGain[place::SPOTS];
+		GlidingValue diffuserGain[ROOM_DIFFUSERS], wet;
 		GlidingValue dryGain[place::SPOTS];
 		bool dryAtDistance = true; // the dry sound keeps the level of the direct one
 		double dryTarget(int spot) const { return dryAtDistance ? cfg.direct_gain[spot] : 1.0; }

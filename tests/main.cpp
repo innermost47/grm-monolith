@@ -55,6 +55,8 @@
 #include "cases/PianoBenchmarkTest.h"
 #include "cases/PianoIdentificationTest.h"
 #include "cases/PianoWiresTest.h"
+#include "cases/LiveChangeTest.h"
+#include "cases/LiveDiceTest.h"
 #include "cases/PianoLoadTest.h"
 #include "cases/StringSetTest.h"
 #include "cases/StringBodyTest.h"
@@ -144,6 +146,11 @@ int main(int argc, char **argv)
 	TestRunner runner;
 	// --only Name1,Name2: run just these test cases
 	runner.select(flagValue(argc, argv, "--only"));
+	// --about m1_size, --hands 4, --thorough: see TestPart
+	TestPart::current().thorough = std::find(argv, argv + argc, std::string("--thorough")) != argv + argc;
+	TestPart::current().about = flagValue(argc, argv, "--about");
+	if (const std::string hands = flagValue(argc, argv, "--hands"); !hands.empty())
+		TestPart::current().hands = std::stoi(hands);
 	// --part 2/4: of the long ones, only this share of their cases
 	if (const std::string part = flagValue(argc, argv, "--part"); !part.empty() && !TestPart::current().read(part))
 		return 1;
@@ -184,6 +191,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PersistentStringsTest>());
 		runner.add(std::make_unique<PianoIdentificationTest>());
 		runner.add(std::make_unique<PianoWiresTest>());
+		runner.add(std::make_unique<LiveChangeTest>());
+		runner.add(std::make_unique<LiveDiceTest>());
 		runner.add(std::make_unique<PianoLoadTest>());
 		runner.add(std::make_unique<StringSetTest>());
 		runner.add(std::make_unique<StringBodyTest>());

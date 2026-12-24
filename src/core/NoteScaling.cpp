@@ -47,13 +47,13 @@ namespace instrument
 		}
 	}
 
-	BodyModuleParams NoteScaling::apply(const BodyModuleParams &params, const NoteMap &map, double frequency)
+	BodyModuleParams NoteScaling::apply(const BodyModuleParams &params, const NoteMap &map, double frequency, double drift)
 	{
 		if (!map.active || !(frequency > 0.0))
 			return params;
 
 		// Beyond the map's ends the body keeps the last solved shape; the note itself stays exact.
-		const double position = std::clamp(Tuning::noteOf(frequency) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0);
+		const auto place = [](double hz) { return std::clamp(Tuning::noteOf(hz) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0); };
 		if (map.stringSet != GenericStrings)
 		{
 			// A string boundary is discrete. Never interpolate wire gauges.
@@ -79,6 +79,7 @@ namespace instrument
 			strikeWithFelt(q, map, params.hardness, frequency);
 			return q;
 		}
+		const double position = place(frequency * drift);
 		const int lower = std::min(static_cast<int>(position), NOTE_MAP_SIZE - 2);
 		const double t = position - lower;
 		const BodyScale &a = map.notes[lower];
@@ -92,7 +93,7 @@ namespace instrument
 		{
 			// All expensive solves are complete. Interpolate the response at fractional pitches,
 			// retaining the closest end correction outside the measured keyboard.
-			const double key = std::clamp(position + NOTE_MAP_LOWEST_NOTE - piano::FIRST_NOTE, 0.0, piano::KEY_COUNT - 1.0);
+			const double key = std::clamp(place(frequency) + NOTE_MAP_LOWEST_NOTE - piano::FIRST_NOTE, 0.0, piano::KEY_COUNT - 1.0);
 			const int index = std::min(static_cast<int>(key), piano::KEY_COUNT - 2);
 			const auto &lo = map.pianoKeys[index];
 			const auto &hi = map.pianoKeys[index + 1];
@@ -161,9 +162,9 @@ namespace instrument
 		return static_cast<int>(std::lround(position));
 	}
 
-	BodyModuleParams NoteScaling::pulled(const BodyModuleParams &params, const NoteMap &map, double &frequency)
+	BodyModuleParams NoteScaling::pulled(const BodyModuleParams &params, const NoteMap &map, double &frequency, double drift)
 	{
-		BodyModuleParams q = apply(params, map, frequency);
+		BodyModuleParams q = apply(params, map, frequency, drift);
 		const auto &law = map.meend[wireNote(frequency)];
 		if (!(params.meend > 0.0) || !(law.reach > 0.0))
 			return q;

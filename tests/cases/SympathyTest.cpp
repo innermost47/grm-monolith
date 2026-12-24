@@ -57,10 +57,11 @@ namespace grmtest
 			Result r;
 			const int total = static_cast<int>(seconds * DEFAULT_SAMPLE_RATE);
 			const int window = static_cast<int>(0.5 * DEFAULT_SAMPLE_RATE);
+			const double whole[instrument::NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 			double forces[instrument::NUM_MODULES];
 			for (int n = 0; n < total; ++n)
 			{
-				coupling.computeForces(banks, forces);
+				coupling.computeForces(banks, whole, forces);
 				const double a = banks[0].tick(pulse.next(), forces[0], DT);
 				const double b = banks[1].tick(0.0, forces[1], DT);
 				if (!std::isfinite(a) || !std::isfinite(b))

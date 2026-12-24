@@ -14,7 +14,7 @@
 
 namespace
 {
-	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30, ORIGIN = 92, VISIT = 36;
+	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30, SIGNATURE = 16, ORIGIN = 92, VISIT = 36;
 }
 
 HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome)
@@ -127,6 +127,10 @@ void HomePanel::paint(juce::Graphics &g)
 		g.drawText("Show at start", atStartText, juce::Justification::centredLeft);
 	g.setColour(juce::Colour(p.mediumGrey));
 	g.drawText("Version " + juce::String(UpdateChecker::currentVersion()), version, juce::Justification::centredLeft);
+	g.setColour(juce::Colour(p.mediumGrey).withAlpha(0.6f));
+	g.setFont(juce::FontOptions(12.0f));
+	g.drawText(instrument::identity::SIGNATURE, signature, juce::Justification::topLeft);
+	g.setColour(juce::Colour(p.mediumGrey));
 	g.setFont(juce::FontOptions(13.0f, juce::Font::italic));
 	g.drawFittedText(instrument::identity::ORIGIN, origin, juce::Justification::bottomLeft, 5, 1.0f);
 }
@@ -141,6 +145,7 @@ void HomePanel::resized()
 		topic.tab->setBounds(side.removeFromTop(TAB));
 		side.removeFromTop(GAP);
 	}
+	signature = side.removeFromBottom(SIGNATURE).withTrimmedLeft(8);
 	version = side.removeFromBottom(FOOT).withTrimmedLeft(8);
 	auto foot = side.removeFromBottom(FOOT).withTrimmedLeft(8);
 	atStart.setBounds(foot.removeFromLeft(46).withSizeKeepingCentre(46, 24));

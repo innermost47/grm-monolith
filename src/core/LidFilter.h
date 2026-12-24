@@ -9,23 +9,32 @@ namespace instrument
 	class LidFilter
 	{
 	public:
-		double tick(double input, const NoteMap &map)
+		// Under the lid of this instrument from now on, if it has one.
+		void follow(const NoteMap &map)
 		{
-			if (!map.soundboard)
-			{
+			there = map.soundboard != nullptr;
+			coefficient = map.lidCoefficient;
+			depth = map.lidDepth;
+			if (!there)
 				reset();
+		}
+
+		double tick(double input)
+		{
+			if (!there)
 				return input;
-			}
-			const double delta = (input - state) * map.lidCoefficient;
+			const double delta = (input - state) * coefficient;
 			const double low = state + delta;
 			state = low + delta;
-			shadow += PICKUP_SMOOTHING * (map.lidDepth - shadow);
+			shadow += PICKUP_SMOOTHING * (depth - shadow);
 			return input + shadow * (low - input);
 		}
 
 		void reset() { state = shadow = 0.0; }
 
 	private:
+		bool there = false;
+		double coefficient = 0.0, depth = 0.0;
 		double state = 0.0, shadow = 0.0;
 	};
 }

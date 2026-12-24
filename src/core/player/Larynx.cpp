@@ -26,6 +26,8 @@ namespace instrument
 		constexpr double ARYTENOID_SECONDS = 0.04; // to swing the folds aside (estimate)
 		// Half the gap at the back of a deep breath, over the length of the folds: 1.5 cm^2 for a man (estimate).
 		constexpr double WIDE_OPEN = 0.3;
+		constexpr double APART = 3e-3;	   // m, half of what lies between the ventricular folds of a plain voice (estimate)
+		constexpr double LET_GO = 0.95; // of that: they hold nothing back any more
 		constexpr double CLOSED = 0.08, SINGING = 0.01; // the singer listens again once the folds have come back
 	}
 
@@ -38,6 +40,8 @@ namespace instrument
 		folds.reset();
 		ventricular.reset();
 		constricted = false;
+		fresh = true;
+		squeeze = squeezing = APART;
 		windpipe.tune(SingerAirways::get().lungs(who), sampleRate);
 		hiss.reset();
 		note = aside = flow = 0.0;
@@ -60,7 +64,9 @@ namespace instrument
 			note = hz;
 		}
 		behind = gap;
-		opening = leak;
+		leaking = leak;
+		if (fresh)
+			opening = leak;
 	}
 
 	bool Larynx::closed() const { return aside < CLOSED; }
@@ -73,11 +79,16 @@ namespace instrument
 
 	void Larynx::constrict(double rate, double apart)
 	{
-		constricted = rate > 0.0;
-		if (!constricted)
+		const bool wanted = rate > 0.0;
+		squeezing = wanted ? apart : APART;
+		if (fresh)
+			squeeze = squeezing;
+		if (!wanted)
 			return;
+		if (!constricted)
+			ventricular.reset();
+		constricted = true;
 		ventricular.hold(FoldMuscles::ventricular(physique::PEOPLE[who].ventricular, rate * note));
-		squeeze = apart;
 	}
 
 	void Larynx::listen(double wanted)
@@ -97,7 +108,12 @@ namespace instrument
 
 	double Larynx::pass(double above, double impedance, double bend, double push, bool inhaling)
 	{
-		aside += dt / ARYTENOID_SECONDS * ((inhaling ? 1.0 : 0.0) - aside);
+		const double moved = dt / ARYTENOID_SECONDS;
+		aside += moved * ((inhaling ? 1.0 : 0.0) - aside);
+		opening += moved * (leaking - opening);
+		squeeze += moved * (squeezing - squeeze);
+		constricted = constricted && (squeezing < APART || squeeze < LET_GO * APART);
+		fresh = false;
 		const double away = aside * WIDE_OPEN * physique::PEOPLE[who].folds.length;
 		folds.adduct(0.0, behind + away);
 		ventricular.adduct(squeeze, away);

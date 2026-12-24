@@ -179,8 +179,6 @@ void TrackLane::refreshButtons()
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
 	loop.setVisible(!itself);
-	patterns.setVisible(!itself);
-	tools.setVisible(!itself);
 	if (curves != nullptr)
 		curves->setVisible(!itself && !written);
 	this->written.setAlpha(track.running.load() && data.isAudible(module) ? 1.0f : 0.5f);
@@ -211,7 +209,7 @@ void TrackLane::frame(double)
 		repaint();
 	}
 	if (tools.isVisible())
-		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, data.shown(module)), !kit.plays(), RandomNotes::followers(ui, module));
+		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, data.shown(module)), !kit.plays(), !watcher.playsItself(), RandomNotes::followers(ui, module));
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);
@@ -401,7 +399,7 @@ void TrackLane::resized()
 		button->setBounds(row.removeFromLeft(each).withSizeKeepingCentre(each, each));
 		row.removeFromLeft(trackHead::BETWEEN);
 	}
-	ribbons.setBounds(getLocalBounds().withTrimmedLeft(static_cast<int>(NAMES)).reduced(static_cast<int>(PAD), 4));
+	ribbons.setBounds(getLocalBounds().withTrimmedLeft(patterns.getRight()).reduced(static_cast<int>(PAD), 4));
 }
 
 void TrackLane::mouseMove(const juce::MouseEvent &e)

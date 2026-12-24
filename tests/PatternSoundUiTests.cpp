@@ -10,9 +10,12 @@
 #include "core/PatternInstruments.h"
 #include "core/SceneBank.h"
 #include "models/ModuleGeom.hpp"
+#include "widgets/InstrumentMenu.h"
+#include "widgets/LaneDrone.h"
 #include "widgets/ParamMenu.h"
 #include "widgets/PatternKeys.h"
 #include "widgets/SceneSelector.h"
+#include "widgets/TrackLine.h"
 
 using namespace grmtest;
 using namespace grmtest::editor;
@@ -574,6 +577,84 @@ namespace
 		s.play(false);
 		s.song.wait(0.1);
 	}
+
+	// In the menu of the strings, on the page of the module.
+	bool pickStrings(Stage &s, int set)
+	{
+		showView(*s.processor, *s.editor, MainView::Focus);
+		auto *menu = control<InstrumentMenu>(*s.editor, "m1_string_set");
+		if (menu != nullptr)
+			menu->choose(set);
+		showView(*s.processor, *s.editor, MainView::Overview);
+		s.look();
+		return menu != nullptr;
+	}
+
+	// A tanpura that plays by itself: its patterns are under the hand like those of any track.
+	void alone()
+	{
+		Stage s;
+		const auto drones = [&s] { return s.is("m1_tanpura_auto", 1.0f); };
+		const auto ribbons = [&s] { return named<LaneDrone>(*s.editor, "m1_drone"); };
+		const auto reachable = [&s, &ribbons](int track)
+		{
+			auto *keys = named<PatternKeys>(*s.editor, "m" + juce::String(track + 1) + "_patterns");
+			if (keys == nullptr || !keys->isShowing())
+				return false;
+			if (const auto *strings = ribbons(); strings != nullptr && s.editor->getLocalArea(strings, strings->getLocalBounds()).intersects(s.editor->getLocalArea(keys, keys->getLocalBounds())))
+				return false;
+			for (int slot = 0; slot < SEQ_PATTERNS; ++slot)
+				if (keys->getRow().slotBounds(slot).getWidth() < 8.0f || !keys->getLocalBounds().toFloat().contains(keys->getRow().slotBounds(slot)))
+					return false;
+			return true;
+		};
+		check(pickStrings(s, Tanpura) && s.inHand() == "Tanpura", "Alpha is a tanpura");
+		if (auto *itself = named<juce::Button>(*s.editor, "m1_tanpura_auto"); itself != nullptr && !drones())
+			itself->setToggleState(true, juce::sendNotificationSync);
+		s.look();
+		check(drones() && ribbons() != nullptr, "it plays by itself: its strings are in its lane");
+		check(reachable(0), "the keys of its patterns are beside them, all eight");
+		s.click(1);
+		check(s.data.shown(0).pattern == 1 && drones(), "a click opens the second pattern: still the tanpura");
+		check(s.take("Sitar") && !drones() && ribbons() == nullptr, "a sitar takes the second one, with its steps");
+		s.write({0, 0, 1});
+		s.click(0);
+		check(s.inHand() == "Tanpura" && drones() && ribbons() != nullptr && reachable(0), "back on the first: the tanpura, by itself");
+		auto *up = named<juce::Button>(*s.editor, "m1_pattern_octave_up");
+		check(up == nullptr || !up->isEnabled(), "no note to move there");
+
+		// Switched off, then on again: it is the same tanpura, with its patterns.
+		s.turn("m1_power", 0.0f);
+		s.turn("m1_power", 1.0f);
+		check(s.inHand() == "Tanpura" && drones() && reachable(0), "switched off, then on again: the tanpura and the keys of its patterns");
+
+		// Live, from one to the other.
+		s.live(true);
+		s.play(true);
+		s.wait(0.3);
+		s.click(1);
+		const bool waits = s.keys().getRow().look(1).waiting && drones();
+		s.wait(1.0);
+		check(waits && s.data.heardOn(0).pattern == 1 && s.inHand() == "Sitar" && !drones(), "launched live, the sitar waits for the bar, then plays");
+		s.click(0);
+		s.wait(1.0);
+		check(s.data.heardOn(0).pattern == 0 && drones(), "and the tanpura comes back the same way");
+		s.play(false);
+		s.live(false);
+
+		// Another track opened: the line of this one has them too.
+		s.editor->setSize(s.editor->getConstrainer()->getMinimumWidth(), s.editor->getConstrainer()->getMinimumHeight());
+		s.look();
+		check(reachable(0), "in the smallest window too");
+		auto *line = named<TrackLine>(*s.editor, "m2_line");
+		check(line != nullptr, "the second track is a line under it");
+		if (line != nullptr)
+			dragMouse(*line, {static_cast<float>(line->getWidth()) - 60.0f, static_cast<float>(line->getHeight()) * 0.5f}, {static_cast<float>(line->getWidth()) - 60.0f, static_cast<float>(line->getHeight()) * 0.5f});
+		s.look();
+		check(named<TrackLine>(*s.editor, "m1_line") != nullptr && reachable(0), "once another track is open, the line of the tanpura still has them");
+		s.click(1);
+		check(s.data.shown(0).pattern == 1 && !drones(), "and they answer there");
+	}
 }
 
 int main(int argc, char **argv)
@@ -583,7 +664,7 @@ int main(int argc, char **argv)
 	if (argc > 2 && juce::String(argv[1]) == "--part")
 		TestPart::current().read(argv[2]);
 	int place = 0;
-	for (auto *one : {&flow, &heard, &lively, &eight, &undone, &copied, &templates, &kept, &rolling})
+	for (auto *one : {&flow, &heard, &lively, &eight, &undone, &copied, &templates, &kept, &rolling, &alone})
 	{
 		if (!TestPart::current().holds(place++))
 			continue;

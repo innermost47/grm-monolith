@@ -22,7 +22,8 @@
 
 // One module in the sequencer: its instrument, its buttons, then its steps, one round stroke each. A stroke stands where the body is struck,
 // is as wide as it is strong and as full as it is hard; the letter under it makes it slide into the next one. A track that plays a phrase has it in place of the steps.
-// In detail, the curves of the steps stand under them. A tanpura may play by itself: its strings are there instead.
+// In detail, the curves of the steps stand under them. A tanpura may play by itself: its strings are there instead, beside its patterns,
+// each of which may have another instrument.
 class TrackLane final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
 public:

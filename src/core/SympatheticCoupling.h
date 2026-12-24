@@ -15,18 +15,23 @@ namespace instrument
 	class SympatheticCoupling
 	{
 	public:
-		// To call after any body was set up again (note, live parameter change, LFO).
-		void configure(const CouplingMatrix &coupling, const ResonatorBank (&bodies)[NUM_MODULES]);
+		// To call after any body was set up again (note, live parameter change, LFO). `struck`: at once; otherwise the springs tighten
+		// or let go little by little.
+		void configure(const CouplingMatrix &coupling, const ResonatorBank (&bodies)[NUM_MODULES], bool struck = true);
 
-		// Coupling force on every body from the bodies' current displacements.
-		void computeForces(const ResonatorBank (&bodies)[NUM_MODULES], double (&forces)[NUM_MODULES]) const;
+		// Coupling force on every body from the bodies' current displacements. `holds`: how much of each one is still there, 0 to 1. A
+		// spring lets go with the body that fades, never at once.
+		void computeForces(const ResonatorBank (&bodies)[NUM_MODULES], const double (&holds)[NUM_MODULES], double (&forces)[NUM_MODULES]);
 
 		// Whether a spring joins this body to another one: it can be set ringing without being played.
 		bool reaches(int body) const { return joined[body]; }
 
 	private:
-		bool connected = false;
+		void link(); // who is joined to whom
+		void slide();
+
+		bool connected = false, sliding = false;
 		bool joined[NUM_MODULES] = {};
-		double stiffness[NUM_MODULES][NUM_MODULES] = {};
+		double stiffness[NUM_MODULES][NUM_MODULES] = {}, wanted[NUM_MODULES][NUM_MODULES] = {};
 	};
 }

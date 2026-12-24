@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/PresetSound.h"
+#include <algorithm>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
 #include "core/PresetState.h"
 
 namespace grmtest
 {
+	std::vector<std::string> PresetSound::names()
+	{
+		std::vector<std::string> all;
+		for (const auto &file : juce::File(GRM_PRESETS_DIR).findChildFiles(juce::File::findFiles, false, "*.grmpreset"))
+			all.push_back(file.getFileNameWithoutExtension().toStdString());
+		std::sort(all.begin(), all.end());
+		return all;
+	}
+
 	PresetSound::Values PresetSound::load(const std::string &nameOrPath)
 	{
 		const auto text = juce::String::fromUTF8(nameOrPath.c_str());

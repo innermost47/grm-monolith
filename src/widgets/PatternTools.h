@@ -19,7 +19,8 @@ public:
 	std::function<void(SlotMenu::Act)> onAct;
 	std::function<void(int semitones)> onTranspose;
 	std::function<void()> onDice;
-	void allow(const SlotOffer &offer, bool draws, bool inKey, const juce::String &followers); // a drum has no key; who is drawn with this track
+	// A drum has no key; the notes of a track that plays by itself are out of sight and do not move; who is drawn with this track.
+	void allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers);
 	KeyChoice &getKey() { return key; }
 	DrawMenu &getRules() { return rules; }
 

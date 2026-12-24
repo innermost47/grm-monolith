@@ -7,6 +7,7 @@
 #include <thread>
 #include <type_traits>
 #include <vector>
+#include "support/TestPart.h"
 
 namespace grmtest
 {
@@ -18,7 +19,7 @@ namespace grmtest
 		std::vector<Result> results(static_cast<std::size_t>(count));
 		std::atomic<int> next{0};
 		std::vector<std::future<void>> hands;
-		const int most = std::clamp(static_cast<int>(std::thread::hardware_concurrency()) / 2, 1, 8);
+		const int most = TestPart::current().hands > 0 ? TestPart::current().hands : std::clamp(static_cast<int>(std::thread::hardware_concurrency()) / 2, 1, 8);
 		for (int hand = 0; hand < std::min(most, count); ++hand)
 			hands.push_back(std::async(std::launch::async, [&]
 			{

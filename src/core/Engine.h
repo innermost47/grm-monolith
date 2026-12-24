@@ -128,6 +128,16 @@ namespace instrument
 			return slot < LINE_SLOT ? (*bank)[slot] : slot == LINE_SLOT ? sequencerVoice : tanpuraVoices[slot - AUTO_SLOT];
 		}
 		void shine();
+		template <typename Each>
+		void eachVoice(Each &&each)
+		{
+			for (auto *keys : played)
+				for (int slot : *keys)
+					each((*keys)[slot]);
+			each(sequencerVoice);
+			for (int k = 0; k < AUTO_WIRES; ++k)
+				each(tanpuraVoices[k]);
+		}
 
 		double sampleRate = 48000.0;
 		Model model;
@@ -150,7 +160,8 @@ namespace instrument
 		bool silent() const; // no voice, and nothing rings on in a soundboard or its wires
 		// One per module: its soundboard, free strings, sympathetic wires and drones.
 		ModuleRig rigs[NUM_MODULES];
-		void configureRigs();
+		bool endsNotes(const Model &next, int module) const;
+		void configureRigs(unsigned turned, unsigned ended, bool quiet); // one bit for each module that becomes another, and whose notes end
 		void exchangeBridgeMotion();
 		bool divergence = false; // a module diverged during this sample
 

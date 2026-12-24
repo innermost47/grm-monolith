@@ -24,6 +24,21 @@ namespace instrument
 			std::fill_n(at(X) + from, count, 0.0);
 			std::fill_n(at(V) + from, count, 0.0);
 		}
+		void soften(int from, int count, double by)
+		{
+			for (int k = from; k < from + count; ++k)
+			{
+				at(X)[k] *= by;
+				at(V)[k] *= by;
+			}
+		}
+		// Holds the bridge so much more, and goes on pushing it as before.
+		void lean(int from, int count, double by)
+		{
+			for (int k = from; k < from + count; ++k)
+				at(PORT)[k] *= by;
+			soften(from, count, 1.0 / by);
+		}
 		// One sample. Returns the force on the bridge; adds to `sound` what `heard` takes of their speeds.
 		double advance(int from, int count, const double *heard, double &sound)
 		{

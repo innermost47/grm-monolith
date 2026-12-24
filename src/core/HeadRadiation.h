@@ -14,6 +14,7 @@ namespace instrument
 		void configure(double radius, double sampleRate) { scale = radius * sampleRate / SPEED_OF_SOUND; }
 		void reset() { last = 0.0; }
 		bool enabled() const { return scale > 0.0; }
+		void shift(double velocity) { last += velocity; } // the head has become another one, which pushes as much air at another speed
 		double tick(double velocity)
 		{
 			const double pressure = scale * (velocity - last);

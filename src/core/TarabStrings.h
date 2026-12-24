@@ -15,6 +15,9 @@ namespace instrument
 	{
 	public:
 		void configure(const TarabPlan &design, double sampleRate);
+		// Whether one of its wires that rings gives way to another: a hand stills it first (`still`, sample by sample), then configure().
+		bool replaces(const TarabPlan &design) const;
+		void still(const TarabPlan &design, double left);
 		void reset();
 		void pluck(int key, double velocity);
 		bool enabled() const { return plan.count > 0; }
@@ -25,6 +28,8 @@ namespace instrument
 		void shine(ModuleLight &light, const SoundPath &path) const;
 
 	private:
+		void string(int row, bool rings); // as long and as tight as its peg leaves it
+		void turnPegs();
 		void touch(int row, double velocity);
 		void startSweep(int direction, double velocity);
 		void advanceSweep();
@@ -38,8 +43,11 @@ namespace instrument
 		std::array<PluckExciter, tarab::CAPACITY> nails;
 		double output = 0.0;
 		TarabPlan plan;
-		double rate = 0.0, stiffness = 0.0;
+		double rate = 0.0;
+		std::array<double, tarab::CAPACITY> pegs{}, weights{}; // the pitch each one has now, against its own; how much it holds the bridge
 		std::array<int, tarab::CAPACITY> counts{};
+		int untilTurn = 0; // samples
+		bool turning = false;
 		bool moving = false;
 	};
 }

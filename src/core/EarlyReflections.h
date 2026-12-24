@@ -34,7 +34,7 @@ namespace instrument
 	private:
 		DelayBuffer delays[place::SPOTS];
 		GlidingTap taps[place::SPOTS][ROOM_IMAGE_SOURCES];
-		GlidingValue feedLength[place::SPOTS];
+		GlidingLength feedLength[place::SPOTS];
 		QuietGate rest[place::SPOTS]; // a source that no longer sounds has no reflection left to follow
 		void settle(int spot, const RoomConfig &config);
 

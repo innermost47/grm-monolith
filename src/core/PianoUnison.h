@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include "core/CoreConstants.hpp"
 #include "core/PianoConstants.hpp"
 #include "models/BodyModuleParams.hpp"
@@ -18,17 +19,20 @@ namespace instrument
 		// On a continuous pitch change across a course boundary, project the
 		// old coherent component onto the new normalized vector of ones.
 		// Walk backwards when expanding so unread orders are never overwritten.
-		static int remap(int count, int from, int to, double *omega, double *pickup, double *q, double *q1,
-						 double *horizontal, double *previousHorizontal)
+		// `alike` holds what the wires of a course have in common, `shared` what they share out: their motion, and what it gives.
+		static int remap(int count, int from, int to, std::initializer_list<double *> alike, std::initializer_list<double *> shared)
 		{
 			const int orders = std::min(count / from, BANK_MODE_CAPACITY / to);
 			const double scale = 1.0 / std::sqrt(static_cast<double>(from * to));
 			for (int i = 0; i < orders; ++i)
 			{
 				const int order = to > from ? orders - 1 - i : i;
-				const double frequency = omega[order * from];
-				std::fill_n(omega + order * to, to, frequency);
-				for (double *values : {pickup, q, q1, horizontal, previousHorizontal})
+				for (double *values : alike)
+				{
+					const double one = values[order * from];
+					std::fill_n(values + order * to, to, one);
+				}
+				for (double *values : shared)
 				{
 					double sum = 0.0;
 					for (int j = 0; j < from; ++j)
@@ -36,7 +40,7 @@ namespace instrument
 					std::fill_n(values + order * to, to, sum * scale);
 				}
 			}
-			for (double *values : {pickup, q, q1, horizontal, previousHorizontal})
+			for (double *values : shared)
 				if (orders * to < count)
 					std::fill(values + orders * to, values + count, 0.0);
 			return orders * to;

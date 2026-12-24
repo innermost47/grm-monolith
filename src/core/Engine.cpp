@@ -22,7 +22,7 @@ namespace instrument
 			rig.prepare(sr);
 		for (auto &seat : seats)
 			seat.prepare(sr);
-		configureRigs();
+		configureRigs(0, 0, true);
 		mixdown.configure(model);
 		for (auto &compressor : voiceCompressors)
 			compressor.prepare(sr);
@@ -61,22 +61,45 @@ namespace instrument
 		light.reset();
 	}
 
+	// Another way of playing leaves the notes that sound to their own, unless it takes away what they stand on. A breath is a part of
+	// the body it blows into: without it that is another one, in which what sounds would burst.
+	bool Engine::endsNotes(const Model &next, int module) const
+	{
+		const auto &now = model.modules[module], &then = next.modules[module];
+		if (now.exciter == then.exciter)
+			return now.exciter == ExciterVoice && (now.vocal.style == vocal::Legacy) != (then.vocal.style == vocal::Legacy); // a drawn pulse is no singer
+		return isBlown(now.exciter) || isBlown(then.exciter);
+	}
+
 	bool Engine::updateModel(const Model &m)
 	{
 		if (m.solvedSampleRate != sampleRate)
 			return false;
 
-		unsigned replaced = 0;
+		unsigned replaced = 0, turned = 0;
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (model.modules[i].replacedBy(m.modules[i]))
+		{
+			replaced |= model.modules[i].replacedBy(m.modules[i]) ? 1u << i : 0u;
+			turned |= model.modules[i].turnedInto(m.modules[i]) ? 1u << i : 0u;
+			if (endsNotes(m, i))
+			{
 				replaced |= 1u << i;
+				turned |= 1u << i;
+			}
+		}
+		unsigned off = 0, ended = replaced;
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			off |= model.modules[i].geom == GEOM_OFF ? 1u << i : 0u; // nothing of it sounds
+			ended |= m.modules[i].geom == GEOM_OFF ? 1u << i : 0u;
+		}
 		const bool quiet = silent();
 		model = m;
-		configureRigs();
+		configureRigs(turned & ~off, ended, quiet);
 		mixdown.configure(model);
 
 		for (auto *keys : played)
-			keys->update(m, sampleRate, replaced);
+			keys->update(m, sampleRate, replaced, turned);
 		if (quiet)
 		{
 			mixdown.landFaders();
@@ -84,10 +107,10 @@ namespace instrument
 				rigs[i].hearBody(model.noteMaps[i]);
 		}
 		if (sequencerVoice.isActive())
-			sequencerVoice.updateLiveParams(m, sampleRate);
+			sequencerVoice.updateLiveParams(m, sampleRate, turned);
 		for (int i = 0; i < AUTO_WIRES; ++i)
 			if (tanpuraVoices[i].isActive())
-				tanpuraVoices[i].updateLiveParams(m, sampleRate);
+				tanpuraVoices[i].updateLiveParams(m, sampleRate, turned);
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (!m.modules[i].autoTanpura)
 				nextStroke[i] = countdown[i] = 0;
@@ -108,7 +131,7 @@ namespace instrument
 		if (soundingNotes() > 0 || sequencerVoice.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
 			return false;
 		for (int i = 0; i < NUM_MODULES; ++i)
-			if (model.noteMaps[i].board() && !rigs[i].resting())
+			if (rigs[i].stands() && !rigs[i].resting())
 				return false;
 		return true;
 	}
@@ -504,10 +527,11 @@ namespace instrument
 		renderRange(buses, startSample, numSamples);
 	}
 
-	void Engine::configureRigs()
+	void Engine::configureRigs(unsigned turned, unsigned ended, bool quiet)
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
-			rigs[i].configure(model.modules[i], model.noteMaps[i], sampleRate);
+			rigs[i].configure(model.modules[i], model.noteMaps[i], sampleRate,
+				(turned >> i & 1u) == 0 ? 0.0 : (ended >> i & 1u) != 0 ? SOUND_CHANGE_FADE_SECONDS : BODY_TURN_SECONDS, quiet);
 		for (int p = NUM_MODULES; p < place::COUNT; ++p)
 			seatOf(p).configure(model.seat(p));
 	}
@@ -520,20 +544,13 @@ namespace instrument
 			const auto &map = model.noteMaps[i];
 			if (!rig.follow(model.modules[i], map))
 				continue;
-			const bool piano = map.pianoKeys != nullptr;
 			const double pedal = pedals[static_cast<std::size_t>(i)];
-			auto attach = [&](ModularVoice &voice)
+			eachVoice([&](ModularVoice &voice)
 			{
-				if (voice.onBridge(i, pedal, map.bodied()))
-					rig.attach(voice.body(i), piano);
-			};
-			for (auto *keys : played)
-				for (int slot : *keys)
-					attach((*keys)[slot]);
-			attach(sequencerVoice);
-			for (int k = 0; k < AUTO_WIRES; ++k)
-				attach(tanpuraVoices[k]);
-			rig.exchange(piano, pedal == 1.0);
+				if (const double grip = voice.grip(i, pedal, map.bodied()); grip > 0.0)
+					rig.attach(voice.body(i), grip);
+			});
+			rig.exchange(pedal == 1.0);
 		}
 	}
 
@@ -543,7 +560,7 @@ namespace instrument
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const auto &map = model.noteMaps[m];
-			if ((!map.board() && !map.chikari.enabled) || rigs[m].resting())
+			if (!rigs[m].stands() || rigs[m].resting())
 				continue;
 			const double signal = rigs[m].radiate(model.modules[m], map, sampleRate, mixdown.gate(m));
 			boards.source[m] = signal;

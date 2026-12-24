@@ -17,8 +17,7 @@ namespace instrument
 		for (int i = 0; i < chikari::COUNT; ++i)
 		{
 			const auto &wire = next.wires[i];
-			const bool keep = !reset && sr == rate && plan.enabled && next.enabled && wire && plan.wires[i] &&
-				wire->hz == plan.wires[i]->hz;
+			const bool keep = !reset && sr == rate && keeps(i, next);
 			if (!keep)
 			{
 				picks[i].stop();
@@ -48,6 +47,26 @@ namespace instrument
 		}
 		plan = next;
 		rate = sr;
+	}
+
+	bool ChikariStrings::keeps(int i, const ChikariPlan &next) const
+	{
+		return plan.enabled && next.enabled && next.wires[i] && plan.wires[i] && next.wires[i]->hz == plan.wires[i]->hz;
+	}
+
+	bool ChikariStrings::replaces(const NoteMap &map) const
+	{
+		for (int i = 0; plan.enabled && i < chikari::COUNT; ++i)
+			if (plan.wires[i] && !keeps(i, map.chikari) && bodies[i].transverseEnergy(1.0 / rate) > 0.0)
+				return true;
+		return false;
+	}
+
+	void ChikariStrings::still(const NoteMap &map, double left)
+	{
+		for (int i = 0; plan.enabled && i < chikari::COUNT; ++i)
+			if (plan.wires[i] && !keeps(i, map.chikari))
+				bodies[i].soften(left);
 	}
 
 	void ChikariStrings::strike(int key, double velocity)

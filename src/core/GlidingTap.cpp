@@ -11,13 +11,14 @@ namespace instrument
 		length.snap(tap.length);
 		gainLeft.snap(tap.gainLeft);
 		gainRight.snap(tap.gainRight);
+		airPole.snap(tap.airPole);
 		air.reset();
 	}
 
 	void GlidingTap::accumulate(const DelayBuffer &delay, const ImageTap &tap, ClassSums &left, ClassSums &right)
 	{
-		const double at = length.toward(std::clamp(tap.length, 1.0, delay.longest()), ROOM_LINE_LENGTH_SMOOTHING);
-		const double heard = air.process(delay.read(at), tap.airPole);
+		const double at = length.toward(std::clamp(tap.length, 1.0, delay.longest()));
+		const double heard = air.process(delay.read(at), airPole.toward(tap.airPole, ROOM_LOSS_SMOOTHING));
 		left[tap.reflection] += gainLeft.toward(tap.gainLeft, ROOM_LOSS_SMOOTHING) * heard;
 		right[tap.reflection] += gainRight.toward(tap.gainRight, ROOM_LOSS_SMOOTHING) * heard;
 	}

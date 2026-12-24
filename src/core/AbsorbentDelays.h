@@ -4,6 +4,7 @@
 #include <algorithm>
 #include "core/AbsorptionBank.h"
 #include "core/DelayBuffer.h"
+#include "core/GlidingLength.h"
 #include "core/GlidingValue.h"
 
 namespace instrument
@@ -44,13 +45,14 @@ namespace instrument
 				lengths[i].snap(lengthTarget[i]);
 				gains[i].snap(gainTarget[i]);
 			}
+			losses.settle();
 		}
 		// The samples written a length ago, through their losses: of every delay, or of the first ones when nothing is in the
 		// others. Call once per sample, before write().
 		void read(double (&out)[COUNT], int used = COUNT)
 		{
 			for (int i = 0; i < used; ++i)
-				out[i] = buffers[i].read(lengths[i].toward(lengthTarget[i], ROOM_LINE_LENGTH_SMOOTHING));
+				out[i] = buffers[i].read(lengths[i].toward(lengthTarget[i]));
 			losses.process(out, used);
 			for (int i = 0; i < used; ++i)
 				out[i] *= gains[i].toward(gainTarget[i], ROOM_LOSS_SMOOTHING);
@@ -60,7 +62,8 @@ namespace instrument
 	private:
 		DelayBuffer buffers[COUNT];
 		double shortest[COUNT] = {}, lengthTarget[COUNT] = {}, gainTarget[COUNT] = {};
-		GlidingValue lengths[COUNT], gains[COUNT];
+		GlidingLength lengths[COUNT];
+		GlidingValue gains[COUNT];
 		AbsorptionBank<COUNT> losses;
 	};
 }

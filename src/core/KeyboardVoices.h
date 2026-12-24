@@ -24,7 +24,7 @@ namespace instrument
 		void follow(const GestureSource *source);
 		void reset();
 		// `replaced` flags the modules that have become another instrument (one bit each): their notes fade out.
-		void update(const Model &model, double sampleRate, unsigned replaced = 0);
+		void update(const Model &model, double sampleRate, unsigned replaced = 0, unsigned turned = 0);
 		static constexpr unsigned ALL_MODULES = (1u << NUM_MODULES) - 1;
 		enum class Stroke
 		{

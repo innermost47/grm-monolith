@@ -4,11 +4,12 @@
 #include <array>
 #include "models/BodyModuleParams.hpp"
 #include "models/LfoTarget.hpp"
+#include "models/Matter.hpp"
 
 namespace instrument
 {
 	// The knobs of a module as a sounding voice plays them: the solver answers a hand by steps, the voice goes from one to the
-	// next in a few milliseconds. The organs of a mouth move by themselves (Articulators).
+	// next in a few milliseconds, its matter too. The organs of a mouth move by themselves (Articulators).
 	class KnobGlide
 	{
 	public:
@@ -21,7 +22,10 @@ namespace instrument
 	private:
 		using Travels = std::array<float, LfoRateBase>;
 		static Travels read(const BodyModuleParams &settings);
-		Travels now{}, goal{};
+		static Matter matterOf(const BodyModuleParams &settings) { return {settings.density, settings.young, settings.poisson}; }
+		// What is heard follows `lead`, which follows the goal: it sets off as gently as it arrives.
+		Travels now{}, lead{}, goal{};
+		Matter matter, matterLead, matterGoal;
 		bool moving = false;
 	};
 }

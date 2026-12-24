@@ -48,7 +48,7 @@ void StringsPage::refresh()
 		show(*part, !piano || watcher.hasBody()); // its own table is the one of a piano, bridge included
 	top->refresh();
 	for (auto *part : table)
-		show(*part, (strike || named) && !watcher.hasBody());
+		show(*part, piano && !watcher.hasBody()); // nothing else has that table
 	refreshKnobs();
 	repaint();
 }

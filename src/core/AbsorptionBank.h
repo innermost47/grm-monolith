@@ -19,6 +19,7 @@ namespace instrument
 		{
 			for (int i = 0; i < WIDTH; ++i)
 				configure(i, {});
+			settle();
 			reset();
 		}
 
@@ -30,48 +31,77 @@ namespace instrument
 						x = 0.0;
 		}
 
+		// Where a path goes: its losses slide there while it sounds, or are there at once with settle(). Between two stable biquads
+		// every one on the straight way is stable too.
 		void configure(int path, const LineLoss &loss)
 		{
-			pole[path] = loss.pole;
+			const auto put = [&](double &to, double from)
+			{
+				left = to == from ? left : ROOM_LOSS_TURN;
+				to = from;
+			};
+			put(target.numbers[path], loss.pole);
 			for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
 			{
 				const auto &from = loss.eq[s];
-				auto &to = sections[s];
-				to.b0[path] = from.b0;
-				to.b1[path] = from.b1;
-				to.b2[path] = from.b2;
-				to.a1[path] = from.a1;
-				to.a2[path] = from.a2;
+				double *to = target.section(s) + path;
+				for (const double one : {from.b0, from.b1, from.b2, from.a1, from.a2})
+				{
+					put(*to, one);
+					to += WIDTH;
+				}
 			}
+		}
+
+		void settle()
+		{
+			now = target;
+			left = 0;
 		}
 
 		// One sample of every path, or of the first ones when the others are silent, in place.
 		void process(double (&x)[PATHS], int paths = PATHS)
 		{
+			if (left > 0)
+				slide();
 			const int width = (paths + 3) / 4 * 4;
 			const int last = newest, before = (newest + 2) % 3;
 			newest = (newest + 1) % 3;
-			auto &now = signals[newest];
+			auto &coming = signals[newest];
 			const auto &past1 = signals[last], &past2 = signals[before];
 			for (int i = 0; i < paths; ++i)
-				now[0][i] = (1.0 - pole[i]) * x[i] + pole[i] * past1[0][i];
+				coming[0][i] = (1.0 - now.numbers[i]) * x[i] + now.numbers[i] * past1[0][i];
 			const auto biquads = ModalKernels::get().biquads;
 			for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
-				biquads(width, sections[s].b0, WIDTH, now[s], past1[s], past2[s], past1[s + 1], past2[s + 1], now[s + 1]);
+				biquads(width, now.section(s), WIDTH, coming[s], past1[s], past2[s], past1[s + 1], past2[s + 1], coming[s + 1]);
 			for (int i = 0; i < paths; ++i)
-				x[i] = now[ROOM_EQ_SECTIONS][i];
+				x[i] = coming[ROOM_EQ_SECTIONS][i];
 		}
 
 	private:
 		static constexpr int WIDTH = (PATHS + 3) / 4 * 4; // whole vectors, whatever the processor's
 		using Values = double[WIDTH];
-		struct Section
+		// Side by side, as the kernel reads them: the poles, then b0, b1, b2, a1 and a2 of each section.
+		struct Losses
 		{
-			Values b0, b1, b2, a1, a2; // side by side, as the kernel reads them
+			static constexpr int COUNT = (1 + 5 * ROOM_EQ_SECTIONS) * WIDTH;
+			alignas(32) double numbers[COUNT] = {};
+			double *section(int s) { return numbers + (1 + 5 * s) * WIDTH; }
 		};
 
-		alignas(32) Values pole;
-		alignas(32) Section sections[ROOM_EQ_SECTIONS];
+		// An equal part of the way that is left, at every sample.
+		void slide()
+		{
+			const double share = 1.0 / left;
+			if (--left == 0)
+				now = target;
+			else
+				for (int i = 0; i < Losses::COUNT; ++i)
+					now.numbers[i] += share * (target.numbers[i] - now.numbers[i]);
+		}
+
+		Losses now, target;
+		int left = 0; // samples
 		// What enters each section, which is also what leaves the one before it, at the last three samples.
 		alignas(32) Values signals[3][ROOM_EQ_SECTIONS + 1];
 		int newest = 0;

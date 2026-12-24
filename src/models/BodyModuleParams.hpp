@@ -113,6 +113,15 @@ namespace instrument
 				(stringSet != next.stringSet) + (drum != next.drum) + (jingles != next.jingles) + (flute != next.flute) + (keyboardEnabled != next.keyboardEnabled) > 1;
 		}
 
+		// Whether `next` is not this body with other numbers: another one, or other strings, or strings on something else.
+		bool turnedInto(const BodyModuleParams &next) const
+		{
+			return geom != next.geom || keytrack != next.keytrack || (geom == GEOM_MEMBRANE && drum != next.drum) || (geom == GEOM_BELL && jingles != next.jingles)
+				|| (isAirColumn(geom) && flute != next.flute)
+				|| (geom == GEOM_STRING && (stringSet != next.stringSet || matter != next.matter || stringBridge != next.stringBridge || jawariThread != next.jawariThread
+					|| body.kind != next.body.kind || body.carrier != next.body.carrier));
+		}
+
 		// How far above the bore's own pitch the lips sound (semitones), negative below. A keytracked bore is
 		// cut by as much, so that the drone and not the empty tube plays the note.
 		double lipPull() const

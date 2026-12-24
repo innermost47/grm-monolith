@@ -83,8 +83,11 @@ namespace instrument
 		// Its next note was written for a track: no key is given to it, and the octave of the keyboard does not move it.
 		void readWritten(bool isWritten) { written = isWritten; }
 		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy.
-		bool onBridge(int module, double lift, bool answering) const;
-		void updateLiveParams(const Model &model, double sampleRate);
+		// What is left of a string on the bridge, 1 to 0: a key that comes up, or a sound that fades, takes it away in a few
+		// milliseconds, or its push would stop at once. Once per sample.
+		double grip(int module, double lift, bool answering);
+		// `turned`, one bit for each module whose body becomes another: the one that sounds fades first (BODY_TURN_SECONDS).
+		void updateLiveParams(const Model &model, double sampleRate, unsigned turned = 0);
 		// Fades one module out and lets its key go: the instrument that played it is gone.
 		void dropModule(int moduleIdx);
 		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0, double barOrigin = 0.0);
@@ -140,10 +143,10 @@ namespace instrument
 		double keyDamping(int moduleIdx, const Model &model) const;
 		void beginAttack(int moduleIdx, const Model &model);
 		void silenceModule(int moduleIdx);
-		// Advances the fade of dropped modules and puts to sleep those that have died away.
+		// Advances the fade of dropped and turning modules, and puts to sleep those that have died away.
 		void retireModules();
 		// A body at rest that nothing can set ringing costs nothing until its next attack.
-		bool asleep(int moduleIdx) const { return !awake[moduleIdx] && !sympathy.reaches(moduleIdx); }
+		bool asleep(int moduleIdx) const { return !awake[moduleIdx] && !roused[moduleIdx] && !sympathy.reaches(moduleIdx); }
 		bool anyExciterActive() const;
 		bool anyModuleHeld() const;
 
@@ -169,10 +172,16 @@ namespace instrument
 		double fingerPosition[NUM_MODULES]{};
 		bool moduleHeld[NUM_MODULES] = {false, false, false, false};
 		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};
+		bool roused[NUM_MODULES] = {}; // set ringing by the thread of another one: it goes on when that is cut
 		bool awake[NUM_MODULES] = {};
 		double moduleSilence[NUM_MODULES] = {};
 		double moduleGain[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		bool dropped[NUM_MODULES] = {};
+		double leaning[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0}; // on the bridge, but for what fades
+		bool turning[NUM_MODULES] = {}; // its body fades, another waits
+		bool atRest[NUM_MODULES] = {};	// the one that waits has nothing of its motion to take: only a string becomes a string
+		void stillBody(int moduleIdx);
+		bool leaves(int i) const { return dropped[i] || turning[i]; } // it sounds as it was, whatever the model says
 		double fadeGain = 1.0;
 		double fadeStep = 0.0;
 		int note = -1;
@@ -221,6 +230,7 @@ namespace instrument
 		unsigned bellCollisions[NUM_MODULES] = {};
 		bool aside[NUM_MODULES] = {};		  // this voice plays nothing on it: no body there
 		int strokeKey[NUM_MODULES] = {};	  // what a drum's hand plays
+		DrumStroke strokes[NUM_MODULES];	  // and how it did: a pad that is given another one plays it the next time
 		unsigned struckKeys[NUM_MODULES] = {}, attacks[NUM_MODULES] = {};
 		double strokeTime[NUM_MODULES] = {}; // seconds since that stroke
 		bool handRests[NUM_MODULES] = {};

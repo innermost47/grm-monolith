@@ -251,7 +251,7 @@ namespace instrument
 		count = static_cast<int>(last - sounding.begin());
 	}
 
-	void KeyboardVoices::update(const Model &model, double sampleRate, unsigned replaced)
+	void KeyboardVoices::update(const Model &model, double sampleRate, unsigned replaced, unsigned turned)
 	{
 		collect();
 		// Re-enabling a route cannot resurrect keys played while it was off.
@@ -282,7 +282,7 @@ namespace instrument
 				}
 				owner = i;
 			}
-			voice.updateLiveParams(model, sampleRate);
+			voice.updateLiveParams(model, sampleRate, turned);
 		}
 	}
 

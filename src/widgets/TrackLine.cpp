@@ -37,7 +37,6 @@ void TrackLine::refresh()
 	itself = ui.modules.of(module).playsItself();
 	glance.setVisible(!itself);
 	dial.setVisible(!itself);
-	patterns.setVisible(!itself); // its cycle is not in them
 	ribbons.setVisible(itself);
 	setTooltip("Open the track of " + juce::String(instrument::MODULE_NAMES[module]) + ": " + ui.modules.saidOf(module));
 	repaint();
@@ -59,8 +58,8 @@ void TrackLine::resized()
 	const auto turning = area.removeFromRight(trackHead::LOOP);
 	dial.setBounds(turning.withSizeKeepingCentre(juce::jmin(MOST_DIAL, getHeight()), juce::jmin(MOST_DIAL, getHeight())));
 	switches.setBounds(head.removeFromRight(TrackSwitches::widthFor(side)).withSizeKeepingCentre(TrackSwitches::widthFor(side), side));
-	ribbons.setBounds(area.withRight(getWidth() - PAD).reduced(0, 3));
 	patterns.setBounds(area.removeFromLeft(trackHead::patternsWidth(getWidth())).reduced(0, 3));
+	ribbons.setBounds(area.withTrimmedLeft(PAD).withRight(getWidth() - PAD).reduced(0, 3));
 	glance.setBounds(area.withTrimmedLeft(PAD).withTrimmedRight(PAD));
 }
 

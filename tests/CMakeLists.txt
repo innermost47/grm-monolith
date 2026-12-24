@@ -92,6 +92,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/PianoBenchmarkTest.cpp
     cases/PianoIdentificationTest.cpp
     cases/PianoWiresTest.cpp
+    cases/LiveChangeTest.cpp
+    cases/LiveDiceTest.cpp
     cases/PianoLoadTest.cpp
     cases/StringSetTest.cpp
     cases/StringBodyTest.cpp
@@ -130,6 +132,8 @@ target_sources(GrmMonolithTests PRIVATE
     support/PitchDetector.cpp
     support/PhraseStage.cpp
     support/PresetSound.cpp
+    support/ChangeJudge.cpp
+    support/ChangeScenes.cpp
     support/RenderCommand.cpp
     support/RoomFinishOverrides.cpp
     support/ScenarioCatalog.cpp
@@ -224,5 +228,6 @@ grm_add_editor_test(BodyPlayUi)
 grm_add_editor_test(ViewsUi)
 grm_add_editor_test(AssemblyUi)
 grm_add_editor_test(HandsUi)
+grm_add_editor_test(ChangeUi)
 target_sources(GrmAssemblyUiTests PRIVATE support/OfflineRenderer.cpp support/PitchDetector.cpp)
 target_include_directories(GrmAssemblyUiTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

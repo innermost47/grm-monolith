@@ -22,10 +22,11 @@ namespace instrument
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		const Lungs *lungs() const override { return &singers[0].chest(); }
-		bool isActive() const override { return envelope.isActive(); }
+		bool isActive() const override { return envelope.isActive() || settling > 0; }
 		void stop() override
 		{
 			envelope.stop();
+			still();
 			for (auto &singer : singers)
 				singer.leave();
 		}
@@ -41,20 +42,25 @@ namespace instrument
 		double legacyPulse(double vibrato);
 		double sing(double support);
 		void gather();
+		void still(); // no air moves any more
 		int section() const { return plan.style == vocal::Choir ? CHOIR_VOICES : 1; }
 		SustainEnvelope envelope;
 		VocalPlan plan;
 		SungPitch pitch[CHOIR_VOICES];
 		Player singers[CHOIR_VOICES];
 		int who = 0;
+		double presence = 1.0; // of these singers, who end their breath before others take their place
+		bool leaving = false;
 		bool drivenByFlow = false, intoNose = false;
-		double flowScale = 0.0;
+		double flowScale = 0.0, scaleBefore = 0.0; // before others took their place, 0 once theirs is known
 		double throughNose = 0.0, fromNose = 0.0;
 		double steady = 0.0, steadyNose = 0.0; // m^3/s, the slow part of both flows
+		double noseFlow = 0.0;				   // m^3/s, the last one through the nose
+		int settling = 0;					   // samples the air still moves for, once the breath has stopped
 		double phase[CHOIR_VOICES] = {};
 		double detune[CHOIR_VOICES] = {};
 		double vibratoPhase = 0.0;
-		double previousFlow = 0.0;
+		double previousFlow = 0.0; // m^3/s, the last one, of all the singers
 		double frequency = 110.0;
 		double sampleRate = 48000.0;
 		double closing = 0.16;

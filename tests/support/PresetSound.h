@@ -14,5 +14,6 @@ namespace grmtest
 		using Values = std::vector<std::pair<std::string, float>>;
 		// Empty when the preset cannot be read.
 		static Values load(const std::string &nameOrPath);
+		static std::vector<std::string> names(); // of every factory preset, in their order
 	};
 }

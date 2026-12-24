@@ -31,6 +31,12 @@ namespace instrument
 		return !isImpulsive(exciter) || exciter == ExciterShake;
 	}
 
+	// Its air is a part of the body it blows into: that one is another without it.
+	constexpr bool isBlown(int exciter)
+	{
+		return exciter == ExciterBlow || exciter == ExciterReed || exciter == ExciterVoice || exciter == ExciterLips;
+	}
+
 	// Plays the note itself: the pluck's push, the jet's delay and the glottis follow the note's frequency.
 	constexpr bool readsNoteFrequency(int exciter)
 	{

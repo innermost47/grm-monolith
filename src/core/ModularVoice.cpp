@@ -73,7 +73,7 @@ namespace instrument
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			moduleHeld[i] = awake[i] = dropped[i] = audition[i] = false;
+			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = audition[i] = false;
 			moduleSilence[i] = 0.0;
 			moduleGain[i] = 1.0;
 			moduleHasNote[i] = false;
@@ -258,7 +258,7 @@ namespace instrument
 			panOffset[i] = 0.0;
 			lid[i].reset();
 			bodyStale[i] = placed[i] = false;
-			moduleHeld[i] = awake[i] = dropped[i] = false;
+			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = false;
 			moduleSilence[i] = 0.0;
 			moduleGain[i] = 1.0;
 			gliding[i] = false;
@@ -304,6 +304,7 @@ namespace instrument
 			moduleVelocity[i] = vel;
 			moduleHasNote[i] = true;
 			strokeKey[i] = note;
+			strokes[i] = Drums::stroke(m.modules[i], note);
 			setTouch(i, {});
 			landKnobs(i, m);
 			if (const int shift = shiftOf(m.modules[i]); keyShift[i] != shift)
@@ -489,6 +490,7 @@ namespace instrument
 		moduleF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
 		soundingKey[moduleIdx] = noteNum;
 		strokeKey[moduleIdx] = noteNum;
+		strokes[moduleIdx] = Drums::stroke(m.modules[moduleIdx], noteNum);
 		moduleHasNote[moduleIdx] = true;
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
 		gliding[moduleIdx] = false;
@@ -531,8 +533,9 @@ namespace instrument
 		bodyStale[i] |= Drums::playsStrokes(module); // the hand lands elsewhere on the same head
 		controlCountdown = 0;
 		awake[i] = true;
-		dropped[i] = false;
-		moduleGain[i] = 1.0;
+		bodyStale[i] |= leaves(i); // no time left to fade
+		dropped[i] = turning[i] = false;
+		moduleGain[i] = leaning[i] = 1.0;
 		moduleSilence[i] = 0.0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
 		moduleHeld[i] = true;
@@ -613,14 +616,9 @@ namespace instrument
 	void ModularVoice::silenceModule(int moduleIdx)
 	{
 		exciters[moduleIdx].stop();
-		bodies[moduleIdx].reset();
-		bells[moduleIdx].reset();
-		film[moduleIdx].reset();
-		headAir[moduleIdx].reset();
-		lid[moduleIdx].reset();
-		snareBeds[moduleIdx].reset();
+		stillBody(moduleIdx);
 		pendingAttack[moduleIdx] = false;
-		moduleHeld[moduleIdx] = awake[moduleIdx] = dropped[moduleIdx] = false;
+		moduleHeld[moduleIdx] = awake[moduleIdx] = roused[moduleIdx] = dropped[moduleIdx] = turning[moduleIdx] = false;
 		moduleSilence[moduleIdx] = 0.0;
 		moduleGain[moduleIdx] = 1.0;
 		bodyStale[moduleIdx] = false;
@@ -632,26 +630,41 @@ namespace instrument
 
 	void ModularVoice::dropModule(int i)
 	{
-		if (!awake[i])
+		if (asleep(i))
 			return;
 		pendingAttack[i] = false;
 		gliding[i] = false;
 		liftKey(i, false);
 		keyboardKey[i] = -1;
-		exciters[i].stop();
-		dropped[i] = true;
+		dropped[i] = true; // what makes it sound goes on while it fades: a breath cut off at once would be a blow
 	}
 
 	void ModularVoice::retireModules()
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (!awake[i])
-				continue;
-			if (dropped[i])
+			if (leaves(i))
 			{
-				moduleGain[i] -= dt / SOUND_CHANGE_FADE_SECONDS;
-				if (moduleGain[i] <= 0.0)
+				moduleGain[i] -= dt / (dropped[i] ? SOUND_CHANGE_FADE_SECONDS : BODY_TURN_SECONDS);
+				if (moduleGain[i] > 0.0)
+					continue;
+				if (dropped[i])
+					silenceModule(i);
+				else
+					controlCountdown = 0; // the other one takes its place before it is heard
+				moduleGain[i] = 0.0; // the springs that join it to the others tighten again little by little
+				turning[i] = false;
+				bodyStale[i] = true;
+				continue;
+			}
+			moduleGain[i] = std::min(1.0, moduleGain[i] + dt / BODY_TURN_SECONDS);
+			if (!awake[i])
+			{
+				roused[i] |= sympathy.reaches(i);
+				if (!roused[i])
+					continue;
+				moduleSilence[i] = !sympathy.reaches(i) && std::abs(modOut[i]) < SILENCE_THRESHOLD ? moduleSilence[i] + dt : 0.0;
+				if (moduleSilence[i] >= SILENCE_HOLD_SECONDS)
 					silenceModule(i);
 				continue;
 			}
@@ -698,10 +711,13 @@ namespace instrument
 		}
 	}
 
-	bool ModularVoice::onBridge(int module, double lift, bool answering) const
+	double ModularVoice::grip(int module, double lift, bool answering)
 	{
-		return active && !isFading() && (answering ? !asleep(module) : awake[module]) && !dropped[module] && moduleHasNote[module] &&
-			   (moduleHeld[module] || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0);
+		if (!active || !moduleHasNote[module] || (answering ? asleep(module) : !awake[module]))
+			return 0.0;
+		const bool holds = moduleHeld[module] || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0;
+		leaning[module] = std::clamp(leaning[module] + (holds ? dt : -dt) / BODY_TURN_SECONDS, 0.0, 1.0);
+		return leaning[module] * fadeGain * moduleGain[module];
 	}
 
 	void ModularVoice::fadeOut(double sr)
@@ -734,7 +750,7 @@ namespace instrument
 		}
 	}
 
-	void ModularVoice::updateLiveParams(const Model &m, double sr)
+	void ModularVoice::updateLiveParams(const Model &m, double sr, unsigned turned)
 	{
 		setTiming(sr);
 		retune(m);
@@ -750,16 +766,25 @@ namespace instrument
 			}
 			if (m.modules[i].geom == GEOM_OFF)
 			{
-				exciters[i].stop();
 				pendingAttack[i] = false;
+				if (bodies[i].getModeCount() > 0)
+					dropModule(i);
+				else
+					exciters[i].stop();
 			}
-			if (aside[i])
+			if (aside[i] || dropped[i])
 				continue;
-			if (asleep(i) || pendingAttack[i])
+			const bool unheard = asleep(i) || pendingAttack[i];
+			if (unheard)
 				knobs[i].land(m.modules[i]);
 			else
 				knobs[i].aim(m.modules[i]);
-			rebuildBody(i, m);
+			turning[i] = !unheard && (turning[i] || (turned >> i & 1u) != 0);
+			if ((turned >> i & 1u) != 0)
+				strokes[i] = Drums::stroke(m.modules[i], strokeKey[i]);
+			atRest[i] = (turned >> i & 1u) != 0 ? bodies[i].geometry() != GEOM_STRING || m.modules[i].geom != GEOM_STRING : atRest[i] && turning[i];
+			if (!turning[i])
+				rebuildBody(i, m);
 		}
 		controlCountdown = 0;
 	}
@@ -770,7 +795,7 @@ namespace instrument
 		knobs[i].apply(params);
 		params.airway = params.usesMouth() ? mouths[i].air() : nullptr;
 		StepCurves::apply(moduleTouch[i], params);
-		params.stroke = Drums::stroke(params, strokeKey[i]);
+		params.stroke = strokes[i];
 		if (!Drums::rests(params.stroke, moduleHeld[i], strokeTime[i]))
 		{
 			params.stroke.palm = 0.0;
@@ -829,8 +854,21 @@ namespace instrument
 		bodyStale[i] |= knobs[i].land(m.modules[i]);
 	}
 
+	void ModularVoice::stillBody(int i)
+	{
+		bodies[i].reset();
+		bells[i].reset();
+		film[i].reset();
+		headAir[i].reset();
+		lid[i].reset();
+		snareBeds[i].reset();
+		atRest[i] = false;
+	}
+
 	void ModularVoice::rebuildBody(int i, const Model &m)
 	{
+		if (atRest[i])
+			stillBody(i);
 		bodies[i].setup(moduleParams(i, m), moduleF0[i], sampleRate, true, &m.noteMaps[i]);
 		bodyStale[i] = false;
 	}
@@ -849,10 +887,14 @@ namespace instrument
 		moving.advance(m.gestures, [&m](int gesture) -> const LfoParams & { return m.modules[gesture / LFOS_PER_MODULE].lfoAt(gesture % LFOS_PER_MODULE); },
 			elapsed, transportPpq, bpm, barQuarters);
 
+		bool strokeLands = false;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			if (strokeHold[i] > 0.0 && (strokeHold[i] -= elapsed) <= 0.0)
 				liftKey(i, pedalDown[i]);
+			if (leaves(i))
+				continue;
+			lid[i].follow(m.noteMaps[i]);
 			if (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive() && !gliding[i])
 				continue;
 			const auto &gesture = gestures[i];
@@ -862,11 +904,11 @@ namespace instrument
 				keyPull[i] = phase >= 1.0 ? gesture.target
 					: gesture.start + (gesture.target - gesture.start) * Meend::progress(m.noteMaps[i].timing, phase);
 			}
-			const bool rested = Drums::rests(Drums::stroke(m.modules[i], strokeKey[i]), handRests[i], strokeTime[i]);
+			const bool rested = Drums::rests(strokes[i], handRests[i], strokeTime[i]);
 			strokeTime[i] += elapsed;
 			handRests[i] = moduleHeld[i];
 			// The hand leaves the head, which rings on without it.
-			bodyStale[i] |= rested && !Drums::rests(Drums::stroke(m.modules[i], strokeKey[i]), handRests[i], strokeTime[i]);
+			bodyStale[i] |= rested && !Drums::rests(strokes[i], handRests[i], strokeTime[i]);
 			bodyStale[i] |= knobs[i].advance(elapsed);
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
@@ -900,6 +942,8 @@ namespace instrument
 			bodyChanged |= params.meend != bodies[i].meend() || params.bend != bodies[i].bend();
 			if (bodyChanged)
 			{
+				if (atRest[i])
+					stillBody(i);
 				bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
 				bodyStale[i] = true;
 			}
@@ -925,6 +969,7 @@ namespace instrument
 				film[i].reset();
 			headAir[i].configure(Drums::radius(params), sampleRate);
 			const bool struck = pendingAttack[i];
+			strokeLands |= struck;
 			if (struck)
 			{
 				pendingAttack[i] = false;
@@ -955,7 +1000,7 @@ namespace instrument
 		}
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
-		sympathy.configure(m.coupling, bodies);
+		sympathy.configure(m.coupling, bodies, strokeLands);
 	}
 
 	bool ModularVoice::applyLfoModulation(int i, int target, BodyModuleParams &modParams, double lfoVal)
@@ -1071,12 +1116,12 @@ namespace instrument
 		--controlCountdown;
 
 		double coupling[NUM_MODULES];
-		sympathy.computeForces(bodies, coupling);
+		sympathy.computeForces(bodies, moduleGain, coupling);
 
 		double v[NUM_MODULES];
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (asleep(i) || (m.modules[i].geom == GEOM_OFF && !snareBeds[i].isActive()))
+			if (asleep(i) || (m.modules[i].geom == GEOM_OFF && !dropped[i] && !snareBeds[i].isActive()))
 			{
 				v[i] = 0.0;
 				continue;
@@ -1089,13 +1134,16 @@ namespace instrument
 				{
 					bellCollisions[i] = collisions;
 					// A linear congruential step: neighbouring collisions land on unrelated bells.
-					bodies[i].strikeBell(collisions == 0 ? -1 : static_cast<int>((collisions * 2654435761u >> 16) % JingleCluster::of(m.modules[i].jingles)->bells));
+					bodies[i].strikeBell(collisions == 0 ? -1 : static_cast<int>((collisions * 2654435761u >> 16) % static_cast<unsigned>(bodies[i].bellCount())));
 				}
 			}
 			bodies[i].drawAside(exciters[i].nasalFlow());
 			v[i] = bodies[i].tick(excitationForce, coupling[i], dt);
 			if (headAir[i].enabled())
+			{
+				headAir[i].shift(bodies[i].takeSpeedShift());
 				v[i] = headAir[i].tick(v[i]);
+			}
 			if (bells[i].open())
 				v[i] = bells[i].radiated(v[i] / bodies[i].getOutputGain()) * vocal::PRESSURE_LEVEL * VocalTractTopology::outputGain();
 			if (film[i].enabled())
@@ -1120,7 +1168,7 @@ namespace instrument
 		StereoOutput out{0.0, 0.0};
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			double sig = lid[i].tick(v[i], m.noteMaps[i]) * m.modules[i].outMix * fadeGain * moduleGain[i];
+			double sig = lid[i].tick(v[i]) * m.modules[i].outMix * fadeGain * moduleGain[i];
 			modOut[i] = sig; // The mono source that feeds room reflections stays unpanned by keyboard pitch.
 			modOutL[i] = sig * heardLeft[i].toward(panLeft[i], mixer::GATE_SMOOTHING);
 			modOutR[i] = sig * heardRight[i].toward(panRight[i], mixer::GATE_SMOOTHING);

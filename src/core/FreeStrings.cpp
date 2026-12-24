@@ -16,20 +16,30 @@ namespace instrument
 		modes.still(0, offset.back());
 	}
 
+	namespace
+	{
+		constexpr int STEP = 32;			  // samples
+		constexpr double FOLLOW_SECONDS = 0.012; // as the knobs of a body (KnobGlide)
+		constexpr double THERE = 1e-3;		  // of the way
+	}
+
 	void FreeStrings::configure(const NoteMap &map, double sampleRate, double amount)
 	{
 		const bool same = map.pianoKeys == scale && map.pianoLosses == losses && map.bodied() == carried && map.jawari.has_value() == wrapped
-			&& dt == 1.0 / sampleRate && amount == strength;
+			&& dt == 1.0 / sampleRate && strength > 0.0 && amount > 0.0;
+		wanted = amount;
 		if (same && pegs == map.pegs)
 			return;
-		if (!same) // a body that changes while they ring only retunes them
+		if (!same) // a body that changes while they ring only retunes them, a knob that turns only has them hold it more or less
+		{
 			reset();
+			strength = amount;
+		}
 		scale = map.pianoKeys;
 		losses = map.pianoLosses;
 		carried = map.bodied();
 		wrapped = map.jawari.has_value();
 		dt = 1.0 / sampleRate;
-		strength = amount;
 		pegs = map.pegs;
 		offset.fill(0);
 		if (!scale)
@@ -57,6 +67,15 @@ namespace instrument
 		}
 	}
 
+	void FreeStrings::lean()
+	{
+		const double share = 1.0 - std::exp(-STEP * dt / FOLLOW_SECONDS), before = strength;
+		strength = std::abs(wanted - strength) < THERE * wanted ? wanted : strength + share * (wanted - strength);
+		modes.lean(0, offset.back(), std::sqrt(strength / before));
+		for (auto &weight : weights)
+			weight *= strength / before;
+	}
+
 	void FreeStrings::occupy(ResonatorBank &bank)
 	{
 		const int key = bank.pianoKey();
@@ -78,6 +97,11 @@ namespace instrument
 	{
 		if (!scale)
 			return;
+		if (strength != wanted && --untilStep <= 0)
+		{
+			untilStep = STEP;
+			lean();
+		}
 		const int start = lifted ? 0 : damper::LAST_DAMPED + 1 - piano::FIRST_NOTE;
 		if (offset[first] < offset[start])
 			modes.still(offset[first], offset[start] - offset[first]);

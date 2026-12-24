@@ -41,7 +41,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(octaveUp, "pattern_octave_up", moves(instrument::OCTAVE_SEMITONES));
 }
 
-void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, const juce::String &followers)
+void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)
 {
 	dice.setTooltip("Draw at random, in the key below" + (followers.isEmpty() ? juce::String() : ". Drawn after it, since they follow it: " + followers));
 	paste.setEnabled(offer.paste);
@@ -52,7 +52,7 @@ void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, const j
 	rules.setEnabled(draws);
 	key.setEnabled(draws && inKey);
 	for (auto *button : {&octaveDown, &down, &up, &octaveUp})
-		button->setEnabled(offer.clear);
+		button->setEnabled(offer.clear && moves);
 }
 
 int PatternTools::rows() const { return juce::jlimit(1, ROWS, (getHeight() + GAP) / (LEAST_ROW + GAP)); }

@@ -19,5 +19,7 @@ namespace instrument
 		int group = 0;	  // the bell of a set of jingles
 		double solid = 1.0; // share of the body's own loss it feels: air moving with it feels less
 		double at_s = 0.0;	// at a second way out, the soft palate of a mouth
+		int kin = -1;		// which vibration of the body it is, whatever its pitch: its place in the list the topology writes, unless it says
+		int half = 0;		// of a pair of modes that beat, 1 the lower and 2 the higher; 0 when it is whole
 	};
 }

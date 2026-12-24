@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/DelayBuffer.h"
+#include "core/GlidingLength.h"
 #include "core/GlidingValue.h"
 #include "core/OnePoleLowpass.h"
 #include "models/ImageTap.hpp"
@@ -20,7 +21,8 @@ namespace instrument
 		void accumulate(const DelayBuffer &delay, const ImageTap &tap, ClassSums &left, ClassSums &right);
 
 	private:
-		GlidingValue length, gainLeft, gainRight;
+		GlidingLength length;
+		GlidingValue gainLeft, gainRight, airPole;
 		OnePoleLowpass air;
 	};
 }

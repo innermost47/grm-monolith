@@ -141,6 +141,9 @@ namespace instrument
 		for (int m = 0; m < place::SPOTS; ++m)
 			directGain[m].snap(cfg.direct_gain[m]);
 		early.settle(cfg);
+		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
+			diffuserGain[d].snap(cfg.diffuser_gain[d]);
+		wet.snap(cfg.wet);
 		if (!untouched)
 			return; // the modules may be sounding dry
 		for (int m = 0; m < place::SPOTS; ++m)
@@ -235,7 +238,7 @@ namespace instrument
 
 		double diffused = fed;
 		for (int d = 0; d < ROOM_DIFFUSERS; ++d)
-			diffused = diffusers[d].process(diffused, cfg.diffuser_gain[d]);
+			diffused = diffusers[d].process(diffused, diffuserGain[d].toward(cfg.diffuser_gain[d], ROOM_LOSS_SMOOTHING));
 
 		// Each line's output: its delayed sample through its loss, then through its decay all-pass.
 		double o[ROOM_LINES], y[ROOM_LINES];
@@ -252,8 +255,9 @@ namespace instrument
 			lines.write(k, y[k] + inputSign(k) * ROOM_INPUT_GAIN * diffused);
 		}
 
-		l = directL + earlyL + cfg.wet * wetL;
-		r = directR + earlyR + cfg.wet * wetR;
+		const double field = wet.toward(cfg.wet, ROOM_LOSS_SMOOTHING);
+		l = directL + earlyL + field * wetL;
+		r = directR + earlyR + field * wetR;
 		gate.observe(std::max({fedLevel, std::abs(l), std::abs(r)}), ROOM_REST_LEVEL);
 	}
 

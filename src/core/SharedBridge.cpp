@@ -21,11 +21,20 @@ namespace instrument
 		connected = 0;
 	}
 
+	void SharedBridge::soften(double by)
+	{
+		for (int k = 0; k < count; ++k)
+		{
+			displacement[k] *= by;
+			velocity[k] *= by;
+		}
+	}
+
 	void SharedBridge::configure(const Soundboard *design, double sampleRate)
 	{
 		const bool same = design == model && dt == 1.0 / sampleRate;
-		if (same && (!model || (count == model->count && std::equal(frequency, frequency + count, model->frequency) && std::equal(loss, loss + count, model->loss) &&
-								(sliding > 0 || (std::equal(port, port + count, model->port) && std::equal(gain, gain + count, model->pressure))))))
+		if (same && (!model || (std::equal(frequency, frequency + model->count, model->frequency) && std::equal(loss, loss + model->count, model->loss) &&
+								(sliding > 0 || (count == model->count && std::equal(port, port + count, model->port) && std::equal(gain, gain + count, model->pressure))))))
 			return;
 		model = design;
 		dt = 1.0 / sampleRate;
@@ -47,21 +56,33 @@ namespace instrument
 		{
 			const double angle = 2.0 * PI * model->frequency[k] * dt;
 			const double radius = std::exp(-model->loss[k] * dt);
-			cosine[k] = radius * std::cos(angle);
-			sine[k] = radius * std::sin(angle);
+			cosineTo[k] = radius * std::cos(angle);
+			sineTo[k] = radius * std::sin(angle);
 			frequency[k] = model->frequency[k];
 			loss[k] = model->loss[k];
-			if (k >= count)
-				port[k] = gain[k] = displacement[k] = velocity[k] = 0.0;
+			if (k < count)
+				continue;
+			cosine[k] = cosineTo[k];
+			sine[k] = sineTo[k];
+			port[k] = gain[k] = displacement[k] = velocity[k] = 0.0;
 		}
+		count = std::max(count, model->count); // those the new body has not go on fading until the slide ends
+		if (ringing)
+			sliding = static_cast<int>(SLIDE_SECONDS / dt);
+		else
+			land();
+	}
+
+	void SharedBridge::land()
+	{
+		sliding = 0;
+		if (!model)
+			return;
 		for (int k = model->count; k < count; ++k)
 			displacement[k] = velocity[k] = port[k] = gain[k] = 0.0;
 		count = model->count;
-		if (ringing)
-		{
-			sliding = static_cast<int>(SLIDE_SECONDS / dt);
-			return;
-		}
+		std::copy_n(cosineTo, count, cosine);
+		std::copy_n(sineTo, count, sine);
 		std::copy_n(model->port, count, port);
 		std::copy_n(model->pressure, count, gain);
 		mobility = 0.0;
@@ -69,14 +90,24 @@ namespace instrument
 			mobility += port[k] * port[k];
 	}
 
+	// What a body sends is the acceleration of its modes: a pitch that jumped would be heard as a crackle. Between two turns
+	// that lose energy, any turn on the straight line loses some too.
 	void SharedBridge::slide()
 	{
-		const bool there = --sliding == 0;
+		if (--sliding == 0)
+			return land();
 		mobility = 0.0;
+		const auto move = [](double &now, double to) { now += PICKUP_SMOOTHING * (to - now); };
 		for (int k = 0; k < count; ++k)
 		{
-			port[k] = there ? model->port[k] : port[k] + PICKUP_SMOOTHING * (model->port[k] - port[k]);
-			gain[k] = there ? model->pressure[k] : gain[k] + PICKUP_SMOOTHING * (model->pressure[k] - gain[k]);
+			const bool stays = k < model->count;
+			if (stays)
+			{
+				move(cosine[k], cosineTo[k]);
+				move(sine[k], sineTo[k]);
+			}
+			move(port[k], stays ? model->port[k] : 0.0);
+			move(gain[k], stays ? model->pressure[k] : 0.0);
 			mobility += port[k] * port[k];
 		}
 	}

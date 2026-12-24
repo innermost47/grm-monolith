@@ -6,10 +6,12 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <numeric>
 #include "core/NoteScaling.h"
 #include "core/PianoUnison.h"
 #include "core/DamperConstants.hpp"
 #include "core/Drums.h"
+#include "core/JingleCluster.h"
 #include "core/topologies/AirColumn.h"
 #include "core/topologies/TopologyRegistry.h"
 #include "core/topologies/StringTopology.h"
@@ -18,6 +20,7 @@ namespace instrument
 {
 	namespace
 	{
+		constexpr double HEARD_BY_BODY = 0.5;			  // from that share of what a body sends, a string is heard by it more than by itself
 		constexpr double UNSEEN = 1e-16;				  // mean square under which a mode sends no light
 		constexpr double PUSHING_FROM = 2.0 * PI * 1000.0; // rad/s, where a source that pushes the air is as loud as one that moves it
 	}
@@ -61,9 +64,16 @@ namespace instrument
 		const double up = std::pow(2.0, 0.5 * cents / CENTS_PER_OCTAVE);
 		for (const auto &m : in)
 		{
-			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.solid});
-			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.solid});
+			out.push({m.f / up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.solid, 0.0, m.kin, 1});
+			out.push({m.f * up, m.at_e / SQRT2, m.at_p / SQRT2, m.extraDecay, m.at_v / SQRT2, m.group, m.solid, 0.0, m.kin, 2});
 		}
+	}
+
+	void ResonatorBank::name(ModeBuffer &modes)
+	{
+		for (int i = 0; i < modes.count; ++i)
+			if (modes.items[i].kin < 0)
+				modes.items[i].kin = i;
 	}
 
 	double ResonatorBank::collectModes(const Topology &topology, const BodyModuleParams &params, double f0, ModeBuffer &sorted)
@@ -89,11 +99,13 @@ namespace instrument
 			wire.upperHz = sorted.upperHz;
 			const double mass = topology.computeModes(params, f0, wire);
 			PianoUnison::expand(params, wire, sorted);
+			name(sorted);
 			return mass;
 		}
 		if (params.detune <= 0.0 || !topology.hasDoublets())
 		{
 			const double mass = topology.computeModes(params, f0, sorted);
+			name(sorted);
 			order(sorted);
 			return mass;
 		}
@@ -102,6 +114,7 @@ namespace instrument
 		raw.stringLimit = sorted.stringLimit;
 		raw.upperHz = sorted.upperHz * std::pow(2.0, 0.5 * params.detune / CENTS_PER_OCTAVE);
 		const double mass = topology.computeModes(params, f0, raw);
+		name(raw);
 		order(raw);
 		addDoublets(raw, params.detune, sorted);
 		order(sorted);
@@ -155,6 +168,8 @@ namespace instrument
 		if (!keepState)
 			reset();
 
+		const bool leaning = leansOnBody;
+		builtGeom = knobs.geom;
 		terminationCount = 0;
 		terminationWeight = 0.0;
 		leansOnBody = false;
@@ -178,10 +193,7 @@ namespace instrument
 		if (keytracked && noteMap != nullptr && noteMap->active && !solvedOpenWire)
 		{
 			const double ownF0 = topology->fundamental(knobs);
-			const double ratio = ownF0 > 0.0 && noteMap->referenceF0 > 0.0 ? noteMap->referenceF0 / ownF0 : 1.0;
-			double played = f0 * ratio;
-			p = NoteScaling::pulled(knobs, *noteMap, played);
-			f0 = played / ratio;
+			p = NoteScaling::pulled(knobs, *noteMap, f0, ownF0 > 0.0 && noteMap->referenceF0 > 0.0 ? noteMap->referenceF0 / ownF0 : 1.0);
 		}
 		NoteScaling::bend(p, noteMap, f0);
 		builtMeend = knobs.meend;
@@ -193,22 +205,26 @@ namespace instrument
 		if (contactPointsEnabled)
 			p.piano.strings = 1;
 		if (courseSize != p.piano.strings && count > 0)
-			count = PianoUnison::remap(count, courseSize, p.piano.strings, omega, at_p_cur, q, q1,
-									   horizontal, previousHorizontal);
+		{
+			count = PianoUnison::remap(count, courseSize, p.piano.strings, {omega},
+									   {at_p_cur, reaction, q, q1, horizontal, previousHorizontal});
+			std::iota(kin, kin + count, static_cast<short>(0));
+			std::fill_n(half, count, static_cast<short>(0));
+		}
 		courseSize = p.piano.strings;
 		hammer = p.piano.hammer;
 		keyIndex = p.piano.key;
 		pad = keyIndex >= 0 && noteMap ? noteMap->damperWeights : nullptr;
 		amount = p.shape;
-		const int previousCount = count;
+		int previousCount = count;
 		const double previousGain = outputGain;
 		Turn before;
-		before.steps = steps;
+		before.step = 1.0 / (sr * steps);
+		before.headRadius = headRadius;
 		for (int k = 0; k < previousCount; ++k)
 		{
-			const double radius = std::sqrt(a2[k]);
-			before.cosine[k] = radius > 0.0 ? a1[k] / (2.0 * radius) : 1.0;
-			before.radius[k] = radius * damperRadius[k];
+			before.reaction[k] = reaction[k];
+			before.omega[k] = omega[k];
 		}
 
 		ModeBuffer sorted;
@@ -267,18 +283,16 @@ namespace instrument
 		int newCount = 0;
 		heard = 0;
 		int kept[BANK_MODE_CAPACITY] = {}; // index in sorted of each mode the bank keeps
-		for (int index = 0; index < sorted.count; ++index)
+		for (int index = 0; index < sorted.count && newCount < budget && sorted.items[index].f < MODE_NYQUIST_RATIO * sr * steps; ++index)
+			if (sorted.items[index].f > 0.0)
+				kept[newCount++] = index;
+		followKin(sorted, kept, newCount, previousCount, before);
+		for (int k = 0; k < newCount; ++k)
 		{
-			const RawMode &r = sorted.items[index];
-			if (newCount >= budget || r.f >= MODE_NYQUIST_RATIO * sr * steps)
-				break;
-			if (!(r.f > 0.0))
-				continue;
-			const int k = newCount++;
+			const RawMode &r = sorted.items[kept[k]];
 			const bool silent = r.f >= heardHz;
 			if (!silent)
-				heard = newCount;
-			kept[k] = index;
+				heard = k + 1;
 			at_e_to[k] = pressureDriven ? r.at_v : r.at_e;
 			if (!(leaned && centred) || k >= previousCount)
 				at_e[k] = at_e_to[k];
@@ -360,6 +374,7 @@ namespace instrument
 			horizontal[k] = previousHorizontal[k] = q[k] = q1[k] = 0.0;
 		count = newCount;
 		cluster = knobs.geom == GEOM_BELL && knobs.jingles != JingleNone;
+		bells = cluster ? JingleCluster::of(knobs.jingles)->bells : 0;
 		if (cluster)
 			strikeBell(struckBell);
 		setExtraDamping(extraDecay, 1.0 / sr);
@@ -378,7 +393,8 @@ namespace instrument
 		// Struck, a drum's head first moves as a mere mass: together its modes send F / M. Those above the bank send what
 		// its own leave out.
 		unsent = 0.0;
-		if (Drums::radius(p) > 0.0)
+		headRadius = Drums::radius(p);
+		if (headRadius > 0.0)
 		{
 			double sum = 0.0;
 			for (int k = 0; k < count; ++k)
@@ -391,8 +407,11 @@ namespace instrument
 			residualAdmittance *= 1.0 - p.shape;
 		if (!keepState)
 			residualInput = residualOutput = unsentVelocity = 0.0;
+		else
+			unsentVelocity *= previousGain / outputGain; // heard as before too
 		if (keepState)
-			keepOutputContinuous(previousCount, before, blown ? 1.0 : previousGain / outputGain);
+			keepOutputContinuous(previousCount, before, dt, blown ? 1.0 : previousGain / outputGain,
+								 leaning && leansOnBody && noteMap->listen > HEARD_BY_BODY ? Heard::Push : headRadius > 0.0 && before.headRadius > 0.0 ? Heard::Acceleration : Heard::Speed);
 	}
 
 	void ResonatorBank::strikeBell(int index)
@@ -430,34 +449,119 @@ namespace instrument
 		contactResidualAdmittance = contactCount > 0 ? density * contactShape / (span * contactCount * 4.0 * mass) : 0.0;
 	}
 
+	void ResonatorBank::followKin(const ModeBuffer &sorted, const int (&kept)[BANK_MODE_CAPACITY], int next, int &previousCount, Turn &before)
+	{
+		bool same = true;
+		for (int k = 0; k < next; ++k)
+		{
+			const auto &mode = sorted.items[kept[k]];
+			same &= k >= previousCount || (kin[k] == mode.kin && half[k] == mode.half);
+		}
+		if (!same)
+		{
+			// Where each vibration was in the bank: whole, then its two halves.
+			constexpr int NOWHERE = -1, PLACES = MAX_RAW_MODES + 1;
+			short was[PLACES][3];
+			std::fill_n(&was[0][0], PLACES * 3, static_cast<short>(NOWHERE));
+			for (int k = 0; k < previousCount; ++k)
+				was[kin[k]][half[k]] = static_cast<short>(k);
+			struct Motion
+			{
+				double q, q1, across, acrossBefore, at_p, at_e, reaction, omega;
+			};
+			Motion moved[BANK_MODE_CAPACITY];
+			for (int k = 0; k < next; ++k)
+			{
+				const auto &mode = sorted.items[kept[k]];
+				const auto *from = was[mode.kin];
+				const auto read = [&](int j, double share) { return Motion{share * q[j], share * q1[j], share * horizontal[j], share * previousHorizontal[j], at_p_cur[j], at_e[j], before.reaction[j], before.omega[j]}; };
+				if (from[mode.half] != NOWHERE)
+					moved[k] = read(from[mode.half], 1.0);
+				else if (mode.half != 0 && from[0] != NOWHERE) // it splits: each half takes its share of the motion, and of the sound
+				{
+					moved[k] = read(from[0], 1.0 / SQRT2);
+					moved[k].at_p /= SQRT2;
+					moved[k].at_e /= SQRT2;
+				}
+				else if (mode.half == 0 && from[1] != NOWHERE && from[2] != NOWHERE)
+				{
+					moved[k] = read(from[1], 1.0 / SQRT2);
+					const auto other = read(from[2], 1.0 / SQRT2);
+					moved[k].q += other.q;
+					moved[k].q1 += other.q1;
+					moved[k].across += other.across;
+					moved[k].acrossBefore += other.acrossBefore;
+					moved[k].at_p *= SQRT2;
+					moved[k].at_e *= SQRT2;
+				}
+				else
+					moved[k] = {0.0, 0.0, 0.0, 0.0, mode.at_p, pressureDriven ? mode.at_v : mode.at_e, 0.0, 0.0};
+			}
+			for (int k = 0; k < next; ++k)
+			{
+				q[k] = moved[k].q;
+				q1[k] = moved[k].q1;
+				horizontal[k] = moved[k].across;
+				previousHorizontal[k] = moved[k].acrossBefore;
+				at_p_cur[k] = moved[k].at_p;
+				at_e[k] = moved[k].at_e;
+				before.reaction[k] = moved[k].reaction;
+				before.omega[k] = moved[k].omega;
+			}
+			previousCount = next;
+		}
+		for (int k = 0; k < next; ++k)
+		{
+			const auto &mode = sorted.items[kept[k]];
+			kin[k] = static_cast<short>(mode.kin);
+			half[k] = static_cast<short>(mode.half);
+		}
+	}
+
 	// A body changed while it rings (material, size, tension, an LFO...): each mode goes on from the point of its swing where
 	// it was, with the velocity it gives the output. The sound changes colour without a jump; the new body's own level comes
 	// with the next strike. The output is outputGain x velocity (`gainRatio`: the previous gain against the new one). The air of
 	// a bore whose walls move keeps its own velocity instead: its pressure leans on the lips, and what leaves the bell is its
 	// acceleration.
-	// A mode is q = A cos(phi) now and q1 = A / r cos(phi - theta) a step ago, its velocity swings by 2 A sin(theta / 2) / step.
-	void ResonatorBank::keepOutputContinuous(int previousCount, const Turn &before, double gainRatio)
+	// A string heard through its body keeps the force each mode puts on the bridge instead, and the head of a drum its
+	// acceleration, which the air carries: that is what sounds.
+	// Over its last step a mode swinging as A cos(phi) went by 2 A sin(theta / 2) sin(phi) around A cos(theta / 2) cos(phi): the way
+	// it went is its velocity, the last one heard, where it was is its force, and the tangent of theta / 2 links the two.
+	// Finer steps have their middle later.
+	void ResonatorBank::keepOutputContinuous(int previousCount, const Turn &before, double step, double gainRatio, Heard heard)
 	{
-		const int kept = std::min(previousCount, count);
-		for (int k = 0; k < kept; ++k)
+		if (heard == Heard::Acceleration)
+			speedShift -= gainRatio * heardSpeed(before.step);
+		for (int k = 0; k < std::min(previousCount, count); ++k)
 		{
-			const double radius = std::sqrt(a2[k]), cosine = a1[k] / (2.0 * radius), sine = std::sqrt(std::max(0.0, 1.0 - cosine * cosine));
-			const double was = before.cosine[k], wasSine = std::sqrt(std::max(0.0, 1.0 - was * was)), damped = radius * damperRadius[k];
-			if (was == cosine && before.radius[k] == damped && gainRatio == 1.0)
-				continue;
-			const double scale = gainRatio * (steps * before.steps == 1 ? std::sqrt((1.0 - was) / (1.0 - cosine))
-											: before.steps * std::acos(was) / (steps * std::acos(cosine)));
-			if (!std::isfinite(scale) || wasSine <= 0.0)
-				continue;
+			const bool byForce = heard == Heard::Push && before.reaction[k] != 0.0 && reaction[k] != 0.0;
+			const double same = byForce ? before.reaction[k] / reaction[k] : heard == Heard::Acceleration ? gainRatio * before.headRadius / headRadius : gainRatio;
+			if (before.omega[k] == 0.0 || (same == 1.0 && omega[k] == before.omega[k] && step == before.step))
+				continue; // it was not there, or nothing has changed for it
+			const double half = 0.5 * omega[k] * step, wasHalf = 0.5 * before.omega[k] * before.step;
+			const double wasSlope = std::tan(wasHalf), stiffer = std::tan(half) / wasSlope;
+			const double quicker = std::sin(half) * before.step / (std::sin(wasHalf) * step); // its speed for the same swing
+			const double around = byForce ? same : heard == Heard::Acceleration ? same / (quicker * quicker) : same * step / (before.step * stiffer);
+			const double moved = around * stiffer, later = step == before.step ? 0.0 : 0.5 * before.omega[k] * (before.step - step);
+			const double ahead = std::cos(later), turned = std::sin(later);
 			const auto follow = [&](double &now, double &previous)
 			{
-				const double swung = (before.radius[k] * previous - now * was) / wasSine; // A sin(phi)
-				previous = scale * (now * cosine + swung * sine) / damped;
-				now *= scale;
+				const double wasWay = 0.5 * (now - previous), wasMiddle = 0.5 * (now + previous);
+				const double way = moved * (ahead * wasWay - turned * wasSlope * wasMiddle), middle = around * (ahead * wasMiddle + turned / wasSlope * wasWay);
+				now = middle + way;
+				previous = middle - way;
 			};
 			follow(q[k], q1[k]);
 			follow(horizontal[k], previousHorizontal[k]);
 		}
+		if (heard == Heard::Acceleration)
+			speedShift += heardSpeed(step);
+	}
+
+	double ResonatorBank::heardSpeed(double step) const
+	{
+		const auto &kernels = ModalKernels::get();
+		return outputGain * (kernels.dot(count, at_p_cur, q) - kernels.dot(count, at_p_cur, q1)) / step;
 	}
 
 	bool ResonatorBank::undamped() const
@@ -481,12 +585,19 @@ namespace instrument
 	double ResonatorBank::bridgeForce() const
 	{
 		const auto &kernels = ModalKernels::get();
-		return kernels.dot(terminationCount, reaction, q) + kernels.dot(terminationCount, reaction, q1);
+		return grip * (kernels.dot(terminationCount, reaction, q) + kernels.dot(terminationCount, reaction, q1));
 	}
 
 	void ResonatorBank::moveBridge(double distance)
 	{
-		ModalKernels::get().shift(terminationCount, motion, distance, q, q1);
+		ModalKernels::get().shift(terminationCount, motion, grip * distance, q, q1);
+	}
+
+	void ResonatorBank::soften(double by)
+	{
+		for (double *motions : {q, q1, horizontal, previousHorizontal})
+			for (int k = 0; k < count; ++k)
+				motions[k] *= by;
 	}
 
 	double ResonatorBank::transverseEnergy(double dt) const
@@ -676,9 +787,16 @@ namespace instrument
 			v_p = tickPlane(q, q1, exciterForce, dt);
 		else
 		{
+			bridgePush = 0.0; // that of the last sample was for the bridge, or lost if the string had left it
 			for (int s = 0; s < steps; ++s)
 				v_p += advance(exciterForce, couplingForce, dt, contactForces, contacts);
 			aside = 0.0;
+			if (headRadius > 0.0 && !steadyPickup)
+			{
+				const auto &kernels = ModalKernels::get();
+				const double left = kernels.dot(count, at_p, q) - kernels.dot(count, at_p, q1) - kernels.dot(count, at_p_cur, q) + kernels.dot(count, at_p_cur, q1);
+				speedShift += outputGain * PICKUP_SMOOTHING / (1.0 - PICKUP_SMOOTHING) * left / dt; // how far they have just gone, at that speed
+			}
 		}
 
 		// The forces, above the bank's top mode, through the residual admittance.

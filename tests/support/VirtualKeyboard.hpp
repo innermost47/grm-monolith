@@ -49,6 +49,17 @@ namespace grmtest
 			up(key);
 			wait(after);
 		}
+		// The same at the pace of a clock: the solver answers as it does under the hands of the composer.
+		void live(double seconds)
+		{
+			const auto begun = juce::Time::getMillisecondCounterHiRes();
+			for (double played = 0.0; played < seconds; played += BLOCK / RATE)
+			{
+				block();
+				while (juce::Time::getMillisecondCounterHiRes() - begun < 1000.0 * played)
+					juce::Thread::sleep(1);
+			}
+		}
 		// Until the solver has answered: it works on a thread of its own, and a busy machine makes it late.
 		void settle(int milliseconds = 700)
 		{
@@ -64,6 +75,7 @@ namespace grmtest
 
 		// What is heard from here on.
 		void listen() { sound.clear(); }
+		const std::vector<float> &heard() const { return sound; }
 		double heardFor() const { return static_cast<double>(sound.size()) / RATE; }
 		// How loud a pure tone of that pitch is in it, dB, over a fifth of a second.
 		double tone(double hz, double at) const

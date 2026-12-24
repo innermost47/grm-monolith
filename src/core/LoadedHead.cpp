@@ -266,7 +266,9 @@ namespace instrument
 			// Under a resting finger, a pair of modes turns until a diameter passes there; circles cannot.
 			const double decay = resting(stroke, mode.m == 0 && stroke.finger >= 0.0 ? mode.at(stroke.finger) : 0.0, 1.0);
 			const double turned = stroke.finger >= 0.0 && mode.m > 0 ? std::sin(mode.m * drums::FINGER_ANGLE) : 1.0;
-			out.push({f0 * mode.ratio, mode.at(position) * turned * mode.spread(patch), sent(mode, f0 * mode.ratio, diameter, pickup), decay, mode.swept});
+			RawMode heard{f0 * mode.ratio, mode.at(position) * turned * mode.spread(patch), sent(mode, f0 * mode.ratio, diameter, pickup), decay, mode.swept};
+			heard.kin = DrumAir::MODES + i; // after those of the air, whose number may change with the drum
+			out.push(heard);
 		}
 	}
 }

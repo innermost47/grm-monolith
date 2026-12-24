@@ -18,7 +18,9 @@ namespace instrument
 	{
 	public:
 		void prepare(double sampleRate);
-		void configure(const BodyModuleParams &module, const NoteMap &map, double sampleRate);
+		// `turnSeconds`: its strings become others. What it was goes on sounding while they fade, as long as that, then the new one
+		// comes. `quiet`: at once, nothing sounds.
+		void configure(const BodyModuleParams &module, const NoteMap &map, double sampleRate, double turnSeconds = 0.0, bool quiet = true);
 		// Silences it all, without allocating.
 		void reset(const BodyModuleParams &module, const NoteMap &map, double sampleRate);
 		// Its pickups go at once where they are set.
@@ -28,11 +30,12 @@ namespace instrument
 
 		// One sample of the bridge. follow() first, false when it has no board; then what stands on it, then exchange().
 		bool follow(const BodyModuleParams &module, const NoteMap &map);
-		void attach(ResonatorBank &strings, bool piano);
-		void exchange(bool piano, bool lifted);
+		void attach(ResonatorBank &strings, double grip); // 0 to 1, what is left of a string that fades
+		void exchange(bool lifted);
 		// Then what it radiates by itself, at the level of the module. When that runs away, it is silenced.
 		double radiate(const BodyModuleParams &module, const NoteMap &map, double sampleRate, double gateGain);
 
+		bool stands() const { return standing.board || standing.drones; } // something that may sound by itself
 		bool resting() const { return gate.resting(); }
 		// The share of a note its own pickup still sends: the board, the body or the wires may be all that is listened to.
 		double noteShare(double gain) const { return gain * (1.0 - boardSolo) * (1.0 - tarabSolo) * (1.0 - bodyShare); }
@@ -41,6 +44,30 @@ namespace instrument
 		double left = 0.0, right = 0.0; // where it stands in the stereo field
 
 	private:
+		// What it is made of: anything else in it only slides from one value to another.
+		struct Build
+		{
+			bool board = false, bodied = false, piano = false, wires = false, drones = false;
+			bool operator==(const Build &o) const { return board == o.board && bodied == o.bodied && piano == o.piano && wires == o.wires && drones == o.drones; }
+		};
+		static Build of(const NoteMap &map) { return {map.board() != nullptr, map.bodied(), map.pianoKeys != nullptr, map.tarab.count > 0, map.chikari.enabled}; }
+		void take(const BodyModuleParams &module, const NoteMap &map, double sampleRate, bool rings);
+		void stillWires(const BodyModuleParams &module, const NoteMap &map);
+		double loudnessOf(const BodyModuleParams &module, const NoteMap &map) const;
+		void bringMicrophone(const BodyModuleParams &module, const NoteMap &map);
+		void turn(const BodyModuleParams &module, const NoteMap &map);
+
+		Build standing;
+		bool turning = false;		  // it fades, another waits
+		int untilTurned = 0, untilStill = 0; // samples left before the other one comes, before new wires replace some of its own
+		double fading = 0.0;		  // of its level, in a sample
+		double level = 1.0;			  // of what it sends, 1 but around a turn
+		double loud = 1.0;			  // of what its board sends, in front of its microphone
+		double softer = 1.0;		  // what sounds while that microphone moves, from one sample to the next: it is heard as before
+		double sounding = 0.0;		  // how loud it has just been
+		double keep = 0.0;			  // of that, after a sample
+		double rate = 0.0;
+		double panLeft = 0.0, panRight = 0.0;
 		LidFilter lid;
 		SharedBridge bridge;
 		FreeStrings freeStrings;

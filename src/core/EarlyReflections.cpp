@@ -43,6 +43,8 @@ namespace instrument
 		lateGain.snap(config.late_loss.gain);
 		for (int s = 0; s < ROOM_SURFACE_COUNT; ++s)
 			surfaceGain[s].snap(config.surface_loss[s].gain);
+		before.settle();
+		last.settle();
 	}
 
 	void EarlyReflections::configure(const RoomConfig &config)
@@ -74,7 +76,7 @@ namespace instrument
 			DelayBuffer &delay = delays[m];
 			for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
 				taps[m][i].accumulate(delay, config.images[m][i], left, right);
-			const double arrival = feedLength[m].toward(std::clamp(config.direct_len[m], 1.0, delay.longest()), ROOM_LINE_LENGTH_SMOOTHING);
+			const double arrival = feedLength[m].toward(std::clamp(config.direct_len[m], 1.0, delay.longest()));
 			arrived += delay.read(arrival);
 			delay.write(source[m]);
 		}

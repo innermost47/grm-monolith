@@ -51,5 +51,5 @@ private:
 	juce::String shown;
 	juce::TextButton closeButton{"Close"}, visitButton{"Behind the curtain"}, resumeButton{"Resume unsaved session"};
 	AnalogSwitch atStart;
-	juce::Rectangle<int> atStartText, version, origin;
+	juce::Rectangle<int> atStartText, version, signature, origin;
 };

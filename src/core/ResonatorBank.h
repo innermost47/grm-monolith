@@ -55,11 +55,13 @@ namespace instrument
 		bool undamped() const;
 		void acceptMotion(int order, double x, double v, double dt);
 		double bridgeForce() const;
-		double bridgeWeight() const { return terminationWeight; }
+		double bridgeWeight() const { return grip * grip * terminationWeight; }
+		void hold(double share) { grip = share; } // the bridge: less and less as the sound fades, or its push would stop at once
+		void soften(double by);					  // the whole motion, for a microphone that is brought nearer or set further
 		void moveBridge(double distance);
 		// What the string gave back to the bridge by touching it since the last call (N s): the tension at its end is only
 		// half of what a jawari feels. 0 without a body to feel it.
-		double takeBridgePush() { return std::exchange(bridgePush, 0.0); }
+		double takeBridgePush() { return grip * std::exchange(bridgePush, 0.0); }
 		double transverseEnergy(double dt) const;
 		// Volume the body sweeps (m^3), what pushes the air behind it (0 for bodies that do not push air as a piston).
 		double volumeDisplacement() const;
@@ -86,6 +88,8 @@ namespace instrument
 
 		double getMass() const { return mass; }
 		double getOutputGain() const { return outputGain; }
+		// Of the output, what is no acceleration of the head of a drum: setup kept that one through a change, and its pickups slide.
+		double takeSpeedShift() { return std::exchange(speedShift, 0.0); }
 		static double gainForMass(double effectiveMass);
 		// Decay rate (1/s) of the lowest mode.
 		double getLowestDamping() const { return lowestDamping; }
@@ -96,12 +100,15 @@ namespace instrument
 		// The bell of a set of jingles the exciter now drives; -1 for all of them. Other bodies ignore it.
 		void strikeBell(int index);
 		bool hasBells() const { return cluster; }
+		int bellCount() const { return bells; }
+		int geometry() const { return builtGeom; } // of the body it was last set up as
 		double getLowestDriveCoupling() const { return count > 0 ? courseSize * at_e[0] * at_e[0] : 0.0; }
 
 		// Stiffness M (2 pi f1)^2 of the lowest mode (N/m), 0 when silent.
 		double fundamentalStiffness() const;
 
 	private:
+		int builtGeom = GEOM_OFF;
 		double builtMeend = 0.0, builtBend = 0.0;
 		double builtFrequency = 0.0, builtThickness = 0.0;
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
@@ -109,15 +116,25 @@ namespace instrument
 		// split into doublets when detuned.
 		// Returns the modal mass (kg).
 		static double collectModes(const Topology &topology, const BodyModuleParams &params, double f0, ModeBuffer &sorted);
+		static void name(ModeBuffer &modes); // those the topology has not named
 		void computeContactShapes(const Topology &topology, const BodyModuleParams &params, double f0, const int (&kept)[BANK_MODE_CAPACITY]);
 		void computeResidual(double sampleRate);
 		// How a mode turned at each sample before the body changed.
 		struct Turn
 		{
-			double cosine[BANK_MODE_CAPACITY], radius[BANK_MODE_CAPACITY];
-			int steps;
+			double reaction[BANK_MODE_CAPACITY], omega[BANK_MODE_CAPACITY];
+			double step;	   // s, between two of its steps
+			double headRadius; // m
 		};
-		void keepOutputContinuous(int previousCount, const Turn &before, double gainRatio);
+		enum class Heard
+		{
+			Speed,
+			Push,		 // on a bridge, by the body that carries it
+			Acceleration // in the air
+		};
+		void keepOutputContinuous(int previousCount, const Turn &before, double step, double gainRatio, Heard heard);
+		// Each vibration keeps its own motion when another one passes it on the way up, or when it splits in two that beat.
+		void followKin(const ModeBuffer &sorted, const int (&kept)[BANK_MODE_CAPACITY], int next, int &previousCount, Turn &before);
 		double freeDisplacement(int k) const;
 		// Where mode k is after the coming sample, moved by `push` (m) at each of its steps, and how far a newton on it takes it.
 		struct Ahead
@@ -129,10 +146,11 @@ namespace instrument
 
 		int count = 0;
 		int heard = 0; // of those modes: the finer ones only meet a jawari
+		short kin[BANK_MODE_CAPACITY] = {}, half[BANK_MODE_CAPACITY] = {}; // see RawMode
 		int steps = 1; // of the bank within a sample
 		int courseSize = 1, halves = 1; // wires per note, and modes per wire once split
 		int terminationCount = 0;
-		double terminationWeight = 0.0;
+		double terminationWeight = 0.0, grip = 1.0;
 		bool leansOnBody = false; // the bridge stands on a body that is heard: it feels every contact
 		double bridgePush = 0.0;
 		double reaction[BANK_MODE_CAPACITY], motion[BANK_MODE_CAPACITY];
@@ -149,6 +167,7 @@ namespace instrument
 		double at_whole[MODES_PER_MODULE] = {}; // at_e with every bell of a set struck
 		int bell[MODES_PER_MODULE] = {};
 		bool cluster = false;
+		int bells = 0;
 		bool blown = false, centred = false; // a bore with lips on it; what lips feel, of any body
 		int struckBell = -1;
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
@@ -173,7 +192,9 @@ namespace instrument
 		double residualInput = 0.0, residualOutput = 0.0;
 		double mass = 1.0;
 		double surfaceArea = 0.0; // m^2, see Topology::surfaceArea
-		double outputGain = 1.0;
+		double outputGain = 1.0, speedShift = 0.0;
+		double headRadius = 0.0; // m, of a drum, heard by the acceleration of its head: the wider, the louder (HeadRadiation)
+		double heardSpeed(double step) const; // of the output, over the last step
 		double lowestFrequency = 0.0;
 		double lowestDamping = 1.0, lowestShared = 0.0; // of it, what a course of strings gives to its bridge
 		int keyIndex = -1;

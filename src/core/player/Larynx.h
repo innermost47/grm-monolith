@@ -43,8 +43,10 @@ namespace instrument
 		HeadAirways head;
 		AirwayLoad windpipe;
 		VocalFolds folds, ventricular;
-		bool constricted = false;
-		double note = 0.0, behind = 0.0, squeeze = 0.0, opening = 0.0, aside = 0.0;
+		bool constricted = false, fresh = true; // nothing has been sung since start(): the throat takes its shape at once
+		double note = 0.0, behind = 0.0, aside = 0.0;
+		double squeeze = 0.0, squeezing = 0.0; // m, half of what is left between the ventricular folds, and where they go
+		double opening = 0.0, leaking = 0.0;   // m^2, the same for the leak
 		double tension = 1.0; // of the folds' own frequency, to reach the note
 		double flow = 0.0;
 		Ear ear;
