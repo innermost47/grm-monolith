@@ -11,15 +11,16 @@ namespace instrument
 		constexpr double THERE = 1e-6, LOOSE = 1e-3; // of a spring, so near what it has to be; N/m, one that holds nothing any more
 	}
 
-	void SympatheticCoupling::configure(const CouplingMatrix &coupling, const ResonatorBank (&bodies)[NUM_MODULES], bool struck)
+	void SympatheticCoupling::configure(const CouplingMatrix &coupling, const ResonatorBank (&bodies)[NUM_MODULES], bool struck, unsigned there)
 	{
 		sliding = false;
 		for (int a = 0; a < NUM_MODULES; ++a)
 			for (int b = 0; b < NUM_MODULES; ++b)
 			{
 				const double softer = std::min(bodies[a].fundamentalStiffness(), bodies[b].fundamentalStiffness());
-				wanted[a][b] = (a == b) ? 0.0 : coupling.strength[a][b] * coupling.transmission[a][b] * SYMPATHY_STIFFNESS_RATIO * softer;
-				if (struck)
+				const bool both = a != b && (there >> a & 1u) != 0 && (there >> b & 1u) != 0;
+				wanted[a][b] = !both ? 0.0 : coupling.strength[a][b] * coupling.transmission[a][b] * SYMPATHY_STIFFNESS_RATIO * softer;
+				if (struck || !both)
 					stiffness[a][b] = wanted[a][b];
 				sliding |= stiffness[a][b] != wanted[a][b];
 			}

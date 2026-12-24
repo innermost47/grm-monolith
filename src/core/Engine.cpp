@@ -18,6 +18,11 @@ namespace instrument
 	{
 		sampleRate = sr;
 		mixdown.prepare(sr, stems);
+		for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
+			(*bank)[slot].answer(ModularVoice::Answers::Elsewhere, answering);
+		for (int k = 0; k < AUTO_WIRES; ++k)
+			tanpuraVoices[k].answer(ModularVoice::Answers::Elsewhere, answering);
+		answers.answer(ModularVoice::Answers::Shared, answering);
 		for (auto &rig : rigs)
 			rig.prepare(sr);
 		for (auto &seat : seats)
@@ -42,6 +47,8 @@ namespace instrument
 		for (auto &seat : seats)
 			seat.reset();
 		sequencerVoice.reset();
+		answers.reset();
+		answering = {};
 		for (int i = 0; i < AUTO_WIRES; ++i)
 			tanpuraVoices[i].reset();
 		std::fill_n(nextStroke, NUM_MODULES, 0);
@@ -108,6 +115,13 @@ namespace instrument
 		}
 		if (sequencerVoice.isActive())
 			sequencerVoice.updateLiveParams(m, sampleRate, turned);
+		if (answers.isActive())
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+				if ((replaced >> i & 1u) != 0)
+					answers.dropModule(i);
+			answers.updateLiveParams(m, sampleRate, turned);
+		}
 		for (int i = 0; i < AUTO_WIRES; ++i)
 			if (tanpuraVoices[i].isActive())
 				tanpuraVoices[i].updateLiveParams(m, sampleRate, turned);
@@ -128,7 +142,7 @@ namespace instrument
 
 	bool Engine::silent() const
 	{
-		if (soundingNotes() > 0 || sequencerVoice.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
+		if (soundingNotes() > 0 || sequencerVoice.isActive() || answers.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
 			return false;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (rigs[i].stands() && !rigs[i].resting())
@@ -206,6 +220,7 @@ namespace instrument
 		}
 		voice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, touch);
 		mixdown.attack(slot, moduleIdx);
+		rememberKeys(voice);
 	}
 
 	void Engine::glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch)
@@ -314,6 +329,14 @@ namespace instrument
 		for (int m = 0; m < NUM_MODULES; ++m)
 			mixdown.attack(slot, m);
 		voiceCompressors[slot].reset();
+		rememberKeys((*bank)[slot]);
+	}
+
+	void Engine::rememberKeys(const ModularVoice &voice)
+	{
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (voice.holdsModule(m))
+				answers.rememberKey(m, voice.keyOf(m));
 	}
 
 	void Engine::noteOff(int note, float velocity, unsigned modules)
@@ -440,7 +463,7 @@ namespace instrument
 			if (light.slot() < RENDER_VOICES)
 			{
 				const int stroke = light.slot() - AUTO_SLOT;
-				voiceAt(light.slot()).shine(light.picture(), model, stroke >= 0 ? courses::TANPURA_ORDER[stroke] : -1);
+				voiceAt(light.slot()).shine(light.picture(), model, stroke >= 0 && stroke < AUTO_WIRES ? courses::TANPURA_ORDER[stroke] : -1);
 				continue;
 			}
 			for (int m = 0; m < NUM_MODULES; ++m)
@@ -590,6 +613,7 @@ namespace instrument
 			if (droning != 0)
 				tickTanpura();
 			exchangeBridgeMotion();
+			answers.showBodies();
 			for (auto *keys : played)
 				for (int voice : *keys)
 					mixVoice((*keys)[voice], voice, modules, transportPpq, blockTransport.bpm);
@@ -597,6 +621,12 @@ namespace instrument
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				if (tanpuraVoices[k].isActive())
 					mixVoice(tanpuraVoices[k], AUTO_SLOT + k, modules, transportPpq, blockTransport.bpm);
+			if (const unsigned woken = answers.hearCalls(model, sampleRate))
+				for (int m = 0; m < NUM_MODULES; ++m)
+					if ((woken >> m & 1u) != 0)
+						mixdown.attack(ANSWER_SLOT, m);
+			mixVoice(answers, ANSWER_SLOT, modules, transportPpq, blockTransport.bpm);
+			answering.turn();
 			if (divergence)
 				clearAfterDivergence();
 			radiateRigs(boards);

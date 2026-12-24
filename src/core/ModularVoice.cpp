@@ -70,10 +70,11 @@ namespace instrument
 		glideKeep = velocity = 0.0;
 		controlCountdown = 0;
 		moving.reset();
+		threads.reset();
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = audition[i] = false;
+			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = audition[i] = broken[i] = false;
 			moduleSilence[i] = 0.0;
 			moduleGain[i] = 1.0;
 			moduleHasNote[i] = false;
@@ -234,6 +235,7 @@ namespace instrument
 		fadeGain = 1.0;
 		fadeStep = 0.0;
 		moving.reset();
+		threads.reset();
 
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
@@ -258,7 +260,7 @@ namespace instrument
 			panOffset[i] = 0.0;
 			lid[i].reset();
 			bodyStale[i] = placed[i] = false;
-			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = false;
+			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = broken[i] = false;
 			moduleSilence[i] = 0.0;
 			moduleGain[i] = 1.0;
 			gliding[i] = false;
@@ -533,6 +535,7 @@ namespace instrument
 		bodyStale[i] |= Drums::playsStrokes(module); // the hand lands elsewhere on the same head
 		controlCountdown = 0;
 		awake[i] = true;
+		broken[i] = false;
 		bodyStale[i] |= leaves(i); // no time left to fade
 		dropped[i] = turning[i] = false;
 		moduleGain[i] = leaning[i] = 1.0;
@@ -639,6 +642,46 @@ namespace instrument
 		dropped[i] = true; // what makes it sound goes on while it fades: a breath cut off at once would be a blow
 	}
 
+	void ModularVoice::showBodies()
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+		{
+			others->moves[i] = active && !asleep(i) ? bodies[i].couplingDisplacement() : 0.0;
+			others->stiffness[i] = active && !asleep(i) ? bodies[i].fundamentalStiffness() : 0.0;
+		}
+	}
+
+	unsigned ModularVoice::hearCalls(const Model &m, double sr)
+	{
+		unsigned woken = 0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (others->called[i] && !roused[i] && m.modules[i].geom != GEOM_OFF)
+			{
+				if (!active)
+					arm(m, sr);
+				rouse(i, m);
+				woken |= 1u << i;
+			}
+		return woken;
+	}
+
+	void ModularVoice::rouse(int i, const Model &m)
+	{
+		temperaments[i] = m.temperaments[i];
+		keyShift[i] = 0;
+		moduleF0[i] = keyFrequency(i, answerKey[i]);
+		soundingKey[i] = strokeKey[i] = answerKey[i];
+		moduleKeyboardPosition[i] = keyboardPosition(answerKey[i]);
+		moduleHasNote[i] = roused[i] = true;
+		moduleSilence[i] = 0.0;
+		moduleGain[i] = leaning[i] = 1.0;
+		placed[i] = false;
+		landKnobs(i, m);
+		stillBody(i);
+		rebuildBody(i, m);
+		controlCountdown = 0;
+	}
+
 	void ModularVoice::retireModules()
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -660,10 +703,11 @@ namespace instrument
 			moduleGain[i] = std::min(1.0, moduleGain[i] + dt / BODY_TURN_SECONDS);
 			if (!awake[i])
 			{
-				roused[i] |= sympathy.reaches(i);
+				roused[i] |= answers == Answers::Here && sympathy.reaches(i);
 				if (!roused[i])
 					continue;
-				moduleSilence[i] = !sympathy.reaches(i) && std::abs(modOut[i]) < SILENCE_THRESHOLD ? moduleSilence[i] + dt : 0.0;
+				const bool called = answers == Answers::Shared ? others->called[i] : sympathy.reaches(i);
+				moduleSilence[i] = !called && std::abs(modOut[i]) < SILENCE_THRESHOLD ? moduleSilence[i] + dt : 0.0;
 				if (moduleSilence[i] >= SILENCE_HOLD_SECONDS)
 					silenceModule(i);
 				continue;
@@ -713,9 +757,9 @@ namespace instrument
 
 	double ModularVoice::grip(int module, double lift, bool answering)
 	{
-		if (!active || !moduleHasNote[module] || (answering ? asleep(module) : !awake[module]))
+		if (!active || !moduleHasNote[module] || (answering || answers == Answers::Shared ? asleep(module) : !awake[module]))
 			return 0.0;
-		const bool holds = moduleHeld[module] || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0;
+		const bool holds = moduleHeld[module] || answers == Answers::Shared || bodies[module].pianoKey() < 0 || bodies[module].undamped() || lift > 0.0;
 		leaning[module] = std::clamp(leaning[module] + (holds ? dt : -dt) / BODY_TURN_SECONDS, 0.0, 1.0);
 		return leaning[module] * fadeGain * moduleGain[module];
 	}
@@ -1000,7 +1044,12 @@ namespace instrument
 		}
 
 		// Bodies may have been set up again (note, parameters, LFO): refresh the bridge springs.
-		sympathy.configure(m.coupling, bodies, strokeLands);
+		unsigned there = 0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			there |= answers == Answers::Here || (answers == Answers::Shared ? roused[i] : awake[i]) ? 1u << i : 0u;
+		sympathy.configure(m.coupling, bodies, strokeLands, there);
+		if (answers == Answers::Elsewhere)
+			threads.configure(m.coupling, bodies, awake, broken, *others);
 	}
 
 	bool ModularVoice::applyLfoModulation(int i, int target, BodyModuleParams &modParams, double lfoVal)
@@ -1117,6 +1166,16 @@ namespace instrument
 
 		double coupling[NUM_MODULES];
 		sympathy.computeForces(bodies, moduleGain, coupling);
+		if (answers == Answers::Elsewhere)
+		{
+			double holds[NUM_MODULES];
+			for (int i = 0; i < NUM_MODULES; ++i)
+				holds[i] = awake[i] ? moduleGain[i] * fadeGain : 0.0;
+			threads.exchange(bodies, holds, *others, coupling);
+		}
+		else if (answers == Answers::Shared)
+			for (int i = 0; i < NUM_MODULES; ++i)
+				coupling[i] += others->push[i];
 
 		double v[NUM_MODULES];
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -1157,7 +1216,7 @@ namespace instrument
 			if (!(std::abs(v[i]) < MODULE_DIVERGENCE_LIMIT))
 			{
 				silenceModule(i);
-				diverged = true;
+				broken[i] = diverged = true;
 				v[i] = 0.0;
 			}
 		}
@@ -1185,6 +1244,11 @@ namespace instrument
 		const bool silent = now < SILENCE_THRESHOLD;
 		const bool canRetire = !anyModuleHeld() && age > SILENCE_MIN_AGE_SECONDS && !anyExciterActive();
 		silenceTime = canRetire && silent ? silenceTime + dt : 0.0;
+		if (answers == Answers::Shared) // for as long as one of them rings, or is asked to
+		{
+			active = std::any_of(std::begin(roused), std::end(roused), [](bool one) { return one; });
+			return out;
+		}
 		if ((fadeStep > 0.0 && fadeGain <= 0.0) ||
 			silenceTime >= SILENCE_HOLD_SECONDS)
 		{

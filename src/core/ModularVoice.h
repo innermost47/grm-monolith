@@ -17,6 +17,7 @@
 #include "core/TouchConstants.hpp"
 #include "core/Tuning.h"
 #include "core/SnareBed.h"
+#include "core/AnsweringThreads.h"
 #include "core/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
 #include "core/player/Articulators.h"
@@ -37,6 +38,19 @@ namespace instrument
 		// Immediately clears every resonator, exciter and modulation state in this voice.
 		void reset();
 
+		// Where the instruments that a note does not play answer it: in its own voice, in the one voice they share, or this is that one.
+		enum class Answers { Here, Elsewhere, Shared };
+		void answer(Answers where, AnsweringBodies &bodiesOfAll)
+		{
+			answers = where;
+			others = where == Answers::Here ? nullptr : &bodiesOfAll;
+		}
+		// Shared: one sample of what the notes do to its bodies. First how they stand, then, once the notes have pushed them, who has to wake.
+		void showBodies();
+		unsigned hearCalls(const Model &model, double sampleRate); // one bit for each that wakes
+		// The last key of an instrument: it answers at that pitch once it is at rest.
+		void rememberKey(int module, int key) { answerKey[module] = key; }
+		int keyOf(int module) const { return soundingKey[module] + keyShift[module]; }
 		// Plays `note` on every module (each with its own exciter).
 		void start(const Model &model, int note, double velocity, double sampleRate, unsigned routed = 0, unsigned struck = ~0u, unsigned asked = 0);
 		// Reuse the same solved bodies, modal displacements and oscillator phases.
@@ -82,7 +96,8 @@ namespace instrument
 		void follow(const GestureSource *source) { gestureSource = source; }
 		// Its next note was written for a track: no key is given to it, and the octave of the keyboard does not move it.
 		void readWritten(bool isWritten) { written = isWritten; }
-		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy.
+		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy. An instrument that answers
+		// always leans on its bridge, so that its open and sympathetic strings answer with it.
 		// What is left of a string on the bridge, 1 to 0: a key that comes up, or a sound that fades, takes it away in a few
 		// milliseconds, or its push would stop at once. Once per sample.
 		double grip(int module, double lift, bool answering);
@@ -146,7 +161,8 @@ namespace instrument
 		// Advances the fade of dropped and turning modules, and puts to sleep those that have died away.
 		void retireModules();
 		// A body at rest that nothing can set ringing costs nothing until its next attack.
-		bool asleep(int moduleIdx) const { return !awake[moduleIdx] && !roused[moduleIdx] && !sympathy.reaches(moduleIdx); }
+		bool asleep(int moduleIdx) const { return !awake[moduleIdx] && !roused[moduleIdx] && !(answers == Answers::Here && sympathy.reaches(moduleIdx)); }
+		void rouse(int moduleIdx, const Model &model);
 		bool anyExciterActive() const;
 		bool anyModuleHeld() const;
 
@@ -174,6 +190,7 @@ namespace instrument
 		bool moduleHasNote[NUM_MODULES] = {false, false, false, false};
 		bool roused[NUM_MODULES] = {}; // set ringing by the thread of another one: it goes on when that is cut
 		bool awake[NUM_MODULES] = {};
+		bool broken[NUM_MODULES] = {}; // it diverged: nothing more of it until its next stroke
 		double moduleSilence[NUM_MODULES] = {};
 		double moduleGain[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		bool dropped[NUM_MODULES] = {};
@@ -190,6 +207,8 @@ namespace instrument
 		bool audition[NUM_MODULES] = {}; // sounding because the window asked, not from a key it is given to
 		bool routedFrom(int i, const BodyModuleParams &params) const
 		{
+			if (answers == Answers::Shared)
+				return true;
 			return autoSource ? params.autoTanpura : written || note < 0 ? params.sequencerEnabled : params.keyboardEnabled || audition[i];
 		}
 		double age = 0.0;
@@ -207,6 +226,10 @@ namespace instrument
 		PipeMembrane film[NUM_MODULES];
 		HeadRadiation headAir[NUM_MODULES];
 		SympatheticCoupling sympathy;
+		Answers answers = Answers::Here;
+		AnsweringBodies *others = nullptr;
+		AnsweringThreads threads;
+		int answerKey[NUM_MODULES] = {ANSWER_KEY, ANSWER_KEY, ANSWER_KEY, ANSWER_KEY};
 		SnareBed snareBeds[NUM_MODULES];
 		ExciterRack exciters[NUM_MODULES];
 		Articulators mouths[NUM_MODULES];

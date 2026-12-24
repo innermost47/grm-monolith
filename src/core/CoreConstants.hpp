@@ -173,7 +173,8 @@ namespace instrument
 	constexpr int AUTO_WIRES = 4;
 	// The slots of the rendered voices: those of the keys (VoiceBank), the line of the sequencer, the strings of a tanpura that plays by itself.
 	constexpr int LINE_SLOT = VOICE_POOL_SIZE, AUTO_SLOT = LINE_SLOT + 1;
-	constexpr int RENDER_VOICES = AUTO_SLOT + AUTO_WIRES;
+	// Then the one where the instruments nobody plays answer the others.
+	constexpr int ANSWER_SLOT = AUTO_SLOT + AUTO_WIRES, RENDER_VOICES = ANSWER_SLOT + 1;
 	constexpr int NOTE_MAP_MARGIN_SEMITONES = 36; // the pitch knob and the pitch LFO together (checked below)
 	constexpr int NOTE_MAP_LOWEST_NOTE = MIDI_NOTE_MIN - NOTE_MAP_MARGIN_SEMITONES;
 	constexpr int NOTE_MAP_SIZE = MIDI_NOTE_MAX - MIDI_NOTE_MIN + 2 * NOTE_MAP_MARGIN_SEMITONES + 1;
@@ -437,6 +438,8 @@ namespace instrument
 	// ---- Voice ---------------------------------------------------------------------
 	// Bridge spring stiffness at full sympathy and perfect impedance match, as a fraction of the softer body's
 	// fundamental stiffness: well below 1 so the explicitly coupled bodies stay stable.
+	constexpr int ANSWER_KEY = 60; // of an instrument that answers and has not been played yet
+	constexpr double ANSWERING_HOLD = 6.0; // threads at full strength: more notes than that share them on the instrument that answers
 	constexpr double SYMPATHY_STIFFNESS_RATIO = 0.05;
 	// Damper on release at Damper = 1: about -60 dB in 0.14 s, a piano damper felt (Fletcher & Rossing §12.6).
 	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s

@@ -109,6 +109,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SafetyNetTest.cpp
     cases/SlideTest.cpp
     cases/VoiceAllocationTest.cpp
+    cases/AnsweringTest.cpp
     cases/VoiceBudgetTest.cpp
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp

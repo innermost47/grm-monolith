@@ -91,7 +91,7 @@ namespace instrument
 		float getModulePeakR(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakRight(i) : 0.0f; }
 		// Audio thread: the notes of the keyboard and of the tracks that still sound.
 		int soundingNotes() const { return voices.size() + trackVoices.size(); }
-		int ringingWork() const { return bank->work(); } // VOICE_WORK
+		int ringingWork() const { return bank->work() + answers.work(); } // VOICE_WORK
 		bool sounds(int slot, int module) const { return (*bank)[slot].isActive() && (*bank)[slot].sounds(1u << module); }
 		void ease(double load) { bank->ease(load); }	 // the share of their time the last blocks took
 		float getMasterPeakL() const { return mixdown.masterPeakLeft(); }
@@ -125,7 +125,7 @@ namespace instrument
 		void openVoice(int slot); // that keys have just started, -1 for none
 		ModularVoice &voiceAt(int slot) // of RENDER_VOICES
 		{
-			return slot < LINE_SLOT ? (*bank)[slot] : slot == LINE_SLOT ? sequencerVoice : tanpuraVoices[slot - AUTO_SLOT];
+			return slot < LINE_SLOT ? (*bank)[slot] : slot == LINE_SLOT ? sequencerVoice : slot == ANSWER_SLOT ? answers : tanpuraVoices[slot - AUTO_SLOT];
 		}
 		void shine();
 		template <typename Each>
@@ -137,6 +137,7 @@ namespace instrument
 			each(sequencerVoice);
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				each(tanpuraVoices[k]);
+			each(answers);
 		}
 
 		double sampleRate = 48000.0;
@@ -149,6 +150,9 @@ namespace instrument
 		const std::array<KeyboardVoices *, 2> played{&voices, &trackVoices};
 		ModularVoice sequencerVoice;
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
+		ModularVoice answers; // the instruments that ring because another one is played, once for all its notes
+		AnsweringBodies answering;
+		void rememberKeys(const ModularVoice &voice);
 		int nextStroke[NUM_MODULES]{}, countdown[NUM_MODULES]{};
 		unsigned dronesRolling = EVERY_MODULE, dronesResting = 0, droning = 0; // those of this block
 		void followDrones();

@@ -242,6 +242,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SolverThread.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteFades.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/NoteTraits.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AnsweringThreads.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SympatheticCoupling.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MaterialLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DrumAir.cpp

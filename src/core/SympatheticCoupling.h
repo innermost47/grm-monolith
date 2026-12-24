@@ -16,8 +16,8 @@ namespace instrument
 	{
 	public:
 		// To call after any body was set up again (note, live parameter change, LFO). `struck`: at once; otherwise the springs tighten
-		// or let go little by little.
-		void configure(const CouplingMatrix &coupling, const ResonatorBank (&bodies)[NUM_MODULES], bool struck = true);
+		// or let go little by little. `there`: one bit for each body that is in this voice, the others hold nothing.
+		void configure(const CouplingMatrix &coupling, const ResonatorBank (&bodies)[NUM_MODULES], bool struck = true, unsigned there = ~0u);
 
 		// Coupling force on every body from the bodies' current displacements. `holds`: how much of each one is still there, 0 to 1. A
 		// spring lets go with the body that fades, never at once.
