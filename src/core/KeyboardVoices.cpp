@@ -57,10 +57,10 @@ namespace instrument
 			keys.clear();
 	}
 
-	unsigned KeyboardVoices::route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke)
+	KeyboardVoices::Routes KeyboardVoices::route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke)
 	{
-		unsigned routed = 0;
-		bool needsSlot = false;
+		Routes found;
+		unsigned &routed = found.elsewhere;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const auto &module = model.modules[i];
@@ -98,16 +98,35 @@ namespace instrument
 				routed |= bit;
 				break;
 			}
-			needsSlot |= (routed & bit) == 0;
+			found.waiting |= bit & ~routed;
 		}
-		return needsSlot ? routed : ALL_MODULES;
+		return found;
+	}
+
+	// A key struck again strikes the string it already has, and all that is tied to it. Returns the modules that sound there.
+	unsigned KeyboardVoices::restrike(const Model &model, int key, double velocity, unsigned waiting, unsigned struck, unsigned asked)
+	{
+		const unsigned strings = waiting & model.strings;
+		if (strings == 0)
+			return 0;
+		const unsigned together = waiting & model.coupling.tiedTo(strings);
+		for (int i : *this)
+		{
+			auto &voice = slots[i];
+			if (voice.isFading() || voice.getNote() != key || !(together == waiting || voice.sounds(strings)))
+				continue;
+			voice.applyWheels(hands);
+			voice.restrike(model, velocity, 0, struck & ~(waiting & ~together), asked);
+			return together;
+		}
+		return 0;
 	}
 
 	// The voice the key opened for the other modules, where this one has not been struck yet.
 	bool KeyboardVoices::awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const
 	{
 		return !opens(stroke) && voice.isActive() && voice.getNote() == key &&
-			(model.persistentStrings || voice.assignedKey(module) < 0);
+			((model.strings >> module & 1u) != 0 || voice.assignedKey(module) < 0);
 	}
 
 	bool KeyboardVoices::releaseKey(const Model &model, int key, const PedalLifts &lifts, unsigned modules)
@@ -206,19 +225,12 @@ namespace instrument
 	int KeyboardVoices::strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke)
 	{
 		collect();
-		const unsigned routed = route(model, key, velocity, struck, stroke), asked = asks(stroke) ? struck : 0u;
-		if (routed == ALL_MODULES)
+		const unsigned asked = asks(stroke) ? struck : 0u;
+		auto [routed, waiting] = route(model, key, velocity, struck, stroke);
+		const unsigned again = restrike(model, key, velocity, waiting, struck, asked);
+		if ((waiting & ~again) == 0)
 			return -1;
-		if (model.persistentStrings)
-			for (int i : *this)
-			{
-				auto &voice = slots[i];
-				if (voice.isFading() || voice.getNote() != key)
-					continue;
-				voice.applyWheels(hands);
-				voice.restrike(model, velocity, 0, struck, asked);
-				return -1;
-			}
+		routed |= again;
 		const int slot = open(model, key, velocity, sampleRate, routed, struck, asked);
 		if (stroke == Stroke::Lift && slot >= 0)
 			for (int i = 0; i < NUM_MODULES; ++i)
@@ -246,72 +258,78 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (!routes(model.modules[i]) || model.modules[i].geom == GEOM_OFF || (replaced & (1u << i)))
 				held[i].clear();
-		std::array<int, MIDI_KEY_COUNT> assigned{};
-		assigned.fill(-1);
-		int retained = 0;
+		std::array<std::array<int, MIDI_KEY_COUNT>, NUM_MODULES> strings;
+		for (auto &owners : strings)
+			owners.fill(-1);
 		for (int i : *this)
 		{
 			auto &voice = slots[i];
 			for (int module = 0; module < NUM_MODULES; ++module)
+			{
 				if (replaced & (1u << module))
 					voice.dropModule(module);
-			// Live patch changes can leave duplicate pitches or extra keys from the previous layout.
-			if (!voice.isFading())
-			{
-				if (model.persistentStrings)
+				// A patch that changes while its notes ring can leave two strings on one key.
+				if (voice.isFading() || (model.strings >> module & 1u) == 0 || !voice.sounds(1u << module))
+					continue;
+				auto &owner = strings[module][voice.getNote() - MIDI_NOTE_MIN];
+				if (owner >= 0)
 				{
-					auto &owner = assigned[voice.getNote() - MIDI_NOTE_MIN];
-					if (owner < 0)
-						owner = i;
-					else
-					{
-						const auto &other = slots[owner];
-						const bool replace = voice.isKeyDown() != other.isKeyDown() ? voice.isKeyDown() : voice.getAge() < other.getAge();
-						slots[replace ? owner : i].fadeOut(sampleRate);
-						if (replace)
-							owner = i;
-					}
+					const auto &other = slots[owner];
+					const bool replace = voice.isKeyDown() != other.isKeyDown() ? voice.isKeyDown() : voice.getAge() < other.getAge();
+					slots[replace ? owner : i].dropModule(module);
+					if (!replace)
+						continue;
 				}
-				else if (retained >= most)
-					voice.fadeOut(sampleRate);
-				else
-					++retained;
+				owner = i;
 			}
 			voice.updateLiveParams(model, sampleRate);
 		}
 	}
 
-	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked)
+	// A note rings to its end as long as there is time to compute it. When there is none left, the one that is heard least gives way.
+	void KeyboardVoices::makeRoom(int key, double sampleRate)
 	{
-		const int limit = model.persistentStrings ? MIDI_KEY_COUNT : most;
-		int playing = 0, released = -1, held = -1, fading = -1;
+		int playing = 0, same = 0, first = -1;
 		for (int i : *this)
 		{
-			auto &voice = slots[i];
-			int &candidate = voice.isFading() ? fading : (voice.isKeyDown() ? held : released);
-			if (candidate < 0 || voice.getAge() > slots[candidate].getAge())
-				candidate = i;
-			if (!voice.isFading())
-				++playing;
+			if (slots[i].isFading())
+				continue;
+			++playing;
+			if (slots[i].getNote() != key)
+				continue;
+			++same;
+			if (first < 0 || slots[i].getAge() > slots[first].getAge())
+				first = i;
 		}
-
-		const int oldest = released >= 0 ? released : held;
-		if (playing >= limit && oldest >= 0)
-			slots[oldest].fadeOut(sampleRate);
-		int slot = count < limit + FADE_VOICES ? slots.take() : -1;
-		if (slot < 0)
-			slot = fading >= 0 ? fading : oldest;
-		else
+		if (same >= most) // strokes of one key pile up on bodies that have no string of their own
 		{
-			// Preserve the established summation order without scanning the full pool per sample.
-			auto last = sounding.begin() + count;
-			auto pos = std::lower_bound(sounding.begin(), last, slot);
-			std::move_backward(pos, last, last + 1);
-			*pos = slot;
-			++count;
+			slots[first].fadeOut(sampleRate);
+			--playing;
 		}
+		int work = slots.work();
+		for (; playing >= most && slots.isFull(work); --playing)
+		{
+			int least = -1;
+			for (int i : *this)
+				if (!slots[i].isFading() && (least < 0 || slots[i].givesWayTo(slots[least])))
+					least = i;
+			work -= slots[least].work();
+			slots[least].fadeOut(sampleRate);
+		}
+	}
+
+	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked)
+	{
+		makeRoom(note, sampleRate);
+		const int slot = slots.take();
 		if (slot < 0) // the others hold them all
 			return -1;
+		// Preserve the established summation order without scanning the full pool per sample.
+		const auto last = sounding.begin() + count;
+		const auto pos = std::lower_bound(sounding.begin(), last, slot);
+		std::move_backward(pos, last, last + 1);
+		*pos = slot;
+		++count;
 		for (int m = 0; m < NUM_MODULES; ++m)
 			slots[slot].hand(m) = hands[static_cast<std::size_t>(m)];
 		slots[slot].follow(gestures);

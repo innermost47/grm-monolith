@@ -101,6 +101,24 @@ namespace instrument
 		sampleRate = sr;
 		dt = 1.0 / sr;
 		glideKeep = std::exp(-LFO_CONTROL_INTERVAL_SAMPLES * dt / SLIDE_TIME_CONSTANT_SECONDS);
+		heardKeep = std::exp(-dt / VOICE_HEARD_SECONDS);
+	}
+
+	int ModularVoice::work() const
+	{
+		int modes = VOICE_OVERHEAD;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if (!asleep(i))
+				modes += bodies[i].getModeCount() * bodies[i].getSteps();
+		return modes;
+	}
+
+	bool ModularVoice::sounds(unsigned modules) const
+	{
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if ((modules >> i & 1u) != 0 && awake[i] && moduleHasNote[i] && !dropped[i])
+				return true;
+		return false;
 	}
 
 	double ModularVoice::playedNote(int i, const BodyModuleParams &p) const
@@ -1114,7 +1132,9 @@ namespace instrument
 		retireModules();
 
 		// A voice ends when it has faded out, or when nothing holds, drives or sounds in it any more.
-		const bool silent = (std::fabs(out.left) + std::fabs(out.right)) < SILENCE_THRESHOLD;
+		const double now = std::fabs(out.left) + std::fabs(out.right);
+		heard = std::max(now, heard * heardKeep);
+		const bool silent = now < SILENCE_THRESHOLD;
 		const bool canRetire = !anyModuleHeld() && age > SILENCE_MIN_AGE_SECONDS && !anyExciterActive();
 		silenceTime = canRetire && silent ? silenceTime + dt : 0.0;
 		if ((fadeStep > 0.0 && fadeGain <= 0.0) ||

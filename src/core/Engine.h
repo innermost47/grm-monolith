@@ -91,6 +91,9 @@ namespace instrument
 		float getModulePeakR(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakRight(i) : 0.0f; }
 		// Audio thread: the notes of the keyboard and of the tracks that still sound.
 		int soundingNotes() const { return voices.size() + trackVoices.size(); }
+		int ringingWork() const { return bank->work(); } // VOICE_WORK
+		bool sounds(int slot, int module) const { return (*bank)[slot].isActive() && (*bank)[slot].sounds(1u << module); }
+		void ease(double load) { bank->ease(load); }	 // the share of their time the last blocks took
 		float getMasterPeakL() const { return mixdown.masterPeakLeft(); }
 		float getMasterPeakR() const { return mixdown.masterPeakRight(); }
 		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.

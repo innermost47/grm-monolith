@@ -65,14 +65,21 @@ namespace instrument
 		int wire(const Model &model, int module, int key) const;
 		bool canConnect(const Model &model, int module, int from, int to) const;
 		int group(const Model &model, int module, int key) const;
+		// One bit for each module: those the voice of a key leaves alone, and those that have none yet to sound in.
+		struct Routes
+		{
+			unsigned elsewhere = 0, waiting = 0;
+		};
 		int strike(const Model &model, int key, double velocity, double sampleRate, unsigned struck, Stroke stroke);
-		unsigned route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);
+		Routes route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);
+		unsigned restrike(const Model &model, int key, double velocity, unsigned waiting, unsigned struck, unsigned asked);
+		void makeRoom(int key, double sampleRate);
 		bool awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const;
 		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked);
 		const std::shared_ptr<VoiceBank> bank;
 		VoiceBank &slots = *bank;
 		const Player player;
-		const int most; // voices at once, unless every key has a string of its own
+		const int most; // notes that nothing cuts short
 		const GestureSource *gestures = nullptr;
 		std::array<HeldKeys, NUM_MODULES> held;
 		std::array<int, VOICE_POOL_SIZE> sounding{};

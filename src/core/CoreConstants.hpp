@@ -26,9 +26,14 @@ namespace instrument
 	// Including simultaneous unison members. The 96 kHz scale peaks at key 11.
 	constexpr int BANK_MODE_CAPACITY = 640;
 	constexpr int MAX_RAW_MODES = BANK_MODE_CAPACITY;
-	constexpr int MAX_VOICES = 8; // conventional voice allocation
-	constexpr int TRACK_VOICES = 16; // of the notes that the tracks of the sequencer hold together, all four of them
-	constexpr int FADE_VOICES = 2; // spare slots while stolen voices fade
+	// Notes that no other one ever cuts short, however heavy they are: of the hands, then of all the tracks of the sequencer together.
+	constexpr int MAX_VOICES = 8, TRACK_VOICES = 16;
+	constexpr int FADE_VOICES = 2; // spare slots while the voices that gave way fade
+	constexpr int SPARE_VOICES = MAX_VOICES + TRACK_VOICES + FADE_VOICES; // slots kept for them
+	// Beyond those, a note rings to its end as long as there is time to compute it: what the ringing notes may ask of the
+	// processor together, in modes a sample. Measured (VoiceBudget): a mode takes about 0.005 % of a core, the rest of a voice as long as sixty.
+	constexpr int VOICE_WORK = 5500, VOICE_OVERHEAD = 60;
+	constexpr double EASY_LOAD = 0.7, LEAST_VOICE_WORK = 0.25; // of the time of a block: past it, a slower machine keeps fewer ringing notes
 
 	// ---- Sequencer -----------------------------------------------------------------
 	constexpr const char *AUTO_TANPURA_ID = "tanpura_auto";
@@ -436,7 +441,8 @@ namespace instrument
 	// Damper on release at Damper = 1: about -60 dB in 0.14 s, a piano damper felt (Fletcher & Rossing §12.6).
 	constexpr double DAMPER_MAX_DECAY = 50.0; // 1/s
 	constexpr float DEFAULT_DAMPER = 0.25f;
-	constexpr double VOICE_STEAL_FADE_SECONDS = 0.003;
+	constexpr double VOICE_STEAL_FADE_SECONDS = 0.03; // of a note that gives way to another
+	constexpr double VOICE_HEARD_SECONDS = 0.1;		 // over which the loudness of a note is followed down
 	constexpr double SOUND_CHANGE_FADE_SECONDS = 0.03; // notes of an instrument another preset replaces
 	constexpr double SILENCE_MIN_AGE_SECONDS = 0.1;
 	constexpr double SILENCE_HOLD_SECONDS = 0.12; // continuous silence, not a waveform's zero crossing

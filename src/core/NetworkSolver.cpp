@@ -312,8 +312,7 @@ namespace instrument
 	// Every keytracked body gets, from its own network, the body it is on every note (NoteMapSolver).
 	void NetworkSolver::solveNoteMaps(const Settings &settings, Model &outModel)
 	{
-		bool hasKeys = false;
-		bool stringsOnly = true;
+		outModel.strings = 0;
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			const auto &m = outModel.modules[i];
@@ -367,14 +366,9 @@ namespace instrument
 				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && !map.openKey(key))
 					map.gestures[key] = static_cast<unsigned char>(action);
 			}
-			if (m.geom != GEOM_OFF)
-			{
-				hasKeys |= m.keyboardEnabled || m.sequencerEnabled;
-				stringsOnly &= m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active
-					&& m.voicing == Voicing::Poly;
-			}
+			if (m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active && m.voicing == Voicing::Poly)
+				outModel.strings |= 1u << i;
 		}
-		outModel.persistentStrings = hasKeys && stringsOnly;
 	}
 
 	void NetworkSolver::readCoupling(const Settings &s, Model &outModel)

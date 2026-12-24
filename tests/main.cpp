@@ -97,6 +97,7 @@
 #include "cases/SympathyTest.h"
 #include "cases/TopologyTest.h"
 #include "cases/VoiceAllocationTest.h"
+#include "cases/VoiceBudgetTest.h"
 #include "cases/SolverRobustnessTest.h"
 #include "cases/SolverThreadTest.h"
 #include "cases/TripleBufferStressTest.h"
@@ -222,6 +223,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());
 		runner.add(std::make_unique<VoiceAllocationTest>());
+		runner.add(std::make_unique<VoiceBudgetTest>());
 		runner.add(std::make_unique<PresetLibraryTest>());
 		runner.add(std::make_unique<PresetSwitchTest>());
 		runner.add(std::make_unique<ChoiceIconTest>());

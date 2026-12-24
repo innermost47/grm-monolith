@@ -21,9 +21,11 @@ namespace instrument
 			juce::AudioProcessLoadMeasurer::ScopedTimer timer;
 		};
 
+		double share() const { return measurer.getLoadAsProportion(); } // of the last blocks; any thread
+
 		// Message thread.
 		std::function<int()> driverCount; // of the audio device, when there is one to ask
-		LoadReading read() const { return {measurer.getLoadAsProportion(), juce::jmax(0, count() - forgotten)}; }
+		LoadReading read() const { return {share(), juce::jmax(0, count() - forgotten)}; }
 		void forget() { forgotten = count(); }
 
 	private:

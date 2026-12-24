@@ -18,7 +18,7 @@ namespace instrument
 	{
 		BodyModuleParams modules[NUM_MODULES];
 		NoteMap noteMaps[NUM_MODULES]; // the body each module plays on every note (keytracked modules only)
-		bool persistentStrings = false; // every active module has a solved struck string per key
+		unsigned strings = 0; // the modules (one bit each) that have a solved struck string for every key
 		Temperament temperaments[NUM_MODULES]; // the scale each module plays
 		CouplingMatrix coupling;
 		GesturePlan gestures; // of every module, solved together

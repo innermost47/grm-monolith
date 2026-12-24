@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <bitset>
+#include <limits>
 #include <utility>
 #include "core/LidFilter.h"
 #include "core/Bell.h"
@@ -64,6 +65,11 @@ namespace instrument
 		// Fades the voice out within VOICE_STEAL_FADE_SECONDS (stolen by a new note).
 		void fadeOut(double sampleRate);
 		bool isFading() const { return fadeStep > 0.0; }
+		int work() const; // what it asks of the processor, in modes a sample
+		// Which of two notes gives way when there is no time for both: a key that is held stays, then what is heard most.
+		bool givesWayTo(const ModularVoice &other) const { return keyDown != other.keyDown ? !keyDown : loudness() < other.loudness(); }
+		// Whether one of these modules (one bit each) still sounds the note of the voice.
+		bool sounds(unsigned modules) const;
 		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
 		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate, const StepTouch &touch = {});
 		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS), its exciter keeps driving it
@@ -178,6 +184,8 @@ namespace instrument
 			return autoSource ? params.autoTanpura : written || note < 0 ? params.sequencerEnabled : params.keyboardEnabled || audition[i];
 		}
 		double age = 0.0;
+		double heard = 0.0, heardKeep = 0.0; // how loud it has just been, and what is left of it after a sample
+		double loudness() const { return age < SILENCE_MIN_AGE_SECONDS ? std::numeric_limits<double>::infinity() : heard; } // a stroke has not been heard yet
 		double silenceTime = 0.0;
 		double sampleRate = 48000.0;
 		double dt = 1.0 / 48000.0;

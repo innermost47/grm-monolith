@@ -343,6 +343,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 {
 	juce::ScopedNoDenormals noDenormals;
 	const instrument::LoadGauge::Block measured(load, buffer.getNumSamples());
+	engine.ease(isNonRealtime() ? 0.0 : load.share());
 #if GRM_LOAD_TRACE
 	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
 #endif

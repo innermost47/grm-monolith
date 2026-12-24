@@ -104,6 +104,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/SafetyNetTest.cpp
     cases/SlideTest.cpp
     cases/VoiceAllocationTest.cpp
+    cases/VoiceBudgetTest.cpp
     cases/SolverRobustnessTest.cpp
     cases/SolverThreadTest.cpp
     cases/TripleBufferStressTest.cpp
@@ -210,5 +211,6 @@ grm_add_editor_test(PreviewUi)
 grm_add_editor_test(BodyPlayUi)
 grm_add_editor_test(ViewsUi)
 grm_add_editor_test(AssemblyUi)
+grm_add_editor_test(HandsUi)
 target_sources(GrmAssemblyUiTests PRIVATE support/OfflineRenderer.cpp support/PitchDetector.cpp)
 target_include_directories(GrmAssemblyUiTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

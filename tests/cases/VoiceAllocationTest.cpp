@@ -104,12 +104,12 @@ namespace grmtest
 		}
 
 		{
-			// Nine bowed notes on eight voices: the ninth steals the oldest, which must fade, not click.
+			// One key bowed nine times without being lifted: the ninth note takes the place of the first, which must fade, not click.
 			Overrides bowed = SOLO_STRING;
 			bowed.push_back({"m1_exciter", static_cast<float>(instrument::ExciterBow)});
 			std::vector<ScenarioEvent> events;
 			for (int n = 0; n <= instrument::MAX_VOICES; ++n)
-				events.push_back(ScenarioEvent::noteOn(0.05 * n, 48 + 2 * n, 0.8f));
+				events.push_back(ScenarioEvent::noteOn(0.05 * n, 57, 0.8f));
 			const auto out = renderer.render(scenario(0.6, bowed, events));
 			const double stealTime = 0.05 * instrument::MAX_VOICES;
 			const double before = maxStep(window(out, sr, stealTime - 0.04, stealTime - 0.001));
