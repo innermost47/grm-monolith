@@ -19,5 +19,8 @@ namespace instrument
 		double sharedDecay = 0.0;
 		HammerSpec hammer{};
 		int key = -1;
+		double lengthRatio = 1.0;
+		double length = 0.0; // m, of a string that stands on a body
+		double peg = 1.0;	 // how far from its note it is tuned, for that body (BridgeTuning)
 	};
 }

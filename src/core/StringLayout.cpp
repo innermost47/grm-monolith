@@ -4,6 +4,7 @@
 #include <cmath>
 #include "core/ChikariSolver.h"
 #include "core/MaterialLibrary.h"
+#include "core/PianoLossSolver.h"
 #include "core/StringLayoutConstants.hpp"
 #include "core/StringSetSolver.h"
 #include "core/TarabSolver.h"
@@ -48,7 +49,7 @@ namespace instrument
 		const bool built = matter == courses::AS_BUILT;
 		for (int i = 0; i < count; ++i)
 		{
-			const auto wire = StringSetSolver::wire(set, i, matter);
+			const auto wire = set == PianoStrings ? StringSetSolver::wire(set, i) : StringSetSolver::wire(set, i, matter);
 			LaidString string;
 			string.hz = wire.hz;
 			string.length = wire.length;
@@ -58,6 +59,13 @@ namespace instrument
 				string.stands = static_cast<float>(wire.length / courses::guzhengRail(wire.length));
 			if (set == Guzheng && built)
 				string.diameter = courses::GUZHENG_GAUGE_MM[i] * courses::MM;
+			if (set == PianoStrings)
+			{
+				const int core = built ? static_cast<int>(MATERIAL_STEEL) : matter;
+				const auto gauge = PianoLossSolver::gauge(i, core);
+				string.diameter = gauge.whole;
+				string.metal = gauge.wound() ? static_cast<int>(MATERIAL_BRASS) : core; // copper: of the metals there are, it shines like brass
+			}
 			if (set == ClassicalGuitar && built)
 			{
 				string.diameter = layout::GUITAR_GAUGE_INCH[i] * layout::INCH;

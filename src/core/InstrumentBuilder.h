@@ -24,6 +24,7 @@ namespace instrument
 		static void bells(const KnobWriter &knobs, int id);
 		static void flute(const KnobWriter &knobs, int id);
 		static void strings(const KnobWriter &knobs, int set);
+		static void name(const KnobWriter &knobs);
 		static void table(const KnobWriter &knobs, int wood);
 		static void bridge(const KnobWriter &knobs, int carrier);
 		static void restring(const KnobWriter &knobs, int matter);

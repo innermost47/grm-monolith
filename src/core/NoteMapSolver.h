@@ -15,5 +15,7 @@ namespace instrument
 	{
 	public:
 		static void solve(const Topology &topology, const BodyModuleParams &params, NoteMap &outMap);
+		// The same, for a body whose matter has changed and not its weight: a thickness of the knob is that of one of `density`.
+		static void regauge(const Topology &topology, const BodyModuleParams &params, double density, NoteMap &outMap);
 	};
 }

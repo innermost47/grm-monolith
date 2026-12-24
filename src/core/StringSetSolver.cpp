@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <vector>
 #include "core/MaterialLibrary.h"
+#include "core/PianoConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include "core/Tuning.h"
 #include "core/WireLossSolver.h"
@@ -30,6 +31,7 @@ namespace instrument
 		case Sitar: return courses::SITAR_COUNT;
 		case Sarod: return courses::SAROD_COUNT;
 		case Guzheng: return courses::GUZHENG_COUNT;
+		case PianoStrings: return piano::KEY_COUNT;
 		default: return 0;
 		}
 	}
@@ -67,6 +69,8 @@ namespace instrument
 			string.core = (GUZHENG_CORE_MM[0] + (GUZHENG_CORE_MM[1] - GUZHENG_CORE_MM[0]) * octaves) * MM;
 			return string;
 		}
+		case PianoStrings: // one for each key, whatever the size of its course
+			return {Tuning::noteFrequency(piano::FIRST_NOTE + i), piano::WIRES[static_cast<std::size_t>(i)].lengthMm * MM, piano::WIRES[static_cast<std::size_t>(i)].tensionN};
 		default: throw std::invalid_argument("No open string layout");
 		}
 	}

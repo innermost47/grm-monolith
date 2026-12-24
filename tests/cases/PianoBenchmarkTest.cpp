@@ -213,7 +213,7 @@ namespace grmtest
 				return false;
 
 			FreeStrings sympathetic;
-			sympathetic.configure(map.pianoKeys, rate, module.shape);
+			sympathetic.configure(map, rate, module.shape);
 			SharedBridge bridge;
 			bridge.configure(map.soundboard, rate);
 			ResonatorBank source, receiver;

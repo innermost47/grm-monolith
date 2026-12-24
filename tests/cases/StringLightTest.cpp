@@ -59,7 +59,7 @@ namespace grmtest
 				bool good = static_cast<int>(strings.size()) == StringSetSolver::count(static_cast<StringSet>(set));
 				for (const auto &string : strings)
 				{
-					good &= string.length > 0.05 && string.length < 2.0 && string.diameter > 1e-4 && string.diameter < 4e-3 && std::abs(string.over) <= 1.0f && std::abs(string.end) <= 1.0f;
+					good &= string.length >= 0.05 && string.length < 2.2 && string.diameter > 1e-4 && string.diameter < 7e-3 && std::abs(string.over) <= 1.0f && std::abs(string.end) <= 1.0f;
 					good &= string.hz >= strings.front().hz && (set == Guzheng) == (string.stands > 0.0f);
 					for (const auto &other : strings)
 						good &= (string.over < other.over) == (string.end < other.end);

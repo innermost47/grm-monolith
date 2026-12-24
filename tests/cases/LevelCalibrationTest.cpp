@@ -105,14 +105,18 @@ namespace grmtest
 								  {"snare drum", GEOM_MEMBRANE, ExciterStrike, 0.0f, SNARE_DRUM},
 								  {"snare drum + snares", GEOM_MEMBRANE, ExciterStrike, 1.0f, SNARE_DRUM}};
 		std::vector<Played> played(std::begin(natural), std::end(natural));
-		// The same string on every body, as built.
-		for (int kind = BodySitar; kind < BodyKindCount; ++kind)
-		{
-			Played string{body::SHAPES[kind].name, GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}}};
-			for (const auto &[knob, value] : BodyDesigns::knobsOf(BodyDesigns::usual(kind)))
-				string.body.emplace_back("m1_" + knob, static_cast<float>(value));
-			played.push_back(string);
-		}
+		// The same strings on every body, as built: those of a sitar, then those of a piano under its hammers and under a plectrum.
+		const Played strung[] = {{"sitar set", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(Sitar)}}},
+								 {"piano set", GEOM_STRING, ExciterStrike, 0.0f, {{"m1_string_set", static_cast<float>(PianoStrings)}, {"m1_shape", 1.0f}}},
+								 {"plucked piano", GEOM_STRING, ExciterPluck, 0.0f, {{"m1_string_set", static_cast<float>(PianoStrings)}, {"m1_shape", 1.0f}}}};
+		for (const auto &set : strung)
+			for (int kind = BodySitar; kind < BodyKindCount; ++kind)
+			{
+				Played string = set;
+				for (const auto &[knob, value] : BodyDesigns::knobsOf(BodyDesigns::usual(kind)))
+					string.body.emplace_back("m1_" + knob, static_cast<float>(value));
+				played.push_back(string);
+			}
 		for (const auto &p : played)
 		{
 			const auto out = renderer.render(single(p));

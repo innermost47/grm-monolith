@@ -104,6 +104,7 @@ namespace instrument
 										 solved["b1"], solved["b2"] * PI * PI / (length * length)};
 			response.hammer = HammerSolver::solve(key, length);
 			response.strings = strings;
+			response.lengthRatio = length * StringTopology::linearDensity(neutral) / baseMass;
 			response.sharedDecay = std::min(response.decay, solved["shared"]);
 			if (strings > 1)
 				response.halfSpan = solved["edge"];

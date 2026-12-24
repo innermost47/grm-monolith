@@ -7,14 +7,17 @@
 #include <string>
 #include "core/BodyConstants.hpp"
 #include "core/BodySolver.h"
+#include "core/BridgeTuning.h"
 #include "core/StringSetConstants.hpp"
+#include "models/ExciterType.hpp"
 #include "grm.hpp"
 
 namespace instrument
 {
 	void StringBridgeSolver::apply(const BodyModuleParams &params, NoteMap &map)
 	{
-		if (!map.active || params.geom != GEOM_STRING || map.pianoKeys)
+		// The table of a piano comes with it: it only leaves it for a body picked for it.
+		if (!map.active || params.geom != GEOM_STRING || (map.pianoKeys && map.soundboard))
 			return;
 		const auto selection = params.stringBridge;
 		const bool follow = selection == FollowStringSet;
@@ -27,6 +30,12 @@ namespace instrument
 		{
 			map.body = BodySolver::solve(params.body);
 			map.listen = params.body.listen;
+			if (map.pianoKeys)
+			{
+				if (params.exciter == ExciterStrike)
+					map.microphone *= std::pow(body::MICROPHONE_FULL_SCALE / body::PIANO_FULL_SCALE, std::min(params.shape, 1.0));
+				BridgeTuning::solve(params, map);
+			}
 		}
 	}
 

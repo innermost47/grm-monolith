@@ -13,17 +13,22 @@ namespace instrument
 	// air of viscosity h, and an amplitude that falls at pi f / Q: one relation for each power of the frequency.
 	WireLoss WireLossSolver::solve(double diameter, const MaterialProperties &matter, double tension)
 	{
-		const double density = matter.density, section = PI * diameter * diameter / 4.0, stiffness = matter.young * PI * std::pow(diameter, 4.0) / 64.0;
+		return solve({diameter, diameter}, PI * diameter * diameter / 4.0 * matter.density, matter, tension);
+	}
+
+	WireLoss WireLossSolver::solve(const WireGauge &gauge, double mass, const MaterialProperties &matter, double tension)
+	{
+		const double stiffness = matter.young * PI * std::pow(gauge.core, 4.0) / 64.0;
 		grm::Network network;
-		network.add_node("mu", section * density);
+		network.add_node("mu", mass);
 		network.add_node("T", tension);
 		for (const char *loss : {"still", "stirred", "inner", "bending"})
 			network.add_node(loss, 1e-3);
-		network.add_log("wire", {{"mu", 1.0}}, std::log10(section * density), GRM_EXACT_SIGMA_DEX);
+		network.add_log("wire", {{"mu", 1.0}}, std::log10(mass), GRM_EXACT_SIGMA_DEX);
 		network.add_log("peg", {{"T", 1.0}}, std::log10(tension), GRM_EXACT_SIGMA_DEX);
 		network.add_log("air that clings", {{"still", 1.0}, {"mu", 1.0}}, std::log10(PI * wires::AIR_VISCOSITY), GRM_EXACT_SIGMA_DEX);
 		network.add_log("air it stirs", {{"stirred", 1.0}, {"mu", 1.0}},
-			std::log10(PI * diameter * std::sqrt(PI * wires::AIR_VISCOSITY * AIR_DENSITY)), GRM_EXACT_SIGMA_DEX);
+			std::log10(PI * gauge.whole * std::sqrt(PI * wires::AIR_VISCOSITY * AIR_DENSITY)), GRM_EXACT_SIGMA_DEX);
 		network.add_log("matter", {{"inner", 1.0}}, std::log10(PI * matter.innerLoss), GRM_EXACT_SIGMA_DEX);
 		network.add_log("bending", {{"bending", 1.0}, {"mu", -1.0}, {"T", 2.0}},
 			std::log10(4.0 * PI * PI * PI * stiffness * matter.bendingLoss), GRM_EXACT_SIGMA_DEX);

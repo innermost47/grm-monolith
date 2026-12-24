@@ -24,8 +24,7 @@ std::vector<FocusTopic> ModulePages::of(const ModuleControlWatcher &watcher)
 	if (watcher.hasStringOptions())
 	{
 		topics.push_back(FocusTopic::Strings);
-		if (!watcher.isPiano())
-			topics.push_back(FocusTopic::Body);
+		topics.push_back(FocusTopic::Body);
 		topics.push_back(FocusTopic::Tarab);
 		if (instrument::courses::hasChikari(static_cast<instrument::StringSet>(watcher.stringSet())))
 			topics.push_back(FocusTopic::Chikari);

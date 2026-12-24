@@ -57,13 +57,17 @@ namespace instrument
 			return m;
 		}
 
+		// Whether these strings can stand on a body, or already do: a piano stays on its own table until its strings have a name.
+		bool carries(const ControlContext &context) { return !context.piano || context.stringSet == PianoStrings; }
+		bool stands(const ControlContext &context) { return carries(context) && body::known(context.body); }
+
 		// The knobs of the body under the bridge, named as short as a knob is wide.
 		ControlView bodyKnob(const std::string &suffix, const ControlContext &context)
 		{
 			static const std::map<std::string, const char *> names = {{body::KIND_ID, "Body"}, {body::WOOD_ID, "Table"}, {body::WIDTH_ID, "Table Width"},
 				{body::THICKNESS_ID, "Thickness"}, {body::ARCH_ID, "Arch"}, {body::TENSION_ID, "Skin Tension"}, {body::DEPTH_ID, "Bowl Depth"},
 				{body::HOLE_ID, "Sound Hole"}, {body::SEAT_ID, "Bridge Seat"}, {body::BRIDGE_ID, "Bridge Height"}, {body::LISTEN_ID, "String / Body"}, {body::CARRIER_ID, "Bridge"}};
-			const bool string = context.geom == GEOM_STRING && context.keytrack && !context.piano, built = string && body::known(context.body);
+			const bool string = context.geom == GEOM_STRING && context.keytrack && carries(context), built = string && body::known(context.body);
 			const bool skin = built && TableWoods::get(context.table).skin();
 			const bool heard = suffix == body::KIND_ID ? string : suffix == body::ARCH_ID ? built && !skin : suffix == body::TENSION_ID ? skin : built;
 			return {names.at(suffix), suffix, heard};
@@ -98,7 +102,7 @@ namespace instrument
 			return bodyKnob(suffix, context);
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
 		if (suffix == bridge::CURVE_ID)
-			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && !context.piano &&
+			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && (!context.piano || stands(context)) &&
 				bridge::topOf(context.stringBridge, context.stringSet, context.body, context.carrier).jawari};
 		if (suffix.rfind("lip_", 0) == 0)
 		{
@@ -136,7 +140,7 @@ namespace instrument
 			return named(HARDNESS[e], true);
 		if (suffix == "pos")
 			return named(DRIVE_POINT[e], !vocal); // the tract is driven at the glottis and heard at the lips
-		if (suffix == "shape" && geom == GEOM_STRING && e == ExciterStrike && keytrack)
+		if (suffix == "shape" && geom == GEOM_STRING && (e == ExciterStrike || context.stringSet == PianoStrings) && keytrack)
 			return {"Piano", "shape", true};
 		if (suffix == "shape" && Flutes::of(geom, e, context.flute) != nullptr)
 			return {"Breath Noise", "breath", true};
@@ -168,7 +172,7 @@ namespace instrument
 		else if (suffix == "material")
 			v.heard = !air && !vocal;
 		else if (suffix == "pickup")
-			v.heard = !vocal && (context.pickup || geom != GEOM_STRING || !keytrack || context.piano || !body::known(context.body));
+			v.heard = !vocal && (context.pickup || geom != GEOM_STRING || !keytrack || !stands(context));
 		else if (suffix == "tilt") // a column's wall losses outweigh the loss the tilt shapes
 			v.heard = (!air || e == ExciterLips) && !vocal;
 		else if (suffix == "detune")

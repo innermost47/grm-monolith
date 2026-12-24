@@ -15,10 +15,20 @@ namespace instrument
 {
 	namespace
 	{
+		int choiceOf(const ModuleInstrument::Reader &value, const std::string &id) { return static_cast<int>(value(id) + 0.5f); }
+
+		// A piano whose strings do not say so: the only one there was, on its own table and as it was built.
+		bool unnamedPiano(const ModuleInstrument::Reader &value)
+		{
+			const int set = choiceOf(value, "string_set");
+			return choiceOf(value, "geom") == GEOM_STRING && choiceOf(value, "keytrack") != 0 && set != PianoStrings
+				   && courses::isPiano(set, choiceOf(value, "exciter"), value("shape"));
+		}
+
 		// The parameter that names it, and its choice.
 		std::pair<std::string, int> chosen(const ModuleInstrument::Reader &value)
 		{
-			const auto choice = [&value](const std::string &id) { return static_cast<int>(value(id) + 0.5f); };
+			const auto choice = [&value](const std::string &id) { return choiceOf(value, id); };
 			const auto menu = ModuleInstrument::suffix(choice("geom"), choice("exciter"), choice("keytrack") != 0);
 			// The first choice of a menu is a body left as it is; a voice always has a style.
 			const std::string named = !menu.empty() && (choice(menu) > 0 || menu == vocal::STYLE_ID) ? menu : "geom";
@@ -28,7 +38,7 @@ namespace instrument
 		// Strings on another body than theirs: both are named.
 		std::string elsewhere(const ModuleInstrument::Reader &value, const std::string &suffix, int choice)
 		{
-			const int kind = static_cast<int>(value(body::KIND_ID) + 0.5f);
+			const int kind = ModuleInstrument::line(value, body::KIND_ID, choiceOf(value, body::KIND_ID));
 			if (suffix != "string_set" || choice == GenericStrings || !body::known(kind) || kind == courses::INSTRUMENTS[choice].body)
 				return {};
 			const std::string name = body::SHAPES[kind].name;
@@ -55,7 +65,7 @@ namespace instrument
 
 	std::string ModuleInstrument::name(const Reader &value)
 	{
-		const auto [suffix, choice] = chosen(value);
+		const auto [suffix, choice] = unnamedPiano(value) ? std::pair<std::string, int>{"string_set", PianoStrings} : chosen(value);
 		const auto id = ParameterRegistry::modulePrefix(0) + suffix;
 		for (const auto &def : ParameterRegistry::definitions())
 			if (def.id == id)
@@ -67,5 +77,15 @@ namespace instrument
 	{
 		const auto [suffix, choice] = chosen(value);
 		return suffix + ":" + std::to_string(choice);
+	}
+
+	int ModuleInstrument::line(const Reader &value, const std::string &suffix, int choice)
+	{
+		const bool strings = suffix == "string_set", matter = suffix == courses::MATTER_ID;
+		if (!strings && !matter && suffix != body::KIND_ID)
+			return choice;
+		if (unnamedPiano(value))
+			return strings ? static_cast<int>(PianoStrings) : 0;
+		return matter ? courses::matterOf(static_cast<StringSet>(choiceOf(value, "string_set")), choice, choiceOf(value, "material")) + 1 : choice;
 	}
 }

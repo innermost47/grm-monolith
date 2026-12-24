@@ -68,8 +68,13 @@ namespace
 			ok &= held(b.value("m1_exciter") == ExciterPluck, __LINE__);
 			b.turn("m1_exciter", type); // and is struck all the same if one wants to
 			ok &= held(turnTo(b.editor, "Strings") && b.shown("m1_string_course") && b.shown("m1_string_bridge") && b.shown("m1_jawari_thread"), __LINE__);
-			for (const auto *id : {"m1_lid_closed", "m1_player_side", "m1_board_solo"})
-				ok &= held(b.shown(id) == (type == ExciterStrike), __LINE__);
+			for (float piano : {0.0f, 1.0f}) // they are of the table of a piano: a guitar has its own body
+			{
+				b.turn("m1_shape", piano);
+				for (const auto *id : {"m1_lid_closed", "m1_player_side", "m1_board_solo"})
+					ok &= held(b.shown(id) == (type == ExciterStrike && piano > 0.0f), __LINE__);
+			}
+			b.turn("m1_shape", 0.0f);
 			ok &= held(!b.shown(juce::String("m1_") + AUTO_TANPURA_ID), __LINE__);
 			const auto strings = [&b] { const auto *course = control<ParamMenu>(b.editor, "m1_string_course"); return course ? course->getCount() - 1 : -1; };
 			ok &= held(strings() == courses::GUITAR_COUNT, __LINE__);

@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/ChikariConstants.hpp"
+#include "core/PianoConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include "core/TarabConstants.hpp"
 #include "models/StringLight.hpp"
@@ -13,7 +14,7 @@ namespace instrument
 	// that only answer the others.
 	struct StringsLight
 	{
-		std::array<StringLight, courses::HARP_COUNT> played{};
+		std::array<StringLight, piano::KEY_COUNT> played{}; // the most strings an instrument has
 		std::array<StringLight, chikari::COUNT> drones{};
 		std::array<StringLight, tarab::CAPACITY> sympathetic{};
 

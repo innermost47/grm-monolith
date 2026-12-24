@@ -24,7 +24,7 @@
 #include <set>
 
 // Any strings on any bridge, table and body, under any gesture: chosen part by part from the menus, or drawn at random.
-// Every one of them sounds, and those that are plucked are in tune.
+// Every one of them sounds, and those that are plucked are in tune, but for a piano's.
 namespace
 {
 	using namespace grmtest;
@@ -186,7 +186,7 @@ namespace
 			{
 				const auto heard = under[i].get();
 				const auto &name = names[static_cast<std::size_t>(first) + i];
-				const bool in = name.find("Pluck") == std::string::npos || std::abs(heard.cents) < OUT_OF_TUNE; // struck by a heavy hammer, a light string leaves the body to ring
+				const bool in = name.find("Pluck") == std::string::npos || std::abs(heard.cents) < OUT_OF_TUNE || name.find("Piano, ") != std::string::npos; // a light body may swallow a string of a piano (PianoWires); struck by a heavy hammer, a light string leaves the body to ring
 				heardAll &= sounds(heard);
 				tuned &= in;
 				std::printf("    %s %6.1f dB, peak %.3f, %+6.1f cents: %s\n", sounds(heard) && in ? "  " : "!!", heard.level, heard.peak, heard.cents, name.c_str());

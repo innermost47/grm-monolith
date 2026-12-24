@@ -85,4 +85,15 @@ namespace instrument
 		outMap.referenceF0 = ownF0;
 		outMap.active = true;
 	}
+
+	void NoteMapSolver::regauge(const Topology &topology, const BodyModuleParams &params, double density, NoteMap &outMap)
+	{
+		auto gauged = params;
+		const double by = std::sqrt(density / params.density);
+		gauged.thickness *= by;
+		solve(topology, gauged, outMap);
+		for (auto &note : outMap.notes)
+			note.logThickness += std::log(by);
+		outMap.referenceF0 = topology.fundamental(params);
+	}
 }

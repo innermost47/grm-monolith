@@ -3,6 +3,7 @@
 #pragma once
 #include "../PluginProcessor.h"
 #include "../core/InstrumentBuilder.h"
+#include "../core/ModuleInstrument.h"
 #include "../core/ParameterRegistry.h"
 #include "ParamMenu.h"
 
@@ -15,5 +16,8 @@ public:
 	{
 		write = [&context, knobs = instrument::KnobWriter(context.state, instrument::ParameterRegistry::modulePrefix(module), &context.processor.knobRests()), suffix](int choice)
 		{ context.processor.edits().changeSound([&] { instrument::InstrumentBuilder::choose(knobs, suffix, choice); }); };
+		lineOf = [&state = context.state, prefix = instrument::ParameterRegistry::modulePrefix(module), suffix](int choice)
+		{ return instrument::ModuleInstrument::line([&](const std::string &knob) { return state.getRawParameterValue(prefix + knob)->load(); }, suffix, choice); };
+		refresh();
 	}
 };

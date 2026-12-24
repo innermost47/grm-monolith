@@ -61,7 +61,7 @@ Free software under the AGPL-3.0.
 
 ### 0.6.0
 
-- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Body**.
+- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Strings**. Its strings also go on another body, or in another matter.
 - Pick a **String Set** (classical guitar, violin, wire harp or sitar) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
 - Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and never adds energy.
 - The safety net isolates a body with negative loss before the bridge spreads it.
@@ -137,6 +137,7 @@ A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar 
 * **Every part can come from another instrument**: the strings, their matter (steel, bronze, brass, nylon, gut, silk...), the body, its table (five woods, goatskin or snakeskin), the bridge (sitar, tanpura, sarod, guitar, guzheng, violin or piano) and the gesture. Sitar strings on a guitar, over the bridge of a piano, under a bow: the network solves what it is given.
 * **The dice** at the top of a module draw all of these at once. Throw them again, or undo to get the last one back.
 * A chosen matter keeps the pull and the mass of each string; its diameter follows. On a body, the bridge brings its own top: pick the sitar's for a jawari.
+* **The strings of a piano** go on any body too: load a piano, then pick a guitar, a sitar or a guzheng in its **Body** menu. Its hammers, its dampers and its pedal come along, and so do the strings nobody plays, which answer. A light body gives way under strings this heavy: some notes die at once, and each one is tuned again for the body it stands on. On the bridge of a sitar, every key has a single string, which wraps on the curve. **No body** gives the first piano back exactly. In the list of strings, **Piano** starts a new one, which can be plucked or bowed as well.
 * Every size turns afterwards: width, thickness and arch of the table, depth of the bowl, sound hole, bridge and its seat, tension of a skin. Pull them in the drawing too.
 * The hand at the top of a drawing, in **Focus**, plays it: a click plucks the string that is touched, at the place where it is touched, a hand drawn across the strings sounds each of them, and a drum answers with the stroke that lands there. Off, the points of the drawing are pulled.
 * The drawing shows every string where it lies: the one that sounds moves from its bridge to the finger, and the veins of the wood swing with the modes of the table.

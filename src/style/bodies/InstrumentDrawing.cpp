@@ -24,6 +24,8 @@ namespace
 	constexpr float RISE = 24.0f, LIFT = 6.0f;	 // px, of the highest arch, and of the table when it moves
 	constexpr float SWING = 9.0f, HOP = 5.0f;	 // px, of the strongest stroke on a whole string: from above, and over the bridge
 	constexpr float CUT = 1.6f;					 // a string cut through is seen this much larger than from above
+	constexpr float APART = 1.8f;				 // px between two strings that can be told apart
+	constexpr std::size_t CROWD = 24;			 // strings, from which they may not be
 	constexpr float MARGIN = 6.0f;				 // px between a bridge that slides and the ends of its box
 	constexpr float PLECTRUM = 24.0f, EAR = 24.0f; // px from the middle, of the hand and of the ear
 	constexpr float PLAYED = 0.95f, RHYTHM = 0.75f, ANSWERS = 0.5f; // how much each kind of string stands out at rest
@@ -140,8 +142,20 @@ InstrumentDrawing::Spot InstrumentDrawing::bridgeUnder(const ui::StringPose &str
 Strand InstrumentDrawing::strand(const ui::StringPose &string, float ahead) const
 {
 	const auto bridge = bridgeUnder(string) + Spot(0.0f, ahead);
-	const float ends = boxed() ? nut : seat + (nut - seat) * string.reach;
-	return {s, string, bridge, {string.laid.end * (boxed() ? spread * unit : neckAt(ends)), ends}, juce::jmin(SWING, 0.16f * unit)};
+	const float ends = boxed() && string.laid.stands > 0.0f ? nut : bridgeUnder(string).y + (nut - bridgeUnder(string).y) * string.reach;
+	return {s, string, bridge, {string.laid.end * (boxed() ? spread * unit : neckAt(ends)), ends}, juce::jmin(SWING, 0.16f * unit), gapIn(s.pose.strings.played) < APART ? 0.3f * APART : unit};
+}
+
+bool InstrumentDrawing::drawn(const std::vector<ui::StringPose> &strings, std::size_t index) const
+{
+	const float gap = gapIn(strings);
+	return strings[index].there() && (strings[index].energy > 0.0f || gap >= APART || index % static_cast<std::size_t>(std::ceil(APART / gap)) == 0);
+}
+
+float InstrumentDrawing::gapIn(const std::vector<ui::StringPose> &strings) const
+{
+	const float wide = strings.size() < CROWD ? 0.0f : std::abs(bridgeUnder(strings.back()).x - bridgeUnder(strings.front()).x);
+	return wide > 0.0f ? wide / static_cast<float>(strings.size() - 1) : APART;
 }
 
 const ui::StringPose *InstrumentDrawing::nearest(float from, bool leftwards) const
@@ -272,23 +286,23 @@ void InstrumentDrawing::strings()
 	const std::pair<const std::vector<ui::StringPose> &, float> layers[] = {{s.pose.strings.drones, RHYTHM}, {s.pose.strings.played, PLAYED}};
 	Path below;
 	for (const auto &[strings, presence] : layers)
-		for (const auto &string : strings)
-			if (string.there())
-				below.addPath(strand(string).shape());
+		for (std::size_t i = 0; i < strings.size(); ++i)
+			if (drawn(strings, i))
+				below.addPath(strand(strings[i]).shape());
 	below.applyTransform(turned.translated(1.1f, 1.3f));
 	s.fill(below, 0.33f, juce::Colours::black); // their shadow
 	for (const auto &[strings, presence] : layers)
-		for (const auto &string : strings)
+		for (std::size_t i = 0; i < strings.size(); ++i)
 		{
-			if (!string.there())
+			if (!drawn(strings, i))
 				continue;
-			const auto drawn = strand(string);
-			const auto over = drawn.still(0.0f);
+			const auto wire = strand(strings[i]);
+			const auto over = wire.still(0.0f);
 			if (!tied)
-				s.line(put(segment(over, {boxed() ? over.x : 0.12f * over.x, tail})), 0.9f, 0.45f, drawn.metal());
-			drawn.draw(s, turned, presence, true);
-			if (string.reach < 1.0f)
-				pin(drawn.still(1.0f), 1.6f);
+				s.line(put(segment(over, {boxed() ? over.x : 0.12f * over.x, tail})), 0.9f, 0.45f, wire.metal());
+			wire.draw(s, turned, presence, true);
+			if (strings[i].reach < 1.0f)
+				pin(wire.still(1.0f), 1.6f);
 		}
 }
 
@@ -433,9 +447,9 @@ void InstrumentDrawing::through()
 	}
 	else
 		for (const auto *strings : {&s.pose.strings.drones, &s.pose.strings.played})
-			for (const auto &string : *strings)
-				if (string.there())
-					if (const auto edge = cross(string); edge.x > side.x)
+			for (std::size_t i = 0; i < strings->size(); ++i)
+				if (drawn(*strings, i))
+					if (const auto edge = cross((*strings)[i]); edge.x > side.x)
 						side = edge;
 
 	const auto grip = [&](Spot at, Spot way, const char *knob) { s.pull(rim + at, way, knob); };

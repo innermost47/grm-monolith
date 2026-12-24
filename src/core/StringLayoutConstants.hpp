@@ -22,7 +22,7 @@ namespace instrument::layout
 	constexpr float SAROD_OVER[courses::SAROD_COUNT]{-0.38f, -0.04f, 0.30f, 0.64f}, SAROD_END[courses::SAROD_COUNT]{-0.45f, -0.08f, 0.29f, 0.66f};
 	// The others spread their strings evenly over this share of the bridge and of the neck. Guitar: 11.8 mm between two strings
 	// (Yamaha C40), of a saddle of 80 mm; 43 mm of a neck of 52 mm. The saddle, the neck of the guitar and the violin: estimates.
-	constexpr float EVEN[StringSetCount][2]{{0.0f, 0.0f}, {0.74f, 0.83f}, {0.82f, 0.70f}, {0.90f, 0.90f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}};
+	constexpr float EVEN[StringSetCount][2]{{0.0f, 0.0f}, {0.74f, 0.83f}, {0.82f, 0.70f}, {0.90f, 0.90f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}, {0.94f, 0.94f}};
 	// D'Addario EJ45C, winding included, in inches: basses of nylon wound with silver-plated copper, trebles of nylon.
 	constexpr double GUITAR_GAUGE_INCH[courses::GUITAR_COUNT]{0.044, 0.035, 0.028, 0.036, 0.0322, 0.028};
 	constexpr int GUITAR_WOUND = 3;

@@ -214,10 +214,10 @@ namespace instrument
 		ModeBuffer sorted;
 		sorted.upperHz = MODE_NYQUIST_RATIO * sr;
 		const bool threaded = !contactPointsEnabled && keytracked && noteMap && noteMap->active
-			&& noteMap->jawari && noteMap->jawari->spring > 0.0 && p.geom == GEOM_STRING && !noteMap->pianoKeys;
+			&& noteMap->jawari && noteMap->jawari->spring > 0.0 && p.geom == GEOM_STRING;
 		// Wrapping on a jawari, a string makes partials as high as the ear goes: none may be missing once a body sends them.
 		const bool wrapped = !contactPointsEnabled && keytracked && noteMap && noteMap->active && noteMap->bodied()
-			&& noteMap->jawari && p.geom == GEOM_STRING && !noteMap->pianoKeys;
+			&& noteMap->jawari && p.geom == GEOM_STRING;
 		if (threaded || wrapped)
 		{
 			sorted.stringLimit = JIVA_MODE_CAPACITY;
@@ -246,17 +246,23 @@ namespace instrument
 
 		// Contact matrices retain the original snare dimensions.
 		piano = p.piano.decay > 0.0 && !contactPointsEnabled;
-		const int budget = piano ? BANK_MODE_CAPACITY : (threaded || wrapped ? JIVA_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY
+		const int budget = threaded || wrapped ? JIVA_MODE_CAPACITY : (piano ? BANK_MODE_CAPACITY : p.geom == GEOM_MEMBRANE && p.drum > DrumZones && !contactPointsEnabled ? DRUM_MODE_CAPACITY
 			: AirColumn::modes(p) * (p.detune > 0.0 ? 2 : 1));
 		const bool instrumentBridge = !piano && !contactPointsEnabled && noteMap && noteMap->active
-			&& p.geom == GEOM_STRING && keytracked && !noteMap->pianoKeys;
+			&& p.geom == GEOM_STRING && keytracked && (!noteMap->pianoKeys || noteMap->bodied());
 		const bool guitar = instrumentBridge && noteMap->board();
-		leansOnBody = guitar && noteMap->bodied();
+		// The string of a piano that has left its table, or its steel: what it loses and what its support takes are solved apart.
+		const bool carried = piano && p.wire.known();
+		leansOnBody = (guitar || carried) && noteMap->bodied();
 		const bool doublets = p.detune > 0.0 && topology->hasDoublets();
 		halves = doublets && courseSize == 1 ? 2 : 1;
-		const double length = instrumentBridge ? mass / StringTopology::linearDensity(p) : 0.0;
+		const double length = instrumentBridge ? mass / StringTopology::linearDensity(p) : p.piano.length;
+		const double support = carried ? instrument::piano::BRIDGE_MOBILITY * 4.0 * mass * f0 * f0 : 0.0; // of a table as wide as its own
 		if (threaded && sorted.count > 0 && length > noteMap->jawari->distance[0])
 			JawariContact::tune(*noteMap->jawari, sorted, length, mass, doublets);
+		if (p.piano.peg != 1.0)
+			for (auto &mode : sorted)
+				mode.f *= p.piano.peg;
 		steadyPickup = true;
 		int newCount = 0;
 		heard = 0;
@@ -291,15 +297,17 @@ namespace instrument
 			// Loss: 1/Q of the lowest mode, scaled by (f / f_lowest)^tilt, plus supports and the topology's own losses.
 			const int group = k - k % courseSize;
 			const double tilt = std::pow(sorted.items[group].f / lowest, p.tilt);
-			const bool boardPort = piano && noteMap && noteMap->soundboard && sorted.items[group + courseSize - 1].f < board::LIMIT_HZ;
-			const double shared = (courseSize > 1 || boardPort) ? p.piano.sharedDecay * tilt : 0.0;
+			const bool boardPort = piano && noteMap && (leansOnBody || (noteMap->soundboard && sorted.items[group + courseSize - 1].f < board::LIMIT_HZ));
+			const double shared = !(courseSize > 1 || boardPort) ? 0.0 : leansOnBody ? support : carried ? support * p.shape : p.piano.sharedDecay * tilt;
 			if (courseSize > 1 && group == k)
 				projection[k / courseSize] = boardPort ? 0.0 : PianoUnison::projection(shared, dt, courseSize);
 			const double generic = PI * r.f * p.loss * tilt + MODE_BASE_DAMPING;
 			// The piano fit already includes support losses. Never add those losses twice.
 			double sigma = p.piano.decay > 0.0 ? (1.0 - p.shape) * generic + tilt * r.extraDecay : r.solid * generic + r.extraDecay;
 			// On a body the supports are solved: the wire loses what its metal and the air take, and no more.
-			if (leansOnBody && p.wire.known())
+			if (carried)
+				sigma = (1.0 - p.shape) * generic + p.shape * p.wire.rate(r.f) * tilt * p.loss / DEFAULT_BODY_LOSS + support * (leansOnBody ? 1.0 : p.shape);
+			else if (leansOnBody && p.wire.known())
 				sigma = p.wire.rate(r.f) * tilt * p.loss / DEFAULT_BODY_LOSS;
 			else if (threaded)
 			{
@@ -359,7 +367,7 @@ namespace instrument
 			computeContactShapes(*topology, p, f0, kept);
 		else
 			contactCount = 0;
-		if (instrumentBridge && noteMap->jawari)
+		if ((instrumentBridge || carried) && noteMap->jawari)
 			jawari.configure(noteMap->jawari->upNeck(p.shorter), count, length, doublets, at_c, dt * dt / mass, dt);
 		computeResidual(sr);
 		// The vocal filter ends at F5. Coincident formants cannot be
@@ -664,7 +672,7 @@ namespace instrument
 			v_p = tickCourse<2>(q, q1, exciterForce, couplingForce, dt, true);
 		else if (courseSize == 3)
 			v_p = tickCourse<3>(q, q1, exciterForce, couplingForce, dt, true);
-		else if (piano && steadyPickup && couplingForce == 0.0)
+		else if (piano && steadyPickup && couplingForce == 0.0 && !jawari.active())
 			v_p = tickPlane(q, q1, exciterForce, dt);
 		else
 		{

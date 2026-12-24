@@ -109,7 +109,10 @@ void ModuleFace::refresh()
 			addAndMakeVisible(*instrument);
 		}
 	}
-	stand.setVisible(!off && watcher.hasStringOptions() && !watcher.isPiano());
+	if (instrument != nullptr)
+		instrument->refresh();
+	stand.refresh();
+	stand.setVisible(!off && watcher.hasStringOptions());
 	table.setVisible(stand.isVisible());
 	bridge.setVisible(stand.isVisible());
 	for (auto *part : {&table, &bridge})

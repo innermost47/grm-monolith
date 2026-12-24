@@ -18,7 +18,7 @@ namespace instrument
 		if (!map.pianoKeys)
 			lid.reset();
 		bridge.configure(map.board(), sampleRate);
-		freeStrings.configure(map.pianoKeys, sampleRate, module.shape);
+		freeStrings.configure(map, sampleRate, module.shape);
 		wires.configure(map.tarab, sampleRate);
 		drones.configure(module, map, sampleRate);
 	}
@@ -34,7 +34,7 @@ namespace instrument
 
 	void ModuleRig::settle(const BodyModuleParams &module, const NoteMap &map)
 	{
-		boardSolo = map.pianoKeys && module.boardSolo ? 1.0 : 0.0;
+		boardSolo = map.pianoKeys && !map.bodied() && module.boardSolo ? 1.0 : 0.0;
 		tarabSolo = map.tarab.solo ? 1.0 : 0.0;
 		tarabLevel = map.tarab.level;
 		hearBody(map);
@@ -58,7 +58,7 @@ namespace instrument
 		bodyShare += PICKUP_SMOOTHING * (map.listen - bodyShare);
 		tarabSolo += PICKUP_SMOOTHING * (static_cast<double>(map.tarab.solo) - tarabSolo);
 		tarabLevel += PICKUP_SMOOTHING * (map.tarab.level - tarabLevel);
-		boardSolo += PICKUP_SMOOTHING * (static_cast<double>(map.pianoKeys != nullptr && module.boardSolo) - boardSolo);
+		boardSolo += PICKUP_SMOOTHING * (static_cast<double>(map.pianoKeys != nullptr && !map.bodied() && module.boardSolo) - boardSolo);
 		return true;
 	}
 
@@ -83,7 +83,7 @@ namespace instrument
 	double ModuleRig::radiate(const BodyModuleParams &module, const NoteMap &map, double sampleRate, double gateGain)
 	{
 		const double pressure = bridge.pressure();
-		const double emitted = map.bodied() ? pressure * bodyShare * body::MICROPHONE_GAIN : map.pianoKeys ? lid.tick(pressure, map) * module.shape : pressure;
+		const double emitted = map.bodied() ? pressure * bodyShare * map.microphone : map.pianoKeys ? lid.tick(pressure, map) * module.shape : pressure;
 		const double pickup = wires.sample() * tarabLevel;
 		const double direct = drones.tick() * (1.0 - bodyShare);
 		gate.observe(std::max({std::abs(emitted / board::REFERENCE_PRESSURE), std::abs(direct), std::abs(wires.sample())}), SILENCE_THRESHOLD);

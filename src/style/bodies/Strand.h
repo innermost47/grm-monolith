@@ -8,8 +8,8 @@
 class Strand
 {
 public:
-	// `room`: px it swings by at most, when it sounds whole.
-	Strand(const BodySketch &sheet, const ui::StringPose &string, sketch::Spot bridge, sketch::Spot end, float room);
+	// `room`: px it swings by at most, when it sounds whole. `thickest`: px, of half of it, beside its neighbours.
+	Strand(const BodySketch &sheet, const ui::StringPose &string, sketch::Spot bridge, sketch::Spot end, float room, float thickest);
 
 	sketch::Spot still(float along) const { return bridge + (end - bridge) * along; } // 0 at its bridge, 1 at its far end
 	sketch::Spot at(float along, float swing = 1.0f) const;
@@ -23,5 +23,6 @@ private:
 	const BodySketch &sheet;
 	const ui::StringPose &string;
 	const sketch::Spot bridge, end;
+	const float thickest;
 	sketch::Spot across; // the way it swings, `room` long
 };

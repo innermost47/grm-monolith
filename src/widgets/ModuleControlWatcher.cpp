@@ -68,9 +68,10 @@ float ModuleControlWatcher::read(const char *suffix, float none) const
 	return value != nullptr ? value->load() : none;
 }
 
-bool ModuleControlWatcher::isPiano() const { return exciter() == instrument::ExciterStrike && read("shape", 0.0f) > 0.0f; }
+bool ModuleControlWatcher::isPiano() const { return instrument::courses::isPiano(stringSet(), exciter(), read("shape", 0.0f)); }
+bool ModuleControlWatcher::takesBody() const { return hasStringOptions() && (!isPiano() || stringSet() == instrument::PianoStrings); }
 
-bool ModuleControlWatcher::hasBody() const { return hasStringOptions() && !isPiano() && instrument::body::known(read(instrument::body::KIND_ID)); }
+bool ModuleControlWatcher::hasBody() const { return takesBody() && instrument::body::known(read(instrument::body::KIND_ID)); }
 
 int ModuleControlWatcher::body() const
 {

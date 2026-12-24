@@ -110,6 +110,8 @@ void ModuleCard::refresh()
 			addAndMakeVisible(*instrument);
 		}
 	}
+	if (instrument != nullptr)
+		instrument->refresh();
 	for (std::size_t i = 0; i < knobs.size(); ++i)
 		knobs[i]->setView(watcher.view(suffixes[i]));
 	resized();

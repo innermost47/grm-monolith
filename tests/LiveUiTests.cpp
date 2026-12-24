@@ -184,15 +184,24 @@ int main(int argc, char **argv)
 	s.processor->edits().move(false);
 
 	// A window open on a step, a question about a pattern.
-	s.begin(0);
-	s.click(2);
-	const auto note = s.lane().noteBounds(0).getCentre();
-	dragMouse(s.lane(), note, note);
-	frames(*s.editor);
-	auto *window = findVisible<StepEditor>(*s.editor, [](const auto &) { return true; });
+	// JUCE closes the window of a step a fifth of a second after another application has come to the front, which is no fault of the
+	// pattern: it opens just before the bar, and again if it was closed.
+	const auto opened = [&s] { return findVisible<StepEditor>(*s.editor, [](const auto &) { return true; }); };
+	bool opens = false;
+	for (int attempt = 0; attempt < 8 && opened() == nullptr; ++attempt)
+	{
+		s.begin(0);
+		s.click(2);
+		s.wait(0.55); // begun a third of a bar in
+		const auto note = s.lane().noteBounds(0).getCentre();
+		dragMouse(s.lane(), note, note);
+		frames(*s.editor);
+		opens |= opened() != nullptr;
+		s.wait(0.25);
+	}
+	auto *window = opened();
 	auto *notes = window != nullptr ? findVisible<NoteGridPicker>(*window, [](const auto &) { return true; }) : nullptr;
-	check(notes != nullptr, "the window of a step opens");
-	s.wait(1.0);
+	check(opens && notes != nullptr, "the window of a step opens");
 	check(s.hears(2) && s.shows(0), "while it is open, its pattern stays in sight");
 	if (notes != nullptr)
 	{
@@ -202,7 +211,7 @@ int main(int argc, char **argv)
 		frames(*s.editor);
 		check(data.steps({0, 0, 0})[0].note.load() != before && data.steps({0, 0, 2})[0].note.load() == other, "the note goes to the step it was opened on");
 	}
-	if (auto *still = findVisible<StepEditor>(*s.editor, [](const auto &) { return true; }))
+	if (auto *still = opened())
 		still->findParentComponentOfClass<juce::CallOutBox>()->dismiss();
 	frames(*s.editor);
 	check(s.shows(2), "closed, the one that plays appears");

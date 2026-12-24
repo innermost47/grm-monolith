@@ -28,6 +28,7 @@
 #include "core/MaterialLibrary.h"
 #include "core/NoteDelayConstants.hpp"
 #include "core/NoteMapSolver.h"
+#include "core/PianoLossSolver.h"
 #include "core/PianoScaleSolver.h"
 #include "core/HammerConstants.hpp"
 #include "core/SoundboardSolver.h"
@@ -135,8 +136,8 @@ namespace instrument
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);
 			m.stringSet = static_cast<StringSet>(readChoice(s, p + "string_set"));
 			m.stringCourse = readChoice(s, p + "string_course");
-			const bool pianoStrings = m.exciter == ExciterStrike && s[p + "shape"] > 0.0f;
-			m.matter = m.geom == GEOM_STRING && m.keytrack && !pianoStrings ? courses::matterOf(m.stringSet, static_cast<int>(s.get(p + courses::MATTER_ID, 0.0f)), m.material) : courses::AS_BUILT;
+			const bool pianoStrings = courses::isPiano(m.stringSet, m.exciter, s[p + "shape"]);
+			m.matter = m.geom == GEOM_STRING && m.keytrack && (!pianoStrings || m.stringSet == PianoStrings) ? courses::matterOf(m.stringSet, static_cast<int>(s.get(p + courses::MATTER_ID, 0.0f)), m.material) : courses::AS_BUILT;
 			if (m.matter != courses::AS_BUILT)
 				m.material = m.matter;
 			m.voicing = static_cast<Voicing>(readChoice(s, p + "voicing"));
@@ -317,21 +318,31 @@ namespace instrument
 		{
 			const auto &m = outModel.modules[i];
 			const Topology *topology = TopologyRegistry::forGeometry(m.geom);
-			const bool piano = m.geom == GEOM_STRING && m.exciter == ExciterStrike && m.shape > 0.0;
-			if (m.geom == GEOM_STRING && m.keytrack && !piano && m.stringSet != GenericStrings)
+			const bool piano = m.geom == GEOM_STRING && courses::isPiano(m.stringSet, m.exciter, m.shape);
+			if (m.geom == GEOM_STRING && m.keytrack && !piano && courses::isLaid(m.stringSet))
 				StringSetSolver::solve(m, outModel.noteMaps[i]);
+			else if (m.geom == GEOM_STRING && m.keytrack && m.matter != courses::AS_BUILT)
+				NoteMapSolver::regauge(*topology, m, MaterialLibrary::get(MATERIAL_STEEL).density, outModel.noteMaps[i]);
 			else if (topology != nullptr && m.keytrack && topology->followsNote())
 				NoteMapSolver::solve(*topology, m, outModel.noteMaps[i]);
 			// Zero selects the legacy string even if an old preset modulates its unused shape knob.
 			if (piano && outModel.noteMaps[i].active)
 			{
-				outModel.noteMaps[i].pianoKeys = PianoScaleSolver::reference().data();
 				auto &map = outModel.noteMaps[i];
-				map.soundboard = &SoundboardSolver::reference();
-				const double g = std::tan(PI * std::min(map.soundboard->corner / outModel.solvedSampleRate, MODE_NYQUIST_RATIO));
-				map.lidCoefficient = g / (1.0 + g);
-				map.lidDepth = m.lidShadow ? m.shape * (1.0 - map.soundboard->closedGain) : 0.0;
-				outModel.noteMaps[i].damperWeights = DamperSolver::reference().data();
+				map.pianoKeys = PianoScaleSolver::reference().data();
+				map.damperWeights = DamperSolver::reference().data();
+				for (int k = 0; m.stringSet == PianoStrings && k < NOTE_MAP_SIZE; ++k) // a key has its strings
+					map.notes[k].string = std::clamp(NOTE_MAP_LOWEST_NOTE + k - piano::FIRST_NOTE, 0, piano::KEY_COUNT - 1);
+				const bool carried = m.stringSet == PianoStrings && body::known(m.body.kind); // by another body than its own table
+				if (carried || (m.matter != courses::AS_BUILT && m.matter != MATERIAL_STEEL))
+					map.pianoLosses = PianoLossSolver::of(m.matter != courses::AS_BUILT ? m.matter : MATERIAL_STEEL).data();
+				if (!carried)
+				{
+					map.soundboard = &SoundboardSolver::reference();
+					const double g = std::tan(PI * std::min(map.soundboard->corner / outModel.solvedSampleRate, MODE_NYQUIST_RATIO));
+					map.lidCoefficient = g / (1.0 + g);
+					map.lidDepth = m.lidShadow ? m.shape * (1.0 - map.soundboard->closedGain) : 0.0;
+				}
 			}
 			if (m.felt && outModel.noteMaps[i].active)
 				outModel.noteMaps[i].hammers = PianoScaleSolver::reference().data();
@@ -366,7 +377,7 @@ namespace instrument
 				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && !map.openKey(key))
 					map.gestures[key] = static_cast<unsigned char>(action);
 			}
-			if (m.geom == GEOM_STRING && m.exciter == ExciterStrike && outModel.noteMaps[i].active && m.voicing == Voicing::Poly)
+			if (m.geom == GEOM_STRING && (m.exciter == ExciterStrike || map.pianoKeys) && map.active && m.voicing == Voicing::Poly)
 				outModel.strings |= 1u << i;
 		}
 	}

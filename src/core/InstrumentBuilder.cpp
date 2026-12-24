@@ -33,10 +33,14 @@ namespace instrument
 				knobs.set(own, 0.0);
 			knobs.set(instrument::bridge::CURVE_ID, 1.0);
 		}
+
+		int choiceOf(const KnobWriter &knobs, const char *knob) { return static_cast<int>(std::lround(knobs.get(knob))); }
 	}
 
 	void InstrumentBuilder::choose(const KnobWriter &knobs, const std::string &suffix, int choice)
 	{
+		if (suffix == courses::MATTER_ID || (suffix.rfind(body::PREFIX, 0) == 0))
+			name(knobs);
 		if (suffix == body::WOOD_ID)
 			return table(knobs, choice);
 		if (suffix == body::CARRIER_ID)
@@ -60,15 +64,29 @@ namespace instrument
 			flute(knobs, choice);
 	}
 
+	// The piano of a sound saved before its strings had a name, once it is given another body or matter: the same strings, which can
+	// now have them. What it kept of an earlier instrument, unheard, stays out.
+	void InstrumentBuilder::name(const KnobWriter &knobs)
+	{
+		const int set = choiceOf(knobs, "string_set");
+		if (set == PianoStrings || !courses::isPiano(set, choiceOf(knobs, "exciter"), knobs.get("shape")))
+			return;
+		knobs.set("string_set", PianoStrings);
+		knobs.set(body::KIND_ID, BodyNone);
+		knobs.set(courses::MATTER_ID, 0);
+	}
+
 	// Its strings as they were measured, on what they stand on, under the hand that plays them.
 	void InstrumentBuilder::strings(const KnobWriter &knobs, int set)
 	{
 		const auto &built = courses::INSTRUMENTS[set];
+		knobs.set("shape", set == PianoStrings ? 1.0 : 0.0); // those of a piano would take the place of all others
 		body(knobs, built.body);
 		knobs.set("voicing", static_cast<int>(built.voicing));
 		if (set == GenericStrings)
 			return;
 		restring(knobs, 0);
+		knobs.set("material", built.material);
 		knobs.set("size", DEFAULT_BODY_SIZE);
 		knobs.set("thickness", DEFAULT_BODY_THICKNESS);
 		knobs.set("tension", DEFAULT_BODY_TENSION);
@@ -98,11 +116,11 @@ namespace instrument
 	// Another table on the same body. A skin is stretched where a wood is carved: from one to the other its thickness changes.
 	void InstrumentBuilder::table(const KnobWriter &knobs, int wood)
 	{
-		const auto &before = TableWoods::get(static_cast<int>(std::lround(knobs.get(body::WOOD_ID)))), &now = TableWoods::get(wood);
+		const auto &before = TableWoods::get(choiceOf(knobs, body::WOOD_ID)), &now = TableWoods::get(wood);
 		knobs.set(body::WOOD_ID, wood);
 		if (before.stretched == now.stretched)
 			return;
-		const auto usual = BodyDesigns::usual(static_cast<int>(std::lround(knobs.get(body::KIND_ID))));
+		const auto usual = BodyDesigns::usual(choiceOf(knobs, body::KIND_ID));
 		const double carved = TableWoods::get(usual.wood).skin() ? body::WOOD_SHARE * usual.width : usual.thickness;
 		knobs.set(body::THICKNESS_ID, 1e3 * (now.skin() ? now.stretched : carved));
 		knobs.set(body::TENSION_ID, usual.tension);
@@ -112,15 +130,18 @@ namespace instrument
 	void InstrumentBuilder::bridge(const KnobWriter &knobs, int carrier)
 	{
 		knobs.set(body::CARRIER_ID, carrier);
-		knobs.set(body::BRIDGE_ID, 1e3 * body::bridgeOf(static_cast<int>(std::lround(knobs.get(body::KIND_ID))), carrier).thickness);
+		knobs.set(body::BRIDGE_ID, 1e3 * body::bridgeOf(choiceOf(knobs, body::KIND_ID), carrier).thickness);
 		ownTop(knobs);
 	}
 
-	// Every string in another matter. The one of the module says how the instrument is built.
+	// Every string in another matter. The one of the module says how the instrument is built, except for a piano, whose plain
+	// string, when its knob is not at the end, is made of it.
 	void InstrumentBuilder::restring(const KnobWriter &knobs, int matter)
 	{
 		knobs.set(courses::MATTER_ID, matter);
-		knobs.set("material", courses::INSTRUMENTS[static_cast<std::size_t>(std::lround(knobs.get("string_set")))].material);
+		const int set = choiceOf(knobs, "string_set");
+		if (set != PianoStrings)
+			knobs.set("material", courses::INSTRUMENTS[set].material);
 	}
 
 	// Its strings as they are built first, then each part in place of theirs.
@@ -129,7 +150,6 @@ namespace instrument
 		knobs.set("geom", GEOM_STRING);
 		knobs.set(power::ID, 1.0);
 		knobs.set("keytrack", 1.0);
-		knobs.set("shape", 0.0); // those of the piano would take their place
 		choose(knobs, "string_set", parts.strings);
 		body(knobs, parts.body);
 		table(knobs, parts.table);

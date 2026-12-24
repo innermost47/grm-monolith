@@ -34,6 +34,9 @@ private:
 	float foot() const { return plan.shoulder.y * unit + 8.0f; } // of the neck
 	float neckAt(float along) const; // px, half its width there
 	Spot bridgeUnder(const ui::StringPose &string) const;
+	// Whether that string is drawn: of those of a piano, too close to tell apart, one in a few, and whichever sounds.
+	bool drawn(const std::vector<ui::StringPose> &strings, std::size_t index) const;
+	float gapIn(const std::vector<ui::StringPose> &strings) const; // px between two of them on their bridge
 	Strand strand(const ui::StringPose &string, float ahead = 0.0f) const; // `ahead`: of the main bridge, px
 	void stand(Spot at, float reach, float depth); // a bridge seen from above
 	void pin(Spot at, float radius);

@@ -7,6 +7,7 @@
 #include "core/StringSetConstants.hpp"
 #include "core/Tuning.h"
 #include "core/PianoConstants.hpp"
+#include "core/topologies/StringTopology.h"
 
 namespace instrument
 {
@@ -120,6 +121,19 @@ namespace instrument
 				? (params.pos - PARAM_POSITION_MIN) / (DEFAULT_STRIKE_POSITION - PARAM_POSITION_MIN)
 				: (PARAM_POSITION_MAX - params.pos) / (PARAM_POSITION_MAX - DEFAULT_STRIKE_POSITION);
 			q.pos += amount * travel * offset;
+			if (map.pianoLosses != nullptr)
+			{
+				// What it loses by itself, as heavy and as tight as the knobs leave it beside the one of the table.
+				const auto &own = map.pianoKeys[q.piano.key];
+				const double density = StringTopology::linearDensity(q), plain = std::sqrt(q.tension / density) / (2.0 * frequency);
+				const double weight = density * plain * q.piano.massRatio;
+				q.piano.length = plain * ratio(&PianoResponse::lengthRatio);
+				q.wire = map.pianoLosses[q.piano.key].resized(std::sqrt(weight / (q.piano.length * own.linearDensity)),
+															  4.0 * weight * q.piano.length * frequency * frequency / own.tension);
+				q.piano.peg = std::exp(blend(map.pegs[static_cast<std::size_t>(index)], map.pegs[static_cast<std::size_t>(index) + 1]));
+				if (map.jawari) // a single one a key wraps on it
+					q.piano.strings = 1;
+			}
 		}
 		strikeWithFelt(q, map, params.hardness, frequency);
 		return q;

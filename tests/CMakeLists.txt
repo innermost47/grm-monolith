@@ -91,6 +91,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/NoteMapTest.cpp
     cases/PianoBenchmarkTest.cpp
     cases/PianoIdentificationTest.cpp
+    cases/PianoWiresTest.cpp
+    cases/PianoLoadTest.cpp
     cases/StringSetTest.cpp
     cases/StringBodyTest.cpp
     cases/StringSustainTest.cpp
@@ -203,6 +205,9 @@ grm_add_editor_test(BodyUi)
 grm_add_editor_test(MixerUi)
 grm_add_editor_test(SelectionUi)
 grm_add_editor_test(PatternSoundUi)
+grm_add_editor_test(PianoUi)
+target_sources(GrmPianoUiTests PRIVATE support/OfflineRenderer.cpp)
+target_include_directories(GrmPianoUiTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 grm_add_editor_test(FrameCostUi)
 grm_add_editor_test(BrushUi)
 grm_add_editor_test(TuningUi)

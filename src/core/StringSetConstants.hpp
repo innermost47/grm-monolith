@@ -13,7 +13,7 @@
 namespace instrument::courses
 {
 	constexpr const char *NAMES[StringSetCount]{
-		"Standard / Piano", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura", "Guzheng", "Sarod"};
+		"Standard", "Classical guitar", "Violin", "Wire harp", "Sitar", "Tanpura", "Guzheng", "Sarod", "Piano"};
 	// How each is played. Guitar: the sound hole ends a fifth of the string away from the bridge, and the hand stays between
 	// both. Sitar: the hand rests where the neck meets the gourd, 19 to 21 cm from the bridge on the drawings of Klaas Janssens,
 	// and the finger plucks a little nearer: 0.17 is an estimate, like the bow of the violin (3 cm) and the place of the harp,
@@ -28,7 +28,12 @@ namespace instrument::courses
 		{BodySitar, MATERIAL_STEEL, ExciterPluck, pluck::Mizrab, 0.17, Voicing::MonoLegato, Neck::HighFrets, 62, {3, 3}},
 		{BodyTanpura, MATERIAL_STEEL, ExciterPluck, pluck::Pad, 0.30, Voicing::PerWire, Neck::Open, 0, {0, 0}},
 		{BodyGuzheng, MATERIAL_STEEL, ExciterPluck, pluck::Nylon, 0.143, Voicing::PerWire, Neck::Pressed, 0, {0, 0}},
-		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Coconut, 0.12, Voicing::WireLegato, Neck::Smooth, 60, {0, 1}}};
+		{BodySarod, MATERIAL_STEEL, ExciterPluck, pluck::Coconut, 0.12, Voicing::WireLegato, Neck::Smooth, 60, {0, 1}},
+		{BodyNone, MATERIAL_STEEL, ExciterStrike, pluck::Classic, DEFAULT_STRIKE_POSITION, Voicing::Poly, Neck::Open, 0, {0, 0}}}; // on its own table
+	// A string set whose wires StringSetSolver lays one by one. Those of a piano follow their own scale (PianoScaleSolver), as far
+	// as its knob says: picked by their name, or under any stroke for the sounds saved before they had one.
+	constexpr bool isLaid(int set) { return set != GenericStrings && set != PianoStrings; }
+	constexpr bool isPiano(int set, int exciter, double knob) { return knob > 0.0 && (set == PianoStrings || exciter == ExciterStrike); }
 	constexpr int GUITAR_COUNT = 6, VIOLIN_COUNT = 4, SITAR_COUNT = 4;
 	constexpr double POUND_FORCE = 4.4482216152605, KILOGRAM_FORCE = 9.80665;
 	constexpr double MM = 1.0e-3;
@@ -70,7 +75,7 @@ namespace instrument::courses
 	constexpr int AS_BUILT = -1;
 	constexpr int matterOf(StringSet set, int choice, int material)
 	{
-		return set == GenericStrings ? AS_BUILT : choice > 0 ? choice - 1 : material != INSTRUMENTS[set].material ? material : AS_BUILT;
+		return set == GenericStrings ? AS_BUILT : choice > 0 ? choice - 1 : set != PianoStrings && material != INSTRUMENTS[set].material ? material : AS_BUILT;
 	}
 	constexpr Neck neckOf(StringSet set) { return INSTRUMENTS[set].neck; }
 	// Instruments with chikari, the open drone strings of the rhythm, and with sympathetic strings.

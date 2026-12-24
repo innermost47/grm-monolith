@@ -54,6 +54,8 @@
 #include "cases/NoteMapTest.h"
 #include "cases/PianoBenchmarkTest.h"
 #include "cases/PianoIdentificationTest.h"
+#include "cases/PianoWiresTest.h"
+#include "cases/PianoLoadTest.h"
 #include "cases/StringSetTest.h"
 #include "cases/StringBodyTest.h"
 #include "cases/StringSustainTest.h"
@@ -181,6 +183,8 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<NoteMapTest>());
 		runner.add(std::make_unique<PersistentStringsTest>());
 		runner.add(std::make_unique<PianoIdentificationTest>());
+		runner.add(std::make_unique<PianoWiresTest>());
+		runner.add(std::make_unique<PianoLoadTest>());
 		runner.add(std::make_unique<StringSetTest>());
 		runner.add(std::make_unique<StringBodyTest>());
 		runner.add(std::make_unique<StringSustainTest>());

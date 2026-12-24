@@ -19,6 +19,7 @@
 #include <complex>
 #include <cstdio>
 #include <map>
+#include <set>
 
 // In Focus, a hand plays a body on its drawing: which string it touches, and where, is what is heard.
 namespace
@@ -28,6 +29,7 @@ namespace
 	using On = ui::TouchLine::On;
 	constexpr double RATE = 48000.0;
 	constexpr int BLOCK = 480;
+	constexpr int STEPS = 9; // of a hand drawn slowly across the strings of a piano
 
 	struct Heard
 	{
@@ -232,6 +234,37 @@ int main(int argc, char **argv)
 		b.body()->mouseMove(mouse(*b.body(), over, over, juce::ModifierKeys(), 0, false));
 		preview(*b.editor, argv[1]);
 	}
+
+	// The strings of a piano on a guitar: one a key, however close they lie.
+	instrument(PianoStrings, BodyGuitar, Voicing::Poly);
+	b.knob("m1_shape", 1.0f);
+	each = true;
+	for (const int s : {0, 20, 39, 60})
+	{
+		const auto heard = b.after([s](BodyView &body) { if (const auto lines = body.getLines(); const auto *one = line(lines, On::String, s)) click(body, one->at(0.3f)); });
+		each &= heard.notes.size() == 1 && std::abs(heard.notes.begin()->first - (21 + s)) <= 1;
+		std::printf("    piano %d: %s\n", s, names(heard).c_str());
+	}
+	b.check(each, "each string of a piano sounds where it is clicked");
+	const auto strung = b.body()->getLines();
+	const auto low = line(strung, On::String, 5)->at(0.3f), high = line(strung, On::String, 40)->at(0.3f);
+	std::set<int> swept;
+	for (int step = 0; step <= STEPS; ++step) // a hand that takes its time: they are too many to be struck at once
+	{
+		const auto heard = b.after([&](BodyView &body)
+		{
+			const auto at = low + (high - low) * (static_cast<float>(step) / STEPS);
+			const auto event = mouse(body, at, low, juce::ModifierKeys::leftButtonModifier, 1, step > 0);
+			step == 0 ? body.mouseDown(event) : body.mouseDrag(event);
+			if (step == STEPS)
+				body.mouseUp(event);
+		});
+		for (const auto &[key, strength] : heard.notes)
+			swept.insert(key);
+	}
+	std::printf("    a hand across them: %d notes\n", static_cast<int>(swept.size()));
+	b.check(swept.size() == 36 && *swept.begin() == 26 && *swept.rbegin() == 61, "and a hand drawn across them sweeps them all");
+	b.knob("m1_shape", 0.0f);
 
 	// A drum: the stroke that lands there.
 	b.knob("m1_string_set", 0.0f);

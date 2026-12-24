@@ -16,14 +16,21 @@ namespace instrument
 		modes.still(0, offset.back());
 	}
 
-	void FreeStrings::configure(const PianoString *keys, double sampleRate, double amount)
+	void FreeStrings::configure(const NoteMap &map, double sampleRate, double amount)
 	{
-		if (keys == scale && dt == 1.0 / sampleRate && amount == strength)
+		const bool same = map.pianoKeys == scale && map.pianoLosses == losses && map.bodied() == carried && map.jawari.has_value() == wrapped
+			&& dt == 1.0 / sampleRate && amount == strength;
+		if (same && pegs == map.pegs)
 			return;
-		reset();
-		scale = keys;
+		if (!same) // a body that changes while they ring only retunes them
+			reset();
+		scale = map.pianoKeys;
+		losses = map.pianoLosses;
+		carried = map.bodied();
+		wrapped = map.jawari.has_value();
 		dt = 1.0 / sampleRate;
 		strength = amount;
+		pegs = map.pegs;
 		offset.fill(0);
 		if (!scale)
 			return;
@@ -32,16 +39,18 @@ namespace instrument
 		{
 			const auto &wire = scale[k];
 			const auto &response = wire.response;
-			const double port = std::sqrt(2.0 * strength * response.strings * response.sharedDecay / piano::BRIDGE_MOBILITY);
+			const double port = losses ? std::sqrt(2.0 * strength * (wrapped ? 1 : response.strings) * wire.tension / wire.length)
+									   : std::sqrt(2.0 * strength * response.strings * response.sharedDecay / piano::BRIDGE_MOBILITY);
+			const double peg = std::exp(static_cast<double>(pegs[k]));
 			for (int n = 1; count < damper::PASSIVE_CAPACITY; ++n)
 			{
 				const double hz = StringTopology::partial(wire.firstHz, wire.inharmonicity, n);
 				if (hz >= std::min(board::LIMIT_HZ, MODE_NYQUIST_RATIO * sampleRate))
 					break;
-				const double loss = response.decay - response.sharedDecay + n * n * response.quadraticDecay;
+				const double loss = losses ? losses[k].rate(hz) : response.decay - response.sharedDecay + n * n * response.quadraticDecay;
 				const double radius = std::exp(-dt * loss);
-				const double angle = 2.0 * PI * hz * dt;
-				modes.set(count++, radius * std::cos(angle), radius * std::sin(angle), n % 2 ? port : -port);
+				const double angle = 2.0 * PI * hz * peg * dt;
+				modes.set(count++, radius * std::cos(angle), radius * std::sin(angle), n % 2 || carried ? port : -port);
 			}
 			offset[k + 1] = count;
 			weights[k] = (offset[k + 1] - offset[k]) * port * port;

@@ -9,7 +9,7 @@ BodyPage::BodyPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 {
 	namespace body = instrument::body;
 	section("Body", 3);
-	menu(std::make_unique<InstrumentMenu>(ui, module, body::KIND_ID), "Body", "Picking one builds it as its makers do: every size still turns afterwards");
+	kind = &menu(std::make_unique<InstrumentMenu>(ui, module, body::KIND_ID), "Body", "Picking one builds it as its makers do: every size still turns afterwards");
 	wood = &menu(std::make_unique<InstrumentMenu>(ui, module, body::WOOD_ID), "Table", "What the table is made of: a wood, its grain along the strings, or a stretched skin");
 	carrier = &menu(std::make_unique<InstrumentMenu>(ui, module, body::CARRIER_ID), "Bridge", "What the strings stand on: its weight, its feet and its top. As built, the one that comes with the body.");
 	section("Table");
@@ -28,7 +28,9 @@ void BodyPage::refresh()
 {
 	const bool built = watcher.hasBody();
 	say(0, built ? "The strings push the bridge, the bridge moves the table, and the table sends the sound. All of them can be pulled in the drawing too."
-				 : "Without a body, the string is heard by a pickup, as on an electric instrument.");
+		   : watcher.isPiano() ? "A piano stands on its own table until another body is picked. Its strings then push that one instead."
+							   : "Without a body, the string is heard by a pickup, as on an electric instrument.");
+	kind->refresh();
 	for (auto *part : {wood, carrier})
 		show(*part, built);
 	show(*response, built);

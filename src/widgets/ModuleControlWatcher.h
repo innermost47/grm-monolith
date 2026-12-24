@@ -28,6 +28,7 @@ public:
 	bool hasMouth() const; // the body is a player's mouth
 	bool bodyOff() const;
 	bool isPiano() const;
+	bool takesBody() const; // hears the one that is picked: a piano without a name stands on its table until one is
 	bool hasBody() const; // a string standing on one somebody built
 	int body() const; // GEOM_OFF while the module is switched off
 	int stringSet() const { return read("string_set"); }

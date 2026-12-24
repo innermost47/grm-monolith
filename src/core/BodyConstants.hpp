@@ -94,6 +94,9 @@ namespace instrument::body
 	constexpr double LISTENING_DISTANCE = 1.0, LISTENING_TILT = 0.52, LISTENING_TURN = 0.79; // m, rad, rad
 	// The microphone there is at full scale for 1 Pa (94 dB), the level sound level calibrators work at.
 	constexpr double MICROPHONE_FULL_SCALE = 1.0; // Pa
+	// In front of the strings of a piano under its hammers it is set for ten times that (114 dB, the other level of those calibrators): on its own
+	// table, a felt hammer sends up to 16 Pa for an instant (PianoWires test). Between both, as far as the knob of the piano says.
+	constexpr double PIANO_FULL_SCALE = 10.0; // Pa
 	// From there to the level of the modules, before the master's headroom.
 	inline const double MICROPHONE_GAIN = std::pow(10.0, -MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE) / MICROPHONE_FULL_SCALE;
 

@@ -4,6 +4,7 @@
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/BodyConstants.hpp"
+#include "../core/ModuleInstrument.h"
 #include "../core/ModulePower.hpp"
 #include "../core/MouthConstants.hpp"
 #include "../core/ParameterRegistry.h"
@@ -53,8 +54,7 @@ void BodyMotion::readTable()
 	auto &table = now.table;
 	figure.refresh();
 	const auto &wanted = figure.design();
-	const bool piano = juce::roundToInt(knob("exciter")) == instrument::ExciterStrike && knob("shape") > 0.0f;
-	const bool there = now.geom == instrument::GEOM_STRING && knob("keytrack") >= 0.5f && !piano && body::known(wanted.kind);
+	const bool there = now.geom == instrument::GEOM_STRING && knob("keytrack") >= 0.5f && body::known(instrument::ModuleInstrument::line(knob, body::KIND_ID, wanted.kind));
 	table.kind = there ? wanted.kind : instrument::BodyNone;
 	if (!there)
 	{

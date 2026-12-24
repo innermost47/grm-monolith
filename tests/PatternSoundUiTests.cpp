@@ -22,7 +22,7 @@ namespace
 {
 	constexpr double BAR = 2.0; // s, at 120 to the minute
 	constexpr int NOTE = 60;
-	constexpr const char *PIANO = "String"; // what a piano is called once in a module: hammered strings on a board
+	constexpr const char *PIANO = "Piano";
 	// Of a note that begins, dB (Stage::pitchAt): the sitar at the pitch of its key, whose octave is strong too (-10 to -18 measured),
 	// and the piano an octave up (-31 to -65).
 	constexpr double SITAR = -23.0, OCTAVE_UP = -27.0;
@@ -280,13 +280,12 @@ namespace
 		s.look();
 		s.song.wait(BAR * 0.3);
 		check(s.data.heardOn(0).pattern == 0 && s.data.chosen(0, 0).pattern == 1, "(the bar has not come)");
-		const double at = s.song.heardFor() - 0.25;
-		const double late = s.song.tone(523.25, at);
+		const float late = s.processor->getModulePeakL(1); // of that track alone: a note dies away, however long the solver takes
 		s.turn("m2_out_mix", 1.0f);
 		s.song.settle(300);
-		const double back = s.song.tone(523.25, s.song.heardFor() - 0.25);
-		std::printf("    the other track, faded out while a pattern waits: %.1f dB, then back: %.1f dB\n", late, back);
-		check(back > late + 6.0, "the fader of another track moves while a pattern waits");
+		const float back = s.processor->getModulePeakL(1);
+		std::printf("    the other track, faded out while a pattern waits: %.6f, then back: %.6f\n", late, back);
+		check(back > 1e-4f && back > 10.0f * late, "the fader of another track moves while a pattern waits");
 		s.play(false);
 		s.song.wait(0.1);
 

@@ -2,15 +2,19 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/MaterialProperties.hpp"
+#include "models/WireGauge.hpp"
 #include "models/WireLoss.hpp"
 
 namespace instrument
 {
-	// What a bare round wire loses, from its size, its matter and how tight it is.
+	// What a round wire loses, from its size, its matter and how tight it is.
 	class WireLossSolver
 	{
 	public:
 		// Diameter in m, tension in N.
 		static WireLoss solve(double diameter, const MaterialProperties &matter, double tension);
+		// Wound, it weighs `mass` a metre and stirs the air with its winding, but only its core bends. What the turns lose
+		// against each other is not known, and left out.
+		static WireLoss solve(const WireGauge &gauge, double mass, const MaterialProperties &matter, double tension);
 	};
 }

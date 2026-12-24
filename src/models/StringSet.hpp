@@ -15,6 +15,7 @@ namespace instrument
 		Tanpura,
 		Guzheng,
 		Sarod,
+		PianoStrings,
 		StringSetCount
 	};
 }

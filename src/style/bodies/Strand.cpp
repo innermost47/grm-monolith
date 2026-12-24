@@ -12,7 +12,7 @@ namespace
 	constexpr float LIGHTER = 0.4f;			   // than a plate of the same metal: it catches the light
 }
 
-Strand::Strand(const BodySketch &s, const ui::StringPose &posed, Spot from, Spot to, float room) : sheet(s), string(posed), bridge(from), end(to)
+Strand::Strand(const BodySketch &s, const ui::StringPose &posed, Spot from, Spot to, float room, float most) : sheet(s), string(posed), bridge(from), end(to), thickest(most)
 {
 	const auto way = end - bridge;
 	across = Spot(-way.y, way.x) * (room / juce::jmax(1e-3f, way.getDistanceFromOrigin()));
@@ -30,7 +30,7 @@ Spot Strand::at(float along, float swing) const
 	return still(along) + across * (swing * aside);
 }
 
-float Strand::half() const { return juce::jmax((THIN + (THICK - THIN) * sheet.pose.thickness) * string.gauge, SEEN / sheet.placed().getScaleFactor()); }
+float Strand::half() const { return juce::jmax(juce::jmin(thickest, (THIN + (THICK - THIN) * sheet.pose.thickness) * string.gauge), SEEN / sheet.placed().getScaleFactor()); }
 
 juce::Colour Strand::metal() const { return (sheet.pose.strings.ownMetal ? BodySketch::colourOf(string.laid.metal) : sheet.matter).brighter(LIGHTER); }
 

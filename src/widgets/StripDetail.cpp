@@ -74,7 +74,7 @@ bool StripDetail::belongs(const std::string &suffix) const
 	if (suffix == instrument::body::LISTEN_ID)
 		return watcher->hasBody();
 	if (suffix == "board_solo" || suffix == "lid_closed")
-		return watcher->isPiano();
+		return watcher->isPiano() && !watcher->hasBody(); // of its own table
 	return watcher->owns(suffix) && watcher->view(suffix).heard;
 }
 
