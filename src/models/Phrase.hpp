@@ -39,6 +39,7 @@ namespace instrument
 		bool chords = false;					// its overlapping notes ring together as under a keyboard; one line that slides otherwise
 		Quantize quantize;						// the grid of what is played
 		bool lent = false;						// an empty roll that nobody chose: what a blank pattern opens in (RollLender)
+		bool diced = false;						// its notes are those the dice drew: they may be drawn again without a word
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }
@@ -79,6 +80,6 @@ namespace instrument
 		// The knob's travel at `position`. A switch holds each value until its next point.
 		static float valueAt(const Curve &curve, double position, bool held);
 
-		bool operator==(const Phrase &other) const;
+		bool operator==(const Phrase &other) const; // the same music, whoever wrote it
 	};
 }

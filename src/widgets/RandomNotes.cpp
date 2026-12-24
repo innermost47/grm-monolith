@@ -7,12 +7,14 @@
 #include <utility>
 #include "../PluginProcessor.h"
 #include "../core/HeardSteps.h"
+#include "../core/ParameterRegistry.h"
 #include "../core/MelodyConstants.hpp"
 #include "../core/MelodyDraw.h"
 #include "../core/MusicalScales.h"
 #include "../core/PhraseEdit.h"
 #include "../core/StringSetConstants.hpp"
 #include "../core/StringSetSolver.h"
+#include "Deletion.h"
 #include "DrumKit.h"
 
 using namespace instrument;
@@ -46,27 +48,82 @@ namespace
 		const double away = written.empty() ? 0.0 : sum / static_cast<double>(written.size()) - usual;
 		return usual + OCTAVE_SEMITONES * juce::roundToInt(away / OCTAVE_SEMITONES);
 	}
+
+	PhraseBank::Shared phraseOf(const SequencerData &data, PatternId id) { return data.phrases.enabled(id) ? data.phrases.get(id) : nullptr; }
+
+	// The names of the tracks of a plan, of those that `which` takes.
+	juce::String named(const DrawPlan &plan, const std::function<bool(PatternId)> &which)
+	{
+		juce::StringArray names;
+		for (const auto id : plan.order())
+			if (which(id))
+				names.add(MODULE_NAMES[id.track]);
+		return names.joinIntoString(", ");
+	}
 }
 
-bool RandomNotes::canDraw(UiContext &ui, int track)
+bool RandomNotes::canDraw(UiContext &ui, PatternId id)
 {
-	const auto &data = ui.processor.getSequencerData();
-	if (ui.modules.of(track).playsItself())
+	if (ui.modules.of(id.track).playsItself())
 		return false;
-	const auto phrase = data.phrases.enabled(data.shown(track)) ? data.phrases.get(data.shown(track)) : nullptr;
+	const auto phrase = phraseOf(ui.processor.getSequencerData(), id);
 	return phrase == nullptr || (!phrase->drone && !phrase->locked[NOTE_LANE]); // a line is no melody of notes
 }
 
-void RandomNotes::draw(UiContext &ui, int track)
+DrawPlan RandomNotes::plan(UiContext &ui, const DrawPlan::Order &asked)
 {
-	if (!canDraw(ui, track))
-		return;
+	return {ui.processor.getSequencerData(), asked, [&ui](PatternId id) { return canDraw(ui, id); }};
+}
+
+juce::String RandomNotes::followers(UiContext &ui, int track)
+{
+	return named(plan(ui, {ui.processor.getSequencerData().shown(track)}), [track](PatternId id) { return id.track != track; });
+}
+
+void RandomNotes::roll(UiContext &ui, juce::Component &asked, int track)
+{
+	if (const auto id = ui.processor.getSequencerData().shown(track); canDraw(ui, id))
+		run(ui, asked, plan(ui, {id}));
+}
+
+void RandomNotes::rollAll(UiContext &ui, juce::Component &asked)
+{
+	const auto &data = ui.processor.getSequencerData();
+	DrawPlan::Order all;
+	for (int t = 0; t < place::SEATED; ++t)
+		if (const auto id = data.shown(t); (!data.phrases.enabled(id) || !data.isEdited(id)) && canDraw(ui, id))
+			all.push_back(id);
+	run(ui, asked, plan(ui, all));
+}
+
+void RandomNotes::run(UiContext &ui, juce::Component &asked, const DrawPlan &plan)
+{
+	const auto throwThem = [&ui, &asked, plan]
+	{
+		ui.processor.edits().beginSequence();
+		for (const auto id : plan.order())
+			draw(ui, id, plan);
+		ui.processor.edits().endSequence();
+		asked.repaint();
+	};
+	const auto written = named(plan, [&](PatternId id)
+	{
+		const auto phrase = phraseOf(ui.processor.getSequencerData(), id);
+		return phrase != nullptr && !phrase->notes.empty() && !phrase->diced;
+	});
+	if (written.isEmpty())
+		return throwThem();
+	Deletion::ask(ui, asked, "Random notes", "Replace the notes of " + written + " with random ones?" + Deletion::UNDO, throwThem, "Replace");
+}
+
+void RandomNotes::draw(UiContext &ui, PatternId id, const DrawPlan &plan)
+{
 	auto &data = ui.processor.getSequencerData();
-	const auto id = data.shown(track);
+	const int track = id.track;
 	const bool written = data.phrases.enabled(id);
 	const auto &rules = data.tracks[static_cast<std::size_t>(track)].draw;
 	const auto what = static_cast<DrawWhat>(rules.what.load());
-	auto grid = data.trackGrid(track);
+	auto grid = data.trackGrid(id);
 	auto phrase = written ? data.phrases.edit(id) : Phrase{};
 	const auto pattern = std::make_unique<TrackPattern>(); // a phrase, step by step
 	if (written)
@@ -81,7 +138,7 @@ void RandomNotes::draw(UiContext &ui, int track)
 	drawing.keep(TrackPattern::read(steps, grid.count(), track), what);
 	if (const int other = rules.track.load(); other != DrawRules::ALONE && !ui.modules.of(other).playsItself())
 	{
-		auto heard = HeardSteps::of(data, other, grid);
+		auto heard = HeardSteps::of(data, plan.heardOn(other), grid);
 		if (DrumKit(ui, other).plays()) // its keys are strokes: it has a rhythm, and no notes
 			for (auto &one : heard)
 				one.notes = 0;
@@ -90,7 +147,7 @@ void RandomNotes::draw(UiContext &ui, int track)
 	auto drawn = kit.plays() ? drawing.strokes(spotsOf(kit))
 		: drawing.melody(MusicalScales::all()[static_cast<std::size_t>(data.keyScale.load())], data.keyRoot.load(), centreOf(track, written ? phrase.notes : PhraseEdit::notesOf(steps, grid, grid.sceneQuarters())), lowestOf(ui, track));
 	if (!written)
-		return data.writeSteps(track, drawn);
+		return data.writeSteps(id, drawn);
 	if (what == DrawPitches && !phrase.notes.empty())
 	{
 		// The rhythm of a phrase is not on the steps: each note stays where the hand put it.
@@ -105,14 +162,5 @@ void RandomNotes::draw(UiContext &ui, int track)
 		TrackPattern::write(pattern->steps, drawn);
 		phrase.notes = PhraseEdit::notesOf(pattern->steps, grid, phrase.length);
 	}
-	phrase.arrange();
-	data.phrases.set(id, std::move(phrase));
-}
-
-void RandomNotes::drawSteps(UiContext &ui)
-{
-	const auto &data = ui.processor.getSequencerData();
-	for (int t = 0; t < place::SEATED; ++t)
-		if (const auto id = data.shown(t); !data.phrases.enabled(id) || !data.isEdited(id))
-			draw(ui, t);
+	data.phrases.draw(id, std::move(phrase));
 }

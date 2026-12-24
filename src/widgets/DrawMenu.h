@@ -16,7 +16,7 @@ public:
 	juce::String said() const; // "Random rhythm, answering Gamma"
 	void resized() override { button.setBounds(getLocalBounds()); }
 
-	enum Item { What = 1, Beside = 10, Alone = 20, Other = 21 }; // then each DrawWhat, DrawBeside, track
+	enum Item { What = 1, Beside = 10, Alone = 20, Other = 21, Follow = 40 }; // then each DrawWhat, DrawBeside, track
 
 private:
 	void frame(double elapsedSeconds) override;

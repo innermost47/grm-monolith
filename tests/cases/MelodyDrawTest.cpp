@@ -238,7 +238,7 @@ namespace grmtest
 				steps[static_cast<std::size_t>(i)].gate.store(true);
 				steps[static_cast<std::size_t>(i)].note.store(i < 8 ? 60 : 67);
 			}
-			const auto heard = HeardSteps::of(*data, 1, grid);
+			const auto heard = HeardSteps::of(*data, data->shown(1), grid);
 			bool ok = check(heard.size() == 32 && heard[3].struck && heard[19].struck && !heard[1].struck && heard[1].notes == 1u && heard[24].notes == 1u << 7, "it hears the strokes and the notes of the other, over its own bars");
 			int over[2]{}, played[2]{}, grating[2]{}, strong[2]{};
 			for (unsigned seed = 0; seed < DRAWS; ++seed)
@@ -286,7 +286,7 @@ namespace grmtest
 			phrase.length = phrase.loopEnd = 4.0;
 			phrase.notes = {{0.03, 1.5, 62, 0.8f}, {1.97, 0.5, 69, 0.8f}};
 			data->phrases.set(data->shown(2), phrase);
-			const auto sung = HeardSteps::of(*data, 2, grid);
+			const auto sung = HeardSteps::of(*data, data->shown(2), grid);
 			return ok & check(sung[0].struck && sung[8].struck && sung[16].struck && !sung[4].struck && sung[4].notes == 1u << 2 && sung[8].notes == 1u << 9 && sung[12].notes == 0u, "a phrase is heard too, round its loop");
 		}
 

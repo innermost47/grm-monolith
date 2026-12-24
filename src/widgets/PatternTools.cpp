@@ -41,8 +41,9 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(octaveUp, "pattern_octave_up", moves(instrument::OCTAVE_SEMITONES));
 }
 
-void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey)
+void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, const juce::String &followers)
 {
+	dice.setTooltip("Draw at random, in the key below" + (followers.isEmpty() ? juce::String() : ". Drawn after it, since they follow it: " + followers));
 	paste.setEnabled(offer.paste);
 	clone.setEnabled(offer.clone && offer.clear); // a blank one has nothing to give
 	copy.setEnabled(offer.clear);

@@ -33,7 +33,9 @@ juce::String DrawMenu::said() const
 {
 	const int other = rules.track.load();
 	const juce::String drawn = DRAWN[rules.what.load()];
-	return other == DrawRules::ALONE ? drawn : drawn + (rules.beside.load() == DrawAlong ? ", along with " : ", answering ") + MODULE_NAMES[other];
+	if (other == DrawRules::ALONE)
+		return drawn;
+	return drawn + (rules.beside.load() == DrawAlong ? ", along with " : ", answering ") + MODULE_NAMES[other] + (rules.follow.load() ? ", drawn again with it" : "");
 }
 
 void DrawMenu::frame(double)
@@ -56,12 +58,16 @@ juce::PopupMenu DrawMenu::choices() const
 	menu.addSectionHeader("Where it plays");
 	for (int i = 0; i < DrawBesideCount; ++i)
 		menu.addItem(Beside + i, BESIDE[i], rules.track.load() != DrawRules::ALONE, rules.beside.load() == i);
+	menu.addSectionHeader("When that track is drawn");
+	menu.addItem(Follow, "This one is drawn again after it", rules.track.load() != DrawRules::ALONE, rules.follow.load());
 	return menu;
 }
 
 void DrawMenu::take(int item)
 {
-	if (item >= Alone)
+	if (item == Follow)
+		rules.follow.store(!rules.follow.load());
+	else if (item >= Alone)
 		rules.track.store(item == Alone ? DrawRules::ALONE : item - Other);
 	else if (item >= Beside)
 		rules.beside.store(item - Beside);

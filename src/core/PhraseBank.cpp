@@ -24,10 +24,20 @@ namespace instrument
 		restore(id, std::make_shared<const Phrase>(std::move(phrase)));
 	}
 
-	void PhraseBank::set(PatternId id, Phrase phrase)
+	void PhraseBank::draw(PatternId id, Phrase phrase)
 	{
 		phrase.arrange();
 		phrase.lent = false;
+		phrase.diced = true;
+		restore(id, std::make_shared<const Phrase>(std::move(phrase)));
+	}
+
+	void PhraseBank::set(PatternId id, Phrase phrase)
+	{
+		const auto before = get(id);
+		phrase.arrange();
+		phrase.lent = false;
+		phrase.diced = phrase.diced && before != nullptr && before->notes == phrase.notes;
 		restore(id, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
 	}
 

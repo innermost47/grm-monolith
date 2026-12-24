@@ -38,7 +38,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	};
 	dice.setName("random_all");
 	eraser.setName("clear_all");
-	dice.onClick = [this, change] { change([this] { RandomNotes::drawSteps(ui); }); };
+	dice.onClick = [this] { RandomNotes::rollAll(ui, *this); };
 	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track, in the patterns that are shown?" + juce::String(Deletion::UNDO), [this, change] { change([this] { data.clearAll(); }); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);

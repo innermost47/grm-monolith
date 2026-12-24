@@ -85,6 +85,8 @@ namespace instrument
 		// Whether it is the one the audio plays: until its bar comes, the one that is shown may not be.
 		bool hears(PatternId id) const { return id.valid() && heard[static_cast<size_t>(id.track)].load() == id.index(); }
 		PatternId heardOn(int track) const { return PatternId::at(heard[static_cast<size_t>(track)].load()); }
+		bool isHeard() const; // anything at all
+		bool together(PatternId id) const; // it plays now or, at rest, it would start with the others
 
 		void setTiming(SceneTiming value);
 		// How a pattern is divided, and its bars. The scene itself lasts until all its tracks start again together.
@@ -144,7 +146,7 @@ namespace instrument
 		// Shifts the whole melody of a track; refused (returns false) when a note would leave SEQ_NOTE_MIN..SEQ_NOTE_MAX.
 		bool transposeTrack(int trackIdx, int semitones);
 
-		void writeSteps(int trackIdx, const std::vector<DrawnStep> &drawn); // in the pattern that is shown
+		void writeSteps(PatternId id, const std::vector<DrawnStep> &drawn);
 		void clearTrack(int trackIdx);
 		void clearAll();
 

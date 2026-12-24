@@ -23,7 +23,8 @@ namespace instrument
 		Shared get(PatternId id) const;
 		// The phrase, or an untouched one to start from.
 		Phrase edit(PatternId id) const;
-		void set(PatternId id, Phrase phrase); // written, or chosen, by somebody
+		void set(PatternId id, Phrase phrase);	// written, or chosen, by somebody
+		void draw(PatternId id, Phrase phrase); // its notes are those of the dice, until somebody changes them
 		void lend(PatternId id, Phrase phrase); // what a blank pattern opens in: it is still blank
 		void restore(PatternId id, Shared phrase);
 

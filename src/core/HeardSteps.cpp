@@ -44,10 +44,9 @@ namespace instrument
 		}
 	}
 
-	std::vector<HeardStep> HeardSteps::of(const SequencerData &data, int track, const SequencerGrid &grid)
+	std::vector<HeardStep> HeardSteps::of(const SequencerData &data, PatternId id, const SequencerGrid &grid)
 	{
 		std::vector<HeardStep> heard;
-		const auto id = data.shown(track);
 		const auto phrase = data.phrases.enabled(id) ? data.phrases.get(id) : nullptr;
 		for (int i = 0; i < grid.count(); ++i)
 			heard.push_back(phrase != nullptr ? inPhrase(*phrase, i * grid.quarters(), grid.quarters()) : inSteps(data.steps(id), data.trackGrid(id), i));

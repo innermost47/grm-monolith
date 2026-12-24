@@ -220,6 +220,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PatternStore.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MelodyDraw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/AssemblyDraw.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/DrawPlan.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HeardSteps.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MusicalScales.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/TrackPattern.cpp

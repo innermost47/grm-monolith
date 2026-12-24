@@ -62,6 +62,16 @@ namespace instrument
 		return liveMode.load() && plays.scene == wanted.scene ? plays : wanted; // at rest nothing is heard, and no scene is that one
 	}
 
+	bool SequencerData::isHeard() const
+	{
+		return std::any_of(heard.begin(), heard.end(), [](const auto &one) { return one.load() >= 0; });
+	}
+
+	bool SequencerData::together(PatternId id) const
+	{
+		return isHeard() ? hears(id) : id.valid() && tracks[static_cast<size_t>(id.track)].requested.load() && id == chosen(editedScene.load(), id.track);
+	}
+
 	bool SequencerData::isAudible(int trackIdx) const
 	{
 		const auto &track = tracks[static_cast<size_t>(trackIdx)];
@@ -215,6 +225,8 @@ namespace instrument
 				trackXml->setAttribute("listens", draw.track.load());
 			if (draw.beside.load() != DrawAnswers)
 				trackXml->setAttribute("beside", draw.beside.load());
+			if (draw.follow.load())
+				trackXml->setAttribute("follows", true);
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
@@ -354,6 +366,8 @@ namespace instrument
 			xml->setAttribute("chords", true);
 		if (phrase.lent)
 			xml->setAttribute("lent", true);
+		if (phrase.diced)
+			xml->setAttribute("diced", true);
 		xml->setAttribute("length", phrase.length);
 		xml->setAttribute("loop", phrase.loop);
 		xml->setAttribute("from", phrase.loopStart);
@@ -488,6 +502,7 @@ namespace instrument
 			track.draw.what = DrawAll;
 			track.draw.track = DrawRules::ALONE;
 			track.draw.beside = DrawAnswers;
+			track.draw.follow = false;
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 			resetScene(p);
@@ -502,6 +517,7 @@ namespace instrument
 			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
 			tracks[t].draw.what.store(juce::jlimit(0, DrawWhatCount - 1, trackXml->getIntAttribute("draws", DrawAll)));
 			tracks[t].draw.beside.store(juce::jlimit(0, DrawBesideCount - 1, trackXml->getIntAttribute("beside", DrawAnswers)));
+			tracks[t].draw.follow.store(trackXml->getBoolAttribute("follows"));
 			if (const int other = trackXml->getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != t)
 				tracks[t].draw.track.store(other);
 		}
@@ -541,7 +557,10 @@ namespace instrument
 			for (int c = 0; c < SEQ_CURVES; ++c)
 				pattern.curveTargets[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
 			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
-				phraseXml->getBoolAttribute("lent") ? phrases.lend(id, readPhraseXml(*phraseXml)) : phrases.set(id, readPhraseXml(*phraseXml));
+			{
+				const auto keep = phraseXml->getBoolAttribute("lent") ? &PhraseBank::lend : phraseXml->getBoolAttribute("diced") ? &PhraseBank::draw : &PhraseBank::set;
+				(phrases.*keep)(id, readPhraseXml(*phraseXml));
+			}
 			for (auto *stepXml : trackXml->getChildWithTagNameIterator("STEP"))
 			{
 				const int s = stepXml->getIntAttribute("index", -1);
@@ -604,10 +623,10 @@ namespace instrument
 		return true;
 	}
 
-	void SequencerData::writeSteps(int trackIdx, const std::vector<DrawnStep> &drawn)
+	void SequencerData::writeSteps(PatternId id, const std::vector<DrawnStep> &drawn)
 	{
-		if (isTrack(trackIdx))
-			TrackPattern::write(steps(trackIdx), drawn);
+		if (id.valid())
+			TrackPattern::write(steps(id), drawn);
 	}
 
 	void SequencerData::clearTrack(int trackIdx)

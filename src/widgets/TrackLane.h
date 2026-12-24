@@ -78,7 +78,6 @@ private:
 	void frameTo(float x); // selects from the step where the drag started
 	void paintSelection(juce::Graphics &g) const;
 	void clear();
-	void rollDice();
 	void showStepMenu(int step);
 	void showTrackMenu();
 	void transpose(int semitones);
@@ -116,7 +115,7 @@ private:
 	unsigned drawnState = 0;
 	float drawnPosition = -1.0f;
 	unsigned long long drawnKit = 0;
-	instrument::PhraseBank::Shared drawnPhrase, diced; // diced: what the dice wrote last
+	instrument::PhraseBank::Shared drawnPhrase;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackLane)
 };

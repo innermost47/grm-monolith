@@ -13,5 +13,7 @@ namespace instrument
 	{
 		static constexpr int ALONE = -1;
 		std::atomic<int> what{DrawAll}, track{ALONE}, beside{DrawAnswers}; // track: the one that is listened to
+		std::atomic<bool> follow{false};								   // drawn again each time that one is (DrawPlan)
+		bool follows(int other) const { return follow.load() && track.load() == other; }
 	};
 }

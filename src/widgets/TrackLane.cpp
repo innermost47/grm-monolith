@@ -65,7 +65,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	addAndMakeVisible(patterns);
 	tools.onAct = [this](SlotMenu::Act wanted) { patterns.act(wanted, data.shown(module)); };
 	tools.onTranspose = [this](int semitones) { edit([&] { transpose(semitones); }); };
-	tools.onDice = [this] { rollDice(); };
+	tools.onDice = [this] { RandomNotes::roll(ui, *this, module); };
 	addAndMakeVisible(tools);
 	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); });
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
@@ -211,7 +211,7 @@ void TrackLane::frame(double)
 		repaint();
 	}
 	if (tools.isVisible())
-		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, module), !kit.plays());
+		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, data.shown(module)), !kit.plays(), RandomNotes::followers(ui, module));
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);
@@ -697,20 +697,6 @@ void TrackLane::transpose(int semitones)
 	data.phrases.set(id, std::move(whole));
 }
 
-// It writes over what it drew itself without a word, and asks before it takes the notes of a phrase away.
-void TrackLane::rollDice()
-{
-	const auto now = playsPhrase() ? data.phrases.get(data.shown(module)) : nullptr;
-	const auto draw = [this]
-	{
-		edit([this] { RandomNotes::draw(ui, module); });
-		diced = playsPhrase() ? data.phrases.get(data.shown(module)) : nullptr;
-	};
-	if (now == nullptr || now->notes.empty() || now == diced)
-		return draw();
-	Deletion::ask(ui, *this, "Random notes", juce::String("Replace the notes of this pattern with random ones?") + Deletion::UNDO, draw, "Replace");
-}
-
 void TrackLane::showTrackMenu()
 {
 	const bool written = playsPhrase(), itself = watcher.playsItself();
@@ -721,7 +707,7 @@ void TrackLane::showTrackMenu()
 		item.setID(id).setEnabled(enabled).setImage(MenuPill::menuIcon(icon));
 		menu.addItem(std::move(item));
 	};
-	line(Draw, "Random notes", "steps-dice.svg", RandomNotes::canDraw(ui, module));
+	line(Draw, "Random notes", "steps-dice.svg", RandomNotes::canDraw(ui, data.shown(module)));
 	line(Clear, written ? "Clear the phrase" : "Clear the steps", "eraser.svg", !itself);
 	menu.addSeparator();
 	line(Up, "Up a semitone", "plus.svg", !itself);
@@ -749,7 +735,7 @@ void TrackLane::showTrackMenu()
 		if (result == Clear)
 			return self->clear();
 		if (result == Draw)
-			return self->rollDice();
+			return RandomNotes::roll(self->ui, *self, self->module);
 		if (result >= Kind)
 			return RollChoice::take(self->ui, self->module, static_cast<instrument::RollKind>(result - Kind));
 		self->edit([&]
