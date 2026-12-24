@@ -76,6 +76,14 @@ namespace ui {
 		dockSequencer,
 		dockMixer,
 		foldCard,
+		playOne,
+		playLegato,
+		playChord,
+		playByString,
+		playStringLegato,
+		breathEndless,
+		breathRunsOut,
+		breathCircular,
 		count
 	};
 
@@ -254,6 +262,14 @@ namespace ui {
 		{IconId::dockSequencer, "dock-sequencer.svg"},
 		{IconId::dockMixer, "dock-mixer.svg"},
 		{IconId::foldCard, "fold-card.svg"},
+		{IconId::playOne, "play-one.svg"},
+		{IconId::playLegato, "play-legato.svg"},
+		{IconId::playChord, "play-chord.svg"},
+		{IconId::playByString, "play-by-string.svg"},
+		{IconId::playStringLegato, "play-string-legato.svg"},
+		{IconId::breathEndless, "breath-endless.svg"},
+		{IconId::breathRunsOut, "breath-runs-out.svg"},
+		{IconId::breathCircular, "breath-circular.svg"},
 		}
 	};
 

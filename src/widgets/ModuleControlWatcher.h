@@ -6,6 +6,7 @@
 #include <functional>
 #include <string>
 #include "../models/ControlView.hpp"
+#include "../models/Voicing.hpp"
 
 // Watches what decides a module's knobs (its body, exciter, keytrack and voice style) and tells, on the message thread, when
 // they change; then says what any knob of the module means (ModuleControls).
@@ -37,6 +38,11 @@ public:
 	bool hasDirectInput() const;
 	bool isTanpura() const;
 	bool playsItself() const; // a tanpura alone does
+	bool blows() const;		  // its player has lungs
+	// Whether its keys play notes: a drum answers each of them with a stroke, and a tanpura alone plays itself.
+	bool choosesVoicing() const;
+	// What is heard of a way to share its notes: the strings that some ask for may not be there, or take one note each.
+	instrument::Voicing heardVoicing(instrument::Voicing asked) const;
 	juce::String instrument() const;   // what it is called by itself, "Off" while the module is silent
 	juce::String asleep() const;	   // the same whether it is switched on or not, empty without a body
 	juce::String instrumentId() const; // ModuleInstrument::id, empty then

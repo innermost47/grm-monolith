@@ -35,9 +35,10 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	voicing = &menu("voicing", "Notes at once", "Mono plays the last held key. Legato connects overlapping keys. Per-string modes need a string set.");
 	menu(touch::TRIGGER_ID, "Sounds", "Plays the module as the key goes down, or as it comes back up");
 	knob(notedelay::TIME_ID, "Delay", "How long after the key this module answers. The sequencer keeps its own timing.");
+	voicing->lineOf = [this](int kept) { return static_cast<int>(watcher.heardVoicing(static_cast<Voicing>(kept))); };
 	voicing->isHeard = [this](int choice)
 	{
-		return choice != static_cast<int>(Voicing::Poly) || !watcher.hasStringOptions() || !courses::oneNoteAString(static_cast<StringSet>(watcher.stringSet()));
+		return watcher.heardVoicing(static_cast<Voicing>(choice)) == static_cast<Voicing>(choice);
 	};
 	toggle(notedelay::SOFTER_ID, "Softer is later", "The softer the key, the longer the delay: none at full velocity");
 	automatic = &toggle(meend::AUTO_ID, "Meend by keys", "Sitar legato: the pull follows the spacing of the keys on this string. Off, its time is set by hand.");
@@ -58,8 +59,8 @@ void KeysPage::refreshMeend()
 
 void KeysPage::refresh()
 {
-	// A drum answers each key with a stroke: how many notes at once has no meaning there.
-	voicing->setEnabled(!(watcher.body() == instrument::GEOM_MEMBRANE && watcher.drum() != instrument::DrumFree && !watcher.followsNotes()));
+	voicing->setEnabled(watcher.choosesVoicing());
+	voicing->refresh();
 	refreshMeend();
 	repaint();
 }

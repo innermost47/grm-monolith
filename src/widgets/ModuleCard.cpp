@@ -18,8 +18,9 @@ namespace
 	constexpr int ROUTE = 22, ROUTES_GAP = 4, ROUTES_FOOT = 5; // px
 	constexpr int LISTS = 2 * (PILL + GAP) + GAP;
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
-	// The gain, then those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
-	constexpr const char *KNOBS[] = {instrument::mixer::GAIN_ID, "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
+	constexpr int MODES_TOP = HEAD - 2, MODES_GAP = 4, FOOT = 24; // px, from under the switch to the note written at the foot
+	// Its level and its place, then those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
+	constexpr const char *KNOBS[] = {instrument::mixer::GAIN_ID, "pan", "distance", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
 									 "loss", "release", "tilt", "pickup", "detune", "key_spread"};
 	std::vector<std::string> knobSuffixes()
 	{
@@ -31,8 +32,6 @@ namespace
 		for (const auto &suffix : instrument::ParameterRegistry::snareUnitSuffixes())
 			if (suffix != "snare_strands") // a list, in Focus
 				all.push_back(suffix);
-		for (const char *suffix : {"pan", "distance"})
-			all.push_back(suffix);
 		return all;
 	}
 }
@@ -45,6 +44,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	  keys(context, prefix + "keyboard", ui::moduleColour(m), ui::IconId::roll, "The keys of the keyboard play it"),
 	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
 	  pitch(context, prefix + "keytrack", ui::moduleColour(m), ui::IconId::routePitch, "Follows the notes: its body is tuned to each key; off, every key plays the body as it is"),
+	  voicing(context, watcher, m), breath(context, watcher, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, m), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, m, GestureSlot::Layout::Card)
@@ -75,6 +75,8 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	addChildComponent(tarab);
+	addChildComponent(voicing);
+	addChildComponent(breath);
 	suffixes = knobSuffixes();
 	for (const auto &suffix : suffixes)
 	{
@@ -94,6 +96,8 @@ void ModuleCard::refresh()
 		route->setVisible(!off);
 	steps.setEnabled(!watcher.playsItself());
 	tarab.setVisible(!off && watcher.hasTarab());
+	voicing.refresh();
+	breath.refresh();
 	material.refresh(watcher);
 	geom.setAlpha(off ? 0.5f : 1.0f);
 	exciter.setEnabled(!off);
@@ -160,7 +164,7 @@ void ModuleCard::resized()
 	auto head = area.removeFromTop(HEAD);
 	body.setBounds(area.removeFromTop(juce::jmin(bodyHeight, juce::jmax(0, area.getHeight() - (fixed - HEAD)))).withTop(0));
 	layRoutes();
-	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).reduced(PAD + 2, 0).withTrimmedRight(2 * FOLD + SMALL_GAP)); // under its switch
+	layModes();
 	fold.setBounds(body.getRight() - PAD - FOLD - 3, HEAD, FOLD, FOLD); // under the settings
 	dice.setBounds(fold.getBounds().translated(-FOLD - SMALL_GAP, 0));
 	head.reduce(PAD, 0);
@@ -211,6 +215,22 @@ void ModuleCard::layRoutes()
 		row.removeFromRight(ROUTES_GAP);
 	}
 	body.keepFoot(body.getRight() - row.getRight() - PAD);
+}
+
+// Down its left, under its switch; what its sympathetic strings are tuned to beside them.
+void ModuleCard::layModes()
+{
+	const auto area = body.getBounds().withTrimmedTop(MODES_TOP).withTrimmedBottom(FOOT);
+	int x = PAD;
+	for (auto *column : std::initializer_list<ChoiceColumn *>{&voicing, &breath})
+	{
+		const int width = column->widthIn(area.getHeight());
+		column->setVisible(width > 0);
+		column->setBounds(x, area.getY(), width, column->heightIn(area.getHeight()));
+		x += width > 0 ? width + MODES_GAP : 0;
+	}
+	body.keepLeft(x > PAD ? x : 0);
+	tarab.setBounds(body.getBounds().withTrimmedTop(HEAD).removeFromTop(TarabBadge::HEIGHT).withTrimmedLeft(x + 2).withTrimmedRight(PAD + 3 + 2 * (FOLD + SMALL_GAP)));
 }
 
 void ModuleCard::mouseDown(const juce::MouseEvent &e)

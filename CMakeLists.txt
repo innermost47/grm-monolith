@@ -475,6 +475,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/LaneLoop.cpp
     src/widgets/LaneDrone.cpp
     src/widgets/ParamIcon.cpp
+    src/widgets/ChoiceColumn.cpp
+    src/widgets/VoicingColumn.cpp
+    src/widgets/BreathColumn.cpp
     src/widgets/SoundBrowser.cpp
     src/widgets/SongStart.cpp
     src/widgets/visit/Visit.cpp

@@ -37,7 +37,7 @@ void BodyView::setGround(int headHeight, float cornerRadius, bool footToo)
 
 juce::RangedAudioParameter *BodyView::parameterOf(const std::string &suffix) const { return suffix.empty() ? nullptr : ui.state.getParameter(prefix + juce::String(suffix)); }
 
-juce::Rectangle<float> BodyView::drawing() const { return getLocalBounds().withTrimmedTop(head).toFloat().reduced(6.0f, 2.0f).withTrimmedBottom(FOOT * 0.5f); }
+juce::Rectangle<float> BodyView::drawing() const { return getLocalBounds().withTrimmedTop(head).withTrimmedLeft(side).toFloat().reduced(6.0f, 2.0f).withTrimmedBottom(FOOT * 0.5f); }
 
 juce::String BodyView::noteText() const
 {

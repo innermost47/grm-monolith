@@ -115,7 +115,7 @@ namespace grmtest::editor
 
 	// Clicks as the system sends them to the window: JUCE finds who is under the mouse and counts the clicks itself. The
 	// window must be on the desktop (openAside).
-	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks)
+	inline bool clickWindow(juce::Component &target, juce::Point<float> at, int clicks, int finger = juce::ModifierKeys::leftButtonModifier)
 	{
 		auto *peer = target.getPeer();
 		if (peer == nullptr)
@@ -129,7 +129,7 @@ namespace grmtest::editor
 		send(0, 0);
 		for (int i = 0; i < clicks; ++i)
 		{
-			send(juce::ModifierKeys::leftButtonModifier, 60);
+			send(finger, 60);
 			send(0, 40);
 		}
 		return true;

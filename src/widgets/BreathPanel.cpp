@@ -21,9 +21,8 @@ BreathPanel::~BreathPanel() { ui.frames.remove(this); }
 
 void BreathPanel::refresh()
 {
-	const int e = watcher.exciter();
-	const bool sings = e == instrument::ExciterVoice;
-	blows = !watcher.bodyOff() && (sings || e == instrument::ExciterLips || e == instrument::ExciterReed || e == instrument::ExciterBlow);
+	const bool sings = watcher.exciter() == instrument::ExciterVoice;
+	blows = watcher.blows();
 	breathing.nameOf = [this, sings](int choice)
 	{ return sings && choice == instrument::CircularBreath ? juce::String(instrument::breath::SUNG_IN_TIME) : ui.state.getParameter(prefix + instrument::breath::PARAMETER)->getAllValueStrings()[choice]; }; // nobody sings with their cheeks
 	breathing.getPill().setTooltip(sings ? "Runs out of breath: the lungs empty as the note lasts, the voice weakens, then the singer breathes in. In time: a short breath through the nose that ends on a bar or on a beat, as often as the air they spend asks."

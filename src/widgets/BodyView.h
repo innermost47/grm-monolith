@@ -17,6 +17,7 @@ public:
 	// px at its top, which others are drawn over; its corners, round at the foot too or not.
 	void setGround(int headHeight, float cornerRadius, bool footToo);
 	void keepFoot(int px) { taken = px; } // of its foot, at the right: others are drawn there
+	void keepLeft(int px) { side = px; } // of its left: the body is drawn beside
 	void setPlayed(bool byHand); // a click sounds it where it is touched, instead of pulling its lines
 	juce::Rectangle<int> airBounds() const; // what it says of the breath
 
@@ -57,7 +58,7 @@ private:
 	int head = 0;
 	float corner = 0.0f;
 	bool roundFoot = false;
-	int taken = 0;
+	int taken = 0, side = 0;
 	juce::String note;
 	int hovered = -1, pulled = -1;
 	float acrossFrom = 0.0f, alongFrom = 0.0f;

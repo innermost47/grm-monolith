@@ -133,6 +133,27 @@ bool ModuleControlWatcher::hasDirectInput() const
 bool ModuleControlWatcher::isTanpura() const { return hasStringOptions() && read("string_set") == instrument::Tanpura; }
 bool ModuleControlWatcher::playsItself() const { return isTanpura() && read(instrument::AUTO_TANPURA_ID) != 0; }
 
+bool ModuleControlWatcher::blows() const
+{
+	const int by = exciter();
+	return module && !bodyOff() && (by == instrument::ExciterVoice || by == instrument::ExciterLips || by == instrument::ExciterReed || by == instrument::ExciterBlow);
+}
+
+bool ModuleControlWatcher::choosesVoicing() const
+{
+	const bool strokes = body() == instrument::GEOM_MEMBRANE && drum() != instrument::DrumFree && !followsNotes();
+	return module && !bodyOff() && !strokes && !playsItself();
+}
+
+instrument::Voicing ModuleControlWatcher::heardVoicing(instrument::Voicing asked) const
+{
+	using instrument::Voicing;
+	const auto strings = hasStringOptions() ? static_cast<instrument::StringSet>(stringSet()) : instrument::GenericStrings;
+	if (strings == instrument::GenericStrings)
+		return asked == Voicing::PerWire || asked == Voicing::WireLegato ? Voicing::Poly : asked;
+	return asked == Voicing::Poly && instrument::courses::oneNoteAString(strings) ? Voicing::PerWire : asked;
+}
+
 instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) const
 {
 	return instrument::ModuleControls::view(suffix, {body(), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),

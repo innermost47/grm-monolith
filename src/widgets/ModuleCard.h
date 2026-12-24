@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 #include "BodyView.h"
+#include "BreathColumn.h"
 #include "GestureTabs.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
@@ -17,6 +18,7 @@
 #include "ParamIcon.h"
 #include "ParamMenu.h"
 #include "TarabBadge.h"
+#include "VoicingColumn.h"
 
 // A module at a glance, in Overview: its body, what it is made of, the knobs that are heard, and its gestures.
 class ModuleCard final : public juce::Component
@@ -35,6 +37,7 @@ public:
 private:
 	void refresh();
 	void layRoutes();
+	void layModes();
 
 	UiContext &ui;
 	const int module;
@@ -49,6 +52,8 @@ private:
 	TarabBadge tarab;
 	BodyView body;
 	ParamIcon keys, steps, pitch; // what plays it, and whether its body follows the notes
+	VoicingColumn voicing; // how it is played, under its switch
+	BreathColumn breath;
 	ParamMenu geom;
 	MaterialMenu material;
 	ParamMenu exciter;
