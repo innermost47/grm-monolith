@@ -55,21 +55,23 @@ namespace instrument
 
 	double DiceWave::intensity(int track) const
 	{
-		const double knob = setting(juce::String(ParameterRegistry::modulePrefix(track)) + dice::INTENSITY_ID);
+		const juce::String prefix(ParameterRegistry::modulePrefix(track));
+		const double knob = setting(prefix + dice::INTENSITY_ID);
 		if (!rides(track))
 			return knob;
-		return knob * (dice::CALM + (1.0 - dice::CALM) * level() * dice::PEAKS[static_cast<std::size_t>(waves) % std::size(dice::PEAKS)]);
+		const double low = std::min(knob, setting(prefix + dice::FLOOR_ID));
+		return low + (knob - low) * level() * dice::PEAKS[static_cast<std::size_t>(waves) % std::size(dice::PEAKS)];
 	}
 
 	DiceThrow DiceWave::of(int track) const
 	{
 		const int theme = themes[static_cast<std::size_t>(track)];
-		return {intensity(track), rides(track) && (theme == NEVER || theme == waves)};
+		return {intensity(track), goesAlong(track) && (theme == NEVER || theme == waves)};
 	}
 
 	void DiceWave::thrown(int track)
 	{
-		if (!rides(track))
+		if (!goesAlong(track))
 			return;
 		themes[static_cast<std::size_t>(track)] = waves;
 		drawn |= 1u << track;

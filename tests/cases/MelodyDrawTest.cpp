@@ -404,6 +404,36 @@ namespace grmtest
 			return ok & check(full > 12.0 * bars, "at full intensity a drum stays full beside another");
 		}
 
+		// An accent off the beat that comes back with the groove, and the last beat filled from the rim to the centre.
+		bool drumsSurprise()
+		{
+			std::array<double, 2> accents{}, fills{};
+			bool back = true;
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+				for (const std::size_t high : {0u, 1u})
+				{
+					MelodyDraw one({SequencerGrid::common, false, 4}, seed);
+					one.feel(static_cast<double>(high));
+					const auto steps = one.strokes(STROKES);
+					const float usual = high == 1 ? 0.9f : 0.6f; // no other stroke off the beat is that strong
+					bool accent = false;
+					for (std::size_t i = 0; i < 16; ++i)
+						if (i % 4 != 0 && steps[i].gate && steps[i].velocity > usual)
+						{
+							accent = true;
+							back &= steps[i + 32].gate && steps[i + 32].note == steps[i].note && steps[i + 32].velocity > usual;
+						}
+					accents[high] += accent ? 1.0 : 0.0;
+					bool filled = true;
+					for (std::size_t i = 0; i < 4; ++i)
+						filled &= steps[60 + i].gate && steps[60 + i].note == STROKES[3 - i].key;
+					fills[high] += filled ? 1.0 : 0.0;
+				}
+			std::printf("    calm and full: an accent off the beat in %.0f and %.0f %% of the draws, a fill in %.0f and %.0f %%\n", 100.0 * accents[0] / DRAWS, 100.0 * accents[1] / DRAWS, 100.0 * fills[0] / DRAWS, 100.0 * fills[1] / DRAWS);
+			bool ok = check(back, "an unexpected accent comes back with the groove");
+			return ok & check(accents[1] > 2.0 * accents[0] && accents[0] > 0.0 && fills[0] < 0.05 * DRAWS && fills[1] > 0.3 * DRAWS && fills[1] < 0.75 * DRAWS, "the more intense, the more a drum surprises, and not always");
+		}
+
 		// Four parts drawn one after the other, as they are when they start together.
 		bool leavesRoom()
 		{
@@ -552,6 +582,7 @@ namespace grmtest
 		ok &= drumsAreStruck();
 		ok &= growsWithItsIntensity();
 		ok &= drumsAreFullAndGrounded();
+		ok &= drumsSurprise();
 		ok &= leavesRoom();
 		ok &= goesOnFromWhatIsThere();
 		return ok & sessionKeepsTheKey();

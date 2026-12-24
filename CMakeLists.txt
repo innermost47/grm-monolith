@@ -447,6 +447,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ParamControl.cpp
     src/widgets/ParamKnob.cpp
     src/widgets/ParamMenu.cpp
+    src/widgets/ParamRange.cpp
+    src/widgets/RangeEnd.cpp
     src/widgets/ParamSwitch.cpp
     src/widgets/ParamValue.cpp
     src/widgets/SceneSelector.cpp

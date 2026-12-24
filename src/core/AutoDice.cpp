@@ -7,18 +7,24 @@
 
 namespace instrument
 {
-	AutoDice::Tracks AutoDice::riders() const
+	namespace
+	{
+		bool rides(const SequencerData &data, int track) { return data.tracks[static_cast<std::size_t>(track)].draw.wave.load(); }
+	}
+
+	AutoDice::Tracks AutoDice::thrown() const
 	{
 		const auto &data = processor.getSequencerData();
 		const NoteDice notes(processor);
+		const auto playing = notes.playing();
 		Tracks all;
 		for (int t = 0; t < place::SEATED; ++t)
-			if (data.tracks[static_cast<std::size_t>(t)].draw.wave.load() && notes.canDraw(data.shown(t)))
+			if (rides(data, t) ? notes.canDraw(data.shown(t)) : std::find(playing.begin(), playing.end(), t) != playing.end())
 				all.push_back(t);
 		return all;
 	}
 
-	// With nobody on the wave, everyone goes. A blank track has something to play at once.
+	// With nobody on the wave, everyone gets on it. A blank track has something to play at once.
 	void AutoDice::start()
 	{
 		auto &data = processor.getSequencerData();
@@ -26,11 +32,12 @@ namespace instrument
 		bars = next = 0;
 		waiting = 0;
 		bar.restart(LoopWatch::ofBar(data));
-		if (riders().empty())
-			for (const int track : NoteDice(processor).playing())
+		const auto all = thrown();
+		if (std::none_of(all.begin(), all.end(), [&data](int track) { return rides(data, track); }))
+			for (const int track : all)
 				data.tracks[static_cast<std::size_t>(track)].draw.wave.store(true);
 		Tracks blank;
-		for (const int track : riders())
+		for (const int track : all)
 			if (!data.isEdited(data.shown(track)))
 				blank.push_back(track);
 		draw(blank);
@@ -47,7 +54,7 @@ namespace instrument
 	void AutoDice::turn()
 	{
 		wave.turn();
-		const auto all = riders();
+		const auto all = thrown();
 		const int count = static_cast<int>(all.size()), drawn = wave.starts() ? count : (count + 1) / 2;
 		for (int i = 0; i < drawn; ++i)
 		{
@@ -86,7 +93,7 @@ namespace instrument
 			if ((waiting >> t & 1u) != 0 && loops[static_cast<std::size_t>(t)].due(LoopWatch::ofTrack(data, t)) && !busy)
 			{
 				waiting &= ~(1u << t);
-				if (data.tracks[static_cast<std::size_t>(t)].draw.wave.load())
+				if (const auto all = thrown(); std::find(all.begin(), all.end(), t) != all.end()) // a hand may have written there since
 					due.push_back(t);
 			}
 		draw(due);

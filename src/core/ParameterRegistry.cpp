@@ -576,6 +576,11 @@ namespace instrument
 			}
 			p.push_back(ParamDef::LogFloat(dice::WAVE_ID, "Dice Wave", dice::LEAST_WAVE, dice::MOST_WAVE, dice::USUAL_WAVE, "throws"));
 			p.back().session = true;
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(i) + dice::FLOOR_ID, "Dice Lowest", 0.0f, 1.0f, dice::USUAL_FLOOR, ""));
+				p.back().session = true;
+			}
 			return p;
 		}();
 

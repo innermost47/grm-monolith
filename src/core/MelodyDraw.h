@@ -39,6 +39,9 @@ namespace instrument
 		int level(int step) const; // in the bar, 0 the strongest
 		std::vector<bool> rhythm(const RhythmRules &rules);
 		std::vector<bool> beaten(bool grounded); // the rhythm of a drum
+		// Its keys from the deepest to the lightest, none to leave the notes alone.
+		void surprise(std::vector<DrawnStep> &steps, const std::vector<int> &keys);
+		void fill(std::vector<DrawnStep> &steps, const std::vector<int> &keys) const; // the last beat
 		std::vector<bool> varied(const RhythmRules &rules); // what is there, a few notes more or less
 		int change(std::vector<bool> &played, const std::vector<double> &likely, bool more); // one note, wherever it comes back; how many moved
 		std::vector<bool> evenly(const RhythmRules &rules, double room);

@@ -20,7 +20,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
 	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up"),
 	  wave(ui::IconId::diceWave, "Ride the wave: each throw goes on from the one before, up to its knob, then down again, with the other tracks that ride it"),
-	  intensity(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::INTENSITY_ID, ui::moduleColour(module), ParamKnob::Value::Hidden)
+	  intensity(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::FLOOR_ID, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::INTENSITY_ID, ui::moduleColour(module))
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
 	setName(prefix + "pattern_tools");
@@ -50,16 +50,17 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(wave, "dice_rides", [this] { rides.store(!rides.load()); frame(0.0); });
 	wave.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
 	wave.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
-	intensity.setCaption("Dice intensity");
-	intensity.setHelp("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");
-	intensity.setText([](double value) { return juce::String(juce::roundToInt(100.0 * value)) + " %"; });
+	intensity.getHigh().setCaption("Dice intensity");
+	intensity.getHigh().getSlider().setTooltip("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");
+	intensity.getLow().setCaption("Lowest on the wave");
+	intensity.getLow().getSlider().setTooltip("How low the wave takes the intensity of this track. Right-click: MIDI Learn.");
+	addAndMakeVisible(intensity);
 	intensity.setMover([this, module]() -> std::optional<float>
 	{
 		if (!rides.load())
 			return {};
 		return static_cast<float>(ui.processor.diceWave().intensity(module));
 	});
-	addAndMakeVisible(intensity);
 	ui.frames.add(this);
 	frame(0.0);
 }
@@ -70,6 +71,7 @@ void PatternTools::frame(double)
 {
 	if (wave.getToggleState() != rides.load())
 		wave.setToggleState(rides.load(), juce::dontSendNotification);
+	intensity.useLow(rides.load());
 }
 
 void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)

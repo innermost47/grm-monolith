@@ -441,7 +441,11 @@ namespace instrument
 			return std::vector<DrawnStep>(static_cast<std::size_t>(grid.count()));
 		const bool grounded = law.reaches(melody::GROUNDED);
 		if (what == DrawRhythm)
-			return written(beaten(grounded));
+		{
+			auto steps = written(beaten(grounded));
+			surprise(steps, {});
+			return steps;
+		}
 		std::stable_sort(spots.begin(), spots.end(), [](const StrokeSpot &a, const StrokeSpot &b) { return a.landing < b.landing; });
 		std::vector<int> keys;
 		for (const auto &spot : spots)
@@ -457,7 +461,56 @@ namespace instrument
 			else if (!stays(i) || !one.gate || std::find(keys.begin(), keys.end(), one.note) == keys.end() || chance(law(melody::RENOTED)))
 				one.note = strokeOn(spots, keys, i);
 		}
+		surprise(steps, keys);
 		return steps;
+	}
+
+	void MelodyDraw::surprise(std::vector<DrawnStep> &steps, const std::vector<int> &keys)
+	{
+		if (what == DrawPitches)
+			return;
+		std::vector<int> places;
+		std::vector<double> weights;
+		for (int i = 0; i < part; ++i)
+			if (level(i) > 1)
+			{
+				places.push_back(i);
+				weights.push_back(beside(i, level(i + 1) <= 1 ? melody::AHEAD : melody::OFF_BEAT));
+			}
+		if (!places.empty() && chance(law(melody::SURPRISE)))
+		{
+			const int place = pick(places, weights);
+			const bool deep = chance(melody::DEEP_ACCENT), missing = chance(melody::MISSING_BEAT);
+			for (int i = place; i < grid.count(); i += 2 * part) // wherever the question comes back
+			{
+				auto &one = steps[static_cast<std::size_t>(i)];
+				one.gate = true;
+				one.velocity = static_cast<float>(law(melody::ACCENT));
+				if (!keys.empty())
+					one.note = deep ? keys.front() : keys.back();
+				if (missing && i + 1 < grid.count() && level(i + 1) == 1)
+					steps[static_cast<std::size_t>(i + 1)].gate = false;
+			}
+		}
+		if (grid.barCount() > 1 && chance(law(melody::FILL)))
+			fill(steps, keys);
+	}
+
+	void MelodyDraw::fill(std::vector<DrawnStep> &steps, const std::vector<int> &keys) const
+	{
+		const int last = grid.count() - 1;
+		int from = last;
+		while (from > 0 && level(from) > 1)
+			--from;
+		for (int i = from; i <= last; ++i)
+		{
+			const double along = last > from ? static_cast<double>(i - from) / (last - from) : 1.0;
+			auto &one = steps[static_cast<std::size_t>(i)];
+			one.gate = true;
+			one.velocity = static_cast<float>(law(melody::ACCENT) * (melody::FILL_FROM + (1.0 - melody::FILL_FROM) * along));
+			if (!keys.empty())
+				one.note = keys[static_cast<std::size_t>(std::lround((1.0 - along) * static_cast<double>(keys.size() - 1)))];
+		}
 	}
 
 	int MelodyDraw::strokeOn(const std::vector<StrokeSpot> &spots, const std::vector<int> &keys, int step)

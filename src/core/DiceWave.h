@@ -10,7 +10,8 @@
 
 namespace instrument
 {
-	// How intense the next notes drawn on a track are. Its knob says so or, on the wave that the tracks share, how high it goes there. A
+	// How intense the next notes drawn on a track are. Its knob says so or, on the wave that the tracks share, how high it goes there; another
+	// says how low. A
 	// notch goes by when a track that has thrown on it throws again: tracks drawn together stay together. On the thread of the interface.
 	class DiceWave
 	{
@@ -32,6 +33,8 @@ namespace instrument
 		double level() const; // 0 at rest, 1 on its crest
 		double setting(const juce::String &id) const { return state.getRawParameterValue(id)->load(); }
 		bool rides(int track) const { return data.tracks[static_cast<std::size_t>(track)].draw.wave.load(); }
+
+		bool goesAlong(int track) const { return rides(track) || data.diceAuto.load(); } // from throw to throw: dice that play by themselves carry on
 
 		const juce::AudioProcessorValueTreeState &state;
 		const SequencerData &data;

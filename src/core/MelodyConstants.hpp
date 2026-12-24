@@ -35,6 +35,10 @@ namespace instrument::melody
 	// places, and the rim between them.
 	constexpr IntensitySpan ENDS{0.0, 0.0, 0.75};
 	constexpr double CENTRE_CHANCE[LEVELS]{0.9, 0.55, 0.45, 0.35}, END_WIDTH = 0.12; // of the way from the centre to the rim
+	// What nobody expects from a drum, and still makes sense: an accent off the beat, mostly just before one, that comes back with the
+	// groove; the beat it runs ahead of may stay empty. And over several bars, the last beat filled, from the rim to the centre.
+	constexpr IntensitySpan SURPRISE{0.15, 0.45, 0.85}, ACCENT{0.70, 0.92, 1.0}, FILL{0.0, 0.15, 0.50};
+	constexpr double AHEAD = 0.9, OFF_BEAT = 0.3, MISSING_BEAT = 0.5, DEEP_ACCENT = 0.5, FILL_FROM = 0.65; // the last one, of the accent
 	// A rhythm is drawn place by place, or spread as evenly as it can be: a rule that gives the tresillo (3 notes over 8), the cinquillo
 	// (5 over 8), the bossa nova (5 over 16) or the samba (7 over 16), each from any of its notes (Toussaint, "The Euclidean Algorithm
 	// Generates Traditional Musical Rhythms", 2005).

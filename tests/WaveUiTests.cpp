@@ -7,6 +7,7 @@
 #include "core/PhraseEdit.h"
 #include "core/ParameterRegistry.h"
 #include "widgets/DiceDeck.h"
+#include "widgets/ParamRange.h"
 #include <set>
 
 using namespace grmtest;
@@ -83,13 +84,14 @@ int main(int argc, char **argv)
 	const auto blank = [&] { for (int t = 0; t < 4; ++t) data.resetPattern(Dice::of(t)); s.wait(0.03); };
 
 	// By hand.
-	auto *knob = findVisible<ParamKnob>(*s.editor, [](const auto &one) { return one.getParameterId() == juce::String("m1_") + dice::INTENSITY_ID; });
+	auto *knob = findVisible<ParamRange>(*s.editor, [](const auto &one) { return one.getName().startsWith("m1_"); });
 	auto *length = findVisible<ParamKnob>(*s.editor, [](const auto &one) { return one.getParameterId() == dice::WAVE_ID; });
 	check(knob != nullptr && length != nullptr && named<IconButton>(*s.editor, "dice_auto") != nullptr && named<IconButton>(*s.editor, "m1_dice_rides") != nullptr, "each track has its knob, the sequencer the length of the wave");
 	if (knob == nullptr || length == nullptr)
 		return 1;
 	const auto still = s.all();
-	pullMouse(knob->getSlider(), {0.0f, -200.0f});
+	check(!knob->getLow().isVisible(), "off the wave, there is no lowest");
+	pullMouse(knob->getHigh().getSlider(), {0.0f, -200.0f});
 	s.wait(0.03);
 	const float turned = s.state.getRawParameterValue(juce::String("m1_") + dice::INTENSITY_ID)->load();
 	check(turned > 0.7f && s.all() == still, "the mouse turns it, and what is written does not move");
@@ -174,6 +176,32 @@ int main(int argc, char **argv)
 	const double high = s.wave.intensity(0);
 	s.hit(REST);
 	check(high > 0.4 && s.wave.intensity(0) < 0.2, "a pad does it too");
+
+	// How low it goes, to the mouse, and never above the other knob.
+	auto &lowest = knob->getLow();
+	const auto under = [knob](float share) { return knob->getComponentAt(juce::roundToInt(0.5f * static_cast<float>(knob->getWidth())), juce::roundToInt(share * static_cast<float>(knob->getHeight() - 1))); };
+	check(lowest.isVisible() && under(0.9f) == &lowest.getSlider() && under(0.1f) == &knob->getHigh().getSlider(), "a track on the wave has its lowest too, and the hand takes the nearest end");
+	pullMouse(lowest.getSlider(), {0.0f, -20.0f});
+	s.wait(0.03);
+	const double floor = s.state.getRawParameterValue(juce::String("m1_") + dice::FLOOR_ID)->load();
+	check(floor > 0.2 && std::abs(s.wave.intensity(0) - floor) < 1e-6, "the mouse lifts it, and the wave at rest stands there");
+	s.dice();
+	s.dice();
+	s.dice();
+	s.dice();
+	check(s.wave.intensity(0) > floor && s.wave.intensity(0) < 1.0, "from there it still rises");
+	s.knob(0, 0.5f * static_cast<float>(floor));
+	check(std::abs(s.wave.intensity(0) - 0.5 * floor) < 1e-6, "under it, the highest decides alone");
+	pullMouse(lowest.getSlider(), {0.0f, -200.0f});
+	s.wait(0.03);
+	check(std::abs(lowest.value() - knob->getHigh().value()) < 1e-6, "the lowest is never pulled over the highest");
+	s.knob(0, 1.0f);
+	s.click("m1_dice_rides");
+	s.wait(0.05);
+	check(!lowest.isVisible() && std::abs(s.wave.intensity(0) - 1.0) < 1e-6, "off the wave it does nothing, and is out of sight");
+	s.click("m1_dice_rides");
+	set(s.state, juce::String("m1_") + dice::FLOOR_ID, dice::USUAL_FLOOR);
+	s.hit(REST);
 
 	// Together, one notch; a stop, with the option and without.
 	for (int t = 1; t < 4; ++t)
@@ -260,7 +288,7 @@ int main(int argc, char **argv)
 	std::printf("    %d notes in the bar for the four\n", total);
 	check(total <= 40 && *std::min_element(many.begin(), many.end()) > 0, "the four leave each other room");
 
-	// What does not ride is heard and never touched.
+	// What does not ride is thrown too, at the intensity of its knob; a roll that a hand wrote is only heard.
 	data.tracks[2].draw.wave.store(false);
 	Phrase mine;
 	mine.enabled = true;
@@ -271,7 +299,7 @@ int main(int argc, char **argv)
 	const auto mineBefore = notesOf(data, Dice::of(3));
 	const auto third2 = s.playedOn(2), first = s.playedOn(0);
 	s.wait(5.0 * BAR);
-	check(s.playedOn(2) == third2 && notesOf(data, Dice::of(3)) == mineBefore && s.playedOn(0) != first, "a track off the wave keeps its notes, a roll too, while the others go on");
+	check(s.playedOn(2) != third2 && notesOf(data, Dice::of(3)) == mineBefore && s.playedOn(0) != first, "a track off the wave goes on with the others, a roll written by hand keeps its notes");
 
 	// An undo takes the series back and stops them; so does the window closed change nothing.
 	edits.move(false);
