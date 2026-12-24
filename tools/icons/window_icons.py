@@ -62,8 +62,33 @@ def rewrite():
     return icon.polyline([(138, 78), (88, 128), (138, 178)], 24)
 
 
+def swell(icon, foot, height, width):
+    """A wave that rises slowly and comes down faster."""
+    points = []
+    for i in range(33):
+        a = i / 32
+        rise = a / 0.65 if a < 0.65 else (1 - a) / 0.35
+        points.append((26 + 204 * a, foot - height * rise * rise * (3 - 2 * rise)))
+    return icon.polyline(points, width)
+
+
+def dice_wave():
+    return swell(Icon(), 196, 136, 26)
+
+
+def dice_auto():
+    """A die that plays."""
+    return Icon().frame(44, 44, 168, 168, 26).polygon([(102, 82), (102, 174), (176, 128)])
+
+
+def wave_rest():
+    """The wave, and the arrow that goes back to its start."""
+    icon = swell(Icon(), 118, 80, 22).line(34, 164, 34, 232, 22).line(70, 198, 222, 198, 22)
+    return icon.polyline([(104, 164), (70, 198), (104, 232)], 22)
+
+
 ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
-         "record-overdub": overdub, "record-rewrite": rewrite}
+         "record-overdub": overdub, "record-rewrite": rewrite, "dice-wave": dice_wave, "dice-auto": dice_auto, "wave-rest": wave_rest}
 
 
 if __name__ == "__main__":

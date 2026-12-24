@@ -2,10 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 // Pads that press the buttons of the window (LIVE-PADS), as the composer does it: a right click on the button, a hit on the pad, then
 // hits alone. Real messages, by the entrance of the controllers.
-#include "support/EditorHarness.hpp"
-#include "support/VirtualKeyboard.hpp"
+#include "support/SongStage.hpp"
 #include "core/ParameterRegistry.h"
-#include "core/PatternBank.h"
 #include "core/SceneBank.h"
 #include "widgets/LearnMark.h"
 #include "widgets/MidiButtonMenu.h"
@@ -28,95 +26,13 @@ namespace
 		std::printf("[%s] %s\n", condition ? "PASS" : "FAIL", what);
 		failures += !condition;
 	}
-
-	std::vector<PhraseNote> notesOf(const SequencerData &data, PatternId id)
-	{
-		const auto phrase = data.phrases.get(id);
-		return phrase != nullptr ? std::vector<PhraseNote>(phrase->notes.begin(), phrase->notes.end()) : std::vector<PhraseNote>{};
-	}
-
-	struct Stage
-	{
-		std::unique_ptr<GrmMonolithAudioProcessor> processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-pads-ui"));
-		std::unique_ptr<GrmMonolithPluginEditor> editor;
-		SequencerData &data = processor->getSequencerData();
-		MidiButtons &buttons = processor->getMidiLearnManager().buttons();
-		VirtualKeyboard hands{*processor}, others{*processor, 5};
-
-		Stage()
-		{
-			open();
-			hands.settle(300);
-		}
-		void open()
-		{
-			editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
-			openAside(*editor);
-			showView(*processor, *editor, MainView::Overview);
-		}
-		// Time goes by for the song, for the window, and for the timer of the processor, which may have no window.
-		void wait(double seconds)
-		{
-			for (double left = seconds; left > 1e-6; left -= 0.02)
-			{
-				hands.wait(juce::jmin(left, 0.02));
-				refresh();
-			}
-		}
-		void refresh()
-		{
-			if (editor != nullptr)
-				frames(*editor, 1);
-			else
-				flushChanges();
-			processor->followTake();
-			processor->dicePads().advance();
-		}
-		void hit(int pad, double held = 0.06)
-		{
-			hands.down(pad);
-			wait(held);
-			hands.up(pad);
-			wait(0.03);
-		}
-		void turn(int cc, int value)
-		{
-			hands.control(cc, value);
-			wait(0.02);
-		}
-		// What the menu does when its first line is chosen, then the pad.
-		void learn(int button, int pad)
-		{
-			auto &target = *editor;
-			MidiButtonMenu::extra(context(), target, target.getLocalBounds(), button).act(LEARN);
-			wait(0.02);
-			hit(pad);
-		}
-		void trigger(int button, bool on) { buttons.setTriggers(button, on); }
-		UiContext &context() { return editor->shared(); }
-		void playing(bool on)
-		{
-			if (data.isPlaying.load() != on)
-				press(*editor, "Play");
-			wait(0.02);
-		}
-		static constexpr int LEARN = 100;
-	};
-
-	std::vector<StepValues> stepsOf(const SequencerData &data, PatternId id)
-	{
-		std::vector<StepValues> all;
-		for (const auto &one : data.steps(id))
-			all.push_back(PatternBank::read(one));
-		return all;
-	}
 }
 
 int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-	Stage s;
+	SongStage s;
 	auto &data = s.data;
 	auto &learn = s.processor->getMidiLearnManager();
 	auto &edits = s.processor->edits();
@@ -133,7 +49,7 @@ int main(int argc, char **argv)
 	play->onMenu = menu;
 	check(play->getTooltip().endsWith("Right-click: MIDI Learn."), "its tip says so");
 	const double loud = sounding(PLAY);
-	MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), mb::Play).act(Stage::LEARN);
+	MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), mb::Play).act(SongStage::LEARN);
 	s.wait(0.02);
 	auto *mark = findVisible<LearnMark>(*s.editor, [](const auto &) { return true; });
 	check(s.buttons.learned() == mb::Play && mark != nullptr && mark->getScreenBounds().intersects(play->getScreenBounds()), "the button waits for its pad, and a mark shows it");
@@ -180,7 +96,7 @@ int main(int argc, char **argv)
 	learn.startLearn(knob);
 	s.turn(KNOB_CC, 60);
 	check(learn.getMappedCC(knob) == KNOB_CC, "a knob learns its controller");
-	MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), mb::Launch + 1).act(Stage::LEARN);
+	MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), mb::Launch + 1).act(SongStage::LEARN);
 	s.turn(KNOB_CC, 127);
 	check(learn.getMappedCC(knob) < 0 && s.buttons.isLinked(mb::Launch + 1), "a button that learns it takes it from the knob");
 	learn.startLearn(knob);

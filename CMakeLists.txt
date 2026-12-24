@@ -314,7 +314,10 @@ grm_widen()
 target_sources(GrmMonolith PRIVATE
     ${GRM_CORE_SOURCES}
     src/core/ApvtsParameterSource.cpp
+    src/core/AutoDice.cpp
     src/core/DicePads.cpp
+    src/core/DiceWave.cpp
+    src/core/LoopWatch.cpp
     src/core/DrumKit.cpp
     src/core/MidiButtons.cpp
     src/core/MidiDeck.cpp
@@ -452,6 +455,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PatternKeys.cpp
     src/widgets/PatternTools.cpp
     src/widgets/KeyChoice.cpp
+    src/widgets/DiceDeck.cpp
     src/widgets/DrawMenu.cpp
     src/widgets/RandomNotes.cpp
     src/widgets/PhraseSheet.cpp

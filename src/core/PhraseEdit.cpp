@@ -240,6 +240,33 @@ namespace instrument
 		return phrase;
 	}
 
+	Phrase::Notes PhraseEdit::carriedOn(const Phrase &phrase, const std::vector<DrawnStep> &before, const std::vector<DrawnStep> &after, const TrackPattern::Steps &steps, const SequencerGrid &grid)
+	{
+		const auto stepOf = [&grid](const PhraseNote &note) { return static_cast<std::size_t>(std::max(0LL, std::llround(note.start / grid.quarters()))); };
+		const auto stays = [&](std::size_t step) { return step < before.size() && step < after.size() && before[step].gate && after[step].gate && before[step].note == after[step].note; };
+		Phrase::Notes notes;
+		std::vector<bool> kept(after.size());
+		for (auto note : phrase.notes)
+			if (const auto step = stepOf(note); stays(step))
+			{
+				kept[step] = true;
+				note.velocity = std::clamp(note.velocity + after[step].velocity - before[step].velocity, 0.0f, 1.0f);
+				notes.push_back(note);
+			}
+		for (const auto &note : notesOf(steps, grid, phrase.length))
+			if (const auto step = stepOf(note); step >= kept.size() || !kept[step])
+				notes.push_back(note);
+		std::stable_sort(notes.begin(), notes.end(), [](const PhraseNote &a, const PhraseNote &b) { return a.start < b.start; });
+		if (!phrase.chords) // a line: what was held gives way to what comes in the middle of it
+			for (std::size_t n = 0; n + 1 < notes.size(); ++n)
+				if (const auto step = stepOf(notes[n]), then = stepOf(notes[n + 1]); then < after.size() && !stays(then) && notes[n].end() > notes[n + 1].start && !after[std::min(step, after.size() - 1)].slide)
+				{
+					notes[n].length = std::max(0.25 * grid.quarters(), notes[n + 1].start - notes[n].start);
+					notes[n].held = 0.0;
+				}
+		return notes;
+	}
+
 	std::vector<PhraseEdit::Step> PhraseEdit::overSteps(const Phrase &phrase, const SequencerGrid &grid)
 	{
 		const double length = grid.quarters();

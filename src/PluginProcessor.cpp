@@ -195,6 +195,7 @@ void GrmMonolithAudioProcessor::timerCallback()
 	followRolls();
 	history.captureMappings();
 	dice.advance();
+	selfDice.advance();
 	followTake();
 	if (startsAt && static_cast<std::int32_t>(solver->turns() - *startsAt) >= 0)
 	{

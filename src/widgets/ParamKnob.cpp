@@ -65,7 +65,7 @@ void ParamKnob::setText(std::function<juce::String(double)> textOf)
 
 juce::Rectangle<int> ParamKnob::captionBounds() const
 {
-	if (place == Value::Beside)
+	if (place == Value::Beside || place == Value::Hidden)
 		return {};
 	const int dial = juce::jmin(getHeight() - textHeight(), MAX_DIAL);
 	const juce::Rectangle<int> line(0, (getHeight() - dial - textHeight()) / 2 + dial, getWidth(), CAPTION_HEIGHT);
@@ -89,6 +89,12 @@ void ParamKnob::resized()
 		slider->setBounds(0, (getHeight() - side) / 2, side, side);
 		return;
 	}
+	if (place == Value::Hidden)
+	{
+		const int side = juce::jmin(getWidth(), getHeight(), MAX_DIAL);
+		slider->setBounds(getLocalBounds().withSizeKeepingCentre(side, side));
+		return;
+	}
 	const auto name = captionBounds();
 	const int dial = juce::jmin(getHeight() - textHeight(), MAX_DIAL);
 	slider->setBounds(juce::Rectangle<int>(0, name.getY() - dial, getWidth(), dial).withSizeKeepingCentre(juce::jmin(getWidth(), dial + 12), dial));
@@ -104,13 +110,24 @@ void ParamKnob::paint(juce::Graphics &g)
 	g.drawFittedText(slider->getTextFromValue(slider->getValue()), valueBounds(), place == Value::Under ? juce::Justification::centred : juce::Justification::centredLeft, 1, 0.7f);
 }
 
+void ParamKnob::paintOverChildren(juce::Graphics &g)
+{
+	if (!asks)
+		return;
+	const auto dial = slider->getBounds().toFloat();
+	g.setColour(juce::Colour(ui::palette().amber));
+	g.fillEllipse(dial.withSizeKeepingCentre(dial.getWidth() * 0.3f, dial.getWidth() * 0.3f));
+}
+
 void ParamKnob::frame(double elapsed)
 {
 	ParamControl::frame(elapsed);
 	if (!isShowing())
 		return;
+	if (const bool now = (place == Value::Hidden || place == Value::Beside) && isBeingLearned() && ui.blink; std::exchange(asks, now) != now)
+		repaint();
 	using Style = grm::CustomLookAndFeel;
 	Style::setModulation(*slider, Style::Mover::Gesture, isEnabled() ? ui.gestures.amount(getParameterId()) : std::nullopt);
 	Style::setCurved(*slider, isEnabled() && ui.sequence.isCurved(getParameterId()));
-	Style::setModulation(*slider, Style::Mover::Sequence, isEnabled() ? ui.sequence.position(getParameterId()) : std::nullopt);
+	Style::setModulation(*slider, Style::Mover::Sequence, !isEnabled() ? std::nullopt : mover ? mover() : ui.sequence.position(getParameterId()));
 }

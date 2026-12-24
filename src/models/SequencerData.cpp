@@ -222,6 +222,10 @@ namespace instrument
 			seqXml->setAttribute("root", keyRoot.load());
 		if (keyScale.load() != MusicalScales::usual())
 			seqXml->setAttribute("scale", juce::String(MusicalScales::all()[static_cast<std::size_t>(keyScale.load())].name));
+		if (diceEvery.load() != dice::USUAL_EVERY)
+			seqXml->setAttribute("diceEvery", diceEvery.load());
+		if (!waveStops.load())
+			seqXml->setAttribute("waveStops", 0);
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -241,6 +245,8 @@ namespace instrument
 				trackXml->setAttribute("listens", draw.track.load());
 			if (draw.beside.load() != DrawAnswers)
 				trackXml->setAttribute("beside", draw.beside.load());
+			if (draw.wave.load())
+				trackXml->setAttribute("wave", true);
 			if (draw.follow.load())
 				trackXml->setAttribute("follows", true);
 		}
@@ -594,6 +600,10 @@ namespace instrument
 		keyRoot.store(juce::jlimit(0, OCTAVE_SEMITONES - 1, seqXml.getIntAttribute("root", 0)));
 		keyScale.store(MusicalScales::find(seqXml.getStringAttribute("scale").toStdString()));
 		livePendingScene.store(-1);
+		diceAuto.store(false);
+		waveRest.store(true);
+		waveStops.store(seqXml.getBoolAttribute("waveStops", true));
+		diceEvery.store(juce::jlimit(1, dice::EVERY[std::size(dice::EVERY) - 1], seqXml.getIntAttribute("diceEvery", dice::USUAL_EVERY)));
 		for (auto &track : tracks)
 		{
 			track.running = track.requested = true;
@@ -601,7 +611,7 @@ namespace instrument
 			track.draw.what = DrawAll;
 			track.draw.track = DrawRules::ALONE;
 			track.draw.beside = DrawAnswers;
-			track.draw.follow = false;
+			track.draw.follow = track.draw.wave = false;
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 			resetScene(p);
@@ -618,6 +628,7 @@ namespace instrument
 			tracks[t].draw.what.store(juce::jlimit(0, DrawWhatCount - 1, trackXml->getIntAttribute("draws", DrawAll)));
 			tracks[t].draw.beside.store(juce::jlimit(0, DrawBesideCount - 1, trackXml->getIntAttribute("beside", DrawAnswers)));
 			tracks[t].draw.follow.store(trackXml->getBoolAttribute("follows"));
+			tracks[t].draw.wave.store(trackXml->getBoolAttribute("wave"));
 			if (const int other = trackXml->getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != t)
 				tracks[t].draw.track.store(other);
 		}

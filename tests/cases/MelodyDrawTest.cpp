@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/MelodyDrawTest.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
 #include <set>
+#include "core/DiceConstants.hpp"
 #include "core/HeardSteps.h"
 #include "core/MelodyConstants.hpp"
 #include "core/MelodyDraw.h"
@@ -324,6 +326,161 @@ namespace grmtest
 			return ok & check(none.size() == 16 && notesOf(none).empty(), "one with no stroke stays silent");
 		}
 
+		struct Portrait
+		{
+			double notes = 0.0, force = 0.0, height = 0.0; // of a bar; the mean of its notes
+		};
+
+		template <class Draw>
+		Portrait portraitOf(double intensity, Draw draw)
+		{
+			Portrait all;
+			double count = 0.0;
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+			{
+				MelodyDraw drawing({SequencerGrid::common, false, 2}, seed);
+				drawing.feel(intensity);
+				for (const auto &one : draw(drawing))
+					if (one.gate)
+					{
+						++count;
+						all.force += one.velocity;
+						all.height += one.note;
+					}
+			}
+			return {count / (2.0 * DRAWS), all.force / count, all.height / count};
+		}
+
+		const std::vector<StrokeSpot> STROKES{{36, 0.05}, {37, 0.4}, {38, 0.7}, {39, 0.95}};
+
+		bool growsWithItsIntensity()
+		{
+			bool ok = true;
+			for (const bool drum : {false, true})
+			{
+				std::array<Portrait, 5> at;
+				for (std::size_t i = 0; i < at.size(); ++i)
+					at[i] = portraitOf(0.25 * static_cast<double>(i), [drum](MelodyDraw &one) { return drum ? one.strokes(STROKES) : one.melody(scale("Dorian"), 2, CENTRE); });
+				bool grows = true;
+				for (std::size_t i = 1; i < at.size(); ++i)
+					grows &= at[i].notes > at[i - 1].notes && at[i].force > at[i - 1].force && at[i].height > at[i - 1].height;
+				std::printf("    %s, calm to full: %.1f, %.1f, %.1f, %.1f, %.1f notes a bar; force %.2f to %.2f; height %.1f to %.1f\n", drum ? "drum" : "melody", at[0].notes, at[1].notes, at[2].notes, at[3].notes, at[4].notes, at[0].force, at[4].force, at[0].height, at[4].height);
+				ok &= check(grows && at[4].notes > 3.0 * at[0].notes && at[0].notes >= 1.0 && at[4].notes < 14.0, drum ? "a drum: more strokes, stronger, lighter places, step by step" : "a melody: more notes, stronger, higher, step by step");
+			}
+			return ok;
+		}
+
+		// Four parts drawn one after the other, as they are when they start together.
+		bool leavesRoom()
+		{
+			const SequencerGrid grid{SequencerGrid::common, false, 2};
+			double alone = 0.0, together = 0.0, met = 0.0, metAnyway = 0.0, dense = 0.0, sparse = 0.0, near = 0.0, away = 0.0;
+			const auto heardAs = [&grid](const std::vector<DrawnStep> &steps)
+			{
+				std::vector<HeardStep> heard(static_cast<std::size_t>(grid.count()));
+				for (std::size_t i = 0; i < heard.size(); ++i)
+					heard[i] = {steps[i].gate, steps[i].gate ? 1u << steps[i].note % OCTAVE_SEMITONES : 0u};
+				return heard;
+			};
+			const auto between = [](const std::vector<DrawnStep> &one, const std::vector<int> &strokes)
+			{
+				double shared = 0.0;
+				for (std::size_t i = 1; i < one.size(); i += 2)
+					shared += one[i].gate ? strokes[i] : 0;
+				return shared;
+			};
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+			{
+				Company company;
+				for (unsigned part = 0; part < 4; ++part)
+				{
+					MelodyDraw one(grid, 4 * seed + part), careless(grid, 4 * seed + part);
+					one.among(company);
+					const auto drawn = one.melody(scale("Dorian"), 2, CENTRE), free = careless.melody(scale("Dorian"), 2, CENTRE);
+					together += static_cast<double>(notesOf(drawn).size());
+					alone += static_cast<double>(notesOf(free).size());
+					if (part > 0)
+					{
+						met += between(drawn, company.strokes);
+						metAnyway += between(free, company.strokes);
+					}
+					company.add(heardAs(drawn));
+				}
+				for (const bool busy : {false, true})
+				{
+					Company other;
+					std::vector<HeardStep> played(static_cast<std::size_t>(grid.count()));
+					for (std::size_t i = 0; i < played.size(); i += busy ? 1 : 16)
+						played[i].struck = true;
+					other.add(played);
+					other.registers.push_back(CENTRE);
+					MelodyDraw one(grid, seed);
+					one.among(other);
+					const auto drawn = notesOf(one.melody(scale("Dorian"), 2, CENTRE)), free = notesOf(MelodyDraw(grid, seed).melody(scale("Dorian"), 2, CENTRE));
+					(busy ? dense : sparse) += static_cast<double>(drawn.size());
+					near += static_cast<double>(std::count_if(drawn.begin(), drawn.end(), [](int note) { return std::abs(note - CENTRE) <= 2; })) / static_cast<double>(drawn.size());
+					away += static_cast<double>(std::count_if(free.begin(), free.end(), [](int note) { return std::abs(note - CENTRE) <= 2; })) / static_cast<double>(free.size());
+				}
+			}
+			const double bars = 2.0 * DRAWS;
+			std::printf("    four together: %.1f notes a bar, %.1f if nobody listened; met between the beats %.2f, else %.2f; beside a busy one %.1f, beside a quiet one %.1f; in its register %.0f %%, else %.0f %%\n", together / bars, alone / bars, met / bars, metAnyway / bars, dense / bars,
+				sparse / bars, 50.0 * near / DRAWS, 50.0 * away / DRAWS);
+			bool ok = check(together < 0.8 * alone && together > 0.35 * alone, "four tracks share the bar, none of them falls silent");
+			ok &= check(met < 0.5 * metAnyway, "between the beats, each plays where the others do not");
+			ok &= check(dense < 0.6 * sparse, "the more another plays, the less it does");
+			return ok & check(near < 0.8 * away, "and it keeps out of its register");
+		}
+
+		bool goesOnFromWhatIsThere()
+		{
+			const SequencerGrid grid{SequencerGrid::common, false, 2};
+			const auto count = [](const std::vector<DrawnStep> &steps) { return static_cast<int>(notesOf(steps).size()); };
+			bool homes = true, inside = true, alive = true, moves = false;
+			double stays = 0.0, fresh = 0.0, jump = 0.0, last = 0.0;
+			int throws = 0;
+			for (const bool drum : {false, true})
+				for (unsigned seed = 0; seed < 40; ++seed)
+				{
+					const auto draw = [drum](MelodyDraw &one) { return drum ? one.strokes(STROKES) : one.melody(scale("Dorian"), 2, CENTRE); };
+					MelodyDraw first(grid, seed);
+					first.feel(0.0);
+					auto now = draw(first);
+					for (int turn = 1; turn <= 16; ++turn)
+					{
+						const double intensity = turn <= 10 ? 0.1 * turn : 1.0 - (turn - 10) / 6.0;
+						MelodyDraw on(grid, 1000 * (seed + 1) + static_cast<unsigned>(turn)), anew(grid, 7000 * (seed + 1) + static_cast<unsigned>(turn));
+						on.keep(now, DrawAll);
+						on.feel(intensity);
+						on.vary();
+						anew.feel(intensity);
+						const auto then = draw(on), other = draw(anew);
+						const auto kept = [&](const std::vector<DrawnStep> &next)
+						{
+							int same = 0;
+							for (std::size_t i = 0; i < now.size(); ++i)
+								same += now[i].gate && next[i].gate && now[i].note == next[i].note ? 1 : 0;
+							return static_cast<double>(same) / std::max(1, std::min(count(now), count(next)));
+						};
+						stays += kept(then);
+						fresh += kept(other);
+						jump = std::max(jump, static_cast<double>(std::abs(count(then) - count(now))) / std::max(count(then), count(now)));
+						alive &= count(then) > 0;
+						moves |= then.size() == now.size() && count(then) != count(now);
+						for (const int note : notesOf(then))
+							inside &= drum ? note >= 36 && note <= 39 : scale("Dorian").has((note - 2) % OCTAVE_SEMITONES);
+						homes &= drum || (notesOf(then).back() - 2) % OCTAVE_SEMITONES == 0;
+						if (turn == 10)
+							last += count(then) / 80.0;
+						now = then;
+						++throws;
+					}
+				}
+			std::printf("    from one throw to the next %.0f %% of the notes stay, %.0f %% if all is new; %.1f notes at the crest\n", 100.0 * stays / throws, 100.0 * fresh / throws, last);
+			bool ok = check(stays > 0.7 * throws && fresh < 0.5 * throws, "most of what is played goes on");
+			ok &= check(alive && moves && jump < 0.65 && last > 12.0, "it still follows its intensity up, and back");
+			return ok & check(homes && inside, "in its scale, or its strokes, and it comes home");
+		}
+
 		bool sessionKeepsTheKey()
 		{
 			auto data = std::make_unique<SequencerData>(), back = std::make_unique<SequencerData>();
@@ -334,10 +491,16 @@ namespace grmtest
 			data->tracks[3].draw.what = DrawRhythm;
 			data->tracks[3].draw.track = 1;
 			data->tracks[3].draw.beside = DrawAlong;
+			data->tracks[2].draw.wave = true;
+			data->diceEvery = 8;
+			data->waveStops = false;
+			data->diceAuto = true;
 			back->fromXml(*data->toXml());
 			ok &= check(back->tracks[3].draw.what == DrawRhythm && back->tracks[3].draw.track == 1 && back->tracks[3].draw.beside == DrawAlong && back->tracks[0].draw.track == DrawRules::ALONE, "and how each track is drawn");
 			ok &= check(back->keyRoot.load() == 2 && back->keyScale.load() == MusicalScales::find("Yaman"), "a session keeps the one that is chosen, by its name");
+			ok &= check(back->tracks[2].draw.wave.load() && !back->tracks[3].draw.wave.load() && back->diceEvery.load() == 8 && !back->waveStops.load() && !back->diceAuto.load(), "who rides the wave, its pace, what a stop does; but the dice come back at rest");
 			back->fromXml(*plain);
+			ok &= check(!back->tracks[2].draw.wave.load() && back->diceEvery.load() == dice::USUAL_EVERY && back->waveStops.load(), "an older one has no wave");
 			return ok & check(back->keyRoot.load() == 0 && back->keyScale.load() == MusicalScales::usual(), "an older one has the usual key");
 		}
 	}
@@ -353,6 +516,9 @@ namespace grmtest
 		ok &= keepsWhatItIsAsked();
 		ok &= listensToAnother();
 		ok &= drumsAreStruck();
+		ok &= growsWithItsIntensity();
+		ok &= leavesRoom();
+		ok &= goesOnFromWhatIsThere();
 		return ok & sessionKeepsTheKey();
 	}
 }

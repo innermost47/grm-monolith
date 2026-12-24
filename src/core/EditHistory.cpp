@@ -61,6 +61,7 @@ namespace instrument
 			return false;
 		lastSeries = 0;
 		processor.dicePads().stopAll();
+		processor.getSequencerData().diceAuto.store(false);
 		if (redo ? cursor == actions.size() : cursor == 0)
 			return false;
 		const juce::ScopedValueSetter<bool> guard(applying, true);

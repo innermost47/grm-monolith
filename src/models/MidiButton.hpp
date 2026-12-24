@@ -11,6 +11,8 @@ namespace instrument::midibutton
 		Play,
 		Record,
 		DiceAll,
+		DiceAuto,
+		WaveRest,
 		Launch, // of the first track, then the others
 		Dice = Launch + place::SEATED,
 		Arm = Dice + place::SEATED,
@@ -20,7 +22,7 @@ namespace instrument::midibutton
 	};
 	constexpr int NONE = -1;
 	constexpr bool isDice(int button) { return button == DiceAll || (button >= Dice && button < Arm); }
-	constexpr bool isLasting(int button) { return button < Bank; } // on until it is off: it may follow the pad, or be turned over by each hit
+	constexpr bool isLasting(int button) { return button < Bank && button != WaveRest; } // on until it is off: it may follow the pad, or be turned over by each hit
 
 	// What a message did to one of them.
 	struct Press

@@ -14,6 +14,7 @@ namespace instrument
 		static constexpr int ALONE = -1;
 		std::atomic<int> what{DrawAll}, track{ALONE}, beside{DrawAnswers}; // track: the one that is listened to
 		std::atomic<bool> follow{false};								   // drawn again each time that one is (DrawPlan)
+		std::atomic<bool> wave{false};									   // its intensity goes with the common wave (DiceWave)
 		bool follows(int other) const { return follow.load() && track.load() == other; }
 	};
 }

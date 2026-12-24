@@ -28,6 +28,7 @@ namespace instrument
 		void captureMappings();
 		void beginSequence(int scene = -1);
 		void endSequence(int series = 0); // the changes that have the same one, back to back, are undone together
+		int newSeries() { return ++series; }
 		bool isBusy() const; // a hand is at work, or an undo
 		void choosePreset(int program);
 		// One step, however many parameters move. An instrument that was picked meanwhile is for the pattern in sight, its other patterns
@@ -82,7 +83,7 @@ namespace instrument
 		Mappings previousMappings;
 		std::optional<SequenceEdit> sequence;
 		std::shared_ptr<const SequenceEdit> seriesStart; // what the series under way gives back
-		int lastSeries = 0;
+		int lastSeries = 0, series = 0;
 		std::optional<PatternHold> hold; // of the patterns under the gesture
 		std::optional<Start> sound;		 // before the change under way
 		bool wholeScene = false;

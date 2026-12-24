@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include <atomic>
+#include <juce_audio_processors/juce_audio_processors.h>
+#include "models/DiceRegister.hpp"
+#include "models/DiceThrow.hpp"
+#include "models/SequencerData.h"
+
+namespace instrument
+{
+	// How intense the next notes drawn on a track are. Its knob says so or, on the wave that the tracks share, how high it goes there. A
+	// notch goes by when a track that has thrown on it throws again: tracks drawn together stay together. On the thread of the interface.
+	class DiceWave
+	{
+	public:
+		DiceWave(const juce::AudioProcessorValueTreeState &itsState, const SequencerData &sequencer) : state(itsState), data(sequencer) {}
+
+		void meet(unsigned tracks); // about to be drawn, one bit each
+		void turn();				// the next notch, unless nobody has thrown on this one
+		void rest();				// back to its start, going on from whatever the tracks have
+		bool starts() const { return waves > 0 && phase <= 0.0; } // a new one: everything may be new
+
+		double intensity(int track) const;
+		DiceThrow of(int track) const;
+		void thrown(int track);
+		DiceRegister &registerOf(int track) { return registers[static_cast<std::size_t>(track)]; }
+
+	private:
+		static constexpr int NEVER = -1;
+		double level() const; // 0 at rest, 1 on its crest
+		double setting(const juce::String &id) const { return state.getRawParameterValue(id)->load(); }
+		bool rides(int track) const { return data.tracks[static_cast<std::size_t>(track)].draw.wave.load(); }
+
+		const juce::AudioProcessorValueTreeState &state;
+		const SequencerData &data;
+		double phase = 0.0; // in the wave, 0 to 1
+		int waves = 0;		// gone by
+		unsigned drawn = 0; // on this notch
+		std::array<DiceRegister, SEQ_TRACKS> registers{};
+		std::array<int, SEQ_TRACKS> themes = [] { std::array<int, SEQ_TRACKS> none; none.fill(NEVER); return none; }(); // the wave each one last threw in
+	};
+}

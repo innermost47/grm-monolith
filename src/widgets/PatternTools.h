@@ -7,14 +7,18 @@
 #include "DrawMenu.h"
 #include "IconButton.h"
 #include "KeyChoice.h"
+#include "ParamKnob.h"
 #include "SlotMenu.h"
 
 // What is done to the pattern a track shows, under its keys: copy it, paste over it, clone it, draw its notes at random, clear it;
+// how intense the draw is, and whether it rides the wave;
 // the key they are drawn in and what they listen to; then move all of it by an octave or a semitone. Where there is no room for a row, those above it stay.
-class PatternTools final : public juce::Component
+class PatternTools final : public juce::Component, private FrameClock::Listener
 {
 public:
 	PatternTools(UiContext &context, int module);
+
+	~PatternTools() override;
 
 	std::function<void(SlotMenu::Act)> onAct;
 	std::function<void(int semitones)> onTranspose;
@@ -26,11 +30,13 @@ public:
 	KeyChoice &getKey() { return key; }
 	DrawMenu &getRules() { return rules; }
 
-	void paint(juce::Graphics &g) override;
 	void resized() override;
 
 private:
-	static constexpr int COLUMNS = 5, ROWS = 3;
+	void frame(double elapsedSeconds) override;
+	UiContext &ui;
+	std::atomic<bool> &rides;
+	static constexpr int COLUMNS = 6, ROWS = 3;
 	int rows() const;
 	juce::Rectangle<int> cell(int row, int column) const;
 
@@ -38,5 +44,7 @@ private:
 	KeyChoice key;
 	DrawMenu rules;
 	IconButton octaveDown, down, up, octaveUp;
+	IconButton wave; // the track rides it
+	ParamKnob intensity;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternTools)
 };

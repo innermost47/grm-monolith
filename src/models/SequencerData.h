@@ -8,6 +8,7 @@
 #include <numeric>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
+#include "core/DiceConstants.hpp"
 #include "core/PatternStore.h"
 #include "core/PhraseBank.h"
 #include "core/SceneSounds.h"
@@ -61,6 +62,10 @@ namespace instrument
 		KnobsHold knobs; // whose sound the parameters are
 		// The instruments that the patterns of a scene have: those that are heard, or else those that were chosen.
 		Lineup lineupIn(int scene) const;
+		std::atomic<bool> diceAuto{false};					// dice that throw by themselves (AutoDice). Never saved: opening a song would write over it.
+		std::atomic<int> diceEvery{dice::USUAL_EVERY};		// bars
+		std::atomic<bool> waveStops{true};					// a stop takes the wave back to its start; else it waits there
+		std::atomic<bool> waveRest{false};					// somebody asks it now (AutoDice)
 		std::atomic<bool> isPlaying{false};
 		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a scene is launched
 		std::atomic<float> bpm{120.0f};

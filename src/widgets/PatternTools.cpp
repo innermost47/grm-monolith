@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PatternTools.h"
+#include "../PluginProcessor.h"
 #include "../core/CoreConstants.hpp"
+#include "../core/DiceConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
 #include "MidiButtonMenu.h"
@@ -12,11 +14,13 @@ namespace
 }
 
 PatternTools::PatternTools(UiContext &context, int module)
-	: copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
+	: ui(context), rides(context.processor.getSequencerData().tracks[static_cast<std::size_t>(module)].draw.wave), copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
 	  clone(ui::IconId::duplicate, "Clone this pattern into the next free one"), dice(ui::IconId::stepsDice, "Draw at random, in the key below"), clear(ui::IconId::eraser, "Clear this pattern"),
 	  key(context, instrument::ParameterRegistry::modulePrefix(module)), rules(context, module),
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
-	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up")
+	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up"),
+	  wave(ui::IconId::diceWave, "Ride the wave: each throw goes on from the one before, up to its knob, then down again, with the other tracks that ride it"),
+	  intensity(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::INTENSITY_ID, ui::moduleColour(module), ParamKnob::Value::Hidden)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
 	setName(prefix + "pattern_tools");
@@ -43,6 +47,29 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(down, "pattern_down", moves(-1));
 	add(up, "pattern_up", moves(1));
 	add(octaveUp, "pattern_octave_up", moves(instrument::OCTAVE_SEMITONES));
+	add(wave, "dice_rides", [this] { rides.store(!rides.load()); frame(0.0); });
+	wave.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
+	wave.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
+	intensity.setCaption("Dice intensity");
+	intensity.setHelp("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");
+	intensity.setText([](double value) { return juce::String(juce::roundToInt(100.0 * value)) + " %"; });
+	intensity.setMover([this, module]() -> std::optional<float>
+	{
+		if (!rides.load())
+			return {};
+		return static_cast<float>(ui.processor.diceWave().intensity(module));
+	});
+	addAndMakeVisible(intensity);
+	ui.frames.add(this);
+	frame(0.0);
+}
+
+PatternTools::~PatternTools() { ui.frames.remove(this); }
+
+void PatternTools::frame(double)
+{
+	if (wave.getToggleState() != rides.load())
+		wave.setToggleState(rides.load(), juce::dontSendNotification);
 }
 
 void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)
@@ -54,6 +81,8 @@ void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool mo
 	clear.setEnabled(offer.clear);
 	dice.setEnabled(draws);
 	rules.setEnabled(draws);
+	wave.setEnabled(draws);
+	intensity.setEnabled(draws);
 	key.setEnabled(draws && inKey);
 	for (auto *button : {&octaveDown, &down, &up, &octaveUp})
 		button->setEnabled(offer.clear && moves);
@@ -77,24 +106,20 @@ juce::Rectangle<int> PatternTools::cell(int row, int column) const
 void PatternTools::resized()
 {
 	int column = 0;
-	for (auto *button : {&copy, &paste, &clone, &dice, &clear})
+	for (auto *button : {&copy, &paste, &clone, &clear})
 		button->setBounds(cell(0, column++));
+	dice.setBounds(cell(0, column).getUnion(cell(0, column + 1)));
 	key.setVisible(rows() > 1);
-	key.setBounds(cell(1, 0).getUnion(cell(1, COLUMNS - 2)));
+	key.setBounds(cell(1, 0).getUnion(cell(1, 3)));
 	rules.setVisible(rows() > 1);
-	rules.setBounds(cell(1, COLUMNS - 1));
-	for (const auto &[button, place] : {std::pair{&octaveDown, 0}, {&down, 1}, {&up, 3}, {&octaveUp, 4}})
+	rules.setBounds(cell(1, 4));
+	intensity.setVisible(rows() > 1);
+	intensity.setBounds(cell(1, 5).getUnion(cell(rows() - 1, 5)));
+	wave.setVisible(rows() > 2);
+	wave.setBounds(cell(2, 4));
+	for (const auto &[button, place] : {std::pair{&octaveDown, 0}, {&down, 1}, {&up, 2}, {&octaveUp, 3}})
 	{
 		button->setVisible(rows() > 2);
 		button->setBounds(cell(2, place));
 	}
-}
-
-void PatternTools::paint(juce::Graphics &g)
-{
-	if (rows() < ROWS)
-		return;
-	g.setColour(juce::Colour(ui::palette().mediumGrey));
-	g.setFont(juce::FontOptions(ui::Typography{}.small));
-	g.drawFittedText("Pitch", cell(2, 2), juce::Justification::centred, 1, 0.8f);
 }

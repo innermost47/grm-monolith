@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ParameterRegistry.h"
 #include "core/BodyConstants.hpp"
+#include "core/DiceConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
@@ -568,6 +569,13 @@ namespace instrument
 				}
 			addAssembly(p);
 			addPadBlows(p);
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(i) + dice::INTENSITY_ID, "Dice Intensity", 0.0f, 1.0f, 0.5f, ""));
+				p.back().session = true;
+			}
+			p.push_back(ParamDef::LogFloat(dice::WAVE_ID, "Dice Wave", dice::LEAST_WAVE, dice::MOST_WAVE, dice::USUAL_WAVE, "throws"));
+			p.back().session = true;
 			return p;
 		}();
 

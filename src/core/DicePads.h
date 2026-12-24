@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "core/LoopWatch.h"
 #include "core/MidiDeck.h"
 #include "core/NoteDice.h"
 
@@ -21,27 +22,18 @@ namespace instrument
 	private:
 		struct Dice
 		{
-			bool turning = false, thrown = false; // for the loop to come
-			unsigned waiting = 0;				  // hits, while a hand holds something
+			bool turning = false;
+			unsigned waiting = 0; // hits, while a hand holds something
 			int series = 0;
-			double last = 0.0;
+			LoopWatch loop;
 		};
-		struct Turn
-		{
-			double place = 0.0;
-			bool ends = false; // nearly
-			bool plays = false;
-		};
-		static constexpr double LEAD = 0.06; // s
 		DrawPlan planOf(int button) const;
 		void act(int button);
-		bool isDue(int button);
-		Turn turnOf(int button) const;
+		LoopTurn turnOf(int button) const;
 		Dice &at(int button) { return dice[static_cast<std::size_t>(button)]; }
 		const Dice &at(int button) const { return dice[static_cast<std::size_t>(button)]; }
 		GrmMonolithAudioProcessor &processor;
 		MidiDeck &deck;
 		std::array<Dice, midibutton::Arm> dice;
-		int series = 0;
 	};
 }
