@@ -9,6 +9,7 @@
 #include "services/UpdateChecker.h"
 #include "style/Theme.hpp"
 #include "widgets/Desk.h"
+#include "widgets/LearnMark.h"
 #include "widgets/Modal.h"
 #include "widgets/ProjectFlow.h"
 #include "widgets/WindowSize.h"
@@ -35,6 +36,7 @@ public:
 	void syncFullScreen();
 	void dressWindow(); // the title bar of the standalone wears the look of the project
 	void frame(double timestampSec); // one screen refresh
+	UiContext &shared() { return context; }
 
 	// A newer release of the plugin, told in a dialog over the window (UpdateChecker finds it, once per host).
 	void showUpdate(const instrument::Release &release);
@@ -76,6 +78,7 @@ private:
 	double lastFrame = 0.0, blinkAge = 0.0;
 	juce::Component contentRoot;
 	std::unique_ptr<ProjectFlow> project; // of the standalone; none inside a DAW
+	LearnMark learnMark; // of the button that waits for its pad
 	std::unique_ptr<Desk> desk;
 	std::unique_ptr<HomePanel> home, retiredHome;
 	std::unique_ptr<Visit> visit, retiredVisit;

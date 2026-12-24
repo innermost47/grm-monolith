@@ -219,7 +219,10 @@ void TrackLane::frame(double)
 		repaint();
 	}
 	if (tools.isVisible())
+	{
 		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, data.shown(module)), !kit.plays(), !watcher.playsItself(), RandomNotes::followers(ui, module));
+		tools.setTurning(ui.processor.dicePads().isTurning(instrument::midibutton::Dice + module));
+	}
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);
@@ -562,7 +565,7 @@ void TrackLane::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheel
 	edit([&]
 	{
 		if (noteBounds(step).contains(e.position))
-			state.note.store(kit.plays() ? DrumKit::keyOf(kit.nextPad(instrument::Drums::padOf(state.note.load()), way > 0 ? 1 : -1))
+			state.note.store(kit.plays() ? instrument::DrumKit::keyOf(kit.nextPad(instrument::Drums::padOf(state.note.load()), way > 0 ? 1 : -1))
 									 : juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, state.note.load() + way));
 		else if (state.gate.load())
 		{
@@ -588,7 +591,7 @@ void TrackLane::openStep(int index)
 	if (kit.plays())
 	{
 		auto pads = std::make_unique<StepPads>(ui, module, instrument::Drums::padOf(step.note.load())); // it stays open: one looks for a stroke by ear
-		pads->onPick = [write](int pad) { write(DrumKit::keyOf(pad)); };
+		pads->onPick = [write](int pad) { write(instrument::DrumKit::keyOf(pad)); };
 		notes = std::move(pads);
 	}
 	else

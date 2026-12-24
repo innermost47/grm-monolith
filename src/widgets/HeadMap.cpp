@@ -10,7 +10,7 @@ namespace
 	constexpr int CIRCLES = 4;
 }
 
-HeadMap::HeadMap(UiContext &context, int m) : ui(context), module(m), kit(context, m)
+HeadMap::HeadMap(UiContext &context, int m) : ui(context), module(m), kit(context.processor, m)
 {
 	setName("Drum head");
 	setTooltip("Where each pad lands on the head. Each can be pulled towards the centre or the rim.");

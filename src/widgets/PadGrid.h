@@ -3,7 +3,8 @@
 #pragma once
 #include <functional>
 #include <memory>
-#include "DrumKit.h"
+#include "../core/DrumKit.h"
+#include "UiContext.h"
 #include "HeldKey.h"
 #include "../models/PadStrokes.hpp"
 
@@ -20,7 +21,7 @@ public:
 	std::function<bool()> isHeard = [] { return true; }; // whether a click plays the pad, or only takes it
 	void choose(int pad);
 	void sound(int pad); // one short stroke, as a click in its middle
-	const DrumKit &getKit() const { return kit; }
+	const instrument::DrumKit &getKit() const { return kit; }
 	int getChosen() const { return chosen; }
 	float glowOf(int pad) const { return glow[static_cast<std::size_t>(pad)]; }
 	juce::Rectangle<float> padBounds(int pad) const;
@@ -42,7 +43,7 @@ private:
 
 	UiContext &ui;
 	const int module;
-	const DrumKit kit;
+	const instrument::DrumKit kit;
 	std::array<float, static_cast<std::size_t>(instrument::DRUM_PADS)> glow{};
 	instrument::PadStrokes seen; // those played before this view opened light nothing
 	unsigned long long drawn = 0;

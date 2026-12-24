@@ -91,6 +91,12 @@ namespace instrument
 		refresh();
 	}
 
+	const MidiDevice *MidiRoutes::deviceOf(int source) const
+	{
+		const int index = source - FIRST_DEVICE;
+		return juce::isPositiveAndBelow(index, known.size()) ? &known.getReference(index) : nullptr;
+	}
+
 	juce::String MidiRoutes::nameOf(int source) const
 	{
 		return source == HOST ? juce::String("The DAW") : known[source - FIRST_DEVICE].name;

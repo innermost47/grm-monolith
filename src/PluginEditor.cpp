@@ -15,12 +15,14 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 			  [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); },
 			  [this](instrument::MainView view, int module) { desk->show(view, module); },
 			  [this](const juce::String &id) { desk->touched(id); },
-			  [this] { showHome(); }},
+			  [this] { showHome(); },
+			  [this](juce::Component &target, juce::Rectangle<int> area) { learnMark.put(target, area); }},
 	  vblankAttachment(this, [this](double timestampSec) { frame(timestampSec); })
 {
 	light.rest(*processor.readBodies(true));
 	contentRoot.setName(ui::CONTENT_NAME);
 	addAndMakeVisible(contentRoot);
+	contentRoot.addChildComponent(learnMark);
 	tips.setInterceptsMouseClicks(false, false);
 	tips.setAlwaysOnTop(true);
 	tooltipWindow.setOpaque(false); // its corners are round
@@ -44,7 +46,6 @@ GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 {
 	StepEditor::close(*this);
 	dress();
-	processor.take().finish();
 	if (sizePreference != juce::File{} && getLocalBounds() != initialSize && getWidth() >= MIN_WINDOW_WIDTH && getHeight() >= MIN_WINDOW_HEIGHT)
 	{
 		juce::XmlElement size("EditorSize");
@@ -133,7 +134,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	processor.followRolls(); // before anybody draws them
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());
-	processor.take().advance();
+	processor.followTake();
 	sequence.advance();
 	light.take(processor.readLight(), elapsed);
 	if (const auto *bodies = processor.readBodies())
@@ -146,6 +147,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 		context.blink = !context.blink;
 	}
 	frames.tell(elapsed);
+	learnMark.follow(processor.getMidiLearnManager().buttons().learned() >= 0, context.blink);
 }
 
 bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
@@ -154,6 +156,11 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 	if (!host && (key == juce::KeyPress::F11Key || (key == juce::KeyPress::escapeKey && isFullScreen())))
 	{
 		toggleFullScreen();
+		return true;
+	}
+	if (auto &buttons = processor.getMidiLearnManager().buttons(); key == juce::KeyPress::escapeKey && buttons.learned() >= 0)
+	{
+		buttons.cancel();
 		return true;
 	}
 	const auto command = juce::ModifierKeys::commandModifier;

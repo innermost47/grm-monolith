@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
+#include <functional>
 #include <optional>
 #include "../models/ui.hpp"
 
@@ -34,13 +35,20 @@ public:
 	void setFaint(bool isFaint) { faint = isFaint; }
 	bool isFaint() const { return faint; }
 
+	std::function<void()> onMenu; // a right click opens it, and does not press the button
+	std::function<juce::String()> moreTip; // said after the tooltip, as things are now
+	juce::String getTooltip() override;
+	void mouseDown(const juce::MouseEvent &e) override;
+	void mouseDrag(const juce::MouseEvent &e) override;
+	void mouseUp(const juce::MouseEvent &e) override;
+
 protected:
 	void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
 
 private:
 	ui::IconId icon;
 	std::optional<ui::IconId> iconWhenOn;
-	bool waiting = false, lit = false, faint = false;
+	bool waiting = false, lit = false, faint = false, inMenu = false;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(IconButton)
 };

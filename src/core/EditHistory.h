@@ -27,7 +27,8 @@ namespace instrument
 		void invalidate() { resetRequested.store(true); }
 		void captureMappings();
 		void beginSequence(int scene = -1);
-		void endSequence();
+		void endSequence(int series = 0); // the changes that have the same one, back to back, are undone together
+		bool isBusy() const; // a hand is at work, or an undo
 		void choosePreset(int program);
 		// One step, however many parameters move. An instrument that was picked meanwhile is for the pattern in sight, its other patterns
 		// keep theirs (PatternInstruments): those of these modules (one bit each) were picked whatever has changed.
@@ -41,7 +42,12 @@ namespace instrument
 
 	private:
 		using Action = std::function<void(bool)>;
-		using Mappings = std::vector<int>;
+		struct Mappings
+		{
+			std::vector<int> knobs;
+			MidiButtons::Links buttons;
+			bool operator==(const Mappings &o) const { return knobs == o.knobs && buttons == o.buttons; }
+		};
 		// The sound before a change, and the patterns it was made on: they stay in sight meanwhile.
 		struct Start
 		{
@@ -75,6 +81,8 @@ namespace instrument
 		std::atomic<bool> resetRequested{false};
 		Mappings previousMappings;
 		std::optional<SequenceEdit> sequence;
+		std::shared_ptr<const SequenceEdit> seriesStart; // what the series under way gives back
+		int lastSeries = 0;
 		std::optional<PatternHold> hold; // of the patterns under the gesture
 		std::optional<Start> sound;		 // before the change under way
 		bool wholeScene = false;

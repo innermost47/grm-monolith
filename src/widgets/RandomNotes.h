@@ -4,19 +4,16 @@
 #include "../core/DrawPlan.h"
 #include "UiContext.h"
 
-// The dice: notes drawn at random on a track, in the key of the sequencer, or among the strokes of a drum. They write its steps, or the
-// notes of its phrase, whose curves stay. The tracks that follow it are drawn after it (DrawPlan); one undo takes everything back. They
-// write over what they drew themselves without a word, and ask before the notes of a phrase that a hand wrote go.
+// The dice of the window (NoteDice). They never ask, even over handwritten notes: one undo gives those back. Dice that a pad keeps
+// throwing (DicePads) stop instead.
 class RandomNotes
 {
 public:
 	static bool canDraw(UiContext &context, instrument::PatternId pattern);
-	static void roll(UiContext &context, juce::Component &asked, int track);
-	static void rollAll(UiContext &context, juce::Component &asked); // every track that plays its steps, or has a blank roll
+	static void roll(UiContext &context, juce::Component &shown, int track);
+	static void rollAll(UiContext &context, juce::Component &shown); // every track that plays its steps, or has a blank roll
 	static juce::String followers(UiContext &context, int track);	 // "Beta, Gamma": who would be drawn with it, now
 
 private:
-	static instrument::DrawPlan plan(UiContext &context, const instrument::DrawPlan::Order &asked);
-	static void run(UiContext &context, juce::Component &asked, const instrument::DrawPlan &plan);
-	static void draw(UiContext &context, instrument::PatternId pattern, const instrument::DrawPlan &plan);
+	static void run(UiContext &context, juce::Component &shown, int button, const instrument::DrawPlan &plan);
 };

@@ -93,7 +93,7 @@ private:
 	StepSheet &steps;
 	ModuleControlWatcher watcher;
 	const StepHand hand;
-	const DrumKit &kit; // of the hand
+	const instrument::DrumKit &kit; // of the hand
 	StepPen pen;
 	FoldButton fold;
 	InstrumentName instrument;

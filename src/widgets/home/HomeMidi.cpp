@@ -26,7 +26,7 @@ void HomeMidi::refreshLater()
 
 void HomeMidi::forgetAll()
 {
-	Deletion::ask(ui, *this, "Forget the learned controls", juce::String("Forget what every controller moves?") + Deletion::UNDO, [this]
+	Deletion::ask(ui, *this, "Forget the learned controls", juce::String("Forget what every controller moves, and what every pad presses?") + Deletion::UNDO, [this]
 	{
 		processor.getMidiLearnManager().clearAll();
 		processor.edits().captureMappings();
@@ -41,8 +41,12 @@ void HomeMidi::refresh()
 	int count = 0;
 	for (int i = 0; i < learned.count(); ++i)
 		count += learned.getMappedCC(i) >= 0;
-	line("Learned controls", count == 0 ? juce::String("None yet. A right-click on a knob, then a move of a controller, links the two.") : juce::String(count) + (count == 1 ? " knob" : " knobs"));
-	if (count > 0)
+	const int pads = learned.buttons().count();
+	const auto counted = [](int many, const char *what) { return many == 0 ? juce::String() : juce::String(many) + " " + what + (many == 1 ? "" : "s"); };
+	juce::StringArray said{counted(count, "knob"), counted(pads, "button")};
+	said.removeEmptyStrings();
+	line("Learned controls", said.isEmpty() ? juce::String("None yet. A right-click on a knob or a button, then a move of a controller or a hit on a pad, links the two.") : said.joinIntoString(", "));
+	if (!said.isEmpty())
 		button("Forget them all", [this] { forgetAll(); });
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		place(juce::String(instrument::MODULE_NAMES[m]) + " is played by", std::make_unique<MidiRouteChoice>(ui, m));

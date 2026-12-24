@@ -4,6 +4,7 @@
 #include "../core/CoreConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
+#include "MidiButtonMenu.h"
 
 namespace
 {
@@ -32,6 +33,9 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(paste, "pattern_paste", acts(SlotMenu::Act::Paste));
 	add(clone, "pattern_clone", acts(SlotMenu::Act::Clone));
 	add(dice, "pattern_dice", [this] { if (onDice) onDice(); });
+	dice.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
+	dice.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
+	MidiButtonMenu::attach(context, dice, instrument::midibutton::Dice + module);
 	add(clear, "pattern_clear", acts(SlotMenu::Act::Clear));
 	addAndMakeVisible(key);
 	addAndMakeVisible(rules);
@@ -43,7 +47,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 
 void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)
 {
-	dice.setTooltip("Draw at random, in the key below" + (followers.isEmpty() ? juce::String() : ". Drawn after it, since they follow it: " + followers));
+	dice.setTooltip("Draw at random, in the key below" + (followers.isEmpty() ? juce::String() : ". Drawn after it, since they follow it: " + followers) + ".");
 	paste.setEnabled(offer.paste);
 	clone.setEnabled(offer.clone && offer.clear); // a blank one has nothing to give
 	copy.setEnabled(offer.clear);
@@ -53,6 +57,12 @@ void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool mo
 	key.setEnabled(draws && inKey);
 	for (auto *button : {&octaveDown, &down, &up, &octaveUp})
 		button->setEnabled(offer.clear && moves);
+}
+
+void PatternTools::setTurning(bool on)
+{
+	if (dice.getToggleState() != on)
+		dice.setToggleState(on, juce::dontSendNotification);
 }
 
 int PatternTools::rows() const { return juce::jlimit(1, ROWS, (getHeight() + GAP) / (LEAST_ROW + GAP)); }

@@ -28,6 +28,14 @@ namespace instrument
 		patterns = {};
 	}
 
+	void SequencerTake::forget()
+	{
+		tape.arm(false);
+		patterns = {};
+		takes = {};
+		before = {};
+	}
+
 	void SequencerTake::open()
 	{
 		for (int t = 0; t < SEQ_TRACKS; ++t)

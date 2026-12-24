@@ -22,6 +22,29 @@ void IconButton::setWaiting(bool isWaiting, bool nowLit)
 		repaint();
 }
 
+juce::String IconButton::getTooltip() { return juce::Button::getTooltip() + (moreTip ? moreTip() : juce::String()); }
+
+void IconButton::mouseDown(const juce::MouseEvent &e)
+{
+	inMenu = onMenu != nullptr && e.mods.isPopupMenu();
+	if (inMenu)
+		onMenu();
+	else
+		juce::Button::mouseDown(e);
+}
+
+void IconButton::mouseDrag(const juce::MouseEvent &e)
+{
+	if (!inMenu)
+		juce::Button::mouseDrag(e);
+}
+
+void IconButton::mouseUp(const juce::MouseEvent &e)
+{
+	if (!std::exchange(inMenu, false))
+		juce::Button::mouseUp(e);
+}
+
 void IconButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 {
 	if (auto* methods = dynamic_cast<LookAndFeelMethods*>(&getLookAndFeel()))

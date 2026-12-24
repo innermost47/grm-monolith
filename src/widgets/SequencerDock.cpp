@@ -3,6 +3,7 @@
 #include "SequencerDock.h"
 #include "ClipKeys.h"
 #include "Deletion.h"
+#include "MidiButtonMenu.h"
 #include "RandomNotes.h"
 #include "RollChoice.h"
 #include "../PluginProcessor.h"
@@ -19,7 +20,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), scenes(context),
 	  unfoldAll(ui::IconId::unfoldTracks, "Open every track"), foldAll(ui::IconId::foldTracks, "Fold every track on a line"),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
-	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, or has a blank roll, in one key"), eraser(ui::IconId::eraser, "Clear every track"),
+	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, or has a blank roll, in one key."), eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
 	  steps(data, context.processor.edits()), tracks(context, steps), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
 {
@@ -45,6 +46,9 @@ SequencerDock::SequencerDock(UiContext &context)
 	dice.setName("random_all");
 	eraser.setName("clear_all");
 	dice.onClick = [this] { RandomNotes::rollAll(ui, *this); };
+	dice.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().gold));
+	dice.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
+	MidiButtonMenu::attach(ui, dice, instrument::midibutton::DiceAll);
 	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track, in the patterns that are shown?" + juce::String(Deletion::UNDO), [this, change] { change([this] { data.clearAll(); }); }, "Clear"); };
 	whole.setName("Every track");
 	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
@@ -157,6 +161,8 @@ void SequencerDock::followModule()
 
 void SequencerDock::frame(double)
 {
+	if (const bool turning = ui.processor.dicePads().isTurning(instrument::midibutton::DiceAll); dice.getToggleState() != turning)
+		dice.setToggleState(turning, juce::dontSendNotification);
 	followModule();
 	const bool another = tracks.follow();
 	const int worked = phraseEditor.isOpen() ? phraseEditor.openedTrack() : ui.view.module.load();

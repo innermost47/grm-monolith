@@ -9,7 +9,7 @@ namespace
 	constexpr float PADS = 0.56f; // of the width
 }
 
-PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context, module), grid(context, module), map(context, module), settings(context, module), echo(kit)
+PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context.processor, module), grid(context, module), map(context, module), settings(context, module), echo(kit)
 {
 	echo.onStrike = [this](int pad) { grid.sound(pad); };
 	grid.isHeard = [this] { return ui.view.padsHeard.load(); };
@@ -23,7 +23,7 @@ PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context, m
 	addAndMakeVisible(grid);
 	addAndMakeVisible(map);
 	addAndMakeVisible(settings);
-	choose(DrumKit(context, module).playing(DrumKit::keyOf(0)) - DrumKit::keyOf(0));
+	choose(instrument::DrumKit(context.processor, module).playing(instrument::DrumKit::keyOf(0)) - instrument::DrumKit::keyOf(0));
 	ui.frames.add(this);
 }
 

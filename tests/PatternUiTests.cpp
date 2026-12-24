@@ -137,14 +137,14 @@ int main(int argc, char **argv)
 		frames(*editor);
 	}
 
-	// In a phrase too: its notes, not its curves, and never those a hand wrote without asking.
+	// In a phrase too: its notes, not its curves, those a hand wrote too.
 	const auto id = data.shown(0);
 	auto phrase = PhraseEdit::fromSteps(data.steps(0), data.trackGrid(0));
 	phrase.curve(LfoForce) = {{0.0, 0.25f}, {2.0, 0.75f}};
 	const auto notes = phrase.notes;
 	data.phrases.set(id, phrase);
 	frames(*editor);
-	check(press(*editor, "m1_pattern_dice") && data.phrases.get(id)->notes == notes && answer(*editor, "Replace"), "it asks before it replaces the notes of a phrase");
+	check(press(*editor, "m1_pattern_dice") && question(*editor) == nullptr && data.phrases.get(id)->notes != notes, "it replaces the notes of a phrase without a question");
 	const auto drawn = data.phrases.get(id);
 	bool phraseInKey = !drawn->notes.empty() && drawn->notes != notes;
 	for (const auto &note : drawn->notes)

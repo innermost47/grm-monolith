@@ -132,7 +132,7 @@ int main()
 	s.dice(2); // both have something to lose
 	s.dice(1);
 	const auto itsTooltip = [&] { s.module(0); return named<IconButton>(*s.editor, "m1_pattern_dice")->getTooltip(); };
-	check(itsTooltip().endsWith("follow it: Beta") && !data.isEdited(alpha), "the dice of Alpha tell who comes with it, those of Beta leave Alpha as it is");
+	check(itsTooltip().contains("follow it: Beta.") && !data.isEdited(alpha), "the dice of Alpha tell who comes with it, those of Beta leave Alpha as it is");
 
 	// At rest.
 	const auto a = s.steps(alpha), b = s.steps(beta), g = s.steps(gamma);
@@ -165,7 +165,7 @@ int main()
 
 	// In a chain, each once and in its turn.
 	s.tell(2, {static_cast<int>(DrawMenu::Alone), DrawMenu::Other + 1, DrawMenu::Beside + DrawAlong, DrawMenu::Follow});
-	check(itsTooltip().endsWith("follow it: Beta, Gamma"), "Gamma follows Beta, which follows Alpha");
+	check(itsTooltip().contains("follow it: Beta, Gamma."), "Gamma follows Beta, which follows Alpha");
 	double along = 0.0;
 	for (int turn = 0; turn < TURNS; ++turn)
 	{
@@ -227,26 +227,13 @@ int main()
 		check(s.dice() && data.phrases.get(beta) == kept && s.steps(gamma) == after, drone ? "a drone does not follow, nor does its listener" : "a locked roll does not follow, nor does its listener");
 	}
 
-	// Notes that a hand wrote are asked for, by the name of their track.
+	// Notes that a hand wrote are drawn over at once: the dice never ask.
 	written(beta, false, false);
 	const auto mine = data.phrases.get(beta)->notes;
 	const auto a5 = s.steps(alpha);
 	s.dice();
-	auto *asked = question(*s.editor);
-	const bool named_ = asked != nullptr && findVisible<juce::Label>(*asked, [](const auto &label) { return label.getText().contains("Beta") && !label.getText().contains("Alpha"); }) != nullptr;
-	check(named_ && s.steps(alpha) == a5 && data.phrases.get(beta)->notes == mine, "the notes a hand wrote on Beta are asked for, by its name, before anything moves");
-	check(answer(*s.editor, "Cancel") && s.steps(alpha) == a5 && data.phrases.get(beta)->notes == mine, "refused, nothing has changed, not even Alpha");
-	s.dice();
-	check(answer(*s.editor, "Replace") && s.steps(alpha) != a5 && data.phrases.get(beta)->notes != mine, "accepted, both are drawn");
-	const auto dicedNotes = data.phrases.get(beta)->notes;
-	check(s.dice() && question(*s.editor) == nullptr && data.phrases.get(beta)->notes != dicedNotes, "what the dice drew is drawn again without a question");
-	s.undo();
-	check(s.dice() && question(*s.editor) == nullptr, "after an undo too");
-	auto touched = data.phrases.edit(beta);
-	touched.notes.front().velocity = 0.33f;
-	data.phrases.set(beta, touched);
-	s.dice();
-	check(answer(*s.editor, "Cancel"), "as soon as a hand has changed a note, it asks again");
+	check(question(*s.editor) == nullptr && s.steps(alpha) != a5 && data.phrases.get(beta)->notes != mine, "over the notes a hand wrote on Beta too, both are drawn, without a question");
+	check(s.undo() && s.steps(alpha) == a5 && data.phrases.get(beta)->notes == mine, "and one undo gives them back");
 	data.resetPattern(beta);
 	frames(*s.editor);
 

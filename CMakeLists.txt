@@ -314,7 +314,15 @@ grm_widen()
 target_sources(GrmMonolith PRIVATE
     ${GRM_CORE_SOURCES}
     src/core/ApvtsParameterSource.cpp
+    src/core/DicePads.cpp
+    src/core/DrumKit.cpp
+    src/core/MidiButtons.cpp
+    src/core/MidiDeck.cpp
     src/core/MidiLearnManager.cpp
+    src/core/NoteDice.cpp
+    src/core/RecordPad.cpp
+    src/core/SceneLaunch.cpp
+    src/core/TrackLaunch.cpp
     src/core/PresetManager.cpp
     src/core/ProjectContent.cpp
     src/core/ProjectManager.cpp
@@ -368,7 +376,6 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/home/HomeRows.cpp
     src/widgets/home/RecentLine.cpp
     src/widgets/home/StartCard.cpp
-    src/widgets/DrumKit.cpp
     src/widgets/PadGrid.cpp
     src/widgets/HeadMap.cpp
     src/widgets/DrawingHand.cpp
@@ -394,6 +401,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModuleDisc.cpp
     src/widgets/ModuleFold.cpp
     src/widgets/IconButton.cpp
+    src/widgets/LearnMark.cpp
+    src/widgets/MidiButtonMenu.cpp
     src/widgets/KeyboardDock.cpp
     src/widgets/KeyRangeSettings.cpp
     src/widgets/KeyRanges.cpp

@@ -2,12 +2,16 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "SceneSelector.h"
 #include "Deletion.h"
+#include "MidiButtonMenu.h"
 #include "../PluginProcessor.h"
 #include "../core/SceneBank.h"
+#include "../core/SceneLaunch.h"
 #include "../core/Tuning.h"
 #include "../style/BrushStroke.h"
 
+using instrument::MidiButtons;
 using instrument::SceneBank;
+namespace midibutton = instrument::midibutton;
 
 namespace
 {
@@ -50,18 +54,19 @@ SceneSelector::SceneSelector(UiContext &context)
 	{
 		const int scene = sceneAt(slot);
 		return "Scene " + juce::String(SceneBank::name(scene)) + juce::String(juce::CharPointer_UTF8(ui::LABEL_SEPARATOR)) + "key " + juce::String(instrument::Tuning::noteName(instrument::SEQ_SCENE_KEY_FIRST + scene)) +
-			". A tempo, a sound, and the patterns of every track. Right-click: copy, paste, clone or clear it.";
+			". A tempo, a sound, and the patterns of every track. Right-click: copy, paste, clone or clear it, MIDI Learn." +
+			(ui.processor.getMidiLearnManager().buttons().isLinked(midibutton::Slot + slot) ? MidiButtonMenu::tip(ui, midibutton::Slot + slot) : juce::String());
 	};
-	slots.onPick = [this](int slot) { seqData.liveMode.load() ? queueLaunch(sceneAt(slot)) : edit(sceneAt(slot)); };
+	slots.onPick = [this](int slot) { pick(sceneAt(slot)); };
 	slots.onMenu = [this](int slot) { showMenu(slot); };
 	addAndMakeVisible(slots);
-	shownBank = SceneBank::bankOf(seqData.editedScene.load());
+	drawnEdited = seqData.editedScene.load();
 	ui.frames.add(this);
 }
 
 SceneSelector::~SceneSelector() { ui.frames.remove(this); }
 
-int SceneSelector::sceneAt(int slot) const { return SceneBank::index(shownBank, slot); }
+int SceneSelector::sceneAt(int slot) const { return SceneBank::index(ui.view.sceneBank.load(), slot); }
 
 SlotLook SceneSelector::lookOf(int slot) const
 {
@@ -74,8 +79,12 @@ void SceneSelector::frame(double)
 	if (const bool live = seqData.liveMode.load(); liveButton.getToggleState() != live)
 		liveButton.setToggleState(live, juce::dontSendNotification);
 	const int edited = seqData.editedScene.load(), playing = seqData.playingScene.load();
-	if (std::exchange(drawnEdited, edited) != edited || std::exchange(drawnPlaying, playing) != playing)
+	const int before = std::exchange(drawnEdited, edited);
+	if (std::exchange(drawnBank, ui.view.sceneBank.load()) != ui.view.sceneBank.load() || before != edited)
+		scenesChanged();
+	else if (drawnPlaying != playing)
 		repaint();
+	drawnPlaying = playing;
 }
 
 void SceneSelector::resized()
@@ -96,7 +105,7 @@ void SceneSelector::paint(juce::Graphics &g)
 	for (int bank = 0; bank < banks.size(); ++bank)
 	{
 		const auto cell = banks.cell(bank);
-		const bool shown = bank == shownBank;
+		const bool shown = bank == ui.view.sceneBank.load();
 		g.setColour(juce::Colour(shown ? palette.charcoalLight : palette.charcoalDark));
 		g.fillRoundedRectangle(cell, CELL_CORNER);
 		g.setColour(juce::Colour(shown ? palette.warmWhite : palette.mediumGrey));
@@ -115,47 +124,43 @@ void SceneSelector::paint(juce::Graphics &g)
 
 void SceneSelector::mouseDown(const juce::MouseEvent &e)
 {
-	if (const int bank = banks.at(e.position); bank >= 0)
+	const int bank = banks.at(e.position);
+	if (bank < 0)
+		return;
+	if (e.mods.isPopupMenu())
+		MidiButtonMenu::show(ui, *this, banks.cell(bank).toNearestInt(), midibutton::Bank + bank);
+	else
 		showBank(bank);
+}
+
+juce::String SceneSelector::getTooltip()
+{
+	const int bank = banks.at(getMouseXYRelative().toFloat());
+	return bank < 0 ? juce::String() : MidiButtons::nameOf(midibutton::Bank + bank) + " of the scenes." + MidiButtonMenu::tip(ui, midibutton::Bank + bank);
 }
 
 void SceneSelector::showBank(int bank)
 {
-	shownBank = bank;
+	ui.view.sceneBank.store(bank);
 	slots.refresh();
 	repaint();
 }
 
 void SceneSelector::showSelectedBank() { showBank(SceneBank::bankOf(seqData.editedScene.load())); }
 
-void SceneSelector::queueLaunch(int scene)
+void SceneSelector::pick(int scene)
 {
-	if (!seqData.isPlaying.load() && !seqData.hostPlaying.load())
-	{
-		seqData.livePendingScene.store(-1);
-		seqData.requestedSound.store(scene);
-		seqData.selectScene(scene);
+	instrument::SceneLaunch::pick(seqData, scene);
+	if (seqData.editedScene.load() != drawnEdited)
 		scenesChanged();
-		return;
-	}
-	const int next = seqData.livePendingScene.load() == scene ? -1 : scene;
-	seqData.requestedSound.store(next >= 0 ? next : seqData.soundScene.load());
-	seqData.livePendingScene.store(next);
-}
-
-void SceneSelector::edit(int scene)
-{
-	if (scene == seqData.editedScene.load())
-		return;
-	seqData.selectScene(scene);
-	scenesChanged();
 }
 
 void SceneSelector::showMenu(int slot)
 {
 	const int scene = sceneAt(slot);
 	SlotMenu::show(slots, slot, {"Scene " + juce::String(SceneBank::name(scene)), clipboard.has_value(), SceneBank::cloneTarget(seqData, scene) >= 0, seqData.isEdited(scene)},
-		[this, scene](SlotMenu::Act wanted) { act(wanted, scene); });
+		[this, scene](SlotMenu::Act wanted) { act(wanted, scene); },
+		MidiButtonMenu::extra(ui, slots, slots.slotBounds(slot).toNearestInt(), midibutton::Slot + slot));
 }
 
 void SceneSelector::act(SlotMenu::Act wanted, int scene)
@@ -202,6 +207,7 @@ void SceneSelector::clear(int scene)
 
 void SceneSelector::scenesChanged()
 {
+	drawnEdited = seqData.editedScene.load();
 	slots.refresh();
 	repaint();
 	if (onScenesChanged)

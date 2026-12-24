@@ -18,8 +18,9 @@ namespace instrument
 
 		void start();
 		void finish();
+		void forget(); // another session is there: nothing of the former one is written in it
 		bool isOn() const { return patterns.front().valid(); }
-		void advance(); // once per refresh of the window
+		void advance(); // as often as the window refreshes, or more
 
 	private:
 		PatternId played(int track) const; // the one that is heard, or the one that is shown while nothing plays

@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <functional>
-#include "DrumKit.h"
+#include "../core/DrumKit.h"
+#include "UiContext.h"
 
 // The head of a drum from above: where each pad lands, from the centre to the rim. A mark is pulled in or out. The way round
 // says nothing: the sixteen are only spread out to be told apart.
@@ -29,7 +30,7 @@ private:
 
 	UiContext &ui;
 	const int module;
-	const DrumKit kit;
+	const instrument::DrumKit kit;
 	int chosen = 0;
 	juce::RangedAudioParameter *held = nullptr;
 	float grab = 0.0f, before = 0.0f; // where the hand took it, and where the pad was

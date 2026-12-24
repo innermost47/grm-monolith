@@ -37,6 +37,7 @@ namespace instrument
 		const juce::Array<MidiDevice> &devicesOf(int module) const { return chosen[static_cast<std::size_t>(module)]; } // none: every one
 		void choose(int module, juce::Array<MidiDevice> devices);
 		juce::String nameOf(int source) const;
+		const MidiDevice *deviceOf(int source) const; // nullptr for the host and for the window
 		int version() const { return versions; } // moves with each choice, for whoever shows it
 		std::unique_ptr<juce::XmlElement> toXml() const;
 		void fromXml(const juce::XmlElement *xml); // nullptr: an older session, where every controller plays every module

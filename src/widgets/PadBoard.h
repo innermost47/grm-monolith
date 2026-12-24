@@ -18,7 +18,7 @@ private:
 	void frame(double elapsedSeconds) override;
 	void choose(int pad);
 	UiContext &ui;
-	const DrumKit kit;
+	const instrument::DrumKit kit;
 	PadGrid grid;
 	HeadMap map;
 	PadSettings settings;

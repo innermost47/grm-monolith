@@ -14,7 +14,7 @@ namespace
 	constexpr float GLOW_OUT = 0.01f, TURNS_DARK = 0.55f, SOFTEST = 0.35f;
 }
 
-PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(context, m), seen(context.processor.padStrokes(m)), hand(context, m)
+PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(context.processor, m), seen(context.processor.padStrokes(m)), hand(context, m)
 {
 	setName("Pads");
 	ui.frames.add(this);
@@ -49,7 +49,7 @@ void PadGrid::choose(int pad)
 void PadGrid::sound(int pad)
 {
 	if (kit.plays())
-		hand.press(DrumKit::keyOf(pad), 0.5f * (SOFTEST + 1.0f), STROKE_SECONDS);
+		hand.press(instrument::DrumKit::keyOf(pad), 0.5f * (SOFTEST + 1.0f), STROKE_SECONDS);
 }
 
 void PadGrid::refresh(double elapsedSeconds)
@@ -89,7 +89,7 @@ void PadGrid::paintPad(juce::Graphics &g, int pad) const
 	auto foot = text.removeFromBottom(juce::jmax(side, 1.3f * type.small));
 	g.setFont(juce::FontOptions(type.small));
 	g.setColour(juce::Colour(dark ? p.obsidian : p.mediumGrey));
-	g.drawText(juce::String(instrument::Tuning::noteName(DrumKit::keyOf(pad))), foot, juce::Justification::centredLeft, false);
+	g.drawText(juce::String(instrument::Tuning::noteName(instrument::DrumKit::keyOf(pad))), foot, juce::Justification::centredLeft, false);
 	if (!used)
 		return;
 	g.setFont(juce::FontOptions(type.regular, juce::Font::bold));
@@ -115,7 +115,7 @@ void PadGrid::mouseMove(const juce::MouseEvent &e)
 {
 	const int pad = padAt(e.position);
 	const auto stroke = pad >= 0 ? kit.stroke(pad) : instrument::DrumStroke{};
-	setTooltip(pad >= 0 && kit.plays() && stroke.plays() ? kit.nameOf(pad) + ", " + instrument::Tuning::noteName(DrumKit::keyOf(pad)) + ". A double-click on its name, or a right-click, calls it otherwise." : juce::String());
+	setTooltip(pad >= 0 && kit.plays() && stroke.plays() ? kit.nameOf(pad) + ", " + instrument::Tuning::noteName(instrument::DrumKit::keyOf(pad)) + ". A double-click on its name, or a right-click, calls it otherwise." : juce::String());
 }
 
 void PadGrid::mouseDown(const juce::MouseEvent &e)
@@ -128,7 +128,7 @@ void PadGrid::mouseDown(const juce::MouseEvent &e)
 		return rename(pad);
 	const auto area = padBounds(pad);
 	if (isHeard())
-		hand.press(DrumKit::keyOf(pad), juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f));
+		hand.press(instrument::DrumKit::keyOf(pad), juce::jmap((e.position.y - area.getY()) / area.getHeight(), SOFTEST, 1.0f));
 	if (onPress)
 		onPress(pad);
 }

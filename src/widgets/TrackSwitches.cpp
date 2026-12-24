@@ -3,6 +3,8 @@
 #include "TrackSwitches.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
+#include "../core/TrackLaunch.h"
+#include "MidiButtonMenu.h"
 #include "TrackHead.hpp"
 
 TrackSwitches::TrackSwitches(UiContext &context, int m)
@@ -22,6 +24,7 @@ TrackSwitches::TrackSwitches(UiContext &context, int m)
 	};
 	auto &track = data.tracks[static_cast<std::size_t>(module)];
 	add(launch, "launch", ui::moduleColour(module), [this] { start(); });
+	MidiButtonMenu::attach(ui, launch, instrument::midibutton::Launch + module);
 	add(solo, "solo", juce::Colour(ui::palette().gold), [this, &track] { turn(track.solo); });
 	add(mute, "mute", juce::Colour(ui::palette().warmWhite), [this, &track] { turn(track.mute); });
 	ui.frames.add(this);
@@ -42,25 +45,8 @@ void TrackSwitches::turn(std::atomic<bool> &on)
 
 void TrackSwitches::start()
 {
-	auto &track = data.tracks[static_cast<std::size_t>(module)];
-	const bool atRest = !rolling();
-	if (atRest && ui.modules.of(module).playsItself())
-	{
-		const bool wanted = !track.alone.load();
-		track.alone.store(wanted);
-		if (wanted) // it goes on when the transport starts
-		{
-			track.requested.store(true);
-			track.running.store(true);
-		}
-	}
-	else
-	{
-		const bool wanted = !track.requested.load();
-		track.requested.store(wanted);
-		if (atRest)
-			track.running.store(wanted);
-	}
+	const bool itself = ui.modules.of(module).playsItself();
+	instrument::TrackLaunch::set(data, module, rolling(), itself, !instrument::TrackLaunch::isOn(data, module, rolling(), itself));
 	refresh();
 }
 
@@ -72,7 +58,7 @@ void TrackSwitches::refresh()
 		if (button.getToggleState() != on)
 			button.setToggleState(on, juce::dontSendNotification);
 	};
-	show(launch, ui.modules.of(module).playsItself() && !rolling() ? track.alone.load() : track.requested.load());
+	show(launch, instrument::TrackLaunch::isOn(data, module, rolling(), ui.modules.of(module).playsItself()));
 	show(solo, track.solo.load());
 	show(mute, track.mute.load());
 	launch.setWaiting(rolling() && track.requested.load() != track.running.load(), ui.beat.lit());

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <memory>
-#include "DrumKit.h"
+#include "../core/DrumKit.h"
 #include "PadKnobs.h"
 #include "ParamMenu.h"
 
@@ -21,7 +21,7 @@ private:
 	juce::String nameOf(int choice) const;
 	UiContext &ui;
 	const int module;
-	const DrumKit kit;
+	const instrument::DrumKit kit;
 	int pad = -1;
 	std::unique_ptr<ParamMenu> stroke;
 	PadKnobs knobs;

@@ -14,6 +14,7 @@ namespace instrument
 		std::atomic<bool> alone{false}; // a tanpura that plays by itself, while the transport is at rest. Never saved.
 		std::atomic<bool> mute{false};
 		std::atomic<bool> solo{false}; // while any track is soloed, only soloed tracks play
+		std::atomic<bool> armed{false}; // a take writes in the armed tracks or, when none is, in the chosen one
 		DrawRules draw;
 	};
 }

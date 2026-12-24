@@ -6,6 +6,7 @@
 #include "core/NetworkSolver.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
+#include "core/SceneBank.h"
 #include "core/ViewMemory.h"
 #include "core/TouchConstants.hpp"
 #include "core/WheelConstants.hpp"
@@ -120,8 +121,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	: AudioProcessor(makeBuses()),
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
-	midiLearn(apvts),
 	routes(midiChannels(apvts)),
+	midiLearn(apvts, routes),
 	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
 	tunings(presetFolder.getChildFile(instrument::TuningLibrary::FOLDER)),
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
@@ -193,6 +194,8 @@ void GrmMonolithAudioProcessor::timerCallback()
 	syncSceneSound();
 	followRolls();
 	history.captureMappings();
+	dice.advance();
+	followTake();
 	if (startsAt && static_cast<std::int32_t>(solver->turns() - *startsAt) >= 0)
 	{
 		startsAt.reset();
@@ -201,6 +204,13 @@ void GrmMonolithAudioProcessor::timerCallback()
 #if GRM_LOAD_TRACE
 	loadTrace.write(presets.currentName(), openStems());
 #endif
+}
+
+void GrmMonolithAudioProcessor::followTake()
+{
+	const juce::ScopedLock guard(sessionLock);
+	recordPad.advance(midiLearn.buttons().triggers(instrument::midibutton::Record));
+	sequencerTake.advance();
 }
 
 void GrmMonolithAudioProcessor::followRolls()
@@ -503,6 +513,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		const auto msg = metadata.getMessage();
 		if (msg.getChannel() == 0)
 			return; // nothing here answers what is said to the whole system
+		if (instrument::midibutton::Press press; midiLearn.pressButton(source, msg, press))
+			return deck.press(press, transport.playing, host, engine.drones());
 		const unsigned hearing = routes.heard(source, msg.getChannel());
 		if (scenesMode)
 		{
@@ -674,6 +686,8 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 	routes.fromXml(parts.midiRoutes.get());
 	if (parts.view)
 		instrument::ViewMemory::fromXml(*parts.view, view);
+	view.sceneBank.store(instrument::SceneBank::bankOf(sequencer.editedScene.load()));
+	sequencerTake.forget();
 	history.invalidate();
 	rolls.forget();
 	return true;

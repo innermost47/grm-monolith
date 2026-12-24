@@ -11,7 +11,7 @@ namespace
 }
 
 StepHand::StepHand(UiContext &context, int module)
-	: drum(context, module), position(context.state.getRawParameterValue(juce::String(instrument::ParameterRegistry::modulePrefix(module)) + "pos"))
+	: drum(context.processor, module), position(context.state.getRawParameterValue(juce::String(instrument::ParameterRegistry::modulePrefix(module)) + "pos"))
 {
 }
 

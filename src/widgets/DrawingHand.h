@@ -4,7 +4,8 @@
 #include <memory>
 #include <vector>
 #include "../models/TouchLine.hpp"
-#include "DrumKit.h"
+#include "../core/DrumKit.h"
+#include "UiContext.h"
 #include "HeldKey.h"
 
 // The hand that plays a body on its own drawing: a string sounds where it is touched, a hand that goes across them sounds each
@@ -33,7 +34,7 @@ private:
 	UiContext &ui;
 	const int module;
 	const juce::String prefix;
-	const DrumKit kit;
+	const instrument::DrumKit kit;
 	std::vector<std::unique_ptr<HeldKey>> fingers;
 	juce::Point<float> last;
 	int note; // the last one the module gave

@@ -11,8 +11,8 @@ namespace instrument
 		constexpr float MIDI_CC_MAX_VALUE = 127.0f;
 	}
 
-	MidiLearnManager::MidiLearnManager(juce::AudioProcessorValueTreeState &apvts)
-		: paramToCC(ParameterRegistry::definitions().size())
+	MidiLearnManager::MidiLearnManager(juce::AudioProcessorValueTreeState &apvts, MidiRoutes &routes)
+		: pads(routes), paramToCC(ParameterRegistry::definitions().size())
 	{
 		for (auto &cc : paramToCC)
 			cc.store(-1);
@@ -48,6 +48,22 @@ namespace instrument
 		for (auto &cc : paramToCC)
 			cc.store(-1);
 		learningParamIndex.store(-1);
+		pads.clear();
+	}
+
+	bool MidiLearnManager::pressButton(int source, const juce::MidiMessage &msg, midibutton::Press &press)
+	{
+		if (msg.isController() && isValidIndex(learningParamIndex.load()))
+		{
+			pads.release(source, msg);
+			return false;
+		}
+		const bool taken = pads.take(source, msg, press);
+		if (press.learned && msg.isController())
+			for (auto &mapped : paramToCC)
+				if (mapped.load() == msg.getControllerNumber())
+					mapped.store(-1);
+		return taken;
 	}
 
 	void MidiLearnManager::processMidiMessage(const juce::MidiMessage &msg)
@@ -92,12 +108,14 @@ namespace instrument
 				mapXml->setAttribute("cc", cc);
 			}
 		}
+		pads.write(*learnXml);
 		return learnXml;
 	}
 
 	void MidiLearnManager::fromXml(const juce::XmlElement &learnXml)
 	{
 		clearAll();
+		pads.read(learnXml);
 		const auto &defs = ParameterRegistry::definitions();
 		for (auto *mapXml : learnXml.getChildIterator())
 		{

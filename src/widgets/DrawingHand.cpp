@@ -13,7 +13,7 @@
 using namespace instrument;
 
 DrawingHand::DrawingHand(UiContext &context, int m)
-	: ui(context), module(m), prefix(ParameterRegistry::modulePrefix(m)), kit(context, m), note(SEQ_DEFAULT_NOTES[m])
+	: ui(context), module(m), prefix(ParameterRegistry::modulePrefix(m)), kit(context.processor, m), note(SEQ_DEFAULT_NOTES[m])
 {
 }
 
@@ -100,7 +100,7 @@ void DrawingHand::pluck(const ui::TouchLine &line, float share)
 		return press(note, how);
 	const int pad = kit.plays() ? kit.padAt(share) : -1;
 	how.strikeZone = kit.zoneAt(pad, share);
-	press(pad >= 0 ? DrumKit::keyOf(pad) : note, how);
+	press(pad >= 0 ? instrument::DrumKit::keyOf(pad) : note, how);
 }
 
 void DrawingHand::press(int key, const StepTouch &how)

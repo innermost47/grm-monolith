@@ -140,6 +140,22 @@ namespace instrument
 			mixdown.landFaders();
 	}
 
+	unsigned Engine::drones() const
+	{
+		unsigned found = 0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			found |= model.modules[m].autoTanpura ? 1u << m : 0u;
+		return found;
+	}
+
+	unsigned Engine::hearing(int note) const
+	{
+		unsigned found = 0;
+		for (int p = 0; p < place::PLAYED; ++p)
+			found |= model.place(p).hearsKey(note) ? 1u << p : 0u;
+		return found;
+	}
+
 	PadStrokes Engine::padStrokes(int module) const
 	{
 		PadStrokes counts;

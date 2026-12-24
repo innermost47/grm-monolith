@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/MidiButtons.h"
+#include <algorithm>
+#include <string>
+#include <utility>
+#include "core/ParameterRegistry.h"
+#include "core/Tuning.h"
+
+namespace instrument
+{
+	namespace
+	{
+		constexpr int CHANNEL_AT = 7, SOURCE_AT = 11, CONTROL = 1 << 16; // the number is under them
+		constexpr int numberOf(int link) { return link & 0x7f; }
+		constexpr int channelOf(int link) { return (link >> CHANNEL_AT & 0xf) + 1; }
+		constexpr int sourceOf(int link) { return link >> SOURCE_AT & 0x1f; }
+		static_assert(MidiRoutes::SOURCES <= 32);
+		constexpr int PRESSED = 64, FULL = 127; // values of a controller
+		constexpr const char *TAG = "BUTTON", *ID = "id", *NOTE = "note", *CC = "cc", *CHANNEL = "channel", *DEVICE = "device", *DEVICE_NAME = "name", *TRIGGER = "trigger";
+	}
+
+	MidiButtons::MidiButtons(MidiRoutes &itsRoutes) : routes(itsRoutes) { clear(); }
+
+	int MidiButtons::packed(int source, const juce::MidiMessage &message)
+	{
+		const int number = message.isController() ? message.getControllerNumber() | CONTROL : message.getNoteNumber();
+		return number | (message.getChannel() - 1) << CHANNEL_AT | source << SOURCE_AT;
+	}
+
+	// A DAW does not say which controller speaks: there, and for what was linked there, the channel alone tells them apart.
+	bool MidiButtons::same(int link, int heard)
+	{
+		constexpr int WHAT = CONTROL | ((1 << SOURCE_AT) - 1);
+		return link >= 0 && (link & WHAT) == (heard & WHAT) && (sourceOf(link) == sourceOf(heard) || sourceOf(link) == MidiRoutes::HOST || sourceOf(heard) == MidiRoutes::HOST);
+	}
+
+	bool MidiButtons::take(int source, const juce::MidiMessage &message, midibutton::Press &press)
+	{
+		const bool control = message.isController();
+		if (source == MidiRoutes::WINDOW || (!control && !message.isNoteOnOrOff()))
+			return false;
+		const int heard = packed(source, message), value = control ? message.getControllerValue() : message.isNoteOn() ? FULL : 0;
+		if (const int wanted = learning.load(); wanted >= 0 && value > 0)
+		{
+			release(source, message);
+			at(links, wanted).store(heard);
+			at(last, wanted) = value;
+			cancel();
+			press = {wanted, true, true};
+			return true;
+		}
+		for (int b = 0; b < midibutton::COUNT; ++b)
+		{
+			if (!same(at(links, b).load(), heard))
+				continue;
+			const int before = std::exchange(at(last, b), value);
+			const bool down = value >= PRESSED, was = before >= PRESSED;
+			// Some pads never say that they are let go: each stroke counts. A knob that goes through is one press.
+			const bool again = down && (!control || (before == FULL && value == FULL));
+			if (down != was || again)
+				press = {b, down};
+			return true;
+		}
+		return false;
+	}
+
+	void MidiButtons::release(int source, const juce::MidiMessage &message)
+	{
+		const int heard = packed(source, message);
+		for (auto &link : links)
+			if (same(link.load(), heard))
+				link.store(NOTHING);
+	}
+
+	int MidiButtons::count() const
+	{
+		return static_cast<int>(std::count_if(links.begin(), links.end(), [](const auto &link) { return link.load() >= 0; }));
+	}
+
+	void MidiButtons::clear()
+	{
+		cancel();
+		for (int b = 0; b < midibutton::COUNT; ++b)
+		{
+			forget(b);
+			setTriggers(b, midibutton::isDice(b));
+		}
+	}
+
+	juce::String MidiButtons::padOf(int button) const
+	{
+		const int link = at(links, button).load();
+		if (link < 0)
+			return {};
+		juce::String said = (link & CONTROL) != 0 ? "CC " + juce::String(numberOf(link)) : juce::String(Tuning::noteName(numberOf(link)));
+		said << ", channel " << channelOf(link);
+		if (const auto *device = routes.deviceOf(sourceOf(link)))
+			said << ", " << device->name;
+		return said;
+	}
+
+	juce::String MidiButtons::idOf(int button)
+	{
+		using namespace midibutton;
+		const auto track = [button](int first, const char *what) { return juce::String(ParameterRegistry::modulePrefix(button - first)) + what; };
+		if (button >= Slot)
+			return "scene_" + juce::String(button - Slot + 1);
+		if (button >= Bank)
+			return "bank_" + juce::String(button - Bank + 1);
+		if (button >= Arm)
+			return track(Arm, "arm");
+		if (button >= Dice)
+			return track(Dice, "dice");
+		if (button >= Launch)
+			return track(Launch, "launch");
+		return button == Play ? "play" : button == Record ? "record" : "dice";
+	}
+
+	juce::String MidiButtons::nameOf(int button)
+	{
+		using namespace midibutton;
+		const auto track = [button](int first, const char *what) { return juce::String(MODULE_NAMES[button - first]) + what; };
+		if (button >= Slot)
+			return "Scene " + juce::String(button - Slot + 1) + " of the page";
+		if (button >= Bank)
+			return "Page " + juce::String::charToString(static_cast<juce::juce_wchar>('A' + button - Bank));
+		if (button >= Arm)
+			return track(Arm, ", armed to record");
+		if (button >= Dice)
+			return track(Dice, ", random notes");
+		if (button >= Launch)
+			return track(Launch, ", play and stop");
+		return button == Play ? "Play and stop" : button == Record ? "Record" : "Random notes on every track";
+	}
+
+	MidiButtons::Links MidiButtons::all() const
+	{
+		Links now;
+		for (int b = 0; b < midibutton::COUNT; ++b)
+		{
+			at(now.pads, b) = at(links, b).load();
+			at(now.triggers, b) = triggers(b);
+		}
+		return now;
+	}
+
+	void MidiButtons::set(const Links &wanted)
+	{
+		cancel();
+		for (int b = 0; b < midibutton::COUNT; ++b)
+		{
+			at(links, b).store(at(wanted.pads, b));
+			setTriggers(b, at(wanted.triggers, b));
+		}
+	}
+
+	void MidiButtons::write(juce::XmlElement &parent) const
+	{
+		for (int b = 0; b < midibutton::COUNT; ++b)
+		{
+			const int link = at(links, b).load();
+			if (link < 0 && triggers(b) == midibutton::isDice(b))
+				continue;
+			auto *xml = parent.createNewChildElement(TAG);
+			xml->setAttribute(ID, idOf(b));
+			xml->setAttribute(TRIGGER, triggers(b) ? 1 : 0);
+			if (link < 0)
+				continue;
+			xml->setAttribute((link & CONTROL) != 0 ? CC : NOTE, numberOf(link));
+			xml->setAttribute(CHANNEL, channelOf(link));
+			if (const auto *device = routes.deviceOf(sourceOf(link)))
+			{
+				xml->setAttribute(DEVICE, device->id);
+				xml->setAttribute(DEVICE_NAME, device->name);
+			}
+		}
+	}
+
+	void MidiButtons::read(const juce::XmlElement &parent)
+	{
+		for (const auto *xml : parent.getChildWithTagNameIterator(TAG))
+			for (int b = 0; b < midibutton::COUNT; ++b)
+			{
+				if (xml->getStringAttribute(ID) != idOf(b))
+					continue;
+				setTriggers(b, xml->getBoolAttribute(TRIGGER, midibutton::isDice(b)));
+				const bool control = xml->hasAttribute(CC);
+				const int number = xml->getIntAttribute(control ? CC : NOTE, -1), channel = xml->getIntAttribute(CHANNEL, 1);
+				if (number < 0 || number > 127 || channel < 1 || channel > midiroute::CHANNELS)
+					continue;
+				const auto device = xml->getStringAttribute(DEVICE);
+				const int source = device.isEmpty() ? static_cast<int>(MidiRoutes::HOST) : routes.sourceOf({device, xml->getStringAttribute(DEVICE_NAME, device)});
+				at(links, b).store(number | (control ? CONTROL : 0) | (channel - 1) << CHANNEL_AT | source << SOURCE_AT);
+			}
+	}
+}

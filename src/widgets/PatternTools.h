@@ -21,6 +21,8 @@ public:
 	std::function<void()> onDice;
 	// A drum has no key; the notes of a track that plays by itself are out of sight and do not move; who is drawn with this track.
 	void allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers);
+	void setTurning(bool on); // the dice throw at every loop
+	IconButton &getDice() { return dice; }
 	KeyChoice &getKey() { return key; }
 	DrawMenu &getRules() { return rules; }
 

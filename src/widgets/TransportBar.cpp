@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "TransportBar.h"
 #include "../PluginProcessor.h"
+#include "MidiButtonMenu.h"
 
 namespace
 {
@@ -12,7 +13,7 @@ namespace
 TransportBar::TransportBar(UiContext &context)
 	: ui(context), data(context.processor.getSequencerData()), host(context.processor.isHostDriven()),
 	  undo(ui::IconId::arrowCounterClockwise, "Undo (Ctrl+Z)"), redo(ui::IconId::arrowClockwise, "Redo (Ctrl+Y)"),
-	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar)", IconButton::Behaviour::momentary, ui::IconId::stop),
+	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar).", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  record(ui::IconId::record, "Record: while the sequencer plays, the knobs the composer moves are written as curves, on the four modules. The keys played go in the phrase that is open.", IconButton::Behaviour::momentary),
 	  metronome(context), place(context), keys("Keys play", {"Notes", "Scenes"}), load(context),
 	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value) { keys.choose(juce::roundToInt(value), false); })
@@ -29,6 +30,9 @@ TransportBar::TransportBar(UiContext &context)
 	redo.onClick = [step] { step(true); };
 	play.onClick = [this] { togglePlay(); };
 	play.setEnabled(!host);
+	if (!host)
+		MidiButtonMenu::attach(ui, play, instrument::midibutton::Play);
+	MidiButtonMenu::attach(ui, record, instrument::midibutton::Record);
 	record.setName("Record");
 	record.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().terracotta));
 	record.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().warmWhite));

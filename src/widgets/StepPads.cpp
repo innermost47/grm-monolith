@@ -43,7 +43,7 @@ void StepPads::choose(int pad)
 void StepPads::paint(juce::Graphics &g)
 {
 	const ui::Typography type;
-	const auto name = "Pad " + juce::String(instrument::Tuning::noteName(DrumKit::keyOf(chosen)));
+	const auto name = "Pad " + juce::String(instrument::Tuning::noteName(instrument::DrumKit::keyOf(chosen)));
 	const juce::Font bold(juce::FontOptions(type.regular, juce::Font::bold));
 	auto line = title;
 	g.setFont(bold);

@@ -10,7 +10,7 @@
 
 namespace { constexpr int TITLE = 58, PILL = 34, GAP = 8, HEAR = 52, BUILT = 74; }
 
-PadSettings::PadSettings(UiContext &context, int m) : ui(context), module(m), kit(context, m), knobs(context, m)
+PadSettings::PadSettings(UiContext &context, int m) : ui(context), module(m), kit(context.processor, m), knobs(context, m)
 {
 	setName("Pad settings");
 	const auto writer = [this] { return instrument::KnobWriter(ui.state, instrument::ParameterRegistry::modulePrefix(module), &ui.processor.knobRests()); };
@@ -60,7 +60,7 @@ void PadSettings::paint(juce::Graphics &g)
 {
 	g.setColour(juce::Colour(ui::palette().warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.subtitle, juce::Font::bold));
-	g.drawText("Pad " + juce::String(instrument::Tuning::noteName(DrumKit::keyOf(pad))), title, juce::Justification::centredLeft);
+	g.drawText("Pad " + juce::String(instrument::Tuning::noteName(instrument::DrumKit::keyOf(pad))), title, juce::Justification::centredLeft);
 }
 
 void PadSettings::resized()

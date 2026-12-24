@@ -36,6 +36,8 @@ namespace instrument
 		bool updateModel(const Model &model);
 		// The faders alone have moved since.
 		void setLevels(const MixLevels &moved);
+		unsigned drones() const; // the modules that play by themselves, one bit each
+		unsigned hearing(int note) const; // the places that this key plays, one bit each
 		bool acceptsStep(int i) const
 		{
 			return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura

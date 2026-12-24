@@ -18,12 +18,14 @@
 #if GRM_LOAD_TRACE
 #include "core/LoadTrace.h"
 #endif
+#include "core/DicePads.h"
 #include "core/MidiLearnManager.h"
 #include "core/SceneSoundSwitch.h"
 #include "core/RollLender.h"
 #include "core/SceneSoundSync.h"
 #include "core/ModuleSounds.h"
 #include "core/Preferences.h"
+#include "core/RecordPad.h"
 #include "core/RoomKeyLibrary.h"
 #include "core/TuningLibrary.h"
 #include "core/PresetManager.h"
@@ -62,6 +64,7 @@ public:
 	const instrument::RoomKeyLibrary &getKeyLayouts() const { return keyLayouts; }
 	instrument::Preferences &preferences() { return choices; }
 	instrument::EditHistory& edits() { return history; }
+	instrument::DicePads& dicePads() { return dice; }
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
 	// Given by the standalone application, null inside a DAW.
@@ -93,6 +96,7 @@ public:
 	std::unique_ptr<juce::XmlElement> sessionXml(bool workAlone = false);
 	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
 	void syncSceneSound();
+	void followTake(); // window or not
 	void followRolls(); // a blank pattern opens in the roll its track was in
 	instrument::RollLender &rollLender() { return rolls; }
 	void playWhenSolved(); // starts the transport of the standalone once what was just written can be heard
@@ -143,8 +147,10 @@ private:
 	instrument::ViewState view;
 	instrument::ScreenKeys windowKeys;
 	instrument::SequencerData sequencer;
-	instrument::MidiLearnManager midiLearn;
 	instrument::MidiRoutes routes;
+	instrument::MidiLearnManager midiLearn;
+	instrument::MidiDeck deck{sequencer, view, midiLearn.buttons()};
+	instrument::DicePads dice{*this, deck};
 	instrument::MidiMerge<instrument::MidiRoutes::SOURCES> arriving; // what each source sends in a block
 	bool rolling = false;											  // the transport, in the last block
 	instrument::ModuleSounds moduleSounds;
@@ -171,6 +177,7 @@ private:
 	instrument::EditHistory history{*this};
 	instrument::RollLender rolls{sequencer};
 	instrument::SequencerTake sequencerTake{sequencer, history, phraseRecorder};
+	instrument::RecordPad recordPad{deck, sequencerTake};
 	instrument::InternalClock internalClock;
 	instrument::Metronome metronome;
 	instrument::LoadGauge load;

@@ -5,6 +5,7 @@
 #include "../core/BodyConstants.hpp"
 #include "../core/ModuleControls.h"
 #include "../core/ModulePower.hpp"
+#include "../core/ModuleStrings.h"
 #include "../core/CoreConstants.hpp"
 #include "../core/DrumConstants.hpp"
 #include "../core/FluteConstants.hpp"
@@ -94,7 +95,7 @@ juce::String ModuleControlWatcher::instrumentId() const
 
 bool ModuleControlWatcher::hasStringOptions() const
 {
-	return module && body() == instrument::GEOM_STRING && read("keytrack") != 0;
+	return module && instrument::ModuleStrings::present(body(), read("keytrack") != 0);
 }
 
 bool ModuleControlWatcher::hasTarab() const { return hasStringOptions() && (read(instrument::tarab::ENABLE_ID) != 0 || instrument::courses::hasChikari(static_cast<instrument::StringSet>(stringSet()))); }
@@ -130,7 +131,7 @@ bool ModuleControlWatcher::hasDirectInput() const
 		playsItself();
 }
 
-bool ModuleControlWatcher::isTanpura() const { return hasStringOptions() && read("string_set") == instrument::Tanpura; }
+bool ModuleControlWatcher::isTanpura() const { return instrument::ModuleStrings::isTanpura(hasStringOptions(), read("string_set")); }
 bool ModuleControlWatcher::playsItself() const { return isTanpura() && read(instrument::AUTO_TANPURA_ID) != 0; }
 
 bool ModuleControlWatcher::blows() const

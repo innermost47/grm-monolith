@@ -31,6 +31,7 @@ namespace instrument
 		cursor = 0;
 		sequence.reset();
 		sound.reset();
+		lastSeries = 0;
 		savedSounds.clear();
 		for (auto &start : starts)
 			start.reset();
@@ -39,6 +40,7 @@ namespace instrument
 
 	void EditHistory::record(Action action)
 	{
+		lastSeries = 0;
 		actions.resize(cursor);
 		if (actions.size() == EDIT_HISTORY_LIMIT)
 			actions.pop_front();
@@ -46,11 +48,18 @@ namespace instrument
 		cursor = actions.size();
 	}
 
+	bool EditHistory::isBusy() const
+	{
+		return sequence || sound || applying || std::any_of(starts.begin(), starts.end(), [](const auto &s) { return s.has_value(); });
+	}
+
 	bool EditHistory::move(bool redo)
 	{
 		captureMappings();
-		if (sequence || sound || applying || std::any_of(starts.begin(), starts.end(), [](const auto &s) { return s.has_value(); }))
+		if (isBusy())
 			return false;
+		lastSeries = 0;
+		processor.dicePads().stopAll();
 		if (redo ? cursor == actions.size() : cursor == 0)
 			return false;
 		const juce::ScopedValueSetter<bool> guard(applying, true);
@@ -62,9 +71,10 @@ namespace instrument
 
 	EditHistory::Mappings EditHistory::mappings() const
 	{
-		Mappings result(static_cast<size_t>(processor.getMidiLearnManager().count()));
-		for (size_t n = 0; n < result.size(); ++n)
-			result[n] = processor.getMidiLearnManager().getMappedCC(static_cast<int>(n));
+		const auto &learn = processor.getMidiLearnManager();
+		Mappings result{std::vector<int>(static_cast<size_t>(learn.count())), learn.buttons().all()};
+		for (size_t n = 0; n < result.knobs.size(); ++n)
+			result.knobs[n] = learn.getMappedCC(static_cast<int>(n));
 		return result;
 	}
 
@@ -81,8 +91,9 @@ namespace instrument
 			auto &learn = processor.getMidiLearnManager();
 			learn.cancelLearn();
 			previousMappings = redo ? after : before;
-			for (size_t n = 0; n < previousMappings.size(); ++n)
-				learn.setMappedCC(static_cast<int>(n), previousMappings[n]);
+			for (size_t n = 0; n < previousMappings.knobs.size(); ++n)
+				learn.setMappedCC(static_cast<int>(n), previousMappings.knobs[n]);
+			learn.buttons().set(previousMappings.buttons);
 		});
 		previousMappings = std::move(current);
 	}
@@ -326,7 +337,7 @@ namespace instrument
 		processor.bringInstrument(id, instrument);
 	}
 
-	void EditHistory::endSequence()
+	void EditHistory::endSequence(int series)
 	{
 		hold.reset();
 		checkSession();
@@ -346,10 +357,19 @@ namespace instrument
 			before.mute == after.mute && before.solo == after.solo && before.sound == after.sound &&
 			(!wholeScene || (before.scene.sound == after.scene.sound && before.selected == after.selected)))
 			return;
-		record([this, before = std::move(before), after = std::move(after), whole = wholeScene](bool redo)
+		auto from = std::make_shared<const SequenceEdit>(std::move(before));
+		if (series != 0 && series == lastSeries && cursor == actions.size() && cursor > 0 && seriesStart->target == after.target)
 		{
-			restoreGrid(redo ? after : before, redo ? before : after, whole);
+			from = seriesStart;
+			actions.pop_back();
+			--cursor;
+		}
+		record([this, from, after = std::move(after), whole = wholeScene](bool redo)
+		{
+			restoreGrid(redo ? after : *from, redo ? *from : after, whole);
 		});
+		lastSeries = series;
+		seriesStart = std::move(from);
 	}
 
 	void EditHistory::restoreGrid(const SequenceEdit &target, const SequenceEdit &source, bool whole)
