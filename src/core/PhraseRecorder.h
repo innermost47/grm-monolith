@@ -22,7 +22,7 @@ namespace instrument
 		// Interface: a take begins or ends, and what happened since the last call.
 		void arm(bool on);
 		bool armed() const { return taking.load(std::memory_order_acquire); }
-		void listenTo(int track) { listening.store(track, std::memory_order_relaxed); } // whose phrase takes the keys, -1: none
+		void listenTo(unsigned these) { listening.store(these, std::memory_order_relaxed); } // the tracks that take the keys, one bit each
 		bool pull(PhraseTouch &touch);
 		// The mouse holds this knob, or lets it go.
 		void hold(int track, int target, bool on) { held[static_cast<std::size_t>(track)][static_cast<std::size_t>(target)].store(on, std::memory_order_relaxed); }
@@ -51,7 +51,8 @@ namespace instrument
 		static constexpr int CAPACITY = 4096;
 		Knobs knobs;
 		std::atomic<bool> taking{false};
-		std::atomic<int> listening{-1};
+		std::atomic<unsigned> listening{0u};
+		std::array<unsigned, 128> down{}; // the tracks where each key was pressed: it is let go there, whoever listens then
 		std::array<std::array<std::atomic<bool>, LfoRateBase>, SEQ_TRACKS> held{};
 		juce::AbstractFifo fifo{CAPACITY};
 		std::array<PhraseTouch, CAPACITY> queue;

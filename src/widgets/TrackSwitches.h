@@ -5,14 +5,14 @@
 #include "ModuleControlWatcher.h"
 #include "UiContext.h"
 
-// Starts and silences one track, wherever it is shown: play or stop at the next bar, solo, mute.
+// Starts, silences and arms one track, wherever it is shown: play or stop at the next bar, solo, mute, record.
 class TrackSwitches final : public juce::Component, private FrameClock::Listener
 {
 public:
 	TrackSwitches(UiContext &context, int module);
 	~TrackSwitches() override;
 
-	static constexpr int COUNT = 3;
+	static constexpr int COUNT = 4;
 	static int widthFor(int side);
 	void resized() override;
 
@@ -26,6 +26,6 @@ private:
 	UiContext &ui;
 	const int module;
 	instrument::SequencerData &data;
-	IconButton launch, solo, mute;
+	IconButton launch, solo, mute, arm;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackSwitches)
 };

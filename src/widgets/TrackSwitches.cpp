@@ -10,7 +10,8 @@
 TrackSwitches::TrackSwitches(UiContext &context, int m)
 	: ui(context), module(m), data(context.processor.getSequencerData()),
 	  launch(ui::IconId::play, "Play / stop at the next bar. A second click cancels a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
-	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary)
+	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
+	  arm(ui::IconId::record, "Armed: Rec writes the keys in this track. With no track armed, in the chosen one.", IconButton::Behaviour::momentary)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
 	setName(prefix + "switches");
@@ -27,6 +28,8 @@ TrackSwitches::TrackSwitches(UiContext &context, int m)
 	MidiButtonMenu::attach(ui, launch, instrument::midibutton::Launch + module);
 	add(solo, "solo", juce::Colour(ui::palette().gold), [this, &track] { turn(track.solo); });
 	add(mute, "mute", juce::Colour(ui::palette().warmWhite), [this, &track] { turn(track.mute); });
+	add(arm, "arm", juce::Colour(ui::palette().terracotta), [this, &track] { track.armed.store(!track.armed.load()); refresh(); });
+	MidiButtonMenu::attach(ui, arm, instrument::midibutton::Arm + module);
 	ui.frames.add(this);
 	refresh();
 }
@@ -61,6 +64,7 @@ void TrackSwitches::refresh()
 	show(launch, instrument::TrackLaunch::isOn(data, module, rolling(), ui.modules.of(module).playsItself()));
 	show(solo, track.solo.load());
 	show(mute, track.mute.load());
+	show(arm, track.armed.load());
 	launch.setWaiting(rolling() && track.requested.load() != track.running.load(), ui.beat.lit());
 }
 
@@ -76,7 +80,7 @@ void TrackSwitches::resized()
 {
 	auto row = getLocalBounds();
 	const int side = (getWidth() - (COUNT - 1) * trackHead::BETWEEN) / COUNT;
-	for (auto *button : {&launch, &solo, &mute})
+	for (auto *button : {&launch, &solo, &mute, &arm})
 	{
 		button->setBounds(row.removeFromLeft(side).withSizeKeepingCentre(side, side));
 		row.removeFromLeft(trackHead::BETWEEN);

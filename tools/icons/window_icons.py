@@ -48,7 +48,22 @@ def tracks(way):
     return icon
 
 
-ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1)}
+def overdub():
+    """A layer of notes over another, and a plus."""
+    icon = Icon()
+    for y, x0, x1 in ((206, 40, 216), (150, 40, 216)):
+        icon.line(x0, y, x1, y, 26)
+    return icon.line(128, 30, 128, 106, 24).line(90, 68, 166, 68, 24)
+
+
+def rewrite():
+    """A bar that starts again: an arrow goes back to its line."""
+    icon = Icon().line(44, 40, 44, 216, 24).line(92, 128, 214, 128, 24)
+    return icon.polyline([(138, 78), (88, 128), (138, 178)], 24)
+
+
+ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
+         "record-overdub": overdub, "record-rewrite": rewrite}
 
 
 if __name__ == "__main__":

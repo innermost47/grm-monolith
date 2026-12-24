@@ -176,7 +176,7 @@ private:
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
 	instrument::RollLender rolls{sequencer};
-	instrument::SequencerTake sequencerTake{sequencer, history, phraseRecorder};
+	instrument::SequencerTake sequencerTake{*this, phraseRecorder};
 	instrument::RecordPad recordPad{deck, sequencerTake};
 	instrument::InternalClock internalClock;
 	instrument::Metronome metronome;

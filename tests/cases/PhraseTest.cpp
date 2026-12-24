@@ -262,7 +262,7 @@ namespace grmtest
 			auto &knob = knobs[LfoVowel];
 			knob.store(GestureTargets::value(LfoVowel, 0.0f));
 			recorder.arm(true);
-			recorder.listenTo(0);
+			recorder.listenTo(1u);
 			PhraseTouch touch;
 			const auto sweep = [](double q) { return q < 3.0 ? (q - 1.0) / 2.0 : q < 4.0 ? 1.0 : 0.2; };
 			for (double song = 0.0; song < 10.0; song += 0.01)

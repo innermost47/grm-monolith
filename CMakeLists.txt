@@ -319,9 +319,11 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiButtons.cpp
     src/core/MidiDeck.cpp
     src/core/MidiLearnManager.cpp
+    src/core/ModuleStrings.cpp
     src/core/NoteDice.cpp
     src/core/RecordPad.cpp
     src/core/SceneLaunch.cpp
+    src/core/StepTake.cpp
     src/core/TrackLaunch.cpp
     src/core/PresetManager.cpp
     src/core/ProjectContent.cpp
@@ -402,6 +404,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ModuleFold.cpp
     src/widgets/IconButton.cpp
     src/widgets/LearnMark.cpp
+    src/widgets/RecordMenu.cpp
     src/widgets/MidiButtonMenu.cpp
     src/widgets/KeyboardDock.cpp
     src/widgets/KeyRangeSettings.cpp

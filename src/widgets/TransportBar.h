@@ -6,6 +6,7 @@
 #include "IconButton.h"
 #include "LoadView.h"
 #include "MetronomeView.h"
+#include "RecordMenu.h"
 #include "Segments.h"
 #include "SongPlaceView.h"
 #include "UiContext.h"
@@ -34,6 +35,7 @@ private:
 	instrument::SequencerData &data;
 	const bool host;
 	IconButton undo, redo, play, record;
+	RecordMenu recordMenu;
 	MetronomeView metronome;
 	SongPlaceView place;
 	juce::Slider tempo;

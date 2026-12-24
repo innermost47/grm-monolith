@@ -534,7 +534,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		if (!msg.isNoteOnOrOff())
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
-		phraseRecorder.key(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f, played);
+		phraseRecorder.key(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f, msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) : played);
 		if (msg.isNoteOn())
 			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(), played);
 		else

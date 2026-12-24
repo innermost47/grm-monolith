@@ -55,6 +55,7 @@ namespace instrument
 
 	bool EditHistory::move(bool redo)
 	{
+		processor.take().finish(); // what is being recorded is the last thing that was done
 		captureMappings();
 		if (isBusy())
 			return false;

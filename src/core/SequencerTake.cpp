@@ -2,13 +2,20 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SequencerTake.h"
 #include <utility>
+#include "PluginProcessor.h"
+#include "core/DrumKit.h"
+#include "core/ModuleStrings.h"
+#include "core/PatternBank.h"
 
 namespace instrument
 {
+	SequencerTake::SequencerTake(GrmMonolithAudioProcessor &owner, PhraseRecorder &recorder) : processor(owner), data(owner.getSequencerData()), tape(recorder) {}
+
 	void SequencerTake::start()
 	{
 		finish();
 		rolling = false;
+		tape.listenTo(listeners());
 		tape.arm(true);
 		open();
 	}
@@ -17,6 +24,31 @@ namespace instrument
 	{
 		const auto heard = data.heardOn(track);
 		return heard.valid() ? heard : data.shown(track);
+	}
+
+	unsigned SequencerTake::listeners() const
+	{
+		unsigned armed = 0u, alone = 0u;
+		for (int t = 0; t < place::SEATED; ++t)
+		{
+			armed |= data.tracks[static_cast<std::size_t>(t)].armed.load() ? 1u << t : 0u;
+			alone |= ModuleStrings(processor.getAPVTS(), t).playsItself() ? 1u << t : 0u;
+		}
+		return (armed != 0u ? armed : 1u << processor.viewState().module.load()) & ~alone;
+	}
+
+	TakeRules SequencerTake::rulesOf(int track) const
+	{
+		const auto &view = processor.viewState();
+		const auto grid = data.trackGrid(patterns[static_cast<std::size_t>(track)]);
+		TakeRules rules;
+		rules.rewrites = view.recordRewrites.load();
+		rules.strokes = track < place::SEATED && DrumKit(processor, track).plays();
+		rules.bar = grid.barQuarters();
+		rules.grid.triplets = grid.triplets;
+		if (view.recordGrid.load())
+			rules.grid.grid = grid.quarters() * (grid.triplets ? 1.5 : 1.0); // three in the time of two
+		return rules;
 	}
 
 	void SequencerTake::finish()
@@ -33,6 +65,7 @@ namespace instrument
 		tape.arm(false);
 		patterns = {};
 		takes = {};
+		steps = {};
 		before = {};
 	}
 
@@ -41,6 +74,7 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto id = patterns[static_cast<std::size_t>(t)] = played(t);
+			steps[static_cast<std::size_t>(t)].open(id);
 			auto &kept = before[static_cast<std::size_t>(t)];
 			kept = data.phrases.get(id);
 			if (data.phrases.moves(id))
@@ -59,28 +93,39 @@ namespace instrument
 	{
 		std::array<Phrase, SEQ_TRACKS> phrases;
 		std::array<bool, SEQ_TRACKS> changed{};
+		const auto edit = [&](std::size_t t) -> Phrase &
+		{
+			if (!std::exchange(changed[t], true))
+				phrases[t] = data.phrases.edit(patterns[t]);
+			return phrases[t];
+		};
 		PhraseTouch touch;
 		while (tape.pull(touch))
 		{
 			const auto t = static_cast<std::size_t>(touch.track);
-			if (!std::exchange(changed[t], true))
-				phrases[t] = data.phrases.edit(patterns[t]);
-			if (touch.target == LfoNone)
+			const bool key = touch.target == LfoNone, pressed = key && touch.value > 0.0f;
+			if (key && (!pressed || !data.phrases.enabled(patterns[t]))) // a key is let go where it was pressed
+				steps[t].add(touch, rulesOf(touch.track), data);
+			if (key && !(pressed ? data.phrases.enabled(patterns[t]) : takes[t].holds(touch.note)))
+				continue;
+			auto &phrase = edit(t);
+			if (pressed)
 			{
-				phrases[t].enabled = true;
-				phrases[t].chords |= phrases[t].notes.empty(); // the hands of the keyboard hold several keys
+				takes[t].obey(rulesOf(touch.track));
+				phrase.chords |= phrase.notes.empty(); // the hands of the keyboard hold several keys
 			}
-			takes[t].add(touch, phrases[t]);
+			takes[t].add(touch, phrase);
 		}
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
+			const bool heard = data.hears(patterns[i]);
+			steps[i].follow(heard ? data.stepOf(t) : -1, data);
 			if (takes[i].waits())
 			{
 				if (!changed[i])
 					phrases[i] = data.phrases.edit(patterns[i]);
-				const double position = data.hears(patterns[i]) ? data.phrasePositions[i].load() : -1.0;
-				changed[i] = takes[i].follow(position, phrases[i]) || changed[i];
+				changed[i] = takes[i].follow(heard ? data.phrasePositions[i].load() : -1.0, phrases[i]) || changed[i];
 			}
 			if (changed[i])
 				data.phrases.set(patterns[i], std::move(phrases[i]));
@@ -91,6 +136,7 @@ namespace instrument
 	{
 		drain();
 		std::array<Phrase, SEQ_TRACKS> taken;
+		std::array<std::map<int, StepValues>, SEQ_TRACKS> written;
 		std::array<bool, SEQ_TRACKS> changed{};
 		bool any = false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
@@ -101,23 +147,30 @@ namespace instrument
 			const auto &old = before[i];
 			const bool opened = old == nullptr || !old->moves(); // for this take
 			changed[i] = opened ? taken[i].enabled || taken[i].hasCurves() : !(taken[i] == *old);
-			any |= changed[i];
 			data.phrases.restore(patterns[i], old);
 			before[i] = nullptr;
+			written[i] = steps[i].finish(data);
+			any |= changed[i] || !written[i].empty();
 		}
 		if (!any)
 			return;
-		edits.beginSequence(patterns.front().scene);
+		processor.edits().beginSequence(patterns.front().scene);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			if (const auto i = static_cast<std::size_t>(t); changed[i])
+		{
+			const auto i = static_cast<std::size_t>(t);
+			if (changed[i])
 				data.phrases.set(patterns[i], std::move(taken[i]));
-		edits.endSequence();
+			for (const auto &[step, values] : written[i])
+				PatternBank::write(values, data.steps(patterns[i])[static_cast<std::size_t>(step)]);
+		}
+		processor.edits().endSequence();
 	}
 
 	void SequencerTake::advance()
 	{
 		if (!isOn())
 			return;
+		tape.listenTo(listeners());
 		const bool playing = data.heardOn(0).valid();
 		bool another = false;
 		for (int t = 0; t < SEQ_TRACKS && playing; ++t)

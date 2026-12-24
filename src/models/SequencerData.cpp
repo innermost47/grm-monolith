@@ -232,6 +232,8 @@ namespace instrument
 			trackXml->setAttribute("mute", tracks[t].mute.load() ? 1 : 0);
 			trackXml->setAttribute("running", tracks[t].requested.load());
 			trackXml->setAttribute("solo", tracks[t].solo.load() ? 1 : 0);
+			if (!workAlone && tracks[t].armed.load())
+				trackXml->setAttribute("armed", 1);
 			const auto &draw = tracks[t].draw;
 			if (draw.what.load() != DrawAll)
 				trackXml->setAttribute("draws", draw.what.load());
@@ -595,7 +597,7 @@ namespace instrument
 		for (auto &track : tracks)
 		{
 			track.running = track.requested = true;
-			track.mute = track.solo = false;
+			track.mute = track.solo = track.armed = false;
 			track.draw.what = DrawAll;
 			track.draw.track = DrawRules::ALONE;
 			track.draw.beside = DrawAnswers;
@@ -612,6 +614,7 @@ namespace instrument
 			tracks[t].mute.store(trackXml->getIntAttribute("mute", 0) != 0);
 			tracks[t].running = tracks[t].requested = trackXml->getBoolAttribute("running", true);
 			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
+			tracks[t].armed.store(trackXml->getIntAttribute("armed", 0) != 0);
 			tracks[t].draw.what.store(juce::jlimit(0, DrawWhatCount - 1, trackXml->getIntAttribute("draws", DrawAll)));
 			tracks[t].draw.beside.store(juce::jlimit(0, DrawBesideCount - 1, trackXml->getIntAttribute("beside", DrawAnswers)));
 			tracks[t].draw.follow.store(trackXml->getBoolAttribute("follows"));

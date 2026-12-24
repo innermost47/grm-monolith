@@ -2,19 +2,24 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include "core/EditHistory.h"
+#include <map>
 #include "core/PhraseRecorder.h"
 #include "core/PhraseTake.h"
+#include "core/StepTake.h"
 #include "models/SequencerData.h"
+#include "models/TakeRules.hpp"
+
+class GrmMonolithAudioProcessor;
 
 namespace instrument
 {
-	// One recording of what the hands do while the sequencer plays: the knobs of the four modules in their curves, over the
-	// steps or the phrase of each, and the keys in the phrase that listens. It follows the scene that plays. Interface thread.
+	// One recording of what the hands do while the sequencer plays: the knobs of the four modules in their curves, over the steps or
+	// the phrase of each, and the keys in the armed tracks or, when none is, in the chosen one: in its phrase, or on its steps. It
+	// follows the scene that plays. On the thread of the interface, window or not.
 	class SequencerTake
 	{
 	public:
-		SequencerTake(SequencerData &sequencer, EditHistory &history, PhraseRecorder &recorder) : data(sequencer), edits(history), tape(recorder) {}
+		SequencerTake(GrmMonolithAudioProcessor &owner, PhraseRecorder &recorder);
 
 		void start();
 		void finish();
@@ -24,14 +29,17 @@ namespace instrument
 
 	private:
 		PatternId played(int track) const; // the one that is heard, or the one that is shown while nothing plays
+		unsigned listeners() const; // the tracks that take the keys, one bit each
+		TakeRules rulesOf(int track) const;
 		void open();
 		void commit(); // one step of the history, however many times the loop turned
 		void drain();
 
+		GrmMonolithAudioProcessor &processor;
 		SequencerData &data;
-		EditHistory &edits;
 		PhraseRecorder &tape;
 		std::array<PhraseTake, SEQ_TRACKS> takes;
+		std::array<StepTake, SEQ_TRACKS> steps;
 		std::array<PhraseBank::Shared, SEQ_TRACKS> before; // what an undo gives back
 		SequencerData::ScenePatterns patterns; // that it writes in
 		bool rolling = false;

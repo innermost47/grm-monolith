@@ -58,6 +58,7 @@ void TrackLine::resized()
 	const int side = juce::jmin(MOST_BUTTON, getHeight() - 6);
 	const auto turning = area.removeFromRight(trackHead::LOOP);
 	dial.setBounds(turning.withSizeKeepingCentre(juce::jmin(MOST_DIAL, getHeight()), juce::jmin(MOST_DIAL, getHeight())));
+	head.removeFromRight(2 * trackHead::BETWEEN); // the last switch is not a pattern
 	switches.setBounds(head.removeFromRight(TrackSwitches::widthFor(side)).withSizeKeepingCentre(TrackSwitches::widthFor(side), side));
 	fold.setBounds(getLocalBounds().withRight(switches.getX() - GAP));
 	patterns.setBounds(area.removeFromLeft(trackHead::patternsWidth(getWidth())).reduced(0, 3));

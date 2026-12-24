@@ -24,8 +24,6 @@ namespace instrument
 	private:
 		DrawPlan plan(const DrawPlan::Order &asked) const;
 		void draw(PatternId pattern, const DrawPlan &plan) const;
-		int read(int track, const char *suffix) const;
-		bool hasStrings(int track) const;
 		bool playsItself(int track) const;
 		bool isFree(PatternId pattern) const;
 		int lowestOf(int track) const;

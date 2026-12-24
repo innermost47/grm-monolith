@@ -52,6 +52,8 @@ namespace instrument
 			flag("notesHeard", s.notesHeard);
 			flag("bodyPlayed", s.bodyPlayed);
 			flag("mixer", s.mixer);
+			flag("recordRewrites", s.recordRewrites);
+			flag("recordGrid", s.recordGrid);
 		}
 	}
 

@@ -47,26 +47,14 @@ namespace instrument
 
 	NoteDice::NoteDice(GrmMonolithAudioProcessor &owner) : processor(owner), data(owner.getSequencerData()) {}
 
-	int NoteDice::read(int track, const char *suffix) const
-	{
-		return juce::roundToInt(processor.getAPVTS().getRawParameterValue(juce::String(ParameterRegistry::modulePrefix(track)) + suffix)->load());
-	}
-
-	bool NoteDice::hasStrings(int track) const
-	{
-		return ModuleStrings::present(power::soundingBody(static_cast<float>(read(track, power::ID)), read(track, "geom")), read(track, "keytrack") != 0);
-	}
-
-	bool NoteDice::playsItself(int track) const
-	{
-		return ModuleStrings::isTanpura(hasStrings(track), read(track, "string_set")) && read(track, AUTO_TANPURA_ID) != 0;
-	}
+	bool NoteDice::playsItself(int track) const { return ModuleStrings(processor.getAPVTS(), track).playsItself(); }
 
 	// The low keys of a sitar or a sarod pluck its open strings: a melody stays above them.
 	int NoteDice::lowestOf(int track) const
 	{
-		const auto set = static_cast<StringSet>(read(track, "string_set"));
-		return hasStrings(track) && courses::hasChikari(set) ? StringSetSolver::openKey(set, courses::INSTRUMENTS[set].melody[1]) : SEQ_NOTE_MIN;
+		const ModuleStrings strings(processor.getAPVTS(), track);
+		const auto set = strings.set();
+		return strings.any() && courses::hasChikari(set) ? StringSetSolver::openKey(set, courses::INSTRUMENTS[set].melody[1]) : SEQ_NOTE_MIN;
 	}
 
 	bool NoteDice::canDraw(PatternId id) const

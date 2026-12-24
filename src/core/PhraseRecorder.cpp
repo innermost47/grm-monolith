@@ -79,10 +79,18 @@ namespace instrument
 
 	void PhraseRecorder::key(int note, float velocity, unsigned modules)
 	{
-		const int index = listening.load(std::memory_order_relaxed);
-		if (index < 0 || !armed() || (modules >> index & 1u) == 0)
+		auto &pressed = down[static_cast<std::size_t>(note & 127)];
+		const unsigned wanted = listening.load(std::memory_order_relaxed) & modules;
+		const unsigned told = velocity > 0.0f ? wanted : std::exchange(pressed, 0u);
+		if (!armed())
+		{
+			pressed = 0u;
 			return;
-		if (const auto &track = tracks[static_cast<std::size_t>(index)]; track.rolling)
-			push({LfoNone, track.position, track.song, velocity, note, index});
+		}
+		if (velocity > 0.0f)
+			pressed |= wanted;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			if (const auto &track = tracks[static_cast<std::size_t>(t)]; (told >> t & 1u) != 0 && track.rolling)
+				push({LfoNone, track.position, track.song, velocity, note, t});
 	}
 }

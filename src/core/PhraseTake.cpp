@@ -12,7 +12,18 @@ namespace instrument
 {
 	namespace
 	{
+		constexpr double SAME = 1e-6;		   // quarter notes: one moment
+		constexpr double SAME_STROKE = 0.0625; // and one stroke, where there is no grid
 		double endOf(const Phrase &phrase) { return phrase.looping() ? phrase.loopEnd : phrase.length; }
+		double turnOf(const Phrase &phrase) { return phrase.looping() ? phrase.loopEnd - phrase.loopStart : phrase.length; }
+		bool onGrid(const Phrase &phrase) { return phrase.quantize.on() && !phrase.drone; }
+
+		// Where the grid brings a stroke: past the end of the loop, to its start.
+		double placeOf(const Phrase &phrase, double position)
+		{
+			const double place = onGrid(phrase) ? Quantizer::nearest(phrase.quantize, position) : position;
+			return phrase.looping() && position < phrase.loopEnd && place >= phrase.loopEnd - SAME ? phrase.loopStart : place;
+		}
 	}
 
 	void PhraseTake::add(const PhraseTouch &touch, Phrase &phrase)
@@ -64,16 +75,39 @@ namespace instrument
 		auto &held = keys[static_cast<std::size_t>(std::clamp(touch.note, 0, 127))];
 		if (held)
 			release(touch.note, touch.position, touch.song, phrase);
-		if (touch.value > 0.0f)
-			held = Key{touch.position, touch.song, touch.value};
+		if (touch.value <= 0.0f)
+			return;
+		begin(touch, phrase);
+		held = Key{touch.position, touch.song, touch.value};
+	}
+
+	void PhraseTake::begin(const PhraseTouch &touch, Phrase &phrase)
+	{
+		if (phrase.drone)
+			return;
+		if (rules.grid.on() && !phrase.quantize.on())
+		{
+			Quantizer::hold(phrase, Phrase::Notes(phrase.notes), false); // what was there does not move
+			phrase.quantize = rules.grid;
+		}
+		if (!rules.rewrites || rules.bar <= 0.0)
+			return;
+		const auto barOf = [this](double place) { return static_cast<int>(std::floor((place + SAME) / rules.bar)); };
+		const double place = placeOf(phrase, touch.position);
+		const bool ahead = place < touch.position - 0.5 * turnOf(phrase); // of the next turn
+		const int bar = barOf(place);
+		if (!turns.enters(bar, touch.song - touch.position + (ahead ? turnOf(phrase) : 0.0) + bar * rules.bar))
+			return;
+		phrase.notes.erase(std::remove_if(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return barOf(n.start) == bar; }), phrase.notes.end());
+		waiting.erase(std::remove_if(waiting.begin(), waiting.end(), [&](const auto &stroke) { return barOf(placeOf(phrase, stroke.position)) == bar; }), waiting.end());
 	}
 
 	void PhraseTake::release(int note, double position, double song, Phrase &phrase)
 	{
 		auto &held = keys[static_cast<std::size_t>(note)];
-		const Waiting stroke{note, held->position, std::max(PHRASE_MIN_NOTE, song - held->song), held->velocity, position};
+		const Waiting stroke{note, held->position, std::max(PHRASE_MIN_NOTE, song - held->song), held->velocity, position, held->song};
 		held.reset();
-		if (phrase.quantize.on() && !phrase.drone)
+		if (onGrid(phrase))
 			waiting.push_back(stroke);
 		else
 			write(stroke, phrase);
@@ -81,7 +115,7 @@ namespace instrument
 
 	bool PhraseTake::follow(double position, Phrase &phrase)
 	{
-		const double turn = phrase.looping() ? phrase.loopEnd - phrase.loopStart : phrase.length;
+		const double turn = turnOf(phrase);
 		const double reach = std::min(Quantizer::reach(phrase.quantize), 0.5 * turn);
 		const auto left = std::stable_partition(waiting.begin(), waiting.end(), [&](const Waiting &stroke)
 		{
@@ -103,16 +137,31 @@ namespace instrument
 		{
 			if (to - from < PHRASE_MIN_NOTE * 0.5)
 				return;
-			const auto fresh = [&](const PhraseNote &n) { return std::any_of(played.begin(), played.end(), [&n](const auto &p) { return Quantizer::isSame(p, n); }); };
+			// Side by side, a note takes the place of the same one; on one line, of whatever was there, but what these hands played
+			// in this turn of the loop.
+			const auto fresh = [&](const PhraseNote &n)
+			{
+				return std::any_of(played.begin(), played.end(), [&](const auto &p) { return stroke.song - p.song < turnOf(phrase) - SAME && Quantizer::isSame(p.note, n); });
+			};
+			const auto within = [&](const PhraseNote &n) { return n.start >= from && n.start < to; };
+			const auto again = [&](const PhraseNote &n)
+			{
+				if (n.note != stroke.note || n.tied != tied)
+					return false;
+				if (onGrid(phrase) && std::abs(placeOf(phrase, n.start) - placeOf(phrase, from)) < SAME)
+					return true;
+				return rules.strokes ? !onGrid(phrase) && std::abs(n.start - from) < SAME_STROKE : within(n);
+			};
+			const bool together = phrase.together() || (rules.strokes && !phrase.drone);
 			auto &notes = phrase.notes;
-			notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const auto &n) { return n.start >= from && n.start < to && !fresh(n); }), notes.end());
+			notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const auto &n) { return together ? again(n) : within(n) && !fresh(n); }), notes.end());
 			for (auto &n : notes)
-				if (n.start < from && n.end() > from && !fresh(n))
+				if (n.start < from && n.end() > from && (together ? n.note == stroke.note && !rules.strokes : !fresh(n)))
 					n.length = from - n.start;
 			PhraseNote n{from, to - from, stroke.note, stroke.velocity};
 			n.tied = tied;
 			notes.push_back(n);
-			played.push_back(n);
+			played.push_back({n, stroke.song});
 		};
 		add(stroke.position, end, false);
 		// Held across the loop: it goes on from the loop's start.
@@ -136,6 +185,7 @@ namespace instrument
 		for (const auto &stroke : std::exchange(waiting, {}))
 			write(stroke, phrase);
 		played.clear();
+		turns.clear();
 		phrase.arrange();
 	}
 }

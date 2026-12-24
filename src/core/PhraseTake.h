@@ -3,8 +3,11 @@
 #pragma once
 #include <array>
 #include <optional>
+#include <vector>
+#include "core/RewriteTurns.h"
 #include "models/PhraseTouch.hpp"
 #include "models/Phrase.hpp"
+#include "models/TakeRules.hpp"
 
 namespace instrument
 {
@@ -13,6 +16,8 @@ namespace instrument
 	class PhraseTake
 	{
 	public:
+		void obey(const TakeRules &wanted) { rules = wanted; }
+		bool holds(int note) const { return keys[static_cast<std::size_t>(note & 127)].has_value(); }
 		void add(const PhraseTouch &touch, Phrase &phrase); // to be arranged once all are added
 		// On a grid a note may go further than the hand: it is written once the playhead, now at `position`, is beyond it,
 		// not to be heard twice.
@@ -38,15 +43,24 @@ namespace instrument
 			double position = 0.0, length = 0.0; // as it was played, across the end of the loop if it was held there
 			float velocity = 0.0f;
 			double released = 0.0; // the playhead then
+			double song = 0.0;	   // when it was struck
 		};
 		void knob(const PhraseTouch &touch, Phrase &phrase);
 		void key(const PhraseTouch &touch, Phrase &phrase);
 		void close(int target, Phrase &phrase);
 		void release(int note, double position, double song, Phrase &phrase);
+		struct Played
+		{
+			PhraseNote note;
+			double song = 0.0;
+		};
+		void begin(const PhraseTouch &touch, Phrase &phrase); // a note: the grid of the take, then the bar it starts again
 		void write(const Waiting &stroke, Phrase &phrase);
 		std::array<Stroke, LfoRateBase> strokes;
 		std::array<std::optional<Key>, 128> keys;
-		Phrase::Notes played;
+		std::vector<Played> played;
+		TakeRules rules;
+		RewriteTurns turns;
 		std::vector<Waiting> waiting;
 		double lastPosition = 0.0, lastSong = 0.0;
 	};

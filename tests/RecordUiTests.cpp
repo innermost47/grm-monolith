@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+// Rec as a looper (REC-LOOP, REC-ARM): the composer chooses a track, or arms some, starts, and plays. Real keys, by the entrance of the
+// controllers, while the song runs block after block.
+#include "support/EditorHarness.hpp"
+#include "support/VirtualKeyboard.hpp"
+#include "core/ParameterRegistry.h"
+#include "core/PatternBank.h"
+#include "core/RollSwitch.h"
+#include "widgets/RecordMenu.h"
+#include <cmath>
+#include <set>
+
+using namespace grmtest;
+using namespace grmtest::editor;
+using namespace instrument;
+
+namespace
+{
+	constexpr double QUARTER = 0.5; // s, at 120 to the minute
+	constexpr double BAR = 4.0 * QUARTER;
+	int failures = 0;
+
+	void check(bool condition, const char *what)
+	{
+		std::printf("[%s] %s\n", condition ? "PASS" : "FAIL", what);
+		failures += !condition;
+	}
+
+	using Steps = std::map<int, int>; // what is written: the step, its note
+
+	struct Stage
+	{
+		std::unique_ptr<GrmMonolithAudioProcessor> processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-record-ui"));
+		std::unique_ptr<GrmMonolithPluginEditor> editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
+		SequencerData &data = processor->getSequencerData();
+		ViewState &view = processor->viewState();
+		VirtualKeyboard hands{*processor};
+		double now = 0.0; // quarter notes since the song started
+
+		Stage()
+		{
+			openAside(*editor);
+			showView(*processor, *editor, MainView::Overview);
+			hands.settle(300);
+		}
+		void wait(double seconds)
+		{
+			for (double left = seconds; left > 1e-6; left -= 0.01)
+			{
+				hands.wait(juce::jmin(left, 0.01));
+				processor->followTake();
+			}
+			frames(*editor, 1);
+			now += seconds / QUARTER;
+		}
+		void until(double quarter) { wait(juce::jmax(0.0, (quarter - now) * QUARTER)); }
+		void rec() { press(*editor, "Record"); }
+		void play()
+		{
+			press(*editor, "Play");
+			now = 0.0;
+		}
+		void stop()
+		{
+			if (data.isPlaying.load())
+				press(*editor, "Play");
+			wait(0.05);
+		}
+		void mode(bool rewrites, bool grid = true)
+		{
+			auto *menu = named<RecordMenu>(*editor, "Record modes");
+			menu->take(rewrites ? RecordMenu::Rewrite : RecordMenu::Overdub);
+			if (view.recordGrid.load() != grid)
+				menu->take(RecordMenu::Grid);
+		}
+		void track(int module) { view.module.store(module); frames(*editor); }
+		void arm(int module) { press(*editor, "m" + juce::String(module + 1) + "_arm"); }
+		void key(double at, int note, double length = 0.2)
+		{
+			until(at);
+			hands.down(note);
+			until(at + length);
+			hands.up(note);
+		}
+		Steps steps(int track) const
+		{
+			Steps all;
+			const PatternId id{0, track, 0};
+			for (int i = 0; i < data.trackGrid(id).count(); ++i)
+				if (const auto one = PatternBank::read(std::as_const(data).steps(id)[static_cast<std::size_t>(i)]); one.gate)
+					all[i] = one.note;
+			return all;
+		}
+		bool holds(int track, int step) const { return std::as_const(data).steps(PatternId{0, track, 0})[static_cast<std::size_t>(step)].hold.load(); }
+		std::vector<PhraseNote> notes(int track) const
+		{
+			const auto phrase = data.phrases.get({0, track, 0});
+			return phrase != nullptr ? phrase->notes : std::vector<PhraseNote>{};
+		}
+		// "0:60 1.5:62": where each starts, what it is.
+		juce::String said(int track) const
+		{
+			juce::StringArray all;
+			for (const auto &n : notes(track))
+				all.add(juce::String(std::round(n.start * 1000.0) / 1000.0) + ":" + juce::String(n.note));
+			return all.joinIntoString(" ");
+		}
+		void roll(int track, std::vector<PhraseNote> written, bool chords, double length = 4.0)
+		{
+			auto phrase = RollSwitch::blank(RollKind::Piano, data.trackGrid(PatternId{0, track, 0}));
+			phrase.lent = false;
+			phrase.length = phrase.loopEnd = length;
+			phrase.notes = std::move(written);
+			phrase.chords = chords;
+			data.phrases.set({0, track, 0}, phrase);
+			wait(0.02);
+		}
+		void blank(int track) { data.phrases.restore({0, track, 0}, nullptr); data.clearPattern({0, track, 0}); data.phrases.restore({0, track, 0}, nullptr); wait(0.02); }
+		void sound(const juce::String &title)
+		{
+			auto &presets = processor->getPresetManager();
+			for (int i = 0; i < presets.programCount(); ++i)
+				if (PresetManager::titleOf(presets.programName(i)) == title)
+					processor->edits().choosePreset(i);
+			flushChanges();
+			hands.settle();
+		}
+		bool undo() { const bool done = processor->edits().move(false); frames(*editor); return done; }
+	};
+	PhraseNote note(double start, int key, double length = 0.25) { return {start, length, key, 0.8f}; }
+}
+
+int main(int argc, char **argv)
+{
+	juce::ScopedJuceInitialiser_GUI runtime;
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+	Stage s;
+	auto &data = s.data;
+	auto &take = s.processor->take();
+
+	// On the steps of the chosen track.
+	for (int t = 0; t < place::SEATED; ++t)
+		s.blank(t);
+	s.track(1);
+	s.mode(false);
+	if (argc > 1)
+	{
+		s.arm(2);
+		s.rec();
+		frames(*s.editor);
+		preview(*s.editor, argv[1]);
+		s.rec();
+		s.arm(2);
+	}
+	s.rec();
+	s.play();
+	s.key(1.03, 60);
+	s.key(2.22, 62, 0.15); // ahead of the ninth step
+	s.until(3.0);
+	check(s.steps(1) == Steps{{4, 60}, {9, 62}} && s.steps(0).empty() && s.steps(2).empty(), "each note goes to the nearest step of the chosen track, and nowhere else");
+	check(take.isOn() && s.said(1).isEmpty(), "without opening anything, and in no roll");
+	s.key(3.9, 64, 0.15); // the first note of the next turn
+	s.until(4.5);
+	s.key(6.5, 65, 1.0);
+	s.until(9.0);
+	check(s.steps(1) == Steps{{0, 64}, {4, 60}, {9, 62}, {10, 65}}, "a note played just before the loop turns is its first step");
+	check(s.holds(1, 10) && !s.holds(1, 4), "a long note holds its step, a short one does not");
+	s.rec();
+	s.stop();
+	check(!take.isOn() && s.undo() && s.steps(1).empty(), "one undo takes the whole take back");
+	s.processor->edits().move(true);
+	check(s.steps(1).size() == 4, "and a redo brings it again");
+
+	// A note ahead of its step sounds once.
+	s.blank(1);
+	const auto strokes = [&](double from, double to)
+	{
+		int count = 0;
+		const auto &heard = s.hands.heard();
+		double quiet = 0.0;
+		const int window = static_cast<int>(0.01 * VirtualKeyboard::RATE);
+		for (auto i = static_cast<std::size_t>(from * VirtualKeyboard::RATE); i + static_cast<std::size_t>(window) < heard.size() && static_cast<double>(i) < to * VirtualKeyboard::RATE; i += static_cast<std::size_t>(window))
+		{
+			double energy = 0.0;
+			for (int k = 0; k < window; ++k)
+				energy += static_cast<double>(heard[i + static_cast<std::size_t>(k)]) * heard[i + static_cast<std::size_t>(k)];
+			count += energy > 6.0 * quiet + 1e-5;
+			quiet = juce::jmax(energy, 0.9 * quiet);
+		}
+		return count;
+	};
+	s.rec();
+	s.play();
+	s.until(0.9);
+	s.hands.listen();
+	s.key(0.92, 60, 0.5);
+	s.until(1.8);
+	const int once = strokes(0.0, 0.4);
+	check(once == 1 && s.steps(1) == Steps{{4, 60}}, "played ahead of its step, a note is not heard twice");
+	s.rec();
+	s.stop();
+
+	// Rewrite, on two bars of steps.
+	s.blank(1);
+	const PatternId beta{0, 1, 0};
+	data.patterns.write(beta).bars.store(2);
+	for (int i = 0; i < 32; i += 4)
+		data.steps(beta)[static_cast<std::size_t>(i)].gate.store(true);
+	const auto full = s.steps(1);
+	s.mode(true);
+	s.rec();
+	s.play();
+	s.until(8.5);
+	check(s.steps(1) == full, "Rewrite: while nothing is played, nothing changes");
+	s.key(13.0, 71); // the second bar of the second turn
+	s.until(15.5);
+	const auto second = s.steps(1);
+	check(second.size() == 5 && second.at(20) == 71 && second.count(16) == 0 && second.count(0) == 1, "a note in the second bar starts that bar again, the first one stays");
+	s.key(20.0 + 2.0, 72, 0.2);
+	s.key(20.0 + 3.0, 74, 0.2);
+	s.until(24.5);
+	const auto third = s.steps(1);
+	check(third.size() == 6 && third.count(20) == 0 && third.at(24) == 72 && third.at(28) == 74, "in the next turn it starts again, and only the last one stays");
+	s.rec();
+	s.stop();
+	s.undo();
+	check(s.steps(1) == full, "one undo gives the former bars back");
+
+	// In a roll: chords, then a melody.
+	s.blank(1);
+	s.mode(false);
+	s.roll(1, {note(0.0, 48, 1.0), note(1.02, 50, 0.5), note(2.0, 52, 1.0)}, true);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.03, 60, 0.4);
+	s.key(4.0 + 2.03, 52, 0.4);
+	s.until(8.0);
+	const auto dubbed = s.notes(1);
+	check(s.said(1) == "0:48 1:60 1.02:50 2:52", "Overdub: beside the chords that were there, which do not move; the same note takes the place of the same one");
+	check(dubbed.size() == 4 && data.phrases.get(beta)->quantize.on(), "and what is played goes to the grid");
+	s.key(8.0 + 3.0, 67, 0.3);
+	s.key(12.0 + 3.05, 67, 0.3);
+	s.until(16.5);
+	check(s.said(1) == "0:48 1:60 1.02:50 2:52 3:67", "the same note in two turns is written once");
+	s.rec();
+	s.stop();
+	s.undo();
+	check(s.said(1) == "0:48 1.02:50 2:52" && !data.phrases.get(beta)->quantize.on(), "undone, the roll is as it was, without a grid");
+	s.mode(true);
+	s.rec();
+	s.play();
+	s.until(4.2);
+	check(s.said(1) == "0:48 1.02:50 2:52", "Rewrite with idle hands leaves a roll alone");
+	s.key(4.0 + 1.0, 72, 0.3);
+	s.key(4.0 + 3.95, 74, 0.1); // the first of the next turn
+	s.until(8.0 + 0.5);
+	check(s.said(1) == "0:74", "a pickup before the loop turns belongs to the turn it opens");
+	s.key(8.0 + 2.0, 76, 0.3);
+	s.until(8.0 + 3.0);
+	check(s.said(1) == "0:74 2:76", "and the notes after it do not take it away");
+	s.key(12.0 + 1.0, 77, 0.3);
+	s.until(12.0 + 3.0);
+	check(s.said(1) == "1:77", "of two turns that are played, the last one stays");
+	s.rec();
+	s.stop();
+	s.roll(1, {note(0.0, 48, 4.0)}, true);
+	s.mode(false, false);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.03, 60, 0.4);
+	s.until(6.0);
+	const auto free = s.notes(1);
+	check(free.size() == 2 && std::abs(free[1].start - 1.03) < 0.02 && !data.phrases.get(beta)->quantize.on(), "off the grid, a note stays where it was played");
+	s.rec();
+	s.stop();
+	s.mode(false);
+
+	// The chosen track changes under a held key.
+	s.roll(1, {}, true);
+	s.roll(2, {}, true);
+	s.track(1);
+	s.rec();
+	s.play();
+	s.until(4.5);
+	s.hands.down(60);
+	s.until(5.0);
+	s.track(2);
+	s.until(5.5);
+	s.hands.up(60);
+	s.key(6.5, 62);
+	s.until(8.0);
+	check(s.notes(1).size() == 1 && std::abs(s.notes(1)[0].length - 1.0) < 0.05 && s.said(2) == "2.5:62", "another track is chosen under a held key: it ends where it began, the next one goes to the new track");
+	s.rec();
+	s.stop();
+
+	// Armed tracks.
+	s.blank(0);
+	s.blank(1);
+	s.roll(2, {}, true);
+	s.track(3);
+	s.arm(1);
+	s.arm(2);
+	const bool lit = named<IconButton>(*s.editor, "m2_arm")->getToggleState() && !named<IconButton>(*s.editor, "m1_arm")->getToggleState();
+	const auto delta = s.steps(3);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.0, 60);
+	s.until(6.0);
+	check(lit && s.steps(1) == Steps{{4, 60}} && s.said(2) == "1:60" && s.steps(3) == delta && s.steps(0).empty(), "two armed tracks take the keys together, one on its steps, the other in its roll; the chosen one does not");
+	set(s.processor->getAPVTS(), "m2_key_low", 72.0f);
+	s.hands.settle(300);
+	s.rec();
+	s.stop();
+
+	// Keys that a track does not play.
+	s.blank(1);
+	s.roll(2, {}, true);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.0, 60);
+	s.key(4.0 + 2.0, 76);
+	s.until(7.0);
+	check(s.steps(1) == Steps{{8, 76}} && s.said(2) == "1:60 2:76", "a key outside the zone of an armed track does not enter it");
+	s.rec();
+	s.stop();
+	set(s.processor->getAPVTS(), "m2_key_low", 0.0f);
+	auto locked = *data.phrases.get({0, 2, 0});
+	locked.locked[NOTE_LANE] = true;
+	data.phrases.set({0, 2, 0}, locked);
+	s.hands.settle(300);
+	const auto shut = s.said(2);
+	s.rec();
+	s.play();
+	s.key(4.0 + 3.0, 64);
+	s.until(8.0);
+	check(s.said(2) == shut, "nothing is written in a locked roll");
+
+	// The knobs still make curves, on every track.
+	auto *knob = s.processor->getAPVTS().getParameter("m4_pos");
+	for (int i = 0; i < 40; ++i)
+	{
+		knob->setValueNotifyingHost(0.2f + 0.01f * static_cast<float>(i));
+		s.wait(0.02);
+	}
+	s.wait(0.2);
+	s.rec();
+	s.stop();
+	const auto turned = data.phrases.get({0, 3, 0});
+	check(turned != nullptr && turned->hasCurves(), "the knobs of a track that is not armed are still written as curves");
+
+	// Undo in the middle of a take.
+	s.blank(1);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.0, 60);
+	s.until(6.0);
+	s.undo();
+	check(!take.isOn() && s.steps(1).empty(), "an undo while it records ends the take, and takes it back");
+	s.stop();
+
+	// A session.
+	s.mode(true, false);
+	juce::MemoryBlock saved;
+	s.processor->getStateInformation(saved);
+	s.mode(false, true);
+	s.arm(1);
+	s.arm(2);
+	s.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+	check(s.view.recordRewrites.load() && !s.view.recordGrid.load() && data.tracks[1].armed.load() && data.tracks[2].armed.load() && !data.tracks[0].armed.load(), "a session keeps the mode, the grid and the armed tracks");
+	s.arm(1);
+	s.arm(2);
+	s.mode(false);
+
+	// A tanpura that plays by itself takes no keys.
+	auto &state = s.processor->getAPVTS();
+	s.blank(1);
+	s.track(1);
+	set(state, "m2_geom", static_cast<float>(GEOM_STRING));
+	set(state, "m2_exciter", static_cast<float>(ExciterPluck));
+	set(state, "m2_string_set", static_cast<float>(Tanpura));
+	set(state, "m2_tanpura_auto", 1.0f);
+	s.hands.settle(300);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.0, 60);
+	s.until(6.5);
+	const auto itself = s.steps(1);
+	s.rec();
+	s.stop();
+	check(itself.empty() && s.said(1).isEmpty(), "a tanpura that plays by itself is not written over");
+	set(state, "m2_tanpura_auto", 0.0f);
+
+	// Drums: strokes ring side by side.
+	s.sound("Djembe");
+	s.track(0);
+	s.roll(0, {note(1.0, 36, 0.1), note(1.0, 40, 0.1), note(2.0, 36, 0.1)}, false);
+	s.rec();
+	s.play();
+	s.key(4.0 + 1.0, 43, 0.6);
+	s.until(7.5);
+	check(s.said(0) == "1:36 1:40 1:43 2:36", "Overdub on a drum: no stroke goes");
+	s.rec();
+	s.stop();
+
+	std::printf("%d failure(s)\n", failures);
+	return failures;
+}

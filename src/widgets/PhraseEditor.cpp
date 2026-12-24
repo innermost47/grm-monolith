@@ -113,7 +113,6 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 PhraseEditor::~PhraseEditor()
 {
 	ui.frames.remove(this);
-	ui.processor.getPhraseRecorder().listenTo(-1);
 }
 
 void PhraseEditor::open(int newTrack, int curve)
@@ -127,7 +126,6 @@ void PhraseEditor::open(int newTrack, int curve)
 	patterns.setModule(track);
 	tools.setTrack(track);
 	setVisible(true);
-	ui.processor.getPhraseRecorder().listenTo(track);
 	playing = RollChoice::of(ui, track);
 	asking = playing == RollKind::Steps && curve == instrument::NOTE_LANE;
 	chooseRoll(asking);
@@ -248,7 +246,6 @@ void PhraseEditor::load(instrument::PatternId id)
 void PhraseEditor::close()
 {
 	remember();
-	ui.processor.getPhraseRecorder().listenTo(-1);
 	asking = false;
 	setVisible(false);
 	if (onClose)
