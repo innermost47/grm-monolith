@@ -136,8 +136,15 @@ namespace grmtest::editor
 
 	// Delivers every pending message. Stopping the dispatch loop instead would post a quit that JUCE never
 	// clears, and every later asynchronous update (attachments, watchers) would be dropped.
+	// Another thread may have put its message in the queue and not have woken the loop yet, which then looks empty: one of
+	// our own, behind all the others, says when they are through.
 	inline void flushChanges()
 	{
+		bool through = false;
+		if (juce::MessageManager::callAsync([&through] { through = true; }))
+			while (!through)
+				if (!juce::detail::dispatchNextMessageOnSystemQueue(true))
+					juce::Thread::yield();
 		while (juce::detail::dispatchNextMessageOnSystemQueue(true))
 		{
 		}
