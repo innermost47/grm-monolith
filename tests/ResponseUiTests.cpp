@@ -107,7 +107,7 @@ int main()
 	answers("the steps play");
 	for (int turn = 0; turn < 3; ++turn)
 	{
-		check(press(editor, "m1_phrase"), "the curve button is there");
+		check(enterRoll(editor, 0), "the curve button is there");
 		run(SETTLE_MS);
 		check(named<PhraseRoll>(editor, "Phrase notes") != nullptr, "the curve button opens the phrase");
 		answers("the phrase editor is open");

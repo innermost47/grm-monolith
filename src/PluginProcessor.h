@@ -20,6 +20,7 @@
 #endif
 #include "core/MidiLearnManager.h"
 #include "core/SceneSoundSwitch.h"
+#include "core/RollLender.h"
 #include "core/SceneSoundSync.h"
 #include "core/ModuleSounds.h"
 #include "core/Preferences.h"
@@ -91,6 +92,8 @@ public:
 	std::unique_ptr<juce::XmlElement> sessionXml(); // all that a session keeps
 	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
 	void syncSceneSound();
+	void followRolls(); // a blank pattern opens in the roll its track was in
+	instrument::RollLender &rollLender() { return rolls; }
 	void playWhenSolved(); // starts the transport of the standalone once what was just written can be heard
 	void recallSceneSound();
 	instrument::SceneSound currentSound() const { return soundSync->liveSound(); }
@@ -158,6 +161,7 @@ private:
 	std::optional<std::uint32_t> startsAt; // turn of the solver
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
+	instrument::RollLender rolls{sequencer};
 	instrument::SequencerTake sequencerTake{sequencer, history, phraseRecorder};
 	instrument::InternalClock internalClock;
 	instrument::Metronome metronome;

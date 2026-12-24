@@ -192,7 +192,7 @@ void SceneSelector::clear(int scene)
 		[this, scene]
 		{
 			edits.beginSequence(scene);
-			seqData.resetScene(scene);
+			seqData.clearScene(scene);
 			edits.endSequence();
 			scenesChanged();
 		}, "Clear");

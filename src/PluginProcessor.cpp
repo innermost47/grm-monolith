@@ -186,6 +186,7 @@ bool GrmMonolithAudioProcessor::keysPlayScenes() const
 void GrmMonolithAudioProcessor::timerCallback()
 {
 	syncSceneSound();
+	followRolls();
 	history.captureMappings();
 	if (startsAt && static_cast<std::int32_t>(solver->turns() - *startsAt) >= 0)
 	{
@@ -195,6 +196,12 @@ void GrmMonolithAudioProcessor::timerCallback()
 #if GRM_LOAD_TRACE
 	loadTrace.write(presets.currentName(), openStems());
 #endif
+}
+
+void GrmMonolithAudioProcessor::followRolls()
+{
+	const juce::ScopedLock guard(sessionLock);
+	rolls.follow();
 }
 
 void GrmMonolithAudioProcessor::playWhenSolved()
@@ -637,6 +644,7 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 	if (parts.view)
 		instrument::ViewMemory::fromXml(*parts.view, view);
 	history.invalidate();
+	rolls.forget();
 	return true;
 }
 

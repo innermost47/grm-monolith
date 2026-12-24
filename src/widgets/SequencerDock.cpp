@@ -19,7 +19,7 @@ namespace
 SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), scenes(context),
 	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
-	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, in one key"), eraser(ui::IconId::eraser, "Clear every track"),
+	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, or has a blank roll, in one key"), eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
 	  steps(data, context.processor.edits()), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
 {
@@ -116,6 +116,11 @@ bool SequencerDock::keyPressed(const juce::KeyPress &key)
 		act(*wanted);
 		return true;
 	}
+	if (key.isKeyCode(juce::KeyPress::escapeKey) && phraseEditor.isAsking())
+	{
+		phraseEditor.close();
+		return true;
+	}
 	if (!key.isKeyCode(juce::KeyPress::escapeKey) || phraseEditor.isOpen() || !steps.hasSelection())
 		return false;
 	steps.clear();
@@ -149,7 +154,7 @@ void SequencerDock::frame(double)
 	followFocus();
 	const bool another = opened != openTrack();
 	clips.showTrack(phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack());
-	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.phrase.length > 0.0 : lane(openTrack()).canPaste());
+	clips.allow(RollChoice::of(ui, phraseEditor.isOpen() ? phraseEditor.openedTrack() : openTrack()) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.holdsPhrase() : lane(openTrack()).canPaste());
 	const int before = detailed;
 	if (!another && wantedTrack() == before && inFocus() == whole.isVisible())
 		return;

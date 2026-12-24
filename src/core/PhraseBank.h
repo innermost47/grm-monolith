@@ -23,10 +23,12 @@ namespace instrument
 		Shared get(PatternId id) const;
 		// The phrase, or an untouched one to start from.
 		Phrase edit(PatternId id) const;
-		void set(PatternId id, Phrase phrase);
+		void set(PatternId id, Phrase phrase); // written, or chosen, by somebody
+		void lend(PatternId id, Phrase phrase); // what a blank pattern opens in: it is still blank
 		void restore(PatternId id, Shared phrase);
-		
-		bool holds(PatternId id) const { return live[slot(id)].load() != nullptr; }
+
+		bool isLent(PatternId id) const { return borrowed[slot(id)].load(); }
+		bool holds(PatternId id) const { return live[slot(id)].load() != nullptr && !isLent(id); }
 
 		// Whether the pattern is played from its phrase (any thread, no lock).
 		bool enabled(PatternId id) const { return playing[slot(id)].load(std::memory_order_acquire); }
@@ -43,7 +45,7 @@ namespace instrument
 		mutable std::mutex lock;
 		std::array<Shared, PatternId::COUNT> phrases;
 		std::array<std::atomic<const Phrase *>, PatternId::COUNT> live{};
-		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{};
+		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{};
 		std::array<std::atomic<const Phrase *>, SEQ_TRACKS> announced{};
 		std::vector<Shared> retired;
 	};

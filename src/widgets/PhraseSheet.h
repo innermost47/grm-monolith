@@ -5,7 +5,7 @@
 #include <functional>
 #include "../core/EditHistory.h"
 #include "../models/NoteVoice.hpp"
-#include "../models/PhraseClip.hpp"
+#include "../models/SequenceClipboard.hpp"
 #include "../models/PhraseView.hpp"
 #include "../models/SequencerData.h"
 
@@ -14,7 +14,7 @@
 class PhraseSheet
 {
 public:
-	PhraseSheet(instrument::SequencerData &data, instrument::EditHistory &history, instrument::PhraseClip &copied) : clipboard(copied), sequencer(data), edits(history) {}
+	PhraseSheet(instrument::SequencerData &data, instrument::EditHistory &history, instrument::SequenceClipboard &copied) : sequencer(data), edits(history), clipboard(copied) {}
 
 	void open(instrument::PatternId pattern, const instrument::PhraseView &view, juce::Colour ink);
 	instrument::PatternId getPattern() const { return pattern; }
@@ -58,6 +58,8 @@ public:
 	void lock(int lane, bool on);
 
 	void copy(instrument::PhraseLanes lanes, Stretch part);
+	void keep(instrument::PhraseClip clip) { clipboard.take(std::move(clip)); } // copied by other means
+	bool canPaste() const { return clipboard.holdsPhrase(); }
 	void paste(int lane, double at);
 	void erase(instrument::PhraseLanes lanes, Stretch part);
 	void duplicate(instrument::PhraseLanes lanes, Stretch part);
@@ -65,9 +67,8 @@ public:
 	double snap = instrument::SEQ_STEP_IN_QUARTERS; // quarter notes, 0: free
 	bool framing = false; // a drag over the notes takes them in a frame, instead of writing one
 	bool ghosts = true, recording = false;
-	instrument::PhraseClip &clipboard; // of every phrase
-	int hand = instrument::NOTE_LANE;  // the lane that was clicked last
-	std::function<void()> onChange; // the view or the phrase
+	int hand = instrument::NOTE_LANE; // the lane that was clicked last
+	std::function<void()> onChange;	  // the view or the phrase
 	// Before anything goes; without it, nothing is asked. A detail is a note or a point, not all of them.
 	using Asking = std::function<void(bool detail, const juce::String &title, const juce::String &message, std::function<void()> then)>;
 	Asking confirm = [](bool, const juce::String &, const juce::String &, std::function<void()> then) { then(); };
@@ -79,6 +80,7 @@ private:
 
 	instrument::SequencerData &sequencer;
 	instrument::EditHistory &edits;
+	instrument::SequenceClipboard &clipboard; // of every track
 	instrument::PatternId pattern{0, 0, 0};
 	juce::Colour colour;
 	instrument::PhraseView shown;

@@ -27,9 +27,10 @@ namespace instrument
 
 	PatternSnapshot::Shared PatternBank::copy(const SequencerData &data, PatternId id)
 	{
-		if (!data.isEdited(id))
+		if (!data.isEdited(id) && !data.phrases.isLent(id))
 			return nullptr;
 		auto snapshot = std::make_shared<PatternSnapshot>();
+		snapshot->written = data.isEdited(id);
 		const auto &pattern = data.patterns.read(id);
 		snapshot->bars = pattern.bars.load();
 		for (size_t s = 0; s < SEQ_CAPACITY; ++s)

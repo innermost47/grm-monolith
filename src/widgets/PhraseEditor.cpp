@@ -26,7 +26,7 @@ namespace
 }
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard)
-	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard.phrase), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
+	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
 	  instrument(context, 0), patterns(context, 0, clipboard), strings(context), quantize(sheet),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed),
 	  chords(ui::IconId::rollSlide, "Notes that overlap ring together, as under the hands: the strings of the module say which ones can. Off, they slide into each other.", IconButton::Behaviour::toggle, ui::IconId::rollChord),
@@ -55,7 +55,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	};
 
 	kind.setTooltip("What plays the track: its steps, notes on a piano, the line of a drone, or its own strings. Nothing written is lost.");
-	kind.onClick = [this] { chooseRoll(!rolls.isVisible()); };
+	kind.onClick = [this] { asking ? close() : chooseRoll(!rolls.isVisible()); };
 	rolls.onPick = [this](instrument::RollKind picked) { takeRoll(picked); };
 	roll.control = [this](int target) { return trackKnobs.control(target); };
 	rack.onHeight = [this] { placeBoards(); };
@@ -127,13 +127,20 @@ void PhraseEditor::open(int newTrack, int curve)
 	patterns.setModule(track);
 	tools.setTrack(track);
 	setVisible(true);
-	chooseRoll(false);
 	ui.processor.getPhraseRecorder().listenTo(track);
-	const bool first = views.find(data.shown(track)) == views.end();
+	playing = RollChoice::of(ui, track);
+	asking = playing == RollKind::Steps && curve == instrument::NOTE_LANE;
+	chooseRoll(asking);
+	begin(curve);
+}
+
+void PhraseEditor::begin(int curve)
+{
+	const bool first = !asking && views.find(data.shown(track)) == views.end();
 	pattern = {};
 	offered = false;
 	playing = RollChoice::of(ui, track);
-	if (playing != RollKind::Strings)
+	if (!asking && playing != RollKind::Strings)
 		load(data.shown(track));
 	showKind();
 	if (onResize)
@@ -142,7 +149,8 @@ void PhraseEditor::open(int newTrack, int curve)
 		roll.fitPitch(); // its height is known now
 	if (curve != instrument::NOTE_LANE)
 		showCurve(curve);
-	roll.grabKeyboardFocus();
+	if (!asking)
+		roll.grabKeyboardFocus();
 }
 
 void PhraseEditor::chooseRoll(bool choosing)
@@ -157,10 +165,13 @@ void PhraseEditor::chooseRoll(bool choosing)
 
 void PhraseEditor::takeRoll(RollKind wanted)
 {
+	const bool already = RollChoice::of(ui, track) == wanted;
 	RollChoice::take(ui, track, wanted);
 	chooseRoll(false);
-	if (wanted == RollKind::Steps) // they are in the lane
+	if (wanted == RollKind::Steps && !already) // they are in the lane
 		return close();
+	if (std::exchange(asking, false))
+		return begin();
 	sheet.refresh();
 	showKind();
 }
@@ -168,21 +179,26 @@ void PhraseEditor::takeRoll(RollKind wanted)
 void PhraseEditor::showKind()
 {
 	const auto now = RollChoice::of(ui, track);
-	const bool alone = now == RollKind::Strings, changed = std::exchange(playing, now) != now;
-	if (changed && !alone && data.shown(track) != pattern)
+	if (asking && now != RollKind::Steps) // another pattern was chosen meanwhile, which has its own
+	{
+		asking = false;
+		chooseRoll(false);
+	}
+	const bool alone = now == RollKind::Strings, bare = alone || asking, changed = std::exchange(playing, now) != now;
+	if (changed && !bare && data.shown(track) != pattern)
 		load(data.shown(track));
 	kind.setChoice(instrument::rollInfo(now).name, instrument::rollInfo(now).icon);
-	if (alone != strings.isVisible())
+	if (alone != strings.isVisible() || bare == roll.isVisible())
 	{
 		for (auto *part : std::initializer_list<juce::Component *>{&lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &keys, &roll, &rack, &scroll})
-			part->setVisible(!alone);
-		if (alone)
+			part->setVisible(!bare);
+		if (bare)
 			tools.setVisible(false);
 		readout.setText({}, juce::dontSendNotification);
 		strings.setVisible(alone);
 		resized();
 	}
-	if (const bool written = now != RollKind::Strings && now != RollKind::Drone; written != chords.isVisible()) // a drone is one line
+	if (const bool written = !bare && now != RollKind::Drone; written != chords.isVisible()) // a drone is one line
 	{
 		chords.setVisible(written);
 		quantize.setVisible(written);
@@ -212,16 +228,11 @@ void PhraseEditor::load(instrument::PatternId id)
 	const auto grid = data.trackGrid(pattern);
 	if (data.phrases.get(pattern) == nullptr)
 	{
-		const auto &steps = data.steps(pattern);
-		auto phrase = PhraseEdit::fromSteps(steps, grid);
-		// A track without a step starts from a blank roll; otherwise it goes on with its steps until a note is touched.
-		phrase.enabled = PhraseEdit::notesOf(steps, grid, grid.sceneQuarters()).empty();
-		phrase.automates = !phrase.enabled;
-		if (phrase.enabled)
-			ui.processor.edits().beginSequence(pattern.scene);
-		data.phrases.set(pattern, std::move(phrase));
-		if (data.phrases.enabled(pattern))
-			ui.processor.edits().endSequence();
+		// The track goes on with its steps until a note is touched. Looking at them writes nothing.
+		auto phrase = PhraseEdit::fromSteps(std::as_const(data).steps(pattern), grid);
+		phrase.enabled = false;
+		phrase.automates = true;
+		data.phrases.lend(pattern, std::move(phrase));
 	}
 	auto view = views.find(pattern);
 	if (view == views.end())
@@ -238,6 +249,7 @@ void PhraseEditor::close()
 {
 	remember();
 	ui.processor.getPhraseRecorder().listenTo(-1);
+	asking = false;
 	setVisible(false);
 	if (onClose)
 		onClose();
@@ -257,7 +269,7 @@ void PhraseEditor::followSteps()
 	if (shorter)
 		PhraseEdit::resize(now, grid.sceneQuarters());
 	PhraseEdit::takeSteps(now, PhraseEdit::notesOf(steps, grid, now.length));
-	data.phrases.set(pattern, std::move(now));
+	phrase.lent ? data.phrases.lend(pattern, std::move(now)) : data.phrases.set(pattern, std::move(now));
 }
 
 void PhraseEditor::frame(double elapsed)
@@ -265,7 +277,7 @@ void PhraseEditor::frame(double elapsed)
 	if (!isShowing())
 		return;
 	showKind();
-	if (playing == RollKind::Strings)
+	if (playing == RollKind::Strings || asking)
 		return;
 	if (const auto shown = data.shown(track); shown != pattern || data.phrases.get(shown) == nullptr)
 	{
@@ -286,13 +298,17 @@ void PhraseEditor::frame(double elapsed)
 
 void PhraseEditor::act(instrument::ClipAct wanted)
 {
-	if (playing == RollKind::Strings)
+	if (playing == RollKind::Strings || asking)
 		return;
 	if (sheet.hand == instrument::NOTE_LANE || !rack.act(sheet.hand, wanted))
 		roll.act(wanted);
 }
 
-void PhraseEditor::showCurve(int target) { rack.bring(target); }
+void PhraseEditor::showCurve(int target)
+{
+	if (!asking)
+		rack.bring(target);
+}
 
 void PhraseEditor::placeBoards()
 {

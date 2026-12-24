@@ -128,6 +128,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 	else
 		desk->followSession();
 	syncFullScreen();
+	processor.followRolls(); // before anybody draws them
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());
 	processor.take().advance();

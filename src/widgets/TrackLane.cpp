@@ -45,7 +45,7 @@ namespace
 TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	: ui(context), module(m), colour(ui::moduleColour(m)), data(context.processor.getSequencerData()), steps(shared), watcher(context.state, prefixOf(m), [this] { repaint(); }),
 	  hand(context, m), kit(hand.kit()), preview(context, m), instrument(context, m),
-	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard.phrase), loop(context, m, written),
+	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard), loop(context, m, written),
 	  switches(context, m), patterns(context, m, shared.clipboard), tools(context, m),
 	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary),
 	  more(ui::IconId::settings, "Random notes, clear, transpose", IconButton::Behaviour::momentary),
@@ -105,6 +105,7 @@ instrument::ControlView TrackLane::control(int target) const { return watcher.vi
 void TrackLane::actOn(instrument::ClipAct wanted, bool all)
 {
 	steps.clear();
+	suit(wanted);
 	if (playsPhrase())
 		return written.act(wanted, all);
 	if (all)
@@ -118,13 +119,27 @@ void TrackLane::act(instrument::ClipAct wanted)
 {
 	if (watcher.playsItself())
 		return;
+	suit(wanted);
 	if (playsPhrase())
 		return written.board().act(wanted);
 	if (const auto there = steps.act(wanted, module, {first(), last()}); there.second > there.first)
 		loop.showStep(there.first);
 }
 
-bool TrackLane::canPaste() const { return !watcher.playsItself() && (playsPhrase() ? steps.clipboard.phrase.length > 0.0 : !steps.clipboard.steps.empty()); }
+bool TrackLane::canPaste() const
+{
+	const auto &clip = steps.clipboard;
+	return !watcher.playsItself() && (clip.holds(playsPhrase()) || (clip.holds(!playsPhrase()) && !data.isEdited(data.shown(module))));
+}
+
+// A blank pattern takes what was copied the way it was written, steps or notes, whatever roll it had borrowed.
+void TrackLane::suit(instrument::ClipAct wanted)
+{
+	if (wanted == instrument::ClipAct::Paste && canPaste() && !steps.clipboard.holds(playsPhrase()))
+		data.lendRoll(data.shown(module), playsPhrase() ? instrument::RollKind::Steps : instrument::RollKind::Piano);
+	if (playsPhrase())
+		written.follow();
+}
 
 bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.shown(module)); }
 

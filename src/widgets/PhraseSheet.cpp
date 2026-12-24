@@ -153,14 +153,14 @@ void PhraseSheet::lock(int lane, bool on)
 	edit(Touched::Curves, [&](Phrase &p) { p.locked[static_cast<std::size_t>(lane)] = on; });
 }
 
-void PhraseSheet::copy(instrument::PhraseLanes lanes, Stretch part) { clipboard = PhraseEdit::copy(phrase(), lanes, part.first, part.second); }
+void PhraseSheet::copy(instrument::PhraseLanes lanes, Stretch part) { keep(PhraseEdit::copy(phrase(), lanes, part.first, part.second)); }
 
 // A curve copied alone goes to the curve it is pasted on.
 void PhraseSheet::paste(int lane, double at)
 {
-	if (clipboard.length <= 0.0)
+	if (!canPaste())
 		return;
-	const auto clip = PhraseEdit::onLane(clipboard, lane);
+	const auto clip = PhraseEdit::onLane(clipboard.phrase, lane);
 	edit(touchedBy(clip.lanes), [&](Phrase &p) { PhraseEdit::paste(p, clip, at); });
 }
 

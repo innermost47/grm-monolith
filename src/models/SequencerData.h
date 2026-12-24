@@ -12,6 +12,7 @@
 #include "core/PhraseBank.h"
 #include "core/SceneSounds.h"
 #include "models/PatternId.hpp"
+#include "models/RollKind.hpp"
 #include "models/SceneState.hpp"
 #include "models/StepTouch.hpp"
 #include "models/TrackState.hpp"
@@ -150,6 +151,13 @@ namespace instrument
 		// Back to the untouched state: no step on, every note at its track's default; for a whole scene, no sound either.
 		void resetPattern(PatternId id);
 		void resetScene(int scene);
+		// The same by the hand of the composer: each track stays in the roll it was in.
+		void clearPattern(PatternId id);
+		void clearScene(int scene);
+
+		// The roll a pattern is written in, and the one that a blank pattern opens in.
+		RollKind rollOf(PatternId id) const;
+		void lendRoll(PatternId id, RollKind kind);
 		// Whether a scene differs from its untouched state (what the interface marks and a session saves).
 		bool isEdited(int scene) const;
 		bool isEdited(PatternId id) const;

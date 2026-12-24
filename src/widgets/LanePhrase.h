@@ -15,12 +15,13 @@
 class LanePhrase final : public juce::Component, private juce::ScrollBar::Listener, private FrameClock::Listener
 {
 public:
-	LanePhrase(UiContext &context, int track, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard);
+	LanePhrase(UiContext &context, int track, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard);
 	~LanePhrase() override;
 
 	std::function<void(int target)> onOpen; // the whole roll is asked for, with this curve, or NOTE_LANE
 	void write(int target);					// a curve, or the notes
 	int getTarget() const { return target; }
+	void follow();			   // the pattern its track shows, before anything is done to it
 	void look(double from);		// from this moment on, as closely as now
 	void setLength(double quarters);
 	const PhraseSheet &getSheet() const { return sheet; }

@@ -252,7 +252,7 @@ void PhraseCurve::showMenu(juce::Point<float> position)
 	menu.addItem(Straighten, "Straighten the bends", free && some && !isSwitch());
 	menu.addItem(Cut, "Cut", free && some);
 	menu.addItem(Copy, "Copy", some);
-	menu.addItem(Paste, "Paste here", free && sheet.clipboard.length > 0.0);
+	menu.addItem(Paste, "Paste here", free && sheet.canPaste());
 	menu.addItem(Duplicate, "Duplicate", free && some);
 	menu.addItem(SelectAll, "Select all");
 	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(juce::Rectangle<int>(1, 1).withPosition(localPointToGlobal(position.toInt()))),

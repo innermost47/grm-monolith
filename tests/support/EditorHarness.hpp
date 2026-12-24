@@ -9,6 +9,7 @@
 #include "widgets/ParamKnob.h"
 #include "widgets/ParamMenu.h"
 #include "widgets/ParamSwitch.h"
+#include "widgets/RollPicker.h"
 #include "widgets/Segments.h"
 #include <cstdio>
 
@@ -177,6 +178,17 @@ namespace grmtest::editor
 		found->onClick();
 		flushChanges();
 		return true;
+	}
+
+	// The roll of a track: a click on its piano and, while it plays its steps, on the card of the roll it takes.
+	inline bool enterRoll(GrmMonolithPluginEditor &editor, int track, const juce::String &roll = "Piano roll")
+	{
+		if (!press(editor, "m" + juce::String(track + 1) + "_phrase"))
+			return false;
+		frames(editor);
+		const bool asks = named<RollPicker>(editor, "Rolls") != nullptr, entered = !asks || press(editor, "Use " + roll);
+		frames(editor);
+		return entered;
 	}
 
 	// Whether the window asks something, by what its first button says; and the answer: a click on `caption`.

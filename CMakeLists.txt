@@ -128,6 +128,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseEdit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseEvents.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseLine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RollLender.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/RollSwitch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseRecorder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhraseTake.cpp

@@ -349,7 +349,7 @@ namespace
 		hold(gives > 20 && mixer->getHeight() == folded + gives && w.dock->getHeight() == chosen, __LINE__);
 		pull(*edge, 2000.0f);
 		pull(*rim, 2000.0f);
-		press(*w.editor, "m2_phrase");
+		enterRoll(*w.editor, 1);
 		frames(*w.editor);
 		hold(page->isVisible() && page->getHeight() >= 245 && page->getBottom() < steps->getY() && steps->getBottom() < mixer->getY() && mixer->getBottom() < w.dock->getY(), __LINE__);
 

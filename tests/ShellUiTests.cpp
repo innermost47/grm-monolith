@@ -242,7 +242,7 @@ int main(int argc, char **argv)
 		edge->mouseDoubleClick(mouse(*edge, {}, {}, {}, 2, false));
 		check(dock->getHeight() == usual, "a double-click gives the usual height back");
 
-		press(editor, "m1_phrase");
+		enterRoll(editor, 0);
 		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
 		if (!roll)
 			return 1;

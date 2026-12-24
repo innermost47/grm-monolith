@@ -91,5 +91,5 @@ void PatternKeys::act(SlotMenu::Act wanted, PatternId id)
 void PatternKeys::clear(PatternId id)
 {
 	Deletion::ask(ui, *this, "Clear a pattern", "Clear " + nameOf(id).replaceSection(0, 1, "p") + ": its steps, its notes and its curves?" + Deletion::UNDO,
-		[this, id] { edit(id, [&] { data.resetPattern(id); }); }, "Clear");
+		[this, id] { edit(id, [&] { data.clearPattern(id); }); }, "Clear");
 }

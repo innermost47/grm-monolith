@@ -56,6 +56,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	bool playsPhrase() const;
+	void suit(instrument::ClipAct wanted);
 	int first() const { return loop.first(); } // of the steps shown, and the one after them
 	int last() const { return loop.end(); }
 	int playhead() const; // the step that sounds, -1 for none

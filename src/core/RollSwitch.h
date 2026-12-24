@@ -15,6 +15,7 @@ namespace instrument
 		static RollKind of(const Phrase *phrase) { return phrase == nullptr || !phrase->enabled ? RollKind::Steps : phrase->drone ? RollKind::Drone : RollKind::Piano; }
 		// `current`: nullptr when the track only ever had steps, which are rewritten when notes come back to them.
 		static Phrase to(RollKind kind, const Phrase *current, TrackPattern::Steps &steps, const SequencerGrid &grid);
+		static Phrase blank(RollKind kind, const SequencerGrid &grid);
 
 	private:
 		static void leave(Phrase &phrase, TrackPattern::Steps &steps, const SequencerGrid &grid);

@@ -3,6 +3,7 @@
 #include "core/RollSwitch.h"
 #include "core/PhraseEdit.h"
 #include "core/PhraseLine.h"
+#include <memory>
 
 namespace instrument
 {
@@ -22,6 +23,12 @@ namespace instrument
 		phrase.drone = kind == RollKind::Drone;
 		phrase.arrange();
 		return phrase;
+	}
+
+	Phrase RollSwitch::blank(RollKind kind, const SequencerGrid &grid)
+	{
+		const auto pattern = std::make_unique<TrackPattern>();
+		return to(kind, nullptr, pattern->steps, grid);
 	}
 
 	void RollSwitch::leave(Phrase &phrase, TrackPattern::Steps &steps, const SequencerGrid &grid)

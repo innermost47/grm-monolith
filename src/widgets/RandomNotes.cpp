@@ -113,6 +113,6 @@ void RandomNotes::drawSteps(UiContext &ui)
 {
 	const auto &data = ui.processor.getSequencerData();
 	for (int t = 0; t < place::SEATED; ++t)
-		if (!data.phrases.enabled(data.shown(t)))
+		if (const auto id = data.shown(t); !data.phrases.enabled(id) || !data.isEdited(id))
 			draw(ui, t);
 }

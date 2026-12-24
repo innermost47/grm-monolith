@@ -17,9 +17,17 @@ namespace instrument
 		return current ? *current : Phrase{};
 	}
 
+	void PhraseBank::lend(PatternId id, Phrase phrase)
+	{
+		phrase.arrange();
+		phrase.lent = true;
+		restore(id, std::make_shared<const Phrase>(std::move(phrase)));
+	}
+
 	void PhraseBank::set(PatternId id, Phrase phrase)
 	{
 		phrase.arrange();
+		phrase.lent = false;
 		restore(id, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
 	}
 
@@ -28,6 +36,7 @@ namespace instrument
 		const std::lock_guard<std::mutex> guard(lock);
 		const auto i = slot(id);
 		live[i].store(phrase.get());
+		borrowed[i].store(phrase && phrase->lent);
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
 		moving[i].store(phrase && phrase->moves(), std::memory_order_release);
 		phrases[i].swap(phrase);

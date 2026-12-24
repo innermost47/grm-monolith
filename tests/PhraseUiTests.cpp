@@ -122,7 +122,7 @@ int main()
 
 	auto &data = processor->getSequencerData();
 	auto *track = named<TrackLane>(editor, "m1_track");
-	if (!track || !press(editor, "m1_phrase"))
+	if (!track || !enterRoll(editor, 0))
 		return 1;
 	auto *roll = named<PhraseRoll>(editor, "Phrase notes");
 	auto *keys = named<PhraseKeys>(editor, "Phrase keys");

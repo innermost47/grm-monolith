@@ -815,7 +815,7 @@ void PhraseRoll::run(int item, juce::Point<float> position)
 	case Copy:
 		// Nothing chosen: the bars in sight, whole.
 		if (!stretch && !taken.empty())
-			sheet.clipboard = clip().first;
+			sheet.keep(clip().first);
 		else
 			sheet.copy(stretch ? lane : PhraseEdit::everyLane(), sheet.piece());
 		if (item == Cut)
@@ -887,7 +887,7 @@ void PhraseRoll::showMenu(juce::Point<float> position)
 	menu.addItem(Cut, of("Cut"));
 	menu.addItem(Copy, of("Copy"));
 	menu.addItem(CopyAll, "Copy with every curve", stretch);
-	menu.addItem(Paste, "Paste here", sheet.clipboard.length > 0.0);
+	menu.addItem(Paste, "Paste here", sheet.canPaste());
 	menu.addItem(Duplicate, of("Duplicate"));
 	menu.addItem(DuplicateAll, stretch ? "Duplicate with every curve" : "Duplicate the whole phrase");
 	if (!sings())

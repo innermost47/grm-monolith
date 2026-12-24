@@ -40,9 +40,9 @@ StepSheet::Stretch StepSheet::act(ClipAct act, int touched, Stretch page)
 	switch (act)
 	{
 	case ClipAct::SelectAll: select(track, {0, count}); break;
-	case ClipAct::Copy: clipboard.steps = StepEdit::copy(sequencer, track, piece); break;
+	case ClipAct::Copy: clipboard.take(StepEdit::copy(sequencer, track, piece)); break;
 	case ClipAct::Cut:
-		clipboard.steps = StepEdit::copy(sequencer, track, piece);
+		clipboard.take(StepEdit::copy(sequencer, track, piece));
 		edit([&] { StepEdit::silence(sequencer, track, piece); });
 		break;
 	case ClipAct::Paste:

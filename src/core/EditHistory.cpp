@@ -54,6 +54,7 @@ namespace instrument
 		const juce::ScopedValueSetter<bool> guard(applying, true);
 		actions[redo ? cursor++ : --cursor](redo);
 		processor.syncSceneSound();
+		processor.rollLender().forget(); // what comes back is as it was, blank or not
 		return true;
 	}
 

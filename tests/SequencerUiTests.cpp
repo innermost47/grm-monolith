@@ -195,7 +195,8 @@ int main()
 	check(shown(0) && w.lined(1) && w.lined(3) && lane.getCurves() == nullptr, "elsewhere they are simple");
 
 	w.lane(1);
-	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") == nullptr, "the roll of a track opens");
+	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "a track that plays its steps asks which roll it takes");
+	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled({data.editedScene.load(), 1}), "it opens");
 	check(press(*w.editor, "Roll") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "the ways to write are there to choose");
 	check(press(*w.editor, "Use Piano roll") && named<RollPicker>(*w.editor, "Rolls") == nullptr && data.phrases.enabled({data.editedScene.load(), 1}), "one is taken, the phrase is back");
 
@@ -223,9 +224,7 @@ int main()
 		press(*w.editor, "Use Steps");
 		frames(*w.editor);
 		check(!data.phrases.enabled({here, 1}) && line().curve(instrument::LfoPitch).empty() && !named<PhraseEditor>(*w.editor, "Phrase editor"), "its steps are in the lane, unbent");
-		press(*w.editor, "m2_phrase");
-		press(*w.editor, "Roll");
-		press(*w.editor, "Use Drone roll");
+		enterRoll(*w.editor, 1, "Drone roll");
 		check(line().drone && !line().curve(instrument::LfoPitch).empty(), "and the line is found again");
 		press(*w.editor, "Roll");
 		press(*w.editor, "Use Steps");
@@ -450,6 +449,10 @@ int main()
 	frames(*w.editor);
 	check(press(*w.editor, "Paste") && lit(0, {1, 3, SEQ_STEPS + 1, SEQ_STEPS + 3}), "what was copied is pasted in the bar in sight");
 	auto &two = w.lane(1);
+	press(*w.editor, "m2_phrase"); // it came here in its roll
+	press(*w.editor, "Roll");
+	press(*w.editor, "Use Steps");
+	frames(*w.editor);
 	check(two.isChosen() && !one.isChosen() && named<ClipTools>(*w.editor, "Clipboard")->getTrack() == 1, "the chosen track shows itself, and the buttons tell its name");
 	w.processor->viewState().module.store(2);
 	frames(*w.editor);
@@ -476,8 +479,7 @@ int main()
 	frames(*w.editor);
 	check(key(juce::KeyPress::escapeKey, 0) && press(*w.editor, "Paste") && lit(1, {1}), "another scene takes them too");
 	// The same buttons work on a roll: the bars in sight when nothing is chosen, with their curves.
-	press(*w.editor, "m2_phrase");
-	frames(*w.editor);
+	enterRoll(*w.editor, 1);
 	auto &sheet = *named<PhraseRoll>(*w.editor, "Phrase notes");
 	const auto whole = [&] { return data.phrases.edit({7, 1}); };
 	const auto first = whole();

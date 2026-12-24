@@ -38,6 +38,7 @@ namespace instrument
 		std::array<PhraseAside, 2> asides;		// its notes, then its line, while the steps play (RollSwitch)
 		bool chords = false;					// its overlapping notes ring together as under a keyboard; one line that slides otherwise
 		Quantize quantize;						// the grid of what is played
+		bool lent = false;						// an empty roll that nobody chose: what a blank pattern opens in (RollLender)
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }

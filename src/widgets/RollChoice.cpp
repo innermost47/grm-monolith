@@ -17,7 +17,7 @@ RollKind RollChoice::of(const UiContext &ui, int track)
 	if (playsItself(ui, track))
 		return RollKind::Strings;
 	const auto &data = ui.processor.getSequencerData();
-	return instrument::RollSwitch::of(data.phrases.get(data.shown(track)).get());
+	return data.rollOf(data.shown(track));
 }
 
 const char *RollChoice::refusal(const UiContext &ui, int track, RollKind kind)
@@ -27,13 +27,14 @@ const char *RollChoice::refusal(const UiContext &ui, int track, RollKind kind)
 
 void RollChoice::take(UiContext &ui, int track, RollKind kind)
 {
-	if (*refusal(ui, track, kind) != 0 || of(ui, track) == kind)
+	if (*refusal(ui, track, kind) != 0)
 		return;
 	const bool alone = kind == RollKind::Strings;
 	if (playsItself(ui, track) != alone)
 		if (auto *itself = ui.state.getParameter(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + instrument::AUTO_TANPURA_ID))
 			ui.processor.edits().changeSound([&] { itself->setValueNotifyingHost(alone ? 1.0f : 0.0f); });
-	if (!alone && of(ui, track) != kind)
+	const auto &data = ui.processor.getSequencerData();
+	if (!alone && (of(ui, track) != kind || !data.isEdited(data.shown(track)))) // on a blank pattern too, it is then its own
 		write(ui, track, kind);
 }
 

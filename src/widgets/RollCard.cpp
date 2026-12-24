@@ -23,7 +23,7 @@ void RollCard::show(juce::Colour colour, bool taken, const char *refusal)
 {
 	ink = colour;
 	const bool allowed = *refusal == 0;
-	take.setButtonText(!allowed ? refusal : taken ? "In use" : "Use it");
+	take.setButtonText(!allowed ? refusal : !taken ? "Use it" : kind == instrument::RollKind::Steps ? "Curves over them" : "In use");
 	take.setEnabled(allowed);
 	take.setToggleState(taken, juce::dontSendNotification);
 	take.setColour(juce::TextButton::buttonOnColourId, ink);

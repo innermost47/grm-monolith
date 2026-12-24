@@ -144,7 +144,7 @@ int main()
 	// The roll, large and small.
 	data.steps(0)[2].gate.store(false);
 	showView(*b.processor, *b.editor, instrument::MainView::Overview);
-	lane->onPhrase(instrument::NOTE_LANE);
+	enterRoll(*b.editor, 0);
 	auto *writer = findVisible<PhraseEditor>(*b.editor, [](const auto &) { return true; });
 	auto *roll = named<PhraseRoll>(*b.editor, "Phrase notes");
 	if (writer == nullptr || roll == nullptr)

@@ -28,9 +28,11 @@ public:
 	PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard);
 	~PhraseEditor() override;
 
-	void open(int track, int curve = instrument::NOTE_LANE); // with this curve in view; a track that never had a phrase starts from its steps
+	// With this curve in view. A track that plays its steps chooses its roll first, and nothing is written before it has.
+	void open(int track, int curve = instrument::NOTE_LANE);
 	void close();
 	bool isOpen() const { return isVisible(); }
+	bool isAsking() const { return isVisible() && asking; } // which roll
 	int openedTrack() const { return track; }
 	void showCurve(int target); // brings it under the eyes
 	void act(instrument::ClipAct act); // on the notes, or on the curve that was clicked last
@@ -46,6 +48,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void scrollBarMoved(juce::ScrollBar *, double start) override;
+	void begin(int curve = instrument::NOTE_LANE); // the roll is known, or it is asked
 	void load(instrument::PatternId pattern);
 	void chooseRoll(bool choosing);
 	void remember();
@@ -79,6 +82,7 @@ private:
 	RollPicker rolls;
 	StringsRoll strings;
 	bool offered = false; // the breath, to a drone
+	bool asking = false;
 	instrument::RollKind playing = instrument::RollKind::Steps; // as it is shown
 	juce::ComboBox snap;
 	QuantizePill quantize;

@@ -17,7 +17,7 @@ namespace
 	constexpr const char *NOTES_ICON = "music-notes.svg";
 }
 
-LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls, instrument::PhraseClip &clipboard)
+LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), track(m), knobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet, PhraseRoll::Ruler::Without),
 	  keys(context, roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. The wheel with Ctrl does it too: over the notes for time, over the keys for pitch."),
 	  further(ui::IconId::minus, "Zoom out"), fit(ui::IconId::fitWidth, "Show the whole phrase", IconButton::Behaviour::momentary)
@@ -92,6 +92,12 @@ void LanePhrase::load()
 	write(sheet.view().lane);
 }
 
+void LanePhrase::follow()
+{
+	if (data.shown(track) != shown)
+		load();
+}
+
 void LanePhrase::write(int which)
 {
 	target = which;
@@ -130,8 +136,7 @@ void LanePhrase::frame(double elapsed)
 {
 	if (!isVisible() || data.phrases.get(data.shown(track)) == nullptr)
 		return;
-	if (data.shown(track) != shown)
-		load();
+	follow();
 	const bool whole = isWhole();
 	const double length = sheet.drawn().length;
 	sheet.setVoice(knobs.voice());

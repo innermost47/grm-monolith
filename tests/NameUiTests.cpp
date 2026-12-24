@@ -123,7 +123,7 @@ int main()
 	auto *onCard = card ? named<InstrumentName>(*card, "m1_instrument") : nullptr;
 	check(onCard && onCard->getText() == "Grand sitar", "in Overview");
 	auto *lane = named<TrackLane>(*w.editor, "m1_track");
-	if (!lane || !press(*lane, "m1_phrase"))
+	if (!lane || !enterRoll(*w.editor, 0))
 		return missing(__LINE__);
 	frames(*w.editor);
 	auto *phrase = named<PhraseEditor>(*w.editor, "Phrase editor");

@@ -9,6 +9,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/PlaceConstants.hpp"
 #include "core/PresetState.h"
+#include "core/RollSwitch.h"
 #include "core/SavedParameters.h"
 #include "core/StepCurves.h"
 #include "models/LfoTarget.hpp"
@@ -139,6 +140,35 @@ namespace instrument
 		phrases.restore(id, nullptr);
 	}
 
+	RollKind SequencerData::rollOf(PatternId id) const { return RollSwitch::of(phrases.get(id).get()); }
+
+	void SequencerData::lendRoll(PatternId id, RollKind kind)
+	{
+		if (kind == RollKind::Steps)
+			phrases.restore(id, nullptr);
+		else
+			phrases.lend(id, RollSwitch::blank(kind, trackGrid(id)));
+	}
+
+	void SequencerData::clearPattern(PatternId id)
+	{
+		const auto kind = rollOf(id);
+		resetPattern(id);
+		lendRoll(id, kind);
+	}
+
+	void SequencerData::clearScene(int scene)
+	{
+		if (!isScene(scene))
+			return;
+		std::array<RollKind, SEQ_TRACKS> kinds;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			kinds[static_cast<size_t>(t)] = rollOf(chosen(scene, t));
+		resetScene(scene);
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			lendRoll(chosen(scene, t), kinds[static_cast<size_t>(t)]);
+	}
+
 	bool SequencerData::isEdited(int scene) const
 	{
 		if (!isScene(scene))
@@ -210,7 +240,7 @@ namespace instrument
 		{
 			played.add(juce::String(chosen(scene, t).pattern));
 			for (int p = 0; p < SEQ_PATTERNS; ++p)
-				if (const PatternId id{scene, t, p}; (p == 0 && t < place::SEATED) || isEdited(id))
+				if (const PatternId id{scene, t, p}; (p == 0 && t < place::SEATED) || isEdited(id) || phrases.isLent(id))
 					writeTrackXml(*sceneXml, id);
 		}
 		if (played.joinIntoString("").containsAnyOf("123456789"))
@@ -322,6 +352,8 @@ namespace instrument
 			xml->setAttribute("drone", true);
 		if (phrase.chords)
 			xml->setAttribute("chords", true);
+		if (phrase.lent)
+			xml->setAttribute("lent", true);
 		xml->setAttribute("length", phrase.length);
 		xml->setAttribute("loop", phrase.loop);
 		xml->setAttribute("from", phrase.loopStart);
@@ -509,7 +541,7 @@ namespace instrument
 			for (int c = 0; c < SEQ_CURVES; ++c)
 				pattern.curveTargets[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
 			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
-				phrases.set(id, readPhraseXml(*phraseXml));
+				phraseXml->getBoolAttribute("lent") ? phrases.lend(id, readPhraseXml(*phraseXml)) : phrases.set(id, readPhraseXml(*phraseXml));
 			for (auto *stepXml : trackXml->getChildWithTagNameIterator("STEP"))
 			{
 				const int s = stepXml->getIntAttribute("index", -1);

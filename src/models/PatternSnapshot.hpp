@@ -16,14 +16,20 @@ namespace instrument
 		std::array<StepValues, SEQ_CAPACITY> steps;
 		std::array<int, SEQ_CURVES> curveTargets{};
 		std::shared_ptr<const Phrase> phrase;
+		bool written = true; // or it is blank, but for the roll it opens in
 
-		using Shared = std::shared_ptr<const PatternSnapshot>; // nullptr: nothing was written there
+		using Shared = std::shared_ptr<const PatternSnapshot>; // nullptr: nothing was written there, no roll was lent
 
 		bool operator==(const PatternSnapshot &other) const
 		{
-			return bars == other.bars && steps == other.steps && curveTargets == other.curveTargets &&
-				   (phrase == other.phrase || (phrase && other.phrase && *phrase == *other.phrase));
+			const auto *mine = told(), *its = other.told();
+			return bars == other.bars && steps == other.steps && curveTargets == other.curveTargets && (mine == its || (mine != nullptr && its != nullptr && *mine == *its));
 		}
-		static bool same(const Shared &a, const Shared &b) { return a == b || (a && b && *a == *b); }
+		// Whether they say the same music: a roll that is only lent says nothing.
+		static bool same(const Shared &a, const Shared &b) { return a == b || (isBlank(a) && isBlank(b)) || (a && b && *a == *b); }
+
+	private:
+		static bool isBlank(const Shared &one) { return one == nullptr || !one->written; }
+		const Phrase *told() const { return phrase != nullptr && !phrase->lent ? phrase.get() : nullptr; }
 	};
 }

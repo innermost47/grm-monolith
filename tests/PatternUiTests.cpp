@@ -162,8 +162,7 @@ int main(int argc, char **argv)
 	// With the roll open, its keys are in its bar, and each pattern has its own phrase.
 	editor->setSize(1500, 940);
 	frames(*editor);
-	press(*editor, "m1_phrase");
-	frames(*editor);
+	enterRoll(*editor, 0);
 	auto *opened = named<PhraseEditor>(*editor, "Phrase editor");
 	check(opened != nullptr, "the roll opens on the pattern that is shown");
 	if (opened != nullptr)
@@ -175,7 +174,7 @@ int main(int argc, char **argv)
 			const auto at = inRoll->getRow().slotBounds(6).getCentre();
 			dragMouse(inRoll->getRow(), at, at);
 			frames(*editor);
-			check(data.shown(0).pattern == 6 && data.phrases.enabled({0, 0, 6}) && data.phrases.edit({0, 0, 6}).notes.empty() && !data.phrases.enabled({0, 0, 2}), "a new pattern opens a blank roll, the others are left as they were");
+			check(data.shown(0).pattern == 6 && data.phrases.enabled({0, 0, 6}) && data.phrases.edit({0, 0, 6}).notes.empty() && !data.isEdited(PatternId{0, 0, 6}) && !data.phrases.enabled({0, 0, 3}), "a new pattern opens a blank roll, the others are left as they were");
 		}
 	}
 	if (argc > 1)

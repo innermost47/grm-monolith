@@ -24,6 +24,7 @@ public:
 
 	// Called when the steps the grid shows may have changed (another scene edited, pasted or cleared).
 	std::function<void()> onScenesChanged;
+	void act(SlotMenu::Act wanted, int scene); // what its menu does
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
@@ -37,7 +38,6 @@ private:
 	void edit(int scene);
 	void queueLaunch(int scene);
 	void showMenu(int slot);
-	void act(SlotMenu::Act wanted, int scene);
 	void clear(int scene);
 	void scenesChanged();
 
