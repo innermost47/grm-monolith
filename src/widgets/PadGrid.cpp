@@ -14,7 +14,7 @@ namespace
 	constexpr float GLOW_OUT = 0.01f, TURNS_DARK = 0.55f, SOFTEST = 0.35f;
 }
 
-PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(context, m), hand(context, m)
+PadGrid::PadGrid(UiContext &context, int m) : ui(context), module(m), kit(context, m), seen(context.processor.padStrokes(m)), hand(context, m)
 {
 	setName("Pads");
 	ui.frames.add(this);
@@ -55,13 +55,12 @@ void PadGrid::sound(int pad)
 void PadGrid::refresh(double elapsedSeconds)
 {
 	const auto fade = static_cast<float>(std::exp(-juce::jmax(0.0, elapsedSeconds) / GLOW_SECONDS));
-	const unsigned struck = takeStrokes ? takeStrokes() : 0u;
+	const auto before = std::exchange(seen, ui.processor.padStrokes(module));
 	for (int pad = 0; pad < instrument::DRUM_PADS; ++pad)
 	{
-		auto &light = glow[static_cast<std::size_t>(pad)];
-		const float before = light;
-		light = (struck >> pad & 1u) != 0 ? 1.0f : light * fade < GLOW_OUT ? 0.0f : light * fade;
-		if (light != before)
+		const auto i = static_cast<std::size_t>(pad);
+		const float faded = glow[i] * fade, light = seen[i] != before[i] ? 1.0f : faded < GLOW_OUT ? 0.0f : faded;
+		if (std::exchange(glow[i], light) != light)
 			repaint(padBounds(pad).getSmallestIntegerContainer());
 	}
 	if (const auto now = kit.signature(); std::exchange(drawn, now) != now)

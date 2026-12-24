@@ -140,6 +140,14 @@ namespace instrument
 			mixdown.landFaders();
 	}
 
+	PadStrokes Engine::padStrokes(int module) const
+	{
+		PadStrokes counts;
+		for (std::size_t pad = 0; pad < counts.size(); ++pad)
+			counts[pad] = struckPads[module][pad].load(std::memory_order_relaxed);
+		return counts;
+	}
+
 	bool Engine::silent() const
 	{
 		if (soundingNotes() > 0 || sequencerVoice.isActive() || answers.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
@@ -484,7 +492,9 @@ namespace instrument
 				if (lungs == nullptr)
 					lungs = voice.lungs(m);
 				if (const unsigned strokes = voice.takeStrokes(m))
-					struckKeys[m].fetch_or(strokes, std::memory_order_relaxed);
+					for (int pad = 0; pad < DRUM_PADS; ++pad)
+						if ((strokes >> pad & 1u) != 0)
+							struckPads[m][pad].fetch_add(1u, std::memory_order_relaxed);
 				const unsigned attacks = voice.takeAttacks(m);
 				if (model.modules[m].geom != GEOM_OFF) // a module that is off sounds nothing, though its track plays
 					light.struck(m, attacks);

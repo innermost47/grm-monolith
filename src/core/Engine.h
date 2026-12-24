@@ -16,6 +16,7 @@
 #include "models/Model.hpp"
 #include "models/StepTouch.hpp"
 #include "models/OutputBuses.hpp"
+#include "models/PadStrokes.hpp"
 #include "models/MixLevels.hpp"
 #include "models/TransportState.hpp"
 
@@ -96,9 +97,8 @@ namespace instrument
 		void ease(double load) { bank->ease(load); }	 // the share of their time the last blocks took
 		float getMasterPeakL() const { return mixdown.masterPeakLeft(); }
 		float getMasterPeakR() const { return mixdown.masterPeakRight(); }
-		// The strokes a module's drum has received since the last call, one bit per key: for the one view that shows them.
 		BreathReading breath(int module) const { return {moduleAir[module].load(std::memory_order_relaxed), moduleInhales[module].load(std::memory_order_relaxed)}; }
-		unsigned takeStrokes(int module) { return struckKeys[module].exchange(0u, std::memory_order_relaxed); }
+		PadStrokes padStrokes(int module) const;
 		float roomNote(int module, int voice) const { return roomNotes[module][voice].load(std::memory_order_relaxed) - 1.0f; }
 		// What sounds now, for the one window that shows it; nullptr when it has the latest.
 		const SoundLight *readLight() { return light.read(); }
@@ -174,7 +174,7 @@ namespace instrument
 
 		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
-		std::atomic<unsigned> struckKeys[NUM_MODULES]{};
+		std::atomic<unsigned> struckPads[NUM_MODULES][DRUM_PADS]{}; // see PadStrokes
 		std::atomic<float> moduleAir[NUM_MODULES]{-1.0f, -1.0f, -1.0f, -1.0f}; // see BreathReading
 		std::atomic<bool> moduleInhales[NUM_MODULES]{};
 	};

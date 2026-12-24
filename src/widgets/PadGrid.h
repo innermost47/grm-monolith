@@ -5,9 +5,10 @@
 #include <memory>
 #include "DrumKit.h"
 #include "HeldKey.h"
+#include "../models/PadStrokes.hpp"
 
 // The keys of a drum as sixteen pads, C1 at the lower left as on a drum machine: the name of each stroke and, on a small head,
-// the ring where it lands. A pad is played by a click, the louder the lower it is taken, and lights up when it is struck. A
+// the ring where it lands. A pad is played by a click, the louder the lower it is taken, and lights up when it is struck, by whatever plays the drum. A
 // double-click on a name changes it, a right click too.
 class PadGrid final : public juce::Component, public juce::SettableTooltipClient, private FrameClock::Listener
 {
@@ -16,7 +17,6 @@ public:
 	~PadGrid() override;
 
 	std::function<void(int pad)> onPress;
-	std::function<unsigned()> takeStrokes; // those received since the last call, one bit per pad
 	std::function<bool()> isHeard = [] { return true; }; // whether a click plays the pad, or only takes it
 	void choose(int pad);
 	void sound(int pad); // one short stroke, as a click in its middle
@@ -44,6 +44,7 @@ private:
 	const int module;
 	const DrumKit kit;
 	std::array<float, static_cast<std::size_t>(instrument::DRUM_PADS)> glow{};
+	instrument::PadStrokes seen; // those played before this view opened light nothing
 	unsigned long long drawn = 0;
 	int chosen = -1;
 	HeldKey hand;

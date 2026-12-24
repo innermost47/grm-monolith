@@ -114,7 +114,7 @@ public:
 	float getMasterPeakL() const { return engine.getMasterPeakL(); }
 	float getMasterPeakR() const { return engine.getMasterPeakR(); }
 	instrument::BreathReading breath(int module) const { return engine.breath(module); }
-	unsigned takeStrokes(int module) { return engine.takeStrokes(module); }
+	instrument::PadStrokes padStrokes(int module) const { return engine.padStrokes(module); }
 	float roomNote(int module, int voice) const { return engine.roomNote(module, voice); }
 	// For the one window: what sounds, and the bodies as last solved; nullptr when it has them, but a window that opens has none.
 	const instrument::SoundLight *readLight() { return engine.readLight(); }

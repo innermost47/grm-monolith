@@ -12,8 +12,6 @@ namespace
 PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context, module), grid(context, module), map(context, module), settings(context, module), echo(kit)
 {
 	echo.onStrike = [this](int pad) { grid.sound(pad); };
-	grid.takeStrokes = [&processor = context.processor, module] { return processor.takeStrokes(module); };
-	grid.takeStrokes(); // those played before this view opened
 	grid.isHeard = [this] { return ui.view.padsHeard.load(); };
 	grid.onPress = [this](int pad) { choose(pad); };
 	map.onChoose = [this](int pad)

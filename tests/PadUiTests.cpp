@@ -8,6 +8,7 @@
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"
 #include "widgets/HeadMap.h"
+#include "widgets/PadBoard.h"
 #include "widgets/PadGrid.h"
 #include "widgets/PadSettings.h"
 #include "widgets/StepEditor.h"
@@ -263,6 +264,22 @@ int main()
 		check(pads != nullptr, "a click on the stroke of a step opens its pads");
 		if (pads == nullptr)
 			return 1;
+		const auto grid = [&]() -> PadGrid & { return *findVisible<PadGrid>(*pads, [](const auto &) { return true; }); };
+		// The pads that light in the third of a second that follows, one bit each; then all is dark again.
+		const auto shine = [&]
+		{
+			unsigned lit = 0;
+			for (int i = 0; i < 30; ++i)
+			{
+				frames(*s.editor, 1);
+				s.hands.wait(0.01);
+				for (int pad = 0; pad < DRUM_PADS; ++pad)
+					lit |= grid().glowOf(pad) > 0.0f ? 1u << pad : 0u;
+			}
+			grid().refresh(5.0);
+			grid().refresh(5.0);
+			return lit;
+		};
 		const auto dial = [&](int pad, const char *what) -> juce::Slider *
 		{
 			auto *one = control<ParamKnob>(*pads, Bench::id(pad, what));
@@ -270,8 +287,7 @@ int main()
 		};
 		const auto choose = [&](int pad)
 		{
-			auto *grid = findVisible<PadGrid>(*pads, [](const auto &) { return true; });
-			clickWindow(*grid, grid->padBounds(pad).getCentre(), 1);
+			clickWindow(grid(), grid().padBounds(pad).getCentre(), 1);
 			frames(*s.editor);
 		};
 		const auto pull = [&](int pad, const char *what, float up)
@@ -287,16 +303,9 @@ int main()
 			all &= dial(SLAP, what) != nullptr && dial(BASS, what) == nullptr;
 		check(steps[2].gate.load() && steps[2].note.load() == FIRST_PAD_KEY + SLAP && all, "the pad that is taken is written, and shows its own four knobs");
 		s.hands.wait(0.5);
-		s.processor->takeStrokes(0);
+		shine();
 		check(pull(SLAP, PAD_GAIN_ID, -40.0f) && s.value(SLAP, PAD_GAIN_ID) < -3.0f && s.rests(BASS), "a knob sets the pad");
-		unsigned struck = 0;
-		for (int i = 0; i < 30; ++i)
-		{
-			frames(*s.editor, 1);
-			s.hands.wait(0.01);
-			struck |= s.processor->takeStrokes(0);
-		}
-		check(struck == 1u << SLAP, "which plays again by itself");
+		check(shine() == 1u << SLAP, "which plays again by itself");
 		check(window() == pads && steps[2].note.load() == FIRST_PAD_KEY + SLAP && steps[2].velocity.load() == SEQ_DEFAULT_VELOCITY && steps[2].hardness.load() < 0.0f, "the window stays, and nothing else of the step has moved");
 		const auto *editorOf = pads->findParentComponentOfClass<StepEditor>();
 		const auto *lanes = named<StepCurveLanes>(*s.editor, "Step curves");
@@ -311,27 +320,62 @@ int main()
 		check(s.value(SLAP, PAD_GAIN_ID) < -3.0f, "and undo brings it back");
 		s.view.notesHeard.store(false);
 		s.hands.wait(0.5);
-		s.processor->takeStrokes(0);
+		shine();
 		pull(SLAP, PAD_FORCE_ID, 30.0f);
-		struck = 0;
-		for (int i = 0; i < 30; ++i)
-		{
-			frames(*s.editor, 1);
-			s.hands.wait(0.01);
-			struck |= s.processor->takeStrokes(0);
-		}
-		check(s.value(SLAP, PAD_FORCE_ID) > 1.05f && struck == 0, "with the notes of the sequencer unheard, it is set in silence");
+		check(s.value(SLAP, PAD_FORCE_ID) > 1.05f && shine() == 0u, "with the notes of the sequencer unheard, it is set in silence");
+
+		// What a controller plays lights its pad, heard or not from here, and writes nothing.
+		const auto force = s.value(SLAP, PAD_FORCE_ID);
+		s.hands.down(FIRST_PAD_KEY + BASS);
+		check(shine() == 1u << BASS, "a key of a controller lights its pad, alone");
+		s.hands.up(FIRST_PAD_KEY + BASS);
+		check(shine() == 0u && grid().glowOf(BASS) == 0.0f, "which fades, and stays dark when the key is let go");
+		s.hands.down(FIRST_PAD_KEY + BASS);
+		check(shine() == 1u << BASS, "the same again lights it again");
+		s.hands.up(FIRST_PAD_KEY + BASS);
+		s.hands.down(FIRST_PAD_KEY + 2);
+		s.hands.down(FIRST_PAD_KEY + SLAP);
+		check(shine() == (1u << 2 | 1u << SLAP), "two pads together light both");
+		s.hands.up(FIRST_PAD_KEY + 2);
+		s.hands.up(FIRST_PAD_KEY + SLAP);
+		constexpr int BEYOND = FIRST_PAD_KEY + DRUM_PADS + 9;
+		s.hands.down(BEYOND);
+		check(shine() == 1u << Drums::padOf(BEYOND), "a key beyond the pads lights the one it plays");
+		s.hands.up(BEYOND);
+		check(steps[2].note.load() == FIRST_PAD_KEY + SLAP && grid().getChosen() == SLAP && s.value(SLAP, PAD_FORCE_ID) == force, "the step, its pad and its knobs stay as they were");
+
+		// With the page of the drum behind it, each shows every stroke; what was played before it opened is over.
+		window()->findParentComponentOfClass<juce::CallOutBox>()->dismiss();
+		flushChanges();
+		showView(*s.processor, *s.editor, MainView::Focus);
+		turnTo(*s.editor, "Drum");
+		frames(*s.editor);
+		s.hands.tap(FIRST_PAD_KEY + BASS);
+		pads = open(2);
+		auto *board = findVisible<PadBoard>(*s.editor, [](const auto &) { return true; });
+		auto *behind = board != nullptr ? findVisible<PadGrid>(*board, [](const auto &) { return true; }) : nullptr;
+		check(pads != nullptr && behind != nullptr && grid().glowOf(BASS) == 0.0f, "what was played before it opened lights nothing");
+		if (pads == nullptr || behind == nullptr)
+			return 1;
+		behind->refresh(5.0);
+		s.hands.down(FIRST_PAD_KEY + SLAP);
+		s.hands.wait(0.01);
+		frames(*s.editor, 1);
+		check(grid().glowOf(SLAP) > 0.5f && behind->glowOf(SLAP) > 0.5f, "the page of the drum and the window of the step light together");
+		s.hands.up(FIRST_PAD_KEY + SLAP);
+		showView(*s.processor, *s.editor, MainView::Overview);
+		frames(*s.editor);
 
 		// In the smallest window, from a note that is on no pad; then the application is closed over it.
 		window()->findParentComponentOfClass<juce::CallOutBox>()->dismiss();
 		flushChanges();
-		steps[2].note.store(FIRST_PAD_KEY + DRUM_PADS + 9);
+		steps[2].note.store(BEYOND);
 		s.editor->setSize(s.editor->getConstrainer()->getMinimumWidth(), s.editor->getConstrainer()->getMinimumHeight());
 		frames(*s.editor);
 		pads = open(2);
 		const auto *whole = pads != nullptr ? pads->findParentComponentOfClass<StepEditor>() : nullptr;
 		check(whole != nullptr && s.editor->getLocalBounds().contains(s.editor->getLocalArea(whole, whole->getLocalBounds())), "it shrinks to fit the smallest window");
-		check(pads != nullptr && dial(Drums::padOf(FIRST_PAD_KEY + DRUM_PADS + 9), PAD_GAIN_ID) != nullptr, "a note beyond the pads shows the pad it plays");
+		check(pads != nullptr && dial(Drums::padOf(BEYOND), PAD_GAIN_ID) != nullptr, "a note beyond the pads shows the pad it plays");
 		juce::Component::SafePointer<StepPads> last(pads);
 		s.editor.reset();
 		check(last == nullptr, "closed with its window open, the application takes it along");
