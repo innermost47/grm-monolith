@@ -6,6 +6,7 @@
 #include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
 #include "core/ParameterRegistry.h"
+#include "widgets/StepEditor.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
 	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()), sequence(p.getAPVTS(), p.getSequencerData()), modules(p.getAPVTS(), p.instrumentNames()),
@@ -41,6 +42,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 {
+	StepEditor::close(*this);
 	dress();
 	processor.take().finish();
 	if (sizePreference != juce::File{} && getLocalBounds() != initialSize && getWidth() >= MIN_WINDOW_WIDTH && getHeight() >= MIN_WINDOW_HEIGHT)

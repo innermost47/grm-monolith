@@ -7,11 +7,11 @@ namespace
 {
 	constexpr int GAP = 14, LEAST_MAP = 40; // px, the head can no longer be read below
 	constexpr float PADS = 0.56f; // of the width
-	constexpr double SETTLE = 0.08, SPACING = 0.18; // s: for the drum to be solved again, and between two strokes under a turning hand
 }
 
-PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context, module), grid(context, module), map(context, module), settings(context, module)
+PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context, module), grid(context, module), map(context, module), settings(context, module), echo(kit)
 {
+	echo.onStrike = [this](int pad) { grid.sound(pad); };
 	grid.takeStrokes = [&processor = context.processor, module] { return processor.takeStrokes(module); };
 	grid.takeStrokes(); // those played before this view opened
 	grid.isHeard = [this] { return ui.view.padsHeard.load(); };
@@ -31,33 +31,11 @@ PadBoard::PadBoard(UiContext &context, int module) : ui(context), kit(context, m
 
 PadBoard::~PadBoard() { ui.frames.remove(this); }
 
-// Another sound or another drum is not a change of this pad: it stays silent.
-void PadBoard::frame(double elapsed)
-{
-	const auto now = kit.signature(chosen), rest = kit.signatureBut(chosen);
-	const bool changed = std::exchange(own, now) != now, elsewhere = std::exchange(others, rest) != rest;
-	since += elapsed;
-	if (elsewhere || !isShowing() || !ui.view.padsHeard.load())
-		settling = 0.0;
-	else if (changed && settling <= 0.0)
-		settling = SETTLE;
-	if (settling <= 0.0 || (settling -= elapsed) > 0.0)
-		return;
-	if (since < SPACING)
-		settling = SPACING - since;
-	else
-	{
-		grid.sound(chosen);
-		since = 0.0;
-	}
-}
+void PadBoard::frame(double elapsed) { echo.frame(elapsed, isShowing() && ui.view.padsHeard.load()); }
 
 void PadBoard::choose(int pad)
 {
-	chosen = pad;
-	own = kit.signature(pad);
-	others = kit.signatureBut(pad);
-	settling = 0.0;
+	echo.follow(pad);
 	grid.choose(pad);
 	map.choose(pad);
 	settings.show(pad);

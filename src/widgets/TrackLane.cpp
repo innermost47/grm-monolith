@@ -13,9 +13,9 @@
 #include "../style/MenuPlace.h"
 #include "../style/Theme.hpp"
 #include "../style/BrushStroke.h"
-#include "PadGrid.h"
 #include "RollChoice.h"
 #include "StepEditor.h"
+#include "StepPads.h"
 #include "RandomNotes.h"
 #include "TrackHead.hpp"
 
@@ -27,7 +27,6 @@ namespace
 	constexpr float VELOCITY_TRAVEL = 90.0f;		  // px of a sideways drag, from silent to full
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
-	constexpr int PADS_WIDTH = 372, PADS_HEIGHT = 236;
 	constexpr int TOOLS = 88; // px, the rows under the patterns, at the most
 	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u;
 	constexpr int CURVE = 28;	  // px, of each curve in detail
@@ -588,11 +587,8 @@ void TrackLane::openStep(int index)
 	std::unique_ptr<juce::Component> notes;
 	if (kit.plays())
 	{
-		auto pads = std::make_unique<PadGrid>(ui, module); // it stays open: one looks for a stroke by ear
-		pads->setSize(PADS_WIDTH, PADS_HEIGHT);
-		pads->isHeard = [self] { return self != nullptr && self->ui.view.notesHeard.load(); };
-		pads->choose(instrument::Drums::padOf(step.note.load()));
-		pads->onPress = [write](int pad) { write(DrumKit::keyOf(pad)); };
+		auto pads = std::make_unique<StepPads>(ui, module, instrument::Drums::padOf(step.note.load())); // it stays open: one looks for a stroke by ear
+		pads->onPick = [write](int pad) { write(DrumKit::keyOf(pad)); };
 		notes = std::move(pads);
 	}
 	else

@@ -11,6 +11,7 @@
 #include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PhraseRoll.h"
+#include "widgets/TrackLane.h"
 #include <cstdio>
 
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
@@ -131,6 +132,11 @@ int main(int argc, char **argv)
 		if (i == 5 && options.hasAttribute("press"))
 			for (const auto &name : juce::StringArray::fromTokens(options.getStringAttribute("press"), ",", {}))
 				grmtest::editor::press(editor, name);
+		if (auto *lane = named<TrackLane>(editor, "m1_track"); i == 8 && lane != nullptr && options.hasAttribute("step")) // its window
+		{
+			const auto at = lane->noteBounds(options.getIntAttribute("step")).getCentre();
+			dragMouse(*lane, at, at);
+		}
 		if (auto *roll = named<PhraseRoll>(editor, "Phrase notes"); i == 10 && roll != nullptr && options.hasAttribute("scroll"))
 			roll->mouseWheelMove(mouse(*roll, {}, {}, {}, 0, false), {0.0f, 0.234375f * static_cast<float>(options.getDoubleAttribute("scroll")), false, false, false});
 		if (auto *roll = named<PhraseRoll>(editor, "Phrase notes"); i == 12 && roll != nullptr && options.hasAttribute("take"))

@@ -19,11 +19,32 @@ void StepEditor::show(juce::Component &from, juce::Rectangle<int> target, std::u
 	juce::Component *window = from.findParentComponentOfClass<juce::AudioProcessorEditor>();
 	if (window == nullptr)
 		window = from.getTopLevelComponent();
-	juce::CallOutBox::launchAsynchronously(std::move(editor), window->getLocalArea(&from, target), window);
+	auto &content = *editor;
+	const auto &box = juce::CallOutBox::launchAsynchronously(std::move(editor), window->getLocalArea(&from, target), window);
+	const int border = 2 * box.getBorderSize();
+	const float fit = std::min(static_cast<float>(window->getWidth()) / static_cast<float>(content.getWidth() + border),
+							   static_cast<float>(window->getHeight()) / static_cast<float>(content.getHeight() + border));
+	if (fit < 1.0f)
+		content.setTransform(juce::AffineTransform::scale(fit));
+}
+
+void StepEditor::close(juce::Component &window)
+{
+	for (auto *child : window.getChildren())
+		if (auto *box = dynamic_cast<juce::CallOutBox *>(child))
+			for (auto *content : box->getChildren())
+				if (auto *open = dynamic_cast<StepEditor *>(content))
+				{
+					open->notes.reset();
+					open->curves.reset();
+					open->hold.reset();
+				}
 }
 
 void StepEditor::resized()
 {
+	if (notes == nullptr)
+		return;
 	auto area = getLocalBounds();
 	notes->setBounds(area.removeFromTop(notes->getHeight()).withSizeKeepingCentre(notes->getWidth(), notes->getHeight()));
 	if (curves != nullptr)

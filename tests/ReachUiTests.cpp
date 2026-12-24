@@ -89,9 +89,7 @@ namespace
 					for (int pad = 0; pad < DRUM_PADS; ++pad)
 					{
 						pads->show(pad);
-						for (auto *part : pads->getChildren())
-							if (const auto *found = dynamic_cast<ParamControl *>(part); found != nullptr && found->isVisible())
-								seen.insert(found->getParameterId());
+						gather(*pads, seen);
 					}
 				if (const auto *found = dynamic_cast<ParamControl *>(child))
 					seen.insert(found->getParameterId());

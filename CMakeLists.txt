@@ -375,7 +375,10 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/HeldKey.cpp
     src/widgets/NotePreview.cpp
     src/widgets/TarabBadge.cpp
+    src/widgets/PadEcho.cpp
+    src/widgets/PadKnobs.cpp
     src/widgets/PadSettings.cpp
+    src/widgets/StepPads.cpp
     src/widgets/PadBoard.cpp
     src/widgets/EquationsPanel.cpp
     src/widgets/FocusPage.cpp
