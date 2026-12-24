@@ -326,9 +326,11 @@ namespace grmtest
 			return ok & check(none.size() == 16 && notesOf(none).empty(), "one with no stroke stays silent");
 		}
 
+		const std::vector<StrokeSpot> STROKES{{36, 0.05}, {37, 0.4}, {38, 0.7}, {39, 0.95}};
+
 		struct Portrait
 		{
-			double notes = 0.0, force = 0.0, height = 0.0; // of a bar; the mean of its notes
+			double notes = 0.0, force = 0.0, height = 0.0, ends = 0.0; // of a bar; the mean of its notes; the share of the deepest and the lightest strokes
 		};
 
 		template <class Draw>
@@ -346,12 +348,11 @@ namespace grmtest
 						++count;
 						all.force += one.velocity;
 						all.height += one.note;
+						all.ends += one.note == STROKES.front().key || one.note == STROKES.back().key ? 1.0 : 0.0;
 					}
 			}
-			return {count / (2.0 * DRAWS), all.force / count, all.height / count};
+			return {count / (2.0 * DRAWS), all.force / count, all.height / count, all.ends / count};
 		}
-
-		const std::vector<StrokeSpot> STROKES{{36, 0.05}, {37, 0.4}, {38, 0.7}, {39, 0.95}};
 
 		bool growsWithItsIntensity()
 		{
@@ -363,11 +364,44 @@ namespace grmtest
 					at[i] = portraitOf(0.25 * static_cast<double>(i), [drum](MelodyDraw &one) { return drum ? one.strokes(STROKES) : one.melody(scale("Dorian"), 2, CENTRE); });
 				bool grows = true;
 				for (std::size_t i = 1; i < at.size(); ++i)
-					grows &= at[i].notes > at[i - 1].notes && at[i].force > at[i - 1].force && at[i].height > at[i - 1].height;
+					grows &= at[i].notes > at[i - 1].notes && at[i].force > at[i - 1].force && (drum && i > 2 ? at[i].ends > at[i - 1].ends : at[i].height > at[i - 1].height); // past the middle, a drum goes to both ends of its head
 				std::printf("    %s, calm to full: %.1f, %.1f, %.1f, %.1f, %.1f notes a bar; force %.2f to %.2f; height %.1f to %.1f\n", drum ? "drum" : "melody", at[0].notes, at[1].notes, at[2].notes, at[3].notes, at[4].notes, at[0].force, at[4].force, at[0].height, at[4].height);
-				ok &= check(grows && at[4].notes > 3.0 * at[0].notes && at[0].notes >= 1.0 && at[4].notes < 14.0, drum ? "a drum: more strokes, stronger, lighter places, step by step" : "a melody: more notes, stronger, higher, step by step");
+				ok &= check(grows && at[4].notes > 3.0 * at[0].notes && at[0].notes >= 1.0 && at[4].notes < (drum ? 15.5 : 14.0), drum ? "a drum: more strokes, stronger, lighter places, then the centre and the rim, step by step" : "a melody: more notes, stronger, higher, step by step");
 			}
 			return ok;
+		}
+
+		// Beside another drum that never stops, new or going on from what is there, and answering it.
+		bool drumsAreFullAndGrounded()
+		{
+			const SequencerGrid grid{SequencerGrid::common, false, 2};
+			const std::vector<HeardStep> busy(static_cast<std::size_t>(grid.count()), HeardStep{true, 0u});
+			Company company;
+			company.add(busy);
+			bool deep = true;
+			double full = 0.0, usual = 0.0;
+			for (unsigned seed = 0; seed < DRAWS; ++seed)
+			{
+				const auto grounded = [&](const std::vector<DrawnStep> &steps) { return steps[0].gate && steps[0].note == STROKES.front().key; };
+				MelodyDraw calm(grid, seed), high(grid, seed), on(grid, seed), answer(grid, seed);
+				calm.among(company);
+				const auto before = calm.strokes(STROKES);
+				usual += static_cast<double>(notesOf(before).size());
+				high.among(company);
+				high.feel(1.0);
+				const auto drawn = high.strokes(STROKES);
+				full += static_cast<double>(notesOf(drawn).size());
+				on.keep(before, DrawAll);
+				on.feel(0.65);
+				on.vary();
+				answer.listen(busy, DrawAnswers);
+				answer.feel(0.65);
+				deep &= grounded(drawn) && grounded(on.strokes(STROKES)) && grounded(answer.strokes(STROKES));
+			}
+			const double bars = 2.0 * DRAWS;
+			std::printf("    a drum beside a busy one: %.1f strokes a bar, %.1f at full intensity\n", usual / bars, full / bars);
+			bool ok = check(deep, "past the threshold, the first step is always the deepest stroke");
+			return ok & check(full > 12.0 * bars, "at full intensity a drum stays full beside another");
 		}
 
 		// Four parts drawn one after the other, as they are when they start together.
@@ -517,6 +551,7 @@ namespace grmtest
 		ok &= listensToAnother();
 		ok &= drumsAreStruck();
 		ok &= growsWithItsIntensity();
+		ok &= drumsAreFullAndGrounded();
 		ok &= leavesRoom();
 		ok &= goesOnFromWhatIsThere();
 		return ok & sessionKeepsTheKey();

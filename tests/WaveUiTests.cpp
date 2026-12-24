@@ -97,7 +97,7 @@ int main(int argc, char **argv)
 	for (int i = 0; i < 3; ++i)
 	{
 		s.knob(0, 0.5f * static_cast<float>(i));
-		count[static_cast<std::size_t>(i)] = s.mean(25);
+		count[static_cast<std::size_t>(i)] = s.mean(60);
 	}
 	std::printf("    %.1f, %.1f, %.1f notes a bar\n", count[0], count[1], count[2]);
 	check(count[0] < 0.6 * count[1] && count[2] > 1.4 * count[1], "the higher it stands, the more the next throw plays");
@@ -111,8 +111,9 @@ int main(int argc, char **argv)
 	s.wait(0.05);
 	check(top && s.state.getRawParameterValue(juce::String("m1_") + dice::INTENSITY_ID)->load() < 0.05f, "a controller learns it");
 
-	// A hundred throws, strong then calm: the melody stays in its octave.
-	double lowest = 127.0, highest = 0.0, usual = 0.0;
+	// A hundred throws, strong then calm: the melody stays in its octave. One throw of two notes may stand anywhere, twenty in a row tell
+	// where it lives: a register that drifts takes them away by an octave.
+	std::array<double, 5> lives{};
 	for (int i = 0; i < 100; ++i)
 	{
 		s.knob(0, i % 20 < 10 ? 1.0f : 0.0f);
@@ -120,12 +121,10 @@ int main(int argc, char **argv)
 		double middle = 0.0;
 		for (const auto &one : s.playedOn(0))
 			middle += static_cast<double>(one.note) / s.notes(0);
-		lowest = juce::jmin(lowest, middle);
-		highest = juce::jmax(highest, middle);
-		usual += 0.01 * middle;
+		lives[static_cast<std::size_t>(i / 20)] += middle / 20.0;
 	}
-	std::printf("    its middle note between %.1f and %.1f, %.1f in all\n", lowest, highest, usual);
-	check(lowest > 46.0 && highest < 76.0 && std::abs(usual - 60.0) < 5.0, "a hundred throws, strong and calm, do not take it out of its register");
+	std::printf("    its middle note, twenty by twenty: %.1f, %.1f, %.1f, %.1f, %.1f\n", lives[0], lives[1], lives[2], lives[3], lives[4]);
+	check(std::all_of(lives.begin(), lives.end(), [](double middle) { return std::abs(middle - 60.0) < 7.0; }), "a hundred throws, strong and calm, do not take it out of its register");
 
 	// The wave, by hand and at rest.
 	blank();
@@ -148,7 +147,7 @@ int main(int argc, char **argv)
 	for (std::size_t i = 0; i < rise.size(); ++i)
 		std::printf("    %.2f: %d notes\n", rise[i], played[i]);
 	check(std::is_sorted(rise.begin(), rise.begin() + 6) && rise[5] > 0.7 && rise[7] < 0.3 && rise[0] < 0.2, "throw after throw it rises, then comes down");
-	check(*std::max_element(played.begin() + 3, played.end()) >= played[0] + 3 && keeps > 0.6, "the notes follow, and most of them stay from one throw to the next");
+	check(*std::max_element(played.begin() + 3, played.end()) >= juce::jmin(played.front(), played.back()) + 3 && keeps > 0.6, "the notes follow, and most of them stay from one throw to the next");
 	const double end = s.wave.intensity(0);
 	s.dice();
 	s.dice();

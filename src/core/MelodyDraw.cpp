@@ -84,9 +84,9 @@ namespace instrument
 		company.notes.resize(static_cast<std::size_t>(grid.count()));
 	}
 
-	std::vector<bool> MelodyDraw::evenly(double room)
+	std::vector<bool> MelodyDraw::evenly(const RhythmRules &rules, double room)
 	{
-		const int fewest = std::max(1, static_cast<int>(std::ceil(law(melody::FEWEST) * room * part))), most = std::max(fewest, static_cast<int>(law(melody::MOST) * room * part));
+		const int fewest = std::max(1, static_cast<int>(std::ceil(law(rules.fewest) * room * part))), most = std::max(fewest, static_cast<int>(law(rules.most) * room * part));
 		auto places = spread(std::uniform_int_distribution<int>(fewest, most)(random), part);
 		// From one of its notes, one that meets the others the least between the beats.
 		std::vector<int> starts;
@@ -118,7 +118,7 @@ namespace instrument
 		return struck ? likely * melody::OVER : std::min(melody::LIKELIEST, likely * melody::IN_SILENCE);
 	}
 
-	double MelodyDraw::roomFor(const Chances &chances) const
+	double MelodyDraw::roomFor(const RhythmRules &rules) const
 	{
 		if (!minds())
 			return 1.0;
@@ -126,18 +126,19 @@ namespace instrument
 		int struck = 0;
 		for (int i = 0; i < grid.count(); ++i)
 		{
-			alone += law(chances[level(i)]);
+			alone += law(rules.chance[level(i)]);
 			struck += company.strokes[static_cast<std::size_t>(i)];
 		}
-		return std::clamp(1.0 + melody::EACH_MORE * company.players - struck / alone, melody::LEAST_ROOM, 1.0);
+		const double left = std::clamp(1.0 + melody::EACH_MORE * company.players - struck / alone, melody::LEAST_ROOM, 1.0);
+		return 1.0 - law(rules.heed) * (1.0 - left);
 	}
 
-	double MelodyDraw::likely(int step, const Chances &chances, double room) const
+	double MelodyDraw::likely(int step, const RhythmRules &rules, double room) const
 	{
 		const int strong = level(step);
-		double chance = law(chances[strong]) * (strong > 0 ? room : 1.0);
+		double chance = law(rules.chance[strong]) * (strong > 0 ? room : 1.0);
 		if (minds() && strong > 1)
-			chance /= 1.0 + company.strokes[static_cast<std::size_t>(step)];
+			chance /= 1.0 + law(rules.heed) * company.strokes[static_cast<std::size_t>(step)];
 		return beside(step, chance);
 	}
 
@@ -149,7 +150,7 @@ namespace instrument
 		return std::equal(from, from + part, other.begin());
 	}
 
-	std::vector<bool> MelodyDraw::rhythm(const Chances &chances)
+	std::vector<bool> MelodyDraw::rhythm(const RhythmRules &rules)
 	{
 		const int count = grid.count();
 		std::vector<bool> played(static_cast<std::size_t>(count));
@@ -159,20 +160,20 @@ namespace instrument
 			return played;
 		}
 		if (varies)
-			return varied(chances);
+			return varied(rules);
 		const bool alone = other.empty();
-		const double room = roomFor(chances);
-		const auto even = alone && chance(melody::EVEN_CHANCE) ? evenly(room) : std::vector<bool>{};
+		const double room = roomFor(rules);
+		const auto even = alone && chance(melody::EVEN_CHANCE) ? evenly(rules, room) : std::vector<bool>{};
 		for (int i = 0; i < count; ++i)
 		{
 			const auto at = static_cast<std::size_t>(i), place = static_cast<std::size_t>(i % part);
 			const int turn = i / part;
 			if (turn == 0 || !hearsAgain(i))
-				played[at] = !even.empty() ? even[place] : (alone && i == 0) || chance(likely(i, chances, room));
+				played[at] = !even.empty() ? even[place] : (alone && i == 0) || chance(likely(i, rules, room));
 			else if (turn % 2 == 0)
 				played[at] = played[place];
 			else
-				played[at] = chance(!played[place] ? beside(i, law(melody::ADDED)) : alone && place == 0 ? 1.0 : melody::KEPT);
+				played[at] = chance(!played[place] ? beside(i, law(melody::ADDED)) : alone && place == 0 ? 1.0 : law(rules.kept));
 		}
 		if (std::find(played.begin(), played.end(), true) == played.end())
 			played[0] = true;
@@ -204,15 +205,15 @@ namespace instrument
 		return moved;
 	}
 
-	std::vector<bool> MelodyDraw::varied(const Chances &chances)
+	std::vector<bool> MelodyDraw::varied(const RhythmRules &rules)
 	{
 		std::vector<bool> played(kept.size());
 		std::transform(kept.begin(), kept.end(), played.begin(), [](const DrawnStep &one) { return one.gate; });
 		std::vector<double> likelihood(kept.size());
-		const double room = roomFor(chances);
+		const double room = roomFor(rules);
 		double wanted = 0.0;
 		for (int i = 0; i < grid.count(); ++i)
-			wanted += likelihood[static_cast<std::size_t>(i)] = likely(i, chances, room);
+			wanted += likelihood[static_cast<std::size_t>(i)] = likely(i, rules, room);
 		const auto now = static_cast<int>(std::count(played.begin(), played.end(), true)), then = std::max(1, static_cast<int>(std::lround(wanted)));
 		const int most = std::max(1, static_cast<int>(std::ceil(melody::CHANGED * std::max(now, then))));
 		const int moves = std::min(most, std::abs(then - now));
@@ -328,7 +329,7 @@ namespace instrument
 			if (scale.has(semitonesAbove(root, note)))
 				notes.push_back(note);
 
-		auto steps = written(rhythm(melody::NOTE_CHANCE));
+		auto steps = written(rhythm(melody::NOTES));
 		std::vector<int> played;
 		for (int i = 0; i < static_cast<int>(steps.size()); ++i)
 			if (steps[static_cast<std::size_t>(i)].gate)
@@ -426,31 +427,52 @@ namespace instrument
 		}
 	}
 
+	std::vector<bool> MelodyDraw::beaten(bool grounded)
+	{
+		auto played = rhythm(melody::STROKES);
+		if (grounded && what != DrawPitches)
+			played[0] = true;
+		return played;
+	}
+
 	std::vector<DrawnStep> MelodyDraw::strokes(std::vector<StrokeSpot> spots)
 	{
 		if (spots.empty())
 			return std::vector<DrawnStep>(static_cast<std::size_t>(grid.count()));
+		const bool grounded = law.reaches(melody::GROUNDED);
 		if (what == DrawRhythm)
-			return written(rhythm(melody::STROKE_CHANCE));
+			return written(beaten(grounded));
 		std::stable_sort(spots.begin(), spots.end(), [](const StrokeSpot &a, const StrokeSpot &b) { return a.landing < b.landing; });
 		std::vector<int> keys;
 		for (const auto &spot : spots)
 			keys.push_back(spot.key);
-		auto steps = written(rhythm(melody::STROKE_CHANCE));
+		auto steps = written(beaten(grounded));
 		for (int i = 0; i < static_cast<int>(steps.size()); ++i)
 		{
 			auto &one = steps[static_cast<std::size_t>(i)];
-			if (echoes(steps, i))
+			if (grounded && i == 0)
+				one.note = keys.front();
+			else if (echoes(steps, i))
 				one.note = steps[static_cast<std::size_t>(i % part)].note; // a groove comes back whole
 			else if (!stays(i) || !one.gate || std::find(keys.begin(), keys.end(), one.note) == keys.end() || chance(law(melody::RENOTED)))
-				one.note = strokeOn(keys, i);
+				one.note = strokeOn(spots, keys, i);
 		}
 		return steps;
 	}
 
-	int MelodyDraw::strokeOn(const std::vector<int> &keys, int step)
+	int MelodyDraw::strokeOn(const std::vector<StrokeSpot> &spots, const std::vector<int> &keys, int step)
 	{
 		std::vector<double> weights;
+		if (chance(law(melody::ENDS)))
+		{
+			const double end = chance(melody::CENTRE_CHANCE[level(step)]) ? spots.front().landing : spots.back().landing;
+			for (const auto &spot : spots)
+			{
+				const double away = (spot.landing - end) / melody::END_WIDTH;
+				weights.push_back(std::exp(-0.5 * away * away));
+			}
+			return pick(keys, weights);
+		}
 		for (std::size_t k = 0; k < keys.size(); ++k)
 		{
 			const double place = keys.size() > 1 ? static_cast<double>(k) / static_cast<double>(keys.size() - 1) : 0.0;

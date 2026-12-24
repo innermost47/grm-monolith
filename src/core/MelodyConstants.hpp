@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/IntensitySpan.hpp"
+#include "models/RhythmRules.hpp"
 
 namespace instrument::melody
 {
@@ -21,23 +22,27 @@ namespace instrument::melody
 
 	// What follows is a choice, not a measure. Three figures: calm, usual, at the most intense (IntensityLaw).
 	// The stronger its place in the bar, the likelier a note, and the louder.
-	constexpr int LEVELS = 4; // the bar, a beat, half of it, the rest
-	constexpr IntensitySpan NOTE_CHANCE[LEVELS]{{0.90, 0.95, 0.97}, {0.25, 0.65, 0.90}, {0.06, 0.40, 0.75}, {0.0, 0.15, 0.55}};
-	constexpr IntensitySpan STROKE_CHANCE[LEVELS]{{0.95, 0.95, 0.97}, {0.35, 0.75, 0.92}, {0.12, 0.60, 0.85}, {0.02, 0.30, 0.65}};
+	constexpr int LEVELS = RhythmRules::LEVELS;
+	constexpr RhythmRules NOTES{{{0.90, 0.95, 0.97}, {0.25, 0.65, 0.90}, {0.06, 0.40, 0.75}, {0.0, 0.15, 0.55}}, {0.10, 0.30, 0.65}, {0.15, 0.63, 0.90}, {0.85, 0.85, 0.85}, {1.0, 1.0, 1.0}};
+	// A drum at its most intense hardly leaves a hole, whatever the others play.
+	constexpr RhythmRules STROKES{{{0.95, 0.95, 1.0}, {0.35, 0.75, 1.0}, {0.12, 0.60, 0.96}, {0.02, 0.30, 0.85}}, {0.10, 0.30, 0.80}, {0.15, 0.63, 1.0}, {0.85, 0.85, 0.97}, {1.0, 1.0, 0.15}};
+	constexpr double GROUNDED = 0.6; // from this intensity on, the first step of a drum is always struck, with its deepest stroke
 	constexpr IntensitySpan LOUDNESS[LEVELS]{{0.55, 0.95, 1.0}, {0.50, 0.82, 0.92}, {0.46, 0.70, 0.76}, {0.42, 0.60, 0.62}}, LOUDNESS_SPREAD{0.03, 0.06, 0.08};
 	// Among its strokes, from the deepest to the lightest. A calm hand stays with the deep ones.
 	constexpr double STROKE_PLACE[LEVELS]{0.0, 0.35, 0.65, 0.85};
 	constexpr IntensitySpan STROKE_REACH{0.5, 1.0, 1.2}, STROKE_SPREAD{0.20, 0.25, 0.40};
+	// Past the usual intensity, a drummer goes more and more from one end of the head to the other: the centre, mostly on the strong
+	// places, and the rim between them.
+	constexpr IntensitySpan ENDS{0.0, 0.0, 0.75};
+	constexpr double CENTRE_CHANCE[LEVELS]{0.9, 0.55, 0.45, 0.35}, END_WIDTH = 0.12; // of the way from the centre to the rim
 	// A rhythm is drawn place by place, or spread as evenly as it can be: a rule that gives the tresillo (3 notes over 8), the cinquillo
 	// (5 over 8), the bossa nova (5 over 16) or the samba (7 over 16), each from any of its notes (Toussaint, "The Euclidean Algorithm
 	// Generates Traditional Musical Rhythms", 2005).
 	constexpr double EVEN_CHANCE = 0.5;
-	constexpr IntensitySpan FEWEST{0.10, 0.30, 0.65}, MOST{0.15, 0.63, 0.90}; // of the steps
 	// Beside another track. Along: on its strokes, seldom elsewhere. Answering: in its silences, seldom on its strokes.
 	constexpr double ALONG = 0.85, ASIDE = 0.2, OVER = 0.1, IN_SILENCE = 1.5, LIKELIEST = 0.95;
 	constexpr double DISSONANT_STRONG = 0.1, DISSONANT = 0.5; // a second, a seventh or a tritone against what it plays
-	constexpr double KEPT = 0.85;							  // of the rhythm of the question, in its answer
-	constexpr IntensitySpan ADDED{0.02, 0.10, 0.15}; // to it
+	constexpr IntensitySpan ADDED{0.02, 0.10, 0.15}; // to the rhythm of the question, in its answer
 	constexpr IntensitySpan MOST_REPEATS{1.0, 1.0, 2.0};					// of one note, in a row, by chance
 	constexpr IntensitySpan WIDEST_LEAP{5.0, 12.0, 12.0}, LIFT{-4.0, 0.0, 4.0}; // semitones, the second moves the centre
 	constexpr IntensitySpan RANGE_WIDTH{0.5, 1.0, 1.6}, PROXIMITY_WIDTH{0.6, 1.0, 2.0}; // of the two variances

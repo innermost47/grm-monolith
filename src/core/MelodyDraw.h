@@ -10,6 +10,7 @@
 #include "models/DrawnStep.hpp"
 #include "models/HeardStep.hpp"
 #include "models/MusicalScale.hpp"
+#include "models/RhythmRules.hpp"
 #include "models/SequencerGrid.hpp"
 #include "models/StrokeSpot.hpp"
 
@@ -36,15 +37,15 @@ namespace instrument
 
 	private:
 		int level(int step) const; // in the bar, 0 the strongest
-		using Chances = IntensitySpan[4];
-		std::vector<bool> rhythm(const Chances &chances);
-		std::vector<bool> varied(const Chances &chances); // what is there, a few notes more or less
+		std::vector<bool> rhythm(const RhythmRules &rules);
+		std::vector<bool> beaten(bool grounded); // the rhythm of a drum
+		std::vector<bool> varied(const RhythmRules &rules); // what is there, a few notes more or less
 		int change(std::vector<bool> &played, const std::vector<double> &likely, bool more); // one note, wherever it comes back; how many moved
-		std::vector<bool> evenly(double room);
+		std::vector<bool> evenly(const RhythmRules &rules, double room);
 		double beside(int step, double chance) const; // what the other track makes of it
 		bool minds() const { return company.players > 0 && (other.empty() || manner != DrawAlong); } // the others; else it was told where to play
-		double roomFor(const Chances &chances) const; // what the others leave, 1 for all of it
-		double likely(int step, const Chances &chances, double room) const;
+		double roomFor(const RhythmRules &rules) const; // what the others leave, 1 for all of it
+		double likely(int step, const RhythmRules &rules, double room) const;
 		bool hearsAgain(int step) const;			   // the other plays there what it played under the opening
 		double agreement(int note, int step) const;	   // with what rings there
 		// What slides, what is held: of every note, or of those that are new, or have a new one after them.
@@ -53,7 +54,7 @@ namespace instrument
 		void singOn(std::vector<DrawnStep> &steps, const std::vector<int> &played); // those that come or move
 		bool stays(int step) const { return varies && kept[static_cast<std::size_t>(step)].gate; }
 		bool echoes(const std::vector<DrawnStep> &steps, int step) const; // it was there, as the opening has it: it goes with it
-		int strokeOn(const std::vector<int> &keys, int step);
+		int strokeOn(const std::vector<StrokeSpot> &spots, const std::vector<int> &keys, int step); // from the centre to the rim
 		double weight(int note, int before, bool strong) const;
 		int pick(const std::vector<int> &notes, const std::vector<double> &weights);
 		int next(int before, int step, int repeats, int after = -1);
