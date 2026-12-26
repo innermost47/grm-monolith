@@ -22,9 +22,12 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	  sounds(context, m), dice(context, m), played(ui::IconId::hand, "Play it here: a click on the drawing sounds it where it is touched. Off, the points of the drawing are pulled.", IconButton::Behaviour::toggle),
 	  sides("Side", {"Gestures", "Breath", "Listens"}), gestures(context, m, GestureSlot::Layout::Page), breath(context, watcher, m), listens(context, m)
 {
+	auto &place = ui.view.focusOf(module);
+	if (place.topic.load() == instrument::FocusPlace::UNOPENED)
+		place.topic.store(static_cast<int>(instrument::FocusTopic::Sound));
 	power.addMouseListener(this, true);
 	geom.onPick = [this] { power.switchOn(); };
-	sides.onChoose = [this](int index) { ui.view.side.store(index); showSide(index); };
+	sides.onChoose = [this](int index) { ui.view.focusOf(module).side.store(index); showSide(index); };
 	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &dice, &played, &geom, &material, &exciter, &sides})
 		addAndMakeVisible(part);
 	addChildComponent(stand);
@@ -43,8 +46,8 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	body.setPlayed(played.getToggleState());
 	for (auto *part : std::initializer_list<juce::Component *>{&gestures, &breath, &listens})
 		addChildComponent(part);
-	sides.choose(ui.view.side.load(), false);
-	showSide(ui.view.side.load());
+	sides.choose(ui.view.focusOf(module).side.load(), false);
+	showSide(sides.getChosen());
 	refresh();
 }
 
@@ -61,12 +64,13 @@ void ModuleFace::showPage(instrument::FocusTopic topic)
 	exciterShown = watcher.exciter();
 	page.reset();
 	page = ModulePages::make(topic, ui, watcher, module);
+	page->remember(ui.view.focusOf(module).parts[static_cast<size_t>(topic)]);
 	page->setName(prefix + "page");
 	addAndMakeVisible(*page);
 	resized();
 }
 
-// The tabs follow the body and what excites it; the page of the last module stays when this one has it too.
+// The tabs follow the body and what excites it; keep the requested topic if temporarily unavailable.
 void ModuleFace::refreshPages()
 {
 	topics = ModulePages::of(watcher);
@@ -80,12 +84,14 @@ void ModuleFace::refreshPages()
 		tabs->setLit(ui::moduleColour(module), juce::Colour(ui::palette().obsidian));
 		tabs->onChoose = [this](int index)
 		{
-			ui.view.topic.store(static_cast<int>(topics[static_cast<std::size_t>(index)]));
-			showPage(topics[static_cast<std::size_t>(index)]);
+			const auto topic = topics[static_cast<std::size_t>(index)];
+			ui.view.focusOf(module).topic.store(static_cast<int>(topic));
+			if (topic != shown)
+				showPage(topic);
 		};
 		addAndMakeVisible(*tabs);
 	}
-	const auto wanted = std::find(topics.begin(), topics.end(), static_cast<instrument::FocusTopic>(ui.view.topic.load()));
+	const auto wanted = std::find(topics.begin(), topics.end(), static_cast<instrument::FocusTopic>(ui.view.focusOf(module).topic.load()));
 	const auto topic = wanted == topics.end() ? instrument::FocusTopic::Sound : *wanted;
 	tabs->choose(static_cast<int>(std::find(topics.begin(), topics.end(), topic) - topics.begin()), false);
 	if (topic != shown || (topic == instrument::FocusTopic::Source && watcher.exciter() != exciterShown))

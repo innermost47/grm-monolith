@@ -9,7 +9,6 @@
 #include "../ParamMenu.h"
 #include "../SwitchRow.h"
 #include "ModulePage.h"
-#include "PageParts.h"
 
 // A page made of sections: lists, then knobs, then switches together under them, laid out to fill the room it is given. It
 // never scrolls: when it is short, its hints go first, then the values under the knobs; shorter still, it shows its sections in
@@ -103,5 +102,4 @@ private:
 	std::vector<Section> sections;
 	std::vector<std::pair<ParamKnob *, std::string>> heard; // whose meaning follows the body
 	juce::StringArray followed;
-	PageParts parts;
 };

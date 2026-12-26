@@ -29,6 +29,8 @@ PageParts::Part PageParts::offer(const std::vector<Block> &blocks, juce::Rectang
 	const auto parts = pack(blocks, roomIn(area.getHeight()));
 	juce::StringArray told;
 	int chosen = 0;
+	if (wanted == 0 && saved != nullptr)
+		wanted = saved->load();
 	firsts.clear();
 	for (std::size_t p = 0; p < parts.size(); ++p)
 	{
@@ -37,7 +39,7 @@ PageParts::Part PageParts::offer(const std::vector<Block> &blocks, juce::Rectang
 		{
 			const auto &name = blocks[static_cast<std::size_t>(block)].name;
 			held.add(name);
-			if (name == wanted)
+			if (wanted != 0 && ui::tabKey(name) == wanted)
 				chosen = static_cast<int>(p);
 		}
 		firsts.push_back(held[0]);
@@ -51,7 +53,9 @@ PageParts::Part PageParts::offer(const std::vector<Block> &blocks, juce::Rectang
 		tabs->setLit(lit, juce::Colour(ui::palette().obsidian));
 		tabs->onChoose = [this](int index)
 		{
-			wanted = firsts[static_cast<std::size_t>(index)];
+			wanted = ui::tabKey(firsts[static_cast<std::size_t>(index)]);
+			if (saved != nullptr)
+				saved->store(wanted);
 			onTurn();
 		};
 		page.addAndMakeVisible(*tabs);
@@ -60,6 +64,12 @@ PageParts::Part PageParts::offer(const std::vector<Block> &blocks, juce::Rectang
 	tabs->setBounds(area.removeFromTop(HEIGHT));
 	area.removeFromTop(GAP);
 	return parts[static_cast<std::size_t>(chosen)];
+}
+
+void PageParts::hold(const juce::String &block)
+{
+	if (!isShown())
+		wanted = ui::tabKey(block);
 }
 
 void PageParts::hide()

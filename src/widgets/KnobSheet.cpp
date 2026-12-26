@@ -35,9 +35,8 @@ namespace
 }
 
 KnobSheet::KnobSheet(UiContext &context, ModuleControlWatcher &watched, int m)
-	: ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), strands(context, prefix + "snare_strands", ui::moduleColour(m)), parts(*this, ui::moduleColour(m))
+	: ModulePage(ui::moduleColour(m)), ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), strands(context, prefix + "snare_strands", ui::moduleColour(m))
 {
-	parts.onTurn = [this] { resized(); };
 	for (const auto &[title, suffixes] : layout())
 	{
 		Section section;

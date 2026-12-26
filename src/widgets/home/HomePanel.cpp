@@ -60,14 +60,16 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 		atStart.onClick = [this, alone] { alone->showHome(atStart.getToggleState()); };
 		addAndMakeVisible(atStart);
 	}
-	show(topics.front().tab->getName());
+	const int saved = ui.view.homeTab.load();
+	const auto found = std::find_if(topics.begin(), topics.end(), [saved](const auto &topic) { return ui::tabKey(topic.tab->getName()) == saved; });
+	show((welcome || found == topics.end() ? topics.front() : *found).tab->getName());
 }
 
 void HomePanel::add(const juce::String &name, std::function<std::unique_ptr<juce::Component>()> make)
 {
 	topics.push_back({std::make_unique<HomeTab>(name), std::move(make)});
 	auto &tab = *topics.back().tab;
-	tab.onClick = [this, name] { show(name); };
+	tab.onClick = [this, name] { ui.view.homeTab.store(ui::tabKey(name)); show(name); };
 	addAndMakeVisible(tab);
 }
 

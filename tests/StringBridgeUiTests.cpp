@@ -302,7 +302,7 @@ namespace
 		ok &= held(says("Tarab: Bhairav in C, retuned"), __LINE__);
 		press(b.editor, "m1_tarab");
 		frames(b.editor);
-		ok &= held(b.processor.viewState().shown() == MainView::Focus && b.processor.viewState().topic.load() == static_cast<int>(FocusTopic::Tarab), __LINE__);
+		ok &= held(b.processor.viewState().shown() == MainView::Focus && b.processor.viewState().focusOf(0).topic.load() == static_cast<int>(FocusTopic::Tarab), __LINE__);
 		showView(b.processor, b.editor, MainView::Overview);
 		b.turn("m1_string_set", ClassicalGuitar);
 		b.turn("m1_tarab_enabled", 0.0f);

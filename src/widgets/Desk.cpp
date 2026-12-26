@@ -80,14 +80,17 @@ void Desk::show(instrument::MainView view, int module)
 void Desk::refreshPlaces()
 {
 	rail.refresh();
-	if (std::exchange(shownView, ui.view.view.load()) != ui.view.view.load())
+	const auto revision = ui.view.restored.load();
+	const auto view = ui.view.view.load();
+	const bool changed = std::exchange(restored, revision) != revision;
+	if (std::exchange(shownView, view) != view || changed)
 		makePage();
 	resized();
 }
 
 void Desk::followSession()
 {
-	if (shownView != ui.view.view.load())
+	if (shownView != ui.view.view.load() || restored != ui.view.restored.load())
 		refreshPlaces();
 }
 

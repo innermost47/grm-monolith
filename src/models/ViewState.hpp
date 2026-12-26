@@ -16,6 +16,13 @@ namespace instrument
 	enum class FocusSide { Gestures, Breath, Listens, Count };
 	enum class FocusTopic { Sound, Source, Strings, Tarab, Chikari, Drum, Keys, Body, Count }; // saved too
 
+	struct FocusPlace
+	{
+		static constexpr int UNOPENED = -1;
+		std::atomic<int> topic{UNOPENED}, side{static_cast<int>(FocusSide::Gestures)};
+		std::array<std::atomic<int>, static_cast<size_t>(FocusTopic::Count)> parts{};
+	};
+
 	// What the window shows, kept with the session: closing the window, the host's project or the Standalone finds it again.
 	// Written by the interface, read by whichever thread saves the session.
 	struct ViewState
@@ -36,8 +43,12 @@ namespace instrument
 		std::atomic<bool> recordGrid{true};				  // and brings its notes to the grid of the track
 		std::atomic<int> sceneBank{0};	// the page of scenes that is shown, and that pads reach
 		std::atomic<int> module{0};		// the one Focus shows
-		std::atomic<int> topic{static_cast<int>(FocusTopic::Sound)}; // the page of its settings
-		std::atomic<int> side{static_cast<int>(FocusSide::Gestures)};
+		std::array<FocusPlace, NUM_MODULES> focus{};
+		std::atomic<unsigned> restored{0}; // a session may reopen the very same view and module
+		std::atomic<int> roomSubject{0}, homeTab{0}, trackScroll{0};
+
+		FocusPlace &focusOf(int index) { return focus[static_cast<size_t>(index)]; }
+
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
 		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a knob (LfoTarget)
 		static_assert(LfoRateBase < 31);

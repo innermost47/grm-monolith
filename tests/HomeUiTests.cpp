@@ -168,6 +168,11 @@ namespace
 		for (const auto *topic : {"Projects", "Demos", "Audio", "MIDI", "Folders", "Display"})
 			if (!held(press(*home(), topic), __LINE__))
 				return 1;
+		editor.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+		frames(editor);
+		auto *display = !home() && press(editor, "Home") && home() ? named<HomeTab>(*home(), "Display") : nullptr;
+		if (!held(display && display->getToggleState(), __LINE__))
+			return 1;
 		if (!held(press(*home(), "Projects") && named<juce::Button>(*home(), "Hand drums") != nullptr, __LINE__))
 			return 1;
 		auto *atStart = named<AnalogSwitch>(*home(), "Show at start");
@@ -354,7 +359,7 @@ namespace
 			home->onClose();
 		frames(editor);
 		auto &routes = app.processor->midiRoutes();
-		app.processor->viewState().topic.store(static_cast<int>(instrument::FocusTopic::Keys));
+		app.processor->viewState().focusOf(0).topic.store(static_cast<int>(instrument::FocusTopic::Keys));
 		showView(*app.processor, editor, MainView::Focus);
 		auto *menu = named<ControllerMenu>(editor, "m1_controllers");
 		if (menu == nullptr)

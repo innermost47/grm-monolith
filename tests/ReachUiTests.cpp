@@ -111,8 +111,14 @@ int main()
 	auto &state = processor->getAPVTS();
 	GrmMonolithPluginEditor editor(*processor);
 	auto &view = processor->viewState();
-	view.sequencer.store(false); // room for whole panels
 	std::set<juce::String> seen;
+	// The lower end of intensity is reachable only while the track rides the wave.
+	frames(editor);
+	if (!press(editor, "m1_dice_rides"))
+		return missing(__LINE__);
+	gather(editor, seen);
+	press(editor, "m1_dice_rides");
+	view.sequencer.store(false); // room for whole panels
 	bool alone = true;
 	const auto look = [&](MainView which) {
 		showView(*processor, editor, which);
@@ -139,7 +145,7 @@ int main()
 		}
 		for (int topic = 0; topic < static_cast<int>(FocusTopic::Count); ++topic)
 		{
-			view.topic.store(topic);
+			view.focusOf(0).topic.store(topic);
 			look(MainView::Focus);
 			for (const bool squeezed : {true, false}) // the same page with less room
 			{
@@ -150,7 +156,7 @@ int main()
 			}
 			showView(*processor, editor, MainView::Overview);
 		}
-		view.topic.store(0);
+		view.focusOf(0).topic.store(0);
 		showView(*processor, editor, MainView::Focus);
 		if (&instrument == &INSTRUMENTS.front())
 			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot) // each gesture, free then in time

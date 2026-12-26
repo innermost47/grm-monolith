@@ -155,7 +155,7 @@ int main(int argc, char **argv)
 		b.knob("m1_voicing", static_cast<float>(voicing));
 	};
 	instrument(ClassicalGuitar, BodyGuitar, Voicing::Poly);
-	view.topic.store(static_cast<int>(FocusTopic::Drum));
+	view.focusOf(0).topic.store(static_cast<int>(FocusTopic::Drum));
 	showView(*b.processor, *b.editor, MainView::Focus);
 	frames(*b.editor, 5);
 	auto *toggle = named<IconButton>(*b.editor, "m1_played");

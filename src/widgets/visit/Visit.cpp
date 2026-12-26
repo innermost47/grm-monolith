@@ -4,6 +4,7 @@
 #include <algorithm>
 #include "../../PluginProcessor.h"
 #include "../../core/DemoSongs.h"
+#include "../../core/ViewMemory.h"
 #include "../../core/ModulePower.hpp"
 #include "../../core/ParameterRegistry.h"
 #include "../../models/ui.hpp"
@@ -45,9 +46,8 @@ namespace
 
 Visit::Visit(UiContext &context, juce::Component &holder, SongStart starts)
 	: ui(context), window(holder), songs(std::move(starts)),
-	  before{ui.view.view.load(), ui.view.module.load(), ui.view.topic.load(), ui.view.side.load(),
-			 ui.view.sequencer.load(), ui.view.keyboard.load(), ui.view.mixer.load(), ui.view.phraseWhole.load()},
-	  sounding(firstThatSounds(ui.state)), module(sounding >= 0 ? sounding : before.module), key(context, module)
+	  before(instrument::ViewMemory::toXml(ui.view)),
+	  sounding(firstThatSounds(ui.state)), module(sounding >= 0 ? sounding : ui.view.module.load()), key(context, module)
 {
 	setName("Visit");
 	ui.visiting = true;
@@ -69,13 +69,10 @@ Visit::~Visit()
 
 void Visit::giveBack()
 {
-	ui.view.sequencer.store(before.sequencer);
-	ui.view.keyboard.store(before.keyboard);
-	ui.view.mixer.store(before.mixer);
-	ui.view.topic.store(before.topic);
-	ui.view.side.store(before.side);
-	ui.show(static_cast<instrument::MainView>(before.view), before.module);
-	ui.view.phraseWhole.store(before.phraseWhole);
+	instrument::ViewMemory::fromXml(*before, ui.view);
+	const bool whole = ui.view.phraseWhole.load();
+	ui.show(ui.view.shown(), ui.view.module.load());
+	ui.view.phraseWhole.store(whole);
 }
 
 void Visit::go(int wanted)

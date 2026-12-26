@@ -55,5 +55,6 @@ private:
 	const std::array<DockedPanel *, 3> panels{&keyboard, &mixer, &sequencer}; // from the bottom
 	std::unique_ptr<juce::Component> page;
 	int shownView = -1;
+	unsigned restored = 0;
 	int taken = 0, most = 0, chosenBefore = 0; // px: what the panel had when its edge was taken, what it can have, what had been chosen
 };

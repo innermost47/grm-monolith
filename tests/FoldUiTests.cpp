@@ -289,6 +289,10 @@ int main()
 	auto *names = named<FoldButton>(*b.editor, "m4_track_fold");
 	names->mouseWheelMove(mouse(*names, {5.0f, 5.0f}, {5.0f, 5.0f}, {}, 0, false), {0.0f, 0.5f, false, false, false});
 	check(b.scroll().getViewPositionY() < seen, "the wheel scrolls over the names");
+	const int offset = b.scroll().getViewPositionY();
+	check(b.click(named<juce::Button>(*b.editor, "Focus")) && b.lane(0) == nullptr &&
+			  b.click(named<juce::Button>(*b.editor, "Overview")) && b.scroll().getViewPositionY() == offset,
+		  "returning from the detailed track restores the scroll position");
 	const int note = data.steps(0)[0].note.load();
 	view.module.store(0);
 	frames(*b.editor);

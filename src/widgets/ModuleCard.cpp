@@ -38,7 +38,7 @@ namespace
 
 ModuleCard::ModuleCard(UiContext &context, int m)
 	: ui(context), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), watcher(context.state, prefix, [this] { refresh(); }),
-	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Open the settings of this module in Focus: its instrument, its keys, its timing"),
+	  power(context.state, prefix, ui::moduleColour(m)), settings(ui::IconId::settings, "Return to the settings of this module in Focus"),
 	  fold(ui::IconId::foldCard, "Fold this module into a column. The others take its room."), sounds(context, m), dice(context, m),
 	  focus(instrument::MODULE_NAMES[m]), name(context, m), tarab(context, m), body(context, m),
 	  keys(context, prefix + "keyboard", ui::moduleColour(m), ui::IconId::roll, "The keys of the keyboard play it"),
@@ -60,11 +60,17 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 		small->setFaint(true);
 	}
 	fold.onClick = [this] { if (onFold) onFold(); };
-	settings.onClick = [this] { ModulePages::open(ui, module, ModulePages::instrumentOf(watcher)); };
 	focus.setTooltip("Open this module in Focus");
 	focus.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	focus.setColour(juce::TextButton::textColourOffId, ui::moduleInk(module));
 	focus.onClick = [this] { ui.show(instrument::MainView::Focus, module); };
+	settings.onClick = [this]
+	{
+		if (ui.view.focusOf(module).topic.load() == instrument::FocusPlace::UNOPENED)
+			ModulePages::open(ui, module, ModulePages::instrumentOf(watcher));
+		else
+			focus.onClick();
+	};
 	name.setJustificationType(juce::Justification::centred);
 	source.setName(prefix + "source");
 	source.onClick = [this] { ModulePages::open(ui, module, instrument::FocusTopic::Source); };

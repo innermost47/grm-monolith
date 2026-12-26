@@ -8,7 +8,6 @@
 #include "ParamMenu.h"
 #include "SwitchRow.h"
 #include "pages/ModulePage.h"
-#include "pages/PageParts.h"
 
 // Every knob of a module that is heard, by section, with its value when there is room. The switches of a section stand
 // together under its knobs. A short sheet drops the titles, a shorter one shows its sections in parts.
@@ -54,5 +53,4 @@ private:
 	std::vector<Section> sections;
 	ParamMenu strands;
 	bool stranded = false; // they are heard
-	PageParts parts;
 };

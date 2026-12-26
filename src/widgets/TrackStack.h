@@ -10,10 +10,12 @@
 #include "TrackLine.h"
 
 // The tracks of the sequencer, one under the other, each open or folded on a line. They scroll when there is no room for all of them.
-class TrackStack final : public juce::Component
+class TrackStack final : public juce::Component, private juce::ComponentListener
 {
 public:
 	TrackStack(UiContext &context, StepSheet &shared);
+
+	~TrackStack() override { rows.removeComponentListener(this); }
 
 	static constexpr int COUNT = instrument::place::SEATED;
 	static int heightFor(int open, int lane, int line); // px, of them all
@@ -35,6 +37,8 @@ public:
 	void mouseDown(const juce::MouseEvent &e) override; // on an open track, or on what it holds
 
 private:
+	void componentMovedOrResized(juce::Component &, bool moved, bool) override;
+	bool arranging = false;
 	void fold(int module, bool folded);
 	void placeAgain(int seen);
 	void choose(int module); // from here: nothing moves

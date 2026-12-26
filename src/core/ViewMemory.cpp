@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ViewMemory.h"
 #include "core/OpenTracks.h"
+#include <limits>
 
 namespace instrument
 {
@@ -19,8 +20,17 @@ namespace instrument
 			auto &s = const_cast<ViewState &>(shape);
 			number("view", s.view, static_cast<int>(MainView::Count));
 			number("module", s.module, NUM_MODULES);
-			number("topic", s.topic, static_cast<int>(FocusTopic::Count));
-			number("side", s.side, static_cast<int>(FocusSide::Count));
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				auto &place = s.focusOf(m);
+				const juce::String suffix(m + 1);
+				number(("topic" + suffix).toRawUTF8(), place.topic, static_cast<int>(FocusTopic::Count));
+				number(("side" + suffix).toRawUTF8(), place.side, static_cast<int>(FocusSide::Count));
+				row(("parts" + suffix).toRawUTF8(), place.parts, std::numeric_limits<int>::max());
+			}
+			number("roomSubject", s.roomSubject, 3);
+			number("homeTab", s.homeTab, std::numeric_limits<int>::max());
+			number("trackScroll", s.trackScroll, TALLEST);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("gesture" + juce::String(m + 1)).toRawUTF8(), s.gesture[static_cast<size_t>(m)], LFOS_PER_MODULE);
 			for (int m = 0; m < NUM_MODULES; ++m)
@@ -75,6 +85,16 @@ namespace instrument
 
 	void ViewMemory::fromXml(const juce::XmlElement &xml, ViewState &state)
 	{
+		for (auto &place : state.focus)
+		{
+			place.topic.store(FocusPlace::UNOPENED);
+			place.side.store(static_cast<int>(FocusSide::Gestures));
+			for (auto &part : place.parts)
+				part.store(0);
+		}
+		state.roomSubject.store(0);
+		state.homeTab.store(0);
+		state.trackScroll.store(0);
 		visit(state, [&](const char *name, std::atomic<int> &value, int end)
 			  {
 				  const int kept = xml.getIntAttribute(name, value.load());
@@ -95,5 +115,15 @@ namespace instrument
 					  if (const int one = kept[i].getIntValue(); one >= 0 && one < end)
 						  values[static_cast<size_t>(i)].store(one);
 			  });
+		// Older sessions kept just the two tabs of the selected module.
+		if (!xml.hasAttribute("topic1") && (xml.hasAttribute("topic") || xml.hasAttribute("side")))
+		{
+			const int topic = xml.getIntAttribute("topic"), side = xml.getIntAttribute("side");
+			if (juce::isPositiveAndBelow(topic, static_cast<int>(FocusTopic::Count)))
+				state.focusOf(state.module.load()).topic.store(topic);
+			if (juce::isPositiveAndBelow(side, static_cast<int>(FocusSide::Count)))
+				state.focusOf(state.module.load()).side.store(side);
+		}
+		++state.restored;
 	}
 }

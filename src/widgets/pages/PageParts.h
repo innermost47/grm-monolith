@@ -23,8 +23,9 @@ public:
 
 	// Takes the names' place from the top of the area, and gives the part in sight, as large as the rest of it allows.
 	Part offer(const std::vector<Block> &blocks, juce::Rectangle<int> &area);
+	void remember(std::atomic<int> &position) { saved = &position; }
 	void hide(); // the page shows everything
-	void hold(const juce::String &block) { wanted = isShown() ? wanted : block; } // is under the hand as the page is cut
+	void hold(const juce::String &block); // is under the hand as the page is cut
 	bool isShown() const { return tabs != nullptr; }
 
 	static int roomIn(int height) { return height - HEIGHT - GAP; } // px left to a part
@@ -36,6 +37,7 @@ private:
 	const juce::Colour lit;
 	juce::StringArray names;
 	std::unique_ptr<Segments> tabs;
-	juce::String wanted; // the block that was asked for, wherever it stands when the height changes
+	std::atomic<int> *saved = nullptr;
+	int wanted = 0; // the block that was asked for, wherever it stands when the height changes
 	std::vector<juce::String> firsts; // of each part
 };

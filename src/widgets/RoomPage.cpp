@@ -25,7 +25,8 @@ RoomPage::RoomPage(UiContext &context)
 	furnish.setCaption("Furnish");
 	keyed.setCaption("Keys move them");
 	phase.setText([](double degrees) { return juce::String(juce::roundToInt(degrees)) + juce::String::fromUTF8("\xc2\xb0"); });
-	subjects.onChoose = [this](int) { layPanel(); };
+	subjects.choose(ui.view.roomSubject.load(), false);
+	subjects.onChoose = [this](int index) { ui.view.roomSubject.store(index); layPanel(); };
 	addChildComponent(subjects);
 	for (auto *part : std::initializer_list<juce::Component *>{&plan, &closer, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys, &layouts, &instrument})
 		addAndMakeVisible(part);

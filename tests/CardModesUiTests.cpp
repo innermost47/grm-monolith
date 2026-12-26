@@ -199,7 +199,7 @@ int main()
 	const bool guitar = b.says<VoicingColumn>() == std::pair(STRUNG, CHORD) && b.click<VoicingColumn>(STRING_LEGATO) && b.value("voicing") == STRING_LEGATO;
 	b.play({{"string_set", Sitar}, {"voicing", CHORD}});
 	const bool sitar = b.says<VoicingColumn>() == std::pair(SITAR, STRINGS); // what is heard
-	b.processor->viewState().topic.store(static_cast<int>(FocusTopic::Keys));
+	b.processor->viewState().focusOf(0).topic.store(static_cast<int>(FocusTopic::Keys));
 	showView(*b.processor, b.editor, MainView::Focus);
 	const auto *list = control<ParamMenu>(b.editor, "m1_voicing");
 	check(list != nullptr && list->getChoice() == STRINGS, "the list of Focus says the same as the icons");

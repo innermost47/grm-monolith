@@ -8,6 +8,9 @@
 #include "Palette.hpp"
 
 namespace ui {
+	// A tab can move when the available space or the host changes.
+	inline int tabKey(const juce::String &name) { return name.hashCode() & 0x7fffffff; }
+
 	inline constexpr int PANEL_KNOB_HEIGHT = 34;
 
 	enum class IconId

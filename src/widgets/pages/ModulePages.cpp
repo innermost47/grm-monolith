@@ -72,6 +72,6 @@ FocusTopic ModulePages::instrumentOf(const ModuleControlWatcher &watcher)
 
 void ModulePages::open(UiContext &context, int module, FocusTopic topic)
 {
-	context.view.topic.store(static_cast<int>(topic));
+	context.view.focusOf(module).topic.store(static_cast<int>(topic));
 	context.show(instrument::MainView::Focus, module);
 }

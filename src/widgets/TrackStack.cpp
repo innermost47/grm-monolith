@@ -32,6 +32,7 @@ TrackStack::TrackStack(UiContext &context, StepSheet &shared) : ui(context), ste
 		line.getGlance().onWrite = [this, m](int step) { lane(m).getLoop().showStep(step); }; // the bar that is seen once it is open
 		rows.addChildComponent(line);
 	}
+	rows.addComponentListener(this);
 	scroll.setViewedComponent(&rows, false);
 	scroll.setScrollBarsShown(true, false);
 	scroll.setScrollBarThickness(BAR);
@@ -121,6 +122,12 @@ void TrackStack::reveal(int module)
 		scroll.setViewPosition(0, track.getBottom() - room);
 }
 
+void TrackStack::componentMovedOrResized(juce::Component &, bool moved, bool)
+{
+	if (moved && !arranging && detailed < 0 && !ui.visiting)
+		ui.view.trackScroll.store(-rows.getY());
+}
+
 void TrackStack::arrange()
 {
 	placed = wanted();
@@ -132,8 +139,10 @@ void TrackStack::arrange()
 	const int line = folded == 0 ? 0 : open == 0 ? juce::jmax(LEAST_LINE, room / folded) : juce::jlimit(LEAST_LINE, LINE, (room - open * LEAST_LANE) / folded);
 	const int tall = open == 0 ? 0 : juce::jmax(all ? LEAST_LANE : 0, (room - folded * line) / open);
 	const int whole = open * tall + folded * line + gaps;
+	const juce::ScopedValueSetter<bool> layout(arranging, true);
 	scroll.setBounds(getLocalBounds());
 	rows.setSize(getWidth() - (whole > getHeight() ? BAR : 0), juce::jmax(whole, getHeight()));
+	scroll.setViewPosition(0, all ? ui.view.trackScroll.load() : 0);
 	int y = 0;
 	for (int m = 0; m < COUNT; ++m)
 	{

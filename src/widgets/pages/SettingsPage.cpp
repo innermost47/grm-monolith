@@ -11,9 +11,8 @@ namespace
 }
 
 SettingsPage::SettingsPage(UiContext &context, ModuleControlWatcher &watched, int m)
-	: ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m)), parts(*this, ui::moduleColour(m))
+	: ModulePage(ui::moduleColour(m)), ui(context), watcher(watched), module(m), prefix(instrument::ParameterRegistry::modulePrefix(m))
 {
-	parts.onTurn = [this] { resized(); };
 }
 
 SettingsPage::~SettingsPage()

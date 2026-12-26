@@ -25,13 +25,6 @@ public:
 	bool keyPressed(const juce::KeyPress &key) override;
 
 private:
-	// Of the session, before.
-	struct Place
-	{
-		int view, module, topic, side;
-		bool sequencer, keyboard, mixer, phraseWhole;
-	};
-
 	void frame(double elapsedSeconds) override;
 	void go(int to);
 	void next();
@@ -44,7 +37,7 @@ private:
 	UiContext &ui;
 	juce::Component &window; // holds the desk under this one, which may be built again at any time
 	SongStart songs;
-	const Place before;
+	const std::unique_ptr<juce::XmlElement> before;
 	const int sounding; // the first module that can be heard, -1 for none
 	const int module;	// it, or the one that was shown
 	int stop = 0;

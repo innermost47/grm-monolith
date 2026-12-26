@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/MixerConstants.hpp"
+#include "core/ViewMemory.h"
+#include "models/ExciterType.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/MixerDock.h"
 #include "widgets/ModuleCard.h"
 #include "widgets/ModuleFold.h"
+#include "widgets/ModuleTabs.h"
 #include "widgets/NavRail.h"
 #include "widgets/SequencerDock.h"
 #include "widgets/SideTip.h"
+#include "widgets/pages/ModulePage.h"
 
 // How the views make room for more modules: a narrow rail that names its icons, modules that fold into a column, one track open
 // above the lines of the others, eight strips and what the chosen one carries.
@@ -206,6 +210,76 @@ int main(int argc, char **argv)
 		check(detail->getModule() == 1 && holds("m2_gain") && !holds("m1_gain"), "another strip, another instrument");
 		showView(*processor, editor, MainView::Overview, 1);
 		check(press(editor, "Strip in Focus") && view.shown() == MainView::Focus && view.module.load() == 1, "it opens in Focus");
+	}
+	{
+		const auto click = [&](juce::Button *button)
+		{
+			if (!button || !clickWindow(*button, button->getLocalBounds().getCentre().toFloat(), 1))
+				return false;
+			frames(editor);
+			return true;
+		};
+		const auto go = [&](const char *name) { return click(named<juce::Button>(editor, name)); };
+		const auto choose = [&](const char *group, const char *name)
+		{
+			auto *tabs = named<Segments>(editor, group);
+			return tabs && click(named<juce::Button>(*tabs, name));
+		};
+		const auto selected = [&](const char *group, const char *name)
+		{
+			auto *tabs = named<Segments>(editor, group);
+			return tabs && tabs->button(tabs->getChosen()).getButtonText() == name;
+		};
+		const auto alpha = [&] { return selected("Pages", "Keys") && selected("Side", "Breath"); };
+		const auto beta = [&] { return selected("Pages", "Strings") && selected("Side", "Listens"); };
+		const auto compact = [&]() -> Segments *
+		{
+			auto *page = named<ModulePage>(editor, "m1_page");
+			if (!page)
+				return nullptr;
+			page->setSize(556, 198);
+			return named<Segments>(*page, "Parts");
+		};
+		set(state, "m2_keytrack", 1.0f);
+		set(state, "m3_keytrack", 1.0f);
+		set(state, "m3_exciter", static_cast<float>(ExciterPluck));
+		frames(editor);
+		check(go("Overview") && go("m3_settings") && selected("Pages", "Strings"), "the first settings click opens the instrument");
+		check(go("Overview") && go("m3_source") && selected("Pages", "Pluck") && go("Overview") && go("Gamma") && selected("Pages", "Pluck"),
+			  "the source shortcut chooses its tab and the module name returns to it");
+		if (!go("Overview") || !go("m1_settings") || !selected("Pages", "Sound") || !choose("Pages", "Keys") || !choose("Side", "Breath"))
+			return missing(__LINE__);
+		auto *parts = compact();
+		if (!parts || parts->size() < 2)
+			return missing(__LINE__);
+		const int last = parts->size() - 1;
+		check(click(&parts->button(last)) && parts->getChosen() == last, "the last section of a short page");
+		auto *modules = findVisible<ModuleTabs>(editor, [](const auto &) { return true; });
+		if (!modules || !click(named<juce::Button>(*modules, "Beta")) || !choose("Pages", "Strings") || !choose("Side", "Listens"))
+			return missing(__LINE__);
+		check(beta() && go("Overview") && go("m1_settings") && alpha(), "the settings button restores both tabs of Alpha");
+		check(compact() && compact()->getChosen() == last, "the short page opens at its previous section");
+		check(go("Overview") && go("Strip in Focus") && alpha(), "the mixer returns to the same settings");
+		check(go("Overview") && go("m2_settings") && beta() && go("Overview") && go("Focus") && beta(), "Beta keeps its own tabs from the card and the rail");
+		const auto saved = ViewMemory::toXml(view);
+		juce::XmlElement old("VIEW");
+		old.setAttribute("module", 1);
+		old.setAttribute("topic", static_cast<int>(FocusTopic::Keys));
+		ViewMemory::fromXml(old, view);
+		check(view.focusOf(1).topic.load() == static_cast<int>(FocusTopic::Keys) && view.focusOf(0).topic.load() == FocusPlace::UNOPENED, "an older session gives its tab only to the selected module");
+		frames(editor);
+		check(selected("Pages", "Keys") && selected("Side", "Gestures"), "restoring another session updates an open module");
+		ViewMemory::fromXml(*saved, view);
+		frames(editor);
+		check(beta(), "both tabs return without leaving Focus");
+		set(state, "m2_power", 0.0f);
+		frames(editor);
+		check(selected("Pages", "Sound"), "an unavailable page falls back to Sound");
+		set(state, "m2_power", 1.0f);
+		frames(editor);
+		check(beta(), "the page comes back with the instrument");
+		check(go("Overview") && go("m1_settings") && alpha() && compact() && compact()->getChosen() == last, "the session keeps the section and both tabs");
+		check(go("Sequencer") && go("Room") && choose("Subjects", "Place") && go("Overview") && go("Room") && selected("Subjects", "Place"), "Room remembers its panel");
 	}
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
