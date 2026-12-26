@@ -27,10 +27,8 @@ namespace instrument
 		static void paste(Phrase &phrase, const PhraseClip &clip, double at);
 		// A clip of one curve, turned towards another lane of the same kind.
 		static PhraseClip onLane(PhraseClip clip, int lane);
-		// Changes the length; a loop over the whole phrase follows it, what stands beyond is lost.
+		// Changes the length; a loop over the whole phrase follows it, music beyond the edge waits for the next extension.
 		static void resize(Phrase &phrase, double length);
-		// Whether something is written that a phrase this long would lose.
-		static bool loses(const Phrase &phrase, double length);
 		// Gives back to `after` the lanes that were locked `before` and still are.
 		static void keepLocked(const Phrase &before, Phrase &after);
 		// The scene's steps written as notes and repeated over `length`.

@@ -160,7 +160,28 @@ namespace grmtest
 			pulled.curve(LfoMouth).clear();
 			PhraseEdit::keepLocked(phrase, pulled);
 			ok &= check(pulled.notes == phrase.notes && pulled.curve(LfoToot) == phrase.curve(LfoToot) && pulled.curve(LfoMouth).empty(), "a locked lane is given back, the others go");
-			ok &= check(PhraseEdit::loses(phrase, 20.0) && !PhraseEdit::loses(phrase, 100.0), "what a shorter phrase would lose is known");
+			phrase.notes.push_back({40.0, 12.0, 60, 0.6f, 0.125, -0.25, true});
+			phrase.arrange();
+			auto shortRoll = phrase;
+			PhraseEdit::resize(shortRoll, 48.0);
+			PhraseEdit::resize(shortRoll, 8.0);
+			ok &= check(shortRoll.notes.size() == 1 && shortRoll.notes.front().end() == 8.0 && shortRoll.curve(LfoMouth).size() == 1,
+						"only the active notes and points play");
+			auto duplicated = shortRoll;
+			PhraseEdit::resize(duplicated, phrase.length);
+			duplicated.notes.clear();
+			duplicated.curve(LfoToot).clear();
+			PhraseEdit::keepLocked(shortRoll, duplicated);
+			ok &= check(duplicated == phrase, "locked lanes return even when an edit extends the roll");
+			shortRoll.notes.front().velocity = phrase.notes.front().velocity = 0.5f;
+			data->phrases.set({5, 2}, shortRoll);
+			back->fromXml(*juce::parseXML(data->toXml()->toString()));
+			auto restored = back->phrases.edit({5, 2});
+			PhraseEdit::resize(restored, 44.0);
+			ok &= check(restored.notes.size() == 2 && restored.notes.back().end() == 44.0 && restored.curves == phrase.curves,
+						"a partial extension after reopening restores curves and clips held notes at the new edge");
+			PhraseEdit::resize(restored, phrase.length);
+			ok &= check(restored == phrase, "the whole phrase returns with timing, locked lanes and edits to the visible bars");
 			const auto copied = SceneBank::copy(*back, 5);
 			SceneBank::paste(*back, 9, copied);
 			ok &= check(back->phrases.enabled({9, 2}) && back->isEdited(9), "copying a scene copies its phrases");

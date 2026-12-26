@@ -16,7 +16,6 @@ namespace instrument
 		static void set(SequencerData &data, int track, int bars);
 		static int repeat(SequencerData &data, int track, int bar); // the same again, right after it; which it is
 		static void remove(SequencerData &data, int track, int bar);
-		static bool written(const SequencerData &data, int track, int from, int to); // whether a step sounds in these bars
 
 	private:
 		static void copy(SequencerData &data, int track, int from, int to);

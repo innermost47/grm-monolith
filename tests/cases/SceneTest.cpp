@@ -181,6 +181,9 @@ namespace grmtest
 			found->fromXml(*data->toXml());
 			ok &= check(bars(*found) == Bars{50, 60} && TrackBars::count(*found, 0) == 1, "the session keeps them");
 
+			TrackBars::set(*found, TRACK, 3);
+			ok &= check(bars(*found) == Bars{50, 60, 50}, "the removed bar returns after the others, even after reopening");
+
 			const auto grid = data->trackGrid(TRACK);
 			const auto notes = PhraseEdit::notesOf(data->steps(TRACK), grid, 4.0 * grid.sceneQuarters());
 			ok &= check(notes.size() == 8 && notes[1].note == 60 && notes[1].start == grid.barQuarters() && notes[2].start == 2.0 * grid.barQuarters(), "a phrase takes the notes of every bar");

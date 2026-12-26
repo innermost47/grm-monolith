@@ -347,6 +347,8 @@ namespace instrument
 				noteXml->setAttribute("drift", n.drift);
 				noteXml->setAttribute("held", n.held);
 			}
+			if (n.uncutLength > 0.0)
+				noteXml->setAttribute("uncut", n.uncutLength);
 			if (n.placed)
 				noteXml->setAttribute("placed", true);
 			if (n.tied)
@@ -360,7 +362,7 @@ namespace instrument
 		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
 			notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
 				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY))),
-				n->getDoubleAttribute("drift"), n->getDoubleAttribute("held"), n->getBoolAttribute("placed"), n->getBoolAttribute("tied")});
+				n->getDoubleAttribute("drift"), n->getDoubleAttribute("held"), n->getBoolAttribute("placed"), n->getBoolAttribute("tied"), n->getDoubleAttribute("uncut")});
 		return notes;
 	}
 
@@ -385,6 +387,25 @@ namespace instrument
 	}
 
 	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : juce::String(ParameterRegistry::lfoTargetSuffix(lane)); }
+
+	static void writeCurve(juce::XmlElement &xml, int target, const Phrase::Curve &curve)
+	{
+		auto *child = xml.createNewChildElement("CURVE");
+		child->setAttribute("knob", laneId(target));
+		child->addTextElement(pointsText(curve));
+	}
+
+	template <typename Lane>
+	static void readCurves(const juce::XmlElement &xml, Lane lane)
+	{
+		for (auto *child : xml.getChildWithTagNameIterator("CURVE"))
+			for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+				if (child->getStringAttribute("knob") == laneId(target))
+				{
+					lane(target) = readPoints(child->getAllSubText());
+					break;
+				}
+	}
 
 	// Curves are named after their knob: the order of the LFO targets may change, the ids never do.
 	void SequencerData::writePhraseXml(juce::XmlElement &parent, const Phrase &phrase)
@@ -421,12 +442,19 @@ namespace instrument
 		}
 		writeNotes(*xml, phrase.notes);
 		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+			if (!phrase.curve(target).empty())
+				writeCurve(*xml, target, phrase.curve(target));
+		if (!phrase.hiddenNotes.empty() || !phrase.hiddenCurves.empty() || phrase.savedLoopEnd > 0.0)
 		{
-			if (phrase.curve(target).empty())
-				continue;
-			auto *curveXml = xml->createNewChildElement("CURVE");
-			curveXml->setAttribute("knob", juce::String(ParameterRegistry::lfoTargetSuffix(target)));
-			curveXml->addTextElement(pointsText(phrase.curve(target)));
+			auto &hidden = *xml->createNewChildElement("HIDDEN");
+			if (phrase.savedLoopEnd > 0.0)
+			{
+				hidden.setAttribute("from", phrase.savedLoopStart);
+				hidden.setAttribute("to", phrase.savedLoopEnd);
+			}
+			writeNotes(hidden, phrase.hiddenNotes);
+			for (const auto &[target, points] : phrase.hiddenCurves)
+				writeCurve(hidden, target, points);
 		}
 		for (std::size_t i = 0; i < phrase.asides.size(); ++i)
 			if (const auto &aside = phrase.asides[i]; !aside.empty())
@@ -465,12 +493,14 @@ namespace instrument
 			phrase.quantize.ends = grid->getBoolAttribute("ends");
 		}
 		phrase.notes = readNotes(xml);
-		for (auto *curveXml : xml.getChildWithTagNameIterator("CURVE"))
-			for (int target = LfoNone + 1; target < LfoRateBase; ++target)
-			{
-				if (curveXml->getStringAttribute("knob") == juce::String(ParameterRegistry::lfoTargetSuffix(target)))
-					phrase.curve(target) = readPoints(curveXml->getAllSubText());
-			}
+		readCurves(xml, [&](int target) -> auto & { return phrase.curve(target); });
+		if (const auto *hidden = xml.getChildByName("HIDDEN"))
+		{
+			phrase.savedLoopStart = hidden->getDoubleAttribute("from");
+			phrase.savedLoopEnd = hidden->getDoubleAttribute("to");
+			phrase.hiddenNotes = readNotes(*hidden);
+			readCurves(*hidden, [&](int target) -> auto & { return phrase.hiddenCurves[target]; });
+		}
 		for (std::size_t i = 0; i < phrase.asides.size(); ++i)
 			if (const auto *asideXml = xml.getChildByName(ASIDES[i]))
 			{

@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "LaneLoop.h"
-#include "Deletion.h"
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/PatternHold.h"
-#include "../core/PhraseEdit.h"
 #include "../core/TrackBars.h"
 #include "../style/MenuPlace.h"
 
@@ -20,7 +18,7 @@ namespace
 
 LaneLoop::LaneLoop(UiContext &context, int t, LanePhrase &written)
 	: ui(context), data(context.processor.getSequencerData()), track(t), phrase(written), dial(ui::moduleColour(t)),
-	  less(ui::IconId::minus, "One bar less, on this track alone. Its steps come back with it."), more(ui::IconId::plus, "One bar more, on this track alone")
+	  less(ui::IconId::minus, "One bar less, on this track alone. Its music comes back when the track grows."), more(ui::IconId::plus, "One bar more, on this track alone")
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
 	setName(prefix + "loop");
@@ -100,24 +98,7 @@ void LaneLoop::turn(int way)
 	showStep(grid.pageStart(juce::jlimit(0, grid.pageCount() - 1, grid.pageOf(firstStep) + way)));
 }
 
-// What a shorter track leaves out asks first, when something is written there.
 void LaneLoop::lengthen(int bars)
-{
-	const auto change = [this, bars] { setLength(bars); };
-	const int kept = (playsPhrase() ? phraseFace().bars : grid.barCount()) + bars;
-	if (bars >= 0 || !writtenFrom(kept))
-		return change();
-	Deletion::ask(ui, *this, "Take bars away", "Notes are written after bar " + juce::String(kept) + ". Take them away?" + Deletion::UNDO, change, "Take away");
-}
-
-bool LaneLoop::writtenFrom(int bar) const
-{
-	if (playsPhrase())
-		return instrument::PhraseEdit::loses(phrase.getSheet().drawn(), bar * phrase.getSheet().grid().barQuarters());
-	return TrackBars::written(data, track, bar, grid.barCount());
-}
-
-void LaneLoop::setLength(int bars)
 {
 	if (playsPhrase())
 		return phrase.setLength((phraseFace().bars + bars) * phrase.getSheet().grid().barQuarters());
@@ -189,17 +170,12 @@ void LaneLoop::showMenu()
 			return;
 		if (result == Repeat)
 			return self->edit([&] { return TrackBars::repeat(self->data, self->track, bar); });
-		const auto remove = [lane = self.getComponent(), bar]
-		{
-			lane->edit([&]
+		if (result == Remove)
+			self->edit([&]
 			{
-				TrackBars::remove(lane->data, lane->track, bar);
-				return juce::jmin(bar, TrackBars::count(lane->data, lane->track) - 1);
+				TrackBars::remove(self->data, self->track, bar);
+				return juce::jmin(bar, TrackBars::count(self->data, self->track) - 1);
 			});
-		};
-		if (!TrackBars::written(self->data, self->track, bar, bar + 1))
-			return remove();
-		Deletion::ask(self->ui, *self, "Remove a bar", "Remove bar " + juce::String(bar + 1) + " with its notes?" + Deletion::UNDO, remove, "Remove");
 	});
 }
 

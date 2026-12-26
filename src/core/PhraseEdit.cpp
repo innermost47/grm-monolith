@@ -174,28 +174,73 @@ namespace instrument
 
 	void PhraseEdit::resize(Phrase &phrase, double length)
 	{
-		const bool whole = phrase.loopStart == 0.0 && phrase.loopEnd == phrase.length;
-		phrase.length = length;
-		if (whole)
-			phrase.loopEnd = length;
-		phrase.arrange();
-	}
+		length = std::clamp(length, PHRASE_MIN_QUARTERS, PHRASE_MAX_QUARTERS);
+		if (length == phrase.length)
+			return;
 
-	bool PhraseEdit::loses(const Phrase &phrase, double length)
-	{
-		constexpr double LEAST = 1e-6;
-		return std::any_of(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return n.end() > length + LEAST; }) ||
-			   std::any_of(phrase.curves.begin(), phrase.curves.end(), [&](const auto &curve) { return !curve.empty() && curve.back().time > length + LEAST; });
+		// Rejoin the hidden suffix before splitting at the new edge. Only a
+		// note still reaching the previous edge can recover its old duration.
+		for (auto &note : phrase.notes)
+		{
+			if (note.uncutLength > 0.0 && std::abs(note.end() - phrase.length) < 1e-9)
+				note.length = note.uncutLength;
+			note.uncutLength = 0.0;
+		}
+		phrase.notes.insert(phrase.notes.end(), phrase.hiddenNotes.begin(), phrase.hiddenNotes.end());
+		phrase.hiddenNotes.clear();
+		for (auto &note : phrase.notes)
+			if (note.start >= length)
+				phrase.hiddenNotes.push_back(note);
+			else if (note.length > length - note.start)
+				note.uncutLength = note.length;
+
+		for (const auto &[target, points] : phrase.hiddenCurves)
+		{
+			auto &curve = phrase.curve(target);
+			curve.insert(curve.end(), points.begin(), points.end());
+		}
+		phrase.hiddenCurves.clear();
+		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+			for (const auto &point : phrase.curve(target))
+				if (point.time > length)
+					phrase.hiddenCurves[target].push_back(point);
+
+		// Moving a loop handle while shortened supersedes the saved range.
+		const bool resume = phrase.savedLoopEnd > phrase.length &&
+							phrase.loopStart == std::min(phrase.savedLoopStart, phrase.length) && phrase.loopEnd == phrase.length;
+		if (resume)
+		{
+			phrase.loopStart = phrase.savedLoopStart;
+			phrase.loopEnd = phrase.savedLoopEnd;
+		}
+		else if (phrase.loopStart == 0.0 && phrase.loopEnd == phrase.length)
+			phrase.loopEnd = length;
+		phrase.savedLoopStart = phrase.loopEnd > length ? phrase.loopStart : 0.0;
+		phrase.savedLoopEnd = phrase.loopEnd > length ? phrase.loopEnd : 0.0;
+		phrase.length = length;
+		phrase.arrange();
 	}
 
 	void PhraseEdit::keepLocked(const Phrase &before, Phrase &after)
 	{
 		const auto kept = before.locked & after.locked;
-		if (kept[NOTE_LANE])
-			after.notes = before.notes;
-		for (int target = NOTE_LANE + 1; target < LfoRateBase; ++target)
-			if (kept[static_cast<std::size_t>(target)])
-				after.curve(target) = before.curve(target);
+		if (kept.none())
+			return;
+		// A duplicate can lengthen the phrase and write in the same gesture.
+		// Restore locked lanes as they would be after the resize alone.
+		const auto restore = [&](const Phrase &source)
+		{
+			if (kept[NOTE_LANE])
+				after.notes = source.notes;
+			for (int target = NOTE_LANE + 1; target < LfoRateBase; ++target)
+				if (kept[static_cast<std::size_t>(target)])
+					after.curve(target) = source.curve(target);
+		};
+		if (before.length == after.length)
+			return restore(before);
+		auto resized = before;
+		resize(resized, after.length);
+		restore(resized);
 	}
 
 	Phrase::Notes PhraseEdit::notesOf(const TrackPattern::Steps &steps, const SequencerGrid &grid, double length)

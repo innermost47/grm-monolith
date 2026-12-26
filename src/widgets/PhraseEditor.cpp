@@ -345,20 +345,10 @@ Phrase PhraseEditor::resized(Phrase phrase, double quarters) const
 
 void PhraseEditor::setLength(double quarters)
 {
-	const auto change = [this, quarters]
-	{
-		sheet.edit(Touched::Curves, [&](Phrase &p) { p = resized(p, quarters); });
-		sheet.fit();
-	};
-	auto own = sheet.phrase();
-	if (!own.enabled)
-		own.notes.clear(); // those of its steps, which keep them
-	if (!PhraseEdit::loses(own, quarters))
-		return change();
-	sheet.confirm(false, "Take bars away", "Something is written beyond bar " + juce::String(quarters / sheet.grid().barQuarters(), 2).trimCharactersAtEnd("0").trimCharactersAtEnd(".") + ". Take it away?", change);
+	sheet.edit(Touched::Curves, [&](Phrase &p) { p = resized(std::move(p), quarters); });
+	sheet.fit();
 }
 
-// Seen while it is pulled; what is written comes back until the hand lets go.
 void PhraseEditor::pullLength(int bars, bool done)
 {
 	const double bar = sheet.grid().barQuarters();
@@ -368,13 +358,12 @@ void PhraseEditor::pullLength(int bars, bool done)
 		sheet.begin();
 	}
 	const double wanted = juce::jmax(pulled->length + bars * bar, juce::jmin(pulled->length, bar));
-	sheet.publish(done ? *pulled : resized(*pulled, wanted), Touched::Curves);
+	sheet.publish(resized(*pulled, wanted), Touched::Curves);
 	sheet.fit();
 	if (!done)
 		return;
 	pulled.reset();
 	sheet.end();
-	setLength(wanted);
 }
 
 void PhraseEditor::scrollBarMoved(juce::ScrollBar *, double start) { sheet.setView(start, start + sheet.view().end - sheet.view().start); }

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <map>
 #include <vector>
 #include "models/GesturePoint.hpp"
 #include "models/LfoTarget.hpp"
@@ -40,6 +41,11 @@ namespace instrument
 		Quantize quantize;						// the grid of what is played
 		bool lent = false;						// an empty roll that nobody chose: what a blank pattern opens in (RollLender)
 		bool diced = false;						// its notes are those the dice drew: they may be drawn again without a word
+
+		// Outside the current length, never visited by playback or selection.
+		Notes hiddenNotes;
+		std::map<int, Curve> hiddenCurves;
+		double savedLoopStart = 0.0, savedLoopEnd = 0.0; // custom loop cut by the edge
 
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }

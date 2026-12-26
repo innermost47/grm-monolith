@@ -92,7 +92,7 @@ int main()
 	check(loop.first() == 0, "a click on the first half of the ring shows the first");
 	w.click(dial, dial.placeOf(0.75));
 	check(loop.first() == SEQ_STEPS, "and on the other half the second");
-	check(press(*w.editor, "m2_bar_less") && bars(1) == 2 && answer(*w.editor, "Take away") && bars(1) == 1 && loop.first() == 0, "a button takes it off, after a yes since a step is written there");
+	check(press(*w.editor, "m2_bar_less") && question(*w.editor) == nullptr && bars(1) == 1 && loop.first() == 0, "a written bar is hidden immediately");
 	check(press(*w.editor, "m2_bar_more") && data.steps(1)[SEQ_STEPS + 2].gate.load(), "it comes back with its steps");
 	check(w.processor->edits().move(false) && bars(1) == 1 && w.processor->edits().move(false) && bars(1) == 2, "undo goes back over both");
 
@@ -381,6 +381,19 @@ int main()
 	const juce::Point<float> free{frame.x(8.1), frame.row(63).getCentreY()};
 	dragMouse(roll, free, free, 0, 2);
 	check(notes().size() == 2 && notes()[1].note == 63 && notes()[1].start == 8.0, "a double click writes a note there");
+	const auto clickBar = [&](const char *name)
+	{
+		auto *button = named<IconButton>(*w.editor, name);
+		if (!button || !clickWindow(*button, button->getLocalBounds().toFloat().getCentre(), 1))
+			return false;
+		frames(*w.editor);
+		return question(*w.editor) == nullptr;
+	};
+	const auto originalNotes = notes();
+	check(clickBar("m2_bar_less") && clickBar("m2_bar_less") && notes().size() == 1,
+		  "two clicks shorten the roll and hide the note at the edge");
+	check(clickBar("m2_bar_more") && clickBar("m2_bar_more") && notes() == originalNotes,
+		  "two clicks bring back exactly the same notes");
 	const auto last = roll.getFrame().bounds(notes()[1]).getCentre();
 	dragMouse(roll, last, last, 0, 2);
 	auto *asked = question(*w.editor);

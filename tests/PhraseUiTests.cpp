@@ -551,7 +551,10 @@ int main()
 	// Turning a knob brings its curve.
 	if (auto *page = dynamic_cast<juce::Component *>(&editor))
 	{
-		processor->viewState().module.store(0);
+		// Give the instrument its usual space again after stretching the roll.
+		if (auto *dock = roll->findParentComponentOfClass<SequencerDock>())
+			dock->getEdge().onDoubleClick();
+		showView(*processor, editor, instrument::MainView::Overview);
 		auto *slider = named<juce::Slider>(*page, "m1_force");
 		check(slider != nullptr && slider->onDragStart != nullptr, "the breath knob is in sight");
 		if (slider != nullptr && slider->onDragStart)
@@ -586,8 +589,11 @@ int main()
 	dragMouse(*pull, {grip.x, 1.0f}, {grip.x, 1.0f});
 	check(near(now().length, held + bar), "the arrow above it adds one");
 	length->setText("4", juce::sendNotificationSync);
-	const bool loses = instrument::PhraseEdit::loses(now(), 4.0 * bar);
-	check((question(editor) != nullptr) == loses && (!loses || answer(editor)) && near(now().length, 4.0 * bar), "it asks before notes are lost, and only then");
+	const auto fourBars = now();
+	length->setText("1", juce::sendNotificationSync);
+	check(!question(editor) && near(now().length, bar), "a shorter roll takes effect without a question");
+	length->setText("4", juce::sendNotificationSync);
+	check(now() == fourBars, "lengthening restores the music in the roll");
 
 	// A take: the processor plays, a controller moves a knob, the record button of the top bar writes it.
 	constexpr double rate = 48000.0;

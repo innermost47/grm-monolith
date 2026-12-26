@@ -130,6 +130,7 @@ namespace instrument
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
 			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked && drone == o.drone && asides == o.asides &&
-			   chords == o.chords && quantize == o.quantize && lent == o.lent;
+			   chords == o.chords && quantize == o.quantize && lent == o.lent && hiddenNotes == o.hiddenNotes && hiddenCurves == o.hiddenCurves &&
+			   savedLoopStart == o.savedLoopStart && savedLoopEnd == o.savedLoopEnd;
 	}
 }

@@ -29,25 +29,24 @@ namespace instrument
 		return bar + 1;
 	}
 
-	bool TrackBars::written(const SequencerData &data, int track, int from, int to)
-	{
-		const int steps = data.grid().barSteps();
-		const auto &all = data.steps(track);
-		for (int s = from * steps; s < to * steps; ++s)
-			if (all[static_cast<size_t>(s)].gate.load())
-				return true;
-		return false;
-	}
-
 	void TrackBars::remove(SequencerData &data, int track, int bar)
 	{
 		const int last = count(data, track) - 1;
-		if (last < 1)
+		if (last < 1 || bar < 0 || bar > last)
 			return;
-		for (int b = bar; b < last; ++b)
-			copy(data, track, b + 1, b);
+		// Rotate the removed bar into the first inactive slot.
 		set(data, track, last);
-		for (int s = 0, steps = data.grid().barSteps(); s < steps; ++s)
-			TrackPattern::resetStep(data.steps(track)[static_cast<size_t>(last * steps + s)], track);
+		if (bar == last)
+			return;
+		auto &all = data.steps(track);
+		const int steps = data.grid().barSteps();
+		for (int s = 0; s < steps; ++s)
+		{
+			const auto at = [&](int b) -> StepState & { return all[static_cast<size_t>(b * steps + s)]; };
+			const auto removed = PatternBank::read(at(bar));
+			for (int b = bar; b < last; ++b)
+				PatternBank::write(PatternBank::read(at(b + 1)), at(b));
+			PatternBank::write(removed, at(last));
+		}
 	}
 }

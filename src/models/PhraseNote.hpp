@@ -14,18 +14,19 @@ namespace instrument
 		double drift = 0.0, held = 0.0; // how much later than there it was played, and how much longer (Quantizer)
 		bool placed = false;			// a hand put it there: the grid of the phrase leaves it alone
 		bool tied = false;				// it goes on from the end of the loop, without a stroke
+		double uncutLength = 0.0; // original duration while the loop edge clips this note
 		double end() const { return start + length; }
 		// A hand changes when it sounds: `gridded`, in a phrase that has a grid.
 		void settle(bool gridded)
 		{
-			drift = held = 0.0;
+			drift = held = uncutLength = 0.0;
 			placed = gridded;
 			tied = false;
 		}
 		bool operator==(const PhraseNote &o) const
 		{
 			return start == o.start && length == o.length && note == o.note && velocity == o.velocity && drift == o.drift && held == o.held &&
-				   placed == o.placed && tied == o.tied;
+				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength;
 		}
 	};
 }
