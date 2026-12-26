@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include <map>
 #include "CurveRack.h"
 #include "IconButton.h"
 #include "InstrumentName.h"
@@ -49,7 +48,7 @@ private:
 	void frame(double elapsedSeconds) override;
 	void scrollBarMoved(juce::ScrollBar *, double start) override;
 	void begin(int curve = instrument::NOTE_LANE); // the roll is known, or it is asked
-	void load(instrument::PatternId pattern);
+	bool load(instrument::PatternId pattern); // true if the roll has no saved framing
 	void chooseRoll(bool choosing);
 	void remember();
 	void refresh();		 // the sheet changed
@@ -66,7 +65,7 @@ private:
 	TrackKnobs trackKnobs;
 	int track = 0;
 	instrument::PatternId pattern;
-	std::map<instrument::PatternId, instrument::PhraseView> views;
+	unsigned restored = 0;
 
 	PhraseSheet sheet;
 	PhraseRoll roll;

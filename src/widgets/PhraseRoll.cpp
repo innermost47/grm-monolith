@@ -77,8 +77,8 @@ void PhraseRoll::follow()
 		{
 			middleAsked = 0.5 * (view.low + view.high);
 			known = notes;
-			showRows(view.high - view.low);
-			shiftPitch(0.0);
+			rowAsked = view.rowHeight;
+			showRows(rowAsked > 0.0f && frame.area.getHeight() > 0.0f ? frame.area.getHeight() / rowAsked : view.high - view.low);
 		}
 		else
 			fitPitch();
@@ -130,7 +130,7 @@ void PhraseRoll::keepRows()
 {
 	rowAsked = frame.rowHeight();
 	middleAsked = 0.5 * (frame.low + frame.high);
-	sheet.keepRows(frame.low, frame.high);
+	sheet.keepRows(frame.low, frame.high, rowAsked);
 }
 
 void PhraseRoll::shiftPitch(double semitones)

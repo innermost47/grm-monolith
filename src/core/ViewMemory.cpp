@@ -80,6 +80,21 @@ namespace instrument
 					  all.add(juce::String(value.load()));
 				  xml->setAttribute(name, all.joinIntoString(" "));
 			  });
+		const auto views = [&]
+		{
+			const std::lock_guard<std::mutex> lock(state.rollMutex);
+			return state.rollViews;
+		}();
+		for (const auto &[id, view] : views)
+		{
+			auto *roll = xml->createNewChildElement("ROLL");
+			roll->setAttribute("pattern", id.index());
+			roll->setAttribute("start", view.start);
+			roll->setAttribute("end", view.end);
+			roll->setAttribute("low", view.low);
+			roll->setAttribute("high", view.high);
+			roll->setAttribute("rowHeight", static_cast<double>(view.rowHeight));
+		}
 		return xml;
 	}
 
@@ -124,6 +139,22 @@ namespace instrument
 			if (juce::isPositiveAndBelow(side, static_cast<int>(FocusSide::Count)))
 				state.focusOf(state.module.load()).side.store(side);
 		}
+		std::map<PatternId, PhraseView> views;
+		for (const auto *roll : xml.getChildWithTagNameIterator("ROLL"))
+		{
+			const auto id = PatternId::at(roll->getIntAttribute("pattern", -1));
+			PhraseView view;
+			view.start = roll->getDoubleAttribute("start");
+			view.end = roll->getDoubleAttribute("end");
+			view.low = roll->getDoubleAttribute("low");
+			view.high = roll->getDoubleAttribute("high");
+			view.rowHeight = static_cast<float>(roll->getDoubleAttribute("rowHeight"));
+			if (id.valid() && view.start >= 0.0 && view.end > view.start && view.end <= PHRASE_MAX_QUARTERS * 1.05
+				&& view.low >= 0.0 && view.high > view.low && view.high <= 128.0 && view.rowHeight > 0.0f && view.rowHeight <= TALLEST)
+				views[id] = view;
+		}
+		const std::lock_guard<std::mutex> lock(state.rollMutex);
+		state.rollViews.swap(views);
 		++state.restored;
 	}
 }

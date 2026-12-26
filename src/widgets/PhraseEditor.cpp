@@ -101,7 +101,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	sheet.onChange = [this] { refresh(); };
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onReadout = rack.onReadout = tell;
-	roll.onPitchChange = [this] { keys.repaint(); roll.repaint(); };
+	roll.onPitchChange = [this] { remember(); keys.repaint(); roll.repaint(); };
 	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &patterns, &kind, &lock, &chords, &snap, &quantize, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
 	addChildComponent(strings);
@@ -134,12 +134,10 @@ void PhraseEditor::open(int newTrack, int curve)
 
 void PhraseEditor::begin(int curve)
 {
-	const bool first = !asking && views.find(data.shown(track)) == views.end();
 	pattern = {};
 	offered = false;
 	playing = RollChoice::of(ui, track);
-	if (!asking && playing != RollKind::Strings)
-		load(data.shown(track));
+	const bool first = !asking && playing != RollKind::Strings && load(data.shown(track));
 	showKind();
 	if (onResize)
 		onResize();
@@ -216,11 +214,14 @@ void PhraseEditor::showKind()
 
 void PhraseEditor::remember()
 {
-	if (pattern.valid() && isVisible() && playing != RollKind::Strings)
-		views[pattern] = sheet.view();
+	if (!pattern.valid() || !isVisible() || asking || playing == RollKind::Strings || pattern != sheet.getPattern())
+		return;
+	const std::lock_guard<std::mutex> lock(ui.view.rollMutex);
+	if (restored == ui.view.restored.load())
+		ui.view.rollViews[pattern] = sheet.view();
 }
 
-void PhraseEditor::load(instrument::PatternId id)
+bool PhraseEditor::load(instrument::PatternId id)
 {
 	pattern = id;
 	const auto grid = data.trackGrid(pattern);
@@ -232,15 +233,18 @@ void PhraseEditor::load(instrument::PatternId id)
 		phrase.automates = true;
 		data.phrases.lend(pattern, std::move(phrase));
 	}
-	auto view = views.find(pattern);
-	if (view == views.end())
+	instrument::PhraseView view;
+	view.end = data.phrases.get(pattern)->length;
 	{
-		instrument::PhraseView fresh;
-		fresh.end = data.phrases.edit(pattern).length;
-		view = views.emplace(pattern, fresh).first;
+		const std::lock_guard<std::mutex> lock(ui.view.rollMutex);
+		restored = ui.view.restored.load();
+		if (const auto found = ui.view.rollViews.find(pattern); found != ui.view.rollViews.end())
+			view = found->second;
 	}
 	rack.open();
-	sheet.open(pattern, view->second, ui::moduleColour(track));
+	roll.reopen();
+	sheet.open(pattern, view, ui::moduleColour(track));
+	return view.rowHeight <= 0.0f;
 }
 
 void PhraseEditor::close()
@@ -276,7 +280,7 @@ void PhraseEditor::frame(double elapsed)
 	showKind();
 	if (playing == RollKind::Strings || asking)
 		return;
-	if (const auto shown = data.shown(track); shown != pattern || data.phrases.get(shown) == nullptr)
+	if (const auto shown = data.shown(track); restored != ui.view.restored.load() || shown != pattern || data.phrases.get(shown) == nullptr)
 	{
 		remember();
 		load(shown);
@@ -332,6 +336,7 @@ void PhraseEditor::refresh()
 	scroll.setCurrentRange(view.start, view.end - view.start, juce::dontSendNotification);
 	roll.follow();
 	rack.follow();
+	remember();
 	keys.repaint();
 }
 

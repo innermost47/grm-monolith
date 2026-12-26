@@ -44,7 +44,7 @@ public:
 	const instrument::PhraseView &view() const { return shown; }
 	void setView(double start, double end);
 	void followPlayhead(); // the page that holds it, when it has left the one shown
-	void keepRows(double low, double high) { shown.low = low; shown.high = high; } // only the notes show them
+	void keepRows(double low, double high, float height) { shown.low = low; shown.high = high; shown.rowHeight = height; }
 	void fit() { setView(0.0, phrase().length); }
 	void select(double from, double to); // the same moment twice: nothing
 	void setLane(int lane);

@@ -4,8 +4,7 @@
 #include <optional>
 #include "PhraseBoard.h"
 
-// The movement of one knob along a phrase. The mouse draws it as soon as it touches the board; Shift selects a stretch, Alt
-// takes a point or bends the line.
+// Draw a knob's movement, drag a point, Shift-select a stretch or Alt-bend a segment.
 class PhraseCurve final : public PhraseBoard
 {
 public:
@@ -25,6 +24,7 @@ public:
 	void mouseDrag(const juce::MouseEvent &e) override;
 	void mouseUp(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
+	void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel) override;
 	bool keyPressed(const juce::KeyPress &key) override;
 	void act(instrument::ClipAct act) override;
 
@@ -47,6 +47,8 @@ private:
 	instrument::Phrase before; // when the button went down
 	instrument::Phrase::Curve stroke;
 	std::size_t grabbed = 0;
-	double grabTime = 0.0;
+	PhraseSheet::Stretch group{}; // time selection at the start of a point drag
+	std::optional<instrument::GesturePoint> selected;
+	double grabTime = 0.0, lastTime = 0.0;
 	bool editing = false, withNotes = false, flat = false;
 };

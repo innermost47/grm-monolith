@@ -17,6 +17,7 @@ public:
 	enum class Ruler { With, Without };
 	PhraseRoll(UiContext &context, PhraseSheet &sheet, Ruler ruler = Ruler::With);
 
+	void reopen() { place = {}; } // a different project may show the same pattern
 	void fitPitch(); // shows every note
 	void shiftPitch(double semitones);
 	void zoomPitch(double factor, float y); // the row under the pointer stays there

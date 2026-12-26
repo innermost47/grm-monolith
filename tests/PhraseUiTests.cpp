@@ -6,6 +6,7 @@
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
 #include "core/ViewMemory.h"
+#include "core/ProjectManager.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PianoLayout.h"
 #include "widgets/ParamKnob.h"
@@ -29,6 +30,110 @@ namespace
 	}
 
 	bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
+
+	void automation(bool drone)
+	{
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("automation"));
+		juce::PropertySet settings;
+		instrument::ProjectManager project(*processor, settings);
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		auto &data = processor->getSequencerData();
+		data.clearAll();
+		if (!enterRoll(editor, 0, drone ? "Drone roll" : "Piano roll"))
+			return check(false, "open a roll for automation");
+		auto *rack = named<CurveRack>(editor, "Curves");
+		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
+		if (!rack || !roll || roll->sings() != drone)
+			return check(false, "the requested roll is in sight");
+		constexpr int target = instrument::LfoTongue;
+		rack->add(target);
+		const auto lane = [&](int t) { return named<PhraseCurve>(*rack, "Phrase curve " + juce::String(t)); };
+		auto *board = lane(target);
+		if (!board)
+			return check(false, "the automation board opens");
+		const auto points = [&] { return data.phrases.edit(data.shown(0)).curve(target); };
+		const auto at = [&](double t, float v) { return juce::Point<float>(board->x(t), board->getFrame().y(v)); };
+		dragMouse(*board, at(2, 0.1f), at(10, 0.1f));
+		dragMouse(*board, at(8, 0.3f), at(4, 0.9f));
+		const auto ink = points();
+		check(ink.size() == 4 && near(ink[1].value, 0.9) && near(ink[2].value, 0.3) && near(ink.front().value, 0.1) && near(ink.back().value, 0.1),
+			  "right to left replaces both endpoints without reviving the former curve");
+		const auto left = at(4, 0.9f);
+		dragMouse(*board, left, left);
+		check(points() == ink, "taking a point leaves the stroke intact");
+		dragMouse(*board, left, at(5, 0.5f));
+		check(points().size() == 4 && near(points()[1].time, 5) && near(points()[1].value, 0.5), "a point moves under the mouse");
+		check(processor->edits().move(false) && points() == ink, "undo the point in one gesture");
+		frames(editor);
+		dragMouse(*board, at(3, 0.4f), at(9, 0.4f), juce::ModifierKeys::shiftModifier);
+		dragMouse(*board, left, at(4.5, 0.8f));
+		const auto moved = points();
+		check(moved.size() == 4 && near(moved[1].time, 4.5) && near(moved[2].time, 8.5) && near(moved[2].value, 0.2)
+			  && moved.front() == ink.front() && moved.back() == ink.back(), "drag a selected group without moving its neighbours");
+		check(processor->edits().move(false) && points() == ink, "undo the group together");
+		frames(editor);
+		board->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+		dragMouse(*board, left, left);
+		board->keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
+		check(points() == ink && answer(editor) && points().size() == 3, "Delete asks before removing one selected point");
+		check(processor->edits().move(false) && points() == ink, "restore a deleted point");
+		frames(editor);
+		const auto start = at(7, 0.8f);
+		const juce::ModifierKeys held(juce::ModifierKeys::leftButtonModifier);
+		board->mouseDown(mouse(*board, start, start, held, 1, false));
+		for (auto p : {at(3, 0.6f), at(5, 0.2f)})
+			board->mouseDrag(mouse(*board, p, start, held, 1, true));
+		board->mouseUp(mouse(*board, at(5, 0.2f), start, held, 1, true));
+		check(near(Phrase::valueAt(points(), 3, false), 0.6) && near(Phrase::valueAt(points(), 5, false), 0.2), "turning back keeps the new line behind the hand");
+
+		for (int t = instrument::LfoTension; t <= instrument::LfoPan; ++t)
+			rack->add(t);
+		auto *list = named<juce::Viewport>(*rack, "Curve list");
+		if (!list || !list->canScrollVertically())
+			return check(false, "a long list scrolls");
+		auto *top = lane(rack->listed().front());
+		const auto centre = top->getLocalBounds().toFloat().getCentre();
+		const double time = roll->getFrame().start;
+		top->mouseWheelMove(mouse(*top, centre, centre, {}, 0, false), {0.0f, -0.5f, false, false, false});
+		check(list->getViewPositionY() > 0 && roll->getFrame().start == time, "scrolling over automation leaves time alone");
+		const int last = rack->listed().back();
+		auto *bottom = lane(last);
+		list->setViewPositionProportionately(0.0, 1.0);
+		const auto clickFold = [&](const char *name)
+		{
+			auto *head = findVisible<PhraseCurveHead>(*rack, [&](const auto &h) { return h.getY() == bottom->getY(); });
+			auto *button = head ? named<IconButton>(*head, name) : nullptr;
+			return button && clickWindow(*button, button->getLocalBounds().toFloat().getCentre(), 1);
+		};
+		check(clickFold("Fold the curve") && rack->isFolded(last) && clickFold("Open the curve") && !rack->isFolded(last)
+			  && bottom->getHeight() > 40 && list->getViewArea().contains(bottom->getBounds()), "the last curve reopens fully inside the viewport");
+
+		roll->mouseWheelMove(mouse(*roll, {260.0f, 60.0f}, {}, juce::ModifierKeys::commandModifier, 0, false), {0.0f, 0.46875f, false, false, false});
+		roll->zoomPitch(1.3, roll->getFrame().area.getCentreY());
+		roll->shiftPitch(2.5);
+		const auto saved = roll->getFrame();
+		const juce::TemporaryFile file(instrument::ProjectManager::FILE_EXTENSION);
+		if (drone)
+			press(editor, "Close");
+		if (!project.saveAs(file.getFile()))
+			return check(false, "save the project with its roll framing");
+		const auto restored = [&](const ui::PhraseFrame &f)
+		{
+			return near(f.start, saved.start) && near(f.end, saved.end) && std::abs(f.rowHeight() - saved.rowHeight()) < 0.01f
+				&& std::abs(f.low + f.high - saved.low - saved.high) < 0.01;
+		};
+		roll->shiftPitch(-5.0);
+		check(project.open(file.getFile()), "reload the file in place");
+		frames(editor);
+		if (drone)
+			enterRoll(editor, 0);
+		check(restored(roll->getFrame()), "the same pattern reloads its pitch and time zoom");
+		GrmMonolithPluginEditor reopened(*processor);
+		openAside(reopened);
+		auto *again = enterRoll(reopened, 0) ? named<PhraseRoll>(reopened, "Phrase notes") : nullptr;
+		check(again && restored(again->getFrame()), "a new window finds the same scale");
+	}
 
 	// The notes tell what they do, and are changed there: their velocity, and the knobs for as long as they last.
 	void noteLooks()
@@ -673,6 +778,8 @@ int main()
 	processor->edits().move(false);
 	check(data.phrases.enabled({0, 0}) && now() == kept, "undone at once");
 	noteLooks();
+	automation(false);
+	automation(true);
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

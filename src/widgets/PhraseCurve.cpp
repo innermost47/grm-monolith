@@ -23,6 +23,7 @@ PhraseCurve::PhraseCurve(PhraseSheet &shared) : PhraseBoard(shared) { show(targe
 
 void PhraseCurve::show(int which)
 {
+	selected.reset();
 	target = which;
 	setName("Phrase curve " + juce::String(target));
 	repaint();
@@ -38,6 +39,8 @@ void PhraseCurve::follow()
 {
 	if (withNotes)
 		frame.fitNotes(sheet.drawn().notes);
+	if (selected && (sheet.hand != target || std::find(curve().begin(), curve().end(), *selected) == curve().end()))
+		selected.reset();
 	PhraseBoard::follow();
 }
 
@@ -68,8 +71,10 @@ void PhraseCurve::paintBoard(juce::Graphics &g)
 	for (const auto &point : p.curve(target))
 		if (point.time >= frame.start && point.time <= frame.end)
 		{
-			g.setColour(juce::Colour(inSelection(point.time) ? palette.gold : palette.warmWhite).withAlpha(0.85f));
-			g.fillEllipse(juce::Rectangle<float>(2.0f * POINT_RADIUS, 2.0f * POINT_RADIUS).withCentre({frame.x(point.time), frame.y(point.value)}));
+			const bool taken = selected == point || inSelection(point.time);
+			const float diameter = (taken ? 3.0f : 2.0f) * POINT_RADIUS;
+			g.setColour(juce::Colour(taken ? palette.gold : palette.warmWhite).withAlpha(0.85f));
+			g.fillEllipse(juce::Rectangle<float>(diameter, diameter).withCentre({frame.x(point.time), frame.y(point.value)}));
 		}
 }
 
@@ -108,8 +113,10 @@ PhraseCurve::Drag PhraseCurve::dragAt(const juce::MouseEvent &e) const
 		return Drag::Stretch;
 	if (sheet.isLocked(target))
 		return Drag::None;
+	if (!e.mods.isCommandDown() && pointAt(e.position))
+		return Drag::Point;
 	if (e.mods.isAltDown())
-		return pointAt(e.position) ? Drag::Point : segmentAt(e.position) ? Drag::Bend : Drag::None;
+		return segmentAt(e.position) ? Drag::Bend : Drag::None;
 	return Drag::Draw;
 }
 
@@ -124,13 +131,25 @@ void PhraseCurve::mouseDown(const juce::MouseEvent &e)
 	grabTime = frame.time(e.position.x);
 	before = sheet.phrase();
 	drag = dragAt(e);
+	selected.reset();
+	group = {};
 	switch (drag)
 	{
 	case Drag::Pan: return beginPan(e);
 	case Drag::Stretch: return sheet.select(0.0, 0.0);
-	case Drag::Point: grabbed = *pointAt(e.position); break;
+	case Drag::Point:
+		grabbed = *pointAt(e.position);
+		if (inSelection(curve()[grabbed].time))
+			group = sheet.stretch();
+		else
+		{
+			sheet.select(0.0, 0.0);
+			selected = curve()[grabbed];
+		}
+		repaint();
+		break;
 	case Drag::Bend: grabbed = *segmentAt(e.position); break;
-	case Drag::Draw: break;
+	case Drag::Draw: sheet.select(0.0, 0.0); break;
 	case Drag::None: return;
 	}
 	sheet.begin();
@@ -146,22 +165,28 @@ void PhraseCurve::drawTo(juce::Point<float> position)
 {
 	const double t = juce::jlimit(0.0, before.length, frame.time(position.x));
 	const float travel = isSwitch() ? std::round(frame.travel(position.y)) : frame.travel(position.y);
-	// Going back over the stroke draws it again.
-	while (!stroke.empty() && (t >= grabTime ? stroke.back().time >= t : stroke.back().time <= t))
-		stroke.pop_back();
-	stroke.push_back({t, travel});
-	auto points = stroke;
-	if (points.front().time > points.back().time)
-		std::reverse(points.begin(), points.end());
+	// Keep every part already drawn, replacing only the segment crossed since the last sample.
+	const auto earlier = [](const auto &point, double time) { return point.time < time; };
+	const auto later = [](double time, const auto &point) { return time < point.time; };
+	if (!stroke.empty())
+	{
+		auto first = t > lastTime ? std::upper_bound(stroke.begin(), stroke.end(), lastTime, later) : std::lower_bound(stroke.begin(), stroke.end(), t, earlier);
+		auto end = t < lastTime ? std::lower_bound(first, stroke.end(), lastTime, earlier) : std::upper_bound(first, stroke.end(), t, later);
+		stroke.erase(first, end);
+	}
+	stroke.insert(std::lower_bound(stroke.begin(), stroke.end(), t, earlier), {t, travel});
+	lastTime = t;
 	auto p = before;
-	PhraseEdit::write(p, target, points.front().time, points.back().time, isSwitch() ? points : PhraseEdit::simplify(points, instrument::PHRASE_STROKE_TOLERANCE));
+	auto &points = p.curve(target);
+	const auto first = std::lower_bound(points.begin(), points.end(), stroke.front().time, earlier);
+	const auto end = std::upper_bound(first, points.end(), stroke.back().time, later);
+	const auto ink = isSwitch() ? stroke : PhraseEdit::simplify(stroke, instrument::PHRASE_STROKE_TOLERANCE);
+	points.insert(points.erase(first, end), ink.begin(), ink.end());
 	sheet.publish(std::move(p), Touched::Curves);
 }
 
 void PhraseCurve::mouseDrag(const juce::MouseEvent &e)
 {
-	auto p = before;
-	auto &points = p.curve(target);
 	const float up = grab.y - e.position.y;
 	switch (drag)
 	{
@@ -170,17 +195,41 @@ void PhraseCurve::mouseDrag(const juce::MouseEvent &e)
 	case Drag::Draw: drawTo(e.position); break;
 	case Drag::Point:
 	{
-		auto &point = points[grabbed];
-		const double low = grabbed > 0 ? points[grabbed - 1].time : 0.0, high = grabbed + 1 < points.size() ? points[grabbed + 1].time : p.length;
-		point.time = juce::jlimit(low, high, sheet.snapped(point.time + frame.time(e.position.x) - grabTime, e.mods));
-		point.value = juce::jlimit(0.0f, 1.0f, point.value + up / frame.area.getHeight());
-		if (isSwitch())
-			point.value = std::round(point.value);
+		auto p = before;
+		auto &points = p.curve(target);
+		const bool many = group.second > group.first;
+		auto first = grabbed, last = grabbed;
+		if (many)
+		{
+			while (first > 0 && points[first - 1].time >= group.first)
+				--first;
+			while (last + 1 < points.size() && points[last + 1].time < group.second)
+				++last;
+		}
+		const auto &point = points[grabbed];
+		const double time = point.time + frame.time(e.position.x) - grabTime;
+		const double low = first > 0 ? points[first - 1].time : 0.0;
+		const double high = last + 1 < points.size() ? points[last + 1].time : p.length;
+		const double by = juce::jlimit(low - points[first].time, high - points[last].time,
+									   (e.mods.isAltDown() ? sheet.snapped(time, e.mods) : time) - point.time);
+		for (auto i = first; i <= last; ++i)
+		{
+			points[i].time += by;
+			points[i].value = juce::jlimit(0.0f, 1.0f, points[i].value + up / frame.area.getHeight());
+			if (isSwitch())
+				points[i].value = std::round(points[i].value);
+		}
+		if (many)
+			sheet.select(group.first + by, group.second + by);
+		else
+			selected = point;
 		sheet.publish(std::move(p), Touched::Curves);
 		break;
 	}
 	case Drag::Bend:
 	{
+		auto p = before;
+		auto &points = p.curve(target);
 		auto &from = points[grabbed];
 		from.bend = juce::jlimit(-1.0f, 1.0f, from.bend + up / BEND_PIXELS * (points[grabbed + 1].value >= from.value ? 1.0f : -1.0f));
 		sheet.publish(std::move(p), Touched::Curves);
@@ -268,8 +317,11 @@ bool PhraseCurve::keyPressed(const juce::KeyPress &key)
 	const int code = key.getKeyCode();
 	if (const auto wanted = clipActOf(key))
 		act(*wanted);
-	else if (code == juce::KeyPress::escapeKey && sheet.view().hasSelection())
+	else if (code == juce::KeyPress::escapeKey && (selected || sheet.view().hasSelection()))
+	{
+		selected.reset();
 		sheet.select(0.0, 0.0);
+	}
 	else
 		return false;
 	return true;
@@ -286,10 +338,20 @@ void PhraseCurve::act(instrument::ClipAct wanted)
 	case ClipAct::Paste: return run(Paste, pasting());
 	case ClipAct::Duplicate: return run(Duplicate, pasting());
 	case ClipAct::Delete:
-		if (sheet.view().hasSelection())
+		if (selected)
+			run(Remove, {frame.x(selected->time), frame.y(selected->value)});
+		else if (sheet.view().hasSelection())
 			sheet.confirmErase(PhraseEdit::lane(target));
 		break;
 	}
+}
+
+void PhraseCurve::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel)
+{
+	if (!withNotes && !e.mods.isCommandDown() && !e.mods.isShiftDown() && wheel.deltaY != 0.0f)
+		if (auto *list = findParentComponentOfClass<juce::Viewport>(); list && list->canScrollVertically())
+			return juce::Component::mouseWheelMove(e, wheel);
+	PhraseBoard::mouseWheelMove(e, wheel);
 }
 
 void PhraseCurve::mouseMove(const juce::MouseEvent &e)
@@ -298,5 +360,5 @@ void PhraseCurve::mouseMove(const juce::MouseEvent &e)
 	const auto gesture = dragAt(e);
 	setMouseCursor(gesture == Drag::Draw ? juce::MouseCursor::CrosshairCursor : gesture == Drag::Point ? juce::MouseCursor::DraggingHandCursor
 		: gesture == Drag::Bend ? juce::MouseCursor::UpDownResizeCursor : gesture == Drag::Stretch ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
-	setTooltip("A drag draws. Shift-drag: select a stretch. Alt-drag: a point, or bend the line. Right-click: shapes and more.");
+	setTooltip("Drag to draw. Drag a point to move it. Shift-drag selects a group. Ctrl-drag draws over points. Alt bends a segment.");
 }

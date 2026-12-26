@@ -9,7 +9,6 @@
 #include "PhraseCurveHead.h"
 #include "TrackKnobs.h"
 #include "UiContext.h"
-#include "Wheel.h"
 
 // The curves of a phrase, one under the other below its notes, each folded down to a line or open, as tall as its upper edge was pulled. The last line always adds
 // another one; all of them can be put away at once.
@@ -41,7 +40,6 @@ public:
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 	void mouseUp(const juce::MouseEvent &e) override;
-	void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel) override;
 
 private:
 	struct Lane
@@ -60,6 +58,7 @@ private:
 	void changeHeight();
 	void list();
 	void place();
+	void reveal(int target);
 	Lane makeLane();
 	void remove(int target);
 	void forget(int target); // an empty one leaves
@@ -78,11 +77,11 @@ private:
 	std::vector<int> shown;	 // the knobs, from the top
 	instrument::PhraseLanes asked;
 	std::array<instrument::ControlView, instrument::LfoRateBase> known;
-	std::size_t first = 0, seen = 0; // the first line, and how many there is room for
 	int shared = 0, sharedThen = 0;	 // px, with the notes: now, and when an edge was taken
 	bool widened = false;			 // the panel, since then
 	std::vector<int> taken;			 // the lines as they were when an edge was taken
 	IconButton plus, away;
-	Wheel turns;
+	juce::Component rows;
+	juce::Viewport viewport;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CurveRack)
 };

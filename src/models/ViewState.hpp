@@ -3,6 +3,10 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <map>
+#include <mutex>
+#include "models/PatternId.hpp"
+#include "models/PhraseView.hpp"
 #include "core/CoreConstants.hpp"
 #include "core/PlaceConstants.hpp"
 #include "models/LfoTarget.hpp"
@@ -55,6 +59,8 @@ namespace instrument
 		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
 		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
 		std::atomic<int> openTracks{0}; // of the sequencer (OpenTracks)
+		mutable std::mutex rollMutex;
+		std::map<PatternId, PhraseView> rollViews;
 		RoomFraming room;
 		Look look;
 

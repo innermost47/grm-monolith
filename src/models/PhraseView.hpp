@@ -14,6 +14,8 @@ namespace instrument
 		double selectionStart = 0.0, selectionEnd = 0.0;
 		double low = 0.0, high = 0.0; // semitones in sight, the same twice before it was ever shown
 
+		float rowHeight = 0.0f; // requested pixels per semitone, independent of the curve rack
+
 		bool hasSelection() const { return selectionEnd > selectionStart; }
 	};
 }
