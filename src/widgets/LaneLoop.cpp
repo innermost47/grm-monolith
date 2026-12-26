@@ -18,19 +18,24 @@ namespace
 
 LaneLoop::LaneLoop(UiContext &context, int t, LanePhrase &written)
 	: ui(context), data(context.processor.getSequencerData()), track(t), phrase(written), dial(ui::moduleColour(t)),
-	  less(ui::IconId::minus, "One bar less, on this track alone. Its music comes back when the track grows."), more(ui::IconId::plus, "One bar more, on this track alone")
+	  less(ui::IconId::minus, "One bar less, on this track alone. Its music comes back when the track grows."), more(ui::IconId::plus, "One bar more, on this track alone"),
+	  previous(ui::IconId::caretLeft, "Previous page"), next(ui::IconId::caretRight, "Next page")
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
 	setName(prefix + "loop");
 	dial.setName(prefix + "loop_dial");
 	less.setName(prefix + "bar_less");
 	more.setName(prefix + "bar_more");
+	previous.setName(prefix + "page_previous");
+	next.setName(prefix + "page_next");
 	dial.onPick = [this](double share) { pick(share); };
 	dial.onTurn = [this](int way) { turn(way); };
 	dial.onMenu = [this] { showMenu(); };
 	less.onClick = [this] { lengthen(-1); };
 	more.onClick = [this] { lengthen(1); };
-	for (auto *child : std::initializer_list<juce::Component *>{&dial, &less, &more})
+	previous.onClick = [this] { turn(-1); };
+	next.onClick = [this] { turn(1); };
+	for (auto *child : std::initializer_list<juce::Component *>{&dial, &less, &more, &previous, &next})
 		addAndMakeVisible(child);
 	grid = data.trackGrid(track);
 	ui.frames.add(this);
@@ -77,6 +82,8 @@ void LaneLoop::frame(double)
 	const bool written = playsPhrase();
 	const auto face = written ? phraseFace() : stepsFace(step);
 	dial.show(face);
+	previous.setEnabled(face.parts > 1 && face.from > 0.0);
+	next.setEnabled(face.parts > 1 && face.to < 1.0);
 	less.setEnabled(face.bars > 1);
 	more.setEnabled(written ? (face.bars + 1) * now.barQuarters() <= instrument::PHRASE_MAX_QUARTERS : face.bars < now.mostBars());
 	dial.setTooltip("Bar " + juce::String(face.bar) + " of " + juce::String(face.bars) + ". A click round the ring, or the wheel, goes to another" +
@@ -181,10 +188,18 @@ void LaneLoop::showMenu()
 
 void LaneLoop::resized()
 {
-	const int side = juce::jmin(DIAL, getWidth(), getHeight() - BUTTON - GAP);
-	auto area = getLocalBounds().withTrimmedTop(juce::jmin(TOP, getHeight() - side - GAP - BUTTON));
+	const int button = juce::jlimit(0, BUTTON, (getHeight() - 2 * GAP) / 3);
+	const int room = getHeight() - 2 * (button + GAP);
+	const int side = juce::jlimit(0, DIAL, juce::jmin(getWidth(), room));
+	auto area = getLocalBounds().withTrimmedTop(juce::jlimit(0, TOP, room - side));
 	dial.setBounds(area.removeFromTop(side).withSizeKeepingCentre(side, side));
-	auto row = area.withTrimmedTop(GAP).removeFromTop(BUTTON).withSizeKeepingCentre(2 * BUTTON + GAP, BUTTON);
-	less.setBounds(row.removeFromLeft(BUTTON));
-	more.setBounds(row.removeFromRight(BUTTON));
+	const auto placeRow = [&](IconButton &left, IconButton &right)
+	{
+		area.removeFromTop(GAP);
+		auto row = area.removeFromTop(button).withSizeKeepingCentre(2 * BUTTON + GAP, button);
+		left.setBounds(row.removeFromLeft(BUTTON));
+		right.setBounds(row.removeFromRight(BUTTON));
+	};
+	placeRow(less, more);
+	placeRow(previous, next);
 }

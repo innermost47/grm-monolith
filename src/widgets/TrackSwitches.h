@@ -12,7 +12,8 @@ public:
 	TrackSwitches(UiContext &context, int module);
 	~TrackSwitches() override;
 
-	static constexpr int COUNT = 4;
+	std::function<void()> onPhrase;
+	static constexpr int COUNT = 5;
 	static int widthFor(int side);
 	void resized() override;
 
@@ -26,6 +27,6 @@ private:
 	UiContext &ui;
 	const int module;
 	instrument::SequencerData &data;
-	IconButton launch, solo, mute, arm;
+	IconButton launch, solo, mute, arm, phrase;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackSwitches)
 };

@@ -16,7 +16,7 @@ public:
 	TrackLine(UiContext &context, int module, StepSheet &shared);
 	~TrackLine() override;
 
-	std::function<void()> onOpen, onChoose;
+	std::function<void()> onOpen, onChoose, onPhrase;
 	TrackGlance &getGlance() { return glance; }
 	LoopDial &getDial() { return dial; }
 

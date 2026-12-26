@@ -43,7 +43,7 @@ private:
 	const int track;
 	LanePhrase &phrase;
 	LoopDial dial;
-	IconButton less, more;
+	IconButton less, more, previous, next;
 	instrument::SequencerGrid grid{};
 	int firstStep = 0, playing = -1;
 	instrument::PatternId shown;

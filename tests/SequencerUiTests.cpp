@@ -390,6 +390,12 @@ int main()
 		return question(*w.editor) == nullptr;
 	};
 	const auto originalNotes = notes();
+	check(clickBar("m2_zoom_in") && clickBar("m2_zoom_in"), "zoom into the roll");
+	written->look(0.0);
+	frames(*w.editor);
+	check(clickBar("m2_page_next") && written->getSheet().view().start == 4.0 && clickBar("m2_page_previous") && written->getSheet().view().start == 0.0 && notes() == originalNotes,
+		  "the arrows move a zoomed roll by one bar without editing it");
+	check(clickBar("m2_fit_phrase"), "fit the roll again");
 	check(clickBar("m2_bar_less") && clickBar("m2_bar_less") && notes().size() == 1,
 		  "two clicks shorten the roll and hide the note at the edge");
 	check(clickBar("m2_bar_more") && clickBar("m2_bar_more") && notes() == originalNotes,

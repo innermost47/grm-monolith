@@ -187,7 +187,34 @@ int main()
 	// More than one bar; another pattern.
 	data.clearAll();
 	b.fold(0);
-	press(*b.editor, "m1_bar_more");
+	const auto arrows = [&](bool back, bool ahead)
+	{
+		auto *left = named<IconButton>(*b.editor, "m1_page_previous");
+		auto *right = named<IconButton>(*b.editor, "m1_page_next");
+		return left && right && left->isEnabled() == back && right->isEnabled() == ahead;
+	};
+	check(arrows(false, false), "both arrows are dim on a single page");
+	const auto original = data.timing();
+	auto dense = original;
+	dense.meter = SequencerGrid::signature(5, 4);
+	data.setTiming(dense);
+	frames(*b.editor);
+	auto &loop = b.lane(0)->getLoop();
+	auto *ahead = named<IconButton>(loop, "m1_page_next");
+	check(ahead && dragWindow(*ahead, ahead->getLocalBounds().toFloat().getCentre(), {-60.0f, 0.0f}) && loop.first() == 0, "releasing outside cancels the turn");
+	check(arrows(false, true) && b.all("m1_page_next") && loop.first() == SEQ_STEPS && arrows(true, false) && data.trackGrid(0).barCount() == 1,
+		  "a single long bar has a second page");
+	data.setTiming(original);
+	frames(*b.editor);
+	check(arrows(false, false) && loop.first() == 0, "the arrows follow the grid");
+	check(b.all("m1_bar_more") && arrows(true, false), "the new last page has only a way back");
+	check(b.all("m1_page_previous") && loop.first() == 0 && arrows(false, true), "back to the first page");
+	data.isPlaying.store(true);
+	b.view.pagesFollow.store(false);
+	check(b.all("m1_page_next") && loop.first() == data.trackGrid(0).barSteps() && arrows(true, false) && data.trackGrid(0).barCount() == 2,
+		  "forward while playing changes only the page");
+	data.isPlaying.store(false);
+	b.view.pagesFollow.store(true);
 	frames(*b.editor, 12);
 	b.fold(0);
 	const int far = data.trackGrid(0).barSteps() + 2;
@@ -234,6 +261,18 @@ int main()
 	const auto strings = b.lit(3);
 	auto *alone = b.line(3);
 	check(b.click(alone, {static_cast<float>(alone->getWidth()) * 0.7f, static_cast<float>(alone->getHeight()) * 0.5f}) && b.lit(3) == strings && b.view.module.load() == 3, "neither is a tanpura that plays by itself");
+
+	// The piano on a folded line opens that track without unfolding it.
+	const auto openFolded = [&](int module)
+	{
+		if (!b.click(named<IconButton>(*b.editor, Bench::id(module, "phrase"))))
+			return false;
+		auto *editor = named<PhraseEditor>(*b.editor, "Phrase editor");
+		const bool right = editor && editor->openedTrack() == module && b.view.module.load() == module;
+		return right && b.click(named<juce::Button>(*editor, "Close")) && b.line(module) != nullptr;
+	};
+	check(openFolded(1) && says("lLll") && data.phrases.edit(data.shown(1)).notes == phrase.notes, "a folded piano opens its notes and keeps every fold");
+	check(openFolded(0) && says("Llll") && !data.phrases.enabled(data.shown(0)) && b.lit(0) == Steps{3, far}, "closing the choice keeps the steps intact");
 
 	// The roll over them, then Focus.
 	b.all("Unfold tracks");

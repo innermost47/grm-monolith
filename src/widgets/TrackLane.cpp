@@ -42,7 +42,6 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	  hand(context, m), kit(hand.kit()), pen(context, hand, m), fold(context, m, FoldButton::Track::Open), instrument(context, m),
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard), loop(context, m, written),
 	  switches(context, m), patterns(context, m, shared.clipboard), tools(context, m),
-	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary),
 	  more(ui::IconId::settings, "Random notes, clear, transpose", IconButton::Behaviour::momentary),
 	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m)
 {
@@ -64,7 +63,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	tools.onTranspose = [this](int semitones) { edit([&] { transpose(semitones); }); };
 	tools.onDice = [this] { RandomNotes::roll(ui, *this, module); };
 	addAndMakeVisible(tools);
-	add(phrase, "phrase", colour, [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); });
+	switches.onPhrase = [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); };
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
 	addAndMakeVisible(instrument);
 	written.onOpen = [this](int target) { if (onPhrase) onPhrase(target); };
@@ -182,7 +181,6 @@ void TrackLane::refreshButtons()
 {
 	const auto &track = data.tracks[static_cast<size_t>(module)];
 	const bool itself = watcher.playsItself(), written = !itself && playsPhrase();
-	phrase.setToggleState(playsPhrase(), juce::dontSendNotification);
 	this->written.setVisible(written);
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
@@ -398,7 +396,6 @@ void TrackLane::resized()
 	std::vector<juce::Component *> buttons;
 	if (watcher.isTanpura())
 		buttons.push_back(&drone);
-	buttons.push_back(&phrase);
 	buttons.push_back(&more);
 	const int each = juce::jmin(side, (row.getWidth() + trackHead::BETWEEN) / (TrackSwitches::COUNT + static_cast<int>(buttons.size())) - trackHead::BETWEEN);
 	switches.setBounds(row.removeFromLeft(TrackSwitches::widthFor(each)).withSizeKeepingCentre(TrackSwitches::widthFor(each), each));

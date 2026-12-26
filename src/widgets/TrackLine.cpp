@@ -18,6 +18,7 @@ TrackLine::TrackLine(UiContext &context, int m, StepSheet &shared) : ui(context)
 	fold.onClick = [this] { if (onOpen) onOpen(); };
 	glance.onChoose = [this] { if (onChoose) onChoose(); };
 	addAndMakeVisible(fold);
+	switches.onPhrase = [this] { if (onPhrase) onPhrase(); };
 	addAndMakeVisible(switches);
 	addAndMakeVisible(patterns);
 	addAndMakeVisible(glance);

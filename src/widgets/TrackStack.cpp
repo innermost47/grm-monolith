@@ -17,7 +17,12 @@ TrackStack::TrackStack(UiContext &context, StepSheet &shared) : ui(context), ste
 	{
 		lanes.push_back(std::make_unique<TrackLane>(ui, m, steps));
 		auto &open = *lanes.back();
-		open.onPhrase = [this, m](int target) { if (onPhrase) onPhrase(m, target); };
+		open.onPhrase = [this, m](int target)
+		{
+			choose(m);
+			if (onPhrase)
+				onPhrase(m, target);
+		};
 		open.onFold = [this, m] { fold(m, true); };
 		open.addMouseListener(this, true);
 		rows.addChildComponent(open);
@@ -29,6 +34,7 @@ TrackStack::TrackStack(UiContext &context, StepSheet &shared) : ui(context), ste
 			fold(m, false);
 		};
 		line.onChoose = [this, m] { choose(m); };
+		line.onPhrase = [&open] { open.onPhrase(instrument::NOTE_LANE); };
 		line.getGlance().onWrite = [this, m](int step) { lane(m).getLoop().showStep(step); }; // the bar that is seen once it is open
 		rows.addChildComponent(line);
 	}

@@ -103,7 +103,7 @@ private:
 	TrackSwitches switches;
 	PatternKeys patterns;
 	PatternTools tools; // of the one that is shown
-	IconButton phrase, more;
+	IconButton more;
 	ParamIcon drone; // of a tanpura: whether it plays by itself
 	LaneDrone ribbons;
 	juce::Rectangle<int> title; // after what the module is called, what its track is doing where there is room
