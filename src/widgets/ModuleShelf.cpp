@@ -20,6 +20,34 @@ std::vector<instrument::SoundEntry> ModuleShelf::entries() const
 
 juce::String ModuleShelf::proposed() const { return ui.processor.instrumentNames().given(module, ui.modules.of(module).instrumentId()); }
 
+SoundShelf::Selection ModuleShelf::selection() const
+{
+	const auto id = ui.modules.of(module).instrumentId();
+	const auto names = ui.processor.instrumentNames().of(module);
+	juce::String name;
+	bool mine = false;
+	if (id.isNotEmpty() && names.librarySound.instrument == id)
+	{
+		name = names.librarySound.name;
+		mine = names.personal;
+	}
+	else if (id.isNotEmpty())
+	{
+		// Templates and older sessions have no source. Match the sound, never just the body.
+		const auto sound = ModuleSounds::capture(ui.state, module);
+		const auto &factory = ModuleSounds::factory();
+		const auto found = std::find_if(factory.begin(), factory.end(), [&](const auto &item) { return item.matches(sound); });
+		if (found != factory.end())
+			name = found->name;
+		else if (names.instrument.instrument == id)
+		{
+			name = names.instrument.name;
+			mine = true;
+		}
+	}
+	return [name, mine](const instrument::SoundEntry &entry) { return entry.mine == mine && entry.name == name; };
+}
+
 bool ModuleShelf::take(const instrument::SoundEntry &entry)
 {
 	const auto &sounds = ui.processor.getModuleSounds();
@@ -30,7 +58,8 @@ bool ModuleShelf::take(const instrument::SoundEntry &entry)
 	{
 		ModuleSounds::apply(ui.state, ui.processor.knobRests(), module, *sound);
 		// The user's own name goes on the instrument; the factory's is that of the instrument already.
-		ui.processor.nameInstrument(module, {entry.mine ? entry.name : juce::String(), ui.modules.of(module).instrumentId()});
+		const auto id = ui.modules.of(module).instrumentId();
+		ui.processor.nameInstrument(module, {entry.mine ? entry.name : juce::String(), id}, entry.name);
 	}, 1u << module);
 	return true;
 }

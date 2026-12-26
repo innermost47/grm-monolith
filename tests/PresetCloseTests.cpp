@@ -171,8 +171,11 @@ namespace
 			return false;
 		};
 
+		if (presets.currentProgram() == 0)
+			check(showsRow(*browser, "Categories", "Start") && showsSound(*browser, instrument::PresetManager::INIT_NAME), "Init opens in Start");
+		check(pick(*shelves, SoundBrowser::ALL), "All remains available from the active category");
 		const auto everything = sounds->getRows().size();
-		check(static_cast<int>(everything) == 1 + presets.factoryNames().size() && shelves->lit() == 0, "it opens on all of them, Init and the factory's");
+		check(static_cast<int>(everything) == 1 + presets.factoryNames().size() && shelves->lit() == 0, "All shows Init and the factory's");
 		type("flu win");
 		check(!sounds->getRows().empty() && sounds->getRows().size() < everything && std::all_of(sounds->getRows().begin(), sounds->getRows().end(), [](const auto &row) { return row.text.contains("Flute"); }),
 			  "a few letters of the name and of the category are enough");

@@ -8,16 +8,19 @@ namespace instrument
 	namespace
 	{
 		constexpr const char *NAME = "name", *NAME_OF = "name_of";
+		constexpr const char *LIBRARY = "library_", *PERSONAL = "library_personal";
 
 		// Every name with the prefix of its attributes.
-		template <class Names, class Tell>
-		void each(Names &names, Tell tell)
+		template <class Names, class Tell, class Origin>
+		void each(Names &names, Tell tell, Origin origin)
 		{
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
 				auto &module = names[static_cast<std::size_t>(m)];
 				const juce::String prefix(ParameterRegistry::modulePrefix(m));
 				tell(prefix, module.instrument);
+				tell(prefix + LIBRARY, module.librarySound);
+				origin(prefix + PERSONAL, module.personal);
 				for (int pad = 0; pad < DRUM_PADS; ++pad)
 					tell(prefix + "pad" + juce::String(pad + 1) + "_", module.pads[static_cast<std::size_t>(pad)]);
 			}
@@ -47,10 +50,22 @@ namespace instrument
 		changes.fetch_add(1);
 	}
 
-	void InstrumentNames::give(int module, const GivenName &name)
+	ModuleNames InstrumentNames::of(int module) const
+	{
+		const std::lock_guard<std::mutex> guard(lock);
+		return names.at(static_cast<std::size_t>(module));
+	}
+
+	void InstrumentNames::give(int module, const GivenName &name, const juce::String &sound)
 	{
 		auto wanted = all();
-		wanted.at(static_cast<std::size_t>(module)).instrument = tidy(name, LONGEST);
+		auto &part = wanted.at(static_cast<std::size_t>(module));
+		part.instrument = tidy(name, LONGEST);
+		if (sound.isNotEmpty())
+		{
+			part.librarySound = {sound, name.instrument};
+			part.personal = name.name.isNotEmpty();
+		}
 		set(wanted);
 	}
 
@@ -81,6 +96,10 @@ namespace instrument
 				return;
 			sound.setAttribute(prefix + NAME, one.name);
 			sound.setAttribute(prefix + NAME_OF, one.instrument);
+		}, [&sound](const juce::String &key, bool personal)
+		{
+			if (personal)
+				sound.setAttribute(key, true);
 		});
 	}
 
@@ -92,6 +111,10 @@ namespace instrument
 			one = {sound.getStringAttribute(prefix + NAME), sound.getStringAttribute(prefix + NAME_OF)};
 			sound.removeAttribute(prefix + NAME);
 			sound.removeAttribute(prefix + NAME_OF);
+		}, [&sound](const juce::String &key, bool &personal)
+		{
+			personal = sound.getBoolAttribute(key);
+			sound.removeAttribute(key);
 		});
 		return names;
 	}

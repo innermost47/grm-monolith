@@ -20,6 +20,7 @@ int main()
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	auto &state = processor->getAPVTS();
 	GrmMonolithPluginEditor editor(*processor);
+	openAside(editor);
 	frames(editor);
 	bool passed = true;
 	const auto check = [&](bool ok, const char *what)
@@ -69,17 +70,44 @@ int main()
 	{
 		return takeSound(editor, sounds, name);
 	};
+	const auto selected = [&](const juce::String &expected, bool personal = false, juce::String category = {})
+	{
+		if (category.isEmpty())
+			category = expected.isEmpty() ? SoundBrowser::ALL : juce::String(sitar->category);
+		frames(editor);
+		if (!sounds || !clickWindow(*sounds, sounds->getLocalBounds().toFloat().getCentre(), 1))
+			return false;
+		frames(editor);
+		auto *opened = named<SoundBrowser>(editor, "Sound browser");
+		if (!opened)
+			return false;
+		const auto matches = [&] { return showsRow(*opened, "Categories", category) && showsSound(*opened, expected, personal); };
+		bool ok = matches();
+		if (auto *search = named<juce::TextEditor>(*opened, "Search"))
+		{
+			search->setText("no such instrument");
+			frames(editor);
+			ok &= showsRow(*opened, "Categories", SoundBrowser::ALL) && showsSound(*opened, {});
+			search->setText({});
+			frames(editor);
+			ok &= matches();
+		}
+		opened->onDone();
+		return ok;
+	};
 	set(state, "m3_pan", -0.4f);
 	set(state, "m3_distance", 3.0f);
 	set(state, "m3_keyboard", 0.0f);
 	set(state, "m3_key_low", 30.0f);
 	set(state, "m3_power", 0.0f);
+	check(selected({}), "no selection on a silent empty module");
 	const auto before = ModuleSounds::capture(state, 2), beside = ModuleSounds::capture(state, 0);
 	check(choose("Sitar and Tabla: Sitar") && same(*sitar, ModuleSounds::capture(state, 2)), "the module takes the whole sound");
 	check(std::abs(value("m3_pan") + 0.4f) < 1e-4f && std::abs(value("m3_distance") - 3.0f) < 1e-3f && value("m3_keyboard") == 0.0f && value("m3_key_low") == 30.0f, "it stays where it is, on its keys");
 	check(value("m3_power") == 1.0f && same(beside, ModuleSounds::capture(state, 0)), "it is heard, and no other module moved");
 	check(processor->edits().move(false) && same(before, ModuleSounds::capture(state, 2)) && value("m3_power") == 0.0f, "one undo gives back what was there");
 	check(processor->edits().move(true) && same(*sitar, ModuleSounds::capture(state, 2)), "one redo, the sound again");
+	check(selected(sitar->name), "the restored factory sound is visible after reopening and clearing a search");
 
 	// The room, the threads and the other modules belong to the template and the project: no sound touches them.
 	{
@@ -138,6 +166,7 @@ int main()
 
 	// Saved by its dialog, then taken by another module.
 	set(state, "m3_force", 1.5f);
+	check(selected(sitar->name), "a knob edit keeps the source without reloading it");
 	const auto mine = ModuleSounds::capture(state, 2);
 	auto *browser = openBrowser(editor, sounds);
 	if (!browser)
@@ -157,7 +186,50 @@ int main()
 	sounds = named<ModuleSoundButton>(editor, "m2_sounds");
 	check(sounds && choose("My strings") && same(mine, ModuleSounds::capture(state, 1)), "another module takes it");
 	showView(*processor, editor, MainView::Focus, 1);
+	sounds = named<ModuleSoundButton>(editor, "m2_sounds");
+	check(selected("My strings", true), "Focus highlights the personal sound taken in Overview");
+	juce::MemoryBlock session;
+	processor->getStateInformation(session);
+	check(choose(sitar->name) && selected(sitar->name), "changing the instrument replaces the selection");
+	processor->setStateInformation(session.getData(), static_cast<int>(session.getSize()));
+	frames(editor);
+	sounds = named<ModuleSoundButton>(editor, "m2_sounds");
+	check(selected("My strings", true), "a session restores the source with the sound");
+	if (auto *opened = openBrowser(editor, sounds))
+	{
+		auto *rows = named<RowList>(*opened, "Sounds");
+		const int startRow = rows ? rows->lit() : -1;
+		editor.getPeer()->handleKeyPress(juce::KeyPress(juce::KeyPress::upKey));
+		frames(editor);
+		check(startRow > 0 && rows->lit() == startRow - 1, "Up takes the sound just before the restored selection");
+		editor.getPeer()->handleKeyPress(juce::KeyPress(juce::KeyPress::escapeKey));
+		check(!opened->isShowing(), "Escape closes the list");
+	}
+	else
+		return missing(__LINE__);
 	check(named<ModuleSoundButton>(editor, "m2_sounds") != nullptr, "Focus has them too");
+	const auto &library = processor->getModuleSounds();
+	const juce::String last = "Zither collection";
+	bool saved = true;
+	for (int i = 0; i < 20; ++i)
+	{
+		const auto number = juce::String(i);
+		saved &= library.save("Study " + number, mine, "Collection " + number);
+		saved &= library.save("Variation " + number, mine, last);
+	}
+	check(saved && library.save("Zither", mine, last) && choose("Zither"), "take a sound at the end of two long lists");
+	editor.setSize(editor.getWidth() / 2, editor.getHeight() / 2);
+	check(selected("Zither", true, last), "both the category and its sound scroll into view in a small window");
+	check(library.save("Unsorted", mine, {}) && choose("Unsorted") && selected("Unsorted", true, SoundBrowser::MINE), "a personal sound without a category opens among the composer's sounds");
+	check(library.save("Piano", mine, last), "a personal name can also be a factory name");
+	if (auto *opened = openBrowser(editor, sounds))
+	{
+		check(pickLine(editor, named<RowList>(*opened, "Categories"), last) && pickLine(editor, named<RowList>(*opened, "Sounds"), "Piano"), "choose the personal copy");
+		opened->onDone();
+		check(selected("Piano", true, last), "a factory namesake does not change the category");
+	}
+	else
+		return missing(__LINE__);
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	folder.deleteRecursively();
 	return passed ? 0 : 1;

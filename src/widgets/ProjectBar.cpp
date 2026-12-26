@@ -61,8 +61,9 @@ void ProjectBar::showMenu()
 	};
 	for (const auto &start : instrument::ProjectStarts::all())
 		fresh.addItem(start.name, [this, &start] { flow->start(start); });
-	for (const auto &project : flow->getProject().recent())
-		recent.addItem(project.file.getFileNameWithoutExtension(), [this, file = project.file] { flow->open(file); });
+	const auto &current = flow->getProject();
+	for (const auto &project : current.recent())
+		recent.addItem(project.file.getFileNameWithoutExtension(), true, project.file == current.file(), [this, file = project.file] { flow->open(file); });
 	menu.addSubMenu("New", fresh);
 	menu.addItem("Open...", [this] { flow->open(); });
 	menu.addSubMenu("Open recent", recent, recent.getNumItems() > 0);
@@ -71,7 +72,7 @@ void ProjectBar::showMenu()
 	menu.addItem("Save as...", [this, again] { flow->saveAs(again); });
 	menu.addSeparator();
 	menu.addItem("Home", ui.home);
-	menu.showMenuAsync(ui::menuOptions(name));
+	menu.showMenuAsync(ui::choiceOptions(name, menu));
 }
 
 void ProjectBar::resized()

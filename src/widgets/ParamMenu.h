@@ -41,6 +41,7 @@ private:
 	juce::Rectangle<int> captionBounds() const override { return {}; }
 	void open();
 	void show(int index);
+	int displayedChoice() const { return chosen < count ? chosen : firstChoice; }
 	juce::String nameAt(int index) const;
 	std::string iconAt(int index) const;
 	void add(juce::PopupMenu &menu, int index) const;

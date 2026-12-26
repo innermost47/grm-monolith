@@ -14,7 +14,8 @@ namespace instrument
 	public:
 		GivenNames all() const;
 		void set(const GivenNames &names);
-		void give(int module, const GivenName &name);						// an empty one: the instrument has its own name again
+		void give(int module, const GivenName &name, const juce::String &sound = {}); // an empty name restores the instrument label
+		ModuleNames of(int module) const;
 		juce::String given(int module, const juce::String &instrument) const; // to this instrument; empty: none
 		void givePad(int module, int pad, const GivenName &name);				 // the same for the stroke of a pad
 		juce::String givenPad(int module, int pad, const juce::String &stroke) const;

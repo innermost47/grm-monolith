@@ -21,7 +21,7 @@ public:
 	juce::String describe(int target, float travel) const;
 	juce::String valueText(int target, float travel) const; // without its name
 	instrument::NoteVoice voice() const; // what the notes of the track depend on
-	void fill(juce::PopupMenu &menu, const instrument::Phrase &phrase) const; // a dot marks the curves that are drawn
+	void fill(juce::PopupMenu &menu, const instrument::Phrase &phrase, int selected) const; // a dot marks the curves that are drawn
 
 private:
 	UiContext &ui;

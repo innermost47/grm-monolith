@@ -15,7 +15,7 @@ std::function<void()> LibraryMenu::line(std::function<void(const LibraryMenu &)>
 	};
 }
 
-void LibraryMenu::addTo(juce::PopupMenu &menu) const
+void LibraryMenu::addTo(juce::PopupMenu &menu, const Dress &dress) const
 {
 	menu.addItem("Save this " + thing + "...", line([](const LibraryMenu &m) { m.save(); }));
 	const auto mine = library.names();
@@ -30,8 +30,7 @@ void LibraryMenu::addTo(juce::PopupMenu &menu) const
 	{
 		juce::PopupMenu::Item item(name);
 		item.action = line([name](const LibraryMenu &m) { m.take(name); });
-		if (dress)
-			dress(item, name);
+		dress(item, name);
 		menu.addItem(std::move(item));
 	}
 }

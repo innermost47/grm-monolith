@@ -34,7 +34,7 @@ std::string ParamMenu::iconAt(int index) const
 void ParamMenu::show(int index)
 {
 	chosen = lineOf ? lineOf(index) : index;
-	const int shown = chosen < count ? chosen : firstChoice;
+	const int shown = displayedChoice();
 	pill.setChoice(nameAt(shown), iconAt(shown));
 }
 
@@ -57,20 +57,21 @@ void ParamMenu::choose(int index)
 void ParamMenu::add(juce::PopupMenu &menu, int index) const
 {
 	juce::PopupMenu::Item line(nameAt(index));
-	line.setID(index + 1).setTicked(index == chosen).setEnabled(!isHeard || isHeard(index)).setImage(MenuPill::menuIcon(iconAt(index)));
+	line.setID(index + 1).setTicked(index == displayedChoice()).setEnabled(!isHeard || isHeard(index)).setImage(MenuPill::menuIcon(iconAt(index)));
 	menu.addItem(std::move(line));
 }
 
 void ParamMenu::open()
 {
+	refresh();
 	juce::PopupMenu menu;
 	const int plain = pitches >= 0 ? pitches : count;
 	for (int i = firstChoice; i < plain; ++i)
 		add(menu, i);
 	if (pitches >= 0)
-		pitchMenu::addPitches(menu, pitches, chosen, names);
+		pitchMenu::addPitches(menu, pitches, displayedChoice(), names);
 	constexpr int LONG = 14; // lines
-	menu.showMenuAsync(ui::menuOptions(pill).withMaximumNumColumns(plain > LONG ? 2 : 1).withMinimumNumColumns(plain > LONG ? 2 : 1),
+	menu.showMenuAsync(ui::choiceOptions(pill, menu).withMaximumNumColumns(plain > LONG ? 2 : 1).withMinimumNumColumns(plain > LONG ? 2 : 1),
 		[self = juce::Component::SafePointer<ParamMenu>(this)](int result)
 		{
 			if (self != nullptr && result > 0)

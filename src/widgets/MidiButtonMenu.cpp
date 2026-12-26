@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "MidiButtonMenu.h"
 #include "Deletion.h"
+#include "../style/MenuPlace.h"
 #include "../PluginProcessor.h"
 
 using instrument::MidiButtons;
@@ -78,7 +79,7 @@ void MidiButtonMenu::show(UiContext &ui, juce::Component &target, juce::Rectangl
 	juce::PopupMenu menu;
 	menu.addSectionHeader(MidiButtons::nameOf(which));
 	items.add(menu);
-	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target).withTargetScreenArea(target.localAreaToGlobal(area)),
+	menu.showMenuAsync(ui::choiceOptions(menu, juce::PopupMenu::Options().withTargetComponent(&target).withTargetScreenArea(target.localAreaToGlobal(area))),
 					   [safe = juce::Component::SafePointer<juce::Component>(&target), items](int chosen)
 					   {
 						   if (safe != nullptr && chosen > 0)

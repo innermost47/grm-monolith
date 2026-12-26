@@ -37,7 +37,8 @@ GesturePicker::GesturePicker(UiContext &context, int m, int s) : ui(context), mo
 	addAndMakeVisible(list);
 	list.onChange = [this] { repaint(side); };
 	setSize(WIDTH, HEIGHT);
-	show(module);
+	const auto taken = moves.taken();
+	show(taken.empty() ? module : moves.at(taken.front()).module);
 	ui.frames.add(this);
 }
 

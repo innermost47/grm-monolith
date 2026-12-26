@@ -50,7 +50,7 @@ instrument::NoteVoice TrackKnobs::voice() const
 	return voice;
 }
 
-void TrackKnobs::fill(juce::PopupMenu &menu, const instrument::Phrase &phrase) const
+void TrackKnobs::fill(juce::PopupMenu &menu, const instrument::Phrase &phrase, int selected) const
 {
 	const auto &icons = IconLibrary::getInstance();
 	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
@@ -60,7 +60,7 @@ void TrackKnobs::fill(juce::PopupMenu &menu, const instrument::Phrase &phrase) c
 		if (!knob.heard && !drawn)
 			continue;
 		juce::PopupMenu::Item item(juce::String(knob.label) + (drawn ? juce::String::fromUTF8("  \xe2\x80\xa2") : juce::String()));
-		item.itemID = t;
+		item.setID(t).setTicked(t == selected);
 		item.colour = juce::Colour(knob.heard ? ui::palette().warmWhite : ui::palette().mediumGrey);
 		auto image = std::make_unique<juce::DrawablePath>();
 		if (const auto *icon = icons.find(ui::targetIcon(knob.meaning)))

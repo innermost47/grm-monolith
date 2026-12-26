@@ -78,7 +78,8 @@ void DrawMenu::take(int item)
 
 void DrawMenu::open()
 {
-	choices().showMenuAsync(ui::menuOptions(button), [self = juce::Component::SafePointer<DrawMenu>(this)](int result)
+	auto menu = choices();
+	menu.showMenuAsync(ui::choiceOptions(button, menu), [self = juce::Component::SafePointer<DrawMenu>(this)](int result)
 	{
 		if (self != nullptr && result > 0)
 			self->take(result);

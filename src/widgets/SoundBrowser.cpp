@@ -3,6 +3,7 @@
 #include "SoundBrowser.h"
 #include "../core/PresetLibrary.h"
 #include "../models/ui.hpp"
+#include "../style/MenuPlace.h"
 
 using instrument::PresetLibrary;
 using instrument::SoundEntry;
@@ -24,10 +25,8 @@ SoundBrowser::SoundBrowser(std::shared_ptr<SoundShelf> held, Present shows) : sh
 	search.onTextChange = [this]
 	{
 		repaint();
-		if (search.getText().isNotEmpty())
-			category = ALL; // what is typed is looked for everywhere
-		listCategories();
-		listSounds();
+		category = ALL; // what is typed is looked for everywhere
+		listSounds(search.isEmpty());
 	};
 	search.onReturnKey = [this]
 	{
@@ -49,12 +48,16 @@ SoundBrowser::SoundBrowser(std::shared_ptr<SoundShelf> held, Present shows) : sh
 	sounds.onMenu = [this](int row)
 	{
 		if (const auto &entry = shown[static_cast<std::size_t>(row)]; entry.mine)
-			menuOf(entry).showMenuAsync(juce::PopupMenu::Options().withParentComponent(getTopLevelComponent()).withMousePosition());
+		{
+			auto menu = menuOf(entry);
+			menu.showMenuAsync(ui::choiceOptions(menu, juce::PopupMenu::Options().withParentComponent(getTopLevelComponent()).withMousePosition()));
+		}
 	};
 	for (auto *part : std::initializer_list<juce::Component *>{&search, &save, &shelves, &sounds})
 		addAndMakeVisible(part);
 	setSize(WIDTH, HEIGHT);
-	refresh();
+	all = shelf->entries();
+	listSounds(true);
 }
 
 std::unique_ptr<Popover> SoundBrowser::open(juce::Component &from, std::shared_ptr<SoundShelf> shelf, Present present)
@@ -82,7 +85,6 @@ void SoundBrowser::refresh()
 	all = shelf->entries();
 	if (category != ALL && category != MINE && !categories(false).contains(category))
 		category = ALL;
-	listCategories();
 	listSounds();
 }
 
@@ -125,15 +127,23 @@ void SoundBrowser::listCategories()
 	shelves.light(lit);
 }
 
-void SoundBrowser::listSounds()
+void SoundBrowser::listSounds(bool followSelection)
 {
+	const auto selected = shelf->selection();
+	if (followSelection)
+	{
+		const auto active = std::find_if(all.begin(), all.end(), selected);
+		if (active != all.end())
+			category = active->category.isNotEmpty() ? active->category : active->mine ? MINE : ALL;
+	}
+	listCategories();
 	shown.clear();
 	std::copy_if(all.begin(), all.end(), std::back_inserter(shown), [this](const auto &entry) { return matches(entry); });
 	std::vector<RowList::Row> rows;
 	int current = -1;
 	for (const auto &entry : shown)
 	{
-		if (shelf->isCurrent(entry))
+		if (selected(entry))
 			current = static_cast<int>(rows.size());
 		rows.push_back({entry.name, category == ALL || category == MINE ? entry.category : juce::String(), entry.mine});
 	}

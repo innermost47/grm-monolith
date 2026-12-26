@@ -65,7 +65,7 @@ void KeyChoice::showRoots()
 	juce::PopupMenu menu;
 	for (int i = 0; i < instrument::OCTAVE_SEMITONES; ++i)
 		menu.addItem(i + 1, juce::String(Tuning::pitchClassName(i)), true, i == data.keyRoot.load());
-	menu.showMenuAsync(ui::menuOptions(root), [self = juce::Component::SafePointer<KeyChoice>(this)](int result)
+	menu.showMenuAsync(ui::choiceOptions(root, menu), [self = juce::Component::SafePointer<KeyChoice>(this)](int result)
 	{
 		if (self != nullptr && result > 0)
 			self->take(result - 1, self->data.keyScale.load());
@@ -91,7 +91,7 @@ void KeyChoice::showScales()
 		}
 		menu.addSubMenu(juce::String(all[from].family), family, true, nullptr, holds);
 	}
-	menu.showMenuAsync(ui::menuOptions(scale), [self = juce::Component::SafePointer<KeyChoice>(this)](int result)
+	menu.showMenuAsync(ui::choiceOptions(scale, menu), [self = juce::Component::SafePointer<KeyChoice>(this)](int result)
 	{
 		if (self != nullptr && result > 0)
 			self->take(self->data.keyRoot.load(), result - 1);

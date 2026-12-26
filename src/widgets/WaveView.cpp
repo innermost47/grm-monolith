@@ -83,7 +83,7 @@ void WaveView::mouseDown(const juce::MouseEvent &e)
 	const auto names = parameter->getAllValueStrings();
 	for (int i = 0; i < names.size(); ++i)
 		menu.addItem(juce::PopupMenu::Item(names[i]).setID(i + 1).setTicked(i == shape).setImage(MenuPill::menuIcon(icons->files[static_cast<std::size_t>(i)])));
-	menu.showMenuAsync(ui::menuOptions(*this), [parameter](int result)
+	menu.showMenuAsync(ui::choiceOptions(*this, menu), [parameter](int result)
 	{
 		if (result == 0)
 			return;

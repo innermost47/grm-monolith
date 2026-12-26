@@ -160,7 +160,7 @@ void LaneLoop::showMenu()
 	menu.addSectionHeader("Length of the track");
 	for (int b = 1; b <= most; ++b)
 		menu.addItem(Length + b, juce::String(b) + (b > 1 ? " bars" : " bar"), true, b == bars);
-	menu.showMenuAsync(ui::menuOptions(dial), [self = juce::Component::SafePointer<LaneLoop>(this), bar, hold](int result)
+	menu.showMenuAsync(ui::choiceOptions(dial, menu), [self = juce::Component::SafePointer<LaneLoop>(this), bar, hold](int result)
 	{
 		if (self == nullptr || result == 0)
 			return;

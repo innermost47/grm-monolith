@@ -230,10 +230,10 @@ void LanePhrase::chooseTarget()
 {
 	juce::PopupMenu menu;
 	juce::PopupMenu::Item notes("Notes");
-	menu.addItem(notes.setID(NOTES_ID).setImage(MenuPill::menuIcon(NOTES_ICON)));
+	menu.addItem(notes.setID(NOTES_ID).setTicked(target == instrument::NOTE_LANE).setImage(MenuPill::menuIcon(NOTES_ICON)));
 	menu.addSeparator();
-	knobs.fill(menu, sheet.drawn());
-	menu.showMenuAsync(ui::menuOptions(what), [self = juce::Component::SafePointer<LanePhrase>(this)](int result)
+	knobs.fill(menu, sheet.drawn(), target);
+	menu.showMenuAsync(ui::choiceOptions(what, menu), [self = juce::Component::SafePointer<LanePhrase>(this)](int result)
 	{
 		if (self != nullptr && result != 0)
 			self->write(result == NOTES_ID ? static_cast<int>(instrument::NOTE_LANE) : result);

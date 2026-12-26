@@ -21,7 +21,8 @@ ControllerMenu::~ControllerMenu() { ui.frames.remove(this); }
 void ControllerMenu::open()
 {
 	const juce::Component::SafePointer<ControllerMenu> safe(this);
-	choices().showMenuAsync(ui::menuOptions(pill), [safe, listed = offered()](int result)
+	auto menu = choices();
+	menu.showMenuAsync(ui::choiceOptions(pill, menu), [safe, listed = offered()](int result)
 	{
 		if (safe != nullptr && result >= EVERY)
 			safe->toggle(result < FIRST ? juce::String() : listed[result - FIRST].id);

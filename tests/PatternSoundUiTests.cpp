@@ -256,6 +256,11 @@ namespace
 		s.song.wait(BAR * 0.5);
 		s.click(1); // in sight at once, heard at the bar
 		check(s.inHand() == PIANO && s.data.heardOn(0).pattern == 0, "while it plays, the second is seen at once and waits for its bar");
+		auto *sounds = named<juce::Button>(*s.editor, "m1_sounds");
+		auto *browser = openBrowser(*s.editor, sounds);
+		check(browser && showsSound(*browser, PIANO), "the library follows the pattern in sight before the next bar");
+		if (browser)
+			browser->onDone();
 		s.song.wait(BAR * 0.25);
 		s.click(2);
 		s.click(1);
@@ -299,7 +304,11 @@ namespace
 			s.click(slot);
 			s.song.settle(700);
 			s.song.listen();
+			browser = openBrowser(*s.editor, sounds);
 			s.song.tap(NOTE, 0.7f, 0.4, 0.0);
+			check(browser && showsSound(*browser, slot == 0 ? "Sitar" : PIANO), "a MIDI note leaves the pattern's selection alone");
+			if (browser)
+				browser->onDone();
 			const double octave = s.song.tone(261.63, 0.05) - s.song.tone(523.25, 0.05);
 			std::printf("    a key at rest: %.1f dB\n", octave);
 			check(slot == 0 ? octave > SITAR : octave < OCTAVE_UP, slot == 0 ? "at rest a key plays the sitar of the first pattern" : "at rest a key plays the piano of the second");

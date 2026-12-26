@@ -122,7 +122,7 @@ void TarabWire::open()
 	for (int i = 0; i < tarab::FIRST_PIN; ++i)
 		menu.addItem(i + 1, names[i], true, i == choice);
 	pitchMenu::addPitches(menu, tarab::FIRST_PIN, choice, names);
-	menu.showMenuAsync(ui::menuOptions(*this), [self = juce::Component::SafePointer<TarabWire>(this)](int result)
+	menu.showMenuAsync(ui::choiceOptions(*this, menu), [self = juce::Component::SafePointer<TarabWire>(this)](int result)
 	{
 		if (self != nullptr && result > 0)
 			self->link.setValueAsCompleteGesture(static_cast<float>(result - 1));

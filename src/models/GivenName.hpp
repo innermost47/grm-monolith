@@ -21,7 +21,12 @@ namespace instrument
 	{
 		GivenName instrument;
 		std::array<GivenName, static_cast<std::size_t>(DRUM_PADS)> pads;
-		bool operator==(const ModuleNames &other) const { return instrument == other.instrument && pads == other.pads; }
+		GivenName librarySound{}; // independent of the editable instrument label
+		bool personal = false;
+		bool operator==(const ModuleNames &other) const
+		{
+			return instrument == other.instrument && pads == other.pads && librarySound == other.librarySound && personal == other.personal;
+		}
 	};
 	using GivenNames = std::array<ModuleNames, NUM_MODULES>;
 }

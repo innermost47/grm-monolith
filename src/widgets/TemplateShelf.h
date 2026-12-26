@@ -14,7 +14,10 @@ public:
 	juce::String keeping() const override { return "Save as a template"; }
 	juce::String advice() const override { return "The sound of the four modules and their room. The sequences stay."; }
 	std::vector<instrument::SoundEntry> entries() const override;
-	bool isCurrent(const instrument::SoundEntry &entry) const override { return entry.index == presets.currentProgram(); }
+	Selection selection() const override
+	{
+		return [program = presets.currentProgram()](const instrument::SoundEntry &entry) { return entry.index == program; };
+	}
 	juce::String proposed() const override { return presets.isUserPreset() ? presets.currentName() : juce::String(); }
 	bool take(const instrument::SoundEntry &entry) override;
 	bool holds(const juce::String &name) const override { return presets.hasUserPreset(name); }

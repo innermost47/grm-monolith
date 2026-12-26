@@ -60,7 +60,7 @@ public:
 	instrument::InstrumentNames& instrumentNames() { return names; }
 	instrument::KnobRests& knobRests() { return rests; }
 	void nameStroke(int module, int pad, const instrument::GivenName &name);
-	void nameInstrument(int module, const instrument::GivenName &name); // an edit of the sound, as a knob that turns
+	void nameInstrument(int module, const instrument::GivenName &name, const juce::String &sound = {}); // an edit of the sound, as a knob that turns
 	const instrument::ModuleSounds &getModuleSounds() const { return moduleSounds; }
 	const instrument::TuningLibrary &getTunings() const { return tunings; }
 	const instrument::RoomKeyLibrary &getKeyLayouts() const { return keyLayouts; }

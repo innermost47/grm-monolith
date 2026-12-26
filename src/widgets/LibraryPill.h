@@ -39,13 +39,11 @@ public:
 			return item.has_value();
 		};
 		library.onChange = [this] { readMine(); };
-		library.dress = [this](juce::PopupMenu::Item &line, const juce::String &wanted)
+		onClick = [this]
 		{
-			for (const auto &item : mine)
-				if (wanted == juce::String(item.name))
-					dress(line, item);
+			auto list = menu();
+			list.showMenuAsync(ui::choiceOptions(*this, list));
 		};
-		onClick = [this] { menu().showMenuAsync(ui::menuOptions(*this)); };
 		for (const auto &id : source.knobs)
 			moved.add(id);
 		readMine();
@@ -57,18 +55,28 @@ public:
 	{
 		readMine(); // another window may have saved one
 		juce::PopupMenu all;
-		library.addTo(all);
-		const juce::Component::SafePointer<LibraryPill> self(this);
 		const auto *current = known();
+		int id = 0;
+		const auto prepare = [&](juce::PopupMenu::Item &line, const Item &item)
+		{
+			line.setID(++id).setTicked(&item == current);
+			dress(line, item);
+		};
+		library.addTo(all, [&](juce::PopupMenu::Item &line, const juce::String &wanted)
+		{
+			for (const auto &item : mine)
+				if (wanted == juce::String(item.name))
+					return prepare(line, item);
+		});
+		const juce::Component::SafePointer<LibraryPill> self(this);
 		std::string family;
 		for (const auto &item : source.factory)
 		{
 			if (std::exchange(family, item.family) != item.family)
 				all.addSectionHeader(juce::String(family));
 			juce::PopupMenu::Item line{juce::String(item.name)};
-			line.isTicked = &item == current;
 			line.action = [self, &item] { if (self) self->source.give(item); };
-			dress(line, item);
+			prepare(line, item);
 			all.addItem(std::move(line));
 		}
 		addMore(all);

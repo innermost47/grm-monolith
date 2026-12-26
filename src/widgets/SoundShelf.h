@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <functional>
 #include <vector>
 #include "../models/SoundEntry.hpp"
 
@@ -13,7 +14,8 @@ public:
 	virtual juce::String keeping() const = 0;  // the gesture that makes a new one of what is heard
 	virtual juce::String advice() const = 0;   // what taking one does, and leaves alone
 	virtual std::vector<instrument::SoundEntry> entries() const = 0; // the factory's in the order of its shelves, then the user's
-	virtual bool isCurrent(const instrument::SoundEntry &entry) const = 0;
+	using Selection = std::function<bool(const instrument::SoundEntry &)>;
+	virtual Selection selection() const = 0; // one snapshot for the whole list
 	virtual juce::String proposed() const = 0; // the name a new one is given first
 	virtual bool take(const instrument::SoundEntry &entry) = 0; // false, for all of them: it could not be done
 	virtual bool holds(const juce::String &name) const = 0;		// one of the user's

@@ -330,13 +330,14 @@ void CurveRack::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheel
 juce::PopupMenu CurveRack::choices() const
 {
 	juce::PopupMenu menu;
-	knobs.fill(menu, sheet.drawn());
+	knobs.fill(menu, sheet.drawn(), sheet.hand);
 	return menu;
 }
 
 void CurveRack::chooseTarget()
 {
-	choices().showMenuAsync(ui::menuOptions(plus), [safe = juce::Component::SafePointer<CurveRack>(this)](int result)
+	auto menu = choices();
+	menu.showMenuAsync(ui::choiceOptions(plus, menu), [safe = juce::Component::SafePointer<CurveRack>(this)](int result)
 	{
 		if (safe != nullptr && result > instrument::NOTE_LANE)
 			safe->add(result);

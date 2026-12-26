@@ -64,7 +64,7 @@ void DiceDeck::show(IconButton &button, int which, juce::PopupMenu menu, std::fu
 	const auto more = MidiButtonMenu::extra(ui, button, button.getLocalBounds(), which);
 	menu.addSeparator();
 	more.add(menu);
-	menu.showMenuAsync(ui::menuOptions(button), [safe = juce::Component::SafePointer<DiceDeck>(this), more, act = std::move(act)](int chosen)
+	menu.showMenuAsync(ui::choiceOptions(button, menu), [safe = juce::Component::SafePointer<DiceDeck>(this), more, act = std::move(act)](int chosen)
 	{
 		if (safe == nullptr || chosen <= 0)
 			return;

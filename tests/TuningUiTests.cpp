@@ -8,6 +8,7 @@
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
 #include "widgets/TuningColumn.h"
+#include "widgets/PitchMenu.hpp"
 
 // The column of the tunings: one scale for each module, chosen by name, set by hand, counted from a tonic, kept by the user.
 int main()
@@ -123,6 +124,49 @@ int main()
 	check(press(*column, "Gamma"), "the letter of Gamma");
 	frames(editor);
 	check(choose("Village") && near(value(2, 9), 1.25) && shown() == "Village", "another module takes it");
+	auto *scale = named<TuningMenu>(*column, "Scale");
+	if (!scale)
+		return missing(__LINE__);
+	auto reopened = scale->menu();
+	const auto options = ui::choiceOptions(*scale, reopened);
+	juce::StringArray ticked;
+	for (juce::PopupMenu::MenuItemIterator item(reopened, true); item.next();)
+		if (item.getItem().isTicked)
+		{
+			check(item.getItem().itemID > 0 && options.getInitiallySelectedItemId() == item.getItem().itemID && options.getItemThatMustBeVisible() == item.getItem().itemID, "keyboard navigation starts on the visible tuning");
+			ticked.add(item.getItem().text);
+		}
+	check(ticked == juce::StringArray{"Village"}, "only the personal tuning is ticked, never its delete action");
+	{
+		juce::StringArray notes;
+		for (int i = 0; i < MIDI_KEY_COUNT; ++i)
+			notes.add(juce::String(i));
+		juce::PopupMenu octaves;
+		const int chosen = MIDI_KEY_COUNT - 2;
+		pitchMenu::addPitches(octaves, 0, chosen, notes);
+		auto answer = std::make_shared<int>(0);
+		// JUCE clips popup parents to the display. Keep the editor offscreen but give the menu a small display area.
+		juce::Component panel;
+		editor.addAndMakeVisible(panel);
+		panel.setBounds(editor.getLocalArea(nullptr, juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userBounds.toNearestInt().withSizeKeepingCentre(420, 160)));
+		const auto small = ui::choiceOptions(*scale, octaves).withMaximumNumColumns(1).withParentComponent(&panel);
+		octaves.showMenuAsync(small.withTargetScreenArea(panel.getScreenBounds().withSizeKeepingCentre(100, 24)),
+							  [answer](int id) { *answer = id; });
+		auto *parent = juce::Component::getCurrentlyModalComponent();
+		auto *row = parent ? findVisible<ui::SelectedSubMenu>(*parent, [](const auto &) { return true; }) : nullptr;
+		check(row && row->isItemHighlighted(), "the selected octave is highlighted");
+		if (row)
+		{
+			const auto area = parent->getLocalArea(row, row->getLocalBounds());
+			check(parent->getLocalBounds().contains(area) && !area.isEmpty(), "the selected octave is visible");
+			parent->keyPressed(juce::KeyPress(juce::KeyPress::rightKey));
+			if (auto *child = juce::Component::getCurrentlyModalComponent(); child && child != parent)
+				child->keyPressed(juce::KeyPress(juce::KeyPress::returnKey));
+		}
+		juce::PopupMenu::dismissAllActiveMenus();
+		frames(editor);
+		check(*answer == chosen + 1, "Right and Enter confirm the exact note, not the first of the octave");
+	}
 
 	// A drum that answers each key with a stroke has no scale.
 	const auto tonicOf = [&](const char *id) { return control<ParamMenu>(*column, id); };

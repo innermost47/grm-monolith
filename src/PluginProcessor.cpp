@@ -279,9 +279,9 @@ void GrmMonolithAudioProcessor::writeSound(const instrument::SceneSound& sound)
 	rests.set(sound.rests);
 }
 
-void GrmMonolithAudioProcessor::nameInstrument(int module, const instrument::GivenName &name)
+void GrmMonolithAudioProcessor::nameInstrument(int module, const instrument::GivenName &name, const juce::String &sound)
 {
-	names.give(module, name);
+	names.give(module, name, sound);
 	nameChanged();
 }
 

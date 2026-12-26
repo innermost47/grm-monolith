@@ -723,7 +723,7 @@ void TrackLane::showTrackMenu()
 	}
 	menu.addSubMenu("Played by", kinds);
 	line(Rename, "Name the instrument...", "phrase-pencil.svg", !watcher.bodyOff());
-	menu.showMenuAsync(ui::menuOptions(more), [self = juce::Component::SafePointer<TrackLane>(this), hold = std::make_shared<instrument::PatternHold>(data, module)](int result)
+	menu.showMenuAsync(ui::choiceOptions(more, menu), [self = juce::Component::SafePointer<TrackLane>(this), hold = std::make_shared<instrument::PatternHold>(data, module)](int result)
 	{
 		if (self == nullptr || result == 0)
 			return;

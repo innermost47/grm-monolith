@@ -7,6 +7,21 @@
 
 namespace grmtest::editor
 {
+	inline bool showsRow(SoundBrowser &browser, const juce::String &listName, const juce::String &expected, bool personal = false)
+	{
+		auto *rows = named<RowList>(browser, listName);
+		auto *list = rows ? findVisible<juce::ListBox>(*rows, [](const auto &) { return true; }) : nullptr;
+		if (!list || rows->lit() < 0)
+			return list && expected.isEmpty();
+		const auto &row = rows->getRows().at(static_cast<std::size_t>(rows->lit()));
+		return row.text == expected && row.marked == personal && list->getLocalBounds().contains(list->getRowPosition(rows->lit(), true).getCentre());
+	}
+
+	inline bool showsSound(SoundBrowser &browser, const juce::String &expected, bool personal = false)
+	{
+		return showsRow(browser, "Sounds", expected, personal);
+	}
+
 	inline SoundBrowser *openBrowser(GrmMonolithPluginEditor &editor, juce::Button *opener)
 	{
 		if (opener == nullptr)
@@ -35,7 +50,8 @@ namespace grmtest::editor
 	inline bool takeSound(GrmMonolithPluginEditor &editor, juce::Button *opener, const juce::String &name)
 	{
 		auto *browser = openBrowser(editor, opener);
-		if (browser == nullptr || !pickLine(editor, named<RowList>(*browser, "Sounds"), name))
+		if (browser == nullptr || !pickLine(editor, named<RowList>(*browser, "Categories"), SoundBrowser::ALL)
+			|| !pickLine(editor, named<RowList>(*browser, "Sounds"), name))
 			return false;
 		if (findVisible<SoundBrowser>(editor, [](const auto &) { return true; }) != browser)
 			return false;

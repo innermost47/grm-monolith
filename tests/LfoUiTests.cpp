@@ -138,6 +138,14 @@ int main(int argc, char **argv)
 	};
 	check(choose("Size") && stored(7, gestures::TARGET_ID) == LfoSize && stored(7, gestures::MODULE_ID) == gestures::OWN && stored(7, gestures::AMOUNT_ID) == 1.0f, "a click and the gesture moves this knob, whole");
 	check(choose("Pick in Beta") && choose("Size") && stored(7, gestures::TARGET_ID, 1) == LfoSize && stored(7, gestures::MODULE_ID, 1) == 2.0f, "a knob of another module as well");
+	check(choose("Pick in Alpha") && choose("Size") && choose("Done"), "leave just the other module selected");
+	picker = open(7);
+	if (!picker)
+		return grmtest::editor::missing(__LINE__);
+	const auto *tab = named<juce::Button>(*picker, "Pick in Beta");
+	const auto *size = named<juce::Button>(*picker, "Size");
+	check(tab && tab->getToggleState() && size && size->getToggleState(), "the picker reopens on the selected module and knob");
+	check(choose("Pick in Alpha") && choose("Size"), "add the first module back");
 	auto *circle = named<GestureCircle>(editor, "Gesture circle");
 	check(circle && circle->getFlowCount() == 1, "a wave runs from one module to the other");
 	auto *amount = named<juce::Slider>(*picker, idOf(7, gestures::AMOUNT_ID, 1));

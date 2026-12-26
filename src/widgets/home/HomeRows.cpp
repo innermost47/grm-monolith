@@ -28,7 +28,7 @@ MenuPill &HomeRows::menu(const juce::String &name, const juce::String &choice, s
 	{
 		juce::PopupMenu list;
 		fill(list);
-		list.showMenuAsync(ui::menuOptions(added));
+		list.showMenuAsync(ui::choiceOptions(added, list));
 	};
 	addAndMakeVisible(added);
 	rows.back().control = std::move(pill);

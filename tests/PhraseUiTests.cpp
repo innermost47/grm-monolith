@@ -494,6 +494,12 @@ int main()
 	rack->add(instrument::LfoJaw);
 	rack->add(instrument::LfoTongue);
 	check(rack->listed().size() == 2, "two curves wait to be drawn, one under the other");
+	const auto choices = rack->choices();
+	std::vector<int> ticked;
+	for (juce::PopupMenu::MenuItemIterator item(choices); item.next();)
+		if (item.getItem().isTicked)
+			ticked.push_back(item.getItem().itemID);
+	check(ticked == std::vector<int>{instrument::LfoTongue}, "only the current curve is ticked");
 	board = named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoTongue)));
 	if (board == nullptr)
 		return 1;

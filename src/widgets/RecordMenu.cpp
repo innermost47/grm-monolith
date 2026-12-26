@@ -51,7 +51,8 @@ void RecordMenu::take(int item)
 
 void RecordMenu::open()
 {
-	choices().showMenuAsync(ui::menuOptions(button), [self = juce::Component::SafePointer<RecordMenu>(this)](int result)
+	auto menu = choices();
+	menu.showMenuAsync(ui::choiceOptions(button, menu), [self = juce::Component::SafePointer<RecordMenu>(this)](int result)
 	{
 		if (self != nullptr && result > 0)
 			self->take(result);

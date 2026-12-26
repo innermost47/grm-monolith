@@ -21,5 +21,5 @@ bool TemplateShelf::take(const instrument::SoundEntry &entry)
 	if (entry.mine && !presets.hasUserPreset(entry.name))
 		return false;
 	edits.choosePreset(entry.index);
-	return isCurrent(entry);
+	return selection()(entry);
 }

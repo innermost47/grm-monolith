@@ -32,7 +32,7 @@ private:
 	using juce::Component::keyPressed;
 	bool keyPressed(const juce::KeyPress &key, juce::Component *) override;
 	void listCategories();
-	void listSounds();
+	void listSounds(bool followSelection = false);
 	bool matches(const instrument::SoundEntry &entry) const;
 	bool take(int row);
 	void rename(const juce::String &name);
