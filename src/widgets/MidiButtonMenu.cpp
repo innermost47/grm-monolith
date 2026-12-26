@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "MidiButtonMenu.h"
+#include "Deletion.h"
 #include "../PluginProcessor.h"
 
 using instrument::MidiButtons;
@@ -8,7 +9,7 @@ namespace midibutton = instrument::midibutton;
 
 namespace
 {
-	enum : int { LEARN = 100, LATCH, TRIGGER, FORGET }; // clear of those of the menus it goes under
+	enum : int { LEARN = 100, LEARN_LATCH, LEARN_TRIGGER, LATCH, TRIGGER, FORGET, CANCEL }; // clear of those of the menus it goes under
 }
 
 juce::String MidiButtonMenu::tip(UiContext &ui, int which)
@@ -23,31 +24,49 @@ MenuExtra MidiButtonMenu::extra(UiContext &ui, juce::Component &target, juce::Re
 	more.add = [&ui, which](juce::PopupMenu &menu)
 	{
 		const auto &buttons = ui.processor.getMidiLearnManager().buttons();
-		const bool dice = midibutton::isDice(which), triggers = buttons.triggers(which);
-		menu.addItem(LEARN, buttons.learned() == which ? "Cancel MIDI Learn" : "MIDI Learn: hit a pad, or move a control");
+		if (buttons.learned() == which)
+		{
+			menu.addItem(CANCEL, "Cancel MIDI Learn");
+			return;
+		}
+
+		const bool linked = buttons.isLinked(which);
+		const auto pad = buttons.padOf(which);
 		if (midibutton::isLasting(which))
 		{
-			menu.addItem(LATCH, dice ? "Latch: a hit starts it, new notes at every loop, the next hit stops it" : "Latch: a hit turns it on, the next one off", true, !triggers);
-			menu.addItem(TRIGGER, dice ? "Trigger: new notes once a hit" : "Trigger: on while the pad is held", true, triggers);
+			const bool trigger = buttons.triggers(which);
+			menu.addSectionHeader(linked ? "MIDI Learn - " + pad : juce::String("MIDI Learn"));
+			menu.addItem(linked ? LATCH : LEARN_LATCH, linked ? "Latch" : "Learn as Latch", true, !trigger);
+			menu.addItem(linked ? TRIGGER : LEARN_TRIGGER, linked ? "Trigger" : "Learn as Trigger", true, trigger);
+			if (!linked)
+				return;
+			menu.addSeparator();
+			menu.addItem(LEARN, "Reassign");
 		}
-		if (buttons.isLinked(which))
-			menu.addItem(FORGET, "Forget " + buttons.padOf(which));
+		else
+			menu.addItem(LEARN, "MIDI Learn: hit a pad, or move a control");
+		if (linked)
+			menu.addItem(FORGET, "Forget " + pad);
 	};
 	more.act = [&ui, &target, area, which](int chosen)
 	{
 		auto &learn = ui.processor.getMidiLearnManager();
 		auto &buttons = learn.buttons();
-		if (chosen == LEARN && buttons.learned() == which)
+		if (chosen == CANCEL && buttons.learned() == which)
 			buttons.cancel();
-		else if (chosen == LEARN)
+		else if (chosen == LEARN || chosen == LEARN_LATCH || chosen == LEARN_TRIGGER)
 		{
-			learn.learnButton(which);
+			learn.learnButton(which, chosen == LEARN ? buttons.triggers(which) : chosen == LEARN_TRIGGER);
 			ui.markLearning(target, area);
 		}
 		else if (chosen == LATCH || chosen == TRIGGER)
 			buttons.setTriggers(which, chosen == TRIGGER);
 		else if (chosen == FORGET)
-			buttons.forget(which);
+			Deletion::ask(ui, target, "MIDI Learn", "Forget " + buttons.padOf(which) + " for this button only?" + Deletion::UNDO, [&ui, which]
+			{
+				ui.processor.getMidiLearnManager().buttons().forget(which);
+				ui.processor.edits().captureMappings();
+			}, "Forget");
 		ui.processor.edits().captureMappings();
 	};
 	return more;

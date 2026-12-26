@@ -9,21 +9,26 @@
 
 namespace instrument
 {
-	// Which pad, or which controller, presses which button. A message that presses a button does nothing else: its note is not played.
+	// Which pad, or which controller, presses which button. A pad may press several buttons without playing its note.
 	// The interface links, the audio thread asks; nothing is locked between them.
 	class MidiButtons
 	{
 	public:
 		explicit MidiButtons(MidiRoutes &itsRoutes);
 
-		// Audio thread. Whether the message was for a button: `press` says what it did, if anything.
-		bool take(int source, const juce::MidiMessage &message, midibutton::Press &press);
-		void release(int source, const juce::MidiMessage &message); // something else learns it
+		// Audio thread. Learning consumes the stroke without pressing any button.
+		bool take(int source, const juce::MidiMessage &message, midibutton::Presses &presses, bool learningParameter);
+		static int packed(int source, const juce::MidiMessage &message);
+		static bool same(int link, int heard);
+		void writeLink(juce::XmlElement &xml, int link) const;
+		int readLink(const juce::XmlElement &xml) const;
+		juce::String describe(int link, bool detailed) const;
 
 		// Interface.
-		void learn(int button) { learning.store(button); }
+		// Publish the destination and its proposed mode together. Cancelling leaves the saved mode alone.
+		void learn(int button, bool trigger) { learning.store(button + (trigger ? midibutton::COUNT : 0)); }
 		void cancel() { learning.store(midibutton::NONE); }
-		int learned() const { return learning.load(); } // the one that waits for its pad, or NONE
+		int learned() const { return learning.load() % midibutton::COUNT; } // the one that waits for its pad, or NONE
 		bool isLinked(int button) const { return at(links, button).load() >= 0; }
 		int count() const;
 		void forget(int button) { at(links, button).store(NOTHING); }
@@ -51,8 +56,6 @@ namespace instrument
 		static constexpr int NOTHING = -1;
 		template <class All>
 		static auto &at(All &all, int button) { return all[static_cast<std::size_t>(button)]; }
-		static int packed(int source, const juce::MidiMessage &message);
-		static bool same(int link, int heard);
 		MidiRoutes &routes;
 		std::array<std::atomic<int>, midibutton::COUNT> links;	   // packed, NOTHING for none
 		std::array<std::atomic<bool>, midibutton::COUNT> follows; // see triggers()

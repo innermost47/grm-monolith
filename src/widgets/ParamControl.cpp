@@ -67,7 +67,7 @@ ParamControl::Midi ParamControl::midiState() const
 	const auto &learn = ui.processor.getMidiLearnManager();
 	if (learn.isLearning(index))
 		return ui.blink ? Midi::Waiting : Midi::WaitingDark;
-	return learn.getMappedCC(index) >= 0 ? Midi::Mapped : Midi::None;
+	return learn.mapping(index) >= 0 ? Midi::Mapped : Midi::None;
 }
 
 void ParamControl::frame(double)
@@ -75,7 +75,7 @@ void ParamControl::frame(double)
 	if (!isShowing())
 		return;
 	const auto now = midiState();
-	const int cc = ui.processor.getMidiLearnManager().getMappedCC(index);
+	const int cc = ui.processor.getMidiLearnManager().mapping(index);
 	if (now == midi && cc == controller)
 		return;
 	midi = now;
@@ -92,12 +92,12 @@ void ParamControl::paint(juce::Graphics &g)
 	auto colour = juce::Colour(ui::palette().warmWhite);
 	if (midi == Midi::Waiting || midi == Midi::WaitingDark)
 	{
-		text = midi == Midi::Waiting ? "Move it" : "";
+		text = midi == Midi::Waiting ? "Move or play" : "";
 		colour = juce::Colour(ui::palette().amber);
 	}
 	else if (midi == Midi::Mapped)
 	{
-		text = "CC " + juce::String(controller) + "  " + caption;
+		text = ui.processor.getMidiLearnManager().label(controller) + "  " + caption;
 		colour = juce::Colour(ui::palette().goldLight);
 	}
 	g.setColour(colour.withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));

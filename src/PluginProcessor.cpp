@@ -495,7 +495,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	// Controllers act the same whether the keys play notes or scenes.
 	const auto controllers = [this](const juce::MidiMessage &msg, unsigned modules)
 	{
-		midiLearn.processMidiMessage(msg);
+		if (msg.isController())
+			midiLearn.processMidiMessage(msg);
 		if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
 			engine.setPedalValue(msg.getControllerValue(), modules);
 		else if (msg.isPitchWheel())
@@ -514,8 +515,12 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		const auto msg = metadata.getMessage();
 		if (msg.getChannel() == 0)
 			return; // nothing here answers what is said to the whole system
-		if (instrument::midibutton::Press press; midiLearn.pressButton(source, msg, press))
-			return deck.press(press, transport.playing, host, engine.drones());
+		if (instrument::midibutton::Presses presses; midiLearn.take(source, msg, presses))
+		{
+			for (int i = 0; i < presses.count; ++i)
+				deck.press(presses.events[static_cast<std::size_t>(i)], transport.playing, host, engine.drones());
+			return;
+		}
 		const unsigned hearing = routes.heard(source, msg.getChannel());
 		if (scenesMode)
 		{

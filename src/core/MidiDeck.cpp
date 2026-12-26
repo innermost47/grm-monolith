@@ -21,7 +21,7 @@ namespace instrument
 	{
 		using namespace midibutton;
 		const int b = press.button;
-		if (b < 0 || press.learned)
+		if (b < 0)
 			return;
 		if (b == Play)
 		{

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <stdexcept>
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"
 #include "core/PatternBank.h"
@@ -67,11 +68,30 @@ namespace grmtest::editor
 			hands.control(cc, value);
 			wait(0.02);
 		}
-		// What the menu does when its first line is chosen, then the pad.
+		// Select only actions actually offered by the menu, including the remembered mode.
+		bool chooseMidi(juce::Component &target, int button, const juce::String &text, bool requireTick = false)
+		{
+			const auto items = MidiButtonMenu::extra(context(), target, target.getLocalBounds(), button);
+			juce::PopupMenu menu;
+			items.add(menu);
+			for (juce::PopupMenu::MenuItemIterator it(menu); it.next();)
+			{
+				const auto &item = it.getItem();
+				if (item.isEnabled && item.text.startsWith(text) && item.itemID > 0 && (!requireTick || item.isTicked))
+				{
+					items.act(item.itemID);
+					return true;
+				}
+			}
+			return false;
+		}
 		void learn(int button, int pad)
 		{
-			auto &target = *editor;
-			MidiButtonMenu::extra(context(), target, target.getLocalBounds(), button).act(LEARN);
+			const bool modes = midibutton::isLasting(button);
+			const bool reassign = buttons.isLinked(button);
+			const auto choice = !modes ? "MIDI Learn" : reassign ? "Reassign" : buttons.triggers(button) ? "Learn as Trigger" : "Learn as Latch";
+			if (!chooseMidi(*editor, button, choice, modes && !reassign))
+				throw std::runtime_error("Missing MIDI Learn option");
 			wait(0.02);
 			hit(pad);
 		}
@@ -83,7 +103,6 @@ namespace grmtest::editor
 				press(*editor, "Play");
 			wait(0.02);
 		}
-		static constexpr int LEARN = 100;
 	};
 
 	inline std::vector<instrument::StepValues> stepsOf(const SequencerData &data, PatternId id)

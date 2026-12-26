@@ -289,6 +289,7 @@ int main(int argc, char **argv)
 	check(total <= 40 && *std::min_element(many.begin(), many.end()) > 0, "the four leave each other room");
 
 	// A track that leaves the dice of the sequencer: neither they nor its pad touch it, its own die still does.
+	s.click("Unfold tracks");
 	auto *joinButton = named<IconButton>(*s.editor, "m2_dice_joins");
 	check(joinButton != nullptr && joinButton->getToggleState() && named<IconButton>(*s.editor, "m1_dice_joins") != nullptr, "each track has its button, lit: it follows");
 	if (joinButton == nullptr)
@@ -330,7 +331,30 @@ int main(int argc, char **argv)
 	check(!data.diceAuto.load() && s.all() == undone, "an undo stops them");
 	s.playing(false);
 	s.wait(0.2);
-	s.learn(mb::DiceAuto, AUTO);
+	auto *automatic = named<IconButton>(*s.editor, "dice_auto");
+	bool opened = false;
+	const auto inspect = [&] { opened = juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0; };
+	check(automatic && clickWindow(*automatic, automatic->getLocalBounds().getCentre().toFloat(), 1, juce::ModifierKeys::rightButtonModifier, inspect) && opened, "right-click opens the automatic dice menu");
+	juce::PopupMenu::dismissAllActiveMenus();
+	s.wait(0.05);
+	if (!automatic)
+		return 1;
+	check(s.chooseMidi(*automatic, mb::DiceAuto, "Learn as Trigger"), "the first menu offers Trigger");
+	s.hit(AUTO);
+	check(s.buttons.triggers(mb::DiceAuto) && !data.diceAuto.load(), "learning does not start the dice");
+	s.hands.down(AUTO);
+	s.wait(0.05);
+	const bool follows = data.diceAuto.load();
+	s.hands.up(AUTO);
+	s.wait(0.05);
+	check(follows && !data.diceAuto.load(), "the first real hit already follows the pad");
+	check(s.chooseMidi(*automatic, mb::DiceAuto, "Reassign"), "reassign is available");
+	s.hit(AUTO + 1);
+	check(s.buttons.triggers(mb::DiceAuto), "a new pad keeps Trigger");
+	s.buttons.forget(mb::DiceAuto);
+	check(s.chooseMidi(*automatic, mb::DiceAuto, "Learn as Trigger", true), "the last mode stays checked after forgetting");
+	s.hit(AUTO);
+	check(s.chooseMidi(*automatic, mb::DiceAuto, "Latch") && !s.buttons.triggers(mb::DiceAuto), "Latch keeps the pad for playback");
 	s.editor.reset();
 	s.playing(false);
 	data.isPlaying.store(true);

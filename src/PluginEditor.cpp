@@ -7,6 +7,7 @@
 #include "StandaloneDisplay.hpp"
 #include "core/ParameterRegistry.h"
 #include "widgets/StepEditor.h"
+#include "widgets/Deletion.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
 	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()), sequence(p.getAPVTS(), p.getSequencerData()), modules(p.getAPVTS(), p.instrumentNames()),
@@ -153,14 +154,15 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 {
 	const bool host = processor.isHostDriven();
+	if (auto &learn = processor.getMidiLearnManager(); key == juce::KeyPress::escapeKey && (learn.buttons().learned() >= 0 || learn.getLearningParamIndex() >= 0))
+	{
+		learn.buttons().cancel();
+		learn.cancelLearn();
+		return true;
+	}
 	if (!host && (key == juce::KeyPress::F11Key || (key == juce::KeyPress::escapeKey && isFullScreen())))
 	{
 		toggleFullScreen();
-		return true;
-	}
-	if (auto &buttons = processor.getMidiLearnManager().buttons(); key == juce::KeyPress::escapeKey && buttons.learned() >= 0)
-	{
-		buttons.cancel();
 		return true;
 	}
 	const auto command = juce::ModifierKeys::commandModifier;
@@ -312,9 +314,9 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(const juce::String &parameterId,
 	enum { LEARN = 1, UNMAP, CLEAR };
 	juce::PopupMenu menu;
 	menu.addSectionHeader(found->name);
-	menu.addItem(LEARN, ml.isLearning(index) ? "Cancel MIDI Learn" : "MIDI Learn");
-	if (const int controller = ml.getMappedCC(index); controller >= 0)
-		menu.addItem(UNMAP, "Unmap CC " + juce::String(controller));
+	menu.addItem(LEARN, ml.isLearning(index) ? "Cancel MIDI Learn" : "MIDI Learn: play a note or move a control");
+	if (const int controller = ml.mapping(index); controller >= 0)
+		menu.addItem(UNMAP, "Unmap " + ml.label(controller, true));
 	menu.addSeparator();
 	menu.addItem(CLEAR, "Clear All MIDI Mappings");
 	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [safe = juce::Component::SafePointer<GrmMonolithPluginEditor>(this), index](int result)
@@ -324,10 +326,20 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(const juce::String &parameterId,
 		auto &learn = safe->processor.getMidiLearnManager();
 		if (result == LEARN)
 			learn.isLearning(index) ? learn.cancelLearn() : learn.startLearn(index);
-		else if (result == UNMAP)
-			learn.clearMapping(index);
-		else if (result == CLEAR)
-			learn.clearAll();
+		else if (result == UNMAP || result == CLEAR)
+		{
+			const bool all = result == CLEAR;
+			const auto question = all ? juce::String("Forget all MIDI mappings?") : "Unmap " + learn.label(learn.mapping(index), true) + " from this control only?";
+			Deletion::ask(safe->context, *safe, "MIDI Learn", question + Deletion::UNDO, [safe, index, all]
+			{
+				auto &mappings = safe->processor.getMidiLearnManager();
+				if (all)
+					mappings.clearAll();
+				else
+					mappings.clearMapping(index);
+				safe->processor.edits().captureMappings();
+			}, "Forget");
+		}
 		safe->processor.edits().captureMappings();
 	});
 }

@@ -48,8 +48,25 @@ int main(int argc, char **argv)
 	check(asked && !data.isPlaying.load(), "a right click on Play opens its menu, and does not start");
 	play->onMenu = menu;
 	check(play->getTooltip().endsWith("Right-click: MIDI Learn."), "its tip says so");
+	bool offered = true;
+	for (int b = 0; b < mb::COUNT; ++b)
+	{
+		juce::PopupMenu choices;
+		MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), b).add(choices);
+		std::set<juce::String> actions;
+		for (juce::PopupMenu::MenuItemIterator item(choices); item.next();)
+			if (item.getItem().itemID > 0)
+				actions.insert(item.getItem().text);
+		if (mb::isLasting(b))
+			offered &= actions == std::set<juce::String>{"Learn as Latch", "Learn as Trigger"};
+		else
+			offered &= actions.size() == 1 && actions.begin()->startsWith("MIDI Learn");
+	}
+	check(offered, "all lasting buttons offer both modes directly, other buttons only learn");
 	const double loud = sounding(PLAY);
-	MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), mb::Play).act(SongStage::LEARN);
+	check(s.chooseMidi(*play, mb::Play, "Learn as Trigger"), "one choice starts learning in trigger mode");
+	check(s.editor->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)) && !s.buttons.triggers(mb::Play) && !s.buttons.isLinked(mb::Play), "Escape preserves the previous mode");
+	check(s.chooseMidi(*play, mb::Play, "Learn as Latch", true), "Latch is still checked");
 	s.wait(0.02);
 	auto *mark = findVisible<LearnMark>(*s.editor, [](const auto &) { return true; });
 	check(s.buttons.learned() == mb::Play && mark != nullptr && mark->getScreenBounds().intersects(play->getScreenBounds()), "the button waits for its pad, and a mark shows it");
@@ -66,24 +83,32 @@ int main(int argc, char **argv)
 	check(data.isPlaying.load() && s.hands.level(0.0, 0.09) < loud - 30.0, "a hit plays, without a note");
 	s.hit(PLAY);
 	check(!data.isPlaying.load(), "the next one stops");
-	s.trigger(mb::Play, true);
+	const auto playPad = s.buttons.padOf(mb::Play);
+	edits.captureMappings();
+	check(s.chooseMidi(*play, mb::Play, "Trigger") && s.buttons.learned() == mb::NONE && s.buttons.padOf(mb::Play) == playPad, "switching mode keeps the pad");
+	check(edits.move(false) && !s.buttons.triggers(mb::Play) && edits.move(true) && s.buttons.triggers(mb::Play) && s.buttons.padOf(mb::Play) == playPad, "undo and redo switch the mode without losing the pad");
+	check(s.chooseMidi(*play, mb::Play, "Reassign") && s.chooseMidi(*play, mb::Play, "Cancel MIDI Learn") && s.buttons.learned() == mb::NONE && s.buttons.padOf(mb::Play) == playPad, "cancelling reassignment keeps the link");
 	s.hands.down(PLAY);
 	s.wait(0.1);
 	const bool on = data.isPlaying.load();
 	s.hands.up(PLAY);
 	s.wait(0.05);
 	check(on && !data.isPlaying.load(), "as a trigger it plays while the pad is held");
-	s.trigger(mb::Play, false);
+	check(s.chooseMidi(*play, mb::Play, "Latch") && !s.buttons.triggers(mb::Play), "Latch needs no second hit to bind");
 
-	// One pad does one thing; another channel, or the window, does nothing.
+	// One pad can press several buttons; another channel, or the window, does nothing.
 	s.others.down(PLAY);
 	s.others.wait(0.03);
 	s.others.up(PLAY);
 	s.others.wait(0.03);
 	check(!data.isPlaying.load(), "the same note on another channel is another pad");
-	s.learn(mb::Record, PLAY);
-	check(s.buttons.isLinked(mb::Record) && !s.buttons.isLinked(mb::Play), "a pad that learns another button leaves the first");
-	s.learn(mb::Play, PLAY);
+	s.learn(mb::Arm, PLAY);
+	check(s.buttons.isLinked(mb::Arm) && s.buttons.isLinked(mb::Play) && !data.isPlaying.load(), "adding a button keeps the first without pressing it");
+	s.hit(PLAY);
+	check(data.isPlaying.load() && data.tracks[0].armed.load(), "one pad starts and arms");
+	s.hit(PLAY);
+	check(!data.isPlaying.load() && !data.tracks[0].armed.load(), "the next hit stops and disarms");
+	s.buttons.forget(mb::Arm);
 	s.learn(mb::Record, REC);
 	s.processor->screenKeys().play(PLAY, 0.7f);
 	s.wait(0.05);
@@ -92,16 +117,32 @@ int main(int argc, char **argv)
 	check(!data.isPlaying.load(), "the keys of the window press nothing");
 
 	// Controllers, beside the knobs.
-	const int knob = [] { const auto &defs = ParameterRegistry::definitions(); for (std::size_t i = 0; i < defs.size(); ++i) if (juce::String(defs[i].id) == "m1_pos") return static_cast<int>(i); return -1; }();
-	learn.startLearn(knob);
-	s.turn(KNOB_CC, 60);
-	check(learn.getMappedCC(knob) == KNOB_CC, "a knob learns its controller");
-	MidiButtonMenu::extra(s.context(), *play, play->getLocalBounds(), mb::Launch + 1).act(SongStage::LEARN);
+	const auto indexOf = [](const char *id)
+	{
+		const auto &defs = ParameterRegistry::definitions();
+		return static_cast<int>(std::find_if(defs.begin(), defs.end(), [id](const auto &def) { return def.id == id; }) - defs.begin());
+	};
+	const int knob = indexOf("m1_pos"), pan = indexOf("m1_pan");
+	const auto bothAt = [&](float value)
+	{
+		for (int index : {knob, pan})
+			if (std::abs(s.processor->getAPVTS().getParameter(ParameterRegistry::definitions()[index].id)->getValue() - value) > 0.01f)
+				return false;
+		return true;
+	};
+	for (int index : {knob, pan})
+	{
+		learn.startLearn(index);
+		s.turn(KNOB_CC, 60);
+	}
+	check(s.chooseMidi(*play, mb::Launch + 1, "Learn as Latch"), "a track can learn a CC as Latch");
 	s.turn(KNOB_CC, 127);
-	check(learn.getMappedCC(knob) < 0 && s.buttons.isLinked(mb::Launch + 1), "a button that learns it takes it from the knob");
+	check(bothAt(1.0f) && s.buttons.isLinked(mb::Launch + 1), "a button and two knobs share a controller");
 	learn.startLearn(knob);
 	s.turn(KNOB_CC, 60);
-	check(learn.getMappedCC(knob) == KNOB_CC && !s.buttons.isLinked(mb::Launch + 1), "and the other way round");
+	check(bothAt(60.0f / 127) && s.buttons.isLinked(mb::Launch + 1), "relearning keeps every other destination");
+	learn.startLearn(pan);
+	check(s.editor->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)) && !learn.isLearning(pan), "Escape cancels learning");
 	learn.learnButton(mb::Launch + 1);
 	s.turn(PAD_CC, 127);
 	const auto &second = data.tracks[1];
@@ -282,6 +323,28 @@ int main(int argc, char **argv)
 	s.wait(0.05);
 	check(question(*s.editor) == nullptr, "and nothing is asked when it opens again");
 
+	// The same note drives continuous values and a button. It is not a musical key.
+	for (int index : {knob, pan})
+	{
+		learn.startLearn(index);
+		s.hit(ARM);
+	}
+	const int note = learn.mapping(knob);
+	check(note >= 0 && note == learn.mapping(pan) && learn.getMappedCC(knob) < 0 && bothAt(0.0f), "a note replaces each CC independently");
+	s.buttons.forget(mb::Arm);
+	s.hands.down(ARM, 0.8f);
+	s.wait(0.03);
+	check(bothAt(0.8f), "forgetting the button leaves both knobs following the note");
+	s.hands.up(ARM);
+	s.wait(0.03);
+	s.learn(mb::Arm, ARM);
+	s.others.tap(ARM);
+	check(bothAt(0.0f), "a different channel leaves the knobs alone");
+	edits.captureMappings();
+	learn.clearMapping(pan);
+	edits.captureMappings();
+	check(learn.mapping(knob) == note && learn.mapping(pan) < 0 && edits.move(false) && learn.mapping(pan) == note, "undo restores only the forgotten destination");
+
 	// Undo, and the session.
 	edits.captureMappings();
 	const auto links = s.buttons.all();
@@ -298,6 +361,15 @@ int main(int argc, char **argv)
 	s.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 	check(gone && s.buttons.all() == kept, "a session keeps the pads, and how they press");
 
+	s.editor.reset();
+	const bool previouslyArmed = data.tracks[0].armed.load();
+	s.hands.down(ARM, 0.6f);
+	s.wait(0.03);
+	check(bothAt(0.6f) && data.tracks[0].armed.load() != previouslyArmed, "after reload a single note moves both knobs and presses the button with no editor");
+	s.hands.up(ARM);
+	s.wait(0.03);
+	check(bothAt(0.0f), "releasing the note resets both knobs");
+
 	// Inside a DAW, its own transport decides.
 	{
 		juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
@@ -305,7 +377,17 @@ int main(int argc, char **argv)
 		VirtualKeyboard keys{*hosted};
 		hosted->getMidiLearnManager().learnButton(mb::Play);
 		keys.tap(PLAY);
-		keys.tap(PLAY);
+		auto &hostLearn = hosted->getMidiLearnManager();
+		for (int index : {knob, pan})
+		{
+			hostLearn.startLearn(index);
+			keys.tap(PLAY);
+		}
+		keys.down(PLAY, 1.0f);
+		keys.wait(0.03);
+		check(hosted->getAPVTS().getParameter("m1_pos")->getValue() > 0.99f && hosted->getAPVTS().getParameter("m1_pan")->getValue() > 0.99f, "a hosted pad moves both knobs");
+		keys.up(PLAY);
+		keys.wait(0.03);
 		check(!hosted->getSequencerData().isPlaying.load(), "inside a DAW, Play stays with the host");
 		juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	}

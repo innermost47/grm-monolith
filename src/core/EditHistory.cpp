@@ -76,7 +76,7 @@ namespace instrument
 		const auto &learn = processor.getMidiLearnManager();
 		Mappings result{std::vector<int>(static_cast<size_t>(learn.count())), learn.buttons().all()};
 		for (size_t n = 0; n < result.knobs.size(); ++n)
-			result.knobs[n] = learn.getMappedCC(static_cast<int>(n));
+			result.knobs[n] = learn.mapping(static_cast<int>(n));
 		return result;
 	}
 
@@ -94,7 +94,7 @@ namespace instrument
 			learn.cancelLearn();
 			previousMappings = redo ? after : before;
 			for (size_t n = 0; n < previousMappings.knobs.size(); ++n)
-				learn.setMappedCC(static_cast<int>(n), previousMappings.knobs[n]);
+				learn.setMapping(static_cast<int>(n), previousMappings.knobs[n]);
 			learn.buttons().set(previousMappings.buttons);
 		});
 		previousMappings = std::move(current);

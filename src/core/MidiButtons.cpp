@@ -35,21 +35,22 @@ namespace instrument
 		return link >= 0 && (link & WHAT) == (heard & WHAT) && (sourceOf(link) == sourceOf(heard) || sourceOf(link) == MidiRoutes::HOST || sourceOf(heard) == MidiRoutes::HOST);
 	}
 
-	bool MidiButtons::take(int source, const juce::MidiMessage &message, midibutton::Press &press)
+	bool MidiButtons::take(int source, const juce::MidiMessage &message, midibutton::Presses &presses, bool learningParameter)
 	{
 		const bool control = message.isController();
 		if (source == MidiRoutes::WINDOW || (!control && !message.isNoteOnOrOff()))
 			return false;
 		const int heard = packed(source, message), value = control ? message.getControllerValue() : message.isNoteOn() ? FULL : 0;
-		if (const int wanted = learning.load(); wanted >= 0 && value > 0)
+		int request = learning.load();
+		if (request >= 0 && value > 0 && learning.compare_exchange_strong(request, midibutton::NONE))
 		{
-			release(source, message);
+			const int wanted = request % midibutton::COUNT;
+			setTriggers(wanted, request >= midibutton::COUNT);
 			at(links, wanted).store(heard);
 			at(last, wanted) = value;
-			cancel();
-			press = {wanted, true, true};
 			return true;
 		}
+		bool taken = false;
 		for (int b = 0; b < midibutton::COUNT; ++b)
 		{
 			if (!same(at(links, b).load(), heard))
@@ -58,19 +59,11 @@ namespace instrument
 			const bool down = value >= PRESSED, was = before >= PRESSED;
 			// Some pads never say that they are let go: each stroke counts. A knob that goes through is one press.
 			const bool again = down && (!control || (before == FULL && value == FULL));
-			if (down != was || again)
-				press = {b, down};
-			return true;
+			taken = true;
+			if (!learningParameter && (down != was || again))
+				at(presses.events, presses.count++) = {b, down};
 		}
-		return false;
-	}
-
-	void MidiButtons::release(int source, const juce::MidiMessage &message)
-	{
-		const int heard = packed(source, message);
-		for (auto &link : links)
-			if (same(link.load(), heard))
-				link.store(NOTHING);
+		return taken;
 	}
 
 	int MidiButtons::count() const
@@ -90,10 +83,16 @@ namespace instrument
 
 	juce::String MidiButtons::padOf(int button) const
 	{
-		const int link = at(links, button).load();
+		return describe(at(links, button).load(), true);
+	}
+
+	juce::String MidiButtons::describe(int link, bool detailed) const
+	{
 		if (link < 0)
 			return {};
 		juce::String said = (link & CONTROL) != 0 ? "CC " + juce::String(numberOf(link)) : juce::String(Tuning::noteName(numberOf(link)));
+		if (!detailed)
+			return said;
 		said << ", channel " << channelOf(link);
 		if (const auto *device = routes.deviceOf(sourceOf(link)))
 			said << ", " << device->name;
@@ -171,13 +170,18 @@ namespace instrument
 			xml->setAttribute(TRIGGER, triggers(b) ? 1 : 0);
 			if (link < 0)
 				continue;
-			xml->setAttribute((link & CONTROL) != 0 ? CC : NOTE, numberOf(link));
-			xml->setAttribute(CHANNEL, channelOf(link));
-			if (const auto *device = routes.deviceOf(sourceOf(link)))
-			{
-				xml->setAttribute(DEVICE, device->id);
-				xml->setAttribute(DEVICE_NAME, device->name);
-			}
+			writeLink(*xml, link);
+		}
+	}
+
+	void MidiButtons::writeLink(juce::XmlElement &xml, int link) const
+	{
+		xml.setAttribute((link & CONTROL) != 0 ? CC : NOTE, numberOf(link));
+		xml.setAttribute(CHANNEL, channelOf(link));
+		if (const auto *device = routes.deviceOf(sourceOf(link)))
+		{
+			xml.setAttribute(DEVICE, device->id);
+			xml.setAttribute(DEVICE_NAME, device->name);
 		}
 	}
 
@@ -189,13 +193,18 @@ namespace instrument
 				if (xml->getStringAttribute(ID) != idOf(b))
 					continue;
 				setTriggers(b, xml->getBoolAttribute(TRIGGER, midibutton::isDice(b)));
-				const bool control = xml->hasAttribute(CC);
-				const int number = xml->getIntAttribute(control ? CC : NOTE, -1), channel = xml->getIntAttribute(CHANNEL, 1);
-				if (number < 0 || number > 127 || channel < 1 || channel > midiroute::CHANNELS)
-					continue;
-				const auto device = xml->getStringAttribute(DEVICE);
-				const int source = device.isEmpty() ? static_cast<int>(MidiRoutes::HOST) : routes.sourceOf({device, xml->getStringAttribute(DEVICE_NAME, device)});
-				at(links, b).store(number | (control ? CONTROL : 0) | (channel - 1) << CHANNEL_AT | source << SOURCE_AT);
+				at(links, b).store(readLink(*xml));
 			}
+	}
+
+	int MidiButtons::readLink(const juce::XmlElement &xml) const
+	{
+		const bool control = xml.hasAttribute(CC);
+		const int number = xml.getIntAttribute(control ? CC : NOTE, -1), channel = xml.getIntAttribute(CHANNEL, 1);
+		if (number < 0 || number > 127 || channel < 1 || channel > midiroute::CHANNELS)
+			return NOTHING;
+		const auto device = xml.getStringAttribute(DEVICE);
+		const int source = device.isEmpty() ? static_cast<int>(MidiRoutes::HOST) : routes.sourceOf({device, xml.getStringAttribute(DEVICE_NAME, device)});
+		return number | (control ? CONTROL : 0) | (channel - 1) << CHANNEL_AT | source << SOURCE_AT;
 	}
 }

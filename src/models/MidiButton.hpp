@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <array>
 #include "core/PlaceConstants.hpp"
 
 // The buttons of the window that a pad or a pedal can press. A session knows them by their names (MidiButtons::idOf), never by these ranks.
@@ -30,6 +31,12 @@ namespace instrument::midibutton
 	{
 		int button = NONE;
 		bool down = false;
-		bool learned = false; // it was only being linked
+	};
+
+	// At most one edge per button, without allocating on the audio thread.
+	struct Presses
+	{
+		std::array<Press, COUNT> events;
+		int count = 0;
 	};
 }

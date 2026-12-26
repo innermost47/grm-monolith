@@ -8,8 +8,7 @@
 
 namespace instrument
 {
-	// What each controller moves: a parameter (CC), or a button of the window (MidiButtons). Lock-free, driven from the audio thread. A
-	// controller does one thing: learned again, it leaves what it did.
+	// One input per destination. A stroke can move many parameters and press many buttons.
 	// Parameter pointers are resolved once at construction: no string lookup or allocation per message.
 	class MidiLearnManager
 	{
@@ -17,7 +16,8 @@ namespace instrument
 		MidiLearnManager(juce::AudioProcessorValueTreeState &apvts, MidiRoutes &routes);
 
 		void startLearn(int paramIndex) { pads.cancel(); learningParamIndex.store(paramIndex); }
-		void learnButton(int button) { learningParamIndex.store(-1); pads.learn(button); }
+		void learnButton(int button, bool trigger) { learningParamIndex.store(-1); pads.learn(button, trigger); }
+		void learnButton(int button) { learnButton(button, pads.triggers(button)); }
 		MidiButtons &buttons() { return pads; }
 		const MidiButtons &buttons() const { return pads; }
 		void cancelLearn() { learningParamIndex.store(-1); }
@@ -26,14 +26,17 @@ namespace instrument
 
 		bool isLearned(int cc) const; // by any parameter
 		int count() const { return static_cast<int>(parameters.size()); } // every parameter of the registry
+		int mapping(int paramIndex) const;
+		void setMapping(int paramIndex, int link);
+		juce::String label(int link, bool detailed = false) const;
 		int getMappedCC(int paramIndex) const;
 		void setMappedCC(int paramIndex, int cc);
 		void clearMapping(int paramIndex);
 		void clearAll(); // the buttons too
 
-		void processMidiMessage(const juce::MidiMessage &msg);
+		bool processMidiMessage(const juce::MidiMessage &msg, int source = MidiRoutes::HOST);
 		// Before anything else hears a message: whether it is for a button, and what it did to it.
-		bool pressButton(int source, const juce::MidiMessage &msg, midibutton::Press &press);
+		bool take(int source, const juce::MidiMessage &msg, midibutton::Presses &presses);
 
 		std::unique_ptr<juce::XmlElement> toXml() const;
 		void fromXml(const juce::XmlElement &midiLearnElement);
@@ -43,7 +46,8 @@ namespace instrument
 
 		MidiButtons pads;
 		std::atomic<int> learningParamIndex{-1};
-		std::vector<std::atomic<int>> paramToCC;
+		std::atomic<int> noteMappings{0};
+		std::vector<std::atomic<int>> mappings;
 		std::vector<juce::RangedAudioParameter *> parameters;
 	};
 }
