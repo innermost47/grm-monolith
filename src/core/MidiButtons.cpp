@@ -108,6 +108,8 @@ namespace instrument
 			return "scene_" + juce::String(button - Slot + 1);
 		if (button >= Bank)
 			return "bank_" + juce::String(button - Bank + 1);
+		if (button >= Join)
+			return track(Join, "dice_joins");
 		if (button >= Arm)
 			return track(Arm, "arm");
 		if (button >= Dice)
@@ -125,6 +127,8 @@ namespace instrument
 			return "Scene " + juce::String(button - Slot + 1) + " of the page";
 		if (button >= Bank)
 			return "Page " + juce::String::charToString(static_cast<juce::juce_wchar>('A' + button - Bank));
+		if (button >= Join)
+			return track(Join, ", follows the dice of the sequencer");
 		if (button >= Arm)
 			return track(Arm, ", armed to record");
 		if (button >= Dice)

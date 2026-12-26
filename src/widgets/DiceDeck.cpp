@@ -16,7 +16,7 @@ namespace
 
 DiceDeck::DiceDeck(UiContext &context)
 	: ui(context), data(context.processor.getSequencerData()),
-	  dice(ui::IconId::stepsDice, "Random notes on every track that plays its steps, or has a blank roll, in one key."),
+	  dice(ui::IconId::stepsDice, "Random notes on every track that follows these dice and plays its steps, or has a blank roll, in one key."),
 	  itself(ui::IconId::diceAuto, "The dice play by themselves", IconButton::Behaviour::momentary),
 	  rest(ui::IconId::waveRest, "Take the wave back to its start", IconButton::Behaviour::momentary),
 	  length(context, instrument::dice::WAVE_ID, juce::Colour(ui::palette().gold), ParamKnob::Value::Beside)
@@ -55,7 +55,7 @@ void DiceDeck::frame(double)
 	};
 	light(dice, ui.processor.dicePads().isTurning(midibutton::DiceAll));
 	light(itself, data.diceAuto.load());
-	itself.setTooltip("The dice play by themselves: every " + juce::String(data.diceEvery.load()) + " bars, some of the tracks go on from what they play, on the wave or not. The right-click menu changes the pace.");
+	itself.setTooltip("The dice play by themselves: every " + juce::String(data.diceEvery.load()) + " bars, some of the tracks that follow them go on from what they play, on the wave or not. The right-click menu changes the pace.");
 	rest.setTooltip(juce::String("Take the wave back to its start: the next throw is a calm one. ") + (data.waveStops.load() ? "A stop does it too" : "A stop leaves the wave where it is") + ", as the right-click menu says.");
 }
 

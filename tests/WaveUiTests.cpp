@@ -288,6 +288,28 @@ int main(int argc, char **argv)
 	std::printf("    %d notes in the bar for the four\n", total);
 	check(total <= 40 && *std::min_element(many.begin(), many.end()) > 0, "the four leave each other room");
 
+	// A track that leaves the dice of the sequencer: neither they nor its pad touch it, its own die still does.
+	auto *joinButton = named<IconButton>(*s.editor, "m2_dice_joins");
+	check(joinButton != nullptr && joinButton->getToggleState() && named<IconButton>(*s.editor, "m1_dice_joins") != nullptr, "each track has its button, lit: it follows");
+	if (joinButton == nullptr)
+		return 1;
+	s.click("m2_dice_joins");
+	s.wait(0.05);
+	const auto left = s.playedOn(1), with = s.playedOn(0);
+	s.click("random_all");
+	s.click("random_all");
+	const bool byHand = s.playedOn(1) == left && s.playedOn(0) != with;
+	s.wait(5.0 * BAR);
+	check(!data.tracks[1].draw.joins.load() && !joinButton->getToggleState() && byHand && s.playedOn(1) == left, "switched off, neither the die of the sequencer nor the dice by themselves touch it");
+	s.click("m2_pattern_dice");
+	check(s.playedOn(1) != left, "its own die still does");
+	s.learn(mb::Join + 1, REST + 1);
+	s.hit(REST + 1);
+	const bool back = data.tracks[1].draw.joins.load();
+	s.hit(REST + 1);
+	check(back && !data.tracks[1].draw.joins.load(), "a pad switches it, on and off");
+	s.hit(REST + 1);
+
 	// What does not ride is thrown too, at the intensity of its knob; a roll that a hand wrote is only heard.
 	data.tracks[2].draw.wave.store(false);
 	Phrase mine;

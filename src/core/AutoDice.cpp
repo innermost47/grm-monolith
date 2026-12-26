@@ -19,7 +19,7 @@ namespace instrument
 		const auto playing = notes.playing();
 		Tracks all;
 		for (int t = 0; t < place::SEATED; ++t)
-			if (rides(data, t) ? notes.canDraw(data.shown(t)) : std::find(playing.begin(), playing.end(), t) != playing.end())
+			if (notes.joins(t) && rides(data, t) ? notes.canDraw(data.shown(t)) : std::find(playing.begin(), playing.end(), t) != playing.end())
 				all.push_back(t);
 		return all;
 	}

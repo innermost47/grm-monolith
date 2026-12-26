@@ -34,7 +34,7 @@ namespace instrument
 		double setting(const juce::String &id) const { return state.getRawParameterValue(id)->load(); }
 		bool rides(int track) const { return data.tracks[static_cast<std::size_t>(track)].draw.wave.load(); }
 
-		bool goesAlong(int track) const { return rides(track) || data.diceAuto.load(); } // from throw to throw: dice that play by themselves carry on
+		bool goesAlong(int track) const { return rides(track) || (data.diceAuto.load() && data.tracks[static_cast<std::size_t>(track)].draw.joins.load()); } // from throw to throw: dice that play by themselves carry on
 
 		const juce::AudioProcessorValueTreeState &state;
 		const SequencerData &data;

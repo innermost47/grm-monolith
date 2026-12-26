@@ -16,7 +16,8 @@ namespace instrument::midibutton
 		Launch, // of the first track, then the others
 		Dice = Launch + place::SEATED,
 		Arm = Dice + place::SEATED,
-		Bank = Arm + place::SEATED, // of scenes, A first
+		Join = Arm + place::SEATED, // the dice of the sequencer
+		Bank = Join + place::SEATED, // of scenes, A first
 		Slot = Bank + SEQ_SCENE_BANKS, // of the bank that is shown
 		COUNT = Slot + SEQ_SCENES_PER_BANK
 	};

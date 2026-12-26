@@ -556,6 +556,7 @@ namespace grmtest
 			data->tracks[3].draw.track = 1;
 			data->tracks[3].draw.beside = DrawAlong;
 			data->tracks[2].draw.wave = true;
+			data->tracks[1].draw.joins = false;
 			data->diceEvery = 8;
 			data->waveStops = false;
 			data->diceAuto = true;
@@ -563,8 +564,10 @@ namespace grmtest
 			ok &= check(back->tracks[3].draw.what == DrawRhythm && back->tracks[3].draw.track == 1 && back->tracks[3].draw.beside == DrawAlong && back->tracks[0].draw.track == DrawRules::ALONE, "and how each track is drawn");
 			ok &= check(back->keyRoot.load() == 2 && back->keyScale.load() == MusicalScales::find("Yaman"), "a session keeps the one that is chosen, by its name");
 			ok &= check(back->tracks[2].draw.wave.load() && !back->tracks[3].draw.wave.load() && back->diceEvery.load() == 8 && !back->waveStops.load() && !back->diceAuto.load(), "who rides the wave, its pace, what a stop does; but the dice come back at rest");
+			ok &= check(!back->tracks[1].draw.joins.load() && back->tracks[0].draw.joins.load(), "which tracks leave the dice of the sequencer alone");
 			back->fromXml(*plain);
 			ok &= check(!back->tracks[2].draw.wave.load() && back->diceEvery.load() == dice::USUAL_EVERY && back->waveStops.load(), "an older one has no wave");
+			ok &= check(back->tracks[1].draw.joins.load(), "and all its tracks follow the dice");
 			return ok & check(back->keyRoot.load() == 0 && back->keyScale.load() == MusicalScales::usual(), "an older one has the usual key");
 		}
 	}

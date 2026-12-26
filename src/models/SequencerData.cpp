@@ -247,6 +247,8 @@ namespace instrument
 				trackXml->setAttribute("beside", draw.beside.load());
 			if (draw.wave.load())
 				trackXml->setAttribute("wave", true);
+			if (!draw.joins.load())
+				trackXml->setAttribute("joins", false);
 			if (draw.follow.load())
 				trackXml->setAttribute("follows", true);
 		}
@@ -612,6 +614,7 @@ namespace instrument
 			track.draw.track = DrawRules::ALONE;
 			track.draw.beside = DrawAnswers;
 			track.draw.follow = track.draw.wave = false;
+			track.draw.joins = true;
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 			resetScene(p);
@@ -629,6 +632,7 @@ namespace instrument
 			tracks[t].draw.beside.store(juce::jlimit(0, DrawBesideCount - 1, trackXml->getIntAttribute("beside", DrawAnswers)));
 			tracks[t].draw.follow.store(trackXml->getBoolAttribute("follows"));
 			tracks[t].draw.wave.store(trackXml->getBoolAttribute("wave"));
+			tracks[t].draw.joins.store(trackXml->getBoolAttribute("joins", true));
 			if (const int other = trackXml->getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != t)
 				tracks[t].draw.track.store(other);
 		}

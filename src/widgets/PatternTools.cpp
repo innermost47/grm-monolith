@@ -14,12 +14,14 @@ namespace
 }
 
 PatternTools::PatternTools(UiContext &context, int module)
-	: ui(context), rides(context.processor.getSequencerData().tracks[static_cast<std::size_t>(module)].draw.wave), copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
+	: ui(context), rides(context.processor.getSequencerData().tracks[static_cast<std::size_t>(module)].draw.wave),
+	  joined(context.processor.getSequencerData().tracks[static_cast<std::size_t>(module)].draw.joins), copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
 	  clone(ui::IconId::duplicate, "Clone this pattern into the next free one"), dice(ui::IconId::stepsDice, "Draw at random, in the key below"), clear(ui::IconId::eraser, "Clear this pattern"),
 	  key(context, instrument::ParameterRegistry::modulePrefix(module)), rules(context, module),
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
 	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up"),
 	  wave(ui::IconId::diceWave, "Ride the wave: each throw goes on from the one before, up to its knob, then down again, with the other tracks that ride it"),
+	  joins(ui::IconId::diceJoin, "Follow the dice of the sequencer: its die and the dice that play by themselves throw this track too"),
 	  intensity(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::FLOOR_ID, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::INTENSITY_ID, ui::moduleColour(module))
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
@@ -50,6 +52,10 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(wave, "dice_rides", [this] { rides.store(!rides.load()); frame(0.0); });
 	wave.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
 	wave.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
+	add(joins, "dice_joins", [this] { joined.store(!joined.load()); frame(0.0); });
+	joins.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
+	joins.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
+	MidiButtonMenu::attach(context, joins, instrument::midibutton::Join + module);
 	intensity.getHigh().setCaption("Dice intensity");
 	intensity.getHigh().getSlider().setTooltip("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");
 	intensity.getLow().setCaption("Lowest on the wave");
@@ -72,6 +78,8 @@ void PatternTools::frame(double)
 	if (wave.getToggleState() != rides.load())
 		wave.setToggleState(rides.load(), juce::dontSendNotification);
 	intensity.useLow(rides.load());
+	if (joins.getToggleState() != joined.load())
+		joins.setToggleState(joined.load(), juce::dontSendNotification);
 }
 
 void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)
@@ -84,6 +92,7 @@ void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool mo
 	dice.setEnabled(draws);
 	rules.setEnabled(draws);
 	wave.setEnabled(draws);
+	joins.setEnabled(draws);
 	intensity.setEnabled(draws);
 	key.setEnabled(draws && inKey);
 	for (auto *button : {&octaveDown, &down, &up, &octaveUp})
@@ -110,7 +119,8 @@ void PatternTools::resized()
 	int column = 0;
 	for (auto *button : {&copy, &paste, &clone, &clear})
 		button->setBounds(cell(0, column++));
-	dice.setBounds(cell(0, column).getUnion(cell(0, column + 1)));
+	dice.setBounds(cell(0, column));
+	joins.setBounds(cell(0, column + 1));
 	key.setVisible(rows() > 1);
 	key.setBounds(cell(1, 0).getUnion(cell(1, 3)));
 	rules.setVisible(rows() > 1);

@@ -51,6 +51,11 @@ namespace instrument
 			const bool itself = (drones >> track & 1u) != 0;
 			turn(press, TrackLaunch::isOn(data, track, rolling, itself), [&](bool on) { TrackLaunch::set(data, track, rolling, itself, on); });
 		}
+		else if (b >= Join)
+		{
+			auto &joins = data.tracks[static_cast<std::size_t>(b - Join)].draw.joins;
+			turn(press, joins.load(), [&joins](bool on) { joins.store(on); });
+		}
 		else if (b >= Arm)
 		{
 			auto &armed = data.tracks[static_cast<std::size_t>(b - Arm)].armed;

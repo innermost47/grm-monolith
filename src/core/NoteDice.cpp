@@ -73,6 +73,8 @@ namespace instrument
 		return phrase == nullptr || (!phrase->drone && !phrase->locked[NOTE_LANE]); // a line is no melody of notes
 	}
 
+	bool NoteDice::joins(int track) const { return data.tracks[static_cast<std::size_t>(track)].draw.joins.load(); }
+
 	DrawPlan NoteDice::plan(const DrawPlan::Order &asked) const
 	{
 		return {data, asked, [this](PatternId id) { return canDraw(id); }};
@@ -96,12 +98,12 @@ namespace instrument
 	{
 		DrawPlan::Order all;
 		for (const int track : tracks)
-			if (const auto id = data.shown(track); canDraw(id))
+			if (const auto id = data.shown(track); joins(track) && canDraw(id))
 				all.push_back(id);
 		std::shuffle(all.begin(), all.end(), std::mt19937(std::random_device{}()));
 		const auto &wave = processor.diceWave();
 		std::stable_sort(all.begin(), all.end(), [&wave](PatternId a, PatternId b) { return wave.intensity(a.track) > wave.intensity(b.track); });
-		return plan(all);
+		return {data, all, [this](PatternId id) { return joins(id.track) && canDraw(id); }}; // nor as the follower of another
 	}
 
 	DrawPlan NoteDice::every() const

@@ -81,6 +81,12 @@ def dice_auto():
     return Icon().frame(44, 44, 168, 168, 26).polygon([(102, 82), (102, 174), (176, 128)])
 
 
+def dice_join():
+    """A die, and the arrow that brings a track into it."""
+    icon = Icon().frame(104, 56, 128, 144, 24).line(150, 108, 150, 110, 30).line(188, 148, 188, 150, 30)
+    return icon.line(20, 128, 76, 128, 22).polyline([(52, 96), (84, 128), (52, 160)], 22)
+
+
 def wave_rest():
     """The wave, and the arrow that goes back to its start."""
     icon = swell(Icon(), 118, 80, 22).line(34, 164, 34, 232, 22).line(70, 198, 222, 198, 22)
@@ -88,7 +94,7 @@ def wave_rest():
 
 
 ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
-         "record-overdub": overdub, "record-rewrite": rewrite, "dice-wave": dice_wave, "dice-auto": dice_auto, "wave-rest": wave_rest}
+         "record-overdub": overdub, "record-rewrite": rewrite, "dice-wave": dice_wave, "dice-auto": dice_auto, "wave-rest": wave_rest, "dice-join": dice_join}
 
 
 if __name__ == "__main__":

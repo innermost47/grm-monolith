@@ -15,6 +15,7 @@ namespace instrument
 		std::atomic<int> what{DrawAll}, track{ALONE}, beside{DrawAnswers}; // track: the one that is listened to
 		std::atomic<bool> follow{false};								   // drawn again each time that one is (DrawPlan)
 		std::atomic<bool> wave{false};									   // its intensity goes with the common wave (DiceWave)
+		std::atomic<bool> joins{true};									   // the dice of the sequencer throw it, by hand or by themselves
 		bool follows(int other) const { return follow.load() && track.load() == other; }
 	};
 }

@@ -17,13 +17,14 @@ namespace instrument
 	public:
 		explicit NoteDice(GrmMonolithAudioProcessor &owner);
 		bool canDraw(PatternId pattern) const;
-		DrawPlan one(int track) const;	// the pattern it shows, and those that follow it
-		DrawPlan these(const std::vector<int> &tracks) const; // the patterns they show, the most intense first
-		std::vector<int> playing() const; // the tracks of every() whose module is on, or all of them
-		DrawPlan every() const;			// every track that plays its steps, or has a roll that no hand wrote
+		DrawPlan one(int track) const;																  // the pattern it shows, and those that follow it
+		DrawPlan these(const std::vector<int> &tracks) const;										  // the patterns they show, the most intense first
+		std::vector<int> playing() const;															  // the tracks of every() whose module is on, or all of them
+		DrawPlan every() const;																		  // every track that plays its steps, or has a roll that no hand wrote
 		static juce::String named(const DrawPlan &plan, const std::function<bool(PatternId)> &which); // "Beta, Gamma"
 		// `series`: the throws that have the same one are undone together, 0 for one alone.
 		void roll(const DrawPlan &plan, int series = 0) const;
+		bool joins(int track) const; // the dice of the sequencer throw it
 
 	private:
 		DrawPlan plan(const DrawPlan::Order &asked) const;
