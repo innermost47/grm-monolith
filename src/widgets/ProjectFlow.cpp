@@ -85,7 +85,7 @@ void ProjectFlow::resume(Then then)
 	}
 	auto shown = std::make_unique<Modal>("Resume the last session?");
 	shown->setMessage("The session the composer left " + (project.hasFile() ? "has changes that are not in " + quoted(project.name()) : juce::String("was never saved")) +
-					  ". Closing this window brings it back as it was. The composer can also start with four silent bodies.");
+					  ". Closing this window brings it back as it was. The composer can also start an empty project with only the first module on.");
 	shown->addButton("Resume", std::move(then));
 	shown->addButton("Start empty", [this] { start(instrument::ProjectStarts::all().front()); }); // which offers to save it first
 	shown->addButton("Go back");

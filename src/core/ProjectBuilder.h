@@ -8,7 +8,7 @@ class GrmMonolithAudioProcessor;
 
 namespace instrument
 {
-	// Puts a whole new session in the window: silent bodies, some instruments side by side, or a song. The controllers stay on
+	// Puts a whole new session in the window: a single active module, some instruments side by side, or a song. The controllers stay on
 	// the desk: what they turn is learned once. Message thread only.
 	class ProjectBuilder
 	{

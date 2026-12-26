@@ -237,7 +237,8 @@ namespace
 	int emptyAndUnsaved(const juce::File &folder)
 	{
 		Alone app(folder);
-		app.project().start(instrument::ProjectStarts::all().front()); // four silent bodies
+		app.project().start(instrument::ProjectStarts::all().front());
+		set(app.processor->getAPVTS(), "m1_power", 0.0f); // Visit also works with every module silent.
 		set(app.processor->getAPVTS(), "m1_hardness", 0.9f);
 		flushChanges();
 		auto editor = app.open();

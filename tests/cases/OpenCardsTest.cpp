@@ -22,38 +22,26 @@ namespace grmtest
 		ViewState view;
 		OpenCards cards(view.cards, SIX);
 
-		check(cards.open(0b000101) == 0b000101, "a module that is on is open, one that is off is folded");
-		check(cards.open(0b111111) == 0b001111, "four at the most, the first ones");
-		check(cards.open(0) == 0b000001, "always one");
+		check(cards.open() == 0b001111, "the first four are open by default");
+		cards.unfold(5);
+		check(cards.open() == 0b100111, "a fifth takes the room of the last one");
+		cards.unfold(4);
+		cards.unfold(3);
+		cards.unfold(0);
+		check(cards.open() == 0b111001, "those a hand opened stay");
+		cards.unfold(2);
+		cards.unfold(1);
+		check(cards.isOpen(1) && cards.isOpen(2) && !cards.isOpen(5), "the one opened longest ago gives its room");
 
-		cards.unfold(1, 0b000101);
-		check(cards.open(0b000101) == 0b000111, "a hand opens one that is off");
-		cards.fold(1, 0b000101);
-		check(cards.open(0b000101) == 0b000101, "and folds it again");
-		cards.fold(0, 0b000101);
-		check(cards.open(0b000101) == 0b000100, "a hand folds one that is on");
-		cards.fold(2, 0b000101);
-		check(cards.open(0b000101) == 0b000010, "with every module that sounds folded, another is open");
-		cards.unfold(0, 0b000101);
-		cards.unfold(2, 0b000101);
-		check(cards.open(0b000101) == 0b000101 && cards.open(0b000100) == 0b000100, "opened again, they follow their switches as before");
-
-		// Six that sound: the fifth takes the room of the last one no hand opened, then of the one opened longest ago.
-		constexpr unsigned ALL = 0b111111;
-		cards.unfold(5, ALL);
-		check(cards.open(ALL) == 0b100111, "a fifth takes the room of the last one");
-		cards.unfold(4, ALL);
-		cards.unfold(3, ALL);
-		cards.unfold(0, ALL);
-		check(cards.open(ALL) == 0b111001, "those a hand opened stay");
-		cards.unfold(2, ALL);
-		cards.unfold(1, ALL);
-		check(cards.isOpen(1, ALL) && cards.isOpen(2, ALL) && !cards.isOpen(5, ALL), "the one opened longest ago gives its room");
-
+		cards.fold(1);
+		check(!cards.isOpen(1), "a folded card stays out of the layout");
 		const auto kept = ViewMemory::toXml(view);
 		ViewState again;
 		ViewMemory::fromXml(*kept, again);
-		check(OpenCards(again.cards, SIX).open(ALL) == cards.open(ALL), "a session keeps them");
+		check(OpenCards(again.cards, SIX).open() == cards.open(), "a session keeps them");
+		for (int p = 0; p < SIX; ++p)
+			cards.fold(p);
+		check(cards.open() == 1u, "even an all-folded session shows one card");
 		return ok;
 	}
 }

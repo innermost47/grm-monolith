@@ -5,6 +5,7 @@
 #include "core/DemoSongs.h"
 #include "core/InstrumentBuilder.h"
 #include "core/KnobWriter.h"
+#include "core/ModulePower.hpp"
 #include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
@@ -49,7 +50,11 @@ namespace instrument
 				knobs.place("pan", ProjectStarts::PANS[m]);
 			}
 			else
-				knobs.place("geom", GEOM_OFF);
+			{
+				const bool first = m == 0 && from.preset == nullptr;
+				knobs.place("geom", first ? power::FIRST_BODIES[m] : static_cast<int>(GEOM_OFF));
+				knobs.place(power::ID, first ? 1.0 : 0.0);
+			}
 		}
 		settle();
 	}

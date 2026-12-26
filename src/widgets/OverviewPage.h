@@ -9,7 +9,7 @@
 #include "RoomCard.h"
 #include "SympathyGraph.h"
 
-// The page one plays from: the modules side by side, those that are off folded into a column, then who listens to whom and the room.
+// The page one plays from: the modules side by side, each foldable into a column, then who listens to whom and the room.
 class OverviewPage final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -19,15 +19,12 @@ public:
 
 private:
 	void frame(double elapsedSeconds) override;
-	unsigned powered() const; // one bit for each module that is on
-	void turned(int module, bool on);
 	void unfold(int module);
 	void lay();
 
 	UiContext &ui;
 	instrument::OpenCards open;
 	unsigned shown = 0; // one bit for each card that is open
-	int heard = -1;		// the version of the modules
 	std::vector<std::unique_ptr<ModuleCard>> cards;
 	std::vector<std::unique_ptr<ModuleFold>> folds;
 	SympathyGraph sympathy;

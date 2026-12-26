@@ -12,7 +12,7 @@ namespace instrument
 	{
 		struct Instrument
 		{
-			const char *preset = nullptr; // nullptr: a silent body
+			const char *preset = nullptr; // nullptr: the first module starts on, the others off
 			int module = 0;				  // of that preset
 		};
 		const char *name;

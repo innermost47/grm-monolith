@@ -77,13 +77,27 @@ int main(int argc, char **argv)
 			return missing(__LINE__);
 		const int width = card(0)->getWidth();
 		picture("four");
-		power(3, 0.0f);
+		const auto click = [&](juce::Component &target)
+		{
+			const bool sent = clickWindow(target, target.getLocalBounds().getCentre().toFloat(), 1);
+			frames(editor);
+			return sent;
+		};
+		check(click(card(3)->getPower()) && state.getRawParameterValue("m4_power")->load() == 0.0f &&
+				  card(3) && card(0)->getWidth() == width, "switching off leaves all cards in place");
+		if (!card(3))
+			return missing(__LINE__);
+		auto *arrow = named<juce::Button>(*card(3), "m4_fold_card");
+		if (!arrow || !click(*arrow))
+			return missing(__LINE__);
 		auto *last = fold(3);
-		check(last != nullptr && card(3) == nullptr && last->getWidth() == ModuleFold::WIDTH && card(0)->getWidth() > width, "one that is switched off folds, and the others take its room");
+		check(last != nullptr && card(3) == nullptr && last->getWidth() == ModuleFold::WIDTH && card(0)->getWidth() > width, "the arrow folds a silent module, and the others take its room");
 		picture("three");
 		if (last == nullptr)
 			return missing(__LINE__);
-		dragMouse(*last, {30.0f, 200.0f}, {30.0f, 200.0f});
+		dragWindow(*last, {30.0f, 100.0f}, {-60.0f, 0.0f});
+		check(fold(3) == last, "releasing outside the column cancels opening");
+		click(*last);
 		frames(editor);
 		check(card(3) != nullptr && fold(3) == nullptr && view.module.load() == 3, "a click opens it, switched off as it is");
 		check(press(*card(3), "m4_fold_card") && card(3) == nullptr && fold(3) != nullptr, "its card folds again");
@@ -92,25 +106,26 @@ int main(int argc, char **argv)
 		juce::MemoryBlock saved;
 		processor->getStateInformation(saved);
 		view.cards[0].store(0);
+		frames(editor);
 		processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 		frames(editor);
 		check(fold(0) != nullptr && card(1) != nullptr, "a session keeps what is folded");
-		auto &turn = fold(3)->getPower();
-		turn.setToggleState(false, juce::dontSendNotification);
-		static_cast<juce::Button &>(turn).triggerClick();
-		frames(editor, 6);
-		check(state.getRawParameterValue("m4_power")->load() == 1.0f && card(3) != nullptr, "switched on by hand, a folded module opens");
+		if (!fold(3))
+			return missing(__LINE__);
+		check(click(fold(3)->getPower()) && state.getRawParameterValue("m4_power")->load() == 1.0f &&
+				  fold(3), "switching on leaves the column folded");
 		for (int m = 1; m < NUM_MODULES; ++m)
 			power(m, 0.0f);
-		power(0, 1.0f);
-		check((card(0) != nullptr) != (fold(0) != nullptr), "each is there once");
-		view.cards[0].store(0);
-		for (auto &one : view.cards)
-			one.store(0);
+		check(fold(0) && card(1) && card(2) && fold(3), "host changes leave the layout alone");
+		if (!card(2) || !press(*card(2), "m3_fold_card"))
+			return missing(__LINE__);
 		showView(*processor, editor, MainView::Focus);
 		showView(*processor, editor, MainView::Overview);
-		check(card(0) != nullptr && card(0)->getWidth() > 2 * width && fold(1) && fold(2) && fold(3), "one alone has all the room");
+		check(card(1) && card(1)->getWidth() > 2 * width && fold(0) && fold(2) && fold(3), "one alone has all the room");
 		picture("one");
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (auto *column = fold(m))
+				click(*column);
 		for (int m = 1; m < NUM_MODULES; ++m)
 			power(m, 1.0f);
 	}

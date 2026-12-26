@@ -13,14 +13,12 @@ OverviewPage::OverviewPage(UiContext &context) : ui(context), open(context.view.
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		cards.push_back(std::make_unique<ModuleCard>(ui, m));
-		cards.back()->getPower().onTurn = [this, m](bool on) { turned(m, on); };
 		cards.back()->onFold = [this, m]
 		{
-			open.fold(m, powered());
+			open.fold(m);
 			lay();
 		};
 		folds.push_back(std::make_unique<ModuleFold>(ui, m));
-		folds.back()->getPower().onTurn = [this, m](bool on) { turned(m, on); };
 		folds.back()->onOpen = [this, m] { unfold(m); };
 		addChildComponent(*cards.back());
 		addChildComponent(*folds.back());
@@ -32,31 +30,17 @@ OverviewPage::OverviewPage(UiContext &context) : ui(context), open(context.view.
 
 OverviewPage::~OverviewPage() { ui.frames.remove(this); }
 
-unsigned OverviewPage::powered() const
-{
-	unsigned on = 0;
-	for (int m = 0; m < instrument::NUM_MODULES; ++m)
-		on |= ui.modules.of(m).bodyOff() ? 0u : 1u << m;
-	return on;
-}
-
-void OverviewPage::turned(int module, bool on)
-{
-	on ? open.unfold(module, powered()) : open.fold(module, powered());
-	lay();
-}
-
 void OverviewPage::unfold(int module)
 {
 	ui.view.module.store(module); // every view shows the module that is worked on
-	open.unfold(module, powered());
+	open.unfold(module);
 	lay();
 }
 
 void OverviewPage::frame(double)
 {
-	// A preset, a scene or a host turns the switches too.
-	if (isShowing() && std::exchange(heard, ui.modules.version()) != ui.modules.version() && open.open(powered()) != shown)
+	// Restoring a session can change the layout without changing the sound.
+	if (isShowing() && open.open() != shown)
 		lay();
 }
 
@@ -66,7 +50,7 @@ void OverviewPage::lay()
 {
 	auto area = getLocalBounds();
 	auto side = area.removeFromRight(SIDE);
-	shown = open.open(powered());
+	shown = open.open();
 	int cardsOpen = 0;
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		cardsOpen += static_cast<int>(shown >> m & 1u);

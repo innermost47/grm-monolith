@@ -3,10 +3,13 @@
 #include "core/DemoSongs.h"
 #include "support/Application.hpp"
 #include "support/EditorHarness.hpp"
+#include "support/VirtualKeyboard.hpp"
+#include "core/ModulePower.hpp"
 #include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
 #include "core/ProjectManager.h"
 #include "widgets/ControllerMenu.h"
+#include "widgets/ModuleCard.h"
 #include "widgets/home/HomePanel.h"
 #include "widgets/home/RecentLine.h"
 
@@ -89,7 +92,7 @@ namespace
 				if (!held((from.preset != nullptr) == sound.has_value(), __LINE__))
 					return 1;
 				const float body = app.read((prefix + "geom").c_str());
-				if (!held(sound ? body > 0.0f && alike(*sound, instrument::ModuleSounds::capture(app.state(), m)) : body == 0.0f, __LINE__))
+				if (!held(sound ? body > 0.0f && alike(*sound, instrument::ModuleSounds::capture(app.state(), m)) : (m == 0 ? body == instrument::power::FIRST_BODIES[m] : body == 0.0f), __LINE__))
 				{
 					std::printf("  %s, module %d\n", start.name, m + 1);
 					return 1;
@@ -285,6 +288,7 @@ namespace
 		for (const bool empty : {false, true})
 		{
 			GrmMonolithPluginEditor editor(*app.processor);
+			openAside(editor);
 			frames(editor);
 			const auto home = [&editor] { return named<HomePanel>(editor, "Home"); };
 			const auto dialog = [&editor] { return findVisible<Modal>(editor, [](const Modal &m) { return !m.isDismissed(); }); };
@@ -304,6 +308,8 @@ namespace
 				frames(editor);
 				if (!held(home() == nullptr && std::abs(app.read("m1_hardness") - 0.61f) < 1e-6f && app.project().isModified(), __LINE__))
 					return 1;
+				if (!held(press(editor, "m2_fold_card"), __LINE__))
+					return 1;
 				// Opened by a hand, it lies over what one was doing: it closes without a word.
 				press(editor, "Home");
 				if (!held(home() != nullptr && named<juce::Button>(*home(), "Resume unsaved session") == nullptr, __LINE__))
@@ -315,11 +321,23 @@ namespace
 				continue;
 			}
 			button(*dialog(), "Start empty")->onClick();
-			if (!held(dialog() != nullptr && app.read("m1_geom") != 0.0f, __LINE__)) // nothing is lost without a word
+			if (!held(dialog() != nullptr && std::abs(app.read("m1_hardness") - 0.61f) < 1e-6f, __LINE__)) // nothing is lost without a word
 				return 1;
 			button(*dialog(), "Don't save")->onClick();
 			frames(editor);
-			if (!held(home() == nullptr && app.read("m1_geom") == 0.0f && !app.project().isModified(), __LINE__))
+			if (!held(home() == nullptr && !app.project().isModified(), __LINE__))
+				return 1;
+			for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			{
+				auto *card = named<ModuleCard>(editor, juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "card");
+				if (!held(card && card->getPower().getToggleState() == (m == 0), __LINE__))
+					return 1;
+			}
+			grmtest::VirtualKeyboard keys(*app.processor);
+			keys.settle();
+			keys.listen();
+			keys.tap(60);
+			if (!held(keys.level(0.0, 0.1) > -90.0, __LINE__))
 				return 1;
 		}
 		return 0;

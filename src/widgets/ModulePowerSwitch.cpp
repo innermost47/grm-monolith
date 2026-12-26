@@ -43,11 +43,8 @@ void ModulePowerSwitch::switchOn()
 
 void ModulePowerSwitch::clicked()
 {
-	const bool wanted = !getToggleState();
-	if (wanted)
+	if (!getToggleState())
 		switchOn();
 	else
 		powerLink.setValueAsCompleteGesture(0.0f);
-	if (onTurn)
-		onTurn(wanted);
 }
