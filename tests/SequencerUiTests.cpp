@@ -226,6 +226,17 @@ int main()
 		check(!data.phrases.enabled({here, 1}) && line().curve(instrument::LfoPitch).empty() && !named<PhraseEditor>(*w.editor, "Phrase editor"), "its steps are in the lane, unbent");
 		enterRoll(*w.editor, 1, "Drone roll");
 		check(line().drone && !line().curve(instrument::LfoPitch).empty(), "and the line is found again");
+		auto &view = w.processor->viewState();
+		const auto height = named<SequencerDock>(*w.editor, "Sequencer dock")->getHeight();
+		const int saved = view.stepsHeight.exchange(height);
+		auto *close = named<juce::Button>(*w.editor, "Close");
+		check(close && clickWindow(*close, close->getLocalBounds().toFloat().getCentre(), 1), "click Close after drawing a drone");
+		frames(*w.editor);
+		if (!openRoll() && w.lined(0) && shown(1) && w.lined(2) && w.lined(3))
+			check(press(*w.editor, "m2_phrase") && openRoll() && !line().curve(instrument::LfoPitch).empty(), "the same height also allows the drone to reopen with its curve");
+		else
+			return missing(__LINE__);
+		view.stepsHeight.store(saved);
 		press(*w.editor, "Roll");
 		press(*w.editor, "Use Steps");
 	}

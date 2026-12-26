@@ -14,7 +14,7 @@ namespace
 	constexpr int MARGIN = 12, GAP = 10, TOP = 64;
 	constexpr int LEAST_PAGE = 250; // px: a view can be read down to this height
 	constexpr int GRIP = 16;		// px
-	constexpr const char *ENTER_TIP = "Enter full screen (F11)", *LEAVE_TIP = "Return to window (Esc or F11)";
+	constexpr const char *ENTER_TIP = "Enter full screen (F11)", *LEAVE_TIP = "Return to window (F11)";
 }
 
 Desk::Desk(UiContext &context, ProjectFlow *flow, std::function<void()> fullScreen)

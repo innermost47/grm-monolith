@@ -149,10 +149,25 @@ int main()
     auto *screen = screenButton(editor);
     if (!screen || screen->getShownIcon() != ui::IconId::enterFullscreen) return missing(__LINE__);
     const auto normalTip = screen->getTooltip();
-    screen->onClick();
+    const auto clickScreen = [&]
+    {
+        return clickWindow(*screen, screen->getLocalBounds().toFloat().getCentre(), 1);
+    };
+    const auto escape = [&]
+    {
+        window.getPeer()->handleKeyPress(juce::KeyPress(juce::KeyPress::escapeKey));
+        flushChanges();
+    };
+    ok &= held(clickScreen(), __LINE__);
     ok &= held(window.isFullScreen() && screen->getShownIcon() == ui::IconId::leaveFullscreen, __LINE__);
-    ok &= held(screen->getTooltip().contains("Esc"), __LINE__);
-    screen->onClick();
+    ok &= held(screen->getTooltip().contains("F11") && !screen->getTooltip().contains("Esc"), __LINE__);
+    editor.grabKeyboardFocus();
+    escape();
+    ok &= held(window.isFullScreen(), __LINE__);
+    ok &= held(press(editor, "Home") && named<HomePanel>(editor, "Home"), __LINE__);
+    escape();
+    ok &= held(!named<HomePanel>(editor, "Home") && window.isFullScreen(), __LINE__);
+    ok &= held(clickScreen(), __LINE__);
     ok &= held(!window.isFullScreen() && screen->getShownIcon() == ui::IconId::enterFullscreen, __LINE__);
     ok &= held(window.getBounds() == previous, __LINE__);
     window.setBounds(80, 65, 960, 550);
@@ -175,7 +190,10 @@ int main()
     ok &= held(screen->getShownIcon() == ui::IconId::leaveFullscreen, __LINE__);
     if (capture)
         ok &= held(preview(window, "build/display-work-area.png"), __LINE__);
-    ok &= held(editor.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)), __LINE__);
+    editor.grabKeyboardFocus();
+    escape();
+    ok &= held(window.isFullScreen(), __LINE__);
+    ok &= held(editor.keyPressed(juce::KeyPress(juce::KeyPress::F11Key)), __LINE__);
     flushChanges();
     ok &= held(!window.isFullScreen() && window.getBounds() == resized, __LINE__);
     ok &= held(screen->getShownIcon() == ui::IconId::enterFullscreen && screen->getTooltip() == normalTip, __LINE__);

@@ -84,17 +84,15 @@ SequencerDock::SequencerDock(UiContext &context)
 	};
 	addAndMakeVisible(tracks);
 	addChildComponent(phraseEditor);
-	phraseEditor.onClose = [this]
+	phraseEditor.onClose = phraseEditor.onResize = [this]
 	{
-		rollReturns = false;
+		if (!phraseEditor.isOpen())
+			rollReturns = false;
 		if (onHeightChange)
 			onHeightChange();
-		repaint();
-	};
-	phraseEditor.onResize = [this]
-	{
-		if (onHeightChange)
-			onHeightChange();
+		// Equal dock heights leave the bounds unchanged, so JUCE skips resized().
+		if (tracks.isVisible() == phraseEditor.isOpen())
+			resized();
 	};
 	// A curve that needs more than the notes can give pulls the edge of the panel with its own.
 	phraseEditor.getCurves().onTake = [this] { if (getEdge().onTake) getEdge().onTake(); };

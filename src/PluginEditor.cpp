@@ -160,7 +160,7 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 		learn.cancelLearn();
 		return true;
 	}
-	if (!host && (key == juce::KeyPress::F11Key || (key == juce::KeyPress::escapeKey && isFullScreen())))
+	if (!host && key == juce::KeyPress::F11Key)
 	{
 		toggleFullScreen();
 		return true;
