@@ -4,7 +4,6 @@
 #include <array>
 #include <optional>
 #include <vector>
-#include "core/RewriteTurns.h"
 #include "models/PhraseTouch.hpp"
 #include "models/Phrase.hpp"
 #include "models/TakeRules.hpp"
@@ -16,6 +15,7 @@ namespace instrument
 	class PhraseTake
 	{
 	public:
+		static void erase(Phrase &phrase, double from, double to);
 		void obey(const TakeRules &wanted) { rules = wanted; }
 		bool holds(int note) const { return keys[static_cast<std::size_t>(note & 127)].has_value(); }
 		void add(const PhraseTouch &touch, Phrase &phrase); // to be arranged once all are added
@@ -54,13 +54,12 @@ namespace instrument
 			PhraseNote note;
 			double song = 0.0;
 		};
-		void begin(const PhraseTouch &touch, Phrase &phrase); // a note: the grid of the take, then the bar it starts again
+		void begin(const PhraseTouch &touch, Phrase &phrase);
 		void write(const Waiting &stroke, Phrase &phrase);
 		std::array<Stroke, LfoRateBase> strokes;
 		std::array<std::optional<Key>, 128> keys;
 		std::vector<Played> played;
 		TakeRules rules;
-		RewriteTurns turns;
 		std::vector<Waiting> waiting;
 		double lastPosition = 0.0, lastSong = 0.0;
 	};

@@ -15,7 +15,7 @@ namespace instrument
 	{
 		finish();
 		rolling = false;
-		tape.listenTo(listeners());
+		listen();
 		tape.arm(true);
 		open();
 	}
@@ -37,14 +37,19 @@ namespace instrument
 		return (armed != 0u ? armed : 1u << processor.viewState().module.load()) & ~alone;
 	}
 
+	void SequencerTake::listen()
+	{
+		const auto &view = processor.viewState();
+		tape.rewrite(view.recordRewrites.load() ? view.rewriteMode.load() : -1, view.recordGrid.load());
+		tape.listenTo(listeners());
+	}
+
 	TakeRules SequencerTake::rulesOf(int track) const
 	{
 		const auto &view = processor.viewState();
 		const auto grid = data.trackGrid(patterns[static_cast<std::size_t>(track)]);
 		TakeRules rules;
-		rules.rewrites = view.recordRewrites.load();
 		rules.strokes = track < place::SEATED && DrumKit(processor, track).plays();
-		rules.bar = grid.barQuarters();
 		rules.grid.triplets = grid.triplets;
 		if (view.recordGrid.load())
 			rules.grid.grid = grid.quarters() * (grid.triplets ? 1.5 : 1.0); // three in the time of two
@@ -103,6 +108,16 @@ namespace instrument
 		while (tape.pull(touch))
 		{
 			const auto t = static_cast<std::size_t>(touch.track);
+			if (touch.target == PhraseTouch::ERASE_STEP || touch.target == PhraseTouch::ERASE_NOTES)
+			{
+				if (touch.pattern != patterns[t].index())
+					continue;
+				if (touch.target == PhraseTouch::ERASE_STEP)
+					steps[t].erase(touch.note, data);
+				else
+					PhraseTake::erase(edit(t), touch.position, touch.through);
+				continue;
+			}
 			const bool key = touch.target == LfoNone, pressed = key && touch.value > 0.0f;
 			if (key && (!pressed || !data.phrases.enabled(patterns[t]))) // a key is let go where it was pressed
 				steps[t].add(touch, rulesOf(touch.track), data);
@@ -170,7 +185,7 @@ namespace instrument
 	{
 		if (!isOn())
 			return;
-		tape.listenTo(listeners());
+		listen();
 		const bool playing = data.heardOn(0).valid();
 		bool another = false;
 		for (int t = 0; t < SEQ_TRACKS && playing; ++t)

@@ -455,7 +455,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			const auto e = sequencerPlayer.event(nextStep++);
 			const int boundary = scheduleStart + e.sampleOffset;
 			renderUntil(boundary);
-			sequencerPlayer.playStep(sequencer, engine, e, scenesMode);
+			sequencerPlayer.playStep(sequencer, engine, e, scenesMode, &phraseRecorder);
 			const int launched = sequencer.playingScene.load();
 			if (launched < 0 || launched == clockScene)
 				continue;

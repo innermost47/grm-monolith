@@ -40,7 +40,7 @@ namespace instrument
 			double sentence = 0.0; // where what it plays leaves time to breathe, past the end of the loop when it goes on there
 			double struck = NOTHING; // up to where the strokes on the open strings have been played
 		};
-		void play(int track, double elapsed, Engine &engine);
+		void play(int track, double elapsed, Engine &engine, double perSample = 0.0);
 		void slide(int track, const PhraseNote *note, bool turned, Engine &engine); // the one voice of a line
 		void readSentence(int track, double position);
 		bool plays(int track, const Engine &engine) const;

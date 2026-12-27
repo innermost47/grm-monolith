@@ -5,7 +5,6 @@
 #include <map>
 #include <optional>
 #include <vector>
-#include "core/RewriteTurns.h"
 #include "models/PhraseTouch.hpp"
 #include "models/SequencerData.h"
 #include "models/StepValues.hpp"
@@ -19,6 +18,7 @@ namespace instrument
 	{
 	public:
 		void open(PatternId written) { pattern = written; }
+		void erase(int step, SequencerData &data);
 		void add(const PhraseTouch &touch, const TakeRules &rules, SequencerData &data);
 		void follow(int playhead, SequencerData &data); // the step that plays, -1 for none
 		// Closes what is held. The pattern is given back as it was; what the take made of it comes out, by step.
@@ -33,12 +33,11 @@ namespace instrument
 			bool held = true, written = false, hold = false;
 		};
 		static constexpr double HOLDS = 1.5; // steps: a longer note is a held one
-		void press(const PhraseTouch &touch, const TakeRules &rules, SequencerData &data);
+		void press(const PhraseTouch &touch, SequencerData &data);
 		void write(Note &note, SequencerData &data);
 		void change(int step, const StepValues &values, SequencerData &data);
 		PatternId pattern;
 		std::vector<Note> notes; // those that wait, or are held
 		std::map<int, StepValues> before;
-		RewriteTurns turns;
 	};
 }

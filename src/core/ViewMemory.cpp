@@ -63,6 +63,7 @@ namespace instrument
 			flag("bodyPlayed", s.bodyPlayed);
 			flag("mixer", s.mixer);
 			flag("recordRewrites", s.recordRewrites);
+			number("rewriteMode", s.rewriteMode, static_cast<int>(RewriteMode::Count));
 			flag("recordGrid", s.recordGrid);
 		}
 	}
@@ -110,6 +111,7 @@ namespace instrument
 		state.roomSubject.store(0);
 		state.homeTab.store(0);
 		state.trackScroll.store(0);
+		state.rewriteMode.store(static_cast<int>(RewriteMode::Bar));
 		visit(state, [&](const char *name, std::atomic<int> &value, int end)
 			  {
 				  const int kept = xml.getIntAttribute(name, value.load());

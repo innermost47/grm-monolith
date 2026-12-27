@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SequencerPlayer.h"
+#include "core/PhraseRecorder.h"
 #include <utility>
 
 namespace instrument
@@ -68,7 +69,7 @@ namespace instrument
 			sounds->request(launcher.next()); // solve before the next sequencer step
 	}
 
-	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode)
+	void SequencerPlayer::playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode, PhraseRecorder *recorder)
 	{
 		const int step = event.step;
 		const bool bar = step % barSteps == 0; // what was asked for starts there, wherever its scene stands
@@ -135,7 +136,8 @@ namespace instrument
 				continue;
 			}
 			const auto &s = written.steps(pattern)[static_cast<size_t>(place)];
-			const bool enabled = data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
+			const bool erased = recorder && recorder->armed() && recorder->sweepStep(pattern, place, event.ppq - cue.origin(t), data.trackGrid(pattern));
+			const bool enabled = !erased && data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
 			const bool strikes = enabled && s.gate.load() && engine.strikes(t, s.note.load());
 			if (strikes)
 				engine.strikeSequencerModule(t, s.note.load(), s.velocity.load()); // beside the melody: a rest for it

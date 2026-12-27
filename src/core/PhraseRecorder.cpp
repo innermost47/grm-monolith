@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PhraseRecorder.h"
+#include <algorithm>
+#include <cmath>
 #include <utility>
+#include "core/Quantizer.h"
 
 namespace instrument
 {
@@ -12,7 +15,57 @@ namespace instrument
 		while (pull(left))
 		{
 		}
+		++revision;
 		taking.store(on, std::memory_order_release);
+	}
+
+	void PhraseRecorder::rewrite(int mode, bool grid)
+	{
+		useGrid.store(grid);
+		if (rewriteMode.exchange(mode) != mode)
+			++revision;
+	}
+
+	bool PhraseRecorder::rewriting(int track) const
+	{
+		return armed() && rewriteMode.load() >= 0 && (listening.load() & (1u << track)) != 0;
+	}
+
+	bool PhraseRecorder::sweepStep(PatternId id, int step, double song, const SequencerGrid &grid)
+	{
+		if (!rewriting(id.track))
+			return false;
+		auto &turns = tracks[static_cast<std::size_t>(id.track)].turns;
+		turns.mode = static_cast<RewriteMode>(rewriteMode.load());
+		turns.prepare(revision.load(), id.index(), song, step * grid.quarters(), grid.barQuarters(), grid.count() * grid.quarters());
+		if (!turns.active(song))
+			return false;
+		push({PhraseTouch::ERASE_STEP, 0.0, song, 0.0f, step, id.track, false, id.index()});
+		return true;
+	}
+
+	bool PhraseRecorder::sweepRoll(PatternId id, double song, double position, double perSample, const SequencerGrid &grid, const Phrase &phrase)
+	{
+		auto &track = tracks[static_cast<std::size_t>(id.track)];
+		track.writable = rewriting(id.track) && position >= 0.0 && (!phrase.enabled || (!phrase.drone && !phrase.locked[NOTE_LANE]));
+		if (!track.writable)
+			return false;
+		const double end = phrase.enabled ? (phrase.looping() ? phrase.loopEnd : phrase.length) : grid.count() * grid.quarters();
+		track.loopStart = phrase.enabled && phrase.looping() ? phrase.loopStart : 0.0;
+		track.place = phrase.enabled ? position : std::fmod(song, end);
+		track.grid = phrase.enabled ? phrase.quantize : Quantize{};
+		if (!track.grid.on() && (!phrase.enabled || useGrid.load()))
+			track.grid.grid = grid.quarters();
+		track.turns.mode = static_cast<RewriteMode>(rewriteMode.load());
+		track.turns.prepare(revision.load(), id.index(), song, track.place, grid.barQuarters(), end);
+		if (!phrase.enabled || !track.turns.active(song))
+			return false;
+		// The renderer splits at each attack. Only cross this sample, even after a transport seek.
+		const auto &notes = phrase.notes;
+		const auto first = std::upper_bound(notes.begin(), notes.end(), position - perSample, [](double at, const auto &n) { return at < n.start; });
+		if (first != notes.end() && first->start <= position)
+			push({PhraseTouch::ERASE_NOTES, first->start, song, 0.0f, 0, id.track, false, id.index(), position});
+		return true;
 	}
 
 	bool PhraseRecorder::pull(PhraseTouch &touch)
@@ -90,7 +143,15 @@ namespace instrument
 		if (velocity > 0.0f)
 			pressed |= wanted;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			if (const auto &track = tracks[static_cast<std::size_t>(t)]; (told >> t & 1u) != 0 && track.rolling)
-				push({LfoNone, track.position, track.song, velocity, note, t});
+			if (auto &track = tracks[static_cast<std::size_t>(t)]; (told >> t & 1u) != 0 && track.rolling)
+			{
+				bool first = false;
+				if (velocity > 0.0f && track.writable && rewriting(t))
+				{
+					const double snapped = track.grid.on() ? Quantizer::nearest(track.grid, track.place) : track.place;
+					first = track.turns.start(track.place, snapped, track.loopStart);
+				}
+				push({LfoNone, track.position, track.song, velocity, note, t, first});
+			}
 	}
 }

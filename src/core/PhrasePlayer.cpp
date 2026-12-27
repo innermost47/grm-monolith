@@ -64,11 +64,13 @@ namespace instrument
 		return sung;
 	}
 
-	void PhrasePlayer::play(int t, double elapsed, Engine &engine)
+	void PhrasePlayer::play(int t, double elapsed, Engine &engine, double perSample)
 	{
 		auto &track = tracks[static_cast<std::size_t>(t)];
 		const double position = track.phrase != nullptr ? track.phrase->fold(elapsed) : -1.0;
-		const auto *note = listen(t, position, engine);
+		const bool erased = recorder && recorder->armed() && track.phrase &&
+							recorder->sweepRoll(track.pattern, elapsed, position, perSample, data.trackGrid(track.pattern), *track.phrase);
+		const auto *note = erased ? nullptr : listen(t, position, engine);
 		const bool turned = track.fresh || position < track.position; // the loop came round, or the song moved back
 		const double since = std::exchange(track.position, position);
 		const bool together = track.phrase != nullptr && track.phrase->together();
@@ -155,7 +157,7 @@ namespace instrument
 				if (phrase == nullptr)
 					continue;
 				const double elapsed = now - cue.origin(t);
-				play(t, elapsed, engine);
+				play(t, elapsed, engine, perSample);
 				const double position = phrase->fold(elapsed);
 				if (recorder != nullptr)
 					recorder->watch(t, position, elapsed, data.knobs.writes.load(std::memory_order_acquire));

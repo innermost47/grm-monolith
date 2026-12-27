@@ -33,26 +33,25 @@ namespace instrument
 				write(note, data);
 		}
 		if (touch.value > 0.0f)
-			press(touch, rules, data);
+			press(touch, data);
 		notes.erase(std::remove_if(notes.begin(), notes.end(), [](const Note &note) { return note.written && !note.held; }), notes.end());
 	}
 
-	void StepTake::press(const PhraseTouch &touch, const TakeRules &rules, SequencerData &data)
+	void StepTake::erase(int step, SequencerData &data)
+	{
+		auto blank = PatternBank::read(std::as_const(data).steps(pattern)[static_cast<std::size_t>(step)]);
+		if (blank.gate || blank.hold || blank.slide)
+		{
+			blank.gate = blank.hold = blank.slide = false;
+			change(step, blank, data);
+		}
+	}
+
+	void StepTake::press(const PhraseTouch &touch, SequencerData &data)
 	{
 		const auto grid = data.trackGrid(pattern);
 		const auto turn = std::max(0ll, std::llround(touch.song / grid.quarters())); // steps, since the song began
-		const int step = static_cast<int>(turn % grid.count()), perBar = std::max(1, static_cast<int>(std::lround(rules.bar / grid.quarters()))), bar = step / perBar;
-		if (rules.rewrites && turns.enters(bar, static_cast<double>(turn - step % perBar) * grid.quarters()))
-		{
-			for (int s = bar * perBar; s < std::min((bar + 1) * perBar, grid.count()); ++s)
-			{
-				auto blank = PatternBank::read(std::as_const(data).steps(pattern)[static_cast<std::size_t>(s)]);
-				blank.gate = blank.hold = blank.slide = false;
-				change(s, blank, data);
-			}
-			for (auto &note : notes) // played in the turn before, not written yet
-				note.written |= note.step / perBar == bar;
-		}
+		const int step = static_cast<int>(turn % grid.count());
 		notes.push_back({step, touch.note, within(touch.note), touch.value, touch.song});
 	}
 
@@ -93,7 +92,6 @@ namespace instrument
 			if (!note.written)
 				write(note, data);
 		notes.clear();
-		turns.clear();
 		std::map<int, StepValues> taken;
 		for (const auto &[step, was] : std::exchange(before, {}))
 		{

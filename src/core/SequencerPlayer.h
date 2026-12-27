@@ -13,6 +13,8 @@
 
 namespace instrument
 {
+	class PhraseRecorder;
+
 	// Turns the transport into sample-accurate sequencer steps and plays them on the engine. A step's note
 	// lasts until the next step boundary (bowed, blown and sung notes sustain for the whole step); a slide ties it
 	// to the next played note, which glides in without a new attack. In the notes' MIDI mode it plays the edited
@@ -33,7 +35,7 @@ namespace instrument
 		// At a bar, a track goes to the pattern that was chosen for it (PatternCue).
 		// Plays every audible (see SequencerData), gated track of `step` in the scene of the MIDI mode: a track tied
 		// by the previous step's slide glides to its new note, the others release their note and trigger the new one.
-		void playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode);
+		void playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode, PhraseRecorder *recorder = nullptr);
 
 		// The scenes' mode: a key launches immediately, or queues for the next bar in Live mode.
 		void sceneKey(int note, bool pressed, SequencerData &data, Engine &engine);

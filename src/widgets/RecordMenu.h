@@ -4,14 +4,14 @@
 #include "IconButton.h"
 #include "UiContext.h"
 
-// Beside Rec: whether what the hands play is added to the bars, or starts them again, and whether it goes to the grid.
+// Beside Rec: overdub, when to start replacing notes, and the grid.
 class RecordMenu final : public juce::Component, private FrameClock::Listener
 {
 public:
 	explicit RecordMenu(UiContext &context);
 	~RecordMenu() override;
 
-	enum Item { Overdub = 1, Rewrite, Grid };
+	enum Item { Overdub = 1, Grid, Rewrite }; // Rewrite + RewriteMode
 	juce::PopupMenu choices() const;
 	void take(int item);
 	void resized() override { button.setBounds(getLocalBounds()); }

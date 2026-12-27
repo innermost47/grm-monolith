@@ -30,6 +30,7 @@ namespace instrument
 	private:
 		PatternId played(int track) const; // the one that is heard, or the one that is shown while nothing plays
 		unsigned listeners() const; // the tracks that take the keys, one bit each
+		void listen();
 		TakeRules rulesOf(int track) const;
 		void open();
 		void commit(); // one step of the history, however many times the loop turned

@@ -1,29 +1,51 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <map>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include "models/TakeRules.hpp"
 
 namespace instrument
 {
-	// Which bars a take has started again, and in which turn of the loop: a bar goes once a turn, at the first note the hands play in it.
+	// Audio thread. The end of a pass is in song time, so a pickup can open the NEXT bar or loop.
 	class RewriteTurns
 	{
 	public:
-		// `since`: when this turn of the bar began, quarter notes of the song. True the first time.
-		bool enters(int bar, double since)
+		void prepare(unsigned revision, int id, double song, double position, double bar, double end)
 		{
-			const auto [entry, first] = begun.try_emplace(bar, since);
-			if (first)
-				return true;
-			if (since - entry->second < TURN)
-				return false;
-			entry->second = since;
-			return true;
+			if (revision != generation || (id != pattern && mode != RewriteMode::FirstNote) || (song < last && mode != RewriteMode::FirstNote))
+				until = -1.0;
+			generation = revision;
+			pattern = id;
+			last = song;
+			origin = song - position;
+			length = end;
+			measure = bar;
 		}
-		void clear() { begun.clear(); }
+
+		bool start(double position, double snapped, double loopStart)
+		{
+			const bool first = !active(last);
+			if (mode == RewriteMode::FirstNote)
+				until = std::numeric_limits<double>::infinity();
+			else if (mode != RewriteMode::Always)
+			{
+				const bool pickup = snapped >= length - EPSILON && position < length;
+				const double at = pickup ? loopStart : snapped;
+				const double end = mode == RewriteMode::Loop ? length : std::min(length, (std::floor((at + EPSILON) / measure) + 1.0) * measure);
+				until = std::max(until, origin + end + (pickup ? length - loopStart : 0.0));
+			}
+			return first;
+		}
+
+		bool active(double song) const { return mode == RewriteMode::Always || song + EPSILON < until; }
+		RewriteMode mode = RewriteMode::Bar;
 
 	private:
-		static constexpr double TURN = 0.01; // quarter notes: what rounding may do to one moment
-		std::map<int, double> begun;
+		static constexpr double EPSILON = 1e-6;
+		unsigned generation = 0;
+		int pattern = -1;
+		double last = -1.0, until = -1.0, origin = 0.0, length = 0.0, measure = 1.0;
 	};
 }

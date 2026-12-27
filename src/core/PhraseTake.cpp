@@ -90,16 +90,17 @@ namespace instrument
 			Quantizer::hold(phrase, Phrase::Notes(phrase.notes), false); // what was there does not move
 			phrase.quantize = rules.grid;
 		}
-		if (!rules.rewrites || rules.bar <= 0.0)
-			return;
-		const auto barOf = [this](double place) { return static_cast<int>(std::floor((place + SAME) / rules.bar)); };
 		const double place = placeOf(phrase, touch.position);
-		const bool ahead = place < touch.position - 0.5 * turnOf(phrase); // of the next turn
-		const int bar = barOf(place);
-		if (!turns.enters(bar, touch.song - touch.position + (ahead ? turnOf(phrase) : 0.0) + bar * rules.bar))
+		if (touch.startsRewrite && place <= touch.position && touch.position - place < 0.5 * turnOf(phrase))
+			erase(phrase, place, touch.position);
+	}
+
+	void PhraseTake::erase(Phrase &phrase, double from, double to)
+	{
+		if (!phrase.enabled || phrase.drone || phrase.locked[NOTE_LANE])
 			return;
-		phrase.notes.erase(std::remove_if(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return barOf(n.start) == bar; }), phrase.notes.end());
-		waiting.erase(std::remove_if(waiting.begin(), waiting.end(), [&](const auto &stroke) { return barOf(placeOf(phrase, stroke.position)) == bar; }), waiting.end());
+		auto &notes = phrase.notes;
+		notes.erase(std::remove_if(notes.begin(), notes.end(), [=](const auto &n) { return n.start >= from - SAME && n.start <= to + SAME; }), notes.end());
 	}
 
 	void PhraseTake::release(int note, double position, double song, Phrase &phrase)
@@ -185,7 +186,6 @@ namespace instrument
 		for (const auto &stroke : std::exchange(waiting, {}))
 			write(stroke, phrase);
 		played.clear();
-		turns.clear();
 		phrase.arrange();
 	}
 }

@@ -7,9 +7,14 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "models/LfoTarget.hpp"
 #include "models/PhraseTouch.hpp"
+#include "models/PatternId.hpp"
+#include "models/SequencerGrid.hpp"
+#include "core/RewriteTurns.h"
 
 namespace instrument
 {
+	struct Phrase;
+
 	// Watches the knobs of the modules while their phrases play, from the audio thread: whatever moves them (mouse, MIDI
 	// controller, host) is stamped at its own place, before any smoothing. A knob in the hand is heard instead of its curve;
 	// while a take is on, what it does is handed to the interface without lock.
@@ -23,11 +28,14 @@ namespace instrument
 		void arm(bool on);
 		bool armed() const { return taking.load(std::memory_order_acquire); }
 		void listenTo(unsigned these) { listening.store(these, std::memory_order_relaxed); } // the tracks that take the keys, one bit each
+		void rewrite(int mode, bool grid);
 		bool pull(PhraseTouch &touch);
 		// The mouse holds this knob, or lets it go.
 		void hold(int track, int target, bool on) { held[static_cast<std::size_t>(track)][static_cast<std::size_t>(target)].store(on, std::memory_order_relaxed); }
 
-		// Audio thread.
+		// Audio thread. Suppress the old attack and queue its removal at the same instant.
+		bool sweepStep(PatternId id, int step, double song, const SequencerGrid &grid);
+		bool sweepRoll(PatternId id, double song, double position, double perSample, const SequencerGrid &grid, const Phrase &phrase);
 		void watch(int track, double position, double song, std::uint32_t writes = 0); // KnobsHold::writes: a sound that comes into the knobs is no hand
 		void idle();
 		void key(int note, float velocity, unsigned modules = ~0u); // those it plays
@@ -46,8 +54,16 @@ namespace instrument
 			std::array<float, LfoRateBase> seen{};
 			std::array<double, LfoRateBase> moved{}, told{};
 			std::uint32_t writes = 0;
+			RewriteTurns turns;
+			Quantize grid;
+			double loopStart = 0.0, place = 0.0;
+			bool writable = false;
 		};
 		void push(const PhraseTouch &touch);
+		bool rewriting(int track) const;
+		std::atomic<int> rewriteMode{-1};
+		std::atomic<bool> useGrid{false};
+		std::atomic<unsigned> revision{0};
 		static constexpr int CAPACITY = 4096;
 		Knobs knobs;
 		std::atomic<bool> taking{false};

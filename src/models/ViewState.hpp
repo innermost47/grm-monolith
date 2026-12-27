@@ -7,6 +7,7 @@
 #include <mutex>
 #include "models/PatternId.hpp"
 #include "models/PhraseView.hpp"
+#include "models/TakeRules.hpp"
 #include "core/CoreConstants.hpp"
 #include "core/PlaceConstants.hpp"
 #include "models/LfoTarget.hpp"
@@ -43,7 +44,8 @@ namespace instrument
 		std::atomic<bool> notesHeard{true};				  // those a hand writes, in the rolls and in the steps
 		std::atomic<bool> bodyPlayed{false};			  // in Focus, a click on the drawing of a body sounds it; else it pulls its knobs
 		std::atomic<bool> keyDistance{false};			  // over the keyboard: how far the modules stand, else the keys that play them
-		std::atomic<bool> recordRewrites{false};		  // a take starts the bars it plays in again; else it adds to them
+		std::atomic<bool> recordRewrites{false}; // otherwise overdub
+		std::atomic<int> rewriteMode{static_cast<int>(RewriteMode::Bar)};
 		std::atomic<bool> recordGrid{true};				  // and brings its notes to the grid of the track
 		std::atomic<int> sceneBank{0};	// the page of scenes that is shown, and that pads reach
 		std::atomic<int> module{0};		// the one Focus shows

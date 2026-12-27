@@ -67,10 +67,10 @@ namespace
 				press(*editor, "Play");
 			wait(0.05);
 		}
-		void mode(bool rewrites, bool grid = true)
+		void mode(bool rewrites, bool grid = true, RewriteMode mode = RewriteMode::Bar)
 		{
 			auto *menu = named<RecordMenu>(*editor, "Record modes");
-			menu->take(rewrites ? RecordMenu::Rewrite : RecordMenu::Overdub);
+			menu->take(rewrites ? RecordMenu::Rewrite + static_cast<int>(mode) : RecordMenu::Overdub);
 			if (view.recordGrid.load() != grid)
 				menu->take(RecordMenu::Grid);
 		}
@@ -214,18 +214,64 @@ int main(int argc, char **argv)
 	s.until(8.5);
 	check(s.steps(1) == full, "Rewrite: while nothing is played, nothing changes");
 	s.key(13.0, 71); // the second bar of the second turn
+	check(s.steps(1).size() == full.size(), "the steps ahead of the first key are still there");
+	s.until(14.5);
+	check(!s.steps(1).count(24) && s.steps(1).count(28), "only the next step has passed");
 	s.until(15.5);
 	const auto second = s.steps(1);
-	check(second.size() == 5 && second.at(20) == 71 && second.count(16) == 0 && second.count(0) == 1, "a note in the second bar starts that bar again, the first one stays");
+	check(second.size() == 6 && second.at(20) == 71 && second.count(16) && second.count(0), "the beginning of the bar survives a late start");
 	s.key(20.0 + 2.0, 72, 0.2);
 	s.key(20.0 + 3.0, 74, 0.2);
 	s.until(24.5);
 	const auto third = s.steps(1);
-	check(third.size() == 6 && third.count(20) == 0 && third.at(24) == 72 && third.at(28) == 74, "in the next turn it starts again, and only the last one stays");
+	check(third.size() == 8 && third.at(20) == 71 && third.at(24) == 72 && third.at(28) == 74, "each turn rewrites only from its first key");
 	s.rec();
 	s.stop();
 	s.undo();
 	check(s.steps(1) == full, "one undo gives the former bars back");
+
+	// A two-bar roll and steps follow the same keys and the same playhead.
+	s.arm(1);
+	s.arm(2);
+	for (const auto mode : {RewriteMode::Bar, RewriteMode::Loop, RewriteMode::FirstNote, RewriteMode::Always})
+	{
+		s.roll(2, {note(0, 48), note(1, 50), note(2, 52), note(2, 55), note(4, 57), note(6, 59)}, true, 8.0);
+		const auto original = s.said(2);
+		s.mode(true, true, mode);
+		s.rec();
+		s.play();
+		s.until(0.5);
+		const bool immediate = mode == RewriteMode::Always;
+		check(s.steps(1).count(0) == !immediate && s.said(2).startsWith("0:48") == !immediate, "only immediate rewrite starts in silence");
+		s.key(1.0, 72);
+		s.until(1.5);
+		check(s.steps(1).count(8) && s.said(2).contains("1:72 2:52 2:55"), "the new key stays and the next chord waits");
+		s.until(2.5);
+		check(!s.steps(1).count(8) && !s.said(2).contains("2:") && s.said(2).contains("4:57"), "both notes of the chord pass together");
+		s.until(4.5);
+		const bool bar = mode == RewriteMode::Bar;
+		check((s.steps(1).count(16) != 0) == bar && s.said(2).contains("4:57") == bar, "only bar mode waits for another key at the bar line");
+		s.until(8.5);
+		check(s.steps(1).count(4) && s.said(2).contains("1:72"), "the loop boundary never clears the next key early");
+		s.until(9.5);
+		const bool waits = bar || mode == RewriteMode::Loop;
+		check((s.steps(1).count(4) != 0) == waits && s.said(2).contains("1:72") == waits, "only continuous modes erase through the silent turn");
+		s.rec();
+		s.stop();
+		check(s.undo() && s.steps(1) == full && s.said(2) == original, "a single undo restores both armed tracks");
+	}
+	s.mode(true, false, RewriteMode::Always);
+	s.rec();
+	s.play();
+	s.until(1.5);
+	s.rec();
+	s.until(6.5);
+	check(s.steps(1).size() == 6 && s.said(2) == "2:52 2:55 4:57 6:59", "stopping Record mid-bar leaves all later notes intact");
+	s.stop();
+	s.undo();
+	s.arm(1);
+	s.arm(2);
+	s.blank(2);
 
 	// In a roll: chords, then a melody.
 	s.blank(1);
@@ -255,13 +301,15 @@ int main(int argc, char **argv)
 	s.key(4.0 + 1.0, 72, 0.3);
 	s.key(4.0 + 3.95, 74, 0.1); // the first of the next turn
 	s.until(8.0 + 0.5);
-	check(s.said(1) == "0:74", "a pickup before the loop turns belongs to the turn it opens");
+	check(s.said(1) == "0:74 1:72", "a pickup preserves what is ahead of the new turn");
+	s.until(9.5);
+	check(s.said(1) == "0:74", "the pickup opens the next turn");
 	s.key(8.0 + 2.0, 76, 0.3);
 	s.until(8.0 + 3.0);
 	check(s.said(1) == "0:74 2:76", "and the notes after it do not take it away");
 	s.key(12.0 + 1.0, 77, 0.3);
 	s.until(12.0 + 3.0);
-	check(s.said(1) == "1:77", "of two turns that are played, the last one stays");
+	check(s.said(1) == "0:74 1:77", "a late start preserves the previous pickup");
 	s.rec();
 	s.stop();
 	s.roll(1, {note(0.0, 48, 4.0)}, true);
@@ -330,6 +378,7 @@ int main(int argc, char **argv)
 	data.phrases.set({0, 2, 0}, locked);
 	s.hands.settle(300);
 	const auto shut = s.said(2);
+	s.mode(true, true, RewriteMode::Always);
 	s.rec();
 	s.play();
 	s.key(4.0 + 3.0, 64);
@@ -349,6 +398,7 @@ int main(int argc, char **argv)
 	const auto turned = data.phrases.get({0, 3, 0});
 	check(turned != nullptr && turned->hasCurves(), "the knobs of a track that is not armed are still written as curves");
 
+	s.mode(false);
 	// Undo in the middle of a take.
 	s.blank(1);
 	s.rec();
@@ -360,14 +410,14 @@ int main(int argc, char **argv)
 	s.stop();
 
 	// A session.
-	s.mode(true, false);
+	s.mode(true, false, RewriteMode::Loop);
 	juce::MemoryBlock saved;
 	s.processor->getStateInformation(saved);
 	s.mode(false, true);
 	s.arm(1);
 	s.arm(2);
 	s.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
-	check(s.view.recordRewrites.load() && !s.view.recordGrid.load() && data.tracks[1].armed.load() && data.tracks[2].armed.load() && !data.tracks[0].armed.load(), "a session keeps the mode, the grid and the armed tracks");
+	check(s.view.recordRewrites.load() && s.view.rewriteMode.load() == static_cast<int>(RewriteMode::Loop) && !s.view.recordGrid.load() && data.tracks[1].armed.load() && data.tracks[2].armed.load() && !data.tracks[0].armed.load(), "a session keeps the mode, the grid and the armed tracks");
 	s.arm(1);
 	s.arm(2);
 	s.mode(false);

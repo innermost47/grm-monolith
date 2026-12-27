@@ -4,6 +4,17 @@
 #include "../PluginProcessor.h"
 #include "../style/MenuPlace.h"
 
+namespace
+{
+	constexpr const char *MODES[] = {
+		"From the first note of each bar",
+		"From the first note of each loop",
+		"From the first note until recording stops",
+		"From the start, even in silence"
+	};
+	static_assert(std::size(MODES) == static_cast<int>(instrument::RewriteMode::Count));
+}
+
 RecordMenu::RecordMenu(UiContext &context) : ui(context), button(ui::IconId::overdub, "Record mode", IconButton::Behaviour::momentary, ui::IconId::rewrite)
 {
 	setName("Record modes");
@@ -24,8 +35,9 @@ void RecordMenu::frame(double)
 	const bool rewrites = ui.view.recordRewrites.load();
 	if (button.getToggleState() != rewrites)
 		button.setToggleState(rewrites, juce::dontSendNotification);
-	button.setTooltip(juce::String(rewrites ? "Rewrite: a bar starts again from nothing as soon as the composer plays in it; the others stay." : "Overdub: what the composer plays is added to what is there.") +
-		(ui.view.recordGrid.load() ? " On the grid." : " As it is played."));
+	const auto mode = rewrites ? juce::String("Rewrite as the playhead moves. ") + MODES[ui.view.rewriteMode.load()]
+							   : juce::String("Overdub: what the composer plays is added to what is there");
+	button.setTooltip(mode + (ui.view.recordGrid.load() ? ". On the grid." : ". As it is played."));
 }
 
 juce::PopupMenu RecordMenu::choices() const
@@ -34,7 +46,9 @@ juce::PopupMenu RecordMenu::choices() const
 	juce::PopupMenu menu;
 	menu.addSectionHeader("What is recorded");
 	menu.addItem(Overdub, "Overdub: added to what is there", true, !rewrites);
-	menu.addItem(Rewrite, "Rewrite: each bar that is played in starts again", true, rewrites);
+	menu.addSectionHeader("Rewrite as the playhead moves");
+	for (int i = 0; i < static_cast<int>(std::size(MODES)); ++i)
+		menu.addItem(Rewrite + i, MODES[i], true, rewrites && ui.view.rewriteMode.load() == i);
 	menu.addSeparator();
 	menu.addItem(Grid, "On the grid of the track", true, ui.view.recordGrid.load());
 	return menu;
@@ -44,8 +58,13 @@ void RecordMenu::take(int item)
 {
 	if (item == Grid)
 		ui.view.recordGrid.store(!ui.view.recordGrid.load());
-	else
-		ui.view.recordRewrites.store(item == Rewrite);
+	else if (item == Overdub)
+		ui.view.recordRewrites.store(false);
+	else if (juce::isPositiveAndBelow(item - Rewrite, static_cast<int>(std::size(MODES))))
+	{
+		ui.view.rewriteMode.store(item - Rewrite);
+		ui.view.recordRewrites.store(true);
+	}
 	frame(0.0);
 }
 
