@@ -11,10 +11,11 @@
 #include "HomeFolders.h"
 #include "HomeMidi.h"
 #include "HomeProjects.h"
+#include "HomeSync.h"
 
 namespace
 {
-	constexpr int TAB = 48, GAP = 6, HEAD = 56, FOOT = 30, SIGNATURE = 16, ORIGIN = 92, VISIT = 36;
+	constexpr int TAB = 44, GAP = 6, HEAD = 56, FOOT = 30, SIGNATURE = 16, ORIGIN = 92, VISIT = 36;
 }
 
 HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize window, bool welcome)
@@ -31,6 +32,8 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 	if (alone != nullptr && projects != nullptr)
 		add("Audio", [alone] { return std::make_unique<HomeAudio>(alone->devices); });
 	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui); });
+	if (alone != nullptr)
+		add("Sync", [alone] { return std::make_unique<HomeSync>(alone->sync); });
 	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone != nullptr); });
 	add("Display", [this, window]
 	{

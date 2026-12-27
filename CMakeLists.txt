@@ -321,6 +321,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/DrumKit.cpp
     src/core/MidiButtons.cpp
     src/core/MidiDeck.cpp
+    src/core/MidiSync.cpp
     src/core/MidiLearnManager.cpp
     src/core/ModuleStrings.cpp
     src/core/NoteDice.cpp
@@ -376,6 +377,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/home/HomeDisplay.cpp
     src/widgets/home/HomeFolders.cpp
     src/widgets/home/HomeMidi.cpp
+    src/widgets/home/HomeSync.cpp
     src/widgets/home/HomePanel.cpp
     src/widgets/home/HomeProjects.cpp
     src/widgets/home/HomeRows.cpp

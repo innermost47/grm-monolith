@@ -326,6 +326,8 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 
 void GrmMonolithAudioProcessor::releaseResources()
 {
+	if (alone != nullptr)
+		alone->sync.stop();
 	phrasePlayer.stop(engine);
 	cue.enter(-1);
 	engine.reset();
@@ -386,6 +388,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	instrument::LoadTrace::Block traced(loadTrace, buffer.getNumSamples(), getSampleRate());
 #endif
 	const bool scenesMode = keysPlayScenes();
+	const double blockTime = juce::Time::getMillisecondCounterHiRes();
 	gather(midiMessages, buffer.getNumSamples());
 
 	if (const auto* newModel = modelExchange.consume())
@@ -444,6 +447,17 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	{
 		if (position > cursor)
 		{
+			if (!host)
+			{
+				const juce::SpinLock::ScopedTryLockType guard(aloneLock);
+				if (guard.isLocked() && alone != nullptr)
+				{
+					if (isNonRealtime())
+						alone->sync.stop();
+					else
+						alone->sync.render(transport, getSampleRate(), cursor, position, blockTime);
+				}
+			}
 			phrasePlayer.render(engine, buses, transport, getSampleRate(), cursor, position - cursor);
 			cursor = position;
 		}

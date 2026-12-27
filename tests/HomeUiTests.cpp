@@ -41,6 +41,82 @@ namespace
 		});
 	}
 
+	int sendsClock()
+	{
+		using namespace instrument;
+		MidiClock clock;
+		std::vector<MidiPulse> pulses;
+		const auto collect = [&](MidiPulse pulse) { pulses.push_back(pulse); };
+		TransportState state{true, 0.0, 120.0};
+		clock.render(state, 48000.0, 0, 317, 0.0, collect);
+		clock.render(state, 48000.0, 317, 24000, 0.0, collect);
+		state.bpm = 60.0;
+		state.ppq = 0.5; // a new tempo at sample 24000, still one quarter from the start
+		clock.render(state, 48000.0, 24000, 72000, 0.0, collect);
+		state.playing = false;
+		for (int i = 0; i < 2; ++i)
+			clock.render(state, 48000.0, 0, 256, 1500.0, collect);
+		if (!held(pulses.size() == 49 && pulses.back().tick == -1, __LINE__))
+			return 1;
+		for (int i = 0; i < 48; ++i)
+		{
+			const auto pulse = pulses[static_cast<std::size_t>(i)];
+			const double expected = i < 24 ? i * 500.0 / 24 : 500.0 + (i - 24) * 1000.0 / 24;
+			if (!held(pulse.tick == i && std::abs(pulse.milliseconds - expected) < 1e-6, __LINE__))
+				return 1;
+		}
+
+		juce::PropertySet settings;
+		const MidiDevice first{"usb", "Synth"}, second{"virtual", "Synth"}, busy{"busy", "Busy"};
+		std::atomic<int> starts{0}, stops{0}, ticks{0}, resumes{0}, pointers{0};
+		const auto open = [&](const juce::String &id) -> MidiSync::Send
+		{
+			if (id == busy.id)
+				return {};
+			return [&](const juce::MidiMessage &message)
+			{
+				if (message.isMidiStart()) ++starts;
+				if (message.isMidiStop()) ++stops;
+				if (message.isMidiClock()) ++ticks;
+				if (message.isMidiContinue()) ++resumes;
+				if (message.isSongPositionPointer() && message.getSongPositionPointerMidiBeat() == 4) ++pointers;
+			};
+		};
+		const auto waitFor = [](const std::atomic<int> &count, int goal)
+		{
+			for (int i = 0; i < 500 && count.load() < goal; ++i)
+				juce::Thread::sleep(2);
+			return count.load() == goal;
+		};
+		{
+			MidiSync sync(settings, open);
+			sync.update({first, second, busy});
+			if (!held(sync.selected().isEmpty(), __LINE__))
+				return 1;
+			sync.select(first);
+			sync.select(second);
+			sync.select(busy);
+			if (!held(sync.connected(first) && sync.connected(second) && !sync.connected(busy), __LINE__))
+				return 1;
+			sync.render({true, 0.0, 120.0}, 48000.0, 0, 24000, 0.0);
+			if (!held(waitFor(ticks, 48) && starts == 2, __LINE__))
+				return 1;
+			sync.update({second});
+			sync.update({first, second});
+			sync.render({true, 1.0, 120.0}, 48000.0, 0, 500, 0.0);
+			sync.stop();
+			if (!held(waitFor(stops, 3) && resumes == 1 && pointers == 1 && ticks == 50, __LINE__))
+				return 1;
+			sync.select(second);
+			sync.transport(false);
+		}
+		MidiSync restored(settings, open);
+		restored.update({first, second});
+		restored.render({true, 0.0, 120.0}, 48000.0, 0, 500, 0.0);
+		return held(!restored.transport() && restored.connected(first) && !restored.selected(second) &&
+					waitFor(ticks, 51) && starts == 2, __LINE__) ? 0 : 1;
+	}
+
 	int keepsEverything(const juce::File &folder)
 	{
 		juce::PropertySet settings;
@@ -165,7 +241,15 @@ namespace
 		frames(editor);
 		if (!held(home() != nullptr, __LINE__)) // offered at start
 			return 1;
-		for (const auto *topic : {"Projects", "Demos", "Audio", "MIDI", "Folders", "Display"})
+		if (!held(press(*home(), "Sync"), __LINE__))
+			return 1;
+		auto *commands = named<juce::Button>(*home(), "Send transport");
+		if (!held(commands && commands->getToggleState(), __LINE__))
+			return 1;
+		commands->setToggleState(false, juce::sendNotificationSync);
+		if (!held(!app.processor->standalone()->sync.transport() && press(*home(), "Rescan"), __LINE__))
+			return 1;
+		for (const auto *topic : {"Projects", "Demos", "Audio", "MIDI", "Sync", "Folders", "Display"})
 			if (!held(press(*home(), topic), __LINE__))
 				return 1;
 		editor.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
@@ -467,7 +551,7 @@ namespace
 			return 1;
 		auto *home = named<HomePanel>(editor, "Home");
 		return held(home != nullptr && named<juce::Button>(*home, "MIDI") != nullptr && named<juce::Button>(*home, "Display") != nullptr && named<juce::Button>(*home, "Projects") == nullptr &&
-						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) &&
+						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Sync") == nullptr && named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) &&
 					   // A song asks before it takes the place of what is there, and the DAW starts it.
 					   held(press(*home, "Demos") && press(*home, "An dro") && !processor->getSequencerData().phrases.enabled({0, 0}) && answer(editor, "Load"), __LINE__) &&
 					   held(processor->getSequencerData().phrases.enabled({0, 0}) && !processor->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;
@@ -479,7 +563,7 @@ int main()
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-home");
 	folder.createDirectory();
-	const int failed = keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
+	const int failed = sendsClock() + keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL HOME CHECKS PASSED\n" : "FAIL: %d of the home checks\n", failed);
 	return failed;
