@@ -12,6 +12,7 @@ AssemblyDice::AssemblyDice(UiContext &context, int module)
 {
 	const std::string prefix = ParameterRegistry::modulePrefix(module);
 	setName(juce::String(prefix) + "assembly_dice");
+	setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
 	onClick = [this, &context, module, knobs = KnobWriter(context.state, prefix, &context.processor.knobRests())]
 	{
 		auto next = AssemblyDraw::draw(dice);

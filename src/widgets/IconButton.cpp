@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "IconButton.h"
+#include "../PluginEditor.h"
+
+namespace
+{
+	constexpr double FLASH_SECONDS = 0.18, FADE_SECONDS = 0.12;
+}
 
 IconButton::IconButton(ui::IconId iconToShow, const juce::String& tooltip, Behaviour behaviour,
 	std::optional<ui::IconId> iconToShowWhenOn)
@@ -9,6 +15,63 @@ IconButton::IconButton(ui::IconId iconToShow, const juce::String& tooltip, Behav
 	jassert(tooltip.isNotEmpty());
 	setTooltip(tooltip);
 	setClickingTogglesState(behaviour == Behaviour::toggle);
+}
+
+IconButton::~IconButton()
+{
+	if (clock)
+		clock->remove(this);
+}
+
+void IconButton::watchStrikes(FrameClock &frames, const std::atomic<unsigned> &counter)
+{
+	strikes = &counter;
+	seen = counter.load(std::memory_order_relaxed);
+	clock = &frames;
+	clock->add(this);
+}
+
+void IconButton::clicked()
+{
+	// Toggle and pending states have their own indication, including the stop side of a latch.
+	if (getClickingTogglesState() || getToggleState() || waiting || iconWhenOn)
+		return;
+	if (clock)
+		flash(*clock);
+	else if (auto *editor = findParentComponentOfClass<GrmMonolithPluginEditor>())
+		flash(editor->shared().frames);
+}
+
+void IconButton::flash(FrameClock &frames)
+{
+	if (!clock)
+	{
+		clock = &frames;
+		clock->add(this);
+	}
+	remaining = FLASH_SECONDS;
+	repaint();
+}
+
+float IconButton::flashLevel() const
+{
+	return waiting || getToggleState() || !isEnabled() ? 0.0f : static_cast<float>(juce::jmin(1.0, remaining / FADE_SECONDS));
+}
+
+void IconButton::frame(double elapsedSeconds)
+{
+	if (strikes)
+	{
+		const auto latest = strikes->load(std::memory_order_relaxed);
+		if (std::exchange(seen, latest) != latest && isShowing() && isEnabled() && !getToggleState())
+			return flash(*clock);
+	}
+	if (remaining <= 0.0)
+		return;
+	remaining = isShowing() && !getToggleState() ? juce::jmax(0.0, remaining - elapsedSeconds) : 0.0;
+	repaint();
+	if (!strikes && remaining == 0.0)
+		std::exchange(clock, nullptr)->remove(this);
 }
 
 IconId IconButton::getShownIcon() const

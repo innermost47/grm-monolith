@@ -29,6 +29,8 @@ PatternTools::PatternTools(UiContext &context, int module)
 	const auto add = [&](IconButton &button, const char *name, std::function<void()> click)
 	{
 		button.setName(prefix + name);
+		button.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
+		button.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
 		button.onClick = std::move(click);
 		button.setMouseClickGrabsKeyboardFocus(false); // the notes keep the arrows
 		addAndMakeVisible(button);
@@ -39,8 +41,6 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(paste, "pattern_paste", acts(SlotMenu::Act::Paste));
 	add(clone, "pattern_clone", acts(SlotMenu::Act::Clone));
 	add(dice, "pattern_dice", [this] { if (onDice) onDice(); });
-	dice.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
-	dice.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
 	MidiButtonMenu::attach(context, dice, instrument::midibutton::Dice + module);
 	add(clear, "pattern_clear", acts(SlotMenu::Act::Clear));
 	addAndMakeVisible(key);
@@ -50,11 +50,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(up, "pattern_up", moves(1));
 	add(octaveUp, "pattern_octave_up", moves(instrument::OCTAVE_SEMITONES));
 	add(wave, "dice_rides", [this] { rides.store(!rides.load()); frame(0.0); });
-	wave.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
-	wave.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
 	add(joins, "dice_joins", [this] { joined.store(!joined.load()); frame(0.0); });
-	joins.setColour(juce::TextButton::buttonOnColourId, ui::moduleColour(module));
-	joins.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
 	MidiButtonMenu::attach(context, joins, instrument::midibutton::Join + module);
 	intensity.getHigh().setCaption("Dice intensity");
 	intensity.getHigh().getSlider().setTooltip("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");

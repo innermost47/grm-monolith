@@ -64,7 +64,11 @@ namespace instrument
 			const bool again = down && (!control || (before == FULL && value == FULL));
 			taken = true;
 			if (!learningParameter && (down != was || again))
+			{
 				at(presses.events, presses.count++) = {b, down};
+				if (down)
+					at(pressesSeen, b).fetch_add(1, std::memory_order_relaxed);
+			}
 		}
 		return taken;
 	}

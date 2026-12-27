@@ -5,10 +5,11 @@
 #include <functional>
 #include <optional>
 #include "../models/ui.hpp"
+#include "FrameClock.h"
 
 using namespace ui;
 
-class IconButton : public juce::Button
+class IconButton : public juce::Button, private FrameClock::Listener
 {
 public:
 	enum class Behaviour
@@ -26,6 +27,9 @@ public:
 
 	IconButton(ui::IconId icon, const juce::String& tooltip, Behaviour behaviour = Behaviour::momentary,
 		std::optional<ui::IconId> iconWhenOn = std::nullopt);
+	~IconButton() override;
+	void watchStrikes(FrameClock &clock, const std::atomic<unsigned> &counter);
+	float flashLevel() const;
 
 	ui::IconId getShownIcon() const;
 	bool isLit() const { return waiting ? lit : getToggleState(); }
@@ -46,6 +50,13 @@ protected:
 	void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
 
 private:
+	void clicked() override;
+	void flash(FrameClock &clock);
+	void frame(double elapsedSeconds) override;
+	FrameClock *clock = nullptr;
+	const std::atomic<unsigned> *strikes = nullptr;
+	unsigned seen = 0;
+	double remaining = 0.0;
 	ui::IconId icon;
 	std::optional<ui::IconId> iconWhenOn;
 	bool waiting = false, lit = false, faint = false, inMenu = false;

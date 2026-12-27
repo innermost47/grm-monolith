@@ -30,6 +30,7 @@ namespace instrument
 		void cancel() { learning.store(midibutton::NONE); }
 		int learned() const { return learning.load() % midibutton::COUNT; } // the one that waits for its pad, or NONE
 		bool isLinked(int button) const { return at(links, button).load() >= 0; }
+		const std::atomic<unsigned> &strikes(int button) const { return at(pressesSeen, button); }
 		int count() const;
 		void forget(int button) { at(links, button).store(NOTHING); }
 		void clear();
@@ -61,5 +62,6 @@ namespace instrument
 		std::array<std::atomic<bool>, midibutton::COUNT> follows; // see triggers()
 		std::atomic<int> learning{midibutton::NONE};
 		std::array<int, midibutton::COUNT> last{}; // audio thread: the value it was left at
+		std::array<std::atomic<unsigned>, midibutton::COUNT> pressesSeen{}; // observed independently by each open view
 	};
 }

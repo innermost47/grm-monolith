@@ -233,8 +233,18 @@ namespace grm
 							bool shouldDrawButtonAsDown) override
 		{
 			const bool isOn = button.isLit();
+			const float flash = button.flashLevel();
+			auto fill = button.findColour(isOn ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId);
+			auto ink = button.findColour(isOn ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
+			if (flash > 0.0f)
+			{
+				const auto accent = button.isColourSpecified(juce::TextButton::buttonOnColourId)
+					? button.findColour(juce::TextButton::buttonOnColourId) : juce::Colour(palette.gold);
+				fill = fill.interpolatedWith(accent, flash);
+				ink = ink.interpolatedWith(juce::Colour(palette.obsidian), flash);
+			}
 			drawButtonBackground(g, button,
-								 button.findColour(isOn ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId),
+								 fill,
 								 shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
 
 			float alpha = (isOn || shouldDrawButtonAsHighlighted) ? 1.0f : button.isFaint() ? opacity.alpha06 : opacity.alpha08;
@@ -244,7 +254,7 @@ namespace grm
 			constexpr float MOST_PADDING = 0.22f; // of a small button
 			const float side = static_cast<float>(juce::jmin(button.getWidth(), button.getHeight()));
 			const auto glyphArea = button.getLocalBounds().toFloat().reduced(juce::jmin(static_cast<float>(dimensions.iconButtonPadding), MOST_PADDING * side));
-			IconLibrary::getInstance().draw(g, button.getShownIcon(), glyphArea, button.findColour(isOn ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId).withAlpha(alpha));
+			IconLibrary::getInstance().draw(g, button.getShownIcon(), glyphArea, ink.withAlpha(juce::jmax(alpha, flash)));
 		}
 
 		juce::AlertWindow *createAlertWindow(const juce::String &title, const juce::String &message,

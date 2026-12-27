@@ -426,6 +426,32 @@ int main(int argc, char **argv)
 	check(std::abs(value(dice::WAVE_ID) - 12.0f) < 0.01f && std::abs(value(juce::String("m2_") + dice::INTENSITY_ID) - 0.8f) < 0.01f && other->getSequencerData().diceEvery.load() == 8 && other->getSequencerData().tracks[0].draw.wave.load() &&
 		!other->getSequencerData().diceAuto.load(), "a session keeps all of it, and opens with the dice at rest");
 
+	data.diceAuto.store(false);
+	s.playing(false);
+	s.wait(0.3);
+	const auto pulse = [&](const char *name, int action, int pad)
+	{
+		auto *button = named<IconButton>(*s.editor, name);
+		check(button && button->isShowing(), name);
+		if (!button)
+			return;
+		clickWindow(*button, button->getLocalBounds().toFloat().getCentre(), 1);
+		check(button->flashLevel() > 0 && !button->getToggleState(), "one click flashes without latching");
+		s.wait(0.3);
+		s.learn(action, pad);
+		check(button->flashLevel() == 0, "learning does not flash");
+		s.hands.down(pad);
+		s.wait(0.04);
+		check(button->flashLevel() > 0, "a learned pad flashes its button");
+		s.wait(0.3);
+		check(button->flashLevel() == 0, "holding the pad does not prolong the flash");
+		s.hands.up(pad);
+		s.wait(0.04);
+		check(button->flashLevel() == 0, "release does not flash");
+	};
+	pulse("m1_pattern_dice", mb::Dice, 85);
+	pulse("random_all", mb::DiceAll, 86);
+
 	std::printf("%d failure(s)\n", failures);
 	return failures;
 }
