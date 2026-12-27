@@ -66,6 +66,22 @@ namespace instrument
 		RoomFraming room;
 		Look look;
 
+		std::atomic<int> inputStrip{-1}, beside{-1}; // UI only, outside the keyboard and sequencer selection
+		int mixPlace()
+		{
+			if (beside != module.load())
+				inputStrip = -1;
+			const int chosen = inputStrip.load();
+			return chosen >= 0 ? chosen : module.load();
+		}
+		void choosePlace(int p)
+		{
+			if (p < NUM_MODULES)
+				module.store(p);
+			beside = module.load();
+			inputStrip = p >= NUM_MODULES ? p : -1;
+		}
+
 		MainView shown() const { return static_cast<MainView>(view.load()); }
 	};
 }

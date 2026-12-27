@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "StripDetail.h"
+#include "../PluginProcessor.h"
+#include "../core/KnobWriter.h"
+#include "../style/MenuPlace.h"
 #include "../core/BodyConstants.hpp"
 #include "../core/ChikariConstants.hpp"
 #include "../core/MixerConstants.hpp"
@@ -28,22 +31,72 @@ StripDetail::StripDetail(UiContext &context) : ui(context)
 	focus.setTooltip("Open this module in Focus, with all of its knobs");
 	focus.onClick = [this] { ui.show(instrument::MainView::Focus, module); };
 	addAndMakeVisible(focus);
+	addChildComponent(source);
+	addChildComponent(inputLabel);
+	inputLabel.setFont(titleFont());
+	inputLabel.setEditable(true, true);
+	inputLabel.setTooltip("Click to rename this input. An empty name restores the original label.");
+	inputLabel.onTextChange = [this]
+	{
+		if (!instrument::input::external(module))
+			return;
+		auto &names = ui.processor.inputNames();
+		names.set(module, inputLabel.getText());
+		inputLabel.setText(names.label(module), juce::dontSendNotification);
+		ui.processor.updateHostDisplay(juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
+	};
+	addChildComponent(monitor);
+	source.onClick = [this] { chooseSource(); };
+	monitor.setClickingTogglesState(true);
+	monitor.onClick = [this]
+	{
+		ui.processor.inputMonitor().choose(monitor.getToggleState());
+		showSource();
+	};
 	ui.frames.add(this);
-	carry(ui.view.module.load());
+	carry(ui.view.mixPlace());
 }
 
 StripDetail::~StripDetail() { ui.frames.remove(this); }
 
 void StripDetail::frame(double)
 {
-	if (isShowing() && module != ui.view.module.load())
-		carry(ui.view.module.load());
+	if (!isShowing())
+		return;
+	if (module != ui.view.mixPlace())
+		carry(ui.view.mixPlace());
+	if (instrument::input::external(module))
+		showSource();
 }
 
 void StripDetail::carry(int wanted)
 {
+	inputLabel.hideEditor(false);
 	module = wanted;
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
+	const bool in = instrument::input::external(module);
+	focus.setVisible(!in);
+	source.setVisible(in);
+	inputLabel.setVisible(in);
+	monitor.setVisible(in && ui.processor.standalone() != nullptr);
+	if (in)
+	{
+		inputLabel.setColour(juce::Label::textColourId, ui::moduleInk(module));
+		watcher.reset();
+		name.reset();
+		disc.reset();
+		cells.clear();
+		for (const auto *suffix : {instrument::mixer::GAIN_ID, "pan", "distance", instrument::input::COMPRESSION})
+		{
+			cells.push_back({suffix, makeCell(ui, prefix + suffix, ui::moduleColour(module))});
+			addAndMakeVisible(*cells.back().control);
+		}
+		static_cast<ParamKnob *>(cells.back().control.get())->setText([](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; });
+		showSource();
+		resized();
+		repaint();
+		return;
+	}
 	watcher = std::make_unique<ModuleControlWatcher>(ui.state, prefix, [this] { refresh(); });
 	name = std::make_unique<InstrumentName>(ui, module);
 	disc = std::make_unique<ModuleDisc>(ui, module);
@@ -60,6 +113,79 @@ void StripDetail::carry(int wanted)
 		addChildComponent(*cells.back().control);
 	}
 	refresh();
+}
+
+void StripDetail::showSource()
+{
+	if (!inputLabel.isBeingEdited())
+		inputLabel.setText(ui.processor.inputNames().label(module), juce::dontSendNotification);
+	const auto id = instrument::ParameterRegistry::modulePrefix(module) + instrument::input::SOURCE;
+	auto *parameter = ui.state.getParameter(id);
+	const int code = juce::roundToInt(parameter->convertFrom0to1(parameter->getValue()));
+	const int c = instrument::input::channel(code);
+	juce::String text = "Source off";
+	if (ui.processor.standalone())
+	{
+		const auto &listening = ui.processor.inputMonitor();
+		monitor.setEnabled(listening.available());
+		monitor.setToggleState(listening.enabled(), juce::dontSendNotification);
+		monitor.setButtonText(!listening.available() ? "No inputs" : listening.pending() ? "Confirm inputs" : "Monitor inputs");
+		monitor.setTooltip(!listening.available() ? "Choose an input device in Home > Audio." : listening.pending()
+			? "The audio device or channels have changed. Check both sources before enabling this route."
+			: "Monitor both inputs. This project remembers the current interface and channels. Use headphones with a microphone.");
+		if (code)
+			text = parameter->getCurrentValueAsText() + (c + instrument::input::stereo(code) < ui.processor.getTotalNumInputChannels() ? "" : " (offline)");
+	}
+	else if (code)
+	{
+		const auto *bus = c / 2 < ui.processor.getBusCount(true) ? ui.processor.getBus(true, c / 2) : nullptr;
+		text = "Bus " + juce::String(c / 2 + 1) + (instrument::input::stereo(code) ? " stereo" : c % 2 ? " right" : " left");
+		if (!bus || bus->getNumberOfChannels() <= c % 2 + instrument::input::stereo(code))
+			text += " (offline)";
+	}
+	if (source.getChoice() != text)
+		source.setChoice(text);
+}
+
+void StripDetail::chooseSource()
+{
+	namespace in = instrument::input;
+	juce::PopupMenu menu;
+	const auto prefix = instrument::ParameterRegistry::modulePrefix(module);
+	const juce::Component::SafePointer<StripDetail> safe(this);
+	const auto add = [&](int code, const juce::String &label)
+	{
+		const int current = juce::roundToInt(ui.state.getRawParameterValue(prefix + in::SOURCE)->load());
+		menu.addItem(label, true, code == current, [safe, prefix, code]
+		{
+			if (safe != nullptr)
+				instrument::KnobWriter(safe->ui.state, prefix).set(instrument::input::SOURCE, code);
+		});
+	};
+	add(0, "Off");
+	if (auto *alone = ui.processor.standalone())
+	{
+		auto *device = alone->devices.getCurrentAudioDevice();
+		const auto channels = device ? device->getInputChannelNames() : juce::StringArray{};
+		const int count = juce::jmin(in::CHANNELS, ui.processor.getTotalNumInputChannels());
+		menu.addSectionHeader(count ? "Mono" : "Enable inputs in Home > Audio");
+		for (int c = 0; c < count; ++c)
+			add(in::source(c, false), juce::String(c + 1) + "   " + channels[c]);
+		if (count > 1)
+			menu.addSectionHeader("Stereo pairs");
+		for (int c = 0; c + 1 < count; ++c)
+			add(in::source(c, true), juce::String(c + 1) + " + " + juce::String(c + 2) + "   " + channels[c]);
+	}
+	else
+		for (int b = 0; b < ui.processor.getBusCount(true); ++b)
+		{
+			const auto *bus = ui.processor.getBus(true, b);
+			menu.addSectionHeader(bus->getName() + (bus->isEnabled() ? "" : " (enable in DAW)"));
+			add(in::source(2 * b, false), "Mono left");
+			add(in::source(2 * b + 1, false), "Mono right");
+			add(in::source(2 * b, true), "Stereo");
+		}
+	menu.showMenuAsync(ui::choiceOptions(source, menu));
 }
 
 bool StripDetail::belongs(const std::string &suffix) const
@@ -102,6 +228,18 @@ void StripDetail::resized()
 {
 	auto area = getLocalBounds().reduced(PAD, 6);
 	auto head = area.removeFromTop(HEAD);
+	if (instrument::input::external(module))
+	{
+		inputLabel.setBounds(head.removeFromLeft(juce::jmin(180, head.getWidth() / 3)));
+		if (monitor.isVisible())
+			monitor.setBounds(head.removeFromRight(BUTTON).reduced(1, 3));
+		source.setBounds(head.reduced(4, 1));
+		const int width = juce::jmin(CELL + GAP, area.getWidth() / static_cast<int>(cells.size()));
+		area = area.withSizeKeepingCentre(width * static_cast<int>(cells.size()), juce::jmin(TALLEST, area.getHeight()));
+		for (auto &cell : cells)
+			cell.control->setBounds(area.removeFromLeft(width));
+		return;
+	}
 	focus.setBounds(head.removeFromRight(BUTTON).withSizeKeepingCentre(BUTTON, 28));
 	name->setBounds(head.withTrimmedLeft(NAME).withTrimmedRight(GAP));
 	disc->setVisible(area.getHeight() >= PICTURE_FROM);
@@ -143,7 +281,9 @@ void StripDetail::paint(juce::Graphics &g)
 {
 	g.setColour(juce::Colour(ui::palette().charcoalDark));
 	g.fillRoundedRectangle(getLocalBounds().toFloat(), 12.0f);
+	if (instrument::input::external(module))
+		return;
 	g.setColour(ui::moduleInk(module));
 	g.setFont(titleFont());
-	g.drawText(instrument::MODULE_NAMES[module], getLocalBounds().reduced(PAD, 6).removeFromTop(HEAD).removeFromLeft(NAME), juce::Justification::centredLeft);
+	g.drawText(instrument::input::name(module), getLocalBounds().reduced(PAD, 6).removeFromTop(HEAD).removeFromLeft(NAME + 24), juce::Justification::centredLeft);
 }

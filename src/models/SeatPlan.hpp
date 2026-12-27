@@ -14,5 +14,7 @@ namespace instrument
 		PlaceParams place;
 		int count = 0;
 		std::array<Stand, place::MOST_PIECES> stands{};
+		int source = 0;
+		double compression = 0.0, ties[NUM_MODULES]{};
 	};
 }

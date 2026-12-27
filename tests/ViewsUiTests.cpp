@@ -189,8 +189,8 @@ int main(int argc, char **argv)
 		int strips = 0;
 		for (auto *child : dock->getChildren())
 			strips += dynamic_cast<MixerStrip *>(child) != nullptr ? 1 : 0;
-		auto *first = named<MixerStrip>(*dock, "m1_strip"), *master = named<MixerStrip>(*dock, "Master strip"), *free = named<MixerStrip>(*dock, "Free strip 8");
-		check(strips == 9 && first && master && free && free->getRight() < detail->getX() && detail->getRight() < master->getX(), "eight strips, what the chosen one carries, then the master");
+		auto *first = named<MixerStrip>(*dock, "m1_strip"), *master = named<MixerStrip>(*dock, "Master strip"), *free = named<MixerStrip>(*dock, "Free strip 6");
+		check(strips == 9 && first && master && free && free->getRight() < detail->getX() && detail->getRight() < master->getX() && named<MixerStrip>(*dock, "m7_strip") && named<MixerStrip>(*dock, "m8_strip"), "eight strips, what the chosen one carries, then the master");
 		check(first && std::abs(first->getWidth() - dock->getWidth() / 17) <= 5, "a strip is as wide as it was among sixteen");
 		const auto holds = [&](const char *id)
 		{

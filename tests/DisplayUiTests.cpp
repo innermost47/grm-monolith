@@ -143,6 +143,9 @@ int main()
     ok &= held(fitsDisplay(window), __LINE__);
 #endif
     window.setBounds(40, 50, 900, 520);
+    // Windows checks the actual window under each simulated click, even when another app has focus.
+    window.setAlwaysOnTop(true);
+    flushChanges();
     const auto previous = window.getBounds();
     juce::PropertySet normal, full;
     standaloneDisplay::save(window, normal);
@@ -170,6 +173,7 @@ int main()
     ok &= held(clickScreen(), __LINE__);
     ok &= held(!window.isFullScreen() && screen->getShownIcon() == ui::IconId::enterFullscreen, __LINE__);
     ok &= held(window.getBounds() == previous, __LINE__);
+    window.setAlwaysOnTop(false);
     window.setBounds(80, 65, 960, 550);
     const auto resized = window.getBounds();
     ok &= held(editor.keyPressed(juce::KeyPress(juce::KeyPress::F11Key)), __LINE__);

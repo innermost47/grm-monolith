@@ -14,7 +14,7 @@ namespace
 
 MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : ui(context), channel(carried)
 {
-	if (channel.kind == Kind::Module)
+	if (channel.kind == Kind::Module || channel.kind == Kind::Input)
 		carryModule();
 	else if (channel.kind == Kind::Master)
 		carryMaster();
@@ -23,9 +23,10 @@ MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : u
 	for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), instrument.get(), mute.get(), solo.get(), output.get()})
 		if (part != nullptr)
 			addAndMakeVisible(part);
-	if (channel.kind == Kind::Module)
+	if (channel.kind == Kind::Module || channel.kind == Kind::Input)
 		for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), instrument.get()})
-			part->addMouseListener(this, true); // the whole strip chooses its module, but for its keys: muting a track must not carry away what is being written
+			if (part != nullptr)
+				part->addMouseListener(this, true); // the whole strip chooses its module, but for its keys: muting a track must not carry away what is being written
 }
 
 void MixerStrip::carryModule()
@@ -38,13 +39,16 @@ void MixerStrip::carryModule()
 	setName(prefix + "strip");
 	level = std::make_unique<Fader>(ui, prefix + instrument::mixer::LEVEL_ID, colour, [&processor, module] { return std::array<float, 2>{processor.getModulePeakL(module), processor.getModulePeakR(module)}; });
 	pan = std::make_unique<ParamKnob>(ui, prefix + "pan", colour, ParamKnob::Value::Beside);
-	instrument = std::make_unique<InstrumentName>(ui, module);
-	instrument->setJustificationType(juce::Justification::centred);
+	if (channel.kind == Kind::Module)
+	{
+		instrument = std::make_unique<InstrumentName>(ui, module);
+		instrument->setJustificationType(juce::Justification::centred);
+	}
 	mute = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::MUTE_ID, juce::Colour(p.terracottaLight), "M");
-	mute->getButton().setTooltip("Mute the module, whoever plays it: the keyboard, the sequencer, the other bodies");
+	mute->getButton().setTooltip("Mute this strip. Its sympathetic connections stay active.");
 	solo = std::make_unique<ParamButton>(ui, prefix + instrument::mixer::SOLO_ID, juce::Colour(p.gold), "S");
-	solo->getButton().setTooltip("Hear only the modules in solo");
-	if (processor.isHostDriven())
+	solo->getButton().setTooltip("Hear only the strips in solo");
+	if (channel.kind == Kind::Module && processor.isHostDriven())
 	{
 		output = std::make_unique<ParamButton>(ui, prefix + instrument::STEM_ROOM_ID, colour, "Dry", "Room");
 		output->getButton().setTooltip("What this module's separate output carries when the host enables it: the module dry, or in the room");
@@ -81,7 +85,7 @@ void MixerStrip::paint(juce::Graphics &g)
 	const auto frame = getLocalBounds().toFloat();
 	g.setColour(juce::Colour(p.charcoalLight).withAlpha(0.7f));
 	g.fillRoundedRectangle(frame, 12.0f);
-	if (!master && ui.view.module.load() == channel.index)
+	if (!master && ui.view.mixPlace() == channel.index)
 	{
 		const auto colour = ui::moduleColour(channel.index);
 		g.setColour(colour.withAlpha(0.14f));
@@ -91,7 +95,7 @@ void MixerStrip::paint(juce::Graphics &g)
 	}
 	g.setColour(master ? juce::Colour(p.gold) : ui::moduleInk(channel.index));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
-	g.drawFittedText(master ? "Master" : instrument::MODULE_NAMES[channel.index], nameBounds(), juce::Justification::centred, 1, 0.8f);
+	g.drawFittedText(master ? juce::String("Master") : ui.processor.inputNames().label(channel.index), nameBounds(), juce::Justification::centred, 1, 0.8f);
 }
 
 void MixerStrip::paintFree(juce::Graphics &g) const
@@ -150,6 +154,6 @@ void MixerStrip::resized()
 
 void MixerStrip::mouseDown(const juce::MouseEvent &)
 {
-	if (channel.kind == Kind::Module)
-		ui.view.module.store(channel.index); // every view and every panel follows
+	if (channel.kind == Kind::Module || channel.kind == Kind::Input)
+		ui.view.choosePlace(channel.index); // every view and every panel follows
 }

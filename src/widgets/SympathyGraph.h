@@ -12,6 +12,7 @@ public:
 	~SympathyGraph() override;
 
 	void paint(juce::Graphics &g) override;
+	void resized() override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseDrag(const juce::MouseEvent &e) override;
@@ -19,6 +20,7 @@ public:
 	void mouseDoubleClick(const juce::MouseEvent &e) override;
 
 	juce::Point<float> labelAt(int from, int to) const; // where a thread is held
+	juce::Rectangle<float> inputBadge() const;
 
 private:
 	struct Thread
@@ -36,7 +38,11 @@ private:
 
 	static constexpr float TITLE = 38.0f; // px
 	UiContext &ui;
+	unsigned labels = 0;
 	std::vector<Thread> threads;
+	juce::ComboBox group;
+	void connect(int source);
+	int input = -1;
 	int hovered = -1, pulled = -1;
 	float from = 0.0f;
 };

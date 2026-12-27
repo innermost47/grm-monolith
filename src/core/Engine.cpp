@@ -18,6 +18,8 @@ namespace instrument
 	{
 		sampleRate = sr;
 		mixdown.prepare(sr, stems);
+		for (auto &in : inputs)
+			in.prepare(sr);
 		for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
 			(*bank)[slot].answer(ModularVoice::Answers::Elsewhere, answering);
 		for (int k = 0; k < AUTO_WIRES; ++k)
@@ -56,6 +58,8 @@ namespace instrument
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
 		mixdown.reset();
+		for (auto &in : inputs)
+			in.reset();
 		blockTransport = {};
 		nextLfoPpq = 0.0;
 		pedals = {};
@@ -166,6 +170,9 @@ namespace instrument
 
 	bool Engine::silent() const
 	{
+		for (const auto &in : inputs)
+			if (in.active())
+				return false;
 		if (soundingNotes() > 0 || sequencerVoice.isActive() || answers.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
 			return false;
 		for (int i = 0; i < NUM_MODULES; ++i)
@@ -583,6 +590,8 @@ namespace instrument
 				(turned >> i & 1u) == 0 ? 0.0 : (ended >> i & 1u) != 0 ? SOUND_CHANGE_FADE_SECONDS : BODY_TURN_SECONDS, quiet);
 		for (int p = NUM_MODULES; p < place::COUNT; ++p)
 			seatOf(p).configure(model.seat(p));
+		for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
+			inputs[p - place::FIRST_INPUT].configure(model.seat(p));
 	}
 
 	void Engine::exchangeBridgeMotion()
@@ -647,11 +656,15 @@ namespace instrument
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				if (tanpuraVoices[k].isActive())
 					mixVoice(tanpuraVoices[k], AUTO_SLOT + k, modules, transportPpq, blockTransport.bpm);
+			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
+				inputs[p - place::FIRST_INPUT].read(model.seat(p), p, startSample + i, buses, mixdown.level(p), mixdown.gate(p), mixdown.masterGain(), others, answering);
 			if (const unsigned woken = answers.hearCalls(model, sampleRate))
 				for (int m = 0; m < NUM_MODULES; ++m)
 					if ((woken >> m & 1u) != 0)
 						mixdown.attack(ANSWER_SLOT, m);
 			mixVoice(answers, ANSWER_SLOT, modules, transportPpq, blockTransport.bpm);
+			for (int m = 0; m < NUM_MODULES; ++m)
+				answering.response[m] = answers.isActive() ? mixdown.masterGain() * std::max(std::abs(answers.getModuleOutputLeft(m)), std::abs(answers.getModuleOutputRight(m))) : 0.0;
 			answering.turn();
 			if (divergence)
 				clearAfterDivergence();

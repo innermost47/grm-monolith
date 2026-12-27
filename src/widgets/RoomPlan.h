@@ -51,6 +51,7 @@ private:
 	int moduleAt(juce::Point<float> position) const;
 
 	UiContext &ui;
+	unsigned labels = 0;
 	const bool large;
 	std::vector<Source> sources;
 	std::vector<std::unique_ptr<ModulePlace>> places;

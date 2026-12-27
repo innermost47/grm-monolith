@@ -197,6 +197,8 @@ namespace instrument
 		// Once out of hearing, the room dies away on its own, then costs nothing.
 		if (!cfg.heard && presence <= 0.0)
 		{
+			// When the room sleeps, mixDry must not blend the caller's uninitialised output into the dry path.
+			l = r = 0.0;
 			if (!gate.resting())
 				renderRoom({}, l, r);
 			mixDry(in, l, r);

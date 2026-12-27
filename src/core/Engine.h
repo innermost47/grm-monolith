@@ -5,6 +5,7 @@
 #include <memory>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
+#include "core/AudioInput.h"
 #include "core/KeyboardVoices.h"
 #include "core/KeyDelay.h"
 #include "core/LightMeter.h"
@@ -162,6 +163,7 @@ namespace instrument
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
 		std::array<Seat, place::COUNT - NUM_MODULES> seats;
+		AudioInput inputs[input::COUNT];
 		Mixdown mixdown;
 		bool silent() const; // no voice, and nothing rings on in a soundboard or its wires
 		// One per module: its soundboard, free strings, sympathetic wires and drones.

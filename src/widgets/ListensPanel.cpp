@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "ListensPanel.h"
+#include "../PluginProcessor.h"
+#include "../core/InputConstants.hpp"
 #include "../core/ParameterRegistry.h"
 
 class ListensPanel::Tie final : public ParamControl
@@ -25,7 +27,7 @@ public:
 		const auto bar = slider.getBounds().toFloat().withSizeKeepingCentre(static_cast<float>(slider.getWidth()), 22.0f);
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.setColour(ui::moduleInk(other));
-		g.drawText(instrument::MODULE_NAMES[other], getLocalBounds().withWidth(68), juce::Justification::centredLeft);
+		g.drawFittedText(ui.processor.inputNames().label(other), getLocalBounds().withWidth(68), juce::Justification::centredLeft, 1);
 		g.setColour(juce::Colour(p.obsidian));
 		g.fillRoundedRectangle(bar, 11.0f);
 		const float value = parameter.getValue();
@@ -47,13 +49,13 @@ private:
 
 ListensPanel::ListensPanel(UiContext &context, int module)
 {
-	title.setText("Shakes, and is shaken by", juce::dontSendNotification);
+	title.setText(instrument::input::external(module) ? "Excites by sympathy" : "Sympathetic connections", juce::dontSendNotification);
 	title.setColour(juce::Label::textColourId, juce::Colour(ui::palette().gold));
 	title.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
 	title.setBorderSize({});
 	addAndMakeVisible(title);
-	for (int other = 0; other < instrument::NUM_MODULES; ++other)
-		if (other != module)
+	for (int i = 0; i < (instrument::input::external(module) ? instrument::NUM_MODULES : instrument::input::visible); ++i)
+		if (const int other = instrument::input::placeAt(i); other != module)
 		{
 			ties.push_back(std::make_unique<Tie>(context, module, other));
 			addAndMakeVisible(*ties.back());
@@ -66,6 +68,7 @@ void ListensPanel::resized()
 {
 	auto area = getLocalBounds();
 	title.setBounds(area.removeFromTop(28));
+	const int height = juce::jmin(ROW, area.getHeight() / static_cast<int>(ties.size()));
 	for (auto &tie : ties)
-		tie->setBounds(area.removeFromTop(ROW));
+		tie->setBounds(area.removeFromTop(height));
 }

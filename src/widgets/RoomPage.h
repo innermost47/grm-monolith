@@ -36,6 +36,7 @@ private:
 	void layPanel();
 
 	UiContext &ui;
+	unsigned labels = 0;
 	RoomPlan plan;
 	RoomZoom closer;
 	ParamSwitch power, keyed;

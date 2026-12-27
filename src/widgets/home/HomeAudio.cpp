@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "HomeAudio.h"
+#include "../../core/InputConstants.hpp"
 
 namespace
 {
+	using AudioSetup = juce::AudioDeviceManager::AudioDeviceSetup;
+	void useInputs(AudioSetup &setup, const juce::String &device, int count)
+	{
+		setup.inputDeviceName = device;
+		setup.useDefaultInputChannels = false;
+		setup.inputChannels.clear();
+		setup.inputChannels.setRange(0, juce::jlimit(0, instrument::input::CHANNELS, count), true);
+	}
+
 	juce::String rateName(double rate) { return juce::String(juce::roundToInt(rate)) + " Hz"; }
 	juce::String bufferName(int samples, double rate)
 	{
@@ -27,9 +37,16 @@ HomeAudio::~HomeAudio() { devices.removeChangeListener(this); }
 
 void HomeAudio::change(const std::function<void(juce::AudioDeviceManager::AudioDeviceSetup &)> &edit)
 {
-	auto setup = devices.getAudioDeviceSetup();
+	const auto previous = devices.getAudioDeviceSetup();
+	auto setup = previous;
 	edit(setup);
 	trouble = devices.setAudioDeviceSetup(setup, true);
+	if (trouble.isNotEmpty() && previous.outputDeviceName.isNotEmpty())
+	{
+		const auto recovery = devices.setAudioDeviceSetup(previous, true);
+		if (recovery.isNotEmpty())
+			trouble += " " + recovery;
+	}
 	refresh();
 }
 
@@ -47,6 +64,13 @@ void HomeAudio::refresh()
 			{
 				trouble.clear();
 				devices.setCurrentAudioDeviceType(name, true);
+				if (name == "ASIO")
+					if (auto *opened = devices.getCurrentAudioDevice())
+					{
+						const int count = opened->getInputChannelNames().size();
+						change([count](Setup &s) { useInputs(s, s.outputDeviceName, count); });
+						return;
+					}
 				refresh();
 			});
 	});
@@ -58,8 +82,13 @@ void HomeAudio::refresh()
 			for (const auto &name : system->getDeviceNames(false))
 				list.addItem(name, true, name == setup.outputDeviceName, [this, name]
 				{
-					change([&name](Setup &s)
+					const bool shared = devices.getCurrentAudioDeviceType() == "ASIO";
+					change([&name, shared](Setup &s)
 					{
+						if (shared)
+							useInputs(s, name, instrument::input::CHANNELS);
+						else if (s.inputDeviceName == s.outputDeviceName)
+							s.inputDeviceName = name;
 						s.outputDeviceName = name;
 						s.useDefaultOutputChannels = true;
 						s.sampleRate = 0.0; // the ones the device is used to
@@ -67,6 +96,36 @@ void HomeAudio::refresh()
 					});
 				});
 		}
+	});
+	if (devices.getCurrentAudioDeviceType() == "ASIO")
+	{
+		// A single duplex driver owns both directions. Select lines on each mixer strip.
+		const int count = device ? device->getInputChannelNames().size() : 0;
+		const int active = device ? device->getActiveInputChannels().countNumberOfSetBits() : 0;
+		menu("Inputs", active ? juce::String(active) + " channels" : juce::String("Off"), [this, count, active](juce::PopupMenu &list)
+		{
+			list.addItem("Off", active > 0, !active, [this] { change([](Setup &s) { useInputs(s, s.outputDeviceName, 0); }); });
+			list.addItem("Enable inputs", count > 0, active > 0, [this, count] { change([count](Setup &s) { useInputs(s, s.outputDeviceName, count); }); });
+		});
+	}
+	else
+		menu("Input device", setup.inputDeviceName.isEmpty() ? juce::String("Off") : setup.inputDeviceName, [this, setup](juce::PopupMenu &list)
+	{
+		auto *system = devices.getCurrentDeviceTypeObject();
+		if (!system)
+			return;
+		system->scanForDevices();
+		const auto use = [this](const juce::String &name)
+		{
+			change([&](Setup &s)
+			{
+				useInputs(s, name, name.isNotEmpty() ? instrument::input::CHANNELS : 0);
+			});
+		};
+		list.addItem("Off", true, setup.inputDeviceName.isEmpty(), [use] { use({}); });
+		for (const auto &name : system->getDeviceNames(true))
+			if (system->hasSeparateInputsAndOutputs() || name == setup.outputDeviceName)
+				list.addItem(name, true, name == setup.inputDeviceName, [use, name] { use(name); });
 	});
 	if (device != nullptr)
 	{
@@ -99,7 +158,7 @@ void HomeAudio::refresh()
 		line("Output latency", juce::String(1000.0 * device->getOutputLatencyInSamples() / juce::jmax(1.0, rate), 1) + " ms");
 		button("Test sound", [this] { devices.playTestSound(); });
 		if (device->hasControlPanel())
-			button("Its own panel", [this, device]
+			button("Driver control panel", [this, device]
 			{
 				if (device->showControlPanel()) // it changed something: the device has to be opened again
 				{

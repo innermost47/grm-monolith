@@ -10,6 +10,8 @@
 #include "core/Engine.h"
 #include "core/EditHistory.h"
 #include "core/InstrumentNames.h"
+#include "core/InputNames.h"
+#include "core/InputMonitor.h"
 #include "core/InternalClock.h"
 #include "core/KnobRests.h"
 #include "core/PhrasePlayer.h"
@@ -58,6 +60,8 @@ public:
 	instrument::MidiRoutes& midiRoutes() { return routes; }
 	instrument::PresetManager& getPresetManager() { return presets; }
 	instrument::InstrumentNames& instrumentNames() { return names; }
+	instrument::InputNames& inputNames() { return inputs; }
+	instrument::InputMonitor& inputMonitor() { return monitoring; }
 	instrument::KnobRests& knobRests() { return rests; }
 	void nameStroke(int module, int pad, const instrument::GivenName &name);
 	void nameInstrument(int module, const instrument::GivenName &name, const juce::String &sound = {}); // an edit of the sound, as a knob that turns
@@ -164,6 +168,8 @@ private:
 	instrument::RoomKeyLibrary keyLayouts;
 	instrument::Preferences choices;
 	instrument::InstrumentNames names;
+	instrument::InputNames inputs;
+	instrument::InputMonitor monitoring;
 	instrument::KnobRests rests;
 	instrument::PresetManager presets;
 	instrument::PatternCue cue{sequencer};

@@ -5,6 +5,8 @@
 #include "support/EditorHarness.hpp"
 #include "widgets/Fader.h"
 #include "widgets/MixerDock.h"
+#include "widgets/RoomPlan.h"
+#include "widgets/SympathyGraph.h"
 #include "widgets/ParamButton.h"
 #include <cmath>
 #include <cstdio>
@@ -13,15 +15,129 @@
 using namespace grmtest::editor;
 using namespace instrument;
 
+namespace
+{
+	bool protectsSends(int rate)
+	{
+		AudioInput strip;
+		strip.prepare(rate);
+		SeatPlan plan;
+		plan.source = 1;
+		plan.ties[0] = plan.ties[1] = 1.0;
+		strip.configure(plan);
+		float sample = 0.3f;
+		OutputBuses bus;
+		bus.inputs[0] = &sample;
+		SpotSignals direct;
+		AnsweringBodies bodies;
+		const auto step = [&](double response, double gate)
+		{
+			bodies.turn();
+			bodies.response[0] = response;
+			strip.read(plan, place::FIRST_INPUT, 0, bus, 1.0, gate, 0.01, direct, bodies);
+			return bodies.push[0];
+		};
+		for (int i = 0; i < rate / 10; ++i)
+			step(0.01, 0.0);
+		double previous = bodies.push[0];
+		if (previous <= 0.0)
+			return false;
+		// A return grows on the muted strip. A second body on that strip stays quiet enough.
+		for (int i = 0; i < rate / 5; ++i)
+		{
+			const double push = step(0.03 * std::pow(1.15, i / (rate / 100)), 0.0);
+			if (std::abs(push - previous) > 0.00005)
+				return false;
+			previous = push;
+		}
+		if (previous != 0.0 || bodies.push[1] <= 0.0)
+			return false;
+		for (int i = 0; i < rate; ++i)
+			if (step(0.0, 1.0) != 0.0 || direct.left[place::FIRST_INPUT] <= 0.0)
+				return false;
+		sample = 0.0f;
+		for (int i = 0; i < rate; ++i)
+			step(0.0, 1.0);
+		sample = 0.3f;
+		if (step(0.0, 1.0) <= 0.0)
+			return false;
+		for (int i = 0; i < rate / 10; ++i)
+			step(0.4, 1.0);
+		if (bodies.push[0] != 0.0 || bodies.push[1] <= 0.0)
+			return false;
+		// Send the first body's response back to the input after ten milliseconds, with loop gain above unity.
+		strip.reset();
+		strip.configure(plan);
+		std::vector<double> delay(static_cast<std::size_t>(rate / 100), 0.0);
+		double peak = 0.0;
+		for (int i = 0; i < rate; ++i)
+		{
+			auto &returned = delay[static_cast<std::size_t>(i) % delay.size()];
+			sample = static_cast<float>(i < rate / 100 ? 0.03 * std::sin(i * 0.1) : returned);
+			returned = 130.0 * step(returned, 0.0);
+			peak = std::max(peak, std::abs(returned));
+		}
+		return peak > 0.04 && peak < 1.0 && std::all_of(delay.begin(), delay.end(), [](double v) { return v == 0.0; });
+	}
+
+	// Two host buses share their first channels with the main output.
+	std::array<float, 3> listen(int first, int second, bool mute, bool couple, float compression, bool room = false)
+	{
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-input"));
+		auto layout = processor->getBusesLayout();
+		layout.inputBuses.set(0, juce::AudioChannelSet::stereo());
+		layout.inputBuses.set(1, juce::AudioChannelSet::stereo());
+		if (!processor->setBusesLayout(layout))
+			return {-1, -1, -1};
+		auto &state = processor->getAPVTS();
+		set(state, ROOM_ON_ID, room ? 1.f : 0.f);
+		set(state, "m7_source", static_cast<float>(first));
+		set(state, "m8_source", static_cast<float>(second));
+		set(state, "m7_pan", -1.f);
+		set(state, "m8_pan", 1.f);
+		set(state, "m7_mute", mute ? 1.f : 0.f);
+		set(state, "m7_compression", compression);
+		set(state, "m7_gain", 12.f);
+		set(state, "coup_1_7", couple ? 1.f : 0.f);
+		constexpr int block = 256;
+		processor->setRateAndBufferSizeDetails(48000.0, block);
+		processor->prepareToPlay(48000.0, block);
+		juce::AudioBuffer<float> buffer(4, block);
+		juce::MidiBuffer midi;
+		std::array<float, 3> peaks{};
+		for (int b = 0; b < 80; ++b)
+		{
+			buffer.clear();
+			for (int i = 0; i < block; ++i)
+			{
+				const float signal = static_cast<float>(std::sin((i + b * block) * 0.0576));
+				buffer.setSample(0, i, 0.6f * signal);
+				buffer.setSample(3, i, 0.2f * signal);
+			}
+			processor->processBlock(buffer, midi);
+			if (b >= 50)
+			{
+				for (int c = 0; c < 2; ++c)
+					peaks[c] = juce::jmax(peaks[c], buffer.getMagnitude(c, 0, block));
+				peaks[2] = juce::jmax(peaks[2], processor->getModulePeakL(0), processor->getModulePeakR(0));
+			}
+		}
+		processor->releaseResources();
+		return peaks;
+	}
+}
+
 // The mixer: tall strips with a fader along its decibels, folded when the three panels are open; mute and solo.
 int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
+	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
 	const auto folder = juce::File::createTempFile("grm-mixer");
 	auto processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 	auto &state = processor->getAPVTS();
 	auto &view = processor->viewState();
 	GrmMonolithPluginEditor editor(*processor);
+	openAside(editor);
 	bool passed = true;
 	const auto check = [&passed](bool ok, const char *what) {
 		std::printf("  [%s] %s\n", ok ? "ok" : "FAIL", what);
@@ -97,6 +213,85 @@ int main(int argc, char **argv)
 	dragMouse(*second, at, at);
 	frames(editor);
 	check(view.module.load() == 1, "a click on a strip chooses its module");
+	auto *in = named<MixerStrip>(*mixer, "m7_strip");
+	if (in)
+		dragMouse(*in, at, at);
+	frames(editor);
+	auto *detail = named<StripDetail>(*mixer, "Strip detail");
+	check(in && detail && view.module.load() == 1 && view.mixPlace() == place::FIRST_INPUT, "choosing an input leaves the keyboard alone");
+	check(detail && detail->getModule() == place::FIRST_INPUT &&
+		  named<MenuPill>(*detail, "Audio source") && detail->getShown().size() == 4, "input detail chooses a source without taking the keyboard");
+	auto *other = named<MixerStrip>(*mixer, "m8_strip");
+	auto *masterStrip = named<MixerStrip>(*mixer, "Master strip");
+	check(in && other && masterStrip && detail && second->getRight() <= in->getX() && in->getRight() <= other->getX() &&
+		  other->getRight() <= detail->getX() && detail->getRight() <= masterStrip->getX(), "the detail separates Master from all channel strips");
+	auto *label = detail ? named<juce::Label>(*detail, "Input name") : nullptr;
+	if (label)
+		label->setText("  Bass & Keys  ", juce::sendNotificationSync);
+	frames(editor);
+	check(label && label->isEditableOnSingleClick() && label->getText() == "Bass & Keys" &&
+		  processor->inputNames().label(place::FIRST_INPUT + 1) == "Audio In 2", "each input has its own editable label");
+	showView(*processor, editor, MainView::Room);
+	auto *plan = named<RoomPlan>(editor, "Room plan");
+	if (plan)
+	{
+		plan->frameModules();
+		for (int i = 0; i < input::COUNT; ++i)
+		{
+			const auto spot = plan->placeOf(NUM_MODULES + i);
+			const auto id = ParameterRegistry::modulePrefix(place::FIRST_INPUT + i);
+			const float before = value((id + "distance").c_str());
+			dragMouse(*plan, spot, spot.translated(12.0f, -23.0f));
+			frames(editor);
+			check(view.mixPlace() == place::FIRST_INPUT + i && value((id + "distance").c_str()) != before &&
+				  plan->placeOf(NUM_MODULES + i).getDistanceFrom(spot) > 2.0f, "dragging the input changes its place without selecting a sequencer");
+		}
+	}
+	check(plan != nullptr, "the room has an interactive floor");
+	showView(*processor, editor, MainView::Overview);
+	auto *graph = named<SympathyGraph>(editor, "Sympathy");
+	auto *group = graph ? named<juce::ComboBox>(*graph, "Sympathy source") : nullptr;
+	frames(editor);
+	check(group && group->getItemText(1) == "Bass & Keys", "sympathy follows the input name");
+	if (group)
+	{
+		group->setSelectedId(2, juce::sendNotificationSync);
+		const auto size = graph->getBounds();
+		graph->setSize(238, 120);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			check(!graph->inputBadge().intersects(juce::Rectangle<float>(36.f, 20.f).withCentre(graph->labelAt(m, place::FIRST_INPUT))),
+				  "the compact input badge leaves all three digits in view");
+		graph->setBounds(size);
+		const auto handle = graph->labelAt(0, place::FIRST_INPUT);
+		dragMouse(*graph, handle, handle.translated(0.f, -70.f));
+	}
+	check(group && value("coup_1_7") > 0.4f, "the first input can shake Alpha from the sympathy graph");
+	grmtest::editor::set(state, "m7_source", 1.f);
+	grmtest::editor::set(state, "m8_source", static_cast<float>(input::source(2, true)));
+	grmtest::editor::set(state, "m7_compression", 0.35f);
+	const float distance = value("m8_distance");
+	juce::MemoryBlock saved;
+	processor->getStateInformation(saved);
+	processor->inputNames().set(place::FIRST_INPUT, " ");
+	check(processor->inputNames().label(place::FIRST_INPUT) == "Audio In 1", "a blank label restores the original name");
+	grmtest::editor::set(state, "m7_source", 0.f);
+	grmtest::editor::set(state, "m8_distance", 0.5f);
+	processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+	check(processor->inputNames().label(place::FIRST_INPUT) == "Bass & Keys", "the project restores the input name");
+	check(value("m7_source") == 1.f && value("m8_source") == input::source(2, true) && std::abs(value("m7_compression") - 0.35f) < 1e-4f &&
+		  std::abs(value("m8_distance") - distance) < 1e-4f && value("coup_1_7") > 0.4f, "a session restores both sources, their placement, dynamics and ties");
+	const auto off = listen(0, 0, false, false, 0.f);
+	const auto mono = listen(1, 0, false, false, 0.f);
+	const auto compressed = listen(1, 0, false, false, 1.f);
+	const auto stereo = listen(0, input::source(2, true), false, false, 0.f);
+	const auto both = listen(1, input::source(2, true), false, false, 0.f, true);
+	const auto ringing = listen(1, 0, true, true, 0.f);
+	check(off[0] == 0.f && off[1] == 0.f, "no monitoring before a source is chosen");
+	check(mono[0] > 0.f && mono[1] < mono[0] * 0.01f && stereo[1] > 0.f && stereo[0] < stereo[1] * 0.01f, "independent mono and stereo inputs on separate host buses");
+	check(both[0] > 0.f && both[1] > 0.f, "both inputs reach the room");
+	check(compressed[0] > 0.f && compressed[0] < mono[0], "the voice compressor reduces a hot input");
+	check(ringing[2] > 0.f && mono[2] == 0.f, "a muted source still excites the shared body by sympathy");
+	check(protectsSends(44100) && protectsSends(48000) && protectsSends(96000), "a growing or sustained overload fades only its send until silence");
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

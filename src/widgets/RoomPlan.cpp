@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "RoomPlan.h"
+#include "../core/InputConstants.hpp"
 #include <algorithm>
 #include <cmath>
 #include "../PluginProcessor.h"
@@ -43,10 +44,12 @@ namespace
 RoomPlan::RoomPlan(UiContext &context, bool isLarge) : ui(context), large(isLarge), size(context.state.getRawParameterValue("coup_room"))
 {
 	setName(large ? "Room plan" : "Room picture");
-	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	for (int i = 0; i < instrument::input::visible; ++i)
+	{
+		const auto m = instrument::input::placeAt(i);
 		sources.push_back({ui.state.getRawParameterValue(prefixOf(m) + "pan"), ui.state.getRawParameterValue(prefixOf(m) + "distance")});
-	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		places.push_back(std::make_unique<ModulePlace>(ui, m));
+	}
 	ui.frames.add(this);
 }
 
@@ -189,7 +192,7 @@ void RoomPlan::frame(double elapsed)
 	if (!isShowing() || waited < FRAME)
 		return;
 	waited = 0.0;
-	bool changed = false;
+	bool changed = ui.processor.inputNames().changed(labels);
 	if (size->load() != shownSize)
 	{
 		measure();
@@ -203,7 +206,7 @@ void RoomPlan::frame(double elapsed)
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		auto &s = sources[static_cast<std::size_t>(m)];
-		changed |= std::exchange(s.lit, instrument::light::WellLight::moves(ui.light[m])) || s.lit || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
+		changed |= std::exchange(s.lit, m < instrument::NUM_MODULES && instrument::light::WellLight::moves(ui.light[m])) || s.lit || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
 		s.shownPan = s.pan->load();
 		s.shownDistance = s.distance->load();
 	}
@@ -253,7 +256,7 @@ void RoomPlan::paint(juce::Graphics &g)
 	{
 		juce::Graphics::ScopedSaveState saved(g);
 		g.reduceClipRegion(walls);
-		for (int m = 0; m < static_cast<int>(sources.size()); ++m)
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
 			instrument::light::WellLight(ui.light[m], juce::Colour(p.obsidian), ui::moduleColour(m)).paintGlow(g, placeOf(m), large ? GLOW : SMALL_GLOW);
 		if (large)
 			paintRings(g);
@@ -270,16 +273,30 @@ void RoomPlan::paint(juce::Graphics &g)
 	{
 		const auto spot = placeOf(m);
 		const float r = large ? DROP : SMALL_DROP;
-		g.setColour(ui::moduleColour(m));
+		const int pIndex = instrument::input::placeAt(m);
+		g.setColour(ui::moduleColour(pIndex));
 		g.fillPath(BrushStroke::drop(spot, r, m));
-		if (large && m == ui.view.module.load())
+		if (large && pIndex == ui.view.mixPlace())
 		{
 			g.setColour(juce::Colour(p.warmWhite));
 			g.drawEllipse(juce::Rectangle<float>(2.0f * r + 6.0f, 2.0f * r + 6.0f).withCentre(spot), 1.6f);
 		}
 		g.setColour(juce::Colour(p.obsidian));
 		g.setFont(juce::FontOptions(large ? 16.0f : 11.0f, juce::Font::bold));
-		g.drawText(juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(spot), juce::Justification::centred);
+		g.drawText(instrument::input::external(pIndex) ? juce::String(m - instrument::NUM_MODULES + 1) : juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(spot), juce::Justification::centred);
+		if (instrument::input::external(pIndex))
+		{
+			const auto text = ui.processor.inputNames().label(pIndex);
+			if (text == instrument::input::name(pIndex))
+				continue;
+			const float width = large ? 112.0f : 68.0f;
+			auto tag = juce::Rectangle<float>(width, large ? 20.0f : 14.0f).withCentre(spot.translated(0.0f, (m == instrument::NUM_MODULES ? -1.0f : 1.0f) * (r + 14.0f)));
+			tag = tag.constrainedWithin(getLocalBounds().toFloat());
+			g.setColour(juce::Colour(p.obsidian).withAlpha(0.9f));
+			g.fillRoundedRectangle(tag, 5.0f);
+			g.setColour(ui::moduleInk(pIndex));
+			g.drawFittedText(text, tag.toNearestInt().reduced(3, 0), juce::Justification::centred, 1);
+		}
 	}
 }
 
@@ -298,9 +315,10 @@ void RoomPlan::mouseDown(const juce::MouseEvent &e)
 		return;
 	if (e.mods.isPopupMenu())
 		return places[static_cast<std::size_t>(m)]->learn(e.mods.isShiftDown(), this);
-	ui.view.module.store(m);
+	const int p = instrument::input::placeAt(m);
+	ui.view.choosePlace(p);
 	if (onSelect)
-		onSelect(m);
+		onSelect(p);
 	pulled = m;
 	places[static_cast<std::size_t>(m)]->begin();
 	repaint();

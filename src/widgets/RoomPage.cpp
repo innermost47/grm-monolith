@@ -9,7 +9,7 @@
 namespace
 {
 	constexpr int GAP = 10, PANEL = 452, PILL = 38, TITLE = 34, NAME = 68, LEFT = 114;
-	constexpr int WALLS = TITLE + 3 * PILL + 14, PLACE = TITLE + ListensPanel::heightFor(instrument::NUM_MODULES), KEYS = TITLE + 236, BETWEEN = 34;
+	constexpr int WALLS = TITLE + 3 * PILL + 14, PLACE = TITLE + ListensPanel::heightFor(instrument::input::visible), KEYS = TITLE + 236, BETWEEN = 34;
 	constexpr int ALL = WALLS + PLACE + KEYS;
 	juce::Colour gold() { return juce::Colour(ui::palette().gold); }
 }
@@ -29,7 +29,8 @@ RoomPage::RoomPage(UiContext &context)
 	subjects.onChoose = [this](int index) { ui.view.roomSubject.store(index); layPanel(); };
 	addChildComponent(subjects);
 	for (auto *part : std::initializer_list<juce::Component *>{&plan, &closer, &power, &keyed, &walls, &floor, &ceiling, &size, &furnish, &depth, &phase, &keys, &layouts, &instrument})
-		addAndMakeVisible(part);
+		if (part != nullptr)
+			addAndMakeVisible(part);
 	plan.onSelect = [this](int m) { select(m); };
 	mode = std::make_unique<RoomModeWatcher>(ui.state, [this](bool heard, bool isKeyed)
 	{
@@ -39,9 +40,9 @@ RoomPage::RoomPage(UiContext &context)
 			part->setEnabled(isKeyed);
 		plan.setAlpha(heard ? 1.0f : 0.5f);
 		if (distance)
-			distance->setEnabled(!isKeyed);
+			distance->setEnabled(instrument::input::external(module) || !isKeyed);
 	});
-	select(ui.view.module.load());
+	select(ui.view.mixPlace());
 	ui.frames.add(this);
 }
 
@@ -52,7 +53,8 @@ void RoomPage::select(int m)
 	if (m == module)
 		return;
 	module = m;
-	instrument.setModule(m);
+	if (instrument::place::isModule(m))
+		instrument.setModule(m);
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(m));
 	pan = std::make_unique<ParamValue>(ui, prefix + "pan", ui::moduleColour(m), juce::Justification::centredRight);
 	pan->textOf = [](double v)
@@ -62,11 +64,12 @@ void RoomPage::select(int m)
 	};
 	distance = std::make_unique<ParamValue>(ui, prefix + "distance", ui::moduleColour(m), juce::Justification::centredRight);
 	distance->textOf = [](double v) { return juce::String(v, v < 10.0 ? 2 : 1) + " m"; };
-	distance->setEnabled(ui.state.getRawParameterValue(instrument::ROOM_KEY_ID)->load() < 0.5f);
+	distance->setEnabled(instrument::input::external(m) || ui.state.getRawParameterValue(instrument::ROOM_KEY_ID)->load() < 0.5f);
 	listens = std::make_unique<ListensPanel>(ui, m);
-	curve = std::make_unique<RoomKeySettings>(ui, m);
+	curve = instrument::place::isModule(m) ? std::make_unique<RoomKeySettings>(ui, m) : nullptr;
 	for (auto *part : std::initializer_list<juce::Component *>{pan.get(), distance.get(), listens.get(), curve.get()})
-		addAndMakeVisible(part);
+		if (part != nullptr)
+			addAndMakeVisible(part);
 	resized();
 	repaint();
 }
@@ -75,7 +78,9 @@ void RoomPage::frame(double)
 {
 	if (!isShowing())
 		return;
-	select(ui.view.module.load());
+	if (ui.processor.inputNames().changed(labels))
+		repaint();
+	select(ui.view.mixPlace());
 }
 
 void RoomPage::paint(juce::Graphics &g)
@@ -91,12 +96,12 @@ void RoomPage::paint(juce::Graphics &g)
 	};
 	title("Room", wallsTitle, gold());
 	title("Key distance", keysTitle, gold());
-	title(instrument::MODULE_NAMES[module], placeTitle, ui::moduleInk(module));
+	title(ui.processor.inputNames().label(module), placeTitle, ui::moduleInk(module));
 	if (curve && curve->isVisible())
 	{
 		g.setFont(juce::FontOptions(ui::Typography{}.subtitle, juce::Font::bold));
 		g.setColour(ui::moduleInk(module));
-		g.drawText(instrument::MODULE_NAMES[module], curveTitle, juce::Justification::centredLeft);
+		g.drawText(ui.processor.inputNames().label(module), curveTitle, juce::Justification::centredLeft);
 	}
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.setColour(juce::Colour(p.mediumGrey));
@@ -162,11 +167,12 @@ void RoomPage::layWalls(juce::Rectangle<int> area)
 void RoomPage::layPlace(juce::Rectangle<int> area)
 {
 	auto who = area.removeFromTop(TITLE);
-	placeTitle = who.withWidth(juce::jmin(NAME, who.getWidth()));
+	placeTitle = who.withWidth(juce::jmin(instrument::input::external(module) ? LEFT : NAME, who.getWidth()));
 	if (!pan)
 		return;
 	pan->setBounds(who.removeFromRight(120));
 	distance->setBounds(who.removeFromRight(120));
+	instrument.setVisible(!who.isEmpty() && instrument::place::isModule(module));
 	instrument.setBounds(who.withTrimmedLeft(NAME));
 	listens->setBounds(area);
 }

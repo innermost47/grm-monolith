@@ -3,18 +3,21 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "core/MixerConstants.hpp"
+#include "core/InputConstants.hpp"
 
 namespace instrument
 {
 	// What a strip of the mixer carries: a module, nothing yet, or the sum of all.
 	struct MixerChannel
 	{
-		enum class Kind { Module, Free, Master };
+		enum class Kind { Module, Free, Master, Input };
 		Kind kind = Kind::Free;
 		int index = 0; // of the module, or of the strip
 
 		static constexpr MixerChannel at(int strip)
 		{
+			if (input::external(strip))
+				return {Kind::Input, strip};
 			return strip >= mixer::CHANNELS ? MixerChannel{Kind::Master, strip} : strip < NUM_MODULES ? MixerChannel{Kind::Module, strip} : MixerChannel{Kind::Free, strip};
 		}
 	};

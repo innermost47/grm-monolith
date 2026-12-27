@@ -7,6 +7,7 @@
 #include "core/DirectPathDesign.h"
 #include "core/EarlyReflectionDesign.h"
 #include "core/KeyRangeConstants.hpp"
+#include "core/InputConstants.hpp"
 #include "core/MixerConstants.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/ParameterRegistry.h"
@@ -36,6 +37,18 @@ namespace instrument
 	{
 		SeatPlan seat;
 		const auto prefix = ParameterRegistry::modulePrefix(place);
+		if (input::external(place) && whole(s, prefix + input::SOURCE) > 0)
+		{
+			seat.source = whole(s, prefix + input::SOURCE);
+			seat.compression = s[prefix + input::COMPRESSION];
+			seat.count = 1;
+			seat.place.outMix = mixer::levelOf(s, prefix);
+			seat.stands[0].pan = seat.place.pan = s[prefix + "pan"];
+			seat.stands[0].distance = seat.place.distance = s[prefix + "distance"];
+			for (int m = 0; m < NUM_MODULES; ++m)
+				seat.ties[m] = s[ParameterRegistry::couplingId(m, place)];
+			return seat;
+		}
 		seat.count = std::clamp(whole(s, prefix + place::PIECES_ID), 0, place::pieces(place));
 		if (seat.count == 0)
 			return seat;

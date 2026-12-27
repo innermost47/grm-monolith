@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "InstrumentName.h"
+#include "MenuPill.h"
 #include "ModuleControlWatcher.h"
 #include "ModuleDisc.h"
 #include "ParamControl.h"
@@ -30,6 +31,11 @@ private:
 	};
 	void frame(double elapsedSeconds) override;
 	void carry(int wanted);
+	void chooseSource();
+	void showSource();
+	MenuPill source{"Audio source"};
+	juce::Label inputLabel{"Input name"};
+	juce::TextButton monitor{"Monitor inputs"};
 	void refresh();
 	bool belongs(const std::string &suffix) const; // to the instrument it carries now
 

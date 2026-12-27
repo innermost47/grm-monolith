@@ -12,6 +12,7 @@ namespace instrument
 		double moves[NUM_MODULES]{};	 // m, where a thread is tied
 		double stiffness[NUM_MODULES]{}; // N/m, of the fundamental
 		double push[NUM_MODULES]{};		 // N
+		double response[NUM_MODULES]{}; // previous uncompressed answer, relative to full scale
 		double held[NUM_MODULES]{}, holding[NUM_MODULES]{}; // N/m, by all the threads together: over the last sample, and so far in this one
 		bool called[NUM_MODULES]{};		 // a note is tied to it
 

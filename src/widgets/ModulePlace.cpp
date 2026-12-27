@@ -37,7 +37,7 @@ void ModulePlace::begin()
 void ModulePlace::move(double side, double metres)
 {
 	write(pan, std::abs(side) < 0.02 ? 0.0 : juce::jlimit(-1.0, 1.0, side));
-	if (ui.state.getRawParameterValue(instrument::ROOM_KEY_ID)->load() < 0.5f)
+	if (instrument::input::external(module) || ui.state.getRawParameterValue(instrument::ROOM_KEY_ID)->load() < 0.5f)
 		write(distance, juce::jlimit(CLOSEST, instrument::ROOM_SOURCE_DISTANCE_MAX, metres));
 }
 
@@ -61,5 +61,5 @@ void ModulePlace::learn(bool away, juce::Component *target) const
 
 juce::String ModulePlace::text() const
 {
-	return juce::String(instrument::MODULE_NAMES[module]) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the place it has in the preset. Right-click: MIDI Learn (pan; distance with Shift).";
+	return ui.processor.inputNames().label(module) + ", " + juce::String(metres(), 2) + " m. Drag: pan and distance. Double-click: the place it has in the preset. Right-click: MIDI Learn (pan; distance with Shift).";
 }

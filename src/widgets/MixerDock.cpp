@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "MixerDock.h"
+#include "../PluginProcessor.h"
 
 namespace
 {
@@ -23,7 +24,7 @@ MixerDock::~MixerDock() { ui.frames.remove(this); }
 // Wherever a module is chosen, its strip is lit.
 void MixerDock::frame(double)
 {
-	if (isShowing() && std::exchange(chosen, ui.view.module.load()) != ui.view.module.load())
+	if (isShowing() && (ui.processor.inputNames().changed(labels) || std::exchange(chosen, ui.view.mixPlace()) != ui.view.mixPlace()))
 		repaint();
 }
 
@@ -34,7 +35,7 @@ void MixerDock::resized()
 	auto area = getLocalBounds().reduced(8);
 	const int width = area.getWidth() / WIDTHS;
 	strips.back()->setBounds(area.removeFromRight(width).reduced(GAP, 0));
-	for (std::size_t i = 0; i + 1 < strips.size(); ++i)
+	for (std::size_t i = 0; i < instrument::place::COUNT; ++i)
 		strips[i]->setBounds(area.removeFromLeft(width).reduced(GAP, 0));
 	detail.setBounds(area.reduced(GAP + 2, 0));
 }

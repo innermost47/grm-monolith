@@ -108,6 +108,7 @@ namespace instrument
 			for (auto &part : place.parts)
 				part.store(0);
 		}
+		state.inputStrip.store(-1);
 		state.roomSubject.store(0);
 		state.homeTab.store(0);
 		state.trackScroll.store(0);

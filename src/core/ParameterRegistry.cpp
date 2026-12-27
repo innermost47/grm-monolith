@@ -6,6 +6,7 @@
 #include "core/DrumConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
+#include "core/InputConstants.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/MidiRouteConstants.hpp"
 #include "core/MixerConstants.hpp"
@@ -580,6 +581,28 @@ namespace instrument
 			{
 				p.push_back(ParamDef::Float(modulePrefix(i) + dice::FLOOR_ID, "Dice Lowest", 0.0f, 1.0f, dice::USUAL_FLOOR, ""));
 				p.back().session = true;
+			}
+			std::vector<std::string> sources{"Off"};
+			for (int c = 1; c <= input::CHANNELS; ++c)
+				sources.push_back("Mono " + std::to_string(c));
+			for (int c = 1; c < input::CHANNELS; ++c)
+				sources.push_back("Stereo " + std::to_string(c) + " + " + std::to_string(c + 1));
+			for (int place = place::FIRST_INPUT; place < place::COUNT; ++place)
+			{
+				const auto first = p.size();
+				const auto prefix = modulePrefix(place);
+				p.push_back(ParamDef::Menu(prefix + input::SOURCE, "Input Source", sources));
+				p.push_back(ParamDef::Float(prefix + "pan", "Pan", -1.0f, 1.0f, place == place::FIRST_INPUT ? -0.55f : 0.55f, "L/R"));
+				p.push_back(ParamDef::LogFloat(prefix + "distance", "Distance", toFloat(ROOM_SOURCE_DISTANCE_MIN), toFloat(ROOM_SOURCE_DISTANCE_MAX), 1.5f, "m"));
+				p.push_back(ParamDef::Float(prefix + mixer::GAIN_ID, "Gain", toFloat(-mixer::MOST_GAIN), toFloat(mixer::MOST_GAIN), 0.0f, "dB"));
+				p.push_back(ParamDef::Float(prefix + mixer::LEVEL_ID, "Out Send", 0.0f, 1.0f, 1.0f, ""));
+				p.push_back(ParamDef::Float(prefix + input::COMPRESSION, "Compression", 0.0f, 1.0f, 1.0f, ""));
+				p.push_back(ParamDef::Bool(prefix + mixer::MUTE_ID, "Mute", false));
+				p.push_back(ParamDef::Bool(prefix + mixer::SOLO_ID, "Solo", false));
+				for (int m = 0; m < NUM_MODULES; ++m)
+					p.push_back(ParamDef::Float(couplingId(m, place), std::string(input::name(place)) + " to " + MODULE_NAMES[m], 0.0f, 1.0f, 0.0f, ""));
+				for (auto i = first; i < p.size(); ++i)
+					p[i].session = true;
 			}
 			return p;
 		}();

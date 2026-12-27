@@ -117,6 +117,99 @@ namespace
 					waitFor(ticks, 51) && starts == 2, __LINE__) ? 0 : 1;
 	}
 
+	int checksInputGate(const juce::File &folder)
+	{
+		juce::PropertySet settings;
+		Application app(folder, settings);
+		auto &processor = *app.processor;
+		auto &monitor = processor.inputMonitor();
+		auto layout = processor.getBusesLayout();
+		layout.inputBuses.set(0, juce::AudioChannelSet::stereo());
+		if (!held(processor.setBusesLayout(layout), __LINE__))
+			return 1;
+		set(app.state(), instrument::ROOM_ON_ID, 0.0f);
+		set(app.state(), "m7_source", 1.0f);
+		set(app.state(), "coup_1_7", 1.0f);
+		constexpr int block = 256;
+		processor.setRateAndBufferSizeDetails(48000.0, block);
+		processor.prepareToPlay(48000.0, block);
+		juce::AudioBuffer<float> audio(2, block);
+		juce::MidiBuffer midi;
+		const auto peak = [&]
+		{
+			float level = 0.0f;
+			for (int b = 0; b < 10; ++b)
+			{
+				audio.clear();
+				for (int i = 0; i < block; ++i)
+					audio.setSample(0, i, 0.25f * static_cast<float>(std::sin((i + b * block) * 0.0576)));
+				processor.processBlock(audio, midi);
+				level = std::max(level, audio.getMagnitude(0, block));
+			}
+			return level;
+		};
+		monitor.connected("Line", monitor.revision());
+		const bool silent = peak() == 0.0f;
+		monitor.choose(true);
+		const bool heard = peak() > 0.0f;
+		processor.releaseResources();
+		processor.prepareToPlay(48000.0, block);
+		const bool waiting = peak() == 0.0f;
+		monitor.connected("Microphone", monitor.revision());
+		const bool changed = peak() == 0.0f;
+		std::printf("gate silent %d heard %d waiting %d changed %d\n", silent, heard, waiting, changed);
+		processor.releaseResources();
+		return held(silent && heard && waiting && changed, __LINE__) ? 0 : 1;
+	}
+
+	int monitorsProject(const juce::File &folder)
+	{
+		juce::PropertySet settings;
+		const auto on = folder.getChildFile("Line in.grmproject"), off = folder.getChildFile("No return.grmproject");
+		const juce::String first("ASIO & interface 1 / lines 1+2"), second("ASIO & interface 2 / lines 1+2");
+		{
+			Application app(folder, settings);
+			auto &monitor = app.processor->inputMonitor();
+			auto &project = app.project();
+			monitor.choose(true);
+			if (!held(!monitor.enabled() && !monitor.available() && project.saveAs(off), __LINE__))
+				return 1;
+			monitor.connected(first, monitor.revision());
+			if (!held(!monitor.enabled() && monitor.available(), __LINE__))
+				return 1;
+			monitor.choose(true);
+			if (!held(monitor.enabled() && project.isModified() && project.saveAs(on) && !project.isModified(), __LINE__))
+				return 1;
+			if (!held(project.open(off) && !monitor.enabled() && project.open(on) && monitor.enabled(), __LINE__))
+				return 1;
+			const auto old = monitor.revision();
+			monitor.suspend();
+			monitor.connected(first, old);
+			if (!held(!monitor.enabled() && !monitor.available(), __LINE__))
+				return 1;
+			monitor.connected(second, monitor.revision());
+			if (!held(!monitor.enabled() && monitor.pending() && project.open(on) && !monitor.enabled(), __LINE__))
+				return 1;
+			monitor.choose(true);
+			if (!held(monitor.enabled() && project.isModified(), __LINE__))
+				return 1;
+			monitor.suspend();
+			monitor.connected({}, monitor.revision());
+			if (!held(!monitor.enabled() && !monitor.available(), __LINE__))
+				return 1;
+			project.keep();
+		}
+		Application reopened(folder, settings);
+		auto &monitor = reopened.processor->inputMonitor();
+		if (!held(!monitor.enabled() && monitor.pending(), __LINE__))
+			return 1;
+		monitor.connected(second, monitor.revision());
+		if (!held(monitor.enabled(), __LINE__))
+			return 1;
+		reopened.project().start(instrument::ProjectStarts::all().front());
+		return held(!monitor.enabled() && !monitor.pending(), __LINE__) ? 0 : 1;
+	}
+
 	int keepsEverything(const juce::File &folder)
 	{
 		juce::PropertySet settings;
@@ -159,6 +252,11 @@ namespace
 		{
 			project.start(start);
 			flushChanges();
+			if (!start.instruments.front().preset)
+				for (int m = 0; m < instrument::NUM_MODULES; ++m)
+					for (int i = m + 1; i < instrument::input::visible; ++i)
+						if (!held(app.read(instrument::ParameterRegistry::couplingId(m, instrument::input::placeAt(i)).c_str()) == 0.f, __LINE__))
+							return 1;
 			app.processor->syncSceneSound();
 			for (int m = 0; m < instrument::NUM_MODULES; ++m)
 			{
@@ -561,9 +659,19 @@ namespace
 int main()
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
+#if JUCE_WINDOWS
+	// Enumerate drivers without taking ownership of the audio interface.
+	juce::AudioDeviceManager devices;
+	auto &types = devices.getAvailableDeviceTypes();
+	const auto asio = std::find_if(types.begin(), types.end(), [](auto *type) { return type->getTypeName() == "ASIO"; });
+	if (asio == types.end() || (*asio)->hasSeparateInputsAndOutputs())
+		return 1;
+	(*asio)->scanForDevices();
+	std::printf("ASIO drivers: %s\n", (*asio)->getDeviceNames(false).joinIntoString(", ").toRawUTF8());
+#endif
 	const auto folder = juce::File::createTempFile("grm-home");
 	folder.createDirectory();
-	const int failed = sendsClock() + keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
+	const int failed = sendsClock() + checksInputGate(folder) + monitorsProject(folder) + keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL HOME CHECKS PASSED\n" : "FAIL: %d of the home checks\n", failed);
 	return failed;

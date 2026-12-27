@@ -40,6 +40,13 @@ namespace instrument
 	{
 		clear(nullptr);
 		auto &state = processor.getAPVTS();
+		if (start.instruments.front().preset == nullptr)
+		{
+			const KnobWriter knobs(state, {}, &processor.knobRests());
+			for (int m = 0; m < NUM_MODULES; ++m)
+				for (int other = m + 1; other < NUM_MODULES; ++other)
+					knobs.place(ParameterRegistry::couplingId(m, other), 0.0);
+		}
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const auto &from = start.instruments[static_cast<std::size_t>(m)];

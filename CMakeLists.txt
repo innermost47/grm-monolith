@@ -61,6 +61,8 @@ juce_add_plugin(GrmMonolith
     LV2URI "https://github.com/innermost47/grm-monolith"
     LV2_SHARED_LIBRARY_NAME "grm_monolith"
     IS_SYNTH TRUE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Monolith uses the selected audio inputs to mix and excite instruments."
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
@@ -79,6 +81,7 @@ clap_juce_extensions_plugin(TARGET GrmMonolith
 )
 
 target_compile_definitions(GrmMonolith PUBLIC
+    JUCE_ASIO=$<PLATFORM_ID:Windows>
     JUCE_WEB_BROWSER=0
     GRM_LOAD_TRACE=$<BOOL:${GRM_LOAD_TRACE}>)
 

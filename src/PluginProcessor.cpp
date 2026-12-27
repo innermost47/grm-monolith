@@ -59,6 +59,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 juce::AudioProcessor::BusesProperties GrmMonolithAudioProcessor::makeBuses()
 {
 	auto buses = BusesProperties().withOutput("Main", juce::AudioChannelSet::stereo(), true);
+	if (juce::PluginHostType::getPluginLoadedAs() == wrapperType_Standalone)
+		return buses.withInput("Interface", juce::AudioChannelSet::stereo(), true);
+	for (int p = instrument::place::FIRST_INPUT; p < instrument::place::COUNT; ++p)
+		buses = buses.withInput(instrument::input::name(p), juce::AudioChannelSet::stereo(), false);
 	for (const auto *name : instrument::MODULE_NAMES)
 		buses = buses.withOutput(name, juce::AudioChannelSet::stereo(), false);
 	return buses;
@@ -74,16 +78,27 @@ bool GrmMonolithAudioProcessor::isBusesLayoutSupported(const BusesLayout &layout
 		if (!set.isDisabled() && set != juce::AudioChannelSet::stereo())
 			return false;
 	}
-	return layouts.inputBuses.isEmpty();
+	for (const auto &set : layouts.inputBuses)
+		if (set.size() > (isHostDriven() ? 2 : instrument::input::CHANNELS))
+			return false;
+	return true;
 }
 
 instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer<float> &buffer)
 {
 	instrument::OutputBuses buses;
+	// Reserve two slots per DAW bus, even when the previous bus is mono or disabled.
+	const int available = isHostDriven() || monitoring.enabled() ? getBusCount(true) : 0;
+	for (int b = 0; b < available; ++b)
+	{
+		const auto in = getBusBuffer(buffer, true, b);
+		for (int c = 0; c < in.getNumChannels() && 2 * b + c < instrument::input::CHANNELS; ++c)
+			buses.inputs[2 * b + c] = in.getReadPointer(c);
+	}
 	auto main = getBusBuffer(buffer, false, 0);
 	buses.mainLeft = main.getWritePointer(0);
 	buses.mainRight = main.getNumChannels() > 1 ? main.getWritePointer(1) : nullptr;
-	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	for (int m = 0; m < instrument::NUM_MODULES && m + 1 < getBusCount(false); ++m)
 	{
 		auto *bus = getBus(false, m + 1);
 		if (bus == nullptr || !bus->isEnabled() || bus->getNumberOfChannels() == 0)
@@ -300,7 +315,7 @@ void GrmMonolithAudioProcessor::nameChanged()
 unsigned GrmMonolithAudioProcessor::openStems() const
 {
 	unsigned stems = 0;
-	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	for (int m = 0; m < instrument::NUM_MODULES && m + 1 < getBusCount(false); ++m)
 		if (const auto *bus = getBus(false, m + 1); bus != nullptr && bus->isEnabled() && bus->getNumberOfChannels() > 0)
 			stems |= 1u << m;
 	return stems;
@@ -308,6 +323,7 @@ unsigned GrmMonolithAudioProcessor::openStems() const
 
 void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+	monitoring.suspend();
 	solver->setSampleRate(sampleRate);
 	arriving.prepare(MIDI_BYTES);
 	if (alone != nullptr)
@@ -326,6 +342,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 
 void GrmMonolithAudioProcessor::releaseResources()
 {
+	monitoring.suspend();
 	if (alone != nullptr)
 		alone->sync.stop();
 	phrasePlayer.stop(engine);
@@ -361,6 +378,7 @@ void GrmMonolithAudioProcessor::followDrones(bool playing)
 
 void GrmMonolithAudioProcessor::runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings)
 {
+	monitoring.attach(devices);
 	auto session = std::make_unique<instrument::StandaloneSession>(*this, routes, devices, settings);
 	const juce::SpinLock::ScopedLockType lock(aloneLock);
 	alone = std::move(session);
@@ -435,7 +453,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		cue.enter(sequencer.editedScene.load());
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
-	buffer.clear();
+	// The mix writes every output sample after both inputs have read it.
 	const auto buses = outputBuses(buffer);
 	followDrones(transport.playing);
 	engine.beginBlock(transport);
@@ -659,6 +677,8 @@ std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml(bool wor
 	if (workAlone)
 	{
 		juce::XmlElement ofSession(apvts.state.getType().toString());
+		inputs.write(ofSession);
+		monitoring.write(ofSession);
 		for (const auto &def : instrument::ParameterRegistry::definitions())
 			if (def.session)
 			{
@@ -669,6 +689,8 @@ std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml(bool wor
 		return instrument::SessionState::compose(ofSession, *sequencer.toXml(true), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view), {}, false, routes.toXml().get());
 	}
 	const auto parameters = apvts.copyState().createXml();
+	inputs.write(*parameters);
+	monitoring.write(*parameters);
 	instrument::InstrumentNames::write(*parameters, names.all());
 	instrument::KnobRests::write(*parameters, rests.all());
 	return instrument::SessionState::compose(*parameters, *sequencer.toXml(), *midiLearn.toXml(), *instrument::ViewMemory::toXml(view),
@@ -689,8 +711,10 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 	if (parts.parameters == nullptr)
 		return false;
 	const juce::ScopedLock guard(sessionLock);
+	const auto route = monitoring.beginRestore(*parts.parameters);
 	instrument::PresetState::upgrade(*parts.parameters);
 	names.set(instrument::InstrumentNames::take(*parts.parameters));
+	inputs.take(*parts.parameters);
 	const bool rested = instrument::KnobRests::isIn(*parts.parameters);
 	rests.set(instrument::KnobRests::take(*parts.parameters));
 	if (!rested && parts.preset)
@@ -710,6 +734,7 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 	sequencerTake.forget();
 	history.invalidate();
 	rolls.forget();
+	monitoring.restore(route);
 	return true;
 }
 

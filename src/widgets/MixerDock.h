@@ -28,6 +28,7 @@ private:
 	void frame(double elapsedSeconds) override;
 
 	UiContext &ui;
+	unsigned labels = 0;
 	std::vector<std::unique_ptr<MixerStrip>> strips; // the last one is the master's
 	StripDetail detail;								 // between them and the master
 	int chosen = -1;								 // the module whose strip is lit

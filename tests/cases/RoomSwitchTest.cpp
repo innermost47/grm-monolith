@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <memory>
 #include "core/RoomDSP.h"
 #include "support/SolvedRoom.h"
@@ -67,9 +68,10 @@ namespace grmtest
 		auto stem = std::make_unique<RoomDSP>();
 		stem->prepare(DEFAULT_SAMPLE_RATE);
 		stem->applyConfig(on, false);
-		double l, r;
+		double l = std::numeric_limits<double>::quiet_NaN(), r = l;
 		const auto in = SolvedRoom::firstModule(1.0, 1.0);
 		stem->process(in, l, r);
+		check(std::isfinite(l) && std::isfinite(r), "a sleeping room writes both dry outputs without reading their old contents");
 		check(l == in.left[0] && direct != 1.0, "a dry separate output keeps its own level");
 		return ok;
 	}
