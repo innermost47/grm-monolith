@@ -25,6 +25,23 @@ namespace grmtest::editor
 	// Line by line: a test that crashes has said how far it went.
 	inline const int unbuffered = std::setvbuf(stdout, nullptr, _IONBF, 0);
 
+	// Distinguish a full repaint from a moving playhead or a child button.
+	struct Redrawn final : juce::CachedComponentImage
+	{
+		explicit Redrawn(juce::Component &component) : owner(component) {}
+		void paint(juce::Graphics &g) override { owner.paintEntireComponent(g, true); }
+		bool invalidateAll() override { ++full; return ++times > 0; }
+		bool invalidate(const juce::Rectangle<int> &area) override
+		{
+			if (area.contains(owner.getLocalBounds()))
+				++full;
+			return ++times > 0;
+		}
+		void releaseResources() override {}
+		juce::Component &owner;
+		int times = 0, full = 0;
+	};
+
 	template <typename T, typename Match>
 	T *findVisible(juce::Component &parent, Match match)
 	{

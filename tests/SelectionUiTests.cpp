@@ -29,18 +29,6 @@ namespace
 		failures += !condition;
 	}
 
-	// Hears that a component has to be drawn again.
-	struct Redrawn final : juce::CachedComponentImage
-	{
-		explicit Redrawn(juce::Component &component) : owner(component) {}
-		void paint(juce::Graphics &g) override { owner.paintEntireComponent(g, true); }
-		bool invalidateAll() override { return ++times > 0; }
-		bool invalidate(const juce::Rectangle<int> &) override { return ++times > 0; }
-		void releaseResources() override {}
-		juce::Component &owner;
-		int times = 0;
-	};
-
 	struct Stage
 	{
 		std::unique_ptr<GrmMonolithAudioProcessor> processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-selection-ui"));

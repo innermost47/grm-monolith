@@ -8,6 +8,7 @@
 #include "core/ParameterRegistry.h"
 #include "widgets/DiceDeck.h"
 #include "widgets/ParamRange.h"
+#include "widgets/TrackLane.h"
 #include <set>
 
 using namespace grmtest;
@@ -429,6 +430,9 @@ int main(int argc, char **argv)
 	data.diceAuto.store(false);
 	s.playing(false);
 	s.wait(0.3);
+	auto &lane = *named<TrackLane>(*s.editor, "m1_track");
+	auto *redrawn = new Redrawn(lane);
+	lane.setCachedComponentImage(redrawn);
 	const auto pulse = [&](const char *name, int action, int pad)
 	{
 		auto *button = named<IconButton>(*s.editor, name);
@@ -440,9 +444,11 @@ int main(int argc, char **argv)
 		s.wait(0.3);
 		s.learn(action, pad);
 		check(button->flashLevel() == 0, "learning does not flash");
+		redrawn->full = 0;
 		s.hands.down(pad);
 		s.wait(0.04);
 		check(button->flashLevel() > 0, "a learned pad flashes its button");
+		check(redrawn->full > 0, "a learned pad refreshes the notes at rest");
 		s.wait(0.3);
 		check(button->flashLevel() == 0, "holding the pad does not prolong the flash");
 		s.hands.up(pad);
@@ -451,6 +457,7 @@ int main(int argc, char **argv)
 	};
 	pulse("m1_pattern_dice", mb::Dice, 85);
 	pulse("random_all", mb::DiceAll, 86);
+	lane.setCachedComponentImage(nullptr);
 
 	std::printf("%d failure(s)\n", failures);
 	return failures;

@@ -9,6 +9,7 @@
 #include "widgets/SceneSelector.h"
 #include "widgets/StepEditor.h"
 #include "widgets/TrackLane.h"
+#include "widgets/TrackGlance.h"
 #include <set>
 
 using namespace grmtest;
@@ -271,6 +272,45 @@ int main(int argc, char **argv)
 	s.wait(1.0);
 	check(data.editedScene.load() == 0 && s.shows(2) && s.hears(2), "the first one comes back with the pattern that was asked for");
 
+	s.begin(0);
+	press(*s.editor, "m2_launch");
+	s.wait(1.0);
+	s.click(2);
+	auto *glance = named<TrackGlance>(*s.editor, "m2_glance");
+	bool immediate = glance && !data.tracks[1].running.load();
+	for (int slot = 0; slot < SEQ_PATTERNS; ++slot)
+	{
+		data.steps({0, 1, slot})[0].gate.store(slot % 2 != 0);
+		s.click(slot, 1);
+		immediate = immediate && s.shows(slot, 1) && !s.awaits(slot, 1) && !s.hears(slot, 1)
+			&& glance->getMarks().empty() == (slot % 2 == 0);
+	}
+	check(immediate && s.shows(0) && s.awaits(2), "a stopped track shows all eight patterns while the playing track waits");
+	s.click(7, 1);
+	check(s.shows(7, 1), "a second click on a stopped track keeps the selection");
+	press(*s.editor, "m2_launch");
+	s.wait(1.0);
+	check(s.hears(7, 1) && s.shows(7, 1) && s.hears(2), "both choices are heard at the bar");
+
+	auto &lane = s.lane();
+	auto *drawnLane = new Redrawn(lane);
+	lane.setCachedComponentImage(drawnLane);
+	for (bool playing : {false, true})
+	{
+		s.play(playing);
+		for (const auto *name : {"m1_pattern_dice", "random_all"})
+		{
+			drawnLane->full = 0;
+			const bool clicked = press(*s.editor, name);
+			frames(*s.editor, 1);
+			check(clicked && drawnLane->full > 0, "dice redraw the entire lane before the next audio block");
+			drawnLane->full = 0;
+			const bool undone = s.processor->edits().move(false);
+			frames(*s.editor, 1);
+			check(undone && drawnLane->full > 0, "undo redraws the lane without moving the playhead");
+		}
+	}
+	lane.setCachedComponentImage(nullptr);
 	std::printf("%s\n", failures == 0 ? "ALL PASSED" : "FAILED");
 	return failures == 0 ? 0 : 1;
 }

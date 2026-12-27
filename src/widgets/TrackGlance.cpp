@@ -135,8 +135,12 @@ void TrackGlance::frame(double elapsed)
 	if (!isShowing())
 		return;
 	waited += elapsed;
-	if (waited >= EVERY)
+	const auto pattern = data.shown(module);
+	const auto revision = ui.processor.edits().sequenceVersion();
+	if (waited >= EVERY || pattern != drawnPattern || revision != drawnRevision)
 	{
+		drawnPattern = pattern;
+		drawnRevision = revision;
 		waited = 0.0;
 		read();
 	}

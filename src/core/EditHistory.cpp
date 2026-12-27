@@ -359,6 +359,7 @@ namespace instrument
 			before.mute == after.mute && before.solo == after.solo && before.sound == after.sound &&
 			(!wholeScene || (before.scene.sound == after.scene.sound && before.selected == after.selected)))
 			return;
+		++revision;
 		auto from = std::make_shared<const SequenceEdit>(std::move(before));
 		if (series != 0 && series == lastSeries && cursor == actions.size() && cursor > 0 && seriesStart->target == after.target)
 		{
@@ -369,6 +370,7 @@ namespace instrument
 		record([this, from, after = std::move(after), whole = wholeScene](bool redo)
 		{
 			restoreGrid(redo ? after : *from, redo ? *from : after, whole);
+			++revision;
 		});
 		lastSeries = series;
 		seriesStart = std::move(from);

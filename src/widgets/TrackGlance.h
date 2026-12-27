@@ -52,6 +52,8 @@ private:
 	StepPen pen;
 	const StepSheet &sheet;
 	std::vector<instrument::GlanceMark> marks;
+	instrument::PatternId drawnPattern;
+	unsigned drawnRevision = 0;
 	double bars = 1.0, waited = 0.0;
 	int cells = 0; // of its grid: its steps, or the beats of a phrase
 	instrument::SequencerGrid grid{};

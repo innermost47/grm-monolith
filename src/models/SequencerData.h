@@ -84,7 +84,8 @@ namespace instrument
 		// The pattern that a track plays in a scene, from the next bar on.
 		PatternId chosen(int scene, int track) const { return {scene, track, std::clamp(scenes[scene].chosen[static_cast<size_t>(track)].load(), 0, SEQ_PATTERNS - 1)}; }
 		// Choosing it launches it: its scene is played live, and what is asked for starts at the next bar.
-		bool launches(PatternId id) const { return liveMode.load() && heardOn(id.track).scene == id.scene; }
+		PatternId runningPattern(int track) const { return tracks[static_cast<size_t>(track)].running.load() ? heardOn(track) : PatternId{}; }
+		bool launches(PatternId id) const { return liveMode.load() && runningPattern(id.track).scene == id.scene; }
 		// The pattern that the interface shows and writes: the chosen one or, played live, the one that is heard. PatternHold keeps
 		// it there.
 		PatternId shown(int track) const;

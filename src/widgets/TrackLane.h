@@ -117,6 +117,7 @@ private:
 	int drawnStep = -1;
 	instrument::PatternId drawnPattern;
 	unsigned drawnState = 0;
+	unsigned drawnRevision = 0;
 	float drawnPosition = -1.0f;
 	unsigned long long drawnKit = 0;
 	instrument::PhraseBank::Shared drawnPhrase;

@@ -69,7 +69,7 @@ namespace instrument
 	{
 		if (const auto id = PatternId::at((*held)[static_cast<size_t>(track)].pattern.load()); id.valid())
 			return id;
-		const auto wanted = chosen(editedScene.load(), track), plays = heardOn(track);
+		const auto wanted = chosen(editedScene.load(), track), plays = runningPattern(track);
 		return liveMode.load() && plays.scene == wanted.scene ? plays : wanted; // at rest nothing is heard, and no scene is that one
 	}
 

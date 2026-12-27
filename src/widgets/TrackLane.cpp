@@ -203,8 +203,10 @@ void TrackLane::frame(double)
 	const auto pattern = data.shown(module);
 	const auto shown = data.phrases.get(pattern);
 	const auto drums = kit.signature();
-	if (now != drawnState || pattern != drawnPattern || shown != drawnPhrase || drums != drawnKit || std::abs(hand.knob() - drawnPosition) > 1e-4f)
+	const auto revision = ui.processor.edits().sequenceVersion();
+	if (revision != drawnRevision || now != drawnState || pattern != drawnPattern || shown != drawnPhrase || drums != drawnKit || std::abs(hand.knob() - drawnPosition) > 1e-4f)
 	{
+		drawnRevision = revision;
 		drawnKit = drums;
 		drawnPattern = pattern;
 		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY)) != 0; // steps, a phrase or a tanpura
