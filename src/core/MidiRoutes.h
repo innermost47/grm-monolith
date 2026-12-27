@@ -34,6 +34,8 @@ namespace instrument
 
 		// Interface.
 		int sourceOf(const MidiDevice &device); // it gets one the first time it is seen; HOST when there are too many
+		void connected(const juce::Array<MidiDevice> &devices);
+		int liveSource(int saved) const { return live[static_cast<std::size_t>(saved)].load(std::memory_order_relaxed); }
 		const juce::Array<MidiDevice> &devicesOf(int module) const { return chosen[static_cast<std::size_t>(module)]; } // none: every one
 		void choose(int module, juce::Array<MidiDevice> devices);
 		juce::String nameOf(int source) const;
@@ -52,6 +54,7 @@ namespace instrument
 	private:
 		int channelOf(std::size_t place) const { return channels[place] != nullptr ? juce::roundToInt(channels[place]->load(std::memory_order_relaxed)) : midiroute::EVERY_CHANNEL; }
 		void refresh();
+		int match(const MidiDevice &device) const;
 		static constexpr std::uint32_t EVERY_SOURCE = ~0u;
 		static_assert(SOURCES <= 32);
 		const Channels channels;
@@ -62,6 +65,8 @@ namespace instrument
 		std::atomic<int> last{-1};
 		std::array<juce::Array<MidiDevice>, place::PLAYED> chosen;
 		juce::Array<MidiDevice> known; // in the order of their sources
+		juce::Array<MidiDevice> present;
+		std::array<std::atomic<int>, SOURCES> live{};
 		int versions = 0;
 	};
 }

@@ -117,6 +117,96 @@ namespace
 					waitFor(ticks, 51) && starts == 2, __LINE__) ? 0 : 1;
 	}
 
+	// JUCE restores the last song before the standalone discovers the controllers, unlike File > Open.
+	int lastSongMidi(const juce::File &folder)
+	{
+		using namespace instrument;
+		namespace mb = instrument::midibutton;
+		const MidiDevice absent{"old-pads", "Saved pads"}, keys{"keys-1", "Test keyboard"}, other{"keys-2", "Test keyboard port 2"};
+		const MidiDevice moved{"another-usb-port", keys.name}, duplicate{"duplicate", keys.name};
+		const auto file = folder.getChildFile("Keyboard.grmproject");
+		juce::PropertySet settings;
+		constexpr int block = 256;
+		const auto prepare = [block](Application &app)
+		{
+			app.processor->setRateAndBufferSizeDetails(48000.0, block);
+			app.processor->prepareToPlay(48000.0, block);
+		};
+		const auto send = [block](Application &app, const MidiDevice &from, int channel, int note, bool down)
+		{
+			auto msg = down ? juce::MidiMessage::noteOn(channel, note, 1.0f) : juce::MidiMessage::noteOff(channel, note);
+			msg.setTimeStamp(juce::Time::getMillisecondCounterHiRes() * 0.001);
+			app.processor->standalone()->controllers.receive(from.id, msg);
+			juce::AudioBuffer<float> audio(2, block);
+			audio.clear();
+			juce::MidiBuffer midi;
+			app.processor->processBlock(audio, midi);
+		};
+		{
+			Application app(folder, settings);
+			prepare(app);
+			app.processor->standalone()->controllers.update({keys, other, absent});
+			auto &learn = app.processor->getMidiLearnManager();
+			learn.learnButton(mb::Play, false);
+			send(app, absent, 10, 36, true);
+			learn.learnButton(mb::Launch + 1, false);
+			send(app, keys, 1, 95, true);
+			app.project().keep();
+		}
+		{
+			Application app(folder, settings);
+			prepare(app);
+			auto &ports = app.processor->standalone()->controllers;
+			ports.update({other, keys});
+			auto &learn = app.processor->getMidiLearnManager();
+			auto &track = app.processor->getSequencerData().tracks[1];
+			const bool before = track.requested.load();
+			send(app, other, 1, 95, true);
+			send(app, keys, 2, 95, true);
+			if (!held(track.requested.load() == before, __LINE__))
+				return 1;
+			send(app, keys, 1, 95, true);
+			send(app, keys, 1, 95, false);
+			if (!held(track.requested.load() != before, __LINE__))
+				return 1;
+			learn.learnButton(mb::Launch + 2, false);
+			send(app, keys, 1, 96, true);
+			if (!held(learn.buttons().padOf(mb::Launch + 2).endsWith(keys.name), __LINE__))
+				return 1;
+			learn.startLearn(app.state().getParameter("m1_pan")->getParameterIndex());
+			send(app, keys, 1, 97, true);
+			send(app, keys, 1, 97, false);
+			if (!held(app.project().saveAs(file), __LINE__))
+				return 1;
+		}
+		Application app(folder, settings);
+		prepare(app);
+		auto &ports = app.processor->standalone()->controllers;
+		ports.update({moved, other});
+		auto &track = app.processor->getSequencerData().tracks[2];
+		const bool before = track.requested.load();
+		send(app, moved, 1, 96, true);
+		if (!held(track.requested.load() != before, __LINE__))
+			return 1;
+		send(app, moved, 1, 97, true);
+		if (!held(app.state().getParameter("m1_pan")->getValue() == 1.f, __LINE__))
+			return 1;
+		send(app, moved, 1, 97, false);
+		if (!held(app.state().getParameter("m1_pan")->getValue() == 0.f, __LINE__))
+			return 1;
+		ports.update({duplicate, moved});
+		send(app, moved, 1, 96, true);
+		if (!held(track.requested.load() != before && app.project().open(file), __LINE__))
+			return 1;
+		ports.update({duplicate, keys});
+		const bool opened = track.requested.load();
+		send(app, duplicate, 1, 96, true);
+		if (!held(track.requested.load() == opened, __LINE__))
+			return 1;
+		send(app, keys, 1, 96, true);
+		return held(track.requested.load() != opened, __LINE__) ? 0 : 1;
+	}
+
 	int checksInputGate(const juce::File &folder)
 	{
 		juce::PropertySet settings;
@@ -671,7 +761,7 @@ int main()
 #endif
 	const auto folder = juce::File::createTempFile("grm-home");
 	folder.createDirectory();
-	const int failed = sendsClock() + checksInputGate(folder) + monitorsProject(folder) + keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
+	const int failed = sendsClock() + lastSongMidi(folder) + checksInputGate(folder) + monitorsProject(folder) + keepsEverything(folder) + window(folder) + unsavedSession(folder) + controllers(folder) + inHost(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL HOME CHECKS PASSED\n" : "FAIL: %d of the home checks\n", failed);
 	return failed;

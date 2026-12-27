@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ControllerInputs.h"
+#include <algorithm>
 
 namespace instrument
 {
@@ -24,15 +25,20 @@ namespace instrument
 		return found;
 	}
 
-	void ControllerInputs::look()
+	void ControllerInputs::look() { update(plugged()); }
+
+	void ControllerInputs::update(const juce::Array<MidiDevice> &connected)
 	{
-		for (const auto &device : plugged())
+		routes.connected(connected);
+		decltype(ids) next{};
+		for (const auto &device : connected)
 		{
 			const int source = routes.sourceOf(device);
-			const juce::ScopedLock lock(naming);
 			if (source >= MidiRoutes::FIRST_DEVICE)
-				ids.set(source - MidiRoutes::FIRST_DEVICE, device.id);
+				next[static_cast<std::size_t>(source - MidiRoutes::FIRST_DEVICE)] = device.id;
 		}
+		const juce::ScopedLock lock(naming);
+		ids.swap(next);
 	}
 
 	void ControllerInputs::prepare(double sampleRate)
@@ -50,12 +56,20 @@ namespace instrument
 
 	void ControllerInputs::handleIncomingMidiMessage(juce::MidiInput *input, const juce::MidiMessage &message)
 	{
-		int index = -1;
 		if (input != nullptr)
+			receive(input->getIdentifier(), message);
+	}
+
+	void ControllerInputs::receive(const juce::String &identifier, const juce::MidiMessage &message)
+	{
+		int source = MidiRoutes::HOST;
 		{
 			const juce::ScopedLock lock(naming);
-			index = ids.indexOf(input->getIdentifier());
+			const auto found = std::find(ids.begin(), ids.end(), identifier);
+			if (found == ids.end() || identifier.isEmpty())
+				return;
+			source = MidiRoutes::FIRST_DEVICE + static_cast<int>(found - ids.begin());
 		}
-		collectors[static_cast<std::size_t>(index < 0 ? MidiRoutes::HOST : MidiRoutes::FIRST_DEVICE + index)].addMessageToQueue(message);
+		collectors[static_cast<std::size_t>(source)].addMessageToQueue(message);
 	}
 }

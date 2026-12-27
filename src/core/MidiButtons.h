@@ -19,7 +19,7 @@ namespace instrument
 		// Audio thread. Learning consumes the stroke without pressing any button.
 		bool take(int source, const juce::MidiMessage &message, midibutton::Presses &presses, bool learningParameter);
 		static int packed(int source, const juce::MidiMessage &message);
-		static bool same(int link, int heard);
+		bool same(int link, int heard) const;
 		void writeLink(juce::XmlElement &xml, int link) const;
 		int readLink(const juce::XmlElement &xml) const;
 		juce::String describe(int link, bool detailed) const;

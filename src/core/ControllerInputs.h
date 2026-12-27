@@ -17,6 +17,8 @@ namespace instrument
 		~ControllerInputs() override;
 
 		static juce::Array<MidiDevice> plugged();
+		void update(const juce::Array<MidiDevice> &connected);
+		void receive(const juce::String &identifier, const juce::MidiMessage &message);
 		void prepare(double sampleRate);
 		// Audio thread: what each has sent since the last block.
 		void collect(MidiMerge<MidiRoutes::SOURCES> &streams, int numSamples);
@@ -29,7 +31,7 @@ namespace instrument
 		MidiRoutes &routes;
 		std::array<juce::MidiMessageCollector, MidiRoutes::SOURCES> collectors;
 		juce::CriticalSection naming;
-		juce::StringArray ids; // of the controllers, in the order of their sources
+		std::array<juce::String, midiroute::MOST_DEVICES> ids; // an unplugged source keeps its slot
 		juce::MidiDeviceListConnection watching;
 	};
 }

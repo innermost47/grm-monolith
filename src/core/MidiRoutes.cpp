@@ -12,6 +12,8 @@ namespace instrument
 	MidiRoutes::MidiRoutes(const Channels &choices) : channels(choices)
 	{
 		knownSources.fill(EVERY_SOURCE);
+		for (int s = 0; s < SOURCES; ++s)
+			live[static_cast<std::size_t>(s)].store(s);
 		for (auto &from : sources)
 			from.store(EVERY_SOURCE);
 	}
@@ -85,6 +87,31 @@ namespace instrument
 		return FIRST_DEVICE + index;
 	}
 
+	void MidiRoutes::connected(const juce::Array<MidiDevice> &devices)
+	{
+		present = devices;
+		for (const auto &device : present)
+			sourceOf(device);
+		refresh();
+	}
+
+	// A USB port change may give the controller a new identifier. Never guess between namesakes.
+	int MidiRoutes::match(const MidiDevice &device) const
+	{
+		const int exact = known.indexOf(device);
+		if (device.name.isEmpty() || present.contains(device))
+			return exact;
+		const MidiDevice *only = nullptr;
+		for (const auto &candidate : present)
+			if (candidate.name == device.name)
+			{
+				if (only)
+					return exact;
+				only = &candidate;
+			}
+		return only ? known.indexOf(*only) : exact;
+	}
+
 	void MidiRoutes::choose(int module, juce::Array<MidiDevice> devices)
 	{
 		chosen[static_cast<std::size_t>(module)] = std::move(devices);
@@ -105,11 +132,16 @@ namespace instrument
 	void MidiRoutes::refresh()
 	{
 		++versions;
+		for (int i = 0; i < known.size(); ++i)
+		{
+			const int index = match(known.getReference(i));
+			live[static_cast<std::size_t>(FIRST_DEVICE + i)].store(FIRST_DEVICE + (index < 0 ? i : index), std::memory_order_relaxed);
+		}
 		for (std::size_t m = 0; m < chosen.size(); ++m)
 		{
 			std::uint32_t from = chosen[m].isEmpty() ? EVERY_SOURCE : 0u;
 			for (const auto &device : chosen[m])
-				if (const int index = known.indexOf(device); index >= 0)
+				if (const int index = match(device); index >= 0)
 					from |= 1u << (FIRST_DEVICE + index);
 			sources[m].store(from, std::memory_order_relaxed);
 		}

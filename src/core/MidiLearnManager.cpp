@@ -102,7 +102,7 @@ namespace instrument
 		for (size_t i = 0; i < parameters.size(); ++i)
 		{
 			const int link = mappings[i].load();
-			if (control ? link != heard : !isNote(link) || !MidiButtons::same(link - NOTE_BASE, heard))
+			if (control ? link != heard : !isNote(link) || !pads.same(link - NOTE_BASE, heard))
 				continue;
 			if (parameters[i] != nullptr)
 				parameters[i]->setValueNotifyingHost(value);

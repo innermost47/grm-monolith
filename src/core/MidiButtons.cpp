@@ -29,10 +29,13 @@ namespace instrument
 	}
 
 	// A DAW does not say which controller speaks: there, and for what was linked there, the channel alone tells them apart.
-	bool MidiButtons::same(int link, int heard)
+	bool MidiButtons::same(int link, int heard) const
 	{
 		constexpr int WHAT = CONTROL | ((1 << SOURCE_AT) - 1);
-		return link >= 0 && (link & WHAT) == (heard & WHAT) && (sourceOf(link) == sourceOf(heard) || sourceOf(link) == MidiRoutes::HOST || sourceOf(heard) == MidiRoutes::HOST);
+		if (link < 0 || (link & WHAT) != (heard & WHAT))
+			return false;
+		const int saved = sourceOf(link), from = sourceOf(heard);
+		return saved == MidiRoutes::HOST || from == MidiRoutes::HOST || (saved < MidiRoutes::SOURCES && routes.liveSource(saved) == from);
 	}
 
 	bool MidiButtons::take(int source, const juce::MidiMessage &message, midibutton::Presses &presses, bool learningParameter)
