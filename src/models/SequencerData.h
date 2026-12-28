@@ -34,7 +34,8 @@ namespace instrument
 		std::unique_ptr<SceneState[]> scenes = std::make_unique<SceneState[]>(SEQ_SCENES);
 		PatternStore patterns;
 		std::array<TrackState, SEQ_TRACKS> tracks;
-		std::atomic<int> keyRoot{0}, keyScale; // of the notes drawn at random (MusicalScales)
+		std::atomic<int> keyRoot{0}, keyScale; // Paint and random notes (MusicalScales)
+		void setKey(int root, int scale);
 		std::atomic<int> editedScene{0};	// the scene the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingScene{-1}; // the scene the audio thread plays (-1: none), for the interface
 		std::atomic<bool> liveMode{false};	// clicking a scene queues it for the next bar
@@ -43,7 +44,7 @@ namespace instrument
 		// Each scene's own sound (SceneSounds). SceneSoundSync keeps the selected scene in the parameters
 		// for the interface; SceneSoundSwitch changes the audio sound at scene boundaries.
 		SceneSounds sounds;
-		PhraseBank phrases; // patterns that play a phrase instead of their steps
+		PhraseBank phrases{keyRoot, keyScale}; // patterns that play a phrase instead of their steps
 		// What the audio thread plays of each track (PatternCue): the pattern, as an index, -1 at rest; the step it stands on; and
 		// where it is in its phrase, -1 for none.
 		std::array<std::atomic<int>, SEQ_TRACKS> heard, places;

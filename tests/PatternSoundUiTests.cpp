@@ -282,8 +282,9 @@ namespace
 		s.song.listen();
 		s.play(true);
 		s.song.wait(BAR * 0.5);
-		s.click(1); // in sight at once, heard at the bar
-		check(s.inHand() == PIANO && s.data.heardOn(0).pattern == 0, "while it plays, the second is seen at once and waits for its bar");
+		s.click(1);
+		s.song.wait(BAR * 0.01);
+		check(s.inHand() == PIANO && s.data.heardOn(0).pattern == 1, "without Live the second is heard and seen before the next step");
 		auto *sounds = named<juce::Button>(*s.editor, "m1_sounds");
 		auto *browser = openBrowser(*s.editor, sounds);
 		check(browser && showsSound(*browser, PIANO), "the library follows the pattern in sight before the next bar");
@@ -299,7 +300,7 @@ namespace
 		std::printf("    at its own pitch rather than an octave up: %.1f dB, %.1f dB, %.1f dB\n", first, second, third);
 		check(first > SITAR && third > SITAR && second < OCTAVE_UP, "each bar begins with the instrument of its pattern, from its first note");
 
-		// Another module is turned while the bar is awaited: it is heard at once.
+		// Another module is turned while a Live launch is pending.
 		s.play(false);
 		s.song.wait(0.1);
 		s.click(0);
@@ -309,6 +310,7 @@ namespace
 		s.song.settle(400);
 		s.song.listen();
 		s.play(true);
+		s.live(true);
 		s.song.wait(BAR * 0.05);
 		s.click(1);
 		s.turn("m2_out_mix", 0.0f);
@@ -325,6 +327,7 @@ namespace
 		s.play(false);
 		s.song.wait(0.1);
 
+		s.live(false);
 		// At rest, by hand: what is in sight is what is heard.
 		s.turn("m2_mute", 1.0f);
 		for (const int slot : {1, 0})

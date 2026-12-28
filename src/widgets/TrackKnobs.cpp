@@ -46,6 +46,8 @@ instrument::NoteVoice TrackKnobs::voice() const
 	const juce::String exciter = juce::String(instrument::ParameterRegistry::modulePrefix(track)) + "exciter";
 	voice.struck = !instrument::drivesHeldNote(juce::roundToInt(ui.state.getRawParameterValue(exciter)->load()));
 	voice.fades = ui.light[track].fades;
+	if (const auto *mode = ui.state.getRawParameterValue(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + "voicing"))
+		voice.mode = ui.modules.of(track).heardVoicing(static_cast<instrument::Voicing>(juce::roundToInt(mode->load())));
 	voice.secondsPerQuarter = 60.0 / juce::jmax(1.0f, ui.processor.getSequencerData().displayedTempo());
 	return voice;
 }

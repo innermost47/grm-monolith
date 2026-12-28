@@ -7,6 +7,7 @@
 #include "../models/PhraseEvent.hpp"
 #include "NotePreview.h"
 #include "PhraseBoard.h"
+#include "RollBrushBar.h"
 
 // The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop, or alone where room is short. A click takes a note, a frame takes
 // several, a double click adds or removes one; what is taken moves with the mouse and with the arrows. Two fingers, or the
@@ -41,12 +42,12 @@ public:
 	void mouseUp(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;
-	bool displaysLock() const override { return sheet.isLocked(instrument::NOTE_LANE) || (sings() && sheet.isLocked(instrument::LfoPitch)); }
+	bool displaysLock() const override { return sheet.isLocked(instrument::NOTE_LANE); }
 	bool keyPressed(const juce::KeyPress &key) override;
 	void act(instrument::ClipAct act) override;
 
 private:
-	enum class Drag { None, Pan, MoveEvent, Sing, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	enum class Drag { None, Point, Pan, MoveEvent, Sing, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	juce::Rectangle<float> plotArea() const override;
 	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;
@@ -62,6 +63,12 @@ private:
 	void beginEdit(Drag gesture);
 	double pitchUnder(juce::Point<float> position, const juce::ModifierKeys &mods) const; // drawn near a key, it falls on it
 	void sing(const juce::MouseEvent &e);
+	void chooseBrush(bool detached);
+	int scaleKey(double pitch) const;
+	void transpose(instrument::PhraseNote &note, int semitones) const;
+	void drawLine(instrument::Phrase &p, const instrument::PhraseLine::Line &line) const;
+	float noteY(const instrument::PhraseNote &note, double time) const;
+	int pointAt(const instrument::PhraseNote &note, juce::Point<float> position) const;
 	std::optional<instrument::PhraseEvent> eventAt(juce::Point<float> position) const;
 	juce::Rectangle<float> boundsOf(const instrument::PhraseEvent &event, int row) const;
 	juce::Rectangle<float> eventLabel(juce::Rectangle<float> box, int target) const;
@@ -83,6 +90,8 @@ private:
 
 	const bool ruled;
 	NotePreview preview;
+	RollBrushBar brushes;
+	int pointIndex = -1;
 	float rowAsked = 0.0f;	   // px for a semitone: a taller roll shows more of them
 	double middleAsked = 60.0; // semitones
 	instrument::PatternId place; // the pattern it shows

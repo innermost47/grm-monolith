@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "models/GesturePoint.hpp"
+#include <vector>
 
 namespace instrument
 {
@@ -15,6 +17,16 @@ namespace instrument
 		bool placed = false;			// a hand put it there: the grid of the phrase leaves it alone
 		bool tied = false;				// it goes on from the end of the loop, without a stroke
 		double uncutLength = 0.0; // original duration while the loop edge clips this note
+		enum class Brush { Plain, Free, Legato, Staccato };
+		Brush brush = Brush::Plain;
+		std::vector<GesturePoint> contour{}; // fraction of the note, semitones from its key
+		// Absolute scale degrees before changing key, including every legato step.
+		int degreesPerOctave = 0;
+		std::vector<int> degrees{};
+		void forgetDegrees() { degrees.clear(); degreesPerOctave = 0; }
+		double span() const { return uncutLength > length ? uncutLength : length; }
+		double offset(double time) const;
+		void crop(double from, double to);
 		double end() const { return start + length; }
 		// A hand changes when it sounds: `gridded`, in a phrase that has a grid.
 		void settle(bool gridded)
@@ -26,7 +38,8 @@ namespace instrument
 		bool operator==(const PhraseNote &o) const
 		{
 			return start == o.start && length == o.length && note == o.note && velocity == o.velocity && drift == o.drift && held == o.held &&
-				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength;
+				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength && brush == o.brush && contour == o.contour &&
+				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees;
 		}
 	};
 }

@@ -14,6 +14,7 @@
 namespace instrument
 {
 	struct Phrase;
+	class Engine;
 
 	// Watches the knobs of the modules while their phrases play, from the audio thread: whatever moves them (mouse, MIDI
 	// controller, host) is stamped at its own place, before any smoothing. A knob in the hand is heard instead of its curve;
@@ -38,6 +39,9 @@ namespace instrument
 		bool sweepRoll(PatternId id, double song, double position, double perSample, const SequencerGrid &grid, const Phrase &phrase);
 		void watch(int track, double position, double song, std::uint32_t writes = 0); // KnobsHold::writes: a sound that comes into the knobs is no hand
 		void idle();
+		void perform(Engine &engine, int note, bool on, float velocity, unsigned modules, int root, int scale);
+		void resetKeys();
+		double lastBeat(std::size_t track) const { return beats[track].load(std::memory_order_relaxed); }
 		void key(int note, float velocity, unsigned modules = ~0u); // those it plays
 		// Whether the knob is in the musician's hand.
 		bool touched(int track, int target) const
@@ -58,6 +62,8 @@ namespace instrument
 			Quantize grid;
 			double loopStart = 0.0, place = 0.0;
 			bool writable = false;
+			PaintBrush paint{};
+			std::array<unsigned char, MIDI_KEY_COUNT> sounding{}; // actual key + 1 for each physical key
 		};
 		void push(const PhraseTouch &touch);
 		bool rewriting(int track) const;
@@ -72,6 +78,7 @@ namespace instrument
 		std::array<std::array<std::atomic<bool>, LfoRateBase>, SEQ_TRACKS> held{};
 		juce::AbstractFifo fifo{CAPACITY};
 		std::array<PhraseTouch, CAPACITY> queue;
+		std::array<std::atomic<double>, SEQ_TRACKS> beats{};
 		std::array<Track, SEQ_TRACKS> tracks;
 	};
 }

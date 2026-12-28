@@ -25,6 +25,12 @@ void RollSketch::draw(juce::Graphics &g, juce::Rectangle<float> area, instrument
 	switch (kind)
 	{
 	case instrument::RollKind::Steps: steps(g, area, ink); break;
+	case instrument::RollKind::Paint:
+		piano(g, area, juce::Colour(ui::palette().cyan));
+		g.setColour(juce::Colour(ui::palette().amber));
+		for (int i = 0; i < 6; ++i)
+			g.fillRoundedRectangle(area.getX() + area.getWidth() * (0.25f + 0.11f * static_cast<float>(i)), area.getBottom() - 13.0f, area.getWidth() * 0.06f, 5.0f, 2.0f);
+		break;
 	case instrument::RollKind::Drone: drone(g, area, ink); break;
 	case instrument::RollKind::Strings: strings(g, area, ink); break;
 	default: piano(g, area, ink); break;

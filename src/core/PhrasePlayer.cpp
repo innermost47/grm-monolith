@@ -102,14 +102,14 @@ namespace instrument
 			{
 				if (note->length != track.held.length || seam)
 					readSentence(t, position);
-				track.held = *note;
+				track.held.remember(*note);
 				return;
 			}
 			// Two notes that overlap slide into each other, both ways.
 			if (!turned && note->start < track.held.end() && track.held.start < note->end())
 			{
 				engine.glideSequencerModule(t, note->note, note->velocity);
-				track.held = *note;
+				track.held.remember(*note);
 				readSentence(t, position);
 				return;
 			}
@@ -117,7 +117,7 @@ namespace instrument
 		}
 		engine.triggerSequencerModule(t, note->note, note->velocity);
 		track.sounding = true;
-		track.held = *note;
+		track.held.remember(*note);
 		readSentence(t, position);
 	}
 
@@ -185,6 +185,12 @@ namespace instrument
 			track = {};
 			data.phrases.release(t);
 		}
+	}
+
+	double PhrasePlayer::pitchOf(int module, int key, double ppq) const
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		return track.phrase && track.keys.any() ? track.keys.offset(key, track.phrase->fold(ppq - cue.origin(module))) : 0.0;
 	}
 
 	double PhrasePlayer::untilRest(int module, double ppq) const

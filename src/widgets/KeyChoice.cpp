@@ -20,8 +20,8 @@ KeyChoice::KeyChoice(UiContext &context, const juce::String &prefix)
 	setName(prefix + "key");
 	root.setName(prefix + "key_root");
 	scale.setName(prefix + "key_scale");
-	root.setTooltip("The root of the random notes, the same for every track");
-	scale.setTooltip("The scale and the mode of the random notes, the same for every track");
+	root.setTooltip("The root for every Paint pattern and random notes. Existing Paint strokes follow the key.");
+	scale.setTooltip("The scale and the mode for every Paint pattern and random notes. Existing Paint strokes follow the key.");
 	root.onClick = [this] { showRoots(); };
 	scale.onClick = [this] { showScales(); };
 	for (auto *pill : {&root, &scale})
@@ -45,8 +45,7 @@ void KeyChoice::frame(double)
 
 void KeyChoice::take(int newRoot, int newScale)
 {
-	data.keyRoot.store(newRoot);
-	data.keyScale.store(newScale);
+	ui.processor.edits().changeKey(newRoot, newScale);
 	frame(0.0);
 }
 

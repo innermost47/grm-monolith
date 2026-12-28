@@ -23,6 +23,7 @@ namespace instrument
 		explicit KeyboardVoices(std::shared_ptr<VoiceBank> shared = std::make_shared<VoiceBank>(), Player who = Player::Hand);
 		void follow(const GestureSource *source);
 		void reset();
+		static int groupOf(const Model &model, int module, int key, bool written);
 		// `replaced` flags the modules that have become another instrument (one bit each): their notes fade out.
 		void update(const Model &model, double sampleRate, unsigned replaced = 0, unsigned turned = 0);
 		static constexpr unsigned ALL_MODULES = (1u << NUM_MODULES) - 1;
@@ -62,9 +63,9 @@ namespace instrument
 		bool written() const { return player == Player::Track; }
 		bool routes(const BodyModuleParams &module) const { return written() ? module.sequencerEnabled : module.keyboardEnabled; }
 		bool hears(const BodyModuleParams &module, int key) const { return written() || module.hearsKey(key); }
-		int wire(const Model &model, int module, int key) const;
+		static int wire(const Model &model, int module, int key, bool written);
 		bool canConnect(const Model &model, int module, int from, int to) const;
-		int group(const Model &model, int module, int key) const;
+		int group(const Model &model, int module, int key) const { return groupOf(model, module, key, written()); }
 		// One bit for each module: those the voice of a key leaves alone, and those that have none yet to sound in.
 		struct Routes
 		{

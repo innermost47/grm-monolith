@@ -60,7 +60,9 @@ void PhraseKeys::advance(double elapsed)
 	if (const double at = sheet.playhead(); at >= 0.0 && phrase.enabled)
 		phrase.eachSounding(at, [&](const instrument::PhraseNote &note)
 		{
-			const auto key = static_cast<std::size_t>(roll.sings() ? juce::jlimit(0, 127, juce::roundToInt(roll.pitchOf(note, at))) : note.note);
+			if (phrase.audibleFrom(note, [&](int pitch) { return sheet.getVoice().group(pitch); }) > at)
+				return true;
+			const auto key = static_cast<std::size_t>(phrase.drawnRoll() ? juce::jlimit(0, 127, juce::roundToInt(roll.pitchOf(note, at))) : note.note);
 			if (!now[key])
 				again[key] = std::exchange(keys[key].since, note.start) != note.start;
 			now.set(key);
@@ -170,7 +172,11 @@ void PhraseKeys::press(int note, float velocity)
 		hand.lift();
 }
 
-void PhraseKeys::mouseDown(const juce::MouseEvent &e) { mouseDrag(e); }
+void PhraseKeys::mouseDown(const juce::MouseEvent &e)
+{
+	if (e.position.y >= roll.getFrame().area.getY() + static_cast<float>(roll.getY() - getY()))
+		mouseDrag(e);
+}
 
 void PhraseKeys::mouseDrag(const juce::MouseEvent &e)
 {

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/PhraseBank.h"
 #include <algorithm>
+#include "core/MusicalScales.h"
+#include "core/PhraseLine.h"
 
 namespace instrument
 {
@@ -19,29 +21,59 @@ namespace instrument
 
 	void PhraseBank::lend(PatternId id, Phrase phrase)
 	{
-		phrase.arrange();
+		prepare(phrase);
 		phrase.lent = true;
-		restore(id, std::make_shared<const Phrase>(std::move(phrase)));
+		publish(id, std::make_shared<const Phrase>(std::move(phrase)));
 	}
 
 	void PhraseBank::draw(PatternId id, Phrase phrase)
 	{
-		phrase.arrange();
+		prepare(phrase);
 		phrase.lent = false;
 		phrase.diced = true;
-		restore(id, std::make_shared<const Phrase>(std::move(phrase)));
+		publish(id, std::make_shared<const Phrase>(std::move(phrase)));
 	}
 
 	void PhraseBank::set(PatternId id, Phrase phrase)
 	{
 		const auto before = get(id);
-		phrase.arrange();
+		prepare(phrase);
 		phrase.lent = false;
 		phrase.diced = phrase.diced && before != nullptr && before->notes == phrase.notes;
-		restore(id, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
+		publish(id, phrase.isUntouched() ? nullptr : std::make_shared<const Phrase>(std::move(phrase)));
+	}
+
+	void PhraseBank::prepare(Phrase &phrase) const
+	{
+		if (phrase.paint && scale)
+			PhraseLine::tune(phrase, MusicalScales::all()[static_cast<std::size_t>(scale->load())], root->load());
+		phrase.arrange();
+	}
+
+	void PhraseBank::retune()
+	{
+		for (int i = 0; i < PatternId::COUNT; ++i)
+		{
+			const auto id = PatternId::at(i);
+			if (enabled(id))
+				if (const auto p = get(id); p && p->paint)
+					restore(id, p);
+		}
 	}
 
 	void PhraseBank::restore(PatternId id, Shared phrase)
+	{
+		// Undo and pattern copies may come from a different key.
+		if (phrase && phrase->paint && scale)
+		{
+			auto copy = std::make_shared<Phrase>(*phrase);
+			prepare(*copy);
+			phrase = std::move(copy);
+		}
+		publish(id, std::move(phrase));
+	}
+
+	void PhraseBank::publish(PatternId id, Shared phrase)
 	{
 		const std::lock_guard<std::mutex> guard(lock);
 		const auto i = slot(id);

@@ -7,6 +7,11 @@
 
 namespace instrument
 {
+	namespace
+	{
+		std::size_t asideOf(RollKind kind) { return kind == RollKind::Paint ? 2 : kind == RollKind::Drone ? 1 : 0; }
+	}
+
 	Phrase RollSwitch::to(RollKind kind, const Phrase *current, TrackPattern::Steps &steps, const SequencerGrid &grid)
 	{
 		auto phrase = current != nullptr ? *current : PhraseEdit::fromSteps(steps, grid);
@@ -17,9 +22,10 @@ namespace instrument
 				leave(phrase, steps, grid);
 		}
 		else if (!playing)
-			play(phrase, steps, grid, kind == RollKind::Drone);
+			play(phrase, steps, grid, kind);
 		phrase.enabled = kind != RollKind::Steps;
 		phrase.automates = !phrase.enabled;
+		phrase.paint = kind == RollKind::Paint;
 		phrase.drone = kind == RollKind::Drone;
 		phrase.arrange();
 		return phrase;
@@ -33,7 +39,7 @@ namespace instrument
 
 	void RollSwitch::leave(Phrase &phrase, TrackPattern::Steps &steps, const SequencerGrid &grid)
 	{
-		auto &aside = phrase.asides[phrase.drone];
+		auto &aside = phrase.asides[asideOf(of(&phrase))];
 		aside = {phrase.notes, {}, {}, phrase.chords};
 		if (phrase.drone) // no step says a line: they stay as they were
 			std::swap(aside.pitch, phrase.curve(LfoPitch));
@@ -43,11 +49,12 @@ namespace instrument
 		PhraseEdit::takeSteps(phrase, aside.steps);
 	}
 
-	void RollSwitch::play(Phrase &phrase, const TrackPattern::Steps &steps, const SequencerGrid &grid, bool drone)
+	void RollSwitch::play(Phrase &phrase, const TrackPattern::Steps &steps, const SequencerGrid &grid, RollKind kind)
 	{
-		const auto &aside = phrase.asides[drone];
+		const bool drone = kind == RollKind::Drone;
+		const auto &aside = phrase.asides[asideOf(kind)];
 		const auto told = PhraseEdit::notesOf(steps, grid, phrase.length);
-		if (!aside.empty() && (drone || aside.steps == told))
+		if (!aside.empty() && (kind != RollKind::Piano || aside.steps == told))
 		{
 			phrase.notes = aside.notes;
 			phrase.chords = aside.chords;

@@ -32,9 +32,10 @@ void RollPicker::resized()
 {
 	auto area = getLocalBounds().reduced(PAD);
 	area = area.withHeight(juce::jmin(area.getHeight(), TALLEST));
+	const int width = juce::jmin(CARD, (area.getWidth() + GAP) / instrument::ROLL_KINDS - GAP);
 	for (auto &card : cards)
 	{
-		card->setBounds(area.removeFromLeft(CARD));
+		card->setBounds(area.removeFromLeft(width));
 		area.removeFromLeft(GAP);
 	}
 }

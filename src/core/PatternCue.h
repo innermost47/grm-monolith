@@ -6,8 +6,8 @@
 
 namespace instrument
 {
-	// Which pattern each track plays, and since when. A track goes to the one chosen for it at the next bar, on its own and from
-	// its first step, while the others go on. A scene brings all of its patterns at once. The interface reads it in
+	// Outside Live a pattern joins the current timeline immediately. In Live it starts at its first step on the next bar.
+	// Other tracks keep their position. A scene brings all its patterns at once. The interface reads it in
 	// SequencerData::heard. Audio thread, never allocates.
 	class PatternCue
 	{
@@ -18,7 +18,7 @@ namespace instrument
 		void enter(int scene, double origin = 0.0);
 		// At a step: at a bar, a track goes to the pattern that was chosen for it. When the song goes back before a track came to its
 		// own, it plays it from the start of the scene.
-		void turn(double ppq, bool bar);
+		unsigned turn(double ppq, bool bar); // bit of each track that changed pattern
 
 		int scene() const { return current; }
 		PatternId pattern(int track) const { return current < 0 ? PatternId{} : PatternId{current, track, tracks[static_cast<std::size_t>(track)].pattern}; }

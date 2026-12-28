@@ -86,13 +86,22 @@ namespace grmtest
 		{
 			Launch l;
 			auto &data = *l.data;
+			l.play(0);
+			data.choose({0, TRACK, 1});
+			l.player.followPatterns(data, *l.engine, 0.1);
+			bool immediate = data.heardOn(TRACK).pattern == 1 && data.heardOn(0).pattern == 0;
+			data.choose({0, TRACK, 0});
+			l.play(1);
+			immediate &= data.heardOn(TRACK).pattern == 0;
+			data.liveMode.store(true);
 			data.patterns.write({0, 0}).bars.store(2);
 			data.patterns.write({0, TRACK, 2}).bars.store(3);
 			for (int s = 0; s <= SEQ_STEPS + MID_BAR; ++s)
 				l.play(s);
 			data.choose({0, TRACK, 2});
 			l.play(SEQ_STEPS + MID_BAR + 1);
-			bool ok = check(data.heardOn(TRACK) == PatternId{0, TRACK, 0} && !data.hears(data.shown(TRACK)) && data.stepOf(TRACK) == MID_BAR + 1, "chosen within a bar, it waits");
+			bool ok = check(immediate, "outside Live the clicked pattern plays in the next block");
+			ok &= check(data.heardOn(TRACK) == PatternId{0, TRACK, 0} && data.hears(data.shown(TRACK)) && data.stepOf(TRACK) == MID_BAR + 1, "chosen within a bar, it waits");
 			for (int s = MID_BAR + 2; s <= SEQ_STEPS; ++s)
 				l.play(SEQ_STEPS + s);
 			ok &= check(data.hears(data.shown(TRACK)) && data.stepOf(TRACK) == 0 && l.cue.origin(TRACK) == 2 * SEQ_STEPS * SEQ_STEP_IN_QUARTERS, "at the next bar it plays, from its first step");
@@ -126,6 +135,7 @@ namespace grmtest
 			stage.data->phrases.set({0, 0}, one);
 			stage.data->phrases.set({0, 0, 1}, other);
 			stage.play(0.0, 4.0, 480);
+			stage.data->liveMode.store(true);
 			stage.data->choose({0, 0, 1});
 			stage.cue.turn(3.0, false);
 			stage.play(4.0, 2.0, 480);

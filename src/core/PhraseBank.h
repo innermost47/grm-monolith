@@ -18,6 +18,9 @@ namespace instrument
 	class PhraseBank
 	{
 	public:
+		PhraseBank() = default;
+		PhraseBank(const std::atomic<int> &keyRoot, const std::atomic<int> &keyScale) : root(&keyRoot), scale(&keyScale) {}
+		void retune();
 		using Shared = std::shared_ptr<const Phrase>; // nullptr: the pattern has no phrase
 
 		Shared get(PatternId id) const;
@@ -42,6 +45,9 @@ namespace instrument
 		void release(int track) { announced[static_cast<std::size_t>(track)].store(nullptr); }
 
 	private:
+		const std::atomic<int> *root = nullptr, *scale = nullptr;
+		void prepare(Phrase &phrase) const;
+		void publish(PatternId id, Shared phrase);
 		static std::size_t slot(PatternId id) { return static_cast<std::size_t>(id.index()); }
 		mutable std::mutex lock;
 		std::array<Shared, PatternId::COUNT> phrases;

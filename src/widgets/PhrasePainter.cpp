@@ -4,6 +4,7 @@
 #include <cmath>
 #include "../core/GestureTargets.h"
 #include "../core/NoteTraits.h"
+#include "../core/PhraseLine.h"
 #include "../core/Quantizer.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
@@ -91,10 +92,14 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 {
 	const ui::Palette &palette = ui::palette();
 	const bool moves = instrument::NoteTraits::moves(phrase, voice);
+	juce::Graphics::ScopedSaveState saved(g);
+	g.reduceClipRegion(frame.area.getSmallestIntegerContainer());
+	const auto &tune = voice.rest[instrument::LfoPitch];
+	const double knob = tune ? GestureTargets::value(instrument::LfoPitch, *tune) : 0.0;
 	for (const auto &n : phrase.notes)
 	{
 		const auto whole = frame.bounds(n);
-		if (!whole.intersects(frame.area))
+		if (n.start >= frame.end || n.end() <= frame.start || (!moves && !whole.intersects(frame.area)))
 			continue;
 		const auto box = whole.withLeft(std::max(whole.getX(), frame.area.getX())).withRight(std::min(whole.getRight(), frame.area.getRight()))
 							 .reduced(0.5f, frame.rowHeight() > 4.0f ? 0.5f : 0.0f);
@@ -108,21 +113,72 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 			centres.emplace_back(box.getX() + width * static_cast<float>(i) / static_cast<float>(moments.size() - 1), box.getCentreY() - moments[i].semitones * frame.rowHeight());
 			widths.push_back(box.getHeight() * (THINNEST + (1.0f - THINNEST) * moments[i].drive));
 		}
+		using Brush = instrument::PhraseNote::Brush;
+		const auto stroke = n.brush == Brush::Legato ? juce::Colour(palette.cyan) : n.brush == Brush::Staccato ? juce::Colour(palette.amber) : colour;
+		if (!n.contour.empty())
+		{
+			// Include every bend and both edges of each stair, even at low horizontal zoom.
+			std::vector<juce::Point<float>> path;
+			std::vector<float> thickness;
+			const auto add = [&](float x, float y, float weight)
+			{
+				path.emplace_back(x, y);
+				thickness.push_back(weight);
+			};
+			std::size_t next = 0;
+			for (std::size_t i = 0; i < centres.size(); ++i)
+			{
+				while (next < n.contour.size())
+				{
+					const double time = n.start + n.contour[next].time * n.span();
+					const float x = frame.x(time);
+					if (x > centres[i].x)
+						break;
+					++next;
+					if (x <= box.getX() || x >= box.getRight())
+						continue;
+					const auto y = [&](double t)
+					{
+						const double pitch = tune ? instrument::PhraseLine::pitchAt(phrase, n, t, knob) : n.note + n.offset(t);
+						return box.getCentreY() - static_cast<float>(pitch - n.note) * frame.rowHeight();
+					};
+					if (n.brush == Brush::Legato)
+						add(x, y(time - 1e-8), widths[i]);
+					add(x, y(time), widths[i]);
+				}
+				add(centres[i].x, centres[i].y, widths[i]);
+			}
+			centres.swap(path);
+			widths.swap(thickness);
+		}
 		const auto ink = [&](const instrument::NoteMoment &m)
 		{
-			return colour.interpolatedWith(juce::Colour(palette.warmWhite).withAlpha(colour.getFloatAlpha()), PALE * m.hardness).withMultipliedAlpha(FAINTEST + (1.0f - FAINTEST) * m.level);
+			return stroke.interpolatedWith(juce::Colour(palette.warmWhite).withAlpha(colour.getFloatAlpha()), PALE * m.hardness).withMultipliedAlpha(FAINTEST + (1.0f - FAINTEST) * m.level);
 		};
 		juce::ColourGradient fading(ink(moments.front()), box.getX(), 0.0f, ink(moments.back()), box.getX() + width, 0.0f, false);
 		const auto every = std::max<std::size_t>(1, moments.size() / FADING);
 		for (std::size_t i = every; i + every < moments.size(); i += every)
 			fading.addColour(static_cast<double>(i) / static_cast<double>(moments.size() - 1), ink(moments[i]));
-		g.setGradientFill(fading);
-		g.fillPath(BrushStroke::ribbon(centres, widths));
+		const auto ribbon = BrushStroke::ribbon(centres, widths);
+		const double audible = phrase.audibleFrom(n, [&](int key) { return voice.group(key); });
+		if (audible > n.start)
+		{
+			g.setColour(juce::Colour(palette.coolGrey).withAlpha(0.52f));
+			g.fillPath(ribbon);
+		}
+		if (audible < n.end())
+		{
+			juce::Graphics::ScopedSaveState part(g);
+			if (audible > n.start)
+				g.reduceClipRegion(frame.area.withLeft(frame.x(audible)).toNearestInt());
+			g.setGradientFill(fading);
+			g.fillPath(ribbon);
+		}
 		if (labels && frame.rowHeight() >= MIN_LABEL_ROW && box.getWidth() > 20.0f)
 		{
 			g.setColour(juce::Colour(palette.obsidian));
 			g.setFont(juce::FontOptions(std::min(frame.rowHeight(), 9.0f), juce::Font::bold));
-			g.drawText(juce::String(instrument::Tuning::noteName(n.note)), box.withTrimmedLeft(4.0f), juce::Justification::centredLeft, false);
+			g.drawText(juce::String(instrument::Tuning::noteName(n.note)), box.withCentre({box.getCentreX(), centres.front().y}).withTrimmedLeft(4.0f), juce::Justification::centredLeft, false);
 		}
 	}
 }

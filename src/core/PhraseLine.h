@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
+#include "models/MusicalScale.hpp"
 #include "models/Phrase.hpp"
 #include "models/PitchPoint.hpp"
 
@@ -13,6 +14,12 @@ namespace instrument
 	{
 	public:
 		using Line = std::vector<PitchPoint>;
+		static void detach(Phrase &phrase, double knob);
+		static int nearest(double pitch, const MusicalScale &scale, int root);
+		static PhraseNote dab(double start, double span, double step, int key, float velocity, bool detached);
+		static bool join(PhraseNote &previous, const PhraseNote &next);
+		static void tune(Phrase &phrase, const MusicalScale &scale, int root);
+		static void draw(Phrase &phrase, const Line &line, double step, const MusicalScale &scale, int root);
 		static void hold(Phrase &phrase, int note, float velocity); // one note, from end to end
 		// Draws the line; where nothing sounded, a note is held under it. `knob`: semitones where Tune stands, on which the
 		// phrase goes on around the line.
@@ -23,6 +30,7 @@ namespace instrument
 
 	private:
 		static void holdUnder(Phrase &phrase, double from, double to, int note);
+		static constexpr double GATE = 0.55;
 		static constexpr double TOUCHING = 1e-6; // quarter notes: two notes one after the other
 		static constexpr float TOLERANCE = 0.05f; // semitones a straight line may miss
 	};

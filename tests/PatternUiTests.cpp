@@ -61,7 +61,10 @@ int main(int argc, char **argv)
 	auto &row = keys(0)->getRow();
 	check(row.look(0).used && row.look(2).used && !row.look(3).used && row.look(2).shown && !row.look(2).waiting, "those that hold something are marked");
 	data.heard[0].store(PatternId{0, 0, 0}.index()); // the song plays the first one until its bar
-	check(row.look(0).heard && row.look(2).waiting && !row.look(0).shown, "until its bar comes, the one that is heard stays lit and the other waits");
+	check(row.look(2).shown && !row.look(2).waiting, "outside Live the new selection never queues");
+	data.liveMode.store(true);
+	check(row.look(0).heard && row.look(2).waiting && row.look(0).shown, "until its bar comes, the one that is heard stays lit and the other waits");
+	data.liveMode.store(false);
 	data.heard[0].store(-1);
 
 	auto &second = *keys(1);

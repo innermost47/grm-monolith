@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/PaintBrush.hpp"
 
 namespace instrument
 {
@@ -17,5 +18,6 @@ namespace instrument
 		bool startsRewrite = false; // first key of a pass, possibly brought back to the grid
 		int pattern = -1; // the pattern crossed by an erase event
 		double through = 0.0; // last onset covered by this sample
+		PaintBrush paint{};
 	};
 }

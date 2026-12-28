@@ -20,10 +20,10 @@ namespace instrument
 	}
 
 	// The same selector assigns the wire in the GRM note map and here.
-	int KeyboardVoices::wire(const Model &model, int i, int key) const
+	int KeyboardVoices::wire(const Model &model, int i, int key, bool track)
 	{
 		const auto &module = model.modules[i];
-		const int shift = written() ? 0 : module.keyShift;
+		const int shift = track ? 0 : module.keyShift;
 		const double frequency = Tuning::noteFrequency(model.temperaments[i].note(key + shift) + module.pitchOffset);
 		return StringSetSolver::select(model.noteMaps[i].stringSet, frequency, module.stringCourse);
 	}
@@ -31,10 +31,10 @@ namespace instrument
 	bool KeyboardVoices::canConnect(const Model &model, int i, int from, int to) const
 	{
 		return legato(model.modules[i].voicing) &&
-			(!courses::pulledLayout(model.noteMaps[i].stringSet) || wire(model, i, from) == wire(model, i, to));
+			(!courses::pulledLayout(model.noteMaps[i].stringSet) || wire(model, i, from, written()) == wire(model, i, to, written()));
 	}
 
-	int KeyboardVoices::group(const Model &model, int i, int key) const
+	int KeyboardVoices::groupOf(const Model &model, int i, int key, bool track)
 	{
 		const auto &module = model.modules[i];
 		// Both hands play the same head: a stroke changes what still rings there.
@@ -42,7 +42,7 @@ namespace instrument
 			return 0;
 		if (module.voicing == Voicing::Poly)
 			return -1;
-		return wire(model, i, key);
+		return wire(model, i, key, track);
 	}
 
 	void KeyboardVoices::reset()

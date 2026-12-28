@@ -139,19 +139,20 @@ int main(int argc, char **argv)
 	s.wait(1.0);
 	check(s.shows(1) && !data.isEdited(data.shown(0)), "a blank one is launched like the others");
 
-	// Without Live, one writes in it before it is heard.
+	// Without Live there is no queued launch, even in the middle of a bar.
 	s.begin(0);
 	s.live(false);
 	s.click(2);
-	check(s.shows(2) && s.awaits(2) && s.hears(0), "without Live, it is shown at once, and waits to be heard");
-	s.wait(1.0);
-	check(s.shows(2) && s.hears(2), "until the bar");
+	check(s.shows(2) && !s.awaits(2), "without Live, it is shown without a queue");
+	s.wait(0.01);
+	check(s.shows(2) && s.hears(2), "the audio switches before the next step");
 	s.begin(0);
 	s.click(2);
 	s.live(false);
-	check(s.shows(2) && s.awaits(2), "Live switched off meanwhile shows it at once");
+	s.wait(0.01);
+	check(s.shows(2) && s.hears(2) && !s.awaits(2), "switching Live off applies the pending request");
 	s.live(true);
-	check(s.shows(0) && s.awaits(2), "switched on again, it waits again");
+	check(s.shows(2) && !s.awaits(2), "switching Live on again keeps the launched pattern");
 
 	// At rest.
 	s.begin(0);

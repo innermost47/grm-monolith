@@ -158,7 +158,7 @@ namespace instrument
 		{
 			const auto i = static_cast<std::size_t>(t);
 			taken[i] = data.phrases.edit(patterns[i]);
-			takes[i].finish(taken[i]);
+			takes[i].finish(taken[i], tape.lastBeat(i));
 			const auto &old = before[i];
 			const bool opened = old == nullptr || !old->moves(); // for this take
 			changed[i] = opened ? taken[i].enabled || taken[i].hasCurves() : !(taken[i] == *old);

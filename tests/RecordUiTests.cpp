@@ -131,6 +131,68 @@ namespace
 	PhraseNote note(double start, int key, double length = 0.25) { return {start, length, key, 0.8f}; }
 }
 
+static void paintTake()
+{
+	Stage s;
+	auto &data = s.data;
+
+	// Paint uses its own grid even with ordinary recording quantization off.
+	const PatternId painted{0, 1, 0};
+	s.track(1);
+	s.mode(false, false);
+	data.setKey(0, 0);
+	auto brush = RollSwitch::blank(RollKind::Paint, data.trackGrid(painted));
+	brush.paintStep = 0.5;
+	brush.length = brush.loopEnd = 4.0;
+	data.phrases.set(painted, brush);
+	s.wait(0.05);
+	s.rec();
+	s.play();
+	s.key(0.52, 61, 0.44);
+	s.key(1.02, 63, 0.47);
+	s.until(2.4);
+	const auto joined = s.notes(1);
+	check(joined.size() == 1 && joined.front().note == 62 && joined.front().brush == PhraseNote::Brush::Legato &&
+		joined.front().start == 0.5 && joined.front().end() == 1.5 && joined.front().offset(1.2) == 2.0,
+		"two MIDI keys outside the scale become a single connected stroke on the Paint grid");
+	auto next = data.phrases.edit(painted);
+	next.detached = true;
+	data.phrases.set(painted, next);
+	s.until(2.51);
+	s.hands.down(66);
+	s.until(3.51);
+	s.rec();
+	s.hands.up(66);
+	s.stop();
+	const auto recorded = s.notes(1);
+	check(recorded.size() == 3 && recorded[1].brush == PhraseNote::Brush::Staccato && recorded[1].note == 67 &&
+		recorded[1].start == 2.5 && recorded[1].length < 0.5 && recorded[2].start == 3.0 && recorded[2].velocity > 0.65f,
+		"a brush change and stopping with a key down keep both short attacks and velocity");
+	data.setKey(2, 0);
+	check(s.notes(1).size() == 3 && s.notes(1).front().note == 64 && s.notes(1).back().note == 69, "a recorded take follows the new root");
+	check(s.undo() && s.notes(1).empty(), "a single undo removes the Paint take");
+
+	// A held chord across the seam starts once and continues into the first cell.
+	next.notes.clear();
+	next.detached = false;
+	data.phrases.set(painted, next);
+	s.rec();
+	s.play();
+	s.until(3.51);
+	s.hands.down(63);
+	s.hands.down(68);
+	s.until(4.49);
+	s.hands.up(63);
+	s.hands.up(68);
+	s.until(4.6);
+	s.rec();
+	s.stop();
+	const auto wrapped = s.notes(1);
+	check(wrapped.size() == 4 && wrapped[0].tied && wrapped[1].tied && wrapped[0].note != wrapped[1].note &&
+		wrapped[0].start == 0.0 && wrapped[0].end() == 0.5 && wrapped[2].start == 3.5 && wrapped[3].end() == 4.0,
+		"a recorded Paint chord continues over the loop seam without an extra attack");
+}
+
 int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
@@ -197,6 +259,8 @@ int main(int argc, char **argv)
 	s.key(0.92, 60, 0.5);
 	s.until(1.8);
 	const int once = strokes(0.0, 0.4);
+	if (once != 1)
+		std::printf("Expected one onset, heard %d in 400 ms.\n", once);
 	check(once == 1 && s.steps(1) == Steps{{4, 60}}, "played ahead of its step, a note is not heard twice");
 	s.rec();
 	s.stop();
@@ -453,6 +517,7 @@ int main(int argc, char **argv)
 	s.rec();
 	s.stop();
 
+	paintTake();
 	std::printf("%d failure(s)\n", failures);
 	return failures;
 }

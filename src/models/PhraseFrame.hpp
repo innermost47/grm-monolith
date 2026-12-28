@@ -37,6 +37,11 @@ namespace ui
 			{
 				lowNote = std::min(lowNote, n.note);
 				highNote = std::max(highNote, n.note);
+				for (const auto &point : n.contour)
+				{
+					lowNote = std::min(lowNote, n.note + static_cast<int>(std::floor(point.value)));
+					highNote = std::max(highNote, n.note + static_cast<int>(std::ceil(point.value)));
+				}
 			}
 			if (notes.empty())
 				lowNote = highNote = instrument::SEQ_DEFAULT_NOTES[0];

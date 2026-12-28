@@ -48,6 +48,22 @@ namespace instrument
 		cursor = actions.size();
 	}
 
+	void EditHistory::changeKey(int root, int scale)
+	{
+		checkSession();
+		auto &data = processor.getSequencerData();
+		const int beforeRoot = data.keyRoot.load(), beforeScale = data.keyScale.load();
+		if (root == beforeRoot && scale == beforeScale)
+			return;
+		data.setKey(root, scale);
+		++revision;
+		record([this, beforeRoot, beforeScale, root, scale](bool redo)
+		{
+			processor.getSequencerData().setKey(redo ? root : beforeRoot, redo ? scale : beforeScale);
+			++revision;
+		});
+	}
+
 	bool EditHistory::isBusy() const
 	{
 		return sequence || sound || applying || std::any_of(starts.begin(), starts.end(), [](const auto &s) { return s.has_value(); });

@@ -4,7 +4,7 @@
 #include <array>
 #include <bitset>
 #include "core/CoreConstants.hpp"
-#include "models/PhraseNote.hpp"
+#include "models/HeldStroke.hpp"
 
 namespace instrument
 {
@@ -21,10 +21,18 @@ namespace instrument
 		bool play(int track, const Phrase &phrase, double position, double since, bool turned, Engine &engine);
 		// Lets every key go. True when one was down.
 		bool lift(int track, Engine &engine);
+		double offset(int key, double time) const
+		{
+			if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
+				return 0.0;
+			const auto *note = active[static_cast<std::size_t>(key - MIDI_NOTE_MIN)];
+			return note ? note->offset(time) + (note->note - key) : 0.0;
+		}
 		bool any() const { return down.any(); }
 
 	private:
-		std::array<PhraseNote, MIDI_KEY_COUNT> notes; // that each key holds
+		std::array<const PhraseNote *, MIDI_KEY_COUNT> active{};
+		std::array<HeldStroke, MIDI_KEY_COUNT> notes{}; // that each key holds
 		std::bitset<MIDI_KEY_COUNT> down;
 	};
 }

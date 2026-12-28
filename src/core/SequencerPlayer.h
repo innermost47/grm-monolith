@@ -32,7 +32,8 @@ namespace instrument
 		int schedule(const TransportState &transport, double sampleRate, int numSamples, bool allowLateKey);
 		const StepEvent &event(int index) const { return events[index]; }
 
-		// At a bar, a track goes to the pattern that was chosen for it (PatternCue).
+		void followPatterns(SequencerData &data, Engine &engine, double ppq);
+
 		// Plays every audible (see SequencerData), gated track of `step` in the scene of the MIDI mode: a track tied
 		// by the previous step's slide glides to its new note, the others release their note and trigger the new one.
 		void playStep(SequencerData &data, Engine &engine, const StepEvent &event, bool scenesMode, PhraseRecorder *recorder = nullptr);

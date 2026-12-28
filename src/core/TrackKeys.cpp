@@ -9,16 +9,25 @@ namespace instrument
 	bool TrackKeys::play(int track, const Phrase &phrase, double position, double since, bool turned, Engine &engine)
 	{
 		// The last stroke on a key holds it, the last keys struck come first.
-		std::array<const PhraseNote *, MIDI_KEY_COUNT> asked{}, order;
+		std::array<const PhraseNote *, MIDI_KEY_COUNT> asked{};
+		std::array<int, MIDI_KEY_COUNT> order;
 		int count = 0;
 		phrase.eachSounding(position, [&](const PhraseNote &note)
 		{
-			auto &key = asked[static_cast<std::size_t>(note.note - MIDI_NOTE_MIN)];
-			if (key == nullptr && engine.sings(track, note.note))
-				order[static_cast<std::size_t>(count++)] = key = &note;
+			if (phrase.audibleFrom(note, [&](int key) { return engine.strokeGroup(track, key); }) > position)
+				return true;
+			const int key = phrase.drawnRoll() && engine.strokeGroup(track, note.note) < 0 ? phrase.anchor(note) : note.note;
+			auto &stroke = asked[static_cast<std::size_t>(key - MIDI_NOTE_MIN)];
+			if (stroke == nullptr && engine.sings(track, key))
+			{
+				stroke = &note;
+				order[static_cast<std::size_t>(count++)] = key;
+			}
 			return true;
 		});
 
+		active = asked;
+		std::bitset<MIDI_KEY_COUNT> joined;
 		bool moved = false;
 		for (std::size_t k = 0; k < down.size(); ++k)
 		{
@@ -38,29 +47,40 @@ namespace instrument
 			if (stays)
 			{
 				moved |= note->length != held.length;
-				held = *note;
+				held.remember(*note);
+				held.note = static_cast<int>(k) + MIDI_NOTE_MIN;
 				continue;
 			}
-			engine.releaseSequencerKey(track, held.note);
+			if (phrase.drawnRoll() && engine.joinsStrokes(track) && !turned && !note)
+				joined.set(k);
+			else
+				engine.releaseSequencerKey(track, held.note);
 			down.reset(k);
 			moved = true;
 		}
 		while (count > 0)
 		{
-			const auto &note = *order[static_cast<std::size_t>(--count)];
-			const auto k = static_cast<std::size_t>(note.note - MIDI_NOTE_MIN);
+			const int key = order[static_cast<std::size_t>(--count)];
+			const auto k = static_cast<std::size_t>(key - MIDI_NOTE_MIN);
+			const auto &note = *asked[k];
 			if (down[k])
 				continue;
-			engine.pressSequencerKey(track, note.note, note.velocity);
-			notes[k] = note;
+			engine.pressSequencerKey(track, key, note.velocity);
+			notes[k].remember(note);
+			notes[k].note = key;
 			down.set(k);
 			moved = true;
 		}
+		if (joined.any())
+			for (std::size_t k = 0; k < joined.size(); ++k)
+				if (joined[k])
+					engine.releaseSequencerKey(track, notes[k].note);
 		return moved;
 	}
 
 	bool TrackKeys::lift(int track, Engine &engine)
 	{
+		active.fill(nullptr);
 		if (down.none())
 			return false;
 		for (std::size_t k = 0; k < down.size(); ++k)

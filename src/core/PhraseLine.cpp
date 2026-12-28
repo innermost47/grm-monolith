@@ -9,6 +9,163 @@
 
 namespace instrument
 {
+	// Keep old sessions unchanged until their first stroke edit. Their global pitch
+	// encoded the drawing in Tune coordinates, relative to the instrument at rest.
+	void PhraseLine::detach(Phrase &phrase, double knob)
+	{
+		auto &curve = phrase.curve(LfoPitch);
+		if (!phrase.legacyLine || !phrase.drone || phrase.locked[LfoPitch] || curve.empty())
+			return;
+		phrase.legacyLine = false;
+		for (auto &n : phrase.notes)
+		{
+			if (!n.contour.empty())
+				continue;
+			n.brush = PhraseNote::Brush::Free;
+			const auto add = [&](double t, float value, float bend)
+			{
+				n.contour.push_back({(t - n.start) / n.span(), static_cast<float>(GestureTargets::value(LfoPitch, value) - knob), bend});
+			};
+			add(n.start, Phrase::valueAt(curve, n.start, false), 0.0f);
+			for (const auto &point : curve)
+				if (point.time >= n.start && point.time <= n.end())
+					add(point.time, point.value, point.bend);
+			add(n.end(), Phrase::valueAt(curve, n.end(), false), 0.0f);
+		}
+		curve.clear();
+	}
+
+	int PhraseLine::nearest(double pitch, const MusicalScale &scale, int root)
+	{
+		const int centre = std::clamp(static_cast<int>(std::lround(pitch)), SEQ_NOTE_MIN, SEQ_NOTE_MAX);
+		for (int distance = 0; distance <= OCTAVE_SEMITONES; ++distance)
+		{
+			const int towards = pitch < centre ? -distance : distance;
+			for (const int key : {centre + towards, centre - towards})
+				if (key >= SEQ_NOTE_MIN && key <= SEQ_NOTE_MAX && scale.has(key - root))
+					return key;
+		}
+		return centre;
+	}
+
+	// Keep the original octave and relative degree even if a smaller scale
+	// temporarily maps several steps to the same key.
+	void PhraseLine::tune(Phrase &phrase, const MusicalScale &scale, int root)
+	{
+		std::array<int, OCTAVE_SEMITONES> keys{}, ranks{};
+		int count = 0;
+		for (int i = 0; i < OCTAVE_SEMITONES; ++i)
+			if (scale.has(i))
+			{
+				keys[count] = i;
+				ranks[i] = count++;
+			}
+		if (count == 0)
+			return;
+		const auto degree = [&](double pitch)
+		{
+			const int key = nearest(pitch, scale, root) - root;
+			return key / OCTAVE_SEMITONES * count + ranks[key % OCTAVE_SEMITONES];
+		};
+		const auto tuneNote = [&](PhraseNote &n)
+		{
+			if (n.degreesPerOctave <= 0 || n.degrees.size() != n.contour.size() + 1)
+			{
+				n.degreesPerOctave = count;
+				n.degrees = {degree(n.note)};
+				for (const auto &point : n.contour)
+					n.degrees.push_back(degree(n.note + point.value));
+			}
+			const auto keyAt = [&](int d)
+			{
+				const int rank = std::min(count - 1, ((d % n.degreesPerOctave) * count + n.degreesPerOctave / 2) / n.degreesPerOctave);
+				const int pitch = root + d / n.degreesPerOctave * OCTAVE_SEMITONES + keys[rank];
+				return nearest(pitch, scale, root);
+			};
+			n.note = keyAt(n.degrees.front());
+			for (std::size_t i = 0; i < n.contour.size(); ++i)
+				n.contour[i].value = static_cast<float>(keyAt(n.degrees[i + 1]) - n.note);
+			if (n.brush == PhraseNote::Brush::Free)
+				n.brush = PhraseNote::Brush::Legato;
+		};
+		for (auto &n : phrase.notes)
+			tuneNote(n);
+		for (auto &n : phrase.hiddenNotes)
+			tuneNote(n);
+	}
+
+	PhraseNote PhraseLine::dab(double start, double span, double step, int key, float velocity, bool detached)
+	{
+		PhraseNote n{start, detached ? std::min(span, step * GATE) : span, key, velocity};
+		n.brush = detached ? PhraseNote::Brush::Staccato : PhraseNote::Brush::Legato;
+		if (!detached)
+			n.contour.push_back({0.0, 0.0f});
+		return n;
+	}
+
+	bool PhraseLine::join(PhraseNote &previous, const PhraseNote &next)
+	{
+		if (previous.brush != PhraseNote::Brush::Legato || next.brush != previous.brush ||
+			std::abs(previous.end() - next.start) > TOUCHING || next.tied)
+			return false;
+		const double length = next.end() - previous.start;
+		for (auto &point : previous.contour)
+			point.time *= previous.length / length;
+		for (const auto &point : next.contour)
+			previous.contour.push_back({(previous.length + point.time * next.length) / length, static_cast<float>(next.note - previous.note) + point.value});
+		previous.length = length;
+		if (!previous.degrees.empty() && !next.degrees.empty() && previous.degreesPerOctave == next.degreesPerOctave)
+			previous.degrees.insert(previous.degrees.end(), next.degrees.begin() + 1, next.degrees.end());
+		else
+			previous.forgetDegrees();
+		return true;
+	}
+
+	void PhraseLine::draw(Phrase &phrase, const Line &line, double step, const MusicalScale &scale, int root)
+	{
+		if (line.empty() || !(step > 0.0))
+			return;
+		const bool click = line.size() == 1;
+		const bool grid = phrase.paint || click;
+		const double first = std::clamp(line.front().time, 0.0, std::max(0.0, phrase.length - PHRASE_MIN_NOTE));
+		const double start = grid ? std::floor(first / step + TOUCHING) * step : first;
+		const double stop = click ? start + step : phrase.paint ? std::max(start + step, std::ceil(line.back().time / step - TOUCHING) * step) : line.back().time;
+		const double end = std::min(phrase.length, stop);
+		if (end <= start)
+			return;
+		Phrase::Curve path;
+		for (const auto &point : line)
+			path.push_back({point.time, static_cast<float>(std::clamp(point.semitones, 0.0, 127.0))});
+		const auto at = [&](double time) { return nearest(Phrase::valueAt(path, time, false), scale, root); };
+		const int base = phrase.paint ? at(start) : std::clamp(static_cast<int>(std::lround(path.front().value)), SEQ_NOTE_MIN, SEQ_NOTE_MAX);
+		PhraseNote note{start, end - start, base, SEQ_DEFAULT_VELOCITY};
+		if (phrase.paint)
+		{
+			if (!phrase.detached)
+				note = dab(start, end - start, step, base, note.velocity, false);
+			for (int i = 0; start + i * step < end - TOUCHING; ++i)
+			{
+				const double time = start + i * step;
+				const int key = at(time);
+				if (phrase.detached)
+					phrase.notes.push_back(dab(time, end - time, step, key, note.velocity, true));
+				else if (note.contour.empty() || note.contour.back().value != key - base)
+					note.contour.push_back({(time - start) / note.length, static_cast<float>(key - base)});
+			}
+			if (phrase.detached)
+				return;
+		}
+		else
+		{
+			note.brush = PhraseNote::Brush::Free;
+			for (const auto &point : PhraseEdit::simplify(path, TOLERANCE))
+				note.contour.push_back({click ? 0.0 : std::clamp((point.time - start) / note.length, 0.0, 1.0), point.value - static_cast<float>(base)});
+			if (click)
+				note.contour.push_back({1.0, note.contour.front().value});
+		}
+		phrase.notes.push_back(std::move(note));
+	}
+
 	void PhraseLine::hold(Phrase &phrase, int note, float velocity)
 	{
 		phrase.notes = {{0.0, phrase.length, note, velocity}};
@@ -18,7 +175,7 @@ namespace instrument
 	double PhraseLine::pitchAt(const Phrase &phrase, const PhraseNote &note, double time, double knob)
 	{
 		const auto &curve = phrase.curve(LfoPitch);
-		return note.note + (curve.empty() ? 0.0 : GestureTargets::value(LfoPitch, Phrase::valueAt(curve, time, false)) - knob);
+		return note.note + note.offset(time) + (curve.empty() ? 0.0 : GestureTargets::value(LfoPitch, Phrase::valueAt(curve, time, false)) - knob);
 	}
 
 	void PhraseLine::silence(Phrase &phrase, double from, double to)

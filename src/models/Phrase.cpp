@@ -12,6 +12,31 @@ namespace instrument
 		double finite(double value, double fallback) { return std::isfinite(value) ? value : fallback; }
 	}
 
+	double PhraseNote::offset(double time) const
+	{
+		return contour.empty() ? 0.0 : Phrase::valueAt(contour, (time - start) / span(), brush == Brush::Legato);
+	}
+
+	void PhraseNote::crop(double from, double to)
+	{
+		if (!contour.empty() && to > from && (from != start || to != end() || uncutLength > 0.0))
+		{
+			Phrase::Curve part{{0.0, static_cast<float>(offset(from))}};
+			for (const auto &point : contour)
+			{
+				const double time = start + point.time * span();
+				if (time > from && time < to)
+					part.push_back({(time - from) / (to - from), point.value});
+			}
+			part.push_back({1.0, static_cast<float>(offset(to))});
+			contour = std::move(part);
+			forgetDegrees();
+		}
+		start = from;
+		length = to - from;
+		uncutLength = 0.0;
+	}
+
 	void Phrase::arrange()
 	{
 		length = std::clamp(finite(length, PHRASE_MIN_QUARTERS), PHRASE_MIN_QUARTERS, PHRASE_MAX_QUARTERS);
@@ -22,11 +47,26 @@ namespace instrument
 								   { return !(n.start >= 0.0 && n.start < length && n.length > 0.0); }), notes.end());
 		std::stable_sort(notes.begin(), notes.end(), [](const auto &a, const auto &b) { return a.start < b.start; });
 		reach.clear();
+		anchors.clear();
+		std::array<double, MIDI_KEY_COUNT> occupied{};
 		double latest = 0.0;
 		for (auto &n : notes)
 		{
 			n.length = std::min(n.length, length - n.start);
 			n.note = std::clamp(n.note, SEQ_NOTE_MIN, SEQ_NOTE_MAX);
+			if (drawnRoll())
+			{
+				int key = n.note;
+				for (int d = 1; occupied[static_cast<std::size_t>(key)] > n.start && d < MIDI_KEY_COUNT; ++d)
+				{
+					if (n.note + d <= SEQ_NOTE_MAX && occupied[static_cast<std::size_t>(n.note + d)] <= n.start)
+						key = n.note + d;
+					else if (n.note - d >= SEQ_NOTE_MIN && occupied[static_cast<std::size_t>(n.note - d)] <= n.start)
+						key = n.note - d;
+				}
+				occupied[static_cast<std::size_t>(key)] = n.end();
+				anchors.push_back(key);
+			}
 			latest = std::max(latest, n.end());
 			reach.push_back(latest);
 		}
@@ -129,7 +169,7 @@ namespace instrument
 	bool Phrase::operator==(const Phrase &o) const
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
-			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked && drone == o.drone && asides == o.asides &&
+			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked && drone == o.drone && paint == o.paint && detached == o.detached && legacyLine == o.legacyLine && paintStep == o.paintStep && asides == o.asides &&
 			   chords == o.chords && quantize == o.quantize && lent == o.lent && hiddenNotes == o.hiddenNotes && hiddenCurves == o.hiddenCurves &&
 			   savedLoopStart == o.savedLoopStart && savedLoopEnd == o.savedLoopEnd;
 	}

@@ -70,7 +70,7 @@ namespace instrument
 		if (playsItself(id.track))
 			return false;
 		const auto phrase = phraseOf(data, id);
-		return phrase == nullptr || (!phrase->drone && !phrase->locked[NOTE_LANE]); // a line is no melody of notes
+		return phrase == nullptr || (!phrase->drawnRoll() && !phrase->locked[NOTE_LANE]); // a line is no melody of notes
 	}
 
 	bool NoteDice::joins(int track) const { return data.drawOf(track).joins.load(); }

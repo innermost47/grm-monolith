@@ -12,6 +12,7 @@
 #include "core/PhraseEdit.h"
 #include "core/PhraseEvents.h"
 #include "core/PhraseLine.h"
+#include "core/MusicalScales.h"
 #include "core/RollSwitch.h"
 #include "core/StringSetConstants.hpp"
 #include "models/SequencerData.h"
@@ -159,6 +160,66 @@ namespace grmtest
 			return check(blank && PhraseEdit::notesOf(none, grid, 4.0).empty(), "a new roll is blank, and so are the steps it leaves") && ok;
 		}
 
+		bool brushes()
+		{
+			MusicalScale scale;
+			scale.notes = (1u << 0) | (1u << 4) | (1u << 7);
+			Phrase p;
+			p.drone = p.enabled = true;
+			PhraseLine::draw(p, {{0.0, 60.0}, {2.0, 72.0}}, 0.25, scale, 0);
+			PhraseLine::draw(p, {{0.5, 68.0}, {2.5, 64.0}}, 0.25, scale, 0);
+			p.arrange();
+			bool ok = check(p.notes.size() == 2 && p.curve(LfoPitch).empty() && near(p.notes[0].offset(1.0), 6.0) &&
+				near(p.notes[1].offset(1.0), -1.0), "independent strokes leave Tune alone");
+			ok &= check(near(p.audibleFrom(p.notes[1], [](int) { return 0; }), 2.0) &&
+				near(p.audibleFrom(p.notes[1], [](int key) { return key; }), 0.5), "only a shared voice waits for the earlier stroke");
+			auto legacy = p;
+			legacy.notes.resize(1);
+			legacy.notes.front().contour.clear();
+			legacy.legacyLine = true;
+			legacy.curve(LfoPitch) = {{0.0, GestureTargets::travel(LfoPitch, 2.0f)}, {2.0, GestureTargets::travel(LfoPitch, 8.0f)}};
+			const double oldPitch = PhraseLine::pitchAt(legacy, legacy.notes.front(), 1.25, 2.0);
+			PhraseLine::detach(legacy, 2.0);
+			ok &= check(legacy.curve(LfoPitch).empty() && near(oldPitch, PhraseLine::pitchAt(legacy, legacy.notes.front(), 1.25, 2.0), 0.001), "opening an old drawing for editing preserves pitch at nonzero Tune");
+			const auto slice = PhraseEdit::copy(p, PhraseEdit::lane(NOTE_LANE), 0.5, 1.5);
+			ok &= check(near(slice.notes.front().offset(0.0), 3.0) && near(slice.notes.front().offset(1.0), 9.0), "copy crops the local bend");
+			p.notes.clear();
+			p.drone = false;
+			p.paint = true;
+			p.paintStep = 0.5;
+			PhraseLine::draw(p, {{0.01, 61.0}, {0.99, 69.0}}, 0.25, scale, 0);
+			p.detached = true;
+			PhraseLine::draw(p, {{1.02, 62.0}, {1.99, 70.0}}, 0.25, scale, 0);
+			p.arrange();
+			ok &= check(p.notes.size() == 5 && p.notes[0].start == 0.0 && p.notes[0].end() == 1.0 &&
+				p.notes[0].offset(0.49) == p.notes[0].offset(0.25) && p.notes[1].length < 0.25, "one held staircase and four detached dabs");
+			for (const auto &n : p.notes)
+				ok &= check(scale.has(n.note) && near(std::remainder(n.start, 0.25), 0.0), "on a key and on the grid");
+			auto original = std::make_unique<SequencerData>(), loaded = std::make_unique<SequencerData>();
+			const PatternId id{3, 0, 2};
+			original->setKey(0, 0);
+			PhraseLine::tune(p, MusicalScales::all().front(), 0);
+			original->phrases.set(id, p);
+			original->setKey(2, MusicalScales::usual());
+			const auto shifted = original->phrases.edit(id);
+			const auto &pentatonic = MusicalScales::all()[MusicalScales::usual()];
+			ok &= check(shifted.notes != p.notes, "a different key changes an existing pattern in another scene");
+			for (const auto &n : shifted.notes)
+			{
+				ok &= check(pentatonic.has(n.note - 2), "each attack follows the root");
+				for (const auto &point : n.contour)
+					ok &= check(pentatonic.has(n.note + static_cast<int>(point.value) - 2), "each legato degree follows the scale");
+			}
+			loaded->fromXml(*original->toXml());
+			loaded->setKey(0, 0);
+			const auto read = loaded->phrases.edit(id);
+			ok &= check(loaded->rollOf(id) == RollKind::Paint && read == p, "a scene remembers Paint and each articulation");
+			auto &steps = loaded->steps(id);
+			const auto grid = loaded->trackGrid(id);
+			const auto back = RollSwitch::to(RollKind::Steps, &read, steps, grid);
+			return check(RollSwitch::to(RollKind::Paint, &back, steps, grid).notes == p.notes, "Paint survives a round trip through steps") && ok;
+		}
+
 		bool cycles()
 		{
 			auto settings = ParameterRegistry::defaults();
@@ -184,6 +245,7 @@ namespace grmtest
 	{
 		bool ok = lines();
 		ok &= events();
+		ok &= brushes();
 		ok &= switches();
 		return cycles() && ok;
 	}

@@ -376,6 +376,7 @@ void GrmMonolithAudioProcessor::releaseResources()
 	cue.enter(-1);
 	engine.reset();
 	routes.forget();
+	phraseRecorder.resetKeys();
 	sequencerPlayer.reset();
 	clockScene = -1;
 	sceneOrigin = 0.0;
@@ -480,6 +481,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	// where it was launched (SequencerPlayer).
 	else if (!scenesMode && !sequencer.liveMode.load())
 		cue.enter(sequencer.editedScene.load());
+	if (transport.playing)
+		sequencerPlayer.followPatterns(sequencer, engine, transport.ppq);
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
 	// The mix writes every output sample after all inputs have read it.
@@ -601,14 +604,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		if (!msg.isNoteOnOrOff())
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
-		phraseRecorder.key(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f, msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) : played);
-		if (msg.isNoteOn())
-			engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(), played);
-		else
-		{
-			const int lift = msg.getVelocity();
-			engine.noteOff(msg.getNoteNumber(), lift == 0 || lift == instrument::touch::UNMEASURED_VELOCITY ? -1.0f : msg.getFloatVelocity(), played);
-		}
+		const bool unmeasured = !msg.isNoteOn() && (msg.getVelocity() == 0 || msg.getVelocity() == instrument::touch::UNMEASURED_VELOCITY);
+		phraseRecorder.perform(engine, msg.getNoteNumber(), msg.isNoteOn(), unmeasured ? -1.0f : msg.getFloatVelocity(), played, sequencer.keyRoot.load(), sequencer.keyScale.load());
 	});
 
 	playStepsUntil(numSamples - 1);

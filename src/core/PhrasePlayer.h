@@ -23,6 +23,7 @@ namespace instrument
 		void stop(Engine &engine);
 
 		void gestures(int module, double ppq, GestureFrame &frame) const override;
+		double pitchOf(int module, int key, double ppq) const override;
 		double untilRest(int module, double ppq) const override;
 
 	private:
@@ -33,7 +34,7 @@ namespace instrument
 			const Phrase *phrase = nullptr;
 			bool sounding = false;
 			bool fresh = false; // it has just come to this pattern
-			PhraseNote held;
+			HeldStroke held;
 			TrackKeys keys; // in place of the held note, when the notes ring together
 			bool holds() const { return sounding || keys.any(); }
 			double position = 0.0;

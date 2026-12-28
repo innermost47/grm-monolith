@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/NoteFades.h"
 #include <algorithm>
+#include "core/KeyboardVoices.h"
 #include "core/Tuning.h"
 #include "core/topologies/TopologyRegistry.h"
 #include "models/ExciterType.hpp"
@@ -16,8 +17,16 @@ namespace instrument
 			auto &fades = bodies.fades[static_cast<std::size_t>(m)];
 			fades.fill({});
 			const auto *topology = TopologyRegistry::forGeometry(body.geom);
+			const auto groups = [&]
+			{
+				for (int key = 0; key < MIDI_KEY_COUNT; ++key)
+					fades[static_cast<std::size_t>(key)].group = KeyboardVoices::groupOf(model, m, key, true);
+			};
 			if (topology == nullptr || drivesHeldNote(body.exciter))
-				continue; // a breath or a bow holds its note
+			{
+				groups();
+				continue;
+			}
 			const double loss = body.loss;
 			const auto rate = [&](int key, double times)
 			{
@@ -36,6 +45,7 @@ namespace instrument
 					fades[static_cast<std::size_t>(key)] = fade(key);
 			else
 				fades.fill(fade(SEQ_DEFAULT_NOTES[m]));
+			groups();
 		}
 	}
 }

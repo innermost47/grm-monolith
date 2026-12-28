@@ -5,6 +5,9 @@
 #include <cmath>
 #include <utility>
 #include "core/Quantizer.h"
+#include "core/Engine.h"
+#include "core/MusicalScales.h"
+#include "core/PhraseLine.h"
 
 namespace instrument
 {
@@ -47,6 +50,9 @@ namespace instrument
 	bool PhraseRecorder::sweepRoll(PatternId id, double song, double position, double perSample, const SequencerGrid &grid, const Phrase &phrase)
 	{
 		auto &track = tracks[static_cast<std::size_t>(id.track)];
+		track.paint = {};
+		if (phrase.enabled && phrase.paint && !phrase.locked[NOTE_LANE])
+			track.paint = {phrase.paintGrid(grid.barQuarters()), phrase.detached};
 		track.writable = rewriting(id.track) && position >= 0.0 && (!phrase.enabled || (!phrase.drone && !phrase.locked[NOTE_LANE]));
 		if (!track.writable)
 			return false;
@@ -54,7 +60,9 @@ namespace instrument
 		track.loopStart = phrase.enabled && phrase.looping() ? phrase.loopStart : 0.0;
 		track.place = phrase.enabled ? position : std::fmod(song, end);
 		track.grid = phrase.enabled ? phrase.quantize : Quantize{};
-		if (!track.grid.on() && (!phrase.enabled || useGrid.load()))
+		if (track.paint.step > 0.0)
+			track.grid = Quantize{track.paint.step};
+		else if (!track.grid.on() && (!phrase.enabled || useGrid.load()))
 			track.grid.grid = grid.quarters();
 		track.turns.mode = static_cast<RewriteMode>(rewriteMode.load());
 		track.turns.prepare(revision.load(), id.index(), song, track.place, grid.barQuarters(), end);
@@ -103,6 +111,8 @@ namespace instrument
 		const bool written = writes % 2 != 0 || std::exchange(track.writes, writes) != writes;
 		track.position = position;
 		track.song = song;
+		if (told && track.paint.step > 0.0)
+			beats[place].store(song, std::memory_order_relaxed);
 		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
@@ -130,6 +140,56 @@ namespace instrument
 		}
 	}
 
+	void PhraseRecorder::resetKeys()
+	{
+		down = {};
+		for (auto &track : tracks)
+			track.sounding = {};
+	}
+
+	// Monitor only the armed Paint tracks in the key of the take. Keep the
+	// physical MIDI key for matching releases, even after stopping or retuning.
+	void PhraseRecorder::perform(Engine &engine, int note, bool on, float velocity, unsigned modules, int root, int scale)
+	{
+		const auto raw = static_cast<std::size_t>(note);
+		const unsigned takingNow = armed() ? listening.load() & modules : 0u;
+		unsigned normal = modules, record = takingNow && on ? modules & engine.hearing(note) : 0u;
+		for (std::size_t t = 0; t < tracks.size(); ++t)
+		{
+			const unsigned bit = 1u << t;
+			auto &track = tracks[t];
+			auto &held = track.sounding[raw];
+			if ((modules & bit) == 0)
+				continue;
+			const bool paint = on && (takingNow & bit) && track.rolling && track.paint.step > 0.0;
+			if (!paint && !held)
+				continue;
+			normal &= ~bit;
+			if (held)
+			{
+				const auto previous = std::exchange(held, 0);
+				if (std::find(track.sounding.begin(), track.sounding.end(), previous) == track.sounding.end())
+					engine.noteOff(previous - 1, on ? -1.0f : velocity, bit);
+			}
+			if (!on)
+				continue;
+			if (!paint)
+			{
+				normal |= bit;
+				continue;
+			}
+			track.paint.root = root;
+			track.paint.scale = scale;
+			const int pitch = PhraseLine::nearest(note, MusicalScales::all()[static_cast<std::size_t>(scale)], root);
+			held = static_cast<unsigned char>(pitch + 1);
+			record = (record & ~bit) | (engine.hearing(pitch) & bit);
+			engine.noteOn(pitch, velocity, bit);
+		}
+		key(note, on ? velocity : 0.0f, on ? record : modules);
+		if (normal)
+			on ? engine.noteOn(note, velocity, normal) : engine.noteOff(note, velocity, normal);
+	}
+
 	void PhraseRecorder::key(int note, float velocity, unsigned modules)
 	{
 		auto &pressed = down[static_cast<std::size_t>(note & 127)];
@@ -151,7 +211,9 @@ namespace instrument
 					const double snapped = track.grid.on() ? Quantizer::nearest(track.grid, track.place) : track.place;
 					first = track.turns.start(track.place, snapped, track.loopStart);
 				}
-				push({LfoNone, track.position, track.song, velocity, note, t, first});
+				PhraseTouch touch{LfoNone, track.position, track.song, velocity, note, t, first};
+				touch.paint = track.paint;
+				push(touch);
 			}
 	}
 }

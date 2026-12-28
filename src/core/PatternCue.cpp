@@ -22,21 +22,25 @@ namespace instrument
 		}
 	}
 
-	void PatternCue::turn(double ppq, bool bar)
+	unsigned PatternCue::turn(double ppq, bool bar)
 	{
 		if (current < 0)
-			return;
+			return 0;
+		const bool live = data.liveMode.load();
+		unsigned changed = 0;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto &track = tracks[static_cast<std::size_t>(t)];
-			if (const int wanted = data.chosen(current, t).pattern; bar && wanted != track.pattern)
+			if (const int wanted = data.chosen(current, t).pattern; (bar || !live) && wanted != track.pattern)
 			{
-				track = {wanted, ppq, true};
+				track = live ? Track{wanted, ppq, true} : Track{wanted, start, false};
+				changed |= 1u << t;
 				tell(t);
 			}
 			else if (track.alone && ppq < track.origin)
 				track = {track.pattern, start, false};
 		}
+		return changed;
 	}
 
 	int PatternCue::place(int track, int sceneStep, double ppq) const

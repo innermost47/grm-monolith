@@ -6,6 +6,8 @@
 #include <utility>
 #include "core/GestureTargets.h"
 #include "core/PhraseEdit.h"
+#include "core/PhraseLine.h"
+#include "core/MusicalScales.h"
 #include "core/Quantizer.h"
 
 namespace instrument
@@ -78,19 +80,19 @@ namespace instrument
 		if (touch.value <= 0.0f)
 			return;
 		begin(touch, phrase);
-		held = Key{touch.position, touch.song, touch.value};
+		held = Key{touch.position, touch.song, touch.value, touch.paint};
 	}
 
 	void PhraseTake::begin(const PhraseTouch &touch, Phrase &phrase)
 	{
 		if (phrase.drone)
 			return;
-		if (rules.grid.on() && !phrase.quantize.on())
+		if (!phrase.paint && rules.grid.on() && !phrase.quantize.on())
 		{
 			Quantizer::hold(phrase, Phrase::Notes(phrase.notes), false); // what was there does not move
 			phrase.quantize = rules.grid;
 		}
-		const double place = placeOf(phrase, touch.position);
+		const double place = touch.paint.step > 0.0 ? Quantizer::nearest(Quantize{touch.paint.step}, touch.position) : placeOf(phrase, touch.position);
 		if (touch.startsRewrite && place <= touch.position && touch.position - place < 0.5 * turnOf(phrase))
 			erase(phrase, place, touch.position);
 	}
@@ -106,9 +108,9 @@ namespace instrument
 	void PhraseTake::release(int note, double position, double song, Phrase &phrase)
 	{
 		auto &held = keys[static_cast<std::size_t>(note)];
-		const Waiting stroke{note, held->position, std::max(PHRASE_MIN_NOTE, song - held->song), held->velocity, position, held->song};
+		const Waiting stroke{note, held->position, std::max(PHRASE_MIN_NOTE, song - held->song), held->velocity, position, held->song, held->paint};
 		held.reset();
-		if (onGrid(phrase))
+		if (stroke.paint.step > 0.0 || onGrid(phrase))
 			waiting.push_back(stroke);
 		else
 			write(stroke, phrase);
@@ -117,11 +119,14 @@ namespace instrument
 	bool PhraseTake::follow(double position, Phrase &phrase)
 	{
 		const double turn = turnOf(phrase);
-		const double reach = std::min(Quantizer::reach(phrase.quantize), 0.5 * turn);
+		const double reach = Quantizer::reach(phrase.quantize);
 		const auto left = std::stable_partition(waiting.begin(), waiting.end(), [&](const Waiting &stroke)
 		{
 			const double gone = position - stroke.released;
-			return position < 0.0 || (gone < 0.0 ? gone + turn : gone) > reach;
+			double delay = reach;
+			if (stroke.paint.step > 0.0)
+				delay = paintEnd(stroke) - (stroke.position + stroke.length);
+			return position < 0.0 || (gone < 0.0 ? gone + turn : gone) > std::min(0.5 * turn, delay);
 		});
 		const std::vector<Waiting> passed(waiting.begin(), left);
 		waiting.erase(waiting.begin(), left);
@@ -130,8 +135,65 @@ namespace instrument
 		return !passed.empty();
 	}
 
+	double PhraseTake::paintEnd(const Waiting &stroke)
+	{
+		const Quantize grid{stroke.paint.step};
+		return std::max(Quantizer::nearest(grid, stroke.position) + grid.grid, Quantizer::nearest(grid, stroke.position + stroke.length));
+	}
+
+	void PhraseTake::paint(const Waiting &stroke, Phrase &phrase)
+	{
+		const auto &brush = stroke.paint;
+		const double step = brush.step, edge = endOf(phrase);
+		const double first = Quantizer::nearest(Quantize{step}, stroke.position);
+		const double span = paintEnd(stroke) - first;
+		const double start = first < edge - SAME ? first : phrase.looping() ? phrase.loopStart : std::max(0.0, first - step);
+		Phrase ink;
+		const auto add = [&](double from, double until, bool tied)
+		{
+			for (double at = from; at < until - SAME; at += step)
+			{
+				auto n = PhraseLine::dab(at, until - at, step, stroke.note, stroke.velocity, brush.detached);
+				n.tied = tied && !brush.detached;
+				n.placed = true;
+				ink.notes.push_back(std::move(n));
+				if (!brush.detached)
+					break;
+			}
+		};
+		const double end = start + (phrase.looping() ? std::min(span, turnOf(phrase)) : span);
+		add(start, std::min(end, edge), false);
+		if (phrase.looping() && end > edge + SAME)
+			add(phrase.loopStart, phrase.loopStart + end - edge, true);
+		PhraseLine::tune(ink, MusicalScales::all()[static_cast<std::size_t>(brush.scale)], brush.root);
+		auto &notes = phrase.notes;
+		for (auto &n : ink.notes)
+		{
+			// Overdub replaces a repeated touch, without flattening a chord.
+			notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const auto &other)
+			{
+				return other.note == n.note && std::abs(other.start - n.start) < SAME;
+			}), notes.end());
+			if (!brush.detached && !played.empty())
+			{
+				auto &last = played.back();
+				auto previous = std::find(notes.begin(), notes.end(), last.note);
+				if (previous != notes.end() && stroke.song - last.song < turnOf(phrase) && PhraseLine::join(*previous, n))
+				{
+					last = {*previous, stroke.song};
+					continue;
+				}
+			}
+			played.push_back({n, stroke.song});
+			notes.push_back(std::move(n));
+		}
+		phrase.arrange();
+	}
+
 	void PhraseTake::write(const Waiting &stroke, Phrase &phrase)
 	{
+		if (stroke.paint.step > 0.0)
+			return paint(stroke, phrase);
 		const double end = std::min(stroke.position + stroke.length, endOf(phrase));
 		Quantizer::asPlayed(phrase); // a take is written as it is played, then brought to the grid
 		const auto add = [&](double from, double to, bool tied)
@@ -172,7 +234,7 @@ namespace instrument
 		phrase.arrange();
 	}
 
-	void PhraseTake::finish(Phrase &phrase)
+	void PhraseTake::finish(Phrase &phrase, double beat)
 	{
 		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
 			close(t, phrase);
@@ -180,7 +242,7 @@ namespace instrument
 			if (const auto &held = keys[static_cast<std::size_t>(n)])
 			{
 				// The key is still down where the take ends.
-				const double song = std::max(lastSong, held->song + SEQ_STEP_IN_QUARTERS);
+				const double song = held->paint.step > 0.0 ? std::max(held->song, beat) : std::max(lastSong, held->song + SEQ_STEP_IN_QUARTERS);
 				release(n, std::max(lastPosition, held->position), song, phrase);
 			}
 		for (const auto &stroke : std::exchange(waiting, {}))

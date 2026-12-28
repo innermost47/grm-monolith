@@ -202,7 +202,7 @@ int main()
 
 	const auto openRoll = [&]() -> PhraseRoll * { auto *editor = named<PhraseEditor>(*w.editor, "Phrase editor"); return editor != nullptr ? findVisible<PhraseRoll>(*editor, [](const auto &) { return true; }) : nullptr; };
 	{
-		// A drone is drawn as one line.
+		// A new voice can cross previous notes without taking over Tune.
 		const int here = data.editedScene.load();
 		const auto before = data.phrases.edit({here, 1});
 		press(*w.editor, "Roll");
@@ -214,18 +214,26 @@ int main()
 		auto &roll = *openRoll();
 		const auto &seen = roll.getFrame();
 		const auto from = juce::Point<float>(seen.x(0.5), seen.area.getCentreY()), to = from.translated(0.3f * seen.area.getWidth(), -40.0f);
+		auto *draw = named<juce::Button>(roll, "Draw");
+		if (!draw || !clickWindow(*draw, draw->getLocalBounds().toFloat().getCentre(), 1))
+			return missing(__LINE__);
 		dragMouse(roll, from, to);
 		frames(*w.editor);
-		check(!line().curve(instrument::LfoPitch).empty() && line().noteAt(0.5 * (seen.time(from.x) + seen.time(to.x))) != nullptr, "a drag over the keys draws its pitch");
+		const auto drawn = line();
+		const double middle = 0.5 * (seen.time(from.x) + seen.time(to.x));
+		check(drawn.curve(instrument::LfoPitch).empty() && drawn.notes.size() == before.notes.size() + 1 &&
+			std::any_of(drawn.notes.begin(), drawn.notes.end(), [middle](const auto &n)
+			{ return n.start <= middle && n.end() >= middle && n.contour.size() >= 2 && n.contour.back().value > n.contour.front().value; }),
+			"a drag over the keys draws its own rising pitch");
 		w.processor->edits().move(false);
-		check(line().curve(instrument::LfoPitch).empty(), "undone at once");
+		check(line().notes == before.notes && line().curve(instrument::LfoPitch).empty(), "undone at once");
 		w.processor->edits().move(true);
 		press(*w.editor, "Roll");
 		press(*w.editor, "Use Steps");
 		frames(*w.editor);
 		check(!data.phrases.enabled({here, 1}) && line().curve(instrument::LfoPitch).empty() && !named<PhraseEditor>(*w.editor, "Phrase editor"), "its steps are in the lane, unbent");
 		enterRoll(*w.editor, 1, "Drone roll");
-		check(line().drone && !line().curve(instrument::LfoPitch).empty(), "and the line is found again");
+		check(line().drone && line().notes == drawn.notes && line().curve(instrument::LfoPitch).empty(), "and the line is found again");
 		auto &view = w.processor->viewState();
 		const auto height = named<SequencerDock>(*w.editor, "Sequencer dock")->getHeight();
 		const int saved = view.stepsHeight.exchange(height);
@@ -233,7 +241,7 @@ int main()
 		check(close && clickWindow(*close, close->getLocalBounds().toFloat().getCentre(), 1), "click Close after drawing a drone");
 		frames(*w.editor);
 		if (!openRoll() && w.lined(0) && shown(1) && w.lined(2) && w.lined(3))
-			check(press(*w.editor, "m2_phrase") && openRoll() && !line().curve(instrument::LfoPitch).empty(), "the same height also allows the drone to reopen with its curve");
+			check(press(*w.editor, "m2_phrase") && openRoll() && line().notes == drawn.notes && line().curve(instrument::LfoPitch).empty(), "the same height also allows the drone to reopen with its curve");
 		else
 			return missing(__LINE__);
 		view.stepsHeight.store(saved);

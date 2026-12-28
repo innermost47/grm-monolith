@@ -9,6 +9,7 @@ namespace instrument
 	struct NoteFade
 	{
 		float rate = 0.0f, byLoss = 0.0f;
-		bool operator==(const NoteFade &o) const { return rate == o.rate && byLoss == o.byLoss; }
+		int group = -1;
+		bool operator==(const NoteFade &o) const { return rate == o.rate && byLoss == o.byLoss && group == o.group; }
 	};
 }

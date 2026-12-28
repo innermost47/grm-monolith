@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <optional>
+#include "models/Voicing.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/LfoTarget.hpp"
 #include "models/NoteFade.hpp"
@@ -16,6 +17,14 @@ namespace instrument
 		std::array<NoteFade, MIDI_KEY_COUNT> fades{};
 		bool struck = false; // what plays it is done as soon as it has struck
 		double secondsPerQuarter = 0.5;
-		bool operator==(const NoteVoice &o) const { return rest == o.rest && fades == o.fades && struck == o.struck && secondsPerQuarter == o.secondsPerQuarter; }
+		Voicing mode = Voicing::Poly;
+		int group(int key) const
+		{
+			if (mode == Voicing::Mono || mode == Voicing::MonoLegato)
+				return 0;
+			const int slot = fades[static_cast<std::size_t>(key)].group;
+			return mode == Voicing::Poly ? -1 : slot;
+		}
+		bool operator==(const NoteVoice &o) const { return mode == o.mode && rest == o.rest && fades == o.fades && struck == o.struck && secondsPerQuarter == o.secondsPerQuarter; }
 	};
 }

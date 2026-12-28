@@ -3,6 +3,7 @@
 #include "core/SequencerPlayer.h"
 #include "core/PhraseRecorder.h"
 #include <utility>
+#include <algorithm>
 
 namespace instrument
 {
@@ -103,7 +104,7 @@ namespace instrument
 		const int scene = liveLaunchActive ? liveScene : scenesMode ? launcher.playing() : data.editedScene.load();
 		data.playingScene.store(scene);
 		cue.enter(scene, scenesMode || liveMode ? event.ppq : 0.0); // written on the time line of the song, or launched here
-		cue.turn(event.ppq, bar);
+		const unsigned changed = cue.turn(event.ppq, bar);
 		if (scene < 0)
 		{
 			data.currentStep.store(-1);
@@ -115,7 +116,7 @@ namespace instrument
 		data.currentStep.store(scenePosition);
 		if ((scenesMode || liveLaunchActive) && scenePosition == 0 && sounds != nullptr)
 			sounds->startScene(scene, engine); // its own sound, before its first note
-		if (sounds != nullptr && (bar || scenePosition == 0))
+		if (sounds != nullptr && (changed || bar || scenePosition == 0))
 			sounds->turnPatterns(scene, engine); // and the instruments of the patterns that come in
 		if (scenesMode)
 			++sceneStep;
@@ -152,7 +153,7 @@ namespace instrument
 			}
 			heldStep[t] = plays && s.hold.load() ? place + 1 : 0;
 			heldPattern[t] = pattern;
-			if (plays && sounding[t] && tied[t])
+			if (plays && sounding[t] && tied[t] && !(changed & (1u << t)))
 				engine.glideSequencerModule(t, s.note.load(), s.velocity.load(), data.touch(pattern, place));
 			else
 			{
@@ -164,6 +165,26 @@ namespace instrument
 			sounding[t] = plays;
 			tied[t] = plays && s.slide.load();
 		}
+	}
+
+	void SequencerPlayer::followPatterns(SequencerData &data, Engine &engine, double ppq)
+	{
+		if (data.liveMode.load())
+			return;
+		const unsigned changed = cue.turn(ppq, false);
+		if (!changed)
+			return;
+		if (sounds != nullptr)
+			sounds->turnPatterns(cue.scene(), engine);
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			if (changed & (1u << t))
+			{
+				if (sounding[t])
+					engine.releaseSequencerModule(t);
+				sounding[t] = tied[t] = false;
+				heldStep[t] = 0;
+				data.places[t].store(cue.place(t, std::max(0, data.currentStep.load()), ppq));
+			}
 	}
 
 	void SequencerPlayer::releaseAll(Engine &engine)

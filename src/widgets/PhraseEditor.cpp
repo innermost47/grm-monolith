@@ -54,7 +54,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 		refresh();
 	};
 
-	kind.setTooltip("What plays the track: its steps, notes on a piano, the line of a drone, or its own strings. Nothing written is lost.");
+	kind.setTooltip("What plays the track: its steps, notes on a piano, free or scale-locked strokes, or its own strings. Nothing written is lost.");
 	kind.onClick = [this] { asking ? close() : chooseRoll(!rolls.isVisible()); };
 	rolls.onPick = [this](instrument::RollKind picked) { takeRoll(picked); };
 	roll.control = [this](int target) { return trackKnobs.control(target); };
@@ -64,7 +64,13 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	snap.setTooltip("Magnetic grid. Ctrl held ignores it for one gesture.");
 	for (int i = 0; i < static_cast<int>(std::size(SNAPS)); ++i)
 		snap.addItem(SNAPS[i].name, i + 1);
-	snap.onChange = [this] { refresh(); };
+	snap.onChange = [this]
+	{
+		if (!sheet.drawn().paint)
+			return refresh();
+		const auto index = std::max(0, snap.getSelectedId() - 1);
+		sheet.edit(Touched::Curves, [index](Phrase &p) { p.paintStep = SNAPS[index > 0 ? index : DEFAULT_SNAP].quarters; });
+	};
 	snap.setSelectedId(DEFAULT_SNAP + 1, juce::dontSendNotification);
 
 	close_.setTooltip("Back to the four tracks. Everything is kept.");
@@ -194,7 +200,7 @@ void PhraseEditor::showKind()
 		strings.setVisible(alone);
 		resized();
 	}
-	if (const bool written = !bare && now != RollKind::Drone; written != chords.isVisible()) // a drone is one line
+	if (const bool written = !bare && now != RollKind::Drone && now != RollKind::Paint; written != chords.isVisible()) // a drone is one line
 	{
 		chords.setVisible(written);
 		quantize.setVisible(written);
@@ -324,8 +330,13 @@ void PhraseEditor::refresh()
 {
 	const auto &phrase = sheet.drawn();
 	const double bar = sheet.grid().barQuarters();
+	snap.setItemEnabled(1, !phrase.paint);
+	if (phrase.paint)
+		for (int i = 1; i < static_cast<int>(std::size(SNAPS)); ++i)
+			if (SNAPS[i].quarters == phrase.paintStep)
+				snap.setSelectedId(i + 1, juce::dontSendNotification);
 	const auto &chosen = SNAPS[std::max(0, snap.getSelectedId() - 1)];
-	sheet.snap = chosen.quarters < 0.0 ? bar : chosen.quarters;
+	sheet.snap = phrase.paint ? phrase.paintGrid(bar) : chosen.quarters < 0.0 ? bar : chosen.quarters;
 	loop.setToggleState(phrase.loop, juce::dontSendNotification);
 	lock.setToggleState(sheet.isLocked(instrument::NOTE_LANE), juce::dontSendNotification);
 	chords.setToggleState(phrase.chords, juce::dontSendNotification);

@@ -27,7 +27,7 @@ PatternKeys::PatternKeys(UiContext &context, int m, instrument::SequenceClipboar
 	{
 		const auto id = idOf(slot);
 		const auto plays = instrumentOf(id);
-		return nameOf(id) + (plays.isEmpty() ? plays : ", played by " + plays) + (data.launches(id) ? ". A click launches it at the next bar, where it appears; a second click keeps the one that plays." : ". A click shows it immediately. Other tracks keep playing.") +
+		return nameOf(id) + (plays.isEmpty() ? plays : ", played by " + plays) + (data.launches(id) ? ". A click launches it at the next bar, where it appears; a second click keeps the one that plays." : ". A click switches this track immediately. Other tracks keep playing.") +
 			" An instrument chosen here is for this pattern. Right-click: copy, paste, clone or clear it.";
 	};
 	row.onPick = [this](int slot) { pick(idOf(slot)); };
@@ -50,7 +50,7 @@ SlotLook PatternKeys::lookOf(int slot) const
 	const auto id = idOf(slot);
 	const auto current = data.runningPattern(module);
 	const bool plays = current.scene == id.scene, heard = current == id;
-	return {data.shown(module) == id, heard, plays && !heard && data.chosen(id.scene, module) == id, data.isEdited(id)};
+	return {data.shown(module) == id, heard, data.liveMode.load() && plays && !heard && data.chosen(id.scene, module) == id, data.isEdited(id)};
 }
 
 void PatternKeys::pick(PatternId id)

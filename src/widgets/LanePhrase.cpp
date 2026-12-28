@@ -163,7 +163,7 @@ void LanePhrase::write(int which)
 
 void LanePhrase::refresh()
 {
-	sheet.snap = sheet.grid().quarters();
+	sheet.snap = sheet.drawn().paint ? sheet.drawn().paintGrid(sheet.grid().barQuarters()) : sheet.grid().quarters();
 	roll.follow();
 	curve.follow();
 	remember();
@@ -284,7 +284,9 @@ void LanePhrase::paint(juce::Graphics &g)
 
 void LanePhrase::paintOverChildren(juce::Graphics &g)
 {
-	const auto area = board().getBounds().reduced(6, 2).toFloat();
+	auto area = board().getBounds().reduced(6, 2).toFloat();
+	if (roll.isVisible())
+		area.removeFromTop(RollBrushBar::HEIGHT);
 	const auto text = readout.isNotEmpty() ? readout : target != instrument::NOTE_LANE ? juce::String(knobs.control(target).label) : juce::String();
 	g.setColour(juce::Colour(ui::palette().warmWhite).withAlpha(0.7f));
 	g.setFont(juce::FontOptions(ui::Typography{}.small));

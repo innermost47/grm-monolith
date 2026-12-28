@@ -53,6 +53,11 @@ namespace instrument
 		// The keys a track holds together, as a hand would on the keyboard.
 		void pressSequencerKey(int moduleIdx, int noteNum, float velocity);
 		void releaseSequencerKey(int moduleIdx, int noteNum);
+		int strokeGroup(int i, int key) const
+		{
+			return place::isModule(i) ? KeyboardVoices::groupOf(model, i, key, true) : key;
+		}
+		bool joinsStrokes(int i) const { return place::isModule(i) && legato(model.modules[i].voicing); }
 		bool keepsDriving(int i) const { return place::isModule(i) && drivesHeldNote(model.modules[i].exciter); }
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});

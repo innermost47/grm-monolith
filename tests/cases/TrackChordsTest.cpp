@@ -78,6 +78,33 @@ namespace grmtest
 			return check(ok, "a track sounds as the hand that would play it, and allocates nothing");
 		}
 
+		bool strokes()
+		{
+			PhraseStage poly("Concert Flute", true, voicing(Voicing::Poly));
+			auto p = chordsOf({{0.0, 2.0, 60, 0.5f}, {0.5, 2.0, 67, 0.5f}}, 4.0);
+			p.drone = true;
+			p.notes[0].contour = {{0.0, 0.0f}, {1.0, 6.0f}};
+			p.notes[1].contour = {{0.0, 0.0f}, {1.0, -4.0f}};
+			poly.data->phrases.set({0, 0}, p);
+			const auto both = poly.play(0.0, 1.0, 480, true);
+			bool ok = check(poly.allocations == 0 && poly.player.pitchOf(0, 60, 1.0) == 3.0 && poly.player.pitchOf(0, 67, 1.0) == -1.0 &&
+				level(both, 0.6, 0.9) > -85.0, "both bends reach the playing keys without allocating");
+			auto unison = p;
+			unison.notes[1].note = 60;
+			unison.arrange();
+			poly.data->phrases.set({0, 0}, unison);
+			poly.play(1.0, 0.25, 480, true);
+			const int other = unison.anchor(unison.notes[1]);
+			ok &= check(other != 60 && poly.allocations == 0 && other + poly.player.pitchOf(0, other, 1.25) == 58.5,
+				"two lines starting on the same key can separate in polyphony");
+			PhraseStage mono("Concert Flute", true, voicing(Voicing::MonoLegato));
+			mono.data->phrases.set({0, 0}, p);
+			mono.play(0.0, 1.0, 480);
+			ok &= check(mono.player.pitchOf(0, 60, 1.0) == 3.0 && mono.player.pitchOf(0, 67, 1.0) == 0.0, "the first stroke wins in mono");
+			mono.play(1.0, 1.25, 480);
+			return check(mono.player.pitchOf(0, 67, 2.25) == -3.5, "a waiting stroke enters at its current pitch") && ok;
+		}
+
 		bool chord()
 		{
 			const Phrase::Notes three = {{0.0, 2.0, 48, 0.7f}, {0.0, 2.0, 52, 0.7f}, {0.0, 2.0, 55, 0.7f}};
@@ -238,6 +265,7 @@ namespace grmtest
 	{
 		bool ok = likeAHand();
 		ok &= chord();
+		ok &= strokes();
 		ok &= seam();
 		ok &= edited();
 		ok &= besideAHand();

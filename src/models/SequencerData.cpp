@@ -36,6 +36,17 @@ namespace instrument
 			resetScene(p);
 	}
 
+	void SequencerData::setKey(int root, int scale)
+	{
+		if (root < 0 || root >= OCTAVE_SEMITONES || scale < 0 || scale >= static_cast<int>(MusicalScales::all().size()))
+			return;
+		if (root == keyRoot.load() && scale == keyScale.load())
+			return;
+		keyRoot.store(root);
+		keyScale.store(scale);
+		phrases.retune();
+	}
+
 	SequencerData::ScenePatterns SequencerData::chosenIn(int scene) const
 	{
 		ScenePatterns all;
@@ -201,6 +212,8 @@ namespace instrument
 		{
 			blank.length = phrase->length;
 			blank.chords = phrase->chords;
+			blank.detached = phrase->detached;
+			blank.paintStep = phrase->paintStep;
 			blank.loop = phrase->loop;
 			blank.loopStart = phrase->loopStart;
 			blank.loopEnd = phrase->loopEnd;
@@ -385,7 +398,10 @@ namespace instrument
 			writePhraseXml(*trackXml, *phrase);
 	}
 
-	static constexpr const char *ASIDES[] = {"NOTES_ASIDE", "LINE_ASIDE"}; // Phrase::asides
+	static constexpr const char *ASIDES[] = {"NOTES_ASIDE", "LINE_ASIDE", "PAINT_ASIDE"}; // Phrase::asides
+
+	static juce::String pointsText(const Phrase::Curve &curve);
+	static Phrase::Curve readPoints(const juce::String &text);
 
 	static void writeNotes(juce::XmlElement &xml, const Phrase::Notes &notes)
 	{
@@ -396,6 +412,18 @@ namespace instrument
 			noteXml->setAttribute("length", n.length);
 			noteXml->setAttribute("note", n.note);
 			noteXml->setAttribute("vel", static_cast<double>(n.velocity));
+			if (n.brush != PhraseNote::Brush::Plain)
+				noteXml->setAttribute("brush", static_cast<int>(n.brush));
+			if (!n.contour.empty())
+				noteXml->setAttribute("contour", pointsText(n.contour));
+			if (!n.degrees.empty())
+			{
+				juce::StringArray degrees;
+				for (int degree : n.degrees)
+					degrees.add(juce::String(degree));
+				noteXml->setAttribute("degrees", degrees.joinIntoString(" "));
+				noteXml->setAttribute("scaleSize", n.degreesPerOctave);
+			}
 			if (n.drift != 0.0 || n.held != 0.0)
 			{
 				noteXml->setAttribute("drift", n.drift);
@@ -414,9 +442,26 @@ namespace instrument
 	{
 		Phrase::Notes notes;
 		for (auto *n : xml.getChildWithTagNameIterator("NOTE"))
+		{
 			notes.push_back({n->getDoubleAttribute("at"), n->getDoubleAttribute("length"), n->getIntAttribute("note", 60),
 				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY))),
 				n->getDoubleAttribute("drift"), n->getDoubleAttribute("held"), n->getBoolAttribute("placed"), n->getBoolAttribute("tied"), n->getDoubleAttribute("uncut")});
+			auto &note = notes.back();
+			note.brush = static_cast<PhraseNote::Brush>(juce::jlimit(0, static_cast<int>(PhraseNote::Brush::Staccato), n->getIntAttribute("brush")));
+			for (const auto &point : readPoints(n->getStringAttribute("contour")))
+				if (point.time >= 0.0 && point.time <= 1.0 && std::abs(point.value) <= MIDI_KEY_COUNT &&
+					(note.contour.empty() || point.time >= note.contour.back().time))
+					note.contour.push_back(point);
+			const int count = n->getIntAttribute("scaleSize");
+			if (count > 0 && count <= OCTAVE_SEMITONES)
+			{
+				note.degreesPerOctave = count;
+				for (const auto &token : juce::StringArray::fromTokens(n->getStringAttribute("degrees"), " ", ""))
+					note.degrees.push_back(std::clamp(token.getIntValue(), 0, MIDI_KEY_COUNT - 1));
+				if (note.degrees.size() != note.contour.size() + 1)
+					note.forgetDegrees();
+			}
+		}
 		return notes;
 	}
 
@@ -467,6 +512,14 @@ namespace instrument
 		auto *xml = parent.createNewChildElement("PHRASE");
 		xml->setAttribute("on", phrase.enabled);
 		xml->setAttribute("moves", phrase.automates);
+		if (phrase.paint)
+			xml->setAttribute("paint", true);
+		if (!phrase.legacyLine && (phrase.drone || !phrase.asides[1].pitch.empty()))
+			xml->setAttribute("strokePitch", true);
+		if (phrase.detached)
+			xml->setAttribute("detached", true);
+		if (phrase.paintStep != SEQ_STEP_IN_QUARTERS)
+			xml->setAttribute("paintStep", phrase.paintStep);
 		if (phrase.drone)
 			xml->setAttribute("drone", true);
 		if (phrase.chords)
@@ -530,6 +583,11 @@ namespace instrument
 		phrase.enabled = xml.getBoolAttribute("on");
 		phrase.automates = xml.getBoolAttribute("moves");
 		phrase.drone = xml.getBoolAttribute("drone");
+		phrase.paint = !phrase.drone && xml.getBoolAttribute("paint");
+		phrase.detached = xml.getBoolAttribute("detached");
+		const double step = xml.getDoubleAttribute("paintStep", SEQ_STEP_IN_QUARTERS);
+		if (step == -1.0 || (step >= 0.125 && step <= 2.0))
+			phrase.paintStep = step;
 		phrase.chords = xml.getBoolAttribute("chords"); // before chords, every overlap was a slide
 		phrase.length = xml.getDoubleAttribute("length", PHRASE_DEFAULT_QUARTERS);
 		phrase.loop = xml.getBoolAttribute("loop", true);
@@ -566,6 +624,8 @@ namespace instrument
 				if (const auto *pitch = asideXml->getChildByName("PITCH"))
 					aside.pitch = readPoints(pitch->getAllSubText());
 			}
+		phrase.legacyLine = !xml.getBoolAttribute("strokePitch") &&
+			((phrase.drone && !phrase.curve(LfoPitch).empty()) || !phrase.asides[1].pitch.empty());
 		return phrase;
 	}
 

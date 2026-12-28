@@ -178,6 +178,7 @@ namespace instrument
 		void moveWheels(double elapsed);
 		double bendOf(int moduleIdx, const BodyModuleParams &params) const;
 		int keyboardKey[NUM_MODULES]{};
+		double drawnPitch[NUM_MODULES]{};
 		bool latched[NUM_MODULES]{};
 		double keyPull[NUM_MODULES]{}, keyboardClock = 0.0;
 		MeendGesture gestures[NUM_MODULES]{};

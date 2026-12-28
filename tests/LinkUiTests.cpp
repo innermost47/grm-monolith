@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "support/Application.hpp"
+#include <cstdio>
 #include "support/EditorHarness.hpp"
 #include "widgets/home/HomePanel.h"
 #include "widgets/TransportBar.h"
@@ -73,7 +74,12 @@ namespace
 		// Avoid changing the tempo of an unrelated session on the local network.
 		juce::Thread::sleep(1500);
 		data.metronome.store(true);
-		if (!held(clock.peers() == 0 && space(), __LINE__))
+		if (const int connected = clock.peers(); connected != 0)
+		{
+			std::fprintf(stderr, "Link test stopped before transport start: %d external peer(s) connected.\n", connected);
+			return 1;
+		}
+		if (!held(space(), __LINE__))
 			return 1;
 		block();
 		if (!held(data.songPlace.load() == 0 && audio.getMagnitude(0, samples) > 0.0f && !clock.waiting.load() && click(editor, "Link"), __LINE__))

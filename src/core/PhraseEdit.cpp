@@ -101,8 +101,7 @@ namespace instrument
 			for (auto n : phrase.notes)
 			{
 				const double end = std::min(n.end(), to);
-				n.start = std::max(n.start, from);
-				n.length = end - n.start;
+				n.crop(std::max(n.start, from), end);
 				n.start -= from;
 				if (n.length > 0.0)
 					clip.notes.push_back(n);
@@ -134,7 +133,7 @@ namespace instrument
 			for (auto &n : phrase.notes)
 				if (n.start < at && n.end() > at)
 				{
-					n.length = at - n.start;
+					n.crop(n.start, at);
 					n.settle(phrase.quantize.on());
 				}
 			for (auto n : clip.notes)
@@ -369,9 +368,8 @@ namespace instrument
 			if (n.start < time && n.end() > time)
 			{
 				auto tail = n;
-				tail.start = time;
-				tail.length = n.end() - time;
-				n.length = time - n.start;
+				tail.crop(time, n.end());
+				n.crop(n.start, time);
 				n.settle(phrase.quantize.on());
 				tail.settle(phrase.quantize.on());
 				phrase.notes.push_back(tail);
@@ -389,6 +387,8 @@ namespace instrument
 					if (quarters != 0.0)
 						n.settle(phrase.quantize.on());
 					n.start = std::max(0.0, n.start + quarters);
+					if (semitones != 0)
+						n.forgetDegrees();
 					n.note += semitones;
 				}
 		for (int t = LfoNone + 1; t < LfoRateBase; ++t)

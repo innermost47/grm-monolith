@@ -545,6 +545,7 @@ namespace instrument
 		moduleGain[i] = leaning[i] = 1.0;
 		moduleSilence[i] = 0.0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
+		drawnPitch[i] = 0.0;
 		moduleHeld[i] = true;
 		strokeHold[i] = 0.0;
 		moduleDamper[i] = keyDamping(i, m);
@@ -990,6 +991,17 @@ namespace instrument
 					if (const auto amount = moving.given(knob.source))
 						bodyChanged |= applyLfoModulation(i, knob.target, params, *amount);
 				}
+			if (gestureSource != nullptr)
+			{
+				if (moduleHeld[i])
+				{
+					const double pitch = gestureSource->pitchOf(i, soundingKey[i], transportPpq);
+					bodyChanged |= pitch != drawnPitch[i];
+					drawnPitch[i] = pitch;
+				}
+				params.pitchOffset += drawnPitch[i];
+				bodyChanged |= drawnPitch[i] != 0.0;
+			}
 			bodyChanged |= holdMouth(i, params, elapsed);
 			// A sitar pull changes the wire's tension, like an LFO changes a knob.
 			bodyChanged |= params.meend != bodies[i].meend() || params.bend != bodies[i].bend();

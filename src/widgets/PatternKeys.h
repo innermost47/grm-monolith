@@ -5,7 +5,7 @@
 #include "../models/SequenceClipboard.hpp"
 #include "SlotMenu.h"
 
-// The patterns of a track in the scene that is shown. A click shows one, and the track plays it from the next bar while the others go
+// The patterns of a track in the scene that is shown. A click shows one, and the track switches at once or in Live at the bar while the others go
 // on; the one that is still heard until then stays lit. A right click copies, pastes, clones or clears. Each may have an instrument
 // of its own, which goes with it.
 class PatternKeys final : public juce::Component

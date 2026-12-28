@@ -11,6 +11,7 @@
 #include "core/ProjectManager.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PianoLayout.h"
+#include "widgets/KeyChoice.h"
 #include "widgets/ParamKnob.h"
 #include "widgets/PhraseEditor.h"
 #include "widgets/LanePhrase.h"
@@ -40,6 +41,84 @@ namespace
 			if (item.getItem().text == name && item.getItem().isEnabled)
 				return item.getItem().action;
 		return {};
+	}
+
+	void paintStrokes(bool paint)
+	{
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("strokes"));
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		auto &data = processor->getSequencerData();
+		data.clearAll();
+		if (!enterRoll(editor, 0, paint ? "Paint roll" : "Drone roll"))
+			return check(false, "open a brush roll");
+		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
+		if (!roll)
+			return check(false, "the keyboard and roll are in sight");
+		const auto read = [&] { return data.phrases.edit(data.shown(0)); };
+		const auto at = [&](double t, int key) { return juce::Point<float>(roll->x(t), roll->getFrame().row(key).getCentreY()); };
+		const int key = static_cast<int>(roll->getFrame().low) + 3;
+		const double width = roll->getFrame().end - roll->getFrame().start;
+		const auto height = roll->getFrame().rowHeight();
+		check(press(*roll, "Zoom pitch in") && roll->getFrame().rowHeight() > height && near(roll->getFrame().end - roll->getFrame().start, width), "Y zoom only enlarges key rows");
+		press(*roll, "Zoom pitch out");
+		dragMouse(*roll, at(1.0, key), at(3.0, key + 6));
+		const auto one = read();
+		if (one.notes.size() != 1 || one.notes.front().contour.empty())
+			return check(false, "one drag builds a note with its own bend");
+		if (paint)
+		{
+			check(one.paint && one.notes.front().brush == instrument::PhraseNote::Brush::Legato, "Paint starts joined");
+			check(press(*roll, "Staccato"), "the detached brush is visible");
+			dragMouse(*roll, at(5.98, key), at(4.01, key + 4));
+			const auto two = read();
+			check(two.detached && two.notes.size() == 9 && two.notes.back().brush == instrument::PhraseNote::Brush::Staccato &&
+				two.notes[1].length < 0.25 && two.notes.front() == one.notes.front(), "a reversed drag paints eight short notes without changing the first line");
+			auto *choice = named<KeyChoice>(*roll, "paint_key");
+			if (!choice)
+				return check(false, "Paint has a key selector");
+			const int original = data.keyScale.load();
+			choice->take(2, original);
+			frames(editor);
+			const auto shifted = read();
+			check(shifted.notes.front().note == two.notes.front().note + 2 && shifted.notes.back().note == two.notes.back().note + 2,
+				"changing the root moves both brush colours immediately");
+			choice->take(0, 0);
+			frames(editor);
+			check(read().notes != two.notes, "the scale selector updates an existing drawing");
+			check(processor->edits().move(false) && read().notes == shifted.notes && processor->edits().move(false) && read().notes == two.notes,
+				"undoing scale and root restores both strokes exactly");
+			frames(editor);
+			check(processor->edits().move(false) && read().notes == one.notes, "one undo takes the whole stroke back");
+			frames(editor);
+			const float ruler = roll->getFrame().area.getY() - 12.0f;
+			dragMouse(*roll, {roll->x(1.5), ruler}, {roll->x(2.5), ruler});
+			press(*roll, "Staccato");
+			const auto part = read();
+			check(part.notes.size() == 6 && near(part.notes.front().end(), 1.5) && near(part.notes.back().start, 2.5) &&
+				part.notes[1].brush == instrument::PhraseNote::Brush::Staccato && part.notes.back().brush == instrument::PhraseNote::Brush::Legato,
+				"only the selected middle of a connected stroke breaks into attacks");
+			check(processor->edits().move(false) && read().notes == one.notes, "undo joins the three pieces again");
+			return;
+		}
+		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");
+		roll->shiftPitch(key + 2.0 - roll->getFrame().low);
+		dragMouse(*roll, at(2.5, key + 5), at(3.5, key + 6));
+		const auto moved = read();
+		check(moved.notes.size() == 1 && near(moved.notes.front().start, 2.0) && moved.notes.front().note == key + 1 &&
+			moved.notes.front().contour == one.notes.front().contour, "after vertical scrolling the visible line moves with its bend while its base is out of sight");
+		check(processor->edits().move(false) && read().notes == one.notes, "undo restores time, pitch and bends");
+		frames(editor);
+		dragMouse(*roll, at(2.0, key + 3), at(2.0, key + 3), 0, 2);
+		dragMouse(*roll, at(2.0, key + 3), at(2.0, key + 5));
+		const auto edited = read();
+		check(edited.notes.size() == 1 && near(edited.notes.front().offset(2.0), 5.0) && near(edited.notes.front().start, 1.0), "a new point reshapes a stroke in place");
+		dragMouse(*roll, at(3.0, key + 6), at(4.0, key + 6));
+		const auto longer = read();
+		check(longer.notes.size() == 1 && near(longer.notes.front().end(), 4.0) && near(longer.notes.front().offset(2.5), 5.0), "the edge stretches its curve");
+		roll->keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
+		frames(editor);
+		check(question(editor) != nullptr && read().notes == longer.notes && answer(editor) && read().notes.empty(), "deleting a single stroke waits for confirmation");
 	}
 
 	void automation(bool drone)
@@ -938,6 +1017,8 @@ int main()
 	noteLooks();
 	automation(false);
 	automation(true);
+	paintStrokes(false);
+	paintStrokes(true);
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

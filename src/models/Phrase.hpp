@@ -36,7 +36,7 @@ namespace instrument
 		bool automates = false;					// its curves play even over the steps
 		PhraseLanes locked;						// what no hand and no take changes any more
 		bool drone = false;						// its pitch is written as a line, not note after note (PhraseLine)
-		std::array<PhraseAside, 2> asides;		// its notes, then its line, while the steps play (RollSwitch)
+		std::array<PhraseAside, 3> asides;		// piano, drone and paint while steps play
 		bool chords = false;					// its overlapping notes ring together as under a keyboard; one line that slides otherwise
 		Quantize quantize;						// the grid of what is played
 		bool lent = false;						// an empty roll that nobody chose: what a blank pattern opens in (RollLender)
@@ -47,6 +47,15 @@ namespace instrument
 		std::map<int, Curve> hiddenCurves;
 		double savedLoopStart = 0.0, savedLoopEnd = 0.0; // custom loop cut by the edge
 
+		bool paint = false, detached = false, legacyLine = false;
+		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar
+		// Prepared on publication. Two independent strokes can start on the same key.
+		std::vector<int> anchors;
+		int anchor(const PhraseNote &note) const
+		{
+			return anchors.empty() ? note.note : anchors[static_cast<std::size_t>(&note - notes.data())];
+		}
+
 		Curve &curve(int target) { return curves[static_cast<std::size_t>(target)]; }
 		const Curve &curve(int target) const { return curves[static_cast<std::size_t>(target)]; }
 
@@ -56,7 +65,27 @@ namespace instrument
 		bool moves() const { return enabled || automates; } // its curves are heard
 		bool hasCurves() const;
 		bool looping() const { return loop && loopEnd > loopStart; }
-		bool together() const { return chords && !drone; }
+		double paintGrid(double bar) const { return paintStep < 0.0 ? bar : paintStep; }
+		bool drawnRoll() const { return drone || paint; }
+		bool together() const { return drawnRoll() || chords; }
+		// Earlier strokes reserve their key or physical string until they end.
+		template <class Group>
+		double audibleFrom(const PhraseNote &note, Group group) const
+		{
+			if (!drawnRoll())
+				return note.start;
+			double start = note.start;
+			const int slot = group(note.note);
+			if (slot < 0)
+				return start;
+			for (auto i = static_cast<std::size_t>(&note - notes.data()); i > 0 && reach[i - 1] > start; --i)
+			{
+				const auto &other = notes[i - 1];
+				if (other.end() > start && group(other.note) == slot)
+					start = other.end();
+			}
+			return start;
+		}
 		bool overlaps() const; // two of its notes at least (once arranged)
 
 		// Position in the phrase after `elapsed` quarters. Negative before the start or after a phrase that ends.

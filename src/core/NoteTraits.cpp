@@ -24,7 +24,7 @@ namespace instrument
 
 	bool NoteTraits::moves(const Phrase &phrase, const NoteVoice &voice)
 	{
-		return phrase.moves() && std::any_of(std::begin(SHOWN), std::end(SHOWN), [&](int t) { return voice.rest[static_cast<std::size_t>(t)].has_value() && !phrase.curve(t).empty(); });
+		return phrase.moves() && (std::any_of(phrase.notes.begin(), phrase.notes.end(), [](const auto &n) { return !n.contour.empty(); }) || std::any_of(std::begin(SHOWN), std::end(SHOWN), [&](int t) { return voice.rest[static_cast<std::size_t>(t)].has_value() && !phrase.curve(t).empty(); }));
 	}
 
 	double NoteTraits::rate(const Phrase &phrase, const PhraseNote &note, const NoteVoice &voice, double time)
@@ -57,7 +57,7 @@ namespace instrument
 			auto &m = moments[i];
 			m.drive = static_cast<float>(std::sqrt(velocity * (heard(LfoForce) ? at(phrase, voice, LfoForce, stroke) : 1.0f)));
 			m.hardness = heard(LfoHardness) ? at(phrase, voice, LfoHardness, stroke) : 0.0f;
-			m.semitones = heard(LfoPitch) ? static_cast<float>(GestureTargets::value(LfoPitch, at(phrase, voice, LfoPitch, time)) - knob) : 0.0f;
+			m.semitones = static_cast<float>(note.offset(time)) + (heard(LfoPitch) ? static_cast<float>(GestureTargets::value(LfoPitch, at(phrase, voice, LfoPitch, time)) - knob) : 0.0f);
 			while (reached < time)
 			{
 				const double next = loses ? std::min(time, reached + STEP) : time;
