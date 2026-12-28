@@ -334,6 +334,8 @@ int main()
 	check(!data.steps(3)[2].gate.load(), "which are out of reach");
 	check(press(*w.editor, "m4_launch") && fourth.alone.load() && fourth.requested.load(), "its play button starts it at rest");
 	check(press(*w.editor, "m4_launch") && !fourth.alone.load() && fourth.requested.load(), "and stops it, ready for the transport");
+	frames(*w.editor);
+	check(named<IconButton>(*w.editor, "m4_launch")->isLit(), "the strings stay lit at rest like the other tracks ready for transport");
 	auto *other = named<TrackLine>(*w.editor, "m2_line");
 	clickWindow(*other, {other->getWidth() - 5.0f, 5.0f}, 1);
 	frames(*w.editor);

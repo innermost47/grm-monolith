@@ -7,7 +7,7 @@
 // keyboard and its track. The GRM modules hold the first ones; another instrument may sit in any of the others.
 namespace instrument::place
 {
-	constexpr int COUNT = 8;
+	constexpr int COUNT = SEQ_TRACKS + 4;
 	constexpr int PLAYED = SEQ_TRACKS; // the first ones: keys and tracks play them. The others only listen to an audio input.
 	constexpr int FRETS = NUM_MODULES, FIELDS = FRETS + 1, FIRST_INPUT = PLAYED;
 	constexpr int SEATED = NUM_MODULES; // those that hold something in the application today, first to last

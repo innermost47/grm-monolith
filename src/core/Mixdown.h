@@ -24,7 +24,8 @@ namespace instrument
 	class Mixdown
 	{
 	public:
-		void prepare(double sampleRate, unsigned stems);
+		void prepare(double sampleRate, unsigned stems, bool meters = false);
+		void showMeters(bool visible) { metersVisible.store(visible, std::memory_order_relaxed); }
 		void reset(); // no allocation
 		void configure(const Model &model);
 		void setLevels(const MixLevels &moved);
@@ -63,7 +64,12 @@ namespace instrument
 			for (auto &stem : stemRooms)
 				if (stem)
 					action(*stem);
+			for (auto &meter : meterRooms)
+				if (meter)
+					action(*meter);
 		}
+		void measure();
+		void peak(int p, double l, double r);
 		double gateTarget(int place) const { return (heard >> place & 1u) != 0 ? 1.0 : 0.0; }
 		double masterTarget() const;
 		void writeStem(int place, const ModuleSignals &notes, const ModuleSignals &boards, const SpotSignals &others, double left, double right,
@@ -74,6 +80,9 @@ namespace instrument
 		// The same room around one place alone, for each separate output the host has enabled: their sum is the main mix before its
 		// output stage. Dry until its place asks for the room.
 		std::unique_ptr<RoomDSP> stemRooms[place::COUNT];
+		std::unique_ptr<RoomDSP> meterRooms[place::COUNT];
+		std::atomic<bool> metersVisible{false};
+		bool metering = false, draining = false;
 		OutputStage output, stemOutputs[place::COUNT];
 		bool prepared = false;
 		int spots = NUM_MODULES, places = NUM_MODULES; // those that sound, first to last

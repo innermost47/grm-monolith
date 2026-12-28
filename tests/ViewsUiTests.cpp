@@ -14,7 +14,7 @@
 #include "widgets/pages/ModulePage.h"
 
 // How the views make room for more modules: a narrow rail that names its icons, modules that fold into a column, one track open
-// above the lines of the others, eight strips and what the chosen one carries.
+// above the lines of the others, strips and what the chosen one carries.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -190,7 +190,7 @@ int main(int argc, char **argv)
 		for (auto *child : dock->getChildren())
 			strips += dynamic_cast<MixerStrip *>(child) != nullptr ? 1 : 0;
 		auto *first = named<MixerStrip>(*dock, "m1_strip"), *master = named<MixerStrip>(*dock, "Master strip"), *free = named<MixerStrip>(*dock, "Free strip 6");
-		check(strips == 9 && first && master && free && free->getRight() < detail->getX() && detail->getRight() < master->getX() && named<MixerStrip>(*dock, "m7_strip") && named<MixerStrip>(*dock, "m8_strip"), "eight strips, what the chosen one carries, then the master");
+		check(strips == instrument::mixer::CHANNELS + 1 && first && master && free && free->getRight() < detail->getX() && detail->getRight() < master->getX() && named<MixerStrip>(*dock, "m9_strip") && named<MixerStrip>(*dock, "m10_strip"), "ten strips, what the chosen one carries, then the master");
 		check(first && std::abs(first->getWidth() - dock->getWidth() / 17) <= 5, "a strip is as wide as it was among sixteen");
 		const auto holds = [&](const char *id)
 		{

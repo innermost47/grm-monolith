@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <iterator>
 #include "core/PlaceConstants.hpp"
 
 namespace instrument::input
@@ -14,5 +15,8 @@ namespace instrument::input
 	constexpr bool external(int p) { return p >= place::FIRST_INPUT && p < place::COUNT; }
 	constexpr int visible = NUM_MODULES + COUNT;
 	constexpr int placeAt(int i) { return i < NUM_MODULES ? i : place::FIRST_INPUT + i - NUM_MODULES; }
-	inline const char *name(int p) { return external(p) ? (p == place::FIRST_INPUT ? "Audio In 1" : "Audio In 2") : MODULE_NAMES[p]; }
+	constexpr const char *NAMES[] = {"Audio In 1", "Audio In 2", "Audio In 3", "Audio In 4"};
+	constexpr float PANS[] = {-0.55f, 0.55f, -0.20f, 0.20f};
+	static_assert(std::size(NAMES) == COUNT && std::size(PANS) == COUNT);
+	inline const char *name(int p) { return external(p) ? NAMES[p - place::FIRST_INPUT] : MODULE_NAMES[p]; }
 }

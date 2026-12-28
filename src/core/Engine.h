@@ -30,7 +30,8 @@ namespace instrument
 	public:
 		// An instrument takes a place no GRM module holds, or leaves it (nullptr). Never while a block is rendered; before prepare().
 		void seat(int place, std::shared_ptr<Instrument> instrument);
-		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0);
+		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0, bool meters = false);
+		void showMeters(bool visible) { mixdown.showMeters(visible); }
 		// Immediately silences every voice and clears all room, compressor and meter state.
 		void reset();
 		// Applies a solved model. Models solved for another sample rate are rejected (returns false).

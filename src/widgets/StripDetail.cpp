@@ -12,6 +12,7 @@
 #include "../models/ui.hpp"
 #include "../style/Theme.hpp"
 #include "ControlCell.h"
+#include "InputSourceLine.h"
 #include "KnobTexts.h"
 #include "SwitchRow.h"
 
@@ -131,8 +132,8 @@ void StripDetail::showSource()
 		monitor.setToggleState(listening.enabled(), juce::dontSendNotification);
 		monitor.setButtonText(!listening.available() ? "No inputs" : listening.pending() ? "Confirm inputs" : "Monitor inputs");
 		monitor.setTooltip(!listening.available() ? "Choose an input device in Home > Audio." : listening.pending()
-			? "The audio device or channels have changed. Check both sources before enabling this route."
-			: "Monitor both inputs. This project remembers the current interface and channels. Use headphones with a microphone.");
+			? "The audio device or channels have changed. Check all sources before enabling this route."
+			: "Monitor the inputs. This project remembers the current interface and channels. Use headphones with a microphone.");
 		if (code)
 			text = parameter->getCurrentValueAsText() + (c + instrument::input::stereo(code) < ui.processor.getTotalNumInputChannels() ? "" : " (offline)");
 	}
@@ -156,18 +157,31 @@ void StripDetail::chooseSource()
 	const auto add = [&](int code, const juce::String &label)
 	{
 		const int current = juce::roundToInt(ui.state.getRawParameterValue(prefix + in::SOURCE)->load());
-		menu.addItem(label, true, code == current, [safe, prefix, code]
+		juce::PopupMenu::Item item(label);
+		item.setID(code + 1).setTicked(code == current);
+		if (code != 0)
+			item.customComponent = new InputSourceLine(ui.processor.inputLevels(), code, label, item.isTicked, ui::moduleColour(module));
+		item.action = [safe, prefix, code]
 		{
 			if (safe != nullptr)
 				instrument::KnobWriter(safe->ui.state, prefix).set(instrument::input::SOURCE, code);
-		});
+		};
+		menu.addItem(std::move(item));
 	};
 	add(0, "Off");
 	if (auto *alone = ui.processor.standalone())
 	{
 		auto *device = alone->devices.getCurrentAudioDevice();
-		const auto channels = device ? device->getInputChannelNames() : juce::StringArray{};
-		const int count = juce::jmin(in::CHANNELS, ui.processor.getTotalNumInputChannels());
+		juce::StringArray channels;
+		if (device)
+		{
+			const auto names = device->getInputChannelNames();
+			const auto active = device->getActiveInputChannels();
+			for (int c = 0; c < names.size(); ++c)
+				if (active[c])
+					channels.add(names[c]);
+		}
+		const int count = juce::jmin(in::CHANNELS, ui.processor.getTotalNumInputChannels(), channels.size());
 		menu.addSectionHeader(count ? "Mono" : "Enable inputs in Home > Audio");
 		for (int c = 0; c < count; ++c)
 			add(in::source(c, false), juce::String(c + 1) + "   " + channels[c]);
@@ -235,7 +249,7 @@ void StripDetail::resized()
 			monitor.setBounds(head.removeFromRight(BUTTON).reduced(1, 3));
 		source.setBounds(head.reduced(4, 1));
 		const int width = juce::jmin(CELL + GAP, area.getWidth() / static_cast<int>(cells.size()));
-		area = area.withSizeKeepingCentre(width * static_cast<int>(cells.size()), juce::jmin(TALLEST, area.getHeight()));
+		area = area.withSizeKeepingCentre(area.getWidth(), juce::jmin(TALLEST, area.getHeight()));
 		for (auto &cell : cells)
 			cell.control->setBounds(area.removeFromLeft(width));
 		return;

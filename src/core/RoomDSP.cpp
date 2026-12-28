@@ -156,6 +156,20 @@ namespace instrument
 		configure(config, true, true);
 	}
 
+	void RoomDSP::listenTo(const RoomConfig &config, int spot)
+	{
+		// Isolate this strip before summation. Keep its last path while the tail dies away.
+		SpotPath path;
+		if (spot < config.spots)
+			path.read(config, spot);
+		else
+			path.read(cfg, 0);
+		auto single = config;
+		single.spots = 1;
+		path.write(single, 0);
+		applyConfig(single);
+	}
+
 	void RoomDSP::applyConfig(const RoomConfig &config, bool heard)
 	{
 		configure(config, heard, false);

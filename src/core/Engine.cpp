@@ -14,10 +14,10 @@ namespace instrument
 		seatOf(place).sit(std::move(instrument));
 	}
 
-	void Engine::prepare(double sr, int, unsigned stems)
+	void Engine::prepare(double sr, int, unsigned stems, bool meters)
 	{
 		sampleRate = sr;
-		mixdown.prepare(sr, stems);
+		mixdown.prepare(sr, stems, meters);
 		for (auto &in : inputs)
 			in.prepare(sr);
 		for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)

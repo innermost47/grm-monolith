@@ -12,6 +12,7 @@
 #include "core/InstrumentNames.h"
 #include "core/InputNames.h"
 #include "core/InputMonitor.h"
+#include "models/InputLevels.hpp"
 #include "core/InternalClock.h"
 #include "core/KnobRests.h"
 #include "core/PhrasePlayer.h"
@@ -62,6 +63,8 @@ public:
 	instrument::InstrumentNames& instrumentNames() { return names; }
 	instrument::InputNames& inputNames() { return inputs; }
 	instrument::InputMonitor& inputMonitor() { return monitoring; }
+	std::shared_ptr<instrument::InputLevels> inputLevels() const { return previews; }
+	void showMeters(bool visible) { engine.showMeters(visible); }
 	instrument::KnobRests& knobRests() { return rests; }
 	void nameStroke(int module, int pad, const instrument::GivenName &name);
 	void nameInstrument(int module, const instrument::GivenName &name, const juce::String &sound = {}); // an edit of the sound, as a knob that turns
@@ -170,6 +173,7 @@ private:
 	instrument::InstrumentNames names;
 	instrument::InputNames inputs;
 	instrument::InputMonitor monitoring;
+	std::shared_ptr<instrument::InputLevels> previews = std::make_shared<instrument::InputLevels>();
 	instrument::KnobRests rests;
 	instrument::PresetManager presets;
 	instrument::PatternCue cue{sequencer};

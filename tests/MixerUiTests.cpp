@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/Fader.h"
+#include "widgets/InputSourceLine.h"
 #include "widgets/MixerDock.h"
 #include "widgets/RoomPlan.h"
 #include "widgets/SympathyGraph.h"
@@ -80,39 +81,43 @@ namespace
 		return peak > 0.04 && peak < 1.0 && std::all_of(delay.begin(), delay.end(), [](double v) { return v == 0.0; });
 	}
 
-	// Two host buses share their first channels with the main output.
-	std::array<float, 3> listen(int first, int second, bool mute, bool couple, float compression, bool room = false)
+	// Input buffers share their first channels with the main output.
+	std::array<float, 6> listen(int first, int second, bool mute, bool couple, float compression, bool room = false, int pair = 0)
 	{
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-input"));
 		auto layout = processor->getBusesLayout();
-		layout.inputBuses.set(0, juce::AudioChannelSet::stereo());
-		layout.inputBuses.set(1, juce::AudioChannelSet::stereo());
+		for (auto &bus : layout.inputBuses)
+			bus = juce::AudioChannelSet::stereo();
 		if (!processor->setBusesLayout(layout))
 			return {-1, -1, -1};
 		auto &state = processor->getAPVTS();
 		set(state, ROOM_ON_ID, room ? 1.f : 0.f);
-		set(state, "m7_source", static_cast<float>(first));
-		set(state, "m8_source", static_cast<float>(second));
-		set(state, "m7_pan", -1.f);
-		set(state, "m8_pan", 1.f);
-		set(state, "m7_mute", mute ? 1.f : 0.f);
-		set(state, "m7_compression", compression);
-		set(state, "m7_gain", 12.f);
+		const int p = place::FIRST_INPUT + pair * 2;
+		const juce::String a(ParameterRegistry::modulePrefix(p)), bPrefix(ParameterRegistry::modulePrefix(p + 1));
+		set(state, a + "source", static_cast<float>(first));
+		set(state, bPrefix + "source", static_cast<float>(second));
+		set(state, a + "pan", -1.f);
+		set(state, bPrefix + "pan", 1.f);
+		set(state, a + "mute", mute ? 1.f : 0.f);
+		set(state, a + "compression", compression);
+		set(state, a + "gain", 12.f);
 		set(state, "coup_1_7", couple ? 1.f : 0.f);
 		constexpr int block = 256;
 		processor->setRateAndBufferSizeDetails(48000.0, block);
 		processor->prepareToPlay(48000.0, block);
-		juce::AudioBuffer<float> buffer(4, block);
+		processor->showMeters(true);
+		juce::AudioBuffer<float> buffer(2 * input::COUNT, block);
+		InputSourceLine line(processor->inputLevels(), input::source(4 * pair + 2, true), "Stereo", false, juce::Colours::white);
 		juce::MidiBuffer midi;
-		std::array<float, 3> peaks{};
+		std::array<float, 6> peaks{};
 		for (int b = 0; b < 80; ++b)
 		{
 			buffer.clear();
 			for (int i = 0; i < block; ++i)
 			{
 				const float signal = static_cast<float>(std::sin((i + b * block) * 0.0576));
-				buffer.setSample(0, i, 0.6f * signal);
-				buffer.setSample(3, i, 0.2f * signal);
+				buffer.setSample(4 * pair, i, 0.6f * signal);
+				buffer.setSample(4 * pair + 3, i, 0.2f * signal);
 			}
 			processor->processBlock(buffer, midi);
 			if (b >= 50)
@@ -120,6 +125,9 @@ namespace
 				for (int c = 0; c < 2; ++c)
 					peaks[c] = juce::jmax(peaks[c], buffer.getMagnitude(c, 0, block));
 				peaks[2] = juce::jmax(peaks[2], processor->getModulePeakL(0), processor->getModulePeakR(0));
+				peaks[3] = juce::jmax(peaks[3], processor->getModulePeakR(p));
+				peaks[4] = juce::jmax(peaks[4], processor->getModulePeakR(p + 1));
+				peaks[5] = processor->inputLevels()->peaks[4 * pair + 3].load();
 			}
 		}
 		processor->releaseResources();
@@ -164,7 +172,7 @@ int main(int argc, char **argv)
 			const bool wanted = tall || !(juce::String(id).endsWith("pan"));
 			tidy &= placed == wanted;
 		}
-		// Eight strips and the master, side by side; those that carry nothing yet have nothing to turn.
+		// The strips and the master, side by side; those that carry nothing yet have nothing to turn.
 		int strips = 0, right = 0;
 		for (auto *child : mixer ? mixer->getChildren() : juce::Array<juce::Component *>{})
 		{
@@ -222,6 +230,26 @@ int main(int argc, char **argv)
 	check(detail && detail->getModule() == place::FIRST_INPUT &&
 		  named<MenuPill>(*detail, "Audio source") && detail->getShown().size() == 4, "input detail chooses a source without taking the keyboard");
 	auto *other = named<MixerStrip>(*mixer, "m8_strip");
+	auto *third = named<MixerStrip>(*mixer, "m9_strip");
+	auto *fourth = named<MixerStrip>(*mixer, "m10_strip");
+	check(third && fourth && other && other->getRight() < third->getX() && third->getRight() < fourth->getX() &&
+		  fourth->getRight() < detail->getX() && detail->getShown().front()->getX() < 20, "four adjacent inputs with knobs aligned left");
+	if (fourth && detail)
+	{
+		dragMouse(*fourth, at, at);
+		frames(editor);
+		auto *source = named<MenuPill>(*detail, "Audio source");
+		if (source)
+			clickWindow(*source, source->getLocalBounds().toFloat().getCentre(), 1);
+		frames(editor);
+		check(detail->getModule() == place::COUNT - 1 && processor->inputLevels()->readers.load() == 3 * input::COUNT,
+			  "the fourth strip opens a menu with left, right and stereo meters for each bus");
+		juce::PopupMenu::dismissAllActiveMenus();
+		frames(editor);
+		check(value("m10_source") == 0.f && processor->inputLevels()->readers.load() == 0, "closing the preview leaves the route off");
+		dragMouse(*in, at, at);
+		frames(editor);
+	}
 	auto *masterStrip = named<MixerStrip>(*mixer, "Master strip");
 	check(in && other && masterStrip && detail && second->getRight() <= in->getX() && in->getRight() <= other->getX() &&
 		  other->getRight() <= detail->getX() && detail->getRight() <= masterStrip->getX(), "the detail separates Master from all channel strips");
@@ -269,6 +297,8 @@ int main(int argc, char **argv)
 	grmtest::editor::set(state, "m7_source", 1.f);
 	grmtest::editor::set(state, "m8_source", static_cast<float>(input::source(2, true)));
 	grmtest::editor::set(state, "m7_compression", 0.35f);
+	grmtest::editor::set(state, "m10_source", static_cast<float>(input::source(6, true)));
+	processor->inputNames().set(place::COUNT - 1, "Drums");
 	const float distance = value("m8_distance");
 	juce::MemoryBlock saved;
 	processor->getStateInformation(saved);
@@ -276,17 +306,44 @@ int main(int argc, char **argv)
 	check(processor->inputNames().label(place::FIRST_INPUT) == "Audio In 1", "a blank label restores the original name");
 	grmtest::editor::set(state, "m7_source", 0.f);
 	grmtest::editor::set(state, "m8_distance", 0.5f);
+	grmtest::editor::set(state, "m10_source", 0.f);
+	processor->inputNames().set(place::COUNT - 1, "");
 	processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 	check(processor->inputNames().label(place::FIRST_INPUT) == "Bass & Keys", "the project restores the input name");
+	check(processor->inputNames().label(place::COUNT - 1) == "Drums" && value("m10_source") == input::source(6, true),
+		  "the fourth label and stereo route survive reopening");
 	check(value("m7_source") == 1.f && value("m8_source") == input::source(2, true) && std::abs(value("m7_compression") - 0.35f) < 1e-4f &&
 		  std::abs(value("m8_distance") - distance) < 1e-4f && value("coup_1_7") > 0.4f, "a session restores both sources, their placement, dynamics and ties");
+	// A session from before the last two strips must never inherit an open input.
+	auto legacy = processor->sessionXml();
+	auto *params = legacy->getChildByName(state.state.getType().toString());
+	if (params)
+	{
+		params->removeAttribute("inputName4");
+		for (int i = params->getNumChildElements(); --i >= 0;)
+		{
+			auto *param = params->getChildElement(i);
+			const auto id = param->getStringAttribute(APVTS_PARAM_ID);
+			if (id.startsWith("m9_") || id.startsWith("m10_") || (id.startsWith("coup_") && (id.endsWith("_9") || id.endsWith("_10"))))
+				params->removeChildElement(param, true);
+		}
+	}
+	grmtest::editor::set(state, "m9_source", 1.f);
+	grmtest::editor::set(state, "coup_1_10", 0.6f);
+	check(params && processor->restore(*legacy) && value("m7_source") == 1.f && value("m9_source") == 0.f && value("m10_source") == 0.f &&
+		  value("coup_1_10") == 0.f && processor->inputNames().label(place::COUNT - 1) == "Audio In 4", "an older project opens with both new inputs off");
 	const auto off = listen(0, 0, false, false, 0.f);
 	const auto mono = listen(1, 0, false, false, 0.f);
 	const auto compressed = listen(1, 0, false, false, 1.f);
 	const auto stereo = listen(0, input::source(2, true), false, false, 0.f);
 	const auto both = listen(1, input::source(2, true), false, false, 0.f, true);
+	const auto last = listen(input::source(4, false), input::source(6, true), false, false, 0.f, true, 1);
+	const auto reflected = listen(1, 0, false, false, 0.f, true);
 	const auto ringing = listen(1, 0, true, true, 0.f);
 	check(off[0] == 0.f && off[1] == 0.f, "no monitoring before a source is chosen");
+	check(off[5] > 0.19f && last[5] > 0.19f, "source previews read raw channels even without a route");
+	check(last[0] > 0.f && last[1] > 0.f && last[4] > 0.f, "inputs three and four receive independent mono and stereo buses");
+	check(mono[3] < 1e-5f && reflected[3] > 1e-4f && reflected[4] == 0.f, "the left strip meters its right reflections without lighting the next strip");
 	check(mono[0] > 0.f && mono[1] < mono[0] * 0.01f && stereo[1] > 0.f && stereo[0] < stereo[1] * 0.01f, "independent mono and stereo inputs on separate host buses");
 	check(both[0] > 0.f && both[1] > 0.f, "both inputs reach the room");
 	check(compressed[0] > 0.f && compressed[0] < mono[0], "the voice compressor reduces a hot input");

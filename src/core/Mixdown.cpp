@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Mixdown.h"
+#include "core/InputConstants.hpp"
 #include <algorithm>
 #include <cmath>
 
 namespace instrument
 {
-	void Mixdown::prepare(double sampleRate, unsigned stems)
+	void Mixdown::prepare(double sampleRate, unsigned stems, bool meters)
 	{
 		headroom = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
+		for (int i = 0; i < input::visible; ++i)
+		{
+			auto &meter = meterRooms[input::placeAt(i)];
+			if (!meters)
+				meter.reset();
+			else if (!meter)
+				meter = std::make_unique<RoomDSP>();
+		}
 		for (int p = 0; p < place::COUNT; ++p)
 			if ((stems >> p & 1u) == 0)
 				stemRooms[p].reset();
@@ -51,6 +60,13 @@ namespace instrument
 		places = std::min(spots, place::COUNT);
 		room.keyRenderer().configure(model.roomKeys);
 		for (int p = 0; p < place::COUNT; ++p)
+			if (auto *meter = meterRooms[p].get())
+			{
+				meter->listenTo(model.room, p);
+				if (place::isModule(p))
+					meter->keyRenderer().configure(model.roomKeys);
+			}
+		for (int p = 0; p < place::COUNT; ++p)
 			if (auto *stem = stemRooms[p].get())
 			{
 				stem->applyConfig(model.room, model.place(p).stemInRoom);
@@ -88,13 +104,18 @@ namespace instrument
 	void Mixdown::emit(int voice, int module, double note, double mono, double left, double right)
 	{
 		if (const double gain = headroom * keyMix; prepared && gain > 0.0)
+		{
 			room.keyRenderer().emit(voice, module, note, mono * gain, left * gain, right * gain);
+			if (metering && meterRooms[module])
+				meterRooms[module]->keyRenderer().emit(voice, module, note, mono * gain, left * gain, right * gain);
+		}
 		if (const double gain = stemKeyMix[module]; stemRooms[module] && gain > 0.0)
 			stemRooms[module]->keyRenderer().emit(voice, module, note, mono * gain, left * gain, right * gain);
 	}
 
 	void Mixdown::beginBlock()
 	{
+		metering = metersVisible.load(std::memory_order_relaxed) && meterRooms[0] != nullptr;
 		blockPower.fill(0.0);
 		std::fill_n(blockLeft, place::COUNT, 0.0f);
 		std::fill_n(blockRight, place::COUNT, 0.0f);
@@ -169,9 +190,43 @@ namespace instrument
 			buses.placeRight[place][sample] = static_cast<float>(right);
 	}
 
+	void Mixdown::measure()
+	{
+		// The diffuse field is shared in the mix. Render each contribution independently for the meters only.
+		draining = false;
+		SpotSignals one;
+		for (int i = 0; i < input::visible; ++i)
+		{
+			const int p = input::placeAt(i);
+			auto *meter = meterRooms[p].get();
+			const bool feed = metering && p < places;
+			if (!meter || (!feed && meter->resting()))
+				continue;
+			one.source[0] = feed ? sent.source[p] : 0.0;
+			one.left[0] = feed ? sent.left[p] : 0.0;
+			one.right[0] = feed ? sent.right[p] : 0.0;
+			double l, r;
+			meter->process(one, l, r);
+			if (!std::isfinite(l) || !std::isfinite(r))
+			{
+				meter->reset();
+				continue;
+			}
+			draining |= !meter->resting();
+			if (metering)
+				peak(p, l * master.current(), r * master.current());
+		}
+	}
+
+	void Mixdown::peak(int p, double l, double r)
+	{
+		blockLeft[p] = std::max(blockLeft[p], static_cast<float>(std::abs(l)));
+		blockRight[p] = std::max(blockRight[p], static_cast<float>(std::abs(r)));
+	}
+
 	void Mixdown::mix(const ModuleSignals &notes, const ModuleSignals &boards, const SpotSignals &others, const OutputBuses &buses, int sample)
 	{
-		// Each place at the level it brings to the output: what its meter shows and its own output receives.
+		// Keep dry levels for the engine and separate host outputs.
 		double left[place::COUNT]{}, right[place::COUNT]{};
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
@@ -187,8 +242,8 @@ namespace instrument
 		for (int p = 0; p < places; ++p)
 		{
 			const double l = left[p] * atOutput, r = right[p] * atOutput;
-			blockLeft[p] = std::max(blockLeft[p], static_cast<float>(std::abs(l)));
-			blockRight[p] = std::max(blockRight[p], static_cast<float>(std::abs(r)));
+			if (!metering || !meterRooms[p])
+				peak(p, l, r);
 			blockPower[static_cast<std::size_t>(p)] += (l * l + r * r) * unmastered;
 			if (buses.hasStem(p))
 				writeStem(p, notes, boards, others, l, r, buses, sample);
@@ -209,6 +264,8 @@ namespace instrument
 		}
 		double l, r;
 		room.process(sent, l, r);
+		if (metering || draining)
+			measure();
 		double outLeft, outRight;
 		output.process(l * master.current(), r * master.current(), outLeft, outRight);
 		silenceIfBroken(output, &room, outLeft, outRight);

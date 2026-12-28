@@ -592,7 +592,7 @@ namespace instrument
 				const auto first = p.size();
 				const auto prefix = modulePrefix(place);
 				p.push_back(ParamDef::Menu(prefix + input::SOURCE, "Input Source", sources));
-				p.push_back(ParamDef::Float(prefix + "pan", "Pan", -1.0f, 1.0f, place == place::FIRST_INPUT ? -0.55f : 0.55f, "L/R"));
+				p.push_back(ParamDef::Float(prefix + "pan", "Pan", -1.0f, 1.0f, input::PANS[place - place::FIRST_INPUT], "L/R"));
 				p.push_back(ParamDef::LogFloat(prefix + "distance", "Distance", toFloat(ROOM_SOURCE_DISTANCE_MIN), toFloat(ROOM_SOURCE_DISTANCE_MAX), 1.5f, "m"));
 				p.push_back(ParamDef::Float(prefix + mixer::GAIN_ID, "Gain", toFloat(-mixer::MOST_GAIN), toFloat(mixer::MOST_GAIN), 0.0f, "dB"));
 				p.push_back(ParamDef::Float(prefix + mixer::LEVEL_ID, "Out Send", 0.0f, 1.0f, 1.0f, ""));

@@ -19,11 +19,16 @@ MixerDock::MixerDock(UiContext &context) : DockedPanel("Mixer dock", context.vie
 	ui.frames.add(this);
 }
 
-MixerDock::~MixerDock() { ui.frames.remove(this); }
+MixerDock::~MixerDock()
+{
+	ui.processor.showMeters(false);
+	ui.frames.remove(this);
+}
 
 // Wherever a module is chosen, its strip is lit.
 void MixerDock::frame(double)
 {
+	ui.processor.showMeters(isShowing());
 	if (isShowing() && (ui.processor.inputNames().changed(labels) || std::exchange(chosen, ui.view.mixPlace()) != ui.view.mixPlace()))
 		repaint();
 }

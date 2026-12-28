@@ -63,7 +63,8 @@ void TrackSwitches::refresh()
 		if (button.getToggleState() != on)
 			button.setToggleState(on, juce::dontSendNotification);
 	};
-	show(launch, instrument::TrackLaunch::isOn(data, module, rolling(), ui.modules.of(module).playsItself()));
+	// Colour always follows the transport request, even when the strings can be auditioned alone.
+	show(launch, track.requested.load());
 	show(solo, track.solo.load());
 	show(mute, track.mute.load());
 	show(arm, track.armed.load());

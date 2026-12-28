@@ -88,13 +88,31 @@ instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer
 {
 	instrument::OutputBuses buses;
 	// Reserve two slots per DAW bus, even when the previous bus is mono or disabled.
-	const int available = isHostDriven() || monitoring.enabled() ? getBusCount(true) : 0;
+	const bool listen = isHostDriven() || monitoring.enabled();
+	const bool preview = previews->readers.load(std::memory_order_relaxed) > 0;
+	const int available = listen || preview ? getBusCount(true) : 0;
+	const float fall = preview ? static_cast<float>(std::exp(-buffer.getNumSamples() / (0.15 * getSampleRate()))) : 0.0f;
+	unsigned measured = 0;
 	for (int b = 0; b < available; ++b)
 	{
 		const auto in = getBusBuffer(buffer, true, b);
 		for (int c = 0; c < in.getNumChannels() && 2 * b + c < instrument::input::CHANNELS; ++c)
-			buses.inputs[2 * b + c] = in.getReadPointer(c);
+		{
+			const int channel = 2 * b + c;
+			if (preview)
+			{
+				auto &peak = previews->peaks[channel];
+				peak.store(juce::jmax(in.getMagnitude(c, 0, in.getNumSamples()), peak.load(std::memory_order_relaxed) * fall), std::memory_order_relaxed);
+				measured |= 1u << channel;
+			}
+			if (listen)
+				buses.inputs[channel] = in.getReadPointer(c);
+		}
 	}
+	if (preview)
+		for (int c = 0; c < instrument::input::CHANNELS; ++c)
+			if ((measured & (1u << c)) == 0)
+				previews->peaks[c].store(0.0f, std::memory_order_relaxed);
 	auto main = getBusBuffer(buffer, false, 0);
 	buses.mainLeft = main.getWritePointer(0);
 	buses.mainRight = main.getNumChannels() > 1 ? main.getWritePointer(1) : nullptr;
@@ -324,12 +342,13 @@ unsigned GrmMonolithAudioProcessor::openStems() const
 void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
 	monitoring.suspend();
+	previews->clear();
 	solver->setSampleRate(sampleRate);
 	arriving.prepare(MIDI_BYTES);
 	if (alone != nullptr)
 		alone->controllers.prepare(sampleRate);
 	engine.setHeard(channels.heard());
-	engine.prepare(sampleRate, samplesPerBlock, openStems());
+	engine.prepare(sampleRate, samplesPerBlock, openStems(), true);
 	load.prepare(sampleRate, samplesPerBlock);
 	if (!isHostDriven())
 		metronome.prepare(sampleRate);
@@ -343,6 +362,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 void GrmMonolithAudioProcessor::releaseResources()
 {
 	monitoring.suspend();
+	previews->clear();
 	if (alone != nullptr)
 		alone->sync.stop();
 	phrasePlayer.stop(engine);
@@ -453,7 +473,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		cue.enter(sequencer.editedScene.load());
 
 	// The block is rendered in ranges split at every MIDI event and step boundary: sample accurate.
-	// The mix writes every output sample after both inputs have read it.
+	// The mix writes every output sample after all inputs have read it.
 	const auto buses = outputBuses(buffer);
 	followDrones(transport.playing);
 	engine.beginBlock(transport);

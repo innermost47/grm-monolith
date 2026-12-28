@@ -29,6 +29,8 @@ namespace instrument
 		// A room at rest takes the configuration at once and sleeps on; one that sounds glides to it
 		// (lengths, losses and distances: a source that moves is heard moving).
 		void applyConfig(const RoomConfig &config);
+		void listenTo(const RoomConfig &config, int spot);
+		bool resting() const { return gate.resting() && keys.idle(); }
 		// The same room, dry unless `heard`; its modules then leave as they are, whatever their distance.
 		void applyConfig(const RoomConfig &config, bool heard);
 		void process(const SpotSignals &in, double &l, double &r);
