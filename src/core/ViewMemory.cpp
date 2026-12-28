@@ -37,6 +37,7 @@ namespace instrument
 				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], 1 << LfoRateBase);
 			for (int m = 0; m < NUM_MODULES; ++m)
 				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);
+			row("laneCurveHeights", s.laneCurveHeights, TALLEST);
 			row("cards", s.cards, MOST_CARD_TURNS);
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)
@@ -84,18 +85,22 @@ namespace instrument
 		const auto views = [&]
 		{
 			const std::lock_guard<std::mutex> lock(state.rollMutex);
-			return state.rollViews;
+			return std::make_pair(state.rollViews, state.laneViews);
 		}();
-		for (const auto &[id, view] : views)
+		const auto writeView = [&](const char *tag, PatternId id, const PhraseView &view)
 		{
-			auto *roll = xml->createNewChildElement("ROLL");
+			auto *roll = xml->createNewChildElement(tag);
 			roll->setAttribute("pattern", id.index());
 			roll->setAttribute("start", view.start);
 			roll->setAttribute("end", view.end);
 			roll->setAttribute("low", view.low);
 			roll->setAttribute("high", view.high);
 			roll->setAttribute("rowHeight", static_cast<double>(view.rowHeight));
-		}
+		};
+		for (const auto &[id, view] : views.first)
+			writeView("ROLL", id, view);
+		for (const auto &[id, view] : views.second)
+			writeView("LANE", id, view);
 		return xml;
 	}
 
@@ -112,6 +117,8 @@ namespace instrument
 		state.roomSubject.store(0);
 		state.homeTab.store(0);
 		state.trackScroll.store(0);
+		for (auto &height : state.laneCurveHeights)
+			height.store(0);
 		state.rewriteMode.store(static_cast<int>(RewriteMode::Bar));
 		visit(state, [&](const char *name, std::atomic<int> &value, int end)
 			  {
@@ -142,9 +149,11 @@ namespace instrument
 			if (juce::isPositiveAndBelow(side, static_cast<int>(FocusSide::Count)))
 				state.focusOf(state.module.load()).side.store(side);
 		}
-		std::map<PatternId, PhraseView> views;
-		for (const auto *roll : xml.getChildWithTagNameIterator("ROLL"))
+		std::map<PatternId, PhraseView> views, lanes;
+		for (const auto *roll : xml.getChildIterator())
 		{
+			if (!roll->hasTagName("ROLL") && !roll->hasTagName("LANE"))
+				continue;
 			const auto id = PatternId::at(roll->getIntAttribute("pattern", -1));
 			PhraseView view;
 			view.start = roll->getDoubleAttribute("start");
@@ -154,10 +163,11 @@ namespace instrument
 			view.rowHeight = static_cast<float>(roll->getDoubleAttribute("rowHeight"));
 			if (id.valid() && view.start >= 0.0 && view.end > view.start && view.end <= PHRASE_MAX_QUARTERS * 1.05
 				&& view.low >= 0.0 && view.high > view.low && view.high <= 128.0 && view.rowHeight > 0.0f && view.rowHeight <= TALLEST)
-				views[id] = view;
+				(roll->hasTagName("LANE") ? lanes : views)[id] = view;
 		}
 		const std::lock_guard<std::mutex> lock(state.rollMutex);
 		state.rollViews.swap(views);
+		state.laneViews.swap(lanes);
 		++state.restored;
 	}
 }

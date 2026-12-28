@@ -21,6 +21,8 @@ public:
 
 	std::function<void(const juce::String &)> onReadout; // what stands under the pointer
 
+	virtual bool displaysLock() const = 0;
+	bool keyPressed(const juce::KeyPress &key) override;
 	void paint(juce::Graphics &g) final;
 	void resized() override;
 	void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel) override;

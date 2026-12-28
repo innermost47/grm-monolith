@@ -25,6 +25,7 @@ public:
 	void mouseUp(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel) override;
+	bool displaysLock() const override { return sheet.isLocked(target); }
 	bool keyPressed(const juce::KeyPress &key) override;
 	void act(instrument::ClipAct act) override;
 

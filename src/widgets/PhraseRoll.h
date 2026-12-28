@@ -41,11 +41,12 @@ public:
 	void mouseUp(const juce::MouseEvent &e) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseExit(const juce::MouseEvent &e) override;
+	bool displaysLock() const override { return sheet.isLocked(instrument::NOTE_LANE) || (sings() && sheet.isLocked(instrument::LfoPitch)); }
 	bool keyPressed(const juce::KeyPress &key) override;
 	void act(instrument::ClipAct act) override;
 
 private:
-	enum class Drag { None, Pan, Sing, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	enum class Drag { None, Pan, MoveEvent, Sing, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	juce::Rectangle<float> plotArea() const override;
 	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;
@@ -63,6 +64,7 @@ private:
 	void sing(const juce::MouseEvent &e);
 	std::optional<instrument::PhraseEvent> eventAt(juce::Point<float> position) const;
 	juce::Rectangle<float> boundsOf(const instrument::PhraseEvent &event, int row) const;
+	juce::Rectangle<float> eventLabel(juce::Rectangle<float> box, int target) const;
 	void paintEvents(juce::Graphics &g) const;
 	void droneMenu(juce::PopupMenu &menu, juce::Point<float> position) const;
 	void runDrone(int item, juce::Point<float> position);
@@ -89,6 +91,7 @@ private:
 	instrument::Phrase::Notes taken, origin; // what is chosen, now and when the button went down
 	instrument::Phrase before;				 // the phrase when the button went down
 	instrument::PhraseNote grabbed;
+	instrument::PhraseEvent gestureSpan;
 	Drag drag = Drag::None;
 	double grabTime = 0.0;
 	instrument::PhraseLine::Line stroke; // under the hand, in a drone

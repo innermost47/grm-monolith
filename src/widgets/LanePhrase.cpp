@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "LanePhrase.h"
 #include "Deletion.h"
+#include "PhrasePainter.h"
+#include "../style/IconLibrary.h"
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/PhraseEdit.h"
@@ -12,6 +14,7 @@ namespace
 {
 	constexpr int TOOLS = 26, GAP = 3, ROWS = 3, KEYS = 38, BAR = 7;
 	constexpr double CLOSER = 1.5, ROWS_CLOSER = 1.3, PITCHES = 128.0; // for a click
+	constexpr int NOTES_HEIGHT = 116, CURVE_HEIGHT = 56, DIVIDER = 10; // px
 	constexpr int NOTES_ID = 1000; // after the knobs
 	constexpr double WHOLE = 0.999; // of a phrase, or more
 	constexpr const char *NOTES_ICON = "music-notes.svg";
@@ -26,7 +29,7 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 	setName(prefix + "lane_phrase");
 	knobs.setTrack(track);
 	open.setName(prefix + "open_roll");
-	open.onClick = [this] { if (onOpen) onOpen(target); };
+	open.onClick = [this] { if (onOpen) onOpen(getTarget()); };
 	closer.setName(prefix + "zoom_in");
 	closer.onClick = [this] { zoom(1); };
 	further.setName(prefix + "zoom_out");
@@ -38,7 +41,27 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 		roll.fitPitch();
 	};
 	what.setName(prefix + "written_here");
-	what.onClick = [this] { chooseTarget(); };
+	what.onClick = [this] { chooseTarget(false); };
+	selector.setName(prefix + "curve_selector");
+	setInterceptsMouseClicks(false, true); // the track controls remain reachable behind the empty left column
+	selector.setTooltip("Select a curve to display under the roll.");
+	divider.setName(prefix + "automation_divider");
+	divider.onTake = [this] { takenHeight = curve.getHeight(); };
+	divider.onPull = [this](int by)
+	{
+		if (!divider.isVisible())
+			return;
+		ui.view.laneCurveHeights[static_cast<std::size_t>(track)].store(juce::jlimit(CURVE_HEIGHT, maximumHeight, takenHeight + by));
+		resized();
+	};
+	divider.onDoubleClick = [this]
+	{
+		ui.view.laneCurveHeights[static_cast<std::size_t>(track)].store(0);
+		resized();
+	};
+	addChildComponent(divider);
+	selector.onClick = [this] { chooseTarget(true); };
+	addChildComponent(selector);
 	const auto tell = [this](const juce::String &text)
 	{
 		readout = text;
@@ -52,6 +75,7 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 	sheet.confirm = Deletion::asking(ui, *this);
 	roll.onPitchChange = [this]
 	{
+		remember();
 		const auto &frame = roll.getFrame();
 		up.setRangeLimits(0.0, PITCHES, juce::dontSendNotification);
 		up.setCurrentRange(PITCHES - frame.high, frame.rows(), juce::dontSendNotification);
@@ -72,30 +96,51 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 
 LanePhrase::~LanePhrase() { ui.frames.remove(this); }
 
-PhraseBoard &LanePhrase::board() { return target == instrument::NOTE_LANE ? static_cast<PhraseBoard &>(roll) : curve; }
+PhraseBoard &LanePhrase::board() { return roll.isVisible() && (!curve.isVisible() || sheet.hand == instrument::NOTE_LANE) ? static_cast<PhraseBoard &>(roll) : curve; }
 
 bool LanePhrase::isWhole() const { return sheet.view().end - sheet.view().start >= WHOLE * sheet.drawn().length; }
 
+void LanePhrase::remember()
+{
+	if (!shown.valid() || shown != sheet.getPattern() || sheet.view().rowHeight <= 0.0f)
+		return;
+	const std::lock_guard<std::mutex> lock(ui.view.rollMutex);
+	if (restored == ui.view.restored.load())
+		ui.view.laneViews[shown] = sheet.view();
+}
+
 void LanePhrase::load()
 {
-	if (shown.valid())
-		views[shown] = sheet.view();
 	shown = data.shown(track);
-	auto view = views.find(shown);
-	if (view == views.end())
+	instrument::PhraseView view;
+	view.end = data.phrases.edit(shown).length;
 	{
-		instrument::PhraseView fresh;
-		fresh.end = data.phrases.edit(shown).length;
-		view = views.emplace(shown, fresh).first;
+		const std::lock_guard<std::mutex> lock(ui.view.rollMutex);
+		restored = ui.view.restored.load();
+		if (const auto found = ui.view.laneViews.find(shown); found != ui.view.laneViews.end())
+			view = found->second;
 	}
-	sheet.open(shown, view->second, ui::moduleColour(track));
+	roll.reopen();
+	sheet.open(shown, view, ui::moduleColour(track));
 	write(sheet.view().lane);
 }
 
 void LanePhrase::follow()
 {
-	if (data.shown(track) != shown)
+	if (data.shown(track) != shown || restored != ui.view.restored.load())
 		load();
+}
+
+void LanePhrase::place(juce::Rectangle<int> grid, juce::Rectangle<int> tools)
+{
+	const auto previous = controls;
+	controls = tools.translated(0, -grid.getY());
+	const bool moved = std::exchange(gridLeft, grid.getX()) != grid.getX() || controls != previous;
+	const auto bounds = grid.withLeft(0);
+	const bool sameSize = bounds.getWidth() == getWidth() && bounds.getHeight() == getHeight();
+	setBounds(bounds);
+	if (sameSize && moved)
+		resized();
 }
 
 void LanePhrase::write(int which)
@@ -105,13 +150,12 @@ void LanePhrase::write(int which)
 	const bool notes = target == instrument::NOTE_LANE;
 	if (!notes)
 		curve.show(target);
-	roll.setVisible(notes);
-	keys.setVisible(notes);
-	up.setVisible(notes);
-	curve.setVisible(!notes);
+	sheet.hand = target;
 	const auto knob = notes ? instrument::ControlView{"Notes", {}, true} : knobs.control(target);
 	what.setChoice({}, notes ? std::string(NOTES_ICON) : ui::targetIcon(knob.meaning));
 	what.setTooltip("Written here: " + juce::String(knob.label).toLowerCase() + ". A click chooses the notes, or the curve of a knob.");
+	readout.clear();
+	resized();
 	repaint();
 }
 
@@ -120,10 +164,13 @@ void LanePhrase::refresh()
 	sheet.snap = sheet.grid().quarters();
 	roll.follow();
 	curve.follow();
+	remember();
 	const auto &view = sheet.view();
 	along.setRangeLimits(0.0, juce::jmax(view.end, sheet.drawn().length), juce::dontSendNotification);
 	along.setCurrentRange(view.start, view.end - view.start, juce::dontSendNotification);
 	keys.repaint();
+	if (divider.isVisible() && !curve.isVisible())
+		repaint(curve.getBounds());
 }
 
 void LanePhrase::visibilityChanged()
@@ -145,7 +192,10 @@ void LanePhrase::frame(double elapsed)
 		sheet.fit();
 	if (ui.view.pagesFollow.load())
 		sheet.followPlayhead();
-	board().movePlayhead();
+	if (roll.isVisible())
+		roll.movePlayhead();
+	if (curve.isVisible())
+		curve.movePlayhead();
 	if (keys.isVisible())
 		keys.advance(elapsed);
 }
@@ -180,7 +230,7 @@ void LanePhrase::zoom(int way)
 	const auto &view = sheet.view();
 	const double at = sheet.playhead(), middle = at > view.start && at < view.end ? at : 0.5 * (view.start + view.end);
 	board().zoom(board().x(middle), std::pow(CLOSER, way));
-	if (target == instrument::NOTE_LANE)
+	if (roll.isVisible())
 		roll.zoomPitch(std::pow(ROWS_CLOSER, way), roll.getFrame().area.getCentreY());
 }
 
@@ -190,6 +240,43 @@ void LanePhrase::scrollBarMoved(juce::ScrollBar *bar, double start)
 		look(start);
 	else
 		roll.shiftPitch(PITCHES - start - roll.getFrame().high);
+}
+
+void LanePhrase::selectCurve(int which)
+{
+	selectedCurve = which;
+	sheet.hand = which;
+	readout.clear();
+	resized();
+}
+
+bool LanePhrase::hitTest(int x, int y)
+{
+	// Empty automation space must not pass mouse gestures to the step editor.
+	return x >= gridLeft || juce::Component::hitTest(x, y);
+}
+
+void LanePhrase::paint(juce::Graphics &g)
+{
+	if (!divider.isVisible())
+		return;
+	const auto &palette = ui::palette();
+	const auto edge = divider.getBounds().toFloat();
+	g.setColour(juce::Colour(palette.mediumGrey).withAlpha(0.25f));
+	g.drawHorizontalLine(juce::roundToInt(edge.getCentreY()), edge.getX(), edge.getRight());
+
+	// Only the label has a backing. The grid keeps the same surface as the roll.
+	auto label = selector.getBounds().toFloat().expanded(GAP);
+	label = label.withLeft(label.getX() - TOOLS);
+	g.setColour(juce::Colour(palette.charcoalDark).brighter(0.045f));
+	g.fillRoundedRectangle(label, 8.0f);
+	IconLibrary::getInstance().draw(g, "wave-sine.svg", label.removeFromLeft(TOOLS).withSizeKeepingCentre(17.0f, 17.0f), ui::moduleColour(track));
+	if (!curve.isVisible() && curve.getWidth() > 0)
+	{
+		auto frame = curve.getFrame();
+		frame.area.translate(static_cast<float>(curve.getX()), static_cast<float>(curve.getY()));
+		PhrasePainter::grid(g, frame, sheet.grid(), sheet.snap);
+	}
 }
 
 void LanePhrase::paintOverChildren(juce::Graphics &g)
@@ -203,7 +290,7 @@ void LanePhrase::paintOverChildren(juce::Graphics &g)
 
 void LanePhrase::resized()
 {
-	auto area = getLocalBounds();
+	auto area = getLocalBounds().withTrimmedLeft(gridLeft);
 	const int side = juce::jmin(TOOLS, (area.getHeight() - (ROWS - 1) * GAP) / ROWS);
 	const auto column = [&](std::initializer_list<juce::Component *> tools)
 	{
@@ -215,27 +302,62 @@ void LanePhrase::resized()
 		}
 		area.removeFromRight(GAP);
 	};
+	const bool notes = target == instrument::NOTE_LANE;
+	const int first = juce::jmax(NOTES_HEIGHT, controls.getBottom() + GAP);
+	maximumHeight = getHeight() - BAR - DIVIDER - first;
+	const bool roomy = notes && maximumHeight >= CURVE_HEIGHT;
+	const bool split = roomy && selectedCurve != instrument::NOTE_LANE;
+	divider.setVisible(roomy);
+	selector.setVisible(roomy);
+	if (roomy)
+		selector.setChoice(split ? juce::String(knobs.control(selectedCurve).label) : juce::String("No curve"));
+	const int lane = split ? selectedCurve : target;
+	if (lane != instrument::NOTE_LANE && curve.getTarget() != lane)
+		curve.show(lane);
+	curve.showNotes(!split);
+	roll.setVisible(notes);
+	keys.setVisible(notes);
+	up.setVisible(notes);
+	curve.setVisible(!notes || split);
 	column({&open, &what});
 	column({&closer, &further, &fit});
 	const auto rightEdge = area.removeFromRight(BAR);
 	const auto under = area.removeFromBottom(BAR);
-	up.setBounds(rightEdge.withTrimmedBottom(BAR));
-	curve.setBounds(area);
+	if (roomy)
+	{
+		const int asked = ui.view.laneCurveHeights[static_cast<std::size_t>(track)].load();
+		const int height = juce::jlimit(CURVE_HEIGHT, maximumHeight, asked > 0 ? asked : area.getHeight() * 2 / 5);
+		curve.setBounds(area.removeFromBottom(height).withTrimmedLeft(KEYS));
+		divider.setBounds(area.removeFromBottom(DIVIDER).withLeft(GAP).withRight(getWidth() - GAP));
+		selector.setBounds(curve.getX() - controls.getWidth() - 2 * GAP, curve.getY(), controls.getWidth(), TOOLS);
+	}
+	else
+		curve.setBounds(area);
+	up.setBounds(rightEdge.withTop(area.getY()).withBottom(area.getBottom()));
 	keys.setBounds(area.removeFromLeft(KEYS));
 	roll.setBounds(area);
 	along.setBounds(under.withLeft(area.getX()));
+	if (shown.valid() && sheet.view().rowHeight <= 0.0f && roll.getHeight() > 0)
+		roll.fitPitch();
+	repaint();
 }
 
-void LanePhrase::chooseTarget()
+void LanePhrase::chooseTarget(bool below)
 {
+	const int selected = below ? selectedCurve : target;
 	juce::PopupMenu menu;
-	juce::PopupMenu::Item notes("Notes");
-	menu.addItem(notes.setID(NOTES_ID).setTicked(target == instrument::NOTE_LANE).setImage(MenuPill::menuIcon(NOTES_ICON)));
+	juce::PopupMenu::Item notes(below ? "No curve" : "Notes");
+	menu.addItem(notes.setID(NOTES_ID).setTicked(selected == instrument::NOTE_LANE).setImage(MenuPill::menuIcon(NOTES_ICON)));
 	menu.addSeparator();
-	knobs.fill(menu, sheet.drawn(), target);
-	menu.showMenuAsync(ui::choiceOptions(what, menu), [self = juce::Component::SafePointer<LanePhrase>(this)](int result)
+	knobs.fill(menu, sheet.drawn(), selected);
+	menu.showMenuAsync(ui::choiceOptions(below ? selector : what, menu), [self = juce::Component::SafePointer<LanePhrase>(this), below](int result)
 	{
-		if (self != nullptr && result != 0)
-			self->write(result == NOTES_ID ? static_cast<int>(instrument::NOTE_LANE) : result);
+		if (self == nullptr || result == 0)
+			return;
+		const int which = result == NOTES_ID ? static_cast<int>(instrument::NOTE_LANE) : result;
+		if (below)
+			self->selectCurve(which);
+		else
+			self->write(which);
 	});
 }

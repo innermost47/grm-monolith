@@ -75,6 +75,31 @@ namespace grmtest
 			p.arrange();
 			auto all = PhraseEvents::of(p);
 			bool ok = check(all.size() == 2 && all[0].target == LfoToot && near(all[0].from, 2.0) && near(all[0].to, 2.5) && all[1].target == LfoCall && all[1].from > 5.0 && all[1].to < 6.0, "a toot and a call are where they were put");
+			auto moved = p;
+			auto &call = moved.curve(LfoCall);
+			for (auto &point : call)
+				if (near(point.time, 5.2))
+					point.bend = 0.35f;
+			PhraseEvents::move(moved, PhraseEvents::extent(moved, all[1]), 1.0, 0.0f);
+			const auto gestures = PhraseEvents::of(moved);
+			ok &= check(gestures.size() == 2 && near(gestures[1].from, all[1].from - 4.0) && near(gestures[1].to, all[1].to - 4.0)
+				&& std::any_of(call.begin(), call.end(), [](const auto &point) { return near(point.time, 1.2) && near(point.bend, 0.35); }), "a call takes its bends and both slopes along");
+			PhraseEvents::write(moved, LfoToot, 4.0, 0.0f);
+			PhraseEvents::move(moved, all[0], 6.0, 0.0f);
+			const auto stopped = PhraseEvents::of(moved);
+			ok &= check(stopped.size() == 3 && stopped[0].to < 4.0 && near(stopped[1].from, 4.0), "the next toot stops the first");
+			auto edges = p;
+			PhraseEvents::move(edges, all[0], -2.0, 0.0f);
+			const auto first = PhraseEvents::of(edges);
+			ok &= check(first.size() == 2 && near(first.front().from, 0.0) && near(first.front().to, 0.5), "the first beat keeps the whole toot");
+			if (!first.empty())
+				PhraseEvents::move(edges, first.front(), 10.0, 0.0f);
+			const auto last = PhraseEvents::of(edges);
+			ok &= check(last.size() == 2 && near(last.front().from, 7.5) && near(last.front().to, 8.0), "the last beat keeps the whole toot");
+			moved.locked[LfoToot] = true;
+			const auto kept = moved;
+			PhraseEvents::move(moved, all[0], 0.0, 0.0f);
+			ok &= check(moved == kept, "a locked toot stays put");
 			PhraseEvents::remove(p, all[1], 0.0f);
 			PhraseEvents::remove(p, all[0], 0.0f);
 			p.arrange();

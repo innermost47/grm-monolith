@@ -4,6 +4,7 @@
 #include "../models/ui.hpp"
 #include "PhrasePainter.h"
 #include "Wheel.h"
+#include "../style/IconLibrary.h"
 
 namespace { constexpr double CLOSER = 1.55, ALONG = 0.12, UP = 0.25; } // for a notch: the zoom, the share of what is in sight
 
@@ -51,11 +52,47 @@ void PhraseBoard::paint(juce::Graphics &g)
 		g.fillRect(plot.withLeft(frame.x(sheet.view().selectionStart)).withRight(frame.x(sheet.view().selectionEnd)));
 	}
 	paintBoard(g);
+	if (displaysLock())
+	{
+		juce::Graphics::ScopedSaveState save(g);
+		g.reduceClipRegion(plot.toNearestInt());
+		constexpr float spacing = 18.0f;
+		g.setColour(juce::Colour(palette.goldLight).withAlpha(0.09f));
+		const auto clip = g.getClipBounds().toFloat();
+		const float first = spacing * std::floor((clip.getX() - plot.getHeight()) / spacing);
+		for (float left = first; left < clip.getRight(); left += spacing)
+			g.drawLine(left, plot.getBottom(), left + plot.getHeight(), plot.getY());
+		const bool compact = plot.getHeight() < 36.0f || plot.getWidth() < 120.0f;
+		auto badge = plot.reduced(3.0f).removeFromBottom(20.0f).removeFromRight(compact ? 20.0f : 68.0f);
+		g.setColour(juce::Colour(palette.obsidian).withAlpha(0.88f));
+		g.fillRoundedRectangle(badge, 5.0f);
+		const juce::Colour ink(palette.goldLight);
+		IconLibrary::getInstance().draw(g, ui::IconId::lockClosed, badge.removeFromLeft(20.0f).reduced(3.0f), ink);
+		if (!compact)
+		{
+			g.setColour(ink);
+			g.setFont(juce::FontOptions(ui::Typography{}.small));
+			g.drawText("Locked", badge, juce::Justification::centredLeft);
+		}
+	}
 	if (drawnPlayhead >= 0.0)
 	{
 		g.setColour(juce::Colour(sheet.recording ? palette.terracotta : palette.gold));
 		g.fillRect(frame.x(drawnPlayhead) - 0.75f, 0.0f, 1.5f, static_cast<float>(getHeight()));
 	}
+}
+
+bool PhraseBoard::keyPressed(const juce::KeyPress &key)
+{
+	const auto mods = key.getModifiers();
+	if (mods.isCommandDown() || mods.isCtrlDown() || mods.isAltDown())
+		return false;
+	const auto c = key.getTextCharacter();
+	const bool plus = c == '+' || key == juce::KeyPress::numberPadAdd || key.getKeyCode() == '+';
+	if (!plus && c != '-' && key != juce::KeyPress::numberPadSubtract && key.getKeyCode() != '-')
+		return false;
+	zoom(frame.area.getCentreX(), plus ? CLOSER : 1.0 / CLOSER);
+	return true;
 }
 
 void PhraseBoard::pan(const juce::MouseEvent &e)

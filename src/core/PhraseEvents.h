@@ -16,6 +16,8 @@ namespace instrument
 		static std::vector<PhraseEvent> of(const Phrase &phrase); // by kind, then by time
 		// At `at`, for as long as it usually lasts. `rest`: travel of its knob, which the curve keeps around it.
 		static void write(Phrase &phrase, int target, double at, float rest);
+		static PhraseEvent extent(const Phrase &phrase, PhraseEvent event);
+		static void move(Phrase &phrase, const PhraseEvent &span, double start, float rest);
 		static void remove(Phrase &phrase, const PhraseEvent &event, float rest);
 	};
 }

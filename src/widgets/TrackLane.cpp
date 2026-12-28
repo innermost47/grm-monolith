@@ -380,7 +380,6 @@ void TrackLane::resized()
 		curves->setBounds(getLocalBounds().removeFromBottom(curvesHeight()).withTrimmedLeft(LEFT));
 		curves->setColumns(steps.getX() - LEFT, steps.getRight() - LEFT);
 	}
-	written.setBounds(stepsArea().toNearestInt());
 	loop.setBounds(getLocalBounds().withHeight(laneHeight()).removeFromRight(trackHead::LOOP));
 	const int side = juce::jlimit(22, 34, laneHeight() / 3);
 	tellsState = laneHeight() >= THREE_ROWS;
@@ -393,6 +392,7 @@ void TrackLane::resized()
 	fold.setBounds(fold.getBounds().withRight(title.getX()));
 	patterns.setBounds(trackHead::WIDTH, title.getY(), trackHead::patternsWidth(getWidth()), line); // at the top, beside the name
 	tools.setBounds(patterns.getBounds().withTop(patterns.getBottom() + EDGE).withBottom(juce::jmin(laneHeight() - EDGE, patterns.getBottom() + EDGE + TOOLS)));
+	written.place(stepsArea().toNearestInt(), tools.getBounds());
 	instrument.setBounds(tellsState ? names : title);
 	auto row = head.withTrimmedLeft(8).withTrimmedTop(tellsState ? 3 : 0).withHeight(side);
 	std::vector<juce::Component *> buttons;

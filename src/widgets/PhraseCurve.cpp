@@ -64,7 +64,8 @@ void PhraseCurve::paintBoard(juce::Graphics &g)
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-		g.drawText(sheet.isLocked(target) ? "Locked" : "Its movement is drawn here", plotArea(), juce::Justification::centred);
+		if (!displaysLock())
+			g.drawText("Its movement is drawn here", plotArea(), juce::Justification::centred);
 		return;
 	}
 	PhrasePainter::curve(g, frame, p, target, sheet.ink().brighter(0.2f), 1.8f, true);
@@ -314,6 +315,8 @@ void PhraseCurve::showMenu(juce::Point<float> position)
 
 bool PhraseCurve::keyPressed(const juce::KeyPress &key)
 {
+	if (PhraseBoard::keyPressed(key))
+		return true;
 	const int code = key.getKeyCode();
 	if (const auto wanted = clipActOf(key))
 		act(*wanted);

@@ -61,8 +61,9 @@ namespace instrument
 		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
 		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
 		std::atomic<int> openTracks{0}; // of the sequencer (OpenTracks)
+		std::array<std::atomic<int>, NUM_MODULES> laneCurveHeights{}; // embedded automation, px per track, zero for automatic
 		mutable std::mutex rollMutex;
-		std::map<PatternId, PhraseView> rollViews;
+		std::map<PatternId, PhraseView> rollViews, laneViews; // full editor and embedded sequencer have independent zoom
 		RoomFraming room;
 		Look look;
 

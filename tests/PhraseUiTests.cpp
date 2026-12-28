@@ -5,12 +5,14 @@
 #include "core/GestureTargets.h"
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
+#include "core/PhraseEvents.h"
 #include "core/ViewMemory.h"
 #include "core/ProjectManager.h"
 #include "support/EditorHarness.hpp"
 #include "widgets/PianoLayout.h"
 #include "widgets/ParamKnob.h"
 #include "widgets/PhraseEditor.h"
+#include "widgets/LanePhrase.h"
 #include "widgets/QuantizePanel.h"
 #include "widgets/SequencerDock.h"
 #include <cmath>
@@ -46,12 +48,46 @@ namespace
 		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
 		if (!rack || !roll || roll->sings() != drone)
 			return check(false, "the requested roll is in sight");
+		const auto span = [roll] { return roll->getFrame().end - roll->getFrame().start; };
+		const double wide = span();
+		roll->grabKeyboardFocus();
+		check(roll->keyPressed(juce::KeyPress('=', juce::ModifierKeys::shiftModifier, '+')) && span() < wide
+			&& roll->keyPressed(juce::KeyPress('-')) && near(span(), wide), "keyboard zoom in both directions");
+		if (drone)
+		{
+			const auto id = data.shown(0);
+			auto phrase = data.phrases.edit(id);
+			instrument::PhraseEvents::write(phrase, instrument::LfoToot, 2.0, 0.0f);
+			data.phrases.set(id, phrase);
+			frames(editor);
+			const auto tag = [roll](double time) { return juce::Point<float>(roll->x(time + 0.25), roll->getFrame().area.getY() + 3.0f); };
+			dragMouse(*roll, tag(2), tag(4));
+			const auto moved = data.phrases.edit(id);
+			const auto events = instrument::PhraseEvents::of(moved);
+			check(events.size() == 1 && near(events.front().from, 4.0) && near(events.front().to, 4.5)
+				&& moved.curve(instrument::LfoPitch) == phrase.curve(instrument::LfoPitch), "the toot moves by its tag without drawing pitch");
+			check(processor->edits().move(false) && data.phrases.edit(id) == phrase, "one undo restores the entire event");
+			frames(editor);
+			check(processor->edits().move(true) && data.phrases.edit(id) == moved, "one redo moves the event again");
+			frames(editor);
+			dragMouse(*roll, tag(4), tag(2));
+			const auto back = instrument::PhraseEvents::of(data.phrases.edit(id));
+			check(back.size() == 1 && near(back.front().from, 2.0), "the tag moves back too");
+			phrase.locked[instrument::LfoToot] = true;
+			data.phrases.set(id, phrase);
+			frames(editor);
+			dragMouse(*roll, tag(2), tag(4));
+			check(data.phrases.edit(id) == phrase, "a locked tag blocks both movement and pitch drawing");
+		}
 		constexpr int target = instrument::LfoTongue;
 		rack->add(target);
 		const auto lane = [&](int t) { return named<PhraseCurve>(*rack, "Phrase curve " + juce::String(t)); };
 		auto *board = lane(target);
 		if (!board)
 			return check(false, "the automation board opens");
+		board->grabKeyboardFocus();
+		check(board->keyPressed(juce::KeyPress(juce::KeyPress::numberPadAdd)) && span() < wide
+			&& board->keyPressed(juce::KeyPress(juce::KeyPress::numberPadSubtract)) && near(span(), wide), "the keypad zooms both boards together");
 		const auto points = [&] { return data.phrases.edit(data.shown(0)).curve(target); };
 		const auto at = [&](double t, float v) { return juce::Point<float>(board->x(t), board->getFrame().y(v)); };
 		dragMouse(*board, at(2, 0.1f), at(10, 0.1f));
@@ -133,6 +169,52 @@ namespace
 		openAside(reopened);
 		auto *again = enterRoll(reopened, 0) ? named<PhraseRoll>(reopened, "Phrase notes") : nullptr;
 		check(again && restored(again->getFrame()), "a new window finds the same scale");
+		press(reopened, "Close");
+		frames(reopened);
+		auto *laneRoll = named<LanePhrase>(reopened, "m1_lane_phrase");
+		if (!laneRoll)
+			return check(false, "the embedded roll opens");
+		const auto enlarge = [](LanePhrase &lane) { lane.setSize(lane.getWidth(), 380); };
+		enlarge(*laneRoll);
+		press(*laneRoll, "m1_fit_phrase");
+		press(*laneRoll, "m1_zoom_in");
+		auto &embedded = static_cast<PhraseRoll &>(laneRoll->board());
+		embedded.shiftPitch(1.0);
+		const auto framing = embedded.getFrame();
+		const auto sameZoom = [&](const ui::PhraseFrame &f)
+		{
+			return near(f.start, framing.start) && near(f.end, framing.end) && std::abs(f.rowHeight() - framing.rowHeight()) < 0.01f
+				&& std::abs(f.low + f.high - framing.low - framing.high) < 0.01;
+		};
+		laneRoll->selectCurve(target);
+		auto *grip = named<DockGrip>(*laneRoll, "m1_automation_divider");
+		if (!grip)
+			return check(false, "embedded automation can be resized");
+		pullMouse(*grip, {0.0f, 32.0f});
+		const int savedHeight = laneRoll->board().getHeight();
+		laneRoll->selectCurve(instrument::NOTE_LANE);
+		check(project.saveAs(file.getFile()), "save the embedded roll separately");
+		laneRoll->selectCurve(target);
+		pullMouse(*grip, {0.0f, -20.0f});
+		check(laneRoll->board().getHeight() != savedHeight, "change the automation height after saving");
+		laneRoll->selectCurve(instrument::NOTE_LANE);
+		press(*laneRoll, "m1_zoom_in");
+		check(!sameZoom(embedded.getFrame()) && project.open(file.getFile()), "change the embedded zoom and reopen the same project");
+		frames(reopened);
+		enlarge(*laneRoll);
+		check(sameZoom(embedded.getFrame()), "the embedded roll reloads its scale at the same pattern");
+		GrmMonolithPluginEditor next(*processor);
+		openAside(next);
+		frames(next);
+		auto *fresh = named<LanePhrase>(next, "m1_lane_phrase");
+		if (fresh)
+			enlarge(*fresh);
+		check(fresh && sameZoom(fresh->board().getFrame()), "the embedded roll keeps its scale in a fresh window");
+		if (fresh)
+		{
+			fresh->selectCurve(target);
+			check(fresh->board().getHeight() == savedHeight, "the project restores the dragged automation height");
+		}
 	}
 
 	// The notes tell what they do, and are changed there: their velocity, and the knobs for as long as they last.
@@ -326,7 +408,7 @@ int main()
 	key('D', juce::ModifierKeys::commandModifier);
 	key('X', juce::ModifierKeys::commandModifier);
 	key('V', juce::ModifierKeys::commandModifier);
-	check(now() == closed && all == 4 && question(editor) == nullptr, "locked, the notes are taken and copied, and nothing changes them");
+	check(roll->displaysLock() && now() == closed && all == 4 && question(editor) == nullptr, "locked, the notes are taken and copied, and nothing changes them");
 	lock->setToggleState(false, juce::sendNotificationSync);
 	key('A', juce::ModifierKeys::commandModifier);
 	key(juce::KeyPress::escapeKey);
@@ -625,7 +707,7 @@ int main()
 		lock->setToggleState(true, juce::sendNotificationSync);
 		dragMouse(*board, at(1.0, 0.9f), at(7.0, 0.1f));
 		press(editor, "Delete the curve");
-		check(tongue() == kept && question(editor) == nullptr, "locked, neither the pencil nor the cross touches it");
+		check(board->displaysLock() && tongue() == kept && question(editor) == nullptr, "locked, neither the pencil nor the cross touches it");
 		lock->setToggleState(false, juce::sendNotificationSync);
 		away->setToggleState(true, juce::sendNotificationSync);
 		check(!board->isVisible() && rack->isVisible() && tongue() == kept, "all of them are put away at once, and still there");
