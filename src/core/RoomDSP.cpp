@@ -181,6 +181,16 @@ namespace instrument
 			settle(); // it takes its new shape in its sleep
 	}
 
+	// Glide the direct path and the reflected paths together. The solver owns the air filter.
+	void RoomDSP::move(int module, double metres, double sampleRate)
+	{
+		cfg.direct_gain[module] = 1.0 / metres;
+		cfg.direct_len[module] = metres / SPEED_OF_SOUND * sampleRate;
+		keys.move(module, metres, cfg.direct_len[module], cfg.images[module]);
+		for (int side = 0; side < 2; ++side)
+			direct.move(2 * module + side, cfg.direct_len[module]);
+	}
+
 	void RoomDSP::process(const SpotSignals &in, double &l, double &r, SpotSignals *meters)
 	{
 		if (meters)

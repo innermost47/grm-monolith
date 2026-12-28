@@ -76,8 +76,10 @@ void GesturePicker::show(int other)
 		if ((controls.owns(suffix) && controls.view(suffix).heard) || routing.owner(other, t) >= 0)
 			add(t, std::make_unique<TargetSwitch>(other, gestureNames::knob(ui.modules, other, t), gestureNames::icon(ui.modules, other, t)));
 	}
+	if (!controls.bodyOff() || routing.owner(other, instrument::LfoDistance) >= 0)
+		add(instrument::LfoDistance, std::make_unique<TargetSwitch>(other, gestureNames::knob(ui.modules, other, instrument::LfoDistance), gestureNames::icon(ui.modules, other, instrument::LfoDistance)));
 	if (!controls.bodyOff())
-		for (int t = instrument::LfoRateBase; t < instrument::LFO_TARGET_COUNT; ++t)
+		for (int t = instrument::LfoRateBase; t < instrument::LfoDistance; ++t)
 		{
 			auto number = std::make_unique<juce::TextButton>(juce::String(1 + (t - instrument::LfoRateBase) % instrument::LFOS_PER_MODULE));
 			number->setColour(juce::TextButton::buttonColourId, juce::Colour(ui::palette().charcoalDark));

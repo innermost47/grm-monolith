@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <algorithm>
 #include "core/CoreConstants.hpp"
 #include "core/RoomGeometry.h"
 #include "models/RoomConfig.hpp"
@@ -15,6 +16,8 @@ namespace instrument
 	{
 	public:
 		// A module's pan as the direction it stands in: radians, 0 straight ahead, positive to the right.
+		static double movingPan(double pan, double amount) { return std::clamp(pan + amount * LFO_PAN_DEPTH, -1.0, 1.0); }
+		static double movingDistance(double metres, double amount) { return std::clamp(metres * (1.0 + amount * LFO_RATIO_DEPTH), ROOM_SOURCE_DISTANCE_MIN, ROOM_SOURCE_DISTANCE_MAX); }
 		static double azimuth(double pan);
 		// The pan a direction is heard at: its azimuth, folded from behind to the front (a pan has no depth).
 		static double pan(double azimuth);

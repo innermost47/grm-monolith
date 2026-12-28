@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "style/Skins.h"
+#include "core/InputConstants.hpp"
 #include "models/ui.hpp"
 
 namespace
@@ -62,5 +63,7 @@ const ui::Palette &ui::modulePalette(int module) { return Skins::ofModule(module
 juce::Colour ui::moduleColour(int module)
 {
 	const auto &colours = Skins::ofModule(module).modules;
-	return juce::Colour(colours[static_cast<std::size_t>(module) % colours.size()]);
+	// The two unseated tracks have no strip. Reserve the second half of every skin for inputs.
+	const int index = instrument::input::external(module) ? instrument::NUM_MODULES + module - instrument::place::FIRST_INPUT : module;
+	return juce::Colour(colours[static_cast<std::size_t>(index) % colours.size()]);
 }

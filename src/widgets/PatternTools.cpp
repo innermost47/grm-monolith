@@ -14,8 +14,7 @@ namespace
 }
 
 PatternTools::PatternTools(UiContext &context, int module)
-	: ui(context), rides(context.processor.getSequencerData().tracks[static_cast<std::size_t>(module)].draw.wave),
-	  joined(context.processor.getSequencerData().tracks[static_cast<std::size_t>(module)].draw.joins), copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
+	: ui(context), track(module), copy(ui::IconId::copySimple, "Copy this pattern, to paste it in another one, on any track, in any scene"), paste(ui::IconId::clipboard, "Paste a whole pattern over this one"),
 	  clone(ui::IconId::duplicate, "Clone this pattern into the next free one"), dice(ui::IconId::stepsDice, "Draw at random, in the key below"), clear(ui::IconId::eraser, "Clear this pattern"),
 	  key(context, instrument::ParameterRegistry::modulePrefix(module)), rules(context, module),
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
@@ -49,8 +48,16 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(down, "pattern_down", moves(-1));
 	add(up, "pattern_up", moves(1));
 	add(octaveUp, "pattern_octave_up", moves(instrument::OCTAVE_SEMITONES));
-	add(wave, "dice_rides", [this] { rides.store(!rides.load()); frame(0.0); });
-	add(joins, "dice_joins", [this] { joined.store(!joined.load()); frame(0.0); });
+	const auto toggle = [this](auto field)
+	{
+		return [this, field]
+		{
+			rules.edit([field](auto &options) { auto &flag = options.*field; flag.store(!flag.load()); });
+			frame(0.0);
+		};
+	};
+	add(wave, "dice_rides", toggle(&instrument::DrawRules::wave));
+	add(joins, "dice_joins", toggle(&instrument::DrawRules::joins));
 	MidiButtonMenu::attach(context, joins, instrument::midibutton::Join + module);
 	intensity.getHigh().setCaption("Dice intensity");
 	intensity.getHigh().getSlider().setTooltip("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");
@@ -59,7 +66,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	addAndMakeVisible(intensity);
 	intensity.setMover([this, module]() -> std::optional<float>
 	{
-		if (!rides.load())
+		if (!draw().wave.load())
 			return {};
 		return static_cast<float>(ui.processor.diceWave().intensity(module));
 	});
@@ -67,15 +74,18 @@ PatternTools::PatternTools(UiContext &context, int module)
 	frame(0.0);
 }
 
+instrument::DrawRules &PatternTools::draw() const { return ui.processor.getSequencerData().drawOf(track); }
+
 PatternTools::~PatternTools() { ui.frames.remove(this); }
 
 void PatternTools::frame(double)
 {
-	if (wave.getToggleState() != rides.load())
-		wave.setToggleState(rides.load(), juce::dontSendNotification);
-	intensity.useLow(rides.load());
-	if (joins.getToggleState() != joined.load())
-		joins.setToggleState(joined.load(), juce::dontSendNotification);
+	const auto &options = draw();
+	if (wave.getToggleState() != options.wave.load())
+		wave.setToggleState(options.wave.load(), juce::dontSendNotification);
+	intensity.useLow(options.wave.load());
+	if (joins.getToggleState() != options.joins.load())
+		joins.setToggleState(options.joins.load(), juce::dontSendNotification);
 }
 
 void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)

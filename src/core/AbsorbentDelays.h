@@ -22,10 +22,11 @@ namespace instrument
 			buffers[i].prepare(std::max(capacity, static_cast<int>(minLength)));
 			shortest[i] = minLength;
 		}
+		void move(int i, double length) { lengthTarget[i] = std::clamp(length, shortest[i], buffers[i].longest()); }
 		// Where a prepared delay goes: its length and its loss.
 		void configure(int i, double length, const LineLoss &loss)
 		{
-			lengthTarget[i] = std::clamp(length, shortest[i], buffers[i].longest());
+			move(i, length);
 			gainTarget[i] = loss.gain;
 			losses.configure(i, loss);
 		}

@@ -16,6 +16,7 @@ public:
 	~RoomPlan() override;
 
 	juce::Point<float> placeOf(int module) const;
+	float inputLevel(int input) const { return sources[static_cast<std::size_t>(instrument::NUM_MODULES + input)].level; }
 	void zoom(float factor); // around the listener, or the middle when they are out of sight
 	void frameModules();	 // the listener, the modules and some floor around them
 	void showWhole();
@@ -36,8 +37,9 @@ private:
 	struct Source
 	{
 		std::atomic<float> *pan, *distance;
-		float shownPan = -9.0f, shownDistance = -1.0f;
 		bool lit = false;
+		float level = 0.0f;
+		juce::Point<float> last{};
 	};
 	void frame(double elapsedSeconds) override;
 	void measure(); // the walls, for the size of the room

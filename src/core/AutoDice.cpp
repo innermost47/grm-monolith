@@ -9,7 +9,7 @@ namespace instrument
 {
 	namespace
 	{
-		bool rides(const SequencerData &data, int track) { return data.tracks[static_cast<std::size_t>(track)].draw.wave.load(); }
+		bool rides(const SequencerData &data, int track) { return data.drawOf(track).wave.load(); }
 	}
 
 	AutoDice::Tracks AutoDice::thrown() const
@@ -35,7 +35,7 @@ namespace instrument
 		const auto all = thrown();
 		if (std::none_of(all.begin(), all.end(), [&data](int track) { return rides(data, track); }))
 			for (const int track : all)
-				data.tracks[static_cast<std::size_t>(track)].draw.wave.store(true);
+				data.drawOf(track).wave.store(true);
 		Tracks blank;
 		for (const int track : all)
 			if (!data.isEdited(data.shown(track)))
@@ -59,6 +59,7 @@ namespace instrument
 		for (int i = 0; i < drawn; ++i)
 		{
 			const int track = all[static_cast<std::size_t>((next + i) % count)];
+			pending[static_cast<std::size_t>(track)] = processor.getSequencerData().shown(track);
 			waiting |= 1u << track;
 			loops[static_cast<std::size_t>(track)].restart({LoopWatch::ofTrack(processor.getSequencerData(), track).place});
 		}
@@ -71,6 +72,15 @@ namespace instrument
 		const bool stopped = std::exchange(sounded, data.isHeard()) && !sounded;
 		if (data.waveRest.exchange(false) || (stopped && data.waveStops.load()))
 			wave.rest();
+		if (const auto loaded = data.diceSession.load(); session != loaded)
+		{
+			session = loaded;
+			wave.forget();
+			running = data.diceAuto.load();
+			series = processor.edits().newSeries();
+			bars = next = waiting = 0;
+			bar.restart(LoopWatch::ofBar(data));
+		}
 		if (!data.diceAuto.load())
 		{
 			running = false;
@@ -93,7 +103,7 @@ namespace instrument
 			if ((waiting >> t & 1u) != 0 && loops[static_cast<std::size_t>(t)].due(LoopWatch::ofTrack(data, t)) && !busy)
 			{
 				waiting &= ~(1u << t);
-				if (const auto all = thrown(); std::find(all.begin(), all.end(), t) != all.end()) // a hand may have written there since
+				if (const auto all = thrown(); pending[static_cast<std::size_t>(t)] == data.shown(t) && std::find(all.begin(), all.end(), t) != all.end()) // a hand may have written there since
 					due.push_back(t);
 			}
 		draw(due);

@@ -31,6 +31,7 @@ namespace instrument
 		void applyConfig(const RoomConfig &config);
 		// The same room, dry unless `heard`; its modules then leave as they are, whatever their distance.
 		void applyConfig(const RoomConfig &config, bool heard);
+		void move(int module, double metres, double sampleRate);
 		void process(const SpotSignals &in, double &l, double &r, SpotSignals *meters = nullptr);
 		RoomKeyRenderer &keyRenderer() { return keys; }
 		// The spots it still listens to: what has left one goes on to the listener, though nobody stands there any more.

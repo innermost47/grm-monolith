@@ -35,7 +35,8 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	UiContext &ui;
-	std::atomic<bool> &rides, &joined;
+	const int track;
+	instrument::DrawRules &draw() const;
 	static constexpr int COLUMNS = 6, ROWS = 3;
 	int rows() const;
 	juce::Rectangle<int> cell(int row, int column) const;

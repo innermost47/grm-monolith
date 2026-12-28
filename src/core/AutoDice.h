@@ -26,6 +26,8 @@ namespace instrument
 		DiceWave &wave;
 		LoopWatch bar;
 		std::array<LoopWatch, SEQ_TRACKS> loops;
+		unsigned session = 0;
+		std::array<PatternId, SEQ_TRACKS> pending{};
 		unsigned waiting = 0; // for their loop to turn, one bit each
 		int bars = 0, next = 0, series = 0;
 		bool running = false, sounded = false;

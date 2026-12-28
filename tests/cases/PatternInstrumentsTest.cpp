@@ -71,8 +71,8 @@ namespace grmtest
 					aligned &= defs[InstrumentKnobs::of(m)[i]].id == ParameterRegistry::modulePrefix(m) + InstrumentKnobs::suffixes()[i];
 			}
 			bool ok = check(aligned, "the knobs of an instrument are the same ones, in the same order, in every module");
-			ok &= check(InstrumentKnobs::moduleOf(place("m3_tension")) == 2 && InstrumentKnobs::moduleOf(place("m3_pan")) == -1 && InstrumentKnobs::moduleOf(place("m3_out_mix")) == -1,
-						"a string's tension belongs to the instrument, its place and its fader to the module");
+			ok &= check(InstrumentKnobs::moduleOf(place("m3_tension")) == 2 && InstrumentKnobs::moduleOf(place("m3_pan")) == 2 && InstrumentKnobs::moduleOf(place("m3_out_mix")) == 2,
+						"tension, place and fader all belong to the pattern");
 			auto sound = plain();
 			const auto before = sound.values;
 			sound.values[place("m2_tension")] += 5.0f;
@@ -170,7 +170,7 @@ namespace grmtest
 			auto whole = linked, rung = linked;
 			Set::put(whole, 0, strings);
 			Set::put(rung, 0, bell);
-			ok &= check(sounds.version(0) != version && whole.values[place("m1_tension")] == 91.0f && rung.values[place("m1_tension")] != 91.0f, "a knob turned is turned in the other scene of the template, on the same instrument alone");
+			ok &= check(sounds.version(0) != version && whole.values[place("m1_tension")] != 91.0f && rung.values[place("m1_tension")] != 91.0f, "a knob turned leaves the patterns of another scene alone");
 			sounds.place(0, pick(turned, 0, GEOM_PLATE, 0b11));
 			ok &= check(bodyOf(*sounds.get(0), 0) == GEOM_PLATE && bodyOf(*sounds.get(1), 0) == GEOM_STRING, "an instrument chosen in one is not chosen in the other");
 

@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "core/AppFolders.h"
 #include "core/NetworkSolver.h"
+#include "core/InstrumentKnobs.h"
 #include "core/ParameterRegistry.h"
 #include "core/SessionState.h"
 #include "core/SceneBank.h"
@@ -250,6 +251,8 @@ void GrmMonolithAudioProcessor::followTake()
 void GrmMonolithAudioProcessor::followRolls()
 {
 	const juce::ScopedLock guard(sessionLock);
+	if (!soundSync->followsSelection())
+		syncSceneSound();
 	rolls.follow();
 }
 
@@ -303,7 +306,7 @@ void GrmMonolithAudioProcessor::writeSound(const instrument::SceneSound& sound)
 	const auto& defs = instrument::ParameterRegistry::definitions();
 	for (size_t i = 0; i < defs.size() && i < sound.values.size(); ++i)
 	{
-		if (defs[i].session)
+		if (defs[i].session && instrument::InstrumentKnobs::moduleOf(i) < 0)
 			continue;
 		if (auto* param = apvts.getParameter(defs[i].id))
 			param->setValueNotifyingHost(param->convertTo0to1(sound.values[i]));
@@ -715,8 +718,9 @@ std::unique_ptr<juce::XmlElement> GrmMonolithAudioProcessor::sessionXml(bool wor
 		juce::XmlElement ofSession(apvts.state.getType().toString());
 		inputs.write(ofSession);
 		monitoring.write(ofSession);
-		for (const auto &def : instrument::ParameterRegistry::definitions())
-			if (def.session)
+		const auto &defs = instrument::ParameterRegistry::definitions();
+		for (size_t i = 0; i < defs.size(); ++i)
+			if (const auto &def = defs[i]; def.session && instrument::InstrumentKnobs::moduleOf(i) < 0)
 			{
 				auto *param = ofSession.createNewChildElement(instrument::APVTS_PARAM_TAG);
 				param->setAttribute(instrument::APVTS_PARAM_ID, juce::String(def.id));

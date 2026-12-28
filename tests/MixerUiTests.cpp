@@ -37,7 +37,13 @@ namespace
 		processor->prepareToPlay(48000.0, block);
 		juce::AudioBuffer<float> buffer(2 * input::COUNT, block);
 		juce::MidiBuffer midi;
-		bool active = true;
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		showView(*processor, editor, MainView::Room);
+		auto *plan = named<RoomPlan>(editor, "Room plan");
+		if (!plan)
+			return false;
+		bool active = plan->inputLevel(0) == 0.0f;
 		for (bool visible : {false, true})
 		{
 			processor->showMeters(visible);
@@ -56,9 +62,19 @@ namespace
 			std::printf("  Four stereo inputs, 48 kHz, 256 frames, mixer %s: median %.1f us\n", visible ? "visible" : "hidden", times[blocks / 2]);
 			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
 				active &= processor->getModulePeakL(p) > 0.f && processor->getModulePeakR(p) > 0.f;
+			frames(editor);
+			for (int c = 0; c < input::COUNT; ++c)
+				active &= plan->inputLevel(c) > 0.0f;
 		}
+		const float lit = plan->inputLevel(0);
+		for (int b = 0; b < blocks; ++b)
+		{
+			buffer.clear();
+			processor->processBlock(buffer, midi);
+		}
+		frames(editor, 30);
 		processor->releaseResources();
-		return active;
+		return active && plan->inputLevel(0) < lit;
 	}
 
 	bool protectsSends(int rate)
@@ -307,6 +323,25 @@ int main(int argc, char **argv)
 	if (plan)
 	{
 		plan->frameModules();
+		for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
+			for (int i = 0; i < p; ++i)
+				if (i < NUM_MODULES || input::external(i))
+					check(ui::moduleColour(p) != ui::moduleColour(i), "an input has its own colour on the floor and strip");
+		const auto home = plan->placeOf(0);
+		grmtest::editor::set(processor->getAPVTS(), "m1_lfo_target", LfoDistance);
+		grmtest::editor::set(processor->getAPVTS(), "m1_lfo_depth", 1.0f);
+		grmtest::editor::set(processor->getAPVTS(), "m1_2_lfo_target", LfoPan);
+		grmtest::editor::set(processor->getAPVTS(), "m1_2_lfo_depth", 1.0f);
+		bool moved = false;
+		for (int frame = 0; frame < 12; ++frame)
+		{
+			frames(editor);
+			moved |= plan->placeOf(0).getDistanceFrom(home) > 1.0f;
+		}
+		grmtest::editor::set(processor->getAPVTS(), "m1_lfo_depth", 0.0f);
+		grmtest::editor::set(processor->getAPVTS(), "m1_2_lfo_depth", 0.0f);
+		frames(editor);
+		check(moved && plan->placeOf(0).getDistanceFrom(home) < 0.1f, "the room follows modulation and returns to the untouched position");
 		for (int i = 0; i < input::COUNT; ++i)
 		{
 			const auto spot = plan->placeOf(NUM_MODULES + i);
@@ -376,7 +411,7 @@ int main(int argc, char **argv)
 	check(params && processor->restore(*legacy) && value("m7_source") == 1.f && value("m9_source") == 0.f && value("m10_source") == 0.f &&
 		  value("coup_1_10") == 0.f && processor->inputNames().label(place::COUNT - 1) == "Audio In 4", "an older project opens with both new inputs off");
 	const auto off = listen(0, 0, false, false, 0.f);
-	check(meterLoad(), "four stereo inputs are metered together");
+	check(meterLoad(), "four stereo inputs light the floor with or without the mixer and dim at rest");
 	const auto mono = listen(1, 0, false, false, 0.f);
 	const auto compressed = listen(1, 0, false, false, 1.f);
 	const auto stereo = listen(0, input::source(2, true), false, false, 0.f);

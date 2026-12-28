@@ -29,8 +29,8 @@ namespace instrument
 		Lineup lineup(const Patterns &patterns) const;
 
 		std::optional<SceneSound> get(int scene) const;
-		// Gives a scene this sound, whose knobs were turned: the scenes that use the same preset follow, as far as they have the
-		// instrument that changed. Scenes whose sound does not change keep their version.
+		// Gives a scene this sound, whose knobs were turned: only global controls follow across the same preset.
+		// Module parameters belong to patterns. Scenes whose sound does not change keep their version.
 		void set(int scene, const SceneSound &sound);
 		// The same, of a sound that was chosen, pasted or read: it is for this scene alone.
 		void place(int scene, const SceneSound &sound);
@@ -49,7 +49,7 @@ namespace instrument
 
 	private:
 		void keep(int scene, const SceneSound &sound); // under the lock
-		void updateLinked(const SceneSound &before, const SceneSound &sound, int except);
+		void updateLinked(const SceneSound &sound, int except);
 		mutable std::mutex lock;
 		std::array<SceneSound, SEQ_SCENES> sounds;
 		std::array<std::atomic<std::uint32_t>, SEQ_SCENES> versions{};

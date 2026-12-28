@@ -149,7 +149,7 @@ namespace instrument
 		processor.alignSound(state);
 		const KnobsHold::Writing writing(processor.getSequencerData().knobs);
 		for (size_t i = 0; i < defs.size(); ++i)
-			if (!defs[i].session)
+			if (!defs[i].session || InstrumentKnobs::moduleOf(i) >= 0)
 				write(i, state.values[i]);
 		processor.instrumentNames().set(state.names);
 		processor.knobRests().set(state.rests);
@@ -187,6 +187,7 @@ namespace instrument
 	{
 		auto sound = processor.currentSound();
 		PatternInstruments::restore(sound, state, shown.track);
+		sound.dirty = state.dirty;
 		lookAt(state, shown);
 		wear(std::move(sound));
 	}
@@ -232,12 +233,19 @@ namespace instrument
 		if (before.sound.values[i] == after.values[i])
 			return;
 		const auto shown = module >= 0 ? before.shown[static_cast<size_t>(module)] : PatternId{};
-		const bool picked = module >= 0 && (InstrumentKnobs::picked(before.sound.values, after.values) >> module & 1u) != 0;
-		if (picked)
+		bool picked = false;
+		if (module >= 0)
+		{
 			pick(before, after, 1u << module);
+			// A new assignment needs the whole part on undo. Otherwise restore only this
+			// knob, leaving any concurrent host changes on the same module untouched.
+			const auto m = static_cast<std::size_t>(module);
+			picked = !(before.sound.instruments[m] == after.instruments[m]) ||
+					 (InstrumentKnobs::picked(before.sound.values, after.values) & (1u << module)) != 0;
+		}
 		record([this, before = std::move(before.sound), after = std::move(after), index, scene = before.scene, shown, picked](bool redo)
 		{
-			if (!ParameterRegistry::definitions()[static_cast<size_t>(index)].session)
+			if (shown.valid() || !ParameterRegistry::definitions()[static_cast<size_t>(index)].session)
 				select(scene);
 			if (picked)
 				bringBack(redo ? after : before, shown);
@@ -287,7 +295,7 @@ namespace instrument
 		if (before.sound == after)
 			return;
 		if (!whole)
-			pick(before, after, picked | InstrumentKnobs::picked(before.sound.values, after.values));
+			pick(before, after, picked | InstrumentKnobs::changed(before.sound, after));
 		record([this, before = std::move(before.sound), after = std::move(after), scene = before.scene, shown = before.shown](bool redo)
 		{
 			select(scene);

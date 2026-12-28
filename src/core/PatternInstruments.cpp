@@ -30,15 +30,6 @@ namespace instrument
 				if (places[i] < values.size())
 					values[places[i]] = part[i];
 		}
-
-		// Whether they are the same instrument, whatever its knobs have become.
-		bool alike(const SceneSound &sound, int module, const ModulePart &a, const ModulePart &b)
-		{
-			auto one = sound, other = sound;
-			PatternInstruments::put(one, module, a);
-			PatternInstruments::put(other, module, b);
-			return InstrumentKnobs::picked(one.values, other.values) == 0;
-		}
 	}
 
 	ModulePart PatternInstruments::take(const SceneSound &sound, int module)
@@ -164,14 +155,12 @@ namespace instrument
 		sweep(all);
 	}
 
-	void PatternInstruments::bring(SceneSound &sound, int module, int pattern, const ModulePart &part, unsigned written, int shared)
+	void PatternInstruments::bring(SceneSound &sound, int module, int pattern, const ModulePart &part, unsigned written)
 	{
 		auto &all = of(sound, module);
 		int number = -1;
-		if (const auto still = find(sound, module, shared); still && needs(all, shared, written, pattern) && alike(sound, module, *still, part))
-			number = shared;
 		for (int n = 0; number < 0 && n < SEQ_PATTERNS; ++n)
-			if (const auto one = find(sound, module, n); one && one->sameAs(part))
+			if (const auto one = find(sound, module, n); one && *one == part)
 				number = n;
 		if (number < 0)
 		{

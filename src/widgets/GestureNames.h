@@ -9,13 +9,15 @@
 // How the window names what a gesture moves.
 namespace gestureNames
 {
-	inline bool isGesture(int target) { return target >= instrument::LfoRateBase; }
+	inline bool isGesture(int target) { return target >= instrument::LfoRateBase && target < instrument::LfoDistance; }
 
 	// As its own module calls it.
 	inline juce::String knob(const ModuleViews &modules, int module, int target)
 	{
 		if (target == instrument::LfoNone)
 			return "Nothing";
+		if (target == instrument::LfoDistance)
+			return "Distance";
 		if (isGesture(target))
 			return "Gesture " + juce::String(1 + (target - instrument::LfoRateBase) % instrument::LFOS_PER_MODULE) + (target < instrument::LfoDepthBase ? " pace" : " reach");
 		return modules.of(module).view(instrument::ParameterRegistry::lfoTargetSuffix(target)).label;
@@ -34,6 +36,8 @@ namespace gestureNames
 	{
 		if (target == instrument::LfoNone)
 			return "target-none.svg";
+		if (target == instrument::LfoDistance)
+			return "target-size.svg";
 		return isGesture(target) ? "wave-sine.svg" : ui::targetIcon(modules.of(module).view(instrument::ParameterRegistry::lfoTargetSuffix(target)).meaning);
 	}
 

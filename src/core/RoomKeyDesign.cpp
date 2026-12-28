@@ -68,6 +68,8 @@ namespace instrument
 	{
 		auto placed = stands;
 		placed.count = NUM_MODULES;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			map.reference[m] = stands.at[static_cast<std::size_t>(m)].distance;
 		RoomConfig scratch;
 		for (int k = 0; k <= ROOM_KEY_INTERVALS; ++k)
 		{

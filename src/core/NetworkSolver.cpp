@@ -523,7 +523,7 @@ namespace instrument
 			if (!finiteImages(r.images[m]))
 				return false;
 		}
-		if (model.roomKeys.enabled)
+		if (model.roomKeys.enabled || model.roomKeys.moving)
 		{
 			if (!finite({model.roomKeys.depth}))
 				return false;
@@ -623,7 +623,8 @@ namespace instrument
 		keys.depth = s[ROOM_KEY_DEPTH_ID];
 		for (int m = 0; m < NUM_MODULES; ++m)
 			keys.shapes[m] = RoomKeyDesign::shape(m, [&s](const std::string &id) { return s.get(id, 0.0f); });
-		if (keys.enabled)
+		keys.moving = outModel.room.heard ? outModel.gestures.movingPlaces : 0;
+		if (keys.enabled || keys.moving)
 			RoomKeyDesign::design(geometry, PlaceSolver::standsOf(outModel), sampleRate, keys);
 	}
 

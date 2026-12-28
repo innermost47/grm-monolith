@@ -48,7 +48,7 @@ namespace instrument
 	{
 		auto patterns = chosenIn(scene);
 		for (auto &id : patterns)
-			if (const auto plays = heardOn(id.track); plays.scene == scene)
+			if (const auto plays = runningPattern(id.track); plays.scene == scene)
 				id = plays;
 		return sounds.lineup(patterns);
 	}
@@ -158,10 +158,57 @@ namespace instrument
 	void SequencerData::resetPattern(PatternId id)
 	{
 		patterns.reset(id);
+		drawOf(id) = DrawRules{};
 		phrases.restore(id, nullptr);
 	}
 
 	RollKind SequencerData::rollOf(PatternId id) const { return RollSwitch::of(phrases.get(id).get()); }
+
+	bool SequencerData::hasSettings(PatternId id) const
+	{
+		const auto &pattern = patterns.read(id);
+		static const DrawRules defaults;
+		return pattern.configured.load() || !(drawOf(id) == (pattern.lentBars.load() ? pattern.lentDraw : defaults));
+	}
+
+	void SequencerData::inherit(PatternId id, PatternId from)
+	{
+		if (!from.valid() || !id.valid() || id == from || isEdited(id) || hasSettings(id))
+			return;
+		// A new scene has its own grids. Only the kind of editor follows across scenes.
+		if (from.scene != id.scene)
+		{
+			if (const auto kind = rollOf(from); kind != rollOf(id))
+				lendRoll(id, kind);
+			return;
+		}
+		// Choosing a sound or turning a module knob also fixes the borrowed grid.
+		if (id.pattern > 0 && id.track < NUM_MODULES)
+			if (auto sound = sounds.get(id.scene); sound && sound->instruments[static_cast<size_t>(id.track)].isSettled(id.pattern))
+				return;
+		const auto &source = patterns.read(from);
+		auto &target = patterns.write(id);
+		target.bars.store(source.bars.load());
+		for (size_t c = 0; c < SEQ_CURVES; ++c)
+			target.curveTargets[c].store(source.curveTargets[c].load());
+		drawOf(id) = drawOf(from);
+		target.borrow(drawOf(id));
+		const auto kind = rollOf(from);
+		if (kind == RollKind::Steps)
+			return lendRoll(id, kind);
+		auto blank = RollSwitch::blank(kind, trackGrid(id));
+		if (const auto phrase = phrases.get(from))
+		{
+			blank.length = phrase->length;
+			blank.chords = phrase->chords;
+			blank.loop = phrase->loop;
+			blank.loopStart = phrase->loopStart;
+			blank.loopEnd = phrase->loopEnd;
+			blank.quantize = phrase->quantize;
+			blank.locked = phrase->locked;
+		}
+		phrases.lend(id, std::move(blank));
+	}
 
 	void SequencerData::lendRoll(PatternId id, RollKind kind)
 	{
@@ -196,7 +243,7 @@ namespace instrument
 			return false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			for (int p = 0; p < SEQ_PATTERNS; ++p)
-				if (isEdited(PatternId{scene, t, p}))
+				if (const PatternId id{scene, t, p}; isEdited(id) || hasSettings(id))
 					return true;
 		return scenes[scene].timing.load().edited;
 	}
@@ -222,6 +269,8 @@ namespace instrument
 			seqXml->setAttribute("root", keyRoot.load());
 		if (keyScale.load() != MusicalScales::usual())
 			seqXml->setAttribute("scale", juce::String(MusicalScales::all()[static_cast<std::size_t>(keyScale.load())].name));
+		if (diceAuto.load())
+			seqXml->setAttribute("diceAuto", true);
 		if (diceEvery.load() != dice::USUAL_EVERY)
 			seqXml->setAttribute("diceEvery", diceEvery.load());
 		if (!waveStops.load())
@@ -238,19 +287,6 @@ namespace instrument
 			trackXml->setAttribute("solo", tracks[t].solo.load() ? 1 : 0);
 			if (!workAlone && tracks[t].armed.load())
 				trackXml->setAttribute("armed", 1);
-			const auto &draw = tracks[t].draw;
-			if (draw.what.load() != DrawAll)
-				trackXml->setAttribute("draws", draw.what.load());
-			if (draw.track.load() != DrawRules::ALONE)
-				trackXml->setAttribute("listens", draw.track.load());
-			if (draw.beside.load() != DrawAnswers)
-				trackXml->setAttribute("beside", draw.beside.load());
-			if (draw.wave.load())
-				trackXml->setAttribute("wave", true);
-			if (!draw.joins.load())
-				trackXml->setAttribute("joins", false);
-			if (draw.follow.load())
-				trackXml->setAttribute("follows", true);
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
@@ -278,8 +314,9 @@ namespace instrument
 			for (int p = 0; p < SEQ_PATTERNS; ++p)
 			{
 				const PatternId id{scene, t, p};
-				written |= isEdited(id);
-				if (isEdited(id) || (!workAlone && ((p == 0 && t < place::SEATED) || phrases.isLent(id))))
+				const bool owns = isEdited(id) || hasSettings(id);
+				written |= owns;
+				if (owns || (!workAlone && (patterns.read(id).lentBars.load() || (p == 0 && t < place::SEATED) || phrases.isLent(id))))
 					writeTrackXml(*sceneXml, id);
 			}
 			played.add(juce::String(workAlone && !written ? 0 : chosen(scene, t).pattern)); // among blank ones, it is only looked at
@@ -302,6 +339,23 @@ namespace instrument
 		if (id.pattern > 0)
 			trackXml->setAttribute("pattern", id.pattern);
 		trackXml->setAttribute("bars", pattern.bars.load());
+		const auto &draw = drawOf(id);
+		if (pattern.lentBars.load() && !isEdited(id) && !hasSettings(id))
+			trackXml->setAttribute("borrowed", true);
+		else if (hasSettings(id))
+			trackXml->setAttribute("configured", true);
+		if (draw.what.load() != DrawAll)
+			trackXml->setAttribute("draws", draw.what.load());
+		if (draw.track.load() != DrawRules::ALONE)
+			trackXml->setAttribute("listens", draw.track.load());
+		if (draw.beside.load() != DrawAnswers)
+			trackXml->setAttribute("beside", draw.beside.load());
+		if (draw.wave.load())
+			trackXml->setAttribute("wave", true);
+		if (!draw.joins.load())
+			trackXml->setAttribute("joins", false);
+		if (draw.follow.load())
+			trackXml->setAttribute("follows", true);
 		for (int c = 0; c < SEQ_CURVES; ++c)
 		{
 			const auto knob = StepCurves::suffix(pattern.curveTargets[static_cast<size_t>(c)].load());
@@ -623,6 +677,19 @@ namespace instrument
 		}
 	}
 
+	void SequencerData::readDraw(const juce::XmlElement &xml, PatternId id)
+	{
+		auto &rules = drawOf(id);
+		rules = DrawRules{};
+		rules.what.store(juce::jlimit(0, DrawWhatCount - 1, xml.getIntAttribute("draws", DrawAll)));
+		rules.beside.store(juce::jlimit(0, DrawBesideCount - 1, xml.getIntAttribute("beside", DrawAnswers)));
+		rules.follow.store(xml.getBoolAttribute("follows"));
+		rules.wave.store(xml.getBoolAttribute("wave"));
+		rules.joins.store(xml.getBoolAttribute("joins", true));
+		if (const int other = xml.getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != id.track)
+			rules.track.store(other);
+	}
+
 	void SequencerData::fromXml(const juce::XmlElement &seqXml)
 	{
 		bpm.store(juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, static_cast<float>(seqXml.getDoubleAttribute("bpm", 120.0))));
@@ -632,7 +699,8 @@ namespace instrument
 		keyRoot.store(juce::jlimit(0, OCTAVE_SEMITONES - 1, seqXml.getIntAttribute("root", 0)));
 		keyScale.store(MusicalScales::find(seqXml.getStringAttribute("scale").toStdString()));
 		livePendingScene.store(-1);
-		diceAuto.store(false);
+		diceAuto.store(seqXml.getBoolAttribute("diceAuto"));
+		diceSession.fetch_add(1);
 		waveRest.store(true);
 		waveStops.store(seqXml.getBoolAttribute("waveStops", true));
 		diceEvery.store(juce::jlimit(1, dice::EVERY[std::size(dice::EVERY) - 1], seqXml.getIntAttribute("diceEvery", dice::USUAL_EVERY)));
@@ -640,11 +708,6 @@ namespace instrument
 		{
 			track.running = track.requested = true;
 			track.mute = track.solo = track.armed = false;
-			track.draw.what = DrawAll;
-			track.draw.track = DrawRules::ALONE;
-			track.draw.beside = DrawAnswers;
-			track.draw.follow = track.draw.wave = false;
-			track.draw.joins = true;
 		}
 		for (int p = 0; p < SEQ_SCENES; ++p)
 			resetScene(p);
@@ -658,13 +721,6 @@ namespace instrument
 			tracks[t].running = tracks[t].requested = trackXml->getBoolAttribute("running", true);
 			tracks[t].solo.store(trackXml->getIntAttribute("solo", 0) != 0);
 			tracks[t].armed.store(trackXml->getIntAttribute("armed", 0) != 0);
-			tracks[t].draw.what.store(juce::jlimit(0, DrawWhatCount - 1, trackXml->getIntAttribute("draws", DrawAll)));
-			tracks[t].draw.beside.store(juce::jlimit(0, DrawBesideCount - 1, trackXml->getIntAttribute("beside", DrawAnswers)));
-			tracks[t].draw.follow.store(trackXml->getBoolAttribute("follows"));
-			tracks[t].draw.wave.store(trackXml->getBoolAttribute("wave"));
-			tracks[t].draw.joins.store(trackXml->getBoolAttribute("joins", true));
-			if (const int other = trackXml->getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != t)
-				tracks[t].draw.track.store(other);
 		}
 		// A session from before the scenes kept its steps in the tracks themselves: they become scene A1.
 		readTracksXml(seqXml, 0);
@@ -689,6 +745,19 @@ namespace instrument
 				sounds.place(p, sound);
 			}
 		}
+		// Migrate track-wide draws only onto existing patterns and the current selection.
+		// Populating every empty slot would mark all scenes as written.
+		for (const auto *trackXml : seqXml.getChildWithTagNameIterator("TRACK"))
+		{
+			const int t = trackXml->getIntAttribute("index", -1);
+			if (!isTrack(t) || !(trackXml->hasAttribute("draws") || trackXml->hasAttribute("listens") || trackXml->hasAttribute("beside") ||
+				trackXml->hasAttribute("wave") || trackXml->hasAttribute("joins") || trackXml->hasAttribute("follows")))
+				continue;
+			for (int scene = 0; scene < SEQ_SCENES; ++scene)
+				for (int p = 0; p < SEQ_PATTERNS; ++p)
+					if (const PatternId id{scene, t, p}; isEdited(id) || ((scene == editedScene.load() || sounds.has(scene)) && chosen(scene, t) == id))
+						readDraw(*trackXml, id);
+		}
 	}
 
 	void SequencerData::readTracksXml(const juce::XmlElement &parent, int scene)
@@ -701,10 +770,15 @@ namespace instrument
 			const PatternId id{scene, t, trackXml->getIntAttribute("pattern", 0)};
 			if (!id.valid())
 				continue;
+			if (parent.hasTagName("PATTERN"))
+				readDraw(*trackXml, id);
 			auto &pattern = patterns.write(id);
 			pattern.bars.store(juce::jlimit(1, SEQ_MAX_BARS, trackXml->getIntAttribute("bars", 1)));
 			for (int c = 0; c < SEQ_CURVES; ++c)
 				pattern.curveTargets[static_cast<size_t>(c)].store(StepCurves::fromSuffix(trackXml->getStringAttribute("curve" + juce::String(c + 1)).toStdString()));
+			pattern.configured.store(trackXml->getBoolAttribute("configured"));
+			if (trackXml->getBoolAttribute("borrowed"))
+				pattern.borrow(drawOf(id));
 			if (const auto *phraseXml = trackXml->getChildByName("PHRASE"))
 			{
 				const auto keep = phraseXml->getBoolAttribute("lent") ? &PhraseBank::lend : phraseXml->getBoolAttribute("diced") ? &PhraseBank::draw : &PhraseBank::set;

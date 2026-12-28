@@ -85,6 +85,11 @@ void MixerStrip::paint(juce::Graphics &g)
 	const auto frame = getLocalBounds().toFloat();
 	g.setColour(juce::Colour(p.charcoalLight).withAlpha(0.7f));
 	g.fillRoundedRectangle(frame, 12.0f);
+	if (instrument::input::external(channel.index))
+	{
+		g.setColour(ui::moduleColour(channel.index));
+		g.fillRoundedRectangle(frame.reduced(9.0f, 2.0f).withHeight(3.0f), 1.5f);
+	}
 	if (!master && ui.view.mixPlace() == channel.index)
 	{
 		const auto colour = ui::moduleColour(channel.index);

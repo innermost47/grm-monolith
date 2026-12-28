@@ -30,6 +30,7 @@ double ModulePlace::wall() const { return instrument::RoomGeometry(ui.state.getR
 
 void ModulePlace::begin()
 {
+	ui.processor.edits().beginSound();
 	pan.beginChangeGesture();
 	distance.beginChangeGesture();
 }
@@ -44,13 +45,16 @@ void ModulePlace::move(double side, double metres)
 void ModulePlace::reset()
 {
 	const auto &rests = ui.processor.knobRests();
+	begin();
 	move(rests.of((prefix + "pan").toStdString()), rests.of((prefix + "distance").toStdString()));
+	end();
 }
 
 void ModulePlace::end()
 {
 	pan.endChangeGesture();
 	distance.endChangeGesture();
+	ui.processor.edits().endSound();
 }
 
 void ModulePlace::learn(bool away, juce::Component *target) const

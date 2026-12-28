@@ -5,8 +5,8 @@
 
 namespace instrument
 {
-	// Destination of a module's LFO. Values are stored in sessions: append module targets just before
-	// LfoRateBase, never reorder, and shift the stored LFO-to-LFO targets of older sounds (PresetState).
+	// Destination of a module's LFO. Values are stored in sessions. Keep the two LFO-to-LFO
+	// ranges intact, and append any new targets after them.
 	enum LfoTarget
 	{
 		LfoNone = 0,
@@ -39,6 +39,8 @@ namespace instrument
 		LfoShut,
 		LfoRateBase,
 		LfoDepthBase = LfoRateBase + LFOS_PER_MODULE,
-		LFO_TARGET_COUNT = LfoDepthBase + LFOS_PER_MODULE
+		// Shared by the room, outside the per-voice knob lanes. Keep existing route numbers stable.
+		LfoDistance = LfoDepthBase + LFOS_PER_MODULE,
+		LFO_TARGET_COUNT
 	};
 }

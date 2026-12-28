@@ -30,5 +30,7 @@ namespace instrument
 		std::array<Source, GESTURES> pace{}, reach{};
 		std::array<std::array<Move, LfoRateBase>, NUM_MODULES> knobs{};
 		std::array<int, NUM_MODULES> moved{}; // how many knobs of each module
+		std::array<Source, NUM_MODULES> distance{}, pan{};
+		unsigned movingPlaces = 0;
 	};
 }

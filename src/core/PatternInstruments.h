@@ -9,8 +9,7 @@
 
 namespace instrument
 {
-	// The instruments of a scene, one for all the patterns of a track or several. Choosing one is for the pattern that is shown; a knob
-	// that turns is for every pattern that has this instrument. A blank pattern takes the one of the pattern its track comes from.
+	// Patterns share an instrument until the first edit. A blank pattern borrows the one its track comes from.
 	// It works on a sound held apart: SceneSounds has them all, SceneSoundSync writes the one that is shown into the knobs.
 	class PatternInstruments
 	{
@@ -32,8 +31,8 @@ namespace instrument
 
 		// `now` is `before` after another instrument was chosen for this pattern: those that share its former one keep it.
 		static void choose(SceneSound &now, const SceneSound &before, int module, int pattern, unsigned written);
-		// A pattern comes with its instrument. `alike`: the number to share if it still is that instrument.
-		static void bring(SceneSound &sound, int module, int pattern, const ModulePart &part, unsigned written, int alike = -1);
+		// A pattern brings the exact snapshot taken at copy time.
+		static void bring(SceneSound &sound, int module, int pattern, const ModulePart &part, unsigned written);
 		static void spread(SceneSound &sound, int module, int pattern); // its instrument, for every pattern
 		// The one that is shown, for every pattern of every module: a whole sound was chosen, where these ones are shown.
 		static void gather(SceneSound &sound, const Written &shown);

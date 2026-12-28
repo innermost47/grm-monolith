@@ -53,7 +53,7 @@ namespace instrument
 		}
 		else if (b >= Join)
 		{
-			auto &joins = data.tracks[static_cast<std::size_t>(b - Join)].draw.joins;
+			auto &joins = data.drawOf(b - Join).joins;
 			turn(press, joins.load(), [&joins](bool on) { joins.store(on); });
 		}
 		else if (b >= Arm)

@@ -83,6 +83,7 @@ namespace instrument
 
 	void PlaceSolver::design(const RoomGeometry &geometry, double sampleRate, Model &model)
 	{
+		model.room.width = geometry.width();
 		const auto stands = standsOf(model);
 		DirectPathDesign::design(geometry, stands, sampleRate, model.room);
 		EarlyReflectionDesign::designImages(geometry, stands, sampleRate, model.room);

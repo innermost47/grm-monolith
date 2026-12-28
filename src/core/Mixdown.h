@@ -5,6 +5,7 @@
 #include <atomic>
 #include <memory>
 #include "core/EasedValue.h"
+#include "core/GesturePlayer.h"
 #include "core/GlidingValue.h"
 #include "core/MixerConstants.hpp"
 #include "core/OutputStage.h"
@@ -42,6 +43,7 @@ namespace instrument
 		void endBlock(); // the meters move
 		// One sample: the faders move, then the places are mixed.
 		void advance();
+		void moveSources(const Model &model, double ppq, double bpm, double barQuarters);
 		double level(int place) const { return faders[place].current(); }
 		double gate(int place) const { return gates[place].current(); }
 		double masterGain() const { return headroom * master.current(); }
@@ -74,6 +76,9 @@ namespace instrument
 		static void silenceIfBroken(OutputStage &stage, RoomDSP *feedingRoom, double &left, double &right);
 
 		RoomDSP room;
+		GesturePlayer motion;
+		int motionCountdown = 0;
+		double rate = 0.0;
 		// The same room around one place alone, for each separate output the host has enabled: their sum is the main mix before its
 		// output stage. Dry until its place asks for the room.
 		std::unique_ptr<RoomDSP> stemRooms[place::COUNT];

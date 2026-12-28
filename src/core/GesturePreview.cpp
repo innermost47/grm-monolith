@@ -82,6 +82,7 @@ namespace instrument
 		};
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
+			moved(m, LfoDistance, plan.distance[static_cast<std::size_t>(m)]);
 			for (int k = 0; k < plan.moved[static_cast<std::size_t>(m)]; ++k)
 			{
 				const auto &knob = plan.knobs[static_cast<std::size_t>(m)][static_cast<std::size_t>(k)];

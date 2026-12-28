@@ -27,10 +27,12 @@ namespace instrument
 
 	PatternSnapshot::Shared PatternBank::copy(const SequencerData &data, PatternId id)
 	{
-		if (!data.isEdited(id) && !data.phrases.isLent(id))
+		if (!data.isEdited(id) && !data.phrases.isLent(id) && !data.hasSettings(id) && !data.patterns.read(id).lentBars.load())
 			return nullptr;
 		auto snapshot = std::make_shared<PatternSnapshot>();
-		snapshot->written = data.isEdited(id);
+		snapshot->written = data.isEdited(id) || data.hasSettings(id);
+		snapshot->draw = data.drawOf(id);
+		snapshot->lent = !snapshot->written;
 		const auto &pattern = data.patterns.read(id);
 		snapshot->bars = pattern.bars.load();
 		for (size_t s = 0; s < SEQ_CAPACITY; ++s)
@@ -51,14 +53,28 @@ namespace instrument
 		for (size_t c = 0; c < SEQ_CURVES; ++c)
 			pattern.curveTargets[c].store(snapshot->curveTargets[c]);
 		pattern.bars.store(snapshot->bars);
+		data.drawOf(id) = snapshot->draw;
+		if (snapshot->draw.track.load() == id.track)
+			data.drawOf(id).track.store(DrawRules::ALONE);
+		if (snapshot->lent)
+			pattern.borrow(data.drawOf(id));
+		else
+			pattern.lentBars.store(0);
 		data.phrases.restore(id, snapshot->phrase);
+		pattern.configured.store(snapshot->written && !data.isEdited(id));
 	}
 
 	PatternId PatternBank::cloneTarget(const SequencerData &data, PatternId id)
 	{
+		const auto sound = id.track < NUM_MODULES ? data.sounds.get(id.scene) : std::nullopt;
 		for (int offset = 1; offset < SEQ_PATTERNS; ++offset)
-			if (const PatternId target{id.scene, id.track, (id.pattern + offset) % SEQ_PATTERNS}; !data.isEdited(target))
+		{
+			const PatternId target{id.scene, id.track, (id.pattern + offset) % SEQ_PATTERNS};
+			if (sound && target.pattern > 0 && sound->instruments[static_cast<std::size_t>(id.track)].isSettled(target.pattern))
+				continue;
+			if (!data.isEdited(target) && !data.hasSettings(target))
 				return target;
+		}
 		return {};
 	}
 }

@@ -53,7 +53,7 @@ namespace instrument
 	{
 		ModuleSound sound;
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
-		for (const auto &suffix : InstrumentKnobs::suffixes())
+		for (const auto &suffix : InstrumentKnobs::library())
 			if (const auto *param = parameters.find(prefix + juce::String(suffix)))
 				sound.values[suffix] = static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE));
 		leaveOthers(sound, module);
@@ -117,7 +117,7 @@ namespace instrument
 	{
 		ModuleSound sound;
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
-		for (const auto &suffix : InstrumentKnobs::suffixes())
+		for (const auto &suffix : InstrumentKnobs::library())
 			sound.values[suffix] = state.getRawParameterValue(prefix + juce::String(suffix))->load();
 		leaveOthers(sound, module);
 		return sound;

@@ -642,6 +642,8 @@ namespace instrument
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules, boards;
 			playDelayedKeys();
+			if (model.gestures.movingPlaces)
+				mixdown.moveSources(model, transportPpq, blockTransport.bpm, blockTransport.grid.barQuarters());
 			mixdown.advance();
 			for (int m = 0; m < NUM_MODULES; ++m)
 				model.modules[m].outMix = mixdown.level(m);

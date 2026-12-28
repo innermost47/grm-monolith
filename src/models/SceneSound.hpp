@@ -9,7 +9,7 @@
 namespace instrument
 {
 	// A scene's own sound: every parameter's raw value, indexed like ParameterRegistry::definitions() (the
-	// session's ones are kept but never applied), the preset it was loaded from ("" when none), the names given to its
+	// global session parameters are kept but never applied), the preset it was loaded from ("" when none), the names given to its
 	// instruments, and where a double-click brings its knobs back (KnobRests). A module may play several instruments, one pattern
 	// after the other: these are the values of the ones that are shown (PatternInstruments).
 	struct SceneSound

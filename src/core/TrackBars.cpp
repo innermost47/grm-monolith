@@ -7,7 +7,10 @@ namespace instrument
 {
 	void TrackBars::set(SequencerData &data, int track, int bars)
 	{
-		data.patterns.write(data.shown(track)).bars.store(juce::jlimit(1, most(data), bars));
+		auto &pattern = data.patterns.write(data.shown(track));
+		const int count = juce::jlimit(1, most(data), bars);
+		if (pattern.bars.exchange(count) != count && pattern.lentBars.load() && count == 1)
+			pattern.configured.store(true);
 	}
 
 	void TrackBars::copy(SequencerData &data, int track, int from, int to)

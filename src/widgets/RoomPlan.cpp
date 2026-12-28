@@ -10,6 +10,7 @@
 #include "../core/RoomGeometry.h"
 #include "../light/WellLight.h"
 #include "../models/ui.hpp"
+#include "../models/FaderScale.hpp"
 #include "../style/BrushStroke.h"
 #include "Wheel.h"
 
@@ -17,6 +18,7 @@ namespace
 {
 	constexpr double FRAME = 1.0 / 60.0;
 	constexpr float GLOW = 170.0f, SMALL_GLOW = 58.0f; // px, how far the light of a module falls on the floor
+	constexpr float INPUT_SCALE = 0.73f, REST = 0.09f, LIGHT = 0.42f, RELEASE = 0.18f;
 	constexpr float DROP = 20.0f, SMALL_DROP = 10.0f;
 	// In the order they matter: the next ones come when there is room between the first.
 	constexpr double RINGS[] = {1.0, 5.0, 20.0, 0.5, 2.0, 10.0, 0.25, 0.7, 1.5, 3.0, 7.0, 15.0, 30.0, 0.35, 0.6, 0.85, 1.2, 2.5, 4.0}; // m
@@ -136,7 +138,17 @@ juce::Point<float> RoomPlan::at(double distance, double azimuth) const
 juce::Point<float> RoomPlan::placeOf(int module) const
 {
 	const auto &source = *places[static_cast<std::size_t>(module)];
-	return at(source.metres(), source.azimuth());
+	if (module >= instrument::NUM_MODULES || module == pulled)
+		return at(source.metres(), source.azimuth());
+	const auto &s = sources[static_cast<std::size_t>(module)];
+	const auto motion = [&](const char *id)
+	{
+		return ui.gestures.amount(prefixOf(module) + id).value_or(0.0f) / instrument::GesturePreview::SWING;
+	};
+	using Path = instrument::DirectPathDesign;
+	const double pan = Path::movingPan(s.pan->load(), motion("pan"));
+	const double metres = Path::movingDistance(s.distance->load(), motion("distance"));
+	return at(Path::distance(instrument::RoomGeometry(size->load()), metres, pan), Path::azimuth(pan));
 }
 
 int RoomPlan::moduleAt(juce::Point<float> position) const
@@ -191,6 +203,7 @@ void RoomPlan::frame(double elapsed)
 	waited += elapsed;
 	if (!isShowing() || waited < FRAME)
 		return;
+	const float decay = static_cast<float>(std::exp(-waited / RELEASE));
 	waited = 0.0;
 	bool changed = ui.processor.inputNames().changed(labels);
 	if (size->load() != shownSize)
@@ -206,9 +219,19 @@ void RoomPlan::frame(double elapsed)
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		auto &s = sources[static_cast<std::size_t>(m)];
-		changed |= std::exchange(s.lit, m < instrument::NUM_MODULES && instrument::light::WellLight::moves(ui.light[m])) || s.lit || s.pan->load() != s.shownPan || s.distance->load() != s.shownDistance;
-		s.shownPan = s.pan->load();
-		s.shownDistance = s.distance->load();
+		const auto spot = placeOf(m);
+		changed |= std::exchange(s.last, spot) != spot;
+		if (m < instrument::NUM_MODULES)
+		{
+			const bool lit = instrument::light::WellLight::moves(ui.light[m]);
+			changed |= std::exchange(s.lit, lit) || lit;
+			continue;
+		}
+		const int index = instrument::input::placeAt(m);
+		const float peak = juce::jmax(ui.processor.getModulePeakL(index), ui.processor.getModulePeakR(index));
+		const float level = juce::jmax(s.level * decay, static_cast<float>(instrument::FaderScale{}.shareOfGain(peak)));
+		const float next = level < 0.001f ? 0.0f : level;
+		changed |= std::exchange(s.level, next) != next;
 	}
 	if (changed)
 		repaint();
@@ -258,6 +281,12 @@ void RoomPlan::paint(juce::Graphics &g)
 		g.reduceClipRegion(walls);
 		for (int m = 0; m < instrument::NUM_MODULES; ++m)
 			instrument::light::WellLight(ui.light[m], juce::Colour(p.obsidian), ui::moduleColour(m)).paintGlow(g, placeOf(m), large ? GLOW : SMALL_GLOW);
+		for (int m = instrument::NUM_MODULES; m < instrument::input::visible; ++m)
+		{
+			const auto colour = ui::moduleColour(instrument::input::placeAt(m));
+			const float level = inputLevel(m - instrument::NUM_MODULES);
+			instrument::light::WellLight::glow(g, placeOf(m), large ? GLOW : SMALL_GLOW, colour.withAlpha(REST + LIGHT * level));
+		}
 		if (large)
 			paintRings(g);
 	}
@@ -272,30 +301,34 @@ void RoomPlan::paint(juce::Graphics &g)
 	for (int m = 0; m < static_cast<int>(sources.size()); ++m)
 	{
 		const auto spot = placeOf(m);
-		const float r = large ? DROP : SMALL_DROP;
 		const int pIndex = instrument::input::placeAt(m);
+		const bool input = instrument::input::external(pIndex);
+		const float r = (large ? DROP : SMALL_DROP) * (input ? INPUT_SCALE : 1.0f);
 		g.setColour(ui::moduleColour(pIndex));
-		g.fillPath(BrushStroke::drop(spot, r, m));
+		if (input)
+		{
+			juce::Path marker;
+			marker.addRoundedRectangle(juce::Rectangle<float>(1.65f * r, 1.65f * r).withCentre(spot), 0.36f * r);
+			g.fillPath(marker, juce::AffineTransform::rotation(0.25f * juce::MathConstants<float>::pi, spot.x, spot.y));
+		}
+		else
+			g.fillPath(BrushStroke::drop(spot, r, m));
 		if (large && pIndex == ui.view.mixPlace())
 		{
 			g.setColour(juce::Colour(p.warmWhite));
 			g.drawEllipse(juce::Rectangle<float>(2.0f * r + 6.0f, 2.0f * r + 6.0f).withCentre(spot), 1.6f);
 		}
 		g.setColour(juce::Colour(p.obsidian));
-		g.setFont(juce::FontOptions(large ? 16.0f : 11.0f, juce::Font::bold));
-		g.drawText(instrument::input::external(pIndex) ? juce::String(m - instrument::NUM_MODULES + 1) : juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(spot), juce::Justification::centred);
-		if (instrument::input::external(pIndex))
+		g.setFont(juce::FontOptions(input ? (large ? 13.0f : 9.0f) : (large ? 16.0f : 11.0f), juce::Font::bold));
+		g.drawText(input ? juce::String(m - instrument::NUM_MODULES + 1) : juce::String(instrument::MODULE_NAMES[m]).substring(0, 1), juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(spot), juce::Justification::centred);
+		if (input && large && pIndex == ui.view.mixPlace())
 		{
 			const auto text = ui.processor.inputNames().label(pIndex);
 			if (text == instrument::input::name(pIndex))
 				continue;
-			const float width = large ? 112.0f : 68.0f;
-			auto tag = juce::Rectangle<float>(width, large ? 20.0f : 14.0f).withCentre(spot.translated(0.0f, (m == instrument::NUM_MODULES ? -1.0f : 1.0f) * (r + 14.0f)));
-			tag = tag.constrainedWithin(getLocalBounds().toFloat());
-			g.setColour(juce::Colour(p.obsidian).withAlpha(0.9f));
-			g.fillRoundedRectangle(tag, 5.0f);
+			auto tag = juce::Rectangle<float>(88.0f, 16.0f).withCentre(spot.translated(0.0f, -r - 12.0f));
 			g.setColour(ui::moduleInk(pIndex));
-			g.drawFittedText(text, tag.toNearestInt().reduced(3, 0), juce::Justification::centred, 1);
+			g.drawText(text, tag.constrainedWithin(getLocalBounds().toFloat()), juce::Justification::centred, true);
 		}
 	}
 }

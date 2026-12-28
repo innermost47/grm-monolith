@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Mixdown.h"
+#include "core/DirectPathDesign.h"
 #include <algorithm>
 #include <cmath>
 
@@ -8,6 +9,9 @@ namespace instrument
 {
 	void Mixdown::prepare(double sampleRate, unsigned stems)
 	{
+		rate = sampleRate;
+		motion.reset();
+		motionCountdown = 0;
 		headroom = std::pow(10.0, MASTER_HEADROOM_DB / DB_PER_AMPLITUDE_DECADE);
 		release = std::exp(-1.0 / (sampleRate * mixer::METER_MEMORY_SECONDS));
 		envelope.fill(0.0);
@@ -37,6 +41,8 @@ namespace instrument
 	void Mixdown::reset()
 	{
 		clear();
+		motion.reset();
+		motionCountdown = 0;
 		landGates();
 		beginBlock();
 		endBlock();
@@ -59,6 +65,30 @@ namespace instrument
 				stem->applyConfig(model.room, model.place(p).stemInRoom);
 				stem->keyRenderer().configure(model.roomKeys, model.place(p).stemInRoom);
 			}
+	}
+
+	void Mixdown::moveSources(const Model &model, double ppq, double bpm, double barQuarters)
+	{
+		if (!prepared || --motionCountdown > 0)
+			return;
+		motionCountdown = LFO_CONTROL_INTERVAL_SAMPLES;
+		const auto &plan = model.gestures;
+		motion.advance(plan, [&model](int g) -> const LfoParams & { return model.modules[g / LFOS_PER_MODULE].lfoAt(g % LFOS_PER_MODULE); },
+			LFO_CONTROL_INTERVAL_SAMPLES / rate, ppq, bpm, barQuarters);
+		const RoomGeometry geometry(model.room.width);
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			if (!(plan.movingPlaces & (1u << m)))
+				continue;
+			const auto i = static_cast<std::size_t>(m);
+			const auto &place = model.modules[m];
+			const double pan = DirectPathDesign::movingPan(place.pan, motion.given(plan.pan[i]).value_or(0.0));
+			const double metres = DirectPathDesign::movingDistance(place.distance, motion.given(plan.distance[i]).value_or(0.0));
+			const double distance = DirectPathDesign::distance(geometry, metres, pan);
+			room.move(m, distance, rate);
+			if (auto *stem = stemRooms[m].get())
+				stem->move(m, distance, rate);
+		}
 	}
 
 	void Mixdown::setLevels(const MixLevels &moved)

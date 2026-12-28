@@ -20,7 +20,7 @@ namespace instrument
 		for (int t = 0; t < place::SEATED; ++t)
 		{
 			if (!rides(t))
-				themes[static_cast<std::size_t>(t)] = NEVER; // it will join from what it has then
+				themes[indexOf(t)] = NEVER; // it will join from what it has then
 			else
 				riding |= tracks & 1u << t;
 		}
@@ -45,7 +45,7 @@ namespace instrument
 		phase = 0.0;
 		waves = 0;
 		drawn = 0;
-		themes.fill(NEVER);
+		std::fill(themes.begin(), themes.end(), NEVER);
 	}
 
 	double DiceWave::level() const
@@ -65,7 +65,7 @@ namespace instrument
 
 	DiceThrow DiceWave::of(int track) const
 	{
-		const int theme = themes[static_cast<std::size_t>(track)];
+		const int theme = themes[indexOf(track)];
 		return {intensity(track), goesAlong(track) && (theme == NEVER || theme == waves)};
 	}
 
@@ -73,7 +73,7 @@ namespace instrument
 	{
 		if (!goesAlong(track))
 			return;
-		themes[static_cast<std::size_t>(track)] = waves;
+		themes[indexOf(track)] = waves;
 		drawn |= 1u << track;
 	}
 }

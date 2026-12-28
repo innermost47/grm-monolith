@@ -133,7 +133,7 @@ int main(int argc, char **argv)
 	blank();
 	s.knob(0, 1.0f);
 	s.click("m1_dice_rides");
-	check(data.tracks[0].draw.wave.load(), "its button takes a track on the wave");
+	check(data.drawOf(0).wave.load(), "its button takes a track on the wave");
 	std::vector<double> rise;
 	std::vector<int> played;
 	double keeps = 0.0;
@@ -206,7 +206,7 @@ int main(int argc, char **argv)
 
 	// Together, one notch; a stop, with the option and without.
 	for (int t = 1; t < 4; ++t)
-		data.tracks[static_cast<std::size_t>(t)].draw.wave.store(true);
+		data.drawOf(t).wave.store(true);
 	s.click("random_all");
 	const double notch = s.wave.intensity(0);
 	s.click("random_all");
@@ -233,14 +233,14 @@ int main(int argc, char **argv)
 
 	// By themselves.
 	blank();
-	for (auto &track : data.tracks)
-		track.draw.wave.store(false);
+	for (int t = 0; t < SEQ_TRACKS; ++t)
+		data.drawOf(t).wave.store(false);
 	data.diceEvery.store(2);
 	s.click("dice_auto");
 	bool ride = true, filled = true;
 	for (int t = 0; t < 4; ++t)
 	{
-		ride &= data.tracks[static_cast<std::size_t>(t)].draw.wave.load();
+		ride &= data.drawOf(t).wave.load();
 		filled &= s.notes(t) > 0;
 	}
 	check(data.diceAuto.load() && ride && filled, "with nobody on the wave everyone goes, and has something to play at once");
@@ -302,24 +302,24 @@ int main(int argc, char **argv)
 	s.click("random_all");
 	const bool byHand = s.playedOn(1) == left && s.playedOn(0) != with;
 	s.wait(5.0 * BAR);
-	check(!data.tracks[1].draw.joins.load() && !joinButton->getToggleState() && byHand && s.playedOn(1) == left, "switched off, neither the die of the sequencer nor the dice by themselves touch it");
+	check(!data.drawOf(1).joins.load() && !joinButton->getToggleState() && byHand && s.playedOn(1) == left, "switched off, neither the die of the sequencer nor the dice by themselves touch it");
 	s.click("m2_pattern_dice");
 	check(s.playedOn(1) != left, "its own die still does");
 	s.learn(mb::Join + 1, REST + 1);
 	s.hit(REST + 1);
-	const bool back = data.tracks[1].draw.joins.load();
+	const bool back = data.drawOf(1).joins.load();
 	s.hit(REST + 1);
-	check(back && !data.tracks[1].draw.joins.load(), "a pad switches it, on and off");
+	check(back && !data.drawOf(1).joins.load(), "a pad switches it, on and off");
 	s.hit(REST + 1);
 
 	// What does not ride is thrown too, at the intensity of its knob; a roll that a hand wrote is only heard.
-	data.tracks[2].draw.wave.store(false);
+	data.drawOf(2).wave.store(false);
 	Phrase mine;
 	mine.enabled = true;
 	mine.length = mine.loopEnd = 4.0;
 	mine.notes.push_back({0.0, 1.0, 60, 0.8f});
 	data.phrases.set(Dice::of(3), mine);
-	data.tracks[3].draw.wave.store(false);
+	data.drawOf(3).wave.store(false);
 	const auto mineBefore = notesOf(data, Dice::of(3));
 	const auto third2 = s.playedOn(2), first = s.playedOn(0);
 	s.wait(5.0 * BAR);
@@ -399,8 +399,8 @@ int main(int argc, char **argv)
 		hand.notes.push_back({at, 0.9, note, 0.7f});
 	data.phrases.set(Dice::of(0), hand);
 	for (int t = 1; t < 4; ++t)
-		data.tracks[static_cast<std::size_t>(t)].draw.wave.store(false);
-	data.tracks[0].draw.wave.store(true);
+		data.drawOf(t).wave.store(false);
+	data.drawOf(0).wave.store(true);
 	s.click("wave_rest");
 	s.wait(0.1);
 	int kept = 0;
@@ -424,9 +424,13 @@ int main(int argc, char **argv)
 	auto other = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-wave-ui"));
 	other->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 	const auto value = [&](const juce::String &id) { return other->getAPVTS().getRawParameterValue(id)->load(); };
-	check(std::abs(value(dice::WAVE_ID) - 12.0f) < 0.01f && std::abs(value(juce::String("m2_") + dice::INTENSITY_ID) - 0.8f) < 0.01f && other->getSequencerData().diceEvery.load() == 8 && other->getSequencerData().tracks[0].draw.wave.load() &&
-		!other->getSequencerData().diceAuto.load(), "a session keeps all of it, and opens with the dice at rest");
+	check(std::abs(value(dice::WAVE_ID) - 12.0f) < 0.01f && std::abs(value(juce::String("m2_") + dice::INTENSITY_ID) - 0.8f) < 0.01f && other->getSequencerData().diceEvery.load() == 8 && other->getSequencerData().drawOf(0).wave.load() &&
+		other->getSequencerData().diceAuto.load(), "a session keeps the wave, interval and enabled automatic dice");
 
+	const auto untouched = other->getSequencerData().toXml(true)->toString();
+	s.wait(0.3);
+	check(other->getSequencerData().diceAuto && other->getSequencerData().toXml(true)->toString() == untouched,
+		  "reopening the project arms the dice without rewriting any pattern at rest");
 	data.diceAuto.store(false);
 	s.playing(false);
 	s.wait(0.3);

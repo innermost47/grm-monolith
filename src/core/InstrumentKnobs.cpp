@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/InstrumentKnobs.h"
+#include "models/SceneSound.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <iterator>
 #include "core/BodyConstants.hpp"
 #include "core/CoreConstants.hpp"
@@ -55,11 +57,45 @@ namespace instrument
 			std::vector<std::string> found;
 			const auto prefix = ParameterRegistry::modulePrefix(0);
 			for (const auto &def : ParameterRegistry::definitions())
-				if (!def.session && def.id.rfind(prefix, 0) == 0 && carries(def.id.substr(prefix.size())))
+				if (def.id.rfind(prefix, 0) == 0)
 					found.push_back(def.id.substr(prefix.size()));
 			return found;
 		}();
 		return all;
+	}
+
+	const std::vector<std::string> &InstrumentKnobs::library()
+	{
+		static const auto transferable = []
+		{
+			std::vector<std::string> found;
+			for (const auto &suffix : suffixes())
+				if (carries(suffix) && !ParameterRegistry::isSession(ParameterRegistry::modulePrefix(0) + suffix))
+					found.push_back(suffix);
+			return found;
+		}();
+		return transferable;
+	}
+
+	unsigned InstrumentKnobs::changed(const SceneSound &before, const SceneSound &after)
+	{
+		// Moving between the host's normalised value and the knob may round by a few millionths.
+		const auto &defs = ParameterRegistry::definitions();
+		unsigned mask = 0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			const auto i = static_cast<std::size_t>(m);
+			if (!(before.names[i] == after.names[i]))
+				mask |= 1u << m;
+			for (auto index : of(m))
+				if ((before.values[index] != after.values[index] && std::abs(defs[index].travelOf(before.values[index]) - defs[index].travelOf(after.values[index])) > 5e-6f) ||
+					(index < before.rests.size() && index < after.rests.size() && before.rests[index] != after.rests[index]))
+				{
+					mask |= 1u << m;
+					break;
+				}
+		}
+		return mask;
 	}
 
 	const InstrumentKnobs::Places &InstrumentKnobs::of(int module)

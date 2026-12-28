@@ -126,7 +126,7 @@ int main()
 	check(!s.offers(1, DrawMenu::Follow), "a track that listens to nobody has nobody to follow");
 	s.tell(1, {DrawMenu::Other + 0, DrawMenu::Follow});
 	s.tell(2, {DrawMenu::Other + 0});
-	check(s.offers(1, DrawMenu::Follow) && data.tracks[1].draw.follows(0) && !data.tracks[2].draw.follows(0), "Beta follows Alpha, Gamma only listens to it");
+	check(s.offers(1, DrawMenu::Follow) && data.drawOf(1).follows(0) && !data.drawOf(2).follows(0), "Beta follows Alpha, Gamma only listens to it");
 	check(s.rules(1).said() == "Random rhythm and notes, answering Alpha, drawn again with it", "the menu says so");
 	s.module(0);
 	s.dice(2); // both have something to lose
@@ -236,6 +236,8 @@ int main()
 	check(s.undo() && s.steps(alpha) == a5 && data.phrases.get(beta)->notes == mine, "and one undo gives them back");
 	data.resetPattern(beta);
 	frames(*s.editor);
+	check(!data.drawOf(beta).follows(0) && data.drawOf(gamma).follows(1), "resetting one pattern clears only its own draw rules");
+	s.tell(1, {DrawMenu::Other + 0, DrawMenu::Follow});
 
 	// A tanpura that plays by itself has nothing to draw.
 	auto &state = s.processor->getAPVTS();
@@ -285,9 +287,9 @@ int main()
 	another->getStateInformation(blank);
 	another->setStateInformation(kept.getData(), static_cast<int>(kept.getSize()));
 	const auto &its = another->getSequencerData();
-	const bool there = its.tracks[1].draw.follows(0) && its.tracks[2].draw.follows(1) && !its.tracks[0].draw.follow.load();
+	const bool there = its.drawOf(1).follows(0) && its.drawOf(2).follows(1) && !its.drawOf(0).follow.load();
 	another->setStateInformation(blank.getData(), static_cast<int>(blank.getSize()));
-	check(there && !its.tracks[1].draw.follow.load(), "who follows whom is kept with the session, and goes with it");
+	check(there && !its.drawOf(1).follow.load(), "who follows whom is kept with the session, and goes with it");
 
 	std::printf("%s\n", failures == 0 ? "ALL PASSED" : "FAILED");
 	return failures == 0 ? 0 : 1;

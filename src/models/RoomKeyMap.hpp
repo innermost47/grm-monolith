@@ -12,5 +12,7 @@ namespace instrument
 		double depth = 0.0;
 		RoomKeyShape shapes[NUM_MODULES];
 		RoomKeyPath paths[NUM_MODULES][ROOM_KEY_INTERVALS + 1];
+		unsigned moving = 0;
+		double reference[NUM_MODULES]{}; // distance knob, metres
 	};
 }

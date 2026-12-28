@@ -57,6 +57,8 @@ void PatternKeys::pick(PatternId id)
 {
 	const bool again = data.launches(id) && data.chosen(id.scene, module) == id; // it was waiting for its bar
 	data.choose(again ? data.heardOn(module) : id);
+	ui.processor.syncSceneSound();
+	ui.processor.followRolls();
 }
 
 template <class Change>
@@ -72,7 +74,7 @@ SlotOffer PatternKeys::offerOf(PatternId id) const
 {
 	const auto sound = id.track < instrument::NUM_MODULES ? data.sounds.get(id.scene) : std::nullopt;
 	const bool several = sound && !sound->instruments[static_cast<std::size_t>(id.track)].others.empty();
-	return {nameOf(id), clipboard.hasPattern, PatternBank::cloneTarget(data, id).valid(), data.isEdited(id),
+	return {nameOf(id), clipboard.hasPattern, PatternBank::cloneTarget(data, id).valid(), data.isEdited(id) || data.hasSettings(id),
 			several ? "Give its instrument to every pattern (" + instrumentOf(id) + ")" : juce::String()};
 }
 
@@ -87,7 +89,7 @@ void PatternKeys::write(PatternId id, const PatternSnapshot::Shared &pattern, co
 	edit(id, [&]
 	{
 		PatternBank::paste(data, id, pattern);
-		if (pattern != nullptr && instrument)
+		if (instrument)
 			ui.processor.edits().bringInstrument(id, *instrument);
 	});
 }

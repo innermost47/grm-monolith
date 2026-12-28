@@ -136,6 +136,7 @@ int main(int argc, char **argv)
 		frames(editor);
 		return done;
 	};
+	check(choose("Distance") && stored(7, gestures::TARGET_ID) == LfoDistance && choose("Distance"), "the room distance can be assigned and released");
 	check(choose("Size") && stored(7, gestures::TARGET_ID) == LfoSize && stored(7, gestures::MODULE_ID) == gestures::OWN && stored(7, gestures::AMOUNT_ID) == 1.0f, "a click and the gesture moves this knob, whole");
 	check(choose("Pick in Beta") && choose("Size") && stored(7, gestures::TARGET_ID, 1) == LfoSize && stored(7, gestures::MODULE_ID, 1) == 2.0f, "a knob of another module as well");
 	check(choose("Pick in Alpha") && choose("Size") && choose("Done"), "leave just the other module selected");

@@ -12,10 +12,7 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto id = data.shown(t), from = std::exchange(seen[static_cast<std::size_t>(t)], id);
-			if (!from.valid() || id == from || data.isEdited(id))
-				continue;
-			if (const auto kind = data.rollOf(from); data.rollOf(id) != kind)
-				data.lendRoll(id, kind);
+			data.inherit(id, from);
 		}
 	}
 }

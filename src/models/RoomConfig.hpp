@@ -35,5 +35,6 @@ namespace instrument
 		LineLoss late_loss = {};
 		double wet = 0.0;
 		bool heard = true; // false: the modules leave dry, at the level of their direct sound
+		double width = 0.0;
 	};
 }

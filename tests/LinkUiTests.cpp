@@ -100,11 +100,22 @@ namespace
 			peer->advance(other, remote, rate, samples);
 		};
 		otherBlock();
-		juce::Thread::sleep(800); // Link treats sessions created within 500 ms as simultaneous.
+		// Enabling discovery is asynchronous. Let the isolated leader run before joining it.
+		// Sessions within 500 ms use random session IDs to break the tie.
+		for (int i = 0; i < 200; ++i)
+		{
+			otherBlock();
+			juce::Thread::sleep(10);
+		}
+		if (!held(!clock.enabled() && peer->peers() == 0 && std::abs(peer->tempo() - 146.0) < 0.1, __LINE__))
+			return 1;
 		if (!held(click(editor, "Link") && wait([&] { return clock.peers() == 1 && peer->peers() == 1; }), __LINE__))
 			return 1;
 		if (!held(wait([&] { return std::abs(tempo->getValue() - 146.0) < 0.1; }) && !data.isPlaying.load(), __LINE__))
+		{
+			std::printf("Peer %.2f BPM, clock %.2f BPM, slider %.2f BPM, playing %d\n", peer->tempo(), clock.tempo(), tempo->getValue(), static_cast<int>(data.isPlaying.load()));
 			return 1;
+		}
 		tempo->setValue(132.0, juce::sendNotificationSync);
 		if (!held(wait([&] { return std::abs(peer->tempo() - 132.0) < 0.1; }) && data.timing().tempo == local, __LINE__))
 			return 1;

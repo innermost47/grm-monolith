@@ -100,11 +100,9 @@ namespace instrument
 			return keep(scene, sound);
 		if (sounds[static_cast<size_t>(scene)] == sound)
 			return;
-		const auto before = sounds[static_cast<size_t>(scene)];
 		keep(scene, sound);
-		// A scene edit is an unsaved edit to its loaded preset. Keep every other scene using that preset on the
-		// same sound immediately; session parameters remain local to each scene.
-		updateLinked(before, sound, scene);
+		// Only the common controls follow a template across scenes.
+		updateLinked(sound, scene);
 	}
 
 	void SceneSounds::lend(PatternId id, int number)
@@ -132,13 +130,7 @@ namespace instrument
 				continue;
 			auto next = saved;
 			for (int m = 0; m < NUM_MODULES; ++m)
-			{
-				const auto &held = sounds[static_cast<size_t>(p)];
-				if (!held.instruments[static_cast<size_t>(m)].others.empty())
-					PatternInstruments::restore(next, held, m);
-				else
-					next.instruments[static_cast<size_t>(m)] = held.instruments[static_cast<size_t>(m)];
-			}
+				PatternInstruments::restore(next, sounds[static_cast<size_t>(p)], m);
 			const auto &defs = ParameterRegistry::definitions();
 			for (size_t i = 0; i < defs.size(); ++i)
 				if (defs[i].session)
@@ -147,14 +139,9 @@ namespace instrument
 		}
 	}
 
-	void SceneSounds::updateLinked(const SceneSound &before, const SceneSound &sound, int except)
+	void SceneSounds::updateLinked(const SceneSound &sound, int except)
 	{
 		const auto &defs = ParameterRegistry::definitions();
-		std::array<std::optional<std::pair<ModulePart, ModulePart>>, NUM_MODULES> turned; // an instrument, before and after
-		for (int m = 0; m < NUM_MODULES; ++m)
-			if (const auto i = static_cast<size_t>(m); before.instruments[i].shown == sound.instruments[i].shown)
-				if (auto was = PatternInstruments::take(before, m), is = PatternInstruments::take(sound, m); !(was == is))
-					turned[i].emplace(std::move(was), std::move(is));
 		for (int p = 0; p < SEQ_SCENES; ++p)
 		{
 			if (p == except || !has(p) || sounds[static_cast<size_t>(p)].preset != sound.preset)
@@ -168,17 +155,6 @@ namespace instrument
 					if (i < next.rests.size() && i < sound.rests.size())
 						next.rests[i] = sound.rests[i];
 				}
-			for (int m = 0; m < NUM_MODULES; ++m)
-			{
-				const auto &change = turned[static_cast<size_t>(m)];
-				if (!change)
-					continue;
-				if (PatternInstruments::take(next, m).sameAs(change->first))
-					PatternInstruments::put(next, m, change->second);
-				for (auto &[number, part] : next.instruments[static_cast<size_t>(m)].others)
-					if (part.sameAs(change->first))
-						part = change->second;
-			}
 			keep(p, next);
 		}
 	}

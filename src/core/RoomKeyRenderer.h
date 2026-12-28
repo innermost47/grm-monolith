@@ -18,6 +18,7 @@ namespace instrument
 		void reset();
 		void configure(const RoomKeyMap &map, bool heard = true);
 		void attack(int voice, int module);
+		void move(int module, double metres, double length, ImageTap (&images)[ROOM_IMAGE_SOURCES]);
 		double beginSample();
 		void emit(int voice, int module, double note, double mono, double left, double right);
 		RoomArrivals take();
@@ -30,6 +31,8 @@ namespace instrument
 		std::unique_ptr<RoomKeyMap> activeMap;
 		int cursor = 0, fadeSamples = 1, pending = 0;
 		double mix = 0.0;
+		unsigned moving = 0;
+		double shift[NUM_MODULES]{};
 		bool enabled = false, started = false;
 	};
 }

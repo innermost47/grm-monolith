@@ -5,6 +5,7 @@
 #include <cmath>
 #include "PluginProcessor.h"
 #include "core/ParameterRegistry.h"
+#include "core/InstrumentKnobs.h"
 #include "core/PatternInstruments.h"
 #include "core/SessionState.h"
 
@@ -20,7 +21,7 @@ namespace instrument
 			if (a.size() != b.size())
 				return false;
 			for (std::size_t i = 0; i < std::min(a.size(), defs.size()); ++i)
-				if (a[i] != b[i] && !defs[i].session && std::abs(defs[i].travelOf(a[i]) - defs[i].travelOf(b[i])) > ROUNDING)
+				if (a[i] != b[i] && (!defs[i].session || InstrumentKnobs::moduleOf(i) >= 0) && std::abs(defs[i].travelOf(a[i]) - defs[i].travelOf(b[i])) > ROUNDING)
 					return false;
 			return true;
 		}

@@ -171,7 +171,7 @@ namespace
 		s.look();
 		check(s.read("m1_geom") == GEOM_BELL && s.of(1) == "Bansuri" && s.of(0) == "Sitar", "a body picked in the menu is for the pattern in sight");
 
-		// Knobs: the instrument's, for all the patterns that have it.
+		// Knobs: editing the borrowed sound separates the patterns.
 		s.click(0);
 		s.turn("m1_tension", 77.0f);
 		s.click(3);
@@ -181,16 +181,44 @@ namespace
 		s.click(1);
 		const bool flute = s.is("m1_tension", 66.0f);
 		s.click(0);
-		check(lent && !flute && s.is("m1_tension", 66.0f), "a knob turned is kept, for the patterns of the same instrument alone");
+		check(lent && !flute && s.is("m1_tension", 77.0f), "a knob turned on the same instrument leaves the parent alone");
 
-		// The module's own.
+		check(press(*s.editor, "m1_bar_more"), "lengthen the pattern by one page");
+		s.look();
+		press(*s.editor, "m1_dice_rides");
+		press(*s.editor, "m1_dice_joins");
+		s.click(4);
+		check(s.data.trackGrid(0).bars == 2 && s.data.drawOf(0).wave && !s.data.drawOf(0).joins &&
+			  !s.data.isEdited(s.data.shown(0)), "a blank pattern borrows length and dice but no notes");
+		s.click(1);
+		s.click(4);
+		check(s.data.trackGrid(0).bars == 1 && !s.data.drawOf(0).wave && s.data.drawOf(0).joins, "still blank, it follows a different parent");
+		s.click(0);
+		s.click(4);
+		s.write({0, 0, 4});
+		press(*s.editor, "m1_bar_less");
+		s.look();
+		press(*s.editor, "m1_dice_rides");
+		press(*s.editor, "m1_dice_joins");
+		s.click(0);
+		check(s.data.trackGrid(0).bars == 2 && s.data.drawOf(0).wave && !s.data.drawOf(0).joins, "the parent keeps its own length and dice");
+		s.click(4);
+		check(s.data.trackGrid(0).bars == 1 && !s.data.drawOf(0).wave && s.data.drawOf(0).joins, "the written child now keeps its own settings");
+		s.click(0);
+
+		// Place and player.
+		s.turn("m1_keyboard", 0.0f);
+		s.turn("m1_sequencer", 0.0f);
 		s.turn("m1_pan", -0.5f);
 		s.turn("m1_distance", 3.0f);
 		s.turn("m1_out_mix", 0.4f);
 		s.turn("m1_mute", 1.0f);
 		s.click(1);
-		check(s.is("m1_pan", -0.5f) && s.is("m1_out_mix", 0.4f) && s.is("m1_distance", 3.0f) && s.is("m1_mute", 1.0f), "place, fader and mute are the module's, whatever pattern it plays");
+		check(!s.is("m1_pan", -0.5f) && !s.is("m1_distance", 3.0f) && s.is("m1_mute", 0.0f) && s.is("m1_keyboard", 1.0f) && s.is("m1_sequencer", 1.0f), "a separate position and player on the second pattern");
+		s.click(0);
+		check(s.is("m1_keyboard", 0.0f) && s.is("m1_sequencer", 0.0f) && s.is("m1_pan", -0.5f) && s.is("m1_out_mix", 0.4f) && s.is("m1_distance", 3.0f) && s.is("m1_mute", 1.0f), "returning restores position, routing, fader and mute");
 		s.turn("m1_mute", 0.0f);
+		s.click(1);
 
 		// Names and rests.
 		s.processor->edits().changeSound([&] { s.processor->nameInstrument(0, {"Night flute", ModuleInstrument::id([&](const std::string &suffix) { return s.read("m1_" + juce::String(suffix)); })}); });
@@ -344,6 +372,20 @@ namespace
 		s.song.wait(0.1);
 		s.live(false);
 
+		s.live(true);
+		s.click(0);
+		s.play(true);
+		s.song.wait(BAR * 0.25);
+		s.click(1);
+		s.click(1);
+		check(s.data.chosen(0, 0).pattern == 0 && s.inHand() == "Sitar", "a second click cancels the queued module too");
+		s.click(1);
+		s.play(false);
+		s.song.wait(0.1);
+		s.look();
+		check(s.data.shown(0).pattern == 1 && s.inHand() == PIANO, "stopping brings the pending module and pattern into view together");
+		s.live(false);
+
 		// The keys play the scenes: each with its own patterns.
 		SceneBank::paste(s.data, 1, SceneBank::copy(s.data, 0));
 		s.data.choose({1, 0, 1});
@@ -428,7 +470,7 @@ namespace
 		check(s.data.shown(0).pattern == 4 && s.inHand() == PIANO && s.is("m1_pitch", 12.0f) && s.of(0) == "Sitar", "a pattern pasted on its track comes with its instrument");
 		s.turn("m1_pitch", 7.0f);
 		s.click(1);
-		check(s.is("m1_pitch", 7.0f), "which they share: a knob turned on one is turned on the other");
+		check(s.is("m1_pitch", 12.0f), "the pasted pattern can be tuned independently");
 		s.undo();
 		s.undo();
 		check(s.of(4) == "Sitar" && !s.data.isEdited(PatternId{0, 0, 4}), "undone, the pattern and its instrument are gone");
@@ -483,6 +525,7 @@ namespace
 		check(s.inHand() == "Sitar", "nothing written, the first time: a template, a flute on the second pattern, and back to the template on the first");
 
 		// Two scenes from the same template.
+		const float originalTension = s.read("m1_tension");
 		s.write({0, 0, 0});
 		s.look();
 		s.data.selectScene(1);
@@ -495,7 +538,7 @@ namespace
 		s.undo();
 		s.data.selectScene(0);
 		s.look();
-		check(s.is("m1_tension", 60.0f), "a knob turned there is heard here, as before: it is the same instrument");
+		check(s.is("m1_tension", originalTension), "the template does not link the knobs of different patterns");
 
 		load("Piano");
 		check(s.of(0) == s.of(1) && s.inHand() == PIANO, "a template is for the whole scene");
@@ -516,7 +559,16 @@ namespace
 	{
 		Stage s;
 		check(dress(s), "a sitar, then a piano an octave up");
+		s.turn("m1_pan", -0.65f);
+		s.turn("m1_distance", 2.75f);
+		s.turn("m1_key_low", NOTE);
+		s.turn("m1_key_high", NOTE);
+		s.turn("m1_sequencer", 0.0f);
+		s.turn("m1_dice_intensity", 0.23f);
 		s.click(1);
+		s.turn("m1_key_low", NOTE + 1);
+		s.turn("m1_key_high", NOTE + 1);
+		s.turn("m1_dice_intensity", 0.88f);
 		s.take("Ney", 2);
 		s.processor->edits().changeSound([&] { s.processor->nameInstrument(0, {"Old piano", ModuleInstrument::id([&](const std::string &suffix) { return s.read("m1_" + juce::String(suffix)); })}); });
 		s.look();
@@ -527,7 +579,12 @@ namespace
 		again.processor->setStateInformation(session.getData(), static_cast<int>(session.getSize()));
 		again.look(120);
 		check(again.data.shown(0).pattern == 1 && again.inHand() == "Old piano" && again.is("m1_pitch", 12.0f) && again.of(0) == "Sitar", "saved and opened again: each pattern has its instrument, under its name");
+		check(again.is("m1_key_low", NOTE + 1) && again.is("m1_key_high", NOTE + 1) && again.is("m1_dice_intensity", 0.88f) &&
+			  again.is("m1_sequencer", 1.0f), "the second pattern has its trigger key, intensity and sequencer");
 		again.click(0);
+		check(again.is("m1_key_low", NOTE) && again.is("m1_key_high", NOTE) && again.is("m1_dice_intensity", 0.23f) &&
+			  again.is("m1_sequencer", 0.0f) && again.is("m1_pan", -0.65f) && again.is("m1_distance", 2.75f),
+			  "the first pattern restores its trigger, player, dice and place after a session round trip");
 		check(again.inHand() == "Sitar" && !again.is("m1_pitch", 12.0f) && again.of(1) == "Old piano", "the one that was not in sight too");
 		bool same = true;
 		const auto before = s.data.sounds.get(0), after = again.data.sounds.get(0);
@@ -537,6 +594,20 @@ namespace
 			same &= one && other && one->part == other->part;
 		}
 		check(before && after && same, "to the last knob, and the place it goes back to");
+
+		// After recalling the first pattern the neighbouring key belongs only to the second.
+		again.processor->showMeters(false);
+		again.song.settle();
+		again.song.down(NOTE + 1);
+		again.song.wait(0.06);
+		const auto peak = [&] { return std::max(again.processor->getModulePeakL(0), again.processor->getModulePeakR(0)); };
+		const auto outside = peak();
+		again.song.up(NOTE + 1);
+		again.song.down(NOTE);
+		again.song.wait(0.06);
+		check(outside < 1e-6f && peak() > 1e-6f, "the recalled sitar responds to its own MIDI key only");
+		again.song.up(NOTE);
+		again.song.wait(0.02);
 
 		// A session from before: nothing of this is written in it while a track has one instrument.
 		Stage plain;

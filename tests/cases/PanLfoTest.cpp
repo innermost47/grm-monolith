@@ -37,10 +37,10 @@ namespace grmtest
 		settings.values["m1_lfo_depth"] = 1.0f;
 		settings.values["m1_lfo_sync"] = synced ? 1.0f : 0.0f;
 
-		instrument::Model model;
+		auto model = std::make_unique<instrument::Model>();
 		auto engine = std::make_unique<instrument::Engine>();
 		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
-		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, model) || !engine->updateModel(model))
+		if (!instrument::NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !engine->updateModel(*model))
 			return false;
 		engine->noteOn(57, 1.0f);
 
@@ -77,9 +77,76 @@ namespace grmtest
 		return reachesLeft && reachesRight;
 	}
 
+	static bool distanceMoves()
+	{
+		using namespace instrument;
+		auto settings = ParameterRegistry::defaults();
+		settings.values[ROOM_ON_ID] = 0.0f;
+		settings.values["m1_distance"] = 2.0f;
+		settings.values["m1_lfo_target"] = LfoDistance;
+		settings.values["m1_lfo_depth"] = 1.0f;
+		settings.values["m1_lfo_rate"] = LFO_RATE_HZ;
+		auto model = std::make_unique<Model>();
+		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !(model->gestures.movingPlaces & 1u))
+			return false;
+		auto mix = std::make_unique<Mixdown>();
+		mix->prepare(DEFAULT_SAMPLE_RATE, 0);
+		mix->configure(*model);
+		mix->landFaders();
+		float l = 0, r = 0;
+		OutputBuses out{&l, &r};
+		ModuleSignals tone{};
+		float low = 1.0f, high = 0.0f, peak = 0.0f;
+		for (int n = 0; n < DEFAULT_SAMPLE_RATE; ++n)
+		{
+			const double seconds = n / DEFAULT_SAMPLE_RATE;
+			tone.source[0] = tone.left[0] = tone.right[0] = 0.1 * std::sin(2.0 * PI * 440.0 * seconds);
+			mix->moveSources(*model, 2.0 * seconds, 120.0, 4.0);
+			mix->advance();
+			mix->mix(tone, {}, {}, out, 0);
+			peak = std::max(peak, std::abs(l));
+			if ((n + 1) % RENDER_BLOCK_SIZE == 0)
+			{
+				if (seconds > 0.25)
+				{
+					low = std::min(low, peak);
+					high = std::max(high, peak);
+				}
+				peak = 0.0f;
+			}
+		}
+		const bool moves = low > 0.0f && high > 1.5f * low && model->modules[0].distance == 2.0;
+		std::printf("[%s] distance changes the direct sound without writing the knob\n", moves ? "PASS" : "FAIL");
+		return moves;
+	}
+
+	static bool reflectionsMove()
+	{
+		using namespace instrument;
+		auto settings = ParameterRegistry::defaults();
+		settings.values[ROOM_ON_ID] = 1.0f;
+		settings.values["m1_distance"] = 2.0f;
+		settings.values["m1_lfo_target"] = LfoDistance;
+		settings.values["m1_lfo_depth"] = 1.0f;
+		auto model = std::make_unique<Model>();
+		if (!NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model) || !(model->roomKeys.moving & 1u))
+			return false;
+		RoomKeyRenderer paths;
+		paths.prepare(DEFAULT_SAMPLE_RATE);
+		paths.configure(model->roomKeys);
+		ImageTap nearWall[ROOM_IMAGE_SOURCES]{}, farWall[ROOM_IMAGE_SOURCES]{};
+		paths.move(0, 1.0, DEFAULT_SAMPLE_RATE / SPEED_OF_SOUND, nearWall);
+		paths.move(0, 2.0, 2.0 * DEFAULT_SAMPLE_RATE / SPEED_OF_SOUND, farWall);
+		bool moved = false;
+		for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
+			moved |= std::abs(nearWall[i].length - farWall[i].length) > 1.0;
+		std::printf("[%s] the first reflections travel with the source\n", moved ? "PASS" : "FAIL");
+		return moved;
+	}
+
 	bool PanLfoTest::run()
 	{
 		// A stopped transport must still clock tempo-synced live keyboard notes.
-		return swingsBothWays(false) && swingsBothWays(true);
+		return distanceMoves() && reflectionsMove() && swingsBothWays(false) && swingsBothWays(true);
 	}
 }

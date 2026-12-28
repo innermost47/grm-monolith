@@ -5,6 +5,7 @@
 #include <memory>
 #include "core/CoreConstants.hpp"
 #include "models/Phrase.hpp"
+#include "models/DrawRules.hpp"
 #include "models/StepValues.hpp"
 
 namespace instrument
@@ -18,12 +19,15 @@ namespace instrument
 		std::shared_ptr<const Phrase> phrase;
 		bool written = true; // or it is blank, but for the roll it opens in
 
+		DrawRules draw;
+		bool lent = false;
+
 		using Shared = std::shared_ptr<const PatternSnapshot>; // nullptr: nothing was written there, no roll was lent
 
 		bool operator==(const PatternSnapshot &other) const
 		{
 			const auto *mine = told(), *its = other.told();
-			return bars == other.bars && steps == other.steps && curveTargets == other.curveTargets && (mine == its || (mine != nullptr && its != nullptr && *mine == *its));
+			return draw == other.draw && bars == other.bars && steps == other.steps && curveTargets == other.curveTargets && (mine == its || (mine != nullptr && its != nullptr && *mine == *its));
 		}
 		// Whether they say the same music: a roll that is only lent says nothing.
 		static bool same(const Shared &a, const Shared &b) { return a == b || (isBlank(a) && isBlank(b)) || (a && b && *a == *b); }

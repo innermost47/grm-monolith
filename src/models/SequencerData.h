@@ -18,6 +18,7 @@
 #include "models/SceneState.hpp"
 #include "models/StepTouch.hpp"
 #include "models/TrackState.hpp"
+#include "models/DrawRules.hpp"
 #include "models/DrawnStep.hpp"
 #include "models/SequencerGrid.hpp"
 
@@ -62,7 +63,16 @@ namespace instrument
 		KnobsHold knobs; // whose sound the parameters are
 		// The instruments that the patterns of a scene have: those that are heard, or else those that were chosen.
 		Lineup lineupIn(int scene) const;
-		std::atomic<bool> diceAuto{false};					// dice that throw by themselves (AutoDice). Never saved: opening a song would write over it.
+		std::atomic<bool> diceAuto{false};					// Master switch for the common wave.
+		std::atomic<unsigned> diceSession{0};
+		// MIDI pads may change participation on the audio thread, even before a step is allocated.
+		std::array<DrawRules, PatternId::COUNT> draws;
+		DrawRules &drawOf(PatternId id) { return draws[static_cast<size_t>(id.index())]; }
+		const DrawRules &drawOf(PatternId id) const { return draws[static_cast<size_t>(id.index())]; }
+		DrawRules &drawOf(int track) { return drawOf(shown(track)); }
+		const DrawRules &drawOf(int track) const { return drawOf(shown(track)); }
+		bool hasSettings(PatternId id) const;
+		void inherit(PatternId id, PatternId from);
 		std::atomic<int> diceEvery{dice::USUAL_EVERY};		// bars
 		std::atomic<bool> waveStops{true};					// a stop takes the wave back to its start; else it waits there
 		std::atomic<bool> waveRest{false};					// somebody asks it now (AutoDice)
@@ -181,6 +191,7 @@ namespace instrument
 		static Phrase readPhraseXml(const juce::XmlElement &phraseXml);
 		void writeSceneXml(juce::XmlElement &parent, int scene, bool workAlone) const;
 		void writeTrackXml(juce::XmlElement &parent, PatternId id) const;
+		void readDraw(const juce::XmlElement &xml, PatternId id);
 		void readTracksXml(const juce::XmlElement &parent, int scene);
 		static void writeInstrumentsXml(juce::XmlElement &parent, const SceneSound &sound);
 		static void readInstrumentsXml(const juce::XmlElement &sceneXml, const juce::XmlElement &soundXml, SceneSound &sound);

@@ -15,6 +15,7 @@ namespace instrument::light
 		WellLight(const LightBoard::Module &light, juce::Colour well, juce::Colour module) : light(light), well(well), module(module) {}
 		void paint(juce::Graphics &g, const juce::Path &ground) const;
 		void paintGlow(juce::Graphics &g, juce::Point<float> centre, float radius) const; // of all it sounds, fading on a floor
+		static void glow(juce::Graphics &g, juce::Point<float> centre, float radius, juce::Colour colour);
 		juce::Colour at(float height) const; // of the ground, 0 at its bottom, 1 at its top
 		static bool moves(const LightBoard::Module &light); // or stands still until something changes
 

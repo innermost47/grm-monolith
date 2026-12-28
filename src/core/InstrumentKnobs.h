@@ -7,13 +7,15 @@
 
 namespace instrument
 {
-	// The knobs that make the instrument of a module: its body, what excites it, and the gestures it makes. Where the module sits, what
-	// plays it, its part of the keyboard and its scale are the module's, whatever instrument it holds.
+	struct SceneSound;
+	// Each pattern owns all module parameters. Library sounds carry only the instrument itself.
 	class InstrumentKnobs
 	{
 	public:
 		using Places = std::vector<std::size_t>; // in ParameterRegistry::definitions()
 
+		static const std::vector<std::string> &library();
+		static unsigned changed(const SceneSound &before, const SceneSound &after);
 		static bool carries(const std::string &suffix);
 		static const std::vector<std::string> &suffixes(); // in the order of the registry
 		static const Places &of(int module);			   // the same, for the knobs of this one

@@ -40,14 +40,30 @@ namespace instrument
 		for (std::size_t c = 0; c < SEQ_CURVES; ++c)
 			curveTargets[c].store(StepCurves::DEFAULTS[c]);
 		bars.store(1);
+		lentBars.store(0);
+		configured.store(false);
+	}
+
+	void TrackPattern::borrow(const DrawRules &rules)
+	{
+		lentDraw = rules;
+		for (std::size_t c = 0; c < SEQ_CURVES; ++c)
+			lentTargets[c].store(curveTargets[c].load());
+		lentBars.store(bars.load());
 	}
 
 	bool TrackPattern::isUntouched(int track) const
 	{
+		const auto lent = lentBars.load();
 		for (std::size_t c = 0; c < SEQ_CURVES; ++c)
-			if (curveTargets[c].load() != StepCurves::DEFAULTS[c])
+			if (curveTargets[c].load() != (lent ? lentTargets[c].load() : StepCurves::DEFAULTS[c]))
 				return false;
-		return bars.load() == 1 && std::all_of(steps.begin(), steps.end(), [track](const auto &step) { return isUntouched(step, track); });
+		if (bars.load() != (lent ? lent : 1))
+			return false;
+		for (const auto &step : steps)
+			if (!isUntouched(step, track))
+				return false;
+		return true;
 	}
 
 	void TrackPattern::write(Steps &steps, const std::vector<DrawnStep> &drawn)

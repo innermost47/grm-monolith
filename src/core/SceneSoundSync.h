@@ -14,7 +14,7 @@ namespace instrument
 	// Keeps the parameters and the selected scene's sound in sync on the interface's thread, with the instrument of the pattern that
 	// each track shows (PatternInstruments). The selected scene's sound is shown in the controls and preset bar even while another
 	// scene plays in the DAW. When selection changes, the scene left keeps the live sound and the selected scene's sound is loaded
-	// into the parameters (the session's excepted); a scene without a sound keeps the current controls.
+	// into the parameters (except global session parameters); a scene without a sound keeps the current controls.
 	class SceneSoundSync
 	{
 	public:
@@ -28,6 +28,7 @@ namespace instrument
 		// Called often (a timer of the interface's thread) with the selected scene (-1: none).
 		void update(int selectedScene);
 		void recall(int selectedScene); // what was kept for it comes back, over the knobs
+		bool followsSelection() const { return selected == data.editedScene.load() && displayed == patternsOf(selected); }
 		int selectedScene() const { return selected; }
 		SceneSound liveSound() const; // what the knobs hold, and the other instruments of the scene
 
@@ -54,6 +55,6 @@ namespace instrument
 		int selected = -1;
 		Lineup played;		// by the knobs
 		int lastHeard = -1; // SequencerData::soundScene last seen
-		SequencerData::ScenePatterns seen{};
+		SequencerData::ScenePatterns seen{}, displayed{};
 	};
 }

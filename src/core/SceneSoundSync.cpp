@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/SceneSoundSync.h"
+#include <algorithm>
 #include <utility>
 #include "core/ParameterRegistry.h"
+#include "core/InstrumentKnobs.h"
 #include "core/PatternInstruments.h"
 
 namespace instrument
@@ -31,8 +33,21 @@ namespace instrument
 
 	void SceneSoundSync::keepLiveSound()
 	{
-		if (selected >= 0 && isKept(selected))
-			data.sounds.set(selected, liveSound());
+		if (selected < 0 || (!isKept(selected) && std::none_of(displayed.begin(), displayed.end(), [](PatternId id) { return id.pattern > 0; })))
+			return;
+		auto sound = liveSound();
+		// MIDI and host automation can change parameters without an editor gesture.
+		if (auto previous = data.sounds.get(selected))
+		{
+			PatternInstruments::show(*previous, played);
+			const auto changed = InstrumentKnobs::changed(*previous, sound);
+			for (int m = 0; m < NUM_MODULES; ++m)
+				if (const auto id = displayed[static_cast<std::size_t>(m)]; id.scene == selected && (changed >> m & 1u))
+					PatternInstruments::choose(sound, *previous, m, id.pattern, written(data, selected, m));
+			played = PatternInstruments::shown(sound);
+			data.knobs.hold(selected, played);
+		}
+		data.sounds.set(selected, sound);
 	}
 
 	SequencerData::ScenePatterns SceneSoundSync::patternsOf(int scene) const
@@ -48,7 +63,7 @@ namespace instrument
 	{
 		unsigned patterns = 0;
 		for (int p = 0; p < SEQ_PATTERNS; ++p)
-			patterns |= data.isEdited(PatternId{scene, track, p}) ? 1u << p : 0u;
+			patterns |= (data.isEdited(PatternId{scene, track, p}) || data.hasSettings({scene, track, p})) ? 1u << p : 0u;
 		return patterns;
 	}
 
@@ -58,15 +73,19 @@ namespace instrument
 		for (int t = 0; t < NUM_MODULES; ++t)
 		{
 			const auto id = data.chosen(scene, t), from = std::exchange(seen[static_cast<std::size_t>(t)], id);
-			if (from.valid() && from.scene == scene && from != id && !data.isEdited(id))
-				data.sounds.lend(id, data.sounds.instrumentOf(from));
+			if (from.valid() && from.scene == scene && from != id && !data.isEdited(id) && !data.hasSettings(id))
+			{
+				// Replacing a pending launch borrows from the pattern still playing.
+				const auto parent = displayed[static_cast<std::size_t>(t)];
+				data.sounds.lend(id, data.sounds.instrumentOf(parent.scene == scene ? parent : from));
+			}
 		}
 	}
 
 	void SceneSoundSync::restoreSession(const std::optional<juce::String> &preset, bool dirty)
 	{
 		selected = data.editedScene.load();
-		seen = data.chosenIn(selected);
+		displayed = seen = data.chosenIn(selected);
 		const auto kept = data.sounds.get(selected);
 		played = kept ? PatternInstruments::shown(*kept) : Lineup{}; // what was in the knobs when it was saved
 		data.knobs.hold(selected, played);
@@ -90,15 +109,16 @@ namespace instrument
 
 	void SceneSoundSync::update(int selectedScene)
 	{
+		keepLiveSound();
 		if (selectedScene >= 0)
 			lend(selectedScene);
+		displayed = selectedScene >= 0 ? patternsOf(selectedScene) : SequencerData::ScenePatterns{};
 		const int heard = data.soundScene.load();
-		const auto wanted = selectedScene >= 0 ? data.sounds.lineup(patternsOf(selectedScene)) : Lineup{};
+		const auto wanted = selectedScene >= 0 ? data.sounds.lineup(displayed) : Lineup{};
 		const bool moved = selectedScene != selected || wanted != played;
 		const bool switched = moved || heard != lastHeard;
 		if (moved)
 		{
-			keepLiveSound(); // what was tweaked since the last call stays with the scene and the patterns left
 			selected = selectedScene;
 			played = wanted;
 			const KnobsHold::Writing writing(data.knobs);
@@ -118,7 +138,8 @@ namespace instrument
 			lastHeard = heard;
 			data.soundGeneration.fetch_add(1);
 		}
-		keepLiveSound();
+		if (selected >= 0 && !data.sounds.has(selected))
+			keepLiveSound();
 	}
 
 	void SceneSoundSync::hold(const SceneSound &sound)
@@ -128,6 +149,7 @@ namespace instrument
 		if (isKept(selected) || !PatternInstruments::isPlain(sound))
 			data.sounds.place(selected, sound);
 		seen = data.chosenIn(selected);
+		displayed = patternsOf(selected);
 		played = PatternInstruments::shown(sound);
 		data.knobs.hold(selected, played);
 	}
@@ -185,7 +207,7 @@ namespace instrument
 			return;
 		if (auto sound = soundOf(id.scene))
 		{
-			PatternInstruments::bring(*sound, id.track, id.pattern, instrument.part, written(data, id.scene, id.track), id.scene == instrument.from.scene ? instrument.number : -1);
+			PatternInstruments::bring(*sound, id.track, id.pattern, instrument.part, written(data, id.scene, id.track));
 			change(id.scene, *sound);
 		}
 	}

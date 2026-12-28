@@ -47,7 +47,11 @@ namespace instrument::light
 
 	void WellLight::paintGlow(juce::Graphics &g, juce::Point<float> centre, float radius) const
 	{
-		const auto colour = cover([](float) { return 1.0f; });
+		glow(g, centre, radius, cover([](float) { return 1.0f; }));
+	}
+
+	void WellLight::glow(juce::Graphics &g, juce::Point<float> centre, float radius, juce::Colour colour)
+	{
 		juce::ColourGradient gradient(colour, centre, colour.withAlpha(0.0f), centre.translated(radius, 0.0f), true);
 		for (int i = 1; i < STOPS; ++i) // no rim is seen
 		{

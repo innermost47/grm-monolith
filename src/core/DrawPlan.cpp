@@ -20,7 +20,7 @@ namespace instrument
 		auto found = asked; // it grows as it is read: who follows a follower
 		for (std::size_t i = 0; i < found.size(); ++i)
 			for (int t = 0; t < place::SEATED; ++t)
-				if (const PatternId id{found[i].scene, t, found[i].pattern}; data.tracks[static_cast<std::size_t>(t)].draw.follows(found[i].track) && on(found, t) == found.end() && data.together(id) && canDraw(id))
+				if (const PatternId id{found[i].scene, t, found[i].pattern}; data.drawOf(id).follows(found[i].track) && on(found, t) == found.end() && data.together(id) && canDraw(id))
 					found.push_back(id);
 		if (asked.size() == 1) // what the hand threw comes first, whoever it listens to
 		{
@@ -35,7 +35,7 @@ namespace instrument
 	{
 		if (std::exchange(placed[static_cast<std::size_t>(id.track)], true))
 			return;
-		if (const auto other = on(found, data.tracks[static_cast<std::size_t>(id.track)].draw.track.load()); other != found.end())
+		if (const auto other = on(found, data.drawOf(id).track.load()); other != found.end())
 			place(*other, found);
 		all.push_back(id);
 	}

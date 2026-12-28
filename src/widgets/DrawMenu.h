@@ -13,6 +13,7 @@ public:
 
 	juce::PopupMenu choices() const;
 	void take(int item);
+	void edit(const std::function<void(instrument::DrawRules &)> &change);
 	juce::String said() const; // "Random rhythm, answering Gamma"
 	void resized() override { button.setBounds(getLocalBounds()); }
 
@@ -24,7 +25,7 @@ private:
 
 	UiContext &ui;
 	const int track;
-	instrument::DrawRules &rules;
+	instrument::DrawRules &rules() const;
 	IconButton button;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DrawMenu)
 };

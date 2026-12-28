@@ -46,6 +46,7 @@ namespace ui
 							"target-larynx.svg", "target-velum.svg", "target-burst.svg"}};
 		// Inter-LFO destinations use numbered text cells in the selector.
 		set.files.resize(instrument::LFO_TARGET_COUNT, "");
+		set.files[instrument::LfoDistance] = "target-size.svg";
 		return set;
 	}
 

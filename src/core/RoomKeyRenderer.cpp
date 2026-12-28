@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/RoomKeyRenderer.h"
 #include <algorithm>
+#include <cmath>
 #include "core/EarlyReflectionDesign.h"
 #include "core/RoomKeyDesign.h"
 
@@ -28,15 +29,42 @@ namespace instrument
 	void RoomKeyRenderer::configure(const RoomKeyMap &map, bool heard)
 	{
 		enabled = map.enabled && heard;
+		moving = heard ? map.moving : 0;
+		std::fill_n(shift, NUM_MODULES, 0.0);
 		if (!started)
 			mix = enabled ? 1.0 : 0.0;
 		// Keep the last active paths for new attacks during the fade back to manual distance.
-		if (enabled && activeMap)
+		if ((enabled || moving) && activeMap)
 		{
 			*activeMap = map;
 			for (auto &source : sources)
 				source.refresh = true;
 		}
+	}
+
+	// The solver has already traced the images along this radius. Reuse those paths for the
+	// moving source and shift any per-key distances by the same ratio on the logarithmic grid.
+	void RoomKeyRenderer::move(int module, double metres, double length, ImageTap (&images)[ROOM_IMAGE_SOURCES])
+	{
+		if (!(moving & (1u << module)) || !activeMap)
+			return;
+		const auto &map = *activeMap;
+		const auto &paths = map.paths[module];
+		const double first = paths[0].length, last = paths[ROOM_KEY_INTERVALS].length;
+		if (last <= first || first <= 0.0)
+			return;
+		const double span = std::log(last / first);
+		RoomKeyPath path;
+		RoomKeyDesign::interpolate(map, module, std::log(length / first) / span, path);
+		std::copy_n(path.images, ROOM_IMAGE_SOURCES, images);
+		if (!enabled || map.reference[module] <= 0.0)
+			return;
+		const double next = std::log(metres / map.reference[module]) / span;
+		if (shift[module] == next)
+			return;
+		shift[module] = next;
+		for (int voice = 0; voice < RENDER_VOICES; ++voice)
+			sources[static_cast<size_t>(voice * NUM_MODULES + module)].refresh = true;
 	}
 
 	void RoomKeyRenderer::attack(int voice, int module)
@@ -94,7 +122,7 @@ namespace instrument
 		if (source.refresh || source.note != note)
 		{
 			const double position = RoomKeyDesign::position(module, note, map.depth, map.shapes[module]);
-			RoomKeyDesign::interpolate(map, module, position, source.target);
+			RoomKeyDesign::interpolate(map, module, position + shift[module], source.target);
 			source.remaining = source.note < 0.0 ? 1 : fadeSamples;
 			source.refresh = false;
 			source.note = note;

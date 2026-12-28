@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <atomic>
-#include "models/DrawRules.hpp"
 
 namespace instrument
 {
@@ -15,6 +14,5 @@ namespace instrument
 		std::atomic<bool> mute{false};
 		std::atomic<bool> solo{false}; // while any track is soloed, only soloed tracks play
 		std::atomic<bool> armed{false}; // a take writes in the armed tracks or, when none is, in the chosen one
-		DrawRules draw;
 	};
 }

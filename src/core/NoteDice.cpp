@@ -73,7 +73,7 @@ namespace instrument
 		return phrase == nullptr || (!phrase->drone && !phrase->locked[NOTE_LANE]); // a line is no melody of notes
 	}
 
-	bool NoteDice::joins(int track) const { return data.tracks[static_cast<std::size_t>(track)].draw.joins.load(); }
+	bool NoteDice::joins(int track) const { return data.drawOf(track).joins.load(); }
 
 	DrawPlan NoteDice::plan(const DrawPlan::Order &asked) const
 	{
@@ -149,7 +149,7 @@ namespace instrument
 		Company company;
 		for (int t = 0; t < place::SEATED; ++t)
 		{
-			if (t == id.track || (awaited >> t & 1u) != 0 || t == data.tracks[static_cast<std::size_t>(id.track)].draw.track.load() || !data.isAudible(t) || !data.tracks[static_cast<std::size_t>(t)].requested.load() || !isOn(t) || playsItself(t))
+			if (t == id.track || (awaited >> t & 1u) != 0 || t == data.drawOf(id).track.load() || !data.isAudible(t) || !data.tracks[static_cast<std::size_t>(t)].requested.load() || !isOn(t) || playsItself(t))
 				continue;
 			const auto other = plan.heardOn(t);
 			auto heard = HeardSteps::of(data, other, grid);
@@ -198,7 +198,7 @@ namespace instrument
 	{
 		const int track = id.track;
 		const bool written = data.phrases.enabled(id);
-		const auto &rules = data.tracks[static_cast<std::size_t>(track)].draw;
+		const auto &rules = data.drawOf(id);
 		const auto what = static_cast<DrawWhat>(rules.what.load());
 		auto grid = data.trackGrid(id);
 		auto phrase = written ? data.phrases.edit(id) : Phrase{};

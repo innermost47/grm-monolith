@@ -6,6 +6,7 @@
 #include <vector>
 #include "core/CoreConstants.hpp"
 #include "models/DrawnStep.hpp"
+#include "models/DrawRules.hpp"
 #include "models/StepState.hpp"
 
 namespace instrument
@@ -19,6 +20,12 @@ namespace instrument
 		std::atomic<int> bars{1};
 		std::array<std::atomic<int>, SEQ_CURVES> curveTargets{}; // see StepCurves
 
+		// A borrowed grid stays blank until a gesture changes it.
+		std::atomic<int> lentBars{0};
+		std::array<std::atomic<int>, SEQ_CURVES> lentTargets{};
+		DrawRules lentDraw;
+		std::atomic<bool> configured{false}; // explicit settings, including a return to the default values
+		void borrow(const DrawRules &rules);
 		// Back to its untouched state: no step on, every note at the default of its track.
 		void reset(int track);
 		bool isUntouched(int track) const;

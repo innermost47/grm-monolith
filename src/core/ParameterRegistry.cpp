@@ -89,6 +89,11 @@ namespace instrument
 			std::vector<std::string> lfoTargetNames = {LFO_TARGET_NONE};
 			for (int t = LfoNone + 1; t < LFO_TARGET_COUNT; ++t)
 			{
+				if (t == LfoDistance)
+				{
+					lfoTargetNames.emplace_back("Distance");
+					continue;
+				}
 				if (t >= LfoRateBase)
 				{
 					const int index = (t - LfoRateBase) % LFOS_PER_MODULE;
@@ -272,6 +277,8 @@ namespace instrument
 	{
 		if (target <= LfoNone || target >= LFO_TARGET_COUNT)
 			return "";
+		if (target == LfoDistance)
+			return "distance";
 		if (target < LfoRateBase)
 			return LFO_TARGET_SUFFIXES[target];
 		return lfoPrefix("", (target - LfoRateBase) % LFOS_PER_MODULE) + (target < LfoDepthBase ? "lfo_rate" : "lfo_depth");

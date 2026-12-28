@@ -27,7 +27,7 @@ namespace instrument
 			return false;
 		if (const int owner = sourceOf(module, target).gesture; owner >= 0 && owner != gesture)
 			return false;
-		return target < LfoRateBase || !follows(gesture, GesturePlan::indexOf(module, (target - LfoRateBase) % LFOS_PER_MODULE));
+		return target == LfoDistance || target < LfoRateBase || !follows(gesture, GesturePlan::indexOf(module, (target - LfoRateBase) % LFOS_PER_MODULE));
 	}
 
 	// What is accepted never makes a circle, so the way back up ends.
@@ -64,9 +64,19 @@ namespace instrument
 			if (aims[static_cast<std::size_t>(g)] && runs(g))
 				place(place, g);
 		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			const auto i = static_cast<std::size_t>(m);
+			if (runs(sourceOf(m, LfoDistance).gesture))
+			{
+				plan.movingPlaces |= 1u << m;
+				plan.distance[i] = sourceOf(m, LfoDistance);
+				if (runs(sourceOf(m, LfoPan).gesture))
+					plan.pan[i] = sourceOf(m, LfoPan);
+			}
 			for (int t = LfoNone + 1; t < LfoRateBase; ++t)
 				if (const auto &source = sourceOf(m, t); runs(source.gesture))
 					plan.knobs[static_cast<std::size_t>(m)][static_cast<std::size_t>(plan.moved[static_cast<std::size_t>(m)]++)] = {t, source};
+		}
 		return plan;
 	}
 }
