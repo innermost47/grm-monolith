@@ -43,6 +43,22 @@ TransportBar::TransportBar(UiContext &context)
 		refresh();
 	};
 
+	if (auto *alone = ui.processor.standalone(); !host && alone && alone->link)
+	{
+		link = std::make_unique<juce::TextButton>("Link");
+		link->setName("Link");
+		link->setTooltip("Ableton Link. Share tempo and phase on the local network. Start Stop Sync is in Home / Sync.");
+		link->setClickingTogglesState(true);
+		link->onClick = [this, alone]
+		{
+			alone->enableLink(link->getToggleState());
+			followLink();
+			refresh();
+		};
+		addAndMakeVisible(*link);
+		followLink();
+	}
+
 	tempo.setName("Tempo");
 	tempo.setSliderStyle(juce::Slider::LinearBarVertical);
 	tempo.setRange(instrument::SEQ_MIN_BPM, instrument::SEQ_MAX_BPM, 0.1);
@@ -56,7 +72,18 @@ TransportBar::TransportBar(UiContext &context)
 	tempo.setColour(juce::Slider::backgroundColourId, juce::Colours::transparentBlack);
 	tempo.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 	tempo.setColour(juce::Slider::textBoxTextColourId, juce::Colour(ui::palette().gold));
-	tempo.onValueChange = [this] { setTiming([this](auto &t) { t.tempo = static_cast<float>(tempo.getValue()); }); };
+	tempo.onValueChange = [this]
+	{
+		if (link && ui.processor.standalone()->link->enabled())
+		{
+			auto &clock = *ui.processor.standalone()->link;
+			clock.setTempo(tempo.getValue());
+			ui.processor.standalone()->refreshTempo();
+			if (clock.peers() > 0)
+				return;
+		}
+		setTiming([this](auto &t) { t.tempo = static_cast<float>(tempo.getValue()); });
+	};
 
 	meter.setName("Bar signature");
 	meter.setTooltip("Bar signature. Auto follows the DAW, or 4/4 without a host.");
@@ -123,12 +150,35 @@ void TransportBar::refresh()
 	meter.setSelectedId(shownMeter == 0 ? 1 : shownMeter, juce::dontSendNotification);
 }
 
+void TransportBar::followLink()
+{
+	if (!link)
+		return;
+	auto &alone = *ui.processor.standalone();
+	auto &clock = *alone.link;
+	const bool enabled = clock.enabled();
+	const int count = enabled ? clock.peers() : -1;
+	if (count != shownPeers)
+	{
+		shownPeers = count;
+		link->setToggleState(enabled, juce::dontSendNotification);
+		link->setButtonText(enabled ? "Link " + juce::String(count) : juce::String("Link"));
+	}
+	if (enabled)
+		alone.refreshTempo();
+	play.setWaiting(enabled && clock.waiting.load(), ui.beat.lit());
+}
+
 void TransportBar::frame(double)
 {
+	followLink();
 	const auto timing = data.timing();
-	if (data.displayedTempo() != shownTempo || (host ? data.hostPlaying.load() : data.isPlaying.load()) != shownPlaying || timing.triplets != shownTriplets ||
+	if ((!tempo.isMouseButtonDown() && data.displayedTempo() != shownTempo)
+		|| (host ? data.hostPlaying.load() : data.isPlaying.load()) != shownPlaying || timing.triplets != shownTriplets ||
 		timing.meter != shownMeter || ui.processor.take().isOn() != shownRecording || data.hostMeter.load() != shownHostMeter)
 		refresh();
+	if (tempo.isMouseButtonDown())
+		shownTempo = -1.f; // reread the clock on release, even if it changed during the drag
 }
 
 void TransportBar::mouseDown(const juce::MouseEvent &e)
@@ -139,7 +189,7 @@ void TransportBar::mouseDown(const juce::MouseEvent &e)
 
 void TransportBar::paint(juce::Graphics &g)
 {
-	ui::drawPanelFrame(g, place.getBounds().getUnion(triplets.getBounds()).expanded(8, 2).toFloat());
+	ui::drawPanelFrame(g, (link ? link->getBounds() : place.getBounds()).getUnion(triplets.getBounds()).expanded(8, 2).toFloat());
 }
 
 void TransportBar::resized()
@@ -158,6 +208,11 @@ void TransportBar::resized()
 	area.removeFromLeft(GAP);
 	metronome.setBounds(take(MetronomeView::WIDTH, 40));
 	area.removeFromLeft(GAP + 4);
+	if (link)
+	{
+		link->setBounds(take(62, 34));
+		area.removeFromLeft(GAP);
+	}
 	place.setBounds(take(SongPlaceView::WIDTH, 36));
 	tempo.setBounds(take(86, 36));
 	area.removeFromLeft(GAP);

@@ -2,15 +2,22 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "HomeRows.h"
-#include "../../core/MidiSync.h"
+#include "../../core/StandaloneSession.h"
+#include "../FrameClock.h"
 
-class HomeSync final : public HomeRows
+class HomeSync final : public HomeRows, private FrameClock::Listener
 {
 public:
-	explicit HomeSync(instrument::MidiSync &clock);
+	HomeSync(instrument::StandaloneSession &session, FrameClock &frames);
 	~HomeSync() override;
 
 private:
 	void refresh();
+	void frame(double) override;
+	instrument::StandaloneSession &alone;
 	instrument::MidiSync &sync;
+	FrameClock &frames;
+	AnalogSwitch *link = nullptr, *startStop = nullptr;
+	juce::Label *status = nullptr;
+	int shownPeers = -2, shownTempo = -1;
 };

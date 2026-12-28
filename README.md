@@ -232,6 +232,9 @@ For Lips, nothing is played back: the lungs push air through a throat left ajar 
 
 ### Room and output
 
+* **[Ableton Link](https://ableton.github.io/link/) (Standalone only)** shares tempo and beat phase with Link apps on the same computer or local network. Turn it on in **Home → Sync** or click **Link** beside the transport. Both switches follow the same session. **Link 0** means discovery is on and no other participant is connected. The number changes as peers join or leave. Link starts off each time Monolith opens.
+* **Play** starts immediately when alone. With peers, Play flashes until the next bar of the current time signature. Press it again to cancel. Enable **Start Stop Sync** in Home → Sync on each participating app to share subsequent Play and Stop commands. Otherwise each app starts and stops independently.
+* Change **BPM** from either app, even while stopped. With peers connected, the shared tempo takes precedence over scene tempos. Opening a project leaves the shared tempo alone. Tempos above 300 BPM are halved as needed to stay in range. Switching Link off keeps the playback position and restores the current scene's tempo. In plug-in formats the DAW controls synchronization.
 * **Home → Sync** in the Standalone sends MIDI clock while Monolith plays. Under **MIDI outputs**, select one or more physical or virtual ports. Set each receiver to external MIDI clock. **Send transport** adds Start, Continue and Stop. A receiver joining during playback gets a song position and Continue at the next sixteenth. The selection stays on this computer and reconnects when the same output returns. **Rescan** retries a busy port. In a DAW, the host handles synchronization.
 * Each module chooses what plays it, on its **Keys** page or in **Home**, **MIDI**: one MIDI channel or every one, and in the Standalone one controller, several, or every one. A keyboard can play the sitar while the pads of channel 1 play Beta and those of channel 2 play Gamma; the wheels, the pressure and the pedal of a controller only touch its own modules. **Last key** in Home reads the channel of a pad when it is hit. In a DAW, give each track its own channel.
 * Over the **Keyboard**, choose **Distance** and switch **Keys move them** on to spread Alpha, Beta, Gamma and Delta over the full MIDI range (0–127): each module sounds closest near the middle of its zone. Draw its curve with the mouse, or take a ready-made one (zone, narrow or wide zone, low or high keys near, always near), with its own phase and repeats. The graph shows the distances of active notes; pull the edge of the keyboard up for taller curves. The menu beside **Distance** gives the four curves at once (two hands, round the notes of an octave, near in the middle...) and keeps yours: **Save this layout...** makes it available in every project. In the **Room** view, **Depth** controls how far the modules recede and **Phase** shifts all four curves together, wrapping at the ends of the keyboard. Switch **Keys move them** off to return to the places the room gives them.
@@ -434,7 +437,7 @@ The audio thread never allocates and never locks (checked by the test suite).
   * macOS: **Xcode 13+** / Clang
   * Linux: **GCC 9+** or **Clang 10+** (with ALSA, X11, and FreeType packages)
 
-CMake automatically fetches [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
+CMake automatically fetches [cppgrm](https://github.com/innermost47/cppgrm), [JUCE](https://juce.com), the CLAP extensions and [Ableton Link 4.1.1](https://github.com/Ableton/link/tree/Link-4.1.1) with its Asio submodule. Only the Standalone and its Link integration test use the Link SDK.
 
 ### Windows (Visual Studio 2022)
 
@@ -486,3 +489,5 @@ The title is set in a SemiBold cut of [Quicksand](https://github.com/andrew-pagl
 This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0-or-later), matching the licensing of [cppgrm](https://github.com/innermost47/cppgrm) and [GRM Guitar](https://github.com/innermost47/grm-guitar-vst). See [LICENSE](LICENSE) for details.
 
 JUCE is subject to its own licensing terms (GPLv3 or commercial license from Raw Material Software).
+
+[Ableton Link](https://github.com/Ableton/link/tree/Link-4.1.1#license) is copyright Ableton AG and is used under the GNU GPL v2 or later.

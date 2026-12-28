@@ -79,7 +79,7 @@ public:
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
 	// Given by the standalone application, null inside a DAW.
-	void runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings);
+	void runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings, std::unique_ptr<instrument::LinkClock> link = {});
 	instrument::StandaloneSession *standalone() { return alone.get(); }
 
 	void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -207,7 +207,7 @@ private:
 	double expectedHostPpq = 0.0; // predicted next PPQ when the host briefly omits position data at a loop edge
 	bool expectedHostPpqValid = false;
 
-	instrument::TransportState readTransport(int numSamples, double standaloneTempo);
+	instrument::TransportState readTransport(int numSamples, double standaloneTempo, int selected, bool &linked);
 
 	static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithAudioProcessor)

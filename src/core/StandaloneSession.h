@@ -4,15 +4,43 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "core/ControllerInputs.h"
 #include "core/MidiSync.h"
+#include "core/LinkClock.h"
+#include "models/SequencerData.h"
 #include "core/ProjectManager.h"
 
 namespace instrument
 {
 	// What only exists without a DAW: the application's own audio and MIDI devices, its settings, its project.
-	struct StandaloneSession
+	struct StandaloneSession : private juce::ChangeListener
 	{
-		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings)
-			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes), sync(itsSettings), project(processor, itsSettings) {}
+		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings,
+						  SequencerData &sequence, std::unique_ptr<LinkClock> clock)
+			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes), sync(itsSettings), project(processor, itsSettings),
+			  link(std::move(clock)), data(sequence)
+		{
+			if (link)
+			{
+				devices.addChangeListener(this);
+				changeListenerCallback(nullptr);
+			}
+		}
+
+		~StandaloneSession() override
+		{
+			if (link)
+				devices.removeChangeListener(this);
+		}
+
+		void enableLink(bool on)
+		{
+			link->enable(on, data.timing().tempo, data.isPlaying.load());
+			refreshTempo();
+		}
+
+		void refreshTempo()
+		{
+			data.externalTempo.store(link->enabled() ? static_cast<float>(link->tempo()) : 0.f);
+		}
 
 		bool showsHome() const { return settings.getBoolValue(HOME_KEY, true); } // when the application starts
 		void showHome(bool shown) { settings.setValue(HOME_KEY, shown); }
@@ -22,8 +50,16 @@ namespace instrument
 		ControllerInputs controllers;
 		MidiSync sync;
 		ProjectManager project;
+		std::unique_ptr<LinkClock> link;
 
 	private:
+		void changeListenerCallback(juce::ChangeBroadcaster *) override
+		{
+			auto *device = devices.getCurrentAudioDevice();
+			link->latencySamples.store(device ? device->getOutputLatencyInSamples() : 0);
+		}
+
+		SequencerData &data;
 		static constexpr const char *HOME_KEY = "homeAtStart";
 	};
 }

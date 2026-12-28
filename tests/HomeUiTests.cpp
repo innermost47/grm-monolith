@@ -66,6 +66,14 @@ namespace
 				return 1;
 		}
 
+		// The first Link downbeat is inside the buffer. Joining another phase must
+		// neither replay the missing ticks nor wait out a backwards jump.
+		pulses.clear();
+		for (double ppq : {-0.05, 2.0, 1.0})
+			clock.render({true, ppq, 120.0}, 48000.0, 0, ppq < 0 ? 1500 : 500, 0.0, collect);
+		if (!held(pulses.size() == 3 && pulses[0].tick == 0 && pulses[1].tick == 48 && pulses[2].tick == 24, __LINE__))
+			return 1;
+
 		juce::PropertySet settings;
 		const MidiDevice first{"usb", "Synth"}, second{"virtual", "Synth"}, busy{"busy", "Busy"};
 		std::atomic<int> starts{0}, stops{0}, ticks{0}, resumes{0}, pointers{0};
@@ -739,7 +747,8 @@ namespace
 			return 1;
 		auto *home = named<HomePanel>(editor, "Home");
 		return held(home != nullptr && named<juce::Button>(*home, "MIDI") != nullptr && named<juce::Button>(*home, "Display") != nullptr && named<juce::Button>(*home, "Projects") == nullptr &&
-						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Sync") == nullptr && named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) &&
+						named<juce::Button>(*home, "Audio") == nullptr && named<juce::Button>(*home, "Sync") == nullptr && named<juce::Button>(editor, "Link") == nullptr &&
+						named<juce::Button>(*home, "Show at start") == nullptr, __LINE__) &&
 					   // A song asks before it takes the place of what is there, and the DAW starts it.
 					   held(press(*home, "Demos") && press(*home, "An dro") && !processor->getSequencerData().phrases.enabled({0, 0}) && answer(editor, "Load"), __LINE__) &&
 					   held(processor->getSequencerData().phrases.enabled({0, 0}) && !processor->getSequencerData().isPlaying.load(), __LINE__) ? 0 : 1;

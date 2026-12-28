@@ -364,7 +364,11 @@ void GrmMonolithAudioProcessor::releaseResources()
 	monitoring.suspend();
 	previews->clear();
 	if (alone != nullptr)
+	{
 		alone->sync.stop();
+		if (alone->link)
+			alone->link->reset();
+	}
 	phrasePlayer.stop(engine);
 	cue.enter(-1);
 	engine.reset();
@@ -396,10 +400,10 @@ void GrmMonolithAudioProcessor::followDrones(bool playing)
 	engine.setDrones(rolling, resting);
 }
 
-void GrmMonolithAudioProcessor::runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings)
+void GrmMonolithAudioProcessor::runAlone(juce::AudioDeviceManager &devices, juce::PropertySet &settings, std::unique_ptr<instrument::LinkClock> link)
 {
 	monitoring.attach(devices);
-	auto session = std::make_unique<instrument::StandaloneSession>(*this, routes, devices, settings);
+	auto session = std::make_unique<instrument::StandaloneSession>(*this, routes, devices, settings, sequencer, std::move(link));
 	const juce::SpinLock::ScopedLockType lock(aloneLock);
 	alone = std::move(session);
 }
@@ -447,9 +451,11 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	const int playing = sequencer.playingScene.load();
 	const int selected = scenesMode && playing >= 0 ? playing : sequencer.editedScene.load();
 	auto timing = sequencer.timing(selected);
-	auto transport = readTransport(numSamples, timing.tempo);
+	bool linked = false;
+	auto transport = readTransport(numSamples, timing.tempo, selected, linked);
 	const double hostOrigin = transport.barOrigin;
-	transport.grid = cue.grid(selected);
+	if (!linked)
+		transport.grid = cue.grid(selected);
 	if (!transport.playing || clockScene != selected)
 		sceneOrigin = 0.0;
 	clockScene = selected;
@@ -516,7 +522,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			const auto grid = cue.grid(launched);
 			// Launched on a bar in the middle of the last scene, it starts from its own first step.
 			const bool inside = sequencer.liveMode.load() && (e.step != 0 || grid.bars != transport.grid.bars);
-			const double tempo = host ? transport.bpm : incoming.tempo;
+			const double tempo = host || linked ? transport.bpm : incoming.tempo;
 			if (!inside && grid.meter == transport.grid.meter && grid.triplets == transport.grid.triplets &&
 				tempo == transport.bpm && (!host || (timing.meter == 0) == (incoming.meter == 0)))
 				continue;
@@ -618,12 +624,22 @@ bool GrmMonolithAudioProcessor::isHostDriven() const
 	return wrapperType != wrapperType_Standalone;
 }
 
-instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSamples, double standaloneTempo)
+instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSamples, double standaloneTempo, int selected, bool &linked)
 {
 	if (!isHostDriven())
 	{
 		sequencer.hostPlaying.store(false);
 		expectedHostPpqValid = false;
+		const juce::SpinLock::ScopedTryLockType guard(aloneLock);
+		if (guard.isLocked() && alone && alone->link && alone->link->enabled() && getSampleRate() > 0.0 && numSamples > 0)
+		{
+			linked = true;
+			auto state = internalClock.advance(sequencer.isPlaying.load(), standaloneTempo, getSampleRate(), 0);
+			state.grid = cue.grid(selected);
+			alone->link->advance(state, sequencer.isPlaying, getSampleRate(), numSamples);
+			internalClock.setNextPosition(state.playing ? state.ppq + state.bpm * numSamples / (instrument::SECONDS_PER_MINUTE * getSampleRate()) : 0.0);
+			return state;
+		}
 		return internalClock.advance(sequencer.isPlaying.load(), standaloneTempo, getSampleRate(), numSamples);
 	}
 
@@ -639,7 +655,7 @@ instrument::TransportState GrmMonolithAudioProcessor::readTransport(int numSampl
 			if (const auto bpm = position->getBpm(); bpm && std::isfinite(*bpm) && *bpm > 0.0)
 			{
 				state.bpm = *bpm;
-				sequencer.hostTempo.store(static_cast<float>(*bpm));
+				sequencer.externalTempo.store(static_cast<float>(*bpm));
 			}
 			if (const auto signature = position->getTimeSignature())
 			{

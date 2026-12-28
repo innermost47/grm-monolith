@@ -66,7 +66,11 @@ void HomeRows::place(const juce::String &name, std::unique_ptr<juce::Component> 
 	rows.back().control = std::move(control);
 }
 
-int HomeRows::rowHeight() const { return rows.empty() ? ROW : juce::jmin(ROW, getHeight() / static_cast<int>(rows.size())); }
+int HomeRows::rowHeight() const
+{
+	const int caption = message.isEmpty() ? 0 : ROW + GAP;
+	return rows.empty() ? ROW : juce::jlimit(6, ROW, (getHeight() - caption) / static_cast<int>(rows.size()));
+}
 
 void HomeRows::say(const juce::String &told)
 {

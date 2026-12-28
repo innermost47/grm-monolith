@@ -70,7 +70,7 @@ namespace instrument
 		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a scene is launched
 		std::atomic<float> bpm{120.0f};
 		std::atomic<int> hostMeter{SequencerGrid::common};
-		std::atomic<float> hostTempo{0.f};
+		std::atomic<float> externalTempo{0.f}; // DAW or Link, never written to a scene
 		SceneTiming timing(int scene) const
 		{
 			auto value = scenes[scene].timing.load();
@@ -119,8 +119,8 @@ namespace instrument
 		SequencerGrid grid() const { return grid(editedScene.load()); }
 		float displayedTempo() const
 		{
-			const float host = hostTempo.load();
-			return host > 0.f ? host : timing().tempo;
+			const float external = externalTempo.load();
+			return external > 0.f ? external : timing().tempo;
 		}
 		std::atomic<int> currentStep{-1};	// of the scene that plays
 		int stepOf(int trackIdx) const { return places[static_cast<size_t>(trackIdx)].load(); }

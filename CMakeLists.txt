@@ -45,6 +45,26 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(clap-juce-extensions)
 
+# Only the standalone and its integration test need the SDK. Skip Link's own examples and tests.
+FetchContent_Declare(ableton_link
+    GIT_REPOSITORY https://github.com/Ableton/link.git
+    GIT_TAG        Link-4.1.1
+    GIT_SHALLOW    ON
+    GIT_SUBMODULES modules/asio-standalone
+    SOURCE_SUBDIR  include
+)
+FetchContent_MakeAvailable(ableton_link)
+include("${ableton_link_SOURCE_DIR}/AbletonLinkConfig.cmake")
+
+function(grm_add_link target)
+    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/src/core/AbletonClock.cpp")
+    target_link_libraries(${target} PRIVATE Ableton::Link)
+    if(WIN32)
+        link_pin_win32_winnt(${target})
+        target_link_libraries(${target} PRIVATE ws2_32 iphlpapi)
+    endif()
+endfunction()
+
 set(GRM_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND GRM_FORMATS AU)
@@ -89,6 +109,14 @@ target_compile_definitions(GrmMonolith PUBLIC
 target_compile_definitions(GrmMonolith_VST3 PRIVATE JUCE_IGNORE_VST3_MISMATCHED_PARAMETER_ID_WARNING=1)
 target_compile_definitions(GrmMonolith_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 target_sources(GrmMonolith_Standalone PRIVATE src/StandaloneApp.cpp)
+grm_add_link(GrmMonolith_Standalone)
+if(APPLE)
+    # JUCE's shared permission option would also add this description to the plug-ins.
+    get_target_property(standalone_plist GrmMonolith_Standalone MACOSX_BUNDLE_INFO_PLIST)
+    execute_process(COMMAND /usr/bin/plutil -replace NSLocalNetworkUsageDescription -string
+        "Ableton Link discovers nearby music apps to synchronize tempo and playback."
+        "${standalone_plist}" COMMAND_ERROR_IS_FATAL ANY)
+endif()
 target_include_directories(GrmMonolith_Standalone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 # Every icon in assets/icons is embedded: a new icon needs no CMake edit.

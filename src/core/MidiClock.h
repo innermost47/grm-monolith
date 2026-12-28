@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "models/MidiPulse.hpp"
@@ -24,10 +25,14 @@ namespace instrument
 			}
 			const double speed = state.bpm * MidiPulse::PER_QUARTER / (SECONDS_PER_MINUTE * rate);
 			const double origin = state.ppq * MidiPulse::PER_QUARTER;
-			if (!running)
-				next = static_cast<std::int64_t>(std::ceil(origin + start * speed - ROUNDING));
+			const double first = origin + start * speed;
+			// A Link phase change can skip or repeat part of a bar. Never queue the skipped
+			// ticks in a burst, or send a negative tick before a quantised start.
+			if (!running || std::abs(first - expected) > speed * SCHEDULER_JUMP_TOLERANCE_SAMPLES)
+				next = static_cast<std::int64_t>(std::ceil(std::max(0.0, first - ROUNDING)));
+			expected = origin + end * speed;
 			running = true;
-			while (next < origin + end * speed - ROUNDING)
+			while (next < expected - ROUNDING)
 			{
 				const double sample = (next - origin) / speed;
 				send(MidiPulse{time + 1000.0 * sample / rate, next++});
@@ -64,6 +69,7 @@ namespace instrument
 
 	private:
 		static constexpr double ROUNDING = 1e-8;
+		double expected = 0.0;
 		std::int64_t next = 0;
 		bool running = false;
 	};

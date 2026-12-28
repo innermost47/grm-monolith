@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "HomeSync.h"
 
-HomeSync::HomeSync(instrument::MidiSync &clock) : sync(clock)
+HomeSync::HomeSync(instrument::StandaloneSession &session, FrameClock &clock)
+	: alone(session), sync(session.sync), frames(clock)
 {
+	frames.add(this);
 	sync.changed = [safe = juce::Component::SafePointer<HomeSync>(this)]
 	{
 		if (safe != nullptr)
@@ -12,12 +14,49 @@ HomeSync::HomeSync(instrument::MidiSync &clock) : sync(clock)
 	refresh();
 }
 
-HomeSync::~HomeSync() { sync.changed = {}; }
+HomeSync::~HomeSync()
+{
+	frames.remove(this);
+	sync.changed = {};
+}
+
+void HomeSync::frame(double)
+{
+	if (!alone.link)
+		return;
+	const bool on = alone.link->enabled();
+	const int peers = on ? alone.link->peers() : -1;
+	const int bpm = on ? juce::roundToInt(alone.link->tempo() * 10) : 0;
+	if (shownPeers == peers && shownTempo == bpm)
+		return;
+	shownPeers = peers;
+	shownTempo = bpm;
+	link->setToggleState(on, juce::dontSendNotification);
+	startStop->setEnabled(on);
+	const auto devices = peers == 0 ? juce::String("Waiting for peers") : juce::String(peers) + (peers == 1 ? " peer" : " peers");
+	status->setText(on ? devices + "  /  " + juce::String(bpm / 10.0, 1) + " BPM" : juce::String("Off"), juce::dontSendNotification);
+}
 
 void HomeSync::refresh()
 {
 	clear();
-	line("Clock source", "Monolith tempo while playing (24 pulses per quarter note)");
+	if (alone.link)
+	{
+		link = &toggle("Ableton Link", alone.link->enabled(), [this](bool on)
+		{
+			alone.enableLink(on);
+			frame(0.0);
+		});
+		startStop = &toggle("Start Stop Sync", alone.link->syncTransport(), [this](bool on) { alone.link->syncTransport(on); });
+		startStop->setTooltip("Share future Play and Stop commands with participants using Start Stop Sync.");
+		auto label = std::make_unique<juce::Label>();
+		status = label.get();
+		status->setName("Link session");
+		place("Link session", std::move(label));
+		shownPeers = -2;
+		frame(0.0);
+	}
+	line("MIDI clock", "Transport tempo while playing (24 pulses per quarter note)");
 	auto devices = sync.available();
 	for (const auto &device : sync.selected())
 		devices.addIfNotAlreadyThere(device);
@@ -55,7 +94,8 @@ void HomeSync::refresh()
 	{
 		juce::MessageManager::callAsync([safe] { if (safe != nullptr) safe->sync.scan(); });
 	});
-	say("Select a hardware or virtual MIDI output and set the receiving instrument to external MIDI clock. Send transport adds Start, Continue and Stop. Selected ports reconnect automatically.");
+	say("Link shares tempo and phase over the local network. Start Stop Sync also shares Play and Stop. "
+		"Set MIDI receivers to external clock. Send transport adds MIDI Start, Continue and Stop. Selected ports reconnect automatically.");
 	resized();
 	repaint();
 }

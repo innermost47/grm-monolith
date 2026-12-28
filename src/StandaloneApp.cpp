@@ -86,7 +86,7 @@ private:
 			return;
 		synth->loadGauge().driverCount = [&devices = holder.deviceManager] { return devices.getXRunCount(); };
 		holder.deviceManager.removeMidiInputDeviceCallback({}, &holder.player); // it would mix the controllers together
-		synth->runAlone(holder.deviceManager, settings);
+		synth->runAlone(holder.deviceManager, settings, instrument::LinkClock::create());
 		// Monolith gates the raw inputs before both monitoring and sympathy. JUCE need not add its warning bar.
 		holder.getMuteInputValue().setValue(false);
 	}

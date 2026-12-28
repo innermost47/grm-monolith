@@ -29,6 +29,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	void refresh();
+	void followLink();
 	void setTiming(const std::function<void(instrument::SceneTiming &)> &change);
 
 	UiContext &ui;
@@ -38,6 +39,8 @@ private:
 	RecordMenu recordMenu;
 	MetronomeView metronome;
 	SongPlaceView place;
+	std::unique_ptr<juce::TextButton> link;
+	int shownPeers = -2;
 	juce::Slider tempo;
 	juce::ComboBox meter;
 	juce::TextButton triplets{"T"};
