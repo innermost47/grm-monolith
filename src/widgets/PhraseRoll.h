@@ -36,6 +36,7 @@ public:
 	std::function<void()> onPitchChange; // its rows, or the one under the pointer
 
 	void follow() override;
+	void movePlayhead() override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseDrag(const juce::MouseEvent &e) override;
@@ -55,6 +56,8 @@ private:
 	juce::String describe(juce::Point<float> position) const override;
 	bool climb(double share) override;
 	void paintBeyond(juce::Graphics &g) const; // where notes are out of sight
+	void paintTouches(juce::Graphics &g) const;
+	bool tracing = false;
 
 	std::optional<std::size_t> noteAt(const instrument::Phrase &p, juce::Point<float> position) const;
 	bool isTaken(const instrument::PhraseNote &note) const;

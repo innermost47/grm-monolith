@@ -261,9 +261,63 @@ namespace grmtest
 		}
 	}
 
+	static bool feelAttacks()
+	{
+		using namespace instrument;
+		AttackField field;
+		TransportState transport;
+		transport.playing = true;
+		transport.ppq = 4.0;
+		field.begin(transport, DEFAULT_SAMPLE_RATE);
+		const int span = static_cast<int>(DEFAULT_SAMPLE_RATE / 10);
+		field.advance(span);
+		field.touch(60, 1.0f, 3u, true);
+		field.touch(64, 0.3f, 1u, true);
+		bool ok = check(field.attack(0, 0.8f) == 0.8f, "a simultaneous attack cannot anticipate the hand");
+		field.advance(span);
+		const auto loud = field.attack(0, 0.8f);
+		ok &= check(loud < 0.8f && field.attack(0, 0.4f) == loud * 0.5f, "one touch leaves room across a whole chord");
+		const auto ensemble = field.attack(1, 0.8f);
+		ok &= check(ensemble < loud && ensemble >= 0.8f * (1.0f - feel::SOLO_DEPTH - feel::ENSEMBLE_DEPTH), "another track adds bounded context");
+		field.advance(1);
+		ok &= check(field.attack(0, 0.8f) == 0.8f, "no repeated response or feedback");
+		field.touch(60, 0.0f, 3u, true);
+		const auto key = field.trace(1, 60);
+		ok &= check(std::abs(key.start - 0.1) < SAME && std::abs(key.quarter - 4.2) < SAME && key.end > key.start, "a routed key keeps both clocks and its lift");
+		field.advance(span * 4);
+		ok &= check(field.attack(2, 0.8f) == 0.8f, "the impulse expires even on a silent track");
+		field.touch(60, 0.1f, 1u, false);
+		field.advance(span);
+		ok &= check(field.attack(0, 0.8f) > loud, "a soft touch makes less room");
+		field.enable(false);
+		field.begin(transport, DEFAULT_SAMPLE_RATE);
+		field.touch(60, 1.0f, 1u, true);
+		field.advance(span);
+		ok &= check(field.attack(1, 0.8f) == 0.8f && field.trace(0, 60).start < 0.0, "bypass clears the trail and restores the written strength");
+
+		const auto sound = [&](bool on, int block, bool midi)
+		{
+			PhraseStage stage("Piano", true);
+			auto &ear = stage.data->feel;
+			stage.engine->listen(ear);
+			ear.enable(on);
+			stage.data->phrases.set({0, 0}, chordsOf({{0.25, 0.5, 60, 0.8f}}, 4.0));
+			ear.begin(transport, DEFAULT_SAMPLE_RATE);
+			ear.touch(67, 1.0f, 1u, midi);
+			auto result = stage.play(0.0, 0.75, block, true);
+			ok &= check(stage.allocations == 0, "listening allocates nothing during playback");
+			return result;
+		};
+		const auto direct = sound(false, 128, false), played = sound(true, 128, true), drawn = sound(true, 257, false);
+		ok &= check(level(played, 0.25, 0.7) < level(direct, 0.25, 0.7) - 0.1, "the next piano attack actually sounds softer");
+		ok &= check(apart(played, drawn) < SAME, "mouse and MIDI give the same response across block sizes");
+		return ok;
+	}
+
 	bool TrackChordsTest::run()
 	{
 		bool ok = likeAHand();
+		ok &= feelAttacks();
 		ok &= chord();
 		ok &= strokes();
 		ok &= seam();

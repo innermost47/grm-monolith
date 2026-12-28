@@ -14,7 +14,7 @@ public:
 
 	virtual void follow();	// the sheet changed
 	virtual void act(instrument::ClipAct act) = 0; // on what is selected here, or on the bars in sight
-	void movePlayhead();	// once per refresh
+	virtual void movePlayhead();	// once per refresh
 	void zoom(float x, double factor); // the moment under the pointer stays there
 	float x(double time) const { return frame.x(time); }
 	const ui::PhraseFrame &getFrame() const { return frame; }

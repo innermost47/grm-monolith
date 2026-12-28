@@ -182,6 +182,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	{ sequencer.sounds.renamePreset(oldName, newName); };
 
 	sequencerPlayer.attachSounds(&soundSwitch);
+	engine.listen(sequencer.feel);
 	engine.setGestures(&phrasePlayer);
 	instrument::SceneSoundSync::Live live;
 	live.parameters = &parameterSource;
@@ -352,6 +353,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 		alone->controllers.prepare(sampleRate);
 	engine.setHeard(channels.heard());
 	engine.prepare(sampleRate, samplesPerBlock, openStems());
+	sequencer.feel.reset();
 	load.prepare(sampleRate, samplesPerBlock);
 	if (!isHostDriven())
 		metronome.prepare(sampleRate);
@@ -418,7 +420,6 @@ void GrmMonolithAudioProcessor::gather(const juce::MidiBuffer &fromHost, int num
 	for (int s = 0; s < instrument::MidiRoutes::SOURCES; ++s)
 		arriving[s].clear();
 	arriving[instrument::MidiRoutes::HOST].addEvents(fromHost, 0, -1, 0);
-	windowKeys.drain(arriving[instrument::MidiRoutes::WINDOW], engine);
 	if (const juce::SpinLock::ScopedTryLockType lock(aloneLock); lock.isLocked() && alone != nullptr && numSamples > 0)
 		alone->controllers.collect(arriving, numSamples);
 	if (const auto moved = routes.changed())
@@ -489,6 +490,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	const auto buses = outputBuses(buffer);
 	followDrones(transport.playing);
 	engine.beginBlock(transport);
+	windowKeys.drain(arriving[instrument::MidiRoutes::WINDOW], engine);
 	int cursor = 0;
 	int nextStep = 0;
 	int scheduleStart = 0;
@@ -604,6 +606,9 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		if (!msg.isNoteOnOrOff())
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
+		// Observe the physical key once, before an armed Paint roll maps it to the scale.
+		sequencer.feel.touch(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f,
+							 msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) : played, true);
 		const bool unmeasured = !msg.isNoteOn() && (msg.getVelocity() == 0 || msg.getVelocity() == instrument::touch::UNMEASURED_VELOCITY);
 		phraseRecorder.perform(engine, msg.getNoteNumber(), msg.isNoteOn(), unmeasured ? -1.0f : msg.getFloatVelocity(), played, sequencer.keyRoot.load(), sequencer.keyScale.load());
 	});

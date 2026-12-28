@@ -23,6 +23,7 @@
 
 namespace instrument
 {
+	class AttackField;
 	// Real-time audio engine: who plays what. The keys and the tracks reach the voices of the GRM modules, or the instrument that sits
 	// in another place; what they sound goes through the mixdown. A module and its place have the same number.
 	class Engine
@@ -31,6 +32,7 @@ namespace instrument
 		// An instrument takes a place no GRM module holds, or leaves it (nullptr). Never while a block is rendered; before prepare().
 		void seat(int place, std::shared_ptr<Instrument> instrument);
 		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0);
+		void listen(AttackField &field) { feel = &field; }
 		void showMeters(bool visible) { mixdown.showMeters(visible); }
 		// Immediately silences every voice and clears all room, compressor and meter state.
 		void reset();
@@ -181,6 +183,7 @@ namespace instrument
 
 		LightMeter light;
 		int blockSamples = 0;
+		AttackField *feel = nullptr;
 
 		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};

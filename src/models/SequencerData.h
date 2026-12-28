@@ -8,6 +8,7 @@
 #include <numeric>
 #include <juce_core/juce_core.h>
 #include "core/CoreConstants.hpp"
+#include "core/AttackField.h"
 #include "core/DiceConstants.hpp"
 #include "core/PatternStore.h"
 #include "core/PhraseBank.h"
@@ -33,6 +34,7 @@ namespace instrument
 
 		std::unique_ptr<SceneState[]> scenes = std::make_unique<SceneState[]>(SEQ_SCENES);
 		PatternStore patterns;
+		AttackField feel;
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<int> keyRoot{0}, keyScale; // Paint and random notes (MusicalScales)
 		void setKey(int root, int scale);

@@ -161,8 +161,7 @@ void Desk::resized()
 		fullScreenButton.setBounds(top.removeFromRight(38).withSizeKeepingCentre(38, 38));
 		top.removeFromRight(8);
 	}
-	const auto *alone = ui.processor.standalone();
-	const int presetWidth = alone && alone->link ? juce::jlimit(200, 360, top.getWidth() - 920 - LoadView::width()) : 360;
+	const int presetWidth = juce::jlimit(200, 360, top.getWidth() - transport.preferredWidth());
 	presetBar.setBounds(top.removeFromRight(presetWidth).withSizeKeepingCentre(presetWidth, 46));
 	top.removeFromLeft(GAP);
 	transport.setBounds(top);

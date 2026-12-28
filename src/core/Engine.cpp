@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Engine.h"
+#include "core/AttackField.h"
 #include "core/MeendConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include <algorithm>
@@ -38,6 +39,8 @@ namespace instrument
 
 	void Engine::reset()
 	{
+		if (feel)
+			feel->reset();
 		for (auto *keys : played)
 			keys->reset();
 		delays.clear();
@@ -187,6 +190,8 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
+		if (feel)
+			velocity = feel->attack(moduleIdx, velocity);
 		if (!place::isModule(moduleIdx))
 			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
 		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
@@ -195,13 +200,15 @@ namespace instrument
 	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity)
 	{
 		if (acceptsStep(moduleIdx))
-			playGestures(noteNum, std::clamp<double>(velocity, 0.0, 1.0), 1u << moduleIdx);
+			playGestures(noteNum, std::clamp<double>(feel ? feel->attack(moduleIdx, velocity) : velocity, 0.0, 1.0), 1u << moduleIdx);
 	}
 
 	void Engine::pressSequencerKey(int moduleIdx, int noteNum, float velocity)
 	{
 		if (!acceptsStep(moduleIdx))
 			return;
+		if (feel)
+			velocity = feel->attack(moduleIdx, velocity);
 		if (!place::isModule(moduleIdx))
 			seatOf(moduleIdx).press(Seat::Player::Chords, noteNum, velocity);
 		else
@@ -286,6 +293,8 @@ namespace instrument
 	{
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
+		if (feel)
+			feel->touch(note, velocity, 1u << module, false);
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
 		if (!place::isModule(module))
 			return seatOf(module).press(Seat::Player::Hand, note, strength, touch);
@@ -423,6 +432,8 @@ namespace instrument
 
 	void Engine::restHands(unsigned modules)
 	{
+		if (feel)
+			feel->release(modules);
 		setPitchWheel(meend::WHEEL_CENTRE, modules);
 		setModulationWheel(0.0, modules);
 		setPressure(0.0, modules);
@@ -478,6 +489,8 @@ namespace instrument
 
 	void Engine::beginBlock(const TransportState &transport)
 	{
+		if (feel)
+			feel->begin(transport, sampleRate);
 		blockTransport = transport;
 		followDrones();
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
@@ -634,6 +647,8 @@ namespace instrument
 			: 0.0;
 		nextLfoPpq = blockTransport.ppq + static_cast<double>(startSample + numSamples) * ppqPerSample;
 		blockSamples += numSamples;
+		if (feel)
+			feel->advance(numSamples);
 
 		SpotSignals others;
 		int ahead = 0; // samples the instruments of the other places have rendered

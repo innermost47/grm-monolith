@@ -10,6 +10,7 @@
 #include "core/ViewMemory.h"
 #include "core/ProjectManager.h"
 #include "support/EditorHarness.hpp"
+#include "support/VirtualKeyboard.hpp"
 #include "widgets/PianoLayout.h"
 #include "widgets/KeyChoice.h"
 #include "widgets/ParamKnob.h"
@@ -69,6 +70,14 @@ namespace
 		if (paint)
 		{
 			check(one.paint && one.notes.front().brush == instrument::PhraseNote::Brush::Legato, "Paint starts joined");
+			const auto &stroke = one.notes.front();
+			dragMouse(*roll, at(stroke.start, stroke.note), at(stroke.start, stroke.note + 5));
+			const auto changed = read();
+			const auto &first = changed.notes.front();
+			check(first.start == stroke.start && first.note != stroke.note && first.note + first.contour.back().value == stroke.note + stroke.contour.back().value,
+				  "the start dot changes the attack and leaves the rest in place");
+			check(processor->edits().move(false) && read().notes == one.notes, "undo restores the complete painted line");
+			frames(editor);
 			check(press(*roll, "Staccato"), "the detached brush is visible");
 			dragMouse(*roll, at(5.98, key), at(4.01, key + 4));
 			const auto two = read();
@@ -99,6 +108,58 @@ namespace
 				part.notes[1].brush == instrument::PhraseNote::Brush::Staccato && part.notes.back().brush == instrument::PhraseNote::Brush::Legato,
 				"only the selected middle of a connected stroke breaks into attacks");
 			check(processor->edits().move(false) && read().notes == one.notes, "undo joins the three pieces again");
+			auto *feel = named<juce::TextButton>(editor, "Feel");
+			const auto toggle = [&] { return feel && clickWindow(*feel, feel->getLocalBounds().getCentre().toFloat(), 1); };
+			check(data.feel.enabled() && toggle() && !data.feel.enabled(), "one transport click turns listening off");
+			const auto bypassed = data.toXml();
+			check(toggle() && data.feel.enabled(), "one click restores listening");
+			grmtest::VirtualKeyboard hands(*processor);
+			hands.wait(0.45);
+			frames(editor);
+			const auto dab = at(4.0, stroke.note);
+			dragMouse(*roll, dab, dab);
+			hands.wait(0.04);
+			check(data.feel.attack(1, 1.0f) < 1.0f, "a live mouse preview reaches another track through the audio processor");
+			check(processor->edits().move(false) && read().notes == one.notes, "a single dab can be undone");
+			frames(editor);
+			hands.wait(0.45);
+			processor->viewState().notesHeard.store(false);
+			dragMouse(*roll, dab, dab);
+			hands.wait(0.04);
+			check(data.feel.attack(1, 1.0f) == 1.0f, "silent writing for later does not excite the ensemble");
+			processor->viewState().notesHeard.store(true);
+			check(processor->edits().move(false) && read().notes == one.notes, "silent writing leaves the original intact after undo");
+			frames(editor);
+			hands.down(60);
+			hands.down(64);
+			hands.wait(0.05);
+			frames(editor);
+			const auto down = data.feel.trace(0, 60);
+			check(data.feel.attack(1, 1.0f) < 1.0f, "the MIDI entrance reaches the same accompanying track");
+			check(down.start >= 0.0 && down.end < 0.0 && data.feel.trace(0, 64).start == down.start, "unarmed live keys leave simultaneous traces at rest");
+			hands.up(60);
+			hands.up(64);
+			hands.wait(0.05);
+			frames(editor);
+			check(data.feel.trace(0, 60).end > down.start && read().notes == one.notes, "lifting ends the trace without writing notes");
+			hands.down(60);
+			hands.wait(0.03);
+			const auto again = data.feel.trace(0, 60);
+			check(again.start > down.start && again.end < 0.0, "a repeated key draws a fresh attack");
+			check(toggle(), "bypass while a key is down");
+			hands.wait(0.03);
+			hands.up(60);
+			hands.wait(0.03);
+			check(data.feel.trace(0, 60).start < 0.0 && data.feel.attack(1, 1.0f) == 1.0f, "bypass clears the trace and restores the written onset");
+			check(toggle() && data.feel.enabled(), "listening can resume in the same take");
+			const auto saved = data.toXml();
+			data.fromXml(*bypassed);
+			check(!data.feel.enabled(), "a project remembers bypass");
+			data.fromXml(*saved);
+			check(data.feel.enabled() && read().notes == one.notes, "a project remembers listening and the original notes");
+			saved->removeAttribute("feel");
+			data.fromXml(*saved);
+			check(!data.feel.enabled(), "old projects keep their sound");
 			return;
 		}
 		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");

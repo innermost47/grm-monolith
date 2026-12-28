@@ -20,6 +20,7 @@ public:
 	~TransportBar() override;
 
 	bool togglePlay(); // false inside a host
+	int preferredWidth() const;
 	std::function<void()> onUndone; // the window must read everything again
 
 	void paint(juce::Graphics &g) override;
@@ -37,6 +38,7 @@ private:
 	const bool host;
 	IconButton undo, redo, play, record;
 	RecordMenu recordMenu;
+	juce::TextButton feel{"Feel"};
 	MetronomeView metronome;
 	SongPlaceView place;
 	std::unique_ptr<juce::TextButton> link;
