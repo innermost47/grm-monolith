@@ -95,6 +95,7 @@ namespace ui {
 		breathEndless,
 		breathRunsOut,
 		breathCircular,
+		trackAlpha, trackBeta, trackGamma, trackDelta,
 		count
 	};
 
@@ -289,6 +290,10 @@ namespace ui {
 		{IconId::breathEndless, "breath-endless.svg"},
 		{IconId::breathRunsOut, "breath-runs-out.svg"},
 		{IconId::breathCircular, "breath-circular.svg"},
+		{IconId::trackAlpha, "track-alpha.svg"},
+		{IconId::trackBeta, "track-beta.svg"},
+		{IconId::trackGamma, "track-gamma.svg"},
+		{IconId::trackDelta, "track-delta.svg"},
 		}
 	};
 

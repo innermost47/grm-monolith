@@ -29,11 +29,9 @@ namespace instrument
 		// A room at rest takes the configuration at once and sleeps on; one that sounds glides to it
 		// (lengths, losses and distances: a source that moves is heard moving).
 		void applyConfig(const RoomConfig &config);
-		void listenTo(const RoomConfig &config, int spot);
-		bool resting() const { return gate.resting() && keys.idle(); }
 		// The same room, dry unless `heard`; its modules then leave as they are, whatever their distance.
 		void applyConfig(const RoomConfig &config, bool heard);
-		void process(const SpotSignals &in, double &l, double &r);
+		void process(const SpotSignals &in, double &l, double &r, SpotSignals *meters = nullptr);
 		RoomKeyRenderer &keyRenderer() { return keys; }
 		// The spots it still listens to: what has left one goes on to the listener, though nobody stands there any more.
 		int listening() const { return spots; }
@@ -60,9 +58,9 @@ namespace instrument
 		void arrange();
 		// Sets every glide at the configuration: for a room in which nothing is heard any more.
 		void settle();
-		void renderRoom(const SpotSignals &in, double &l, double &r);
+		void renderRoom(const SpotSignals &in, double &l, double &r, SpotSignals *meters);
 		// Share of the room in what leaves; the rest is dry.
-		void mixDry(const SpotSignals &in, double &l, double &r);
+		void mixDry(const SpotSignals &in, double &l, double &r, SpotSignals *meters);
 		double presence = 1.0, switchStep = 1.0;
 	};
 }

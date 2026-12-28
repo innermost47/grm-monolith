@@ -348,7 +348,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	if (alone != nullptr)
 		alone->controllers.prepare(sampleRate);
 	engine.setHeard(channels.heard());
-	engine.prepare(sampleRate, samplesPerBlock, openStems(), true);
+	engine.prepare(sampleRate, samplesPerBlock, openStems());
 	load.prepare(sampleRate, samplesPerBlock);
 	if (!isHostDriven())
 		metronome.prepare(sampleRate);

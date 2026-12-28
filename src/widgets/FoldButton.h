@@ -20,7 +20,6 @@ public:
 
 private:
 	void frame(double elapsedSeconds) override;
-	juce::Font font() const;
 	int nameStart() const;
 
 	UiContext &ui;

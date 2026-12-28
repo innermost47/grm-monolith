@@ -156,20 +156,6 @@ namespace instrument
 		configure(config, true, true);
 	}
 
-	void RoomDSP::listenTo(const RoomConfig &config, int spot)
-	{
-		// Isolate this strip before summation. Keep its last path while the tail dies away.
-		SpotPath path;
-		if (spot < config.spots)
-			path.read(config, spot);
-		else
-			path.read(cfg, 0);
-		auto single = config;
-		single.spots = 1;
-		path.write(single, 0);
-		applyConfig(single);
-	}
-
 	void RoomDSP::applyConfig(const RoomConfig &config, bool heard)
 	{
 		configure(config, heard, false);
@@ -195,10 +181,14 @@ namespace instrument
 			settle(); // it takes its new shape in its sleep
 	}
 
-	void RoomDSP::process(const SpotSignals &in, double &l, double &r)
+	void RoomDSP::process(const SpotSignals &in, double &l, double &r, SpotSignals *meters)
 	{
+		if (meters)
+			*meters = {};
 		if (!prepared)
 		{
+			if (meters)
+				*meters = in;
 			l = r = 0.0;
 			for (int m = 0; m < spots; ++m)
 			{
@@ -214,16 +204,16 @@ namespace instrument
 			// When the room sleeps, mixDry must not blend the caller's uninitialised output into the dry path.
 			l = r = 0.0;
 			if (!gate.resting())
-				renderRoom({}, l, r);
-			mixDry(in, l, r);
+				renderRoom({}, l, r, nullptr);
+			mixDry(in, l, r, meters);
 			return;
 		}
 		presence = std::clamp(presence + (cfg.heard ? switchStep : -switchStep), 0.0, 1.0);
-		renderRoom(in, l, r);
-		mixDry(in, l, r);
+		renderRoom(in, l, r, meters);
+		mixDry(in, l, r, meters);
 	}
 
-	void RoomDSP::renderRoom(const SpotSignals &in, double &l, double &r)
+	void RoomDSP::renderRoom(const SpotSignals &in, double &l, double &r, SpotSignals *meters)
 	{
 		double fedLevel = keys.idle() ? 0.0 : 1.0;
 		for (int m = 0; m < spots; ++m)
@@ -244,6 +234,12 @@ namespace instrument
 			const double gain = directGain[m].toward(cfg.direct_gain[m], ROOM_LOSS_SMOOTHING);
 			directL += gain * travelled[2 * m];
 			directR += gain * travelled[2 * m + 1];
+			if (meters)
+			{
+				meters->left[m] = presence * (gain * travelled[2 * m] + (m < NUM_MODULES ? arrivals.keyLeft[m] : 0.0));
+				meters->right[m] = presence * (gain * travelled[2 * m + 1] + (m < NUM_MODULES ? arrivals.keyRight[m] : 0.0));
+				meters->source[m] = in.source[m];
+			}
 			direct.write(2 * m, in.left[m]);
 			direct.write(2 * m + 1, in.right[m]);
 		}
@@ -277,7 +273,7 @@ namespace instrument
 		gate.observe(std::max({fedLevel, std::abs(l), std::abs(r)}), ROOM_REST_LEVEL);
 	}
 
-	void RoomDSP::mixDry(const SpotSignals &in, double &l, double &r)
+	void RoomDSP::mixDry(const SpotSignals &in, double &l, double &r, SpotSignals *meters)
 	{
 		if (presence >= 1.0)
 		{
@@ -292,6 +288,11 @@ namespace instrument
 			const double gain = dryGain[m].toward(dryTarget(m), ROOM_LOSS_SMOOTHING);
 			dryL += gain * in.left[m];
 			dryR += gain * in.right[m];
+			if (meters)
+			{
+				meters->left[m] += (1.0 - presence) * gain * in.left[m];
+				meters->right[m] += (1.0 - presence) * gain * in.right[m];
+			}
 		}
 		l = presence * l + (1.0 - presence) * dryL;
 		r = presence * r + (1.0 - presence) * dryR;

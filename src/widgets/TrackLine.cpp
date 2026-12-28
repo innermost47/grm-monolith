@@ -80,7 +80,7 @@ void TrackLine::paint(juce::Graphics &g)
 	const auto text = fold.getBounds().withLeft(fold.nameEnd() + AFTER_NAME);
 	g.setColour(juce::Colour(ui.modules.of(module).bodyOff() ? p.mediumGrey : p.warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(ui.modules.saidOf(module), text, juce::Justification::centredLeft, 1, 0.8f);
+	g.drawFittedText(ui.modules.saidOf(module), text, juce::Justification::centredLeft, 2, 0.8f);
 }
 
 void TrackLine::mouseUp(const juce::MouseEvent &e)

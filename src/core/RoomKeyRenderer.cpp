@@ -55,7 +55,7 @@ namespace instrument
 	}
 
 	// Fractional forward delay, dual to DelayBuffer::read. The direct sound and late feed arrive together.
-	void RoomKeyRenderer::schedule(double delay, double left, double right, double feed, int reflection)
+	void RoomKeyRenderer::schedule(double delay, double left, double right, double feed, int reflection, int module)
 	{
 		const int size = static_cast<int>(queue.size());
 		delay = std::clamp(delay, 1.0, static_cast<double>(size - 2));
@@ -71,8 +71,10 @@ namespace instrument
 			x += (1.0 - fraction) * value;
 			y += fraction * value;
 		};
-		if (reflection == REFLECTION_CLASS_COUNT)
+		if (module >= 0)
 		{
+			add(a.keyLeft[module], b.keyLeft[module], left);
+			add(a.keyRight[module], b.keyRight[module], right);
 			add(a.directLeft, b.directLeft, left);
 			add(a.directRight, b.directRight, right);
 			add(a.feed, b.feed, feed);
@@ -107,7 +109,7 @@ namespace instrument
 			--source.remaining;
 		}
 		schedule(path.length, path.gain * source.left.process(left, path.pole),
-				 path.gain * source.right.process(right, path.pole), mono, REFLECTION_CLASS_COUNT);
+				 path.gain * source.right.process(right, path.pole), mono, REFLECTION_CLASS_COUNT, module);
 		for (int i = 0; i < ROOM_IMAGE_SOURCES; ++i)
 		{
 			const auto &tap = path.images[i];

@@ -24,7 +24,7 @@ namespace instrument
 		bool idle() const { return pending == 0; }
 
 	private:
-		void schedule(double delay, double left, double right, double feed, int reflection);
+		void schedule(double delay, double left, double right, double feed, int reflection, int module = -1);
 		std::vector<RoomArrivals> queue;
 		std::vector<RoomKeySource> sources;
 		std::unique_ptr<RoomKeyMap> activeMap;

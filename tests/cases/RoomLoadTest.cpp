@@ -27,10 +27,28 @@ namespace grmtest
 		// One path's loss, written as its equations.
 		struct SinglePath
 		{
+			LineLoss loss;
 			double low = 0.0, x1[ROOM_EQ_SECTIONS] = {}, x2[ROOM_EQ_SECTIONS] = {}, y1[ROOM_EQ_SECTIONS] = {}, y2[ROOM_EQ_SECTIONS] = {};
 
-			double process(double x, const LineLoss &loss)
+			double process(double x, const LineLoss &target, int elapsed)
 			{
+				// The scalar reference must follow the same wall transition as the bank.
+				if (elapsed < ROOM_LOSS_TURN)
+				{
+					const double share = 1.0 / (ROOM_LOSS_TURN - elapsed);
+					const auto glide = [share](double &value, double to) { value = share == 1.0 ? to : value + (to - value) * share; };
+					glide(loss.pole, target.pole);
+					for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
+					{
+						auto &c = loss.eq[s];
+						const auto &t = target.eq[s];
+						glide(c.b0, t.b0);
+						glide(c.b1, t.b1);
+						glide(c.b2, t.b2);
+						glide(c.a1, t.a1);
+						glide(c.a2, t.a2);
+					}
+				}
 				x = low = (1.0 - loss.pole) * x + loss.pole * low;
 				for (int s = 0; s < ROOM_EQ_SECTIONS; ++s)
 				{
@@ -64,13 +82,44 @@ namespace grmtest
 				for (int i = 0; i < ROOM_LINES; ++i)
 				{
 					x[i] = noise(random);
-					expected[i] = paths[i].process(x[i], config.loss[i]);
+					expected[i] = paths[i].process(x[i], config.loss[i], n % (samples / 2));
 				}
 				bank.process(x);
 				for (int i = 0; i < ROOM_LINES; ++i)
 					worst = std::max(worst, std::abs(x[i] - expected[i]));
 			}
 			return worst;
+		}
+
+		bool meterTaps(const RoomConfig &config)
+		{
+			auto heard = std::make_unique<RoomDSP>(), measured = std::make_unique<RoomDSP>();
+			for (auto *room : {heard.get(), measured.get()})
+			{
+				room->prepare(DEFAULT_SAMPLE_RATE);
+				room->applyConfig(config);
+			}
+			SpotSignals in, direct;
+			bool arrived = false, tail = false;
+			for (int i = 0; i < 16000; ++i)
+			{
+				if (i == 8000 || i == 12000)
+				{
+					auto next = config;
+					next.heard = i == 12000;
+					heard->applyConfig(next);
+					measured->applyConfig(next);
+				}
+				in.source[0] = in.left[0] = i % 8000 == 0 ? 1.0 : 0.0;
+				double l, r, a, b;
+				heard->process(in, l, r);
+				measured->process(in, a, b, &direct);
+				if (l != a || r != b || direct.right[0] != 0.0 || direct.left[1] != 0.0)
+					return false;
+				arrived |= std::abs(direct.left[0]) > 1e-5;
+				tail |= i > 1000 && std::abs(r) > 1e-8;
+			}
+			return arrived && tail;
 		}
 
 		double load(const RoomConfig &config, int modules)
@@ -111,6 +160,8 @@ namespace grmtest
 		const bool light = one < MAX_ROOM_LOAD;
 		std::printf("  [%s] the room takes %.1f %% of the time with one module (need < %.0f), %.1f %% with all\n", light ? "ok" : "FAIL",
 					100.0 * one, 100.0 * MAX_ROOM_LOAD, 100.0 * all);
-		return same && light;
+		const bool taps = meterTaps(live);
+		std::printf("  [%s] direct meter taps stay separate and the room output is sample-identical through bypass\n", taps ? "ok" : "FAIL");
+		return same && light && taps;
 	}
 }

@@ -10,6 +10,7 @@ namespace instrument::mixer
 {
 	// Strips before the master, one a place: the modules first, then the instruments and the audio inputs to come.
 	constexpr int CHANNELS = place::COUNT;
+	constexpr double METER_MEMORY_SECONDS = 0.18; // recent contributions to the shared reflections
 	// Per module, and of the session: what is heard of the whole module, whoever plays it.
 	constexpr const char *MUTE_ID = "mute", *SOLO_ID = "solo";
 	constexpr const char *LEVEL_ID = "out_mix", *MASTER_ID = "coup_level"; // the faders: one per module, and that of the whole

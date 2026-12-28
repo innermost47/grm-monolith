@@ -8,6 +8,8 @@
 #include "models/ModuleGeom.hpp"
 #include "models/StringSet.hpp"
 #include "support/EditorHarness.hpp"
+#include "style/IconLibrary.h"
+#include "style/TextWidth.h"
 #include "widgets/FoldButton.h"
 #include "widgets/MixerStrip.h"
 #include "widgets/SequencerDock.h"
@@ -126,6 +128,26 @@ int main()
 	check(b.fold(3) && b.fold(0) && says("Oolo"), "as many as wanted");
 	check(b.fold(1) && b.fold(3) && b.fold(0) && says("Llll") && b.dock().getHeight() < usual && b.tidy(), "all of them folded, the view has the room");
 	check(b.click(b.line(2), {static_cast<float>(b.line(2)->getWidth()) - 5.0f, 5.0f}) && says("llLl"), "elsewhere on a line, a click only chooses it");
+	bool letters = true;
+	int badgeEdge = -1;
+	for (int m = 0; m < NUM_MODULES; ++m)
+	{
+		auto *fold = named<FoldButton>(*b.editor, Bench::id(m, "track_fold"));
+		if (!fold)
+		{
+			letters = false;
+			continue;
+		}
+		const auto icon = static_cast<ui::IconId>(static_cast<int>(ui::IconId::trackAlpha) + m);
+		letters &= IconLibrary::getInstance().isLoaded(icon) && fold->getTooltip().contains(MODULE_NAMES[m]);
+		if (badgeEdge < 0)
+			badgeEdge = fold->nameEnd();
+		letters &= fold->nameEnd() == badgeEdge;
+		const juce::Font font{juce::FontOptions(ui::Typography{}.regular)};
+		const int width = fold->getRight() - badgeEdge - 2;
+		letters &= width >= ui::textWidth(font, "(dayan)") && fold->getHeight() >= 2 * font.getHeight();
+	}
+	check(letters, "the four Greek badges align, keep their names in the tooltip and leave two lines for Tabla (dayan)");
 	check(b.click(named<IconButton>(*b.editor, "m2_mute")) && data.tracks[1].mute.load() && says("llLl") && b.click(named<IconButton>(*b.editor, "m2_mute")), "its keys choose nothing and open nothing");
 
 	// All at once.

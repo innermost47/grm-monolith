@@ -10,6 +10,7 @@
 #include "widgets/SympathyGraph.h"
 #include "widgets/ParamButton.h"
 #include <cmath>
+#include <chrono>
 #include <cstdio>
 #include <memory>
 
@@ -18,6 +19,48 @@ using namespace instrument;
 
 namespace
 {
+	bool meterLoad()
+	{
+		using Clock = std::chrono::steady_clock;
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-meter"));
+		auto layout = processor->getBusesLayout();
+		for (auto &bus : layout.inputBuses)
+			bus = juce::AudioChannelSet::stereo();
+		if (!processor->setBusesLayout(layout))
+			return false;
+		auto &state = processor->getAPVTS();
+		set(state, ROOM_ON_ID, 1.f);
+		for (int c = 0; c < input::COUNT; ++c)
+			set(state, ParameterRegistry::modulePrefix(place::FIRST_INPUT + c) + input::SOURCE, static_cast<float>(input::source(2 * c, true)));
+		constexpr int block = 256, blocks = 256;
+		processor->setRateAndBufferSizeDetails(48000.0, block);
+		processor->prepareToPlay(48000.0, block);
+		juce::AudioBuffer<float> buffer(2 * input::COUNT, block);
+		juce::MidiBuffer midi;
+		bool active = true;
+		for (bool visible : {false, true})
+		{
+			processor->showMeters(visible);
+			std::array<double, blocks> times{};
+			for (int b = -80; b < blocks; ++b)
+			{
+				for (int c = 0; c < buffer.getNumChannels(); ++c)
+					for (int i = 0; i < block; ++i)
+						buffer.setSample(c, i, 0.1f * std::sin((i + b * block) * (0.03f + c * 0.011f)));
+				const auto start = Clock::now();
+				processor->processBlock(buffer, midi);
+				if (b >= 0)
+					times[b] = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
+			}
+			std::sort(times.begin(), times.end());
+			std::printf("  Four stereo inputs, 48 kHz, 256 frames, mixer %s: median %.1f us\n", visible ? "visible" : "hidden", times[blocks / 2]);
+			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
+				active &= processor->getModulePeakL(p) > 0.f && processor->getModulePeakR(p) > 0.f;
+		}
+		processor->releaseResources();
+		return active;
+	}
+
 	bool protectsSends(int rate)
 	{
 		AudioInput strip;
@@ -333,6 +376,7 @@ int main(int argc, char **argv)
 	check(params && processor->restore(*legacy) && value("m7_source") == 1.f && value("m9_source") == 0.f && value("m10_source") == 0.f &&
 		  value("coup_1_10") == 0.f && processor->inputNames().label(place::COUNT - 1) == "Audio In 4", "an older project opens with both new inputs off");
 	const auto off = listen(0, 0, false, false, 0.f);
+	check(meterLoad(), "four stereo inputs are metered together");
 	const auto mono = listen(1, 0, false, false, 0.f);
 	const auto compressed = listen(1, 0, false, false, 1.f);
 	const auto stereo = listen(0, input::source(2, true), false, false, 0.f);

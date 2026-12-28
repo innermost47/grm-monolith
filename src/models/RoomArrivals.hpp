@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/ReflectionClass.hpp"
+#include "core/CoreConstants.hpp"
 
 namespace instrument
 {
@@ -10,5 +11,7 @@ namespace instrument
 	{
 		double directLeft = 0.0, directRight = 0.0, feed = 0.0;
 		double left[REFLECTION_CLASS_COUNT] = {}, right[REFLECTION_CLASS_COUNT] = {};
+		// Keep direct arrivals attributable even when individual keys set their own distance.
+		double keyLeft[NUM_MODULES]{}, keyRight[NUM_MODULES]{};
 	};
 }
