@@ -16,10 +16,18 @@ using Touched = PhraseSheet::Touched;
 namespace
 {
 	constexpr float POINT_RADIUS = 2.6f, BEND_PIXELS = 60.0f; // for a full bend
-	enum MenuItem { Remove = 1, Straighten, Cut, Copy, Paste, Duplicate, SelectAll, MENU_ITEMS };
+	enum MenuItem { Remove = 1, Straighten, Cut, Copy, Paste, Duplicate, SelectAll };
 }
 
-PhraseCurve::PhraseCurve(PhraseSheet &shared) : PhraseBoard(shared) { show(target); }
+PhraseCurve::PhraseCurve(PhraseSheet &shared, Place where) : PhraseBoard(shared), place(where) { show(target); }
+
+void PhraseCurve::takeHand()
+{
+	// On a track only the compact view selector changes the saved lane.
+	sheet.hand = target;
+	if (place == Place::Rack)
+		sheet.setLane(target);
+}
 
 void PhraseCurve::show(int which)
 {
@@ -124,8 +132,7 @@ PhraseCurve::Drag PhraseCurve::dragAt(const juce::MouseEvent &e) const
 void PhraseCurve::mouseDown(const juce::MouseEvent &e)
 {
 	grabKeyboardFocus();
-	sheet.setLane(target);
-	sheet.hand = target;
+	takeHand();
 	if (e.mods.isPopupMenu())
 		return showMenu(e.position);
 	grab = e.position;
@@ -284,20 +291,15 @@ void PhraseCurve::run(int item, juce::Point<float> position)
 	case Paste: sheet.paste(target, at); break;
 	case Duplicate: sheet.duplicate(lane, sheet.piece()); break;
 	case SelectAll: sheet.select(0.0, sheet.drawn().length); break;
-	default:
-		if (item >= MENU_ITEMS && onMenu)
-			onMenu(item);
-		break;
 	}
 }
 
 void PhraseCurve::showMenu(juce::Point<float> position)
 {
 	const bool some = !curve().empty(), free = !sheet.isLocked(target);
-	juce::PopupMenu menu;
-	if (extendMenu)
-		extendMenu(menu, position);
-	menu.addSeparator();
+	auto menu = shapesMenu ? shapesMenu() : juce::PopupMenu();
+	if (shapesMenu)
+		menu.addSeparator();
 	menu.addItem(Remove, "Delete this point", free && pointAt(position).has_value());
 	menu.addItem(Straighten, "Straighten the bends", free && some && !isSwitch());
 	menu.addItem(Cut, "Cut", free && some);
@@ -308,7 +310,7 @@ void PhraseCurve::showMenu(juce::Point<float> position)
 	menu.showMenuAsync(ui::menuOptions(*this).withTargetScreenArea(juce::Rectangle<int>(1, 1).withPosition(localPointToGlobal(position.toInt()))),
 		[safe = juce::Component::SafePointer<PhraseCurve>(this), position](int result)
 		{
-			if (safe != nullptr && result != 0)
+			if (safe != nullptr && result > 0)
 				safe->run(result, position);
 		});
 }

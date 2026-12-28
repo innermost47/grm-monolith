@@ -453,10 +453,11 @@ int main()
 	check(press(*w.editor, "m2_bar_more") && data.phrases.edit({3, 1}).length == 20.0 && press(*w.editor, "m2_bar_less") && data.phrases.edit({3, 1}).length == 16.0, "a phrase has its bars too");
 	const auto sizeLane = [&](int height) { written->setSize(written->getWidth(), height); };
 	const auto selector = [&] { return named<MenuPill>(*written, "m2_curve_selector"); };
+	const auto shapes = [&] { return named<CurveShapes>(*written, "Curve shapes"); };
 	sizeLane(86);
-	check(named<MenuPill>(*written, "m2_written_here") && !selector(), "a shallow roll keeps only the original compact menu");
+	check(named<MenuPill>(*written, "m2_written_here") && !selector() && !shapes(), "a shallow roll keeps only the original compact menu");
 	sizeLane(350);
-	check(w.lined(0) && w.lined(2) && w.lined(3) && selector() && selector()->getChoice() == "No curve"
+	check(w.lined(0) && w.lined(2) && w.lined(3) && selector() && !shapes() && selector()->getChoice() == "No curve"
 		&& selector()->getY() > roll.getBottom() && roll.getX() - selector()->getRight() == 6, "the selector starts beside the empty automation grid");
 	const auto initialRoll = roll.getBounds();
 	const auto initialMenu = selector() ? selector()->getBounds() : juce::Rectangle<int>();
@@ -464,6 +465,12 @@ int main()
 	auto &curve = written->board();
 	check(selector() && selector()->getY() == curve.getY() && selector()->getBounds() == initialMenu && roll.getBounds() == initialRoll && roll.isVisible() && curve.isVisible() && roll.getBottom() <= curve.getY()
 		&& roll.getX() == curve.getX() && roll.getWidth() == curve.getWidth(), "one curve below the notes shares their timeline");
+	const auto besideCurve = [&]
+	{
+		return shapes() && selector() && shapes()->getRight() == selector()->getRight() && shapes()->getY() >= selector()->getBottom()
+			&& shapes()->getBottom() <= curve.getBottom() && shapes()->getRight() < curve.getX();
+	};
+	check(besideCurve(), "Shapes sits below the selected parameter without covering the curve");
 	auto *grip = named<DockGrip>(*written, "m2_automation_divider");
 	if (grip && selector())
 	{
@@ -472,7 +479,7 @@ int main()
 		pullMouse(*grip, {0.0f, -30.0f});
 		check(curve.getHeight() == initial + 30 && selector()->getY() == curve.getY(), "pulling up enlarges the curve and moves its selector");
 		pullMouse(*grip, {0.0f, 500.0f});
-		check(curve.getHeight() >= 56 && curve.getHeight() < initial, "the curve stays usable at the bottom");
+		check(curve.getHeight() >= 56 && curve.getHeight() < initial && besideCurve(), "the curve stays usable at the bottom");
 		pullMouse(*grip, {0.0f, -500.0f});
 		check(roll.getHeight() >= 116 && selector()->getY() == curve.getY(), "pulling to the top leaves room for the notes");
 		grip->onDoubleClick();
@@ -486,23 +493,23 @@ int main()
 	dragMouse(curve, {20.0f, 10.0f}, {200.0f, 40.0f});
 	const auto both = data.phrases.edit({3, 1});
 	written->selectCurve(instrument::NOTE_LANE);
-	check(roll.isVisible() && !curve.isVisible() && selector() && selector()->getChoice() == "No curve" && selector()->getBounds() == initialMenu && roll.getBounds() == initialRoll && grip && grip->isVisible(), "no curve leaves the selector, grip and notes in place");
+	check(roll.isVisible() && !curve.isVisible() && !shapes() && selector() && selector()->getChoice() == "No curve" && selector()->getBounds() == initialMenu && roll.getBounds() == initialRoll && grip && grip->isVisible(), "no curve leaves the selector, grip and notes in place");
 	written->selectCurve(instrument::LfoHardness);
 	check(written->getTarget() == instrument::LfoHardness && !firstCurve.empty() && both.curve(instrument::LfoHardness) == firstCurve
 		&& !both.curve(instrument::LfoPan).empty() && data.phrases.edit({3, 1}) == both, "selecting either curve never edits the other");
 	showView(*w.processor, *w.editor, MainView::Focus, 1);
 	sizeLane(350);
-	check(selector() && roll.isVisible() && curve.isVisible() && selector()->getY() == curve.getY(), "Focus has the same automation header");
+	check(selector() && !shapes() && roll.isVisible() && curve.isVisible() && selector()->getY() == curve.getY(), "Focus has the same automation header");
 	w.processor->viewState().trackDetail.store(false);
 	frames(*w.editor);
 	sizeLane(350);
-	check(selector() && roll.isVisible() && curve.isVisible(), "Focus with every track also shows the selector");
+	check(selector() && !shapes() && roll.isVisible() && curve.isVisible(), "Focus with every track also shows the selector");
 	w.processor->viewState().trackDetail.store(true);
 	showView(*w.processor, *w.editor, MainView::Overview, 1);
 	sizeLane(350);
-	check(selector() && roll.isVisible() && curve.isVisible(), "back in the shared sequencer the selection returns");
+	check(besideCurve() && roll.isVisible() && curve.isVisible(), "back in the shared sequencer the selection returns");
 	written->write(instrument::LfoHardness);
-	check(!selector() && !roll.isVisible() && curve.isVisible(), "the original menu can still show a curve alone");
+	check(!selector() && !shapes() && !roll.isVisible() && curve.isVisible(), "the original menu can still show a curve alone");
 	check(!data.phrases.edit({3, 1}).curve(instrument::LfoHardness).empty() && notes().size() == 1, "a curve is drawn there too");
 	check(press(*written, "m2_open_roll") && named<PhraseEditor>(*w.editor, "Phrase editor") != nullptr && named<PhraseCurve>(*w.editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoHardness))) != nullptr,
 		  "its corner opens the roll, with that curve");

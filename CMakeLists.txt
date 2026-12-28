@@ -392,6 +392,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/Desk.cpp
     src/core/ControllerInputs.cpp
     src/widgets/CurveRack.cpp
+    src/widgets/CurveShapes.cpp
     src/widgets/ClipTools.cpp
     src/widgets/StepSheet.cpp
     src/widgets/ControllerMenu.cpp

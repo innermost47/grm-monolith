@@ -8,7 +8,9 @@
 class PhraseCurve final : public PhraseBoard
 {
 public:
-	explicit PhraseCurve(PhraseSheet &sheet);
+	enum class Place { Rack, Track };
+	PhraseCurve(PhraseSheet &sheet, Place place);
+	void takeHand();
 
 	void show(int target);
 	void showNotes(bool shown) { withNotes = shown; } // faint, behind
@@ -17,8 +19,7 @@ public:
 	int getTarget() const { return target; }
 
 	std::function<juce::String(int target, float travel)> value; // a knob's travel in words
-	std::function<void(juce::PopupMenu &, juce::Point<float>)> extendMenu;
-	std::function<void(int result)> onMenu; // an entry of extendMenu
+	std::function<juce::PopupMenu()> shapesMenu;
 
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseDrag(const juce::MouseEvent &e) override;
@@ -30,6 +31,7 @@ public:
 	void act(instrument::ClipAct act) override;
 
 private:
+	const Place place;
 	enum class Drag { None, Pan, Draw, Stretch, Point, Bend };
 	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;

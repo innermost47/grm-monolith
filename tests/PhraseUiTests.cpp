@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/GestureTargets.h"
+#include "core/GestureShapes.h"
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
 #include "core/PhraseEvents.h"
@@ -32,6 +33,14 @@ namespace
 	}
 
 	bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
+
+	std::function<void()> shapeAction(const juce::PopupMenu &menu, const juce::String &name)
+	{
+		for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
+			if (item.getItem().text == name && item.getItem().isEnabled)
+				return item.getItem().action;
+		return {};
+	}
 
 	void automation(bool drone)
 	{
@@ -85,6 +94,13 @@ namespace
 		auto *board = lane(target);
 		if (!board)
 			return check(false, "the automation board opens");
+		const auto special = instrument::GestureShapes::of(target).front().name;
+		check(board->shapesMenu && shapeAction(board->shapesMenu(), special), "the full editor still offers instrument shapes on right-click");
+		auto *fullShapes = findVisible<CurveShapes>(*rack, [&](const auto &button) { return button.getParentComponent()->getY() == board->getY(); });
+		check(fullShapes && clickWindow(*fullShapes, fullShapes->getLocalBounds().toFloat().getCentre(), 1)
+			&& juce::Component::getCurrentlyModalComponent(), "the full editor opens the Shapes menu");
+		juce::PopupMenu::dismissAllActiveMenus();
+		frames(editor);
 		board->grabKeyboardFocus();
 		check(board->keyPressed(juce::KeyPress(juce::KeyPress::numberPadAdd)) && span() < wide
 			&& board->keyPressed(juce::KeyPress(juce::KeyPress::numberPadSubtract)) && near(span(), wide), "the keypad zooms both boards together");
@@ -174,7 +190,11 @@ namespace
 		auto *laneRoll = named<LanePhrase>(reopened, "m1_lane_phrase");
 		if (!laneRoll)
 			return check(false, "the embedded roll opens");
-		const auto enlarge = [](LanePhrase &lane) { lane.setSize(lane.getWidth(), 380); };
+		const auto enlarge = [](LanePhrase &lane)
+		{
+			if (auto *dock = lane.findParentComponentOfClass<SequencerDock>())
+				pullMouse(dock->getEdge(), {0.0f, static_cast<float>(lane.getHeight() - 380)});
+		};
 		enlarge(*laneRoll);
 		press(*laneRoll, "m1_fit_phrase");
 		press(*laneRoll, "m1_zoom_in");
@@ -187,6 +207,37 @@ namespace
 				&& std::abs(f.low + f.high - framing.low - framing.high) < 0.01;
 		};
 		laneRoll->selectCurve(target);
+		auto *shapes = named<CurveShapes>(*laneRoll, "Curve shapes");
+		if (!shapes || !shapes->isEnabled() || !shapeAction(shapes->menu(), special))
+			return check(false, "the shared roll offers the same instrument shapes");
+		check(clickWindow(*shapes, shapes->getLocalBounds().toFloat().getCentre(), 1)
+			&& juce::Component::getCurrentlyModalComponent(), "the shared roll opens the Shapes menu");
+		juce::PopupMenu::dismissAllActiveMenus();
+		frames(reopened);
+		const auto original = data.phrases.edit(data.shown(0));
+		const auto rise = shapeAction(shapes->menu(), "Rise");
+		if (!rise)
+			return check(false, "the common shapes are available");
+		rise();
+		check(near(Phrase::valueAt(points(), original.length * 0.25, false), 0.25)
+			&& near(Phrase::valueAt(points(), original.length * 0.75, false), 0.75)
+			&& data.phrases.edit(data.shown(0)).notes == original.notes && embedded.isVisible(), "Rise writes the visible curve and leaves notes in place");
+		check(processor->edits().move(false) && data.phrases.edit(data.shown(0)) == original, "a shape is one undo");
+		frames(reopened);
+		enlarge(*laneRoll);
+		laneRoll->selectCurve(instrument::LfoPan);
+		rise();
+		check(data.phrases.edit(data.shown(0)) == original, "a menu opened before a parameter change cannot edit the new lane");
+		laneRoll->selectCurve(target);
+		auto locked = original;
+		locked.locked[target] = true;
+		data.phrases.set(data.shown(0), locked);
+		frames(reopened);
+		rise();
+		check(!shapes->isEnabled() && data.phrases.edit(data.shown(0)) == locked, "a locked curve refuses even a previously opened menu");
+		data.phrases.set(data.shown(0), original);
+		frames(reopened);
+		enlarge(*laneRoll);
 		auto *grip = named<DockGrip>(*laneRoll, "m1_automation_divider");
 		if (!grip)
 			return check(false, "embedded automation can be resized");
@@ -214,6 +265,31 @@ namespace
 		{
 			fresh->selectCurve(target);
 			check(fresh->board().getHeight() == savedHeight, "the project restores the dragged automation height");
+			auto &lane = fresh->board();
+			auto *choices = named<CurveShapes>(*fresh, "Curve shapes");
+			if (!choices)
+				return check(false, "Shapes returns with the curve");
+			const auto &range = lane.getFrame();
+			const double middle = (range.start + range.end) / 2.0;
+			dragMouse(lane, {lane.x(middle - 1), 20.0f}, {lane.x(middle + 1), 20.0f}, juce::ModifierKeys::shiftModifier);
+			const auto span = fresh->getSheet().stretch();
+			const auto before = data.phrases.edit(data.shown(0));
+			auto expected = before;
+			instrument::GestureShapes::write(expected, target, instrument::GestureShapes::common().front(), span.first, span.second,
+				fresh->getSheet().grid().barQuarters(), 0.0f, 1.0f);
+			data.hostPlaying.store(true);
+			const auto selectedRise = shapeAction(choices->menu(), instrument::GestureShapes::common().front().name);
+			if (selectedRise)
+				selectedRise();
+			check(span.first > 0.0 && span.second < before.length && !(before == expected) && data.phrases.edit(data.shown(0)) == expected,
+				"during playback the selected range alone takes the shape");
+			check(fresh->getSheet().view().lane == instrument::NOTE_LANE, "selecting and shaping a stretch keeps the notes as the saved view");
+			data.hostPlaying.store(false);
+			lane.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+			const auto reset = shapeAction(choices->menu(), "Reset: give the knob back");
+			if (reset)
+				reset();
+			check(!points().empty() && answer(next) && points().empty(), "Reset asks before clearing the movement");
 		}
 	}
 

@@ -63,9 +63,6 @@ private:
 	void remove(int target);
 	void forget(int target); // an empty one leaves
 	void chooseTarget();
-	void fillShapes(juce::PopupMenu &menu, int target) const;
-	void chooseShape(int target, juce::Component &from);
-	void applyShape(int target, int index);
 	juce::Rectangle<int> foot() const { return getLocalBounds().removeFromBottom(FOOT); }
 
 	static constexpr int FOOT = 28, FOLDED = 22, EDGE = 8, LEAST = 56, MOST = 90; // px

@@ -5,16 +5,17 @@
 #include <functional>
 #include "../models/ControlView.hpp"
 #include "IconButton.h"
+#include "CurveShapes.h"
 
 // What stands before a curve: a cross that deletes it, its knob, and a caret that folds it; under them when it is open, ready
 // shapes and its lock. Folded, one line.
 class PhraseCurveHead final : public juce::Component
 {
 public:
-	PhraseCurveHead();
+	PhraseCurveHead(PhraseSheet &sheet, const TrackKnobs &knobs, PhraseCurve &curve);
 
 	void show(const instrument::ControlView &view, juce::Colour ink, bool front, bool folded, bool locked);
-	std::function<void()> onShapes, onRemove, onFold;
+	std::function<void()> onRemove, onFold;
 	std::function<void(bool on)> onLock;
 
 	void paint(juce::Graphics &g) override;
@@ -27,6 +28,6 @@ private:
 	bool front = false, folded = false;
 	juce::Rectangle<int> title;
 	IconButton cross, close, unfold, lock;
-	juce::TextButton shapes{"Shapes"};
+	CurveShapes shapes;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PhraseCurveHead)
 };

@@ -22,7 +22,8 @@ namespace
 
 LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), track(m), knobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet, PhraseRoll::Ruler::Without),
-	  keys(context, roll, sheet), curve(sheet), open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. The wheel with Ctrl does it too: over the notes for time, over the keys for pitch."),
+	  keys(context, roll, sheet), curve(sheet, PhraseCurve::Place::Track), shapes(sheet, knobs, curve),
+	  open(ui::IconId::enterFullscreen, "Open the roll"), closer(ui::IconId::plus, "Zoom in. The wheel with Ctrl does it too: over the notes for time, over the keys for pitch."),
 	  further(ui::IconId::minus, "Zoom out"), fit(ui::IconId::fitWidth, "Show the whole phrase", IconButton::Behaviour::momentary)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(track));
@@ -62,6 +63,7 @@ LanePhrase::LanePhrase(UiContext &context, int m, TrackKnobs::ControlOf controls
 	addChildComponent(divider);
 	selector.onClick = [this] { chooseTarget(true); };
 	addChildComponent(selector);
+	addChildComponent(shapes);
 	const auto tell = [this](const juce::String &text)
 	{
 		readout = text;
@@ -188,6 +190,7 @@ void LanePhrase::frame(double elapsed)
 	const double length = sheet.drawn().length;
 	sheet.setVoice(knobs.voice());
 	sheet.refresh();
+	updateShapes();
 	if (whole && sheet.drawn().length != length) // as it was: all of it
 		sheet.fit();
 	if (ui.view.pagesFollow.load())
@@ -288,6 +291,14 @@ void LanePhrase::paintOverChildren(juce::Graphics &g)
 	g.drawText(text, area.withHeight(15.0f), juce::Justification::centredLeft);
 }
 
+void LanePhrase::updateShapes()
+{
+	const bool show = selector.isVisible() && curve.isVisible() && ui.view.shown() != instrument::MainView::Focus;
+	shapes.setVisible(show);
+	if (show)
+		shapes.setEnabled(!curve.displaysLock());
+}
+
 void LanePhrase::resized()
 {
 	auto area = getLocalBounds().withTrimmedLeft(gridLeft);
@@ -319,6 +330,7 @@ void LanePhrase::resized()
 	keys.setVisible(notes);
 	up.setVisible(notes);
 	curve.setVisible(!notes || split);
+	updateShapes();
 	column({&open, &what});
 	column({&closer, &further, &fit});
 	const auto rightEdge = area.removeFromRight(BAR);
@@ -330,6 +342,8 @@ void LanePhrase::resized()
 		curve.setBounds(area.removeFromBottom(height).withTrimmedLeft(KEYS));
 		divider.setBounds(area.removeFromBottom(DIVIDER).withLeft(GAP).withRight(getWidth() - GAP));
 		selector.setBounds(curve.getX() - controls.getWidth() - 2 * GAP, curve.getY(), controls.getWidth(), TOOLS);
+		constexpr int SHAPES_WIDTH = 88;
+		shapes.setBounds(selector.getRight() - SHAPES_WIDTH, selector.getBottom() + GAP, SHAPES_WIDTH, TOOLS);
 	}
 	else
 		curve.setBounds(area);

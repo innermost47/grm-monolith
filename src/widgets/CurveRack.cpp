@@ -2,14 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "CurveRack.h"
 #include <numeric>
-#include "../core/GestureShapes.h"
-#include "../core/PhraseEdit.h"
 #include "../models/ui.hpp"
 #include "../style/MenuPlace.h"
 
-using instrument::GestureShapes;
 using instrument::Phrase;
-using instrument::PhraseEdit;
 using Touched = PhraseSheet::Touched;
 
 namespace
@@ -17,8 +13,6 @@ namespace
 	constexpr int GAP = 2, BUTTON = 22, INSET = 4, BAR = 10;
 	constexpr int NOTES_LEAST = 116; // px the notes keep
 	constexpr float NOTES_SHARE = 0.42f;
-	constexpr int SHAPE_ID = 1000;
-	enum Shape { Reset, Flat, FirstReady };
 }
 
 CurveRack::CurveRack(UiContext &context, PhraseSheet &shared, const TrackKnobs &controls)
@@ -46,14 +40,14 @@ CurveRack::CurveRack(UiContext &context, PhraseSheet &shared, const TrackKnobs &
 
 CurveRack::Lane CurveRack::makeLane()
 {
-	Lane lane{std::make_unique<PhraseCurve>(sheet), std::make_unique<PhraseCurveHead>(), std::make_unique<DockGrip>()};
+	Lane lane;
+	lane.board = std::make_unique<PhraseCurve>(sheet, PhraseCurve::Place::Rack);
+	lane.head = std::make_unique<PhraseCurveHead>(sheet, knobs, *lane.board);
+	lane.edge = std::make_unique<DockGrip>();
 	auto &board = *lane.board;
 	auto &head = *lane.head;
 	board.onReadout = [this](const juce::String &text) { if (onReadout) onReadout(text); };
 	board.value = [this](int target, float travel) { return knobs.describe(target, travel); };
-	board.extendMenu = [this, &board](juce::PopupMenu &menu, juce::Point<float>) { fillShapes(menu, board.getTarget()); };
-	board.onMenu = [this, &board](int result) { applyShape(board.getTarget(), result - SHAPE_ID); };
-	head.onShapes = [this, &board, &head] { chooseShape(board.getTarget(), head); };
 	head.onRemove = [this, &board] { remove(board.getTarget()); };
 	head.onLock = [this, &board](bool on) { sheet.lock(board.getTarget(), on); };
 	head.onFold = [this, &board] { fold(board.getTarget(), !isFolded(board.getTarget())); };
@@ -358,50 +352,4 @@ void CurveRack::forget(int target)
 	asked[static_cast<std::size_t>(target)] = false;
 	chosen(target).store(0);
 	sheet.setLane(sheet.view().lane == target ? static_cast<int>(instrument::NOTE_LANE) : sheet.view().lane);
-}
-
-void CurveRack::fillShapes(juce::PopupMenu &menu, int target) const
-{
-	const bool free = !sheet.isLocked(target);
-	menu.addSectionHeader(knobs.control(target).label);
-	menu.addItem(SHAPE_ID + Reset, "Reset: give the knob back", free && !sheet.drawn().curve(target).empty());
-	menu.addItem(SHAPE_ID + Flat, "Flat, where the knob stands", free);
-	menu.addSeparator();
-	int id = SHAPE_ID + FirstReady;
-	const auto &own = GestureShapes::of(target);
-	for (const auto &shape : own)
-		menu.addItem(id++, shape.name, free);
-	if (!own.empty())
-		menu.addSeparator();
-	for (const auto &shape : GestureShapes::common())
-		menu.addItem(id++, shape.name, free);
-}
-
-void CurveRack::chooseShape(int target, juce::Component &from)
-{
-	sheet.setLane(target);
-	juce::PopupMenu menu;
-	fillShapes(menu, target);
-	menu.showMenuAsync(ui::menuOptions(from), [safe = juce::Component::SafePointer<CurveRack>(this), target](int result)
-	{
-		if (safe != nullptr && result >= SHAPE_ID)
-			safe->applyShape(target, result - SHAPE_ID);
-	});
-}
-
-void CurveRack::applyShape(int target, int index)
-{
-	if (index == Reset)
-		return sheet.confirmErase(PhraseEdit::lane(target));
-	const auto [from, to] = sheet.stretch();
-	const double bar = sheet.grid().barQuarters();
-	if (index == Flat)
-	{
-		const float level = knobs.travel(target);
-		return sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p) { PhraseEdit::write(p, target, from, to, {{from, level}, {to, level}}); });
-	}
-	const auto &own = GestureShapes::of(target), &common = GestureShapes::common();
-	const auto i = static_cast<std::size_t>(index - FirstReady);
-	const auto &shape = i < own.size() ? own[i] : common[i - own.size()];
-	sheet.edit(Touched::Curves, [&, from = from, to = to](Phrase &p) { GestureShapes::write(p, target, shape, from, to, bar, 0.0f, 1.0f); });
 }

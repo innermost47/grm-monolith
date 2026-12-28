@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "IconButton.h"
+#include "CurveShapes.h"
 #include "DockGrip.h"
 #include "MenuPill.h"
 #include "PhraseCurve.h"
@@ -43,6 +44,7 @@ private:
 	void remember();
 	void refresh();
 	void chooseTarget(bool below);
+	void updateShapes();
 	void zoom(int way); // both ways at once
 	void scrollBarMoved(juce::ScrollBar *bar, double start) override;
 	bool isWhole() const;
@@ -58,6 +60,7 @@ private:
 	PhraseRoll roll;
 	PhraseKeys keys;
 	PhraseCurve curve;
+	CurveShapes shapes;
 	juce::ScrollBar along{false}, up{true};
 	IconButton open, closer, further, fit;
 	DockGrip divider;

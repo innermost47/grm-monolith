@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseCurveHead.h"
+#include "PhraseCurve.h"
 #include "../models/ChoiceIconSet.hpp"
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
 
 namespace { constexpr int ICON = 15, BUTTON = 18, ROW = 20, GAP = 3, EDGE = 5; }
 
-PhraseCurveHead::PhraseCurveHead()
+PhraseCurveHead::PhraseCurveHead(PhraseSheet &sheet, const TrackKnobs &knobs, PhraseCurve &curve)
 	: cross(ui::IconId::cross, "Delete this curve: the knob is given back"),
 	  close(ui::IconId::caretUp, "Fold this curve down to a line"), unfold(ui::IconId::caretDown, "Open this curve"),
-	  lock(ui::IconId::lockOpen, "Lock this curve: nothing changes it any more", IconButton::Behaviour::toggle, ui::IconId::lockClosed)
+	  lock(ui::IconId::lockOpen, "Lock this curve: nothing changes it any more", IconButton::Behaviour::toggle, ui::IconId::lockClosed),
+	  shapes(sheet, knobs, curve)
 {
 	cross.setName("Delete the curve");
 	close.setName("Fold the curve");
 	unfold.setName("Open the curve");
 	lock.setName("Lock the curve");
-	shapes.setName("Curve shapes");
-	shapes.setTooltip("Flat, reset, and ready-made movements, in the selection or in the whole phrase");
+	curve.shapesMenu = [this] { return shapes.menu(); };
 	cross.onClick = [this] { if (onRemove) onRemove(); };
 	close.onClick = unfold.onClick = [this] { if (onFold) onFold(); };
 	lock.onClick = [this] { if (onLock) onLock(lock.getToggleState()); };
-	shapes.onClick = [this] { if (onShapes) onShapes(); };
 	for (auto *child : std::initializer_list<juce::Component *>{&cross, &close, &lock, &shapes})
 		addAndMakeVisible(child);
 	addChildComponent(unfold);
