@@ -304,6 +304,8 @@ void PhraseRoll::movePlayhead()
 	PhraseBoard::movePlayhead();
 	brushes.showTool();
 	const auto &field = sheet.data().feel;
+	if (sheet.drawn().flexible && !sheet.isLocked(NOTE_LANE) && field.enabled())
+		repaint();
 	const bool was = tracing;
 	if (!sheet.drawn().paint || !field.enabled() || field.time() < liveTime)
 	{
@@ -330,6 +332,39 @@ void PhraseRoll::movePlayhead()
 	brushes.canKeep(tracing);
 	if (tracing || was)
 		repaint();
+}
+
+void PhraseRoll::paintWaves(juce::Graphics &g, const Phrase &p) const
+{
+	juce::Graphics::ScopedSaveState save(g);
+	g.reduceClipRegion(frame.area.toNearestInt());
+	const auto &field = sheet.data().feel;
+	const bool active = field.enabled() && !p.locked[NOTE_LANE];
+	const auto gold = juce::Colour(ui::palette().goldLight);
+	g.setColour(gold.withAlpha(active ? 0.95f : 0.45f));
+	for (const auto &n : p.notes)
+	{
+		if (!n.flexible() || n.start >= frame.end || n.end() <= frame.start)
+			continue;
+		juce::Path wave;
+		const double left = n.start + n.length * n.pinA, right = n.start + n.length * n.pinB;
+		constexpr int steps = 4 * instrument::feel::SEGMENTS;
+		for (int i = 0; i <= steps; ++i)
+		{
+			const double fraction = static_cast<double>(i) / steps;
+			const double t = left + fraction * (right - left);
+			const float x = frame.x(t);
+			const float bend = active ? static_cast<float>(field.motion(fraction)) : 0.0f;
+			const float y = noteY(n, t) - bend * frame.rowHeight();
+			if (i == 0)
+				wave.startNewSubPath(x, y);
+			else
+				wave.lineTo(x, y);
+			if (i == 0 || i == steps)
+				g.drawEllipse(x - ATTACK_RADIUS, y - ATTACK_RADIUS, 2 * ATTACK_RADIUS, 2 * ATTACK_RADIUS, 1.5f);
+		}
+		g.strokePath(wave, juce::PathStrokeType(1.7f, juce::PathStrokeType::curved));
+	}
 }
 
 void PhraseRoll::paintTouches(juce::Graphics &g) const
@@ -408,6 +443,8 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	PhrasePainter::notes(g, frame, p, sheet.getVoice(), p.enabled ? sheet.ink() : sheet.ink().withMultipliedAlpha(0.6f), true);
 	if (p.paint)
 	{
+		if (p.flexible)
+			paintWaves(g, p);
 		paintTouches(g);
 		if (!p.locked[NOTE_LANE] && !brushes.drawing())
 		{
@@ -671,6 +708,8 @@ void PhraseRoll::readStroke(bool flow)
 			p.notes[i].velocity = original.velocity;
 			p.notes[i].contact = original.contact;
 			p.notes[i].harmony = original.harmony;
+			p.notes[i].pinA = original.pinA;
+			p.notes[i].pinB = original.pinB;
 		}
 	});
 	for (const auto &n : sheet.drawn().notes)
@@ -710,6 +749,8 @@ void PhraseRoll::keepPlaying()
 				continue;
 			auto copy = instrument::PhraseLine::dab(at, length, length, scaleKey(note.key), note.strength, false);
 			copy.harmony = brushes.intervals();
+			if (brushes.tool() == 'A')
+				copy.pinB = 1.0;
 			copy.ink = {{at, static_cast<double>(note.key), 0.0}, {at + length, static_cast<double>(note.key), length / rate}};
 			p.notes.push_back(std::move(copy));
 		}
@@ -757,6 +798,8 @@ void PhraseRoll::chooseBrush(bool detached)
 				p.notes[i].velocity = n.velocity;
 				p.notes[i].contact = n.contact;
 				p.notes[i].harmony = n.harmony;
+				p.notes[i].pinA = n.pinA;
+				p.notes[i].pinB = n.pinB;
 				p.notes[i].strokeId = n.strokeId;
 				p.notes[i].flow = n.flow;
 			}
@@ -802,6 +845,21 @@ void PhraseRoll::shade(const juce::MouseEvent &e)
 {
 	auto p = before;
 	const double here = frame.time(e.position.x);
+	if (brush == 'A')
+	{
+		for (auto &n : p.notes)
+			if (n == grabbed)
+			{
+				const auto pin = [&](double date) { return std::clamp((date - n.start) / n.length, 0.0, 1.0); };
+				const bool was = n.flexible();
+				n.pinA = moved ? pin(std::min(here, grabTime)) : 0.0;
+				n.pinB = moved ? pin(std::max(here, grabTime)) : (was ? 0.0 : 1.0);
+				if (!n.flexible())
+					n.pinA = n.pinB = 0.0;
+				break;
+			}
+		return sheet.publish(std::move(p), Touched::Notes);
+	}
 	const double length = here - grabTime;
 	const float by = (grab.y - e.position.y) / VELOCITY_PIXELS;
 	const float pressure = pressureOf(e);
@@ -846,13 +904,15 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 		const auto first = p.notes.size();
 		const bool detached = p.detached;
 		if (brush == 'L' || brush == 'S' || RollBrushBar::shades(brush))
-			p.detached = brush != 'L';
+			p.detached = brush != 'L' && brush != 'A';
 		drawHand(p, ink, brushes.flowing());
 		p.detached = detached;
 		const auto count = p.notes.size() - first;
 		for (auto i = first; i < p.notes.size(); ++i)
 		{
 			p.notes[i].harmony = intervals;
+			if (brush == 'A')
+				p.notes[i].pinB = 1.0;
 			float part = count <= 1 ? 0.0f : static_cast<float>(i - first) / static_cast<float>(count - 1);
 			if (!brushes.flowing() && t < grabTime)
 				part = 1.0f - part;

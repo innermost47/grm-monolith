@@ -92,6 +92,28 @@ namespace
 			check(processor->edits().move(false) && read().notes == one.notes, "undo restores the middle point");
 			frames(editor);
 			roll->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+			check(roll->keyPressed(juce::KeyPress('A')) && read().notes == one.notes && press(*roll, "Animate"),
+				"borrow or click Animate without altering the music");
+			const auto here = [&](double date) { return at(date, juce::roundToInt(roll->pitchOf(stroke, date))); };
+			dragMouse(*roll, here(2.5), here(1.5));
+			const auto wave = read();
+			if (wave.notes.size() != 1 || !wave.flexible)
+				return check(false, "a backwards sweep frees the middle of the stroke");
+			const auto &animated = wave.notes.front();
+			check(std::abs(animated.pinA - 0.25) < 0.02 && std::abs(animated.pinB - 0.75) < 0.02 &&
+				animated.contour == stroke.contour && animated.ink == stroke.ink, "Animate keeps the two pins and the ink");
+			const auto waveXml = data.toXml();
+			dragMouse(*roll, here(2.0), here(2.0));
+			check(read().notes == one.notes && !read().flexible, "a tap puts the line back at rest");
+			check(processor->edits().move(false) && read().notes == wave.notes && processor->edits().move(false) &&
+				read().notes == one.notes, "each wave gesture has one undo");
+			frames(editor);
+			dragMouse(*roll, at(4.01, key), at(5.95, key + 5));
+			check(read().notes.size() == 2 && read().notes.back().flexible() && read().notes.back().pinB == 1.0,
+				"Animate can draw a fresh flexible legato stroke");
+			check(press(*roll, "Animate") && processor->edits().move(false) && read().notes == one.notes,
+				"put the pencil down and undo the new stroke");
+			frames(editor);
 			for (int code : {'3', '5', '6', '8'})
 				check(roll->keyPressed(juce::KeyPress(code)) && read().notes == one.notes, "borrowing an interval alone writes nothing");
 			check(press(*roll, "Third") && press(*roll, "Fifth"), "combine two visible harmony pencils");
@@ -257,8 +279,9 @@ namespace
 			data.feel.trail(0).visit(down.start, [&](const auto &) { ++attacks; });
 			check(attacks == 3, "the first chord and repeated key coexist in live history");
 			frames(editor);
-			check(press(*roll, "Octave") && press(*roll, "Keep") && read().notes.size() == one.notes.size() + 3,
+			check(press(*roll, "Animate") && press(*roll, "Octave") && press(*roll, "Keep") && read().notes.size() == one.notes.size() + 3,
 				"Keep copies overlapping live keys without replacing the written gesture");
+			check(read().flexible && press(*roll, "Animate"), "a live phrase can inherit the wave pencil");
 			check(read().voices().notes.size() == one.notes.size() + 6 && press(*roll, "Octave"),
 				"Keep can give a live phrase an octave while protecting the original");
 			check(processor->edits().move(false) && read().notes == one.notes && data.feel.trace(0, 60).start == again.start,
@@ -283,6 +306,8 @@ namespace
 			check(read().notes == firmer.notes, "reopening preserves local hardness and force gradients");
 			data.fromXml(*linkedXml);
 			check(read().notes == linked.notes && read().voices().notes == linked.voices().notes, "opening a linked stroke builds its voices once");
+			data.fromXml(*waveXml);
+			check(read().notes == wave.notes && read().flexible, "reopening the project restores the pins without writing motion into the ink");
 			return;
 		}
 		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");

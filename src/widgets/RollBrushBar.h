@@ -52,6 +52,7 @@ public:
 		fall.setTooltip("Drag across the notes to fade in the direction of the hand.");
 		accent.setTooltip("Lean into the attacks under the tip.");
 		ghost.setTooltip("Brush the attacks lightly.");
+		animate.setTooltip("Draw a flexible line or sweep between two pins on a stroke. Click the stroke to toggle motion. Feel drives the wave.");
 		score.onClick = [this] { reading(false); };
 		flow.onClick = [this] { reading(true); };
 		keep.onClick = [this] { catchPhrase(); };
@@ -223,13 +224,14 @@ private:
 	PaintPencil fall{"Fade", 'c', "M1 2 L15 8 L1 14"};
 	PaintPencil accent{"Accent", 'V', "M1 2 L15 6 L1 10 M5 14 L10 14"};
 	PaintPencil ghost{"Ghost", 'G', "M4 1 Q-2 8 4 15 M12 1 Q18 8 12 15 M6 8 L10 8"};
-	const std::array<PaintPencil *, 6> nuances{&force, &hardness, &rise, &fall, &accent, &ghost};
+	PaintPencil animate{"Animate", 'A', "M1 8 C4 -7 6 23 10 8 Q13 -3 15 8 M1 5 L1 11 M15 5 L15 11"};
+	const std::array<PaintPencil *, 7> nuances{&force, &hardness, &rise, &fall, &accent, &ghost, &animate};
 	PaintPencil third{"Third", '3', "M1 14 Q7 9 15 13 M1 9 Q7 4 15 8"};
 	PaintPencil fifth{"Fifth", '5', "M1 14 Q7 9 15 13 M1 6 Q7 1 15 5"};
 	PaintPencil sixth{"Sixth", '6', "M1 14 Q7 9 15 13 M1 5 Q7 0 15 4"};
 	PaintPencil octave{"Octave", '8', "M1 15 L15 15 M1 1 L15 1 M8 4 L8 12 M5 7 L8 4 L11 7"};
 	const std::array<PaintPencil *, 4> voices{&third, &fifth, &sixth, &octave};
-	const std::array<PaintPencil *, 9> tools{&pencil, &joined, &separate, &force, &hardness, &rise, &fall, &accent, &ghost};
+	const std::array<PaintPencil *, 10> tools{&pencil, &joined, &separate, &force, &hardness, &rise, &fall, &accent, &ghost, &animate};
 	juce::Label mode;
 	juce::TextButton score{"Score"}, flow{"Flow"}, keep{"Keep"};
 };

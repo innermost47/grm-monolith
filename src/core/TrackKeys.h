@@ -21,11 +21,13 @@ namespace instrument
 		bool play(int track, const Phrase &phrase, double position, double since, bool turned, Engine &engine);
 		// Lets every key go. True when one was down.
 		bool lift(int track, Engine &engine);
+		const PhraseNote *stroke(int key) const
+		{
+			return key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX ? active[static_cast<std::size_t>(key - MIDI_NOTE_MIN)] : nullptr;
+		}
 		double offset(int key, double time) const
 		{
-			if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
-				return 0.0;
-			const auto *note = active[static_cast<std::size_t>(key - MIDI_NOTE_MIN)];
+			const auto *note = stroke(key);
 			return note ? note->offset(time) + (note->note - anchors[key]) : 0.0;
 		}
 		bool any() const { return down.any(); }

@@ -9,6 +9,9 @@ namespace instrument::feel
 	inline constexpr float SOLO_DEPTH = 0.49f, ENSEMBLE_DEPTH = 0.13f;
 	inline constexpr double AFTERGLOW = 8.0, MEMORY = 60.0, JOIN_GAP = 0.55;
 	inline constexpr int HISTORY = 256;
+	// Segments between the two pins, integration frequency (Hz) and pitch excursion (semitones).
+	inline constexpr int SEGMENTS = 12;
+	inline constexpr double WAVE_RATE = 240.0, EXCURSION = 0.48;
 	// Dimensionless stiffness of the written line, and the reach of a local substitution.
 	inline constexpr double WRITING = 0.18;
 	inline constexpr int REACH = 3, PARTIALS = 8;

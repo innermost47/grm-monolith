@@ -31,6 +31,9 @@ namespace instrument
 		static constexpr unsigned INTERVALS = (1u << 3) | (1u << 5) | (1u << 6) | (1u << 8);
 		unsigned harmony = 0; // requested companion intervals, stored only on the source
 		bool companion = false; // derived for playback and display
+		double pinA = 0.0, pinB = 0.0; // free section between two fixed fractions of this stroke
+		bool flexible() const { return pinB > pinA; }
+		double betweenPins(double time) const { return ((time - start) / length - pinA) / (pinB - pinA); }
 		void forgetDegrees() { degrees.clear(); degreesPerOctave = 0; }
 		double span() const { return uncutLength > length ? uncutLength : length; }
 		double offset(double time) const;
@@ -48,7 +51,7 @@ namespace instrument
 			return start == o.start && length == o.length && note == o.note && velocity == o.velocity && drift == o.drift && held == o.held &&
 				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength && brush == o.brush && contour == o.contour &&
 				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees && ink == o.ink && strokeId == o.strokeId && flow == o.flow &&
-				   contact == o.contact && harmony == o.harmony;
+				   contact == o.contact && harmony == o.harmony && pinA == o.pinA && pinB == o.pinB;
 		}
 	};
 }

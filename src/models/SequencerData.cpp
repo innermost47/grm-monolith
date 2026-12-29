@@ -425,6 +425,11 @@ namespace instrument
 				noteXml->setAttribute("contact", static_cast<double>(n.contact));
 			if (n.harmony)
 				noteXml->setAttribute("harmony", static_cast<int>(n.harmony));
+			if (n.flexible())
+			{
+				noteXml->setAttribute("pinA", n.pinA);
+				noteXml->setAttribute("pinB", n.pinB);
+			}
 			if (!n.ink.empty())
 			{
 				juce::StringArray ink;
@@ -466,6 +471,12 @@ namespace instrument
 			note.strokeId = std::max(0, n->getIntAttribute("strokeId"));
 			note.flow = n->getBoolAttribute("flow");
 			note.harmony = static_cast<unsigned>(n->getIntAttribute("harmony")) & PhraseNote::INTERVALS;
+			const double left = n->getDoubleAttribute("pinA"), right = n->getDoubleAttribute("pinB");
+			if (left >= 0.0 && right <= 1.0 && left < right)
+			{
+				note.pinA = left;
+				note.pinB = right;
+			}
 			const double contact = n->getDoubleAttribute("contact", SEQ_ARTICULATION_INHERIT);
 			if (contact >= 0.0 && contact <= 1.0)
 				note.contact = static_cast<float>(contact);

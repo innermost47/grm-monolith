@@ -12,7 +12,7 @@
 
 namespace instrument
 {
-	// Live gestures lead. Written attacks give context but never excite another response.
+	// Written attacks give context and can move a painted wave. Only live gestures lead the harmony.
 	class AttackField
 	{
 	public:
@@ -51,6 +51,7 @@ namespace instrument
 			samples = measured = 0;
 			peak = floor = 0.0f;
 			lastInput = -1.0;
+			phase = 0.0;
 			clock.store(0.0);
 			input.store(0.0f);
 		}
@@ -67,6 +68,12 @@ namespace instrument
 		{
 			if (!active)
 				return;
+			phase += feel::WAVE_RATE;
+			if (phase >= sampleRate)
+			{
+				phase -= sampleRate;
+				network.travel(response);
+			}
 			peak = std::max(peak, static_cast<float>(std::abs(amplitude)));
 			if (++measured < window)
 				return;
@@ -134,11 +141,13 @@ namespace instrument
 		}
 
 		int soundingPitch(int track) const { return network.last(track); }
+		double motion(double fraction) const { return enabled() ? network.motion(fraction) : 0.0; }
 
 		float attack(int track, float strength)
 		{
 			if (!active)
 				return strength;
+			network.impulse(strength, true);
 			const auto t = static_cast<std::size_t>(track);
 			if (written[t].start != now())
 			{
@@ -194,6 +203,7 @@ namespace instrument
 	private:
 		void impulse(double at, float strength, double beat)
 		{
+			network.impulse(strength, false);
 			if (hand.start == at)
 				hand.strength = std::max(hand.strength, strength);
 			else
@@ -239,6 +249,7 @@ namespace instrument
 		int measured = 0, window = 1;
 		float peak = 0.0f, floor = 0.0f;
 		double lastInput = -1.0, response = 1.0;
+		double phase = 0.0;
 		double sampleRate = 1.0, quarter = -1.0, tempo = 0.0;
 	};
 }

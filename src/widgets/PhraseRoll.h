@@ -61,6 +61,7 @@ private:
 	bool climb(double share) override;
 	void paintBeyond(juce::Graphics &g) const; // where notes are out of sight
 	void paintTouches(juce::Graphics &g) const;
+	void paintWaves(juce::Graphics &g, const instrument::Phrase &p) const;
 	const std::atomic<bool> &followLive;
 	double liveTime = 0.0;
 	std::vector<instrument::AttackMoment> marks;

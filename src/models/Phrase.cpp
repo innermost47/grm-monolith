@@ -49,6 +49,7 @@ namespace instrument
 		std::stable_sort(notes.begin(), notes.end(), [](const auto &a, const auto &b) { return a.start < b.start; });
 		reach.clear();
 		anchors.clear();
+		flexible = false;
 		std::array<double, MIDI_KEY_COUNT> occupied{};
 		double latest = 0.0;
 		for (auto &n : notes)
@@ -57,6 +58,7 @@ namespace instrument
 			n.note = std::clamp(n.note, SEQ_NOTE_MIN, SEQ_NOTE_MAX);
 			if (drawnRoll())
 			{
+				flexible |= paint && n.flexible();
 				int key = n.note;
 				for (int d = 1; occupied[static_cast<std::size_t>(key)] > n.start && d < MIDI_KEY_COUNT; ++d)
 				{

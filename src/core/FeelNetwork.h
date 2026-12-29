@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include <atomic>
+#include "core/FeelConstants.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/FeelVoice.hpp"
 #include "models/AttackTrace.hpp"
@@ -21,6 +23,9 @@ namespace instrument
 		int resolve(int track, int written, unsigned playable, unsigned scale, double now, double memory);
 		float breathe(int track, float strength, float ratio, double now, double memory, double contact);
 		int last(int track) const { return voices[static_cast<std::size_t>(track)].pitch; }
+		void impulse(double effort, bool written);
+		void travel(double memory);
+		double motion(double fraction) const;
 
 	private:
 		std::array<FeelVoice, SEQ_TRACKS> voices{};
@@ -29,5 +34,9 @@ namespace instrument
 		unsigned pedals = 0;
 		std::array<double, OCTAVE_SEMITONES> strain{};
 		double compliance = 0.0, recovery = 0.0;
+		std::array<double, feel::SEGMENTS + 1> displacement{}, speed{};
+		std::array<std::atomic<float>, feel::SEGMENTS + 1> shape{};
+		double player = 0.0, score = 0.0;
+		bool moving = false;
 	};
 }

@@ -52,6 +52,7 @@ namespace instrument
 		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar
 		// Prepared on publication. Two independent strokes can start on the same key.
 		std::vector<int> anchors;
+		bool flexible = false; // prepared with the anchors
 		// Prepared once alongside the written score. No copies, allocation or scale lookup at playback.
 		std::shared_ptr<const Phrase> ensemble;
 		const Phrase &voices() const { return ensemble ? *ensemble : *this; }

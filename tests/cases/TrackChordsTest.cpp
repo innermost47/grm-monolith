@@ -188,21 +188,22 @@ namespace grmtest
 			return check(all == MAX_VOICES + 3 && lit == all && !still, "the hands and the track share the voices without taking those of the other");
 		}
 
+		void secondPiano(Settings &settings)
+		{
+			const std::string first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(1);
+			std::vector<std::pair<std::string, float>> copied;
+			for (const auto &[id, value] : settings.values)
+				if (id.rfind(first, 0) == 0)
+					copied.emplace_back(second + id.substr(first.size()), value);
+			for (const auto &[id, value] : copied)
+				if (settings.values.count(id) != 0)
+					settings.values[id] = value;
+		}
+
 		// Two pianos on the same key: the second one leaves the string of the first alone.
 		bool twoTracks()
 		{
-			const auto both = [](Settings &settings)
-			{
-				const std::string first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(1);
-				std::vector<std::pair<std::string, float>> copied;
-				for (const auto &[id, value] : settings.values)
-					if (id.rfind(first, 0) == 0)
-						copied.emplace_back(second + id.substr(first.size()), value);
-				for (const auto &[id, value] : copied)
-					if (settings.values.count(id) != 0)
-						settings.values[id] = value;
-			};
-			PhraseStage alone("Piano", true, both), two("Piano", true, both);
+			PhraseStage alone("Piano", true, secondPiano), two("Piano", true, secondPiano);
 			for (auto *stage : {&alone, &two})
 				stage->data->phrases.set({0, 0}, chordsOf({{0.0, 3.0, 60, 0.4f}}, 4.0));
 			two.data->phrases.set({0, 1}, chordsOf({{1.0, 1.0, 60, 0.4f}}, 4.0));
@@ -535,6 +536,80 @@ namespace grmtest
 		return ok;
 	}
 
+	static bool paintWave()
+	{
+		using namespace instrument;
+		TransportState transport;
+		transport.playing = true;
+		auto field = std::make_unique<AttackField>();
+		field->begin(transport, DEFAULT_SAMPLE_RATE);
+		const auto pass = [&](double seconds, float peak = 0.0f)
+		{
+			const int samples = static_cast<int>(std::lround(DEFAULT_SAMPLE_RATE * seconds));
+			for (int i = 0; i < samples; ++i)
+				field->hear(i == 0 ? peak : 0.0f, i);
+			field->advance(samples);
+		};
+		pass(0.1);
+		bool ok = check(field->motion(0.25) == 0.0, "no wave comes from a clock alone");
+		field->touch(60, 1.0f, 1u, true);
+		pass(0.03);
+		const double edge = field->motion(1.0 / feel::SEGMENTS);
+		ok &= check(edge > 0.0 && field->motion(0.90) == 0.0, "a MIDI impulse enters at the near end first");
+		pass(0.25);
+		ok &= check(std::abs(field->motion(0.5)) > SAME && field->motion(0.0) == 0.0 && field->motion(1.0) == 0.0,
+			"the wave reaches the middle but neither pin moves");
+		pass(12.0);
+		ok &= check(field->motion(0.5) == 0.0, "a held key alone cannot pump a wave");
+		pass(0.05, 0.5f);
+		ok &= check(field->motion(1.0 / feel::SEGMENTS) > SAME, "an isolated audio attack can touch the same stroke");
+		field->enable(true);
+		field->begin(transport, DEFAULT_SAMPLE_RATE);
+		field->touch(60, 1.0f, 1u, false);
+		pass(0.03);
+		ok &= check(field->motion(1.0 / feel::SEGMENTS) == edge, "the mouse and the hand excite the same wave");
+		for (int i = 0; i < 1000; ++i)
+		{
+			field->attack(i % SEQ_TRACKS, 1.0f);
+			pass(0.01);
+			if (!(std::abs(field->motion(0.5)) <= feel::EXCURSION))
+				return check(false, "bounded dense wave");
+		}
+		const auto render = [&](int block, bool enabled, bool locked, bool other)
+		{
+			PhraseStage stage("Piano", true, secondPiano);
+			auto &data = *stage.data;
+			stage.engine->listen(data.feel);
+			data.feel.enable(enabled);
+			data.feel.begin(transport, DEFAULT_SAMPLE_RATE);
+			data.setKey(0, 0);
+			auto line = chordsOf({{0.0, 2.0, 60, 0.8f}}, 4.0);
+			line.paint = true;
+			line.notes.front().pinA = 0.125;
+			line.notes.front().pinB = 0.875;
+			line.locked.set(NOTE_LANE, locked);
+			data.phrases.set({0, 0}, line);
+			if (other)
+			{
+				line.notes.front().start = 0.5;
+				line.notes.front().note = 67;
+				line.locked.reset();
+				data.phrases.set({0, 1}, line);
+			}
+			stage.play(0.0, 1.5, block, true);
+			ok &= check(stage.allocations == 0 && stage.player.pitchOf(0, 60, 0.25) == 0.0 &&
+				stage.player.pitchOf(0, 60, 1.75) == 0.0 && data.phrases.edit({0, 0}).notes.front().note == 60,
+				"the ringing line keeps its anchors and score without audio allocations");
+			return stage.stem;
+		};
+		const auto still = render(128, false, false, false), own = render(128, true, false, false);
+		const auto both = render(128, true, false, true);
+		ok &= check(apart(still, own) > SAME && apart(own, both) > SAME, "the written attack and another track both reach the piano");
+		ok &= check(apart(still, render(128, true, true, true)) < SAME, "locking the stroke leaves the original sound");
+		ok &= check(apart(both, render(257, true, false, true)) < SAME, "the wave travels on sample time across block sizes");
+		return ok;
+	}
+
 	static bool paintHarmony()
 	{
 		using namespace instrument;
@@ -594,6 +669,7 @@ namespace grmtest
 		ok &= feelContour();
 		ok &= feelColour();
 		ok &= paintHarmony();
+		ok &= paintWave();
 		ok &= chord();
 		ok &= strokes();
 		ok &= seam();

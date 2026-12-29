@@ -74,6 +74,7 @@ namespace instrument
 		const bool turned = track.fresh || position < track.position; // the loop came round, or the song moved back
 		const double since = std::exchange(track.position, position);
 		const bool together = track.phrase != nullptr && track.phrase->together();
+		track.flexible = together && note && track.phrase->flexible && !track.phrase->locked[NOTE_LANE] && engine.pitched(t, note->note);
 		if (!together || note == nullptr)
 			track.keys.lift(t, engine);
 		else if (track.keys.play(t, track.phrase->ensemble && engine.pitched(t, note->note) ? track.phrase->voices() : *track.phrase,
@@ -191,7 +192,14 @@ namespace instrument
 	double PhrasePlayer::pitchOf(int module, int key, double ppq) const
 	{
 		const auto &track = tracks[static_cast<std::size_t>(module)];
-		return track.phrase && track.keys.any() ? track.keys.offset(key, track.phrase->fold(ppq - cue.origin(module))) : 0.0;
+		if (!track.phrase || !track.keys.any())
+			return 0.0;
+		const double position = track.phrase->fold(ppq - cue.origin(module));
+		const double contour = track.keys.offset(key, position);
+		if (track.flexible)
+			if (const auto *stroke = track.keys.stroke(key); stroke && stroke->flexible())
+				return contour + data.feel.motion(stroke->betweenPins(position));
+		return contour;
 	}
 
 	double PhrasePlayer::untilRest(int module, double ppq) const

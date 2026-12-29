@@ -33,6 +33,7 @@ namespace instrument
 			PatternId pattern;
 			const Phrase *phrase = nullptr;
 			bool sounding = false;
+			bool flexible = false;
 			bool fresh = false; // it has just come to this pattern
 			HeldStroke held;
 			TrackKeys keys; // in place of the held note, when the notes ring together
