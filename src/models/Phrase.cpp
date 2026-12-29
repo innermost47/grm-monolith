@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "models/Phrase.hpp"
+#include "core/PhraseEdit.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -51,6 +52,7 @@ namespace instrument
 		anchors.clear();
 		flexible = false;
 		std::array<double, MIDI_KEY_COUNT> occupied{};
+		std::array<std::size_t, MIDI_KEY_COUNT> owners{};
 		double latest = 0.0;
 		for (auto &n : notes)
 		{
@@ -60,14 +62,30 @@ namespace instrument
 			{
 				flexible |= paint && n.flexible();
 				int key = n.note;
-				for (int d = 1; occupied[static_cast<std::size_t>(key)] > n.start && d < MIDI_KEY_COUNT; ++d)
+				// Old scores may have several strokes on top of each other.
+				// Keep them editable, but give a shared path just one voice.
+				int shared = -1;
+				if (occupied[static_cast<std::size_t>(key)] > n.start)
+					for (int k = SEQ_NOTE_MIN; k <= SEQ_NOTE_MAX; ++k)
+						if (occupied[k] > n.start && PhraseEdit::unison(notes[owners[k]], n))
+						{
+							shared = k;
+							break;
+						}
+				for (int d = 1; shared < 0 && occupied[static_cast<std::size_t>(key)] > n.start && d < MIDI_KEY_COUNT; ++d)
 				{
 					if (n.note + d <= SEQ_NOTE_MAX && occupied[static_cast<std::size_t>(n.note + d)] <= n.start)
 						key = n.note + d;
 					else if (n.note - d >= SEQ_NOTE_MIN && occupied[static_cast<std::size_t>(n.note - d)] <= n.start)
 						key = n.note - d;
 				}
-				occupied[static_cast<std::size_t>(key)] = n.end();
+				if (shared >= 0)
+					key = shared;
+				if (n.end() >= occupied[key])
+				{
+					owners[key] = anchors.size();
+					occupied[key] = n.end();
+				}
 				anchors.push_back(key);
 			}
 			latest = std::max(latest, n.end());

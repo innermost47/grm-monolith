@@ -3,6 +3,8 @@
 #include "PhraseSheet.h"
 #include <cmath>
 #include "../core/PhraseEdit.h"
+#include "../core/PhraseLine.h"
+#include "../core/MusicalScales.h"
 #include "../core/Quantizer.h"
 
 using instrument::Phrase;
@@ -64,13 +66,19 @@ void PhraseSheet::followPlayhead()
 void PhraseSheet::begin()
 {
 	if (gestures++ == 0)
+	{
+		gestureStart = seen;
 		edits.beginSequence();
+	}
 }
 
 void PhraseSheet::end()
 {
 	if (--gestures == 0)
+	{
 		edits.endSequence();
+		gestureStart.reset();
+	}
 	changed();
 }
 
@@ -79,7 +87,17 @@ void PhraseSheet::publish(Phrase phrase, Touched touched)
 	PhraseEdit::keepLocked(drawn(), phrase);
 	phrase.enabled |= touched == Touched::Notes && !phrase.locked[instrument::NOTE_LANE];
 	phrase.automates = !phrase.enabled;
+	if (phrase.paint)
+		instrument::PhraseLine::tune(phrase, instrument::MusicalScales::all()[static_cast<std::size_t>(sequencer.keyScale.load())], sequencer.keyRoot.load());
 	phrase.arrange();
+	const auto &source = gestures > 0 ? gestureStart : seen;
+	if ((!source || phrase.notes != source->notes) && !phrase.locked[instrument::NOTE_LANE])
+	{
+		static const Phrase blank;
+		PhraseEdit::protectNotes(source ? *source : blank, phrase);
+	}
+	if (seen && phrase == *seen)
+		return;
 	sequencer.phrases.set(pattern, std::move(phrase));
 	seen = sequencer.phrases.get(pattern);
 	changed();

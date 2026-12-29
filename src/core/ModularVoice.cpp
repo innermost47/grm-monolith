@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ModularVoice.h"
+#include "core/FeelConstants.hpp"
 #include "core/HandConstants.hpp"
 #include "core/exciters/ContactModel.h"
 #include <algorithm>
@@ -62,6 +63,8 @@ namespace instrument
 
 	void ModularVoice::reset()
 	{
+		breathTarget = nullptr;
+		breathOffset.fill(0.0);
 		active = diverged = keyDown = pedalSustained = false;
 		fadeGain = 1.0;
 		fadeStep = 0.0;
@@ -1016,6 +1019,15 @@ namespace instrument
 				restoreBody(i, m);
 
 			auto context = excitation(i, params);
+			if (params.exciter == ExciterLips)
+			{
+				// Move the player's effort, including across a tied loop. Leave
+				// the drone frequency, tongue and the output gain untouched.
+				const double target = breathTarget ? (*breathTarget)[i] : 0.0;
+				auto &offset = breathOffset[i];
+				offset += (target - offset) * (elapsed / (feel::INPUT_REST + elapsed));
+				context.velocity *= 1.0 + offset;
+			}
 			context.shake = shaking::cadence(params.shakeCadence, transportPpq, bpm);
 			if (bpm > 0.0)
 			{

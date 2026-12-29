@@ -189,14 +189,18 @@ namespace instrument
 		AttackField *feel = nullptr;
 		const SequencerData *score = nullptr;
 		std::array<FeelReply, SEQ_TRACKS> replies{};
+		std::array<double, NUM_MODULES> breathTarget{};
+		int breathClock = 0;
+		void followBreath();
 		std::uint64_t observed = 0;
 		bool responding = false;
 		bool canAnswer(int track) const;
-		bool followsHand(int track) const;
+		bool fixedPart(int track) const;
 		double contactOf(int track, double written) const;
 		void prepareReplies();
 		void playReplies();
 		void finishReply(int track);
+		void liftReply(int track);
 
 		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};

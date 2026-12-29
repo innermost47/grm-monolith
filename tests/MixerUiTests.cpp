@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "support/EditorHarness.hpp"
+#include "support/HostClock.hpp"
 #include "widgets/Fader.h"
 #include "widgets/InputSourceLine.h"
 #include "widgets/MixerDock.h"
@@ -22,7 +23,10 @@ namespace
 	bool meterLoad()
 	{
 		using Clock = std::chrono::steady_clock;
+		grmtest::HostClock host;
+		host.position.setBpm(120);
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-meter"));
+		processor->setPlayHead(&host);
 		auto layout = processor->getBusesLayout();
 		for (auto &bus : layout.inputBuses)
 			bus = juce::AudioChannelSet::stereo();
@@ -46,8 +50,17 @@ namespace
 		bool active = plan->inputLevel(0) == 0.0f;
 		auto &ear = processor->getSequencerData().feel;
 		ear.enable(true);
+		double beat = 0.0;
+		const auto process = [&]
+		{
+			host.position.setPpqPosition(beat);
+			processor->processBlock(buffer, midi);
+			if (host.position.getIsPlaying())
+				beat += block * 2.0 / 48000.0;
+		};
 		for (bool visible : {false, true})
 		{
+			host.position.setIsPlaying(false);
 			processor->showMeters(visible);
 			std::array<double, blocks> times{};
 			for (int b = -80; b < blocks; ++b)
@@ -55,8 +68,16 @@ namespace
 				for (int c = 0; c < buffer.getNumChannels(); ++c)
 					for (int i = 0; i < block; ++i)
 						buffer.setSample(c, i, 0.1f * std::sin((i + b * block) * (0.03f + c * 0.011f)));
+				if (b == -40)
+				{
+					frames(editor);
+					for (int c = 0; c < input::COUNT; ++c)
+						active &= plan->inputLevel(c) > 0.0f;
+					active &= !ear.present() && ear.energy() == 0.0f && ear.attack(0, 1.0f) == 1.0f;
+					host.position.setIsPlaying(true);
+				}
 				const auto start = Clock::now();
-				processor->processBlock(buffer, midi);
+				process();
 				if (b >= 0)
 					times[b] = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
 			}
@@ -73,7 +94,7 @@ namespace
 		for (int b = 0; b < blocks; ++b)
 		{
 			buffer.clear();
-			processor->processBlock(buffer, midi);
+			process();
 		}
 		frames(editor, 30);
 		processor->releaseResources();

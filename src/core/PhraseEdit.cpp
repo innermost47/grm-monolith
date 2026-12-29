@@ -17,6 +17,105 @@ namespace instrument
 		}
 	}
 
+	bool PhraseEdit::unison(const PhraseNote &a, const PhraseNote &b)
+	{
+		const double start = std::max(a.start, b.start), end = std::min(a.end(), b.end());
+		if (start >= end)
+			return false;
+		if (a.contour.empty() && b.contour.empty())
+			return a.note == b.note;
+		// Compare the sounding paths, not the spare keys used for independent
+		// bends. A crossing at a single point is a legitimate pair of voices.
+		const auto same = [&](double t)
+		{
+			return std::abs((a.note + a.offset(t)) - (b.note + b.offset(t))) < 1.0e-5;
+		};
+		if (!same(start) || !same((start + end) * 0.5) || !same(std::nextafter(end, start)))
+			return false;
+		for (const auto *note : {&a, &b})
+			for (const auto &p : note->contour)
+			{
+				const double t = note->start + p.time * note->span();
+				if (t > start && t < end && !same(t))
+					return false;
+			}
+		return true;
+	}
+
+	void PhraseEdit::protectNotes(const Phrase &before, Phrase &after)
+	{
+		const auto &source = before.notes;
+		const auto &notes = after.notes;
+		if (notes.size() < 2)
+			return;
+		// Match each original once. Never count the previous mouse position
+		// as part of the score and never clean up unrelated legacy notes.
+		std::vector<bool> used(source.size()), original(notes.size());
+		std::size_t preserved = 0, first = 0;
+		for (std::size_t i = 0; i < notes.size(); ++i)
+		{
+			while (first < source.size() && source[first].start < notes[i].start)
+				++first;
+			for (auto j = first; j < source.size() && source[j].start == notes[i].start; ++j)
+				if (!used[j] && source[j] == notes[i])
+				{
+					used[j] = original[i] = true;
+					++preserved;
+					break;
+				}
+		}
+		if (preserved == notes.size())
+			return;
+		Phrase::Notes result;
+		bool clipped = false;
+		result.reserve(notes.size());
+		for (std::size_t i = 0; i < notes.size(); ++i)
+		{
+			const auto &n = notes[i];
+			double cursor = n.start;
+			const auto append = [&](double end)
+			{
+				if (end - cursor < PHRASE_MIN_NOTE)
+					return;
+				auto &part = result.emplace_back(n);
+				part.crop(cursor, end);
+				part.settle(after.quantize.on());
+				part.ink.clear();
+				part.strokeId = 0;
+				part.pinA = std::clamp((n.start + n.pinA * n.length - cursor) / part.length, 0.0, 1.0);
+				part.pinB = std::clamp((n.start + n.pinB * n.length - cursor) / part.length, 0.0, 1.0);
+			};
+			if (!original[i])
+			{
+				auto j = static_cast<std::size_t>(std::upper_bound(after.reach.begin(), after.reach.end(), cursor) - after.reach.begin());
+				for (; j < notes.size() && notes[j].start < n.end(); ++j)
+				{
+					const auto &other = notes[j];
+					if ((j >= i && !original[j]) || other.end() <= cursor || !unison(n, other))
+						continue;
+					if (preserved != source.size())
+					{
+						// A move or a resize must never lose its source on collision.
+						after = before;
+						return;
+					}
+					clipped = true;
+					append(other.start);
+					cursor = other.end();
+				}
+			}
+			if (cursor == n.start)
+				result.push_back(n);
+			else
+				append(n.end());
+		}
+		if (clipped)
+		{
+			after.notes = std::move(result);
+			after.arrange();
+		}
+	}
+
 	int PhraseEdit::insert(Phrase::Curve &curve, GesturePoint point)
 	{
 		return static_cast<int>(curve.insert(firstAfter(curve, point.time), point) - curve.begin());

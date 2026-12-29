@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <bitset>
+#include <array>
 #include <limits>
 #include <utility>
 #include "core/LidFilter.h"
@@ -95,6 +96,7 @@ namespace instrument
 		void sustainRelease();
 		void applyPedal(const PedalLifts &lifts);
 		void follow(const GestureSource *source) { gestureSource = source; }
+		void followBreath(const std::array<double, NUM_MODULES> *target) { breathTarget = target; }
 		// Its next note was written for a track: no key is given to it, and the octave of the keyboard does not move it.
 		void readWritten(bool isWritten) { written = isWritten; }
 		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy. An instrument that answers
@@ -206,6 +208,8 @@ namespace instrument
 		int note = -1;
 		bool autoSource = false;
 		const GestureSource *gestureSource = nullptr;
+		const std::array<double, NUM_MODULES> *breathTarget = nullptr;
+		std::array<double, NUM_MODULES> breathOffset{};
 		bool audition[NUM_MODULES] = {}; // sounding because the window asked, not from a key it is given to
 		bool routedFrom(int i, const BodyModuleParams &params) const
 		{

@@ -9,7 +9,7 @@
 namespace instrument
 {
 	// One shared rail coupled to the pinned curves of all the instruments.
-	// Integration and peak detection run on the audio clock. Only the shape
+	// Integration runs on the audio clock. Only the shape
 	// crosses to the display. No control depends on the drawing frame rate.
 	class FeelMembrane
 	{
@@ -120,13 +120,10 @@ namespace instrument
 					curvature += square(bend(c, i));
 				c.curvature = std::sqrt(curvature);
 				c.movement = std::sqrt(kinetic + potential);
-				// The slow normal mode carries effort. A crest releases a reply.
-				const double before = c.slope;
+				// This pressure colours attacks without postponing them.
 				const double step = std::min(0.5, dt / c.inertia);
 				c.slope -= step * (c.pressure + 2.0 * c.slope);
 				c.pressure += step * c.slope;
-				if (before > 0.0 && c.slope <= 0.0)
-					++c.crest;
 				total += kinetic + potential + square(c.pressure) + square(c.slope);
 			}
 			touch = played = 0.0;
@@ -135,11 +132,7 @@ namespace instrument
 			{
 				auto &c = curves[t];
 				if (!moving)
-				{
-					const auto count = c.crest;
 					c = {};
-					c.crest = count;
-				}
 				for (int i = 1; i < end; ++i)
 					picture[t][i].store(static_cast<float>(feel::EXCURSION * std::tanh(c.position[i])), std::memory_order_relaxed);
 			}

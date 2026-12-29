@@ -540,11 +540,69 @@ namespace grmtest
 		return ok;
 	}
 
+	static bool overlay()
+	{
+		using namespace instrument;
+		auto base = chordsOf({{1.0, 1.0, 60, 0.6f}}, 4.0);
+		base.paint = true;
+		base.arrange();
+		auto stacked = base;
+		stacked.notes.push_back({1.0, 1.0, 60, 0.9f});
+		stacked.arrange();
+		bool ok = check(stacked.anchors.size() == 2 && stacked.anchors.front() == stacked.anchors.back(),
+			"an old unison has just one playing voice even at different velocities");
+		PhraseEdit::protectNotes(base, stacked);
+		ok &= check(stacked.notes == base.notes, "a complete overdraw preserves the original attack");
+		auto across = base;
+		across.notes.push_back({0.0, 3.0, 60, 0.9f});
+		across.notes.push_back({1.0, 1.0, 67, 0.8f});
+		across.arrange();
+		PhraseEdit::protectNotes(base, across);
+		ok &= check(across.notes.size() == 4 && across.notes[0].end() == 1.0 && across.notes[1] == base.notes.front() &&
+			across.notes[2].note == 67 && across.notes[3].start == 2.0, "both free ends survive around a chord");
+		auto moved = across;
+		moved.notes.front().length = 1.5;
+		moved.arrange();
+		PhraseEdit::protectNotes(across, moved);
+		ok &= check(moved.notes == across.notes, "a blocked resize keeps the entire original phrase");
+		auto crossing = base;
+		auto &line = crossing.notes.emplace_back(base.notes.front());
+		line.contour = {{0.0, -2.0f}, {1.0, 2.0f}};
+		crossing.arrange();
+		PhraseEdit::protectNotes(base, crossing);
+		ok &= check(crossing.notes.size() == 2 && crossing.anchors[0] != crossing.anchors[1], "crossing lines have independent voices");
+		return ok;
+	}
+
+	static bool feelBreath()
+	{
+		using namespace instrument;
+		const auto render = [](bool gesture, bool locked)
+		{
+			PhraseStage stage("Didgeridoo", true);
+			auto &data = *stage.data;
+			stage.engine->listen(data.feel, &data);
+			data.feel.enable(true);
+			auto line = chordsOf({{0.0, 4.0, 48, 0.8f}}, 4.0);
+			line.drone = true;
+			line.locked.set(NOTE_LANE, locked);
+			data.phrases.set({0, 0}, line);
+			stage.play(0.0, 1.0, 128);
+			if (gesture)
+				data.feel.touch(60, 0.95f, 2u, true);
+			stage.play(1.0, 2.0, 128);
+			return stage.stem;
+		};
+		const auto rest = render(false, false);
+		return check(level(rest, 0.0, 2.0) > -85.0 && apart(rest, render(true, false)) > SAME &&
+			apart(render(false, true), render(true, true)) < SAME, "the breath of a held didgeridoo follows touch unless locked");
+	}
+
 	static bool feelLive()
 	{
 		using namespace instrument;
 		bool ok = true;
-		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Playing, Input, Layer,
+		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Stopped, Input, Layer,
 			Written, WrittenChord, Halt, Overdub, Released, Quick, Dense, Chord, Spread, Reserved };
 		const auto listen = [&](Scene scene, int block, float velocity = 0.9f)
 		{
@@ -572,7 +630,7 @@ namespace grmtest
 				data.phrases.set({0, 1}, line);
 			}
 			TransportState transport;
-			transport.playing = scene == Playing || scene == Written || scene == WrittenChord || scene == Halt || scene == Overdub;
+			transport.playing = scene != Stopped;
 			const int total = static_cast<int>(QUARTER * 2.0);
 			std::array<std::vector<float>, NUM_MODULES> tracks;
 			for (auto &row : tracks)
@@ -596,7 +654,7 @@ namespace grmtest
 				engine.beginBlock(transport);
 				if (cursor == 0)
 				{
-					if (scene == Written || scene == Halt)
+					if (scene == Written)
 						engine.triggerSequencerModule(0, 60, velocity);
 					else if (scene == WrittenChord)
 						engine.pressSequencerKey(0, 60, velocity);
@@ -631,22 +689,24 @@ namespace grmtest
 				engine.renderRange(buses, 0, count);
 				engine.endBlock();
 			}
+			if (scene == Halt || scene == Cancel || scene == Stopped)
+				ok &= check(!data.feel.present() && !data.feel.performing(), "stop and bypass clear the performer");
 			ok &= check(AllocationTracker::end() == 0 && (scene == Layer ? data.feel.trace(1, 60).start == 0.0 : data.feel.trace(1, 60).start < 0.0),
 				"live answers do not allocate or become fresh MIDI");
 			return tracks;
 		};
-		const auto empty = listen(Empty, 128), off = listen(Off, 128), playing = listen(Playing, 257);
+		const auto empty = listen(Empty, 128), off = listen(Off, 128), stopped = listen(Stopped, 257);
 		for (int t = 1; t < NUM_MODULES; ++t)
 		{
 			const double direct = level(empty[t], 0.0, 2.0), bypass = level(off[t], 0.0, 2.0);
-			std::printf("    Empty track %d, stopped: %+.2f dB RMS (off %+.2f), rolling %+.2f\n", t + 1, direct, bypass, level(playing[t], 0.0, 2.0));
-			ok &= check(direct > -85.0 && direct > bypass + 12.0 && level(playing[t], 0.0, 2.0) > -85.0,
-				"each unarmed instrument answers, stopped and playing");
+			std::printf("    Empty track %d, rolling: %+.2f dB RMS (off %+.2f), stopped %+.2f\n", t + 1, direct, bypass, level(stopped[t], 0.0, 2.0));
+			ok &= check(level(empty[t], 0.0, 0.06) > -95.0 && bypass < -150.0 && level(stopped[t], 0.0, 2.0) < -150.0,
+				"each unarmed instrument answers promptly, only while playing");
 		}
 		ok &= check(apart(empty[0], off[0]) < SAME && apart(empty[1], listen(Empty, 257)[1]) < SAME,
 			"the lead stays intact and block length does not conduct the reply");
-		for (auto scene : {Muted, Solo, Locked, Cancel, Reserved})
-			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, lock, early bypass or keyboard reservation prevent automatic replies");
+		for (auto scene : {Muted, Solo, Locked, Reserved})
+			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, lock or keyboard reservation prevent automatic replies");
 		const double drum = level(listen(Drum, 128)[1], 0.0, 2.0);
 		std::printf("    Empty second Tabla track: %+.2f dB RMS\n", drum);
 		ok &= check(drum > -85.0, "an empty percussion part answers too");
@@ -655,17 +715,17 @@ namespace grmtest
 		ok &= check(level(listen(Layer, 128)[2], 0.0, 2.0) > -85.0 && level(listen(Empty, 128, 0.25f)[1], 0.0, 2.0) < level(empty[1], 0.0, 2.0),
 			"a layered input reaches a third instrument and the response follows touch");
 		const auto written = listen(Written, 128), poly = listen(WrittenChord, 257);
-		ok &= check(level(written[0], 0.0, 2.0) < -150.0 && level(poly[0], 0.0, 2.0) < -150.0 &&
+		ok &= check(level(written[0], 0.0, 2.0) > -85.0 && level(poly[0], 0.0, 2.0) > -85.0 &&
 			level(written[1], 0.0, 2.0) < -150.0 && level(poly[2], 0.0, 2.0) < -150.0 &&
-			apart(written[1], listen(Written, 257)[1]) < SAME, "neither steps nor rolls start a performance before the musician");
-		ok &= check(apart(off[1], listen(Halt, 128)[1]) < SAME, "stopping discards a pending written answer");
+			apart(written[1], listen(Written, 257)[1]) < SAME, "steps and rolls sound without waking the other instruments");
+		ok &= check(apart(listen(Cancel, 128)[1], listen(Halt, 128)[1]) < SAME, "stop and bypass release the same reply");
 		ok &= check(apart(empty[1], listen(Overdub, 128)[1]) < SAME, "a written attack cannot distract a hand in the foreground");
 		const auto quick = listen(Quick, 128), released = listen(Released, 128);
 		ok &= check(level(quick[1], 0.0, 1.0) > -85.0 && apart(empty[1], released[1], 1.0) > SAME,
 			"a short tap keeps its attack while a long gesture releases stored energy");
 		const auto dense = listen(Dense, 128), chord = listen(Chord, 128);
-		ok &= check(apart(empty[2], dense[2]) > SAME && apart(empty[2], chord[2]) > SAME,
-			"neither the upper note of a chord nor the rhythm of the hand is ignored");
+		ok &= check(apart(empty[2], dense[2]) < SAME && apart(empty[2], chord[2]) > SAME,
+			"a compatible reply holds through repeated taps but hears a new chord");
 		ok &= check(apart(empty[2], listen(Spread, 128)[2]) > SAME, "the later finger influences a reply already in flight");
 		return ok;
 	}
@@ -813,6 +873,8 @@ namespace grmtest
 		ok &= feelColour();
 		ok &= paintHarmony();
 		ok &= paintWave();
+		ok &= overlay();
+		ok &= feelBreath();
 		ok &= feelLive();
 		ok &= chord();
 		ok &= strokes();

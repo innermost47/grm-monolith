@@ -85,6 +85,6 @@ private:
 	juce::Colour colour;
 	instrument::PhraseView shown;
 	instrument::NoteVoice voice;
-	instrument::PhraseBank::Shared seen;
+	instrument::PhraseBank::Shared seen, gestureStart;
 	int gestures = 0;
 };

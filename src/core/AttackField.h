@@ -27,9 +27,10 @@ namespace instrument
 
 		void begin(const TransportState &transport, double rate)
 		{
-			if (renew.exchange(false))
+			const bool playing = transport.playing && enabled();
+			if (renew.exchange(false) || (active && !playing))
 				reset();
-			active = enabled();
+			active = playing;
 			sampleRate = rate;
 			quarter = transport.playing ? transport.ppq : -1.0;
 			tempo = transport.playing ? transport.bpm / SECONDS_PER_MINUTE : 0.0;
@@ -210,11 +211,13 @@ namespace instrument
 		}
 
 		double time() const { return clock.load(std::memory_order_relaxed); }
+		bool performing() const { return active; }
+		bool sustaining() const { return held != 0; }
 		// The listening window can only be opened by a live gesture. Written
 		// accents can move a curve, never extend the window or start a reply.
 		bool present() const
 		{
-			return hand.start >= 0.0 && (held || now() - call.start < response);
+			return active && hand.start >= 0.0 && (held || now() - call.start < response);
 		}
 
 		double intensity(int track) const
@@ -223,16 +226,28 @@ namespace instrument
 			return network.membrane().intensity(track, sustain);
 		}
 
+		double influence() const
+		{
+			return !present() ? 0.0 : held ? 1.0 : remaining(now() - call.start);
+		}
+
+		// A written part has a resting dynamic of its own. As the hand
+		// withdraws it returns to that dynamic, including across loop seams.
 		float articulate(int track, float writtenForce)
 		{
-			if (!present() || writtenForce <= 0.0f)
-				return 0.0f;
+			if (!active || writtenForce <= 0.0f)
+				return writtenForce;
+			const auto &curve = network.membrane().curve(track);
 			const double pressure = intensity(track);
 			const double yield = network.yield();
-			const double level = pressure * (1.0 + yield) / (1.0 + yield * pressure);
-			const double tail = held ? 1.0 : remaining(now() - call.start);
-			const auto stroke = static_cast<float>(tail) * network.breathe(track, writtenForce,
-				static_cast<float>(level), now(), response, pressure);
+			const double bend = std::tanh(curve.position[feel::SEGMENTS / 2]);
+			const double rest = 1.0 + yield * bend;
+			const double level = yield + pressure * (1.0 + yield);
+			const double mix = influence();
+			const double ratio = rest + mix * (level - rest);
+			const float stroke = std::clamp(network.breathe(track, writtenForce,
+				static_cast<float>(ratio), now(), response, mix * pressure),
+				static_cast<float>(yield) * writtenForce, 1.0f);
 			network.accent(track, stroke);
 			return stroke;
 		}
@@ -242,7 +257,7 @@ namespace instrument
 			const auto &curve = network.membrane().curve(track);
 			const double bend = curve.curvature / (1.0 + curve.curvature);
 			const double hardness = intensity(track) * (1.0 + bend) * network.releaseShare();
-			return std::clamp(rest + network.yield() * (hardness - rest), 0.0, 1.0);
+			return std::clamp(rest + influence() * network.yield() * (hardness - rest), 0.0, 1.0);
 		}
 		bool resolving() const { return lettingGo; }
 		unsigned harmony() const { return chord; }

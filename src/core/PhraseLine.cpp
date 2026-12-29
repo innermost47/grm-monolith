@@ -146,6 +146,7 @@ namespace instrument
 			}
 		}
 		expanded->arrange();
+		PhraseEdit::protectNotes(phrase, *expanded);
 		phrase.ensemble = std::move(expanded);
 	}
 

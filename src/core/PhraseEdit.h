@@ -25,6 +25,9 @@ namespace instrument
 		static void erase(Phrase &phrase, PhraseLanes lanes, double from, double to);
 		static PhraseClip copy(const Phrase &phrase, PhraseLanes lanes, double from, double to);
 		static void paste(Phrase &phrase, const PhraseClip &clip, double at);
+		// After tuning and sorting. Existing notes win over a new stroke.
+		static bool unison(const PhraseNote &a, const PhraseNote &b);
+		static void protectNotes(const Phrase &before, Phrase &after);
 		// A clip of one curve, turned towards another lane of the same kind.
 		static PhraseClip onLane(PhraseClip clip, int lane);
 		// Changes the length; a loop over the whole phrase follows it, music beyond the edge waits for the next extension.

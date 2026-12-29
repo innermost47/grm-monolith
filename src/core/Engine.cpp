@@ -43,6 +43,8 @@ namespace instrument
 
 	void Engine::reset()
 	{
+		breathTarget.fill(0.0);
+		breathClock = 0;
 		replies.fill({});
 		responding = false;
 		if (feel)
@@ -200,19 +202,22 @@ namespace instrument
 
 	int Engine::accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy) const
 	{
-		if (!feel || !pitched(track, key))
+		if (!feel || fixedPart(track) || !pitched(track, key))
 			return key;
 		return feel->pitch(track, key, [&](int k) { return !busy[k] && pitched(track, k); });
 	}
 
-	bool Engine::followsHand(int track) const
+	bool Engine::fixedPart(int track) const
 	{
-		return !score || !feel->enabled() || (feel->present() && !model.place(track).keyboardEnabled);
+		if (!place::isModule(track))
+			return false;
+		const auto &p = model.modules[track];
+		return p.autoTanpura || (p.geom == GEOM_STRING && p.stringSet == Tanpura);
 	}
 
 	bool Engine::acceptsStep(int i) const
 	{
-		if (i < 0 || i >= place::PLAYED || !followsHand(i))
+		if (i < 0 || i >= place::PLAYED)
 			return false;
 		return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura
 								  : seatOf(i).taken() && model.seat(i).count > 0 && model.place(i).sequencerEnabled;
@@ -220,14 +225,14 @@ namespace instrument
 
 	double Engine::contactOf(int track, double written) const
 	{
-		if (written >= 0.0 || !score || !feel->enabled() || !place::isModule(track))
+		if (written >= 0.0 || !score || !feel->present() || !place::isModule(track) || fixedPart(track))
 			return written;
 		return feel->contact(track, model.modules[track].hardness);
 	}
 
 	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) const
 	{
-		if (!feel || locked || !feel->enabled())
+		if (!feel || locked || !feel->performing() || fixedPart(moduleIdx))
 			return velocity;
 		if (!score)
 			return feel->attack(moduleIdx, velocity);
@@ -295,7 +300,7 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (!model.modules[i].autoTanpura || !(droning >> i & 1u) || !followsHand(i))
+			if (!model.modules[i].autoTanpura || !(droning >> i & 1u))
 				continue;
 			if (countdown[i] <= 0)
 			{
@@ -565,8 +570,7 @@ namespace instrument
 		followDrones();
 		if (score && responding)
 			for (int t = 0; t < SEQ_TRACKS; ++t)
-				if ((replies[t].key >= 0 || replies[t].next >= 0) &&
-					(!feel->enabled() || !feel->present() || !canAnswer(t)))
+				if (replies[t].key >= 0 && (!feel->performing() || !canAnswer(t)))
 					finishReply(t);
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
 		if (!transport.playing)
@@ -717,7 +721,7 @@ namespace instrument
 
 	bool Engine::canAnswer(int track) const
 	{
-		if (model.place(track).keyboardEnabled || !score->isAudible(track))
+		if (!blockTransport.playing || fixedPart(track) || model.place(track).keyboardEnabled || !score->isAudible(track))
 			return false;
 		auto id = score->runningPattern(track);
 		if (!id.valid())
@@ -726,7 +730,7 @@ namespace instrument
 			return false;
 		// In playback an existing part supplies the attack locations and
 		// articulations. A free reply here would double them with unrelated pads.
-		if (blockTransport.playing && score->tracks[track].running.load() && model.place(track).sequencerEnabled)
+		if (score->tracks[track].running.load() && model.place(track).sequencerEnabled)
 		{
 			if (score->phrases.enabled(id))
 			{
@@ -742,11 +746,17 @@ namespace instrument
 			}
 		}
 		if (place::isModule(track))
-			return model.modules[track].geom != GEOM_OFF && !(model.modules[track].autoTanpura && (droning & (1u << track)));
+			return model.modules[track].geom != GEOM_OFF;
 		return seatOf(track).taken() && model.seat(track).count > 0;
 	}
 
 	void Engine::finishReply(int t)
+	{
+		liftReply(t);
+		replies[t] = {};
+	}
+
+	void Engine::liftReply(int t)
 	{
 		auto &reply = replies[t];
 		if (reply.key >= 0)
@@ -756,14 +766,15 @@ namespace instrument
 			else
 				seatOf(t).lift(Seat::Player::Feel, reply.key);
 		}
-		reply = {};
+		reply.key = -1;
+		reply.sustain = false;
 	}
 
 	void Engine::prepareReplies()
 	{
 		observed = feel->stamp();
 		const auto &hand = feel->gesture();
-		if (!feel->enabled() || hand.start < 0.0)
+		if (!feel->performing() || hand.start < 0.0)
 		{
 			for (int t = 0; t < SEQ_TRACKS; ++t)
 				finishReply(t);
@@ -776,7 +787,7 @@ namespace instrument
 		const auto sources = feel->players();
 		// Fingers of a real chord rarely land on the same sample.
 		const auto chord = feel->harmony() | net.heldChord();
-		unsigned occupied = feel->resolving() ? 0u : (1u << (lead % OCTAVE_SEMITONES));
+		unsigned occupied = 1u << (lead % OCTAVE_SEMITONES);
 		const double memory = feel->memory();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -786,9 +797,12 @@ namespace instrument
 				continue;
 			}
 			auto &r = replies[t];
-			// A quick lift may not erase the attack still travelling to this track.
-			if (feel->resolving() && r.next >= 0)
+			// A lift releases the sustained gesture. It is not a new onset.
+			if (feel->resolving())
+			{
+				r.sustain = false;
 				continue;
+			}
 			const double since = hand.start - r.last;
 			if (r.last < 0.0 || since < 0.0)
 				r.effort = 0.0;
@@ -799,16 +813,16 @@ namespace instrument
 			const bool drum = place::isModule(t) && Drums::playsStrokes(model.modules[t]);
 			const int rest = drum ? FIRST_PAD_KEY : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - feel::MIDDLE) * net.yield()));
 			const int centre = r.previous < 0 ? rest : static_cast<int>(std::lround(rest + load * (r.previous - rest)));
-			// The longer the hand held, the more energy returns towards its
-			// own pitch on release. Recent effort leaves room for other parts.
+			// Changing a sounding voice costs energy. A common tone can win
+			// across different chords, while a dissonance can still resolve.
 			double best = std::numeric_limits<double>::infinity();
 			int note = -1;
 			for (int k = SEQ_NOTE_MIN; k <= SEQ_NOTE_MAX; ++k)
 			{
 				if (!sings(t, k) || (drum ? !Drums::answers(model.modules[t], k) : !mode.has(k - tonic)))
 					continue;
-				const double fatigue = r.previous < 0 ? 0.0 : load / (1.0 + std::abs(k - r.previous));
-				const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied, chord) + fatigue;
+				const double inertia = r.key < 0 || r.key == k ? 0.0 : net.yield() + load;
+				const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied, chord) + inertia;
 				if (energy < best)
 				{
 					best = energy;
@@ -820,15 +834,39 @@ namespace instrument
 			const double distance = drum ? 0.0 : std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
 			const double travel = net.yield() * (1.0 + distance + load) / (1.0 + hand.strength + distance);
 			const double span = sampleRate * memory * net.releaseShare();
-			const double drive = hand.strength * (1.0 - travel) - load * travel;
+			const double projection = 1.0 / (1.0 + net.yield() * distance * distance);
+			const double drive = projection * hand.strength * (1.0 - travel) - load * travel;
+			const int length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
+			if (!drum && r.key == note)
+			{
+				r.sustain = feel->sustaining();
+				r.remaining = std::max(length, r.remaining);
+				occupied |= 1u << (note % OCTAVE_SEMITONES);
+				continue;
+			}
+			r.sustain = false;
 			if (drive <= 0.0)
 				continue;
 			if (!drum)
 				occupied |= 1u << (note % OCTAVE_SEMITONES);
-			r.crest = net.membrane().curve(t).crest;
-			r.next = note;
-			r.length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
-			r.strength = static_cast<float>(drive);
+			// The attack shares the input timestamp. The wave colours it
+			// without imposing a second clock or waiting for the next peak.
+			if (r.key >= 0)
+				liftReply(t);
+			const float strength = static_cast<float>(drive * std::sqrt(feel->intensity(t)));
+			r.previous = r.key = note;
+			r.effort += strength * strength;
+			r.remaining = length;
+			r.sustain = !drum && feel->sustaining();
+			StepTouch touch;
+			touch.hardness = contactOf(t, touch.hardness);
+			if (place::isModule(t))
+			{
+				openVoice(companions.attack(model, note, strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
+				companions.touchKey(t, note, touch);
+			}
+			else
+				seatOf(t).press(Seat::Player::Feel, note, strength, touch);
 		}
 	}
 
@@ -840,38 +878,25 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto &r = replies[t];
-			const bool enter = r.next >= 0 && feel->relations().membrane().curve(t).crest != r.crest;
-			if (r.key >= 0 && (enter || --r.remaining <= 0))
-			{
-				const auto pending = r;
-				finishReply(t);
-				r = pending;
-				r.key = -1;
-			}
-			if (enter)
-			{
-				if (!canAnswer(t))
-				{
-					r = {};
-					continue;
-				}
-				r.key = std::exchange(r.next, -1);
-				r.strength *= static_cast<float>(std::sqrt(feel->intensity(t)));
-				r.previous = r.key;
-				r.effort += r.strength * r.strength;
-				r.remaining = r.length;
-				StepTouch touch;
-				touch.hardness = contactOf(t, touch.hardness);
-				if (place::isModule(t))
-				{
-					openVoice(companions.attack(model, r.key, r.strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
-					companions.touchKey(t, r.key, touch);
-				}
-				else
-					seatOf(t).press(Seat::Player::Feel, r.key, r.strength, touch);
-			}
-			if (r.key >= 0 || r.next >= 0)
+			if (r.key < 0)
+				continue;
+			if (!(r.sustain && feel->sustaining()) && --r.remaining <= 0)
+				liftReply(t);
+			else
 				responding = true;
+		}
+	}
+
+	void Engine::followBreath()
+	{
+		for (int t = 0; t < NUM_MODULES; ++t)
+		{
+			breathTarget[t] = 0.0;
+			if (model.modules[t].exciter != ExciterLips || !feel->present() || fixedPart(t))
+				continue;
+			const auto id = score->runningPattern(t);
+			if (id.valid() && !score->phrases.notesLocked(id))
+				breathTarget[t] = feel->influence() * feel->relations().releaseShare() * (2.0 * feel->intensity(t) - 1.0);
 		}
 	}
 
@@ -900,9 +925,18 @@ namespace instrument
 				tickTanpura();
 			exchangeBridgeMotion();
 			answers.showBodies();
+			if (score && --breathClock <= 0)
+			{
+				followBreath();
+				breathClock = LFO_CONTROL_INTERVAL_SAMPLES;
+			}
 			for (auto *keys : played)
 				for (int voice : *keys)
+				{
+					(*keys)[voice].followBreath(keys == &trackVoices ? &breathTarget : nullptr);
 					mixVoice((*keys)[voice], voice, modules, transportPpq, blockTransport.bpm);
+				}
+			sequencerVoice.followBreath(&breathTarget);
 			mixVoice(sequencerVoice, LINE_SLOT, modules, transportPpq, blockTransport.bpm);
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				if (tanpuraVoices[k].isActive())

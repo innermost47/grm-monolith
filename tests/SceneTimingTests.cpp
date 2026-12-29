@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
+#include "support/HostClock.hpp"
 #include <cmath>
 #include <cstdio>
 
 namespace
 {
-	class HostClock final : public juce::AudioPlayHead
-	{
-	public:
-		PositionInfo position;
-		juce::Optional<PositionInfo> getPosition() const override { return position; }
-	};
+	using grmtest::HostClock;
 
 	bool checkTransition(bool standalone, int beats)
 	{

@@ -73,6 +73,12 @@ namespace
 			flushChanges();
 			hands.settle();
 			session.feel.enable(enabled);
+			const auto idle = processor->padStrokes(1);
+			hands.tap(60, 0.9f, 0.15, 0.5);
+			check(processor->padStrokes(1) == idle && !session.feel.present(), "direct MIDI at rest leaves the accompaniment alone");
+			session.isPlaying.store(true);
+			hands.wait(0.2);
+			check(processor->padStrokes(1) == idle, "play cannot collect an earlier gesture");
 			hands.down(60, 0.9f);
 			float strongest = 0.0f;
 			for (int i = 0; i < 80; ++i)
@@ -82,7 +88,8 @@ namespace
 					hands.up(60);
 				strongest = std::max(strongest, std::max(processor->getModulePeakL(1), processor->getModulePeakR(1)));
 			}
-			check(!session.isPlaying.load() && session.feel.trace(1, 60).start < 0.0, "no transport or direct MIDI on the answering tabla");
+			check(session.feel.trace(1, 60).start < 0.0, "no direct MIDI on the answering tabla");
+			check((idle != processor->padStrokes(1)) == enabled, "only Feel during playback can answer a live gesture");
 			processor->releaseResources();
 			return strongest;
 		};
@@ -140,14 +147,14 @@ namespace
 				}
 				return result;
 			};
-			check(listen(31) < 1.0e-6f && session.isPlaying.load(), "written Daf waits for the performer");
+			check(listen(31) > 0.0001f && session.isPlaying.load() && !session.feel.present(), "written Daf plays immediately without a performer");
 			auto expected = processor->padStrokes(1);
+			check(expected[0] == 1 && expected[2] == 1, "both written pickups sound exactly once");
 			hands.down(60, velocity);
 			const auto gap = listen(20);
 			check(expected == processor->padStrokes(1), "no free pad in the gap before the next written attack");
 			const auto result = listen(25);
 			std::printf("  Daf peak between steps %.9f, at the strike %.9f\n", gap, result);
-			check(gap < 1.0e-6f, "the Daf is silent between steps with sympathy disconnected");
 			++expected[1];
 			check(expected == processor->padStrokes(1), "only the pad written at the sixth step sounds");
 			hands.pedal(true);
@@ -160,11 +167,11 @@ namespace
 			const auto still = processor->padStrokes(1);
 			// Return two full bars after the first touch, with the opposite dynamics.
 			listen(125);
-			check(still == processor->padStrokes(1), "after release the pattern falls silent again");
+			check(still != processor->padStrokes(1), "the written pattern continues after the hand leaves");
+			auto again = processor->padStrokes(1);
 			hands.down(60, returnVelocity);
 			const auto replay = listen(45);
 			hands.up(60);
-			auto again = still;
 			++again[1];
 			check(again == processor->padStrokes(1), "the same pad returns on the same step after silence");
 			std::printf("  Written Daf on return %.9f\n", replay);
@@ -173,7 +180,8 @@ namespace
 			values.getParameter(second + "keyboard")->setValueNotifyingHost(1.0f);
 			flushChanges();
 			listen(75);
-			check(again == processor->padStrokes(1), "routing Beta to the keyboard reserves the instrument for the hand");
+			check(again != processor->padStrokes(1), "routing Beta to the keyboard preserves the written part");
+			again = processor->padStrokes(1);
 			session.feel.enable(false);
 			check(listen(75) > 0.0001f && again != processor->padStrokes(1), "bypass restores the part without another key");
 			processor->releaseResources();
@@ -203,6 +211,16 @@ namespace
 		const auto height = roll->getFrame().rowHeight();
 		check(press(*roll, "Zoom pitch in") && roll->getFrame().rowHeight() > height && near(roll->getFrame().end - roll->getFrame().start, width), "Y zoom only enlarges key rows");
 		press(*roll, "Zoom pitch out");
+		dragMouse(*roll, at(1.5, key), at(2.5, key));
+		const auto held = read();
+		dragMouse(*roll, at(1.0, key), at(3.0, key));
+		const auto clipped = read();
+		check(held.notes.size() == 1 && clipped.notes.size() == 3 && clipped.notes[1] == held.notes.front(),
+			"drawing through a held note leaves two separate tails");
+		check(processor->edits().move(false) && read().notes == held.notes && processor->edits().move(true) &&
+			read().notes == clipped.notes && processor->edits().move(false) && processor->edits().move(false) && read().notes.empty(),
+			"undo and redo of an overdraw leave no hidden attacks");
+		frames(editor);
 		dragMouse(*roll, at(1.0, key), at(3.0, key + 6));
 		const auto one = read();
 		if (one.notes.size() != 1 || one.notes.front().contour.empty())
@@ -378,6 +396,7 @@ namespace
 			const auto bypassed = data.toXml();
 			check(toggle() && data.feel.enabled(), "one click restores listening");
 			grmtest::VirtualKeyboard hands(*processor);
+			check(press(editor, "Play"), "start listening to previews and MIDI");
 			hands.wait(instrument::feel::JOIN_GAP + 0.1); // queued previews precede this isolated dab
 			frames(editor);
 			const auto dab = at(4.0, stroke.note);
@@ -401,7 +420,7 @@ namespace
 			frames(editor);
 			const auto down = data.feel.trace(0, 60);
 			check(data.feel.attack(1, 1.0f) < 1.0f, "the MIDI entrance reaches the same accompanying track");
-			check(down.start >= 0.0 && down.end < 0.0 && data.feel.trace(0, 64).start == down.start, "unarmed live keys leave simultaneous traces at rest");
+			check(down.start >= 0.0 && down.end < 0.0 && data.feel.trace(0, 64).start == down.start, "unarmed live keys leave simultaneous traces during playback");
 			hands.pedal(true);
 			hands.up(60);
 			hands.up(64);
@@ -850,7 +869,21 @@ int main()
 	check(asks && answer(editor, "Cancel") && now().notes.size() == 1 && question(editor) == nullptr, "a double click asks before it removes a note, and a no keeps it");
 	dragMouse(*roll, noteAt(8.0, drone), noteAt(8.0, drone), 0, 2);
 	check(answer(editor) && now().notes.empty(), "a yes removes it");
+	auto legacy = now();
+	legacy.notes = {{0.0, 16.0, drone, 0.3f}, {0.0, 16.0, drone, 0.9f}};
+	data.phrases.set({0, 0}, legacy);
+	frames(editor);
+	dragMouse(*roll, noteAt(8.0, drone), noteAt(8.0, drone), 0, 2);
+	check(answer(editor) && now().notes.empty() && processor->edits().move(false) && now().notes == legacy.notes &&
+		processor->edits().move(true) && now().notes.empty(), "delete a legacy stack, undo once and redo without a ghost");
+	frames(editor);
 	const int low = roll->getFrame().lowest() + 4;
+	dragMouse(*roll, noteAt(1.1, low), noteAt(2.0, low), 0, 2);
+	dragMouse(*roll, noteAt(0.1, low), noteAt(3.0, low), 0, 2);
+	check(now().notes.size() == 3 && near(now().notes.front().end(), 1.0) && near(now().notes.back().start, 2.0),
+		"piano drawing cannot pile a second attack over a note");
+	check(processor->edits().move(false) && processor->edits().move(false) && now().notes.empty(), "each piano drag undoes once");
+	frames(editor);
 	dragMouse(*roll, noteAt(1.1, low), noteAt(2.0, low), 0, 2);
 	check(now().notes.size() == 1 && near(now().notes[0].start, 1.0) && near(now().notes[0].end(), 2.0) && now().notes[0].note == low, "a double click writes one, and the drag gives its length");
 	dragMouse(*roll, noteAt(4.1, low + 2), noteAt(5.0, low + 2), 0, 2);

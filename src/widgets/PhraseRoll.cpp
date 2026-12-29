@@ -1064,9 +1064,19 @@ bool PhraseRoll::addNote(juce::Point<float> position, const juce::ModifierKeys &
 	n.length = std::min(sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS, p.length - t);
 	n.note = juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, frame.note(position.y));
 	n.settle(p.quantize.on());
+	if (std::any_of(p.notes.begin(), p.notes.end(), [&](const auto &other)
+		{ return other.start <= t && PhraseEdit::unison(n, other); }))
+		return false;
 	p.notes.push_back(n);
-	taken = {n};
 	sheet.publish(std::move(p), Touched::Notes);
+	const auto &notes = sheet.drawn().notes;
+	const auto added = std::find_if(notes.begin(), notes.end(), [&](const auto &item)
+	{
+		return item.start == n.start && item.note == n.note;
+	});
+	if (added == notes.end())
+		return false;
+	taken = {*added};
 	return true;
 }
 
@@ -1226,8 +1236,11 @@ void PhraseRoll::change(const Phrase &from, const Phrase::Notes &notes, const st
 				n.settle(p.quantize.on());
 			now.push_back(n);
 		}
-	taken = std::move(now);
 	sheet.publish(std::move(p), Touched::Notes);
+	if (sheet.drawn().notes == from.notes)
+		taken = notes;
+	else
+		taken = std::move(now);
 }
 
 float PhraseRoll::shaded(float velocity, float y) const { return juce::jlimit(LEAST_VELOCITY, 1.0f, velocity + (grab.y - y) / VELOCITY_PIXELS); }
@@ -1471,6 +1484,15 @@ void PhraseRoll::confirmTaken()
 {
 	if (taken.empty() || sheet.isLocked(NOTE_LANE))
 		return;
+	// A coincident stack in an older score looks like a single stroke.
+	// Include its hidden copies in the count before asking for deletion.
+	Phrase::Notes visible;
+	for (const auto &n : sheet.drawn().notes)
+		if (std::any_of(taken.begin(), taken.end(), [&](const auto &other)
+			{ return n.start == other.start && n.length == other.length && PhraseEdit::unison(n, other); }))
+			visible.push_back(n);
+	if (visible.size() > taken.size())
+		taken = std::move(visible);
 	const auto count = static_cast<int>(taken.size());
 	sheet.confirm(true, count == 1 ? "Delete a note" : "Delete notes", (count == 1 ? "Delete the note " + juce::String(instrument::Tuning::noteName(taken.front().note)) : "Delete these " + juce::String(count) + " notes") + "?",
 		[this] { removeTaken(); });
