@@ -607,8 +607,11 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
 		// Observe the physical key once, before an armed Paint roll maps it to the scale.
-		sequencer.feel.touch(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f,
-							 msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) : played, true);
+		const auto heard = msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) : played;
+		bool pitched = false;
+		for (int t = 0; t < instrument::SEQ_TRACKS && msg.isNoteOn() && !pitched; ++t)
+			pitched = (heard & (1u << t)) && engine.pitched(t, msg.getNoteNumber());
+		sequencer.feel.touch(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f, heard, true, pitched);
 		const bool unmeasured = !msg.isNoteOn() && (msg.getVelocity() == 0 || msg.getVelocity() == instrument::touch::UNMEASURED_VELOCITY);
 		phraseRecorder.perform(engine, msg.getNoteNumber(), msg.isNoteOn(), unmeasured ? -1.0f : msg.getFloatVelocity(), played, sequencer.keyRoot.load(), sequencer.keyScale.load());
 	});

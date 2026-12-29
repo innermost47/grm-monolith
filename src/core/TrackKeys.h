@@ -26,12 +26,13 @@ namespace instrument
 			if (key < MIDI_NOTE_MIN || key > MIDI_NOTE_MAX)
 				return 0.0;
 			const auto *note = active[static_cast<std::size_t>(key - MIDI_NOTE_MIN)];
-			return note ? note->offset(time) + (note->note - key) : 0.0;
+			return note ? note->offset(time) + (note->note - anchors[key]) : 0.0;
 		}
 		bool any() const { return down.any(); }
 
 	private:
 		std::array<const PhraseNote *, MIDI_KEY_COUNT> active{};
+		std::array<int, MIDI_KEY_COUNT> anchors{};
 		std::array<HeldStroke, MIDI_KEY_COUNT> notes{}; // that each key holds
 		std::bitset<MIDI_KEY_COUNT> down;
 	};

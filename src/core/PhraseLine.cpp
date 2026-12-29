@@ -3,6 +3,7 @@
 #include "core/PhraseLine.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <set>
 #include "core/GestureTargets.h"
 #include "core/PhraseEdit.h"
@@ -119,6 +120,91 @@ namespace instrument
 		else
 			previous.forgetDegrees();
 		return true;
+	}
+
+	void PhraseLine::trace(Phrase &phrase, const std::vector<InkPoint> &path, double step, const MusicalScale &scale, int root, bool flow)
+	{
+		if (path.empty() || !(step > 0.0))
+			return;
+		const auto first = phrase.notes.size();
+		Line line;
+		line.reserve(path.size());
+		const auto &origin = path.front();
+		line.push_back({origin.quarter, origin.pitch});
+		if (flow && path.size() > 1)
+		{
+			// Accumulate arc length in grid cells. A pause stretches its own segment
+			// without ever changing the start or moving a later sample backwards.
+			double travel = 0.0, left = origin.quarter, right = left;
+			for (std::size_t i = 1; i < path.size(); ++i)
+			{
+				const auto &a = path[i - 1], &b = path[i];
+				const double distance = std::hypot((b.quarter - a.quarter) / step, b.pitch - a.pitch);
+				travel += distance + std::sqrt(std::max(0.0, b.elapsed - a.elapsed));
+				line.push_back({travel, b.pitch});
+				left = std::min(left, b.quarter);
+				right = std::max(right, b.quarter);
+			}
+			const double start = std::floor(origin.quarter / step + TOUCHING) * step;
+			const double width = std::max(right - left, std::min(travel, static_cast<double>(OCTAVE_SEMITONES)) * step);
+			const double span = std::max(0.0, std::min(phrase.length - start, std::max(2.0 * step, std::ceil(width / step) * step)) - step);
+			line.front().time = start;
+			for (std::size_t i = 1; i < line.size(); ++i)
+				line[i].time = start + span * line[i].time / std::max(TOUCHING, travel);
+			line.push_back({start + span + step, path.back().pitch});
+			draw(phrase, line, step, scale, root);
+		}
+		else
+		{
+			// Each reversal starts a simultaneous branch. A vertical stroke has
+			// no preferred order in score time, so give each crossed degree a voice.
+			int direction = 0;
+			const auto flush = [&]
+			{
+				if (direction < 0)
+					std::reverse(line.begin(), line.end());
+				if (direction == 0 && line.size() > 1)
+				{
+					const auto limits = std::minmax_element(line.begin(), line.end(), [](const auto &a, const auto &b) { return a.semitones < b.semitones; });
+					const int low = nearest(limits.first->semitones, scale, root), high = nearest(limits.second->semitones, scale, root);
+					for (int k = low; k <= high; ++k)
+						if (scale.has(k - root))
+							draw(phrase, {{line.front().time, static_cast<double>(k)}}, step, scale, root);
+				}
+				else
+					draw(phrase, line, step, scale, root);
+			};
+			for (std::size_t i = 1; i < path.size(); ++i)
+			{
+				const auto &a = path[i - 1], &b = path[i];
+				const int sign = (b.quarter > a.quarter) - (b.quarter < a.quarter);
+				if (direction != sign && line.size() > 1)
+				{
+					flush();
+					line = {{a.quarter, a.pitch}};
+				}
+				direction = sign;
+				line.push_back({b.quarter, b.pitch});
+			}
+			flush();
+		}
+		if (first == phrase.notes.size())
+			return;
+		int id = 1;
+		const auto reserve = [&](const auto &notes)
+		{
+			for (const auto &n : notes)
+				if (n.strokeId >= id && n.strokeId < std::numeric_limits<int>::max())
+					id = n.strokeId + 1;
+		};
+		reserve(phrase.notes);
+		reserve(phrase.hiddenNotes);
+		phrase.notes[first].ink = path;
+		for (auto i = first; i < phrase.notes.size(); ++i)
+		{
+			phrase.notes[i].strokeId = id;
+			phrase.notes[i].flow = flow;
+		}
 	}
 
 	void PhraseLine::draw(Phrase &phrase, const Line &line, double step, const MusicalScale &scale, int root)

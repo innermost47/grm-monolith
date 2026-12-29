@@ -9,6 +9,9 @@ namespace instrument::feel
 	inline constexpr float SOLO_DEPTH = 0.49f, ENSEMBLE_DEPTH = 0.13f;
 	inline constexpr double AFTERGLOW = 8.0, MEMORY = 60.0, JOIN_GAP = 0.55;
 	inline constexpr int HISTORY = 256;
+	// Dimensionless stiffness of the written line, and the reach of a local substitution.
+	inline constexpr double WRITING = 0.18;
+	inline constexpr int REACH = 3, PARTIALS = 8;
 	inline constexpr double HOLD_DELAY = 0.18;
 	inline constexpr float HOLD = 0.55f, CONTINUATION = 0.65f, INPUT_DECAY = 0.92f;
 	inline constexpr double INPUT_WINDOW = 0.01, INPUT_REST = 0.09;

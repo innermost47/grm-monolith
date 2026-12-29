@@ -417,6 +417,10 @@ namespace instrument
 				noteXml->setAttribute("brush", static_cast<int>(n.brush));
 			if (!n.contour.empty())
 				noteXml->setAttribute("contour", pointsText(n.contour));
+			if (n.strokeId > 0)
+				noteXml->setAttribute("strokeId", n.strokeId);
+			if (n.flow)
+				noteXml->setAttribute("flow", true);
 			if (!n.ink.empty())
 			{
 				juce::StringArray ink;
@@ -455,6 +459,8 @@ namespace instrument
 				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY))),
 				n->getDoubleAttribute("drift"), n->getDoubleAttribute("held"), n->getBoolAttribute("placed"), n->getBoolAttribute("tied"), n->getDoubleAttribute("uncut")});
 			auto &note = notes.back();
+			note.strokeId = std::max(0, n->getIntAttribute("strokeId"));
+			note.flow = n->getBoolAttribute("flow");
 			note.brush = static_cast<PhraseNote::Brush>(juce::jlimit(0, static_cast<int>(PhraseNote::Brush::Staccato), n->getIntAttribute("brush")));
 			for (const auto &point : readPoints(n->getStringAttribute("contour")))
 				if (point.time >= 0.0 && point.time <= 1.0 && std::abs(point.value) <= MIDI_KEY_COUNT &&

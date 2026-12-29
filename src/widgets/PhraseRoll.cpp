@@ -47,6 +47,8 @@ PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : 
 	addAndMakeVisible(brushes);
 	brushes.zoom = [this](double factor) { zoomPitch(factor, frame.area.getCentreY()); };
 	brushes.choose = [this](bool detached) { chooseBrush(detached); };
+	brushes.reading = [this](bool chronological) { readStroke(chronological); };
+	brushes.catchPhrase = [this] { keepPlaying(); };
 }
 
 juce::Rectangle<float> PhraseRoll::plotArea() const { return getLocalBounds().toFloat().withTrimmedTop(static_cast<float>(brushes.getHeight()) + (ruled ? LOOP_HEIGHT + RULER_HEIGHT : 0.0f)); }
@@ -197,6 +199,8 @@ bool PhraseRoll::isTaken(const PhraseNote &note) const { return std::find(taken.
 void PhraseRoll::take(Phrase::Notes notes)
 {
 	taken = std::move(notes);
+	if (taken.size() == 1 && taken.front().strokeId)
+		brushes.displayReading(taken.front().flow);
 	repaint();
 }
 
@@ -300,6 +304,7 @@ void PhraseRoll::movePlayhead()
 	else
 		return;
 	tracing = !marks.empty();
+	brushes.canKeep(tracing);
 	if (tracing || was)
 		repaint();
 }
@@ -608,6 +613,80 @@ void PhraseRoll::drawLine(Phrase &p, const instrument::PhraseLine::Line &line) c
 	instrument::PhraseLine::draw(p, line, step, scale, data.keyRoot.load());
 }
 
+void PhraseRoll::drawHand(Phrase &p, const std::vector<instrument::InkPoint> &points, bool flow) const
+{
+	const auto &data = sheet.data();
+	const auto &scale = instrument::MusicalScales::all()[static_cast<std::size_t>(data.keyScale.load())];
+	instrument::PhraseLine::trace(p, points, sheet.snap > 0.0 ? sheet.snap : sheet.grid().quarters(), scale, data.keyRoot.load(), flow);
+}
+
+void PhraseRoll::readStroke(bool flow)
+{
+	if (!sheet.drawn().paint || sheet.isLocked(NOTE_LANE))
+		return;
+	brushes.displayReading(flow);
+	if (taken.size() != 1 || taken.front().flow == flow)
+		return;
+	const auto selected = taken.front();
+	const auto belongs = [&](const PhraseNote &n) { return selected.strokeId ? selected.strokeId == n.strokeId : selected == n; };
+	const auto source = [&](const PhraseNote &n) { return belongs(n) && !n.ink.empty(); };
+	const auto &notes = sheet.drawn().notes;
+	if (std::count_if(notes.begin(), notes.end(), source) != 1)
+		return;
+	const auto original = *std::find_if(notes.begin(), notes.end(), source);
+	sheet.edit(Touched::Notes, [&](Phrase &p)
+	{
+		p.notes.erase(std::remove_if(p.notes.begin(), p.notes.end(), belongs), p.notes.end());
+		const auto first = p.notes.size();
+		const auto old = std::exchange(p.detached, original.brush == PhraseNote::Brush::Staccato);
+		drawHand(p, original.ink, flow);
+		p.detached = old;
+		for (auto i = first; i < p.notes.size(); ++i)
+			p.notes[i].velocity = original.velocity;
+	});
+	for (const auto &n : sheet.drawn().notes)
+		if (n.ink == original.ink && n.flow == flow)
+			return take({n});
+}
+
+void PhraseRoll::keepPlaying()
+{
+	if (!sheet.drawn().paint || sheet.isLocked(NOTE_LANE) || marks.empty() || !sheet.data().feel.enabled())
+		return;
+	const double rate = sheet.data().displayedTempo() / instrument::SECONDS_PER_MINUTE;
+	if (!(rate > 0.0))
+		return;
+	const double start = sheet.seesSelection() ? sheet.stretch().first : sheet.drawn().loopStart;
+	const double room = (sheet.drawn().length - start) / rate;
+	if (room <= 0.0)
+		return;
+	// Keep the most recent phrase. Overlaps remain separate voices, silence keeps its length.
+	auto first = marks.size() - 1;
+	while (first && marks.back().start - marks[first - 1].start < room)
+	{
+		const auto &prior = marks[first - 1];
+		if (prior.end >= 0.0 && marks[first].start - prior.end > instrument::feel::JOIN_GAP)
+			break;
+		--first;
+	}
+	sheet.edit(Touched::Notes, [&](Phrase &p)
+	{
+		for (auto i = first; i < marks.size(); ++i)
+		{
+			const auto &note = marks[i];
+			const double at = start + (note.start - marks[first].start) * rate;
+			const double duration = std::max(instrument::PHRASE_MIN_NOTE, ((note.end < 0.0 ? liveTime : note.end) - note.start) * rate);
+			const double length = std::min(p.length - at, duration);
+			if (length < instrument::PHRASE_MIN_NOTE)
+				continue;
+			auto copy = instrument::PhraseLine::dab(at, length, length, scaleKey(note.key), note.strength, false);
+			copy.ink = {{at, static_cast<double>(note.key), 0.0}, {at + length, static_cast<double>(note.key), length / rate}};
+			p.notes.push_back(std::move(copy));
+		}
+	});
+	take({});
+}
+
 void PhraseRoll::chooseBrush(bool detached)
 {
 	if (!sheet.drawn().paint || sheet.isLocked(NOTE_LANE))
@@ -644,7 +723,11 @@ void PhraseRoll::chooseBrush(bool detached)
 			if (first < p.notes.size())
 				p.notes[first].ink = n.ink;
 			for (auto i = first; i < p.notes.size(); ++i)
+			{
 				p.notes[i].velocity = n.velocity;
+				p.notes[i].strokeId = n.strokeId;
+				p.notes[i].flow = n.flow;
+			}
 			if (!detached && first > 0 && p.notes.size() == first + 1)
 			{
 				auto &previous = p.notes[first - 1];
@@ -674,6 +757,8 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 		}
 		const double elapsed = std::max(ink.empty() ? 0.0 : ink.back().elapsed, (e.eventTime - penDown).inSeconds());
 		ink.push_back(instrument::InkPoint::sample(t, frame.pitch(e.position.y) - 0.5, elapsed));
+		drawHand(p, ink, brushes.flowing());
+		return sheet.publish(std::move(p), Touched::Notes);
 	}
 	if (!moved)
 	{
@@ -690,8 +775,6 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 			std::reverse(line.begin(), line.end());
 		drawLine(p, line);
 	}
-	if (before.paint && p.notes.size() > before.notes.size())
-		p.notes[before.notes.size()].ink = ink;
 	sheet.publish(std::move(p), Touched::Notes);
 }
 

@@ -72,6 +72,9 @@ private:
 	double pitchUnder(juce::Point<float> position, const juce::ModifierKeys &mods) const; // drawn near a key, it falls on it
 	void sing(const juce::MouseEvent &e);
 	void chooseBrush(bool detached);
+	void readStroke(bool flow);
+	void keepPlaying();
+	void drawHand(instrument::Phrase &p, const std::vector<instrument::InkPoint> &points, bool flow) const;
 	int scaleKey(double pitch) const;
 	void transpose(instrument::PhraseNote &note, int semitones) const;
 	void drawLine(instrument::Phrase &p, const instrument::PhraseLine::Line &line) const;

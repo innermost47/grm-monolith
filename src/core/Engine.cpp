@@ -184,31 +184,54 @@ namespace instrument
 		return true;
 	}
 
-	// The sequencer has its own voice: it never steals a played note, and each track only excites its module
-	// while the four bodies keep ringing and singing together.
-	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch)
+	bool Engine::pitched(int track, int key) const
+	{
+		if (!place::isModule(track))
+			return false;
+		const auto &voice = model.modules[track];
+		return voice.keytrack && voice.drum == DrumFree && voice.jingles == JingleNone && sings(track, key) && !strikes(track, key);
+	}
+
+	int Engine::accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy) const
+	{
+		if (!feel || !pitched(track, key))
+			return key;
+		return feel->pitch(track, key, [&](int k) { return !busy[k] && pitched(track, k); });
+	}
+
+	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) const
+	{
+		return feel && !locked ? feel->attack(moduleIdx, velocity) : velocity;
+	}
+
+	// The sequencer has its own voice: it never steals a played note.
+	void Engine::triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool locked)
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
-		if (feel)
-			velocity = feel->attack(moduleIdx, velocity);
+		velocity = writtenEffort(moduleIdx, velocity, locked);
+		if (velocity <= 0.0f)
+			return;
+		if (!locked && !touch.onBody)
+			noteNum = accompanyingKey(moduleIdx, noteNum);
 		if (!place::isModule(moduleIdx))
 			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
 		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
 	}
 
-	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity)
+	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked)
 	{
-		if (acceptsStep(moduleIdx))
-			playGestures(noteNum, std::clamp<double>(feel ? feel->attack(moduleIdx, velocity) : velocity, 0.0, 1.0), 1u << moduleIdx);
+		if (!acceptsStep(moduleIdx))
+			return;
+		velocity = writtenEffort(moduleIdx, velocity, locked);
+		if (velocity > 0.0f)
+			playGestures(noteNum, std::min<double>(velocity, 1.0), 1u << moduleIdx);
 	}
 
 	void Engine::pressSequencerKey(int moduleIdx, int noteNum, float velocity)
 	{
-		if (!acceptsStep(moduleIdx))
+		if (!acceptsStep(moduleIdx) || velocity <= 0.0f)
 			return;
-		if (feel)
-			velocity = feel->attack(moduleIdx, velocity);
 		if (!place::isModule(moduleIdx))
 			seatOf(moduleIdx).press(Seat::Player::Chords, noteNum, velocity);
 		else
@@ -294,7 +317,7 @@ namespace instrument
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		if (feel)
-			feel->touch(note, velocity, 1u << module, false);
+			feel->touch(note, velocity, 1u << module, false, pitched(module, note));
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
 		if (!place::isModule(module))
 			return seatOf(module).press(Seat::Player::Hand, note, strength, touch);

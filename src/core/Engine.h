@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <bitset>
 #include <atomic>
 #include <memory>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -51,8 +52,11 @@ namespace instrument
 		// sitar's melody that has neither is silent, as on the keyboard.
 		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatOf(i).hears(note); }
 		bool strikes(int i, int note) const { return place::isModule(i) && model.noteMaps[i].openKey(note); }
-		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity); // the melody goes on
+		bool pitched(int track, int key) const;
+		int accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy = {}) const;
+		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked = false); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
+		float writtenEffort(int moduleIdx, float velocity, bool locked) const;
 		void pressSequencerKey(int moduleIdx, int noteNum, float velocity);
 		void releaseSequencerKey(int moduleIdx, int noteNum);
 		int strokeGroup(int i, int key) const
@@ -62,7 +66,7 @@ namespace instrument
 		bool joinsStrokes(int i) const { return place::isModule(i) && legato(model.modules[i].voicing); }
 		bool keepsDriving(int i) const { return place::isModule(i) && drivesHeldNote(model.modules[i].exciter); }
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
-		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
+		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {}, bool locked = false);
 		void releaseSequencerModule(int moduleIdx);
 		// The note sounding on sequencer track `moduleIdx` slides to `noteNum` without a new attack; a module that no
 		// longer sounds (silenced by the safety net) plays `noteNum` afresh instead.

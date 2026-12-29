@@ -6,6 +6,8 @@
 #include <cmath>
 #include <memory>
 #include "core/PhraseTrail.h"
+#include "core/FeelNetwork.h"
+#include "core/MusicalScales.h"
 #include "models/TransportState.hpp"
 
 namespace instrument
@@ -14,6 +16,8 @@ namespace instrument
 	class AttackField
 	{
 	public:
+		explicit AttackField(const std::atomic<int> *key = nullptr, const std::atomic<int> *mode = nullptr)
+			: root(key), scale(mode) {}
 		bool enabled() const { return listening.load(); }
 		void enable(bool on)
 		{
@@ -35,6 +39,7 @@ namespace instrument
 
 		void reset()
 		{
+			network.reset();
 			for (auto &row : *trails)
 				row.clear();
 			written.fill({});
@@ -78,13 +83,19 @@ namespace instrument
 			peak = 0.0f;
 		}
 
-		void touch(int note, float strength, unsigned tracks, bool midi)
+		void touch(int note, float strength, unsigned tracks, bool midi, bool pitched = true)
 		{
 			if (!active || !tracks || note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 				return;
 			if (strength > 0.0f)
+			{
 				impulse(now(), strength, quarter);
+				if (pitched)
+					network.excite(note, strength, now());
+			}
 			if (midi)
+			{
+				network.hold(note, tracks, pitched && strength > 0.0f);
 				visit(tracks, [&](PhraseTrail &row)
 				{
 					if (strength > 0.0f)
@@ -92,14 +103,33 @@ namespace instrument
 					else
 						row.lift(note, now());
 				});
+			}
 		}
 
 		void pedal(unsigned tracks, bool down, bool all = false)
 		{
+			if (all)
+				network.release(tracks);
 			visit(tracks, [&](PhraseTrail &row) { row.pedal(down, now(), all); });
 		}
 
 		void release(unsigned tracks) { pedal(tracks, false, true); }
+
+		template <typename Accept>
+		int pitch(int track, int writtenKey, Accept accept)
+		{
+			if (!active)
+				return writtenKey;
+			const auto *mode = scale ? &MusicalScales::all()[static_cast<std::size_t>(scale->load())] : nullptr;
+			const int tonic = root ? root->load() : 0;
+			unsigned allowed = 0;
+			for (int k = std::max(MIDI_NOTE_MIN, writtenKey - feel::REACH); k <= std::min(MIDI_NOTE_MAX, writtenKey + feel::REACH); ++k)
+				if ((!mode || mode->has(k - tonic)) && accept(k))
+					allowed |= 1u << (k % OCTAVE_SEMITONES);
+			return network.resolve(track, writtenKey, allowed, now(), response);
+		}
+
+		int soundingPitch(int track) const { return network.last(track); }
 
 		float attack(int track, float strength)
 		{
@@ -144,6 +174,11 @@ namespace instrument
 				}
 			const float depth = feel::SOLO_DEPTH + feel::ENSEMBLE_DEPTH * (1.0f - space);
 			ratios[t] = 1.0f - depth * std::clamp(pressure, 0.0f, 1.0f);
+			if (strength > 0.0f)
+			{
+				const double contact = following || sustain > 0.0f || sound > 0.0f ? pressure : 0.0;
+				ratios[t] = network.breathe(track, strength, ratios[t], now(), response, contact) / strength;
+			}
 			return strength * ratios[t];
 		}
 
@@ -184,6 +219,8 @@ namespace instrument
 		}
 
 		using Trails = std::array<PhraseTrail, SEQ_TRACKS>;
+		const std::atomic<int> *root, *scale;
+		FeelNetwork network;
 		std::unique_ptr<Trails> trails = std::make_unique<Trails>();
 		std::atomic<bool> listening{true}, renew{true};
 		std::atomic<double> clock{0.0};

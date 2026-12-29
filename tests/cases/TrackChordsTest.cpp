@@ -353,10 +353,70 @@ namespace grmtest
 		return ok;
 	}
 
+	static bool feelContour()
+	{
+		using namespace instrument;
+		TransportState transport;
+		transport.playing = true;
+		const int span = static_cast<int>(DEFAULT_SAMPLE_RATE / 10);
+		PhraseStage stage("Piano", true);
+		auto &data = *stage.data;
+		auto &ear = data.feel;
+		stage.engine->listen(ear);
+		data.setKey(0, 0);
+		ear.begin(transport, DEFAULT_SAMPLE_RATE);
+		ear.touch(65, 1.0f, 2u, true);
+		auto score = chordsOf({{0.25, 0.5, 64, 0.8f}}, 4.0);
+		data.phrases.set({0, 0}, score);
+		const auto audio = stage.play(0.0, 1.0, 257, true);
+		const int key = ear.soundingPitch(0);
+		bool ok = check(key == 65 && level(audio, 0.25, 0.7) > -100 && stage.allocations == 0,
+			"a held F draws a neighbouring piano attack onto F without allocation");
+		ok &= check(data.phrases.edit({0, 0}).notes.front().note == 64 && ear.trace(1, 65).key == 65,
+			"neither the written E nor the live F is rewritten");
+		data.setKey(3, MusicalScales::usual());
+		ear.advance(span);
+		const auto adapt = [&] { return stage.engine->accompanyingKey(0, 64); };
+		const int changed = adapt();
+		ok &= check(changed == 63 && MusicalScales::all()[data.keyScale.load()].has(changed - data.keyRoot.load()),
+			"a new tonic and scale govern the very next proposal");
+		ear.touch(65, 0.0f, 2u, true);
+		ear.advance(20 * span);
+		ok &= check(adapt() == 64, "when the phrase dies away the written key wins again");
+		ear.touch(65, 1.0f, 2u, true, false);
+		ear.advance(span);
+		ok &= check(adapt() == 64, "a drum key has no harmonic vote");
+		ear.enable(false);
+		ear.begin(transport, DEFAULT_SAMPLE_RATE);
+		ok &= check(adapt() == 64, "bypass keeps the source key");
+		ear.enable(true);
+		ear.begin(transport, DEFAULT_SAMPLE_RATE);
+		data.setKey(0, 0);
+		ear.touch(65, 1.0f, 2u, true);
+		score.locked.set(NOTE_LANE);
+		data.phrases.set({0, 0}, score);
+		stage.play(0.0, 1.0, 128, true);
+		ok &= check(ear.soundingPitch(0) < 0 && stage.allocations == 0, "a locked piano roll keeps its pitch and effort");
+		ear.release(2u);
+		ear.advance(20 * span);
+		for (int i = 0; i < 12; ++i)
+		{
+			ear.touch(72, 1.0f, 1u, false);
+			ear.advance(span / 2);
+			ear.attack(1, 1.0f);
+		}
+		ear.advance(span / 2);
+		const auto breath = ear.attack(1, 0.05f);
+		ear.advance(20 * span);
+		ok &= check(breath == 0.0f && ear.attack(1, 0.05f) == 0.05f, "a spent voice can leave an opening and recover without a rest counter");
+		return ok;
+	}
+
 	bool TrackChordsTest::run()
 	{
 		bool ok = likeAHand();
 		ok &= feelAttacks();
+		ok &= feelContour();
 		ok &= chord();
 		ok &= strokes();
 		ok &= seam();

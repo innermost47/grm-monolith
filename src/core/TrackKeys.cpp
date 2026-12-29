@@ -26,7 +26,10 @@ namespace instrument
 			return true;
 		});
 
-		active = asked;
+		active.fill(nullptr);
+		std::bitset<MIDI_KEY_COUNT> busy;
+		for (int i = 0; i < count; ++i)
+			busy.set(order[i]);
 		std::bitset<MIDI_KEY_COUNT> joined;
 		bool moved = false;
 		for (std::size_t k = 0; k < down.size(); ++k)
@@ -47,14 +50,22 @@ namespace instrument
 			if (stays)
 			{
 				moved |= note->length != held.length;
-				held.remember(*note);
-				held.note = static_cast<int>(k) + MIDI_NOTE_MIN;
+				held.start = note->start;
+				held.length = note->length;
+				if (held.note >= 0)
+				{
+					busy.set(held.note);
+					active[held.note] = note;
+				}
 				continue;
 			}
-			if (phrase.drawnRoll() && engine.joinsStrokes(track) && !turned && !note)
-				joined.set(k);
-			else
-				engine.releaseSequencerKey(track, held.note);
+			if (held.note >= 0)
+			{
+				if (phrase.drawnRoll() && engine.joinsStrokes(track) && !turned && !note)
+					joined.set(k);
+				else
+					engine.releaseSequencerKey(track, held.note);
+			}
 			down.reset(k);
 			moved = true;
 		}
@@ -65,15 +76,27 @@ namespace instrument
 			const auto &note = *asked[k];
 			if (down[k])
 				continue;
-			engine.pressSequencerKey(track, key, note.velocity);
+			// The source key owns the lifetime. Release the actual key, even if Feel
+			// is switched off or the scale changes while the chord still rings.
+			const float effort = engine.writtenEffort(track, note.velocity, phrase.locked[NOTE_LANE]);
+			const bool fixed = phrase.locked[NOTE_LANE] || phrase.drone || key != note.note;
+			const int target = fixed || effort <= 0.0f ? key : engine.accompanyingKey(track, key, busy);
 			notes[k].remember(note);
-			notes[k].note = key;
+			notes[k].note = -1; // a rest lasts for the whole written event, not just this audio block
+			if (effort > 0.0f && !active[target])
+			{
+				engine.pressSequencerKey(track, target, effort);
+				busy.set(target);
+				active[target] = &note;
+				anchors[target] = key;
+				notes[k].note = target;
+			}
 			down.set(k);
 			moved = true;
 		}
 		if (joined.any())
 			for (std::size_t k = 0; k < joined.size(); ++k)
-				if (joined[k])
+				if (joined[k] && !active[notes[k].note])
 					engine.releaseSequencerKey(track, notes[k].note);
 		return moved;
 	}
@@ -84,7 +107,7 @@ namespace instrument
 		if (down.none())
 			return false;
 		for (std::size_t k = 0; k < down.size(); ++k)
-			if (down[k])
+			if (down[k] && notes[k].note >= 0)
 				engine.releaseSequencerKey(track, notes[k].note);
 		down.reset();
 		return true;

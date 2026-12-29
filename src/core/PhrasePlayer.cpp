@@ -54,7 +54,7 @@ namespace instrument
 			if (engine.strikes(t, note.note))
 			{
 				if (note.start > struck)
-					engine.strikeSequencerModule(t, note.note, note.velocity);
+					engine.strikeSequencerModule(t, note.note, note.velocity, track.phrase->locked[NOTE_LANE]);
 			}
 			else if (sung == nullptr)
 				sung = &note;
@@ -115,7 +115,7 @@ namespace instrument
 			}
 			engine.releaseSequencerModule(t);
 		}
-		engine.triggerSequencerModule(t, note->note, note->velocity);
+		engine.triggerSequencerModule(t, note->note, note->velocity, {}, track.phrase->locked[NOTE_LANE]);
 		track.sounding = true;
 		track.held.remember(*note);
 		readSentence(t, position);

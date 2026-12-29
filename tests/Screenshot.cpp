@@ -104,7 +104,8 @@ int main(int argc, char **argv)
 		instrument::Quantizer::fit(phrase);
 	}
 	phrase.arrange();
-	data.phrases.set({0, 0}, phrase);
+	if (!options.getBoolAttribute("livePaint"))
+		data.phrases.set({0, 0}, phrase);
 
 	juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels()), 512);
 	const auto play = [&](double seconds)
@@ -136,7 +137,7 @@ int main(int argc, char **argv)
 		if (!enterRoll(editor, 0, "Paint roll"))
 			return 1;
 		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
-		if (!roll)
+		if (!roll || !data.phrases.edit(data.shown(0)).paint)
 			return 1;
 		const auto &frame = roll->getFrame();
 		const auto key = static_cast<int>(frame.low) + 4;

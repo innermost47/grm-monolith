@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include "core/CoreConstants.hpp"
+#include "models/FeelVoice.hpp"
+#include "models/AttackTrace.hpp"
+
+namespace instrument
+{
+	// The columns of the GRM response are solved once, off the audio thread.
+	// Translation on the pitch circle and superposition give the live solution.
+	class FeelNetwork
+	{
+	public:
+		FeelNetwork();
+		void reset();
+		void excite(int key, float strength, double now);
+		void hold(int key, unsigned mask, bool down);
+		void release(unsigned mask);
+		int resolve(int track, int written, unsigned allowed, double now, double memory);
+		float breathe(int track, float strength, float ratio, double now, double memory, double contact);
+		int last(int track) const { return voices[static_cast<std::size_t>(track)].pitch; }
+
+	private:
+		std::array<FeelVoice, SEQ_TRACKS> voices{};
+		std::array<AttackMoment, MIDI_KEY_COUNT> notes{};
+		std::array<unsigned, MIDI_KEY_COUNT> fingers{};
+		std::array<double, OCTAVE_SEMITONES> strain{};
+		double compliance = 0.0, recovery = 0.0;
+	};
+}

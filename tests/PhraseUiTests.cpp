@@ -100,10 +100,28 @@ namespace
 			roll->mouseUp(mouse(*roll, back, origin, left, 1, true));
 			const auto loop = read();
 			const auto loopXml = data.toXml();
-			const auto &path = loop.notes.back().ink;
+			if (loop.notes.size() != 3)
+				return check(false, "Score stacks the two branches of a return");
+			const auto &path = loop.notes[1].ink;
 			check(path.size() >= 3 && path[0].quarter < path[1].quarter && path[1].quarter > path[2].quarter &&
 				path[1].pitch > path[2].pitch && path[2].elapsed > path[1].elapsed, "a reversal and pause survive quantization");
+			const auto tip = at(loop.notes[1].start + 0.1, loop.notes[1].note);
+			dragMouse(*roll, tip, tip);
+			check(press(*roll, "Flow"), "read a selected stroke in the order of the hand");
+			frames(editor);
+			const auto flow = read();
+			check(flow.notes.size() == 2 && flow.notes.back().flow && flow.notes.back().ink == path &&
+				flow.notes.back().contour.size() > 2, "Flow unfolds the return as one moving line");
+			check(press(*roll, "Score"), "restore horizontal time");
+			frames(editor);
+			check(read().notes == loop.notes, "the reversal survives a round trip through Flow");
+			check(processor->edits().move(false) && read().notes == flow.notes && processor->edits().move(false) &&
+				read().notes == loop.notes, "both readings can be undone");
 			check(processor->edits().move(false) && read().notes == one.notes, "one undo removes the returning stroke");
+			frames(editor);
+			dragMouse(*roll, at(4.0, key), at(4.0, key + 9));
+			check(read().notes.size() > 2, "a vertical stroke in Score gives the crossed scale steps their own voices");
+			check(processor->edits().move(false) && read().notes == one.notes, "undo takes every vertical voice back");
 			frames(editor);
 			check(press(*roll, "Staccato"), "the detached brush is visible");
 			dragMouse(*roll, at(5.98, key), at(4.01, key + 4));
@@ -182,6 +200,10 @@ namespace
 			int attacks = 0;
 			data.feel.trail(0).visit(down.start, [&](const auto &) { ++attacks; });
 			check(attacks == 3, "the first chord and repeated key coexist in live history");
+			frames(editor);
+			check(press(*roll, "Keep") && read().notes.size() == one.notes.size() + 3, "Keep copies overlapping live keys without replacing the written gesture");
+			check(processor->edits().move(false) && read().notes == one.notes && data.feel.trace(0, 60).start == again.start,
+				"undoing Keep leaves the live source intact");
 			check(toggle(), "bypass while a key is down");
 			hands.wait(0.03);
 			hands.up(60);
@@ -197,7 +219,7 @@ namespace
 			data.fromXml(*saved);
 			check(!data.feel.enabled(), "old projects keep their sound");
 			data.fromXml(*loopXml);
-			check(read().notes.back().ink == path, "reopening preserves the free path with its pause and reversal");
+			check(read().notes == loop.notes && read().notes[1].ink == path, "reopening preserves both branches with their pause and reversal");
 			return;
 		}
 		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");

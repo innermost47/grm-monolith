@@ -34,9 +34,9 @@ namespace instrument
 
 		std::unique_ptr<SceneState[]> scenes = std::make_unique<SceneState[]>(SEQ_SCENES);
 		PatternStore patterns;
-		AttackField feel;
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<int> keyRoot{0}, keyScale; // Paint and random notes (MusicalScales)
+		AttackField feel{&keyRoot, &keyScale};
 		void setKey(int root, int scale);
 		std::atomic<int> editedScene{0};	// the scene the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingScene{-1}; // the scene the audio thread plays (-1: none), for the interface
