@@ -95,7 +95,7 @@ namespace instrument
 			}
 			if (midi)
 			{
-				network.hold(note, tracks, pitched && strength > 0.0f);
+				network.hold(note, tracks, pitched && strength > 0.0f, now());
 				visit(tracks, [&](PhraseTrail &row)
 				{
 					if (strength > 0.0f)
@@ -108,8 +108,7 @@ namespace instrument
 
 		void pedal(unsigned tracks, bool down, bool all = false)
 		{
-			if (all)
-				network.release(tracks);
+			network.pedal(tracks, down, all, now());
 			visit(tracks, [&](PhraseTrail &row) { row.pedal(down, now(), all); });
 		}
 
@@ -122,11 +121,16 @@ namespace instrument
 				return writtenKey;
 			const auto *mode = scale ? &MusicalScales::all()[static_cast<std::size_t>(scale->load())] : nullptr;
 			const int tonic = root ? root->load() : 0;
-			unsigned allowed = 0;
+			unsigned playable = 0, degrees = 0;
 			for (int k = std::max(MIDI_NOTE_MIN, writtenKey - feel::REACH); k <= std::min(MIDI_NOTE_MAX, writtenKey + feel::REACH); ++k)
-				if ((!mode || mode->has(k - tonic)) && accept(k))
-					allowed |= 1u << (k % OCTAVE_SEMITONES);
-			return network.resolve(track, writtenKey, allowed, now(), response);
+			{
+				const auto bit = 1u << (k % OCTAVE_SEMITONES);
+				if (accept(k))
+					playable |= bit;
+				if (!mode || mode->has(k - tonic))
+					degrees |= bit;
+			}
+			return network.resolve(track, writtenKey, playable, degrees, now(), response);
 		}
 
 		int soundingPitch(int track) const { return network.last(track); }

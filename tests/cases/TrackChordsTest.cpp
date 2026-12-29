@@ -451,6 +451,90 @@ namespace grmtest
 		return ok;
 	}
 
+	static bool feelColour()
+	{
+		using namespace instrument;
+		TransportState transport;
+		transport.playing = true;
+		const int span = static_cast<int>(DEFAULT_SAMPLE_RATE / 10);
+		PhraseStage stage("Piano", true);
+		auto &data = *stage.data;
+		auto &ear = data.feel;
+		stage.engine->listen(ear);
+		data.setKey(0, 0);
+		const auto start = [&]
+		{
+			ear.enable(true);
+			ear.begin(transport, DEFAULT_SAMPLE_RATE);
+		};
+		const auto answer = [&] { return stage.engine->accompanyingKey(0, 64); };
+		start();
+		ear.touch(63, 1.0f, 2u, true);
+		ear.advance(span);
+		bool ok = check(answer() != 63, "one passing colour does not replace the scale");
+		ear.touch(75, 1.0f, 2u, true);
+		ear.advance(span);
+		ok &= check(answer() != 63, "doubling a colour at an octave is no extra harmonic witness");
+		ear.advance(span);
+		ok &= check(answer() != 63, "the previous answer cannot confirm its own harmony");
+		auto chord = [&](float force, bool midi)
+		{
+			start();
+			for (int k : {63, 66, 70})
+				ear.touch(k, force, 2u, midi);
+			ear.advance(span);
+			return answer();
+		};
+		ok &= check(chord(0.08f, true) != 63, "a light brush does not force the foreign chord");
+		ok &= check(chord(1.0f, false) == 63 && chord(1.0f, true) == 63, "a played E flat minor colour calls the piano away from the written E");
+		std::bitset<MIDI_KEY_COUNT> occupied;
+		occupied.set(63);
+		ok &= check(stage.engine->accompanyingKey(0, 64, occupied) != 63, "the borrowed note cannot steal a chord finger");
+		start();
+		for (int k : {70, 66, 63})
+			ear.touch(k, 1.0f, 6u, true);
+		ear.advance(span);
+		ok &= check(answer() == 63 && data.keyScale.load() == 0 && data.keyRoot.load() == 0,
+			"reversing a live chord leaves the answer and project key intact");
+		ear.pedal(2u, true);
+		for (int k : {63, 66, 70})
+			ear.touch(k, 0.0f, 6u, true);
+		ear.advance(span * 20);
+		ok &= check(answer() == 63 && ear.trace(1, 63).end < 0.0 && ear.trace(2, 63).end >= 0.0,
+			"a sustained colour outlives the other source lifting the same keys");
+		ear.pedal(2u, false);
+		ear.advance(1);
+		ok &= check(answer() == 63, "the pedal releases the resonance without a cliff");
+		ear.advance(span * 20);
+		ok &= check(answer() == 64, "after release the written colour returns");
+		chord(1.0f, true);
+		ear.pedal(2u, true);
+		ear.release(2u);
+		ear.advance(span * 20);
+		ok &= check(answer() == 64, "panic also clears the damper");
+		const auto render = [&](int block, bool listening)
+		{
+			PhraseStage piano("Piano", true);
+			auto &field = piano.data->feel;
+			piano.engine->listen(field);
+			piano.data->setKey(0, 0);
+			field.enable(listening);
+			field.begin(transport, DEFAULT_SAMPLE_RATE);
+			for (int k : {63, 66, 70})
+				field.touch(k, 1.0f, 2u, true);
+			const auto text = chordsOf({{0.25, 0.5, 64, 0.8f}}, 4.0);
+			piano.data->phrases.set({0, 0}, text);
+			auto sound = piano.play(0.0, 1.0, block, true);
+			ok &= check(piano.allocations == 0 && piano.data->phrases.edit({0, 0}).notes.front().note == 64 &&
+				(!listening || field.soundingPitch(0) == 63), "the sounding colour leaves the score intact without allocating");
+			return sound;
+		};
+		const auto a = render(128, true), b = render(257, true);
+		ok &= check(apart(a, b) < SAME && apart(a, render(128, false)) > SAME,
+			"the live chord affects the rendered piano independently of block size");
+		return ok;
+	}
+
 	static bool paintHarmony()
 	{
 		using namespace instrument;
@@ -508,6 +592,7 @@ namespace grmtest
 		bool ok = likeAHand();
 		ok &= feelAttacks();
 		ok &= feelContour();
+		ok &= feelColour();
 		ok &= paintHarmony();
 		ok &= chord();
 		ok &= strokes();

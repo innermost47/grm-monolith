@@ -16,16 +16,17 @@ namespace instrument
 		FeelNetwork();
 		void reset();
 		void excite(int key, float strength, double now);
-		void hold(int key, unsigned mask, bool down);
-		void release(unsigned mask);
-		int resolve(int track, int written, unsigned allowed, double now, double memory);
+		void hold(int key, unsigned mask, bool down, double now);
+		void pedal(unsigned mask, bool down, bool all, double now);
+		int resolve(int track, int written, unsigned playable, unsigned scale, double now, double memory);
 		float breathe(int track, float strength, float ratio, double now, double memory, double contact);
 		int last(int track) const { return voices[static_cast<std::size_t>(track)].pitch; }
 
 	private:
 		std::array<FeelVoice, SEQ_TRACKS> voices{};
 		std::array<AttackMoment, MIDI_KEY_COUNT> notes{};
-		std::array<unsigned, MIDI_KEY_COUNT> fingers{};
+		std::array<unsigned, MIDI_KEY_COUNT> fingers{}, sustained{};
+		unsigned pedals = 0;
 		std::array<double, OCTAVE_SEMITONES> strain{};
 		double compliance = 0.0, recovery = 0.0;
 	};

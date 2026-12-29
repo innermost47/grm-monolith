@@ -5,6 +5,7 @@
 #include "grm.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -59,6 +60,8 @@ namespace instrument
 		voices.fill({});
 		notes.fill({});
 		fingers.fill(0);
+		sustained.fill(0);
+		pedals = 0;
 	}
 
 	void FeelNetwork::excite(int key, float strength, double now)
@@ -67,21 +70,43 @@ namespace instrument
 		note = {now, -1.0, -1.0, note.start == now ? std::max(strength, note.strength) : strength, key};
 	}
 
-	void FeelNetwork::hold(int key, unsigned mask, bool down)
+	void FeelNetwork::hold(int key, unsigned mask, bool down, double now)
 	{
 		auto &held = fingers[key];
-		held = down ? held | mask : held & ~mask;
+		auto &ringing = sustained[key];
+		if (down)
+		{
+			held |= mask;
+			ringing &= ~mask;
+			return;
+		}
+		const auto lifted = held & mask;
+		ringing |= lifted & pedals;
+		held &= ~mask;
+		if (lifted && !(held | ringing))
+			notes[key].end = now;
 	}
 
-	void FeelNetwork::release(unsigned mask)
+	void FeelNetwork::pedal(unsigned mask, bool down, bool all, double now)
 	{
-		for (auto &held : fingers)
-			held &= ~mask;
+		pedals = down ? pedals | mask : pedals & ~mask;
+		if (down && !all)
+			return;
+		for (std::size_t k = 0; k < notes.size(); ++k)
+		{
+			const auto before = fingers[k] | sustained[k];
+			if (all)
+				fingers[k] &= ~mask;
+			sustained[k] &= ~mask;
+			if (before && !(fingers[k] | sustained[k]))
+				notes[k].end = now;
+		}
 	}
 
-	int FeelNetwork::resolve(int track, int written, unsigned allowed, double now, double memory)
+	int FeelNetwork::resolve(int track, int written, unsigned playable, unsigned scale, double now, double memory)
 	{
 		std::array<double, octave> tension{};
+		std::array<double, octave> heard{};
 		double contact = 0.0;
 		double mass = 0.0, moment = 0.0, ageMoment = 0.0, cross = 0.0;
 		const auto couple = [&](int pitch, double weight)
@@ -94,13 +119,16 @@ namespace instrument
 			if (note.start < 0.0 || now <= note.start)
 				continue;
 			const double age = (now - note.start) / memory;
-			const double weight = note.strength * (fingers[note.key] ? 1.0 : square(std::max(0.0, 1.0 - age)));
+			const double since = (now - std::max(note.start, note.end)) / memory;
+			const double weight = note.strength * ((fingers[note.key] | sustained[note.key]) ? 1.0 : square(std::max(0.0, 1.0 - since)));
 			if (weight == 0.0)
 				continue;
 			const double proximity = 1.0 / (1.0 + square((written - note.key) / static_cast<double>(octave)));
 			contact = std::max(contact, weight);
 			couple(note.key, weight * proximity);
 			const double influence = weight * proximity;
+			auto &evidence = heard[wrap(note.key)];
+			evidence = std::max(evidence, influence);
 			const double recent = 1.0 / (1.0 + age);
 			mass += influence;
 			moment += influence * note.key;
@@ -125,10 +153,26 @@ namespace instrument
 			const double motion = std::tanh((cross - moment * ageMoment / mass) / mass);
 			const auto cost = [&](int key)
 			{
-				return tension[wrap(key)] + feel::WRITING * square(key - written - compliance * contact * motion);
+				const auto degree = wrap(key);
+				double energy = tension[degree] + feel::WRITING * square(key - written - compliance * contact * motion);
+				if (key != written && !(scale & (1u << degree)))
+				{
+					// Borrow only a colour actually heard. Independent pitch classes
+					// support one another through the same partials as resolution.
+					// Octave doublings and the accompaniment add no evidence.
+					double support = 0.0;
+					for (int i = 0; i < octave; ++i)
+						if (i != degree)
+							support += heard[i] * std::max(0.0, 1.0 - strain[wrap(i - degree)]);
+					const double confidence = heard[degree] * support;
+					if (confidence <= 0.0)
+						return std::numeric_limits<double>::infinity();
+					energy += feel::WRITING / confidence;
+				}
+				return energy;
 			};
 			for (int key = written - feel::REACH; key <= written + feel::REACH; ++key)
-				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && (allowed & (1u << wrap(key))) && cost(key) < cost(best))
+				if (key >= MIDI_NOTE_MIN && key <= MIDI_NOTE_MAX && (playable & (1u << wrap(key))) && cost(key) < cost(best))
 					best = key;
 		}
 		if (voice.onset != now)
