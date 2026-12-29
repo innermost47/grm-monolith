@@ -198,7 +198,7 @@ namespace instrument
 		const double contour = track.keys.offset(key, position);
 		if (track.flexible)
 			if (const auto *stroke = track.keys.stroke(key); stroke && stroke->flexible())
-				return contour + data.feel.motion(stroke->betweenPins(position));
+				return contour + data.feel.motion(stroke->betweenPins(position), module);
 		return contour;
 	}
 

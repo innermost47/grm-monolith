@@ -45,11 +45,7 @@ namespace instrument
 		void setLevels(const MixLevels &moved);
 		unsigned drones() const; // the modules that play by themselves, one bit each
 		unsigned hearing(int note) const; // the places that this key plays, one bit each
-		bool acceptsStep(int i) const
-		{
-			return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura
-									  : i < place::PLAYED && seatOf(i).taken() && model.seat(i).count > 0 && model.place(i).sequencerEnabled;
-		}
+		bool acceptsStep(int i) const;
 		// What a key does on a module: it plays its melody, or strikes the open strings beside it (chikari, tarab). A key under a
 		// sitar's melody that has neither is silent, as on the keyboard.
 		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatOf(i).hears(note); }
@@ -196,6 +192,8 @@ namespace instrument
 		std::uint64_t observed = 0;
 		bool responding = false;
 		bool canAnswer(int track) const;
+		bool followsHand(int track) const;
+		double contactOf(int track, double written) const;
 		void prepareReplies();
 		void playReplies();
 		void finishReply(int track);

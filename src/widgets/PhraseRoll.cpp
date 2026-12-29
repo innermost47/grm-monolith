@@ -354,7 +354,7 @@ void PhraseRoll::paintWaves(juce::Graphics &g, const Phrase &p) const
 			const double fraction = static_cast<double>(i) / steps;
 			const double t = left + fraction * (right - left);
 			const float x = frame.x(t);
-			const float bend = active ? static_cast<float>(field.motion(fraction)) : 0.0f;
+			const float bend = active ? static_cast<float>(field.motion(fraction, sheet.getTrack())) : 0.0f;
 			const float y = noteY(n, t) - bend * frame.rowHeight();
 			if (i == 0)
 				wave.startNewSubPath(x, y);

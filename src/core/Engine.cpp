@@ -205,9 +205,33 @@ namespace instrument
 		return feel->pitch(track, key, [&](int k) { return !busy[k] && pitched(track, k); });
 	}
 
+	bool Engine::followsHand(int track) const
+	{
+		return !score || !feel->enabled() || (feel->present() && !model.place(track).keyboardEnabled);
+	}
+
+	bool Engine::acceptsStep(int i) const
+	{
+		if (i < 0 || i >= place::PLAYED || !followsHand(i))
+			return false;
+		return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura
+								  : seatOf(i).taken() && model.seat(i).count > 0 && model.place(i).sequencerEnabled;
+	}
+
+	double Engine::contactOf(int track, double written) const
+	{
+		if (written >= 0.0 || !score || !feel->enabled() || !place::isModule(track))
+			return written;
+		return feel->contact(track, model.modules[track].hardness);
+	}
+
 	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) const
 	{
-		return feel && !locked ? feel->attack(moduleIdx, velocity) : velocity;
+		if (!feel || locked || !feel->enabled())
+			return velocity;
+		if (!score)
+			return feel->attack(moduleIdx, velocity);
+		return feel->articulate(moduleIdx, velocity);
 	}
 
 	// The sequencer has its own voice: it never steals a played note.
@@ -220,11 +244,12 @@ namespace instrument
 			return;
 		if (!locked && !touch.onBody)
 			noteNum = accompanyingKey(moduleIdx, noteNum);
-		if (score && blockTransport.playing)
-			feel->writtenCall(moduleIdx, pitched(moduleIdx, noteNum) ? noteNum : -1, velocity);
 		if (!place::isModule(moduleIdx))
 			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
-		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
+		auto strike = touch;
+		if (!locked)
+			strike.hardness = contactOf(moduleIdx, touch.hardness);
+		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, strike, false);
 	}
 
 	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked)
@@ -240,8 +265,6 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || velocity <= 0.0f)
 			return;
-		if (score && blockTransport.playing)
-			feel->writtenCall(moduleIdx, pitched(moduleIdx, noteNum) ? noteNum : -1, velocity);
 		StepTouch touch;
 		touch.hardness = contact;
 		if (!place::isModule(moduleIdx))
@@ -272,7 +295,7 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
-			if (!model.modules[i].autoTanpura || !(droning >> i & 1u))
+			if (!model.modules[i].autoTanpura || !(droning >> i & 1u) || !followsHand(i))
 				continue;
 			if (countdown[i] <= 0)
 			{
@@ -538,13 +561,13 @@ namespace instrument
 	{
 		if (feel)
 			feel->begin(transport, sampleRate);
+		blockTransport = transport;
+		followDrones();
 		if (score && responding)
 			for (int t = 0; t < SEQ_TRACKS; ++t)
 				if ((replies[t].key >= 0 || replies[t].next >= 0) &&
-					(!feel->enabled() || !canAnswer(t) || (replies[t].written && !transport.playing)))
+					(!feel->enabled() || !feel->present() || !canAnswer(t)))
 					finishReply(t);
-		blockTransport = transport;
-		followDrones();
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
 		if (!transport.playing)
 			blockTransport.ppq = nextLfoPpq;
@@ -694,13 +717,30 @@ namespace instrument
 
 	bool Engine::canAnswer(int track) const
 	{
-		if (!score->isAudible(track))
+		if (model.place(track).keyboardEnabled || !score->isAudible(track))
 			return false;
 		auto id = score->runningPattern(track);
 		if (!id.valid())
 			id = score->shown(track);
 		if (score->phrases.notesLocked(id))
 			return false;
+		// In playback an existing part supplies the attack locations and
+		// articulations. A free reply here would double them with unrelated pads.
+		if (blockTransport.playing && score->tracks[track].running.load() && model.place(track).sequencerEnabled)
+		{
+			if (score->phrases.enabled(id))
+			{
+				if (score->phrases.hasNotes(id))
+					return false;
+			}
+			else
+			{
+				const auto &steps = score->steps(id);
+				const int count = score->trackGrid(id).count();
+				if (std::any_of(steps.begin(), steps.begin() + count, [](const auto &step) { return step.gate.load(); }))
+					return false;
+			}
+		}
 		if (place::isModule(track))
 			return model.modules[track].geom != GEOM_OFF && !(model.modules[track].autoTanpura && (droning & (1u << track)));
 		return seatOf(track).taken() && model.seat(track).count > 0;
@@ -732,8 +772,7 @@ namespace instrument
 		const int tonic = score->keyRoot.load();
 		const auto &mode = MusicalScales::all()[static_cast<std::size_t>(score->keyScale.load())];
 		const auto &net = feel->relations();
-		constexpr int middle = (A4_MIDI_NOTE / OCTAVE_SEMITONES) * OCTAVE_SEMITONES;
-		const int lead = hand.key >= 0 ? hand.key : middle + tonic;
+		const int lead = hand.key >= 0 ? hand.key : feel::MIDDLE + tonic;
 		const auto sources = feel->players();
 		// Fingers of a real chord rarely land on the same sample.
 		const auto chord = feel->harmony() | net.heldChord();
@@ -741,9 +780,7 @@ namespace instrument
 		const double memory = feel->memory();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
-			// A single direct instrument already sings the hand. A layer receives
-			// a delayed answer too, on its own independent set of keys.
-			if (sources == (1u << t) || (feel->writtenLead() && (sources & (1u << t))) || !canAnswer(t))
+			if ((sources & (1u << t)) || !canAnswer(t))
 			{
 				finishReply(t);
 				continue;
@@ -760,7 +797,7 @@ namespace instrument
 			r.last = hand.start;
 			const double load = r.effort / (1.0 + r.effort);
 			const bool drum = place::isModule(t) && Drums::playsStrokes(model.modules[t]);
-			const int rest = drum ? lead : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - middle) * net.yield()));
+			const int rest = drum ? FIRST_PAD_KEY : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - feel::MIDDLE) * net.yield()));
 			const int centre = r.previous < 0 ? rest : static_cast<int>(std::lround(rest + load * (r.previous - rest)));
 			// The longer the hand held, the more energy returns towards its
 			// own pitch on release. Recent effort leaves room for other parts.
@@ -780,7 +817,7 @@ namespace instrument
 			}
 			if (note < 0)
 				continue;
-			const double distance = std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
+			const double distance = drum ? 0.0 : std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
 			const double travel = net.yield() * (1.0 + distance + load) / (1.0 + hand.strength + distance);
 			const double span = sampleRate * memory * net.releaseShare();
 			const double drive = hand.strength * (1.0 - travel) - load * travel;
@@ -788,9 +825,7 @@ namespace instrument
 				continue;
 			if (!drum)
 				occupied |= 1u << (note % OCTAVE_SEMITONES);
-			r.written = feel->writtenLead();
-			const int delay = static_cast<int>(std::lround(span * travel));
-			r.wait = r.next < 0 ? delay : std::min(delay, r.wait);
+			r.crest = net.membrane().curve(t).crest;
 			r.next = note;
 			r.length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
 			r.strength = static_cast<float>(drive);
@@ -805,7 +840,7 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto &r = replies[t];
-			const bool enter = r.next >= 0 && r.wait-- <= 0;
+			const bool enter = r.next >= 0 && feel->relations().membrane().curve(t).crest != r.crest;
 			if (r.key >= 0 && (enter || --r.remaining <= 0))
 			{
 				const auto pending = r;
@@ -821,13 +856,19 @@ namespace instrument
 					continue;
 				}
 				r.key = std::exchange(r.next, -1);
+				r.strength *= static_cast<float>(std::sqrt(feel->intensity(t)));
 				r.previous = r.key;
 				r.effort += r.strength * r.strength;
 				r.remaining = r.length;
+				StepTouch touch;
+				touch.hardness = contactOf(t, touch.hardness);
 				if (place::isModule(t))
+				{
 					openVoice(companions.attack(model, r.key, r.strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
+					companions.touchKey(t, r.key, touch);
+				}
 				else
-					seatOf(t).press(Seat::Player::Feel, r.key, r.strength);
+					seatOf(t).press(Seat::Player::Feel, r.key, r.strength, touch);
 			}
 			if (r.key >= 0 || r.next >= 0)
 				responding = true;

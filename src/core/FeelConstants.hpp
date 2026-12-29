@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/CoreConstants.hpp"
 
 namespace instrument::feel
 {
@@ -12,6 +13,9 @@ namespace instrument::feel
 	// Segments between the two pins, integration frequency (Hz) and pitch excursion (semitones).
 	inline constexpr int SEGMENTS = 12;
 	inline constexpr double WAVE_RATE = 240.0, EXCURSION = 0.48;
+	// Reference time of the player's touch in phrase memories. Numerical rest floor.
+	inline constexpr double HABIT = 16.0, REST_ENERGY = 1.0e-9;
+	inline constexpr int MIDDLE = A4_MIDI_NOTE / OCTAVE_SEMITONES * OCTAVE_SEMITONES;
 	// Dimensionless stiffness of the written line, and the reach of a local substitution.
 	inline constexpr double WRITING = 0.18;
 	inline constexpr int REACH = 3, PARTIALS = 8;

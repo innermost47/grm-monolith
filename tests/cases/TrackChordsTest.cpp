@@ -11,6 +11,7 @@
 #include "models/Voicing.hpp"
 #include "support/PhraseStage.h"
 #include "support/AllocationTracker.h"
+#include "support/PresetSound.h"
 
 namespace grmtest
 {
@@ -544,17 +545,19 @@ namespace grmtest
 		using namespace instrument;
 		bool ok = true;
 		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Playing, Input, Layer,
-			Written, WrittenChord, Halt, Overdub, Released, Quick, Dense, Chord, Spread };
+			Written, WrittenChord, Halt, Overdub, Released, Quick, Dense, Chord, Spread, Reserved };
 		const auto listen = [&](Scene scene, int block, float velocity = 0.9f)
 		{
 			PhraseStage stage(scene == Drum ? "Tabla" : "Piano", false, [&](Settings &settings)
 			{
-				if (scene != Drum)
-					for (int t = 1; t < NUM_MODULES; ++t)
-					{
+				for (int t = 1; t < NUM_MODULES; ++t)
+				{
+					if (scene != Drum)
 						copyPiano(settings, t);
-						settings.values.at(ParameterRegistry::modulePrefix(t) + SEQ_ROUTE_ID) = 0.0f;
-					}
+					settings.values.at(ParameterRegistry::modulePrefix(t) + SEQ_ROUTE_ID) = 0.0f;
+					settings.values.at(ParameterRegistry::modulePrefix(t) + "keyboard") =
+						t == 1 && (scene == Layer || scene == Reserved) ? 1.0f : 0.0f;
+				}
 			});
 			auto &data = *stage.data;
 			auto &engine = *stage.engine;
@@ -642,8 +645,8 @@ namespace grmtest
 		}
 		ok &= check(apart(empty[0], off[0]) < SAME && apart(empty[1], listen(Empty, 257)[1]) < SAME,
 			"the lead stays intact and block length does not conduct the reply");
-		for (auto scene : {Muted, Solo, Locked, Cancel})
-			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, locked lane and early bypass keep the other piano quiet");
+		for (auto scene : {Muted, Solo, Locked, Cancel, Reserved})
+			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, lock, early bypass or keyboard reservation prevent automatic replies");
 		const double drum = level(listen(Drum, 128)[1], 0.0, 2.0);
 		std::printf("    Empty second Tabla track: %+.2f dB RMS\n", drum);
 		ok &= check(drum > -85.0, "an empty percussion part answers too");
@@ -652,12 +655,13 @@ namespace grmtest
 		ok &= check(level(listen(Layer, 128)[2], 0.0, 2.0) > -85.0 && level(listen(Empty, 128, 0.25f)[1], 0.0, 2.0) < level(empty[1], 0.0, 2.0),
 			"a layered input reaches a third instrument and the response follows touch");
 		const auto written = listen(Written, 128), poly = listen(WrittenChord, 257);
-		ok &= check(level(written[1], 0.0, 2.0) > -85.0 && level(poly[2], 0.0, 2.0) > -85.0 &&
-			apart(written[1], listen(Written, 257)[1]) < SAME, "steps and rolls wake free instruments without a performer or a block clock");
+		ok &= check(level(written[0], 0.0, 2.0) < -150.0 && level(poly[0], 0.0, 2.0) < -150.0 &&
+			level(written[1], 0.0, 2.0) < -150.0 && level(poly[2], 0.0, 2.0) < -150.0 &&
+			apart(written[1], listen(Written, 257)[1]) < SAME, "neither steps nor rolls start a performance before the musician");
 		ok &= check(apart(off[1], listen(Halt, 128)[1]) < SAME, "stopping discards a pending written answer");
 		ok &= check(apart(empty[1], listen(Overdub, 128)[1]) < SAME, "a written attack cannot distract a hand in the foreground");
 		const auto quick = listen(Quick, 128), released = listen(Released, 128);
-		ok &= check(apart(empty[1], quick[1]) < SAME && apart(empty[1], released[1], 1.0) > SAME,
+		ok &= check(level(quick[1], 0.0, 1.0) > -85.0 && apart(empty[1], released[1], 1.0) > SAME,
 			"a short tap keeps its attack while a long gesture releases stored energy");
 		const auto dense = listen(Dense, 128), chord = listen(Chord, 128);
 		ok &= check(apart(empty[2], dense[2]) > SAME && apart(empty[2], chord[2]) > SAME,
@@ -682,9 +686,12 @@ namespace grmtest
 		};
 		pass(0.1);
 		bool ok = check(field->motion(0.25) == 0.0, "no wave comes from a clock alone");
-		field->touch(60, 1.0f, 1u, true);
+		field->touch(SEQ_NOTE_MIN, 1.0f, 1u, true);
 		pass(0.03);
 		const double edge = field->motion(1.0 / feel::SEGMENTS);
+		const auto &sheet = field->relations().membrane();
+		ok &= check(sheet.curve(0).inertia < sheet.curve(3).inertia && sheet.curve(0).movement > 0.0,
+			"the same wave reaches both registers with different inertia");
 		ok &= check(edge > 0.0 && field->motion(0.90) == 0.0, "a MIDI impulse enters at the near end first");
 		pass(0.25);
 		ok &= check(std::abs(field->motion(0.5)) > SAME && field->motion(0.0) == 0.0 && field->motion(1.0) == 0.0,
@@ -692,12 +699,18 @@ namespace grmtest
 		pass(12.0);
 		ok &= check(field->motion(0.5) == 0.0, "a held key alone cannot pump a wave");
 		pass(0.05, 0.5f);
-		ok &= check(field->motion(1.0 / feel::SEGMENTS) > SAME, "an isolated audio attack can touch the same stroke");
+		ok &= check(std::abs(field->motion(0.5)) > SAME, "an unpitched isolated audio attack enters the middle of the sheet");
 		field->enable(true);
 		field->begin(transport, DEFAULT_SAMPLE_RATE);
-		field->touch(60, 1.0f, 1u, false);
+		field->touch(SEQ_NOTE_MIN, 1.0f, 1u, false);
 		pass(0.03);
 		ok &= check(field->motion(1.0 / feel::SEGMENTS) == edge, "the mouse and the hand excite the same wave");
+		field->enable(true);
+		field->begin(transport, DEFAULT_SAMPLE_RATE);
+		field->touch(2 * feel::MIDDLE - SEQ_NOTE_MIN, 1.0f, 1u, false);
+		pass(0.03);
+		ok &= check(std::abs(field->motion(1.0 - 1.0 / feel::SEGMENTS) - edge) < SAME, "register mirrors the point of excitation");
+		ok &= check(sheet.curve(0).inertia > sheet.curve(3).inertia, "the other register responds first to a high touch");
 		for (int i = 0; i < 1000; ++i)
 		{
 			field->attack(i % SEQ_TRACKS, 1.0f);

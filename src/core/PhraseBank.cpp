@@ -84,6 +84,7 @@ namespace instrument
 		live[i].store(phrase.get());
 		borrowed[i].store(phrase && phrase->lent);
 		protectedNotes[i].store(phrase && phrase->locked[NOTE_LANE], std::memory_order_release);
+		populated[i].store(phrase && !phrase->notes.empty(), std::memory_order_release);
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
 		moving[i].store(phrase && phrase->moves(), std::memory_order_release);
 		phrases[i].swap(phrase);

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include <atomic>
+#include "core/FeelMembrane.h"
 #include "core/FeelConstants.hpp"
 #include "core/CoreConstants.hpp"
 #include "models/FeelVoice.hpp"
@@ -23,9 +23,10 @@ namespace instrument
 		int resolve(int track, int written, unsigned playable, unsigned scale, double now, double memory);
 		float breathe(int track, float strength, float ratio, double now, double memory, double contact);
 		int last(int track) const { return voices[static_cast<std::size_t>(track)].pitch; }
-		void impulse(double effort, bool written);
-		void travel(double memory);
-		double motion(double fraction) const;
+		void impulse(double force, int key, bool lift = false) { sheet.excite(force, key, lift); }
+		void accent(int track, double force) { sheet.accent(track, force); }
+		void travel(double memory) { sheet.step(memory, compliance, recovery); }
+		const FeelMembrane &membrane() const { return sheet; }
 		double relation(int key, int hand, int centre, unsigned occupied, unsigned chord) const;
 		unsigned heldChord() const;
 		double yield() const { return compliance; }
@@ -39,9 +40,6 @@ namespace instrument
 		std::array<double, OCTAVE_SEMITONES> strain{};
 		std::array<double, OCTAVE_SEMITONES> resonance{};
 		double compliance = 0.0, recovery = 0.0;
-		std::array<double, feel::SEGMENTS + 1> displacement{}, speed{};
-		std::array<std::atomic<float>, feel::SEGMENTS + 1> shape{};
-		double player = 0.0, score = 0.0;
-		bool moving = false;
+		FeelMembrane sheet;
 	};
 }

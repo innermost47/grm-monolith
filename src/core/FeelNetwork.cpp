@@ -91,60 +91,7 @@ namespace instrument
 		fingers.fill(0);
 		sustained.fill(0);
 		pedals = 0;
-		displacement.fill(0.0);
-		speed.fill(0.0);
-		for (auto &point : shape)
-			point.store(0.0f, std::memory_order_relaxed);
-		player = score = 0.0;
-		moving = false;
-	}
-
-	void FeelNetwork::impulse(double effort, bool written)
-	{
-		// Fingers of a chord push together. Never feed a resulting bend or
-		// a rendered velocity back in as a fresh gesture.
-		auto &push = written ? score : player;
-		push = std::max(push, effort);
-	}
-
-	void FeelNetwork::travel(double memory)
-	{
-		if (!moving && !player && !score)
-			return;
-		constexpr auto end = feel::SEGMENTS;
-		// Pinned chain, with the time of flight and losses set by the GRM
-		// compliance and recovery. Symplectic integration at fixed audio time.
-		const double step = end / (feel::WAVE_RATE * memory * compliance);
-		const double drag = std::exp(-step / (end * recovery));
-		speed[1] += player;
-		speed[end - 1] += score * compliance;
-		player = score = 0.0;
-		for (int i = 1; i < end; ++i)
-			speed[i] = drag * (speed[i] + step * (displacement[i - 1] + displacement[i + 1] - 2.0 * displacement[i]));
-		double energy = 0.0;
-		for (int i = 1; i < end; ++i)
-		{
-			displacement[i] += step * speed[i];
-			energy += square(displacement[i]) + square(speed[i]);
-		}
-		moving = energy > std::numeric_limits<float>::epsilon();
-		if (!moving)
-		{
-			displacement.fill(0.0);
-			speed.fill(0.0);
-		}
-		for (int i = 1; i < end; ++i)
-			shape[i].store(static_cast<float>(feel::EXCURSION * std::tanh(displacement[i])), std::memory_order_relaxed);
-	}
-
-	double FeelNetwork::motion(double fraction) const
-	{
-		if (!(fraction > 0.0 && fraction < 1.0))
-			return 0.0;
-		const double at = fraction * feel::SEGMENTS;
-		const auto i = std::min(feel::SEGMENTS - 1, static_cast<int>(at));
-		const double a = shape[i].load(std::memory_order_relaxed);
-		return a + (at - i) * (shape[i + 1].load(std::memory_order_relaxed) - a);
+		sheet.reset();
 	}
 
 	void FeelNetwork::excite(int key, float strength, double now)
