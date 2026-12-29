@@ -57,6 +57,8 @@ namespace instrument
 			auto &m = moments[i];
 			m.drive = static_cast<float>(std::sqrt(velocity * (heard(LfoForce) ? at(phrase, voice, LfoForce, stroke) : 1.0f)));
 			m.hardness = heard(LfoHardness) ? at(phrase, voice, LfoHardness, stroke) : 0.0f;
+			if (note.contact >= 0.0f)
+				m.hardness *= note.contact;
 			m.semitones = static_cast<float>(note.offset(time)) + (heard(LfoPitch) ? static_cast<float>(GestureTargets::value(LfoPitch, at(phrase, voice, LfoPitch, time)) - knob) : 0.0f);
 			while (reached < time)
 			{

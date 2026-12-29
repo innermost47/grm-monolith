@@ -409,6 +409,45 @@ namespace grmtest
 		const auto breath = ear.attack(1, 0.05f);
 		ear.advance(20 * span);
 		ok &= check(breath == 0.0f && ear.attack(1, 0.05f) == 0.05f, "a spent voice can leave an opening and recover without a rest counter");
+		const auto contact = [&](float hardness)
+		{
+			PhraseStage hand("Sitar", true);
+			auto line = chordsOf({{0.0, 0.5, 65, 0.8f}}, 4.0);
+			line.notes.front().contact = hardness;
+			hand.data->phrases.set({0, 0}, line);
+			const auto rendered = hand.play(0.0, 0.5, 128, true);
+			ok &= check(hand.allocations == 0, "contact is prepared without audio allocations");
+			return rendered;
+		};
+		ok &= check(apart(contact(0.1f), contact(0.9f)) > SAME, "the instrument hears local hardness at equal velocity");
+		const auto percussion = [&](bool listen)
+		{
+			PhraseStage tabla("Tabla", false, [](auto &settings)
+			{
+				settings.values.at(std::string(ParameterRegistry::modulePrefix(1)) + SEQ_ROUTE_ID) = 1.0f;
+			});
+			auto &field = tabla.data->feel;
+			tabla.engine->listen(field);
+			field.enable(listen);
+			field.begin(transport, DEFAULT_SAMPLE_RATE);
+			field.touch(65, 1.0f, 1u, true);
+			tabla.data->phrases.set({0, 1}, chordsOf({{0.25, 0.25, 36, 0.8f}}, 4.0));
+			auto rendered = tabla.play(0.0, 0.75, 257, true);
+			ok &= check(tabla.allocations == 0 && field.soundingPitch(1) < 0, "the second drum keeps its stroke key and allocates nothing");
+			return level(rendered, 0.25, 0.7);
+		};
+		const auto free = percussion(false), yielding = percussion(true);
+		std::printf("    Second track, Tabla: %+.2f dB RMS\n", yielding - free);
+		ok &= check(free > -100 && yielding < free - 0.1, "the drum on the second track leaves room for the player");
+		ear.reset();
+		for (int i = 0; i < 8; ++i)
+		{
+			ear.touch(72, 1.0f, 1u, false);
+			ear.advance(span);
+			ear.attack(1, 0.65f);
+		}
+		ear.advance(8 * span);
+		ok &= check(ear.attack(1, 0.18f) > 0.18f, "a light stroke can pick up energy in the opening after a dense phrase");
 		return ok;
 	}
 

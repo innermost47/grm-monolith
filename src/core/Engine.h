@@ -57,7 +57,7 @@ namespace instrument
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked = false); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
 		float writtenEffort(int moduleIdx, float velocity, bool locked) const;
-		void pressSequencerKey(int moduleIdx, int noteNum, float velocity);
+		void pressSequencerKey(int moduleIdx, int noteNum, float velocity, float contact = static_cast<float>(SEQ_ARTICULATION_INHERIT));
 		void releaseSequencerKey(int moduleIdx, int noteNum);
 		int strokeGroup(int i, int key) const
 		{

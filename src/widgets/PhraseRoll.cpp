@@ -56,7 +56,7 @@ juce::Rectangle<float> PhraseRoll::plotArea() const { return getLocalBounds().to
 void PhraseRoll::resized()
 {
 	auto bounds = getLocalBounds();
-	brushes.setBounds(bounds.removeFromTop(juce::jmin(RollBrushBar::HEIGHT, getHeight() / 3)));
+	brushes.setBounds(bounds.removeFromTop(juce::jmin(sheet.drawn().paint ? RollBrushBar::PAINT_HEIGHT : RollBrushBar::HEIGHT, getHeight() / 3)));
 	PhraseBoard::resized();
 	auto area = bounds.toFloat();
 	if (ruled)
@@ -73,6 +73,8 @@ void PhraseRoll::resized()
 void PhraseRoll::follow()
 {
 	brushes.refresh();
+	if (brushes.getHeight() != juce::jmin(sheet.drawn().paint ? RollBrushBar::PAINT_HEIGHT : RollBrushBar::HEIGHT, getHeight() / 3))
+		resized();
 	// What is taken and is no longer there was changed elsewhere, or brought to the grid: it was played at the same time then.
 	const auto &notes = sheet.drawn().notes;
 	Phrase::Notes still;
@@ -280,6 +282,7 @@ void PhraseRoll::paintUnder(juce::Graphics &g)
 void PhraseRoll::movePlayhead()
 {
 	PhraseBoard::movePlayhead();
+	brushes.showTool();
 	const auto &field = sheet.data().feel;
 	const bool was = tracing;
 	if (!sheet.drawn().paint || !field.enabled() || field.time() < liveTime)
@@ -547,10 +550,12 @@ PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) 
 	if (ruler.contains(at))
 		return Drag::Stretch;
 	const bool locked = p.locked[NOTE_LANE];
-	if (sheet.drawn().drawnRoll() && !sheet.framing && !e.mods.isShiftDown() && !e.mods.isAltDown())
+	if (sheet.drawn().drawnRoll() && !sheet.framing && (!e.mods.isShiftDown() || brushes.tool() == 'c') && !e.mods.isAltDown())
 	{
 		if (const auto event = sings() ? eventAt(at) : std::nullopt)
 			return locked || sheet.isLocked(event->target) ? Drag::None : Drag::MoveEvent;
+		if (!locked && p.paint && RollBrushBar::shades(brushes.tool()) && noteAt(p, at))
+			return Drag::Shade;
 		if (brushes.drawing() || !noteAt(p, at))
 			return locked ? Drag::None : Drag::Sing;
 	}
@@ -642,7 +647,10 @@ void PhraseRoll::readStroke(bool flow)
 		drawHand(p, original.ink, flow);
 		p.detached = old;
 		for (auto i = first; i < p.notes.size(); ++i)
+		{
 			p.notes[i].velocity = original.velocity;
+			p.notes[i].contact = original.contact;
+		}
 	});
 	for (const auto &n : sheet.drawn().notes)
 		if (n.ink == original.ink && n.flow == flow)
@@ -725,6 +733,7 @@ void PhraseRoll::chooseBrush(bool detached)
 			for (auto i = first; i < p.notes.size(); ++i)
 			{
 				p.notes[i].velocity = n.velocity;
+				p.notes[i].contact = n.contact;
 				p.notes[i].strokeId = n.strokeId;
 				p.notes[i].flow = n.flow;
 			}
@@ -742,22 +751,89 @@ void PhraseRoll::chooseBrush(bool detached)
 }
 
 
+namespace
+{
+	float pressureOf(const juce::MouseEvent &e)
+	{
+		return e.source.isPen() && e.isPressureValid() ? juce::jlimit(LEAST_VELOCITY, 1.0f, e.pressure) : -1.0f;
+	}
+
+	void shadeAttack(PhraseNote &note, int brush, float part, float lift, float pressure)
+	{
+		const float force = note.velocity;
+		const auto amount = [&](float base) { return pressure >= 0.0f ? pressure : juce::jlimit(0.0f, 1.0f, base + lift); };
+		switch (brush)
+		{
+		case 'H': note.contact = amount(note.contact >= 0.0f ? note.contact : 0.5f); break;
+		case 'F': note.velocity = std::max(LEAST_VELOCITY, amount(force)); break;
+		case 'V': note.velocity = std::sqrt(force); break;
+		case 'G': note.velocity = std::max(LEAST_VELOCITY, force * force * force); break;
+		case 'C':
+		case 'c': note.velocity = juce::jmap(brush == 'C' ? part : 1.0f - part, LEAST_VELOCITY, 1.0f); break;
+		default: if (pressure >= 0.0f) note.velocity = pressure; break;
+		}
+	}
+}
+
+void PhraseRoll::shade(const juce::MouseEvent &e)
+{
+	auto p = before;
+	const double here = frame.time(e.position.x);
+	const double length = here - grabTime;
+	const float by = (grab.y - e.position.y) / VELOCITY_PIXELS;
+	const float pressure = pressureOf(e);
+	for (auto &n : p.notes)
+	{
+		const bool hit = n == grabbed;
+		if (!hit && (std::abs(length) < 1.0e-9 || n.start < std::min(here, grabTime) || n.start > std::max(here, grabTime)))
+			continue;
+		if (!hit && (grabbed.strokeId ? n.strokeId != grabbed.strokeId : !isTaken(n)))
+			continue;
+		const float part = hit ? 0.0f : static_cast<float>((n.start - grabTime) / length);
+		shadeAttack(n, brush, part, by * (hit ? 1.0f : part), pressure);
+		if (hit && !moved)
+		{
+			instrument::StepTouch touch;
+			touch.hardness = n.contact;
+			preview.hear(n.note, n.velocity, touch);
+		}
+	}
+	sheet.publish(std::move(p), Touched::Notes);
+}
+
 void PhraseRoll::sing(const juce::MouseEvent &e)
 {
 	const double pitch = pitchUnder(e.position, e.mods), t = juce::jlimit(0.0, before.length, frame.time(e.position.x));
 	const int heard = before.paint ? scaleKey(pitch) : juce::jlimit(0, 127, juce::roundToInt(pitch));
-	preview.slide(heard, instrument::SEQ_DEFAULT_VELOCITY);
+	const float pressure = pressureOf(e);
+	preview.slide(heard, before.paint && pressure >= 0.0f ? pressure : instrument::SEQ_DEFAULT_VELOCITY);
 	auto p = before;
 	if (before.paint)
 	{
 		if (!moved)
 		{
 			ink.clear();
+			pressures.clear();
 			penDown = e.eventTime;
 		}
 		const double elapsed = std::max(ink.empty() ? 0.0 : ink.back().elapsed, (e.eventTime - penDown).inSeconds());
 		ink.push_back(instrument::InkPoint::sample(t, frame.pitch(e.position.y) - 0.5, elapsed));
+		pressures.push_back(pressure);
+		const auto first = p.notes.size();
+		const bool detached = p.detached;
+		if (brush == 'L' || brush == 'S' || RollBrushBar::shades(brush))
+			p.detached = brush != 'L';
 		drawHand(p, ink, brushes.flowing());
+		p.detached = detached;
+		const auto count = p.notes.size() - first;
+		for (auto i = first; i < p.notes.size(); ++i)
+		{
+			float part = count <= 1 ? 0.0f : static_cast<float>(i - first) / static_cast<float>(count - 1);
+			if (!brushes.flowing() && t < grabTime)
+				part = 1.0f - part;
+			const auto at = static_cast<std::size_t>(std::lround(part * static_cast<float>(pressures.size() - 1)));
+			shadeAttack(p.notes[i], brush, part, (grab.y - e.position.y) * part / VELOCITY_PIXELS, pressures[at]);
+		}
 		return sheet.publish(std::move(p), Touched::Notes);
 	}
 	if (!moved)
@@ -929,6 +1005,14 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 		return;
 	}
 	drag = dragAt(p, e);
+	brush = brushes.tool();
+	if (drag == Drag::Shade && under)
+	{
+		before = p;
+		grabbed = p.notes[*under];
+		beginEdit(drag);
+		return shade(e);
+	}
 	if (drag == Drag::Pan)
 		return beginPan(e);
 	if (drag == Drag::None)
@@ -1120,7 +1204,19 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 			n.contour[i].value = static_cast<float>((before.paint ? scaleKey(pitch) : juce::jlimit(0.0, 127.0, pitch)) - n.note);
 		});
 		break;
-	case Drag::Sing: sing(e); break;
+	case Drag::Sing:
+		if (const auto next = brushes.tool(); before.paint && next != brush)
+		{
+			// A borrowed pencil owns the rest of the gesture, inside the same undo.
+			before = sheet.phrase();
+			brush = next;
+			grab = e.position;
+			grabTime = frame.time(grab.x);
+			moved = false;
+		}
+		sing(e);
+		break;
+	case Drag::Shade: shade(e); break;
 	case Drag::Stretch:
 	{
 		sheet.select(sheet.snapped(grabTime, e.mods), sheet.snapped(now, e.mods));
@@ -1451,6 +1547,9 @@ bool PhraseRoll::keyPressed(const juce::KeyPress &key)
 	if (PhraseBoard::keyPressed(key))
 		return true;
 	const int code = key.getKeyCode();
+	if (sheet.drawn().paint && !key.getModifiers().isCommandDown() && !key.getModifiers().isCtrlDown() &&
+		!key.getModifiers().isAltDown() && brushes.shortcut(code))
+		return true;
 	const double step = sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS;
 	const int interval = key.getModifiers().isShiftDown() ? OCTAVE : 1;
 	const auto movePitch = [&](int direction)
@@ -1523,6 +1622,10 @@ void PhraseRoll::mouseMove(const juce::MouseEvent &e)
 	case Drag::Point:
 		setMouseCursor(Cursor::DraggingHandCursor);
 		tip = sheet.drawn().paint ? "Drag a dot up or down to shape one pitch." : "Drag the point to reshape this voice.";
+		break;
+	case Drag::Shade:
+		setMouseCursor(Cursor::CrosshairCursor);
+		tip = "Paint the touch across this stroke. Drag up to strengthen it.";
 		break;
 	case Drag::Sing:
 		setMouseCursor(Cursor::CrosshairCursor);

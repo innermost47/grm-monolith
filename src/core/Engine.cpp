@@ -228,14 +228,20 @@ namespace instrument
 			playGestures(noteNum, std::min<double>(velocity, 1.0), 1u << moduleIdx);
 	}
 
-	void Engine::pressSequencerKey(int moduleIdx, int noteNum, float velocity)
+	void Engine::pressSequencerKey(int moduleIdx, int noteNum, float velocity, float contact)
 	{
 		if (!acceptsStep(moduleIdx) || velocity <= 0.0f)
 			return;
+		StepTouch touch;
+		touch.hardness = contact;
 		if (!place::isModule(moduleIdx))
-			seatOf(moduleIdx).press(Seat::Player::Chords, noteNum, velocity);
+			seatOf(moduleIdx).press(Seat::Player::Chords, noteNum, velocity, touch);
 		else
+		{
 			openVoice(trackVoices.attack(model, noteNum, std::clamp<double>(velocity, 0.0, 1.0), sampleRate, 1u << moduleIdx));
+			if (contact >= 0.0f)
+				trackVoices.touchKey(moduleIdx, noteNum, touch);
+		}
 	}
 
 	void Engine::releaseSequencerKey(int moduleIdx, int noteNum)

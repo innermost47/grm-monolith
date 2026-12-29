@@ -123,6 +123,34 @@ namespace
 			check(read().notes.size() > 2, "a vertical stroke in Score gives the crossed scale steps their own voices");
 			check(processor->edits().move(false) && read().notes == one.notes, "undo takes every vertical voice back");
 			frames(editor);
+			for (const auto *name : {"Force", "Hardness", "Cresc.", "Fade", "Accent", "Ghost"})
+				check(button(*roll, name) != nullptr, "a labelled expression pencil is visible");
+			check(roll->keyPressed(juce::KeyPress('F')) && read().notes == one.notes, "a shortcut alone changes no music");
+			check(press(*roll, "Cresc."), "choose the crescendo pencil");
+			dragMouse(*roll, at(4.01, key), at(5.98, key));
+			const auto louder = read();
+			if (louder.notes.size() != 9)
+				return check(false, "one crescendo draws a detached line");
+			check(louder.notes[1].velocity < louder.notes[4].velocity && louder.notes[4].velocity < louder.notes.back().velocity &&
+				louder.notes.front() == one.notes.front() && !louder.detached, "a local crescendo leaves the previous stroke and brush untouched");
+			frames(editor);
+			const auto touch = at(louder.notes[1].start + 0.05, louder.notes[1].note);
+			check(press(*roll, "Hardness"), "choose the contact pencil");
+			dragMouse(*roll, touch, touch.translated(roll->x(1.8) - roll->x(0), -28.0f));
+			const auto firmer = read();
+			check(firmer.notes[1].contact > 0.5f && firmer.notes.back().contact > 0.5f &&
+				firmer.notes.back().note == louder.notes.back().note && firmer.notes[1].velocity == louder.notes[1].velocity &&
+				firmer.notes.front() == one.notes.front(), "a local hardness gesture keeps pitch and force");
+			const auto firmXml = data.toXml();
+			check(press(*roll, "Force"), "choose the force pencil");
+			dragMouse(*roll, touch, touch.translated(0.0f, -30.0f));
+			const auto stronger = read();
+			check(stronger.notes[1].velocity > firmer.notes[1].velocity && stronger.notes[1].contact == firmer.notes[1].contact &&
+				stronger.notes[1].note == firmer.notes[1].note, "force changes one attack without moving it");
+			check(press(*roll, "Force"), "put down the pencil");
+			check(processor->edits().move(false) && read().notes == firmer.notes && processor->edits().move(false) &&
+				read().notes == louder.notes && processor->edits().move(false) && read().notes == one.notes, "each expression gesture has one undo");
+			frames(editor);
 			check(press(*roll, "Staccato"), "the detached brush is visible");
 			dragMouse(*roll, at(5.98, key), at(4.01, key + 4));
 			const auto two = read();
@@ -220,6 +248,8 @@ namespace
 			check(!data.feel.enabled(), "old projects keep their sound");
 			data.fromXml(*loopXml);
 			check(read().notes == loop.notes && read().notes[1].ink == path, "reopening preserves both branches with their pause and reversal");
+			data.fromXml(*firmXml);
+			check(read().notes == firmer.notes, "reopening preserves local hardness and force gradients");
 			return;
 		}
 		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");

@@ -156,11 +156,15 @@ namespace instrument
 		}
 		// Effort is spent only by a real gesture. Energy left unused can carry a
 		// later accent. Compare rest and excitation in the same units as the score.
-		const double drive = contact * v.reserve / (1.0 + v.reserve);
+		const double available = v.reserve / (1.0 + v.reserve);
+		const double drive = contact * available;
 		const double resistance = contact * v.effort / (1.0 + v.effort);
-		const double onset = strength * (ratio + recovery * drive);
+		const double free = (1.0 - contact) * (1.0 - resistance);
+		const double lift = std::sqrt(contact) * free * available;
+		const double onset = strength * (ratio + recovery * drive) + recovery * lift * (1.0 - strength);
 		const double load = resistance * (1.0 - ratio);
-		const double output = std::clamp(onset - load, 0.0, static_cast<double>(strength));
+		const double output = std::clamp(onset - load, 0.0, 1.0);
+		v.reserve = std::max(0.0, v.reserve - std::max(0.0, output - strength));
 		v.cost = std::max(v.cost, square(output));
 		v.withheld = std::max(v.withheld, std::max(0.0, strength - output));
 		return static_cast<float>(output);

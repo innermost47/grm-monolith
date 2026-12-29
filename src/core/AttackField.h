@@ -149,7 +149,7 @@ namespace instrument
 			if (hand.start < 0.0 || age <= 0.0)
 				return strength;
 			if (answered[t] == now())
-				return strength * ratios[t];
+				return std::min(1.0f, strength * ratios[t]);
 			const bool first = answered[t] <= hand.start;
 			answered[t] = now();
 			ratios[t] = 1.0f;

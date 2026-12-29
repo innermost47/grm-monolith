@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "KeyChoice.h"
+#include "PaintPencil.h"
 #include "PhraseSheet.h"
 #include "../models/ui.hpp"
 
@@ -11,7 +12,9 @@ class RollBrushBar final : public juce::Component
 public:
 	RollBrushBar(UiContext &uiContext, PhraseSheet &shared) : sheet(shared), key(uiContext, "paint_")
 	{
-		for (auto *button : {&smaller, &larger, &joined, &separate, &pencil, &score, &flow, &keep})
+		for (auto *button : tools)
+			addAndMakeVisible(button);
+		for (auto *button : {&smaller, &larger, &score, &flow, &keep})
 		{
 			button->setMouseClickGrabsKeyboardFocus(false);
 			button->setName(button->getButtonText());
@@ -25,8 +28,17 @@ public:
 		larger.onClick = [this] { zoom(FACTOR); };
 		pencil.setClickingTogglesState(true);
 		pencil.setTooltip("Draw across existing notes. Off, drag the stroke itself to move it.");
-		joined.onClick = [this] { choose(false); };
-		separate.onClick = [this] { choose(true); };
+		pencil.onClick = [this] { selectTool(0); };
+		joined.onClick = [this] { selectTool(0); choose(false); };
+		separate.onClick = [this] { selectTool(0); choose(true); };
+		for (auto *tool : nuances)
+			tool->onClick = [this, tool] { selectTool(selected == tool->code ? 0 : tool->code); };
+		force.setTooltip("Start on a note. Higher adds force, lower softens the touch.");
+		hardness.setTooltip("Start on a note. Higher hardens the contact, lower softens it.");
+		rise.setTooltip("Drag across the notes to grow in the direction of the hand.");
+		fall.setTooltip("Drag across the notes to fade in the direction of the hand.");
+		accent.setTooltip("Lean into the attacks under the tip.");
+		ghost.setTooltip("Brush the attacks lightly.");
 		score.onClick = [this] { reading(false); };
 		flow.onClick = [this] { reading(true); };
 		keep.onClick = [this] { catchPhrase(); };
@@ -42,7 +54,34 @@ public:
 		addChildComponent(key);
 	}
 
-	static constexpr int HEIGHT = 24;
+	static constexpr int HEIGHT = 24, PAINT_HEIGHT = 39;
+	int tool() const
+	{
+		if (!sheet.drawn().paint || sheet.isLocked(instrument::NOTE_LANE))
+			return 0;
+		const auto mods = juce::ModifierKeys::getCurrentModifiers();
+		if (!mods.isCommandDown() && !mods.isAltDown() && !mods.isCtrlDown())
+			for (auto *button : tools)
+				if (button != &fall && button->isEnabled() && juce::KeyPress::isKeyCurrentlyDown(button->code))
+					return button == &rise && mods.isShiftDown() ? fall.code : button->code;
+		return selected;
+	}
+	bool shortcut(int code) const
+	{
+		for (auto *button : tools)
+			if (button->isVisible() && button->isEnabled() && code == button->code)
+				return true;
+		return false;
+	}
+	void showTool()
+	{
+		if (!isShowing() || !sheet.drawn().paint)
+			return;
+		const auto current = tool();
+		for (auto *button : tools)
+			button->lend(current == button->code);
+	}
+	static bool shades(int code) { return code && code != 'D' && code != 'S' && code != 'L'; }
 	std::function<void(double)> zoom;
 	std::function<void(bool)> choose;
 	std::function<void(bool)> reading;
@@ -54,7 +93,11 @@ public:
 		flow.setToggleState(chronological, juce::dontSendNotification);
 		score.setToggleState(!chronological, juce::dontSendNotification);
 	}
-	bool drawing() const { return pencil.isVisible() && pencil.getToggleState(); }
+	bool drawing() const
+	{
+		const int code = tool();
+		return pencil.isVisible() && (code ? !shades(code) : pencil.getToggleState());
+	}
 
 	void refresh()
 	{
@@ -80,6 +123,11 @@ public:
 		}
 		key.setVisible(p.paint);
 		pencil.setVisible(p.drawnRoll());
+		for (auto *button : nuances)
+		{
+			button->setVisible(p.paint);
+			button->setEnabled(!sheet.isLocked(instrument::NOTE_LANE));
+		}
 		using V = instrument::Voicing;
 		const auto v = sheet.getVoice().mode;
 		mode.setText(v == V::Mono ? "Mono" : v == V::MonoLegato ? "Mono legato" : v == V::PerWire ? "Per string" :
@@ -91,20 +139,27 @@ public:
 	void resized() override
 	{
 		auto area = getLocalBounds().reduced(1);
+		const bool painting = score.isVisible();
+		const int controls = painting ? 46 : 0;
+		const int toolWidth = juce::jlimit(34, 72, (getWidth() - 80 - 3 * controls - 190) / static_cast<int>(tools.size()));
 		const auto place = [&](juce::Component &control, int width)
 		{
 			if (control.isVisible())
-				control.setBounds(area.removeFromLeft(width).reduced(2, 0));
+			{
+				auto box = area.removeFromLeft(width).reduced(1, 0);
+				if (!dynamic_cast<PaintPencil *>(&control))
+					box = box.withSizeKeepingCentre(box.getWidth(), juce::jmin(HEIGHT, box.getHeight()));
+				control.setBounds(box);
+			}
 		};
 		place(smaller, 40);
 		place(larger, 40);
-		place(mode, !score.isVisible() || getWidth() >= 800 ? 106 : 0);
-		place(pencil, 58);
-		place(score, 54);
-		place(flow, 50);
-		place(keep, 54);
-		place(joined, 74);
-		place(separate, 84);
+		place(mode, !painting || getWidth() >= 1210 ? 106 : 0);
+		place(score, controls);
+		place(flow, controls);
+		place(keep, controls);
+		for (auto *button : tools)
+			place(*button, toolWidth);
 		place(key, 226);
 	}
 
@@ -112,7 +167,27 @@ private:
 	static constexpr double FACTOR = 1.35;
 	PhraseSheet &sheet;
 	KeyChoice key;
-	juce::TextButton smaller{"Y -"}, larger{"Y +"}, pencil{"Draw"}, joined{"Legato"}, separate{"Staccato"};
+	void selectTool(int code)
+	{
+		selected = code;
+		if (code)
+			pencil.setToggleState(false, juce::dontSendNotification);
+		for (auto *button : nuances)
+			button->setToggleState(button->code == code, juce::dontSendNotification);
+	}
+	int selected = 0;
+	juce::TextButton smaller{"Y -"}, larger{"Y +"};
+	PaintPencil pencil{"Draw", 'D', "M2 14 L4 9 L12 1 L15 4 L7 12 Z M4 9 L7 12"};
+	PaintPencil joined{"Legato", 'L', "M1 12 Q8 -4 15 12 M1 14 L15 14"};
+	PaintPencil separate{"Staccato", 'S', "M1 9 L4 9 M7 9 L10 9 M13 9 L16 9 M2 4 L3 4 M8 4 L9 4 M14 4 L15 4"};
+	PaintPencil force{"Force", 'F', "M1 13 L3 13 L3 11 L1 11 Z M7 13 L9 13 L9 6 L7 6 Z M13 13 L15 13 L15 1 L13 1 Z"};
+	PaintPencil hardness{"Hardness", 'H', "M1 11 L7 2 L13 11 M1 14 L15 14"};
+	PaintPencil rise{"Cresc.", 'C', "M15 2 L1 8 L15 14"};
+	PaintPencil fall{"Fade", 'c', "M1 2 L15 8 L1 14"};
+	PaintPencil accent{"Accent", 'V', "M1 2 L15 6 L1 10 M5 14 L10 14"};
+	PaintPencil ghost{"Ghost", 'G', "M4 1 Q-2 8 4 15 M12 1 Q18 8 12 15 M6 8 L10 8"};
+	const std::array<PaintPencil *, 6> nuances{&force, &hardness, &rise, &fall, &accent, &ghost};
+	const std::array<PaintPencil *, 9> tools{&pencil, &joined, &separate, &force, &hardness, &rise, &fall, &accent, &ghost};
 	juce::Label mode;
 	juce::TextButton score{"Score"}, flow{"Flow"}, keep{"Keep"};
 };

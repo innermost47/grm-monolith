@@ -48,7 +48,10 @@ public:
 	void act(instrument::ClipAct act) override;
 
 private:
-	enum class Drag { None, Point, Pan, MoveEvent, Sing, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	enum class Drag { None, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	void shade(const juce::MouseEvent &e);
+	int brush = 0;
+	std::vector<float> pressures;
 	juce::Rectangle<float> plotArea() const override;
 	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;

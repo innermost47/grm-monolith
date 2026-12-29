@@ -85,7 +85,7 @@ namespace instrument
 			notes[k].note = -1; // a rest lasts for the whole written event, not just this audio block
 			if (effort > 0.0f && !active[target])
 			{
-				engine.pressSequencerKey(track, target, effort);
+				engine.pressSequencerKey(track, target, effort, note.contact);
 				busy.set(target);
 				active[target] = &note;
 				anchors[target] = key;
