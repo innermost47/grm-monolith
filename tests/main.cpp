@@ -71,6 +71,7 @@
 #include "cases/ExtremeSettingsTest.h"
 #include "cases/MeterScaleTest.h"
 #include "cases/FeelEarTest.h"
+#include "cases/FeelEnergyTest.h"
 #include "cases/SafetyNetTest.h"
 #include "cases/SceneTest.h"
 #include "cases/PatternTest.h"
@@ -212,6 +213,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ExtremeSettingsTest>());
 		runner.add(std::make_unique<MeterScaleTest>());
 		runner.add(std::make_unique<FeelEarTest>());
+		runner.add(std::make_unique<FeelEnergyTest>());
 		runner.add(std::make_unique<SafetyNetTest>());
 		runner.add(std::make_unique<SlideTest>());
 		runner.add(std::make_unique<SceneTest>());

@@ -21,7 +21,6 @@ namespace instrument
 		void hold(int key, unsigned mask, bool down, double now);
 		void pedal(unsigned mask, bool down, bool all, double now);
 		int resolve(int track, int written, unsigned playable, unsigned scale, double now, double memory);
-		float breathe(int track, float strength, float ratio, double now, double memory, double contact);
 		int last(int track) const { return voices[static_cast<std::size_t>(track)].pitch; }
 		void impulse(int listener, double force, int key, bool lift = false) { sheets[static_cast<std::size_t>(listener)].excite(force, key, lift); }
 		// What a track plays moves the sheet of everybody else.

@@ -139,12 +139,23 @@ int main(int argc, char **argv)
 		instrument::TransportState transport;
 		transport.playing = true;
 		data.feel.begin(transport, 48000.0);
-		for (int i = 0; i < 96000; ++i)
+		// Somebody plays Alpha and grows, a guitar joins, everybody stops: 38 seconds, with a part written on Gamma.
+		const double loud = options.getDoubleAttribute("hears");
+		for (int i = 0; i < 38 * 48000; ++i)
 		{
-			const double t = i / 48000.0, bright = juce::jlimit(0.15, 1.0, 1.4 - 0.7 * t);
-			const double v = options.getDoubleAttribute("hears") * (std::sin(1382.0 * t) + bright * std::sin(11058.0 * t)) / (1.0 + bright);
+			const double t = i / 48000.0;
+			if (i % 12000 == 0)
+			{
+				data.feel.accent(2, i % 48000 == 0 ? 0.8f : 0.55f);
+				if (t > 2.0 && t < 15.0)
+					data.feel.touch(60, static_cast<float>(0.25 + 0.05 * t), 1u, false);
+			}
+			const double since = std::fmod(t, 0.375);
+			const double v = t > 10.0 && t < 26.0 ? loud * std::exp(-8.0 * since) * (0.4 + 0.6 * std::sin(0.2 * (t - 10.0))) * std::sin(1382.0 * t) : 0.0;
 			data.feel.collect(0, {v, v});
-			data.feel.hear(i);
+			data.feel.hear(i % 480);
+			if (i % 480 == 479)
+				data.feel.advance(480);
 		}
 	}
 	if (options.getBoolAttribute("livePaint"))

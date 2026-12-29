@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "cases/FeelEnergyTest.h"
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "core/AttackField.h"
+#include "grm.hpp"
+#include "support/AllocationTracker.h"
+#include "support/TestConstants.hpp"
+
+namespace grmtest
+{
+	namespace
+	{
+		using namespace instrument;
+		constexpr int PLAYER = 0, FOLLOWER = 1;
+		constexpr float WRITTEN = 0.6f;
+
+		bool check(bool passed, const char *what)
+		{
+			if (!passed)
+				std::printf("    FAILED: %s\n", what);
+			return passed;
+		}
+
+		// One musician at the keys, everybody else listening, a transport that rolls.
+		class Stage
+		{
+		public:
+			explicit Stage(FeelManner how = {}, int blockSize = 256, double sampleRate = DEFAULT_SAMPLE_RATE) : manner(how), block(blockSize), rate(sampleRate)
+			{
+				transport.playing = true;
+				field->behave(manner);
+				field->begin(transport, rate);
+			}
+			void wait(double seconds)
+			{
+				due += seconds * rate;
+				while (done < static_cast<std::int64_t>(std::llround(due)))
+				{
+					const int count = static_cast<int>(std::min<std::int64_t>(block, static_cast<std::int64_t>(std::llround(due)) - done));
+					for (int i = 0; i < count; ++i)
+						field->hear(i);
+					field->advance(count);
+					done += count;
+				}
+			}
+			// Strokes of the same strength, that many per second.
+			void play(double seconds, float force, double pace = 3.0, int track = PLAYER)
+			{
+				for (int i = 0; i < static_cast<int>(std::lround(seconds * pace)); ++i)
+				{
+					field->touch(60, force, 1u << track, true);
+					wait(0.6 / pace);
+					field->touch(60, 0.0f, 1u << track, true);
+					wait(0.4 / pace);
+				}
+			}
+			double lift(int track = FOLLOWER) const { return field->lift(track); }
+			float stroke(float written = WRITTEN) const { return field->articulate(FOLLOWER, written); }
+			AttackField &operator*() { return *field; }
+			AttackField *operator->() { return field.get(); }
+
+		private:
+			std::unique_ptr<AttackField> field = std::make_unique<AttackField>();
+			TransportState transport;
+			FeelManner manner;
+			int block;
+			double rate, due = 0.0;
+			std::int64_t done = 0;
+		};
+
+		// What the energy solves is a network: three links, and the point where their tensions cancel out.
+		bool network()
+		{
+			bool ok = true;
+			for (const auto &[was, phrase, listening, rest, letting] : {std::array{0.4, 1.2, 0.5, -0.3, 0.05}, std::array{-1.0, 0.2, 0.01, 0.0, 0.9}, std::array{0.7, 0.0, 0.0, 0.0, 0.2}})
+			{
+				grm::Network links;
+				links.add_node("energy", 0.0, true);
+				const auto tie = [&](const char *name, double to, double stiffness)
+				{
+					if (stiffness > 0.0)
+						links.add_sum(name, {{"energy", 1.0}}, to, 1.0 / std::sqrt(stiffness));
+				};
+				tie("inertia", was, 1.0);
+				tie("phrase", phrase, listening);
+				tie("rest", rest, letting);
+				ok &= std::abs(links.solve()["energy"] - FeelEnergy::solve(was, phrase, listening, rest, letting)) < 1e-6;
+			}
+			return check(ok, "the energy is where the tensions of its network cancel out");
+		}
+
+		bool climb()
+		{
+			Stage soft, firm, busy, sharp;
+			soft.play(6.0, 0.2f);
+			firm.play(0.35, 0.8f);
+			const double early = firm.lift();
+			firm.play(6.0, 0.8f);
+			busy.play(6.0, 0.6f, 8.0);
+			std::printf("    a written stroke of %.2f: soft %.2f, firm %.2f, dense %.2f\n", WRITTEN, soft.stroke(), firm.stroke(), busy.stroke());
+			bool ok = check(soft.stroke() < WRITTEN - 0.1f && soft.stroke() > 0.15f, "a soft phrase lightens the strokes and never loses them");
+			ok &= check(firm.stroke() > WRITTEN + 0.1f && firm.stroke() < 0.97f, "a firm one carries them, with room left above");
+			ok &= check(busy.lift() > 0.1, "a dense phrase of even strokes carries them too");
+			ok &= check(early < 0.75 * firm.lift(), "it takes its time to climb");
+			sharp.play(6.0, 0.45f);
+			const double before = sharp.lift();
+			sharp->touch(60, 1.0f, 1u << PLAYER, true);
+			ok &= check(sharp.lift() > before + 0.5, "a frank accent takes everybody along at once");
+			Stage growing;
+			double leap = 0.0;
+			for (int i = 0; i < 40; ++i)
+			{
+				const double was = growing.lift();
+				growing->touch(60, 0.25f + 0.017f * static_cast<float>(i), 1u << PLAYER, false);
+				leap = std::max(leap, growing.lift() - was);
+				growing.wait(0.25);
+			}
+			ok &= check(leap == 0.0 && growing.lift() > 0.7, "a phrase that grows carries them without a jump");
+			ok &= check(firm->lift(PLAYER) == 0.0, "whoever plays is not carried by itself");
+			ok &= check(firm.stroke(0.3f) < firm.stroke(0.5f) && firm.stroke(0.5f) < firm.stroke(0.9f), "the nuances the composer wrote stay in order");
+			return ok;
+		}
+
+		bool glow()
+		{
+			Stage stage;
+			stage.play(60.0, 0.85f);
+			const double top = stage.lift();
+			stage.wait(2.0);
+			const double breath = stage.lift();
+			stage.wait(4.0);
+			const double held = stage.lift();
+			stage.wait(10.0);
+			const double half = stage.lift();
+			stage.wait(30.0);
+			const double end = stage.lift();
+			// The musician goes on, softly: the others do not drop with the first notes.
+			Stage calmer, colder;
+			calmer.play(40.0, 0.9f);
+			colder.play(1.5, 0.9f);
+			const double high = calmer.lift(), low = colder.lift();
+			calmer.play(1.0, 0.25f);
+			colder.play(1.0, 0.25f);
+			const double kept = calmer.lift() / high, lost = colder.lift() / low;
+			calmer.play(14.0, 0.25f);
+			std::printf("    softer for a second: %.0f %% is kept after a long climb, %.0f %% after a short one\n", 100.0 * kept, 100.0 * lost);
+			Stage brief;
+			brief.play(1.0, 0.9f);
+			const double little = brief.lift();
+			brief.wait(16.0);
+			std::printf("    after a minute of firm playing: %.2f, 2 s later %.2f, 6 s %.2f, 16 s %.2f, 46 s %.2f. After three notes: %.2f, then %.2f\n", top, breath, held, half, end, little, brief.lift());
+			bool ok = check(breath > 0.97 * top, "a breath between two phrases lets nothing fall");
+			ok &= check(held > 0.85 * top, "after a long climb there is a plateau");
+			ok &= check(half > 0.3 * top && half < 0.75 * top, "then half is lost in about the afterglow");
+			ok &= check(end < 0.05 && stage.stroke() > WRITTEN - 0.02f, "at last every stroke is as it was written");
+			ok &= check(kept > 0.6 && kept > lost + 0.1 && calmer.lift() < -0.4, "what was built up holds back the way down, then the soft phrase wins");
+			ok &= check(brief.lift() < 0.25 * little, "after three notes it comes back sooner");
+			return ok;
+		}
+
+		// Never a jump but on an accent, also when the musician comes back halfway down.
+		bool smooth()
+		{
+			Stage stage;
+			stage.play(20.0, 0.8f);
+			stage.wait(12.0);
+			double furthest = 0.0, last = stage.lift();
+			const auto follow = [&](double seconds)
+			{
+				for (int i = 0; i < static_cast<int>(seconds * 100.0); ++i)
+				{
+					stage.wait(0.01);
+					furthest = std::max(furthest, std::abs(stage.lift() - last));
+					last = stage.lift();
+				}
+			};
+			for (int i = 0; i < 12; ++i)
+			{
+				stage->touch(60, 0.62f, 1u << PLAYER, false);
+				follow(0.33);
+			}
+			follow(10.0);
+			return check(furthest < 0.03, "the musician comes back halfway down: it goes on from there");
+		}
+
+		bool sources()
+		{
+			// Louder than its own habit, whatever the habit is.
+			Stage gentle;
+			gentle.play(60.0, 0.25f);
+			const double usual = gentle.lift();
+			gentle.play(6.0, 0.5f);
+			bool ok = check(gentle.lift() > usual + 0.4 && usual > -1.2, "a gentle player who leans in is heard leaning in");
+
+			// A fixed velocity: only the density is left to speak.
+			Stage plain;
+			plain.play(20.0, 0.8f, 2.0);
+			const double calm = plain.lift();
+			plain.play(8.0, 0.8f, 9.0);
+			ok &= check(plain.lift() > calm + 0.2, "keys that all weigh the same still speak by their number");
+
+			// A chord is one stroke, whatever its number of fingers.
+			Stage one, four;
+			for (int i = 0; i < 12; ++i)
+			{
+				one->touch(60, 0.7f, 1u << PLAYER, false);
+				for (int k : {48, 60, 64, 67})
+				{
+					four->touch(k, 0.7f, 1u << PLAYER, false);
+					four.wait(0.004);
+				}
+				one.wait(0.5);
+				four.wait(0.484);
+			}
+			ok &= check(std::abs(one.lift() - four.lift()) < 0.03, "a strummed chord counts once");
+
+			// A drone is loud and says nothing. A voice that swells speaks without a single attack.
+			const auto sing = [](bool swells)
+			{
+				Stage stage;
+				for (int i = 0; i < 800; ++i)
+				{
+					const double level = swells ? 0.1 + 0.6 * (0.5 - 0.5 * std::cos(2.0 * PI * i / 400.0)) : 0.5;
+					for (int n = 0; n < 441; ++n)
+						stage->collect(0, {level * std::sin(0.05 * (441.0 * i + n)), 0.0});
+					stage.wait(0.01);
+				}
+				return std::pair(stage.lift(), stage->source(SEQ_TRACKS).presence());
+			};
+			const auto drone = sing(false), voice = sing(true);
+			std::printf("    drone: present %.2f, voice: present %.2f, lift %.2f\n", drone.second, voice.second, voice.first);
+			ok &= check(drone.second < 0.1 && voice.second > 0.5, "a held drone leads nobody, a voice that swells does");
+			return ok;
+		}
+
+		bool scores()
+		{
+			const auto line = [](Stage &stage, double seconds, float force)
+			{
+				for (int i = 0; i < static_cast<int>(seconds * 4.0); ++i)
+				{
+					stage->accent(2, i % 4 == 0 ? force + 0.15f : force);
+					stage.wait(0.25);
+				}
+			};
+			Stage alone;
+			line(alone, 20.0, 0.5f);
+			const double even = std::abs(alone.lift());
+			line(alone, 8.0, 0.8f);
+			const double crescendo = alone.lift();
+			std::printf("    a written part that goes on: %.3f, that grows: %.2f\n", even, crescendo);
+			bool ok = check(even < feel::STILL && alone.stroke(0.6f) > 0.6f, "an even part leaves the others as written, a crescendo takes them along");
+			ok &= check(alone->lift(2) == 0.0, "and not itself");
+			alone.play(6.0, 0.15f);
+			ok &= check(alone.lift() < 0.0, "a hand that plays comes before what is written");
+			return ok;
+		}
+
+		bool rests()
+		{
+			Stage stage;
+			stage->settleAt(FOLLOWER, -0.8);
+			stage.wait(40.0);
+			bool ok = check(std::abs(stage.lift() + 0.8) < 0.05 && std::abs(stage.lift(2)) < 1e-9, "beside a drone, a part comes to the level of the drone");
+			stage.play(8.0, 0.85f);
+			ok &= check(stage.lift() > 0.4, "and leaves it with the musician");
+			FeelManner flat;
+			flat.depth = 0.0;
+			Stage none(flat);
+			none.play(8.0, 1.0f);
+			ok &= check(none.stroke() == WRITTEN, "without depth, the part as it is written");
+			return ok;
+		}
+
+		bool steady()
+		{
+			const auto render = [](int block, double rate)
+			{
+				Stage stage({}, block, rate);
+				stage.play(5.0, 0.3f);
+				stage.play(4.0, 0.9f, 5.0);
+				stage.wait(7.0);
+				return stage.lift();
+			};
+			const double usual = render(256, DEFAULT_SAMPLE_RATE);
+			bool ok = check(render(1, DEFAULT_SAMPLE_RATE) == usual && render(1777, DEFAULT_SAMPLE_RATE) == usual, "the same whatever the size of the blocks");
+			ok &= check(std::abs(render(512, 96000.0) - usual) < 0.02, "and at another sample rate");
+			Stage stage;
+			AllocationTracker::begin();
+			stage.play(2.0, 0.8f);
+			stage->articulate(FOLLOWER, 0.5f);
+			ok &= check(AllocationTracker::end() == 0, "without any allocation");
+			return ok;
+		}
+	}
+
+	bool FeelEnergyTest::run()
+	{
+		bool ok = network();
+		ok &= climb();
+		ok &= glow();
+		ok &= smooth();
+		ok &= sources();
+		ok &= scores();
+		ok &= rests();
+		ok &= steady();
+		return ok;
+	}
+}

@@ -74,7 +74,7 @@ namespace
 					frames(editor);
 					for (int c = 0; c < input::COUNT; ++c)
 						active &= plan->inputLevel(c) > 0.0f;
-					active &= !ear.present() && ear.energy() == 0.0f && ear.attack(0, 1.0f) == 1.0f;
+					active &= !ear.present() && ear.energy() == 0.0f && ear.lift(0) == 0.0;
 					host.position.setIsPlaying(true);
 				}
 				const auto start = Clock::now();
@@ -83,7 +83,7 @@ namespace
 					times[b] = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
 			}
 			std::sort(times.begin(), times.end());
-			active &= ear.energy() > 0.0f && ear.attack(0, 1.0f) < 1.0f;
+			active &= ear.energy() > 0.0f && ear.lift(0) != 0.0;
 			std::printf("  Four stereo inputs, 48 kHz, 256 frames, mixer %s: median %.1f us\n", visible ? "visible" : "hidden", times[blocks / 2]);
 			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
 				active &= processor->getModulePeakL(p) > 0.f && processor->getModulePeakR(p) > 0.f;
@@ -99,7 +99,7 @@ namespace
 		}
 		frames(editor, 30);
 		processor->releaseResources();
-		return active && plan->inputLevel(0) < lit && ear.energy() == 0.0f && ear.attack(0, 1.0f) == 1.0f;
+		return active && plan->inputLevel(0) < lit && ear.energy() == 0.0f;
 	}
 
 	bool protectsSends(int rate)

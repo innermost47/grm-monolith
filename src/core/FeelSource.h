@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include "core/FeelConstants.hpp"
+
+namespace instrument
+{
+	// One source as the accompanists hear it: how firm and how busy its phrase is, against its own habits. A soft player who plays
+	// harder is louder than a hard player who plays as usual. Efforts are read as odds, so that nuances never run into a wall.
+	class FeelSource
+	{
+	public:
+		// What is expected of a source before it is known, and what of its habits counts.
+		struct Kind
+		{
+			double usual, mass; // an effort, and how many strokes that opinion is worth
+			double share;		// of its habits, against that opinion
+			double pace;		// what being busy adds, 0 when only the nuance counts
+			double phrase;		// how long a stroke is remembered, in seconds
+			double indifference; // moves smaller than this say nothing
+		};
+		static constexpr Kind HANDS{0.6, 60.0, 0.5, 0.6, feel::PHRASE, 0.0}, SOUND{0.35, 60.0, 0.5, 0.6, feel::PHRASE, 0.0},
+			SCORE{0.6, 0.0, 1.0, 0.0, 3.0 * feel::PHRASE, 0.3};
+
+		static double odds(double effort)
+		{
+			const double e = std::clamp(effort, 0.01, 0.99);
+			return std::log(e / (1.0 - e));
+		}
+		static double effort(double odds) { return 1.0 / (1.0 + std::exp(-odds)); }
+
+		explicit FeelSource(const Kind &its = HANDS) : kind(its), expected(odds(its.usual)), usual(expected), known(its.mass) {}
+
+		void forget() { *this = FeelSource(kind); }
+		// A new Play: the phrase is over, the habits stay.
+		void rest()
+		{
+			weight = mean = strokes = heard = last = 0.0;
+			struck = -1.0;
+			drift = 0.0;
+			sounding = false;
+			told = true;
+		}
+
+		// Fingers that land together are one stroke, as strong as the firmest.
+		void stroke(double at, double force, bool learns)
+		{
+			const double now = odds(force);
+			if (struck >= 0.0 && at - struck < feel::TOGETHER)
+				return amend(now);
+			if (learns && struck >= 0.0)
+				learn(last);
+			else if (known == 0.0)
+				usual = now;
+			// A silence between two phrases is a breath, not a slower hand.
+			const double gap = struck < 0.0 ? 0.0 : std::min(at - struck, feel::PHRASE), fading = std::exp(-gap / feel::PACE);
+			strokes = strokes * fading + 1.0;
+			heard = heard * fading + gap;
+			struck = at;
+			ground = weight > feel::BREATH ? std::max(mean, baseline()) : baseline();
+			told = false;
+			last = now;
+			// A surprise reopens the opinion: what came before the accent weighs less.
+			if (now - mean > feel::ACCENT)
+				weight *= feel::REOPENED;
+			weight += 1.0;
+			mean += (now - mean) / weight;
+		}
+		// The attack had not finished rising.
+		void grow(double force) { amend(odds(force)); }
+
+		// held: a key stays down. level: the effort of a sound that goes on, 0 without one. Only what moves in it speaks: a drone
+		// is loud, and says nothing.
+		void step(double dt, bool held, double level, bool learns)
+		{
+			weight *= std::exp(-dt / (held ? feel::HELD * kind.phrase : kind.phrase));
+			if (learns && weight > feel::BREATH)
+				busy *= std::exp(dt / feel::LEARNING * std::log(pace() / busy));
+			if (level <= 0.0)
+			{
+				sounding = false;
+				return;
+			}
+			const double now = odds(level);
+			if (!std::exchange(sounding, true))
+				drift = now;
+			const double moved = std::max(0.0, now - drift); // a string that dies away is not a softer phrase
+			drift += (now - drift) * (1.0 - std::exp(-dt / feel::PHRASE));
+			const double news = dt * feel::SWELL * moved / (moved + feel::SWELLING);
+			if (news <= 0.0)
+				return;
+			weight += news;
+			mean += news / weight * (now - mean);
+		}
+
+		// The energy of its phrase, 0 when it plays as it usually does, in odds of effort.
+		double push() const
+		{
+			const double moved = mean - baseline() + kind.pace * std::log(pace() / busy);
+			return std::copysign(std::max(0.0, std::abs(moved) - kind.indifference), moved);
+		}
+		// Of its last stroke alone.
+		double accent() const { return last - baseline(); }
+		// True once per stroke, when it stands out from its own phrase by that much. A phrase that grows is no string of accents.
+		bool standsOut(double by) { return !told && last - ground > by && !std::exchange(told, true); }
+		// 1 while a phrase goes on, then it fades. A source that is silent measures nothing: it does not say zero.
+		double presence() const { return std::min(1.0, weight / feel::BREATH); }
+		double habit() const { return usual; }
+
+	private:
+		double baseline() const { return expected + kind.share * (usual - expected); }
+		// Strokes per second. Before enough of them are heard, its habit fills in.
+		double pace() const { return (strokes + busy * feel::PACE_PRIOR) / (heard + feel::PACE_PRIOR); }
+		void amend(double now)
+		{
+			if (weight <= 0.0 || now <= last)
+				return;
+			if (known == 0.0)
+				usual = now;
+			mean += (now - last) / std::max(1.0, weight);
+			last = now;
+		}
+		void learn(double now)
+		{
+			known = std::min(known + 1.0, feel::HABITS);
+			usual += (now - usual) / known;
+		}
+
+		Kind kind;
+		double expected, usual, known; // the habit, in odds, and how sure of it
+		double weight = 0.0, mean = 0.0, last = 0.0, struck = -1.0;
+		double strokes = 0.0, heard = 0.0, busy = feel::USUAL_PACE;
+		double drift = 0.0, ground = 0.0; // ground: what the last stroke rises from
+		bool sounding = false, told = true;
+	};
+}

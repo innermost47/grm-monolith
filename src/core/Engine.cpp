@@ -39,6 +39,7 @@ namespace instrument
 		for (auto &compressor : voiceCompressors)
 			compressor.prepare(sr);
 		light.prepare(sr);
+		balance.prepare(sr);
 	}
 
 	void Engine::reset()
@@ -46,6 +47,7 @@ namespace instrument
 		feelClock = 0;
 		replies.fill({});
 		responding = false;
+		balance.reset();
 		if (feel)
 			feel->reset();
 		for (auto *keys : played)
@@ -235,16 +237,15 @@ namespace instrument
 								  : hasBody(i) && model.place(i).sequencerEnabled;
 	}
 
-	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) const
+	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked)
 	{
 		if (!feel || !feel->performing() || fixedPart(moduleIdx))
 			return velocity;
 		feel->accent(moduleIdx, velocity);
-		if (locked || !feel->hears(moduleIdx))
-			return velocity;
-		if (!score)
-			return feel->attack(moduleIdx, velocity);
-		return feel->articulate(moduleIdx, velocity);
+		const float effort = locked ? velocity : feel->articulate(moduleIdx, velocity);
+		if (place::isModule(moduleIdx))
+			balance.struck(moduleIdx, velocity, effort);
+		return effort;
 	}
 
 	// The sequencer has its own voice: it never steals a played note.
@@ -579,6 +580,7 @@ namespace instrument
 					listening |= model.place(t).feel ? 1u << t : 0u;
 				feel->listen(listening);
 			}
+			feel->behave(model.feel);
 			feel->begin(transport, sampleRate);
 			for (int i = 0; i < input::COUNT; ++i)
 				feel->calibrate(i, model.seat(place::FIRST_INPUT + i).listening);
@@ -837,7 +839,7 @@ namespace instrument
 		// without imposing a second clock or waiting for the next peak.
 		if (r.key >= 0)
 			liftReply(t);
-		const float strength = static_cast<float>(drive * std::sqrt(feel->intensity(t)));
+		const float strength = static_cast<float>(drive * std::sqrt(feel->drive(t).level()));
 		r.previous = r.key = note;
 		r.effort += strength * strength;
 		r.remaining = length;
@@ -874,11 +876,24 @@ namespace instrument
 		}
 	}
 
+	void Engine::weighDrones()
+	{
+		holding = 0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (score->isAudible(m) && hasBody(m))
+			{
+				const auto id = score->runningPattern(m);
+				if (((droning >> m & 1u) != 0 && model.modules[m].autoTanpura) || (acceptsStep(m) && id.valid() && score->phrases.drones(id)))
+					holding |= 1u << m;
+			}
+	}
+
 	void Engine::followTouch()
 	{
+		weighDrones();
 		for (int t = 0; t < NUM_MODULES; ++t)
 		{
-			if (feel->present(t) && acceptsStep(t) && hasBody(t) && !fixedPart(t) && score->isAudible(t))
+			if (feel->lift(t) != 0.0 && acceptsStep(t) && hasBody(t) && !fixedPart(t) && score->isAudible(t))
 			{
 				const auto id = score->runningPattern(t);
 				if (id.valid() && !score->phrases.notesLocked(id))
@@ -957,6 +972,14 @@ namespace instrument
 			if (divergence)
 				clearAfterDivergence();
 			radiateRigs(boards);
+			if (feel && feel->performing())
+			{
+				for (int m = 0; m < NUM_MODULES; ++m)
+					balance.collect(m, modules.left[m] + boards.left[m], modules.right[m] + boards.right[m]);
+				if (balance.turn(holding))
+					for (int m = 0; m < NUM_MODULES; ++m)
+						feel->settleAt(m, model.feel.restsOnDrone && (holding >> m & 1u) == 0 ? balance.rest(m) : 0.0);
+			}
 			if (ahead == 0)
 			{
 				ahead = 1 + delays.quiet(std::min(numSamples - i, Seat::MOST_AHEAD) - 1);

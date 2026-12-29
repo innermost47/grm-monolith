@@ -108,6 +108,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/ExtremeSettingsTest.cpp
     cases/MeterScaleTest.cpp
     cases/FeelEarTest.cpp
+    cases/FeelEnergyTest.cpp
     cases/SafetyNetTest.cpp
     cases/SlideTest.cpp
     cases/VoiceAllocationTest.cpp
@@ -198,6 +199,7 @@ grm_add_editor_test(StringBridgeUi)
 grm_add_editor_test(VoiceUi)
 grm_add_editor_test(DisplayUi)
 grm_add_editor_test(PhraseUi)
+grm_add_editor_test(FeelUi)
 grm_add_editor_test(StepCurveUi)
 grm_add_editor_test(PatternUi)
 grm_add_editor_test(LiveUi)

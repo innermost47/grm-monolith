@@ -91,6 +91,7 @@ namespace instrument
 		protection[i].store(locks, std::memory_order_release);
 		populated[i].store(phrase && !phrase->notes.empty(), std::memory_order_release);
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
+		holding[i].store(phrase && phrase->enabled && phrase->drone, std::memory_order_release);
 		moving[i].store(phrase && phrase->moves(), std::memory_order_release);
 		phrases[i].swap(phrase);
 		if (phrase)

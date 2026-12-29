@@ -21,7 +21,7 @@ namespace instrument
 				for (auto &x : row)
 					x.store(0.0f, std::memory_order_relaxed);
 			moving = false;
-			touch = played = phrase = weight = moment = 0.0;
+			touch = played = weight = moment = 0.0;
 		}
 
 		void excite(double force, int key, bool lift)
@@ -57,7 +57,6 @@ namespace instrument
 			}
 			else
 				moment = weight = 0.0;
-			phrase = phrase > feel::REST_ENERGY ? phrase * std::exp(-dt / recovery) : 0.0;
 			if (!moving)
 				return;
 			const double h = std::min(0.5, end * dt / compliance);
@@ -66,7 +65,6 @@ namespace instrument
 			auto &rail = curves[common];
 			if (touch > 0.0)
 			{
-				phrase = std::hypot(phrase, impulse);
 				if (played > 0.0)
 				{
 					moment += played * played;
@@ -151,14 +149,6 @@ namespace instrument
 
 		const FeelCurve &curve(int track) const { return curves[track]; }
 
-		double intensity(int track, double sustained) const
-		{
-			const auto &c = curves[track];
-			const double transient = std::max(sensitivity(touch), c.pressure);
-			const double flow = sustained > 0.0 ? std::sqrt(sensitivity(sustained) * std::max(sensitivity(sustained), phrase)) : phrase;
-			return std::tanh(std::hypot(flow, transient) * (1.0 + c.movement / (1.0 + c.movement)));
-		}
-
 	private:
 		static constexpr int end = feel::SEGMENTS, common = SEQ_TRACKS;
 		static double node(int key)
@@ -178,6 +168,6 @@ namespace instrument
 		std::array<FeelCurve, common + 1> curves{};
 		std::array<std::array<std::atomic<float>, end + 1>, common + 1> picture{};
 		bool moving = false;
-		double touch = 0.0, played = 0.0, phrase = 0.0, weight = 0.0, moment = 0.0;
+		double touch = 0.0, played = 0.0, weight = 0.0, moment = 0.0;
 	};
 }

@@ -5,6 +5,7 @@
 #include "core/CoreConstants.hpp"
 #include "models/BodyModuleParams.hpp"
 #include "models/CouplingMatrix.hpp"
+#include "models/FeelManner.hpp"
 #include "models/GesturePlan.hpp"
 #include "models/Lineup.hpp"
 #include "models/NoteMap.hpp"
@@ -36,6 +37,7 @@ namespace instrument
 		std::uint32_t rank = 0; // MixLevels::rank
 		int scene = -1;			// whose sound it is, and the instruments of its patterns
 		Lineup lineup;
+		FeelManner feel; // how the accompanists answer
 		std::array<SeatPlan, place::COUNT - NUM_MODULES> seats; // who holds the places after the modules
 		const SeatPlan &seat(int place) const { return seats[static_cast<std::size_t>(place - NUM_MODULES)]; }
 		const PlaceParams &place(int place) const { return place::isModule(place) ? modules[place] : seat(place).place; }

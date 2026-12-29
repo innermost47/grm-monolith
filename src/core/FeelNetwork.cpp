@@ -226,34 +226,4 @@ namespace instrument
 			voice.pitch = std::min(best, voice.pitch);
 		return best;
 	}
-
-	float FeelNetwork::breathe(int track, float strength, float ratio, double now, double memory, double contact)
-	{
-		auto &v = voices[track];
-		if (v.time != now)
-		{
-			const double decay = std::exp(-(now - v.time) / memory);
-			v.effort = (v.effort + v.cost) * decay;
-			v.reserve = (v.reserve + v.withheld) * decay;
-			v.time = now;
-			v.cost = v.withheld = 0.0;
-		}
-		// Effort is spent only by a real gesture. Energy left unused can carry a
-		// later accent. Compare rest and excitation in the same units as the score.
-		const double available = v.reserve / (1.0 + v.reserve);
-		const double drive = contact * available;
-		const double resistance = contact * v.effort / (1.0 + v.effort);
-		const double free = (1.0 - contact) * (1.0 - resistance);
-		const double lift = std::sqrt(contact) * free * available;
-		const double onset = strength * (ratio + recovery * drive) + recovery * lift * (1.0 - strength);
-		const double load = resistance * (1.0 - ratio);
-		// Above the written stroke, what is left of the pad is shared out: a firm hand rises without ever flattening the top.
-		const double asked = std::max(0.0, onset - load), room = 1.0 - strength;
-		const double over = room > 0.0 ? (asked - strength) / room : 0.0;
-		const double output = over > 0.0 ? strength + room * over / (1.0 + over) : std::min(asked, 1.0);
-		v.reserve = std::max(0.0, v.reserve - std::max(0.0, output - strength));
-		v.cost = std::max(v.cost, square(output));
-		v.withheld = std::max(v.withheld, std::max(0.0, strength - output));
-		return static_cast<float>(output);
-	}
 }

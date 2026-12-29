@@ -7,7 +7,6 @@ namespace instrument::feel
 {
 	// Times in seconds unless expressed in beats. Depth is a share of the written attack.
 	inline constexpr double MIN_RESPONSE = 0.72, MAX_RESPONSE = 1.6, RESPONSE_BEATS = 2.0;
-	inline constexpr float SOLO_DEPTH = 0.49f, ENSEMBLE_DEPTH = 0.13f;
 	inline constexpr double AFTERGLOW = 8.0, MEMORY = 60.0, JOIN_GAP = 0.55;
 	inline constexpr int HISTORY = 256;
 	// Segments between the two pins, integration frequency (Hz) and pitch excursion (semitones).
@@ -19,11 +18,31 @@ namespace instrument::feel
 	// Dimensionless stiffness of the written line, and the reach of a local substitution.
 	inline constexpr double WRITING = 0.18;
 	inline constexpr int REACH = 3, PARTIALS = 8;
-	inline constexpr double HOLD_DELAY = 0.18;
-	inline constexpr float HOLD = 0.55f, CONTINUATION = 0.65f, INPUT_DECAY = 0.92f;
+	inline constexpr float INPUT_DECAY = 0.92f;
 	inline constexpr double INPUT_WINDOW = 0.01, INPUT_REST = 0.09;
+	// The energy. Seconds: to reach a phrase that changes, to lose half of what a long climb left, and of a phrase in the ear. Steps per second.
+	inline constexpr double REACTION = 1.2, MOMENTUM = 16.0, PHRASE = 1.5;
+	inline constexpr int ENERGY_RATE = 100;
+	// Fingers that land within TOGETHER are one stroke. A held key is remembered HELD times longer. Below BREATH strokes in the ear,
+	// the phrase fades.
+	inline constexpr double TOGETHER = 0.03, HELD = 4.0, BREATH = 0.5;
+	// How busy: window, prior and learning in seconds, strokes per second of an unknown player, strokes that make a habit.
+	inline constexpr double PACE = 4.0, PACE_PRIOR = 2.0, LEARNING = 180.0, USUAL_PACE = 3.0, HABITS = 600.0;
+	inline constexpr double SWELL = 1.5, SWELLING = 0.3; // strokes per second a sound that swells is worth, and half of that, in odds
+	// The way back: with the momentum spent, then the plateau while it lasts, both against MOMENTUM: half is lost after exactly that
+	// long. Seconds of playing that fill or empty it.
+	inline constexpr double REST_SHARE = 3.0, PLATEAU = 2.16, WARMING = 18.0;
+	inline constexpr double HOLDING = 0.7, FULL = 0.75; // how much a full momentum holds back a phrase that softens, and the level that fills it
+	// In odds of effort: how far above the ensemble an accent must stand, the share it wins at once, and the furthest anyone goes.
+	// REOPENED: what a surprise leaves of the opinion before it.
+	inline constexpr double REOPENED = 0.25, ACCENT = 1.0, SPRING = 0.5, LIFT = 1.8;
+	inline constexpr double FAINT = 0.05;	// presence of a hand below which its score is shown instead
+	inline constexpr double STILL = 0.02;	// smaller lifts leave the stroke exactly as written
+	inline constexpr double DIAL = 0.5;		// share of its room that a knob travels at the furthest lift
+	inline constexpr double DRONE_ABOVE = 3.0, DRONE_LEAST = -60.0; // dB: a stroke over the drone it rests on, and a drone too low to count
 	inline constexpr const char *ON = "feel", *BLANK = "feel_blank"; // of each module
 	inline constexpr const char *SENSITIVITY = "feel_sensitivity", *THRESHOLD = "feel_threshold", *CURVE = "feel_curve", *TONE = "feel_tone";
+	inline constexpr const char *REACTION_ID = "feel_reaction", *AFTERGLOW_ID = "feel_afterglow", *DEPTH_ID = "feel_depth", *REST_ID = "feel_rest", *LEARNS_ID = "feel_learns";
 	inline constexpr float THRESHOLD_DB = -48.0f, MIN_DB = -72.0f;
 	inline constexpr float METER_DECAY = 0.96f; // per input window
 	// The ear: octaves from 62.5 Hz, how narrow each is, and how far under the whole sound a stroke is still heard (-26 dB).

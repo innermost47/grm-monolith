@@ -42,6 +42,9 @@ namespace instrument
 		// Whether the pattern is played from its phrase (any thread, no lock).
 		bool enabled(PatternId id) const { return playing[slot(id)].load(std::memory_order_acquire); }
 
+		// Whether that phrase is a drone: one breath, or one string, that goes on.
+		bool drones(PatternId id) const { return holding[slot(id)].load(std::memory_order_acquire); }
+
 		// Whether its curves are heard, over the steps or not.
 		bool moves(PatternId id) const { return moving[slot(id)].load(std::memory_order_acquire); }
 
@@ -57,7 +60,7 @@ namespace instrument
 		mutable std::mutex lock;
 		std::array<Shared, PatternId::COUNT> phrases;
 		std::array<std::atomic<const Phrase *>, PatternId::COUNT> live{};
-		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{}, populated{};
+		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{}, populated{}, holding{};
 		std::array<std::atomic<unsigned>, PatternId::COUNT> protection{};
 		template <int Lane> bool protectedLane(PatternId id) const
 		{

@@ -635,6 +635,16 @@ namespace instrument
 				p.push_back(ParamDef::Bool(modulePrefix(i) + feel::BLANK, "Feel On Blank Pages", false));
 				p.back().session = true;
 			}
+			{
+				const auto first = p.size();
+				p.push_back(ParamDef::Float(feel::REACTION_ID, "Reaction", 0.2f, 6.0f, static_cast<float>(feel::REACTION), "s"));
+				p.push_back(ParamDef::Float(feel::AFTERGLOW_ID, "Afterglow", 1.0f, 60.0f, static_cast<float>(feel::MOMENTUM), "s"));
+				p.push_back(ParamDef::Float(feel::DEPTH_ID, "Depth", 0.0f, 1.5f, 1.0f, ""));
+				p.push_back(ParamDef::Bool(feel::REST_ID, "Rests On The Drone", true));
+				p.push_back(ParamDef::Bool(feel::LEARNS_ID, "Learns The Touch", true));
+				for (auto i = first; i < p.size(); ++i)
+					p[i].session = true;
+			}
 			return p;
 		}();
 

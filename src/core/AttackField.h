@@ -7,11 +7,15 @@
 #include <memory>
 #include <utility>
 #include "core/PhraseTrail.h"
+#include "core/FeelEnergy.h"
+#include "core/FeelHistory.h"
 #include "core/FeelListener.h"
 #include "core/FeelNetwork.h"
+#include "core/FeelSource.h"
 #include "core/InputConstants.hpp"
 #include "core/InputEar.h"
 #include "models/FeelInput.hpp"
+#include "models/FeelManner.hpp"
 #include "models/StereoOutput.hpp"
 #include "core/MusicalScales.h"
 #include "models/TransportState.hpp"
@@ -20,17 +24,21 @@
 namespace instrument
 {
 	// Each track listens for itself, or does not. It hears what the hands, the mouse and the inputs do elsewhere, never its own part.
-	// Written attacks give context and can move a painted wave. Only live gestures lead the harmony.
+	// Written attacks give context, move a painted wave, and lead the energy when nobody plays. Only live gestures lead the harmony.
 	class AttackField
 	{
 	public:
 		static constexpr int ROOM = SEQ_TRACKS; // has no part of its own: it hears everybody
+		static constexpr int SOURCES = SEQ_TRACKS + input::COUNT;
 		static constexpr unsigned EVERYONE = (1u << SEQ_TRACKS) - 1u;
 		explicit AttackField(const std::atomic<int> *key = nullptr, const std::atomic<int> *mode = nullptr)
 			: root(key), scale(mode)
 		{
 			for (int t = 0; t <= ROOM; ++t)
 				listeners[t].sit(t);
+			for (int i = 0; i < input::COUNT; ++i)
+				sources[SEQ_TRACKS + i] = FeelSource(FeelSource::SOUND);
+			scores.fill(FeelSource(FeelSource::SCORE));
 		}
 		bool enabled() const { return listening.load() != 0; }
 		bool hears(int track) const { return track == ROOM ? enabled() : (listening.load() >> track & 1u) != 0; }
@@ -54,10 +62,12 @@ namespace instrument
 					{
 						listeners[t].reset();
 						network.forget(t);
-						answered[t] = -1.0;
+						energies[t].reset(rests[t]);
 						if (t < static_cast<int>(dials.size())) // an audio input has no knobs of force
 							dials[t].clear();
 					}
+			if (playing && !active)
+				history->clear(); // the last Play stays in sight until the next one
 			active = playing;
 			sampleRate = rate;
 			for (auto &ear : ears)
@@ -78,11 +88,15 @@ namespace instrument
 				listener.reset();
 			for (auto &row : *trails)
 				row.clear();
-			written.fill({});
-			previous.fill({});
-			answered.fill(-1.0);
+			for (auto &source : sources)
+				source.rest();
+			for (auto &score : scores)
+				score.rest();
+			for (int t = 0; t <= ROOM; ++t)
+				energies[t].reset(rests[t]);
 			held = 0;
-			samples = measured = 0;
+			samples = measured = steps = 0;
+			levels.fill(0.0f);
 			for (auto &ear : ears)
 				ear.reset();
 			for (auto &meter : meters)
@@ -97,10 +111,15 @@ namespace instrument
 
 		void advance(int count)
 		{
+			settle(samples + count);
 			samples += count;
 			quarter += count * tempo / sampleRate;
 			clock.store(now(), std::memory_order_relaxed);
 		}
+
+		void behave(const FeelManner &how) { manner = how; }
+		// Where the strokes of a track settle when nobody leads: 0 as written, or beside a drone.
+		void settleAt(int track, double odds) { rests[track] = odds; }
 
 		void calibrate(int strip, FeelInput setting) { settings[strip] = setting; }
 		float meter(int strip) const { return meters[strip].load(std::memory_order_relaxed); }
@@ -125,6 +144,8 @@ namespace instrument
 				phase -= sampleRate;
 				network.travel(response);
 			}
+			if (active)
+				settle(samples + offset);
 			if (++measured < window)
 				return;
 			measured = 0;
@@ -141,6 +162,14 @@ namespace instrument
 				tints[i].store(one.colour, std::memory_order_relaxed);
 				if (!active)
 					continue;
+				levels[i] = one.level;
+				if (one.stroke > 0.0f)
+					strike(SEQ_TRACKS + i, now() + offset / sampleRate, one.stroke);
+				else if (one.growth > 0.0f)
+				{
+					sources[SEQ_TRACKS + i].grow(one.growth);
+					carry(SEQ_TRACKS + i);
+				}
 				heard.level = std::max(heard.level, one.level);
 				heard.stroke = std::max(heard.stroke, one.stroke);
 				heard.growth = std::max(heard.growth, one.growth);
@@ -166,6 +195,9 @@ namespace instrument
 			if (strength > 0.0f)
 			{
 				impulse(now(), strength, quarter, tracks, pitched ? note : -1);
+				for (int t = 0; t < SEQ_TRACKS; ++t)
+					if ((tracks >> t & 1u) != 0)
+						strike(t, now(), strength);
 				if (pitched)
 					network.excite(note, strength, now(), tracks);
 			}
@@ -223,61 +255,10 @@ namespace instrument
 		// A written attack, as it was written: it moves the others, whether its own track listens or not.
 		void accent(int track, float strength)
 		{
-			if (active && strength > 0.0f)
-				network.accent(track, strength);
-		}
-
-		float attack(int track, float strength)
-		{
-			if (!active || !hears(track))
-				return strength;
-			const auto &listener = listeners[track];
-			const auto &hand = listener.last();
-			const auto t = static_cast<std::size_t>(track);
-			if (written[t].start != now())
-			{
-				previous[t] = written[t];
-				written[t] = {now(), -1.0, quarter, strength};
-			}
-			else
-				written[t].strength = std::max(written[t].strength, strength);
-
-			// A single tap answers once. A connected phrase leaves a lighter wake between accents.
-			const double age = now() - hand.start;
-			if (hand.start < 0.0 || age <= 0.0)
-				return strength;
-			if (answered[t] == now())
-				return std::min(1.0f, strength * ratios[t]);
-			const bool first = answered[t] <= hand.start;
-			answered[t] = now();
-			ratios[t] = 1.0f;
-			const float tail = remaining(age);
-			const float sustain = listener.holds(held) && age >= feel::HOLD_DELAY ? feel::HOLD * hand.strength : 0.0f;
-			const float sound = input.load(std::memory_order_relaxed);
-			float pressure = std::max(sustain, sound * feel::CONTINUATION);
-			if (first)
-			{
-				pressure = std::max(pressure, tail * hand.strength);
-			}
-			else if (listener.connected())
-				pressure = std::max(pressure, tail * hand.strength * feel::CONTINUATION);
-			if (pressure <= 0.0f)
-				return strength;
-			float space = 1.0f;
-			for (std::size_t i = 0; i < written.size(); ++i)
-				if (i != t)
-				{
-					const auto &other = written[i].start == now() ? previous[i] : written[i];
-					space *= 1.0f - other.strength * remaining(now() - other.start);
-				}
-			const float depth = feel::SOLO_DEPTH + feel::ENSEMBLE_DEPTH * (1.0f - space);
-			ratios[t] = 1.0f - depth * std::clamp(pressure, 0.0f, 1.0f);
-			if (strength > 0.0f)
-			{
-				const double contact = listener.connected() || sustain > 0.0f || sound > 0.0f ? pressure : 0.0;
-				ratios[t] = network.breathe(track, strength, ratios[t], now(), response, contact) / strength;
-			}
-			return strength * ratios[t];
+			if (!active || strength <= 0.0f)
+				return;
+			network.accent(track, strength);
+			scores[track].stroke(now(), strength, true);
 		}
 
 		double time() const { return clock.load(std::memory_order_relaxed); }
@@ -287,49 +268,25 @@ namespace instrument
 		// accents can move a curve, never extend the window or start a reply.
 		bool present(int track = ROOM) const { return active && hears(track) && listeners[track].present(now(), response, held); }
 
-		double intensity(int track) const
-		{
-			const auto &listener = listeners[track];
-			const double sustain = listener.holds(held) ? listener.last().strength : input.load(std::memory_order_relaxed);
-			return network.membrane(track).intensity(track, sustain);
-		}
+		// How far from the written nuance the strokes of a track are carried, in odds of effort: 0 leaves them as they are.
+		double lift(int track = ROOM) const { return active && hears(track) ? manner.depth * energies[track].odds() : 0.0; }
+		const FeelEnergy &drive(int track = ROOM) const { return energies[track]; }
+		const FeelSource &source(int s) const { return sources[s]; }
+		const FeelSource &score(int track) const { return scores[track]; }
+		const FeelHistory &past() const { return *history; }
 
-		double influence(int track) const
+		// Every nuance the composer wrote keeps its place among the others: nothing is flattened, nothing falls to silence.
+		float articulate(int track, float written) const
 		{
-			const auto &listener = listeners[track];
-			return !present(track) ? 0.0 : listener.holds(held) ? 1.0 : remaining(now() - listener.gesture().start);
-		}
-
-		// A written part has a resting dynamic of its own. As the hand
-		// withdraws it returns to that dynamic, including across loop seams.
-		float articulate(int track, float writtenForce)
-		{
-			if (!active || !hears(track) || writtenForce <= 0.0f)
-				return writtenForce;
-			const auto &curve = network.membrane(track).curve(track);
-			const double pressure = intensity(track);
-			const double yield = network.yield();
-			const double bend = std::tanh(curve.position[feel::SEGMENTS / 2]);
-			const double rest = 1.0 + yield * bend;
-			const double level = yield + pressure * (1.0 + yield);
-			const double mix = influence(track);
-			const double ratio = rest + mix * (level - rest);
-			return std::clamp(network.breathe(track, writtenForce,
-				static_cast<float>(ratio), now(), response, mix * pressure),
-				static_cast<float>(yield) * writtenForce, 1.0f);
+			const double carried = lift(track);
+			return written <= 0.0f || std::abs(carried) < feel::STILL ? written : static_cast<float>(FeelSource::effort(FeelSource::odds(written) + carried));
 		}
 
 		std::array<FeelMotion, NUM_MODULES> dials{};
 		void conduct(int track, bool force, bool hardness)
 		{
-			const auto &curve = network.membrane(track).curve(track);
-			const double bend = curve.curvature / (1.0 + curve.curvature);
-			// Current touch can pull the voice back even while a previous
-			// accent still rings in the sheet. No fixed velocity threshold.
-			const double pressure = std::sqrt(listeners[track].last().strength * intensity(track));
-			const double pull = influence(track) * (2.0 * pressure - 1.0);
-			const double contact = pull * (network.releaseShare() + network.yield() * bend);
-			dials[track].aim(force ? pull : 0.0, hardness ? std::clamp(contact, -1.0, 1.0) : 0.0);
+			const double pull = feel::DIAL * std::tanh(lift(track));
+			dials[track].aim(force ? pull : 0.0, hardness ? pull : 0.0);
 		}
 		const FeelListener &listener(int track) const { return listeners[track]; }
 		std::uint64_t stamp() const { return revision; } // of the last gesture, whoever hears it
@@ -341,6 +298,68 @@ namespace instrument
 		AttackMoment trace(int track, int note) const { return trail(track).last(note); }
 
 	private:
+		void strike(int s, double at, double force)
+		{
+			sources[s].stroke(at, force, manner.learns);
+			carry(s);
+		}
+
+		// A frank accent takes the others along at once.
+		void carry(int s)
+		{
+			if (sources[s].standsOut(feel::ACCENT))
+				for (int t = 0; t <= ROOM; ++t)
+					if (t != s)
+						energies[t].accent(sources[s].accent());
+		}
+
+		// The energies move on a grid of their own, that no block size can shift.
+		void settle(std::int64_t sample)
+		{
+			if (!active)
+				return;
+			constexpr double dt = 1.0 / feel::ENERGY_RATE;
+			for (; static_cast<double>(steps + 1) * sampleRate <= static_cast<double>(sample) * feel::ENERGY_RATE; ++steps)
+			{
+				for (int s = 0; s < SOURCES; ++s)
+					sources[s].step(dt, s < SEQ_TRACKS && (held >> s & 1u) != 0, s < SEQ_TRACKS ? 0.0 : levels[s - SEQ_TRACKS], manner.learns);
+				for (auto &score : scores)
+					score.step(dt, false, 0.0, true);
+				for (int t = 0; t <= ROOM; ++t)
+				{
+					FeelEnergy::Call live, score;
+					for (int s = 0; s < SOURCES; ++s)
+						if (s != t)
+							live.add(sources[s].push(), sources[s].presence());
+					for (int s = 0; s < SEQ_TRACKS; ++s)
+						if (s != t)
+							score.add(scores[s].push(), scores[s].presence());
+					energies[t].step(dt, live, score, rests[t], manner);
+				}
+				if (steps % (feel::ENERGY_RATE / FeelHistory::RATE) == 0)
+					remember();
+			}
+		}
+
+		void remember()
+		{
+			FeelHistory::Moment moment;
+			const auto level = [](double push) { return static_cast<float>(0.5 + 0.5 * std::tanh(push / feel::LIFT)); };
+			for (int s = 0; s < SOURCES; ++s)
+			{
+				moment.written[s] = s < SEQ_TRACKS && sources[s].presence() < feel::FAINT && scores[s].presence() > 0.0;
+				const auto &heard = moment.written[s] ? scores[s] : sources[s];
+				moment.push[s] = level(heard.push());
+				moment.presence[s] = static_cast<float>(heard.presence());
+			}
+			for (int t = 0; t <= ROOM; ++t)
+			{
+				moment.energy[t] = static_cast<float>(energies[t].level());
+				moment.reserve[t] = static_cast<float>(energies[t].reserve());
+			}
+			history->write(moment);
+		}
+
 		// Those for whom the last finger just left.
 		void unwind(unsigned before)
 		{
@@ -380,23 +399,23 @@ namespace instrument
 		}
 
 		double now() const { return static_cast<double>(samples) / sampleRate; }
-		float remaining(double age) const
-		{
-			const double x = std::clamp(age / response, 0.0, 1.0);
-			return static_cast<float>(1.0 - x * x * x);
-		}
-
 		using Trails = std::array<PhraseTrail, SEQ_TRACKS>;
 		const std::atomic<int> *root, *scale;
 		FeelNetwork network;
+		std::unique_ptr<FeelHistory> history = std::make_unique<FeelHistory>();
 		std::unique_ptr<Trails> trails = std::make_unique<Trails>();
 		std::atomic<unsigned> listening{EVERYONE}, changed{0};
 		std::atomic<bool> renew{true};
 		std::atomic<double> clock{0.0};
 		std::atomic<float> input{0.0f};
-		std::array<AttackMoment, SEQ_TRACKS> written{}, previous{};
-		std::array<double, SEQ_TRACKS> answered{};
-		std::array<float, SEQ_TRACKS> ratios{};
+		std::array<FeelSource, SOURCES> sources{}; // the hands on each track, then each audio input
+		std::array<FeelSource, SEQ_TRACKS> scores{}; // what is written on each track
+		std::array<FeelEnergy, SEQ_TRACKS + 1> energies{};
+		std::array<double, SEQ_TRACKS + 1> rests{};
+		std::array<float, input::COUNT> levels{};
+		std::int64_t steps = 0;
+		FeelManner manner;
+		std::atomic<bool> forgetting{false};
 		std::array<FeelListener, SEQ_TRACKS + 1> listeners{};
 		std::uint64_t revision = 0;
 		bool active = false;

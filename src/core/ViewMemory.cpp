@@ -55,6 +55,7 @@ namespace instrument
 			real("roomX", s.room.x, -FARTHEST, FARTHEST);
 			real("roomY", s.room.y, -FARTHEST, FARTHEST);
 			flag("pagesFollow", s.pagesFollow);
+			flag("feelFollows", s.feelFollows);
 			flag("curvesHidden", s.curvesHidden);
 			flag("trackDetail", s.trackDetail);
 			flag("phraseWhole", s.phraseWhole);

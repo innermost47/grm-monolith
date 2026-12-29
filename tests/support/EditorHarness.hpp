@@ -82,6 +82,18 @@ namespace grmtest::editor
 		return findVisible<juce::TextButton>(parent, [&](const auto &item) { return item.getButtonText() == caption; });
 	}
 
+	inline bool loadInstrument(GrmMonolithAudioProcessor &processor, const juce::String &name)
+	{
+		auto &presets = processor.getPresetManager();
+		for (int i = 0; i < presets.programCount(); ++i)
+			if (instrument::PresetManager::titleOf(presets.programName(i)) == name)
+			{
+				processor.edits().choosePreset(i);
+				return true;
+			}
+		return false;
+	}
+
 	inline void set(juce::AudioProcessorValueTreeState &state, const juce::String &id, float value)
 	{
 		auto &p = *state.getParameter(id);

@@ -439,7 +439,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/Popover.cpp
     src/widgets/GestureTabs.cpp
     src/widgets/GesturesPage.cpp
+    src/widgets/FeelCalibration.cpp
     src/widgets/FeelPage.cpp
+    src/widgets/FeelScope.cpp
     src/widgets/ModuleDisc.cpp
     src/widgets/ModuleFold.cpp
     src/widgets/IconButton.cpp

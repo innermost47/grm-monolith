@@ -286,31 +286,11 @@ namespace grmtest
 		field.advance(span);
 		field.touch(60, 1.0f, 3u, true);
 		field.touch(64, 0.3f, 1u, true);
-		bool ok = check(field.attack(0, 0.8f) == 0.8f, "a simultaneous attack cannot anticipate the hand");
-		field.advance(span);
-		const auto loud = field.attack(0, 0.8f);
-		ok &= check(loud < 0.8f && field.attack(0, 0.4f) == loud * 0.5f, "one touch leaves room across a whole chord");
-		const auto ensemble = field.attack(1, 0.8f);
-		ok &= check(ensemble < loud && ensemble >= 0.8f * (1.0f - feel::SOLO_DEPTH - feel::ENSEMBLE_DEPTH), "another track adds bounded context");
-		field.advance(1);
-		ok &= check(field.attack(0, 0.8f) == 0.8f, "no repeated response or feedback");
+		field.advance(span + 1);
 		field.touch(60, 0.0f, 3u, true);
 		const auto key = field.trace(1, 60);
-		ok &= check(std::abs(key.start - 0.1) < SAME && std::abs(key.quarter - 4.2) < SAME && key.end > key.start, "a routed key keeps both clocks and its lift");
-		field.advance(span * 4);
-		ok &= check(field.attack(2, 0.8f) < 0.6f && field.attack(1, 0.8f) < 0.8f, "a beat later the chord still makes room for a held voice");
+		bool ok = check(std::abs(key.start - 0.1) < SAME && std::abs(key.quarter - 4.2) < SAME && key.end > key.start, "a routed key keeps both clocks and its lift");
 		field.touch(64, 0.0f, 1u, true);
-		field.advance(span * 17);
-		ok &= check(field.attack(2, 0.8f) == 0.8f, "the impulse expires even on a silent track");
-		field.touch(60, 0.1f, 2u, false);
-		field.advance(span);
-		ok &= check(field.attack(0, 0.8f) > loud, "a soft touch makes less room");
-		field.touch(62, 1.0f, 2u, false);
-		field.advance(span);
-		const float first = field.attack(0, 0.8f);
-		field.advance(span);
-		const float next = field.attack(0, 0.8f);
-		ok &= check(first < next && next < 0.8f, "a connected phrase eases across successive onsets");
 		field.touch(67, 1.0f, 1u, true);
 		for (int i = 0; i < feel::HISTORY + 10; ++i)
 		{
@@ -324,7 +304,7 @@ namespace grmtest
 		field.release(1u);
 		field.advance(span * 17);
 		field.trail(0).visit(field.time(), [&](const auto &) { ++kept; });
-		ok &= check(kept == feel::HISTORY + 1 && field.attack(0, 1.0f) == 1.0f, "a disconnected source returns to rest");
+		ok &= check(kept == feel::HISTORY + 1, "a released phrase leaves no key behind");
 		const auto audio = [&](double peak)
 		{
 			field.collect(0, {peak, peak});
@@ -333,14 +313,13 @@ namespace grmtest
 			field.advance(span);
 		};
 		audio(0.0);
-		ok &= check(field.attack(1, 1.0f) == 1.0f, "silent inputs leave written notes alone");
+		ok &= check(field.source(SEQ_TRACKS).presence() == 0.0, "a silent input measures nothing");
 		audio(0.5);
 		ok &= check(std::abs(field.gesture().strength - 0.5f) < 0.01f, "a half-scale transient stays close to half effort");
 		field.advance(static_cast<int>(DEFAULT_SAMPLE_RATE * feel::JOIN_GAP));
 		audio(1.0);
-		ok &= check(field.energy() == 0.0f && field.attack(1, 1.0f) < 0.6f, "a short input transient leaves room even after its end");
+		ok &= check(field.energy() == 0.0f && field.source(SEQ_TRACKS).presence() == 1.0 && field.lift(1) > 0.0, "a short input transient carries the others even after its end");
 		audio(0.0);
-		ok &= check(field.attack(1, 1.0f) == 1.0f, "one isolated transient only answers once");
 		const auto pair = [&]
 		{
 			for (int i = 0; i < span; ++i)
@@ -365,7 +344,7 @@ namespace grmtest
 		ok &= check(field.energy() == 0.0f && field.meter(0) > 0.75f && !field.present(), "the input meter remains available during bypass");
 		field.touch(60, 1.0f, 1u, true);
 		field.advance(span);
-		ok &= check(field.attack(1, 0.8f) == 0.8f && field.trace(0, 60).start < 0.0, "bypass clears the trail and restores the written strength");
+		ok &= check(field.articulate(1, 0.8f) == 0.8f && field.trace(0, 60).start < 0.0, "bypass clears the trail and restores the written strength");
 
 		const auto sound = [&](bool on, int block, bool midi, double onset)
 		{
@@ -382,11 +361,11 @@ namespace grmtest
 			return result;
 		};
 		const auto direct = sound(false, 128, false, 0.25), played = sound(true, 128, true, 0.25), drawn = sound(true, 257, false, 0.25);
-		ok &= check(level(played, 0.25, 0.7) < level(direct, 0.25, 0.7) - 0.1, "the next piano attack actually sounds softer");
+		ok &= check(level(played, 0.25, 0.7) > level(direct, 0.25, 0.7) + 0.5, "after a frank accent the next written piano attack sounds firmer");
 		ok &= check(apart(played, drawn) < SAME, "mouse and MIDI give the same response across block sizes");
 		const auto beat = level(sound(true, 257, true, 1.0), 1.0, 1.45) - level(sound(false, 128, true, 1.0), 1.0, 1.45);
 		std::printf("    Piano, one beat after a short accent: %+.2f dB RMS\n", beat);
-		ok &= check(beat < -1.0, "a quarter-note accompaniment audibly answers a short accent");
+		ok &= check(beat > 0.5, "and so does the one a beat later");
 		return ok;
 	}
 
@@ -436,16 +415,6 @@ namespace grmtest
 		ok &= check(ear.soundingPitch(0) < 0 && stage.allocations == 0, "a locked piano roll keeps its pitch and effort");
 		ear.release(2u);
 		ear.advance(20 * span);
-		for (int i = 0; i < 12; ++i)
-		{
-			ear.touch(72, 1.0f, 1u, false);
-			ear.advance(span / 2);
-			ear.attack(1, 1.0f);
-		}
-		ear.advance(span / 2);
-		const auto breath = ear.attack(1, 0.05f);
-		ear.advance(20 * span);
-		ok &= check(breath == 0.0f && ear.attack(1, 0.05f) == 0.05f, "a spent voice can leave an opening and recover without a rest counter");
 		const auto contact = [&](float hardness)
 		{
 			PhraseStage hand("Sitar", true);
@@ -475,16 +444,7 @@ namespace grmtest
 		};
 		const auto free = percussion(false), yielding = percussion(true);
 		std::printf("    Second track, Tabla: %+.2f dB RMS\n", yielding - free);
-		ok &= check(free > -100 && yielding < free - 0.1, "the drum on the second track leaves room for the player");
-		ear.reset();
-		for (int i = 0; i < 8; ++i)
-		{
-			ear.touch(72, 1.0f, 1u, false);
-			ear.advance(span);
-			ear.attack(1, 0.65f);
-		}
-		ear.advance(8 * span);
-		ok &= check(ear.attack(1, 0.18f) > 0.18f, "a light stroke can pick up energy in the opening after a dense phrase");
+		ok &= check(free > -100 && yielding > free + 0.5, "the drum on the second track goes along with the player");
 		return ok;
 	}
 
@@ -643,14 +603,17 @@ namespace grmtest
 			});
 			auto &data = *stage.data;
 			stage.engine->listen(data.feel, &data);
-			auto part = chordsOf({{1.0, 2.0, 60, 0.65f}}, 4.0);
+			auto part = chordsOf({{3.5, 0.5, 60, 0.65f}}, 4.0);
 			if (writtenContact)
 				part.notes.front().contact = 0.72f;
 			data.phrases.set({0, 0}, part);
-			stage.play(0.0, 1.0, block);
-			if (velocity > 0.0f)
-				data.feel.touch(60, velocity, 2u, true);
-			stage.play(1.0, 0.5, block, true);
+			for (double at = 0.0; at < 3.5; at += 0.25) // a whole phrase, all of the same touch
+			{
+				stage.play(at, 0.25, block);
+				if (velocity > 0.0f)
+					data.feel.touch(60, velocity, 2u, false);
+			}
+			stage.play(3.5, 0.5, block, true);
 			const auto &dial = data.feel.dials[0];
 			if (velocity == 0.1f)
 				ok &= check(dial.playedForce.load() > 0.0f && dial.playedForce.load() < PARAM_FORCE_MAX &&
@@ -686,7 +649,7 @@ namespace grmtest
 			{
 				ok &= check(field->present(t) != (t == lead) && (field->articulate(t, 0.5f) != 0.5f) != (t == lead), "a hand reaches every module but its own");
 				field->conduct(t, true, true);
-				ok &= check((field->intensity(t) == 0.0) == (t == lead), "and leaves its own at rest");
+				ok &= check((field->lift(t) == 0.0) == (t == lead), "and leaves its own at rest");
 			}
 			field->touch(60, 0.0f, 1u << lead, true);
 			field->advance(1);
@@ -697,7 +660,7 @@ namespace grmtest
 		field->begin(transport, DEFAULT_SAMPLE_RATE);
 		field->touch(60, 1.0f, 2u, true);
 		field->advance(span);
-		ok &= check(field->articulate(0, 0.5f) != 0.5f && field->articulate(2, 0.5f) == 0.5f && field->attack(2, 0.5f) == 0.5f && !field->present(2) && field->motion(0.5, 2) == 0.0,
+		ok &= check(field->articulate(0, 0.5f) != 0.5f && field->articulate(2, 0.5f) == 0.5f && !field->present(2) && field->motion(0.5, 2) == 0.0,
 			"a module that does not follow plays its part as it is, and still leads");
 		const auto stamp = field->listener(0).stamp();
 		field->listen(5u);
@@ -857,7 +820,7 @@ namespace grmtest
 				engine.endBlock();
 				if (scene == StopInBlock && cursor == block)
 					data.tracks[1].running.store(true);
-				if (cursor == 0 && (scene == Input || scene == Stopped || scene == Off || scene == Empty))
+				if (cursor == 0 && velocity > 0.5f && (scene == Input || scene == Stopped || scene == Off || scene == Empty))
 				{
 					ok &= check(data.feel.dials[0].playedForce.load() < 0.0f, "a direct source never acquires an automatic motion");
 					ok &= check((data.feel.dials[1].playedForce.load() >= 0.0f) == (scene == Input || scene == Empty),

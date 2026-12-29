@@ -7,6 +7,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "core/CoreConstants.hpp"
 #include "core/AudioInput.h"
+#include "core/FeelBalance.h"
 #include "core/KeyboardVoices.h"
 #include "core/KeyDelay.h"
 #include "core/LightMeter.h"
@@ -56,7 +57,7 @@ namespace instrument
 		int accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy = {}) const;
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked = false); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
-		float writtenEffort(int moduleIdx, float velocity, bool locked) const;
+		float writtenEffort(int moduleIdx, float velocity, bool locked);
 		void pressSequencerKey(int moduleIdx, int noteNum, float velocity, float contact = static_cast<float>(SEQ_ARTICULATION_INHERIT));
 		void releaseSequencerKey(int moduleIdx, int noteNum);
 		int strokeGroup(int i, int key) const
@@ -189,6 +190,9 @@ namespace instrument
 		LightMeter light;
 		int blockSamples = 0;
 		AttackField *feel = nullptr;
+		FeelBalance balance; // of the strokes with the drones
+		unsigned holding = 0; // the modules that hold a drone now, one bit each
+		void weighDrones();
 		const SequencerData *score = nullptr;
 		std::array<FeelReply, SEQ_TRACKS> replies{};
 		int feelClock = 0;
