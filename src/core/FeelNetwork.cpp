@@ -59,12 +59,29 @@ namespace instrument
 		}
 	}
 
-	double FeelNetwork::relation(int key, int hand, int centre, unsigned occupied) const
+	unsigned FeelNetwork::heldChord() const
 	{
-		const int degree = wrap(key - hand);
+		unsigned result = 0;
+		for (std::size_t k = 0; k < fingers.size(); ++k)
+			if (fingers[k] | sustained[k])
+				result |= 1u << (k % octave);
+		return result;
+	}
+
+	double FeelNetwork::relation(int key, int hand, int centre, unsigned occupied, unsigned chord) const
+	{
 		const double reach = square((key - centre) / static_cast<double>(octave));
-		const double crowd = (occupied & (1u << wrap(key))) ? 1.0 : 0.0;
-		return reach + strain[degree] + crowd - resonance[degree];
+		const double crowd = (occupied & (1u << wrap(key))) ? 1.0 + compliance : 0.0;
+		if (!chord)
+			chord = 1u << wrap(hand);
+		double energy = 0.0;
+		for (int k = 0; k < octave; ++k)
+			if (chord & (1u << k))
+			{
+				const auto degree = wrap(key - k);
+				energy += strain[degree] - resonance[degree];
+			}
+		return reach + crowd + energy;
 	}
 
 	void FeelNetwork::reset()

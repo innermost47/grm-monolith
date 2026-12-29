@@ -26,7 +26,8 @@ namespace instrument
 		void impulse(double effort, bool written);
 		void travel(double memory);
 		double motion(double fraction) const;
-		double relation(int key, int hand, int centre, unsigned occupied) const;
+		double relation(int key, int hand, int centre, unsigned occupied, unsigned chord) const;
+		unsigned heldChord() const;
 		double yield() const { return compliance; }
 		double releaseShare() const { return recovery; }
 

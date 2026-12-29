@@ -543,7 +543,8 @@ namespace grmtest
 	{
 		using namespace instrument;
 		bool ok = true;
-		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Playing, Input, Layer };
+		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Playing, Input, Layer,
+			Written, WrittenChord, Halt, Overdub, Released, Quick, Dense, Chord, Spread };
 		const auto listen = [&](Scene scene, int block, float velocity = 0.9f)
 		{
 			PhraseStage stage(scene == Drum ? "Tabla" : "Piano", false, [&](Settings &settings)
@@ -568,7 +569,7 @@ namespace grmtest
 				data.phrases.set({0, 1}, line);
 			}
 			TransportState transport;
-			transport.playing = scene == Playing;
+			transport.playing = scene == Playing || scene == Written || scene == WrittenChord || scene == Halt || scene == Overdub;
 			const int total = static_cast<int>(QUARTER * 2.0);
 			std::array<std::vector<float>, NUM_MODULES> tracks;
 			for (auto &row : tracks)
@@ -585,12 +586,18 @@ namespace grmtest
 					buses.placeLeft[t] = tracks[t].data() + cursor;
 				if (scene == Cancel && cursor == block)
 					data.feel.enable(false);
+				if (scene == Halt && cursor == block)
+					transport.playing = false;
 				if (transport.playing)
 					transport.ppq = cursor / QUARTER;
 				engine.beginBlock(transport);
 				if (cursor == 0)
 				{
-					if (scene == Preview)
+					if (scene == Written || scene == Halt)
+						engine.triggerSequencerModule(0, 60, velocity);
+					else if (scene == WrittenChord)
+						engine.pressSequencerKey(0, 60, velocity);
+					else if (scene == Preview)
 						engine.ask(0, 60, velocity, {});
 					else if (scene == Input)
 						for (int i = 0; i < static_cast<int>(DEFAULT_SAMPLE_RATE * feel::INPUT_WINDOW); ++i)
@@ -600,12 +607,28 @@ namespace grmtest
 						const unsigned sources = scene == Layer ? 3u : 1u;
 						data.feel.touch(60, velocity, sources, true, scene != Drum);
 						engine.noteOn(60, velocity, sources);
+						if (scene == Chord)
+							data.feel.touch(66, velocity, sources, true);
 					}
 				}
+				if (scene == Overdub && cursor == block)
+					engine.triggerSequencerModule(0, 67, 1.0f);
+				if (scene == Spread && cursor == 4 * block)
+				{
+					data.feel.touch(66, velocity, 1u, true);
+					ok &= check(data.feel.relations().heldChord() == (1u | (1u << 6)), "a spread chord still has two voices");
+				}
+				if ((scene == Released && cursor == 180 * block) || (scene == Quick && cursor == block))
+				{
+					data.feel.touch(60, 0.0f, 1u, true);
+					engine.noteOff(60, -1.0f, 1u);
+				}
+				if (scene == Dense && cursor > 0 && (cursor / block) % 12 == 0)
+					data.feel.touch(60, velocity, 1u, false);
 				engine.renderRange(buses, 0, count);
 				engine.endBlock();
 			}
-			ok &= check(AllocationTracker::end() == 0 && data.feel.trace(1, 60).start < (scene == Layer ? 1.0 : 0.0),
+			ok &= check(AllocationTracker::end() == 0 && (scene == Layer ? data.feel.trace(1, 60).start == 0.0 : data.feel.trace(1, 60).start < 0.0),
 				"live answers do not allocate or become fresh MIDI");
 			return tracks;
 		};
@@ -628,6 +651,18 @@ namespace grmtest
 			"preview and isolated input can both wake another instrument");
 		ok &= check(level(listen(Layer, 128)[2], 0.0, 2.0) > -85.0 && level(listen(Empty, 128, 0.25f)[1], 0.0, 2.0) < level(empty[1], 0.0, 2.0),
 			"a layered input reaches a third instrument and the response follows touch");
+		const auto written = listen(Written, 128), poly = listen(WrittenChord, 257);
+		ok &= check(level(written[1], 0.0, 2.0) > -85.0 && level(poly[2], 0.0, 2.0) > -85.0 &&
+			apart(written[1], listen(Written, 257)[1]) < SAME, "steps and rolls wake free instruments without a performer or a block clock");
+		ok &= check(apart(off[1], listen(Halt, 128)[1]) < SAME, "stopping discards a pending written answer");
+		ok &= check(apart(empty[1], listen(Overdub, 128)[1]) < SAME, "a written attack cannot distract a hand in the foreground");
+		const auto quick = listen(Quick, 128), released = listen(Released, 128);
+		ok &= check(apart(empty[1], quick[1]) < SAME && apart(empty[1], released[1], 1.0) > SAME,
+			"a short tap keeps its attack while a long gesture releases stored energy");
+		const auto dense = listen(Dense, 128), chord = listen(Chord, 128);
+		ok &= check(apart(empty[2], dense[2]) > SAME && apart(empty[2], chord[2]) > SAME,
+			"neither the upper note of a chord nor the rhythm of the hand is ignored");
+		ok &= check(apart(empty[2], listen(Spread, 128)[2]) > SAME, "the later finger influences a reply already in flight");
 		return ok;
 	}
 

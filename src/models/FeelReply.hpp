@@ -10,5 +10,8 @@ namespace instrument
 		int key = -1, next = -1;
 		int wait = 0, remaining = 0, length = 0;
 		float strength = 0.0f;
+		double last = -1.0, effort = 0.0;
+		int previous = -1;
+		bool written = false;
 	};
 }

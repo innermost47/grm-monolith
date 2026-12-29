@@ -44,6 +44,50 @@ namespace
 		return {};
 	}
 
+	void liveEnsemble()
+	{
+		using namespace instrument;
+		const auto peak = [](bool enabled)
+		{
+			auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("live-ensemble"));
+			grmtest::VirtualKeyboard hands(*processor);
+			auto &presets = processor->getPresetManager();
+			bool loaded = false;
+			for (int i = 0; i < presets.programCount(); ++i)
+				if (PresetManager::titleOf(presets.programName(i)) == "Tabla")
+				{
+					processor->edits().choosePreset(i);
+					loaded = true;
+					break;
+				}
+			check(loaded, "factory Tabla in the processor");
+			auto &session = processor->getSequencerData();
+			session.clearAll();
+			auto &values = processor->getAPVTS();
+			values.getParameter(ParameterRegistry::modulePrefix(0) + "keyboard")->setValueNotifyingHost(1.0f);
+			values.getParameter(ParameterRegistry::modulePrefix(1) + "keyboard")->setValueNotifyingHost(0.0f);
+			values.getParameter(ParameterRegistry::modulePrefix(1) + SEQ_ROUTE_ID)->setValueNotifyingHost(0.0f);
+			flushChanges();
+			hands.settle();
+			session.feel.enable(enabled);
+			hands.down(60, 0.9f);
+			float strongest = 0.0f;
+			for (int i = 0; i < 80; ++i)
+			{
+				hands.wait(0.01);
+				if (i == 9)
+					hands.up(60);
+				strongest = std::max(strongest, std::max(processor->getModulePeakL(1), processor->getModulePeakR(1)));
+			}
+			check(!session.isPlaying.load() && session.feel.trace(1, 60).start < 0.0, "no transport or direct MIDI on the answering tabla");
+			processor->releaseResources();
+			return strongest;
+		};
+		const auto without = peak(false), with = peak(true);
+		std::printf("  Processor, second tabla peak, bypass %.6f, listening %.6f\n", without, with);
+		check(with > 0.0001f && with > 2.0f * without, "processor MIDI wakes an unarmed second instrument through Feel");
+	}
+
 	void paintStrokes(bool paint)
 	{
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("strokes"));
@@ -1229,6 +1273,7 @@ int main()
 	automation(true);
 	paintStrokes(false);
 	paintStrokes(true);
+	liveEnsemble();
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

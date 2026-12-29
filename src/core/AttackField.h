@@ -42,6 +42,9 @@ namespace instrument
 			network.reset();
 			++revision;
 			sources = 0;
+			call = {};
+			chord = 0;
+			fromScore = lettingGo = false;
 			for (auto &row : *trails)
 				row.clear();
 			written.fill({});
@@ -104,6 +107,7 @@ namespace instrument
 			}
 			if (midi)
 			{
+				const bool wasHeld = held != 0;
 				network.hold(note, tracks, pitched && strength > 0.0f, now());
 				visit(tracks, [&](PhraseTrail &row)
 				{
@@ -112,13 +116,18 @@ namespace instrument
 					else
 						row.lift(note, now());
 				});
+				if (wasHeld && !held)
+					unwind();
 			}
 		}
 
 		void pedal(unsigned tracks, bool down, bool all = false)
 		{
+			const bool wasHeld = held != 0;
 			network.pedal(tracks, down, all, now());
 			visit(tracks, [&](PhraseTrail &row) { row.pedal(down, now(), all); });
+			if (wasHeld && !held && !all)
+				unwind();
 		}
 
 		void release(unsigned tracks) { pedal(tracks, false, true); }
@@ -198,10 +207,35 @@ namespace instrument
 		}
 
 		double time() const { return clock.load(std::memory_order_relaxed); }
-		// Audio thread only. A written gesture never changes this stamp.
+		// The hand leads while it is sounding and while its last impulse travels.
+		// Calls from the score do not enter the listener, MIDI history or the hand.
+		void writtenCall(int track, int key, float strength)
+		{
+			if (!active || held || (hand.start >= 0.0 && now() - hand.start < response))
+				return;
+			if (!fromScore || call.start != now())
+			{
+				sources = chord = 0;
+				call = {now(), -1.0, quarter, strength, key};
+			}
+			fromScore = true;
+			lettingGo = false;
+			++revision;
+			sources |= 1u << track;
+			call.strength = std::max(call.strength, strength);
+			if (key >= 0)
+			{
+				chord |= 1u << (key % OCTAVE_SEMITONES);
+				if (call.key < 0 || key < call.key)
+					call.key = key;
+			}
+		}
+		bool writtenLead() const { return fromScore; }
+		bool resolving() const { return lettingGo; }
+		unsigned harmony() const { return chord; }
 		std::uint64_t stamp() const { return revision; }
 		unsigned players() const { return sources; }
-		const AttackMoment &gesture() const { return hand; }
+		const AttackMoment &gesture() const { return call; }
 		const FeelNetwork &relations() const { return network; }
 		double memory() const { return response; }
 		float energy() const { return input.load(std::memory_order_relaxed); }
@@ -209,6 +243,18 @@ namespace instrument
 		AttackMoment trace(int track, int note) const { return trail(track).last(note); }
 
 	private:
+		void unwind()
+		{
+			if (fromScore || hand.start < 0.0 || now() <= hand.start)
+				return;
+			const double stored = -std::expm1(-(now() - hand.start) / response);
+			call = hand;
+			call.start = now();
+			call.strength *= static_cast<float>(stored);
+			lettingGo = true;
+			++revision;
+		}
+
 		void impulse(double at, float strength, double beat, unsigned tracks = 0, int key = -1)
 		{
 			++revision;
@@ -223,9 +269,14 @@ namespace instrument
 			else
 			{
 				sources = tracks;
+				chord = 0;
 				following = hand.start >= 0.0 && at - hand.start < feel::JOIN_GAP;
 				hand = {at, -1.0, beat, strength, key};
 			}
+			call = hand;
+			fromScore = lettingGo = false;
+			if (key >= 0)
+				chord |= 1u << (key % OCTAVE_SEMITONES);
 		}
 
 		template <typename Action>
@@ -257,7 +308,9 @@ namespace instrument
 		std::array<AttackMoment, SEQ_TRACKS> written{}, previous{};
 		std::array<double, SEQ_TRACKS> answered{};
 		std::array<float, SEQ_TRACKS> ratios{};
-		AttackMoment hand;
+		AttackMoment hand, call;
+		unsigned chord = 0;
+		bool fromScore = false, lettingGo = false;
 		std::uint64_t revision = 0;
 		unsigned sources = 0;
 		bool active = false, following = false;

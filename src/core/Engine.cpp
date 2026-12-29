@@ -220,6 +220,8 @@ namespace instrument
 			return;
 		if (!locked && !touch.onBody)
 			noteNum = accompanyingKey(moduleIdx, noteNum);
+		if (score && blockTransport.playing)
+			feel->writtenCall(moduleIdx, pitched(moduleIdx, noteNum) ? noteNum : -1, velocity);
 		if (!place::isModule(moduleIdx))
 			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
 		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
@@ -238,6 +240,8 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || velocity <= 0.0f)
 			return;
+		if (score && blockTransport.playing)
+			feel->writtenCall(moduleIdx, pitched(moduleIdx, noteNum) ? noteNum : -1, velocity);
 		StepTouch touch;
 		touch.hardness = contact;
 		if (!place::isModule(moduleIdx))
@@ -536,7 +540,8 @@ namespace instrument
 			feel->begin(transport, sampleRate);
 		if (score && responding)
 			for (int t = 0; t < SEQ_TRACKS; ++t)
-				if ((replies[t].key >= 0 || replies[t].next >= 0) && (!feel->enabled() || !canAnswer(t)))
+				if ((replies[t].key >= 0 || replies[t].next >= 0) &&
+					(!feel->enabled() || !canAnswer(t) || (replies[t].written && !transport.playing)))
 					finishReply(t);
 		blockTransport = transport;
 		followDrones();
@@ -730,25 +735,43 @@ namespace instrument
 		constexpr int middle = (A4_MIDI_NOTE / OCTAVE_SEMITONES) * OCTAVE_SEMITONES;
 		const int lead = hand.key >= 0 ? hand.key : middle + tonic;
 		const auto sources = feel->players();
-		unsigned occupied = 1u << (lead % OCTAVE_SEMITONES);
+		// Fingers of a real chord rarely land on the same sample.
+		const auto chord = feel->harmony() | net.heldChord();
+		unsigned occupied = feel->resolving() ? 0u : (1u << (lead % OCTAVE_SEMITONES));
+		const double memory = feel->memory();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			// A single direct instrument already sings the hand. A layer receives
 			// a delayed answer too, on its own independent set of keys.
-			if (sources == (1u << t) || !canAnswer(t))
+			if (sources == (1u << t) || (feel->writtenLead() && (sources & (1u << t))) || !canAnswer(t))
 			{
 				finishReply(t);
 				continue;
 			}
+			auto &r = replies[t];
+			// A quick lift may not erase the attack still travelling to this track.
+			if (feel->resolving() && r.next >= 0)
+				continue;
+			const double since = hand.start - r.last;
+			if (r.last < 0.0 || since < 0.0)
+				r.effort = 0.0;
+			else
+				r.effort *= std::exp(-since / memory);
+			r.last = hand.start;
+			const double load = r.effort / (1.0 + r.effort);
 			const bool drum = place::isModule(t) && Drums::playsStrokes(model.modules[t]);
-			const int centre = drum ? lead : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - middle) * net.yield()));
+			const int rest = drum ? lead : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - middle) * net.yield()));
+			const int centre = r.previous < 0 ? rest : static_cast<int>(std::lround(rest + load * (r.previous - rest)));
+			// The longer the hand held, the more energy returns towards its
+			// own pitch on release. Recent effort leaves room for other parts.
 			double best = std::numeric_limits<double>::infinity();
 			int note = -1;
 			for (int k = SEQ_NOTE_MIN; k <= SEQ_NOTE_MAX; ++k)
 			{
 				if (!sings(t, k) || (drum ? !Drums::answers(model.modules[t], k) : !mode.has(k - tonic)))
 					continue;
-				const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied);
+				const double fatigue = r.previous < 0 ? 0.0 : load / (1.0 + std::abs(k - r.previous));
+				const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied, chord) + fatigue;
 				if (energy < best)
 				{
 					best = energy;
@@ -757,17 +780,20 @@ namespace instrument
 			}
 			if (note < 0)
 				continue;
+			const double distance = std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
+			const double travel = net.yield() * (1.0 + distance + load) / (1.0 + hand.strength + distance);
+			const double span = sampleRate * memory * net.releaseShare();
+			const double drive = hand.strength * (1.0 - travel) - load * travel;
+			if (drive <= 0.0)
+				continue;
 			if (!drum)
 				occupied |= 1u << (note % OCTAVE_SEMITONES);
-			const double distance = std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
-			const double travel = net.yield() * (1.0 + distance) / (1.0 + hand.strength + distance);
-			const double span = sampleRate * feel->memory() * net.releaseShare();
-			auto &r = replies[t];
+			r.written = feel->writtenLead();
 			const int delay = static_cast<int>(std::lround(span * travel));
 			r.wait = r.next < 0 ? delay : std::min(delay, r.wait);
 			r.next = note;
 			r.length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
-			r.strength = static_cast<float>(hand.strength * (1.0 - travel));
+			r.strength = static_cast<float>(drive);
 		}
 	}
 
@@ -795,6 +821,8 @@ namespace instrument
 					continue;
 				}
 				r.key = std::exchange(r.next, -1);
+				r.previous = r.key;
+				r.effort += r.strength * r.strength;
 				r.remaining = r.length;
 				if (place::isModule(t))
 					openVoice(companions.attack(model, r.key, r.strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
