@@ -233,6 +233,7 @@ namespace
 			check(processor->edits().move(false) && read().notes == one.notes, "undo joins the three pieces again");
 			auto *feel = named<juce::TextButton>(editor, "Feel");
 			const auto toggle = [&] { return feel && clickWindow(*feel, feel->getLocalBounds().getCentre().toFloat(), 1); };
+			check(!data.feel.enabled() && toggle() && data.feel.enabled(), "one transport click invites the ensemble into a new project");
 			check(data.feel.enabled() && toggle() && !data.feel.enabled(), "one transport click turns listening off");
 			const auto bypassed = data.toXml();
 			check(toggle() && data.feel.enabled(), "one click restores listening");

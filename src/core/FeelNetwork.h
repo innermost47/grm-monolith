@@ -26,6 +26,9 @@ namespace instrument
 		void impulse(double effort, bool written);
 		void travel(double memory);
 		double motion(double fraction) const;
+		double relation(int key, int hand, int centre, unsigned occupied) const;
+		double yield() const { return compliance; }
+		double releaseShare() const { return recovery; }
 
 	private:
 		std::array<FeelVoice, SEQ_TRACKS> voices{};
@@ -33,6 +36,7 @@ namespace instrument
 		std::array<unsigned, MIDI_KEY_COUNT> fingers{}, sustained{};
 		unsigned pedals = 0;
 		std::array<double, OCTAVE_SEMITONES> strain{};
+		std::array<double, OCTAVE_SEMITONES> resonance{};
 		double compliance = 0.0, recovery = 0.0;
 		std::array<double, feel::SEGMENTS + 1> displacement{}, speed{};
 		std::array<std::atomic<float>, feel::SEGMENTS + 1> shape{};

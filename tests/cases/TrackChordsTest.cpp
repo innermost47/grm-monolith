@@ -10,6 +10,7 @@
 #include "core/RollSwitch.h"
 #include "models/Voicing.hpp"
 #include "support/PhraseStage.h"
+#include "support/AllocationTracker.h"
 
 namespace grmtest
 {
@@ -188,9 +189,9 @@ namespace grmtest
 			return check(all == MAX_VOICES + 3 && lit == all && !still, "the hands and the track share the voices without taking those of the other");
 		}
 
-		void secondPiano(Settings &settings)
+		void copyPiano(Settings &settings, int target)
 		{
-			const std::string first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(1);
+			const std::string first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(target);
 			std::vector<std::pair<std::string, float>> copied;
 			for (const auto &[id, value] : settings.values)
 				if (id.rfind(first, 0) == 0)
@@ -199,6 +200,8 @@ namespace grmtest
 				if (settings.values.count(id) != 0)
 					settings.values[id] = value;
 		}
+
+		void secondPiano(Settings &settings) { copyPiano(settings, 1); }
 
 		// Two pianos on the same key: the second one leaves the string of the first alone.
 		bool twoTracks()
@@ -536,6 +539,98 @@ namespace grmtest
 		return ok;
 	}
 
+	static bool feelLive()
+	{
+		using namespace instrument;
+		bool ok = true;
+		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Playing, Input, Layer };
+		const auto listen = [&](Scene scene, int block, float velocity = 0.9f)
+		{
+			PhraseStage stage(scene == Drum ? "Tabla" : "Piano", false, [&](Settings &settings)
+			{
+				if (scene != Drum)
+					for (int t = 1; t < NUM_MODULES; ++t)
+					{
+						copyPiano(settings, t);
+						settings.values.at(ParameterRegistry::modulePrefix(t) + SEQ_ROUTE_ID) = 0.0f;
+					}
+			});
+			auto &data = *stage.data;
+			auto &engine = *stage.engine;
+			engine.listen(data.feel, &data);
+			data.feel.enable(scene != Off);
+			data.tracks[1].mute.store(scene == Muted);
+			data.tracks[0].solo.store(scene == Solo);
+			if (scene == Locked)
+			{
+				auto line = chordsOf({}, 4.0);
+				line.locked.set(NOTE_LANE);
+				data.phrases.set({0, 1}, line);
+			}
+			TransportState transport;
+			transport.playing = scene == Playing;
+			const int total = static_cast<int>(QUARTER * 2.0);
+			std::array<std::vector<float>, NUM_MODULES> tracks;
+			for (auto &row : tracks)
+				row.resize(total);
+			std::vector<float> left(total), right(total);
+			AllocationTracker::begin();
+			for (int cursor = 0; cursor < total; cursor += block)
+			{
+				const int count = std::min(block, total - cursor);
+				OutputBuses buses;
+				buses.mainLeft = left.data() + cursor;
+				buses.mainRight = right.data() + cursor;
+				for (int t = 0; t < NUM_MODULES; ++t)
+					buses.placeLeft[t] = tracks[t].data() + cursor;
+				if (scene == Cancel && cursor == block)
+					data.feel.enable(false);
+				if (transport.playing)
+					transport.ppq = cursor / QUARTER;
+				engine.beginBlock(transport);
+				if (cursor == 0)
+				{
+					if (scene == Preview)
+						engine.ask(0, 60, velocity, {});
+					else if (scene == Input)
+						for (int i = 0; i < static_cast<int>(DEFAULT_SAMPLE_RATE * feel::INPUT_WINDOW); ++i)
+							data.feel.hear(i ? 0.0 : 0.8, i);
+					else
+					{
+						const unsigned sources = scene == Layer ? 3u : 1u;
+						data.feel.touch(60, velocity, sources, true, scene != Drum);
+						engine.noteOn(60, velocity, sources);
+					}
+				}
+				engine.renderRange(buses, 0, count);
+				engine.endBlock();
+			}
+			ok &= check(AllocationTracker::end() == 0 && data.feel.trace(1, 60).start < (scene == Layer ? 1.0 : 0.0),
+				"live answers do not allocate or become fresh MIDI");
+			return tracks;
+		};
+		const auto empty = listen(Empty, 128), off = listen(Off, 128), playing = listen(Playing, 257);
+		for (int t = 1; t < NUM_MODULES; ++t)
+		{
+			const double direct = level(empty[t], 0.0, 2.0), bypass = level(off[t], 0.0, 2.0);
+			std::printf("    Empty track %d, stopped: %+.2f dB RMS (off %+.2f), rolling %+.2f\n", t + 1, direct, bypass, level(playing[t], 0.0, 2.0));
+			ok &= check(direct > -85.0 && direct > bypass + 12.0 && level(playing[t], 0.0, 2.0) > -85.0,
+				"each unarmed instrument answers, stopped and playing");
+		}
+		ok &= check(apart(empty[0], off[0]) < SAME && apart(empty[1], listen(Empty, 257)[1]) < SAME,
+			"the lead stays intact and block length does not conduct the reply");
+		for (auto scene : {Muted, Solo, Locked, Cancel})
+			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, locked lane and early bypass keep the other piano quiet");
+		const double drum = level(listen(Drum, 128)[1], 0.0, 2.0);
+		std::printf("    Empty second Tabla track: %+.2f dB RMS\n", drum);
+		ok &= check(drum > -85.0, "an empty percussion part answers too");
+		ok &= check(level(listen(Preview, 257)[1], 0.0, 2.0) > -85.0 && level(listen(Input, 257)[1], 0.0, 2.0) > -85.0,
+			"preview and isolated input can both wake another instrument");
+		ok &= check(level(listen(Layer, 128)[2], 0.0, 2.0) > -85.0 && level(listen(Empty, 128, 0.25f)[1], 0.0, 2.0) < level(empty[1], 0.0, 2.0),
+			"a layered input reaches a third instrument and the response follows touch");
+		return ok;
+	}
+
 	static bool paintWave()
 	{
 		using namespace instrument;
@@ -670,6 +765,7 @@ namespace grmtest
 		ok &= feelColour();
 		ok &= paintHarmony();
 		ok &= paintWave();
+		ok &= feelLive();
 		ok &= chord();
 		ok &= strokes();
 		ok &= seam();

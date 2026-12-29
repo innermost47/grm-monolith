@@ -40,6 +40,8 @@ namespace instrument
 		void reset()
 		{
 			network.reset();
+			++revision;
+			sources = 0;
 			for (auto &row : *trails)
 				row.clear();
 			written.fill({});
@@ -96,7 +98,7 @@ namespace instrument
 				return;
 			if (strength > 0.0f)
 			{
-				impulse(now(), strength, quarter);
+				impulse(now(), strength, quarter, tracks, pitched ? note : -1);
 				if (pitched)
 					network.excite(note, strength, now());
 			}
@@ -196,20 +198,33 @@ namespace instrument
 		}
 
 		double time() const { return clock.load(std::memory_order_relaxed); }
+		// Audio thread only. A written gesture never changes this stamp.
+		std::uint64_t stamp() const { return revision; }
+		unsigned players() const { return sources; }
+		const AttackMoment &gesture() const { return hand; }
+		const FeelNetwork &relations() const { return network; }
+		double memory() const { return response; }
 		float energy() const { return input.load(std::memory_order_relaxed); }
 		const PhraseTrail &trail(int track) const { return (*trails)[static_cast<std::size_t>(track)]; }
 		AttackMoment trace(int track, int note) const { return trail(track).last(note); }
 
 	private:
-		void impulse(double at, float strength, double beat)
+		void impulse(double at, float strength, double beat, unsigned tracks = 0, int key = -1)
 		{
+			++revision;
 			network.impulse(strength, false);
 			if (hand.start == at)
+			{
+				sources |= tracks;
+				if (key >= 0 && (hand.key < 0 || key < hand.key))
+					hand.key = key;
 				hand.strength = std::max(hand.strength, strength);
+			}
 			else
 			{
+				sources = tracks;
 				following = hand.start >= 0.0 && at - hand.start < feel::JOIN_GAP;
-				hand = {at, -1.0, beat, strength};
+				hand = {at, -1.0, beat, strength, key};
 			}
 		}
 
@@ -243,6 +258,8 @@ namespace instrument
 		std::array<double, SEQ_TRACKS> answered{};
 		std::array<float, SEQ_TRACKS> ratios{};
 		AttackMoment hand;
+		std::uint64_t revision = 0;
+		unsigned sources = 0;
 		bool active = false, following = false;
 		unsigned held = 0;
 		std::int64_t samples = 0;

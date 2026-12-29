@@ -21,7 +21,8 @@ namespace instrument
 		{
 			Hand,
 			Chords,
-			Line
+			Line,
+			Feel
 		};
 		static constexpr int MOST_AHEAD = 64; // samples rendered at once
 
@@ -55,7 +56,7 @@ namespace instrument
 			int note = 0;
 			unsigned pieces = 0; // one bit each, none: the key is up
 		};
-		static constexpr int PLAYERS = 3, NO_KEY = -1;
+		static constexpr int PLAYERS = 4, NO_KEY = -1;
 		Held &held(Player player, int key) { return keys[static_cast<std::size_t>(player)][static_cast<std::size_t>(key)]; }
 		unsigned piecesOf(int key) const;
 		bool heldByAnother(int note, int piece) const;

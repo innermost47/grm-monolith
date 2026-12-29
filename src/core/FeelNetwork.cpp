@@ -53,7 +53,18 @@ namespace instrument
 		recovery = std::log10(result["discharge"]) / std::log10(result["preparation"]);
 		// A displaced peak is in tension with its neighbours. Coinciding peaks are at rest.
 		for (int i = 0; i < octave; ++i)
+		{
+			resonance[i] = response(i) / compliance;
 			strain[i] = std::max(0.0, std::max(response(i + 1), response(i - 1)) - response(i)) / compliance;
+		}
+	}
+
+	double FeelNetwork::relation(int key, int hand, int centre, unsigned occupied) const
+	{
+		const int degree = wrap(key - hand);
+		const double reach = square((key - centre) / static_cast<double>(octave));
+		const double crowd = (occupied & (1u << wrap(key))) ? 1.0 : 0.0;
+		return reach + strain[degree] + crowd - resonance[degree];
 	}
 
 	void FeelNetwork::reset()

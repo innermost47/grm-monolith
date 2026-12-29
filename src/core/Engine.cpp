@@ -2,6 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/Engine.h"
 #include "core/AttackField.h"
+#include "core/Drums.h"
+#include "models/SequencerData.h"
+#include <limits>
+#include <utility>
 #include "core/MeendConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include <algorithm>
@@ -39,6 +43,8 @@ namespace instrument
 
 	void Engine::reset()
 	{
+		replies.fill({});
+		responding = false;
 		if (feel)
 			feel->reset();
 		for (auto *keys : played)
@@ -176,7 +182,7 @@ namespace instrument
 		for (const auto &in : inputs)
 			if (in.active())
 				return false;
-		if (soundingNotes() > 0 || sequencerVoice.isActive() || answers.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
+		if (responding || soundingNotes() > 0 || sequencerVoice.isActive() || answers.isActive() || std::any_of(seats.begin(), seats.end(), [](const Seat &seat) { return seat.sounds(); }))
 			return false;
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (rigs[i].stands() && !rigs[i].resting())
@@ -461,6 +467,12 @@ namespace instrument
 
 	void Engine::restHands(unsigned modules)
 	{
+		if (feel && (feel->players() & modules))
+		{
+			observed = feel->stamp();
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				finishReply(t);
+		}
 		if (feel)
 			feel->release(modules);
 		setPitchWheel(meend::WHEEL_CENTRE, modules);
@@ -522,6 +534,10 @@ namespace instrument
 	{
 		if (feel)
 			feel->begin(transport, sampleRate);
+		if (score && responding)
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				if ((replies[t].key >= 0 || replies[t].next >= 0) && (!feel->enabled() || !canAnswer(t)))
+					finishReply(t);
 		blockTransport = transport;
 		followDrones();
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
@@ -671,6 +687,125 @@ namespace instrument
 		}
 	}
 
+	bool Engine::canAnswer(int track) const
+	{
+		if (!score->isAudible(track))
+			return false;
+		auto id = score->runningPattern(track);
+		if (!id.valid())
+			id = score->shown(track);
+		if (score->phrases.notesLocked(id))
+			return false;
+		if (place::isModule(track))
+			return model.modules[track].geom != GEOM_OFF && !(model.modules[track].autoTanpura && (droning & (1u << track)));
+		return seatOf(track).taken() && model.seat(track).count > 0;
+	}
+
+	void Engine::finishReply(int t)
+	{
+		auto &reply = replies[t];
+		if (reply.key >= 0)
+		{
+			if (place::isModule(t))
+				companions.releaseKey(model, reply.key, {}, 1u << t);
+			else
+				seatOf(t).lift(Seat::Player::Feel, reply.key);
+		}
+		reply = {};
+	}
+
+	void Engine::prepareReplies()
+	{
+		observed = feel->stamp();
+		const auto &hand = feel->gesture();
+		if (!feel->enabled() || hand.start < 0.0)
+		{
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				finishReply(t);
+			return;
+		}
+		const int tonic = score->keyRoot.load();
+		const auto &mode = MusicalScales::all()[static_cast<std::size_t>(score->keyScale.load())];
+		const auto &net = feel->relations();
+		constexpr int middle = (A4_MIDI_NOTE / OCTAVE_SEMITONES) * OCTAVE_SEMITONES;
+		const int lead = hand.key >= 0 ? hand.key : middle + tonic;
+		const auto sources = feel->players();
+		unsigned occupied = 1u << (lead % OCTAVE_SEMITONES);
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			// A single direct instrument already sings the hand. A layer receives
+			// a delayed answer too, on its own independent set of keys.
+			if (sources == (1u << t) || !canAnswer(t))
+			{
+				finishReply(t);
+				continue;
+			}
+			const bool drum = place::isModule(t) && Drums::playsStrokes(model.modules[t]);
+			const int centre = drum ? lead : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - middle) * net.yield()));
+			double best = std::numeric_limits<double>::infinity();
+			int note = -1;
+			for (int k = SEQ_NOTE_MIN; k <= SEQ_NOTE_MAX; ++k)
+			{
+				if (!sings(t, k) || (drum ? !Drums::answers(model.modules[t], k) : !mode.has(k - tonic)))
+					continue;
+				const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied);
+				if (energy < best)
+				{
+					best = energy;
+					note = k;
+				}
+			}
+			if (note < 0)
+				continue;
+			if (!drum)
+				occupied |= 1u << (note % OCTAVE_SEMITONES);
+			const double distance = std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
+			const double travel = net.yield() * (1.0 + distance) / (1.0 + hand.strength + distance);
+			const double span = sampleRate * feel->memory() * net.releaseShare();
+			auto &r = replies[t];
+			const int delay = static_cast<int>(std::lround(span * travel));
+			r.wait = r.next < 0 ? delay : std::min(delay, r.wait);
+			r.next = note;
+			r.length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
+			r.strength = static_cast<float>(hand.strength * (1.0 - travel));
+		}
+	}
+
+	void Engine::playReplies()
+	{
+		if (observed != feel->stamp())
+			prepareReplies();
+		responding = false;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+		{
+			auto &r = replies[t];
+			const bool enter = r.next >= 0 && r.wait-- <= 0;
+			if (r.key >= 0 && (enter || --r.remaining <= 0))
+			{
+				const auto pending = r;
+				finishReply(t);
+				r = pending;
+				r.key = -1;
+			}
+			if (enter)
+			{
+				if (!canAnswer(t))
+				{
+					r = {};
+					continue;
+				}
+				r.key = std::exchange(r.next, -1);
+				r.remaining = r.length;
+				if (place::isModule(t))
+					openVoice(companions.attack(model, r.key, r.strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
+				else
+					seatOf(t).press(Seat::Player::Feel, r.key, r.strength);
+			}
+			if (r.key >= 0 || r.next >= 0)
+				responding = true;
+		}
+	}
+
 	void Engine::renderRange(const OutputBuses &buses, int startSample, int numSamples)
 	{
 		const double ppqPerSample = blockTransport.bpm > 0.0 && sampleRate > 0.0
@@ -685,6 +820,8 @@ namespace instrument
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules, boards;
 			playDelayedKeys();
+			if (score && (responding || observed != feel->stamp()))
+				playReplies();
 			if (model.gestures.movingPlaces)
 				mixdown.moveSources(model, transportPpq, blockTransport.bpm, blockTransport.grid.barQuarters());
 			mixdown.advance();

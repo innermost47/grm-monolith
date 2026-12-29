@@ -15,6 +15,7 @@
 #include "core/Seat.h"
 #include "core/VoiceCompressor.h"
 #include "models/BreathReading.hpp"
+#include "models/FeelReply.hpp"
 #include "models/Model.hpp"
 #include "models/StepTouch.hpp"
 #include "models/OutputBuses.hpp"
@@ -25,6 +26,7 @@
 namespace instrument
 {
 	class AttackField;
+	struct SequencerData;
 	// Real-time audio engine: who plays what. The keys and the tracks reach the voices of the GRM modules, or the instrument that sits
 	// in another place; what they sound goes through the mixdown. A module and its place have the same number.
 	class Engine
@@ -33,7 +35,7 @@ namespace instrument
 		// An instrument takes a place no GRM module holds, or leaves it (nullptr). Never while a block is rendered; before prepare().
 		void seat(int place, std::shared_ptr<Instrument> instrument);
 		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0);
-		void listen(AttackField &field) { feel = &field; }
+		void listen(AttackField &field, const SequencerData *session = nullptr) { feel = &field; score = session; }
 		void showMeters(bool visible) { mixdown.showMeters(visible); }
 		// Immediately silences every voice and clears all room, compressor and meter state.
 		void reset();
@@ -106,7 +108,7 @@ namespace instrument
 		float getModulePeakL(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakLeft(i) : 0.0f; }
 		float getModulePeakR(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakRight(i) : 0.0f; }
 		// Audio thread: the notes of the keyboard and of the tracks that still sound.
-		int soundingNotes() const { return voices.size() + trackVoices.size(); }
+		int soundingNotes() const { return voices.size() + trackVoices.size() + companions.size(); }
 		int ringingWork() const { return bank->work() + answers.work(); } // VOICE_WORK
 		bool sounds(int slot, int module) const { return (*bank)[slot].isActive() && (*bank)[slot].sounds(1u << module); }
 		void ease(double load) { bank->ease(load); }	 // the share of their time the last blocks took
@@ -162,7 +164,8 @@ namespace instrument
 		PedalLifts pedals{};
 		const std::shared_ptr<VoiceBank> bank = std::make_shared<VoiceBank>();
 		KeyboardVoices voices{bank}, trackVoices{bank, KeyboardVoices::Player::Track};
-		const std::array<KeyboardVoices *, 2> played{&voices, &trackVoices};
+		KeyboardVoices companions{bank, KeyboardVoices::Player::Track};
+		const std::array<KeyboardVoices *, 3> played{&voices, &trackVoices, &companions};
 		ModularVoice sequencerVoice;
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
 		ModularVoice answers; // the instruments that ring because another one is played, once for all its notes
@@ -188,6 +191,14 @@ namespace instrument
 		LightMeter light;
 		int blockSamples = 0;
 		AttackField *feel = nullptr;
+		const SequencerData *score = nullptr;
+		std::array<FeelReply, SEQ_TRACKS> replies{};
+		std::uint64_t observed = 0;
+		bool responding = false;
+		bool canAnswer(int track) const;
+		void prepareReplies();
+		void playReplies();
+		void finishReply(int track);
 
 		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};

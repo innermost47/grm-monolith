@@ -32,6 +32,7 @@ namespace instrument
 		void restore(PatternId id, Shared phrase);
 
 		bool isLent(PatternId id) const { return borrowed[slot(id)].load(); }
+		bool notesLocked(PatternId id) const { return protectedNotes[slot(id)].load(std::memory_order_acquire); }
 		bool holds(PatternId id) const { return live[slot(id)].load() != nullptr && !isLent(id); }
 
 		// Whether the pattern is played from its phrase (any thread, no lock).
@@ -52,7 +53,7 @@ namespace instrument
 		mutable std::mutex lock;
 		std::array<Shared, PatternId::COUNT> phrases;
 		std::array<std::atomic<const Phrase *>, PatternId::COUNT> live{};
-		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{};
+		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{}, protectedNotes{};
 		std::array<std::atomic<const Phrase *>, SEQ_TRACKS> announced{};
 		std::vector<Shared> retired;
 	};

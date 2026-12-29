@@ -182,7 +182,10 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	{ sequencer.sounds.renamePreset(oldName, newName); };
 
 	sequencerPlayer.attachSounds(&soundSwitch);
-	engine.listen(sequencer.feel);
+	// Bringing other instruments into a performance is an explicit transport choice.
+	// Restoring a project will restore its own listening state.
+	sequencer.feel.enable(false);
+	engine.listen(sequencer.feel, &sequencer);
 	engine.setGestures(&phrasePlayer);
 	instrument::SceneSoundSync::Live live;
 	live.parameters = &parameterSource;
