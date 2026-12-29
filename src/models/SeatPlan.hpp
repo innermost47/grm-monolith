@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/PlaceConstants.hpp"
+#include "models/FeelInput.hpp"
 #include "models/PlaceParams.hpp"
 #include "models/Stand.hpp"
 
@@ -15,6 +16,7 @@ namespace instrument
 		int count = 0;
 		std::array<Stand, place::MOST_PIECES> stands{};
 		int source = 0;
+		FeelInput listening;
 		double compression = 0.0, ties[NUM_MODULES]{};
 	};
 }

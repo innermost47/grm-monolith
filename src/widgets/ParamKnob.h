@@ -36,6 +36,8 @@ private:
 	void hold(bool on);
 
 	const Value place;
+	int feelModule = -1;
+	bool forceDial = false;
 	bool held = false, asks = false;
 	std::function<std::optional<float>()> mover;
 

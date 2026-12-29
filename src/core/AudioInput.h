@@ -10,6 +10,7 @@
 #include "models/OutputBuses.hpp"
 #include "models/SeatPlan.hpp"
 #include "models/SpotSignals.hpp"
+#include "models/StereoOutput.hpp"
 
 namespace instrument
 {
@@ -47,10 +48,11 @@ namespace instrument
 			}
 		}
 
-		void read(const SeatPlan &plan, int p, int sample, const OutputBuses &bus, double gain, double gate, double master, SpotSignals &out, AnsweringBodies &bodies)
+		// Returns what was played in input units, before mix headroom, pan and compression.
+		StereoOutput read(const SeatPlan &plan, int p, int sample, const OutputBuses &bus, double gain, double gate, double master, SpotSignals &out, AnsweringBodies &bodies)
 		{
 			if (!active() && !plan.source)
-				return;
+				return {};
 			const auto available = [&](int code)
 			{
 				return code && bus.inputs[input::channel(code)] && (!input::stereo(code) || bus.inputs[input::channel(code) + 1]);
@@ -65,7 +67,7 @@ namespace instrument
 			if (!active())
 			{
 				out.source[p] = out.left[p] = out.right[p] = 0.0;
-				return;
+				return {};
 			}
 			open = std::clamp(open + (source == target ? mixer::GATE_SMOOTHING : -mixer::GATE_SMOOTHING), 0.0, 1.0);
 			const bool stereo = input::stereo(source);
@@ -104,6 +106,8 @@ namespace instrument
 					bodies.push[m] += drive * DRIVE;
 				}
 			}
+			const double heard = gain * open * gate;
+			return {lastLeft * heard, lastRight * heard};
 		}
 
 	private:

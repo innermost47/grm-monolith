@@ -5,6 +5,7 @@
 #include "../models/ui.hpp"
 #include "FocusPage.h"
 #include "GesturesPage.h"
+#include "FeelPage.h"
 #include "LookPage.h"
 #include "OverviewPage.h"
 #include "RoomPage.h"
@@ -60,6 +61,7 @@ void Desk::makePage()
 	{
 	case MainView::Focus: page = std::make_unique<FocusPage>(ui); break;
 	case MainView::Gestures: page = std::make_unique<GesturesPage>(ui); break;
+	case MainView::Feel: page = std::make_unique<FeelPage>(ui); break;
 	case MainView::Room: page = std::make_unique<RoomPage>(ui); break;
 	case MainView::Look: page = std::make_unique<LookPage>(ui); break;
 	default: page = std::make_unique<OverviewPage>(ui); break;

@@ -237,7 +237,10 @@ namespace instrument
 		const double lift = std::sqrt(contact) * free * available;
 		const double onset = strength * (ratio + recovery * drive) + recovery * lift * (1.0 - strength);
 		const double load = resistance * (1.0 - ratio);
-		const double output = std::clamp(onset - load, 0.0, 1.0);
+		// Above the written stroke, what is left of the pad is shared out: a firm hand rises without ever flattening the top.
+		const double asked = std::max(0.0, onset - load), room = 1.0 - strength;
+		const double over = room > 0.0 ? (asked - strength) / room : 0.0;
+		const double output = over > 0.0 ? strength + room * over / (1.0 + over) : std::min(asked, 1.0);
 		v.reserve = std::max(0.0, v.reserve - std::max(0.0, output - strength));
 		v.cost = std::max(v.cost, square(output));
 		v.withheld = std::max(v.withheld, std::max(0.0, strength - output));

@@ -17,10 +17,11 @@
 
 // Draws the picture of the README: a sitar phrase over tabla steps, in the real editor.
 //   GrmScreenshot <file.png> [name=value ...]
-// Names: view (0 to 5), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
+// Names: view (0 to 6), module, topic, side, sequencer, keyboard, mixer, skin, skin1.., gesture1..: as
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
 // alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; project: the name of the last one; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
 // notes of an open phrase go up; drone=1: the first module plays a line; hand=1: chords as a hand plays them, brought to a grid.
+// hears=0.3: the Feel view as a source of that peak plays in the first input, closing its filter; named: the name of that input.
 // livePaint=1: compare a drawn line with live keys and pedal in the first roll.
 int main(int argc, char **argv)
 {
@@ -130,6 +131,22 @@ int main(int argc, char **argv)
 	GrmMonolithPluginEditor editor(*processor);
 	editor.setSize(options.getIntAttribute("width", Desk::WIDTH), options.getIntAttribute("height", Desk::HEIGHT));
 	grmtest::editor::openAside(editor);
+	if (options.hasAttribute("named"))
+		processor->inputNames().set(instrument::place::FIRST_INPUT, options.getStringAttribute("named"));
+	if (options.hasAttribute("hears"))
+	{
+		data.feel.enable(true);
+		instrument::TransportState transport;
+		transport.playing = true;
+		data.feel.begin(transport, 48000.0);
+		for (int i = 0; i < 96000; ++i)
+		{
+			const double t = i / 48000.0, bright = juce::jlimit(0.15, 1.0, 1.4 - 0.7 * t);
+			const double v = options.getDoubleAttribute("hears") * (std::sin(1382.0 * t) + bright * std::sin(11058.0 * t)) / (1.0 + bright);
+			data.feel.collect(0, {v, v});
+			data.feel.hear(i);
+		}
+	}
 	if (options.getBoolAttribute("livePaint"))
 	{
 		data.clearAll();

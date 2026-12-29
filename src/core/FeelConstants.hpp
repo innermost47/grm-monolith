@@ -22,5 +22,22 @@ namespace instrument::feel
 	inline constexpr double HOLD_DELAY = 0.18;
 	inline constexpr float HOLD = 0.55f, CONTINUATION = 0.65f, INPUT_DECAY = 0.92f;
 	inline constexpr double INPUT_WINDOW = 0.01, INPUT_REST = 0.09;
-	inline constexpr float INPUT_FLOOR = 0.008f, INPUT_RISE = 1.8f, INPUT_SCALE = 4.0f;
+	inline constexpr const char *SENSITIVITY = "feel_sensitivity", *THRESHOLD = "feel_threshold", *CURVE = "feel_curve", *TONE = "feel_tone";
+	inline constexpr float THRESHOLD_DB = -48.0f, MIN_DB = -72.0f;
+	inline constexpr float METER_DECAY = 0.96f; // per input window
+	// The ear: octaves from 62.5 Hz, how narrow each is, and how far under the whole sound a stroke is still heard (-26 dB).
+	inline constexpr int EAR_OCTAVES = 8;
+	inline constexpr double EAR_LOWEST = 62.5, EAR_SHARPNESS = 1.41;
+	inline constexpr float EAR_REACH = 0.05f;
+	// Rises are logarithms. What any octave does by itself, what all of them must add up to beyond it, and how fast
+	// and how far an octave that keeps wavering is doubted.
+	inline constexpr float EAR_WAVERING = 0.1f, EAR_SURPRISE = 0.4f, EAR_DOUBT = 4.0f, EAR_HABIT = 0.03f, EAR_USUAL_MOST = 0.3f, EAR_SILENCE = 1.0e-6f;
+	// In input windows. An attack leaps within PAST windows, strings that beat together do not. Its peak comes within RISE.
+	inline constexpr int EAR_PAST_WINDOWS = 3, EAR_RISE_WINDOWS = 3;
+	// Colour in octaves: the least span worth hearing, its glide per window (0.1 s) and how slowly old extremes fade (5 minutes).
+	inline constexpr float COLOUR_REACH = 0.4f, COLOUR_GLIDE = 0.1f, COLOUR_FORGETTING = 3.3e-5f;
+	inline constexpr int COLOUR_SETTLING = 50; // windows before its first colour is known, past the click of the attack
+	// Most the colour can multiply the odds of the effort by, as a natural logarithm. The share the musician gives it.
+	inline constexpr float COLOUR_DEPTH = 2.0f, TONE_SHARE = 0.5f;
+	inline constexpr float SHOULDER = 4.0f; // how late the effort bends under its ceiling
 }

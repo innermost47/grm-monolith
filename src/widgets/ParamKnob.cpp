@@ -14,6 +14,11 @@ namespace
 
 ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::Colour colour, Value where) : ParamControl(context, parameterId, colour), place(where)
 {
+	forceDial = parameterId.endsWith("_force");
+	if (forceDial || parameterId.endsWith("_hardness"))
+		for (int i = 0; i < instrument::NUM_MODULES; ++i)
+			if (parameterId == juce::String(instrument::ParameterRegistry::modulePrefix(i)) + (forceDial ? "force" : "hardness"))
+				feelModule = i;
 	if (parameterId.endsWith("_pitch"))
 		slider = std::make_unique<TuneSlider>();
 	else
@@ -130,4 +135,14 @@ void ParamKnob::frame(double elapsed)
 	Style::setModulation(*slider, Style::Mover::Gesture, isEnabled() ? ui.gestures.amount(getParameterId()) : std::nullopt);
 	Style::setCurved(*slider, isEnabled() && ui.sequence.isCurved(getParameterId()));
 	Style::setModulation(*slider, Style::Mover::Sequence, !isEnabled() ? std::nullopt : mover ? mover() : ui.sequence.position(getParameterId()));
+	if (feelModule >= 0)
+	{
+		const auto &feel = ui.processor.getSequencerData().feel;
+		const auto &dial = feel.dials[feelModule];
+		const float played = (forceDial ? dial.playedForce : dial.playedHardness).load(std::memory_order_relaxed);
+		std::optional<float> position;
+		if (played >= 0.0f && feel.enabled() && isEnabled())
+			position = parameter.convertTo0to1(played);
+		Style::setModulation(*slider, Style::Mover::Feel, position);
+	}
 }

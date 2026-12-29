@@ -107,6 +107,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/PersistentStringsTest.cpp
     cases/ExtremeSettingsTest.cpp
     cases/MeterScaleTest.cpp
+    cases/FeelEarTest.cpp
     cases/SafetyNetTest.cpp
     cases/SlideTest.cpp
     cases/VoiceAllocationTest.cpp

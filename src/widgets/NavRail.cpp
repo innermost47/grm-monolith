@@ -67,7 +67,7 @@ NavRail::NavRail(UiContext &context) : ui(context)
 		addAndMakeVisible(*item);
 		return item;
 	};
-	for (const auto &[icon, view] : {std::pair{ui::IconId::viewOverview, MainView::Overview}, {ui::IconId::viewFocus, MainView::Focus}, {ui::IconId::viewGestures, MainView::Gestures}, {ui::IconId::viewRoom, MainView::Room}})
+	for (const auto &[icon, view] : {std::pair{ui::IconId::viewOverview, MainView::Overview}, {ui::IconId::viewFocus, MainView::Focus}, {ui::IconId::viewGestures, MainView::Gestures}, {ui::IconId::hand, MainView::Feel}, {ui::IconId::viewRoom, MainView::Room}})
 		views.push_back({view, make(named(view), icon, Item::Kind::View, [this, view = view] { ui.show(view, -1); })});
 	for (const auto &[name, icon, dock] : {std::tuple{"Sequencer", ui::IconId::dockSequencer, &ui.view.sequencer}, {"Keyboard", ui::IconId::roll, &ui.view.keyboard}, {"Mixer", ui::IconId::dockMixer, &ui.view.mixer}})
 		docks.push_back(make(name, icon, Item::Kind::Panel, [this, dock = dock]

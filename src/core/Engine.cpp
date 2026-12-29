@@ -43,8 +43,7 @@ namespace instrument
 
 	void Engine::reset()
 	{
-		breathTarget.fill(0.0);
-		breathClock = 0;
+		feelClock = 0;
 		replies.fill({});
 		responding = false;
 		if (feel)
@@ -223,13 +222,6 @@ namespace instrument
 								  : seatOf(i).taken() && model.seat(i).count > 0 && model.place(i).sequencerEnabled;
 	}
 
-	double Engine::contactOf(int track, double written) const
-	{
-		if (written >= 0.0 || !score || !feel->present() || !place::isModule(track) || fixedPart(track))
-			return written;
-		return feel->contact(track, model.modules[track].hardness);
-	}
-
 	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) const
 	{
 		if (!feel || locked || !feel->performing() || fixedPart(moduleIdx))
@@ -251,10 +243,7 @@ namespace instrument
 			noteNum = accompanyingKey(moduleIdx, noteNum);
 		if (!place::isModule(moduleIdx))
 			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
-		auto strike = touch;
-		if (!locked)
-			strike.hardness = contactOf(moduleIdx, touch.hardness);
-		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, strike, false);
+		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
 	}
 
 	void Engine::strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked)
@@ -565,13 +554,13 @@ namespace instrument
 	void Engine::beginBlock(const TransportState &transport)
 	{
 		if (feel)
+		{
 			feel->begin(transport, sampleRate);
+			for (int i = 0; i < input::COUNT; ++i)
+				feel->calibrate(i, model.seat(place::FIRST_INPUT + i).listening);
+		}
 		blockTransport = transport;
 		followDrones();
-		if (score && responding)
-			for (int t = 0; t < SEQ_TRACKS; ++t)
-				if (replies[t].key >= 0 && (!feel->performing() || !canAnswer(t)))
-					finishReply(t);
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
 		if (!transport.playing)
 			blockTransport.ppq = nextLfoPpq;
@@ -721,33 +710,17 @@ namespace instrument
 
 	bool Engine::canAnswer(int track) const
 	{
-		if (!blockTransport.playing || fixedPart(track) || model.place(track).keyboardEnabled || !score->isAudible(track))
+		if (!blockTransport.playing || !acceptsStep(track) || fixedPart(track) || model.place(track).keyboardEnabled || !score->isAudible(track))
 			return false;
-		auto id = score->runningPattern(track);
-		if (!id.valid())
-			id = score->shown(track);
-		if (score->phrases.notesLocked(id))
+		// A stopped track or an unlaunched scene is not an empty part.
+		const auto id = score->runningPattern(track);
+		if (!id.valid() || score->phrases.notesLocked(id) || (place::isModule(track) && model.modules[track].geom == GEOM_OFF))
 			return false;
-		// In playback an existing part supplies the attack locations and
-		// articulations. A free reply here would double them with unrelated pads.
-		if (score->tracks[track].running.load() && model.place(track).sequencerEnabled)
-		{
-			if (score->phrases.enabled(id))
-			{
-				if (score->phrases.hasNotes(id))
-					return false;
-			}
-			else
-			{
-				const auto &steps = score->steps(id);
-				const int count = score->trackGrid(id).count();
-				if (std::any_of(steps.begin(), steps.begin() + count, [](const auto &step) { return step.gate.load(); }))
-					return false;
-			}
-		}
-		if (place::isModule(track))
-			return model.modules[track].geom != GEOM_OFF;
-		return seatOf(track).taken() && model.seat(track).count > 0;
+		// Written attacks already supply their own articulation.
+		if (score->phrases.enabled(id))
+			return !score->phrases.hasNotes(id);
+		const auto &steps = score->steps(id);
+		return std::none_of(steps.begin(), steps.begin() + score->trackGrid(id).count(), [](const auto &step) { return step.gate.load(); });
 	}
 
 	void Engine::finishReply(int t)
@@ -772,6 +745,7 @@ namespace instrument
 
 	void Engine::prepareReplies()
 	{
+		feelClock = 0;
 		observed = feel->stamp();
 		const auto &hand = feel->gesture();
 		if (!feel->performing() || hand.start < 0.0)
@@ -859,7 +833,6 @@ namespace instrument
 			r.remaining = length;
 			r.sustain = !drum && feel->sustaining();
 			StepTouch touch;
-			touch.hardness = contactOf(t, touch.hardness);
 			if (place::isModule(t))
 			{
 				openVoice(companions.attack(model, note, strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
@@ -887,16 +860,20 @@ namespace instrument
 		}
 	}
 
-	void Engine::followBreath()
+	void Engine::followTouch()
 	{
 		for (int t = 0; t < NUM_MODULES; ++t)
 		{
-			breathTarget[t] = 0.0;
-			if (model.modules[t].exciter != ExciterLips || !feel->present() || fixedPart(t))
-				continue;
-			const auto id = score->runningPattern(t);
-			if (id.valid() && !score->phrases.notesLocked(id))
-				breathTarget[t] = feel->influence() * feel->relations().releaseShare() * (2.0 * feel->intensity(t) - 1.0);
+			if (feel->present() && acceptsStep(t) && model.modules[t].geom != GEOM_OFF && !fixedPart(t) && score->isAudible(t))
+			{
+				const auto id = score->runningPattern(t);
+				if (id.valid() && !score->phrases.notesLocked(id))
+				{
+					feel->conduct(t, !score->phrases.forceLocked(id), !score->phrases.hardnessLocked(id));
+					continue;
+				}
+			}
+			feel->dials[t].clear();
 		}
 	}
 
@@ -907,6 +884,11 @@ namespace instrument
 			: 0.0;
 		nextLfoPpq = blockTransport.ppq + static_cast<double>(startSample + numSamples) * ppqPerSample;
 		blockSamples += numSamples;
+		// A launch or stop can take effect at a bar inside this block.
+		if (score && responding)
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				if (replies[t].key >= 0 && (!feel->performing() || !canAnswer(t)))
+					finishReply(t);
 		SpotSignals others;
 		int ahead = 0; // samples the instruments of the other places have rendered
 		for (int i = 0; i < numSamples; ++i)
@@ -925,30 +907,31 @@ namespace instrument
 				tickTanpura();
 			exchangeBridgeMotion();
 			answers.showBodies();
-			if (score && --breathClock <= 0)
+			if (score && --feelClock <= 0)
 			{
-				followBreath();
-				breathClock = LFO_CONTROL_INTERVAL_SAMPLES;
+				followTouch();
+				feelClock = LFO_CONTROL_INTERVAL_SAMPLES;
 			}
+			auto *motion = score ? feel->dials.data() : nullptr;
 			for (auto *keys : played)
 				for (int voice : *keys)
 				{
-					(*keys)[voice].followBreath(keys == &trackVoices ? &breathTarget : nullptr);
+					(*keys)[voice].followTouch(keys == &voices ? nullptr : motion);
 					mixVoice((*keys)[voice], voice, modules, transportPpq, blockTransport.bpm);
 				}
-			sequencerVoice.followBreath(&breathTarget);
+			sequencerVoice.followTouch(motion);
 			mixVoice(sequencerVoice, LINE_SLOT, modules, transportPpq, blockTransport.bpm);
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				if (tanpuraVoices[k].isActive())
 					mixVoice(tanpuraVoices[k], AUTO_SLOT + k, modules, transportPpq, blockTransport.bpm);
-			double incoming = 0.0;
 			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
 			{
-				inputs[p - place::FIRST_INPUT].read(model.seat(p), p, startSample + i, buses, mixdown.level(p), mixdown.gate(p), mixdown.masterGain(), others, answering);
-				incoming = std::max({incoming, std::abs(others.left[p]), std::abs(others.right[p])});
+				const auto sound = inputs[p - place::FIRST_INPUT].read(model.seat(p), p, startSample + i, buses, mixdown.level(p), mixdown.gate(p), mixdown.masterGain(), others, answering);
+				if (feel)
+					feel->collect(p - place::FIRST_INPUT, sound);
 			}
 			if (feel)
-				feel->hear(incoming, i);
+				feel->hear(i);
 			if (const unsigned woken = answers.hearCalls(model, sampleRate))
 				for (int m = 0; m < NUM_MODULES; ++m)
 					if ((woken >> m & 1u) != 0)

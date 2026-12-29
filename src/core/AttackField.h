@@ -5,10 +5,16 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <utility>
 #include "core/PhraseTrail.h"
 #include "core/FeelNetwork.h"
+#include "core/InputConstants.hpp"
+#include "core/InputEar.h"
+#include "models/FeelInput.hpp"
+#include "models/StereoOutput.hpp"
 #include "core/MusicalScales.h"
 #include "models/TransportState.hpp"
+#include "models/FeelMotion.hpp"
 
 namespace instrument
 {
@@ -32,6 +38,8 @@ namespace instrument
 				reset();
 			active = playing;
 			sampleRate = rate;
+			for (auto &ear : ears)
+				ear.prepare(rate);
 			quarter = transport.playing ? transport.ppq : -1.0;
 			tempo = transport.playing ? transport.bpm / SECONDS_PER_MINUTE : 0.0;
 			response = std::clamp(feel::RESPONSE_BEATS / (tempo > 0.0 ? tempo : 2.0), feel::MIN_RESPONSE, feel::MAX_RESPONSE);
@@ -40,6 +48,8 @@ namespace instrument
 
 		void reset()
 		{
+			for (auto &dial : dials)
+				dial.clear();
 			network.reset();
 			++revision;
 			sources = 0;
@@ -55,7 +65,12 @@ namespace instrument
 			following = false;
 			held = 0;
 			samples = measured = 0;
-			peak = floor = 0.0f;
+			for (auto &ear : ears)
+				ear.reset();
+			for (auto &meter : meters)
+				meter.store(0.0f, std::memory_order_relaxed);
+			for (auto &tint : tints)
+				tint.store(0.0f, std::memory_order_relaxed);
 			lastInput = -1.0;
 			phase = 0.0;
 			clock.store(0.0);
@@ -69,31 +84,65 @@ namespace instrument
 			clock.store(now(), std::memory_order_relaxed);
 		}
 
-		// Isolated input strips only, before they enter the room. One envelope for a simultaneous hit.
-		void hear(double amplitude, int offset)
+		void calibrate(int strip, FeelInput setting) { settings[strip] = setting; }
+		float meter(int strip) const { return meters[strip].load(std::memory_order_relaxed); }
+		// From the darkest (-1) to the brightest (1) this input has been.
+		float colour(int strip) const { return tints[strip].load(std::memory_order_relaxed); }
+		void collect(int strip, const StereoOutput &sound)
 		{
-			if (!active)
-				return;
-			phase += feel::WAVE_RATE;
+			const float left = static_cast<float>(sound.left), right = static_cast<float>(sound.right);
+			loudest[strip] = std::max({loudest[strip], std::abs(left), std::abs(right)});
+			if (enabled())
+				ears[strip].collect(left, right);
+		}
+
+		// Keep measuring while stopped. Only a physical rise can start a gesture,
+		// so turning up sensitivity on a held note cannot retrigger it.
+		void hear(int offset)
+		{
+			if (active)
+				phase += feel::WAVE_RATE;
 			if (phase >= sampleRate)
 			{
 				phase -= sampleRate;
 				network.travel(response);
 			}
-			peak = std::max(peak, static_cast<float>(std::abs(amplitude)));
 			if (++measured < window)
 				return;
-			const double at = now() + offset / sampleRate;
-			const float level = std::min(1.0f, std::sqrt(peak * feel::INPUT_SCALE));
-			if (peak > feel::INPUT_FLOOR && peak > floor * feel::INPUT_RISE && at - lastInput > feel::INPUT_REST)
+			measured = 0;
+			HeardMoment heard;
+			for (int i = 0; i < input::COUNT; ++i)
 			{
-				impulse(at, level, quarter + offset * tempo / sampleRate);
+				const float peak = std::exchange(loudest[i], 0.0f);
+				const float heldPeak = meter(i) * feel::METER_DECAY;
+				meters[i].store(std::max(peak, heldPeak < meterFloor ? 0.0f : heldPeak), std::memory_order_relaxed);
+				if (!enabled())
+					continue;
+				// Listening while stopped too: a string already ringing at Play is no new stroke.
+				const auto one = ears[i].measure(settings[i]);
+				tints[i].store(one.colour, std::memory_order_relaxed);
+				if (!active)
+					continue;
+				heard.level = std::max(heard.level, one.level);
+				heard.stroke = std::max(heard.stroke, one.stroke);
+				heard.growth = std::max(heard.growth, one.growth);
+			}
+			if (!active)
+				return;
+			const double at = now() + offset / sampleRate;
+			if (heard.stroke > 0.0f && at - lastInput > feel::INPUT_REST)
+			{
+				impulse(at, heard.stroke, quarter + offset * tempo / sampleRate);
 				lastInput = at;
 			}
-			floor = std::max(peak, floor * feel::INPUT_DECAY);
-			input.store(peak > feel::INPUT_FLOOR ? level : 0.0f, std::memory_order_relaxed);
-			measured = 0;
-			peak = 0.0f;
+			else if (heard.growth > 0.0f && hand.start == lastInput)
+			{
+				// The first window caught the foot of the attack. The gesture keeps its date and gains its real strength.
+				hand.strength = std::max(hand.strength, heard.growth);
+				if (call.start == hand.start)
+					call.strength = hand.strength;
+			}
+			input.store(heard.level, std::memory_order_relaxed);
 		}
 
 		void touch(int note, float strength, unsigned tracks, bool midi, bool pitched = true)
@@ -252,12 +301,17 @@ namespace instrument
 			return stroke;
 		}
 
-		double contact(int track, double rest) const
+		std::array<FeelMotion, NUM_MODULES> dials{};
+		void conduct(int track, bool force, bool hardness)
 		{
 			const auto &curve = network.membrane().curve(track);
 			const double bend = curve.curvature / (1.0 + curve.curvature);
-			const double hardness = intensity(track) * (1.0 + bend) * network.releaseShare();
-			return std::clamp(rest + influence() * network.yield() * (hardness - rest), 0.0, 1.0);
+			// Current touch can pull the voice back even while a previous
+			// accent still rings in the sheet. No fixed velocity threshold.
+			const double pressure = std::sqrt(hand.strength * intensity(track));
+			const double pull = influence() * (2.0 * pressure - 1.0);
+			const double contact = pull * (network.releaseShare() + network.yield() * bend);
+			dials[track].aim(force ? pull : 0.0, hardness ? std::clamp(contact, -1.0, 1.0) : 0.0);
 		}
 		bool resolving() const { return lettingGo; }
 		unsigned harmony() const { return chord; }
@@ -347,7 +401,11 @@ namespace instrument
 		unsigned held = 0;
 		std::int64_t samples = 0;
 		int measured = 0, window = 1;
-		float peak = 0.0f, floor = 0.0f;
+		std::array<FeelInput, input::COUNT> settings{};
+		const float meterFloor = FeelInput::amplitude(feel::MIN_DB);
+		std::array<std::atomic<float>, input::COUNT> meters{}, tints{};
+		std::array<InputEar, input::COUNT> ears{};
+		std::array<float, input::COUNT> loudest{};
 		double lastInput = -1.0, response = 1.0;
 		double phase = 0.0;
 		double sampleRate = 1.0, quarter = -1.0, tempo = 0.0;

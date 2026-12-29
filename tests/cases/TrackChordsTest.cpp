@@ -319,18 +319,42 @@ namespace grmtest
 		ok &= check(kept == feel::HISTORY + 1 && field.attack(0, 1.0f) == 1.0f, "a disconnected source returns to rest");
 		const auto audio = [&](double peak)
 		{
+			field.collect(0, {peak, peak});
 			for (int i = 0; i < span; ++i)
-				field.hear(i == 0 ? peak : 0.0, i);
+				field.hear(i);
 			field.advance(span);
 		};
 		audio(0.0);
 		ok &= check(field.attack(1, 1.0f) == 1.0f, "silent inputs leave written notes alone");
 		audio(0.5);
+		ok &= check(std::abs(field.gesture().strength - 0.5f) < 0.01f, "a half-scale transient stays close to half effort");
+		field.advance(static_cast<int>(DEFAULT_SAMPLE_RATE * feel::JOIN_GAP));
+		audio(1.0);
 		ok &= check(field.energy() == 0.0f && field.attack(1, 1.0f) < 0.6f, "a short input transient leaves room even after its end");
 		audio(0.0);
 		ok &= check(field.attack(1, 1.0f) == 1.0f, "one isolated transient only answers once");
+		const auto pair = [&]
+		{
+			for (int i = 0; i < span; ++i)
+			{
+				field.collect(0, {0.8, 0.8});
+				field.collect(1, {0.25, 0.25});
+				field.hear(i);
+			}
+			field.advance(span);
+		};
+		field.calibrate(0, {0.1f});
+		const auto before = field.stamp();
+		pair();
+		ok &= check(field.stamp() == before + 1 && std::abs(field.gesture().strength - 0.25f) < 0.01f &&
+			field.meter(0) > field.meter(1), "one simultaneous attack follows the strongest calibrated input, with separate raw meters");
+		field.calibrate(0, {});
+		pair();
+		ok &= check(field.stamp() == before + 1 && field.energy() > 0.7f, "a sensitivity change on a sustained signal cannot fire an attack");
 		field.enable(false);
 		field.begin(transport, DEFAULT_SAMPLE_RATE);
+		pair();
+		ok &= check(field.energy() == 0.0f && field.meter(0) > 0.75f && !field.present(), "the input meter remains available during bypass");
 		field.touch(60, 1.0f, 1u, true);
 		field.advance(span);
 		ok &= check(field.attack(1, 0.8f) == 0.8f && field.trace(0, 60).start < 0.0, "bypass clears the trail and restores the written strength");
@@ -598,12 +622,52 @@ namespace grmtest
 			apart(render(false, true), render(true, true)) < SAME, "the breath of a held didgeridoo follows touch unless locked");
 	}
 
+	static bool feelGravity()
+	{
+		using namespace instrument;
+		bool ok = true;
+		const auto render = [&](float velocity, int block, bool writtenContact)
+		{
+			PhraseStage stage("Piano", true, [](Settings &settings)
+			{
+				settings.values.at("m1_force") = static_cast<float>(PARAM_FORCE_MAX);
+				settings.values.at("m1_hardness") = 1.0f;
+			});
+			auto &data = *stage.data;
+			stage.engine->listen(data.feel, &data);
+			data.feel.enable(true);
+			auto part = chordsOf({{1.0, 2.0, 60, 0.65f}}, 4.0);
+			if (writtenContact)
+				part.notes.front().contact = 0.72f;
+			data.phrases.set({0, 0}, part);
+			stage.play(0.0, 1.0, block);
+			if (velocity > 0.0f)
+				data.feel.touch(60, velocity, 2u, true);
+			stage.play(1.0, 0.5, block, true);
+			const auto &dial = data.feel.dials[0];
+			if (velocity == 0.1f)
+				ok &= check(dial.playedForce.load() > 0.0f && dial.playedForce.load() < PARAM_FORCE_MAX &&
+					(dial.playedHardness.load() >= 0.0f) != writtenContact, "a high anchor can yield, an explicit contact stays written");
+			ok &= check(stage.allocations == 0 && data.phrases.edit({0, 0}).notes == part.notes, "no allocation or score mutation while moving the dials");
+			return stage.stem;
+		};
+		const auto idle = render(0.0f, 128, false), soft = render(0.1f, 128, false), loud = render(0.96f, 128, false);
+		const auto energy = [](const auto &samples) { return level(samples, 0.0, 0.5); };
+		std::printf("    High anchors in dB RMS: rest %.2f, soft %.2f, firm %.2f\n", energy(idle), energy(soft), energy(loud));
+		ok &= check(energy(soft) > -110.0 && energy(soft) < energy(idle) - 6.0 && energy(loud) > energy(soft) + 6.0,
+			"a soft touch brings a loud written piano into the background");
+		ok &= check(apart(soft, render(0.1f, 257, false)) < SAME, "the attack is independent of buffer size");
+		render(0.1f, 128, true);
+		return ok;
+	}
+
 	static bool feelLive()
 	{
 		using namespace instrument;
 		bool ok = true;
 		enum Scene { Empty, Off, Muted, Solo, Locked, Cancel, Drum, Preview, Stopped, Input, Layer,
-			Written, WrittenChord, Halt, Overdub, Released, Quick, Dense, Chord, Spread, Reserved };
+			Written, WrittenChord, Halt, Overdub, Released, Quick, Dense, Chord, Spread, Reserved,
+			Disconnected, Waiting, NoScene, StopInBlock, Steps, PianoRoll, DroneRoll, PaintRoll };
 		const auto listen = [&](Scene scene, int block, float velocity = 0.9f)
 		{
 			PhraseStage stage(scene == Drum ? "Tabla" : "Piano", false, [&](Settings &settings)
@@ -612,7 +676,7 @@ namespace grmtest
 				{
 					if (scene != Drum)
 						copyPiano(settings, t);
-					settings.values.at(ParameterRegistry::modulePrefix(t) + SEQ_ROUTE_ID) = 0.0f;
+					settings.values.at(ParameterRegistry::modulePrefix(t) + SEQ_ROUTE_ID) = t == 1 && scene == Disconnected ? 0.0f : 1.0f;
 					settings.values.at(ParameterRegistry::modulePrefix(t) + "keyboard") =
 						t == 1 && (scene == Layer || scene == Reserved) ? 1.0f : 0.0f;
 				}
@@ -623,6 +687,20 @@ namespace grmtest
 			data.feel.enable(scene != Off);
 			data.tracks[1].mute.store(scene == Muted);
 			data.tracks[0].solo.store(scene == Solo);
+			if (scene == Waiting)
+				data.tracks[1].running.store(false); // requested, waiting for the bar
+			if (scene == NoScene)
+				stage.cue.enter(-1);
+			if (scene == Steps)
+				data.steps(1)[3].gate.store(true);
+			if (scene == PianoRoll || scene == DroneRoll || scene == PaintRoll)
+			{
+				auto line = chordsOf({{1.0, 1.0, 60, 0.8f}}, 4.0);
+				line.drone = scene == DroneRoll;
+				line.paint = scene == PaintRoll;
+				data.phrases.set({0, 1}, line);
+				data.scenes[0].chosen[1].store(1); // a different, empty page is on display
+			}
 			if (scene == Locked)
 			{
 				auto line = chordsOf({}, 4.0);
@@ -661,8 +739,11 @@ namespace grmtest
 					else if (scene == Preview)
 						engine.ask(0, 60, velocity, {});
 					else if (scene == Input)
+					{
+						data.feel.collect(0, {0.8, 0.8});
 						for (int i = 0; i < static_cast<int>(DEFAULT_SAMPLE_RATE * feel::INPUT_WINDOW); ++i)
-							data.feel.hear(i ? 0.0 : 0.8, i);
+							data.feel.hear(i);
+					}
 					else
 					{
 						const unsigned sources = scene == Layer ? 3u : 1u;
@@ -686,8 +767,23 @@ namespace grmtest
 				}
 				if (scene == Dense && cursor > 0 && (cursor / block) % 12 == 0)
 					data.feel.touch(60, velocity, 1u, false);
-				engine.renderRange(buses, 0, count);
+				if (scene == StopInBlock && cursor == 0)
+				{
+					engine.renderRange(buses, 0, block / 2);
+					data.tracks[1].running.store(false);
+					engine.renderRange(buses, block / 2, count - block / 2);
+				}
+				else
+					engine.renderRange(buses, 0, count);
 				engine.endBlock();
+				if (scene == StopInBlock && cursor == block)
+					data.tracks[1].running.store(true);
+				if (cursor == 0 && (scene == Input || scene == Stopped || scene == Off || scene == Empty))
+				{
+					ok &= check(data.feel.dials[0].playedForce.load() < 0.0f, "a direct source never acquires an automatic motion");
+					ok &= check((data.feel.dials[1].playedForce.load() >= 0.0f) == (scene == Input || scene == Empty),
+						"audio and MIDI move a free voice only during active playback");
+				}
 			}
 			if (scene == Halt || scene == Cancel || scene == Stopped)
 				ok &= check(!data.feel.present() && !data.feel.performing(), "stop and bypass clear the performer");
@@ -707,6 +803,10 @@ namespace grmtest
 			"the lead stays intact and block length does not conduct the reply");
 		for (auto scene : {Muted, Solo, Locked, Reserved})
 			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, lock or keyboard reservation prevent automatic replies");
+		for (auto scene : {Disconnected, Waiting, NoScene, Steps, PianoRoll, DroneRoll, PaintRoll})
+			ok &= check(apart(off[1], listen(scene, 257)[1]) < SAME, "only an empty, running and connected part admits a free reply");
+		ok &= check(apart(listen(StopInBlock, 256)[1], listen(Halt, 128)[1]) < SAME,
+			"a track stop releases the held reply at the exact boundary and restarting cannot replay the hand");
 		const double drum = level(listen(Drum, 128)[1], 0.0, 2.0);
 		std::printf("    Empty second Tabla track: %+.2f dB RMS\n", drum);
 		ok &= check(drum > -85.0, "an empty percussion part answers too");
@@ -740,8 +840,9 @@ namespace grmtest
 		const auto pass = [&](double seconds, float peak = 0.0f)
 		{
 			const int samples = static_cast<int>(std::lround(DEFAULT_SAMPLE_RATE * seconds));
+			field->collect(0, {peak, peak});
 			for (int i = 0; i < samples; ++i)
-				field->hear(i == 0 ? peak : 0.0f, i);
+				field->hear(i);
 			field->advance(samples);
 		};
 		pass(0.1);
@@ -875,6 +976,7 @@ namespace grmtest
 		ok &= paintWave();
 		ok &= overlay();
 		ok &= feelBreath();
+		ok &= feelGravity();
 		ok &= feelLive();
 		ok &= chord();
 		ok &= strokes();

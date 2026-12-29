@@ -40,6 +40,8 @@ namespace instrument
 		if (input::external(place) && whole(s, prefix + input::SOURCE) > 0)
 		{
 			seat.source = whole(s, prefix + input::SOURCE);
+			seat.listening = {FeelInput::amplitude(s.get(prefix + feel::SENSITIVITY, 0.0f)),
+				FeelInput::amplitude(s.get(prefix + feel::THRESHOLD, feel::THRESHOLD_DB)), s.get(prefix + feel::CURVE, 1.0f), s.get(prefix + feel::TONE, feel::TONE_SHARE)};
 			seat.compression = s[prefix + input::COMPRESSION];
 			seat.count = 1;
 			seat.place.outMix = mixer::levelOf(s, prefix);

@@ -16,8 +16,8 @@
 
 namespace instrument
 {
-	enum class MainView { Overview, Focus, Stage, Gestures, Room, Look, Count }; // saved with the session: new ones at the end
-	inline constexpr const char *MAIN_VIEW_NAMES[static_cast<int>(MainView::Count)] = {"Overview", "Focus", "Stage", "Gestures", "Room", "Look"};
+	enum class MainView { Overview, Focus, Stage, Gestures, Room, Look, Feel, Count }; // saved with the session: new ones at the end
+	inline constexpr const char *MAIN_VIEW_NAMES[static_cast<int>(MainView::Count)] = {"Overview", "Focus", "Stage", "Gestures", "Room", "Look", "Feel"};
 	enum class FocusSide { Gestures, Breath, Listens, Count };
 	enum class FocusTopic { Sound, Source, Strings, Tarab, Chikari, Drum, Keys, Body, Count }; // saved too
 
@@ -33,6 +33,7 @@ namespace instrument
 	struct ViewState
 	{
 		std::atomic<int> view{static_cast<int>(MainView::Overview)};
+		std::atomic<int> feelInput{0};
 		std::atomic<bool> sequencer{true}, keyboard{false}, mixer{false}; // docked under the view
 		// Heights chosen for what is docked, px, 0 for the usual one: the sequencer with its lanes, with every track folded, with a phrase open, with one track in detail, the others.
 		std::atomic<int> stepsHeight{0}, linesHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};

@@ -83,7 +83,12 @@ namespace instrument
 		const auto i = slot(id);
 		live[i].store(phrase.get());
 		borrowed[i].store(phrase && phrase->lent);
-		protectedNotes[i].store(phrase && phrase->locked[NOTE_LANE], std::memory_order_release);
+		unsigned locks = 0;
+		if (phrase)
+			for (int lane : {NOTE_LANE, int(LfoForce), int(LfoHardness)})
+				if (phrase->locked[lane])
+					locks |= 1u << lane;
+		protection[i].store(locks, std::memory_order_release);
 		populated[i].store(phrase && !phrase->notes.empty(), std::memory_order_release);
 		playing[i].store(phrase && phrase->enabled, std::memory_order_release);
 		moving[i].store(phrase && phrase->moves(), std::memory_order_release);

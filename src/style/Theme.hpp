@@ -726,6 +726,19 @@ namespace grm
 				light(*played, 0.17f, juce::Colour(palette.amber));
 			if (const auto amount = modulation(slider, Mover::Gesture))
 				light(sliderPosProportional + *amount, 0.13f, juce::Colour(palette.warmWhite));
+			if (const auto felt = modulation(slider, Mover::Feel))
+			{
+				// Inside the dial, clear of the gesture and score markers.
+				const float inner = arcRadius * 0.68f;
+				const BrushArc path{bounds.getCentre(), inner, inner, rotaryStartAngle, rotaryEndAngle};
+				const auto to = path.at(*felt);
+				const float dot = juce::jmax(1.7f, radius * 0.11f);
+				const auto ink = juce::Colour(palette.cyan);
+				g.setColour(ink.withAlpha(0.65f));
+				g.fillPath(path.stroke(*felt, sliderPosProportional));
+				g.setColour(ink);
+				g.fillEllipse(juce::Rectangle<float>(dot * 2, dot * 2).withCentre(to));
+			}
 		}
 
 		void drawScrollbar(juce::Graphics &g, juce::ScrollBar &scrollbar, int x, int y, int width,
@@ -930,7 +943,7 @@ namespace grm
 		}
 
 		// What moves a knob besides the hand: a gesture, by how much; a curve of the sequencer, to where. Shares of its travel.
-		enum class Mover { Gesture, Sequence };
+		enum class Mover { Gesture, Sequence, Feel };
 		static void setModulation(juce::Slider &slider, Mover mover, std::optional<float> amount)
 		{
 			auto &props = slider.getProperties();
@@ -965,8 +978,8 @@ namespace grm
 
 		static const juce::Identifier &moverId(Mover mover)
 		{
-			static const juce::Identifier gesture("modAmount"), sequence("sequencePosition");
-			return mover == Mover::Gesture ? gesture : sequence;
+			static const juce::Identifier gesture("modAmount"), sequence("sequencePosition"), feel("feelPosition");
+			return mover == Mover::Feel ? feel : mover == Mover::Gesture ? gesture : sequence;
 		}
 
 		const juce::Identifier &getOctaveTunePropertyId()

@@ -4,6 +4,7 @@
 #include "core/BodyConstants.hpp"
 #include "core/DiceConstants.hpp"
 #include "core/DrumConstants.hpp"
+#include "core/FeelConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/InputConstants.hpp"
@@ -610,6 +611,22 @@ namespace instrument
 					p.push_back(ParamDef::Float(couplingId(m, place), std::string(input::name(place)) + " to " + MODULE_NAMES[m], 0.0f, 1.0f, 0.0f, ""));
 				for (auto i = first; i < p.size(); ++i)
 					p[i].session = true;
+			}
+			// Append after every existing strip to keep host parameter indices stable.
+			for (int place = place::FIRST_INPUT; place < place::COUNT; ++place)
+			{
+				const auto first = p.size();
+				const auto prefix = modulePrefix(place);
+				p.push_back(ParamDef::Float(prefix + feel::SENSITIVITY, "Sensitivity", -36.0f, 24.0f, 0.0f, "dB"));
+				p.push_back(ParamDef::Float(prefix + feel::THRESHOLD, "Threshold", feel::MIN_DB, -18.0f, feel::THRESHOLD_DB, "dB"));
+				p.push_back(ParamDef::Float(prefix + feel::CURVE, "Curve", 0.5f, 2.0f, 1.0f, ""));
+				for (auto i = first; i < p.size(); ++i)
+					p[i].session = true;
+			}
+			for (int place = place::FIRST_INPUT; place < place::COUNT; ++place)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(place) + feel::TONE, "Tone", 0.0f, 1.0f, feel::TONE_SHARE, ""));
+				p.back().session = true;
 			}
 			return p;
 		}();

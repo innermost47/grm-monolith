@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ViewMemory.h"
+#include "core/InputConstants.hpp"
 #include "core/OpenTracks.h"
 #include <limits>
 
@@ -19,6 +20,7 @@ namespace instrument
 		{
 			auto &s = const_cast<ViewState &>(shape);
 			number("view", s.view, static_cast<int>(MainView::Count));
+			number("feelInput", s.feelInput, input::COUNT);
 			number("module", s.module, NUM_MODULES);
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
@@ -114,6 +116,7 @@ namespace instrument
 				part.store(0);
 		}
 		state.inputStrip.store(-1);
+		state.feelInput.store(0);
 		state.roomSubject.store(0);
 		state.homeTab.store(0);
 		state.trackScroll.store(0);

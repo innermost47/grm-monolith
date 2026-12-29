@@ -63,11 +63,12 @@ namespace
 			host.position.setIsPlaying(false);
 			processor->showMeters(visible);
 			std::array<double, blocks> times{};
+			// The players pause as the transport starts, then come in: a sound already held at Play is no new stroke.
 			for (int b = -80; b < blocks; ++b)
 			{
 				for (int c = 0; c < buffer.getNumChannels(); ++c)
 					for (int i = 0; i < block; ++i)
-						buffer.setSample(c, i, 0.1f * std::sin((i + b * block) * (0.03f + c * 0.011f)));
+						buffer.setSample(c, i, (b >= -40 && b < -20 ? 0.0f : 0.1f) * std::sin((i + b * block) * (0.03f + c * 0.011f)));
 				if (b == -40)
 				{
 					frames(editor);
@@ -114,17 +115,18 @@ namespace
 		bus.inputs[0] = &sample;
 		SpotSignals direct;
 		AnsweringBodies bodies;
+		double heard = 0.0;
 		const auto step = [&](double response, double gate)
 		{
 			bodies.turn();
 			bodies.response[0] = response;
-			strip.read(plan, place::FIRST_INPUT, 0, bus, 1.0, gate, 0.01, direct, bodies);
+			heard = strip.read(plan, place::FIRST_INPUT, 0, bus, 1.0, gate, 0.01, direct, bodies).left;
 			return bodies.push[0];
 		};
 		for (int i = 0; i < rate / 10; ++i)
 			step(0.01, 0.0);
 		double previous = bodies.push[0];
-		if (previous <= 0.0)
+		if (previous <= 0.0 || heard != 0.0)
 			return false;
 		// A return grows on the muted strip. A second body on that strip stays quiet enough.
 		for (int i = 0; i < rate / 5; ++i)
@@ -137,7 +139,7 @@ namespace
 		if (previous != 0.0 || bodies.push[1] <= 0.0)
 			return false;
 		for (int i = 0; i < rate; ++i)
-			if (step(0.0, 1.0) != 0.0 || direct.left[place::FIRST_INPUT] <= 0.0)
+			if (step(0.0, 1.0) != 0.0 || direct.left[place::FIRST_INPUT] <= 0.0 || heard != sample)
 				return false;
 		sample = 0.0f;
 		for (int i = 0; i < rate; ++i)
@@ -165,9 +167,21 @@ namespace
 	}
 
 	// Input buffers share their first channels with the main output.
-	std::array<float, 6> listen(int first, int second, bool mute, bool couple, float compression, bool room = false, int pair = 0)
+	std::array<float, 6> listen(int first, int second, bool mute, bool couple, float compression, bool room = false, int pair = 0,
+		std::vector<float> *capture = nullptr, bool feel = false)
 	{
+		grmtest::HostClock host;
 		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-input"));
+		if (capture)
+		{
+			processor->setPlayHead(&host);
+			host.position.setBpm(120.0);
+			host.position.setIsPlaying(true);
+			auto &data = processor->getSequencerData();
+			for (auto &track : data.tracks)
+				track.requested = track.running = false;
+			data.feel.enable(feel);
+		}
 		auto layout = processor->getBusesLayout();
 		for (auto &bus : layout.inputBuses)
 			bus = juce::AudioChannelSet::stereo();
@@ -184,6 +198,12 @@ namespace
 		set(state, a + "mute", mute ? 1.f : 0.f);
 		set(state, a + "compression", compression);
 		set(state, a + "gain", 12.f);
+		if (capture && feel)
+		{
+			set(state, a + instrument::feel::SENSITIVITY, -30.0f);
+			set(state, a + instrument::feel::THRESHOLD, -20.0f);
+			set(state, bPrefix + instrument::feel::CURVE, 2.0f);
+		}
 		set(state, "coup_1_7", couple ? 1.f : 0.f);
 		constexpr int block = 256;
 		processor->setRateAndBufferSizeDetails(48000.0, block);
@@ -202,7 +222,12 @@ namespace
 				buffer.setSample(4 * pair, i, 0.6f * signal);
 				buffer.setSample(4 * pair + 3, i, 0.2f * signal);
 			}
+			if (capture)
+				host.position.setPpqPosition(b * block * 2.0 / 48000.0);
 			processor->processBlock(buffer, midi);
+			if (capture)
+				for (int c = 0; c < 2; ++c)
+					capture->insert(capture->end(), buffer.getReadPointer(c), buffer.getReadPointer(c) + block);
 			if (b >= 50)
 			{
 				for (int c = 0; c < 2; ++c)
@@ -213,6 +238,8 @@ namespace
 				peaks[5] = processor->inputLevels()->peaks[4 * pair + 3].load();
 			}
 		}
+		if (capture && (processor->getSequencerData().feel.energy() > 0.0f) != feel)
+			capture->clear();
 		processor->releaseResources();
 		return peaks;
 	}
@@ -438,6 +465,15 @@ int main(int argc, char **argv)
 	check(meterLoad(), "four stereo inputs light the floor with or without the mixer and dim at rest");
 	const auto mono = listen(1, 0, false, false, 0.f);
 	const auto compressed = listen(1, 0, false, false, 1.f);
+	std::vector<float> dry, heard;
+	const auto inputOnly = [&](std::vector<float> &samples, bool listening)
+	{
+		return listen(1, input::source(2, true), false, false, 1.f, true, 0, &samples, listening);
+	};
+	const auto direct = inputOnly(dry, false);
+	inputOnly(heard, true);
+	check(direct[0] > 0.f && direct[1] > 0.f && !dry.empty() && dry == heard,
+		"with the tracks stopped, Feel preserves every sample of both monitored channels");
 	const auto stereo = listen(0, input::source(2, true), false, false, 0.f);
 	const auto both = listen(1, input::source(2, true), false, false, 0.f, true);
 	const auto last = listen(input::source(4, false), input::source(6, true), false, false, 0.f, true, 1);

@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/GestureTargets.h"
+#include "core/GestureConstants.hpp"
 #include "core/GestureShapes.h"
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
@@ -11,9 +12,12 @@
 #include "core/ProjectManager.h"
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"
+#include "style/Theme.hpp"
 #include "widgets/PianoLayout.h"
 #include "widgets/KeyChoice.h"
 #include "widgets/ParamKnob.h"
+#include "widgets/FeelPage.h"
+#include "widgets/NavRail.h"
 #include "widgets/PhraseEditor.h"
 #include "widgets/LanePhrase.h"
 #include "widgets/QuantizePanel.h"
@@ -62,6 +66,8 @@ namespace
 		const auto peak = [](bool enabled)
 		{
 			auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("live-ensemble"));
+			GrmMonolithPluginEditor editor(*processor);
+			openAside(editor);
 			grmtest::VirtualKeyboard hands(*processor);
 			check(loadInstrument(*processor, "Tabla"), "factory Tabla in the processor");
 			auto &session = processor->getSequencerData();
@@ -69,7 +75,8 @@ namespace
 			auto &values = processor->getAPVTS();
 			values.getParameter(ParameterRegistry::modulePrefix(0) + "keyboard")->setValueNotifyingHost(1.0f);
 			values.getParameter(ParameterRegistry::modulePrefix(1) + "keyboard")->setValueNotifyingHost(0.0f);
-			values.getParameter(ParameterRegistry::modulePrefix(1) + SEQ_ROUTE_ID)->setValueNotifyingHost(0.0f);
+			auto *route = values.getParameter(ParameterRegistry::modulePrefix(1) + SEQ_ROUTE_ID);
+			route->setValueNotifyingHost(0.0f);
 			flushChanges();
 			hands.settle();
 			session.feel.enable(enabled);
@@ -79,6 +86,35 @@ namespace
 			session.isPlaying.store(true);
 			hands.wait(0.2);
 			check(processor->padStrokes(1) == idle, "play cannot collect an earlier gesture");
+			hands.tap(60);
+			check(processor->padStrokes(1) == idle, "a disconnected sequencer cannot answer a live hand");
+			session.isPlaying.store(false);
+			route->setValueNotifyingHost(1.0f);
+			flushChanges();
+			hands.settle();
+			frames(editor);
+			auto &track = session.tracks[1];
+			const auto launch = [&]
+			{
+				auto *button = named<juce::Button>(editor, "m2_launch");
+				return button && clickWindow(*button, button->getLocalBounds().getCentre().toFloat(), 1);
+			};
+			check(launch() && !track.running.load(), "stop Beta before the solo");
+			const auto solo = session.toXml();
+			check(launch() && track.running.load(), "restore Beta while stopped");
+			session.fromXml(*solo);
+			frames(editor);
+			check(!track.requested.load() && !track.running.load() && session.feel.enabled() == enabled,
+				"reopening the empty track restores its stop independently of Feel");
+			session.isPlaying.store(true);
+			hands.wait(0.1);
+			hands.tap(60);
+			check(launch() && track.requested.load() && !track.running.load(), "Beta waits for the bar");
+			hands.tap(60);
+			check(launch() && !track.requested.load() && launch(), "cancel and renew the launch");
+			for (int i = 0; i < 60 && !track.running.load(); ++i)
+				hands.wait(0.1);
+			check(track.running.load() && processor->padStrokes(1) == idle, "launching cannot replay earlier gestures");
 			hands.down(60, 0.9f);
 			float strongest = 0.0f;
 			for (int i = 0; i < 80; ++i)
@@ -96,6 +132,291 @@ namespace
 		const auto without = peak(false), with = peak(true);
 		std::printf("  Processor, second tabla peak, bypass %.6f, listening %.6f\n", without, with);
 		check(with > 0.0001f && with > 2.0f * without, "processor MIDI wakes an unarmed second instrument through Feel");
+	}
+
+	void feelInput()
+	{
+		using namespace instrument;
+		using Hands = grmtest::VirtualKeyboard;
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("feel-input"));
+		auto layout = processor->getBusesLayout();
+		layout.inputBuses.getReference(0) = juce::AudioChannelSet::stereo();
+		check(processor->setBusesLayout(layout) && processor->getTotalNumInputChannels() == 2, "one stereo input is open");
+		Hands hands(*processor);
+		check(loadInstrument(*processor, "Tabla"), "Tabla for the audio input test");
+		auto &data = processor->getSequencerData();
+		data.clearAll();
+		auto &values = processor->getAPVTS();
+		set(values, ParameterRegistry::modulePrefix(place::FIRST_INPUT) + input::SOURCE, input::source(0, true));
+		set(values, "m2_keyboard", 0.0f);
+		set(values, ParameterRegistry::modulePrefix(1) + SEQ_ROUTE_ID, 1.0f);
+		flushChanges();
+		hands.settle();
+		auto &monitor = processor->inputMonitor();
+		monitor.connected("test interface", monitor.revision());
+		monitor.choose(true);
+		data.feel.enable(true);
+		data.metronome.store(true);
+		data.isPlaying.store(true);
+		const auto idle = processor->padStrokes(1);
+		juce::AudioBuffer<float> block(2, Hands::BLOCK);
+		juce::MidiBuffer midi;
+		const auto process = [&](const float *samples = nullptr)
+		{
+			block.clear();
+			if (samples)
+				for (int c = 0; c < block.getNumChannels(); ++c)
+					block.copyFrom(c, 0, samples, Hands::BLOCK);
+			processor->processBlock(block, midi);
+			return data.feel.energy();
+		};
+		std::vector<float> clickSound(Hands::BLOCK * 32);
+		float peak = 0.0f;
+		for (int i = 0; i < static_cast<int>(clickSound.size()); i += Hands::BLOCK)
+		{
+			process();
+			std::copy_n(block.getReadPointer(0), Hands::BLOCK, clickSound.data() + i);
+			peak = std::max(peak, block.getMagnitude(0, 0, Hands::BLOCK));
+		}
+		check(peak > 0.0f && data.feel.gesture().start < 0.0 && processor->padStrokes(1) == idle,
+			"an audible internal metronome never reaches Feel through a silent open input");
+		data.metronome.store(false);
+		data.tracks[1].running = data.tracks[1].requested = false;
+		float returned = 0.0f;
+		for (int i = 0; i < static_cast<int>(clickSound.size()); i += Hands::BLOCK)
+			returned = std::max(returned, process(clickSound.data() + i));
+		check(returned > 0.0f && data.feel.gesture().start >= 0.0 && processor->padStrokes(1) == idle,
+			"a click returned through Audio In reaches the ear but a stopped track stays silent");
+		float answer = 0.0f;
+		const auto probe = [&](double overtone, float amplitude)
+		{
+			answer = 0.0f;
+			const auto listen = [&](const float *samples)
+			{
+				const auto level = process(samples);
+				answer = std::max({answer, processor->getModulePeakL(1), processor->getModulePeakR(1)});
+				return level;
+			};
+			std::array<float, Hands::BLOCK> input{};
+			float maximum = 0.0f;
+			for (int b = 0; b < 24; ++b)
+			{
+				for (int i = 0; i < Hands::BLOCK; ++i)
+				{
+					const double phase = juce::MathConstants<double>::twoPi * 100.0 * (i + b * Hands::BLOCK) / Hands::RATE;
+					input[i] = amplitude * static_cast<float>((std::cos(phase) + overtone * std::cos(9.0 * phase)) / (1.0 + overtone));
+				}
+				maximum = std::max(maximum, listen(input.data()));
+			}
+			for (int b = 0; b < 48; ++b)
+				listen(nullptr);
+			return maximum;
+		};
+		const auto soft = probe(0.0, 0.05f), medium = probe(0.0, 0.25f), dark = probe(0.0, 0.8f), bright = probe(0.6, 0.8f);
+		std::printf("  Feel input: internal click peak %.4f, returned %.4f, soft %.4f, medium %.4f, bass %.4f, bright %.4f\n",
+			peak, returned, soft, medium, dark, bright);
+		check(soft > 0.0f && soft < 0.06f && medium > soft && medium < 0.3f && dark > medium && bright > medium && std::max(dark, bright) < 1.0f &&
+			data.feel.energy() == 0.0f && processor->padStrokes(1) == idle,
+			"input effort follows level and settles without starting a stopped percussion part");
+		data.tracks[1].running = data.tracks[1].requested = true;
+		probe(0.0, 0.05f);
+		const float light = answer;
+		const auto stroke = processor->padStrokes(1);
+		probe(0.0, 0.8f);
+		std::printf("  Tabla reply peak for 5 and 80 percent input: %.8f, %.8f\n", light, answer);
+		check(stroke != idle && processor->padStrokes(1) != stroke && light > 0.0f && answer > 2.0f * light,
+			"an actual light tabla reply stays quieter than a firm one on the relaunched track");
+		auto &step = data.steps(1)[2];
+		step.note.store(FIRST_PAD_KEY);
+		step.gate.store(true);
+		const auto written = [&](float amplitude)
+		{
+			data.isPlaying.store(false);
+			for (int b = 0; b < 240; ++b)
+				process();
+			auto expected = processor->padStrokes(1);
+			data.isPlaying.store(true);
+			probe(0.0, amplitude);
+			++expected[0];
+			check(processor->padStrokes(1) == expected, "the incoming hand leaves the single written tabla stroke in place");
+			return answer;
+		};
+		const auto gentle = written(0.05f), strong = written(0.8f);
+		std::printf("  Written tabla peak for 5 and 80 percent input: %.8f, %.8f\n", gentle, strong);
+		check(gentle > 0.0f && strong > 2.0f * gentle, "the same written pad follows the audio input dynamics");
+		step.gate.store(false);
+		data.tracks[1].running = data.tracks[1].requested = false;
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		frames(editor);
+		auto *rail = findVisible<NavRail>(editor, [](const auto &) { return true; });
+		const auto click = [&](juce::Component *target, int count = 1)
+		{
+			const bool hit = target && clickWindow(*target, target->getLocalBounds().getCentre().toFloat(), count);
+			frames(editor);
+			return hit;
+		};
+		const auto view = [&](const char *name) { return rail && click(named<juce::Button>(*rail, name)); };
+		const auto page = [&] { return named<FeelPage>(editor, "Feel"); };
+		check(view("Feel") && page(), "the hand on the rail opens Feel");
+		const auto prefix = ParameterRegistry::modulePrefix(place::FIRST_INPUT);
+		const auto id = prefix + feel::SENSITIVITY;
+		const auto read = [&] { return values.getRawParameterValue(id)->load(); };
+		const auto dial = [&](const char *key) { return named<juce::Slider>(editor, juce::String(prefix + key)); };
+		const auto drag = [&](const char *key, float by)
+		{
+			auto *knob = dial(key);
+			const bool moved = knob && dragWindow(*knob, knob->getLocalBounds().getCentre().toFloat(), {0.0f, by});
+			frames(editor);
+			hands.settle(50);
+			return moved;
+		};
+		const auto choose = [&](int strip)
+		{
+			return page() && click(named<juce::TextButton>(*page(), input::NAMES[strip])) &&
+				processor->viewState().feelInput.load() == strip;
+		};
+		check(drag(feel::SENSITIVITY, 42.0f) && read() < -3.0f && probe(0.0, 0.25f) < medium * 0.75f,
+			"turning down the listening sensitivity softens the same input");
+		const float reduced = read();
+		processor->edits().move(false);
+		frames(editor);
+		const bool undone = std::abs(read()) < 0.001f;
+		processor->edits().move(true);
+		frames(editor);
+		check(undone && near(read(), reduced), "undo and redo the listening gesture");
+		check(choose(1) && choose(2) && choose(3) && view("Mixer") && view("Mixer") && view("Gestures") && view("Feel") &&
+			named<juce::Slider>(editor, juce::String(ParameterRegistry::modulePrefix(place::FIRST_INPUT + 3) + feel::SENSITIVITY)) &&
+			near(values.getRawParameterValue(ParameterRegistry::modulePrefix(place::FIRST_INPUT + 3) + feel::SENSITIVITY)->load(), 0.0),
+			"each strip has its own sound check, returning to the last strip");
+		juce::MemoryBlock saved;
+		processor->getStateInformation(saved);
+		check(choose(0) && click(dial(feel::SENSITIVITY), 2) && std::abs(read()) < 0.001f, "a double click restores input sensitivity");
+		check(drag(feel::THRESHOLD, -160.0f) && probe(0.0, 0.05f) == 0.0f && probe(0.0, 0.8f) > 0.0f,
+			"the threshold ignores a light touch while a strong gesture still gets through");
+		check(click(dial(feel::THRESHOLD), 2) && drag(feel::CURVE, -65.0f) && probe(0.0, 0.25f) < medium * 0.9f,
+			"the response curve gives more room to strong gestures");
+		const auto weight = [&] { return values.getRawParameterValue(prefix + feel::TONE)->load(); };
+		check(near(weight(), feel::TONE_SHARE) && drag(feel::TONE, 60.0f) && weight() < feel::TONE_SHARE - 0.1f, "a dial says how much the colour of the sound counts");
+		check(click(dial(feel::TONE), 2) && near(weight(), feel::TONE_SHARE), "a double click gives the colour its share back");
+		processor->inputNames().set(place::FIRST_INPUT + 1, "Guitar");
+		frames(editor);
+		const auto *tab = named<juce::TextButton>(*page(), input::NAMES[1]);
+		check(tab && tab->getButtonText() == "Guitar", "an input wears in Feel the name it has in the mixer");
+		processor->inputNames().set(place::FIRST_INPUT + 1, {});
+		frames(editor);
+		check(tab && tab->getButtonText() == input::NAMES[1], "without a name it is Audio In again");
+		processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		frames(editor);
+		check(near(read(), reduced) && processor->viewState().shown() == MainView::Feel && processor->viewState().feelInput.load() == 3,
+			"the project remembers calibration and the selected audio input");
+		auto legacy = processor->sessionXml();
+		auto *params = legacy->getChildByName(values.state.getType().toString());
+		if (params)
+			for (int strip = 0; strip < input::COUNT; ++strip)
+				for (const auto *key : {feel::SENSITIVITY, feel::THRESHOLD, feel::CURVE, feel::TONE})
+					if (auto *param = params->getChildByAttribute(APVTS_PARAM_ID, ParameterRegistry::modulePrefix(place::FIRST_INPUT + strip) + key))
+						params->removeChildElement(param, true);
+		check(params && processor->restore(*legacy) && std::abs(read()) < 0.001f, "an older project cannot inherit another project's input sensitivity");
+		editor.setSize(780, 480);
+		frames(editor);
+		check(choose(0) && dial(feel::CURVE) && dial(feel::CURVE)->isShowing(), "all input settings remain reachable in a small window");
+		processor->releaseResources();
+	}
+
+	void feelDials()
+	{
+		using namespace instrument;
+		using Theme = grm::CustomLookAndFeel;
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("feel-dials"));
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		grmtest::VirtualKeyboard hands(*processor);
+		check(loadInstrument(*processor, "Didgeridoo"), "a drone for the live dials");
+		auto &data = processor->getSequencerData();
+		data.clearAll();
+		auto &values = processor->getAPVTS();
+		set(values, "m1_force", 16.0f);
+		set(values, "m1_hardness", 0.9f);
+		set(values, "m1_keyboard", 1.0f);
+		set(values, ParameterRegistry::modulePrefix(0) + SEQ_ROUTE_ID, 1.0f);
+		Phrase drone;
+		drone.drone = drone.enabled = drone.chords = true;
+		drone.loopEnd = drone.length = 4.0;
+		drone.notes = {{0.0, 4.0, 48, 0.65f}};
+		data.phrases.set({0, 0}, drone);
+		data.tracks[0].running.store(true);
+		flushChanges();
+		hands.settle();
+		data.feel.enable(true);
+		showView(*processor, editor, MainView::Overview);
+		const auto marker = [&](const char *id, Theme::Mover source = Theme::Mover::Feel)
+		{
+			auto *knob = named<juce::Slider>(editor, id);
+			return knob ? Theme::modulation(*knob, source).value_or(-1.0f) : -2.0f;
+		};
+		const auto wait = [&] { hands.wait(0.35); frames(editor); };
+		const auto &dial = data.feel.dials[0];
+		auto *anchor = values.getParameter("m1_force");
+		const float high = anchor->getValue();
+		hands.tap(60, 0.8f, 0.1, 0.1);
+		frames(editor);
+		check(marker("m1_force") == -1.0f && marker("m1_hardness") == -1.0f, "a stopped hand draws no Feel markers");
+		check(press(editor, "Play"), "play the held drone");
+		wait();
+		check(marker("m1_force") == -1.0f, "a score alone leaves the anchor alone");
+		hands.down(60, 0.96f);
+		wait();
+		const auto firm = marker("m1_force");
+		hands.up(60);
+		hands.down(62, 0.08f);
+		wait();
+		const auto soft = marker("m1_force"), contact = marker("m1_hardness");
+		std::printf("  Force travel: firm %.4f, anchor %.4f, soft %.4f, contact %.4f\n", firm, high, soft, contact);
+		check(firm > high && soft >= 0.0f && soft < high && contact >= 0.0f && contact < 0.9f &&
+			near(soft, anchor->convertTo0to1(dial.playedForce.load())) && near(contact, dial.playedHardness.load()) &&
+			anchor->getValue() == high, "the live values move on both sides without writing the knobs");
+		set(values, "m1_force", 5.0f);
+		flushChanges();
+		wait();
+		check(dial.playedForce.load() > 0.0f && dial.playedForce.load() < 5.0f, "moving the anchor redirects the sounding breath");
+		hands.up(62);
+		hands.down(64, 0.96f);
+		wait();
+		check(dial.playedForce.load() > 5.0f, "a new accent returns above the new anchor without a reset");
+		drone.curve(LfoForce) = {{0.0, 0.66f}, {4.0, 0.66f}};
+		data.phrases.set({0, 0}, drone);
+		set(values, juce::String(ParameterRegistry::lfoPrefix("m1_", 0)) + gestures::TARGET_ID, static_cast<float>(LfoForce));
+		set(values, "m1_lfo_depth", 0.2f);
+		flushChanges();
+		wait();
+		check(marker("m1_force") >= 0.0f && marker("m1_force", Theme::Mover::Gesture) != -1.0f &&
+			near(marker("m1_force", Theme::Mover::Sequence), 0.66), "score, LFO and live hand coexist on one knob");
+		drone.locked.set(LfoForce);
+		data.phrases.set({0, 0}, drone);
+		wait();
+		check(marker("m1_force") == -1.0f && marker("m1_hardness") >= 0.0f, "locking the force curve leaves contact free");
+		hands.pedal(true);
+		hands.up(64);
+		wait();
+		check(marker("m1_hardness") >= 0.0f, "the pedal keeps the live contact visible");
+		data.isPlaying.store(false);
+		wait();
+		check(marker("m1_hardness") == -1.0f, "stopping clears the live marker even with the pedal down");
+		hands.pedal(false);
+		data.isPlaying.store(true);
+		wait();
+		check(marker("m1_hardness") == -1.0f, "playback does not restore an expired gesture");
+		hands.down(60, 0.12f);
+		wait();
+		check(marker("m1_hardness") >= 0.0f, "a new hand wakes the unlocked control again");
+		data.feel.enable(false);
+		wait();
+		check(marker("m1_hardness") == -1.0f && near(values.getRawParameterValue("m1_force")->load(), 5.0),
+			"bypass removes the live marker and keeps the new anchor");
+		hands.up(60);
+		wait();
+		processor->releaseResources();
 	}
 
 	void writtenDaf()
@@ -1403,7 +1724,9 @@ int main()
 	paintStrokes(false);
 	paintStrokes(true);
 	liveEnsemble();
+	feelInput();
 	writtenDaf();
+	feelDials();
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;
 }

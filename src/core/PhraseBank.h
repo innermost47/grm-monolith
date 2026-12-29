@@ -32,7 +32,10 @@ namespace instrument
 		void restore(PatternId id, Shared phrase);
 
 		bool isLent(PatternId id) const { return borrowed[slot(id)].load(); }
-		bool notesLocked(PatternId id) const { return protectedNotes[slot(id)].load(std::memory_order_acquire); }
+		// The three lanes consulted at control rate, without reacquiring a playing phrase.
+		bool notesLocked(PatternId id) const { return protectedLane<NOTE_LANE>(id); }
+		bool forceLocked(PatternId id) const { return protectedLane<LfoForce>(id); }
+		bool hardnessLocked(PatternId id) const { return protectedLane<LfoHardness>(id); }
 		bool hasNotes(PatternId id) const { return populated[slot(id)].load(std::memory_order_acquire); }
 		bool holds(PatternId id) const { return live[slot(id)].load() != nullptr && !isLent(id); }
 
@@ -54,7 +57,12 @@ namespace instrument
 		mutable std::mutex lock;
 		std::array<Shared, PatternId::COUNT> phrases;
 		std::array<std::atomic<const Phrase *>, PatternId::COUNT> live{};
-		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{}, protectedNotes{}, populated{};
+		std::array<std::atomic<bool>, PatternId::COUNT> playing{}, moving{}, borrowed{}, populated{};
+		std::array<std::atomic<unsigned>, PatternId::COUNT> protection{};
+		template <int Lane> bool protectedLane(PatternId id) const
+		{
+			return (protection[slot(id)].load(std::memory_order_acquire) & (1u << Lane)) != 0;
+		}
 		std::array<std::atomic<const Phrase *>, SEQ_TRACKS> announced{};
 		std::vector<Shared> retired;
 	};

@@ -35,7 +35,7 @@ TransportBar::TransportBar(UiContext &context)
 	MidiButtonMenu::attach(ui, record, instrument::midibutton::Record);
 	record.setName("Record");
 	feel.setName("Feel");
-	feel.setTooltip("The next written attacks make room for a live touch. Paint shows the keys as they sound.");
+	feel.setTooltip("During playback, live touch shapes the accompaniment. Cyan marks show the force and hardness in use.");
 	feel.setClickingTogglesState(true);
 	feel.setMouseClickGrabsKeyboardFocus(false);
 	feel.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().cyan));

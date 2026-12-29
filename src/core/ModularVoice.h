@@ -16,6 +16,7 @@
 #include "core/KnobGlide.h"
 #include "core/ResonatorBank.h"
 #include "core/TouchConstants.hpp"
+#include "models/FeelMotion.hpp"
 #include "core/Tuning.h"
 #include "core/SnareBed.h"
 #include "core/StrokeScale.h"
@@ -96,7 +97,7 @@ namespace instrument
 		void sustainRelease();
 		void applyPedal(const PedalLifts &lifts);
 		void follow(const GestureSource *source) { gestureSource = source; }
-		void followBreath(const std::array<double, NUM_MODULES> *target) { breathTarget = target; }
+		void followTouch(FeelMotion *target) { motion = target; }
 		// Its next note was written for a track: no key is given to it, and the octave of the keyboard does not move it.
 		void readWritten(bool isWritten) { written = isWritten; }
 		// Whether its string leans on the bridge of the module. `answering`: also when it only moves by sympathy. An instrument that answers
@@ -208,8 +209,8 @@ namespace instrument
 		int note = -1;
 		bool autoSource = false;
 		const GestureSource *gestureSource = nullptr;
-		const std::array<double, NUM_MODULES> *breathTarget = nullptr;
-		std::array<double, NUM_MODULES> breathOffset{};
+		FeelMotion *motion = nullptr;
+		std::array<double, NUM_MODULES> forceOffset{}, contactOffset{};
 		bool audition[NUM_MODULES] = {}; // sounding because the window asked, not from a key it is given to
 		bool routedFrom(int i, const BodyModuleParams &params) const
 		{

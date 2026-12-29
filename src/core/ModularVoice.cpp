@@ -63,8 +63,9 @@ namespace instrument
 
 	void ModularVoice::reset()
 	{
-		breathTarget = nullptr;
-		breathOffset.fill(0.0);
+		motion = nullptr;
+		forceOffset.fill(0.0);
+		contactOffset.fill(0.0);
 		active = diverged = keyDown = pedalSustained = false;
 		fadeGain = 1.0;
 		fadeStep = 0.0;
@@ -1018,16 +1019,41 @@ namespace instrument
 			else
 				restoreBody(i, m);
 
-			auto context = excitation(i, params);
-			if (params.exciter == ExciterLips)
+			// A strike follows the incoming hand immediately. A held drive
+			// follows continuously, including when Feel returns to rest.
+			if (motion && moduleHasNote[i])
 			{
-				// Move the player's effort, including across a tied loop. Leave
-				// the drone frequency, tongue and the output gain untouched.
-				const double target = breathTarget ? (*breathTarget)[i] : 0.0;
-				auto &offset = breathOffset[i];
-				offset += (target - offset) * (elapsed / (feel::INPUT_REST + elapsed));
-				context.velocity *= 1.0 + offset;
+				auto &dial = motion[i];
+				const auto follow = [&](double &offset, double target)
+				{
+					if (pendingAttack[i])
+						offset = target;
+					else
+						offset += (target - offset) * (elapsed / (feel::INPUT_REST + elapsed));
+					if (std::abs(offset) < feel::REST_ENERGY)
+						offset = 0.0;
+				};
+				follow(forceOffset[i], dial.force);
+				const bool live = moduleHeld[i] || pendingAttack[i];
+				const bool inherited = moduleHardnessAmount[i] < 0.0;
+				follow(contactOffset[i], inherited ? dial.hardness : 0.0);
+				if (live)
+				{
+					dial.quietForce = 0;
+					if (inherited)
+						dial.quietHardness = 0;
+				}
+				FeelMotion::move(params.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX, forceOffset[i],
+					live && dial.force != 0.0 ? &dial.playedForce : nullptr);
+				if (inherited)
+					FeelMotion::move(params.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX, contactOffset[i],
+						live && dial.hardness != 0.0 ? &dial.playedHardness : nullptr);
 			}
+			auto context = excitation(i, params);
+			// A held breath still has headroom in the player's effort when
+			// the instrument's force knob is already at its upper stop.
+			if (motion && moduleHasNote[i] && params.exciter == ExciterLips && forceOffset[i] > 0.0)
+				context.velocity += forceOffset[i] * (params.force / PARAM_FORCE_MAX) * (1.0 - context.velocity);
 			context.shake = shaking::cadence(params.shakeCadence, transportPpq, bpm);
 			if (bpm > 0.0)
 			{
