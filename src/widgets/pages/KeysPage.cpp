@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "KeysPage.h"
 #include "../../core/CoreConstants.hpp"
+#include "../../core/FeelConstants.hpp"
 #include "../../core/KeyRangeConstants.hpp"
 #include "../../core/MeendConstants.hpp"
 #include "../../core/MidiRouteConstants.hpp"
@@ -26,6 +27,9 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	toggle("keytrack", "Follows the notes", "Its body is tuned to each key; off, every key plays the body as it is");
 	toggle("keyboard", "Keyboard", "The keys of the keyboard play it");
 	toggle(SEQ_ROUTE_ID, "Sequencer", "Its track of the sequencer plays it");
+	following = &toggle(feel::ON, "Feel", "While the song plays, its written part follows what is played on the other modules and the inputs. Never what is played on this one.");
+	blank = &toggle(feel::BLANK, "Feel on blank pages", "Where nothing is written, it answers the others with notes of its own. Off, a blank page stays silent.");
+	follow(feel::ON);
 	section("Keys", 4);
 	menu(keyrange::LOW_ID, "From", "First key that plays this module").setPitches(0);
 	menu(keyrange::HIGH_ID, "To", "Last key that plays this module").setPitches(0);
@@ -61,6 +65,8 @@ void KeysPage::refresh()
 {
 	voicing->setEnabled(watcher.choosesVoicing());
 	voicing->refresh();
+	following->setEnabled(!watcher.isTanpura()); // a tanpura keeps its own turn
+	blank->setEnabled(following->isEnabled() && read(instrument::feel::ON) != 0);
 	refreshMeend();
 	repaint();
 }

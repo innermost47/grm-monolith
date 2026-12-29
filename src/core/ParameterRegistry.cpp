@@ -628,6 +628,13 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(place) + feel::TONE, "Tone", 0.0f, 1.0f, feel::TONE_SHARE, ""));
 				p.back().session = true;
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Bool(modulePrefix(i) + feel::ON, "Feel", false));
+				p.back().session = true;
+				p.push_back(ParamDef::Bool(modulePrefix(i) + feel::BLANK, "Feel On Blank Pages", false));
+				p.back().session = true;
+			}
 			return p;
 		}();
 

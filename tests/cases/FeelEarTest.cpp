@@ -302,7 +302,7 @@ namespace grmtest
 			ok &= check(field->gesture().start < 0.0 && field->energy() == 0.0f, "nothing is asked of the band while stopped");
 			pass(true, 0.5, 0.5);
 			ok &= check(field->gesture().start < 0.0 && field->energy() > 0.0f, "a sound already ringing at Play is not a new stroke");
-			field->enable(false);
+			field->listen(0);
 			pass(true, 0.1, 0.5);
 			ok &= check(field->energy() == 0.0f && field->colour(0) == 0.0f && field->meter(0) > 0.0f, "bypassed, the ear forgets and the meter still reads");
 			return ok;

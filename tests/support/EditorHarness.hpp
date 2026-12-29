@@ -212,6 +212,15 @@ namespace grmtest::editor
 	}
 
 	// Screen refreshes, one after the other: no screen gives them to a window that is not shown.
+	// The switch of every module, as a project that uses them all has it.
+	inline void everybodyFollows(GrmMonolithAudioProcessor &processor, bool on)
+	{
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			for (const char *id : {instrument::feel::ON, instrument::feel::BLANK})
+				set(processor.getAPVTS(), juce::String(instrument::ParameterRegistry::modulePrefix(m)) + id, on ? 1.0f : 0.0f);
+		flushChanges();
+	}
+
 	inline void frames(GrmMonolithPluginEditor &editor, int count = 3)
 	{
 		static double now = 1000.0;

@@ -28,6 +28,7 @@ namespace grmtest
 		std::vector<float> playByHand(const instrument::Phrase::Notes &notes, double quarters, int block);
 
 		std::unique_ptr<instrument::SequencerData> data = std::make_unique<instrument::SequencerData>();
+		std::unique_ptr<instrument::Model> model = std::make_unique<instrument::Model>(); // that the engine plays
 		std::unique_ptr<instrument::Engine> engine = std::make_unique<instrument::Engine>();
 		instrument::PatternCue cue{*data};
 		instrument::PhrasePlayer player{*data, cue};

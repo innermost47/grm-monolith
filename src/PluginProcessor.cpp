@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "core/AppFolders.h"
+#include "core/FeelMigration.h"
 #include "core/NetworkSolver.h"
 #include "core/InstrumentKnobs.h"
 #include "core/ParameterRegistry.h"
@@ -182,9 +183,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	{ sequencer.sounds.renamePreset(oldName, newName); };
 
 	sequencerPlayer.attachSounds(&soundSwitch);
-	// Bringing other instruments into a performance is an explicit transport choice.
-	// Restoring a project will restore its own listening state.
-	sequencer.feel.enable(false);
+	sequencer.feel.listen(0); // until a module asks for it
 	engine.listen(sequencer.feel, &sequencer);
 	engine.setGestures(&phrasePlayer);
 	instrument::SceneSoundSync::Live live;
@@ -610,7 +609,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
 		// Observe the physical key once, before an armed Paint roll maps it to the scale.
-		const auto heard = msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) : played;
+		const auto heard = msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) & engine.sounding() : played;
 		bool pitched = false;
 		for (int t = 0; t < instrument::SEQ_TRACKS && msg.isNoteOn() && !pitched; ++t)
 			pitched = (heard & (1u << t)) && engine.pitched(t, msg.getNoteNumber());
@@ -760,6 +759,7 @@ bool GrmMonolithAudioProcessor::restore(const juce::XmlElement &session)
 		return false;
 	const juce::ScopedLock guard(sessionLock);
 	const auto route = monitoring.beginRestore(*parts.parameters);
+	instrument::FeelMigration::bringOver(*parts.parameters, parts.sequencer.get());
 	instrument::PresetState::upgrade(*parts.parameters);
 	names.set(instrument::InstrumentNames::take(*parts.parameters));
 	inputs.take(*parts.parameters);

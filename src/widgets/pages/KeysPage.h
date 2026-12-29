@@ -13,6 +13,6 @@ public:
 private:
 	void refreshMeend();
 	ParamMenu *voicing = nullptr;
-	ParamSwitch *automatic = nullptr;
+	ParamSwitch *automatic = nullptr, *blank = nullptr, *following = nullptr;
 	ParamKnob *travel = nullptr;
 };

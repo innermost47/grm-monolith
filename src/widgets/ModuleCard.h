@@ -51,7 +51,7 @@ private:
 	InstrumentName name;
 	TarabBadge tarab;
 	BodyView body;
-	ParamIcon keys, steps, pitch; // what plays it, and whether its body follows the notes
+	ParamIcon keys, steps, pitch, feel; // what plays it, whether its body follows the notes, and its part the others
 	VoicingColumn voicing; // how it is played, under its switch
 	BreathColumn breath;
 	ParamMenu geom;

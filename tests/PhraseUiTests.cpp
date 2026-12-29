@@ -79,7 +79,8 @@ namespace
 			route->setValueNotifyingHost(0.0f);
 			flushChanges();
 			hands.settle();
-			session.feel.enable(enabled);
+			everybodyFollows(*processor, enabled);
+			hands.settle();
 			const auto idle = processor->padStrokes(1);
 			hands.tap(60, 0.9f, 0.15, 0.5);
 			check(processor->padStrokes(1) == idle && !session.feel.present(), "direct MIDI at rest leaves the accompaniment alone");
@@ -155,7 +156,8 @@ namespace
 		auto &monitor = processor->inputMonitor();
 		monitor.connected("test interface", monitor.revision());
 		monitor.choose(true);
-		data.feel.enable(true);
+		everybodyFollows(*processor, true);
+		hands.settle();
 		data.metronome.store(true);
 		data.isPlaying.store(true);
 		const auto idle = processor->padStrokes(1);
@@ -324,6 +326,125 @@ namespace
 		processor->releaseResources();
 	}
 
+	// The switch of each module: seen and clicked in Overview, in Focus and in Feel, played, saved, undone, and found again in an old project.
+	void feelModules()
+	{
+		using namespace instrument;
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("feel-modules"));
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		grmtest::VirtualKeyboard hands(*processor);
+		check(loadInstrument(*processor, "Tabla"), "Tabla on Alpha");
+		auto &data = processor->getSequencerData();
+		data.clearAll();
+		auto &values = processor->getAPVTS();
+		set(values, "m2_geom", static_cast<float>(GEOM_PLATE));
+		set(values, "m1_keyboard", 0.0f);
+		set(values, "m2_keyboard", 1.0f);
+		set(values, "m1_sequencer", 1.0f);
+		set(values, "m2_sequencer", 1.0f);
+		flushChanges();
+		hands.settle();
+		showView(*processor, editor, MainView::Overview);
+		const auto follows = [&](int m) { return values.getRawParameterValue(juce::String(ParameterRegistry::modulePrefix(m)) + feel::ON)->load() >= 0.5f; };
+		const auto icon = [&](int m) { return named<IconButton>(editor, juce::String(ParameterRegistry::modulePrefix(m)) + feel::ON); };
+		const auto click = [&](juce::Component *one)
+		{
+			const bool hit = one && one->isShowing() && clickWindow(*one, one->getLocalBounds().getCentre().toFloat(), 1);
+			frames(editor);
+			hands.settle();
+			return hit;
+		};
+		check(named<juce::TextButton>(editor, "Feel") == nullptr || findVisible<NavRail>(editor, [&](auto &rail) { return named<juce::Button>(rail, "Feel") != nullptr; }) != nullptr,
+			"the transport has no Feel any more, the rail still opens the view");
+		check(!follows(0) && !follows(1) && click(icon(0)) && follows(0) && !follows(1) && data.feel.hears(0) && !data.feel.hears(1), "one click in Overview: Alpha follows, alone");
+		check(icon(0) && icon(0)->getToggleState() && !icon(1)->getToggleState(), "and its icon stays lit");
+		processor->edits().move(false);
+		frames(editor);
+		check(!follows(0), "one undo takes it back");
+		processor->edits().move(true);
+		frames(editor);
+		hands.settle();
+		check(follows(0), "and one redo gives it again");
+
+		// A written tabla on both, Alpha follows, a hand on Beta.
+		for (int t : {0, 1})
+			for (int i : {0, 4, 8, 12})
+			{
+				auto &step = data.steps(t)[i];
+				step.note.store(t == 0 ? FIRST_PAD_KEY : 60);
+				step.velocity.store(0.6f);
+				step.gate.store(true);
+			}
+		data.tracks[0].running = data.tracks[0].requested = data.tracks[1].running = data.tracks[1].requested = true;
+		data.isPlaying.store(true);
+		hands.wait(0.1);
+		check(!data.feel.present(0) && !data.feel.present(1), "two written parts alone: each plays its own");
+		hands.tap(60, 0.9f, 0.05, 0.02);
+		check(data.feel.present(0) && !data.feel.present(1), "a hand on Beta leads Alpha, not Beta");
+		hands.wait(2.5);
+		set(values, "m1_keyboard", 1.0f);
+		set(values, "m2_keyboard", 0.0f);
+		flushChanges();
+		hands.settle();
+		hands.tap(FIRST_PAD_KEY, 0.9f, 0.05, 0.02);
+		check(!data.feel.present(0), "a hand on Alpha leaves the part of Alpha alone");
+		check(data.feel.dials[0].playedForce.load() < 0.0f, "and draws no mark on its own knobs");
+		check(click(icon(0)) && !follows(0) && !data.feel.enabled() && click(icon(0)) && data.feel.hears(0), "off then on in the middle of the song");
+		data.isPlaying.store(false);
+		hands.wait(0.1);
+
+		// Focus and Feel show the same switch.
+		processor->viewState().focusOf(0).topic.store(static_cast<int>(FocusTopic::Keys));
+		showView(*processor, editor, MainView::Focus, 0);
+		const auto leverOf = [&](const char *id) -> juce::Button *
+		{
+			auto *one = control<ParamSwitch>(editor, juce::String("m1_") + id);
+			return one ? &one->getButton() : nullptr;
+		};
+		auto *lever = leverOf(feel::ON);
+		auto *blank = leverOf(feel::BLANK);
+		check(lever && blank && lever->getToggleState() && blank->isEnabled() && !blank->getToggleState(), "Focus says it too, and that blank pages stay silent");
+		check(click(lever) && !follows(0) && !blank->isEnabled(), "off in Focus, nothing is left to choose for blank pages");
+		showView(*processor, editor, MainView::Feel);
+		auto *line = leverOf(feel::ON);
+		check(click(line) && follows(0), "and it comes back from the Feel view");
+		set(values, "m3_geom", static_cast<float>(GEOM_STRING));
+		set(values, "m3_keytrack", 1.0f);
+		set(values, "m3_string_set", static_cast<float>(Tanpura));
+		flushChanges();
+		frames(editor);
+		auto *tanpura = control<ParamSwitch>(editor, juce::String("m3_") + feel::ON);
+		check(tanpura && !tanpura->isEnabled() && line->isEnabled(), "a tanpura keeps its own turn: its switch is out of reach");
+
+		// A project, new then old.
+		juce::MemoryBlock saved;
+		processor->getStateInformation(saved);
+		set(values, "m1_feel", 0.0f);
+		set(values, "m2_feel", 1.0f);
+		processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		check(follows(0) && !follows(1), "a project remembers who follows");
+		const auto old = [&](bool on)
+		{
+			auto session = processor->sessionXml();
+			session->getChildByName("SEQUENCER")->setAttribute("feel", on);
+			const std::function<void(juce::XmlElement &)> forget = [&](juce::XmlElement &xml)
+			{
+				for (int i = xml.getNumChildElements(); --i >= 0;)
+					if (auto *child = xml.getChildElement(i); child->getStringAttribute(APVTS_PARAM_ID).endsWith("_feel") || child->getStringAttribute(APVTS_PARAM_ID).endsWith("_feel_blank"))
+						xml.removeChildElement(child, true);
+					else
+						forget(*child);
+			};
+			forget(*session);
+			return processor->restore(*session);
+		};
+		check(old(true) && follows(0) && follows(1) && follows(2) && follows(3) && values.getRawParameterValue("m1_feel_blank")->load() < 0.5f,
+			"a project saved with the one button on: every module follows, blank pages stay silent");
+		check(old(false) && !follows(0) && !follows(3), "saved with it off: nobody does");
+		processor->releaseResources();
+	}
+
 	void feelDials()
 	{
 		using namespace instrument;
@@ -338,7 +459,10 @@ namespace
 		auto &values = processor->getAPVTS();
 		set(values, "m1_force", 16.0f);
 		set(values, "m1_hardness", 0.9f);
-		set(values, "m1_keyboard", 1.0f);
+		// The hand plays Beta: what it does on Alpha would leave the drone of Alpha as it is.
+		set(values, "m1_keyboard", 0.0f);
+		set(values, "m2_geom", static_cast<float>(GEOM_PLATE));
+		set(values, "m2_keyboard", 1.0f);
 		set(values, ParameterRegistry::modulePrefix(0) + SEQ_ROUTE_ID, 1.0f);
 		Phrase drone;
 		drone.drone = drone.enabled = drone.chords = true;
@@ -348,7 +472,8 @@ namespace
 		data.tracks[0].running.store(true);
 		flushChanges();
 		hands.settle();
-		data.feel.enable(true);
+		everybodyFollows(*processor, true);
+		hands.settle();
 		showView(*processor, editor, MainView::Overview);
 		const auto marker = [&](const char *id, Theme::Mover source = Theme::Mover::Feel)
 		{
@@ -410,7 +535,8 @@ namespace
 		hands.down(60, 0.12f);
 		wait();
 		check(marker("m1_hardness") >= 0.0f, "a new hand wakes the unlocked control again");
-		data.feel.enable(false);
+		everybodyFollows(*processor, false);
+		hands.settle();
 		wait();
 		check(marker("m1_hardness") == -1.0f && near(values.getRawParameterValue("m1_force")->load(), 5.0),
 			"bypass removes the live marker and keeps the new anchor");
@@ -456,7 +582,8 @@ namespace
 			session.tracks[1].running.store(true);
 			flushChanges();
 			hands.settle();
-			session.feel.enable(true);
+			everybodyFollows(*processor, true);
+			hands.settle();
 			check(press(editor, "Play"), "start the written pattern");
 			const auto listen = [&](int windows)
 			{
@@ -503,7 +630,8 @@ namespace
 			listen(75);
 			check(again != processor->padStrokes(1), "routing Beta to the keyboard preserves the written part");
 			again = processor->padStrokes(1);
-			session.feel.enable(false);
+			everybodyFollows(*processor, false);
+			hands.settle();
 			check(listen(75) > 0.0001f && again != processor->padStrokes(1), "bypass restores the part without another key");
 			processor->releaseResources();
 			return result;
@@ -710,13 +838,14 @@ namespace
 				part.notes[1].brush == instrument::PhraseNote::Brush::Staccato && part.notes.back().brush == instrument::PhraseNote::Brush::Legato,
 				"only the selected middle of a connected stroke breaks into attacks");
 			check(processor->edits().move(false) && read().notes == one.notes, "undo joins the three pieces again");
-			auto *feel = named<juce::TextButton>(editor, "Feel");
-			const auto toggle = [&] { return feel && clickWindow(*feel, feel->getLocalBounds().getCentre().toFloat(), 1); };
-			check(!data.feel.enabled() && toggle() && data.feel.enabled(), "one transport click invites the ensemble into a new project");
-			check(data.feel.enabled() && toggle() && !data.feel.enabled(), "one transport click turns listening off");
-			const auto bypassed = data.toXml();
-			check(toggle() && data.feel.enabled(), "one click restores listening");
 			grmtest::VirtualKeyboard hands(*processor);
+			const auto follow = [&](bool on)
+			{
+				everybodyFollows(*processor, on);
+				hands.settle();
+				return data.feel.enabled() == on;
+			};
+			check(!data.feel.enabled() && follow(true), "nobody follows in a new project, until the modules are asked to");
 			check(press(editor, "Play"), "start listening to previews and MIDI");
 			hands.wait(instrument::feel::JOIN_GAP + 0.1); // queued previews precede this isolated dab
 			frames(editor);
@@ -767,20 +896,14 @@ namespace
 				"Keep can give a live phrase an octave while protecting the original");
 			check(processor->edits().move(false) && read().notes == one.notes && data.feel.trace(0, 60).start == again.start,
 				"undoing Keep leaves the live source intact");
-			check(toggle(), "bypass while a key is down");
+			check(follow(false), "bypass while a key is down");
 			hands.wait(0.03);
 			hands.up(60);
 			hands.wait(0.03);
 			check(data.feel.trace(0, 60).start < 0.0 && data.feel.attack(1, 1.0f) == 1.0f, "bypass clears the trace and restores the written onset");
-			check(toggle() && data.feel.enabled(), "listening can resume in the same take");
-			const auto saved = data.toXml();
-			data.fromXml(*bypassed);
-			check(!data.feel.enabled(), "a project remembers bypass");
-			data.fromXml(*saved);
-			check(data.feel.enabled() && read().notes == one.notes, "a project remembers listening and the original notes");
-			saved->removeAttribute("feel");
-			data.fromXml(*saved);
-			check(!data.feel.enabled(), "old projects keep their sound");
+			check(follow(true), "listening can resume in the same take");
+			data.fromXml(*data.toXml());
+			check(read().notes == one.notes, "a project remembers the original notes");
 			data.fromXml(*loopXml);
 			check(read().notes == loop.notes && read().notes[1].ink == path, "reopening preserves both branches with their pause and reversal");
 			data.fromXml(*firmXml);
@@ -1726,6 +1849,7 @@ int main()
 	liveEnsemble();
 	feelInput();
 	writtenDaf();
+	feelModules();
 	feelDials();
 	std::printf("%s\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;

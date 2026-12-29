@@ -25,6 +25,8 @@ namespace instrument
 		std::tie(place.lowKey, place.highKey) = std::minmax(whole(s, p + keyrange::LOW_ID), whole(s, p + keyrange::HIGH_ID));
 		place.keyShift = OCTAVE_SEMITONES * (whole(s, p + keyrange::OCTAVE_ID) - keyrange::OCTAVES);
 		place.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
+		place.feel = s.get(p + feel::ON, 0.0f) >= 0.5f;
+		place.fillsBlank = s.get(p + feel::BLANK, 0.0f) >= 0.5f;
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
 		place.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
 		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;

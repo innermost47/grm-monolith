@@ -45,6 +45,8 @@ namespace instrument
 		void setLevels(const MixLevels &moved);
 		unsigned drones() const; // the modules that play by themselves, one bit each
 		unsigned hearing(int note) const; // the places that this key plays, one bit each
+		unsigned sounding() const;		  // the places that have something to sound: a module switched off or an empty input is nobody
+		bool hasBody(int place) const;
 		bool acceptsStep(int i) const;
 		// What a key does on a module: it plays its melody, or strikes the open strings beside it (chikari, tarab). A key under a
 		// sitar's melody that has neither is silent, as on the keyboard.
@@ -191,11 +193,12 @@ namespace instrument
 		std::array<FeelReply, SEQ_TRACKS> replies{};
 		int feelClock = 0;
 		void followTouch();
-		std::uint64_t observed = 0;
+		std::uint64_t observed = 0; // the last gesture that was looked at
+		std::array<std::uint64_t, SEQ_TRACKS> answered{}; // and the last one each track heard
 		bool responding = false;
 		bool canAnswer(int track) const;
 		bool fixedPart(int track) const;
-		void prepareReplies();
+		void prepareReply(int track);
 		void playReplies();
 		void finishReply(int track);
 		void liftReply(int track);

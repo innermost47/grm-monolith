@@ -36,6 +36,7 @@ namespace
 		set(state, ROOM_ON_ID, 1.f);
 		for (int c = 0; c < input::COUNT; ++c)
 			set(state, ParameterRegistry::modulePrefix(place::FIRST_INPUT + c) + input::SOURCE, static_cast<float>(input::source(2 * c, true)));
+		everybodyFollows(*processor, true);
 		constexpr int block = 256, blocks = 256;
 		processor->setRateAndBufferSizeDetails(48000.0, block);
 		processor->prepareToPlay(48000.0, block);
@@ -49,7 +50,6 @@ namespace
 			return false;
 		bool active = plan->inputLevel(0) == 0.0f;
 		auto &ear = processor->getSequencerData().feel;
-		ear.enable(true);
 		double beat = 0.0;
 		const auto process = [&]
 		{
@@ -180,7 +180,7 @@ namespace
 			auto &data = processor->getSequencerData();
 			for (auto &track : data.tracks)
 				track.requested = track.running = false;
-			data.feel.enable(feel);
+			grmtest::editor::everybodyFollows(*processor, feel);
 		}
 		auto layout = processor->getBusesLayout();
 		for (auto &bus : layout.inputBuses)

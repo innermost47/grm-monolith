@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr int GAP = 10, EDGE = 20, TAB_HEIGHT = 32, DIAL_HEIGHT = 104;
+	constexpr int GAP = 10, EDGE = 20, TAB_HEIGHT = 32, DIAL_HEIGHT = 104, ENSEMBLE_HEIGHT = 48, ENSEMBLE_NAME = 150;
 	constexpr float STEP_DB = 12.0f;
 }
 
@@ -24,6 +24,13 @@ FeelPage::FeelPage(UiContext &context) : ui(context)
 		tab.setColour(juce::TextButton::textColourOnId, juce::Colour(p.obsidian));
 		tab.onClick = [this, i] { select(i); };
 		addAndMakeVisible(tab);
+	}
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		followers[m] = std::make_unique<ParamSwitch>(ui, juce::String(instrument::ParameterRegistry::modulePrefix(m)) + instrument::feel::ON, ui::moduleColour(m));
+		followers[m]->setCaption(instrument::MODULE_NAMES[m]);
+		followers[m]->getButton().setTooltip("While the song plays, its written part follows what is played on the other modules and the inputs.");
+		addAndMakeVisible(*followers[m]);
 	}
 	nameTabs();
 	select(ui.view.feelInput.load());
@@ -64,7 +71,13 @@ void FeelPage::frame(double)
 		nameTabs();
 	const auto route = source->getCurrentValueAsText();
 	const bool playing = ui.processor.isHostDriven() ? data.hostPlaying.load() : data.isPlaying.load();
-	const juce::String state = !data.feel.enabled() ? "Bypassed" : !playing ? "Stopped" :
+	bool following = false;
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		followers[m]->setEnabled(!ui.modules.of(m).isTanpura()); // it keeps its own turn
+		following |= followers[m]->isEnabled() && followers[m]->getButton().getToggleState();
+	}
+	const juce::String state = !following ? "No module follows" : !playing ? "Stopped" :
 		source->getValue() == 0.0f ? "Select a source in Mixer" : "Listening";
 	auto current = values;
 	for (size_t i = 0; i < knobs.size(); ++i)
@@ -91,6 +104,12 @@ void FeelPage::nameTabs()
 void FeelPage::resized()
 {
 	auto area = getLocalBounds();
+	ensemble = area.removeFromTop(ENSEMBLE_HEIGHT);
+	area.removeFromTop(GAP);
+	auto line = ensemble.reduced(EDGE, 0).withTrimmedLeft(ENSEMBLE_NAME);
+	const int share = line.getWidth() / static_cast<int>(followers.size());
+	for (auto &one : followers)
+		one->setBounds(line.removeFromLeft(share).withSizeKeepingCentre(share - GAP, TAB_HEIGHT));
 	controls = area.removeFromRight(juce::jmin(520, area.getWidth() / 2));
 	graph = area.withTrimmedRight(GAP);
 	auto body = controls.reduced(EDGE, GAP);
@@ -110,6 +129,7 @@ void FeelPage::paint(juce::Graphics &g)
 	const auto quiet = ink.withAlpha(0.7f);
 	const auto line = [&](float alpha) { return ink.withAlpha(alpha); };
 	const ui::Typography type;
+	ui::drawPanelFrame(g, ensemble.toFloat());
 	ui::drawPanelFrame(g, controls.toFloat());
 	ui::drawPanelFrame(g, graph.toFloat());
 	const auto text = [&](juce::Rectangle<int> r, const juce::String &s, juce::Colour colour, float size, int align)
@@ -119,6 +139,7 @@ void FeelPage::paint(juce::Graphics &g)
 		g.drawText(s, r, align);
 	};
 	const auto mid = juce::Justification::centred;
+	text(ensemble.reduced(EDGE, 0).removeFromLeft(ENSEMBLE_NAME), "Follow the others", ink, type.regular, juce::Justification::centredLeft);
 	auto right = controls.reduced(EDGE, GAP).withTrimmedTop(TAB_HEIGHT);
 	text(right.removeFromTop(36), "Input response", ink, type.subtitle, mid);
 	if (controls.getHeight() >= 330)

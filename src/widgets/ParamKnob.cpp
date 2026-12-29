@@ -141,7 +141,7 @@ void ParamKnob::frame(double elapsed)
 		const auto &dial = feel.dials[feelModule];
 		const float played = (forceDial ? dial.playedForce : dial.playedHardness).load(std::memory_order_relaxed);
 		std::optional<float> position;
-		if (played >= 0.0f && feel.enabled() && isEnabled())
+		if (played >= 0.0f && feel.hears(feelModule) && isEnabled())
 			position = parameter.convertTo0to1(played);
 		Style::setModulation(*slider, Style::Mover::Feel, position);
 	}

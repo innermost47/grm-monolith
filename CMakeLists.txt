@@ -171,6 +171,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PipeMembrane.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/Phrase.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SessionState.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FeelMigration.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ViewMemory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleInstrument.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/InstrumentNames.cpp

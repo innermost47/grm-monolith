@@ -270,7 +270,6 @@ namespace instrument
 	std::unique_ptr<juce::XmlElement> SequencerData::toXml(bool workAlone) const
 	{
 		auto seqXml = std::make_unique<juce::XmlElement>("SEQUENCER");
-		seqXml->setAttribute("feel", feel.enabled());
 		if (!workAlone)
 		{
 			seqXml->setAttribute("bpm", static_cast<double>(bpm.load()));
@@ -798,7 +797,6 @@ namespace instrument
 		bpm.store(juce::jlimit(SEQ_MIN_BPM, SEQ_MAX_BPM, static_cast<float>(seqXml.getDoubleAttribute("bpm", 120.0))));
 		editedScene.store(juce::jlimit(0, SEQ_SCENES - 1, seqXml.getIntAttribute("edited", 0)));
 		liveMode.store(seqXml.getIntAttribute("liveMode", 0) != 0);
-		feel.enable(seqXml.getBoolAttribute("feel", false));
 		metronome.store(seqXml.getIntAttribute("metronome", 0) != 0);
 		keyRoot.store(juce::jlimit(0, OCTAVE_SEMITONES - 1, seqXml.getIntAttribute("root", 0)));
 		keyScale.store(MusicalScales::find(seqXml.getStringAttribute("scale").toStdString()));

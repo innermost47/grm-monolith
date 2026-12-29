@@ -266,6 +266,14 @@ namespace grmtest
 		}
 	}
 
+	static void everybodyFollows(instrument::Settings &settings)
+	{
+		using namespace instrument;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			for (const char *id : {feel::ON, feel::BLANK})
+				settings.values.at(std::string(ParameterRegistry::modulePrefix(m)) + id) = 1.0f;
+	}
+
 	static bool feelAttacks()
 	{
 		using namespace instrument;
@@ -290,14 +298,14 @@ namespace grmtest
 		const auto key = field.trace(1, 60);
 		ok &= check(std::abs(key.start - 0.1) < SAME && std::abs(key.quarter - 4.2) < SAME && key.end > key.start, "a routed key keeps both clocks and its lift");
 		field.advance(span * 4);
-		ok &= check(field.attack(2, 0.8f) < 0.6f && field.attack(0, 0.8f) < 0.8f, "a beat later the chord still makes room for a held voice");
+		ok &= check(field.attack(2, 0.8f) < 0.6f && field.attack(1, 0.8f) < 0.8f, "a beat later the chord still makes room for a held voice");
 		field.touch(64, 0.0f, 1u, true);
 		field.advance(span * 17);
 		ok &= check(field.attack(2, 0.8f) == 0.8f, "the impulse expires even on a silent track");
-		field.touch(60, 0.1f, 1u, false);
+		field.touch(60, 0.1f, 2u, false);
 		field.advance(span);
 		ok &= check(field.attack(0, 0.8f) > loud, "a soft touch makes less room");
-		field.touch(62, 1.0f, 1u, false);
+		field.touch(62, 1.0f, 2u, false);
 		field.advance(span);
 		const float first = field.attack(0, 0.8f);
 		field.advance(span);
@@ -351,7 +359,7 @@ namespace grmtest
 		field.calibrate(0, {});
 		pair();
 		ok &= check(field.stamp() == before + 1 && field.energy() > 0.7f, "a sensitivity change on a sustained signal cannot fire an attack");
-		field.enable(false);
+		field.listen(0);
 		field.begin(transport, DEFAULT_SAMPLE_RATE);
 		pair();
 		ok &= check(field.energy() == 0.0f && field.meter(0) > 0.75f && !field.present(), "the input meter remains available during bypass");
@@ -364,11 +372,11 @@ namespace grmtest
 			PhraseStage stage("Piano", true);
 			auto &ear = stage.data->feel;
 			stage.engine->listen(ear);
-			ear.enable(on);
+			ear.listen(on ? AttackField::EVERYONE : 0u);
 			stage.data->phrases.set({0, 0}, chordsOf({{onset, 0.5, 60, 0.8f}}, 4.0));
 			ear.begin(transport, DEFAULT_SAMPLE_RATE);
-			ear.touch(67, 1.0f, 1u, midi);
-			ear.touch(67, 0.0f, 1u, midi);
+			ear.touch(67, 1.0f, 2u, midi);
+			ear.touch(67, 0.0f, 2u, midi);
 			auto result = stage.play(0.0, onset + 0.5, block, true);
 			ok &= check(stage.allocations == 0, "listening allocates nothing during playback");
 			return result;
@@ -415,10 +423,10 @@ namespace grmtest
 		ear.touch(65, 1.0f, 2u, true, false);
 		ear.advance(span);
 		ok &= check(adapt() == 64, "a drum key has no harmonic vote");
-		ear.enable(false);
+		ear.listen(0);
 		ear.begin(transport, DEFAULT_SAMPLE_RATE);
 		ok &= check(adapt() == 64, "bypass keeps the source key");
-		ear.enable(true);
+		ear.listen(AttackField::EVERYONE);
 		ear.begin(transport, DEFAULT_SAMPLE_RATE);
 		data.setKey(0, 0);
 		ear.touch(65, 1.0f, 2u, true);
@@ -457,7 +465,7 @@ namespace grmtest
 			});
 			auto &field = tabla.data->feel;
 			tabla.engine->listen(field);
-			field.enable(listen);
+			field.listen(listen ? AttackField::EVERYONE : 0u);
 			field.begin(transport, DEFAULT_SAMPLE_RATE);
 			field.touch(65, 1.0f, 1u, true);
 			tabla.data->phrases.set({0, 1}, chordsOf({{0.25, 0.25, 36, 0.8f}}, 4.0));
@@ -493,7 +501,7 @@ namespace grmtest
 		data.setKey(0, 0);
 		const auto start = [&]
 		{
-			ear.enable(true);
+			ear.reset();
 			ear.begin(transport, DEFAULT_SAMPLE_RATE);
 		};
 		const auto answer = [&] { return stage.engine->accompanyingKey(0, 64); };
@@ -547,7 +555,7 @@ namespace grmtest
 			auto &field = piano.data->feel;
 			piano.engine->listen(field);
 			piano.data->setKey(0, 0);
-			field.enable(listening);
+			field.listen(listening ? AttackField::EVERYONE : 0u);
 			field.begin(transport, DEFAULT_SAMPLE_RATE);
 			for (int k : {63, 66, 70})
 				field.touch(k, 1.0f, 2u, true);
@@ -603,10 +611,9 @@ namespace grmtest
 		using namespace instrument;
 		const auto render = [](bool gesture, bool locked)
 		{
-			PhraseStage stage("Didgeridoo", true);
+			PhraseStage stage("Didgeridoo", true, everybodyFollows);
 			auto &data = *stage.data;
 			stage.engine->listen(data.feel, &data);
-			data.feel.enable(true);
 			auto line = chordsOf({{0.0, 4.0, 48, 0.8f}}, 4.0);
 			line.drone = true;
 			line.locked.set(NOTE_LANE, locked);
@@ -630,12 +637,12 @@ namespace grmtest
 		{
 			PhraseStage stage("Piano", true, [](Settings &settings)
 			{
+				everybodyFollows(settings);
 				settings.values.at("m1_force") = static_cast<float>(PARAM_FORCE_MAX);
 				settings.values.at("m1_hardness") = 1.0f;
 			});
 			auto &data = *stage.data;
 			stage.engine->listen(data.feel, &data);
-			data.feel.enable(true);
 			auto part = chordsOf({{1.0, 2.0, 60, 0.65f}}, 4.0);
 			if (writtenContact)
 				part.notes.front().contact = 0.72f;
@@ -661,6 +668,73 @@ namespace grmtest
 		return ok;
 	}
 
+	// Four listeners, one hand after the other: nobody follows itself, everybody hears the rest.
+	static bool feelModules()
+	{
+		using namespace instrument;
+		TransportState transport;
+		transport.playing = true;
+		const int span = static_cast<int>(DEFAULT_SAMPLE_RATE / 10);
+		bool ok = true;
+		for (int lead = 0; lead < NUM_MODULES; ++lead)
+		{
+			auto field = std::make_unique<AttackField>();
+			field->begin(transport, DEFAULT_SAMPLE_RATE);
+			field->touch(60, 1.0f, 1u << lead, true);
+			field->advance(span);
+			for (int t = 0; t < NUM_MODULES; ++t)
+			{
+				ok &= check(field->present(t) != (t == lead) && (field->articulate(t, 0.5f) != 0.5f) != (t == lead), "a hand reaches every module but its own");
+				field->conduct(t, true, true);
+				ok &= check((field->intensity(t) == 0.0) == (t == lead), "and leaves its own at rest");
+			}
+			field->touch(60, 0.0f, 1u << lead, true);
+			field->advance(1);
+			ok &= check(!field->listener(lead).resolving() && field->listener((lead + 1) % NUM_MODULES).resolving(), "only the others hear it let go");
+		}
+		auto field = std::make_unique<AttackField>();
+		field->listen(1u);
+		field->begin(transport, DEFAULT_SAMPLE_RATE);
+		field->touch(60, 1.0f, 2u, true);
+		field->advance(span);
+		ok &= check(field->articulate(0, 0.5f) != 0.5f && field->articulate(2, 0.5f) == 0.5f && field->attack(2, 0.5f) == 0.5f && !field->present(2) && field->motion(0.5, 2) == 0.0,
+			"a module that does not follow plays its part as it is, and still leads");
+		const auto stamp = field->listener(0).stamp();
+		field->listen(5u);
+		field->begin(transport, DEFAULT_SAMPLE_RATE);
+		ok &= check(field->listener(0).stamp() == stamp && field->present(0) && !field->present(2), "one more that follows starts afresh and does not disturb the first");
+		field->touch(62, 1.0f, 2u, true);
+		field->advance(span);
+		ok &= check(field->present(2), "it hears the next gesture");
+		field->listen(4u);
+		field->begin(transport, DEFAULT_SAMPLE_RATE);
+		ok &= check(!field->present(0) && field->present(2) && field->articulate(0, 0.5f) == 0.5f, "one that leaves is back to its part at once");
+		// Two written parts that follow each other: what each made of the other never comes back to it.
+		const auto circle = [&](bool both)
+		{
+			auto pair = std::make_unique<AttackField>();
+			pair->listen(both ? 3u : 1u);
+			pair->begin(transport, DEFAULT_SAMPLE_RATE);
+			float loudest = 0.0f;
+			for (int i = 0; i < 400; ++i)
+			{
+				for (int t : {0, 1})
+				{
+					pair->accent(t, 0.6f);
+					const auto played = pair->articulate(t, 0.6f);
+					if (t == 0)
+						loudest = std::max(loudest, played);
+				}
+				for (int k = 0; k < span; ++k)
+					pair->hear(k);
+				pair->advance(span);
+			}
+			return loudest;
+		};
+		ok &= check(circle(true) == circle(false) && circle(true) < 0.95f, "two parts that follow each other cannot feed back");
+		return ok;
+	}
+
 	static bool feelLive()
 	{
 		using namespace instrument;
@@ -672,6 +746,8 @@ namespace grmtest
 		{
 			PhraseStage stage(scene == Drum ? "Tabla" : "Piano", false, [&](Settings &settings)
 			{
+				if (scene != Off)
+					everybodyFollows(settings);
 				for (int t = 1; t < NUM_MODULES; ++t)
 				{
 					if (scene != Drum)
@@ -680,11 +756,14 @@ namespace grmtest
 					settings.values.at(ParameterRegistry::modulePrefix(t) + "keyboard") =
 						t == 1 && (scene == Layer || scene == Reserved) ? 1.0f : 0.0f;
 				}
+				settings.values.at(std::string("m1_") + feel::BLANK) = 0.0f; // the lead
 			});
 			auto &data = *stage.data;
 			auto &engine = *stage.engine;
 			engine.listen(data.feel, &data);
-			data.feel.enable(scene != Off);
+			const auto nobody = std::make_unique<Model>(*stage.model);
+			for (auto &module : nobody->modules)
+				module.feel = false;
 			data.tracks[1].mute.store(scene == Muted);
 			data.tracks[0].solo.store(scene == Solo);
 			if (scene == Waiting)
@@ -724,7 +803,7 @@ namespace grmtest
 				for (int t = 0; t < NUM_MODULES; ++t)
 					buses.placeLeft[t] = tracks[t].data() + cursor;
 				if (scene == Cancel && cursor == block)
-					data.feel.enable(false);
+					engine.updateModel(*nobody);
 				if (scene == Halt && cursor == block)
 					transport.playing = false;
 				if (transport.playing)
@@ -801,8 +880,9 @@ namespace grmtest
 		}
 		ok &= check(apart(empty[0], off[0]) < SAME && apart(empty[1], listen(Empty, 257)[1]) < SAME,
 			"the lead stays intact and block length does not conduct the reply");
-		for (auto scene : {Muted, Solo, Locked, Reserved})
-			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo, lock or keyboard reservation prevent automatic replies");
+		for (auto scene : {Muted, Solo, Locked})
+			ok &= check(apart(off[1], listen(scene, 128)[1]) < SAME, "mute, solo or lock prevent automatic replies");
+		ok &= check(apart(empty[1], listen(Reserved, 128)[1]) < SAME, "a module that the keyboard may also play answers all the same");
 		for (auto scene : {Disconnected, Waiting, NoScene, Steps, PianoRoll, DroneRoll, PaintRoll})
 			ok &= check(apart(off[1], listen(scene, 257)[1]) < SAME, "only an empty, running and connected part admits a free reply");
 		ok &= check(apart(listen(StopInBlock, 256)[1], listen(Halt, 128)[1]) < SAME,
@@ -861,12 +941,12 @@ namespace grmtest
 		ok &= check(field->motion(0.5) == 0.0, "a held key alone cannot pump a wave");
 		pass(0.05, 0.5f);
 		ok &= check(std::abs(field->motion(0.5)) > SAME, "an unpitched isolated audio attack enters the middle of the sheet");
-		field->enable(true);
+		field->reset();
 		field->begin(transport, DEFAULT_SAMPLE_RATE);
 		field->touch(SEQ_NOTE_MIN, 1.0f, 1u, false);
 		pass(0.03);
 		ok &= check(field->motion(1.0 / feel::SEGMENTS) == edge, "the mouse and the hand excite the same wave");
-		field->enable(true);
+		field->reset();
 		field->begin(transport, DEFAULT_SAMPLE_RATE);
 		field->touch(2 * feel::MIDDLE - SEQ_NOTE_MIN, 1.0f, 1u, false);
 		pass(0.03);
@@ -874,7 +954,7 @@ namespace grmtest
 		ok &= check(sheet.curve(0).inertia > sheet.curve(3).inertia, "the other register responds first to a high touch");
 		for (int i = 0; i < 1000; ++i)
 		{
-			field->attack(i % SEQ_TRACKS, 1.0f);
+			field->accent(i % SEQ_TRACKS, 1.0f);
 			pass(0.01);
 			if (!(std::abs(field->motion(0.5)) <= feel::EXCURSION))
 				return check(false, "bounded dense wave");
@@ -884,7 +964,7 @@ namespace grmtest
 			PhraseStage stage("Piano", true, secondPiano);
 			auto &data = *stage.data;
 			stage.engine->listen(data.feel);
-			data.feel.enable(enabled);
+			data.feel.listen(enabled ? AttackField::EVERYONE : 0u);
 			data.feel.begin(transport, DEFAULT_SAMPLE_RATE);
 			data.setKey(0, 0);
 			auto line = chordsOf({{0.0, 2.0, 60, 0.8f}}, 4.0);
@@ -908,7 +988,7 @@ namespace grmtest
 		};
 		const auto still = render(128, false, false, false), own = render(128, true, false, false);
 		const auto both = render(128, true, false, true);
-		ok &= check(apart(still, own) > SAME && apart(own, both) > SAME, "the written attack and another track both reach the piano");
+		ok &= check(apart(still, own) < SAME && apart(own, both) > SAME, "another track reaches the piano, its own attack never does");
 		ok &= check(apart(still, render(128, true, true, true)) < SAME, "locking the stroke leaves the original sound");
 		ok &= check(apart(both, render(257, true, false, true)) < SAME, "the wave travels on sample time across block sizes");
 		return ok;
@@ -977,6 +1057,7 @@ namespace grmtest
 		ok &= overlay();
 		ok &= feelBreath();
 		ok &= feelGravity();
+		ok &= feelModules();
 		ok &= feelLive();
 		ok &= chord();
 		ok &= strokes();

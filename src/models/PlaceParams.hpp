@@ -10,6 +10,8 @@ namespace instrument
 	{
 		bool keyboardEnabled = true; // whether MIDI keyboard notes excite it directly
 		bool sequencerEnabled = true;
+		bool feel = false; // its written part follows what the others play
+		bool fillsBlank = false; // and it answers them where nothing is written
 		int lowKey = MIDI_NOTE_MIN, highKey = MIDI_NOTE_MAX; // its share of the keyboard
 		int keyShift = 0; // semitones from the key to the note it plays
 		double noteDelay = 0.0; // s between a key and its answer

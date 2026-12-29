@@ -22,6 +22,7 @@ namespace instrument::feel
 	inline constexpr double HOLD_DELAY = 0.18;
 	inline constexpr float HOLD = 0.55f, CONTINUATION = 0.65f, INPUT_DECAY = 0.92f;
 	inline constexpr double INPUT_WINDOW = 0.01, INPUT_REST = 0.09;
+	inline constexpr const char *ON = "feel", *BLANK = "feel_blank"; // of each module
 	inline constexpr const char *SENSITIVITY = "feel_sensitivity", *THRESHOLD = "feel_threshold", *CURVE = "feel_curve", *TONE = "feel_tone";
 	inline constexpr float THRESHOLD_DB = -48.0f, MIN_DB = -72.0f;
 	inline constexpr float METER_DECAY = 0.96f; // per input window

@@ -24,7 +24,6 @@ namespace grmtest
 		settings.values.at(std::string(ParameterRegistry::modulePrefix(0)) + SEQ_ROUTE_ID) = 1.0f;
 		if (change)
 			change(settings);
-		auto model = std::make_unique<Model>();
 		NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
 		engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 		engine->updateModel(*model);

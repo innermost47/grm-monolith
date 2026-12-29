@@ -304,7 +304,7 @@ void PhraseRoll::movePlayhead()
 	PhraseBoard::movePlayhead();
 	brushes.showTool();
 	const auto &field = sheet.data().feel;
-	if (sheet.drawn().flexible && !sheet.isLocked(NOTE_LANE) && field.enabled())
+	if (sheet.drawn().flexible && !sheet.isLocked(NOTE_LANE) && field.hears(sheet.getTrack()))
 		repaint();
 	const bool was = tracing;
 	if (!sheet.drawn().paint || !field.enabled() || field.time() < liveTime)
@@ -339,7 +339,7 @@ void PhraseRoll::paintWaves(juce::Graphics &g, const Phrase &p) const
 	juce::Graphics::ScopedSaveState save(g);
 	g.reduceClipRegion(frame.area.toNearestInt());
 	const auto &field = sheet.data().feel;
-	const bool active = field.enabled() && !p.locked[NOTE_LANE];
+	const bool active = field.hears(sheet.getTrack()) && !p.locked[NOTE_LANE];
 	const auto gold = juce::Colour(ui::palette().goldLight);
 	g.setColour(gold.withAlpha(active ? 0.95f : 0.45f));
 	for (const auto &n : p.notes)

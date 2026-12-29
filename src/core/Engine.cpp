@@ -162,6 +162,19 @@ namespace instrument
 		return found;
 	}
 
+	unsigned Engine::sounding() const
+	{
+		unsigned found = 0;
+		for (int p = 0; p < place::PLAYED; ++p)
+			found |= hasBody(p) ? 1u << p : 0u;
+		return found;
+	}
+
+	bool Engine::hasBody(int p) const
+	{
+		return place::isModule(p) ? model.modules[p].geom != GEOM_OFF : seatOf(p).taken() && model.seat(p).count > 0;
+	}
+
 	unsigned Engine::hearing(int note) const
 	{
 		unsigned found = 0;
@@ -201,7 +214,7 @@ namespace instrument
 
 	int Engine::accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy) const
 	{
-		if (!feel || fixedPart(track) || !pitched(track, key))
+		if (!feel || !feel->hears(track) || fixedPart(track) || !pitched(track, key))
 			return key;
 		return feel->pitch(track, key, [&](int k) { return !busy[k] && pitched(track, k); });
 	}
@@ -219,12 +232,15 @@ namespace instrument
 		if (i < 0 || i >= place::PLAYED)
 			return false;
 		return place::isModule(i) ? model.modules[i].sequencerEnabled && !model.modules[i].autoTanpura
-								  : seatOf(i).taken() && model.seat(i).count > 0 && model.place(i).sequencerEnabled;
+								  : hasBody(i) && model.place(i).sequencerEnabled;
 	}
 
 	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) const
 	{
-		if (!feel || locked || !feel->performing() || fixedPart(moduleIdx))
+		if (!feel || !feel->performing() || fixedPart(moduleIdx))
+			return velocity;
+		feel->accent(moduleIdx, velocity);
+		if (locked || !feel->hears(moduleIdx))
 			return velocity;
 		if (!score)
 			return feel->attack(moduleIdx, velocity);
@@ -488,12 +504,13 @@ namespace instrument
 
 	void Engine::restHands(unsigned modules)
 	{
-		if (feel && (feel->players() & modules))
-		{
-			observed = feel->stamp();
+		if (feel)
 			for (int t = 0; t < SEQ_TRACKS; ++t)
-				finishReply(t);
-		}
+				if (const auto &heard = feel->listener(t); (heard.players() & modules) != 0)
+				{
+					answered[t] = heard.stamp();
+					finishReply(t);
+				}
 		if (feel)
 			feel->release(modules);
 		setPitchWheel(meend::WHEEL_CENTRE, modules);
@@ -555,6 +572,13 @@ namespace instrument
 	{
 		if (feel)
 		{
+			if (score)
+			{
+				unsigned listening = 0;
+				for (int t = 0; t < SEQ_TRACKS; ++t)
+					listening |= model.place(t).feel ? 1u << t : 0u;
+				feel->listen(listening);
+			}
 			feel->begin(transport, sampleRate);
 			for (int i = 0; i < input::COUNT; ++i)
 				feel->calibrate(i, model.seat(place::FIRST_INPUT + i).listening);
@@ -710,7 +734,7 @@ namespace instrument
 
 	bool Engine::canAnswer(int track) const
 	{
-		if (!blockTransport.playing || !acceptsStep(track) || fixedPart(track) || model.place(track).keyboardEnabled || !score->isAudible(track))
+		if (!blockTransport.playing || !feel->hears(track) || !model.place(track).fillsBlank || !acceptsStep(track) || fixedPart(track) || !score->isAudible(track))
 			return false;
 		// A stopped track or an unlaunched scene is not an empty part.
 		const auto id = score->runningPattern(track);
@@ -743,117 +767,107 @@ namespace instrument
 		reply.sustain = false;
 	}
 
-	void Engine::prepareReplies()
+	void Engine::prepareReply(int t)
 	{
-		feelClock = 0;
-		observed = feel->stamp();
-		const auto &hand = feel->gesture();
-		if (!feel->performing() || hand.start < 0.0)
+		const auto &heard = feel->listener(t);
+		const auto &hand = heard.gesture();
+		if (!feel->performing() || hand.start < 0.0 || (heard.players() & (1u << t)) != 0 || !canAnswer(t))
+			return finishReply(t);
+		auto &r = replies[t];
+		// A lift releases the sustained gesture. It is not a new onset.
+		if (heard.resolving())
 		{
-			for (int t = 0; t < SEQ_TRACKS; ++t)
-				finishReply(t);
+			r.sustain = false;
 			return;
 		}
 		const int tonic = score->keyRoot.load();
 		const auto &mode = MusicalScales::all()[static_cast<std::size_t>(score->keyScale.load())];
 		const auto &net = feel->relations();
 		const int lead = hand.key >= 0 ? hand.key : feel::MIDDLE + tonic;
-		const auto sources = feel->players();
 		// Fingers of a real chord rarely land on the same sample.
-		const auto chord = feel->harmony() | net.heldChord();
+		const auto chord = heard.harmony() | net.heldChord(1u << t);
 		unsigned occupied = 1u << (lead % OCTAVE_SEMITONES);
-		const double memory = feel->memory();
-		for (int t = 0; t < SEQ_TRACKS; ++t)
+		for (int u = 0; u < t; ++u)
+			if (replies[u].key >= 0 && !(place::isModule(u) && Drums::playsStrokes(model.modules[u])))
+				occupied |= 1u << (replies[u].key % OCTAVE_SEMITONES);
+		const double memory = feel->memory(), since = hand.start - r.last;
+		if (r.last < 0.0 || since < 0.0)
+			r.effort = 0.0;
+		else
+			r.effort *= std::exp(-since / memory);
+		r.last = hand.start;
+		const double load = r.effort / (1.0 + r.effort);
+		const bool drum = place::isModule(t) && Drums::playsStrokes(model.modules[t]);
+		const int rest = drum ? FIRST_PAD_KEY : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - feel::MIDDLE) * net.yield()));
+		const int centre = r.previous < 0 ? rest : static_cast<int>(std::lround(rest + load * (r.previous - rest)));
+		// Changing a sounding voice costs energy. A common tone can win
+		// across different chords, while a dissonance can still resolve.
+		double best = std::numeric_limits<double>::infinity();
+		int note = -1;
+		for (int k = SEQ_NOTE_MIN; k <= SEQ_NOTE_MAX; ++k)
 		{
-			if ((sources & (1u << t)) || !canAnswer(t))
-			{
-				finishReply(t);
+			if (!sings(t, k) || (drum ? !Drums::answers(model.modules[t], k) : !mode.has(k - tonic)))
 				continue;
-			}
-			auto &r = replies[t];
-			// A lift releases the sustained gesture. It is not a new onset.
-			if (feel->resolving())
+			const double inertia = r.key < 0 || r.key == k ? 0.0 : net.yield() + load;
+			const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied, chord) + inertia;
+			if (energy < best)
 			{
-				r.sustain = false;
-				continue;
+				best = energy;
+				note = k;
 			}
-			const double since = hand.start - r.last;
-			if (r.last < 0.0 || since < 0.0)
-				r.effort = 0.0;
-			else
-				r.effort *= std::exp(-since / memory);
-			r.last = hand.start;
-			const double load = r.effort / (1.0 + r.effort);
-			const bool drum = place::isModule(t) && Drums::playsStrokes(model.modules[t]);
-			const int rest = drum ? FIRST_PAD_KEY : SEQ_DEFAULT_NOTES[t] + static_cast<int>(std::lround((lead - feel::MIDDLE) * net.yield()));
-			const int centre = r.previous < 0 ? rest : static_cast<int>(std::lround(rest + load * (r.previous - rest)));
-			// Changing a sounding voice costs energy. A common tone can win
-			// across different chords, while a dissonance can still resolve.
-			double best = std::numeric_limits<double>::infinity();
-			int note = -1;
-			for (int k = SEQ_NOTE_MIN; k <= SEQ_NOTE_MAX; ++k)
-			{
-				if (!sings(t, k) || (drum ? !Drums::answers(model.modules[t], k) : !mode.has(k - tonic)))
-					continue;
-				const double inertia = r.key < 0 || r.key == k ? 0.0 : net.yield() + load;
-				const double energy = drum ? std::abs(k - centre) : net.relation(k, lead, centre, occupied, chord) + inertia;
-				if (energy < best)
-				{
-					best = energy;
-					note = k;
-				}
-			}
-			if (note < 0)
-				continue;
-			const double distance = drum ? 0.0 : std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
-			const double travel = net.yield() * (1.0 + distance + load) / (1.0 + hand.strength + distance);
-			const double span = sampleRate * memory * net.releaseShare();
-			const double projection = 1.0 / (1.0 + net.yield() * distance * distance);
-			const double drive = projection * hand.strength * (1.0 - travel) - load * travel;
-			const int length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
-			if (!drum && r.key == note)
-			{
-				r.sustain = feel->sustaining();
-				r.remaining = std::max(length, r.remaining);
-				occupied |= 1u << (note % OCTAVE_SEMITONES);
-				continue;
-			}
-			r.sustain = false;
-			if (drive <= 0.0)
-				continue;
-			if (!drum)
-				occupied |= 1u << (note % OCTAVE_SEMITONES);
-			// The attack shares the input timestamp. The wave colours it
-			// without imposing a second clock or waiting for the next peak.
-			if (r.key >= 0)
-				liftReply(t);
-			const float strength = static_cast<float>(drive * std::sqrt(feel->intensity(t)));
-			r.previous = r.key = note;
-			r.effort += strength * strength;
-			r.remaining = length;
-			r.sustain = !drum && feel->sustaining();
-			StepTouch touch;
-			if (place::isModule(t))
-			{
-				openVoice(companions.attack(model, note, strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
-				companions.touchKey(t, note, touch);
-			}
-			else
-				seatOf(t).press(Seat::Player::Feel, note, strength, touch);
 		}
+		if (note < 0)
+			return;
+		const double distance = drum ? 0.0 : std::abs(note - lead) / static_cast<double>(OCTAVE_SEMITONES);
+		const double travel = net.yield() * (1.0 + distance + load) / (1.0 + hand.strength + distance);
+		const double span = sampleRate * memory * net.releaseShare();
+		const double projection = 1.0 / (1.0 + net.yield() * distance * distance);
+		const double drive = projection * hand.strength * (1.0 - travel) - load * travel;
+		const int length = std::max(1, static_cast<int>(std::lround(span * (1.0 - travel))));
+		if (!drum && r.key == note)
+		{
+			r.sustain = feel->sustaining(t);
+			r.remaining = std::max(length, r.remaining);
+			return;
+		}
+		r.sustain = false;
+		if (drive <= 0.0)
+			return;
+		// The attack shares the input timestamp. The wave colours it
+		// without imposing a second clock or waiting for the next peak.
+		if (r.key >= 0)
+			liftReply(t);
+		const float strength = static_cast<float>(drive * std::sqrt(feel->intensity(t)));
+		r.previous = r.key = note;
+		r.effort += strength * strength;
+		r.remaining = length;
+		r.sustain = !drum && feel->sustaining(t);
+		StepTouch touch;
+		if (place::isModule(t))
+		{
+			openVoice(companions.attack(model, note, strength, sampleRate, 1u << t, KeyboardVoices::Stroke::Asked));
+			companions.touchKey(t, note, touch);
+		}
+		else
+			seatOf(t).press(Seat::Player::Feel, note, strength, touch);
 	}
 
 	void Engine::playReplies()
 	{
-		if (observed != feel->stamp())
-			prepareReplies();
+		if (std::exchange(observed, feel->stamp()) != feel->stamp())
+		{
+			feelClock = 0;
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				if (const auto now = feel->listener(t).stamp(); std::exchange(answered[t], now) != now)
+					prepareReply(t);
+		}
 		responding = false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			auto &r = replies[t];
 			if (r.key < 0)
 				continue;
-			if (!(r.sustain && feel->sustaining()) && --r.remaining <= 0)
+			if (!(r.sustain && feel->sustaining(t)) && --r.remaining <= 0)
 				liftReply(t);
 			else
 				responding = true;
@@ -864,7 +878,7 @@ namespace instrument
 	{
 		for (int t = 0; t < NUM_MODULES; ++t)
 		{
-			if (feel->present() && acceptsStep(t) && model.modules[t].geom != GEOM_OFF && !fixedPart(t) && score->isAudible(t))
+			if (feel->present(t) && acceptsStep(t) && hasBody(t) && !fixedPart(t) && score->isAudible(t))
 			{
 				const auto id = score->runningPattern(t);
 				if (id.valid() && !score->phrases.notesLocked(id))

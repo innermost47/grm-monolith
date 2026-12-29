@@ -135,7 +135,7 @@ int main(int argc, char **argv)
 		processor->inputNames().set(instrument::place::FIRST_INPUT, options.getStringAttribute("named"));
 	if (options.hasAttribute("hears"))
 	{
-		data.feel.enable(true);
+		data.feel.listen(instrument::AttackField::EVERYONE);
 		instrument::TransportState transport;
 		transport.playing = true;
 		data.feel.begin(transport, 48000.0);
@@ -150,7 +150,7 @@ int main(int argc, char **argv)
 	if (options.getBoolAttribute("livePaint"))
 	{
 		data.clearAll();
-		data.feel.enable(true);
+		grmtest::editor::everybodyFollows(*processor, true);
 		if (!enterRoll(editor, 0, "Paint roll"))
 			return 1;
 		auto *roll = named<PhraseRoll>(editor, "Phrase notes");

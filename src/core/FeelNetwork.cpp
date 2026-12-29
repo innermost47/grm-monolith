@@ -59,11 +59,11 @@ namespace instrument
 		}
 	}
 
-	unsigned FeelNetwork::heldChord() const
+	unsigned FeelNetwork::heldChord(unsigned but) const
 	{
 		unsigned result = 0;
 		for (std::size_t k = 0; k < fingers.size(); ++k)
-			if (fingers[k] | sustained[k])
+			if ((fingers[k] | sustained[k]) & ~but)
 				result |= 1u << (k % octave);
 		return result;
 	}
@@ -90,13 +90,22 @@ namespace instrument
 		notes.fill({});
 		fingers.fill(0);
 		sustained.fill(0);
+		players.fill(0);
 		pedals = 0;
-		sheet.reset();
+		for (auto &sheet : sheets)
+			sheet.reset();
 	}
 
-	void FeelNetwork::excite(int key, float strength, double now)
+	void FeelNetwork::forget(int track)
+	{
+		voices[static_cast<std::size_t>(track)] = FeelVoice{};
+		sheets[static_cast<std::size_t>(track)].reset();
+	}
+
+	void FeelNetwork::excite(int key, float strength, double now, unsigned tracks)
 	{
 		auto &note = notes[key];
+		players[key] = note.start == now ? players[key] | tracks : tracks;
 		note = {now, -1.0, -1.0, note.start == now ? std::max(strength, note.strength) : strength, key};
 	}
 
@@ -137,6 +146,7 @@ namespace instrument
 	{
 		std::array<double, octave> tension{};
 		std::array<double, octave> heard{};
+		const unsigned others = ~(1u << track); // a track never follows its own hand
 		double contact = 0.0;
 		double mass = 0.0, moment = 0.0, ageMoment = 0.0, cross = 0.0;
 		const auto couple = [&](int pitch, double weight)
@@ -146,11 +156,11 @@ namespace instrument
 		};
 		for (const auto &note : notes)
 		{
-			if (note.start < 0.0 || now <= note.start)
+			if (note.start < 0.0 || now <= note.start || !(players[note.key] & others))
 				continue;
 			const double age = (now - note.start) / memory;
 			const double since = (now - std::max(note.start, note.end)) / memory;
-			const double weight = note.strength * ((fingers[note.key] | sustained[note.key]) ? 1.0 : square(std::max(0.0, 1.0 - since)));
+			const double weight = note.strength * (((fingers[note.key] | sustained[note.key]) & others) ? 1.0 : square(std::max(0.0, 1.0 - since)));
 			if (weight == 0.0)
 				continue;
 			const double proximity = 1.0 / (1.0 + square((written - note.key) / static_cast<double>(octave)));

@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int BUTTON = 40, GAP = 8, FEEL_WIDTH = 52, LINK_WIDTH = 62;
+	constexpr int BUTTON = 40, GAP = 8, LINK_WIDTH = 62;
 	juce::String signature(int id) { return juce::String(id / 100) + "/" + juce::String(id % 100); }
 }
 
@@ -34,14 +34,6 @@ TransportBar::TransportBar(UiContext &context)
 		MidiButtonMenu::attach(ui, play, instrument::midibutton::Play);
 	MidiButtonMenu::attach(ui, record, instrument::midibutton::Record);
 	record.setName("Record");
-	feel.setName("Feel");
-	feel.setTooltip("During playback, live touch shapes the accompaniment. Cyan marks show the force and hardness in use.");
-	feel.setClickingTogglesState(true);
-	feel.setMouseClickGrabsKeyboardFocus(false);
-	feel.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().cyan));
-	feel.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().obsidian));
-	feel.onClick = [this] { data.feel.enable(feel.getToggleState()); };
-	addAndMakeVisible(feel);
 	record.setColour(juce::TextButton::buttonOnColourId, juce::Colour(ui::palette().terracotta));
 	record.setColour(juce::TextButton::textColourOnId, juce::Colour(ui::palette().warmWhite));
 	record.onClick = [this]
@@ -151,7 +143,6 @@ void TransportBar::refresh()
 	if (!tempo.isMouseButtonDown())
 		tempo.setValue(shownTempo, juce::dontSendNotification);
 	play.setToggleState(shownPlaying, juce::dontSendNotification);
-	feel.setToggleState(data.feel.enabled(), juce::dontSendNotification);
 	shownRecording = ui.processor.take().isOn();
 	record.setToggleState(shownRecording, juce::dontSendNotification);
 	triplets.setToggleState(shownTriplets, juce::dontSendNotification);
@@ -182,7 +173,7 @@ void TransportBar::frame(double)
 {
 	followLink();
 	const auto timing = data.timing();
-	if (feel.getToggleState() != data.feel.enabled() || (!tempo.isMouseButtonDown() && data.displayedTempo() != shownTempo)
+	if ((!tempo.isMouseButtonDown() && data.displayedTempo() != shownTempo)
 		|| (host ? data.hostPlaying.load() : data.isPlaying.load()) != shownPlaying || timing.triplets != shownTriplets ||
 		timing.meter != shownMeter || ui.processor.take().isOn() != shownRecording || data.hostMeter.load() != shownHostMeter)
 		refresh();
@@ -203,7 +194,7 @@ void TransportBar::paint(juce::Graphics &g)
 
 int TransportBar::preferredWidth() const
 {
-	return 850 + FEEL_WIDTH + GAP + (link ? LINK_WIDTH + GAP : 0) + LoadView::width();
+	return 850 + (link ? LINK_WIDTH + GAP : 0) + LoadView::width();
 }
 
 void TransportBar::resized()
@@ -219,8 +210,6 @@ void TransportBar::resized()
 	record.setBounds(take(36, 36));
 	area.removeFromLeft(GAP / 2);
 	recordMenu.setBounds(take(30, 30));
-	area.removeFromLeft(GAP);
-	feel.setBounds(take(FEEL_WIDTH, 34));
 	area.removeFromLeft(GAP);
 	metronome.setBounds(take(MetronomeView::WIDTH, 40));
 	area.removeFromLeft(GAP + 4);

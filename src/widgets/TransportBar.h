@@ -38,7 +38,6 @@ private:
 	const bool host;
 	IconButton undo, redo, play, record;
 	RecordMenu recordMenu;
-	juce::TextButton feel{"Feel"};
 	MetronomeView metronome;
 	SongPlaceView place;
 	std::unique_ptr<juce::TextButton> link;
