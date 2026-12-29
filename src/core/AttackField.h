@@ -3,9 +3,9 @@
 #pragma once
 #include <algorithm>
 #include <array>
-#include "core/CoreConstants.hpp"
-#include "core/FeelConstants.hpp"
-#include "models/AttackTrace.hpp"
+#include <cmath>
+#include <memory>
+#include "core/PhraseTrail.h"
 #include "models/TransportState.hpp"
 
 namespace instrument
@@ -29,19 +29,25 @@ namespace instrument
 			sampleRate = rate;
 			quarter = transport.playing ? transport.ppq : -1.0;
 			tempo = transport.playing ? transport.bpm / SECONDS_PER_MINUTE : 0.0;
+			response = std::clamp(feel::RESPONSE_BEATS / (tempo > 0.0 ? tempo : 2.0), feel::MIN_RESPONSE, feel::MAX_RESPONSE);
+			window = std::max(1, static_cast<int>(std::lround(sampleRate * feel::INPUT_WINDOW)));
 		}
 
 		void reset()
 		{
-			for (auto &row : traces)
-				for (auto &trace : row)
-					trace.start.store(-1.0);
+			for (auto &row : *trails)
+				row.clear();
 			written.fill({});
 			previous.fill({});
 			answered.fill(-1.0);
 			hand = {};
-			samples = 0;
+			following = false;
+			held = 0;
+			samples = measured = 0;
+			peak = floor = 0.0f;
+			lastInput = -1.0;
 			clock.store(0.0);
+			input.store(0.0f);
 		}
 
 		void advance(int count)
@@ -51,41 +57,49 @@ namespace instrument
 			clock.store(now(), std::memory_order_relaxed);
 		}
 
+		// Isolated input strips only, before they enter the room. One envelope for a simultaneous hit.
+		void hear(double amplitude, int offset)
+		{
+			if (!active)
+				return;
+			peak = std::max(peak, static_cast<float>(std::abs(amplitude)));
+			if (++measured < window)
+				return;
+			const double at = now() + offset / sampleRate;
+			const float level = std::min(1.0f, std::sqrt(peak * feel::INPUT_SCALE));
+			if (peak > feel::INPUT_FLOOR && peak > floor * feel::INPUT_RISE && at - lastInput > feel::INPUT_REST)
+			{
+				impulse(at, level, quarter + offset * tempo / sampleRate);
+				lastInput = at;
+			}
+			floor = std::max(peak, floor * feel::INPUT_DECAY);
+			input.store(peak > feel::INPUT_FLOOR ? level : 0.0f, std::memory_order_relaxed);
+			measured = 0;
+			peak = 0.0f;
+		}
+
 		void touch(int note, float strength, unsigned tracks, bool midi)
 		{
 			if (!active || !tracks || note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 				return;
-			// A chord (or a key routed to several places) is one impulse.
-			if (strength > 0.0f && (hand.start != now() || strength > hand.strength))
-				hand = {now(), -1.0, quarter, strength};
-			if (!midi)
-				return;
-			for (std::size_t t = 0; t < traces.size(); ++t)
-				if (tracks & (1u << t))
+			if (strength > 0.0f)
+				impulse(now(), strength, quarter);
+			if (midi)
+				visit(tracks, [&](PhraseTrail &row)
 				{
-					auto &trace = traces[t][static_cast<std::size_t>(note)];
-					++trace.revision;
 					if (strength > 0.0f)
-					{
-						trace.start.store(now());
-						trace.quarter.store(quarter);
-						trace.strength.store(strength);
-						trace.end.store(-1.0);
-					}
+						row.press({now(), -1.0, quarter, strength, note});
 					else
-						trace.end.store(now());
-					++trace.revision;
-				}
+						row.lift(note, now());
+				});
 		}
 
-		void release(unsigned tracks)
+		void pedal(unsigned tracks, bool down, bool all = false)
 		{
-			for (std::size_t t = 0; t < traces.size(); ++t)
-				if (tracks & (1u << t))
-					for (auto &trace : traces[t])
-						if (trace.end.load() < 0.0)
-							trace.end.store(now());
+			visit(tracks, [&](PhraseTrail &row) { row.pedal(down, now(), all); });
 		}
+
+		void release(unsigned tracks) { pedal(tracks, false, true); }
 
 		float attack(int track, float strength)
 		{
@@ -100,11 +114,27 @@ namespace instrument
 			else
 				written[t].strength = std::max(written[t].strength, strength);
 
-			// Only the next onset on each track. Simultaneous notes keep their balance.
+			// A single tap answers once. A connected phrase leaves a lighter wake between accents.
 			const double age = now() - hand.start;
-			if (age <= 0.0 || age >= feel::RESPONSE || (answered[t] > hand.start && answered[t] != now()))
+			if (hand.start < 0.0 || age <= 0.0)
 				return strength;
+			if (answered[t] == now())
+				return strength * ratios[t];
+			const bool first = answered[t] <= hand.start;
 			answered[t] = now();
+			ratios[t] = 1.0f;
+			const float tail = remaining(age);
+			const float sustain = held && age >= feel::HOLD_DELAY ? feel::HOLD * hand.strength : 0.0f;
+			const float sound = input.load(std::memory_order_relaxed);
+			float pressure = std::max(sustain, sound * feel::CONTINUATION);
+			if (first)
+			{
+				pressure = std::max(pressure, tail * hand.strength);
+			}
+			else if (following)
+				pressure = std::max(pressure, tail * hand.strength * feel::CONTINUATION);
+			if (pressure <= 0.0f)
+				return strength;
 			float space = 1.0f;
 			for (std::size_t i = 0; i < written.size(); ++i)
 				if (i != t)
@@ -113,29 +143,61 @@ namespace instrument
 					space *= 1.0f - other.strength * remaining(now() - other.start);
 				}
 			const float depth = feel::SOLO_DEPTH + feel::ENSEMBLE_DEPTH * (1.0f - space);
-			return strength * (1.0f - depth * hand.strength * remaining(age));
+			ratios[t] = 1.0f - depth * std::clamp(pressure, 0.0f, 1.0f);
+			return strength * ratios[t];
 		}
 
 		double time() const { return clock.load(std::memory_order_relaxed); }
-		AttackMoment trace(int track, int note) const
-		{
-			const auto &slot = traces[static_cast<std::size_t>(track)][static_cast<std::size_t>(note)];
-			const auto stamp = slot.revision.load();
-			AttackMoment result{slot.start.load(), slot.end.load(), slot.quarter.load(), slot.strength.load()};
-			return stamp % 2 || stamp != slot.revision.load() ? AttackMoment{} : result;
-		}
+		float energy() const { return input.load(std::memory_order_relaxed); }
+		const PhraseTrail &trail(int track) const { return (*trails)[static_cast<std::size_t>(track)]; }
+		AttackMoment trace(int track, int note) const { return trail(track).last(note); }
 
 	private:
+		void impulse(double at, float strength, double beat)
+		{
+			if (hand.start == at)
+				hand.strength = std::max(hand.strength, strength);
+			else
+			{
+				following = hand.start >= 0.0 && at - hand.start < feel::JOIN_GAP;
+				hand = {at, -1.0, beat, strength};
+			}
+		}
+
+		template <typename Action>
+		void visit(unsigned tracks, Action act)
+		{
+			for (std::size_t t = 0; t < trails->size(); ++t)
+				if (const auto mask = 1u << t; tracks & mask)
+				{
+					auto &row = (*trails)[t];
+					act(row);
+					held = row.held() ? held | mask : held & ~mask;
+				}
+		}
+
 		double now() const { return static_cast<double>(samples) / sampleRate; }
-		static float remaining(double age) { return static_cast<float>(std::max(0.0, 1.0 - age / feel::RESPONSE)); }
+		float remaining(double age) const
+		{
+			const double x = std::clamp(age / response, 0.0, 1.0);
+			return static_cast<float>(1.0 - x * x * x);
+		}
+
+		using Trails = std::array<PhraseTrail, SEQ_TRACKS>;
+		std::unique_ptr<Trails> trails = std::make_unique<Trails>();
 		std::atomic<bool> listening{true}, renew{true};
 		std::atomic<double> clock{0.0};
-		std::array<std::array<AttackTrace, MIDI_KEY_COUNT>, SEQ_TRACKS> traces{};
+		std::atomic<float> input{0.0f};
 		std::array<AttackMoment, SEQ_TRACKS> written{}, previous{};
 		std::array<double, SEQ_TRACKS> answered{};
+		std::array<float, SEQ_TRACKS> ratios{};
 		AttackMoment hand;
-		bool active = false;
+		bool active = false, following = false;
+		unsigned held = 0;
 		std::int64_t samples = 0;
+		int measured = 0, window = 1;
+		float peak = 0.0f, floor = 0.0f;
+		double lastInput = -1.0, response = 1.0;
 		double sampleRate = 1.0, quarter = -1.0, tempo = 0.0;
 	};
 }

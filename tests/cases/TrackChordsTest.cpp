@@ -285,32 +285,71 @@ namespace grmtest
 		const auto key = field.trace(1, 60);
 		ok &= check(std::abs(key.start - 0.1) < SAME && std::abs(key.quarter - 4.2) < SAME && key.end > key.start, "a routed key keeps both clocks and its lift");
 		field.advance(span * 4);
+		ok &= check(field.attack(2, 0.8f) < 0.6f && field.attack(0, 0.8f) < 0.8f, "a beat later the chord still makes room for a held voice");
+		field.touch(64, 0.0f, 1u, true);
+		field.advance(span * 17);
 		ok &= check(field.attack(2, 0.8f) == 0.8f, "the impulse expires even on a silent track");
 		field.touch(60, 0.1f, 1u, false);
 		field.advance(span);
 		ok &= check(field.attack(0, 0.8f) > loud, "a soft touch makes less room");
+		field.touch(62, 1.0f, 1u, false);
+		field.advance(span);
+		const float first = field.attack(0, 0.8f);
+		field.advance(span);
+		const float next = field.attack(0, 0.8f);
+		ok &= check(first < next && next < 0.8f, "a connected phrase eases across successive onsets");
+		field.touch(67, 1.0f, 1u, true);
+		for (int i = 0; i < feel::HISTORY + 10; ++i)
+		{
+			field.touch(60, 0.4f, 1u, true);
+			field.advance(span);
+			field.touch(60, 0.0f, 1u, true);
+		}
+		int kept = 0;
+		field.trail(0).visit(0.0, [&](const auto &) { ++kept; });
+		ok &= check(kept == feel::HISTORY + 1 && field.trace(0, 67).end < 0.0, "busy repetitions cannot evict a held note");
+		field.release(1u);
+		field.advance(span * 17);
+		field.trail(0).visit(field.time(), [&](const auto &) { ++kept; });
+		ok &= check(kept == feel::HISTORY + 1 && field.attack(0, 1.0f) == 1.0f, "a disconnected source returns to rest");
+		const auto audio = [&](double peak)
+		{
+			for (int i = 0; i < span; ++i)
+				field.hear(i == 0 ? peak : 0.0, i);
+			field.advance(span);
+		};
+		audio(0.0);
+		ok &= check(field.attack(1, 1.0f) == 1.0f, "silent inputs leave written notes alone");
+		audio(0.5);
+		ok &= check(field.energy() == 0.0f && field.attack(1, 1.0f) < 0.6f, "a short input transient leaves room even after its end");
+		audio(0.0);
+		ok &= check(field.attack(1, 1.0f) == 1.0f, "one isolated transient only answers once");
 		field.enable(false);
 		field.begin(transport, DEFAULT_SAMPLE_RATE);
 		field.touch(60, 1.0f, 1u, true);
 		field.advance(span);
 		ok &= check(field.attack(1, 0.8f) == 0.8f && field.trace(0, 60).start < 0.0, "bypass clears the trail and restores the written strength");
 
-		const auto sound = [&](bool on, int block, bool midi)
+		const auto sound = [&](bool on, int block, bool midi, double onset)
 		{
 			PhraseStage stage("Piano", true);
 			auto &ear = stage.data->feel;
 			stage.engine->listen(ear);
 			ear.enable(on);
-			stage.data->phrases.set({0, 0}, chordsOf({{0.25, 0.5, 60, 0.8f}}, 4.0));
+			stage.data->phrases.set({0, 0}, chordsOf({{onset, 0.5, 60, 0.8f}}, 4.0));
 			ear.begin(transport, DEFAULT_SAMPLE_RATE);
 			ear.touch(67, 1.0f, 1u, midi);
-			auto result = stage.play(0.0, 0.75, block, true);
+			ear.touch(67, 0.0f, 1u, midi);
+			auto result = stage.play(0.0, onset + 0.5, block, true);
 			ok &= check(stage.allocations == 0, "listening allocates nothing during playback");
 			return result;
 		};
-		const auto direct = sound(false, 128, false), played = sound(true, 128, true), drawn = sound(true, 257, false);
+		const auto direct = sound(false, 128, false, 0.25), played = sound(true, 128, true, 0.25), drawn = sound(true, 257, false, 0.25);
 		ok &= check(level(played, 0.25, 0.7) < level(direct, 0.25, 0.7) - 0.1, "the next piano attack actually sounds softer");
 		ok &= check(apart(played, drawn) < SAME, "mouse and MIDI give the same response across block sizes");
+		const auto beat = level(sound(true, 257, true, 1.0), 1.0, 1.45) - level(sound(false, 128, true, 1.0), 1.0, 1.45);
+		std::printf("    Piano, one beat after a short accent: %+.2f dB RMS\n", beat);
+		ok &= check(beat < -1.0, "a quarter-note accompaniment audibly answers a short accent");
 		return ok;
 	}
 

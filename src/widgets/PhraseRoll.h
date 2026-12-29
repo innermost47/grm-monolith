@@ -57,6 +57,11 @@ private:
 	bool climb(double share) override;
 	void paintBeyond(juce::Graphics &g) const; // where notes are out of sight
 	void paintTouches(juce::Graphics &g) const;
+	const std::atomic<bool> &followLive;
+	double liveTime = 0.0;
+	std::vector<instrument::AttackMoment> marks;
+	std::vector<instrument::InkPoint> ink;
+	juce::Time penDown;
 	bool tracing = false;
 
 	std::optional<std::size_t> noteAt(const instrument::Phrase &p, juce::Point<float> position) const;

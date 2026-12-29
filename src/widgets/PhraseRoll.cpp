@@ -41,7 +41,7 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), ruled(wanted == Ruler::With), preview(context), brushes(context, shared)
+PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), ruled(wanted == Ruler::With), preview(context), brushes(context, shared)
 {
 	setName("Phrase notes");
 	addAndMakeVisible(brushes);
@@ -93,6 +93,9 @@ void PhraseRoll::follow()
 	const auto now = sheet.getPattern();
 	if (std::exchange(place, now) != now)
 	{
+		marks.clear();
+		liveTime = 0.0;
+		tracing = false;
 		drag = Drag::None;
 		taken.clear();
 		preview.letGo();
@@ -207,6 +210,8 @@ std::optional<std::size_t> PhraseRoll::noteAt(const Phrase &p, juce::Point<float
 		if (position.x < box.getX() || position.x > box.getRight())
 			continue;
 		const double time = juce::jlimit(n.start, n.end(), frame.time(position.x));
+		if (p.paint && pointAt(n, position) >= 0)
+			return i;
 		if (p.drawnRoll() ? std::abs(position.y - noteY(n, time)) <= std::max(REACH, 0.5f * box.getHeight()) : box.contains(position))
 			return i;
 	}
@@ -220,8 +225,20 @@ float PhraseRoll::noteY(const PhraseNote &note, double time) const
 
 int PhraseRoll::pointAt(const PhraseNote &note, juce::Point<float> position) const
 {
-	if (sheet.drawn().paint && position.getDistanceFrom({frame.x(note.start), noteY(note, note.start)}) <= REACH)
-		return 0;
+	if (sheet.drawn().paint)
+	{
+		if (position.getDistanceFrom({frame.x(note.start), noteY(note, note.start)}) <= REACH)
+			return 0;
+		for (std::size_t i = 1; i < note.contour.size(); ++i)
+		{
+			const auto &point = note.contour[i];
+			const auto x = frame.x(note.start + point.time * note.span());
+			const auto y = frame.row(note.note).getCentreY() - point.value * frame.rowHeight();
+			if (position.getDistanceFrom({x, y}) <= REACH)
+				return static_cast<int>(i);
+		}
+		return -1;
+	}
 	if (!sings() || !isTaken(note) || note.brush != PhraseNote::Brush::Free)
 		return -1;
 	for (std::size_t i = 1; i + 1 < note.contour.size(); ++i)
@@ -260,51 +277,95 @@ void PhraseRoll::movePlayhead()
 {
 	PhraseBoard::movePlayhead();
 	const auto &field = sheet.data().feel;
-	bool visible = false;
-	if (sheet.drawn().paint && field.enabled())
+	const bool was = tracing;
+	if (!sheet.drawn().paint || !field.enabled() || field.time() < liveTime)
 	{
-		const double now = field.time();
-		for (int key = instrument::MIDI_NOTE_MIN; key <= instrument::MIDI_NOTE_MAX && !visible; ++key)
-		{
-			const auto touch = field.trace(sheet.getTrack(), key);
-			visible = touch.start >= 0.0 && (touch.end < 0.0 || now - touch.end < instrument::feel::AFTERGLOW);
-		}
+		liveTime = 0.0;
+		marks.clear();
 	}
-	if (std::exchange(tracing, visible) || visible)
+	else if (followLive.load() && liveTime != field.time())
+	{
+		liveTime = field.time();
+		marks.clear();
+		field.trail(sheet.getTrack()).visit(liveTime - instrument::feel::MEMORY, [&](const auto &note)
+		{
+			if (note.start <= liveTime)
+				marks.push_back(note);
+		});
+		std::sort(marks.begin(), marks.end(), [](const auto &a, const auto &b)
+		{
+			return a.start == b.start ? a.key < b.key : a.start < b.start;
+		});
+	}
+	else
+		return;
+	tracing = !marks.empty();
+	if (tracing || was)
 		repaint();
 }
 
 void PhraseRoll::paintTouches(juce::Graphics &g) const
 {
-	const auto &field = sheet.data().feel;
-	if (!tracing || !field.enabled())
+	if (!tracing || !sheet.data().feel.enabled())
 		return;
 	juce::Graphics::ScopedSaveState save(g);
 	g.reduceClipRegion(frame.area.toNearestInt());
-	const double now = field.time();
 	const float edge = frame.area.getRight() - TRAIL_INSET;
-	const float span = frame.area.getWidth() * TRAIL_SHARE;
-	const auto distance = [now](double at)
+	const float span = std::max(0.0f, frame.area.getWidth() - 2 * TRAIL_INSET);
+	const auto x = [&](double date)
 	{
-		return static_cast<float>(std::clamp((now - at) / instrument::feel::AFTERGLOW, 0.0, 1.0));
+		const double age = std::max(0.0, liveTime - date);
+		const double recent = std::min(1.0, age / instrument::feel::AFTERGLOW);
+		const double distant = std::clamp((age - instrument::feel::AFTERGLOW) / (instrument::feel::MEMORY - instrument::feel::AFTERGLOW), 0.0, 1.0);
+		return edge - span * static_cast<float>((1.0f - TRAIL_SHARE) * recent + TRAIL_SHARE * distant);
 	};
-	// A short trail of live keys, independent of the loop and the transport.
-	for (int key = instrument::MIDI_NOTE_MIN; key <= instrument::MIDI_NOTE_MAX; ++key)
+	const auto y = [&](int key) { return std::clamp(frame.row(key).getCentreY(), frame.area.getY(), frame.area.getBottom()); };
+	const auto live = juce::Colour(ui::palette().goldLight);
+	const auto chord = [&](std::size_t i)
 	{
-		const auto touch = field.trace(sheet.getTrack(), key);
-		if (touch.start < 0.0)
+		return (i > 0 && marks[i - 1].start == marks[i].start) || (i + 1 < marks.size() && marks[i + 1].start == marks[i].start);
+	};
+	for (std::size_t i = 0; i < marks.size(); ++i)
+	{
+		const auto &note = marks[i];
+		const double end = note.end < 0.0 ? liveTime : note.end;
+		const double age = liveTime - end;
+		const float left = x(note.start), tip = x(end), row = y(note.key);
+		const float r = 1.3f + ATTACK_RADIUS * note.strength;
+		if (age > instrument::feel::AFTERGLOW)
+		{
+			const auto fade = static_cast<float>(std::max(0.0, 1.0 - age / instrument::feel::MEMORY));
+			g.setColour(live.withAlpha(0.28f * fade));
+			g.fillRect(left, row - 0.65f, std::max(1.5f, tip - left), 1.3f);
 			continue;
-		const float age = touch.end < 0.0 ? 0.0f : distance(touch.end);
-		if (age >= 1.0f)
-			continue;
-		const float x = edge - span * distance(touch.start), tip = edge - span * age;
-		const float y = std::clamp(frame.row(key).getCentreY(), frame.area.getY(), frame.area.getBottom());
-		const float radius = 1.5f + ATTACK_RADIUS * touch.strength;
-		const auto ink = juce::Colour(ui::palette().goldLight).withAlpha(1.0f - age);
-		g.setGradientFill(juce::ColourGradient(ink.withMultipliedAlpha(0.12f), x, y, ink, std::max(tip, x + 1.0f), y, false));
-		g.fillRoundedRectangle(x, y - radius * 0.5f, std::max(radius, tip - x), radius, radius * 0.5f);
-		g.setColour(ink);
-		g.fillEllipse(tip - radius, y - radius, 2 * radius, 2 * radius);
+		}
+		const auto alpha = static_cast<float>(1.0 - 0.75 * std::clamp(age / instrument::feel::AFTERGLOW, 0.0, 1.0));
+		const auto colour = live.withAlpha(alpha);
+		// Connect only successive single notes. A chord has no arbitrary top-to-bottom order.
+		if (i && !chord(i) && !chord(i - 1))
+		{
+			const auto &prior = marks[i - 1];
+			const double lift = prior.lifted >= 0.0 ? prior.lifted : prior.end;
+			if (lift >= 0.0 && std::abs(note.start - lift) <= instrument::feel::JOIN_GAP)
+			{
+				const float join = x(std::min(lift, (prior.start + note.start) * 0.5));
+				const float middle = (join + left) * 0.5f;
+				juce::Path arc;
+				arc.startNewSubPath(join, y(prior.key));
+				arc.cubicTo(middle, y(prior.key), middle, row, left, row);
+				g.setColour(colour.withMultipliedAlpha(0.56f));
+				g.strokePath(arc, juce::PathStrokeType(1.4f));
+			}
+		}
+		const float finger = note.lifted >= 0.0 ? x(note.lifted) : tip;
+		g.setColour(colour.withMultipliedAlpha(0.13f));
+		g.fillRoundedRectangle(left - r, row - r, std::max(2 * r, tip - left + r), 2 * r, r);
+		g.setColour(colour);
+		g.fillRoundedRectangle(left, row - r * 0.5f, std::max(r, finger - left), r, r * 0.5f);
+		if (tip > finger)
+			g.drawLine(finger, row, tip, row, 1.0f);
+		const float dot = note.end < 0.0 ? r : r * 0.55f;
+		g.fillEllipse(tip - dot, row - dot, 2 * dot, 2 * dot);
 	}
 }
 
@@ -324,12 +385,17 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 		{
 			g.setColour(juce::Colour(palette.warmWhite).withAlpha(0.8f));
 			for (const auto &n : p.notes)
-				if (n.start >= frame.start && n.start < frame.end)
+			{
+				const auto dot = [&](double date, float y, float radius)
 				{
-					const float y = noteY(n, n.start);
-					if (y >= frame.area.getY() && y < frame.area.getBottom())
-						g.fillEllipse(frame.x(n.start) - ATTACK_RADIUS, y - ATTACK_RADIUS, ATTACK_RADIUS * 2, ATTACK_RADIUS * 2);
-				}
+					if (date >= frame.start && date < frame.end && y >= frame.area.getY() && y < frame.area.getBottom())
+						g.fillEllipse(frame.x(date) - radius, y - radius, radius * 2, radius * 2);
+				};
+				dot(n.start, noteY(n, n.start), ATTACK_RADIUS);
+				for (const auto &point : n.contour)
+					if (point.time > 0.0 && point.time * n.span() < n.length)
+						dot(n.start + point.time * n.span(), frame.row(n.note).getCentreY() - point.value * frame.rowHeight(), ATTACK_RADIUS * 0.72f);
+			}
 		}
 	}
 	if (ruled) // no room for it in a lane
@@ -359,6 +425,29 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 		g.setColour(juce::Colour(palette.warmWhite).withAlpha(0.6f));
 		g.drawRect(lasso, 1.0f);
 	}
+	const auto drawHand = [&](const auto &points, float alpha)
+	{
+		if (points.size() < 2)
+			return;
+		juce::Graphics::ScopedSaveState save(g);
+		g.reduceClipRegion(frame.area.toNearestInt());
+		juce::Path path;
+		for (const auto &point : points)
+		{
+			const float x = frame.x(point.quarter);
+			const float y = frame.row(0).getCentreY() - static_cast<float>(point.pitch) * frame.rowHeight();
+			if (&point == &points.front())
+				path.startNewSubPath(x, y);
+			else
+				path.lineTo(x, y);
+		}
+		g.setColour(juce::Colour(palette.goldLight).withAlpha(alpha));
+		g.strokePath(path, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+	};
+	if (p.paint && drag == Drag::Sing)
+		drawHand(ink, 0.75f);
+	else if (p.paint && taken.size() == 1)
+		drawHand(taken.front().ink, 0.36f);
 	if (p.notes.empty() && !displaysLock() && !tracing)
 	{
 		g.setColour(juce::Colour(palette.mediumGrey));
@@ -552,13 +641,16 @@ void PhraseRoll::chooseBrush(bool detached)
 			line.push_back({end, n.note + n.offset(end)});
 			const auto first = p.notes.size();
 			drawLine(p, line);
+			if (first < p.notes.size())
+				p.notes[first].ink = n.ink;
 			for (auto i = first; i < p.notes.size(); ++i)
 				p.notes[i].velocity = n.velocity;
 			if (!detached && first > 0 && p.notes.size() == first + 1)
 			{
 				auto &previous = p.notes[first - 1];
 				const auto &next = p.notes.back();
-				if ((!range || previous.start >= from) && instrument::PhraseLine::join(previous, next))
+				// Keep distinct gestures independently editable when changing brushes.
+				if ((next.ink.empty() || next.ink == previous.ink) && (!range || previous.start >= from) && instrument::PhraseLine::join(previous, next))
 					p.notes.pop_back();
 			}
 		}
@@ -573,6 +665,16 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 	const int heard = before.paint ? scaleKey(pitch) : juce::jlimit(0, 127, juce::roundToInt(pitch));
 	preview.slide(heard, instrument::SEQ_DEFAULT_VELOCITY);
 	auto p = before;
+	if (before.paint)
+	{
+		if (!moved)
+		{
+			ink.clear();
+			penDown = e.eventTime;
+		}
+		const double elapsed = std::max(ink.empty() ? 0.0 : ink.back().elapsed, (e.eventTime - penDown).inSeconds());
+		ink.push_back(instrument::InkPoint::sample(t, frame.pitch(e.position.y) - 0.5, elapsed));
+	}
 	if (!moved)
 	{
 		stroke = {{t, pitch}};
@@ -588,6 +690,8 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 			std::reverse(line.begin(), line.end());
 		drawLine(p, line);
 	}
+	if (before.paint && p.notes.size() > before.notes.size())
+		p.notes[before.notes.size()].ink = ink;
 	sheet.publish(std::move(p), Touched::Notes);
 }
 
@@ -850,7 +954,9 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 	if (drag != Drag::None && drag != Drag::Stretch && drag != Drag::Frame)
 		beginEdit(drag);
 	if (under && drag != Drag::None)
-		preview.hear(grabbed.note, grabbed.velocity);
+		preview.hear(drag == Drag::Point && p.paint && pointIndex > 0
+						 ? scaleKey(grabbed.note + grabbed.contour[static_cast<std::size_t>(pointIndex)].value)
+						 : grabbed.note, grabbed.velocity);
 }
 
 void PhraseRoll::change(const Phrase &from, const Phrase::Notes &notes, const std::function<void(PhraseNote &, double)> &how)
@@ -910,6 +1016,12 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 			{
 				const int key = scaleKey(pitchUnder(e.position, e.mods));
 				n.forgetDegrees();
+				if (pointIndex > 0)
+				{
+					n.contour[static_cast<std::size_t>(pointIndex)].value = static_cast<float>(key - n.note);
+					preview.move(key, n.velocity);
+					return;
+				}
 				for (auto &point : n.contour)
 					point.value = point.time == 0.0 ? 0.0f : point.value + static_cast<float>(n.note - key);
 				n.note = key;
@@ -1327,7 +1439,7 @@ void PhraseRoll::mouseMove(const juce::MouseEvent &e)
 		break;
 	case Drag::Point:
 		setMouseCursor(Cursor::DraggingHandCursor);
-		tip = sheet.drawn().paint ? "Drag the dot up or down to change the first pitch." : "Drag the point to reshape this voice.";
+		tip = sheet.drawn().paint ? "Drag a dot up or down to shape one pitch." : "Drag the point to reshape this voice.";
 		break;
 	case Drag::Sing:
 		setMouseCursor(Cursor::CrosshairCursor);

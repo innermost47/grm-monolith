@@ -44,6 +44,8 @@ namespace
 		if (!plan)
 			return false;
 		bool active = plan->inputLevel(0) == 0.0f;
+		auto &ear = processor->getSequencerData().feel;
+		ear.enable(true);
 		for (bool visible : {false, true})
 		{
 			processor->showMeters(visible);
@@ -59,6 +61,7 @@ namespace
 					times[b] = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
 			}
 			std::sort(times.begin(), times.end());
+			active &= ear.energy() > 0.0f && ear.attack(0, 1.0f) < 1.0f;
 			std::printf("  Four stereo inputs, 48 kHz, 256 frames, mixer %s: median %.1f us\n", visible ? "visible" : "hidden", times[blocks / 2]);
 			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
 				active &= processor->getModulePeakL(p) > 0.f && processor->getModulePeakR(p) > 0.f;
@@ -74,7 +77,7 @@ namespace
 		}
 		frames(editor, 30);
 		processor->releaseResources();
-		return active && plan->inputLevel(0) < lit;
+		return active && plan->inputLevel(0) < lit && ear.energy() == 0.0f && ear.attack(0, 1.0f) == 1.0f;
 	}
 
 	bool protectsSends(int rate)

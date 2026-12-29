@@ -78,6 +78,33 @@ namespace
 				  "the start dot changes the attack and leaves the rest in place");
 			check(processor->edits().move(false) && read().notes == one.notes, "undo restores the complete painted line");
 			frames(editor);
+			if (stroke.contour.size() < 3 || stroke.ink.size() < 3)
+				return check(false, "Paint keeps the hand and the sounding points");
+			const auto middle = stroke.contour.size() / 2;
+			const auto &point = stroke.contour[middle];
+			const auto time = stroke.start + point.time * stroke.span();
+			dragMouse(*roll, at(time, stroke.note + static_cast<int>(point.value)), at(time, key + 9));
+			const auto reshaped = read();
+			const auto &arch = reshaped.notes.front();
+			check(arch.note == stroke.note && arch.contour.size() == stroke.contour.size() &&
+				arch.contour[middle].value != point.value && arch.contour.back().value == stroke.contour.back().value &&
+				arch.ink == stroke.ink, "a middle dot reshapes one pitch without losing the hand");
+			check(processor->edits().move(false) && read().notes == one.notes, "undo restores the middle point");
+			frames(editor);
+			const auto origin = at(4.0, key), summit = at(6.0, key + 7), back = at(5.0, key + 2);
+			const juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
+			roll->mouseDown(mouse(*roll, origin, origin, left, 1, false));
+			roll->mouseDrag(mouse(*roll, summit, origin, left, 1, true));
+			juce::Thread::sleep(12);
+			roll->mouseDrag(mouse(*roll, back, origin, left, 1, true));
+			roll->mouseUp(mouse(*roll, back, origin, left, 1, true));
+			const auto loop = read();
+			const auto loopXml = data.toXml();
+			const auto &path = loop.notes.back().ink;
+			check(path.size() >= 3 && path[0].quarter < path[1].quarter && path[1].quarter > path[2].quarter &&
+				path[1].pitch > path[2].pitch && path[2].elapsed > path[1].elapsed, "a reversal and pause survive quantization");
+			check(processor->edits().move(false) && read().notes == one.notes, "one undo removes the returning stroke");
+			frames(editor);
 			check(press(*roll, "Staccato"), "the detached brush is visible");
 			dragMouse(*roll, at(5.98, key), at(4.01, key + 4));
 			const auto two = read();
@@ -114,7 +141,7 @@ namespace
 			const auto bypassed = data.toXml();
 			check(toggle() && data.feel.enabled(), "one click restores listening");
 			grmtest::VirtualKeyboard hands(*processor);
-			hands.wait(0.45);
+			hands.wait(instrument::feel::JOIN_GAP + 0.1); // queued previews precede this isolated dab
 			frames(editor);
 			const auto dab = at(4.0, stroke.note);
 			dragMouse(*roll, dab, dab);
@@ -123,6 +150,7 @@ namespace
 			check(processor->edits().move(false) && read().notes == one.notes, "a single dab can be undone");
 			frames(editor);
 			hands.wait(0.45);
+			check(data.feel.attack(1, 1.0f) == 1.0f, "the preview was answered once before silent writing");
 			processor->viewState().notesHeard.store(false);
 			dragMouse(*roll, dab, dab);
 			hands.wait(0.04);
@@ -137,15 +165,23 @@ namespace
 			const auto down = data.feel.trace(0, 60);
 			check(data.feel.attack(1, 1.0f) < 1.0f, "the MIDI entrance reaches the same accompanying track");
 			check(down.start >= 0.0 && down.end < 0.0 && data.feel.trace(0, 64).start == down.start, "unarmed live keys leave simultaneous traces at rest");
+			hands.pedal(true);
 			hands.up(60);
 			hands.up(64);
 			hands.wait(0.05);
+			const auto sustained = data.feel.trace(0, 60);
+			check(sustained.lifted > down.start && sustained.end < 0.0, "pedal extends the line beyond the finger");
+			hands.pedal(false);
+			hands.wait(0.05);
 			frames(editor);
-			check(data.feel.trace(0, 60).end > down.start && read().notes == one.notes, "lifting ends the trace without writing notes");
+			check(data.feel.trace(0, 60).end > sustained.lifted && read().notes == one.notes, "lifting ends the trace without writing notes");
 			hands.down(60);
 			hands.wait(0.03);
 			const auto again = data.feel.trace(0, 60);
 			check(again.start > down.start && again.end < 0.0, "a repeated key draws a fresh attack");
+			int attacks = 0;
+			data.feel.trail(0).visit(down.start, [&](const auto &) { ++attacks; });
+			check(attacks == 3, "the first chord and repeated key coexist in live history");
 			check(toggle(), "bypass while a key is down");
 			hands.wait(0.03);
 			hands.up(60);
@@ -160,6 +196,8 @@ namespace
 			saved->removeAttribute("feel");
 			data.fromXml(*saved);
 			check(!data.feel.enabled(), "old projects keep their sound");
+			data.fromXml(*loopXml);
+			check(read().notes.back().ink == path, "reopening preserves the free path with its pause and reversal");
 			return;
 		}
 		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");

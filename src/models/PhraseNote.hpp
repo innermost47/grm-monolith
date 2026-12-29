@@ -3,6 +3,7 @@
 #pragma once
 #include "core/CoreConstants.hpp"
 #include "models/GesturePoint.hpp"
+#include "models/InkPoint.hpp"
 #include <vector>
 
 namespace instrument
@@ -23,6 +24,7 @@ namespace instrument
 		// Absolute scale degrees before changing key, including every legato step.
 		int degreesPerOctave = 0;
 		std::vector<int> degrees{};
+		std::vector<InkPoint> ink{}; // immutable source of the stroke, kept on its first note
 		void forgetDegrees() { degrees.clear(); degreesPerOctave = 0; }
 		double span() const { return uncutLength > length ? uncutLength : length; }
 		double offset(double time) const;
@@ -39,7 +41,7 @@ namespace instrument
 		{
 			return start == o.start && length == o.length && note == o.note && velocity == o.velocity && drift == o.drift && held == o.held &&
 				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength && brush == o.brush && contour == o.contour &&
-				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees;
+				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees && ink == o.ink;
 		}
 	};
 }

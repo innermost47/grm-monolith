@@ -10,6 +10,7 @@
 #include "core/StandaloneSession.h"
 #include "core/ViewMemory.h"
 #include "support/EditorHarness.hpp"
+#include "support/VirtualKeyboard.hpp"
 #include "widgets/PhraseRoll.h"
 #include "widgets/TrackLane.h"
 #include <cstdio>
@@ -20,6 +21,7 @@
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
 // alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; project: the name of the last one; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
 // notes of an open phrase go up; drone=1: the first module plays a line; hand=1: chords as a hand plays them, brought to a grid.
+// livePaint=1: compare a drawn line with live keys and pedal in the first roll.
 int main(int argc, char **argv)
 {
 	using namespace grmtest::editor;
@@ -127,6 +129,34 @@ int main(int argc, char **argv)
 	GrmMonolithPluginEditor editor(*processor);
 	editor.setSize(options.getIntAttribute("width", Desk::WIDTH), options.getIntAttribute("height", Desk::HEIGHT));
 	grmtest::editor::openAside(editor);
+	if (options.getBoolAttribute("livePaint"))
+	{
+		data.clearAll();
+		data.feel.enable(true);
+		if (!enterRoll(editor, 0, "Paint roll"))
+			return 1;
+		auto *roll = named<PhraseRoll>(editor, "Phrase notes");
+		if (!roll)
+			return 1;
+		const auto &frame = roll->getFrame();
+		const auto key = static_cast<int>(frame.low) + 4;
+		const auto at = [&](double date, int pitch) { return juce::Point<float>(roll->x(date), frame.row(pitch).getCentreY()); };
+		dragMouse(*roll, at(0.5, key), at(3.0, key + 7));
+		grmtest::VirtualKeyboard hands(*processor);
+		hands.wait(0.25);
+		for (int step : {0, 3, 5, 7})
+			hands.tap(key + step, 0.8f, 0.42, 0.18);
+		hands.wait(0.7);
+		hands.pedal(true);
+		hands.down(key + 3);
+		hands.down(key + 7);
+		hands.wait(0.55);
+		hands.up(key + 3);
+		hands.up(key + 7);
+		hands.wait(0.6);
+		hands.pedal(false);
+		hands.wait(0.2);
+	}
 	for (int i = 0; i < options.getIntAttribute("frames", 40); ++i) // no screen gives them there
 	{
 		if (i == 5 && options.hasAttribute("press"))

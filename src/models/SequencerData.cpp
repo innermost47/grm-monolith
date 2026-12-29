@@ -417,6 +417,13 @@ namespace instrument
 				noteXml->setAttribute("brush", static_cast<int>(n.brush));
 			if (!n.contour.empty())
 				noteXml->setAttribute("contour", pointsText(n.contour));
+			if (!n.ink.empty())
+			{
+				juce::StringArray ink;
+				for (const auto &point : n.ink)
+					ink.add(juce::String(point.quarter, InkPoint::DIGITS) + " " + juce::String(point.pitch, InkPoint::DIGITS) + " " + juce::String(point.elapsed, InkPoint::DIGITS));
+				noteXml->setAttribute("ink", ink.joinIntoString(";"));
+			}
 			if (!n.degrees.empty())
 			{
 				juce::StringArray degrees;
@@ -454,6 +461,16 @@ namespace instrument
 					(note.contour.empty() || point.time >= note.contour.back().time))
 					note.contour.push_back(point);
 			const int count = n->getIntAttribute("scaleSize");
+			for (const auto &entry : juce::StringArray::fromTokens(n->getStringAttribute("ink"), ";", ""))
+			{
+				const auto fields = juce::StringArray::fromTokens(entry, " ", "");
+				if (fields.size() != 3)
+					continue;
+				const auto point = InkPoint::sample(fields[0].getDoubleValue(), fields[1].getDoubleValue(), fields[2].getDoubleValue());
+				if (std::isfinite(point.quarter) && std::isfinite(point.pitch) && std::isfinite(point.elapsed) &&
+					point.elapsed >= (note.ink.empty() ? 0.0 : note.ink.back().elapsed))
+					note.ink.push_back(point);
+			}
 			if (count > 0 && count <= OCTAVE_SEMITONES)
 			{
 				note.degreesPerOctave = count;

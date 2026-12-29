@@ -443,6 +443,8 @@ namespace instrument
 	void Engine::setPedalValue(int value, unsigned modules)
 	{
 		const double lift = static_cast<double>(std::clamp(value, 0, damper::FULL)) / damper::FULL;
+		if (feel)
+			feel->pedal(modules, damper::holds(lift));
 		eachSeat(modules, [&](Seat &seat, int) { seat.setPedal(lift); });
 		unsigned raised = 0; // those whose pedal held their keys until now
 		for (int m = 0; m < NUM_MODULES; ++m)
@@ -647,9 +649,6 @@ namespace instrument
 			: 0.0;
 		nextLfoPpq = blockTransport.ppq + static_cast<double>(startSample + numSamples) * ppqPerSample;
 		blockSamples += numSamples;
-		if (feel)
-			feel->advance(numSamples);
-
 		SpotSignals others;
 		int ahead = 0; // samples the instruments of the other places have rendered
 		for (int i = 0; i < numSamples; ++i)
@@ -673,8 +672,14 @@ namespace instrument
 			for (int k = 0; k < AUTO_WIRES; ++k)
 				if (tanpuraVoices[k].isActive())
 					mixVoice(tanpuraVoices[k], AUTO_SLOT + k, modules, transportPpq, blockTransport.bpm);
+			double incoming = 0.0;
 			for (int p = place::FIRST_INPUT; p < place::COUNT; ++p)
+			{
 				inputs[p - place::FIRST_INPUT].read(model.seat(p), p, startSample + i, buses, mixdown.level(p), mixdown.gate(p), mixdown.masterGain(), others, answering);
+				incoming = std::max({incoming, std::abs(others.left[p]), std::abs(others.right[p])});
+			}
+			if (feel)
+				feel->hear(incoming, i);
 			if (const unsigned woken = answers.hearCalls(model, sampleRate))
 				for (int m = 0; m < NUM_MODULES; ++m)
 					if ((woken >> m & 1u) != 0)
@@ -697,5 +702,7 @@ namespace instrument
 			eachSeat(place::EVERY, [&](Seat &seat, int p) { seat.read(p, mixdown.level(p) * mixdown.gate(p), others); });
 			mixdown.mix(modules, boards, others, buses, startSample + i);
 		}
+		if (feel)
+			feel->advance(numSamples);
 	}
 }
