@@ -19,6 +19,7 @@ namespace instrument
 		static PhraseNote dab(double start, double span, double step, int key, float velocity, bool detached);
 		static bool join(PhraseNote &previous, const PhraseNote &next);
 		static void tune(Phrase &phrase, const MusicalScale &scale, int root);
+		static void harmonize(Phrase &phrase, const MusicalScale &scale, int root);
 		static void draw(Phrase &phrase, const Line &line, double step, const MusicalScale &scale, int root);
 		static void trace(Phrase &phrase, const std::vector<InkPoint> &path, double step, const MusicalScale &scale, int root, bool flow);
 		static void hold(Phrase &phrase, int note, float velocity); // one note, from end to end

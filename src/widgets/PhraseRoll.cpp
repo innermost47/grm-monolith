@@ -49,6 +49,26 @@ PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : 
 	brushes.choose = [this](bool detached) { chooseBrush(detached); };
 	brushes.reading = [this](bool chronological) { readStroke(chronological); };
 	brushes.catchPhrase = [this] { keepPlaying(); };
+	brushes.link = [this](unsigned interval)
+	{
+		if (!sheet.drawn().paint || sheet.isLocked(NOTE_LANE) || taken.empty())
+			return false;
+		const auto chosen = taken;
+		const bool add = std::any_of(chosen.begin(), chosen.end(), [&](const auto &n) { return !(n.harmony & interval); });
+		Phrase::Notes adjusted;
+		sheet.edit(Touched::Notes, [&](Phrase &p)
+		{
+			for (auto &n : p.notes)
+				if (std::any_of(chosen.begin(), chosen.end(), [&](const auto &source)
+					{ return n.strokeId ? n.strokeId == source.strokeId : source == n; }))
+				{
+					n.harmony = add ? (n.harmony | interval) : (n.harmony & ~interval);
+					adjusted.push_back(n);
+				}
+		});
+		take(std::move(adjusted));
+		return true;
+	};
 }
 
 juce::Rectangle<float> PhraseRoll::plotArea() const { return getLocalBounds().toFloat().withTrimmedTop(static_cast<float>(brushes.getHeight()) + (ruled ? LOOP_HEIGHT + RULER_HEIGHT : 0.0f)); }
@@ -123,7 +143,7 @@ void PhraseRoll::follow()
 void PhraseRoll::fitPitch()
 {
 	known = sheet.drawn().notes;
-	frame.fitNotes(known, juce::jlimit(LEAST_FITTED, MOST_FITTED, juce::roundToInt(frame.area.getHeight() / GOOD_ROW)));
+	frame.fitNotes(sheet.drawn().voices().notes, juce::jlimit(LEAST_FITTED, MOST_FITTED, juce::roundToInt(frame.area.getHeight() / GOOD_ROW)));
 	shiftPitch(0.0);
 }
 
@@ -650,6 +670,7 @@ void PhraseRoll::readStroke(bool flow)
 		{
 			p.notes[i].velocity = original.velocity;
 			p.notes[i].contact = original.contact;
+			p.notes[i].harmony = original.harmony;
 		}
 	});
 	for (const auto &n : sheet.drawn().notes)
@@ -688,6 +709,7 @@ void PhraseRoll::keepPlaying()
 			if (length < instrument::PHRASE_MIN_NOTE)
 				continue;
 			auto copy = instrument::PhraseLine::dab(at, length, length, scaleKey(note.key), note.strength, false);
+			copy.harmony = brushes.intervals();
 			copy.ink = {{at, static_cast<double>(note.key), 0.0}, {at + length, static_cast<double>(note.key), length / rate}};
 			p.notes.push_back(std::move(copy));
 		}
@@ -734,6 +756,7 @@ void PhraseRoll::chooseBrush(bool detached)
 			{
 				p.notes[i].velocity = n.velocity;
 				p.notes[i].contact = n.contact;
+				p.notes[i].harmony = n.harmony;
 				p.notes[i].strokeId = n.strokeId;
 				p.notes[i].flow = n.flow;
 			}
@@ -814,6 +837,7 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 		{
 			ink.clear();
 			pressures.clear();
+			intervals = brushes.intervals();
 			penDown = e.eventTime;
 		}
 		const double elapsed = std::max(ink.empty() ? 0.0 : ink.back().elapsed, (e.eventTime - penDown).inSeconds());
@@ -828,6 +852,7 @@ void PhraseRoll::sing(const juce::MouseEvent &e)
 		const auto count = p.notes.size() - first;
 		for (auto i = first; i < p.notes.size(); ++i)
 		{
+			p.notes[i].harmony = intervals;
 			float part = count <= 1 ? 0.0f : static_cast<float>(i - first) / static_cast<float>(count - 1);
 			if (!brushes.flowing() && t < grabTime)
 				part = 1.0f - part;

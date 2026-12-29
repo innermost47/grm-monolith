@@ -39,6 +39,7 @@ namespace instrument
 
 	void Phrase::arrange()
 	{
+		ensemble.reset();
 		length = std::clamp(finite(length, PHRASE_MIN_QUARTERS), PHRASE_MIN_QUARTERS, PHRASE_MAX_QUARTERS);
 		loopStart = std::clamp(finite(loopStart, 0.0), 0.0, length);
 		loopEnd = std::clamp(finite(loopEnd, length), loopStart, length);

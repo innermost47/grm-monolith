@@ -451,11 +451,64 @@ namespace grmtest
 		return ok;
 	}
 
+	static bool paintHarmony()
+	{
+		using namespace instrument;
+		PhraseStage stage("Piano", true);
+		auto &data = *stage.data;
+		const auto render = [&](unsigned harmonies)
+		{
+			auto score = chordsOf({{0.25, 0.5, 60, 0.8f}}, 4.0);
+			score.paint = true;
+			auto &base = score.notes.front();
+			base.brush = PhraseNote::Brush::Legato;
+			base.contour = {{0.0, 0.0f}, {0.5, 2.0f}};
+			base.harmony = harmonies;
+			data.phrases.set({0, 0}, score);
+		};
+		data.setKey(0, 0);
+		render((1u << 3) | (1u << 5));
+		const auto source = data.phrases.edit({0, 0});
+		const auto &chord = source.voices().notes;
+		if (!check(source.notes.size() == 1 && chord.size() == 3, "the written score has a single parent"))
+			return false;
+		bool ok = check(chord[1].note == 64 && chord[2].note == 67 && chord[1].contour.back().value == 1.0f,
+			"the third changes size on the way from C to D in major");
+		data.setKey(2, 0);
+		const auto changed = data.phrases.edit({0, 0});
+		ok &= check(changed.voices().notes[1].note == 66 && changed.voices().notes[2].note == 69, "a new tonic moves the whole harmony");
+		data.setKey(0, MusicalScales::usual());
+		const auto small = data.phrases.edit({0, 0});
+		for (const auto &note : small.voices().notes)
+			ok &= check(MusicalScales::all()[MusicalScales::usual()].has(note.note), "every pentatonic voice belongs to the new scale");
+		data.setKey(0, 0);
+		ok &= check(data.phrases.edit({0, 0}).voices().notes == chord, "restoring the scale brings back all degrees");
+		const auto heard = stage.play(0.0, 1.0, 257, true);
+		PhraseStage plain("Piano", true);
+		auto single = source;
+		single.notes.front().harmony = 0;
+		plain.data->setKey(0, 0);
+		plain.data->phrases.set({0, 0}, single);
+		ok &= check(stage.allocations == 0 && apart(heard, plain.play(0.0, 1.0, 257, true)) > SAME,
+			"linked voices reach the instrument without audio allocation");
+		auto hands = chordsOf({{0.25, 0.5, 60, 0.8f}, {0.25, 0.5, 64, 0.6f}, {1.0, 0.5, SEQ_NOTE_MAX, 0.6f}}, 4.0);
+		hands.paint = true;
+		hands.notes.front().harmony = (1u << 3);
+		hands.notes.back().harmony = (1u << 8) | (1u << 5);
+		data.phrases.set({0, 0}, hands);
+		const auto folded = data.phrases.edit({0, 0});
+		ok &= check(folded.voices().notes.size() == 4 && folded.voices().notes[1].velocity == 0.6f &&
+			folded.voices().notes.back().note < SEQ_NOTE_MAX && folded.voices().notes.back().companion,
+			"a real third wins, the fifth folds under the ceiling and the octave never doubles a unison");
+		return ok;
+	}
+
 	bool TrackChordsTest::run()
 	{
 		bool ok = likeAHand();
 		ok &= feelAttacks();
 		ok &= feelContour();
+		ok &= paintHarmony();
 		ok &= chord();
 		ok &= strokes();
 		ok &= seam();

@@ -90,6 +90,8 @@ void PhrasePainter::curve(juce::Graphics &g, const ui::PhraseFrame &frame, const
 
 void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const Phrase &phrase, const instrument::NoteVoice &voice, juce::Colour colour, bool labels)
 {
+	if (phrase.ensemble)
+		return notes(g, frame, phrase.voices(), voice, colour, labels);
 	const ui::Palette &palette = ui::palette();
 	const bool moves = instrument::NoteTraits::moves(phrase, voice);
 	juce::Graphics::ScopedSaveState saved(g);
@@ -114,7 +116,8 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 			widths.push_back(box.getHeight() * (THINNEST + (1.0f - THINNEST) * moments[i].drive));
 		}
 		using Brush = instrument::PhraseNote::Brush;
-		const auto stroke = n.brush == Brush::Legato ? juce::Colour(palette.cyan) : n.brush == Brush::Staccato ? juce::Colour(palette.amber) : colour;
+		const auto stroke = n.companion ? juce::Colour(palette.goldLight).withMultipliedAlpha(0.55f)
+			: n.brush == Brush::Legato ? juce::Colour(palette.cyan) : n.brush == Brush::Staccato ? juce::Colour(palette.amber) : colour;
 		if (!n.contour.empty())
 		{
 			// Include every bend and both edges of each stair, even at low horizontal zoom.

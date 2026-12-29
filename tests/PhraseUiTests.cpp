@@ -91,6 +91,29 @@ namespace
 				arch.ink == stroke.ink, "a middle dot reshapes one pitch without losing the hand");
 			check(processor->edits().move(false) && read().notes == one.notes, "undo restores the middle point");
 			frames(editor);
+			roll->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+			for (int code : {'3', '5', '6', '8'})
+				check(roll->keyPressed(juce::KeyPress(code)) && read().notes == one.notes, "borrowing an interval alone writes nothing");
+			check(press(*roll, "Third") && press(*roll, "Fifth"), "combine two visible harmony pencils");
+			dragMouse(*roll, at(4.01, key), at(5.95, key + 5));
+			const auto linked = read();
+			if (linked.notes.size() != 2 || linked.voices().notes.size() != 4)
+				return check(false, "one gesture carries two derived voices alongside the unmodified line");
+			const auto &parent = linked.notes.back();
+			const auto &third = linked.voices().notes[2];
+			const auto &fifth = linked.voices().notes[3];
+			check(third.companion && fifth.companion && third.note > parent.note && fifth.note > third.note &&
+				third.start == parent.start && third.contour.size() == parent.contour.size() && fifth.velocity == parent.velocity,
+				"the linked voices share timing, dynamics and changes of direction");
+			const auto linkedXml = data.toXml();
+			check(press(*roll, "Third") && press(*roll, "Fifth"), "return to one voice");
+			dragMouse(*roll, at(parent.start, parent.note), at(parent.start, parent.note + 4));
+			const auto shiftedChord = read();
+			check(shiftedChord.voices().notes.size() == 4 && shiftedChord.voices().notes[2].note != third.note &&
+				shiftedChord.voices().notes[3].note != fifth.note, "changing a parent dot carries both companion voices");
+			check(processor->edits().move(false) && read().notes == linked.notes && processor->edits().move(false) &&
+				read().notes == one.notes, "the harmony follows the parent through undo");
+			frames(editor);
 			const auto origin = at(4.0, key), summit = at(6.0, key + 7), back = at(5.0, key + 2);
 			const juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
 			roll->mouseDown(mouse(*roll, origin, origin, left, 1, false));
@@ -106,6 +129,11 @@ namespace
 			check(path.size() >= 3 && path[0].quarter < path[1].quarter && path[1].quarter > path[2].quarter &&
 				path[1].pitch > path[2].pitch && path[2].elapsed > path[1].elapsed, "a reversal and pause survive quantization");
 			const auto tip = at(loop.notes[1].start + 0.1, loop.notes[1].note);
+			dragMouse(*roll, tip, tip);
+			check(press(*roll, "Sixth") && read().notes[1].harmony == (1u << 6) && read().notes[2].harmony == (1u << 6) &&
+				read().notes.front().harmony == 0, "a sixth follows both branches of a selected return");
+			check(processor->edits().move(false) && read().notes == loop.notes, "undo leaves both original branches");
+			frames(editor);
 			dragMouse(*roll, tip, tip);
 			check(press(*roll, "Flow"), "read a selected stroke in the order of the hand");
 			frames(editor);
@@ -229,7 +257,10 @@ namespace
 			data.feel.trail(0).visit(down.start, [&](const auto &) { ++attacks; });
 			check(attacks == 3, "the first chord and repeated key coexist in live history");
 			frames(editor);
-			check(press(*roll, "Keep") && read().notes.size() == one.notes.size() + 3, "Keep copies overlapping live keys without replacing the written gesture");
+			check(press(*roll, "Octave") && press(*roll, "Keep") && read().notes.size() == one.notes.size() + 3,
+				"Keep copies overlapping live keys without replacing the written gesture");
+			check(read().voices().notes.size() == one.notes.size() + 6 && press(*roll, "Octave"),
+				"Keep can give a live phrase an octave while protecting the original");
 			check(processor->edits().move(false) && read().notes == one.notes && data.feel.trace(0, 60).start == again.start,
 				"undoing Keep leaves the live source intact");
 			check(toggle(), "bypass while a key is down");
@@ -250,6 +281,8 @@ namespace
 			check(read().notes == loop.notes && read().notes[1].ink == path, "reopening preserves both branches with their pause and reversal");
 			data.fromXml(*firmXml);
 			check(read().notes == firmer.notes, "reopening preserves local hardness and force gradients");
+			data.fromXml(*linkedXml);
+			check(read().notes == linked.notes && read().voices().notes == linked.voices().notes, "opening a linked stroke builds its voices once");
 			return;
 		}
 		check(one.curve(instrument::LfoPitch).empty(), "a drone stroke leaves the Tune lane alone");

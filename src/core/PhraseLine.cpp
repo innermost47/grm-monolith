@@ -95,6 +95,60 @@ namespace instrument
 			tuneNote(n);
 	}
 
+	void PhraseLine::harmonize(Phrase &phrase, const MusicalScale &scale, int root)
+	{
+		phrase.ensemble.reset();
+		if (std::none_of(phrase.notes.begin(), phrase.notes.end(), [](const auto &n) { return n.harmony != 0; }))
+			return;
+		const int count = scale.count();
+		if (!count)
+			return;
+		auto expanded = std::make_shared<Phrase>(phrase);
+		// A real finger already attacking the same key takes precedence.
+		std::set<std::pair<double, int>> attacks;
+		for (const auto &note : phrase.notes)
+			attacks.emplace(note.start, note.note);
+		// Keep the relative interval when the scale gains or loses degrees.
+		// The octave always closes the cycle, including on a pentatonic scale.
+		for (const auto &source : phrase.notes)
+		{
+			if (!source.harmony)
+				continue;
+			int high = source.note;
+			for (const auto &point : source.contour)
+				high = std::max(high, source.note + static_cast<int>(std::lround(point.value)));
+			for (int interval = 2; interval <= 8; ++interval)
+			{
+				if (!(source.harmony & (1u << interval)))
+					continue;
+				const int steps = std::max(1, static_cast<int>(std::lround((interval - 1) * count / 7.0)));
+				const auto lift = [&](int pitch)
+				{
+					for (int i = 0; i < steps; ++i)
+						do { ++pitch; } while (!scale.has(pitch - root));
+					return pitch;
+				};
+				const int shift = lift(high) > SEQ_NOTE_MAX ? OCTAVE_SEMITONES : 0;
+				const int target = lift(source.note) - shift;
+				if (target < SEQ_NOTE_MIN || target > SEQ_NOTE_MAX || !attacks.emplace(source.start, target).second)
+					continue;
+				auto &voice = expanded->notes.emplace_back(source);
+				voice.ink.clear();
+				voice.forgetDegrees();
+				voice.harmony = 0;
+				voice.companion = true;
+				voice.note = target;
+				for (auto &point : voice.contour)
+				{
+					const int pitch = lift(source.note + static_cast<int>(std::lround(point.value))) - shift;
+					point.value = static_cast<float>(std::clamp(pitch, SEQ_NOTE_MIN, SEQ_NOTE_MAX) - target);
+				}
+			}
+		}
+		expanded->arrange();
+		phrase.ensemble = std::move(expanded);
+	}
+
 	PhraseNote PhraseLine::dab(double start, double span, double step, int key, float velocity, bool detached)
 	{
 		PhraseNote n{start, detached ? std::min(span, step * GATE) : span, key, velocity};

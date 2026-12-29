@@ -45,9 +45,13 @@ namespace instrument
 
 	void PhraseBank::prepare(Phrase &phrase) const
 	{
-		if (phrase.paint && scale)
-			PhraseLine::tune(phrase, MusicalScales::all()[static_cast<std::size_t>(scale->load())], root->load());
+		if (!phrase.paint || !scale)
+			return phrase.arrange();
+		const auto &mode = MusicalScales::all()[static_cast<std::size_t>(scale->load())];
+		const auto tonic = root->load();
+		PhraseLine::tune(phrase, mode, tonic);
 		phrase.arrange();
+		PhraseLine::harmonize(phrase, mode, tonic);
 	}
 
 	void PhraseBank::retune()

@@ -76,7 +76,8 @@ namespace instrument
 		const bool together = track.phrase != nullptr && track.phrase->together();
 		if (!together || note == nullptr)
 			track.keys.lift(t, engine);
-		else if (track.keys.play(t, *track.phrase, position, since, turned, engine))
+		else if (track.keys.play(t, track.phrase->ensemble && engine.pitched(t, note->note) ? track.phrase->voices() : *track.phrase,
+			position, since, turned, engine))
 			readSentence(t, position);
 		slide(t, together ? nullptr : note, turned, engine);
 		track.fresh = false;

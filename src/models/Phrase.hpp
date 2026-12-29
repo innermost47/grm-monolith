@@ -5,6 +5,7 @@
 #include <array>
 #include <bitset>
 #include <map>
+#include <memory>
 #include <vector>
 #include "models/GesturePoint.hpp"
 #include "models/LfoTarget.hpp"
@@ -51,6 +52,9 @@ namespace instrument
 		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar
 		// Prepared on publication. Two independent strokes can start on the same key.
 		std::vector<int> anchors;
+		// Prepared once alongside the written score. No copies, allocation or scale lookup at playback.
+		std::shared_ptr<const Phrase> ensemble;
+		const Phrase &voices() const { return ensemble ? *ensemble : *this; }
 		int anchor(const PhraseNote &note) const
 		{
 			return anchors.empty() ? note.note : anchors[static_cast<std::size_t>(&note - notes.data())];

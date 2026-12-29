@@ -14,6 +14,19 @@ public:
 	{
 		for (auto *button : tools)
 			addAndMakeVisible(button);
+		for (auto *voice : voices)
+		{
+			addAndMakeVisible(voice);
+			voice->setTooltip("Add a linked voice in the current scale. Combine intervals or hold a number while drawing.");
+			voice->onClick = [this, voice]
+			{
+				const bool on = !voice->getToggleState();
+				voice->setToggleState(on, juce::dontSendNotification);
+				const auto bit = 1u << (voice->code - '0');
+				if (link && link(bit))
+					voice->setToggleState(false, juce::dontSendNotification);
+			};
+		}
 		for (auto *button : {&smaller, &larger, &score, &flow, &keep})
 		{
 			button->setMouseClickGrabsKeyboardFocus(false);
@@ -68,6 +81,9 @@ public:
 	}
 	bool shortcut(int code) const
 	{
+		for (auto *button : voices)
+			if (button->isVisible() && button->isEnabled() && code == button->code)
+				return true;
 		for (auto *button : tools)
 			if (button->isVisible() && button->isEnabled() && code == button->code)
 				return true;
@@ -80,7 +96,21 @@ public:
 		const auto current = tool();
 		for (auto *button : tools)
 			button->lend(current == button->code);
+		const auto chord = intervals();
+		for (auto *button : voices)
+			button->lend((chord & (1u << (button->code - '0'))) != 0);
 	}
+	unsigned intervals() const
+	{
+		unsigned chord = 0;
+		const auto mods = juce::ModifierKeys::getCurrentModifiers();
+		const bool borrow = !mods.isAltDown() && !mods.isCommandDown() && !mods.isCtrlDown();
+		for (auto *voice : voices)
+			if (voice->isVisible() && voice->isEnabled() && (voice->getToggleState() || (borrow && juce::KeyPress::isKeyCurrentlyDown(voice->code))))
+				chord |= 1u << (voice->code - '0');
+		return chord;
+	}
+	std::function<bool(unsigned)> link;
 	static bool shades(int code) { return code && code != 'D' && code != 'S' && code != 'L'; }
 	std::function<void(double)> zoom;
 	std::function<void(bool)> choose;
@@ -122,6 +152,11 @@ public:
 			button->setVisible(p.paint);
 		}
 		key.setVisible(p.paint);
+		for (auto *button : voices)
+		{
+			button->setVisible(p.paint);
+			button->setEnabled(!sheet.isLocked(instrument::NOTE_LANE));
+		}
 		pencil.setVisible(p.drawnRoll());
 		for (auto *button : nuances)
 		{
@@ -141,7 +176,7 @@ public:
 		auto area = getLocalBounds().reduced(1);
 		const bool painting = score.isVisible();
 		const int controls = painting ? 46 : 0;
-		const int toolWidth = juce::jlimit(34, 72, (getWidth() - 80 - 3 * controls - 190) / static_cast<int>(tools.size()));
+		const int toolWidth = juce::jlimit(32, 72, (getWidth() - 80 - 3 * controls - 200) / static_cast<int>(tools.size() + voices.size()));
 		const auto place = [&](juce::Component &control, int width)
 		{
 			if (control.isVisible())
@@ -154,11 +189,13 @@ public:
 		};
 		place(smaller, 40);
 		place(larger, 40);
-		place(mode, !painting || getWidth() >= 1210 ? 106 : 0);
+		place(mode, !painting || getWidth() >= 1490 ? 106 : 0);
 		place(score, controls);
 		place(flow, controls);
 		place(keep, controls);
 		for (auto *button : tools)
+			place(*button, toolWidth);
+		for (auto *button : voices)
 			place(*button, toolWidth);
 		place(key, 226);
 	}
@@ -187,6 +224,11 @@ private:
 	PaintPencil accent{"Accent", 'V', "M1 2 L15 6 L1 10 M5 14 L10 14"};
 	PaintPencil ghost{"Ghost", 'G', "M4 1 Q-2 8 4 15 M12 1 Q18 8 12 15 M6 8 L10 8"};
 	const std::array<PaintPencil *, 6> nuances{&force, &hardness, &rise, &fall, &accent, &ghost};
+	PaintPencil third{"Third", '3', "M1 14 Q7 9 15 13 M1 9 Q7 4 15 8"};
+	PaintPencil fifth{"Fifth", '5', "M1 14 Q7 9 15 13 M1 6 Q7 1 15 5"};
+	PaintPencil sixth{"Sixth", '6', "M1 14 Q7 9 15 13 M1 5 Q7 0 15 4"};
+	PaintPencil octave{"Octave", '8', "M1 15 L15 15 M1 1 L15 1 M8 4 L8 12 M5 7 L8 4 L11 7"};
+	const std::array<PaintPencil *, 4> voices{&third, &fifth, &sixth, &octave};
 	const std::array<PaintPencil *, 9> tools{&pencil, &joined, &separate, &force, &hardness, &rise, &fall, &accent, &ghost};
 	juce::Label mode;
 	juce::TextButton score{"Score"}, flow{"Flow"}, keep{"Keep"};

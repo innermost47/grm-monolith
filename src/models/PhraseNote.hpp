@@ -28,6 +28,9 @@ namespace instrument
 		int strokeId = 0;
 		bool flow = false;
 		float contact = static_cast<float>(SEQ_ARTICULATION_INHERIT); // local hardness at this attack
+		static constexpr unsigned INTERVALS = (1u << 3) | (1u << 5) | (1u << 6) | (1u << 8);
+		unsigned harmony = 0; // requested companion intervals, stored only on the source
+		bool companion = false; // derived for playback and display
 		void forgetDegrees() { degrees.clear(); degreesPerOctave = 0; }
 		double span() const { return uncutLength > length ? uncutLength : length; }
 		double offset(double time) const;
@@ -44,7 +47,8 @@ namespace instrument
 		{
 			return start == o.start && length == o.length && note == o.note && velocity == o.velocity && drift == o.drift && held == o.held &&
 				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength && brush == o.brush && contour == o.contour &&
-				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees && ink == o.ink && strokeId == o.strokeId && flow == o.flow && contact == o.contact;
+				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees && ink == o.ink && strokeId == o.strokeId && flow == o.flow &&
+				   contact == o.contact && harmony == o.harmony;
 		}
 	};
 }

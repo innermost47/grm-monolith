@@ -51,6 +51,7 @@ private:
 	enum class Drag { None, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	void shade(const juce::MouseEvent &e);
 	int brush = 0;
+	unsigned intervals = 0;
 	std::vector<float> pressures;
 	juce::Rectangle<float> plotArea() const override;
 	void paintUnder(juce::Graphics &g) override;
