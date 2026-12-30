@@ -366,7 +366,11 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	solver->setSampleRate(sampleRate);
 	arriving.prepare(MIDI_BYTES);
 	if (alone != nullptr)
+	{
 		alone->controllers.prepare(sampleRate);
+		alone->recorder.prepare(sampleRate);
+		alone->takes.prepare(sampleRate);
+	}
 	engine.setHeard(channels.heard());
 	engine.prepare(sampleRate, samplesPerBlock, openStems());
 	sequencer.feel.reset();
@@ -427,6 +431,8 @@ void GrmMonolithAudioProcessor::runAlone(juce::AudioDeviceManager &devices, juce
 {
 	monitoring.attach(devices);
 	auto session = std::make_unique<instrument::StandaloneSession>(*this, routes, devices, settings, sequencer, std::move(link));
+	session->recorder.prepare(getSampleRate());
+	session->takes.prepare(getSampleRate());
 	const juce::SpinLock::ScopedLockType lock(aloneLock);
 	alone = std::move(session);
 }
@@ -638,7 +644,16 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	renderUntil(numSamples);
 	engine.endBlock();
 	if (!host)
+	{
+		// A take holds what is played, not the metronome, nor another take that is listened to.
+		const juce::SpinLock::ScopedTryLockType guard(aloneLock);
+		const bool apart = guard.isLocked() && alone != nullptr;
+		if (apart)
+			alone->recorder.feed().push(buses.mainLeft, buses.mainRight, numSamples);
 		metronome.render(buses, transport, numSamples, sequencer.metronome.load());
+		if (apart)
+			alone->takes.render(buses.mainLeft, buses.mainRight, numSamples);
+	}
 	sequencer.songPlace.store(instrument::SongPlace::at(transport).packed());
 #if GRM_LOAD_TRACE
 	traced.notes(engine.soundingNotes());

@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr int SIDE = 44, GAP = 6, EDGE = 10, RULE = 24; // px: a button, the line between the views and what opens under them
+	constexpr int SIDE = 44, GAP = 6, EDGE = 10, RULE = 24, MARK = 13; // px: a button, the line between the views and what opens under them
 	constexpr float ICON = 20.0f, CORNER = 14.0f;
 }
 
@@ -56,7 +56,7 @@ private:
 	SideTip &tip;
 };
 
-NavRail::NavRail(UiContext &context) : ui(context)
+NavRail::NavRail(UiContext &context) : ui(context), mark(context)
 {
 	using instrument::MainView;
 	const auto named = [](MainView view) { return juce::String(instrument::MAIN_VIEW_NAMES[static_cast<int>(view)]); };
@@ -79,6 +79,7 @@ NavRail::NavRail(UiContext &context) : ui(context)
 		}));
 	look = make(named(MainView::Look), ui::IconId::viewLook, Item::Kind::View, [this] { ui.show(MainView::Look, -1); });
 	home = make("Home", ui::IconId::home, Item::Kind::View, [this] { ui.home(); });
+	addChildComponent(mark);
 	refresh();
 }
 
@@ -98,6 +99,7 @@ void NavRail::refresh()
 	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer};
 	for (std::size_t i = 0; i < docks.size(); ++i)
 		docks[i]->setToggleState(states[i]->load(), juce::dontSendNotification);
+	mark.setVisible(!ui.view.mixer.load());
 }
 
 void NavRail::paint(juce::Graphics &g)
@@ -125,4 +127,5 @@ void NavRail::resized()
 		item->setBounds(area.removeFromTop(SIDE));
 		area.removeFromTop(GAP);
 	}
+	mark.setBounds(docks.back()->getBounds().removeFromBottom(MARK));
 }

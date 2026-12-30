@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "widgets/recording/MasterPanel.h"
+#include "PluginProcessor.h"
+#include "core/recording/TakeNames.h"
+#include "style/MenuPlace.h"
+#include "widgets/recording/TakeClock.h"
+#include "widgets/shell/Deletion.h"
+
+namespace
+{
+	constexpr int PAD = 12, HEAD = 34, GAP = 12, SIDE = 150, PILL = 30, PLACE = 170, WAVE = 140, SAID = 34; // px
+	juce::Font titleFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
+}
+
+MasterPanel::MasterPanel(UiContext &context) : ui(context), alone(context.processor.standalone())
+{
+	setName("Master panel");
+	record.onClick = [this] { turn(); };
+	format.onClick = [this] { chooseFormat(); };
+	folder.onClick = [this] { chooseFolder(); };
+	order.onClick = [this] { chooseOrder(); };
+	order.moreTip = [this] { return alone != nullptr ? juce::String(instrument::TAKE_ORDERS[static_cast<int>(alone->recorder.order())]) : juce::String(); };
+	takes.onPlay = [this](const juce::File &take) { play(take); };
+	takes.onDelete = [this](const juce::File &take) { remove(take); };
+	takes.onMenu = [this](const juce::File &take) { takeMenu(take); };
+	takes.onName = [this](const juce::File &take, const juce::String &name) { rename(take, name); };
+	told.setJustificationType(juce::Justification::centredLeft);
+	told.setMinimumHorizontalScale(0.95f); // on two lines rather than squeezed
+	told.setInterceptsMouseClicks(false, false);
+	for (auto *one : std::initializer_list<juce::Component *>{&record, &format, &folder, &told})
+		addAndMakeVisible(one);
+	addChildComponent(order);
+	addChildComponent(takes);
+	addChildComponent(wave);
+	record.setEnabled(alone != nullptr);
+	format.setVisible(alone != nullptr); // a host has its own
+	folder.setVisible(alone != nullptr);
+	ui.frames.add(this);
+	refresh();
+}
+
+MasterPanel::~MasterPanel() { ui.frames.remove(this); }
+
+juce::String MasterPanel::project() const { return alone->project.name(); }
+
+void MasterPanel::visibilityChanged()
+{
+	if (alone == nullptr)
+		return;
+	if (isVisible())
+		look();
+	else
+		library.rest();
+}
+
+void MasterPanel::look() { library.look(alone->recorder.folder(), alone->recorder.file()); }
+
+void MasterPanel::frame(double)
+{
+	if (!isShowing() || alone == nullptr)
+		return;
+	auto &recorder = alone->recorder;
+	if (running != recorder.isRecording() || ended != recorder.finished())
+	{
+		running = recorder.isRecording();
+		if (std::exchange(ended, recorder.finished()) >= 0)
+			trouble = recorder.problem();
+		look();
+		refresh();
+	}
+	if (seen != library.version() || shown != project())
+		refresh();
+	const auto heard = alone->takes.playing();
+	takes.playing(heard);
+	if (std::exchange(listening, heard != juce::File()) != listening)
+		refresh();
+	if (running)
+		wave.show(recorder.peaks());
+	if (const auto now = ui::takeClock(recorder.seconds(), true); std::exchange(time, now) != now)
+		repaint(clock);
+	if (const auto now = freeTime(); std::exchange(space, now) != now)
+		repaint(free);
+}
+
+juce::String MasterPanel::freeTime() const
+{
+	const auto bytes = library.bytesFree();
+	if (bytes < 0)
+		return {};
+	const double minutes = alone->recorder.secondsFree(bytes) / 60.0;
+	return minutes >= 120.0 ? juce::String(static_cast<juce::int64>(minutes / 60.0)) + " h free" : juce::String(static_cast<int>(minutes)) + " min free";
+}
+
+void MasterPanel::refresh()
+{
+	const auto &p = ui::palette();
+	juce::String words;
+	if (alone == nullptr)
+		words = "The host records here: its own track takes what is heard.";
+	else
+	{
+		auto &recorder = alone->recorder;
+		seen = library.version();
+		shown = project();
+		record.show(running);
+		format.setChoice(instrument::lookOf(recorder.format()).name);
+		format.setEnabled(!running);
+		folder.setEnabled(!running);
+		folder.setChoice(recorder.folder().getFileName());
+		folder.setTooltip(recorder.folder().getFullPathName());
+		auto found = library.takes();
+		instrument::TakeLibrary::sort(found, recorder.order());
+		takes.show(std::move(found), shown);
+		takes.setVisible(!running && takes.count() > 0);
+		order.setVisible(takes.isVisible());
+		wave.setVisible(running);
+		words = running ? recorder.file().getFileName() + "\nSaved as it is played"
+				: trouble.isNotEmpty() ? trouble
+				: !library.isThere() && !recorder.usualFolder() ? "The folder of the recordings is not there: " + recorder.folder().getFullPathName()
+				: listening ? juce::String("The take is heard over what is played: the two add up.")
+				: takes.count() == 0 ? juce::String("What is heard is recorded here, in stereo.")
+									 : juce::String();
+	}
+	const bool bad = !running && words.isNotEmpty() && alone != nullptr && (trouble.isNotEmpty() || (!library.isThere() && !alone->recorder.usualFolder()));
+	told.setColour(juce::Label::textColourId, juce::Colour(bad ? p.terracottaLight : p.mediumGrey).brighter(bad ? 0.0f : 0.3f));
+	told.setText(words, juce::dontSendNotification);
+	resized();
+	repaint();
+}
+
+void MasterPanel::say(const juce::String &text)
+{
+	trouble = text;
+	refresh();
+}
+
+void MasterPanel::turn()
+{
+	auto &recorder = alone->recorder;
+	trouble = {};
+	if (recorder.isRecording())
+		recorder.stop();
+	else if (!recorder.start(project()))
+		trouble = recorder.problem();
+	refresh();
+}
+
+void MasterPanel::play(const juce::File &take)
+{
+	say({}); // what was said was about another gesture
+	if (alone->takes.playing() == take)
+		alone->takes.stop();
+	else
+		alone->takes.play(take);
+}
+
+void MasterPanel::rename(const juce::File &take, const juce::String &name)
+{
+	if (alone->takes.playing() == take)
+		alone->takes.release(); // a file that is read cannot change its name everywhere
+	juce::File renamed;
+	const auto problem = instrument::TakeNames::rename(take, name, renamed);
+	const juce::Component::SafePointer<MasterPanel> safe(this);
+	juce::MessageManager::callAsync([safe, renamed, problem] // the row is still in its own editor
+	{
+		if (safe == nullptr)
+			return;
+		safe->takes.choose(renamed);
+		safe->say(problem);
+		safe->look();
+	});
+}
+
+void MasterPanel::remove(const juce::File &take)
+{
+	Deletion::ask(ui, *this, "Delete \"" + take.getFileNameWithoutExtension() + "\"?", "Its file goes to the trash of the computer.", [this, take]
+	{
+		if (alone->takes.playing() == take)
+			alone->takes.release();
+		say(!take.exists() || take.moveToTrash() ? juce::String() : "\"" + take.getFileNameWithoutExtension() + "\" could not be deleted.");
+		look();
+	});
+}
+
+void MasterPanel::takeMenu(const juce::File &take)
+{
+	juce::PopupMenu menu;
+	menu.addItem("Rename", [this, take] { takes.rename(take); });
+	menu.addItem("Show in its folder", [take] { take.revealToUser(); });
+	menu.addSeparator();
+	menu.addItem("Delete", [this, take] { remove(take); });
+	menu.showMenuAsync(juce::PopupMenu::Options().withDeletionCheck(*this).withMousePosition());
+}
+
+void MasterPanel::chooseFormat()
+{
+	juce::PopupMenu menu;
+	const auto now = alone->recorder.format();
+	for (int i = 0; i < static_cast<int>(instrument::TakeFormat::Count); ++i)
+	{
+		const auto one = static_cast<instrument::TakeFormat>(i);
+		menu.addItem(instrument::lookOf(one).name, true, one == now, [this, one]
+		{
+			alone->recorder.choose(one);
+			refresh();
+		});
+	}
+	menu.showMenuAsync(ui::choiceOptions(format, menu).withDeletionCheck(*this));
+}
+
+void MasterPanel::chooseOrder()
+{
+	juce::PopupMenu menu;
+	const auto now = alone->recorder.order();
+	for (int i = 0; i < static_cast<int>(instrument::TakeOrder::Count); ++i)
+	{
+		const auto one = static_cast<instrument::TakeOrder>(i);
+		menu.addItem(instrument::TAKE_ORDERS[i], true, one == now, [this, one]
+		{
+			alone->recorder.choose(one);
+			refresh();
+		});
+	}
+	menu.showMenuAsync(ui::menuOptions(order).withDeletionCheck(*this));
+}
+
+void MasterPanel::chooseFolder()
+{
+	juce::PopupMenu menu;
+	auto &recorder = alone->recorder;
+	const auto go = [this](const juce::File &to)
+	{
+		alone->recorder.choose(to);
+		say({});
+		look();
+	};
+	menu.addSectionHeader(recorder.folder().getFullPathName());
+	menu.addItem("Open the folder", [this]
+	{
+		const auto place = alone->recorder.folder();
+		if (place.isDirectory() || (alone->recorder.usualFolder() && place.createDirectory()))
+			place.startAsProcess();
+	});
+	menu.addItem("Choose another folder...", [this, go] { files.ask(FileQuestion::For::Folder, "Where the takes go", alone->recorder.folder(), {}, go); });
+	menu.addItem("Back to the usual folder", !recorder.usualFolder(), false, [go] { go({}); });
+	menu.showMenuAsync(ui::choiceOptions(folder, menu).withDeletionCheck(*this));
+}
+
+void MasterPanel::resized()
+{
+	auto area = getLocalBounds().reduced(PAD, 6);
+	auto head = area.removeFromTop(HEAD);
+	const bool narrow = area.getWidth() < 520;
+	if (low())
+	{
+		record.setBounds(head.removeFromLeft(HEAD).reduced(1));
+		clock = head.removeFromLeft(96).withTrimmedLeft(8);
+		free = head.removeFromLeft(narrow ? 0 : 86);
+	}
+	else
+	{
+		head.removeFromLeft(166); // its title
+		auto side = area.removeFromLeft(SIDE);
+		side = side.withSizeKeepingCentre(SIDE, juce::jmin(side.getHeight(), 156));
+		free = side.removeFromBottom(20);
+		clock = side.removeFromBottom(34);
+		const int round = juce::jmin(84, side.getHeight() - 6);
+		record.setBounds(side.withSizeKeepingCentre(round, round));
+		area.removeFromLeft(GAP);
+	}
+	const auto sorts = head.removeFromRight(PILL + 2);
+	order.setBounds(sorts.withSizeKeepingCentre(PILL, PILL));
+	head.removeFromRight(6);
+	const int each = juce::jmin(PLACE, (head.getWidth() - 8) / 2);
+	folder.setBounds(head.removeFromRight(each).withSizeKeepingCentre(each, PILL));
+	head.removeFromRight(8);
+	format.setBounds(head.removeFromRight(each).withSizeKeepingCentre(each, PILL));
+	area.removeFromTop(4);
+	if (told.getText().isNotEmpty())
+	{
+		const bool only = !takes.isVisible() && !wave.isVisible();
+		if (low() && !only)
+			told.setBounds(area.removeFromRight(area.getWidth() / 2));
+		else
+			told.setBounds(only ? area : area.removeFromBottom(SAID));
+	}
+	else
+		told.setBounds({});
+	takes.setBounds(area);
+	wave.setBounds(area.withSizeKeepingCentre(area.getWidth(), juce::jmin(WAVE, area.getHeight())));
+}
+
+void MasterPanel::paint(juce::Graphics &g)
+{
+	const auto &p = ui::palette();
+	g.setColour(juce::Colour(p.charcoalDark));
+	g.fillRoundedRectangle(getLocalBounds().toFloat(), 12.0f);
+	if (!low())
+	{
+		auto title = getLocalBounds().reduced(PAD, 6).removeFromTop(HEAD);
+		g.setFont(titleFont());
+		g.setColour(juce::Colour(p.gold));
+		g.drawText("Master", title.removeFromLeft(66), juce::Justification::centredLeft);
+		g.setFont(juce::FontOptions(ui::Typography{}.regular));
+		g.setColour(juce::Colour(p.warmWhite));
+		g.drawText("Recording", title.removeFromLeft(100), juce::Justification::centredLeft);
+	}
+	const auto place = low() ? juce::Justification::centredLeft : juce::Justification::centred;
+	g.setColour(juce::Colour(alone == nullptr ? p.mediumGrey : p.warmWhite));
+	g.setFont(juce::FontOptions(low() ? 17.0f : 25.0f, juce::Font::bold));
+	g.drawText(time.isEmpty() ? juce::String("0:00.0") : time, clock, place);
+	g.setColour(juce::Colour(p.mediumGrey).brighter(0.3f));
+	g.setFont(juce::FontOptions(ui::Typography{}.info));
+	g.drawText(space, free, place);
+}

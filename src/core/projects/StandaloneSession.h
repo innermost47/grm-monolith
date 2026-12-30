@@ -7,6 +7,8 @@
 #include "core/midi/LinkClock.h"
 #include "models/sequencer/SequencerData.h"
 #include "core/projects/ProjectManager.h"
+#include "core/recording/MasterRecorder.h"
+#include "core/recording/TakePlayer.h"
 
 namespace instrument
 {
@@ -16,7 +18,7 @@ namespace instrument
 		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings,
 						  SequencerData &sequence, std::unique_ptr<LinkClock> clock)
 			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes), sync(itsSettings), project(processor, itsSettings),
-			  link(std::move(clock)), data(sequence)
+			  link(std::move(clock)), recorder(itsSettings), data(sequence)
 		{
 			if (link)
 			{
@@ -51,6 +53,8 @@ namespace instrument
 		MidiSync sync;
 		ProjectManager project;
 		std::unique_ptr<LinkClock> link;
+		MasterRecorder recorder;
+		TakePlayer takes;
 
 	private:
 		void changeListenerCallback(juce::ChangeBroadcaster *) override; // the delays of the device

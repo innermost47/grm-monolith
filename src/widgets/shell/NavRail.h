@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include "widgets/recording/RecordMark.h"
 #include "widgets/shell/SideTip.h"
 #include "widgets/shell/UiContext.h"
 
@@ -28,5 +29,6 @@ private:
 	std::vector<std::pair<instrument::MainView, std::unique_ptr<Item>>> views;
 	std::vector<std::unique_ptr<Item>> docks;
 	std::unique_ptr<Item> look, home;
-	SideTip tip; // over the view beside it
+	RecordMark mark; // on the mixer while it is closed: a take is being recorded
+	SideTip tip;	 // over the view beside it
 };

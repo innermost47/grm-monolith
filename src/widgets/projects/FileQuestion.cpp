@@ -13,6 +13,6 @@ void FileQuestion::ask(For what, const juce::String &title, const juce::File &fi
 		return give(answer(what, first));
 	using Flags = juce::FileBrowserComponent;
 	chooser = std::make_unique<juce::FileChooser>(title, first, pattern);
-	chooser->launchAsync(Flags::canSelectFiles | (what == For::Saving ? Flags::saveMode | Flags::warnAboutOverwriting : Flags::openMode),
+	chooser->launchAsync(what == For::Folder ? Flags::openMode | Flags::canSelectDirectories : Flags::canSelectFiles | (what == For::Saving ? Flags::saveMode | Flags::warnAboutOverwriting : Flags::openMode),
 						 [give](const juce::FileChooser &asked) { give(asked.getResult()); });
 }

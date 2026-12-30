@@ -5,11 +5,11 @@
 #include <functional>
 #include <memory>
 
-// Asks the artist for a file, in the window that the system has for it. Refused, nothing is called.
+// Asks the artist for a file, or a folder, in the window that the system has for it. Refused, nothing is called.
 class FileQuestion
 {
 public:
-	enum class For { Opening, Saving };
+	enum class For { Opening, Saving, Folder };
 	using Then = std::function<void(const juce::File &)>;
 	void ask(For what, const juce::String &title, const juce::File &first, const juce::String &pattern, Then then);
 

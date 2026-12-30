@@ -34,7 +34,7 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui); });
 	if (alone != nullptr)
 		add("Sync", [this, alone] { return std::make_unique<HomeSync>(*alone, ui.frames); });
-	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone != nullptr); });
+	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone); });
 	add("Display", [this, window]
 	{
 		return std::make_unique<HomeDisplay>(window, ui.processor.preferences(), [this]

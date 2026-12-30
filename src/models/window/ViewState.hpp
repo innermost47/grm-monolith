@@ -68,6 +68,7 @@ namespace instrument
 		Look look;
 
 		std::atomic<int> inputStrip{-1}, beside{-1}; // UI only, outside the keyboard and sequencer selection
+		std::atomic<int> masterBeside{-1};			  // the module that was shown when the master was chosen, -1 when it is not
 		int mixPlace()
 		{
 			if (beside != module.load())
@@ -81,7 +82,11 @@ namespace instrument
 				module.store(p);
 			beside = module.load();
 			inputStrip = p >= NUM_MODULES ? p : -1;
+			masterBeside = -1;
 		}
+		// The mixer shows the master until another strip, or another module anywhere, is chosen. The other views keep their module.
+		void chooseMaster() { masterBeside = module.load(); }
+		bool showsMaster() const { return masterBeside.load() == module.load(); }
 
 		MainView shown() const { return static_cast<MainView>(view.load()); }
 	};

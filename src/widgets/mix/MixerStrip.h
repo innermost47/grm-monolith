@@ -8,6 +8,7 @@
 #include "widgets/knobs/ParamButton.h"
 #include "widgets/knobs/ParamKnob.h"
 #include "widgets/knobs/ParamValue.h"
+#include "widgets/recording/RecordMark.h"
 
 // One source of the mixer, from top to bottom: its place, its fader and its meter, its mute and its solo, its names. Folded
 // when there is no height: the name, the level lying down, the keys. A strip that carries nothing has a number and nothing
@@ -38,6 +39,7 @@ private:
 	std::unique_ptr<Fader> level;
 	std::unique_ptr<ParamKnob> pan;
 	std::unique_ptr<ParamValue> gain; // the master's
+	std::unique_ptr<RecordMark> mark; // the same: a take is being recorded
 	std::unique_ptr<InstrumentName> instrument;
 	std::unique_ptr<ParamButton> mute, solo, output; // in a host, whether the module's own output carries the room
 };

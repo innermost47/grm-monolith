@@ -253,6 +253,12 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning/Tuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning/TuningProfiles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/mix/OutputStage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/MasterFeed.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeWriter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeNames.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeLibrary.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeResampler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/mix/PanLaw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/ParameterRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/ModuleControls.cpp
@@ -508,6 +514,13 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/projects/LookPage.cpp
     src/widgets/shell/MenuPill.cpp
     src/widgets/mix/MixerDock.cpp
+    src/core/recording/MasterRecorder.cpp
+    src/widgets/recording/RecordButton.cpp
+    src/widgets/recording/LiveWave.cpp
+    src/widgets/recording/TakeRow.cpp
+    src/widgets/recording/TakeList.cpp
+    src/widgets/recording/RecordMark.cpp
+    src/widgets/recording/MasterPanel.cpp
     src/widgets/shell/Modal.cpp
     src/widgets/modules/ModuleCard.cpp
     src/widgets/modules/ModuleControlWatcher.cpp

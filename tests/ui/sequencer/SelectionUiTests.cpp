@@ -110,7 +110,10 @@ namespace
 		auto &master = *named<MixerStrip>(*s.editor, "Master strip"), &blank = *named<MixerStrip>(*s.editor, "Free strip 6");
 		s.click(master, {static_cast<float>(master.getWidth()) * 0.5f, tall ? static_cast<float>(master.getHeight()) - 12.0f : 12.0f});
 		s.click(blank, middle(blank));
-		check(s.agrees(chosen), where + ": the master and a free strip choose nothing");
+		auto &strip = *s.part<MixerStrip>("strip", chosen);
+		check(s.view.module.load() == chosen && named<MasterPanel>(*s.editor, "Master panel") != nullptr && named<StripDetail>(*s.editor, "Strip detail") == nullptr && !s.lit(strip, chosen), where + ": the master shows its recordings in the mixer, alone lit; the module that is worked on stays, and a free strip chooses nothing");
+		s.click(strip, {static_cast<float>(strip.getWidth()) * 0.5f, tall ? static_cast<float>(strip.getHeight()) - 12.0f : 12.0f});
+		check(named<MasterPanel>(*s.editor, "Master panel") == nullptr && s.agrees(chosen), where + ": a click on its strip brings its knobs back");
 	}
 
 	// The knob at the top, on the left, of all that are shown.

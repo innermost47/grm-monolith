@@ -23,8 +23,8 @@ MixerStrip::MixerStrip(UiContext &context, instrument::MixerChannel carried) : u
 	for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), instrument.get(), mute.get(), solo.get(), output.get()})
 		if (part != nullptr)
 			addAndMakeVisible(part);
-	if (channel.kind == Kind::Module || channel.kind == Kind::Input)
-		for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), instrument.get()})
+	if (channel.kind != Kind::Free)
+		for (auto *part : std::initializer_list<juce::Component *>{level.get(), pan.get(), gain.get(), instrument.get()})
 			if (part != nullptr)
 				part->addMouseListener(this, true); // the whole strip chooses its module, but for its keys: muting a track must not carry away what is being written
 }
@@ -63,6 +63,9 @@ void MixerStrip::carryMaster()
 	level = std::make_unique<Fader>(ui, instrument::mixer::MASTER_ID, gold, [&processor] { return std::array<float, 2>{processor.getMasterPeakL(), processor.getMasterPeakR()}; });
 	gain = std::make_unique<ParamValue>(ui, instrument::mixer::MASTER_ID, gold, juce::Justification::centred);
 	gain->textOf = [](double db) { return juce::String(db, 1) + " dB"; };
+	mark = std::make_unique<RecordMark>(ui);
+	mark->onChange = [this] { repaint(); };
+	addAndMakeVisible(*mark);
 }
 
 juce::Rectangle<int> MixerStrip::takeNames(juce::Rectangle<int> &area) const
@@ -90,14 +93,16 @@ void MixerStrip::paint(juce::Graphics &g)
 		g.setColour(ui::moduleColour(channel.index));
 		g.fillRoundedRectangle(frame.reduced(9.0f, 2.0f).withHeight(3.0f), 1.5f);
 	}
-	if (!master && ui.view.mixPlace() == channel.index)
+	if (master ? ui.view.showsMaster() : !ui.view.showsMaster() && ui.view.mixPlace() == channel.index)
 	{
-		const auto colour = ui::moduleColour(channel.index);
+		const auto colour = master ? juce::Colour(p.gold) : ui::moduleColour(channel.index);
 		g.setColour(colour.withAlpha(0.14f));
 		g.fillRoundedRectangle(frame, 12.0f);
 		g.setColour(colour);
 		g.drawRoundedRectangle(frame.reduced(1.0f), 11.0f, 2.0f);
 	}
+	if (master && mark->shows() && mark->getBounds() == nameBounds())
+		return; // there is room for one of them
 	g.setColour(master ? juce::Colour(p.gold) : ui::moduleInk(channel.index));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
 	g.drawFittedText(master ? juce::String("Master") : ui.processor.inputNames().label(channel.index), nameBounds(), juce::Justification::centred, 1, 0.8f);
@@ -125,6 +130,8 @@ void MixerStrip::resized()
 		instrument->setVisible(names.getHeight() > NAME);
 		instrument->setBounds(names.withTrimmedTop(NAME));
 	}
+	if (mark)
+		mark->setBounds(names.getHeight() > NAME ? names.withTrimmedTop(NAME) : names);
 	if (pan)
 		pan->setVisible(stands);
 	if (stands)
@@ -161,4 +168,6 @@ void MixerStrip::mouseDown(const juce::MouseEvent &)
 {
 	if (channel.kind == Kind::Module || channel.kind == Kind::Input)
 		ui.view.choosePlace(channel.index); // every view and every panel follows
+	else if (channel.kind == Kind::Master)
+		ui.view.chooseMaster(); // the mixer alone
 }

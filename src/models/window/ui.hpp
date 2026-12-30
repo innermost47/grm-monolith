@@ -97,6 +97,7 @@ namespace ui {
 		breathRunsOut,
 		breathCircular,
 		trackAlpha, trackBeta, trackGamma, trackDelta,
+		sort,
 		count
 	};
 
@@ -251,6 +252,7 @@ namespace ui {
 		{IconId::loop, "loop.svg"},
 		{IconId::cornersOut, "corners-out.svg"},
 		{IconId::fitWidth, "fit-width.svg"},
+		{IconId::sort, "sort.svg"},
 		{IconId::pencil, "phrase-pencil.svg"},
 		{IconId::selectArea, "select-area.svg"},
 		{IconId::scissors, "scissors.svg"},

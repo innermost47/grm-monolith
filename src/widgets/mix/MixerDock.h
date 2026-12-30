@@ -6,6 +6,7 @@
 #include "widgets/shell/DockedPanel.h"
 #include "widgets/mix/MixerStrip.h"
 #include "widgets/mix/StripDetail.h"
+#include "widgets/recording/MasterPanel.h"
 
 // The mixer under a view: sixteen strips side by side, the modules first, and the master last.
 class MixerDock final : public DockedPanel, private FrameClock::Listener
@@ -31,5 +32,8 @@ private:
 	unsigned labels = 0;
 	std::vector<std::unique_ptr<MixerStrip>> strips; // the last one is the master's
 	StripDetail detail;								 // between them and the master
-	int chosen = -1;								 // the module whose strip is lit
+	MasterPanel master;								 // at the same place, when the master is chosen
+	void showChosen();
+	int chosen = -1;								 // the place whose strip is lit
+	bool mastered = false;							 // or the master
 };
