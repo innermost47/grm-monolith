@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <functional>
+#include <limits>
 #include "../models/SlotOffer.hpp"
 #include "DrawMenu.h"
 #include "IconButton.h"
@@ -12,7 +13,7 @@
 #include "SlotMenu.h"
 
 // What is done to the pattern a track shows, under its keys: copy it, paste over it, clone it, draw its notes at random, clear it; whether the dice of the sequencer throw it too;
-// whether the track follows the others;
+// whether the track follows the others, and what that adds to it, to keep;
 // the key they are drawn in and what they listen to; then move all of it by an octave or a semitone. Where there is no room for a row, those above it stay.
 class PatternTools final : public juce::Component, private FrameClock::Listener
 {
@@ -23,10 +24,11 @@ public:
 
 	std::function<void(SlotMenu::Act)> onAct;
 	std::function<void(int semitones)> onTranspose;
-	std::function<void()> onDice;
+	std::function<void()> onDice, onKeep;
 	// A drum has no key; the notes of a track that plays by itself are out of sight and do not move; who is drawn with this track.
 	void allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers);
 	void setTurning(bool on); // the dice throw at every loop
+	void offerKeep(int strokes, bool asRoll); // that Feel has added; whether the track has to be a roll to hold them
 	IconButton &getDice() { return dice; }
 	KeyChoice &getKey() { return key; }
 	DrawMenu &getRules() { return rules; }
@@ -48,5 +50,7 @@ private:
 	IconButton octaveDown, down, up, octaveUp;
 	IconButton joins; // the dice of the sequencer throw it
 	ParamIcon feel;
+	IconButton keep; // what Feel adds, in the score
+	int offered = std::numeric_limits<int>::min(); // strokes, below 0 when they need a roll
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternTools)
 };

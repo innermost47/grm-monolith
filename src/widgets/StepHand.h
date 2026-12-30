@@ -15,6 +15,7 @@ public:
 	float knob() const { return position->load(); } // where the module strikes, that a step may follow
 
 	float strike(const instrument::StepState &step) const; // on a drum, where the hand lands
+	float strike(int key) const; // the same, of a step that would only have this note
 	void strikeAt(instrument::StepState &step, float place) const;
 	static float hardness(const instrument::StepState &step);
 

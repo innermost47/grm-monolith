@@ -376,6 +376,7 @@ void GrmMonolithAudioProcessor::releaseResources()
 		if (alone->link)
 			alone->link->reset();
 	}
+	liveStrokes.stop(engine);
 	phrasePlayer.stop(engine);
 	cue.enter(-1);
 	engine.reset();
@@ -512,7 +513,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 						alone->sync.render(transport, getSampleRate(), cursor, position, blockTime);
 				}
 			}
-			phrasePlayer.render(engine, buses, transport, getSampleRate(), cursor, position - cursor);
+			liveStrokes.render(engine, buses, transport, getSampleRate(), cursor, position - cursor);
 			cursor = position;
 		}
 	};
@@ -524,6 +525,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			const int boundary = scheduleStart + e.sampleOffset;
 			renderUntil(boundary);
 			sequencerPlayer.playStep(sequencer, engine, e, scenesMode, &phraseRecorder);
+			liveStrokes.sync(e.ppq);
 			const int launched = sequencer.playingScene.load();
 			if (launched < 0 || launched == clockScene)
 				continue;

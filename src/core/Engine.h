@@ -21,6 +21,8 @@
 #include "models/StepTouch.hpp"
 #include "models/OutputBuses.hpp"
 #include "models/PadStrokes.hpp"
+#include "models/PatternId.hpp"
+#include "models/Players.hpp"
 #include "models/MixLevels.hpp"
 #include "models/TransportState.hpp"
 
@@ -54,6 +56,13 @@ namespace instrument
 		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatOf(i).hears(note); }
 		bool strikes(int i, int note) const { return place::isModule(i) && model.noteMaps[i].openKey(note); }
 		bool pitched(int track, int key) const;
+		// The strokes that Feel adds to what is written (LiveStrokes).
+		bool follows() const;				// somebody may
+		bool addsStrokes(int module) const; // it hears the others and has something written
+		double fullness(int module) const;	// see AttackField
+		unsigned handsOf(int module) const; // the modules of the same musician, itself included
+		const BodyModuleParams &body(int module) const { return model.modules[module]; }
+		void addStroke(int module, int key, float velocity); // with the nuance of the others; it leads nobody
 		int accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy = {}) const;
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked = false); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
@@ -200,6 +209,9 @@ namespace instrument
 		std::uint64_t observed = 0; // the last gesture that was looked at
 		std::array<std::uint64_t, SEQ_TRACKS> answered{}; // and the last one each track heard
 		bool responding = false;
+		bool followsScore(int track) const; // it hears the others, and its pattern plays and is not locked
+		bool isBlank(PatternId pattern) const;
+		Players musicians() const;
 		bool canAnswer(int track) const;
 		bool fixedPart(int track) const;
 		void prepareReply(int track);

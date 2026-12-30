@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PatternTools.h"
+#include <utility>
 #include "../PluginProcessor.h"
 #include "../core/CoreConstants.hpp"
 #include "../core/FeelConstants.hpp"
@@ -20,7 +21,8 @@ PatternTools::PatternTools(UiContext &context, int module)
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
 	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up"),
 	  joins(ui::IconId::diceJoin, "Tied to the dice of the sequencer: one throw draws this track with the others. Off, only its own die draws it"),
-	  feel(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::feel::ON, ui::moduleColour(module), ui::IconId::feel, "Feel: while the song plays, this track follows what is played on the others and the inputs")
+	  feel(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::feel::ON, ui::moduleColour(module), ui::IconId::feel, "Feel: while the song plays, this track follows what is played on the others and the inputs"),
+	  keep(ui::IconId::keepStrokes, {}, IconButton::Behaviour::momentary)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
 	setName(prefix + "pattern_tools");
@@ -58,6 +60,8 @@ PatternTools::PatternTools(UiContext &context, int module)
 	add(joins, "dice_joins", toggle(&instrument::DrawRules::joins));
 	MidiButtonMenu::attach(context, joins, instrument::midibutton::Join + module);
 	addAndMakeVisible(feel);
+	add(keep, "pattern_keep", [this] { if (onKeep) onKeep(); });
+	offerKeep(0, false);
 	ui.frames.add(this);
 	frame(0.0);
 }
@@ -95,6 +99,16 @@ void PatternTools::setTurning(bool on)
 		dice.setToggleState(on, juce::dontSendNotification);
 }
 
+void PatternTools::offerKeep(int strokes, bool asRoll)
+{
+	const int now = asRoll ? -strokes : strokes;
+	if (std::exchange(offered, now) == now)
+		return;
+	keep.setEnabled(strokes > 0);
+	keep.setTooltip(strokes > 0 ? "Keep what Feel has just added here: " + juce::String(strokes) + (strokes == 1 ? " stroke" : " strokes") + (asRoll ? ", written in the pattern. Some stand between the steps: the track becomes a roll. One undo gives it back." : ", written in the pattern. One undo takes them away.")
+								: juce::String("Keep what Feel adds: the strokes shown in gold while the song plays. Nothing to keep now."));
+}
+
 int PatternTools::rows() const { return juce::jlimit(1, ROWS, (getHeight() + GAP) / (LEAST_ROW + GAP)); }
 
 juce::Rectangle<int> PatternTools::cell(int row, int column) const
@@ -116,7 +130,9 @@ void PatternTools::resized()
 	rules.setVisible(rows() > 1);
 	rules.setBounds(cell(1, 5));
 	feel.setVisible(rows() > 2);
-	feel.setBounds(cell(2, 4).getUnion(cell(2, 5)));
+	feel.setBounds(cell(2, 4));
+	keep.setVisible(rows() > 2);
+	keep.setBounds(cell(2, 5));
 	for (const auto &[button, place] : {std::pair{&octaveDown, 0}, {&down, 1}, {&up, 2}, {&octaveUp, 3}})
 	{
 		button->setVisible(rows() > 2);

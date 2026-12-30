@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PhraseRoll.h"
+#include "../PluginProcessor.h"
 #include "../core/MusicalScales.h"
 #include "../style/IconLibrary.h"
 #include <cmath>
+#include <utility>
 #include "../core/GestureTargets.h"
 #include "../core/NoteTraits.h"
 #include "../core/PhraseEdit.h"
@@ -11,6 +13,7 @@
 #include "../core/Quantizer.h"
 #include "../core/Tuning.h"
 #include "../models/ui.hpp"
+#include "../style/LiveMark.h"
 #include "../style/MenuPlace.h"
 #include "../style/TextWidth.h"
 #include "ClipKeys.h"
@@ -41,7 +44,7 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), ruled(wanted == Ruler::With), preview(context), brushes(context, shared)
+PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), preview(context), brushes(context, shared)
 {
 	setName("Phrase notes");
 	addAndMakeVisible(brushes);
@@ -303,6 +306,8 @@ void PhraseRoll::movePlayhead()
 {
 	PhraseBoard::movePlayhead();
 	brushes.showTool();
+	if (const auto stamp = keeper.shown(sheet.getTrack()).stamp; std::exchange(drawnTurn, stamp) != stamp)
+		repaint();
 	const auto &field = sheet.data().feel;
 	if (sheet.drawn().flexible && !sheet.isLocked(NOTE_LANE) && field.hears(sheet.getTrack()))
 		repaint();
@@ -432,6 +437,23 @@ void PhraseRoll::paintTouches(juce::Graphics &g) const
 	}
 }
 
+void PhraseRoll::paintAdded(juce::Graphics &g) const
+{
+	juce::Graphics::ScopedSaveState save(g);
+	g.reduceClipRegion(frame.area.toNearestInt());
+	for (const auto &one : keeper.shown(sheet.getTrack()))
+	{
+		if (one.at + one.length <= frame.start || one.at >= frame.end)
+			continue;
+		PhraseNote note;
+		note.start = one.at;
+		note.length = one.length;
+		note.note = one.key;
+		const auto box = frame.bounds(note);
+		LiveMark::paint(g, {box.getX() + 0.5f * box.getHeight(), box.getCentreY()}, 0.5f * juce::jlimit(6.0f, 16.0f, box.getHeight()), one.velocity);
+	}
+}
+
 void PhraseRoll::paintBoard(juce::Graphics &g)
 {
 	const auto &palette = ui::palette();
@@ -463,6 +485,7 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 			}
 		}
 	}
+	paintAdded(g);
 	if (ruled) // no room for it in a lane
 		PhrasePainter::played(g, frame, p, juce::Colour(palette.warmWhite).withAlpha(PLAYED));
 	g.setColour(juce::Colour(palette.warmWhite));

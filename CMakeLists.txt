@@ -154,6 +154,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/MidiRoutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PhrasePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LiveStrokes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Quantizer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/TrackKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FeelNetwork.cpp
@@ -216,6 +217,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleRig.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Seat.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Groove.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HeadSpots.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LiveRhythm.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Ornaments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlaceSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerHands.cpp
@@ -366,6 +369,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/ModuleStrings.cpp
     src/core/NoteDice.cpp
+    src/core/LiveKeeper.cpp
     src/core/PlayerLinks.cpp
     src/core/PlayerSounds.cpp
     src/core/RecordPad.cpp
@@ -600,6 +604,7 @@ target_sources(GrmMonolith PRIVATE
     src/style/Assets.cpp
     src/style/BodySketch.cpp
     src/style/BrushStroke.cpp
+    src/style/LiveMark.cpp
     src/style/BrushArc.cpp
     src/style/IconLibrary.cpp
     src/style/SketchShapes.cpp

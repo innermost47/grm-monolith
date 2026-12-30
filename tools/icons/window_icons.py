@@ -71,6 +71,12 @@ def dice_join():
     return icon.line(128, 142, 128, 190, 24).line(34, 214, 222, 214, 40)
 
 
+def keep_strokes():
+    """A stroke of Feel that comes down on the line of the score."""
+    icon = Icon().line(128, 26, 128, 150, 24).line(34, 214, 222, 214, 40)
+    return icon.polyline([(78, 104), (128, 154), (178, 104)], 24)
+
+
 def feel():
     """The ornament that Feel wakes: petals round a mouth, and what is still asleep between them."""
     icon = Icon().circle(128, 128, 21)
@@ -106,7 +112,7 @@ def dice_rules():
 
 
 ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
-         "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join, "player": player,
+         "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join, "player": player, "keep-strokes": keep_strokes,
          "dice-rules": dice_rules, "feel": feel}
 
 

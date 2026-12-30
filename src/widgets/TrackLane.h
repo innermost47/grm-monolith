@@ -73,6 +73,7 @@ private:
 	int stepAt(float x) const;
 	juce::String nameOf(const instrument::StepState &step) const; // of its note, or of the stroke of a drum
 	void paintStep(juce::Graphics &g, int step, bool sounding, bool heard) const;
+	void paintAdded(juce::Graphics &g) const; // by Feel
 	void refreshButtons();
 	void openStep(int step);
 	void removeNote(int index);
@@ -117,7 +118,7 @@ private:
 	int drawnStep = -1;
 	instrument::PatternId drawnPattern;
 	unsigned drawnState = 0;
-	unsigned drawnRevision = 0;
+	unsigned drawnRevision = 0, drawnTurn = 0;
 	float drawnPosition = -1.0f;
 	unsigned long long drawnKit = 0;
 	instrument::PhraseBank::Shared drawnPhrase;

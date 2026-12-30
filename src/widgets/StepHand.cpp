@@ -23,6 +23,13 @@ float StepHand::strike(const instrument::StepState &step) const
 	return static_cast<float>(instrument::Drums::landing(drum.stroke(instrument::Drums::padOf(step.note.load())), LOW + zone * (HIGH - LOW)));
 }
 
+float StepHand::strike(int key) const
+{
+	instrument::StepState step;
+	step.note.store(key);
+	return strike(step);
+}
+
 void StepHand::strikeAt(instrument::StepState &step, float place) const
 {
 	place = juce::jlimit(0.0f, 1.0f, place);

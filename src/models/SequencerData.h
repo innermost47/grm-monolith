@@ -111,6 +111,8 @@ namespace instrument
 		// How a pattern is divided, and its bars. The scene itself lasts until all its tracks start again together.
 		SequencerGrid trackGrid(PatternId id) const
 		{
+			if (!id.valid()) // nothing is played there
+				return {};
 			const auto value = timing(id.scene);
 			SequencerGrid grid{value.meter ? value.meter : hostMeter.load(), value.triplets};
 			grid.bars = std::clamp(patterns.read(id).bars.load(), 1, grid.mostBars());

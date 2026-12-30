@@ -39,10 +39,13 @@ private:
 	void write(int step);
 	void readSteps(std::vector<instrument::GlanceMark> &into) const;
 	void readPhrase(std::vector<instrument::GlanceMark> &into) const;
-	void settle(std::vector<instrument::GlanceMark> &read, const std::vector<int> &notes) const; // how high each note stands
+	void readAdded(std::vector<instrument::GlanceMark> &into) const; // by Feel
+	void settle(std::vector<instrument::GlanceMark> &read, const std::vector<int> &notes, const std::vector<int> &written) const; // how high each note stands among those
+	std::vector<int> writtenNotes() const;
 	float playhead() const; // share of the loop, -1 for none
 	juce::Rectangle<int> around(float share) const;
 	void paintCells(juce::Graphics &g) const;
+	void paintAdded(juce::Graphics &g) const;
 	void paintMark(juce::Graphics &g, const instrument::GlanceMark &mark, juce::Colour ink) const;
 
 	UiContext &ui;
@@ -51,7 +54,7 @@ private:
 	const StepHand hand;
 	StepPen pen;
 	const StepSheet &sheet;
-	std::vector<instrument::GlanceMark> marks;
+	std::vector<instrument::GlanceMark> marks, added;
 	instrument::PatternId drawnPattern;
 	unsigned drawnRevision = 0;
 	double bars = 1.0, waited = 0.0;

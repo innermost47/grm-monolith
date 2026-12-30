@@ -45,7 +45,7 @@ void DrawMenu::frame(double)
 {
 	const auto &draw = rules();
 	button.setToggleState(draw.what.load() != DrawAll || draw.track.load() != DrawRules::ALONE, juce::dontSendNotification);
-	button.setTooltip("What the dice draw, and the track they listen to. Now: " + said() + ".");
+	button.setTooltip("What the dice draw, and the track they listen to: Feel puts its strokes beside the same one. Now: " + said() + ".");
 }
 
 juce::PopupMenu DrawMenu::choices() const

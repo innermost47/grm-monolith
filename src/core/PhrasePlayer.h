@@ -21,6 +21,12 @@ namespace instrument
 		// Renders the range, split at every note of a phrase. `transport` gives the position of sample 0 of the block.
 		void render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count);
 		void stop(Engine &engine);
+		// The phrase it plays there, as long as nothing else is rendered; nullptr when it has not come to this pattern yet.
+		const Phrase *taken(int track, PatternId pattern) const
+		{
+			const auto &one = tracks[static_cast<std::size_t>(track)];
+			return one.pattern == pattern ? one.phrase : nullptr;
+		}
 
 		void gestures(int module, double ppq, GestureFrame &frame) const override;
 		double pitchOf(int module, int key, double ppq) const override;

@@ -16,6 +16,8 @@ namespace instrument
 		Groove(const SequencerGrid &itsGrid, const StrokeParts &itsParts, const SeededChance &itsChance) : grid(itsGrid), parts(itsParts), chance(itsChance) {}
 		void base(GrooveSheet &found) const;
 		static double reach(double intensity); // the last rank that is played
+		// The rank of a stroke beside another track: on its strokes, or in its silences.
+		static double beside(double rank, bool struck, bool along);
 
 	private:
 		using Bar = std::array<bool, SEQ_CAPACITY>;

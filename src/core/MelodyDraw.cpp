@@ -388,10 +388,7 @@ namespace instrument
 		const int step = std::min(static_cast<int>(std::lround(one.at)), grid.count() - 1);
 		double rank = one.rank;
 		if (!other.empty())
-		{
-			const bool struck = other[static_cast<std::size_t>(step)].struck;
-			rank = manner == DrawAlong ? (struck ? rank * groove::WITH : rank + groove::WITHOUT) : struck ? rank + groove::OVER : rank * groove::BETWEEN;
-		}
+			rank = Groove::beside(rank, other[static_cast<std::size_t>(step)].struck, manner == DrawAlong);
 		if (minds() && level(step) > 0)
 		{
 			const double heed = law(melody::STROKES.heed);

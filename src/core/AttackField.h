@@ -67,7 +67,11 @@ namespace instrument
 							dials[t].clear();
 					}
 			if (playing && !active)
+			{
 				history->clear(); // the last Play stays in sight until the next one
+				samples = measured = steps = 0; // its time starts with the song: nothing to catch up, and the same song gives the same strokes
+				phase = 0.0;
+			}
 			active = playing;
 			sampleRate = rate;
 			for (auto &ear : ears)
@@ -277,6 +281,8 @@ namespace instrument
 
 		// How far from the written nuance the strokes of a track are carried, in odds of effort: 0 leaves them as they are.
 		double lift(int track = ROOM) const { return active && hears(track) ? ranges[track].at(energies[track].odds()) : 0.0; }
+		// How much more than what is written it calls for: 0 as written, 1 at the fullest.
+		double fullness(int track) const { return std::clamp((FeelRange::effort(lift(track)) - 0.5) / (feel::MOST - 0.5), 0.0, 1.0); }
 		// The same from 0 to 1, for an answer that is written nowhere.
 		double drive(int track = ROOM) const { return std::clamp(0.5 + 0.5 * lift(track) / feel::LIFT, 0.0, 1.0); }
 		const FeelSource &source(int s) const { return sources[s]; }

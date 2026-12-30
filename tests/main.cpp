@@ -73,6 +73,7 @@
 #include "cases/FeelEarTest.h"
 #include "cases/FeelEnergyTest.h"
 #include "cases/GrooveTest.h"
+#include "cases/LiveStrokesTest.h"
 #include "cases/PlayersTest.h"
 #include "cases/FeelFlowerTest.h"
 #include "cases/SafetyNetTest.h"
@@ -218,6 +219,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<FeelEarTest>());
 		runner.add(std::make_unique<FeelEnergyTest>());
 		runner.add(std::make_unique<GrooveTest>());
+		runner.add(std::make_unique<LiveStrokesTest>());
 		runner.add(std::make_unique<PlayersTest>());
 		runner.add(std::make_unique<FeelFlowerTest>());
 		runner.add(std::make_unique<SafetyNetTest>());

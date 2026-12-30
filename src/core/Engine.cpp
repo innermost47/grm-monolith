@@ -580,9 +580,7 @@ namespace instrument
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 					listening |= model.place(t).feel ? 1u << t : 0u;
 				feel->listen(listening);
-				Players players;
-				for (int m = 0; m < NUM_MODULES; ++m)
-					players.who[static_cast<std::size_t>(m)] = model.place(m).player;
+				const auto players = musicians();
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 				{
 					feel->stretch(t, model.place(t).feelRange);
@@ -594,6 +592,8 @@ namespace instrument
 			for (int i = 0; i < input::COUNT; ++i)
 				feel->calibrate(i, model.seat(place::FIRST_INPUT + i).listening);
 		}
+		if (transport.playing && !blockTransport.playing)
+			balance.align();
 		blockTransport = transport;
 		followDrones();
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
@@ -743,19 +743,46 @@ namespace instrument
 		}
 	}
 
-	bool Engine::canAnswer(int track) const
+	bool Engine::followsScore(int track) const
 	{
-		if (!blockTransport.playing || !feel->hears(track) || !model.place(track).fillsBlank || !acceptsStep(track) || fixedPart(track) || !score->isAudible(track))
+		if (!blockTransport.playing || !feel->hears(track) || !acceptsStep(track) || fixedPart(track) || !score->isAudible(track))
 			return false;
 		// A stopped track or an unlaunched scene is not an empty part.
 		const auto id = score->runningPattern(track);
-		if (!id.valid() || score->phrases.notesLocked(id) || (place::isModule(track) && model.modules[track].geom == GEOM_OFF))
-			return false;
+		return id.valid() && !score->phrases.notesLocked(id) && !(place::isModule(track) && model.modules[track].geom == GEOM_OFF);
+	}
+
+	bool Engine::isBlank(PatternId id) const
+	{
 		// Written attacks already supply their own articulation.
 		if (score->phrases.enabled(id))
 			return !score->phrases.hasNotes(id);
 		const auto &steps = score->steps(id);
 		return std::none_of(steps.begin(), steps.begin() + score->trackGrid(id).count(), [](const auto &step) { return step.gate.load(); });
+	}
+
+	bool Engine::canAnswer(int track) const { return model.place(track).fillsBlank && followsScore(track) && isBlank(score->runningPattern(track)); }
+
+	bool Engine::follows() const { return feel != nullptr && score != nullptr && feel->performing(); }
+
+	bool Engine::addsStrokes(int module) const { return follows() && place::isModule(module) && followsScore(module) && !isBlank(score->runningPattern(module)); }
+
+	double Engine::fullness(int module) const { return feel->fullness(module); }
+
+	unsigned Engine::handsOf(int module) const { return musicians().handsOf(module); }
+
+	Players Engine::musicians() const
+	{
+		Players players;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			players.who[static_cast<std::size_t>(m)] = model.place(m).player;
+		return players;
+	}
+
+	void Engine::addStroke(int module, int key, float velocity)
+	{
+		if (acceptsStep(module) && sings(module, key))
+			triggerTrack(sequencerVoice, LINE_SLOT, module, key, feel->articulate(module, velocity), {}, false);
 	}
 
 	void Engine::finishReply(int t)

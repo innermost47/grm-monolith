@@ -28,6 +28,13 @@ namespace instrument
 			tracks.fill({});
 		}
 
+		void align() // the windows start with the song
+		{
+			count = 0;
+			for (auto &track : tracks)
+				track.sum = 0.0;
+		}
+
 		void collect(int m, double left, double right) { tracks[m].sum += left * left + right * right; }
 
 		// After every module was collected. droning: the modules that hold a drone, one bit each. True once per window.

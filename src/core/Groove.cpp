@@ -16,6 +16,13 @@ namespace instrument
 
 	double Groove::reach(double intensity) { return groove::REACH_FROM + groove::REACH_SPAN * std::clamp(intensity, 0.0, 1.0); }
 
+	double Groove::beside(double rank, bool struck, bool along)
+	{
+		if (along)
+			return struck ? rank * groove::WITH : rank + groove::WITHOUT;
+		return struck ? rank + groove::OVER : rank * groove::BETWEEN;
+	}
+
 	int Groove::pulses(std::array<int, SEQ_CAPACITY> &found) const
 	{
 		int count = 0;

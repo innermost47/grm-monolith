@@ -28,6 +28,7 @@
 #include "widgets/LanePhrase.h"
 #include "widgets/QuantizePanel.h"
 #include "widgets/SequencerDock.h"
+#include <functional>
 #include <cmath>
 #include <cstdio>
 
@@ -859,100 +860,116 @@ namespace
 		processor->releaseResources();
 	}
 
-	void writtenDaf()
+	// A written Daf beside a hand that plays softly then firmly, or the other way round. asWritten: at the most as written, so that
+	// its strokes are counted exactly; else Feel may add some (HitsUi hears those), and no written one may miss.
+	float dafPeak(float velocity, float returnVelocity, bool asWritten)
 	{
 		using namespace instrument;
-		const auto peak = [](float velocity, float returnVelocity)
-		{
-			auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("written-daf"));
-			GrmMonolithPluginEditor editor(*processor);
-			openAside(editor);
-			grmtest::VirtualKeyboard hands(*processor);
-			check(loadInstrument(*processor, "Daf"), "factory Daf in the processor");
-			auto &session = processor->getSequencerData();
-			session.clearAll();
-			auto &values = processor->getAPVTS();
-			const auto first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(1);
-			const auto defaults = ParameterRegistry::defaults();
-			for (const auto &[id, value] : defaults.values)
-				if (id.rfind(first, 0) == 0)
-				{
-					auto *source = values.getParameter(id);
-					if (auto *target = values.getParameter(second + id.substr(first.size())))
-						target->setValueNotifyingHost(source->getValue());
-					source->setValueNotifyingHost(source->convertTo0to1(value));
-				}
-			values.getParameter(first + "keyboard")->setValueNotifyingHost(1.0f);
-			auto *link = values.getParameter(ParameterRegistry::couplingId(0, 1));
-			link->setValueNotifyingHost(link->convertTo0to1(0.0f));
-			values.getParameter(second + "keyboard")->setValueNotifyingHost(0.0f);
-			values.getParameter(second + SEQ_ROUTE_ID)->setValueNotifyingHost(1.0f);
-			for (int i : {0, 2, 5, 8, 10, 12, 13})
+		auto processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("written-daf"));
+		GrmMonolithPluginEditor editor(*processor);
+		openAside(editor);
+		grmtest::VirtualKeyboard hands(*processor);
+		check(loadInstrument(*processor, "Daf"), "factory Daf in the processor");
+		auto &session = processor->getSequencerData();
+		session.clearAll();
+		auto &values = processor->getAPVTS();
+		const auto first = ParameterRegistry::modulePrefix(0), second = ParameterRegistry::modulePrefix(1);
+		const auto defaults = ParameterRegistry::defaults();
+		for (const auto &[id, value] : defaults.values)
+			if (id.rfind(first, 0) == 0)
 			{
-				auto &step = session.steps(1)[i];
-				step.note.store(FIRST_PAD_KEY + i % 4);
-				step.gate.store(true);
+				auto *source = values.getParameter(id);
+				if (auto *target = values.getParameter(second + id.substr(first.size())))
+					target->setValueNotifyingHost(source->getValue());
+				source->setValueNotifyingHost(source->convertTo0to1(value));
 			}
-			session.tracks[1].running.store(true);
-			flushChanges();
-			hands.settle();
-			everybodyFollows(*processor, true);
-			hands.settle();
-			check(press(editor, "Play"), "start the written pattern");
-			const auto listen = [&](int windows)
+		values.getParameter(first + "keyboard")->setValueNotifyingHost(1.0f);
+		auto *link = values.getParameter(ParameterRegistry::couplingId(0, 1));
+		link->setValueNotifyingHost(link->convertTo0to1(0.0f));
+		values.getParameter(second + "keyboard")->setValueNotifyingHost(0.0f);
+		values.getParameter(second + SEQ_ROUTE_ID)->setValueNotifyingHost(1.0f);
+		for (int i : {0, 2, 5, 8, 10, 12, 13})
+		{
+			auto &step = session.steps(1)[i];
+			step.note.store(FIRST_PAD_KEY + i % 4);
+			step.gate.store(true);
+		}
+		session.tracks[1].running.store(true);
+		flushChanges();
+		hands.settle();
+		everybodyFollows(*processor, true);
+		if (asWritten)
+			set(values, "m2_feel_max", 0.5f);
+		hands.settle();
+		check(press(editor, "Play"), "start the written pattern");
+		const auto listen = [&](int windows)
+		{
+			float result = 0.0f;
+			for (int i = 0; i < windows; ++i)
 			{
-				float result = 0.0f;
-				for (int i = 0; i < windows; ++i)
-				{
-					hands.wait(0.01);
-					result = std::max({result, processor->getModulePeakL(1), processor->getModulePeakR(1)});
-				}
-				return result;
-			};
-			check(listen(31) > 0.0001f && session.isPlaying.load() && !session.feel.present(), "written Daf plays immediately without a performer");
-			auto expected = processor->padStrokes(1);
-			check(expected[0] == 1 && expected[2] == 1, "both written pickups sound exactly once");
-			hands.down(60, velocity);
-			const auto gap = listen(20);
-			check(expected == processor->padStrokes(1), "no free pad in the gap before the next written attack");
-			const auto result = listen(25);
-			std::printf("  Daf peak between steps %.9f, at the strike %.9f\n", gap, result);
-			++expected[1];
-			check(expected == processor->padStrokes(1), "only the pad written at the sixth step sounds");
-			hands.pedal(true);
-			hands.up(60);
-			hands.wait(1.1);
-			check(session.feel.present(), "the pedal holds the listening window");
-			hands.pedal(false);
-			hands.wait(1.2);
-			check(!session.feel.present(), "the written part cannot sustain itself");
-			const auto still = processor->padStrokes(1);
-			// Return two full bars after the first touch, with the opposite dynamics.
-			listen(125);
-			check(still != processor->padStrokes(1), "the written pattern continues after the hand leaves");
-			for (int i = 0; i < 8; ++i) // one bar
-				hands.tap(60, returnVelocity, 0.1, 0.15);
-			auto again = processor->padStrokes(1);
-			hands.down(60, returnVelocity);
-			const auto replay = listen(45);
-			hands.up(60);
-			++again[1];
-			check(again == processor->padStrokes(1), "the same pad returns on the same step after silence");
-			std::printf("  Written Daf on return %.9f\n", replay);
-			check(returnVelocity > velocity ? replay > 2.0f * result : result > 2.0f * replay && replay > 0.00001f,
-				"the Daf follows a change of touch in the same take");
-			values.getParameter(second + "keyboard")->setValueNotifyingHost(1.0f);
-			flushChanges();
-			listen(75);
-			check(again != processor->padStrokes(1), "routing Beta to the keyboard preserves the written part");
-			again = processor->padStrokes(1);
-			everybodyFollows(*processor, false);
-			hands.settle();
-			check(listen(75) > 0.0001f && again != processor->padStrokes(1), "bypass restores the part without another key");
-			processor->releaseResources();
+				hands.wait(0.01);
+				result = std::max({result, processor->getModulePeakL(1), processor->getModulePeakR(1)});
+			}
 			return result;
 		};
-		const auto soft = peak(0.16f, 0.96f), firm = peak(0.96f, 0.16f);
+		check(listen(31) > 0.0001f && session.isPlaying.load() && !session.feel.present(), "written Daf plays immediately without a performer");
+		const auto sounded = [&](const auto &wanted)
+		{
+			const auto heard = processor->padStrokes(1);
+			return asWritten ? heard == wanted : std::equal(heard.begin(), heard.end(), wanted.begin(), std::greater_equal<>());
+		};
+		auto expected = processor->padStrokes(1);
+		check(expected[0] == 1 && expected[2] == 1, "both written pickups sound exactly once");
+		hands.down(60, velocity);
+		const auto gap = listen(20);
+		check(sounded(expected), "no free pad in the gap before the next written attack");
+		const auto result = listen(25);
+		std::printf("  Daf peak between steps %.9f, at the strike %.9f\n", gap, result);
+		++expected[1];
+		check(sounded(expected), "only the pad written at the sixth step sounds");
+		hands.pedal(true);
+		hands.up(60);
+		hands.wait(1.1);
+		check(session.feel.present(), "the pedal holds the listening window");
+		hands.pedal(false);
+		hands.wait(1.2);
+		check(!session.feel.present(), "the written part cannot sustain itself");
+		const auto still = processor->padStrokes(1);
+		// Return two full bars after the first touch, with the opposite dynamics.
+		listen(125);
+		check(still != processor->padStrokes(1), "the written pattern continues after the hand leaves");
+		for (int i = 0; i < 8; ++i) // one bar
+			hands.tap(60, returnVelocity, 0.1, 0.15);
+		auto again = processor->padStrokes(1);
+		hands.down(60, returnVelocity);
+		const auto replay = listen(45);
+		hands.up(60);
+		++again[1];
+		check(sounded(again), "the same pad returns on the same step after silence");
+		std::printf("  Written Daf on return %.9f\n", replay);
+		check(asWritten || (returnVelocity > velocity ? replay > 2.0f * result : result > 2.0f * replay && replay > 0.00001f),
+			"the Daf follows a change of touch in the same take");
+		values.getParameter(second + "keyboard")->setValueNotifyingHost(1.0f);
+		flushChanges();
+		listen(75);
+		check(again != processor->padStrokes(1), "routing Beta to the keyboard preserves the written part");
+		again = processor->padStrokes(1);
+		everybodyFollows(*processor, false);
+		hands.settle();
+		check(listen(75) > 0.0001f && again != processor->padStrokes(1), "bypass restores the part without another key");
+		processor->releaseResources();
+		return result;
+	}
+
+	void writtenDaf()
+	{
+		dafPeak(0.16f, 0.96f, true);
+		dafPeak(0.96f, 0.16f, true);
+	}
+
+	void drivenDaf()
+	{
+		const auto soft = dafPeak(0.16f, 0.96f, false), firm = dafPeak(0.96f, 0.16f, false);
 		std::printf("  Processor, written Daf peak, soft %.6f, firm %.6f\n", soft, firm);
 		check(soft > 0.00001f && firm > 2.0f * soft, "same Daf pattern follows the strength of the hand");
 	}
@@ -967,7 +984,7 @@ int main(int argc, char **argv)
 	grmtest::TestPart part;
 	if (argc > 2 && juce::String(argv[1]) == "--part" && !part.read(argv[2]))
 		return 1;
-	void (*const scenes[])() = {feelEnergy, feelTurns, feelInput, feelModules, feelDials, feelReach, writtenDaf, liveEnsemble};
+	void (*const scenes[])() = {feelEnergy, feelTurns, feelInput, feelModules, feelDials, feelReach, writtenDaf, drivenDaf, liveEnsemble};
 	for (int i = 0; i < static_cast<int>(std::size(scenes)); ++i)
 		if (part.holds(i))
 			scenes[i]();

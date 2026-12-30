@@ -4,15 +4,18 @@
 #include "Deletion.h"
 #include "MenuPill.h"
 #include <cmath>
+#include <utility>
 #include "../PluginProcessor.h"
 #include "../core/Drums.h"
 #include "../core/ParameterRegistry.h"
 #include "../core/PhraseEdit.h"
+#include "../core/PlayerLinks.h"
 #include "../core/StepCurves.h"
 #include "../core/Tuning.h"
 #include "../style/MenuPlace.h"
 #include "../style/Theme.hpp"
 #include "../style/BrushStroke.h"
+#include "../style/LiveMark.h"
 #include "RollChoice.h"
 #include "StepEditor.h"
 #include "StepPads.h"
@@ -62,6 +65,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	tools.onAct = [this](SlotMenu::Act wanted) { patterns.act(wanted, data.shown(module)); };
 	tools.onTranspose = [this](int semitones) { edit([&] { transpose(semitones); }); };
 	tools.onDice = [this] { RandomNotes::roll(ui, *this, module); };
+	tools.onKeep = [this] { ui.processor.getLiveKeeper().keep(instrument::PlayerLinks(ui.state).read().handsOf(module)); };
 	addAndMakeVisible(tools);
 	switches.onPhrase = [this] { if (onPhrase) onPhrase(playsPhrase() ? written.getTarget() : static_cast<int>(instrument::NOTE_LANE)); };
 	add(more, "track_menu", colour, [this] { showTrackMenu(); });
@@ -223,6 +227,10 @@ void TrackLane::frame(double)
 		tools.allow(patterns.offerOf(data.shown(module)), RandomNotes::canDraw(ui, data.shown(module)), !kit.plays(), !watcher.playsItself(), RandomNotes::followers(ui, module));
 		tools.setTurning(ui.processor.dicePads().isTurning(instrument::midibutton::Dice + module));
 	}
+	const auto &added = ui.processor.getLiveKeeper().shown(module);
+	tools.offerKeep(added.count, ui.processor.getLiveKeeper().needsRoll(module));
+	if (std::exchange(drawnTurn, added.stamp) != added.stamp && !playsPhrase())
+		repaint(stepsArea().getSmallestIntegerContainer());
 	const int step = playhead();
 	if (curves != nullptr)
 		curves->setPlaying(step);
@@ -356,7 +364,23 @@ void TrackLane::paint(juce::Graphics &g)
 	for (int i = first(); i < last(); ++i)
 		if (g.clipRegionIntersects(column(i).expanded(4.0f).getSmallestIntegerContainer()))
 			paintStep(g, i, i == sounding, heard);
+	paintAdded(g);
 	paintSelection(g);
+}
+
+void TrackLane::paintAdded(juce::Graphics &g) const
+{
+	const double step = data.trackGrid(module).quarters();
+	const auto shown = stepsArea();
+	const float width = shown.getWidth() / static_cast<float>(last() - first()), radius = juce::jmin(LARGEST, column(first()).getWidth() * 0.46f, static_cast<float>(laneHeight()) * 0.2f);
+	for (const auto &one : ui.processor.getLiveKeeper().shown(module))
+	{
+		const auto at = static_cast<float>(one.at / step); // three for two stand between the steps
+		if (at < static_cast<float>(first()) || at >= static_cast<float>(last()))
+			continue;
+		const auto place = field(static_cast<int>(at));
+		LiveMark::paint(g, {shown.getX() + (at - static_cast<float>(first()) + 0.5f) * width, place.getBottom() - place.getHeight() * hand.strike(one.key)}, radius, one.velocity);
+	}
 }
 
 void TrackLane::paintSelection(juce::Graphics &g) const

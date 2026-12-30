@@ -6,6 +6,7 @@
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
+#include "../style/LiveMark.h"
 
 using instrument::GlanceMark;
 
@@ -14,6 +15,7 @@ namespace
 	constexpr double EVERY = 0.1; // s, between two readings of what is written
 	constexpr float NOTE = 4.0f, EDGE = 6.0f, HEAD = 1.5f, CELL_EDGE = 4.0f, BETWEEN = 1.0f, LEAST_CELL = 6.0f, DOT = 2.5f, LEAST_DOT = 9.0f, LEAST_HOVER = 5.0f; // px
 	constexpr float SOFTEST = 0.25f, LINE = 5.0f, TAIL = 1.5f; // of a step: the length of its softest line, a share of it; its width and that of its tail, px
+	constexpr float SEED = 5.0f, SEED_SHARE = 0.45f; // radius of a stroke that Feel adds, px, and no more than this share of its step
 	constexpr int LEAST_SPAN = 12; // semitones from the bottom to the top, at the least
 	constexpr float QUIET = 0.35f; // opacity of what is not heard now
 }
@@ -27,11 +29,11 @@ TrackGlance::TrackGlance(UiContext &context, int m, const StepSheet &shared) : u
 
 TrackGlance::~TrackGlance() { ui.frames.remove(this); }
 
-void TrackGlance::settle(std::vector<GlanceMark> &read, const std::vector<int> &notes) const
+void TrackGlance::settle(std::vector<GlanceMark> &read, const std::vector<int> &notes, const std::vector<int> &written) const
 {
-	if (notes.empty())
+	if (written.empty())
 		return;
-	std::vector<int> rows(notes); // of a drum: one for each of its strokes
+	std::vector<int> rows(written); // of a drum: one for each of its strokes
 	std::sort(rows.begin(), rows.end());
 	rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
 	const bool drum = hand.kit().plays();
@@ -41,7 +43,8 @@ void TrackGlance::settle(std::vector<GlanceMark> &read, const std::vector<int> &
 	{
 		const auto row = static_cast<float>(std::lower_bound(rows.begin(), rows.end(), notes[i]) - rows.begin());
 		read[i].struck = drum;
-		read[i].height = !drum ? 0.5f + (static_cast<float>(notes[i]) - middle) / span : rows.size() > 1 ? row / static_cast<float>(rows.size() - 1) : 0.5f;
+		const float height = !drum ? 0.5f + (static_cast<float>(notes[i]) - middle) / span : rows.size() > 1 ? row / static_cast<float>(rows.size() - 1) : 0.5f;
+		read[i].height = juce::jlimit(0.0f, 1.0f, height);
 	}
 }
 
@@ -76,15 +79,41 @@ void TrackGlance::readPhrase(std::vector<GlanceMark> &into) const
 	const auto phrase = data.phrases.get(data.shown(module));
 	if (phrase == nullptr || phrase->length <= 0.0)
 		return;
-	std::vector<int> notes;
 	const bool drum = hand.kit().plays(); // its strokes have no length: each has the room of a step
 	for (const auto &note : phrase->notes)
 	{
 		const double end = drum ? note.start + data.trackGrid(module).quarters() : note.end();
 		into.push_back({static_cast<float>(note.start / phrase->length), static_cast<float>(std::min(1.0, end / phrase->length)), 0.0f, note.velocity});
-		notes.push_back(note.note);
 	}
-	settle(into, notes);
+	const auto notes = writtenNotes();
+	settle(into, notes, notes);
+}
+
+std::vector<int> TrackGlance::writtenNotes() const
+{
+	std::vector<int> notes;
+	if (const auto phrase = data.phrases.get(data.shown(module)))
+		for (const auto &note : phrase->notes)
+			notes.push_back(note.note);
+	return notes;
+}
+
+void TrackGlance::readAdded(std::vector<GlanceMark> &into) const
+{
+	const auto &turn = ui.processor.getLiveKeeper().shown(module);
+	if (turn.count == 0)
+		return;
+	const auto now = data.trackGrid(module);
+	const auto phrase = playsSteps() ? nullptr : data.phrases.get(data.shown(module));
+	const double length = phrase != nullptr ? phrase->length : now.sceneQuarters();
+	std::vector<int> keys;
+	for (const auto &one : turn)
+	{
+		into.push_back({static_cast<float>(one.at / length), static_cast<float>((one.at + now.quarters()) / length), hand.strike(one.key), one.velocity});
+		keys.push_back(one.key);
+	}
+	if (phrase != nullptr)
+		settle(into, keys, writtenNotes());
 }
 
 void TrackGlance::read()
@@ -95,11 +124,13 @@ void TrackGlance::read()
 	const double count = phrase != nullptr ? phrase->length / now.barQuarters() : now.barCount();
 	const int cut = phrase != nullptr ? juce::jmax(1, static_cast<int>(std::ceil(count * now.numerator() - 1e-6))) : now.count();
 	const bool sounds = data.tracks[static_cast<std::size_t>(module)].running.load() && data.isAudible(module);
-	std::vector<GlanceMark> notes;
+	std::vector<GlanceMark> notes, given;
+	readAdded(given);
 	written ? readPhrase(notes) : readSteps(notes);
-	if (notes == marks && count == bars && sounds == heard && cut == cells && now == grid)
+	if (notes == marks && given == added && count == bars && sounds == heard && cut == cells && now == grid)
 		return;
 	marks = std::move(notes);
+	added = std::move(given);
 	bars = count;
 	cells = cut;
 	grid = now;
@@ -249,6 +280,16 @@ void TrackGlance::paintMark(juce::Graphics &g, const GlanceMark &mark, juce::Col
 		g.drawLine(x + length - 0.5f * thick, level(mark.height), area.getX() + mark.until * area.getWidth(), level(mark.arrives), TAIL);
 }
 
+void TrackGlance::paintAdded(juce::Graphics &g) const
+{
+	const auto area = getLocalBounds().toFloat().reduced(0.0f, EDGE);
+	for (const auto &mark : added)
+	{
+		const float step = (mark.to - mark.from) * area.getWidth(), radius = juce::jmin(SEED, SEED_SHARE * step);
+		LiveMark::paint(g, {area.getX() + mark.from * area.getWidth() + BETWEEN + radius, area.getBottom() - radius - mark.height * (area.getHeight() - 2.0f * radius)}, radius, mark.strength);
+	}
+}
+
 void TrackGlance::paint(juce::Graphics &g)
 {
 	const auto &p = ui::palette();
@@ -261,6 +302,7 @@ void TrackGlance::paint(juce::Graphics &g)
 	const auto ink = ui::moduleColour(module).withMultipliedAlpha(heard ? 1.0f : QUIET);
 	for (const auto &mark : marks)
 		paintMark(g, mark, ink);
+	paintAdded(g);
 	if (at >= 0.0f)
 	{
 		g.setColour(juce::Colour(p.warmWhite).withAlpha(0.85f));

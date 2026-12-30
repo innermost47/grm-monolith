@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <optional>
+#include "../core/LiveKeeper.h"
 #include "../core/PhraseLine.h"
 #include "../models/ControlView.hpp"
 #include "../models/PhraseEvent.hpp"
@@ -61,8 +62,11 @@ private:
 	bool climb(double share) override;
 	void paintBeyond(juce::Graphics &g) const; // where notes are out of sight
 	void paintTouches(juce::Graphics &g) const;
+	void paintAdded(juce::Graphics &g) const; // by Feel
 	void paintWaves(juce::Graphics &g, const instrument::Phrase &p) const;
 	const std::atomic<bool> &followLive;
+	instrument::LiveKeeper &keeper;
+	unsigned drawnTurn = 0;
 	double liveTime = 0.0;
 	std::vector<instrument::AttackMoment> marks;
 	std::vector<instrument::InkPoint> ink;

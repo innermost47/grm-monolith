@@ -15,6 +15,8 @@
 #include "models/InputLevels.hpp"
 #include "core/InternalClock.h"
 #include "core/KnobRests.h"
+#include "core/LiveKeeper.h"
+#include "core/LiveStrokes.h"
 #include "core/PhrasePlayer.h"
 #include "core/SequencerPlayer.h"
 #include "models/TransportState.hpp"
@@ -131,6 +133,7 @@ public:
 	float getMasterPeakL() const { return engine.getMasterPeakL(); }
 	float getMasterPeakR() const { return engine.getMasterPeakR(); }
 	instrument::BreathReading breath(int module) const { return engine.breath(module); }
+	instrument::LiveKeeper &getLiveKeeper() { return liveKeeper; }
 	instrument::PadStrokes padStrokes(int module) const { return engine.padStrokes(module); }
 	float roomNote(int module, int voice) const { return engine.roomNote(module, voice); }
 	// For the one window: what sounds, and the bodies as last solved; nullptr when it has them, but a window that opens has none.
@@ -188,6 +191,7 @@ private:
 	instrument::SequencerPlayer sequencerPlayer{cue};
 	instrument::PhraseRecorder phraseRecorder;
 	instrument::PhrasePlayer phrasePlayer{sequencer, cue, &phraseRecorder};
+	instrument::LiveStrokes liveStrokes{sequencer, cue, phrasePlayer};
 	void gather(const juce::MidiBuffer &fromHost, int numSamples);
 	void followDrones(bool playing);
 	static constexpr std::size_t MIDI_BYTES = 2048; // of each source, in a block, before anything is allocated
@@ -199,6 +203,7 @@ private:
 	std::optional<std::uint32_t> startsAt; // turn of the solver
 	std::optional<juce::String> pendingPreset;
 	instrument::EditHistory history{*this};
+	instrument::LiveKeeper liveKeeper{sequencer, liveStrokes, history};
 	instrument::RollLender rolls{sequencer};
 	instrument::SequencerTake sequencerTake{*this, phraseRecorder};
 	instrument::RecordPad recordPad{deck, sequencerTake};
