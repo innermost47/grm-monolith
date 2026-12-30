@@ -9,5 +9,6 @@ namespace instrument
 	{
 		int key = 0;
 		double landing = 0.0;
+		double ring = 0.0; // seconds until it has lost two thirds of its strength; 0 when nobody knows
 	};
 }

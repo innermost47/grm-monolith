@@ -8,6 +8,7 @@
 #include "models/Company.hpp"
 #include "models/DrawRules.hpp"
 #include "models/DrawnStep.hpp"
+#include "models/GrooveStroke.hpp"
 #include "models/HeardStep.hpp"
 #include "models/MusicalScale.hpp"
 #include "models/RhythmRules.hpp"
@@ -18,8 +19,8 @@ namespace instrument
 {
 	// Steps drawn at random, as music is written, alone or beside what another track plays, all of it or its rhythm or its notes alone. Notes come on the strong places of the bar; a question and its answer share their
 	// rhythm, and the opening comes back. A melody stays in its scale and round its centre, goes mostly by small steps (MelodyConstants),
-	// rests on its strong notes, leaves its middle open and comes home at the end. The strokes of a drum go from the deepest, on the
-	// strong places, to the lightest. How many notes, how strong, how far apart: all of it follows one intensity, and leaves room to what the
+	// rests on its strong notes, leaves its middle open and comes home at the end. The strokes of a drum make a base that
+	// comes back, from the deepest, on the strong places, to the lightest, that go round it. How many notes, how strong, how far apart: all of it follows one intensity, and leaves room to what the
 	// others play.
 	class MelodyDraw
 	{
@@ -31,13 +32,20 @@ namespace instrument
 		void feel(double intensity) { law = IntensityLaw(intensity); }
 		void among(Company others); // over its grid
 		std::vector<DrawnStep> melody(const MusicalScale &scale, int root, int centre, int lowest = SEQ_NOTE_MIN);
-		std::vector<DrawnStep> strokes(std::vector<StrokeSpot> spots);
+		std::vector<DrawnStep> strokes(std::vector<StrokeSpot> spots); // a rhythm for them (Groove, Ornaments)
+		void pace(double secondsOfAStep) { seconds = secondsOfAStep; } // what a hand and a head that rings have time for
+		// What is drawn may stand off the steps: three for two.
+		void loosen() { free = true; }
+		const std::vector<GrooveStroke> &between() const { return off; } // those of the last strokes()
 		static std::vector<bool> spread(int notes, int steps); // as evenly as they can be
 
 	private:
 		int level(int step) const; // in the bar, 0 the strongest
 		std::vector<bool> rhythm(const RhythmRules &rules);
 		std::vector<bool> beaten(bool grounded); // the rhythm of a drum
+		std::vector<DrawnStep> groove(const std::vector<StrokeSpot> &spots, bool grounded);
+		double rankAmong(const GrooveStroke &stroke, double room) const;
+		void clearCrossed(const std::vector<DrawnStep> &steps);
 		// Its keys from the deepest to the lightest, none to leave the notes alone.
 		void surprise(std::vector<DrawnStep> &steps, const std::vector<int> &keys);
 		void fill(std::vector<DrawnStep> &steps, const std::vector<int> &keys) const; // the last beat
@@ -72,6 +80,9 @@ namespace instrument
 		Company company;
 		IntensityLaw law;
 		DrawBeside manner = DrawAnswers;
+		std::vector<GrooveStroke> off;
+		double seconds = 0.0; // of a step; 0 when nobody knows
+		bool free = false;
 		std::vector<int> notes; // of the scale, all those a step can hold
 	};
 }

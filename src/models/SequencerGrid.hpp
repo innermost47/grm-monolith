@@ -45,6 +45,12 @@ namespace instrument
 			return unit == n - 1 && n % 2 ? unit / 2 - 1 : unit / 2;
 		}
 		constexpr bool startsGroup(int step) const { return step % barSteps() == 0 || groupOf(step) != groupOf(step - 1); }
+		// How strong its place is: 0 the bar, 1 a beat, 2 half of it, 3 the rest.
+		constexpr int strength(int step) const
+		{
+			const int inBar = step % barSteps(), inUnit = inBar % division();
+			return inBar == 0 ? 0 : startsGroup(step) ? 1 : inUnit == 0 || 2 * inUnit == division() ? 2 : 3;
+		}
 		// Never split a beat across pages, including the two dotted beats of 6/8, nor join two bars.
 		constexpr int pageEnd(int first) const
 		{

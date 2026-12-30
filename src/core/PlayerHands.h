@@ -3,6 +3,7 @@
 #pragma once
 #include <vector>
 #include "models/DrawnStep.hpp"
+#include "models/GrooveStroke.hpp"
 #include "models/PlayerHead.hpp"
 #include "models/SequencerGrid.hpp"
 
@@ -18,6 +19,8 @@ namespace instrument
 		std::vector<StrokeSpot> spots() const; // their keys are only known here
 		// What falls to one head. taken: how many hands are elsewhere already, step by step; may be empty.
 		std::vector<DrawnStep> partOf(int head, const std::vector<DrawnStep> &drawn, const std::vector<int> &taken = {}) const;
+		std::vector<GrooveStroke> partOf(int head, const std::vector<GrooveStroke> &drawn) const;
+		static std::vector<GrooveStroke> onto(const SequencerGrid &grid, const std::vector<GrooveStroke> &strokes, const SequencerGrid &from);
 		// The same moments on the grid of another loop; what is beyond its end is left.
 		static std::vector<DrawnStep> onto(const SequencerGrid &grid, const std::vector<DrawnStep> &steps, const SequencerGrid &from);
 		static std::string bolOf(const std::string &stroke); // "Na (Dha)": "Dha"
@@ -30,7 +33,7 @@ namespace instrument
 		struct Stroke
 		{
 			std::vector<Hit> hits; // one for each hand
-			double landing = 0.0;
+			double landing = 0.0, ring = 0.0;
 		};
 		std::vector<Stroke> strokes;
 	};

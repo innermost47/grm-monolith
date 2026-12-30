@@ -137,8 +137,13 @@ public:
 	const instrument::SoundLight *readLight() { return engine.readLight(); }
 	const instrument::SolvedBodies *readBodies(bool opening = false)
 	{
-		const auto *latest = shownBodies.consume();
-		return latest == nullptr && opening ? &shownBodies.held() : latest;
+		const auto &latest = bodies();
+		return std::exchange(unseen, false) || opening ? &latest : nullptr;
+	}
+	const instrument::SolvedBodies &bodies() // as last solved, window or not; message thread
+	{
+		unseen |= shownBodies.consume() != nullptr;
+		return shownBodies.held();
 	}
 
 private:
@@ -155,6 +160,7 @@ private:
 	instrument::TripleBuffer<instrument::Model> modelExchange;
 	instrument::TripleBuffer<instrument::MixLevels> levelExchange;
 	instrument::TripleBuffer<instrument::SolvedBodies> shownBodies;
+	bool unseen = false; // by the window
 	std::unique_ptr<instrument::SolverThread> solver;
 	instrument::Engine engine;
 	instrument::ViewState view;

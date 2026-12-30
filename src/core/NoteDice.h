@@ -3,6 +3,7 @@
 #pragma once
 #include "core/DrawPlan.h"
 #include "models/Company.hpp"
+#include "models/GrooveStroke.hpp"
 #include "models/PlayerHead.hpp"
 #include "models/TrackPattern.hpp"
 
@@ -40,7 +41,8 @@ namespace instrument
 			std::unique_ptr<TrackPattern> pattern;
 		};
 		Sheet open(PatternId pattern) const;
-		void put(Sheet &sheet, std::vector<DrawnStep> drawn, DrawWhat what) const;
+		void put(Sheet &sheet, std::vector<DrawnStep> drawn, DrawWhat what, const std::vector<GrooveStroke> &between) const; // between: off the steps, for a phrase alone
+		double secondsOf(const SequencerGrid &grid) const; // a step, at the tempo of now
 		void draw(PatternId pattern, const DrawPlan &plan, unsigned awaited) const;
 		void drawTogether(const DrawPlan::Order &patterns, const DrawPlan &plan, unsigned awaited) const;
 		DrawPlan::Order playedWith(PatternId pattern, const DrawPlan &plan) const; // by the same musician in the same throw, itself first

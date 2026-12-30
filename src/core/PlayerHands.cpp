@@ -32,7 +32,7 @@ namespace instrument
 				if (const auto [other, at] = partner(bol, rank + 1); other < order.size() && std::find(met.begin(), met.end(), bol) == met.end())
 				{
 					met.push_back(bol);
-					both.push_back({{{order[rank], of(rank).spots[i].key}, {order[other], of(other).spots[at].key}}, 0.0});
+					both.push_back({{{order[rank], of(rank).spots[i].key}, {order[other], of(other).spots[at].key}}, 0.0, std::min(of(rank).spots[i].ring, of(other).spots[at].ring)});
 				}
 			}
 		const auto edge = [](const PlayerHead &head, bool deep)
@@ -49,14 +49,14 @@ namespace instrument
 			for (std::size_t i = 0; i < of(rank).spots.size(); ++i)
 				if (std::find(met.begin(), met.end(), of(rank).bols[i]) == met.end())
 					strokes.push_back({{{order[rank], of(rank).spots[i].key}},
-						player::ONE_FROM + (1.0 - player::ONE_FROM) * (static_cast<double>(rank) + of(rank).spots[i].landing) / static_cast<double>(order.size())});
+						player::ONE_FROM + (1.0 - player::ONE_FROM) * (static_cast<double>(rank) + of(rank).spots[i].landing) / static_cast<double>(order.size()), of(rank).spots[i].ring});
 	}
 
 	std::vector<StrokeSpot> PlayerHands::spots() const
 	{
 		std::vector<StrokeSpot> all;
 		for (std::size_t i = 0; i < strokes.size(); ++i)
-			all.push_back({static_cast<int>(i), strokes[i].landing});
+			all.push_back({static_cast<int>(i), strokes[i].landing, strokes[i].ring});
 		return all;
 	}
 
@@ -80,6 +80,29 @@ namespace instrument
 			part[i].note = last;
 		}
 		return part;
+	}
+
+	std::vector<GrooveStroke> PlayerHands::partOf(int head, const std::vector<GrooveStroke> &drawn) const
+	{
+		std::vector<GrooveStroke> part;
+		for (auto one : drawn)
+			for (const auto &hit : strokes[static_cast<std::size_t>(std::clamp(one.key, 0, static_cast<int>(strokes.size()) - 1))].hits)
+				if (hit.head == head)
+				{
+					one.key = hit.key;
+					part.push_back(one);
+					break;
+				}
+		return part;
+	}
+
+	std::vector<GrooveStroke> PlayerHands::onto(const SequencerGrid &grid, const std::vector<GrooveStroke> &some, const SequencerGrid &from)
+	{
+		std::vector<GrooveStroke> moved;
+		for (auto one : some)
+			if ((one.at *= from.quarters() / grid.quarters()) < grid.count())
+				moved.push_back(one);
+		return moved;
 	}
 
 	std::vector<DrawnStep> PlayerHands::onto(const SequencerGrid &grid, const std::vector<DrawnStep> &steps, const SequencerGrid &from)

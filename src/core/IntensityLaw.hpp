@@ -18,6 +18,7 @@ namespace instrument
 			return value < USUAL ? span.calm + (span.usual - span.calm) * value / USUAL : span.usual + (span.full - span.usual) * (value - USUAL) / (1.0 - USUAL);
 		}
 
+		double intensity() const { return value; }
 		bool reaches(double intensity) const { return value >= intensity; }
 
 	private:

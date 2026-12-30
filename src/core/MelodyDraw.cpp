@@ -3,7 +3,11 @@
 #include "core/MelodyDraw.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include "core/Groove.h"
+#include "core/GrooveConstants.hpp"
 #include "core/MelodyConstants.hpp"
+#include "core/Ornaments.h"
 #include "core/Tuning.h"
 
 namespace instrument
@@ -46,11 +50,7 @@ namespace instrument
 			part = half;
 	}
 
-	int MelodyDraw::level(int step) const
-	{
-		const int inBar = step % grid.barSteps(), inUnit = inBar % grid.division();
-		return inBar == 0 ? 0 : grid.startsGroup(step) ? 1 : inUnit == 0 || 2 * inUnit == grid.division() ? 2 : 3;
-	}
+	int MelodyDraw::level(int step) const { return grid.strength(step); }
 
 	void MelodyDraw::keep(std::vector<DrawnStep> written, DrawWhat drawn)
 	{
@@ -361,6 +361,8 @@ namespace instrument
 			surprise(steps, {});
 			return steps;
 		}
+		if (what == DrawAll)
+			return groove(spots, grounded);
 		std::stable_sort(spots.begin(), spots.end(), [](const StrokeSpot &a, const StrokeSpot &b) { return a.landing < b.landing; });
 		std::vector<int> keys;
 		for (const auto &spot : spots)
@@ -378,6 +380,90 @@ namespace instrument
 		}
 		surprise(steps, keys);
 		return steps;
+	}
+
+	// The sooner in the rank, the later it goes when the others play: with them, in their silences, or in the room they leave.
+	double MelodyDraw::rankAmong(const GrooveStroke &one, double room) const
+	{
+		const int step = std::min(static_cast<int>(std::lround(one.at)), grid.count() - 1);
+		double rank = one.rank;
+		if (!other.empty())
+		{
+			const bool struck = other[static_cast<std::size_t>(step)].struck;
+			rank = manner == DrawAlong ? (struck ? rank * groove::WITH : rank + groove::WITHOUT) : struck ? rank + groove::OVER : rank * groove::BETWEEN;
+		}
+		if (minds() && level(step) > 0)
+		{
+			const double heed = law(melody::STROKES.heed);
+			rank += groove::CROWDED * (1.0 - room) + (level(step) > 1 && company.strokes[static_cast<std::size_t>(step)] > 0 ? heed * groove::MET : 0.0);
+		}
+		return rank;
+	}
+
+	std::vector<DrawnStep> MelodyDraw::groove(const std::vector<StrokeSpot> &spots, bool grounded)
+	{
+		const SeededChance idea{random()};
+		const StrokeParts parts(spots.data(), static_cast<int>(spots.size()), idea);
+		GrooveSheet base, all;
+		Groove(grid, parts, idea).base(base);
+		all = base;
+		Ornaments(grid, parts, seconds, idea).around(base, all, free);
+
+		std::vector<bool> played(static_cast<std::size_t>(grid.count()));
+		std::vector<int> keys(played.size(), parts.deep());
+		std::vector<float> touch(played.size(), 1.0f);
+		const double reach = Groove::reach(law.intensity()), room = roomFor(melody::STROKES);
+		off.clear();
+		for (const auto &one : all)
+		{
+			if (rankAmong(one, room) > reach && !(grounded && one.at == 0.0))
+				continue;
+			const auto step = static_cast<std::size_t>(one.at);
+			if (one.at != std::floor(one.at))
+			{
+				off.push_back(one);
+				off.back().velocity = static_cast<float>(law(melody::LOUDNESS[2]) * one.velocity);
+				continue;
+			}
+			played[step] = true;
+			keys[step] = one.key;
+			touch[step] = one.velocity;
+		}
+		if (std::find(played.begin(), played.end(), true) == played.end())
+			played[0] = true;
+		auto steps = written(played);
+		for (std::size_t i = 0, at = 0; i < steps.size(); ++i)
+		{
+			at = steps[i].gate ? i : at;
+			steps[i].note = keys[at]; // a silent step keeps the stroke before it
+			steps[i].velocity *= touch[i];
+		}
+		auto sorted = spots;
+		std::stable_sort(sorted.begin(), sorted.end(), [](const StrokeSpot &a, const StrokeSpot &b) { return a.landing < b.landing; });
+		std::vector<int> ends;
+		for (const auto &spot : sorted)
+			ends.push_back(spot.key);
+		surprise(steps, ends);
+		clearCrossed(steps);
+		return steps;
+	}
+
+	// Three for two leave with the beat that something else has taken.
+	void MelodyDraw::clearCrossed(const std::vector<DrawnStep> &steps)
+	{
+		const int beat = grid.division();
+		const auto crossed = [&](const GrooveStroke &one)
+		{
+			const int start = static_cast<int>(one.at) / beat * beat;
+			const bool half = beat == 4 && std::none_of(off.begin(), off.end(), [start](const GrooveStroke &o) { return o.at > start && o.at < start + 2; });
+			for (int i = start + (half ? 3 : 1); i < start + beat; ++i)
+				if (steps[static_cast<std::size_t>(i)].gate)
+					return true;
+			return false;
+		};
+		std::vector<GrooveStroke> left;
+		std::copy_if(off.begin(), off.end(), std::back_inserter(left), [&](const GrooveStroke &one) { return !crossed(one); });
+		off = std::move(left);
 	}
 
 	void MelodyDraw::surprise(std::vector<DrawnStep> &steps, const std::vector<int> &keys)

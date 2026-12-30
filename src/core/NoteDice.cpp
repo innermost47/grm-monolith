@@ -26,12 +26,17 @@ namespace instrument
 {
 	namespace
 	{
-		std::vector<StrokeSpot> spotsOf(const DrumKit &kit)
+		// A hand left on the head takes from what it rings.
+		std::vector<StrokeSpot> spotsOf(const DrumKit &kit, const std::array<NoteFade, MIDI_KEY_COUNT> &fades)
 		{
 			std::vector<StrokeSpot> spots;
 			for (int pad = 0; pad < DRUM_PADS; ++pad)
 				if (kit.nameOf(pad).isNotEmpty() && kit.stroke(pad).plays())
-					spots.push_back({DrumKit::keyOf(pad), kit.landing(pad)});
+				{
+					const int key = DrumKit::keyOf(pad);
+					const double rate = fades[static_cast<std::size_t>(key)].rate;
+					spots.push_back({key, kit.landing(pad), rate > 0.0 ? 1.0 / (rate + kit.stroke(pad).palm) : 0.0});
+				}
 			return spots;
 		}
 
@@ -224,7 +229,7 @@ namespace instrument
 	PlayerHead NoteDice::headOf(int track) const
 	{
 		const DrumKit kit(processor, track);
-		PlayerHead head{processor.getAPVTS().getRawParameterValue(juce::String(ParameterRegistry::modulePrefix(track)) + "size")->load(), spotsOf(kit), {}};
+		PlayerHead head{processor.getAPVTS().getRawParameterValue(juce::String(ParameterRegistry::modulePrefix(track)) + "size")->load(), spotsOf(kit, processor.bodies().fades[static_cast<std::size_t>(track)]), {}};
 		for (const auto &spot : head.spots)
 			head.bols.push_back(PlayerHands::bolOf(kit.stroke(spot.key - FIRST_PAD_KEY).name));
 		return head;
@@ -246,6 +251,8 @@ namespace instrument
 		return taken;
 	}
 
+	double NoteDice::secondsOf(const SequencerGrid &grid) const { return grid.quarters() * SECONDS_PER_MINUTE / std::max(1.0, static_cast<double>(data.bpm.load())); }
+
 	NoteDice::Sheet NoteDice::open(PatternId id) const
 	{
 		Sheet sheet{id, data.trackGrid(id), data.phrases.enabled(id), {}, nullptr};
@@ -259,7 +266,7 @@ namespace instrument
 		return sheet;
 	}
 
-	void NoteDice::put(Sheet &sheet, std::vector<DrawnStep> drawn, DrawWhat what) const
+	void NoteDice::put(Sheet &sheet, std::vector<DrawnStep> drawn, DrawWhat what, const std::vector<GrooveStroke> &between) const
 	{
 		if (!sheet.written)
 			return data.writeSteps(sheet.id, drawn);
@@ -277,6 +284,19 @@ namespace instrument
 					one.slide = false;
 			TrackPattern::write(sheet.pattern->steps, drawn);
 			phrase.notes = PhraseEdit::notesOf(sheet.pattern->steps, sheet.grid, phrase.length);
+			const double step = sheet.grid.quarters();
+			for (double start = 0.0; start < phrase.length && !between.empty(); start += sheet.grid.sceneQuarters())
+				for (const auto &one : between)
+					if (const double at = start + one.at * step; at < phrase.length)
+					{
+						PhraseNote note;
+						note.start = at;
+						note.length = 0.5 * step;
+						note.note = one.key;
+						note.velocity = one.velocity;
+						phrase.notes.push_back(note);
+					}
+			std::stable_sort(phrase.notes.begin(), phrase.notes.end(), [](const PhraseNote &a, const PhraseNote &b) { return a.start < b.start; });
 		}
 		data.phrases.draw(sheet.id, std::move(phrase));
 	}
@@ -293,6 +313,9 @@ namespace instrument
 		MelodyDraw drawing(grid, std::random_device{}());
 		drawing.keep(TrackPattern::read(steps, grid.count(), track), what);
 		drawing.feel(processor.diceHand().intensity(track));
+		drawing.pace(secondsOf(grid));
+		if (sheet.written)
+			drawing.loosen();
 		drawing.among(companyOf(id, plan, grid, awaited));
 		if (const int other = rules.track.load(); other != DrawRules::ALONE && !playsItself(other))
 		{
@@ -305,7 +328,7 @@ namespace instrument
 		auto &where = processor.diceHand().registerOf(track);
 		const int drawnFrom = centreOf(id, writtenIn(id), where);
 		where = {id, kit.plays() ? 0 : drawnFrom};
-		auto drawn = kit.plays() ? drawing.strokes(spotsOf(kit))
+		auto drawn = kit.plays() ? drawing.strokes(spotsOf(kit, processor.bodies().fades[static_cast<std::size_t>(track)]))
 			: drawing.melody(MusicalScales::all()[static_cast<std::size_t>(data.keyScale.load())], data.keyRoot.load(), drawnFrom, lowestOf(track));
 		if (kit.plays() && what != DrawPitches)
 		{
@@ -313,7 +336,7 @@ namespace instrument
 			for (std::size_t i = 0; i < drawn.size() && i < taken.size(); ++i)
 				drawn[i].gate &= taken[i] < player::HANDS;
 		}
-		put(sheet, std::move(drawn), what);
+		put(sheet, std::move(drawn), what, drawing.between());
 	}
 
 	// One rhythm for them all, as long as the longest loop, then to each what falls to it.
@@ -335,11 +358,15 @@ namespace instrument
 		const PlayerHands hands(heads);
 		MelodyDraw drawing(grid, std::random_device{}());
 		drawing.feel(intensity);
+		drawing.pace(secondsOf(grid));
+		if (std::all_of(sheets.begin(), sheets.end(), [](const Sheet &one) { return one.written; }))
+			drawing.loosen();
 		drawing.among(companyOf(longest.id, plan, grid, awaited));
 		const auto drawn = drawing.strokes(hands.spots());
 		const auto taken = handsTaken(longest.id, plan, grid, awaited);
 		for (std::size_t i = 0; i < sheets.size(); ++i)
 			if (!heads[i].spots.empty())
-				put(sheets[i], PlayerHands::onto(sheets[i].grid, hands.partOf(static_cast<int>(i), drawn, taken), grid), DrawAll);
+				put(sheets[i], PlayerHands::onto(sheets[i].grid, hands.partOf(static_cast<int>(i), drawn, taken), grid), DrawAll,
+					PlayerHands::onto(sheets[i].grid, hands.partOf(static_cast<int>(i), drawing.between()), grid));
 	}
 }

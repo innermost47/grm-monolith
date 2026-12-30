@@ -300,7 +300,9 @@ namespace grmtest
 			bool own = true, groove = true;
 			for (unsigned seed = 0; seed < DRAWS; ++seed)
 			{
-				const auto steps = MelodyDraw({SequencerGrid::common, false, 4}, seed).strokes(spots);
+				MelodyDraw one({SequencerGrid::common, false, 4}, seed);
+				one.feel(seed % 2 == 0 ? 0.5 : 1.0);
+				const auto steps = one.strokes(spots);
 				for (std::size_t i = 0; i < steps.size(); ++i)
 				{
 					if (!steps[i].gate)
@@ -311,16 +313,17 @@ namespace grmtest
 						continue;
 					if (i % 16 == 0)
 						bar += spot->landing;
-					else if (i % 2 == 1)
+					else if (i % 2 == 1 && seed % 2 == 1)
 						light += spot->landing;
 					bars += i % 16 == 0 ? 1 : 0;
-					lights += i % 2 == 1 ? 1 : 0;
+					lights += i % 2 == 1 && seed % 2 == 1 ? 1 : 0;
 				}
 				for (std::size_t i = 0; i < 16; ++i)
 					groove &= steps[i].gate == steps[i + 32].gate && (!steps[i].gate || steps[i].note == steps[i + 32].note);
 			}
+			std::printf("    from the deepest, 0, to the lightest, 1: %.2f on the bar, %.2f between the beats\n", bar / bars, light / lights);
 			bool ok = check(own, "a drum plays its own strokes and nothing else");
-			ok &= check(bar / bars < 0.35 && light / lights > 0.6, "the deepest on the bar, the lightest between the beats");
+			ok &= check(bar / bars < 0.2 && light / lights > 0.5, "the deepest on the bar; at full intensity, light ones between the beats");
 			ok &= check(groove, "its groove comes back");
 			const auto none = MelodyDraw({}, 1).strokes({});
 			return ok & check(none.size() == 16 && notesOf(none).empty(), "one with no stroke stays silent");
@@ -330,14 +333,14 @@ namespace grmtest
 
 		struct Portrait
 		{
-			double notes = 0.0, force = 0.0, height = 0.0, ends = 0.0; // of a bar; the mean of its notes; the share of the deepest and the lightest strokes
+			double notes = 0.0, force = 0.0, height = 0.0, deep = 0.0; // of a bar; the mean of its notes; the force of the deepest stroke
 		};
 
 		template <class Draw>
 		Portrait portraitOf(double intensity, Draw draw)
 		{
 			Portrait all;
-			double count = 0.0;
+			double count = 0.0, deepest = 1.0e-9;
 			for (unsigned seed = 0; seed < DRAWS; ++seed)
 			{
 				MelodyDraw drawing({SequencerGrid::common, false, 2}, seed);
@@ -348,10 +351,14 @@ namespace grmtest
 						++count;
 						all.force += one.velocity;
 						all.height += one.note;
-						all.ends += one.note == STROKES.front().key || one.note == STROKES.back().key ? 1.0 : 0.0;
+						if (one.note == STROKES.front().key)
+						{
+							++deepest;
+							all.deep += one.velocity;
+						}
 					}
 			}
-			return {count / (2.0 * DRAWS), all.force / count, all.height / count, all.ends / count};
+			return {count / (2.0 * DRAWS), all.force / count, all.height / count, all.deep / deepest};
 		}
 
 		bool growsWithItsIntensity()
@@ -364,9 +371,9 @@ namespace grmtest
 					at[i] = portraitOf(0.25 * static_cast<double>(i), [drum](MelodyDraw &one) { return drum ? one.strokes(STROKES) : one.melody(scale("Dorian"), 2, CENTRE); });
 				bool grows = true;
 				for (std::size_t i = 1; i < at.size(); ++i)
-					grows &= at[i].notes > at[i - 1].notes && at[i].force > at[i - 1].force && (drum && i > 2 ? at[i].ends > at[i - 1].ends : at[i].height > at[i - 1].height); // past the middle, a drum goes to both ends of its head
+					grows &= at[i].notes > at[i - 1].notes && (drum ? at[i].deep > at[i - 1].deep : at[i].force > at[i - 1].force) && at[i].height > at[i - 1].height; // the light strokes of a drum stay under those that carry it
 				std::printf("    %s, calm to full: %.1f, %.1f, %.1f, %.1f, %.1f notes a bar; force %.2f to %.2f; height %.1f to %.1f\n", drum ? "drum" : "melody", at[0].notes, at[1].notes, at[2].notes, at[3].notes, at[4].notes, at[0].force, at[4].force, at[0].height, at[4].height);
-				ok &= check(grows && at[4].notes > 3.0 * at[0].notes && at[0].notes >= 1.0 && at[4].notes < (drum ? 15.5 : 14.0), drum ? "a drum: more strokes, stronger, lighter places, then the centre and the rim, step by step" : "a melody: more notes, stronger, higher, step by step");
+				ok &= check(grows && at[4].notes > 3.0 * at[0].notes && at[0].notes >= 1.0 && at[4].notes < (drum ? 15.5 : 14.0), drum ? "a drum: more strokes, the deep ones stronger, the others lighter, step by step" : "a melody: more notes, stronger, higher, step by step");
 			}
 			return ok;
 		}
