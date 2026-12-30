@@ -9,7 +9,7 @@
 
 TrackSwitches::TrackSwitches(UiContext &context, int m)
 	: ui(context), module(m), data(context.processor.getSequencerData()),
-	  launch(ui::IconId::play, "Play / stop at the next bar. A second click cancels a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
+	  launch(ui::IconId::play, "Play / stop at the next bar. With Feel, drums lead up to it with what they have just heard. A second click cancels a pending change.", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  solo(ui::IconId::headphones, "Solo", IconButton::Behaviour::momentary), mute(ui::IconId::speakerSlash, "Mute", IconButton::Behaviour::momentary),
 	  arm(ui::IconId::record, "Armed: Rec writes the keys in this track. With no track armed, in the chosen one.", IconButton::Behaviour::momentary),
 	  phrase(ui::IconId::roll, "Open the roll, and choose what plays this track: its steps, held notes, the line of a drone, its own strings", IconButton::Behaviour::momentary)

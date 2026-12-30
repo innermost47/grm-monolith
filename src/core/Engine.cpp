@@ -767,6 +767,17 @@ namespace instrument
 
 	bool Engine::addsStrokes(int module) const { return follows() && place::isModule(module) && followsScore(module) && !isBlank(score->runningPattern(module)); }
 
+	bool Engine::entersNext(int module) const
+	{
+		if (!follows() || !place::isModule(module) || !feel->hears(module) || !acceptsStep(module) || fixedPart(module) || !score->isAudible(module))
+			return false;
+		const auto &track = score->tracks[static_cast<std::size_t>(module)];
+		const auto &body = model.modules[module];
+		return track.requested.load() && !track.running.load() && body.geom != GEOM_OFF && (body.exciter == ExciterShake || Drums::playsStrokes(body));
+	}
+
+	const FeelFigure &Engine::heardBy(int module) const { return feel->listener(module).heard(); }
+
 	double Engine::fullness(int module) const { return feel->fullness(module); }
 
 	unsigned Engine::handsOf(int module) const { return musicians().handsOf(module); }

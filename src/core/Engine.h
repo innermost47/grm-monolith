@@ -8,6 +8,7 @@
 #include "core/CoreConstants.hpp"
 #include "core/AudioInput.h"
 #include "core/FeelBalance.h"
+#include "core/FeelFigure.h"
 #include "core/KeyboardVoices.h"
 #include "core/KeyDelay.h"
 #include "core/LightMeter.h"
@@ -58,6 +59,9 @@ namespace instrument
 		bool pitched(int track, int key) const;
 		// The strokes that Feel adds to what is written (LiveStrokes).
 		bool follows() const;				// somebody may
+		bool entersNext(int module) const; // it was launched, it waits for its bar and has something to play
+		const FeelFigure &heardBy(int module) const;
+		bool isBlank(PatternId pattern) const;
 		bool addsStrokes(int module) const; // it hears the others and has something written
 		double fullness(int module) const;	// see AttackField
 		unsigned handsOf(int module) const; // the modules of the same musician, itself included
@@ -210,7 +214,6 @@ namespace instrument
 		std::array<std::uint64_t, SEQ_TRACKS> answered{}; // and the last one each track heard
 		bool responding = false;
 		bool followsScore(int track) const; // it hears the others, and its pattern plays and is not locked
-		bool isBlank(PatternId pattern) const;
 		Players musicians() const;
 		bool canAnswer(int track) const;
 		bool fixedPart(int track) const;

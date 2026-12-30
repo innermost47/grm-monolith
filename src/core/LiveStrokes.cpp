@@ -9,6 +9,7 @@
 #include "core/Groove.h"
 #include "core/HeadSpots.h"
 #include "core/LiveConstants.hpp"
+#include "core/LiveEntry.h"
 #include "core/LiveRhythm.h"
 #include "core/MusicalScales.h"
 #include "models/ExciterType.hpp"
@@ -18,6 +19,7 @@ namespace instrument
 	namespace
 	{
 		constexpr double FAR = std::numeric_limits<double>::infinity();
+		constexpr int DEFAULT_KEY = 60; // of a body that has one sound and a pattern that has not come yet
 		constexpr int VARY_QUESTION = 40; // asked of chance
 
 		std::uint64_t mix(std::uint64_t sum, std::uint64_t value) { return (sum ^ value) * 0x100000001B3ull; } // FNV-1a
@@ -134,6 +136,119 @@ namespace instrument
 			one.rank = Groove::beside(one.rank, struck[static_cast<std::size_t>(std::min<long>(std::lround(one.at), SEQ_CAPACITY - 1))], rules.beside.load() == DrawAlong);
 	}
 
+	int LiveStrokes::keyOf(int module) const
+	{
+		const auto id = cue.pattern(module);
+		if (data.phrases.enabled(id))
+		{
+			const auto *phrase = phrases.taken(module, id);
+			return phrase != nullptr && !phrase->notes.empty() ? phrase->notes.front().note : DEFAULT_KEY;
+		}
+		const auto &steps = data.steps(id);
+		const auto first = std::find_if(steps.begin(), steps.end(), [](const auto &step) { return step.gate.load(); });
+		return first != steps.end() ? first->note.load() : DEFAULT_KEY;
+	}
+
+	int LiveStrokes::spotsOf(const Engine &engine, int leader, unsigned modules, Spots &spots) const
+	{
+		int count = 0, heads = 0;
+		for (int m = leader; m < NUM_MODULES; ++m)
+			heads += static_cast<int>(modules >> m & 1u);
+		for (int m = leader; m < NUM_MODULES; ++m)
+		{
+			if ((modules >> m & 1u) == 0)
+				continue;
+			const int first = count;
+			if (drums(engine, m))
+				count += HeadSpots::of(engine.body(m), spots.data() + first);
+			else // it has one sound, wherever it is struck
+				spots[static_cast<std::size_t>(count++)] = {keyOf(m), 0.0, HeadSpots::ring(engine.body(m))};
+			// From the deepest to the lightest, the wide heads come before the narrow ones (PlayerHands).
+			int wider = 0;
+			for (int other = leader; other < NUM_MODULES; ++other)
+				if ((modules >> other & 1u) != 0 && other != m)
+					wider += engine.body(other).size > engine.body(m).size || (engine.body(other).size == engine.body(m).size && other < m) ? 1 : 0;
+			for (int i = first; i < count; ++i)
+			{
+				auto &spot = spots[static_cast<std::size_t>(i)];
+				spot = {LiveRhythm::spotKey(m, spot.key), (wider + spot.landing) / heads, spot.ring};
+			}
+		}
+		return count;
+	}
+
+	bool LiveStrokes::enters(const Engine &engine, int module) const
+	{
+		const auto id = cue.pattern(module);
+		return engine.entersNext(module) && id.valid() && !engine.isBlank(id) && !data.phrases.notesLocked(id);
+	}
+
+	unsigned LiveStrokes::entering(const Engine &engine, int module) const
+	{
+		unsigned all = 1u << module;
+		for (int m = module + 1; drums(engine, module) && m < NUM_MODULES; ++m)
+			if ((engine.handsOf(module) >> m & 1u) != 0 && drums(engine, m) && enters(engine, m))
+				all |= 1u << m;
+		return all;
+	}
+
+	double LiveStrokes::enter(int leader, unsigned modules, Engine &engine, const TransportState &transport, double ppq, double secondsPerQuarter)
+	{
+		auto &entrance = entrances[static_cast<std::size_t>(leader)];
+		auto grid = transport.grid;
+		grid.bars = 1;
+		const double bar = grid.barQuarters(), start = transport.barOrigin + std::floor((ppq - transport.barOrigin) / bar) * bar, step = (ppq - start) / grid.quarters();
+		if (entrance.modules != modules || entrance.start != start || step < entrance.last - live::LEAST)
+		{
+			entrance.modules = modules;
+			entrance.start = start;
+			entrance.last = step;
+			entrance.next = 0;
+			double most = 0.0;
+			for (int m = leader; m < NUM_MODULES; ++m)
+				if ((modules >> m & 1u) != 0)
+					most = std::max(most, engine.fullness(m));
+			Spots spots;
+			const int count = spotsOf(engine, leader, modules, spots);
+			// The same song played again gives the same entry: its seed is the place where it starts.
+			const SeededChance chance{mix(mix(0xCBF29CE484222325ull, static_cast<std::uint64_t>(std::llround(start * 960.0))), modules)};
+			LiveEntry(grid, secondsPerQuarter * grid.quarters(), chance).plan(engine.heardBy(leader), start, ppq, most, spots.data(), count, entrance.plan);
+		}
+		auto &plan = entrance.plan;
+		for (; entrance.next + 1 < plan.count && plan[entrance.next].at <= step; ++entrance.next) // the last one is for the bar that comes
+		{
+			const auto &one = plan[entrance.next];
+			engine.addStroke(one.module, one.key, one.velocity);
+			lifts[static_cast<std::size_t>(one.module)] = ppq + (one.until - step) * grid.quarters();
+		}
+		entrance.last = step;
+		return std::min(start + bar - ppq, entrance.next + 1 < plan.count ? (plan[entrance.next].at - step) * grid.quarters() : FAR);
+	}
+
+	bool LiveStrokes::land(int leader, Engine &engine, double ppq, double quartersOfAStep)
+	{
+		auto &entrance = entrances[static_cast<std::size_t>(leader)];
+		const unsigned modules = std::exchange(entrance.modules, 0u);
+		if (modules == 0 || entrance.plan.count == 0)
+			return false;
+		const auto &one = entrance.plan[entrance.plan.count - 1];
+		if (std::abs(ppq - entrance.start - one.at * quartersOfAStep) > live::LEAST * quartersOfAStep)
+			return false; // the launch was taken back, or the song has jumped
+		for (int m = leader; m < NUM_MODULES; ++m)
+		{
+			Place place;
+			if ((modules >> m & 1u) == 0 || !locate(m, ppq, place))
+				continue;
+			WrittenSheet written;
+			gather(engine, m, place, written);
+			if (std::any_of(written.begin(), written.end(), [&](const WrittenStroke &w) { return std::abs(w.at - place.step()) < live::LEAST; }))
+				return false;
+		}
+		engine.addStroke(one.module, one.key, one.velocity);
+		lifts[static_cast<std::size_t>(one.module)] = ppq + (one.until - one.at) * quartersOfAStep;
+		return true;
+	}
+
 	void LiveStrokes::prepare(Part &part, const Engine &engine, int leader, unsigned modules, const Place &place, double ppq, double secondsPerQuarter)
 	{
 		const int bar = static_cast<int>(place.position / place.grid.barQuarters());
@@ -181,37 +296,15 @@ namespace instrument
 		}
 		else if (isImpulsive(engine.body(leader).exciter))
 		{
-			std::array<StrokeSpot, NUM_MODULES * DRUM_PADS> spots;
-			int count = 0, heads = 0;
-			for (int m = leader; m < NUM_MODULES; ++m)
-				heads += static_cast<int>(modules >> m & 1u);
-			for (int m = leader; m < NUM_MODULES; ++m)
-			{
-				if ((modules >> m & 1u) == 0)
-					continue;
-				const int first = count;
-				if (drums(engine, m))
-					count += HeadSpots::of(engine.body(m), spots.data() + first);
-				else // it has one sound, wherever it is struck
-					spots[static_cast<std::size_t>(count++)] = {written.strokes[0].key, 0.0, HeadSpots::ring(engine.body(m))};
-				// From the deepest to the lightest, the wide heads come before the narrow ones (PlayerHands).
-				int wider = 0;
-				for (int other = leader; other < NUM_MODULES; ++other)
-					if ((modules >> other & 1u) != 0 && other != m)
-						wider += engine.body(other).size > engine.body(m).size || (engine.body(other).size == engine.body(m).size && other < m) ? 1 : 0;
-				for (int i = first; i < count; ++i)
-				{
-					auto &spot = spots[static_cast<std::size_t>(i)];
-					spot = {LiveRhythm::spotKey(m, spot.key), (wider + spot.landing) / heads, spot.ring};
-				}
-			}
+			Spots spots;
+			const int count = spotsOf(engine, leader, modules, spots);
 			if (count > 0)
 				rhythm.drums(written, spots.data(), count, part.plan);
 		}
 		besides(part, engine, place, ppq);
 	}
 
-	double LiveStrokes::follow(int leader, unsigned modules, const Place &place, Engine &engine, double ppq, double secondsPerQuarter)
+	double LiveStrokes::follow(int leader, unsigned modules, const Place &place, Engine &engine, double ppq, double secondsPerQuarter, bool landed)
 	{
 		auto &part = parts[static_cast<std::size_t>(leader)];
 		std::array<double, NUM_MODULES> fullness{};
@@ -226,6 +319,8 @@ namespace instrument
 		prepare(part, engine, leader, modules, place, ppq, secondsPerQuarter);
 
 		const double step = place.step();
+		if (landed) // his entry has just struck this beat
+			part.last = step;
 		if (step < part.last - live::LEAST) // the loop came round, or the song moved back
 		{
 			part.last = place.start > 0.0 || step > 1.0 ? step - 1.0e-3 : NOTHING;
@@ -329,6 +424,15 @@ namespace instrument
 					parts[static_cast<std::size_t>(m)].modules = 0;
 					continue;
 				}
+				if (enters(engine, m))
+				{
+					const unsigned together = entering(engine, m);
+					played |= together;
+					forget(parts[static_cast<std::size_t>(m)]);
+					within(enter(m, together, engine, transport, now, secondsPerQuarter));
+					continue;
+				}
+				const bool landed = land(m, engine, now, transport.grid.quarters());
 				Place place;
 				if (!engine.addsStrokes(m) || !locate(m, now, place))
 				{
@@ -337,7 +441,7 @@ namespace instrument
 				}
 				const unsigned together = hands(engine, m, place, now);
 				played |= together;
-				within(follow(m, together, place, engine, now, secondsPerQuarter));
+				within(follow(m, together, place, engine, now, secondsPerQuarter, landed));
 			}
 			for (int m = 0; m < NUM_MODULES; ++m)
 				if (auto &lift = lifts[static_cast<std::size_t>(m)]; lift != NOTHING)
@@ -367,6 +471,8 @@ namespace instrument
 			part.risen = false;
 			part.idea = 0;
 		}
+		for (auto &entrance : entrances)
+			entrance.modules = 0;
 		standing = {};
 	}
 }

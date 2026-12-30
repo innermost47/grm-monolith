@@ -3,12 +3,9 @@
 // The strokes that Feel adds, as the artist meets them: tablas with a sparse rhythm that follow a sitar played by hand. They come as it
 // rises, go as it rests, are seen, can be kept, and the score never moves by itself.
 #include <cmath>
-#include <set>
-#include "support/SongStage.hpp"
+#include "support/TablaDuo.hpp"
 #include "support/TestPart.h"
 #include "core/DrumKit.h"
-#include "core/FeelReading.h"
-#include "core/LiveKeeper.h"
 #include "core/PhraseEdit.h"
 #include "core/PlayerLinks.h"
 
@@ -18,8 +15,6 @@ using namespace instrument;
 
 namespace
 {
-	constexpr int SITAR = 0, DAYAN = 2, BAYAN = 3;
-	constexpr double BAR = 2.0; // seconds, at 120
 	int failures = 0;
 
 	void check(bool condition, const char *what)
@@ -28,110 +23,10 @@ namespace
 		failures += !condition;
 	}
 
-	using Added = std::set<std::pair<int, int>>; // 960 to a quarter, key
-
-	struct Duo : SongStage
-	{
-		juce::AudioProcessorValueTreeState &state = processor->getAPVTS();
-		Duo()
-		{
-			auto &presets = processor->getPresetManager();
-			for (int i = 0; i < presets.programCount(); ++i)
-				if (PresetManager::titleOf(presets.programName(i)) == "Sitar and Tabla")
-					processor->edits().choosePreset(i);
-			for (int m = 0; m < NUM_MODULES; ++m)
-			{
-				const juce::String prefix("m" + juce::String(m + 1) + "_");
-				set(state, prefix + "keyboard", m == SITAR ? 1.0f : 0.0f);
-				set(state, prefix + "feel", m == DAYAN || m == BAYAN ? 1.0f : 0.0f);
-			}
-			auto timing = data.timing();
-			timing.tempo = 120.0f;
-			timing.meter = SequencerGrid::common;
-			data.setTiming(timing);
-			hands.settle(400);
-			wait(0.1);
-		}
-		static PatternId of(int track) { return {0, track, 0}; }
-		// What a hand wrote: a bar with the deep strokes on one, the answers on the other head.
-		void sparse()
-		{
-			for (int t = 0; t < NUM_MODULES; ++t)
-				data.resetPattern(of(t));
-			const auto put = [&](int track, int step, int key)
-			{
-				auto &one = data.steps(of(track))[static_cast<std::size_t>(step)];
-				one.note.store(key);
-				one.velocity.store(0.7f);
-				one.gate.store(true);
-			};
-			put(BAYAN, 0, 36);
-			put(DAYAN, 4, 38);
-			put(BAYAN, 8, 36);
-			put(DAYAN, 12, 38);
-			wait(0.05);
-		}
-		int struck(int module) const
-		{
-			int all = 0;
-			for (const auto count : processor->padStrokes(module))
-				all += static_cast<int>(count);
-			return all;
-		}
-		int struck() const { return struck(DAYAN) + struck(BAYAN); }
-		// Bars of music: the hand plays that hard and that fast, or rests.
-		void play(double bars, float force, double every = 0.125)
-		{
-			for (double t = 0.0; t < bars * BAR - 1.0e-6; t += every)
-			{
-				if (force <= 0.0f)
-				{
-					wait(every);
-					continue;
-				}
-				const int key = 60 + static_cast<int>(std::lround(t / every)) * 2 % 7;
-				hands.down(key, force);
-				wait(0.6 * every);
-				hands.up(key);
-				wait(0.4 * every);
-			}
-		}
-		int strokesIn(double bars, float force, double every = 0.125)
-		{
-			const int before = struck();
-			play(bars, force, every);
-			return struck() - before;
-		}
-		Added added(int track)
-		{
-			Added all;
-			for (const auto &one : processor->getLiveKeeper().shown(track))
-				all.insert({static_cast<int>(std::lround(one.at * 960.0)), one.key});
-			return all;
-		}
-		double fullness(int track) const { return FeelReading(state, data).effort(track).value_or(0.0); }
-		std::vector<StepValues> steps(int track) const { return stepsOf(data, of(track)); }
-		std::size_t written() const
-		{
-			std::size_t all = 0;
-			for (const int track : {DAYAN, BAYAN})
-				for (const auto &one : data.steps(of(track)))
-					all += one.gate.load() ? 1u : 0u;
-			return all;
-		}
-		void keep(int track)
-		{
-			processor->viewState().module.store(track);
-			wait(0.05);
-			press(*editor, ("m" + juce::String(track + 1) + "_pattern_keep").toRawUTF8());
-			wait(0.05);
-		}
-	};
-
 	// They come, they go, the score stays.
 	void rises(const char *picture)
 	{
-		Duo s;
+		TablaDuo s;
 		s.sparse();
 		const auto a = s.steps(DAYAN), b = s.steps(BAYAN);
 		s.playing(true);
@@ -180,7 +75,7 @@ namespace
 	// The same come back.
 	void returns()
 	{
-		Duo s;
+		TablaDuo s;
 		s.sparse();
 		set(s.state, "m3_feel_middle", 0.8f); // where its strokes stand when nobody plays harder than usual
 		set(s.state, "m4_feel_middle", 0.8f);
@@ -214,7 +109,7 @@ namespace
 			given += all.size();
 			for (const auto &one : all)
 				between += one.first % 240 != 0 ? 1u : 0u;
-			const auto phrase = s.data.phrases.get(Duo::of(track));
+			const auto phrase = s.data.phrases.get(TablaDuo::of(track));
 			if (phrase == nullptr || !phrase->enabled)
 				continue;
 			for (const auto &note : phrase->notes)
@@ -229,21 +124,21 @@ namespace
 		check(s.added(DAYAN).empty(), "it is a part of the score now: no longer shown as added");
 		s.processor->edits().move(false);
 		s.wait(0.05);
-		check(s.written() == 4 && !s.data.phrases.enabled(Duo::of(DAYAN)) && !s.data.phrases.enabled(Duo::of(BAYAN)), "one undo takes all of it away, and gives the steps back");
+		check(s.written() == 4 && !s.data.phrases.enabled(TablaDuo::of(DAYAN)) && !s.data.phrases.enabled(TablaDuo::of(BAYAN)), "one undo takes all of it away, and gives the steps back");
 	}
 
 	// On a roll, three for two too, and what is kept keeps its place.
 	void onRolls()
 	{
-		Duo s;
+		TablaDuo s;
 		s.sparse();
 		for (const int track : {DAYAN, BAYAN})
 		{
-			auto phrase = PhraseEdit::fromSteps(s.data.steps(Duo::of(track)), s.data.trackGrid(Duo::of(track)));
+			auto phrase = PhraseEdit::fromSteps(s.data.steps(TablaDuo::of(track)), s.data.trackGrid(TablaDuo::of(track)));
 			phrase.enabled = true;
 			phrase.length = phrase.loopEnd = 16.0;
-			phrase.notes = PhraseEdit::notesOf(s.data.steps(Duo::of(track)), s.data.trackGrid(Duo::of(track)), 16.0);
-			s.data.phrases.set(Duo::of(track), phrase);
+			phrase.notes = PhraseEdit::notesOf(s.data.steps(TablaDuo::of(track)), s.data.trackGrid(TablaDuo::of(track)), 16.0);
+			s.data.phrases.set(TablaDuo::of(track), phrase);
 			for (const char *what : {"middle", "max"})
 				set(s.state, "m" + juce::String(track + 1) + "_feel_" + what, 0.85f);
 		}
@@ -261,27 +156,27 @@ namespace
 			}
 		std::printf("    a roll of four bars at the fullest: %zu and %zu strokes added, %d between the steps\n", right.size(), left.size(), threes);
 		check(right.size() + left.size() >= 16 && free, "a roll is played round too, a stroke a beat at least");
-		const auto phrase = s.data.phrases.get(Duo::of(DAYAN));
+		const auto phrase = s.data.phrases.get(TablaDuo::of(DAYAN));
 		const auto before = phrase->notes.size();
 		s.playing(false);
 		s.wait(0.1);
 		const auto last = s.added(DAYAN);
 		s.keep(DAYAN);
-		check(s.data.phrases.get(Duo::of(DAYAN))->notes.size() == before + last.size(), "kept on a roll, all of them are written, three for two as well");
+		check(s.data.phrases.get(TablaDuo::of(DAYAN))->notes.size() == before + last.size(), "kept on a roll, all of them are written, three for two as well");
 		s.processor->edits().move(false);
 		s.wait(0.05);
-		check(s.data.phrases.get(Duo::of(DAYAN))->notes.size() == before, "and one undo gives the roll back");
+		check(s.data.phrases.get(TablaDuo::of(DAYAN))->notes.size() == before, "and one undo gives the roll back");
 	}
 
 	// A melody: passing notes in the key, in its silences.
 	void melody()
 	{
-		Duo s;
+		TablaDuo s;
 		s.data.setKey(2, 0);
 		s.sparse();
 		for (const int step : {0, 8})
 		{
-			auto &one = s.data.steps(Duo::of(SITAR))[static_cast<std::size_t>(step)];
+			auto &one = s.data.steps(TablaDuo::of(SITAR))[static_cast<std::size_t>(step)];
 			one.note.store(step == 0 ? 62 : 69);
 			one.velocity.store(0.7f);
 			one.gate.store(true);
@@ -312,7 +207,7 @@ namespace
 	// Two renderings of one project are the same, sample for sample.
 	std::vector<float> rendering(bool follows)
 	{
-		Duo s;
+		TablaDuo s;
 		s.sparse();
 		for (const char *what : {"m3_feel_middle", "m4_feel_middle"})
 			set(s.state, what, 0.65f);

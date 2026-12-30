@@ -4,8 +4,10 @@
 #include <array>
 #include "core/PhrasePlayer.h"
 #include "core/TripleBuffer.hpp"
+#include "models/DrumPad.hpp"
 #include "models/LiveStroke.hpp"
 #include "models/LiveTurn.hpp"
+#include "models/StrokeSpot.hpp"
 #include "models/WrittenStroke.hpp"
 
 namespace instrument
@@ -62,13 +64,29 @@ namespace instrument
 			LivePlan plan;
 		};
 
+		struct Entrance // of a musician whose track waits for its bar
+		{
+			unsigned modules = 0;
+			double start = 0.0; // of the bar that he plays in, quarters
+			double last = NOTHING;
+			int next = 0;
+			LivePlan plan; // its last stroke is the first beat that he leads to
+		};
+		using Spots = std::array<StrokeSpot, NUM_MODULES * DRUM_PADS>;
+
+		bool enters(const Engine &engine, int module) const;
+		unsigned entering(const Engine &engine, int module) const; // the modules that come in with it, under the same hands
+		double enter(int leader, unsigned modules, Engine &engine, const TransportState &transport, double ppq, double secondsPerQuarter); // quarters until the next one
+		bool land(int leader, Engine &engine, double ppq, double quartersOfAStep); // on the first beat, unless something is written there
+		int keyOf(int module) const; // the first that is written
+		int spotsOf(const Engine &engine, int leader, unsigned modules, Spots &spots) const; // from the deepest to the lightest, the wide heads before the narrow ones
 		bool locate(int track, double ppq, Place &place) const;
 		static bool drums(const Engine &engine, int module);
 		unsigned hands(const Engine &engine, int module, const Place &place, double ppq) const; // the modules that play this rhythm with it
 		void gather(const Engine &engine, int track, const Place &place, WrittenSheet &sheet) const;
 		void prepare(Part &part, const Engine &engine, int leader, unsigned modules, const Place &place, double ppq, double secondsPerQuarter);
 		void besides(Part &part, const Engine &engine, const Place &place, double ppq) const; // the track that the dice listen to
-		double follow(int leader, unsigned modules, const Place &place, Engine &engine, double ppq, double secondsPerQuarter); // quarters until the next one
+		double follow(int leader, unsigned modules, const Place &place, Engine &engine, double ppq, double secondsPerQuarter, bool landed); // quarters until the next one
 		bool isWritten(const LiveStroke &one, const Part &part) const; // since it was planned
 		void publish(const Part &part);
 		void forget(Part &part);
@@ -78,6 +96,7 @@ namespace instrument
 		PhrasePlayer &phrases;
 		std::array<Standing, SEQ_TRACKS> standing;
 		std::array<Part, NUM_MODULES> parts;
+		std::array<Entrance, NUM_MODULES> entrances;
 		std::array<double, NUM_MODULES> lifts{NOTHING, NOTHING, NOTHING, NOTHING}; // where in the song the hand leaves the stroke it added
 		std::array<TripleBuffer<LiveTurn>, NUM_MODULES> turns;
 		unsigned stamp = 0;

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include "core/CoreConstants.hpp"
 #include "core/FeelConstants.hpp"
+#include "core/FeelFigure.h"
 #include "models/AttackTrace.hpp"
 
 namespace instrument
@@ -40,6 +41,7 @@ namespace instrument
 				hand = {at, -1.0, beat, strength, key};
 			}
 			call = hand;
+			figure.add(beat, strength);
 			lettingGo = false;
 			if (key >= 0)
 				chord |= 1u << (key % OCTAVE_SEMITONES);
@@ -51,6 +53,7 @@ namespace instrument
 			if (hand.start != struck)
 				return;
 			hand.strength = std::max(hand.strength, strength);
+			figure.grow(strength);
 			if (call.start == hand.start)
 				call.strength = hand.strength;
 		}
@@ -77,12 +80,14 @@ namespace instrument
 		bool connected() const { return following; } // to the gesture before
 		bool resolving() const { return lettingGo; }
 		std::uint64_t stamp() const { return revision; }
+		const FeelFigure &heard() const { return figure; } // since the song started
 
 	private:
 		FeelListener(unsigned heard, std::uint64_t stamp) : others(heard), revision(stamp) {}
 		unsigned others = ~0u;
 		std::uint64_t revision = 0;
 		AttackMoment hand, call;
+		FeelFigure figure;
 		unsigned chord = 0, sources = 0;
 		bool following = false, lettingGo = false;
 	};

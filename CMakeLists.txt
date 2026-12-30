@@ -219,6 +219,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Groove.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HeadSpots.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LiveRhythm.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LiveEntry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Ornaments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlaceSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerHands.cpp

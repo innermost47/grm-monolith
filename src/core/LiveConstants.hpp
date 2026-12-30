@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 
-// The strokes that Feel adds. Choices, tuned by ear.
+// The strokes that Feel adds, and how it comes in. Choices, tuned by ear.
 namespace instrument::live
 {
 	constexpr double REACH_FROM = 0.30, REACH_SPAN = 0.66; // the last rank that is played (GrooveStroke), from as written to fullest
@@ -13,4 +13,11 @@ namespace instrument::live
 	constexpr double VARY = 0.12;						   // by how much their ranks move
 	constexpr double PASSING = 0.10;					   // a passing note comes later than a stroke would
 	constexpr double SHARE = 0.9, APART = 0.1, LEAST = 0.2; // steps: how long one lasts, how long before the next it ends, the shortest
+	// The entry: what makes a stroke an accent, against the loudest; how much later the softest strokes of the figure come; under so many
+	// strokes in a bar, it is no figure.
+	constexpr double ACCENT = 0.75, FIGURE = 0.45;
+	constexpr int LEAST_FIGURE = 3;
+	constexpr double ENTRY_FROM = 0.25, ENTRY_SPAN = 0.65;		// the last rank that is played, from a calm introduction to the fullest
+	constexpr double ENTRY_LEVEL = 0.8, ENTRY_SOFT = 0.55;		// of its last stroke; of it, where it starts from: it grows towards the first beat
+	constexpr float FAINTEST = 0.4f;							// of the strokes of a figure, against the loudest
 }
