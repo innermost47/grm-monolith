@@ -11,6 +11,7 @@ public:
 	ParamSwitch(UiContext &context, const juce::String &parameterId, juce::Colour accent);
 	void resized() override;
 	AnalogSwitch &getButton() { return button; }
+	bool isOn() const { return button.getToggleState(); }
 	int preferredWidth() const; // px, its name in full
 
 private:

@@ -11,14 +11,15 @@ public:
 	void advance(double elapsedSeconds, int place, double beatSeconds)
 	{
 		if (place != heard)
-			phase = 0.0;
+			since = 0.0;
 		else if (beatSeconds > 0.0)
-			phase = std::fmod(phase + elapsedSeconds / beatSeconds, 1.0);
+			since += elapsedSeconds / beatSeconds;
 		heard = place;
 	}
-	bool lit() const { return phase < 0.5; }
+	bool lit() const { return since - std::floor(since) < 0.5; }
+	double phase() const { return since < 1.0 ? since : 1.0; } // of the beat of the song, that waits for the next one
 
 private:
 	int heard = -1;
-	double phase = 0.0;
+	double since = 0.0; // beats
 };

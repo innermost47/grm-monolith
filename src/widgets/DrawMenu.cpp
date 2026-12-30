@@ -15,7 +15,7 @@ namespace
 }
 
 DrawMenu::DrawMenu(UiContext &context, int t)
-	: ui(context), track(t), button(ui::IconId::settings, {}, IconButton::Behaviour::momentary)
+	: ui(context), track(t), button(ui::IconId::diceRules, {}, IconButton::Behaviour::momentary)
 {
 	const juce::String prefix(ParameterRegistry::modulePrefix(t));
 	setName(prefix + "draw_rules");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/FeelEnergyTest.h"
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -124,6 +125,62 @@ namespace grmtest
 			return ok;
 		}
 
+		// How long half of the energy lasts once nobody plays.
+		double halving(Stage &stage)
+		{
+			const double from = stage.lift();
+			double passed = 0.0;
+			while (std::abs(stage.lift()) > 0.5 * std::abs(from) && passed < 60.0)
+			{
+				stage.wait(0.1);
+				passed += 0.1;
+			}
+			return passed;
+		}
+
+		bool wayBack()
+		{
+			bool ok = true;
+			double before = 0.0;
+			std::printf("    firm for so long, then half is lost in:");
+			for (const double climb : {0.7, 3.0, 8.0, 20.0, 60.0})
+			{
+				Stage stage;
+				stage.play(climb, 0.95f);
+				const double half = halving(stage);
+				std::printf("  %.1f s: %.1f s", climb, half);
+				ok &= half > before + 0.5;
+				before = half;
+			}
+			std::printf("\n");
+			ok = check(ok, "the longer the climb, the longer the way back");
+
+			// A burst in the middle of a long calm: it is heard at once, and leaves at once, whether the musician stops or goes on calmly.
+			Stage calm, still, firm;
+			for (auto *one : {&calm, &still})
+				one->play(60.0, 0.2f);
+			const double soft = calm.lift();
+			calm.play(0.34, 1.0f);
+			still.play(0.34, 1.0f);
+			const double burst = calm.lift();
+			calm.play(3.0, 0.2f);
+			still.wait(5.0);
+			firm.play(60.0, 0.95f);
+			const double long_ = firm.lift();
+			firm.wait(5.0);
+			std::printf("    calm %.2f, one burst %.2f, three seconds of calm later %.2f, or five of silence %.2f. After a long climb five of silence leave %.2f of %.2f\n", soft, burst, calm.lift(), still.lift(), firm.lift(), long_);
+			ok &= check(burst > soft + 0.5, "a burst after a long calm is heard");
+			ok &= check(calm.lift() < soft + 0.35 * (burst - soft), "and three seconds of calm forget it");
+			ok &= check(still.lift() < 0.35 * std::max(burst, 0.3) && firm.lift() > 0.85 * long_, "silence forgets it too, but not a long climb");
+
+			// Soft for long, the others stay soft for a while: they do not swell when the musician stops.
+			Stage hush;
+			hush.play(60.0, 0.1f);
+			const double quiet = hush.lift();
+			hush.wait(5.0);
+			return ok & check(quiet < -0.4 && hush.lift() < 0.8 * quiet, "a long soft phrase leaves them soft for a while");
+		}
+
 		bool glow()
 		{
 			Stage stage;
@@ -158,7 +215,7 @@ namespace grmtest
 			ok &= check(end < 0.05 && stage.stroke() > WRITTEN - 0.02f, "at last every stroke is as it was written");
 			ok &= check(kept > 0.6 && kept > lost + 0.1 && calmer.lift() < -0.4, "what was built up holds back the way down, then the soft phrase wins");
 			ok &= check(brief.lift() < 0.25 * little, "after three notes it comes back sooner");
-			return ok;
+			return ok & wayBack();
 		}
 
 		// Never a jump but on an accent, also when the musician comes back halfway down.
@@ -262,17 +319,49 @@ namespace grmtest
 		bool rests()
 		{
 			Stage stage;
-			stage->settleAt(FOLLOWER, -0.8);
+			stage->settleAt(FOLLOWER, -0.6);
 			stage.wait(40.0);
-			bool ok = check(std::abs(stage.lift() + 0.8) < 0.05 && std::abs(stage.lift(2)) < 1e-9, "beside a drone, a part comes to the level of the drone");
+			bool ok = check(std::abs(stage.lift() + 0.6) < 0.05 && std::abs(stage.lift(2)) < 1e-9, "beside a drone, a part comes to the level of the drone");
 			stage.play(8.0, 0.85f);
 			ok &= check(stage.lift() > 0.4, "and leaves it with the musician");
-			FeelManner flat;
-			flat.depth = 0.0;
-			Stage none(flat);
+			Stage none;
+			none->stretch(FOLLOWER, FeelRange::of(0.5, 0.5, 0.5));
 			none.play(8.0, 1.0f);
-			ok &= check(none.stroke() == WRITTEN, "without depth, the part as it is written");
+			ok &= check(none.stroke() == WRITTEN, "with no way to go, the part as it is written");
 			return ok;
+		}
+
+		// The three knobs of a module: where the energy stands, and the two ends it never leaves.
+		bool range()
+		{
+			const auto reached = [](FeelRange knobs, float force)
+			{
+				Stage stage;
+				stage->stretch(FOLLOWER, knobs);
+				stage.play(12.0, 0.5f);
+				stage.play(12.0, force, 8.0);
+				return std::pair(FeelRange::effort(stage.lift()), stage.stroke(0.5f));
+			};
+			bool ok = true;
+			for (const auto &[least, usual, most] : {std::array{0.15, 0.5, 0.85}, std::array{0.3, 0.6, 0.7}, std::array{0.6, 0.8, 0.98}, std::array{0.02, 0.1, 0.3}})
+			{
+				const auto knobs = FeelRange::of(least, usual, most);
+				const auto soft = reached(knobs, 0.05f), firm = reached(knobs, 1.0f);
+				Stage nobody;
+				nobody->stretch(FOLLOWER, knobs);
+				nobody.wait(2.0);
+				std::printf("    %.2f %.2f %.2f: soft %.2f, nobody %.2f, firm %.2f\n", least, usual, most, soft.first, FeelRange::effort(nobody.lift()), firm.first);
+				ok &= check(soft.first >= least - 1e-6 && soft.first < usual && firm.first <= most + 1e-6 && firm.first > usual, "each phrase stays between the least and the most");
+				ok &= check(firm.first > usual + 0.5 * (most - usual) && std::abs(FeelRange::effort(nobody.lift()) - usual) < 1e-6, "a firm one nears the most, and nobody at all leaves it in the middle");
+				ok &= check(std::abs(soft.second - soft.first) < 1e-3 && std::abs(firm.second - firm.first) < 1e-3, "a stroke written halfway is told by the knobs as it is");
+			}
+			const auto crossed = FeelRange::of(0.9, 0.4, 0.2);
+			ok &= check(crossed.low == crossed.middle && crossed.high == crossed.middle, "ends that a host pulls across the middle stop there");
+			Stage asleep;
+			asleep->stretch(FOLLOWER, FeelRange::of(0.02, 0.5, 0.85));
+			asleep->settleAt(FOLLOWER, -9.0);
+			asleep.wait(60.0);
+			return ok & check(FeelRange::effort(asleep.lift()) > 0.1, "a very soft drone does not make it mute");
 		}
 
 		bool steady()
@@ -306,6 +395,7 @@ namespace grmtest
 		ok &= sources();
 		ok &= scores();
 		ok &= rests();
+		ok &= range();
 		ok &= steady();
 		return ok;
 	}

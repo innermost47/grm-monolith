@@ -33,8 +33,6 @@ namespace instrument
 	struct ViewState
 	{
 		std::atomic<int> view{static_cast<int>(MainView::Overview)};
-		std::atomic<int> feelInput{0};
-		std::atomic<bool> feelFollows{true}; // the curves of Feel move with the music
 		std::atomic<bool> sequencer{true}, keyboard{false}, mixer{false}; // docked under the view
 		// Heights chosen for what is docked, px, 0 for the usual one: the sequencer with its lanes, with every track folded, with a phrase open, with one track in detail, the others.
 		std::atomic<int> stepsHeight{0}, linesHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};

@@ -16,9 +16,6 @@ namespace instrument
 		bool playsItself() const { return itself; } // a tanpura
 		StringSet set() const { return kind; }
 
-		static bool present(int soundingBody, bool followsNotes) { return soundingBody == GEOM_STRING && followsNotes; }
-		static bool isTanpura(bool present, int set) { return present && set == Tanpura; }
-
 	private:
 		bool strung = false, itself = false;
 		StringSet kind{};

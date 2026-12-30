@@ -21,6 +21,7 @@
 // a session keeps them (ViewMemory); the id of any parameter, with its value; preset (a factory name), play (seconds), frames (of the interface, with the sound that goes with them), width, height;
 // alone=1: as the standalone application, with a few projects behind it; unsaved=1: over a session that was never saved; project: the name of the last one; press: buttons, by their names, one after the other between commas; take: the note to take in an open phrase, by its rank; bars: of each track, between commas; scroll: the notches the
 // notes of an open phrase go up; drone=1: the first module plays a line; hand=1: chords as a hand plays them, brought to a grid.
+// plugged=0.5: a guitar of that peak plays in the first input, with play and frames.
 // hears=0.3: the Feel view as a source of that peak plays in the first input, closing its filter; named: the name of that input.
 // livePaint=1: compare a drawn line with live keys and pedal in the first roll.
 int main(int argc, char **argv)
@@ -108,20 +109,40 @@ int main(int argc, char **argv)
 	if (!options.getBoolAttribute("livePaint"))
 		data.phrases.set({0, 0}, phrase);
 
-	juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels()), 512);
+	juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels(), processor->getTotalNumInputChannels()), 512);
+	juce::int64 heard = 0;
 	const auto play = [&](double seconds)
 	{
 		juce::MidiBuffer midi;
 		for (int i = 0; i < static_cast<int>(seconds * 48000.0 / 512.0); ++i)
+		{
+			for (int k = 0; k < audio.getNumSamples() && options.hasAttribute("plugged"); ++k, ++heard) // plucked twice a second, louder and louder
+			{
+				const double since = std::fmod(static_cast<double>(heard) / 48000.0, 0.5), grows = juce::jmin(1.0, 0.3 + static_cast<double>(heard) / 480000.0);
+				audio.setSample(0, k, static_cast<float>(options.getDoubleAttribute("plugged") * grows * std::exp(-4.0 * since) * std::sin(1382.0 * since)));
+				audio.setSample(1, k, audio.getSample(0, k));
+			}
 			processor->processBlock(audio, midi);
+		}
 	};
 	for (int i = 0; i < options.getNumAttributes(); ++i)
 		if (auto *parameter = processor->getAPVTS().getParameter(options.getAttributeName(i)))
 			parameter->setValueNotifyingHost(parameter->convertTo0to1(options.getAttributeValue(i).getFloatValue()));
+	if (options.hasAttribute("plugged"))
+	{
+		auto layout = processor->getBusesLayout();
+		layout.inputBuses.getReference(0) = juce::AudioChannelSet::stereo();
+		if (!processor->setBusesLayout(layout))
+			std::printf("no input\n");
+		grmtest::editor::set(processor->getAPVTS(), instrument::ParameterRegistry::modulePrefix(instrument::place::FIRST_INPUT) + instrument::input::SOURCE, instrument::input::source(0, true));
+	}
 	if (options.hasAttribute("play")) // as it is after that many seconds of the sequence
 	{
 		processor->setRateAndBufferSizeDetails(48000.0, 512);
 		processor->prepareToPlay(48000.0, 512);
+		auto &monitor = processor->inputMonitor(); // the musician has said that no speaker feeds it back
+		monitor.connected("capture", monitor.revision());
+		monitor.choose(true);
 		play(0.1);
 		juce::Thread::sleep(1500); // the solver
 		data.isPlaying.store(true);

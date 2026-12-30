@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/ParameterRegistry.h"
+#include "core/FeelConstants.hpp"
 #include "core/ViewMemory.h"
 #include "models/LfoTarget.hpp"
 #include "support/EditorHarness.hpp"
@@ -56,6 +57,8 @@ int main(int argc, char **argv)
 		set(processor->getAPVTS(), prefix + "lfo_target", static_cast<float>(instrument::LfoPan));
 		set(processor->getAPVTS(), prefix + "lfo_depth", 0.5f);
 	}
+	for (int m = 1; m < instrument::NUM_MODULES; ++m) // the others follow the first one: all the petals live
+		set(processor->getAPVTS(), juce::String(instrument::ParameterRegistry::modulePrefix(m)) + instrument::feel::ON, 1.0f);
 	auto &data = processor->getSequencerData();
 	for (int track = 0; track < instrument::NUM_MODULES; ++track)
 		for (int step = track; step < 16; step += 3)
@@ -80,9 +83,14 @@ int main(int argc, char **argv)
 	double now = 100.0;
 	bool passed = true;
 	const std::pair<const char *, instrument::MainView> views[] = {{"Overview", instrument::MainView::Overview}, {"Focus", instrument::MainView::Focus},
-		{"Gestures", instrument::MainView::Gestures}, {"Room", instrument::MainView::Room}};
+		{"Gestures", instrument::MainView::Gestures}, {"Room", instrument::MainView::Room}, {"Feel", instrument::MainView::Feel}};
 	for (const auto &[name, which] : views)
 	{
+		if (which == instrument::MainView::Feel) // its flower as large as it gets with the sequencer under it
+		{
+			view.keyboard.store(false);
+			view.mixer.store(false);
+		}
 		showView(*processor, editor, which);
 		std::vector<double> costs;
 		double moving = 0.0, pixels = 0.0;

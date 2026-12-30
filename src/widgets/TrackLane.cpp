@@ -184,7 +184,7 @@ void TrackLane::refreshButtons()
 	this->written.setVisible(written);
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
-	loop.setVisible(!itself);
+	loop.setLoops(!itself);
 	if (curves != nullptr)
 		curves->setVisible(!itself && !written);
 	const bool heard = track.running.load() && data.isAudible(module);
@@ -407,7 +407,7 @@ void TrackLane::resized()
 		button->setBounds(row.removeFromLeft(each).withSizeKeepingCentre(each, each));
 		row.removeFromLeft(trackHead::BETWEEN);
 	}
-	ribbons.setBounds(getLocalBounds().withTrimmedLeft(patterns.getRight()).reduced(static_cast<int>(PAD), 4));
+	ribbons.setBounds(stepsArea().toNearestInt());
 }
 
 void TrackLane::mouseMove(const juce::MouseEvent &e)

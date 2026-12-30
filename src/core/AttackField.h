@@ -118,6 +118,7 @@ namespace instrument
 		}
 
 		void behave(const FeelManner &how) { manner = how; }
+		void stretch(int track, const FeelRange &range) { ranges[track] = range; }
 		// Where the strokes of a track settle when nobody leads: 0 as written, or beside a drone.
 		void settleAt(int track, double odds) { rests[track] = odds; }
 
@@ -269,8 +270,9 @@ namespace instrument
 		bool present(int track = ROOM) const { return active && hears(track) && listeners[track].present(now(), response, held); }
 
 		// How far from the written nuance the strokes of a track are carried, in odds of effort: 0 leaves them as they are.
-		double lift(int track = ROOM) const { return active && hears(track) ? manner.depth * energies[track].odds() : 0.0; }
-		const FeelEnergy &drive(int track = ROOM) const { return energies[track]; }
+		double lift(int track = ROOM) const { return active && hears(track) ? ranges[track].at(energies[track].odds()) : 0.0; }
+		// The same from 0 to 1, for an answer that is written nowhere.
+		double drive(int track = ROOM) const { return std::clamp(0.5 + 0.5 * lift(track) / feel::LIFT, 0.0, 1.0); }
 		const FeelSource &source(int s) const { return sources[s]; }
 		const FeelSource &score(int track) const { return scores[track]; }
 		const FeelHistory &past() const { return *history; }
@@ -330,11 +332,11 @@ namespace instrument
 					FeelEnergy::Call live, score;
 					for (int s = 0; s < SOURCES; ++s)
 						if (s != t)
-							live.add(sources[s].push(), sources[s].presence());
+							live.add(sources[s].push(), sources[s].presence(), sources[s].insists());
 					for (int s = 0; s < SEQ_TRACKS; ++s)
 						if (s != t)
-							score.add(scores[s].push(), scores[s].presence());
-					energies[t].step(dt, live, score, rests[t], manner);
+							score.add(scores[s].push(), scores[s].presence(), scores[s].insists());
+					energies[t].step(dt, live, score, ranges[t].restingAt(rests[t]), manner);
 				}
 				if (steps % (feel::ENERGY_RATE / FeelHistory::RATE) == 0)
 					remember();
@@ -412,10 +414,10 @@ namespace instrument
 		std::array<FeelSource, SEQ_TRACKS> scores{}; // what is written on each track
 		std::array<FeelEnergy, SEQ_TRACKS + 1> energies{};
 		std::array<double, SEQ_TRACKS + 1> rests{};
+		std::array<FeelRange, SEQ_TRACKS + 1> ranges{};
 		std::array<float, input::COUNT> levels{};
 		std::int64_t steps = 0;
 		FeelManner manner;
-		std::atomic<bool> forgetting{false};
 		std::array<FeelListener, SEQ_TRACKS + 1> listeners{};
 		std::uint64_t revision = 0;
 		bool active = false;

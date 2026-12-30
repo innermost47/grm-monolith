@@ -5,6 +5,7 @@
 #include "../PluginProcessor.h"
 #include "../core/ParameterRegistry.h"
 #include "../style/Theme.hpp"
+#include "BoundSlider.h"
 #include "TuneSlider.h"
 
 namespace
@@ -22,7 +23,7 @@ ParamKnob::ParamKnob(UiContext &context, const juce::String &parameterId, juce::
 	if (parameterId.endsWith("_pitch"))
 		slider = std::make_unique<TuneSlider>();
 	else
-		slider = std::make_unique<juce::Slider>(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox);
+		slider = std::make_unique<BoundSlider>();
 	slider->setName(parameterId);
 	slider->setColour(juce::Slider::rotarySliderFillColourId, colour);
 	link = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(ui.state, parameterId, *slider);
@@ -59,6 +60,12 @@ void ParamKnob::hold(bool on)
 		for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
 			if (id == juce::String(instrument::ParameterRegistry::modulePrefix(m) + instrument::ParameterRegistry::lfoTargetSuffix(t)))
 				ui.processor.getPhraseRecorder().hold(m, t, on);
+}
+
+void ParamKnob::setBound(std::function<double(double)> bound)
+{
+	if (auto *one = dynamic_cast<BoundSlider *>(slider.get()))
+		one->bound = std::move(bound);
 }
 
 void ParamKnob::setText(std::function<juce::String(double)> textOf)

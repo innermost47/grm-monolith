@@ -332,6 +332,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/topologies/VocalTractTopology.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/models/SequencerData.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/light/LightBoard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/light/LogosLine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/light/PetalCurve.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/light/PetalFigure.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/light/StrongModes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/light/PitchColour.cpp
 )
 
@@ -349,7 +353,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/ApvtsParameterSource.cpp
     src/core/AutoDice.cpp
     src/core/DicePads.cpp
-    src/core/DiceWave.cpp
+    src/core/FeelReading.cpp
     src/core/LoopWatch.cpp
     src/core/DrumKit.cpp
     src/core/MidiButtons.cpp
@@ -439,9 +443,20 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/Popover.cpp
     src/widgets/GestureTabs.cpp
     src/widgets/GesturesPage.cpp
-    src/widgets/FeelCalibration.cpp
+    src/widgets/FeelBoard.cpp
+    src/widgets/FeelInputBlock.cpp
+    src/widgets/FeelMandala.cpp
+    src/widgets/FeelModuleBlock.cpp
     src/widgets/FeelPage.cpp
-    src/widgets/FeelScope.cpp
+    src/widgets/FeelPetal.cpp
+    src/widgets/FeelPlan.cpp
+    src/widgets/InputHearing.cpp
+    src/widgets/InputPetal.cpp
+    src/widgets/ModulePetal.cpp
+    src/style/MandalaInlay.cpp
+    src/style/SoftOutline.cpp
+    src/style/Inlay.cpp
+    src/light/OrnamentFigure.cpp
     src/widgets/ModuleDisc.cpp
     src/widgets/ModuleFold.cpp
     src/widgets/IconButton.cpp
@@ -486,8 +501,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/ParamControl.cpp
     src/widgets/ParamKnob.cpp
     src/widgets/ParamMenu.cpp
-    src/widgets/ParamRange.cpp
-    src/widgets/RangeEnd.cpp
+    src/widgets/FeelOrnament.cpp
     src/widgets/ParamSwitch.cpp
     src/widgets/ParamValue.cpp
     src/widgets/SceneSelector.cpp

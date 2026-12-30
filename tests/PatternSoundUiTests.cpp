@@ -185,25 +185,23 @@ namespace
 
 		check(press(*s.editor, "m1_bar_more"), "lengthen the pattern by one page");
 		s.look();
-		press(*s.editor, "m1_dice_rides");
 		press(*s.editor, "m1_dice_joins");
 		s.click(4);
-		check(s.data.trackGrid(0).bars == 2 && s.data.drawOf(0).wave && !s.data.drawOf(0).joins &&
+		check(s.data.trackGrid(0).bars == 2 && !s.data.drawOf(0).joins &&
 			  !s.data.isEdited(s.data.shown(0)), "a blank pattern borrows length and dice but no notes");
 		s.click(1);
 		s.click(4);
-		check(s.data.trackGrid(0).bars == 1 && !s.data.drawOf(0).wave && s.data.drawOf(0).joins, "still blank, it follows a different parent");
+		check(s.data.trackGrid(0).bars == 1 && s.data.drawOf(0).joins, "still blank, it follows a different parent");
 		s.click(0);
 		s.click(4);
 		s.write({0, 0, 4});
 		press(*s.editor, "m1_bar_less");
 		s.look();
-		press(*s.editor, "m1_dice_rides");
 		press(*s.editor, "m1_dice_joins");
 		s.click(0);
-		check(s.data.trackGrid(0).bars == 2 && s.data.drawOf(0).wave && !s.data.drawOf(0).joins, "the parent keeps its own length and dice");
+		check(s.data.trackGrid(0).bars == 2 && !s.data.drawOf(0).joins, "the parent keeps its own length and dice");
 		s.click(4);
-		check(s.data.trackGrid(0).bars == 1 && !s.data.drawOf(0).wave && s.data.drawOf(0).joins, "the written child now keeps its own settings");
+		check(s.data.trackGrid(0).bars == 1 && s.data.drawOf(0).joins, "the written child now keeps its own settings");
 		s.click(0);
 
 		// Place and player.
@@ -567,11 +565,11 @@ namespace
 		s.turn("m1_key_low", NOTE);
 		s.turn("m1_key_high", NOTE);
 		s.turn("m1_sequencer", 0.0f);
-		s.turn("m1_dice_intensity", 0.23f);
+		s.turn("m1_feel_middle", 0.23f);
 		s.click(1);
 		s.turn("m1_key_low", NOTE + 1);
 		s.turn("m1_key_high", NOTE + 1);
-		s.turn("m1_dice_intensity", 0.88f);
+		s.turn("m1_feel_middle", 0.88f);
 		s.take("Ney", 2);
 		s.processor->edits().changeSound([&] { s.processor->nameInstrument(0, {"Old piano", ModuleInstrument::id([&](const std::string &suffix) { return s.read("m1_" + juce::String(suffix)); })}); });
 		s.look();
@@ -582,12 +580,12 @@ namespace
 		again.processor->setStateInformation(session.getData(), static_cast<int>(session.getSize()));
 		again.look(120);
 		check(again.data.shown(0).pattern == 1 && again.inHand() == "Old piano" && again.is("m1_pitch", 12.0f) && again.of(0) == "Sitar", "saved and opened again: each pattern has its instrument, under its name");
-		check(again.is("m1_key_low", NOTE + 1) && again.is("m1_key_high", NOTE + 1) && again.is("m1_dice_intensity", 0.88f) &&
-			  again.is("m1_sequencer", 1.0f), "the second pattern has its trigger key, intensity and sequencer");
+		check(again.is("m1_key_low", NOTE + 1) && again.is("m1_key_high", NOTE + 1) && again.is("m1_feel_middle", 0.88f) &&
+			  again.is("m1_sequencer", 1.0f), "the second pattern has its trigger key, Feel and sequencer");
 		again.click(0);
-		check(again.is("m1_key_low", NOTE) && again.is("m1_key_high", NOTE) && again.is("m1_dice_intensity", 0.23f) &&
+		check(again.is("m1_key_low", NOTE) && again.is("m1_key_high", NOTE) && again.is("m1_feel_middle", 0.23f) &&
 			  again.is("m1_sequencer", 0.0f) && again.is("m1_pan", -0.65f) && again.is("m1_distance", 2.75f),
-			  "the first pattern restores its trigger, player, dice and place after a session round trip");
+			  "the first pattern restores its trigger, player, Feel and place after a session round trip");
 		check(again.inHand() == "Sitar" && !again.is("m1_pitch", 12.0f) && again.of(1) == "Old piano", "the one that was not in sight too");
 		bool same = true;
 		const auto before = s.data.sounds.get(0), after = again.data.sounds.get(0);

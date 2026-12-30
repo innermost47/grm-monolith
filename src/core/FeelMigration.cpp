@@ -3,33 +3,49 @@
 #include "core/FeelMigration.h"
 #include "core/FeelConstants.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/PlaceConstants.hpp"
 #include "core/SavedParameters.h"
 
 namespace instrument
 {
 	void FeelMigration::bringOver(juce::XmlElement &parameters, juce::XmlElement *sequencer)
 	{
-		if (sequencer == nullptr || !sequencer->getBoolAttribute(feel::ON))
+		if (sequencer == nullptr)
 			return;
+		constexpr unsigned EVERY_MODULE = (1u << NUM_MODULES) - 1u;
+		const unsigned modules = sequencer->getBoolAttribute(feel::ON) ? EVERY_MODULE : riding(*sequencer);
 		sequencer->removeAttribute(feel::ON);
-		open(parameters);
-		openAll(*sequencer);
+		if (modules == 0)
+			return;
+		open(parameters, modules);
+		openAll(*sequencer, modules);
 	}
 
-	void FeelMigration::open(juce::XmlElement &sound)
+	unsigned FeelMigration::riding(const juce::XmlElement &sequencer)
+	{
+		unsigned modules = 0;
+		for (const auto *child : sequencer.getChildIterator())
+			if (!child->hasTagName("TRACK"))
+				modules |= riding(*child);
+			else if (const int track = child->getIntAttribute("index", -1); place::isModule(track) && child->getBoolAttribute("wave"))
+				modules |= 1u << track;
+		return modules;
+	}
+
+	void FeelMigration::open(juce::XmlElement &sound, unsigned modules)
 	{
 		SavedParameters saved(sound);
 		for (int m = 0; m < NUM_MODULES; ++m)
-			if (const auto id = juce::String(ParameterRegistry::modulePrefix(m)) + feel::ON; saved.find(id) == nullptr)
+			if (const auto id = juce::String(ParameterRegistry::modulePrefix(m)) + feel::ON; (modules >> m & 1u) != 0 && saved.find(id) == nullptr)
 				saved.add(id, 1.0);
 	}
 
-	void FeelMigration::openAll(juce::XmlElement &parent)
+	void FeelMigration::openAll(juce::XmlElement &parent, unsigned modules)
 	{
 		for (auto *child : parent.getChildIterator())
 			if (child->hasTagName("SOUND") || child->hasTagName("INSTRUMENT"))
-				open(*child);
+				open(*child, modules);
 			else
-				openAll(*child);
+				openAll(*child, modules);
 	}
 }

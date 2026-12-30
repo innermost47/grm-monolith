@@ -89,7 +89,7 @@ void MidiButtonMenu::show(UiContext &ui, juce::Component &target, juce::Rectangl
 
 void MidiButtonMenu::attach(UiContext &ui, IconButton &button, int which)
 {
-	if (midibutton::isDice(which) || which == midibutton::WaveRest)
+	if (midibutton::isDice(which))
 		button.watchStrikes(ui.frames, ui.processor.getMidiLearnManager().buttons().strikes(which));
 	button.onMenu = [&ui, &button, which] { show(ui, button, button.getLocalBounds(), which); };
 	button.moreTip = [&ui, which] { return tip(ui, which); };

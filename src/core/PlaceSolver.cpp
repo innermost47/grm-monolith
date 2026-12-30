@@ -9,14 +9,22 @@
 #include "core/KeyRangeConstants.hpp"
 #include "core/InputConstants.hpp"
 #include "core/MixerConstants.hpp"
+#include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/StringRules.hpp"
 
 namespace instrument
 {
 	namespace
 	{
 		int whole(const Settings &s, const std::string &id, int fallback = 0) { return static_cast<int>(std::lround(s.get(id, static_cast<float>(fallback)))); }
+
+		bool isTanpura(const Settings &s, const std::string &p)
+		{
+			const int body = power::soundingBody(s.get(p + power::ID, 1.0f), whole(s, p + "geom"));
+			return strings::isTanpura(strings::present(body, whole(s, p + "keytrack") != 0), whole(s, p + "string_set"));
+		}
 	}
 
 	void PlaceSolver::read(const Settings &s, const std::string &p, PlaceParams &place)
@@ -25,8 +33,9 @@ namespace instrument
 		std::tie(place.lowKey, place.highKey) = std::minmax(whole(s, p + keyrange::LOW_ID), whole(s, p + keyrange::HIGH_ID));
 		place.keyShift = OCTAVE_SEMITONES * (whole(s, p + keyrange::OCTAVE_ID) - keyrange::OCTAVES);
 		place.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
-		place.feel = s.get(p + feel::ON, 0.0f) >= 0.5f;
+		place.feel = s.get(p + feel::ON, 0.0f) >= 0.5f && !isTanpura(s, p); // it keeps its own turn
 		place.fillsBlank = s.get(p + feel::BLANK, 0.0f) >= 0.5f;
+		place.feelRange = FeelRange::of(s.get(p + feel::LEAST_ID, feel::LEAST), s.get(p + feel::MIDDLE_ID, 0.5f), s.get(p + feel::MOST_ID, feel::MOST));
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
 		place.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
 		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;

@@ -51,7 +51,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GrmMonolithAudioProcessor::c
 				def.name,
 				range,
 				def.defaultValue,
-				juce::AudioParameterFloatAttributes().withLabel(def.unit)));
+				juce::AudioParameterFloatAttributes().withLabel(def.unit).withAutomatable(!def.retired)));
 		}
 	}
 	return { params.begin(), params.end() };

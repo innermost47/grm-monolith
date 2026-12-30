@@ -13,6 +13,7 @@
 #include "models/ExciterType.hpp"
 #include "models/ModuleGeom.hpp"
 #include "support/EditorHarness.hpp"
+#include "widgets/FeelBoard.h"
 #include "widgets/GesturePicker.h"
 #include "widgets/PadSettings.h"
 #include "widgets/RoomKeyView.h"
@@ -50,7 +51,7 @@ namespace
 	};
 
 	bool allGoBack = true; // a double-click on any slider gives its usual value
-	bool gathered = true;  // the switches stand together under the knobs, each with its name in full
+	bool gathered = true;  // the switches stand together under the knobs, beside them in Feel, each with its name in full
 
 	void checkSwitch(const juce::Component &parent, const ParamSwitch &lever)
 	{
@@ -62,7 +63,7 @@ namespace
 		if (lever.getWidth() < lever.preferredWidth() || !parent.getLocalBounds().contains(lever.getBounds()))
 			complain("is cut");
 		for (const auto *other : parent.getChildren())
-			if (dynamic_cast<const ParamKnob *>(other) != nullptr && other->isVisible() && other->getY() < lever.getBottom() && lever.getY() < other->getBottom())
+			if (dynamic_cast<const FeelModuleBlock *>(&parent) == nullptr && dynamic_cast<const FeelBoard *>(&parent) == nullptr && dynamic_cast<const ParamKnob *>(other) != nullptr && other->isVisible() && other->getY() < lever.getBottom() && lever.getY() < other->getBottom())
 				return complain("stands among the knobs");
 	}
 
@@ -112,12 +113,7 @@ int main()
 	GrmMonolithPluginEditor editor(*processor);
 	auto &view = processor->viewState();
 	std::set<juce::String> seen;
-	// The lower end of intensity is reachable only while the track rides the wave.
 	frames(editor);
-	if (!press(editor, "m1_dice_rides"))
-		return missing(__LINE__);
-	gather(editor, seen);
-	press(editor, "m1_dice_rides");
 	view.sequencer.store(false); // room for whole panels
 	bool alone = true;
 	const auto look = [&](MainView which) {
@@ -191,11 +187,23 @@ int main()
 		gather(editor, seen);
 		showView(*processor, editor, MainView::Overview); // a view reads the chosen module when it is made
 	}
-	for (auto which : {MainView::Gestures, MainView::Look})
+	for (auto which : {MainView::Gestures, MainView::Look, MainView::Feel})
 		look(which);
 
+	// The four inputs are alike too: the last one, in the mixer and in Feel.
+	view.module.store(0);
+	view.choosePlace(place::COUNT - 1);
+	view.mixer.store(true);
+	{
+		GrmMonolithPluginEditor another(*processor); // a mixer opens on the chosen strip
+		frames(another);
+		gather(another, seen);
+	}
+	view.mixer.store(false);
+
 	// Kept for the sessions of older versions only: the organs of the mouth and the scale of each module took their place.
-	std::set<juce::String> gone{"m1_lip_mouth", "m1_lip_amount", "m1_lip_vowel", "m1_lip_didj", "m1_lip_phonation"};
+	// The source of an input is picked in a menu (MixerUi).
+	std::set<juce::String> gone{"m10_source", "m1_lip_mouth", "m1_lip_amount", "m1_lip_vowel", "m1_lip_didj", "m1_lip_phonation"};
 	for (int d = 0; d < OCTAVE_SEMITONES; ++d)
 		gone.insert(juce::String(temperament::degreeId(d))); // one scale for all, now one for each
 	int lost = 0;
@@ -205,7 +213,7 @@ int main()
 		const bool other = id.length() > 2 && id[0] == 'm' && id[2] == '_' && id[1] != '1'; // the four modules are alike
 		if (id == SEQ_MIDI_MODE_ID && named<juce::Component>(editor, "Keys play")) // the two words of the top bar
 			continue;
-		if (other || seen.count(id) != 0 || gone.count(id) != 0)
+		if (def.retired || other || seen.count(id) != 0 || gone.count(id) != 0)
 			continue;
 		std::printf("  no place for %s\n", id.toRawUTF8());
 		++lost;

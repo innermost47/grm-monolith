@@ -579,6 +579,8 @@ namespace instrument
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 					listening |= model.place(t).feel ? 1u << t : 0u;
 				feel->listen(listening);
+				for (int t = 0; t < SEQ_TRACKS; ++t)
+					feel->stretch(t, model.place(t).feelRange);
 			}
 			feel->behave(model.feel);
 			feel->begin(transport, sampleRate);
@@ -839,7 +841,7 @@ namespace instrument
 		// without imposing a second clock or waiting for the next peak.
 		if (r.key >= 0)
 			liftReply(t);
-		const float strength = static_cast<float>(drive * std::sqrt(feel->drive(t).level()));
+		const float strength = static_cast<float>(drive * std::sqrt(feel->drive(t)));
 		r.previous = r.key = note;
 		r.effort += strength * strength;
 		r.remaining = length;

@@ -7,11 +7,11 @@
 
 namespace
 {
-	constexpr int GAP = 5, AFTER_NAME = 2, MOST_BUTTON = 24, MOST_DIAL = 34, PAD = 8; // px
+	constexpr int GAP = 5, AFTER_NAME = 2, MOST_BUTTON = 24, MOST_DIAL = 40, PAD = 8; // px
 	constexpr float CORNER = 10.0f, EDGE = 1.5f;
 }
 
-TrackLine::TrackLine(UiContext &context, int m, StepSheet &shared) : ui(context), module(m), fold(context, m, FoldButton::Track::Folded), switches(context, m), patterns(context, m, shared.clipboard), glance(context, m, shared), dial(ui::moduleColour(m)), ribbons(context, m)
+TrackLine::TrackLine(UiContext &context, int m, StepSheet &shared) : ui(context), module(m), fold(context, m, FoldButton::Track::Folded), switches(context, m), patterns(context, m, shared.clipboard), glance(context, m, shared), dial(context, m), ribbons(context, m)
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "line");
 	setWantsKeyboardFocus(true); // for the shortcuts, which the sequencer hears
@@ -37,7 +37,6 @@ void TrackLine::refresh()
 	shown = ui.modules.version();
 	itself = ui.modules.of(module).playsItself();
 	glance.setVisible(!itself);
-	dial.setVisible(!itself);
 	ribbons.setVisible(itself);
 	repaint();
 }
@@ -48,8 +47,7 @@ void TrackLine::frame(double)
 		refresh();
 	if (const bool now = ui.view.module.load() == module; std::exchange(chosen, now) != now)
 		repaint();
-	if (dial.isVisible())
-		dial.show(glance.face());
+	dial.show(itself ? instrument::LoopFace{0} : glance.face());
 }
 
 void TrackLine::resized()
@@ -63,8 +61,8 @@ void TrackLine::resized()
 	switches.setBounds(head.removeFromRight(TrackSwitches::widthFor(side)).withSizeKeepingCentre(TrackSwitches::widthFor(side), side));
 	fold.setBounds(getLocalBounds().withRight(switches.getX() - GAP));
 	patterns.setBounds(area.removeFromLeft(trackHead::patternsWidth(getWidth())).reduced(0, 3));
-	ribbons.setBounds(area.withTrimmedLeft(PAD).withRight(getWidth() - PAD).reduced(0, 3));
 	glance.setBounds(area.withTrimmedLeft(PAD).withTrimmedRight(PAD));
+	ribbons.setBounds(glance.getBounds().reduced(0, 3)); // its time runs above that of the others
 }
 
 void TrackLine::paint(juce::Graphics &g)

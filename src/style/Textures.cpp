@@ -109,6 +109,14 @@ void Textures::lay(juce::Graphics &g, const juce::Image &texture, float strength
 	g.fillAll();
 }
 
+void Textures::fillPath(juce::Graphics &g, const juce::Path &path, juce::Colour colour, const juce::Image &texture)
+{
+	g.setColour(colour);
+	g.fillPath(path);
+	g.setTiledImageFill(texture, 0, 0, Skins::current().matter);
+	g.fillPath(path);
+}
+
 void Textures::fillPanel(juce::Graphics &g, juce::Rectangle<float> bounds, juce::Colour colour, const juce::Image &texture, float corner)
 {
 	g.setColour(colour);

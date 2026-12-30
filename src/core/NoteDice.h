@@ -10,7 +10,7 @@ namespace instrument
 {
 	// The dice: notes drawn at random on a track, in the key of the sequencer, or among the strokes of a drum. They write its steps, or the
 	// notes of its phrase, whose curves stay. The tracks that follow it are drawn after it (DrawPlan); one undo takes everything back. Each hears
-	// all the others and leaves them room, and is as intense as its knob or the wave says (DiceWave).
+	// all the others and leaves them room, and is as intense as Feel has it (DiceHand).
 	// It writes over whatever is there and never asks, so that nothing stops who plays: one undo gives it back. On the thread of the interface, window or not.
 	class NoteDice
 	{

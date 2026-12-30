@@ -23,7 +23,7 @@
 #endif
 #include "core/AutoDice.h"
 #include "core/DicePads.h"
-#include "core/DiceWave.h"
+#include "core/DiceHand.h"
 #include "core/MidiLearnManager.h"
 #include "core/SceneSoundSwitch.h"
 #include "core/RollLender.h"
@@ -74,7 +74,7 @@ public:
 	instrument::Preferences &preferences() { return choices; }
 	instrument::EditHistory& edits() { return history; }
 	instrument::DicePads& dicePads() { return dice; }
-	instrument::DiceWave& diceWave() { return wave; }
+	instrument::DiceHand& diceHand() { return thrower; }
 	instrument::AutoDice& autoDice() { return selfDice; }
 	instrument::ViewState& viewState() { return view; }
 	instrument::ScreenKeys& screenKeys() { return windowKeys; }
@@ -162,8 +162,8 @@ private:
 	instrument::MidiLearnManager midiLearn;
 	instrument::MidiDeck deck{sequencer, view, midiLearn.buttons()};
 	instrument::DicePads dice{*this, deck};
-	instrument::DiceWave wave{apvts, sequencer};
-	instrument::AutoDice selfDice{*this, wave};
+	instrument::DiceHand thrower{apvts, sequencer};
+	instrument::AutoDice selfDice{*this, thrower};
 	instrument::MidiMerge<instrument::MidiRoutes::SOURCES> arriving; // what each source sends in a block
 	bool rolling = false;											  // the transport, in the last block
 	instrument::ModuleSounds moduleSounds;

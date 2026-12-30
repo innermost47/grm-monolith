@@ -581,14 +581,14 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
 				p.push_back(ParamDef::Float(modulePrefix(i) + dice::INTENSITY_ID, "Dice Intensity", 0.0f, 1.0f, 0.5f, ""));
-				p.back().session = true;
+				p.back().session = p.back().retired = true;
 			}
-			p.push_back(ParamDef::LogFloat(dice::WAVE_ID, "Dice Wave", dice::LEAST_WAVE, dice::MOST_WAVE, dice::USUAL_WAVE, "throws"));
-			p.back().session = true;
+			p.push_back(ParamDef::LogFloat(dice::WAVE_ID, "Dice Wave", 2.0f, 32.0f, 8.0f, "throws"));
+			p.back().session = p.back().retired = true;
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
-				p.push_back(ParamDef::Float(modulePrefix(i) + dice::FLOOR_ID, "Dice Lowest", 0.0f, 1.0f, dice::USUAL_FLOOR, ""));
-				p.back().session = true;
+				p.push_back(ParamDef::Float(modulePrefix(i) + dice::FLOOR_ID, "Dice Lowest", 0.0f, 1.0f, 0.15f, ""));
+				p.back().session = p.back().retired = true;
 			}
 			std::vector<std::string> sources{"Off"};
 			for (int c = 1; c <= input::CHANNELS; ++c)
@@ -640,10 +640,20 @@ namespace instrument
 				p.push_back(ParamDef::Float(feel::REACTION_ID, "Reaction", 0.2f, 6.0f, static_cast<float>(feel::REACTION), "s"));
 				p.push_back(ParamDef::Float(feel::AFTERGLOW_ID, "Afterglow", 1.0f, 60.0f, static_cast<float>(feel::MOMENTUM), "s"));
 				p.push_back(ParamDef::Float(feel::DEPTH_ID, "Depth", 0.0f, 1.5f, 1.0f, ""));
+				p.back().retired = true;
 				p.push_back(ParamDef::Bool(feel::REST_ID, "Rests On The Drone", true));
 				p.push_back(ParamDef::Bool(feel::LEARNS_ID, "Learns The Touch", true));
 				for (auto i = first; i < p.size(); ++i)
 					p[i].session = true;
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto first = p.size();
+				p.push_back(ParamDef::Float(modulePrefix(i) + feel::LEAST_ID, "Feel Min", 0.02f, 0.98f, feel::LEAST, ""));
+				p.push_back(ParamDef::Float(modulePrefix(i) + feel::MIDDLE_ID, "Feel Middle", 0.02f, 0.98f, 0.5f, ""));
+				p.push_back(ParamDef::Float(modulePrefix(i) + feel::MOST_ID, "Feel Max", 0.02f, 0.98f, feel::MOST, ""));
+				for (auto j = first; j < p.size(); ++j)
+					p[j].session = true;
 			}
 			return p;
 		}();

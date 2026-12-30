@@ -22,6 +22,7 @@ public:
 	std::function<void(instrument::ClipAct, bool all)> onClip; // on the page shown, or on every one
 	std::function<bool()> canPaste;
 	LoopDial &getDial() { return dial; }
+	void setLoops(bool wanted); // off, a tanpura that plays by itself: only its ornament
 
 	void resized() override;
 
@@ -46,6 +47,7 @@ private:
 	IconButton less, more, previous, next;
 	instrument::SequencerGrid grid{};
 	int firstStep = 0, playing = -1;
+	bool loops = true;
 	instrument::PatternId shown;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LaneLoop)
 };

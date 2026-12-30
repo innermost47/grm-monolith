@@ -12,12 +12,12 @@ using instrument::TrackBars;
 
 namespace
 {
-	constexpr int GAP = 2, BUTTON = 18, DIAL = 38, TOP = 5;
+	constexpr int GAP = 2, BUTTON = 18, DIAL = 56, TOP = 5;
 	enum Item { Repeat = 1, Remove, Copy, Cut, Paste, Duplicate, CopyAll, Length }; // then a line for each length
 }
 
 LaneLoop::LaneLoop(UiContext &context, int t, LanePhrase &written)
-	: ui(context), data(context.processor.getSequencerData()), track(t), phrase(written), dial(ui::moduleColour(t)),
+	: ui(context), data(context.processor.getSequencerData()), track(t), phrase(written), dial(context, t),
 	  less(ui::IconId::minus, "One bar less, on this track alone. Its music comes back when the track grows."), more(ui::IconId::plus, "One bar more, on this track alone"),
 	  previous(ui::IconId::caretLeft, "Previous page"), next(ui::IconId::caretRight, "Next page")
 {
@@ -42,6 +42,15 @@ LaneLoop::LaneLoop(UiContext &context, int t, LanePhrase &written)
 }
 
 LaneLoop::~LaneLoop() { ui.frames.remove(this); }
+
+void LaneLoop::setLoops(bool wanted)
+{
+	if (std::exchange(loops, wanted) == wanted)
+		return;
+	setInterceptsMouseClicks(loops, loops);
+	for (auto *button : {&less, &more, &previous, &next})
+		button->setVisible(loops);
+}
 
 void LaneLoop::showStep(int step)
 {
@@ -68,6 +77,8 @@ instrument::LoopFace LaneLoop::stepsFace(int step) const
 
 void LaneLoop::frame(double)
 {
+	if (!loops)
+		return dial.show({0});
 	const auto now = data.trackGrid(track);
 	const auto pattern = data.shown(track);
 	if (const bool another = std::exchange(shown, pattern) != pattern; another || now != grid)

@@ -29,7 +29,7 @@ LaneDrone::LaneDrone(UiContext &context, int m) : ui(context), module(m), past(K
 
 LaneDrone::~LaneDrone() { ui.frames.remove(this); }
 
-int LaneDrone::columns() const { return juce::jlimit(2, static_cast<int>(past.size()), static_cast<int>((static_cast<float>(getWidth()) - NAMES - END) / COLUMN) + 1); }
+int LaneDrone::columns() const { return juce::jlimit(2, static_cast<int>(past.size()), static_cast<int>((static_cast<float>(getWidth()) - END) / COLUMN) + 1); }
 
 void LaneDrone::frame(double elapsed)
 {
@@ -84,7 +84,7 @@ void LaneDrone::paint(juce::Graphics &g)
 	for (int s = 0; s < STRINGS; ++s)
 	{
 		const float middle = line(s), sounds = now[static_cast<std::size_t>(s)];
-		g.setGradientFill(juce::ColourGradient::horizontal(ink.withAlpha(OLDEST), NAMES, ink, right));
+		g.setGradientFill(juce::ColourGradient::horizontal(ink.withAlpha(OLDEST), room < WRITTEN_FROM ? 0.0f : NAMES, ink, right));
 		g.fillPath(ribbon(s));
 		const float drop = juce::jmin(END, DROP + REST + WIDEST * room * sounds);
 		g.setColour(ink.brighter(0.5f * sounds));

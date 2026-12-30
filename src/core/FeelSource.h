@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 #include "core/FeelConstants.hpp"
+#include "models/FeelRange.hpp"
 
 namespace instrument
 {
@@ -22,15 +23,11 @@ namespace instrument
 			double phrase;		// how long a stroke is remembered, in seconds
 			double indifference; // moves smaller than this say nothing
 		};
-		static constexpr Kind HANDS{0.6, 60.0, 0.5, 0.6, feel::PHRASE, 0.0}, SOUND{0.35, 60.0, 0.5, 0.6, feel::PHRASE, 0.0},
+		static constexpr Kind HANDS{0.6, 60.0, 0.5, 0.6, feel::PHRASE, 0.0}, SOUND{0.35, 6.0, 1.0, 0.6, feel::PHRASE, 0.0},
 			SCORE{0.6, 0.0, 1.0, 0.0, 3.0 * feel::PHRASE, 0.3};
 
-		static double odds(double effort)
-		{
-			const double e = std::clamp(effort, 0.01, 0.99);
-			return std::log(e / (1.0 - e));
-		}
-		static double effort(double odds) { return 1.0 / (1.0 + std::exp(-odds)); }
+		static double odds(double effort) { return FeelRange::odds(effort); }
+		static double effort(double odds) { return FeelRange::effort(odds); }
 
 		explicit FeelSource(const Kind &its = HANDS) : kind(its), expected(odds(its.usual)), usual(expected), known(its.mass) {}
 
@@ -38,7 +35,7 @@ namespace instrument
 		// A new Play: the phrase is over, the habits stay.
 		void rest()
 		{
-			weight = mean = strokes = heard = last = 0.0;
+			weight = mean = strokes = heard = last = quiet = 0.0;
 			struck = -1.0;
 			drift = 0.0;
 			sounding = false;
@@ -60,6 +57,7 @@ namespace instrument
 			strokes = strokes * fading + 1.0;
 			heard = heard * fading + gap;
 			struck = at;
+			quiet = 0.0;
 			ground = weight > feel::BREATH ? std::max(mean, baseline()) : baseline();
 			told = false;
 			last = now;
@@ -76,7 +74,9 @@ namespace instrument
 		// is loud, and says nothing.
 		void step(double dt, bool held, double level, bool learns)
 		{
-			weight *= std::exp(-dt / (held ? feel::HELD * kind.phrase : kind.phrase));
+			const double kept = held ? feel::HELD * kind.phrase : kind.phrase;
+			weight *= std::exp(-dt / kept);
+			quiet += dt * kind.phrase / kept;
 			if (learns && weight > feel::BREATH)
 				busy *= std::exp(dt / feel::LEARNING * std::log(pace() / busy));
 			if (level <= 0.0)
@@ -93,6 +93,8 @@ namespace instrument
 			if (news <= 0.0)
 				return;
 			weight += news;
+			if (moved > feel::SWELLING)
+				quiet = 0.0;
 			mean += news / weight * (now - mean);
 		}
 
@@ -108,6 +110,8 @@ namespace instrument
 		bool standsOut(double by) { return !told && last - ground > by && !std::exchange(told, true); }
 		// 1 while a phrase goes on, then it fades. A source that is silent measures nothing: it does not say zero.
 		double presence() const { return std::min(1.0, weight / feel::BREATH); }
+		// The same for one whose energy nothing holds: a breath, no longer.
+		double insists() const { return presence() * std::exp(-std::max(0.0, quiet - kind.phrase) / (feel::LETTING_GO * kind.phrase)); }
 		double habit() const { return usual; }
 
 	private:
@@ -133,6 +137,7 @@ namespace instrument
 		double expected, usual, known; // the habit, in odds, and how sure of it
 		double weight = 0.0, mean = 0.0, last = 0.0, struck = -1.0;
 		double strokes = 0.0, heard = 0.0, busy = feel::USUAL_PACE;
+		double quiet = 0.0; // since its last stroke
 		double drift = 0.0, ground = 0.0; // ground: what the last stroke rises from
 		bool sounding = false, told = true;
 	};

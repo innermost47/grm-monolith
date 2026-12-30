@@ -620,7 +620,7 @@ namespace instrument
 		auto &keys = outModel.roomKeys;
 		outModel.room.heard = s.get(ROOM_ON_ID, 1.0f) >= 0.5f;
 		outModel.feel = {s.get(feel::REACTION_ID, static_cast<float>(feel::REACTION)), s.get(feel::AFTERGLOW_ID, static_cast<float>(feel::MOMENTUM)),
-			s.get(feel::DEPTH_ID, 1.0f), s.get(feel::REST_ID, 1.0f) >= 0.5f, s.get(feel::LEARNS_ID, 1.0f) >= 0.5f};
+			s.get(feel::REST_ID, 1.0f) >= 0.5f, s.get(feel::LEARNS_ID, 1.0f) >= 0.5f};
 		keys.enabled = outModel.room.heard && s[ROOM_KEY_ID] >= 0.5f;
 		keys.depth = s[ROOM_KEY_DEPTH_ID];
 		for (int m = 0; m < NUM_MODULES; ++m)

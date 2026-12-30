@@ -7,24 +7,9 @@
 
 namespace instrument
 {
-	namespace
-	{
-		bool rides(const SequencerData &data, int track) { return data.drawOf(track).wave.load(); }
-	}
+	AutoDice::Tracks AutoDice::thrown() const { return NoteDice(processor).playing(); }
 
-	AutoDice::Tracks AutoDice::thrown() const
-	{
-		const auto &data = processor.getSequencerData();
-		const NoteDice notes(processor);
-		const auto playing = notes.playing();
-		Tracks all;
-		for (int t = 0; t < place::SEATED; ++t)
-			if (notes.joins(t) && rides(data, t) ? notes.canDraw(data.shown(t)) : std::find(playing.begin(), playing.end(), t) != playing.end())
-				all.push_back(t);
-		return all;
-	}
-
-	// With nobody on the wave, everyone gets on it. A blank track has something to play at once.
+	// A blank track has something to play at once.
 	void AutoDice::start()
 	{
 		auto &data = processor.getSequencerData();
@@ -32,12 +17,8 @@ namespace instrument
 		bars = next = 0;
 		waiting = 0;
 		bar.restart(LoopWatch::ofBar(data));
-		const auto all = thrown();
-		if (std::none_of(all.begin(), all.end(), [&data](int track) { return rides(data, track); }))
-			for (const int track : all)
-				data.drawOf(track).wave.store(true);
 		Tracks blank;
-		for (const int track : all)
+		for (const int track : thrown())
 			if (!data.isEdited(data.shown(track)))
 				blank.push_back(track);
 		draw(blank);
@@ -53,9 +34,8 @@ namespace instrument
 
 	void AutoDice::turn()
 	{
-		wave.turn();
 		const auto all = thrown();
-		const int count = static_cast<int>(all.size()), drawn = wave.starts() ? count : (count + 1) / 2;
+		const int count = static_cast<int>(all.size()), drawn = (count + 1) / 2;
 		for (int i = 0; i < drawn; ++i)
 		{
 			const int track = all[static_cast<std::size_t>((next + i) % count)];
@@ -69,13 +49,11 @@ namespace instrument
 	void AutoDice::advance()
 	{
 		auto &data = processor.getSequencerData();
-		const bool stopped = std::exchange(sounded, data.isHeard()) && !sounded;
-		if (data.waveRest.exchange(false) || (stopped && data.waveStops.load()))
-			wave.rest();
+		sounded = data.isHeard();
 		if (const auto loaded = data.diceSession.load(); session != loaded)
 		{
 			session = loaded;
-			wave.forget();
+			hand.forget();
 			running = data.diceAuto.load();
 			series = processor.edits().newSeries();
 			bars = next = waiting = 0;

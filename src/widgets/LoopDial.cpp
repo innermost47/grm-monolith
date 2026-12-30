@@ -7,20 +7,36 @@
 
 namespace
 {
-	constexpr float EDGE = 4.0f, TRACK = 3.0f, SEEN = 4.5f, BETWEEN = 3.0f; // px: around the ring, its width, that of what is in sight, between two parts
+	constexpr float EDGE = 3.0f, ROOM = 3.0f, TRACK = 3.0f, SEEN = 4.5f, BETWEEN = 3.0f; // px: around the ring, between it and the ornament, its width, that of what is in sight, between two parts
 	constexpr float STROKE = 9.0f;											 // the size of the brush, as BrushArc takes it
-	constexpr int TELLS_ALL = 36;											 // px: with less, the bar alone, large enough to be read
+	constexpr int TELLS = 42;												 // px: with less, the ring alone says where it is
 	constexpr int MOST_PARTS = 16;											 // cut in the ring; beyond, it is whole
+	constexpr float MOUTH = static_cast<float>(Inlay::DIAL.mouth);
 	constexpr float TURN = juce::MathConstants<float>::twoPi;
 }
 
-LoopDial::LoopDial(juce::Colour ink) : colour(ink) {}
+LoopDial::LoopDial(UiContext &context, int module) : colour(ui::moduleColour(module)), ornament(context, module, FeelOrnament::Cut(Inlay::SEAL))
+{
+	ornament.setInterceptsMouseClicks(false, false);
+	addAndMakeVisible(ornament);
+}
+
+bool LoopDial::tells() const { return face.parts > 0 && juce::jmin(getWidth(), getHeight()) >= TELLS; }
+
+void LoopDial::resized()
+{
+	const float inside = 2.0f * (radius() - ROOM) / static_cast<float>(instrument::light::OrnamentFigure::OUTER);
+	ornament.setBounds(juce::Rectangle<float>(inside, inside).withCentre(getLocalBounds().toFloat().getCentre()).toNearestInt());
+	ornament.setCut(tells() ? Inlay::DIAL : Inlay::SEAL);
+}
 
 void LoopDial::show(const instrument::LoopFace &now)
 {
 	if (now == face)
 		return;
 	face = now;
+	ornament.turnTo(juce::jmax(0.0, face.at));
+	ornament.setCut(tells() ? Inlay::DIAL : Inlay::SEAL);
 	repaint();
 }
 
@@ -59,9 +75,11 @@ void LoopDial::paint(juce::Graphics &g)
 		g.setColour(colour);
 		g.fillPath(brush.stroke(static_cast<float>(face.at)));
 	}
+	if (!tells())
+		return;
 	g.setColour(juce::Colour(p.warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.small, juce::Font::bold));
-	g.drawFittedText(face.bars > 1 && getWidth() >= TELLS_ALL ? juce::String(face.bar) + "/" + juce::String(face.bars) : juce::String(face.bar), getLocalBounds().reduced(juce::roundToInt(EDGE + SEEN)), juce::Justification::centred, 1, 0.6f);
+	g.drawFittedText(face.bars > 1 ? juce::String(face.bar) + "/" + juce::String(face.bars) : juce::String(face.bar), ornament.getBounds().toFloat().withSizeKeepingCentre(MOUTH * static_cast<float>(ornament.getWidth()), MOUTH * static_cast<float>(ornament.getWidth())).toNearestInt(), juce::Justification::centred, 1, 0.6f);
 }
 
 void LoopDial::mouseDown(const juce::MouseEvent &e)

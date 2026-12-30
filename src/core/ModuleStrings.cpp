@@ -3,6 +3,7 @@
 #include "core/ModuleStrings.h"
 #include "core/ModulePower.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/StringRules.hpp"
 
 namespace instrument
 {
@@ -10,8 +11,8 @@ namespace instrument
 	{
 		const juce::String prefix(ParameterRegistry::modulePrefix(module));
 		const auto read = [&](const char *suffix) { return juce::roundToInt(state.getRawParameterValue(prefix + suffix)->load()); };
-		strung = present(power::soundingBody(static_cast<float>(read(power::ID)), read("geom")), read("keytrack") != 0);
+		strung = strings::present(power::soundingBody(static_cast<float>(read(power::ID)), read("geom")), read("keytrack") != 0);
 		kind = static_cast<StringSet>(read("string_set"));
-		itself = isTanpura(strung, kind) && read(AUTO_TANPURA_ID) != 0;
+		itself = strings::isTanpura(strung, kind) && read(AUTO_TANPURA_ID) != 0;
 	}
 }

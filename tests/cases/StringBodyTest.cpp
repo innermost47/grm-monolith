@@ -139,6 +139,7 @@ namespace grmtest
 		// Mean level (dBFS) of a string nobody plays, shaken by the one a key plucks on another module, which is not heard.
 		double answers(int kind)
 		{
+			constexpr int ITS_OWN = 60; // a string at rest answers its own pitch, and hardly any other
 			auto s = ParameterRegistry::defaults();
 			for (const char *module : {"m1_", "m2_"})
 			{
@@ -155,7 +156,7 @@ namespace grmtest
 			engine->prepare(DEFAULT_SAMPLE_RATE, RENDER_BLOCK_SIZE);
 			NetworkSolver::solve(s, DEFAULT_SAMPLE_RATE, *model);
 			engine->updateModel(*model);
-			engine->noteOn(57, 0.8f);
+			engine->noteOn(ITS_OWN, 0.8f);
 			juce::AudioBuffer<float> buffer(RENDER_CHANNELS, static_cast<int>(DEFAULT_SAMPLE_RATE));
 			buffer.clear();
 			engine->render(buffer);

@@ -307,7 +307,8 @@ int main()
 	w.lane(3);
 	set(state, "m4_tanpura_auto", 1.0f);
 	frames(*w.editor);
-	check(ribbons() != nullptr && named<LaneLoop>(*w.editor, "m4_loop") == nullptr, "its strings are there instead of its steps");
+	const auto *still = named<LaneLoop>(*w.editor, "m4_loop");
+	check(ribbons() != nullptr && still != nullptr && named<IconButton>(*w.editor, "m4_bar_more") == nullptr, "its strings are there instead of its steps, and its ornament without a loop");
 	check(press(*w.editor, "m4_phrase"), "its roll opens like any other");
 	frames(*w.editor);
 	auto *strings = named<StringsRoll>(*w.editor, "Strings roll");

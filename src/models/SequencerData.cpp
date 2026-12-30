@@ -286,8 +286,6 @@ namespace instrument
 			seqXml->setAttribute("diceAuto", true);
 		if (diceEvery.load() != dice::USUAL_EVERY)
 			seqXml->setAttribute("diceEvery", diceEvery.load());
-		if (!waveStops.load())
-			seqXml->setAttribute("waveStops", 0);
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -363,8 +361,6 @@ namespace instrument
 			trackXml->setAttribute("listens", draw.track.load());
 		if (draw.beside.load() != DrawAnswers)
 			trackXml->setAttribute("beside", draw.beside.load());
-		if (draw.wave.load())
-			trackXml->setAttribute("wave", true);
 		if (!draw.joins.load())
 			trackXml->setAttribute("joins", false);
 		if (draw.follow.load())
@@ -786,7 +782,6 @@ namespace instrument
 		rules.what.store(juce::jlimit(0, DrawWhatCount - 1, xml.getIntAttribute("draws", DrawAll)));
 		rules.beside.store(juce::jlimit(0, DrawBesideCount - 1, xml.getIntAttribute("beside", DrawAnswers)));
 		rules.follow.store(xml.getBoolAttribute("follows"));
-		rules.wave.store(xml.getBoolAttribute("wave"));
 		rules.joins.store(xml.getBoolAttribute("joins", true));
 		if (const int other = xml.getIntAttribute("listens", DrawRules::ALONE); isTrack(other) && other != id.track)
 			rules.track.store(other);
@@ -803,8 +798,6 @@ namespace instrument
 		livePendingScene.store(-1);
 		diceAuto.store(seqXml.getBoolAttribute("diceAuto"));
 		diceSession.fetch_add(1);
-		waveRest.store(true);
-		waveStops.store(seqXml.getBoolAttribute("waveStops", true));
 		diceEvery.store(juce::jlimit(1, dice::EVERY[std::size(dice::EVERY) - 1], seqXml.getIntAttribute("diceEvery", dice::USUAL_EVERY)));
 		for (auto &track : tracks)
 		{
@@ -853,7 +846,7 @@ namespace instrument
 		{
 			const int t = trackXml->getIntAttribute("index", -1);
 			if (!isTrack(t) || !(trackXml->hasAttribute("draws") || trackXml->hasAttribute("listens") || trackXml->hasAttribute("beside") ||
-				trackXml->hasAttribute("wave") || trackXml->hasAttribute("joins") || trackXml->hasAttribute("follows")))
+				trackXml->hasAttribute("joins") || trackXml->hasAttribute("follows")))
 				continue;
 			for (int scene = 0; scene < SEQ_SCENES; ++scene)
 				for (int p = 0; p < SEQ_PATTERNS; ++p)

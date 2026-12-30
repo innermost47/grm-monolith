@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "core/CoreConstants.hpp"
 
 namespace instrument
 {
@@ -13,6 +14,6 @@ namespace instrument
 		// by the trapezoidal rule: the integrand is smooth and periodic, so the rule converges geometrically; its
 		// error is of the order of J_(2N-n)(x) with N = BESSEL_QUADRATURE_POINTS, far below double precision for
 		// the orders and arguments of the membrane's modes.
-		static double firstKind(int order, double x);
+		static double firstKind(int order, double x, int points = BESSEL_QUADRATURE_POINTS);
 	};
 }

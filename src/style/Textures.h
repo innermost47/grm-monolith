@@ -15,7 +15,8 @@ public:
 
 	// Fills the current clip region, over what is already painted.
 	static void lay(juce::Graphics &g, const juce::Image &texture, float strength = 1.0f);
-	// A rounded panel of `colour` with a veil on it.
+	// Any form of `colour` with a veil on it; then a rounded panel.
+	static void fillPath(juce::Graphics &g, const juce::Path &path, juce::Colour colour, const juce::Image &texture);
 	static void fillPanel(juce::Graphics &g, juce::Rectangle<float> bounds, juce::Colour colour, const juce::Image &texture, float corner);
 
 private:

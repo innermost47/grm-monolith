@@ -66,7 +66,7 @@ namespace instrument
 		KnobsHold knobs; // whose sound the parameters are
 		// The instruments that the patterns of a scene have: those that are heard, or else those that were chosen.
 		Lineup lineupIn(int scene) const;
-		std::atomic<bool> diceAuto{false};					// Master switch for the common wave.
+		std::atomic<bool> diceAuto{false};					// they throw by themselves (AutoDice)
 		std::atomic<unsigned> diceSession{0};
 		// MIDI pads may change participation on the audio thread, even before a step is allocated.
 		std::array<DrawRules, PatternId::COUNT> draws;
@@ -77,8 +77,6 @@ namespace instrument
 		bool hasSettings(PatternId id) const;
 		void inherit(PatternId id, PatternId from);
 		std::atomic<int> diceEvery{dice::USUAL_EVERY};		// bars
-		std::atomic<bool> waveStops{true};					// a stop takes the wave back to its start; else it waits there
-		std::atomic<bool> waveRest{false};					// somebody asks it now (AutoDice)
 		std::atomic<bool> isPlaying{false};
 		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a scene is launched
 		std::atomic<float> bpm{120.0f};

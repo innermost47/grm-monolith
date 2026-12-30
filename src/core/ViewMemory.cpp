@@ -20,7 +20,6 @@ namespace instrument
 		{
 			auto &s = const_cast<ViewState &>(shape);
 			number("view", s.view, static_cast<int>(MainView::Count));
-			number("feelInput", s.feelInput, input::COUNT);
 			number("module", s.module, NUM_MODULES);
 			for (int m = 0; m < NUM_MODULES; ++m)
 			{
@@ -55,7 +54,6 @@ namespace instrument
 			real("roomX", s.room.x, -FARTHEST, FARTHEST);
 			real("roomY", s.room.y, -FARTHEST, FARTHEST);
 			flag("pagesFollow", s.pagesFollow);
-			flag("feelFollows", s.feelFollows);
 			flag("curvesHidden", s.curvesHidden);
 			flag("trackDetail", s.trackDetail);
 			flag("phraseWhole", s.phraseWhole);
@@ -117,7 +115,6 @@ namespace instrument
 				part.store(0);
 		}
 		state.inputStrip.store(-1);
-		state.feelInput.store(0);
 		state.roomSubject.store(0);
 		state.homeTab.store(0);
 		state.trackScroll.store(0);

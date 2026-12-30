@@ -15,13 +15,12 @@ namespace instrument
 		static constexpr int ALONE = -1;
 		std::atomic<int> what{DrawAll}, track{ALONE}, beside{DrawAnswers}; // track: the one that is listened to
 		std::atomic<bool> follow{false};								   // drawn again each time that one is (DrawPlan)
-		std::atomic<bool> wave{false};									   // its intensity goes with the common wave (DiceWave)
 		std::atomic<bool> joins{true};									   // the dice of the sequencer throw it, by hand or by themselves
-		auto values() const { return std::make_tuple(what.load(), track.load(), beside.load(), follow.load(), wave.load(), joins.load()); }
+		auto values() const { return std::make_tuple(what.load(), track.load(), beside.load(), follow.load(), joins.load()); }
 		bool operator==(const DrawRules &other) const { return values() == other.values(); }
 		DrawRules &operator=(const DrawRules &other)
 		{
-			std::tie(what, track, beside, follow, wave, joins) = other.values();
+			std::tie(what, track, beside, follow, joins) = other.values();
 			return *this;
 		}
 		DrawRules() = default;

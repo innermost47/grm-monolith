@@ -3,7 +3,7 @@
 #include "PatternTools.h"
 #include "../PluginProcessor.h"
 #include "../core/CoreConstants.hpp"
-#include "../core/DiceConstants.hpp"
+#include "../core/FeelConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
 #include "MidiButtonMenu.h"
@@ -19,9 +19,8 @@ PatternTools::PatternTools(UiContext &context, int module)
 	  key(context, instrument::ParameterRegistry::modulePrefix(module)), rules(context, module),
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
 	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up"),
-	  wave(ui::IconId::diceWave, "Ride the wave: each throw goes on from the one before, up to its knob, then down again, with the other tracks that ride it"),
 	  joins(ui::IconId::diceJoin, "Follow the dice of the sequencer: its die and the dice that play by themselves throw this track too"),
-	  intensity(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::FLOOR_ID, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::dice::INTENSITY_ID, ui::moduleColour(module))
+	  feel(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::feel::ON, ui::moduleColour(module), ui::IconId::feel, "Feel: while the song plays, this track follows what is played on the others and the inputs")
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
 	setName(prefix + "pattern_tools");
@@ -56,20 +55,9 @@ PatternTools::PatternTools(UiContext &context, int module)
 			frame(0.0);
 		};
 	};
-	add(wave, "dice_rides", toggle(&instrument::DrawRules::wave));
 	add(joins, "dice_joins", toggle(&instrument::DrawRules::joins));
 	MidiButtonMenu::attach(context, joins, instrument::midibutton::Join + module);
-	intensity.getHigh().setCaption("Dice intensity");
-	intensity.getHigh().getSlider().setTooltip("Intensity of the next notes that the dice draw: few and soft, or many and strong. On the wave, how high it takes them. Right-click: MIDI Learn.");
-	intensity.getLow().setCaption("Lowest on the wave");
-	intensity.getLow().getSlider().setTooltip("How low the wave takes the intensity of this track. Right-click: MIDI Learn.");
-	addAndMakeVisible(intensity);
-	intensity.setMover([this, module]() -> std::optional<float>
-	{
-		if (!draw().wave.load())
-			return {};
-		return static_cast<float>(ui.processor.diceWave().intensity(module));
-	});
+	addAndMakeVisible(feel);
 	ui.frames.add(this);
 	frame(0.0);
 }
@@ -81,11 +69,9 @@ PatternTools::~PatternTools() { ui.frames.remove(this); }
 void PatternTools::frame(double)
 {
 	const auto &options = draw();
-	if (wave.getToggleState() != options.wave.load())
-		wave.setToggleState(options.wave.load(), juce::dontSendNotification);
-	intensity.useLow(options.wave.load());
 	if (joins.getToggleState() != options.joins.load())
 		joins.setToggleState(options.joins.load(), juce::dontSendNotification);
+	feel.setEnabled(!ui.modules.of(track).isTanpura()); // it keeps its own turn
 }
 
 void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers)
@@ -97,9 +83,7 @@ void PatternTools::allow(const SlotOffer &offer, bool draws, bool inKey, bool mo
 	clear.setEnabled(offer.clear);
 	dice.setEnabled(draws);
 	rules.setEnabled(draws);
-	wave.setEnabled(draws);
 	joins.setEnabled(draws);
-	intensity.setEnabled(draws);
 	key.setEnabled(draws && inKey);
 	for (auto *button : {&octaveDown, &down, &up, &octaveUp})
 		button->setEnabled(offer.clear && moves);
@@ -128,13 +112,11 @@ void PatternTools::resized()
 	dice.setBounds(cell(0, column));
 	joins.setBounds(cell(0, column + 1));
 	key.setVisible(rows() > 1);
-	key.setBounds(cell(1, 0).getUnion(cell(1, 3)));
+	key.setBounds(cell(1, 0).getUnion(cell(1, 4)));
 	rules.setVisible(rows() > 1);
-	rules.setBounds(cell(1, 4));
-	intensity.setVisible(rows() > 1);
-	intensity.setBounds(cell(1, 5).getUnion(cell(rows() - 1, 5)));
-	wave.setVisible(rows() > 2);
-	wave.setBounds(cell(2, 4));
+	rules.setBounds(cell(1, 5));
+	feel.setVisible(rows() > 2);
+	feel.setBounds(cell(2, 4).getUnion(cell(2, 5)));
 	for (const auto &[button, place] : {std::pair{&octaveDown, 0}, {&down, 1}, {&up, 2}, {&octaveUp, 3}})
 	{
 		button->setVisible(rows() > 2);

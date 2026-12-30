@@ -9,20 +9,22 @@
 namespace instrument
 {
 	// The energy of one accompanist. A small network of three elastic links: to where it was, to the phrase it hears, to its rest.
-	// Their stiffness says who is listened to, and the solution at each step is where the tensions cancel out. What was played long
-	// and firm is kept as momentum, which loosens the link to rest: a plateau, then a slow way down.
+	// Their stiffness says who is listened to, and the solution at each step is where the tensions cancel out. What lasts is
+	// stored, firm or soft, and only holds the energy on its own side of rest: after a long climb a plateau, then a slow way down; after a
+	// burst in the middle of a long calm, a quick one.
 	class FeelEnergy
 	{
 	public:
 		// What several sources say together, weighted by how present each is.
 		struct Call
 		{
-			double sum = 0.0, weight = 0.0, presence = 0.0;
-			void add(double push, double present)
+			double sum = 0.0, weight = 0.0, presence = 0.0, insistence = 0.0; // insistence: the presence, when nothing holds the energy
+			void add(double push, double present, double insists)
 			{
 				sum += push * present;
 				weight += present;
 				presence = std::max(presence, present);
+				insistence = std::max(insistence, insists);
 			}
 			double push() const { return weight > 0.0 ? sum / weight : 0.0; }
 		};
@@ -30,21 +32,23 @@ namespace instrument
 		void reset(double rest = 0.0)
 		{
 			lift = rest;
-			momentum = 0.0;
+			stored = 0.0;
 		}
 
 		// live: hands and inputs. score: written parts, that only lead when nobody plays.
 		void step(double dt, const Call &live, const Call &score, double rest, const FeelManner &manner)
 		{
-			const double alone = 1.0 - live.presence;
 			const double home = std::clamp(rest + score.presence * score.push(), -feel::LIFT, feel::LIFT);
+			const double behind = std::max(0.0, lift >= home ? stored : -stored);
+			const double here = live.insistence + behind * (live.presence - live.insistence), alone = 1.0 - here;
 			// What was built up does not collapse with the first soft notes.
-			const double push = bounded(live.push()), weight = push < lift ? 1.0 - feel::HOLDING * momentum : 1.0;
-			const double phrase = weight * live.presence * dt / manner.reaction;
-			const double ease = alone * (1.0 - momentum) * dt * feel::REST_SHARE / manner.afterglow;
+			const double push = bounded(live.push()), weight = push < lift ? 1.0 - feel::HOLDING * std::max(0.0, stored) : 1.0;
+			const double phrase = weight * here * dt / manner.reaction;
+			const double slow = manner.afterglow / feel::REST_SHARE, quick = std::min(slow, feel::QUICK * manner.reaction);
+			const double ease = alone * (1.0 - behind) * dt / (quick * std::pow(slow / quick, behind));
 			lift = solve(lift, push, phrase, home, ease);
-			momentum += dt * (live.presence * (std::min(1.0, level() / feel::FULL) - momentum) / feel::WARMING - alone / (feel::PLATEAU * manner.afterglow));
-			momentum = std::max(0.0, momentum);
+			stored += dt * here * (std::clamp((lift - home) / feel::FULL, -1.0, 1.0) - stored) / feel::WARMING;
+			stored = std::copysign(std::max(0.0, std::abs(stored) - dt * alone / (feel::PLATEAU * manner.afterglow)), stored);
 		}
 
 		// Everybody leaves together on a frank accent: half of the way at once.
@@ -62,10 +66,10 @@ namespace instrument
 
 		double odds() const { return lift; }							   // 0: as written
 		double level() const { return 0.5 + 0.5 * lift / feel::LIFT; } // the same, from 0 to 1
-		double reserve() const { return momentum; }
+		double reserve() const { return std::abs(stored); } // 0 to 1
 
 	private:
 		static double bounded(double push) { return feel::LIFT * std::tanh(push / feel::LIFT); }
-		double lift = 0.0, momentum = 0.0;
+		double lift = 0.0, stored = 0.0; // stored: -1 soft for long, 1 firm for long
 	};
 }

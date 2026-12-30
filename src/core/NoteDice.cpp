@@ -101,8 +101,8 @@ namespace instrument
 			if (const auto id = data.shown(track); joins(track) && canDraw(id))
 				all.push_back(id);
 		std::shuffle(all.begin(), all.end(), std::mt19937(std::random_device{}()));
-		const auto &wave = processor.diceWave();
-		std::stable_sort(all.begin(), all.end(), [&wave](PatternId a, PatternId b) { return wave.intensity(a.track) > wave.intensity(b.track); });
+		const auto &hand = processor.diceHand();
+		std::stable_sort(all.begin(), all.end(), [&hand](PatternId a, PatternId b) { return hand.intensity(a.track) > hand.intensity(b.track); });
 		return {data, all, [this](PatternId id) { return joins(id.track) && canDraw(id); }}; // nor as the follower of another
 	}
 
@@ -175,21 +175,16 @@ namespace instrument
 
 	void NoteDice::roll(const DrawPlan &plan, int series) const
 	{
-		auto &wave = processor.diceWave();
-		unsigned drawn = 0, awaited = 0;
+		auto &hand = processor.diceHand();
+		unsigned awaited = 0;
 		for (const auto id : plan.order())
-			drawn |= 1u << id.track;
-		if (!data.diceAuto.load()) // else it has its own pace
-			wave.meet(drawn);
-		for (const auto id : plan.order())
-			awaited |= wave.of(id.track).goesOn ? 0u : 1u << id.track; // what is there goes away: nobody makes room for it
+			awaited |= hand.of(id.track).goesOn ? 0u : 1u << id.track; // what is there goes away: nobody makes room for it
 		processor.edits().beginSequence();
 		for (const auto id : plan.order())
 		{
 			awaited &= ~(1u << id.track);
 			draw(id, plan, awaited);
-			wave.registerOf(id.track).middle = middleOf(writtenIn(id));
-			wave.thrown(id.track);
+			hand.registerOf(id.track).middle = middleOf(writtenIn(id));
 		}
 		processor.edits().endSequence(series);
 	}
@@ -213,7 +208,7 @@ namespace instrument
 		const DrumKit kit(processor, track);
 		MelodyDraw drawing(grid, std::random_device{}());
 		const auto before = TrackPattern::read(steps, grid.count(), track);
-		const auto wished = processor.diceWave().of(track);
+		const auto wished = processor.diceHand().of(track);
 		drawing.keep(before, what);
 		drawing.feel(wished.intensity);
 		drawing.among(companyOf(id, plan, grid, awaited));
@@ -227,7 +222,7 @@ namespace instrument
 					one.notes = 0;
 			drawing.listen(std::move(heard), static_cast<DrawBeside>(rules.beside.load()));
 		}
-		auto &where = processor.diceWave().registerOf(track);
+		auto &where = processor.diceHand().registerOf(track);
 		const int drawnFrom = centreOf(id, writtenIn(id), where);
 		where = {id, kit.plays() ? 0 : drawnFrom};
 		auto drawn = kit.plays() ? drawing.strokes(spotsOf(kit))

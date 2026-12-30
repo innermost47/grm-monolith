@@ -29,6 +29,7 @@ namespace instrument
 		bool logScale = false; // knob travel is logarithmic (for ranges spanning decades)
 		// Belongs to the session (how the song is played), not to the sound: a preset neither saves nor changes it.
 		bool session = false;
+		bool retired = false; // does nothing any more: kept so that every other parameter keeps its place in hosts and sessions
 		bool menu = false; // text menu in the advanced dialog, no icon strip
 
 		// The knob's law: travel 0 to 1 against its value, the middle of a logarithmic knob being the geometric mean.

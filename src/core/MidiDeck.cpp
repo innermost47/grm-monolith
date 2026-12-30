@@ -30,11 +30,6 @@ namespace instrument
 		}
 		else if (b == DiceAuto)
 			turn(press, data.diceAuto.load(), [this](bool on) { data.diceAuto.store(on); });
-		else if (b == WaveRest)
-		{
-			if (press.down)
-				data.waveRest.store(true);
-		}
 		else if (b >= Slot)
 		{
 			if (press.down)

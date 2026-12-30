@@ -7,11 +7,12 @@
 #include "DrawMenu.h"
 #include "IconButton.h"
 #include "KeyChoice.h"
-#include "ParamRange.h"
+#include "FeelOrnament.h"
+#include "ParamIcon.h"
 #include "SlotMenu.h"
 
 // What is done to the pattern a track shows, under its keys: copy it, paste over it, clone it, draw its notes at random, clear it; whether the dice of the sequencer throw it too;
-// how intense the draw is, whether it rides the wave, and how low;
+// whether the track follows the others;
 // the key they are drawn in and what they listen to; then move all of it by an octave or a semitone. Where there is no room for a row, those above it stay.
 class PatternTools final : public juce::Component, private FrameClock::Listener
 {
@@ -45,7 +46,7 @@ private:
 	KeyChoice key;
 	DrawMenu rules;
 	IconButton octaveDown, down, up, octaveUp;
-	IconButton wave, joins; // the track rides it; the dice of the sequencer throw it
-	ParamRange intensity; // of the draw; on the wave, how low and how high it takes it
+	IconButton joins; // the dice of the sequencer throw it
+	ParamIcon feel;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternTools)
 };

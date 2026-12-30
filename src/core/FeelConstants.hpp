@@ -29,10 +29,11 @@ namespace instrument::feel
 	// How busy: window, prior and learning in seconds, strokes per second of an unknown player, strokes that make a habit.
 	inline constexpr double PACE = 4.0, PACE_PRIOR = 2.0, LEARNING = 180.0, USUAL_PACE = 3.0, HABITS = 600.0;
 	inline constexpr double SWELL = 1.5, SWELLING = 0.3; // strokes per second a sound that swells is worth, and half of that, in odds
-	// The way back: with the momentum spent, then the plateau while it lasts, both against MOMENTUM: half is lost after exactly that
-	// long. Seconds of playing that fill or empty it.
-	inline constexpr double REST_SHARE = 3.0, PLATEAU = 2.16, WARMING = 18.0;
-	inline constexpr double HOLDING = 0.7, FULL = 0.75; // how much a full momentum holds back a phrase that softens, and the level that fills it
+	// The way back lasts as the way up did. With nothing stored, a silence is over after a breath, LETTING_GO of a
+	// phrase, and QUICK times the reaction brings the energy home. The more is stored, the closer to the slow way,
+	// then the plateau while it lasts, both against MOMENTUM: half is lost after exactly that long. Seconds of playing that fill or empty it.
+	inline constexpr double QUICK = 1.5, LETTING_GO = 0.35, REST_SHARE = 3.0, PLATEAU = 2.16, WARMING = 18.0;
+	inline constexpr double HOLDING = 0.7, FULL = 0.9; // how much a full reserve holds back a phrase that softens, and how far from rest, in odds, fills it
 	// In odds of effort: how far above the ensemble an accent must stand, the share it wins at once, and the furthest anyone goes.
 	// REOPENED: what a surprise leaves of the opinion before it.
 	inline constexpr double REOPENED = 0.25, ACCENT = 1.0, SPRING = 0.5, LIFT = 1.8;
@@ -41,8 +42,11 @@ namespace instrument::feel
 	inline constexpr double DIAL = 0.5;		// share of its room that a knob travels at the furthest lift
 	inline constexpr double DRONE_ABOVE = 3.0, DRONE_LEAST = -60.0; // dB: a stroke over the drone it rests on, and a drone too low to count
 	inline constexpr const char *ON = "feel", *BLANK = "feel_blank"; // of each module
+	inline constexpr const char *LEAST_ID = "feel_min", *MIDDLE_ID = "feel_middle", *MOST_ID = "feel_max"; // of each module too
+	inline constexpr float LEAST = 0.15f, MOST = 0.85f; // what the energy makes of a stroke written halfway, at its lightest and at its firmest
+	inline constexpr double DEEPEST_REST = 0.4; // share of the way down that a soft drone may ask
 	inline constexpr const char *SENSITIVITY = "feel_sensitivity", *THRESHOLD = "feel_threshold", *CURVE = "feel_curve", *TONE = "feel_tone";
-	inline constexpr const char *REACTION_ID = "feel_reaction", *AFTERGLOW_ID = "feel_afterglow", *DEPTH_ID = "feel_depth", *REST_ID = "feel_rest", *LEARNS_ID = "feel_learns";
+	inline constexpr const char *REACTION_ID = "feel_reaction", *AFTERGLOW_ID = "feel_afterglow", *DEPTH_ID = "feel_depth" /* retired */, *REST_ID = "feel_rest", *LEARNS_ID = "feel_learns";
 	inline constexpr float THRESHOLD_DB = -48.0f, MIN_DB = -72.0f;
 	inline constexpr float METER_DECAY = 0.96f; // per input window
 	// The ear: octaves from 62.5 Hz, how narrow each is, and how far under the whole sound a stroke is still heard (-26 dB).
