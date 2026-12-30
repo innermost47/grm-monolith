@@ -12,6 +12,7 @@
 #include "core/feel/FeelListener.h"
 #include "core/feel/FeelMirror.h"
 #include "core/feel/FeelNetwork.h"
+#include "core/feel/PaintWaves.h"
 #include "core/feel/FeelSource.h"
 #include "core/feel/HandEar.h"
 #include "core/mix/InputConstants.hpp"
@@ -29,7 +30,8 @@
 namespace instrument
 {
 	// Each track listens for itself, or does not. It hears what the hands, the mouse and the inputs do elsewhere, never its own part.
-	// Written attacks give context, move a painted wave, and lead the energy when nobody plays. Only live gestures lead the harmony.
+	// Written attacks give context and lead the energy when nobody plays. Only live gestures lead the harmony. The painted lines move beside all
+	// this, even when nobody listens (PaintWaves).
 	class AttackField
 	{
 	public:
@@ -105,7 +107,9 @@ namespace instrument
 		}
 
 		int soundingPitch(int track) const { return network.last(track); }
-		double motion(double fraction, int track = ROOM) const;
+		// Where a line painted with Animate goes, in semitones. A track always moves by its own strokes, by those of the others as far as it follows.
+		double motion(double fraction, int track) const { return paint.motion(track, fraction); }
+		bool stirs(int track) const { return paint.stirs(track); }
 
 		// A written attack, as it was written: it moves the others, whether its own track listens or not.
 		void accent(int track, float strength, bool melody = false);
@@ -197,6 +201,8 @@ namespace instrument
 
 		// `tracks`: those the gesture plays, none for an audio input.
 		void impulse(double at, float strength, double beat, unsigned tracks = 0, int key = -1);
+		// How much of a stroke of that source arrives at each painted line.
+		PaintWaves::Reach reachOf(int source) const;
 
 		template <typename Action>
 		void visit(unsigned tracks, Action act)
@@ -214,6 +220,8 @@ namespace instrument
 		using Trails = std::array<PhraseTrail, SEQ_TRACKS>;
 		const std::atomic<int> *root, *scale;
 		FeelNetwork network;
+		PaintWaves paint;
+		bool rolling = false; // the song plays, whether anybody follows or not
 		std::unique_ptr<FeelHistory> history = std::make_unique<FeelHistory>();
 		std::unique_ptr<Trails> trails = std::make_unique<Trails>();
 		std::unique_ptr<FeelMirror> rhythm = std::make_unique<FeelMirror>();
@@ -257,7 +265,6 @@ namespace instrument
 		std::array<bool, SEQ_TRACKS> bySound{};
 		std::array<float, input::COUNT> loudest{};
 		double lastInput = -1.0, response = 1.0;
-		double phase = 0.0;
 		double sampleRate = 1.0, quarter = -1.0, tempo = 0.0;
 	};
 }

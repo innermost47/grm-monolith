@@ -903,41 +903,115 @@ namespace grmtest
 				field->hear(i);
 			field->advance(samples);
 		};
+		const auto playAgain = [&]
+		{
+			field->begin({}, DEFAULT_SAMPLE_RATE);
+			field->begin(transport, DEFAULT_SAMPLE_RATE);
+		};
 		pass(0.1);
-		bool ok = check(field->motion(0.25) == 0.0, "no wave comes from a clock alone");
-		field->touch(SEQ_NOTE_MIN, 1.0f, 1u, true);
-		pass(0.03);
-		const double edge = field->motion(1.0 / feel::SEGMENTS);
-		const auto &sheet = field->relations().membrane();
-		ok &= check(sheet.curve(0).inertia < sheet.curve(3).inertia && sheet.curve(0).movement > 0.0,
-			"the same wave reaches both registers with different inertia");
-		ok &= check(edge > 0.0 && field->motion(0.90) == 0.0, "a MIDI impulse enters at the near end first");
-		pass(0.25);
-		ok &= check(std::abs(field->motion(0.5)) > SAME && field->motion(0.0) == 0.0 && field->motion(1.0) == 0.0,
-			"the wave reaches the middle but neither pin moves");
-		pass(12.0);
-		ok &= check(field->motion(0.5) == 0.0, "a held key alone cannot pump a wave");
-		pass(0.05, 0.5f);
-		ok &= check(std::abs(field->motion(0.5)) > SAME, "an unpitched isolated audio attack enters the middle of the sheet");
-		field->reset();
-		field->begin(transport, DEFAULT_SAMPLE_RATE);
-		field->touch(SEQ_NOTE_MIN, 1.0f, 1u, false);
-		pass(0.03);
-		ok &= check(field->motion(1.0 / feel::SEGMENTS) == edge, "the mouse and the hand excite the same wave");
-		field->reset();
-		field->begin(transport, DEFAULT_SAMPLE_RATE);
-		field->touch(2 * feel::MIDDLE - SEQ_NOTE_MIN, 1.0f, 1u, false);
-		pass(0.03);
-		ok &= check(std::abs(field->motion(1.0 - 1.0 / feel::SEGMENTS) - edge) < SAME, "register mirrors the point of excitation");
-		ok &= check(sheet.curve(0).inertia > sheet.curve(3).inertia, "the other register responds first to a high touch");
+		bool ok = check(!field->stirs(0), "no wave comes from a clock alone");
+		field->touch(60, 1.0f, 1u, true);
+		pass(0.06);
+		ok &= check(std::abs(field->motion(0.9, 0)) > 10.0 * std::abs(field->motion(0.1, 0)), "a stroke moves the head before the tail");
+		// Where the line crosses its rest, a moment later: every crossing has gone from the head to the tail.
+		const auto crossing = [&]
+		{
+			for (double share = 0.85; share > 0.15; share -= 0.002)
+				if ((field->motion(share, 0) > 0.0) != (field->motion(share + 0.002, 0) > 0.0))
+					return share;
+			return -1.0;
+		};
+		pass(1.0);
+		int seen = 0, back = 0;
+		for (int i = 0; i < 60; ++i)
+		{
+			const double from = crossing();
+			pass(0.02);
+			const double to = crossing();
+			if (from > 0.0 && to > 0.0 && std::abs(to - from) < 0.2) // the same one, no other has come in
+			{
+				++seen;
+				back += to < from;
+			}
+		}
+		ok &= check(seen > 20 && back == seen, "its undulations run from the head to the tail");
+		ok &= check(field->motion(0.0, 0) == 0.0 && field->motion(1.0, 0) == 0.0, "neither pin moves");
+		pass(40.0);
+		ok &= check(!field->stirs(0), "a held key alone cannot keep it awake");
+		const auto after = [&](auto &&stroke)
+		{
+			playAgain();
+			stroke();
+			pass(0.4);
+			return field->motion(0.5, 0);
+		};
+		const double byKey = after([&] { field->touch(60, 0.8f, 1u, true); }), byMouse = after([&] { field->touch(60, 0.8f, 1u, false); });
+		ok &= check(byKey != 0.0 && byKey == byMouse, "the mouse and the hand move it alike");
 		for (int i = 0; i < 1000; ++i)
 		{
 			field->accent(i % SEQ_TRACKS, 1.0f);
 			pass(0.01);
-			if (!(std::abs(field->motion(0.5)) <= feel::EXCURSION))
+			if (!(std::abs(field->motion(0.5, 0)) <= serpent::REACH))
 				return check(false, "bounded dense wave");
 		}
-		const auto render = [&](int block, bool enabled, bool locked, bool other)
+		// The furthest a line goes in two seconds of eighths on that track, or on an input.
+		const auto furthest = [&](int listener, int source, unsigned following, double influence, double heeded, bool byHand)
+		{
+			field->listen(following);
+			playAgain();
+			field->carry(source, influence);
+			field->heed(listener, heeded);
+			double most = 0.0;
+			for (int i = 0; i < 200; ++i)
+			{
+				if (i % 25 == 0 && byHand)
+					field->touch(60, 0.8f, 1u << source, false);
+				else if (i % 25 == 0 && source < SEQ_TRACKS)
+					field->accent(source, 0.8f);
+				pass(0.01, source >= SEQ_TRACKS && i % 25 < 3 ? 0.6f : 0.0f);
+				for (int k = 1; k < 24; ++k)
+					most = std::max(most, std::abs(field->motion(k / 24.0, listener)));
+			}
+			field->carry(source, 1.0);
+			field->heed(listener, 1.0);
+			return most;
+		};
+		const double written = furthest(0, 0, 0u, 1.0, 1.0, false), byHand = furthest(0, 0, 0u, 1.0, 1.0, true);
+		const double other = furthest(0, 1, 1u, 1.0, 1.0, false), half = furthest(0, 1, 1u, 0.5, 1.0, false), calm = furthest(0, 1, 1u, 1.0, 0.5, false);
+		const double input = furthest(0, SEQ_TRACKS, 1u, 1.0, 1.0, false);
+		std::printf("    semitones: its own notes %.3f, its own hand %.3f; another that it follows %.3f, half as much %.3f and %.3f, an input %.3f\n", written, byHand, other, half, calm, input);
+		ok &= check(written > 2.0 && byHand > 2.0, "a line snakes over tones by the strokes of its own instrument, when nobody follows anybody");
+		ok &= check(furthest(0, 1, 0u, 1.0, 1.0, false) == 0.0 && furthest(0, SEQ_TRACKS, 2u, 1.0, 1.0, false) == 0.0, "the others do not reach an instrument that leads");
+		ok &= check(other > 1.0 && input > 0.5 && half > 0.0 && half < 0.9 * other && calm < 0.9 * other, "they reach one that follows, as far as both knobs say");
+		ok &= check(furthest(0, 1, 1u, 0.0, 1.0, false) == 0.0 && furthest(0, 1, 1u, 1.0, 0.0, true) == 0.0 && furthest(0, SEQ_TRACKS, 1u, 0.0, 1.0, false) == 0.0, "and not at all at 0 %");
+		ok &= check(std::max({written, byHand, furthest(0, 1, 1u, 2.0, 2.0, true)}) <= serpent::REACH, "never further than its reach");
+		{
+			// The switch turned while the line moves: what others gave goes on and dies away.
+			field->listen(1u);
+			playAgain();
+			field->accent(1, 1.0f);
+			for (int i = 0; i < 200 && std::abs(field->motion(0.5, 0)) < 0.5; ++i) // a wave crosses its rest: wait until it is away from it
+				pass(0.005);
+			const double before = field->motion(0.5, 0);
+			field->listen(0u);
+			pass(0.0005);
+			std::printf("    the switch turned at %.4f semitones: %.4f after\n", before, field->motion(0.5, 0));
+			ok &= check(std::abs(before) >= 0.5 && std::abs(field->motion(0.5, 0) - before) < 0.05, "the switch of Feel never makes a line jump");
+			playAgain();
+			field->accent(0, 0.8f);
+			double lasts = 0.0;
+			for (int i = 1; i <= 400; ++i)
+			{
+				pass(0.1);
+				if (std::abs(field->motion(0.5, 0)) > 0.25)
+					lasts = 0.1 * i;
+			}
+			std::printf("    one written stroke moves it by more than a quarter of a semitone for %.1f s\n", lasts);
+			field->begin({}, DEFAULT_SAMPLE_RATE);
+			pass(12.0);
+			ok &= check(!field->stirs(0), "it comes to rest after Stop");
+		}
+		const auto render = [&](int block, bool enabled, bool locked, bool other, bool free = true, bool held = false)
 		{
 			PhraseStage stage("Piano", true, secondPiano);
 			auto &data = *stage.data;
@@ -947,28 +1021,50 @@ namespace grmtest
 			data.setKey(0, 0);
 			auto line = chordsOf({{0.0, 2.0, 60, 0.8f}}, 4.0);
 			line.paint = true;
-			line.notes.front().pinA = 0.125;
-			line.notes.front().pinB = 0.875;
+			line.notes.front().pinA = free ? 0.125 : 0.0;
+			line.notes.front().pinB = free ? 0.875 : 0.0;
 			line.locked.set(NOTE_LANE, locked);
 			data.phrases.set({0, 0}, line);
 			if (other)
 			{
-				line.notes.front().start = 0.5;
-				line.notes.front().note = 67;
-				line.locked.reset();
-				data.phrases.set({0, 1}, line);
+				auto beside = line;
+				beside.notes.front().start = 0.5;
+				beside.notes.front().note = 67;
+				beside.locked.reset();
+				data.phrases.set({0, 1}, beside);
 			}
-			stage.play(0.0, 1.5, block, true);
-			ok &= check(stage.allocations == 0 && stage.player.pitchOf(0, 60, 0.25) == 0.0 &&
-				stage.player.pitchOf(0, 60, 1.75) == 0.0 && data.phrases.edit({0, 0}).notes.front().note == 60,
+			stage.play(0.0, 1.0, block, true);
+			auto heard = stage.stem;
+			if (held) // the artist holds the line again while it sounds
+			{
+				line.notes.front().pinA = line.notes.front().pinB = 0.0;
+				data.phrases.set({0, 0}, line);
+			}
+			stage.play(1.0, 0.5, block, true);
+			heard.insert(heard.end(), stage.stem.begin(), stage.stem.end());
+			ok &= check(stage.allocations == 0 && stage.player.waveOf(0, 60, 0.25) == 0.0 &&
+				stage.player.waveOf(0, 60, 1.75) == 0.0 && data.phrases.edit({0, 0}).notes.front().note == 60,
 				"the ringing line keeps its anchors and score without audio allocations");
-			return stage.stem;
+			return heard;
 		};
-		const auto still = render(128, false, false, false), own = render(128, true, false, false);
-		const auto both = render(128, true, false, true);
-		ok &= check(apart(still, own) < SAME && apart(own, both) > SAME, "another track reaches the piano, its own attack never does");
-		ok &= check(apart(still, render(128, true, true, true)) < SAME, "locking the stroke leaves the original sound");
-		ok &= check(apart(both, render(257, true, false, true)) < SAME, "the wave travels on sample time across block sizes");
+		const auto still = render(128, false, false, false, false), own = render(128, false, false, false);
+		ok &= check(apart(still, own) > SAME, "a line painted with Animate is heard to move, nobody following");
+		ok &= check(apart(own, render(128, false, false, true)) < SAME, "another track does not reach one that leads");
+		ok &= check(apart(own, render(128, true, false, true)) > SAME, "it reaches one that follows");
+		ok &= check(apart(still, render(128, false, true, false)) < SAME && apart(still, render(128, true, true, true)) < SAME, "locking the stroke leaves the original sound");
+		ok &= check(apart(own, render(257, false, false, false)) < SAME, "the wave travels on sample time across block sizes");
+		// Held again while it waves: no step in the sound.
+		const auto released = render(128, false, false, false, true, true);
+		const auto roughest = [](const std::vector<float> &x)
+		{
+			float most = 0.0f;
+			const auto at = static_cast<std::size_t>(1.0 * QUARTER);
+			for (std::size_t i = at - 256; i < std::min(x.size(), at + 4096); ++i)
+				most = std::max(most, std::abs(x[i] - 2.0f * x[i - 1] + x[i - 2]));
+			return most;
+		};
+		std::printf("    held while it waves: %.6f against %.6f untouched\n", roughest(released), roughest(own));
+		ok &= check(apart(own, released) > SAME && roughest(released) < 1.3f * roughest(own), "holding a line while it sounds makes no step");
 		return ok;
 	}
 

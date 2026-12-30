@@ -24,6 +24,7 @@
 // notes of an open phrase go up; drone=1: the first module plays a line; hand=1: chords as a hand plays them, brought to a grid.
 // plugged=0.5: a guitar of that peak plays in the first input, with play and frames.
 // hears=0.3: the Feel view as a source of that peak plays in the first input, closing its filter; named: the name of that input.
+// animate=1: a painted line whose middle is free.
 // livePaint=1: compare a drawn line with live keys and pedal in the first roll.
 int main(int argc, char **argv)
 {
@@ -97,6 +98,20 @@ int main(int argc, char **argv)
 		instrument::PhraseEvents::write(phrase, instrument::LfoToot, 3.5, 0.0f);
 		instrument::PhraseEvents::write(phrase, instrument::LfoCall, 9.0, 0.0f);
 		instrument::PhraseEvents::write(phrase, instrument::LfoToot, 13.5, 0.0f);
+	}
+	if (options.getBoolAttribute("animate"))
+	{
+		grmtest::editor::set(processor->getAPVTS(), "m1_sequencer", 1.0f);
+		phrase.paint = phrase.enabled = true;
+		phrase.curve(instrument::LfoForce).clear();
+		phrase.curve(instrument::LfoTension).clear();
+		phrase.notes = {{0.0, 6.0, 60, 0.9f}, {6.5, 1.5, 64, 0.8f}, {8.0, 6.0, 62, 0.9f}};
+		for (const std::size_t free : {std::size_t{0}, std::size_t{2}})
+		{
+			phrase.notes[free].contour = {{0.0, 0.0f}, {0.4, 3.0f}, {0.7, 2.0f}, {1.0, 5.0f}};
+			phrase.notes[free].pinA = 0.15;
+			phrase.notes[free].pinB = 0.8;
+		}
 	}
 	if (options.getBoolAttribute("hand"))
 	{

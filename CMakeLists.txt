@@ -540,6 +540,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/dice/DrawMenu.cpp
     src/widgets/dice/RandomNotes.cpp
     src/widgets/rolls/phrase/PhraseSheet.cpp
+    src/widgets/rolls/phrase/WaveWord.cpp
     src/widgets/rolls/phrase/PhraseBoard.cpp
     src/widgets/modules/PlayerButton.cpp
     src/widgets/rolls/phrase/PhraseRoll.cpp

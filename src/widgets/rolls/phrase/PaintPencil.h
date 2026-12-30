@@ -26,19 +26,22 @@ public:
 		g.setColour(on ? gold : gold.withAlpha(over ? 0.20f : 0.065f));
 		g.fillRoundedRectangle(box, 5.0f);
 		g.setColour(ink.withMultipliedAlpha(opacity));
-		auto name = box.withHeight(height * 0.60f);
-		if (getWidth() >= 54)
-		{
-			auto icon = name.removeFromLeft(16.0f).reduced(2.0f);
-			g.strokePath(glyph, juce::PathStrokeType(1.45f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-				glyph.getTransformToScaleToFit(icon, true));
-		}
+		// Its name, then its drawing beside its key: one column in the middle, the same on every button.
 		g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
-		g.drawFittedText(getButtonText(), name.toNearestInt(), juce::Justification::centred, 1, 0.65f);
-		g.setColour((on ? ink : gold).withMultipliedAlpha(opacity));
-		g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+		g.drawFittedText(getButtonText(), box.withHeight(height * 0.54f).toNearestInt(), juce::Justification::centred, 1, 0.65f);
+		const juce::Font font(juce::FontOptions(10.0f, juce::Font::bold));
 		const auto label = code == 'c' ? juce::String("Shift C") : juce::String::charToString(static_cast<juce::juce_wchar>(code));
-		g.drawText(label, box.withTrimmedTop(height * 0.52f), juce::Justification::centred);
+		auto key = box.withTrimmedTop(height * 0.5f).withTrimmedBottom(height * 0.06f);
+		if (box.getWidth() >= ROOM)
+		{
+			key = key.withSizeKeepingCentre(ICON + GAP + juce::GlyphArrangement::getStringWidth(font, label) + 1.0f, key.getHeight());
+			g.strokePath(glyph, juce::PathStrokeType(1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+				glyph.getTransformToScaleToFit(key.removeFromLeft(ICON).withSizeKeepingCentre(ICON, ICON), true));
+			key.removeFromLeft(GAP);
+		}
+		g.setColour((on ? ink : gold).withMultipliedAlpha(opacity));
+		g.setFont(font);
+		g.drawText(label, key, juce::Justification::centred, false);
 	}
 
 	void lend(bool yes)
@@ -52,6 +55,7 @@ public:
 
 	const int code;
 private:
+	static constexpr float ICON = 12.0f, GAP = 5.0f, ROOM = 54.0f; // px; the width that shows every drawing, that of Shift C included
 	juce::Path glyph;
 	bool borrowed = false;
 };

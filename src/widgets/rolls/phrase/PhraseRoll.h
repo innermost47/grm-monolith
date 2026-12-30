@@ -31,6 +31,7 @@ public:
 	void shapeChosen(int lane, float by, float knob, bool done);
 	std::optional<int> pointedNote() const { return pointed; }
 	double knob() const; // semitones where Tune stands
+	const juce::String &said() const { return waveWord; } // why a line painted with Animate rests
 	double pitchOf(const instrument::PhraseNote &note, double time) const { return instrument::PhraseLine::pitchAt(sheet.drawn(), note, time, knob()); }
 	bool sings() const { return sheet.drawn().enabled && sheet.drawn().drone; } // a drone: a drag draws its pitch
 	std::function<instrument::ControlView(int target)> control; // what a knob means on this track
@@ -52,6 +53,7 @@ public:
 private:
 	enum class Drag { None, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	void shade(const juce::MouseEvent &e);
+	void loosen(const juce::MouseEvent &e); // Animate: the free part of a line, or one of its two pins
 	int brush = 0;
 	unsigned intervals = 0;
 	std::vector<float> pressures;
@@ -72,7 +74,9 @@ private:
 	std::vector<instrument::AttackMoment> marks;
 	std::vector<instrument::InkPoint> ink;
 	juce::Time penDown;
-	bool tracing = false;
+	bool tracing = false, waving = false; // waving: a line painted with Animate moves
+	double lastWave = 0.0; // ms
+	juce::String waveWord; // why it does not
 
 	std::optional<std::size_t> noteAt(const instrument::Phrase &p, juce::Point<float> position) const;
 	bool isTaken(const instrument::PhraseNote &note) const;

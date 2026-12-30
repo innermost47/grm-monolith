@@ -14,6 +14,7 @@ namespace instrument
 		virtual void gestures(int module, double ppq, GestureFrame &frame) const = 0;
 		// Quarters until `module` has a rest long enough to breathe in, negative when it is not known.
 		virtual double pitchOf(int, int, double) const { return 0.0; }
+		virtual double waveOf(int, int, double) const { return 0.0; } // what moves it around that pitch, in semitones
 		virtual double untilRest(int, double) const { return -1.0; }
 	};
 }

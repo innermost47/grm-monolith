@@ -35,6 +35,7 @@ namespace instrument
 
 		void gestures(int module, double ppq, GestureFrame &frame) const override;
 		double pitchOf(int module, int key, double ppq) const override;
+		double waveOf(int module, int key, double ppq) const override;
 		double untilRest(int module, double ppq) const override;
 
 	private:

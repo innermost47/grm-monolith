@@ -19,6 +19,7 @@
 #include "style/TextWidth.h"
 #include "widgets/sequencer/ClipKeys.h"
 #include "widgets/rolls/phrase/PhrasePainter.h"
+#include "widgets/rolls/phrase/WaveWord.h"
 
 using instrument::NOTE_LANE;
 using instrument::Phrase;
@@ -37,7 +38,8 @@ namespace
 	constexpr float BEYOND = 2.5f;	  // px, of the mark of a note out of sight
 	constexpr float GOOD_ROW = 15.0f, LINED_ROW = 7.0f; // px, the least for a line under each
 	constexpr float PLAYED = 0.55f, BLACK_ROW = 0.55f, ROW_LINE = 0.13f, OCTAVE_LINE = 0.45f; // opacity
-	constexpr float ATTACK_RADIUS = 3.2f, TRAIL_SHARE = 0.32f, TRAIL_INSET = 12.0f;
+	constexpr float ATTACK_RADIUS = 3.2f, TRAIL_SHARE = 0.32f, TRAIL_INSET = 12.0f, WORD_ROOM = 40.0f, LEAST_SWAY = 12.0f, THIN = 1.4f, THICK = 4.6f; // px: how far a wave goes at the least at full width, how thick its body is at the pins and between them
+	constexpr double WORD_AFTER = 1500.0; // ms of rest between two strokes before a word says so
 	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock, Silence, HoldAll, RemoveEvent, ToGrid, AsPlayed, Event };
 	constexpr double MAGNET = 0.25;	 // semitones around a key that fall on it
 	juce::Font eventFont() { return juce::Font(juce::FontOptions(9.5f, juce::Font::bold)); }
@@ -310,8 +312,14 @@ void PhraseRoll::movePlayhead()
 	if (const auto stamp = keeper.shown(sheet.getTrack()).stamp; std::exchange(drawnTurn, stamp) != stamp)
 		repaint();
 	const auto &field = sheet.data().feel;
-	if (sheet.drawn().flexible && !sheet.isLocked(NOTE_LANE) && field.hears(sheet.getTrack()))
+	const bool waves = sheet.drawn().flexible && WaveWord::of(sheet, false).isEmpty() && field.stirs(sheet.getTrack());
+	const double seen = juce::Time::getMillisecondCounterHiRes();
+	if (waves || sheet.playhead() < 0.0) // the wait begins with Play
+		lastWave = seen;
+	const auto word = sheet.drawn().flexible ? WaveWord::of(sheet, seen - lastWave > WORD_AFTER) : juce::String();
+	if (std::exchange(waving, waves) || waves || word != waveWord) // once more as it comes to rest
 		repaint();
+	waveWord = word;
 	const bool was = tracing;
 	if (!sheet.drawn().paint || !field.enabled() || field.time() < liveTime)
 	{
@@ -345,31 +353,56 @@ void PhraseRoll::paintWaves(juce::Graphics &g, const Phrase &p) const
 	juce::Graphics::ScopedSaveState save(g);
 	g.reduceClipRegion(frame.area.toNearestInt());
 	const auto &field = sheet.data().feel;
-	const bool active = field.hears(sheet.getTrack()) && !p.locked[NOTE_LANE];
+	const bool active = WaveWord::of(sheet, false).isEmpty(); // what is drawn is what is heard
 	const auto gold = juce::Colour(ui::palette().goldLight);
-	g.setColour(gold.withAlpha(active ? 0.95f : 0.45f));
+	bool said = waveWord.isEmpty() || frame.area.getHeight() < WORD_ROOM;
 	for (const auto &n : p.notes)
 	{
 		if (!n.flexible() || n.start >= frame.end || n.end() <= frame.start)
 			continue;
-		juce::Path wave;
+		juce::Path body, room;
+		const float sway = juce::jmax(LEAST_SWAY / static_cast<float>(instrument::serpent::REACH), frame.rowHeight()); // px for a semitone
 		const double left = n.start + n.length * n.pinA, right = n.start + n.length * n.pinB;
-		constexpr int steps = 4 * instrument::feel::SEGMENTS;
-		for (int i = 0; i <= steps; ++i)
+		// Twice round, along one side and back along the other: the snake, and the spindle where it may go, seen at rest too.
+		const auto round = [&](juce::Path &path, auto &&side)
 		{
-			const double fraction = static_cast<double>(i) / steps;
-			const double t = left + fraction * (right - left);
-			const float x = frame.x(t);
-			const float bend = active ? static_cast<float>(field.motion(fraction, sheet.getTrack())) : 0.0f;
-			const float y = noteY(n, t) - bend * frame.rowHeight();
-			if (i == 0)
-				wave.startNewSubPath(x, y);
-			else
-				wave.lineTo(x, y);
-			if (i == 0 || i == steps)
-				g.drawEllipse(x - ATTACK_RADIUS, y - ATTACK_RADIUS, 2 * ATTACK_RADIUS, 2 * ATTACK_RADIUS, 1.5f);
-		}
-		g.strokePath(wave, juce::PathStrokeType(1.7f, juce::PathStrokeType::curved));
+			constexpr int steps = 96;
+			for (int i = 0; i <= 2 * steps + 1; ++i)
+			{
+				const bool back = i > steps;
+				const double share = static_cast<double>(back ? 2 * steps + 1 - i : i) / steps, t = left + share * (right - left);
+				const auto [middle, half] = side(share);
+				const juce::Point<float> edge(frame.x(t), noteY(n, t) - middle + (back ? half : -half));
+				i == 0 ? path.startNewSubPath(edge) : path.lineTo(edge);
+			}
+			path.closeSubPath();
+		};
+		round(body, [&](double share)
+		{
+			const float bend = active ? static_cast<float>(field.motion(share, sheet.getTrack())) : 0.0f;
+			return std::pair{bend * sway, 0.5f * (THIN + (THICK - THIN) * static_cast<float>(instrument::Serpent::body(share)))};
+		});
+		round(room, [&](double share) { return std::pair{0.0f, sway * static_cast<float>(instrument::serpent::REACH * instrument::Serpent::body(share))}; });
+		g.setColour(gold.withAlpha(active ? 0.13f : 0.1f));
+		g.fillPath(room);
+		g.setColour(gold.withAlpha(active ? 0.95f : 0.45f));
+		g.fillPath(body);
+		for (const double pin : {left, right})
+			g.drawEllipse(juce::Rectangle<float>(2 * ATTACK_RADIUS, 2 * ATTACK_RADIUS).withCentre({frame.x(pin), noteY(n, pin)}), 1.5f);
+		if (std::exchange(said, true))
+			continue;
+		// Once, over the first of them: why it rests.
+		const auto around = room.getBounds();
+		const juce::Font font(juce::FontOptions(ui::Typography{}.small));
+		auto place = juce::Rectangle<float>(juce::GlyphArrangement::getStringWidth(font, waveWord) + 12.0f, 16.0f).withCentre({around.getCentreX(), around.getY() - 14.0f});
+		if (place.getY() < frame.area.getY())
+			place.setY(around.getBottom() + 6.0f);
+		place = place.constrainedWithin(frame.area);
+		g.setColour(juce::Colour(ui::palette().obsidian).withAlpha(0.82f));
+		g.fillRoundedRectangle(place, 5.0f);
+		g.setColour(gold);
+		g.setFont(font);
+		g.drawText(waveWord, place, juce::Justification::centred);
 	}
 }
 
@@ -873,25 +906,37 @@ namespace
 	}
 }
 
-void PhraseRoll::shade(const juce::MouseEvent &e)
+void PhraseRoll::loosen(const juce::MouseEvent &e)
 {
 	auto p = before;
 	const double here = frame.time(e.position.x);
-	if (brush == 'A')
-	{
-		for (auto &n : p.notes)
-			if (n == grabbed)
+	for (auto &n : p.notes)
+		if (n == grabbed)
+		{
+			const auto pin = [&](double date) { return std::clamp((date - n.start) / n.length, 0.0, 1.0); };
+			const auto holds = [&](double share) { return n.flexible() && std::abs(frame.x(n.start + share * n.length) - frame.x(grabTime)) <= REACH; };
+			if (!moved)
+				n.pinA = 0.0, n.pinB = n.flexible() ? 0.0 : 1.0;
+			else
 			{
-				const auto pin = [&](double date) { return std::clamp((date - n.start) / n.length, 0.0, 1.0); };
-				const bool was = n.flexible();
-				n.pinA = moved ? pin(std::min(here, grabTime)) : 0.0;
-				n.pinB = moved ? pin(std::max(here, grabTime)) : (was ? 0.0 : 1.0);
-				if (!n.flexible())
-					n.pinA = n.pinB = 0.0;
-				break;
+				// Taken by one of its pins, the other stays where it is.
+				const double kept = holds(n.pinB) ? n.pinA : holds(n.pinA) ? n.pinB : pin(grabTime);
+				n.pinA = std::min(kept, pin(here));
+				n.pinB = std::max(kept, pin(here));
 			}
-		return sheet.publish(std::move(p), Touched::Notes);
-	}
+			if (!n.flexible())
+				n.pinA = n.pinB = 0.0;
+			break;
+		}
+	sheet.publish(std::move(p), Touched::Notes);
+}
+
+void PhraseRoll::shade(const juce::MouseEvent &e)
+{
+	if (brush == 'A')
+		return loosen(e);
+	auto p = before;
+	const double here = frame.time(e.position.x);
 	const double length = here - grabTime;
 	const float by = (grab.y - e.position.y) / VELOCITY_PIXELS;
 	const float pressure = pressureOf(e);

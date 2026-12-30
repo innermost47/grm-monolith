@@ -196,12 +196,16 @@ namespace instrument
 		const auto &track = tracks[static_cast<std::size_t>(module)];
 		if (!track.phrase || !track.keys.any())
 			return 0.0;
-		const double position = track.phrase->fold(ppq - cue.origin(module));
-		const double contour = track.keys.offset(key, position);
-		if (track.flexible)
-			if (const auto *stroke = track.keys.stroke(key); stroke && stroke->flexible())
-				return contour + data.feel.motion(stroke->betweenPins(position), module);
-		return contour;
+		return track.keys.offset(key, track.phrase->fold(ppq - cue.origin(module)));
+	}
+
+	double PhrasePlayer::waveOf(int module, int key, double ppq) const
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		if (!track.phrase || !track.flexible || !track.keys.any())
+			return 0.0;
+		const auto *stroke = track.keys.stroke(key);
+		return stroke && stroke->flexible() ? data.feel.motion(stroke->betweenPins(track.phrase->fold(ppq - cue.origin(module))), module) : 0.0;
 	}
 
 	double PhrasePlayer::untilRest(int module, double ppq) const

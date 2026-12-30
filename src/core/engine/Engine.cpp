@@ -189,12 +189,15 @@ namespace instrument
 
 	float Engine::nuance(int moduleIdx, float velocity, bool locked, double lean)
 	{
-		if (!feel || !feel->performing() || who.fixed(moduleIdx))
+		if (!feel || who.fixed(moduleIdx))
 			return velocity;
-		if (!locked && lean <= FeelMirror::SILENT)
+		const bool followed = feel->performing();
+		if (followed && !locked && lean <= FeelMirror::SILENT)
 			return 0.0f; // the one it follows has stopped dead
 		const auto *body = place::isModule(moduleIdx) ? &model.modules[moduleIdx] : nullptr;
 		feel->accent(moduleIdx, velocity, body != nullptr && !PlayerPairs::partOf(body->geom, body->exciter, body->drum).percussion);
+		if (!followed)
+			return velocity;
 		const float effort = locked ? velocity : feel->articulate(moduleIdx, velocity, lean);
 		if (place::isModule(moduleIdx))
 			balance.struck(moduleIdx, velocity, effort);

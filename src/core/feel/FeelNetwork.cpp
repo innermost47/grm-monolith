@@ -92,15 +92,9 @@ namespace instrument
 		sustained.fill(0);
 		players.fill(0);
 		pedals = 0;
-		for (auto &sheet : sheets)
-			sheet.reset();
 	}
 
-	void FeelNetwork::forget(int track)
-	{
-		voices[static_cast<std::size_t>(track)] = FeelVoice{};
-		sheets[static_cast<std::size_t>(track)].reset();
-	}
+	void FeelNetwork::forget(int track) { voices[static_cast<std::size_t>(track)] = FeelVoice{}; }
 
 	void FeelNetwork::excite(int key, float strength, double now, unsigned tracks)
 	{

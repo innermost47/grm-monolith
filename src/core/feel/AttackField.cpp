@@ -27,6 +27,8 @@ namespace instrument
 
 	void AttackField::begin(const TransportState &transport, double rate)
 	{
+		if (std::exchange(rolling, transport.playing) != transport.playing && rolling)
+			paint.reset(); // the same song moves the same way
 		const bool playing = transport.playing && enabled();
 		if (renew.exchange(false) || (active && !playing))
 			reset();
@@ -45,7 +47,6 @@ namespace instrument
 		{
 			history->clear(); // the last Play stays in sight until the next one
 			samples = measured = steps = 0; // its time starts with the song: nothing to catch up, and the same song gives the same strokes
-			phase = 0.0;
 		}
 		if (playing)
 			rhythm->begin(transport, active ? quarter : -1.0);
@@ -91,7 +92,6 @@ namespace instrument
 		for (auto &tint : tints)
 			tint.store(0.0f, std::memory_order_relaxed);
 		lastInput = -1.0;
-		phase = 0.0;
 		clock.store(0.0);
 		input.store(0.0f);
 	}
@@ -143,13 +143,7 @@ namespace instrument
 	void AttackField::hear(int offset)
 	{
 		inside = offset;
-		if (active)
-			phase += feel::WAVE_RATE;
-		if (phase >= sampleRate)
-		{
-			phase -= sampleRate;
-			network.travel(response);
-		}
+		paint.advance(sampleRate, rolling ? tempo : 0.0);
 		if (active)
 			settle(samples + offset);
 		for (int t = 0; t < SEQ_TRACKS && enabled(); ++t)
@@ -159,6 +153,7 @@ namespace instrument
 			return;
 		measured = 0;
 		HeardMoment heard;
+		PaintWaves::Reach shaken{};
 		for (int i = 0; i < input::COUNT; ++i)
 		{
 			const float peak = std::exchange(loudest[i], 0.0f);
@@ -174,7 +169,12 @@ namespace instrument
 			levels[i] = one.level;
 			rhythm->sound(i, moment(), peak, feel::INPUT_WINDOW);
 			if (one.stroke > 0.0f)
+			{
 				strike(SEQ_TRACKS + i, now() + offset / sampleRate, one.stroke);
+				const auto reach = reachOf(SEQ_TRACKS + i);
+				for (std::size_t t = 0; t < reach.size(); ++t)
+					shaken[t] = std::max(shaken[t], one.stroke * reach[t]);
+			}
 			else if (one.growth > 0.0f)
 			{
 				rhythm->grow(SEQ_TRACKS + i, one.growth);
@@ -191,6 +191,7 @@ namespace instrument
 		if (heard.stroke > 0.0f && at - lastInput > feel::INPUT_REST)
 		{
 			impulse(at, heard.stroke, quarter + offset * tempo / sampleRate);
+			paint.feed(shaken, 1.0);
 			lastInput = at;
 		}
 		else if (heard.growth > 0.0f)
@@ -201,7 +202,21 @@ namespace instrument
 
 	void AttackField::touch(int note, float strength, unsigned tracks, bool midi, bool pitched)
 	{
-		if (!active || !tracks || note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
+		if (!rolling || !tracks || note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
+			return;
+		if (strength > 0.0f)
+		{
+			PaintWaves::Reach reach{};
+			for (int s = 0; s < SEQ_TRACKS; ++s)
+				if ((tracks >> s & 1u) != 0)
+				{
+					const auto its = reachOf(s);
+					for (std::size_t t = 0; t < reach.size(); ++t)
+						reach[t] = std::max(reach[t], its[t]);
+				}
+			paint.feed(reach, strength);
+		}
+		if (!active)
 			return;
 		if (strength > 0.0f)
 		{
@@ -241,19 +256,24 @@ namespace instrument
 			unwind(before);
 	}
 
-	double AttackField::motion(double fraction, int track) const
+	PaintWaves::Reach AttackField::reachOf(int source) const
 	{
-		return hears(track) ? network.membrane(track).motion(track, fraction) : 0.0;
+		PaintWaves::Reach reach{};
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			reach[t] = t == source ? 1.0 : hears(t) && !plays(t, source) ? carries[source] * heeds[t] : 0.0;
+		return reach;
 	}
 
 	void AttackField::accent(int track, float strength, bool melody)
 	{
-		if (!active || strength <= 0.0f)
+		if (!rolling || strength <= 0.0f)
+			return;
+		paint.feed(reachOf(track), strength);
+		if (!active)
 			return;
 		for (int t = 0; melody && t < SEQ_TRACKS; ++t)
 			if (!plays(t, track))
 				listeners[t].accompany(quarter, strength);
-		network.accent(track, hands[track], strength);
 		scores[track].stroke(now(), strength, true);
 		rhythm->strike(FeelMirror::HANDS + track, moment(), here(), strength);
 	}
@@ -422,11 +442,8 @@ namespace instrument
 		for (int t = 0; t <= ROOM; ++t)
 		{
 			auto &listener = listeners[t];
-			if (!listener.holds(before) || listener.holds(held) || !listener.unwind(now(), response))
-				continue;
-			++revision;
-			if (network.membrane(t).curve(SEQ_TRACKS).slope <= 0.0)
-				network.impulse(t, listener.gesture().strength, listener.gesture().key, true);
+			if (listener.holds(before) && !listener.holds(held) && listener.unwind(now(), response))
+				++revision;
 		}
 	}
 
@@ -437,9 +454,6 @@ namespace instrument
 		const double late = (tracks == 0 ? inputDelay : handDelay).load(std::memory_order_relaxed) * tempo, meant = beat < 0.0 ? beat : std::max(0.0, beat - late);
 		for (int t = 0; t <= ROOM; ++t)
 			if (listeners[t].hears(tracks))
-			{
-				network.impulse(t, strength, key);
 				listeners[t].strike(at, strength, beat, tracks, key, meant);
-			}
 	}
 }

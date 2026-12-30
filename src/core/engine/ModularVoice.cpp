@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/engine/ModularVoice.h"
 #include "core/feel/FeelConstants.hpp"
+#include "core/feel/SerpentConstants.hpp"
 #include "core/drums/HandConstants.hpp"
 #include "core/exciters/ContactModel.h"
 #include <algorithm>
@@ -549,7 +550,7 @@ namespace instrument
 		moduleGain[i] = leaning[i] = 1.0;
 		moduleSilence[i] = 0.0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
-		drawnPitch[i] = 0.0;
+		drawnPitch[i] = wavePitch[i] = 0.0;
 		moduleHeld[i] = true;
 		strokeHold[i] = 0.0;
 		moduleDamper[i] = keyDamping(i, m);
@@ -1002,9 +1003,15 @@ namespace instrument
 					const double pitch = gestureSource->pitchOf(i, soundingKey[i], transportPpq);
 					bodyChanged |= pitch != drawnPitch[i];
 					drawnPitch[i] = pitch;
+					// The line can be freed, held or moved while it sounds: the voice glides to its wave.
+					const double wave = gestureSource->waveOf(i, soundingKey[i], transportPpq);
+					bodyChanged |= wavePitch[i] != 0.0;
+					wavePitch[i] += (wave - wavePitch[i]) * (elapsed / (serpent::GLIDE + elapsed));
+					if (wave == 0.0 && std::abs(wavePitch[i]) < feel::REST_ENERGY)
+						wavePitch[i] = 0.0;
 				}
-				params.pitchOffset += drawnPitch[i];
-				bodyChanged |= drawnPitch[i] != 0.0;
+				params.pitchOffset += drawnPitch[i] + wavePitch[i];
+				bodyChanged |= drawnPitch[i] != 0.0 || wavePitch[i] != 0.0;
 			}
 			bodyChanged |= holdMouth(i, params, elapsed);
 			// A sitar pull changes the wire's tension, like an LFO changes a knob.

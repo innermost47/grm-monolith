@@ -9,9 +9,6 @@ namespace instrument::feel
 	inline constexpr double MIN_RESPONSE = 0.72, MAX_RESPONSE = 1.6, RESPONSE_BEATS = 2.0;
 	inline constexpr double AFTERGLOW = 8.0, MEMORY = 60.0, JOIN_GAP = 0.55;
 	inline constexpr int HISTORY = 256;
-	// Segments between the two pins, integration frequency (Hz) and pitch excursion (semitones).
-	inline constexpr int SEGMENTS = 12;
-	inline constexpr double WAVE_RATE = 240.0, EXCURSION = 0.48;
 	// Reference time of the player's touch in phrase memories. Numerical rest floor.
 	inline constexpr double HABIT = 16.0, REST_ENERGY = 1.0e-9;
 	inline constexpr int MIDDLE = A4_MIDI_NOTE / OCTAVE_SEMITONES * OCTAVE_SEMITONES;
