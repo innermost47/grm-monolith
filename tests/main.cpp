@@ -31,6 +31,7 @@
 #include "cases/drums/MembraneBassTest.h"
 #include "cases/mix/OutputStageTest.h"
 #include "cases/recording/TakeFilesTest.h"
+#include "cases/recording/TakeEditTest.h"
 #include "cases/gestures/PanLfoTest.h"
 #include "cases/room/RoomKeyTest.h"
 #include "cases/changes/LiveKnobTest.h"
@@ -268,6 +269,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ExciterTest>());
 		runner.add(std::make_unique<OutputStageTest>());
 		runner.add(std::make_unique<TakeFilesTest>());
+		runner.add(std::make_unique<TakeEditTest>());
 		runner.add(std::make_unique<VoiceAllocationTest>());
 		runner.add(std::make_unique<AnsweringTest>());
 		runner.add(std::make_unique<VoiceBudgetTest>());

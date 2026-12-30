@@ -14,6 +14,8 @@ namespace instrument
 		fifo.setTotalSize(frames);
 		fifo.reset();
 		missed.store(0);
+		taken = 0;
+		bars.begin(sampleRate);
 		taking.store(true);
 	}
 
@@ -24,7 +26,7 @@ namespace instrument
 			std::this_thread::yield();
 	}
 
-	void MasterFeed::push(const float *left, const float *right, int frames)
+	void MasterFeed::push(const float *left, const float *right, int frames, const BarPlace &place)
 	{
 		inside.store(true);
 		if (taking.load())
@@ -34,13 +36,15 @@ namespace instrument
 				missed.fetch_add(frames, std::memory_order_relaxed);
 			else
 			{
-				const auto place = fifo.write(frames);
+				bars.pass(place, taken);
+				taken += frames;
+				const auto room = fifo.write(frames);
 				for (int c = 0; c < recording::CHANNELS; ++c)
 				{
 					const float *from = c == 1 && right != nullptr ? right : left;
-					juce::FloatVectorOperations::copy(ring.getWritePointer(c, place.startIndex1), from, place.blockSize1);
-					if (place.blockSize2 > 0)
-						juce::FloatVectorOperations::copy(ring.getWritePointer(c, place.startIndex2), from + place.blockSize1, place.blockSize2);
+					juce::FloatVectorOperations::copy(ring.getWritePointer(c, room.startIndex1), from, room.blockSize1);
+					if (room.blockSize2 > 0)
+						juce::FloatVectorOperations::copy(ring.getWritePointer(c, room.startIndex2), from + room.blockSize1, room.blockSize2);
 				}
 			}
 		}

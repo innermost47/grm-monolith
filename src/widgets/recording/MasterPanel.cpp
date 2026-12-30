@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/recording/MasterPanel.h"
 #include "PluginProcessor.h"
-#include "core/recording/TakeNames.h"
 #include "style/MenuPlace.h"
 #include "widgets/recording/TakeClock.h"
-#include "widgets/shell/Deletion.h"
+#include "widgets/recording/TakeDeletion.h"
 
 namespace
 {
@@ -20,8 +19,13 @@ MasterPanel::MasterPanel(UiContext &context) : ui(context), alone(context.proces
 	format.onClick = [this] { chooseFormat(); };
 	folder.onClick = [this] { chooseFolder(); };
 	order.onClick = [this] { chooseOrder(); };
-	order.moreTip = [this] { return alone != nullptr ? juce::String(instrument::TAKE_ORDERS[static_cast<int>(alone->recorder.order())]) : juce::String(); };
-	takes.onPlay = [this](const juce::File &take) { play(take); };
+	order.moreTip = [this] { return alone != nullptr ? ": " + juce::String(instrument::TAKE_ORDERS[static_cast<int>(alone->recorder.order())]) : juce::String(); };
+	takes.onPlay = [this](const juce::File &take)
+	{
+		say({}); // what was said was about another gesture
+		alone->editing.listen(take);
+	};
+	takes.onOpen = [this](const juce::File &take) { open(take); };
 	takes.onDelete = [this](const juce::File &take) { remove(take); };
 	takes.onMenu = [this](const juce::File &take) { takeMenu(take); };
 	takes.onName = [this](const juce::File &take, const juce::String &name) { rename(take, name); };
@@ -71,6 +75,10 @@ void MasterPanel::frame(double)
 	}
 	if (seen != library.version() || shown != project())
 		refresh();
+	if (const auto &now = alone->editing.file(); std::exchange(opened, now) != now && now != juce::File())
+		takes.choose(now); // the list and the editor show the same one, whatever its name becomes
+	if (std::exchange(listed, alone->editing.files()) != alone->editing.files())
+		look();
 	const auto heard = alone->takes.playing();
 	takes.playing(heard);
 	if (std::exchange(listening, heard != juce::File()) != listening)
@@ -118,7 +126,7 @@ void MasterPanel::refresh()
 		words = running ? recorder.file().getFileName() + "\nSaved as it is played"
 				: trouble.isNotEmpty() ? trouble
 				: !library.isThere() && !recorder.usualFolder() ? "The folder of the recordings is not there: " + recorder.folder().getFullPathName()
-				: listening ? juce::String("The take is heard over what is played: the two add up.")
+				: listening && !alone->editing.is(instrument::TakeAct::Alone) ? juce::String("The take is heard over what is played: the two add up.")
 				: takes.count() == 0 ? juce::String("What is heard is recorded here, in stereo.")
 									 : juce::String();
 	}
@@ -146,21 +154,17 @@ void MasterPanel::turn()
 	refresh();
 }
 
-void MasterPanel::play(const juce::File &take)
+void MasterPanel::open(const juce::File &take)
 {
-	say({}); // what was said was about another gesture
-	if (alone->takes.playing() == take)
-		alone->takes.stop();
-	else
-		alone->takes.play(take);
+	if (!alone->editing.open(take))
+		return say("\"" + take.getFileNameWithoutExtension() + "\" cannot be read.");
+	ui.view.phraseWhole.store(false); // it stands where the view would show
 }
 
 void MasterPanel::rename(const juce::File &take, const juce::String &name)
 {
-	if (alone->takes.playing() == take)
-		alone->takes.release(); // a file that is read cannot change its name everywhere
 	juce::File renamed;
-	const auto problem = instrument::TakeNames::rename(take, name, renamed);
+	const auto problem = alone->editing.rename(take, name, renamed);
 	const juce::Component::SafePointer<MasterPanel> safe(this);
 	juce::MessageManager::callAsync([safe, renamed, problem] // the row is still in its own editor
 	{
@@ -174,18 +178,18 @@ void MasterPanel::rename(const juce::File &take, const juce::String &name)
 
 void MasterPanel::remove(const juce::File &take)
 {
-	Deletion::ask(ui, *this, "Delete \"" + take.getFileNameWithoutExtension() + "\"?", "Its file goes to the trash of the computer.", [this, take]
+	const juce::Component::SafePointer<MasterPanel> safe(this);
+	TakeDeletion::ask(ui, *this, take, [safe](const juce::String &problem)
 	{
-		if (alone->takes.playing() == take)
-			alone->takes.release();
-		say(!take.exists() || take.moveToTrash() ? juce::String() : "\"" + take.getFileNameWithoutExtension() + "\" could not be deleted.");
-		look();
+		if (safe != nullptr)
+			safe->say(problem);
 	});
 }
 
 void MasterPanel::takeMenu(const juce::File &take)
 {
 	juce::PopupMenu menu;
+	menu.addItem("Edit", [this, take] { open(take); });
 	menu.addItem("Rename", [this, take] { takes.rename(take); });
 	menu.addItem("Show in its folder", [take] { take.revealToUser(); });
 	menu.addSeparator();

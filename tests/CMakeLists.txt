@@ -38,6 +38,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/drums/MembraneBassTest.cpp
     cases/mix/OutputStageTest.cpp
     cases/recording/TakeFilesTest.cpp
+    cases/recording/TakeEditTest.cpp
     cases/gestures/PanLfoTest.cpp
     cases/room/RoomKeyTest.cpp
     cases/changes/LiveKnobTest.cpp
@@ -245,6 +246,7 @@ grm_add_editor_test(feel/ReachUi)
 grm_add_editor_test(bodies/BodyUi)
 grm_add_editor_test(mix/MixerUi)
 grm_add_editor_test(recording/MasterUi)
+grm_add_editor_test(recording/TakeUi)
 grm_add_editor_test(modules/CardModesUi)
 grm_add_editor_test(sequencer/SelectionUi)
 grm_add_editor_test(shell/FoldUi)

@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdint>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "core/recording/BarWatch.h"
 
 namespace instrument
 {
@@ -15,14 +16,17 @@ namespace instrument
 		void close();				  // once back, nothing more comes in
 		bool isOpen() const { return taking.load(); }
 
-		void push(const float *left, const float *right, int frames); // audio thread; `right` is null for a mono output
+		void push(const float *left, const float *right, int frames, const BarPlace &place = {}); // audio thread; `right` is null for a mono output
 		int pull(juce::AudioBuffer<float> &into);					  // up to its size; how many frames came
 		std::int64_t lost() const { return missed.load(std::memory_order_relaxed); } // frames the disk was too late for
+		const TakeTempo &tempo() const { return bars.tempo(); } // of what came in, once it is closed
 
 	private:
 		juce::AbstractFifo fifo{1};
 		juce::AudioBuffer<float> ring;
 		std::atomic<bool> taking{false}, inside{false};
 		std::atomic<std::int64_t> missed{0};
+		std::int64_t taken = 0; // audio thread, with the bars
+		BarWatch bars;
 	};
 }

@@ -3,6 +3,8 @@
 #include "core/recording/TakeLibrary.h"
 #include <algorithm>
 #include "core/recording/RecordingConstants.hpp"
+#include "core/recording/TakeEdit.h"
+#include "core/recording/TakeStore.h"
 
 namespace instrument
 {
@@ -100,11 +102,18 @@ namespace instrument
 			TakeEntry entry{one.getFile(), one.getFile().getLastModificationTime()};
 			if (entry.file == writing || entry.file.isHidden())
 				continue;
-			const auto known = std::find_if(before.begin(), before.end(), [&](const TakeEntry &other) { return other.file == entry.file && other.written == entry.written; });
+			entry.noted = TakeStore::beside(entry.file).getLastModificationTime();
+			const auto known = std::find_if(before.begin(), before.end(), [&](const TakeEntry &other) { return other.file == entry.file && other.written == entry.written && other.noted == entry.noted; });
 			if (known != before.end())
-				entry.seconds = known->seconds;
+				entry = *known;
 			else if (const auto opened = reader(entry.file); opened != nullptr && opened->sampleRate > 0.0)
-				entry.seconds = static_cast<double>(opened->lengthInSamples) / opened->sampleRate;
+			{
+				TakeEdit edit(opened->lengthInSamples);
+				if (auto notes = TakeStore::read(entry.file, edit.frames()); !notes.shape.clips.empty())
+					edit.restore(std::move(notes.shape));
+				entry.seconds = static_cast<double>(edit.heard()) / opened->sampleRate;
+				entry.edited = !edit.isWhole();
+			}
 			else
 				continue; // not a sound, or not yet
 			now.push_back(std::move(entry));

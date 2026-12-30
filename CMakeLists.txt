@@ -258,6 +258,11 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeNames.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeLibrary.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeDeck.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeReader.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeEdit.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakePeaks.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeResampler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/mix/PanLaw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/ParameterRegistry.cpp
@@ -515,12 +520,21 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/shell/MenuPill.cpp
     src/widgets/mix/MixerDock.cpp
     src/core/recording/MasterRecorder.cpp
+    src/core/recording/TakeSession.cpp
     src/widgets/recording/RecordButton.cpp
     src/widgets/recording/LiveWave.cpp
     src/widgets/recording/TakeRow.cpp
     src/widgets/recording/TakeList.cpp
     src/widgets/recording/RecordMark.cpp
     src/widgets/recording/MasterPanel.cpp
+    src/widgets/recording/TakeInk.cpp
+    src/widgets/recording/TakeCanvas.cpp
+    src/widgets/recording/TakeOverview.cpp
+    src/widgets/recording/TakeTool.cpp
+    src/widgets/recording/TakeTools.cpp
+    src/widgets/recording/TakeFinish.cpp
+    src/widgets/recording/TakeDeletion.cpp
+    src/widgets/recording/TakePage.cpp
     src/widgets/shell/Modal.cpp
     src/widgets/modules/ModuleCard.cpp
     src/widgets/modules/ModuleControlWatcher.cpp

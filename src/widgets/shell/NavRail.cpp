@@ -93,9 +93,11 @@ void NavRail::parentHierarchyChanged()
 
 void NavRail::refresh()
 {
+	const auto *alone = ui.processor.standalone();
+	const bool hidden = alone != nullptr && alone->editing.isOpen(); // behind the editor of a take
 	for (auto &[view, item] : views)
-		item->setToggleState(view == ui.view.shown(), juce::dontSendNotification);
-	look->setToggleState(ui.view.shown() == instrument::MainView::Look, juce::dontSendNotification);
+		item->setToggleState(!hidden && view == ui.view.shown(), juce::dontSendNotification);
+	look->setToggleState(!hidden && ui.view.shown() == instrument::MainView::Look, juce::dontSendNotification);
 	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer};
 	for (std::size_t i = 0; i < docks.size(); ++i)
 		docks[i]->setToggleState(states[i]->load(), juce::dontSendNotification);

@@ -18,7 +18,7 @@ public:
 	bool isRenaming() const;
 	int count() const { return static_cast<int>(entries.size()); }
 
-	std::function<void(const juce::File &)> onPlay, onDelete, onMenu;
+	std::function<void(const juce::File &)> onPlay, onOpen, onDelete, onMenu;
 	std::function<void(const juce::File &, const juce::String &name)> onName;
 	void rename(const juce::File &take);
 

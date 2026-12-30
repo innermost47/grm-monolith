@@ -36,6 +36,7 @@ public:
 
 private:
 	void makePage();
+	bool editsTake() const; // the editor of a take has the place of the view
 	bool phraseTakesAll() const { return sequencer.isDocked() && sequencer.takesAll(); }
 	std::vector<int> heightsOf(const std::vector<DockedPanel *> &docked, int shared) const; // px
 	void take(DockedPanel &panel); // its edge comes in the hand
@@ -55,6 +56,7 @@ private:
 	const std::array<DockedPanel *, 3> panels{&keyboard, &mixer, &sequencer}; // from the bottom
 	std::unique_ptr<juce::Component> page;
 	int shownView = -1;
+	bool taking = false; // the page is the editor of a take
 	unsigned restored = 0;
 	int taken = 0, most = 0, chosenBefore = 0; // px: what the panel had when its edge was taken, what it can have, what had been chosen
 };

@@ -8,6 +8,7 @@
 #include "widgets/feel/FeelPage.h"
 #include "widgets/projects/LookPage.h"
 #include "widgets/modules/OverviewPage.h"
+#include "widgets/recording/TakePage.h"
 #include "widgets/room/RoomPage.h"
 
 namespace
@@ -57,7 +58,15 @@ void Desk::makePage()
 {
 	using instrument::MainView;
 	page.reset();
-	switch (ui.view.shown())
+	taking = editsTake();
+	if (taking)
+	{
+		auto &editing = ui.processor.standalone()->editing;
+		auto editor = std::make_unique<TakePage>(ui, editing);
+		editor->onClose = [&editing] { editing.close(); }; // the view comes back with the next picture
+		page = std::move(editor);
+	}
+	else switch (ui.view.shown())
 	{
 	case MainView::Focus: page = std::make_unique<FocusPage>(ui); break;
 	case MainView::Gestures: page = std::make_unique<GesturesPage>(ui); break;
@@ -70,8 +79,16 @@ void Desk::makePage()
 	page->toBack();
 }
 
+bool Desk::editsTake() const
+{
+	const auto *alone = ui.processor.standalone();
+	return alone != nullptr && alone->editing.isOpen();
+}
+
 void Desk::show(instrument::MainView view, int module)
 {
+	if (editsTake())
+		ui.processor.standalone()->editing.close();
 	if (module >= 0)
 		ui.view.module.store(module);
 	ui.view.view.store(static_cast<int>(view));
@@ -85,14 +102,14 @@ void Desk::refreshPlaces()
 	const auto revision = ui.view.restored.load();
 	const auto view = ui.view.view.load();
 	const bool changed = std::exchange(restored, revision) != revision;
-	if (std::exchange(shownView, view) != view || changed)
+	if (std::exchange(shownView, view) != view || changed || taking != editsTake())
 		makePage();
 	resized();
 }
 
 void Desk::followSession()
 {
-	if (shownView != ui.view.view.load() || restored != ui.view.restored.load())
+	if (shownView != ui.view.view.load() || restored != ui.view.restored.load() || taking != editsTake())
 		refreshPlaces();
 }
 

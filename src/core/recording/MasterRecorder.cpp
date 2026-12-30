@@ -3,7 +3,9 @@
 #include "core/recording/MasterRecorder.h"
 #include "core/projects/Identity.hpp"
 #include "core/recording/RecordingConstants.hpp"
+#include "core/recording/TakeLibrary.h"
 #include "core/recording/TakeNames.h"
+#include "core/recording/TakeStore.h"
 
 namespace instrument
 {
@@ -82,7 +84,11 @@ namespace instrument
 		if (!isRecording())
 			return;
 		entry.close();
+		const auto take = writer->file();
 		writer.reset();
+		if (const auto tempo = entry.tempo(); tempo.known())
+			if (const auto read = TakeLibrary::reader(take); read != nullptr)
+				TakeStore::write(take, read->lengthInSamples, {tempo, {}});
 		++ended;
 	}
 

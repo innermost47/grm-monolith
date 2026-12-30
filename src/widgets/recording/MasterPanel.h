@@ -30,7 +30,7 @@ private:
 	void refresh();		// what is shown, from what is
 	void look();		// at the folder
 	void turn();		// starts or stops
-	void play(const juce::File &take);
+	void open(const juce::File &take); // in the editor
 	void remove(const juce::File &take);
 	void rename(const juce::File &take, const juce::String &name);
 	void say(const juce::String &text);
@@ -55,7 +55,8 @@ private:
 	juce::Label told; // a problem, or what an empty list has to say
 	juce::Rectangle<int> clock, free;
 	juce::String time, space, trouble, shown;
-	int seen = -1, ended = -1;
+	juce::File opened; // in the editor
+	int seen = -1, ended = -1, listed = 0;
 	bool running = false, listening = false;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MasterPanel)
 };

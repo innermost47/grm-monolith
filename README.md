@@ -6,13 +6,17 @@
 
 *GRMi: Global Relational Model, with the i of innermost47. No tie with the Groupe de Recherches Musicales: any resemblance is purely acousmatic.*
 
-VST3, CLAP, AU (macOS), LV2 (Linux) and Standalone physical modelling synthesizer for Windows, macOS and Linux, built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
+**An ensemble of physical instruments that listens to whoever plays.** GRMi Monolith began as a synthesizer. It is now a place to play,
+write, perform and record music, where every sound comes from matter and from a gesture. No samples are required.
 
-Four vibrating bodies, each struck, plucked, bowed, blown or sung, ring together in a room. Every body is
-made of a real material and obeys its own laws; a GRM network solves its fundamental, its impedance and how
-much energy it shares with the others. Blown and sung bodies have a player with
-lungs, a mouth, and lips or vocal folds. Start with Piano, Sitar, Didgeridoo or Man Singer, or build a sound
-from scratch. Each preset stores the controls for a physical model. No samples are required.
+* **Instruments made of matter.** Four bodies at once, struck, plucked, bowed, blown, shaken or sung, that ring together in one room: strings, bars, heads, bells, plates, tubes, a vocal tract. Each obeys its own laws, and a GRM network solves its fundamental, its impedance and how much energy it shares with the others. Hands, bows, lungs, mouths and vocal folds are modelled too.
+* **An ensemble that listens.** With [Feel](#sequencer), the tracks follow the artist, on the keys, on a guitar or in front of a microphone: they grow with the phrase, keep its momentum, take up its rhythm, answer it when it stops, then settle.
+* **Music written by hand.** Four tracks, 64 scenes, steps, and four rolls: piano, drone, strings, and Paint, where a melody is drawn with a brush and can move like a snake. The dice find ideas in the key of the piece and leave room for what already plays.
+* **From the first idea to the take.** Live instruments and voices come in through two audio inputs and share the room. The Standalone keeps projects, plays in time with others through Ableton Link and MIDI clock, [records the master and edits the take](#recording-and-editing-a-take).
+
+Start with Piano, Sitar, Tabla, Didgeridoo or Man Singer, open one of the [songs to begin with](#songs-to-begin-with), or build an instrument from scratch.
+
+For Windows, macOS and Linux: Standalone, VST3, CLAP, AU (macOS) and LV2 (Linux). Built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
 
 Free software under the AGPL-3.0.
 
@@ -290,6 +294,7 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 * **Feel**: a track that follows what is played on the other modules and the inputs, never what is played on itself. The harder and busier the phrase, the firmer its strokes; when the musician stops, the momentum goes on for a while, then settles. Switch it on with the flower of a track, on the card of a module, or in the **Feel** view.
   * **Min**, **Middle** and **Max**, in the Feel view, hold each module where the artist wants it: how light its strokes may become, where they stand when the musician plays as usual, how firm they may become. All at 50 %, the part is played as it is written.
   * The **Feel** view shows everything at once, as a flower: a petal for each module and for each audio input. The outline of a petal is how it answers, so its knobs shape it: **Level**, **Threshold**, **Curve** and **Tone** for an input, **Min**, **Middle** and **Max** for a module. **Influence** says how much whoever leads moves the others, **Sensitivity** how much whoever follows lets itself be moved. It fills up to where the strokes stand now. The gold line round the flower is the bar, the first beat at the top: each stroke is written there, as broad as it is firm, in the colour of who plays.
+  * **Loose**, **Mirror** and **Answers** belong to a percussion that follows. **Loose**: how freely its hands land beside the grid, the way of the artist who leads. **Mirror**: how much of that rhythm comes into its own; a figure that comes back is taken up, twice as fast or half as fast, and the written strokes stay in place. **Answers**: when the phrase stops dead, how willingly it takes up that rhythm alone, then leaves the floor.
   * The matter of a petal is cut by the way the body of that instrument vibrates: another body, another figure. The same **ornament** stands on each track, in the circle of its bars, and wakes from its middle outwards as the energy rises.
 * **Tracks leave each other room**: whatever is thrown hears all the others. It plays less when they play a lot, in their silences between the beats, and out of their register. Thrown together, the most intense goes first.
 * **MIDI mode** (automatable, never changed by a preset): the keys play notes, or they launch scenes from C1. With **Live** off, hold a key to launch its scene on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the scene running. Optional **Live** mode queues the next scene, or the next pattern of a track, for the next measure and can be cancelled by clicking the pending one again; while stopped, changes are immediate.
@@ -306,11 +311,12 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 * **Tune** knobs mark octaves and have a firm detent at each octave. In the snare section, all four controls, including **Level**, fit on one row.
 * **Slide**, as on a TB-303 but with no oscillator: light the **S** under a step to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way.
 * **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
-* **What plays a track**: click its piano. The first time, four cards ask how it is written; from then on the click opens its roll, and the menu at its left shows the cards again. Nothing written is lost by going from one to another. A blank pattern opens in the roll its track was in, from pattern to pattern and from scene to scene, until you choose another one there:
+* **What plays a track**: click its piano. The first time, the cards ask how it is written; from then on the click opens its roll, and the menu at its left shows the cards again. Nothing written is lost by going from one to another. A blank pattern opens in the roll its track was in, from pattern to pattern and from scene to scene, until you choose another one there:
   * **Steps**: one stroke a step, in the lane. **Curves over them** opens the roll above the steps, for the curves of the knobs, and the steps go on playing.
   * **Piano roll**: notes held as long as wanted, on their keys.
   * **Drone roll**: one breath, one line. Draw its pitch over the keys (it falls on a key when it passes near, Ctrl sets it free), right-click to put a toot, a call, a P or a silence. For a didgeridoo, a singer, a bow, or anything that holds.
   * **Strings roll**: the four strings of a tanpura. Pull a stroke along its string for its moment, up or down for its force, and the gold line for the pace of the whole.
+  * **Paint roll**: draw the music by hand, in the scale and the rhythm of the track. **Legato** joins the notes in one stroke, **Staccato** dabs one attack a cell. The other pencils touch what is there: **Force**, **Hardness**, crescendo and decrescendo, accents, ghost notes. **Animate** makes a stroke, or the stretch between its two pins, wave like a snake, woken by the strokes of its own instrument, and by those of the others when it follows them with **Feel**; the pitch waves with it. Drag a pin to move it.
 * **Phrases**: a phrase is written in a roll, in place of the four grids. A phrase holds notes of any length and one curve for each knob of the module (breath, lip tension, tongue, jaw, call, P, strike point, pan…), with no limit in bars. Overlapping notes ring together, as they would under a hand: the module's **Notes at once** (Focus, Keys) says which of them share a string. The button beside the lock makes one line of them instead, and they slide. Notes with a gap are attacked again. A note that fills the loop goes on without a new breath, and a string is struck again at each turn, unless its key was held down there while it was recorded.
   * Choose what to draw in the menu next to the track's name; the notes and the other curves stay visible behind. Double-click adds a point or a note, a second double-click removes it. Drag to move, Alt-drag a line to bend it (or a note for its velocity), hold Ctrl to ignore the grid. The pencil draws freely.
   * Drag over the board to select. The right click cuts, copies, pastes, duplicates, splits and loops the selection. Two fingers on a touchpad, or the wheel, go up and down the notes; sideways, or with Shift, along time; with Ctrl they zoom on the pointer. A line at the edge marks the notes out of sight. The arrow at the right makes the editor taller.
@@ -326,6 +332,19 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 * **In a DAW, the host is the master**: the sequencer follows its transport and tempo, sample-accurately, from the very first sample after play, a relocation or a loop jump. The host owns the main Play button and the tempo. Individual tracks can still be queued or stopped.
 * **Standalone**: its own clock, play / stop (button or space bar) and tempo. Live scene changes apply immediately while stopped.
 * Scenes and patterns are saved with the session. In a project from before the scenes, each of the 64 patterns opens as a scene; one from before those opens in A1.
+
+### Recording and editing a take
+
+In the Standalone, what is heard can be recorded, listened to and edited without leaving the window. In a DAW, the host records.
+
+* **Record**: open the **Mixer**, click **Master**, then the round button. Everything that leaves the master is recorded in stereo, without the metronome. The take is written while it is played: a power cut takes its last second and no more. While it runs, a red mark and its time stay in sight under **Master**, or on the mixer button when the mixer is closed.
+* **Format and folder**: WAV 24-bit, WAV 32-bit float or FLAC 24-bit, in the panel. Takes go to `Music/GRMi Monolith/Recordings`, one folder a project; choose another one in the panel or in **Home → Folders**.
+* **The takes** are listed beside the button, the newest first; the button at the right sorts them otherwise. Listen, rename (double-click or F2), edit, delete: a take that is deleted goes to the trash of the computer. The small scissors mark one that was edited, and the list plays it that way.
+* **Edit a take**: click it. It opens in place of the view, and Escape closes it. The recording itself never changes: what is made of it is kept beside it, in `Edits`, and comes back when it is opened again.
+  * Drag to choose a stretch, then **Cut out**, **Keep only** or **Silence**; copy and paste as anywhere else. A double-click on what was cut out brings it back. Pull the two handles at the top, or turn the knobs, to fade in and out.
+  * Ctrl and the wheel zoom around the pointer, the wheel alone goes along. **Time** or **Bars**: the bars are those the take was played on, and a selection holds to them. **Follow** can be switched off.
+  * Space plays, L loops the selection, **Original** lets the untouched take be heard. **Alone** silences what is played while a take is heard; off, the two add up.
+  * Ctrl+Z, Y, X, C, V, A and 0 (see the selection), Delete, Home, End and the arrows work there, and never touch the project.
 
 ### Sounds, templates and projects
 
@@ -461,6 +480,7 @@ A folder is a subject, and a subject has the same name everywhere: the room is `
 | `midi` | keys, controllers, clocks, routes, MIDI Learn |
 | `tuning` | scales, temperaments, tunings |
 | `mix` | mixer, outputs, audio inputs |
+| `recording` | takes of the master: written, listed, listened to, edited |
 | `projects` | presets, projects, sessions, the folders of the application |
 | `simd` | the loops written for each processor |
 

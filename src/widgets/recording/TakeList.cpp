@@ -113,6 +113,7 @@ juce::Component *TakeList::refreshComponentForRow(int row, bool selected, juce::
 			list.selectRow(at);
 			list.grabKeyboardFocus();
 		};
+		made->onOpen = [this](int at) { on(at, onOpen); };
 		made->onPlay = [this](int at) { on(at, onPlay); };
 		made->onDelete = [this](int at) { on(at, onDelete); };
 		made->onMenu = [this](int at) { on(at, onMenu); };

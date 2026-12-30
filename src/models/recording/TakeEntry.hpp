@@ -10,7 +10,9 @@ namespace instrument
 	{
 		juce::File file;
 		juce::Time written;
-		double seconds = 0.0;
-		bool operator==(const TakeEntry &other) const { return file == other.file && file.getFileName() == other.file.getFileName() && written == other.written && seconds == other.seconds; }
+		double seconds = 0.0; // of what is heard of it
+		bool edited = false;
+		juce::Time noted{}; // when what is known of it was written
+		bool operator==(const TakeEntry &other) const { return file == other.file && file.getFileName() == other.file.getFileName() && written == other.written && seconds == other.seconds && edited == other.edited; }
 	};
 }

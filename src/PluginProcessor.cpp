@@ -649,7 +649,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		const juce::SpinLock::ScopedTryLockType guard(aloneLock);
 		const bool apart = guard.isLocked() && alone != nullptr;
 		if (apart)
-			alone->recorder.feed().push(buses.mainLeft, buses.mainRight, numSamples);
+			alone->recorder.feed().push(buses.mainLeft, buses.mainRight, numSamples, {transport.playing, transport.bpm, transport.grid.barQuarters(), transport.ppq - transport.barOrigin});
 		metronome.render(buses, transport, numSamples, sequencer.metronome.load());
 		if (apart)
 			alone->takes.render(buses.mainLeft, buses.mainRight, numSamples);

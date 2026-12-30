@@ -14,6 +14,7 @@ namespace instrument::recording
 	inline constexpr int PEAKS_PER_SECOND = 50, PEAKS = 1024;
 	inline constexpr double AHEAD_SECONDS = 1.5;		// read before it is heard
 	inline constexpr double GLIDE_SECONDS = 0.006;		// a take that is played comes and leaves in that time, never at once
+	inline constexpr double COVER_SECONDS = 0.08;		// what is played gives way to a take that is heard alone
 	inline constexpr int LOOK_MS = 2000;				// how often the folder is looked at while its list is in sight
 	inline constexpr int LONGEST_NAME = 120;			// characters: room is left for the folders in front of it
 }

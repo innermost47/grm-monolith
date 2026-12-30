@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/recording/TakeRow.h"
+#include "style/IconLibrary.h"
 #include "widgets/recording/TakeClock.h"
 
 namespace
 {
-	constexpr int KEY = 28, LENGTH = 62, GAP = 6;
+	constexpr int KEY = 28, LENGTH = 62, GAP = 6, MARK = 12;
 }
 
 TakeRow::TakeRow()
 {
-	for (auto *one : {&play, &stop, &bin})
+	for (auto *one : {&play, &stop, &pencil, &bin})
 		addChildComponent(one);
-	bin.setVisible(true);
-	bin.setFaint(true);
+	for (auto *one : {&pencil, &bin})
+	{
+		one->setVisible(true);
+		one->setFaint(true);
+	}
+	pencil.moreTip = [] { return juce::String(": cut, copy, fade"); };
+	pencil.onClick = [this] { onOpen(row); };
 	play.onClick = stop.onClick = [this] { onPlay(row); };
 	bin.onClick = [this] { onDelete(row); };
 	name.setInterceptsMouseClicks(false, true); // the row itself is chosen; the text is open once it is being written
@@ -57,7 +63,9 @@ void TakeRow::paint(juce::Graphics &g)
 	}
 	g.setColour(juce::Colour(p.mediumGrey).brighter(0.3f));
 	g.setFont(juce::FontOptions(ui::Typography{}.info));
-	g.drawText(ui::takeClock(entry.seconds), getLocalBounds().withTrimmedRight(KEY + 2 * GAP).removeFromRight(LENGTH), juce::Justification::centredRight);
+	g.drawText(ui::takeClock(entry.seconds), getLocalBounds().withTrimmedRight(2 * KEY + 3 * GAP).removeFromRight(LENGTH), juce::Justification::centredRight);
+	if (entry.edited) // it is not heard as it was played
+		IconLibrary::getInstance().draw(g, ui::IconId::scissors, name.getBounds().removeFromRight(MARK).toFloat().withSizeKeepingCentre(static_cast<float>(MARK), static_cast<float>(MARK)), juce::Colour(p.gold));
 }
 
 void TakeRow::resized()
@@ -68,6 +76,7 @@ void TakeRow::resized()
 	play.setBounds(first);
 	stop.setBounds(first);
 	bin.setBounds(key(area.removeFromRight(KEY)));
+	pencil.setBounds(key(area.removeFromRight(KEY + GAP).withTrimmedRight(GAP)));
 	name.setBounds(area.withTrimmedLeft(GAP).withTrimmedRight(LENGTH + GAP));
 }
 
@@ -76,6 +85,12 @@ void TakeRow::mouseDown(const juce::MouseEvent &e)
 	onChoose(row);
 	if (e.mods.isPopupMenu())
 		onMenu(row);
+}
+
+void TakeRow::mouseUp(const juce::MouseEvent &e)
+{
+	if (!e.mods.isPopupMenu() && e.getNumberOfClicks() == 1 && !e.mouseWasDraggedSinceMouseDown())
+		onOpen(row);
 }
 
 void TakeRow::mouseDoubleClick(const juce::MouseEvent &e)
