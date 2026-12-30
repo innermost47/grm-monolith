@@ -5,6 +5,8 @@
 #include "core/recording/TakeEdit.h"
 #include "core/recording/TakePeaks.h"
 #include "core/recording/TakePlayer.h"
+#include "core/recording/finish/TakeExporter.h"
+#include "core/recording/finish/TakeMeasurer.h"
 #include "models/recording/TakeAct.hpp"
 #include "models/recording/TakeSight.hpp"
 
@@ -16,7 +18,7 @@ namespace instrument
 	{
 	public:
 		using Stretch = TakeEdit::Stretch;
-		TakeSession(TakePlayer &player, juce::PropertySet &settings);
+		TakeSession(TakePlayer &player, TakeExporter &exporter, juce::PropertySet &settings);
 
 		bool open(const juce::File &take); // false when it is no sound that can be read
 		void close();					   // what was made of it is kept beside it
@@ -25,6 +27,7 @@ namespace instrument
 		bool isThere() const { return there; } // its file, on its disk
 		// With each picture. `held`: a hand is on the take, that does not turn its pages.
 		void tick(bool held);
+		void settle(); // with each picture too, whether a take is open or not: what was measured is kept with its take
 
 		bool can(TakeAct act) const;
 		bool is(TakeAct act) const;
@@ -37,10 +40,15 @@ namespace instrument
 		void look(std::int64_t from, std::int64_t span);
 		void zoom(double by, std::int64_t around);
 		void touch(std::int64_t at);   // chooses the clip that is there, or brings it back
-		void grabFades();
+		// A gesture on a knob or on a handle: grabbed, moved, then released, or dropped, as it was before.
+		void grab();
 		void fade(TakeFades fades);
-		void releaseFades();
-		void dropFades(); // as they were when they were grabbed
+		void polish(const TakePolish &polish);
+		void release();
+		void drop();
+		void aim(TakeLoudness loudness);
+		bool exportTo(const juce::File &target); // false when it cannot: the exporter says why
+		TakeExporter &exports() { return exporter; }
 		std::int64_t magnet(std::int64_t at, std::int64_t within) const; // to the nearest bar, when they are shown
 
 		// From the list: that take, as it was left; again, it stops.
@@ -50,6 +58,7 @@ namespace instrument
 
 		const TakeEdit &edit() const { return made; }
 		const TakeSight &sight() const { return seen; }
+		const TakeLevels &levels() const { return measured; } // not known while they are looked for: the last ones
 		const TakeTempo &tempo() const { return bars; }
 		const TakePeaks *peaks() const { return shape.get(); }
 		double rate() const { return framesPerSecond; }
@@ -64,6 +73,9 @@ namespace instrument
 
 	private:
 		std::shared_ptr<const TakeProgram> program() const;
+		TakeRecipe recipe() const;
+		FinishSettings finish() const { return seen.original ? FinishSettings{} : FinishSettings::of(made.polish(), measured); }
+		void measure();				  // what is made of it has changed
 		void play(std::int64_t from); // in what is heard
 		void pause();
 		void again(std::int64_t at); // what is heard has changed while it plays
@@ -78,12 +90,20 @@ namespace instrument
 		static constexpr int LOOK_FRAMES = 60;						 // how often its file is looked for
 		static constexpr const char *FOLLOW_KEY = "takeFollow", *BARS_KEY = "takeBars", *ALONE_KEY = "takeAlone";
 
+		static constexpr std::size_t MOST_KNOWN = 24;				 // measures: undone, nothing is measured again
+
 		TakePlayer &player;
+		TakeExporter &exporter;
+		TakeMeasurer measurer;
 		juce::PropertySet &settings;
 		juce::File take;
 		TakeEdit made;
 		TakeSight seen;
 		TakeTempo bars;
+		TakeLevels measured;
+		std::vector<std::pair<TakeShape, TakeLevels>> known;
+		TakeFades grabbed;
+		bool inHand = false;
 		std::unique_ptr<TakePeaks> shape;
 		double framesPerSecond = 48000.0;
 		std::int64_t began = 0; // where it was asked to play from

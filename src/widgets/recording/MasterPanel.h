@@ -54,9 +54,9 @@ private:
 	FileQuestion files;
 	juce::Label told; // a problem, or what an empty list has to say
 	juce::Rectangle<int> clock, free;
-	juce::String time, space, trouble, shown;
+	juce::String time, space, trouble, news, shown;
 	juce::File opened; // in the editor
-	int seen = -1, ended = -1, listed = 0;
+	int seen = -1, ended = -1, listed = 0, exported = -1; // exported: its percents, -1 at rest
 	bool running = false, listening = false;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MasterPanel)
 };

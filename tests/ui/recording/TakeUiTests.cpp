@@ -2,109 +2,14 @@
 // Copyright (C) 2026 Anthony Charretier
 // A take is edited as the artist does it: it opens from the list, a hand chooses, cuts, brings back, fades, listens, comes closer. What is
 // seen, what is heard and what is kept beside the take always agree, and nothing done here touches the project.
-#include "core/recording/TakeStore.h"
-#include "support/stage/Studio.hpp"
+#include "support/stage/EditedTake.hpp"
 #include "widgets/modules/OverviewPage.h"
-#include "widgets/recording/TakePage.h"
 
 using namespace grmtest;
 using namespace grmtest::studio;
 
 namespace
 {
-	constexpr int SECOND = static_cast<int>(RATE);
-
-	// Strokes that ring, each softer than the last eight, as something that was played.
-	juce::File played(const juce::File &folder, const juce::String &name, double seconds, const TakeNotes &notes = {})
-	{
-		const auto place = folder.getChildFile("Untitled");
-		place.createDirectory();
-		const auto file = place.getChildFile(name + ".wav");
-		std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::FileOutputStream>(file);
-		const auto writer = juce::WavAudioFormat().createWriterFor(out, juce::AudioFormatWriterOptions{}.withSampleRate(RATE).withNumChannels(2).withBitsPerSample(24));
-		const int frames = juce::roundToInt(seconds * RATE);
-		juce::AudioBuffer<float> all(2, frames);
-		for (int i = 0; i < frames; ++i)
-		{
-			const double t = i / RATE, beat = std::fmod(t, 0.5), strong = 0.35 + 0.3 * std::sin(t * 0.7) + (static_cast<int>(t * 2.0) % 4 == 0 ? 0.25 : 0.0);
-			const double one = strong * std::exp(-6.0 * beat) * std::sin(juce::MathConstants<double>::twoPi * 180.0 * t);
-			all.setSample(0, i, static_cast<float>(0.8 * one));
-			all.setSample(1, i, static_cast<float>(0.6 * one));
-		}
-		writer->writeFromAudioSampleBuffer(all, 0, frames);
-		TakeStore::write(file, frames, notes);
-		return file;
-	}
-
-	struct Edited : Studio
-	{
-		using Studio::Studio;
-		TakeSession &take() { return app.processor->standalone()->editing; }
-		TakePage *page() { return named<TakePage>(*window, "Take editor"); }
-		TakeCanvas &canvas() { return *named<TakeCanvas>(*page(), "Take"); }
-		TakeRow *rowOf(const juce::File &file)
-		{
-			for (int i = 0; i < rows(); ++i)
-				if (auto *one = row(i); one != nullptr && one->file() == file)
-					return one;
-			return nullptr;
-		}
-		bool open(const juce::File &file)
-		{
-			choose("Master strip");
-			waits([&] { return rowOf(file) != nullptr; });
-			if (rowOf(file) == nullptr)
-				return false;
-			clickWindow(*rowOf(file), {120.0f, 12.0f}, 1);
-			frames(*window);
-			return page() != nullptr && waits([&] { return take().peaks() != nullptr && take().peaks()->isWhole(); });
-		}
-		bool key(const juce::KeyPress &press)
-		{
-			const bool did = page()->keyPressed(press);
-			frames(*window);
-			return did;
-		}
-		bool command(char letter) { return key(juce::KeyPress(letter, juce::ModifierKeys::commandModifier, 0)); }
-		bool tool(const juce::String &name)
-		{
-			auto *found = findVisible<juce::Button>(*page(), [&](const auto &one) { return one.getName() == name || one.getTitle() == name; });
-			if (found == nullptr || !found->isEnabled())
-				return false;
-			clickWindow(*found, found->getLocalBounds().getCentre().toFloat(), 1);
-			frames(*window);
-			return true;
-		}
-		bool offers(const juce::String &name)
-		{
-			auto *found = findVisible<juce::Button>(*page(), [&](const auto &one) { return one.getName() == name || one.getTitle() == name; });
-			return found != nullptr && found->isEnabled();
-		}
-		float x(double seconds)
-		{
-			const auto &sight = take().sight();
-			return static_cast<float>((seconds * RATE - static_cast<double>(sight.from)) / static_cast<double>(sight.span()) * canvas().getWidth());
-		}
-		void drag(juce::Point<float> from, juce::Point<float> to)
-		{
-			dragWindow(canvas(), from, window->getLocalPoint(&canvas(), to) - window->getLocalPoint(&canvas(), from));
-			frames(*window);
-		}
-		void drag(double from, double to) { drag({x(from), 120.0f}, {x(to), 120.0f}); }
-		void click(double at, int clicks = 1)
-		{
-			clickWindow(canvas(), {x(at), 120.0f}, clicks);
-			frames(*window);
-		}
-		bool chosen(double from, double to)
-		{
-			const auto &now = take().sight().chosen;
-			const double slack = 2.0 * static_cast<double>(take().sight().span()) / canvas().getWidth();
-			return now && std::abs(static_cast<double>(now->first) - from * RATE) <= slack && std::abs(static_cast<double>(now->second) - to * RATE) <= slack;
-		}
-		double heard() { return take().seconds(take().heard()); }
-	};
-
 	void opens(const juce::File &root)
 	{
 		Edited s(root);
@@ -368,6 +273,78 @@ namespace
 		check(s.take().sight().chosen.has_value(), "with Shift, they choose");
 	}
 
+	// Closed and started again, saved and opened again: the take is there, and the master is still chosen.
+	void returns(const juce::File &root)
+	{
+		juce::PropertySet kept;
+		juce::File one, project = root.getChildFile(juce::String("With a take") + ProjectManager::FILE_EXTENSION), bare = root.getChildFile(juce::String("Without") + ProjectManager::FILE_EXTENSION);
+		{
+			Edited s(root);
+			one = played(s.folder, juce::String::fromUTF8("R\xc3\xa2ga"), 12.0);
+			check(s.app.project().saveAs(bare), "a project is saved with nothing open");
+			s.open(one);
+			check(!s.app.project().isModified(), "to open a take is not to change the project");
+			s.drag(2.0, 4.0);
+			s.key(juce::KeyPress(juce::KeyPress::deleteKey));
+			check(s.app.project().saveAs(project), "saved while a take is edited");
+			const auto text = project.loadFileAsString();
+			check(text.contains("ga.wav") && !text.contains(root.getParentDirectory().getFileName()), "the project names it, and not where the artist keeps it");
+			s.app.project().keep(); // as the window does when it closes
+			kept = s.settings;
+		}
+		{
+			Edited s(root, 0, kept);
+			check(s.page() != nullptr && s.take().file() == one && std::abs(s.heard() - 10.0) < 0.1, "started again: the editor is there, with its take as it was left");
+			check(s.panel() != nullptr && s.app.processor->viewState().showsMaster(), "and the master is still chosen in the mixer");
+			s.waits([&] { return s.take().peaks()->isWhole(); });
+			shot(*s.window, "take-returned");
+
+			check(s.app.project().open(bare), "a project that was saved without a take");
+			frames(*s.window);
+			check(s.page() == nullptr && s.panel() == nullptr, "opens without the editor, on the strip it had");
+			check(s.app.project().open(project), "the one that had it");
+			frames(*s.window);
+			check(s.page() != nullptr && s.take().file() == one && s.panel() != nullptr, "opens with it, and with the master");
+
+			s.app.project().keepView(false);
+			s.app.project().open(bare);
+			frames(*s.window);
+			check(s.page() != nullptr && s.panel() != nullptr, "when the artist keeps the view from one project to the next, nothing moves");
+			s.app.project().keepView(true);
+
+			s.choose("m2_strip");
+			s.key(juce::KeyPress(juce::KeyPress::escapeKey));
+			s.app.project().keep();
+			kept = s.settings;
+		}
+		{
+			Edited s(root, 0, kept);
+			check(s.page() == nullptr && s.panel() == nullptr, "closed before the end, it stays closed");
+			s.app.project().open(project);
+			frames(*s.window);
+			s.app.project().keep();
+			kept = s.settings;
+		}
+		const auto away = one.getSiblingFile("away.bin");
+		one.moveFileTo(away);
+		{
+			Edited s(root, 0, kept);
+			check(s.page() == nullptr && s.panel() != nullptr, "its file is gone: the window opens without it");
+		}
+		const auto secret = root.getChildFile("secret.wav");
+		away.moveFileTo(secret);
+		auto text = project.loadFileAsString();
+		const auto from = text.indexOf("take=\"") + 6;
+		text = text.replaceSection(from, text.indexOf(from, "\"") - from, "../secret.wav");
+		project.replaceWithText(text);
+		{
+			Edited s(root);
+			check(s.app.project().open(project), "a project from elsewhere names a file that is no take");
+			frames(*s.window);
+			check(s.page() == nullptr, "it is not opened");
+		}
+	}
+
 	void files(const juce::File &root)
 	{
 		Edited s(root);
@@ -446,4 +423,4 @@ namespace
 	}
 }
 
-int main(int argc, char *argv[]) { return studio::play(argc, argv, {opens, edits, listens, looks, files}); }
+int main(int argc, char *argv[]) { return studio::play(argc, argv, {opens, edits, listens, looks, files, returns}); }

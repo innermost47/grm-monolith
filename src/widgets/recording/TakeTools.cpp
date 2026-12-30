@@ -95,7 +95,12 @@ void TakeTools::refresh()
 void TakeTools::resized()
 {
 	auto area = getLocalBounds();
-	const auto put = [&](One &one, juce::Rectangle<int> place) { one.button->setBounds(place.withSizeKeepingCentre(one.width, one.act == TakeAct::Play ? PLAY : KEY)); };
+	int wide = MEASURE + static_cast<int>(rules.size()) * RULE;
+	for (const auto &one : tools)
+		wide += one.width + GAP;
+	const bool tight = wide > getWidth(); // the tools keep their icon alone
+	const auto widthOf = [&](const One &one) { return tight && dynamic_cast<TakeTool *>(one.button.get()) != nullptr ? KEY : one.width; };
+	const auto put = [&](One &one, juce::Rectangle<int> place) { one.button->setBounds(place.withSizeKeepingCentre(widthOf(one), one.act == TakeAct::Play ? PLAY : KEY)); };
 	for (auto i = right.rbegin(); i != right.rend(); ++i)
 	{
 		put(tools[*i], area.removeFromRight(tools[*i].width));
@@ -107,7 +112,7 @@ void TakeTools::resized()
 	{
 		if (std::find(rules.begin(), rules.end(), i) != rules.end())
 			lines.push_back(area.removeFromLeft(RULE).getX() + (RULE - GAP) / 2);
-		put(tools[i], area.removeFromLeft(tools[i].width));
+		put(tools[i], area.removeFromLeft(widthOf(tools[i])));
 		area.removeFromLeft(GAP);
 	}
 }

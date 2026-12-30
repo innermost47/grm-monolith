@@ -35,7 +35,7 @@ namespace grmtest::studio
 
 	struct Studio
 	{
-		explicit Studio(const juce::File &root, int height = 0) : folder(root.getChildFile("Takes")), app(root.getChildFile("Presets"), settings)
+		explicit Studio(const juce::File &root, int height = 0, const juce::PropertySet &kept = {}) : settings(kept), folder(root.getChildFile("Takes")), app(root.getChildFile("Presets"), settings)
 		{
 			folder.createDirectory();
 			recorder().choose(folder);

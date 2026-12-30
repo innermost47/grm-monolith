@@ -12,7 +12,7 @@ write, perform and record music, where every sound comes from matter and from a 
 * **Instruments made of matter.** Four bodies at once, struck, plucked, bowed, blown, shaken or sung, that ring together in one room: strings, bars, heads, bells, plates, tubes, a vocal tract. Each obeys its own laws, and a GRM network solves its fundamental, its impedance and how much energy it shares with the others. Hands, bows, lungs, mouths and vocal folds are modelled too.
 * **An ensemble that listens.** With [Feel](#sequencer), the tracks follow the artist, on the keys, on a guitar or in front of a microphone: they grow with the phrase, keep its momentum, take up its rhythm, answer it when it stops, then settle.
 * **Music written by hand.** Four tracks, 64 scenes, steps, and four rolls: piano, drone, strings, and Paint, where a melody is drawn with a brush and can move like a snake. The dice find ideas in the key of the piece and leave room for what already plays.
-* **From the first idea to the take.** Live instruments and voices come in through two audio inputs and share the room. The Standalone keeps projects, plays in time with others through Ableton Link and MIDI clock, [records the master and edits the take](#recording-and-editing-a-take).
+* **From the first idea to the take.** Live instruments and voices come in through four audio inputs and share the room. The Standalone keeps projects, plays in time with others through Ableton Link and MIDI clock, [records the master and edits the take](#recording-and-editing-a-take).
 
 Start with Piano, Sitar, Tabla, Didgeridoo or Man Singer, open one of the [songs to begin with](#songs-to-begin-with), or build an instrument from scratch.
 
@@ -246,12 +246,12 @@ For Lips, nothing is played back: the lungs push air through a throat left ajar 
 * **Room**: a physical room. Choose the material of the walls, floor and ceiling (19 measured materials, Vorländer 2008) and how much of the floor is furnished; the room's size sets its volume. Its reverberation time per frequency band follows Sabine plus the absorption of the air (ISO 9613-1), rendered by a 16-line feedback delay network with Jot's per-band losses (accurate graphic equalizer, Välimäki & Rämö). Each module has its own **Distance** from the listener: direct sound delayed and attenuated by the air, and first- and second-order early reflections from image sources (Allen & Berkley 1979). The **Room** button of its panel switches it off: every module then leaves dry, at the level of its direct sound.
 * **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**. A note at the default force peaks well below the compressor (about -20 to -7 dBFS depending on the body), so only very hard hits and dense chords lean into the warm saturation.
 * **No jumps**: changing a body while it rings (material, size, an LFO...) keeps the output continuous; the new body's own level comes with the next note.
-* **Audio In 1 and 2** follow the other channels on the left of the mixer. Master sits alone on the right. Select either input strip, choose a mono source or stereo pair and adjust Gain, Pan, Distance and Compression. Compression blends in the same gain reduction as the instrument voices. Both sources start off. Neither adds a sequencer track.
+* **Audio In 1 to 4** follow the other channels on the left of the mixer. Master sits alone on the right. Select an input strip, choose a mono source or stereo pair and adjust Gain, Pan, Distance and Compression. Compression blends in the same gain reduction as the instrument voices. They all start off. None adds a sequencer track.
   * Click the input name in the detail panel to rename the strip throughout the project, including the Room and Sympathy. A blank name restores the original label. DAW bus names stay fixed so the host can identify the physical routing.
   * On Windows, **Home → Audio → Audio system → ASIO** lists installed drivers under **Device**. Select the interface's native ASIO driver or an installed alternative such as ASIO4ALL. One driver handles both directions. **Inputs** enables the lines and **Driver control panel** opens the driver's own settings when available.
-  * In the Standalone, choose the input device in **Home → Audio**. Up to 16 channels are available. Select a source in each strip and turn on **Monitor inputs** for both strips. New and older projects without a saved route start with monitoring off. The project restores monitoring only when the driver, devices and active channels match. **No inputs** indicates an unavailable route. After a change, check both sources and choose **Confirm inputs** to authorise the new route. Save the project to keep that choice. Use headphones with a microphone to avoid feedback.
+  * In the Standalone, choose the input device in **Home → Audio**. Up to 16 channels are available. Select a source in each strip and turn on **Monitor inputs** for all the strips. New and older projects without a saved route start with monitoring off. The project restores monitoring only when the driver, devices and active channels match. **No inputs** indicates an unavailable route. After a change, check both sources and choose **Confirm inputs** to authorise the new route. Save the project to keep that choice. Use headphones with a microphone to avoid feedback.
   * In a DAW that routes audio to instruments, enable the plug-in's Audio In buses, send tracks to them and select the corresponding bus and channels in the mixer. An unavailable channel stays silent.
-  * Drag **1** and **2** in the Room to move the inputs independently of key distance. In **Sympathy**, choose an input and pull a connection to excite a module. Muting the strip hides its direct sound while the module keeps responding. New Empty projects start with every connection at zero.
+  * Drag **1** to **4** in the Room to move the inputs independently of key distance. In **Sympathy**, choose an input and pull a connection to excite a module. Muting the strip hides its direct sound while the module keeps responding. New Empty projects start with every connection at zero.
   * In the compact Sympathy panel the centre shows **In 1** or **In 2**. The selector keeps the full name. If a body's response grows rapidly or stays too loud, the affected input send fades out. It fades back after the input and response have both been quiet for half a second. The direct monitor remains independent, so a microphone can still feed back through speakers.
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. The **Dry** / **Room** button of its mixer strip lets that output carry the room; the four module outputs exclude external audio inputs. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
@@ -343,8 +343,12 @@ In the Standalone, what is heard can be recorded, listened to and edited without
 * **Edit a take**: click it. It opens in place of the view, and Escape closes it. The recording itself never changes: what is made of it is kept beside it, in `Edits`, and comes back when it is opened again.
   * Drag to choose a stretch, then **Cut out**, **Keep only** or **Silence**; copy and paste as anywhere else. A double-click on what was cut out brings it back. Pull the two handles at the top, or turn the knobs, to fade in and out.
   * Ctrl and the wheel zoom around the pointer, the wheel alone goes along. **Time** or **Bars**: the bars are those the take was played on, and a selection holds to them. **Follow** can be switched off.
+  * **Compress** brings what is strong and what is soft closer, and the take stays as loud as it was. **Loudness** brings the whole of it to -14 LUFS for streaming, -16, or -23 for broadcast; its true peak never goes over -1 dB. What it was and what it becomes are written under it, and it is all heard before anything is exported.
+  * The wave is drawn as it is heard: fades, **Compress** and **Loudness** change its shape in gold, over the shade of what was played.
+  * **Export** makes a file of what is heard: WAV, FLAC, AIFF, MP3 or Ogg Vorbis, with its depth or its rate. The music goes on meanwhile, a click stops it, and a file only takes its name once it is whole.
   * Space plays, L loops the selection, **Original** lets the untouched take be heard. **Alone** silences what is played while a take is heard; off, the two add up.
   * Ctrl+Z, Y, X, C, V, A and 0 (see the selection), Delete, Home, End and the arrows work there, and never touch the project.
+  * Closed or saved with a take in the editor, the session comes back with it, and with **Master** chosen in the mixer.
 
 ### Sounds, templates and projects
 
@@ -515,7 +519,7 @@ holds forty files at most: past that it is several subjects (checked by the test
   * macOS: **Xcode 13+** / Clang
   * Linux: **GCC 9+** or **Clang 10+** (with ALSA, X11, and FreeType packages)
 
-CMake automatically fetches [cppgrm](https://github.com/innermost47/cppgrm), [JUCE](https://juce.com), the CLAP extensions and [Ableton Link 4.1.1](https://github.com/Ableton/link/tree/Link-4.1.1) with its Asio submodule. Only the Standalone and its Link integration test use the Link SDK.
+CMake automatically fetches [cppgrm](https://github.com/innermost47/cppgrm), [JUCE](https://juce.com), the CLAP extensions, [LAME](https://lame.sourceforge.io) and [Ableton Link 4.1.1](https://github.com/Ableton/link/tree/Link-4.1.1) with its Asio submodule. Only the Standalone and its Link integration test use the Link SDK.
 
 ### Windows (Visual Studio 2022)
 
@@ -567,5 +571,7 @@ The title is set in a SemiBold cut of [Quicksand](https://github.com/andrew-pagl
 This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0-or-later), matching the licensing of [cppgrm](https://github.com/innermost47/cppgrm) and [GRM Guitar](https://github.com/innermost47/grm-guitar-vst). See [LICENSE](LICENSE) for details.
 
 JUCE is subject to its own licensing terms (GPLv3 or commercial license from Raw Material Software).
+
+MP3 files are made by [LAME](https://lame.sourceforge.io) 3.100, built from its own sources, unchanged, under the [GNU Library GPL](docs/licenses/LAME.txt) v2 or later.
 
 [Ableton Link](https://github.com/Ableton/link/tree/Link-4.1.1#license) is copyright Ableton AG and is used under the GNU GPL v2 or later.

@@ -83,6 +83,10 @@ namespace instrument
 					  all.add(juce::String(value.load()));
 				  xml->setAttribute(name, all.joinIntoString(" "));
 			  });
+		if (state.showsMaster())
+			xml->setAttribute("master", true);
+		if (const auto take = state.openTake(); !take.empty())
+			xml->setAttribute("take", juce::String::fromUTF8(take.c_str()));
 		const auto views = [&]
 		{
 			const std::lock_guard<std::mutex> lock(state.rollMutex);
@@ -141,6 +145,9 @@ namespace instrument
 					  if (const int one = kept[i].getIntValue(); one >= 0 && one < end)
 						  values[static_cast<size_t>(i)].store(one);
 			  });
+		state.masterBeside.store(xml.getBoolAttribute("master") ? state.module.load() : -1);
+		state.openTake(xml.getStringAttribute("take").toStdString());
+		state.takeReturns.store(true);
 		// Older sessions kept just the two tabs of the selected module.
 		if (!xml.hasAttribute("topic1") && (xml.hasAttribute("topic") || xml.hasAttribute("side")))
 		{

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include <array>
 #include <atomic>
-#include <vector>
 #include <juce_audio_formats/juce_audio_formats.h>
-#include "core/recording/RecordingConstants.hpp"
+#include "core/recording/PeakLadder.h"
 
 namespace instrument
 {
@@ -19,17 +17,15 @@ namespace instrument
 		std::int64_t ready() const { return known.load(std::memory_order_acquire); } // frames, from the start
 		bool isWhole() const { return ready() >= frames; }
 		// The highest between two frames, 0..1; nothing beyond what was read.
-		float highest(int channel, std::int64_t from, std::int64_t to) const;
+		float highest(int channel, std::int64_t from, std::int64_t to) const { return ladder.highest(channel, from, juce::jmin(to, ready())); }
 
 	private:
-		static constexpr int LEVELS = 5, STEP = 8; // each level holds the highest of eight of the one below
 		void run() override;
-		std::int64_t span(int level) const; // frames under one of its peaks
 
 		std::unique_ptr<juce::AudioFormatReader> reader;
 		const std::int64_t frames;
 		const int least; // frames under the finest peak
-		std::array<std::array<std::vector<std::uint16_t>, LEVELS>, recording::CHANNELS> levels;
+		PeakLadder ladder;
 		std::atomic<std::int64_t> known{0};
 	};
 }

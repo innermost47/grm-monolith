@@ -45,6 +45,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(clap-juce-extensions)
 
+add_subdirectory(tools/lame)
+
 # Only the standalone and its integration test need the SDK. Skip Link's own examples and tests.
 FetchContent_Declare(ableton_link
     GIT_REPOSITORY https://github.com/Ableton/link.git
@@ -260,9 +262,22 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakePlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeDeck.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeReader.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeStream.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/TruePeak.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/LoudnessMeter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/TakeFinisher.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/FinishedTake.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/FinishedPeaks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/TakeLeveller.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/TakeMeasurer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/SoundFile.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/PcmFile.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/Mp3File.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/finish/TakeExporter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeEdit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeStore.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakePeaks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/PeakLadder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/recording/TakeResampler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/mix/PanLaw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/ParameterRegistry.cpp
@@ -533,6 +548,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/recording/TakeTool.cpp
     src/widgets/recording/TakeTools.cpp
     src/widgets/recording/TakeFinish.cpp
+    src/widgets/recording/ExportButton.cpp
+    src/widgets/recording/ExportChoice.cpp
     src/widgets/recording/TakeDeletion.cpp
     src/widgets/recording/TakePage.cpp
     src/widgets/shell/Modal.cpp
@@ -675,6 +692,7 @@ target_include_directories(GrmMonolith PRIVATE
 )
 
 target_link_libraries(GrmMonolith PRIVATE
+    grm_lame
     juce::juce_audio_utils
     juce::juce_audio_processors
     cppgrm

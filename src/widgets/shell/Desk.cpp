@@ -107,8 +107,29 @@ void Desk::refreshPlaces()
 	resized();
 }
 
+void Desk::followTake()
+{
+	auto *alone = ui.processor.standalone();
+	if (alone == nullptr)
+		return;
+	auto &editing = alone->editing;
+	editing.settle();
+	const auto folder = alone->recorder.folder();
+	if (ui.view.takeReturns.exchange(false))
+	{
+		const auto name = juce::String::fromUTF8(ui.view.openTake().c_str());
+		const auto take = name.isEmpty() ? juce::File() : folder.getChildFile(name);
+		if (!take.isAChildOf(folder) || !take.existsAsFile() || !editing.open(take)) // a project from elsewhere opens nothing else
+			editing.close();
+	}
+	// Without the way to the folder, which says who the artist is and where: a project can be given away.
+	const auto &take = editing.file();
+	ui.view.openTake(editing.isOpen() && take.isAChildOf(folder) ? take.getRelativePathFrom(folder).replaceCharacter('\\', '/').toStdString() : std::string());
+}
+
 void Desk::followSession()
 {
+	followTake();
 	if (shownView != ui.view.view.load() || restored != ui.view.restored.load() || taking != editsTake())
 		refreshPlaces();
 }

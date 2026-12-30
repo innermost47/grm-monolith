@@ -83,6 +83,17 @@ void MasterPanel::frame(double)
 	takes.playing(heard);
 	if (std::exchange(listening, heard != juce::File()) != listening)
 		refresh();
+	auto &exporter = alone->exporter;
+	if (const int now = exporter.isBusy() ? juce::roundToInt(100.0 * exporter.progress()) : -1; std::exchange(exported, now) != now)
+	{
+		if (now < 0) // it ended: when the editor shows it, that is enough
+		{
+			const bool seenThere = exporter.take() == alone->editing.file();
+			trouble = seenThere ? juce::String() : exporter.problem();
+			news = !seenThere && exporter.isMade() ? "Exported: " + exporter.target().getFullPathName() : juce::String();
+		}
+		refresh();
+	}
 	if (running)
 		wave.show(recorder.peaks());
 	if (const auto now = ui::takeClock(recorder.seconds(), true); std::exchange(time, now) != now)
@@ -126,7 +137,9 @@ void MasterPanel::refresh()
 		words = running ? recorder.file().getFileName() + "\nSaved as it is played"
 				: trouble.isNotEmpty() ? trouble
 				: !library.isThere() && !recorder.usualFolder() ? "The folder of the recordings is not there: " + recorder.folder().getFullPathName()
+				: exported >= 0 && alone->exporter.take() != alone->editing.file() ? "Exporting " + alone->exporter.target().getFileName() + ", " + juce::String(exported) + " %"
 				: listening && !alone->editing.is(instrument::TakeAct::Alone) ? juce::String("The take is heard over what is played: the two add up.")
+				: news.isNotEmpty() ? news
 				: takes.count() == 0 ? juce::String("What is heard is recorded here, in stereo.")
 									 : juce::String();
 	}
@@ -140,6 +153,7 @@ void MasterPanel::refresh()
 void MasterPanel::say(const juce::String &text)
 {
 	trouble = text;
+	news = {};
 	refresh();
 }
 

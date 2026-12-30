@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr int FINISH = 236, GAP = 10, PAD = 14, HEAD = 32, OVERVIEW = 46, SPACE = 8, FOOT = 38, NAME = 290; // px
+	constexpr int GAP = 10, PAD = 14, HEAD = 32, OVERVIEW = 46, SPACE = 8, FOOT = 38, NAME = 290; // px
 	constexpr int LOW = 330;																				   // px: under that, the overview leaves its place to the take
 	constexpr double STEP = 0.01;																			   // of what is in sight
 }
@@ -56,6 +56,7 @@ void TakePage::frame(double)
 	}
 	if (shown != take.version())
 		refresh();
+	finish.follow();
 	canvas.follow();
 	overview.follow();
 }
@@ -156,7 +157,7 @@ void TakePage::step(int way, bool choosing)
 	take.chosen();
 }
 
-juce::Rectangle<int> TakePage::waveCard() const { return getLocalBounds().withTrimmedRight(FINISH + GAP); }
+juce::Rectangle<int> TakePage::waveCard() const { return getLocalBounds().withTrimmedRight(finish.getWidth() + GAP); }
 
 void TakePage::paint(juce::Graphics &g)
 {
@@ -170,7 +171,7 @@ void TakePage::paint(juce::Graphics &g)
 
 void TakePage::resized()
 {
-	finish.setBounds(getLocalBounds().removeFromRight(FINISH));
+	finish.setBounds(getLocalBounds().removeFromRight(TakeFinish::widthFor(getHeight())));
 	auto area = waveCard().reduced(PAD, 10);
 	auto head = area.removeFromTop(HEAD);
 	head.removeFromLeft(50);

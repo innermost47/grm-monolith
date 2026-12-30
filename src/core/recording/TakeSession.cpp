@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/recording/TakeSession.h"
+#include <algorithm>
 #include <cmath>
 #include "core/recording/TakeLibrary.h"
 #include "core/recording/TakeStore.h"
 
 namespace instrument
 {
-	TakeSession::TakeSession(TakePlayer &its, juce::PropertySet &kept) : player(its), settings(kept) { player.hearAlone(is(TakeAct::Alone)); }
+	TakeSession::TakeSession(TakePlayer &its, TakeExporter &itsExporter, juce::PropertySet &kept) : player(its), exporter(itsExporter), settings(kept) { player.hearAlone(is(TakeAct::Alone)); }
 
 	bool TakeSession::open(const juce::File &which)
 	{
@@ -25,6 +26,11 @@ namespace instrument
 		bars = notes.tempo;
 		if (!notes.shape.clips.empty())
 			made.restore(std::move(notes.shape));
+		known.clear();
+		if ((measured = notes.levels).known)
+			known.push_back({made.state(), measured});
+		inHand = false;
+		measure();
 		shape = std::make_unique<TakePeaks>(std::move(reader));
 		seen = {};
 		seen.to = made.length();
@@ -63,6 +69,55 @@ namespace instrument
 				++changes;
 	}
 
+	void TakeSession::settle()
+	{
+		while (const auto found = measurer.answer())
+		{
+			if (isOpen() && found->take == take)
+			{
+				known.erase(std::remove_if(known.begin(), known.end(), [&](const auto &one) { return one.first == found->shape; }), known.end()); // without its picture
+				if (known.size() == MOST_KNOWN)
+					known.erase(known.begin());
+				known.push_back({found->shape, found->levels});
+				if (!(found->shape == made.state()))
+					continue;
+				const bool news = !std::exchange(measured, found->levels).known; // or only its picture
+				if (plays)
+					player.polish(finish());
+				if (news && !inHand && !made.isWhole())
+					save();
+				++changes;
+				continue;
+			}
+			TakeStore::level(found->take, found->shape, found->levels);
+			if (player.playing() == found->take)
+				player.polish(FinishSettings::of(found->shape.polish, found->levels));
+		}
+	}
+
+	void TakeSession::measure()
+	{
+		const auto &now = made.state();
+		const auto found = std::find_if(known.begin(), known.end(), [&](const auto &one) { return one.first == now; });
+		if (found != known.end())
+			measured = found->second;
+		else
+			measured.known = false; // the last ones do until then
+		if (!measured.known || !(measured.drawn || made.polish().isNone()))
+			measurer.ask(recipe(), now);
+		if (plays)
+			player.polish(finish());
+	}
+
+	TakeRecipe TakeSession::recipe() const { return {take, std::make_shared<const TakeProgram>(made.program(false)), made.polish(), measured}; }
+
+	bool TakeSession::exportTo(const juce::File &target)
+	{
+		const bool can = isOpen() && exporter.start(recipe(), target);
+		++changes;
+		return can;
+	}
+
 	std::shared_ptr<const TakeProgram> TakeSession::program() const
 	{
 		auto said = made.program(seen.original);
@@ -84,7 +139,7 @@ namespace instrument
 		if (said->loopTo > said->loopFrom && (from < said->loopFrom || from >= said->loopTo))
 			from = said->loopFrom;
 		plays = true;
-		player.play(take, std::move(said), from);
+		player.play(take, std::move(said), from, finish());
 		++changes;
 	}
 
@@ -106,6 +161,7 @@ namespace instrument
 	{
 		if (!did)
 			return false;
+		measure();
 		save();
 		const auto length = made.length();
 		if (seen.chosen && seen.chosen->first >= length)
@@ -126,7 +182,7 @@ namespace instrument
 
 	void TakeSession::save()
 	{
-		trouble = TakeStore::write(take, made.frames(), {bars, made.isWhole() ? TakeShape{} : made.state()}) ? juce::String() : juce::String("What is made of this take could not be saved beside it.");
+		trouble = TakeStore::write(take, made.frames(), {bars, made.isWhole() ? TakeShape{} : made.state(), measured}) ? juce::String() : juce::String("What is made of this take could not be saved beside it.");
 		++written;
 	}
 
@@ -295,10 +351,14 @@ namespace instrument
 		chosen();
 	}
 
-	void TakeSession::grabFades()
+	void TakeSession::grab()
 	{
-		seen.original = false;
+		const auto at = playhead();
+		if (std::exchange(seen.original, false)) // what is changed is what is heard
+			again(at);
 		made.grab();
+		grabbed = made.fades();
+		inHand = true;
 	}
 
 	void TakeSession::fade(TakeFades fades)
@@ -307,17 +367,34 @@ namespace instrument
 		++changes;
 	}
 
-	void TakeSession::releaseFades()
+	void TakeSession::polish(const TakePolish &polish)
 	{
-		const auto at = playhead();
-		if (changed(made.release()))
-			again(at);
+		made.polish(polish);
+		measure();
+		++changes;
 	}
 
-	void TakeSession::dropFades()
+	void TakeSession::release()
 	{
+		const auto at = playhead();
+		inHand = false;
+		if (changed(made.release()) && !(made.fades() == grabbed))
+			again(at); // the last touch glides there by itself
+	}
+
+	void TakeSession::drop()
+	{
+		inHand = false;
 		made.drop();
+		measure();
 		++changes;
+	}
+
+	void TakeSession::aim(TakeLoudness loudness)
+	{
+		grab();
+		made.polish({made.polish().compress, loudness});
+		release();
 	}
 
 	std::int64_t TakeSession::magnet(std::int64_t at, std::int64_t within) const
@@ -338,21 +415,29 @@ namespace instrument
 		else if (const auto reader = TakeLibrary::reader(which); reader != nullptr)
 		{
 			TakeEdit edit(reader->lengthInSamples);
-			if (auto notes = TakeStore::read(which, edit.frames()); !notes.shape.clips.empty())
+			auto notes = TakeStore::read(which, edit.frames());
+			if (!notes.shape.clips.empty())
 				edit.restore(std::move(notes.shape));
-			player.play(which, std::make_shared<const TakeProgram>(edit.program(false)));
+			const TakeRecipe made{which, std::make_shared<const TakeProgram>(edit.program(false)), edit.polish(), notes.levels};
+			player.play(which, made.program, 0, FinishSettings::of(made.polish, made.levels));
+			if (!made.polish.isNone() && !made.levels.known)
+				measurer.ask(made, edit.state());
 		}
 	}
 
 	// A take that was just stopped may still be open.
 	void TakeSession::letGo(const juce::File &which)
 	{
+		measurer.forget(which);
 		if (const auto now = player.playing(); now == which || now == juce::File())
 			player.release();
 	}
 
 	juce::String TakeSession::rename(const juce::File &which, const juce::String &name, juce::File &renamed)
 	{
+		renamed = which;
+		if (exporter.holds(which))
+			return "This take is being exported: its name can change right after.";
 		trouble = {};
 		// A file that is read cannot change its name everywhere.
 		if (which == take && plays)
@@ -367,6 +452,8 @@ namespace instrument
 			if (shape == nullptr)
 				if (auto reader = TakeLibrary::reader(take); reader != nullptr)
 					shape = std::make_unique<TakePeaks>(std::move(reader));
+			if (!measured.known)
+				measure();
 		}
 		++changes;
 		++written;
@@ -375,6 +462,8 @@ namespace instrument
 
 	juce::String TakeSession::remove(const juce::File &which)
 	{
+		if (exporter.holds(which))
+			return "This take is being exported: stop the export first.";
 		if (which == take)
 			close();
 		letGo(which);

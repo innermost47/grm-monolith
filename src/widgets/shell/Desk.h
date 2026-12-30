@@ -36,6 +36,7 @@ public:
 
 private:
 	void makePage();
+	void followTake(); // the one that was open comes back with the session, and the session knows the one that is
 	bool editsTake() const; // the editor of a take has the place of the view
 	bool phraseTakesAll() const { return sequencer.isDocked() && sequencer.takesAll(); }
 	std::vector<int> heightsOf(const std::vector<DockedPanel *> &docked, int shared) const; // px

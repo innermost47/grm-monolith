@@ -17,7 +17,8 @@ namespace instrument
 
 		void prepare(double sampleRate); // the audio is about to run: what was playing stops when its rate changes
 		// The whole take, or what its program says of it, from a frame of what is heard.
-		void play(const juce::File &take, std::shared_ptr<const TakeProgram> program = {}, std::int64_t start = 0);
+		void play(const juce::File &take, std::shared_ptr<const TakeProgram> program = {}, std::int64_t start = 0, const FinishSettings &finish = {});
+		void polish(const FinishSettings &finish); // of what is playing: it glides there
 		void stop();
 		void release();				// stops, and comes back once its file is closed: it can be renamed or deleted
 		juce::File playing() const; // none at rest
@@ -33,6 +34,7 @@ namespace instrument
 			juce::File take;
 			std::shared_ptr<const TakeProgram> program;
 			std::int64_t start = 0;
+			FinishSettings finish;
 		};
 		void run() override;
 		void obey(const Order &order);

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <string>
 #include "models/sequencer/PatternId.hpp"
 #include "models/rolls/PhraseView.hpp"
 #include "models/dice/TakeRules.hpp"
@@ -88,6 +89,23 @@ namespace instrument
 		void chooseMaster() { masterBeside = module.load(); }
 		bool showsMaster() const { return masterBeside.load() == module.load(); }
 
+		std::atomic<bool> takeReturns{false}; // a session has just come: its take is still to be opened
+		// The take that is open in the editor, from the folder of the recordings; empty when there is none.
+		std::string openTake() const
+		{
+			const std::lock_guard<std::mutex> lock(takeMutex);
+			return take;
+		}
+		void openTake(std::string name)
+		{
+			const std::lock_guard<std::mutex> lock(takeMutex);
+			take = std::move(name);
+		}
+
 		MainView shown() const { return static_cast<MainView>(view.load()); }
+
+	private:
+		mutable std::mutex takeMutex;
+		std::string take;
 	};
 }

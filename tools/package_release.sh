@@ -55,4 +55,7 @@ case "$platform" in
         ;;
 esac
 
+# the licence of the MP3 encoder goes with the program that holds it
+cp "$(dirname "$0")/../docs/licenses/LAME.txt" "$out/LAME-license.txt"
+
 ls -l "$out"

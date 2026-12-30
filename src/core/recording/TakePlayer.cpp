@@ -13,16 +13,22 @@ namespace instrument
 			stop();
 	}
 
-	void TakePlayer::play(const juce::File &take, std::shared_ptr<const TakeProgram> program, std::int64_t start)
+	void TakePlayer::play(const juce::File &take, std::shared_ptr<const TakeProgram> program, std::int64_t start, const FinishSettings &finish)
 	{
 		{
 			const std::lock_guard lock(guard);
-			wanted = {take, std::move(program), start};
+			wanted = {take, std::move(program), start, finish};
 			asked.fetch_add(1);
 		}
 		if (!isThreadRunning())
 			startThread(juce::Thread::Priority::high);
 		notify();
+	}
+
+	void TakePlayer::polish(const FinishSettings &finish)
+	{
+		const std::lock_guard lock(guard);
+		wanted.finish = finish;
 	}
 
 	void TakePlayer::stop()
@@ -74,6 +80,8 @@ namespace instrument
 					answered = asked.load();
 					order = wanted;
 				}
+				else if (wanted.take != juce::File())
+					front().polish(wanted.finish);
 			}
 			if (fresh)
 			{
@@ -118,7 +126,7 @@ namespace instrument
 			}
 		if (reader != nullptr)
 		{
-			back().open(std::move(reader), rate.load());
+			back().open(std::move(reader), rate.load(), order.finish);
 			front().leave();
 			back().enter();
 			at.store(1 - at.load());

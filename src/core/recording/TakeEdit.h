@@ -27,11 +27,12 @@ namespace instrument
 
 		const Clips &clips() const { return now.clips; }
 		const TakeFades &fades() const { return now.fades; }
+		const TakePolish &polish() const { return now.polish; }
 		const State &state() const { return now; }
 		std::int64_t frames() const { return recorded; }
 		std::int64_t length() const; // of all its clips, those that are cut out included
 		std::int64_t heard() const;
-		bool isWhole() const { return now == State{{{0, recorded}}, {}}; } // as it was played
+		bool isWhole() const { return now == State{{{0, recorded}}, {}, {}}; } // as it was played
 
 		bool cut(Stretch where);
 		bool keepOnly(Stretch where);
@@ -42,6 +43,7 @@ namespace instrument
 		bool bringBack(std::int64_t at);  // the clip that is there, when it is cut out or silent
 		Stretch clipAt(std::int64_t at) const; // empty when there is none
 		void fade(TakeFades wanted); // within a gesture that began with grab()
+		void polish(const TakePolish &wanted) { now.polish = wanted; } // likewise
 		void grab() { held = now; }
 		bool release(); // whether the gesture changed something
 		void drop() { now = held; }

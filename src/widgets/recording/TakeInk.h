@@ -4,7 +4,8 @@
 #include "core/recording/TakeSession.h"
 #include "models/window/ui.hpp"
 
-// Draws the sound of a take as it is made now: what is heard in gold, what is cut out or silent in the shade.
+// Draws the sound of a take as it is made now: what is heard in gold, faded, evened out and brought to its loudness, over the shade of
+// what was played. What is cut out or silent stays in the shade.
 class TakeInk
 {
 public:

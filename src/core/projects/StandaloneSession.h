@@ -19,7 +19,7 @@ namespace instrument
 		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings,
 						  SequencerData &sequence, std::unique_ptr<LinkClock> clock)
 			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes), sync(itsSettings), project(processor, itsSettings),
-			  link(std::move(clock)), recorder(itsSettings), editing(takes, itsSettings), data(sequence)
+			  link(std::move(clock)), recorder(itsSettings), exporter(itsSettings), editing(takes, exporter, itsSettings), data(sequence)
 		{
 			if (link)
 			{
@@ -56,6 +56,7 @@ namespace instrument
 		std::unique_ptr<LinkClock> link;
 		MasterRecorder recorder;
 		TakePlayer takes;
+		TakeExporter exporter;
 		TakeSession editing; // the take that is open
 
 	private:

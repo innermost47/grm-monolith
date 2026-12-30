@@ -25,7 +25,9 @@ namespace instrument
 			return notes;
 		if (const double bpm = said["bpm"], quarters = said["barQuarters"]; bpm > 0.0 && quarters > 0.0)
 			notes.tempo = {bpm, quarters, whole(said["origin"]), static_cast<bool>(said["steady"])};
+		const auto loudness = static_cast<int>(said["loudness"]);
 		TakeShape shape;
+		shape.polish = {juce::jlimit(0.0, 1.0, static_cast<double>(said["compress"])), static_cast<TakeLoudness>(loudness >= 0 && loudness < static_cast<int>(TakeLoudness::Count) ? loudness : 0)};
 		shape.fades = {whole(said["fadeIn"]), whole(said["fadeOut"])};
 		if (const auto *clips = said["clips"].getArray())
 			for (const auto &one : *clips)
@@ -34,7 +36,11 @@ namespace instrument
 				shape.clips.push_back({whole(one[0]), whole(one[1]), (flags & Cut) != 0, (flags & Silent) != 0, (flags & Pasted) != 0});
 			}
 		if (TakeEdit::holds(shape, frames))
+		{
 			notes.shape = std::move(shape);
+			if (said.hasProperty("before"))
+				notes.levels = {true, said["before"], said["after"], said["peak"], said["gain"]};
+		}
 		return notes;
 	}
 
@@ -61,8 +67,26 @@ namespace instrument
 			for (const auto &clip : notes.shape.clips)
 				clips.add(juce::Array<juce::var>{static_cast<juce::int64>(clip.from), static_cast<juce::int64>(clip.to), (clip.cut ? Cut : 0) | (clip.silent ? Silent : 0) | (clip.pasted ? Pasted : 0)});
 			said->setProperty("clips", clips);
+			said->setProperty("compress", notes.shape.polish.compress);
+			said->setProperty("loudness", static_cast<int>(notes.shape.polish.loudness));
+			if (const auto &levels = notes.levels; levels.known)
+				for (const auto &[name, value] : {std::pair{"before", levels.before}, {"after", levels.after}, {"peak", levels.peak}, {"gain", levels.gain}})
+					said->setProperty(name, value);
 		}
 		return file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText(juce::JSON::toString(juce::var(said.release())));
+	}
+
+	void TakeStore::level(const juce::File &take, const TakeShape &shape, const TakeLevels &levels)
+	{
+		const auto file = beside(take);
+		if (!file.existsAsFile())
+			return;
+		const auto frames = whole(juce::JSON::parse(file)["frames"]);
+		auto notes = read(take, frames);
+		if (notes.shape.clips.empty() || !(notes.shape == shape))
+			return;
+		notes.levels = levels;
+		write(take, frames, notes);
 	}
 
 	juce::String TakeStore::rename(const juce::File &take, const juce::String &wanted, juce::File &renamed)

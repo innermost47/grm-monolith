@@ -94,7 +94,7 @@ void TakeCanvas::mouseDown(const juce::MouseEvent &e)
 	if (hand == Hand::None)
 		return;
 	if (hand == Hand::FadeIn || hand == Hand::FadeOut)
-		return take.grabFades();
+		return take.grab();
 	const auto now = at(e.position.x);
 	if (hand == Hand::Left)
 		anchor = before->second;
@@ -141,7 +141,7 @@ void TakeCanvas::mouseUp(const juce::MouseEvent &)
 {
 	const auto was = std::exchange(hand, Hand::None);
 	if (was == Hand::FadeIn || was == Hand::FadeOut)
-		take.releaseFades();
+		take.release();
 	else if (was != Hand::None && moved)
 		take.chosen();
 	else if (was == Hand::Stretch) // a click: the playhead goes there
@@ -155,7 +155,7 @@ void TakeCanvas::cancel()
 {
 	const auto was = std::exchange(hand, Hand::None);
 	if (was == Hand::FadeIn || was == Hand::FadeOut)
-		take.dropFades();
+		take.drop();
 	else if (was != Hand::None)
 		take.choose(before ? instrument::TakeSession::Stretch{before->first, before->second} : instrument::TakeSession::Stretch{});
 }
@@ -284,7 +284,7 @@ void TakeCanvas::drawFades(juce::Graphics &g, const TakeInk::Frames &to) const
 			shade.lineTo(right, static_cast<float>(RULER));
 			shade.lineTo(left, static_cast<float>(RULER));
 			shade.closeSubPath();
-			g.setColour(juce::Colour(p.obsidian).withAlpha(0.6f));
+			g.setColour(juce::Colour(p.obsidian).withAlpha(0.25f));
 			g.fillPath(shade);
 			g.setColour(juce::Colour(p.warmWhite));
 			g.strokePath(curve, juce::PathStrokeType(1.5f));

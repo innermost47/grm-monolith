@@ -97,6 +97,8 @@ namespace grmtest
 		shown.stepsHeight.store(333);
 		shown.room.zoom.store(3.5f);
 		shown.room.x.store(-1.25f);
+		shown.chooseMaster();
+		shown.openTake("Untitled/R\xc3\xa2ga & co.wav");
 		for (bool dirty : {false, true})
 		{
 			const auto knobs = parameterTree(-9.0f);
@@ -112,6 +114,9 @@ namespace grmtest
 			ok &= expect(found.shown() == instrument::MainView::Room && found.module.load() == 2 && found.mixer.load() && found.gesture[3].load() == 6 && found.sequencer.load() &&
 							 found.stepsHeight.load() == 333 && found.room.zoom.load() == 3.5f && found.room.x.load() == -1.25f,
 						 "the window finds its view, its module, its docks and its gestures again");
+			ok &= expect(found.showsMaster() && found.openTake() == shown.openTake() && found.takeReturns.load(), "and the master, and the take that was edited");
+			instrument::ViewMemory::fromXml(juce::XmlElement("VIEW"), found);
+			ok &= expect(!found.showsMaster() && found.openTake().empty(), "a session from before has neither");
 		}
 
 		// Too large for the stack.

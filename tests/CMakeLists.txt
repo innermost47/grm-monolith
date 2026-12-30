@@ -39,6 +39,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/mix/OutputStageTest.cpp
     cases/recording/TakeFilesTest.cpp
     cases/recording/TakeEditTest.cpp
+    cases/recording/TakeExportTest.cpp
     cases/gestures/PanLfoTest.cpp
     cases/room/RoomKeyTest.cpp
     cases/changes/LiveKnobTest.cpp
@@ -174,6 +175,7 @@ target_compile_definitions(GrmMonolithTests PRIVATE
 )
 
 target_link_libraries(GrmMonolithTests PRIVATE
+    grm_lame
     juce::juce_core
     juce::juce_audio_basics
     juce::juce_audio_formats
@@ -247,6 +249,7 @@ grm_add_editor_test(bodies/BodyUi)
 grm_add_editor_test(mix/MixerUi)
 grm_add_editor_test(recording/MasterUi)
 grm_add_editor_test(recording/TakeUi)
+grm_add_editor_test(recording/ExportUi)
 grm_add_editor_test(modules/CardModesUi)
 grm_add_editor_test(sequencer/SelectionUi)
 grm_add_editor_test(shell/FoldUi)

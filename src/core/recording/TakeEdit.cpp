@@ -6,7 +6,7 @@
 
 namespace instrument
 {
-	TakeEdit::TakeEdit(std::int64_t frames) : recorded(frames), now{{{0, frames}}, {}}, held(now) {}
+	TakeEdit::TakeEdit(std::int64_t frames) : recorded(frames), now{{{0, frames}}, {}, {}}, held(now) {}
 
 	bool TakeEdit::holds(const State &state, std::int64_t frames)
 	{
@@ -112,7 +112,7 @@ namespace instrument
 									 change(clip);
 								 return together(std::move(before), inside, after);
 							 }),
-					 now.fades});
+					 now.fades, now.polish});
 	}
 
 	bool TakeEdit::cut(Stretch where) { return mark(where, [](TakeClip &clip) { clip.cut = true; }); }
@@ -127,7 +127,7 @@ namespace instrument
 										 clip.cut = true;
 								 return together(std::move(before), inside, after);
 							 }),
-					 now.fades});
+					 now.fades, now.polish});
 	}
 
 	void TakeEdit::copy(Stretch where)
@@ -161,7 +161,7 @@ namespace instrument
 								 before = together(std::move(before), clipboard, inside);
 								 return together(std::move(before), after, {});
 							 }),
-					 now.fades});
+					 now.fades, now.polish});
 	}
 
 	TakeEdit::Stretch TakeEdit::clipAt(std::int64_t at) const
@@ -189,7 +189,7 @@ namespace instrument
 		return keep(std::move(reached));
 	}
 
-	bool TakeEdit::startOver() { return keep({{{0, recorded}}, {}}); }
+	bool TakeEdit::startOver() { return keep({{{0, recorded}}, {}, {}}); }
 
 	bool TakeEdit::travel(std::vector<State> &from, std::vector<State> &to)
 	{

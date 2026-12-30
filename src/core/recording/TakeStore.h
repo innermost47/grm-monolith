@@ -14,6 +14,7 @@ namespace instrument
 		static juce::File beside(const juce::File &take);
 		static TakeNotes read(const juce::File &take, std::int64_t frames); // nothing when it is about another sound
 		static bool write(const juce::File &take, std::int64_t frames, const TakeNotes &notes);
+		static void level(const juce::File &take, const TakeShape &shape, const TakeLevels &levels); // when that is still its shape
 		static juce::String rename(const juce::File &take, const juce::String &wanted, juce::File &renamed); // what to say, empty when it is done
 		static juce::String remove(const juce::File &take);													 // to the trash
 	};
