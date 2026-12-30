@@ -47,6 +47,18 @@ namespace grmtest
 			return largest;
 		}
 
+		// Two seconds of firm strokes: the others follow a phrase, not one stroke.
+		void firmPhrase(AttackField &ear, int key, unsigned tracks, bool midi)
+		{
+			for (int i = 0; i < 10; ++i)
+			{
+				ear.touch(key, 1.0f, tracks, midi);
+				ear.advance(static_cast<int>(0.1 * DEFAULT_SAMPLE_RATE));
+				ear.touch(key, 0.0f, tracks, midi);
+				ear.advance(static_cast<int>(0.1 * DEFAULT_SAMPLE_RATE));
+			}
+		}
+
 		double level(const std::vector<float> &x, double from, double to)
 		{
 			double energy = 0.0;
@@ -356,14 +368,13 @@ namespace grmtest
 			ear.listen(on ? AttackField::EVERYONE : 0u);
 			stage.data->phrases.set({0, 0}, chordsOf({{onset, 0.5, 60, 0.8f}}, 4.0));
 			ear.begin(transport, DEFAULT_SAMPLE_RATE);
-			ear.touch(67, 1.0f, 2u, midi);
-			ear.touch(67, 0.0f, 2u, midi);
+			firmPhrase(ear, 67, 2u, midi);
 			auto result = stage.play(0.0, onset + 0.5, block, true);
 			ok &= check(stage.allocations == 0, "listening allocates nothing during playback");
 			return result;
 		};
 		const auto direct = sound(false, 128, false, 0.25), played = sound(true, 128, true, 0.25), drawn = sound(true, 257, false, 0.25);
-		ok &= check(level(played, 0.25, 0.7) > level(direct, 0.25, 0.7) + 0.5, "after a frank accent the next written piano attack sounds firmer");
+		ok &= check(level(played, 0.25, 0.7) > level(direct, 0.25, 0.7) + 0.5, "after a firm phrase the next written piano attack sounds firmer");
 		ok &= check(apart(played, drawn) < SAME, "mouse and MIDI give the same response across block sizes");
 		const auto beat = level(sound(true, 257, true, 1.0), 1.0, 1.45) - level(sound(false, 128, true, 1.0), 1.0, 1.45);
 		std::printf("    Piano, one beat after a short accent: %+.2f dB RMS\n", beat);
@@ -438,7 +449,7 @@ namespace grmtest
 			tabla.engine->listen(field);
 			field.listen(listen ? AttackField::EVERYONE : 0u);
 			field.begin(transport, DEFAULT_SAMPLE_RATE);
-			field.touch(65, 1.0f, 1u, true);
+			firmPhrase(field, 65, 1u, true);
 			tabla.data->phrases.set({0, 1}, chordsOf({{0.25, 0.25, 36, 0.8f}}, 4.0));
 			auto rendered = tabla.play(0.0, 0.75, 257, true);
 			ok &= check(tabla.allocations == 0 && field.soundingPitch(1) < 0, "the second drum keeps its stroke key and allocates nothing");
@@ -823,7 +834,7 @@ namespace grmtest
 				if (scene == StopInBlock && cursor == block)
 					data.tracks[1].running.store(true);
 				// Keys are heard by their sound: a listening window or two after the stroke.
-				const int told = scene == Empty ? block * static_cast<int>(std::ceil(2.0 * feel::INPUT_WINDOW * DEFAULT_SAMPLE_RATE / block)) : 0;
+				const int told = scene == Empty || scene == Input ? block * static_cast<int>(std::ceil(2.0 * feel::INPUT_WINDOW * DEFAULT_SAMPLE_RATE / block)) : 0;
 				if (cursor == told && velocity > 0.5f && (scene == Input || scene == Stopped || scene == Off || scene == Empty))
 				{
 					ok &= check(data.feel.dials[0].playedForce.load() < 0.0f, "a direct source never acquires an automatic motion");

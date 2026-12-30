@@ -39,11 +39,10 @@ namespace instrument
 		// A new Play: the phrase is over, the habits stay.
 		void rest()
 		{
-			weight = mean = strokes = heard = last = quiet = keyed = 0.0;
+			weight = mean = opinion = strokes = heard = last = quiet = keyed = 0.0;
 			struck = -1.0;
 			drift = 0.0;
 			sounding = false;
-			told = true;
 		}
 
 		// Fingers that land together are one stroke, as strong as the firmest.
@@ -92,8 +91,6 @@ namespace instrument
 		}
 		// Of its last stroke alone.
 		double accent() const { return last - baseline(); }
-		// True once per stroke, when it stands out from its own phrase by that much. A phrase that grows is no string of accents.
-		bool standsOut(double by) { return !told && last - ground > by && !std::exchange(told, true); }
 		// 1 while a phrase goes on, then it fades. A source that is silent measures nothing: it does not say zero.
 		double presence() const { return std::min(1.0, weight / feel::BREATH); }
 		// The same for one whose energy nothing holds: a breath, no longer.
@@ -122,14 +119,13 @@ namespace instrument
 			heard = heard * fading + gap;
 			struck = at;
 			quiet = 0.0;
-			ground = weight > feel::BREATH ? std::max(mean, baseline()) : baseline();
-			told = false;
+			// One stroke that stands out, up or down, is a surprise; two in a row are another phrase: what came before them weighs less.
+			if (std::min(last, now) - opinion > feel::ACCENT || (strokes > 0.0 && opinion - std::max(last, now) > feel::ACCENT))
+				weight *= feel::REOPENED;
+			opinion = mean;
 			last = now;
 			if ((keyed = key) > 0.0 && scales == 0.0)
 				startScale(now);
-			// A surprise reopens the opinion: what came before the accent weighs less.
-			if (now - mean > feel::ACCENT)
-				weight *= feel::REOPENED;
 			weight += 1.0;
 			mean += (now - mean) / weight;
 		}
@@ -150,7 +146,7 @@ namespace instrument
 		}
 		// How loud this instrument is when it is played as people usually play.
 		double ordinary(double sound) const { return sound - (odds(keyed) - odds(HANDS.usual)); }
-		void startScale(double sound) { ground = expected = usual = ordinary(sound); }
+		void startScale(double sound) { expected = usual = ordinary(sound); }
 		void hearScale(double sound)
 		{
 			scales = std::min(scales + 1.0, feel::SCALES);
@@ -169,8 +165,8 @@ namespace instrument
 		double weight = 0.0, mean = 0.0, last = 0.0, struck = -1.0;
 		double strokes = 0.0, heard = 0.0, busy = feel::USUAL_PACE;
 		double quiet = 0.0; // since its last stroke
-		double drift = 0.0, ground = 0.0; // ground: what the last stroke rises from
+		double drift = 0.0, opinion = 0.0; // opinion: its phrase, before its last stroke
 		double keyed = 0.0, scales = 0.0;	// the key of the last stroke, 0 without one; how many told the scale
-		bool sounding = false, told = true;
+		bool sounding = false;
 	};
 }

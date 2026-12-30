@@ -41,6 +41,8 @@ namespace instrument
 		place.feelRange = FeelRange::of(s.get(p + feel::LEAST_ID, feel::LEAST), s.get(p + feel::MIDDLE_ID, 0.5f), s.get(p + feel::MOST_ID, feel::MOST));
 		place.loose = s.get(p + timing::LOOSE_ID, timing::LOOSE);
 		place.mirror = s.get(p + mirror::ID, 0.0f) / mirror::SHARE;
+		place.heed = s.get(p + feel::HEED_ID, 1.0f);
+		place.influence = place.feel ? 1.0 : s.get(p + feel::INFLUENCE_ID, 1.0f); // the knob of whoever leads: it sleeps while it follows
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
 		place.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
 		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;

@@ -34,15 +34,18 @@ namespace instrument::feel
 	// then the plateau while it lasts, both against MOMENTUM: half is lost after exactly that long. Seconds of playing that fill or empty it.
 	inline constexpr double QUICK = 1.5, LETTING_GO = 0.35, REST_SHARE = 3.0, PLATEAU = 2.16, WARMING = 18.0;
 	inline constexpr double HOLDING = 0.7, FULL = 0.9; // how much a full reserve holds back a phrase that softens, and how far from rest, in odds, fills it
-	// In odds of effort: how far above the ensemble an accent must stand, the share it wins at once, and the furthest anyone goes.
-	// REOPENED: what a surprise leaves of the opinion before it.
-	inline constexpr double REOPENED = 0.25, ACCENT = 1.0, SPRING = 0.5, LIFT = 1.8;
+	// In odds of effort: how far from its phrase a stroke is a surprise, and the furthest anyone goes. One surprise changes nothing, an
+	// accompanist follows phrases: a second one in a row confirms it. REOPENED: what is left then of the opinion before them.
+	inline constexpr double REOPENED = 0.25, ACCENT = 1.0, LIFT = 1.8;
 	inline constexpr double FAINT = 0.05;	// presence of a hand below which its score is shown instead
 	inline constexpr double STILL = 0.02;	// smaller lifts leave the stroke exactly as written
 	inline constexpr double DIAL = 0.5;		// share of its room that a knob travels at the furthest lift
 	inline constexpr double DRONE_ABOVE = 3.0, DRONE_LEAST = -60.0; // dB: a stroke over the drone it rests on, and a drone too low to count
 	inline constexpr const char *ON = "feel", *BLANK = "feel_blank"; // of each module
 	inline constexpr const char *LEAST_ID = "feel_min", *MIDDLE_ID = "feel_middle", *MOST_ID = "feel_max"; // of each module too
+	// How much the others move a module that follows, how much one that leads moves the others: 0 not at all, 1 as it is, 2 twice.
+	inline constexpr const char *HEED_ID = "feel_heed", *INFLUENCE_ID = "feel_influence";
+	inline constexpr float MOST_SHARE = 2.0f;
 	inline constexpr float LEAST = 0.15f, MOST = 0.85f; // what the energy makes of a stroke written halfway, at its lightest and at its firmest
 	inline constexpr double DEEPEST_REST = 0.4; // share of the way down that a soft drone may ask
 	inline constexpr const char *SENSITIVITY = "feel_sensitivity", *THRESHOLD = "feel_threshold", *CURVE = "feel_curve", *TONE = "feel_tone";

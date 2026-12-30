@@ -25,7 +25,9 @@ namespace
 		{instrument::feel::MIDDLE_ID, "Middle", "Where its strokes stand when the musician plays as usual, and where they come back to. At 50 %, as written."},
 		{instrument::feel::MOST_ID, "Max", "How firm its strokes become under a firm phrase: they never go over. It shapes the tip of its petal."},
 		{instrument::timing::LOOSE_ID, "Loose", "How freely the hands of its musician land beside the grid, the way of the artist who leads: ahead, behind, or with a swing. At 0 %, right on the grid."},
-		{instrument::mirror::ID, "Mirror", "How much of the rhythm of the one who leads comes into its own: a figure that comes back is taken up, twice as fast or half as fast, its rhythm goes along while the tempo stays, a floating pulse leaves it bare, a dead stop makes it stop. The written strokes stay in place, only their force follows. At 0 %, none of it."}};
+		{instrument::mirror::ID, "Mirror", "How much of the rhythm of the one who leads comes into its own: a figure that comes back is taken up, twice as fast or half as fast, its rhythm goes along while the tempo stays, a floating pulse leaves it bare, a dead stop makes it stop. The written strokes stay in place, only their force follows. At 0 %, none of it."},
+		{instrument::feel::HEED_ID, "Sensitivity", "How much the others move it when they play louder, softer or busier. Lower, it keeps its calm; at 0 %, it only hears their rhythm; at 200 %, the least nuance carries it."},
+		{instrument::feel::INFLUENCE_ID, "Influence", "How much its playing moves those who follow: louder, softer, busier. Lower, they keep their calm; at 0 %, they only hear its rhythm; at 200 %, the least nuance carries them."}};
 
 	juce::String share(double value) { return juce::String(juce::roundToInt(100.0 * value)) + " %"; }
 }
@@ -69,7 +71,7 @@ void FeelModuleBlock::sit(const FeelSeat &where)
 	follows.setBounds(seat.lever);
 	player.setBounds(seat.player);
 	for (std::size_t k = 0; k < knobs.size(); ++k)
-		knobs[k]->setBounds(seat.knobs[k]);
+		knobs[k]->setBounds(seat.knobs[std::min(k, HEED)]);
 	repaint();
 }
 
@@ -105,9 +107,13 @@ void FeelModuleBlock::frame(double)
 	const bool free = !ui.modules.of(module).isTanpura(), on = free && follows.isOn();
 	if (follows.isEnabled() != free)
 		follows.setEnabled(free);
-	for (auto &knob : knobs)
-		if (knob->isEnabled() != on)
-			knob->setEnabled(on);
+	for (std::size_t k = 0; k < knobs.size(); ++k)
+	{
+		if (const bool serves = k == INFLUENCE ? free : on; knobs[k]->isEnabled() != serves)
+			knobs[k]->setEnabled(serves);
+		if (k >= HEED)
+			knobs[k]->setVisible((k == HEED) == follows.isOn());
+	}
 	const auto its = ui.modules.nameOf(module);
 	const auto now = state();
 	if (its == name && now == words)

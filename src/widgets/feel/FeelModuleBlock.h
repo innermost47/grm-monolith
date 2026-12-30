@@ -27,7 +27,8 @@ private:
 	const instrument::FeelReading feel;
 	ParamSwitch follows;
 	PlayerButton player;
-	std::array<std::unique_ptr<ParamKnob>, FeelSeat::KNOBS> knobs; // the least, the middle, the most, how loose, how much of the rhythm of the others
+	static constexpr std::size_t HEED = FeelSeat::KNOBS - 1, INFLUENCE = HEED + 1; // in one place: the one of whoever follows, the one of whoever leads
+	std::array<std::unique_ptr<ParamKnob>, INFLUENCE + 1> knobs; // the least, the middle, the most, how loose, how much of the rhythm of the others, and these two
 	FeelSeat seat;
 	juce::String name;
 	juce::StringArray words;

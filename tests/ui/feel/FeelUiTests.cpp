@@ -243,7 +243,11 @@ namespace
 			check(processor->padStrokes(1) == expected, "the incoming hand leaves the single written tabla stroke in place");
 			return answer;
 		};
+		// The stroke comes a quarter of a second after the hand: as quick as Reaction goes, the ensemble is there.
+		const float usual = values.getRawParameterValue(feel::REACTION_ID)->load();
+		set(values, feel::REACTION_ID, values.getParameterRange(feel::REACTION_ID).start);
 		const auto gentle = written(0.05f), strong = written(0.8f);
+		set(values, feel::REACTION_ID, usual);
 		std::printf("  Written tabla peak for 5 and 80 percent input: %.8f, %.8f\n", gentle, strong);
 		check(gentle > 0.0f && strong > 2.0f * gentle, "the same written pad follows the audio input dynamics");
 		step.gate.store(false);
@@ -748,9 +752,11 @@ namespace
 		wait();
 		check(dial.playedForce.load() > 0.0f && dial.playedForce.load() < 5.0f, "moving the anchor redirects the sounding breath");
 		hands.up(62);
+		for (int i = 0; i < 8; ++i)
+			hands.tap(64, 0.96f, 0.15, 0.1);
 		hands.down(64, 0.96f);
 		wait();
-		check(dial.playedForce.load() > 5.0f, "a new accent returns above the new anchor without a reset");
+		check(dial.playedForce.load() > 5.0f, "a phrase that turns firm returns above the new anchor without a reset");
 		drone.curve(LfoForce) = {{0.0, 0.66f}, {4.0, 0.66f}};
 		data.phrases.set({0, 0}, drone);
 		set(values, juce::String(ParameterRegistry::lfoPrefix("m1_", 0)) + gestures::TARGET_ID, static_cast<float>(LfoForce));

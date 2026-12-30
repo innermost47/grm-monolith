@@ -673,6 +673,13 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + mirror::ID, "Feel Mirror", 0.0f, 1.0f, mirror::SHARE, ""));
 				p.back().session = true;
 			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(i) + feel::HEED_ID, "Feel Sensitivity", 0.0f, feel::MOST_SHARE, 1.0f, ""));
+				p.back().session = true;
+				p.push_back(ParamDef::Float(modulePrefix(i) + feel::INFLUENCE_ID, "Feel Influence", 0.0f, feel::MOST_SHARE, 1.0f, ""));
+				p.back().session = true;
+			}
 			return p;
 		}();
 

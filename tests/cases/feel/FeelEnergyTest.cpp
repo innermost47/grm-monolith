@@ -108,8 +108,27 @@ namespace grmtest
 			ok &= check(early < 0.75 * firm.lift(), "it takes its time to climb");
 			sharp.play(6.0, 0.45f);
 			const double before = sharp.lift();
-			sharp->touch(60, 1.0f, 1u << PLAYER, true);
-			ok &= check(sharp.lift() > before + 0.5, "a frank accent takes everybody along at once");
+			sharp.play(0.35, 0.8f);
+			const double one = sharp.lift();
+			sharp.play(1.0, 0.45f);
+			const double later = sharp.lift();
+			ok &= check(one < before + 0.25 && later < before + 0.35, "one stroke that stands out hardly moves them");
+			sharp.play(4.0, 0.45f);
+			sharp.play(2.0, 0.8f);
+			const double soon = sharp.lift();
+			sharp.play(6.0, 0.8f);
+			std::printf("    from %.2f: one accent %.2f, a second later %.2f; a firm phrase %.2f after two seconds, %.2f after eight\n", before, one, later, soon, sharp.lift());
+			ok &= check(soon - before > 0.5 * (sharp.lift() - before), "a phrase that turns firm has them within two seconds");
+			double heard[3]{};
+			for (int i = 0; i < 3; ++i)
+			{
+				Stage stage;
+				stage->carry(PLAYER, 0.5 * i);
+				stage.play(6.0, 0.8f);
+				heard[i] = stage.lift();
+			}
+			std::printf("    the same phrase, its influence at 0, half and whole: %.2f, %.2f, %.2f\n", heard[0], heard[1], heard[2]);
+			ok &= check(std::abs(heard[0]) < 0.01 && heard[1] > 0.1 && heard[1] < 0.8 * heard[2] && std::abs(heard[2] - firm.lift()) < 0.15, "the influence of a player says how far the others go");
 			Stage growing;
 			double leap = 0.0;
 			for (int i = 0; i < 40; ++i)
@@ -125,15 +144,19 @@ namespace grmtest
 			return ok;
 		}
 
-		// How long half of the energy lasts once nobody plays.
+		// How long half of the energy lasts once nobody plays, from its height: a short phrase is still on its way there when it stops.
 		double halving(Stage &stage)
 		{
-			const double from = stage.lift();
-			double passed = 0.0;
-			while (std::abs(stage.lift()) > 0.5 * std::abs(from) && passed < 60.0)
+			double height = std::abs(stage.lift()), passed = 0.0;
+			while (std::abs(stage.lift()) > 0.5 * height && passed < 60.0)
 			{
 				stage.wait(0.1);
 				passed += 0.1;
+				if (std::abs(stage.lift()) > height)
+				{
+					height = std::abs(stage.lift());
+					passed = 0.0;
+				}
 			}
 			return passed;
 		}
@@ -155,13 +178,16 @@ namespace grmtest
 			std::printf("\n");
 			ok = check(ok, "the longer the climb, the longer the way back");
 
-			// A burst in the middle of a long calm: it is heard at once, and leaves at once, whether the musician stops or goes on calmly.
+			// A burst in the middle of a long calm: a stroke or two are only a nuance, a second and a half of it is heard, and leaves soon, whether
+			// the musician stops or goes on calmly.
 			Stage calm, still, firm;
 			for (auto *one : {&calm, &still})
 				one->play(60.0, 0.2f);
 			const double soft = calm.lift();
 			calm.play(0.34, 1.0f);
-			still.play(0.34, 1.0f);
+			ok &= check(calm.lift() < soft + 0.25, "two strokes after a long calm are only a nuance");
+			calm.play(1.16, 1.0f);
+			still.play(1.5, 1.0f);
 			const double burst = calm.lift();
 			calm.play(3.0, 0.2f);
 			still.wait(5.0);
@@ -171,7 +197,7 @@ namespace grmtest
 			std::printf("    calm %.2f, one burst %.2f, three seconds of calm later %.2f, or five of silence %.2f. After a long climb five of silence leave %.2f of %.2f\n", soft, burst, calm.lift(), still.lift(), firm.lift(), long_);
 			ok &= check(burst > soft + 0.5, "a burst after a long calm is heard");
 			ok &= check(calm.lift() < soft + 0.35 * (burst - soft), "and three seconds of calm forget it");
-			ok &= check(still.lift() < 0.35 * std::max(burst, 0.3) && firm.lift() > 0.85 * long_, "silence forgets it too, but not a long climb");
+			ok &= check(still.lift() < 0.6 * burst && firm.lift() > 0.85 * long_, "silence forgets it too, but not a long climb");
 
 			// Soft for long, the others stay soft for a while: they do not swell when the musician stops.
 			Stage hush;
@@ -218,7 +244,7 @@ namespace grmtest
 			return ok & wayBack();
 		}
 
-		// Never a jump but on an accent, also when the musician comes back halfway down.
+		// Never a jump, also when the musician comes back halfway down.
 		bool smooth()
 		{
 			Stage stage;

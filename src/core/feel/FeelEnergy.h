@@ -53,13 +53,6 @@ namespace instrument
 			stored = std::copysign(std::max(0.0, std::abs(stored) - dt * alone / (feel::PLATEAU * manner.afterglow)), stored);
 		}
 
-		// Everybody leaves together on a frank accent: half of the way at once.
-		void accent(double push)
-		{
-			if (push > lift + feel::ACCENT)
-				lift += feel::SPRING * (bounded(push) - lift);
-		}
-
 		// Where the three tensions cancel out: the least squares of the network, in closed form.
 		static double solve(double was, double phrase, double phraseStiffness, double rest, double restStiffness)
 		{

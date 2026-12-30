@@ -179,7 +179,6 @@ namespace instrument
 			{
 				rhythm->grow(SEQ_TRACKS + i, one.growth);
 				sources[SEQ_TRACKS + i].grow(one.growth);
-				carry(SEQ_TRACKS + i);
 			}
 			heard.level = std::max(heard.level, one.level);
 			heard.stroke = std::max(heard.stroke, one.stroke);
@@ -317,7 +316,6 @@ namespace instrument
 	{
 		const double late = (s < SEQ_TRACKS ? handDelay : inputDelay).load(std::memory_order_relaxed) * tempo; // he played with what he was hearing
 		rhythm->strike(s, at, std::max(0.0, beat - late), static_cast<float>(force));
-		carry(s);
 	}
 
 	void AttackField::listenToHands()
@@ -337,19 +335,8 @@ namespace instrument
 				inSong(t, one.at, one.quarter, one.key);
 			}
 			else if (one.growth > 0.0f)
-			{
 				sources[t].grow(one.growth);
-				carry(t);
-			}
 		}
-	}
-
-	void AttackField::carry(int s)
-	{
-		if (sources[s].standsOut(feel::ACCENT))
-			for (int t = 0; t <= ROOM; ++t)
-				if (!plays(t, s))
-					energies[t].accent(sources[s].accent());
 	}
 
 	void AttackField::settle(std::int64_t sample)
@@ -367,18 +354,16 @@ namespace instrument
 			for (int t = 0; t <= ROOM; ++t)
 			{
 				const unsigned with = hands[t] & listening.load(std::memory_order_relaxed);
-				if (t < ROOM && (with & ((1u << t) - 1u)) != 0)
-				{
-					energies[t] = energies[firstOf(with)]; // the same musician
-					continue;
-				}
 				FeelEnergy::Call live, score;
 				for (int s = 0; s < SOURCES; ++s)
 					if (!plays(t, s))
-						live.add(sources[s].push(), sources[s].presence(), sources[s].insists());
+						live.add(carries[s] * sources[s].push(), sources[s].presence(), sources[s].insists());
 				for (int s = 0; s < SEQ_TRACKS; ++s)
 					if (!plays(t, s))
-						score.add(scores[s].push(), scores[s].presence(), scores[s].insists());
+						score.add(carries[s] * scores[s].push(), scores[s].presence(), scores[s].insists());
+				// Two instruments of one musician hear the same, and go together unless their own share says otherwise.
+				live.sum *= heeds[t];
+				score.sum *= heeds[t];
 				energies[t].step(dt, live, score, restOf(t, with), manner);
 			}
 			for (int t = 0; t < SEQ_TRACKS; ++t)
@@ -398,14 +383,6 @@ namespace instrument
 		company.hands = hands;
 		company.listening = listening.load(std::memory_order_relaxed);
 		return company;
-	}
-
-	int AttackField::firstOf(unsigned tracks)
-	{
-		int first = 0;
-		while ((tracks >> first & 1u) == 0)
-			++first;
-		return first;
 	}
 
 	double AttackField::restOf(int listener, unsigned with) const
@@ -429,7 +406,7 @@ namespace instrument
 		{
 			moment.written[s] = s < SEQ_TRACKS && sources[s].presence() < feel::FAINT && scores[s].presence() > 0.0;
 			const auto &heard = moment.written[s] ? scores[s] : sources[s];
-			moment.push[s] = level(heard.push());
+			moment.push[s] = level(carries[s] * heard.push());
 			moment.presence[s] = static_cast<float>(heard.presence());
 		}
 		for (int t = 0; t <= ROOM; ++t)

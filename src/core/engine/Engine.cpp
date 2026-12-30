@@ -535,6 +535,8 @@ namespace instrument
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 				{
 					feel->stretch(t, model.place(t).feelRange);
+					feel->heed(t, model.place(t).heed);
+					feel->carry(t, model.place(t).influence);
 					// A module plays the hands with voices of their own. Elsewhere one instrument plays all: its track must be silent.
 					feel->hearSound(t, who.hasBody(t) && (place::isModule(t) || !score->tracks[t].running.load()));
 					feel->share(t, players.handsOf(t));

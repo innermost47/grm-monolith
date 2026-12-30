@@ -54,6 +54,10 @@ namespace instrument
 		void join(int track, bool drum, double open);
 		void behave(const FeelManner &how) { manner = how; }
 		void stretch(int track, const FeelRange &range) { ranges[track] = range; }
+		// How much what is played there moves the others, by hand or written: 0 not at all, 1 as it is. Its rhythm is heard all the same.
+		void carry(int track, double share) { carries[track] = share; }
+		// How much what the others play moves it: 0 leaves it at rest, 1 as it is.
+		void heed(int track, double share) { heeds[track] = share; }
 		// Where the strokes of a track settle when nobody leads: 0 as written, or beside a drone.
 		void settleAt(int track, double odds) { rests[track] = odds; }
 
@@ -173,9 +177,6 @@ namespace instrument
 
 		void listenToHands();
 
-		// A frank accent takes the others along at once.
-		void carry(int s);
-
 		// The energies move on a grid of their own, that no block size can shift.
 		void settle(std::int64_t sample);
 
@@ -186,7 +187,6 @@ namespace instrument
 		double here() const { return quarter + inside * tempo / sampleRate; }
 
 		bool plays(int listener, int source) const { return source < SEQ_TRACKS && (hands[listener] >> source & 1u) != 0; }
-		static int firstOf(unsigned tracks);
 		// One musician rests at one place, between those of his instruments.
 		double restOf(int listener, unsigned with) const;
 
@@ -223,6 +223,16 @@ namespace instrument
 		std::atomic<double> clock{0.0}, handDelay{0.0}, inputDelay{0.0};
 		std::atomic<float> input{0.0f};
 		std::array<FeelSource, SOURCES> sources{}; // the hands on each track, then each audio input
+		template <std::size_t N>
+		static constexpr std::array<double, N> whole()
+		{
+			std::array<double, N> all{};
+			for (auto &one : all)
+				one = 1.0;
+			return all;
+		}
+		std::array<double, SOURCES> carries = whole<SOURCES>();
+		std::array<double, ROOM + 1> heeds = whole<ROOM + 1>();
 		std::array<FeelSource, SEQ_TRACKS> scores{}; // what is written on each track
 		std::array<unsigned, SEQ_TRACKS + 1> hands{}; // of each track, those of its musician; the room plays nothing
 		std::array<FeelEnergy, SEQ_TRACKS + 1> energies{};

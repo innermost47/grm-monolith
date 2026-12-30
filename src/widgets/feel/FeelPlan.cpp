@@ -15,7 +15,7 @@ namespace
 	constexpr float MODULES_FROM = 7.0f, MODULES_TO = 204.0f, INPUTS_FROM = 214.0f, HEART = -3.0f;
 	constexpr float AXIS = 52.0f, AXIS_CARD = 44.0f;								// half heights: where the blocks start, the row between them
 	constexpr float NECK = 0.675f, NECK_GAP = 10.0f;								// of the radius: how wide the middle card stays above it
-	constexpr float CORNER = 20.0f;
+	constexpr float CORNER = 20.0f, THREE_EDGE = 6.0f;
 	constexpr float WAVE = 3.0f, WAVE_LENGTH = 27.0f;								// px: nothing is ruled
 	constexpr float KNOB = 84.0f, KNOB_TALL = 78.0f, KNOB_CLOSE = 70.0f, KNOBS_AT = 48.0f;				// px; the last one: where the ring of the first three knobs passes
 	constexpr float INPUT_KNOBS[2] = {271.0f, 353.0f}, TITLE = 26.0f;
@@ -142,6 +142,14 @@ void FeelPlan::ring(float width, float height)
 		{
 			const float down = AXIS + 2.0f + each * (static_cast<float>(k) + 1.5f);
 			module.knobs[static_cast<std::size_t>(4 - k)] = at(between(down), down, KNOB_CLOSE, high);
+		}
+		// The middle row has room for three.
+		{
+			const float down = AXIS + 2.0f + 1.5f * each, from = along(first, down) + THREE_EDGE, wide = (along(last, down) - THREE_EDGE - from) / 3.0f;
+			const auto third = [&](int place) { return at(from + wide * (static_cast<float>(place) + 0.5f), down, wide, high); };
+			module.knobs[1] = third(0);
+			module.knobs[4] = third(1);
+			module.knobs[5] = third(2);
 		}
 		const float free = 2.0f + 1.5f * each - 0.5f * high;
 		const int lines = free >= MARGIN + HEADING + NAMED + 2.0f * LINE ? 2 : 1;

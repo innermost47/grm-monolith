@@ -189,6 +189,11 @@ int main()
 	}
 	for (auto which : {MainView::Gestures, MainView::Look, MainView::Feel})
 		look(which);
+	// Its switch turned over, a module shows the knob of the other side: Influence for whoever leads, Sensitivity for whoever follows.
+	const float follows = state.getRawParameterValue("m1_feel")->load();
+	set(state, "m1_feel", 1.0f - follows);
+	look(MainView::Feel);
+	set(state, "m1_feel", follows);
 
 	// The four inputs are alike too: the last one, in the mixer and in Feel.
 	view.module.store(0);
