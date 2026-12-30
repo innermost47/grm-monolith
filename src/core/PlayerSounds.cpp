@@ -3,8 +3,10 @@
 #include "core/PlayerSounds.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include "core/DrumConstants.hpp"
 #include "core/FeelConstants.hpp"
+#include "core/TimingConstants.hpp"
 #include "core/KnobWriter.h"
 #include "core/ModuleInstrument.h"
 #include "core/ModulePower.hpp"
@@ -20,7 +22,7 @@ namespace instrument
 	{
 		constexpr const char *FILE_TAG = "PLAYER_SOUND";
 		// Of each module, besides its instrument.
-		constexpr const char *BESIDES[] = {"pan", "distance", feel::ON, feel::BLANK, feel::LEAST_ID, feel::MIDDLE_ID, feel::MOST_ID};
+		constexpr const char *BESIDES[] = {"pan", "distance", feel::ON, feel::BLANK, feel::LEAST_ID, feel::MIDDLE_ID, feel::MOST_ID, timing::LOOSE_ID};
 
 		std::string instrumentOf(const ModuleSound &sound)
 		{
@@ -43,11 +45,11 @@ namespace instrument
 				if (saved == nullptr)
 					continue;
 				const SavedParameters parameters(*saved);
-				PlayerPairs::Drums drums{};
+				PlayerPairs::Parts parts{};
 				const auto of = [&](int m, const char *suffix) { return parameters.value(juce::String(ParameterRegistry::modulePrefix(m)) + suffix, 0.0); };
 				for (int m = 0; m < NUM_MODULES; ++m)
-					drums[static_cast<std::size_t>(m)] = PlayerPairs::drumOf(static_cast<float>(of(m, "geom")), static_cast<float>(of(m, drums::PARAMETER)));
-				const auto players = PlayerPairs::settled({}, {}, drums);
+					parts[static_cast<std::size_t>(m)] = PlayerPairs::partOf(juce::roundToInt(of(m, "geom")), juce::roundToInt(of(m, "exciter")), juce::roundToInt(of(m, drums::PARAMETER)));
+				const auto players = PlayerPairs::settled({}, {}, parts);
 				for (int m = 0; m < NUM_MODULES; ++m)
 				{
 					const unsigned hands = players.handsOf(m);
@@ -102,8 +104,12 @@ namespace instrument
 			for (const char *suffix : BESIDES)
 				if (const auto value = one.values.find(suffix); value != one.values.end())
 					knobs.place(suffix, value->second);
-			players.join(places.front(), places[i]);
 		}
+		const auto parts = links.parts();
+		std::vector<int> hands; // the first two percussions
+		std::copy_if(places.begin(), places.end(), std::back_inserter(hands), [&](int m) { return parts[static_cast<std::size_t>(m)].percussion; });
+		if (hands.size() > 1)
+			players.join(hands[0], hands[1]);
 		links.write(players);
 	}
 

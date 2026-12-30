@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/CoreConstants.hpp"
+#include "core/TimingConstants.hpp"
 #include "models/FeelRange.hpp"
 
 namespace instrument
@@ -23,6 +24,8 @@ namespace instrument
 		double outMix = 0.0;
 		double pan = 0.0;
 		double distance = ROOM_SOURCE_DISTANCE_DEFAULT; // m, from the listener (asked: DirectPathDesign holds it in the room)
+
+		double loose = timing::LOOSE; // how freely a hand puts its strokes beside the grid (HandClock)
 
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
 		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }

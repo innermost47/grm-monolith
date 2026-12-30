@@ -12,6 +12,11 @@ namespace instrument
 		double at = 0.0, end = 0.0; // steps
 		int module = 0, key = 0;
 		float velocity = 0.0f;
+		bool placed = false; // a hand may put it beside its place: it was written on the grid, and starts by itself
+		bool chord = false; // see HandedStroke
+		int asked = 0;		// the key its track asks for
+		float contact = static_cast<float>(SEQ_ARTICULATION_INHERIT);
+		double landing = 0.0; // where on its head, 0 to 1
 	};
 
 	struct WrittenSheet

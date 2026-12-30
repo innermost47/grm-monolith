@@ -111,6 +111,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/FeelEnergyTest.cpp
     cases/GrooveTest.cpp
     cases/LiveEntryTest.cpp
+    cases/HandTimingTest.cpp
+    cases/HandRollsTest.cpp
     cases/LiveStrokesTest.cpp
     cases/PlayersTest.cpp
     cases/FeelFlowerTest.cpp

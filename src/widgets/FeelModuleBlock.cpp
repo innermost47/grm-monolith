@@ -3,6 +3,7 @@
 #include "FeelModuleBlock.h"
 #include "../PluginProcessor.h"
 #include "../core/FeelConstants.hpp"
+#include "../core/TimingConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
 #include "../style/IconLibrary.h"
@@ -17,7 +18,8 @@ namespace
 	constexpr Control REACH[] = {
 		{instrument::feel::LEAST_ID, "Min", "How light its strokes become under a soft phrase: they never go under. It shapes the shoulders of its petal."},
 		{instrument::feel::MIDDLE_ID, "Middle", "Where its strokes stand when the musician plays as usual, and where they come back to. At 50 %, as written."},
-		{instrument::feel::MOST_ID, "Max", "How firm its strokes become under a firm phrase: they never go over. It shapes the tip of its petal."}};
+		{instrument::feel::MOST_ID, "Max", "How firm its strokes become under a firm phrase: they never go over. It shapes the tip of its petal."},
+		{instrument::timing::LOOSE_ID, "Loose", "How freely the hands of its musician land beside the grid, the way of the artist who leads: ahead, behind, or with a swing. At 0 %, right on the grid."}};
 
 	juce::String share(double value) { return juce::String(juce::roundToInt(100.0 * value)) + " %"; }
 }

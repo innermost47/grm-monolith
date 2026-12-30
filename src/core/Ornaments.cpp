@@ -3,6 +3,7 @@
 #include "core/Ornaments.h"
 #include <algorithm>
 #include <cmath>
+#include "core/TimingConstants.hpp"
 #include "core/GrooveConstants.hpp"
 
 namespace instrument
@@ -12,11 +13,12 @@ namespace instrument
 		enum { Rank = 8, Which = 10, Three = 12, Short = 14, ThreeRank = 16 }; // what is asked of chance; two of each (Ornaments::salt)
 	}
 
-	GrooveStroke Ornaments::stroke(double at, double rank, int strength) const
+	GrooveStroke Ornaments::stroke(double at, double rank, int strength, double leans) const
 	{
 		const int step = static_cast<int>(at), place = step % grid.barSteps();
 		const bool other = chance(place, Which + salt(step)) > groove::LIGHTEST;
-		return {at, strength == 2 && other ? parts.open() : parts.light(other), static_cast<float>(groove::QUIETER), rank};
+		const double force = timing::GHOST[strength] + leans - (other ? timing::OTHER : 0.0); // the ear hears the base through them
+		return {at, strength == 2 && other ? parts.open() : parts.light(other), static_cast<float>(std::max(timing::FAINTEST, force)), rank};
 	}
 
 	double Ornaments::covering(const Places &places, int step) const
@@ -73,9 +75,10 @@ namespace instrument
 			const int strength = grid.strength(i), place = i % grid.barSteps();
 			const auto *next = places[static_cast<std::size_t>((i + 1) % grid.count())].stroke;
 			double rank = groove::ORNAMENT[strength] + groove::ORNAMENT_SPREAD * (chance(place, Rank + salt(i)) - 0.5) + groove::RINGING * covering(places, i);
-			if (next != nullptr && next->key == parts.deep())
+			const bool towards = next != nullptr && next->key == parts.deep(), after = i > 0 && places[static_cast<std::size_t>(i - 1)].stroke != nullptr;
+			if (towards)
 				rank -= groove::PICKUP;
-			found.add(stroke(i, rank, strength));
+			found.add(stroke(i, rank, strength, (towards ? timing::TOWARDS : 0.0) - (after ? timing::REBOUND : 0.0)));
 		}
 	}
 

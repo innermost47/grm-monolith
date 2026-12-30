@@ -8,7 +8,7 @@
 #include "models/Company.hpp"
 #include "models/DrawRules.hpp"
 #include "models/DrawnStep.hpp"
-#include "models/GrooveStroke.hpp"
+#include "models/GrooveSheet.hpp"
 #include "models/HeardStep.hpp"
 #include "models/MusicalScale.hpp"
 #include "models/RhythmRules.hpp"
@@ -36,6 +36,7 @@ namespace instrument
 		void pace(double secondsOfAStep) { seconds = secondsOfAStep; } // what a hand and a head that rings have time for
 		// What is drawn may stand off the steps: three for two.
 		void loosen() { free = true; }
+		void roll() { fingers = true; } // hands that can roll, where what is drawn may stand off the steps
 		const std::vector<GrooveStroke> &between() const { return off; } // those of the last strokes()
 		static std::vector<bool> spread(int notes, int steps); // as evenly as they can be
 
@@ -45,6 +46,8 @@ namespace instrument
 		std::vector<bool> beaten(bool grounded); // the rhythm of a drum
 		std::vector<DrawnStep> groove(const std::vector<StrokeSpot> &spots, bool grounded);
 		double rankAmong(const GrooveStroke &stroke, double room) const;
+		void addRolls(const GrooveSheet &rolls, double reach, double room); // whole or not at all, to what stands off the steps
+		bool inRoll(double at) const;
 		void clearCrossed(const std::vector<DrawnStep> &steps);
 		// Its keys from the deepest to the lightest, none to leave the notes alone.
 		void surprise(std::vector<DrawnStep> &steps, const std::vector<int> &keys);
@@ -82,7 +85,7 @@ namespace instrument
 		DrawBeside manner = DrawAnswers;
 		std::vector<GrooveStroke> off;
 		double seconds = 0.0; // of a step; 0 when nobody knows
-		bool free = false;
+		bool free = false, fingers = false;
 		std::vector<int> notes; // of the scale, all those a step can hold
 	};
 }

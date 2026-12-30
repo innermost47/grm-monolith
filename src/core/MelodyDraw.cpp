@@ -8,6 +8,7 @@
 #include "core/GrooveConstants.hpp"
 #include "core/MelodyConstants.hpp"
 #include "core/Ornaments.h"
+#include "core/Rolls.h"
 #include "core/Tuning.h"
 
 namespace instrument
@@ -411,20 +412,28 @@ namespace instrument
 		std::vector<float> touch(played.size(), 1.0f);
 		const double reach = Groove::reach(law.intensity()), room = roomFor(melody::STROKES);
 		off.clear();
-		for (const auto &one : all)
+		GrooveSheet rolls;
+		if (free && fingers)
+			Rolls(grid, parts, seconds, idea).towards(base, rolls);
+		addRolls(rolls, reach, room);
+		const auto ghost = [&](const GrooveStroke &one) { return static_cast<float>(law(melody::LOUDNESS[1]) * one.velocity); }; // under the strokes that carry
+		for (auto &one : off)
+			one.velocity = ghost(one);
+		for (int i = 0; i < all.count; ++i)
 		{
-			if (rankAmong(one, room) > reach && !(grounded && one.at == 0.0))
+			const auto &one = all.strokes[static_cast<std::size_t>(i)];
+			if ((rankAmong(one, room) > reach && !(grounded && one.at == 0.0)) || (i >= base.count && inRoll(one.at)))
 				continue;
 			const auto step = static_cast<std::size_t>(one.at);
 			if (one.at != std::floor(one.at))
 			{
 				off.push_back(one);
-				off.back().velocity = static_cast<float>(law(melody::LOUDNESS[2]) * one.velocity);
+				off.back().velocity = ghost(one);
 				continue;
 			}
 			played[step] = true;
 			keys[step] = one.key;
-			touch[step] = one.velocity;
+			touch[step] = i < base.count ? one.velocity : ghost(one) / static_cast<float>(law(melody::LOUDNESS[level(static_cast<int>(step))]));
 		}
 		if (std::find(played.begin(), played.end(), true) == played.end())
 			played[0] = true;
@@ -445,14 +454,37 @@ namespace instrument
 		return steps;
 	}
 
-	// Three for two leave with the beat that something else has taken.
+	void MelodyDraw::addRolls(const GrooveSheet &rolls, double reach, double room)
+	{
+		int going = 0;
+		for (const auto &one : rolls)
+		{
+			if (one.start && one.roll != going && rankAmong(one, room) <= reach)
+				going = one.roll;
+			if (one.roll == going)
+				off.push_back(one);
+		}
+	}
+
+	bool MelodyDraw::inRoll(double at) const
+	{
+		for (const auto &first : off)
+			for (const auto &last : off)
+				if (first.roll != 0 && first.roll == last.roll && at >= first.at && at <= last.at)
+					return true;
+		return false;
+	}
+
+	// Three for two leave with the beat that something else has taken; a stroke of a roll, with the step that did.
 	void MelodyDraw::clearCrossed(const std::vector<DrawnStep> &steps)
 	{
 		const int beat = grid.division();
 		const auto crossed = [&](const GrooveStroke &one)
 		{
+			if (one.roll != 0)
+				return one.at == std::floor(one.at) && steps[static_cast<std::size_t>(one.at)].gate;
 			const int start = static_cast<int>(one.at) / beat * beat;
-			const bool half = beat == 4 && std::none_of(off.begin(), off.end(), [start](const GrooveStroke &o) { return o.at > start && o.at < start + 2; });
+			const bool half = beat == 4 && std::none_of(off.begin(), off.end(), [start](const GrooveStroke &o) { return o.roll == 0 && o.at > start && o.at < start + 2; });
 			for (int i = start + (half ? 3 : 1); i < start + beat; ++i)
 				if (steps[static_cast<std::size_t>(i)].gate)
 					return true;

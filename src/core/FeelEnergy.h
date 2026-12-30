@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/FeelConstants.hpp"
+#include "core/TimingConstants.hpp"
 #include "models/FeelManner.hpp"
 
 namespace instrument
@@ -31,7 +32,7 @@ namespace instrument
 
 		void reset(double rest = 0.0)
 		{
-			lift = rest;
+			lift = calm = rest;
 			stored = 0.0;
 		}
 
@@ -47,6 +48,7 @@ namespace instrument
 			const double slow = manner.afterglow / feel::REST_SHARE, quick = std::min(slow, feel::QUICK * manner.reaction);
 			const double ease = alone * (1.0 - behind) * dt / (quick * std::pow(slow / quick, behind));
 			lift = solve(lift, push, phrase, home, ease);
+			calm += (lift - calm) * dt / (dt + timing::SLOW);
 			stored += dt * here * (std::clamp((lift - home) / feel::FULL, -1.0, 1.0) - stored) / feel::WARMING;
 			stored = std::copysign(std::max(0.0, std::abs(stored) - dt * alone / (feel::PLATEAU * manner.afterglow)), stored);
 		}
@@ -67,9 +69,10 @@ namespace instrument
 		double odds() const { return lift; }							   // 0: as written
 		double level() const { return 0.5 + 0.5 * lift / feel::LIFT; } // the same, from 0 to 1
 		double reserve() const { return std::abs(stored); } // 0 to 1
+		double rising() const { return lift - calm; } // odds, below 0 as it falls
 
 	private:
 		static double bounded(double push) { return feel::LIFT * std::tanh(push / feel::LIFT); }
-		double lift = 0.0, stored = 0.0; // stored: -1 soft for long, 1 firm for long
+		double lift = 0.0, calm = 0.0, stored = 0.0; // calm: where it was lately; stored: -1 soft for long, 1 firm for long
 	};
 }

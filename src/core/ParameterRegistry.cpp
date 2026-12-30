@@ -5,6 +5,7 @@
 #include "core/DiceConstants.hpp"
 #include "core/DrumConstants.hpp"
 #include "core/FeelConstants.hpp"
+#include "core/TimingConstants.hpp"
 #include "core/FluteConstants.hpp"
 #include "core/JingleConstants.hpp"
 #include "core/InputConstants.hpp"
@@ -659,6 +660,11 @@ namespace instrument
 			for (int i = 0; i < NUM_MODULES; ++i)
 			{
 				p.push_back(ParamDef::Menu(modulePrefix(i) + player::ID, "Player", {std::begin(player::NAMES), std::end(player::NAMES)}));
+				p.back().session = true;
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(i) + timing::LOOSE_ID, "Feel Loose", 0.0f, 1.0f, timing::LOOSE, ""));
 				p.back().session = true;
 			}
 			return p;

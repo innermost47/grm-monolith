@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/LiveRhythm.h"
 #include <algorithm>
+#include "core/TimingConstants.hpp"
 #include "core/GrooveConstants.hpp"
 #include "core/LiveConstants.hpp"
 #include "core/MusicalScales.h"
 #include "core/Ornaments.h"
+#include "core/Rolls.h"
 #include "core/StrokeParts.h"
 
 namespace instrument
@@ -48,17 +50,25 @@ namespace instrument
 		return std::max(end, at + live::LEAST);
 	}
 
-	void LiveRhythm::drums(const WrittenSheet &written, const StrokeSpot *spots, int count, LivePlan &plan) const
+	void LiveRhythm::drums(const WrittenSheet &written, const StrokeSpot *spots, int count, bool fingers, LivePlan &plan) const
 	{
 		const auto base = baseOf(written, true);
 		const StrokeParts parts(spots, count, idea);
 		auto all = base;
 		Ornaments(grid, parts, seconds, idea).around(base, all);
+		if (fingers) // last: a roll that is only possible takes no room from the others
+			Rolls(grid, parts, seconds, idea).towards(base, all);
 		const float loud = loudness(written);
 		for (int i = base.count; i < all.count; ++i)
 			if (const auto &one = all.strokes[static_cast<std::size_t>(i)]; one.at < limit)
-				plan.add({one.at, until(written, one.at), one.key / MIDI_KEY_COUNT, one.key % MIDI_KEY_COUNT, loud * one.velocity, one.rank});
-		std::sort(plan.begin(), plan.end(), [](const LiveStroke &a, const LiveStroke &b) { return a.at < b.at; });
+			{
+				LiveStroke added{one.at, one.roll != 0 ? one.at + live::LEAST : until(written, one.at), one.key / MIDI_KEY_COUNT, one.key % MIDI_KEY_COUNT, loud, one.rank};
+				added.share = one.velocity;
+				added.roll = one.roll;
+				added.start = one.start;
+				plan.add(added);
+			}
+		std::sort(plan.begin(), plan.end(), [](const LiveStroke &a, const LiveStroke &b) { return a.at != b.at ? a.at < b.at : a.roll > b.roll; }); // a roll says first whether it takes the hands
 	}
 
 	void LiveRhythm::melody(const WrittenSheet &written, const MusicalScale &scale, int root, LivePlan &plan) const
@@ -77,7 +87,11 @@ namespace instrument
 			const auto &found = all.strokes[static_cast<std::size_t>(i)];
 			const bool sounds = std::any_of(written.begin(), written.end(), [&](const WrittenStroke &note) { return note.at <= found.at && found.at < note.end - live::APART; });
 			if (found.at < limit && !sounds)
-				plan.add({found.at, until(written, found.at), notes[0].module, 0, loud * found.velocity, found.rank + live::PASSING});
+			{
+				LiveStroke passing{found.at, until(written, found.at), notes[0].module, 0, loud, found.rank + live::PASSING};
+				passing.share = static_cast<float>(timing::PASSING);
+				plan.add(passing);
+			}
 		}
 		std::sort(plan.begin(), plan.end(), [](const LiveStroke &a, const LiveStroke &b) { return a.at < b.at; });
 

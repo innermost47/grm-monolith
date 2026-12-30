@@ -11,5 +11,7 @@ namespace instrument
 		int key = 0;
 		float velocity = 0.0f;
 		double rank = 0.0; // the lower, the sooner it comes as the intensity goes up: 0 is always there, past 1 never
+		int roll = 0;	   // the roll it belongs to, 0 for a stroke of its own
+		bool start = false; // that roll can be taken up there
 	};
 }

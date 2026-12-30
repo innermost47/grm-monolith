@@ -76,11 +76,25 @@ namespace instrument
 			const auto &note = *asked[k];
 			if (down[k])
 				continue;
+			StepTouch touch;
+			touch.hardness = note.contact;
+			const bool fixed = phrase.locked[NOTE_LANE] || phrase.drone || key != note.note;
+			const int sounding = fixed ? key : engine.accompanyingKey(track, key, busy);
+			if (!active[sounding] && engine.takesStroke(track, note.note, {sounding, note.velocity, touch, phrase.locked[NOTE_LANE], true}))
+			{
+				notes[k].remember(note);
+				notes[k].note = sounding;
+				busy.set(sounding);
+				active[sounding] = &note;
+				anchors[sounding] = key;
+				down.set(k);
+				moved = true;
+				continue;
+			}
 			// The source key owns the lifetime. Release the actual key, even if Feel
 			// is switched off or the scale changes while the chord still rings.
 			const float effort = engine.writtenEffort(track, note.velocity, phrase.locked[NOTE_LANE]);
-			const bool fixed = phrase.locked[NOTE_LANE] || phrase.drone || key != note.note;
-			const int target = fixed || effort <= 0.0f ? key : engine.accompanyingKey(track, key, busy);
+			const int target = effort <= 0.0f ? key : sounding;
 			notes[k].remember(note);
 			notes[k].note = -1; // a rest lasts for the whole written event, not just this audio block
 			if (effort > 0.0f && !active[target])

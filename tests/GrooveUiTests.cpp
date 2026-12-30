@@ -76,12 +76,13 @@ int main()
 	// On rolls of four bars: the base comes back, three share the time of two now and then.
 	s.roll(DAYAN, 4, false);
 	s.roll(BAYAN, 4, false);
-	int threes = 0, returning = 0, sounding = 0;
+	int threes = 0, rolls = 0, returning = 0, sounding = 0;
 	bool whole = true, inside = true, starts = true;
 	for (int i = 0; i < THROWS; ++i)
 	{
 		s.dice(i % 2 == 0 ? DAYAN : BAYAN);
 		int between = 0;
+		std::vector<double> struck; // by the two hands
 		std::array<int, 2> bars{}; // strokes of the first bar on a step, and those that are there again in the second
 		bool first = false;
 		for (const int track : {DAYAN, BAYAN})
@@ -89,12 +90,13 @@ int main()
 			const auto notes = s.notes(track);
 			for (const auto &one : notes)
 			{
+				struck.push_back(one.start);
 				inside &= one.start >= 0.0 && one.start < 16.0 && one.length > 0.0 && one.velocity > 0.0f && one.velocity <= 1.0f;
 				first |= one.start == 0.0;
 				if (!onStep(one.start, 0.25))
 				{
-					++between;
-					whole &= onStep(one.start, 1.0 / 3.0) || onStep(one.start, 1.0 / 6.0);
+					between += onStep(one.start, 0.125) ? 0 : 1;
+					whole &= onStep(one.start, 1.0 / 3.0) || onStep(one.start, 1.0 / 6.0) || onStep(one.start, 0.125);
 				}
 				else if (one.start < 4.0)
 				{
@@ -105,13 +107,20 @@ int main()
 			sounding += static_cast<int>(notes.size());
 		}
 		starts &= first;
+		std::sort(struck.begin(), struck.end());
+		bool here = false;
+		for (std::size_t k = 0; k + 3 < struck.size(); ++k) // four in half a beat, that fall on a beat
+			here |= std::abs(struck[k + 3] - struck[k] - 0.375) < 1.0e-6 && onStep(struck[k + 3] + 0.125, 1.0);
+		rolls += here ? 1 : 0;
 		threes += between > 0 ? 1 : 0;
 		returning += bars[1] >= 0.8 * bars[0] ? 1 : 0;
 	}
 	std::printf("    %.1f strokes a bar for the two hands; three for two in %d throws of %d; the bar comes back in %d\n", sounding / (4.0 * THROWS), threes, THROWS, returning);
 	check(inside && starts, "a rhythm starts on the first beat and stays in its loop");
 	check(threes >= 3 && threes < THROWS, "three for two in some of them, not in all");
-	check(whole, "exactly in three, on the beat or on half of it");
+	check(whole, "exactly in three, on the beat or on half of it, or in thirty-seconds");
+	std::printf("    a roll of thirty-seconds in %d throws\n", rolls);
+	check(rolls >= 3 && rolls < THROWS, "and rolls that lead to a beat, in some of them too");
 	check(returning > THROWS * 9 / 10, "what makes the rhythm comes back in the next bar");
 
 	const auto before = s.notes(DAYAN), low = s.notes(BAYAN);

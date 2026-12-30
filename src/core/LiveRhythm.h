@@ -20,7 +20,8 @@ namespace instrument
 		LiveRhythm(const SequencerGrid &itsGrid, double itsLimit, double secondsOfAStep, const SeededChance &itsIdea) : grid(itsGrid), limit(itsLimit), seconds(secondsOfAStep), idea(itsIdea) {}
 
 		// The heads of one musician are one drum: their spots have the key that spotKey() gives.
-		void drums(const WrittenSheet &written, const StrokeSpot *spots, int count, LivePlan &plan) const;
+		// fingers: they can roll on it.
+		void drums(const WrittenSheet &written, const StrokeSpot *spots, int count, bool fingers, LivePlan &plan) const;
 		// Passing notes in its silences: by degrees, towards the next one.
 		void melody(const WrittenSheet &written, const MusicalScale &scale, int root, LivePlan &plan) const;
 

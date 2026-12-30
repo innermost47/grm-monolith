@@ -10,15 +10,12 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "core/AttackField.h"
 #include "core/HeadSpots.h"
 #include "core/LiveConstants.hpp"
 #include "core/LiveRhythm.h"
-#include "core/LiveStrokes.h"
 #include "core/MusicalScales.h"
 #include "core/ParameterRegistry.h"
-#include "support/AllocationTracker.h"
-#include "support/PhraseStage.h"
+#include "support/FeelSong.h"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -36,79 +33,6 @@ namespace grmtest
 		}
 
 		bool offTheSteps(double at) { return std::abs(at - std::round(at)) > 0.01; }
-
-		// A song with Feel on a preset: its first modules play a written roll each.
-		struct Song
-		{
-			PhraseStage stage;
-			std::unique_ptr<AttackField> feel = std::make_unique<AttackField>();
-			std::unique_ptr<LiveStrokes> live;
-
-			Song(const char *preset, float middle, int modules)
-				: stage(preset, false, [=](Settings &settings)
-						{
-							for (int m = 0; m < NUM_MODULES; ++m)
-							{
-								const std::string prefix(ParameterRegistry::modulePrefix(m));
-								settings.values.at(prefix + SEQ_ROUTE_ID) = m < modules ? 1.0f : 0.0f;
-								settings.values.at(prefix + "feel") = m < modules ? 1.0f : 0.0f;
-								settings.values.at(prefix + "feel_middle") = middle;
-								settings.values.at(prefix + "feel_max") = std::max(middle, 0.9f);
-							}
-						})
-			{
-				live = std::make_unique<LiveStrokes>(*stage.data, stage.cue, stage.player);
-				stage.engine->listen(*feel, stage.data.get());
-			}
-			void write(int track, std::vector<PhraseNote> notes)
-			{
-				Phrase phrase;
-				phrase.enabled = true;
-				phrase.length = phrase.loopEnd = 8.0;
-				phrase.notes = std::move(notes);
-				stage.data->phrases.set({0, track, 0}, phrase);
-			}
-			std::vector<float> play(double quarters, int block, bool counting = false)
-			{
-				const int total = static_cast<int>(std::lround(quarters * PhraseStage::QUARTER_SAMPLES));
-				std::vector<float> left(static_cast<std::size_t>(total)), right(left);
-				TransportState transport;
-				transport.playing = true;
-				transport.bpm = PhraseStage::BPM;
-				if (counting)
-					AllocationTracker::begin();
-				for (int at = 0; at < total; at += block)
-				{
-					transport.ppq = at / PhraseStage::QUARTER_SAMPLES;
-					OutputBuses buses;
-					buses.mainLeft = left.data() + at;
-					buses.mainRight = right.data() + at;
-					stage.engine->beginBlock(transport);
-					live->render(*stage.engine, buses, transport, DEFAULT_SAMPLE_RATE, 0, std::min(block, total - at));
-					stage.engine->endBlock();
-				}
-				if (counting)
-					stage.allocations = AllocationTracker::end();
-				return left;
-			}
-		};
-
-		PhraseNote note(double start, double length, int key, float velocity)
-		{
-			PhraseNote one;
-			one.start = start;
-			one.length = length;
-			one.note = key;
-			one.velocity = velocity;
-			return one;
-		}
-		std::vector<PhraseNote> beats(int key, double from)
-		{
-			std::vector<PhraseNote> all;
-			for (double at = from; at < 8.0; at += 2.0)
-				all.push_back(note(at, 0.25, key, 0.6f));
-			return all;
-		}
 
 		// The spots of its heads as LiveStrokes gives them: the wide one first.
 		std::vector<StrokeSpot> spotsOf(const char *preset, int heads)
@@ -137,10 +61,10 @@ namespace grmtest
 		// As far apart as those that a score gives.
 		std::uint64_t seedOf(unsigned idea) { return (0xCBF29CE484222325ull ^ idea) * 0x100000001B3ull; }
 
-		std::unique_ptr<LivePlan> planned(const SequencerGrid &grid, const std::vector<StrokeSpot> &spots, const WrittenSheet &written, unsigned seed, double seconds)
+		std::unique_ptr<LivePlan> planned(const SequencerGrid &grid, const std::vector<StrokeSpot> &spots, const WrittenSheet &written, unsigned seed, double seconds, bool rolls = false)
 		{
 			auto plan = std::make_unique<LivePlan>();
-			LiveRhythm(grid, grid.count(), seconds, SeededChance{seedOf(seed)}).drums(written, spots.data(), static_cast<int>(spots.size()), *plan);
+			LiveRhythm(grid, grid.count(), seconds, SeededChance{seedOf(seed)}).drums(written, spots.data(), static_cast<int>(spots.size()), rolls, *plan);
 			return plan;
 		}
 
@@ -211,7 +135,7 @@ namespace grmtest
 		{
 			const auto hear = [](int block, bool counting, std::size_t &allocations, int &added)
 			{
-				Song song("Tabla", 0.85f, 2);
+				FeelSong song("Tabla", 0.85f, 2);
 				song.write(NARROW, beats(38, 1.0));
 				song.write(WIDE, beats(36, 0.0));
 				auto heard = song.play(16.0, block, counting);
@@ -244,7 +168,7 @@ namespace grmtest
 				const std::array<float, 5> middles{0.5f, 0.58f, 0.65f, 0.75f, 0.9f};
 				for (std::size_t i = 0; i < middles.size(); ++i)
 				{
-					Song song(preset, middles[i], 1);
+					FeelSong song(preset, middles[i], 1);
 					song.write(0, beats(38, 0.0));
 					song.play(8.0, 256);
 					strokes[i] = song.live->latest(0).count / 2.0;
@@ -258,7 +182,7 @@ namespace grmtest
 		// Held from end to end, a drone leaves no silence to fill; an empty roll has nothing to go round.
 		bool leavesAlone()
 		{
-			Song song("Sitar", 0.85f, 1);
+			FeelSong song("Sitar", 0.85f, 1);
 			song.write(0, {note(0.0, 8.0, 50, 0.6f)});
 			song.play(8.0, 256);
 			bool ok = check(song.live->latest(0).count == 0, "a held note gets nothing");

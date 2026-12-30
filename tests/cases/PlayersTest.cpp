@@ -10,6 +10,8 @@
 #include "core/MelodyDraw.h"
 #include "core/PlayerHands.h"
 #include "core/PlayerPairs.h"
+#include "models/ExciterType.hpp"
+#include "models/ModuleGeom.hpp"
 #include "support/TestConstants.hpp"
 
 namespace grmtest
@@ -34,28 +36,34 @@ namespace grmtest
 			ok &= check(all.together(DAYAN, BAYAN) && all.handsOf(DAYAN) == 0b1100u && !all.shares(0), "two are tied");
 			all.join(0, 1);
 			ok &= check(all.together(0, 1) && !all.together(1, 2), "the two others too, by another musician");
-			auto four = all;
-			four.join(1, DAYAN);
-			ok &= check(four.handsOf(0) == 0b1111u, "tying one of each ties the four");
-			four.leave(0);
-			ok &= check(!four.shares(0) && four.handsOf(1) == 0b1110u, "one leaves, the others stay together");
+			auto other = all;
+			other.join(1, DAYAN);
+			ok &= check(other.handsOf(1) == 0b0110u && !other.shares(0) && !other.shares(BAYAN), "two hands, no more: a new partner takes the place of the old one, on both sides");
 			all.leave(BAYAN);
 			return ok & check(!all.shares(DAYAN) && all.together(0, 1) && all.who[BAYAN] == player::ALONE && all.who[DAYAN] == player::ALONE, "nobody stays tied alone");
 		}
 
 		bool finding()
 		{
-			using Drums = PlayerPairs::Drums;
-			const Drums none{}, one{0, 0, DrumTabla, 0}, pair{0, 0, DrumTabla, DrumBayan};
+			const auto drum = [](int id) { return PlayerPairs::partOf(GEOM_MEMBRANE, ExciterStrike, id); };
+			const auto shaker = PlayerPairs::partOf(GEOM_PLATE, ExciterShake, 0), sitar = PlayerPairs::partOf(GEOM_STRING, ExciterPluck, 0);
+			const PlayerPairs::Parts none{}, one{sitar, shaker, drum(DrumTabla), {}}, pair{sitar, shaker, drum(DrumTabla), drum(DrumBayan)};
 			auto ok = check(PlayerPairs::settled({}, none, one) == Players{}, "a dayan alone waits");
 			const auto tied = PlayerPairs::settled({}, one, pair);
 			ok &= check(tied.together(DAYAN, BAYAN), "it finds the bayan as soon as it is there");
 			ok &= check(PlayerPairs::settled({}, none, pair).together(DAYAN, BAYAN), "or both at once");
 			ok &= check(PlayerPairs::settled({}, pair, pair) == Players{}, "untied by hand, they stay so while neither changes");
-			ok &= check(PlayerPairs::settled(tied, pair, {0, 0, DrumTabla, 0}) == Players{}, "one of them replaced goes its own way");
+			ok &= check(PlayerPairs::settled(tied, pair, one) == Players{}, "one of them replaced goes its own way");
 			auto chosen = Players{};
-			chosen.join(0, DAYAN);
-			ok &= check(PlayerPairs::settled(chosen, none, {0, 0, DrumDjembe, 0}).together(0, DAYAN), "a tie that a hand made stays, whatever is played");
+			chosen.join(1, DAYAN);
+			ok &= check(PlayerPairs::settled(chosen, one, {sitar, shaker, drum(DrumDjembe), {}}).together(1, DAYAN), "a tie that a hand made stays, from one percussion to another");
+			ok &= check(PlayerPairs::settled(chosen, one, {sitar, sitar, drum(DrumTabla), {}}) == Players{}, "a shaker that becomes a sitar lets go");
+			ok &= check(shaker.percussion && !sitar.percussion && !PlayerPairs::partOf(GEOM_STRING, ExciterStrike, 0).percussion && !PlayerPairs::partOf(GEOM_OPEN_TUBE, ExciterLips, 0).percussion &&
+				PlayerPairs::partOf(GEOM_BAR, ExciterStrike, 0).percussion && !PlayerPairs::partOf(GEOM_OFF, ExciterStrike, 0).percussion, "struck or shaken, a hand can hold it; a string, a breath or nothing, no");
+			// A project of before, or an automation, may ask for anything.
+			const auto kept = PlayerPairs::allowed({{1, 1, 1, 1}}, pair);
+			ok &= check(kept.together(DAYAN, BAYAN) && !kept.shares(0) && !kept.shares(1), "of four that were tied, the tablas stay together");
+			ok &= check(PlayerPairs::allowed({{1, 0, 1, 0}}, pair) == Players{}, "a sitar and a dayan are two musicians");
 			return ok & check(!PlayerPairs::settled(chosen, one, pair).shares(BAYAN), "a dayan that is taken is not taken away");
 		}
 

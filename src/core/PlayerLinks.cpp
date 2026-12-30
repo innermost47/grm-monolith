@@ -9,7 +9,9 @@
 
 namespace instrument
 {
-	Players PlayerLinks::read() const
+	Players PlayerLinks::read() const { return PlayerPairs::allowed(asked(), parts()); }
+
+	Players PlayerLinks::asked() const
 	{
 		Players players;
 		for (int m = 0; m < NUM_MODULES; ++m)
@@ -19,19 +21,19 @@ namespace instrument
 
 	void PlayerLinks::write(const Players &players) const
 	{
-		const auto now = read();
+		const auto now = asked();
 		for (int m = 0; m < NUM_MODULES; ++m)
 			if (const auto i = static_cast<std::size_t>(m); now.who[i] != players.who[i])
 				KnobWriter(state, ParameterRegistry::modulePrefix(m)).set(player::ID, players.who[i]);
 	}
 
-	PlayerPairs::Drums PlayerLinks::drums() const
+	PlayerPairs::Parts PlayerLinks::parts() const
 	{
-		PlayerPairs::Drums found{};
+		PlayerPairs::Parts found{};
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const KnobWriter knobs(state, ParameterRegistry::modulePrefix(m));
-			found[static_cast<std::size_t>(m)] = PlayerPairs::drumOf(static_cast<float>(knobs.get("geom")), static_cast<float>(knobs.get(drums::PARAMETER)));
+			found[static_cast<std::size_t>(m)] = PlayerPairs::partOf(static_cast<int>(std::lround(knobs.get("geom"))), static_cast<int>(std::lround(knobs.get("exciter"))), static_cast<int>(std::lround(knobs.get(drums::PARAMETER))));
 		}
 		return found;
 	}
@@ -49,20 +51,20 @@ namespace instrument
 		return found;
 	}
 
-	void PlayerLinks::settleAnew() const { write(PlayerPairs::settled({}, {}, drums())); }
+	void PlayerLinks::settleAnew() const { write(PlayerPairs::settled({}, {}, parts())); }
 
 	void PlayerLinks::settle(const std::vector<float> &before) const
 	{
-		const auto players = read();
-		const auto who = eachIn(before, player::ID), bodies = eachIn(before, "geom"), kinds = eachIn(before, drums::PARAMETER);
-		PlayerPairs::Drums were{};
+		const auto players = asked();
+		const auto who = eachIn(before, player::ID), bodies = eachIn(before, "geom"), exciters = eachIn(before, "exciter"), kinds = eachIn(before, drums::PARAMETER);
+		PlayerPairs::Parts were{};
 		for (std::size_t m = 0; m < were.size(); ++m)
 		{
 			if (std::lround(who[m]) != players.who[m])
 				return; // that very change says who plays what
-			were[m] = PlayerPairs::drumOf(bodies[m], kinds[m]);
+			were[m] = PlayerPairs::partOf(static_cast<int>(std::lround(bodies[m])), static_cast<int>(std::lround(exciters[m])), static_cast<int>(std::lround(kinds[m])));
 		}
-		if (const auto now = drums(); now != were)
+		if (const auto now = parts(); now != were)
 			write(PlayerPairs::settled(players, were, now));
 	}
 }

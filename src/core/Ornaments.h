@@ -26,7 +26,7 @@ namespace instrument
 		using Places = std::array<Place, SEQ_CAPACITY>;
 		void ternary(Places &places, GrooveSheet &found) const;
 		void between(const Places &places, GrooveSheet &found) const;
-		GrooveStroke stroke(double at, double rank, int strength) const;
+		GrooveStroke stroke(double at, double rank, int strength, double leans = 0.0) const; // leans: how much firmer than its place says
 		double covering(const Places &places, int step) const; // 1 on a stroke that has just been struck, 0 once it has faded
 		void spare(GrooveSheet &found, int from) const; // the hands: those from there on give way
 		bool hasTime(const GrooveSheet &found, int count, double at) const; // among the first `count`

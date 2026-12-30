@@ -2,19 +2,22 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "models/PlayerPart.hpp"
 #include "models/Players.hpp"
 
 namespace instrument
 {
-	// Drums that belong together find each other as soon as both are there; taken apart by hand, they stay so until one of them changes.
+	// Which ties two hands can hold: two percussions, no more. A sitar and tablas are two musicians who listen to each other. Drums that
+	// belong together find each other as soon as both are there; taken apart by hand, they stay so until one of them changes.
 	class PlayerPairs
 	{
 	public:
-		using Drums = std::array<int, NUM_MODULES>; // DrumId of each module, DrumFree for what is no drum
-		static int drumOf(float body, float drum); // as the knobs say it
-		static Players settled(Players players, const Drums &before, const Drums &now);
+		using Parts = std::array<PlayerPart, NUM_MODULES>;
+		static PlayerPart partOf(int body, int exciter, int drum);
+		static Players allowed(const Players &asked, const Parts &parts); // whoever tied them, a project or an automation
+		static Players settled(Players players, const Parts &before, const Parts &now);
 
 	private:
-		static bool belong(int drum, int other);
+		static bool belong(const PlayerPart &one, const PlayerPart &other);
 	};
 }

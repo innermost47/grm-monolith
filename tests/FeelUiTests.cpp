@@ -5,6 +5,7 @@
 #include "core/PlayerLinks.h"
 #include "core/GestureTargets.h"
 #include "core/GestureConstants.hpp"
+#include "core/TimingConstants.hpp"
 #include "core/GestureShapes.h"
 #include "core/ParameterRegistry.h"
 #include "core/IntensityLaw.hpp"
@@ -485,9 +486,10 @@ namespace
 		const auto loud = [&](double seconds)
 		{
 			float peak = 0.0f;
-			for (int i = 0; i < static_cast<int>(seconds * 100.0); ++i)
+			constexpr double BLOCK = grmtest::VirtualKeyboard::BLOCK / grmtest::VirtualKeyboard::RATE; // each has its own peak: none is missed
+			for (int i = 0; i < static_cast<int>(seconds / BLOCK); ++i)
 			{
-				hands.wait(0.01);
+				hands.wait(BLOCK);
 				peak = std::max({peak, processor->getModulePeakL(TABLA), processor->getModulePeakR(TABLA)});
 			}
 			return juce::Decibels::gainToDecibels(peak);
@@ -783,9 +785,9 @@ namespace
 		const auto said = [&](int module) { return named<FeelModuleBlock>(editor, id(module, "feel block"))->said().joinIntoString(" "); };
 		bool all = flower != nullptr;
 		for (int m = 0; m < NUM_MODULES; ++m)
-			for (const auto *what : {feel::LEAST_ID, feel::MIDDLE_ID, feel::MOST_ID})
+			for (const auto *what : {feel::LEAST_ID, feel::MIDDLE_ID, feel::MOST_ID, timing::LOOSE_ID})
 				all &= knob(m, what) != nullptr && knob(m, what)->isShowing();
-		check(all, "the view shows the flower and the three knobs of every module at once");
+		check(all, "the view shows the flower and the four knobs of every module at once");
 		if (!all)
 			return;
 		check(!knob(DAYAN, feel::MOST_ID)->isEnabled() && energy(DAYAN) == 0.0f && said(DAYAN) == "leads" && said(DRONE) == "keeps its turn", "it follows nobody: its knobs wait, its petal sleeps, and words say why");
@@ -823,6 +825,28 @@ namespace
 		auto *ribbons = named<juce::Component>(editor, id(DRONE, "drone")), *glance = named<juce::Component>(editor, id(0, "glance"));
 		check(ribbons && glance && editor.getLocalArea(ribbons, ribbons->getLocalBounds()).getHorizontalRange() == editor.getLocalArea(glance, glance->getLocalBounds()).getHorizontalRange(), "the strings of the tanpura run right under the steps of the others");
 
+		// The artist plays the sitar behind the beat: the tabla goes there with them, and stays there when they stop. A hand sets how far.
+		{
+			const double beat = 60.0 / data.bpm.load(), now = data.feel.time() / beat;
+			hands.wait((std::floor(now) + 1.0 - now) * beat + 0.040);
+			for (int i = 0; i < 12; ++i)
+				hands.tap(62, 0.7f, 0.05, beat - 0.05);
+			const auto lag = [&] { return data.feel.pocket(DAYAN, {}, 0.0).lag; };
+			const double behind = lag();
+			hands.wait(4.0);
+			std::printf("  Played 40 ms behind the beat: the tabla goes %.1f ms behind, %.1f after a silence\n", 1000.0 * behind, 1000.0 * lag());
+			check(behind > 0.004 && lag() > 0.004, "played behind the beat, the tabla lies back too, and keeps it in the silences");
+			check(near(read(DAYAN, timing::LOOSE_ID), 0.5), "its hands are half loose to start with");
+			pullMouse(knob(DAYAN, timing::LOOSE_ID)->getSlider(), {0.0f, 400.0f});
+			check(read(DAYAN, timing::LOOSE_ID) == 0.0f, "pulled right down, it is the grid");
+			pullMouse(knob(DAYAN, timing::LOOSE_ID)->getSlider(), {0.0f, -120.0f});
+			check(read(DAYAN, timing::LOOSE_ID) > 0.1f, "and it comes back under the hand");
+			processor->edits().move(false);
+			frames(editor);
+			check(read(DAYAN, timing::LOOSE_ID) == 0.0f, "one undo takes that back");
+		}
+		const float loose = read(DAYAN, timing::LOOSE_ID);
+
 		// A tanpura keeps its own turn, whatever was switched on before it came.
 		set(values, id(DRONE, feel::ON), 1.0f);
 		flushChanges();
@@ -841,6 +865,7 @@ namespace
 		again->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 		const auto reopened = [&](int module, const char *what) { return again->getAPVTS().getRawParameterValue(id(module, what))->load(); };
 		check(near(reopened(DAYAN, feel::MIDDLE_ID), 0.8f) && reopened(DAYAN, feel::MOST_ID) > 0.97f, "a session keeps the three knobs");
+		check(near(reopened(DAYAN, timing::LOOSE_ID), loose) && near(reopened(0, timing::LOOSE_ID), 0.5f), "and how loose the hands are");
 		auto old = processor->sessionXml();
 		forgetFeel(*old);
 		int ridden = 0;

@@ -4,7 +4,7 @@
 #include "core/AttackField.h"
 #include "core/Drums.h"
 #include "models/SequencerData.h"
-#include "models/Players.hpp"
+#include "core/PlayerPairs.h"
 #include <limits>
 #include <utility>
 #include "core/MeendConstants.hpp"
@@ -41,6 +41,7 @@ namespace instrument
 			compressor.prepare(sr);
 		light.prepare(sr);
 		balance.prepare(sr);
+		writtenHands.prepare(sr);
 	}
 
 	void Engine::reset()
@@ -54,6 +55,7 @@ namespace instrument
 		for (auto *keys : played)
 			keys->reset();
 		delays.clear();
+		writtenHands.clear();
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			rigs[i].reset(model.modules[i], model.noteMaps[i], sampleRate);
@@ -242,7 +244,8 @@ namespace instrument
 	{
 		if (!feel || !feel->performing() || fixedPart(moduleIdx))
 			return velocity;
-		feel->accent(moduleIdx, velocity);
+		const auto *body = place::isModule(moduleIdx) ? &model.modules[moduleIdx] : nullptr;
+		feel->accent(moduleIdx, velocity, body != nullptr && !PlayerPairs::partOf(body->geom, body->exciter, body->drum).percussion);
 		const float effort = locked ? velocity : feel->articulate(moduleIdx, velocity);
 		if (place::isModule(moduleIdx))
 			balance.struck(moduleIdx, velocity, effort);
@@ -254,11 +257,19 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
-		velocity = writtenEffort(moduleIdx, velocity, locked);
+		if (const HandedStroke stroke{noteNum, velocity, touch, locked, false}; !writtenHands.take(moduleIdx, noteNum, stroke))
+			playWritten(moduleIdx, stroke);
+	}
+
+	void Engine::playWritten(int moduleIdx, const HandedStroke &stroke)
+	{
+		const auto &touch = stroke.touch;
+		const float velocity = writtenEffort(moduleIdx, stroke.velocity, stroke.locked);
 		if (velocity <= 0.0f)
 			return;
-		if (!locked && !touch.onBody)
-			noteNum = accompanyingKey(moduleIdx, noteNum);
+		if (stroke.chord)
+			return pressSequencerKey(moduleIdx, stroke.key, velocity, static_cast<float>(touch.hardness));
+		const int noteNum = stroke.locked || touch.onBody ? stroke.key : accompanyingKey(moduleIdx, stroke.key);
 		if (!place::isModule(moduleIdx))
 			return seatOf(moduleIdx).startLine(noteNum, velocity, touch);
 		triggerTrack(sequencerVoice, LINE_SLOT, moduleIdx, noteNum, velocity, touch, false);
@@ -289,8 +300,27 @@ namespace instrument
 		}
 	}
 
+	void Engine::strikeAhead(int module, const HandedStroke &stroke, int within)
+	{
+		if (!acceptsStep(module) || !sings(module, stroke.key))
+			return;
+		liftWritten(module, stroke.key, stroke.chord); // the hand leaves what it held
+		playWritten(module, stroke);
+		writtenHands.ahead(module, stroke.key, stroke.chord, within);
+	}
+
+	void Engine::liftWritten(int module, int key, bool chord)
+	{
+		if (!chord)
+			restLine(module);
+		else
+			trackVoices.releaseKey(model, key, pedals, 1u << module);
+	}
+
 	void Engine::releaseSequencerKey(int moduleIdx, int noteNum)
 	{
+		if (writtenHands.lift(moduleIdx, noteNum, true))
+			return;
 		if (!place::isModule(moduleIdx))
 			seatOf(moduleIdx).lift(Seat::Player::Chords, noteNum);
 		else
@@ -346,6 +376,12 @@ namespace instrument
 	}
 
 	void Engine::releaseSequencerModule(int moduleIdx)
+	{
+		if (!writtenHands.lift(moduleIdx, 0, false))
+			restLine(moduleIdx);
+	}
+
+	void Engine::restLine(int moduleIdx)
 	{
 		if (!place::isModule(moduleIdx))
 			seatOf(moduleIdx).endLine();
@@ -594,6 +630,8 @@ namespace instrument
 		}
 		if (transport.playing && !blockTransport.playing)
 			balance.align();
+		if (!transport.playing && blockTransport.playing)
+			writtenHands.clear(); // no hand is on its way any more
 		blockTransport = transport;
 		followDrones();
 		// Keep tempo-synced modulation moving for live notes while the sequencer is stopped.
@@ -785,15 +823,25 @@ namespace instrument
 	Players Engine::musicians() const
 	{
 		Players players;
+		PlayerPairs::Parts parts{};
 		for (int m = 0; m < NUM_MODULES; ++m)
+		{
 			players.who[static_cast<std::size_t>(m)] = model.place(m).player;
-		return players;
+			parts[static_cast<std::size_t>(m)] = PlayerPairs::partOf(model.modules[m].geom, model.modules[m].exciter, model.modules[m].drum);
+		}
+		return PlayerPairs::allowed(players, parts);
 	}
 
-	void Engine::addStroke(int module, int key, float velocity)
+	Pocket Engine::pocket(int module, const SequencerGrid &grid, double barOrigin) const { return feel->pocket(module, grid, barOrigin); }
+
+	double Engine::crowd(int module) const { return feel->crowd(module); }
+
+	double Engine::rising(int module) const { return feel->rising(module); }
+
+	void Engine::addStroke(int module, int key, float velocity, float share)
 	{
-		if (acceptsStep(module) && sings(module, key))
-			triggerTrack(sequencerVoice, LINE_SLOT, module, key, feel->articulate(module, velocity), {}, false);
+		if (acceptsStep(module) && sings(module, key)) // a light stroke stays as far under the others when everything grows
+			triggerTrack(sequencerVoice, LINE_SLOT, module, key, share * feel->articulate(module, velocity), {}, false);
 	}
 
 	void Engine::finishReply(int t)
@@ -972,6 +1020,8 @@ namespace instrument
 			const double transportPpq = blockTransport.ppq + static_cast<double>(startSample + i) * ppqPerSample;
 			ModuleSignals modules, boards;
 			playDelayedKeys();
+			if (!writtenHands.idle())
+				writtenHands.tick([this](int module, const HandedStroke &stroke) { playWritten(module, stroke); }, [this](int module, int key, bool chord) { liftWritten(module, key, chord); });
 			if (score && (responding || observed != feel->stamp()))
 				playReplies();
 			if (model.gestures.movingPlaces)

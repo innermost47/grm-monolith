@@ -173,12 +173,35 @@ int main(int argc, char **argv)
 	s.wait(0.05);
 	check(s.tied(), "an undo gives the drum and the tie back");
 
-	// By hand, others: the sitar joins, and two, three, four hold.
-	check(s.pick(0, "Gamma") && s.players().handsOf(0) == 0b1101u && s.lit(0), "another module can be tied to them");
-	check(s.pick(1, "Alpha") && s.players().handsOf(2) == 0b1111u, "up to the four");
-	check(s.pick(BAYAN, "Beta") && !s.players().shares(1) && s.players().handsOf(0) == 0b1101u, "a second click on its line lets one go");
+	// By hand, others: two percussions, no more.
+	const auto shape = [&](int m, int body, int exciter, int id)
+	{
+		edits.changeSound([&]
+		{
+			const KnobWriter knobs(s.state, ParameterRegistry::modulePrefix(m), &s.processor->knobRests());
+			knobs.set("geom", body);
+			knobs.set("exciter", exciter);
+			knobs.set("drum", id);
+		}, 1u << m);
+		s.wait(0.1);
+	};
+	check(s.button(0) != nullptr && !s.button(0)->getButton().isVisible(), "a sitar has no such button");
+	check(!s.pick(DAYAN, "Alpha"), "and is not in the list of the dayan");
+	shape(1, GEOM_MEMBRANE, ExciterStrike, DrumDaf);
+	check(s.button(1)->getButton().isVisible() && s.pick(1, "Gamma"), "a daf has one, with the dayan in its list");
+	check(s.players().handsOf(1) == 0b0110u && !s.players().shares(BAYAN) && s.lit(1) && !s.lit(BAYAN), "it takes the place of the bayan, that is on its own again");
+	shape(1, GEOM_STRING, ExciterPluck, DrumFree);
+	check(!s.players().shares(DAYAN) && !s.lit(DAYAN), "it becomes a string: the tie is gone");
+	edits.move(false);
+	s.wait(0.05);
+	check(s.players().together(1, DAYAN) && s.lit(DAYAN), "an undo gives the daf and the tie back");
+	for (const int m : {0, 1, BAYAN})
+		KnobWriter(s.state, ParameterRegistry::modulePrefix(m)).set(player::ID, 1);
+	KnobWriter(s.state, "m3_").set(player::ID, 1);
+	s.wait(0.05);
+	check(s.tied() && !s.players().shares(0) && !s.players().shares(1), "four tied by an older project: the tablas alone hold");
 	s.click("random_all");
-	check(s.players().handsOf(0) == 0b1101u && !s.steps(0).empty(), "a melody in the group is drawn as a melody");
+	check(s.tied() && !s.steps(0).empty(), "the die of the sequencer still draws them all");
 
 	// The session keeps them; one of before had nobody tied.
 	juce::MemoryBlock saved;
@@ -257,17 +280,16 @@ int main(int argc, char **argv)
 
 	// The artist's own.
 	s.sound("Sitar and Tabla");
-	s.pick(0, "Gamma");
 	KnobWriter(s.state, "m4_").set("feel_max", 0.4);
 	s.wait(0.05);
-	const std::array<ModuleSound, 3> trio{whole(0), whole(2), whole(3)};
-	browser = browse(0);
+	const std::array<ModuleSound, 2> duo{whole(2), whole(3)};
+	browser = browse(DAYAN);
 	if (browser != nullptr)
 	{
 		browser->saveNew(true);
 		if (auto *asked = question(*s.editor))
 			if (auto *field = findVisible<juce::TextEditor>(*asked, [](const auto &) { return true; }))
-				field->setText("My trio");
+				field->setText("My pair");
 		check(answer(*s.editor, "Save"), "what one musician plays is kept under one name");
 		browser->onDone();
 	}
@@ -275,12 +297,12 @@ int main(int argc, char **argv)
 	clear(0b1110u);
 	const auto piano = whole(0);
 	browser = browse(1);
-	check(browser != nullptr && list(*browser, "My trio") && question(*s.editor) == nullptr, "taken elsewhere, on three modules that are free");
+	check(browser != nullptr && list(*browser, "My pair") && question(*s.editor) == nullptr, "taken elsewhere, on two modules that are free");
 	if (browser != nullptr)
 		browser->onDone();
 	s.wait(0.1);
-	check(s.players().handsOf(1) == 0b1110u && same(whole(1), trio[0]) && same(whole(2), trio[1]) && same(whole(3), trio[2]) && same(whole(0), piano), "the three as they were, tied, the piano untouched");
-	check(std::abs(KnobWriter(s.state, "m4_").get("feel_max") - 0.4) < 0.01, "with what Feel makes of them");
+	check(s.players().handsOf(1) == 0b0110u && same(whole(1), duo[0]) && same(whole(2), duo[1]) && same(whole(0), piano), "the two as they were, tied, the piano untouched");
+	check(std::abs(KnobWriter(s.state, "m3_").get("feel_max") - 0.4) < 0.01, "with what Feel makes of them");
 
 	std::printf("%d failure(s)\n", failures);
 	return failures;

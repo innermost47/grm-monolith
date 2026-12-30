@@ -221,6 +221,11 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LiveRhythm.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/LiveEntry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Ornaments.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Rolls.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HandClock.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StrokeTiming.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PocketEar.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/WrittenHands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlaceSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerHands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerPairs.cpp

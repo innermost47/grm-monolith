@@ -316,6 +316,8 @@ namespace instrument
 		drawing.pace(secondsOf(grid));
 		if (sheet.written)
 			drawing.loosen();
+		if (kit.plays())
+			drawing.roll();
 		drawing.among(companyOf(id, plan, grid, awaited));
 		if (const int other = rules.track.load(); other != DrawRules::ALONE && !playsItself(other))
 		{
@@ -361,6 +363,8 @@ namespace instrument
 		drawing.pace(secondsOf(grid));
 		if (std::all_of(sheets.begin(), sheets.end(), [](const Sheet &one) { return one.written; }))
 			drawing.loosen();
+		if (std::all_of(ids.begin(), ids.end(), [this](PatternId id) { return DrumKit(processor, id.track).plays(); }))
+			drawing.roll();
 		drawing.among(companyOf(longest.id, plan, grid, awaited));
 		const auto drawn = drawing.strokes(hands.spots());
 		const auto taken = handsTaken(longest.id, plan, grid, awaited);

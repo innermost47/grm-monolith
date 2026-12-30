@@ -16,6 +16,7 @@
 #include "core/ModuleRig.h"
 #include "core/Seat.h"
 #include "core/VoiceCompressor.h"
+#include "core/WrittenHands.h"
 #include "models/BreathReading.hpp"
 #include "models/FeelReply.hpp"
 #include "models/Model.hpp"
@@ -24,6 +25,7 @@
 #include "models/PadStrokes.hpp"
 #include "models/PatternId.hpp"
 #include "models/Players.hpp"
+#include "models/Pocket.hpp"
 #include "models/MixLevels.hpp"
 #include "models/TransportState.hpp"
 
@@ -66,7 +68,17 @@ namespace instrument
 		double fullness(int module) const;	// see AttackField
 		unsigned handsOf(int module) const; // the modules of the same musician, itself included
 		const BodyModuleParams &body(int module) const { return model.modules[module]; }
-		void addStroke(int module, int key, float velocity); // with the nuance of the others; it leads nobody
+		void addStroke(int module, int key, float velocity, float share = 1.0f); // `share` of what the others would make of that velocity; it leads nobody
+		void restLine(int module); // the line of a module lets go, now
+		// The hand that plays what is written (LiveStrokes): how free it is, and what it hears of the others.
+		double loose(int module) const { return model.place(module).loose; }
+		Pocket pocket(int module, const SequencerGrid &grid, double barOrigin) const;
+		double crowd(int module) const;
+		double rising(int module) const;
+		// The next stroke its track asks for comes that many samples later; or it is struck now, before it is asked for.
+		void delayStroke(int module, int key, bool chord, int later, int within) { writtenHands.delay(module, key, chord, later, within); }
+		void strikeAhead(int module, const HandedStroke &stroke, int within);
+		bool takesStroke(int module, int written, const HandedStroke &stroke) { return writtenHands.take(module, written, stroke); } // nothing more to do about it
 		int accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy = {}) const;
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked = false); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
@@ -147,6 +159,9 @@ namespace instrument
 		void radiateRigs(ModuleSignals &boards);
 		void clearAfterDivergence();
 		KeyDelay delays;
+		WrittenHands writtenHands;
+		void playWritten(int module, const HandedStroke &stroke);
+		void liftWritten(int module, int key, bool chord);
 		void playDelayedKeys(); // once per sample
 		void pressKey(int note, float velocity, unsigned places, KeyboardVoices::Stroke stroke);
 		void liftKey(int note, float velocity, unsigned modules);

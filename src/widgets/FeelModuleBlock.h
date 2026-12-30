@@ -18,7 +18,7 @@ public:
 	void paint(juce::Graphics &g) override;
 
 private:
-	static constexpr int KNOBS = 3;
+	static constexpr int KNOBS = 4;
 	void frame(double) override;
 	juce::StringArray state() const;
 
@@ -27,7 +27,7 @@ private:
 	const instrument::FeelReading feel;
 	ParamSwitch follows;
 	PlayerButton player;
-	std::array<std::unique_ptr<ParamKnob>, KNOBS> knobs; // the least, the middle, the most
+	std::array<std::unique_ptr<ParamKnob>, KNOBS> knobs; // the least, the middle, the most, how loose
 	FeelSeat seat;
 	juce::String name;
 	juce::StringArray words;

@@ -56,7 +56,10 @@ namespace instrument
 		void changeListenerCallback(juce::ChangeBroadcaster *) override
 		{
 			auto *device = devices.getCurrentAudioDevice();
-			link->latencySamples.store(device ? device->getOutputLatencyInSamples() : 0);
+			const int out = device ? device->getOutputLatencyInSamples() : 0, in = device ? device->getInputLatencyInSamples() : 0;
+			link->latencySamples.store(out);
+			const double rate = device ? std::max(1.0, device->getCurrentSampleRate()) : 1.0;
+			data.feel.delayed(out / rate, (out + in) / rate);
 		}
 
 		SequencerData &data;

@@ -15,15 +15,16 @@ namespace instrument
 		using State = juce::AudioProcessorValueTreeState;
 
 		explicit PlayerLinks(State &itsState) : state(itsState) {}
-		Players read() const;
+		Players read() const; // the ties that hold
 		void write(const Players &players) const;
-		PlayerPairs::Drums drums() const;
+		PlayerPairs::Parts parts() const;
 
 		// After instruments changed: `before`, the sound as it was, in the order of the parameters.
 		void settle(const std::vector<float> &before) const;
 		void settleAnew() const; // all of them at once: nothing of what was tied is meant for them
 
 	private:
+		Players asked() const; // as the knobs say it
 		static std::array<float, NUM_MODULES> eachIn(const std::vector<float> &values, const char *suffix);
 		State &state;
 	};

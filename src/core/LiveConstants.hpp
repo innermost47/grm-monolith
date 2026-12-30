@@ -19,5 +19,5 @@ namespace instrument::live
 	constexpr int LEAST_FIGURE = 3;
 	constexpr double ENTRY_FROM = 0.25, ENTRY_SPAN = 0.65;		// the last rank that is played, from a calm introduction to the fullest
 	constexpr double ENTRY_LEVEL = 0.8, ENTRY_SOFT = 0.55;		// of its last stroke; of it, where it starts from: it grows towards the first beat
-	constexpr float FAINTEST = 0.4f;							// of the strokes of a figure, against the loudest
+	constexpr float FAINTEST = 0.22f;							// of the strokes of a figure, against the loudest
 }

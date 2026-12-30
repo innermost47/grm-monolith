@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PlayerButton.h"
 #include "../PluginProcessor.h"
+#include "../core/DrumConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../style/MenuPlace.h"
 
@@ -21,12 +22,13 @@ PlayerButton::PlayerButton(UiContext &context, int m) : ui(context), module(m), 
 	button.moreTip = [this]
 	{
 		const auto others = companions(ui, module);
-		return others.isEmpty() ? juce::String("Its own musician plays it. Tied to other modules, one musician plays them all: one rhythm from the dice, one energy in Feel, two hands in all.")
+		return others.isEmpty() ? juce::String("Its own musician plays it. Tied to another percussion, one musician plays both: one rhythm from the dice, one energy in Feel, two hands in all.")
 								: "One musician plays it with " + others + ": one rhythm from the dice, one energy in Feel, two hands in all.";
 	};
 	addAndMakeVisible(button);
 	for (int other = 0; other < instrument::NUM_MODULES; ++other)
-		watch.add(juce::String(instrument::ParameterRegistry::modulePrefix(other)) + instrument::player::ID);
+		for (const char *id : {instrument::player::ID, "geom", "exciter", instrument::drums::PARAMETER})
+			watch.add(juce::String(instrument::ParameterRegistry::modulePrefix(other)) + id);
 	frame(0.0);
 	ui.frames.add(this);
 }
@@ -35,8 +37,10 @@ PlayerButton::~PlayerButton() { ui.frames.remove(this); }
 
 void PlayerButton::frame(double)
 {
-	if (watch.moved())
-		button.setToggleState(links.read().shares(module), juce::dontSendNotification);
+	if (!watch.moved())
+		return;
+	button.setToggleState(links.read().shares(module), juce::dontSendNotification);
+	button.setVisible(links.parts()[static_cast<std::size_t>(module)].percussion); // no hand is free on a sitar or a flute
 }
 
 juce::String PlayerButton::companions(UiContext &ui, int module)
@@ -62,12 +66,15 @@ void PlayerButton::change(const std::function<void(instrument::Players &)> &tie)
 juce::PopupMenu PlayerButton::menu()
 {
 	const auto players = links.read();
+	const auto parts = links.parts();
 	juce::PopupMenu lines;
+	bool any = false;
 	lines.addSectionHeader("One musician plays " + ui.modules.nameOf(module) + " and");
 	for (int other = 0; other < instrument::NUM_MODULES; ++other)
 	{
-		if (other == module)
+		if (other == module || !parts[static_cast<std::size_t>(other)].percussion)
 			continue;
+		any = true;
 		const juce::String letter(instrument::MODULE_NAMES[other]), name = ui.modules.nameOf(other);
 		const bool tied = players.together(module, other);
 		lines.addItem(name == letter ? letter : letter + ": " + name, true, tied, [safe = juce::Component::SafePointer<PlayerButton>(this), other, tied]
@@ -76,6 +83,8 @@ juce::PopupMenu PlayerButton::menu()
 				safe->change([m = safe->module, other, tied](instrument::Players &all) { tied ? all.leave(other) : all.join(m, other); });
 		});
 	}
+	if (!any)
+		lines.addItem("No other percussion here", false, false, nullptr);
 	lines.addSeparator();
 	lines.addItem("Its own musician", players.shares(module), !players.shares(module), [safe = juce::Component::SafePointer<PlayerButton>(this)]
 	{

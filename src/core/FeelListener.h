@@ -23,7 +23,8 @@ namespace instrument
 		// No track at all: the gesture comes from an audio input.
 		bool hears(unsigned tracks) const { return tracks == 0 || (tracks & others) != 0; }
 
-		void strike(double at, float strength, double beat, unsigned tracks, int key)
+		// beat: where the song was; meant: where the hand put it (AttackField::delayed).
+		void strike(double at, float strength, double beat, unsigned tracks, int key, double meant)
 		{
 			++revision;
 			if (hand.start == at)
@@ -41,7 +42,7 @@ namespace instrument
 				hand = {at, -1.0, beat, strength, key};
 			}
 			call = hand;
-			figure.add(beat, strength);
+			figure.add(meant, strength);
 			lettingGo = false;
 			if (key >= 0)
 				chord |= 1u << (key % OCTAVE_SEMITONES);
@@ -81,13 +82,16 @@ namespace instrument
 		bool resolving() const { return lettingGo; }
 		std::uint64_t stamp() const { return revision; }
 		const FeelFigure &heard() const { return figure; } // since the song started
+		// What the melodies that are written play meanwhile: it only says how much room they leave.
+		void accompany(double beat, float strength) { melody.add(beat, strength); }
+		const FeelFigure &written() const { return melody; }
 
 	private:
 		FeelListener(unsigned heard, std::uint64_t stamp) : others(heard), revision(stamp) {}
 		unsigned others = ~0u;
 		std::uint64_t revision = 0;
 		AttackMoment hand, call;
-		FeelFigure figure;
+		FeelFigure figure, melody;
 		unsigned chord = 0, sources = 0;
 		bool following = false, lettingGo = false;
 	};

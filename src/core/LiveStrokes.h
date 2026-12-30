@@ -3,7 +3,10 @@
 #pragma once
 #include <array>
 #include "core/PhrasePlayer.h"
+#include "core/RollTurn.h"
+#include "core/StrokeTiming.h"
 #include "core/TripleBuffer.hpp"
+#include "models/ComingStroke.hpp"
 #include "models/DrumPad.hpp"
 #include "models/LiveStroke.hpp"
 #include "models/LiveTurn.hpp"
@@ -14,8 +17,9 @@ namespace instrument
 {
 	// The strokes that Feel adds to the tracks that follow it. Each comes in its order as the energy rises, leaves the last come first as it
 	// falls, and is the same one when it rises again. The score is always all there; with Feel off, there is nothing else. The modules of
-	// one musician share one rhythm. Everything derives from the song and from what is heard: two renderings are the same. Audio thread,
-	// never allocates; latest() is for the interface.
+	// one musician share one rhythm. Added or written, his strokes land where his hands put them, beside the grid (StrokeTiming): each is
+	// decided timing::LEAD before its place, so that it can come early. Everything derives from the song and from what is heard: two
+	// renderings are the same. Audio thread, never allocates; latest() is for the interface.
 	class LiveStrokes
 	{
 	public:
@@ -57,11 +61,14 @@ namespace instrument
 			const Phrase *phrase = nullptr;
 			SequencerGrid grid;
 			double start = 0.0, loop = 0.0;
-			int bar = -1, idea = 0, next = 0;
+			int bar = -1, idea = 0, next = 0, coming = 0; // coming: the next one in `written`
 			bool risen = false;
 			std::uint64_t score = 0; // what was written when it was planned
 			double last = NOTHING;	 // steps, up to where it has been played
 			LivePlan plan;
+			WrittenSheet written;
+			StrokeTiming timing;
+			RollTurn rolls;
 		};
 
 		struct Entrance // of a musician whose track waits for its bar
@@ -84,9 +91,16 @@ namespace instrument
 		static bool drums(const Engine &engine, int module);
 		unsigned hands(const Engine &engine, int module, const Place &place, double ppq) const; // the modules that play this rhythm with it
 		void gather(const Engine &engine, int track, const Place &place, WrittenSheet &sheet) const;
-		void prepare(Part &part, const Engine &engine, int leader, unsigned modules, const Place &place, double ppq, double secondsPerQuarter);
+		void prepare(Part &part, const Engine &engine, int leader, unsigned modules, const Place &place, double ppq, double behind, double secondsPerQuarter);
 		void besides(Part &part, const Engine &engine, const Place &place, double ppq) const; // the track that the dice listen to
-		double follow(int leader, unsigned modules, const Place &place, Engine &engine, double ppq, double secondsPerQuarter, bool landed); // quarters until the next one
+		// `place` is where it stands at `ahead`, a little after `now`. Quarters until the next one is to be decided.
+		double follow(int leader, unsigned modules, const Place &place, Engine &engine, double now, double ahead, double secondsPerQuarter, double perSample, bool landed);
+		bool isPlayed(const LiveStroke &one, Part &part, const Engine &engine, double fullness, double crowd, double moved, double quarter, double ofAStep);
+		void hand(const WrittenStroke &one, Part &part, Engine &engine, double place, double due, double now, double perSample);
+		bool isHeard(const Engine &engine, int module) const;
+		void await(const ComingStroke &one);
+		double strikeComing(Engine &engine, double now, double perSample); // those whose time has come; quarters until the next one
+		void dropComing(unsigned modules);
 		bool isWritten(const LiveStroke &one, const Part &part) const; // since it was planned
 		void publish(const Part &part);
 		void forget(Part &part);
@@ -98,6 +112,8 @@ namespace instrument
 		std::array<Part, NUM_MODULES> parts;
 		std::array<Entrance, NUM_MODULES> entrances;
 		std::array<double, NUM_MODULES> lifts{NOTHING, NOTHING, NOTHING, NOTHING}; // where in the song the hand leaves the stroke it added
+		std::array<ComingStroke, 32> waiting;
+		int waits = 0;
 		std::array<TripleBuffer<LiveTurn>, NUM_MODULES> turns;
 		unsigned stamp = 0;
 	};

@@ -28,6 +28,8 @@ namespace instrument
 			return one.pattern == pattern ? one.phrase : nullptr;
 		}
 
+		bool records() const { return recorder != nullptr && recorder->armed(); } // what is written may give way at any moment
+
 		void gestures(int module, double ppq, GestureFrame &frame) const override;
 		double pitchOf(int module, int key, double ppq) const override;
 		double untilRest(int module, double ppq) const override;

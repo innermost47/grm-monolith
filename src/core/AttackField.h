@@ -18,6 +18,9 @@
 #include "models/FeelManner.hpp"
 #include "models/StereoOutput.hpp"
 #include "core/MusicalScales.h"
+#include "core/PocketEar.h"
+#include "core/TimingConstants.hpp"
+#include "core/RollConstants.hpp"
 #include "models/TransportState.hpp"
 #include "models/FeelMotion.hpp"
 
@@ -264,13 +267,40 @@ namespace instrument
 		}
 
 		// A written attack, as it was written: it moves the others, whether its own track listens or not.
-		void accent(int track, float strength)
+		void accent(int track, float strength, bool melody = false)
 		{
 			if (!active || strength <= 0.0f)
 				return;
+			for (int t = 0; melody && t < SEQ_TRACKS; ++t)
+				if (!plays(t, track))
+					listeners[t].accompany(quarter, strength);
 			network.accent(track, hands[track], strength);
 			scores[track].stroke(now(), strength, true);
 		}
+
+		// What a machine adds between a hand and what it hears of the song, in seconds; unknown in a host.
+		void delayed(double byHand, double throughInput)
+		{
+			handDelay.store(byHand);
+			inputDelay.store(throughInput);
+		}
+		// Where those that a track hears put their strokes against the grid. barOrigin: quarters.
+		Pocket pocket(int track, const SequencerGrid &grid, double barOrigin) const
+		{
+			if (tempo <= 0.0 || !hears(track))
+				return {};
+			const bool known = handDelay.load(std::memory_order_relaxed) > 0.0;
+			return PocketEar::listen(listeners[track].heard(), grid, barOrigin, quarter, 1.0 / tempo, known ? timing::KNOWN_DOUBT : timing::UNKNOWN_DOUBT);
+		}
+		// How much of the last beat the others fill: 0 they leave room, 1 they are everywhere.
+		double crowd(int track) const
+		{
+			int live = 0, written = 0;
+			listeners[track].heard().between(quarter - 1.0, quarter, [&live](const FigureStroke &) { ++live; });
+			listeners[track].written().between(quarter - 1.0, quarter, [&written](const FigureStroke &) { ++written; });
+			return std::min(1.0, std::max(live, written) / roll::BUSY);
+		}
+		double rising(int track) const { return active && hears(track) ? energies[track].rising() : 0.0; }
 
 		double time() const { return clock.load(std::memory_order_relaxed); }
 		bool performing() const { return active; }
@@ -420,11 +450,13 @@ namespace instrument
 		void impulse(double at, float strength, double beat, unsigned tracks = 0, int key = -1)
 		{
 			++revision;
+			// He played with what he was hearing: that is where he meant it.
+			const double late = (tracks == 0 ? inputDelay : handDelay).load(std::memory_order_relaxed) * tempo, meant = beat < 0.0 ? beat : std::max(0.0, beat - late);
 			for (int t = 0; t <= ROOM; ++t)
 				if (listeners[t].hears(tracks))
 				{
 					network.impulse(t, strength, key);
-					listeners[t].strike(at, strength, beat, tracks, key);
+					listeners[t].strike(at, strength, beat, tracks, key, meant);
 				}
 		}
 
@@ -448,7 +480,7 @@ namespace instrument
 		std::unique_ptr<Trails> trails = std::make_unique<Trails>();
 		std::atomic<unsigned> listening{EVERYONE}, changed{0};
 		std::atomic<bool> renew{true};
-		std::atomic<double> clock{0.0};
+		std::atomic<double> clock{0.0}, handDelay{0.0}, inputDelay{0.0};
 		std::atomic<float> input{0.0f};
 		std::array<FeelSource, SOURCES> sources{}; // the hands on each track, then each audio input
 		std::array<FeelSource, SEQ_TRACKS> scores{}; // what is written on each track

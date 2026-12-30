@@ -22,7 +22,6 @@ namespace instrument::groove
 	constexpr double ORNAMENT[]{0.35, 0.46, 0.55, 0.84}, ORNAMENT_SPREAD = 0.36, PICKUP = 0.14; // by the strength of its place; sooner just before a deep stroke
 	constexpr double TERNARY_CHANCE = 0.20, TERNARY_CLOSING = 0.50, TERNARY_SHORT = 0.35, TERNARY_FROM = 0.28, TERNARY_SPAN = 0.45; // three for two: anywhere, on the last beat; on half a beat
 	constexpr double LIGHTEST = 0.6;	  // of the ornaments, on the lightest spot
-	constexpr double QUIETER = 0.82;	  // an ornament beside a stroke of the base
 	constexpr double RINGING = 0.30;	  // how much later a stroke comes that would cover what still rings
 	constexpr double COVERED = 0.3;		  // of it, for three for two: they are one gesture, that is meant to be heard over the rest
 	constexpr double REACH_FROM = 0.10, REACH_SPAN = 0.86; // the last rank that is played, from calm to full

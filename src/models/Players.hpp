@@ -7,7 +7,7 @@
 
 namespace instrument
 {
-	// Which modules one musician plays.
+	// Which modules one musician plays: one, or two percussions under his two hands (PlayerPairs).
 	struct Players
 	{
 		std::array<int, NUM_MODULES> who{};
@@ -24,16 +24,14 @@ namespace instrument
 		bool shares(int module) const { return handsOf(module) != 1u << module; }
 		bool together(int a, int b) const { return a != b && (handsOf(a) >> b & 1u) != 0; }
 
-		// Whoever plays the one plays the other, with all that each had already.
+		// Whoever plays the one plays the other. He has two hands: what either was tied to goes its own way.
 		void join(int a, int b)
 		{
 			if (a == b || together(a, b))
 				return;
-			const unsigned all = handsOf(a) | handsOf(b);
-			const int musician = shares(a) ? who[at(a)] : shares(b) ? who[at(b)] : unknown(all);
-			for (int m = 0; m < NUM_MODULES; ++m)
-				if ((all >> m & 1u) != 0)
-					who[at(m)] = musician;
+			leave(a);
+			leave(b);
+			who[at(a)] = who[at(b)] = unknown();
 		}
 		void leave(int module)
 		{
@@ -48,17 +46,12 @@ namespace instrument
 
 	private:
 		static std::size_t at(int module) { return static_cast<std::size_t>(module); }
-		int unknown(unsigned but) const // a musician who plays nothing yet, elsewhere than there
+		int unknown() const // a musician who plays nothing yet
 		{
-			for (int musician = 1; musician < player::MUSICIANS; ++musician)
-			{
-				bool taken = false;
-				for (int m = 0; m < NUM_MODULES; ++m)
-					taken |= (but >> m & 1u) == 0 && who[at(m)] == musician;
-				if (!taken)
-					return musician;
-			}
-			return player::MUSICIANS;
+			int musician = 1;
+			while (musician < player::MUSICIANS && std::find(who.begin(), who.end(), musician) != who.end())
+				++musician;
+			return musician;
 		}
 	};
 }

@@ -14,6 +14,12 @@ namespace instrument
 		float velocity = 0.0f;
 		double rank = 0.0;	// see GrooveStroke
 		bool heard = false; // the last time it was reached
+		float share = 1.0f; // of that velocity: how light a hand gives it
+		int roll = 0;		// see GrooveStroke
+		bool start = false;
+		double landing = 0.0; // where on its head, 0 to 1
+
+		float force() const { return velocity * share; }
 	};
 
 	// All of them, by time. On the audio thread: nothing is allocated.
