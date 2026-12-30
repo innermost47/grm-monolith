@@ -2,22 +2,29 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/bodies/BodyModuleParams.hpp"
-#include "models/winds/FluteSpec.hpp"
 #include "models/bodies/ScalingLaw.hpp"
+#include "models/midi/HandControls.hpp"
+#include "models/winds/FluteId.hpp"
+#include "models/winds/FluteSpec.hpp"
 
 namespace instrument
 {
-	// The flute a module is, if any: a tube blown by a jet with one chosen from the list.
+	// Whether a module is a flute, blown by a mouth, and how its pipe follows the notes. What it is made of is in its own knobs.
 	class Flutes
 	{
 	public:
-		static const FluteSpec *of(int geom, int exciter, int flute); // nullptr for an organ pipe or another body
-		static const FluteSpec *of(const BodyModuleParams &params) { return of(params.geom, params.exciter, params.flute); }
+		static bool is(int geom, int exciter, int flute); // false for an organ pipe, which has bellows, or another body
+		static bool is(const BodyModuleParams &params) { return is(params.geom, params.exciter, params.flute); }
 		// One pipe for each note, side by side: a breath cannot slide from one to the next.
-		static bool separatePipes(const BodyModuleParams &params) { return params.flute == FlutePan && of(params) != nullptr; }
+		static bool separatePipes(const BodyModuleParams &params) { return params.jet.pipes && is(params); }
+		// How fast the hand makes the jet go, over what the note asks for, and how wide it opens the lips, over the usual.
+		static double push(const BodyModuleParams &params, const HandControls &hand, double velocity);
+		static double opening(const BodyModuleParams &params, const HandControls &hand, double velocity);
+		// How far a key struck that hard already aims at the next harmonic, from 0 to 1.
+		static double leap(const BodyModuleParams &params, double velocity);
 		// Length of the pipe with every hole closed (m).
 		static double length(const FluteSpec &spec);
 		// Finger holes shorten one pipe: the bore stays, only the length plays the note.
-		static ScalingLaw scaling(const FluteSpec &spec, ScalingLaw law);
+		static ScalingLaw scaling(const BodyModuleParams &params, ScalingLaw law);
 	};
 }

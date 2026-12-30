@@ -19,7 +19,7 @@ std::vector<FocusTopic> ModulePages::of(const ModuleControlWatcher &watcher)
 	std::vector<FocusTopic> topics{FocusTopic::Sound};
 	if (watcher.bodyOff())
 		return topics;
-	if (SourcePage::has(watcher.exciter()))
+	if (SourcePage::has(watcher))
 		topics.push_back(FocusTopic::Source);
 	if (watcher.hasStringOptions())
 	{

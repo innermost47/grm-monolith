@@ -93,6 +93,7 @@
 #include "cases/drums/JingleTest.h"
 #include "cases/strings/GuzhengTest.h"
 #include "cases/strings/SarodTest.h"
+#include "cases/winds/BreathPlayTest.h"
 #include "cases/winds/FluteTest.h"
 #include "cases/room/PresetRoomTest.h"
 #include "cases/sequencer/MetronomeTest.h"
@@ -251,6 +252,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<GuzhengTest>());
 		runner.add(std::make_unique<SarodTest>());
 		runner.add(std::make_unique<FluteTest>());
+		runner.add(std::make_unique<BreathPlayTest>());
 		runner.add(std::make_unique<PresetRoomTest>());
 		runner.add(std::make_unique<ModulePowerTest>());
 		runner.add(std::make_unique<MixerChannelsTest>());

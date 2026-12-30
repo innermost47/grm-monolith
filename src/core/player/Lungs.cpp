@@ -119,7 +119,7 @@ namespace instrument
 		else if (!endless)
 		{
 			const bool inTime = due();
-			if (inTime || (byNose() && cheeked ? !timed && air() < breath::SNIFF_UNDER : held < breath::GIVES_UP * wanted))
+			if (inTime || (byNose() && cheeked && !timed ? air() < breath::SNIFF_UNDER : held < breath::GIVES_UP * wanted))
 			{
 				aside = false;
 				if (!inTime)

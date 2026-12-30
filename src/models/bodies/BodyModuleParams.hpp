@@ -13,6 +13,8 @@
 #include "models/winds/LipGesture.hpp"
 #include "models/winds/MouthGesture.hpp"
 #include "models/winds/AirwayModes.hpp"
+#include "models/winds/BreathPlay.hpp"
+#include "models/winds/JetDesign.hpp"
 #include "models/winds/VocalPlan.hpp"
 #include "models/strings/PluckPlan.hpp"
 #include "models/bodies/MaterialId.hpp"
@@ -55,6 +57,8 @@ namespace instrument
 		int drum = DrumFree;
 		int jingles = JingleNone;
 		int flute = FluteFree;
+		JetDesign jet;	  // of that flute
+		BreathPlay blow;  // of who plays it
 		int singer = SingerMan; // whose vocal tract it is
 		Breathing breathing = EndlessBreath;
 		int shakeCadence = 0; // see ShakeConstants
@@ -117,7 +121,7 @@ namespace instrument
 		bool turnedInto(const BodyModuleParams &next) const
 		{
 			return geom != next.geom || keytrack != next.keytrack || (geom == GEOM_MEMBRANE && drum != next.drum) || (geom == GEOM_BELL && jingles != next.jingles)
-				|| (isAirColumn(geom) && flute != next.flute)
+				|| (isAirColumn(geom) && (flute != next.flute || jet.pipes != next.jet.pipes))
 				|| (geom == GEOM_STRING && (stringSet != next.stringSet || matter != next.matter || stringBridge != next.stringBridge || jawariThread != next.jawariThread
 					|| body.kind != next.body.kind || body.carrier != next.body.carrier));
 		}

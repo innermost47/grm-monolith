@@ -5,6 +5,7 @@
 #include "core/drums/DrumConstants.hpp"
 #include "core/drums/Drums.h"
 #include "core/drums/LoadedHead.h"
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/gestures/GestureRouting.h"
 #include "core/drums/JingleConstants.hpp"
@@ -132,6 +133,13 @@ namespace instrument
 						s.get(p + ParameterRegistry::padId(pad, PAD_HARDNESS_ID), 0.0f), s.get(p + ParameterRegistry::padId(pad, PAD_GAIN_ID), 0.0f)};
 			m.jingles = readChoice(s, p + jingles::PARAMETER);
 			m.flute = readChoice(s, p + flutes::PARAMETER);
+			for (const auto &knob : flutes::JET)
+				m.jet.*knob.value = s.get(p + knob.id, static_cast<float>(JetDesign{}.*knob.value * knob.shown)) / knob.shown;
+			m.jet.pipes = s.get(p + flutes::PIPES_ID, 0.0f) >= 0.5f;
+			for (const auto &knob : flutes::PLAY)
+				m.blow.*knob.value = s.get(p + knob.id, static_cast<float>(BreathPlay{}.*knob.value * knob.shown)) / knob.shown;
+			m.blow.wheelBlows = s.get(p + flutes::WHEEL_ID, 1.0f) >= 0.5f;
+			m.blow.wheelOpens = s.get(p + flutes::PITCH_WHEEL_ID, 0.0f) >= 0.5f;
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
 			m.onRelease = s.get(p + touch::TRIGGER_ID, 0.0f) >= 0.5f;
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);

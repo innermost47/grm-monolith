@@ -354,6 +354,7 @@ namespace instrument
 
 	void KeyboardVoices::applyWheel(double travel, unsigned modules) { setHand(&HandControls::wheel, travel, modules, EVERY_KEY); }
 	void KeyboardVoices::applyVibrato(double depth, unsigned modules) { setHand(&HandControls::vibrato, depth, modules, EVERY_KEY); }
+	void KeyboardVoices::applyBreath(double blown, unsigned modules) { setHand(&HandControls::blown, blown, modules, EVERY_KEY); }
 	void KeyboardVoices::applyPressure(double amount, unsigned modules) { setHand(&HandControls::pressure, amount, modules, EVERY_KEY); }
 	void KeyboardVoices::applyKeyPressure(int key, double amount, unsigned modules) { setHand(&HandControls::pressure, amount, modules, key); }
 }

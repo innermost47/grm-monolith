@@ -102,6 +102,7 @@ namespace instrument
 		// MIDI pitch wheel (14 bits): its upper half pulls the held sitar notes along their pardas (meend).
 		void setPitchWheel(int value, unsigned modules = EVERY_MODULE);
 		void setModulationWheel(double depth, unsigned modules = EVERY_MODULE); // 0 to 1
+		void setBreath(double blown, unsigned modules = EVERY_MODULE); // of a breath controller, 0 to 1; negative without one
 		// Aftertouch, 0 to 1: of the whole keyboard, and of one key.
 		void setPressure(double amount, unsigned modules = EVERY_MODULE);
 		void setKeyPressure(int note, double amount, unsigned modules = EVERY_MODULE);

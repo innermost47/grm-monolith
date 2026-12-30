@@ -22,5 +22,6 @@ namespace instrument
 		bool pickup = true;		// the string itself is heard, not only that body
 		bool snares = true;		// they touch the head
 		int table = 0, carrier = 0; // of that body: TableWoods, BridgeKind
+		bool vibrato = true;	// the breath of a flute has one
 	};
 }

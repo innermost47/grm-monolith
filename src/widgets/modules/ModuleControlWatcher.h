@@ -39,6 +39,7 @@ public:
 	bool isTanpura() const;
 	bool playsItself() const; // a tanpura alone does
 	bool blows() const;		  // its player has lungs
+	bool isPipe() const;	  // a flute or an organ pipe
 	// Whether its keys play notes: a drum answers each of them with a stroke, and a tanpura alone plays itself.
 	bool choosesVoicing() const;
 	// What is heard of a way to share its notes: the strings that some ask for may not be there, or take one note each.
@@ -60,6 +61,7 @@ private:
 	bool module = false;
 	std::atomic<bool> pickup{true}; // whether the string itself is heard
 	std::atomic<bool> snares{false}; // whether they touch the head
+	std::atomic<bool> vibrato{false}; // whether the breath of a flute has one
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModuleControlWatcher)
 };

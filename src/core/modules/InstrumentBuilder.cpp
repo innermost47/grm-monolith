@@ -10,6 +10,7 @@
 #include "core/strings/sympathetic/ChikariConstants.hpp"
 #include "core/drums/DrumConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/piano/HammerConstants.hpp"
 #include "core/winds/Flutes.h"
@@ -245,5 +246,12 @@ namespace instrument
 		knobs.set("force", flutes::FORCE);
 		knobs.set("hardness", 0.5);
 		knobs.set("pitch", 0.0);
+		for (const auto &knob : flutes::JET)
+			knobs.set(knob.id, spec.jet.*knob.value * knob.shown);
+		knobs.set(flutes::PIPES_ID, spec.jet.pipes);
+		for (const auto &knob : flutes::PLAY)
+			knobs.set(knob.id, BreathPlay{}.*knob.value * knob.shown);
+		knobs.set(flutes::WHEEL_ID, 1.0);
+		knobs.set(flutes::PITCH_WHEEL_ID, 0.0);
 	}
 }

@@ -35,8 +35,7 @@ namespace instrument
 		if (!(ownF0 > 0.0) || !std::isfinite(ownF0))
 			throw std::domain_error("body without a fundamental");
 
-		const auto *flute = Flutes::of(params);
-		const ScalingLaw law = flute != nullptr ? Flutes::scaling(*flute, topology.scaling()) : topology.scaling();
+		const ScalingLaw law = Flutes::is(params) ? Flutes::scaling(params, topology.scaling()) : topology.scaling();
 		const DimensionScaling scaling[DIMENSIONS] = {law.size, law.thickness, law.tension};
 		const double knobs[DIMENSIONS] = {params.size, params.thickness, params.tension};
 		double guess[DIMENSIONS] = {knobs[0], knobs[1], knobs[2]};

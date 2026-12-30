@@ -180,7 +180,15 @@ namespace instrument
 			c.grainContact = set->contact;
 			c.struckGrains = set->struck;
 		}
-		c.flute = Flutes::of(p);
+		c.flute = Flutes::is(p);
+		if (c.flute)
+		{
+			const auto &hand = handsNow[static_cast<std::size_t>(i)];
+			c.jet = p.jet;
+			c.blow = p.blow;
+			c.push = Flutes::push(p, hand, moduleVelocity[i]);
+			c.opening = Flutes::opening(p, hand, moduleVelocity[i]);
+		}
 		c.breath = std::clamp(p.shape, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
@@ -260,6 +268,7 @@ namespace instrument
 			moduleHasNote[i] = false;
 			moduleKeyboardPosition[i] = 0.0;
 			knobs[i].land(m.modules[i]);
+			film[i].land(m.modules[i].jet.membraneAt);
 			BodyModuleParams params = m.modules[i];
 			holdMouth(i, params, 0.0);
 			bodies[i].setup(params, moduleF0[i], sr, false, &m.noteMaps[i]);
@@ -830,9 +839,15 @@ namespace instrument
 				continue;
 			const bool unheard = asleep(i) || pendingAttack[i];
 			if (unheard)
+			{
 				knobs[i].land(m.modules[i]);
+				film[i].land(m.modules[i].jet.membraneAt);
+			}
 			else
+			{
 				knobs[i].aim(m.modules[i]);
+				film[i].aim(m.modules[i].jet.membraneAt);
+			}
 			turning[i] = !unheard && (turning[i] || (turned >> i & 1u) != 0);
 			if ((turned >> i & 1u) != 0)
 			{
@@ -851,6 +866,7 @@ namespace instrument
 	{
 		BodyModuleParams params = m.modules[i];
 		knobs[i].apply(params);
+		params.jet.membraneAt = film[i].place();
 		params.airway = params.usesMouth() ? mouths[i].air() : nullptr;
 		StepCurves::apply(moduleTouch[i], params);
 		params.stroke = strokes[i];
@@ -894,6 +910,8 @@ namespace instrument
 			if (std::abs(to.wheel - now.wheel) < wheels::SETTLED)
 				now.wheel = to.wheel;
 			now.pressure += (to.pressure - now.pressure) * press;
+			now.vibrato += (to.vibrato - now.vibrato) * press;
+			now.blown = now.blown < 0.0 || to.blown < 0.0 ? to.blown : now.blown + (to.blown - now.blown) * press;
 		}
 		vibratoPhase = std::fmod(vibratoPhase + elapsed * wheels::VIBRATO_HZ, 1.0);
 	}
@@ -904,12 +922,14 @@ namespace instrument
 			return 0.0;
 		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (courses::pulledLayout(p.stringSet) || courses::pressedLayout(p.stringSet));
 		const auto &now = handsNow[static_cast<std::size_t>(i)];
-		return (ownHand ? 0.0 : now.wheel * p.bendRange) + hands[static_cast<std::size_t>(i)].vibrato * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
+		const bool blown = Flutes::is(p);
+		return (ownHand || (blown && p.blow.wheelOpens) ? 0.0 : now.wheel * p.bendRange) + (blown && p.blow.wheelBlows ? 0.0 : hands[static_cast<std::size_t>(i)].vibrato) * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}
 
 	void ModularVoice::landKnobs(int i, const Model &m)
 	{
-		bodyStale[i] |= knobs[i].land(m.modules[i]);
+		bodyStale[i] |= knobs[i].land(m.modules[i]) || film[i].place() != m.modules[i].jet.membraneAt;
+		film[i].land(m.modules[i].jet.membraneAt);
 	}
 
 	void ModularVoice::stillBody(int i)
@@ -969,6 +989,7 @@ namespace instrument
 			// The hand leaves the head, which rings on without it.
 			bodyStale[i] |= rested && !Drums::rests(strokes[i], handRests[i], strokeTime[i]);
 			bodyStale[i] |= knobs[i].advance(elapsed);
+			bodyStale[i] |= film[i].advance(elapsed);
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 			if (asleep(i))
@@ -1073,10 +1094,10 @@ namespace instrument
 				bells[i].tune(context.bore, sampleRate);
 			else
 				bells[i].reset();
-			if (context.flute != nullptr && context.flute->membraneAt > 0.0)
+			if (context.flute && context.jet.membraneAt > 0.0)
 				film[i].tune(params.thickness, context.frequency, context.velocityOf(flutes::FORCE, 1.0), sampleRate);
-			else if (film[i].enabled())
-				film[i].reset();
+			else
+				film[i].leave();
 			headAir[i].configure(Drums::radius(params), sampleRate);
 			const bool struck = pendingAttack[i];
 			strokeLands |= struck;

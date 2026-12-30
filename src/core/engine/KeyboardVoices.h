@@ -49,6 +49,7 @@ namespace instrument
 		// -1 at the bottom of the pitch wheel, 1 at its top.
 		void applyWheel(double travel, unsigned modules = ALL_MODULES);
 		void applyVibrato(double depth, unsigned modules = ALL_MODULES); // 0 to 1, on the same notes
+		void applyBreath(double blown, unsigned modules); // of a breath controller, negative without one
 		void applyPressure(double amount, unsigned modules = ALL_MODULES); // aftertouch of the whole keyboard
 		void applyKeyPressure(int key, double amount, unsigned modules = ALL_MODULES); // and of one key
 		ModularVoice &operator[](int slot) { return slots[slot]; }

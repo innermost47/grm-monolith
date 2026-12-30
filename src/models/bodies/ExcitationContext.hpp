@@ -5,7 +5,8 @@
 #include "models/winds/AirwayModes.hpp"
 #include "models/sequencer/BarClock.hpp"
 #include "models/winds/Breathing.hpp"
-#include "models/winds/FluteSpec.hpp"
+#include "models/winds/BreathPlay.hpp"
+#include "models/winds/JetDesign.hpp"
 #include "models/winds/LipGesture.hpp"
 #include "models/drums/ShakeCadence.hpp"
 #include "models/winds/VocalPlan.hpp"
@@ -27,7 +28,11 @@ namespace instrument
 		double coupling = 1.0;	   // squared shape of the lowest mode at the excitation point
 		double grainContact = SHAKE_COLLISION_SECONDS; // s, one grain on this body
 		bool struckGrains = false;				 // hung in a drum, they answer its strokes
-		const FluteSpec *flute = nullptr; // the jet of a flute, none for an organ pipe
+		bool flute = false; // blown by a mouth: an organ pipe has bellows
+		JetDesign jet;		// of that flute
+		BreathPlay blow;	// and of who blows it, its vibrato
+		double push = 1.0;	  // how fast its jet goes, over the speed the note asks for
+		double opening = 1.0; // of the lips, over the usual: the air that goes through at that speed
 		double breath = 0.5;	   // of that flute, 0..1
 		ShakeCadence shake;
 		LipGesture lips;

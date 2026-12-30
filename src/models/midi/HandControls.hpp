@@ -10,8 +10,9 @@ namespace instrument
 	struct HandControls
 	{
 		double wheel = 0.0;	   // -1 at the bottom of the pitch wheel, 1 at its top
-		double vibrato = 0.0;  // 0 to 1, the modulation wheel
+		double vibrato = 0.0;  // 0 to 1, the modulation wheel: a vibrato, or the breath of a flute
 		double pressure = 0.0; // 0 to 1, aftertouch
+		double blown = -1.0;   // 0 to 1, a breath controller; negative until there is one
 	};
 	using Hands = std::array<HandControls, NUM_MODULES>;
 	using PedalLifts = std::array<double, NUM_MODULES>; // of the sustain pedal, 0 up to 1 down

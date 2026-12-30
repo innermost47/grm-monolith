@@ -593,6 +593,8 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			engine.setPitchWheel(msg.getPitchWheelValue(), modules);
 		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(instrument::wheels::MODULATION))
 			engine.setModulationWheel(msg.getControllerValue() / 127.0, modules);
+		else if (msg.isControllerOfType(instrument::wheels::BREATH) && !midiLearn.isLearned(instrument::wheels::BREATH))
+			engine.setBreath(msg.getControllerValue() / 127.0, modules);
 		else if (msg.isChannelPressure())
 			engine.setPressure(msg.getChannelPressureValue() / 127.0, modules);
 		else if (msg.isAftertouch())

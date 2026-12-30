@@ -3,6 +3,7 @@
 #include "core/modules/ModuleControls.h"
 #include "core/bodies/BodyConstants.hpp"
 #include "core/strings/bridge/StringBridgeConstants.hpp"
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/Flutes.h"
 #include "core/winds/MouthConstants.hpp"
 #include "models/drums/DrumId.hpp"
@@ -116,6 +117,13 @@ namespace instrument
 			v.heard = e == ExciterLips && std::none_of(gone.begin(), gone.end(), [&](const char *id) { return suffix == id; });
 			return v;
 		}
+		if (suffix.rfind(flutes::JET_PREFIX, 0) == 0 || suffix.rfind(flutes::PLAY_PREFIX, 0) == 0)
+		{
+			const bool ofVibrato = suffix != flutes::VIBRATO_ID && suffix.rfind(flutes::VIBRATO_ID, 0) == 0;
+			v.heard = Flutes::is(geom, e, context.flute) && (suffix != flutes::FILM_ID || geom == GEOM_OPEN_TUBE) &&
+				(suffix != flutes::PIPES_ID || keytrack) && (!ofVibrato || context.vibrato);
+			return v;
+		}
 		const bool air = isAirColumn(geom);
 		const bool vocal = geom == GEOM_VOCAL_TRACT;
 		// On a keytracked solid, the network keeps the note by trading one dimension for another: the modes keep
@@ -148,7 +156,7 @@ namespace instrument
 			return named(DRIVE_POINT[e], !vocal); // the tract is driven at the glottis and heard at the lips
 		if (suffix == "shape" && geom == GEOM_STRING && (e == ExciterStrike || context.stringSet == PianoStrings) && keytrack)
 			return {"Piano", "shape", true};
-		if (suffix == "shape" && Flutes::of(geom, e, context.flute) != nullptr)
+		if (suffix == "shape" && Flutes::is(geom, e, context.flute))
 			return {"Breath Noise", "breath", true};
 		if (suffix == "shape")
 			return named(SHAPE[std::clamp(geom, 0, GEOM_COUNT - 1)], !vocal && geom != GEOM_STRING && geom != GEOM_OPEN_TUBE && geom != GEOM_CLOSED_TUBE &&

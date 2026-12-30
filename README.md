@@ -166,10 +166,15 @@ Choosing a drum sets the module's knobs to its dimensions, then every knob still
 
 ### Flutes
 
-On an open or closed tube, the settings button turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao, pan flute or dizi. The menu sets the bore, the length and the breath.
+On an open or closed tube, the **Blow** page of Focus turns the pipe into a flute of the world: concert flute, alto recorder, Native American flute, bansuri, quena, shakuhachi, ney, xiao, pan flute or dizi.
 
-- The keys work like finger holes: the bore stays and the pipe gets shorter. Each tube of the pan flute has its own bore.
-- The **dizi** has its film: a thin membrane over a hole near the mouth, which the air of the pipe shakes. It rings around 4 kHz ([Luan et al. 2024](https://arxiv.org/html/2409.04853v2)) and buzzes more as you blow harder: play louder or raise **Force**.
+- The keys work like finger holes: the bore stays and the pipe gets shorter. **One pipe a note** gives each note its own, as on a pan flute.
+- **Nothing is hidden**: choosing a flute only sets knobs, and each of them is on the page. How far the edge stands from the lips, how thick the jet is and how far off its axis the edge cuts it, how it bites, its noise, its chiff, its attack, and where a film closes a hole. Any flute can be made from any other, or into one that nobody has carved.
+- **The breath is alive under the key.** Velocity strikes the note. The modulation wheel then blows harder: the note swells, sharpens a little, and leaps to the next harmonic of its pipe, the octave on an open one, the twelfth on a pan flute. It comes back lower than it left, as on a real flute. A **breath controller** (CC 2) does the same: half of it is the breath the note asks for, less closes the lips, none is silence.
+- **Hard Keys Leap** gives that leap to velocity: at 25 %, the hardest quarter of the strokes speaks a register higher, and the others stay low.
+- **Lip Opening** makes it louder or softer without a change of register: the lips let more air through, at the same speed. The pitch wheel can hold them instead of bending the note.
+- **Vibrato** is in the breath: the pressure swings, at its own rate, and settles in once a note is held.
+- The **dizi** has its film: a thin membrane over a hole near the mouth, which the air of the pipe shakes. It rings around 4 kHz ([Luan et al. 2024](https://arxiv.org/html/2409.04853v2)) and buzzes more as it is blown harder. Any open flute can have one: **Membrane At** says where.
 - **Breath Noise** adds or removes the air around the note, from a clean tone to a windy one.
 - **Overblow** past its middle pushes the note towards the octave.
 
@@ -189,7 +194,7 @@ The **Shake** button of a shaken module sets how often a held note is shaken aga
 
 The **pitch wheel** bends the held notes of every module, two semitones either way at first. The settings button of the module changes the range or switches the bend off. A fretted string gets tighter, a violin or sarod string and a flute get shorter. A sitar and a guzheng keep their own reach, upwards only.
 
-The **modulation wheel** (CC 1) adds a vibrato to the held notes, unless a knob has learned it.
+The **modulation wheel** (CC 1) adds a vibrato to the held notes, or blows harder into a [flute](#flutes), unless a knob has learned it.
 
 **Aftertouch**, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
 
@@ -382,7 +387,8 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Ghungroo      | One short note for each step of the dancer.                                                                                                                   |
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
-| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and turn Breath Noise. Overlapping keys play legato. |
+| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and push the modulation wheel until the note leaps, then let it come back. Overlapping keys play legato. |
+| Storm Flute, Giant Bamboo, Ice Flute, Paper Flute | Flutes that nobody has carved. Open the Blow page: all that makes them is there. Play Giant Bamboo and Paper Flute below C4. |
 | Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. Start transport and a tanpura joins them. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
 

@@ -335,6 +335,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drums/LoadedHead.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drums/JingleCluster.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Flutes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/GluedFilm.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drums/Drums.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/BowExciter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/ContactModel.cpp

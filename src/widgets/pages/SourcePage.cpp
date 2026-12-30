@@ -3,6 +3,9 @@
 #include "widgets/pages/SourcePage.h"
 #include "core/strings/PluckConstants.hpp"
 #include "core/drums/ShakeConstants.hpp"
+#include "core/winds/BreathKnobs.hpp"
+#include "core/winds/Flutes.h"
+#include "core/winds/FluteConstants.hpp"
 #include "core/winds/VocalConstants.hpp"
 #include "models/bodies/ExciterType.hpp"
 #include "models/bodies/ModuleGeom.hpp"
@@ -10,19 +13,25 @@
 
 SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m), exciter(watched.exciter())
 {
-	section(nameOf(exciter));
+	section(nameOf(exciter), exciter == instrument::ExciterBlow ? 3 : 2);
 	if (exciter == instrument::ExciterPluck)
 		makePluck();
 	else if (exciter == instrument::ExciterVoice)
 		makeVoice();
+	else if (exciter == instrument::ExciterBlow)
+		makeBlow();
 	else
 		makeShake();
 	refresh();
 }
 
-bool SourcePage::has(int id) { return id == instrument::ExciterPluck || id == instrument::ExciterShake || id == instrument::ExciterVoice; }
+bool SourcePage::has(const ModuleControlWatcher &watched)
+{
+	const int id = watched.exciter();
+	return id == instrument::ExciterPluck || id == instrument::ExciterShake || id == instrument::ExciterVoice || watched.isPipe();
+}
 
-juce::String SourcePage::nameOf(int id) { return id == instrument::ExciterPluck ? "Pluck" : id == instrument::ExciterShake ? "Shake" : "Voice"; }
+juce::String SourcePage::nameOf(int id) { return id == instrument::ExciterPluck ? "Pluck" : id == instrument::ExciterShake ? "Shake" : id == instrument::ExciterBlow ? "Blow" : "Voice"; }
 
 void SourcePage::makePluck()
 {
@@ -52,6 +61,30 @@ void SourcePage::makeShake()
 	say(0, "The shaking lasts as long as the note is held. On a note value, the shakes land on the beat of the transport. Once per note plays a single shake, a little different each time.");
 	section("The shake");
 	knobs({"force", "hardness", "release"});
+}
+
+void SourcePage::makeBlow()
+{
+	using namespace instrument::flutes;
+	menu(std::make_unique<InstrumentMenu>(ui, module, PARAMETER), "Flute", "Choosing one sets every knob of this page, and the pipe with them. From there, each of them turns: any flute can become any other.");
+	wheel = &menu(WHEEL_ID, "Modulation wheel", "Breath: the wheel blows harder than the key asked for. The note swells, then leaps to its next harmonic, and comes back lower than it left.");
+	bend = &menu(PITCH_WHEEL_ID, "Pitch wheel", "Pitch bends the note. Lip opening lets more air through, or less: louder or softer, at the same speed.");
+	section("The breath");
+	knobs({"force", "hardness", LEAP_ID, PLAY[0].id, "shape", "release", VIBRATO_ID, PLAY[2].id, PLAY[3].id});
+	section("The mouthpiece");
+	knobs({JET[0].id, JET[1].id, JET[2].id, JET[3].id, JET[4].id, JET[5].id, JET[6].id, FILM_ID});
+	pipes = &toggle(PIPES_ID, "One pipe a note", "As on a panpipe: each note has a pipe of its own bore, instead of holes along a single one");
+	follow(PARAMETER);
+}
+
+void SourcePage::refreshBlow()
+{
+	const bool flute = instrument::Flutes::is(watcher.body(), exciter, read(instrument::flutes::PARAMETER));
+	for (auto *part : std::initializer_list<juce::Component *>{wheel, bend, pipes})
+		part->setEnabled(flute);
+	say(0, flute ? "The key strikes the note, then the breath is alive: with the modulation wheel, or a breath controller, the artist blows harder. Hard Keys Leap gives that leap to the keys struck the hardest."
+				 : "Bellows blow an organ pipe, always the same way. A flute from the list has a mouth, and everything under it.");
+	repaint();
 }
 
 void SourcePage::refreshPluck()
@@ -89,4 +122,6 @@ void SourcePage::refresh()
 		refreshPluck();
 	if (air != nullptr)
 		refreshVoice();
+	if (wheel != nullptr)
+		refreshBlow();
 }

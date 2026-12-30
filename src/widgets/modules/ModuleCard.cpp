@@ -5,6 +5,7 @@
 #include "core/feel/FeelConstants.hpp"
 #include "core/modules/ModuleInstrument.h"
 #include "core/mix/MixerConstants.hpp"
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/MouthConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
 #include "core/strings/bridge/StringBridgeConstants.hpp"
@@ -21,7 +22,7 @@ namespace
 	constexpr int BODY_MIN = 84, BODY_FULL = 150, BODY_MAX = 240; // px; further rows of knobs leave the body its full height
 	constexpr int MODES_TOP = HEAD - 2, MODES_GAP = 4, FOOT = 24; // px, from under the switch to the note written at the foot
 	// Its level and its place, then those that are heard on this body, as many as there is room for, the first ones first; Focus has them all.
-	constexpr const char *KNOBS[] = {instrument::mixer::GAIN_ID, "pan", "distance", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", "pitch",
+	constexpr const char *KNOBS[] = {instrument::mixer::GAIN_ID, "pan", "distance", "size", "thickness", "tension", "shape", instrument::vocal::HARMONIC_ID, "pos", "force", "hardness", instrument::flutes::PLAY[0].id, instrument::flutes::VIBRATO_ID, "pitch",
 									 "loss", "release", "tilt", "pickup", "detune", "key_spread"};
 	std::vector<std::string> knobSuffixes()
 	{
@@ -98,7 +99,7 @@ void ModuleCard::refresh()
 {
 	const bool off = watcher.bodyOff();
 	settings.setVisible(!off);
-	source.setVisible(!off && SourcePage::has(watcher.exciter()));
+	source.setVisible(!off && SourcePage::has(watcher));
 	source.setButtonText(SourcePage::nameOf(watcher.exciter()));
 	for (auto *route : std::initializer_list<juce::Component *>{&keys, &steps, &pitch, &feel, &player})
 		route->setVisible(!off);

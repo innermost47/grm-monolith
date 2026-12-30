@@ -73,6 +73,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/drums/JingleTest.cpp
     cases/strings/GuzhengTest.cpp
     cases/strings/SarodTest.cpp
+    cases/winds/BreathPlayTest.cpp
     cases/winds/FluteTest.cpp
     cases/room/PresetRoomTest.cpp
     cases/modules/ModulePowerTest.cpp
@@ -271,6 +272,7 @@ grm_add_editor_test(keys/KeysUi)
 grm_add_editor_test(shell/PagesUi)
 grm_add_editor_test(sequencer/PreviewUi)
 grm_add_editor_test(bodies/BodyPlayUi)
+grm_add_editor_test(winds/BlowUi)
 grm_add_editor_test(shell/ViewsUi)
 grm_add_editor_test(bodies/AssemblyUi)
 grm_add_editor_test(keys/HandsUi)

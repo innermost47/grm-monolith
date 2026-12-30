@@ -24,10 +24,9 @@ namespace instrument
 	double OpenTubeTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
 		const double length = SPEED_OF_SOUND / (2.0 * f0); // from one node of pressure to the other
-		const auto *flute = Flutes::of(p);
 		// Past an octave or two the holes open above the film: it stays in the middle of what still sounds.
-		const double film = flute != nullptr && flute->membraneAt > 0.0
-			? std::min((flute->membraneAt + AirColumn::endCorrection(p.thickness)) / length, 0.5) : 0.0;
+		const double film = Flutes::is(p) && p.jet.membraneAt > 0.0
+			? std::min((p.jet.membraneAt + AirColumn::endCorrection(p.thickness)) / length, 0.5) : 0.0;
 		for (int n = 1; n <= AirColumn::modes(p); ++n)
 		{
 			const double f = n * f0;

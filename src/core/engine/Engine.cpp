@@ -476,6 +476,13 @@ namespace instrument
 		setSeatHands(&HandControls::vibrato, turned, modules);
 	}
 
+	void Engine::setBreath(double blown, unsigned modules)
+	{
+		const double now = std::min(blown, 1.0);
+		voices.applyBreath(now, modules);
+		setSeatHands(&HandControls::blown, now, modules);
+	}
+
 	void Engine::restHands(unsigned modules)
 	{
 		if (feel)
@@ -485,6 +492,7 @@ namespace instrument
 		}
 		setPitchWheel(meend::WHEEL_CENTRE, modules);
 		setModulationWheel(0.0, modules);
+		setBreath(-1.0, modules);
 		setPressure(0.0, modules);
 		setPedalValue(0, modules);
 	}

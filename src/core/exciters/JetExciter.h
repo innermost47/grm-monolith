@@ -33,10 +33,17 @@ namespace instrument
 		float history[JET_MAX_DELAY_SAMPLES] = {};
 		bool blownByMouth = false;
 		int writeIndex = 0;
+		JetDesign made; // as it sounds: its knobs glide under a held note
 		int delaySamples = 1;
+		double lead = 0.0, leadGoal = 0.0;	 // samples: how much sooner a pushed jet reaches the edge
+		double loud = 1.0, loudGoal = 1.0;	 // what a pushed breath and wider lips give, over the note as it was struck
+		double glide = 1.0;					 // of both, over a sample
+		double turn = 0.0;					 // of the vibrato, 0 to 1
+		int since = 0, played = 0;			 // samples: from the last control, from the start of the note
+		double heardFrom(double before) const; // what the pipe was that many samples ago
 		double velocityScale = 1.0;
 		double drive = 0.0;
-		double edge = 1.0, offset = 0.0; // see FluteSpec
+		double edge = 1.0, offset = 0.0; // see JetDesign
 		double centring = 0.0, centringStep = 0.0;
 		// The jet's instability amplifies the fundamental and lets the harmonics pass by: two poles at the note it
 		// speaks, whose lag is a part of the travel time.

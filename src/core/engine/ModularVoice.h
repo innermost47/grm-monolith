@@ -7,7 +7,7 @@
 #include <utility>
 #include "core/piano/LidFilter.h"
 #include "core/bodies/Bell.h"
-#include "core/winds/PipeMembrane.h"
+#include "core/winds/GluedFilm.h"
 #include "core/drums/HeadRadiation.h"
 #include "core/engine/CoreConstants.hpp"
 #include "core/gestures/GesturePlayer.h"
@@ -230,7 +230,7 @@ namespace instrument
 
 		ResonatorBank bodies[NUM_MODULES];
 		Bell bells[NUM_MODULES]; // of the bores that lips blow into
-		PipeMembrane film[NUM_MODULES];
+		GluedFilm film[NUM_MODULES];
 		HeadRadiation headAir[NUM_MODULES];
 		SympatheticCoupling sympathy;
 		Answers answers = Answers::Here;

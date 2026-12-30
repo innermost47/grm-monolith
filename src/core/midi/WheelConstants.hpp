@@ -15,5 +15,6 @@ namespace instrument::wheels
 
 	// The modulation wheel adds a vibrato on the held notes, unless it has been learned by a knob.
 	constexpr int MODULATION = 1; // MIDI controller
+	constexpr int BREATH = 2;	  // MIDI controller: what is blown into it is the breath of a flute
 	constexpr double VIBRATO_HZ = 5.5, VIBRATO_SEMITONES = 0.5; // the usual rate of a singer or a string player, at most a quarter tone each way
 }

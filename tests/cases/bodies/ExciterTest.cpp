@@ -360,7 +360,9 @@ namespace grmtest
 				ExcitationContext c;
 				c.sampleRate = RATE;
 				c.frequency = c.lipFrequency = flute != nullptr ? 440.0 : DRONE_HZ;
-				c.flute = flute;
+				c.flute = flute != nullptr;
+				if (c.flute)
+					c.jet = flute->jet;
 				c.breathing = habit;
 								exciter.noteOn(c);
 				int silent = 0, breaths = 0;

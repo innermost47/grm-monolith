@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/winds/Flutes.h"
+#include <algorithm>
+#include <cmath>
 #include "core/engine/CoreConstants.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/tuning/Tuning.h"
@@ -8,10 +10,36 @@
 
 namespace instrument
 {
-	const FluteSpec *Flutes::of(int geom, int exciter, int flute)
+	bool Flutes::is(int geom, int exciter, int flute)
 	{
 		const bool pipe = geom == GEOM_OPEN_TUBE || geom == GEOM_CLOSED_TUBE;
-		return pipe && exciter == ExciterBlow && flute > FluteFree && flute < FluteCount ? &flutes::SPECS[flute] : nullptr;
+		return pipe && exciter == ExciterBlow && flute > FluteFree && flute < FluteCount;
+	}
+
+	double Flutes::leap(const BodyModuleParams &params, double velocity)
+	{
+		const double share = params.blow.leap, from = 1.0 - share, least = flutes::LEAPS_FROM[params.geom == GEOM_CLOSED_TUBE], most = flutes::LEAPS_TO[params.geom == GEOM_CLOSED_TUBE];
+		if (share <= 0.0 || velocity < from)
+			return 0.0;
+		return least + (most - least) * (std::min(velocity, 1.0) - from) / share;
+	}
+
+	double Flutes::push(const BodyModuleParams &params, const HandControls &hand, double velocity)
+	{
+		const auto &blow = params.blow;
+		const double wheel = blow.wheelBlows ? hand.vibrato : 0.0;
+		return 1.0 + flutes::HARDEST_BREATH * std::min(1.0, leap(params, velocity) + wheel + std::max(0.0, 2.0 * hand.blown - 1.0));
+	}
+
+	double Flutes::opening(const BodyModuleParams &params, const HandControls &hand, double velocity)
+	{
+		const auto &blow = params.blow;
+		const double lips = std::clamp(blow.lips + (blow.wheelOpens ? 0.5 * hand.wheel : 0.0), 0.0, 1.0);
+		// Half of a breath controller is the breath the note asks for. Under it the lips close and the jet keeps its speed: a player holds
+		// the pressure to the note and makes it softer with the opening (Fletcher, 1975).
+		const double blown = hand.blown < 0.0 ? 1.0 : std::min(1.0, 2.0 * hand.blown);
+		// Whoever aims at a harmonic narrows the lips as the jet speeds up: it is higher before it is louder (estimate).
+		return blown * blown / (1.0 + flutes::HARDEST_BREATH * leap(params, velocity)) * std::exp2(flutes::LIP_OCTAVES * (2.0 * lips - 1.0));
 	}
 
 	double Flutes::length(const FluteSpec &spec)
@@ -20,9 +48,9 @@ namespace instrument
 		return SPEED_OF_SOUND / ((openEnds == 2 ? 2.0 : 4.0) * Tuning::noteFrequency(spec.lowest)) - openEnds * AirColumn::endCorrection(spec.bore);
 	}
 
-	ScalingLaw Flutes::scaling(const FluteSpec &spec, ScalingLaw law)
+	ScalingLaw Flutes::scaling(const BodyModuleParams &params, ScalingLaw law)
 	{
-		law.thickness = spec.boreExponent == 0.0 ? DimensionScaling::pinned() : DimensionScaling::scaled(spec.boreExponent, SCALING_TUBE_BORE_SPREAD);
+		law.thickness = params.jet.pipes ? DimensionScaling::scaled(flutes::PIPE_EXPONENT, SCALING_TUBE_BORE_SPREAD) : DimensionScaling::pinned();
 		// Past the top of its range, a pipe must stay slimmer than its wave.
 		law.thickness.ceiling = flutes::WIDEST_BORE * SPEED_OF_SOUND;
 		return law;

@@ -23,6 +23,7 @@ namespace instrument::flutes
 	// A strong breath drives the jet further past saturation than a soft one: louder is brighter (estimate).
 	constexpr double EDGE_SOFT = 0.6, EDGE_LOUD = 1.5;
 	constexpr double BREATH_RANGE = 8.0;		 // the breath knob multiplies or divides the turbulence by up to this
+	constexpr double PIPE_EXPONENT = -0.43;		 // the bore of a panpipe against its note (Fletcher, below)
 	constexpr double WIDEST_BORE = 0.1;			 // radius over the wavelength, above three octaves for all of them
 	// The film of the dizi: mass, resistance and resonance fitted on a real one (Luan et al., arXiv:2409.04853v2,
 	// section III.4), over a hole of 7.8 mm.
@@ -38,6 +39,18 @@ namespace instrument::flutes
 	constexpr double LOUD_PRESSURE = 2000.0; // Pa
 	constexpr double LOUD_SWING = 6.0;
 	constexpr double NEUTRAL_BREATH = 0.5;
+	// From the breath a note asks for to the hardest one: the jet goes that much faster on top. Harmonic n speaks around n times the speed.
+	constexpr double HARDEST_BREATH = 2.0;
+	// From the usual opening of the lips to the widest, or to the smallest: octaves of air (estimate).
+	constexpr double LIP_OCTAVES = 1.5;
+	constexpr double LEAPS_FROM[] = {0.65, 0.85}, LEAPS_TO[] = {0.85, 1.0}; // shares of that way where a struck leap starts and ends, to the octave of an open pipe and the twelfth of a closed one (measured)
+	constexpr double BREATH_GLIDE = 0.004; // s, over the steps of the controls
+	constexpr double FAINTEST = 1e-4;	   // of what a note is blown with
+	constexpr double KNOB_GLIDE = 0.012;   // s, for a knob of the jet under a held note
+	constexpr double ARRIVED = 1e-5;	   // of the knob's travel
+	constexpr double FILM_GLIDE = 0.03, FILM_FADE = 0.02; // s, for a film to slide along its pipe, twice over, and to be glued or taken off
+	constexpr double FILM_ARRIVED = 1e-6;				  // m
+	constexpr double VIBRATO_COMES = 0.5;  // s, for a vibrato to reach its depth (estimate)
 	constexpr double FORCE = 12.0; // the breath knob a flute starts from
 
 	// Measured or published: the concert flute's 19 mm bore (Fletcher & Rossing), a survey of G4 Native American
@@ -49,16 +62,16 @@ namespace instrument::flutes
 	// arXiv:2409.04853v2, table 1); its jet is an estimate.
 	constexpr FluteSpec SPECS[FluteCount] = {
 		{"Organ pipe"},
-		{"Concert flute", GEOM_OPEN_TUBE, 60, 0.0095, 0.0, 0.008, 0.0010, 0.30, 1.10, 0.30, 0.8, 0.045},
-		{"Alto recorder", GEOM_OPEN_TUBE, 65, 0.0085, 0.0, 0.004, 0.0010, 0.12, 0.75, 0.08, 1.5, 0.020},
-		{"Native American flute", GEOM_OPEN_TUBE, 67, 0.0109, 0.0, 0.005, 0.0012, 0.15, 0.65, 0.35, 1.5, 0.035},
-		{"Bansuri", GEOM_OPEN_TUBE, 64, 0.0100, 0.0, 0.009, 0.0012, 0.35, 0.90, 0.70, 0.8, 0.060},
-		{"Quena", GEOM_OPEN_TUBE, 67, 0.0090, 0.0, 0.007, 0.0010, 0.45, 1.25, 0.90, 1.5, 0.030},
-		{"Shakuhachi", GEOM_OPEN_TUBE, 62, 0.0095, 0.0, 0.009, 0.0012, 0.50, 1.30, 1.40, 2.0, 0.050},
-		{"Ney", GEOM_OPEN_TUBE, 62, 0.0080, 0.0, 0.011, 0.0015, 0.60, 1.20, 2.20, 1.2, 0.070},
-		{"Xiao", GEOM_OPEN_TUBE, 62, 0.0085, 0.0, 0.008, 0.0012, 0.30, 0.80, 0.60, 1.0, 0.070},
-		{"Pan flute", GEOM_CLOSED_TUBE, 67, 0.0065, -0.43, 0.010, 0.0010, 0.40, 1.10, 1.10, 2.5, 0.025},
-		{"Dizi", GEOM_OPEN_TUBE, 72, 0.0065, 0.0, 0.006, 0.0010, 0.35, 1.20, 0.50, 1.2, 0.035, 0.0744},
+		{"Concert flute", GEOM_OPEN_TUBE, 60, 0.0095, {0.008, 0.0010, 0.30, 1.10, 0.30, 0.8, 0.045}},
+		{"Alto recorder", GEOM_OPEN_TUBE, 65, 0.0085, {0.004, 0.0010, 0.12, 0.75, 0.08, 1.5, 0.020}},
+		{"Native American flute", GEOM_OPEN_TUBE, 67, 0.0109, {0.005, 0.0012, 0.15, 0.65, 0.35, 1.5, 0.035}},
+		{"Bansuri", GEOM_OPEN_TUBE, 64, 0.0100, {0.009, 0.0012, 0.35, 0.90, 0.70, 0.8, 0.060}},
+		{"Quena", GEOM_OPEN_TUBE, 67, 0.0090, {0.007, 0.0010, 0.45, 1.25, 0.90, 1.5, 0.030}},
+		{"Shakuhachi", GEOM_OPEN_TUBE, 62, 0.0095, {0.009, 0.0012, 0.50, 1.30, 1.40, 2.0, 0.050}},
+		{"Ney", GEOM_OPEN_TUBE, 62, 0.0080, {0.011, 0.0015, 0.60, 1.20, 2.20, 1.2, 0.070}},
+		{"Xiao", GEOM_OPEN_TUBE, 62, 0.0085, {0.008, 0.0012, 0.30, 0.80, 0.60, 1.0, 0.070}},
+		{"Pan flute", GEOM_CLOSED_TUBE, 67, 0.0065, {0.010, 0.0010, 0.40, 1.10, 1.10, 2.5, 0.025, 0.0, true}},
+		{"Dizi", GEOM_OPEN_TUBE, 72, 0.0065, {0.006, 0.0010, 0.35, 1.20, 0.50, 1.2, 0.035, 0.0744}},
 	};
 	static_assert(std::size(SPECS) == FluteCount);
 }

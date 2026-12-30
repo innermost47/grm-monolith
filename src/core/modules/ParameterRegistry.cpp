@@ -8,6 +8,7 @@
 #include "core/feel/MirrorConstants.hpp"
 #include "core/feel/answer/ExchangeConstants.hpp"
 #include "core/feel/answer/TimingConstants.hpp"
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/mix/InputConstants.hpp"
@@ -208,6 +209,29 @@ namespace instrument
 		}
 
 		// How each pad of a drum is struck, besides its stroke, its place and its force.
+		template <class Holder>
+		void addKnob(std::vector<ParamDef> &p, const std::string &prefix, const flutes::Knob<Holder> &knob)
+		{
+			const float usual = static_cast<float>(Holder{}.*knob.value * knob.shown);
+			p.push_back((knob.logarithmic ? ParamDef::LogFloat : ParamDef::Float)(prefix + knob.id, knob.name, knob.least, knob.most, usual, knob.unit));
+		}
+
+		// How a flute is made, and how it is blown.
+		void addBreath(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				for (const auto &knob : flutes::JET)
+					addKnob(p, prefix, knob);
+				p.push_back(ParamDef::Bool(prefix + flutes::PIPES_ID, "One Pipe A Note", false));
+				for (const auto &knob : flutes::PLAY)
+					addKnob(p, prefix, knob);
+				p.push_back(ParamDef::Menu(prefix + flutes::WHEEL_ID, "Modulation Wheel", {std::begin(flutes::WHEELS), std::end(flutes::WHEELS)}, 1));
+				p.push_back(ParamDef::Menu(prefix + flutes::PITCH_WHEEL_ID, "Pitch Wheel Moves", {std::begin(flutes::PITCH_WHEELS), std::end(flutes::PITCH_WHEELS)}));
+			}
+		}
+
 		void addPadBlows(std::vector<ParamDef> &p)
 		{
 			for (int m = 0; m < NUM_MODULES; ++m)
@@ -691,6 +715,7 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + exchange::ID, "Feel Answers", 0.0f, 1.0f, exchange::SHARE, ""));
 				p.back().session = true;
 			}
+			addBreath(p);
 			return p;
 		}();
 

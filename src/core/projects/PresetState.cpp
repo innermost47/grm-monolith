@@ -3,6 +3,8 @@
 #include "core/projects/PresetState.h"
 #include "core/engine/CoreConstants.hpp"
 #include "core/gestures/GestureConstants.hpp"
+#include "core/winds/BreathKnobs.hpp"
+#include "core/winds/FluteConstants.hpp"
 #include "core/winds/VocalConstants.hpp"
 #include "core/winds/MouthConstants.hpp"
 #include "core/tuning/TemperamentConstants.hpp"
@@ -29,6 +31,23 @@ namespace instrument
 					return vocal::Legacy;
 			}
 			return definition.defaultValue;
+		}
+
+		// A flute saved while its list held what it is made of: that goes to its knobs, and its wheel does what it did.
+		void openFlutes(SavedParameters &sound)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const juce::String prefix(ParameterRegistry::modulePrefix(m));
+				if (sound.find(prefix + flutes::PIPES_ID) != nullptr)
+					continue;
+				const auto &jet = flutes::SPECS[juce::jlimit(0, FluteCount - 1, juce::roundToInt(sound.value(prefix + flutes::PARAMETER, FluteFree)))].jet;
+				for (const auto &knob : flutes::JET)
+					sound.add(prefix + knob.id, jet.*knob.value * knob.shown);
+				sound.add(prefix + flutes::PIPES_ID, jet.pipes);
+				if (sound.find(prefix + flutes::WHEEL_ID) == nullptr)
+					sound.add(prefix + flutes::WHEEL_ID, 0.0);
+			}
 		}
 
 		// The one scale the plugin had goes to each module, counted from C as it was.
@@ -147,6 +166,7 @@ namespace instrument
 			shiftLfoTargets(sound, mouth::of(t).id, t);
 		shiftLfoTargets(sound, LIPS_SHUT_ID, LfoShut);
 		openMouths(sound);
+		openFlutes(sound);
 		shareScale(sound);
 		raiseSilentModules(sound);
 		fillMissing(sound);

@@ -3,6 +3,7 @@
 #include "support/stage/ChangeScenes.h"
 #include <algorithm>
 #include "core/drums/DrumConstants.hpp"
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/modules/ModuleControls.h"
@@ -118,6 +119,7 @@ namespace grmtest
 		context.body = read(body::KIND_ID);
 		context.table = read(body::WOOD_ID);
 		context.carrier = read(body::CARRIER_ID);
+		context.vibrato = valueOf(scene.sound, knob.id.substr(0, 3) + flutes::VIBRATO_ID) > 0.0f;
 		return ModuleControls::view(knob.id.substr(3), context).heard;
 	}
 }

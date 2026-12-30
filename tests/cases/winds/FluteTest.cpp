@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+#include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/winds/Flutes.h"
 #include "core/engine/ModularVoice.h"
@@ -45,6 +46,9 @@ namespace grmtest
 			set("pos", PARAM_POSITION_MIN);
 			set("pickup", spec.geom == GEOM_CLOSED_TUBE ? PARAM_POSITION_MAX : PARAM_POSITION_MIN);
 			set("force", flutes::FORCE);
+			for (const auto &knob : flutes::JET)
+				set(knob.id, spec.jet.*knob.value * knob.shown);
+			set(flutes::PIPES_ID, spec.jet.pipes);
 			settings.values.at("m2_geom") = GEOM_OFF;
 			return NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, model);
 		}
@@ -182,7 +186,7 @@ namespace grmtest
 		const auto brightness = [&](int jet, double velocity)
 		{
 			solve(FluteDizi, *model, 0.0);
-			model->modules[0].flute = jet;
+			model->modules[0].jet = flutes::SPECS[jet].jet;
 			const double hz = Tuning::noteFrequency(74);
 			voice->start(*model, 74, velocity, DEFAULT_SAMPLE_RATE);
 			listen(*voice, *model, 0.4);
