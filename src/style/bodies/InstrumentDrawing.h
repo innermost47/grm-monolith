@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../BodySketch.h"
-#include "InstrumentPlan.h"
-#include "Strand.h"
+#include "style/BodySketch.h"
+#include "style/bodies/InstrumentPlan.h"
+#include "style/bodies/Strand.h"
 
 // A string on the body of an instrument: seen from above, then cut through under its bridge when there is room for it. Pulling
 // its wood, its bone or its strings turns the knobs that size them.

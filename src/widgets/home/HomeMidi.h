@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../UiContext.h"
-#include "HomeRows.h"
+#include "widgets/shell/UiContext.h"
+#include "widgets/home/HomeRows.h"
 
 // The MIDI devices the standalone listens to, and the controls they have learned.
 class HomeMidi final : public HomeRows

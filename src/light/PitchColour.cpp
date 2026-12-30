@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "PitchColour.h"
+#include "light/PitchColour.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include "../core/CoreConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
 
 namespace instrument::light
 {

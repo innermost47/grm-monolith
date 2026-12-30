@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "DrumPage.h"
-#include "../../PluginProcessor.h"
-#include "../../models/DrumId.hpp"
-#include "../../models/ExciterType.hpp"
+#include "widgets/pages/DrumPage.h"
+#include "PluginProcessor.h"
+#include "models/drums/DrumId.hpp"
+#include "models/bodies/ExciterType.hpp"
 
 DrumPage::DrumPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
 {

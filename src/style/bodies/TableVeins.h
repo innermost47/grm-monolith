@@ -3,8 +3,8 @@
 #pragma once
 #include <functional>
 #include <vector>
-#include "../../models/TableRelief.hpp"
-#include "InstrumentPlan.h"
+#include "models/strings/TableRelief.hpp"
+#include "style/bodies/InstrumentPlan.h"
 
 // The lines that the matter of a table is made of: the veins of a wood along the strings, the rings of a skin around its
 // middle. The table pushes them aside where it moves, as far as it stands high, like the strings above it.

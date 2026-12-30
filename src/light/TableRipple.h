@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../models/TableRelief.hpp"
-#include "LightBoard.h"
+#include "models/strings/TableRelief.hpp"
+#include "light/LightBoard.h"
 
 namespace instrument::light
 {

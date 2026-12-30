@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "models/StepTouch.hpp"
+#include "models/sequencer/StepTouch.hpp"
 
 namespace grmtest
 {

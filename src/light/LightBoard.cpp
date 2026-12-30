@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "LightBoard.h"
+#include "light/LightBoard.h"
 #include <algorithm>
 #include <cmath>
-#include "../core/topologies/TopologyRegistry.h"
+#include "core/bodies/topologies/TopologyRegistry.h"
 
 namespace instrument::light
 {

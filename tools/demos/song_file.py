@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
 """Writes a demo song (assets/demos/*.grmdemo): an instrument of a factory preset for each module, what changes on it, the
-room, and one phrase for each track. Read by src/core/DemoSongs.cpp."""
+room, and one phrase for each track. Read by src/core/projects/DemoSongs.cpp."""
 import os
 import sys
 import xml.etree.ElementTree as ET

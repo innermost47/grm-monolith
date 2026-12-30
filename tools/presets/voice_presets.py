@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""Factory presets of the singers in src/core/VocalConstants.hpp.
+"""Factory presets of the singers in src/core/winds/VocalConstants.hpp.
 
 Usage: python tools/presets/voice_presets.py
 A parameter a preset leaves out takes its default when the preset is loaded.
@@ -19,7 +19,7 @@ ORGANS = ["jaw", "tongue", "height", "lips", "larynx", "velum"]
 REST = [0.367, 0.212, 0.346, 0.799, 0.584, 0.0]  # MouthGesture.hpp
 SINGERS = ["Man", "Woman", "Child"]
 
-with open(os.path.join(ROOT, "src", "core", "VocalConstants.hpp"), encoding="utf-8") as f:
+with open(os.path.join(ROOT, "src", "core", "winds", "VocalConstants.hpp"), encoding="utf-8") as f:
     LENGTHS = [float(v) for v in re.search(r"TRACT_LENGTHS\[SINGER_COUNT\] = \{(.*?)\}", f.read()).group(1).split(",")]
 
 

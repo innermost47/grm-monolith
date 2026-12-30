@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomeMidi.h"
-#include "../Deletion.h"
-#include "../LastKeyLabel.h"
-#include "../MidiRouteChoice.h"
-#include "../../PluginProcessor.h"
+#include "widgets/home/HomeMidi.h"
+#include "widgets/shell/Deletion.h"
+#include "widgets/keys/LastKeyLabel.h"
+#include "widgets/keys/MidiRouteChoice.h"
+#include "PluginProcessor.h"
 
 HomeMidi::HomeMidi(UiContext &context) : ui(context), processor(context.processor)
 {

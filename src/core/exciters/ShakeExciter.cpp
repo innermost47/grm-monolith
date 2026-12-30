@@ -3,8 +3,8 @@
 #include "core/exciters/ShakeExciter.h"
 #include <algorithm>
 #include <cmath>
-#include "core/CoreConstants.hpp"
-#include "core/ShakeConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "core/drums/ShakeConstants.hpp"
 
 namespace instrument
 {

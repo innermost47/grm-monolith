@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "DemoLine.h"
-#include "../../models/ui.hpp"
+#include "widgets/home/DemoLine.h"
+#include "models/window/ui.hpp"
 
 namespace
 {

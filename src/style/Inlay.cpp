@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "Inlay.h"
+#include "style/Inlay.h"
 #include <cmath>
 #include <vector>
-#include "../models/ui.hpp"
+#include "models/window/ui.hpp"
 
 namespace
 {

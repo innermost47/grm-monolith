@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "BodyDrawings.h"
+#include "style/bodies/BodyDrawings.h"
 #include <cmath>
-#include "../../core/MouthConstants.hpp"
+#include "core/winds/MouthConstants.hpp"
 
 using namespace sketch;
 

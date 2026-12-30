@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "InstrumentDrawing.h"
+#include "style/bodies/InstrumentDrawing.h"
 #include <algorithm>
 #include <cmath>
-#include "../../core/BodyConstants.hpp"
-#include "../../core/StringLayoutConstants.hpp"
-#include "../../models/ui.hpp"
-#include "../Textures.h"
-#include "BodyDrawings.h"
-#include "TableVeins.h"
+#include "core/bodies/BodyConstants.hpp"
+#include "core/strings/StringLayoutConstants.hpp"
+#include "models/window/ui.hpp"
+#include "style/Textures.h"
+#include "style/bodies/BodyDrawings.h"
+#include "style/bodies/TableVeins.h"
 
 using namespace sketch;
 

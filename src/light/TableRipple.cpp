@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "TableRipple.h"
+#include "light/TableRipple.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

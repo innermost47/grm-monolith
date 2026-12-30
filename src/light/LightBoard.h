@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include "../core/CoreConstants.hpp"
-#include "../models/SolvedBodies.hpp"
-#include "../models/SoundLight.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "models/bodies/SolvedBodies.hpp"
+#include "models/light/SoundLight.hpp"
 
 namespace instrument::light
 {

@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/StrikeExciter.h"
 #include <cmath>
-#include "core/CoreConstants.hpp"
-#include "core/DrumConstants.hpp"
-#include "core/HammerConstants.hpp"
-#include "core/HandConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "core/drums/DrumConstants.hpp"
+#include "core/piano/HammerConstants.hpp"
+#include "core/drums/HandConstants.hpp"
 #include "core/exciters/ContactModel.h"
 
 namespace instrument

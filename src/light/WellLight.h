@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "LightBoard.h"
+#include "light/LightBoard.h"
 
 namespace instrument::light
 {

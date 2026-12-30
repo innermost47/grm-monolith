@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include <array>
+#include <optional>
+#include "models/midi/Voicing.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "models/gestures/LfoTarget.hpp"
+#include "models/rolls/NoteFade.hpp"
+
+namespace instrument
+{
+	// What a phrase does not hold and its notes depend on: where the knobs of the track stand, how its body fades, the tempo.
+	struct NoteVoice
+	{
+		std::array<std::optional<float>, LfoRateBase> rest; // travel of each knob; none when it is not heard
+		std::array<NoteFade, MIDI_KEY_COUNT> fades{};
+		bool struck = false; // what plays it is done as soon as it has struck
+		double secondsPerQuarter = 0.5;
+		Voicing mode = Voicing::Poly;
+		int group(int key) const
+		{
+			if (mode == Voicing::Mono || mode == Voicing::MonoLegato)
+				return 0;
+			const int slot = fades[static_cast<std::size_t>(key)].group;
+			return mode == Voicing::Poly ? -1 : slot;
+		}
+		bool operator==(const NoteVoice &o) const { return mode == o.mode && rest == o.rest && fades == o.fades && struck == o.struck && secondsPerQuarter == o.secondsPerQuarter; }
+	};
+}

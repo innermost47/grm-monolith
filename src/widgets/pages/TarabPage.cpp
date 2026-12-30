@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "TarabPage.h"
-#include "../../core/TarabTuning.h"
-#include "../KnobTexts.h"
+#include "widgets/pages/TarabPage.h"
+#include "core/strings/sympathetic/TarabTuning.h"
+#include "widgets/knobs/KnobTexts.h"
 
 using namespace instrument;
 

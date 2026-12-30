@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "RecentLine.h"
-#include "../../models/ui.hpp"
+#include "widgets/home/RecentLine.h"
+#include "models/window/ui.hpp"
 
 RecentLine::RecentLine(instrument::RecentProject one) : juce::Button(one.file.getFileNameWithoutExtension()), project(std::move(one))
 {

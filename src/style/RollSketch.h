@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../models/RollKind.hpp"
+#include "models/rolls/RollKind.hpp"
 
 // What a way of writing looks like, in small.
 class RollSketch

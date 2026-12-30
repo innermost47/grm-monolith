@@ -5,7 +5,7 @@
 #include <cmath>
 #include "core/player/BreathConstants.hpp"
 #include <iterator>
-#include "core/FluteConstants.hpp"
+#include "core/winds/FluteConstants.hpp"
 
 namespace instrument
 {

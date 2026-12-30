@@ -5,8 +5,8 @@
 #include <cmath>
 #include "core/player/BreathConstants.hpp"
 #include "core/player/LipAnatomy.hpp"
-#include "core/player/SingerAirways.h"
-#include "models/MouthGesture.hpp"
+#include "core/player/voice/SingerAirways.h"
+#include "models/winds/MouthGesture.hpp"
 
 namespace instrument
 {

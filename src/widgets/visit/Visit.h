@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <functional>
-#include "../HeldKey.h"
-#include "../SongStart.h"
-#include "../UiContext.h"
-#include "VisitCard.h"
+#include "widgets/keys/HeldKey.h"
+#include "widgets/projects/SongStart.h"
+#include "widgets/shell/UiContext.h"
+#include "widgets/visit/VisitCard.h"
 
 // The first visit, over the real window: a dark veil, one light that goes from place to place, a few words at each, then the seat.
 // What it lights can be touched where that leads nowhere else. It writes nothing in the project, and gives the view back as it was.

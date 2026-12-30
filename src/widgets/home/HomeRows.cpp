@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomeRows.h"
-#include "../../models/ui.hpp"
-#include "../../style/MenuPlace.h"
+#include "widgets/home/HomeRows.h"
+#include "models/window/ui.hpp"
+#include "style/MenuPlace.h"
 
 void HomeRows::clear()
 {

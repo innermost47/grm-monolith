@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "BrushArc.h"
+#include "style/BrushArc.h"
 #include <cmath>
 
 namespace

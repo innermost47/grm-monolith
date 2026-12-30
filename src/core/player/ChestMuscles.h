@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "models/Physique.hpp"
+#include "models/winds/Physique.hpp"
 
 namespace instrument
 {

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/player/Lungs.h"
-#include "models/DrivePoint.hpp"
-#include "models/ExcitationContext.hpp"
+#include "models/bodies/DrivePoint.hpp"
+#include "models/bodies/ExcitationContext.hpp"
 
 namespace instrument
 {

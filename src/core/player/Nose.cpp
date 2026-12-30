@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/player/Nose.h"
 #include <cmath>
-#include "core/CoreConstants.hpp"
-#include "core/player/SingerAirways.h"
+#include "core/engine/CoreConstants.hpp"
+#include "core/player/voice/SingerAirways.h"
 
 namespace instrument
 {

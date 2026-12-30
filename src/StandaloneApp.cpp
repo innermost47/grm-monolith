@@ -3,9 +3,9 @@
 #include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
 #include "StandaloneWindow.h"
-#include "core/AppFolders.h"
-#include "core/Identity.hpp"
-#include "core/ProjectManager.h"
+#include "core/projects/AppFolders.h"
+#include "core/projects/Identity.hpp"
+#include "core/projects/ProjectManager.h"
 
 // Keep JUCE's settings location and route both the window close button and system quit through the editor.
 class StandaloneApp final : public juce::JUCEApplication

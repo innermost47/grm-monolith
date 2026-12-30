@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <random>
-#include "core/CoreConstants.hpp"
-#include "core/OnePoleLowpass.h"
+#include "core/engine/CoreConstants.hpp"
+#include "core/room/OnePoleLowpass.h"
 #include "core/exciters/Exciter.h"
 #include "core/exciters/StrikePulse.h"
 #include "core/exciters/FeltHammer.h"

@@ -3,9 +3,9 @@
 #include "core/player/Embouchure.h"
 #include <algorithm>
 #include <cmath>
-#include "core/player/FoldMuscles.h"
+#include "core/player/voice/FoldMuscles.h"
 #include "core/player/LipAnatomy.hpp"
-#include "core/player/VocalAnatomy.hpp"
+#include "core/player/voice/VocalAnatomy.hpp"
 
 namespace instrument
 {

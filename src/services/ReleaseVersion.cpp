@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "ReleaseVersion.h"
+#include "services/ReleaseVersion.h"
 #include <algorithm>
 #include <vector>
-#include "ServiceConstants.hpp"
+#include "services/ServiceConstants.hpp"
 
 namespace instrument
 {

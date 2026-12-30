@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include "../models/FeelInput.hpp"
-#include "../models/FeelRange.hpp"
+#include "models/feel/FeelInput.hpp"
+#include "models/feel/FeelRange.hpp"
 
 namespace instrument::light
 {

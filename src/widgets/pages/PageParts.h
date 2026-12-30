@@ -4,7 +4,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include "../Segments.h"
+#include "widgets/knobs/Segments.h"
 
 // A page that is too short for all it holds shows it in parts: their names stand side by side at the top, one part is in sight.
 class PageParts

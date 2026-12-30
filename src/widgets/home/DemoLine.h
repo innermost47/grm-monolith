@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../../models/DemoSong.hpp"
+#include "models/projects/DemoSong.hpp"
 
 // A song to play: a click puts it in the window. What it is, what is worth opening in it, where it comes from.
 class DemoLine final : public juce::Button

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomePanel.h"
-#include "../../PluginProcessor.h"
-#include "../../core/Identity.hpp"
-#include "../../services/UpdateChecker.h"
-#include "../../style/Textures.h"
-#include "HomeAudio.h"
-#include "HomeDemos.h"
-#include "HomeDisplay.h"
-#include "HomeFolders.h"
-#include "HomeMidi.h"
-#include "HomeProjects.h"
-#include "HomeSync.h"
+#include "widgets/home/HomePanel.h"
+#include "PluginProcessor.h"
+#include "core/projects/Identity.hpp"
+#include "services/UpdateChecker.h"
+#include "style/Textures.h"
+#include "widgets/home/HomeAudio.h"
+#include "widgets/home/HomeDemos.h"
+#include "widgets/home/HomeDisplay.h"
+#include "widgets/home/HomeFolders.h"
+#include "widgets/home/HomeMidi.h"
+#include "widgets/home/HomeProjects.h"
+#include "widgets/home/HomeSync.h"
 
 namespace
 {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../../core/ProjectStarts.h"
+#include "core/projects/ProjectStarts.h"
 
 // What a new project may start from: its name, and what is in it.
 class StartCard final : public juce::Button

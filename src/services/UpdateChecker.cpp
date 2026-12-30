@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "UpdateChecker.h"
-#include "../core/Identity.hpp"
-#include "ReleaseVersion.h"
-#include "ServiceConstants.hpp"
+#include "services/UpdateChecker.h"
+#include "core/projects/Identity.hpp"
+#include "services/ReleaseVersion.h"
+#include "services/ServiceConstants.hpp"
 
 using namespace instrument;
 

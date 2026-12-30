@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "RollSketch.h"
-#include "../models/PhraseFrame.hpp"
-#include "../models/ui.hpp"
-#include "BrushStroke.h"
+#include "style/RollSketch.h"
+#include "models/rolls/PhraseFrame.hpp"
+#include "models/window/ui.hpp"
+#include "style/BrushStroke.h"
 
 namespace
 {

@@ -6,7 +6,7 @@
 #include <utility>
 #include "core/player/BreathConstants.hpp"
 #include "core/player/Physiques.hpp"
-#include "core/player/SingerAirways.h"
+#include "core/player/voice/SingerAirways.h"
 
 namespace instrument
 {

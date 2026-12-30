@@ -125,7 +125,7 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 | **Cone**        | Truncated cone closed at its narrow end, `tan(kL) = -k x1` (Fletcher 1983)                | Taper: complete cone (all harmonics) to cylinder (odd), didgeridoo in between                |
 | **Vocal Tract** | Sung, the air of the throat and mouth solved from measured shapes (Story 2008); other exciters drive the formants of Peterson & Barney (1952) | Sung, the six organs of the mouth, for a man, a woman or a child; otherwise the vowel a - e - i - o - u |
 
-* **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar, goatskin (sources in `src/core/MaterialLibrary.cpp`).
+* **Materials** with published density, Young's modulus and Poisson ratio and their spread: steel, brass, bell bronze, aluminium, glass, rosewood, spruce, nylon, Mylar, goatskin (sources in `src/core/bodies/MaterialLibrary.cpp`).
 * **Keytrack**: on, the GRM network finds, for every note, the plausible body that plays it, the way a family of real instruments spreads its range over its dimensions (measured scaling: strings, timpani, marimba bars, bells, flutes and organ pipes, saxophones); off, the body plays its own physical pitch from its size, thickness, tension and material (drums, gongs, didgeridoo).
 * **Resonance**: strike and listening points on the body's mode shapes, loss (1/Q, up to Q = 2 for a stuffed kick or a muted head) with a brightness slope, and mode doublets (**Beating**) for the split modes of drums and bells or the unison strings of a piano (air columns have no such pairs, so Beating leaves them alone). **Key Spread** independently places low and high notes across the stereo field for each module; its default is +15%, and negative values reverse the direction.
 
@@ -425,6 +425,62 @@ The songs are written by the scripts of `tools/demos`, note by note.
 ```
 
 The audio thread never allocates and never locks (checked by the test suite).
+
+### Finding your way in the code
+
+A folder is a subject, and a subject has the same name everywhere: the room is `src/core/room` (what computes it),
+`src/models/room` (its data), `src/widgets/room` (what one sees of it) and `tests/cases/room` (what checks it).
+
+| Folder of `src` | What it holds |
+|---|---|
+| `core` | the instrument: everything that is heard, and that a window never sees |
+| `models` | plain data, one struct to a file, shared by all the others |
+| `widgets` | the window: one widget to a file, and its `pages`, its `home`, the first `visit` |
+| `style` | colours, brush strokes, icons; `style/bodies` draws each body |
+| `light` | the sound read as light: petals, ornaments, colours of the pitches |
+| `services` | what speaks to the network: the update check |
+
+| Subject | What it is about |
+|---|---|
+| `engine` | the audio engine, its voices, the solver thread, what the sound costs |
+| `modules` | a module, its parameters, the instrument it is given, who plays it |
+| `bodies` | matter, vibrating modes, resonators, sympathy; `bodies/topologies` has a file for each body |
+| `exciters` | what sets a body into motion: strike, pluck, bow, jet, reed, lips, voice, shake |
+| `strings` | strings and what stops them; `strings/bridge`, and `strings/sympathetic` for tarab and chikari |
+| `piano` | hammers, dampers, soundboard |
+| `drums` | heads, shells, snares, jingles, the hand that strikes |
+| `winds` | flutes, and how a voice is solved |
+| `player` | the one who plays: lungs, mouth, nose; `player/voice` for the vocal folds |
+| `room` | reflections, reverberation; `room/absorption`, and `room/keys` for a room that changes with the key |
+| `feel` | how the instrument listens: ears, energy, pulse, figures, pace; `feel/answer` is what it plays in return |
+| `rolls` | phrases and piano rolls |
+| `sequencer` | steps, patterns, quantising; `sequencer/tracks` |
+| `scenes` | scenes, and the sound of each |
+| `gestures` | LFOs, gestures and curves that move the knobs |
+| `dice` | everything that is drawn at random |
+| `midi` | keys, controllers, clocks, routes, MIDI Learn |
+| `tuning` | scales, temperaments, tunings |
+| `mix` | mixer, outputs, audio inputs |
+| `projects` | presets, projects, sessions, the folders of the application |
+| `simd` | the loops written for each processor |
+
+In `models`, `window` is the state of the window and `light` that of the drawings. In `widgets`, `knobs` holds the
+controls that every page shares, `shell` the desk, docks and dialogs, `keys` the keyboard, `pads` the drum pads.
+
+In `tests`, `cases` checks the engine and `ui` opens the real window and plays it with a mouse and a keyboard; `cases/changes`
+turns every knob under a ringing note and listens for clicks. `support` holds what they share.
+
+**Where to begin**
+
+* **A body**: its shape in `src/core/bodies/topologies`, declared in `TopologyRegistry`; its value at the end of
+  `ModuleGeom`; what each knob means for it in `ModuleControls`; its drawing in `src/style/bodies`.
+* **An exciter**: a class in `src/core/exciters`, declared in `ExciterRack`; its value at the end of `ExciterType`; its knobs in `ModuleControls`.
+* **A knob**: at the end of `ParameterRegistry`, since sessions and MIDI Learn rely on the order; then `ModuleControls` says when it is heard.
+* **A widget**: a file in the folder of its subject in `src/widgets`, made of the controls of `widgets/knobs` and the colours of `style`.
+* **A test**: a file in `tests/cases`, added to `tests/main.cpp`; or in `tests/ui`, added to `tests/CMakeLists.txt`.
+
+Files are included from `src`, as `"core/room/RoomDSP.h"`. A class has a file of its own, its name is unique, and a folder
+holds forty files at most: past that it is several subjects (checked by the test `Folders`).
 
 ---
 

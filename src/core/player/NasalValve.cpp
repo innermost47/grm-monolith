@@ -3,7 +3,7 @@
 #include "core/player/NasalValve.h"
 #include <algorithm>
 #include <cmath>
-#include "core/player/SingerAirways.h"
+#include "core/player/voice/SingerAirways.h"
 
 namespace instrument
 {

@@ -59,7 +59,7 @@ Get-ChildItem "$HOME/Downloads/Tiersen*.mid" | ForEach-Object {
 The default test covers MIDI 21, 60 and 108. The full sweep covers all
 88 keys at velocities 32, 80 and 120, each with pedal up and down.
 These are repeatable test choices. The controls come from
-[ParameterRegistry](../src/core/ParameterRegistry.cpp) with module 2 disabled.
+[ParameterRegistry](../src/core/modules/ParameterRegistry.cpp) with module 2 disabled.
 Module 1 is the default steel String with Strike, key tracking on, Beating off.
 Its knob values describe a software baseline, not a measured piano scale.
 NetworkSolver and NoteMapSolver resolve the model before playback.
@@ -70,7 +70,7 @@ The dry stereo stem includes its output stage and excludes Room.
 Release occurs at 256 ms. When selected, CC64 stays down through the tail.
 The 64 ms windows are [0,64), [192,256) and [448,512) ms.
 Energy is 10 log10 of the sum of squared stereo samples with the
-[BandEnergy](../tests/support/BandEnergy.cpp) floor, not SPL or peak dBFS.
+[BandEnergy](../tests/support/measure/BandEnergy.cpp) floor, not SPL or peak dBFS.
 The high band column subtracts total attack energy from energy through
 the existing cascaded 2 kHz high-pass in dB. All metrics are observations,
 not additional fitted physics. Compare-Object checks exact printed rows

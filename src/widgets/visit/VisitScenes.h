@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
-#include "../../models/VisitScene.hpp"
+#include "models/window/VisitScene.hpp"
 
 // The visit, from the curtain to the seat.
 class VisitScenes

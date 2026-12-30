@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomeFolders.h"
-#include "../../core/ModuleSounds.h"
-#include "../../core/ProjectManager.h"
-#include "../../core/RoomKeyLibrary.h"
-#include "../../core/TuningLibrary.h"
+#include "widgets/home/HomeFolders.h"
+#include "core/modules/ModuleSounds.h"
+#include "core/projects/ProjectManager.h"
+#include "core/room/keys/RoomKeyLibrary.h"
+#include "core/tuning/TuningLibrary.h"
 
 HomeFolders::HomeFolders(bool withProjects)
 {

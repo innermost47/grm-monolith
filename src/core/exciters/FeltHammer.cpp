@@ -3,8 +3,8 @@
 #include "core/exciters/FeltHammer.h"
 #include <algorithm>
 #include <cmath>
-#include "core/HammerConstants.hpp"
-#include "core/PianoConstants.hpp"
+#include "core/piano/HammerConstants.hpp"
+#include "core/piano/PianoConstants.hpp"
 
 namespace instrument
 {

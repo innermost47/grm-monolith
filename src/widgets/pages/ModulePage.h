@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "PageParts.h"
+#include "widgets/pages/PageParts.h"
 
 // One page of a module in Focus: its settings about one subject.
 class ModulePage : public juce::Component

@@ -2,7 +2,7 @@
 
 ## What the peaks can identify
 
-[StringIdentification](../src/core/StringIdentification.cpp) accepts numbered partials,
+[StringIdentification](../src/core/strings/StringIdentification.cpp) accepts numbered partials,
 in Hz, with positive absolute standard errors. It fits two positive unknowns in a
 cppgrm network, the ideal fundamental and the dimensionless dispersion B in
 `f(n) = n f_ideal sqrt(1 + B n²)`. A slope in squared reduced frequency supplies
@@ -44,7 +44,7 @@ local coordinates the right and left endpoints are 5062.5 and 1042.5. Round
 21 + 87 (x − 1042.5) / 4020 to the nearest MIDI number. The largest horizontal
 deviation is 0.161 key. Decade ticks at 2512.5, 3090 and 3667.5 correspond to
 −4, −3 and −2 in log10 B. The vector grid step is 7.5 units. Store the integer
-ordinates relative to 2512.5 in [ChengReference.hpp](../tests/support/ChengReference.hpp).
+ordinates relative to 2512.5 in [ChengReference.hpp](../tests/support/reference/ChengReference.hpp).
 
 81 vertices survive in the plotted line. MIDI 41, 42, 43, 48, 50, 69 and 100 lie
 on line segments. For these the GRM constrains second differences of log10 B

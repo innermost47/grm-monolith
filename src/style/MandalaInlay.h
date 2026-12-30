@@ -3,9 +3,9 @@
 #pragma once
 #include <array>
 #include <vector>
-#include "../light/LogosLine.h"
-#include "../models/PetalLook.hpp"
-#include "Inlay.h"
+#include "light/LogosLine.h"
+#include "models/light/PetalLook.hpp"
+#include "style/Inlay.h"
 
 // Eight petals inlaid in one piece of wood, whose edge is the line of Logos. Their roots meet in the middle, and nothing else is drawn:
 // the wood tells by its tone what is as written. Every pixel knows once and for all where it stands in its petal, and those of a petal

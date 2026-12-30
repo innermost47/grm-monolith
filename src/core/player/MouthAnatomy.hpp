@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "core/player/VocalAnatomy.hpp"
-#include "models/MouthGesture.hpp"
+#include "core/player/voice/VocalAnatomy.hpp"
+#include "models/winds/MouthGesture.hpp"
 
 // The mouth of the man of VocalAnatomy.hpp as matter that moves: walls that stay, a jaw on its hinge, a tongue that keeps
 // its volume, a lower lip that rides on the jaw. tools/voice/mouth_fit.py solves these numbers from his five measured

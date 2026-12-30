@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "models/AirwayShape.hpp"
-#include "models/MouthGesture.hpp"
+#include "models/winds/AirwayShape.hpp"
+#include "models/winds/MouthGesture.hpp"
 
 namespace instrument
 {

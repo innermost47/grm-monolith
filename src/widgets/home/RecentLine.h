@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../../models/RecentProject.hpp"
+#include "models/projects/RecentProject.hpp"
 
 // One project of the last times: its name, when, the view it was left on, the modules that have a body.
 class RecentLine final : public juce::Button

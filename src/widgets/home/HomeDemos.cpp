@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomeDemos.h"
-#include "../../core/DemoSongs.h"
+#include "widgets/home/HomeDemos.h"
+#include "core/projects/DemoSongs.h"
 
 namespace
 {

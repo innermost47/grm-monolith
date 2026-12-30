@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 #include "models/ScenarioEvent.hpp"
-#include "support/TestConstants.hpp"
+#include "support/reference/TestConstants.hpp"
 
 namespace grmtest
 {

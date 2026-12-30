@@ -6,7 +6,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include "../models/Release.hpp"
+#include "models/projects/Release.hpp"
 
 // Asks GitHub, once per host process and on its own thread, for the plugin's latest release (as GRM Hand Pan and
 // GRM Guitar do). A newer one the player has not chosen to skip is handed once to the first editor that takes it.

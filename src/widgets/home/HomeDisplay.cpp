@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomeDisplay.h"
-#include "../../style/Skins.h"
+#include "widgets/home/HomeDisplay.h"
+#include "style/Skins.h"
 
 namespace
 {

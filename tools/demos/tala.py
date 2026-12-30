@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""The syllables of the tabla as the two drums play them (keys of src/core/DrumConstants.hpp, on the octave of C1)."""
+"""The syllables of the tabla as the two drums play them (keys of src/core/drums/DrumConstants.hpp, on the octave of C1)."""
 C = 36
 RIGHT = {"Na": 2, "Tin": 4, "Tun": 5, "Te": 6, "Ti": 7, "Tak": 8, "Dha": 9, "Dhin": 10, "Dhun": 11, "Ta": 2}
 LEFT = {"Ge": 0, "Ge+": 1, "Ke": 3, "Ge-": 8, "Dha": 9, "Dhin": 10, "Dhun": 11}

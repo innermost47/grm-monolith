@@ -23,7 +23,7 @@ SHORTEST_SECONDS, TAIL_SECONDS, START_SECONDS = 30.0, 2.5, 0.1
 TICKS = 480
 JITTER_SECONDS, JITTER_VELOCITY = 0.004, 0.04
 DOWNBEAT, BEAT, OFFBEAT, WEAK = 0.95, 0.86, 0.75, 0.64
-ONCE_PER_NOTE = 8  # of CADENCES in src/core/ShakeConstants.hpp
+ONCE_PER_NOTE = 8  # of CADENCES in src/core/drums/ShakeConstants.hpp
 
 
 @dataclass

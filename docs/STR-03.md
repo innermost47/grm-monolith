@@ -38,7 +38,7 @@ The Piano knob uses the existing Shape parameter. Zero keeps the generic
 string, including for presets with a Shape LFO. At full scale each key
 uses one representative wire. Unisons and shared bridge motion are pending.
 
-[PianoScaleSolver](../src/core/PianoScaleSolver.cpp) solves each key with
+[PianoScaleSolver](../src/core/piano/PianoScaleSolver.cpp) solves each key with
 cppgrm outside audio processing. With length L, steel diameter d and
 Young's modulus E, the bending term D is π³Ed⁴/(64L²). The network enforces
 B T = D and fₙ = n √((T + n²D)/μ)/(2L) for the first two partials. It fixes

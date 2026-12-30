@@ -9,8 +9,8 @@ implement that paper's finite difference solver or nonlinear hammer.
 The current Strike pulse is still prescribed. A new strike replaces any
 unfinished pulse. Bidirectional hammer contact belongs to STR-07.
 
-[NetworkSolver](../src/core/NetworkSolver.cpp) solves the material and body
-network. [NoteMapSolver](../src/core/NoteMapSolver.cpp) solves each note's
+[NetworkSolver](../src/core/bodies/NetworkSolver.cpp) solves the material and body
+network. [NoteMapSolver](../src/core/bodies/NoteMapSolver.cpp) solves each note's
 dimensions against its fundamental and the string family constraints.
 A persistent keyboard requires a solved note map on every active module,
 all set to String, Strike and Keytrack, with at least one keyboard input.
@@ -22,7 +22,7 @@ geometry. No optimisation is run in the audio callback.
 
 ## State and limits
 
-- [KeyboardVoices](../src/core/KeyboardVoices.cpp) retains at most one
+- [KeyboardVoices](../src/core/engine/KeyboardVoices.cpp) retains at most one
   non-fading slot per key in this layout. A repeated attack resets the
   excitation and release flags while keeping the resonator, compressor
   and Room Key paths. CC64 release leaves a newly held key alone.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "InstrumentPlan.h"
+#include "style/bodies/InstrumentPlan.h"
 #include <algorithm>
-#include "../../core/BodyConstants.hpp"
+#include "core/bodies/BodyConstants.hpp"
 
 using namespace sketch;
 

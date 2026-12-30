@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""Factory presets of the plucked strings of the world: the string sets of src/core/StringSetConstants.hpp, and the bodies of
-src/core/BodyConstants.hpp.
+"""Factory presets of the plucked strings of the world: the string sets of src/core/strings/StringSetConstants.hpp, and the bodies of
+src/core/bodies/BodyConstants.hpp.
 
 Usage: python tools/presets/string_presets.py
 """
@@ -23,7 +23,7 @@ MUTED = -48.0  # dB, the pickup of the sympathetic strings: only the table is he
 
 def body(name):
     """The sizes a body usually has, read from its row in SHAPES, in the units of the knobs."""
-    with open(os.path.join(ROOT, "src", "core", "BodyConstants.hpp"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "src", "core", "bodies", "BodyConstants.hpp"), encoding="utf-8") as f:
         code = f.read()
     *_, bridge, wood, width, thickness, arch, tension, depth, hole = [v.strip() for v in re.search(r'\{"%s", ([^}]*)\}' % name, code).group(1).split(",")]
     number = lambda value: float(value if value[0].isdigit() else re.search(r"\b%s = ([\d.]+)" % value, code).group(1))

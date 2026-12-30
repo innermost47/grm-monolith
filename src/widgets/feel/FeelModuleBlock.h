@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/feel/FeelReading.h"
+#include "models/feel/FeelSeat.hpp"
+#include "widgets/knobs/ParamKnob.h"
+#include "widgets/knobs/ParamSwitch.h"
+#include "widgets/modules/PlayerButton.h"
+
+// What Feel does to one module: whether it follows the others, how far it goes along, and in words why it moves or not.
+class FeelModuleBlock final : public juce::Component, private FrameClock::Listener
+{
+public:
+	FeelModuleBlock(UiContext &context, int module);
+	~FeelModuleBlock() override;
+	void sit(const FeelSeat &seat);
+	const juce::StringArray &said() const { return words; }
+	void paint(juce::Graphics &g) override;
+
+private:
+	void frame(double) override;
+	juce::StringArray state() const;
+	juce::String nameOf(int source) const; // whose figure it plays with
+
+	UiContext &ui;
+	const int module;
+	const instrument::FeelReading feel;
+	ParamSwitch follows;
+	PlayerButton player;
+	std::array<std::unique_ptr<ParamKnob>, FeelSeat::KNOBS> knobs; // the least, the middle, the most, how loose, how much of the rhythm of the others
+	FeelSeat seat;
+	juce::String name;
+	juce::StringArray words;
+};

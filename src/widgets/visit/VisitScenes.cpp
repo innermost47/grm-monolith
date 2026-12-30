@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "VisitScenes.h"
+#include "widgets/visit/VisitScenes.h"
 
 const std::vector<instrument::VisitScene> &VisitScenes::all()
 {

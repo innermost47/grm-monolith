@@ -3,19 +3,19 @@
 #pragma once
 #include <JuceHeader.h>
 #include <memory>
-#include "core/GesturePreview.h"
+#include "core/gestures/GesturePreview.h"
 #include "light/LightBoard.h"
-#include "models/Look.hpp"
+#include "models/window/Look.hpp"
 #include "services/UpdateChecker.h"
 #include "style/Theme.hpp"
-#include "widgets/Desk.h"
-#include "widgets/LearnMark.h"
-#include "widgets/Modal.h"
-#include "widgets/ProjectFlow.h"
-#include "widgets/WindowSize.h"
+#include "widgets/shell/Desk.h"
+#include "widgets/knobs/LearnMark.h"
+#include "widgets/shell/Modal.h"
+#include "widgets/projects/ProjectFlow.h"
+#include "widgets/shell/WindowSize.h"
 #include "widgets/home/HomePanel.h"
 #include "widgets/visit/Visit.h"
-#include "widgets/UiContext.h"
+#include "widgets/shell/UiContext.h"
 
 class GrmMonolithAudioProcessor;
 

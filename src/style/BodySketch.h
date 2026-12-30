@@ -4,10 +4,10 @@
 #include <functional>
 #include <vector>
 #include <JuceHeader.h>
-#include "../models/BodyHandle.hpp"
-#include "../models/BodyPose.hpp"
-#include "../models/TouchLine.hpp"
-#include "SketchShapes.h"
+#include "models/bodies/BodyHandle.hpp"
+#include "models/bodies/BodyPose.hpp"
+#include "models/bodies/TouchLine.hpp"
+#include "style/SketchShapes.h"
 
 // The drawing of a body, made of its matter and of its measures: what is seen is what the knobs say. It is drawn on a sheet
 // and fitted in any place.

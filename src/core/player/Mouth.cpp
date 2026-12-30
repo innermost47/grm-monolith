@@ -4,9 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
-#include "core/CoreConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
 #include "core/player/MouthAnatomy.hpp"
-#include "models/Singer.hpp"
+#include "models/winds/Singer.hpp"
 
 namespace instrument
 {

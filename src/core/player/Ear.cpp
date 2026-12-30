@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/player/Ear.h"
 #include <algorithm>
-#include "core/CoreConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
 
 namespace instrument
 {

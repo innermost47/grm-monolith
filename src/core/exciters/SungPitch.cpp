@@ -3,8 +3,8 @@
 #include "core/exciters/SungPitch.h"
 #include <algorithm>
 #include <cmath>
-#include "core/CoreConstants.hpp"
-#include "core/VocalConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "core/winds/VocalConstants.hpp"
 
 namespace instrument
 {

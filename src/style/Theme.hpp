@@ -5,16 +5,16 @@
 #include <cmath>
 #include <optional>
 #include <BinaryData.h>
-#include "BrushArc.h"
-#include "BrushStroke.h"
-#include "IconLibrary.h"
-#include "Textures.h"
-#include "MenuPlace.h"
-#include "Skins.h"
+#include "style/BrushArc.h"
+#include "style/BrushStroke.h"
+#include "style/IconLibrary.h"
+#include "style/Textures.h"
+#include "style/MenuPlace.h"
+#include "style/Skins.h"
 #include <map>
 #include <memory>
-#include "../widgets/IconButton.h"
-#include "../models/ui.hpp"
+#include "widgets/shell/IconButton.h"
+#include "models/window/ui.hpp"
 
 using namespace ui;
 

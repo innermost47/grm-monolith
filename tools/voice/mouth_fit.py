@@ -27,7 +27,7 @@ RHO, C, WALL_MASS = 1.14, 350.0, 15.0
 
 
 def measured():
-    with open(os.path.join(ROOT, "src", "core", "player", "VocalAnatomy.hpp"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "src", "core", "player", "voice", "VocalAnatomy.hpp"), encoding="utf-8") as f:
         text = f.read()
     block = text[text.index("MAN[VOWELS]"):text.index("// A woman's against")]
     steps = [float(x) for x in re.findall(r"\{(0\.00\d+),", block)]

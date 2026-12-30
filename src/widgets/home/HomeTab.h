@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../../models/ui.hpp"
+#include "models/window/ui.hpp"
 
 // One subject of the home, in the column on its left.
 class HomeTab final : public juce::Button

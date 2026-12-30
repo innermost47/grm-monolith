@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "StringCourseMenu.h"
+#include "widgets/pages/StringCourseMenu.h"
 #include <cmath>
-#include "../../core/ParameterRegistry.h"
-#include "../../core/StringSetConstants.hpp"
-#include "../../core/StringSetSolver.h"
-#include "../../core/Tuning.h"
+#include "core/modules/ParameterRegistry.h"
+#include "core/strings/StringSetConstants.hpp"
+#include "core/strings/StringSetSolver.h"
+#include "core/tuning/Tuning.h"
 
 StringCourseMenu::StringCourseMenu(UiContext &context, int module)
 	: ParamMenu(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + "string_course", ui::moduleColour(module)) {}

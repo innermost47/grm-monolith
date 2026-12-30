@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "IconLibrary.h"
-#include "Assets.h"
-#include "../core/ModuleControls.h"
-#include "../models/ChoiceIconSet.hpp"
+#include "style/IconLibrary.h"
+#include "style/Assets.h"
+#include "core/modules/ModuleControls.h"
+#include "models/window/ChoiceIconSet.hpp"
 
 const IconLibrary& IconLibrary::getInstance()
 {

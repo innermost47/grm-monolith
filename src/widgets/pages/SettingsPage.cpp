@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "SettingsPage.h"
+#include "widgets/pages/SettingsPage.h"
 #include <algorithm>
-#include "../../core/ParameterRegistry.h"
+#include "core/modules/ParameterRegistry.h"
 
 namespace
 {

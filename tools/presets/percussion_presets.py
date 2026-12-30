@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""Factory presets of the percussion: hand drums from src/core/DrumConstants.hpp, bells from JingleConstants.hpp.
+"""Factory presets of the percussion: hand drums from src/core/drums/DrumConstants.hpp, bells from JingleConstants.hpp.
 
 Usage: python tools/presets/percussion_presets.py
 A parameter a preset leaves out takes its default when the preset is loaded.
@@ -21,7 +21,7 @@ ROOM = {"coup_room": 12.0, "coup_walls": 6, "coup_floor": 4, "coup_ceiling": 4, 
 
 def head(name):
     """The knobs of a drum, read from its row in HEADS."""
-    with open(os.path.join(ROOT, "src", "core", "DrumConstants.hpp"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "src", "core", "drums", "DrumConstants.hpp"), encoding="utf-8") as f:
         row = re.search(r'\{"%s", ([^}]*)\}' % name, f.read()).group(1)
     *_, size, thickness, tension, loss, tilt, force, material, _level = [v.strip() for v in row.split(",")]
     return {"geom": MEMBRANE, "exciter": STRIKE, "drum": DRUMS[name], "keytrack": 0, "size": size, "thickness": thickness,
@@ -34,7 +34,7 @@ JINGLES = {"Sleigh bells": 1, "Ghungroo": 2, "Tambourine jingles": 3, "Frame dru
 
 def jingles(name, **changes):
     """The knobs of a set of bells, read from its row in SETS."""
-    with open(os.path.join(ROOT, "src", "core", "JingleConstants.hpp"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "src", "core", "drums", "JingleConstants.hpp"), encoding="utf-8") as f:
         row = re.search(r'\{"%s", (.*)\},' % name, f.read()).group(1)
     material, size, thickness, loss, force, grains = [v.strip() for v in row.split(",") if v.strip() != "true"][-6:]
     cadence = ONCE if row.endswith("true") else 0

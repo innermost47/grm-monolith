@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "Visit.h"
+#include "widgets/visit/Visit.h"
 #include <algorithm>
-#include "../../PluginProcessor.h"
-#include "../../core/DemoSongs.h"
-#include "../../core/ViewMemory.h"
-#include "../../core/ModulePower.hpp"
-#include "../../core/ParameterRegistry.h"
-#include "../../models/ui.hpp"
-#include "VisitScenes.h"
+#include "PluginProcessor.h"
+#include "core/projects/DemoSongs.h"
+#include "core/projects/ViewMemory.h"
+#include "core/modules/ModulePower.hpp"
+#include "core/modules/ParameterRegistry.h"
+#include "models/window/ui.hpp"
+#include "widgets/visit/VisitScenes.h"
 
 namespace
 {

@@ -3,8 +3,8 @@
 #include "core/player/AirwayAcoustics.h"
 #include <algorithm>
 #include <cmath>
-#include "core/CoreConstants.hpp"
-#include "core/player/VocalAnatomy.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "core/player/voice/VocalAnatomy.hpp"
 
 namespace instrument
 {

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
-#include "core/Identity.hpp"
-#include "models/SongPlace.hpp"
+#include "core/projects/Identity.hpp"
+#include "models/sequencer/SongPlace.hpp"
 #include "PluginProcessor.h"
 #include "StandaloneDisplay.hpp"
-#include "core/ParameterRegistry.h"
-#include "widgets/StepEditor.h"
-#include "widgets/Deletion.h"
+#include "core/modules/ParameterRegistry.h"
+#include "widgets/sequencer/steps/StepEditor.h"
+#include "widgets/shell/Deletion.h"
 
 GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, juce::File sizeFile)
 	: AudioProcessorEditor(&p), processor(p), sizePreference(std::move(sizeFile)), gestures(p.getAPVTS()), sequence(p.getAPVTS(), p.getSequencerData()), modules(p.getAPVTS(), p.instrumentNames()),

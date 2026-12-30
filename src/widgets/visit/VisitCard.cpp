@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "VisitCard.h"
-#include "../../models/ui.hpp"
-#include "../../style/TextWidth.h"
-#include "../../style/Textures.h"
+#include "widgets/visit/VisitCard.h"
+#include "models/window/ui.hpp"
+#include "style/TextWidth.h"
+#include "style/Textures.h"
 
 namespace
 {

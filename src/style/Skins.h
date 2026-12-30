@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <vector>
-#include "models/Look.hpp"
-#include "models/Skin.hpp"
+#include "models/window/Look.hpp"
+#include "models/drums/Skin.hpp"
 
 // The skins a project can wear, in the order of SkinId. Every colour is read from the one worn (ui::palette, ui::moduleColour):
 // a new skin is one more entry in the list. All windows live on the message thread and each has its own look, so a window wears

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../BodySketch.h"
+#include "style/BodySketch.h"
 
 // One drawing per kind of body, each in its own file. A new body adds its own and its line in BodySketch.cpp.
 namespace bodies

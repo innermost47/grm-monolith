@@ -3,8 +3,8 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "SitarKeyMenu.h"
-#include "TarabWire.h"
+#include "widgets/pages/SitarKeyMenu.h"
+#include "widgets/pages/TarabWire.h"
 
 // The thirteen sympathetic strings side by side, each over the key that plucks it.
 class TarabStrip final : public juce::Component

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "PageParts.h"
-#include "../../models/ui.hpp"
+#include "widgets/pages/PageParts.h"
+#include "models/window/ui.hpp"
 
 std::vector<PageParts::Part> PageParts::pack(const std::vector<Block> &blocks, int room)
 {

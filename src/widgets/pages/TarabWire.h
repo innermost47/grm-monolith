@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../ParamControl.h"
+#include "widgets/knobs/ParamControl.h"
 
 // One sympathetic string: as high as it sounds. Pulled up or down it is tuned by itself; a double-click gives it back to the
 // raga; a click lists its notes.

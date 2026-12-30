@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../SketchShapes.h"
+#include "style/SketchShapes.h"
 
 // What an instrument looks like from above, the neck up. The unit is half the width of its table, whose middle is the origin.
 struct InstrumentPlan

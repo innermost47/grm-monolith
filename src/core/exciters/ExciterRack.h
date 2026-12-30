@@ -9,7 +9,7 @@
 #include "core/exciters/ShakeExciter.h"
 #include "core/exciters/StrikeExciter.h"
 #include "core/exciters/VoiceExciter.h"
-#include "models/ExcitationContext.hpp"
+#include "models/bodies/ExcitationContext.hpp"
 
 namespace instrument
 {

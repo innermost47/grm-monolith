@@ -3,7 +3,7 @@
 #pragma once
 #include <vector>
 #include <JuceHeader.h>
-#include "../models/BodyPose.hpp"
+#include "models/bodies/BodyPose.hpp"
 
 // The shapes that the drawings of the bodies are made of, on the sheet of BodySketch.
 namespace sketch

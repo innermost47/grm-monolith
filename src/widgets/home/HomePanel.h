@@ -3,13 +3,13 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "../AnalogSwitch.h"
-#include "../LogoPanel.hpp"
-#include "../ProjectFlow.h"
-#include "../SongStart.h"
-#include "../UiContext.h"
-#include "../WindowSize.h"
-#include "HomeTab.h"
+#include "widgets/knobs/AnalogSwitch.h"
+#include "widgets/shell/LogoPanel.hpp"
+#include "widgets/projects/ProjectFlow.h"
+#include "widgets/projects/SongStart.h"
+#include "widgets/shell/UiContext.h"
+#include "widgets/shell/WindowSize.h"
+#include "widgets/home/HomeTab.h"
 
 // The home of the instrument, over the window: its projects, its audio and MIDI devices, its folders, its display. A DAW keeps
 // the project and the devices to itself: only the rest shows there.

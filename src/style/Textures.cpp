@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "Textures.h"
-#include "../models/ui.hpp"
-#include "Skins.h"
+#include "style/Textures.h"
+#include "models/window/ui.hpp"
+#include "style/Skins.h"
 #include <map>
 #include <memory>
 #include <cmath>

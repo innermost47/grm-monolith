@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "ModulePages.h"
-#include "../../core/StringSetConstants.hpp"
-#include "../../models/ModuleGeom.hpp"
-#include "../KnobSheet.h"
-#include "BodyPage.h"
-#include "ChikariPage.h"
-#include "DrumPage.h"
-#include "KeysPage.h"
-#include "SourcePage.h"
-#include "StringsPage.h"
-#include "TarabPage.h"
+#include "widgets/pages/ModulePages.h"
+#include "core/strings/StringSetConstants.hpp"
+#include "models/bodies/ModuleGeom.hpp"
+#include "widgets/knobs/KnobSheet.h"
+#include "widgets/pages/BodyPage.h"
+#include "widgets/pages/ChikariPage.h"
+#include "widgets/pages/DrumPage.h"
+#include "widgets/pages/KeysPage.h"
+#include "widgets/pages/SourcePage.h"
+#include "widgets/pages/StringsPage.h"
+#include "widgets/pages/TarabPage.h"
 
 using instrument::FocusTopic;
 

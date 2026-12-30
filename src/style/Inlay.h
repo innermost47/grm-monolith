@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "../light/OrnamentFigure.h"
+#include "light/OrnamentFigure.h"
 
 // An ornament cut in wood and inlaid round a mouth: what moves is a piece of another matter, what stays still a thread between them. It
 // is made once, asleep and awake, so that an energy can wake it from its mouth to its rim. The hearts of its pieces wake apart.

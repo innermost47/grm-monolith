@@ -4,8 +4,8 @@
 #include <array>
 #include <functional>
 #include <memory>
-#include "../../core/SitarKeys.hpp"
-#include "../UiContext.h"
+#include "core/strings/sympathetic/SitarKeys.hpp"
+#include "widgets/shell/UiContext.h"
 
 // The keys that play the open strings of a sitar module. No two gestures share one: taking a key that is used gives its owner
 // the key that was left.

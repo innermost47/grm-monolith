@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "StartCard.h"
-#include "../../models/ui.hpp"
+#include "widgets/home/StartCard.h"
+#include "models/window/ui.hpp"
 
 StartCard::StartCard(const instrument::ProjectStart &from) : juce::Button(from.name), start(from)
 {

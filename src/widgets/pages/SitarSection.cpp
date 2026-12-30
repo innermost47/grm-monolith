@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "SitarSection.h"
-#include "../../models/ui.hpp"
+#include "widgets/pages/SitarSection.h"
+#include "models/window/ui.hpp"
 
 void SitarSection::paint(juce::Graphics &g)
 {

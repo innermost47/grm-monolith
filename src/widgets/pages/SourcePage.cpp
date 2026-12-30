@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "SourcePage.h"
-#include "../../core/PluckConstants.hpp"
-#include "../../core/ShakeConstants.hpp"
-#include "../../core/VocalConstants.hpp"
-#include "../../models/ExciterType.hpp"
-#include "../../models/ModuleGeom.hpp"
-#include "../InstrumentMenu.h"
+#include "widgets/pages/SourcePage.h"
+#include "core/strings/PluckConstants.hpp"
+#include "core/drums/ShakeConstants.hpp"
+#include "core/winds/VocalConstants.hpp"
+#include "models/bodies/ExciterType.hpp"
+#include "models/bodies/ModuleGeom.hpp"
+#include "widgets/modules/InstrumentMenu.h"
 
 SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m), exciter(watched.exciter())
 {

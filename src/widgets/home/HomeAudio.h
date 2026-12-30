@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "HomeRows.h"
+#include "widgets/home/HomeRows.h"
 
 // The audio device of the standalone application.
 class HomeAudio final : public HomeRows, private juce::ChangeListener

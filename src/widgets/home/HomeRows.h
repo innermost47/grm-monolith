@@ -5,8 +5,8 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include "../AnalogSwitch.h"
-#include "../MenuPill.h"
+#include "widgets/knobs/AnalogSwitch.h"
+#include "widgets/shell/MenuPill.h"
 
 // A page of the home made of lines: the name of a setting, what it is on, and what changes it. Its lines are written again each
 // time what they tell has changed.

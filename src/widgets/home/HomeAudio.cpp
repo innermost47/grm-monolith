@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "HomeAudio.h"
-#include "../../core/InputConstants.hpp"
+#include "widgets/home/HomeAudio.h"
+#include "core/mix/InputConstants.hpp"
 
 namespace
 {

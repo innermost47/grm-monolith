@@ -5,7 +5,7 @@
 #include <cmath>
 #include "core/player/BreathConstants.hpp"
 #include <limits>
-#include "core/CoreConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
 
 namespace instrument
 {

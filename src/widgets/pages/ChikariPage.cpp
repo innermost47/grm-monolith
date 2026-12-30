@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "ChikariPage.h"
-#include "SitarSection.h"
+#include "widgets/pages/ChikariPage.h"
+#include "widgets/pages/SitarSection.h"
 
 using namespace instrument;
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "SelectedSubMenu.h"
+#include "style/SelectedSubMenu.h"
 
 namespace ui
 {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../BodySketch.h"
+#include "style/BodySketch.h"
 
 // One string as it is drawn on an instrument: straight from its far end to the finger that stops it, and moving from there to
 // its bridge.

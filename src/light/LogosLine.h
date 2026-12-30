@@ -4,7 +4,7 @@
 #include <array>
 #include <optional>
 #include <vector>
-#include "../models/LogosPoint.hpp"
+#include "models/light/LogosPoint.hpp"
 
 namespace instrument::light
 {

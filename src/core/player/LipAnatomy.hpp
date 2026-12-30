@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "models/LipHold.hpp"
+#include "models/winds/LipHold.hpp"
 
 // The lips of someone who plays a didgeridoo. No measured mechanics of such lips were found: these are estimates, about as
 // long as the narrow end of the instrument is wide. Their opening was filmed (Tarnopolsky et al., "Vocal tract resonances

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""Factory presets of the flutes in src/core/FluteConstants.hpp.
+"""Factory presets of the flutes in src/core/winds/FluteConstants.hpp.
 
 Usage: python tools/presets/flute_presets.py
 A parameter a preset leaves out takes its default when the preset is loaded.
@@ -18,7 +18,7 @@ FLUTES = ["Organ pipe", "Concert flute", "Alto recorder", "Native American flute
 
 def flute(name, **changes):
     """The knobs of a flute, read from its row in SPECS, as FluteMenu sets them."""
-    with open(os.path.join(ROOT, "src", "core", "FluteConstants.hpp"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "src", "core", "winds", "FluteConstants.hpp"), encoding="utf-8") as f:
         geom, lowest, bore = [v.strip() for v in re.search(r'\{"%s", (.*)\},' % name, f.read()).group(1).split(",")][:3]
     lowest, bore, closed = int(lowest), float(bore), geom == "GEOM_CLOSED_TUBE"
     frequency = 440.0 * 2.0 ** ((lowest - 69) / 12.0)

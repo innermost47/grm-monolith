@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "SoftOutline.h"
+#include "style/SoftOutline.h"
 #include <algorithm>
 
 SoftOutline::Side SoftOutline::cut(Side side, float length)

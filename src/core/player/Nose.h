@@ -3,7 +3,7 @@
 #pragma once
 #include "core/player/AirwayLoad.h"
 #include "core/player/NasalValve.h"
-#include "core/player/Turbulence.h"
+#include "core/player/voice/Turbulence.h"
 
 namespace instrument
 {

@@ -4,7 +4,7 @@
 #include <juce_core/juce_core.h>
 #include <optional>
 #include <string>
-#include "../models/Release.hpp"
+#include "models/projects/Release.hpp"
 
 namespace instrument
 {

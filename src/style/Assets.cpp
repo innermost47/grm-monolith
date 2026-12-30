@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "Assets.h"
+#include "style/Assets.h"
 #include "BinaryData.h"
 
 namespace

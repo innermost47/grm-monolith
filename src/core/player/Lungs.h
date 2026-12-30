@@ -6,8 +6,8 @@
 #include "core/player/ChestMuscles.h"
 #include "core/player/Inhalation.h"
 #include "core/player/NasalValve.h"
-#include "models/BarClock.hpp"
-#include "models/Breathing.hpp"
+#include "models/sequencer/BarClock.hpp"
+#include "models/winds/Breathing.hpp"
 
 namespace instrument
 {

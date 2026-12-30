@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "SitarKeySet.h"
-#include "../../core/CoreConstants.hpp"
+#include "widgets/pages/SitarKeySet.h"
+#include "core/engine/CoreConstants.hpp"
 
 using namespace instrument;
 

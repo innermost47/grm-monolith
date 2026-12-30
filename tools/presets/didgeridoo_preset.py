@@ -7,7 +7,7 @@ Usage: python tools/presets/didgeridoo_preset.py
 from preset_file import read, write
 
 NAME = "Didgeridoo"
-# LFO targets, as numbered in src/models/LfoTarget.hpp.
+# LFO targets, as numbered in src/models/gestures/LfoTarget.hpp.
 CALL_PITCH, JAW, TONGUE, TONGUE_HEIGHT, FIRST_LFO_RATE = 15, 21, 22, 23, 27
 
 PLAYER = {

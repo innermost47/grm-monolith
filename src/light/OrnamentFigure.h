@@ -3,7 +3,7 @@
 #pragma once
 #include <array>
 #include <vector>
-#include "../models/SoundLight.hpp"
+#include "models/light/SoundLight.hpp"
 
 namespace instrument::light
 {

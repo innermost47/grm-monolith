@@ -3,9 +3,9 @@
 #pragma once
 #include "core/player/AirwayLoad.h"
 #include "core/player/Ear.h"
-#include "core/player/Turbulence.h"
-#include "core/player/VocalFolds.h"
-#include "models/LipHold.hpp"
+#include "core/player/voice/Turbulence.h"
+#include "core/player/voice/VocalFolds.h"
+#include "models/winds/LipHold.hpp"
 
 namespace instrument
 {

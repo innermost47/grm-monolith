@@ -3,10 +3,10 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "../AnalogSwitch.h"
-#include "../ProjectFlow.h"
-#include "RecentLine.h"
-#include "StartCard.h"
+#include "widgets/knobs/AnalogSwitch.h"
+#include "widgets/projects/ProjectFlow.h"
+#include "widgets/home/RecentLine.h"
+#include "widgets/home/StartCard.h"
 
 // To start a project, or to find one again.
 class HomeProjects final : public juce::Component

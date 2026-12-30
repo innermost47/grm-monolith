@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "BodyPage.h"
-#include "../../core/BodyConstants.hpp"
-#include "../KnobTexts.h"
-#include "../ResponseView.h"
+#include "widgets/pages/BodyPage.h"
+#include "core/bodies/BodyConstants.hpp"
+#include "widgets/knobs/KnobTexts.h"
+#include "widgets/bodies/ResponseView.h"
 
 BodyPage::BodyPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
 {

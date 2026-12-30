@@ -3,10 +3,10 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "../../models/ViewState.hpp"
-#include "../ModuleControlWatcher.h"
-#include "../UiContext.h"
-#include "ModulePage.h"
+#include "models/window/ViewState.hpp"
+#include "widgets/modules/ModuleControlWatcher.h"
+#include "widgets/shell/UiContext.h"
+#include "widgets/pages/ModulePage.h"
 
 // The pages a module has in Focus: they follow its body and what excites it.
 class ModulePages

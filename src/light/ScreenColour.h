@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <JuceHeader.h>
-#include "PitchColour.h"
+#include "light/PitchColour.h"
 
 namespace instrument::light
 {

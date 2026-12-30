@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "StringsPage.h"
-#include "../../core/CoreConstants.hpp"
-#include "../../core/HammerConstants.hpp"
-#include "../../core/StringBridgeConstants.hpp"
-#include "../../core/StringSetConstants.hpp"
-#include "../../models/ExciterType.hpp"
-#include "../../models/StringSet.hpp"
+#include "widgets/pages/StringsPage.h"
+#include "core/engine/CoreConstants.hpp"
+#include "core/piano/HammerConstants.hpp"
+#include "core/strings/bridge/StringBridgeConstants.hpp"
+#include "core/strings/StringSetConstants.hpp"
+#include "models/bodies/ExciterType.hpp"
+#include "models/strings/StringSet.hpp"
 
 StringsPage::StringsPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
 {

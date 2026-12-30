@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "LiveMark.h"
-#include "../models/ui.hpp"
-#include "BrushStroke.h"
+#include "style/LiveMark.h"
+#include "models/window/ui.hpp"
+#include "style/BrushStroke.h"
 
 void LiveMark::accent(juce::Graphics &g, juce::Point<float> centre, float radius)
 {

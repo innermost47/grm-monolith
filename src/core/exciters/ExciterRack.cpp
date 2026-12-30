@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/exciters/ExciterRack.h"
-#include "core/CoreConstants.hpp"
-#include "models/ExciterType.hpp"
+#include "core/engine/CoreConstants.hpp"
+#include "models/bodies/ExciterType.hpp"
 
 namespace instrument
 {

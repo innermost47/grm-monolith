@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "BodySketch.h"
-#include "../models/MaterialId.hpp"
-#include "../models/ModuleGeom.hpp"
-#include "../models/ui.hpp"
-#include "bodies/BodyDrawings.h"
+#include "style/BodySketch.h"
+#include "models/bodies/MaterialId.hpp"
+#include "models/bodies/ModuleGeom.hpp"
+#include "models/window/ui.hpp"
+#include "style/bodies/BodyDrawings.h"
 
 using namespace sketch;
 

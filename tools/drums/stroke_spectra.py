@@ -3,7 +3,7 @@
 """Octave spectra of recorded drum strokes, to compare the hand drums with.
 
 Finds the strokes of each recording and prints the energy of its first 300 ms in each band, in dB of the whole.
-tests/support/DrumReference.hpp holds the medians it gave, hand::GRAIN in src/core/HandConstants.hpp was fitted to them.
+tests/support/reference/DrumReference.hpp holds the medians it gave, hand::GRAIN in src/core/drums/HandConstants.hpp was fitted to them.
 
 Recordings used (measured only, none is in this repository):
   Wikimedia Commons: Djembe bass, tone, tonpalo, slap.ogg (CC BY-SA 3.0); Ceramic Djembe.wav (CC0); Darbuka.ogg (CC BY-SA 4.0)

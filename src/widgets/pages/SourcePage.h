@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "SettingsPage.h"
+#include "widgets/pages/SettingsPage.h"
 
 // What excites the body, in detail: the finger or the pick, the voice, or the hand that shakes.
 class SourcePage final : public SettingsPage

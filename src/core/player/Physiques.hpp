@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "models/Physique.hpp"
-#include "models/Singer.hpp"
+#include "models/winds/Physique.hpp"
+#include "models/winds/Singer.hpp"
 
 // The people who play. Where no figure was found, the comment says "estimate".
 namespace instrument::physique

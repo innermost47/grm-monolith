@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../../core/ParameterRegistry.h"
-#include "../../core/Tuning.h"
-#include "../ParamMenu.h"
-#include "SitarKeySet.h"
+#include "core/modules/ParameterRegistry.h"
+#include "core/tuning/Tuning.h"
+#include "widgets/knobs/ParamMenu.h"
+#include "widgets/pages/SitarKeySet.h"
 
 // The key that plays one gesture on the open strings, in red when another gesture has it too.
 class SitarKeyMenu final : public ParamMenu

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "TarabWire.h"
-#include "../../core/ParameterRegistry.h"
-#include "../../core/TarabTuning.h"
-#include "../../core/Tuning.h"
-#include "../../style/MenuPlace.h"
-#include "../PitchMenu.hpp"
+#include "widgets/pages/TarabWire.h"
+#include "core/modules/ParameterRegistry.h"
+#include "core/strings/sympathetic/TarabTuning.h"
+#include "core/tuning/Tuning.h"
+#include "style/MenuPlace.h"
+#include "widgets/keys/PitchMenu.hpp"
 
 using namespace instrument;
 

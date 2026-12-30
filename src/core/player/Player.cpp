@@ -5,7 +5,7 @@
 #include <cmath>
 #include "core/player/BreathConstants.hpp"
 #include "core/player/Physiques.hpp"
-#include "core/player/VocalAnatomy.hpp"
+#include "core/player/voice/VocalAnatomy.hpp"
 
 namespace instrument
 {

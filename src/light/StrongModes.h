@@ -3,8 +3,8 @@
 #pragma once
 #include <array>
 #include <vector>
-#include "../models/SoundLight.hpp"
-#include "../models/StrongMode.hpp"
+#include "models/light/SoundLight.hpp"
+#include "models/bodies/StrongMode.hpp"
 
 namespace instrument::light
 {

@@ -4,11 +4,11 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include "../ModuleControlWatcher.h"
-#include "../ParamKnob.h"
-#include "../ParamMenu.h"
-#include "../SwitchRow.h"
-#include "ModulePage.h"
+#include "widgets/modules/ModuleControlWatcher.h"
+#include "widgets/knobs/ParamKnob.h"
+#include "widgets/knobs/ParamMenu.h"
+#include "widgets/knobs/SwitchRow.h"
+#include "widgets/pages/ModulePage.h"
 
 // A page made of sections: lists, then knobs, then switches together under them, laid out to fill the room it is given. It
 // never scrolls: when it is short, its hints go first, then the values under the knobs; shorter still, it shows its sections in

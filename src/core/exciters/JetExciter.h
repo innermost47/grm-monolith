@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <random>
-#include "core/CoreConstants.hpp"
+#include "core/engine/CoreConstants.hpp"
 #include "core/exciters/Exciter.h"
 #include "core/exciters/SustainEnvelope.h"
 #include "core/player/Player.h"

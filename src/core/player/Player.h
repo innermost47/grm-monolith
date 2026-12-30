@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/player/Embouchure.h"
-#include "core/player/Larynx.h"
+#include "core/player/voice/Larynx.h"
 #include "core/player/Lungs.h"
 
 namespace instrument

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
-#include "../models/LinearColour.hpp"
+#include "models/light/LinearColour.hpp"
 
 namespace instrument::light
 {

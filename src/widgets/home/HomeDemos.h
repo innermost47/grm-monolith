@@ -4,7 +4,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include "DemoLine.h"
+#include "widgets/home/DemoLine.h"
 
 // The songs that come with the application, to play, to open, to take again.
 class HomeDemos final : public juce::Component
