@@ -3,6 +3,7 @@
 #include "widgets/knobs/ParamKnob.h"
 #include <utility>
 #include "PluginProcessor.h"
+#include "core/feel/AttackField.h"
 #include "core/modules/ParameterRegistry.h"
 #include "style/Theme.hpp"
 #include "widgets/knobs/BoundSlider.h"

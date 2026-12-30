@@ -8,7 +8,6 @@
 #include <numeric>
 #include <juce_core/juce_core.h>
 #include "core/engine/CoreConstants.hpp"
-#include "core/feel/AttackField.h"
 #include "core/dice/DiceConstants.hpp"
 #include "core/sequencer/PatternStore.h"
 #include "core/rolls/PhraseBank.h"
@@ -25,6 +24,8 @@
 
 namespace instrument
 {
+	class AttackField;
+
 	// Lock-free sequencer state shared between the UI thread and the audio thread.
 	// The legacy session tempo seeds new scenes. Host tempo is never saved over a scene.
 	struct SequencerData
@@ -36,7 +37,8 @@ namespace instrument
 		PatternStore patterns;
 		std::array<TrackState, SEQ_TRACKS> tracks;
 		std::atomic<int> keyRoot{0}, keyScale; // Paint and random notes (MusicalScales)
-		AttackField feel{&keyRoot, &keyScale};
+		const std::unique_ptr<AttackField> field; // who listens to it includes it: the others are not compiled again with it
+		AttackField &feel;
 		void setKey(int root, int scale);
 		std::atomic<int> editedScene{0};	// the scene the grid shows, and plays in the notes' MIDI mode
 		std::atomic<int> playingScene{-1}; // the scene the audio thread plays (-1: none), for the interface
@@ -139,6 +141,7 @@ namespace instrument
 		std::atomic<bool> metronome{false}; // of the standalone application
 
 		SequencerData();
+		~SequencerData();
 
 		// `workAlone`: what the artist wrote and nothing of the moment (the scene in the window, Live, the metronome, a roll that is
 		// only lent), nor the sounds of the scenes (ProjectContent).

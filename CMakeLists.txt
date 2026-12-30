@@ -139,6 +139,8 @@ juce_add_binary_data(GrmMonolithBinaryData
 # Audio core shared by the plugin and the test suite (depends only on juce_core, juce_audio_basics and cppgrm).
 set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/Engine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/TrackParts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/VoiceReadings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/midi/KeyDelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/gestures/KnobGlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/KeyboardVoices.cpp
@@ -229,8 +231,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/FigureEar.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/FigureHold.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/GaitEar.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/AttackField.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/FeelMirror.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/WrittenHands.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/FeelReplies.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/PlaceSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/PlayerHands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/PlayerPairs.cpp
@@ -396,6 +400,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/room/keys/RoomKeyLibrary.cpp
     src/core/room/keys/RoomKeyPen.cpp
     src/core/projects/ProjectStarts.cpp
+    src/core/projects/StandaloneSession.cpp
     src/core/modules/ModuleSounds.cpp
     src/core/projects/Preferences.cpp
     src/core/tuning/TuningLibrary.cpp
@@ -652,6 +657,17 @@ if(GRM_LTO)
 endif()
 
 juce_generate_juce_header(GrmMonolith)
+
+# JUCE is read once for all the files, more than half of what each of them takes to compile. Not where it is not tried (GCC, Clang): there
+# each file reads what it says it needs, which is also what the engine tests do everywhere.
+option(GRM_PRECOMPILE "Read the JUCE headers once for all the files of the plugin" ${MSVC})
+if(GRM_PRECOMPILE)
+    target_precompile_headers(GrmMonolith PRIVATE $<$<COMPILE_LANGUAGE:CXX>:<JuceHeader.h$<ANGLE-R>>)
+    file(GLOB GRM_JUCE_SOURCES "${JUCE_SOURCE_DIR}/modules/*/*.cpp") # they set JUCE up for themselves
+    set_source_files_properties(${GRM_JUCE_SOURCES}
+        "${PROJECT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp" # for another processor
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+endif()
 
 if(GRM_BUILD_TESTS)
     enable_testing()

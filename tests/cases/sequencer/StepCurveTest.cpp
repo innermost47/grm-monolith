@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 #include "core/bodies/NetworkSolver.h"
+#include "core/engine/Engine.h"
 #include "core/modules/ParameterRegistry.h"
 #include "core/scenes/SceneBank.h"
 #include "core/sequencer/SequencerPlayer.h"

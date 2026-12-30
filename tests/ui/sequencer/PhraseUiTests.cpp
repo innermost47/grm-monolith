@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/feel/AttackField.h"
 #include "core/gestures/GestureTargets.h"
 #include "core/gestures/GestureConstants.hpp"
 #include "core/gestures/GestureShapes.h"

@@ -53,7 +53,7 @@ namespace grmtest
 			bool rings(int key) const
 			{
 				for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
-					if (engine->roomNote(0, slot) == static_cast<float>(key))
+					if (engine->shown().note(0, slot) == static_cast<float>(key))
 						return true;
 				return false;
 			}

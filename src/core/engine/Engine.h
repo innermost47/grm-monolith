@@ -16,15 +16,14 @@
 #include "core/modules/ModuleRig.h"
 #include "core/engine/Seat.h"
 #include "core/mix/VoiceCompressor.h"
+#include "core/engine/TanpuraHand.h"
+#include "core/engine/TrackParts.h"
+#include "core/engine/VoiceReadings.h"
+#include "core/feel/answer/FeelReplies.h"
 #include "core/feel/answer/WrittenHands.h"
-#include "models/winds/BreathReading.hpp"
-#include "models/feel/FeelReply.hpp"
 #include "models/modules/Model.hpp"
 #include "models/sequencer/StepTouch.hpp"
 #include "models/mix/OutputBuses.hpp"
-#include "models/drums/PadStrokes.hpp"
-#include "models/sequencer/PatternId.hpp"
-#include "models/modules/Players.hpp"
 #include "models/feel/Pocket.hpp"
 #include "models/mix/MixLevels.hpp"
 #include "models/sequencer/TransportState.hpp"
@@ -41,7 +40,7 @@ namespace instrument
 		// An instrument takes a place no GRM module holds, or leaves it (nullptr). Never while a block is rendered; before prepare().
 		void seat(int place, std::shared_ptr<Instrument> instrument);
 		void prepare(double sampleRate, int samplesPerBlock, unsigned stems = 0);
-		void listen(AttackField &field, const SequencerData *session = nullptr) { feel = &field; score = session; }
+		void listen(AttackField &field, const SequencerData *session = nullptr) { feel = &field; score = session; who.listen(field, session); replies.listen(field, session); }
 		void showMeters(bool visible) { mixdown.showMeters(visible); }
 		// Immediately silences every voice and clears all room, compressor and meter state.
 		void reset();
@@ -49,29 +48,13 @@ namespace instrument
 		bool updateModel(const Model &model);
 		// The faders alone have moved since.
 		void setLevels(const MixLevels &moved);
-		unsigned drones() const; // the modules that play by themselves, one bit each
-		unsigned hearing(int note) const; // the places that this key plays, one bit each
-		unsigned sounding() const;		  // the places that have something to sound: a module switched off or an empty input is nobody
-		bool hasBody(int place) const;
-		bool acceptsStep(int i) const;
-		// What a key does on a module: it plays its melody, or strikes the open strings beside it (chikari, tarab). A key under a
-		// sitar's melody that has neither is silent, as on the keyboard.
-		bool sings(int i, int note) const { return place::isModule(i) ? model.noteMaps[i].melodyKey(note) : seatOf(i).hears(note); }
-		bool strikes(int i, int note) const { return place::isModule(i) && model.noteMaps[i].openKey(note); }
-		bool pitched(int track, int key) const;
+		const TrackParts &parts() const { return who; } // what each of them may play
 		// The strokes that Feel adds to what is written (LiveStrokes).
-		bool follows() const;				// somebody may
-		bool entersNext(int module) const; // it was launched, it waits for its bar and has something to play
 		const FeelFigure &heardBy(int module) const;
-		bool isBlank(PatternId pattern) const;
-		bool addsStrokes(int module) const; // it hears the others and has something written
 		double fullness(int module) const;	// see AttackField
-		unsigned handsOf(int module) const; // the modules of the same musician, itself included
-		const BodyModuleParams &body(int module) const { return model.modules[module]; }
 		void addStroke(int module, int key, float velocity, float share = 1.0f); // `share` of what the others would make of that velocity; it leads nobody
 		void restLine(int module); // the line of a module lets go, now
-		// The hand that plays what is written (LiveStrokes): how free it is, and what it hears of the others.
-		double loose(int module) const { return model.place(module).loose; }
+		// The hand that plays what is written (LiveStrokes): what it hears of the others.
 		Pocket pocket(int module, const SequencerGrid &grid, double barOrigin) const;
 		double crowd(int module) const;
 		double rising(int module) const;
@@ -109,8 +92,10 @@ namespace instrument
 		// MIDI sustain (CC 64): defer the body damper until the pedal is released.
 		void setSustainPedal(bool down, unsigned modules = EVERY_MODULE);
 		void setHeard(unsigned places) { mixdown.setHeard(places); }
-		// The tanpuras that may play by themselves, one bit for each module: while the transport runs, and at rest.
-		void setDrones(unsigned rolling, unsigned resting) { dronesRolling = rolling; dronesResting = resting; }
+		void setDrones(unsigned rolling, unsigned resting) { tanpura.allow(rolling, resting); }
+		// A note that a track finds by itself (FeelReplies).
+		void answer(int place, int key, float strength);
+		void endAnswer(int place, int key);
 		// Gestures the voices of the sequencer follow (nullptr: none). Kept by the caller as long as the engine renders.
 		void setGestures(const GestureSource *source);
 		void setPedalValue(int value, unsigned modules = EVERY_MODULE);
@@ -140,9 +125,7 @@ namespace instrument
 		void ease(double load) { bank->ease(load); }	 // the share of their time the last blocks took
 		float getMasterPeakL() const { return mixdown.masterPeakLeft(); }
 		float getMasterPeakR() const { return mixdown.masterPeakRight(); }
-		BreathReading breath(int module) const { return {moduleAir[module].load(std::memory_order_relaxed), moduleInhales[module].load(std::memory_order_relaxed)}; }
-		PadStrokes padStrokes(int module) const;
-		float roomNote(int module, int voice) const { return roomNotes[module][voice].load(std::memory_order_relaxed) - 1.0f; }
+		const VoiceReadings &shown() const { return readings; } // any thread
 		// What sounds now, for the one window that shows it; nullptr when it has the latest.
 		const SoundLight *readLight() { return light.read(); }
 
@@ -166,7 +149,6 @@ namespace instrument
 		void playWritten(int module, const HandedStroke &stroke);
 		float nuance(int module, float velocity, bool locked, double lean);
 		double leanNow(int module) const; // see HandedStroke
-		double openTo(int track) const;	  // how much of the rhythm of the others comes into its own (FeelMirror)
 		void liftWritten(int module, int key, bool chord);
 		void playDelayedKeys(); // once per sample
 		void pressKey(int note, float velocity, unsigned places, KeyboardVoices::Stroke stroke);
@@ -204,13 +186,11 @@ namespace instrument
 		ModularVoice answers; // the instruments that ring because another one is played, once for all its notes
 		AnsweringBodies answering;
 		void rememberKeys(const ModularVoice &voice);
-		int nextStroke[NUM_MODULES]{}, countdown[NUM_MODULES]{};
-		unsigned dronesRolling = EVERY_MODULE, dronesResting = 0, droning = 0; // those of this block
-		void followDrones();
-		void tickTanpura();
+		TanpuraHand tanpura;
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
-		std::array<Seat, place::COUNT - NUM_MODULES> seats;
+		TrackParts::Seats seats;
+		TrackParts who{model, seats, blockTransport};
 		AudioInput inputs[input::COUNT];
 		Mixdown mixdown;
 		bool silent() const; // no voice, and nothing rings on in a soundboard or its wires
@@ -222,31 +202,14 @@ namespace instrument
 		bool divergence = false; // a module diverged during this sample
 
 		LightMeter light;
+		VoiceReadings readings;
 		int blockSamples = 0;
 		AttackField *feel = nullptr;
 		FeelBalance balance; // of the strokes with the drones
 		unsigned holding = 0; // the modules that hold a drone now, one bit each
-		void weighDrones();
 		const SequencerData *score = nullptr;
-		std::array<FeelReply, SEQ_TRACKS> replies{};
+		FeelReplies replies{*this, who, model};
 		int feelClock = 0;
 		void followTouch();
-		std::uint64_t observed = 0; // the last gesture that was looked at
-		std::array<std::uint64_t, SEQ_TRACKS> answered{}; // and the last one each track heard
-		bool responding = false;
-		bool followsScore(int track) const; // it hears the others, and its pattern plays and is not locked
-		Players musicians() const;
-		bool canAnswer(int track) const;
-		bool fixedPart(int track) const;
-		void prepareReply(int track);
-		void playReplies();
-		void finishReply(int track);
-		void liftReply(int track);
-
-		// MIDI + 1 leaves zero for an idle key.
-		std::atomic<float> roomNotes[NUM_MODULES][RENDER_VOICES]{};
-		std::atomic<unsigned> struckPads[NUM_MODULES][DRUM_PADS]{}; // see PadStrokes
-		std::atomic<float> moduleAir[NUM_MODULES]{-1.0f, -1.0f, -1.0f, -1.0f}; // see BreathReading
-		std::atomic<bool> moduleInhales[NUM_MODULES]{};
 	};
 }

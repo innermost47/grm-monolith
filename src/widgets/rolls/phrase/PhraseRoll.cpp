@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/rolls/phrase/PhraseRoll.h"
 #include "PluginProcessor.h"
+#include "core/feel/AttackField.h"
 #include "core/tuning/MusicalScales.h"
 #include "style/IconLibrary.h"
 #include <cmath>

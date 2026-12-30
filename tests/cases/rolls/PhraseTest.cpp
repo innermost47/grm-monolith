@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <memory>
 #include <thread>
+#include "core/engine/Engine.h"
 #include "core/gestures/GestureTargets.h"
 #include "core/bodies/NetworkSolver.h"
 #include "core/modules/ParameterRegistry.h"

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/engine/CoreConstants.hpp"
-#include "core/engine/Engine.h"
 #include "core/sequencer/PatternCue.h"
 #include "core/scenes/SceneLauncher.h"
 #include "core/scenes/SceneSoundSwitch.h"
@@ -13,6 +12,7 @@
 
 namespace instrument
 {
+	class Engine;
 	class PhraseRecorder;
 
 	// Turns the transport into sample-accurate sequencer steps and plays them on the engine. A step's note

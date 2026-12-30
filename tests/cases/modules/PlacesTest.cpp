@@ -119,7 +119,7 @@ namespace grmtest
 			Stage empty(settingsOf(0)), stage(settingsOf(2), 1u << PLACE);
 			if (!empty.ready || !stage.ready)
 				return false;
-			check(empty.model->room.spots == NUM_MODULES && !empty.engine->acceptsStep(PLACE), "with nobody there, the room is that of the four modules");
+			check(empty.model->room.spots == NUM_MODULES && !empty.engine->parts().acceptsStep(PLACE), "with nobody there, the room is that of the four modules");
 			check(stage.model->room.spots == place::spot(PLACE, 1) + 1, "the room follows a set up to its last instrument");
 			for (int key : {LOW - 1, HIGH + 1})
 				stage.engine->noteOn(key, 0.8f);
@@ -187,7 +187,7 @@ namespace grmtest
 			stage.play(3.0);
 			stage.engine->updateModel(*empty.model);
 			stage.play(0.1);
-			check(Stage::peak(stage.left) < 1e-6 && !stage.engine->acceptsStep(PLACE), "then nothing of " + who + " is left");
+			check(Stage::peak(stage.left) < 1e-6 && !stage.engine->parts().acceptsStep(PLACE), "then nothing of " + who + " is left");
 			stage.engine->noteOff(50);
 			stage.engine->updateModel(*stage.model);
 			stage.engine->noteOn(50, 0.8f);

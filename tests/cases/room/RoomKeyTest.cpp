@@ -192,14 +192,14 @@ namespace grmtest
 			engine->triggerSequencerModule(1, 48, 0.8f);
 			engine->endBlock();
 			const int track = instrument::VOICE_POOL_SIZE;
-			if (engine->roomNote(0, 0) != 0 || engine->roomNote(0, 1) != 127 ||
-				engine->roomNote(0, track) != -1 || engine->roomNote(1, track) != 48)
+			if (engine->shown().note(0, 0) != 0 || engine->shown().note(0, 1) != 127 ||
+				engine->shown().note(0, track) != -1 || engine->shown().note(1, track) != 48)
 				return false;
 			engine->beginBlock();
 			engine->noteOff(0);
 			engine->releaseSequencerModule(1);
 			engine->endBlock();
-			return engine->roomNote(0, 0) == -1 && engine->roomNote(0, 1) == 127 && engine->roomNote(1, track) == -1;
+			return engine->shown().note(0, 0) == -1 && engine->shown().note(0, 1) == 127 && engine->shown().note(1, track) == -1;
 		}
 
 		bool unchangedStems()

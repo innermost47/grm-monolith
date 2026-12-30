@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 #include "core/engine/CoreConstants.hpp"
+#include "core/engine/Engine.h"
 #include "core/rolls/PhrasePlayer.h"
 #include "models/modules/Settings.hpp"
 #include "support/reference/TestConstants.hpp"

@@ -2,6 +2,8 @@
 // Copyright(C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/engine/Engine.h"
+#include "core/feel/AttackField.h"
 #include "core/projects/AppFolders.h"
 #include "core/feel/FeelMigration.h"
 #include "core/bodies/NetworkSolver.h"
@@ -156,6 +158,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	: AudioProcessor(makeBuses()),
 	apvts(*this, nullptr, "PARAMS", createLayout()),
 	parameterSource(apvts),
+	sounding(std::make_unique<instrument::Engine>()),
+	engine(*sounding),
 	routes(midiChannels(apvts)),
 	midiLearn(apvts, routes),
 	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
@@ -221,6 +225,16 @@ GrmMonolithAudioProcessor::~GrmMonolithAudioProcessor()
 	solver.reset();
 	releaseResources();
 }
+
+void GrmMonolithAudioProcessor::showMeters(bool visible) { engine.showMeters(visible); }
+float GrmMonolithAudioProcessor::getModulePeakL(int i) const { return engine.getModulePeakL(i); }
+float GrmMonolithAudioProcessor::getModulePeakR(int i) const { return engine.getModulePeakR(i); }
+float GrmMonolithAudioProcessor::getMasterPeakL() const { return engine.getMasterPeakL(); }
+float GrmMonolithAudioProcessor::getMasterPeakR() const { return engine.getMasterPeakR(); }
+instrument::BreathReading GrmMonolithAudioProcessor::breath(int module) const { return engine.shown().breath(module); }
+instrument::PadStrokes GrmMonolithAudioProcessor::padStrokes(int module) const { return engine.shown().strokes(module); }
+float GrmMonolithAudioProcessor::roomNote(int module, int voice) const { return engine.shown().note(module, voice); }
+const instrument::SoundLight *GrmMonolithAudioProcessor::readLight() { return engine.readLight(); }
 
 bool GrmMonolithAudioProcessor::keysPlayScenes() const
 {
@@ -588,7 +602,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		if (instrument::midibutton::Presses presses; midiLearn.take(source, msg, presses))
 		{
 			for (int i = 0; i < presses.count; ++i)
-				deck.press(presses.events[static_cast<std::size_t>(i)], transport.playing, host, engine.drones());
+				deck.press(presses.events[static_cast<std::size_t>(i)], transport.playing, host, engine.parts().drones());
 			return;
 		}
 		const unsigned hearing = routes.heard(source, msg.getChannel());
@@ -611,10 +625,10 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
 		// Observe the physical key once, before an armed Paint roll maps it to the scale.
-		const auto heard = msg.isNoteOn() ? played & engine.hearing(msg.getNoteNumber()) & engine.sounding() : played;
+		const auto heard = msg.isNoteOn() ? played & engine.parts().hearing(msg.getNoteNumber()) & engine.parts().sounding() : played;
 		bool pitched = false;
 		for (int t = 0; t < instrument::SEQ_TRACKS && msg.isNoteOn() && !pitched; ++t)
-			pitched = (heard & (1u << t)) && engine.pitched(t, msg.getNoteNumber());
+			pitched = (heard & (1u << t)) && engine.parts().pitched(t, msg.getNoteNumber());
 		sequencer.feel.touch(msg.getNoteNumber(), msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f, heard, true, pitched);
 		const bool unmeasured = !msg.isNoteOn() && (msg.getVelocity() == 0 || msg.getVelocity() == instrument::touch::UNMEASURED_VELOCITY);
 		phraseRecorder.perform(engine, msg.getNoteNumber(), msg.isNoteOn(), unmeasured ? -1.0f : msg.getFloatVelocity(), played, sequencer.keyRoot.load(), sequencer.keyScale.load());

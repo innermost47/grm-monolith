@@ -180,6 +180,13 @@ target_link_libraries(GrmMonolithTests PRIVATE
 
 grm_widen()
 
+# As for the plugin, but for the tests alone: here the engine is compiled as it is, so that what it forgets to include is seen.
+if(GRM_PRECOMPILE)
+    target_precompile_headers(GrmMonolithTests PRIVATE $<$<COMPILE_LANGUAGE:CXX>:<juce_audio_formats/juce_audio_formats.h$<ANGLE-R>>)
+    file(GLOB GRM_JUCE_SOURCES "${JUCE_SOURCE_DIR}/modules/*/*.cpp")
+    set_source_files_properties(${GRM_JUCE_SOURCES} ${GRM_CORE_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+endif()
+
 add_test(NAME golden_render COMMAND GrmMonolithTests)
 
 # Explicit integration targets use the real editor controls without opening an audio device.

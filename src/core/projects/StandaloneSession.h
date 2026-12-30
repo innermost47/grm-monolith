@@ -53,14 +53,7 @@ namespace instrument
 		std::unique_ptr<LinkClock> link;
 
 	private:
-		void changeListenerCallback(juce::ChangeBroadcaster *) override
-		{
-			auto *device = devices.getCurrentAudioDevice();
-			const int out = device ? device->getOutputLatencyInSamples() : 0, in = device ? device->getInputLatencyInSamples() : 0;
-			link->latencySamples.store(out);
-			const double rate = device ? std::max(1.0, device->getCurrentSampleRate()) : 1.0;
-			data.feel.delayed(out / rate, (out + in) / rate);
-		}
+		void changeListenerCallback(juce::ChangeBroadcaster *) override; // the delays of the device
 
 		SequencerData &data;
 		static constexpr const char *HOME_KEY = "homeAtStart";

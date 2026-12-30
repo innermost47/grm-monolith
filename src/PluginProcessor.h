@@ -7,7 +7,6 @@
 #include "core/engine/LoadGauge.h"
 #include "core/sequencer/Metronome.h"
 #include "core/mix/MixerChannels.h"
-#include "core/engine/Engine.h"
 #include "core/sequencer/EditHistory.h"
 #include "core/modules/InstrumentNames.h"
 #include "core/mix/InputNames.h"
@@ -19,7 +18,10 @@
 #include "core/feel/answer/LiveStrokes.h"
 #include "core/rolls/PhrasePlayer.h"
 #include "core/sequencer/SequencerPlayer.h"
+#include "models/drums/PadStrokes.hpp"
+#include "models/mix/MixLevels.hpp"
 #include "models/sequencer/TransportState.hpp"
+#include "models/winds/BreathReading.hpp"
 #if GRM_LOAD_TRACE
 #include "core/engine/LoadTrace.h"
 #endif
@@ -48,6 +50,12 @@
 #include "models/sequencer/SequencerData.h"
 #include "models/window/ViewState.hpp"
 
+namespace instrument
+{
+	class Engine;
+	struct SoundLight;
+}
+
 // The timer keeps the parameters and preset bar on the selected scene's sound (SceneSoundSync): it runs editor or not.
 class GrmMonolithAudioProcessor : public juce::AudioProcessor, private juce::Timer
 {
@@ -68,7 +76,7 @@ public:
 	instrument::InputNames& inputNames() { return inputs; }
 	instrument::InputMonitor& inputMonitor() { return monitoring; }
 	std::shared_ptr<instrument::InputLevels> inputLevels() const { return previews; }
-	void showMeters(bool visible) { engine.showMeters(visible); }
+	void showMeters(bool visible);
 	instrument::KnobRests& knobRests() { return rests; }
 	void nameStroke(int module, int pad, const instrument::GivenName &name);
 	void nameInstrument(int module, const instrument::GivenName &name, const juce::String &sound = {}); // an edit of the sound, as a knob that turns
@@ -128,16 +136,16 @@ public:
 	juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
 	instrument::LoadGauge& loadGauge() { return load; }
 
-	float getModulePeakL(int i) const { return engine.getModulePeakL(i); }
-	float getModulePeakR(int i) const { return engine.getModulePeakR(i); }
-	float getMasterPeakL() const { return engine.getMasterPeakL(); }
-	float getMasterPeakR() const { return engine.getMasterPeakR(); }
-	instrument::BreathReading breath(int module) const { return engine.breath(module); }
+	float getModulePeakL(int i) const;
+	float getModulePeakR(int i) const;
+	float getMasterPeakL() const;
+	float getMasterPeakR() const;
+	instrument::BreathReading breath(int module) const;
 	instrument::LiveKeeper &getLiveKeeper() { return liveKeeper; }
-	instrument::PadStrokes padStrokes(int module) const { return engine.padStrokes(module); }
-	float roomNote(int module, int voice) const { return engine.roomNote(module, voice); }
+	instrument::PadStrokes padStrokes(int module) const;
+	float roomNote(int module, int voice) const;
 	// For the one window: what sounds, and the bodies as last solved; nullptr when it has them, but a window that opens has none.
-	const instrument::SoundLight *readLight() { return engine.readLight(); }
+	const instrument::SoundLight *readLight();
 	const instrument::SolvedBodies *readBodies(bool opening = false)
 	{
 		const auto &latest = bodies();
@@ -165,7 +173,8 @@ private:
 	instrument::TripleBuffer<instrument::SolvedBodies> shownBodies;
 	bool unseen = false; // by the window
 	std::unique_ptr<instrument::SolverThread> solver;
-	instrument::Engine engine;
+	const std::unique_ptr<instrument::Engine> sounding; // the window is not compiled again with it
+	instrument::Engine &engine;
 	instrument::ViewState view;
 	instrument::ScreenKeys windowKeys;
 	instrument::SequencerData sequencer;

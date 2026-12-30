@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include "core/engine/Engine.h"
 #include "core/sequencer/PatternBank.h"
 #include "core/rolls/PhraseEdit.h"
 #include "core/scenes/SceneBank.h"

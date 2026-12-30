@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/sequencer/SequencerPlayer.h"
+#include "core/engine/Engine.h"
 #include "core/rolls/PhraseRecorder.h"
 #include <utility>
 #include <algorithm>
@@ -138,8 +139,8 @@ namespace instrument
 			}
 			const auto &s = written.steps(pattern)[static_cast<size_t>(place)];
 			const bool erased = recorder && recorder->armed() && recorder->sweepStep(pattern, place, event.ppq - cue.origin(t), data.trackGrid(pattern));
-			const bool enabled = !erased && data.tracks[t].running.load() && engine.acceptsStep(t) && data.isAudible(t);
-			const bool strikes = enabled && s.gate.load() && engine.strikes(t, s.note.load());
+			const bool enabled = !erased && data.tracks[t].running.load() && engine.parts().acceptsStep(t) && data.isAudible(t);
+			const bool strikes = enabled && s.gate.load() && engine.parts().strikes(t, s.note.load());
 			if (strikes)
 				engine.strikeSequencerModule(t, s.note.load(), s.velocity.load()); // beside the melody: a rest for it
 			const bool plays = enabled && s.gate.load() && !strikes;

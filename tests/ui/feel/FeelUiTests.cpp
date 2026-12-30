@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/feel/AttackField.h"
 #include "core/modules/PlayerLinks.h"
 #include "core/gestures/GestureTargets.h"
 #include "core/gestures/GestureConstants.hpp"
@@ -508,8 +509,20 @@ namespace
 		const double written = loud(2.0);
 		std::printf("  Tabla alone: beside the drone %+.1f dB (lift %.2f), as written %+.1f dB (lift %.2f)\n", beside, laid, written, feel.lift(TABLA));
 		check(std::abs(feel.lift(TABLA)) < 0.05 && laid <= 0.0 && beside > -50.0, "alone, the drums settle beside the drone, or on their score");
-		phrase(8.0, 0.3f);
-		const double soft = loud(2.0);
+		// Its first second: a soft hand that goes on becomes what is usual for this player, and the drums rise again (FeelSource).
+		float entering = 0.0f;
+		for (int i = 0; i < 100; ++i)
+		{
+			if (i % 25 == 0)
+				hands.down(60 + i / 25, 0.3f);
+			if (i % 25 == 15)
+				hands.up(60 + i / 25);
+			hands.wait(0.01);
+			entering = std::max({entering, processor->getModulePeakL(TABLA), processor->getModulePeakR(TABLA)});
+		}
+		const double soft = juce::Decibels::gainToDecibels(entering);
+		phrase(7.0, 0.3f);
+		loud(2.0);
 		phrase(16.0, 0.95f);
 		const double firm = loud(2.0), top = feel.lift(TABLA);
 		loud(3.0);
@@ -854,7 +867,10 @@ namespace
 			const auto lag = [&] { return data.feel.pocket(DAYAN, {}, 0.0).lag; };
 			const double behind = lag();
 			hands.wait(4.0);
-			std::printf("  Played 40 ms behind the beat: the tabla goes %.1f ms behind, %.1f after a silence\n", 1000.0 * behind, 1000.0 * lag());
+			int strokes = 0;
+			data.feel.listener(DAYAN).heard().between(0.0, 1.0e6, [&strokes](const FigureStroke &) { ++strokes; });
+			std::printf("  Played 40 ms behind the beat: the tabla goes %.1f ms behind, %.1f after a silence; %d strokes heard, first asked %.3f after a beat, playing %d, heard %d\n", 1000.0 * behind, 1000.0 * lag(),
+				strokes, (now - std::floor(now)) * beat, data.isPlaying.load() ? 1 : 0, data.feel.hears(DAYAN) ? 1 : 0);
 			check(behind > 0.004 && lag() > 0.004, "played behind the beat, the tabla lies back too, and keeps it in the silences");
 			check(near(read(DAYAN, timing::LOOSE_ID), 0.5), "its hands are half loose to start with");
 			pullMouse(knob(DAYAN, timing::LOOSE_ID)->getSlider(), {0.0f, 400.0f});

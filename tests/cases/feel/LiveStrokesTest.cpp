@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include "core/drums/HeadSpots.h"
+#include "core/engine/Engine.h"
 #include "core/feel/answer/LiveConstants.hpp"
 #include "core/feel/answer/LiveRhythm.h"
 #include "core/tuning/MusicalScales.h"
@@ -42,7 +43,7 @@ namespace grmtest
 			for (int m = 0; m < heads; ++m)
 			{
 				std::vector<StrokeSpot> some(DRUM_PADS);
-				some.resize(static_cast<std::size_t>(HeadSpots::of(stage.engine->body(m), some.data())));
+				some.resize(static_cast<std::size_t>(HeadSpots::of(stage.engine->parts().body(m), some.data())));
 				for (const auto &one : some)
 					all.push_back({LiveRhythm::spotKey(m, one.key), ((heads == 2 && m == NARROW ? 1 : 0) + one.landing) / heads, one.ring});
 			}

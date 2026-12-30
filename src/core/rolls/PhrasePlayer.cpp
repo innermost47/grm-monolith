@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/rolls/PhrasePlayer.h"
+#include "core/engine/Engine.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
+#include "core/feel/AttackField.h"
 #include "core/gestures/GestureTargets.h"
 #include "core/player/BreathConstants.hpp"
 
@@ -25,7 +27,7 @@ namespace instrument
 	bool PhrasePlayer::plays(int t, const Engine &engine) const
 	{
 		return tracks[static_cast<std::size_t>(t)].phrase != nullptr && tracks[static_cast<std::size_t>(t)].phrase->enabled && data.tracks[static_cast<std::size_t>(t)].running.load() &&
-			   engine.acceptsStep(t) && data.isAudible(t);
+			   engine.parts().acceptsStep(t) && data.isAudible(t);
 	}
 
 	void PhrasePlayer::readSentence(int t, double position)
@@ -51,7 +53,7 @@ namespace instrument
 		const PhraseNote *sung = nullptr;
 		track.phrase->eachSounding(position, [&](const PhraseNote &note)
 		{
-			if (engine.strikes(t, note.note))
+			if (engine.parts().strikes(t, note.note))
 			{
 				if (note.start > struck)
 					engine.strikeSequencerModule(t, note.note, note.velocity, track.phrase->locked[NOTE_LANE]);
@@ -74,10 +76,10 @@ namespace instrument
 		const bool turned = track.fresh || position < track.position; // the loop came round, or the song moved back
 		const double since = std::exchange(track.position, position);
 		const bool together = track.phrase != nullptr && track.phrase->together();
-		track.flexible = together && note && track.phrase->flexible && !track.phrase->locked[NOTE_LANE] && engine.pitched(t, note->note);
+		track.flexible = together && note && track.phrase->flexible && !track.phrase->locked[NOTE_LANE] && engine.parts().pitched(t, note->note);
 		if (!together || note == nullptr)
 			track.keys.lift(t, engine);
-		else if (track.keys.play(t, track.phrase->ensemble && engine.pitched(t, note->note) ? track.phrase->voices() : *track.phrase,
+		else if (track.keys.play(t, track.phrase->ensemble && engine.parts().pitched(t, note->note) ? track.phrase->voices() : *track.phrase,
 			position, since, turned, engine))
 			readSentence(t, position);
 		slide(t, together ? nullptr : note, turned, engine);

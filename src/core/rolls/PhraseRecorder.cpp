@@ -153,7 +153,7 @@ namespace instrument
 	{
 		const auto raw = static_cast<std::size_t>(note);
 		const unsigned takingNow = armed() ? listening.load() & modules : 0u;
-		unsigned normal = modules, record = takingNow && on ? modules & engine.hearing(note) : 0u;
+		unsigned normal = modules, record = takingNow && on ? modules & engine.parts().hearing(note) : 0u;
 		for (std::size_t t = 0; t < tracks.size(); ++t)
 		{
 			const unsigned bit = 1u << t;
@@ -182,7 +182,7 @@ namespace instrument
 			track.paint.scale = scale;
 			const int pitch = PhraseLine::nearest(note, MusicalScales::all()[static_cast<std::size_t>(scale)], root);
 			held = static_cast<unsigned char>(pitch + 1);
-			record = (record & ~bit) | (engine.hearing(pitch) & bit);
+			record = (record & ~bit) | (engine.parts().hearing(pitch) & bit);
 			engine.noteOn(pitch, velocity, bit);
 		}
 		key(note, on ? velocity : 0.0f, on ? record : modules);

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
-#include "core/engine/Engine.h"
 #include "core/gestures/GestureSource.h"
 #include "core/sequencer/PatternCue.h"
 #include "core/rolls/PhraseRecorder.h"
@@ -11,6 +10,10 @@
 
 namespace instrument
 {
+	class Engine;
+	struct OutputBuses;
+	struct TransportState;
+
 	// Plays the tracks set to a phrase. Everything derives from the musical position, so seeking, looping, tempo
 	// changes and offline rendering give the same notes and the same curves. Audio thread, never allocates.
 	class PhrasePlayer final : public GestureSource

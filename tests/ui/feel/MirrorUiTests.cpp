@@ -6,6 +6,7 @@
 #include <cmath>
 #include <functional>
 #include "support/stage/TablaDuo.hpp"
+#include "core/feel/AttackField.h"
 #include "support/reference/TestPart.h"
 #include "core/feel/FigureHold.h"
 #include "core/feel/MirrorConstants.hpp"

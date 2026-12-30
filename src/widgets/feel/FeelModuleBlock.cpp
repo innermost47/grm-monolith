@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/feel/FeelModuleBlock.h"
 #include "PluginProcessor.h"
+#include "core/feel/AttackField.h"
 #include "core/feel/FeelConstants.hpp"
 #include "core/feel/FeelMirror.h"
 #include "core/feel/FigureHold.h"

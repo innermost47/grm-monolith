@@ -8,6 +8,7 @@
 #include "core/drums/DrumKit.h"
 #include "core/rolls/PhraseEdit.h"
 #include "core/modules/PlayerLinks.h"
+#include "core/tuning/MusicalScales.h"
 
 using namespace grmtest;
 using namespace grmtest::editor;

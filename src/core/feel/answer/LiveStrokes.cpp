@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/feel/answer/LiveStrokes.h"
+#include "core/engine/Engine.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -58,7 +59,7 @@ namespace instrument
 		bool sameBars(const SequencerGrid &a, const SequencerGrid &b) { return a == b; }
 	}
 
-	bool LiveStrokes::drums(const Engine &engine, int module) { return Drums::playsStrokes(engine.body(module)); }
+	bool LiveStrokes::drums(const Engine &engine, int module) { return Drums::playsStrokes(engine.parts().body(module)); }
 
 	void LiveStrokes::sync(double ppq)
 	{
@@ -102,10 +103,10 @@ namespace instrument
 		unsigned all = 1u << module;
 		if (!drums(engine, module))
 			return all;
-		const unsigned musician = engine.handsOf(module);
+		const unsigned musician = engine.parts().handsOf(module);
 		Place other;
 		for (int m = module + 1; m < NUM_MODULES; ++m)
-			if ((musician >> m & 1u) != 0 && drums(engine, m) && engine.addsStrokes(m) && locate(m, ppq, other) && sameBars(other.grid, place.grid) &&
+			if ((musician >> m & 1u) != 0 && drums(engine, m) && engine.parts().addsStrokes(m) && locate(m, ppq, other) && sameBars(other.grid, place.grid) &&
 				std::abs(other.position - place.position) < live::LEAST * place.grid.quarters())
 				all |= 1u << m;
 		return all;
@@ -113,11 +114,11 @@ namespace instrument
 
 	void LiveStrokes::gather(const Engine &engine, int t, const Place &place, WrittenSheet &sheet) const
 	{
-		const bool struck = place::isModule(t) && drums(engine, t), hit = place::isModule(t) && isImpulsive(engine.body(t).exciter);
+		const bool struck = place::isModule(t) && drums(engine, t), hit = place::isModule(t) && isImpulsive(engine.parts().body(t).exciter);
 		const auto add = [&](double at, double end, int key, float velocity, bool placed, bool chord, float contact)
 		{
 			// Neither the open strings beside a melody nor a pad without a stroke are its line.
-			if (!engine.strikes(t, key) && (!struck || Drums::answers(engine.body(t), key)))
+			if (!engine.parts().strikes(t, key) && (!struck || Drums::answers(engine.parts().body(t), key)))
 				sheet.add({at, end, t, struck ? FIRST_PAD_KEY + Drums::padOf(key) : key, velocity, placed && hit, chord, key, contact});
 		};
 		if (place.phrase != nullptr)
@@ -210,14 +211,14 @@ namespace instrument
 				continue;
 			const int first = count;
 			if (drums(engine, m))
-				count += HeadSpots::of(engine.body(m), spots.data() + first);
+				count += HeadSpots::of(engine.parts().body(m), spots.data() + first);
 			else // it has one sound, wherever it is struck
-				spots[static_cast<std::size_t>(count++)] = {keyOf(m), 0.0, HeadSpots::ring(engine.body(m))};
+				spots[static_cast<std::size_t>(count++)] = {keyOf(m), 0.0, HeadSpots::ring(engine.parts().body(m))};
 			// From the deepest to the lightest, the wide heads come before the narrow ones (PlayerHands).
 			int wider = 0;
 			for (int other = leader; other < NUM_MODULES; ++other)
 				if ((modules >> other & 1u) != 0 && other != m)
-					wider += engine.body(other).size > engine.body(m).size || (engine.body(other).size == engine.body(m).size && other < m) ? 1 : 0;
+					wider += engine.parts().body(other).size > engine.parts().body(m).size || (engine.parts().body(other).size == engine.parts().body(m).size && other < m) ? 1 : 0;
 			for (int i = first; i < count; ++i)
 			{
 				auto &spot = spots[static_cast<std::size_t>(i)];
@@ -230,14 +231,14 @@ namespace instrument
 	bool LiveStrokes::enters(const Engine &engine, int module) const
 	{
 		const auto id = cue.pattern(module);
-		return engine.entersNext(module) && id.valid() && !engine.isBlank(id) && !data.phrases.notesLocked(id);
+		return engine.parts().entersNext(module) && id.valid() && !engine.parts().isBlank(id) && !data.phrases.notesLocked(id);
 	}
 
 	unsigned LiveStrokes::entering(const Engine &engine, int module) const
 	{
 		unsigned all = 1u << module;
 		for (int m = module + 1; drums(engine, module) && m < NUM_MODULES; ++m)
-			if ((engine.handsOf(module) >> m & 1u) != 0 && drums(engine, m) && enters(engine, m))
+			if ((engine.parts().handsOf(module) >> m & 1u) != 0 && drums(engine, m) && enters(engine, m))
 				all |= 1u << m;
 		return all;
 	}
@@ -271,7 +272,7 @@ namespace instrument
 			{
 				auto &one = entrance.plan[i];
 				const StrokeMoment moment{start + one.at * grid.quarters(), one.at * grid.quarters(), one.velocity, one.module, landingOf(spots.data(), count, one.module, one.key)};
-				one.at = std::max(before, one.at + timing.place(moment, grid, pocket, engine.loose(one.module), engine.rising(leader), secondsPerQuarter) / grid.quarters());
+				one.at = std::max(before, one.at + timing.place(moment, grid, pocket, engine.parts().loose(one.module), engine.rising(leader), secondsPerQuarter) / grid.quarters());
 				before = one.at;
 			}
 		}
@@ -360,7 +361,7 @@ namespace instrument
 		const bool same = part.modules == modules && part.pattern == place.pattern && part.grid == place.grid && part.start == place.start;
 		const auto figure = engine.ears().figure(leader, ppq - place.position + place.start, place.grid.quarters());
 		const unsigned identity = engine.ears().figureIdentity(leader);
-		const int gait = drums(engine, leader) || !engine.pitched(leader, keyOf(leader)) ? engine.ears().gait(leader) : 0;
+		const int gait = drums(engine, leader) || !engine.parts().pitched(leader, keyOf(leader)) ? engine.ears().gait(leader) : 0;
 		const std::uint64_t followed = figure.any() ? mix(mix(mix(NOTHING_YET, identity), static_cast<std::uint64_t>(figure.first)), static_cast<std::uint64_t>(std::llround(64.0 * figure.weight))) : 0;
 		const std::uint64_t lean = gait != 0 ? mix(mix(NOTHING_YET, followed), static_cast<std::uint64_t>(gait + 2)) : followed;
 		const double begins = ppq - place.position + place.start; // it comes again at each turn of the loop, and moves with a jump of the song
@@ -419,7 +420,7 @@ namespace instrument
 				}
 		score = mix(score, static_cast<std::uint64_t>(part.idea));
 		Spots spots;
-		const int count = drums(engine, leader) || !engine.pitched(leader, written.count > 0 ? written.strokes[0].key : DEFAULT_KEY) ? spotsOf(engine, leader, modules, spots) : 0;
+		const int count = drums(engine, leader) || !engine.parts().pitched(leader, written.count > 0 ? written.strokes[0].key : DEFAULT_KEY) ? spotsOf(engine, leader, modules, spots) : 0;
 		for (auto &one : written)
 			one.landing = landingOf(spots.data(), count, one.module, one.key);
 		std::uint64_t leaned = lean;
@@ -435,13 +436,13 @@ namespace instrument
 		if (written.count == 0)
 			return;
 		const LiveRhythm rhythm(place.grid, place.limit(), secondsPerQuarter * place.grid.quarters(), SeededChance{score}, &figure);
-		if (!drums(engine, leader) && engine.pitched(leader, written.strokes[0].key))
+		if (!drums(engine, leader) && engine.parts().pitched(leader, written.strokes[0].key))
 		{
-			const int exciter = engine.body(leader).exciter;
+			const int exciter = engine.parts().body(leader).exciter;
 			if ((exciter == ExciterStrike || exciter == ExciterPluck) && (place.phrase == nullptr || !place.phrase->together()))
 				rhythm.melody(written, MusicalScales::all()[static_cast<std::size_t>(data.keyScale.load())], data.keyRoot.load(), part.plan);
 		}
-		else if (isImpulsive(engine.body(leader).exciter))
+		else if (isImpulsive(engine.parts().body(leader).exciter))
 		{
 			if (count > 0)
 				rhythm.drums(written, spots.data(), count, drums(engine, leader), part.plan);
@@ -458,16 +459,16 @@ namespace instrument
 	bool LiveStrokes::isPlayed(const LiveStroke &one, Part &part, const Engine &engine, double fullness, double crowd, double moved, bool rolls, double quarter, double ofAStep)
 	{
 		if (one.doubles)
-			return !part.rolls.busy(quarter) && !isWritten(one, part) && engine.addsStrokes(one.module);
+			return !part.rolls.busy(quarter) && !isWritten(one, part) && engine.parts().addsStrokes(one.module);
 		const double reach = live::REACH_FROM + live::REACH_SPAN * std::pow(fullness, live::EARLY), rank = one.rank + moved;
 		if (one.roll != 0) // what has begun goes to its end
 			return (part.rolls.busy(quarter) || (rolls && fullness > live::STILL && !isWritten(one, part))) && part.rolls.plays(one.roll, one.start, rank, reach, crowd, quarter, quarter + (rollEnd(part.plan, one) - one.at) * ofAStep);
-		return fullness > live::STILL && !part.rolls.busy(quarter) && !isWritten(one, part) && rank <= reach && engine.addsStrokes(one.module);
+		return fullness > live::STILL && !part.rolls.busy(quarter) && !isWritten(one, part) && rank <= reach && engine.parts().addsStrokes(one.module);
 	}
 
 	bool LiveStrokes::isHeard(const Engine &engine, int module) const
 	{
-		return data.tracks[static_cast<std::size_t>(module)].running.load() && data.isAudible(module) && engine.acceptsStep(module);
+		return data.tracks[static_cast<std::size_t>(module)].running.load() && data.isAudible(module) && engine.parts().acceptsStep(module);
 	}
 
 	void LiveStrokes::hand(const WrittenStroke &one, Part &part, Engine &engine, double place, double due, double now, double perSample)
@@ -489,7 +490,7 @@ namespace instrument
 		if (away > 0.0)
 			return engine.delayStroke(one.module, stroke.key, one.chord, static_cast<int>(std::lround(away / perSample)), static_cast<int>(std::ceil(asked / perSample)));
 		// Before its place: not while a recording may erase it, nor in a chord that takes its keys from what is heard at that moment.
-		if (phrases.records() || (one.chord && engine.pitched(one.module, stroke.key)))
+		if (phrases.records() || (one.chord && engine.parts().pitched(one.module, stroke.key)))
 			return;
 		ComingStroke early;
 		early.due = std::max(now, due);
@@ -593,7 +594,7 @@ namespace instrument
 			// All his strokes go through his hands, in their order.
 			const auto due = [&](const StrokeMoment &moment)
 			{
-				return moment.quarter + part.timing.place(moment, part.grid, pocket, engine.loose(moment.head), engine.rising(moment.head), secondsPerQuarter);
+				return moment.quarter + part.timing.place(moment, part.grid, pocket, engine.parts().loose(moment.head), engine.rising(moment.head), secondsPerQuarter);
 			};
 			for (double at = nextAt(); at <= step; at = nextAt())
 			{
@@ -684,7 +685,7 @@ namespace instrument
 
 	void LiveStrokes::render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count)
 	{
-		if (!transport.playing || cue.scene() < 0 || transport.bpm <= 0.0 || !engine.follows())
+		if (!transport.playing || cue.scene() < 0 || transport.bpm <= 0.0 || !engine.parts().follows())
 		{
 			if (transport.playing) // nobody follows any more: the score alone is heard, and shown
 				for (auto &part : parts)
@@ -724,7 +725,7 @@ namespace instrument
 				}
 				const bool landed = land(m, engine, now, transport.grid.quarters());
 				Place place;
-				if (!engine.addsStrokes(m) || !locate(m, now + lead, place))
+				if (!engine.parts().addsStrokes(m) || !locate(m, now + lead, place))
 				{
 					forget(parts[static_cast<std::size_t>(m)]);
 					continue;

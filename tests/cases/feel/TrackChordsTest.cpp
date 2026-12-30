@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include "core/engine/Engine.h"
+#include "core/feel/AttackField.h"
 #include "core/modules/ParameterRegistry.h"
 #include "core/rolls/PhraseEdit.h"
 #include "core/rolls/RollSwitch.h"
@@ -178,14 +180,14 @@ namespace grmtest
 			const int all = stage.engine->soundingNotes();
 			int lit = 0;
 			for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
-				lit += stage.engine->roomNote(0, slot) >= 0.0f;
+				lit += stage.engine->shown().note(0, slot) >= 0.0f;
 			stage.player.stop(*stage.engine);
 			for (int k = 0; k < MAX_VOICES; ++k)
 				stage.engine->noteOff(72 + k);
 			stage.play(0.0, 0.01, 480);
 			bool still = false;
 			for (int slot = 0; slot < VOICE_POOL_SIZE; ++slot)
-				still |= stage.engine->roomNote(0, slot) >= 72.0f;
+				still |= stage.engine->shown().note(0, slot) >= 72.0f;
 			std::printf("    %d notes sound, %d keys shown, the hands %s\n", all, lit, still ? "still there" : "gone");
 			return check(all == MAX_VOICES + 3 && lit == all && !still, "the hands and the track share the voices without taking those of the other");
 		}

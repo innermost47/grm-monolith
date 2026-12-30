@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/engine/Engine.h"
 #include "core/feel/AttackField.h"
 #include "core/feel/answer/LiveStrokes.h"
 #include "core/feel/MirrorConstants.hpp"

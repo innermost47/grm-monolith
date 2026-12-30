@@ -18,7 +18,7 @@ namespace instrument
 				return true;
 			const int key = phrase.drawnRoll() && engine.strokeGroup(track, note.note) < 0 ? phrase.anchor(note) : note.note;
 			auto &stroke = asked[static_cast<std::size_t>(key - MIDI_NOTE_MIN)];
-			if (stroke == nullptr && engine.sings(track, key))
+			if (stroke == nullptr && engine.parts().sings(track, key))
 			{
 				stroke = &note;
 				order[static_cast<std::size_t>(count++)] = key;

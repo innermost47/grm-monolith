@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/feel/FeelReading.h"
+#include "core/feel/AttackField.h"
 #include "core/modules/ParameterRegistry.h"
 
 namespace instrument
@@ -13,6 +14,8 @@ namespace instrument
 		const auto value = [&](const char *id) { return static_cast<double>(state.getRawParameterValue(prefix + id)->load()); };
 		return FeelRange::of(value(feel::LEAST_ID), value(feel::MIDDLE_ID), value(feel::MOST_ID));
 	}
+
+	bool FeelReading::follows(int module) const { return place::isModule(module) && data.feel.hears(module); }
 
 	std::optional<FeelHistory::Moment> FeelReading::latest() const
 	{

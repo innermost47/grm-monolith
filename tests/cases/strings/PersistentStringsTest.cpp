@@ -104,7 +104,7 @@ namespace grmtest
 			{
 				int shown = 0;
 				for (int i = 0; i < VOICE_POOL_SIZE; ++i)
-					shown += engine->roomNote(0, i) >= piano::FIRST_KEY;
+					shown += engine->shown().note(0, i) >= piano::FIRST_KEY;
 				ok &= shown == ringing;
 			}
 			engine->noteOn(piano::CHECK_KEY, 1.0f);
@@ -114,7 +114,7 @@ namespace grmtest
 			{
 				int others = 0, checked = 0;
 				for (int i = 0; i < VOICE_POOL_SIZE; ++i)
-					(engine->roomNote(0, i) == piano::CHECK_KEY ? checked : others) += engine->roomNote(0, i) >= 0.0f;
+					(engine->shown().note(0, i) == piano::CHECK_KEY ? checked : others) += engine->shown().note(0, i) >= 0.0f;
 				ok &= checked == 1 && others == 0;
 			}
 			engine->reset();

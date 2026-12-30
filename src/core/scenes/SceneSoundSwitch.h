@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <cstdint>
-#include "core/engine/Engine.h"
 #include "core/engine/TripleBuffer.hpp"
 #include "models/scenes/Lineup.hpp"
 #include "models/mix/MixLevels.hpp"
@@ -12,6 +11,8 @@
 
 namespace instrument
 {
+	class Engine;
+
 	// On the audio thread, whose sound the engine has: that of the knobs, or one solved ahead by SceneSoundSolver, a scene
 	// that a key or the Live mode starts, the instrument of a pattern that comes in. Each is there before its first note; one that is
 	// not solved in time comes as soon as it is, the music never waits. Never allocates.

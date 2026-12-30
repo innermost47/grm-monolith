@@ -4,6 +4,7 @@
 #include <optional>
 #include "core/feel/answer/LiveKeeper.h"
 #include "core/rolls/PhraseLine.h"
+#include "models/feel/AttackTrace.hpp"
 #include "models/modules/ControlView.hpp"
 #include "models/rolls/PhraseEvent.hpp"
 #include "widgets/rolls/NotePreview.h"

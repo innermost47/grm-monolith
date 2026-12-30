@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/feel/InputHearing.h"
 #include "PluginProcessor.h"
+#include "core/feel/AttackField.h"
 #include "core/modules/ParameterRegistry.h"
 
 using instrument::FeelInput;

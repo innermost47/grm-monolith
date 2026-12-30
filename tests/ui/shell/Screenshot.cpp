@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "core/feel/AttackField.h"
 #include "core/rolls/PhraseEdit.h"
 #include "core/rolls/PhraseEvents.h"
 #include "core/rolls/PhraseLine.h"

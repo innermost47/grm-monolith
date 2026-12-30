@@ -15,7 +15,7 @@ namespace instrument
 	public:
 		FeelReading(const juce::AudioProcessorValueTreeState &itsState, const SequencerData &sequencer) : state(itsState), data(sequencer) {}
 
-		bool follows(int module) const { return place::isModule(module) && data.feel.hears(module); }
+		bool follows(int module) const;
 		std::optional<FeelHistory::Moment> latest() const; // of the ensemble, while something plays
 		FeelRange range(int module) const;
 		// What becomes of a stroke written halfway, 0 to 1. None when the module follows nobody, or nothing plays.

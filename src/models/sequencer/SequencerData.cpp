@@ -3,6 +3,7 @@
 #include "models/sequencer/SequencerData.h"
 #include <algorithm>
 #include "core/engine/CoreConstants.hpp"
+#include "core/feel/AttackField.h"
 #include "core/modules/InstrumentKnobs.h"
 #include "core/modules/InstrumentNames.h"
 #include "core/gestures/KnobRests.h"
@@ -24,7 +25,10 @@ namespace instrument
 		bool isTrack(int trackIdx) { return trackIdx >= 0 && trackIdx < SEQ_TRACKS; }
 	}
 
+	SequencerData::~SequencerData() = default;
+
 	SequencerData::SequencerData()
+		: field(std::make_unique<AttackField>(&keyRoot, &keyScale)), feel(*field)
 	{
 		keyScale.store(MusicalScales::usual());
 		for (auto &position : phrasePositions)

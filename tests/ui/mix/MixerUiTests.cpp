@@ -2,6 +2,10 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "core/feel/AttackField.h"
+#include "core/mix/AudioInput.h"
+#include "models/bodies/AnsweringBodies.hpp"
+#include "models/engine/SpotSignals.hpp"
 #include "support/stage/EditorHarness.hpp"
 #include "support/stage/HostClock.hpp"
 #include "widgets/mix/Fader.h"
