@@ -46,6 +46,7 @@ namespace instrument
 		void moveSources(const Model &model, double ppq, double bpm, double barQuarters);
 		double level(int place) const { return faders[place].current(); }
 		double gate(int place) const { return gates[place].current(); }
+		double inputUnits() const { return headroom; } // of a voice, or of a place: what brings it to the scale of an audio input
 		double masterGain() const { return headroom * master.current(); }
 		// `notes` leave from the spots of their keys or of their module, `boards` and `others` from their own.
 		void mix(const ModuleSignals &notes, const ModuleSignals &boards, const SpotSignals &others, const OutputBuses &buses, int sample);

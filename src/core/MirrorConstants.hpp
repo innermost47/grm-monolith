@@ -42,6 +42,14 @@ namespace instrument::mirror
 	constexpr double NO_ROLL = 0.45;					// floating or running that much, no roll
 	constexpr double FORGETS = 2.0;						// quarters after his last stroke
 
+	// The gait: whether he plays twice as fast as the plain one, or half as fast. The plain one is the eighth, unless it lasts less or more than
+	// that, in seconds. In doublings: to leave the plain gait, to come back to it, and what is too fast or too slow to be one. Bars of silence.
+	constexpr double SHORTEST = 0.2, LONGEST = 0.55;
+	constexpr double CHANGES = 0.7, RETURNS = 0.45, RUNS = 1.6, HARDLY = 2.3;
+	constexpr int FEW = 3, GAIT_STAYS = 2;
+	constexpr double RECEDES = 2.0;			   // odds: how light a written stroke becomes that half the speed leaves aside
+	constexpr double TWICE = 0.85, HANDY = 0.09; // the force of a stroke that doubles another; seconds between two of them, at least
+
 	// The dead stop. dB that a sound loses in that time when a hand mutes it; how long a key was held at the most; the energy that it comes from,
 	// in odds; how long after the longest silence of his phrase it is no breath any more.
 	constexpr double MUTED_DB = 18.0, MUTED_IN = 0.12, HELD = 0.6, ENERGY = 0.45, BREATH = 1.25, LEAST_SILENCE = 0.22, SURE = 0.06; // seconds

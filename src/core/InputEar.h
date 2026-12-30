@@ -16,6 +16,13 @@ namespace instrument
 	class InputEar
 	{
 	public:
+		// byKeys: a key says when each stroke starts (press), the sound says all the rest.
+		explicit InputEar(bool byKeys = false) : keyed(byKeys) {}
+
+		void press() { pressed = feel::EAR_LATE_WINDOWS; }
+		bool waits() const { return pressed > 0; }
+		bool rises() const { return rise > 0; }
+
 		void prepare(double rate)
 		{
 			if (rate == sampleRate)
@@ -45,7 +52,7 @@ namespace instrument
 			for (auto &window : past)
 				window.fill(0.0f);
 			rising.fill(false);
-			rise = 0;
+			rise = pressed = 0;
 			struck = tone = darkest = brightest = 0.0f;
 			settling = feel::COLOUR_SETTLING;
 		}
@@ -84,11 +91,13 @@ namespace instrument
 				leaps[b] = leap > 0.0f;
 				surprise += std::max(0.0f, leap);
 			}
-			const bool started = rise == 0 && surprise > feel::EAR_SURPRISE;
+			const bool started = keyed ? pressed > 0 && sounding : rise == 0 && surprise > feel::EAR_SURPRISE;
+			pressed = started ? 0 : std::max(0, pressed - 1);
 			if (started)
 			{
-				rise = feel::EAR_RISE_WINDOWS;
+				rise = keyed ? feel::KEYED_RISE_WINDOWS : feel::EAR_RISE_WINDOWS;
 				struck = 0.0f;
+				rising.fill(false);
 			}
 			for (int b = 0; b < BANDS && rise > 0; ++b)
 				rising[b] = rising[b] || leaps[b];
@@ -195,7 +204,8 @@ namespace instrument
 		Bands peaks{}, floors{}, usual{}; // usual: how much each octave climbs by itself, so that breath and tremolo stop surprising
 		std::array<Bands, feel::EAR_PAST_WINDOWS> past{};
 		std::array<bool, BANDS> rising{};
-		int rise = 0, settling = feel::COLOUR_SETTLING;
+		const bool keyed;
+		int rise = 0, pressed = 0, settling = feel::COLOUR_SETTLING;
 		float struck = 0.0f, tone = 0.0f, darkest = 0.0f, brightest = 0.0f;
 	};
 }

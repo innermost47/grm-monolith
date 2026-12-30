@@ -6,6 +6,7 @@
 #include <utility>
 #include "core/FigureEar.h"
 #include "core/FigureLaw.h"
+#include "core/GaitEar.h"
 #include "core/PocketEar.h"
 #include "core/PulseEar.h"
 
@@ -39,6 +40,9 @@ namespace instrument
 	{
 		holds[static_cast<std::size_t>(track)].reset();
 		hushes[static_cast<std::size_t>(track)] = {};
+		speeds[static_cast<std::size_t>(track)] = {};
+		halves[static_cast<std::size_t>(track)] = {};
+		gaits[static_cast<std::size_t>(track)].store(0, std::memory_order_relaxed);
 		shown[static_cast<std::size_t>(track)].store(FigureHold::NOBODY, std::memory_order_relaxed);
 	}
 
@@ -147,7 +151,11 @@ namespace instrument
 			if (const int its = hold.source(); its != FigureHold::NOBODY && leads(its, t, company))
 				agreement = FigureEar::agrees(hold.figure(), trails[static_cast<std::size_t>(its)], grid, origin, end, secondsPerQuarter, pockets[static_cast<std::size_t>(its)]);
 			hold.turn(surest == FigureHold::NOBODY ? HeardFigure{} : readings[static_cast<std::size_t>(surest)], surest, agreement);
+			const int whose = busiest(t, end - 2.0 * length, end, company);
+			speeds[static_cast<std::size_t>(t)].turn(whose == FigureHold::NOBODY ? GaitEar::SILENT : GaitEar::listen(trails[static_cast<std::size_t>(whose)], length, end, secondsPerQuarter));
 		}
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			gaits[static_cast<std::size_t>(t)].store((company.listening >> t & 1u) != 0 && company.shares[static_cast<std::size_t>(t)] > 0.0 ? speeds[static_cast<std::size_t>(leaderOf(t, company))].gait() : 0, std::memory_order_relaxed);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			shown[static_cast<std::size_t>(t)].store((company.listening >> t & 1u) != 0 && company.shares[static_cast<std::size_t>(t)] > 0.0 ? holdOf(t, company).source() : FigureHold::NOBODY, std::memory_order_relaxed);
 	}
@@ -220,8 +228,12 @@ namespace instrument
 	double FeelMirror::figureLean(int track, double quarter, const Ensemble &company) const
 	{
 		const auto &hold = holdOf(track, company);
+		if (settled[static_cast<std::size_t>(track)])
+			return 0.0;
+		if (gait(track) < 0 && halves[static_cast<std::size_t>(track)].recedes(quarter))
+			return -std::min(1.0, company.shares[static_cast<std::size_t>(track)]) * mirror::RECEDES;
 		const double share = company.shares[static_cast<std::size_t>(track)] * hold.weight();
-		if (share <= 0.0 || hold.source() == FigureHold::NOBODY || settled[static_cast<std::size_t>(track)])
+		if (share <= 0.0 || hold.source() == FigureHold::NOBODY)
 			return 0.0;
 		const double odds = share * FigureLaw::odds(FigureLaw::pull(hold.figure().at(cellOf(quarter))));
 		return isWhole((inTime(quarter) - origin) / grid.barQuarters()) ? std::max(0.0, odds) : odds; // the first beat stays where everybody meets
@@ -247,25 +259,31 @@ namespace instrument
 		return odds;
 	}
 
-	Pulse FeelMirror::pulse(int track, double quarter, double secondsPerQuarter, const Ensemble &company) const
+	int FeelMirror::busiest(int track, double since, double until, const Ensemble &company) const
 	{
-		const double now = inTime(quarter);
-		int busiest = FigureHold::NOBODY, most = 0;
+		int found = FigureHold::NOBODY, most = 0;
 		for (int s = 0; s < HANDS; ++s)
 		{
 			if (!leads(s, track, company))
 				continue;
 			int strokes = 0;
-			trails[static_cast<std::size_t>(s)].between(now - mirror::WINDOW, now, [&strokes](const FigureStroke &) { ++strokes; });
+			trails[static_cast<std::size_t>(s)].between(since, until, [&strokes](const FigureStroke &) { ++strokes; });
 			if (strokes > most)
 			{
 				most = strokes;
-				busiest = s;
+				found = s;
 			}
 		}
-		if (busiest == FigureHold::NOBODY)
+		return found;
+	}
+
+	Pulse FeelMirror::pulse(int track, double quarter, double secondsPerQuarter, const Ensemble &company) const
+	{
+		const double now = inTime(quarter);
+		const int whose = busiest(track, now - mirror::WINDOW, now, company);
+		if (whose == FigureHold::NOBODY)
 			return {};
-		const auto &trail = trails[static_cast<std::size_t>(busiest)];
+		const auto &trail = trails[static_cast<std::size_t>(whose)];
 		return PulseEar::listen(trail, grid, origin, now, secondsPerQuarter, PocketEar::listen(trail, grid, origin, now, secondsPerQuarter, 0.0));
 	}
 

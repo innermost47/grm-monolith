@@ -8,6 +8,9 @@
 #include "core/EchoEar.h"
 #include "core/FigureEar.h"
 #include "core/FigureHold.h"
+#include "core/GaitEar.h"
+#include "core/GaitHold.h"
+#include "core/LiveRhythm.h"
 #include "core/PocketEar.h"
 #include "core/PulseEar.h"
 #include "core/StopEar.h"
@@ -273,6 +276,148 @@ namespace grmtest
 
 	namespace
 	{
+		// One stroke every so many quarters, from a bar to another; now and then two that touch, or a hole.
+		void steady(Playing &hand, double every, double from, double to, double quarter, bool adorned = false)
+		{
+			int i = 0;
+			for (double at = from; at < to - 1.0e-9; at += every, ++i)
+			{
+				if (adorned && i % 7 == 3)
+					continue;
+				hand.trail.add(std::max(0.0, at + 0.006 * wobble(i) / quarter), 0.6f);
+				if (adorned && i % 5 == 2)
+					hand.trail.add(at + 0.045 / quarter, 0.4f);
+			}
+		}
+
+		// Twice as fast, half as fast: whatever the tempo, the meter and the ornaments, and never for a moment only.
+		bool feelsTheGait()
+		{
+			bool ok = true;
+			for (const double bpm : {40.0, 60.0, 90.0, 120.0, 170.0, 220.0})
+			{
+				const double quarter = 60.0 / bpm, plain = GaitEar::plain(quarter);
+				ok &= check(plain * quarter >= mirror::SHORTEST && plain * quarter <= mirror::LONGEST, "a plain speed that a hand can call plain");
+				for (const auto &[every, wanted] : {std::pair{plain, 0}, {0.5 * plain, 1}, {2.0 * plain, -1}})
+				{
+					Playing hand;
+					steady(hand, every, 0.0, 16.0, quarter, every <= plain);
+					GaitHold hold;
+					for (double bar = 4.0; bar <= 16.0; bar += 4.0)
+						hold.turn(GaitEar::listen(hand.trail, 4.0, bar, quarter));
+					std::printf("    %.0f BPM, every %.3f: %+.2f, gait %+d\n", bpm, every, GaitEar::listen(hand.trail, 4.0, 16.0, quarter), hold.gait());
+					ok &= check(hold.gait() == wanted, "the gait of the hand");
+				}
+			}
+			for (const double bar : {3.5, 6.0, 3.0})
+			{
+				Playing hand;
+				steady(hand, 0.25, 0.0, 4.0 * bar, QUARTER);
+				GaitHold hold;
+				hold.turn(GaitEar::listen(hand.trail, bar, 2.0 * bar, QUARTER));
+				ok &= check(hold.gait() == 1, "in 7/8, 12/8, 3/4 too");
+			}
+			{
+				// Few strokes, and not slow: some come as close as before. A slow line keeps its gait under one grace note.
+				Playing holes, slow;
+				for (double bar = 0.0; bar < 16.0; bar += 4.0)
+					for (const double at : {0.0, 1.5, 2.0, 3.5})
+						holes.trail.add(bar + at, 0.7f);
+				for (double at = 0.0; at < 16.0; at += 1.0)
+				{
+					slow.trail.add(at, 0.7f);
+					if (std::fmod(at, 4.0) == 2.0)
+						slow.trail.add(at + 0.85, 0.4f);
+				}
+				GaitHold same, half, back;
+				back.turn(-1.0);
+				for (double bar = 4.0; bar <= 16.0; bar += 4.0)
+				{
+					same.turn(GaitEar::listen(holes.trail, 4.0, bar, QUARTER));
+					half.turn(GaitEar::listen(slow.trail, 4.0, bar, QUARTER));
+				}
+				back.turn(GaitEar::listen(holes.trail, 4.0, 8.0, QUARTER));
+				ok &= check(same.gait() == 0 && half.gait() == -1 && back.gait() == 0, "a rhythm full of holes is not a slow one");
+			}
+			{
+				// Triplets sit between two gaits: they leave him where he is. A run is no gait. Two bars of silence, and he is himself again.
+				Playing threes, run, eighths;
+				steady(threes, 1.0 / 3.0, 0.0, 16.0, QUARTER);
+				steady(run, 0.125, 0.0, 16.0, QUARTER);
+				steady(eighths, 0.5, 0.0, 16.0, QUARTER);
+				const double three = GaitEar::listen(threes.trail, 4.0, 8.0, QUARTER), fast = GaitEar::listen(run.trail, 4.0, 8.0, QUARTER), silent = GaitEar::listen(eighths.trail, 4.0, 40.0, QUARTER);
+				GaitHold plain, twice;
+				twice.turn(1.0);
+				for (auto *one : {&plain, &twice})
+				{
+					one->turn(three);
+					one->turn(fast);
+					one->turn(GaitEar::UNCLEAR);
+				}
+				ok &= check(plain.gait() == 0 && twice.gait() == 1, "triplets, a run, a held note change nothing");
+				twice.turn(silent);
+				const int still = twice.gait();
+				twice.turn(silent);
+				ok &= check(silent == GaitEar::SILENT && still == 1 && twice.gait() == 0, "he stops: a bar later it is still there, then it goes");
+			}
+			return ok;
+		}
+
+		// What the two gaits make of a written bar.
+		bool foldsTheRhythm()
+		{
+			bool ok = true;
+			for (const SequencerGrid grid : {SequencerGrid{404, false, 2}, SequencerGrid{708, false, 2}, SequencerGrid{404, true, 1}})
+			{
+				WrittenSheet sheet;
+				const int bar = grid.barSteps();
+				for (int b = 0; b < grid.barCount(); ++b)
+					for (const int at : {0, 4, 6, 10})
+						sheet.add({static_cast<double>(b * bar + at), b * bar + at + 1.0, at % 4 == 0 ? 0 : 1, 60, 0.5f + 0.03f * static_cast<float>(at)});
+				LivePlan plan;
+				const LiveRhythm rhythm(grid, grid.count(), 0.125, SeededChance{7});
+				rhythm.twice(sheet, plan);
+				const auto sounds = [&](double at, int module) { return std::any_of(plan.begin(), plan.end(), [&](const LiveStroke &one) { return one.module == module && std::abs(one.at - at) < 1.0e-6; }) || std::any_of(sheet.begin(), sheet.end(), [&](const WrittenStroke &one) { return one.module == module && std::abs(one.at - at) < 1.0e-6; }); };
+				bool whole = true, sorted = true, alone = true;
+				for (const auto &one : sheet)
+				{
+					const double start = std::floor(one.at / bar) * bar;
+					for (const double at : {start + 0.5 * (one.at - start), start + 0.5 * (one.at - start) + 0.5 * bar})
+						whole &= sounds(at, one.module);
+				}
+				for (int i = 0; i < plan.count; ++i)
+				{
+					sorted &= i == 0 || plan[i - 1].at <= plan[i].at;
+					alone &= plan[i].at < grid.count() && plan[i].force() < 1.0f && std::none_of(sheet.begin(), sheet.end(), [&](const WrittenStroke &one) { return one.module == plan[i].module && std::abs(one.at - plan[i].at) < 1.0e-6; });
+				}
+				std::printf("    %d/%d%s: %d written, %d more to go twice as fast\n", grid.numerator(), grid.denominator(), grid.triplets ? " in triplets" : "", sheet.count, plan.count);
+				ok &= check(whole && sorted && alone, "twice in the time of one, and never a stroke on a written one");
+				auto half = LiveRhythm::half(sheet, grid, 0);
+				const auto other = LiveRhythm::half(sheet, grid, 1);
+				const auto last = static_cast<std::size_t>((grid.barCount() - 1) * bar);
+				ok &= check(!half.aside[0] && !half.aside[last] && !other.aside[last], "half as fast, the first beat stays");
+				ok &= check(half.aside[4] && half.aside[last + 4] && other.aside[last + 6] && other.aside[last + 10], "what lies between is brushed, in every bar");
+				half.start = 8.0;
+				half.loop = grid.sceneQuarters();
+				bool again = true;
+				for (const int turn : {-1, 0, 1, 50})
+					again &= half.recedes(8.0 + turn * half.loop + 4.0 * half.step) && !half.recedes(8.0 + turn * half.loop);
+				half.loop = 0.0;
+				ok &= check(again && !half.recedes(8.0 + grid.sceneQuarters() + 4.0 * half.step), "at each turn of the loop, and not on what comes after it");
+			}
+			{
+				// Too fast for his hands: only what falls on a step.
+				WrittenSheet sheet;
+				for (int at = 0; at < 16; ++at)
+					sheet.add({static_cast<double>(at), at + 1.0, 0, 60, 0.6f});
+				LivePlan slow, fast;
+				LiveRhythm({}, 16.0, 0.2, SeededChance{7}).twice(sheet, slow);
+				LiveRhythm({}, 16.0, 0.09, SeededChance{7}).twice(sheet, fast);
+				ok &= check(slow.count == 16 && fast.count == 0, "a rhythm that is full already is doubled only where hands can");
+			}
+			return ok;
+		}
+
 		// In a song: tablas with a sparse rhythm, a hand on the keys of another module.
 		std::unique_ptr<FeelSong> tablas(float share, int modules = 1)
 		{
@@ -374,6 +519,8 @@ namespace grmtest
 		ok &= feelsThePulse();
 		ok &= hearsHimStop();
 		ok &= knowsItsEcho();
+		ok &= feelsTheGait();
+		ok &= foldsTheRhythm();
 		return ok & inASong();
 	}
 }

@@ -516,9 +516,10 @@ namespace
 		const double kept = feel.lift(TABLA);
 		loud(40.0);
 		const double after = loud(2.0);
-		std::printf("  Under a soft sitar %+.1f dB, a firm one %+.1f dB (lift %.2f), five seconds after it stopped %.2f, forty later %+.1f dB\n", soft, firm, top, kept, after);
+		std::printf("  Under a soft sitar %+.1f dB, a firm one %+.1f dB (lift %.2f), five seconds after it stopped %.2f, forty later %+.1f dB (lift %.2f)\n", soft, firm, top, kept, after, feel.lift(TABLA));
 		check(soft < written - 2.0 && soft > written - 24.0 && firm > written + 1.0, "they go along with the sitar, both ways, and are never lost");
-		check(kept > 0.75 * top && std::abs(after - written) < 1.0, "they keep the momentum, then come back to the score");
+		// Two seconds of a hand are never twice the same: a decibel or so from one bar to another. The energy itself is back at rest.
+		check(kept > 0.75 * top && std::abs(feel.lift(TABLA)) < 0.05 && std::abs(after - written) < 2.0, "they keep the momentum, then come back to the score");
 		check(feel.lift(SITAR) == 0.0 && feel.dials[SITAR].playedForce.load() < 0.0f, "the sitar is not carried by itself");
 
 		// The view: the flower stands where the ensemble does, whoever is chosen, and the bar goes round it.
@@ -707,6 +708,25 @@ namespace
 		wait();
 		const auto soft = marker("m1_force"), contact = marker("m1_hardness");
 		std::printf("  Force travel: firm %.4f, anchor %.4f, soft %.4f, contact %.4f\n", firm, high, soft, contact);
+		if (firm < 0.0f) // rare, and never seen twice: what was silent, the plate or the ear?
+		{
+			const auto level = [&](double seconds)
+			{
+				hands.listen();
+				hands.wait(seconds);
+				double sum = 0.0;
+				for (const float one : hands.heard())
+					sum += one * one;
+				return 10.0 * std::log10(1.0e-20 + sum / std::max(1.0, static_cast<double>(hands.heard().size())));
+			};
+			hands.up(62);
+			hands.wait(2.0);
+			const double drone = level(0.5);
+			hands.down(64, 0.96f);
+			const double both = level(0.5);
+			hands.up(64);
+			std::printf("  nobody was heard: the drone %.1f dB, with the plate %.1f dB, scene %d, generation %u\n", drone, both, data.soundScene.load(), data.soundGeneration.load());
+		}
 		check(firm > high && soft >= 0.0f && soft < high && contact >= 0.0f && contact < 0.9f &&
 			near(soft, anchor->convertTo0to1(dial.playedForce.load())) && near(contact, dial.playedHardness.load()) &&
 			anchor->getValue() == high, "the live values move on both sides without writing the knobs");

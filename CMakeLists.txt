@@ -228,6 +228,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PulseEar.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FigureEar.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FigureHold.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/GaitEar.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FeelMirror.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/WrittenHands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlaceSolver.cpp

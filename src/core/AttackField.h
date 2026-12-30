@@ -13,6 +13,7 @@
 #include "core/FeelMirror.h"
 #include "core/FeelNetwork.h"
 #include "core/FeelSource.h"
+#include "core/HandEar.h"
 #include "core/InputConstants.hpp"
 #include "core/InputEar.h"
 #include "models/FeelInput.hpp"
@@ -83,6 +84,8 @@ namespace instrument
 			sampleRate = rate;
 			for (auto &ear : ears)
 				ear.prepare(rate);
+			for (auto &ear : handEars)
+				ear.prepare(rate);
 			quarter = transport.playing ? transport.ppq : -1.0;
 			tempo = transport.playing ? transport.bpm / SECONDS_PER_MINUTE : 0.0;
 			response = std::clamp(feel::RESPONSE_BEATS / (tempo > 0.0 ? tempo : 2.0), feel::MIN_RESPONSE, feel::MAX_RESPONSE);
@@ -111,6 +114,9 @@ namespace instrument
 			levels.fill(0.0f);
 			for (auto &ear : ears)
 				ear.reset();
+			for (auto &ear : handEars)
+				ear.reset();
+			handLevels.fill(0.0f);
 			for (auto &meter : meters)
 				meter.store(0.0f, std::memory_order_relaxed);
 			for (auto &tint : tints)
@@ -159,6 +165,25 @@ namespace instrument
 				ears[strip].collect(left, right);
 		}
 
+		// Whether what the hands play on a track is heard by its sound (collectHands), or only by the force of the keys: a sound that is
+		// not theirs alone would make the accompanists listen to themselves.
+		void hearSound(int track, bool sound)
+		{
+			if (std::exchange(bySound[track], sound) == sound)
+				return;
+			sources[track] = FeelSource(sound ? FeelSource::PLAYED : FeelSource::HANDS); // not on the same scale: its habits are learnt again
+			handEars[track].reset();
+			handLevels[track] = 0.0f;
+		}
+		// Another instrument sits there: how loud it is, is to be learnt.
+		void change(int track)
+		{
+			if (bySound[track])
+				sources[track].forget();
+		}
+		bool hearsSound(int track) const { return bySound[track]; }
+		void collectHands(int track, double left, double right) { handEars[track].add(left, right); }
+
 		// Keep measuring while stopped. Only a physical rise can start a gesture,
 		// so turning up sensitivity on a held note cannot retrigger it.
 		void hear(int offset)
@@ -173,6 +198,9 @@ namespace instrument
 			}
 			if (active)
 				settle(samples + offset);
+			for (int t = 0; t < SEQ_TRACKS && enabled(); ++t)
+				if (bySound[t])
+					handEars[t].collect();
 			if (++measured < window)
 				return;
 			measured = 0;
@@ -203,6 +231,7 @@ namespace instrument
 				heard.stroke = std::max(heard.stroke, one.stroke);
 				heard.growth = std::max(heard.growth, one.growth);
 			}
+			listenToHands();
 			if (!active)
 				return;
 			const double at = now() + offset / sampleRate;
@@ -226,7 +255,12 @@ namespace instrument
 				impulse(now(), strength, quarter, tracks, pitched ? note : -1);
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 					if ((tracks >> t & 1u) != 0)
-						strike(t, now(), strength);
+					{
+						if (bySound[t])
+							handEars[t].press(now(), quarter, strength);
+						else
+							strike(t, now(), strength);
+					}
 				if (pitched)
 					network.excite(note, strength, now(), tracks);
 			}
@@ -317,6 +351,9 @@ namespace instrument
 		double leanNow(int track) const { return lean(track, here()); }
 		double figureLean(int track, double at) const { return follows(track) ? rhythm->figureLean(track, at, company) : 0.0; }
 		void settleFigure(int track, bool written) { rhythm->settle(track, written); }
+		int gait(int track) const { return rhythm->gait(track); } // of its musician: -1 half as fast, 1 twice as fast; any thread
+		void recede(int track, const HalfTime &which) { rhythm->recede(track, which); }
+		void recedeFrom(int track, double start) { rhythm->recedeFrom(track, start); }
 		int mirrors(int track) const { return rhythm->mirrors(track); } // the source whose figure it plays with, or FigureHold::NOBODY: any thread
 
 		// What a machine adds between a hand and what it hears of the song, in seconds; unknown in a host.
@@ -389,9 +426,38 @@ namespace instrument
 		void strike(int s, double at, double force)
 		{
 			sources[s].stroke(at, force, manner.learns);
+			inSong(s, at, here(), force);
+		}
+		// In the rhythm of the song.
+		void inSong(int s, double at, double beat, double force)
+		{
 			const double late = (s < SEQ_TRACKS ? handDelay : inputDelay).load(std::memory_order_relaxed) * tempo; // he played with what he was hearing
-			rhythm->strike(s, at, std::max(0.0, here() - late), static_cast<float>(force));
+			rhythm->strike(s, at, std::max(0.0, beat - late), static_cast<float>(force));
 			carry(s);
+		}
+
+		void listenToHands()
+		{
+			for (int t = 0; t < SEQ_TRACKS && enabled(); ++t)
+			{
+				if (!bySound[t])
+					continue;
+				const auto one = handEars[t].measure();
+				if (!active)
+					continue;
+				handLevels[t] = one.level;
+				if (one.stroke > 0.0f || one.drowned)
+				{
+					// The sound says his energy, the key the accents of his rhythm: a high note is not an accent.
+					sources[t].played(one.at, one.stroke, one.key, manner.learns);
+					inSong(t, one.at, one.quarter, one.key);
+				}
+				else if (one.growth > 0.0f)
+				{
+					sources[t].grow(one.growth);
+					carry(t);
+				}
+			}
 		}
 
 		// A frank accent takes the others along at once.
@@ -413,7 +479,7 @@ namespace instrument
 			for (; static_cast<double>(steps + 1) * sampleRate <= static_cast<double>(sample) * feel::ENERGY_RATE; ++steps)
 			{
 				for (int s = 0; s < SOURCES; ++s)
-					sources[s].step(dt, s < SEQ_TRACKS && (held >> s & 1u) != 0, s < SEQ_TRACKS ? 0.0 : levels[s - SEQ_TRACKS], manner.learns);
+					sources[s].step(dt, s < SEQ_TRACKS && (held >> s & 1u) != 0, s < SEQ_TRACKS ? handLevels[s] : levels[s - SEQ_TRACKS], manner.learns);
 				for (auto &score : scores)
 					score.step(dt, false, 0.0, true);
 				for (int t = 0; t <= ROOM; ++t)
@@ -569,6 +635,9 @@ namespace instrument
 		const float meterFloor = FeelInput::amplitude(feel::MIN_DB);
 		std::array<std::atomic<float>, input::COUNT> meters{}, tints{};
 		std::array<InputEar, input::COUNT> ears{};
+		std::array<HandEar, SEQ_TRACKS> handEars{};
+		std::array<float, SEQ_TRACKS> handLevels{};
+		std::array<bool, SEQ_TRACKS> bySound{};
 		std::array<float, input::COUNT> loudest{};
 		double lastInput = -1.0, response = 1.0;
 		double phase = 0.0;

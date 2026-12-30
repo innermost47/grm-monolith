@@ -260,6 +260,92 @@ namespace
 		}
 	}
 
+	// He plays twice as fast, then half as fast: the rhythm of the tablas goes along, from a first beat, and the tempo does not.
+	void gait()
+	{
+		Mirrored s, deaf(0.0f);
+		const auto of = [](Mirrored &one) { return one.data.feel.gait(DAYAN); };
+		const auto until = [&](Mirrored &one, int wanted, double every, int most)
+		{
+			for (int bar = 1; bar <= most; ++bar)
+			{
+				one.play(1.0, 0.5f, every);
+				if (of(one) == wanted)
+					return bar;
+			}
+			return most + 1;
+		};
+		showView(*s.processor, *s.editor, MainView::Feel);
+		s.playing(true);
+		const auto score = std::pair(s.steps(DAYAN), s.steps(BAYAN));
+		const float tempo = s.data.timing().tempo;
+		s.play(4.0, 0.5f, 0.25);
+		check(of(s) == 0, "eighths: the rhythm as it is written");
+		const int twice = until(s, 1, 0.125, 4);
+		s.play(1.0, 0.5f, 0.125);
+		const auto strokes = s.all();
+		int there = 0;
+		for (const auto &[at, key] : {std::pair{480, 38}, {960, 164}, {1440, 38}, {2400, 38}, {3360, 38}})
+			there += static_cast<int>(strokes.count({at, key}));
+		const auto said = named<FeelModuleBlock>(*s.editor, "m3_feel block")->said().joinIntoString(" ");
+		std::printf("    sixteenths: twice as fast after %d bars, %d strokes of the doubled rhythm of 5; the view says: %s\n", twice, there, said.toRawUTF8());
+		check(twice <= 2 && there >= 4, "sixteenths: from the next first beats, the rhythm goes twice as fast");
+		check(said.contains("x2") || said.contains("double time"), "and the view says so");
+		s.play(0.25, 0.5f, 0.02);
+		s.wait(0.75 * BAR);
+		check(of(s) == 1, "a flourish and a breath change nothing");
+		const int back = until(s, 0, 0.25, 4);
+		const int half = until(s, -1, 0.5, 5);
+		s.play(1.0, 0.5f, 0.5);
+		const int receding = s.accents();
+		s.play(3.0, 0.5f, 0.5); // the loop comes round again and again
+		const int still = of(s) < 0 ? s.accents() : 0;
+		std::printf("    back after %d bars, half as fast after %d, %d written strokes recede, %d three bars later\n", back, half, receding, still);
+		check(back <= 2, "eighths again: so is the rhythm");
+		check(half <= 3 && receding >= 1 && still >= 1, "quarters: it breathes half as fast, what is between is brushed");
+		check(std::pair(s.steps(DAYAN), s.steps(BAYAN)) == score && s.data.timing().tempo == tempo, "the score and the tempo have not moved");
+		int stays = 0;
+		for (; stays < 8 && of(s) != 0; ++stays)
+			s.wait(BAR);
+		check(stays >= 1 && stays <= 5, "he stops: it goes back to itself");
+		deaf.playing(true);
+		deaf.play(4.0, 0.5f, 0.125);
+		check(of(deaf) == 0, "the knob at zero: never");
+
+		// What pleases is kept, once.
+		until(s, 1, 0.125, 5);
+		s.play(1.0, 0.5f, 0.125);
+		s.playing(false);
+		s.wait(0.1);
+		s.keep(DAYAN);
+		const bool kept = s.written() > 4 || s.data.phrases.enabled(TablaDuo::of(DAYAN)) || s.data.phrases.enabled(TablaDuo::of(BAYAN));
+		s.processor->edits().move(false);
+		s.wait(0.05);
+		check(kept && std::pair(s.steps(DAYAN), s.steps(BAYAN)) == score, "one press writes it, one undo takes it back");
+	}
+
+	// The same phrase that grows, under a light hand, a common one and a heavy one: the tablas hear the sound, not the numbers of the keys.
+	void isHeardByItsSound()
+	{
+		for (const float force : {0.25f, 0.45f, 0.65f})
+		{
+			Mirrored s;
+			s.playing(true);
+			s.play(6.0, force, 0.25);
+			const double usual = s.data.feel.lift(DAYAN);
+			s.play(3.0, std::min(1.0f, 1.5f * force), 0.125);
+			const double grown = s.data.feel.lift(DAYAN), full = s.data.feel.fullness(DAYAN);
+			std::printf("    force %.2f: carried %+.2f, then %+.2f when it grows (fullness %.2f)\n", force, usual, grown, full);
+			check(s.data.feel.hearsSound(SITAR) && grown > usual + 0.4 && full > 0.2, "played harder and faster than usual, the tablas go along");
+		}
+		Mirrored s;
+		set(s.state, "m1_out_mix", 0.0f);
+		s.wait(0.2);
+		s.playing(true);
+		s.play(4.0, 0.9f);
+		check(s.data.feel.source(SITAR).presence() < 0.05, "a sitar turned right down leads nobody");
+	}
+
 	// The knob, in the view: seen, turned, taken back, saved, learned.
 	void knob()
 	{
@@ -306,6 +392,7 @@ int main(int argc, char **argv)
 	run([&] { isKept(picture); });
 	run(floats);
 	run([] { stops(); onceIsNothing(); knob(); });
+	run([] { gait(); isHeardByItsSound(); });
 	std::printf("%d failure(s)\n", failures);
 	return failures == 0 ? 0 : 1;
 }

@@ -27,6 +27,7 @@ namespace instrument
 		constexpr double LATE = 0.005; // quarters: of a stroke, for a song that does not move in even blocks
 		constexpr int VARY_QUESTION = 40; // asked of chance
 
+		constexpr std::uint64_t NOTHING_YET = 0xCBF29CE484222325ull; // where a mix starts: from a small number, one like it would give 0
 		std::uint64_t mix(std::uint64_t sum, std::uint64_t value) { return (sum ^ value) * 0x100000001B3ull; } // FNV-1a
 
 		// Written on the grid, and not where a hand once played it.
@@ -260,7 +261,7 @@ namespace instrument
 			Spots spots;
 			const int count = spotsOf(engine, leader, modules, spots);
 			// The same song played again gives the same entry: its seed is the place where it starts.
-			const SeededChance chance{mix(mix(0xCBF29CE484222325ull, static_cast<std::uint64_t>(std::llround(start * 960.0))), modules)};
+			const SeededChance chance{mix(mix(NOTHING_YET, static_cast<std::uint64_t>(std::llround(start * 960.0))), modules)};
 			LiveEntry(grid, secondsPerQuarter * grid.quarters(), chance).plan(engine.heardBy(leader), start, ppq, most, spots.data(), count, entrance.plan);
 			// His hands are there already: the way they will play the bar that comes.
 			StrokeTiming timing;
@@ -309,18 +310,21 @@ namespace instrument
 		return true;
 	}
 
-	void LiveStrokes::settle(Part &part, Engine &engine, std::uint64_t nuance)
+	bool LiveStrokes::settle(Part &part, Engine &engine, std::uint64_t nuance)
 	{
 		if (std::exchange(part.settling, false))
 		{
 			part.settled = part.figure;
+			part.settledGait = part.gait;
 			part.settledScore = nuance;
 		}
 		// One undo, or another figure, and it leans on the score again.
-		const bool written = part.settledScore == nuance && FigureEar::alike(part.settled, part.figure) >= mirror::SETTLED;
+		const bool written = part.settledScore == nuance && part.settledGait == part.gait &&
+							 ((part.settled.cells == 0 && part.figure.cells == 0) || FigureEar::alike(part.settled, part.figure) >= mirror::SETTLED);
 		for (int m = 0; m < NUM_MODULES; ++m)
 			if ((part.modules >> m & 1u) != 0)
 				engine.ears().settleFigure(m, written);
+		return written;
 	}
 
 	void LiveStrokes::remember(const Part &part)
@@ -356,11 +360,19 @@ namespace instrument
 		const bool same = part.modules == modules && part.pattern == place.pattern && part.grid == place.grid && part.start == place.start;
 		const auto figure = engine.ears().figure(leader, ppq - place.position + place.start, place.grid.quarters());
 		const unsigned identity = engine.ears().figureIdentity(leader);
-		const std::uint64_t lean = figure.any() ? mix(mix(mix(1, identity), static_cast<std::uint64_t>(figure.first)), static_cast<std::uint64_t>(std::llround(64.0 * figure.weight))) : 0;
+		const int gait = drums(engine, leader) || !engine.pitched(leader, keyOf(leader)) ? engine.ears().gait(leader) : 0;
+		const std::uint64_t followed = figure.any() ? mix(mix(mix(NOTHING_YET, identity), static_cast<std::uint64_t>(figure.first)), static_cast<std::uint64_t>(std::llround(64.0 * figure.weight))) : 0;
+		const std::uint64_t lean = gait != 0 ? mix(mix(NOTHING_YET, followed), static_cast<std::uint64_t>(gait + 2)) : followed;
+		const double begins = ppq - place.position + place.start; // it comes again at each turn of the loop, and moves with a jump of the song
+		if (gait < 0)
+			for (int m = leader; m < NUM_MODULES; ++m)
+				if ((modules >> m & 1u) != 0)
+					engine.ears().recedeFrom(m, begins);
 		if (same && part.bar == bar && part.phrase == place.phrase && part.lean == lean && !part.settling)
 			return;
 		remember(part);
 		part.lean = lean;
+		part.gait = gait;
 		if (!same)
 		{
 			// Going on from one stretch of a long roll to the next, its first beat is to be played; anywhere else, only what comes.
@@ -386,7 +398,7 @@ namespace instrument
 		part.coming = 0;
 		while (part.coming < written.count && written.strokes[static_cast<std::size_t>(part.coming)].at <= part.last)
 			++part.coming;
-		std::uint64_t score = 0xCBF29CE484222325ull;
+		std::uint64_t score = NOTHING_YET;
 		std::uint64_t nuance = score;
 		for (const auto &one : written)
 		{
@@ -395,7 +407,16 @@ namespace instrument
 		}
 		if (figure.any())
 			part.figure = figure.figure;
-		settle(part, engine, nuance);
+		const bool alreadyWritten = settle(part, engine, nuance);
+		if (gait < 0)
+			for (int m = leader; m < NUM_MODULES; ++m)
+				if ((modules >> m & 1u) != 0)
+				{
+					auto half = LiveRhythm::half(written, place.grid, m);
+					half.start = begins;
+					half.loop = place.loop <= place.grid.sceneQuarters() ? place.loop : 0.0;
+					engine.ears().recede(m, half);
+				}
 		score = mix(score, static_cast<std::uint64_t>(part.idea));
 		Spots spots;
 		const int count = drums(engine, leader) || !engine.pitched(leader, written.count > 0 ? written.strokes[0].key : DEFAULT_KEY) ? spotsOf(engine, leader, modules, spots) : 0;
@@ -424,6 +445,8 @@ namespace instrument
 		{
 			if (count > 0)
 				rhythm.drums(written, spots.data(), count, drums(engine, leader), part.plan);
+			if (gait > 0 && !alreadyWritten)
+				rhythm.twice(written, part.plan);
 			for (auto &one : part.plan)
 				one.landing = landingOf(spots.data(), count, one.module, one.key);
 		}
@@ -434,6 +457,8 @@ namespace instrument
 
 	bool LiveStrokes::isPlayed(const LiveStroke &one, Part &part, const Engine &engine, double fullness, double crowd, double moved, bool rolls, double quarter, double ofAStep)
 	{
+		if (one.doubles)
+			return !part.rolls.busy(quarter) && !isWritten(one, part) && engine.addsStrokes(one.module);
 		const double reach = live::REACH_FROM + live::REACH_SPAN * std::pow(fullness, live::EARLY), rank = one.rank + moved;
 		if (one.roll != 0) // what has begun goes to its end
 			return (part.rolls.busy(quarter) || (rolls && fullness > live::STILL && !isWritten(one, part))) && part.rolls.plays(one.roll, one.start, rank, reach, crowd, quarter, quarter + (rollEnd(part.plan, one) - one.at) * ofAStep);
@@ -587,7 +612,7 @@ namespace instrument
 				auto &one = plan[part.next++];
 				const double moved = varied ? live::VARY * (chance(static_cast<int>(turn % 4096) * SEQ_CAPACITY + static_cast<int>(one.at), VARY_QUESTION) - 0.5) : 0.0;
 				const bool plays = !ears.quiet(one.module, quarter) &&
-								   isPlayed(one, part, engine, fullness[static_cast<std::size_t>(one.module)], crowd, moved + ears.later(one.module, pulse), ears.letsRoll(one.module, pulse), quarter, ofAStep);
+								   isPlayed(one, part, engine, fullness[static_cast<std::size_t>(one.module)], crowd, moved + ears.later(one.module, pulse), part.gait <= 0 && ears.letsRoll(one.module, pulse), quarter, ofAStep);
 				changed |= plays || one.heard;
 				one.heard = plays;
 				if (!plays)

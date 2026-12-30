@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/LiveRhythm.h"
 #include <algorithm>
+#include <cmath>
 #include "core/TimingConstants.hpp"
 #include "core/GrooveConstants.hpp"
 #include "core/LiveConstants.hpp"
+#include "core/MirrorConstants.hpp"
 #include "core/MusicalScales.h"
 #include "core/Ornaments.h"
 #include "core/Rolls.h"
@@ -69,6 +71,57 @@ namespace instrument
 				plan.add(added);
 			}
 		std::sort(plan.begin(), plan.end(), [](const LiveStroke &a, const LiveStroke &b) { return a.at != b.at ? a.at < b.at : a.roll > b.roll; }); // a roll says first whether it takes the hands
+	}
+
+	void LiveRhythm::twice(const WrittenSheet &written, LivePlan &plan) const
+	{
+		const double bar = grid.barQuarters() / grid.quarters();
+		const bool fine = 0.5 * seconds >= mirror::HANDY; // his hands can go between two steps
+		const int before = plan.count;
+		for (const auto &one : written)
+		{
+			if (one.at < 0.0)
+				continue;
+			const double start = std::floor(one.at / bar + 1.0e-9) * bar, inside = 0.5 * (one.at - start);
+			for (const double at : {start + inside, start + inside + 0.5 * bar})
+			{
+				if (at >= limit || (!fine && std::abs(at - std::round(at)) > live::LEAST))
+					continue;
+				const auto there = [&](const auto &other) { return other.module == one.module && std::abs(other.at - at) < live::LEAST; };
+				if (std::any_of(written.begin(), written.end(), there))
+					continue;
+				LiveStroke added{at, until(written, at), one.module, one.key, one.velocity * static_cast<float>(mirror::TWICE)};
+				added.doubles = true;
+				if (const auto same = std::find_if(plan.begin(), plan.end(), [&](const LiveStroke &other) { return other.roll == 0 && there(other); }); same != plan.end())
+				{
+					if (!same->doubles)
+						*same = added; // an ornament stands there: it is the rhythm itself now
+				}
+				else
+					plan.add(added);
+			}
+		}
+		if (plan.count != before)
+			std::sort(plan.begin(), plan.end(), [](const LiveStroke &a, const LiveStroke &b) { return a.at != b.at ? a.at < b.at : a.roll > b.roll; });
+	}
+
+	HalfTime LiveRhythm::half(const WrittenSheet &written, const SequencerGrid &grid, int module)
+	{
+		HalfTime found;
+		const int count = grid.barSteps();
+		found.step = grid.quarters();
+		for (const auto &one : written)
+		{
+			const auto step = std::lround(one.at);
+			if (one.module != module || step < 0 || step >= static_cast<long>(found.aside.size()) || step % count == 0) // the first beat stays
+				continue;
+			const double start = static_cast<double>(step / count * count), at = one.at - start;
+			// Twice as slow, a stroke of the bar would come there.
+			const bool stays = std::any_of(written.begin(), written.end(), [&](const WrittenStroke &other) { return other.at >= start && std::abs(2.0 * (other.at - start) - at) < live::LEAST; });
+			if (!stays)
+				found.aside.set(static_cast<std::size_t>(step));
+		}
+		return found;
 	}
 
 	void LiveRhythm::melody(const WrittenSheet &written, const MusicalScale &scale, int root, LivePlan &plan) const

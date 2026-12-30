@@ -49,6 +49,7 @@ namespace instrument
 		// `count` samples ahead of time, then each in its turn, once per sample.
 		void render(const TransportState &transport, int count);
 		void read(int place, double level, SpotSignals &out);
+		double sounding() const; // that sample, all its instruments, before any level
 
 	private:
 		struct Held

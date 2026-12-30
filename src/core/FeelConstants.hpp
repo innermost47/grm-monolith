@@ -58,6 +58,14 @@ namespace instrument::feel
 	inline constexpr float EAR_WAVERING = 0.1f, EAR_SURPRISE = 0.4f, EAR_DOUBT = 4.0f, EAR_HABIT = 0.03f, EAR_USUAL_MOST = 0.3f, EAR_SILENCE = 1.0e-6f;
 	// In input windows. An attack leaps within PAST windows, strings that beat together do not. Its peak comes within RISE.
 	inline constexpr int EAR_PAST_WINDOWS = 3, EAR_RISE_WINDOWS = 3;
+	inline constexpr double FAINT_FADER = 1.0e-3; // a module whose level is lower is not heard at all
+	// An instrument gives in its sound about half of what the hand puts in the key, in odds: a sitar, a sarod, a piano, a flute of the
+	// presets give 0.45 to 0.55. GIVEN brings it back to the hand. SCALES: how many strokes tell how loud an instrument is.
+	inline constexpr double GIVEN = 2.0, SCALES = 32.0;
+	inline constexpr float HAND_THRESHOLD_DB = -100.0f; // a voice has no hiss to be told from
+	inline constexpr double FAINTEST = 0.01, FAINTEST_HAND = 1.0e-5; // efforts below are all the same
+	inline constexpr int KEYED_RISE_WINDOWS = 20; // a flute speaks later than a string
+	inline constexpr int EAR_LATE_WINDOWS = 20; // how long the sound of a key may be waited for
 	// Colour in octaves: the least span worth hearing, its glide per window (0.1 s) and how slowly old extremes fade (5 minutes).
 	inline constexpr float COLOUR_REACH = 0.4f, COLOUR_GLIDE = 0.1f, COLOUR_FORGETTING = 3.3e-5f;
 	inline constexpr int COLOUR_SETTLING = 50; // windows before its first colour is known, past the click of the attack

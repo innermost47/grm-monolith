@@ -70,6 +70,7 @@ namespace instrument
 			std::uint64_t score = 0; // what was written when it was planned
 			std::uint64_t lean = 0, leaned = 0;	   // the figure it was planned with, and how open the modules were to it
 			RhythmFigure figure, settled;		   // the last one, and the one that the artist has kept
+			int gait = 0, settledGait = 0;
 			std::uint64_t settledScore = 0;		   // the score that has it
 			bool settling = false;
 			double last = NOTHING;	 // steps, up to where it has been played
@@ -100,7 +101,7 @@ namespace instrument
 		unsigned hands(const Engine &engine, int module, const Place &place, double ppq) const; // the modules that play this rhythm with it
 		void gather(const Engine &engine, int track, const Place &place, WrittenSheet &sheet) const;
 		void prepare(Part &part, Engine &engine, int leader, unsigned modules, const Place &place, double ppq, double behind, double secondsPerQuarter);
-		void settle(Part &part, Engine &engine, std::uint64_t nuance);
+		bool settle(Part &part, Engine &engine, std::uint64_t nuance);
 		void remember(const Part &part); // what was heard, before another plan
 		void recall(Part &part, bool samePlan) const;
 		void besides(Part &part, const Engine &engine, const Place &place, double ppq) const; // the track that the dice listen to

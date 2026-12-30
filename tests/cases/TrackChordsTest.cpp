@@ -820,7 +820,9 @@ namespace grmtest
 				engine.endBlock();
 				if (scene == StopInBlock && cursor == block)
 					data.tracks[1].running.store(true);
-				if (cursor == 0 && velocity > 0.5f && (scene == Input || scene == Stopped || scene == Off || scene == Empty))
+				// Keys are heard by their sound: a listening window or two after the stroke.
+				const int told = scene == Empty ? block * static_cast<int>(std::ceil(2.0 * feel::INPUT_WINDOW * DEFAULT_SAMPLE_RATE / block)) : 0;
+				if (cursor == told && velocity > 0.5f && (scene == Input || scene == Stopped || scene == Off || scene == Empty))
 				{
 					ok &= check(data.feel.dials[0].playedForce.load() < 0.0f, "a direct source never acquires an automatic motion");
 					ok &= check((data.feel.dials[1].playedForce.load() >= 0.0f) == (scene == Input || scene == Empty),

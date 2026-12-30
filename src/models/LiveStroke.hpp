@@ -18,6 +18,7 @@ namespace instrument
 		int roll = 0;		// see GrooveStroke
 		bool start = false;
 		double landing = 0.0; // where on its head, 0 to 1
+		bool doubles = false; // the written rhythm, twice as fast: whatever the energy
 
 		float force() const { return velocity * share; }
 	};

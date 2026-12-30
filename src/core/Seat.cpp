@@ -204,4 +204,12 @@ namespace instrument
 		}
 		++at;
 	}
+
+	double Seat::sounding() const
+	{
+		double sum = 0.0;
+		for (int k = 0; !silent && at > 0 && k < plan.count; ++k)
+			sum += sound[k][at - 1];
+		return sum;
+	}
 }

@@ -126,6 +126,9 @@ namespace instrument
 
 		for (auto *keys : played)
 			keys->update(m, sampleRate, replaced, turned);
+		for (int i = 0; feel && i < NUM_MODULES; ++i)
+			if ((replaced >> i & 1u) != 0)
+				feel->change(i);
 		if (quiet)
 		{
 			mixdown.landFaders();
@@ -644,6 +647,8 @@ namespace instrument
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 				{
 					feel->stretch(t, model.place(t).feelRange);
+					// A module plays the hands with voices of their own. Elsewhere one instrument plays all: its track must be silent.
+					feel->hearSound(t, hasBody(t) && (place::isModule(t) || !score->tracks[t].running.load()));
 					feel->share(t, players.handsOf(t));
 					feel->join(t, place::isModule(t) && PlayerPairs::partOf(model.modules[t].geom, model.modules[t].exciter, model.modules[t].drum).percussion, openTo(t));
 				}
@@ -708,6 +713,18 @@ namespace instrument
 		}
 		mixdown.endBlock();
 		shine();
+	}
+
+	void Engine::hearHands(const ModularVoice &voice)
+	{
+		if (!voice.isActive())
+			return;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (const double level = mixdown.level(m); level > feel::FAINT_FADER && feel->hearsSound(m)) // as played, wherever its fader is
+			{
+				const double scale = mixdown.inputUnits() / level;
+				feel->collectHands(m, scale * voice.getModuleOutputLeft(m), scale * voice.getModuleOutputRight(m));
+			}
 	}
 
 	void Engine::mixVoice(ModularVoice &v, int index, ModuleSignals &modules, double transportPpq, double bpm)
@@ -1070,6 +1087,8 @@ namespace instrument
 				{
 					(*keys)[voice].followTouch(keys == &voices ? nullptr : motion);
 					mixVoice((*keys)[voice], voice, modules, transportPpq, blockTransport.bpm);
+					if (keys == &voices && feel)
+						hearHands((*keys)[voice]);
 				}
 			sequencerVoice.followTouch(motion);
 			mixVoice(sequencerVoice, LINE_SLOT, modules, transportPpq, blockTransport.bpm);
@@ -1111,7 +1130,15 @@ namespace instrument
 				eachSeat(place::EVERY, [&](Seat &seat, int) { seat.render(here, ahead); });
 			}
 			--ahead;
-			eachSeat(place::EVERY, [&](Seat &seat, int p) { seat.read(p, mixdown.level(p) * mixdown.gate(p), others); });
+			eachSeat(place::EVERY, [&](Seat &seat, int p)
+			{
+				seat.read(p, mixdown.level(p) * mixdown.gate(p), others);
+				if (feel && p < place::PLAYED && feel->hearsSound(p))
+				{
+					const double sound = mixdown.inputUnits() * seat.sounding();
+					feel->collectHands(p, sound, sound);
+				}
+			});
 			mixdown.mix(modules, boards, others, buses, startSample + i);
 		}
 		if (feel)

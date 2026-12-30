@@ -157,6 +157,7 @@ namespace instrument
 					action(seatOf(p), p);
 		}
 		void setSeatHands(double HandControls::*control, double value, unsigned places);
+		void hearHands(const ModularVoice &voice);
 		void mixVoice(ModularVoice &voice, int index, ModuleSignals &modules, double transportPpq, double bpm);
 		void radiateRigs(ModuleSignals &boards);
 		void clearAfterDivergence();

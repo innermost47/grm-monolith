@@ -8,6 +8,8 @@
 #include <functional>
 #include <memory>
 #include <random>
+#include <tuple>
+#include <utility>
 #include <vector>
 #include "core/AttackField.h"
 #include "support/AllocationTracker.h"
@@ -309,9 +311,90 @@ namespace grmtest
 		}
 	}
 
+	namespace
+	{
+		// The same phrase, by an input and by the keys of a track: strings that grow, whatever the numbers the keys send.
+		bool sameEarForTheHands()
+		{
+			bool ok = true;
+			std::vector<Pluck> notes;
+			for (int i = 0; i < 26; ++i)
+				notes.push_back({0.3 + 0.2 * i, 110.0 * std::pow(2.0, (i % 5) / 12.0), i < 17 ? 0.12 : 0.30, 0.4});
+			// The force of the keys before it grows: of a light hand, a common one, a heavy one, and of a common one on a softer instrument.
+			double usual[5]{}, grown[5]{};
+			int which = 0;
+			for (const auto &[keys, velocity, loud] : {std::tuple{false, 0.0f, 1.0f}, {true, 0.25f, 1.0f}, {true, 0.5f, 1.0f}, {true, 0.75f, 1.0f}, {true, 0.5f, 0.4f}})
+			{
+				auto field = std::make_unique<AttackField>();
+				field->hearSound(1, keys);
+				const auto sound = strings(notes);
+				TransportState transport;
+				transport.playing = true;
+				std::size_t next = 0;
+				int heard = 0;
+				double before = 0.0;
+				AllocationTracker::begin();
+				for (int from = 0; from + 64 <= static_cast<int>(sound.size()); from += 64)
+				{
+					const double at = from / DEFAULT_SAMPLE_RATE;
+					if (at > notes.back().at + 0.2)
+						break;
+					transport.ppq = 2.0 * at;
+					field->begin(transport, DEFAULT_SAMPLE_RATE);
+					if (next < notes.size() && at >= notes[next].at)
+					{
+						if (next == 17)
+							usual[which] = field->source(keys ? 1 : SEQ_TRACKS).push();
+						if (keys)
+							field->touch(60, static_cast<float>(FeelSource::effort(FeelSource::odds(velocity) + (next < 17 ? 0.0 : 1.6))), 2u, true);
+						++next;
+					}
+					for (int i = 0; i < 64; ++i)
+					{
+						const double now = loud * sound[static_cast<std::size_t>(from + i)];
+						if (keys)
+							field->collectHands(1, now, now);
+						else
+							field->collect(0, {now, now});
+						field->hear(i);
+					}
+					field->advance(64);
+					const double accent = field->source(keys ? 1 : SEQ_TRACKS).accent();
+					heard += std::exchange(before, accent) != accent ? 1 : 0;
+				}
+				const int allocations = AllocationTracker::end();
+				grown[which] = field->source(keys ? 1 : SEQ_TRACKS).push();
+				std::printf("    %s %.2f, sound x%.1f: %+.2f, then %+.2f when the phrase grows\n", keys ? "keys at" : "an input", velocity, loud, usual[which], grown[which]);
+				++which;
+				ok &= check(allocations == 0 && heard > 20, "every stroke is there, nothing is allocated");
+			}
+			for (int i = 0; i < which; ++i)
+				ok &= check(grown[i] > 0.5 && grown[i] > usual[i] + 0.5, "a phrase that grows carries the others, by an input as by keys, under a light hand as under a heavy one");
+			ok &= check(usual[1] > -0.5 && usual[1] <= usual[2] && usual[2] <= usual[3], "a light hand is no timid one, a heavy one still counts");
+			ok &= check(std::abs(grown[4] - grown[2]) < 0.35 && std::abs(usual[4] - usual[2]) < 0.35, "a softer instrument says the same");
+
+			// A key without a sound leads nobody.
+			auto field = std::make_unique<AttackField>();
+			field->hearSound(1, true);
+			TransportState transport;
+			transport.playing = true;
+			for (int block = 0; block < 400; ++block)
+			{
+				transport.ppq = block * 512.0 / DEFAULT_SAMPLE_RATE * 2.0;
+				field->begin(transport, DEFAULT_SAMPLE_RATE);
+				if (block % 40 == 0)
+					field->touch(60, 1.0f, 2u, true);
+				for (int i = 0; i < 512; ++i)
+					field->hear(i);
+				field->advance(512);
+			}
+			return ok & check(field->source(1).presence() == 0.0, "keys that make no sound lead nobody");
+		}
+	}
+
 	bool FeelEarTest::run()
 	{
-		const bool strokes = strokesOfEveryPlayer(), colour = colourAndRoom(), same = sameEar();
-		return strokes && colour && same;
+		const bool strokes = strokesOfEveryPlayer(), colour = colourAndRoom(), same = sameEar(), hands = sameEarForTheHands();
+		return strokes && colour && same && hands;
 	}
 }

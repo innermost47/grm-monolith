@@ -6,9 +6,11 @@
 #include "core/EchoEar.h"
 #include "core/FeelFigure.h"
 #include "core/FigureHold.h"
+#include "core/GaitHold.h"
 #include "core/InputConstants.hpp"
 #include "core/StopEar.h"
 #include "models/Ensemble.hpp"
+#include "models/HalfTime.hpp"
 #include "models/Hush.hpp"
 #include "models/Pocket.hpp"
 #include "models/Pulse.hpp"
@@ -57,6 +59,9 @@ namespace instrument
 		RhythmLean seen(int track, double quarter, double quartersOfAStep, const Ensemble &company) const; // quarter: of the first step
 		unsigned identity(int track, const Ensemble &company) const { return holdOf(track, company).identity(); }
 		void settle(int track, bool written) { settled[static_cast<std::size_t>(track)] = written; } // its score has the figure already
+		int gait(int track) const { return gaits[static_cast<std::size_t>(track)].load(std::memory_order_relaxed); } // -1 half as fast, 1 twice: any thread
+		void recede(int track, const HalfTime &which) { halves[static_cast<std::size_t>(track)] = which; }
+		void recedeFrom(int track, double start) { halves[static_cast<std::size_t>(track)].start = start; }
 		int mirrors(int track) const { return shown[static_cast<std::size_t>(track)].load(std::memory_order_relaxed); } // the source, or NOBODY: any thread
 
 	private:
@@ -65,6 +70,7 @@ namespace instrument
 		const FigureHold &holdOf(int track, const Ensemble &company) const { return holds[static_cast<std::size_t>(leaderOf(track, company))]; }
 		bool leads(int source, int track, const Ensemble &company) const;
 		bool plays(int source, double since) const; // a stroke since then
+		int busiest(int track, double since, double until, const Ensemble &company) const; // of the hands that lead it, or NOBODY
 		void hush(int track, double at, double quarter, double secondsPerQuarter, const Ensemble &company);
 		double inTime(double quarter) const { return quarter + shift; } // of the time that never jumps
 		long long cellOf(double quarter) const;
@@ -77,6 +83,9 @@ namespace instrument
 		std::array<FigureHold, SEQ_TRACKS> holds; // one for each musician, kept by the first of his tracks
 		std::array<Hush, SEQ_TRACKS> hushes;
 		std::array<bool, SEQ_TRACKS> settled{};
+		std::array<GaitHold, SEQ_TRACKS> speeds; // as holds
+		std::array<HalfTime, SEQ_TRACKS> halves;
+		std::array<std::atomic<int>, SEQ_TRACKS> gaits{};
 		std::array<std::atomic<int>, SEQ_TRACKS> shown{FigureHold::NOBODY, FigureHold::NOBODY, FigureHold::NOBODY, FigureHold::NOBODY, FigureHold::NOBODY, FigureHold::NOBODY};
 		SequencerGrid grid;
 		double shift = 0.0, origin = 0.0; // of the bars, in time
