@@ -178,7 +178,7 @@ namespace instrument
 		auto &hand = processor.diceHand();
 		unsigned awaited = 0;
 		for (const auto id : plan.order())
-			awaited |= hand.of(id.track).goesOn ? 0u : 1u << id.track; // what is there goes away: nobody makes room for it
+			awaited |= 1u << id.track; // what is there goes away: nobody makes room for it
 		processor.edits().beginSequence();
 		for (const auto id : plan.order())
 		{
@@ -207,13 +207,9 @@ namespace instrument
 		const auto &steps = written ? pattern->steps : std::as_const(data).steps(id);
 		const DrumKit kit(processor, track);
 		MelodyDraw drawing(grid, std::random_device{}());
-		const auto before = TrackPattern::read(steps, grid.count(), track);
-		const auto wished = processor.diceHand().of(track);
-		drawing.keep(before, what);
-		drawing.feel(wished.intensity);
+		drawing.keep(TrackPattern::read(steps, grid.count(), track), what);
+		drawing.feel(processor.diceHand().intensity(track));
 		drawing.among(companyOf(id, plan, grid, awaited));
-		if (wished.goesOn)
-			drawing.vary();
 		if (const int other = rules.track.load(); other != DrawRules::ALONE && !playsItself(other))
 		{
 			auto heard = HeardSteps::of(data, plan.heardOn(other), grid);
@@ -241,7 +237,7 @@ namespace instrument
 				for (auto &one : drawn)
 					one.slide = false;
 			TrackPattern::write(pattern->steps, drawn);
-			phrase.notes = wished.goesOn ? PhraseEdit::carriedOn(phrase, before, drawn, pattern->steps, grid) : PhraseEdit::notesOf(pattern->steps, grid, phrase.length);
+			phrase.notes = PhraseEdit::notesOf(pattern->steps, grid, phrase.length);
 		}
 		data.phrases.draw(id, std::move(phrase));
 	}

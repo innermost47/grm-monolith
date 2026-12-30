@@ -14,7 +14,7 @@ TransportBar::TransportBar(UiContext &context)
 	: ui(context), data(context.processor.getSequencerData()), host(context.processor.isHostDriven()),
 	  undo(ui::IconId::arrowCounterClockwise, "Undo (Ctrl+Z)"), redo(ui::IconId::arrowClockwise, "Redo (Ctrl+Y)"),
 	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar).", IconButton::Behaviour::momentary, ui::IconId::stop),
-	  record(ui::IconId::record, "Record: while the sequencer plays, the knobs the composer moves are written as curves, on the four modules. The keys played go in the armed tracks or, when none is, in the chosen one: in its roll, or on its steps.", IconButton::Behaviour::momentary),
+	  record(ui::IconId::record, "Record: while the sequencer plays, the knobs the artist moves are written as curves, on the four modules. The keys played go in the armed tracks or, when none is, in the chosen one: in its roll, or on its steps.", IconButton::Behaviour::momentary),
 	  recordMenu(context), metronome(context), place(context), keys("Keys play", {"Notes", "Scenes"}), load(context),
 	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value) { keys.choose(juce::roundToInt(value), false); })
 {

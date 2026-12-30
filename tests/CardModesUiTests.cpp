@@ -23,7 +23,7 @@
 using namespace grmtest::editor;
 using namespace instrument;
 
-// What a composer reaches for on the card of a module without opening it: its level and its place first, how many notes it plays
+// What an artist reaches for on the card of a module without opening it: its level and its place first, how many notes it plays
 // at once and what its player does of their breath, on its drawing.
 namespace
 {

@@ -15,7 +15,7 @@ namespace instrument
 		static constexpr int ALONE = -1;
 		std::atomic<int> what{DrawAll}, track{ALONE}, beside{DrawAnswers}; // track: the one that is listened to
 		std::atomic<bool> follow{false};								   // drawn again each time that one is (DrawPlan)
-		std::atomic<bool> joins{true};									   // the dice of the sequencer throw it, by hand or by themselves
+		std::atomic<bool> joins{true};									   // the dice of the sequencer throw it
 		auto values() const { return std::make_tuple(what.load(), track.load(), beside.load(), follow.load(), joins.load()); }
 		bool operator==(const DrawRules &other) const { return values() == other.values(); }
 		DrawRules &operator=(const DrawRules &other)

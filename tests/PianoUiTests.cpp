@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// The strings of a piano on any body and in any matter (PIANO-WIRES): what the composer picks in the menus, plays on a keyboard and
+// The strings of a piano on any body and in any matter (PIANO-WIRES): what the artist picks in the menus, plays on a keyboard and
 // sees in the drawing.
 #include "support/EditorHarness.hpp"
 #include "support/OfflineRenderer.h"

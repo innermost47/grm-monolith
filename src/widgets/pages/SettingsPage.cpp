@@ -100,6 +100,8 @@ juce::TextButton &SettingsPage::button(const juce::String &text, std::function<v
 
 void SettingsPage::fill(std::unique_ptr<juce::Component> part, int least, int most) { take(std::move(part), Kind::Fill, {}, least, most); }
 
+void SettingsPage::lead(std::unique_ptr<juce::Component> part, int width, int height) { take(std::move(part), Kind::Lead, {}, height, width); }
+
 void SettingsPage::follow(const juce::String &suffix)
 {
 	followed.add(prefix + suffix);
@@ -167,7 +169,8 @@ int SettingsPage::Row::height(int width) const
 {
 	switch (kind)
 	{
-	case Kind::Fill: return items.front()->least + GAP;
+	case Kind::Fill:
+	case Kind::Lead: return items.front()->least + GAP;
 	case Kind::Dial: return SHORT_DIAL;
 	case Kind::Switch: return SwitchRow::height(switches(), width) + GAP;
 	default: return (items.front()->caption.isNotEmpty() ? CAPTION : 0) + PILL + GAP;
@@ -185,7 +188,7 @@ int SettingsPage::Group::height(int width) const
 {
 	int sum = 0;
 	for (const auto &row : rows)
-		sum += row.height(width);
+		sum += leads() && &row == &rows.front() ? 0 : row.height(width);
 	return sum;
 }
 
@@ -270,7 +273,7 @@ void SettingsPage::lay(std::vector<Group> &groups, juce::Rectangle<int> area)
 			}
 			else if (row.kind == Kind::Dial)
 				++dials;
-			else
+			else if (!group.leads() || &row != &group.rows.front())
 				fixed += row.height(area.getWidth());
 	}
 	const int spare = area.getHeight() - fixed - least;
@@ -290,6 +293,15 @@ void SettingsPage::lay(std::vector<Group> &groups, juce::Rectangle<int> area)
 			section.hintArea = area.removeFromTop(HINT);
 		for (auto &row : group.rows)
 		{
+			if (row.kind == Kind::Lead)
+			{
+				const auto &item = *row.items.front();
+				const bool beside = group.leads() && &row == &group.rows.front();
+				auto line = beside ? section.titleArea : area.removeFromTop(item.least + GAP).withTrimmedBottom(GAP);
+				line = (beside ? line.removeFromRight(juce::jmin(line.getWidth() / 2, item.most)) : line.removeFromLeft(item.most)).withSizeKeepingCentre(juce::jmin(line.getWidth(), item.most), item.least);
+				item.part->setBounds(line);
+				continue;
+			}
 			if (row.kind == Kind::Fill)
 			{
 				row.items.front()->part->setBounds(area.removeFromTop(row.items.front()->least + grown));

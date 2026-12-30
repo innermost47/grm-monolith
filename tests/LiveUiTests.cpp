@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// Patterns launched live (LIVE-PATTERN), as the composer does it: a click while the song plays, what is on the screen until the bar
+// Patterns launched live (LIVE-PATTERN), as the artist does it: a click while the song plays, what is on the screen until the bar
 // comes, what is there after it, and all that may happen in between. The song runs for real, block after block.
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"

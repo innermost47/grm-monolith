@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// The project of the application (PROJECT-SAVE), as the composer lives with it: the star beside its name, Ctrl+S, the question when
+// The project of the application (PROJECT-SAVE), as the artist lives with it: the star beside its name, Ctrl+S, the question when
 // the window closes, and what is found again after the application has fallen.
 #include "support/Application.hpp"
 #include "support/EditorHarness.hpp"
@@ -189,7 +189,7 @@ namespace
 		Hand hand;
 		hand.where = folder.getChildFile("Raga.grmproject");
 		auto &presets = d.app.processor->getPresetManager();
-		check(presets.saveUser("Mine"), "a template of the composer");
+		check(presets.saveUser("Mine"), "a template of the artist");
 		const auto file = folder.getChildFile("Mine.grmpreset");
 		const auto before = file.loadFileAsString();
 		d.write(2);
@@ -269,7 +269,7 @@ namespace
 		auto *field = browser != nullptr ? findVisible<juce::TextEditor>(*browser, [](const auto &) { return true; }) : nullptr;
 		if (field != nullptr)
 			field->setText("sit");
-		check(field != nullptr && d.save(field) && !d.project().isModified() && field->getText() == "sit", "from a field where the composer types, it saves too");
+		check(field != nullptr && d.save(field) && !d.project().isModified() && field->getText() == "sit", "from a field where the artist types, it saves too");
 		if (browser != nullptr)
 			browser->onDone();
 		frames(d.editor());

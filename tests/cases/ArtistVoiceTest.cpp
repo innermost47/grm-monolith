@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-#include "cases/ComposerVoiceTest.h"
+#include "cases/ArtistVoiceTest.h"
 #include <juce_core/juce_core.h>
 #include <cstdio>
 
@@ -41,7 +41,7 @@ namespace grmtest
 		{
 			if (text.startsWith("User-Agent:")) // said to a server
 				return false;
-			for (const auto *word : {"you", "your", "yours", "yourself", "me", "my", "user", "users"})
+			for (const auto *word : {"you", "your", "yours", "yourself", "me", "my", "user", "users", "composer", "composer's"})
 				if (text.containsWholeWordIgnoreCase(word))
 					return true;
 			return false;
@@ -63,7 +63,7 @@ namespace grmtest
 		}
 	}
 
-	bool ComposerVoiceTest::run()
+	bool ArtistVoiceTest::run()
 	{
 		int addressed = 0, files = 0;
 		for (const auto &entry : juce::RangedDirectoryIterator(juce::File(GRM_SOURCE_DIR), true, "*.cpp;*.h;*.hpp"))

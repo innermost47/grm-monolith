@@ -5,7 +5,7 @@
 #include <functional>
 #include <memory>
 
-// Asks the composer for a file, in the window that the system has for it. Refused, nothing is called.
+// Asks the artist for a file, in the window that the system has for it. Refused, nothing is called.
 class FileQuestion
 {
 public:

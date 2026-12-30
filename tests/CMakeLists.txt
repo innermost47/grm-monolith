@@ -14,7 +14,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/FaderMoveTest.cpp
     cases/ModalKernelsTest.cpp
     cases/ChoiceIconTest.cpp
-    cases/ComposerVoiceTest.cpp
+    cases/ArtistVoiceTest.cpp
     cases/ReleaseVersionTest.cpp
     cases/SnareUnitTest.cpp
     cases/DidjeridooTest.cpp
@@ -206,7 +206,7 @@ grm_add_editor_test(PatternUi)
 grm_add_editor_test(LiveUi)
 grm_add_editor_test(RollUi)
 grm_add_editor_test(DiceUi)
-grm_add_editor_test(AutoDiceUi)
+grm_add_editor_test(DiceFeelUi)
 grm_add_editor_test(ProjectUi)
 grm_add_editor_test(ResponseUi)
 grm_add_editor_test(DrumUi)

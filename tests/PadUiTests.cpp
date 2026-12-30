@@ -7,6 +7,8 @@
 #include "models/DrumPad.hpp"
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"
+#include "core/DrumKit.h"
+#include "widgets/DrumKeys.h"
 #include "widgets/HeadMap.h"
 #include "widgets/PadBoard.h"
 #include "widgets/PadGrid.h"
@@ -21,7 +23,7 @@ using namespace grmtest;
 using namespace grmtest::editor;
 using namespace instrument;
 
-// Each pad of a drum with its own blow: how strong, how firm, and how loud in the mix. With the mouse of a composer, sent to the
+// Each pad of a drum with its own blow: how strong, how firm, and how loud in the mix. With the mouse of an artist, sent to the
 // window, and the keys of a controller to hear what it does.
 namespace
 {
@@ -396,6 +398,50 @@ int main()
 	set(b.state, "m1_keytrack", 1.0f);
 	frames(*b.editor);
 	check(named<PadSettings>(*b.editor, "Pad settings") == nullptr, "a drum whose keys are notes has no pad to set");
+
+	// A plain head, by the switch: its keys are notes, then pads from its centre to its rim, and back without losing what a pad was given.
+	{
+		Bench head;
+		head.state.getParameter("m1_drum")->setValueNotifyingHost(0.0f);
+		set(head.state, "m1_keytrack", 1.0f);
+		set(head.state, "m1_pos", 0.15f);
+		flushChanges();
+		head.open();
+		const auto keys = [&](const char *meaning)
+		{
+			auto *owner = named<DrumKeys>(*head.editor, "m1_drum_keys");
+			auto *choice = owner != nullptr ? named<Segments>(*owner, "Keys") : nullptr;
+			if (choice == nullptr)
+				return false;
+			auto &one = choice->button(juce::String(meaning) == "Pads" ? 1 : 0);
+			const bool hit = clickWindow(one, one.getLocalBounds().toFloat().getCentre(), 1);
+			flushChanges();
+			frames(*head.editor);
+			return hit && one.getToggleState();
+		};
+		const auto knob = [&](const char *id) { return head.state.getRawParameterValue(id)->load(); };
+		check(named<PadBoard>(*head.editor, "") == nullptr || named<PadSettings>(*head.editor, "Pad settings") == nullptr, "a head whose keys are notes shows no pads");
+		check(keys("Pads") && knob("m1_keytrack") < 0.5f && DrumKit(*head.processor, 0).plays() && head.pads().isShowing(), "Pads lays its zones under sixteen pads");
+		const DrumKit kit(*head.processor, 0);
+		check(kit.landing(0) < 0.1 && kit.landing(11) > 0.9, "from its centre to its rim");
+		head.take(SLAP);
+		head.pull(SLAP, PAD_GAIN_ID, 40.0f);
+		const float given = head.value(SLAP, PAD_GAIN_ID);
+		check(given > 0.0f && keys("Notes") && knob("m1_keytrack") > 0.5f && !kit.plays() && head.value(SLAP, PAD_GAIN_ID) == given, "Notes tunes it again, and forgets nothing of the pads");
+		check(keys("Pads") && kit.plays() && head.value(SLAP, PAD_GAIN_ID) == given, "Pads again: each as it was given");
+		head.hands.settle();
+		head.hands.down(DrumKit::keyOf(3));
+		bool lit = false;
+		for (int i = 0; i < 30; ++i)
+		{
+			frames(*head.editor, 1);
+			head.hands.wait(0.01);
+			lit |= head.pads().glowOf(3) > 0.0f;
+		}
+		check(lit, "a pad of the controller lights its own");
+		head.hands.up(DrumKit::keyOf(3));
+		check(head.processor->edits().move(false) && !kit.plays(), "one undo gives the notes back");
+	}
 
 	std::printf("[%s] each pad has its blow\n", passed ? "PASS" : "FAIL");
 	return passed ? 0 : 1;

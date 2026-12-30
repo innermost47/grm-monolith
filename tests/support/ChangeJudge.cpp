@@ -48,7 +48,7 @@ namespace grmtest
 			return one;
 		}
 
-		// dB, a module that the composer makes louder while its last note dies away.
+		// dB, a module that the artist makes louder while its last note dies away.
 		double louder(const Settings &from, const std::vector<Settings> &steps)
 		{
 			double most = 0.0;

@@ -12,7 +12,6 @@ namespace instrument::midibutton
 		Play,
 		Record,
 		DiceAll,
-		DiceAuto,
 		Launch, // of the first track, then the others
 		Dice = Launch + place::SEATED,
 		Arm = Dice + place::SEATED,

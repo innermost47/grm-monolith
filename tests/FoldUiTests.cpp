@@ -20,7 +20,7 @@ using namespace grmtest::editor;
 using namespace instrument;
 
 // The tracks of the sequencer, opened and folded by their left, all at once from the header, and the steps that are written on one
-// that is folded: with the clicks of a composer, sent to the window.
+// that is folded: with the clicks of an artist, sent to the window.
 namespace
 {
 	struct Bench

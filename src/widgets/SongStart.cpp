@@ -10,7 +10,7 @@ void SongStart::play(const instrument::DemoSong &song) const
 {
 	if (flow != nullptr)
 		return flow->start(song); // which tells its own change
-	ui.present(Modal::choice("Load \"" + song.name + "\"?", "It takes the place of the sounds and of the sequences of this instance. The composer starts it with the play button of the DAW, at " +
+	ui.present(Modal::choice("Load \"" + song.name + "\"?", "It takes the place of the sounds and of the sequences of this instance. The artist starts it with the play button of the DAW, at " +
 		juce::String(juce::roundToInt(song.bpm)) + " BPM.", "Load", [&processor = ui.processor, &song, told = changed]
 	{
 		if (instrument::ProjectBuilder(processor).build(song))

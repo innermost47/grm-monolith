@@ -66,8 +66,7 @@ namespace instrument
 		KnobsHold knobs; // whose sound the parameters are
 		// The instruments that the patterns of a scene have: those that are heard, or else those that were chosen.
 		Lineup lineupIn(int scene) const;
-		std::atomic<bool> diceAuto{false};					// they throw by themselves (AutoDice)
-		std::atomic<unsigned> diceSession{0};
+		std::atomic<unsigned> diceSession{0}; // another project: what the dice remember is of the last one
 		// MIDI pads may change participation on the audio thread, even before a step is allocated.
 		std::array<DrawRules, PatternId::COUNT> draws;
 		DrawRules &drawOf(PatternId id) { return draws[static_cast<size_t>(id.index())]; }
@@ -76,7 +75,6 @@ namespace instrument
 		const DrawRules &drawOf(int track) const { return drawOf(shown(track)); }
 		bool hasSettings(PatternId id) const;
 		void inherit(PatternId id, PatternId from);
-		std::atomic<int> diceEvery{dice::USUAL_EVERY};		// bars
 		std::atomic<bool> isPlaying{false};
 		std::atomic<bool> hostPlaying{false}; // the host transport, independent of whether a scene is launched
 		std::atomic<float> bpm{120.0f};
@@ -140,7 +138,7 @@ namespace instrument
 
 		SequencerData();
 
-		// `workAlone`: what the composer wrote and nothing of the moment (the scene in the window, Live, the metronome, a roll that is
+		// `workAlone`: what the artist wrote and nothing of the moment (the scene in the window, Live, the metronome, a roll that is
 		// only lent), nor the sounds of the scenes (ProjectContent).
 		std::unique_ptr<juce::XmlElement> toXml(bool workAlone = false) const;
 		void fromXml(const juce::XmlElement &sequencerElement);
@@ -176,7 +174,7 @@ namespace instrument
 		// Back to the untouched state: no step on, every note at its track's default; for a whole scene, no sound either.
 		void resetPattern(PatternId id);
 		void resetScene(int scene);
-		// The same by the hand of the composer: each track stays in the roll it was in.
+		// The same by the hand of the artist: each track stays in the roll it was in.
 		void clearPattern(PatternId id);
 		void clearScene(int scene);
 

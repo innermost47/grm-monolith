@@ -26,7 +26,7 @@ public:
 	void paintOverChildren(juce::Graphics &g) override;
 	void resized() override;
 
-	static constexpr const char *ALL = "All", *MINE = "The composer's";
+	static constexpr const char *ALL = "All", *MINE = "The artist's";
 
 private:
 	using juce::Component::keyPressed;

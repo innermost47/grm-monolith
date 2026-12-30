@@ -56,9 +56,6 @@ namespace instrument::melody
 	// is left, seldom nothing. The strong places stay common, or no pulse is left.
 	constexpr double EACH_MORE = 0.5, LEAST_ROOM = 0.35;
 	constexpr double CROWDED = 0.7, CROWD_VARIANCE = 16.0; // how much a note is refused in the middle of what another plays; semitones squared
-	// Going on from what is there. At most this share of its notes comes or goes at once; a note moves where it is; the force goes half of the way.
-	constexpr double CHANGED = 0.35, EXCHANGED = 0.6, FORCE_WAY = 0.5;
-	constexpr IntensitySpan RENOTED{0.08, 0.12, 0.20};
 	// The octave of a track is that of its own notes: a melody that goes up with the intensity is still in it.
 	constexpr double OTHER_OCTAVE = 9.0; // semitones
 	constexpr int CENTRES[]{60, 67, 72, 55}; // of the four tracks, each in its register, where nothing is written yet

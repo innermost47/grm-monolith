@@ -122,7 +122,7 @@ namespace instrument
 			return track(Dice, "dice");
 		if (button >= Launch)
 			return track(Launch, "launch");
-		return button == Play ? "play" : button == Record ? "record" : button == DiceAuto ? "dice_auto" : "dice";
+		return button == Play ? "play" : button == Record ? "record" : "dice";
 	}
 
 	juce::String MidiButtons::nameOf(int button)
@@ -141,7 +141,7 @@ namespace instrument
 			return track(Dice, ", random notes");
 		if (button >= Launch)
 			return track(Launch, ", play and stop");
-		return button == Play ? "Play and stop" : button == Record ? "Record" : button == DiceAuto ? "Dice that play by themselves" : "Random notes on every track";
+		return button == Play ? "Play and stop" : button == Record ? "Record" : "Random notes on every track";
 	}
 
 	MidiButtons::Links MidiButtons::all() const

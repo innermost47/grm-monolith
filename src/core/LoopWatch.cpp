@@ -11,12 +11,6 @@ namespace instrument
 		return {static_cast<double>(step), step == data.grid().count() - 1, step >= 0};
 	}
 
-	LoopTurn LoopWatch::ofBar(const SequencerData &data)
-	{
-		const int step = data.currentStep.load(), bar = data.grid().barSteps();
-		return {static_cast<double>(step % bar), step % bar == bar - 1, step >= 0};
-	}
-
 	LoopTurn LoopWatch::ofTrack(const SequencerData &data, int track)
 	{
 		const auto id = data.shown(track);

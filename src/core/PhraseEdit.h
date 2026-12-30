@@ -36,9 +36,6 @@ namespace instrument
 		static void keepLocked(const Phrase &before, Phrase &after);
 		// The scene's steps written as notes and repeated over `length`.
 		static Phrase::Notes notesOf(const TrackPattern::Steps &steps, const SequencerGrid &grid, double length);
-		// A phrase whose steps have changed from `before` to `after`: where a note stays, those of the hand stay as they were played, with
-		// their chord and the force they are given now.
-		static Phrase::Notes carriedOn(const Phrase &phrase, const std::vector<DrawnStep> &before, const std::vector<DrawnStep> &after, const TrackPattern::Steps &steps, const SequencerGrid &grid);
 		// The phrase plays those notes: the slides of the steps stay slides, everything else rings together.
 		static void takeSteps(Phrase &phrase, Phrase::Notes steps);
 		// A phrase of them; a blank one when there is none.

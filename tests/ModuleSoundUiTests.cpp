@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
+#include "core/FactoryShelves.hpp"
 #include "core/KeyRangeConstants.hpp"
 #include "core/ModuleSounds.h"
 #include "core/ParameterRegistry.h"
@@ -108,6 +109,15 @@ int main()
 	check(processor->edits().move(false) && same(before, ModuleSounds::capture(state, 2)) && value("m3_power") == 0.0f, "one undo gives back what was there");
 	check(processor->edits().move(true) && same(*sitar, ModuleSounds::capture(state, 2)), "one redo, the sound again");
 	check(selected(sitar->name), "the restored factory sound is visible after reopening and clearing a search");
+
+	// Init, at the head of the list: this module as a new one is, the others and its place untouched.
+	{
+		const auto played = ModuleSounds::capture(state, 0);
+		check(choose(PresetManager::INIT_NAME) && ModuleSounds::initial().matches(ModuleSounds::capture(state, 2)) && value("m3_power") == 1.0f, "Init starts a module again, and it sounds");
+		check(same(played, ModuleSounds::capture(state, 0)) && std::abs(value("m3_pan") + 0.4f) < 1e-4f, "without touching the others, nor its place");
+		check(selected(PresetManager::INIT_NAME, false, factoryShelves::START), "the list shows it, at its head");
+		check(processor->edits().move(false) && same(*sitar, ModuleSounds::capture(state, 2)), "one undo gives the sound back");
+	}
 
 	// The room, the threads and the other modules belong to the template and the project: no sound touches them.
 	{
@@ -220,7 +230,7 @@ int main()
 	check(saved && library.save("Zither", mine, last) && choose("Zither"), "take a sound at the end of two long lists");
 	editor.setSize(editor.getWidth() / 2, editor.getHeight() / 2);
 	check(selected("Zither", true, last), "both the category and its sound scroll into view in a small window");
-	check(library.save("Unsorted", mine, {}) && choose("Unsorted") && selected("Unsorted", true, SoundBrowser::MINE), "a personal sound without a category opens among the composer's sounds");
+	check(library.save("Unsorted", mine, {}) && choose("Unsorted") && selected("Unsorted", true, SoundBrowser::MINE), "a personal sound without a category opens among the artist's sounds");
 	check(library.save("Piano", mine, last), "a personal name can also be a factory name");
 	if (auto *opened = openBrowser(editor, sounds))
 	{

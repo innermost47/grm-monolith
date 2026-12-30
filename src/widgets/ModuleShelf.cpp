@@ -6,9 +6,14 @@
 
 using instrument::ModuleSounds;
 
+namespace
+{
+	constexpr int INIT = -1; // among those of the factory
+}
+
 std::vector<instrument::SoundEntry> ModuleShelf::entries() const
 {
-	std::vector<instrument::SoundEntry> all;
+	std::vector<instrument::SoundEntry> all{{ModuleSounds::initial().name, ModuleSounds::initial().category, false, INIT}};
 	const auto &factory = ModuleSounds::factory();
 	for (std::size_t i = 0; i < factory.size(); ++i)
 		all.push_back({factory[i].name, factory[i].category, false, static_cast<int>(i)});
@@ -37,7 +42,9 @@ SoundShelf::Selection ModuleShelf::selection() const
 		const auto sound = ModuleSounds::capture(ui.state, module);
 		const auto &factory = ModuleSounds::factory();
 		const auto found = std::find_if(factory.begin(), factory.end(), [&](const auto &item) { return item.matches(sound); });
-		if (found != factory.end())
+		if (ModuleSounds::initial().matches(sound))
+			name = ModuleSounds::initial().name;
+		else if (found != factory.end())
 			name = found->name;
 		else if (names.instrument.instrument == id)
 		{
@@ -51,7 +58,7 @@ SoundShelf::Selection ModuleShelf::selection() const
 bool ModuleShelf::take(const instrument::SoundEntry &entry)
 {
 	const auto &sounds = ui.processor.getModuleSounds();
-	const auto sound = entry.mine ? sounds.read(entry.name) : std::make_optional(ModuleSounds::factory()[static_cast<std::size_t>(entry.index)]);
+	const auto sound = entry.mine ? sounds.read(entry.name) : std::make_optional(entry.index == INIT ? ModuleSounds::initial() : ModuleSounds::factory()[static_cast<std::size_t>(entry.index)]);
 	if (!sound)
 		return false;
 	ui.processor.edits().changeSound([&]

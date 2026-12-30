@@ -40,7 +40,7 @@ namespace instrument
 		juce::String padOf(int button) const; // "C1, channel 10, Launchpad"
 
 		static juce::String idOf(int button);	// for a session
-		static juce::String nameOf(int button); // for the composer
+		static juce::String nameOf(int button); // for the artist
 
 		struct Links
 		{

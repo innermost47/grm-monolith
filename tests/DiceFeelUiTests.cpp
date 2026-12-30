@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// The dice as the composer plays them: as intense as Feel has the track, by hand or by themselves, at rest and while the song plays, by
-// the mouse and by pads.
+// The dice as the artist plays them: as intense as Feel has the track, at rest and while the song plays, by the mouse
+// and by pads. A project whose dice once threw by themselves opens with its notes.
 #include "support/SongStage.hpp"
 #include "core/DiceConstants.hpp"
 #include "core/FeelConstants.hpp"
 #include "core/PhraseEdit.h"
 #include "core/ParameterRegistry.h"
-#include "widgets/DiceDeck.h"
+#include "widgets/IconButton.h"
 #include "widgets/TrackLane.h"
-#include <set>
+#include <numeric>
 
 using namespace grmtest;
 using namespace grmtest::editor;
@@ -19,9 +19,8 @@ namespace mb = instrument::midibutton;
 namespace
 {
 	constexpr float TEMPO = 240.0f;
-	constexpr double BAR = 1.0; // s
 	constexpr int THROWS = 240; // a mean within 2 %: 1.5 times the usual at 0.95
-	constexpr int AUTO = 36, JOIN = 39;
+	constexpr int JOIN = 39, ALL = 40;
 	int failures = 0;
 
 	void check(bool condition, const char *what)
@@ -85,7 +84,7 @@ namespace
 	};
 }
 
-int main(int argc, char **argv)
+int main(int, char **)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
@@ -96,8 +95,8 @@ int main(int argc, char **argv)
 	const auto blank = [&] { for (int t = 0; t < 4; ++t) data.resetPattern(Dice::of(t)); s.wait(0.03); };
 
 	// By hand: as usual on a track that follows nobody, as intense as Feel stands on one that follows.
-	check(named<IconButton>(*s.editor, "dice_auto") != nullptr && named<IconButton>(*s.editor, "m1_feel") != nullptr && named<IconButton>(*s.editor, "m1_dice_rides") == nullptr && named<juce::Component>(*s.editor, "wave_rest") == nullptr,
-		  "a die, dice that play by themselves, the Feel of each track, and no wave");
+	check(named<IconButton>(*s.editor, "random_all") != nullptr && named<juce::Component>(*s.editor, "dice_auto") == nullptr && named<IconButton>(*s.editor, "m1_feel") != nullptr && named<IconButton>(*s.editor, "m1_dice_rides") == nullptr && named<juce::Component>(*s.editor, "wave_rest") == nullptr,
+		  "a die for all, the Feel of each track, and nothing that throws by itself");
 	s.stands(0, 0.95f);
 	check(s.intensity(0) == 0.5, "a track that follows nobody is drawn as usual");
 	const double usual = s.mean(THROWS);
@@ -145,55 +144,19 @@ int main(int argc, char **argv)
 	s.playing(false);
 	s.wait(0.2);
 
-	// By themselves.
+	// All together.
 	blank();
-	data.diceEvery.store(2);
-	s.click("dice_auto");
-	bool filled = true;
-	for (int t = 0; t < 4; ++t)
-		filled &= s.notes(t) > 0;
-	check(data.diceAuto.load() && filled, "everyone goes, and has something to play at once");
-	if (argc > 1)
-		preview(*s.editor, argv[1]);
-	const auto opening = s.all();
-	s.wait(3.0 * BAR);
-	check(s.all() == opening, "at rest they wait");
-	s.playing(true);
-	std::vector<int> changes; // tracks, at each bar
-	bool midway = true;
-	auto last = s.all();
-	for (int bar = 0; bar < 16; ++bar)
-	{
-		while (data.currentStep.load() < 2 || data.currentStep.load() > 12)
-			s.wait(0.02);
-		const auto now = s.all();
-		int moved = 0;
-		for (std::size_t t = 0; t < 4; ++t)
-			moved += now[t] != last[t] ? 1 : 0;
-		changes.push_back(moved);
-		while (data.currentStep.load() < 13)
-			s.wait(0.02);
-		midway &= s.all() == now;
-		last = now;
-	}
-	std::printf("    tracks that change, bar after bar:");
-	int turns = 0, most = 0;
-	bool twice = false;
-	for (std::size_t i = 0; i < changes.size(); ++i)
-	{
-		std::printf(" %d", changes[i]);
-		turns += changes[i] > 0 ? 1 : 0;
-		most = juce::jmax(most, changes[i]);
-		twice |= i > 0 && changes[i] > 0 && changes[i - 1] > 0;
-	}
-	std::printf("\n");
-	check(turns >= 6 && turns <= 8 && !twice && most <= 2 && midway, "while it plays, half of the tracks change every other bar, as their loop turns, never two bars in a row");
+	s.click("random_all");
 	std::array<int, 4> many{};
-	int total = 0;
 	for (int t = 0; t < 4; ++t)
-		total += many[static_cast<std::size_t>(t)] = s.notes(t);
+		many[static_cast<std::size_t>(t)] = s.notes(t);
+	const int total = std::accumulate(many.begin(), many.end(), 0);
 	std::printf("    %d notes in the bar for the four\n", total);
-	check(total <= 40 && *std::min_element(many.begin(), many.end()) > 0, "the four leave each other room");
+	check(total <= 40 && *std::min_element(many.begin(), many.end()) > 0, "one throw draws the four, and they leave each other room");
+	const auto thrown = s.all();
+	s.playing(true);
+	s.wait(4.5);
+	check(s.all() == thrown, "bar after bar, nothing changes by itself");
 
 	// A track that leaves the dice of the sequencer: neither they nor its pad touch it, its own die still does.
 	s.click("Unfold tracks");
@@ -207,8 +170,7 @@ int main(int argc, char **argv)
 	s.click("random_all");
 	s.click("random_all");
 	const bool byHand = s.playedOn(1) == left && s.playedOn(0) != with;
-	s.wait(5.0 * BAR);
-	check(!data.drawOf(1).joins.load() && !joinButton->getToggleState() && byHand && s.playedOn(1) == left, "switched off, neither the die of the sequencer nor the dice by themselves touch it");
+	check(!data.drawOf(1).joins.load() && !joinButton->getToggleState() && byHand && s.playedOn(1) == left, "switched off, the die of the sequencer does not touch it");
 	s.click("m2_pattern_dice");
 	check(s.playedOn(1) != left, "its own die still does");
 	s.learn(mb::Join + 1, JOIN);
@@ -226,118 +188,54 @@ int main(int argc, char **argv)
 	mine.notes.push_back({0.0, 1.0, 60, 0.8f});
 	data.phrases.set(Dice::of(3), mine);
 	const auto mineBefore = notesOf(data, Dice::of(3));
-	const auto third2 = s.playedOn(2), first = s.playedOn(0);
-	s.wait(5.0 * BAR);
-	check(s.playedOn(2) != third2 && notesOf(data, Dice::of(3)) == mineBefore && s.playedOn(0) != first, "a track goes on whether it follows or not, a roll written by hand keeps its notes");
+	const auto third = s.playedOn(2), first = s.playedOn(0);
+	s.click("random_all");
+	check(s.playedOn(2) != third && notesOf(data, Dice::of(3)) == mineBefore && s.playedOn(0) != first, "a track is drawn whether it follows or not, a roll written by hand keeps its notes");
 
-	// An undo takes the series back and stops them; so does the window closed change nothing.
+	const auto before = s.all();
+	s.click("random_all");
 	edits.move(false);
-	const auto undone = s.all();
-	s.wait(3.0 * BAR);
-	check(!data.diceAuto.load() && s.all() == undone, "an undo stops them");
+	check(s.all() == before, "one undo takes the whole throw back");
 	s.follows(0, false);
 	s.playing(false);
 	s.wait(0.2);
-	auto *automatic = named<IconButton>(*s.editor, "dice_auto");
-	bool opened = false;
-	const auto inspect = [&] { opened = juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0; };
-	check(automatic && clickWindow(*automatic, automatic->getLocalBounds().getCentre().toFloat(), 1, juce::ModifierKeys::rightButtonModifier, inspect) && opened, "right-click opens the automatic dice menu");
-	juce::PopupMenu::dismissAllActiveMenus();
-	s.wait(0.05);
-	if (!automatic)
+
+	// A pad on the die of the sequencer: the button shows it, with the window closed it still throws.
+	auto *all = named<IconButton>(*s.editor, "random_all");
+	if (all == nullptr)
 		return 1;
-	check(s.chooseMidi(*automatic, mb::DiceAuto, "Learn as Trigger"), "the first menu offers Trigger");
-	s.hit(AUTO);
-	check(s.buttons.triggers(mb::DiceAuto) && !data.diceAuto.load(), "learning does not start the dice");
-	s.hands.down(AUTO);
+	s.learn(mb::DiceAll, ALL);
+	s.hit(ALL);
 	s.wait(0.05);
-	const bool follows = data.diceAuto.load();
-	s.hands.up(AUTO);
-	s.wait(0.05);
-	check(follows && !data.diceAuto.load(), "the first real hit already follows the pad");
-	check(s.chooseMidi(*automatic, mb::DiceAuto, "Reassign"), "reassign is available");
-	s.hit(AUTO + 1);
-	check(s.buttons.triggers(mb::DiceAuto), "a new pad keeps Trigger");
-	s.buttons.forget(mb::DiceAuto);
-	check(s.chooseMidi(*automatic, mb::DiceAuto, "Learn as Trigger", true), "the last mode stays checked after forgetting");
-	s.hit(AUTO);
-	check(s.chooseMidi(*automatic, mb::DiceAuto, "Latch") && !s.buttons.triggers(mb::DiceAuto), "Latch keeps the pad for playback");
+	check(s.all() != before, "a pad throws them all");
 	s.editor.reset();
-	s.playing(false);
-	data.isPlaying.store(true);
-	s.hit(AUTO);
-	const bool lit = data.diceAuto.load();
-	const auto closed = s.all();
-	s.wait(3.5 * BAR);
-	check(lit && s.all() != closed, "a pad starts them, with the window closed");
-	s.hit(AUTO);
-	check(!data.diceAuto.load(), "and stops them");
-	s.trigger(mb::DiceAuto, true);
-	s.hands.down(AUTO);
-	s.wait(0.1);
-	const bool held = data.diceAuto.load();
-	s.hands.up(AUTO);
-	s.wait(0.1);
-	check(held && !data.diceAuto.load(), "as a trigger, while it is held");
-	data.isPlaying.store(false);
-	s.wait(0.2);
+	const auto shut = s.all();
+	s.hit(ALL);
+	check(s.all() != shut, "with the window closed too");
 	s.open();
 	s.wait(0.1);
-
-	// A take is never written over.
-	s.trigger(mb::DiceAuto, false);
-	data.diceAuto.store(true);
-	s.click("Record");
-	const auto taking = s.all();
-	s.wait(3.5 * BAR);
-	const bool waits = s.processor->take().isOn() && s.all() == taking;
-	s.click("Record");
-	check(waits, "during a take they wait");
-	data.diceAuto.store(false);
-	s.playing(false);
-
-	// A roll of the hand goes on from its own notes: their place, their chord.
-	blank();
-	Phrase hand;
-	hand.enabled = hand.chords = true;
-	hand.length = hand.loopEnd = 4.0;
-	for (const auto &[at, note] : {std::pair{0.04, 60}, {0.05, 63}, {0.05, 67}, {1.03, 65}, {2.02, 67}, {3.0, 60}})
-		hand.notes.push_back({at, 0.9, note, 0.7f});
-	data.phrases.set(Dice::of(0), hand);
-	s.wait(0.1);
-	data.diceAuto.store(true);
-	s.wait(0.1);
-	constexpr int HANDS = 60;
-	int kept = 0;
-	for (int i = 0; i < HANDS; ++i)
-	{
-		data.phrases.set(Dice::of(0), hand);
-		s.dice();
-		for (const auto &one : notesOf(data, Dice::of(0)))
-			kept += std::any_of(hand.notes.begin(), hand.notes.end(), [&](const auto &was) { return was.start == one.start && was.note == one.note; }) ? 1 : 0;
-	}
-	std::printf("    %.1f of its 6 notes stay as they were played\n", kept / static_cast<double>(HANDS));
-	check(kept >= HANDS, // one in a throw: a new draw keeps 0.1
-		  "once the dice play by themselves, its die goes on from the notes that were played by hand");
 
 	// The session.
 	s.follows(1, true);
 	s.stands(1, 0.8f);
-	data.diceEvery.store(8);
-	data.diceAuto.store(true);
 	juce::MemoryBlock saved;
 	s.processor->getStateInformation(saved);
 	auto other = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-auto-dice"));
 	other->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 	const auto value = [&](const juce::String &id) { return other->getAPVTS().getRawParameterValue(id)->load(); };
-	check(value(juce::String("m2_") + feel::ON) == 1.0f && std::abs(value(juce::String("m2_") + feel::MIDDLE_ID) - 0.8f) < 0.01f && other->getSequencerData().diceEvery.load() == 8 &&
-		other->getSequencerData().diceAuto.load(), "a session keeps where Feel stands, the interval and the enabled automatic dice");
+	check(value(juce::String("m2_") + feel::ON) == 1.0f && std::abs(value(juce::String("m2_") + feel::MIDDLE_ID) - 0.8f) < 0.01f, "a session keeps where Feel stands");
 
-	const auto untouched = other->getSequencerData().toXml(true)->toString();
-	s.wait(0.3);
-	check(other->getSequencerData().diceAuto && other->getSequencerData().toXml(true)->toString() == untouched,
-		  "reopening the project arms the dice without rewriting any pattern at rest");
-	data.diceAuto.store(false);
+	// As it was saved when dice threw by themselves.
+	const std::unique_ptr<juce::XmlElement> old(data.toXml());
+	const auto written = old->toString();
+	old->setAttribute("diceAuto", true);
+	old->setAttribute("diceEvery", 2);
+	data.fromXml(*old);
+	const auto opened = s.all();
+	s.playing(true);
+	s.wait(4.5);
+	const std::unique_ptr<juce::XmlElement> after(data.toXml());
+	check(s.all() == opened && after->toString() == written, "a project whose dice threw by themselves opens with its notes, and nothing draws over them");
 	s.playing(false);
 	s.wait(0.3);
 	auto &lane = *named<TrackLane>(*s.editor, "m1_track");

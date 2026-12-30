@@ -28,8 +28,6 @@ namespace instrument
 			if (!hosted)
 				turn(press, data.isPlaying.load(), [this](bool on) { data.isPlaying.store(on); });
 		}
-		else if (b == DiceAuto)
-			turn(press, data.diceAuto.load(), [this](bool on) { data.diceAuto.store(on); });
 		else if (b >= Slot)
 		{
 			if (press.down)

@@ -282,10 +282,6 @@ namespace instrument
 			seqXml->setAttribute("root", keyRoot.load());
 		if (keyScale.load() != MusicalScales::usual())
 			seqXml->setAttribute("scale", juce::String(MusicalScales::all()[static_cast<std::size_t>(keyScale.load())].name));
-		if (diceAuto.load())
-			seqXml->setAttribute("diceAuto", true);
-		if (diceEvery.load() != dice::USUAL_EVERY)
-			seqXml->setAttribute("diceEvery", diceEvery.load());
 
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -796,9 +792,7 @@ namespace instrument
 		keyRoot.store(juce::jlimit(0, OCTAVE_SEMITONES - 1, seqXml.getIntAttribute("root", 0)));
 		keyScale.store(MusicalScales::find(seqXml.getStringAttribute("scale").toStdString()));
 		livePendingScene.store(-1);
-		diceAuto.store(seqXml.getBoolAttribute("diceAuto"));
 		diceSession.fetch_add(1);
-		diceEvery.store(juce::jlimit(1, dice::EVERY[std::size(dice::EVERY) - 1], seqXml.getIntAttribute("diceEvery", dice::USUAL_EVERY)));
 		for (auto &track : tracks)
 		{
 			track.running = track.requested = true;
@@ -966,7 +960,7 @@ namespace instrument
 		}
 	}
 
-	// Those that are shown: a track nobody sees never changes behind the composer's back.
+	// Those that are shown: a track nobody sees never changes behind the artist's back.
 	void SequencerData::clearAll()
 	{
 		for (int t = 0; t < place::SEATED; ++t)

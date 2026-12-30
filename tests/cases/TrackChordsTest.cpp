@@ -149,7 +149,7 @@ namespace grmtest
 			return check(again > 6.0 && dip > -9.0, "a loop strikes its strings again, and does not cut a breath");
 		}
 
-		// The composer lengthens and moves a chord while it sounds.
+		// The artist lengthens and moves a chord while it sounds.
 		bool edited()
 		{
 			PhraseStage stage("Concert Flute", true, voicing(Voicing::Poly)), still("Concert Flute", true, voicing(Voicing::Poly));

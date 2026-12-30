@@ -159,8 +159,6 @@ namespace instrument
 			std::transform(kept.begin(), kept.end(), played.begin(), [](const DrawnStep &one) { return one.gate; });
 			return played;
 		}
-		if (varies)
-			return varied(rules);
 		const bool alone = other.empty();
 		const double room = roomFor(rules);
 		const auto even = alone && chance(melody::EVEN_CHANCE) ? evenly(rules, room) : std::vector<bool>{};
@@ -175,57 +173,6 @@ namespace instrument
 			else
 				played[at] = chance(!played[place] ? beside(i, law(melody::ADDED)) : alone && place == 0 ? 1.0 : law(rules.kept));
 		}
-		if (std::find(played.begin(), played.end(), true) == played.end())
-			played[0] = true;
-		return played;
-	}
-
-	int MelodyDraw::change(std::vector<bool> &played, const std::vector<double> &likely, bool more)
-	{
-		std::vector<int> places;
-		std::vector<double> weights;
-		double total = 0.0;
-		for (int i = 0; i < grid.count(); ++i)
-			if (played[static_cast<std::size_t>(i)] != more)
-			{
-				places.push_back(i);
-				weights.push_back(more ? likely[static_cast<std::size_t>(i)] : std::max(0.0, 1.0 - likely[static_cast<std::size_t>(i)]));
-				total += weights.back();
-			}
-		if (total <= 0.0 || (!more && places.size() < 2))
-			return 0;
-		const int chosen = pick(places, weights), turn = chosen / part;
-		int moved = 0;
-		for (int i = chosen % part; i < grid.count(); i += part)
-			if (const auto at = static_cast<std::size_t>(i); i == chosen || (turn % 2 == 0 && i / part % 2 == 0 && played[at] != more && hearsAgain(i) && hearsAgain(chosen)))
-			{
-				played[at] = more;
-				++moved;
-			}
-		return moved;
-	}
-
-	std::vector<bool> MelodyDraw::varied(const RhythmRules &rules)
-	{
-		std::vector<bool> played(kept.size());
-		std::transform(kept.begin(), kept.end(), played.begin(), [](const DrawnStep &one) { return one.gate; });
-		std::vector<double> likelihood(kept.size());
-		const double room = roomFor(rules);
-		double wanted = 0.0;
-		for (int i = 0; i < grid.count(); ++i)
-			wanted += likelihood[static_cast<std::size_t>(i)] = likely(i, rules, room);
-		const auto now = static_cast<int>(std::count(played.begin(), played.end(), true)), then = std::max(1, static_cast<int>(std::lround(wanted)));
-		const int most = std::max(1, static_cast<int>(std::ceil(melody::CHANGED * std::max(now, then))));
-		const int moves = std::min(most, std::abs(then - now));
-		for (int moved = 0; moved < moves;)
-		{
-			const int here = change(played, likelihood, then > now);
-			if (here == 0)
-				break;
-			moved += here;
-		}
-		if (moves < most && chance(melody::EXCHANGED) && change(played, likelihood, false) > 0) // the same number, elsewhere
-			change(played, likelihood, true);
 		if (std::find(played.begin(), played.end(), true) == played.end())
 			played[0] = true;
 		return played;
@@ -262,7 +209,7 @@ namespace instrument
 		return from[static_cast<std::size_t>(std::discrete_distribution<int>(weights.begin(), weights.end())(random))];
 	}
 
-	int MelodyDraw::next(int before, int step, int repeats, int after)
+	int MelodyDraw::next(int before, int step, int repeats)
 	{
 		std::vector<double> weights;
 		double total = 0.0;
@@ -271,8 +218,7 @@ namespace instrument
 			const int leap = before >= 0 ? distance(note, before) : 0;
 			// A tritone and a seventh are no leaps for a voice.
 			const bool refused = (leap == 0 && before >= 0 && repeats >= std::lround(law(melody::MOST_REPEATS))) || leap == melody::TRITONE || leap == 10 || leap == 11 || leap > law(melody::WIDEST_LEAP);
-			const double onward = after >= 0 ? std::exp(-0.5 * (note - after) * (note - after) / (melody::PROXIMITY_VARIANCE * law(melody::PROXIMITY_WIDTH))) : 1.0;
-			weights.push_back(refused ? 0.0 : weight(note, before, level(step) <= 1) * agreement(note, step) * onward);
+			weights.push_back(refused ? 0.0 : weight(note, before, level(step) <= 1) * agreement(note, step));
 			total += weights.back();
 		}
 		return total > 0.0 ? pick(notes, weights) : before;
@@ -307,12 +253,7 @@ namespace instrument
 				continue;
 			}
 			steps[i].note = what == DrawRhythm ? kept[i].note : steps[i].note;
-			double force = law(melody::LOUDNESS[level(static_cast<int>(i))]) + spread(random);
-			if (played[i] && stays(static_cast<int>(i)))
-			{
-				steps[i] = kept[i];
-				force = kept[i].velocity + melody::FORCE_WAY * (force - kept[i].velocity);
-			}
+			const double force = law(melody::LOUDNESS[level(static_cast<int>(i))]) + spread(random);
 			steps[i].velocity = static_cast<float>(std::clamp(force, 0.0, 1.0));
 		}
 		return steps;
@@ -339,7 +280,7 @@ namespace instrument
 			join(steps, played);
 			return steps;
 		}
-		varies ? singOn(steps, played) : sing(steps, played);
+		sing(steps, played);
 		// A silent step keeps the note before it: another rhythm finds the same melody.
 		for (std::size_t i = 0, at = 0; i < steps.size(); ++i)
 		{
@@ -383,31 +324,9 @@ namespace instrument
 
 	bool MelodyDraw::echoes(const std::vector<DrawnStep> &steps, int step) const
 	{
-		const auto at = static_cast<std::size_t>(step), opening = static_cast<std::size_t>(step % part);
+		const auto opening = static_cast<std::size_t>(step % part);
 		const int turn = step / part;
-		return turn > 0 && turn % 2 == 0 && steps[opening].gate && hearsAgain(step) && (!stays(step) || (kept[opening].gate && kept[opening].note == kept[at].note));
-	}
-
-	// Each new note stands between the ones around it. One that moves takes its echo with it, and the last one still comes home.
-	void MelodyDraw::singOn(std::vector<DrawnStep> &steps, const std::vector<int> &played)
-	{
-		const std::size_t last = played.size() - 1;
-		const auto holds = [&](int step) { return stays(step) && scale.has(semitonesAbove(root, kept[static_cast<std::size_t>(step)].note)); };
-		int before = -1, repeats = 0;
-		for (std::size_t n = 0; n < played.size(); ++n)
-		{
-			const int step = played[n];
-			auto &one = steps[static_cast<std::size_t>(step)];
-			int note = one.note;
-			if (n == last)
-				note = holds(step) && semitonesAbove(root, note) == 0 ? note : home(before >= 0 ? before : centre, 0);
-			else if (echoes(steps, step))
-				note = steps[static_cast<std::size_t>(step % part)].note;
-			else if (!holds(step) || chance(law(melody::RENOTED)))
-				note = next(before, step, repeats, holds(played[n + 1]) ? kept[static_cast<std::size_t>(played[n + 1])].note : -1);
-			repeats = note == before ? repeats + 1 : 0;
-			before = one.note = note >= 0 ? note : home(centre, 0);
-		}
+		return turn > 0 && turn % 2 == 0 && steps[opening].gate && hearsAgain(step);
 	}
 
 	void MelodyDraw::join(std::vector<DrawnStep> &steps, const std::vector<int> &played)
@@ -417,10 +336,6 @@ namespace instrument
 			auto &one = steps[static_cast<std::size_t>(played[n])];
 			const bool last = n + 1 == played.size();
 			const int until = last ? static_cast<int>(steps.size()) : played[n + 1];
-			const auto same = [&](int step) { return stays(step) && steps[static_cast<std::size_t>(step)].note == kept[static_cast<std::size_t>(step)].note; };
-			const auto none = [&](int from) { return std::none_of(kept.begin() + from, kept.begin() + until, [](const DrawnStep &was) { return was.gate; }); };
-			if (same(played[n]) && (last || same(until)) && none(played[n] + 1))
-				continue;
 			const int leap = last ? 0 : distance(one.note, steps[static_cast<std::size_t>(until)].note);
 			one.slide = until == played[n] + 1 && leap > 0 && leap <= melody::SLIDE_REACH && chance(law(melody::SLIDE_CHANCE));
 			one.hold = !one.slide && until > played[n] + 1 && chance(law(melody::HOLD_CHANCE));
@@ -458,7 +373,7 @@ namespace instrument
 				one.note = keys.front();
 			else if (echoes(steps, i))
 				one.note = steps[static_cast<std::size_t>(i % part)].note; // a groove comes back whole
-			else if (!stays(i) || !one.gate || std::find(keys.begin(), keys.end(), one.note) == keys.end() || chance(law(melody::RENOTED)))
+			else
 				one.note = strokeOn(spots, keys, i);
 		}
 		surprise(steps, keys);

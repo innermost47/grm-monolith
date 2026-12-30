@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// What the composer turns, picks and loads while the notes ring (LIVE-CHANGES), in the whole application: its solver on its own thread, its
+// What the artist turns, picks and loads while the notes ring (LIVE-CHANGES), in the whole application: its solver on its own thread, its
 // scenes, its sounds. Nothing may crackle, nothing may strike louder than the sound that was there or the one that comes.
 #include <random>
 #include "support/ChangeStage.hpp"

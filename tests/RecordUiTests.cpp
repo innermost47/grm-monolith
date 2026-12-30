@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// Rec as a looper (REC-LOOP, REC-ARM): the composer chooses a track, or arms some, starts, and plays. Real keys, by the entrance of the
+// Rec as a looper (REC-LOOP, REC-ARM): the artist chooses a track, or arms some, starts, and plays. Real keys, by the entrance of the
 // controllers, while the song runs block after block.
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"

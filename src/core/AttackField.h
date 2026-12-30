@@ -277,7 +277,7 @@ namespace instrument
 		const FeelSource &score(int track) const { return scores[track]; }
 		const FeelHistory &past() const { return *history; }
 
-		// Every nuance the composer wrote keeps its place among the others: nothing is flattened, nothing falls to silence.
+		// Every nuance the artist wrote keeps its place among the others: nothing is flattened, nothing falls to silence.
 		float articulate(int track, float written) const
 		{
 			const double carried = lift(track);

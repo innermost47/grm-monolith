@@ -13,7 +13,7 @@ namespace
 	constexpr float WRITTEN = 0.5f, NEARER = 1.10f, FURTHER = 0.90f, STEP = 0.03f; // the effort that is written; the wood under it and over it, and how softly it turns
 	constexpr float SEED = 0.05f, SEED_EDGE = 0.03f;	   // of the disc: the plain wood where the roots meet
 	constexpr float SIDE = 0.945f, OPEN = 0.95f;		   // of the half width of a petal: its edge, where its outline starts
-	constexpr float FOOT = -0.085f, ARCH = 0.10f, ARCHED = 2.2f; // of its height: how it closes towards the middle
+	constexpr float FOOT = -0.085f, SHUT = 0.004f, ARCHED = 2.2f, THIN = 0.14f, LEAST = 0.08f; // of its height: how it closes towards the middle, on its axis and at its side, where it is hardly there any more
 	constexpr float ROUND = 5.0f;						   // px: nothing that grows has a corner
 	constexpr float RIPPLE = 0.035f, DIP = 0.02f, RIPPLES = 1.5f; // of what fills it: its surface is not ruled
 	constexpr float LINE = 0.7f, SURFACE = 1.3f, OUTLINE = 1.5f, SLEEPING = 0.8f; // px, half of a line
@@ -22,7 +22,16 @@ namespace
 	constexpr float NIB = 0.4f;							   // how much thinner it is along the nib
 	constexpr float NEAR = 24.0f;						   // px: further from the outline, its slope is of no use
 
+	constexpr float TIP = 0.97f, SHOULDERS = 2.4f, MEETING = 0.06f; // how high a petal may go, how full it may be, and how softly it comes under
+
 	float share(float x) { return juce::jlimit(0.0f, 1.0f, x); }
+
+	// Whatever is asked of a petal, it closes: a round tip, inside its circle.
+	float closed(float height, float place)
+	{
+		const float most = TIP * std::pow(1.0f - std::pow(1.0f - share(place), SHOULDERS), 1.0f / SHOULDERS), near = share(0.5f + 0.5f * (most - height) / MEETING);
+		return juce::jmax(0.0f, most + near * (height - most) - MEETING * near * (1.0f - near) * share(4.0f * height));
+	}
 }
 
 // A place of the field and how fast it changes there.
@@ -60,7 +69,7 @@ void MandalaInlay::put(juce::uint8 *pixels, int at, const Ink &c, float alpha)
 juce::Point<float> MandalaInlay::placeOf(int petal, float place, float height, int side)
 {
 	const float angle = axis(petal) + static_cast<float>(side) * (1.0f - place) * OPEN * 0.5f * TURN / PETALS;
-	return juce::Point<float>().getPointOnCircumference(DISC * (ROOT + (1.0f - ROOT) * height), angle);
+	return juce::Point<float>().getPointOnCircumference(DISC * (ROOT + (1.0f - ROOT) * closed(height, place)), angle);
 }
 
 int MandalaInlay::petalAt(juce::Point<float> from)
@@ -170,12 +179,18 @@ void MandalaInlay::cut(int index, const std::vector<float> &outline)
 	made.outline = outline;
 	made.dots.clear();
 	// Everything that only depends on a side is worked out first.
-	std::array<float, SLICES + 1> lean, surface, foot;
+	std::array<float, SLICES + 1> lean, surface, foot, steep;
+	float wide = OPEN; // of the half width: a slender petal has a slender foot
+	for (int i = 1; i <= SLICES; ++i)
+		if (const float before = outline[static_cast<std::size_t>(i) - 1], here = outline[static_cast<std::size_t>(i)]; before >= THIN && here < THIN)
+			wide = juce::jmin(OPEN, (static_cast<float>(i - 1) + (before - THIN) / (before - here)) / SLICES);
+	wide = juce::jmax(LEAST, wide);
 	for (int i = 0; i <= SLICES; ++i)
 	{
 		const float side = static_cast<float>(i) / SLICES;
 		surface[static_cast<std::size_t>(i)] = 1.0f / (1.0f + RIPPLE * std::cos(TURN * RIPPLES * side) - DIP);
-		foot[static_cast<std::size_t>(i)] = FOOT + ARCH * std::pow(side, ARCHED);
+		foot[static_cast<std::size_t>(i)] = FOOT + (SHUT - FOOT) * std::pow(side / wide, ARCHED);
+		steep[static_cast<std::size_t>(i)] = (SHUT - FOOT) * ARCHED / wide * std::pow(side / wide, ARCHED - 1.0f) * span;
 		lean[static_cast<std::size_t>(i)] = (outline[static_cast<std::size_t>(juce::jmin(SLICES, i + 1))] - outline[static_cast<std::size_t>(juce::jmax(0, i - 1))]) * 0.5f * SLICES * span;
 	}
 	const float soft = ROUND * fine;
@@ -191,7 +206,10 @@ void MandalaInlay::cut(int index, const std::vector<float> &outline)
 			const float tilt = lean[i] / dot.arc;
 			inside /= std::sqrt(1.0f + tilt * tilt);
 		}
-		for (const float other : {(dot.height - foot[i]) * span, (SIDE - dot.side) * dot.arc})
+		const float part = slice - static_cast<float>(at), rise = steep[i] / dot.arc;
+		// Under its lowest place, it is at least that far.
+		const float under = juce::jmin((dot.height - foot[i] - part * (foot[i + 1] - foot[i])) * span / std::sqrt(1.0f + rise * rise), (dot.height - FOOT) * span);
+		for (const float other : {under, (SIDE - dot.side) * dot.arc})
 		{
 			const float near = share(0.5f + 0.5f * (other - inside) / soft); // the nearer of the two, round where they meet
 			inside = other + near * (inside - other) - soft * near * (1.0f - near);
@@ -212,7 +230,10 @@ void MandalaInlay::paint(int index, const PetalLook &look)
 		return;
 	std::vector<float> outline(SLICES + 1);
 	for (int i = 0; i <= SLICES; ++i)
-		outline[static_cast<std::size_t>(i)] = look.outline.at(1.0f - static_cast<float>(i) / (SLICES * OPEN));
+	{
+		const float place = 1.0f - static_cast<float>(i) / (SLICES * OPEN);
+		outline[static_cast<std::size_t>(i)] = closed(look.outline.at(place), place);
+	}
 	if (outline != cuts[static_cast<std::size_t>(index)].outline)
 		cut(index, outline);
 	std::array<float, LEVELS> ringed{}, front{}; // what only depends on a height

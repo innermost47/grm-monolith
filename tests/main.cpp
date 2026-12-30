@@ -8,7 +8,7 @@
 #include "cases/FaderMoveTest.h"
 #include "cases/ModalKernelsTest.h"
 #include "cases/ChoiceIconTest.h"
-#include "cases/ComposerVoiceTest.h"
+#include "cases/ArtistVoiceTest.h"
 #include "cases/ReleaseVersionTest.h"
 #include "cases/SnareUnitTest.h"
 #include "cases/DidjeridooTest.h"
@@ -255,7 +255,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<PresetLibraryTest>());
 		runner.add(std::make_unique<PresetSwitchTest>());
 		runner.add(std::make_unique<ChoiceIconTest>());
-		runner.add(std::make_unique<ComposerVoiceTest>());
+		runner.add(std::make_unique<ArtistVoiceTest>());
 		runner.add(std::make_unique<AppFoldersTest>());
 		runner.add(std::make_unique<BesselTest>());
 		runner.add(std::make_unique<FaderMoveTest>());

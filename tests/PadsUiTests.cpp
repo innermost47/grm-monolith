@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// Pads that press the buttons of the window (LIVE-PADS), as the composer does it: a right click on the button, a hit on the pad, then
+// Pads that press the buttons of the window (LIVE-PADS), as the artist does it: a right click on the button, a hit on the pad, then
 // hits alone. Real messages, by the entrance of the controllers.
 #include "support/SongStage.hpp"
 #include "core/ParameterRegistry.h"

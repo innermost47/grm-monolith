@@ -104,6 +104,24 @@ namespace instrument
 		return all;
 	}
 
+	const ModuleSound &ModuleSounds::initial()
+	{
+		static const auto plain = []
+		{
+			ModuleSound sound;
+			sound.name = PresetManager::INIT_NAME;
+			sound.category = factoryShelves::START;
+			const std::string prefix(ParameterRegistry::modulePrefix(0)); // the first one sounds, whatever the module
+			const auto &carried = InstrumentKnobs::library();
+			const std::set<std::string> wanted(carried.begin(), carried.end());
+			for (const auto &def : ParameterRegistry::definitions())
+				if (def.id.rfind(prefix, 0) == 0 && wanted.count(def.id.substr(prefix.size())) != 0)
+					sound.values[def.id.substr(prefix.size())] = def.defaultValue;
+			return sound;
+		}();
+		return plain;
+	}
+
 	std::optional<ModuleSound> ModuleSounds::ofPreset(const juce::String &title, int module)
 	{
 		for (const auto &name : PresetManager::factoryNames())

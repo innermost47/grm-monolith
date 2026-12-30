@@ -351,7 +351,6 @@ grm_widen()
 target_sources(GrmMonolith PRIVATE
     ${GRM_CORE_SOURCES}
     src/core/ApvtsParameterSource.cpp
-    src/core/AutoDice.cpp
     src/core/DicePads.cpp
     src/core/FeelReading.cpp
     src/core/LoopWatch.cpp
@@ -424,6 +423,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PadGrid.cpp
     src/widgets/HeadMap.cpp
     src/widgets/DrawingHand.cpp
+    src/widgets/DrumKeys.cpp
     src/widgets/HeldKey.cpp
     src/widgets/NotePreview.cpp
     src/widgets/TarabBadge.cpp
@@ -510,7 +510,6 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/PatternKeys.cpp
     src/widgets/PatternTools.cpp
     src/widgets/KeyChoice.cpp
-    src/widgets/DiceDeck.cpp
     src/widgets/DrawMenu.cpp
     src/widgets/RandomNotes.cpp
     src/widgets/PhraseSheet.cpp

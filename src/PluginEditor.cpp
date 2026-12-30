@@ -362,7 +362,7 @@ void GrmMonolithPluginEditor::showUpdate(const instrument::Release &release)
 	shown->setMessage(juce::String(instrument::identity::NAME) + " " + version + " is available (this one is " + juce::String(UpdateChecker::currentVersion()) +
 					  "). Its release page tells what is new and has the downloads for every system.");
 	shown->addLink(juce::String("Get ") + instrument::identity::NAME + " " + version, juce::URL(release.url));
-	auto &again = shown->addCheckbox("Do not ask the composer again for this version");
+	auto &again = shown->addCheckbox("Do not ask the artist again for this version");
 	shown->addButton("Close");
 	shown->onDismiss = [this, &again, version]
 	{

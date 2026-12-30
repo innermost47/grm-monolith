@@ -19,7 +19,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	  key(context, instrument::ParameterRegistry::modulePrefix(module)), rules(context, module),
 	  octaveDown(ui::IconId::caretDown, "The whole pattern an octave down"), down(ui::IconId::minus, "The whole pattern a semitone down"),
 	  up(ui::IconId::plus, "The whole pattern a semitone up"), octaveUp(ui::IconId::caretUp, "The whole pattern an octave up"),
-	  joins(ui::IconId::diceJoin, "Follow the dice of the sequencer: its die and the dice that play by themselves throw this track too"),
+	  joins(ui::IconId::diceJoin, "Tied to the dice of the sequencer: one throw draws this track with the others. Off, only its own die draws it"),
 	  feel(context, juce::String(instrument::ParameterRegistry::modulePrefix(module)) + instrument::feel::ON, ui::moduleColour(module), ui::IconId::feel, "Feel: while the song plays, this track follows what is played on the others and the inputs")
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));

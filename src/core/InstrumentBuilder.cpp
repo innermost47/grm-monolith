@@ -166,6 +166,17 @@ namespace instrument
 		knobs.set(tarab::ENABLE_ID, parts.sympathy);
 	}
 
+	void InstrumentBuilder::strike(const KnobWriter &knobs, bool strokes)
+	{
+		knobs.set("keytrack", strokes ? 0.0 : 1.0);
+		if (!strokes || choiceOf(knobs, drums::PARAMETER) != DrumFree)
+			return;
+		// A plain head: from its centre to its rim, the zones as they are written.
+		knobs.set(drums::PARAMETER, DrumZones);
+		knobs.set("pos", drums::NEUTRAL);
+		knobs.set("hardness", drums::NEUTRAL);
+	}
+
 	void InstrumentBuilder::pads(const KnobWriter &knobs)
 	{
 		for (int pad = 0; pad < DRUM_PADS; ++pad)

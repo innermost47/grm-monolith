@@ -121,7 +121,7 @@ namespace grmtest
 			}
 			ok &= check(leap == 0.0 && growing.lift() > 0.7, "a phrase that grows carries them without a jump");
 			ok &= check(firm->lift(PLAYER) == 0.0, "whoever plays is not carried by itself");
-			ok &= check(firm.stroke(0.3f) < firm.stroke(0.5f) && firm.stroke(0.5f) < firm.stroke(0.9f), "the nuances the composer wrote stay in order");
+			ok &= check(firm.stroke(0.3f) < firm.stroke(0.5f) && firm.stroke(0.5f) < firm.stroke(0.9f), "the nuances the artist wrote stay in order");
 			return ok;
 		}
 

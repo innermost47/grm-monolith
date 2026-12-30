@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 // Which roll a track is written in (ROLL-INHERIT): the first click asks, and a blank pattern opens in the roll its track was in. As the
-// composer does it, from pattern to pattern and from scene to scene.
+// artist does it, from pattern to pattern and from scene to scene.
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"
 #include "core/RollSwitch.h"

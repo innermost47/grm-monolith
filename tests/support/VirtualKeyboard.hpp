@@ -49,7 +49,7 @@ namespace grmtest
 			up(key);
 			wait(after);
 		}
-		// The same at the pace of a clock: the solver answers as it does under the hands of the composer.
+		// The same at the pace of a clock: the solver answers as it does under the hands of the artist.
 		void live(double seconds)
 		{
 			const auto begun = juce::Time::getMillisecondCounterHiRes();

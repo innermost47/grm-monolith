@@ -44,6 +44,8 @@ protected:
 	juce::TextButton &button(const juce::String &text, std::function<void()> onClick, const juce::String &tip = {});
 	// Takes the height the rest leaves, between two bounds.
 	void fill(std::unique_ptr<juce::Component> part, int least, int most);
+	// What decides of all its section: beside its title, or on a line of its own where the title is not shown.
+	void lead(std::unique_ptr<juce::Component> part, int width, int height);
 	// Refreshes the page after each change of a parameter that decides what the others mean.
 	void follow(const juce::String &suffix);
 	void show(juce::Component &part, bool shown); // lays the page out again if that changes anything
@@ -57,7 +59,7 @@ protected:
 	const juce::String prefix;
 
 private:
-	enum class Kind { List, Dial, Switch, Fill };
+	enum class Kind { List, Dial, Switch, Fill, Lead };
 	struct Item
 	{
 		std::unique_ptr<juce::Component> part;
@@ -90,6 +92,7 @@ private:
 		juce::String name;
 		bool titled;
 		std::vector<Row> rows;
+		bool leads() const { return titled && !rows.empty() && rows.front().kind == Kind::Lead; } // on the line of its title
 		int height(int width) const;
 	};
 	void parameterChanged(const juce::String &, float) override { triggerAsyncUpdate(); }

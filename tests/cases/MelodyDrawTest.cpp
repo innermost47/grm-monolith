@@ -371,7 +371,7 @@ namespace grmtest
 			return ok;
 		}
 
-		// Beside another drum that never stops, new or going on from what is there, and answering it.
+		// Beside another drum that never stops, over what is there, and answering it.
 		bool drumsAreFullAndGrounded()
 		{
 			const SequencerGrid grid{SequencerGrid::common, false, 2};
@@ -393,7 +393,6 @@ namespace grmtest
 				full += static_cast<double>(notesOf(drawn).size());
 				on.keep(before, DrawAll);
 				on.feel(0.65);
-				on.vary();
 				answer.listen(busy, DrawAnswers);
 				answer.feel(0.65);
 				deep &= grounded(drawn) && grounded(on.strokes(STROKES)) && grounded(answer.strokes(STROKES));
@@ -495,56 +494,6 @@ namespace grmtest
 			return ok & check(near < 0.8 * away, "and it keeps out of its register");
 		}
 
-		bool goesOnFromWhatIsThere()
-		{
-			const SequencerGrid grid{SequencerGrid::common, false, 2};
-			const auto count = [](const std::vector<DrawnStep> &steps) { return static_cast<int>(notesOf(steps).size()); };
-			bool homes = true, inside = true, alive = true, moves = false;
-			double stays = 0.0, fresh = 0.0, jump = 0.0, last = 0.0;
-			int throws = 0;
-			for (const bool drum : {false, true})
-				for (unsigned seed = 0; seed < 40; ++seed)
-				{
-					const auto draw = [drum](MelodyDraw &one) { return drum ? one.strokes(STROKES) : one.melody(scale("Dorian"), 2, CENTRE); };
-					MelodyDraw first(grid, seed);
-					first.feel(0.0);
-					auto now = draw(first);
-					for (int turn = 1; turn <= 16; ++turn)
-					{
-						const double intensity = turn <= 10 ? 0.1 * turn : 1.0 - (turn - 10) / 6.0;
-						MelodyDraw on(grid, 1000 * (seed + 1) + static_cast<unsigned>(turn)), anew(grid, 7000 * (seed + 1) + static_cast<unsigned>(turn));
-						on.keep(now, DrawAll);
-						on.feel(intensity);
-						on.vary();
-						anew.feel(intensity);
-						const auto then = draw(on), other = draw(anew);
-						const auto kept = [&](const std::vector<DrawnStep> &next)
-						{
-							int same = 0;
-							for (std::size_t i = 0; i < now.size(); ++i)
-								same += now[i].gate && next[i].gate && now[i].note == next[i].note ? 1 : 0;
-							return static_cast<double>(same) / std::max(1, std::min(count(now), count(next)));
-						};
-						stays += kept(then);
-						fresh += kept(other);
-						jump = std::max(jump, static_cast<double>(std::abs(count(then) - count(now))) / std::max(count(then), count(now)));
-						alive &= count(then) > 0;
-						moves |= then.size() == now.size() && count(then) != count(now);
-						for (const int note : notesOf(then))
-							inside &= drum ? note >= 36 && note <= 39 : scale("Dorian").has((note - 2) % OCTAVE_SEMITONES);
-						homes &= drum || (notesOf(then).back() - 2) % OCTAVE_SEMITONES == 0;
-						if (turn == 10)
-							last += count(then) / 80.0;
-						now = then;
-						++throws;
-					}
-				}
-			std::printf("    from one throw to the next %.0f %% of the notes stay, %.0f %% if all is new; %.1f notes at the crest\n", 100.0 * stays / throws, 100.0 * fresh / throws, last);
-			bool ok = check(stays > 0.7 * throws && fresh < 0.5 * throws, "most of what is played goes on");
-			ok &= check(alive && moves && jump < 0.65 && last > 12.0, "it still follows its intensity up, and back");
-			return ok & check(homes && inside, "in its scale, or its strokes, and it comes home");
-		}
-
 		bool sessionKeepsTheKey()
 		{
 			auto data = std::make_unique<SequencerData>(), back = std::make_unique<SequencerData>();
@@ -556,12 +505,9 @@ namespace grmtest
 			data->drawOf(3).track = 1;
 			data->drawOf(3).beside = DrawAlong;
 			data->drawOf(1).joins = false;
-			data->diceEvery = 8;
-			data->diceAuto = true;
 			back->fromXml(*data->toXml());
 			ok &= check(back->drawOf(3).what == DrawRhythm && back->drawOf(3).track == 1 && back->drawOf(3).beside == DrawAlong && back->drawOf(0).track == DrawRules::ALONE, "and how each track is drawn");
 			ok &= check(back->keyRoot.load() == 2 && back->keyScale.load() == MusicalScales::find("Yaman"), "a session keeps the one that is chosen, by its name");
-			ok &= check(back->diceEvery.load() == 8 && back->diceAuto.load(), "interval and automatic dice survive reopening");
 			ok &= check(!back->drawOf(1).joins.load() && back->drawOf(0).joins.load(), "which tracks leave the dice of the sequencer alone");
 			const PatternId child{0, 2, 1};
 			data->inherit(child, {0, 2, 0});
@@ -572,9 +518,8 @@ namespace grmtest
 			auto old = std::make_unique<juce::XmlElement>(*plain);
 			old->getChildByName("TRACK")->setAttribute("wave", true);
 			back->fromXml(*old);
-			ok &= check(!back->isEdited(1) && !back->diceAuto && !back->toXml()->toString().contains("wave"), "the wave of an older one occupies no scene, and is not kept");
+			ok &= check(!back->isEdited(1) && !back->toXml()->toString().contains("wave"), "the wave of an older one occupies no scene, and is not kept");
 			back->fromXml(*plain);
-			ok &= check(back->diceEvery.load() == dice::USUAL_EVERY, "an older one has the usual interval");
 			ok &= check(back->drawOf(1).joins.load(), "and all its tracks follow the dice");
 			return ok & check(back->keyRoot.load() == 0 && back->keyScale.load() == MusicalScales::usual(), "an older one has the usual key");
 		}
@@ -595,7 +540,6 @@ namespace grmtest
 		ok &= drumsAreFullAndGrounded();
 		ok &= drumsSurprise();
 		ok &= leavesRoom();
-		ok &= goesOnFromWhatIsThere();
 		return ok & sessionKeepsTheKey();
 	}
 }

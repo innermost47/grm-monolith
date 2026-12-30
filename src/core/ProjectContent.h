@@ -10,7 +10,7 @@ class GrmMonolithAudioProcessor;
 
 namespace instrument
 {
-	// What the composer wrote in a project, at one moment. To look at another scene, to let it play or to hear the metronome does
+	// What the artist wrote in a project, at one moment. To look at another scene, to let it play or to hear the metronome does
 	// not change it. Thread of the interface.
 	class ProjectContent
 	{

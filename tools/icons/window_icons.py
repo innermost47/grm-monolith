@@ -63,15 +63,12 @@ def rewrite():
     return icon.polyline([(138, 78), (88, 128), (138, 178)], 24)
 
 
-def dice_auto():
-    """A die that plays."""
-    return Icon().frame(44, 44, 168, 168, 26).polygon([(102, 82), (102, 174), (176, 128)])
-
-
 def dice_join():
-    """A die, and the arrow that brings a track into it."""
-    icon = Icon().frame(104, 56, 128, 144, 24).line(150, 108, 150, 110, 30).line(188, 148, 188, 150, 30)
-    return icon.line(20, 128, 76, 128, 22).polyline([(52, 96), (84, 128), (52, 160)], 22)
+    """The die of the sequencer, tied to a track."""
+    icon = Icon().frame(66, 18, 124, 124, 24)
+    for x, y in ((104, 56), (152, 104)):
+        icon.circle(x, y, 13)
+    return icon.line(128, 142, 128, 190, 24).line(34, 214, 222, 214, 40)
 
 
 def feel():
@@ -100,7 +97,7 @@ def dice_rules():
 
 
 ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
-         "record-overdub": overdub, "record-rewrite": rewrite, "dice-auto": dice_auto, "dice-join": dice_join,
+         "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join,
          "dice-rules": dice_rules, "feel": feel}
 
 

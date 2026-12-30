@@ -21,6 +21,7 @@ namespace instrument
 
 		// Named after their preset, and after their instrument too when the preset has several.
 		static const std::vector<ModuleSound> &factory();
+		static const ModuleSound &initial(); // as a new module is, before anybody turned anything
 		static std::optional<ModuleSound> ofPreset(const juce::String &title, int module); // of a factory preset, as it is there
 		static ModuleSound capture(const State &state, int module);
 		static void apply(State &state, KnobRests &rests, int module, const ModuleSound &sound);

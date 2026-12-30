@@ -16,6 +16,8 @@ namespace instrument
 		// `suffix`: the parameter that names the instrument (ModuleInstrument::suffix, or the singer).
 		static void choose(const KnobWriter &knobs, const std::string &suffix, int choice);
 		static void assemble(const KnobWriter &knobs, const Assembly &parts);
+		// The keys of a head are its strokes, or notes. What each pad was given stays.
+		static void strike(const KnobWriter &knobs, bool strokes);
 		static void pads(const KnobWriter &knobs); // of a drum, each as it was built
 		static void pad(const KnobWriter &knobs, int index, const DrumPad &pad);
 

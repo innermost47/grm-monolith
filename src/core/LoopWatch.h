@@ -13,7 +13,6 @@ namespace instrument
 	public:
 		static LoopTurn ofTrack(const SequencerData &data, int track); // the pattern it shows, while it is heard
 		static LoopTurn ofScene(const SequencerData &data);
-		static LoopTurn ofBar(const SequencerData &data);
 
 		void restart(const LoopTurn &now); // what is asked now has been done for the loop to come
 		bool due(const LoopTurn &now);	   // it nearly ends or, if that went by unseen, it has turned

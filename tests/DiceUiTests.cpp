@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// The dice, and the tracks that follow the one they listen to (DICE-FOLLOW), as the composer throws them: at rest, while the song plays,
+// The dice, and the tracks that follow the one they listen to (DICE-FOLLOW), as an artist throws them: at rest, while the song plays,
 // on one track, on all of them.
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"

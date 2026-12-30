@@ -8,7 +8,4 @@ namespace instrument::dice
 {
 	// Retired (ParamDef::retired).
 	constexpr const char *INTENSITY_ID = "dice_intensity", *FLOOR_ID = "dice_floor", *WAVE_ID = "dice_wave";
-
-	// In bars.
-	constexpr int EVERY[]{2, 4, 8, 16}, USUAL_EVERY = 4;
 }

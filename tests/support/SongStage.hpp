@@ -54,7 +54,6 @@ namespace grmtest::editor
 				flushChanges();
 			processor->followTake();
 			processor->dicePads().advance();
-			processor->autoDice().advance();
 		}
 		void hit(int pad, double held = 0.06)
 		{

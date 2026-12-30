@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// What the composer does with both hands on the keyboard, message by message, and what must then be heard (PIANO-RING).
+// What the artist does with both hands on the keyboard, message by message, and what must then be heard (PIANO-RING).
 #include "support/EditorHarness.hpp"
 #include "support/VirtualKeyboard.hpp"
 #include "core/SequencerPlayer.h"

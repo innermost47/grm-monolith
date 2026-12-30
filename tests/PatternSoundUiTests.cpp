@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
-// Each pattern of a track may have its own instrument (PATTERN-SOUNDS): the gestures of the composer, one after the other, by the
+// Each pattern of a track may have its own instrument (PATTERN-SOUNDS): the gestures of the artist, one after the other, by the
 // keys of the patterns, the browser of a module, its menus and its knobs; and what is heard of them, bar after bar.
 #include "support/EditorHarness.hpp"
 #include "support/SoundBrowsing.hpp"

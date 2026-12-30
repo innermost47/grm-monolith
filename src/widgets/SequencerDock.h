@@ -4,7 +4,6 @@
 #include "DockedPanel.h"
 #include "SceneSelector.h"
 #include "ClipTools.h"
-#include "DiceDeck.h"
 #include "PhraseEditor.h"
 #include "StepSheet.h"
 #include "TrackStack.h"
@@ -45,8 +44,7 @@ private:
 	instrument::SequencerData &data;
 	SceneSelector scenes;
 	IconButton unfoldAll, foldAll; // over the arrows of the tracks
-	DiceDeck dice;
-	IconButton whole, eraser;
+	IconButton dice, whole, eraser;
 	IconButton heard; // the notes, as they are written
 	juce::TextButton follow{"Follow"}; // in words: whoever is carried away must find it at once
 	int detailed = -1; // the module of Focus

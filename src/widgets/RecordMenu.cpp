@@ -36,7 +36,7 @@ void RecordMenu::frame(double)
 	if (button.getToggleState() != rewrites)
 		button.setToggleState(rewrites, juce::dontSendNotification);
 	const auto mode = rewrites ? juce::String("Rewrite as the playhead moves. ") + MODES[ui.view.rewriteMode.load()]
-							   : juce::String("Overdub: what the composer plays is added to what is there");
+							   : juce::String("Overdub: what the artist plays is added to what is there");
 	button.setTooltip(mode + (ui.view.recordGrid.load() ? ". On the grid." : ". As it is played."));
 }
 
