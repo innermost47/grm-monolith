@@ -7,6 +7,7 @@
 #include "core/drums/DrumConstants.hpp"
 #include "core/feel/FeelConstants.hpp"
 #include "core/feel/MirrorConstants.hpp"
+#include "core/feel/answer/ExchangeConstants.hpp"
 #include "core/feel/answer/TimingConstants.hpp"
 #include "core/gestures/KnobWriter.h"
 #include "core/modules/ModuleInstrument.h"
@@ -23,7 +24,7 @@ namespace instrument
 	{
 		constexpr const char *FILE_TAG = "PLAYER_SOUND";
 		// Of each module, besides its instrument.
-		constexpr const char *BESIDES[] = {"pan", "distance", feel::ON, feel::BLANK, feel::LEAST_ID, feel::MIDDLE_ID, feel::MOST_ID, timing::LOOSE_ID, mirror::ID, feel::HEED_ID, feel::INFLUENCE_ID};
+		constexpr const char *BESIDES[] = {"pan", "distance", feel::ON, feel::BLANK, feel::LEAST_ID, feel::MIDDLE_ID, feel::MOST_ID, timing::LOOSE_ID, mirror::ID, exchange::ID, feel::HEED_ID, feel::INFLUENCE_ID};
 
 		std::string instrumentOf(const ModuleSound &sound)
 		{

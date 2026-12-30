@@ -9,6 +9,7 @@
 #include "core/feel/GaitHold.h"
 #include "core/mix/InputConstants.hpp"
 #include "core/feel/StopEar.h"
+#include "core/feel/answer/FeelExchange.h"
 #include "models/feel/Ensemble.hpp"
 #include "models/feel/HalfTime.hpp"
 #include "models/feel/Hush.hpp"
@@ -39,6 +40,7 @@ namespace instrument
 		void sound(int input, double at, double peak, double window) { stops[static_cast<std::size_t>(SEQ_TRACKS + input)].sound(at, peak, window); }
 		void sounded(double at) // a stroke of an accompanist
 		{
+			heardMe = at;
 			for (auto &echo : echoes)
 				echo.played(at);
 		}
@@ -62,6 +64,12 @@ namespace instrument
 		int gait(int track) const { return gaits[static_cast<std::size_t>(track)].load(std::memory_order_relaxed); } // -1 half as fast, 1 twice: any thread
 		void recede(int track, const HalfTime &which) { halves[static_cast<std::size_t>(track)] = which; }
 		void recedeFrom(int track, double start) { halves[static_cast<std::size_t>(track)].start = start; }
+		// The answer that is being played, in the time that never jumps, where `quarter` of the song stands at steady(quarter); nullptr if there is none.
+		const Exchange *answer(double quarter) const { return exchange.current().going() && inTime(quarter) <= exchange.current().end + mirror::AFTER ? &exchange.current() : nullptr; }
+		double steady(double quarter) const { return inTime(quarter); }
+		enum class Floor { Shared, Answers, Leaves };
+		Floor floor(int track) const { return floors[static_cast<std::size_t>(track)].load(std::memory_order_relaxed); } // who has it, as this one plays it: any thread
+		int asker() const { return asks.load(std::memory_order_relaxed); } // the source that the answer goes to: any thread
 		int mirrors(int track) const { return shown[static_cast<std::size_t>(track)].load(std::memory_order_relaxed); } // the source, or NOBODY: any thread
 
 	private:
@@ -71,7 +79,11 @@ namespace instrument
 		bool leads(int source, int track, const Ensemble &company) const;
 		bool plays(int source, double since) const; // a stroke since then
 		int busiest(int track, double since, double until, const Ensemble &company) const; // of the hands that lead it, or NOBODY
-		void hush(int track, double at, double quarter, double secondsPerQuarter, const Ensemble &company);
+		void letGo(double now); // the answer is over, or was cut short: nobody stays silent for it
+		void converse(double at, double now, double secondsPerQuarter, unsigned stopping, unsigned silenced, const Ensemble &company);
+		void tell(double now, const Ensemble &company);
+		static double opennessOf(int track, const Ensemble &company); // to an answer: of a musician
+		bool hush(int track, double at, double quarter, double secondsPerQuarter, const Ensemble &company);
 		double inTime(double quarter) const { return quarter + shift; } // of the time that never jumps
 		long long cellOf(double quarter) const;
 
@@ -82,6 +94,10 @@ namespace instrument
 		std::array<EchoEar, input::COUNT> echoes;
 		std::array<FigureHold, SEQ_TRACKS> holds; // one for each musician, kept by the first of his tracks
 		std::array<Hush, SEQ_TRACKS> hushes;
+		FeelExchange exchange;
+		double heardMe = -1.0; // seconds: the last stroke of an accompanist
+		std::array<std::atomic<Floor>, SEQ_TRACKS> floors{};
+		std::atomic<int> asks{Exchange::NOBODY};
 		std::array<bool, SEQ_TRACKS> settled{};
 		std::array<GaitHold, SEQ_TRACKS> speeds; // as holds
 		std::array<HalfTime, SEQ_TRACKS> halves;

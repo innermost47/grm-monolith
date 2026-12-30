@@ -10,6 +10,7 @@
 #include "support/reference/TestPart.h"
 #include "core/feel/FigureHold.h"
 #include "core/feel/MirrorConstants.hpp"
+#include "core/feel/answer/ExchangeConstants.hpp"
 #include "widgets/feel/FeelModuleBlock.h"
 #include "widgets/knobs/ParamKnob.h"
 
@@ -38,7 +39,10 @@ namespace
 		{
 			sparse();
 			for (const char *prefix : {"m3_", "m4_"})
+			{
 				set(state, juce::String(prefix) + mirror::ID, mirror);
+				set(state, juce::String(prefix) + exchange::ID, 0.0f); // only what its rhythm becomes: the answers are in SoloUiTests
+			}
 			hands.settle(400);
 		}
 		// Bars of a figure by hand, never twice the same: some milliseconds, some force.
@@ -95,13 +99,21 @@ namespace
 		s.playing(true);
 		deaf.playing(true);
 		const auto a = s.steps(DAYAN), b = s.steps(BAYAN);
-		int first = -1;
-		s.figure(FIGURE, 6, [&](int bar) { if (first < 0 && s.mirrors()) first = bar + 1; });
+		int first = -1, least = 99;
+		s.figure(FIGURE, 6, [&](int bar)
+				 {
+					 if (first < 0 && s.mirrors())
+						 first = bar + 1;
+					 if (first > 0 && bar > first) // a whole bar with it
+						 least = std::min(least, s.covered(FIGURE));
+				 });
 		deaf.figure(FIGURE, 6);
 		std::printf("    taken up after %d bars; %.0f %% of the added strokes fall with it, %d of its places; the other tablas, knob at zero: %.0f %%, %d. %d written strokes lean on it\n", first, 100.0 * s.with(FIGURE), s.covered(FIGURE), 100.0 * deaf.with(FIGURE),
 					deaf.covered(FIGURE), s.accents());
 		check(first >= 2 && first <= 3, "played two or three times, the figure is taken up, and not before");
 		check(s.covered(FIGURE) >= 3 && s.with(FIGURE) > deaf.with(FIGURE) + 0.15, "the added strokes gather around it");
+		std::printf("    from then on, %d of its places at least, bar after bar\n", least);
+		check(least >= 3 && least < 99, "once taken up it is held: its places do not come and go");
 		check(s.accents() > 0 && s.steps(DAYAN) == a && s.steps(BAYAN) == b, "the written ones change their force only, and the score does not move");
 		check(!deaf.mirrors() && deaf.accents() == 0, "the knob at zero: none of it");
 		// He plays elsewhere for a bar, then insists on another figure.

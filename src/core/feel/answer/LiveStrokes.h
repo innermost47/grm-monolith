@@ -88,12 +88,25 @@ namespace instrument
 			int next = 0;
 			LivePlan plan; // its last stroke is the first beat that he leads to
 		};
+		struct Solo // of whoever answers a phrase that has stopped dead (FeelExchange)
+		{
+			unsigned modules = 0, stamp = 0; // his; of the exchange
+			int next = 0;
+			LivePlan plan; // in the quarters of the exchange
+			StrokeTiming timing;
+			std::array<std::array<LiveTurn::Note, Exchange::MOST>, NUM_MODULES> seen{}; // of each module, in its pattern
+			std::array<int, NUM_MODULES> shown{};
+		};
 		using Spots = std::array<StrokeSpot, NUM_MODULES * DRUM_PADS>;
 
 		bool enters(const Engine &engine, int module) const;
 		unsigned entering(const Engine &engine, int module) const; // the modules that come in with it, under the same hands
 		double enter(int leader, unsigned modules, Engine &engine, const TransportState &transport, double ppq, double secondsPerQuarter); // quarters until the next one
 		bool land(int leader, Engine &engine, double ppq, double quartersOfAStep); // on the first beat, unless something is written there
+		double answer(Engine &engine, const TransportState &transport, double now, double ahead, double secondsPerQuarter); // quarters until its next stroke
+		void begin(const Exchange &asked, Engine &engine, double secondsPerQuarter);
+		void leaveFloor(); // the answer is over: it goes out of sight
+		void show(unsigned modules);
 		int keyOf(int module) const; // the first that is written
 		int spotsOf(const Engine &engine, int leader, unsigned modules, Spots &spots) const; // from the deepest to the lightest, the wide heads before the narrow ones
 		bool locate(int track, double ppq, Place &place) const;
@@ -126,6 +139,7 @@ namespace instrument
 		WrittenSheet lastWritten;
 		std::atomic<unsigned> kept{0};
 		std::array<Entrance, NUM_MODULES> entrances;
+		Solo solo;
 		std::array<double, NUM_MODULES> lifts{NOTHING, NOTHING, NOTHING, NOTHING}; // where in the song the hand leaves the stroke it added
 		std::array<ComingStroke, 32> waiting;
 		int waits = 0;

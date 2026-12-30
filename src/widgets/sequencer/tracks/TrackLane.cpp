@@ -380,14 +380,16 @@ void TrackLane::paintAdded(juce::Graphics &g) const
 		if (const int at = juce::roundToInt(one.at / step); at >= first() && at < last())
 			LiveMark::accent(g, strokeAt(at), radiusOf(one.velocity));
 	}
-	for (const auto &one : turn)
+	const auto mark = [&](const instrument::LiveTurn::Note &one)
 	{
 		const auto at = static_cast<float>(one.at / step); // three for two stand between the steps
 		if (at < static_cast<float>(first()) || at >= static_cast<float>(last()))
-			continue;
+			return;
 		const auto place = field(static_cast<int>(at));
 		LiveMark::paint(g, {shown.getX() + (at - static_cast<float>(first()) + 0.5f) * width, place.getBottom() - place.getHeight() * hand.strike(one.key)}, radius, one.velocity);
-	}
+	};
+	std::for_each(turn.begin(), turn.end(), mark);
+	std::for_each(turn.answers.begin(), turn.answers.begin() + turn.answered, mark);
 }
 
 void TrackLane::paintSelection(juce::Graphics &g) const

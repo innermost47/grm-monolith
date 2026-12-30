@@ -19,11 +19,12 @@ namespace instrument
 		static double agrees(const RhythmFigure &figure, const FeelFigure &heard, const SequencerGrid &grid, double origin, double now, double secondsPerQuarter, const Pocket &pocket);
 		static double alike(const RhythmFigure &a, const RhythmFigure &b);
 
-	private:
 		static constexpr int LINE = 4 * RhythmFigure::MOST;
 		using Line = std::array<float, LINE>; // the cells before now; UNSURE where a stroke may not be his
 		static constexpr float UNSURE = -1.0f;
 		static void lay(const FeelFigure &heard, const SequencerGrid &grid, double origin, double now, double secondsPerQuarter, const Pocket &pocket, Line &line);
+
+	private:
 		static bool isPlain(const RhythmFigure &figure);
 	};
 }

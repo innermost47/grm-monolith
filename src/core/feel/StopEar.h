@@ -59,10 +59,10 @@ namespace instrument
 			floor = std::min(floor, now);
 		}
 
-		// True once, when it is clear that he will not go on.
-		bool stops(double now)
+		// True once, when it is clear that he will not go on. phrase: the fewest strokes that he has played.
+		bool stops(double now, int phrase = mirror::PHRASE)
 		{
-			if (told || ended == NEVER || now - ended < mirror::SURE || now - last() < silence(now) || inPhrase(now) < mirror::PHRASE)
+			if (told || ended == NEVER || now - ended < mirror::SURE || now - last() < silence(now) || inPhrase(now) < phrase)
 				return false;
 			return told = true;
 		}

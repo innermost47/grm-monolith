@@ -543,7 +543,7 @@ namespace instrument
 					// A module plays the hands with voices of their own. Elsewhere one instrument plays all: its track must be silent.
 					feel->hearSound(t, who.hasBody(t) && (place::isModule(t) || !score->tracks[t].running.load()));
 					feel->share(t, players.handsOf(t));
-					feel->join(t, place::isModule(t) && PlayerPairs::partOf(model.modules[t].geom, model.modules[t].exciter, model.modules[t].drum).percussion, who.openTo(t));
+					feel->join(t, place::isModule(t) && PlayerPairs::partOf(model.modules[t].geom, model.modules[t].exciter, model.modules[t].drum).percussion, who.openTo(t), who.addsStrokes(t) ? model.place(t).answers : 0.0);
 				}
 			}
 			feel->behave(model.feel);

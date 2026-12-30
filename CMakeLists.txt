@@ -222,6 +222,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drums/HeadSpots.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/LiveRhythm.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/LiveEntry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/LiveSolo.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/FeelExchange.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/Ornaments.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/Rolls.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/HandClock.cpp

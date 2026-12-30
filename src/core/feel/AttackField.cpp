@@ -111,10 +111,11 @@ namespace instrument
 			listeners[track].ignore(with);
 	}
 
-	void AttackField::join(int track, bool drum, double open)
+	void AttackField::join(int track, bool drum, double open, double answers)
 	{
 		company.drums = drum ? company.drums | 1u << track : company.drums & ~(1u << track);
 		company.shares[track] = open;
+		company.answers[track] = answers;
 	}
 
 	void AttackField::collect(int strip, const StereoOutput &sound)

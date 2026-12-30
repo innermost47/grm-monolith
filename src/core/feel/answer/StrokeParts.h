@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/dice/SeededChance.hpp"
+#include "core/feel/answer/LiveConstants.hpp"
 #include "models/feel/answer/StrokeSpot.hpp"
 
 namespace instrument
@@ -18,6 +19,12 @@ namespace instrument
 		int deep() const { return key(deepest); }
 		int open() const { return key(middle); }
 		int light(bool other) const { return key(lights[other ? 1 : 0]); }
+		// The accents carry, on the beats; the others answer; the softest fill, one hand after the other. strong: against the loudest, 0 to 1.
+		int of(double strong, bool onBeat, bool &other) const
+		{
+			const bool accent = strong >= live::ACCENT;
+			return accent && onBeat ? deep() : accent || onBeat ? open() : light(other = !other);
+		}
 		double ringOf(int key) const; // seconds
 
 	private:

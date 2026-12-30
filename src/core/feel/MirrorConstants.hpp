@@ -27,6 +27,7 @@ namespace instrument::mirror
 	constexpr double ABSENT = -0.6;
 	constexpr double SOONER = 0.40, LATER = 0.45, LEANS = 0.80, YIELDS = 0.55;
 	constexpr double WITH_HIM = 0.80;			// how firm an added stroke becomes on his strongest accent
+	constexpr double HOLDS = 0.10;				// in ranks: once he strikes an accent of the figure, how far his energy may sink before he leaves it. Whoever has taken a figure up keeps it
 	constexpr double THREE_FOR_TWO = 0.30;		// the rank of his triplets, on his strongest accent
 
 	// The pulse. Window in quarters; the shortest place of the grid that a hand can be judged against, in seconds; how far from its place in the
@@ -56,6 +57,7 @@ namespace instrument::mirror
 	constexpr int PHRASE = 6; // strokes, in the last seconds
 	constexpr double PHRASE_SECONDS = 4.0, MOST_SILENCE = 1.2;
 	constexpr double THREAD = 1.8, JOINS = 0.9; // odds: how soft it comes back, alone; and when he is there before
+	constexpr double AFTER = 0.25; // quarters that an answer stays in sight after its last stroke
 	constexpr double ALONE = 4.0, TOGETHER = 0.5; // seconds: how fast it finds its strength again
 
 	// What the loudspeakers send back into a microphone. Seconds; the share of the strokes that must come back, with nearly the same delay.

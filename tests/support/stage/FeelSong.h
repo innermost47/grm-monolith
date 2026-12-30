@@ -9,6 +9,7 @@
 #include <vector>
 #include "core/engine/Engine.h"
 #include "core/feel/AttackField.h"
+#include "core/feel/answer/ExchangeConstants.hpp"
 #include "core/feel/answer/LiveStrokes.h"
 #include "core/feel/MirrorConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
@@ -37,7 +38,7 @@ namespace grmtest
 		std::vector<Touch> hand;
 		static constexpr int HAND = NUM_MODULES - 1;
 
-		FeelSong(const char *preset, float middle, int modules, float loose = instrument::timing::LOOSE, float mirrored = instrument::mirror::SHARE, int lines = 0)
+		FeelSong(const char *preset, float middle, int modules, float loose = instrument::timing::LOOSE, float mirrored = instrument::mirror::SHARE, int lines = 0, float answering = instrument::exchange::SHARE)
 			: stage(preset, false, [=](Settings &settings)
 					{
 						for (int m = 0; m < NUM_MODULES; ++m)
@@ -49,6 +50,7 @@ namespace grmtest
 							settings.values.at(prefix + "feel_max") = std::max(middle, 0.9f);
 							settings.values.at(prefix + instrument::timing::LOOSE_ID) = loose;
 							settings.values.at(prefix + instrument::mirror::ID) = mirrored;
+							settings.values.at(prefix + instrument::exchange::ID) = answering;
 						}
 					})
 		{

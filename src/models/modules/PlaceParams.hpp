@@ -27,6 +27,7 @@ namespace instrument
 
 		double loose = timing::LOOSE; // how freely a hand puts its strokes beside the grid (HandClock)
 		double mirror = 0.0; // how much of the rhythm of the others comes into its own, 1 as a natural musician (FeelMirror)
+		double answers = 0.0; // how willingly it answers a phrase that stops dead: 0 never, 1 each time (FeelExchange)
 		double heed = 1.0, influence = 1.0; // how much the others move it, how much what it plays moves the others (AttackField)
 
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }

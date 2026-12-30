@@ -16,6 +16,7 @@
 #include "core/feel/answer/LiveConstants.hpp"
 #include "core/feel/answer/LiveEntry.h"
 #include "core/feel/answer/LiveRhythm.h"
+#include "core/feel/answer/LiveSolo.h"
 #include "core/tuning/MusicalScales.h"
 #include "models/bodies/ExciterType.hpp"
 
@@ -309,6 +310,88 @@ namespace instrument
 		engine.addStroke(one.module, one.key, one.velocity);
 		lifts[static_cast<std::size_t>(one.module)] = ppq + (one.until - one.at) * quartersOfAStep;
 		return true;
+	}
+
+	void LiveStrokes::begin(const Exchange &asked, Engine &engine, double secondsPerQuarter)
+	{
+		leaveFloor();
+		solo.stamp = asked.stamp;
+		solo.next = solo.plan.count = 0;
+		solo.timing.rest();
+		int first = NUM_MODULES;
+		for (int m = NUM_MODULES - 1; m >= 0; --m)
+			if ((engine.parts().handsOf(asked.track) >> m & 1u) != 0 && engine.ears().willing(m))
+			{
+				solo.modules |= 1u << m;
+				first = m;
+			}
+		if (solo.modules == 0)
+			return;
+		Spots spots;
+		const int count = spotsOf(engine, first, solo.modules, spots);
+		// The same question, asked again there, has the same answer.
+		const SeededChance chance{mix(mix(NOTHING_YET, static_cast<std::uint64_t>(std::llround(asked.first().quarter * 960.0))), solo.modules)};
+		LiveSolo::plan(asked, StrokeParts(spots.data(), count, chance), secondsPerQuarter, solo.plan);
+		for (auto &one : solo.plan)
+			one.landing = landingOf(spots.data(), count, one.module, one.key);
+	}
+
+	double LiveStrokes::answer(Engine &engine, const TransportState &transport, double now, double ahead, double secondsPerQuarter)
+	{
+		const auto &ears = engine.ears();
+		const auto *asked = ears.answer(now);
+		if (asked == nullptr)
+		{
+			leaveFloor(); // he is back, or it is over: the hand gives the stroke that it has begun, no other
+			return FAR;
+		}
+		if (asked->stamp != solo.stamp)
+			begin(*asked, engine, secondsPerQuarter);
+		const double moved = ears.steady(0.0);
+		auto grid = transport.grid;
+		grid.bars = 1;
+		unsigned added = 0;
+		for (; solo.next < solo.plan.count && solo.plan[solo.next].at - moved <= ahead; ++solo.next)
+		{
+			const auto &one = solo.plan[solo.next];
+			const double quarter = one.at - moved;
+			if (quarter < now - LATE)
+				continue;
+			const StrokeMoment moment{quarter, quarter - transport.barOrigin, one.velocity, one.module, one.landing};
+			ComingStroke stroke;
+			stroke.due = std::max(now, quarter + solo.timing.place(moment, grid, engine.pocket(asked->track, grid, transport.barOrigin), engine.parts().loose(one.module), 0.0, secondsPerQuarter));
+			stroke.module = one.module;
+			stroke.pattern = cue.pattern(one.module);
+			stroke.stroke.key = one.key;
+			stroke.stroke.velocity = one.velocity;
+			stroke.until = one.until - moved;
+			await(stroke);
+			const auto m = static_cast<std::size_t>(one.module);
+			if (Place place; locate(one.module, ahead, place) && solo.shown[m] < Exchange::MOST)
+			{
+				const double at = place.position + quarter - ahead;
+				solo.seen[m][static_cast<std::size_t>(solo.shown[m]++)] = {at - std::floor(at / place.loop) * place.loop, one.until - one.at, one.key, one.velocity};
+				added |= 1u << one.module;
+			}
+		}
+		show(added);
+		return solo.next < solo.plan.count ? solo.plan[solo.next].at - moved - ahead : FAR;
+	}
+
+	void LiveStrokes::leaveFloor()
+	{
+		const unsigned modules = std::exchange(solo.modules, 0u);
+		if (modules == 0)
+			return;
+		solo.shown.fill(0);
+		show(modules);
+	}
+
+	void LiveStrokes::show(unsigned modules)
+	{
+		for (const auto &part : parts)
+			if ((part.modules & modules) != 0)
+				publish(part);
 	}
 
 	bool LiveStrokes::settle(Part &part, Engine &engine, std::uint64_t nuance)
@@ -612,8 +695,9 @@ namespace instrument
 				}
 				auto &one = plan[part.next++];
 				const double moved = varied ? live::VARY * (chance(static_cast<int>(turn % 4096) * SEQ_CAPACITY + static_cast<int>(one.at), VARY_QUESTION) - 0.5) : 0.0;
+				const double held = one.heard && ears.figureLean(one.module, quarter) > 0.0 ? mirror::HOLDS : 0.0;
 				const bool plays = !ears.quiet(one.module, quarter) &&
-								   isPlayed(one, part, engine, fullness[static_cast<std::size_t>(one.module)], crowd, moved + ears.later(one.module, pulse), part.gait <= 0 && ears.letsRoll(one.module, pulse), quarter, ofAStep);
+								   isPlayed(one, part, engine, fullness[static_cast<std::size_t>(one.module)], crowd, moved + ears.later(one.module, pulse) - held, part.gait <= 0 && ears.letsRoll(one.module, pulse), quarter, ofAStep);
 				changed |= plays || one.heard;
 				one.heard = plays;
 				if (!plays)
@@ -655,7 +739,9 @@ namespace instrument
 			auto &buffer = turns[static_cast<std::size_t>(m)];
 			auto &turn = buffer.writeSlot();
 			turn.pattern = cue.pattern(m);
-			turn.count = turn.accented = 0;
+			turn.count = turn.accented = turn.answered = 0;
+			for (int i = 0; i < solo.shown[static_cast<std::size_t>(m)]; ++i)
+				turn.answer(solo.seen[static_cast<std::size_t>(m)][static_cast<std::size_t>(i)]);
 			turn.loop = part.loop;
 			turn.stamp = ++stamp;
 			for (const auto &one : part.plan)
@@ -734,6 +820,7 @@ namespace instrument
 				played |= together;
 				within(follow(m, together, place, engine, now, now + lead, secondsPerQuarter, perSample, landed));
 			}
+			within(answer(engine, transport, now, now + lead, secondsPerQuarter));
 			within(strikeComing(engine, now, perSample));
 			for (int m = 0; m < NUM_MODULES; ++m)
 				if (auto &lift = lifts[static_cast<std::size_t>(m)]; lift != NOTHING)
@@ -753,6 +840,7 @@ namespace instrument
 
 	void LiveStrokes::stop(Engine &engine)
 	{
+		leaveFloor();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			if (std::exchange(lifts[static_cast<std::size_t>(m)], NOTHING) != NOTHING)

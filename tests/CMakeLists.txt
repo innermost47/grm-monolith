@@ -115,6 +115,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/feel/HandTimingTest.cpp
     cases/rolls/HandRollsTest.cpp
     cases/feel/FeelMirrorTest.cpp
+    cases/feel/FeelExchangeTest.cpp
     cases/feel/LiveStrokesTest.cpp
     cases/modules/PlayersTest.cpp
     cases/feel/FeelFlowerTest.cpp
@@ -230,6 +231,7 @@ grm_add_editor_test(feel/GrooveUi)
 grm_add_editor_test(feel/HitsUi)
 grm_add_editor_test(shell/IntroUi)
 grm_add_editor_test(feel/MirrorUi)
+grm_add_editor_test(feel/SoloUi)
 grm_add_editor_test(feel/HeedUi)
 grm_add_editor_test(projects/ProjectUi)
 grm_add_editor_test(bodies/ResponseUi)

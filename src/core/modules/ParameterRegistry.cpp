@@ -6,6 +6,7 @@
 #include "core/drums/DrumConstants.hpp"
 #include "core/feel/FeelConstants.hpp"
 #include "core/feel/MirrorConstants.hpp"
+#include "core/feel/answer/ExchangeConstants.hpp"
 #include "core/feel/answer/TimingConstants.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/drums/JingleConstants.hpp"
@@ -683,6 +684,11 @@ namespace instrument
 			for (int place = place::FIRST_INPUT; place < place::COUNT; ++place)
 			{
 				p.push_back(ParamDef::Float(modulePrefix(place) + feel::INFLUENCE_ID, "Influence", 0.0f, feel::MOST_SHARE, 1.0f, ""));
+				p.back().session = true;
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Float(modulePrefix(i) + exchange::ID, "Feel Answers", 0.0f, 1.0f, exchange::SHARE, ""));
 				p.back().session = true;
 			}
 			return p;

@@ -9,6 +9,7 @@
 #include "core/midi/KeyRangeConstants.hpp"
 #include "core/mix/InputConstants.hpp"
 #include "core/feel/MirrorConstants.hpp"
+#include "core/feel/answer/ExchangeConstants.hpp"
 #include "core/mix/MixerConstants.hpp"
 #include "core/modules/ModulePower.hpp"
 #include "core/midi/NoteDelayConstants.hpp"
@@ -41,6 +42,7 @@ namespace instrument
 		place.feelRange = FeelRange::of(s.get(p + feel::LEAST_ID, feel::LEAST), s.get(p + feel::MIDDLE_ID, 0.5f), s.get(p + feel::MOST_ID, feel::MOST));
 		place.loose = s.get(p + timing::LOOSE_ID, timing::LOOSE);
 		place.mirror = s.get(p + mirror::ID, 0.0f) / mirror::SHARE;
+		place.answers = s.get(p + exchange::ID, 0.0f);
 		place.heed = s.get(p + feel::HEED_ID, 1.0f);
 		place.influence = place.feel ? 1.0 : s.get(p + feel::INFLUENCE_ID, 1.0f); // the knob of whoever leads: it sleeps while it follows
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;

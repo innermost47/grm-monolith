@@ -492,8 +492,12 @@ void PhraseRoll::paintAdded(juce::Graphics &g) const
 		const auto &one = turn.accents[static_cast<std::size_t>(i)];
 		mark(one, [&](juce::Point<float> centre, float radius) { LiveMark::accent(g, centre, radius * (0.5f + 0.5f * one.velocity)); });
 	}
-	for (const auto &one : turn)
+	const auto added = [&](const instrument::LiveTurn::Note &one)
+	{
 		mark(one, [&](juce::Point<float> centre, float radius) { LiveMark::paint(g, centre, radius, one.velocity); });
+	};
+	std::for_each(turn.begin(), turn.end(), added);
+	std::for_each(turn.answers.begin(), turn.answers.begin() + turn.answered, added);
 }
 
 void PhraseRoll::paintBoard(juce::Graphics &g)

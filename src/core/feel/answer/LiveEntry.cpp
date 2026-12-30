@@ -25,7 +25,6 @@ namespace instrument
 		return found;
 	}
 
-	// The accents carry, on the beats; the others answer; the softest fill.
 	void LiveEntry::take(const Heard &strokes, const StrokeParts &parts, GrooveSheet &base) const
 	{
 		const float loudest = std::max(1.0e-3f, *std::max_element(strokes.begin(), strokes.end()));
@@ -38,9 +37,7 @@ namespace instrument
 			if (strong <= 0.0f || i - last < apart)
 				continue;
 			last = i;
-			const bool accent = strong >= live::ACCENT, onBeat = grid.strength(i) < 2;
-			const int key = accent && onBeat ? parts.deep() : accent || onBeat ? parts.open() : parts.light(other = !other);
-			base.add({static_cast<double>(i), key, strong, live::FIGURE * (1.0 - strong)});
+			base.add({static_cast<double>(i), parts.of(strong, grid.strength(i) < 2, other), strong, live::FIGURE * (1.0 - strong)});
 		}
 	}
 

@@ -136,20 +136,18 @@ void FeelPlan::ring(float width, float height)
 			const float down = AXIS + 2.0f + each * (static_cast<float>(k) + 0.5f);
 			module.knobs[static_cast<std::size_t>(k)] = at(along(radius + KNOBS_AT, down), down, KNOB_CLOSE, high);
 		}
-		// Beside them the other two, in the same rows, and in the first one its head.
+		// Beside the first one, its head.
 		const auto between = [&](float down) { return 0.5f * (along(radius + KNOBS_AT, down) + 0.5f * KNOB_CLOSE + along(last, down)) - 2.0f; };
-		for (int k = 0; k < 2; ++k)
+		// The two rows away from the axis have room for three, from the flower outwards.
+		constexpr std::size_t THREES[2][3] = {{1, 4, 5}, {2, 3, 6}};
+		const auto downOf = [&](int row) { return AXIS + 2.0f + each * (static_cast<float>(row) + 1.5f); };
+		const auto fromOf = [&](int row) { return juce::jmax(neck, along(first, downOf(row))) + THREE_EDGE; };
+		const auto wideOf = [&](int row) { return (along(last, downOf(row)) - THREE_EDGE - fromOf(row)) / 3.0f; };
+		const float same = juce::jmin(wideOf(0), wideOf(1)); // one size for all of them
+		for (int row = 0; row < 2; ++row)
 		{
-			const float down = AXIS + 2.0f + each * (static_cast<float>(k) + 1.5f);
-			module.knobs[static_cast<std::size_t>(4 - k)] = at(between(down), down, KNOB_CLOSE, high);
-		}
-		// The middle row has room for three.
-		{
-			const float down = AXIS + 2.0f + 1.5f * each, from = along(first, down) + THREE_EDGE, wide = (along(last, down) - THREE_EDGE - from) / 3.0f;
-			const auto third = [&](int place) { return at(from + wide * (static_cast<float>(place) + 0.5f), down, wide, high); };
-			module.knobs[1] = third(0);
-			module.knobs[4] = third(1);
-			module.knobs[5] = third(2);
+			for (int place = 0; place < 3; ++place)
+				module.knobs[THREES[row][place]] = at(fromOf(row) + wideOf(row) * (static_cast<float>(place) + 0.5f), downOf(row), same, high);
 		}
 		const float free = 2.0f + 1.5f * each - 0.5f * high;
 		const int lines = free >= MARGIN + HEADING + NAMED + 2.0f * LINE ? 2 : 1;
@@ -218,7 +216,7 @@ void FeelPlan::column(int width, int height)
 	{
 		auto card = take();
 		input.name = input.status = card.removeFromTop(HEAD);
-		share(card, input.knobs.data(), FeelSeat::KNOBS - 1);
+		share(card, input.knobs.data(), FeelSeat::OF_AN_INPUT);
 	}
 	for (auto &module : modules)
 	{

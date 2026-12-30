@@ -53,7 +53,8 @@ namespace instrument
 		// The tracks that one musician plays with this one, itself included: he hears none of them, and has one energy.
 		void share(int track, unsigned with);
 		// drum: it is a percussion. open: how much of the rhythm of the others it lets into its own, 1 as a natural musician (FeelMirror).
-		void join(int track, bool drum, double open);
+		// answers: how willingly it answers a phrase that stops dead, 0 to 1 (FeelExchange).
+		void join(int track, bool drum, double open, double answers = 0.0);
 		void behave(const FeelManner &how) { manner = how; }
 		void stretch(int track, const FeelRange &range) { ranges[track] = range; }
 		// How much what is played there moves the others, by hand or written: 0 not at all, 1 as it is. Its rhythm is heard all the same.
@@ -123,6 +124,11 @@ namespace instrument
 		double later(int track, const Pulse &pulse) const { return follows(track) ? rhythm->later(track, pulse, company) : 0.0; }
 		bool letsRoll(int track, const Pulse &pulse) const { return !follows(track) || rhythm->letsRoll(track, pulse, company); }
 		bool quiet(int track, double at) const { return follows(track) && rhythm->quiet(track, at, company); }
+		bool willing(int track) const { return hears(track) && company.answersAlone(track); }
+		const Exchange *answer(double at) const { return active && tempo > 0.0 ? rhythm->answer(at) : nullptr; }
+		double steady(double at) const { return rhythm->steady(at); }
+		FeelMirror::Floor floor(int track) const { return rhythm->floor(track); } // any thread, as asker()
+		int asker() const { return rhythm->asker(); }
 		RhythmLean figure(int track, double at, double ofAStep) const { return follows(track) ? rhythm->seen(track, at, ofAStep, company) : RhythmLean{}; }
 		unsigned figureIdentity(int track) const { return rhythm->identity(track, company); }
 		double lean(int track, double at) const { return follows(track) ? rhythm->lean(track, at, 1.0 / tempo, company) : 0.0; }

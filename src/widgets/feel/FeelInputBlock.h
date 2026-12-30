@@ -22,7 +22,7 @@ private:
 	UiContext &ui;
 	const int strip;
 	const InputHearing ear;
-	std::array<std::unique_ptr<ParamKnob>, FeelSeat::KNOBS - 1> knobs;
+	std::array<std::unique_ptr<ParamKnob>, FeelSeat::OF_AN_INPUT> knobs;
 	FeelSeat seat;
 	juce::String name, words;
 };

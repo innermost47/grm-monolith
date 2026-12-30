@@ -76,6 +76,7 @@
 #include "cases/feel/GrooveTest.h"
 #include "cases/feel/LiveEntryTest.h"
 #include "cases/feel/FeelMirrorTest.h"
+#include "cases/feel/FeelExchangeTest.h"
 #include "cases/feel/HandTimingTest.h"
 #include "cases/rolls/HandRollsTest.h"
 #include "cases/feel/LiveStrokesTest.h"
@@ -229,6 +230,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<HandTimingTest>());
 		runner.add(std::make_unique<HandRollsTest>());
 		runner.add(std::make_unique<FeelMirrorTest>());
+		runner.add(std::make_unique<FeelExchangeTest>());
 		runner.add(std::make_unique<PlayersTest>());
 		runner.add(std::make_unique<FeelFlowerTest>());
 		runner.add(std::make_unique<SafetyNetTest>());

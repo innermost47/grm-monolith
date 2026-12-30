@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/engine/CoreConstants.hpp"
+#include "models/feel/Exchange.hpp"
 #include "models/sequencer/PatternId.hpp"
 
 namespace instrument
@@ -22,6 +23,8 @@ namespace instrument
 		int count = 0;
 		std::array<Note, SEQ_CAPACITY> accents{}; // written strokes, as firm as the figure of another musician made them
 		int accented = 0;
+		std::array<Note, Exchange::MOST> answers{}; // what he plays alone, when a phrase has stopped dead: it belongs to the moment, nothing keeps it
+		int answered = 0;
 		double loop = 0.0; // quarters, after which it comes back
 		unsigned stamp = 0; // another one each time something has changed
 
@@ -34,6 +37,11 @@ namespace instrument
 		{
 			if (accented < static_cast<int>(accents.size()))
 				accents[static_cast<std::size_t>(accented++)] = one;
+		}
+		void answer(const Note &one)
+		{
+			if (answered < static_cast<int>(answers.size()))
+				answers[static_cast<std::size_t>(answered++)] = one;
 		}
 		bool empty() const { return count == 0 && accented == 0; }
 		auto begin() const { return notes.begin(); }

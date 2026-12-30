@@ -9,6 +9,7 @@
 #include "core/feel/GaitEar.h"
 #include "core/feel/PocketEar.h"
 #include "core/feel/PulseEar.h"
+#include "core/feel/answer/ExchangeConstants.hpp"
 
 namespace instrument
 {
@@ -30,6 +31,8 @@ namespace instrument
 			echo.reset();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			forget(t);
+		exchange.reset();
+		heardMe = -1.0;
 		settled.fill(false);
 		shift = origin = 0.0;
 		anchored = false;
@@ -38,6 +41,9 @@ namespace instrument
 
 	void FeelMirror::forget(int track)
 	{
+		if (exchange.current().track == track)
+			letGo(-1.0);
+		floors[static_cast<std::size_t>(track)].store(Floor::Shared, std::memory_order_relaxed);
 		holds[static_cast<std::size_t>(track)].reset();
 		hushes[static_cast<std::size_t>(track)] = {};
 		speeds[static_cast<std::size_t>(track)] = {};
@@ -59,6 +65,8 @@ namespace instrument
 		{
 			for (auto &trail : trails) // their places are no longer those of the bar
 				trail.clear();
+			if (exchange.current().going()) // nor is that of an answer
+				letGo(inTime(transport.ppq));
 			if (!sameBars)
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 					forget(t);
@@ -71,7 +79,9 @@ namespace instrument
 	void FeelMirror::strike(int source, double at, double quarter, float strength)
 	{
 		const int input = source - SEQ_TRACKS;
-		const bool doubtful = input >= 0 && isHand(source) && echoes[static_cast<std::size_t>(input)].heard(at);
+		bool doubtful = input >= 0 && isHand(source) && echoes[static_cast<std::size_t>(input)].heard(at);
+		if (input >= 0 && isHand(source) && answer(quarter) != nullptr && heardMe >= 0.0 && at - heardMe < mirror::ECHO)
+			doubtful = true; // the answer itself, in his microphone: he is not back yet
 		trails[static_cast<std::size_t>(source)].add(inTime(quarter), strength, doubtful);
 		if (isHand(source) && !doubtful)
 			stops[static_cast<std::size_t>(source)].struck(at);
@@ -160,11 +170,11 @@ namespace instrument
 			shown[static_cast<std::size_t>(t)].store((company.listening >> t & 1u) != 0 && company.shares[static_cast<std::size_t>(t)] > 0.0 ? holdOf(t, company).source() : FigureHold::NOBODY, std::memory_order_relaxed);
 	}
 
-	void FeelMirror::hush(int track, double at, double quarter, double secondsPerQuarter, const Ensemble &company)
+	bool FeelMirror::hush(int track, double at, double quarter, double secondsPerQuarter, const Ensemble &company)
 	{
 		for (int s = 0; s < HANDS; ++s)
 			if (leads(s, track, company) && stops[static_cast<std::size_t>(s)].any() && at - stops[static_cast<std::size_t>(s)].last() < RECENT && !stops[static_cast<std::size_t>(s)].stopped())
-				return; // another one goes on
+				return false; // another one goes on
 		double struck = 0.0;
 		for (int s = 0; s < HANDS; ++s)
 			if (leads(s, track, company) && stops[static_cast<std::size_t>(s)].any())
@@ -173,6 +183,50 @@ namespace instrument
 		// He stopped at the end of a bar, and the first beat has gone by: they were there, they only fade.
 		const double back = origin + (std::floor((last + 0.25 - origin) / length) + 1.0) * length;
 		hushes[static_cast<std::size_t>(track)] = {now, std::max(now, back), struck, mirror::THREAD};
+		return true;
+	}
+
+	double FeelMirror::opennessOf(int track, const Ensemble &company)
+	{
+		double open = 0.0;
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			if (company.owns(track, t) && (company.listening >> t & 1u) != 0 && company.answersAlone(t))
+				open = std::max(open, company.answers[static_cast<std::size_t>(t)]);
+		return open;
+	}
+
+	void FeelMirror::letGo(double now)
+	{
+		for (auto &hush : hushes)
+			hush.until = std::min(hush.until, now);
+		exchange.drop();
+	}
+
+	// Those who have just been silenced weigh what they heard, and one of them may answer. The others leave him the floor.
+	void FeelMirror::converse(double at, double now, double secondsPerQuarter, unsigned stopping, unsigned silenced, const Ensemble &company)
+	{
+		int asking = Exchange::NOBODY;
+		for (int s = 0; s < HANDS; ++s)
+			if ((stopping >> s & 1u) != 0 && (asking == Exchange::NOBODY || stops[static_cast<std::size_t>(s)].last() > stops[static_cast<std::size_t>(asking)].last()))
+				asking = s;
+		exchange.drop();
+		if (exchange.listen(trails[static_cast<std::size_t>(asking)], grid, origin, now, secondsPerQuarter))
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				if ((silenced >> t & 1u) != 0 && leads(asking, t, company))
+					exchange.weigh({t, company.energy[static_cast<std::size_t>(t)], opennessOf(t, company), pulse(t, now - shift, secondsPerQuarter, company)});
+		if (!exchange.answers(asking))
+			return;
+		asks.store(asking, std::memory_order_relaxed);
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			if ((silenced >> t & 1u) != 0)
+				hushes[static_cast<std::size_t>(t)].until = std::max(hushes[static_cast<std::size_t>(t)].until, exchange.current().until);
+	}
+
+	void FeelMirror::tell(double now, const Ensemble &company)
+	{
+		const auto &its = exchange.current();
+		for (int t = 0; t < SEQ_TRACKS; ++t)
+			floors[static_cast<std::size_t>(t)].store(!its.going() || (company.listening >> t & 1u) == 0 || !company.owns(its.track, t) ? Floor::Shared : now <= its.end + mirror::AFTER ? Floor::Answers : Floor::Leaves, std::memory_order_relaxed);
 	}
 
 	void FeelMirror::step(double dt, double at, double quarter, double secondsPerQuarter, unsigned held, const Ensemble &company)
@@ -183,9 +237,12 @@ namespace instrument
 			auto &stop = stops[static_cast<std::size_t>(s)];
 			if (s < SEQ_TRACKS)
 				stop.hold(at, (held >> s & 1u) != 0);
-			stopping |= stop.stops(at) ? 1u << s : 0u;
+			stopping |= stop.stops(at, exchange.installed() ? exchange::SHORT : mirror::PHRASE) ? 1u << s : 0u;
 		}
 		const double now = inTime(quarter);
+		if (exchange.current().going() && ((company.listening >> exchange.current().track & 1u) == 0 || leaderOf(exchange.current().track, company) != exchange.current().track || opennessOf(exchange.current().track, company) <= 0.0))
+			letGo(now); // stopped, silenced, or its knob turned right down
+		unsigned silenced = 0;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			if ((company.listening >> t & 1u) == 0 || leaderOf(t, company) != t)
@@ -193,7 +250,7 @@ namespace instrument
 			for (int s = 0; s < HANDS && stopping != 0; ++s)
 				if ((stopping >> s & 1u) != 0 && leads(s, t, company) && company.energy[static_cast<std::size_t>(t)] >= mirror::ENERGY)
 				{
-					hush(t, at, quarter, secondsPerQuarter, company);
+					silenced |= hush(t, at, quarter, secondsPerQuarter, company) ? 1u << t : 0u;
 					break;
 				}
 			auto &hush = hushes[static_cast<std::size_t>(t)];
@@ -212,11 +269,18 @@ namespace instrument
 					continue;
 				hush.until = now; // he is back: so are they
 				hush.depth = mirror::JOINS;
+				if (exchange.current().track == t)
+					exchange.returned();
 			}
+			else if (exchange.current().track == t)
+				exchange.ignored();
 			hush.depth *= std::exp(-dt / (playing ? mirror::TOGETHER : mirror::ALONE));
 			if (hush.depth < ON_TIME)
 				hush = {};
 		}
+		if (silenced != 0)
+			converse(at, now, secondsPerQuarter, stopping, silenced, company);
+		tell(now, company);
 	}
 
 	bool FeelMirror::quiet(int track, double quarter, const Ensemble &company) const
