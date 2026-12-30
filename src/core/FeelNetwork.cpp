@@ -142,11 +142,11 @@ namespace instrument
 		}
 	}
 
-	int FeelNetwork::resolve(int track, int written, unsigned playable, unsigned scale, double now, double memory)
+	int FeelNetwork::resolve(int track, unsigned own, int written, unsigned playable, unsigned scale, double now, double memory)
 	{
 		std::array<double, octave> tension{};
 		std::array<double, octave> heard{};
-		const unsigned others = ~(1u << track); // a track never follows its own hand
+		const unsigned others = ~own; // nobody follows his own hands
 		double contact = 0.0;
 		double mass = 0.0, moment = 0.0, ageMoment = 0.0, cross = 0.0;
 		const auto couple = [&](int pitch, double weight)

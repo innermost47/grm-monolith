@@ -46,7 +46,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
 	  pitch(context, prefix + "keytrack", ui::moduleColour(m), ui::IconId::routePitch, "Follows the notes: its body is tuned to each key; off, every key plays the body as it is"),
 	  feel(context, prefix + instrument::feel::ON, ui::moduleColour(m), ui::IconId::feel, "Feel: while the song plays, its written part follows what is played on the other modules and the inputs. Never what is played on this one."),
-	  voicing(context, watcher, m), breath(context, watcher, m),
+	  player(context, m), voicing(context, watcher, m), breath(context, watcher, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, m), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, m, GestureSlot::Layout::Card)
@@ -79,7 +79,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	power.addMouseListener(this, true);
 	body.setGround(HEAD, ui::PANEL_CORNER, false); // round like the card at the top
 	geom.onPick = [this] { power.switchOn(); };
-	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &fold, &sounds, &dice, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch, &feel})
+	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &fold, &sounds, &dice, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch, &feel, &player})
 		addAndMakeVisible(part);
 	addChildComponent(source);
 	addChildComponent(tarab);
@@ -100,7 +100,7 @@ void ModuleCard::refresh()
 	settings.setVisible(!off);
 	source.setVisible(!off && SourcePage::has(watcher.exciter()));
 	source.setButtonText(SourcePage::nameOf(watcher.exciter()));
-	for (auto *route : {&keys, &steps, &pitch, &feel})
+	for (auto *route : std::initializer_list<juce::Component *>{&keys, &steps, &pitch, &feel, &player})
 		route->setVisible(!off);
 	steps.setEnabled(!watcher.playsItself());
 	feel.setEnabled(!watcher.isTanpura());
@@ -218,7 +218,7 @@ void ModuleCard::resized()
 void ModuleCard::layRoutes()
 {
 	auto row = body.getBounds().reduced(PAD, 0).withTrimmedBottom(ROUTES_FOOT).removeFromBottom(ROUTE);
-	for (auto *route : {&pitch, &steps, &keys, &feel})
+	for (auto *route : std::initializer_list<juce::Component *>{&pitch, &steps, &keys, &feel, &player})
 	{
 		route->setBounds(row.removeFromRight(ROUTE));
 		row.removeFromRight(ROUTES_GAP);

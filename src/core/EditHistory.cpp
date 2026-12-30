@@ -5,6 +5,7 @@
 #include "core/InstrumentKnobs.h"
 #include "core/ParameterRegistry.h"
 #include "core/PatternInstruments.h"
+#include "core/PlayerLinks.h"
 #include "core/SceneBank.h"
 #include <algorithm>
 
@@ -271,7 +272,12 @@ namespace instrument
 
 	void EditHistory::choosePreset(int program)
 	{
-		changeWholeSound([this, program] { processor.getPresetManager().loadProgram(program); });
+		changeWholeSound([this, program]
+		{
+			const PlayerLinks players(processor.getAPVTS());
+			processor.getPresetManager().loadProgram(program);
+			players.settleAnew();
+		});
 	}
 
 	void EditHistory::changeSound(const std::function<void()> &change, unsigned picked)
@@ -304,6 +310,8 @@ namespace instrument
 		checkSession();
 		if (!sound)
 			return;
+		if (!whole)
+			PlayerLinks(processor.getAPVTS()).settle(sound->sound.values);
 		auto before = std::move(*sound);
 		sound.reset();
 		auto after = processor.currentSound();

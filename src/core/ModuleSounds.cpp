@@ -155,28 +155,36 @@ namespace instrument
 		knobs.place(power::ID, 1.0); // it is chosen to be heard
 	}
 
-	bool ModuleSounds::save(const juce::String &name, const ModuleSound &sound, const juce::String &category) const
+	std::unique_ptr<juce::XmlElement> ModuleSounds::toXml(const ModuleSound &sound)
 	{
 		// As a preset holds its first module, so that an older sound is brought up to date the same way.
-		juce::XmlElement parameters(FILE_TAG);
+		auto parameters = std::make_unique<juce::XmlElement>(FILE_TAG);
 		const juce::String prefix(ParameterRegistry::modulePrefix(0));
 		for (const auto &[suffix, value] : sound.values)
 		{
-			auto *param = parameters.createNewChildElement(APVTS_PARAM_TAG);
+			auto *param = parameters->createNewChildElement(APVTS_PARAM_TAG);
 			param->setAttribute(APVTS_PARAM_ID, prefix + juce::String(suffix));
 			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(value));
 		}
-		return library.write(name, parameters, category);
+		return parameters;
 	}
+
+	std::optional<ModuleSound> ModuleSounds::fromXml(juce::XmlElement &saved)
+	{
+		if (!saved.hasTagName(FILE_TAG))
+			return std::nullopt;
+		PresetState::upgrade(saved);
+		return extract(SavedParameters(saved), 0);
+	}
+
+	bool ModuleSounds::save(const juce::String &name, const ModuleSound &sound, const juce::String &category) const { return library.write(name, *toXml(sound), category); }
 
 	std::optional<ModuleSound> ModuleSounds::read(const juce::String &name) const
 	{
-		const auto parameters = library.read(name);
-		if (parameters == nullptr || !parameters->hasTagName(FILE_TAG))
-			return std::nullopt;
-		PresetState::upgrade(*parameters);
-		auto sound = extract(SavedParameters(*parameters), 0);
-		sound.name = PresetLibrary::legalName(name).toStdString();
+		const auto saved = library.read(name);
+		auto sound = saved != nullptr ? fromXml(*saved) : std::nullopt;
+		if (sound)
+			sound->name = PresetLibrary::legalName(name).toStdString();
 		return sound;
 	}
 }

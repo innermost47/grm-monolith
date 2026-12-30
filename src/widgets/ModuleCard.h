@@ -17,6 +17,7 @@
 #include "ControlCell.h"
 #include "ParamIcon.h"
 #include "ParamMenu.h"
+#include "PlayerButton.h"
 #include "TarabBadge.h"
 #include "VoicingColumn.h"
 
@@ -52,6 +53,7 @@ private:
 	TarabBadge tarab;
 	BodyView body;
 	ParamIcon keys, steps, pitch, feel; // what plays it, whether its body follows the notes, and its part the others
+	PlayerButton player;
 	VoicingColumn voicing; // how it is played, under its switch
 	BreathColumn breath;
 	ParamMenu geom;

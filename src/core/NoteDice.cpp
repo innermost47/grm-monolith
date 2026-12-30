@@ -17,6 +17,8 @@
 #include "core/MusicalScales.h"
 #include "core/ParameterRegistry.h"
 #include "core/PhraseEdit.h"
+#include "core/PlayerHands.h"
+#include "core/PlayerLinks.h"
 #include "core/StringSetConstants.hpp"
 #include "core/StringSetSolver.h"
 
@@ -83,7 +85,15 @@ namespace instrument
 	DrawPlan NoteDice::one(int track) const
 	{
 		const auto id = data.shown(track);
-		return plan(canDraw(id) ? DrawPlan::Order{id} : DrawPlan::Order{});
+		if (!canDraw(id))
+			return plan({});
+		DrawPlan::Order all{id};
+		const auto players = PlayerLinks(processor.getAPVTS()).read();
+		if (place::isModule(track) && strikes(id))
+			for (int t = 0; t < NUM_MODULES; ++t)
+				if (const auto other = data.shown(t); players.together(track, t) && strikes(other) && joins(t) && isFree(other) && canDraw(other))
+					all.push_back(other);
+		return plan(all);
 	}
 
 	// Its steps play, or its roll is blank, or holds what the dice drew.
@@ -182,29 +192,103 @@ namespace instrument
 		processor.edits().beginSequence();
 		for (const auto id : plan.order())
 		{
-			awaited &= ~(1u << id.track);
-			draw(id, plan, awaited);
-			hand.registerOf(id.track).middle = middleOf(writtenIn(id));
+			if ((awaited >> id.track & 1u) == 0) // with another one
+				continue;
+			const auto together = playedWith(id, plan);
+			for (const auto one : together)
+				awaited &= ~(1u << one.track);
+			together.size() > 1 ? drawTogether(together, plan, awaited) : draw(id, plan, awaited);
+			for (const auto one : together)
+				hand.registerOf(one.track).middle = middleOf(writtenIn(one));
 		}
 		processor.edits().endSequence(series);
+	}
+
+	bool NoteDice::strikes(PatternId id) const
+	{
+		return place::isModule(id.track) && DrumKit(processor, id.track).plays() && data.drawOf(id).what.load() == DrawAll;
+	}
+
+	DrawPlan::Order NoteDice::playedWith(PatternId id, const DrawPlan &plan) const
+	{
+		DrawPlan::Order all{id};
+		if (!strikes(id))
+			return all;
+		const auto players = PlayerLinks(processor.getAPVTS()).read();
+		for (const auto other : plan.order())
+			if (place::isModule(other.track) && players.together(id.track, other.track) && strikes(other))
+				all.push_back(other);
+		return all;
+	}
+
+	PlayerHead NoteDice::headOf(int track) const
+	{
+		const DrumKit kit(processor, track);
+		PlayerHead head{processor.getAPVTS().getRawParameterValue(juce::String(ParameterRegistry::modulePrefix(track)) + "size")->load(), spotsOf(kit), {}};
+		for (const auto &spot : head.spots)
+			head.bols.push_back(PlayerHands::bolOf(kit.stroke(spot.key - FIRST_PAD_KEY).name));
+		return head;
+	}
+
+	std::vector<int> NoteDice::handsTaken(PatternId id, const DrawPlan &plan, const SequencerGrid &grid, unsigned awaited) const
+	{
+		std::vector<int> taken(static_cast<std::size_t>(grid.count()));
+		if (!place::isModule(id.track))
+			return taken;
+		const auto players = PlayerLinks(processor.getAPVTS()).read();
+		for (int t = 0; t < NUM_MODULES; ++t)
+			if (players.together(id.track, t) && (awaited >> t & 1u) == 0 && isOn(t) && DrumKit(processor, t).plays())
+			{
+				const auto heard = HeardSteps::of(data, plan.heardOn(t), grid);
+				for (std::size_t i = 0; i < taken.size() && i < heard.size(); ++i)
+					taken[i] += heard[i].struck ? 1 : 0;
+			}
+		return taken;
+	}
+
+	NoteDice::Sheet NoteDice::open(PatternId id) const
+	{
+		Sheet sheet{id, data.trackGrid(id), data.phrases.enabled(id), {}, nullptr};
+		if (!sheet.written)
+			return sheet;
+		sheet.phrase = data.phrases.edit(id);
+		sheet.pattern = std::make_unique<TrackPattern>(); // a phrase, step by step
+		sheet.grid.bars = juce::jlimit(1, sheet.grid.mostBars(), static_cast<int>(std::ceil(sheet.phrase.length / sheet.grid.barQuarters() - 1e-6)));
+		sheet.pattern->reset(id.track);
+		PhraseEdit::toSteps(sheet.phrase, sheet.pattern->steps, sheet.grid);
+		return sheet;
+	}
+
+	void NoteDice::put(Sheet &sheet, std::vector<DrawnStep> drawn, DrawWhat what) const
+	{
+		if (!sheet.written)
+			return data.writeSteps(sheet.id, drawn);
+		auto &phrase = sheet.phrase;
+		if (what == DrawPitches && !phrase.notes.empty())
+		{
+			// The rhythm of a phrase is not on the steps: each note stays where the hand put it.
+			for (auto &note : phrase.notes)
+				note.note = drawn[static_cast<std::size_t>(juce::jlimit(0, sheet.grid.count() - 1, juce::roundToInt(note.start / sheet.grid.quarters())))].note;
+		}
+		else
+		{
+			if (phrase.chords) // notes that overlap ring together there: nothing slides
+				for (auto &one : drawn)
+					one.slide = false;
+			TrackPattern::write(sheet.pattern->steps, drawn);
+			phrase.notes = PhraseEdit::notesOf(sheet.pattern->steps, sheet.grid, phrase.length);
+		}
+		data.phrases.draw(sheet.id, std::move(phrase));
 	}
 
 	void NoteDice::draw(PatternId id, const DrawPlan &plan, unsigned awaited) const
 	{
 		const int track = id.track;
-		const bool written = data.phrases.enabled(id);
 		const auto &rules = data.drawOf(id);
 		const auto what = static_cast<DrawWhat>(rules.what.load());
-		auto grid = data.trackGrid(id);
-		auto phrase = written ? data.phrases.edit(id) : Phrase{};
-		const auto pattern = std::make_unique<TrackPattern>(); // a phrase, step by step
-		if (written)
-		{
-			grid.bars = juce::jlimit(1, grid.mostBars(), static_cast<int>(std::ceil(phrase.length / grid.barQuarters() - 1e-6)));
-			pattern->reset(track);
-			PhraseEdit::toSteps(phrase, pattern->steps, grid);
-		}
-		const auto &steps = written ? pattern->steps : std::as_const(data).steps(id);
+		auto sheet = open(id);
+		const auto &grid = sheet.grid;
+		const auto &steps = sheet.written ? sheet.pattern->steps : std::as_const(data).steps(id);
 		const DrumKit kit(processor, track);
 		MelodyDraw drawing(grid, std::random_device{}());
 		drawing.keep(TrackPattern::read(steps, grid.count(), track), what);
@@ -223,22 +307,39 @@ namespace instrument
 		where = {id, kit.plays() ? 0 : drawnFrom};
 		auto drawn = kit.plays() ? drawing.strokes(spotsOf(kit))
 			: drawing.melody(MusicalScales::all()[static_cast<std::size_t>(data.keyScale.load())], data.keyRoot.load(), drawnFrom, lowestOf(track));
-		if (!written)
-			return data.writeSteps(id, drawn);
-		if (what == DrawPitches && !phrase.notes.empty())
+		if (kit.plays() && what != DrawPitches)
 		{
-			// The rhythm of a phrase is not on the steps: each note stays where the hand put it.
-			for (auto &note : phrase.notes)
-				note.note = drawn[static_cast<std::size_t>(juce::jlimit(0, grid.count() - 1, juce::roundToInt(note.start / grid.quarters())))].note;
+			const auto taken = handsTaken(id, plan, grid, awaited);
+			for (std::size_t i = 0; i < drawn.size() && i < taken.size(); ++i)
+				drawn[i].gate &= taken[i] < player::HANDS;
 		}
-		else
+		put(sheet, std::move(drawn), what);
+	}
+
+	// One rhythm for them all, as long as the longest loop, then to each what falls to it.
+	void NoteDice::drawTogether(const DrawPlan::Order &ids, const DrawPlan &plan, unsigned awaited) const
+	{
+		std::vector<Sheet> sheets;
+		std::vector<PlayerHead> heads;
+		double intensity = 0.0;
+		for (const auto id : ids)
 		{
-			if (phrase.chords) // notes that overlap ring together there: nothing slides
-				for (auto &one : drawn)
-					one.slide = false;
-			TrackPattern::write(pattern->steps, drawn);
-			phrase.notes = PhraseEdit::notesOf(pattern->steps, grid, phrase.length);
+			sheets.push_back(open(id));
+			heads.push_back(headOf(id.track));
+			awaited |= 1u << id.track; // they make room for each other by themselves
+			intensity += processor.diceHand().intensity(id.track) / static_cast<double>(ids.size());
+			processor.diceHand().registerOf(id.track) = {id, 0};
 		}
-		data.phrases.draw(id, std::move(phrase));
+		const auto &longest = *std::max_element(sheets.begin(), sheets.end(), [](const Sheet &a, const Sheet &b) { return a.grid.count() * a.grid.quarters() < b.grid.count() * b.grid.quarters(); });
+		const auto grid = longest.grid;
+		const PlayerHands hands(heads);
+		MelodyDraw drawing(grid, std::random_device{}());
+		drawing.feel(intensity);
+		drawing.among(companyOf(longest.id, plan, grid, awaited));
+		const auto drawn = drawing.strokes(hands.spots());
+		const auto taken = handsTaken(longest.id, plan, grid, awaited);
+		for (std::size_t i = 0; i < sheets.size(); ++i)
+			if (!heads[i].spots.empty())
+				put(sheets[i], PlayerHands::onto(sheets[i].grid, hands.partOf(static_cast<int>(i), drawn, taken), grid), DrawAll);
 	}
 }

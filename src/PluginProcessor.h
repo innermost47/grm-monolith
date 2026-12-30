@@ -30,6 +30,7 @@
 #include "core/RollLender.h"
 #include "core/SceneSoundSync.h"
 #include "core/ModuleSounds.h"
+#include "core/PlayerSounds.h"
 #include "core/Preferences.h"
 #include "core/RecordPad.h"
 #include "core/RoomKeyLibrary.h"
@@ -70,6 +71,7 @@ public:
 	void nameStroke(int module, int pad, const instrument::GivenName &name);
 	void nameInstrument(int module, const instrument::GivenName &name, const juce::String &sound = {}); // an edit of the sound, as a knob that turns
 	const instrument::ModuleSounds &getModuleSounds() const { return moduleSounds; }
+	const instrument::PlayerSounds &getPlayerSounds() const { return playerSounds; }
 	const instrument::TuningLibrary &getTunings() const { return tunings; }
 	const instrument::RoomKeyLibrary &getKeyLayouts() const { return keyLayouts; }
 	instrument::Preferences &preferences() { return choices; }
@@ -166,6 +168,7 @@ private:
 	instrument::MidiMerge<instrument::MidiRoutes::SOURCES> arriving; // what each source sends in a block
 	bool rolling = false;											  // the transport, in the last block
 	instrument::ModuleSounds moduleSounds;
+	instrument::PlayerSounds playerSounds;
 	instrument::TuningLibrary tunings;
 	instrument::RoomKeyLibrary keyLayouts;
 	instrument::Preferences choices;

@@ -25,6 +25,9 @@ namespace instrument
 		static std::optional<ModuleSound> ofPreset(const juce::String &title, int module); // of a factory preset, as it is there
 		static ModuleSound capture(const State &state, int module);
 		static void apply(State &state, KnobRests &rests, int module, const ModuleSound &sound);
+		static ModuleSound ofParameters(const SavedParameters &parameters, int module) { return extract(parameters, module); }
+		static std::unique_ptr<juce::XmlElement> toXml(const ModuleSound &sound);
+		static std::optional<ModuleSound> fromXml(juce::XmlElement &saved); // brought up to date
 
 		const PresetLibrary &files() const { return library; }
 		bool save(const juce::String &name, const ModuleSound &sound, const juce::String &category = {}) const;

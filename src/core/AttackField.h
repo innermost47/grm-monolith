@@ -34,8 +34,8 @@ namespace instrument
 		explicit AttackField(const std::atomic<int> *key = nullptr, const std::atomic<int> *mode = nullptr)
 			: root(key), scale(mode)
 		{
-			for (int t = 0; t <= ROOM; ++t)
-				listeners[t].sit(t);
+			for (int t = 0; t < ROOM; ++t)
+				listeners[t].ignore(hands[t] = 1u << t);
 			for (int i = 0; i < input::COUNT; ++i)
 				sources[SEQ_TRACKS + i] = FeelSource(FeelSource::SOUND);
 			scores.fill(FeelSource(FeelSource::SCORE));
@@ -117,6 +117,12 @@ namespace instrument
 			clock.store(now(), std::memory_order_relaxed);
 		}
 
+		// The tracks that one musician plays with this one, itself included: he hears none of them, and has one energy.
+		void share(int track, unsigned with)
+		{
+			if (std::exchange(hands[track], with) != with)
+				listeners[track].ignore(with);
+		}
 		void behave(const FeelManner &how) { manner = how; }
 		void stretch(int track, const FeelRange &range) { ranges[track] = range; }
 		// Where the strokes of a track settle when nobody leads: 0 as written, or beside a drone.
@@ -244,7 +250,7 @@ namespace instrument
 				if (!mode || mode->has(k - tonic))
 					degrees |= bit;
 			}
-			return network.resolve(track, writtenKey, playable, degrees, now(), response);
+			return network.resolve(track, hands[track], writtenKey, playable, degrees, now(), response);
 		}
 
 		int soundingPitch(int track) const { return network.last(track); }
@@ -258,7 +264,7 @@ namespace instrument
 		{
 			if (!active || strength <= 0.0f)
 				return;
-			network.accent(track, strength);
+			network.accent(track, hands[track], strength);
 			scores[track].stroke(now(), strength, true);
 		}
 
@@ -311,7 +317,7 @@ namespace instrument
 		{
 			if (sources[s].standsOut(feel::ACCENT))
 				for (int t = 0; t <= ROOM; ++t)
-					if (t != s)
+					if (!plays(t, s))
 						energies[t].accent(sources[s].accent());
 		}
 
@@ -329,18 +335,46 @@ namespace instrument
 					score.step(dt, false, 0.0, true);
 				for (int t = 0; t <= ROOM; ++t)
 				{
+					const unsigned with = hands[t] & listening.load(std::memory_order_relaxed);
+					if (t < ROOM && (with & ((1u << t) - 1u)) != 0)
+					{
+						energies[t] = energies[firstOf(with)]; // the same musician
+						continue;
+					}
 					FeelEnergy::Call live, score;
 					for (int s = 0; s < SOURCES; ++s)
-						if (s != t)
+						if (!plays(t, s))
 							live.add(sources[s].push(), sources[s].presence(), sources[s].insists());
 					for (int s = 0; s < SEQ_TRACKS; ++s)
-						if (s != t)
+						if (!plays(t, s))
 							score.add(scores[s].push(), scores[s].presence(), scores[s].insists());
-					energies[t].step(dt, live, score, ranges[t].restingAt(rests[t]), manner);
+					energies[t].step(dt, live, score, restOf(t, with), manner);
 				}
 				if (steps % (feel::ENERGY_RATE / FeelHistory::RATE) == 0)
 					remember();
 			}
+		}
+
+		bool plays(int listener, int source) const { return source < SEQ_TRACKS && (hands[listener] >> source & 1u) != 0; }
+		static int firstOf(unsigned tracks)
+		{
+			int first = 0;
+			while ((tracks >> first & 1u) == 0)
+				++first;
+			return first;
+		}
+		// One musician rests at one place, between those of his instruments.
+		double restOf(int listener, unsigned with) const
+		{
+			double sum = 0.0;
+			int count = 0;
+			for (int t = 0; t < SEQ_TRACKS; ++t)
+				if ((with >> t & 1u) != 0)
+				{
+					sum += ranges[t].restingAt(rests[t]);
+					++count;
+				}
+			return count > 0 ? sum / count : ranges[listener].restingAt(rests[listener]);
 		}
 
 		void remember()
@@ -412,6 +446,7 @@ namespace instrument
 		std::atomic<float> input{0.0f};
 		std::array<FeelSource, SOURCES> sources{}; // the hands on each track, then each audio input
 		std::array<FeelSource, SEQ_TRACKS> scores{}; // what is written on each track
+		std::array<unsigned, SEQ_TRACKS + 1> hands{}; // of each track, those of its musician; the room plays nothing
 		std::array<FeelEnergy, SEQ_TRACKS + 1> energies{};
 		std::array<double, SEQ_TRACKS + 1> rests{};
 		std::array<FeelRange, SEQ_TRACKS + 1> ranges{};

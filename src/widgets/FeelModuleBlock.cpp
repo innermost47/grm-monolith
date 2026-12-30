@@ -23,7 +23,7 @@ namespace
 }
 
 FeelModuleBlock::FeelModuleBlock(UiContext &context, int its) : ui(context), module(its), feel(context.state, context.processor.getSequencerData()),
-	follows(context, juce::String(instrument::ParameterRegistry::modulePrefix(its)) + instrument::feel::ON, ui::moduleColour(its))
+	follows(context, juce::String(instrument::ParameterRegistry::modulePrefix(its)) + instrument::feel::ON, ui::moduleColour(its)), player(context, its)
 {
 	const juce::String prefix(instrument::ParameterRegistry::modulePrefix(module));
 	setName(prefix + "feel block");
@@ -32,6 +32,7 @@ FeelModuleBlock::FeelModuleBlock(UiContext &context, int its) : ui(context), mod
 	follows.getButton().setTitle("Feel " + juce::String(instrument::MODULE_NAMES[module]));
 	follows.getButton().setTooltip("While the song plays, its written part follows what is played on the other modules and the inputs.");
 	addAndMakeVisible(follows);
+	addAndMakeVisible(player);
 	for (std::size_t k = 0; k < knobs.size(); ++k)
 	{
 		auto &knob = knobs[k];
@@ -58,6 +59,7 @@ void FeelModuleBlock::sit(const FeelSeat &where)
 	setBounds(area);
 	seat = where.from(area.getPosition());
 	follows.setBounds(seat.lever);
+	player.setBounds(seat.player);
 	for (std::size_t k = 0; k < knobs.size(); ++k)
 		knobs[k]->setBounds(seat.knobs[k]);
 	repaint();

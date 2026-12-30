@@ -19,7 +19,7 @@ public:
 
 	std::function<void()> onDone; // chosen for good: it can close
 	void refresh();				  // the shelf has changed
-	void saveNew();
+	void saveNew(bool together = false);
 	juce::PopupMenu menuOf(const instrument::SoundEntry &entry); // of one of the user's; each line does what it says
 
 	void paint(juce::Graphics &g) override;
@@ -35,6 +35,8 @@ private:
 	void listSounds(bool followSelection = false);
 	bool matches(const instrument::SoundEntry &entry) const;
 	bool take(int row);
+	bool take(const instrument::SoundEntry &entry);
+	juce::PopupMenu keepings(); // when there are two things to keep
 	void rename(const juce::String &name);
 	void move(const juce::String &name, const juce::String &category);
 	void moveToNew(const juce::String &name);

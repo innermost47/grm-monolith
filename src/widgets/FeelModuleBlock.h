@@ -5,6 +5,7 @@
 #include "../models/FeelSeat.hpp"
 #include "ParamKnob.h"
 #include "ParamSwitch.h"
+#include "PlayerButton.h"
 
 // What Feel does to one module: whether it follows the others, how far it goes along, and in words why it moves or not.
 class FeelModuleBlock final : public juce::Component, private FrameClock::Listener
@@ -25,6 +26,7 @@ private:
 	const int module;
 	const instrument::FeelReading feel;
 	ParamSwitch follows;
+	PlayerButton player;
 	std::array<std::unique_ptr<ParamKnob>, KNOBS> knobs; // the least, the middle, the most
 	FeelSeat seat;
 	juce::String name;

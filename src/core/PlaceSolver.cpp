@@ -12,6 +12,7 @@
 #include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/PlayerConstants.hpp"
 #include "core/StringRules.hpp"
 
 namespace instrument
@@ -34,6 +35,7 @@ namespace instrument
 		place.keyShift = OCTAVE_SEMITONES * (whole(s, p + keyrange::OCTAVE_ID) - keyrange::OCTAVES);
 		place.sequencerEnabled = s.get(p + SEQ_ROUTE_ID, 1.f) >= 0.5f;
 		place.feel = s.get(p + feel::ON, 0.0f) >= 0.5f && !isTanpura(s, p); // it keeps its own turn
+		place.player = whole(s, p + player::ID);
 		place.fillsBlank = s.get(p + feel::BLANK, 0.0f) >= 0.5f;
 		place.feelRange = FeelRange::of(s.get(p + feel::LEAST_ID, feel::LEAST), s.get(p + feel::MIDDLE_ID, 0.5f), s.get(p + feel::MOST_ID, feel::MOST));
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;

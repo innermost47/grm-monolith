@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "core/PlayerLinks.h"
 #include "core/GestureTargets.h"
 #include "core/GestureConstants.hpp"
 #include "core/GestureShapes.h"
@@ -68,6 +69,7 @@ namespace
 			auto &session = processor->getSequencerData();
 			session.clearAll();
 			auto &values = processor->getAPVTS();
+			PlayerLinks(values).write({}); // two musicians
 			values.getParameter(ParameterRegistry::modulePrefix(0) + "keyboard")->setValueNotifyingHost(1.0f);
 			values.getParameter(ParameterRegistry::modulePrefix(1) + "keyboard")->setValueNotifyingHost(0.0f);
 			auto *route = values.getParameter(ParameterRegistry::modulePrefix(1) + SEQ_ROUTE_ID);
@@ -348,6 +350,7 @@ namespace
 		auto &data = processor->getSequencerData();
 		data.clearAll();
 		auto &values = processor->getAPVTS();
+		PlayerLinks(values).write({}); // two musicians
 		set(values, "m2_geom", static_cast<float>(GEOM_PLATE));
 		set(values, "m1_keyboard", 0.0f);
 		set(values, "m2_keyboard", 1.0f);

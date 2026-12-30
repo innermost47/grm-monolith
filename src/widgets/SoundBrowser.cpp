@@ -36,7 +36,13 @@ SoundBrowser::SoundBrowser(std::shared_ptr<SoundShelf> held, Present shows) : sh
 			onDone();
 	};
 	search.addKeyListener(this); // a text field keeps the arrows for itself
-	save.onClick = [this] { saveNew(); };
+	save.onClick = [this]
+	{
+		if (shelf->keepingTogether().isEmpty())
+			return saveNew();
+		auto lines = keepings();
+		lines.showMenuAsync(ui::choiceOptions(save, lines));
+	};
 	shelves.onPick = [this](int row)
 	{
 		category = shelves.getRows()[static_cast<std::size_t>(row)].text;
@@ -155,8 +161,21 @@ void SoundBrowser::listSounds(bool followSelection)
 bool SoundBrowser::take(int row)
 {
 	const auto entry = shown[static_cast<std::size_t>(row)];
+	const auto question = shelf->asks(entry);
+	if (question.isEmpty())
+		return take(entry);
+	present(Modal::choice(entry.name, question, "Replace", guarded([this, entry] { take(entry); })));
+	return false;
+}
+
+bool SoundBrowser::take(const SoundEntry &entry)
+{
 	if (shelf->take(entry))
+	{
+		if (entry.together)
+			listSounds();
 		return true;
+	}
 	tell(quoted(entry.name) + " could not be read.");
 	refresh();
 	return false;
@@ -193,19 +212,27 @@ void SoundBrowser::ask(const juce::String &title, const juce::String &message, c
 	present(std::move(dialog));
 }
 
-void SoundBrowser::saveNew()
+juce::PopupMenu SoundBrowser::keepings()
+{
+	juce::PopupMenu lines;
+	lines.addItem(shelf->keeping() + "...", guarded([this] { saveNew(); }));
+	lines.addItem(shelf->keepingTogether() + "...", guarded([this] { saveNew(true); }));
+	return lines;
+}
+
+void SoundBrowser::saveNew(bool together)
 {
 	const auto home = category == ALL || category == MINE ? juce::String() : category;
-	const auto write = [this, home](const juce::String &name)
+	const auto write = [this, home, together](const juce::String &name)
 	{
-		if (!shelf->save(name, home))
+		if (!(together ? shelf->saveTogether(name, home) : shelf->save(name, home)))
 			tell("The " + shelf->thing() + " could not be saved under " + quoted(name) + ".");
 		else if (home.isEmpty())
 			category = MINE;
 		search.setText({}, false);
 		refresh();
 	};
-	ask(shelf->keeping(), home.isEmpty() ? "Its name:" : "Its name, in " + quoted(home) + ":", "Save", shelf->proposed(), [this, write](const juce::String &name)
+	ask(together ? shelf->keepingTogether() : shelf->keeping(), home.isEmpty() ? "Its name:" : "Its name, in " + quoted(home) + ":", "Save", shelf->proposed(), [this, write](const juce::String &name)
 	{
 		if (!shelf->holds(name))
 			return write(name);

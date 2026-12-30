@@ -4,6 +4,7 @@
 #include <cmath>
 #include "../PluginProcessor.h"
 #include "../core/InputConstants.hpp"
+#include "../core/ParameterRegistry.h"
 #include "../models/SongPlace.hpp"
 #include "../models/ui.hpp"
 #include "InputPetal.h"
@@ -15,11 +16,15 @@ namespace
 	constexpr float NOW = 4.6f, PEN = 4.4f, RING = 1.5f; // px
 	constexpr float STRUCK = 2.5f, OLDEST = 1.6f;
 	constexpr int BANDS = 24; // how closely the part that is drawn again follows the disc
+	constexpr float TIED = 0.125f, KNOT = 0.35f, BEND = 0.25f; // of the disc: where a petal is held; of the way to the middle of the roots, and how the thread turns
+	constexpr float THREAD = 2.4f, ROOTED = 3.4f, KNOTTED = 4.4f; // px
 	constexpr float LEADS = 0.8f; // PetalLook::body: under it, somebody plays
 }
 
-FeelMandala::FeelMandala(UiContext &context) : ui(context)
+FeelMandala::FeelMandala(UiContext &context) : ui(context), ties(context.state)
 {
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		ties.add(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + instrument::player::ID);
 	setName("Feel mandala");
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		petals[static_cast<std::size_t>(PETAL_OF_MODULE[m])] = std::make_unique<ModulePetal>(ui, m);
@@ -62,6 +67,11 @@ void FeelMandala::frame(double elapsed)
 		else
 			line.swell(i, petal.swelling());
 		heights[at] = petal.look().now;
+	}
+	if (ties.moved())
+	{
+		players = instrument::PlayerLinks(ui.state).read();
+		moved = true;
 	}
 	const auto &data = ui.processor.getSequencerData();
 	const auto grid = data.grid();
@@ -135,6 +145,42 @@ void FeelMandala::drawBeads(juce::Graphics &g, int index) const
 		pair(petal.place(), NOW, look.awake, true);
 }
 
+void FeelMandala::drawTies(juce::Graphics &g) const
+{
+	const auto centre = getLocalBounds().toFloat().getCentre();
+	const float half = 0.5f * static_cast<float>(getWidth()), size = juce::jmin(1.0f, half / 300.0f);
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+	{
+		const unsigned hands = players.handsOf(m);
+		if (!players.shares(m) || (hands & ((1u << m) - 1u)) != 0) // once for each musician
+			continue;
+		std::vector<juce::Point<float>> roots;
+		juce::Point<float> knot;
+		for (int other = m; other < instrument::NUM_MODULES; ++other)
+			if ((hands >> other & 1u) != 0)
+			{
+				roots.push_back(juce::Point<float>().getPointOnCircumference(half * MandalaInlay::DISC * TIED, MandalaInlay::axis(PETAL_OF_MODULE[other])));
+				knot += roots.back();
+			}
+		knot *= KNOT / static_cast<float>(roots.size());
+		juce::Path thread;
+		for (const auto &root : roots)
+		{
+			thread.startNewSubPath(root);
+			thread.quadraticTo(root * BEND, knot);
+		}
+		thread.applyTransform(juce::AffineTransform::translation(centre));
+		const juce::PathStrokeType under((THREAD + 2.0f * RING) * size, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), over(THREAD * size, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+		g.setColour(juce::Colour(ui::palette().obsidian));
+		g.strokePath(thread, under);
+		g.setColour(juce::Colour(ui::palette().gold));
+		g.strokePath(thread, over);
+		for (const auto &root : roots)
+			bead(g, centre + root, size * ROOTED, 1.0f, true);
+		bead(g, centre + knot, size * KNOTTED, 1.0f, true);
+	}
+}
+
 void FeelMandala::paint(juce::Graphics &g)
 {
 	const float screen = g.getInternalContext().getPhysicalPixelScaleFactor(), scale = juce::jmin(FINEST, screen);
@@ -153,6 +199,7 @@ void FeelMandala::paint(juce::Graphics &g)
 		inlay.border(line);
 	g.setOpacity(1.0f);
 	g.drawImage(inlay.image(), getLocalBounds().toFloat());
+	drawTies(g);
 	for (int i = 0; i < PETALS; ++i)
 		drawBeads(g, i);
 	if (const auto pen = line.pen())

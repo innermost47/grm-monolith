@@ -12,6 +12,7 @@
 #include "ListensPanel.h"
 #include "ModulePowerSwitch.h"
 #include "ModuleSoundButton.h"
+#include "PlayerButton.h"
 #include "Segments.h"
 #include "pages/ModulePages.h"
 
@@ -44,6 +45,7 @@ private:
 	std::unique_ptr<ParamMenu> instrument;
 	ModuleSoundButton sounds;
 	AssemblyDice dice;
+	PlayerButton player;
 	IconButton played; // by a click on its drawing
 	std::vector<instrument::FocusTopic> topics;
 	juce::StringArray topicNames;

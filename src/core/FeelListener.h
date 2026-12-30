@@ -10,13 +10,13 @@
 
 namespace instrument
 {
-	// What one accompanist remembers of the live gestures of the others. Its own part never reaches it. The room, that has no part, hears
+	// What one accompanist remembers of the live gestures of the others. What he plays himself never reaches him. The room, that has no part, hears
 	// everybody.
 	class FeelListener
 	{
 	public:
 		FeelListener() = default;
-		void sit(int track) { others = track < SEQ_TRACKS ? ~(1u << track) : ~0u; }
+		void ignore(unsigned own) { others = ~own; } // the tracks that he plays himself, one bit each
 		void reset() { *this = FeelListener(others, revision + 1); }
 
 		// No track at all: the gesture comes from an audio input.

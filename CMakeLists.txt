@@ -216,6 +216,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/ModuleRig.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Seat.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlaceSolver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerHands.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerPairs.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/Mixdown.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/BodyDesigns.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/BodySolver.cpp
@@ -361,6 +363,8 @@ target_sources(GrmMonolith PRIVATE
     src/core/MidiLearnManager.cpp
     src/core/ModuleStrings.cpp
     src/core/NoteDice.cpp
+    src/core/PlayerLinks.cpp
+    src/core/PlayerSounds.cpp
     src/core/RecordPad.cpp
     src/core/SceneLaunch.cpp
     src/core/StepTake.cpp
@@ -514,6 +518,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/RandomNotes.cpp
     src/widgets/PhraseSheet.cpp
     src/widgets/PhraseBoard.cpp
+    src/widgets/PlayerButton.cpp
     src/widgets/PhraseRoll.cpp
     src/widgets/PhraseCurve.cpp
     src/widgets/PhraseCurveHead.cpp

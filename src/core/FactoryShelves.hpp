@@ -9,7 +9,7 @@ namespace instrument::factoryShelves
 	{
 		const char *name, *category;
 	};
-	inline constexpr const char *START = "Start", *TOGETHER = "Together", *STRINGS = "Strings", *WINDS = "Winds", *DRUMS = "Drums", *BELLS = "Bells", *VOICES = "Voices";
+	inline constexpr const char *START = "Start", *TOGETHER = "Together", *STRINGS = "Strings", *WINDS = "Winds", *DRUMS = "Drums", *BELLS = "Bells", *VOICES = "Voices", *BY_ONE = "Played together";
 	inline constexpr Place PLACES[] = {
 		{"Sitar and Tabla", TOGETHER},
 		{"Sitar", STRINGS},

@@ -14,6 +14,7 @@ namespace instrument
 		bool feel = false; // its written part follows what the others play
 		FeelRange feelRange; // and how far
 		bool fillsBlank = false; // and it answers them where nothing is written
+		int player = 0; // the musician it shares with others (Players), 0 for its own
 		int lowKey = MIDI_NOTE_MIN, highKey = MIDI_NOTE_MAX; // its share of the keyboard
 		int keyShift = 0; // semitones from the key to the note it plays
 		double noteDelay = 0.0; // s between a key and its answer

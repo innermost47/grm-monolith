@@ -3,6 +3,8 @@
 #pragma once
 #include "core/DrawPlan.h"
 #include "models/Company.hpp"
+#include "models/PlayerHead.hpp"
+#include "models/TrackPattern.hpp"
 
 class GrmMonolithAudioProcessor;
 
@@ -10,7 +12,7 @@ namespace instrument
 {
 	// The dice: notes drawn at random on a track, in the key of the sequencer, or among the strokes of a drum. They write its steps, or the
 	// notes of its phrase, whose curves stay. The tracks that follow it are drawn after it (DrawPlan); one undo takes everything back. Each hears
-	// all the others and leaves them room, and is as intense as Feel has it (DiceHand).
+	// all the others and leaves them room, and is as intense as Feel has it (DiceHand). The drums of one musician are drawn as one (PlayerHands).
 	// It writes over whatever is there and never asks, so that nothing stops who plays: one undo gives it back. On the thread of the interface, window or not.
 	class NoteDice
 	{
@@ -28,7 +30,23 @@ namespace instrument
 
 	private:
 		DrawPlan plan(const DrawPlan::Order &asked) const;
+		// A pattern while it is drawn: its steps, or its phrase laid on steps.
+		struct Sheet
+		{
+			PatternId id;
+			SequencerGrid grid;
+			bool written;
+			Phrase phrase;
+			std::unique_ptr<TrackPattern> pattern;
+		};
+		Sheet open(PatternId pattern) const;
+		void put(Sheet &sheet, std::vector<DrawnStep> drawn, DrawWhat what) const;
 		void draw(PatternId pattern, const DrawPlan &plan, unsigned awaited) const;
+		void drawTogether(const DrawPlan::Order &patterns, const DrawPlan &plan, unsigned awaited) const;
+		DrawPlan::Order playedWith(PatternId pattern, const DrawPlan &plan) const; // by the same musician in the same throw, itself first
+		bool strikes(PatternId pattern) const; // a drum whose rhythm and strokes are drawn at once
+		PlayerHead headOf(int track) const;
+		std::vector<int> handsTaken(PatternId pattern, const DrawPlan &plan, const SequencerGrid &grid, unsigned awaited) const; // elsewhere, by the same musician
 		Company companyOf(PatternId pattern, const DrawPlan &plan, const SequencerGrid &grid, unsigned awaited) const; // but these tracks, about to change
 		Phrase::Notes writtenIn(PatternId pattern) const;
 		bool isOn(int track) const;

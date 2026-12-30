@@ -15,6 +15,7 @@
 #include "core/MixerConstants.hpp"
 #include "core/ModulePower.hpp"
 #include "core/ParameterRegistry.h"
+#include "core/PlayerConstants.hpp"
 #include "core/RoomKeyConstants.hpp"
 #include "core/StringSetConstants.hpp"
 #include "core/TemperamentConstants.hpp"
@@ -46,7 +47,7 @@ namespace instrument
 	bool InstrumentKnobs::carries(const std::string &suffix)
 	{
 		static const std::string stays[] = {"pan", "distance", "out_mix", STEM_ROOM_ID, "keyboard", SEQ_ROUTE_ID, power::ID, mixer::MUTE_ID, mixer::SOLO_ID,
-											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID};
+											keyrange::LOW_ID, keyrange::HIGH_ID, keyrange::OCTAVE_ID, player::ID};
 		return !temperament::isScale(suffix) && !roomkeys::isCurve(suffix) && !holds(stays, suffix);
 	}
 

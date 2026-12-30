@@ -159,6 +159,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	routes(midiChannels(apvts)),
 	midiLearn(apvts, routes),
 	moduleSounds(presetFolder.getChildFile(instrument::ModuleSounds::FOLDER)),
+	playerSounds(presetFolder.getChildFile(instrument::PlayerSounds::FOLDER)),
 	tunings(presetFolder.getChildFile(instrument::TuningLibrary::FOLDER)),
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
 	choices(presetFolder),

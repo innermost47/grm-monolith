@@ -12,5 +12,6 @@ namespace instrument
 		juce::String category; // empty: none
 		bool mine = false;	   // the user's: it can be renamed, moved, deleted
 		int index = 0;		   // where the shelf finds it
+		bool together = false; // several modules, that one musician plays
 	};
 }

@@ -3,6 +3,8 @@
 #pragma once
 #include "../style/MandalaInlay.h"
 #include "FeelPetal.h"
+#include "../core/PlayerLinks.h"
+#include "ParamWatch.h"
 
 // Everything Feel hears and does, in one flower: a petal for each module and for each input, whose outline is how they answer and whose
 // matter is where they stand now; and round it the line of the bar, that each stroke writes. It moves with the sound and rests with it.
@@ -29,9 +31,12 @@ private:
 	std::optional<double> placeInBar() const;
 	juce::Point<float> fromCentre(juce::Point<float> at) const;
 	void drawBeads(juce::Graphics &g, int petal) const;
+	void drawTies(juce::Graphics &g) const; // the petals of one musician hold each other by the root
 	void bead(juce::Graphics &g, juce::Point<float> at, float radius, float alpha, bool ringed) const;
 
 	UiContext &ui;
+	ParamWatch ties;
+	instrument::Players players;
 	std::array<std::unique_ptr<FeelPetal>, PETALS> petals;
 	std::array<bool, PETALS> stale{}; // to be drawn again
 	instrument::light::LogosLine line;

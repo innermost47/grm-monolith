@@ -19,7 +19,7 @@ namespace
 	constexpr float WAVE = 3.0f, WAVE_LENGTH = 27.0f;								// px: nothing is ruled
 	constexpr float KNOB = 84.0f, KNOB_TALL = 78.0f, KNOBS_AT = 69.0f;				// px; the last one: where the ring of the three knobs passes
 	constexpr float INPUT_KNOBS[2] = {267.0f, 351.0f}, TITLE = 26.0f;
-	constexpr float MANNER_AT = 97.0f, HABITS_AT = 295.0f, HABIT = 184.0f, LEVER = 54.0f;
+	constexpr float MANNER_AT = 97.0f, HABITS_AT = 295.0f, HABIT = 184.0f, LEVER = 54.0f, PLAYER = 30.0f, APART = 4.0f;
 	// Beside it.
 	constexpr float FLOWER_SHARE = 0.42f;
 	constexpr int GAP = 10, EDGE = 14, CARD = 128, HEAD = 28, CARD_WIDTH = 330, BAR = 12, MARK = 24, STATUS = 150;
@@ -142,7 +142,8 @@ void FeelPlan::ring(float width, float height)
 		module.name = word(-10.0f, 100.0f, 20.0f);
 		module.status = word(18.0f, 100.0f, 34.0f);
 		const float switched = 218.0f * scale;
-		module.lever = at(between(switched) + 4.0f, switched, LEVER, 26.0f);
+		module.lever = at(between(switched) + 4.0f - 0.5f * (PLAYER + APART), switched, LEVER, 26.0f);
+		module.player = at(between(switched) + 4.0f + 0.5f * (LEVER + APART), switched, PLAYER, 28.0f);
 
 		auto &input = inputs[static_cast<std::size_t>(i)];
 		const float heading = tall - TITLE, row = (heading - 14.0f - AXIS) / 2.0f, outside = 0.5f * slack;
@@ -198,6 +199,8 @@ void FeelPlan::column(int width, int height)
 		auto card = take();
 		auto head = card.removeFromTop(HEAD);
 		module.lever = head.removeFromRight(static_cast<int>(LEVER)).withSizeKeepingCentre(static_cast<int>(LEVER), 26);
+		head.removeFromRight(static_cast<int>(APART));
+		module.player = head.removeFromRight(static_cast<int>(PLAYER)).withSizeKeepingCentre(static_cast<int>(PLAYER), 28);
 		module.mark = head.removeFromLeft(MARK).withSizeKeepingCentre(MARK - 4, MARK - 4);
 		module.status = head.removeFromRight(juce::jmin(STATUS, head.getWidth() / 2)).withTrimmedRight(8);
 		module.name = head.withTrimmedLeft(6);

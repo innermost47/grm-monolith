@@ -42,6 +42,7 @@
 #include "core/ChikariConstants.hpp"
 #include "core/MaterialLibrary.h"
 #include "core/SurfaceMaterialLibrary.h"
+#include "core/PlayerConstants.hpp"
 #include "models/ExciterType.hpp"
 #include "models/LfoParams.hpp"
 #include "models/LfoTarget.hpp"
@@ -654,6 +655,11 @@ namespace instrument
 				p.push_back(ParamDef::Float(modulePrefix(i) + feel::MOST_ID, "Feel Max", 0.02f, 0.98f, feel::MOST, ""));
 				for (auto j = first; j < p.size(); ++j)
 					p[j].session = true;
+			}
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				p.push_back(ParamDef::Menu(modulePrefix(i) + player::ID, "Player", {std::begin(player::NAMES), std::end(player::NAMES)}));
+				p.back().session = true;
 			}
 			return p;
 		}();

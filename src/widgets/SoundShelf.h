@@ -20,6 +20,10 @@ public:
 	virtual bool take(const instrument::SoundEntry &entry) = 0; // false, for all of them: it could not be done
 	virtual bool holds(const juce::String &name) const = 0;		// one of the user's
 	virtual bool save(const juce::String &name, const juce::String &category) = 0;
+	// The gesture that keeps all that the musician plays, empty when it is one thing.
+	virtual juce::String keepingTogether() const { return {}; }
+	virtual bool saveTogether(const juce::String &, const juce::String &) { return false; }
+	virtual juce::String asks(const instrument::SoundEntry &) const { return {}; } // before it is taken: what would be replaced elsewhere
 	virtual bool rename(const juce::String &name, const juce::String &to) = 0;
 	virtual bool move(const juce::String &name, const juce::String &category) = 0;
 	virtual bool remove(const juce::String &name) = 0;

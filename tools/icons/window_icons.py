@@ -88,6 +88,15 @@ def feel():
     return icon
 
 
+def player():
+    """Two rings that hold each other: one musician for several modules."""
+    icon = Icon()
+    for x in (90, 166):
+        ring = [(x + 56 * math.cos(math.radians(a)), 128 + 56 * math.sin(math.radians(a))) for a in range(0, 360, 10)]
+        icon.polyline(ring, 24, closed=True)
+    return icon
+
+
 def dice_rules():
     """A die whose face is its settings."""
     icon = Icon().frame(36, 36, 184, 184, 24)
@@ -97,7 +106,7 @@ def dice_rules():
 
 
 ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
-         "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join,
+         "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join, "player": player,
          "dice-rules": dice_rules, "feel": feel}
 
 

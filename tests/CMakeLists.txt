@@ -109,6 +109,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/MeterScaleTest.cpp
     cases/FeelEarTest.cpp
     cases/FeelEnergyTest.cpp
+    cases/PlayersTest.cpp
     cases/FeelFlowerTest.cpp
     cases/SafetyNetTest.cpp
     cases/SlideTest.cpp
@@ -207,6 +208,7 @@ grm_add_editor_test(LiveUi)
 grm_add_editor_test(RollUi)
 grm_add_editor_test(DiceUi)
 grm_add_editor_test(DiceFeelUi)
+grm_add_editor_test(PlayersUi)
 grm_add_editor_test(ProjectUi)
 grm_add_editor_test(ResponseUi)
 grm_add_editor_test(DrumUi)

@@ -4,6 +4,7 @@
 #include "core/AttackField.h"
 #include "core/Drums.h"
 #include "models/SequencerData.h"
+#include "models/Players.hpp"
 #include <limits>
 #include <utility>
 #include "core/MeendConstants.hpp"
@@ -579,8 +580,14 @@ namespace instrument
 				for (int t = 0; t < SEQ_TRACKS; ++t)
 					listening |= model.place(t).feel ? 1u << t : 0u;
 				feel->listen(listening);
+				Players players;
+				for (int m = 0; m < NUM_MODULES; ++m)
+					players.who[static_cast<std::size_t>(m)] = model.place(m).player;
 				for (int t = 0; t < SEQ_TRACKS; ++t)
+				{
 					feel->stretch(t, model.place(t).feelRange);
+					feel->share(t, players.handsOf(t));
+				}
 			}
 			feel->behave(model.feel);
 			feel->begin(transport, sampleRate);
