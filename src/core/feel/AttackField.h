@@ -55,7 +55,7 @@ namespace instrument
 		void behave(const FeelManner &how) { manner = how; }
 		void stretch(int track, const FeelRange &range) { ranges[track] = range; }
 		// How much what is played there moves the others, by hand or written: 0 not at all, 1 as it is. Its rhythm is heard all the same.
-		void carry(int track, double share) { carries[track] = share; }
+		void carry(int source, double share) { carries[source] = share; } // a track, or an input after them
 		// How much what the others play moves it: 0 leaves it at rest, 1 as it is.
 		void heed(int track, double share) { heeds[track] = share; }
 		// Where the strokes of a track settle when nobody leads: 0 as written, or beside a drone.

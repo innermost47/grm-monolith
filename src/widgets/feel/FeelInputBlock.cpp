@@ -13,10 +13,11 @@ namespace
 		const char *id, *help;
 	};
 	constexpr Control EAR[] = {
-		{instrument::feel::SENSITIVITY, "Changes the effort heard by Feel: its petal grows sooner or later. The direct sound stays the same."},
+		{instrument::feel::SENSITIVITY, "How loud Feel hears it, for a source that is too faint or too strong: its petal grows sooner or later. The direct sound stays the same."},
 		{instrument::feel::THRESHOLD, "Peaks below this level are silent to Feel."},
 		{instrument::feel::CURVE, "Above 1, light touches are softer. Below 1, they carry more weight."},
-		{instrument::feel::TONE, "How much a darker or brighter sound changes the effort. At 0, only the level counts."}};
+		{instrument::feel::TONE, "How much a darker or brighter sound changes the effort. At 0, only the level counts."},
+		{instrument::feel::INFLUENCE_ID, "How much its playing moves those who follow: louder, softer, busier. Lower, they keep their calm; at 0 %, they only hear its rhythm; at 200 %, the least nuance carries them."}};
 }
 
 FeelInputBlock::FeelInputBlock(UiContext &context, int its) : ui(context), strip(its), ear(context, its)
@@ -31,6 +32,7 @@ FeelInputBlock::FeelInputBlock(UiContext &context, int its) : ui(context), strip
 		knobs[k]->keepValue();
 		addAndMakeVisible(*knobs[k]);
 	}
+	knobs.back()->setText([](double value) { return juce::String(juce::roundToInt(100.0 * value)) + " %"; });
 	frame(0.0);
 	ui.frames.add(this);
 }

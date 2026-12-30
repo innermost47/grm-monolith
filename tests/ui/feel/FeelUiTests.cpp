@@ -311,6 +311,30 @@ namespace
 		const auto weight = [&] { return values.getRawParameterValue(prefix + feel::TONE)->load(); };
 		check(near(weight(), feel::TONE_SHARE) && drag(feel::TONE, 60.0f) && weight() < feel::TONE_SHARE - 0.1f, "a dial says how much the colour of the sound counts");
 		check(click(dial(feel::TONE), 2) && near(weight(), feel::TONE_SHARE), "a double click gives the colour its share back");
+		{
+			// How far a phrase of that input takes a drum that follows.
+			const auto share = [&] { return values.getRawParameterValue(prefix + feel::INFLUENCE_ID)->load(); };
+			const auto taken = [&]
+			{
+				double most = 0.0;
+				for (int b = 0; b < 1200; ++b)
+					process();
+				const double calm = data.feel.lift(1);
+				for (int i = 0; i < 5; ++i)
+				{
+					probe(0.0, 0.8f);
+					most = std::max(most, std::abs(data.feel.lift(1) - calm));
+				}
+				return most;
+			};
+			data.isPlaying.store(true);
+			check(near(share(), 1.0) && drag(feel::INFLUENCE_ID, 400.0f) && share() == 0.0f, "its Influence, pulled right down");
+			const double none = taken();
+			check(click(dial(feel::INFLUENCE_ID), 2) && near(share(), 1.0), "a double click gives it back");
+			const double whole = taken();
+			std::printf("  An input takes the drum by %.3f at 0 %%, %.3f at 100 %%\n", none, whole);
+			check(none < 0.2 * whole && whole > 0.1, "the influence of an input says how far the others go");
+		}
 		processor->inputNames().set(place::FIRST_INPUT + 1, "Guitar");
 		frames(editor);
 		const auto *second = findVisible<FeelInputBlock>(editor, [](const auto &one) { return one.getName().startsWith(juce::String(ParameterRegistry::modulePrefix(place::FIRST_INPUT + 1))); });
@@ -326,10 +350,10 @@ namespace
 		auto *params = legacy->getChildByName(values.state.getType().toString());
 		if (params)
 			for (int strip = 0; strip < input::COUNT; ++strip)
-				for (const auto *key : {feel::SENSITIVITY, feel::THRESHOLD, feel::CURVE, feel::TONE})
+				for (const auto *key : {feel::SENSITIVITY, feel::THRESHOLD, feel::CURVE, feel::TONE, feel::INFLUENCE_ID})
 					if (auto *param = params->getChildByAttribute(APVTS_PARAM_ID, ParameterRegistry::modulePrefix(place::FIRST_INPUT + strip) + key))
 						params->removeChildElement(param, true);
-		check(params && processor->restore(*legacy) && std::abs(read()) < 0.001f, "an older project cannot inherit another project's input sensitivity");
+		check(params && processor->restore(*legacy) && std::abs(read()) < 0.001f && near(values.getRawParameterValue(prefix + feel::INFLUENCE_ID)->load(), 1.0), "an older project cannot inherit another project's input sensitivity");
 		processor->viewState().keyboard.store(true);
 		processor->viewState().mixer.store(true);
 		frames(editor);

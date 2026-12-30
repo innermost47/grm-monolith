@@ -60,6 +60,7 @@ namespace instrument
 			seat.source = whole(s, prefix + input::SOURCE);
 			seat.listening = {FeelInput::amplitude(s.get(prefix + feel::SENSITIVITY, 0.0f)),
 				FeelInput::amplitude(s.get(prefix + feel::THRESHOLD, feel::THRESHOLD_DB)), s.get(prefix + feel::CURVE, 1.0f), s.get(prefix + feel::TONE, feel::TONE_SHARE)};
+			seat.place.influence = s.get(prefix + feel::INFLUENCE_ID, 1.0f);
 			seat.compression = s[prefix + input::COMPRESSION];
 			seat.count = 1;
 			seat.place.outMix = mixer::levelOf(s, prefix);

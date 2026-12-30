@@ -15,7 +15,7 @@ namespace
 	constexpr float MODULES_FROM = 7.0f, MODULES_TO = 204.0f, INPUTS_FROM = 214.0f, HEART = -3.0f;
 	constexpr float AXIS = 52.0f, AXIS_CARD = 44.0f;								// half heights: where the blocks start, the row between them
 	constexpr float NECK = 0.675f, NECK_GAP = 10.0f;								// of the radius: how wide the middle card stays above it
-	constexpr float CORNER = 20.0f, THREE_EDGE = 6.0f;
+	constexpr float CORNER = 20.0f, THREE_EDGE = 6.0f, INPUT_EDGE = 8.0f;
 	constexpr float WAVE = 3.0f, WAVE_LENGTH = 27.0f;								// px: nothing is ruled
 	constexpr float KNOB = 84.0f, KNOB_TALL = 78.0f, KNOB_CLOSE = 70.0f, KNOBS_AT = 48.0f;				// px; the last one: where the ring of the first three knobs passes
 	constexpr float INPUT_KNOBS[2] = {271.0f, 353.0f}, TITLE = 26.0f;
@@ -174,6 +174,14 @@ void FeelPlan::ring(float width, float height)
 			const float down = AXIS + 4.0f + row * (static_cast<float>(line) + 0.5f);
 			input.knobs[static_cast<std::size_t>(k)] = at(along(radius + INPUT_KNOBS[place] + outside, down), down, KNOB, juce::jmin(KNOB_TALL + 6.0f, row));
 		}
+		// The row away from the axis is the widest: it has three, the influence at the right.
+		{
+			const std::size_t head = sy < 0.0f ? 0 : 2;
+			const float down = AXIS + 4.0f + 1.5f * row, start = along(next, down) + INPUT_EDGE, each = (middle - INPUT_EDGE - start) / 3.0f;
+			const std::size_t threes[] = {head, head + 1, 4};
+			for (int k = 0; k < 3; ++k)
+				input.knobs[threes[k]] = at(start + each * (static_cast<float>(sx < 0.0f ? 2 - k : k) + 0.5f), down, juce::jmin(KNOB, each), juce::jmin(KNOB_TALL + 6.0f, row));
+		}
 	}
 	for (std::size_t i = 0; i < 2; ++i)
 	{
@@ -210,7 +218,7 @@ void FeelPlan::column(int width, int height)
 	{
 		auto card = take();
 		input.name = input.status = card.removeFromTop(HEAD);
-		share(card, input.knobs.data(), 4);
+		share(card, input.knobs.data(), FeelSeat::KNOBS - 1);
 	}
 	for (auto &module : modules)
 	{

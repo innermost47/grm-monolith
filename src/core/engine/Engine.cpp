@@ -546,7 +546,10 @@ namespace instrument
 			feel->behave(model.feel);
 			feel->begin(transport, sampleRate);
 			for (int i = 0; i < input::COUNT; ++i)
+			{
 				feel->calibrate(i, model.seat(place::FIRST_INPUT + i).listening);
+				feel->carry(SEQ_TRACKS + i, model.seat(place::FIRST_INPUT + i).place.influence);
+			}
 		}
 		if (transport.playing && !blockTransport.playing)
 			balance.align();

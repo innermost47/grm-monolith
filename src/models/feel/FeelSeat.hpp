@@ -10,7 +10,7 @@ struct FeelSeat
 	juce::Rectangle<int> mark, name, status, lever, player; // its letter, its name, how it is, its switch, who plays it
 	juce::Justification aside = juce::Justification::centred;
 	static constexpr int KNOBS = 6;
-	std::array<juce::Rectangle<int>, KNOBS> knobs; // an input has two less
+	std::array<juce::Rectangle<int>, KNOBS> knobs; // an input has one less
 
 	juce::Rectangle<int> written() const { return mark.getUnion(name).getUnion(status); }
 	juce::Rectangle<int> area() const
