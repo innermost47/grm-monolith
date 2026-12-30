@@ -51,6 +51,13 @@ namespace instrument::flutes
 	constexpr double FILM_GLIDE = 0.03, FILM_FADE = 0.02; // s, for a film to slide along its pipe, twice over, and to be glued or taken off
 	constexpr double FILM_ARRIVED = 1e-6;				  // m
 	constexpr double VIBRATO_COMES = 0.5;  // s, for a vibrato to reach its depth (estimate)
+	// A key of a flute goes down in some 10 ms (Almeida, Chow, Smith & Wolfe, JASA 126, 2009): the least Finger Slide.
+	constexpr double HOLE_SEMITONES = 2.0; // from one hole to the next, about an octave for six or seven of them
+	// The air of an open hole against that of the pipe down to the next one: 1.25 for holes of 12 mm on a bansuri of 20 mm, whose wall is
+	// 3 mm thick (estimate). Half open, a hole has done two thirds of its work.
+	constexpr double HOLE_PULL = 1.25;
+	constexpr double LIPS_FOLLOW = 0.015; // s, for the lips to bring the jet to a note the fingers have already made (estimate)
+	constexpr double OLDER_SLIDE = 0.07; // s, about as long as a flute slid before it had fingers
 	constexpr double FORCE = 12.0; // the breath knob a flute starts from
 
 	// Measured or published: the concert flute's 19 mm bore (Fletcher & Rossing), a survey of G4 Native American

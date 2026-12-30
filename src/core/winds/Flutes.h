@@ -20,11 +20,17 @@ namespace instrument
 		// How fast the hand makes the jet go, over what the note asks for, and how wide it opens the lips, over the usual.
 		static double push(const BodyModuleParams &params, const HandControls &hand, double velocity);
 		static double opening(const BodyModuleParams &params, const HandControls &hand, double velocity);
+		// The strength of its note over that of its key, once the hand has taken the breath over (BreathHand).
+		static double calmed(const BodyModuleParams &params, const HandControls &hand, double velocity);
 		// How far a key struck that hard already aims at the next harmonic, from 0 to 1.
 		static double leap(const BodyModuleParams &params, double velocity);
 		// Length of the pipe with every hole closed (m).
 		static double length(const FluteSpec &spec);
 		// Finger holes shorten one pipe: the bore stays, only the length plays the note.
 		static ScalingLaw scaling(const BodyModuleParams &params, ScalingLaw law);
+
+	private:
+		static HandControls onBreath(const BodyModuleParams &params, HandControls hand); // the wheel left out when it does not blow
+		static double aimed(const BodyModuleParams &params, const HandControls &hand, double velocity); // what the hand leaves of leap()
 	};
 }

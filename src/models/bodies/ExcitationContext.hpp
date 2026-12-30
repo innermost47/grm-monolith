@@ -33,6 +33,7 @@ namespace instrument
 		BreathPlay blow;	// and of who blows it, its vibrato
 		double push = 1.0;	  // how fast its jet goes, over the speed the note asks for
 		double opening = 1.0; // of the lips, over the usual: the air that goes through at that speed
+		double calmed = 1.0;  // what the hand leaves of the strength of its key
 		double breath = 0.5;	   // of that flute, 0..1
 		ShakeCadence shake;
 		LipGesture lips;
@@ -47,6 +48,9 @@ namespace instrument
 		int strings = 1;
 		double lipFrequency = 0.0; // Hz, the bore mode the lips lock to
 		double lipPull = 1.0;	   // the drone's frequency over that mode's
+		double lipTension = 1.0;   // what the hand adds to it: they are held tighter than the note asks for
+		double lipEffort = -1.0;   // 0 to 1, how hard they are blown once the hand has the breath, negative as the key asks
+		double lipBreath = 1.0;	   // of that pressure, what a breath controller lets through
 		VocalPlan vocal;
 		int singer = 0; // who plays, whatever they blow
 		Breathing breathing = EndlessBreath;

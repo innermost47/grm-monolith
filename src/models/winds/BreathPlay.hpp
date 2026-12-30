@@ -14,5 +14,6 @@ namespace instrument
 		double vibratoRate = 5.0;	// Hz
 		double vibratoDelay = 0.4;	// s, before it settles in a held note
 		double leap = 0.0;			// how many of the strokes, the hardest first, aim straight at the next harmonic
+		double slide = 0.01;		// s, for the fingers to go from one note to the next
 	};
 }

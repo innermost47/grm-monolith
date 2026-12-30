@@ -33,6 +33,7 @@ namespace instrument::flutes
 		{"blow_vibrato_delay", "Vibrato Delay", "ms", &BreathPlay::vibratoDelay, 1e3, 0.0f, 2000.0f, false},
 		{"blow_leap", "Hard Keys Leap", "%", &BreathPlay::leap, 1e2, 0.0f, 100.0f, false},
 	};
+	constexpr Knob<BreathPlay> SLIDE = {"blow_slide", "Finger Slide", "ms", &BreathPlay::slide, 1e3, 10.0f, 1000.0f, true}; // registered after the others
 	constexpr const char *VIBRATO_ID = PLAY[1].id, *LEAP_ID = PLAY[4].id, *FILM_ID = JET[7].id;
 	constexpr const char *JET_PREFIX = "jet_", *PLAY_PREFIX = "blow_";
 	constexpr const char *PIPES_ID = "jet_pipes", *WHEEL_ID = "blow_wheel", *PITCH_WHEEL_ID = "blow_bend";

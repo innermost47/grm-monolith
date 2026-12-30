@@ -20,6 +20,7 @@ namespace instrument
 		// Lips that overblow, against the note: how tight they are held (pressed, they sing sharper), and the drone whose lips
 		// are as large. In any mouth, these reach the second resonance rather than the first (estimates).
 		constexpr double TOOT_HOLD = 0.166, TOOT_LIPS = 0.317;
+		constexpr double FLAPPING = 42.0; // Hz, how low a hand slackens them (measured: under it, a drone grows by 8 dB and jumps)
 		constexpr double PURSED = 0.7; // size of the part that buzzes once the lips are pursed, against lips at rest (estimate)
 		constexpr double ATTACK_SECONDS = 0.03, TONGUE_STOP = 0.05; // (estimates)
 		constexpr double BORE_PEAK = 2.1e7;	  // Pa.s/m^3, the first resonance of a didgeridoo: what lips expect of any body
@@ -55,12 +56,14 @@ namespace instrument
 			player.tongue();
 			attack(c.sampleRate);
 		}
-		const double note = c.lipFrequency * c.lipPull;
+		// Slackened by the hand, they swell and let more air through, which is what drags the note down. Too low, they only flap.
+		const double drone = c.lipFrequency * c.lipPull, note = std::max(drone * c.lipTension, std::min(drone, FLAPPING));
+		const double effort = c.lipEffort < 0.0 ? c.effort() : c.lipEffort;
 		const double size = Embouchure::sizeAt(toot ? TOOT_LIPS * note : note) * (PURSED + (1.0 - PURSED) * c.lipSpread / MouthGesture{}.lips);
 		player.breathe(c.breathing, c.bars);
 		player.press(c.mouth);
-		player.buzz(toot ? TOOT_HOLD * note : note, size, note, between(breath::LIP_PRESSURE, c.effort()) * (toot ? TOOT_PRESSURE : 1.0),
-			between(breath::LIP_FLOW, c.effort()) * (toot ? TOOT_FLOW : 1.0) * size * size * std::exp2(FIRMNESS * (0.5 - c.hardness)));
+		player.buzz(toot ? TOOT_HOLD * note : note, size, note, c.lipBreath * between(breath::LIP_PRESSURE, effort) * (toot ? TOOT_PRESSURE : 1.0),
+			between(breath::LIP_FLOW, effort) * (toot ? TOOT_FLOW : 1.0) * size * size * std::exp2(FIRMNESS * (0.5 - c.hardness)));
 		player.pinch(c.lips.shut);
 		player.call(c.lipFrequency * c.lipPull * std::exp2(c.lips.interval / SEMITONES_PER_OCTAVE), c.lips.call);
 		sniff = c.lips.nose;

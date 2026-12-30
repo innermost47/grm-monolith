@@ -17,6 +17,8 @@ namespace instrument
 		bool toot = false;
 		bool nose = false;
 		bool shut = false;
+		int wheel = 0;				// what the modulation wheel moves (lipwheels)
+		bool wheelTightens = false; // the pitch wheel tightens or slackens them, instead of bending tube and lips together
 
 		void modulate(int target, double amount)
 		{

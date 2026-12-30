@@ -251,6 +251,7 @@ namespace instrument
 		knobs.set(flutes::PIPES_ID, spec.jet.pipes);
 		for (const auto &knob : flutes::PLAY)
 			knobs.set(knob.id, BreathPlay{}.*knob.value * knob.shown);
+		knobs.set(flutes::SLIDE.id, BreathPlay{}.slide * flutes::SLIDE.shown);
 		knobs.set(flutes::WHEEL_ID, 1.0);
 		knobs.set(flutes::PITCH_WHEEL_ID, 0.0);
 	}

@@ -15,6 +15,7 @@ namespace instrument
 {
 	struct Phrase;
 	class Engine;
+	class TrackParts;
 
 	// Watches the knobs of the modules while their phrases play, from the audio thread: whatever moves them (mouse, MIDI
 	// controller, host) is stamped at its own place, before any smoothing. A knob in the hand is heard instead of its curve;
@@ -42,7 +43,7 @@ namespace instrument
 		void perform(Engine &engine, int note, bool on, float velocity, unsigned modules, int root, int scale);
 		void resetKeys();
 		double lastBeat(std::size_t track) const { return beats[track].load(std::memory_order_relaxed); }
-		void key(int note, float velocity, unsigned modules = ~0u); // those it plays
+		void key(int note, float velocity, unsigned modules = ~0u, const TrackParts *parts = nullptr); // those it plays, and the touch of each
 		// Whether the knob is in the musician's hand.
 		bool touched(int track, int target) const
 		{

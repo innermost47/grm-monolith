@@ -6,6 +6,7 @@
   <PARAM id="coup_furnish" value="0.0"/>
   <PARAM id="coup_room" value="50.0"/>
   <PARAM id="coup_walls" value="0.0"/>
+  <PARAM id="m1_blow_slide" value="45.0"/>
   <PARAM id="m1_blow_vibrato" value="12.0"/>
   <PARAM id="m1_blow_vibrato_delay" value="800.0"/>
   <PARAM id="m1_blow_vibrato_rate" value="4.2"/>

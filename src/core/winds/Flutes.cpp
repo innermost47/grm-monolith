@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/engine/CoreConstants.hpp"
+#include "core/winds/BreathHand.h"
 #include "core/winds/FluteConstants.hpp"
 #include "core/tuning/Tuning.h"
 #include "core/bodies/topologies/AirColumn.h"
@@ -24,11 +25,23 @@ namespace instrument
 		return least + (most - least) * (std::min(velocity, 1.0) - from) / share;
 	}
 
+	double Flutes::aimed(const BodyModuleParams &params, const HandControls &hand, double velocity)
+	{
+		return leap(params, velocity) * BreathHand::kept(onBreath(params, hand)) * BreathHand::let(hand);
+	}
+
+	double Flutes::calmed(const BodyModuleParams &params, const HandControls &hand, double velocity) { return BreathHand::calmed(onBreath(params, hand), velocity); }
+
+	HandControls Flutes::onBreath(const BodyModuleParams &params, HandControls hand)
+	{
+		if (!params.blow.wheelBlows)
+			hand.vibrato = hand.swept = 0.0;
+		return hand;
+	}
+
 	double Flutes::push(const BodyModuleParams &params, const HandControls &hand, double velocity)
 	{
-		const auto &blow = params.blow;
-		const double wheel = blow.wheelBlows ? hand.vibrato : 0.0;
-		return 1.0 + flutes::HARDEST_BREATH * std::min(1.0, leap(params, velocity) + wheel + std::max(0.0, 2.0 * hand.blown - 1.0));
+		return 1.0 + flutes::HARDEST_BREATH * BreathHand::pushed(onBreath(params, hand), aimed(params, hand, velocity));
 	}
 
 	double Flutes::opening(const BodyModuleParams &params, const HandControls &hand, double velocity)
@@ -37,9 +50,9 @@ namespace instrument
 		const double lips = std::clamp(blow.lips + (blow.wheelOpens ? 0.5 * hand.wheel : 0.0), 0.0, 1.0);
 		// Half of a breath controller is the breath the note asks for. Under it the lips close and the jet keeps its speed: a player holds
 		// the pressure to the note and makes it softer with the opening (Fletcher, 1975).
-		const double blown = hand.blown < 0.0 ? 1.0 : std::min(1.0, 2.0 * hand.blown);
+		const double blown = BreathHand::let(hand);
 		// Whoever aims at a harmonic narrows the lips as the jet speeds up: it is higher before it is louder (estimate).
-		return blown * blown / (1.0 + flutes::HARDEST_BREATH * leap(params, velocity)) * std::exp2(flutes::LIP_OCTAVES * (2.0 * lips - 1.0));
+		return blown * blown / (1.0 + flutes::HARDEST_BREATH * aimed(params, hand, velocity)) * std::exp2(flutes::LIP_OCTAVES * (2.0 * lips - 1.0)) * calmed(params, hand, velocity);
 	}
 
 	double Flutes::length(const FluteSpec &spec)

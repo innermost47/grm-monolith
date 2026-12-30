@@ -307,7 +307,7 @@ namespace instrument
 			return;
 		if (!place::isModule(moduleIdx))
 			seatOf(moduleIdx).slideLine(noteNum, velocity, touch);
-		else if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, touch))
+		else if (!sequencerVoice.isActive() || !sequencerVoice.glideModule(model, moduleIdx, noteNum, touch, velocity))
 			triggerSequencerModule(moduleIdx, noteNum, velocity, touch);
 	}
 
@@ -370,7 +370,7 @@ namespace instrument
 				continue;
 			const auto &place = model.place(p);
 			if (place.hearsKey(note))
-				playGestures(note, strength, 1u << p);
+				playGestures(note, place.strengthOf(strength), 1u << p);
 			if (!delays.press(p, note, velocity, std::llround(place.waitFor(strength) * sampleRate)))
 				now |= 1u << p;
 		}
@@ -382,8 +382,8 @@ namespace instrument
 	{
 		eachSeat(places, [&](Seat &seat, int p)
 			{
-				if (model.place(p).hearsKey(note))
-					seat.press(Seat::Player::Hand, note, std::clamp<double>(velocity, 0.0, 1.0));
+				if (const auto &place = model.place(p); place.hearsKey(note))
+					seat.press(Seat::Player::Hand, note, place.strengthOf(std::clamp<double>(velocity, 0.0, 1.0)));
 			});
 		if (const unsigned modules = places & KeyboardVoices::ALL_MODULES)
 			openVoice(voices.attack(model, note, velocity, sampleRate, modules, stroke));

@@ -6,6 +6,7 @@
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/Flutes.h"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/LipWheels.hpp"
 #include "core/winds/VocalConstants.hpp"
 #include "models/bodies/ExciterType.hpp"
 #include "models/bodies/ModuleGeom.hpp"
@@ -20,6 +21,8 @@ SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m)
 		makeVoice();
 	else if (exciter == instrument::ExciterBlow)
 		makeBlow();
+	else if (exciter == instrument::ExciterLips)
+		makeLips();
 	else
 		makeShake();
 	refresh();
@@ -28,10 +31,10 @@ SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m)
 bool SourcePage::has(const ModuleControlWatcher &watched)
 {
 	const int id = watched.exciter();
-	return id == instrument::ExciterPluck || id == instrument::ExciterShake || id == instrument::ExciterVoice || watched.isPipe();
+	return id == instrument::ExciterPluck || id == instrument::ExciterShake || id == instrument::ExciterVoice || id == instrument::ExciterLips || watched.isPipe();
 }
 
-juce::String SourcePage::nameOf(int id) { return id == instrument::ExciterPluck ? "Pluck" : id == instrument::ExciterShake ? "Shake" : id == instrument::ExciterBlow ? "Blow" : "Voice"; }
+juce::String SourcePage::nameOf(int id) { return id == instrument::ExciterPluck ? "Pluck" : id == instrument::ExciterShake ? "Shake" : id == instrument::ExciterBlow ? "Blow" : id == instrument::ExciterLips ? "Lips" : "Voice"; }
 
 void SourcePage::makePluck()
 {
@@ -70,11 +73,21 @@ void SourcePage::makeBlow()
 	wheel = &menu(WHEEL_ID, "Modulation wheel", "Breath: the wheel blows harder than the key asked for. The note swells, then leaps to its next harmonic, and comes back lower than it left.");
 	bend = &menu(PITCH_WHEEL_ID, "Pitch wheel", "Pitch bends the note. Lip opening lets more air through, or less: louder or softer, at the same speed.");
 	section("The breath");
-	knobs({"force", "hardness", LEAP_ID, PLAY[0].id, "shape", "release", VIBRATO_ID, PLAY[2].id, PLAY[3].id});
+	knobs({"force", "hardness", LEAP_ID, SLIDE.id, PLAY[0].id, "shape", "release", VIBRATO_ID, PLAY[2].id, PLAY[3].id});
 	section("The mouthpiece");
 	knobs({JET[0].id, JET[1].id, JET[2].id, JET[3].id, JET[4].id, JET[5].id, JET[6].id, FILM_ID});
 	pipes = &toggle(PIPES_ID, "One pipe a note", "As on a panpipe: each note has a pipe of its own bore, instead of holes along a single one");
 	follow(PARAMETER);
+}
+
+void SourcePage::makeLips()
+{
+	using namespace instrument;
+	menu(lipwheels::WHEEL_ID, "Modulation wheel", "Tongue: it goes to the front and the top of the mouth, and the highs open. Breath: the lips are blown harder than the key asked for.");
+	menu(lipwheels::PITCH_WHEEL_ID, "Pitch wheel", "Pitch bends the note, tube and lips together. Lip tension leaves the tube as it is: the lips pull against it, then let go.");
+	say(0, "The wheels do what a player does with the mouth, whose organs are on the Sound page. How far the pitch wheel goes is on the Keys page.");
+	section("The breath");
+	knobs({"force", "hardness", "release", "lip_call", "lip_interval", "lip_toot", "lip_nose", LIPS_SHUT_ID});
 }
 
 void SourcePage::refreshBlow()
@@ -82,7 +95,7 @@ void SourcePage::refreshBlow()
 	const bool flute = instrument::Flutes::is(watcher.body(), exciter, read(instrument::flutes::PARAMETER));
 	for (auto *part : std::initializer_list<juce::Component *>{wheel, bend, pipes})
 		part->setEnabled(flute);
-	say(0, flute ? "The key strikes the note, then the breath is alive: with the modulation wheel, or a breath controller, the artist blows harder. Hard Keys Leap gives that leap to the keys struck the hardest."
+	say(0, flute ? "The key strikes the note, then the breath is alive: with the modulation wheel, or a breath controller, the artist blows harder. Bringing the wheel back down calms the note, however hard it was struck. Finger Slide is the time the fingers take between two notes that are tied."
 				 : "Bellows blow an organ pipe, always the same way. A flute from the list has a mouth, and everything under it.");
 	repaint();
 }

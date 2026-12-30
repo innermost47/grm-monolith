@@ -74,6 +74,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/strings/GuzhengTest.cpp
     cases/strings/SarodTest.cpp
     cases/winds/BreathPlayTest.cpp
+    cases/winds/FingerSlideTest.cpp
+    cases/winds/LipWheelsTest.cpp
     cases/winds/FluteTest.cpp
     cases/room/PresetRoomTest.cpp
     cases/modules/ModulePowerTest.cpp
@@ -142,6 +144,8 @@ target_sources(GrmMonolithTests PRIVATE
     support/measure/RoomComparison.cpp
     support/stage/FakeParameterSource.cpp
     support/render/GoldenStore.cpp
+    support/stage/Flutist.cpp
+    support/stage/HeldNote.cpp
     support/stage/LegacySession.cpp
     support/stage/LightRig.cpp
     support/measure/LevelStatistics.cpp

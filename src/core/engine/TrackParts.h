@@ -34,6 +34,7 @@ namespace instrument
 		bool strikes(int i, int note) const { return place::isModule(i) && model.noteMaps[i].openKey(note); }
 		bool pitched(int track, int key) const;
 		bool fixed(int track) const; // a tanpura keeps its notes
+		float strengthOf(int place, float velocity) const { return static_cast<float>(model.place(place).strengthOf(velocity)); } // of a key struck that hard
 		const BodyModuleParams &body(int module) const { return model.modules[module]; }
 		// The hand that plays what is written (LiveStrokes): how free it is.
 		double loose(int module) const { return model.place(module).loose; }

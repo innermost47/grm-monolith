@@ -87,11 +87,13 @@
   <PARAM id="m1_lfo_triplet" value="0.0"/>
   <PARAM id="m1_lfo_wave" value="0.0"/>
   <PARAM id="m1_lid_closed" value="0.0"/>
+  <PARAM id="m1_lip_bend" value="1.0"/>
   <PARAM id="m1_lip_call" value="0.0"/>
   <PARAM id="m1_lip_interval" value="33.0"/>
   <PARAM id="m1_lip_mouth" value="0.5"/>
   <PARAM id="m1_lip_nose" value="0.0"/>
   <PARAM id="m1_lip_toot" value="0.0"/>
+  <PARAM id="m1_lip_wheel" value="1.0"/>
   <PARAM id="m1_loss" value="0.03"/>
   <PARAM id="m1_material" value="7.0"/>
   <PARAM id="m1_meend_auto" value="1.0"/>

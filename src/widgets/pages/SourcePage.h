@@ -18,6 +18,7 @@ private:
 	void makeVoice();
 	void makeShake();
 	void makeBlow();
+	void makeLips();
 	void refreshPluck();
 	void refreshVoice();
 	void refreshBlow();

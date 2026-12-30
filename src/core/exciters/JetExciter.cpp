@@ -22,6 +22,8 @@ namespace instrument
 		made = c.jet;
 		update(c);
 		lead = leadGoal;
+		late = 0.0;
+		catchUp = std::exp(-1.0 / (flutes::LIPS_FOLLOW * c.sampleRate));
 		loud = loudGoal;
 		coloured = listened[0] = listened[1] = centring = 0.0;
 		centringStep = 1.0 / (flutes::CENTRING_SECONDS * c.sampleRate);
@@ -36,6 +38,7 @@ namespace instrument
 	{
 		// Up to half hardness the jet speaks the fundamental; above it the player overblows towards the octave.
 		const double overblow = std::clamp(2.0 * c.hardness - 1.0, 0.0, 1.0);
+		const double was = delaySamples;
 		const double periods = JET_DELAY_PERIODS_LOW + (JET_DELAY_PERIODS_HIGH - JET_DELAY_PERIODS_LOW) * overblow;
 		delaySamples = std::clamp(static_cast<int>(periods * c.sampleRate / c.frequency), 1, JET_MAX_DELAY_SAMPLES - 1);
 		velocityScale = std::max(c.targetVelocity(), 1e-12);
@@ -63,7 +66,7 @@ namespace instrument
 		since = 0;
 		const double comes = std::clamp((age - c.blow.vibratoDelay) / flutes::VIBRATO_COMES, 0.0, 1.0);
 		const double push = c.push * (c.blow.vibrato > 0.0 && comes > 0.0 ? std::sqrt(1.0 + c.blow.vibrato * comes * std::sin(2.0 * PI * turn)) : 1.0);
-		edge = f.edge * (flutes::EDGE_SOFT + (flutes::EDGE_LOUD - flutes::EDGE_SOFT) * c.effort());
+		edge = f.edge * (flutes::EDGE_SOFT + (flutes::EDGE_LOUD - flutes::EDGE_SOFT) * c.effort() * c.calmed);
 		// The jet swings about edge x loop gain half-widths, more than a player's two (Fletcher, fig. 4): the offset
 		// keeps its share of the swing.
 		const double gain = edge * JET_LOOP_GAIN;
@@ -85,6 +88,8 @@ namespace instrument
 			leadGoal = (periods - periods / push) * c.sampleRate / c.frequency - (lag - listen(periods / push));
 		delaySamples = std::max(1, delaySamples - static_cast<int>(std::lround(lag)));
 		leadGoal = std::min(leadGoal, delaySamples - 1.0);
+		if (played > 0)
+			late += delaySamples - was; // the fingers have moved, the jet goes on as it was: the lips take it to the new note
 		// The jet carries its momentum into the pipe: the drive goes as the square of its speed (Fletcher & Rossing, chapter 16).
 		loudGoal = push * push * c.opening;
 		// The player gives the jet the speed that brings it to the edge in time for the note. A shorter delay is a
@@ -115,7 +120,8 @@ namespace instrument
 		++played;
 		lead += glide * (leadGoal - lead);
 		loud += glide * (loudGoal - loud);
-		const double arriving = heardFrom(delaySamples - lead);
+		const double arriving = heardFrom(delaySamples - lead - late);
+		late *= catchUp;
 		writeIndex = (writeIndex + 1) % JET_MAX_DELAY_SAMPLES;
 
 		double gain = envelope.next();

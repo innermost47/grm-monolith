@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <cmath>
 #include "core/engine/CoreConstants.hpp"
 #include "core/feel/answer/TimingConstants.hpp"
 #include "models/feel/FeelRange.hpp"
@@ -29,9 +30,12 @@ namespace instrument
 		double mirror = 0.0; // how much of the rhythm of the others comes into its own, 1 as a natural musician (FeelMirror)
 		double answers = 0.0; // how willingly it answers a phrase that stops dead: 0 never, 1 each time (FeelExchange)
 		double heed = 1.0, influence = 1.0; // how much the others move it, how much what it plays moves the others (AttackField)
+		double touch = 1.0; // the exponent of the fingers: above 1, a key has to be struck harder for the same note
 
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
 		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }
+		// The strength of the note that a key struck this hard plays.
+		double strengthOf(double struck) const { return touch == 1.0 || struck <= 0.0 ? struck : std::pow(struck, touch); }
 		// How long the answer to a key struck this hard waits, in seconds.
 		double waitFor(double strength) const { return noteDelay * (softerIsLater ? 1.0 - strength : 1.0); }
 	};

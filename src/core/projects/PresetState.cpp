@@ -5,6 +5,8 @@
 #include "core/gestures/GestureConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/Flutes.h"
+#include "core/winds/LipWheels.hpp"
 #include "core/winds/VocalConstants.hpp"
 #include "core/winds/MouthConstants.hpp"
 #include "core/tuning/TemperamentConstants.hpp"
@@ -47,6 +49,28 @@ namespace instrument
 				sound.add(prefix + flutes::PIPES_ID, jet.pipes);
 				if (sound.find(prefix + flutes::WHEEL_ID) == nullptr)
 					sound.add(prefix + flutes::WHEEL_ID, 0.0);
+			}
+		}
+
+		// Notes tied on a flute slid all the same way, and the wheels bent whatever the lips blow: they still do, on knobs that show it.
+		void openHands(SavedParameters &sound)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+			{
+				const juce::String prefix(ParameterRegistry::modulePrefix(m));
+				const auto keep = [&](const char *id, double was)
+				{
+					if (sound.find(prefix + id) == nullptr) // each on its own: a sound only holds what it changes
+						sound.add(prefix + id, was);
+				};
+				const int exciter = juce::roundToInt(sound.value(prefix + "exciter", 0.0));
+				if (Flutes::is(juce::roundToInt(sound.value(prefix + "geom", 0.0)), exciter, juce::roundToInt(sound.value(prefix + flutes::PARAMETER, FluteFree))))
+					keep(flutes::SLIDE.id, flutes::OLDER_SLIDE * flutes::SLIDE.shown);
+				if (exciter == ExciterLips)
+				{
+					keep(lipwheels::WHEEL_ID, static_cast<double>(lipwheels::Vibrato));
+					keep(lipwheels::PITCH_WHEEL_ID, 0.0);
+				}
 			}
 		}
 
@@ -167,6 +191,7 @@ namespace instrument
 		shiftLfoTargets(sound, LIPS_SHUT_ID, LfoShut);
 		openMouths(sound);
 		openFlutes(sound);
+		openHands(sound);
 		shareScale(sound);
 		raiseSilentModules(sound);
 		fillMissing(sound);

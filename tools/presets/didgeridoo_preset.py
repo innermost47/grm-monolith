@@ -23,6 +23,8 @@ PLAYER = {
     # Raise the Call knob: a voice that howls around 440 Hz, slowly up and down.
     "lip_interval": 33.0, "4_lfo_target": CALL_PITCH, "4_lfo_depth": 0.4,
     "5_lfo_target": JAW, "5_lfo_depth": 0.3,
+    # The modulation wheel takes the tongue forward, the pitch wheel tightens the lips.
+    "lip_wheel": 1, "lip_bend": 1,
 }
 # Knobs the organs replace. lip_mouth stays: without it the LFO targets would be read as those of 0.6.2 (PresetState).
 GONE = ("lip_vowel", "lip_amount", "lip_didj", "lip_phonation")

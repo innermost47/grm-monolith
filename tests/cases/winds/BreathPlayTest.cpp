@@ -5,124 +5,28 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <memory>
-#include <vector>
-#include "core/bodies/NetworkSolver.h"
-#include "core/engine/ModularVoice.h"
-#include "core/modules/ParameterRegistry.h"
 #include "core/projects/PresetState.h"
 #include "core/scenes/SavedParameters.h"
-#include "core/tuning/Tuning.h"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/winds/Flutes.h"
 #include "support/reference/TestConstants.hpp"
+#include "support/stage/Flutist.h"
 
 namespace grmtest
 {
 	namespace
 	{
 		using namespace instrument;
-		using Sound = std::vector<double>;
-		constexpr int HARMONICS = 4;
+		using Sound = HeldNote::Sound;
+		double level(const Sound &x) { return HeldNote::level(x); }
+		double partial(const Sound &x, double hz) { return HeldNote::partial(x, hz); }
 
 		bool check(bool condition, const char *what)
 		{
 			std::printf("  [%s] %s\n", condition ? "ok" : "FAIL", what);
 			return condition;
 		}
-
-		double level(const Sound &x)
-		{
-			double sum = 0.0;
-			for (double v : x)
-				sum += v * v;
-			return 10.0 * std::log10(sum / static_cast<double>(x.size()) + 1e-30);
-		}
-
-		double partial(const Sound &x, double hz)
-		{
-			double re = 0.0, im = 0.0;
-			for (std::size_t i = 0; i < x.size(); ++i)
-			{
-				const double w = 0.5 - 0.5 * std::cos(2.0 * PI * i / x.size()), a = 2.0 * PI * hz * i / DEFAULT_SAMPLE_RATE;
-				re += w * x[i] * std::cos(a);
-				im += w * x[i] * std::sin(a);
-			}
-			return std::hypot(re, im);
-		}
-
-		// One flute, held, and whoever blows it.
-		class Flutist
-		{
-		public:
-			explicit Flutist(int made, int called = -1) : spec(flutes::SPECS[made])
-			{
-				settings = ParameterRegistry::defaults();
-				set("geom", spec.geom);
-				set("exciter", ExciterBlow);
-				set(flutes::PARAMETER, called < 0 ? made : called);
-				set("size", Flutes::length(spec));
-				set("thickness", spec.bore);
-				set("pos", PARAM_POSITION_MIN);
-				set("pickup", spec.geom == GEOM_CLOSED_TUBE ? PARAM_POSITION_MAX : PARAM_POSITION_MIN);
-				set("force", flutes::FORCE);
-				set("breathing", EndlessBreath);
-				for (const auto &knob : flutes::JET)
-					set(knob.id, spec.jet.*knob.value * knob.shown);
-				set(flutes::PIPES_ID, spec.jet.pipes);
-				settings.values.at("m2_geom") = GEOM_OFF;
-			}
-			void set(const std::string &suffix, double value) { settings.values.at("m1_" + suffix) = static_cast<float>(value); }
-			void play(double velocity = 0.7)
-			{
-				NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
-				voice->start(*model, note(), velocity, DEFAULT_SAMPLE_RATE);
-			}
-			void turn() // a knob, under the note
-			{
-				NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
-				voice->updateLiveParams(*model, DEFAULT_SAMPLE_RATE, 1u);
-			}
-			Sound hear(double seconds)
-			{
-				Sound out(static_cast<std::size_t>(seconds * DEFAULT_SAMPLE_RATE));
-				for (auto &sample : out)
-				{
-					voice->tick(*model);
-					sample = voice->getModuleOutput(0);
-				}
-				return out;
-			}
-			Sound settle(double wheel)
-			{
-				hand().vibrato = wheel;
-				hear(0.7);
-				return hear(0.3);
-			}
-			HandControls &hand() { return voice->hand(0); }
-			int note() const { return spec.lowest + 5; }
-			double hz() const { return Tuning::noteFrequency(note()); }
-			int harmonic(const Sound &x) const // the strongest
-			{
-				int best = 1;
-				double most = 0.0;
-				for (int n = 1; n <= HARMONICS; ++n)
-					for (int cents = -60; cents <= 60; cents += 6)
-						if (const double a = partial(x, n * hz() * std::pow(2.0, cents / 1200.0)); a > most)
-						{
-							most = a;
-							best = n;
-						}
-				return best;
-			}
-
-		private:
-			const FluteSpec &spec;
-			Settings settings;
-			std::unique_ptr<Model> model = std::make_unique<Model>();
-			std::unique_ptr<ModularVoice> voice = std::make_unique<ModularVoice>();
-		};
 
 		bool wheelBlows()
 		{
@@ -150,9 +54,41 @@ namespace grmtest
 				ok &= check(leapt > 0.0 && top >= (flutes::SPECS[id].geom == GEOM_CLOSED_TUBE ? 3 : 2), "blown hard, it leaps to its next harmonic");
 				ok &= check(loudest > level(usual) + 3.0, "at the hardest, it is the loudest");
 				ok &= check(back >= 0.0 && back <= leapt, "it comes back lower than it left");
-				ok &= check(std::abs(level(rested) - level(usual)) < 1.0 && who.harmonic(rested) == 1, "the wheel back at rest, the note is as it was struck");
+				const double calmer = level(rested) - level(usual);
+				ok &= check(calmer < -2.0 && calmer > -8.0 && who.harmonic(rested) == 1, "the wheel back at rest, the note is calm, whatever its key");
 			}
 			return ok;
+		}
+
+		// Struck hard, with the wheel up or not: the hand that brings it back down has the last word.
+		bool wheelTakesOver()
+		{
+			bool ok = true;
+			for (int id : {FluteShakuhachi, FluteBansuri})
+				for (double from : {0.0, 0.5, 1.0})
+				{
+					Flutist who(id), soft(id);
+					for (auto *one : {&who, &soft})
+						one->set(flutes::LEAP_ID, 45.0);
+					soft.play(0.4);
+					const double calm = level(soft.settle(0.0));
+					who.hand().vibrato = from;
+					who.play(1.0);
+					const auto struck = who.settle(from), up = who.settle(1.0), half = who.settle(0.5), down = who.settle(0.0), again = who.settle(1.0);
+					std::printf("  struck hard with the wheel at %.1f: harmonic %d, %d at its top, %d halfway, %d at its bottom, %+.1f dB over a soft key\n", from, who.harmonic(struck),
+						who.harmonic(up), who.harmonic(half), who.harmonic(down), level(down) - calm);
+					ok &= check(who.harmonic(struck) == 2 && who.harmonic(up) >= 2, "a hard key leaps");
+					ok &= check(who.harmonic(down) == 1 && std::abs(level(down) - calm) < 3.0, "the wheel brought down, it comes back to a calm note");
+					ok &= check(who.harmonic(again) >= 2 && level(again) > level(down) + 6.0, "and leaves again with it");
+				}
+			// A wheel that is only brushed takes little of a stroke.
+			Flutist who(FluteBansuri);
+			who.play(1.0);
+			const double usual = level(who.settle(0.0));
+			who.settle(0.03);
+			const double brushed = level(who.settle(0.0));
+			std::printf("  a wheel brushed: %+.1f dB\n", brushed - usual);
+			return ok & check(std::abs(brushed - usual) < 1.5, "a wheel that is brushed leaves the note as it was struck");
 		}
 
 		bool lipsOpen()
@@ -305,6 +241,7 @@ namespace grmtest
 	bool BreathPlayTest::run()
 	{
 		bool ok = wheelBlows();
+		ok &= wheelTakesOver();
 		ok &= lipsOpen();
 		ok &= breathController();
 		ok &= vibrato();

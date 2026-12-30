@@ -13,6 +13,7 @@
 #include "core/mix/MixerConstants.hpp"
 #include "core/modules/ModulePower.hpp"
 #include "core/midi/NoteDelayConstants.hpp"
+#include "core/midi/TouchConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
 #include "core/modules/PlayerConstants.hpp"
 #include "core/strings/StringRules.hpp"
@@ -48,6 +49,8 @@ namespace instrument
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
 		place.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
 		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;
+		const double weight = s.get(p + touch::WEIGHT_ID, 0.0f) / 100.0;
+		place.touch = weight == 0.0 ? 1.0 : std::exp2(touch::WEIGHT_OCTAVES * weight);
 		place.outMix = mixer::levelOf(s, p);
 		place.pan = s[p + "pan"];
 		place.distance = s[p + "distance"];

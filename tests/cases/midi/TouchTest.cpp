@@ -138,6 +138,28 @@ namespace grmtest
 		engine->setKeyPressure(KEY, 1.0);
 		listen(0.5);
 		check(std::abs(same / before - 1.0f) < 0.1f && listen(0.2).first > 1.15f * before, "a key's own aftertouch presses that key alone");
+
+		// The weight of the keys, on the module that has it and nowhere else, and never on what is written.
+		const auto weighed = [&](double weight, float velocity, bool written)
+		{
+			auto settings = ParameterRegistry::defaults();
+			settings.values.at("m1_" + std::string(touch::WEIGHT_ID)) = static_cast<float>(weight);
+			settings.values.at("m2_geom") = GEOM_BAR;
+			settings.values.at("coup_1_2") = 0.0f;
+			NetworkSolver::solve(settings, DEFAULT_SAMPLE_RATE, *model);
+			engine->updateModel(*model);
+			engine->reset();
+			written ? engine->pressSequencerKey(0, KEY, velocity, -1.0f) : engine->noteOn(KEY, velocity);
+			return listen(0.3);
+		};
+		weighed(0.0, 0.5f, false); // the first one finds the bodies as the scenes above left them
+		const auto plain = weighed(0.0, 0.5f, false), heavy = weighed(100.0, 0.5f, false), light = weighed(-100.0, 0.5f, false), quarter = weighed(0.0, 0.25f, false);
+		std::printf("  a key struck at one half: %.4f, heavy %.4f, light %.4f; at a quarter %.4f\n", plain.first, heavy.first, light.first, quarter.first);
+		check(heavy.first == quarter.first && light.first > plain.first, "a heavy key asks for more, a light one for less");
+		std::printf("  the other module: %.6f, %.6f, %.6f\n", plain.second, heavy.second, light.second);
+		check(heavy.second == plain.second && light.second == plain.second, "on its own module only");
+		check(weighed(100.0, 1.0f, false).first == weighed(0.0, 1.0f, false).first, "the hardest stroke stays the hardest");
+		check(weighed(100.0, 0.5f, true).first == weighed(0.0, 0.5f, true).first, "what is written keeps its strength");
 		return ok;
 	}
 }

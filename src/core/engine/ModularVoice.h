@@ -7,6 +7,7 @@
 #include <utility>
 #include "core/piano/LidFilter.h"
 #include "core/bodies/Bell.h"
+#include "core/winds/FingerSlide.h"
 #include "core/winds/GluedFilm.h"
 #include "core/drums/HeadRadiation.h"
 #include "core/engine/CoreConstants.hpp"
@@ -89,9 +90,9 @@ namespace instrument
 		bool sounds(unsigned modules) const;
 		// Plays `noteNum` on one module only, keeping the other bodies ringing (sequencer tracks).
 		void triggerModule(int moduleIdx, int noteNum, double velocity, const Model &model, double sampleRate, const StepTouch &touch = {});
-		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS), its exciter keeps driving it
+		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS, or the fingers of a flute), its exciter keeps driving it
 		// and its body follows the network's note map on the way. Returns false when the module holds no note.
-		bool glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch = {});
+		bool glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch = {}, double velocity = -1.0); // negative: as hard as the note it leaves
 		void releaseModule(int moduleIdx);
 		void release();
 		void sustainRelease();
@@ -257,6 +258,9 @@ namespace instrument
 		void retune(const Model &model);
 		double glideTargetF0[NUM_MODULES] = {440.0, 440.0, 440.0, 440.0};
 		bool gliding[NUM_MODULES] = {false, false, false, false};
+		FingerSlide fingers[NUM_MODULES]; // of a flute, which does not glide as the others
+		void takeBreath(int i);
+		double feltBy(int i, double struck, const Model &m) const;
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};
 		bool aside[NUM_MODULES] = {};		  // this voice plays nothing on it: no body there

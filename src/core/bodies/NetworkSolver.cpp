@@ -7,6 +7,7 @@
 #include "core/drums/LoadedHead.h"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/LipWheels.hpp"
 #include "core/gestures/GestureRouting.h"
 #include "core/drums/JingleConstants.hpp"
 #include "core/midi/KeyRangeConstants.hpp"
@@ -140,6 +141,9 @@ namespace instrument
 				m.blow.*knob.value = s.get(p + knob.id, static_cast<float>(BreathPlay{}.*knob.value * knob.shown)) / knob.shown;
 			m.blow.wheelBlows = s.get(p + flutes::WHEEL_ID, 1.0f) >= 0.5f;
 			m.blow.wheelOpens = s.get(p + flutes::PITCH_WHEEL_ID, 0.0f) >= 0.5f;
+			m.blow.slide = s.get(p + flutes::SLIDE.id, static_cast<float>(BreathPlay{}.slide * flutes::SLIDE.shown)) / flutes::SLIDE.shown;
+			m.lips.wheel = readChoice(s, p + lipwheels::WHEEL_ID);
+			m.lips.wheelTightens = s.get(p + lipwheels::PITCH_WHEEL_ID, 0.0f) >= 0.5f;
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
 			m.onRelease = s.get(p + touch::TRIGGER_ID, 0.0f) >= 0.5f;
 			m.shakeCadence = readChoice(s, p + shaking::CADENCE_ID);

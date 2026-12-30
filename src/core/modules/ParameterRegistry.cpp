@@ -10,6 +10,7 @@
 #include "core/feel/answer/TimingConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/LipWheels.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/mix/InputConstants.hpp"
 #include "core/midi/KeyRangeConstants.hpp"
@@ -229,6 +230,19 @@ namespace instrument
 					addKnob(p, prefix, knob);
 				p.push_back(ParamDef::Menu(prefix + flutes::WHEEL_ID, "Modulation Wheel", {std::begin(flutes::WHEELS), std::end(flutes::WHEELS)}, 1));
 				p.push_back(ParamDef::Menu(prefix + flutes::PITCH_WHEEL_ID, "Pitch Wheel Moves", {std::begin(flutes::PITCH_WHEELS), std::end(flutes::PITCH_WHEELS)}));
+			}
+		}
+
+		// The fingers on the keys, and what the wheels do to them on what is blown.
+		void addTouch(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				addKnob(p, prefix, flutes::SLIDE);
+				p.push_back(ParamDef::Menu(prefix + lipwheels::WHEEL_ID, "Lips Modulation Wheel", {std::begin(lipwheels::WHEELS), std::end(lipwheels::WHEELS)}, lipwheels::Tongue));
+				p.push_back(ParamDef::Menu(prefix + lipwheels::PITCH_WHEEL_ID, "Lips Pitch Wheel", {std::begin(lipwheels::PITCH_WHEELS), std::end(lipwheels::PITCH_WHEELS)}, 1));
+				p.push_back(ParamDef::Float(prefix + touch::WEIGHT_ID, "Key Weight", -100.0f, 100.0f, 0.0f, "%"));
 			}
 		}
 
@@ -716,6 +730,7 @@ namespace instrument
 				p.back().session = true;
 			}
 			addBreath(p);
+			addTouch(p);
 			return p;
 		}();
 

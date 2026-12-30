@@ -36,6 +36,7 @@ namespace instrument
 		JetDesign made; // as it sounds: its knobs glide under a held note
 		int delaySamples = 1;
 		double lead = 0.0, leadGoal = 0.0;	 // samples: how much sooner a pushed jet reaches the edge
+		double late = 0.0, catchUp = 0.0;	 // samples: what the jet still has of the note the fingers have left, and what is kept of it
 		double loud = 1.0, loudGoal = 1.0;	 // what a pushed breath and wider lips give, over the note as it was struck
 		double glide = 1.0;					 // of both, over a sample
 		double turn = 0.0;					 // of the vibrato, 0 to 1

@@ -171,6 +171,8 @@ On an open or closed tube, the **Blow** page of Focus turns the pipe into a flut
 - The keys work like finger holes: the bore stays and the pipe gets shorter. **One pipe a note** gives each note its own, as on a pan flute.
 - **Nothing is hidden**: choosing a flute only sets knobs, and each of them is on the page. How far the edge stands from the lips, how thick the jet is and how far off its axis the edge cuts it, how it bites, its noise, its chiff, its attack, and where a film closes a hole. Any flute can be made from any other, or into one that nobody has carved.
 - **The breath is alive under the key.** Velocity strikes the note. The modulation wheel then blows harder: the note swells, sharpens a little, and leaps to the next harmonic of its pipe, the octave on an open one, the twelfth on a pan flute. It comes back lower than it left, as on a real flute. A **breath controller** (CC 2) does the same: half of it is the breath the note asks for, less closes the lips, none is silence.
+- **The hand has the last word.** The key strikes the note, then the wheel takes it over: brought back down, it calms the note and lets it fall to its register, however hard the key was struck.
+- **Finger Slide** is the time the fingers take between two tied notes. At 10 ms, they fall on their keys as on a concert flute ([Almeida et al. 2009](https://arxiv.org/abs/0903.4012)). Longer, they roll off the holes one after the other, as in the *meend* of a bansuri. A tied note is as strong as its own key.
 - **Hard Keys Leap** gives that leap to velocity: at 25 %, the hardest quarter of the strokes speaks a register higher, and the others stay low.
 - **Lip Opening** makes it louder or softer without a change of register: the lips let more air through, at the same speed. The pitch wheel can hold them instead of bending the note.
 - **Vibrato** is in the breath: the pressure swings, at its own rate, and settles in once a note is held.
@@ -196,6 +198,8 @@ The **pitch wheel** bends the held notes of every module, two semitones either w
 
 The **modulation wheel** (CC 1) adds a vibrato to the held notes, or blows harder into a [flute](#flutes), unless a knob has learned it.
 
+On the **Lips** exciter, the wheels do what a player does, and the **Lips** page of Focus chooses what. The modulation wheel takes the **tongue** to the front of the mouth, where it opens the highs of a didgeridoo, or gives more **breath**. The pitch wheel **tightens the lips** against a tube that keeps its length: the drone hardly goes up, and sinks by up to a semitone and a half once they are slack. A breath controller blows them.
+
 **Aftertouch**, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
 
 ### Splitting the keyboard
@@ -203,6 +207,8 @@ The **modulation wheel** (CC 1) adds a vibrato to the held notes, or blows harde
 The settings button at the top of each module sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
 
 The same settings choose when a module answers. **On release**, it plays as its key comes back up: the speed of the lift sets the stroke and the pedal holds it. **Note Delay** answers up to 200 ms later, by a fixed time or the later the softer. Short notes keep their length, and the late module still rings with the others.
+
+**Weight** says how heavy the keys of a module feel. To the right, it takes a harder stroke for the same note, which makes it easier to play softly; to the left, a light finger is enough. A roll records the note as it was heard, and what is written keeps its strength.
 
 ### Tuning the scale
 
@@ -377,7 +383,7 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Man Singer, Woman Singer, Children Choir | Hold the same note on the first two, then turn Tongue, Jaw and Lips. |
 | Mongolian Throat, Kargyraa | Hold a low note and turn Pressed for the grain, Harmonic for the whistle. |
 | Voice Organ   | Hold a chord and listen to how the four modules blend.                                                                                                        |
-| Didgeridoo    | Hold a low C and turn Tongue. Raise Call for a howl, switch P on and off for rhythm. Shift-click a sequencer step to sustain the drone. |
+| Didgeridoo    | Hold a low C and push the modulation wheel, or turn Tongue. Raise Call for a howl, switch P on and off for rhythm. Shift-click a sequencer step to sustain the drone. |
 | Tabla         | C, C# and G# play the bayan, D to G the dayan, A, A# and B both. Open Drum to read the stroke of every key.                                                    |
 | Djembe        | C is the bass, D the tone, E the slap. The black keys are the other hand.                                                                                     |
 | Darbouka      | C is the doum, D the tek, E the ka, F the sak.                                                                                                                |
@@ -387,7 +393,7 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Ghungroo      | One short note for each step of the dancer.                                                                                                                   |
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
-| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and push the modulation wheel until the note leaps, then let it come back. Overlapping keys play legato. |
+| Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and push the modulation wheel until the note leaps, then let it come back. Overlap two keys to tie them; Finger Slide sets how the fingers go. |
 | Storm Flute, Giant Bamboo, Ice Flute, Paper Flute | Flutes that nobody has carved. Open the Blow page: all that makes them is there. Play Giant Bamboo and Paper Flute below C4. |
 | Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. Start transport and a tanpura joins them. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |

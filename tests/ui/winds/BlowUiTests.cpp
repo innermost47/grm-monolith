@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "core/midi/TouchConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
+#include "core/winds/LipWheels.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "models/bodies/ExciterType.hpp"
 #include "models/bodies/ModuleGeom.hpp"
@@ -30,17 +32,18 @@ namespace
 		juce::File folder = juce::File::createTempFile("grm-blow");
 		std::unique_ptr<GrmMonolithAudioProcessor> processor = std::make_unique<GrmMonolithAudioProcessor>(folder);
 		GrmMonolithPluginEditor editor{*processor};
+		double brightness = 0.0; // dB, of the last sound heard: its slope over itself
 
 		Bench() { openAside(editor); }
 		~Bench() { folder.deleteRecursively(); }
 		void turn(const juce::String &suffix, float value) { set(processor->getAPVTS(), PREFIX + suffix, value); }
 		float value(const juce::String &suffix) { return processor->getAPVTS().getRawParameterValue(PREFIX + suffix)->load(); }
 		// The page of the flute, wherever the window was.
-		bool page()
+		bool page(const char *name = "Blow")
 		{
 			flushChanges();
 			showView(*processor, editor, MainView::Focus, 0);
-			return turnTo(editor, "Blow");
+			return turnTo(editor, name);
 		}
 		void pipe(int flute)
 		{
@@ -54,7 +57,7 @@ namespace
 		double hear(int blocks, const juce::MidiMessage *first = nullptr)
 		{
 			juce::AudioBuffer<float> audio(juce::jmax(2, processor->getTotalNumOutputChannels()), BLOCK);
-			double sum = 0.0;
+			double sum = 0.0, steps = 0.0, last = 0.0;
 			for (int i = 0; i < blocks; ++i)
 			{
 				juce::MidiBuffer midi;
@@ -63,10 +66,19 @@ namespace
 				audio.clear();
 				processor->processBlock(audio, midi);
 				if (i >= blocks / 2)
+				{
 					sum += std::pow(audio.getRMSLevel(0, 0, BLOCK), 2.0);
+					for (int n = 0; n < BLOCK; ++n)
+					{
+						const double now = audio.getSample(0, n);
+						steps += (now - last) * (now - last) / BLOCK;
+						last = now;
+					}
+				}
 				if (i % 8 == 0)
 					juce::Thread::sleep(1); // the solver answers on its own thread
 			}
+			brightness = 10.0 * std::log10(steps / (sum + 1e-30) + 1e-30);
 			return 10.0 * std::log10(sum / (blocks - blocks / 2) + 1e-30);
 		}
 	};
@@ -92,7 +104,8 @@ namespace
 			auto *dial = reach<ParamKnob>(b.editor, PREFIX + knob.id);
 			bad += !held(dial != nullptr && std::abs(b.value(knob.id) - ney.*knob.value * knob.shown) < 1e-3 * knob.most, __LINE__);
 		}
-		bad += !held(wheel->isEnabled() && b.value(flutes::WHEEL_ID) == 1.0f, __LINE__);
+		bad += !held(wheel->isEnabled() && b.value(flutes::WHEEL_ID) == 1.0f && b.value(flutes::SLIDE.id) == 10.0f, __LINE__);
+		bad += !held(reach<ParamKnob>(b.editor, PREFIX + flutes::SLIDE.id) != nullptr, __LINE__);
 		preview(b.editor, "build/claude/cap/blow-ney.png");
 
 		// One step of the history, however many knobs it turned.
@@ -150,7 +163,58 @@ namespace
 				   none = juce::MidiMessage::controllerEvent(1, 2, 0), half = juce::MidiMessage::controllerEvent(1, 2, 64);
 		const double usual = b.hear(120, &on), hard = b.hear(120, &up), rested = b.hear(120, &down), silent = b.hear(240, &none), again = b.hear(160, &half);
 		std::printf("  wheel: %.1f dB, %.1f pushed, %.1f back; breath controller: %.1f at nothing, %.1f at the half\n", usual, hard, rested, silent, again);
-		return !held(usual > -70.0 && hard > usual + 3.0 && std::abs(rested - usual) < 2.0, __LINE__) + !held(silent < usual - 20.0 && std::abs(again - usual) < 2.0, __LINE__);
+		return !held(usual > -70.0 && hard > usual + 3.0 && rested < usual - 1.0 && rested > usual - 8.0, __LINE__) + !held(silent < usual - 20.0 && std::abs(again - rested) < 2.0, __LINE__); // brought back down, the wheel leaves a calm note
+	}
+
+	// The factory sound itself, as it is loaded, under the messages a keyboard sends.
+	int didgeridooAnswersTheWheels()
+	{
+		Bench b;
+		b.processor->prepareToPlay(RATE, BLOCK);
+		if (!loadInstrument(*b.processor, "Didgeridoo"))
+			return missing(__LINE__);
+		flushChanges();
+		int bad = !held(b.value(lipwheels::WHEEL_ID) == static_cast<float>(lipwheels::Tongue) && b.value(lipwheels::PITCH_WHEEL_ID) == 1.0f, __LINE__);
+		for (const char *lfo : {"", "2_", "3_", "4_", "5_"})
+			b.turn(juce::String(lfo) + "lfo_depth", 0.0f);
+		b.turn("breathing", EndlessBreath);
+		flushChanges();
+		for (int i = 0; i < 40; ++i)
+		{
+			b.hear(2);
+			juce::Thread::sleep(20);
+		}
+		const auto on = juce::MidiMessage::noteOn(1, 38, static_cast<juce::uint8>(90)), forward = juce::MidiMessage::controllerEvent(1, 1, 127), back = juce::MidiMessage::controllerEvent(1, 1, 0);
+		b.hear(160, &on);
+		const double rest = b.brightness;
+		b.hear(160, &forward);
+		const double bright = b.brightness;
+		b.hear(160, &back);
+		std::printf("  didgeridoo: highs %.1f dB, %.1f with the tongue forward, %.1f back\n", rest, bright, b.brightness);
+		return bad + !held(bright > rest + 1.5 && std::abs(b.brightness - rest) < 1.5, __LINE__);
+	}
+
+	int lipsHaveTheirPage()
+	{
+		Bench b;
+		b.pipe(FluteFree);
+		b.turn("exciter", ExciterLips);
+		flushChanges();
+		if (!b.page("Lips"))
+			return missing(__LINE__);
+		auto *wheel = control<ParamMenu>(b.editor, PREFIX + lipwheels::WHEEL_ID), *bend = control<ParamMenu>(b.editor, PREFIX + lipwheels::PITCH_WHEEL_ID);
+		if (wheel == nullptr || bend == nullptr)
+			return missing(__LINE__);
+		int bad = !held(b.value(lipwheels::WHEEL_ID) == static_cast<float>(lipwheels::Tongue) && b.value(lipwheels::PITCH_WHEEL_ID) == 1.0f, __LINE__);
+		wheel->choose(lipwheels::Breath);
+		flushChanges();
+		bad += !held(b.value(lipwheels::WHEEL_ID) == static_cast<float>(lipwheels::Breath), __LINE__);
+		preview(b.editor, "build/claude/cap/lips-page.png");
+		if (!b.page("Keys"))
+			return missing(__LINE__);
+		bad += !held(reach<ParamKnob>(b.editor, PREFIX + touch::WEIGHT_ID) != nullptr, __LINE__);
+		preview(b.editor, "build/claude/cap/keys-weight.png");
+		return bad;
 	}
 }
 
@@ -158,7 +222,7 @@ int main()
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	int bad = 0;
-	const std::pair<const char *, int (*)()> scenes[] = {{"a flute is chosen, and every knob of it follows", choosesAFlute}, {"the page and the card show what is heard", showsWhatIsHeard}, {"the wheel and the breath controller blow", keyboardBlows}};
+	const std::pair<const char *, int (*)()> scenes[] = {{"a flute is chosen, and every knob of it follows", choosesAFlute}, {"the page and the card show what is heard", showsWhatIsHeard}, {"the wheel and the breath controller blow", keyboardBlows}, {"the factory didgeridoo answers the wheels as a player", didgeridooAnswersTheWheels}, {"lips have their page, and the keys their weight", lipsHaveTheirPage}};
 	for (const auto &[name, scene] : scenes)
 	{
 		const int failed = scene();
