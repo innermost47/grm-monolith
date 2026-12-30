@@ -5,6 +5,7 @@
 #include <cmath>
 #include "core/TimingConstants.hpp"
 #include "core/GrooveConstants.hpp"
+#include "core/FigureLaw.h"
 
 namespace instrument
 {
@@ -19,6 +20,23 @@ namespace instrument
 		const bool other = chance(place, Which + salt(step)) > groove::LIGHTEST;
 		const double force = timing::GHOST[strength] + leans - (other ? timing::OTHER : 0.0); // the ear hears the base through them
 		return {at, strength == 2 && other ? parts.open() : parts.light(other), static_cast<float>(std::max(timing::FAINTEST, force)), rank};
+	}
+
+	void Ornaments::join(GrooveStroke &one) const
+	{
+		if (lean == nullptr)
+			return;
+		const double share = lean->share(one.key / MIDI_KEY_COUNT), pull = FigureLaw::pull(lean->at(one.at));
+		one.rank += share * FigureLaw::rank(pull);
+		one.velocity = static_cast<float>(FigureLaw::firm(one.velocity, pull, share));
+	}
+
+	int Ornaments::threes(int start) const
+	{
+		if (lean == nullptr || grid.division() != 4 || lean->share(parts.light(false) / MIDI_KEY_COUNT) <= 0.0)
+			return 0;
+		const float three = lean->at(start + 4.0 / 3.0) + lean->at(start + 8.0 / 3.0), four = lean->at(start + 1) + lean->at(start + 2) + lean->at(start + 3);
+		return three > four ? 1 : four > 0.0f ? -1 : 0;
 	}
 
 	double Ornaments::covering(const Places &places, int step) const
@@ -48,9 +66,10 @@ namespace instrument
 		{
 			const int place = start % grid.barSteps(), own = salt(start);
 			const bool closing = start + beat == grid.count();
-			if (chance(place, Three + own) >= (closing ? groove::TERNARY_CLOSING : groove::TERNARY_CHANCE))
+			const int his = threes(start);
+			if (his < 0 || (his == 0 && chance(place, Three + own) >= (closing ? groove::TERNARY_CLOSING : groove::TERNARY_CHANCE)))
 				continue;
-			const bool half = beat == 4 && chance(place, Short + own) < groove::TERNARY_SHORT;
+			const bool half = his == 0 && beat == 4 && chance(place, Short + own) < groove::TERNARY_SHORT;
 			const int from = half ? start + beat / 2 : start, more = beat == 3 ? 2 : 3; // two for three, on a grid of threes
 			if (!empty(from + 1, start + beat))
 				continue;
@@ -59,7 +78,11 @@ namespace instrument
 				continue;
 			const double rank = groove::TERNARY_FROM + groove::TERNARY_SPAN * chance(place, ThreeRank + own) + groove::COVERED * groove::RINGING * covering(places, from + 1);
 			for (int i = places[static_cast<std::size_t>(from)].stroke != nullptr ? 1 : 0; i < more; ++i)
-				found.add(stroke(from + i * apart, rank, i == 0 ? 2 : 3));
+			{
+				auto one = stroke(from + i * apart, his > 0 ? mirror::THREE_FOR_TWO + mirror::SOONER : rank, i == 0 ? 2 : 3);
+				join(one);
+				found.add(one);
+			}
 			for (int i = from; i < start + beat; ++i)
 				places[static_cast<std::size_t>(i)].ternary = true;
 		}
@@ -78,7 +101,9 @@ namespace instrument
 			const bool towards = next != nullptr && next->key == parts.deep(), after = i > 0 && places[static_cast<std::size_t>(i - 1)].stroke != nullptr;
 			if (towards)
 				rank -= groove::PICKUP;
-			found.add(stroke(i, rank, strength, (towards ? timing::TOWARDS : 0.0) - (after ? timing::REBOUND : 0.0)));
+			auto one = stroke(i, rank, strength, (towards ? timing::TOWARDS : 0.0) - (after ? timing::REBOUND : 0.0));
+			join(one);
+			found.add(one);
 		}
 	}
 

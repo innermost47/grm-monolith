@@ -17,6 +17,7 @@ namespace instrument
 		int asked = 0;		// the key its track asks for
 		float contact = static_cast<float>(SEQ_ARTICULATION_INHERIT);
 		double landing = 0.0; // where on its head, 0 to 1
+		float leaned = 0.0f;  // the force that the figure of another musician gave it the last time, 0 for its own (FeelMirror)
 	};
 
 	struct WrittenSheet

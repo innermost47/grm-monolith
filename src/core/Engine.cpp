@@ -240,13 +240,33 @@ namespace instrument
 								  : hasBody(i) && model.place(i).sequencerEnabled;
 	}
 
-	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked)
+	double Engine::leanNow(int module) const { return feel ? feel->leanNow(module) : 0.0; }
+
+	bool Engine::takesStroke(int module, int written, HandedStroke stroke)
+	{
+		stroke.lean = leanNow(module);
+		return writtenHands.take(module, written, stroke);
+	}
+
+	double Engine::openTo(int track) const
+	{
+		if (!place::isModule(track) || fixedPart(track) || !isImpulsive(model.modules[track].exciter))
+			return 0.0;
+		const auto id = score->runningPattern(track);
+		return id.valid() && !score->phrases.forceLocked(id) && !score->phrases.drones(id) ? model.place(track).mirror : 0.0;
+	}
+
+	float Engine::writtenEffort(int moduleIdx, float velocity, bool locked) { return nuance(moduleIdx, velocity, locked, leanNow(moduleIdx)); }
+
+	float Engine::nuance(int moduleIdx, float velocity, bool locked, double lean)
 	{
 		if (!feel || !feel->performing() || fixedPart(moduleIdx))
 			return velocity;
+		if (!locked && lean <= FeelMirror::SILENT)
+			return 0.0f; // the one it follows has stopped dead
 		const auto *body = place::isModule(moduleIdx) ? &model.modules[moduleIdx] : nullptr;
 		feel->accent(moduleIdx, velocity, body != nullptr && !PlayerPairs::partOf(body->geom, body->exciter, body->drum).percussion);
-		const float effort = locked ? velocity : feel->articulate(moduleIdx, velocity);
+		const float effort = locked ? velocity : feel->articulate(moduleIdx, velocity, lean);
 		if (place::isModule(moduleIdx))
 			balance.struck(moduleIdx, velocity, effort);
 		return effort;
@@ -257,14 +277,14 @@ namespace instrument
 	{
 		if (!acceptsStep(moduleIdx) || !sings(moduleIdx, noteNum))
 			return;
-		if (const HandedStroke stroke{noteNum, velocity, touch, locked, false}; !writtenHands.take(moduleIdx, noteNum, stroke))
+		if (const HandedStroke stroke{noteNum, velocity, touch, locked, false, leanNow(moduleIdx)}; !writtenHands.take(moduleIdx, noteNum, stroke))
 			playWritten(moduleIdx, stroke);
 	}
 
 	void Engine::playWritten(int moduleIdx, const HandedStroke &stroke)
 	{
 		const auto &touch = stroke.touch;
-		const float velocity = writtenEffort(moduleIdx, stroke.velocity, stroke.locked);
+		const float velocity = nuance(moduleIdx, stroke.velocity, stroke.locked, stroke.lean);
 		if (velocity <= 0.0f)
 			return;
 		if (stroke.chord)
@@ -290,6 +310,8 @@ namespace instrument
 			return;
 		StepTouch touch;
 		touch.hardness = contact;
+		if (feel)
+			feel->sounded();
 		if (!place::isModule(moduleIdx))
 			seatOf(moduleIdx).press(Seat::Player::Chords, noteNum, velocity, touch);
 		else
@@ -360,6 +382,8 @@ namespace instrument
 			voiceCompressors[slot].reset();
 			voice.arm(model, sampleRate, automatic);
 		}
+		if (feel && !automatic)
+			feel->sounded();
 		voice.triggerModule(moduleIdx, noteNum, static_cast<double>(velocity), model, sampleRate, touch);
 		mixdown.attack(slot, moduleIdx);
 		rememberKeys(voice);
@@ -621,6 +645,7 @@ namespace instrument
 				{
 					feel->stretch(t, model.place(t).feelRange);
 					feel->share(t, players.handsOf(t));
+					feel->join(t, place::isModule(t) && PlayerPairs::partOf(model.modules[t].geom, model.modules[t].exciter, model.modules[t].drum).percussion, openTo(t));
 				}
 			}
 			feel->behave(model.feel);
@@ -934,6 +959,7 @@ namespace instrument
 		// without imposing a second clock or waiting for the next peak.
 		if (r.key >= 0)
 			liftReply(t);
+		feel->sounded();
 		const float strength = static_cast<float>(drive * std::sqrt(feel->drive(t)));
 		r.previous = r.key = note;
 		r.effort += strength * strength;

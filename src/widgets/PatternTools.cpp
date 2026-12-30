@@ -61,7 +61,7 @@ PatternTools::PatternTools(UiContext &context, int module)
 	MidiButtonMenu::attach(context, joins, instrument::midibutton::Join + module);
 	addAndMakeVisible(feel);
 	add(keep, "pattern_keep", [this] { if (onKeep) onKeep(); });
-	offerKeep(0, false);
+	offerKeep(0, 0, false);
 	ui.frames.add(this);
 	frame(0.0);
 }
@@ -99,14 +99,20 @@ void PatternTools::setTurning(bool on)
 		dice.setToggleState(on, juce::dontSendNotification);
 }
 
-void PatternTools::offerKeep(int strokes, bool asRoll)
+void PatternTools::offerKeep(int strokes, int accents, bool asRoll)
 {
-	const int now = asRoll ? -strokes : strokes;
+	const auto now = std::make_tuple(strokes, accents, asRoll);
 	if (std::exchange(offered, now) == now)
 		return;
-	keep.setEnabled(strokes > 0);
-	keep.setTooltip(strokes > 0 ? "Keep what Feel has just added here: " + juce::String(strokes) + (strokes == 1 ? " stroke" : " strokes") + (asRoll ? ", written in the pattern. Some stand between the steps: the track becomes a roll. One undo gives it back." : ", written in the pattern. One undo takes them away.")
-								: juce::String("Keep what Feel adds: the strokes shown in gold while the song plays. Nothing to keep now."));
+	keep.setEnabled(strokes + accents > 0);
+	const auto count = [](int many, const char *what) { return juce::String(many) + " " + what + (many == 1 ? "" : "s"); };
+	juce::StringArray made;
+	if (strokes > 0)
+		made.add(count(strokes, "stroke") + " added");
+	if (accents > 0)
+		made.add("the force of " + count(accents, "written stroke"));
+	keep.setTooltip(!made.isEmpty() ? "Keep what Feel has just made here: " + made.joinIntoString(", ") + (asRoll ? ", written in the pattern. Some stand between the steps: the track becomes a roll. One undo gives it back." : ", written in the pattern. One undo takes it away.")
+								: juce::String("Keep what Feel adds: the strokes and the rings of gold while the song plays. Nothing to keep now."));
 }
 
 int PatternTools::rows() const { return juce::jlimit(1, ROWS, (getHeight() + GAP) / (LEAST_ROW + GAP)); }

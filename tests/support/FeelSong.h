@@ -9,6 +9,7 @@
 #include <vector>
 #include "core/AttackField.h"
 #include "core/LiveStrokes.h"
+#include "core/MirrorConstants.hpp"
 #include "core/ParameterRegistry.h"
 #include "core/TimingConstants.hpp"
 #include "support/AllocationTracker.h"
@@ -19,24 +20,34 @@ namespace grmtest
 {
 	using namespace instrument;
 
-	// A song with Feel on a preset: its first modules play a written roll each.
+	// A song with Feel on a preset: its first modules play a written roll each. lines: the tracks after them, that play and follow nobody.
 	struct FeelSong
 	{
 		PhraseStage stage;
 		std::unique_ptr<AttackField> feel = std::make_unique<AttackField>();
 		std::unique_ptr<LiveStrokes> live;
+		// A hand on the keys of the last module, that makes no sound of its own here: quarters.
+		struct Touch
+		{
+			double at = 0.0, length = 0.1;
+			float strength = 0.7f;
+			int key = 60;
+		};
+		std::vector<Touch> hand;
+		static constexpr int HAND = NUM_MODULES - 1;
 
-		FeelSong(const char *preset, float middle, int modules, float loose = instrument::timing::LOOSE)
+		FeelSong(const char *preset, float middle, int modules, float loose = instrument::timing::LOOSE, float mirrored = instrument::mirror::SHARE, int lines = 0)
 			: stage(preset, false, [=](Settings &settings)
 					{
 						for (int m = 0; m < NUM_MODULES; ++m)
 						{
 							const std::string prefix(ParameterRegistry::modulePrefix(m));
-							settings.values.at(prefix + SEQ_ROUTE_ID) = m < modules ? 1.0f : 0.0f;
+							settings.values.at(prefix + SEQ_ROUTE_ID) = m < modules + lines ? 1.0f : 0.0f;
 							settings.values.at(prefix + "feel") = m < modules ? 1.0f : 0.0f;
 							settings.values.at(prefix + "feel_middle") = middle;
 							settings.values.at(prefix + "feel_max") = std::max(middle, 0.9f);
 							settings.values.at(prefix + instrument::timing::LOOSE_ID) = loose;
+							settings.values.at(prefix + instrument::mirror::ID) = mirrored;
 						}
 					})
 		{
@@ -51,7 +62,7 @@ namespace grmtest
 			phrase.notes = std::move(notes);
 			stage.data->phrases.set({0, track, 0}, phrase);
 		}
-		std::vector<float> play(double quarters, int block, bool counting = false)
+		std::vector<float> play(double quarters, int block, bool counting = false, double from = 0.0)
 		{
 			const int total = static_cast<int>(std::lround(quarters * PhraseStage::QUARTER_SAMPLES));
 			std::vector<float> left(static_cast<std::size_t>(total)), right(left);
@@ -60,14 +71,27 @@ namespace grmtest
 			transport.bpm = PhraseStage::BPM;
 			if (counting)
 				AllocationTracker::begin();
+			const auto sample = [from](double at) { return static_cast<int>(std::lround((at - from) * PhraseStage::QUARTER_SAMPLES)); };
 			for (int at = 0; at < total; at += block)
 			{
-				transport.ppq = at / PhraseStage::QUARTER_SAMPLES;
+				transport.ppq = from + at / PhraseStage::QUARTER_SAMPLES;
 				OutputBuses buses;
 				buses.mainLeft = left.data() + at;
 				buses.mainRight = right.data() + at;
 				stage.engine->beginBlock(transport);
-				live->render(*stage.engine, buses, transport, DEFAULT_SAMPLE_RATE, 0, std::min(block, total - at));
+				const int count = std::min(block, total - at);
+				for (int start = 0; start < count;)
+				{
+					int until = count;
+					for (const auto &one : hand)
+						for (const bool down : {false, true})
+							if (const int here = sample(down ? one.at : one.at + one.length) - at; here == start)
+								feel->touch(one.key, down ? one.strength : 0.0f, 1u << HAND, true);
+							else if (here > start)
+								until = std::min(until, here);
+					live->render(*stage.engine, buses, transport, DEFAULT_SAMPLE_RATE, start, until - start);
+					start = until;
+				}
 				stage.engine->endBlock();
 			}
 			if (counting)

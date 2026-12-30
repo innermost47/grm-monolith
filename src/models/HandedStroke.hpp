@@ -13,5 +13,6 @@ namespace instrument
 		StepTouch touch;
 		bool locked = false;
 		bool chord = false; // the notes of its roll ring together: each has its own voice
+		double lean = 0.0;	// what the rhythm of the others does to it, in odds of effort (FeelMirror)
 	};
 }

@@ -10,6 +10,7 @@
 #include "core/FeelEnergy.h"
 #include "core/FeelHistory.h"
 #include "core/FeelListener.h"
+#include "core/FeelMirror.h"
 #include "core/FeelNetwork.h"
 #include "core/FeelSource.h"
 #include "core/InputConstants.hpp"
@@ -65,6 +66,7 @@ namespace instrument
 					{
 						listeners[t].reset();
 						network.forget(t);
+						rhythm->forget(t);
 						energies[t].reset(rests[t]);
 						if (t < static_cast<int>(dials.size())) // an audio input has no knobs of force
 							dials[t].clear();
@@ -75,6 +77,8 @@ namespace instrument
 				samples = measured = steps = 0; // its time starts with the song: nothing to catch up, and the same song gives the same strokes
 				phase = 0.0;
 			}
+			if (playing)
+				rhythm->begin(transport, active ? quarter : -1.0);
 			active = playing;
 			sampleRate = rate;
 			for (auto &ear : ears)
@@ -95,6 +99,7 @@ namespace instrument
 				listener.reset();
 			for (auto &row : *trails)
 				row.clear();
+			rhythm->reset();
 			for (auto &source : sources)
 				source.rest();
 			for (auto &score : scores)
@@ -120,6 +125,7 @@ namespace instrument
 		{
 			settle(samples + count);
 			samples += count;
+			inside = 0;
 			quarter += count * tempo / sampleRate;
 			clock.store(now(), std::memory_order_relaxed);
 		}
@@ -129,6 +135,12 @@ namespace instrument
 		{
 			if (std::exchange(hands[track], with) != with)
 				listeners[track].ignore(with);
+		}
+		// drum: it is a percussion. open: how much of the rhythm of the others it lets into its own, 1 as a natural musician (FeelMirror).
+		void join(int track, bool drum, double open)
+		{
+			company.drums = drum ? company.drums | 1u << track : company.drums & ~(1u << track);
+			company.shares[track] = open;
 		}
 		void behave(const FeelManner &how) { manner = how; }
 		void stretch(int track, const FeelRange &range) { ranges[track] = range; }
@@ -151,6 +163,7 @@ namespace instrument
 		// so turning up sensitivity on a held note cannot retrigger it.
 		void hear(int offset)
 		{
+			inside = offset;
 			if (active)
 				phase += feel::WAVE_RATE;
 			if (phase >= sampleRate)
@@ -177,10 +190,12 @@ namespace instrument
 				if (!active)
 					continue;
 				levels[i] = one.level;
+				rhythm->sound(i, moment(), peak, feel::INPUT_WINDOW);
 				if (one.stroke > 0.0f)
 					strike(SEQ_TRACKS + i, now() + offset / sampleRate, one.stroke);
 				else if (one.growth > 0.0f)
 				{
+					rhythm->grow(SEQ_TRACKS + i, one.growth);
 					sources[SEQ_TRACKS + i].grow(one.growth);
 					carry(SEQ_TRACKS + i);
 				}
@@ -276,7 +291,33 @@ namespace instrument
 					listeners[t].accompany(quarter, strength);
 			network.accent(track, hands[track], strength);
 			scores[track].stroke(now(), strength, true);
+			rhythm->strike(FeelMirror::HANDS + track, moment(), here(), strength);
 		}
+		// A track or Feel has made a module sound: a microphone may hear it.
+		void sounded()
+		{
+			if (active)
+				rhythm->sounded(moment());
+		}
+
+		// The rhythm of the others, for the hands that play the tracks (LiveStrokes). Quarters of the song, that may be a little ahead.
+		double untilBar(double at) const { return rhythm->untilBar(at); }
+		void turnBar(double at)
+		{
+			if (active && tempo > 0.0)
+				rhythm->turn(at, 1.0 / tempo, gathered());
+		}
+		Pulse pulse(int track, double at) const { return follows(track) ? rhythm->pulse(track, at, 1.0 / tempo, company) : Pulse{}; }
+		double later(int track, const Pulse &pulse) const { return follows(track) ? rhythm->later(track, pulse, company) : 0.0; }
+		bool letsRoll(int track, const Pulse &pulse) const { return !follows(track) || rhythm->letsRoll(track, pulse, company); }
+		bool quiet(int track, double at) const { return follows(track) && rhythm->quiet(track, at, company); }
+		RhythmLean figure(int track, double at, double ofAStep) const { return follows(track) ? rhythm->seen(track, at, ofAStep, company) : RhythmLean{}; }
+		unsigned figureIdentity(int track) const { return rhythm->identity(track, company); }
+		double lean(int track, double at) const { return follows(track) ? rhythm->lean(track, at, 1.0 / tempo, company) : 0.0; }
+		double leanNow(int track) const { return lean(track, here()); }
+		double figureLean(int track, double at) const { return follows(track) ? rhythm->figureLean(track, at, company) : 0.0; }
+		void settleFigure(int track, bool written) { rhythm->settle(track, written); }
+		int mirrors(int track) const { return rhythm->mirrors(track); } // the source whose figure it plays with, or FigureHold::NOBODY: any thread
 
 		// What a machine adds between a hand and what it hears of the song, in seconds; unknown in a host.
 		void delayed(double byHand, double throughInput)
@@ -320,10 +361,13 @@ namespace instrument
 		const FeelHistory &past() const { return *history; }
 
 		// Every nuance the artist wrote keeps its place among the others: nothing is flattened, nothing falls to silence.
-		float articulate(int track, float written) const
+		// leaning: what the rhythm of the others adds to it, in odds.
+		float articulate(int track, float written, double leaning = 0.0) const
 		{
-			const double carried = lift(track);
-			return written <= 0.0f || std::abs(carried) < feel::STILL ? written : static_cast<float>(FeelSource::effort(FeelSource::odds(written) + carried));
+			if (leaning <= FeelMirror::SILENT)
+				return 0.0f;
+			const double carried = lift(track), moved = (std::abs(carried) < feel::STILL ? 0.0 : carried) + leaning;
+			return written <= 0.0f || moved == 0.0 ? written : static_cast<float>(FeelSource::effort(FeelSource::odds(written) + moved));
 		}
 
 		std::array<FeelMotion, NUM_MODULES> dials{};
@@ -345,6 +389,8 @@ namespace instrument
 		void strike(int s, double at, double force)
 		{
 			sources[s].stroke(at, force, manner.learns);
+			const double late = (s < SEQ_TRACKS ? handDelay : inputDelay).load(std::memory_order_relaxed) * tempo; // he played with what he was hearing
+			rhythm->strike(s, at, std::max(0.0, here() - late), static_cast<float>(force));
 			carry(s);
 		}
 
@@ -363,6 +409,7 @@ namespace instrument
 			if (!active)
 				return;
 			constexpr double dt = 1.0 / feel::ENERGY_RATE;
+			const auto &them = gathered();
 			for (; static_cast<double>(steps + 1) * sampleRate <= static_cast<double>(sample) * feel::ENERGY_RATE; ++steps)
 			{
 				for (int s = 0; s < SOURCES; ++s)
@@ -386,10 +433,28 @@ namespace instrument
 							score.add(scores[s].push(), scores[s].presence(), scores[s].insists());
 					energies[t].step(dt, live, score, restOf(t, with), manner);
 				}
+				for (int t = 0; t < SEQ_TRACKS; ++t)
+					company.energy[t] = energies[t].odds();
+				if (tempo > 0.0)
+				{
+					const double at = static_cast<double>(steps + 1) * dt;
+					rhythm->step(dt, at, quarter + (at - now()) * tempo, 1.0 / tempo, held, them);
+				}
 				if (steps % (feel::ENERGY_RATE / FeelHistory::RATE) == 0)
 					remember();
 			}
 		}
+
+		const Ensemble &gathered()
+		{
+			company.hands = hands;
+			company.listening = listening.load(std::memory_order_relaxed);
+			return company;
+		}
+		bool follows(int track) const { return active && tempo > 0.0 && track < SEQ_TRACKS && hears(track); }
+		// Inside the range that is being rendered: the seconds, and the quarters of the song.
+		double moment() const { return now() + inside / sampleRate; }
+		double here() const { return quarter + inside * tempo / sampleRate; }
 
 		bool plays(int listener, int source) const { return source < SEQ_TRACKS && (hands[listener] >> source & 1u) != 0; }
 		static int firstOf(unsigned tracks)
@@ -478,6 +543,8 @@ namespace instrument
 		FeelNetwork network;
 		std::unique_ptr<FeelHistory> history = std::make_unique<FeelHistory>();
 		std::unique_ptr<Trails> trails = std::make_unique<Trails>();
+		std::unique_ptr<FeelMirror> rhythm = std::make_unique<FeelMirror>();
+		Ensemble company;
 		std::atomic<unsigned> listening{EVERYONE}, changed{0};
 		std::atomic<bool> renew{true};
 		std::atomic<double> clock{0.0}, handDelay{0.0}, inputDelay{0.0};
@@ -496,6 +563,7 @@ namespace instrument
 		bool active = false;
 		unsigned held = 0;
 		std::int64_t samples = 0;
+		int inside = 0; // samples of the range that is being rendered
 		int measured = 0, window = 1;
 		std::array<FeelInput, input::COUNT> settings{};
 		const float meterFloor = FeelInput::amplitude(feel::MIN_DB);

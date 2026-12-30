@@ -44,15 +44,16 @@ namespace instrument
 			if (!kept(t))
 				continue;
 			const auto turn = shown(t); // as it was before the score changes
-			const bool becomesRoll = rolls && !data.phrases.enabled(data.shown(t)) && (turn.count > 0 || writes(data.shown(t))); // the hands of one musician stay together
+			const bool becomesRoll = rolls && !data.phrases.enabled(data.shown(t)) && (!turn.empty() || writes(data.shown(t))); // the hands of one musician stay together
 			if (becomesRoll)
 				toRoll(data.shown(t));
-			if (turn.count == 0)
+			if (turn.empty())
 				continue;
 			write(turn, becomesRoll);
 			seen[static_cast<std::size_t>(t)].kept = true;
 		}
 		history.endSequence();
+		strokes.settle(tracks);
 	}
 
 	bool LiveKeeper::writes(PatternId id) const
@@ -86,6 +87,14 @@ namespace instrument
 					if (note.start < phrase.length)
 						phrase.notes.push_back(note);
 				}
+			for (double from = 0.0; from < phrase.length; from += everyBar ? turn.loop : phrase.length)
+				for (int i = 0; i < turn.accented; ++i)
+				{
+					const auto &one = turn.accents[static_cast<std::size_t>(i)];
+					for (auto &note : phrase.notes)
+						if (note.note == one.key && std::abs(note.start - from - one.at) < 1.0e-6)
+							note.velocity = one.velocity;
+				}
 			phrase.arrange();
 			phrase.diced = false; // chosen: the dice of the sequencer leave it alone
 			data.phrases.set(turn.pattern, std::move(phrase));
@@ -104,6 +113,12 @@ namespace instrument
 			steps[i].hold.store(false);
 			steps[i].slide.store(false);
 			steps[i].gate.store(true);
+		}
+		for (int k = 0; k < turn.accented; ++k)
+		{
+			const auto &one = turn.accents[static_cast<std::size_t>(k)];
+			if (const auto i = static_cast<std::size_t>(std::lround(one.at / step)); i < steps.size() && steps[i].gate.load() && steps[i].note.load() == one.key)
+				steps[i].velocity.store(one.velocity);
 		}
 	}
 }

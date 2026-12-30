@@ -8,4 +8,6 @@ class LiveMark
 {
 public:
 	static void paint(juce::Graphics &g, juce::Point<float> centre, float radius, float velocity);
+	// A written stroke whose force Feel has changed: a ring of gold, as large as the stroke would be if it were written so.
+	static void accent(juce::Graphics &g, juce::Point<float> centre, float radius);
 };

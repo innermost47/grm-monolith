@@ -3,7 +3,8 @@
 #pragma once
 #include <array>
 #include <functional>
-#include <limits>
+#include <optional>
+#include <tuple>
 #include "../models/SlotOffer.hpp"
 #include "DrawMenu.h"
 #include "IconButton.h"
@@ -28,7 +29,7 @@ public:
 	// A drum has no key; the notes of a track that plays by itself are out of sight and do not move; who is drawn with this track.
 	void allow(const SlotOffer &offer, bool draws, bool inKey, bool moves, const juce::String &followers);
 	void setTurning(bool on); // the dice throw at every loop
-	void offerKeep(int strokes, bool asRoll); // that Feel has added; whether the track has to be a roll to hold them
+	void offerKeep(int strokes, int accents, bool asRoll); // that Feel has added, that it has struck another way; whether the track has to be a roll to hold them
 	IconButton &getDice() { return dice; }
 	KeyChoice &getKey() { return key; }
 	DrawMenu &getRules() { return rules; }
@@ -51,6 +52,6 @@ private:
 	IconButton joins; // the dice of the sequencer throw it
 	ParamIcon feel;
 	IconButton keep; // what Feel adds, in the score
-	int offered = std::numeric_limits<int>::min(); // strokes, below 0 when they need a roll
+	std::optional<std::tuple<int, int, bool>> offered; // strokes, accents, whether they need a roll
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternTools)
 };

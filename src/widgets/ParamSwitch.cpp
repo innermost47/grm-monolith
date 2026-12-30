@@ -13,6 +13,8 @@ ParamSwitch::ParamSwitch(UiContext &context, const juce::String &parameterId, ju
 
 int ParamSwitch::preferredWidth() const
 {
+	if (getCaption().isEmpty())
+		return LEVER_WIDTH;
 	const juce::Font font{juce::FontOptions(ui::Typography{}.regular)};
 	return LEVER_WIDTH + GAP + ui::textWidth(font, getCaption()) + 1;
 }

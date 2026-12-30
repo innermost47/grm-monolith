@@ -8,6 +8,7 @@
 #include "core/EarlyReflectionDesign.h"
 #include "core/KeyRangeConstants.hpp"
 #include "core/InputConstants.hpp"
+#include "core/MirrorConstants.hpp"
 #include "core/MixerConstants.hpp"
 #include "core/ModulePower.hpp"
 #include "core/NoteDelayConstants.hpp"
@@ -39,6 +40,7 @@ namespace instrument
 		place.fillsBlank = s.get(p + feel::BLANK, 0.0f) >= 0.5f;
 		place.feelRange = FeelRange::of(s.get(p + feel::LEAST_ID, feel::LEAST), s.get(p + feel::MIDDLE_ID, 0.5f), s.get(p + feel::MOST_ID, feel::MOST));
 		place.loose = s.get(p + timing::LOOSE_ID, timing::LOOSE);
+		place.mirror = s.get(p + mirror::ID, 0.0f) / mirror::SHARE;
 		place.stemInRoom = s.get(p + STEM_ROOM_ID, 0.0f) >= 0.5f;
 		place.noteDelay = s.get(p + notedelay::TIME_ID, 0.0f) / 1000.0;
 		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;

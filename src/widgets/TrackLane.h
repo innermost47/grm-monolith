@@ -68,7 +68,7 @@ private:
 	int laneHeight() const { return getHeight() - curvesHeight(); }
 	juce::Rectangle<float> stepsArea() const;
 	juce::Rectangle<float> column(int step) const;
-	float radiusOf(const instrument::StepState &step) const;
+	float radiusOf(float velocity) const;
 	bool isLit(int step) const { return data.steps(module)[static_cast<size_t>(step)].gate.load(); }
 	int stepAt(float x) const;
 	juce::String nameOf(const instrument::StepState &step) const; // of its note, or of the stroke of a drum

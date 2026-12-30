@@ -9,5 +9,6 @@ namespace instrument
 	{
 		double quarter = 0.0;
 		float strength = 0.0f;
+		bool doubtful = false; // it may be an accompanist, back through a microphone
 	};
 }

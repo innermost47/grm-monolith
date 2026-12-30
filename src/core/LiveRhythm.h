@@ -3,6 +3,7 @@
 #pragma once
 #include "core/SeededChance.hpp"
 #include "models/LiveStroke.hpp"
+#include "models/RhythmLean.hpp"
 #include "models/SequencerGrid.hpp"
 #include "models/StrokeSpot.hpp"
 #include "models/WrittenStroke.hpp"
@@ -16,8 +17,8 @@ namespace instrument
 	class LiveRhythm
 	{
 	public:
-		// limit: where the loop ends, in steps.
-		LiveRhythm(const SequencerGrid &itsGrid, double itsLimit, double secondsOfAStep, const SeededChance &itsIdea) : grid(itsGrid), limit(itsLimit), seconds(secondsOfAStep), idea(itsIdea) {}
+		// limit: where the loop ends, in steps. lean: the figure of another musician, that draws the strokes to it.
+		LiveRhythm(const SequencerGrid &itsGrid, double itsLimit, double secondsOfAStep, const SeededChance &itsIdea, const RhythmLean *itsLean = nullptr) : grid(itsGrid), limit(itsLimit), seconds(secondsOfAStep), idea(itsIdea), lean(itsLean) {}
 
 		// The heads of one musician are one drum: their spots have the key that spotKey() gives.
 		// fingers: they can roll on it.
@@ -34,5 +35,6 @@ namespace instrument
 		const SequencerGrid grid;
 		const double limit, seconds;
 		const SeededChance idea;
+		const RhythmLean *lean;
 	};
 }

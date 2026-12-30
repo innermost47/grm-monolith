@@ -228,7 +228,7 @@ void TrackLane::frame(double)
 		tools.setTurning(ui.processor.dicePads().isTurning(instrument::midibutton::Dice + module));
 	}
 	const auto &added = ui.processor.getLiveKeeper().shown(module);
-	tools.offerKeep(added.count, ui.processor.getLiveKeeper().needsRoll(module));
+	tools.offerKeep(added.count, added.accented, ui.processor.getLiveKeeper().needsRoll(module));
 	if (std::exchange(drawnTurn, added.stamp) != added.stamp && !playsPhrase())
 		repaint(stepsArea().getSmallestIntegerContainer());
 	const int step = playhead();
@@ -284,10 +284,10 @@ juce::Point<float> TrackLane::strokeAt(int step) const
 	return {area.getCentreX(), area.getBottom() - area.getHeight() * hand.strike(data.steps(module)[static_cast<size_t>(step)])};
 }
 
-float TrackLane::radiusOf(const instrument::StepState &step) const
+float TrackLane::radiusOf(float velocity) const
 {
 	const auto box = column(first());
-	return SMALLEST + (juce::jmin(LARGEST, box.getWidth() * 0.46f, box.getHeight() * 0.2f) - SMALLEST) * step.velocity.load();
+	return SMALLEST + (juce::jmin(LARGEST, box.getWidth() * 0.46f, box.getHeight() * 0.2f) - SMALLEST) * velocity;
 }
 
 void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool heard) const
@@ -311,7 +311,7 @@ void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool hear
 	const auto ink = heard ? colour : juce::Colour(p.darkGrey);
 	const float velocity = step.velocity.load();
 	const float hardness = StepHand::hardness(step);
-	const float radius = radiusOf(step);
+	const float radius = radiusOf(step.velocity.load());
 	const auto letter = slideBounds(index);
 	const bool flows = step.slide.load();
 	g.setColour(flows ? ink : juce::Colour(p.obsidian).withAlpha(0.55f));
@@ -373,7 +373,14 @@ void TrackLane::paintAdded(juce::Graphics &g) const
 	const double step = data.trackGrid(module).quarters();
 	const auto shown = stepsArea();
 	const float width = shown.getWidth() / static_cast<float>(last() - first()), radius = juce::jmin(LARGEST, column(first()).getWidth() * 0.46f, static_cast<float>(laneHeight()) * 0.2f);
-	for (const auto &one : ui.processor.getLiveKeeper().shown(module))
+	const auto &turn = ui.processor.getLiveKeeper().shown(module);
+	for (int i = 0; i < turn.accented; ++i)
+	{
+		const auto &one = turn.accents[static_cast<std::size_t>(i)];
+		if (const int at = juce::roundToInt(one.at / step); at >= first() && at < last())
+			LiveMark::accent(g, strokeAt(at), radiusOf(one.velocity));
+	}
+	for (const auto &one : turn)
 	{
 		const auto at = static_cast<float>(one.at / step); // three for two stand between the steps
 		if (at < static_cast<float>(first()) || at >= static_cast<float>(last()))
@@ -505,7 +512,7 @@ void TrackLane::write(int step, const juce::MouseEvent &e)
 	const bool lit = state.gate.load();
 	pen.place(state);
 	// The stroke comes under the hand, unless the hand is already on it.
-	if (!lit || (!e.mods.isShiftDown() && strokeAt(step).getDistanceFrom(e.position) > radiusOf(state) + REACH))
+	if (!lit || (!e.mods.isShiftDown() && strokeAt(step).getDistanceFrom(e.position) > radiusOf(state.velocity.load()) + REACH))
 		hand.strikeAt(state, (field(step).getBottom() - e.position.y) / juce::jmax(1.0f, field(step).getHeight()));
 }
 

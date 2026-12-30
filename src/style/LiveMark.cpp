@@ -4,6 +4,12 @@
 #include "../models/ui.hpp"
 #include "BrushStroke.h"
 
+void LiveMark::accent(juce::Graphics &g, juce::Point<float> centre, float radius)
+{
+	g.setColour(juce::Colour(ui::palette().goldLight));
+	g.drawEllipse(juce::Rectangle<float>(2.0f * radius, 2.0f * radius).withCentre(centre), 1.5f);
+}
+
 void LiveMark::paint(juce::Graphics &g, juce::Point<float> centre, float radius, float velocity)
 {
 	constexpr float WIDTH = 1.5f, LEAST = 0.55f, FILL = 0.18f; // px; share of the radius, of the ink

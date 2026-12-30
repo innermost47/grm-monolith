@@ -18,16 +18,16 @@ public:
 	void paint(juce::Graphics &g) override;
 
 private:
-	static constexpr int KNOBS = 4;
 	void frame(double) override;
 	juce::StringArray state() const;
+	juce::String nameOf(int source) const; // whose figure it plays with
 
 	UiContext &ui;
 	const int module;
 	const instrument::FeelReading feel;
 	ParamSwitch follows;
 	PlayerButton player;
-	std::array<std::unique_ptr<ParamKnob>, KNOBS> knobs; // the least, the middle, the most, how loose
+	std::array<std::unique_ptr<ParamKnob>, FeelSeat::KNOBS> knobs; // the least, the middle, the most, how loose, how much of the rhythm of the others
 	FeelSeat seat;
 	juce::String name;
 	juce::StringArray words;

@@ -26,6 +26,7 @@ namespace instrument
 		double distance = ROOM_SOURCE_DISTANCE_DEFAULT; // m, from the listener (asked: DirectPathDesign holds it in the room)
 
 		double loose = timing::LOOSE; // how freely a hand puts its strokes beside the grid (HandClock)
+		double mirror = 0.0; // how much of the rhythm of the others comes into its own, 1 as a natural musician (FeelMirror)
 
 		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
 		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }

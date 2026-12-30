@@ -55,7 +55,7 @@ namespace instrument
 		const auto base = baseOf(written, true);
 		const StrokeParts parts(spots, count, idea);
 		auto all = base;
-		Ornaments(grid, parts, seconds, idea).around(base, all);
+		Ornaments(grid, parts, seconds, idea, lean).around(base, all);
 		if (fingers) // last: a roll that is only possible takes no room from the others
 			Rolls(grid, parts, seconds, idea).towards(base, all);
 		const float loud = loudness(written);
@@ -79,7 +79,7 @@ namespace instrument
 		const StrokeSpot one{};
 		const StrokeParts parts(&one, 1, idea);
 		auto all = base;
-		Ornaments(grid, parts, seconds, idea).around(base, all, false);
+		Ornaments(grid, parts, seconds, idea, lean).around(base, all, false);
 		const float loud = loudness(written);
 		const auto &notes = written.strokes;
 		for (int i = base.count; i < all.count; ++i)

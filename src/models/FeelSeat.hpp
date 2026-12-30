@@ -9,21 +9,25 @@ struct FeelSeat
 {
 	juce::Rectangle<int> mark, name, status, lever, player; // its letter, its name, how it is, its switch, who plays it
 	juce::Justification aside = juce::Justification::centred;
-	std::array<juce::Rectangle<int>, 4> knobs;
+	static constexpr int KNOBS = 5;
+	std::array<juce::Rectangle<int>, KNOBS> knobs; // an input has one less
 
 	juce::Rectangle<int> written() const { return mark.getUnion(name).getUnion(status); }
 	juce::Rectangle<int> area() const
 	{
 		auto all = written().getUnion(lever).getUnion(player);
 		for (const auto &knob : knobs)
-			all = all.getUnion(knob);
+			if (!knob.isEmpty())
+				all = all.getUnion(knob);
 		return all;
 	}
 	FeelSeat from(juce::Point<int> origin) const
 	{
 		auto moved = *this;
-		for (auto *part : {&moved.mark, &moved.name, &moved.status, &moved.lever, &moved.player, &moved.knobs[0], &moved.knobs[1], &moved.knobs[2], &moved.knobs[3]})
+		for (auto *part : {&moved.mark, &moved.name, &moved.status, &moved.lever, &moved.player})
 			*part -= origin;
+		for (auto &knob : moved.knobs)
+			knob -= origin;
 		return moved;
 	}
 };

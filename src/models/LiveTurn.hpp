@@ -7,7 +7,7 @@
 
 namespace instrument
 {
-	// What Feel added to a pattern the last time round: what the interface shows, and what can be kept.
+	// What Feel made of a pattern the last time round: what the interface shows, and what can be kept.
 	struct LiveTurn
 	{
 		struct Note
@@ -20,6 +20,8 @@ namespace instrument
 		PatternId pattern;
 		std::array<Note, SEQ_CAPACITY> notes{};
 		int count = 0;
+		std::array<Note, SEQ_CAPACITY> accents{}; // written strokes, as firm as the figure of another musician made them
+		int accented = 0;
 		double loop = 0.0; // quarters, after which it comes back
 		unsigned stamp = 0; // another one each time something has changed
 
@@ -28,6 +30,12 @@ namespace instrument
 			if (count < static_cast<int>(notes.size()))
 				notes[static_cast<std::size_t>(count++)] = one;
 		}
+		void accent(const Note &one)
+		{
+			if (accented < static_cast<int>(accents.size()))
+				accents[static_cast<std::size_t>(accented++)] = one;
+		}
+		bool empty() const { return count == 0 && accented == 0; }
 		auto begin() const { return notes.begin(); }
 		auto end() const { return notes.begin() + count; }
 	};

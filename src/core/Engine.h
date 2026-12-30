@@ -78,7 +78,9 @@ namespace instrument
 		// The next stroke its track asks for comes that many samples later; or it is struck now, before it is asked for.
 		void delayStroke(int module, int key, bool chord, int later, int within) { writtenHands.delay(module, key, chord, later, within); }
 		void strikeAhead(int module, const HandedStroke &stroke, int within);
-		bool takesStroke(int module, int written, const HandedStroke &stroke) { return writtenHands.take(module, written, stroke); } // nothing more to do about it
+		bool takesStroke(int module, int written, HandedStroke stroke); // nothing more to do about it
+		AttackField &ears() { return *feel; } // once somebody follows()
+		const AttackField &ears() const { return *feel; }
 		int accompanyingKey(int track, int key, const std::bitset<MIDI_KEY_COUNT> &busy = {}) const;
 		void strikeSequencerModule(int moduleIdx, int noteNum, float velocity, bool locked = false); // the melody goes on
 		// The keys a track holds together, as a hand would on the keyboard.
@@ -161,6 +163,9 @@ namespace instrument
 		KeyDelay delays;
 		WrittenHands writtenHands;
 		void playWritten(int module, const HandedStroke &stroke);
+		float nuance(int module, float velocity, bool locked, double lean);
+		double leanNow(int module) const; // see HandedStroke
+		double openTo(int track) const;	  // how much of the rhythm of the others comes into its own (FeelMirror)
 		void liftWritten(int module, int key, bool chord);
 		void playDelayedKeys(); // once per sample
 		void pressKey(int note, float velocity, unsigned places, KeyboardVoices::Stroke stroke);

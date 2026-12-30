@@ -12,15 +12,16 @@ namespace
 	// In rings, px from the flower outwards.
 	constexpr float AROUND = 402.0f;												// what stands beside it, on each side
 	constexpr float LEAST_FLOWER = 205.0f, LEAST_HALF = 246.0f, MOST_FLOWER = 400.0f; // its radius; half of the height
-	constexpr float MODULES_FROM = 7.0f, MODULES_TO = 196.0f, INPUTS_FROM = 206.0f, HEART = -3.0f;
+	constexpr float MODULES_FROM = 7.0f, MODULES_TO = 204.0f, INPUTS_FROM = 214.0f, HEART = -3.0f;
 	constexpr float AXIS = 52.0f, AXIS_CARD = 44.0f;								// half heights: where the blocks start, the row between them
 	constexpr float NECK = 0.675f, NECK_GAP = 10.0f;								// of the radius: how wide the middle card stays above it
 	constexpr float CORNER = 20.0f;
 	constexpr float WAVE = 3.0f, WAVE_LENGTH = 27.0f;								// px: nothing is ruled
-	constexpr float KNOB = 84.0f, KNOB_TALL = 78.0f, KNOBS_AT = 69.0f;				// px; the last one: where the ring of the first three knobs passes
-	constexpr float INPUT_KNOBS[2] = {267.0f, 351.0f}, TITLE = 26.0f;
-	constexpr float MANNER_AT = 97.0f, HABITS_AT = 295.0f, HABIT = 184.0f, LEVER = 54.0f, PLAYER = 30.0f, APART = 4.0f;
-	constexpr float WORDS_UP = 50.0f, WORDS_DOWN = 35.0f, CLEAR = 16.0f, SWITCH = 28.0f;	// from the middle of its name; what is left before it; its switch
+	constexpr float KNOB = 84.0f, KNOB_TALL = 78.0f, KNOB_CLOSE = 70.0f, KNOBS_AT = 48.0f;				// px; the last one: where the ring of the first three knobs passes
+	constexpr float INPUT_KNOBS[2] = {271.0f, 353.0f}, TITLE = 26.0f;
+	constexpr float MANNER_AT = 97.0f, HABITS_AT = 295.0f, HABIT = 176.0f, LEVER = 54.0f, PLAYER = 30.0f, APART = 4.0f;
+	constexpr float LETTER = 24.0f, SWITCH = 42.0f, HANDS = 26.0f, NEAR = 7.0f;		// the head of a module: its letter, its switch, who plays it
+	constexpr float HEADING = 26.0f, MARGIN = 8.0f, NAMED = 17.0f, LINE = 14.0f, WORDS = 100.0f;	// px, one under the other: these three, its name, each line of how it is
 	// Beside it.
 	constexpr float FLOWER_SHARE = 0.42f;
 	constexpr int GAP = 10, EDGE = 14, CARD = 128, HEAD = 28, CARD_WIDTH = 330, BAR = 12, MARK = 24, STATUS = 150;
@@ -123,7 +124,7 @@ void FeelPlan::ring(float width, float height)
 	}
 
 	// On a tall page the ring of the knobs would leave its card: they stay together, near the axis.
-	const float filled = juce::jmin(tall, along(radius + KNOBS_AT, neck + 0.5f * KNOB) + 0.5f * KNOB_TALL), room = filled - AXIS - 4.0f;
+	const float filled = juce::jmin(tall, along(radius + KNOBS_AT, neck + 0.5f * KNOB_CLOSE) + 0.5f * KNOB_TALL), room = filled - AXIS - 4.0f;
 	for (int i = 0; i < instrument::NUM_MODULES; ++i)
 	{
 		const float sx = i % 2 == 0 ? -1.0f : 1.0f, sy = i < 2 ? -1.0f : 1.0f;
@@ -133,22 +134,26 @@ void FeelPlan::ring(float width, float height)
 		for (int k = 0; k < 3; ++k)
 		{
 			const float down = AXIS + 2.0f + each * (static_cast<float>(k) + 0.5f);
-			module.knobs[static_cast<std::size_t>(k)] = at(along(radius + KNOBS_AT, down), down, KNOB, high);
+			module.knobs[static_cast<std::size_t>(k)] = at(along(radius + KNOBS_AT, down), down, KNOB_CLOSE, high);
 		}
-		const auto between = [&](float down) { return 0.5f * (along(radius + KNOBS_AT, down) + 0.5f * KNOB + along(last, down)) - 2.0f; };
-		// Clear of the edge of its card, as much as a low page allows.
-		const float spare = room + 2.0f - WORDS_UP - WORDS_DOWN - SWITCH - high, clear = juce::jlimit(4.0f, CLEAR, 0.5f * spare);
-		const float named = AXIS + (sy > 0.0f ? WORDS_UP : WORDS_DOWN) + clear, name = between(named);
-		// Read from top to bottom on both sides of the axis: its letter, its name, how it is.
-		const auto word = [&](float offset, float w, float h) { return box(centre.x + sx * name, centre.y + sy * named + offset, w, h); };
-		module.mark = word(-36.0f, 30.0f, 28.0f);
-		module.name = word(-10.0f, 100.0f, 20.0f);
-		module.status = word(18.0f, 100.0f, 34.0f);
-		// Then how loose its hands are, at the far end, and its switch between the two.
-		const float freed = filled - 0.5f * high - 2.0f, switched = 0.5f * (named + (sy > 0.0f ? WORDS_DOWN : WORDS_UP) + freed - 0.5f * high);
-		module.knobs[3] = at(between(freed) + 4.0f, freed, KNOB, high);
-		module.lever = at(between(switched) + 4.0f - 0.5f * (PLAYER + APART), switched, LEVER, 26.0f);
-		module.player = at(between(switched) + 4.0f + 0.5f * (LEVER + APART), switched, PLAYER, 28.0f);
+		// Beside them the other two, in the same rows, and in the first one its head.
+		const auto between = [&](float down) { return 0.5f * (along(radius + KNOBS_AT, down) + 0.5f * KNOB_CLOSE + along(last, down)) - 2.0f; };
+		for (int k = 0; k < 2; ++k)
+		{
+			const float down = AXIS + 2.0f + each * (static_cast<float>(k) + 1.5f);
+			module.knobs[static_cast<std::size_t>(4 - k)] = at(between(down), down, KNOB_CLOSE, high);
+		}
+		const float free = 2.0f + 1.5f * each - 0.5f * high;
+		const int lines = free >= MARGIN + HEADING + NAMED + 2.0f * LINE ? 2 : 1;
+		const float text = HEADING + NAMED + static_cast<float>(lines) * LINE, low = AXIS + MARGIN + 0.5f * text, name = between(low);
+		// Read from top to bottom on both sides of the axis: its letter and its switch, its name, how it is.
+		const auto word = [&](float x, float top, float w, float h) { return box(centre.x + sx * name + x, centre.y + sy * low - 0.5f * text + top + 0.5f * h, w, h); };
+		const float head = LETTER + SWITCH + HANDS + 2.0f * NEAR;
+		module.mark = word(0.5f * (LETTER - head), 0.0f, LETTER, HEADING);
+		module.lever = word(0.5f * (LETTER - HANDS), 0.0f, SWITCH, HEADING);
+		module.player = word(0.5f * (head - HANDS), 0.0f, HANDS, HEADING);
+		module.name = word(0.0f, HEADING, WORDS, NAMED);
+		module.status = word(0.0f, HEADING + NAMED, WORDS, static_cast<float>(lines) * LINE);
 
 		auto &input = inputs[static_cast<std::size_t>(i)];
 		const float heading = tall - TITLE, row = (heading - 14.0f - AXIS) / 2.0f, outside = 0.5f * slack;
@@ -210,7 +215,7 @@ void FeelPlan::column(int width, int height)
 		module.status = head.removeFromRight(juce::jmin(STATUS, head.getWidth() / 2)).withTrimmedRight(8);
 		module.name = head.withTrimmedLeft(6);
 		module.aside = juce::Justification::centredLeft;
-		share(card, module.knobs.data(), 4);
+		share(card, module.knobs.data(), FeelSeat::KNOBS);
 	}
 	auto card = take();
 	share(card, manner.data(), 2);

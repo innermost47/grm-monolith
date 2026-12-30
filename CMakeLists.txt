@@ -225,6 +225,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/HandClock.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/StrokeTiming.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PocketEar.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PulseEar.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FigureEar.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FigureHold.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/FeelMirror.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/WrittenHands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlaceSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/PlayerHands.cpp

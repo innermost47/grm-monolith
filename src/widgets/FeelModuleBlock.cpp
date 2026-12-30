@@ -3,6 +3,10 @@
 #include "FeelModuleBlock.h"
 #include "../PluginProcessor.h"
 #include "../core/FeelConstants.hpp"
+#include "../core/FeelMirror.h"
+#include "../core/FigureHold.h"
+#include "../core/InputConstants.hpp"
+#include "../core/MirrorConstants.hpp"
 #include "../core/TimingConstants.hpp"
 #include "../core/ParameterRegistry.h"
 #include "../models/ui.hpp"
@@ -19,7 +23,8 @@ namespace
 		{instrument::feel::LEAST_ID, "Min", "How light its strokes become under a soft phrase: they never go under. It shapes the shoulders of its petal."},
 		{instrument::feel::MIDDLE_ID, "Middle", "Where its strokes stand when the musician plays as usual, and where they come back to. At 50 %, as written."},
 		{instrument::feel::MOST_ID, "Max", "How firm its strokes become under a firm phrase: they never go over. It shapes the tip of its petal."},
-		{instrument::timing::LOOSE_ID, "Loose", "How freely the hands of its musician land beside the grid, the way of the artist who leads: ahead, behind, or with a swing. At 0 %, right on the grid."}};
+		{instrument::timing::LOOSE_ID, "Loose", "How freely the hands of its musician land beside the grid, the way of the artist who leads: ahead, behind, or with a swing. At 0 %, right on the grid."},
+		{instrument::mirror::ID, "Mirror", "How much of the rhythm of the one who leads comes into its own: a figure that comes back is taken up, a floating pulse leaves it bare, a dead stop makes it stop. The written strokes stay in place, only their force follows. At 0 %, none of it."}};
 
 	juce::String share(double value) { return juce::String(juce::roundToInt(100.0 * value)) + " %"; }
 }
@@ -76,7 +81,18 @@ juce::StringArray FeelModuleBlock::state() const
 	const auto energy = feel.effort(module), stored = feel.stored(module);
 	if (!energy)
 		return {"waits for Play"};
+	if (const int source = ui.processor.getSequencerData().feel.mirrors(module); source != instrument::FigureHold::NOBODY)
+		return {"energy " + share(*energy), "mirrors " + nameOf(source)};
 	return {"energy " + share(*energy), "stored " + share(stored.value_or(0.0))};
+}
+
+juce::String FeelModuleBlock::nameOf(int source) const
+{
+	using namespace instrument;
+	const int input = source - SEQ_TRACKS, track = source < SEQ_TRACKS ? source : source - FeelMirror::HANDS;
+	if (input >= 0 && input < input::COUNT)
+		return input::NAMES[input];
+	return place::isModule(track) ? ui.modules.nameOf(track) : juce::String("the room");
 }
 
 void FeelModuleBlock::frame(double)
@@ -108,6 +124,7 @@ void FeelModuleBlock::paint(juce::Graphics &g)
 	g.drawFittedText(name, seat.name, seat.aside, 1, 0.75f);
 	g.setColour(juce::Colour(ui::palette().mediumGrey));
 	g.setFont(juce::FontOptions(type.small));
-	const bool aside = seat.aside != juce::Justification::centred;
-	g.drawFittedText(words.joinIntoString(aside ? "   " : "\n"), seat.status, aside ? juce::Justification::centredRight : juce::Justification::centredTop, aside ? 1 : 2, 0.8f);
+	const bool aside = seat.aside != juce::Justification::centred, low = !aside && static_cast<float>(seat.status.getHeight()) < 2.0f * g.getCurrentFont().getHeight();
+	// On a low page there is one line: its petal shows its energy already.
+	g.drawFittedText(low ? words[words.size() - 1] : words.joinIntoString(aside ? "   " : "\n"), seat.status, aside ? juce::Justification::centredRight : juce::Justification::centredTop, aside ? 1 : 2, 0.8f);
 }

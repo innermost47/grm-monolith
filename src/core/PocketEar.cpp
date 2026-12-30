@@ -92,4 +92,15 @@ namespace instrument
 		const double turn = 0.5 * (from + to) + pocket.sixteenths;
 		return (way < 0.5 ? from + 2.0 * way * (turn - from) : turn + (2.0 * way - 1.0) * (to - turn)) - place;
 	}
+
+	double PocketEar::straight(const Pocket &pocket, const SequencerGrid &grid, double fromBar)
+	{
+		if (!swings(grid))
+			return fromBar;
+		const double beat = std::floor(fromBar), place = fromBar - beat, middle = 0.5 + pocket.eighths;
+		const bool second = place >= middle;
+		const double from = second ? middle : 0.0, to = second ? 1.0 : middle, turn = 0.5 * (from + to) + pocket.sixteenths;
+		const double way = place < turn ? 0.25 * (place - from) / (turn - from) : 0.25 + 0.25 * (place - turn) / (to - turn);
+		return beat + (second ? 0.5 : 0.0) + way;
+	}
 }

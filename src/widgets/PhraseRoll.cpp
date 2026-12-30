@@ -441,17 +441,25 @@ void PhraseRoll::paintAdded(juce::Graphics &g) const
 {
 	juce::Graphics::ScopedSaveState save(g);
 	g.reduceClipRegion(frame.area.toNearestInt());
-	for (const auto &one : keeper.shown(sheet.getTrack()))
+	const auto &turn = keeper.shown(sheet.getTrack());
+	const auto mark = [&](const auto &one, const auto &draw)
 	{
 		if (one.at + one.length <= frame.start || one.at >= frame.end)
-			continue;
+			return;
 		PhraseNote note;
 		note.start = one.at;
 		note.length = one.length;
 		note.note = one.key;
 		const auto box = frame.bounds(note);
-		LiveMark::paint(g, {box.getX() + 0.5f * box.getHeight(), box.getCentreY()}, 0.5f * juce::jlimit(6.0f, 16.0f, box.getHeight()), one.velocity);
+		draw(juce::Point<float>(box.getX() + 0.5f * box.getHeight(), box.getCentreY()), 0.5f * juce::jlimit(6.0f, 16.0f, box.getHeight()));
+	};
+	for (int i = 0; i < turn.accented; ++i)
+	{
+		const auto &one = turn.accents[static_cast<std::size_t>(i)];
+		mark(one, [&](juce::Point<float> centre, float radius) { LiveMark::accent(g, centre, radius * (0.5f + 0.5f * one.velocity)); });
 	}
+	for (const auto &one : turn)
+		mark(one, [&](juce::Point<float> centre, float radius) { LiveMark::paint(g, centre, radius, one.velocity); });
 }
 
 void PhraseRoll::paintBoard(juce::Graphics &g)

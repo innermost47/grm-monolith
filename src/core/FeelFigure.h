@@ -11,7 +11,9 @@ namespace instrument
 	class FeelFigure
 	{
 	public:
-		void add(double quarter, float strength)
+		static constexpr int KEPT = 256; // four bars of a fast hand, at least
+		void clear() { count = 0; }
+		void add(double quarter, float strength, bool doubtful = false)
 		{
 			if (quarter < 0.0) // the song stands still: it has no place
 				return;
@@ -19,7 +21,7 @@ namespace instrument
 				return grow(strength);
 			next = (next + 1) % KEPT;
 			count = std::min(count + 1, KEPT);
-			last() = {quarter, strength};
+			last() = {quarter, strength, doubtful};
 		}
 		void grow(float strength)
 		{
@@ -35,8 +37,10 @@ namespace instrument
 					use(one);
 		}
 
+		bool any() const { return count > 0; }
+		const FigureStroke &latest() const { return strokes[static_cast<std::size_t>(next)]; }
+
 	private:
-		static constexpr int KEPT = 64;
 		FigureStroke &last() { return strokes[static_cast<std::size_t>(next)]; }
 		std::array<FigureStroke, KEPT> strokes{};
 		int next = 0, count = 0;
