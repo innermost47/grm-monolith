@@ -9,6 +9,7 @@
 #include "core/modules/ModuleSounds.h"
 #include "core/modules/ParameterRegistry.h"
 #include "core/projects/SessionState.h"
+#include "core/rolls/SoundRolls.h"
 #include "core/projects/ViewMemory.h"
 
 namespace instrument
@@ -55,6 +56,7 @@ namespace instrument
 			{
 				ModuleSounds::apply(state, processor.knobRests(), m, *sound);
 				knobs.place("pan", ProjectStarts::PANS[m]);
+				SoundRolls::bring(processor.getSequencerData(), m, sound->roll);
 			}
 			else
 			{

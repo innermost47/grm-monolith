@@ -185,6 +185,7 @@ namespace instrument
 
 		// The roll a pattern is written in, and the one that a blank pattern opens in.
 		RollKind rollOf(PatternId id) const;
+		bool choseRoll(PatternId id) const { return phrases.get(id) != nullptr || isEdited(id); } // by a hand, a sound, or the pattern before it
 		void lendRoll(PatternId id, RollKind kind);
 		// Whether a scene differs from its untouched state (what the interface marks and a session saves).
 		bool isEdited(int scene) const;

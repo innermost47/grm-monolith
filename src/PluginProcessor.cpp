@@ -178,6 +178,16 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	{
 		const juce::ScopedLock guard(sessionLock);
 		soundSync->loaded();
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			instrument::SoundRolls::bring(sequencer, m, presets.rollsOfLoaded()[static_cast<std::size_t>(m)]);
+	};
+	presets.rollsNow = [this]
+	{
+		instrument::SoundRolls::Rolls rolls;
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			if (!instrument::PlayerSounds::isOff(apvts, m))
+				rolls[static_cast<std::size_t>(m)] = instrument::SoundRolls::of(sequencer, m);
+		return rolls;
 	};
 	presets.onPresetSaved = [this](const juce::String &)
 	{

@@ -37,6 +37,7 @@ namespace instrument
 			sound.prependChildElement(param); // which owns it; at the end, it would walk through all of them
 			known.emplace(id, param);
 		}
+		const juce::XmlElement &element() const { return sound; }
 		auto begin() const { return known.begin(); }
 		auto end() const { return known.end(); }
 

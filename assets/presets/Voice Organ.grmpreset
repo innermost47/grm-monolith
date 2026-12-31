@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMS>
+<PARAMS m1_roll="piano" m2_roll="piano" m3_roll="piano" m4_roll="piano">
   <PARAM id="coup_1_2" value="1.0"/>
   <PARAM id="coup_1_3" value="1.0"/>
   <PARAM id="coup_1_4" value="1.0"/>

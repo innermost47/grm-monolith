@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <string>
+#include "models/rolls/RollKind.hpp"
 
 namespace instrument
 {
@@ -14,6 +16,7 @@ namespace instrument
 		std::string name;
 		std::map<std::string, float> values;
 		std::string category{}; // of the factory's
+		std::optional<RollKind> roll{}; // its track is written in, which is no part of what is heard
 		bool operator==(const ModuleSound &other) const { return values == other.values; }
 		// A round trip through a normalized parameter can lose the last digits of a float.
 		bool matches(const ModuleSound &played) const

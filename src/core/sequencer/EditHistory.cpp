@@ -42,6 +42,8 @@ namespace instrument
 	void EditHistory::record(Action action)
 	{
 		lastSeries = 0;
+		if (gathered != nullptr)
+			return gathered->push_back(std::move(action));
 		actions.resize(cursor);
 		if (actions.size() == EDIT_HISTORY_LIMIT)
 			actions.pop_front();
@@ -272,11 +274,68 @@ namespace instrument
 
 	void EditHistory::choosePreset(int program)
 	{
-		changeWholeSound([this, program]
+		changeSoundAndRolls([this, program]
 		{
-			const PlayerLinks players(processor.getAPVTS());
-			processor.getPresetManager().loadProgram(program);
-			players.settleAnew();
+			changeWholeSound([this, program]
+			{
+				const PlayerLinks players(processor.getAPVTS());
+				processor.getPresetManager().loadProgram(program);
+				players.settleAnew();
+			});
+		});
+	}
+
+	void EditHistory::asOne(const std::function<void()> &changes)
+	{
+		if (gathered != nullptr)
+			return changes();
+		std::vector<Action> all;
+		{
+			const juce::ScopedValueSetter<std::vector<Action> *> guard(gathered, &all);
+			changes();
+		}
+		if (all.empty())
+			return;
+		record([all = std::move(all)](bool redo)
+		{
+			if (redo)
+				std::for_each(all.begin(), all.end(), [](const Action &one) { one(true); });
+			else
+				std::for_each(all.rbegin(), all.rend(), [](const Action &one) { one(false); });
+		});
+	}
+
+	void EditHistory::changeSoundAndRolls(const std::function<void()> &change)
+	{
+		asOne([&]
+		{
+			auto &data = processor.getSequencerData();
+			std::array<PatternId, NUM_MODULES> shown;
+			const auto phrases = [&]
+			{
+				std::array<PhraseBank::Shared, NUM_MODULES> now;
+				for (std::size_t m = 0; m < now.size(); ++m)
+					now[m] = data.phrases.get(shown[m]);
+				return now;
+			};
+			beginSequence();
+			for (std::size_t m = 0; m < shown.size(); ++m)
+				shown[m] = data.shown(static_cast<int>(m));
+			const auto before = phrases();
+			change();
+			endSequence();
+			const auto after = phrases();
+			if (before == after)
+				return;
+			++revision;
+			// A roll that is only lent is no music: the sequence does not remember it.
+			record([this, shown, before, after](bool redo)
+			{
+				for (std::size_t m = 0; m < shown.size(); ++m)
+					if (before[m] != after[m])
+						processor.getSequencerData().phrases.restore(shown[m], redo ? after[m] : before[m]);
+				++revision;
+			});
 		});
 	}
 

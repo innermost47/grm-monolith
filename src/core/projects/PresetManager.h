@@ -7,6 +7,7 @@
 #include "core/modules/InstrumentNames.h"
 #include "core/gestures/KnobRests.h"
 #include "core/projects/PresetLibrary.h"
+#include "core/rolls/SoundRolls.h"
 #include "models/scenes/SoundEntry.hpp"
 
 namespace instrument
@@ -54,6 +55,9 @@ namespace instrument
 		// deleted since: no preset.
 		void showLoaded(const juce::String &name);
 
+		// The rolls the loaded sound came with, and those a sound is saved with.
+		const SoundRolls::Rolls &rollsOfLoaded() const { return rolls; }
+		std::function<SoundRolls::Rolls()> rollsNow;
 		// Called when the list of programs or the selected one changes by a save, a rename or a deletion.
 		std::function<void()> onProgramsChanged;
 		// Called once a whole sound has come into the knobs, under its name.
@@ -69,6 +73,7 @@ namespace instrument
 		void parameterChanged(const juce::String &, float) override { dirty.store(true); }
 		void listen(bool enable);
 		void applyDefaults();
+		SoundRolls::Rolls rolls;
 		bool applySound(std::unique_ptr<juce::XmlElement> xml);
 		bool loadFactory(int slot, int program);
 		void setSelection(int index, const juce::String &name);

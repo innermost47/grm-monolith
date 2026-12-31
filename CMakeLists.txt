@@ -168,6 +168,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhraseLine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/RollLender.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/RollSwitch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/SoundRolls.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhraseRecorder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhraseTake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/gestures/GestureShapes.cpp
@@ -613,6 +614,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/LanePhrase.cpp
     src/widgets/sequencer/tracks/TrackKnobs.cpp
     src/widgets/rolls/RollPicker.cpp
+    src/widgets/rolls/RollOffer.cpp
+    src/widgets/rolls/RollPill.cpp
     src/widgets/rolls/RollChoice.cpp
     src/widgets/rolls/StringsRoll.cpp
     src/style/RollSketch.cpp

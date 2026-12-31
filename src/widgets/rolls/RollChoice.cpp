@@ -30,12 +30,15 @@ void RollChoice::take(UiContext &ui, int track, RollKind kind)
 	if (*refusal(ui, track, kind) != 0)
 		return;
 	const bool alone = kind == RollKind::Strings;
-	if (playsItself(ui, track) != alone)
-		if (auto *itself = ui.state.getParameter(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + instrument::AUTO_TANPURA_ID))
-			ui.processor.edits().changeSound([&] { itself->setValueNotifyingHost(alone ? 1.0f : 0.0f); });
-	const auto &data = ui.processor.getSequencerData();
-	if (!alone && (of(ui, track) != kind || !data.isEdited(data.shown(track)))) // on a blank pattern too, it is then its own
-		write(ui, track, kind);
+	ui.processor.edits().asOne([&]
+	{
+		if (playsItself(ui, track) != alone)
+			if (auto *itself = ui.state.getParameter(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + instrument::AUTO_TANPURA_ID))
+				ui.processor.edits().changeSound([&] { itself->setValueNotifyingHost(alone ? 1.0f : 0.0f); });
+		const auto &data = ui.processor.getSequencerData();
+		if (!alone && (of(ui, track) != kind || !data.isEdited(data.shown(track)))) // on a blank pattern too, it is then its own
+			write(ui, track, kind);
+	});
 }
 
 void RollChoice::write(UiContext &ui, int track, RollKind kind)

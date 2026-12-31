@@ -37,6 +37,9 @@ namespace instrument
 		// keep theirs (PatternInstruments): those of these modules (one bit each) were picked whatever has changed.
 		void changeSound(const std::function<void()> &change, unsigned picked = 0);
 		void changeWholeSound(const std::function<void()> &change); // the same, for all the patterns of the scene
+		// A sound that brings the rolls of its tracks with it: undone together.
+		void changeSoundAndRolls(const std::function<void()> &change);
+		void asOne(const std::function<void()> &changes); // several of the changes above, one step
 		void beginSound(), endSound(); // the same around the gesture of a hand
 		// While a sequence is changed: a pattern comes with its instrument.
 		void bringInstrument(PatternId id, const PatternInstrument &instrument);
@@ -79,6 +82,7 @@ namespace instrument
 		void tellDirty(const SceneSound &state);
 		GrmMonolithAudioProcessor &processor;
 		std::deque<Action> actions;
+		std::vector<Action> *gathered = nullptr; // what is done meanwhile goes there (asOne)
 		size_t cursor = 0;
 		bool applying = false;
 		std::atomic<bool> resetRequested{false};

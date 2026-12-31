@@ -10,6 +10,7 @@
 #include "widgets/rolls/LaneDrone.h"
 #include "widgets/sequencer/tracks/LaneLoop.h"
 #include "widgets/rolls/LanePhrase.h"
+#include "widgets/rolls/RollOffer.h"
 #include "widgets/modules/ModuleControlWatcher.h"
 #include "widgets/knobs/ParamIcon.h"
 #include "widgets/sequencer/PatternKeys.h"
@@ -107,6 +108,7 @@ private:
 	IconButton more;
 	ParamIcon drone; // of a tanpura: whether it plays by itself
 	LaneDrone ribbons;
+	RollOffer rolls; // until it has one
 	juce::Rectangle<int> title; // after what the module is called, what its track is doing where there is room
 	bool tellsState = false;
 	int held = -1; // the step under the button of the mouse

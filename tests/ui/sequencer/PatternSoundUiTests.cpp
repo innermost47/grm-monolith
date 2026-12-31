@@ -83,6 +83,9 @@ namespace
 		{
 			const bool taken = takeSound(*editor, named<juce::Button>(*editor, "m" + juce::String(track + 1) + "_sounds"), sound);
 			look();
+			// These scenes are written in steps: the roll that comes with a sound has its own (RollFitUiTests).
+			data.lendRoll(data.shown(track), RollKind::Steps);
+			look();
 			return taken;
 		}
 		void write(PatternId id, int note = NOTE)

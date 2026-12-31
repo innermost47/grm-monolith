@@ -193,7 +193,7 @@ namespace instrument
 		// A new scene has its own grids. Only the kind of editor follows across scenes.
 		if (from.scene != id.scene)
 		{
-			if (const auto kind = rollOf(from); kind != rollOf(id))
+			if (const auto kind = rollOf(from); choseRoll(from) && (kind != rollOf(id) || !choseRoll(id)))
 				lendRoll(id, kind);
 			return;
 		}
@@ -210,7 +210,7 @@ namespace instrument
 		target.borrow(drawOf(id));
 		const auto kind = rollOf(from);
 		if (kind == RollKind::Steps)
-			return lendRoll(id, kind);
+			return choseRoll(from) ? lendRoll(id, kind) : phrases.restore(id, nullptr);
 		auto blank = RollSwitch::blank(kind, trackGrid(id));
 		if (const auto phrase = phrases.get(from))
 		{
@@ -229,29 +229,30 @@ namespace instrument
 
 	void SequencerData::lendRoll(PatternId id, RollKind kind)
 	{
-		if (kind == RollKind::Steps)
-			phrases.restore(id, nullptr);
-		else
-			phrases.lend(id, RollSwitch::blank(kind, trackGrid(id)));
+		phrases.lend(id, kind == RollKind::Steps ? Phrase{} : RollSwitch::blank(kind, trackGrid(id)));
 	}
 
 	void SequencerData::clearPattern(PatternId id)
 	{
 		const auto kind = rollOf(id);
+		const bool chose = choseRoll(id);
 		resetPattern(id);
-		lendRoll(id, kind);
+		if (chose)
+			lendRoll(id, kind);
 	}
 
 	void SequencerData::clearScene(int scene)
 	{
 		if (!isScene(scene))
 			return;
-		std::array<RollKind, SEQ_TRACKS> kinds;
+		std::array<std::optional<RollKind>, SEQ_TRACKS> kinds;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			kinds[static_cast<size_t>(t)] = rollOf(chosen(scene, t));
+			if (const auto id = chosen(scene, t); choseRoll(id))
+				kinds[static_cast<size_t>(t)] = rollOf(id);
 		resetScene(scene);
 		for (int t = 0; t < SEQ_TRACKS; ++t)
-			lendRoll(chosen(scene, t), kinds[static_cast<size_t>(t)]);
+			if (const auto kind = kinds[static_cast<size_t>(t)])
+				lendRoll(chosen(scene, t), *kind);
 	}
 
 	bool SequencerData::isEdited(int scene) const

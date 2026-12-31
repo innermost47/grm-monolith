@@ -31,7 +31,8 @@ namespace
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
 	constexpr int TOOLS = 88; // px, the rows under the patterns, at the most
-	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u;
+	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u, OFFERS = 1024u;
+	constexpr int OFFER = 20; // px, the rolls to choose, where the letters under the strokes will be
 	constexpr int CURVE = 28;	  // px, of each curve in detail
 	constexpr float CURVES = 0.56f; // of the lane, at the most
 	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove, Clip }; // then the clipboard
@@ -46,7 +47,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard), loop(context, m, written),
 	  switches(context, m), patterns(context, m, shared.clipboard), tools(context, m),
 	  more(ui::IconId::settings, "Random notes, clear, transpose", IconButton::Behaviour::momentary),
-	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m)
+	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m), rolls(context, m)
 {
 	setName(prefixOf(module) + "track");
 	setWantsKeyboardFocus(true); // for the shortcuts, which the sequencer hears
@@ -83,6 +84,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	addAndMakeVisible(loop);
 	addChildComponent(drone);
 	addChildComponent(ribbons);
+	addChildComponent(rolls);
 	ui.frames.add(this);
 	refreshButtons();
 }
@@ -188,6 +190,7 @@ void TrackLane::refreshButtons()
 	this->written.setVisible(written);
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
+	rolls.setVisible(RollOffer::isDue(ui, module));
 	loop.setLoops(!itself);
 	if (curves != nullptr)
 		curves->setVisible(!itself && !written);
@@ -203,7 +206,7 @@ void TrackLane::frame(double)
 	const auto &track = data.tracks[static_cast<size_t>(module)];
 	const unsigned now = (track.running.load() ? 1u : 0u) | (track.requested.load() ? 2u : 0u) | (track.solo.load() ? 4u : 0u) | (track.mute.load() ? 8u : 0u) |
 		(playsPhrase() ? 16u : 0u) | (data.isAudible(module) ? 32u : 0u) |
-		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u) | (isChosen() ? CHOSEN : 0u);
+		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u) | (isChosen() ? CHOSEN : 0u) | (RollOffer::isDue(ui, module) ? OFFERS : 0u);
 	const auto pattern = data.shown(module);
 	const auto shown = data.phrases.get(pattern);
 	const auto drums = kit.signature();
@@ -213,7 +216,7 @@ void TrackLane::frame(double)
 		drawnRevision = revision;
 		drawnKit = drums;
 		drawnPattern = pattern;
-		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY)) != 0; // steps, a phrase or a tanpura
+		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY | OFFERS)) != 0; // steps, a phrase, a tanpura, or nothing yet
 		drawnState = now;
 		drawnPhrase = shown;
 		drawnPosition = hand.knob();
@@ -441,6 +444,7 @@ void TrackLane::resized()
 		row.removeFromLeft(trackHead::BETWEEN);
 	}
 	ribbons.setBounds(stepsArea().toNearestInt());
+	rolls.place(stepsArea().toNearestInt().removeFromBottom(OFFER + 2).withTrimmedBottom(2).withTrimmedLeft(static_cast<int>(PAD)));
 }
 
 void TrackLane::mouseMove(const juce::MouseEvent &e)

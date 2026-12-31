@@ -13,6 +13,7 @@
 #include "core/modules/ParameterRegistry.h"
 #include "core/projects/PresetManager.h"
 #include "core/projects/PresetState.h"
+#include "core/rolls/SoundRolls.h"
 #include "models/gestures/LfoTarget.hpp"
 
 namespace instrument
@@ -57,6 +58,7 @@ namespace instrument
 			if (const auto *param = parameters.find(prefix + juce::String(suffix)))
 				sound.values[suffix] = static_cast<float>(param->getDoubleAttribute(APVTS_PARAM_VALUE));
 		leaveOthers(sound, module);
+		sound.roll = SoundRolls::read(parameters.element(), module);
 		return sound;
 	}
 
@@ -166,6 +168,8 @@ namespace instrument
 			param->setAttribute(APVTS_PARAM_ID, prefix + juce::String(suffix));
 			param->setAttribute(APVTS_PARAM_VALUE, static_cast<double>(value));
 		}
+		if (sound.roll)
+			SoundRolls::write(*parameters, 0, *sound.roll);
 		return parameters;
 	}
 

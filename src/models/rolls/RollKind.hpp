@@ -12,15 +12,15 @@ namespace instrument
 
 	struct RollInfo
 	{
-		const char *name, *icon, *description;
+		const char *name, *icon, *description, *id; // the last one is written in the files
 	};
 
 	inline constexpr std::array<RollInfo, static_cast<std::size_t>(ROLL_KINDS)> ROLLS{{
-		{"Steps", "route-steps.svg", "One stroke a step, along the bars. For rhythms, and for figures that come back."},
-		{"Piano roll", "piano-keys.svg", "Each note on its key, along time, as long as it is held. It suits any instrument."},
-		{"Drone roll", "target-pitch.svg", "Draw each voice freely. Its bends follow the note. Add breath and gestures above it."},
-		{"Strings roll", "drone.svg", "Four open strings in turn, for ever. Pull each one in time and in force. For a tanpura."},
-		{"Paint roll", "piano-keys.svg", "Paint in the chosen scale and rhythm. Join notes with Legato or dab separate notes with Staccato."},
+		{"Steps", "route-steps.svg", "One stroke a step, along the bars. For rhythms, and for figures that come back.", "steps"},
+		{"Piano roll", "piano-keys.svg", "Each note on its key, along time, as long as it is held. It suits any instrument.", "piano"},
+		{"Drone roll", "target-pitch.svg", "Draw each voice freely. Its bends follow the note. Add breath and gestures above it.", "drone"},
+		{"Strings roll", "drone.svg", "Four open strings in turn, for ever. Pull each one in time and in force. For a tanpura.", "strings"},
+		{"Paint roll", "phrase-pencil.svg", "Paint in the chosen scale and rhythm. Join notes with Legato or dab separate notes with Staccato.", "paint"},
 	}};
 	inline constexpr const RollInfo &rollInfo(RollKind kind) { return ROLLS[static_cast<std::size_t>(kind)]; }
 }

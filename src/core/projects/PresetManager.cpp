@@ -112,6 +112,7 @@ namespace instrument
 	void PresetManager::applyDefaults()
 	{
 		names.set({});
+		rolls = {};
 		rests.set(KnobRests().all());
 		for (const auto &def : ParameterRegistry::definitions())
 		{
@@ -128,7 +129,13 @@ namespace instrument
 		const auto parameters = apvts.copyState().createXml();
 		const auto sound = parameters != nullptr ? PresetState::sound(*parameters) : nullptr;
 		if (sound != nullptr)
+		{
 			InstrumentNames::write(*sound, names.all());
+			const auto written = rollsNow ? rollsNow() : SoundRolls::Rolls{};
+			for (int m = 0; m < NUM_MODULES; ++m)
+				if (const auto &kind = written[static_cast<std::size_t>(m)])
+					SoundRolls::write(*sound, m, *kind);
+		}
 		if (sound == nullptr || !library.write(name, *sound, category))
 		{
 			if (edited)
@@ -173,6 +180,7 @@ namespace instrument
 			PresetState::keepSession(*xml, *now);
 		PresetState::upgrade(*xml);
 		names.set(InstrumentNames::take(*xml));
+		rolls = SoundRolls::take(*xml);
 		rests.set(KnobRests::of(*xml));
 		apvts.replaceState(juce::ValueTree::fromXml(*xml));
 		dirty.store(false);

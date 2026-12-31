@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMS>
+<PARAMS m1_roll="piano">
   <PARAM id="coup_ceiling" value="0.0"/>
   <PARAM id="coup_floor" value="0.0"/>
   <PARAM id="coup_furnish" value="0.0"/>

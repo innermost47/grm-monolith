@@ -6,9 +6,11 @@
 #include "core/modules/ModuleSounds.h"
 #include "core/modules/PlayerLinks.h"
 #include "core/modules/PlayerSounds.h"
+#include "core/rolls/SoundRolls.h"
 
 using instrument::ModuleSounds;
 using instrument::PlayerSounds;
+using instrument::SoundRolls;
 
 namespace
 {
@@ -76,13 +78,18 @@ bool ModuleShelf::take(const instrument::SoundEntry &entry)
 	const auto sound = entry.mine ? sounds.read(entry.name) : std::make_optional(entry.index == INIT ? ModuleSounds::initial() : ModuleSounds::factory()[static_cast<std::size_t>(entry.index)]);
 	if (!sound)
 		return false;
-	ui.processor.edits().changeSound([&]
+	auto &edits = ui.processor.edits();
+	edits.changeSoundAndRolls([&]
 	{
-		ModuleSounds::apply(ui.state, ui.processor.knobRests(), module, *sound);
-		// The user's own name goes on the instrument; the factory's is that of the instrument already.
-		const auto id = ui.modules.of(module).instrumentId();
-		ui.processor.nameInstrument(module, {entry.mine ? entry.name : juce::String(), id}, entry.name);
-	}, 1u << module);
+		edits.changeSound([&]
+		{
+			ModuleSounds::apply(ui.state, ui.processor.knobRests(), module, *sound);
+			// The user's own name goes on the instrument; the factory's is that of the instrument already.
+			const auto id = ui.modules.of(module).instrumentId();
+			ui.processor.nameInstrument(module, {entry.mine ? entry.name : juce::String(), id}, entry.name);
+		}, 1u << module);
+		SoundRolls::bring(ui.processor.getSequencerData(), module, sound->roll);
+	});
 	return true;
 }
 
@@ -114,12 +121,18 @@ bool ModuleShelf::takeTogether(const instrument::SoundEntry &entry)
 	unsigned taken = 0;
 	for (const int place : places)
 		taken |= 1u << place;
-	ui.processor.edits().changeSound([&]
+	auto &edits = ui.processor.edits();
+	edits.changeSoundAndRolls([&]
 	{
-		PlayerSounds::apply(ui.state, ui.processor.knobRests(), places, *sound);
-		for (const int place : places)
-			ui.processor.nameInstrument(place, {{}, ui.modules.of(place).instrumentId()}, {});
-	}, taken);
+		edits.changeSound([&]
+		{
+			PlayerSounds::apply(ui.state, ui.processor.knobRests(), places, *sound);
+			for (const int place : places)
+				ui.processor.nameInstrument(place, {{}, ui.modules.of(place).instrumentId()}, {});
+		}, taken);
+		for (std::size_t i = 0; i < places.size() && i < sound->modules.size(); ++i)
+			SoundRolls::bring(ui.processor.getSequencerData(), places[i], sound->modules[i].roll);
+	});
 	return true;
 }
 
@@ -135,13 +148,20 @@ const instrument::PresetLibrary &ModuleShelf::fileOf(const juce::String &name) c
 bool ModuleShelf::save(const juce::String &name, const juce::String &category)
 {
 	const auto &several = ui.processor.getPlayerSounds().files();
-	return ui.processor.getModuleSounds().save(name, ModuleSounds::capture(ui.state, module), category) && (!several.exists(name) || several.remove(name));
+	auto sound = ModuleSounds::capture(ui.state, module);
+	sound.roll = SoundRolls::of(ui.processor.getSequencerData(), module);
+	return ui.processor.getModuleSounds().save(name, sound, category) && (!several.exists(name) || several.remove(name));
 }
 
 bool ModuleShelf::saveTogether(const juce::String &name, const juce::String &category)
 {
 	const auto &alone = ui.processor.getModuleSounds().files();
-	return ui.processor.getPlayerSounds().save(name, PlayerSounds::capture(ui.state, instrument::PlayerLinks(ui.state).read().handsOf(module)), category) && (!alone.exists(name) || alone.remove(name));
+	const auto hands = instrument::PlayerLinks(ui.state).read().handsOf(module);
+	auto sound = PlayerSounds::capture(ui.state, hands);
+	for (std::size_t m = 0, i = 0; m < instrument::NUM_MODULES && i < sound.modules.size(); ++m)
+		if ((hands >> m & 1u) != 0)
+			sound.modules[i++].roll = SoundRolls::of(ui.processor.getSequencerData(), static_cast<int>(m));
+	return ui.processor.getPlayerSounds().save(name, sound, category) && (!alone.exists(name) || alone.remove(name));
 }
 
 bool ModuleShelf::holds(const juce::String &name) const { return fileOf(name).exists(name); }

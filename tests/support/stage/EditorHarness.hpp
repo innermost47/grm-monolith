@@ -261,11 +261,15 @@ namespace grmtest::editor
 		return true;
 	}
 
-	// The roll of a track: a click on its piano and, while it plays its steps, on the card of the roll it takes.
+	// The roll of a track: a click on its piano and, unless it is written in that one, on the card of the roll it takes.
 	inline bool enterRoll(GrmMonolithPluginEditor &editor, int track, const juce::String &roll = "Piano roll")
 	{
 		if (!press(editor, "m" + juce::String(track + 1) + "_phrase"))
 			return false;
+		frames(editor);
+		const auto &data = editor.shared().processor.getSequencerData();
+		if (named<RollPicker>(editor, "Rolls") == nullptr && roll != instrument::rollInfo(data.rollOf(data.shown(track))).name)
+			press(editor, "Roll");
 		frames(editor);
 		const bool asks = named<RollPicker>(editor, "Rolls") != nullptr, entered = !asks || press(editor, "Use " + roll);
 		frames(editor);
