@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PARAMS>
+  <PARAM id="coup_ceiling" value="0.0"/>
+  <PARAM id="coup_floor" value="0.0"/>
+  <PARAM id="coup_furnish" value="0.0"/>
+  <PARAM id="coup_room" value="50.0"/>
+  <PARAM id="coup_walls" value="0.0"/>
+  <PARAM id="m1_blow_bend" value="0.0"/>
+  <PARAM id="m1_blow_slide" value="130.0"/>
+  <PARAM id="m1_blow_vibrato" value="14.0"/>
+  <PARAM id="m1_blow_vibrato_delay" value="350.0"/>
+  <PARAM id="m1_blow_vibrato_rate" value="5.8"/>
+  <PARAM id="m1_distance" value="1.5"/>
+  <PARAM id="m1_exciter" value="4.0"/>
+  <PARAM id="m1_force" value="6.0"/>
+  <PARAM id="m1_geom" value="8.0"/>
+  <PARAM id="m1_hardness" value="0.5"/>
+  <PARAM id="m1_key_spread" value="0.0"/>
+  <PARAM id="m1_keytrack" value="1.0"/>
+  <PARAM id="m1_out_mix" value="1.0"/>
+  <PARAM id="m1_pickup" value="0.99"/>
+  <PARAM id="m1_pos" value="0.01"/>
+  <PARAM id="m1_reed" value="8.0"/>
+  <PARAM id="m1_reed_air" value="0.1"/>
+  <PARAM id="m1_reed_attack" value="12.0"/>
+  <PARAM id="m1_reed_holes" value="1600.0"/>
+  <PARAM id="m1_reed_hz" value="2200.0"/>
+  <PARAM id="m1_reed_opening" value="0.65"/>
+  <PARAM id="m1_reed_ring" value="1.5"/>
+  <PARAM id="m1_reed_wheel" value="1.0"/>
+  <PARAM id="m1_shape" value="0.26068376068376076"/>
+  <PARAM id="m1_size" value="0.4609738613667524"/>
+  <PARAM id="m1_thickness" value="0.013"/>
+  <PARAM id="m1_voicing" value="2.0"/>
+  <PARAM id="m2_geom" value="0.0"/>
+  <PARAM id="m3_geom" value="0.0"/>
+  <PARAM id="m4_geom" value="0.0"/>
+</PARAMS>

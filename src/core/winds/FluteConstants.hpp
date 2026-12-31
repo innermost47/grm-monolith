@@ -17,7 +17,12 @@ namespace instrument::flutes
 	// Its turbulence peaks at a fixed Strouhal number of its height (an estimate, the usual value for a free jet).
 	constexpr double TURBULENCE_STROUHAL = 0.2;
 	constexpr double CENTRING_SECONDS = 0.02;	 // estimate
-	constexpr double PUFF = 4.0;				 // the first puff over the jet's steady drive (estimate)
+	constexpr double PUFF = 1.0;				 // all of the jet goes into the pipe until it finds the edge, which then cuts it in two
+	constexpr double LOOSE_AIR = 3.0;			 // the turbulence of a jet that has not found it, on top of its own (estimate)
+	constexpr double EAGER = 1.5;				 // more sway for a jet that nothing holds yet: a small wave grows along it before it saturates (estimate)
+	constexpr double CLIMBS = 8.0;				 // and for one that climbs to a register, whose lips have come forward (estimate: a few tens of ms, as a slur takes)
+	constexpr double FINDING_PERIODS = 2.0;		 // of the note, swinging fully (estimate)
+	constexpr double SLOWEST = 0.1;				 // of its speed, where a jet that starts is first felt
 	constexpr double CHIFF_SECONDS = 0.03;		 // estimate
 	constexpr double TURBULENCE_SWING = 0.5;	 // share of the turbulence that follows the jet in and out (estimate)
 	// A strong breath drives the jet further past saturation than a soft one: louder is brighter (estimate).
@@ -43,9 +48,12 @@ namespace instrument::flutes
 	constexpr double HARDEST_BREATH = 2.0;
 	// From the usual opening of the lips to the widest, or to the smallest: octaves of air (estimate).
 	constexpr double LIP_OCTAVES = 1.5;
-	constexpr double LEAPS_FROM[] = {0.65, 0.85}, LEAPS_TO[] = {0.85, 1.0}; // shares of that way where a struck leap starts and ends, to the octave of an open pipe and the twelfth of a closed one (measured)
+	constexpr double LEAPS_FROM[] = {0.65, 0.85}, LEAPS_TO[] = {0.75, 1.0}; // shares of that way where a struck leap starts and ends, to the octave of an open pipe and the twelfth of a closed one (measured)
 	constexpr double BREATH_GLIDE = 0.004; // s, over the steps of the controls
 	constexpr double FAINTEST = 1e-4;	   // of what a note is blown with
+	// A player without holes aims at one harmonic among its neighbours: lips forward, a thinner and faster jet. How narrow a band of the pipe
+	// moves it, for each harmonic (estimate: enough to tell one from the next, not so much that a pushed breath cannot leave it).
+	constexpr double AIMS = 0.7;
 	constexpr double KNOB_GLIDE = 0.012;   // s, for a knob of the jet under a held note
 	constexpr double ARRIVED = 1e-5;	   // of the knob's travel
 	constexpr double FILM_GLIDE = 0.03, FILM_FADE = 0.02; // s, for a film to slide along its pipe, twice over, and to be glued or taken off
@@ -57,6 +65,7 @@ namespace instrument::flutes
 	// 3 mm thick (estimate). Half open, a hole has done two thirds of its work.
 	constexpr double HOLE_PULL = 1.25;
 	constexpr double LIPS_FOLLOW = 0.015; // s, for the lips to bring the jet to a note the fingers have already made (estimate)
+	constexpr double LEAPT = 0.3; // of the time the jet takes, from one step of the controls to the next: more than any finger does
 	constexpr double OLDER_SLIDE = 0.07; // s, about as long as a flute slid before it had fingers
 	constexpr double FORCE = 12.0; // the breath knob a flute starts from
 

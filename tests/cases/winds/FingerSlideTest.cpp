@@ -108,7 +108,8 @@ namespace grmtest
 					std::printf("  %s, %+d: gone in %.0f ms, %.1f dB lost, %+.1f dB after, harmonic %d; rolled over 400 ms: %.0f ms, %.1f dB lost\n", flutes::SPECS[id].name, interval,
 						1e3 * quick.left, quick.dip, quick.after, quick.harmonic, 1e3 * slow.left, slow.dip);
 					ok &= quick.left < 0.05 && quick.harmonic == 1 && quick.dip > -14.0;
-					ok &= slow.left > 0.12 && slow.left < 0.4 && slow.harmonic == 1 && slow.dip > -14.0;
+					// An octave has the fingers of its note: there is nothing to roll over, the breath leaps (WindLeapTest).
+					ok &= (interval == 12 ? slow.left < 0.05 : slow.left > 0.12) && slow.left < 0.4 && slow.harmonic == 1 && slow.dip > -14.0;
 				}
 			return check(ok, "tied notes change at once or roll off the holes, in the register of the note");
 		}

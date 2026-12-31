@@ -17,6 +17,7 @@ namespace instrument
 		player.take(c.singer, breath::FULL, c.sampleRate);
 		std::fill(std::begin(history), std::end(history), 0.0f);
 		turn = 0.0;
+		band.rest();
 		since = played = 0;
 		glide = 1.0 - std::exp(-1.0 / (flutes::BREATH_GLIDE * c.sampleRate));
 		made = c.jet;
@@ -28,9 +29,11 @@ namespace instrument
 		coloured = listened[0] = listened[1] = centring = 0.0;
 		centringStep = 1.0 / (flutes::CENTRING_SECONDS * c.sampleRate);
 		chiff = c.flute ? c.jet.chiff : 0.0;
-		chiffDecay = std::exp(-1.0 / (flutes::CHIFF_SECONDS * c.sampleRate));
-		kick = c.flute ? flutes::PUFF : 0.0;
-		kickDecay = std::exp(-2.0 * c.frequency / c.sampleRate);
+		chiffStep = 1.0 / (flutes::CHIFF_SECONDS * c.sampleRate);
+		found = c.flute ? 0.0 : 1.0;
+		finding = 1.0 / (flutes::FINDING_PERIODS * c.sampleRate / c.frequency);
+		reach = c.flute ? 0.0 : 1.0;
+		climbs = 0.0;
 		envelope.start(c.flute ? c.jet.attack : JET_ATTACK_SECONDS, JET_RELEASE_SECONDS, c.sampleRate);
 	}
 
@@ -50,6 +53,7 @@ namespace instrument
 		blownByMouth = c.flute; // an organ pipe has bellows
 		leadGoal = 0.0;
 		loudGoal = 1.0;
+		aims = c.flute && c.harmonic > 0;
 		if (!blownByMouth)
 			return;
 		const double share = 1.0 - std::exp(-since / (flutes::KNOB_GLIDE * c.sampleRate));
@@ -73,7 +77,9 @@ namespace instrument
 		offset = 0.5 * f.offset * gain / push; // a player who climbs to a harmonic aims at the edge (estimate)
 		edge *= std::sqrt(push);
 		swing = flutes::TURBULENCE_SWING;
-		turbulence = f.noise * std::pow(flutes::BREATH_RANGE, 2.0 * (c.breath - flutes::NEUTRAL_BREATH));
+		loose = std::pow(flutes::BREATH_RANGE, 2.0 * (c.breath - flutes::NEUTRAL_BREATH));
+		turbulence = f.noise * loose;
+		loose *= flutes::LOOSE_AIR;
 		// Fletcher (JASA 117, 2005): the jet's deflection follows almost only the fundamental.
 		const auto listen = [&](double travel) // periods of the note; what the poles add to it, in samples
 		{
@@ -83,13 +89,20 @@ namespace instrument
 			listenGain = std::sqrt(re * re + im * im);
 			return 2.0 * std::atan2(im, re) / (2.0 * PI * c.frequency) * travel / JET_DELAY_PERIODS_LOW * c.sampleRate;
 		};
-		const double lag = listen(periods);
+		const double lag = aims ? 0.0 : listen(periods);
+		if (aims)
+			band.aim(c.frequency * push, flutes::AIMS * c.harmonic, c.sampleRate);
 		if (push != 1.0) // blown harder than the note asks, the jet comes sooner and speaks for what goes faster
-			leadGoal = (periods - periods / push) * c.sampleRate / c.frequency - (lag - listen(periods / push));
+			leadGoal = (periods - periods / push) * c.sampleRate / c.frequency - (aims ? 0.0 : lag - listen(periods / push));
 		delaySamples = std::max(1, delaySamples - static_cast<int>(std::lround(lag)));
 		leadGoal = std::min(leadGoal, delaySamples - 1.0);
-		if (played > 0)
+		if (played > 0 && std::abs(delaySamples - was) < flutes::LEAPT * was)
 			late += delaySamples - was; // the fingers have moved, the jet goes on as it was: the lips take it to the new note
+		else if (played > 0) // another register: it is the jet that makes it, and the lips were there first
+		{
+			late = 0.0;
+			climbs = 1.0;
+		}
 		// The jet carries its momentum into the pipe: the drive goes as the square of its speed (Fletcher & Rossing, chapter 16).
 		loudGoal = push * push * c.opening;
 		// The player gives the jet the speed that brings it to the edge in time for the note. A shorter delay is a
@@ -98,8 +111,25 @@ namespace instrument
 		player.breathe(c.breathing, c.bars);
 		// The chest is asked for the pressure of the note; whoever plays louder, harder or with wider lips has spent more air.
 		player.blow(0.5 * AIR_DENSITY * asked * asked, speed * f.height * breath::LIP_WIDTH * c.opening * std::clamp(c.velocity, 0.0, 1.0));
-		noiseKeep = std::exp(-2.0 * PI * std::min(flutes::TURBULENCE_STROUHAL * speed / f.height / c.sampleRate, 0.5));
+		noiseTurn = 2.0 * PI * std::min(flutes::TURBULENCE_STROUHAL * speed / f.height / c.sampleRate, 0.5);
+		colour(noiseTurn * std::max(reach, flutes::SLOWEST));
+	}
+
+	void JetExciter::colour(double cutoff)
+	{
+		noiseKeep = std::exp(-cutoff);
 		noiseGain = std::sqrt((1.0 + noiseKeep) / (1.0 - noiseKeep)) * (1.0 - noiseKeep);
+	}
+
+	double JetExciter::comes(double gain)
+	{
+		const double sooner = gain * (2.0 - gain), pressure = sooner * sooner * (3.0 - 2.0 * sooner);
+		if (reach < 1.0 && pressure > reach * reach)
+		{
+			reach = std::sqrt(pressure);
+			colour(noiseTurn * std::max(reach, flutes::SLOWEST));
+		}
+		return pressure;
 	}
 
 	double JetExciter::heardFrom(double before) const
@@ -113,18 +143,24 @@ namespace instrument
 	double JetExciter::next(const DrivePoint &point)
 	{
 		double heard = point.freeVelocity;
-		for (auto &pole : listened)
-			heard = pole = listenKeep * pole + listenGain * heard;
+		if (aims)
+			heard = band.next(heard);
+		else
+			for (auto &pole : listened)
+				heard = pole = listenKeep * pole + listenGain * heard;
 		history[writeIndex] = static_cast<float>(heard);
 		++since;
 		++played;
 		lead += glide * (leadGoal - lead);
 		loud += glide * (loudGoal - loud);
-		const double arriving = heardFrom(delaySamples - lead - late);
+		double gain = envelope.next();
+		if (blownByMouth)
+			gain = comes(gain);
+		// While the breath comes the jet is slow, and late at the edge. Lips that aim at a harmonic have come forward: it is on time.
+		const double arriving = heardFrom(std::min((delaySamples - lead - late) / (aims ? 1.0 : std::max(reach, flutes::SLOWEST)), JET_MAX_DELAY_SAMPLES - 2.0));
 		late *= catchUp;
 		writeIndex = (writeIndex + 1) % JET_MAX_DELAY_SAMPLES;
 
-		double gain = envelope.next();
 		if (gain <= 0.0)
 		{
 			player.rest();
@@ -136,13 +172,14 @@ namespace instrument
 		// with a half-period delay the drive is in phase with the velocity of the fundamental.
 		// An edge off the jet's axis cuts it unevenly on its way in and out: the even harmonics.
 		// The jet starts centred, where it answers best, and settles to its offset as the note builds up.
-		const double swung = edge * arriving / (velocityScale * std::max(loud, flutes::FAINTEST));
-		centring += (std::min(1.0, std::abs(swung)) - centring) * centringStep;
+		const double swung = edge * (1.0 + flutes::EAGER * (1.0 - found) + flutes::CLIMBS * climbs) * arriving / (velocityScale * std::max(loud, flutes::FAINTEST));
+		const double swings = std::min(1.0, std::abs(swung));
+		centring += (swings - centring) * centringStep;
+		found += (1.0 - found) * swings * finding;
+		climbs -= climbs * swings * finding;
 		const double deflection = -std::tanh(swung + centring * offset);
 		coloured = noiseKeep * coloured + noiseGain * noise(rng);
-		chiff *= chiffDecay;
-		const double puff = kick;
-		kick *= kickDecay;
-		return loud * drive * puff + gain * loud * drive * (deflection + turbulence * (1.0 + chiff) * (1.0 + swing * deflection) * coloured);
+		chiff *= 1.0 - swings * chiffStep; // the note takes the air that missed the edge
+		return gain * loud * drive * (deflection + flutes::PUFF * (1.0 - found) + (turbulence + loose * (1.0 - found)) * (1.0 + chiff) * (1.0 + swing * deflection) * coloured);
 	}
 }

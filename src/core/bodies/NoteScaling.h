@@ -20,6 +20,7 @@ namespace instrument
 		// stopped without frets or a column gets shorter. A solid keeps its shape and only its pitch moves.
 		static void bend(BodyModuleParams &params, const NoteMap *map, double &frequency);
 		static int wireNote(double frequency);
+		static double pull(const NoteMap &map, double frequency, double freed); // BodyScale::pull, in between too; `freed`: BodyModuleParams::lipsFreed
 		// `params` played on `map` with the sitar pull it carries (tension and speaking length), and the
 		// frequency the pulled wire sounds.
 		static BodyModuleParams pulled(const BodyModuleParams &params, const NoteMap &map, double &frequency, double drift = 1.0);

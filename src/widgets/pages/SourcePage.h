@@ -3,7 +3,7 @@
 #pragma once
 #include "widgets/pages/SettingsPage.h"
 
-// What excites the body, in detail: the finger or the pick, the voice, the breath and the jet of a flute, or the hand that shakes.
+// What excites the body, in detail: the finger or the pick, the voice, the breath and the jet of a flute, the reed, or the hand that shakes.
 class SourcePage final : public SettingsPage
 {
 public:
@@ -18,12 +18,14 @@ private:
 	void makeVoice();
 	void makeShake();
 	void makeBlow();
+	void makeReed();
 	void makeLips();
 	void refreshPluck();
 	void refreshVoice();
 	void refreshBlow();
+	void refreshReed();
 
 	const int exciter;
 	ParamMenu *span = nullptr, *width = nullptr, *air = nullptr, *throat = nullptr, *wheel = nullptr, *bend = nullptr;
-	ParamSwitch *pipes = nullptr;
+	ParamSwitch *pipes = nullptr, *natural = nullptr;
 };

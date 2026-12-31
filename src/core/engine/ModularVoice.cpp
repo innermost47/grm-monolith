@@ -14,6 +14,7 @@
 #include "core/drums/Drums.h"
 #include "core/winds/FluteConstants.hpp"
 #include "core/winds/Flutes.h"
+#include "core/winds/Reeds.h"
 #include "core/winds/BreathHand.h"
 #include "core/winds/LipWheels.hpp"
 #include "core/winds/Lips.h"
@@ -131,9 +132,12 @@ namespace instrument
 		return false;
 	}
 
+	double ModularVoice::bodyNote(int i, const BodyModuleParams &p) const { return Flutes::natural(p) ? Flutes::ownNote(p) : moduleF0[i]; }
+
 	double ModularVoice::playedNote(int i, const BodyModuleParams &p) const
 	{
-		return moduleF0[i] * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
+		const double hz = Flutes::natural(p) ? Flutes::harmonic(p, moduleF0[i]) * Flutes::ownNote(p) : moduleF0[i];
+		return hz * std::pow(2.0, (p.pitchOffset + p.bend) / SEMITONES_PER_OCTAVE);
 	}
 
 	bool ModularVoice::holdMouth(int i, BodyModuleParams &p, double seconds)
@@ -194,6 +198,14 @@ namespace instrument
 			c.calmed = Flutes::calmed(p, hand, moduleVelocity[i]);
 			c.opening = Flutes::opening(p, hand, moduleVelocity[i]);
 		}
+		c.cane = Reeds::is(p);
+		if (c.cane)
+		{
+			const auto &hand = handsNow[static_cast<std::size_t>(i)];
+			c.blow = p.blow;
+			c.reed = Reeds::held(p, c.frequency, Reeds::bite(p, hand));
+			c.reed.opening *= Reeds::room(p.lipsFreed);
+		}
 		c.breath = std::clamp(p.shape, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
@@ -234,7 +246,17 @@ namespace instrument
 		c.strings = bodies[i].getCourseSize();
 		c.modalMass = std::max(bodies[i].getMass(), 1e-12);
 		c.damping = bodies[i].getLowestDamping();
+		if (Flutes::natural(p))
+		{
+			c.harmonic = Flutes::harmonic(p, moduleF0[i]);
+			c.damping *= std::sqrt(static_cast<double>(c.harmonic)); // it loses more than the note of the whole pipe, as the root of its frequency
+		}
 		c.coupling = bodies[i].getLowestDriveCoupling();
+		if (c.cane)
+		{
+			c.reedEffort = Reeds::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
+			c.reedLoad = c.modalMass * (p.geom == GEOM_CONE ? 2.0 : 4.0) * c.frequency;
+		}
 		if (p.exciter == ExciterLips)
 			c.lipEffort = Lips::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
 		return c;
@@ -278,9 +300,12 @@ namespace instrument
 			moduleKeyboardPosition[i] = 0.0;
 			knobs[i].land(m.modules[i]);
 			film[i].land(m.modules[i].jet.membraneAt);
+			pulls[i].rest();
+			reedFreed[i] = Reeds::freed(m.modules[i], handsNow[static_cast<std::size_t>(i)]);
 			BodyModuleParams params = m.modules[i];
+			params.lipsFreed = reedFreed[i];
 			holdMouth(i, params, 0.0);
-			bodies[i].setup(params, moduleF0[i], sr, false, &m.noteMaps[i]);
+			bodies[i].setup(params, bodyNote(i, params), sr, false, &m.noteMaps[i]);
 			exciters[i].stop();
 			pendingAttack[i] = false;
 			panOffset[i] = 0.0;
@@ -621,8 +646,9 @@ namespace instrument
 			|| Flutes::separatePipes(m.modules[moduleIdx]))
 			return false;
 		glideTargetF0[moduleIdx] = keyFrequency(moduleIdx, noteNum);
-		if (Flutes::is(m.modules[moduleIdx]))
+		if (Flutes::is(m.modules[moduleIdx]) || Reeds::is(m.modules[moduleIdx]))
 		{
+			leapRegister(moduleIdx, m);
 			fingers[moduleIdx].start(moduleF0[moduleIdx], glideTargetF0[moduleIdx], moduleVelocity[moduleIdx], vel < 0.0 ? moduleVelocity[moduleIdx] : vel, m.modules[moduleIdx].blow.slide);
 			takeBreath(moduleIdx);
 		}
@@ -634,6 +660,24 @@ namespace instrument
 		gliding[moduleIdx] = true;
 		bodyStale[moduleIdx] = true;
 		return true;
+	}
+
+	// The fingers cover one register of a pipe, its first harmonic apart from the next: past it the breath leaps, and they only make what
+	// is left. The same fingers play F4, F5 and F6 on a flute (Almeida, Chow, Smith & Wolfe, JASA 126, 2009).
+	void ModularVoice::leapRegister(int i, const Model &m)
+	{
+		constexpr double NEARLY = 0.95; // an octave tuned a little short is one
+		const auto &module = m.modules[i];
+		if (Flutes::natural(module) || !module.keytrack)
+			return;
+		const int times = module.geom == GEOM_CLOSED_TUBE ? 3 : 2;
+		const double way = std::log2(glideTargetF0[i] / moduleF0[i]) / std::log2(times);
+		if (std::abs(way) < NEARLY)
+			return;
+		const int leaps = static_cast<int>(std::lround(way));
+		const double ratio = std::pow(times, std::abs(leaps));
+		bodies[i].leap(static_cast<int>(std::lround(ratio)), leaps > 0, Flutes::is(module));
+		moduleF0[i] *= leaps > 0 ? ratio : 1.0 / ratio;
 	}
 
 	// One control interval of the glide: the remaining interval (in pitch) decays exponentially, like the 303's
@@ -881,11 +925,16 @@ namespace instrument
 			{
 				knobs[i].land(m.modules[i]);
 				film[i].land(m.modules[i].jet.membraneAt);
+				pulls[i].rest();
 			}
 			else
 			{
 				knobs[i].aim(m.modules[i]);
 				film[i].aim(m.modules[i].jet.membraneAt);
+				if (Reeds::is(m.modules[i]))
+					pulls[i].from(bodies[i].reedPull() - NoteScaling::pull(m.noteMaps[i], bodies[i].askedFrequency(), reedFreed[i]));
+				else
+					pulls[i].rest();
 			}
 			turning[i] = !unheard && (turning[i] || (turned >> i & 1u) != 0);
 			if ((turned >> i & 1u) != 0)
@@ -906,6 +955,8 @@ namespace instrument
 		BodyModuleParams params = m.modules[i];
 		knobs[i].apply(params);
 		params.jet.membraneAt = film[i].place();
+		params.pullLeft = pulls[i].left();
+		params.lipsFreed = reedFreed[i];
 		params.airway = params.usesMouth() ? mouths[i].air() : nullptr;
 		StepCurves::apply(moduleTouch[i], params);
 		params.stroke = strokes[i];
@@ -962,14 +1013,15 @@ namespace instrument
 			return 0.0;
 		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (courses::pulledLayout(p.stringSet) || courses::pressedLayout(p.stringSet));
 		const auto &now = handsNow[static_cast<std::size_t>(i)];
-		const bool blown = Flutes::is(p), lips = p.exciter == ExciterLips;
-		const bool ownWheel = (blown && p.blow.wheelBlows) || (lips && p.lips.wheel != lipwheels::Vibrato);
+		const bool blown = Flutes::is(p) || Reeds::is(p), lips = p.exciter == ExciterLips;
+		const bool ownWheel = (blown && (p.blow.wheelBlows || p.blow.wheelFrees)) || (lips && p.lips.wheel != lipwheels::Vibrato);
 		return (ownHand || (blown && p.blow.wheelOpens) || (lips && p.lips.wheelTightens) ? 0.0 : now.wheel * p.bendRange) + (ownWheel ? 0.0 : hands[static_cast<std::size_t>(i)].vibrato) * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}
 
 	void ModularVoice::landKnobs(int i, const Model &m)
 	{
-		bodyStale[i] |= knobs[i].land(m.modules[i]) || film[i].place() != m.modules[i].jet.membraneAt;
+		bodyStale[i] |= knobs[i].land(m.modules[i]) || film[i].place() != m.modules[i].jet.membraneAt || pulls[i].left() != 0.0;
+		pulls[i].rest();
 		film[i].land(m.modules[i].jet.membraneAt);
 	}
 
@@ -989,7 +1041,8 @@ namespace instrument
 	{
 		if (atRest[i])
 			stillBody(i);
-		bodies[i].setup(moduleParams(i, m), moduleF0[i], sampleRate, true, &m.noteMaps[i]);
+		const auto params = moduleParams(i, m);
+		bodies[i].setup(params, bodyNote(i, params), sampleRate, true, &m.noteMaps[i]);
 		bodyStale[i] = false;
 	}
 
@@ -1031,6 +1084,10 @@ namespace instrument
 			bodyStale[i] |= rested && !Drums::rests(strokes[i], handRests[i], strokeTime[i]);
 			bodyStale[i] |= knobs[i].advance(elapsed);
 			bodyStale[i] |= film[i].advance(elapsed);
+			bodyStale[i] |= pulls[i].advance(elapsed);
+			const double freed = Reeds::freed(m.modules[i], handsNow[static_cast<std::size_t>(i)]);
+			bodyStale[i] |= freed != reedFreed[i];
+			reedFreed[i] = freed;
 			auto params = moduleParams(i, m);
 			panOffset[i] = 0.0;
 			if (asleep(i))
@@ -1082,7 +1139,7 @@ namespace instrument
 			{
 				if (atRest[i])
 					stillBody(i);
-				bodies[i].setup(params, moduleF0[i], sampleRate, true, &m.noteMaps[i]);
+				bodies[i].setup(params, bodyNote(i, params), sampleRate, true, &m.noteMaps[i]);
 				bodyStale[i] = true;
 			}
 			else

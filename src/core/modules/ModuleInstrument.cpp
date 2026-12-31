@@ -4,6 +4,7 @@
 #include "core/bodies/BodyConstants.hpp"
 #include "core/drums/DrumConstants.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedKnobs.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
 #include "core/strings/StringSetConstants.hpp"
@@ -60,6 +61,8 @@ namespace instrument
 			return vocal::STYLE_ID;
 		if ((geom == GEOM_OPEN_TUBE || geom == GEOM_CLOSED_TUBE) && exciter == ExciterBlow)
 			return flutes::PARAMETER;
+		if ((geom == GEOM_CLOSED_TUBE || geom == GEOM_CONE) && exciter == ExciterReed)
+			return reeds::PARAMETER;
 		return {};
 	}
 

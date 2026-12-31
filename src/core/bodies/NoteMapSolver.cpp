@@ -10,6 +10,7 @@
 #include "grm.hpp"
 #include "core/engine/CoreConstants.hpp"
 #include "core/winds/Flutes.h"
+#include "core/winds/Reeds.h"
 #include "core/tuning/Tuning.h"
 
 namespace instrument
@@ -35,7 +36,7 @@ namespace instrument
 		if (!(ownF0 > 0.0) || !std::isfinite(ownF0))
 			throw std::domain_error("body without a fundamental");
 
-		const ScalingLaw law = Flutes::is(params) ? Flutes::scaling(params, topology.scaling()) : topology.scaling();
+		const ScalingLaw law = Flutes::is(params) ? Flutes::scaling(params, topology.scaling()) : Reeds::is(params) ? Reeds::scaling(params, topology.scaling()) : topology.scaling();
 		const DimensionScaling scaling[DIMENSIONS] = {law.size, law.thickness, law.tension};
 		const double knobs[DIMENSIONS] = {params.size, params.thickness, params.tension};
 		double guess[DIMENSIONS] = {knobs[0], knobs[1], knobs[2]};

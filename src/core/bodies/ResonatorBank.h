@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <utility>
+#include "core/bodies/ModeTail.h"
 #include "core/engine/CoreConstants.hpp"
 #include "core/strings/JawariContact.h"
 #include "models/bodies/BodyModuleParams.hpp"
@@ -52,11 +53,16 @@ namespace instrument
 		double meend() const { return builtMeend; }
 		double bend() const { return builtBend; } // likewise, BodyModuleParams::bend
 		double playedFrequency() const { return builtFrequency; }
+		double reedPull() const { return builtPull; }		 // semitones, NoteScaling::pull as it sounds
+		double askedFrequency() const { return askedHz; } // the note before it
 		bool undamped() const;
 		void acceptMotion(int order, double x, double v, double dt);
 		double bridgeForce() const;
 		double bridgeWeight() const { return grip * grip * terminationWeight; }
 		void hold(double share) { grip = share; } // the bridge: less and less as the sound fades, or its push would stop at once
+		// The breath leaps to another register of the pipe, which speaks that many times higher from its next setup, or lower: what swings at a
+		// pitch the new note has too goes on as one of its own.
+		void leap(int times, bool up, bool keepsDown);
 		void soften(double by);					  // the whole motion, for a microphone that is brought nearer or set further
 		void moveBridge(double distance);
 		// What the string gave back to the bridge by touching it since the last call (N s): the tension at its end is only
@@ -110,7 +116,7 @@ namespace instrument
 	private:
 		int builtGeom = GEOM_OFF;
 		double builtMeend = 0.0, builtBend = 0.0;
-		double builtFrequency = 0.0, builtThickness = 0.0;
+		double builtFrequency = 0.0, builtThickness = 0.0, builtPull = 0.0, askedHz = 0.0;
 		static void addDoublets(const ModeBuffer &in, double cents, ModeBuffer &out);
 		// The topology's modes sorted by frequency (stable, so every listening position keeps the same order),
 		// split into doublets when detuned.
@@ -126,6 +132,9 @@ namespace instrument
 			double step;	   // s, between two of its steps
 			double headRadius; // m
 		};
+		static bool holdsAir(int geom);
+		void leaveBehind(const ModeBuffer &sorted, const int (&kept)[BANK_MODE_CAPACITY], int next, int previousCount, double gain, double step);
+		double tailUnit() const { return blown && centred ? 1.0 : outputGain; } // what the sound keeps the same over a change (keepOutputContinuous)
 		enum class Heard
 		{
 			Speed,
@@ -169,9 +178,12 @@ namespace instrument
 		bool cluster = false;
 		int bells = 0;
 		bool blown = false, centred = false; // a bore with lips on it; what lips feel, of any body
+		bool leaping = false, forgets = false; // to another register; whoever blows no longer feels the one before
+		ModeTail tail;
+		bool slides = false; // what blows it moves along the bore without a step
 		int struckBell = -1;
 		double at_e[BANK_MODE_CAPACITY], at_p[BANK_MODE_CAPACITY];
-		double at_e_to[BANK_MODE_CAPACITY] = {}; // where at_e slides to, under lips
+		double at_e_to[BANK_MODE_CAPACITY] = {}; // where at_e slides to, under lips or a reed
 		double at_p_cur[BANK_MODE_CAPACITY];
 		double at_v[BANK_MODE_CAPACITY] = {}; // RawMode::at_v
 		double at_s[MODES_PER_MODULE] = {};	  // RawMode::at_s

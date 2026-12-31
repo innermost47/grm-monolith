@@ -283,6 +283,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/ParameterRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/modules/ModuleControls.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/bodies/ResonatorBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/bodies/ModeTail.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/room/RoomDSP.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/room/RoomGeometry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/room/keys/RoomKeyDesign.cpp
@@ -338,6 +339,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/FingerSlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Flutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Lips.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Reeds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/ReedTuner.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/CaneReed.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/GluedFilm.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drums/Drums.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/BowExciter.cpp

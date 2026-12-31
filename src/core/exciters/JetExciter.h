@@ -4,6 +4,7 @@
 #include <random>
 #include "core/engine/CoreConstants.hpp"
 #include "core/exciters/Exciter.h"
+#include "core/exciters/JetBand.h"
 #include "core/exciters/SustainEnvelope.h"
 #include "core/player/Player.h"
 
@@ -49,9 +50,17 @@ namespace instrument
 		// The jet's instability amplifies the fundamental and lets the harmonics pass by: two poles at the note it
 		// speaks, whose lag is a part of the travel time.
 		double listenKeep = 0.0, listenGain = 1.0, listened[2] = {};
-		double turbulence = JET_NOISE, chiff = 0.0, chiffDecay = 0.0, swing = 0.0;
-		double kick = 0.0, kickDecay = 0.0; // the first puff, before the jet finds the edge
+		JetBand band;		  // instead of them, on a pipe without holes
+		bool aims = false;	  // at a harmonic of such a pipe
+		double loose = 0.0; // the air of a jet that has not found the edge
+		double turbulence = JET_NOISE, chiff = 0.0, chiffStep = 0.0, swing = 0.0;
+		double found = 0.0, finding = 0.0; // how far the jet has found the edge: until then all of it blows into the pipe
+		double climbs = 0.0;			   // 1 as it leaps to a register, 0 once it holds it
+		double reach = 1.0;				   // its speed over the one it is going to have, while the breath comes
 		double noiseKeep = 0.0, noiseGain = 1.0, coloured = 0.0; // one-pole spectrum of unit power
+		double noiseTurn = 0.0;									 // its cutoff, radians per sample
+		void colour(double cutoff);
+		double comes(double gain); // the breath of a flute, whose pressure swells: what there is of it
 		std::minstd_rand rng;
 		Player player{EXCITER_NOISE_SEED + 4};
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};

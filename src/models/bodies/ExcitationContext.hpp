@@ -7,6 +7,7 @@
 #include "models/winds/Breathing.hpp"
 #include "models/winds/BreathPlay.hpp"
 #include "models/winds/JetDesign.hpp"
+#include "models/winds/ReedDesign.hpp"
 #include "models/winds/LipGesture.hpp"
 #include "models/drums/ShakeCadence.hpp"
 #include "models/winds/VocalPlan.hpp"
@@ -61,6 +62,11 @@ namespace instrument
 		PluckPlan pick;
 		double swing = 1.0; // of a mallet: how much faster than its key asks it comes
 		double gain = 1.0;	// of this stroke in the mix (ExciterRack)
+		bool cane = false;		 // a reed that has a weight, of an instrument of the list
+		ReedDesign reed;		 // of that instrument, as the lips hold it for this note
+		double reedEffort = 0.5; // 0 to 1, how hard it is blown
+		double reedLoad = 0.0;	 // N.s/m, what the pipe opposes to a sudden flow
+		int harmonic = 0;		 // of a pipe without holes, the one the jet aims at; 0 for any other
 
 		// Velocity a self-sustained exciter aims for (m/s): a fraction of what a strike of the same force gives
 		// this body at its peak, so a held tone sits at a playing level, not at the strike's crest.

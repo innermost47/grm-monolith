@@ -9,6 +9,7 @@
 #include "core/bodies/Bell.h"
 #include "core/winds/FingerSlide.h"
 #include "core/winds/GluedFilm.h"
+#include "core/winds/PullGlide.h"
 #include "core/drums/HeadRadiation.h"
 #include "core/engine/CoreConstants.hpp"
 #include "core/gestures/GesturePlayer.h"
@@ -93,6 +94,7 @@ namespace instrument
 		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS, or the fingers of a flute), its exciter keeps driving it
 		// and its body follows the network's note map on the way. Returns false when the module holds no note.
 		bool glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch = {}, double velocity = -1.0); // negative: as hard as the note it leaves
+		void leapRegister(int i, const Model &m); // of a pipe, towards the note it glides to
 		void releaseModule(int moduleIdx);
 		void release();
 		void sustainRelease();
@@ -244,6 +246,7 @@ namespace instrument
 		Articulators mouths[NUM_MODULES];
 		// The note a module plays, bends and tuning included (Hz).
 		double playedNote(int module, const BodyModuleParams &params) const;
+		double bodyNote(int module, const BodyModuleParams &params) const; // of the body itself, before any tuning: a pipe without holes keeps its own
 		// Gives the module the mouth it plays with, moved by `seconds`, at once for a new player. True once it has moved.
 		bool holdMouth(int module, BodyModuleParams &params, double seconds);
 		GesturePlayer moving; // the gestures of every module: one may move the knobs of another
@@ -283,6 +286,8 @@ namespace instrument
 		GlidingValue heardLeft[NUM_MODULES], heardRight[NUM_MODULES]; // the same, on their way
 		bool placed[NUM_MODULES] = {};
 		KnobGlide knobs[NUM_MODULES];
+		PullGlide pulls[NUM_MODULES];
+		double reedFreed[NUM_MODULES] = {}; // by the lips, as its pipe was last cut (BodyModuleParams::lipsFreed)
 		bool bodyStale[NUM_MODULES] = {false, false, false, false}; // set up for an LFO, or for a note it glided away from
 
 		double modOut[NUM_MODULES] = {0.0, 0.0, 0.0, 0.0};

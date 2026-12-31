@@ -55,6 +55,20 @@ namespace instrument
 		return blown * blown / (1.0 + flutes::HARDEST_BREATH * aimed(params, hand, velocity)) * std::exp2(flutes::LIP_OCTAVES * (2.0 * lips - 1.0)) * calmed(params, hand, velocity);
 	}
 
+	double Flutes::ownNote(const BodyModuleParams &params)
+	{
+		const int openEnds = params.geom == GEOM_OPEN_TUBE ? 2 : 1;
+		return SPEED_OF_SOUND / ((openEnds == 2 ? 2.0 : 4.0) * (params.size + openEnds * AirColumn::endCorrection(params.thickness)));
+	}
+
+	int Flutes::harmonic(const BodyModuleParams &params, double hz)
+	{
+		const int step = params.geom == GEOM_OPEN_TUBE ? 1 : 2;
+		const double times = std::max(1.0, hz / ownNote(params));
+		const int below = 1 + step * static_cast<int>((times - 1.0) / step), above = below + step;
+		return times * times < static_cast<double>(below) * above ? below : above; // the ear counts in ratios
+	}
+
 	double Flutes::length(const FluteSpec &spec)
 	{
 		const int openEnds = spec.geom == GEOM_OPEN_TUBE ? 2 : 1;

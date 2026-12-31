@@ -176,9 +176,23 @@ On an open or closed tube, the **Blow** page of Focus turns the pipe into a flut
 - **Hard Keys Leap** gives that leap to velocity: at 25 %, the hardest quarter of the strokes speaks a register higher, and the others stay low.
 - **Lip Opening** makes it louder or softer without a change of register: the lips let more air through, at the same speed. The pitch wheel can hold them instead of bending the note.
 - **Vibrato** is in the breath: the pressure swings, at its own rate, and settles in once a note is held.
+- **One pipe, no holes** makes a harmonic flute of it, as the fujara of Slovakia or the seljefløyte of Norway: one long pipe that never gets shorter, and each key takes the nearest of its harmonics by the breath alone. An open tube has them all, a closed one has one in two, from an octave lower.
+- The air comes first, the note after it: the pressure rises, the jet reaches the edge, and the pipe takes hold of it. **Attack** and **Chiff** shape that moment.
 - The **dizi** has its film: a thin membrane over a hole near the mouth, which the air of the pipe shakes. It rings around 4 kHz ([Luan et al. 2024](https://arxiv.org/html/2409.04853v2)) and buzzes more as it is blown harder. Any open flute can have one: **Membrane At** says where.
 - **Breath Noise** adds or removes the air around the note, from a clean tone to a windy one.
 - **Overblow** past its middle pushes the note towards the octave.
+
+### Reeds
+
+With the **Reed** exciter, a closed tube or a cone becomes a clarinet, a bass clarinet, a duduk, a crumhorn, a tenor saxophone, an oboe, a bassoon or a shehnai. Choose one on the card of the module or on its **Reed** page.
+
+- **The reed has a weight.** It follows the pipe up to its own resonance and no further. Light and stiff, it is bright; wide and slow, it is dark, and it is also the highest note there is: a duduk has no second register ([Maugeais & Dalmont 2024](https://acta-acustica.edpsciences.org/articles/aacus/full_html/2024/01/aacus240044/aacus240044.html)).
+- **Nothing is hidden**: **Reed Resonance**, **Reed Ring**, **Reed Opening**, **Reed Air**, **Reed Attack** and **Holes Cutoff** make the instrument, with the length and the bore of its pipe. Any of them can be made from any other.
+- **It stays in tune.** A reed pulls the note of its pipe down, more or less along its range. When a knob turns, the pipe is cut again for that reed, note by note, as a maker would.
+- **Tied notes an octave apart leap** from one register to the other, as the breath of a player does, through none of the notes in between. Flutes too: the same fingers play a note and its octave ([Almeida, Chow, Smith & Wolfe 2009](https://arxiv.org/abs/0903.4012)).
+- **The modulation wheel** or a **breath controller** (CC 2) blows harder, louder and brighter. Set the wheel to **Brightness** and the lips give the reed more room instead: its harmonics stand out, at the same note and nearly the same strength. The Tenor Saxophone preset does. **The pitch wheel** can bite the reed instead of bending the note: **Lip opening**, on the same page.
+- **Vibrato** is made by the jaw, and **Finger Slide** by the fingers, as on a flute.
+- **Plain reed** is the earlier model: sounds that use it are unchanged.
 
 ### Breath
 
@@ -226,7 +240,7 @@ One exciter per module, used by MIDI notes and by its sequencer track:
 * **Pluck**: the finger or plectrum pushes the body, then lets go.
 * **Bow**: rosin friction (Smith & Woodhouse 2000) solved implicitly against the body: true stick-slip at the body's pitch, sustained while the note is held.
 * **Blow**: an air jet delayed and saturated on the edge (McIntyre, Schumacher & Woodhouse 1983); hardness overblows to the octave.
-* **Reed** uses a pressure-controlled valve for clarinet-like sounds. Existing presets keep the original Reed model.
+* **Reed** is a valve that the pressure shuts. Choose an [instrument](#reeds) for a reed of cane with its own weight, or **Plain reed** for the original model.
 * **Lips**: a person sealed on the instrument, from the lungs to the lips. Two lips of flesh buzz between the air of the mouth and that of the bore, and the player tightens them by ear. Try a low held note on **Closed Tube**, or on **Cone** for a flared didgeridoo. **Breath** and **Tension** set how it is blown. The **Mouth** page shapes the air behind the lips: **Jaw**, **Tongue**, **Height**, **Lips** and **Larynx** move the same mouth as the singers', and the drone changes colour because that air leans on the lips. **Call** sings over the drone, **Pitch** sets how far above it, up to a dingo's howl four octaves higher. **Toot** jumps to the next resonance, blown hard through tight lips as on a trumpet. **P** shuts the lips while the belly pushes and the cheeks swell; they burst into the bore when it is let go, so a square LFO, a step curve or a phrase turns it into rhythm. **Nose** breathes in while the cheeks hold the sound. Lips do not buzz into a straw: a bore narrower than a trumpet's is widened to it. On a membrane, the button at the top moves on to the snares.
 * **Voice**: a singer from the lungs to the lips. The breath pushes two vocal folds apart, their tension and the draught of air bring them back, and the pulse, its closing and its breath noise come from that struggle: no pulse is played back. The folds have the masses and muscles of Titze & Story (2002), the airway the shapes Story measured (2008), and each leans on the other; on a high note the mouth opens, as a soprano's does. The Voice button of the module chooses a small **Choir**, a **Solo** singer or an **Overtone** drone, and a man, a woman or a child. A choir or solo singer slides to the note from below, drifts around it and takes a vibrato once it is settled. **Air** is what leaks behind the closed folds, **Pressed** how close they rest. **Throat** adds the folds above the vocal folds: **Squeezed** narrows the way out, as in Mongolian singing; in **Kargyraa** they are slack and close, and beat once for two pulses, an octave below the key ([Sakakibara et al.](https://acoustics.org/pressroom/httpdocs/144th/Sakakibara.htm)). On a **Vocal Tract**, the **Mouth** row moves the **Jaw**, the **Tongue** and its **Height**, the **Lips**, the **Larynx** and the **Velum**, which opens the nose, and **Harmonic** moves the tongue until the mouth rings on a harmonic of the held note (an A at 110 Hz with a 0.17 m tract works well); it can be modulated by an LFO. Choose **Legacy (0.6.0)** for the earlier choir.
 * **Shake**: stochastic grain collisions, PhISEM (Cook 1997): the grains keep hitting at their own rate while the shake fades, only softer (as in Cook's simulated maraca), from 4 seeds to a cabasa's 512 beads; each grain is a smooth Hertzian contact of a tenth of a millisecond (no white-noise steps).
@@ -394,6 +408,9 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Guzheng       | Play the white keys D, E, A, B and F#: each one is an open string. Notes between them press the lower string. Push the pitch wheel up to bend like the left hand. |
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
 | Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and push the modulation wheel until the note leaps, then let it come back. Overlap two keys to tie them; Finger Slide sets how the fingers go. |
+| Fujara, Koncovka | Pipes without a hole: only their harmonics are there. Climb slowly from the lowest one, G2 for the Fujara and C4 for the Koncovka, and tie the notes. |
+| Clarinet, Bass Clarinet, Duduk, Crumhorn, Tenor Saxophone, Oboe, Bassoon, Shehnai | Hold a key and push the modulation wheel to blow harder. Overlap two keys to tie them. Play the Bass Clarinet and the Bassoon below C4. |
+| Cave Duduk, Midnight Clarinet | Two reeds that go lower than their families. Play them below C3, slowly. |
 | Storm Flute, Giant Bamboo, Ice Flute, Paper Flute | Flutes that nobody has carved. Open the Blow page: all that makes them is there. Play Giant Bamboo and Paper Flute below C4. |
 | Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. Start transport and a tanpura joins them. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |

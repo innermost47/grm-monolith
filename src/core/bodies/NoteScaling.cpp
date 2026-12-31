@@ -156,6 +156,18 @@ namespace instrument
 		}
 	}
 
+	double NoteScaling::pull(const NoteMap &map, double frequency, double freed)
+	{
+		const double position = std::clamp(Tuning::noteOf(frequency) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0);
+		const int lower = std::min(static_cast<int>(position), NOTE_MAP_SIZE - 2);
+		const auto of = [freed](const BodyScale &note) { // the curve through its three measures
+			const double half = note.freer[0] - note.pull, whole = note.freer[1] - note.pull;
+			return note.pull + freed * ((4.0 * half - whole) + freed * (2.0 * whole - 4.0 * half));
+		};
+		const double low = of(map.notes[lower]);
+		return low + (position - lower) * (of(map.notes[lower + 1]) - low);
+	}
+
 	int NoteScaling::wireNote(double frequency)
 	{
 		const double position = std::clamp(Tuning::noteOf(frequency) - NOTE_MAP_LOWEST_NOTE, 0.0, NOTE_MAP_SIZE - 1.0);

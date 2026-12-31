@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PARAMS>
+  <PARAM id="coup_ceiling" value="0.0"/>
+  <PARAM id="coup_floor" value="0.0"/>
+  <PARAM id="coup_furnish" value="0.0"/>
+  <PARAM id="coup_room" value="50.0"/>
+  <PARAM id="coup_walls" value="0.0"/>
+  <PARAM id="m1_blow_slide" value="30.0"/>
+  <PARAM id="m1_blow_vibrato" value="10.0"/>
+  <PARAM id="m1_blow_vibrato_delay" value="800.0"/>
+  <PARAM id="m1_blow_vibrato_rate" value="4.0"/>
+  <PARAM id="m1_blow_wheel" value="1.0"/>
+  <PARAM id="m1_distance" value="1.5"/>
+  <PARAM id="m1_exciter" value="3.0"/>
+  <PARAM id="m1_flute" value="3.0"/>
+  <PARAM id="m1_force" value="12.0"/>
+  <PARAM id="m1_geom" value="6.0"/>
+  <PARAM id="m1_hardness" value="0.5"/>
+  <PARAM id="m1_jet_attack" value="35.0"/>
+  <PARAM id="m1_jet_chiff" value="2.6"/>
+  <PARAM id="m1_jet_edge" value="0.65"/>
+  <PARAM id="m1_jet_film" value="0.0"/>
+  <PARAM id="m1_jet_height" value="1.2"/>
+  <PARAM id="m1_jet_length" value="7.0"/>
+  <PARAM id="m1_jet_natural" value="1.0"/>
+  <PARAM id="m1_jet_noise" value="0.5"/>
+  <PARAM id="m1_jet_offset" value="0.15"/>
+  <PARAM id="m1_jet_pipes" value="0.0"/>
+  <PARAM id="m1_key_spread" value="0.0"/>
+  <PARAM id="m1_keytrack" value="1.0"/>
+  <PARAM id="m1_out_mix" value="1.0"/>
+  <PARAM id="m1_pickup" value="0.01"/>
+  <PARAM id="m1_pos" value="0.01"/>
+  <PARAM id="m1_shape" value="0.5"/>
+  <PARAM id="m1_size" value="1.7303947753187041"/>
+  <PARAM id="m1_thickness" value="0.016"/>
+  <PARAM id="m1_voicing" value="2.0"/>
+  <PARAM id="m2_geom" value="0.0"/>
+  <PARAM id="m3_geom" value="0.0"/>
+  <PARAM id="m4_geom" value="0.0"/>
+</PARAMS>

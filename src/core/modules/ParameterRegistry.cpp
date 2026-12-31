@@ -10,6 +10,8 @@
 #include "core/feel/answer/TimingConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedConstants.hpp"
+#include "core/winds/ReedKnobs.hpp"
 #include "core/winds/LipWheels.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/mix/InputConstants.hpp"
@@ -244,6 +246,25 @@ namespace instrument
 				p.push_back(ParamDef::Menu(prefix + lipwheels::PITCH_WHEEL_ID, "Lips Pitch Wheel", {std::begin(lipwheels::PITCH_WHEELS), std::end(lipwheels::PITCH_WHEELS)}, 1));
 				p.push_back(ParamDef::Float(prefix + touch::WEIGHT_ID, "Key Weight", -100.0f, 100.0f, 0.0f, "%"));
 			}
+		}
+
+		// What a reed instrument is made of, beside its pipe; and the flute that has no hole.
+		void addReeds(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Menu(prefix + reeds::PARAMETER, "Reed Instrument", {std::begin(reeds::NAMES), std::end(reeds::NAMES)}));
+				for (const auto &knob : reeds::REED)
+					addKnob(p, prefix, knob);
+				p.push_back(ParamDef::Bool(prefix + flutes::NATURAL_ID, "One Pipe, Its Harmonics", false));
+			}
+		}
+
+		void addReedWheels(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Menu(ParameterRegistry::modulePrefix(i) + reeds::WHEEL_ID, "Reed Modulation Wheel", {std::begin(reeds::WHEELS), std::end(reeds::WHEELS)}, reeds::Breath));
 		}
 
 		void addPadBlows(std::vector<ParamDef> &p)
@@ -731,6 +752,8 @@ namespace instrument
 			}
 			addBreath(p);
 			addTouch(p);
+			addReeds(p);
+			addReedWheels(p);
 			return p;
 		}();
 

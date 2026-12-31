@@ -5,6 +5,7 @@
 #include <cmath>
 #include "core/engine/CoreConstants.hpp"
 #include "core/bodies/topologies/AirColumn.h"
+#include "core/winds/Reeds.h"
 
 namespace instrument
 {
@@ -20,6 +21,8 @@ namespace instrument
 		const double taper = MIN_TAPER + (MAX_TAPER - MIN_TAPER) * p.shape;
 		return p.exciter == ExciterLips ? std::clamp(LIPS_NARROWEST_BORE / p.thickness, taper, MAX_TAPER) : taper;
 	}
+
+	double ConeTopology::shapeOf(double taper) { return (taper - MIN_TAPER) / (MAX_TAPER - MIN_TAPER); }
 
 	// Distance from the virtual apex to the narrow end, over the cone length: x1 / L = tau / (1 - tau).
 	double ConeTopology::apexRatio(const BodyModuleParams &p)
@@ -49,6 +52,8 @@ namespace instrument
 	double ConeTopology::fundamental(const BodyModuleParams &p) const
 	{
 		const double length = p.size + AirColumn::endCorrection(p.thickness);
+		if (Reeds::is(p))
+			return SPEED_OF_SOUND * (1.0 - taper(p)) / (2.0 * length);
 		return SPEED_OF_SOUND * root(1, apexRatio(p)) / (2.0 * PI * length);
 	}
 
@@ -57,8 +62,27 @@ namespace instrument
 		return AirColumn::impedance(p.thickness);
 	}
 
+	// From its tip to its wide end, R: p = sin(kr) / r, k = n pi / R. The reed sits at r1: brought back to the section it has there, the
+	// cone answers as a cylinder of the length R that is blown at the share r1 / R of it (Ollivier, Dalmont & Kergomard, "Idealized models of reed
+	// woodwinds", Acta Acustica 90, 2004).
+	double ConeTopology::completeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes)
+	{
+		const double seat = taper(p), whole = SPEED_OF_SOUND / (2.0 * f0);
+		const double at = seat + (1.0 - seat) * p.pos, heard = seat + (1.0 - seat) * p.pickup;
+		for (int n = 1; n <= AirColumn::modes(p); ++n)
+		{
+			const double f = n * f0;
+			if (f >= modes.upperHz)
+				break;
+			modes.push({f, SQRT2 * std::sin(n * PI * at) * seat / at, SQRT2 * std::cos(n * PI * heard) * AirColumn::radiated(p, f), AirColumn::decay(p, f, whole)});
+		}
+		return AirColumn::mass(seat * p.thickness, whole);
+	}
+
 	double ConeTopology::computeModes(const BodyModuleParams &p, double f0, ModeBuffer &modes) const
 	{
+		if (Reeds::is(p))
+			return completeModes(p, f0, modes);
 		const double apex = apexRatio(p);
 		const double first = root(1, apex);
 		const bool blown = p.exciter == ExciterLips;

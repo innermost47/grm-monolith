@@ -6,23 +6,70 @@
 #include "core/player/BreathConstants.hpp"
 #include <limits>
 #include "core/engine/CoreConstants.hpp"
+#include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedConstants.hpp"
 
 namespace instrument
 {
 	void ReedExciter::noteOn(const ExcitationContext &c)
 	{
 		player.take(c.singer, breath::FULL, c.sampleRate);
+		turn = 0.0;
+		since = played = 0;
 		update(c);
 		lastVelocity = 0.0;
-		envelope.start(REED_ATTACK_SECONDS, REED_RELEASE_SECONDS, c.sampleRate);
+		if (weighs)
+		{
+			gamma = gammaGoal;
+			velocityScale = scaleGoal;
+			glide = 1.0 - std::exp(-1.0 / (reeds::GLIDE * c.sampleRate));
+			cane.rest(lips, c.sampleRate);
+		}
+		envelope.start(weighs ? c.reed.attack : REED_ATTACK_SECONDS, REED_RELEASE_SECONDS, c.sampleRate);
+	}
+
+	void ReedExciter::hold(const ExcitationContext &c)
+	{
+		// The jaw makes the vibrato: it bites and lets go, and pitch, loudness and brightness follow together.
+		turn = std::fmod(turn + c.blow.vibratoRate * since / c.sampleRate, 1.0);
+		since = 0;
+		const double comes = std::clamp((played / c.sampleRate - c.blow.vibratoDelay) / flutes::VIBRATO_COMES, 0.0, 1.0);
+		const double bite = reeds::VIBRATO_BITE * c.blow.vibrato * comes * std::sin(2.0 * PI * turn);
+		lips = c.reed;
+		lips.opening *= std::exp2(-reeds::BITE_OCTAVES * bite);
+		lips.resonance *= std::exp2(reeds::BITE_STIFFENS * bite);
+		cane.hold(lips, c.sampleRate);
+		const double blowing = std::clamp(c.reedEffort, 0.0, 1.0);
+		// Half of a breath controller is the breath the note asks for; under it the reed falls silent when nothing makes it speak any more.
+		gammaGoal = blowing > 0.0 ? reeds::SOFTEST + (reeds::LOUDEST - reeds::SOFTEST) * std::sqrt(blowing) : 0.0;
+		// The bank plays a light body lower, down to a mass where it stops: a pipe smaller than that must not be blown any faster.
+		const double seen = std::min(1.0, c.modalMass / (OUTPUT_GAIN_MIN * OUTPUT_REFERENCE_MASS));
+		scaleGoal = std::max(seen * c.velocityOf(c.force, 1.0) * reeds::LEVEL * (reeds::SOFT_SWING + (1.0 - reeds::SOFT_SWING) * blowing), 1e-12);
+		load = c.reedLoad;
+		follow(c, seen);
+	}
+
+	// Its air has already been given the speeds that keep the sound where it was (ResonatorBank): the pressure on the reed is read, and its flow
+	// sent, on the scale of the new pipe at once. Only what the player does glides.
+	void ReedExciter::follow(const ExcitationContext &c, double seen)
+	{
+		const double scale = seen / c.modalMass;
+		if (played > 0)
+			velocityScale *= scale / massScale;
+		massScale = scale;
 	}
 
 	void ReedExciter::update(const ExcitationContext &c)
 	{
-		const double blowing = c.effort();
+		weighs = c.cane;
+		if (weighs)
+			hold(c);
+		const double blowing = weighs ? c.reedEffort : c.effort();
 		const auto between = [blowing](const double (&ends)[2]) { return ends[0] + (ends[1] - ends[0]) * blowing; };
 		player.breathe(c.breathing, c.bars);
 		player.blow(between(breath::REED_PRESSURE), between(breath::REED_FLOW));
+		if (weighs)
+			return;
 		gamma = REED_GAMMA_MIN + (REED_GAMMA_MAX - REED_GAMMA_MIN) * std::sqrt(blowing);
 		zeta = REED_ZETA_MIN + (REED_ZETA_MAX - REED_ZETA_MIN) * std::clamp(c.hardness, 0.0, 1.0);
 		velocityScale = std::max(c.targetVelocity() * REED_LEVEL_CALIBRATION, 1e-12);
@@ -72,14 +119,26 @@ namespace instrument
 		return p;
 	}
 
+	double ReedExciter::blow(const DrivePoint &point, double gain)
+	{
+		gamma += glide * (gammaGoal - gamma);
+		velocityScale += glide * (scaleGoal - velocityScale);
+		const double swells = gain * gain * (3.0 - 2.0 * gain);
+		return load * velocityScale * cane.next(gamma * swells * player.blown(), point.freeVelocity / velocityScale, std::max(point.admittance, 0.0) * load);
+	}
+
 	double ReedExciter::next(const DrivePoint &point)
 	{
+		++since;
+		++played;
 		const double gain = envelope.next();
 		if (gain <= 0.0)
 		{
 			player.rest();
 			return 0.0;
 		}
+		if (weighs)
+			return blow(point, gain);
 		const double g = gamma * gain * player.blown();
 		// The body's velocity after this sample is v_free + Y F, with F = drive u: in target velocities,
 		// p = p0 + k u(p).

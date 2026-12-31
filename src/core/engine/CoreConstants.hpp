@@ -208,7 +208,7 @@ namespace instrument
 	constexpr double DB_PER_AMPLITUDE_DECADE = 20.0;
 
 	// ---- Resonator bank ------------------------------------------------------------
-	constexpr double MODE_NYQUIST_RATIO = 0.45;
+	constexpr double MODE_NYQUIST_RATIO = 0.45, MODE_LEAVES_RATIO = 0.42; // of the sample rate: 20.2 kHz at 48 kHz
 	constexpr double MODE_BASE_DAMPING = 1.0; // 1/s, supports and air
 	constexpr double MIN_DAMPED_OMEGA_SQUARED = 1e-6;
 	constexpr double PICKUP_SMOOTHING = 0.005;

@@ -47,6 +47,7 @@ namespace
 		{"bells", {{"geom", GEOM_BELL}, {"exciter", ExciterShake}, {"keytrack", 0.0f}}},
 		{"flute", {{"geom", GEOM_OPEN_TUBE}, {"exciter", ExciterBlow}, {"keytrack", 1.0f}}},
 		{"flute with a mouth", {{"flute", FluteDizi}, {"blow_vibrato", 10.0f}}},
+		{"reed", {{"geom", GEOM_CLOSED_TUBE}, {"exciter", ExciterReed}, {"reed", ReedDuduk}, {"blow_vibrato", 10.0f}}},
 		{"horn", {{"geom", GEOM_CONE}, {"exciter", ExciterLips}}},
 		{"singer", {{"geom", GEOM_VOCAL_TRACT}, {"exciter", ExciterVoice}, {"voice_style", 2.0f}}},
 	};

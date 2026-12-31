@@ -12,6 +12,10 @@
 #include "core/modules/ParameterRegistry.h"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedConstants.hpp"
+#include "core/winds/ReedKnobs.hpp"
+#include "core/winds/Reeds.h"
+#include "core/bodies/topologies/ConeTopology.h"
 #include "core/piano/HammerConstants.hpp"
 #include "core/winds/Flutes.h"
 #include "core/drums/JingleConstants.hpp"
@@ -63,6 +67,8 @@ namespace instrument
 			bells(knobs, choice);
 		else if (suffix == flutes::PARAMETER)
 			flute(knobs, choice);
+		else if (suffix == reeds::PARAMETER)
+			reed(knobs, choice);
 	}
 
 	// The piano of a sound saved before its strings had a name, once it is given another body or matter: the same strings, which can
@@ -249,6 +255,32 @@ namespace instrument
 		for (const auto &knob : flutes::JET)
 			knobs.set(knob.id, spec.jet.*knob.value * knob.shown);
 		knobs.set(flutes::PIPES_ID, spec.jet.pipes);
+		knobs.set(flutes::NATURAL_ID, 0.0);
+		breath(knobs);
+	}
+
+	void InstrumentBuilder::reed(const KnobWriter &knobs, int id)
+	{
+		const auto &spec = reeds::SPECS[id];
+		knobs.set("geom", spec.geom);
+		knobs.set("exciter", ExciterReed);
+		knobs.set("keytrack", 1.0);
+		knobs.set("size", Reeds::length(spec));
+		knobs.set("thickness", spec.bore);
+		knobs.set("shape", spec.geom == GEOM_CONE ? ConeTopology::shapeOf(Reeds::taper(spec)) : 0.0);
+		knobs.set("pos", 0.0);
+		knobs.set("pickup", 1.0);
+		knobs.set("force", reeds::FORCE);
+		knobs.set("hardness", 0.5);
+		knobs.set("pitch", 0.0);
+		for (const auto &knob : reeds::REED)
+			knobs.set(knob.id, spec.reed.*knob.value * knob.shown);
+		knobs.set(reeds::WHEEL_ID, reeds::Breath);
+		breath(knobs);
+	}
+
+	void InstrumentBuilder::breath(const KnobWriter &knobs)
+	{
 		for (const auto &knob : flutes::PLAY)
 			knobs.set(knob.id, BreathPlay{}.*knob.value * knob.shown);
 		knobs.set(flutes::SLIDE.id, BreathPlay{}.slide * flutes::SLIDE.shown);

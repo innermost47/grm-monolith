@@ -16,5 +16,7 @@ namespace instrument
 		double open = 0.0;	  // Hz, of the string a finger stops to play it; 0 when the string sounds whole
 		WireLoss loss;		  // of the measured wire, unknown for a wound or a nylon string
 		int string = -1;	  // the one of its set that plays it, from the bass; -1 without a set
+		double pull = 0.0;	  // semitones, how far a reed drags the note from the resonance of its pipe (ReedTuner)
+		double freer[2] = {};  // and with the lips halfway to, then at the most room the wheel gives it
 	};
 }

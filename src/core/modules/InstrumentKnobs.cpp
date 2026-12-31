@@ -10,6 +10,7 @@
 #include "core/engine/CoreConstants.hpp"
 #include "core/drums/DrumConstants.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedKnobs.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/midi/KeyRangeConstants.hpp"
 #include "core/mix/MixerConstants.hpp"
@@ -121,7 +122,7 @@ namespace instrument
 	unsigned InstrumentKnobs::picked(const std::vector<float> &before, const std::vector<float> &after)
 	{
 		static const std::string lists[] = {"geom", "material", "exciter", "string_set", "string_bridge", body::KIND_ID, body::WOOD_ID, body::CARRIER_ID, courses::MATTER_ID,
-											drums::PARAMETER, jingles::PARAMETER, flutes::PARAMETER, vocal::STYLE_ID, vocal::SINGER_ID};
+											drums::PARAMETER, jingles::PARAMETER, flutes::PARAMETER, reeds::PARAMETER, vocal::STYLE_ID, vocal::SINGER_ID};
 		static const auto all = placesOf(lists);
 		unsigned found = 0;
 		if (before.size() == after.size())

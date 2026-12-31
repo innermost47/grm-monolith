@@ -76,7 +76,12 @@ target_sources(GrmMonolithTests PRIVATE
     cases/winds/BreathPlayTest.cpp
     cases/winds/FingerSlideTest.cpp
     cases/winds/LipWheelsTest.cpp
+    cases/winds/FluteAttackTest.cpp
+    cases/winds/HarmonicFluteTest.cpp
     cases/winds/FluteTest.cpp
+    cases/winds/ReedInstrumentsTest.cpp
+    cases/winds/ReedBrightnessTest.cpp
+    cases/winds/WindLeapTest.cpp
     cases/room/PresetRoomTest.cpp
     cases/modules/ModulePowerTest.cpp
     cases/mix/MixerChannelsTest.cpp
@@ -145,6 +150,7 @@ target_sources(GrmMonolithTests PRIVATE
     support/stage/FakeParameterSource.cpp
     support/render/GoldenStore.cpp
     support/stage/Flutist.cpp
+    support/stage/ReedPlayer.cpp
     support/stage/HeldNote.cpp
     support/stage/LegacySession.cpp
     support/stage/LightRig.cpp

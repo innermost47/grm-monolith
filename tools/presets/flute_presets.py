@@ -71,6 +71,10 @@ if __name__ == "__main__":
         "Ice Flute": flute("Concert flute", **pipe(67, 0.0065), shape=0.3, jet_noise=0.05, jet_edge=0.45, jet_offset=0.05, jet_chiff=0.2, jet_attack=90.0, **fingers(10), **vibrato(6, 6.4, 250)),
         # A bass with the film of a dizi, in the middle of its pipe.
         "Paper Flute": flute("Dizi", **pipe(52, 0.012), jet_film=500.0 * pipe(52, 0.012)["size"], jet_length=10.0, jet_edge=1.6, jet_attack=55.0, blow_lips=0.58, **fingers(60), **vibrato(15, 4.4, 600)),
+        # One pipe without a hole, played on its harmonics alone. A fujara is some 55 times longer than it is wide (Flutopedia); in G, 1.7 m.
+        "Fujara": flute("Native American flute", **pipe(43, 0.016), jet_natural=1, jet_length=7.0, jet_noise=0.5, jet_chiff=2.6, jet_attack=35.0, **fingers(30), **vibrato(10, 4.0, 800)),
+        # The small one of the shepherds, in C.
+        "Koncovka": flute("Alto recorder", **pipe(60, 0.0085), jet_natural=1, jet_noise=0.3, jet_chiff=2.2, **fingers(20), **vibrato(6, 5.0, 600)),
     }
     assert math.isclose(flute("Pan flute")["size"], 0.2148, rel_tol=0.02)
     for name, module in presets.items():

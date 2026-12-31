@@ -28,7 +28,7 @@ namespace instrument
 			const double f = (2.0 * n - 1.0) * f0;
 			if (f >= modes.upperHz)
 				break;
-			modes.push({f, SQRT2 * std::cos(k * p.pos), SQRT2 * std::sin(k * p.pickup), AirColumn::decay(p, f, SPEED_OF_SOUND / (4.0 * f0))});
+			modes.push({f, SQRT2 * std::cos(k * p.pos), SQRT2 * std::sin(k * p.pickup) * AirColumn::radiated(p, f), AirColumn::decay(p, f, SPEED_OF_SOUND / (4.0 * f0))});
 		}
 		return AirColumn::mass(p.thickness, SPEED_OF_SOUND / (4.0 * f0));
 	}

@@ -5,6 +5,8 @@
 #include "core/strings/bridge/StringBridgeConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/Flutes.h"
+#include "core/winds/ReedKnobs.hpp"
+#include "core/winds/Reeds.h"
 #include "core/winds/MouthConstants.hpp"
 #include "models/drums/DrumId.hpp"
 #include "models/drums/DrumPad.hpp"
@@ -120,8 +122,14 @@ namespace instrument
 		if (suffix.rfind(flutes::JET_PREFIX, 0) == 0 || suffix.rfind(flutes::PLAY_PREFIX, 0) == 0)
 		{
 			const bool ofVibrato = suffix != flutes::VIBRATO_ID && suffix.rfind(flutes::VIBRATO_ID, 0) == 0;
-			v.heard = Flutes::is(geom, e, context.flute) && (suffix != flutes::FILM_ID || geom == GEOM_OPEN_TUBE) &&
-				(suffix != flutes::PIPES_ID || keytrack) && (!ofVibrato || context.vibrato);
+			const bool ofFlutes = suffix.rfind(flutes::JET_PREFIX, 0) == 0 || suffix == flutes::LEAP_ID || suffix == flutes::WHEEL_ID || suffix == flutes::PLAY[0].id;
+			v.heard = (Flutes::is(geom, e, context.flute) || (!ofFlutes && Reeds::is(geom, e, context.reed))) && (suffix != flutes::FILM_ID || geom == GEOM_OPEN_TUBE) &&
+				(suffix != flutes::NATURAL_ID || keytrack) && (suffix != flutes::PIPES_ID || (keytrack && !context.natural)) && (!ofVibrato || context.vibrato);
+			return v;
+		}
+		if (suffix.rfind(reeds::PREFIX, 0) == 0)
+		{
+			v.heard = Reeds::is(geom, e, context.reed);
 			return v;
 		}
 		const bool air = isAirColumn(geom);

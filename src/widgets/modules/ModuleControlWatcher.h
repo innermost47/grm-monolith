@@ -40,6 +40,7 @@ public:
 	bool playsItself() const; // a tanpura alone does
 	bool blows() const;		  // its player has lungs
 	bool isPipe() const;	  // a flute or an organ pipe
+	bool isReed() const;	  // a pipe or a cone blown through a reed
 	// Whether its keys play notes: a drum answers each of them with a stroke, and a tanpura alone plays itself.
 	bool choosesVoicing() const;
 	// What is heard of a way to share its notes: the strings that some ask for may not be there, or take one note each.

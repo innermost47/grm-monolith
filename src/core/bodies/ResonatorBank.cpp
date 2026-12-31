@@ -11,6 +11,7 @@
 #include "core/piano/PianoUnison.h"
 #include "core/piano/DamperConstants.hpp"
 #include "core/drums/Drums.h"
+#include "core/winds/Reeds.h"
 #include "core/drums/JingleCluster.h"
 #include "core/bodies/topologies/AirColumn.h"
 #include "core/bodies/topologies/TopologyRegistry.h"
@@ -22,7 +23,15 @@ namespace instrument
 	{
 		constexpr double HEARD_BY_BODY = 0.5;			  // from that share of what a body sends, a string is heard by it more than by itself
 		constexpr double UNSEEN = 1e-16;				  // mean square under which a mode sends no light
+		constexpr int NOBODY = MAX_RAW_MODES;			  // the place of what has none in the next body
 		constexpr double PUSHING_FROM = 2.0 * PI * 1000.0; // rad/s, where a source that pushes the air is as loud as one that moves it
+
+		// 1 for a mode in the band, down to 0 at its end.
+		double leaving(double frequency, double sampleRate)
+		{
+			const double left = std::clamp((MODE_NYQUIST_RATIO - frequency / sampleRate) / (MODE_NYQUIST_RATIO - MODE_LEAVES_RATIO), 0.0, 1.0);
+			return left * left * (3.0 - 2.0 * left);
+		}
 	}
 
 	double ResonatorBank::gainForMass(double effectiveMass)
@@ -46,6 +55,8 @@ namespace instrument
 		leansOnBody = false;
 		bridgePush = 0.0;
 		jawari.reset();
+		tail.clear();
+		leaping = false;
 		contactCount = 0;
 		for (auto &r : contactResidual)
 			r = ContactResidual{};
@@ -169,6 +180,7 @@ namespace instrument
 			reset();
 
 		const bool leaning = leansOnBody;
+		const bool held = keepState && holdsAir(builtGeom) && holdsAir(knobs.geom);
 		builtGeom = knobs.geom;
 		terminationCount = 0;
 		terminationWeight = 0.0;
@@ -185,7 +197,10 @@ namespace instrument
 		const bool vocalSource = knobs.geom == GEOM_VOCAL_TRACT && knobs.exciter == ExciterVoice
 			&& knobs.vocal.style != vocal::Legacy;
 		const double baseF0 = keytracked || vocalSource ? noteF0 : topology->fundamental(knobs);
-		const double pull = keytracked ? knobs.lipPull() : 0.0;
+		const bool cane = keytracked && noteMap != nullptr && Reeds::is(knobs);
+		askedHz = baseF0 * std::exp2(knobs.pitchOffset / SEMITONES_PER_OCTAVE);
+		const double pull = cane ? NoteScaling::pull(*noteMap, askedHz, knobs.lipsFreed) + knobs.pullLeft : keytracked ? knobs.lipPull() : 0.0;
+		builtPull = cane ? pull : 0.0;
 		double f0 = baseF0 * std::pow(2.0, (knobs.pitchOffset - pull) / SEMITONES_PER_OCTAVE);
 		// The solver scales dimensions by the interval from the body's own pitch. A geometry LFO
 		// moves that origin, so read the equivalent interval without changing the played frequency.
@@ -196,6 +211,7 @@ namespace instrument
 			p = NoteScaling::pulled(knobs, *noteMap, f0, ownF0 > 0.0 && noteMap->referenceF0 > 0.0 ? noteMap->referenceF0 / ownF0 : 1.0);
 		}
 		NoteScaling::bend(p, noteMap, f0);
+		Reeds::seat(knobs, p);
 		builtMeend = knobs.meend;
 		builtBend = knobs.bend;
 		builtFrequency = f0;
@@ -253,9 +269,11 @@ namespace instrument
 		surfaceArea = topology->surfaceArea(p, f0);
 		outputGain = gainForMass(mass * p.piano.gainRatio);
 
+		const double tailGain = blown && centred ? 1.0 : previousGain;
 		blown = AirColumn::modes(p) > MODES_PER_MODULE;
-		const bool leaned = keepState && centred;
+		const bool slid = keepState && slides;
 		centred = p.exciter == ExciterLips;
+		slides = centred || Reeds::is(p);
 		const double dt = 1.0 / (sr * steps);
 		const double lowest = sorted.count > 0 ? sorted.items[0].f : 1.0;
 		lowestFrequency = lowest;
@@ -286,15 +304,20 @@ namespace instrument
 		for (int index = 0; index < sorted.count && newCount < budget && sorted.items[index].f < MODE_NYQUIST_RATIO * sr * steps; ++index)
 			if (sorted.items[index].f > 0.0)
 				kept[newCount++] = index;
+		if (held && courseSize == 1 && before.step == dt)
+			leaveBehind(sorted, kept, newCount, previousCount, tailGain, dt);
 		followKin(sorted, kept, newCount, previousCount, before);
+		leaping = forgets = false;
 		for (int k = 0; k < newCount; ++k)
 		{
 			const RawMode &r = sorted.items[kept[k]];
 			const bool silent = r.f >= heardHz;
 			if (!silent)
 				heard = k + 1;
-			at_e_to[k] = pressureDriven ? r.at_v : r.at_e;
-			if (!(leaned && centred) || k >= previousCount)
+			// A mouth that shrinks sends its formants up, one after the other: each has left before the band ends, over what anyone hears.
+			const double edge = p.geom == GEOM_VOCAL_TRACT ? leaving(r.f, sr) : 1.0;
+			at_e_to[k] = edge * (pressureDriven ? r.at_v : r.at_e);
+			if (!(slid && slides) || k >= previousCount)
 				at_e[k] = at_e_to[k];
 			if (k < MODES_PER_MODULE)
 			{
@@ -303,7 +326,7 @@ namespace instrument
 				at_s[k] = r.at_s;
 			}
 			at_v[k] = r.at_v;
-			at_p[k] = silent ? 0.0 : r.at_p;
+			at_p[k] = silent ? 0.0 : edge * r.at_p;
 			if (!keepState || (piano && k >= previousCount))
 				at_p_cur[k] = at_p[k];
 			steadyPickup &= at_p_cur[k] == at_p[k];
@@ -410,7 +433,7 @@ namespace instrument
 		else
 			unsentVelocity *= previousGain / outputGain; // heard as before too
 		if (keepState)
-			keepOutputContinuous(previousCount, before, dt, blown ? 1.0 : previousGain / outputGain,
+			keepOutputContinuous(previousCount, before, dt, blown && centred ? 1.0 : previousGain / outputGain, // a bore with lips on it is heard through its bell
 								 leaning && leansOnBody && noteMap->listen > HEARD_BY_BODY ? Heard::Push : headRadius > 0.0 && before.headRadius > 0.0 ? Heard::Acceleration : Heard::Speed);
 	}
 
@@ -449,6 +472,42 @@ namespace instrument
 		contactResidualAdmittance = contactCount > 0 ? density * contactShape / (span * contactCount * 4.0 * mass) : 0.0;
 	}
 
+	bool ResonatorBank::holdsAir(int geom) { return isAirColumn(geom) || geom == GEOM_VOCAL_TRACT; }
+
+	void ResonatorBank::leap(int times, bool up, bool keepsDown)
+	{
+		if (!isAirColumn(builtGeom) || times < 2)
+			return;
+		const int step = builtGeom == GEOM_CLOSED_TUBE ? 2 : 1; // a closed tube has one harmonic in two
+		for (int k = 0; k < count; ++k)
+		{
+			if (kin[k] >= NOBODY)
+				continue;
+			const int harmonic = 1 + step * kin[k];
+			const bool goesOn = up ? harmonic % times == 0 : keepsDown;
+			kin[k] = static_cast<short>(goesOn ? std::min(NOBODY, ((up ? harmonic / times : harmonic * times) - 1) / step) : NOBODY);
+		}
+		leaping = true;
+		forgets = up || !keepsDown;
+	}
+
+	// What the new bank has no place for.
+	void ResonatorBank::leaveBehind(const ModeBuffer &sorted, const int (&kept)[BANK_MODE_CAPACITY], int next, int previousCount, double gain, double step)
+	{
+		bool there[NOBODY + 1] = {};
+		for (int k = 0; k < next; ++k)
+			there[sorted.items[kept[k]].kin] = true;
+		there[NOBODY] = false;
+		for (int k = 0; k < previousCount; ++k)
+			if (!there[kin[k]] && (q[k] != 0.0 || q1[k] != 0.0))
+			{
+				// What is left of a register rings. A mode that has climbed out of the band was not: far over what plays it, it leaned on it, and
+				// let go from there it would ring ten times as loud. Only its speed goes on.
+				const double leant = leaping ? 0.0 : q[k];
+				tail.take({a1[k], a2[k], q[k] - leant, q1[k] - leant, gain * at_p_cur[k], forgets ? 0.0 : gain * at_e[k], gain * at_v[k]}, step);
+			}
+	}
+
 	void ResonatorBank::followKin(const ModeBuffer &sorted, const int (&kept)[BANK_MODE_CAPACITY], int next, int &previousCount, Turn &before)
 	{
 		bool same = true;
@@ -460,7 +519,7 @@ namespace instrument
 		if (!same)
 		{
 			// Where each vibration was in the bank: whole, then its two halves.
-			constexpr int NOWHERE = -1, PLACES = MAX_RAW_MODES + 1;
+			constexpr int NOWHERE = -1, PLACES = NOBODY + 1;
 			short was[PLACES][3];
 			std::fill_n(&was[0][0], PLACES * 3, static_cast<short>(NOWHERE));
 			for (int k = 0; k < previousCount; ++k)
@@ -497,6 +556,11 @@ namespace instrument
 				else
 					moved[k] = {0.0, 0.0, 0.0, 0.0, mode.at_p, pressureDriven ? mode.at_v : mode.at_e, 0.0, 0.0};
 			}
+			// The same swing, seen from a pipe whose open end answers the other way round: the sound goes on, the breath turns with it.
+			for (int k = 0; leaping && k < next; ++k)
+				if (moved[k].at_p * sorted.items[kept[k]].at_p < 0.0)
+					for (double *each : {&moved[k].q, &moved[k].q1, &moved[k].at_p})
+						*each = -*each;
 			for (int k = 0; k < next; ++k)
 			{
 				q[k] = moved[k].q;
@@ -618,7 +682,7 @@ namespace instrument
 
 	double ResonatorBank::volumeDisplacement() const { return surfaceArea * airSqueeze(); }
 
-	double ResonatorBank::airSqueeze() const { return ModalKernels::get().dot(count, at_v, q); }
+	double ResonatorBank::airSqueeze() const { return ModalKernels::get().dot(count, at_v, q) + tail.squeezed() / tailUnit(); }
 
 	double ResonatorBank::shine(ModuleLight &light, double dt, const SoundPath &path, bool pushes) const
 	{
@@ -659,7 +723,7 @@ namespace instrument
 			// Over the two samples around this one, a force gives the modes exactly the work it does: lips and a bore that lean
 			// hard on each other never make energy between them.
 			const double share = centred ? 0.5 : 1.0;
-			point.freeVelocity = share * (felt.moved + (centred ? felt.came * steps : 0.0)) / dt;
+			point.freeVelocity = share * (felt.moved + (centred ? felt.came * steps : 0.0)) / dt + tail.felt() / tailUnit();
 			point.admittance = share * felt.yields / dt;
 			return point;
 		}
@@ -819,7 +883,8 @@ namespace instrument
 			v_p += r.output * contactResidualAdmittance;
 		}
 
-		return v_p * outputGain;
+		tail.step();
+		return (v_p + tail.heard() / tailUnit()) * outputGain;
 	}
 
 	// One step of every mode under forces that last the whole sample (dt): what it adds to the velocity heard over it.
@@ -841,9 +906,9 @@ namespace instrument
 		}
 		double v_p = kernels.step({count, a1, a2, b, damperRadius, at_e, at_p, driven ? extra : nullptr, q, q1, at_p_cur,
 								   exciterForce, couplingForce, PICKUP_SMOOTHING}) / dt;
-		if (centred)
+		if (slides)
 			for (int k = 0; k < count; ++k)
-				at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips that slide along the body
+				at_e[k] += PICKUP_SMOOTHING * (at_e_to[k] - at_e[k]); // lips, or a reed, that slide along the body
 		if (jawari.active())
 		{
 			double carried = 0.0;

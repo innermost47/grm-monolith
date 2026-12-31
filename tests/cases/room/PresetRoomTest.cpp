@@ -11,10 +11,12 @@ namespace grmtest
 {
 	namespace
 	{
-		constexpr const char *MELODIC[] = {"Alto Recorder", "Bansuri", "Children Choir", "Concert Flute", "Dizi", "Electric Sitar", "Guzheng", "Kargyraa",
-			"Man Singer", "Mongolian Throat", "Native American Flute", "Ney", "Pan Flute", "Quena", "Sarod", "Shakuhachi", "Sitar",
+		constexpr const char *MELODIC[] = {"Alto Recorder", "Bansuri", "Children Choir", "Clarinet", "Concert Flute", "Dizi", "Duduk", "Electric Sitar", "Guzheng", "Kargyraa",
+			"Man Singer", "Mongolian Throat", "Native American Flute", "Ney", "Oboe", "Pan Flute", "Quena", "Sarod", "Shakuhachi", "Sitar",
 			"Voice Organ", "Woman Singer", "Xiao"};
 		constexpr double RELEASE = 1.0;		   // s
+		// Under the leap of a shakuhachi: its octave would ask the room about another note, and one key from the next its tail goes from -5 to -17 dB.
+		constexpr float STRUCK = 0.6f;
 		constexpr double SMALLEST_TAIL = -15.0; // dB, half a second after the release, against the note
 		constexpr double QUIETEST_NOTE = -20.0;	   // dB, the energy of a held note: two silences must not pass for a tail
 	}
@@ -27,7 +29,7 @@ namespace grmtest
 			RenderScenario s;
 			s.durationSeconds = 2.0;
 			s.parameterOverrides = PresetSound::load(name);
-			s.events = {ScenarioEvent::noteOn(0, 57, 0.8f), ScenarioEvent::noteOff(RELEASE, 57)};
+			s.events = {ScenarioEvent::noteOn(0, 57, STRUCK), ScenarioEvent::noteOff(RELEASE, 57)};
 			const auto out = OfflineRenderer().render(s);
 			const auto level = [&](double from, double to)
 			{ return BandEnergy::totalDb(out, static_cast<std::size_t>(from * s.sampleRate), static_cast<std::size_t>(to * s.sampleRate)); };

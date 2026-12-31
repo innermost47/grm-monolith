@@ -16,7 +16,11 @@ namespace instrument
 		static bool is(int geom, int exciter, int flute); // false for an organ pipe, which has bellows, or another body
 		static bool is(const BodyModuleParams &params) { return is(params.geom, params.exciter, params.flute); }
 		// One pipe for each note, side by side: a breath cannot slide from one to the next.
-		static bool separatePipes(const BodyModuleParams &params) { return params.jet.pipes && is(params); }
+		static bool separatePipes(const BodyModuleParams &params) { return params.jet.pipes && !params.jet.natural && is(params); }
+		// A single pipe without holes, that only speaks its harmonics (fujara, seljefloyte): all of them open, the odd ones stopped.
+		static bool natural(const BodyModuleParams &params) { return params.jet.natural && params.keytrack && is(params); }
+		static double ownNote(const BodyModuleParams &params); // Hz, of that pipe
+		static int harmonic(const BodyModuleParams &params, double hz); // the one a player aims at for that note
 		// How fast the hand makes the jet go, over what the note asks for, and how wide it opens the lips, over the usual.
 		static double push(const BodyModuleParams &params, const HandControls &hand, double velocity);
 		static double opening(const BodyModuleParams &params, const HandControls &hand, double velocity);

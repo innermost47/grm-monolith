@@ -16,5 +16,6 @@ namespace instrument
 		double attack = 0.045;	   // s
 		double membraneAt = 0.0;   // m, from the mouth to a hole closed by a film (PipeMembrane); 0 for none
 		bool pipes = false;		   // one for each note, side by side, instead of holes along one
+		bool natural = false;	   // a pipe without a hole: a key takes the harmonic of it that is nearest
 	};
 }

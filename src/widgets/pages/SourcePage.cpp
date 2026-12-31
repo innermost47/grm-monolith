@@ -7,6 +7,8 @@
 #include "core/winds/Flutes.h"
 #include "core/winds/FluteConstants.hpp"
 #include "core/winds/LipWheels.hpp"
+#include "core/winds/ReedKnobs.hpp"
+#include "core/winds/Reeds.h"
 #include "core/winds/VocalConstants.hpp"
 #include "models/bodies/ExciterType.hpp"
 #include "models/bodies/ModuleGeom.hpp"
@@ -14,7 +16,7 @@
 
 SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m), exciter(watched.exciter())
 {
-	section(nameOf(exciter), exciter == instrument::ExciterBlow ? 3 : 2);
+	section(nameOf(exciter), exciter == instrument::ExciterBlow || exciter == instrument::ExciterReed ? 3 : 2);
 	if (exciter == instrument::ExciterPluck)
 		makePluck();
 	else if (exciter == instrument::ExciterVoice)
@@ -23,6 +25,8 @@ SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m)
 		makeBlow();
 	else if (exciter == instrument::ExciterLips)
 		makeLips();
+	else if (exciter == instrument::ExciterReed)
+		makeReed();
 	else
 		makeShake();
 	refresh();
@@ -31,10 +35,10 @@ SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m)
 bool SourcePage::has(const ModuleControlWatcher &watched)
 {
 	const int id = watched.exciter();
-	return id == instrument::ExciterPluck || id == instrument::ExciterShake || id == instrument::ExciterVoice || id == instrument::ExciterLips || watched.isPipe();
+	return id == instrument::ExciterPluck || id == instrument::ExciterShake || id == instrument::ExciterVoice || id == instrument::ExciterLips || watched.isPipe() || watched.isReed();
 }
 
-juce::String SourcePage::nameOf(int id) { return id == instrument::ExciterPluck ? "Pluck" : id == instrument::ExciterShake ? "Shake" : id == instrument::ExciterBlow ? "Blow" : id == instrument::ExciterLips ? "Lips" : "Voice"; }
+juce::String SourcePage::nameOf(int id) { return id == instrument::ExciterPluck ? "Pluck" : id == instrument::ExciterShake ? "Shake" : id == instrument::ExciterBlow ? "Blow" : id == instrument::ExciterLips ? "Lips" : id == instrument::ExciterReed ? "Reed" : "Voice"; }
 
 void SourcePage::makePluck()
 {
@@ -77,7 +81,32 @@ void SourcePage::makeBlow()
 	section("The mouthpiece");
 	knobs({JET[0].id, JET[1].id, JET[2].id, JET[3].id, JET[4].id, JET[5].id, JET[6].id, FILM_ID});
 	pipes = &toggle(PIPES_ID, "One pipe a note", "As on a panpipe: each note has a pipe of its own bore, instead of holes along a single one");
+	natural = &toggle(NATURAL_ID, "One pipe, no holes", "A single long pipe: each key takes the harmonic of it that is nearest, by the breath alone. On an Open Tube they are all there, on a Closed Tube one in two");
 	follow(PARAMETER);
+	follow(NATURAL_ID);
+}
+
+void SourcePage::makeReed()
+{
+	using namespace instrument;
+	menu(std::make_unique<InstrumentMenu>(ui, module, reeds::PARAMETER), "Reed instrument", "Choosing one sets every knob of this page, and the pipe with them. From there, each of them turns: any of them can become any other.");
+	wheel = &menu(reeds::WHEEL_ID, "Modulation wheel", "Breath: the wheel blows harder than the key asked for, louder and brighter. Brought back down, it calms the note. Brightness: the lips give the reed more room, and the harmonics stand out, at the same note and nearly the same strength.");
+	bend = &menu(flutes::PITCH_WHEEL_ID, "Pitch wheel", "Pitch bends the note. Lip opening bites the reed or lets it go: the note rises or sags, thinner or fuller, most of all near the top of the instrument.");
+	section("The breath");
+	knobs({"force", "hardness", flutes::SLIDE.id, "release", flutes::VIBRATO_ID, flutes::PLAY[2].id, flutes::PLAY[3].id});
+	section("The reed");
+	knobs({reeds::REED[0].id, reeds::REED[1].id, reeds::REED[2].id, reeds::REED[3].id, reeds::REED[4].id, reeds::REED[5].id});
+	follow(reeds::PARAMETER);
+}
+
+void SourcePage::refreshReed()
+{
+	const bool cane = instrument::Reeds::is(watcher.body(), exciter, read(instrument::reeds::PARAMETER));
+	for (auto *part : std::initializer_list<juce::Component *>{wheel, bend})
+		part->setEnabled(cane);
+	say(0, cane ? "A reed has a weight: it follows the pipe up to its own resonance and no further. Low, it makes the sound dark, and it is the highest note there is. The pipe is cut again whenever the reed changes, so that the notes stay in tune."
+				: "The plain reed answers at once, whatever the note. An instrument from the list has one of cane, and everything under it.");
+	repaint();
 }
 
 void SourcePage::makeLips()
@@ -93,8 +122,9 @@ void SourcePage::makeLips()
 void SourcePage::refreshBlow()
 {
 	const bool flute = instrument::Flutes::is(watcher.body(), exciter, read(instrument::flutes::PARAMETER));
-	for (auto *part : std::initializer_list<juce::Component *>{wheel, bend, pipes})
+	for (auto *part : std::initializer_list<juce::Component *>{wheel, bend, pipes, natural})
 		part->setEnabled(flute);
+	pipes->setEnabled(flute && read(instrument::flutes::NATURAL_ID) == 0);
 	say(0, flute ? "The key strikes the note, then the breath is alive: with the modulation wheel, or a breath controller, the artist blows harder. Bringing the wheel back down calms the note, however hard it was struck. Finger Slide is the time the fingers take between two notes that are tied."
 				 : "Bellows blow an organ pipe, always the same way. A flute from the list has a mouth, and everything under it.");
 	repaint();
@@ -135,6 +165,8 @@ void SourcePage::refresh()
 		refreshPluck();
 	if (air != nullptr)
 		refreshVoice();
-	if (wheel != nullptr)
+	if (pipes != nullptr)
 		refreshBlow();
+	else if (wheel != nullptr)
+		refreshReed();
 }

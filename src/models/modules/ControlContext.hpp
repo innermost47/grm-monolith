@@ -23,5 +23,7 @@ namespace instrument
 		bool snares = true;		// they touch the head
 		int table = 0, carrier = 0; // of that body: TableWoods, BridgeKind
 		bool vibrato = true;	// the breath of a flute has one
+		int reed = 0;			// of the list of reed instruments
+		bool natural = false;	// a flute without holes
 	};
 }

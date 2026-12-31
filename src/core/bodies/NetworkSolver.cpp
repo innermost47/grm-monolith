@@ -6,6 +6,9 @@
 #include "core/drums/Drums.h"
 #include "core/drums/LoadedHead.h"
 #include "core/winds/BreathKnobs.hpp"
+#include "core/winds/ReedKnobs.hpp"
+#include "core/winds/Reeds.h"
+#include "core/winds/ReedTuner.h"
 #include "core/winds/FluteConstants.hpp"
 #include "core/winds/LipWheels.hpp"
 #include "core/gestures/GestureRouting.h"
@@ -137,11 +140,21 @@ namespace instrument
 			for (const auto &knob : flutes::JET)
 				m.jet.*knob.value = s.get(p + knob.id, static_cast<float>(JetDesign{}.*knob.value * knob.shown)) / knob.shown;
 			m.jet.pipes = s.get(p + flutes::PIPES_ID, 0.0f) >= 0.5f;
+			m.jet.natural = s.get(p + flutes::NATURAL_ID, 0.0f) >= 0.5f;
 			for (const auto &knob : flutes::PLAY)
 				m.blow.*knob.value = s.get(p + knob.id, static_cast<float>(BreathPlay{}.*knob.value * knob.shown)) / knob.shown;
 			m.blow.wheelBlows = s.get(p + flutes::WHEEL_ID, 1.0f) >= 0.5f;
 			m.blow.wheelOpens = s.get(p + flutes::PITCH_WHEEL_ID, 0.0f) >= 0.5f;
 			m.blow.slide = s.get(p + flutes::SLIDE.id, static_cast<float>(BreathPlay{}.slide * flutes::SLIDE.shown)) / flutes::SLIDE.shown;
+			m.reedKind = static_cast<int>(s.get(p + reeds::PARAMETER, 0.0f));
+			for (const auto &knob : reeds::REED)
+				m.reed.*knob.value = s.get(p + knob.id, static_cast<float>(ReedDesign{}.*knob.value * knob.shown)) / knob.shown;
+			if (Reeds::is(m)) // the lips have more to do on a reed
+			{
+				const int wheel = static_cast<int>(s.get(p + reeds::WHEEL_ID, static_cast<float>(reeds::Breath)));
+				m.blow.wheelBlows = wheel == reeds::Breath;
+				m.blow.wheelFrees = wheel == reeds::Brightness;
+			}
 			m.lips.wheel = readChoice(s, p + lipwheels::WHEEL_ID);
 			m.lips.wheelTightens = s.get(p + lipwheels::PITCH_WHEEL_ID, 0.0f) >= 0.5f;
 			m.bendRange = readChoice(s, p + wheels::RANGE_ID);
@@ -338,6 +351,7 @@ namespace instrument
 				NoteMapSolver::regauge(*topology, m, MaterialLibrary::get(MATERIAL_STEEL).density, outModel.noteMaps[i]);
 			else if (topology != nullptr && m.keytrack && topology->followsNote())
 				NoteMapSolver::solve(*topology, m, outModel.noteMaps[i]);
+			ReedTuner::tune(m, outModel.noteMaps[i]);
 			// Zero selects the legacy string even if an old preset modulates its unused shape knob.
 			if (piano && outModel.noteMaps[i].active)
 			{

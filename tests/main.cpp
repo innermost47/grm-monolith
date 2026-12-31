@@ -96,7 +96,12 @@
 #include "cases/winds/BreathPlayTest.h"
 #include "cases/winds/FingerSlideTest.h"
 #include "cases/winds/LipWheelsTest.h"
+#include "cases/winds/FluteAttackTest.h"
+#include "cases/winds/HarmonicFluteTest.h"
 #include "cases/winds/FluteTest.h"
+#include "cases/winds/ReedInstrumentsTest.h"
+#include "cases/winds/ReedBrightnessTest.h"
+#include "cases/winds/WindLeapTest.h"
 #include "cases/room/PresetRoomTest.h"
 #include "cases/sequencer/MetronomeTest.h"
 #include "cases/mix/MixerChannelsTest.h"
@@ -254,6 +259,11 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<GuzhengTest>());
 		runner.add(std::make_unique<SarodTest>());
 		runner.add(std::make_unique<FluteTest>());
+		runner.add(std::make_unique<ReedInstrumentsTest>());
+		runner.add(std::make_unique<ReedBrightnessTest>());
+		runner.add(std::make_unique<WindLeapTest>());
+		runner.add(std::make_unique<FluteAttackTest>());
+		runner.add(std::make_unique<HarmonicFluteTest>());
 		runner.add(std::make_unique<BreathPlayTest>());
 		runner.add(std::make_unique<FingerSlideTest>());
 		runner.add(std::make_unique<LipWheelsTest>());

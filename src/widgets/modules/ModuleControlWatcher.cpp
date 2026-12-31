@@ -10,6 +10,7 @@
 #include "core/drums/DrumConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedKnobs.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/modules/ModuleInstrument.h"
 #include "models/bodies/ModuleGeom.hpp"
@@ -24,7 +25,7 @@
 namespace
 {
 	constexpr const char *SNARES = "snares"; // how hard they are pressed on the head
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, SNARES, instrument::flutes::VIBRATO_ID};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, instrument::reeds::PARAMETER, instrument::flutes::NATURAL_ID, SNARES, instrument::flutes::VIBRATO_ID};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -149,6 +150,11 @@ bool ModuleControlWatcher::isPipe() const
 	return module && exciter() == instrument::ExciterBlow && (body() == instrument::GEOM_OPEN_TUBE || body() == instrument::GEOM_CLOSED_TUBE);
 }
 
+bool ModuleControlWatcher::isReed() const
+{
+	return module && exciter() == instrument::ExciterReed && (body() == instrument::GEOM_CLOSED_TUBE || body() == instrument::GEOM_CONE);
+}
+
 bool ModuleControlWatcher::choosesVoicing() const
 {
 	const bool strokes = body() == instrument::GEOM_MEMBRANE && drum() != instrument::DrumFree && !followsNotes();
@@ -168,7 +174,7 @@ instrument::ControlView ModuleControlWatcher::view(const std::string &suffix) co
 {
 	return instrument::ModuleControls::view(suffix, {body(), read("exciter"), read("keytrack") != 0, read(instrument::vocal::STYLE_ID),
 		read("string_set"), read("string_bridge"), isPiano(), read(instrument::drums::PARAMETER), read(instrument::jingles::PARAMETER), read(instrument::flutes::PARAMETER),
-		read(instrument::body::KIND_ID), pickup.load(), snares.load(), read(instrument::body::WOOD_ID), read(instrument::body::CARRIER_ID), vibrato.load()});
+		read(instrument::body::KIND_ID), pickup.load(), snares.load(), read(instrument::body::WOOD_ID), read(instrument::body::CARRIER_ID), vibrato.load(), read(instrument::reeds::PARAMETER), read(instrument::flutes::NATURAL_ID) != 0});
 }
 
 void ModuleControlWatcher::handleAsyncUpdate()
@@ -186,6 +192,8 @@ bool ModuleControlWatcher::owns(const std::string &suffix) const
 		if (suffix == organ.id)
 			return hasMouth();
 	if (suffix.rfind(instrument::flutes::PLAY_PREFIX, 0) == 0)
-		return isPipe();
+		return isPipe() || isReed();
+	if (suffix.rfind(instrument::reeds::PREFIX, 0) == 0)
+		return isReed();
 	return suffix.rfind("lip_", 0) != 0 || usesLips();
 }

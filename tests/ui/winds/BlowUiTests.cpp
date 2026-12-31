@@ -6,6 +6,8 @@
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/LipWheels.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/ReedConstants.hpp"
+#include "core/winds/ReedKnobs.hpp"
 #include "models/bodies/ExciterType.hpp"
 #include "models/bodies/ModuleGeom.hpp"
 #include "models/window/ViewState.hpp"
@@ -166,6 +168,71 @@ namespace
 		return !held(usual > -70.0 && hard > usual + 3.0 && rested < usual - 1.0 && rested > usual - 8.0, __LINE__) + !held(silent < usual - 20.0 && std::abs(again - rested) < 2.0, __LINE__); // brought back down, the wheel leaves a calm note
 	}
 
+	int choosesAReed()
+	{
+		Bench b;
+		b.processor->prepareToPlay(RATE, BLOCK);
+		b.pipe(FluteFree);
+		b.turn("geom", GEOM_CLOSED_TUBE);
+		b.turn("exciter", ExciterReed);
+		flushChanges();
+		if (!b.page("Reed"))
+			return missing(__LINE__);
+		auto *made = control<ParamMenu>(b.editor, PREFIX + reeds::PARAMETER);
+		auto *wheel = control<ParamMenu>(b.editor, PREFIX + reeds::WHEEL_ID);
+		if (made == nullptr || wheel == nullptr)
+			return missing(__LINE__);
+		int bad = !held(!wheel->isEnabled() && reach<ParamKnob>(b.editor, PREFIX + reeds::REED[0].id) == nullptr, __LINE__); // the plain reed has none of it
+		const float before = b.value("size");
+
+		made->choose(ReedDuduk);
+		flushChanges();
+		for (const auto &knob : reeds::REED)
+			bad += !held(reach<ParamKnob>(b.editor, PREFIX + knob.id) != nullptr && std::abs(b.value(knob.id) - reeds::SPECS[ReedDuduk].reed.*knob.value * knob.shown) < 1e-3 * knob.most, __LINE__);
+		bad += !held(wheel->isEnabled() && b.value("geom") == static_cast<float>(GEOM_CLOSED_TUBE), __LINE__);
+		preview(b.editor, "build/claude/cap/reed-duduk.png");
+
+		b.processor->edits().move(false); // one step, however many knobs it turned
+		flushChanges();
+		bad += !held(b.value(reeds::PARAMETER) == ReedPlain && std::abs(b.value("size") - before) < 1e-3f, __LINE__);
+		b.processor->edits().move(true);
+		flushChanges();
+		bad += !held(b.value(reeds::PARAMETER) == ReedDuduk, __LINE__);
+
+		wheel = control<ParamMenu>(b.editor, PREFIX + reeds::WHEEL_ID); // the page was made again
+		if (wheel == nullptr)
+			return missing(__LINE__);
+		wheel->choose(reeds::Brightness); // the lips give the reed room: brighter, hardly louder, and back
+		flushChanges();
+		const auto on = juce::MidiMessage::noteOn(1, 60, 0.7f), up = juce::MidiMessage::controllerEvent(1, 1, 127), down = juce::MidiMessage::controllerEvent(1, 1, 0);
+		const double loud = b.hear(160, &on), rest = b.brightness, freed = b.hear(160, &up), bright = b.brightness, back = b.hear(160, &down);
+		std::printf("  duduk: %.1f dB, highs %.1f; %.1f dB, highs %.1f with the wheel; %.1f dB, highs %.1f back\n", loud, rest, freed, bright, back, b.brightness);
+		bad += !held(bright > rest + 0.3 && std::abs(freed - loud) < 3.0 && b.brightness < bright - 0.3, __LINE__); // how much: ReedBrightnessTest
+
+		b.processor->viewState().sequencer.store(false);
+		showView(*b.processor, b.editor, MainView::Overview);
+		bad += !held(control<ParamMenu>(b.editor, PREFIX + reeds::PARAMETER) != nullptr, __LINE__); // on the card as well
+		preview(b.editor, "build/claude/cap/reed-card.png");
+		return bad;
+	}
+
+	int losesItsHoles()
+	{
+		Bench b;
+		b.pipe(FluteBansuri);
+		if (!b.page())
+			return missing(__LINE__);
+		auto *natural = control<ParamSwitch>(b.editor, PREFIX + flutes::NATURAL_ID), *pipes = control<ParamSwitch>(b.editor, PREFIX + flutes::PIPES_ID);
+		if (natural == nullptr || pipes == nullptr)
+			return missing(__LINE__);
+		int bad = !held(natural->isEnabled() && pipes->isEnabled(), __LINE__);
+		b.turn(flutes::NATURAL_ID, 1.0f);
+		flushChanges();
+		bad += !held(!pipes->isEnabled(), __LINE__); // one pipe is not one for each note
+		preview(b.editor, "build/claude/cap/blow-harmonic.png");
+		return bad;
+	}
+
 	// The factory sound itself, as it is loaded, under the messages a keyboard sends.
 	int didgeridooAnswersTheWheels()
 	{
@@ -222,7 +289,7 @@ int main()
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	int bad = 0;
-	const std::pair<const char *, int (*)()> scenes[] = {{"a flute is chosen, and every knob of it follows", choosesAFlute}, {"the page and the card show what is heard", showsWhatIsHeard}, {"the wheel and the breath controller blow", keyboardBlows}, {"the factory didgeridoo answers the wheels as a player", didgeridooAnswersTheWheels}, {"lips have their page, and the keys their weight", lipsHaveTheirPage}};
+	const std::pair<const char *, int (*)()> scenes[] = {{"a flute is chosen, and every knob of it follows", choosesAFlute}, {"the page and the card show what is heard", showsWhatIsHeard}, {"a reed is chosen, and every knob of it follows", choosesAReed}, {"a flute loses its holes", losesItsHoles}, {"the wheel and the breath controller blow", keyboardBlows}, {"the factory didgeridoo answers the wheels as a player", didgeridooAnswersTheWheels}, {"lips have their page, and the keys their weight", lipsHaveTheirPage}};
 	for (const auto &[name, scene] : scenes)
 	{
 		const int failed = scene();

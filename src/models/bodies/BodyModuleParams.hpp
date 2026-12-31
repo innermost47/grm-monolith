@@ -15,6 +15,8 @@
 #include "models/winds/AirwayModes.hpp"
 #include "models/winds/BreathPlay.hpp"
 #include "models/winds/JetDesign.hpp"
+#include "models/winds/ReedDesign.hpp"
+#include "models/winds/ReedId.hpp"
 #include "models/winds/VocalPlan.hpp"
 #include "models/strings/PluckPlan.hpp"
 #include "models/bodies/MaterialId.hpp"
@@ -102,6 +104,10 @@ namespace instrument
 		const LfoParams &lfoAt(int slot) const { return slot == 0 ? lfo : extraLfos[slot - 1]; }
 		SnareParams snare; // the snare unit the body drives (membranes only)
 		DrumPads pads; // of a drum whose keys are strokes
+		int reedKind = ReedPlain;
+		ReedDesign reed; // of that instrument
+		double pullLeft = 0.0; // semitones, what a held note still has of the pipe it was cut for (PullGlide)
+		double lipsFreed = 0.0; // 0 to 1, of the room the wheel gives the reed (BreathPlay::wheelFrees)
 		bool pulledOff = false; // plucked by the finger that leaves it: `pos` is a share of what sounds, not of the whole string
 
 		// Whether the player's own mouth makes the sound.
@@ -114,14 +120,14 @@ namespace instrument
 		bool replacedBy(const BodyModuleParams &next) const
 		{
 			return (geom != next.geom) + (material != next.material) + (exciter != next.exciter) +
-				(stringSet != next.stringSet) + (drum != next.drum) + (jingles != next.jingles) + (flute != next.flute) + (keyboardEnabled != next.keyboardEnabled) > 1;
+				(stringSet != next.stringSet) + (drum != next.drum) + (jingles != next.jingles) + (flute != next.flute) + (reedKind != next.reedKind) + (keyboardEnabled != next.keyboardEnabled) > 1;
 		}
 
 		// Whether `next` is not this body with other numbers: another one, or other strings, or strings on something else.
 		bool turnedInto(const BodyModuleParams &next) const
 		{
 			return geom != next.geom || keytrack != next.keytrack || (geom == GEOM_MEMBRANE && drum != next.drum) || (geom == GEOM_BELL && jingles != next.jingles)
-				|| (isAirColumn(geom) && (flute != next.flute || jet.pipes != next.jet.pipes))
+				|| (isAirColumn(geom) && (flute != next.flute || reedKind != next.reedKind || jet.pipes != next.jet.pipes || jet.natural != next.jet.natural))
 				|| (geom == GEOM_STRING && (stringSet != next.stringSet || matter != next.matter || stringBridge != next.stringBridge || jawariThread != next.jawariThread
 					|| body.kind != next.body.kind || body.carrier != next.body.carrier));
 		}
