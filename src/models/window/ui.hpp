@@ -103,6 +103,7 @@ namespace ui {
 		keysPipes,
 		keysHarmonics,
 		keysMouth,
+		keysWords,
 		trackAlpha, trackBeta, trackGamma, trackDelta,
 		sort,
 		count
@@ -308,6 +309,7 @@ namespace ui {
 		{IconId::keysPipes, "keys-pipes.svg"},
 		{IconId::keysHarmonics, "keys-harmonics.svg"},
 		{IconId::keysMouth, "keys-mouth.svg"},
+		{IconId::keysWords, "keys-words.svg"},
 		{IconId::trackAlpha, "track-alpha.svg"},
 		{IconId::trackBeta, "track-beta.svg"},
 		{IconId::trackGamma, "track-gamma.svg"},

@@ -18,7 +18,7 @@ namespace instrument
 		static void erase(Phrase &phrase, double from, double to);
 		void obey(const TakeRules &wanted) { rules = wanted; }
 		bool holds(int note) const { return keys[static_cast<std::size_t>(note & 127)].has_value(); }
-		void add(const PhraseTouch &touch, Phrase &phrase); // to be arranged once all are added
+		void add(const PhraseTouch &touch, Phrase &phrase, const SungWord &word = {}); // to be arranged once all are added; word: that a key sang
 		// On a grid a note may go further than the hand: it is written once the playhead, now at `position`, is beyond it,
 		// not to be heard twice.
 		bool waits() const { return !waiting.empty(); }
@@ -37,6 +37,7 @@ namespace instrument
 			double position = 0.0, song = 0.0;
 			float velocity = 0.0f;
 			PaintBrush paint{};
+			SungWord word;
 		};
 		struct Waiting
 		{
@@ -46,9 +47,10 @@ namespace instrument
 			double released = 0.0; // the playhead then
 			double song = 0.0;	   // when it was struck
 			PaintBrush paint{};
+			SungWord word;
 		};
 		void knob(const PhraseTouch &touch, Phrase &phrase);
-		void key(const PhraseTouch &touch, Phrase &phrase);
+		void key(const PhraseTouch &touch, Phrase &phrase, const SungWord &word);
 		void close(int target, Phrase &phrase);
 		void release(int note, double position, double song, Phrase &phrase);
 		struct Played

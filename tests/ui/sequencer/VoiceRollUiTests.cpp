@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 // A song is written as it is sung: a syllable on each note, its sounds under it, and the mouth beside.
-#include "support/stage/EditorHarness.hpp"
+#include "support/stage/SongStudio.hpp"
 #include "support/stage/VirtualKeyboard.hpp"
 #include "core/player/speech/SpokenSounds.h"
 #include "core/player/speech/VowelMap.h"
@@ -26,81 +26,9 @@ namespace
 		failures += !condition;
 	}
 
-	struct Studio
-	{
-		explicit Studio(const juce::String &sound = "Singer with Words")
-		{
-			openAside(*editor);
-			editor->setSize(1500, 940);
-			showView(*processor, *editor, MainView::Overview);
-			loadInstrument(*processor, sound);
-			set(processor->getAPVTS(), "coup_room_on", 0.0f);
-			frames(*editor);
-		}
-		SequencerData &data() { return processor->getSequencerData(); }
-		Phrase phrase() { return data().phrases.edit(data().shown(0)); }
-		void write(Phrase now)
-		{
-			now.arrange();
-			data().phrases.set(data().shown(0), std::move(now));
-			frames(*editor);
-		}
-		// Eight notes without a word, on two bars.
-		void compose(const char *words = "")
-		{
-			Phrase p = phrase();
-			p.enabled = p.voice = true;
-			p.length = p.loopEnd = 8.0;
-			p.notes = {{0.5, 0.5, 52, 0.7f}, {1.0, 1.0, 55, 0.7f}, {2.0, 0.5, 57, 0.7f}, {2.5, 1.0, 55, 0.7f}, {4.0, 0.5, 52, 0.7f}, {4.5, 0.5, 50, 0.7f}, {5.0, 1.5, 48, 0.7f}, {7.0, 0.8, 50, 0.7f}};
-			const auto said = WordReader::line(juce::String::fromUTF8(words));
-			for (std::size_t i = 0; i < p.notes.size() && i < said.size(); ++i)
-				p.notes[i].word = said[i];
-			write(p);
-			press(*editor, "Whole phrase");
-			frames(*editor, 5);
-		}
-		juce::String text() { return WordReader::text(sung()); }
-		std::vector<SungWord> sung()
-		{
-			std::vector<SungWord> all;
-			for (const auto &n : phrase().notes)
-				all.push_back(n.word);
-			while (!all.empty() && all.back().none())
-				all.pop_back();
-			return all;
-		}
-		template <typename Part> Part *shown() { return findVisible<Part>(*editor, [](const Part &c) { return c.isShowing(); }); }
-		juce::Point<float> middle(std::size_t note) { return shown<PhraseRoll>()->boundsOf(phrase().notes[note]).getCentre(); }
-		void twice(juce::Point<float> at)
-		{
-			auto *roll = shown<PhraseRoll>();
-			clickMouse(*roll, at, 1);
-			clickMouse(*roll, at, 2);
-			frames(*editor);
-		}
-		void type(const char *text)
-		{
-			for (const auto c : juce::String::fromUTF8(text))
-				if (auto *field = shown<WordField>())
-					field->keyPressed(juce::KeyPress(c == '\n' ? juce::KeyPress::returnKey : static_cast<int>(c), {}, c == '\n' ? 0 : c));
-			frames(*editor);
-		}
-		void undo(bool redo = false)
-		{
-			processor->edits().move(redo);
-			frames(*editor);
-		}
-		static void clickMouse(juce::Component &c, juce::Point<float> at, int clicks)
-		{
-			dragMouse(c, at, at, 0, clicks);
-		}
-		std::unique_ptr<GrmMonolithAudioProcessor> processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-voice-roll"));
-		std::unique_ptr<GrmMonolithPluginEditor> editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
-	};
-
 	void typed()
 	{
-		Studio s;
+		SongStudio s;
 		check(s.data().rollOf(s.data().shown(0)) == RollKind::Voice, "a voice that says words brings its roll");
 		check(enterRoll(*s.editor, 0, "Voice roll") && s.shown<PhraseRoll>() != nullptr, "it opens");
 		press(*s.editor, "Whole height");
@@ -142,7 +70,7 @@ namespace
 		preview(*s.editor, "voice-waiting.png");
 		const auto &frame = roll->getFrame();
 		const juce::Point<float> after(frame.x(7.85), frame.row(52).getCentreY());
-		Studio::clickMouse(*roll, after, 1);
+		SongStudio::clickMouse(*roll, after, 1);
 		frames(*s.editor);
 		check(s.phrase().notes.size() == 9 && s.phrase().waiting.size() == 1 && s.text().endsWith("pa"), "a new note takes the first of them");
 		check(s.phrase().notes.size() == 9 && s.shown<WordField>() == nullptr, "one click writes a note, and asks nothing");
@@ -156,7 +84,7 @@ namespace
 
 	void edited()
 	{
-		Studio s;
+		SongStudio s;
 		enterRoll(*s.editor, 0, "Voice roll");
 		press(*s.editor, "Whole height");
 		s.compose("the sil-ver wa- _ ter till day");
@@ -219,7 +147,7 @@ namespace
 
 		juce::MemoryBlock saved;
 		s.processor->getStateInformation(saved);
-		Studio back;
+		SongStudio back;
 		back.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 		frames(*back.editor);
 		check(back.phrase().voice && back.text() == s.text() && back.phrase().notes.size() == s.phrase().notes.size(), "saved and opened again, the song is there");
@@ -242,7 +170,7 @@ namespace
 
 	void fits()
 	{
-		Studio s;
+		SongStudio s;
 		enterRoll(*s.editor, 0, "Voice roll");
 		s.compose("the sil-ver wa- _ ter till day");
 		frames(*s.editor, 10);
@@ -259,14 +187,14 @@ namespace
 		press(*s.editor, "Whole height");
 		frames(*s.editor);
 		const int before = s.shown<PhraseRoll>()->getWidth();
-		press(*s.editor, "Mouth");
+		press(*s.editor, "Mouth, words");
 		frames(*s.editor);
 		check(s.shown<SingerPanel>() == nullptr && s.shown<PhraseRoll>()->getWidth() > before + 200, "the mouth goes away, and the notes take its place");
-		press(*s.editor, "Mouth");
+		press(*s.editor, "Mouth, words");
 		frames(*s.editor);
 		check(s.shown<SingerPanel>() != nullptr, "and comes back");
 
-		Studio sitar("Sitar");
+		SongStudio sitar("Sitar");
 		enterRoll(*sitar.editor, 0);
 		press(*sitar.editor, "Roll");
 		frames(*sitar.editor);
@@ -277,7 +205,7 @@ namespace
 	// Played by the sequencer, with real time going by.
 	void heard()
 	{
-		Studio s;
+		SongStudio s;
 		enterRoll(*s.editor, 0, "Voice roll");
 		press(*s.editor, "Whole height");
 		s.compose("ma li _ na so mi _ no");

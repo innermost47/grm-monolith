@@ -189,7 +189,8 @@ namespace instrument
 		if (choiceOf(knobs, "exciter") == ExciterVoice)
 		{
 			knobs.set(vocal::MOUTH_KEYS_ID, meaning == KeyMeaning::Mouth);
-			if (meaning == KeyMeaning::Mouth) // only that style has consonants
+			knobs.set(vocal::WORD_KEYS_ID, meaning == KeyMeaning::Words);
+			if (meaning == KeyMeaning::Mouth || meaning == KeyMeaning::Words) // only that style has consonants
 				knobs.set(vocal::STYLE_ID, vocal::Words);
 			return;
 		}

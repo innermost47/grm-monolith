@@ -71,7 +71,7 @@ namespace instrument
 			break;
 		case MouthMove::What::Leave:
 		{
-			const int back = mouth.hand.note();
+			const int back = mouth.note();
 			if (model.modules[module].voicing == Voicing::Poly)
 				voices.leaveMouth(module, move.note);
 			else if (mouth.key == move.note)
@@ -92,23 +92,51 @@ namespace instrument
 	int SpeakingKeys::press(const Model &model, int module, int key, double velocity, double sampleRate, const VowelSpot *vowel)
 	{
 		int slot = NONE;
-		for (const auto &move : at(module).hand.press(key, velocity, vowel))
+		const bool text = vowel == nullptr && model.modules[module].wordKeys && !model.modules[module].mouthKeys;
+		for (const auto &move : text ? read(model, module, key, velocity) : at(module).hand.press(key, velocity, vowel))
 			slot = std::max(slot, obey(model, module, move, sampleRate));
 		return slot;
+	}
+
+	MouthHand::Moves SpeakingKeys::read(const Model &model, int module, int key, double velocity)
+	{
+		auto &hand = at(module).words;
+		const auto &place = model.modules[module];
+		const WordHand::Rules rules{place.tiesWords, place.restsWords, place.voicing == Voicing::Poly};
+		if (texts == nullptr)
+			return hand.press(key, velocity, nullptr, rules);
+		if (const int wanted = texts->wanted(module); wanted != KeyTexts::NONE)
+			hand.go(wanted);
+		const auto moves = hand.press(key, velocity, texts->acquire(module), rules);
+		texts->release(module);
+		texts->tell(module, hand.now(), hand.coming());
+		return moves;
+	}
+
+	SpeakingKeys::Sung SpeakingKeys::sung(int module, int key) const
+	{
+		const auto &hand = at(module).words;
+		return hand.note() == key ? Sung{hand.now(), hand.tied()} : Sung{};
 	}
 
 	void SpeakingKeys::lift(const Model &model, int module, int key)
 	{
 		auto &mouth = at(module);
-		for (const auto &move : mouth.hand.lift(key))
+		const bool text = mouth.words.holds(key);
+		for (const auto &move : text ? mouth.words.lift(key) : mouth.hand.lift(key))
 			obey(model, module, move, 0.0);
-		mouth.alone = mouth.key != NONE && !mouth.speaks && mouth.hand.note() == NONE;
+		if (text && texts != nullptr)
+			texts->tell(module, mouth.words.now(), mouth.words.coming());
+		mouth.alone = mouth.key != NONE && !mouth.speaks && mouth.note() == NONE;
 	}
 
 	void SpeakingKeys::advance(double seconds)
 	{
 		for (auto &mouth : mouths)
+		{
 			mouth.hand.advance(seconds);
+			mouth.words.advance(seconds);
+		}
 	}
 
 	void SpeakingKeys::follow(const Model &model, unsigned ended)
@@ -120,7 +148,10 @@ namespace instrument
 				continue;
 			if (mouth.key != NONE)
 				voices.leaveMouth(m, KeyboardVoices::EVERY_KEY);
+			auto words = mouth.words;
+			words.drop();
 			mouth = {};
+			mouth.words = words;
 		}
 	}
 }

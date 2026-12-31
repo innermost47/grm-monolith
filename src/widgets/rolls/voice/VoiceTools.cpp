@@ -3,7 +3,7 @@
 #include "widgets/rolls/voice/VoiceTools.h"
 #include "models/window/ui.hpp"
 
-namespace { constexpr int WIDTHS[] = {48, 66, 118, 62}, INSET = 1, GROUP = 10; } // px
+namespace { constexpr int WIDTHS[] = {48, 66, 118, 102}, INSET = 1, GROUP = 10; } // px
 
 VoiceTools::VoiceTools(UiContext &context) : ui(context)
 {
@@ -20,7 +20,7 @@ VoiceTools::VoiceTools(UiContext &context) : ui(context)
 	line.setTooltip("Drag over the notes: the voice goes where the hand goes. A double click makes a note straight again.");
 	vibrato.setTooltip("Drag over a note: the voice swings there. Up and down sets how wide. A double click takes it away.");
 	words.setTooltip("Writes a syllable on each note, from the one that is chosen (Enter)");
-	mouth.setTooltip("Shows the mouth and the sounds of a syllable, beside the notes");
+	mouth.setTooltip("Beside the notes: the mouth and the sounds of a syllable, or the words of the song");
 	line.onClick = [this] { choose(line); };
 	vibrato.onClick = [this] { choose(vibrato); };
 	words.onClick = [this] { if (onWrite) onWrite(); };

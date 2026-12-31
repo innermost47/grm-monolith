@@ -262,10 +262,14 @@ The **Voice roll** of the sequencer writes what a voice sings, in any language, 
 * **The words**: double-click a note, or press Enter, and type its syllable. A **space** goes to the next word on the next note, a **hyphen** keeps the same word going, an **underscore** holds the vowel over one more note. Paste a whole line and it spreads note by note; words that have no note yet wait after the last one, and a new note takes the first of them. A click elsewhere writes a note, as in the piano roll.
 * **When it is heard**: the vowel falls on the note and its consonants come just before, as singers do. Notes that touch are sung on one breath, and the voice slides from one to the next. Between notes that do not touch, the word ends and the voice rests.
 * **The sounds**: under the notes, every sound of the words where it is heard. Letters are only a first reading, with dots under the word until a sound is chosen by hand. Click a sound, then another consonant in the table or another place on the map of the vowels. Pull the edge of a consonant to make it long.
-* **The mouth**: beside the notes, a head cut in two shows how each sound is made, with **Puffed**, **Long**, **Nose** and **Stress** for the one that is chosen. It follows the singer while the song plays; switch **Follow** off to stay on one syllable. **Mouth** hides it.
+* **The mouth**: beside the notes, a head cut in two shows how each sound is made, with **Puffed**, **Long**, **Nose** and **Stress** for the one that is chosen. It follows the singer while the song plays; switch **Follow** off to stay on one syllable. **Mouth, words** hides it.
 * **The line**: with **Line**, the voice goes where the hand goes; with **Vibrato**, it swings, wider as the hand goes up. A double click makes the note straight again. The **air** and the **breath** are written as in the flute roll.
 
 Words stay with their notes when these are moved, copied or cut in two, and when the track takes another roll or another instrument.
+
+**The whole song at once.** Beside the mouth, **Words** opens the text as a page: a line for each bar, the syllable that is sung lit as it goes by. **Write**, or a double-click on a line, opens it all to be typed or pasted, even before any note exists; Ctrl + Enter keeps it, Escape leaves it as it was. Only what was changed is read again: the other words keep the sounds that were chosen by hand. A line with more syllables than notes says how many wait.
+
+**Keys that sing the words.** Press **Keys sing the words** on that page, or **Words** beside the drawing of a singer: each key sings the next syllable at its own height, so that a song can be improvised on any keyboard while its words stay in order. The page underlines the one that comes next, and a click on a syllable chooses where to go on from. A chord is one syllable, said by every note. Keys that overlap hold the vowel, and a rest begins the next line; both can be turned off, there or in **Focus → Keys**. Record a take in the Voice roll, and each note keeps the syllable it sang.
 
 ### Splitting the keyboard
 

@@ -34,6 +34,8 @@ namespace instrument
 		double touch = 1.0; // the exponent of the fingers: above 1, a key has to be struck harder for the same note
 
 		bool mouthKeys = false;	  // its keys are the places and the vowels of a mouth, then its notes (MouthKey)
+		bool wordKeys = false;	  // each of its keys sings the next syllable of its song (WordHand)
+		bool tiesWords = true, restsWords = true; // see WordHand::Rules
 		bool holdsDrones = false; // its keys turn them on and off, and play nothing else (DroneHand)
 		bool hearsKey(int key) const { return keyboardEnabled && !holdsDrones && key >= lowKey && key <= highKey; }
 		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }

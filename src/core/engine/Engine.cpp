@@ -652,9 +652,7 @@ namespace instrument
 			keys->collect();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const MouthGesture *held = nullptr, *left = nullptr; // the mouth of a held note is seen before one that ends
-			const MouthOrder *orders[2] = {}; // and what each is doing
-			int sound = MouthTable::NONE, ending = MouthTable::NONE;
+			const ModularVoice *seen[2] = {}; // the mouth of the latest note, a held one before one that ends
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
 				auto &voice = voiceAt(i);
@@ -665,17 +663,14 @@ namespace instrument
 					light.struck(m, attacks);
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				readings.holds(m, i, playing, voice.getModuleNote(m));
-				if (const auto *speaker = voice.speaker(m); speaker != nullptr)
-					(playing ? sound : ending) = std::max(playing ? sound : ending, speaker->sound());
-				if (const auto *mouth = voice.mouth(m); mouth != nullptr && (playing ? held : left) == nullptr)
-				{
-					(playing ? held : left) = mouth;
-					if (const auto *speaker = voice.speaker(m); speaker != nullptr)
-						orders[playing ? 0 : 1] = &speaker->does();
-				}
+				auto &latest = seen[playing ? 0 : 1];
+				if (voice.mouth(m) != nullptr && (latest == nullptr || voice.getAge() < latest->getAge()))
+					latest = &voice;
 			}
-			readings.speaks(m, held != nullptr ? held : left, orders[held != nullptr ? 0 : 1]);
-			readings.says(m, sound >= 0 ? sound : ending); // the end of a word is said once its note is left
+			const auto *mouth = seen[0] != nullptr ? seen[0] : seen[1];
+			const auto *speaker = mouth != nullptr ? mouth->speaker(m) : nullptr;
+			readings.speaks(m, mouth != nullptr ? mouth->mouth(m) : nullptr, speaker != nullptr ? &speaker->does() : nullptr);
+			readings.says(m, speaker != nullptr ? speaker->sound() : MouthTable::NONE);
 			readings.breathes(m, musicians[static_cast<std::size_t>(m)].reading());
 			readings.drones(m, droners[static_cast<std::size_t>(m)].sounding());
 		}

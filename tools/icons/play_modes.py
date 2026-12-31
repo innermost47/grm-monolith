@@ -150,10 +150,17 @@ def key_mouth():
     return arc(arc(icon, 128, 112, 104, 96, 8, 172), 128, 112, 70, 34, 0, 360, 16)
 
 
+def key_words():
+    """What is said, in a bubble."""
+    icon = Icon().line(28, 40, 228, 40, 20).line(228, 40, 228, 172, 20).line(228, 172, 128, 172, 20).line(128, 172, 76, 222, 20)
+    icon.line(76, 222, 76, 172, 20).line(76, 172, 28, 172, 20).line(28, 172, 28, 40, 20)
+    return icon.line(72, 88, 112, 88, 20).line(148, 88, 184, 88, 20).line(72, 128, 144, 128, 20)
+
+
 ICONS = {"play-one": one_note, "play-legato": legato, "play-chord": chord, "play-by-string": by_string, "play-string-legato": string_legato,
          "breath-endless": endless, "breath-runs-out": runs_out, "breath-circular": circular, "breath-find": find,
          "keys-notes": key_notes, "keys-pads": key_pads, "keys-holes": key_holes, "keys-pipes": key_pipes, "keys-harmonics": key_harmonics,
-         "keys-mouth": key_mouth}
+         "keys-mouth": key_mouth, "keys-words": key_words}
 
 
 if __name__ == "__main__":

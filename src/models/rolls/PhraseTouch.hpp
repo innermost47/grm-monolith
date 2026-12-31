@@ -19,5 +19,7 @@ namespace instrument
 		int pattern = -1; // the pattern crossed by an erase event
 		double through = 0.0; // last onset covered by this sample
 		PaintBrush paint{};
+		int word = -1; // the syllable that key sang, of the text of its module (KeyText)
+		bool holds = false; // or only its vowel, with the key before
 	};
 }

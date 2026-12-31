@@ -1199,7 +1199,7 @@ bool PhraseRoll::addNote(juce::Point<float> position, const juce::ModifierKeys &
 	if (p.voice)
 	{
 		p.arrange();
-		instrument::SungSheet::settle(p); // a word that waited takes it
+		instrument::SungSheet::settle(p, sheet.grid().barQuarters()); // a word that waited takes it
 	}
 	sheet.publish(std::move(p), Touched::Notes);
 	const auto &notes = sheet.drawn().notes;

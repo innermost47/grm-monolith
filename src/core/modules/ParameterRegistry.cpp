@@ -298,6 +298,17 @@ namespace instrument
 				p.push_back(ParamDef::Bool(ParameterRegistry::modulePrefix(i) + vocal::MOUTH_KEYS_ID, "Mouth Keys", false));
 		}
 
+		void addWordKeys(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Bool(prefix + vocal::WORD_KEYS_ID, "Word Keys", false));
+				p.push_back(ParamDef::Bool(prefix + vocal::TIED_KEYS_ID, "Tied Keys Hold the Vowel", true));
+				p.push_back(ParamDef::Bool(prefix + vocal::REST_LINE_ID, "Rest Begins the Next Line", true));
+			}
+		}
+
 		// How unsure of itself the player of a module is when they play softly.
 		void addHesitation(std::vector<ParamDef> &p)
 		{
@@ -819,6 +830,7 @@ namespace instrument
 			addVoicePush(p);
 			addHesitation(p);
 			addMouthKeys(p);
+			addWordKeys(p);
 			return p;
 		}();
 

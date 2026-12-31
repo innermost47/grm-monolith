@@ -71,6 +71,7 @@ namespace instrument::vocal
 	// What the belly adds as a note begins, over the pressure the note asks for, and how long that takes to fall back. An accent
 	// raises the pressure under the folds (Ladefoged, Three Areas of Experimental Phonetics, 1967); by how much here, and for how long, are estimates.
 	constexpr const char *MOUTH_KEYS_ID = "voice_mouth_keys"; // the keys are a mouth, for whoever sings words
+	constexpr const char *WORD_KEYS_ID = "voice_word_keys", *TIED_KEYS_ID = "voice_tied_keys", *REST_LINE_ID = "voice_rest_line"; // or they sing its song, a key, a syllable
 	constexpr const char *BELLY_ID = "voice_belly", *WHEEL_ID = "voice_wheel";
 	constexpr double BELLY_PUSH = 1.0, BELLY_SECONDS = 0.18; // times that pressure, time constant
 	constexpr const char *WHEELS[] = {"Pitch vibrato", "Breath"};

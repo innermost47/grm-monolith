@@ -200,12 +200,12 @@ namespace instrument
 			record = (record & ~bit) | (engine.parts().hearing(pitch) & bit);
 			engine.noteOn(pitch, velocity, bit);
 		}
-		key(note, on ? velocity : 0.0f, on ? record : modules, &engine.parts());
 		if (normal)
 			on ? engine.noteOn(note, velocity, normal) : engine.noteOff(note, velocity, normal);
+		key(note, on ? velocity : 0.0f, on ? record : modules, &engine); // once it is known what it sang
 	}
 
-	void PhraseRecorder::key(int note, float velocity, unsigned modules, const TrackParts *parts)
+	void PhraseRecorder::key(int note, float velocity, unsigned modules, const Engine *engine)
 	{
 		auto &pressed = down[static_cast<std::size_t>(note & 127)];
 		const unsigned wanted = listening.load(std::memory_order_relaxed) & modules;
@@ -226,8 +226,14 @@ namespace instrument
 					const double snapped = track.grid.on() ? Quantizer::nearest(track.grid, track.place) : track.place;
 					first = track.turns.start(track.place, snapped, track.loopStart);
 				}
-				PhraseTouch touch{LfoNone, track.position, track.song, velocity > 0.0f && parts != nullptr ? parts->strengthOf(t, velocity) : velocity, note, t, first}; // the roll keeps what was heard
+				PhraseTouch touch{LfoNone, track.position, track.song, velocity > 0.0f && engine != nullptr ? engine->parts().strengthOf(t, velocity) : velocity, note, t, first}; // the roll keeps what was heard
 				touch.paint = track.paint;
+				if (velocity > 0.0f && engine != nullptr && place::isModule(t))
+				{
+					const auto sung = engine->sung(t, note);
+					touch.word = sung.syllable;
+					touch.holds = sung.tied;
+				}
 				push(touch);
 			}
 	}

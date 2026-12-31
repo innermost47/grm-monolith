@@ -17,7 +17,7 @@ using instrument::WordReader;
 
 namespace
 {
-	constexpr int PAD = 10, GAP = 6, HEAD = 24, CHIPS = 32, WORD = 32, BUTTON = 20, TABLE_LEAST = 104, TABLE_MOST = 176, MAP_LEAST = 110, MAP_MOST = 190, MOUTH_LEAST = 120, KNOB = 58;
+	constexpr int GAP = 6, CHIPS = 32, WORD = 32, BUTTON = 20, TABLE_LEAST = 104, TABLE_MOST = 176, MAP_LEAST = 110, MAP_MOST = 190, MOUTH_LEAST = 120, KNOB = 58;
 	constexpr double LEANS = 0.01; // the least a stress moves
 }
 
@@ -25,7 +25,7 @@ SingerPanel::SingerPanel(UiContext &context) : ui(context), stress("Stress", {0.
 {
 	setName("Singer");
 	const auto &p = ui::palette();
-	for (auto *button : {&follow, &cords, &puffed, &drawn, &nose, &less})
+	for (auto *button : {&cords, &puffed, &drawn, &nose, &less})
 	{
 		button->setName(button->getButtonText());
 		button->setMouseClickGrabsKeyboardFocus(false);
@@ -33,11 +33,6 @@ SingerPanel::SingerPanel(UiContext &context) : ui(context), stress("Stress", {0.
 		button->setColour(juce::TextButton::textColourOnId, juce::Colour(p.obsidian));
 		addAndMakeVisible(button);
 	}
-	follow.setColour(juce::TextButton::buttonOnColourId, juce::Colour(p.warmWhite));
-	follow.setTooltip("While it plays, the mouth follows the singer. Off, it stays on the syllable that is chosen.");
-	follow.setClickingTogglesState(true);
-	follow.setToggleState(ui.view.mouthFollows.load(), juce::dontSendNotification);
-	follow.onClick = [this] { ui.view.mouthFollows.store(follow.getToggleState()); };
 	cords.setTooltip("The table shows the consonants during which the cords beat, or those made of air alone.");
 	cords.onClick = [this]
 	{
@@ -228,7 +223,6 @@ void SingerPanel::advance(double elapsed, bool playing, const SungWord *now)
 		sung = now != nullptr ? std::make_optional(*now) : std::nullopt;
 	if (other || was != live)
 		refresh();
-	follow.setToggleState(ui.view.mouthFollows.load(), juce::dontSendNotification);
 	const int said = ui.processor.says(module);
 	if (live)
 	{
@@ -252,9 +246,7 @@ void SingerPanel::resized()
 {
 	if (mouth == nullptr)
 		return;
-	auto area = getLocalBounds().reduced(PAD, GAP);
-	auto head = area.removeFromTop(HEAD);
-	follow.setBounds(head.removeFromRight(62));
+	auto area = getLocalBounds();
 	const int rest = area.getHeight() - WORD - CHIPS - BUTTON - 3 * GAP, wanted = TABLE_LEAST + MAP_LEAST + BUTTON + 2 * GAP;
 	const bool lists = rest >= wanted; // little room: the syllable and its mouth
 	const bool face = !lists || rest >= wanted + MOUTH_LEAST;
@@ -271,7 +263,7 @@ void SingerPanel::resized()
 	area.removeFromTop(GAP);
 	auto row = area.removeFromTop(BUTTON);
 	for (auto *button : {&puffed, &drawn, &nose, &less})
-		button->setBounds(row.removeFromLeft((getWidth() - 2 * PAD) / 4).reduced(1, 0));
+		button->setBounds(row.removeFromLeft(getWidth() / 4).reduced(1, 0));
 	for (auto *part : std::initializer_list<juce::Component *>{&cords, consonants.get(), vowels.get()})
 		part->setVisible(lists);
 	tables = {};
@@ -288,11 +280,8 @@ void SingerPanel::resized()
 void SingerPanel::paint(juce::Graphics &g)
 {
 	const auto &p = ui::palette();
-	g.setColour(juce::Colour(p.charcoalDark));
-	g.fillRoundedRectangle(getLocalBounds().toFloat(), 8.0f);
 	g.setColour(juce::Colour(p.warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
-	g.drawText("Mouth", getLocalBounds().reduced(PAD, GAP).removeFromTop(HEAD), juce::Justification::centredLeft);
 	if (!tables.isEmpty())
 		g.drawText("Consonants", tables, juce::Justification::centredLeft);
 	const auto *now = shown();

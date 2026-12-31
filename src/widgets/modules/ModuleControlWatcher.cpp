@@ -26,7 +26,7 @@
 namespace
 {
 	constexpr const char *SNARES = "snares"; // how hard they are pressed on the head
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, instrument::reeds::PARAMETER, instrument::flutes::NATURAL_ID, instrument::flutes::PIPES_ID, SNARES, instrument::flutes::VIBRATO_ID, instrument::vocal::MOUTH_KEYS_ID};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, instrument::reeds::PARAMETER, instrument::flutes::NATURAL_ID, instrument::flutes::PIPES_ID, SNARES, instrument::flutes::VIBRATO_ID, instrument::vocal::MOUTH_KEYS_ID, instrument::vocal::WORD_KEYS_ID};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -172,7 +172,7 @@ std::vector<instrument::KeyMeaning> ModuleControlWatcher::keyMeanings() const
 	if (isPipe() && view(instrument::flutes::NATURAL_ID).heard)
 		return {KeyMeaning::Holes, KeyMeaning::Pipes, KeyMeaning::Harmonics};
 	if (body() == instrument::GEOM_VOCAL_TRACT && exciter() == instrument::ExciterVoice)
-		return {KeyMeaning::Notes, KeyMeaning::Mouth};
+		return {KeyMeaning::Notes, KeyMeaning::Mouth, KeyMeaning::Words};
 	return {};
 }
 
@@ -188,6 +188,8 @@ instrument::KeyMeaning ModuleControlWatcher::keyMeaning() const
 		return KeyMeaning::Pads;
 	if (saysWords() && read(instrument::vocal::MOUTH_KEYS_ID) != 0)
 		return KeyMeaning::Mouth;
+	if (saysWords() && read(instrument::vocal::WORD_KEYS_ID) != 0)
+		return KeyMeaning::Words;
 	if (!isPipe() || !view(instrument::flutes::NATURAL_ID).heard)
 		return KeyMeaning::Notes;
 	return read(instrument::flutes::NATURAL_ID) != 0 ? KeyMeaning::Harmonics : read(instrument::flutes::PIPES_ID) != 0 ? KeyMeaning::Pipes : KeyMeaning::Holes;

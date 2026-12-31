@@ -165,6 +165,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhrasePlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungLine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/KeyTextKeeper.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/KeyTexts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SongText.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungSheet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungTimes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/VoiceBrush.cpp
@@ -394,6 +397,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SpokenSounds.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthTable.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthHand.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/WordHand.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthStance.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthStrokes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SyllableSigns.cpp
@@ -649,6 +653,11 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/phrase/PhraseRollFlute.cpp
     src/widgets/rolls/phrase/PhraseRollWords.cpp
     src/widgets/rolls/voice/SingerPanel.cpp
+    src/widgets/rolls/voice/SongField.cpp
+    src/widgets/rolls/voice/SongKeys.cpp
+    src/widgets/rolls/voice/SongLine.cpp
+    src/widgets/rolls/voice/SongPage.cpp
+    src/widgets/rolls/voice/VoicePanel.cpp
     src/widgets/rolls/voice/SyllableLine.cpp
     src/widgets/rolls/voice/VoiceTools.cpp
     src/widgets/rolls/voice/WordField.cpp

@@ -43,7 +43,7 @@ namespace instrument
 		void perform(Engine &engine, int note, bool on, float velocity, unsigned modules, int root, int scale);
 		void resetKeys();
 		double lastBeat(std::size_t track) const { return beats[track].load(std::memory_order_relaxed); }
-		void key(int note, float velocity, unsigned modules = ~0u, const TrackParts *parts = nullptr); // those it plays, and the touch of each
+		void key(int note, float velocity, unsigned modules = ~0u, const Engine *engine = nullptr); // those it plays; from the engine, the touch and the word of each
 		// Whether the knob is in the musician's hand.
 		bool touched(int track, int target) const
 		{

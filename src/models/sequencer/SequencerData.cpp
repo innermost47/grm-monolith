@@ -414,6 +414,8 @@ namespace instrument
 				note.setAttribute(id, true);
 		if (word.stress > 0.0f)
 			note.setAttribute("stress", word.stress);
+		if (word.line > 0)
+			note.setAttribute("line", word.line);
 	}
 
 	static void writeNotes(juce::XmlElement &xml, const Phrase::Notes &notes)
@@ -481,6 +483,7 @@ namespace instrument
 		word.joins = note.getBoolAttribute("joins");
 		word.chosen = note.getBoolAttribute("chosen");
 		word.stress = juce::jlimit(0.0f, 1.0f, static_cast<float>(note.getDoubleAttribute("stress")));
+		word.line = juce::jlimit(0, SungWord::MOST_LINES - 1, note.getIntAttribute("line"));
 		return word;
 	}
 

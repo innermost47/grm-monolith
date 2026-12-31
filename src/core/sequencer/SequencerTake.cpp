@@ -94,6 +94,28 @@ namespace instrument
 		}
 	}
 
+	SungWord SequencerTake::wordOf(const PhraseTouch &touch, Phrase &phrase) const
+	{
+		SungWord word;
+		if (touch.word < 0 || !place::isModule(touch.track))
+			return word;
+		if (touch.holds)
+		{
+			word.holds = word.sounds.tied = true;
+			return word;
+		}
+		const auto &text = processor.keyTexts().get(touch.track);
+		if (text == nullptr || touch.word >= static_cast<int>(text->syllables.size()))
+			return word;
+		const auto &sung = text->syllables[static_cast<std::size_t>(touch.word)];
+		word = sung.word;
+		if (sung.waits)
+			if (const auto it = std::find(phrase.waiting.begin(), phrase.waiting.end(), word); it != phrase.waiting.end())
+				phrase.waiting.erase(it);
+		word.line = 0;
+		return word;
+	}
+
 	void SequencerTake::drain()
 	{
 		std::array<Phrase, SEQ_TRACKS> phrases;
@@ -129,7 +151,7 @@ namespace instrument
 				takes[t].obey(rulesOf(touch.track));
 				phrase.chords |= phrase.notes.empty(); // the hands of the keyboard hold several keys
 			}
-			takes[t].add(touch, phrase);
+			takes[t].add(touch, phrase, pressed ? wordOf(touch, phrase) : SungWord{});
 		}
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{

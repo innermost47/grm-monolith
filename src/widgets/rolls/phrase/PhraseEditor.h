@@ -13,7 +13,7 @@
 #include "widgets/rolls/RollChoice.h"
 #include "widgets/rolls/RollPicker.h"
 #include "widgets/rolls/StringsRoll.h"
-#include "widgets/rolls/voice/SingerPanel.h"
+#include "widgets/rolls/voice/VoicePanel.h"
 #include "widgets/rolls/voice/SyllableLine.h"
 #include "widgets/shell/MenuPill.h"
 #include "widgets/rolls/NoteTools.h"
@@ -96,7 +96,7 @@ private:
 	PhraseAir air;
 	PhraseAirHead airHead;
 	SyllableLine syllables;
-	SingerPanel singer;
+	VoicePanel voice;
 	juce::Label syllableName;
 	bool words = false; // a voice roll
 	unsigned solved = 0; // what the air was counted from

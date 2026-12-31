@@ -205,6 +205,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	sequencer.feel.listen(0); // until a module asks for it
 	engine.listen(sequencer.feel, &sequencer);
 	engine.setGestures(&phrasePlayer);
+	engine.singFrom(&texts);
 	instrument::SceneSoundSync::Live live;
 	live.parameters = &parameterSource;
 	live.write = [this](const instrument::SceneSound& sound)
@@ -280,6 +281,7 @@ void GrmMonolithAudioProcessor::followTake()
 	const juce::ScopedLock guard(sessionLock);
 	recordPad.advance(midiLearn.buttons().triggers(instrument::midibutton::Record));
 	sequencerTake.advance();
+	songs.follow(sequencerTake.isOn());
 }
 
 void GrmMonolithAudioProcessor::followRolls()

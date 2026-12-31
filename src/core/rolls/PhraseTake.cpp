@@ -28,11 +28,11 @@ namespace instrument
 		}
 	}
 
-	void PhraseTake::add(const PhraseTouch &touch, Phrase &phrase)
+	void PhraseTake::add(const PhraseTouch &touch, Phrase &phrase, const SungWord &word)
 	{
 		if (phrase.locked[static_cast<std::size_t>(touch.target)])
 			return;
-		touch.target == LfoNone ? key(touch, phrase) : knob(touch, phrase);
+		touch.target == LfoNone ? key(touch, phrase, word) : knob(touch, phrase);
 		lastPosition = touch.position;
 		lastSong = touch.song;
 	}
@@ -72,7 +72,7 @@ namespace instrument
 		PhraseEdit::write(phrase, target, points.front().time, points.back().time, points);
 	}
 
-	void PhraseTake::key(const PhraseTouch &touch, Phrase &phrase)
+	void PhraseTake::key(const PhraseTouch &touch, Phrase &phrase, const SungWord &word)
 	{
 		auto &held = keys[static_cast<std::size_t>(std::clamp(touch.note, 0, 127))];
 		if (held)
@@ -80,7 +80,7 @@ namespace instrument
 		if (touch.value <= 0.0f)
 			return;
 		begin(touch, phrase);
-		held = Key{touch.position, touch.song, touch.value, touch.paint};
+		held = Key{touch.position, touch.song, touch.value, touch.paint, word};
 	}
 
 	void PhraseTake::begin(const PhraseTouch &touch, Phrase &phrase)
@@ -108,7 +108,7 @@ namespace instrument
 	void PhraseTake::release(int note, double position, double song, Phrase &phrase)
 	{
 		auto &held = keys[static_cast<std::size_t>(note)];
-		const Waiting stroke{note, held->position, std::max(PHRASE_MIN_NOTE, song - held->song), held->velocity, position, held->song, held->paint};
+		const Waiting stroke{note, held->position, std::max(PHRASE_MIN_NOTE, song - held->song), held->velocity, position, held->song, held->paint, held->word};
 		held.reset();
 		if (stroke.paint.step > 0.0 || onGrid(phrase))
 			waiting.push_back(stroke);
@@ -223,6 +223,12 @@ namespace instrument
 					n.length = from - n.start;
 			PhraseNote n{from, to - from, stroke.note, stroke.velocity};
 			n.tied = tied;
+			n.word = stroke.word;
+			if (tied && !n.word.none()) // across the loop, its vowel goes on
+			{
+				n.word = {};
+				n.word.holds = n.word.sounds.tied = true;
+			}
 			notes.push_back(n);
 			played.push_back({n, stroke.song});
 		};

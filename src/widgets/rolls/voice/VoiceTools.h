@@ -21,6 +21,6 @@ public:
 private:
 	void choose(juce::TextButton &wanted);
 	UiContext &ui;
-	juce::TextButton line{"Line"}, vibrato{"Vibrato"}, words{"Write the words"}, mouth{"Mouth"};
+	juce::TextButton line{"Line"}, vibrato{"Vibrato"}, words{"Write the words"}, mouth{"Mouth, words"};
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VoiceTools)
 };

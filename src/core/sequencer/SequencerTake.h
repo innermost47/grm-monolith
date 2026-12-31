@@ -35,6 +35,7 @@ namespace instrument
 		void open();
 		void commit(); // one step of the history, however many times the loop turned
 		void drain();
+		SungWord wordOf(const PhraseTouch &touch, Phrase &phrase) const; // that a key sang: it no longer waits for a note
 
 		GrmMonolithAudioProcessor &processor;
 		SequencerData &data;

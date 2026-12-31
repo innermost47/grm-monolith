@@ -12,9 +12,10 @@ namespace instrument
 	{
 	public:
 		// From that note on. The notes after the last word keep theirs. Returns the note that comes next.
-		static std::size_t write(Phrase &phrase, std::size_t first, const std::vector<SungWord> &words);
-		static void settle(Phrase &phrase); // those that wait go on the notes without words after the last one that has some
-		static void slide(Phrase &phrase, std::size_t from, bool later); // the words, from that note, go one note further, or back onto the one before
+		static std::size_t write(Phrase &phrase, double bar, std::size_t first, const std::vector<SungWord> &words);
+		// Those that wait go on the notes without words after the last one that has some, never before the bar of their line.
+		static void settle(Phrase &phrase, double bar);
+		static void slide(Phrase &phrase, double bar, std::size_t from, bool later); // the words, from that note, go one note further, or back onto the one before
 		static void silence(Phrase &phrase, const Phrase::Notes &notes); // takes the words of those
 		static std::vector<SungWord> all(const Phrase &phrase); // with those that wait
 	};

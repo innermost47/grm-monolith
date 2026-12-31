@@ -30,7 +30,7 @@ namespace
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
-	  instrument(context, 0), patterns(context, 0, clipboard), strings(context), air(sheet), airHead(context), syllables(sheet), singer(context), quantize(sheet),
+	  instrument(context, 0), patterns(context, 0, clipboard), strings(context), air(sheet), airHead(context), syllables(sheet), voice(context, sheet), quantize(sheet),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed),
 	  chords(ui::IconId::rollSlide, "Notes that overlap ring together, as under the hands: the strings of the module say which ones can. Off, they slide into each other.", IconButton::Behaviour::toggle, ui::IconId::rollChord),
 	  loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
@@ -114,13 +114,15 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	airHead.onLock = [this](bool on) { sheet.lock(instrument::AIR_LANE, on); };
 	airHead.onFind = [this] { findBreaths(); };
 	roll.onMouth = [this] { placeBoards(); };
-	singer.onChange = [this](const instrument::SungWord &word, bool done) { roll.reword(word, done); };
+	voice.mouth().onChange = [this](const instrument::SungWord &word, bool done) { roll.reword(word, done); };
 	syllables.onChoose = [this](const instrument::SungSound &sound)
 	{
 		roll.chooseNote(sound.note);
 		sing();
-		singer.choosePlace({sound.part, sound.place});
+		ui.view.wordsShown.store(false); // its sounds are on the other page
+		voice.mouth().choosePlace({sound.part, sound.place});
 	};
+	voice.words().onNote = [this](std::size_t note) { roll.chooseNote(note); };
 	syllables.onStretch = [this](const instrument::SungSound &sound, bool drawn) { stretch(sound, drawn); };
 	syllableName.setText("Sounds", juce::dontSendNotification);
 	syllableName.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
@@ -135,7 +137,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	addChildComponent(airHead);
 	addChildComponent(syllables);
 	addChildComponent(syllableName);
-	addChildComponent(singer);
+	addChildComponent(voice);
 	addChildComponent(rolls);
 	setVisible(false);
 	ui.frames.add(this);
@@ -226,7 +228,7 @@ void PhraseEditor::showKind()
 			air.setVisible(false);
 			airHead.setVisible(false);
 			words = false;
-			for (auto *part : std::initializer_list<juce::Component *>{&syllables, &syllableName, &singer})
+			for (auto *part : std::initializer_list<juce::Component *>{&syllables, &syllableName, &voice})
 				part->setVisible(false);
 		}
 		readout.setText({}, juce::dontSendNotification);
@@ -340,7 +342,7 @@ void PhraseEditor::frame(double elapsed)
 	roll.setFlute(playing == RollKind::Flute, instrument::Flutes::fingers(blown), blown.blow.vibratoRate);
 	sing();
 	if (words)
-		singer.advance(elapsed, sheet.playhead() >= 0.0, sungNow());
+		voice.advance(elapsed, sheet.playhead() >= 0.0, sungNow());
 	tools.refresh();
 	sheet.recording = ui.processor.take().isOn();
 	if (ui.view.pagesFollow.load())
@@ -408,7 +410,7 @@ void PhraseEditor::breathe()
 	airHead.show(track, folded, sheet.isLocked(instrument::AIR_LANE), air.isForeseen());
 }
 
-bool PhraseEditor::showsMouth() const { return words && ui.view.mouthShown.load() && getWidth() >= MOUTH_FROM && getHeight() - TOOLBAR >= SingerPanel::LEAST_HEIGHT; }
+bool PhraseEditor::showsMouth() const { return words && ui.view.mouthShown.load() && getWidth() >= MOUTH_FROM && getHeight() - TOOLBAR >= VoicePanel::LEAST_HEIGHT; }
 
 const instrument::SungWord *PhraseEditor::sungNow() const
 {
@@ -426,12 +428,12 @@ void PhraseEditor::sing()
 		placeBoards();
 	if (!there)
 		return;
-	singer.setModule(track);
+	voice.setModule(track);
 	syllables.follow();
 	roll.setSounds(syllables.sounds());
 	const auto at = roll.chosenNote();
-	singer.choose(at ? &sheet.drawn().notes[*at].word : nullptr, sheet.isLocked(instrument::NOTE_LANE));
-	syllables.light(at ? std::make_optional(instrument::SungSound{*at, singer.place().part, singer.place().index}) : std::nullopt);
+	voice.mouth().choose(at ? &sheet.drawn().notes[*at].word : nullptr, sheet.isLocked(instrument::NOTE_LANE));
+	syllables.light(at ? std::make_optional(instrument::SungSound{*at, voice.mouth().place().part, voice.mouth().place().index}) : std::nullopt);
 }
 
 void PhraseEditor::stretch(const instrument::SungSound &sound, bool drawn)
@@ -449,11 +451,11 @@ void PhraseEditor::placeBoards()
 {
 	auto area = getLocalBounds().withTrimmedTop(TOOLBAR).withTrimmedBottom(SCROLL);
 	const bool mouth = showsMouth(), sounds = words && area.getHeight() >= SYLLABLES_FROM;
-	singer.setVisible(mouth);
+	voice.setVisible(mouth);
 	if (mouth)
 	{
-		singer.setBounds(area.removeFromRight(SingerPanel::WIDTH).withTrimmedLeft(GAP).withTrimmedRight(4));
-		scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT).withTrimmedRight(SingerPanel::WIDTH));
+		voice.setBounds(area.removeFromRight(VoicePanel::WIDTH).withTrimmedLeft(GAP).withTrimmedRight(4));
+		scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT).withTrimmedRight(VoicePanel::WIDTH));
 	}
 	else
 		scroll.setBounds(getLocalBounds().removeFromBottom(SCROLL).withTrimmedLeft(LEFT));

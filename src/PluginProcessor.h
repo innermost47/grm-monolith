@@ -17,6 +17,7 @@
 #include "core/feel/answer/LiveKeeper.h"
 #include "core/feel/answer/LiveStrokes.h"
 #include "core/rolls/PhrasePlayer.h"
+#include "core/rolls/sung/KeyTextKeeper.h"
 #include "core/sequencer/SequencerPlayer.h"
 #include "models/drums/PadStrokes.hpp"
 #include "models/mix/MixLevels.hpp"
@@ -68,6 +69,7 @@ public:
 	instrument::SequencerData& getSequencerData() { return sequencer; }
 	instrument::PhraseRecorder& getPhraseRecorder() { return phraseRecorder; }
 	instrument::SequencerTake& take() { return sequencerTake; }
+	instrument::KeyTexts &keyTexts() { return texts; }
 
 	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
 	bool isHostDriven() const;
@@ -205,6 +207,8 @@ private:
 	instrument::SequencerPlayer sequencerPlayer{cue};
 	instrument::HeldBreath heldBreath;
 	instrument::PhraseRecorder phraseRecorder;
+	instrument::KeyTexts texts; // what the keys of a singer say
+	instrument::KeyTextKeeper songs{sequencer, texts};
 	instrument::PhrasePlayer phrasePlayer{sequencer, cue, &phraseRecorder};
 	instrument::LiveStrokes liveStrokes{sequencer, cue, phrasePlayer};
 	void gather(const juce::MidiBuffer &fromHost, int numSamples);

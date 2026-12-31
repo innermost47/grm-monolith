@@ -61,6 +61,7 @@ namespace instrument
 			flag("oneOctave", s.oneOctave);
 			flag("mouthShown", s.mouthShown);
 			flag("mouthFollows", s.mouthFollows);
+			flag("wordsShown", s.wordsShown);
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);
 			flag("keyDistance", s.keyDistance);

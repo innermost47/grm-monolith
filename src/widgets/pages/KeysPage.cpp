@@ -42,6 +42,11 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	menu(keyrange::OCTAVE_ID, "Octave", "Octave the keys sound on a module that follows the notes");
 	menu(wheels::RANGE_ID, "Pitch wheel", "How far the pitch wheel bends held notes. A sitar and a guzheng bend by their own reach.");
 	mouth = &toggle(vocal::MOUTH_KEYS_ID, "Mouth keys", "From C1 the places where the mouth shuts, from C2 the vowels that open it, from C3 the melody. Off, every key is a note.");
+	words = &toggle(vocal::WORD_KEYS_ID, "Word keys", "Each key sings the next syllable of the song that is written in the Voice roll. Off, or as a mouth, the keys are what they were.");
+	ties = &toggle(vocal::TIED_KEYS_ID, "Tied keys hold the vowel", "A key taken before the other is left goes on with its vowel. Off, it sings the next syllable.");
+	rests = &toggle(vocal::REST_LINE_ID, "A rest begins the next line", "After a silence, the keys leave the end of the line and begin the next one");
+	follow(vocal::MOUTH_KEYS_ID);
+	follow(vocal::WORD_KEYS_ID);
 	section("Touch");
 	voicing = &menu("voicing", "Notes at once", "Mono plays the last held key. Legato connects overlapping keys. Per-string modes need a string set.");
 	menu(touch::TRIGGER_ID, "Sounds", "Plays the module as the key goes down, or as it comes back up");
@@ -72,7 +77,11 @@ void KeysPage::refreshMeend()
 
 void KeysPage::refresh()
 {
-	show(*mouth, watcher.saysWords());
+	for (auto *part : {mouth, words, ties, rests})
+		show(*part, watcher.saysWords());
+	words->setEnabled(read(instrument::vocal::MOUTH_KEYS_ID) == 0);
+	for (auto *part : {ties, rests})
+		part->setEnabled(watcher.keyMeaning() == instrument::KeyMeaning::Words);
 	voicing->setEnabled(watcher.choosesVoicing());
 	voicing->refresh();
 	following->setEnabled(!watcher.isTanpura()); // a tanpura keeps its own turn

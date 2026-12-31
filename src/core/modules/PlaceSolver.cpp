@@ -57,6 +57,9 @@ namespace instrument
 		place.pan = s[p + "pan"];
 		place.distance = s[p + "distance"];
 		place.mouthKeys = whole(s, p + vocal::MOUTH_KEYS_ID) != 0 && whole(s, p + "exciter") == ExciterVoice && whole(s, p + vocal::STYLE_ID) == vocal::Words;
+		place.wordKeys = !place.mouthKeys && s.get(p + vocal::WORD_KEYS_ID, 0.0f) >= 0.5f && whole(s, p + "exciter") == ExciterVoice && whole(s, p + vocal::STYLE_ID) == vocal::Words;
+		place.tiesWords = s.get(p + vocal::TIED_KEYS_ID, 1.0f) >= 0.5f;
+		place.restsWords = s.get(p + vocal::REST_LINE_ID, 1.0f) >= 0.5f;
 	}
 
 	SeatPlan PlaceSolver::readSeat(const Settings &s, int place)

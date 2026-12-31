@@ -9,8 +9,8 @@
 #include "widgets/speech/SoundChips.h"
 #include "widgets/speech/VowelBoard.h"
 
-// Beside the notes of a voice roll: the mouth that sings, and the sounds of the syllable that is chosen, to change them one by one. While it plays, it
-// follows the singer unless Follow is off.
+// The mouth that sings, and the sounds of the syllable that is chosen, to change them one by one. While it plays, it follows the singer unless
+// Follow is off.
 class SingerPanel final : public juce::Component
 {
 public:
@@ -31,7 +31,7 @@ public:
 	void paint(juce::Graphics &g) override;
 	void resized() override;
 
-	static constexpr int WIDTH = 296, LEAST_HEIGHT = 230; // px
+	static constexpr int WIDTH = 296; // px
 
 private:
 	const instrument::SungWord *shown() const { return live ? (sung ? &*sung : nullptr) : own ? &*own : nullptr; }
@@ -44,7 +44,7 @@ private:
 
 	UiContext &ui;
 	int module = -1;
-	juce::TextButton follow{"Follow"}, cords{"The cords beat"}, puffed{"Puffed"}, drawn{"Long"}, nose{"Nose"}, less{"Remove"};
+	juce::TextButton cords{"The cords beat"}, puffed{"Puffed"}, drawn{"Long"}, nose{"Nose"}, less{"Remove"};
 	ValueKnob stress;
 	std::unique_ptr<MouthView> mouth;
 	std::unique_ptr<SoundChips> chips;

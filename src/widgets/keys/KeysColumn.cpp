@@ -27,6 +27,8 @@ namespace
 			return {value, ui::IconId::keysHarmonics, "One pipe, no holes: each key takes the nearest harmonic of it, by the breath alone"};
 		case KeyMeaning::Mouth:
 			return {value, ui::IconId::keysMouth, "A mouth: from C1 the places where it shuts, from C2 the vowels that open it, from C3 the melody. It says words, so it takes the style that has them."};
+		case KeyMeaning::Words:
+			return {value, ui::IconId::keysWords, "Words: each key sings the next syllable of the song, as it is written in its Voice roll. It takes the style that has words."};
 		default:
 			return {value, ui::IconId::keysNotes, sings ? "Notes: every key sings" : "Notes: the head is tuned to each key"};
 		}
@@ -35,7 +37,7 @@ namespace
 	// What a controller moves to choose it.
 	const char *knobOf(KeyMeaning meaning)
 	{
-		return meaning == KeyMeaning::Mouth ? instrument::vocal::MOUTH_KEYS_ID : meaning == KeyMeaning::Pipes ? instrument::flutes::PIPES_ID : meaning == KeyMeaning::Holes || meaning == KeyMeaning::Harmonics ? instrument::flutes::NATURAL_ID : "keytrack";
+		return meaning == KeyMeaning::Words ? instrument::vocal::WORD_KEYS_ID : meaning == KeyMeaning::Mouth ? instrument::vocal::MOUTH_KEYS_ID : meaning == KeyMeaning::Pipes ? instrument::flutes::PIPES_ID : meaning == KeyMeaning::Holes || meaning == KeyMeaning::Harmonics ? instrument::flutes::NATURAL_ID : "keytrack";
 	}
 }
 

@@ -154,7 +154,7 @@ void PhraseRoll::wrote(const juce::String &text, WordField::Then then)
 		auto words = WordReader::line(text);
 		if (words.empty())
 			words.push_back({});
-		sheet.edit(Touched::Notes, [&](Phrase &p) { next = SungSheet::write(p, at, words); });
+		sheet.edit(Touched::Notes, [&](Phrase &p) { next = SungSheet::write(p, sheet.grid().barQuarters(), at, words); });
 		chooseNote(at);
 		if (then == WordField::Then::Stay)
 			preview.once(taken.front().note, taken.front().velocity, touchOf(taken.front()));
@@ -189,7 +189,7 @@ void PhraseRoll::runWords(int item)
 		if (item == NoWords)
 			SungSheet::silence(p, taken);
 		else if (at)
-			SungSheet::slide(p, *at, item == WordsLater);
+			SungSheet::slide(p, sheet.grid().barQuarters(), *at, item == WordsLater);
 	});
 	if (at)
 		chooseNote(*at);
