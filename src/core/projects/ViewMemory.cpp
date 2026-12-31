@@ -39,6 +39,7 @@ namespace instrument
 			for (int m = 0; m < NUM_MODULES; ++m)
 				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);
 			row("laneCurveHeights", s.laneCurveHeights, TALLEST);
+			row("airBoards", s.airBoards, static_cast<int>(ViewState::AirBoard::Count) - 1);
 			row("cards", s.cards, MOST_CARD_TURNS);
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)

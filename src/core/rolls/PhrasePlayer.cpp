@@ -72,7 +72,9 @@ namespace instrument
 		const double position = track.phrase != nullptr ? track.phrase->fold(elapsed) : -1.0;
 		const bool erased = recorder && recorder->armed() && track.phrase &&
 							recorder->sweepRoll(track.pattern, elapsed, position, perSample, data.trackGrid(track.pattern), *track.phrase);
-		const auto *note = erased ? nullptr : listen(t, position, engine);
+		const bool inhales = track.phrase != nullptr && track.phrase->breathesIn(position) && engine.breathes(t);
+		const auto *heard = erased ? nullptr : listen(t, position, engine);
+		const auto *note = inhales ? nullptr : heard;
 		const bool turned = track.fresh || position < track.position; // the loop came round, or the song moved back
 		const double since = std::exchange(track.position, position);
 		const bool together = track.phrase != nullptr && track.phrase->together();
@@ -212,6 +214,12 @@ namespace instrument
 	{
 		const auto &track = tracks[static_cast<std::size_t>(module)];
 		return track.phrase != nullptr && track.holds() ? std::max(0.0, track.sentence - track.phrase->fold(ppq - cue.origin(module))) : -1.0;
+	}
+
+	double PhrasePlayer::untilNote(int module) const
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		return track.phrase != nullptr && track.phrase->enabled && track.position >= 0.0 && !track.holds() ? track.phrase->untilNote(track.position) : -1.0;
 	}
 
 	double PhrasePlayer::breathAt(int module) const

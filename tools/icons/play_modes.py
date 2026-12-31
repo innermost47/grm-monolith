@@ -83,6 +83,15 @@ def runs_out():
     return icon
 
 
+def find():
+    """That comma, being written."""
+    icon = Icon().circle(98, 96, 40, 24)
+    for i in range(24):
+        a = i / 23
+        icon.circle(120 - 66 * a * a, 107 + 100 * a, 18 - 12 * a)
+    return icon.line(190, 40, 190, 112, 20).line(154, 76, 226, 76, 20)
+
+
 def circular():
     """Round and round, in by the nose and out by the lips."""
     icon = Icon()
@@ -136,7 +145,7 @@ def key_harmonics():
 
 
 ICONS = {"play-one": one_note, "play-legato": legato, "play-chord": chord, "play-by-string": by_string, "play-string-legato": string_legato,
-         "breath-endless": endless, "breath-runs-out": runs_out, "breath-circular": circular,
+         "breath-endless": endless, "breath-runs-out": runs_out, "breath-circular": circular, "breath-find": find,
          "keys-notes": key_notes, "keys-pads": key_pads, "keys-holes": key_holes, "keys-pipes": key_pipes, "keys-harmonics": key_harmonics}
 
 

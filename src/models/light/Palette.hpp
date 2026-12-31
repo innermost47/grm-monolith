@@ -37,5 +37,6 @@ namespace ui
 		std::uint32_t mutedSteel = 0xff857C71;
 		std::uint32_t mossGreen = 0xff8A8A5E;
 		std::uint32_t deepSlate = 0xff3A332B;
+		std::uint32_t ember = 0xffEC4F3A; // what is missing and has to be seen, over the ink of any module
 	};
 }

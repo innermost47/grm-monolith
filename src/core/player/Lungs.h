@@ -8,6 +8,7 @@
 #include "core/player/Inhalation.h"
 #include "core/player/NasalValve.h"
 #include "models/sequencer/BarClock.hpp"
+#include "models/winds/AirAsked.hpp"
 #include "models/winds/Breathing.hpp"
 
 namespace instrument
@@ -30,6 +31,7 @@ namespace instrument
 		void hurry(); // a new note cuts a breath short once there is air enough
 		double push(bool ready); // Pa over this sample, negative while breathing in, held back until the throat is `ready`
 		void sniff(bool wanted); // once each time it is wanted, whatever the lungs and the music say
+		double give(const AirAsked &note); // what blows an instrument over this sample: the share of that pressure there is, none while breathing in
 		void spend(double flow); // m^3/s over this sample, negative inwards; the cheeks give it while the nose draws
 		void rest(); // one sample with nothing to play
 		bool inhaling() const { return breathingIn; }

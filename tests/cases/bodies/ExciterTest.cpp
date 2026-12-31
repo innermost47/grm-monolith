@@ -241,7 +241,7 @@ namespace grmtest
 					const double flow = between(breath::LIP_FLOW[0], breath::LIP_FLOW[1]);
 					Player player{EXCITER_NOISE_SEED};
 					player.take(0, breath::FULL, RATE);
-					player.blow(between(breath::LIP_PRESSURE[0], breath::LIP_PRESSURE[1]), flow);
+					player.blow({between(breath::LIP_PRESSURE[0], breath::LIP_PRESSURE[1]), flow});
 					int sniffs = 0;
 					double drawing = 0.0, inhaled = 0.0, blown = 0.0, emptiest = 1.0, off = 0.0;
 					bool drew = false;
@@ -274,7 +274,7 @@ namespace grmtest
 			Player player{EXCITER_NOISE_SEED};
 			player.take(0, breath::FULL, RATE);
 			player.breathe(RunsOut);
-			player.blow(breath::LIP_PRESSURE[0], breath::LIP_FLOW[1]);
+			player.blow({breath::LIP_PRESSURE[0], breath::LIP_FLOW[1]});
 			for (int i = 0; i < static_cast<int>(3.0 * RATE); ++i)
 				player.blown();
 			const double spent = player.chest().air();
@@ -304,7 +304,7 @@ namespace grmtest
 			constexpr double RATE = 48000.0, BAR = 2.0, SECONDS = 60.0;
 			Player player{EXCITER_NOISE_SEED};
 			player.take(0, breath::FULL, RATE);
-			player.blow(breath::LIP_PRESSURE[0], 1.7 * breath::LIP_FLOW[0]);
+			player.blow({breath::LIP_PRESSURE[0], 1.7 * breath::LIP_FLOW[0]});
 			std::vector<double> heard, volumes, levels;
 			double drawn = 0.0, edges = 0.0, middle = 0.0, last = 0.0;
 			for (int i = 0; i < static_cast<int>(SECONDS * RATE); ++i)

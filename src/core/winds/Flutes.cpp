@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/engine/CoreConstants.hpp"
+#include "core/player/BreathConstants.hpp"
 #include "core/winds/BreathHand.h"
 #include "core/winds/FluteConstants.hpp"
 #include "core/tuning/Tuning.h"
@@ -53,6 +54,20 @@ namespace instrument
 		const double blown = BreathHand::let(hand);
 		// Whoever aims at a harmonic narrows the lips as the jet speeds up: it is higher before it is louder (estimate).
 		return blown * blown / (1.0 + flutes::HARDEST_BREATH * aimed(params, hand, velocity)) * std::exp2(flutes::LIP_OCTAVES * (2.0 * lips - 1.0)) * calmed(params, hand, velocity);
+	}
+
+	double Flutes::periods(double hardness)
+	{
+		const double overblow = std::clamp(2.0 * hardness - 1.0, 0.0, 1.0);
+		return JET_DELAY_PERIODS_LOW + (JET_DELAY_PERIODS_HIGH - JET_DELAY_PERIODS_LOW) * overblow;
+	}
+
+	double Flutes::jetSpeed(const JetDesign &jet, double hz, double periods) { return jet.length * hz / (flutes::CONVECTION * periods); }
+
+	// The chest is asked for the pressure of the note, the lips for the rest.
+	AirAsked Flutes::air(const JetDesign &jet, double speed, double push, double opening, double velocity)
+	{
+		return {0.5 * AIR_DENSITY * speed * speed, speed * push * jet.height * breath::LIP_WIDTH * opening * std::clamp(velocity, 0.0, 1.0)};
 	}
 
 	double Flutes::ownNote(const BodyModuleParams &params)

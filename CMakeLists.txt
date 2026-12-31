@@ -168,6 +168,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhraseLine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/RollLender.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/RollSwitch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/BreathMarks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/BreathFinder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/SoundRolls.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhraseRecorder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhraseTake.cpp
@@ -339,6 +341,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/BreathHand.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/FingerSlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Flutes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/AirForecast.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Lips.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Reeds.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/HeldBreath.cpp
@@ -607,6 +610,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/phrase/PhraseRoll.cpp
     src/widgets/rolls/phrase/PhraseCurve.cpp
     src/widgets/rolls/phrase/PhraseCurveHead.cpp
+    src/widgets/rolls/phrase/PhraseAir.cpp
+    src/widgets/rolls/phrase/PhraseAirHead.cpp
     src/widgets/rolls/phrase/PhraseKeys.cpp
     src/widgets/sequencer/QuantizePanel.cpp
     src/widgets/sequencer/QuantizePill.cpp

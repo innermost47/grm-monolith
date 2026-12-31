@@ -77,6 +77,7 @@ namespace instrument
 		double resistance() const;
 		// How hard the player plays, 0..1: the force knob on its own logarithmic scale, times the velocity. The
 		// default force is a medium effort, as it is a medium strike.
-		double effort() const;
+		double effort() const { return effortOf(force, velocity); }
+		static double effortOf(double force, double velocity);
 	};
 }

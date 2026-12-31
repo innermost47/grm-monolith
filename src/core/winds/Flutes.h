@@ -4,6 +4,7 @@
 #include "models/bodies/BodyModuleParams.hpp"
 #include "models/bodies/ScalingLaw.hpp"
 #include "models/midi/HandControls.hpp"
+#include "models/winds/AirAsked.hpp"
 #include "models/winds/FluteId.hpp"
 #include "models/winds/FluteSpec.hpp"
 
@@ -24,6 +25,13 @@ namespace instrument
 		// How fast the hand makes the jet go, over what the note asks for, and how wide it opens the lips, over the usual.
 		static double push(const BodyModuleParams &params, const HandControls &hand, double velocity);
 		static double opening(const BodyModuleParams &params, const HandControls &hand, double velocity);
+		// How long the jet takes from the lips to the edge, in periods of the note: up to half hardness it speaks the fundamental, above
+		// it the player overblows towards the octave.
+		static double periods(double hardness);
+		// The speed that brings the jet to the edge in time for the note (m/s), and what blowing `push` times as fast through lips
+		// open `opening` times as wide asks of the player: whoever plays louder, harder or with wider lips has spent more air.
+		static double jetSpeed(const JetDesign &jet, double hz, double periods);
+		static AirAsked air(const JetDesign &jet, double speed, double push, double opening, double velocity);
 		// The strength of its note over that of its key, once the hand has taken the breath over (BreathHand).
 		static double calmed(const BodyModuleParams &params, const HandControls &hand, double velocity);
 		// How far a key struck that hard already aims at the next harmonic, from 0 to 1.

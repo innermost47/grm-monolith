@@ -7,6 +7,7 @@
 #include "core/bodies/topologies/AirColumn.h"
 #include "core/bodies/topologies/ConeTopology.h"
 #include "core/engine/CoreConstants.hpp"
+#include "core/player/BreathConstants.hpp"
 #include "core/tuning/Tuning.h"
 #include "core/winds/BreathHand.h"
 #include "core/winds/FluteConstants.hpp"
@@ -80,6 +81,12 @@ namespace instrument
 			ratio = 1.0 - std::atan(lag * seen * seen) / PI;
 		}
 		return SEMITONES_PER_OCTAVE * std::log2(ratio);
+	}
+
+	AirAsked Reeds::air(double effort)
+	{
+		const auto between = [effort](const double (&ends)[2]) { return ends[0] + (ends[1] - ends[0]) * effort; };
+		return {between(breath::REED_PRESSURE), between(breath::REED_FLOW)};
 	}
 
 	double Reeds::effort(const BodyModuleParams &params, const HandControls &hand, double struck, double velocity)

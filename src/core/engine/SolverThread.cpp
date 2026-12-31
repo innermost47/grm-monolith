@@ -155,6 +155,7 @@ namespace instrument
 						if (shown != nullptr && (reading.isHeard() || NetworkSolver::solve(settings, rate, *inSight, &roomCache)))
 						{
 							fades->solve(reading.isHeard() ? slot : *inSight, rate, shown->writeSlot());
+							shown->writeSlot().rank = rank;
 							shown->publish();
 						}
 					}

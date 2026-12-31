@@ -7,6 +7,7 @@
 #include <iterator>
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/Flutes.h"
 
 namespace instrument
 {
@@ -39,10 +40,8 @@ namespace instrument
 
 	void JetExciter::update(const ExcitationContext &c)
 	{
-		// Up to half hardness the jet speaks the fundamental; above it the player overblows towards the octave.
-		const double overblow = std::clamp(2.0 * c.hardness - 1.0, 0.0, 1.0);
 		const double was = delaySamples;
-		const double periods = JET_DELAY_PERIODS_LOW + (JET_DELAY_PERIODS_HIGH - JET_DELAY_PERIODS_LOW) * overblow;
+		const double periods = Flutes::periods(c.hardness);
 		delaySamples = std::clamp(static_cast<int>(periods * c.sampleRate / c.frequency), 1, JET_MAX_DELAY_SAMPLES - 1);
 		velocityScale = std::max(c.targetVelocity(), 1e-12);
 		drive = velocityScale * c.resistance() * JET_LOOP_GAIN;
@@ -110,10 +109,9 @@ namespace instrument
 		loudGoal = push * push * c.opening;
 		// The player gives the jet the speed that brings it to the edge in time for the note. A shorter delay is a
 		// faster jet, and its turbulence rises with it.
-		const double asked = f.length * c.frequency / (flutes::CONVECTION * periods), speed = asked * push;
+		const double asked = Flutes::jetSpeed(f, c.frequency, periods), speed = asked * push;
 		player.breathe(c.breathing, c.bars);
-		// The chest is asked for the pressure of the note; whoever plays louder, harder or with wider lips has spent more air.
-		player.blow(0.5 * AIR_DENSITY * asked * asked, speed * f.height * breath::LIP_WIDTH * c.opening * std::clamp(c.velocity, 0.0, 1.0));
+		player.blow(Flutes::air(f, asked, push, c.opening, c.velocity));
 		noiseTurn = 2.0 * PI * std::min(flutes::TURBULENCE_STROUHAL * speed / f.height / c.sampleRate, 0.5);
 		colour(noiseTurn * std::max(reach, flutes::SLOWEST));
 	}

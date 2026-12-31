@@ -59,6 +59,8 @@ namespace instrument
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
 		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a lane (PhraseLanes)
 		static_assert(PHRASE_LANES <= 31);
+		enum class AirBoard { Usual, Open, Folded, Count }; // usual: open over a flute roll that has room, a line otherwise
+		std::array<std::atomic<int>, NUM_MODULES> airBoards{}; // over the notes of whoever blows
 		std::array<std::array<std::atomic<int>, PHRASE_LANES>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
 		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
 		std::atomic<int> openTracks{0}; // of the sequencer (OpenTracks)

@@ -8,6 +8,7 @@
 #include <vector>
 #include "models/gestures/GesturePoint.hpp"
 #include "models/gestures/LfoTarget.hpp"
+#include "models/rolls/BreathMark.hpp"
 #include "models/rolls/PhraseAside.hpp"
 #include "models/rolls/PhraseLanes.hpp"
 #include "models/rolls/PhraseNote.hpp"
@@ -29,6 +30,7 @@ namespace instrument
 		double loopStart = 0.0, loopEnd = PHRASE_DEFAULT_QUARTERS;
 		Notes notes;							// by start
 		std::array<Curve, PHRASE_LANES> curves;	// by time, one a lane
+		std::vector<BreathMark> breaths;		// where whoever blows breathes in, by time, never on each other (BreathMarks)
 		std::vector<double> reach;				// latest end among notes 0..i (arrange)
 		bool automates = false;					// its curves play even over the steps
 		PhraseLanes locked;						// what no hand and no take changes any more
@@ -42,6 +44,7 @@ namespace instrument
 		// Outside the current length, never visited by playback or selection.
 		Notes hiddenNotes;
 		std::map<int, Curve> hiddenCurves;
+		std::vector<BreathMark> hiddenBreaths;
 		double savedLoopStart = 0.0, savedLoopEnd = 0.0; // custom loop cut by the edge
 
 		bool flute = false; // written as a flute is played: its fingers, then its breath and its lips
@@ -113,6 +116,9 @@ namespace instrument
 
 		// The end of what is played from `position` on, up to a rest of `shortest` quarters.
 		double sentenceEnd(double position, double shortest) const;
+		bool breathesIn(double position) const;
+		// Quarters from `position` until a note is heard, over the seam of the loop too; negative when none comes.
+		double untilNote(double position) const;
 
 		// The knob's travel at `position`. A switch holds each value until its next point.
 		static float valueAt(const Curve &curve, double position, bool held);

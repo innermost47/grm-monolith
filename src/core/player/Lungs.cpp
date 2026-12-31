@@ -173,6 +173,14 @@ namespace instrument
 		return pressure;
 	}
 
+	double Lungs::give(const AirAsked &note)
+	{
+		const double share = std::max(0.0, push(true)) / note.pressure;
+		const bool gasping = inhaling() && !sniffing();
+		spend(gasping ? -gasped() : note.flow * std::sqrt(share)); // Bernoulli
+		return gasping ? 0.0 : share;
+	}
+
 	void Lungs::spend(double flow)
 	{
 		if (sniffing())

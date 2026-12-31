@@ -525,13 +525,32 @@ namespace instrument
 		return curve;
 	}
 
-	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : juce::String(PhraseLane::id(lane)); }
+	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : lane == AIR_LANE ? juce::String("breaths") : juce::String(PhraseLane::id(lane)); }
 
 	static void writeCurve(juce::XmlElement &xml, int target, const Phrase::Curve &curve)
 	{
 		auto *child = xml.createNewChildElement("CURVE");
 		child->setAttribute("knob", laneId(target));
 		child->addTextElement(pointsText(curve));
+	}
+
+	static void writeBreaths(juce::XmlElement &xml, const std::vector<BreathMark> &breaths)
+	{
+		juce::StringArray marks;
+		for (const auto &one : breaths)
+			marks.add(juce::String(one.start, 6) + " " + juce::String(one.length, 6));
+		if (!marks.isEmpty())
+			xml.createNewChildElement("BREATHS")->addTextElement(marks.joinIntoString("; "));
+	}
+
+	static std::vector<BreathMark> readBreaths(const juce::XmlElement &xml)
+	{
+		std::vector<BreathMark> breaths;
+		if (const auto *child = xml.getChildByName("BREATHS"))
+			for (const auto &mark : juce::StringArray::fromTokens(child->getAllSubText(), ";", ""))
+				if (const auto values = juce::StringArray::fromTokens(mark.trim(), " ", ""); values.size() == 2)
+					breaths.push_back({values[0].getDoubleValue(), values[1].getDoubleValue()});
+		return breaths;
 	}
 
 	template <typename Lane>
@@ -575,7 +594,7 @@ namespace instrument
 		xml->setAttribute("from", phrase.loopStart);
 		xml->setAttribute("to", phrase.loopEnd);
 		juce::StringArray locked;
-		for (int lane = NOTE_LANE; lane < PHRASE_LANES; ++lane)
+		for (int lane = NOTE_LANE; lane <= AIR_LANE; ++lane)
 			if (phrase.locked[static_cast<size_t>(lane)])
 				locked.add(laneId(lane));
 		if (!locked.isEmpty())
@@ -590,10 +609,11 @@ namespace instrument
 			grid->setAttribute("ends", phrase.quantize.ends);
 		}
 		writeNotes(*xml, phrase.notes);
+		writeBreaths(*xml, phrase.breaths);
 		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 			if (!phrase.curve(target).empty())
 				writeCurve(*xml, target, phrase.curve(target));
-		if (!phrase.hiddenNotes.empty() || !phrase.hiddenCurves.empty() || phrase.savedLoopEnd > 0.0)
+		if (!phrase.hiddenNotes.empty() || !phrase.hiddenCurves.empty() || !phrase.hiddenBreaths.empty() || phrase.savedLoopEnd > 0.0)
 		{
 			auto &hidden = *xml->createNewChildElement("HIDDEN");
 			if (phrase.savedLoopEnd > 0.0)
@@ -602,6 +622,7 @@ namespace instrument
 				hidden.setAttribute("to", phrase.savedLoopEnd);
 			}
 			writeNotes(hidden, phrase.hiddenNotes);
+			writeBreaths(hidden, phrase.hiddenBreaths);
 			for (const auto &[target, points] : phrase.hiddenCurves)
 				writeCurve(hidden, target, points);
 		}
@@ -637,7 +658,7 @@ namespace instrument
 		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);
 		phrase.loopEnd = xml.getDoubleAttribute("to", phrase.length);
 		const auto locked = juce::StringArray::fromTokens(xml.getStringAttribute("locked"), " ", "");
-		for (int lane = NOTE_LANE; lane < PHRASE_LANES; ++lane)
+		for (int lane = NOTE_LANE; lane <= AIR_LANE; ++lane)
 			phrase.locked[static_cast<size_t>(lane)] = locked.contains(laneId(lane));
 		if (const auto *grid = xml.getChildByName("QUANTIZE"))
 		{
@@ -648,12 +669,14 @@ namespace instrument
 			phrase.quantize.ends = grid->getBoolAttribute("ends");
 		}
 		phrase.notes = readNotes(xml);
+		phrase.breaths = readBreaths(xml);
 		readCurves(xml, [&](int target) -> auto & { return phrase.curve(target); });
 		if (const auto *hidden = xml.getChildByName("HIDDEN"))
 		{
 			phrase.savedLoopStart = hidden->getDoubleAttribute("from");
 			phrase.savedLoopEnd = hidden->getDoubleAttribute("to");
 			phrase.hiddenNotes = readNotes(*hidden);
+			phrase.hiddenBreaths = readBreaths(*hidden);
 			readCurves(*hidden, [&](int target) -> auto & { return phrase.hiddenCurves[target]; });
 		}
 		for (std::size_t i = 0; i < phrase.asides.size(); ++i)

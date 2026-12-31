@@ -77,6 +77,7 @@ namespace instrument
 			return place::isModule(i) ? KeyboardVoices::groupOf(model, i, key, true) : key;
 		}
 		bool joinsStrokes(int i) const { return place::isModule(i) && legato(model.modules[i].voicing); }
+		bool breathes(int i) const { return place::isModule(i) && isBlown(model.modules[i].exciter); } // somebody blows or sings there
 		bool keepsDriving(int i) const { return place::isModule(i) && drivesHeldNote(model.modules[i].exciter); }
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {}, bool locked = false);
@@ -208,6 +209,7 @@ namespace instrument
 		int droneClock = 0; // samples
 		std::array<Musician, NUM_MODULES> musicians; // who blows or sings each module, whatever notes they play
 		int breathClock = 0; // samples
+		const GestureSource *written = nullptr; // what the tracks play
 		void breathe();
 		void holdDrones();
 		bool someonePlays(); // over them

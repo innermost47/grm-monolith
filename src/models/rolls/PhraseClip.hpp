@@ -12,5 +12,6 @@ namespace instrument
 		PhraseLanes lanes;
 		Phrase::Notes notes;
 		std::array<Phrase::Curve, PHRASE_LANES> curves;
+		std::vector<BreathMark> breaths;
 	};
 }

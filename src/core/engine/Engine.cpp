@@ -293,6 +293,7 @@ namespace instrument
 
 	void Engine::setGestures(const GestureSource *source)
 	{
+		written = source;
 		sequencerVoice.follow(source);
 		trackVoices.follow(source);
 	}
@@ -838,7 +839,8 @@ namespace instrument
 		{
 			const auto &now = model.modules[m];
 			const bool blows = who.hasBody(m) && isBlown(now.exciter);
-			musicians[static_cast<std::size_t>(m)].live(LFO_CONTROL_INTERVAL_SAMPLES / sampleRate, now.singer, blows, now.breathing == EndlessBreath);
+			musicians[static_cast<std::size_t>(m)].live(LFO_CONTROL_INTERVAL_SAMPLES / sampleRate, now.singer, blows, now.breathing == EndlessBreath,
+				blows && written != nullptr && blockTransport.bpm > 0.0 ? written->untilNote(m) * SECONDS_PER_MINUTE / blockTransport.bpm : -1.0);
 		}
 	}
 

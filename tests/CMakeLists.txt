@@ -77,6 +77,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/strings/SarodTest.cpp
     cases/winds/BreathPlayTest.cpp
     cases/winds/BreathStagesTest.cpp
+    cases/winds/AirForecastTest.cpp
     cases/rolls/BreathCurveTest.cpp
     cases/winds/BreathingTest.cpp
     cases/winds/FingerSlideTest.cpp

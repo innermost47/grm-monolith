@@ -68,6 +68,7 @@ instrument::NoteVoice TrackKnobs::voice() const
 	if (const auto *route = ui.state.getRawParameterValue(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + instrument::SEQ_ROUTE_ID))
 		voice.sequenced = route->load() >= 0.5f;
 	voice.fades = ui.light[track].fades;
+	voice.breathes = instrument::place::isModule(track) && ui.modules.of(track).blows();
 	if (const auto *mode = ui.state.getRawParameterValue(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + "voicing"))
 		voice.mode = ui.modules.of(track).heardVoicing(static_cast<instrument::Voicing>(juce::roundToInt(mode->load())));
 	voice.secondsPerQuarter = 60.0 / juce::jmax(1.0f, ui.processor.getSequencerData().displayedTempo());

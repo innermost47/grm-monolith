@@ -8,6 +8,7 @@
 #include "core/engine/CoreConstants.hpp"
 #include "core/winds/FluteConstants.hpp"
 #include "core/winds/ReedConstants.hpp"
+#include "core/winds/Reeds.h"
 
 namespace instrument
 {
@@ -65,9 +66,8 @@ namespace instrument
 		if (weighs)
 			hold(c);
 		const double blowing = weighs ? c.reedEffort : c.effort();
-		const auto between = [blowing](const double (&ends)[2]) { return ends[0] + (ends[1] - ends[0]) * blowing; };
 		player.breathe(c.breathing, c.bars);
-		player.blow(between(breath::REED_PRESSURE), between(breath::REED_FLOW));
+		player.blow(Reeds::air(blowing));
 		if (weighs)
 			return;
 		gamma = REED_GAMMA_MIN + (REED_GAMMA_MAX - REED_GAMMA_MIN) * std::sqrt(blowing);

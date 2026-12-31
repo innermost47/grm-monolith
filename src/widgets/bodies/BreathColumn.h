@@ -8,9 +8,9 @@
 class BreathColumn final : public ChoiceColumn
 {
 public:
-	BreathColumn(UiContext &context, ModuleControlWatcher &watcher, int module);
+	BreathColumn(UiContext &context, const ModuleControlWatcher &watcher, int module);
 	void refresh();
 
 private:
-	ModuleControlWatcher &watcher;
+	const ModuleControlWatcher &watcher;
 };

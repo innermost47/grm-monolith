@@ -4,11 +4,14 @@
 #include "support/stage/EditorHarness.hpp"
 #include "support/stage/VirtualKeyboard.hpp"
 #include "core/projects/PresetManager.h"
+#include "core/rolls/BreathMarks.h"
 #include "core/rolls/SoundRolls.h"
 #include "core/winds/BreathKnobs.hpp"
 #include "widgets/gestures/CurveRack.h"
 #include "widgets/rolls/RollCard.h"
 #include "widgets/rolls/RollPicker.h"
+#include "widgets/rolls/phrase/PhraseAir.h"
+#include "widgets/rolls/phrase/PhraseAirHead.h"
 #include "widgets/rolls/phrase/PhraseCurve.h"
 #include "widgets/rolls/phrase/PhraseEditor.h"
 
@@ -51,6 +54,23 @@ namespace
 		{
 			return findVisible<PhraseCurve>(*editor, [&](const PhraseCurve &c) { return c.getTarget() == lane && c.isShowing(); });
 		}
+		void lockBreaths()
+		{
+			auto *lock = named<juce::Button>(*editor, "Lock the breaths");
+			const auto middle = lock->getLocalBounds().getCentre().toFloat();
+			dragMouse(*lock, middle, middle);
+			frames(*editor);
+		}
+		// The bodies are solved by another thread.
+		void until(const std::function<bool()> &there)
+		{
+			for (int i = 0; i < 200 && !there(); ++i)
+			{
+				juce::Thread::sleep(10);
+				frames(*editor);
+			}
+		}
+		PhraseAir *air() { return findVisible<PhraseAir>(*editor, [](const PhraseAir &a) { return a.isShowing(); }); }
 		juce::Point<float> at(PhraseCurve &c, double time, float travel) { return {c.x(time), c.getFrame().y(travel)}; }
 		std::unique_ptr<GrmMonolithAudioProcessor> processor = std::make_unique<GrmMonolithAudioProcessor>(juce::File::createTempFile("grm-flute-roll"));
 		std::unique_ptr<GrmMonolithPluginEditor> editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
@@ -116,6 +136,101 @@ namespace
 		frames(*s.editor);
 		auto *use = findVisible<juce::TextButton>(*s.editor, [](const auto &b) { return b.getName() == "Use Flute roll"; });
 		check(use != nullptr && !use->isEnabled() && use->getButtonText() == "Needs a flute", "a sitar is told what it needs");
+	}
+
+	// The air over the fingers: where it ends, and the breaths that are written in it.
+	void breathed()
+	{
+		Studio s;
+		VirtualKeyboard hands(*s.processor); // bodies are solved once there is sound
+		set(s.processor->getAPVTS(), "m1_breathing", 1.0f);
+		hands.settle();
+		enterRoll(*s.editor, 0);
+		Phrase phrase = s.phrase();
+		phrase.enabled = phrase.flute = true;
+		phrase.length = phrase.loopEnd = 32.0;
+		phrase.notes.clear();
+		for (int i = 0; i < 8; ++i)
+			phrase.notes.push_back({4.0 * i, i % 2 == 0 ? 3.8 : 3.4, NOTE + (i * 5) % 12, 0.95f});
+		phrase.curve(BREATH_LANE) = {{0.0, 0.5f}, {8.0, 0.62f}, {20.0, 0.7f}, {30.0, 0.4f}};
+		s.write(phrase);
+		s.editor->setSize(1500, 940);
+		frames(*s.editor, 20);
+		check(s.air() != nullptr && s.air()->getHeight() < 30, "with little room it is a line, and the notes keep theirs");
+		press(*s.editor, "Whole height");
+		press(*s.editor, "Whole phrase");
+		frames(*s.editor, 20);
+		s.until([&] { return s.air() != nullptr && !s.air()->line().first.empty(); });
+		auto *air = s.air();
+		if (air == nullptr)
+			return check(false, "no air over the notes");
+		std::printf("    %d breaths caught, %d the second time round\n", static_cast<int>(air->line().gasps.size()), static_cast<int>(air->line().gaspsAgain.size()));
+		check(air->line().runsOut() && air->getHeight() > 40, "over a flute roll, the air is open and shows where it ends");
+		preview(*s.editor, "flute-air-red.png");
+
+		const auto place = [&](double time) { return juce::Point<float>(air->x(time), static_cast<float>(air->getHeight()) * 0.7f); };
+		dragMouse(*air, place(4.0), place(4.0));
+		frames(*s.editor);
+		check(s.phrase().breaths.size() == 1 && std::abs(s.phrase().breaths[0].start - 4.0) < 1e-6 && s.phrase().notes == phrase.notes, "a click writes a breath, and no note moves");
+		auto one = s.phrase().breaths.empty() ? BreathMark{} : s.phrase().breaths[0];
+		dragMouse(*air, place(one.start + 0.5 * one.length), place(one.start + 0.5 * one.length + 3.0));
+		frames(*s.editor);
+		check(s.phrase().breaths.size() == 1 && std::abs(s.phrase().breaths[0].start - 7.0) < 0.26 && std::abs(s.phrase().breaths[0].length - one.length) < 1e-6, "it is moved by its middle");
+		one = s.phrase().breaths[0];
+		dragMouse(*air, place(one.end()), place(one.end() + 0.5));
+		frames(*s.editor);
+		check(s.phrase().breaths.size() == 1 && std::abs(s.phrase().breaths[0].length - one.length - 0.5) < 0.1 && std::abs(s.phrase().breaths[0].start - one.start) < 1e-6, "and made longer by its edge");
+		s.processor->edits().move(false);
+		frames(*s.editor);
+		check(s.phrase().breaths == BreathMarks::List{one}, "undone in one step");
+
+		check(press(*s.editor, "Find the breaths"), "a button finds the others");
+		frames(*s.editor, 6);
+		const auto found = s.phrase().breaths;
+		std::printf("    %d breaths once they are found\n", static_cast<int>(found.size()));
+		check(found.size() > 1 && !air->line().runsOut() && std::find(found.begin(), found.end(), one) != found.end(), "nobody is out of breath any more, and the breath of the artist stays");
+		frames(*s.editor, 20);
+		preview(*s.editor, "flute-air.png");
+		s.processor->edits().move(false);
+		frames(*s.editor);
+		check(s.phrase().breaths.size() == 1, "all undone in one step");
+		s.processor->edits().move(true);
+		frames(*s.editor);
+		check(s.phrase().breaths == found, "and done again");
+
+		s.lockBreaths();
+		dragMouse(*air, place(30.0), place(30.0));
+		frames(*s.editor);
+		check(s.phrase().breaths == found, "locked, nothing is written");
+		s.lockBreaths();
+
+		press(*s.editor, "Fold the air");
+		frames(*s.editor);
+		check(air->isShowing() && air->getHeight() < 30, "folded, it stays as a line");
+		juce::MemoryBlock saved;
+		s.processor->getStateInformation(saved);
+		Studio back;
+		back.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		enterRoll(*back.editor, 0);
+		frames(*back.editor, 10);
+		const auto reopened = back.phrase().breaths;
+		const bool same = std::equal(reopened.begin(), reopened.end(), found.begin(), found.end(), [](const auto &a, const auto &b) { return std::abs(a.start - b.start) < 1e-6 && std::abs(a.length - b.length) < 1e-6; });
+		check(same && back.air() != nullptr && back.air()->getHeight() < 30, "saved and opened again, breaths and line");
+		press(*s.editor, "Open the air");
+
+		set(s.processor->getAPVTS(), "m1_breathing", 0.0f);
+		s.until([&] { return air->line().endless; });
+		check(air->line().endless && !air->line().runsOut(), "an endless breath has no line");
+		loadInstrument(*s.processor, "Sitar");
+		frames(*s.editor, 10);
+		s.until([&] { return !air->isForeseen(); });
+		check(s.phrase().breaths == found && air->isShowing() && !air->isForeseen(), "over a string they wait, in sight");
+		for (const auto &[w, h] : {std::pair{1000, 640}, {2000, 1100}})
+		{
+			s.editor->setSize(w, h);
+			frames(*s.editor);
+			check(air->isShowing() && air->getWidth() > 300, "it fits in a window of any size");
+		}
 	}
 
 	// Played by the sequencer, with real time going by.
@@ -186,6 +301,7 @@ int main()
 	juce::ScopedJuceInitialiser_GUI runtime;
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	written();
+	breathed();
 	refused();
 	heard();
 	recorded();

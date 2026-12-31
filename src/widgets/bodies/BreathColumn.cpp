@@ -6,7 +6,7 @@
 #include "models/winds/Breathing.hpp"
 #include "models/bodies/ExciterType.hpp"
 
-BreathColumn::BreathColumn(UiContext &context, ModuleControlWatcher &watched, int module)
+BreathColumn::BreathColumn(UiContext &context, const ModuleControlWatcher &watched, int module)
 	: ChoiceColumn(context, instrument::ParameterRegistry::modulePrefix(module) + instrument::breath::PARAMETER, ui::moduleColour(module)), watcher(watched)
 {
 }

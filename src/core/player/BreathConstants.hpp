@@ -14,7 +14,7 @@ namespace instrument::breath
 	constexpr double ENOUGH = 0.3; // a new note does not wait for more air than that (estimate)
 	constexpr double SUSTAINED = 0.35; // of the hardest breath, what a player can keep up (estimate)
 	constexpr double GIVES_UP = 0.6; // of the pressure the note asks for: the player stops to breathe (estimate)
-	// How hard the diaphragm pulls, against its hardest: a sniff has only the time the cheeks give it. Estimates.
+	// How hard the diaphragm pulls, against its hardest: a sniff has only the time the cheeks give it, and so has a breath caught between two written notes. Estimates.
 	constexpr double SNIFF_EFFORT = 0.4, INTAKE_EFFORT = 0.12, REST_EFFORT = 0.04, HARDEST = 0.5;
 	constexpr double FELT = 100.0; // Pa, a pull from which singers learn how wide their way in is
 	constexpr double LONGEST = 1.5; // s, a breath in that nothing waits for (estimate)

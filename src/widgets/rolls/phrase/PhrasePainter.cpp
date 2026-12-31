@@ -96,6 +96,10 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 	const bool moves = instrument::NoteTraits::moves(phrase, voice);
 	juce::Graphics::ScopedSaveState saved(g);
 	g.reduceClipRegion(frame.area.getSmallestIntegerContainer());
+	if (voice.breathes)
+		for (const auto &breath : phrase.breaths)
+			if (breath.end() > frame.start && breath.start < frame.end)
+				g.excludeClipRegion(frame.area.expanded(0.0f, 2.0f).withLeft(frame.x(breath.start)).withRight(std::max(frame.x(breath.start) + 1.0f, frame.x(breath.end()))).toNearestInt());
 	const auto &tune = voice.rest[instrument::LfoPitch];
 	const double knob = tune ? GestureTargets::value(instrument::LfoPitch, *tune) : 0.0;
 	for (const auto &n : phrase.notes)

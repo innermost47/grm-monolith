@@ -4,6 +4,7 @@
 #include "core/player/Embouchure.h"
 #include "core/player/voice/Larynx.h"
 #include "core/player/Lungs.h"
+#include "models/winds/AirAsked.hpp"
 
 namespace instrument
 {
@@ -32,7 +33,7 @@ namespace instrument
 		double sung(double bend, double support); // the flow into the mouth, m^3/s
 		const HeadAirways &head() const { return larynx.above(); }
 		// Blows into an instrument: `flow` (m^3/s) at `pressure` (Pa), what the note asks for.
-		void blow(double pressure, double flow);
+		void blow(const AirAsked &note);
 		void accompany(double times) { lungs.accompany(times); } // see Lungs; before blow()
 		double blown(bool sniff = false); // the share of that pressure there is over this sample, none while breathing in; a `sniff` can be asked for
 		// Buzzes on an instrument, lips sealed on it. See Embouchure; `pressure` in Pa.

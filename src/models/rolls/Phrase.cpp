@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "models/rolls/Phrase.hpp"
+#include "core/rolls/BreathMarks.h"
 #include "core/rolls/PhraseEdit.h"
 #include <algorithm>
 #include <cmath>
@@ -91,6 +92,7 @@ namespace instrument
 			latest = std::max(latest, n.end());
 			reach.push_back(latest);
 		}
+		BreathMarks::arrange(breaths);
 		for (auto &c : curves)
 		{
 			c.erase(std::remove_if(c.begin(), c.end(), [&](const GesturePoint &p)
@@ -153,6 +155,7 @@ namespace instrument
 			next = std::min(next, note.end());
 			return true;
 		});
+		next = std::min(next, BreathMarks::nextChange(breaths, position));
 		return std::min(next, looping() && position < loopEnd ? loopEnd : length);
 	}
 
@@ -167,8 +170,34 @@ namespace instrument
 		for (auto it = std::upper_bound(notes.begin(), notes.end(), position, [](double t, const PhraseNote &n) { return t < n.start; });
 			 it != notes.end() && it->start < end + shortest; ++it)
 			end = std::max(end, it->end());
-		return end;
+		const auto comma = std::lower_bound(breaths.begin(), breaths.end(), position, [](const BreathMark &one, double t) { return one.start < t; });
+		return comma != breaths.end() ? std::min(end, comma->start) : end;
 	}
+
+	double Phrase::untilNote(double position) const
+	{
+		const auto from = [&](double at)
+		{
+			if (const auto *comma = BreathMarks::at(breaths, at))
+				at = comma->end();
+			if (noteAt(at) != nullptr)
+				return at;
+			const auto next = std::lower_bound(notes.begin(), notes.end(), at, [](const PhraseNote &n, double t) { return n.start < t; });
+			if (next == notes.end())
+				return -1.0;
+			const auto *over = BreathMarks::at(breaths, next->start);
+			return over != nullptr ? over->end() : next->start;
+		};
+		const double next = from(position);
+		if (!looping() || position >= loopEnd)
+			return next >= 0.0 && next < length ? next - position : -1.0;
+		if (next >= 0.0 && next < loopEnd)
+			return next - position;
+		const double turned = from(loopStart);
+		return turned >= 0.0 && turned < loopEnd ? loopEnd - position + turned - loopStart : -1.0;
+	}
+
+	bool Phrase::breathesIn(double position) const { return BreathMarks::at(breaths, position) != nullptr; }
 
 	float Phrase::valueAt(const Curve &curve, double position, bool held)
 	{
@@ -190,7 +219,7 @@ namespace instrument
 	bool Phrase::operator==(const Phrase &o) const
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
-			   notes == o.notes && curves == o.curves && automates == o.automates && locked == o.locked && drone == o.drone && paint == o.paint && flute == o.flute && detached == o.detached && legacyLine == o.legacyLine && paintStep == o.paintStep && asides == o.asides &&
+			   notes == o.notes && curves == o.curves && breaths == o.breaths && hiddenBreaths == o.hiddenBreaths && automates == o.automates && locked == o.locked && drone == o.drone && paint == o.paint && flute == o.flute && detached == o.detached && legacyLine == o.legacyLine && paintStep == o.paintStep && asides == o.asides &&
 			   chords == o.chords && quantize == o.quantize && lent == o.lent && hiddenNotes == o.hiddenNotes && hiddenCurves == o.hiddenCurves &&
 			   savedLoopStart == o.savedLoopStart && savedLoopEnd == o.savedLoopEnd;
 	}

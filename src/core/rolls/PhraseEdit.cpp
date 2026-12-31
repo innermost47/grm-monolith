@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/gestures/GestureTargets.h"
+#include "core/rolls/BreathMarks.h"
 
 namespace instrument
 {
@@ -183,6 +184,8 @@ namespace instrument
 	{
 		if (lanes[NOTE_LANE])
 			phrase.notes.erase(std::remove_if(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return n.start >= from && n.start < to; }), phrase.notes.end());
+		if (lanes[AIR_LANE])
+			BreathMarks::erase(phrase.breaths, from, to);
 		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 			if (lanes[static_cast<std::size_t>(t)])
 			{
@@ -205,6 +208,8 @@ namespace instrument
 				if (n.length > 0.0)
 					clip.notes.push_back(n);
 			}
+		if (lanes[AIR_LANE])
+			clip.breaths = BreathMarks::copy(phrase.breaths, from, to);
 		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			if (!lanes[static_cast<std::size_t>(t)] || phrase.curve(t).empty())
@@ -243,6 +248,8 @@ namespace instrument
 					phrase.notes.push_back(n);
 			}
 		}
+		if (clip.lanes[AIR_LANE])
+			BreathMarks::paste(phrase.breaths, clip.breaths, at, end);
 		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			auto points = clip.curves[static_cast<std::size_t>(t)];
@@ -258,7 +265,7 @@ namespace instrument
 
 	PhraseClip PhraseEdit::onLane(PhraseClip clip, int target)
 	{
-		if (clip.lanes.count() != 1 || clip.lanes[NOTE_LANE] || target == NOTE_LANE || clip.lanes[static_cast<std::size_t>(target)])
+		if (clip.lanes.count() != 1 || clip.lanes[NOTE_LANE] || clip.lanes[AIR_LANE] || target == NOTE_LANE || target == AIR_LANE || clip.lanes[static_cast<std::size_t>(target)])
 			return clip;
 		for (std::size_t t = 0; t < clip.curves.size(); ++t)
 			if (clip.lanes[t])
@@ -291,6 +298,9 @@ namespace instrument
 				phrase.hiddenNotes.push_back(note);
 			else if (note.length > length - note.start)
 				note.uncutLength = note.length;
+
+		phrase.breaths.insert(phrase.breaths.end(), phrase.hiddenBreaths.begin(), phrase.hiddenBreaths.end());
+		phrase.hiddenBreaths = BreathMarks::from(phrase.breaths, length);
 
 		for (const auto &[target, points] : phrase.hiddenCurves)
 		{
@@ -330,6 +340,8 @@ namespace instrument
 		{
 			if (kept[NOTE_LANE])
 				after.notes = source.notes;
+			if (kept[AIR_LANE])
+				after.breaths = source.breaths;
 			for (int target = NOTE_LANE + 1; target < PHRASE_LANES; ++target)
 				if (kept[static_cast<std::size_t>(target)])
 					after.curve(target) = source.curve(target);
@@ -463,6 +475,8 @@ namespace instrument
 						n.forgetDegrees();
 					n.note += semitones;
 				}
+		if (lanes[AIR_LANE] && quarters != 0.0)
+			BreathMarks::shift(phrase.breaths, from, to, quarters);
 		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			if (!lanes[static_cast<std::size_t>(t)])

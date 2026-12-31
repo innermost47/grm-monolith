@@ -10,7 +10,8 @@ namespace instrument
 	// after the knobs is the damper of the steps (StepCurves), which no phrase moves.
 	constexpr int NOTE_LANE = LfoNone;
 	constexpr int BREATH_LANE = LfoRateBase + 1, LIPS_LANE = BREATH_LANE + 1, PHRASE_LANES = LIPS_LANE + 1;
-	using PhraseLanes = std::bitset<PHRASE_LANES>;
+	constexpr int AIR_LANE = PHRASE_LANES; // the breaths, which are no curve (Phrase::breaths)
+	using PhraseLanes = std::bitset<AIR_LANE + 1>;
 	constexpr bool ofMouth(int lane) { return lane == BREATH_LANE || lane == LIPS_LANE; }
 	constexpr bool hasCurve(int lane) { return (lane > NOTE_LANE && lane < LfoRateBase) || ofMouth(lane); }
 }

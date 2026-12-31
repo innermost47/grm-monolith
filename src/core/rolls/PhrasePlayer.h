@@ -37,6 +37,7 @@ namespace instrument
 		double pitchOf(int module, int key, double ppq) const override;
 		double waveOf(int module, int key, double ppq) const override;
 		double untilRest(int module, double ppq) const override;
+		double untilNote(int module) const override;
 		double breathAt(int module) const override;
 
 	private:

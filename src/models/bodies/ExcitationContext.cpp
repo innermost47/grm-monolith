@@ -17,7 +17,7 @@ namespace instrument
 		return SUSTAINED_LEVEL_RATIO * playedForce * playedVelocity * STRIKE_IMPULSE_SECONDS / modalMass;
 	}
 
-	double ExcitationContext::effort() const
+	double ExcitationContext::effortOf(double force, double velocity)
 	{
 		const double onScale = std::log(force / PARAM_FORCE_MIN) / std::log(PARAM_FORCE_MAX / PARAM_FORCE_MIN);
 		return std::clamp(onScale, 0.0, 1.0) * std::clamp(velocity, 0.0, 1.0);

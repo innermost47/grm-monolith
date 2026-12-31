@@ -5,6 +5,8 @@
 #include "widgets/gestures/CurveRack.h"
 #include "widgets/shell/IconButton.h"
 #include "widgets/modules/InstrumentName.h"
+#include "widgets/rolls/phrase/PhraseAir.h"
+#include "widgets/rolls/phrase/PhraseAirHead.h"
 #include "widgets/rolls/phrase/PhraseKeys.h"
 #include "widgets/rolls/phrase/PhraseRoll.h"
 #include "widgets/rolls/phrase/PhraseSheet.h"
@@ -38,6 +40,7 @@ public:
 	void setFraming(bool on) { sheet.framing = on; }
 
 	CurveRack &getCurves() { return rack; }
+	PhraseAir &getAir() { return air; }
 
 	std::function<void()> onClose, onResize; // onResize: it asks for the room of the view, or gives it back
 
@@ -55,6 +58,10 @@ private:
 	void followSteps(); // the notes of a track that plays its steps are its steps
 	void takeRoll(instrument::RollKind kind);
 	void showKind();	 // what plays the track may change from anywhere
+	bool airFolded() const;
+	void foldAir(bool on);
+	void findBreaths();
+	void breathe();		 // the air over the notes, of whoever blows
 	void placeBoards();	 // the notes, and the curves under them
 	void setLength(double quarters); // asks first when notes would go
 	void pullLength(int bars, bool done);
@@ -80,6 +87,10 @@ private:
 	MenuPill kind{"Roll"};
 	RollPicker rolls;
 	StringsRoll strings;
+	PhraseAir air;
+	PhraseAirHead airHead;
+	unsigned solved = 0; // what the air was counted from
+	bool airy = false;	 // somebody breathes here
 	bool offered = false; // the breath, to a drone
 	bool asking = false;
 	instrument::RollKind playing = instrument::RollKind::Steps; // as it is shown

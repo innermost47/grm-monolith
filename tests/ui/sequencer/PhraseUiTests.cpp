@@ -1084,10 +1084,23 @@ int main()
 	dragMouse(*board, at(2.0, 0.2f), at(6.0, 0.8f));
 	{
 		const auto kept = tongue();
-		const int open = board->getHeight(), notes = roll->getHeight();
+		auto *second = named<PhraseCurve>(editor, "Phrase curve " + juce::String(static_cast<int>(instrument::LfoJaw)));
+		auto *dock = named<SequencerDock>(editor, "Sequencer dock");
+		if (second == nullptr || dock == nullptr)
+			return 1;
+		const auto seen = [&] { return rack->getLocalArea(second, second->getLocalBounds()).getIntersection(rack->getLocalBounds()).getHeight(); };
+		const int open = board->getHeight(), notes = roll->getHeight(), room = seen();
 		press(editor, "Fold the curve");
 		frames(editor);
-		check(rack->isFolded(instrument::LfoTongue) && board->isVisible() && 2 * board->getHeight() < open && roll->getHeight() > notes, "folded, a curve is a line, and the notes take the room");
+		check(rack->isFolded(instrument::LfoTongue) && board->isVisible() && 2 * board->getHeight() < open && (roll->getHeight() > notes || seen() > room), "folded, a curve is a line; where there is little room, the other curve comes in sight first");
+		pullMouse(dock->getEdge(), {0.0f, -60.0f});
+		const int folded = roll->getHeight();
+		press(editor, "Open the curve");
+		frames(editor);
+		check(!rack->isFolded(instrument::LfoTongue) && roll->getHeight() < folded, "with more of it, the notes take the room");
+		press(editor, "Fold the curve");
+		dock->getEdge().onDoubleClick();
+		frames(editor);
 		const auto place = board->getBounds().getCentre().toFloat();
 		dragMouse(*rack, place, place);
 		check(!rack->isFolded(instrument::LfoTongue) && board->getHeight() == open, "a click opens it again");

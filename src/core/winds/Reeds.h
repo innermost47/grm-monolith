@@ -4,6 +4,7 @@
 #include "models/bodies/BodyModuleParams.hpp"
 #include "models/bodies/ScalingLaw.hpp"
 #include "models/midi/HandControls.hpp"
+#include "models/winds/AirAsked.hpp"
 #include "models/winds/ReedSpec.hpp"
 
 namespace instrument
@@ -33,5 +34,6 @@ namespace instrument
 		static double pull(const BodyModuleParams &params, double hz);
 		// How hard it is blown, 0 to 1: that effort, as the hand leaves it.
 		static double effort(const BodyModuleParams &params, const HandControls &hand, double struck, double velocity);
+		static AirAsked air(double effort); // what that asks of the player
 	};
 }

@@ -15,6 +15,7 @@ namespace
 {
 	constexpr int PATTERNS = 132, ROOMY = 1180; // px: the patterns, from that width
 	constexpr int TOOLBAR = 34, SCROLL = 9, BUTTON = 28, GAP = 5, LEFT = CurveRack::HEAD, KEYS = 64;
+	constexpr int AIR_LINE = 22, AIR_LEAST = 52, AIR_MOST = 72, AIR_ROOM = 330; // folded, open, and the height from which it is open by itself
 
 	struct Snap
 	{
@@ -27,7 +28,7 @@ namespace
 
 PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, instrument::SequenceClipboard &clipboard)
 	: ui(context), data(context.processor.getSequencerData()), trackKnobs(context, std::move(controls)), sheet(data, context.processor.edits(), clipboard), roll(context, sheet), keys(context, roll, sheet), rack(context, sheet, trackKnobs), tools(trackKnobs, sheet, roll),
-	  instrument(context, 0), patterns(context, 0, clipboard), strings(context), quantize(sheet),
+	  instrument(context, 0), patterns(context, 0, clipboard), strings(context), air(sheet), airHead(context), quantize(sheet),
 	  lock(ui::IconId::lockOpen, "Lock the notes: they can be looked at and copied, nothing changes them", IconButton::Behaviour::toggle, ui::IconId::lockClosed),
 	  chords(ui::IconId::rollSlide, "Notes that overlap ring together, as under the hands: the strings of the module say which ones can. Off, they slide into each other.", IconButton::Behaviour::toggle, ui::IconId::rollChord),
 	  loop(ui::IconId::loop, "Loop the gold range of the ruler", IconButton::Behaviour::toggle),
@@ -106,11 +107,16 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	const auto tell = [this](const juce::String &text) { readout.setText(text, juce::dontSendNotification); };
 	sheet.onChange = [this] { refresh(); };
 	sheet.confirm = Deletion::asking(ui, *this);
-	roll.onReadout = rack.onReadout = tell;
+	roll.onReadout = rack.onReadout = air.onReadout = tell;
+	airHead.onFold = [this] { foldAir(!airFolded()); };
+	airHead.onLock = [this](bool on) { sheet.lock(instrument::AIR_LANE, on); };
+	airHead.onFind = [this] { findBreaths(); };
 	roll.onPitchChange = [this] { remember(); keys.repaint(); roll.repaint(); };
 	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &patterns, &kind, &lock, &chords, &snap, &quantize, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
 	addChildComponent(strings);
+	addChildComponent(air);
+	addChildComponent(airHead);
 	addChildComponent(rolls);
 	setVisible(false);
 	ui.frames.add(this);
@@ -195,7 +201,12 @@ void PhraseEditor::showKind()
 		for (auto *part : std::initializer_list<juce::Component *>{&lock, &snap, &loop, &lengthLabel, &length, &ghosts, &fit, &keys, &roll, &rack, &scroll})
 			part->setVisible(!bare);
 		if (bare)
+		{
 			tools.setVisible(false);
+			airy = false;
+			air.setVisible(false);
+			airHead.setVisible(false);
+		}
 		readout.setText({}, juce::dontSendNotification);
 		strings.setVisible(alone);
 		resized();
@@ -300,12 +311,15 @@ void PhraseEditor::frame(double elapsed)
 	followSteps();
 	sheet.setVoice(trackKnobs.voice());
 	sheet.refresh();
+	breathe();
 	tools.refresh();
 	sheet.recording = ui.processor.take().isOn();
 	if (ui.view.pagesFollow.load())
 		sheet.followPlayhead();
 	keys.advance(elapsed);
 	roll.movePlayhead();
+	if (airy)
+		air.movePlayhead();
 	rack.advance();
 }
 
@@ -313,6 +327,8 @@ void PhraseEditor::act(instrument::ClipAct wanted)
 {
 	if (playing == RollKind::Strings || asking)
 		return;
+	if (sheet.hand == instrument::AIR_LANE && airy && !airFolded())
+		return air.act(wanted);
 	if (sheet.hand == instrument::NOTE_LANE || !rack.act(sheet.hand, wanted))
 		roll.act(wanted);
 }
@@ -323,9 +339,55 @@ void PhraseEditor::showCurve(int target)
 		rack.bring(target);
 }
 
+bool PhraseEditor::airFolded() const
+{
+	using Board = instrument::ViewState::AirBoard;
+	const auto chosen = static_cast<Board>(ui.view.airBoards[static_cast<std::size_t>(track)].load());
+	return chosen == Board::Usual ? playing != RollKind::Flute || getHeight() < AIR_ROOM : chosen == Board::Folded;
+}
+
+void PhraseEditor::foldAir(bool on)
+{
+	using Board = instrument::ViewState::AirBoard;
+	ui.view.airBoards[static_cast<std::size_t>(track)].store(static_cast<int>(on ? Board::Folded : Board::Open));
+	placeBoards();
+	breathe();
+}
+
+void PhraseEditor::findBreaths()
+{
+	const int written = air.findBreaths();
+	readout.setText(written == 0 ? juce::String("The air lasts to the end: there is no breath to write") : juce::String(written) + (written == 1 ? " breath written" : " breaths written"), juce::dontSendNotification);
+}
+
+void PhraseEditor::breathe()
+{
+	const bool blows = ui.modules.of(track).blows(), there = blows || !sheet.drawn().breaths.empty(), folded = airFolded();
+	if (std::exchange(airy, there) != there || airHead.isFolded() != folded)
+	{
+		air.setVisible(there);
+		airHead.setVisible(there);
+		air.setFlat(folded);
+		placeBoards();
+	}
+	if (!there)
+		return;
+	const auto &bodies = ui.processor.bodies();
+	air.foresee(bodies.modules[track], std::exchange(solved, bodies.rank) != bodies.rank, blows);
+	airHead.show(track, folded, sheet.isLocked(instrument::AIR_LANE), air.isForeseen());
+}
+
 void PhraseEditor::placeBoards()
 {
 	auto area = getLocalBounds().withTrimmedTop(TOOLBAR).withTrimmedBottom(SCROLL);
+	if (airy)
+	{
+		const int height = airFolded() ? AIR_LINE : juce::jlimit(AIR_LEAST, AIR_MOST, area.getHeight() / 6);
+		auto over = area.removeFromTop(height);
+		area.removeFromTop(2);
+		airHead.setBounds(over.removeFromLeft(LEFT));
+		air.setBounds(over);
+	}
 	rack.setBounds(area.removeFromBottom(rack.heightIn(area.getHeight())));
 	area.removeFromBottom(GAP);
 	keys.setBounds(area.removeFromLeft(LEFT).removeFromRight(KEYS));
@@ -352,6 +414,7 @@ void PhraseEditor::refresh()
 	scroll.setRangeLimits(0.0, std::max(view.end, phrase.length * 1.05), juce::dontSendNotification);
 	scroll.setCurrentRange(view.start, view.end - view.start, juce::dontSendNotification);
 	roll.follow();
+	air.follow();
 	rack.follow();
 	remember();
 	keys.repaint();

@@ -39,16 +39,16 @@ namespace instrument
 		return flow;
 	}
 
-	void Player::blow(double pressure, double flow)
+	void Player::blow(const AirAsked &note)
 	{
-		wantedPressure = pressure;
-		wantedFlow = flow;
-		lungs.aim(pressure);
+		wantedPressure = note.pressure;
+		wantedFlow = note.flow;
+		lungs.aim(note.pressure);
 	}
 
 	void Player::buzz(double hold, double size, double note, double pressure, double flow)
 	{
-		blow(pressure, flow);
+		blow({pressure, flow});
 		lips.buzz(hold, size, note, flow * (1.0 + breath::SHOUTING_FLOW * cry));
 	}
 
@@ -84,9 +84,7 @@ namespace instrument
 	double Player::blown(bool sniff)
 	{
 		lungs.sniff(sniff);
-		const double share = std::max(0.0, lungs.push(true)) / wantedPressure;
-		const bool gasping = lungs.inhaling() && !lungs.sniffing();
-		lungs.spend(gasping ? -lungs.gasped() : lips.closed() ? 0.0 : wantedFlow * std::sqrt(share)); // Bernoulli
+		const double share = lungs.give({wantedPressure, lips.closed() ? 0.0 : wantedFlow});
 		const double inwards = lungs.drawn();
 		if (!sniffs && inwards > 0.0)
 			nose.reset();
@@ -96,6 +94,6 @@ namespace instrument
 			nose.pressure(); // the breath imposes its flow, whatever the passages answer
 			nose.advance(-inwards);
 		}
-		return gasping ? 0.0 : share;
+		return share;
 	}
 }

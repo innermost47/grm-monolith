@@ -11,6 +11,7 @@ namespace instrument
 	struct SolvedBodies
 	{
 		BodyModuleParams modules[NUM_MODULES];
+		unsigned rank = 0; // another one each time they are solved again
 		std::array<std::array<NoteFade, MIDI_KEY_COUNT>, NUM_MODULES> fades{}; // of each key
 	};
 }

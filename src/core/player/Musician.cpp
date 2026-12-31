@@ -28,7 +28,7 @@ namespace instrument
 		shown = {};
 	}
 
-	void Musician::live(double elapsed, int person, bool blows, bool endless)
+	void Musician::live(double elapsed, int person, bool blows, bool endless, double next)
 	{
 		if (!blows && std::none_of(people.begin(), people.end(), [](const Person &one) { return one.chest.blown; }))
 			return arrive();
@@ -54,7 +54,7 @@ namespace instrument
 				one.since = one.turn = 0.0;
 			}
 			else if (!endless)
-				one.rest(elapsed);
+				one.rest(elapsed, next);
 			else
 			{
 				one.inhaling = false;
@@ -66,12 +66,12 @@ namespace instrument
 		shown = {blows ? static_cast<float>(air) : -1.0f, first.chest.draws != nullptr || first.inhaling, first.blowing, endless};
 	}
 
-	void Musician::Person::rest(double elapsed)
+	void Musician::Person::rest(double elapsed, double next)
 	{
 		const auto &physique = physique::PEOPLE[chest.person];
 		const double capacity = physique.vitalCapacity, most = full * capacity, tide = breath::TIDE * capacity;
 		since += elapsed;
-		if (since < breath::NOTICED) // two notes that follow each other are one phrase
+		if (since < breath::NOTICED && next < breath::NOTICED) // two notes that follow each other are one phrase
 			return;
 		if (!rested)
 		{
@@ -79,8 +79,11 @@ namespace instrument
 			{
 				ChestMuscles muscles;
 				muscles.tune(physique);
-				const double fastest = Lungs::gasp(breath::INTAKE_EFFORT * muscles.inwards(chest.volume / capacity)) / Inhalation::PEAK, wanted = most - chest.volume;
-				breath.begin(wanted, std::max(breath::QUICKEST, wanted / fastest));
+				const double pull = muscles.inwards(chest.volume / capacity), wanted = most - chest.volume;
+				const double usual = std::max(breath::QUICKEST, wanted * Inhalation::PEAK / Lungs::gasp(breath::INTAKE_EFFORT * pull));
+				const double there = next < 0.0 ? usual : std::clamp(next, breath::SHORTEST, usual);
+				// They pull as hard as the time there is asks for, and take what comes.
+				breath.begin(std::min(wanted, there * Lungs::gasp((there < usual ? breath::SNIFF_EFFORT : breath::INTAKE_EFFORT) * pull) / Inhalation::PEAK), there);
 			}
 			inhaling = breath.going();
 			chest.volume = std::min(chest.volume + breath.next(elapsed) * elapsed, breath::DEEPEST * capacity);
