@@ -38,10 +38,11 @@ void BreathPanel::frame(double)
 	if (!isShowing())
 		return;
 	const auto now = ui.processor.breath(module);
-	if (std::abs(now.air - air) < 0.003f && now.inhaling == inhaling)
+	if (std::abs(now.air - air) < 0.003f && now.inhaling == inhaling && now.blowing == blowing)
 		return;
 	air = now.air;
 	inhaling = now.inhaling;
+	blowing = now.blowing;
 	repaint();
 }
 
@@ -64,7 +65,7 @@ void BreathPanel::paint(juce::Graphics &g)
 	}
 	g.drawText("Breath", 0, 0, getWidth(), 22, juce::Justification::centredLeft);
 	const int top = breathing.getBottom() + 18;
-	const auto state = air < 0.0f ? juce::String("At rest") : juce::String(inhaling ? "Breathing in" : "Blowing") + ", " + juce::String(juce::roundToInt(100.0f * air)) + " % of the lungs";
+	const auto state = juce::String(inhaling ? "Breathing in" : blowing ? "Blowing" : "At rest") + ", " + juce::String(juce::roundToInt(100.0f * air)) + " % of the lungs";
 	g.setColour(juce::Colour(p.warmWhite));
 	g.drawText(state, 0, top, getWidth(), 22, juce::Justification::centredLeft);
 	const auto bar = juce::Rectangle<int>(0, top + 28, getWidth(), 18).toFloat();

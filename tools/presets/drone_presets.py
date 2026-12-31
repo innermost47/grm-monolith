@@ -29,6 +29,7 @@ def bourdon(lowest, bore=0.0060, **changes):
 
 
 # A bag blows them all, without a tongue: a chanter never stops, and its fingers do the rest.
+BAG = {"breathing": 0}  # endless: the bag gives the air while the piper breathes
 CHANTER = {"reed_attack": 25.0, **fingers(8)}
 
 PRESETS = {
@@ -38,11 +39,11 @@ PRESETS = {
                    reed("Duduk", **pipe(33, 0.0120), reed_hz=200.0, reed_ring=1.0, reed_air=0.3, reed_attack=300.0, reed_holes=500.0, voicing=0, distance=3.0, **drones(33, after=6.0, strength=50.0))],
     # A chanter of 359 mm (The Met, 501474), whose lowest note is under the tonic; two tenors an octave below it, a bass two octaves below. The reed
     # is the stiffest of all, and the loudest (estimate). Written in A, though the pipes of today sound a semitone above.
-    "Highland Bagpipe": [reed("Shehnai", **pipe(67, 0.0100, 0.0026), reed_hz=2600.0, reed_opening=0.75, reed_air=0.03, reed_holes=2200.0, **CHANTER),
-                         bourdon(45, **drones(57, 45, after=0.8, strength=80.0))],
+    "Highland Bagpipe": [reed("Shehnai", **pipe(67, 0.0100, 0.0026), reed_hz=2600.0, reed_opening=0.75, reed_air=0.03, reed_holes=2200.0, **BAG, **CHANTER),
+                         bourdon(45, **BAG, **drones(57, 45, after=0.8, strength=80.0))],
     # Played indoors, from a bellows: a chanter of 368 mm, a throat of 4 mm, and three drones in D, the highest on its lowest note.
-    "Uilleann Pipes": [reed("Oboe", **pipe(62, 0.0058, 0.0020), reed_hz=2400.0, reed_opening=0.55, reed_holes=1800.0, **{**CHANTER, "blow_slide": 25}, **vibrato(10, 5.5, 350)),
-                       bourdon(38, 0.0065, **drones(62, 50, 38, after=1.2, strength=55.0))],
+    "Uilleann Pipes": [reed("Oboe", **pipe(62, 0.0058, 0.0020), reed_hz=2400.0, reed_opening=0.55, reed_holes=1800.0, **BAG, **{**CHANTER, "blow_slide": 25}, **vibrato(10, 5.5, 350)),
+                       bourdon(38, 0.0065, **BAG, **drones(62, 50, 38, after=1.2, strength=55.0))],
     # Three canes in one mouth that breathes in a circle: one holds, two play (Sardinia).
     "Launeddas": [reed("Clarinet", **pipe(60, 0.0055), reed_hz=1900.0, reed_ring=1.0, reed_opening=0.55, reed_air=0.08, reed_holes=2000.0, voicing=0, **CHANTER),
                   bourdon(43, 0.0060, **drones(43, after=1.0, strength=65.0))],

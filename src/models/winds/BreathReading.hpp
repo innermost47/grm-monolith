@@ -9,6 +9,8 @@ namespace instrument
 	{
 		float air = -1.0f; // negative: nobody blows
 		bool inhaling = false;
+		bool blowing = false; // a note sounds
+		bool endless = false; // it never runs out
 		bool present() const { return air >= 0.0f; }
 	};
 }

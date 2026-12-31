@@ -23,5 +23,5 @@ private:
 	const juce::String prefix;
 	ParamMenu breathing;
 	float air = -1.0f;
-	bool inhaling = false, blows = false;
+	bool inhaling = false, blowing = false, blows = false;
 };

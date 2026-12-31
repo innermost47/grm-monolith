@@ -18,6 +18,7 @@
 #include "core/mix/VoiceCompressor.h"
 #include "core/engine/TanpuraHand.h"
 #include "core/drones/DroneHand.h"
+#include "core/player/Musician.h"
 #include "core/engine/TrackParts.h"
 #include "core/engine/VoiceReadings.h"
 #include "core/feel/answer/FeelReplies.h"
@@ -205,6 +206,9 @@ namespace instrument
 		TanpuraHand tanpura;
 		std::array<DroneHand, NUM_MODULES> droners;
 		int droneClock = 0; // samples
+		std::array<Musician, NUM_MODULES> musicians; // who blows or sings each module, whatever notes they play
+		int breathClock = 0; // samples
+		void breathe();
 		void holdDrones();
 		bool someonePlays(); // over them
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);

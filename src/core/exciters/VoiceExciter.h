@@ -21,7 +21,11 @@ namespace instrument
 		void noteOff() override { envelope.release(); }
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
-		const Lungs *lungs() const override { return &singers[0].chest(); }
+		void playedBy(Musician &who) override
+		{
+			for (int v = 0; v < CHOIR_VOICES; ++v)
+				singers[v].share(who.chest(v));
+		}
 		bool isActive() const override { return envelope.isActive() || settling > 0; }
 		void stop() override
 		{

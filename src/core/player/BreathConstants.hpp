@@ -39,6 +39,9 @@ namespace instrument::breath
 	constexpr double SHOUT = 16.0; // (estimate)
 	constexpr double SHOUTING_FLOW = 2.0; // how much more air the lips let through at the loudest, for the voice to pass (estimate)
 	constexpr double TONGUE_SECONDS = 0.015, SHUT_OFF = 1e10; // for the tongue to shut the mouth off the throat; Pa.s/m^3
+	// Somebody who waits: 1.78 s in, 2.17 s out (Shibata & Ohira 2026, in the notes), and half a litre of the five of a grown man each time.
+	constexpr double REST_IN = 1.78, REST_OUT = 2.17, TIDE = 0.1;
+	constexpr double NOTICED = 0.06; // s of silence before a player takes it for a rest (estimate)
 	constexpr double EAR_DISTANCE = 0.3; // m, from the nose of someone who blows: it is nearer than the end of their pipe (estimate)
 	constexpr double STILL = 1e-6; // m^3/s, a nose that draws no more
 	constexpr double NOSE_SECONDS = 0.02; // for the air of a sniff to start and stop (estimate)

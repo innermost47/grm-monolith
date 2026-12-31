@@ -17,6 +17,7 @@ namespace instrument
 		// of the vital capacity).
 		void take(int person, double air, double sampleRate);
 		void leave() { here = false; }
+		void share(Chest &whose) { lungs.share(&whose); } // the air of a musician whose other notes are played elsewhere
 		// Singers have no cheeks to blow with.
 		void breathe(Breathing habit, const BarClock &clock = {}, bool withCheeks = true)
 		{

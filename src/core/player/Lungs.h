@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/player/BreathConstants.hpp"
+#include "core/player/Chest.hpp"
 #include "core/player/BreathVariety.h"
 #include "core/player/ChestMuscles.h"
 #include "core/player/Inhalation.h"
@@ -19,6 +20,7 @@ namespace instrument
 	public:
 		// `share` of the vital capacity: a section does not breathe in all together.
 		explicit Lungs(unsigned seed) : depths(seed) {}
+		void share(Chest *whose) { common = whose; } // the air of somebody who plays other notes too
 		void fill(int person, double share, double sampleRate);
 		void setHabit(Breathing breathing, bool withCheeks) { habit = breathing; cheeked = withCheeks; }
 		void count(const BarClock &clock); // when the next breath in time is due
@@ -36,9 +38,12 @@ namespace instrument
 		double gasped() const { return drawnIn; } // the same by the mouth of someone who blows
 		static double gasp(double pull); // m^3/s, what Pa draw through an open mouth
 		double pulling(double effort) const; // Pa, by the diaphragm
-		double air() const { return volume / capacity; }
+		double air() const { return chest().volume / capacity; }
 
 	private:
+		Chest &chest() { return common != nullptr ? *common : alone; }
+		const Chest &chest() const { return common != nullptr ? *common : alone; }
+		bool follows() const { return chest().draws != nullptr && chest().draws != this; } // the breath is drawn in another note
 		bool due() const;
 		bool byNose() const { return habit == CircularBreath; }
 		double easiest() const; // m^3/s, the fastest they draw without strain
@@ -49,7 +54,8 @@ namespace instrument
 		void inhale();
 		Breathing habit = EndlessBreath;
 		double dt = 1.0 / 48000.0;
-		double capacity = 1.0, volume = 1.0; // m^3
+		double capacity = 1.0; // m^3
+		Chest alone{1.0}, *common = nullptr;
 		ChestMuscles muscles;
 		NasalValve nose;
 		double wanted = 0.0, pressure = 0.0; // Pa

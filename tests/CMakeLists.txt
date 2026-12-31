@@ -76,6 +76,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/strings/GuzhengTest.cpp
     cases/strings/SarodTest.cpp
     cases/winds/BreathPlayTest.cpp
+    cases/winds/BreathingTest.cpp
     cases/winds/FingerSlideTest.cpp
     cases/winds/LipWheelsTest.cpp
     cases/winds/FluteAttackTest.cpp

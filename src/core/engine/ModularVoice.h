@@ -138,7 +138,7 @@ namespace instrument
 		// The frequency the module plays now (on its way, while it glides).
 		double getModuleFrequency(int moduleIdx) const { return moduleF0[moduleIdx]; }
 		// The strokes a drum has received since the last call, one bit per key of the octave.
-		const Lungs *lungs(int module) const { return active ? exciters[module].lungs() : nullptr; }
+		void playedBy(int module, Musician &who) { exciters[module].playedBy(who); }
 		unsigned takeStrokes(int module) { return std::exchange(struckKeys[module], 0u); }
 		unsigned takeAttacks(int module) { return std::exchange(attacks[module], 0u); } // how many since the last call
 		// Adds what each of its bodies sounds. `string`: the one a tanpura that plays by itself has under its finger.

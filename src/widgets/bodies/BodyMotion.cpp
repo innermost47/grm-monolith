@@ -97,12 +97,13 @@ bool BodyMotion::advance(double elapsed)
 	ripple.follow(figure.get(), light(), now.time);
 	now.table.relief = ripple.relief();
 	const auto lungs = ui.processor.breath(module);
-	bool changed = std::exchange(relaid, false) || now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling != drawing;
+	bool changed = std::exchange(relaid, false) || now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling != drawing || lungs.blowing != sounding;
 	changed |= std::exchange(lit, instrument::light::WellLight::moves(light())) || lit;
 	changed |= std::exchange(solved, ui.light.solves()) != ui.light.solves();
 	shown = std::move(seen);
 	breath = lungs.air;
 	drawing = lungs.inhaling;
+	sounding = lungs.blowing;
 	return changed;
 }
 

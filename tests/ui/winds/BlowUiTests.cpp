@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "core/midi/TouchConstants.hpp"
+#include "core/player/BreathConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/LipWheels.hpp"
 #include "core/winds/FluteConstants.hpp"
@@ -12,6 +13,8 @@
 #include "models/bodies/ModuleGeom.hpp"
 #include "models/window/ViewState.hpp"
 #include "support/stage/EditorHarness.hpp"
+#include "models/winds/Breathing.hpp"
+#include "widgets/bodies/BodyView.h"
 #include "widgets/knobs/ParamKnob.h"
 #include "widgets/knobs/ParamMenu.h"
 #include "widgets/knobs/ParamSwitch.h"
@@ -261,6 +264,49 @@ namespace
 		return bad + !held(bright > rest + 1.5 && std::abs(b.brightness - rest) < 1.5, __LINE__);
 	}
 
+	// The ring of the card: it lives while nobody plays, goes down along a phrase, comes back in the pause.
+	int airLives()
+	{
+		Bench b;
+		b.pipe(FluteBansuri);
+		b.turn(breath::PARAMETER, RunsOut);
+		flushChanges();
+		showView(*b.processor, b.editor, MainView::Overview, 0);
+		b.processor->prepareToPlay(RATE, BLOCK);
+		b.hear(200);
+		const auto air = [&b] { return b.processor->breath(0); };
+		auto *drawing = named<BodyView>(b.editor, "m1_body");
+		if (drawing == nullptr)
+			return missing(__LINE__);
+		const auto seen = [&]
+		{
+			frames(b.editor);
+			return drawing->createComponentSnapshot(drawing->airBounds());
+		};
+		const auto apart = [](const juce::Image &one, const juce::Image &other)
+		{
+			int pixels = 0;
+			for (int y = 0; y < one.getHeight(); ++y)
+				for (int x = 0; x < one.getWidth(); ++x)
+					pixels += one.getPixelAt(x, y) != other.getPixelAt(x, y);
+			return pixels;
+		};
+		int bad = !held(air().present() && !air().blowing, __LINE__);
+		const auto out = seen();
+		b.hear(190); // two seconds later, half a quiet breath
+		bad += !held(apart(out, seen()) > 4, __LINE__);
+		preview(b.editor, "build/claude/cap/air-rest.png");
+		const auto on = juce::MidiMessage::noteOn(1, NOTE, 0.9f), off = juce::MidiMessage::noteOff(1, NOTE);
+		b.hear(400, &on);
+		const auto low = air();
+		frames(b.editor);
+		preview(b.editor, "build/claude/cap/air-blown.png");
+		bad += !held(low.blowing && low.air < 0.6f, __LINE__);
+		b.hear(90, &off); // a second: the lungs are full, and the quiet breath begins
+		std::printf("  air: %.2f blown, %.2f after a pause\n", low.air, air().air);
+		return bad + !held(air().air > low.air + 0.1f && !air().blowing, __LINE__);
+	}
+
 	int lipsHaveTheirPage()
 	{
 		Bench b;
@@ -289,7 +335,7 @@ int main()
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	int bad = 0;
-	const std::pair<const char *, int (*)()> scenes[] = {{"a flute is chosen, and every knob of it follows", choosesAFlute}, {"the page and the card show what is heard", showsWhatIsHeard}, {"a reed is chosen, and every knob of it follows", choosesAReed}, {"a flute loses its holes", losesItsHoles}, {"the wheel and the breath controller blow", keyboardBlows}, {"the factory didgeridoo answers the wheels as a player", didgeridooAnswersTheWheels}, {"lips have their page, and the keys their weight", lipsHaveTheirPage}};
+	const std::pair<const char *, int (*)()> scenes[] = {{"a flute is chosen, and every knob of it follows", choosesAFlute}, {"the page and the card show what is heard", showsWhatIsHeard}, {"a reed is chosen, and every knob of it follows", choosesAReed}, {"a flute loses its holes", losesItsHoles}, {"the wheel and the breath controller blow", keyboardBlows}, {"the factory didgeridoo answers the wheels as a player", didgeridooAnswersTheWheels}, {"lips have their page, and the keys their weight", lipsHaveTheirPage}, {"the air of the player lives on the card, played or not", airLives}};
 	for (const auto &[name, scene] : scenes)
 	{
 		const int failed = scene();

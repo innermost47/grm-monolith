@@ -30,6 +30,9 @@ namespace instrument
 		for (int k = 0; k < AUTO_WIRES; ++k)
 			tanpuraVoices[k].answer(ModularVoice::Answers::Elsewhere, answering);
 		answers.answer(ModularVoice::Answers::Shared, answering);
+		for (int slot = 0; slot < RENDER_VOICES; ++slot)
+			for (int m = 0; m < NUM_MODULES; ++m)
+				voiceAt(slot).playedBy(m, musicians[static_cast<std::size_t>(m)]);
 		for (auto &rig : rigs)
 			rig.prepare(sr);
 		for (auto &seat : seats)
@@ -69,6 +72,8 @@ namespace instrument
 		tanpura.reset();
 		for (auto &hand : droners)
 			hand.forget();
+		for (auto &one : musicians)
+			one.arrive();
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
 		mixdown.reset();
@@ -614,12 +619,9 @@ namespace instrument
 			keys->collect();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
-			const Lungs *lungs = nullptr;
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
 				auto &voice = voiceAt(i);
-				if (lungs == nullptr)
-					lungs = voice.lungs(m);
 				if (const unsigned strokes = voice.takeStrokes(m))
 					readings.struck(m, strokes);
 				const unsigned attacks = voice.takeAttacks(m);
@@ -628,7 +630,7 @@ namespace instrument
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				readings.holds(m, i, playing, voice.getModuleNote(m));
 			}
-			readings.breathes(m, lungs);
+			readings.breathes(m, musicians[static_cast<std::size_t>(m)].reading());
 			readings.drones(m, droners[static_cast<std::size_t>(m)].sounding());
 		}
 		mixdown.endBlock();
@@ -829,6 +831,17 @@ namespace instrument
 		}
 	}
 
+	void Engine::breathe()
+	{
+		breathClock = LFO_CONTROL_INTERVAL_SAMPLES;
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			const auto &now = model.modules[m];
+			const bool blows = who.hasBody(m) && isBlown(now.exciter);
+			musicians[static_cast<std::size_t>(m)].live(LFO_CONTROL_INTERVAL_SAMPLES / sampleRate, now.singer, blows, now.breathing == EndlessBreath);
+		}
+	}
+
 	void Engine::followTouch()
 	{
 		holding = who.holdingDrones(tanpura.playing());
@@ -881,6 +894,8 @@ namespace instrument
 				});
 			if (--droneClock <= 0)
 				holdDrones();
+			if (--breathClock <= 0)
+				breathe();
 			exchangeBridgeMotion();
 			answers.showBodies();
 			if (score && --feelClock <= 0)

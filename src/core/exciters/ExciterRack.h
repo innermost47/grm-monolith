@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <initializer_list>
 #include "core/exciters/BowExciter.h"
 #include "core/exciters/JetExciter.h"
 #include "core/exciters/LipsExciter.h"
@@ -38,7 +39,11 @@ namespace instrument
 		double nasalFlow() const { return current == &voice ? gain * voice.nasalFlow() : 0.0; }
 		// See Exciter.
 		double nasalSound() const { return current != nullptr ? gain * current->nasalSound() : 0.0; }
-		const Lungs *lungs() const { return current != nullptr && current->isActive() ? current->lungs() : nullptr; }
+		void playedBy(Musician &who)
+		{
+			for (Exciter *one : std::initializer_list<Exciter *>{&jet, &reed, &lips, &voice})
+				one->playedBy(who);
+		}
 		bool sniffing() const { return current != nullptr && current->sniffing(); }
 
 	private:

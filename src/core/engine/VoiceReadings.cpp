@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/engine/VoiceReadings.h"
-#include "core/player/Lungs.h"
 
 namespace instrument
 {
@@ -24,10 +23,12 @@ namespace instrument
 				pads[module][pad].fetch_add(1u, std::memory_order_relaxed);
 	}
 
-	void VoiceReadings::breathes(int module, const Lungs *lungs)
+	void VoiceReadings::breathes(int module, const BreathReading &now)
 	{
-		air[module].store(lungs != nullptr ? static_cast<float>(lungs->air()) : -1.0f, std::memory_order_relaxed);
-		inhales[module].store(lungs != nullptr && lungs->inhaling(), std::memory_order_relaxed);
+		air[module].store(now.air, std::memory_order_relaxed);
+		inhales[module].store(now.inhaling, std::memory_order_relaxed);
+		blows[module].store(now.blowing, std::memory_order_relaxed);
+		endless[module].store(now.endless, std::memory_order_relaxed);
 	}
 
 	PadStrokes VoiceReadings::strokes(int module) const

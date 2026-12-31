@@ -8,6 +8,7 @@
   <PARAM id="coup_walls" value="0.0"/>
   <PARAM id="m1_blow_bend" value="0.0"/>
   <PARAM id="m1_blow_slide" value="8.0"/>
+  <PARAM id="m1_breathing" value="0.0"/>
   <PARAM id="m1_distance" value="1.5"/>
   <PARAM id="m1_exciter" value="4.0"/>
   <PARAM id="m1_force" value="6.0"/>
@@ -31,6 +32,7 @@
   <PARAM id="m1_thickness" value="0.01"/>
   <PARAM id="m1_voicing" value="2.0"/>
   <PARAM id="m2_blow_bend" value="0.0"/>
+  <PARAM id="m2_breathing" value="0.0"/>
   <PARAM id="m2_distance" value="1.8"/>
   <PARAM id="m2_drone1_key" value="37.0"/>
   <PARAM id="m2_drone1_note" value="58.0"/>

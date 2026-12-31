@@ -13,7 +13,14 @@ namespace instrument
 		dt = 1.0 / sampleRate;
 		nose.tune(person);
 		capacity = physique.vitalCapacity;
-		volume = share * capacity;
+		// Someone who has played before comes back with the air they have; another person, with as much of it.
+		if (auto &air = chest(); &air == &alone || air.person < 0)
+			air.volume = share * capacity;
+		else if (air.person != person)
+			air.volume *= capacity / physique::PEOPLE[air.person].vitalCapacity;
+		chest().person = person;
+		if (chest().draws == this)
+			chest().draws = nullptr;
 		muscles.tune(physique);
 		wanted = pressure = through = 0.0;
 		mouthful = cheeks = physique.mouthful;
@@ -28,7 +35,12 @@ namespace instrument
 			pressure = target;
 	}
 
-	void Lungs::hurry() { breathingIn = breathingIn && air() < breath::ENOUGH; }
+	void Lungs::hurry()
+	{
+		breathingIn = breathingIn && air() < breath::ENOUGH;
+		if (!breathingIn && chest().draws == this)
+			chest().draws = nullptr;
+	}
 
 	void Lungs::sniff(bool wanted)
 	{
@@ -59,12 +71,15 @@ namespace instrument
 		const double meant = std::min(usual(), std::max(breath::QUICKEST, wantedBack / most));
 		const double speed = std::min(most, wantedBack / meant);
 		seconds = std::max(breath::SHORTEST, std::min(depth * meant, room()));
-		litres = std::clamp(speed * seconds, 0.0, breath::DEEPEST * capacity - volume);
+		litres = std::clamp(speed * seconds, 0.0, breath::DEEPEST * capacity - chest().volume);
 	}
 
 	void Lungs::inhale()
 	{
 		breathingIn = true;
+		chest().draws = this;
+		chest().aside = aside;
+		chest().drawing = true;
 		breathIn.begin(litres, seconds);
 		depth = std::clamp(1.0 + breath::DEPTH_VARIES * depths.next(), 0.4, 1.6);
 	}
@@ -79,7 +94,7 @@ namespace instrument
 		if (!timed)
 			return;
 		beat = clock.seconds / clock.beats;
-		const double spare = volume - capacity * muscles.needed(wanted / breath::SUSTAINED);
+		const double volume = chest().volume, spare = volume - capacity * muscles.needed(wanted / breath::SUSTAINED);
 		lasts = !cheeked && clock.rest >= 0.0 && clock.rest * spending <= spare; // it is written where a singer breathes
 		const double time = usual();
 		const double back = time * (easiest() / Inhalation::PEAK - (cheeked ? spending : 0.0)); // the cheeks are filled again
@@ -100,7 +115,7 @@ namespace instrument
 	// A breath in time ends as the bar begins, so it starts as early as it is long.
 	bool Lungs::due() const
 	{
-		return timed && !lasts && breath::FULL * capacity - volume > breath::SPENT * capacity && wait <= seconds + (cheeked ? 0.0 : breath::CLOSING_SECONDS);
+		return timed && !lasts && breath::FULL * capacity - chest().volume > breath::SPENT * capacity && wait <= seconds + (cheeked ? 0.0 : breath::CLOSING_SECONDS);
 	}
 
 	double Lungs::push(bool ready)
@@ -108,8 +123,19 @@ namespace instrument
 		wait -= dt;
 		const bool endless = habit == EndlessBreath;
 		const double held = endless ? wanted : std::min(wanted, breath::SUSTAINED * muscles.outwards(air()));
-		if (breathingIn)
+		chest().blown = true;
+		if (follows())
+		{
+			breathingIn = true;
+			aside = chest().aside;
+			breathIn.stop();
+		}
+		else if (breathingIn)
+		{
 			breathingIn = breathIn.going();
+			chest().draws = breathingIn ? this : nullptr;
+			chest().drawing = breathingIn;
+		}
 		else if (asked)
 		{
 			aside = true;
@@ -123,7 +149,7 @@ namespace instrument
 			{
 				aside = false;
 				if (!inTime)
-					plan((byNose() ? breath::FULL : breath::CATCH) * capacity - volume);
+					plan((byNose() ? breath::FULL : breath::CATCH) * capacity - chest().volume);
 				inhale();
 			}
 		}
@@ -171,7 +197,7 @@ namespace instrument
 			}
 		}
 		if (habit != EndlessBreath)
-			volume = std::clamp(volume - (flow - through) * dt, 0.0, capacity);
+			chest().volume = std::clamp(chest().volume - (flow - (follows() ? 0.0 : through)) * dt, 0.0, capacity);
 	}
 
 	void Lungs::rest()
@@ -179,7 +205,7 @@ namespace instrument
 		breathingIn = asked = false;
 		pressure = through = 0.0;
 		cheeks = mouthful;
-		if (air() < breath::FULL)
-			volume += gasp(pulling(breath::REST_EFFORT)) * dt;
+		if (common == nullptr && air() < breath::FULL) // the one who has other notes breathes by themselves (Musician)
+			alone.volume += gasp(pulling(breath::REST_EFFORT)) * dt;
 	}
 }

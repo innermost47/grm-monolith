@@ -22,6 +22,7 @@ public:
 	void paintDisc(juce::Graphics &g, juce::Point<float> centre, float radius) const; // the same without a frame, fading into what is behind: full lungs, full radius
 	float air() const { return breath; } // 0 to 1; negative when nobody blows
 	bool inhaling() const { return drawing; }
+	bool blowing() const { return sounding; }
 
 private:
 	void read();
@@ -38,6 +39,7 @@ private:
 	instrument::light::TableRipple ripple;
 	std::vector<float> shown; // the measures last drawn
 	float breath = -1.0f;
+	bool sounding = false;
 	bool drawing = false, lit = false, relaid = false;
 	unsigned solved = 0;
 	double waited = 0.0;

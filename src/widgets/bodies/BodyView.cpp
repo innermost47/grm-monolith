@@ -92,7 +92,7 @@ void BodyView::paint(juce::Graphics &g)
 }
 
 juce::Rectangle<int> BodyView::foot() const { return getLocalBounds().removeFromBottom(static_cast<int>(FOOT)).reduced(SIDE, 0).withTrimmedRight(taken); }
-juce::String BodyView::airText() const { return motion.inhaling() ? "Breathing in" : "Blowing"; }
+juce::String BodyView::airText() const { return motion.inhaling() ? "Breathing in" : motion.blowing() ? "Blowing" : "At rest"; }
 
 juce::Rectangle<int> BodyView::airBounds() const
 {
