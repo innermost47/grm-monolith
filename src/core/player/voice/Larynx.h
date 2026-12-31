@@ -44,7 +44,8 @@ namespace instrument
 		AirwayLoad windpipe;
 		VocalFolds folds, ventricular;
 		bool constricted = false, fresh = true; // nothing has been sung since start(): the throat takes its shape at once
-		double note = 0.0, behind = 0.0, aside = 0.0, large = 1.0;
+		double note = 0.0, aside = 0.0, large = 1.0;
+		double behind = 0.0, parting = 0.0; // m, half the gap left behind the folds, and where it goes
 		double squeeze = 0.0, squeezing = 0.0; // m, half of what is left between the ventricular folds, and where they go
 		double opening = 0.0, leaking = 0.0;   // m^2, the same for the leak
 		double tension = 1.0; // of the folds' own frequency, to reach the note

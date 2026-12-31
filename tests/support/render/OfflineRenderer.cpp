@@ -71,6 +71,8 @@ namespace grmtest
 
 		juce::AudioBuffer<float> buffer(RENDER_CHANNELS, RENDER_BLOCK_SIZE);
 		size_t nextEvent = 0;
+		instrument::TransportState transport;
+		transport.playing = scenario.playing;
 		std::chrono::duration<double> spent{};
 		const int blocksPerSecond = static_cast<int>(scenario.sampleRate / RENDER_BLOCK_SIZE);
 
@@ -87,7 +89,15 @@ namespace grmtest
 			const auto start = std::chrono::steady_clock::now();
 			{
 				juce::ScopedNoDenormals noDenormals; // like the plugin's audio callback
-				engine->render(buffer);
+				if (scenario.playing)
+				{
+					transport.ppq = block * RENDER_BLOCK_SIZE / scenario.sampleRate * transport.bpm / 60.0;
+					engine->beginBlock(transport);
+					engine->renderRange(buffer, 0, RENDER_BLOCK_SIZE);
+					engine->endBlock();
+				}
+				else
+					engine->render(buffer);
 			}
 			spent += std::chrono::steady_clock::now() - start;
 			if (load != nullptr && (block + 1) % blocksPerSecond == 0)

@@ -68,6 +68,8 @@ namespace instrument
 		SungPitch pitch[CHOIR_VOICES];
 		Player singers[CHOIR_VOICES];
 		int who = 0;
+		double late[CHOIR_VOICES] = {};		// s, before each begins: a section is never quite together
+		double entering[CHOIR_VOICES] = {}; // how far into their attack each of them is
 		double presence = 1.0; // of these singers, who end their breath before others take their place
 		bool leaving = false, coming = false; // coming: the mouth is already theirs, not a sound yet
 		bool drivenByFlow = false;
@@ -89,5 +91,7 @@ namespace instrument
 		double drive = 0.0;
 		std::minstd_rand rng;
 		std::uniform_real_distribution<double> noise{-1.0, 1.0};
+		std::minstd_rand starts{EXCITER_NOISE_SEED + 4};
+		std::normal_distribution<double> beat;
 	};
 }

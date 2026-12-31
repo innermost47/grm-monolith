@@ -17,6 +17,12 @@ namespace instrument
 		constexpr double STILL_FLOW = 2e-7;		// m^3/s, a thousandth of a sung puff
 		constexpr double SAME_FOLDS = 1e-4;
 		constexpr double SETTLING = 10.0;	// time constants of that, until the air is still: -87 dB
+		// Singers who see each other begin 57 ms apart on average (D'Amario et al., PLoS ONE 14, e0218162, 2019): so spreads each around the
+		// beat, over the square root of pi. The faster the notes, the closer they keep. Whoever has the most air begins with the key.
+		constexpr double TOGETHER_SECONDS = 0.05, LATEST_SECONDS = 0.15, LATEST_SHARE = 0.25; // of the note before; both limits are estimates
+
+		// Muscles neither begin nor stop at once, and air flows as the root of its pressure: a straight ramp would throw it out in one sample.
+		double pushed(double share) { return share * share * (3.0 - 2.0 * share); }
 	}
 
 	VoiceExciter::VoiceExciter()
@@ -77,7 +83,14 @@ namespace instrument
 		{
 			pitch[v].start(v, frequency, vibrato(), sampleRate);
 			singers[v].take(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
+			entering[v] = 0.0;
+			late[v] = plan.style == vocal::Choir ? TOGETHER_SECONDS * beat(starts) : 0.0;
 		}
+		const auto fullest = std::max_element(singers, singers + section(), [](const Player &a, const Player &b) { return a.chest().air() < b.chest().air(); });
+		std::iter_swap(late + (fullest - singers), std::min_element(late, late + section()));
+		const double first = late[fullest - singers];
+		for (int v = 0; v < CHOIR_VOICES; ++v)
+			late[v] = std::clamp(late[v] - first, 0.0, std::min(LATEST_SECONDS, LATEST_SHARE * singers[v].chest().lasted()));
 	}
 
 	// Throat singers hold a straight note.
@@ -204,7 +217,13 @@ namespace instrument
 		const bool choir = plan.style == vocal::Choir;
 		double flow = 0.0;
 		for (int v = 0; v < section(); ++v)
-			flow += singers[v].sung(pitch[v].next() / stretched[v] * (choir ? detune[v] : 1.0), support);
+		{
+			if (late[v] > 0.0)
+				late[v] -= 1.0 / sampleRate;
+			else
+				entering[v] = std::min(1.0, entering[v] + 1.0 / (VOICE_ATTACK_SECONDS * sampleRate));
+			flow += singers[v].sung(pitch[v].next() / stretched[v] * (choir ? detune[v] : 1.0), pushed(std::min(support, entering[v])));
+		}
 		if (drivenByFlow)
 		{
 			for (int v = 0; v < section(); ++v)

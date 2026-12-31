@@ -24,7 +24,10 @@ namespace grmtest
 		constexpr int BLOCK = 128;
 		constexpr double STEP = BLOCK / DEFAULT_SAMPLE_RATE;
 		constexpr double ATTACK = 0.2, HEARD_FROM = 0.04; // s, of a note that no breath may touch: half of it when it is shorter than twice that
-		constexpr double QUIET = 12.0; // dB under the same note of a player who never breathes
+		// dB under the quietest note of a player who never breathes, each against the mean of its key. The voices of a section begin apart
+		// and beat: for a moment they may nearly cancel, 9 dB under that mean, without anyone being short of air.
+		constexpr double QUIET = 12.0;
+		constexpr int KEYS = 8;		   // that a phrase goes through
 
 		// How the keys are played: s, held and let go. A gap below zero ties each note to the next.
 		struct Way { const char *name; double held, gap; int notes; };
@@ -55,7 +58,7 @@ namespace grmtest
 			for (int n = 0; n < way.notes; ++n)
 			{
 				const double held = way.held * human(random);
-				presses.push_back({at, held + at - std::min(0.0, way.gap), one.key + n * 5 % 8});
+				presses.push_back({at, held + at - std::min(0.0, way.gap), one.key + n * 5 % KEYS});
 				at += held + std::max(0.0, way.gap) * human(random);
 			}
 			std::vector<Note> notes(presses.size());
@@ -95,18 +98,32 @@ namespace grmtest
 		{
 			auto endless = std::async(std::launch::async, [&] { return play(one, way, EndlessBreath); });
 			const auto now = play(one, way, one.habit), usual = endless.get();
+			double same[KEYS] = {}, played[KEYS] = {};
+			for (std::size_t n = 0; n < usual.size(); ++n)
+			{
+				same[n * 5 % KEYS] += std::pow(10.0, 0.1 * usual[n].level);
+				played[n * 5 % KEYS] += 1.0;
+			}
+			const auto over = [&](const std::vector<Note> &notes, std::size_t n)
+			{
+				const auto key = n * 5 % KEYS;
+				return notes[n].level - 10.0 * std::log10(same[key] / played[key]);
+			};
+			double beats = 0.0;
+			for (std::size_t n = 0; n < usual.size(); ++n)
+				beats = std::min(beats, over(usual, n));
 			int swallowed = 0, quiet = 0, cut = 0;
 			double least = 0.0;
 			for (std::size_t n = 0; n < now.size(); ++n)
 			{
 				swallowed += now[n].breathing > 0.03;
 				cut += now[n].breathingLate > 0.03;
-				quiet += now[n].level < usual[n].level - QUIET;
-				least = std::min(least, now[n].level - usual[n].level);
+				quiet += over(now, n) < beats - QUIET;
+				least = std::min(least, over(now, n));
 			}
 			const bool ok = swallowed == 0 && quiet == 0;
-			std::printf("  [%s] %s, %s, %s, %s: of %d notes, a breath in the attack of %d, too quiet %d (%.1f dB at worst), a breath later in %d\n", ok ? "ok" : "FAIL", one.preset,
-				breath::NAMES[one.habit], one.plays ? "playing" : "stopped", way.name, way.notes, swallowed, quiet, least, cut);
+			std::printf("  [%s] %s, %s, %s, %s: of %d notes, a breath in the attack of %d, too quiet %d (%.1f dB at worst, %.1f for who never breathes), a breath later in %d\n", ok ? "ok" : "FAIL", one.preset,
+				breath::NAMES[one.habit], one.plays ? "playing" : "stopped", way.name, way.notes, swallowed, quiet, least, beats, cut);
 			return ok;
 		}
 	}

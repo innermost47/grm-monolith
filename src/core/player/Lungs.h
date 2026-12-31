@@ -45,6 +45,7 @@ namespace instrument
 		static double gasp(double pull); // m^3/s, what Pa draw through an open mouth
 		double pulling(double effort) const; // Pa, by the diaphragm
 		double air() const { return chest().volume / capacity; }
+		double lasted() const { return chest().sung; } // s, since they began their last note
 		bool byTheNose() const { return breathingIn && chest().nosed; }
 
 	private:

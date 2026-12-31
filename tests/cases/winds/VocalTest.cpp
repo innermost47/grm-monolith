@@ -523,6 +523,7 @@ namespace grmtest
 		{
 			auto s = phrase(vocal::Solo, 0.0f);
 			s.durationSeconds = 5.0;
+			s.playing = true;
 			s.parameterOverrides.push_back({std::string("m1_") + breath::PARAMETER, static_cast<float>(CircularBreath)});
 			const auto out = OfflineRenderer().render(s);
 			const auto level = [&](double from, double to, bool edges)

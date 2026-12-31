@@ -16,5 +16,6 @@ namespace grmtest
 		double durationSeconds = 1.0;
 		std::vector<std::pair<std::string, float>> parameterOverrides;
 		std::vector<ScenarioEvent> events;
+		bool playing = false; // the music plays, on 120 BPM: whoever breathes in time follows it
 	};
 }

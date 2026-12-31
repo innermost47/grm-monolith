@@ -64,10 +64,13 @@ namespace instrument
 			note = hz;
 			large = size;
 		}
-		behind = gap;
+		parting = gap;
 		leaking = leak;
 		if (fresh)
+		{
+			behind = gap;
 			opening = leak;
+		}
 	}
 
 	bool Larynx::closed() const { return aside < CLOSED; }
@@ -111,6 +114,7 @@ namespace instrument
 	{
 		const double moved = dt / ARYTENOID_SECONDS;
 		aside += moved * ((inhaling ? 1.0 : 0.0) - aside);
+		behind += moved * (parting - behind); // struck harder or softer in the middle of a note, the cartilages take their time
 		opening += moved * (leaking - opening);
 		squeeze += moved * (squeezing - squeeze);
 		constricted = constricted && (squeezing < APART || squeeze < LET_GO * APART);
