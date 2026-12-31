@@ -151,6 +151,7 @@ bool ModuleControlWatcher::isPipe() const
 	return module && exciter() == instrument::ExciterBlow && (body() == instrument::GEOM_OPEN_TUBE || body() == instrument::GEOM_CLOSED_TUBE);
 }
 
+bool ModuleControlWatcher::isSinger() const { return module && !bodyOff() && exciter() == instrument::ExciterVoice; }
 bool ModuleControlWatcher::isFlute() const { return module && instrument::Flutes::is(body(), exciter(), read(instrument::flutes::PARAMETER)); }
 
 bool ModuleControlWatcher::isReed() const

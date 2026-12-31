@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMS m1_roll="piano">
+<PARAMS m1_roll="voice">
   <PARAM id="coup_furnish" value="1.0"/>
   <PARAM id="coup_level" value="0.0"/>
   <PARAM id="coup_room" value="5.0"/>

@@ -255,6 +255,18 @@ The **Mouth** page of Focus shows all of it: a table of every consonant the mode
 
 The mode belongs to one module and is saved with it: the others keep their notes. Press **Notes** to turn it off. Ejectives and clicks are not there yet.
 
+### Writing a song
+
+The **Voice roll** of the sequencer writes what a voice sings, in any language, or in none: it only knows the sounds a mouth can make. Load **Singer with Words**, or give any singer the **Singing words** style.
+
+* **The words**: double-click a note, or press Enter, and type its syllable. A **space** goes to the next word on the next note, a **hyphen** keeps the same word going, an **underscore** holds the vowel over one more note. Paste a whole line and it spreads note by note; words that have no note yet wait after the last one, and a new note takes the first of them. A click elsewhere writes a note, as in the piano roll.
+* **When it is heard**: the vowel falls on the note and its consonants come just before, as singers do. Notes that touch are sung on one breath, and the voice slides from one to the next. Between notes that do not touch, the word ends and the voice rests.
+* **The sounds**: under the notes, every sound of the words where it is heard. Letters are only a first reading, with dots under the word until a sound is chosen by hand. Click a sound, then another consonant in the table or another place on the map of the vowels. Pull the edge of a consonant to make it long.
+* **The mouth**: beside the notes, a head cut in two shows how each sound is made, with **Puffed**, **Long**, **Nose** and **Stress** for the one that is chosen. It follows the singer while the song plays; switch **Follow** off to stay on one syllable. **Mouth** hides it.
+* **The line**: with **Line**, the voice goes where the hand goes; with **Vibrato**, it swings, wider as the hand goes up. A double click makes the note straight again. The **air** and the **breath** are written as in the flute roll.
+
+Words stay with their notes when these are moved, copied or cut in two, and when the track takes another roll or another instrument.
+
 ### Splitting the keyboard
 
 The settings button at the top of each module sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
@@ -383,6 +395,7 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
   * **Piano roll**: notes held as long as wanted, on their keys.
   * **Drone roll**: one breath, one line. Draw its pitch over the keys (it falls on a key when it passes near, Ctrl sets it free), right-click to put a toot, a call, a P or a silence. For a didgeridoo, a singer, a bow, or anything that holds.
   * **Flute roll**: the fingers, and below them the **blowing** and the **lips**. A line shows where a real pipe climbs: push the breath over it and the same fingering sounds an octave up, then falls back lower than it left. Play along while recording, with the modulation wheel or a breath controller, and the breath writes itself. For a flute; a reed, or the lips on a didgeridoo, can have the same curves in their own roll. Over the notes, the **air** left in the lungs: a click writes a **breath**, as the comma of a wind part, and the note stops there. A red one marks where the player would run out, and **Find the breaths** writes those that are missing, at the end of long notes. **One octave** puts the notes where the fingers are, a dot over a note for each octave the breath adds; switched off, every note stands where it sounds. **Climb** makes a note leap where the hand drags, **Vibrato** makes the breath swing there. A flute without holes has its harmonics for lines.
+  * **Voice roll**: a syllable on each note. For a singer; words are heard with the **Singing words** style. See [Writing a song](#writing-a-song).
   * **Strings roll**: the four strings of a tanpura. Pull a stroke along its string for its moment, up or down for its force, and the gold line for the pace of the whole.
   * **Paint roll**: draw the music by hand, in the scale and the rhythm of the track. **Legato** joins the notes in one stroke, **Staccato** dabs one attack a cell. The other pencils touch what is there: **Force**, **Hardness**, crescendo and decrescendo, accents, ghost notes. **Animate** makes a stroke, or the stretch between its two pins, wave like a snake, woken by the strokes of its own instrument, and by those of the others when it follows them with **Feel**; the pitch waves with it. Drag a pin to move it.
 * **Phrases**: a phrase is written in a roll, in place of the four grids. A phrase holds notes of any length and one curve for each knob of the module (breath, lip tension, tongue, jaw, call, P, strike point, pan…), with no limit in bars. Overlapping notes ring together, as they would under a hand: the module's **Notes at once** (Focus, Keys) says which of them share a string. The button beside the lock makes one line of them instead, and they slide. Notes with a gap are attacked again. A note that fills the loop goes on without a new breath, and a string is struck again at each turn, unless its key was held down there while it was recorded.
@@ -438,6 +451,7 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Sitar         | A sitar on its own body, heard as its table sends it. Play the melody on Alpha, overlap two keys to slide, sweep the rhythm strings with C1. Start transport for Gamma's automatic tanpura. |
 | Electric Sitar | The former Sitar: a heavy string on a jawari, heard by pickups. |
 | Man Singer, Woman Singer, Children Choir | Hold the same note on the first two, choose another Vowel, then turn Ring and Fold Size. |
+| Singer with Words | Opens in the Voice roll: write notes, then a syllable on each. See [Writing a song](#writing-a-song). |
 | Speaking Voice | Hold C1, then F2: *pa*. Add C#1 for *ba*, D#1 for *ma*. Hold C3 to sing them. See [Speaking with the piano](#speaking-with-the-piano). |
 | Mongolian Throat, Kargyraa | Hold a low note and turn Pressed for the grain, Harmonic for the whistle. |
 | Voice Organ   | Hold a chord and listen to how the four modules blend.                                                                                                        |

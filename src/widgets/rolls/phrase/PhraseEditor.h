@@ -13,6 +13,8 @@
 #include "widgets/rolls/RollChoice.h"
 #include "widgets/rolls/RollPicker.h"
 #include "widgets/rolls/StringsRoll.h"
+#include "widgets/rolls/voice/SingerPanel.h"
+#include "widgets/rolls/voice/SyllableLine.h"
 #include "widgets/shell/MenuPill.h"
 #include "widgets/rolls/NoteTools.h"
 #include "widgets/knobs/NumberDrag.h"
@@ -63,6 +65,10 @@ private:
 	void findBreaths();
 	void breathe();		 // the air over the notes, of whoever blows
 	void placeBoards();	 // the notes, and the curves under them
+	void sing();		 // the words, their sounds and the mouth, of whoever sings
+	void stretch(const instrument::SungSound &sound, bool drawn); // a consonant twice as long, or not
+	bool showsMouth() const;
+	const instrument::SungWord *sungNow() const; // under the playhead
 	void setLength(double quarters); // asks first when notes would go
 	void pullLength(int bars, bool done);
 	instrument::Phrase resized(instrument::Phrase phrase, double quarters) const;
@@ -89,6 +95,10 @@ private:
 	StringsRoll strings;
 	PhraseAir air;
 	PhraseAirHead airHead;
+	SyllableLine syllables;
+	SingerPanel singer;
+	juce::Label syllableName;
+	bool words = false; // a voice roll
 	unsigned solved = 0; // what the air was counted from
 	bool airy = false;	 // somebody breathes here
 	bool offered = false; // the breath, to a drone

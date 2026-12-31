@@ -164,6 +164,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/midi/MidiRoutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/SequencerPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/PhrasePlayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungLine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungSheet.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungTimes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/VoiceBrush.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/LiveStrokes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/Quantizer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/tracks/TrackKeys.cpp
@@ -390,6 +394,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SpokenSounds.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthTable.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthHand.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthStance.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthStrokes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SyllableSigns.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/WordReader.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/VowelMap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Utterance.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Teeth.cpp
@@ -639,6 +647,11 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/modules/PlayerButton.cpp
     src/widgets/rolls/phrase/PhraseRoll.cpp
     src/widgets/rolls/phrase/PhraseRollFlute.cpp
+    src/widgets/rolls/phrase/PhraseRollWords.cpp
+    src/widgets/rolls/voice/SingerPanel.cpp
+    src/widgets/rolls/voice/SyllableLine.cpp
+    src/widgets/rolls/voice/VoiceTools.cpp
+    src/widgets/rolls/voice/WordField.cpp
     src/widgets/rolls/phrase/PhraseCurve.cpp
     src/widgets/rolls/phrase/PhraseCurveHead.cpp
     src/widgets/rolls/phrase/PhraseAir.cpp
@@ -713,6 +726,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/pages/MouthPage.cpp
     src/widgets/speech/ConsonantTable.cpp
     src/widgets/speech/MouthFingers.cpp
+    src/widgets/speech/MouthView.cpp
+    src/widgets/speech/SoundChips.cpp
     src/widgets/speech/VowelBoard.cpp
     src/widgets/pages/ModulePages.cpp
     src/widgets/pages/SettingsPage.cpp

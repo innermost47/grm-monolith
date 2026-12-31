@@ -84,6 +84,8 @@ namespace instrument
 		// Sequencer track `moduleIdx` plays `noteNum` with its module's exciter, until releaseSequencerModule.
 		void triggerSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {}, bool locked = false);
 		void releaseSequencerModule(int moduleIdx);
+		// What it sings goes on with these words, the vowel in `lead` seconds (Utterance).
+		void saySequencerModule(int moduleIdx, const Syllable &words, double lead);
 		// The note sounding on sequencer track `moduleIdx` slides to `noteNum` without a new attack; a module that no
 		// longer sounds (silenced by the safety net) plays `noteNum` afresh instead.
 		void glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});

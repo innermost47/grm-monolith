@@ -453,6 +453,11 @@ namespace instrument
 			{
 				auto tail = n;
 				tail.crop(time, n.end());
+				if (!n.word.none()) // its vowel goes on
+				{
+					tail.word = {};
+					tail.word.holds = tail.word.sounds.tied = true;
+				}
 				n.crop(n.start, time);
 				n.settle(phrase.quantize.on());
 				tail.settle(phrase.quantize.on());

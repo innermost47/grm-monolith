@@ -5,6 +5,7 @@
 #include "core/gestures/GestureSource.h"
 #include "core/sequencer/PatternCue.h"
 #include "core/rolls/PhraseRecorder.h"
+#include "core/rolls/sung/SungLine.h"
 #include "core/sequencer/tracks/TrackKeys.h"
 #include "models/sequencer/SequencerData.h"
 
@@ -51,7 +52,8 @@ namespace instrument
 			bool fresh = false; // it has just come to this pattern
 			HeldStroke held;
 			TrackKeys keys; // in place of the held note, when the notes ring together
-			bool holds() const { return sounding || keys.any(); }
+			SungLine line; // or one voice, with its words
+			bool holds() const { return sounding || keys.any() || line.sings(); }
 			double position = 0.0;
 			double sentence = 0.0; // where what it plays leaves time to breathe, past the end of the loop when it goes on there
 			double struck = NOTHING; // up to where the strokes on the open strings have been played
@@ -68,6 +70,7 @@ namespace instrument
 		const PatternCue &cue;
 		PhraseRecorder *recorder;
 		std::array<Track, SEQ_TRACKS> tracks;
+		double pace = 2.0; // quarters a second
 		double breathing = 0.0; // quarters, of the shortest rest one can breathe in
 	};
 }

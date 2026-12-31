@@ -14,6 +14,7 @@ private:
 	static void steps(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink);
 	static void piano(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink);
 	static void drone(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink);
+	static void voice(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink);
 	static void flute(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink);
 	static void strings(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink);
 };

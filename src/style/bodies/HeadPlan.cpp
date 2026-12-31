@@ -4,6 +4,7 @@
 #include <cmath>
 #include "core/player/Mouth.h"
 #include "core/player/MouthAnatomy.hpp"
+#include "core/player/speech/MouthStrokes.h"
 
 using sketch::Spot;
 
@@ -39,7 +40,8 @@ HeadPlan::HeadPlan(const ui::BodyPose &shown) : pose(shown)
 	namespace anatomy = instrument::anatomy;
 	const auto &o = pose.organs;
 	instrument::MouthGesture g{o[0], o[1], o[2], o[3], o[4], o[5], pose.ring};
-	const auto air = instrument::Mouth::airway(pose.singer, g);
+	auto air = instrument::Mouth::airway(pose.singer, g);
+	instrument::MouthStrokes::put(air, pose.strokes);
 	const double scale = LONG / (anatomy::LIP_PLACE * 100.0 * air.step);
 	for (int i = 0; i < instrument::AIRWAY_SECTIONS; ++i)
 		wide[i] = scale * 2.0 * std::sqrt(air.area[i] / juce::MathConstants<double>::pi);

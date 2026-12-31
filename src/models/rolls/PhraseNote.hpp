@@ -4,6 +4,7 @@
 #include "core/engine/CoreConstants.hpp"
 #include "models/gestures/GesturePoint.hpp"
 #include "models/light/InkPoint.hpp"
+#include "models/speech/SungWord.hpp"
 #include <vector>
 
 namespace instrument
@@ -32,6 +33,7 @@ namespace instrument
 		unsigned harmony = 0; // requested companion intervals, stored only on the source
 		bool companion = false; // derived for playback and display
 		double pinA = 0.0, pinB = 0.0; // free section between two fixed fractions of this stroke
+		SungWord word; // what it sings, for whoever has a mouth
 		bool flexible() const { return pinB > pinA; }
 		double betweenPins(double time) const { return ((time - start) / length - pinA) / (pinB - pinA); }
 		void forgetDegrees() { degrees.clear(); degreesPerOctave = 0; }
@@ -51,7 +53,7 @@ namespace instrument
 			return start == o.start && length == o.length && note == o.note && velocity == o.velocity && drift == o.drift && held == o.held &&
 				   placed == o.placed && tied == o.tied && uncutLength == o.uncutLength && brush == o.brush && contour == o.contour &&
 				   degreesPerOctave == o.degreesPerOctave && degrees == o.degrees && ink == o.ink && strokeId == o.strokeId && flow == o.flow &&
-				   contact == o.contact && harmony == o.harmony && pinA == o.pinA && pinB == o.pinB;
+				   contact == o.contact && harmony == o.harmony && pinA == o.pinA && pinB == o.pinB && word == o.word;
 		}
 	};
 }

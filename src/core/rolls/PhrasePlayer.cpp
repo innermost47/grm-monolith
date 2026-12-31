@@ -84,7 +84,10 @@ namespace instrument
 		else if (track.keys.play(t, track.phrase->ensemble && engine.parts().pitched(t, note->note) ? track.phrase->voices() : *track.phrase,
 			position, since, turned, engine))
 			readSentence(t, position);
-		slide(t, together ? nullptr : note, turned, engine);
+		const bool sings = track.phrase != nullptr && track.phrase->voice && !together && plays(t, engine);
+		if (sings ? track.line.play(t, *track.phrase, note, {position, pace, turned, track.fresh}, engine) : track.line.rest(t, engine) && track.phrase != nullptr)
+			readSentence(t, position);
+		slide(t, together || sings ? nullptr : note, turned, engine);
 		track.fresh = false;
 	}
 
@@ -130,7 +133,8 @@ namespace instrument
 	void PhrasePlayer::render(Engine &engine, const OutputBuses &buses, const TransportState &transport, double sampleRate, int start, int count)
 	{
 		const bool playing = transport.playing && cue.scene() >= 0 && transport.bpm > 0.0;
-		breathing = breath::QUICKEST * transport.bpm / SECONDS_PER_MINUTE;
+		pace = std::max(1.0e-3, transport.bpm / SECONDS_PER_MINUTE);
+		breathing = breath::QUICKEST * pace;
 		bool any = false;
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
@@ -169,7 +173,8 @@ namespace instrument
 					recorder->watch(t, position, elapsed, data.knobs.writes.load(std::memory_order_acquire));
 				if (!phrase->enabled || (position < 0.0 && elapsed >= 0.0))
 					continue; // no note of its own, or over
-				const double distance = phrase->nextChange(position) - position;
+				const auto &line = tracks[static_cast<std::size_t>(t)].line;
+				const double distance = std::min(phrase->nextChange(position) - position, phrase->voice ? line.untilWords(*phrase, position, pace) : std::numeric_limits<double>::infinity());
 				if (distance < (end - start) * perSample)
 					until = std::min(until, start + std::max(1, static_cast<int>(std::ceil(distance / perSample))));
 			}
@@ -188,6 +193,7 @@ namespace instrument
 			if (track.sounding)
 				engine.releaseSequencerModule(t);
 			track.keys.lift(t, engine);
+			track.line.rest(t, engine);
 			track = {};
 			data.phrases.release(t);
 		}

@@ -6,6 +6,7 @@
 #include "core/engine/CoreConstants.hpp"
 #include "core/player/Mouth.h"
 #include "core/player/Physiques.hpp"
+#include "core/player/speech/MouthStrokes.h"
 #include "core/player/speech/People.hpp"
 #include "core/player/voice/Teeth.h"
 
@@ -13,11 +14,8 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr double SWELLS = 1.15; // a stroke is flat in its middle
 		constexpr double SHARP = 1.0;	// cm: wider, a place makes no jet for the teeth
 		constexpr double FROM_TEETH[SINGER_COUNT] = {33.0, 30.0, 30.0}; // slices
-
-		double widthOf(double area) { return 2.0 * std::sqrt(area / PI); }
 	}
 
 	void Speaker::start(int person, double sampleRate, OrganNetwork &shared)
@@ -61,17 +59,9 @@ namespace instrument
 		Teeth::put(mouth, people::TEETH[who], opened.jaw);
 		double front = 0.0; // how much of a narrowing is where its jet meets the teeth
 		for (const auto &s : order->strokes)
-			if (s.amount > 0.0)
-			{
-				if (s.place > FROM_TEETH[who] && s.width < SHARP)
-					front = std::max(front, s.amount);
-				for (int i = 0; i < AIRWAY_SECTIONS; ++i)
-				{
-					const double from = i + 0.5 - s.place, x = from / (from < 0.0 ? s.behind : s.ahead), share = s.amount * std::min(1.0, SWELLS * std::exp(-x * x));
-					const double wide = widthOf(mouth.area[i]), now = wide + share * (std::min(wide, s.width) - wide);
-					mouth.area[i] = 0.25 * PI * now * now;
-				}
-			}
+			if (s.amount > 0.0 && s.place > FROM_TEETH[who] && s.width < SHARP)
+				front = std::max(front, s.amount);
+		MouthStrokes::put(mouth, order->strokes);
 		air.shape(mouth, Mouth::velarOpening(who, opened), 1.0 + (order->obstacle - 1.0) * (1.0 - front * (1.0 - Teeth::struck(opened.jaw))), order->piston);
 		auto hold = held;
 		hold.gap = order->gap * std::clamp(nerves.grip(), 0.5, 1.5);

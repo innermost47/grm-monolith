@@ -19,6 +19,7 @@ namespace instrument
 			bool placed = false;	// a vowel anywhere on the map (VowelMap); `which` is then the nearest that has a name
 			VowelSpot spot;
 			bool operator==(const Sound &o) const { return which == o.which && puffed == o.puffed && drawn == o.drawn && placed == o.placed && (!placed || spot == o.spot); }
+			bool operator!=(const Sound &o) const { return !(*this == o); }
 		};
 		using Group = std::array<Sound, MOST>; // the first empty one ends it
 		Group before{}, vowels{}, after{};

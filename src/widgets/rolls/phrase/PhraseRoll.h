@@ -7,11 +7,14 @@
 #include "models/feel/AttackTrace.hpp"
 #include "models/modules/ControlView.hpp"
 #include "models/rolls/PhraseEvent.hpp"
+#include "models/speech/SungSound.hpp"
 #include "widgets/rolls/NotePreview.h"
 #include "widgets/keys/DroneMarks.h"
 #include "widgets/rolls/phrase/PhraseBoard.h"
 #include "widgets/rolls/FluteTools.h"
 #include "widgets/rolls/RollBrushBar.h"
+#include "widgets/rolls/voice/VoiceTools.h"
+#include "widgets/rolls/voice/WordField.h"
 
 // The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop, or alone where room is short. A click takes a note, a frame takes
 // several, a double click adds or removes one; what is taken moves with the mouse and with the arrows. Two fingers, or the
@@ -41,6 +44,16 @@ public:
 	// A flute roll or not, what its flute gives, and the pace of a vibrato (Hz).
 	void setFlute(bool roll, const instrument::FluteFingers &fingers, double vibratoRate);
 
+	// A voice roll or not, whether its module says words, and the tempo (PhraseRollWords.cpp).
+	void setVoice(bool roll, bool says, double secondsPerQuarter);
+	void setSounds(const std::vector<instrument::SungSound> &sounds) { words = sounds; } // of its words, where they are heard
+	void writeWords(); // from the note that is chosen, or the first without a word
+	bool isWriting() const { return writing.has_value(); }
+	std::optional<std::size_t> chosenNote() const; // of the phrase, when there is one alone
+	void chooseNote(std::size_t index);
+	void reword(const instrument::SungWord &word, bool done); // the one that is chosen
+	std::function<void()> onMouth; // the panel of the mouth is asked, or sent away
+
 	std::function<void()> onPitchChange; // its rows, or the one under the pointer
 	std::function<void()> onBreath;		 // a brush has written the breath
 
@@ -57,9 +70,27 @@ public:
 	void act(instrument::ClipAct act) override;
 
 private:
-	enum class Drag { None, Breathe, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	enum class Drag { None, Trace, Shake, Breathe, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	void shade(const juce::MouseEvent &e);
 	void loosen(const juce::MouseEvent &e); // Animate: the free part of a line, or one of its two pins
+	// The words of a voice, and the line a hand draws of it.
+	enum WordItem { Words = 2000, WordsLater, WordsEarlier, NoWords };
+	instrument::StepTouch touchOf(const instrument::PhraseNote &note) const; // what it says, for a preview
+	void openWord(std::size_t index);
+	void placeWord();
+	void stopWriting();
+	void wrote(const juce::String &text, WordField::Then then);
+	void wordMenu(juce::PopupMenu &menu, bool locked) const;
+	void runWords(int item);
+	void drawVoice(const juce::MouseEvent &e);
+	void straighten(const instrument::PhraseNote &note);
+	void paintWords(juce::Graphics &g) const;
+	VoiceTools voiceTools;
+	WordField word;
+	std::vector<instrument::SungSound> words;
+	std::optional<std::size_t> writing;
+	double secondsPerQuarter = 0.5;
+	bool speaks = true;
 	// The fingers and the breath of a flute (PhraseRollFlute.cpp).
 	void foldRows();
 	void breathe(const juce::MouseEvent &e, bool click);

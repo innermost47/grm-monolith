@@ -23,6 +23,8 @@ namespace instrument
 		// s, that the consonants before the vowel take, once `previous` is shut.
 		static double before(const Syllable &syllable, const Syllable *previous = nullptr);
 		static double after(const Syllable &syllable); // and those that shut it
+		static double lengthOf(const Syllable::Sound &sound); // when nobody hurries
+		static constexpr double LEAST = 0.35; // of its time: said faster, a consonant is lost (estimate)
 
 	private:
 		void follow(Diction &mouth, const Syllable &next, double at, double share); // the last one, from then

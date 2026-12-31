@@ -23,7 +23,7 @@ RollKind RollChoice::of(const UiContext &ui, int track)
 const char *RollChoice::refusal(const UiContext &ui, int track, RollKind kind)
 {
 	const auto &module = ui.modules.of(track);
-	return kind == RollKind::Strings && !module.isTanpura() ? "Needs a tanpura" : kind == RollKind::Flute && !module.isFlute() ? "Needs a flute" : "";
+	return kind == RollKind::Strings && !module.isTanpura() ? "Needs a tanpura" : kind == RollKind::Flute && !module.isFlute() ? "Needs a flute" : kind == RollKind::Voice && !module.isSinger() ? "Needs a voice" : "";
 }
 
 void RollChoice::take(UiContext &ui, int track, RollKind kind)

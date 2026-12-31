@@ -324,6 +324,12 @@ namespace instrument
 			triggerSequencerModule(moduleIdx, noteNum, velocity, touch);
 	}
 
+	void Engine::saySequencerModule(int moduleIdx, const Syllable &words, double lead)
+	{
+		if (place::isModule(moduleIdx) && sequencerVoice.isActive())
+			sequencerVoice.say(moduleIdx, words, lead);
+	}
+
 	void Engine::releaseSequencerModule(int moduleIdx)
 	{
 		if (!writtenHands.lift(moduleIdx, 0, false))
@@ -647,7 +653,8 @@ namespace instrument
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const MouthGesture *held = nullptr, *left = nullptr; // the mouth of a held note is seen before one that ends
-			int sound = MouthTable::NONE;
+			const MouthOrder *orders[2] = {}; // and what each is doing
+			int sound = MouthTable::NONE, ending = MouthTable::NONE;
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
 				auto &voice = voiceAt(i);
@@ -658,13 +665,17 @@ namespace instrument
 					light.struck(m, attacks);
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				readings.holds(m, i, playing, voice.getModuleNote(m));
-				if (const auto *speaker = voice.speaker(m); speaker != nullptr && playing)
-					sound = std::max(sound, speaker->sound());
+				if (const auto *speaker = voice.speaker(m); speaker != nullptr)
+					(playing ? sound : ending) = std::max(playing ? sound : ending, speaker->sound());
 				if (const auto *mouth = voice.mouth(m); mouth != nullptr && (playing ? held : left) == nullptr)
+				{
 					(playing ? held : left) = mouth;
+					if (const auto *speaker = voice.speaker(m); speaker != nullptr)
+						orders[playing ? 0 : 1] = &speaker->does();
+				}
 			}
-			readings.speaks(m, held != nullptr ? held : left);
-			readings.says(m, sound);
+			readings.speaks(m, held != nullptr ? held : left, orders[held != nullptr ? 0 : 1]);
+			readings.says(m, sound >= 0 ? sound : ending); // the end of a word is said once its note is left
 			readings.breathes(m, musicians[static_cast<std::size_t>(m)].reading());
 			readings.drones(m, droners[static_cast<std::size_t>(m)].sounding());
 		}

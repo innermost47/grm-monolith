@@ -19,7 +19,7 @@ namespace instrument
 		void holds(int module, int voice, bool playing, double note);
 		void struck(int module, unsigned pads); // one bit each
 		void breathes(int module, const BreathReading &now);
-		void speaks(int module, const MouthGesture *mouth); // none: nobody sings
+		void speaks(int module, const MouthGesture *mouth, const MouthOrder *order); // none: nobody sings, or not words
 		void says(int module, int sound) { said[module].store(sound, std::memory_order_relaxed); } // of SpokenSounds, or -1
 		void drones(int module, unsigned sounding) { held[module].store(sounding, std::memory_order_relaxed); } // one bit each
 
@@ -34,6 +34,8 @@ namespace instrument
 	private:
 		static constexpr int ORGANS = 7; // of a MouthGesture
 		std::atomic<float> organs[NUM_MODULES][ORGANS]{};
+		static constexpr int STROKE = 5; // numbers of a MouthStroke
+		std::atomic<float> narrow[NUM_MODULES][SHUTTERS][STROKE]{};
 		std::atomic<bool> speaking[NUM_MODULES]{};
 		// MIDI + 1 leaves zero for an idle key.
 		std::atomic<float> notes[NUM_MODULES][RENDER_VOICES]{};

@@ -31,8 +31,16 @@ namespace instrument
 		endless[module].store(now.endless, std::memory_order_relaxed);
 	}
 
-	void VoiceReadings::speaks(int module, const MouthGesture *mouth)
+	void VoiceReadings::speaks(int module, const MouthGesture *mouth, const MouthOrder *order)
 	{
+		static constexpr MouthStroke NONE;
+		for (int s = 0; s < SHUTTERS; ++s)
+		{
+			const auto &stroke = order != nullptr ? order->strokes[static_cast<std::size_t>(s)] : NONE;
+			const double now[STROKE] = {stroke.place, stroke.behind, stroke.ahead, stroke.width, stroke.amount};
+			for (int i = 0; i < STROKE; ++i)
+				narrow[module][s][i].store(static_cast<float>(now[i]), std::memory_order_relaxed);
+		}
 		if (mouth != nullptr)
 		{
 			const double now[ORGANS] = {mouth->jaw, mouth->tongue, mouth->height, mouth->lips, mouth->larynx, mouth->velum, mouth->ring};
@@ -45,7 +53,13 @@ namespace instrument
 	MouthReading VoiceReadings::mouth(int module) const
 	{
 		const auto at = [&](int organ) { return static_cast<double>(organs[module][organ].load(std::memory_order_relaxed)); };
-		return {{at(0), at(1), at(2), at(3), at(4), at(5), at(6)}, speaking[module].load(std::memory_order_relaxed)};
+		MouthReading now{{at(0), at(1), at(2), at(3), at(4), at(5), at(6)}, speaking[module].load(std::memory_order_relaxed)};
+		for (int s = 0; s < SHUTTERS; ++s)
+		{
+			const auto part = [&](int i) { return static_cast<double>(narrow[module][s][i].load(std::memory_order_relaxed)); };
+			now.strokes[static_cast<std::size_t>(s)] = {part(0), part(1), part(2), part(3), part(4)};
+		}
+		return now;
 	}
 
 	PadStrokes VoiceReadings::strokes(int module) const

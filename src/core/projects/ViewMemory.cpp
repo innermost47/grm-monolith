@@ -59,6 +59,8 @@ namespace instrument
 			flag("trackDetail", s.trackDetail);
 			flag("phraseWhole", s.phraseWhole);
 			flag("oneOctave", s.oneOctave);
+			flag("mouthShown", s.mouthShown);
+			flag("mouthFollows", s.mouthFollows);
 			flag("sequencer", s.sequencer);
 			flag("keyboard", s.keyboard);
 			flag("keyDistance", s.keyDistance);

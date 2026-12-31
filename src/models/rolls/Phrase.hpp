@@ -48,6 +48,8 @@ namespace instrument
 		double savedLoopStart = 0.0, savedLoopEnd = 0.0; // custom loop cut by the edge
 
 		bool flute = false; // written as a flute is played: its fingers, then its breath and its lips
+		bool voice = false; // written as a voice sings: a syllable on each note, one after the other, notes that touch on one breath
+		std::vector<SungWord> waiting{}; // words that have no note yet, in their order
 		bool paint = false, detached = false, legacyLine = false;
 		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar
 		// Prepared on publication. Two independent strokes can start on the same key.
@@ -72,7 +74,7 @@ namespace instrument
 		bool looping() const { return loop && loopEnd > loopStart; }
 		double paintGrid(double bar) const { return paintStep < 0.0 ? bar : paintStep; }
 		bool drawnRoll() const { return drone || paint; }
-		bool together() const { return drawnRoll() || chords; }
+		bool together() const { return drawnRoll() || (chords && !voice); } // one mouth says one word at a time
 		// Earlier strokes reserve their key or physical string until they end.
 		template <class Group>
 		double audibleFrom(const PhraseNote &note, Group group) const

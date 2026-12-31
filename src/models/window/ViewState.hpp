@@ -41,6 +41,8 @@ namespace instrument
 		std::atomic<bool> curvesHidden{false};			  // those of a phrase, under its notes
 		std::atomic<bool> trackDetail{true};			  // in Focus, the sequencer shows the track of its module, whole
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
+		std::atomic<bool> mouthShown{true};				  // beside the notes of a voice roll, with the sounds of a syllable
+		std::atomic<bool> mouthFollows{true};			  // that mouth, whoever sings; else it stays on the syllable that is chosen
 		std::atomic<bool> oneOctave{true};				  // the notes of a flute roll stand where the fingers are
 		std::atomic<bool> padsHeard{true};				  // a pad sounds when it is clicked, and when it is changed
 		std::atomic<bool> notesHeard{true};				  // those a hand writes, in the rolls and in the steps

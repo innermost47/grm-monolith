@@ -26,8 +26,9 @@ ConsonantTable::ConsonantTable(juce::Colour colour) : ink(colour)
 
 juce::Rectangle<float> ConsonantTable::cell(int row, int column) const
 {
-	const float wide = (static_cast<float>(getWidth()) - NAMES) / MouthTable::COLUMNS, high = (static_cast<float>(getHeight()) - HEAD) / MouthTable::ROWS;
-	return juce::Rectangle<float>(NAMES + wide * static_cast<float>(column), HEAD + high * static_cast<float>(row), wide, high).reduced(0.5f * GAP);
+	const float side = narrow ? 0.0f : NAMES, head = narrow ? 0.0f : HEAD;
+	const float wide = (static_cast<float>(getWidth()) - side) / MouthTable::COLUMNS, high = (static_cast<float>(getHeight()) - head) / MouthTable::ROWS;
+	return juce::Rectangle<float>(side + wide * static_cast<float>(column), head + high * static_cast<float>(row), wide, high).reduced(0.5f * GAP);
 }
 
 // Without the cords at the left, with them at the right.
@@ -39,7 +40,9 @@ std::vector<ConsonantTable::Sign> ConsonantTable::signs() const
 		{
 			const auto [silent, sung] = MouthTable::all().at(row, column);
 			auto area = cell(row, column);
-			if (silent != MouthTable::NONE && sung != MouthTable::NONE)
+			if (silent != MouthTable::NONE && sung != MouthTable::NONE && narrow)
+				all.push_back({beating ? sung : silent, area});
+			else if (silent != MouthTable::NONE && sung != MouthTable::NONE)
 			{
 				all.push_back({silent, area.removeFromLeft(0.5f * area.getWidth())});
 				all.push_back({sung, area});
@@ -64,6 +67,14 @@ int ConsonantTable::at(juce::Point<float> position) const
 		if (area.contains(position))
 			return sound;
 	return MouthTable::NONE;
+}
+
+void ConsonantTable::setNarrow(bool cords)
+{
+	if (std::exchange(narrow, true) && beating == cords)
+		return;
+	beating = cords;
+	repaint();
 }
 
 void ConsonantTable::light(int consonant)
@@ -107,7 +118,7 @@ void ConsonantTable::paint(juce::Graphics &g)
 	const auto &p = ui::palette();
 	const auto stroke = MouthTable::all().find(lit);
 	g.setFont(juce::FontOptions(SMALL));
-	for (int column = 0; column < MouthTable::COLUMNS; ++column)
+	for (int column = 0; column < (narrow ? 0 : MouthTable::COLUMNS); ++column)
 	{
 		g.setColour(juce::Colour(column == stroke.column ? p.warmWhite : p.mediumGrey));
 		g.drawFittedText(PLACES[column], cell(0, column).withY(0.0f).withHeight(HEAD - 4.0f).toNearestInt(), juce::Justification::centredBottom, 2, 0.8f);
@@ -116,7 +127,8 @@ void ConsonantTable::paint(juce::Graphics &g)
 	{
 		g.setFont(juce::FontOptions(SMALL + 1.0f));
 		g.setColour(juce::Colour(stroke.column != MouthTable::NONE && row == stroke.row ? p.warmWhite : p.mediumGrey));
-		g.drawFittedText(WAYS[row], cell(row, 0).withX(0.0f).withWidth(NAMES - 6.0f).toNearestInt(), juce::Justification::centredRight, 2, 0.8f);
+		if (!narrow)
+			g.drawFittedText(WAYS[row], cell(row, 0).withX(0.0f).withWidth(NAMES - 6.0f).toNearestInt(), juce::Justification::centredRight, 2, 0.8f);
 		for (int column = 0; column < MouthTable::COLUMNS; ++column) // no mouth can, or it has no sign: an empty place
 		{
 			const auto [silent, sung] = MouthTable::all().at(row, column);

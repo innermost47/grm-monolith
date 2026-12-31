@@ -219,7 +219,7 @@ namespace instrument
 	bool Phrase::operator==(const Phrase &o) const
 	{
 		return enabled == o.enabled && length == o.length && loop == o.loop && loopStart == o.loopStart && loopEnd == o.loopEnd &&
-			   notes == o.notes && curves == o.curves && breaths == o.breaths && hiddenBreaths == o.hiddenBreaths && automates == o.automates && locked == o.locked && drone == o.drone && paint == o.paint && flute == o.flute && detached == o.detached && legacyLine == o.legacyLine && paintStep == o.paintStep && asides == o.asides &&
+			   notes == o.notes && curves == o.curves && breaths == o.breaths && hiddenBreaths == o.hiddenBreaths && automates == o.automates && locked == o.locked && drone == o.drone && paint == o.paint && flute == o.flute && voice == o.voice && waiting == o.waiting && detached == o.detached && legacyLine == o.legacyLine && paintStep == o.paintStep && asides == o.asides &&
 			   chords == o.chords && quantize == o.quantize && lent == o.lent && hiddenNotes == o.hiddenNotes && hiddenCurves == o.hiddenCurves &&
 			   savedLoopStart == o.savedLoopStart && savedLoopEnd == o.savedLoopEnd;
 	}

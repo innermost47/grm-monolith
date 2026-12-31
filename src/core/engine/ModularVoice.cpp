@@ -679,6 +679,8 @@ namespace instrument
 		landKnobs(moduleIdx, m);
 		rebuildBody(moduleIdx, m);
 		beginAttack(moduleIdx, m);
+		if (!touch.words.silent())
+			say(moduleIdx, touch.words, touch.lead);
 	}
 
 	// The first control tick knows the transport phase before the first sample of the attack.
@@ -768,6 +770,8 @@ namespace instrument
 		}
 		else
 			fingers[moduleIdx].stop();
+		if (vel >= 0.0 && speaker(moduleIdx) != nullptr) // an accent, on the same breath
+			moduleVelocity[moduleIdx] = vel;
 		exciters[moduleIdx].slur();
 		soundingKey[moduleIdx] = noteNum;
 		setTouch(moduleIdx, touch);

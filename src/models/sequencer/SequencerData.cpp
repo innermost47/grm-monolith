@@ -12,6 +12,7 @@
 #include "core/modules/ParameterRegistry.h"
 #include "core/sequencer/PatternInstruments.h"
 #include "core/modules/PlaceConstants.hpp"
+#include "core/player/speech/SyllableSigns.h"
 #include "core/projects/PresetState.h"
 #include "core/rolls/RollSwitch.h"
 #include "core/scenes/SavedParameters.h"
@@ -401,6 +402,20 @@ namespace instrument
 	static juce::String pointsText(const Phrase::Curve &curve);
 	static Phrase::Curve readPoints(const juce::String &text);
 
+	static void writeWord(juce::XmlElement &note, const SungWord &word)
+	{
+		if (word == SungWord{})
+			return;
+		note.setAttribute("sings", juce::String(juce::CharPointer_UTF8(word.text.c_str())));
+		if (!word.sounds.silent())
+			note.setAttribute("sounds", SyllableSigns::write(word.sounds));
+		for (const auto &[id, on] : {std::pair{"joins", word.joins}, {"holds", word.holds}, {"chosen", word.chosen}})
+			if (on)
+				note.setAttribute(id, true);
+		if (word.stress > 0.0f)
+			note.setAttribute("stress", word.stress);
+	}
+
 	static void writeNotes(juce::XmlElement &xml, const Phrase::Notes &notes)
 	{
 		for (const auto &n : notes)
@@ -453,7 +468,20 @@ namespace instrument
 				noteXml->setAttribute("placed", true);
 			if (n.tied)
 				noteXml->setAttribute("tied", true);
+			writeWord(*noteXml, n.word);
 		}
+	}
+
+	static SungWord readWord(const juce::XmlElement &note)
+	{
+		SungWord word;
+		word.text = note.getStringAttribute("sings").toStdString();
+		word.sounds = SyllableSigns::read(note.getStringAttribute("sounds"));
+		word.holds = word.sounds.tied = note.getBoolAttribute("holds");
+		word.joins = note.getBoolAttribute("joins");
+		word.chosen = note.getBoolAttribute("chosen");
+		word.stress = juce::jlimit(0.0f, 1.0f, static_cast<float>(note.getDoubleAttribute("stress")));
+		return word;
 	}
 
 	static Phrase::Notes readNotes(const juce::XmlElement &xml)
@@ -465,6 +493,7 @@ namespace instrument
 				juce::jlimit(0.0f, 1.0f, static_cast<float>(n->getDoubleAttribute("vel", SEQ_DEFAULT_VELOCITY))),
 				n->getDoubleAttribute("drift"), n->getDoubleAttribute("held"), n->getBoolAttribute("placed"), n->getBoolAttribute("tied"), n->getDoubleAttribute("uncut")});
 			auto &note = notes.back();
+			note.word = readWord(*n);
 			note.strokeId = std::max(0, n->getIntAttribute("strokeId"));
 			note.flow = n->getBoolAttribute("flow");
 			note.harmony = static_cast<unsigned>(n->getIntAttribute("harmony")) & PhraseNote::INTERVALS;
@@ -575,6 +604,8 @@ namespace instrument
 			xml->setAttribute("paint", true);
 		if (phrase.flute)
 			xml->setAttribute("flute", true);
+		if (phrase.voice)
+			xml->setAttribute("voice", true);
 		if (!phrase.legacyLine && (phrase.drone || !phrase.asides[1].pitch.empty()))
 			xml->setAttribute("strokePitch", true);
 		if (phrase.detached)
@@ -609,6 +640,8 @@ namespace instrument
 			grid->setAttribute("ends", phrase.quantize.ends);
 		}
 		writeNotes(*xml, phrase.notes);
+		for (const auto &word : phrase.waiting)
+			writeWord(*xml->createNewChildElement("WORD"), word);
 		writeBreaths(*xml, phrase.breaths);
 		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 			if (!phrase.curve(target).empty())
@@ -648,6 +681,7 @@ namespace instrument
 		phrase.drone = xml.getBoolAttribute("drone");
 		phrase.paint = !phrase.drone && xml.getBoolAttribute("paint");
 		phrase.flute = !phrase.drone && !phrase.paint && xml.getBoolAttribute("flute");
+		phrase.voice = !phrase.drone && !phrase.paint && !phrase.flute && xml.getBoolAttribute("voice");
 		phrase.detached = xml.getBoolAttribute("detached");
 		const double step = xml.getDoubleAttribute("paintStep", SEQ_STEP_IN_QUARTERS);
 		if (step == -1.0 || (step >= 0.125 && step <= 2.0))
@@ -669,6 +703,8 @@ namespace instrument
 			phrase.quantize.ends = grid->getBoolAttribute("ends");
 		}
 		phrase.notes = readNotes(xml);
+		for (const auto *word : xml.getChildWithTagNameIterator("WORD"))
+			phrase.waiting.push_back(readWord(*word));
 		phrase.breaths = readBreaths(xml);
 		readCurves(xml, [&](int target) -> auto & { return phrase.curve(target); });
 		if (const auto *hidden = xml.getChildByName("HIDDEN"))

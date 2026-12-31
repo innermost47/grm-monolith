@@ -4,6 +4,7 @@
 #include <array>
 #include <JuceHeader.h>
 #include "models/bodies/ModuleGeom.hpp"
+#include "models/speech/MouthOrder.hpp"
 #include "models/strings/StringsPose.hpp"
 #include "models/strings/TablePose.hpp"
 
@@ -22,6 +23,7 @@ namespace ui
 		double time = 0.0;	 // s
 		bool struck = false; // by something that touches one point
 		juce::Colour colour;
+		std::array<instrument::MouthStroke, instrument::SHUTTERS> strokes{}; // of the consonant that mouth makes
 		TablePose table; // of a string
 		StringsPose strings; // on that table
 	};

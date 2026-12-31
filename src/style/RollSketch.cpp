@@ -34,6 +34,7 @@ void RollSketch::draw(juce::Graphics &g, juce::Rectangle<float> area, instrument
 	case instrument::RollKind::Drone: drone(g, area, ink); break;
 	case instrument::RollKind::Strings: strings(g, area, ink); break;
 	case instrument::RollKind::Flute: flute(g, area, ink); break;
+	case instrument::RollKind::Voice: voice(g, area, ink); break;
 	default: piano(g, area, ink); break;
 	}
 }
@@ -86,6 +87,40 @@ void RollSketch::drone(juce::Graphics &g, juce::Rectangle<float> area, juce::Col
 	g.setColour(juce::Colour(ui::palette().warmWhite));
 	for (const float x : {0.22f, 0.5f, 0.84f})
 		g.fillRoundedRectangle(area.getX() + x * area.getWidth(), area.getY() + 8.0f, 16.0f, 4.0f, 2.0f);
+}
+
+// Syllables on their notes, and one line that goes through them all.
+void RollSketch::voice(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink)
+{
+	constexpr int ROWS = 5;
+	struct Sung { float from, to; int row; const char *says; };
+	constexpr Sung NOTES[] = {{0.03f, 0.26f, 3, "ma"}, {0.27f, 0.44f, 1, "li"}, {0.45f, 0.64f, 2, "na"}, {0.7f, 0.97f, 3, "so"}};
+	const float row = area.getHeight() / ROWS;
+	for (int k = 0; k < ROWS; ++k)
+	{
+		g.setColour(juce::Colour(k % 2 == 0 ? ui::palette().charcoalDark : ui::palette().charcoal));
+		g.fillRect(area.withHeight(row).translated(0.0f, static_cast<float>(k) * row));
+	}
+	juce::Path line;
+	g.setFont(juce::FontOptions(juce::jlimit(8.0f, 14.0f, 0.85f * row), juce::Font::bold));
+	juce::Point<float> last;
+	for (const auto &note : NOTES)
+	{
+		const auto box = juce::Rectangle<float>(area.getX() + note.from * area.getWidth(), area.getY() + static_cast<float>(note.row) * row, (note.to - note.from) * area.getWidth(), row).reduced(0.0f, 0.18f * row);
+		g.setColour(ink.withAlpha(0.35f));
+		g.fillRoundedRectangle(box, 3.0f);
+		g.setColour(juce::Colour(ui::palette().warmWhite));
+		g.drawText(note.says, box.translated(2.0f, -row).withWidth(40.0f), juce::Justification::centredLeft, false);
+		const juce::Point<float> from(box.getX() + 2.0f, box.getCentreY()), to(box.getRight() - 6.0f, box.getCentreY());
+		if (line.isEmpty() || from.x - last.x > 0.05f * area.getWidth())
+			line.startNewSubPath(from);
+		else
+			line.cubicTo({0.5f * (last.x + from.x), last.y}, {0.5f * (last.x + from.x), from.y}, from);
+		line.lineTo(to);
+		last = to;
+	}
+	g.setColour(ink);
+	g.strokePath(line, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 // The fingers on their holes, then the breath: over the line, the pipe is an octave higher.

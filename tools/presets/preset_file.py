@@ -24,6 +24,8 @@ def roll_of(module):
         return None
     if not says("keytrack", 1):
         return "steps"
+    if says("exciter", 0) == 5 and says("voice_style", 0) == 4:  # it sings words
+        return "voice"
     if says("exciter", 0) == 7 or (says("exciter", 0) == 5 and says("voice_throat", 0)):  # lips on a tube, throat singing
         return "drone"
     if says("exciter", 0) == 3 and says("flute", 0) > 0:

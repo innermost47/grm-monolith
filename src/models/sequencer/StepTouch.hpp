@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/engine/CoreConstants.hpp"
+#include "models/speech/Syllable.hpp"
 #include "models/speech/VowelSpot.hpp"
 
 namespace instrument
@@ -24,5 +25,7 @@ namespace instrument
 		bool byMouth = false; // the key is what it is to a mouth (MouthKey), and not a note
 		bool placed = false;  // then, a vowel anywhere on the map
 		VowelSpot vowel;
+		Syllable words;		// what the note says, for whoever sings words
+		double lead = -1.0; // s until its vowel is wanted; less than nothing: at once (Utterance)
 	};
 }
