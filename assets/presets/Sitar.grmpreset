@@ -24,6 +24,7 @@
   <PARAM id="m1_force" value="6.0"/>
   <PARAM id="m1_geom" value="1.0"/>
   <PARAM id="m1_hardness" value="1.0"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_key_spread" value="0.0"/>
   <PARAM id="m1_keytrack" value="1.0"/>
   <PARAM id="m1_loss" value="0.0005"/>
@@ -59,6 +60,7 @@
   <PARAM id="m3_exciter" value="1.0"/>
   <PARAM id="m3_force" value="5.0"/>
   <PARAM id="m3_geom" value="1.0"/>
+  <PARAM id="m3_hesitation" value="40.0"/>
   <PARAM id="m3_jawari_curve" value="0.5"/>
   <PARAM id="m3_key_spread" value="0.0"/>
   <PARAM id="m3_keyboard" value="0.0"/>

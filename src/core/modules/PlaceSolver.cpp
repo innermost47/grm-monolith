@@ -14,6 +14,7 @@
 #include "core/modules/ModulePower.hpp"
 #include "core/midi/NoteDelayConstants.hpp"
 #include "core/midi/TouchConstants.hpp"
+#include "core/player/HesitationConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
 #include "core/modules/PlayerConstants.hpp"
 #include "core/strings/StringRules.hpp"
@@ -51,6 +52,7 @@ namespace instrument
 		place.softerIsLater = s.get(p + notedelay::SOFTER_ID, 0.0f) >= 0.5f;
 		const double weight = s.get(p + touch::WEIGHT_ID, 0.0f) / 100.0;
 		place.touch = weight == 0.0 ? 1.0 : std::exp2(touch::WEIGHT_OCTAVES * weight);
+		place.hesitation = s.get(p + hesitation::ID, 0.0f) / 100.0;
 		place.outMix = mixer::levelOf(s, p);
 		place.pan = s[p + "pan"];
 		place.distance = s[p + "distance"];

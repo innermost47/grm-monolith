@@ -10,6 +10,7 @@
 #include "core/strings/StringSetConstants.hpp"
 #include "core/midi/TouchConstants.hpp"
 #include "core/midi/WheelConstants.hpp"
+#include "core/player/HesitationConstants.hpp"
 #include "PluginProcessor.h"
 #include "models/drums/DrumId.hpp"
 #include "models/bodies/ModuleGeom.hpp"
@@ -49,6 +50,7 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 		return watcher.heardVoicing(static_cast<Voicing>(choice)) == static_cast<Voicing>(choice);
 	};
 	knob(touch::WEIGHT_ID, "Weight", "How heavy the keys feel. To the right, it takes a harder stroke for the same note: easier to play softly. To the left, a light finger is enough. What is written keeps its strength.");
+	knob(hesitation::ID, "Hesitation", "How unsure a soft touch is. Played softly, no two notes are quite alike, and a held one trembles a little: the breath or the arm looks for its strength. A firm touch never does. At 0, the hand is perfect.");
 	toggle(notedelay::SOFTER_ID, "Softer is later", "The softer the key, the longer the delay: none at full velocity");
 	automatic = &toggle(meend::AUTO_ID, "Meend by keys", "Sitar legato: the pull follows the spacing of the keys on this string. Off, its time is set by hand.");
 	travel = &knob(meend::TIME_ID, "Meend time", "How long the string is pulled from one note to the next");

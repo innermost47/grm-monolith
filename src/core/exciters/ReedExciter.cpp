@@ -43,6 +43,8 @@ namespace instrument
 		const double blowing = std::clamp(c.reedEffort, 0.0, 1.0);
 		// Half of a breath controller is the breath the note asks for; under it the reed falls silent when nothing makes it speak any more.
 		gammaGoal = blowing > 0.0 ? reeds::SOFTEST + (reeds::LOUDEST - reeds::SOFTEST) * std::sqrt(blowing) : 0.0;
+		if (gammaGoal > reeds::SPEAKS)
+			gammaGoal = reeds::SPEAKS + (gammaGoal - reeds::SPEAKS) * c.sureness;
 		// The bank plays a light body lower, down to a mass where it stops: a pipe smaller than that must not be blown any faster.
 		const double seen = std::min(1.0, c.modalMass / (OUTPUT_GAIN_MIN * OUTPUT_REFERENCE_MASS));
 		scaleGoal = std::max(seen * c.velocityOf(c.force, 1.0) * reeds::LEVEL * (reeds::SOFT_SWING + (1.0 - reeds::SOFT_SWING) * blowing), 1e-12);

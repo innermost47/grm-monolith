@@ -45,7 +45,7 @@ namespace grmtest
 		Sound out(static_cast<std::size_t>(seconds * DEFAULT_SAMPLE_RATE));
 		for (auto &sample : out)
 		{
-			voice->tick(*model);
+			voice->tick(*model, place);
 			sample = voice->getModuleOutput(0);
 		}
 		return out;

@@ -74,6 +74,7 @@
   <PARAM id="m1_force" value="20.0"/>
   <PARAM id="m1_geom" value="7.0"/>
   <PARAM id="m1_hardness" value="0.7098821997642517"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_jawari_curve" value="1.0"/>
   <PARAM id="m1_jawari_thread" value="0.0"/>
   <PARAM id="m1_key_spread" value="0.3965715169906616"/>

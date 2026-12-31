@@ -245,6 +245,8 @@ The same settings choose when a module answers. **On release**, it plays as its 
 
 **Weight** says how heavy the keys of a module feel. To the right, it takes a harder stroke for the same note, which makes it easier to play softly; to the left, a light finger is enough. A roll records the note as it was heard, and what is written keeps its strength.
 
+**Hesitation** says how unsure a soft touch is. Played firmly, a note is exactly what the artist meant. Played softly, no two are quite alike, and a held one trembles a little, as the breath or the arm looks for its strength: a voice, a flute and a bowed string alike. A reed and the lips of a didgeridoo steady themselves and move less. Pushing with the modulation wheel or a breath controller makes the breath sure again. Only the strength hesitates: the note never comes late and is never lost. Written in a roll or a pattern, a stroke hesitates the same way each time it is played. The factory sounds have it at 40 %, except the bagpipes, whose bag holds the pressure, and the Voice Organ, which is a machine; at 0, the hand is perfect.
+
 ### Tuning the scale
 
 The **Tune** strip on the right moves each of the twelve notes by up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Keys, held notes, the sequencer and the sympathetic strings follow.

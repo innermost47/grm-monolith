@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/mix/PanLaw.h"
+#include "core/player/HesitationConstants.hpp"
 #include "core/player/MouthAnatomy.hpp"
 #include "core/gestures/StepCurves.h"
 #include "core/drums/JingleCluster.h"
@@ -16,6 +17,7 @@
 #include "core/winds/Flutes.h"
 #include "core/winds/Reeds.h"
 #include "core/winds/BreathHand.h"
+#include "core/winds/BreathHandConstants.hpp"
 #include "core/winds/LipWheels.hpp"
 #include "core/winds/Lips.h"
 #include "core/winds/SungBreath.h"
@@ -171,14 +173,57 @@ namespace instrument
 		return mouths[i].moves() != before;
 	}
 
+	// Whoever blows or sings hesitates with their breath, whoever bows or shakes with their arm, whoever strikes with each stroke.
+	bool ModularVoice::breathes(int i, const BodyModuleParams &p) const
+	{
+		return p.exciter == ExciterLips || SungBreath::is(p) || Reeds::is(p) || Flutes::is(p);
+	}
+
+	double ModularVoice::playedVelocity(int i, const BodyModuleParams &p) const
+	{
+		if (breathes(i, p))
+			return moduleVelocity[i];
+		return std::min(1.0, moduleVelocity[i] * (drivesHeldNote(p.exciter) ? players[i].held() : players[i].struck()));
+	}
+
+	// As a breath controller that trembles: under its middle it holds the breath back, over it, it pushes.
+	HandControls ModularVoice::hesitantBreath(int i) const
+	{
+		auto hand = handsNow[static_cast<std::size_t>(i)];
+		const double share = players[i].held();
+		if (share == 1.0)
+			return hand;
+		const double asked = hand.blown < 0.0 ? breathhand::ASKED : hand.blown;
+		hand.blown = std::clamp(asked * (share < 1.0 ? share : 1.0 + hesitation::FIRMER * (share - 1.0)), 0.0, 1.0);
+		return hand;
+	}
+
+	void ModularVoice::hesitate(int i, const Model &m, const BodyModuleParams &p, double ppq, double elapsed)
+	{
+		const double amount = autoSource ? 0.0 : m.modules[i].hesitation; // a tanpura that plays by itself has all its life to get it right
+		const auto &hand = handsNow[static_cast<std::size_t>(i)];
+		HandControls firm = hand;
+		if (!BreathHand::byWheel(p))
+			firm.vibrato = 0.0;
+		if (!breathes(i, p))
+			firm = {}; // a breath says nothing to an arm
+		const double meant = std::max(BreathHand::pushed(firm, moduleVelocity[i]) * BreathHand::let(firm), hand.pressure);
+		if (!pendingAttack[i])
+			return players[i].hold(meant, amount, elapsed);
+		players[i].strike(meant, amount, HesitantHand::occasion(soundingKey[i], i, musicPlays ? ppq : -1.0, ++strokesPlayed));
+	}
+
 	ExcitationContext ModularVoice::excitation(int i, const BodyModuleParams &p) const
 	{
+		const auto hand = breathes(i, p) && !Reeds::is(p) ? hesitantBreath(i) : handsNow[static_cast<std::size_t>(i)];
+		const double strength = playedVelocity(i, p);
 		ExcitationContext c;
 		c.sampleRate = sampleRate;
 		// A pre-pulled string already has its bent frequency when the mizrab contacts it.
 		c.frequency = p.meend > 0.0 && bodies[i].playedFrequency() > 0.0 ? bodies[i].playedFrequency()
 			: playedNote(i, p);
-		c.velocity = moduleVelocity[i];
+		c.velocity = strength;
+		c.sureness = players[i].held();
 		c.vocal = p.vocal;
 		c.breathing = p.breathing;
 		c.singer = p.singer;
@@ -196,17 +241,15 @@ namespace instrument
 		c.flute = Flutes::is(p);
 		if (c.flute)
 		{
-			const auto &hand = handsNow[static_cast<std::size_t>(i)];
 			c.jet = p.jet;
 			c.blow = p.blow;
-			c.push = Flutes::push(p, hand, moduleVelocity[i]);
-			c.calmed = Flutes::calmed(p, hand, moduleVelocity[i]);
-			c.opening = Flutes::opening(p, hand, moduleVelocity[i]);
+			c.push = Flutes::push(p, hand, strength);
+			c.calmed = Flutes::calmed(p, hand, strength);
+			c.opening = Flutes::opening(p, hand, strength);
 		}
 		c.cane = Reeds::is(p);
 		if (c.cane)
 		{
-			const auto &hand = handsNow[static_cast<std::size_t>(i)];
 			c.blow = p.blow;
 			c.reed = Reeds::held(p, c.frequency, Reeds::bite(p, hand));
 			c.reed.opening *= Reeds::room(p.lipsFreed);
@@ -215,10 +258,10 @@ namespace instrument
 		c.pick = p.pick;
 		c.force = std::clamp(p.force, PARAM_FORCE_MIN, PARAM_FORCE_MAX) * p.stroke.force;
 		if (drivesHeldNote(p.exciter))
-			c.force *= 1.0 + touch::PRESSURE_FORCE * handsNow[static_cast<std::size_t>(i)].pressure;
+			c.force *= 1.0 + touch::PRESSURE_FORCE * hand.pressure;
 		c.swing = p.exciter == ExciterStrike ? p.stroke.swing : 1.0;
 		c.gain = p.stroke.gain;
-		const double normalizedVelocity = std::clamp(moduleVelocity[i], 0.0, 1.0);
+		const double normalizedVelocity = std::clamp(strength, 0.0, 1.0);
 		const double hardnessMaximum = std::clamp(p.hardness + p.stroke.hardness - drums::NEUTRAL, PARAM_UNIT_MIN, PARAM_UNIT_MAX);
 		const double hardnessAmount = moduleHardnessAmount[i] >= 0.0 ? std::clamp(moduleHardnessAmount[i], 0.0, 1.0)
 			: std::pow(std::min(normalizedVelocity * c.swing, 1.0), MIDI_VELOCITY_HARDNESS_CURVE);
@@ -234,8 +277,8 @@ namespace instrument
 			c.lipFrequency = p.geom == GEOM_VOCAL_TRACT ? c.frequency * (p.lips.toot ? 2.0 : 1.0)
 				: bodies[i].lipResonance(p.lips.toot, c.frequency);
 			c.lipPull = std::exp2(p.lipPull() / SEMITONES_PER_OCTAVE);
-			c.lipTension = Lips::tension(p, handsNow[static_cast<std::size_t>(i)]);
-			c.lipBreath = BreathHand::let(handsNow[static_cast<std::size_t>(i)]);
+			c.lipTension = Lips::tension(p, hand);
+			c.lipBreath = BreathHand::let(hand);
 		}
 		c.hammer = bodies[i].hammerSpec();
 		c.pianoAmount = c.hammer.mass > 0.0 ? (p.felt ? 1.0 : p.shape) : 0.0;
@@ -259,16 +302,16 @@ namespace instrument
 		c.coupling = bodies[i].getLowestDriveCoupling();
 		if (c.cane)
 		{
-			c.reedEffort = Reeds::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
+			c.reedEffort = Reeds::effort(p, hand, c.effort(), strength);
 			c.reedLoad = c.modalMass * (p.geom == GEOM_CONE ? 2.0 : 4.0) * c.frequency;
 		}
 		if (SungBreath::is(p))
 		{
-			c.sungEffort = SungBreath::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
-			c.sungBreath = BreathHand::let(handsNow[static_cast<std::size_t>(i)]);
+			c.sungEffort = SungBreath::effort(p, hand, c.effort(), strength);
+			c.sungBreath = BreathHand::let(hand);
 		}
 		if (p.exciter == ExciterLips)
-			c.lipEffort = Lips::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
+			c.lipEffort = Lips::effort(p, hand, c.effort(), strength);
 		return c;
 	}
 
@@ -1201,6 +1244,7 @@ namespace instrument
 					FeelMotion::move(params.hardness, PARAM_UNIT_MIN, PARAM_UNIT_MAX, contactOffset[i],
 						live && dial.hardness != 0.0 ? &dial.playedHardness : nullptr);
 			}
+			hesitate(i, m, params, transportPpq, elapsed);
 			auto context = excitation(i, params);
 			// A held breath still has headroom in the player's effort when
 			// the instrument's force knob is already at its upper stop.

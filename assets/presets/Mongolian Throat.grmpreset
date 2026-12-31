@@ -13,6 +13,7 @@
   <PARAM id="m1_force" value="6.0"/>
   <PARAM id="m1_geom" value="9.0"/>
   <PARAM id="m1_hardness" value="0.8"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_lfo_depth" value="0.35"/>
   <PARAM id="m1_lfo_rate" value="0.12"/>
   <PARAM id="m1_lfo_target" value="19.0"/>

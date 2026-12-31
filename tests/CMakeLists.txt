@@ -98,6 +98,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/modules/ModulePowerTest.cpp
     cases/mix/MixerChannelsTest.cpp
     cases/sequencer/MetronomeTest.cpp
+    cases/midi/HesitationTest.cpp
     cases/midi/KeyRangeTest.cpp
     cases/midi/WheelTest.cpp
     cases/sequencer/NoteLookTest.cpp

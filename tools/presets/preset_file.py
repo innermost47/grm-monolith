@@ -7,6 +7,9 @@ import re
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 OUT_DIR = os.path.join(ROOT, "assets", "presets")
 MODULES = 4
+# A hand or a breath that plays softly is not sure of itself (src/core/player/HesitationConstants.hpp). A bag holds its pressure by itself, an organ too.
+HESITATION = 40.0
+SURE = {"Highland Bagpipe", "Uilleann Pipes", "Voice Organ"}
 # The large reverberant hall the melodic presets play in: the widest room, its hardest surfaces, nothing in it.
 HALL = {"coup_room": 50.0, "coup_walls": 0, "coup_floor": 0, "coup_ceiling": 0, "coup_furnish": 0.0}
 
@@ -33,7 +36,10 @@ def write(name, modules, room):
     rolls = [(i + 1, roll_of(module)) for i, module in enumerate(modules[:MODULES])]
     head = "".join(f' m{i}_roll="{roll}"' for i, roll in rolls if roll)
     for i in range(MODULES):
-        for suffix, value in (modules[i] if i < len(modules) else {"geom": 0}).items():
+        module = modules[i] if i < len(modules) else {"geom": 0}
+        if float(module.get("geom", 1)) and name not in SURE:
+            module = {"hesitation": HESITATION, **module}
+        for suffix, value in module.items():
             values[f"m{i + 1}_{suffix}"] = value
     lines = [f'  <PARAM id="{key}" value="{float(value)}"/>' for key, value in sorted(values.items())]
     with open(os.path.join(OUT_DIR, name + ".grmpreset"), "w", encoding="utf-8", newline="\n") as f:

@@ -13,6 +13,7 @@
   <PARAM id="m1_force" value="6.0"/>
   <PARAM id="m1_geom" value="9.0"/>
   <PARAM id="m1_hardness" value="0.65"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_mouth_height" value="0.346"/>
   <PARAM id="m1_mouth_jaw" value="0.367"/>
   <PARAM id="m1_mouth_larynx" value="0.584"/>
@@ -32,6 +33,7 @@
   <PARAM id="m2_force" value="6.0"/>
   <PARAM id="m2_geom" value="9.0"/>
   <PARAM id="m2_hardness" value="0.65"/>
+  <PARAM id="m2_hesitation" value="40.0"/>
   <PARAM id="m2_mouth_height" value="0.417"/>
   <PARAM id="m2_mouth_jaw" value="0.23"/>
   <PARAM id="m2_mouth_larynx" value="0.516"/>

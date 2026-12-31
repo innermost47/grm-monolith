@@ -25,6 +25,7 @@
 #include "core/strings/sympathetic/AnsweringThreads.h"
 #include "core/bodies/SympatheticCoupling.h"
 #include "core/exciters/ExciterRack.h"
+#include "core/player/HesitantHand.h"
 #include "core/player/voice/Articulators.h"
 #include "models/midi/HandControls.hpp"
 #include "models/bodies/ExcitationContext.hpp"
@@ -267,6 +268,12 @@ namespace instrument
 		double scoredBreath[NUM_MODULES] = {-1.0, -1.0, -1.0, -1.0}; // of the roll, negative when it says nothing
 		bool musicPlays = true;
 		double feltBy(int i, double struck, const Model &m) const;
+		bool breathes(int i, const BodyModuleParams &p) const;
+		double playedVelocity(int i, const BodyModuleParams &p) const;
+		HandControls hesitantBreath(int i) const;
+		void hesitate(int i, const Model &m, const BodyModuleParams &p, double ppq, double elapsed);
+		HesitantHand players[NUM_MODULES]; // how sure of itself each plays
+		std::uint64_t strokesPlayed = 0;
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};
 		bool aside[NUM_MODULES] = {};		  // this voice plays nothing on it: no body there

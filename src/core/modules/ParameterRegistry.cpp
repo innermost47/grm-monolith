@@ -42,6 +42,7 @@
 #include "models/winds/Breathing.hpp"
 #include "models/winds/MouthGesture.hpp"
 #include "core/player/BreathConstants.hpp"
+#include "core/player/HesitationConstants.hpp"
 #include <cmath>
 #include <string>
 #include <utility>
@@ -289,6 +290,13 @@ namespace instrument
 				p.push_back(ParamDef::Float(prefix + vocal::BELLY_ID, "Belly", 0.0f, 100.0f, 0.0f, "%"));
 				p.push_back(ParamDef::Menu(prefix + vocal::WHEEL_ID, "Voice Modulation Wheel", {std::begin(vocal::WHEELS), std::end(vocal::WHEELS)}));
 			}
+		}
+
+		// How unsure of itself the player of a module is when they play softly.
+		void addHesitation(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Float(ParameterRegistry::modulePrefix(i) + hesitation::ID, "Hesitation", 0.0f, 100.0f, 0.0f, "%"));
 		}
 
 		// The notes a module holds under the melody of the others.
@@ -803,6 +811,7 @@ namespace instrument
 			addDrones(p);
 			addVoice(p);
 			addVoicePush(p);
+			addHesitation(p);
 			return p;
 		}();
 

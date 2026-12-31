@@ -624,4 +624,7 @@
   <PARAM id="m4_6_lfo_triplet" value="0.0"/>
   <PARAM id="m4_7_lfo_triplet" value="0.0"/>
   <PARAM id="m4_8_lfo_triplet" value="0.0"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
+  <PARAM id="m2_hesitation" value="40.0"/>
+  <PARAM id="m3_hesitation" value="40.0"/>
 </PARAMS>

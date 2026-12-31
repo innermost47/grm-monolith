@@ -17,6 +17,7 @@
   <PARAM id="m1_force" value="12.0"/>
   <PARAM id="m1_geom" value="6.0"/>
   <PARAM id="m1_hardness" value="0.5"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_jet_attack" value="45.0"/>
   <PARAM id="m1_jet_chiff" value="0.8"/>
   <PARAM id="m1_jet_edge" value="1.1"/>

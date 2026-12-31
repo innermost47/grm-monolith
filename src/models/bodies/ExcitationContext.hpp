@@ -81,5 +81,6 @@ namespace instrument
 		// default force is a medium effort, as it is a medium strike.
 		double effort() const { return effortOf(force, velocity); }
 		static double effortOf(double force, double velocity);
+		double sureness = 1.0; // of whoever blows a reed: times what the lungs give over the least that makes it speak (HesitantHand)
 	};
 }

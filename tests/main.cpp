@@ -118,6 +118,7 @@
 #include "cases/sequencer/MetronomeTest.h"
 #include "cases/mix/MixerChannelsTest.h"
 #include "cases/modules/ModulePowerTest.h"
+#include "cases/midi/HesitationTest.h"
 #include "cases/midi/KeyRangeTest.h"
 #include "cases/midi/WheelTest.h"
 #include "cases/sequencer/NoteLookTest.h"
@@ -295,6 +296,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ModulePowerTest>());
 		runner.add(std::make_unique<MixerChannelsTest>());
 		runner.add(std::make_unique<MetronomeTest>());
+		runner.add(std::make_unique<HesitationTest>());
 		runner.add(std::make_unique<KeyRangeTest>());
 		runner.add(std::make_unique<WheelTest>());
 		runner.add(std::make_unique<NoteLookTest>());

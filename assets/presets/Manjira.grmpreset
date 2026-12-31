@@ -13,6 +13,7 @@
   <PARAM id="m1_force" value="12.0"/>
   <PARAM id="m1_geom" value="4.0"/>
   <PARAM id="m1_hardness" value="1.0"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_key_spread" value="0.0"/>
   <PARAM id="m1_keytrack" value="0.0"/>
   <PARAM id="m1_loss" value="0.00025"/>
@@ -31,6 +32,7 @@
   <PARAM id="m2_force" value="12.0"/>
   <PARAM id="m2_geom" value="4.0"/>
   <PARAM id="m2_hardness" value="1.0"/>
+  <PARAM id="m2_hesitation" value="40.0"/>
   <PARAM id="m2_key_spread" value="0.0"/>
   <PARAM id="m2_keytrack" value="0.0"/>
   <PARAM id="m2_loss" value="0.00025"/>

@@ -9,6 +9,7 @@
 #include "core/room/keys/RoomKeyLayouts.h"
 #include "core/room/keys/RoomKeyPen.h"
 #include "core/projects/ViewMemory.h"
+#include "core/player/HesitationConstants.hpp"
 #include "widgets/keys/KeyboardDock.h"
 #include "widgets/mix/MixerDock.h"
 #include "widgets/sequencer/SequencerDock.h"
@@ -364,13 +365,34 @@ namespace
 		std::printf("  [%s] each panel under a view has the height its edge gives it\n", failed == 0 ? "ok" : "FAIL");
 		return failed;
 	}
+
+	// How unsure a soft touch is, beside the weight of the keys: under the finger on every module, and taken back in one step.
+	int hesitates(const juce::File &folder)
+	{
+		Window w(folder);
+		if (auto *settings = awaitSettings(*w.editor, "m1_"); settings != nullptr && settings->onClick)
+			settings->onClick();
+		frames(*w.editor);
+		const juce::String id = "m1_" + juce::String(instrument::hesitation::ID);
+		if (!held(turnTo(*w.editor, "Keys"), __LINE__))
+			return 1;
+		auto *knob = reach<ParamKnob>(*w.editor, id);
+		if (!held(knob != nullptr && knob->isEnabled() && w.read(id) == 0.0f, __LINE__)) // a perfect hand, as before it existed
+			return 1;
+		auto &param = *w.state().getParameter(id);
+		param.beginChangeGesture(); // as a finger does
+		set(w.state(), id, 40.0f);
+		param.endChangeGesture();
+		frames(*w.editor);
+		return held(std::abs(w.read(id) - 40.0f) < 0.01f && w.undo() && w.read(id) == 0.0f, __LINE__) ? 0 : 1;
+	}
 }
 
 int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	const auto folder = juce::File::createTempFile("grm-keys");
-	const int failed = ranges(folder) + distances(folder) + layouts(folder, argc > 1 ? juce::String(argv[1]) : juce::String()) + heights(folder);
+	const int failed = ranges(folder) + distances(folder) + layouts(folder, argc > 1 ? juce::String(argv[1]) : juce::String()) + heights(folder) + hesitates(folder);
 	folder.deleteRecursively();
 	std::printf(failed == 0 ? "ALL KEYBOARD CHECKS PASSED\n" : "FAIL: %d of the keyboard checks\n", failed);
 	return failed;

@@ -343,7 +343,10 @@ namespace instrument
 	{
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (const int action = (modules >> i & 1u) != 0 ? model.noteMaps[i].gesture(note) : 0)
-				rigs[i].strike(action, strength);
+			{
+				gestureHands[i].strike(strength, model.modules[i].hesitation, HesitantHand::occasion(note, i, blockTransport.playing ? blockTransport.ppq : -1.0, ++gesturesPlayed));
+				rigs[i].strike(action, std::min(1.0, strength * gestureHands[i].struck()));
+			}
 	}
 
 	void Engine::ask(int module, int note, float velocity, const StepTouch &touch)

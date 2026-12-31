@@ -30,6 +30,7 @@ namespace instrument
 		double mirror = 0.0; // how much of the rhythm of the others comes into its own, 1 as a natural musician (FeelMirror)
 		double answers = 0.0; // how willingly it answers a phrase that stops dead: 0 never, 1 each time (FeelExchange)
 		double heed = 1.0, influence = 1.0; // how much the others move it, how much what it plays moves the others (AttackField)
+		double hesitation = 0.0; // how unsure the player is when they play softly, 0 to 1 (HesitantHand)
 		double touch = 1.0; // the exponent of the fingers: above 1, a key has to be struck harder for the same note
 
 		bool holdsDrones = false; // its keys turn them on and off, and play nothing else (DroneHand)

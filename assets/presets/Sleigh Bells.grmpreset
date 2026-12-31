@@ -12,6 +12,7 @@
   <PARAM id="m1_force" value="16.0"/>
   <PARAM id="m1_geom" value="4.0"/>
   <PARAM id="m1_hardness" value="0.36"/>
+  <PARAM id="m1_hesitation" value="40.0"/>
   <PARAM id="m1_jingles" value="1.0"/>
   <PARAM id="m1_key_spread" value="0.0"/>
   <PARAM id="m1_keytrack" value="0.0"/>

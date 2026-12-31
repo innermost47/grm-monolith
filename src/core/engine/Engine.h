@@ -14,6 +14,7 @@
 #include "core/engine/LightMeter.h"
 #include "core/mix/Mixdown.h"
 #include "core/modules/ModuleRig.h"
+#include "core/player/HesitantHand.h"
 #include "core/engine/Seat.h"
 #include "core/mix/VoiceCompressor.h"
 #include "core/engine/TanpuraHand.h"
@@ -222,6 +223,8 @@ namespace instrument
 		bool silent() const; // no voice, and nothing rings on in a soundboard or its wires
 		// One per module: its soundboard, free strings, sympathetic wires and drones.
 		ModuleRig rigs[NUM_MODULES];
+		HesitantHand gestureHands[NUM_MODULES]; // that play their side strings
+		std::uint64_t gesturesPlayed = 0;
 		bool endsNotes(const Model &next, int module) const;
 		void configureRigs(unsigned turned, unsigned ended, bool quiet); // one bit for each module that becomes another, and whose notes end
 		void exchangeBridgeMotion();

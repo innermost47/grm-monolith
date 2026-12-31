@@ -21,6 +21,7 @@ namespace grmtest
 		void turn(); // the knobs that were set, under the note
 		bool tie(int key, double velocity); // the next key, in the same breath
 		Sound hear(double seconds);
+		void at(double beat) { place = beat; } // where the music is
 		Sound settle(double wheel); // the modulation wheel there, once the note is steady
 		instrument::HandControls &hand() { return voice->hand(0); }
 
@@ -30,6 +31,7 @@ namespace grmtest
 
 	private:
 		void solve();
+		double place = 0.0; // quarter notes
 		instrument::Settings settings = instrument::ParameterRegistry::defaults();
 		std::unique_ptr<instrument::Model> model = std::make_unique<instrument::Model>();
 		std::unique_ptr<instrument::ModularVoice> voice = std::make_unique<instrument::ModularVoice>();

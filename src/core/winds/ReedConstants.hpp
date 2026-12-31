@@ -13,6 +13,7 @@ namespace instrument::reeds
 	constexpr double FORCE = 6.0; // the breath knob a reed starts from
 	// Of the pressure that shuts the reed: just over the least that makes it speak, up to where it beats against the lay.
 	constexpr double SOFTEST = 0.42, LOUDEST = 0.85;
+	constexpr double SPEAKS = 0.36; // about the least: a third of it for a pipe without losses, a little more for a real one (estimate). A breath that hesitates stays over it.
 	constexpr double USUAL = 0.72; // where the pipe is cut to play in tune
 	// A louder player opens the lips: the reed swings wider, and all of its sound with it (estimate).
 	constexpr double LEVEL = 5.0; // as REED_LEVEL_CALIBRATION
