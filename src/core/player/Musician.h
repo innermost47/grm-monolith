@@ -26,7 +26,6 @@ namespace instrument
 		struct Person
 		{
 			Chest chest;
-			Inhalation breath;
 			bool rested = true; // they have caught their breath
 			double turn = 0.0;	// of a quiet breath, 0 to 1 from the end of the one before
 			double since = 0.0; // s, without a note

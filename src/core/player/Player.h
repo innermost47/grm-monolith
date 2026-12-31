@@ -18,6 +18,12 @@ namespace instrument
 		// of the vital capacity).
 		void take(int person, double air, double sampleRate);
 		void goOn() { lungs.hurry(); } // another note while the last one still sounds: only the breath is pushed again
+		void slur()
+		{
+			if (!lungs.sniffing()) // the cheeks blow all the same
+				lungs.hurry();
+		}
+		void let() { lungs.let(); } // the note is over: see Lungs
 		void leave() { here = false; }
 		void share(Chest &whose) { lungs.share(&whose); } // the air of a musician whose other notes are played elsewhere
 		// Singers have no cheeks to blow with.

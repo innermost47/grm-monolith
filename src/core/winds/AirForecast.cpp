@@ -85,6 +85,8 @@ namespace instrument
 					lungs.fill(person, breath::FULL, RATE);
 				held = *note;
 			}
+			if (note == nullptr && blowing)
+				lungs.let();
 			if (note != nullptr)
 				ending = tail;
 			else

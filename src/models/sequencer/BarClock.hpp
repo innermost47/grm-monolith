@@ -11,5 +11,6 @@ namespace instrument
 		double bars = 0.0;	  // since the first one began
 		double beats = 4.0;	  // in one bar
 		double rest = -1.0;	  // s until the sentence being played ends, negative when nobody has written it
+		bool heard = true;	  // the music plays: stopped, nobody hears its bars
 	};
 }

@@ -31,7 +31,8 @@ namespace instrument
 		// An accent: `more` of the pressure of the note, for a moment. The belly gives it with all its strength, not with what it can
 		// hold, and nobody runs out of breath for it.
 		void lean(double more) { leaned = more; }
-		void hurry(); // a new note cuts a breath short once there is air enough
+		void hurry(); // a new note under the same breath: it cuts short the one they were taking
+		void let(); // the note is over, though it may still die away: short of air, they snatch some there
 		double push(bool ready); // Pa over this sample, negative while breathing in, held back until the throat is `ready`
 		void sniff(bool wanted); // once each time it is wanted, whatever the lungs and the music say
 		double give(const AirAsked &note); // what blows an instrument over this sample: the share of that pressure there is, none while breathing in
@@ -44,19 +45,25 @@ namespace instrument
 		static double gasp(double pull); // m^3/s, what Pa draw through an open mouth
 		double pulling(double effort) const; // Pa, by the diaphragm
 		double air() const { return chest().volume / capacity; }
+		bool byTheNose() const { return breathingIn && chest().nosed; }
 
 	private:
 		Chest &chest() { return common != nullptr ? *common : alone; }
 		const Chest &chest() const { return common != nullptr ? *common : alone; }
 		bool follows() const { return chest().draws != nullptr && chest().draws != this; } // the breath is drawn in another note
+		void answer(); // to the notes that have begun
+		bool settled() const; // the note has been heard for long enough to be left
 		bool due() const;
-		bool byNose() const { return habit == CircularBreath; }
+		bool byNose() const { return habit == CircularBreath && (cheeked || timed); }
 		double easiest() const; // m^3/s, the fastest they draw without strain
 		bool byCheeks() const { return cheeked && (aside || byNose()); } // they blow while the nose draws
 		double room() const; // s, for the next breath in at most
 		double usual() const; // and as a rule
 		void plan(double wantedBack); // m^3
-		void inhale();
+		void inhale(bool nosed);
+		void snatch(); // hard, in the time there is before the next note
+		bool scarce() const; // the note is over, and there is little air
+		double left() const; // s, to the note that comes: as it is written, or if they follow each other as the last two did
 		Breathing habit = EndlessBreath;
 		double dt = 1.0 / 48000.0;
 		double capacity = 1.0; // m^3
@@ -70,11 +77,15 @@ namespace instrument
 		double spending = 1e-4; // m^3/s, lately
 		double throat = 0.0; // m^3/s per root of Pa, of a singer's way in, 0 until it is known
 		double drawnIn = 0.0; // m^3/s, by the mouth
-		Inhalation breathIn;
 		BreathVariety depths;
 		double depth = 1.0; // of the next breath, against the usual
 		double litres = 0.0, seconds = 0.0; // m^3 and s, planned for it
 		double wait = 0.0, beat = 0.5; // s, to the beat the next breath ends on, and between two
 		bool timed = false, lasts = false, aside = false, asking = false, cheeked = true, breathingIn = false, asked = false;
+		bool begun = true, over = false; // the note: just now, and let go
+		double gone = 0.0; // s, since then
+		bool throatNosed = false;
+		unsigned answered = 0;
+		double sung = 0.0; // s, since the last note of this person began
 	};
 }

@@ -3,6 +3,7 @@
 #include "core/player/Lungs.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include "core/player/Physiques.hpp"
 
 namespace instrument
@@ -25,7 +26,8 @@ namespace instrument
 		wanted = pressure = through = 0.0;
 		mouthful = cheeks = physique.mouthful;
 		throat = 0.0;
-		breathingIn = asked = false;
+		breathingIn = asked = over = false;
+		begun = true;
 	}
 
 	void Lungs::aim(double target)
@@ -37,10 +39,40 @@ namespace instrument
 
 	void Lungs::hurry()
 	{
-		breathingIn = breathingIn && air() < breath::ENOUGH;
-		if (!breathingIn && chest().draws == this)
-			chest().draws = nullptr;
+		begun = true;
+		over = false;
 	}
+
+	void Lungs::let() { over = true; }
+
+	// A breath that silences is cut by any note of the same person, whichever took it: every key sounds. The cheeks blow while the nose
+	// draws: there, a new note only waits for no more air than it needs.
+	void Lungs::answer()
+	{
+		const bool mine = std::exchange(begun, false);
+		if (mine)
+		{
+			++chest().notes;
+			chest().before = chest().sung;
+			if (!byCheeks() || air() >= breath::ENOUGH)
+			{
+				breathingIn = false;
+				if (!byCheeks() || chest().draws == this)
+				{
+					chest().draws = nullptr;
+					chest().drawing = false;
+					chest().breath.stop();
+				}
+			}
+		}
+		if (std::exchange(answered, chest().notes) == chest().notes && !mine)
+			return;
+		sung = 0.0;
+		if (!byCheeks())
+			breathingIn = false;
+	}
+
+	bool Lungs::settled() const { return byCheeks() || sung > std::min(breath::SETTLED, breath::SETTLED_SHARE * chest().before); }
 
 	void Lungs::sniff(bool wanted)
 	{
@@ -74,13 +106,30 @@ namespace instrument
 		litres = std::clamp(speed * seconds, 0.0, breath::DEEPEST * capacity - chest().volume);
 	}
 
-	void Lungs::inhale()
+	double Lungs::left() const { return chest().next >= 0.0 ? chest().next : chest().before - sung; }
+
+	bool Lungs::scarce() const { return gone > breath::PASSED_ON && habit != EndlessBreath && air() < breath::SHORT_OF_AIR; }
+
+	void Lungs::snatch()
+	{
+		aside = false;
+		const double most = gasp(pulling(breath::SNIFF_EFFORT)) / Inhalation::PEAK, wantedBack = std::max(0.0, breath::FULL * capacity - chest().volume);
+		const double there = left() > 0.0 ? left() : breath::QUICKEST;
+		seconds = std::clamp(chest().next >= 0.0 ? there : std::min(there, breath::QUICKEST), breath::SHORTEST, std::max(breath::QUICKEST, wantedBack / most));
+		litres = std::min(wantedBack, most * seconds);
+		inhale(false);
+	}
+
+	void Lungs::inhale(bool nosed)
 	{
 		breathingIn = true;
+		chest().nosed = nosed;
+		if (std::exchange(throatNosed, nosed) != nosed)
+			throat = 0.0; // the other way in is not as wide
 		chest().draws = this;
 		chest().aside = aside;
 		chest().drawing = true;
-		breathIn.begin(litres, seconds);
+		chest().breath.begin(litres, seconds);
 		depth = std::clamp(1.0 + breath::DEPTH_VARIES * depths.next(), 0.4, 1.6);
 	}
 
@@ -89,7 +138,7 @@ namespace instrument
 	// cheeks faster: the breaths come closer together. A singer who has the air for it waits for the end of the sentence.
 	void Lungs::count(const BarClock &clock)
 	{
-		timed = habit == CircularBreath && clock.seconds > 0.0;
+		timed = habit == CircularBreath && clock.seconds > 0.0 && (cheeked || clock.heard);
 		lasts = false;
 		if (!timed)
 			return;
@@ -121,6 +170,10 @@ namespace instrument
 	double Lungs::push(bool ready)
 	{
 		wait -= dt;
+		answer();
+		chest().sung = sung += dt;
+		gone = over ? gone + dt : 0.0;
+		chest().holding |= !over;
 		const bool endless = habit == EndlessBreath;
 		const double held = endless ? wanted : std::min(wanted, breath::SUSTAINED * muscles.outwards(air()));
 		chest().blown = true;
@@ -128,11 +181,10 @@ namespace instrument
 		{
 			breathingIn = true;
 			aside = chest().aside;
-			breathIn.stop();
 		}
 		else if (breathingIn)
 		{
-			breathingIn = breathIn.going();
+			breathingIn = chest().breath.going();
 			chest().draws = breathingIn ? this : nullptr;
 			chest().drawing = breathingIn;
 		}
@@ -140,24 +192,30 @@ namespace instrument
 		{
 			aside = true;
 			plan(capacity); // all that comes
-			inhale();
+			inhale(true);
 		}
-		else if (!endless)
+		else if (scarce() && !(cheeked && habit == CircularBreath) && !chest().held && !chest().holding)
+			snatch();
+		else if (!endless && settled())
 		{
-			const bool inTime = due();
+			const bool inTime = due() && (byCheeks() || left() <= 0.0 || left() > breath::WORTH);
 			if (inTime || (byNose() && cheeked && !timed ? air() < breath::SNIFF_UNDER : held < breath::GIVES_UP * wanted))
 			{
 				aside = false;
 				if (!inTime)
 					plan((byNose() ? breath::FULL : breath::CATCH) * capacity - chest().volume);
-				inhale();
+				if (!byCheeks() && left() > 0.0 && left() < seconds)
+					snatch(); // the next note comes sooner than that, if the hand goes on as it did
+				else
+					inhale(byNose());
 			}
 		}
 		asked = false;
-		const double speed = breathingIn ? breathIn.next(dt) : 0.0;
+		const double speed = breathingIn && !follows() ? chest().breath.next(dt) : 0.0;
 		const bool sniffs = sniffing();
 		drawnIn = sniffs || !breathingIn ? 0.0 : std::min(speed, gasp(pulling(breath::HARDEST)));
-		double target = ready ? held : 0.0;
+		// Short of air, a note that is over ends at once, for the one that is still asked for.
+		double target = ready && !(scarce() && (chest().held || chest().holding)) ? held : 0.0;
 		if (leaned > 0.0)
 			target *= endless ? 1.0 + leaned : std::max(1.0, std::min(1.0 + leaned, muscles.outwards(air()) / std::max(held, 1.0)));
 		if (sniffs)
@@ -165,7 +223,7 @@ namespace instrument
 		else if (breathingIn)
 		{
 			if (throat == 0.0)
-				throat = easiest() / std::sqrt(pulling(byNose() ? breath::SNIFF_EFFORT : breath::INTAKE_EFFORT));
+				throat = (chest().nosed ? nose.flow(pulling(breath::SNIFF_EFFORT)) : gasp(pulling(breath::INTAKE_EFFORT))) / std::sqrt(pulling(chest().nosed ? breath::SNIFF_EFFORT : breath::INTAKE_EFFORT));
 			target = -std::min(speed * speed / (throat * throat), pulling(breath::HARDEST));
 		}
 		pressure += dt / breath::PUSH_SECONDS * (target - pressure);

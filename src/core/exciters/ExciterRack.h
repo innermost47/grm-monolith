@@ -22,6 +22,7 @@ namespace instrument
 	public:
 		void noteOn(int exciterType, const ExcitationContext &context);
 		void noteOff();
+		void slur();
 		void update(const ExcitationContext &context);
 		void stop();
 		double next(const DrivePoint &point);

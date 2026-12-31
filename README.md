@@ -207,11 +207,13 @@ A duduk is not played alone: a second one holds the tonic under it. Any module c
 
 Whoever blows or sings a module has one pair of lungs, whatever they play: a phrase spends their air, two notes at once spend it faster, and a pause gives it back, as fast as somebody breathes in and no faster. While nobody plays they breathe quietly (1.78 s in, 2.17 s out). The ring on the card of the module always shows it. A choir has one pair for each singer.
 
+**Every key sounds.** A new note cuts the breath its player was taking, whatever air is left: with little of it, the note is weaker, never missing. Short of air, players snatch some between two notes, and in the end of a note that leaves room for it.
+
 The settings button of a blown module, and the **Voice** button of a sung one, choose their **Breathing**:
 
 * **Endless breath** never stops, as the bag of a bagpipe or the bellows of an organ.
 * **Runs out of breath** spends the air that really leaves the player, then stops to breathe in. Playing louder shortens the phrase.
-* **Circular breathing** keeps the sound going from the cheeks while the nose draws air, in time with the tempo. A singer **breathes in time** instead, between two bars. No two breaths are alike.
+* **Circular breathing** keeps the sound going from the cheeks while the nose draws air, in time with the tempo. A singer **breathes in time** instead, between two bars. No two breaths are alike. Stopped, nobody hears the bars: singers breathe when they need to.
 
 ### Shaking in time
 

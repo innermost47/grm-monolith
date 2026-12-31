@@ -112,7 +112,7 @@ namespace instrument
 		void updateLiveParams(const Model &model, double sampleRate, unsigned turned = 0);
 		// Fades one module out and lets its key go: the instrument that played it is gone.
 		void dropModule(int moduleIdx);
-		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0, double barOrigin = 0.0);
+		StereoOutput tick(const Model &model, double transportPpq = 0.0, double bpm = 120.0, double barQuarters = 4.0, double barOrigin = 0.0, bool playing = true);
 
 		ResonatorBank &body(int module) { return bodies[module]; }
 		bool isActive() const { return active; }
@@ -265,6 +265,7 @@ namespace instrument
 		void takeBreath(int i);
 		void readBreath(int i, const Model &m);
 		double scoredBreath[NUM_MODULES] = {-1.0, -1.0, -1.0, -1.0}; // of the roll, negative when it says nothing
+		bool musicPlays = true;
 		double feltBy(int i, double struck, const Model &m) const;
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};

@@ -17,7 +17,12 @@ namespace instrument
 	public:
 		JetExciter();
 		void noteOn(const ExcitationContext &context) override;
-		void noteOff() override { envelope.release(); }
+		void noteOff() override
+		{
+			envelope.release();
+			player.let();
+		}
+		void slur() override { player.slur(); }
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		void playedBy(Musician &who) override { player.share(who.chest(0)); }

@@ -46,6 +46,12 @@ namespace instrument
 			current->noteOff();
 	}
 
+	void ExciterRack::slur()
+	{
+		if (current != nullptr)
+			current->slur();
+	}
+
 	void ExciterRack::update(const ExcitationContext &context)
 	{
 		if (current != nullptr)

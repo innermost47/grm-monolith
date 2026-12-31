@@ -18,7 +18,17 @@ namespace instrument
 	public:
 		VoiceExciter();
 		void noteOn(const ExcitationContext &context) override;
-		void noteOff() override { envelope.release(); }
+		void noteOff() override
+		{
+			envelope.release();
+			for (auto &singer : singers)
+				singer.let();
+		}
+		void slur() override
+		{
+			for (auto &singer : singers)
+				singer.slur();
+		}
 		void update(const ExcitationContext &context) override;
 		double next(const DrivePoint &point) override;
 		void playedBy(Musician &who) override
@@ -60,7 +70,7 @@ namespace instrument
 		int who = 0;
 		double presence = 1.0; // of these singers, who end their breath before others take their place
 		bool leaving = false, coming = false; // coming: the mouth is already theirs, not a sound yet
-		bool drivenByFlow = false, intoNose = false;
+		bool drivenByFlow = false;
 		double flowScale = 0.0, scaleBefore = 0.0; // before others took their place, 0 once theirs is known
 		double throughNose = 0.0, fromNose = 0.0;
 		double steady = 0.0, steadyNose = 0.0; // m^3/s, the slow part of both flows

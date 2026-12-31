@@ -154,7 +154,7 @@ namespace
 		phrase.length = phrase.loopEnd = 32.0;
 		phrase.notes.clear();
 		for (int i = 0; i < 8; ++i)
-			phrase.notes.push_back({4.0 * i, i % 2 == 0 ? 3.8 : 3.4, NOTE + (i * 5) % 12, 0.95f});
+			phrase.notes.push_back({4.0 * i, i % 2 == 0 ? 3.98 : 3.9, NOTE + (i * 5) % 12, 0.95f});
 		phrase.curve(BREATH_LANE) = {{0.0, 0.5f}, {8.0, 0.62f}, {20.0, 0.7f}, {30.0, 0.4f}};
 		s.write(phrase);
 		s.editor->setSize(1500, 940);

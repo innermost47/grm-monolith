@@ -17,6 +17,7 @@ namespace instrument
 
 		virtual void noteOn(const ExcitationContext &context) = 0;
 		virtual void noteOff() {}
+		virtual void slur() {} // the next note, tied to this one: the same stroke goes on
 		// Control-rate update of the knobs (force, hardness) while the note lasts.
 		virtual void update(const ExcitationContext &context) { (void)context; }
 		virtual double next(const DrivePoint &point) = 0;

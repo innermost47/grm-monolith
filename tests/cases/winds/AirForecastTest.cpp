@@ -78,8 +78,9 @@ namespace grmtest
 					apart = std::abs(said - now.air);
 					where = at + STEP;
 				}
-				gasps += now.inhaling && now.blowing && !was;
-				was = now.inhaling && now.blowing;
+				const bool held = written->noteAt(written->fold(at)) != nullptr && written->noteAt(written->fold(at + STEP)) != nullptr; // a breath snatched as the note dies away costs none of it
+				gasps += now.inhaling && now.blowing && held && !was;
+				was = now.inhaling && now.blowing && held;
 			}
 			std::printf("  %-12s %s: %.3f of the lungs apart at most, at %.2f; %d breaths caught, %d foreseen\n", preset, habit == RunsOut ? "runs out" : "circular", apart, where, gasps, foreseen);
 			return apart < 0.02 && (habit != RunsOut || std::abs(gasps - foreseen) <= 1);

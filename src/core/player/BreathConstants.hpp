@@ -17,6 +17,13 @@ namespace instrument::breath
 	// How hard the diaphragm pulls, against its hardest: a sniff has only the time the cheeks give it, and so has a breath caught between two written notes. Estimates.
 	constexpr double SNIFF_EFFORT = 0.4, INTAKE_EFFORT = 0.12, REST_EFFORT = 0.04, HARDEST = 0.5;
 	constexpr double FELT = 100.0; // Pa, a pull from which singers learn how wide their way in is
+	// Whoever plays keys tells nobody what comes next. A note is not left for a breath as soon as it has begun, but it may lose its
+	// end, as when a phrase leaves no other room: up to a share of the one before, or that long. Short of air, players snatch some
+	// from the end of every note that is let go. Estimates.
+	constexpr double SETTLED = 0.4, SETTLED_SHARE = 0.6; // s
+	constexpr double SHORT_OF_AIR = 0.35; // share of the vital capacity
+	constexpr double WORTH = 0.15; // s, left of a note: less is no place for a breath in time, unless they are short of air (estimate)
+	constexpr double PASSED_ON = 0.005; // s after a note is let go, for them to know whether they still hold another
 	constexpr double LONGEST = 1.5; // s, a breath in that nothing waits for (estimate)
 	constexpr double LONGEST_SNIFF = 0.45; // s: a sniff is short, under half a second in those that measure it (Benicio et al., PLoS ONE 16, 2021)
 	constexpr double SHORTEST = 0.05; // s, even with an empty mouth

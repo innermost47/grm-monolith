@@ -656,7 +656,7 @@ namespace instrument
 			return;
 
 		auto &compressor = voiceCompressors[index];
-		v.tick(model, transportPpq, bpm, blockTransport.grid.barQuarters(), blockTransport.barOrigin);
+		v.tick(model, transportPpq, bpm, blockTransport.grid.barQuarters(), blockTransport.barOrigin, blockTransport.playing);
 		if (v.takeDivergence())
 		{
 			// A diverged module may have driven this note's compressor envelope hard before it was silenced.

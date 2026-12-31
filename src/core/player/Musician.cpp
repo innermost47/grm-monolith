@@ -37,6 +37,7 @@ namespace instrument
 		{
 			auto &one = people[singer];
 			auto &chest = one.chest;
+			chest.next = next;
 			one.full = breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * static_cast<double>(singer));
 			if (!std::exchange(chest.drawing, false))
 				chest.draws = nullptr; // the note in which they breathed in is over
@@ -47,14 +48,19 @@ namespace instrument
 				one.rested = true;
 			}
 			one.blowing = std::exchange(chest.blown, false);
+			chest.held = std::exchange(chest.holding, false);
 			if (one.blowing)
 			{
-				one.breath.stop();
+				if (chest.draws == nullptr)
+					chest.breath.stop();
 				one.rested = one.inhaling = false;
 				one.since = one.turn = 0.0;
 			}
 			else if (!endless)
+			{
+				chest.sung += elapsed;
 				one.rest(elapsed, next);
+			}
 			else
 			{
 				one.inhaling = false;
@@ -70,8 +76,11 @@ namespace instrument
 	{
 		const auto &physique = physique::PEOPLE[chest.person];
 		const double capacity = physique.vitalCapacity, most = full * capacity, tide = breath::TIDE * capacity;
+		auto &breath = chest.breath;
+		const bool scarce = chest.volume < breath::SHORT_OF_AIR * capacity;
 		since += elapsed;
-		if (since < breath::NOTICED && next < breath::NOTICED) // two notes that follow each other are one phrase
+		// Two notes that follow each other are one phrase, as long as there is air for it.
+		if (since < breath::NOTICED && next < breath::NOTICED && !scarce && !breath.going())
 			return;
 		if (!rested)
 		{
@@ -81,13 +90,15 @@ namespace instrument
 				muscles.tune(physique);
 				const double pull = muscles.inwards(chest.volume / capacity), wanted = most - chest.volume;
 				const double usual = std::max(breath::QUICKEST, wanted * Inhalation::PEAK / Lungs::gasp(breath::INTAKE_EFFORT * pull));
-				const double there = next < 0.0 ? usual : std::clamp(next, breath::SHORTEST, usual);
+				// Short of air, with nothing to read ahead, they count on the next note to come as soon as the last one did.
+				const double hoped = chest.before - chest.sung;
+				const double there = next >= 0.0 ? std::clamp(next, breath::SHORTEST, usual) : scarce && hoped > 0.0 ? std::clamp(hoped, breath::SHORTEST, usual) : usual;
 				// They pull as hard as the time there is asks for, and take what comes.
 				breath.begin(std::min(wanted, there * Lungs::gasp((there < usual ? breath::SNIFF_EFFORT : breath::INTAKE_EFFORT) * pull) / Inhalation::PEAK), there);
 			}
 			inhaling = breath.going();
 			chest.volume = std::min(chest.volume + breath.next(elapsed) * elapsed, breath::DEEPEST * capacity);
-			rested = !inhaling;
+			rested = !inhaling && chest.volume >= most - tide; // after one that was snatched, a real one
 			turn = 0.0;
 			return;
 		}

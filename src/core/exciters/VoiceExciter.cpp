@@ -98,7 +98,6 @@ namespace instrument
 		frequency = c.frequency;
 		sampleRate = c.sampleRate;
 		drivenByFlow = c.drivenByFlow;
-		intoNose = c.breathing == CircularBreath;
 		const double hardness = std::clamp(c.hardness, 0.0, 1.0);
 		closing = GLOTTAL_CLOSING_BREATHY + (GLOTTAL_CLOSING_PRESSED - GLOTTAL_CLOSING_BREATHY) * hardness;
 		const bool changed = plan.style != c.vocal.style || who != c.singer;
@@ -190,7 +189,7 @@ namespace instrument
 
 	bool VoiceExciter::sniffing() const
 	{
-		return intoNose && std::any_of(singers, singers + section(), [](const Player &singer) { return singer.chest().inhaling(); });
+		return std::any_of(singers, singers + section(), [](const Player &singer) { return singer.chest().byTheNose(); });
 	}
 
 	bool VoiceExciter::stirs() const { return drivenByFlow && std::abs(previousFlow - steady) > STILL_FLOW; }

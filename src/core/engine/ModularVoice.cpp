@@ -677,6 +677,7 @@ namespace instrument
 		}
 		else
 			fingers[moduleIdx].stop();
+		exciters[moduleIdx].slur();
 		soundingKey[moduleIdx] = noteNum;
 		setTouch(moduleIdx, touch);
 		moduleDamper[moduleIdx] = keyDamping(moduleIdx, m);
@@ -1210,6 +1211,7 @@ namespace instrument
 			{
 				const double beat = SECONDS_PER_MINUTE / bpm;
 				context.bars = {barQuarters * beat, (transportPpq - barOrigin) / barQuarters, barQuarters};
+				context.bars.heard = musicPlays;
 				if (gestureSource != nullptr)
 					context.bars.rest = beat * gestureSource->untilRest(i, transportPpq);
 			}
@@ -1363,8 +1365,9 @@ namespace instrument
 			light.played[static_cast<std::size_t>(string)].add(power, note.open > 0.0 ? std::min(1.0, note.open / hz) : 1.0);
 	}
 
-	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)
+	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin, bool playing)
 	{
+		musicPlays = playing;
 		if (!active)
 			return {0.0, 0.0};
 		age += dt;
