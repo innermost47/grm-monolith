@@ -2,12 +2,14 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "widgets/keys/DroneMarks.h"
 #include "widgets/keys/HeldKey.h"
 #include "widgets/knobs/ParamWatch.h"
 #include "widgets/keys/PianoLayout.h"
 #include "widgets/shell/UiContext.h"
 
 // The keys to play with the mouse, lit in the colour of the module that sounds them; those that no module answers are darker.
+// One that starts a drone has a tab of that colour, and is all of it while the drone sounds.
 class PianoKeys final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -32,6 +34,7 @@ private:
 	UiContext &ui;
 	PianoLayout layout;
 	ParamWatch heard;
+	DroneMarks drones; // the keys that start one wear the colour of its module
 	std::array<int, 128> lit;	   // the module that sounds each key, -1 for none
 	std::array<bool, 128> answered{}; // by a module at least
 	HeldKey hand;

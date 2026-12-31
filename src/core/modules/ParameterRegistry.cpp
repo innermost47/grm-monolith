@@ -15,6 +15,7 @@
 #include "core/winds/LipWheels.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/mix/InputConstants.hpp"
+#include "core/drones/DroneConstants.hpp"
 #include "core/midi/KeyRangeConstants.hpp"
 #include "core/midi/MidiRouteConstants.hpp"
 #include "core/mix/MixerConstants.hpp"
@@ -265,6 +266,28 @@ namespace instrument
 		{
 			for (int i = 0; i < NUM_MODULES; ++i)
 				p.push_back(ParamDef::Menu(ParameterRegistry::modulePrefix(i) + reeds::WHEEL_ID, "Reed Modulation Wheel", {std::begin(reeds::WHEELS), std::end(reeds::WHEELS)}, reeds::Breath));
+		}
+
+		// The notes a module holds under the melody of the others.
+		void addDrones(std::vector<ParamDef> &p)
+		{
+			std::vector<std::string> pitches{drones::NONE};
+			for (int note = MIDI_NOTE_MIN; note <= MIDI_NOTE_MAX; ++note)
+				pitches.push_back(Tuning::noteName(note));
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Bool(prefix + drones::ON_ID, "Holds Drones", false));
+				p.push_back(ParamDef::Menu(prefix + drones::START_ID, "Drones Start", {std::begin(drones::STARTS), std::end(drones::STARTS)}, drones::WithPlaying));
+				p.push_back(ParamDef::Float(prefix + drones::AFTER_ID, "Drones Hold On", 0.0f, toFloat(drones::LONGEST_AFTER), toFloat(drones::AFTER), "s"));
+				p.push_back(ParamDef::Float(prefix + drones::STRENGTH_ID, "Drones Strength", 0.0f, 100.0f, toFloat(drones::STRENGTH), "%"));
+				for (int d = 0; d < DronePlay::MOST; ++d)
+				{
+					const auto name = "Drone " + std::to_string(d + 1);
+					p.push_back(ParamDef::Menu(prefix + drones::keyId(d), name + " Key", pitches));
+					p.push_back(ParamDef::Menu(prefix + drones::noteId(d), name + " Note", pitches));
+				}
+			}
 		}
 
 		void addPadBlows(std::vector<ParamDef> &p)
@@ -754,6 +777,7 @@ namespace instrument
 			addTouch(p);
 			addReeds(p);
 			addReedWheels(p);
+			addDrones(p);
 			return p;
 		}();
 

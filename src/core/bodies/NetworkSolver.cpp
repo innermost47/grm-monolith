@@ -53,6 +53,7 @@
 #include "core/piano/DamperSolver.h"
 #include "core/modules/ParameterRegistry.h"
 #include "core/modules/PlaceSolver.h"
+#include "core/drones/DroneSolver.h"
 #include "core/room/RoomGeometry.h"
 #include "core/room/keys/RoomKeyConstants.hpp"
 #include "core/room/keys/RoomKeyDesign.h"
@@ -381,6 +382,12 @@ namespace instrument
 			const auto prefix = ParameterRegistry::modulePrefix(i);
 			outModel.modules[i].autoTanpura = map.active && map.stringSet == Tanpura &&
 				settings.get(prefix + AUTO_TANPURA_ID, 0.f) >= 0.5f;
+			auto &held = outModel.drones[i];
+			held = DroneSolver::read(settings, prefix);
+			held.on &= !outModel.modules[i].autoTanpura; // it has its own turn
+			outModel.modules[i].holdsDrones = held.on;
+			if (held.on && (m.voicing == Voicing::Mono || m.voicing == Voicing::MonoLegato)) // they sound together
+				outModel.modules[i].voicing = Voicing::Poly;
 			if (map.active && courses::pulledLayout(map.stringSet) && legato(m.voicing))
 			{
 				const bool automatic = settings.get(prefix + meend::AUTO_ID, 1.f) >= 0.5f;

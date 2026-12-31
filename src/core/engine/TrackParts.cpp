@@ -51,7 +51,7 @@ namespace instrument
 		if (!place::isModule(track))
 			return false;
 		const auto &p = model.modules[track];
-		return p.autoTanpura || (p.geom == GEOM_STRING && p.stringSet == Tanpura);
+		return p.autoTanpura || p.holdsDrones || (p.geom == GEOM_STRING && p.stringSet == Tanpura);
 	}
 
 	bool TrackParts::acceptsStep(int i) const

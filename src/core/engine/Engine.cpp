@@ -67,6 +67,8 @@ namespace instrument
 		for (int i = 0; i < AUTO_WIRES; ++i)
 			tanpuraVoices[i].reset();
 		tanpura.reset();
+		for (auto &hand : droners)
+			hand.forget();
 		for (auto &compressor : voiceCompressors)
 			compressor.reset();
 		mixdown.reset();
@@ -145,6 +147,9 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (!m.modules[i].autoTanpura)
 				tanpura.forget(i);
+		for (int i = 0; i < NUM_MODULES; ++i)
+			if ((ended >> i & 1u) != 0) // its notes have been let go
+				droners[static_cast<std::size_t>(i)].forget();
 		return true;
 	}
 
@@ -363,12 +368,21 @@ namespace instrument
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
+		const bool drone = velocity > 0.0f && startsDrone(note, modules);
 		unsigned now = 0;
 		for (int p = 0; p < place::PLAYED; ++p)
 		{
 			if ((modules >> p & 1u) == 0)
 				continue;
 			const auto &place = model.place(p);
+			if (place.holdsDrones)
+			{
+				if (place.keyboardEnabled && velocity > 0.0f)
+					turnDrones(p, note, [](int, bool) {});
+				continue;
+			}
+			if (drone)
+				continue;
 			if (place.hearsKey(note))
 				playGestures(note, place.strengthOf(strength), 1u << p);
 			if (!delays.press(p, note, velocity, std::llround(place.waitFor(strength) * sampleRate)))
@@ -615,6 +629,7 @@ namespace instrument
 				readings.holds(m, i, playing, voice.getModuleNote(m));
 			}
 			readings.breathes(m, lungs);
+			readings.drones(m, droners[static_cast<std::size_t>(m)].sounding());
 		}
 		mixdown.endBlock();
 		shine();
@@ -760,9 +775,65 @@ namespace instrument
 			triggerTrack(sequencerVoice, LINE_SLOT, module, key, share * feel->articulate(module, velocity), {}, false);
 	}
 
+	bool Engine::someonePlays()
+	{
+		unsigned melody = 0;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			melody |= who.hasBody(m) && !who.fixed(m) ? 1u << m : 0u;
+		const auto plays = [melody](const ModularVoice &voice)
+		{
+			for (int m = 0; m < NUM_MODULES; ++m)
+				if ((melody >> m & 1u) != 0 && voice.holdsModule(m) && voice.keyHeld(m))
+					return true;
+			return false;
+		};
+		for (auto *keys : {&voices, &trackVoices, &companions})
+			for (int slot : *keys)
+				if (plays((*keys)[slot]))
+					return true;
+		return sequencerVoice.isActive() && plays(sequencerVoice);
+	}
+
+	bool Engine::startsDrone(int key, unsigned modules) const
+	{
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if ((modules >> m & 1u) != 0 && who.hasBody(m) && model.modules[m].keyboardEnabled && model.drones[m].startsOn(key))
+				return true;
+		return false;
+	}
+
+	void Engine::holdDrones()
+	{
+		droneClock = LFO_CONTROL_INTERVAL_SAMPLES;
+		if (std::none_of(std::begin(model.drones), std::end(model.drones), [](const DronePlay &play) { return play.on; }) && droneVoices.size() == 0)
+			return;
+		const bool playing = someonePlays();
+		for (int m = 0; m < NUM_MODULES; ++m)
+		{
+			auto &hand = droners[static_cast<std::size_t>(m)];
+			if (!who.hasBody(m))
+			{
+				hand.forget();
+				continue;
+			}
+			// Where its own page is written, nothing else brings them in.
+			const auto page = score != nullptr && blockTransport.playing && who.acceptsStep(m) ? score->runningPattern(m) : PatternId{};
+			const bool written = page.valid() && !who.isBlank(page);
+			hand.follow(model.drones[m], playing && !written, LFO_CONTROL_INTERVAL_SAMPLES / sampleRate,
+				[&](int note, double strength)
+				{
+					openVoice(droneVoices.attack(model, note, strength, sampleRate, 1u << m, KeyboardVoices::Stroke::Asked));
+					droneVoices.touchKey(m, note, {});
+				},
+				[&](int note) { droneVoices.releaseKey(model, note, {}, 1u << m); });
+		}
+	}
+
 	void Engine::followTouch()
 	{
 		holding = who.holdingDrones(tanpura.playing());
+		for (int m = 0; m < NUM_MODULES; ++m)
+			holding |= droners[static_cast<std::size_t>(m)].sounding() != 0 ? 1u << m : 0u;
 		for (int t = 0; t < NUM_MODULES; ++t)
 		{
 			if (feel->lift(t) != 0.0 && who.acceptsStep(t) && who.hasBody(t) && !who.fixed(t) && score->isAudible(t))
@@ -808,6 +879,8 @@ namespace instrument
 				{
 					triggerTrack(tanpuraVoices[stroke], AUTO_SLOT + stroke, module, key, strength, {}, true);
 				});
+			if (--droneClock <= 0)
+				holdDrones();
 			exchangeBridgeMotion();
 			answers.showBodies();
 			if (score && --feelClock <= 0)

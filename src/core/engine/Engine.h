@@ -17,6 +17,7 @@
 #include "core/engine/Seat.h"
 #include "core/mix/VoiceCompressor.h"
 #include "core/engine/TanpuraHand.h"
+#include "core/drones/DroneHand.h"
 #include "core/engine/TrackParts.h"
 #include "core/engine/VoiceReadings.h"
 #include "core/feel/answer/FeelReplies.h"
@@ -84,6 +85,19 @@ namespace instrument
 		void glideSequencerModule(int moduleIdx, int noteNum, float velocity, const StepTouch &touch = {});
 		static constexpr unsigned EVERY_MODULE = ~0u;
 		void noteOn(int note, float velocity, unsigned modules = EVERY_MODULE); // one bit each
+		// A key that starts a drone of one of these modules plays nothing else.
+		bool startsDrone(int key, unsigned modules) const;
+		// The drones that stand on this key of a module: turned on, or off. told(note, on), for each.
+		template <class Told>
+		void turnDrones(int module, int key, Told &&told)
+		{
+			const auto &play = model.drones[module];
+			const unsigned turned = droners[static_cast<std::size_t>(module)].press(play, key);
+			for (int d = 0; d < DronePlay::MOST; ++d)
+				if ((turned >> d & 1u) != 0)
+					told(play.notes[static_cast<std::size_t>(d)].note, droners[static_cast<std::size_t>(module)].asked(d));
+			droneClock = 0; // now
+		}
 		// A module the window plays: it sounds at once, whatever keys it is given to.
 		void ask(int module, int note, float velocity, const StepTouch &touch = {});
 		void leave(int module, int note);
@@ -120,7 +134,7 @@ namespace instrument
 		float getModulePeakL(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakLeft(i) : 0.0f; }
 		float getModulePeakR(int i) const { return (i >= 0 && i < place::COUNT) ? mixdown.peakRight(i) : 0.0f; }
 		// Audio thread: the notes of the keyboard and of the tracks that still sound.
-		int soundingNotes() const { return voices.size() + trackVoices.size() + companions.size(); }
+		int soundingNotes() const { return voices.size() + trackVoices.size() + companions.size() + droneVoices.size(); }
 		int ringingWork() const { return bank->work() + answers.work(); } // VOICE_WORK
 		bool sounds(int slot, int module) const { return (*bank)[slot].isActive() && (*bank)[slot].sounds(1u << module); }
 		void ease(double load) { bank->ease(load); }	 // the share of their time the last blocks took
@@ -181,13 +195,18 @@ namespace instrument
 		const std::shared_ptr<VoiceBank> bank = std::make_shared<VoiceBank>();
 		KeyboardVoices voices{bank}, trackVoices{bank, KeyboardVoices::Player::Track};
 		KeyboardVoices companions{bank, KeyboardVoices::Player::Track};
-		const std::array<KeyboardVoices *, 3> played{&voices, &trackVoices, &companions};
+		KeyboardVoices droneVoices{bank, KeyboardVoices::Player::Track};
+		const std::array<KeyboardVoices *, 4> played{&voices, &trackVoices, &companions, &droneVoices};
 		ModularVoice sequencerVoice;
 		std::unique_ptr<ModularVoice[]> tanpuraVoices = std::make_unique<ModularVoice[]>(AUTO_WIRES);
 		ModularVoice answers; // the instruments that ring because another one is played, once for all its notes
 		AnsweringBodies answering;
 		void rememberKeys(const ModularVoice &voice);
 		TanpuraHand tanpura;
+		std::array<DroneHand, NUM_MODULES> droners;
+		int droneClock = 0; // samples
+		void holdDrones();
+		bool someonePlays(); // over them
 		void triggerTrack(ModularVoice &voice, int slot, int moduleIdx, int noteNum, float velocity, const StepTouch &touch, bool automatic);
 		VoiceCompressor voiceCompressors[RENDER_VOICES];
 		TrackParts::Seats seats;

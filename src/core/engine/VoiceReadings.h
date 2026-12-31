@@ -19,9 +19,11 @@ namespace instrument
 		void holds(int module, int voice, bool playing, double note);
 		void struck(int module, unsigned pads); // one bit each
 		void breathes(int module, const Lungs *lungs); // nullptr: nobody blows
+		void drones(int module, unsigned sounding) { held[module].store(sounding, std::memory_order_relaxed); } // one bit each
 
 		float note(int module, int voice) const { return notes[module][voice].load(std::memory_order_relaxed) - 1.0f; } // -1: none
 		PadStrokes strokes(int module) const;
+		unsigned drones(int module) const { return held[module].load(std::memory_order_relaxed); }
 		BreathReading breath(int module) const { return {air[module].load(std::memory_order_relaxed), inhales[module].load(std::memory_order_relaxed)}; }
 
 	private:
@@ -30,5 +32,6 @@ namespace instrument
 		std::atomic<unsigned> pads[NUM_MODULES][DRUM_PADS]{}; // see PadStrokes
 		std::atomic<float> air[NUM_MODULES]{-1.0f, -1.0f, -1.0f, -1.0f}; // see BreathReading
 		std::atomic<bool> inhales[NUM_MODULES]{};
+		std::atomic<unsigned> held[NUM_MODULES]{};
 	};
 }

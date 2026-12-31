@@ -56,14 +56,11 @@ if __name__ == "__main__":
     presets = {
         "Clarinet": reed("Clarinet", **fingers(12)),
         "Bass Clarinet": reed("Bass clarinet", **fingers(14)),
-        "Duduk": reed("Duduk", **fingers(90), **vibrato(12, 5.0, 700)),
         "Crumhorn": reed("Crumhorn", **fingers(12)),
         "Tenor Saxophone": reed("Tenor saxophone", reed_wheel=BRIGHTNESS, **fingers(14), **vibrato(12, 5.2, 550)),
         "Oboe": reed("Oboe", **fingers(12), **vibrato(9, 5.6, 450)),
         "Bassoon": reed("Bassoon", **fingers(16), **vibrato(7, 5.0, 600)),
         "Shehnai": reed("Shehnai", **fingers(130), **vibrato(14, 5.8, 350)),
-        # The bass of the family, 64 cm of apricot wood in A, on a reed an octave lower: a voice at the back of a cave.
-        "Cave Duduk": reed("Duduk", **pipe(41, 0.0095), reed_hz=240.0, reed_air=0.45, reed_attack=110.0, reed_holes=700.0, **fingers(240), **vibrato(18, 3.4, 1100)),
         # Two octaves under a clarinet, more breath than reed.
         "Midnight Clarinet": reed("Bass clarinet", **pipe(26, 0.0150), reed_hz=750.0, reed_opening=0.35, reed_air=0.9, reed_attack=70.0, reed_holes=650.0, **fingers(60), **vibrato(8, 3.0, 900)),
     }

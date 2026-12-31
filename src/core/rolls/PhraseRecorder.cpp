@@ -154,6 +154,19 @@ namespace instrument
 		const auto raw = static_cast<std::size_t>(note);
 		const unsigned takingNow = armed() ? listening.load() & modules : 0u;
 		unsigned normal = modules, record = takingNow && on ? modules & engine.parts().hearing(note) : 0u;
+		const bool drone = on && engine.startsDrone(note, modules);
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if (const auto &body = engine.parts().body(m); body.holdsDrones && (modules >> m & 1u) != 0)
+			{
+				// Its roll keeps the note that is held, from the key that starts it to the one that ends it.
+				if (on && body.keyboardEnabled)
+					engine.turnDrones(m, note, [&](int held, bool sounds) { key(held, sounds ? velocity : 0.0f, 1u << m); });
+				modules &= ~(1u << m);
+			}
+		if (drone)
+			return;
+		normal &= modules;
+		record &= modules;
 		for (std::size_t t = 0; t < tracks.size(); ++t)
 		{
 			const unsigned bit = 1u << t;

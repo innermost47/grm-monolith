@@ -8,6 +8,7 @@
 #include "models/modules/ControlView.hpp"
 #include "models/rolls/PhraseEvent.hpp"
 #include "widgets/rolls/NotePreview.h"
+#include "widgets/keys/DroneMarks.h"
 #include "widgets/rolls/phrase/PhraseBoard.h"
 #include "widgets/rolls/RollBrushBar.h"
 
@@ -57,6 +58,7 @@ private:
 	int brush = 0;
 	unsigned intervals = 0;
 	std::vector<float> pressures;
+	DroneMarks drones; // the rows of the notes they hold wear the colour of their module
 	juce::Rectangle<float> plotArea() const override;
 	void paintUnder(juce::Graphics &g) override;
 	void paintBoard(juce::Graphics &g) override;

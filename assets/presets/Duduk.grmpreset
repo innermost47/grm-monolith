@@ -33,7 +33,37 @@
   <PARAM id="m1_size" value="0.4874030637658426"/>
   <PARAM id="m1_thickness" value="0.006"/>
   <PARAM id="m1_voicing" value="2.0"/>
-  <PARAM id="m2_geom" value="0.0"/>
+  <PARAM id="m2_blow_bend" value="0.0"/>
+  <PARAM id="m2_blow_slide" value="90.0"/>
+  <PARAM id="m2_distance" value="2.0"/>
+  <PARAM id="m2_drone1_key" value="37.0"/>
+  <PARAM id="m2_drone1_note" value="58.0"/>
+  <PARAM id="m2_drone_after" value="3.0"/>
+  <PARAM id="m2_drone_start" value="1.0"/>
+  <PARAM id="m2_drone_strength" value="45.0"/>
+  <PARAM id="m2_drones" value="1.0"/>
+  <PARAM id="m2_exciter" value="4.0"/>
+  <PARAM id="m2_force" value="6.0"/>
+  <PARAM id="m2_geom" value="7.0"/>
+  <PARAM id="m2_hardness" value="0.5"/>
+  <PARAM id="m2_key_spread" value="0.0"/>
+  <PARAM id="m2_keytrack" value="1.0"/>
+  <PARAM id="m2_out_mix" value="1.0"/>
+  <PARAM id="m2_pan" value="-0.25"/>
+  <PARAM id="m2_pickup" value="0.99"/>
+  <PARAM id="m2_pos" value="0.01"/>
+  <PARAM id="m2_reed" value="3.0"/>
+  <PARAM id="m2_reed_air" value="0.2"/>
+  <PARAM id="m2_reed_attack" value="45.0"/>
+  <PARAM id="m2_reed_holes" value="1200.0"/>
+  <PARAM id="m2_reed_hz" value="480.0"/>
+  <PARAM id="m2_reed_opening" value="0.375"/>
+  <PARAM id="m2_reed_ring" value="3.3"/>
+  <PARAM id="m2_reed_wheel" value="1.0"/>
+  <PARAM id="m2_shape" value="0.0"/>
+  <PARAM id="m2_size" value="0.4874030637658426"/>
+  <PARAM id="m2_thickness" value="0.006"/>
+  <PARAM id="m2_voicing" value="0.0"/>
   <PARAM id="m3_geom" value="0.0"/>
   <PARAM id="m4_geom" value="0.0"/>
 </PARAMS>

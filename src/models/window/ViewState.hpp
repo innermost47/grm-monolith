@@ -20,7 +20,7 @@ namespace instrument
 	enum class MainView { Overview, Focus, Stage, Gestures, Room, Look, Feel, Count }; // saved with the session: new ones at the end
 	inline constexpr const char *MAIN_VIEW_NAMES[static_cast<int>(MainView::Count)] = {"Overview", "Focus", "Stage", "Gestures", "Room", "Look", "Feel"};
 	enum class FocusSide { Gestures, Breath, Listens, Count };
-	enum class FocusTopic { Sound, Source, Strings, Tarab, Chikari, Drum, Keys, Body, Count }; // saved too
+	enum class FocusTopic { Sound, Source, Strings, Tarab, Chikari, Drum, Keys, Body, Drones, Count }; // saved too
 
 	struct FocusPlace
 	{

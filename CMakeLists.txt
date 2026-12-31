@@ -340,6 +340,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Flutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Lips.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Reeds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drones/DroneHand.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drones/DroneSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/ReedTuner.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/exciters/CaneReed.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/GluedFilm.cpp
@@ -529,6 +531,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/keys/KeyboardDock.cpp
     src/widgets/keys/KeyRangeSettings.cpp
     src/widgets/keys/KeyRanges.cpp
+    src/widgets/keys/DroneMarks.cpp
     src/widgets/keys/PianoKeys.cpp
     src/widgets/knobs/KnobSheet.cpp
     src/widgets/mix/Fader.cpp
@@ -660,6 +663,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/pages/BodyPage.cpp
     src/widgets/pages/ChikariPage.cpp
     src/widgets/pages/DrumPage.cpp
+    src/widgets/pages/DronesPage.cpp
     src/widgets/pages/KeysPage.cpp
     src/widgets/pages/ModulePages.cpp
     src/widgets/pages/SettingsPage.cpp

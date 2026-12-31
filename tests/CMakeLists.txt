@@ -17,6 +17,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/projects/ArtistVoiceTest.cpp
     cases/projects/FoldersTest.cpp
     cases/projects/ReleaseVersionTest.cpp
+    cases/drones/DronePresetsTest.cpp
+    cases/drones/DroneTest.cpp
     cases/drums/SnareUnitTest.cpp
     cases/winds/DidjeridooTest.cpp
     cases/engine/HostTailTest.cpp
@@ -251,6 +253,7 @@ grm_add_editor_test(feel/HeedUi)
 grm_add_editor_test(projects/ProjectUi)
 grm_add_editor_test(bodies/ResponseUi)
 grm_add_editor_test(bodies/DrumUi)
+grm_add_editor_test(keys/DroneUi)
 grm_add_editor_test(keys/PadUi)
 grm_add_editor_test(keys/PadsUi)
 grm_add_editor_test(sequencer/RecordUi)

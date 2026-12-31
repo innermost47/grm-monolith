@@ -32,6 +32,7 @@ namespace instrument
 		const HeadAirways &head() const { return larynx.above(); }
 		// Blows into an instrument: `flow` (m^3/s) at `pressure` (Pa), what the note asks for.
 		void blow(double pressure, double flow);
+		void accompany(double times) { lungs.accompany(times); } // see Lungs; before blow()
 		double blown(bool sniff = false); // the share of that pressure there is over this sample, none while breathing in; a `sniff` can be asked for
 		// Buzzes on an instrument, lips sealed on it. See Embouchure; `pressure` in Pa.
 		void press(const AirwayModes &sealedMouth) { lips.shape(sealedMouth); }

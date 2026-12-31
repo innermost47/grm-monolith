@@ -6,6 +6,7 @@
 #include "widgets/knobs/KnobSheet.h"
 #include "widgets/pages/BodyPage.h"
 #include "widgets/pages/ChikariPage.h"
+#include "widgets/pages/DronesPage.h"
 #include "widgets/pages/DrumPage.h"
 #include "widgets/pages/KeysPage.h"
 #include "widgets/pages/SourcePage.h"
@@ -32,6 +33,8 @@ std::vector<FocusTopic> ModulePages::of(const ModuleControlWatcher &watcher)
 	if (watcher.body() == instrument::GEOM_MEMBRANE)
 		topics.push_back(FocusTopic::Drum);
 	topics.push_back(FocusTopic::Keys);
+	if (!watcher.isTanpura()) // it has its own turn
+		topics.push_back(FocusTopic::Drones);
 	return topics;
 }
 
@@ -46,6 +49,7 @@ juce::String ModulePages::nameOf(FocusTopic topic, const ModuleControlWatcher &w
 	case FocusTopic::Chikari: return "Chikari";
 	case FocusTopic::Drum: return "Drum";
 	case FocusTopic::Keys: return "Keys";
+	case FocusTopic::Drones: return "Drones";
 	default: return "Sound";
 	}
 }
@@ -61,6 +65,7 @@ std::unique_ptr<ModulePage> ModulePages::make(FocusTopic topic, UiContext &conte
 	case FocusTopic::Chikari: return std::make_unique<ChikariPage>(context, watcher, module);
 	case FocusTopic::Drum: return std::make_unique<DrumPage>(context, watcher, module);
 	case FocusTopic::Keys: return std::make_unique<KeysPage>(context, watcher, module);
+	case FocusTopic::Drones: return std::make_unique<DronesPage>(context, watcher, module);
 	default: return std::make_unique<KnobSheet>(context, watcher, module);
 	}
 }

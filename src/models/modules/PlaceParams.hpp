@@ -32,7 +32,8 @@ namespace instrument
 		double heed = 1.0, influence = 1.0; // how much the others move it, how much what it plays moves the others (AttackField)
 		double touch = 1.0; // the exponent of the fingers: above 1, a key has to be struck harder for the same note
 
-		bool hearsKey(int key) const { return keyboardEnabled && key >= lowKey && key <= highKey; }
+		bool holdsDrones = false; // its keys turn them on and off, and play nothing else (DroneHand)
+		bool hearsKey(int key) const { return keyboardEnabled && !holdsDrones && key >= lowKey && key <= highKey; }
 		bool isPlayed() const { return keyboardEnabled || sequencerEnabled; }
 		// The strength of the note that a key struck this hard plays.
 		double strengthOf(double struck) const { return touch == 1.0 || struck <= 0.0 ? struck : std::pow(struck, touch); }

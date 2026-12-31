@@ -193,6 +193,42 @@ static void paintTake()
 		"a recorded Paint chord continues over the loop seam without an extra attack");
 }
 
+// A drone is written as it is held: from the press of its key to the next one. Its page then commands it.
+static void droneTake()
+{
+	Stage s;
+	constexpr int HOLDER = 1, KEY = 36, HELD = 57;
+	s.sound("Duduk");
+	s.track(HOLDER);
+	s.roll(HOLDER, {}, true, 8.0);
+	s.mode(false, false);
+	s.rec();
+	s.play();
+	s.key(1.0, KEY);
+	s.until(3.0);
+	check(s.processor->dronesOf(HOLDER) == 1u, "the finger has left the key, the drone goes on");
+	s.key(5.0, KEY);
+	s.until(6.0);
+	s.rec();
+	s.stop();
+	const auto taken = s.notes(HOLDER);
+	check(taken.size() == 1 && taken.front().note == HELD && std::abs(taken.front().start - 1.0) < 0.05 && std::abs(taken.front().length - 4.0) < 0.05, "a drone is written with its own note, as long as it was held");
+	s.play();
+	s.hands.down(69);
+	s.until(3.0);
+	const auto notes = [&]
+	{
+		int count = 0;
+		for (int v = 0; v < RENDER_VOICES; ++v)
+			count += s.processor->roomNote(HOLDER, v) >= 0.0f;
+		return count;
+	};
+	check(s.processor->dronesOf(HOLDER) == 0u && notes() == 1, "over its written page, the melody brings no second one in");
+	s.hands.up(69);
+	s.stop();
+	check(s.undo() && s.notes(HOLDER).empty(), "one undo takes it back");
+}
+
 int main(int argc, char **argv)
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
@@ -518,6 +554,7 @@ int main(int argc, char **argv)
 	s.stop();
 
 	paintTake();
+	droneTake();
 	std::printf("%d failure(s)\n", failures);
 	return failures;
 }

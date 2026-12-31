@@ -144,6 +144,7 @@ public:
 	instrument::LiveKeeper &getLiveKeeper() { return liveKeeper; }
 	instrument::PadStrokes padStrokes(int module) const;
 	float roomNote(int module, int voice) const;
+	unsigned dronesOf(int module) const; // those that sound, one bit each
 	// For the one window: what sounds, and the bodies as last solved; nullptr when it has them, but a window that opens has none.
 	const instrument::SoundLight *readLight();
 	const instrument::SolvedBodies *readBodies(bool opening = false)

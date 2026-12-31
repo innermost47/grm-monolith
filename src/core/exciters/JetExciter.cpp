@@ -56,6 +56,7 @@ namespace instrument
 		aims = c.flute && c.harmonic > 0;
 		if (!blownByMouth)
 			return;
+		const double distance = made.length;
 		const double share = 1.0 - std::exp(-since / (flutes::KNOB_GLIDE * c.sampleRate));
 		for (const auto &knob : flutes::JET)
 		{
@@ -63,6 +64,8 @@ namespace instrument
 			const double left = c.jet.*knob.value - at;
 			at = std::abs(left) * knob.shown < flutes::ARRIVED * knob.most ? c.jet.*knob.value : at + share * left;
 		}
+		if (made.length != distance)
+			player.accompany(std::pow(made.length / distance, 2.0)); // the pressure of a jet goes as its speed squared, and so as the way it has to go
 		const auto &f = made;
 		// The vibrato is in the breath, once the note is settled: the pressure swings, the jet follows as its square root.
 		const double age = played / c.sampleRate;

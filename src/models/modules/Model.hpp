@@ -4,6 +4,7 @@
 #include <cstdint>
 #include "core/engine/CoreConstants.hpp"
 #include "models/bodies/BodyModuleParams.hpp"
+#include "models/drones/DronePlay.hpp"
 #include "models/bodies/CouplingMatrix.hpp"
 #include "models/feel/FeelManner.hpp"
 #include "models/gestures/GesturePlan.hpp"
@@ -22,6 +23,7 @@ namespace instrument
 		NoteMap noteMaps[NUM_MODULES]; // the body each module plays on every note (keytracked modules only)
 		unsigned strings = 0; // the modules (one bit each) that have a solved struck string for every key
 		Temperament temperaments[NUM_MODULES]; // the scale each module plays
+		DronePlay drones[NUM_MODULES];
 		CouplingMatrix coupling;
 		GesturePlan gestures; // of every module, solved together
 		RoomConfig room;

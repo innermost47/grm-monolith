@@ -23,6 +23,8 @@ namespace instrument
 		void setHabit(Breathing breathing, bool withCheeks) { habit = breathing; cheeked = withCheeks; }
 		void count(const BarClock &clock); // when the next breath in time is due
 		void aim(double pressure); // Pa, what the note asks for
+		// The instrument itself asks for `times` that pressure now: the lips have moved, the player blows as they did.
+		void accompany(double times) { pressure *= pressure > 0.0 ? times : 1.0; }
 		void hurry(); // a new note cuts a breath short once there is air enough
 		double push(bool ready); // Pa over this sample, negative while breathing in, held back until the throat is `ready`
 		void sniff(bool wanted); // once each time it is wanted, whatever the lungs and the music say

@@ -194,6 +194,15 @@ With the **Reed** exciter, a closed tube or a cone becomes a clarinet, a bass cl
 - **Vibrato** is made by the jaw, and **Finger Slide** by the fingers, as on a flute.
 - **Plain reed** is the earlier model: sounds that use it are unchanged.
 
+### Drones
+
+A duduk is not played alone: a second one holds the tonic under it. Any module can be that second player, whether it is blown, bowed or sung. Open its **Drones** page in Focus and switch **Holds the drones** on: it then holds up to four notes, while the melody is played on the other modules.
+
+- Each drone has its **note**, and a **key** of the keyboard that starts it and stops it. That key plays nothing else. It wears the colour of the module, and lights up whole while its drone sounds.
+- **They enter** with the playing, whoever plays (hands, tracks or Feel), and leave some seconds after the last note: **Hold on** sets how many. Or they wait for their keys. A drone stopped by its key while the melody goes on stays silent until the next entrance.
+- In every piano roll, the rows of the notes they hold are tinted, so that a melody can be written against them. The track of the drones is written like any other: once its pattern has notes and the transport runs, it alone commands them.
+- The **Drones** shelf has a duduk with its *dam*, a Highland bagpipe with its tenor and bass drones ([The Met](https://www.metmuseum.org/art/collection/search/501474), [MIMEd](https://collections.ed.ac.uk/mimed/record/50279)), uilleann pipes with three ([Uilleann Obsession](https://uilleannobsession.com/faq.html)), a launeddas, and a shehnai with its *sur*.
+
 ### Breath
 
 Whoever blows or sings has lungs. The settings button of a blown module, and the **Voice** button of a sung one, choose their **Breathing**:
@@ -409,8 +418,10 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 | Sarod         | Play from C3 up. Overlap two keys to slide. The skin under the bridge is Beta. Open Body for its Chikari and Tarab strings. |
 | Bansuri, Shakuhachi, Ney, Quena, Xiao, Pan Flute, Native American Flute, Concert Flute, Alto Recorder, Dizi | Hold a key and push the modulation wheel until the note leaps, then let it come back. Overlap two keys to tie them; Finger Slide sets how the fingers go. |
 | Fujara, Koncovka | Pipes without a hole: only their harmonics are there. Climb slowly from the lowest one, G2 for the Fujara and C4 for the Koncovka, and tie the notes. |
-| Clarinet, Bass Clarinet, Duduk, Crumhorn, Tenor Saxophone, Oboe, Bassoon, Shehnai | Hold a key and push the modulation wheel to blow harder. Overlap two keys to tie them. Play the Bass Clarinet and the Bassoon below C4. |
-| Cave Duduk, Midnight Clarinet | Two reeds that go lower than their families. Play them below C3, slowly. |
+| Clarinet, Bass Clarinet, Crumhorn, Tenor Saxophone, Oboe, Bassoon, Shehnai | Hold a key and push the modulation wheel to blow harder. Overlap two keys to tie them. Play the Bass Clarinet and the Bassoon below C4. |
+| Midnight Clarinet | A reed that goes lower than its family. Play it below C3, slowly. |
+| Duduk, Shehnai and Sur, Cave Duduk | Play the melody: a second player enters under it with the first note, and leaves after the last. Its key is C1. Play the Cave Duduk below C3. |
+| Highland Bagpipe, Uilleann Pipes, Launeddas | The drones start with the melody. C1, D1 and E1 stop each of them, or start them before anything is played. |
 | Storm Flute, Giant Bamboo, Ice Flute, Paper Flute | Flutes that nobody has carved. Open the Blow page: all that makes them is there. Play Giant Bamboo and Paper Flute below C4. |
 | Sitar and Tabla | The left hand drums below C3, the right hand plays the sitar from C3 up. Start transport and a tanpura joins them. |
 | Manjira       | The small cymbals that keep time beside a sitar. Hold the key to let them ring, release to close them.                                                        |
@@ -502,6 +513,7 @@ A folder is a subject, and a subject has the same name everywhere: the room is `
 | `piano` | hammers, dampers, soundboard |
 | `drums` | heads, shells, snares, jingles, the hand that strikes |
 | `winds` | flutes, and how a voice is solved |
+| `drones` | the notes a module holds under a melody, and what starts them |
 | `player` | the one who plays: lungs, mouth, nose; `player/voice` for the vocal folds |
 | `room` | reflections, reverberation; `room/absorption`, and `room/keys` for a room that changes with the key |
 | `feel` | how the instrument listens: ears, energy, pulse, figures, pace; `feel/answer` is what it plays in return |

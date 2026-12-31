@@ -38,6 +38,7 @@ namespace
 	constexpr float BEYOND = 2.5f;	  // px, of the mark of a note out of sight
 	constexpr float GOOD_ROW = 15.0f, LINED_ROW = 7.0f; // px, the least for a line under each
 	constexpr float PLAYED = 0.55f, BLACK_ROW = 0.55f, ROW_LINE = 0.13f, OCTAVE_LINE = 0.45f; // opacity
+	constexpr float DRONE_ROW = 0.24f, DRONE_LINE = 0.45f;
 	constexpr float ATTACK_RADIUS = 3.2f, TRAIL_SHARE = 0.32f, TRAIL_INSET = 12.0f, WORD_ROOM = 40.0f, LEAST_SWAY = 12.0f, THIN = 1.4f, THICK = 4.6f; // px: how far a wave goes at the least at full width, how thick its body is at the pins and between them
 	constexpr double WORD_AFTER = 1500.0; // ms of rest between two strokes before a word says so
 	enum MenuItem { Add = 1, Remove, Split, Cut, Copy, CopyAll, Paste, Duplicate, DuplicateAll, Delete, SelectAll, LoopSelection, ZoomSelection, Fit, Lock, Silence, HoldAll, RemoveEvent, ToGrid, AsPlayed, Event };
@@ -47,7 +48,7 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), preview(context), brushes(context, shared)
+PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), preview(context), brushes(context, shared), drones(context)
 {
 	setName("Phrase notes");
 	addAndMakeVisible(brushes);
@@ -297,6 +298,13 @@ void PhraseRoll::paintUnder(juce::Graphics &g)
 			g.setColour(juce::Colour(ui::palette().steelGrey).withAlpha(n % OCTAVE == 0 ? OCTAVE_LINE : ROW_LINE));
 			g.fillRect(row.withTop(row.getBottom() - 1.0f));
 		}
+		if (const int droner = drones.moduleOfNote(n); droner != DroneMarks::NOBODY)
+		{
+			g.setColour(ui::moduleColour(droner).withAlpha(DRONE_ROW));
+			g.fillRect(row);
+			g.setColour(ui::moduleColour(droner).withAlpha(DRONE_LINE));
+			g.fillRect(row.withSizeKeepingCentre(row.getWidth(), 1.0f));
+		}
 		if (pointed && *pointed == n)
 		{
 			g.setColour(juce::Colour(ui::palette().warmWhite).withAlpha(0.05f));
@@ -307,6 +315,8 @@ void PhraseRoll::paintUnder(juce::Graphics &g)
 
 void PhraseRoll::movePlayhead()
 {
+	if (drones.moved())
+		repaint();
 	PhraseBoard::movePlayhead();
 	brushes.showTool();
 	if (const auto stamp = keeper.shown(sheet.getTrack()).stamp; std::exchange(drawnTurn, stamp) != stamp)

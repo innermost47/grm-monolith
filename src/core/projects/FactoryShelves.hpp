@@ -9,7 +9,7 @@ namespace instrument::factoryShelves
 	{
 		const char *name, *category;
 	};
-	inline constexpr const char *START = "Start", *TOGETHER = "Together", *STRINGS = "Strings", *WINDS = "Winds", *DRUMS = "Drums", *BELLS = "Bells", *VOICES = "Voices", *BY_ONE = "Played together";
+	inline constexpr const char *START = "Start", *TOGETHER = "Together", *STRINGS = "Strings", *WINDS = "Winds", *DRONES = "Drones", *DRUMS = "Drums", *BELLS = "Bells", *VOICES = "Voices", *BY_ONE = "Played together";
 	inline constexpr Place PLACES[] = {
 		{"Sitar and Tabla", TOGETHER},
 		{"Sitar", STRINGS},
@@ -36,14 +36,18 @@ namespace instrument::factoryShelves
 		{"Paper Flute", WINDS},
 		{"Clarinet", WINDS},
 		{"Bass Clarinet", WINDS},
-		{"Duduk", WINDS},
 		{"Crumhorn", WINDS},
 		{"Tenor Saxophone", WINDS},
 		{"Oboe", WINDS},
 		{"Bassoon", WINDS},
 		{"Shehnai", WINDS},
-		{"Cave Duduk", WINDS},
 		{"Midnight Clarinet", WINDS},
+		{"Duduk", DRONES},
+		{"Highland Bagpipe", DRONES},
+		{"Uilleann Pipes", DRONES},
+		{"Launeddas", DRONES},
+		{"Shehnai and Sur", DRONES},
+		{"Cave Duduk", DRONES},
 		{"Tabla", DRUMS},
 		{"Djembe", DRUMS},
 		{"Darbouka", DRUMS},

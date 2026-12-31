@@ -3,12 +3,15 @@
 #include "support/measure/ChangeJudge.h"
 #include <algorithm>
 #include <cstdio>
+#include <optional>
+#include "core/drones/DroneConstants.hpp"
 
 namespace grmtest
 {
 	namespace
 	{
 		using namespace instrument;
+		constexpr float SILENT = -60.0f; // dB, a fader brought down
 
 		// What is louder than its limit and is no fault: each with its reason, and as few as can be. Whatever is not here has to be quiet.
 		struct Known
@@ -76,6 +79,29 @@ namespace grmtest
 		}
 	}
 
+	namespace
+	{
+		constexpr const char *PREFIXES[] = {"m1_", "m2_", "m3_", "m4_"};
+
+		// A module that holds drones and becomes another instrument lets them go, and whoever plays it enters again with the new one: that
+		// is a stroke, as any entrance is, and is heard against the same entrance by itself. The scene in which it does, the others silent.
+		std::optional<Settings> enters(const Settings &from, const Settings &to)
+		{
+			for (const std::string prefix : PREFIXES)
+			{
+				const auto changed = [&](const char *id) { return from.get(prefix + id, 0.0f) != to.get(prefix + id, 0.0f); };
+				if (to.get(prefix + drones::ON_ID, 0.0f) < 0.5f || !(changed("exciter") || changed("geom")))
+					continue;
+				auto alone = to;
+				for (const std::string other : PREFIXES)
+					if (other != prefix)
+						alone.values[other + "gain"] = SILENT;
+				return alone;
+			}
+			return std::nullopt;
+		}
+	}
+
 	double ChangeJudge::allowed(const std::string &what)
 	{
 		for (const auto &one : KNOWN)
@@ -117,6 +143,13 @@ namespace grmtest
 			top = std::max(top, ChangeStage::peak(steady, PAST_ATTACK, LASTS));
 			found = fault();
 		};
+		if (const auto entrance = enters(scene.sound, steps.back()); entrance && found.heard())
+		{
+			const auto entered = ChangeStage::play(*entrance, {}, AT, every, LASTS, scene.playing);
+			bends = std::max(bends, ChangeStage::bend(entered, 0.0, LASTS));
+			top = std::max(top, ChangeStage::peak(entered, 0.0, LASTS));
+			found = fault();
+		}
 		for (auto step = steps.rbegin(); step != steps.rend() && found.heard(); ++step)
 			isHow(*step);
 		for (std::size_t i = steps.size(); i-- > 0;)
