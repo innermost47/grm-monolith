@@ -7,6 +7,7 @@
 #include "core/modules/ModuleInstrument.h"
 #include "core/modules/ModulePower.hpp"
 #include "core/winds/MouthConstants.hpp"
+#include "core/winds/VocalConstants.hpp"
 #include "core/modules/ParameterRegistry.h"
 #include "light/WellLight.h"
 #include "models/bodies/ExciterType.hpp"
@@ -42,6 +43,9 @@ void BodyMotion::read()
 	now.listen = share("pickup");
 	for (std::size_t i = 0; i < now.organs.size(); ++i)
 		now.organs[i] = share(instrument::mouth::ORGANS[i].id);
+	const bool sings = juce::roundToInt(choice("exciter")) == instrument::ExciterVoice && juce::roundToInt(choice(instrument::vocal::STYLE_ID)) != instrument::vocal::Legacy;
+	now.ring = sings ? share(instrument::vocal::RING_ID) : 0.0f;
+	now.folds = sings ? share(instrument::vocal::FOLDS_ID) : 0.5f;
 	now.struck = instrument::isImpulsive(juce::roundToInt(choice("exciter")));
 	now.colour = ui::moduleColour(module);
 	readTable();

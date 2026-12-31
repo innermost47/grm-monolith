@@ -8,8 +8,13 @@ namespace instrument
 	void SustainEnvelope::start(double attackSeconds, double releaseSeconds, double sampleRate)
 	{
 		attackStep = 1.0 / std::max(1.0, attackSeconds * sampleRate);
-		releaseStep = 1.0 / std::max(1.0, releaseSeconds * sampleRate);
+		fadeIn(releaseSeconds, sampleRate);
 		rising = true;
+	}
+
+	void SustainEnvelope::fadeIn(double releaseSeconds, double sampleRate)
+	{
+		releaseStep = 1.0 / std::max(1.0, releaseSeconds * sampleRate);
 	}
 
 	void SustainEnvelope::release()

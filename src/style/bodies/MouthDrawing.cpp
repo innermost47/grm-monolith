@@ -18,7 +18,8 @@ void bodies::drawMouth(BodySketch &s)
 	{
 		const float mouth = 13.0f * o[Jaw] * juce::jmax(0.0f, u - 0.5f) * 2.0f, throat = u < 0.5f ? 7.0f * (1.0f - o[Tongue] * 0.4f) : 3.0f;
 		const float hump = std::exp(-juce::square((u - narrow) / 0.13f)), lips = u > 0.9f ? 0.12f + 1.13f * o[Lips] : 1.0f;
-		return juce::jmax(1.5f, (8.0f + mouth + throat) * (1.0f - 0.82f * o[Height] * hump) * lips * (1.0f + 0.04f * ripple * sway(s.pose, 9.0f, -8.0f * u)));
+		const float tube = 1.0f - 0.7f * s.pose.ring * juce::jlimit(0.0f, 1.0f, (0.2f - u) / 0.06f);
+		return juce::jmax(1.5f, (8.0f + mouth + throat) * (1.0f - 0.82f * o[Height] * hump) * lips * tube * (1.0f + 0.04f * ripple * sway(s.pose, 9.0f, -8.0f * u)));
 	};
 	const juce::Colour face(0xffC9BFB2);
 	Path profile;
@@ -42,7 +43,8 @@ void bodies::drawMouth(BodySketch &s)
 	nose.quadraticTo(150.0f, 28.0f, 212.0f, 50.0f);
 	s.line(nose, 1.5f + 7.0f * o[Velum], 0.25f + 0.5f * o[Velum]);
 	const float folds = 150.0f - 10.0f * o[Larynx];
-	s.line(segment({82.0f, folds}, {110.0f, folds - 6.0f + 4.0f * s.pose.energy * sway(s.pose, 12.0f)}), 3.0f, 1.0f, BONE);
+	const float reach = 14.0f * std::exp2(s.pose.folds - 0.5f);
+	s.line(segment({96.0f - reach, folds}, {96.0f + reach, folds - 6.0f + 4.0f * s.pose.energy * sway(s.pose, 12.0f)}), 3.0f, 1.0f, BONE);
 	const auto id = [](int organ) { return instrument::mouth::ORGANS[organ].id; };
 	const auto hump = along(narrow);
 	s.hold({hump.x + 4.0f, hump.y + open(narrow) + 8.0f}, id(Tongue), 60.0f, id(Height), -60.0f);

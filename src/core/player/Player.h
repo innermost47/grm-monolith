@@ -29,7 +29,7 @@ namespace instrument
 		// See Larynx.
 		void shape(const AirwayModes &tract, double velum = 0.0) { larynx.shape(tract, velum); }
 		// See Larynx. `breath` is counted against the least that makes a voice.
-		void sing(double hz, double breath, double gap, double leak);
+		void sing(double hz, double breath, double gap, double leak, double size = 1.0);
 		void constrict(double rate, double apart) { larynx.constrict(rate, apart); }
 		double sung(double bend, double support); // the flow into the mouth, m^3/s
 		const HeadAirways &head() const { return larynx.above(); }

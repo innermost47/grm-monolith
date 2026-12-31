@@ -43,6 +43,16 @@ namespace instrument
 			return woman;
 		}
 
+		// The tube above the folds, to that share of its section.
+		void narrow(AirwayShape &shape, double share)
+		{
+			for (int i = 0; i < AIRWAY_SECTIONS; ++i)
+			{
+				const double inside = std::clamp(0.5 + (EPILARYNX - (i + 0.5) * shape.step) / TUBE_EDGE, 0.0, 1.0);
+				shape.area[i] *= 1.0 + inside * (share - 1.0);
+			}
+		}
+
 		void resize(AirwayShape &shape, double length, double area)
 		{
 			shape.step *= length;
@@ -85,6 +95,8 @@ namespace instrument
 			const double x = (i + 0.5) * step;
 			shape.area[i] = areaOf(interpolated(width, x < throat + sunk ? x / (throat + sunk) * VELUM_PLACE : (x - sunk) / SECTION));
 		}
+		if (g.ring > 0.0)
+			narrow(shape, std::pow(NARROWEST_TUBE, g.ring));
 		if (person != SingerMan)
 			shape = womans(shape);
 		if (person == SingerChild)

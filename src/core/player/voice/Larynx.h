@@ -20,8 +20,8 @@ namespace instrument
 		// The mouth as it now stands, and the soft palate open by so much (m^2).
 		void shape(const AirwayModes &tract, double velum = 0.0);
 		// How the note is sung: the pitch aimed at (Hz), half the gap left behind the folds (m) and the leak between the
-		// arytenoids (m^2).
-		void sing(double hz, double gap, double leak);
+		// arytenoids (m^2). `size`: that of the folds, over what the person was born with.
+		void sing(double hz, double gap, double leak, double size = 1.0);
 		double threshold() const; // Pa, the least that makes a voice on that note
 		// The ventricular folds, above the vocal ones, brought near the airway: `rate` is their own frequency against the
 		// note's (0: they stay apart), `apart` half the distance left between them (m).
@@ -44,7 +44,7 @@ namespace instrument
 		AirwayLoad windpipe;
 		VocalFolds folds, ventricular;
 		bool constricted = false, fresh = true; // nothing has been sung since start(): the throat takes its shape at once
-		double note = 0.0, behind = 0.0, aside = 0.0;
+		double note = 0.0, behind = 0.0, aside = 0.0, large = 1.0;
 		double squeeze = 0.0, squeezing = 0.0; // m, half of what is left between the ventricular folds, and where they go
 		double opening = 0.0, leaking = 0.0;   // m^2, the same for the leak
 		double tension = 1.0; // of the folds' own frequency, to reach the note

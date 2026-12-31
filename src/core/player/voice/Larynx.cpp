@@ -56,12 +56,13 @@ namespace instrument
 
 	void Larynx::shape(const AirwayModes &tract, double velum) { head.tune(tract, who, velum, 1.0 / dt); }
 
-	void Larynx::sing(double hz, double gap, double leak)
+	void Larynx::sing(double hz, double gap, double leak, double size)
 	{
-		if (hz != note)
+		if (hz != note || size != large)
 		{
-			folds.hold(FoldMuscles::reach(physique::PEOPLE[who].folds, hz));
+			folds.hold(FoldMuscles::reach(physique::PEOPLE[who].folds.times(size), hz));
 			note = hz;
+			large = size;
 		}
 		behind = gap;
 		leaking = leak;
@@ -73,7 +74,7 @@ namespace instrument
 
 	double Larynx::threshold() const
 	{
-		const double height = note / physique::PEOPLE[who].speechHz;
+		const double height = note * large / physique::PEOPLE[who].speechHz; // larger folds speak lower, as a longer string
 		return THRESHOLD + THRESHOLD_RISE * std::min(height * height, THRESHOLD_LIMIT);
 	}
 
@@ -114,7 +115,7 @@ namespace instrument
 		squeeze += moved * (squeezing - squeeze);
 		constricted = constricted && (squeezing < APART || squeeze < LET_GO * APART);
 		fresh = false;
-		const double away = aside * WIDE_OPEN * physique::PEOPLE[who].folds.length;
+		const double away = aside * WIDE_OPEN * physique::PEOPLE[who].folds.length * large;
 		folds.adduct(0.0, behind + away);
 		ventricular.adduct(squeeze, away);
 		const double area = std::max(folds.area() + opening, SMALLEST_OPENING);

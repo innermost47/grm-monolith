@@ -56,7 +56,7 @@ namespace instrument
 		{
 			static const std::map<std::string, std::string> m = {{"pos", "position"}, {flutes::LIPS_ID, "lips"}, {LIPS_VOWEL_ID, "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {LIPS_AMOUNT_ID, "force"},
 				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"}, {LIPS_SHUT_ID, "burst"},
-				{vocal::HARMONIC_ID, "harmonic"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
+				{vocal::HARMONIC_ID, "harmonic"}, {vocal::RING_ID, "larynx"}, {vocal::FOLDS_ID, "size"}, {vocal::FADE_ID, "breath"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
 				{mouth::ORGANS[2].id, mouth::ORGANS[2].meaning}, {mouth::ORGANS[3].id, mouth::ORGANS[3].meaning},
 				{mouth::ORGANS[4].id, mouth::ORGANS[4].meaning}, {mouth::ORGANS[5].id, mouth::ORGANS[5].meaning}};
 			return m;
@@ -148,6 +148,11 @@ namespace instrument
 		if (suffix == vocal::HARMONIC_ID)
 		{
 			v.heard = vocal && e == ExciterVoice && context.voiceStyle == vocal::Overtone;
+			return v;
+		}
+		if (suffix == vocal::RING_ID || suffix == vocal::FOLDS_ID || suffix == vocal::FADE_ID) // the drawn pulses have no folds
+		{
+			v.heard = e == ExciterVoice && (suffix == vocal::FADE_ID || context.voiceStyle != vocal::Legacy) && (suffix != vocal::RING_ID || vocal);
 			return v;
 		}
 		if (suffix.rfind(mouth::PREFIX, 0) == 0)

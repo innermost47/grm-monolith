@@ -56,6 +56,12 @@ namespace instrument::vocal
 	constexpr double AIR_LEAK[] = {0.0, 2e-7, 5e-7, 1e-6, 1.8e-6, 3e-6}; // m^2
 	constexpr const char *AIRS[] = {"Clean", "Hint of air", "Light air", "Airy", "Breathy", "Whispery"};
 	constexpr int AIR_COUNT = sizeof(AIR_LEAK) / sizeof(*AIR_LEAK);
+	// The size of the folds over the singer's own: from a woman's in a man's throat to half as large again. Smaller, a woman's or
+	// a child's no longer start to beat; larger, a man's spend half a litre of air a second. How long a voice takes to
+	// die away once the key is up; the least is about what folds take to part (Serry, Stepp & Peterson: 80 ms).
+	constexpr const char *RING_ID = "voice_ring", *FOLDS_ID = "voice_folds", *FADE_ID = "voice_fade";
+	constexpr double SMALLEST_FOLDS = 0.7, LARGEST_FOLDS = 1.5, FOLDS_SECONDS = 0.045; // x, x, time constant (estimate)
+	constexpr double SHORTEST_FADE = 0.08, LONGEST_FADE = 3.0, USUAL_FADE = 0.12; // s
 	// Continuous: between two integers the tongue sits between two partials, as when a singer glides.
 	constexpr double FIRST_PARTIAL = 4.0;
 	constexpr double LAST_PARTIAL = 16.0;

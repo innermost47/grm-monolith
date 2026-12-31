@@ -72,6 +72,7 @@ namespace instrument
 		double previousFlow = 0.0; // m^3/s, the last one, of all the singers
 		double frequency = 110.0;
 		double stretched[CHOIR_VOICES] = {110.0, 110.0, 110.0}; // Hz, what the folds of each are stretched for
+		double large = 1.0; // of the folds now, on their way to the plan's
 		double sampleRate = 48000.0;
 		double closing = 0.16;
 		double drive = 0.0;

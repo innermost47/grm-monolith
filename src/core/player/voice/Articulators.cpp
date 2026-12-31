@@ -23,7 +23,7 @@ namespace instrument
 		bool arrived(const MouthGesture &a, const MouthGesture &b)
 		{
 			return std::max({std::abs(a.jaw - b.jaw), std::abs(a.tongue - b.tongue), std::abs(a.height - b.height),
-				std::abs(a.lips - b.lips), std::abs(a.larynx - b.larynx), std::abs(a.velum - b.velum)}) < ARRIVED;
+				std::abs(a.lips - b.lips), std::abs(a.larynx - b.larynx), std::abs(a.velum - b.velum), std::abs(a.ring - b.ring)}) < ARRIVED;
 		}
 
 		// The same air spread over a longer tube.
@@ -52,6 +52,7 @@ namespace instrument
 			return gesture;
 		MouthGesture wide = anatomy::WIDE_OPEN;
 		wide.velum = gesture.velum;
+		wide.ring = gesture.ring;
 		double low = 0.0, high = 1.0;
 		for (int i = 0; i < EAR_STEPS; ++i)
 		{
@@ -62,10 +63,11 @@ namespace instrument
 		return gesture.towards(wide, willing * high);
 	}
 
-	MouthGesture Articulators::focused(double harmonic) const
+	MouthGesture Articulators::focused(double harmonic, double ring) const
 	{
 		// The second resonance falls from i to u.
-		const auto &front = anatomy::VOWEL_GESTURES[anatomy::VowelI], &back = anatomy::VOWEL_GESTURES[anatomy::VowelU];
+		auto front = anatomy::VOWEL_GESTURES[anatomy::VowelI], back = anatomy::VOWEL_GESTURES[anatomy::VowelU];
+		front.ring = back.ring = ring;
 		double low = 0.0, high = 1.0, guess = own.hz[1];
 		for (int i = 0; i < EAR_STEPS; ++i)
 		{
@@ -91,7 +93,7 @@ namespace instrument
 		lengthened = stretch;
 		if (harmonic > 0.0)
 		{
-			target = focused(note * harmonic * stretch);
+			target = focused(note * harmonic * stretch, wanted.ring);
 			target.velum = wanted.velum;
 		}
 		else

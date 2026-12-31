@@ -25,9 +25,9 @@ namespace instrument
 		shout = cry = shut = 0.0;
 	}
 
-	void Player::sing(double hz, double breath, double gap, double leak)
+	void Player::sing(double hz, double breath, double gap, double leak, double size)
 	{
-		larynx.sing(hz, gap, leak);
+		larynx.sing(hz, gap, leak, size);
 		lungs.aim(breath * larynx.threshold());
 	}
 

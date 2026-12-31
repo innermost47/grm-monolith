@@ -44,6 +44,10 @@ namespace instrument::anatomy
 	// The widest a singer opens on a high note, for the first resonance to follow it: about 900 Hz for him.
 	constexpr MouthGesture WIDE_OPEN{0.75, 0.212, 0.35, 0.95, 1.0, 0.0};
 
+	// A singer who carries over an orchestra narrows the tube above the folds until it is six times narrower than the throat:
+	// Sundberg, "Articulatory interpretation of the singing formant", JASA 55, 1974. How softly it widens again is an estimate.
+	constexpr double NARROWEST_TUBE = 1.0 / 6.0, TUBE_EDGE = 0.004; // of its section at rest, m
+
 	// The nose, from the soft palate to the nostrils: means of four people by magnetic resonance, both passages together.
 	// Dang, Honda & Suzuki, "Morphological and acoustical analysis of the nasal and the paranasal cavities", ATR report
 	// TR-H-0030, 1993, table I. The surface is many times that of a round pipe, hence its losses. The sinuses are left out.

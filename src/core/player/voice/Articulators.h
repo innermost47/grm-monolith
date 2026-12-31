@@ -25,7 +25,7 @@ namespace instrument
 	private:
 		MouthGesture asked(const BodyModuleParams &module, double note);
 		MouthGesture opened(const MouthGesture &gesture, double wanted) const;
-		MouthGesture focused(double harmonic) const;
+		MouthGesture focused(double harmonic, double ring) const;
 		void solve(const BodyModuleParams &module);
 
 		AirwayShape shape(const MouthGesture &gesture) const;

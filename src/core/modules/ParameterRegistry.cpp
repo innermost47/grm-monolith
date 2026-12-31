@@ -268,6 +268,18 @@ namespace instrument
 				p.push_back(ParamDef::Menu(ParameterRegistry::modulePrefix(i) + reeds::WHEEL_ID, "Reed Modulation Wheel", {std::begin(reeds::WHEELS), std::end(reeds::WHEELS)}, reeds::Breath));
 		}
 
+		// The body of a singer, beside the mouth.
+		void addVoice(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Float(prefix + vocal::RING_ID, "Ring", 0.0f, 100.0f, 0.0f, "%"));
+				p.push_back(ParamDef::LogFloat(prefix + vocal::FOLDS_ID, "Fold Size", toFloat(vocal::SMALLEST_FOLDS), toFloat(vocal::LARGEST_FOLDS), 1.0f, "x"));
+				p.push_back(ParamDef::LogFloat(prefix + vocal::FADE_ID, "Fade", toFloat(1e3 * vocal::SHORTEST_FADE), toFloat(1e3 * vocal::LONGEST_FADE), toFloat(1e3 * vocal::USUAL_FADE), "ms"));
+			}
+		}
+
 		// The notes a module holds under the melody of the others.
 		void addDrones(std::vector<ParamDef> &p)
 		{
@@ -778,6 +790,7 @@ namespace instrument
 			addReeds(p);
 			addReedWheels(p);
 			addDrones(p);
+			addVoice(p);
 			return p;
 		}();
 

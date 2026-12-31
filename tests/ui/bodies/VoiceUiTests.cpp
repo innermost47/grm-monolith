@@ -5,6 +5,8 @@
 #include "core/winds/MouthConstants.hpp"
 #include "core/strings/PluckConstants.hpp"
 #include "core/winds/VocalConstants.hpp"
+#include "core/winds/Vowels.h"
+#include "widgets/bodies/VowelMenu.h"
 #include "core/player/BreathConstants.hpp"
 #include "models/winds/Breathing.hpp"
 #include "models/bodies/ExciterType.hpp"
@@ -58,6 +60,28 @@ int main(int argc, char **argv)
 		flushChanges();
 		ok &= held(std::abs(state.getRawParameterValue("m1_size")->load() - vocal::TRACT_LENGTHS[who]) < 1e-3, __LINE__);
 	}
+	// A vowel turns the organs in a single step, keeps its name until one of them is turned by hand, and an overtone singer has none.
+	auto *vowel = named<VowelMenu>(editor, "m1_vowel");
+	if (!vowel)
+		return missing(__LINE__);
+	ok &= held(!vowel->isEnabled(), __LINE__);
+	set(state, "m1_voice_style", vocal::Solo);
+	flushChanges();
+	ok &= held(vowel->isEnabled() && vowel->getChoice() == 0, __LINE__);
+	constexpr int SEE = 3;
+	vowel->choose(SEE);
+	flushChanges();
+	const auto &see = Vowels::all()[SEE];
+	ok &= held(vowel->getChoice() == SEE && vowel->getPill().getChoice() == see.name && std::abs(state.getRawParameterValue("m1_mouth_height")->load() - see.gesture.height) < 1e-3, __LINE__);
+	set(state, "m1_mouth_jaw", 0.9f);
+	flushChanges();
+	ok &= held(vowel->getChoice() == Vowels::NONE && vowel->getPill().getChoice() == "As the organs stand", __LINE__);
+	for (const char *knob : {vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID})
+		ok &= held(hears(juce::String("m1_") + knob), __LINE__);
+	if (snapshots)
+		ok &= held(preview(editor, "voice-body.png"), __LINE__);
+	set(state, "m1_voice_style", vocal::Overtone);
+	flushChanges();
 	// A voice can run out of breath, or breathe in time: with the lungs, on the right.
 	ok &= held(turnTo(editor, "Breath"), __LINE__);
 	auto *breathing = control<ParamMenu>(editor, breathes);

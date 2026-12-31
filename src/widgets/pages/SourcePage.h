@@ -27,5 +27,6 @@ private:
 
 	const int exciter;
 	ParamMenu *span = nullptr, *width = nullptr, *air = nullptr, *throat = nullptr, *wheel = nullptr, *bend = nullptr;
+	juce::Component *vowel = nullptr;
 	ParamSwitch *pipes = nullptr, *natural = nullptr;
 };

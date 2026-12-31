@@ -15,6 +15,7 @@ namespace instrument
 		constexpr double SLOWEST_HZ = 30.0; // of what a mouth sends out
 		constexpr double LEAVING_SECONDS = 0.03; // for a singer to end a breath (estimate)
 		constexpr double STILL_FLOW = 2e-7;		// m^3/s, a thousandth of a sung puff
+		constexpr double SAME_FOLDS = 1e-4;
 		constexpr double SETTLING = 10.0;	// time constants of that, until the air is still: -87 dB
 	}
 
@@ -50,7 +51,7 @@ namespace instrument
 			gather();
 		}
 		update(c);
-		envelope.start(VOICE_ATTACK_SECONDS, VOICE_RELEASE_SECONDS, c.sampleRate);
+		envelope.start(VOICE_ATTACK_SECONDS, plan.fade, c.sampleRate);
 	}
 
 	void VoiceExciter::goOn()
@@ -70,6 +71,7 @@ namespace instrument
 		steadyNose -= noseFlow;
 		previousFlow = noseFlow = 0.0;
 		scaleBefore = flowScale;
+		large = plan.folds;
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
 			pitch[v].start(v, frequency, vibrato(), sampleRate);
@@ -108,6 +110,7 @@ namespace instrument
 			who = c.singer;
 			return;
 		}
+		envelope.fadeIn(c.vocal.fade, sampleRate);
 		if (leaving)
 		{
 			plan.throat = c.vocal.throat;
@@ -136,7 +139,7 @@ namespace instrument
 		const bool growl = plan.throat == vocal::Kargyraa;
 		const double soft = growl ? vocal::GROWL_BREATH_SOFT : vocal::BREATH_SOFT, loud = growl ? vocal::GROWL_BREATH_LOUD : vocal::BREATH_LOUD;
 		const double effort = (soft + (loud - soft) * c.effort()) * (plan.style == vocal::Overtone && !growl ? vocal::OVERTONE_BREATH : 1.0);
-		const double smaller = physique::smaller(who);
+		const double smaller = physique::smaller(who) * large;
 		const double gap = smaller * vocal::GAP_BREATHY * std::pow(vocal::GAP_PRESSED / vocal::GAP_BREATHY, hardness);
 		const auto &squeeze = vocal::SQUEEZES[plan.throat];
 		for (int v = 0; v < section(); ++v)
@@ -145,7 +148,7 @@ namespace instrument
 			singers[v].breathe(c.breathing, c.bars, false);
 			singers[v].shape(c.mouth, c.velum);
 			stretched[v] = pitch[v].muscles();
-			singers[v].sing(stretched[v], effort, gap, plan.leak);
+			singers[v].sing(stretched[v], effort, gap, plan.leak, large);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
 		}
 	}
@@ -194,6 +197,8 @@ namespace instrument
 	{
 		presence = leaving || coming ? std::max(0.0, presence - 1.0 / (LEAVING_SECONDS * sampleRate)) : std::min(1.0, presence + 1.0 / (VOICE_ATTACK_SECONDS * sampleRate));
 		support *= presence;
+		if (large != plan.folds)
+			large = std::abs(large / plan.folds - 1.0) < SAME_FOLDS ? plan.folds : large + (plan.folds - large) / (vocal::FOLDS_SECONDS * sampleRate);
 		const bool choir = plan.style == vocal::Choir;
 		double flow = 0.0;
 		for (int v = 0; v < section(); ++v)

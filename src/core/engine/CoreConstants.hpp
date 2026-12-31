@@ -312,7 +312,6 @@ namespace instrument
 	constexpr double GLOTTAL_JITTER = 0.005;
 	constexpr double ASPIRATION_NOISE = 0.04;
 	constexpr double VOICE_ATTACK_SECONDS = 0.06;
-	constexpr double VOICE_RELEASE_SECONDS = 0.12;
 
 	// ---- Shake (stochastic particle collisions) ----------------------------------------------------
 	// PhISEM (Cook, "Physically Informed Sonic Modeling (PhISM)", Computer Music Journal 21(3), 1997): the

@@ -9,5 +9,7 @@ namespace instrument
 	{
 		double length, height;
 		double mucosa, ligament, muscle;
+
+		constexpr FoldAnatomy times(double size) const { return {length * size, height * size, mucosa * size, ligament * size, muscle * size}; }
 	};
 }

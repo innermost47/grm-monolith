@@ -10,6 +10,7 @@ namespace instrument
 	public:
 		void start(double attackSeconds, double releaseSeconds, double sampleRate);
 		void release();
+		void fadeIn(double releaseSeconds, double sampleRate); // from now on, also while it dies away
 		void stop();
 		double next();
 		bool isReleasing() const { return !rising && gain < 1.0; }
