@@ -33,6 +33,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	{
 		project = std::make_unique<ProjectFlow>(alone->project, [this](std::unique_ptr<Modal> shown) { presentDialog(std::move(shown)); });
 		project->onChange = [this] { sessionChanged(); };
+		alone->computer.isDown = [](int code) { return juce::KeyPress::isKeyCurrentlyDown(code); };
 	}
 	buildDesk();
 	setSize(Desk::WIDTH, Desk::HEIGHT);
@@ -45,6 +46,8 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 
 GrmMonolithPluginEditor::~GrmMonolithPluginEditor()
 {
+	if (auto *alone = processor.standalone())
+		alone->computer.silence();
 	StepEditor::close(*this);
 	dress();
 	if (sizePreference != juce::File{} && getLocalBounds() != initialSize && getWidth() >= MIN_WINDOW_WIDTH && getHeight() >= MIN_WINDOW_HEIGHT)
@@ -133,6 +136,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 		desk->followSession();
 	syncFullScreen();
 	processor.followRolls(); // before anybody draws them
+	followLetters();
 	const auto &data = processor.getSequencerData();
 	gestures.advance(elapsed, data.displayedTempo(), data.grid().barQuarters());
 	processor.followTake();
@@ -177,6 +181,8 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 			project->save();
 		return true;
 	}
+	if (playLetter(key))
+		return true;
 	if (home)
 		return home->keyPressed(key);
 	const bool redo = key == juce::KeyPress('Y', command, 0) || key == juce::KeyPress('Z', command | juce::ModifierKeys::shiftModifier, 0);
@@ -189,6 +195,37 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 	if (visit && visit->keyPressed(key))
 		return true;
 	return !host && key == juce::KeyPress::spaceKey && desk->togglePlay();
+}
+
+// The views had it first: only a letter nobody wanted comes here.
+bool GrmMonolithPluginEditor::playLetter(const juce::KeyPress &key)
+{
+	auto *alone = processor.standalone();
+	const auto mods = key.getModifiers();
+	return alone != nullptr && !mods.isCommandDown() && !mods.isCtrlDown() && !mods.isAltDown() && context.letters.taken() == nullptr && alone->computer.press(key.getKeyCode());
+}
+
+bool GrmMonolithPluginEditor::keyStateChanged(bool)
+{
+	followLetters();
+	return false;
+}
+
+// A key that comes up while another window has the keyboard is told to nobody: each frame looks.
+void GrmMonolithPluginEditor::followLetters()
+{
+	auto *alone = processor.standalone();
+	if (alone == nullptr)
+		return;
+	auto &routes = processor.midiRoutes();
+	if (std::exchange(knownRoutes, routes.version()) != routes.version()) // a session comes with the controllers its modules listen to
+		for (int m = 0; m < instrument::NUM_MODULES; ++m)
+			if (routes.devicesOf(m).contains(instrument::ComputerKeys::device()))
+				alone->computer.turn(true);
+	if (context.letters.taken() != nullptr || (dialog && !dialog->isDismissed()))
+		alone->computer.silence();
+	else
+		alone->computer.follow();
 }
 
 bool GrmMonolithPluginEditor::isFullScreen() const

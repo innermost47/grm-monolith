@@ -471,11 +471,14 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/bodies/BreathPanel.cpp
     src/widgets/shell/Desk.cpp
     src/core/midi/ControllerInputs.cpp
+    src/core/midi/ComputerKeys.cpp
+    src/core/midi/KeyPlaces.cpp
     src/widgets/gestures/CurveRack.cpp
     src/widgets/gestures/CurveShapes.cpp
     src/widgets/sequencer/ClipTools.cpp
     src/widgets/sequencer/steps/StepSheet.cpp
     src/widgets/keys/ControllerMenu.cpp
+    src/widgets/keys/ComputerKeysPill.cpp
     src/widgets/keys/LastKeyLabel.cpp
     src/widgets/keys/MidiRouteChoice.cpp
     src/widgets/shell/Deletion.cpp

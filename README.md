@@ -229,6 +229,14 @@ On the **Lips** exciter, the wheels do what a player does, and the **Lips** page
 
 **Aftertouch**, of the whole keyboard or of one key, presses harder on bowed, blown, sung and shaken notes.
 
+### Playing with the computer keyboard
+
+In the standalone application, the keyboard of the computer is a controller like the others. On the **Keys** page of a module, open **Controllers** and pick **Computer keyboard**. The middle row of letters plays the white keys, the row above it the black ones: `Q S D F…` and `Z E T Y…` on an AZERTY keyboard, `A S D F…` and `W E T Y…` on a QWERTY one. The place of a key counts, not its letter.
+
+The first two keys of the bottom row move it by an octave, the next two play softer or harder. The keyboard drawn at the bottom of the window wears the letters on its keys. The button above it says where they play, turns them off, and chooses the letters printed on the keys.
+
+A view that already uses letters keeps them: the Paint roll and its brushes, the editor of a take, a name being typed. The letters then turn pale, and the button says who has them. In a DAW, the letters belong to the DAW.
+
 ### Splitting the keyboard
 
 The settings button at the top of each module sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.

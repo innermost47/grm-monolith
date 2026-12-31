@@ -30,6 +30,7 @@ public:
 	void resized() override;
 	// The Standalone's space bar plays and stops, as in a DAW (the editor takes the keyboard there only).
 	bool keyPressed(const juce::KeyPress &key) override;
+	bool keyStateChanged(bool isKeyDown) override;
 	void parentHierarchyChanged() override;
 	void mouseEnter(const juce::MouseEvent &) override { dress(); }
 	void toggleFullScreen();
@@ -58,6 +59,8 @@ private:
 
 	void dress(); // this window's look, before anything of it is drawn: another instance may have worn its own
 	void buildDesk();
+	bool playLetter(const juce::KeyPress &key); // of the computer's keyboard
+	void followLetters();
 	void refreshDialog();
 	void readSizePreference();
 	void showMidiLearnMenu(const juce::String &parameterId, juce::Component *target);
@@ -84,6 +87,7 @@ private:
 	std::unique_ptr<Visit> visit, retiredVisit;
 	std::unique_ptr<Modal> dialog, retiredDialog; // the dialog shown; one closed, freed at the next frame
 	bool welcomed = false, projectChanged = false;
+	int knownRoutes = -1;
 	juce::SharedResourcePointer<UpdateChecker> updates;
 	juce::Component tips; // over everything: a tip grows with the window, and keeps its size in a small one
 	juce::TooltipWindow tooltipWindow{&tips, TOOLTIP_DELAY_MS};

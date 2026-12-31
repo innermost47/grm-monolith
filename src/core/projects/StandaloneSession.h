@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <juce_audio_devices/juce_audio_devices.h>
+#include "core/midi/ComputerKeys.h"
 #include "core/midi/ControllerInputs.h"
 #include "core/midi/MidiSync.h"
 #include "core/midi/LinkClock.h"
@@ -18,7 +19,8 @@ namespace instrument
 	{
 		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings,
 						  SequencerData &sequence, std::unique_ptr<LinkClock> clock)
-			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes), sync(itsSettings), project(processor, itsSettings),
+			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes),
+			  computer(itsSettings, [this](const juce::MidiMessage &message) { controllers.receive(ComputerKeys::device().id, message); }), sync(itsSettings), project(processor, itsSettings),
 			  link(std::move(clock)), recorder(itsSettings), exporter(itsSettings), editing(takes, exporter, itsSettings), data(sequence)
 		{
 			if (link)
@@ -51,6 +53,7 @@ namespace instrument
 		juce::AudioDeviceManager &devices;
 		juce::PropertySet &settings;
 		ControllerInputs controllers;
+		ComputerKeys computer;
 		MidiSync sync;
 		ProjectManager project;
 		std::unique_ptr<LinkClock> link;

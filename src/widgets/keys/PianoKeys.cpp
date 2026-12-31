@@ -12,7 +12,7 @@
 namespace
 {
 	constexpr float CORNER = 3.0f, SILENT = 0.45f; // of the brightness of a key that plays nothing
-	constexpr float TAB = 5.0f, TAB_LOW = 6.0f, TAB_ASIDE = 0.2f, NAME_ROOM = 14.0f; // px, and of the width: the tab of a drone
+	constexpr float TAB = 5.0f, TAB_LOW = 6.0f, TAB_ASIDE = 0.2f, NAME_ROOM = 14.0f, LETTER = 13.0f; // px, and of the width: the tab of a drone
 	constexpr const char *KEYBOARD_ID = "keyboard", *BODY_ID = "geom";
 }
 
@@ -58,6 +58,7 @@ void PianoKeys::frame(double)
 	bool changed = heard.moved() || starts;
 	if (changed)
 		listen();
+	changed |= lettersMoved();
 	std::array<int, 128> now;
 	now.fill(-1);
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
@@ -67,6 +68,31 @@ void PianoKeys::frame(double)
 	changed |= std::exchange(lit, now) != now;
 	if (changed)
 		repaint();
+}
+
+bool PianoKeys::lettersMoved()
+{
+	const auto *alone = ui.processor.standalone();
+	if (alone == nullptr)
+		return false;
+	const bool free = ui.letters.taken() == nullptr;
+	const bool other = std::exchange(letters, alone->computer.version()) != alone->computer.version();
+	return (std::exchange(lettersFree, free) != free) || other;
+}
+
+// The letter of the computer that plays it, faint while a view keeps the letters for itself.
+void PianoKeys::paintLetter(juce::Graphics &g, int note, juce::Rectangle<float> key) const
+{
+	const auto *alone = ui.processor.standalone();
+	const auto letter = alone != nullptr ? alone->computer.letterOf(note) : 0;
+	if (letter == 0)
+		return;
+	const bool black = PianoLayout::isBlack(note);
+	const auto &p = ui::palette();
+	g.setColour((black ? juce::Colour(p.gold) : juce::Colour(p.obsidian)).withAlpha(lettersFree ? 1.0f : 0.3f));
+	g.setFont(juce::FontOptions(LETTER, juce::Font::bold));
+	const float low = black ? 3.0f : note % instrument::OCTAVE_SEMITONES == 0 ? NAME_ROOM + 5.0f : 5.0f;
+	g.drawText(juce::String::charToString(letter).toUpperCase(), key.withTrimmedBottom(low).removeFromBottom(LETTER + 1.0f), juce::Justification::centred, false);
 }
 
 int PianoKeys::keyAt(juce::Point<float> position) const
@@ -109,6 +135,7 @@ void PianoKeys::paint(juce::Graphics &g)
 				g.setFont(juce::FontOptions(12.0f));
 				g.drawFittedText(juce::String(instrument::Tuning::noteName(note)), key.withTop(key.getBottom() - 17.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
 			}
+			paintLetter(g, note, key);
 		}
 }
 

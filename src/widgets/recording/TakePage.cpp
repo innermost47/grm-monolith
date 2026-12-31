@@ -14,7 +14,7 @@ namespace
 
 using instrument::TakeAct;
 
-TakePage::TakePage(UiContext &context, instrument::TakeSession &session) : ui(context), take(session), overview(session), canvas(session), tools(session), finish(session)
+TakePage::TakePage(UiContext &context, instrument::TakeSession &session) : ui(context), take(session), letters(context.letters, "The take", [this] { return isShowing(); }), overview(session), canvas(session), tools(session), finish(session)
 {
 	setName("Take editor");
 	setTitle("Take editor");

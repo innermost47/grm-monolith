@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <memory>
+#include "widgets/keys/ComputerKeysPill.h"
 #include "widgets/shell/DockedPanel.h"
 #include "widgets/keys/KeyRanges.h"
 #include "widgets/keys/KeyRangeSettings.h"
@@ -38,6 +39,7 @@ private:
 	RoomKeyLayoutMenu layouts; // of the distances
 	ModuleTabs letters;
 	ParamSwitch moves; // the keys move the modules
+	std::unique_ptr<ComputerKeysPill> computer; // in the Standalone
 	PianoKeys keys;
 	KeyRanges ranges;
 	RoomKeyView distances;

@@ -30,6 +30,8 @@ private:
 	int keyAt(juce::Point<float> position) const;
 	void press(int note, float velocity);
 	void listen(); // which keys play something
+	bool lettersMoved(); // those of the computer, or who has them
+	void paintLetter(juce::Graphics &g, int note, juce::Rectangle<float> key) const;
 
 	UiContext &ui;
 	PianoLayout layout;
@@ -38,4 +40,6 @@ private:
 	std::array<int, 128> lit;	   // the module that sounds each key, -1 for none
 	std::array<bool, 128> answered{}; // by a module at least
 	HeldKey hand;
+	int letters = -1; // as they were painted
+	bool lettersFree = true;
 };

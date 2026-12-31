@@ -53,6 +53,7 @@ PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : 
 {
 	setName("Phrase notes");
 	addAndMakeVisible(brushes);
+	brushes.inLane = !ruled;
 	addChildComponent(fluteTools);
 	fluteTools.onFold = [this] { foldRows(); };
 	brushes.zoom = [this](double factor) { zoomPitch(factor, frame.area.getCentreY()); };

@@ -15,6 +15,7 @@
 #include "models/bodies/ModuleGeom.hpp"
 #include "models/strings/StringSet.hpp"
 #include "models/midi/Voicing.hpp"
+#include "widgets/keys/ComputerKeysPill.h"
 #include "widgets/keys/ControllerMenu.h"
 
 KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m)
@@ -22,7 +23,10 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	using namespace instrument;
 	section("Played by");
 	if (context.processor.standalone() != nullptr)
+	{
 		menu(std::make_unique<ControllerMenu>(context, m), "Controllers", "The controllers that play this module: one, several, or every one");
+		menu(std::make_unique<ComputerKeysPill>(context), "Computer keyboard", "Where the letters of the computer play, and how hard. The middle row is the white keys of a piano, the one over it the black ones.");
+	}
 	menu(midiroute::CHANNEL_ID, "MIDI channel", "This module only hears what is played on this channel. In a DAW, each track can have its own.");
 	toggle("keytrack", "Follows the notes", "Its body is tuned to each key; off, every key plays the body as it is");
 	toggle("keyboard", "Keyboard", "The keys of the keyboard play it");

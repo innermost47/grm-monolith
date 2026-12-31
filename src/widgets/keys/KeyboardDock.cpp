@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/keys/KeyboardDock.h"
+#include "PluginProcessor.h"
 #include "models/window/ui.hpp"
 
 namespace
@@ -29,6 +30,8 @@ KeyboardDock::KeyboardDock(UiContext &context)
 	moves.getButton().setTooltip("The keys move the modules in the room, along these curves");
 	for (auto *part : std::initializer_list<juce::Component *>{&subject, &layouts, &letters, &moves, &keys, &ranges, &distances})
 		addAndMakeVisible(part);
+	if (ui.processor.standalone() != nullptr)
+		addAndMakeVisible(*(computer = std::make_unique<ComputerKeysPill>(ui, "computer_keys_dock")));
 	refresh();
 	ui.frames.add(this);
 }
@@ -55,6 +58,8 @@ void KeyboardDock::refresh()
 	ranges.setVisible(!shownDistance);
 	distances.setVisible(shownDistance);
 	moves.setVisible(shownDistance);
+	if (computer != nullptr)
+		computer->setVisible(!shownDistance);
 	layouts.setVisible(shownDistance);
 	resized();
 }
@@ -73,6 +78,8 @@ void KeyboardDock::resized()
 	auto line = side.removeFromTop(LINE);
 	letters.setBounds(line.removeFromLeft(instrument::NUM_MODULES * LETTER));
 	moves.setBounds(line.withTrimmedLeft(2 * GAP));
+	if (computer != nullptr)
+		computer->setBounds(line.withTrimmedLeft(GAP));
 	side.removeFromTop(GAP);
 	for (auto *shown : std::initializer_list<juce::Component *>{range.get(), distance.get()})
 		if (shown != nullptr)

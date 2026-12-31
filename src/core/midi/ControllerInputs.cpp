@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/midi/ControllerInputs.h"
 #include <algorithm>
+#include "core/midi/ComputerKeys.h"
 
 namespace instrument
 {
@@ -19,7 +20,7 @@ namespace instrument
 
 	juce::Array<MidiDevice> ControllerInputs::plugged()
 	{
-		juce::Array<MidiDevice> found;
+		juce::Array<MidiDevice> found{ComputerKeys::device()}; // it is always there
 		for (const auto &one : juce::MidiInput::getAvailableDevices())
 			found.add({one.identifier, one.name});
 		return found;

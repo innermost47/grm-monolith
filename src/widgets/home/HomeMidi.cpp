@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/home/HomeMidi.h"
+#include "widgets/keys/ComputerKeysPill.h"
 #include "widgets/shell/Deletion.h"
 #include "widgets/keys/LastKeyLabel.h"
 #include "widgets/keys/MidiRouteChoice.h"
@@ -55,6 +56,7 @@ void HomeMidi::refresh()
 		say("Each module answers the tracks of the DAW that play on its channel.");
 	if (auto *alone = processor.standalone())
 	{
+		place(instrument::ComputerKeys::device().name, std::make_unique<ComputerKeysPill>(ui));
 		const auto inputs = juce::MidiInput::getAvailableDevices();
 		for (const auto &input : inputs)
 			toggle(input.name, alone->devices.isMidiInputDeviceEnabled(input.identifier), [&devices = alone->devices, id = input.identifier](bool on) { devices.setMidiInputDeviceEnabled(id, on); });

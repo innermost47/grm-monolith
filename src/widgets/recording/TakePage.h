@@ -31,6 +31,7 @@ private:
 
 	UiContext &ui;
 	instrument::TakeSession &take;
+	const LetterOwners::Owner letters;
 	juce::Label name, length;
 	juce::TextButton folder{"Show in folder"};
 	IconButton bin{ui::IconId::trash, "Delete this take"}, cross{ui::IconId::cross, "Close the editor (Escape)"};

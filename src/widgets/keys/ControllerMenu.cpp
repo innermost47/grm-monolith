@@ -61,8 +61,13 @@ void ControllerMenu::toggle(const juce::String &id)
 			if (one.id == id && chosen.removeAllInstancesOf(one) == 0)
 			{
 				chosen.add(one);
-				if (auto *alone = ui.processor.standalone()) // one that plays a module has to be on
-					alone->devices.setMidiInputDeviceEnabled(id, true);
+				if (auto *alone = ui.processor.standalone(); alone != nullptr) // one that plays a module has to be on
+				{
+					if (one == instrument::ComputerKeys::device())
+						alone->computer.turn(true);
+					else
+						alone->devices.setMidiInputDeviceEnabled(id, true);
+				}
 			}
 	}
 	routes.choose(module, std::move(chosen));

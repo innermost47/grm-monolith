@@ -10,7 +10,7 @@
 class RollBrushBar final : public juce::Component
 {
 public:
-	RollBrushBar(UiContext &uiContext, PhraseSheet &shared) : sheet(shared), key(uiContext, "paint_")
+	RollBrushBar(UiContext &uiContext, PhraseSheet &shared) : sheet(shared), key(uiContext, "paint_"), letters(uiContext.letters, "Paint", [this] { return takesLetters(); })
 	{
 		for (auto *button : tools)
 			addAndMakeVisible(button);
@@ -90,22 +90,26 @@ public:
 				return true;
 		return false;
 	}
+	// An editor that is open keeps the letters; a lane of the sequencer has them while the hand is over it.
+	bool inLane = false;
+	bool takesLetters() const { return isShowing() && sheet.drawn().paint && (!inLane || (getParentComponent() != nullptr && getParentComponent()->isMouseOverOrDragging(true))); }
 	void showTool()
 	{
 		if (!isShowing() || !sheet.drawn().paint)
 			return;
-		const auto current = tool();
+		const bool ours = takesLetters(); // elsewhere they may be playing notes
+		const auto current = ours ? tool() : selected;
 		for (auto *button : tools)
 			button->lend(current == button->code);
-		const auto chord = intervals();
+		const auto chord = intervals(ours);
 		for (auto *button : voices)
 			button->lend((chord & (1u << (button->code - '0'))) != 0);
 	}
-	unsigned intervals() const
+	unsigned intervals(bool lent = true) const // `lent`: those of the digits held down too
 	{
 		unsigned chord = 0;
 		const auto mods = juce::ModifierKeys::getCurrentModifiers();
-		const bool borrow = !mods.isAltDown() && !mods.isCommandDown() && !mods.isCtrlDown();
+		const bool borrow = lent && !mods.isAltDown() && !mods.isCommandDown() && !mods.isCtrlDown();
 		for (auto *voice : voices)
 			if (voice->isVisible() && voice->isEnabled() && (voice->getToggleState() || (borrow && juce::KeyPress::isKeyCurrentlyDown(voice->code))))
 				chord |= 1u << (voice->code - '0');
@@ -205,6 +209,7 @@ private:
 	static constexpr double FACTOR = 1.35;
 	PhraseSheet &sheet;
 	KeyChoice key;
+	const LetterOwners::Owner letters; // each brush has its own
 	void selectTool(int code)
 	{
 		selected = code;
