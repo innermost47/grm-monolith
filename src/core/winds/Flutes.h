@@ -5,6 +5,7 @@
 #include "models/bodies/ScalingLaw.hpp"
 #include "models/midi/HandControls.hpp"
 #include "models/winds/AirAsked.hpp"
+#include "models/winds/FluteFingers.hpp"
 #include "models/winds/FluteId.hpp"
 #include "models/winds/FluteSpec.hpp"
 
@@ -22,6 +23,7 @@ namespace instrument
 		static bool natural(const BodyModuleParams &params) { return params.jet.natural && params.keytrack && is(params); }
 		static double ownNote(const BodyModuleParams &params); // Hz, of that pipe
 		static int harmonic(const BodyModuleParams &params, double hz); // the one a player aims at for that note
+		static FluteFingers fingers(const BodyModuleParams &params);	// what it gives to whoever writes for it
 		// How fast the hand makes the jet go, over what the note asks for, and how wide it opens the lips, over the usual.
 		static double push(const BodyModuleParams &params, const HandControls &hand, double velocity);
 		static double opening(const BodyModuleParams &params, const HandControls &hand, double velocity);

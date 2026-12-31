@@ -4,6 +4,7 @@
 #include "widgets/shell/Deletion.h"
 #include "PluginProcessor.h"
 #include "core/rolls/PhraseEdit.h"
+#include "core/winds/Flutes.h"
 #include "style/MenuPlace.h"
 
 using instrument::Phrase;
@@ -111,6 +112,7 @@ PhraseEditor::PhraseEditor(UiContext &context, TrackKnobs::ControlOf controls, i
 	airHead.onFold = [this] { foldAir(!airFolded()); };
 	airHead.onLock = [this](bool on) { sheet.lock(instrument::AIR_LANE, on); };
 	airHead.onFind = [this] { findBreaths(); };
+	roll.onBreath = [this] { rack.add(instrument::BREATH_LANE); };
 	roll.onPitchChange = [this] { remember(); keys.repaint(); roll.repaint(); };
 	for (auto *child : std::initializer_list<juce::Component *>{&name, &instrument, &patterns, &kind, &lock, &chords, &snap, &quantize, &loop, &lengthLabel, &length, &ghosts, &fit, &tools, &readout, &whole, &close_, &keys, &roll, &rack, &scroll})
 		addAndMakeVisible(child);
@@ -312,6 +314,8 @@ void PhraseEditor::frame(double elapsed)
 	sheet.setVoice(trackKnobs.voice());
 	sheet.refresh();
 	breathe();
+	const auto &blown = ui.processor.bodies().modules[track];
+	roll.setFlute(playing == RollKind::Flute, instrument::Flutes::fingers(blown), blown.blow.vibratoRate);
 	tools.refresh();
 	sheet.recording = ui.processor.take().isOn();
 	if (ui.view.pagesFollow.load())

@@ -14,6 +14,10 @@ namespace ui
 		juce::Rectangle<float> area;
 		double start = 0.0, end = 1.0;	// quarter notes
 		double low = 36.0, high = 61.0; // semitones at the lower and the upper edge: the row of a note goes up to the next one
+		int foldFrom = 0, foldSpan = 0; // notes stand on the rows of one stretch of `foldSpan` semitones from there on. 0: where they sound
+
+		bool folds() const { return foldSpan > 0; }
+		int shown(int note) const { return folds() ? foldFrom + ((note - foldFrom) % foldSpan + foldSpan) % foldSpan : note; } // its row
 
 		float x(double time) const { return area.getX() + static_cast<float>((time - start) / (end - start)) * area.getWidth(); }
 		double time(float px) const { return start + (end - start) * (px - area.getX()) / area.getWidth(); }
@@ -27,7 +31,7 @@ namespace ui
 		int lowest() const { return static_cast<int>(std::floor(low)); } // of the rows in sight, even cut by an edge
 		int highest() const { return static_cast<int>(std::ceil(high)) - 1; }
 		juce::Rectangle<float> row(int note) const { return {area.getX(), area.getBottom() - static_cast<float>(note + 1 - low) * rowHeight(), area.getWidth(), rowHeight()}; }
-		juce::Rectangle<float> bounds(const instrument::PhraseNote &n) const { return row(n.note).withLeft(x(n.start)).withRight(x(n.end())); }
+		juce::Rectangle<float> bounds(const instrument::PhraseNote &n) const { return row(shown(n.note)).withLeft(x(n.start)).withRight(x(n.end())); }
 		// Shows every note, and at least `span` semitones.
 		void fitNotes(const instrument::Phrase::Notes &notes, int span = 18)
 		{

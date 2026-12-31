@@ -68,11 +68,27 @@ void PhraseKeys::advance(double elapsed)
 			now.set(key);
 			return phrase.together(); // a line plays its last note alone
 		});
+	const auto &frame = roll.getFrame();
+	if (frame.folds()) // on the fingers
+	{
+		std::bitset<128> fingers;
+		for (int n = 0; n < static_cast<int>(now.size()); ++n)
+			if (now[static_cast<std::size_t>(n)] && frame.shown(n) < static_cast<int>(now.size()))
+			{
+				const auto shown = static_cast<std::size_t>(frame.shown(n));
+				fingers.set(shown);
+				again[shown] = again[shown] || again[static_cast<std::size_t>(n)];
+			}
+		now = fingers;
+	}
+	const auto light = [&](int key)
+	{
+		if (key >= 0 && key < static_cast<int>(now.size()) && frame.shown(key) < static_cast<int>(now.size()))
+			now.set(static_cast<std::size_t>(frame.shown(key)));
+	};
 	for (int voice = 0; voice < instrument::VOICE_POOL_SIZE; ++voice)
-		if (const int key = juce::roundToInt(ui.processor.roomNote(sheet.getTrack(), voice)); key >= 0 && key < static_cast<int>(now.size()))
-			now.set(static_cast<std::size_t>(key));
-	if (hand.note() >= 0)
-		now.set(static_cast<std::size_t>(hand.note()));
+		light(juce::roundToInt(ui.processor.roomNote(sheet.getTrack(), voice)));
+	light(hand.note());
 	const auto fade = [elapsed](float value, double rate)
 	{
 		const float left = value * static_cast<float>(std::exp(-rate * elapsed));
@@ -108,8 +124,10 @@ void PhraseKeys::chooseNames()
 	for (int n = 0; n < static_cast<int>(named.size()); ++n)
 		if (n % 12 == 0 || roomy(n))
 			named.set(static_cast<std::size_t>(n));
+	const auto &frame = roll.getFrame();
 	for (const auto &note : sheet.drawn().notes)
-		add(note.note);
+		if (frame.shown(note.note) < static_cast<int>(named.size()))
+			add(frame.shown(note.note));
 }
 
 void PhraseKeys::paint(juce::Graphics &g)

@@ -32,6 +32,7 @@ namespace
 {
 	constexpr float LOOP_HEIGHT = 9.0f, RULER_HEIGHT = 15.0f;
 	constexpr float VELOCITY_PIXELS = 80.0f, LEAST_VELOCITY = 0.05f;
+	constexpr int TOOLS_FROM = 90; // px, of those of a flute: after the zoom
 	constexpr double MIN_ROWS = 2.0, MAX_ROWS = 72.0, PITCHES = 128.0;
 	constexpr int LEAST_FITTED = 8, MOST_FITTED = 36, OCTAVE = 12;
 	constexpr double AROUND = 2.0;	  // semitones left beyond a note that is brought in sight
@@ -48,10 +49,12 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), preview(context), brushes(context, shared), drones(context)
+PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), fluteTools(context), preview(context), brushes(context, shared), drones(context)
 {
 	setName("Phrase notes");
 	addAndMakeVisible(brushes);
+	addChildComponent(fluteTools);
+	fluteTools.onFold = [this] { foldRows(); };
 	brushes.zoom = [this](double factor) { zoomPitch(factor, frame.area.getCentreY()); };
 	brushes.choose = [this](bool detached) { chooseBrush(detached); };
 	brushes.reading = [this](bool chronological) { readStroke(chronological); };
@@ -84,6 +87,7 @@ void PhraseRoll::resized()
 {
 	auto bounds = getLocalBounds();
 	brushes.setBounds(bounds.removeFromTop(juce::jmin(sheet.drawn().paint ? RollBrushBar::PAINT_HEIGHT : RollBrushBar::HEIGHT, getHeight() / 3)));
+	fluteTools.setBounds(TOOLS_FROM, 0, juce::jmin(fluteTools.width(), juce::jmax(0, getWidth() - TOOLS_FROM)), brushes.getHeight());
 	PhraseBoard::resized();
 	auto area = bounds.toFloat();
 	if (ruled)
@@ -132,7 +136,7 @@ void PhraseRoll::follow()
 		preview.letGo();
 		if (std::exchange(editing, false))
 			sheet.end();
-		if (const auto &view = sheet.view(); view.high > view.low) // as this phrase was left
+		if (const auto &view = sheet.view(); view.high > view.low && !frame.folds()) // as this phrase was left
 		{
 			middleAsked = 0.5 * (view.low + view.high);
 			known = notes;
@@ -150,6 +154,12 @@ void PhraseRoll::follow()
 void PhraseRoll::fitPitch()
 {
 	known = sheet.drawn().notes;
+	if (frame.folds()) // every fingering
+	{
+		frame.low = std::max(0, frame.foldFrom - 1);
+		frame.high = std::min(static_cast<int>(PITCHES), frame.foldFrom + frame.foldSpan + 1);
+		return shiftPitch(0.0);
+	}
 	frame.fitNotes(sheet.drawn().voices().notes, juce::jlimit(LEAST_FITTED, MOST_FITTED, juce::roundToInt(frame.area.getHeight() / GOOD_ROW)));
 	shiftPitch(0.0);
 }
@@ -171,7 +181,7 @@ void PhraseRoll::reveal()
 		high = std::max(high, n.note);
 	}
 	known = notes;
-	if (high < 0 || (low >= frame.low && high + 1 <= frame.high))
+	if (frame.folds() || high < 0 || (low >= frame.low && high + 1 <= frame.high))
 		return;
 	if (sheet.recording || high + 1 - low + 2.0 * AROUND > frame.rows())
 		return fitPitch();
@@ -189,7 +199,8 @@ void PhraseRoll::keepRows()
 {
 	rowAsked = frame.rowHeight();
 	middleAsked = 0.5 * (frame.low + frame.high);
-	sheet.keepRows(frame.low, frame.high, rowAsked);
+	if (!frame.folds())
+		sheet.keepRows(frame.low, frame.high, rowAsked);
 }
 
 void PhraseRoll::shiftPitch(double semitones)
@@ -298,7 +309,11 @@ void PhraseRoll::paintUnder(juce::Graphics &g)
 			g.setColour(juce::Colour(ui::palette().steelGrey).withAlpha(n % OCTAVE == 0 ? OCTAVE_LINE : ROW_LINE));
 			g.fillRect(row.withTop(row.getBottom() - 1.0f));
 		}
-		if (const int droner = drones.moduleOfNote(n); droner != DroneMarks::NOBODY)
+		int droner = drones.moduleOfNote(n);
+		for (int other = frame.shown(0); frame.folds() && droner == DroneMarks::NOBODY && other < 128; ++other)
+			if (frame.shown(other) == n)
+				droner = drones.moduleOfNote(other);
+		if (droner != DroneMarks::NOBODY)
 		{
 			g.setColour(ui::moduleColour(droner).withAlpha(DRONE_ROW));
 			g.fillRect(row);
@@ -311,6 +326,7 @@ void PhraseRoll::paintUnder(juce::Graphics &g)
 			g.fillRect(row);
 		}
 	}
+	paintHarmonics(g);
 }
 
 void PhraseRoll::movePlayhead()
@@ -541,6 +557,7 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 			}
 		}
 	}
+	paintStages(g);
 	paintAdded(g);
 	if (ruled) // no room for it in a lane
 		PhrasePainter::played(g, frame, p, juce::Colour(palette.warmWhite).withAlpha(PLAYED));
@@ -611,11 +628,12 @@ void PhraseRoll::paintBeyond(juce::Graphics &g) const
 	g.setColour(sheet.ink().withAlpha(0.8f));
 	for (const auto &n : sheet.drawn().notes)
 		{
-		double lowest = n.note, highest = n.note;
+		const int at = frame.shown(n.note);
+		double lowest = at, highest = at;
 		for (const auto &point : n.contour)
 		{
-			lowest = std::min(lowest, n.note + static_cast<double>(point.value));
-			highest = std::max(highest, n.note + static_cast<double>(point.value));
+			lowest = std::min(lowest, at + static_cast<double>(point.value));
+			highest = std::max(highest, at + static_cast<double>(point.value));
 		}
 		if (const bool above = lowest >= frame.high, below = highest + 1 <= frame.low; (above || below) && n.end() > frame.start && n.start < frame.end)
 			g.fillRect(juce::Rectangle<float>(frame.x(n.start), above ? plot.getY() : plot.getBottom() - BEYOND, juce::jmax(3.0f, frame.x(n.end()) - frame.x(n.start)), BEYOND).getIntersection(plot));
@@ -668,9 +686,10 @@ juce::String PhraseRoll::describe(juce::Point<float> position) const
 	{
 		const double fall = instrument::NoteTraits::fall(p, p.notes[*i], sheet.getVoice());
 		return juce::String(instrument::Tuning::noteName(p.notes[*i].note)) + "   velocity " + juce::String(juce::roundToInt(100.0f * p.notes[*i].velocity)) + " %" +
-			(fall > 0.0 ? "   dies away in " + juce::String(fall, 1) + " s" : juce::String());
+			(fall > 0.0 ? "   dies away in " + juce::String(fall, 1) + " s" : juce::String()) + fingersOf(p.notes[*i].note);
 	}
-	return juce::String(instrument::Tuning::noteName(juce::jlimit(0, 127, frame.note(position.y))));
+	const int key = juce::jlimit(0, 127, frame.note(position.y));
+	return juce::String(instrument::Tuning::noteName(key)) + fingersOf(key);
 }
 
 PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) const
@@ -685,6 +704,8 @@ PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) 
 	}
 	if (ruler.contains(at))
 		return Drag::Stretch;
+	if (fluteTools.brush() != FluteTools::Brush::None && !e.mods.isShiftDown())
+		return Drag::Breathe;
 	const bool locked = p.locked[NOTE_LANE];
 	if (sheet.drawn().drawnRoll() && !sheet.framing && (!e.mods.isShiftDown() || brushes.tool() == 'c') && !e.mods.isAltDown())
 	{
@@ -737,7 +758,7 @@ void PhraseRoll::transpose(PhraseNote &note, int semitones) const
 		note.forgetDegrees();
 	if (!sheet.drawn().paint || semitones == 0)
 	{
-		note.note += semitones;
+		note.note = fingered(note.note, semitones);
 		return;
 	}
 	const int base = note.note + semitones;
@@ -1154,6 +1175,8 @@ bool PhraseRoll::addNote(juce::Point<float> position, const juce::ModifierKeys &
 	n.start = t;
 	n.length = std::min(sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS, p.length - t);
 	n.note = juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, frame.note(position.y));
+	if (flute.natural)
+		n.note = flute.keyOf(flute.harmonicOf(n.note));
 	n.settle(p.quantize.on());
 	if (std::any_of(p.notes.begin(), p.notes.end(), [&](const auto &other)
 		{ return other.start <= t && PhraseEdit::unison(n, other); }))
@@ -1203,6 +1226,11 @@ void PhraseRoll::mouseDown(const juce::MouseEvent &e)
 		return beginPan(e);
 	if (drag == Drag::None)
 		return;
+	if (drag == Drag::Breathe)
+	{
+		before = p;
+		return beginEdit(drag);
+	}
 	if (drag == Drag::MoveEvent)
 	{
 		before = p;
@@ -1338,7 +1366,7 @@ float PhraseRoll::shaded(float velocity, float y) const { return juce::jlimit(LE
 
 void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 {
-	if (editing && sheet.isLocked(NOTE_LANE))
+	if (editing && sheet.isLocked(drag == Drag::Breathe ? instrument::BREATH_LANE : NOTE_LANE))
 		return;
 	if (drag == Drag::None || (!moved && e.position.getDistanceFrom(grab) < CLICK_SLOP))
 		return;
@@ -1406,6 +1434,7 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 		sing(e);
 		break;
 	case Drag::Shade: shade(e); break;
+	case Drag::Breathe: breathe(e, false); break;
 	case Drag::Stretch:
 	{
 		sheet.select(sheet.snapped(grabTime, e.mods), sheet.snapped(now, e.mods));
@@ -1452,7 +1481,7 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 		const double by = juce::jlimit(-earliest, std::max(-earliest, before.length - instrument::PHRASE_MIN_NOTE - last), sheet.snapped(grabbed.start + shift, e.mods) - grabbed.start);
 		const int semitones = juce::jlimit(instrument::SEQ_NOTE_MIN - low, instrument::SEQ_NOTE_MAX - high, frame.note(e.position.y) - frame.note(grab.y));
 		change(before, origin, [&](PhraseNote &n, double) { n.start += by; transpose(n, semitones); });
-		preview.move(before.paint ? scaleKey(grabbed.note + semitones) : grabbed.note + semitones, grabbed.velocity);
+		preview.move(before.paint ? scaleKey(grabbed.note + semitones) : fingered(grabbed.note, semitones), grabbed.velocity);
 		break;
 	}
 	case Drag::Start:
@@ -1501,6 +1530,8 @@ void PhraseRoll::mouseDrag(const juce::MouseEvent &e)
 
 void PhraseRoll::mouseUp(const juce::MouseEvent &e)
 {
+	if (drag == Drag::Breathe && !moved)
+		breathe(e, true);
 	if (drag == Drag::Stretch && !moved)
 	{
 		sheet.select(0.0, 0.0);

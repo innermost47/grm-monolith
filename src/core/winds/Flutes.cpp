@@ -84,6 +84,19 @@ namespace instrument
 		return times * times < static_cast<double>(below) * above ? below : above; // the ear counts in ratios
 	}
 
+	FluteFingers Flutes::fingers(const BodyModuleParams &params)
+	{
+		FluteFingers now;
+		now.there = is(params) && params.keytrack;
+		if (!now.there)
+			return now;
+		now.natural = natural(params);
+		now.holes = !now.natural && !separatePipes(params);
+		now.stopped = params.geom == GEOM_CLOSED_TUBE;
+		now.lowest = Tuning::noteOf(ownNote(params));
+		return now;
+	}
+
 	double Flutes::length(const FluteSpec &spec)
 	{
 		const int openEnds = spec.geom == GEOM_OPEN_TUBE ? 2 : 1;

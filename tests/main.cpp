@@ -96,6 +96,7 @@
 #include "cases/winds/BreathPlayTest.h"
 #include "cases/winds/BreathStagesTest.h"
 #include "cases/winds/AirForecastTest.h"
+#include "cases/winds/FluteFingersTest.h"
 #include "cases/rolls/BreathCurveTest.h"
 #include "cases/winds/BreathingTest.h"
 #include "cases/winds/FingerSlideTest.h"
@@ -275,6 +276,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<BreathPlayTest>());
 		runner.add(std::make_unique<BreathStagesTest>());
 		runner.add(std::make_unique<AirForecastTest>());
+		runner.add(std::make_unique<FluteFingersTest>());
 		runner.add(std::make_unique<BreathCurveTest>());
 		runner.add(std::make_unique<BreathingTest>());
 		runner.add(std::make_unique<FingerSlideTest>());

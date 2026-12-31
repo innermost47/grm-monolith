@@ -10,6 +10,7 @@
 #include "widgets/rolls/NotePreview.h"
 #include "widgets/keys/DroneMarks.h"
 #include "widgets/rolls/phrase/PhraseBoard.h"
+#include "widgets/rolls/FluteTools.h"
 #include "widgets/rolls/RollBrushBar.h"
 
 // The notes of a phrase, as on a piano roll, under a ruler and the strip of the loop, or alone where room is short. A click takes a note, a frame takes
@@ -37,7 +38,11 @@ public:
 	bool sings() const { return sheet.drawn().enabled && sheet.drawn().drone; } // a drone: a drag draws its pitch
 	std::function<instrument::ControlView(int target)> control; // what a knob means on this track
 
+	// A flute roll or not, what its flute gives, and the pace of a vibrato (Hz).
+	void setFlute(bool roll, const instrument::FluteFingers &fingers, double vibratoRate);
+
 	std::function<void()> onPitchChange; // its rows, or the one under the pointer
+	std::function<void()> onBreath;		 // a brush has written the breath
 
 	void follow() override;
 	void movePlayhead() override;
@@ -52,9 +57,19 @@ public:
 	void act(instrument::ClipAct act) override;
 
 private:
-	enum class Drag { None, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
+	enum class Drag { None, Breathe, Point, Pan, MoveEvent, Sing, Shade, Stretch, Frame, Move, Start, End, Velocity, LoopStart, LoopEnd, LoopMove };
 	void shade(const juce::MouseEvent &e);
 	void loosen(const juce::MouseEvent &e); // Animate: the free part of a line, or one of its two pins
+	// The fingers and the breath of a flute (PhraseRollFlute.cpp).
+	void foldRows();
+	void breathe(const juce::MouseEvent &e, bool click);
+	void paintHarmonics(juce::Graphics &g) const;
+	void paintStages(juce::Graphics &g) const;
+	juce::String fingersOf(int key) const;
+	int fingered(int key, int semitones) const; // as the hand moves it: from harmonic to harmonic on a flute without holes
+	instrument::FluteFingers flute;
+	FluteTools fluteTools;
+	double vibratoRate = 5.0; // Hz
 	int brush = 0;
 	unsigned intervals = 0;
 	std::vector<float> pressures;

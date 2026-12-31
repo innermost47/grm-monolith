@@ -342,6 +342,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/FingerSlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Flutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/AirForecast.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/BreathBrush.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Lips.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Reeds.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/HeldBreath.cpp
@@ -608,6 +609,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/phrase/PhraseBoard.cpp
     src/widgets/modules/PlayerButton.cpp
     src/widgets/rolls/phrase/PhraseRoll.cpp
+    src/widgets/rolls/phrase/PhraseRollFlute.cpp
     src/widgets/rolls/phrase/PhraseCurve.cpp
     src/widgets/rolls/phrase/PhraseCurveHead.cpp
     src/widgets/rolls/phrase/PhraseAir.cpp
@@ -621,6 +623,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/LanePhrase.cpp
     src/widgets/sequencer/tracks/TrackKnobs.cpp
     src/widgets/rolls/RollPicker.cpp
+    src/widgets/rolls/FluteTools.cpp
     src/widgets/rolls/RollOffer.cpp
     src/widgets/rolls/RollPill.cpp
     src/widgets/rolls/RollChoice.cpp

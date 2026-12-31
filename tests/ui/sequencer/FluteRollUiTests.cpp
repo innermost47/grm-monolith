@@ -6,6 +6,7 @@
 #include "core/projects/PresetManager.h"
 #include "core/rolls/BreathMarks.h"
 #include "core/rolls/SoundRolls.h"
+#include "core/winds/Flutes.h"
 #include "core/winds/BreathKnobs.hpp"
 #include "widgets/gestures/CurveRack.h"
 #include "widgets/rolls/RollCard.h"
@@ -14,6 +15,8 @@
 #include "widgets/rolls/phrase/PhraseAirHead.h"
 #include "widgets/rolls/phrase/PhraseCurve.h"
 #include "widgets/rolls/phrase/PhraseEditor.h"
+#include "widgets/rolls/phrase/PhraseRoll.h"
+#include "core/winds/BreathBrush.h"
 
 using namespace grmtest;
 using namespace grmtest::editor;
@@ -233,6 +236,138 @@ namespace
 		}
 	}
 
+	// The notes where the fingers are, or where they sound, and the brushes of the breath over them.
+	void fingered()
+	{
+		ui::PhraseFrame folding;
+		folding.foldFrom = 59;
+		folding.foldSpan = 12;
+		bool rows = folding.shown(59) == 59 && folding.shown(71) == 59 && folding.shown(82) == 70 && folding.shown(58) == 70 && folding.shown(0) == 60;
+		folding.foldSpan = 0;
+		rows &= folding.shown(82) == 82;
+		check(rows, "every key has its fingering");
+		Studio s;
+		VirtualKeyboard hands(*s.processor);
+		hands.settle();
+		enterRoll(*s.editor, 0);
+		press(*s.editor, "Whole height");
+		Phrase phrase = s.phrase();
+		phrase.enabled = phrase.flute = true;
+		phrase.length = phrase.loopEnd = 16.0;
+		phrase.notes = {{0.0, 2.0, NOTE, 0.6f}, {2.0, 2.0, NOTE + 12, 0.6f}, {4.0, 2.0, NOTE + 7, 0.6f}, {6.0, 4.0, NOTE + 19, 0.6f}, {12.0, 3.0, NOTE + 2, 0.6f}};
+		s.write(phrase);
+		press(*s.editor, "Whole phrase");
+		auto *roll = findVisible<PhraseRoll>(*s.editor, [](const PhraseRoll &r) { return r.isShowing(); });
+		if (roll == nullptr)
+			return check(false, "no notes");
+		s.until([&] { return roll->getFrame().folds(); });
+		const auto middle = [&](int note) { return roll->boundsOf(s.phrase().notes[static_cast<std::size_t>(note)]).getCentre(); };
+		check(roll->getFrame().folds() && std::abs(middle(0).y - middle(1).y) < 0.5f && std::abs(middle(2).y - middle(3).y) < 0.5f && s.phrase().notes == phrase.notes, "an octave higher, the fingers are the same");
+		const auto press2 = [&](const char *name)
+		{
+			auto *button = named<juce::Button>(*s.editor, name);
+			if (button == nullptr)
+				return check(false, name);
+			const auto centre = button->getLocalBounds().getCentre().toFloat();
+			dragMouse(*button, centre, centre);
+			frames(*s.editor);
+		};
+		// Moved by a fingering, a note stays in its octave.
+		const float row = roll->getFrame().rowHeight();
+		dragMouse(*roll, middle(1), middle(1).translated(0.0f, -2.0f * row));
+		frames(*s.editor);
+		check(s.phrase().notes[1].note == NOTE + 14 && s.phrase().notes[0].note == NOTE, "two fingerings up, two semitones, in its own octave");
+		s.processor->edits().move(false);
+		frames(*s.editor);
+
+		press2("Climb");
+		const auto at = [&](double time, int note) { return juce::Point<float>(roll->getFrame().x(time), middle(note).y); };
+		dragMouse(*roll, at(13.0, 4), at(14.0, 4));
+		frames(*s.editor);
+		auto now = s.phrase();
+		auto climbed = BreathBrush::climbed(now, now.notes[4], false);
+		check(now.notes == phrase.notes && climbed.size() == 1 && std::abs(climbed[0].start - 13.0) < 0.1 && std::abs(climbed[0].end() - 14.0) < 0.1, "Climb writes the breath under the hand, and no note moves");
+		dragMouse(*roll, at(1.0, 0), at(1.0, 0));
+		frames(*s.editor);
+		now = s.phrase();
+		check(BreathBrush::climbed(now, now.notes[0], false).size() == 1, "a click climbs the whole note");
+		press2("Vibrato");
+		dragMouse(*roll, at(6.5, 3), at(9.5, 3).translated(0.0f, -20.0f));
+		frames(*s.editor, 20);
+		now = s.phrase();
+		check(now.curve(BREATH_LANE).size() > 40 && now.notes == phrase.notes && s.board(BREATH_LANE) != nullptr, "Vibrato is written in the breath, in sight below");
+		preview(*s.editor, "flute-fingers.png");
+		press2("Climb");
+		dragMouse(*roll, at(1.0, 0), at(1.0, 0));
+		frames(*s.editor);
+		now = s.phrase();
+		check(BreathBrush::climbed(now, now.notes[0], false).empty(), "a second click brings it down");
+		s.processor->edits().move(false);
+		frames(*s.editor);
+		check(BreathBrush::climbed(s.phrase(), phrase.notes[0], false).size() == 1, "undone in one step");
+		press2("Climb"); // put down
+		const auto count = s.phrase().notes.size();
+		dragMouse(*roll, at(11.0, 4), at(11.0, 4));
+		frames(*s.editor);
+		check(s.phrase().notes.size() == count + 1, "the brush put down, a click writes a note again");
+		s.processor->edits().move(false);
+		frames(*s.editor);
+
+		press2("One octave");
+		check(!roll->getFrame().folds() && std::abs(middle(0).y - middle(1).y - 12.0f * roll->getFrame().rowHeight()) < 1.0f, "as heard, it is an octave higher");
+		frames(*s.editor, 20);
+		preview(*s.editor, "flute-heard.png");
+		juce::MemoryBlock saved;
+		s.processor->getStateInformation(saved);
+		Studio back;
+		check(back.processor->viewState().oneOctave.load(), "a new session has one octave");
+		back.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		check(!back.processor->viewState().oneOctave.load(), "the choice is saved");
+
+		// Another instrument: no fingers, nothing lost.
+		press(*s.editor, "Roll");
+		frames(*s.editor);
+		press(*s.editor, "Use Piano roll");
+		frames(*s.editor);
+		auto *climb = named<juce::Button>(*s.editor, "Climb");
+		check(climb == nullptr || !climb->isShowing(), "a piano roll has none of it");
+	}
+
+	// No holes: the notes are its harmonics.
+	void harmonics()
+	{
+		Studio s("Fujara");
+		VirtualKeyboard hands(*s.processor);
+		hands.settle();
+		enterRoll(*s.editor, 0);
+		press(*s.editor, "Whole height");
+		auto *roll = findVisible<PhraseRoll>(*s.editor, [](const PhraseRoll &r) { return r.isShowing(); });
+		if (roll == nullptr)
+			return check(false, "no notes");
+		const auto fingers = Flutes::fingers(s.processor->bodies().modules[0]);
+		check(fingers.natural && !roll->getFrame().folds(), "a fujara has no fingerings");
+		Phrase phrase = s.phrase();
+		phrase.enabled = phrase.flute = true;
+		phrase.length = phrase.loopEnd = 8.0;
+		phrase.notes = {{0.0, 1.0, fingers.keyOf(2), 0.6f}, {1.0, 1.0, fingers.keyOf(3), 0.6f}, {2.0, 1.0, fingers.keyOf(4), 0.6f}, {3.0, 1.0, fingers.keyOf(5), 0.6f}};
+		s.write(phrase);
+		press(*s.editor, "Whole phrase");
+		frames(*s.editor, 5);
+		const auto &frame = roll->getFrame();
+		dragMouse(*roll, {frame.x(5.05), frame.row(fingers.keyOf(4) + 1).getCentreY()}, {frame.x(5.05), frame.row(fingers.keyOf(4) + 1).getCentreY()});
+		frames(*s.editor);
+		const auto written = s.phrase().notes;
+		check(written.size() == 5 && written.back().note == fingers.keyOf(4), "a note written beside a harmonic falls on it");
+		roll->keyPressed(juce::KeyPress(juce::KeyPress::upKey));
+		frames(*s.editor);
+		check(s.phrase().notes.back().note == fingers.keyOf(5), "an arrow goes to the next one");
+		roll->keyPressed(juce::KeyPress(juce::KeyPress::downKey));
+		roll->keyPressed(juce::KeyPress(juce::KeyPress::downKey));
+		frames(*s.editor, 20);
+		check(s.phrase().notes.back().note == fingers.keyOf(3), "and back");
+		preview(*s.editor, "flute-harmonics.png");
+	}
+
 	// Played by the sequencer, with real time going by.
 	void heard()
 	{
@@ -302,6 +437,8 @@ int main()
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	written();
 	breathed();
+	fingered();
+	harmonics();
 	refused();
 	heard();
 	recorded();
