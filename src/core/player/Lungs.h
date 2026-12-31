@@ -28,6 +28,9 @@ namespace instrument
 		void aim(double pressure); // Pa, what the note asks for
 		// The instrument itself asks for `times` that pressure now: the lips have moved, the player blows as they did.
 		void accompany(double times) { pressure *= pressure > 0.0 ? times : 1.0; }
+		// An accent: `more` of the pressure of the note, for a moment. The belly gives it with all its strength, not with what it can
+		// hold, and nobody runs out of breath for it.
+		void lean(double more) { leaned = more; }
 		void hurry(); // a new note cuts a breath short once there is air enough
 		double push(bool ready); // Pa over this sample, negative while breathing in, held back until the throat is `ready`
 		void sniff(bool wanted); // once each time it is wanted, whatever the lungs and the music say
@@ -61,6 +64,7 @@ namespace instrument
 		ChestMuscles muscles;
 		NasalValve nose;
 		double wanted = 0.0, pressure = 0.0; // Pa
+		double leaned = 0.0;
 		double through = 0.0; // m^3/s, the nose
 		double mouthful = 1e-4, cheeks = 1e-4; // m^3, the air of the mouth when full, and now
 		double spending = 1e-4; // m^3/s, lately

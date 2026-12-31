@@ -38,8 +38,8 @@ def singer(who, vowel, style, **changes):
 ROOM = {**HALL, "coup_level": 12.0}
 
 if __name__ == "__main__":
-    write("Man Singer", [singer("Man", "eh", SOLO, voicing=LEGATO, voice_ring=40.0, voice_fade=350.0)], ROOM)
-    write("Woman Singer", [singer("Woman", "eh", SOLO, distance=0.8, voicing=LEGATO, voice_ring=25.0, voice_fade=350.0)], ROOM)
+    write("Man Singer", [singer("Man", "eh", SOLO, voicing=LEGATO, voice_ring=40.0, voice_fade=350.0, voice_belly=35.0, voice_wheel=1)], ROOM)
+    write("Woman Singer", [singer("Woman", "eh", SOLO, distance=0.8, voicing=LEGATO, voice_ring=25.0, voice_fade=350.0, voice_belly=35.0, voice_wheel=1)], ROOM)
     write("Children Choir", [singer("Child", "a", CHOIR, distance=0.8, pan=-0.3, voice_fade=600.0), singer("Child", "o", CHOIR, distance=0.8, pan=0.3, voice_fade=600.0)], {**ROOM, "coup_level": 8.0})
     # The tongue walks over the harmonics while the note holds.
     walk = {"lfo_target": HARMONIC, "lfo_rate": 0.12, "lfo_depth": 0.35}

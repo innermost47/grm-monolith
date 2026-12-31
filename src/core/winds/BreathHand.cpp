@@ -7,6 +7,7 @@
 #include "core/winds/Flutes.h"
 #include "core/winds/LipWheels.hpp"
 #include "core/winds/Reeds.h"
+#include "core/winds/SungBreath.h"
 
 namespace instrument
 {
@@ -34,6 +35,8 @@ namespace instrument
 
 	bool BreathHand::byWheel(const BodyModuleParams &params)
 	{
+		if (SungBreath::is(params))
+			return params.vocal.wheelBlows;
 		return params.exciter == ExciterLips ? params.lips.wheel == lipwheels::Breath : (Flutes::is(params) || Reeds::is(params)) && params.blow.wheelBlows;
 	}
 

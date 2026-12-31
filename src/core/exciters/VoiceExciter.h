@@ -73,6 +73,7 @@ namespace instrument
 		double frequency = 110.0;
 		double stretched[CHOIR_VOICES] = {110.0, 110.0, 110.0}; // Hz, what the folds of each are stretched for
 		double large = 1.0; // of the folds now, on their way to the plan's
+		double punch = 0.0; // what the belly still adds to the pressure of the note, over it
 		double sampleRate = 48000.0;
 		double closing = 0.16;
 		double drive = 0.0;

@@ -53,6 +53,8 @@ namespace instrument
 		double lipEffort = -1.0;   // 0 to 1, how hard they are blown once the hand has the breath, negative as the key asks
 		double lipBreath = 1.0;	   // of that pressure, what a breath controller lets through
 		VocalPlan vocal;
+		double sungEffort = -1.0; // 0 to 1, how hard that voice is pushed once the hand has the breath, negative as the key asks
+		double sungBreath = 1.0;  // of that pressure, what a breath controller lets through
 		int singer = 0; // who plays, whatever they blow
 		Breathing breathing = EndlessBreath;
 		BarClock bars;

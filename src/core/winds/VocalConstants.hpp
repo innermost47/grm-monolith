@@ -62,6 +62,11 @@ namespace instrument::vocal
 	constexpr const char *RING_ID = "voice_ring", *FOLDS_ID = "voice_folds", *FADE_ID = "voice_fade";
 	constexpr double SMALLEST_FOLDS = 0.7, LARGEST_FOLDS = 1.5, FOLDS_SECONDS = 0.045; // x, x, time constant (estimate)
 	constexpr double SHORTEST_FADE = 0.08, LONGEST_FADE = 3.0, USUAL_FADE = 0.12; // s
+	// What the belly adds as a note begins, over the pressure the note asks for, and how long that takes to fall back. An accent
+	// raises the pressure under the folds (Ladefoged, Three Areas of Experimental Phonetics, 1967); by how much here, and for how long, are estimates.
+	constexpr const char *BELLY_ID = "voice_belly", *WHEEL_ID = "voice_wheel";
+	constexpr double BELLY_PUSH = 1.0, BELLY_SECONDS = 0.18; // times that pressure, time constant
+	constexpr const char *WHEELS[] = {"Pitch vibrato", "Breath"};
 	// Continuous: between two integers the tongue sits between two partials, as when a singer glides.
 	constexpr double FIRST_PARTIAL = 4.0;
 	constexpr double LAST_PARTIAL = 16.0;

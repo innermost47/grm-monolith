@@ -50,6 +50,7 @@ namespace instrument
 			leaving = coming = false;
 			gather();
 		}
+		punch = vocal::BELLY_PUSH * c.vocal.belly * std::clamp(c.velocity, 0.0, 1.0);
 		update(c);
 		envelope.start(VOICE_ATTACK_SECONDS, plan.fade, c.sampleRate);
 	}
@@ -138,7 +139,7 @@ namespace instrument
 		}
 		const bool growl = plan.throat == vocal::Kargyraa;
 		const double soft = growl ? vocal::GROWL_BREATH_SOFT : vocal::BREATH_SOFT, loud = growl ? vocal::GROWL_BREATH_LOUD : vocal::BREATH_LOUD;
-		const double effort = (soft + (loud - soft) * c.effort()) * (plan.style == vocal::Overtone && !growl ? vocal::OVERTONE_BREATH : 1.0);
+		const double effort = (soft + (loud - soft) * (c.sungEffort < 0.0 ? c.effort() : c.sungEffort)) * c.sungBreath * (plan.style == vocal::Overtone && !growl ? vocal::OVERTONE_BREATH : 1.0);
 		const double smaller = physique::smaller(who) * large;
 		const double gap = smaller * vocal::GAP_BREATHY * std::pow(vocal::GAP_PRESSED / vocal::GAP_BREATHY, hardness);
 		const auto &squeeze = vocal::SQUEEZES[plan.throat];
@@ -149,6 +150,7 @@ namespace instrument
 			singers[v].shape(c.mouth, c.velum);
 			stretched[v] = pitch[v].muscles();
 			singers[v].sing(stretched[v], effort, gap, plan.leak, large);
+			singers[v].lean(punch);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
 		}
 	}
@@ -197,6 +199,7 @@ namespace instrument
 	{
 		presence = leaving || coming ? std::max(0.0, presence - 1.0 / (LEAVING_SECONDS * sampleRate)) : std::min(1.0, presence + 1.0 / (VOICE_ATTACK_SECONDS * sampleRate));
 		support *= presence;
+		punch -= punch / (vocal::BELLY_SECONDS * sampleRate);
 		if (large != plan.folds)
 			large = std::abs(large / plan.folds - 1.0) < SAME_FOLDS ? plan.folds : large + (plan.folds - large) / (vocal::FOLDS_SECONDS * sampleRate);
 		const bool choir = plan.style == vocal::Choir;

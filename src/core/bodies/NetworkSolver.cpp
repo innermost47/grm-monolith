@@ -121,6 +121,8 @@ namespace instrument
 				? VocalSolver::solve(readChoice(s, p + vocal::STYLE_ID), readChoice(s, p + vocal::AIR_ID), static_cast<int>(s.get(p + vocal::THROAT_ID, 0.0f))) : VocalPlan{};
 			m.vocal.folds = std::clamp(static_cast<double>(s.get(p + vocal::FOLDS_ID, 1.0f)), vocal::SMALLEST_FOLDS, vocal::LARGEST_FOLDS);
 			m.vocal.fade = s.get(p + vocal::FADE_ID, static_cast<float>(1e3 * vocal::USUAL_FADE)) / 1e3;
+			m.vocal.belly = s.get(p + vocal::BELLY_ID, 0.0f) / 100.0;
+			m.vocal.wheelBlows = s.get(p + vocal::WHEEL_ID, 0.0f) >= 0.5f;
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.breathing = static_cast<Breathing>(std::clamp(static_cast<int>(s.get(p + breath::PARAMETER, 0.0f)), 0, BREATHING_COUNT - 1));
@@ -475,7 +477,7 @@ namespace instrument
 			}
 			if (!finite({m.pitchOffset, m.size, m.thickness, m.tension, m.shape, m.pos, m.pickup, m.loss, m.tilt, m.detune, m.snare.strainer, m.snare.headTension, m.snare.coupling, m.snare.level,
 						 m.force, m.hardness, m.jawariCurve, m.release, m.outMix, m.pan, m.keySpread, m.density, m.young, m.poisson, m.physicalF0,
-						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.leak, m.vocal.folds, m.vocal.fade, m.harmonic,
+						 m.impedance, m.pick.release, m.pick.width, m.pick.mass, m.pick.stiffness, m.vocal.weight, m.vocal.leak, m.vocal.folds, m.vocal.fade, m.vocal.belly, m.harmonic,
 						 m.lips.call, m.lips.interval,
 						 m.mouth.jaw, m.mouth.tongue, m.mouth.height, m.mouth.lips, m.mouth.larynx, m.mouth.velum, m.mouth.ring}))
 				return false;

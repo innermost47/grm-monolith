@@ -53,7 +53,7 @@ namespace grmtest
 		constexpr double JUST_AUDIBLE_DB = 1.0;
 
 		const char *const KNOBS[] = {"pitch", "size", "thickness", "tension", "shape", "pos", "pickup", "loss",
-									 "tilt", "detune", "force", "hardness", "release", vocal::HARMONIC_ID, vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID};
+									 "tilt", "detune", "force", "hardness", "release", vocal::HARMONIC_ID, vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID, vocal::BELLY_ID};
 
 		const ParamDef &definition(const std::string &id)
 		{
@@ -186,7 +186,7 @@ namespace grmtest
 				if (ModuleControls::view(knob, {p.geom, p.exciter, true, p.voiceStyle}).heard)
 					checks.push_back({p, knob, true});
 		checks.push_back({OVERTONE, vocal::HARMONIC_ID, true});
-		for (const char *knob : {vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID})
+		for (const char *knob : {vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID, vocal::BELLY_ID})
 			checks.push_back({PLAYED[ExciterVoice], knob, true});
 
 		std::vector<std::future<double>> effects;

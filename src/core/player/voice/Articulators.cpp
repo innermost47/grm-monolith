@@ -144,7 +144,8 @@ namespace instrument
 		seconds = std::exchange(waited, 0.0);
 		const double way = -std::expm1(-seconds / anatomy::ORGAN_SECONDS);
 		now = arrived(now, goal) ? goal : now.towards(goal, way);
-		longNow = std::abs(longNow / lengthened - 1.0) < ARRIVED ? lengthened : longNow * std::pow(lengthened / longNow, way);
+		longNow = std::abs(longNow / lengthened - 1.0) < ARRIVED ? lengthened
+			: longNow * std::exp(std::clamp(way * std::log(lengthened / longNow), -anatomy::FASTEST_STRETCH * seconds, anatomy::FASTEST_STRETCH * seconds));
 		solve(p);
 		return heard;
 	}

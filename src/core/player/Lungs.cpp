@@ -158,6 +158,8 @@ namespace instrument
 		const bool sniffs = sniffing();
 		drawnIn = sniffs || !breathingIn ? 0.0 : std::min(speed, gasp(pulling(breath::HARDEST)));
 		double target = ready ? held : 0.0;
+		if (leaned > 0.0)
+			target *= endless ? 1.0 + leaned : std::max(1.0, std::min(1.0 + leaned, muscles.outwards(air()) / std::max(held, 1.0)));
 		if (sniffs)
 			target = breath::CHEEK_PUSH * wanted;
 		else if (breathingIn)

@@ -17,7 +17,7 @@
 
 SourcePage::SourcePage(UiContext &context, ModuleControlWatcher &watched, int m) : SettingsPage(context, watched, m), exciter(watched.exciter())
 {
-	section(nameOf(exciter), exciter == instrument::ExciterBlow || exciter == instrument::ExciterReed ? 3 : 2);
+	section(nameOf(exciter), exciter == instrument::ExciterBlow || exciter == instrument::ExciterReed || exciter == instrument::ExciterVoice ? 3 : 2);
 	if (exciter == instrument::ExciterPluck)
 		makePluck();
 	else if (exciter == instrument::ExciterVoice)
@@ -59,8 +59,9 @@ void SourcePage::makeVoice()
 	vowel = &menu(std::make_unique<VowelMenu>(ui, module), "Vowel", "Where the mouth stands. Choosing one turns the knobs of the mouth, and each of them still turns afterwards.");
 	air = &menu(AIR_ID, "Air", "How much air leaks behind the closed folds, from a clean voice to a whisper.");
 	throat = &menu(THROAT_ID, "Throat", "The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
+	pushing = &menu(WHEEL_ID, "Modulation wheel", "Pitch vibrato: the note bends to and fro. Breath: the wheel pushes harder than the key asked for, and brought back down it calms the note, however hard it was struck.");
 	section("The breath in it");
-	knobs({"force", "hardness", HARMONIC_ID, FADE_ID, "release"});
+	knobs({"force", "hardness", HARMONIC_ID, BELLY_ID, FADE_ID, "release"});
 	section("The body");
 	knobs({RING_ID, FOLDS_ID});
 	follow(STYLE_ID);
@@ -155,6 +156,7 @@ void SourcePage::refreshVoice()
 	const bool tract = watcher.body() == instrument::GEOM_VOCAL_TRACT;
 	air->setEnabled(style != Legacy);
 	throat->setEnabled(style != Legacy);
+	pushing->setEnabled(style != Legacy);
 	vowel->setEnabled(tract && style != Overtone && style != Legacy); // an overtone singer moves the tongue by ear
 	say(0, style == Legacy ? "Original 0.6.0 choir with fixed breath noise. Choir gives a clean pad."
 		   : style == Overtone && tract ? "On a low note held, Harmonic walks along the overtones: A at 110 Hz with a 0.17 m tract is a good place to begin."

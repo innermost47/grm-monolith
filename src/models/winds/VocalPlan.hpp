@@ -13,5 +13,7 @@ namespace instrument
 		double leak = 0.0; // m^2, left open behind a man's folds
 		double folds = 1.0; // their size, over the singer's own
 		double fade = vocal::USUAL_FADE; // s, for the voice to die away
+		double belly = 0.0; // 0 to 1, how hard it pushes as a note begins
+		bool wheelBlows = false; // the modulation wheel pushes the breath, instead of bending the note to and fro
 	};
 }

@@ -18,6 +18,7 @@
 #include "core/winds/BreathHand.h"
 #include "core/winds/LipWheels.hpp"
 #include "core/winds/Lips.h"
+#include "core/winds/SungBreath.h"
 #include "core/drums/ShakeConstants.hpp"
 #include "core/midi/TouchConstants.hpp"
 #include "core/piano/DamperConstants.hpp"
@@ -260,6 +261,11 @@ namespace instrument
 		{
 			c.reedEffort = Reeds::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
 			c.reedLoad = c.modalMass * (p.geom == GEOM_CONE ? 2.0 : 4.0) * c.frequency;
+		}
+		if (SungBreath::is(p))
+		{
+			c.sungEffort = SungBreath::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
+			c.sungBreath = BreathHand::let(handsNow[static_cast<std::size_t>(i)]);
 		}
 		if (p.exciter == ExciterLips)
 			c.lipEffort = Lips::effort(p, handsNow[static_cast<std::size_t>(i)], c.effort(), moduleVelocity[i]);
@@ -1032,7 +1038,7 @@ namespace instrument
 		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (courses::pulledLayout(p.stringSet) || courses::pressedLayout(p.stringSet));
 		const auto &now = handsNow[static_cast<std::size_t>(i)];
 		const bool blown = Flutes::is(p) || Reeds::is(p), lips = p.exciter == ExciterLips;
-		const bool ownWheel = (blown && (p.blow.wheelBlows || p.blow.wheelFrees)) || (lips && p.lips.wheel != lipwheels::Vibrato);
+		const bool ownWheel = (blown && (p.blow.wheelBlows || p.blow.wheelFrees)) || (lips && p.lips.wheel != lipwheels::Vibrato) || (SungBreath::is(p) && p.vocal.wheelBlows);
 		return (ownHand || (blown && p.blow.wheelOpens) || (lips && p.lips.wheelTightens) ? 0.0 : now.wheel * p.bendRange) + (ownWheel ? 0.0 : hands[static_cast<std::size_t>(i)].vibrato) * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}
 

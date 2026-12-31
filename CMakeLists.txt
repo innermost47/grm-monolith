@@ -210,6 +210,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/strings/sympathetic/ChikariStrings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/VocalSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Vowels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/SungBreath.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/strings/PluckSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/strings/Meend.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/Metronome.cpp

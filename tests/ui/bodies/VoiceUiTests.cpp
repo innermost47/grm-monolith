@@ -76,7 +76,7 @@ int main(int argc, char **argv)
 	set(state, "m1_mouth_jaw", 0.9f);
 	flushChanges();
 	ok &= held(vowel->getChoice() == Vowels::NONE && vowel->getPill().getChoice() == "As the organs stand", __LINE__);
-	for (const char *knob : {vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID})
+	for (const char *knob : {vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID, vocal::BELLY_ID, vocal::WHEEL_ID})
 		ok &= held(hears(juce::String("m1_") + knob), __LINE__);
 	if (snapshots)
 		ok &= held(preview(editor, "voice-body.png"), __LINE__);

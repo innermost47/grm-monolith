@@ -280,6 +280,17 @@ namespace instrument
 			}
 		}
 
+		// How a singer pushes.
+		void addVoicePush(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Float(prefix + vocal::BELLY_ID, "Belly", 0.0f, 100.0f, 0.0f, "%"));
+				p.push_back(ParamDef::Menu(prefix + vocal::WHEEL_ID, "Voice Modulation Wheel", {std::begin(vocal::WHEELS), std::end(vocal::WHEELS)}));
+			}
+		}
+
 		// The notes a module holds under the melody of the others.
 		void addDrones(std::vector<ParamDef> &p)
 		{
@@ -791,6 +802,7 @@ namespace instrument
 			addReedWheels(p);
 			addDrones(p);
 			addVoice(p);
+			addVoicePush(p);
 			return p;
 		}();
 

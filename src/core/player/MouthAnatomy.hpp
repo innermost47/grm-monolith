@@ -61,4 +61,7 @@ namespace instrument::anatomy
 	constexpr double SHUTTING_TONGUE = (VELUM_PLACE - 14.0) / 22.0, SHUTTING_HEIGHT = 1.0;
 	constexpr double TOOTING_HEIGHT = 0.35; // and how high at most it stays while the lips overblow (estimate)
 	constexpr double ORGAN_SECONDS = 0.03; // how fast a jaw or a tongue follows, time constant (estimate)
+	// The most a mouth grows or shrinks, as the logarithm of its length: twice as long in 60 ms. No flesh does as much (estimate); faster, its
+	// resonances cross the whole voice at once and pile up.
+	constexpr double FASTEST_STRETCH = 12.0; // 1/s
 }
