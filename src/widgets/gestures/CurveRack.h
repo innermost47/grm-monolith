@@ -73,7 +73,7 @@ private:
 	std::vector<Lane> lanes; // made as they are needed, in the order they are seen
 	std::vector<int> shown;	 // the knobs, from the top
 	instrument::PhraseLanes asked;
-	std::array<instrument::ControlView, instrument::LfoRateBase> known;
+	std::array<instrument::ControlView, instrument::PHRASE_LANES> known;
 	int shared = 0, sharedThen = 0;	 // px, with the notes: now, and when an edge was taken
 	bool widened = false;			 // the panel, since then
 	std::vector<int> taken;			 // the lines as they were when an edge was taken

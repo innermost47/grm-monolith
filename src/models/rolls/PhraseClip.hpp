@@ -11,6 +11,6 @@ namespace instrument
 		double length = 0.0;
 		PhraseLanes lanes;
 		Phrase::Notes notes;
-		std::array<Phrase::Curve, LfoRateBase> curves;
+		std::array<Phrase::Curve, PHRASE_LANES> curves;
 	};
 }

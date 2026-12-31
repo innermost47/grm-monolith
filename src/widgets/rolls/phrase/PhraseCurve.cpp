@@ -15,6 +15,7 @@ using Touched = PhraseSheet::Touched;
 
 namespace
 {
+	constexpr float LABEL = 13.0f; // px
 	constexpr float POINT_RADIUS = 2.6f, BEND_PIXELS = 60.0f; // for a full bend
 	enum MenuItem { Remove = 1, Straighten, Cut, Copy, Paste, Duplicate, SelectAll };
 }
@@ -52,8 +53,43 @@ void PhraseCurve::follow()
 	PhraseBoard::follow();
 }
 
+// Lighter from one register to the next, and a line where nothing is asked of the player.
+void PhraseCurve::paintLevels(juce::Graphics &g) const
+{
+	if (!levels || flat)
+		return;
+	const auto &palette = ui::palette();
+	g.setFont(juce::FontOptions(ui::Typography{}.small));
+	float ceiling = frame.area.getY(); // names do not lie on each other when there is little room: what is above comes first
+	const auto known = levels(target);
+	for (auto next = known.rbegin(); next != known.rend(); ++next)
+	{
+		const auto &level = *next;
+		const float y = frame.y(level.travel);
+		if (level.rest)
+		{
+			constexpr float DASHES[] = {4.0f, 4.0f};
+			g.setColour(juce::Colour(palette.coolGrey).withAlpha(0.6f));
+			g.drawDashedLine({frame.area.getX(), y, frame.area.getRight(), y}, DASHES, 2, 1.0f);
+		}
+		else
+		{
+			g.setColour(sheet.ink().withAlpha(0.10f));
+			g.fillRect(frame.area.withBottom(y));
+			g.setColour(sheet.ink().withAlpha(0.45f));
+			g.fillRect(frame.area.getX(), y - 0.5f, frame.area.getWidth(), 1.0f);
+		}
+		if (y - ceiling < LABEL)
+			continue;
+		ceiling = y;
+		g.setColour(juce::Colour(palette.mediumGrey));
+		g.drawText(level.name, frame.area.withBottom(y - 1.0f).removeFromBottom(LABEL).reduced(6.0f, 0.0f), juce::Justification::bottomLeft);
+	}
+}
+
 void PhraseCurve::paintUnder(juce::Graphics &g)
 {
+	paintLevels(g);
 	if (withNotes)
 		PhrasePainter::notes(g, frame, sheet.drawn(), sheet.getVoice(), sheet.ink().withMultipliedAlpha(0.3f), false);
 }

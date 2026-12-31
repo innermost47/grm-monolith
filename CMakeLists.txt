@@ -341,6 +341,8 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Flutes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Lips.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/Reeds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/HeldBreath.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/gestures/PhraseLane.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drones/DroneHand.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drones/DroneSolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/winds/ReedTuner.cpp

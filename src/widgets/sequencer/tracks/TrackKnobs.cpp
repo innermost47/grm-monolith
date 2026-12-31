@@ -3,7 +3,10 @@
 #include "widgets/sequencer/tracks/TrackKnobs.h"
 #include "PluginProcessor.h"
 #include "core/gestures/GestureTargets.h"
+#include "core/winds/BreathHandConstants.hpp"
+#include "core/winds/FluteConstants.hpp"
 #include "core/rolls/NoteTraits.h"
+#include "core/gestures/PhraseLane.h"
 #include "core/modules/ParameterRegistry.h"
 #include "models/window/ChoiceIconSet.hpp"
 #include "models/bodies/ExciterType.hpp"
@@ -13,13 +16,29 @@ using instrument::GestureTargets;
 
 namespace
 {
-	juce::String idOf(int track, int target) { return instrument::ParameterRegistry::modulePrefix(track) + instrument::ParameterRegistry::lfoTargetSuffix(target); }
+	juce::String idOf(int track, int target) { return instrument::ParameterRegistry::modulePrefix(track) + instrument::PhraseLane::id(target); }
 }
 
 float TrackKnobs::travel(int target) const
 {
+	if (target == instrument::BREATH_LANE)
+		return static_cast<float>(instrument::breathhand::ASKED);
 	const auto *value = ui.state.getRawParameterValue(idOf(track, target));
 	return value != nullptr ? GestureTargets::travel(target, value->load()) : 0.0f;
+}
+
+std::vector<instrument::LaneLevel> TrackKnobs::levels(int target) const
+{
+	if (!instrument::ofMouth(target))
+		return {};
+	std::vector<instrument::LaneLevel> all{{travel(target), target == instrument::BREATH_LANE ? "As the note asks" : "", true}};
+	if (const auto &module = ui.modules.of(track); target == instrument::BREATH_LANE && module.isFlute())
+	{
+		const bool stopped = module.body() == instrument::GEOM_CLOSED_TUBE;
+		all.push_back({static_cast<float>(instrument::flutes::CLIMBS_AT[stopped]), module.keyMeaning() == instrument::KeyMeaning::Harmonics ? "The next harmonic"
+			: stopped ? "A twelfth up" : "An octave up", false});
+	}
+	return all;
 }
 
 juce::String TrackKnobs::describe(int target, float travel) const
@@ -58,8 +77,10 @@ instrument::NoteVoice TrackKnobs::voice() const
 void TrackKnobs::fill(juce::PopupMenu &menu, const instrument::Phrase &phrase, int selected) const
 {
 	const auto &icons = IconLibrary::getInstance();
-	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
+	for (int t = instrument::LfoNone + 1; t < instrument::PHRASE_LANES; ++t)
 	{
+		if (!instrument::hasCurve(t))
+			continue;
 		const auto knob = control(t);
 		const bool drawn = !phrase.curve(t).empty();
 		if (!knob.heard && !drawn)

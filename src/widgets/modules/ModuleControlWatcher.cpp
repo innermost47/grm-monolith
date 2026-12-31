@@ -10,6 +10,7 @@
 #include "core/drums/DrumConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
 #include "core/winds/FluteConstants.hpp"
+#include "core/winds/Flutes.h"
 #include "core/winds/ReedKnobs.hpp"
 #include "core/drums/JingleConstants.hpp"
 #include "core/modules/ModuleInstrument.h"
@@ -149,6 +150,8 @@ bool ModuleControlWatcher::isPipe() const
 {
 	return module && exciter() == instrument::ExciterBlow && (body() == instrument::GEOM_OPEN_TUBE || body() == instrument::GEOM_CLOSED_TUBE);
 }
+
+bool ModuleControlWatcher::isFlute() const { return module && instrument::Flutes::is(body(), exciter(), read(instrument::flutes::PARAMETER)); }
 
 bool ModuleControlWatcher::isReed() const
 {

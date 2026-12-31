@@ -7,7 +7,7 @@
 namespace instrument
 {
 	// What plays a track, and how it is written. One day the fields of a hand pan, the strings of a guitar.
-	enum class RollKind { Steps, Piano, Drone, Strings, Paint, Count };
+	enum class RollKind { Steps, Piano, Drone, Strings, Paint, Flute, Count };
 	inline constexpr int ROLL_KINDS = static_cast<int>(RollKind::Count);
 
 	struct RollInfo
@@ -21,6 +21,7 @@ namespace instrument
 		{"Drone roll", "target-pitch.svg", "Draw each voice freely. Its bends follow the note. Add breath and gestures above it.", "drone"},
 		{"Strings roll", "drone.svg", "Four open strings in turn, for ever. Pull each one in time and in force. For a tanpura.", "strings"},
 		{"Paint roll", "phrase-pencil.svg", "Paint in the chosen scale and rhythm. Join notes with Legato or dab separate notes with Staccato.", "paint"},
+		{"Flute roll", "keys-holes.svg", "The fingers, then the breath and the lips below them. It climbs an octave where a real pipe would. For a flute.", "flute"},
 	}};
 	inline constexpr const RollInfo &rollInfo(RollKind kind) { return ROLLS[static_cast<std::size_t>(kind)]; }
 }

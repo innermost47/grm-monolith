@@ -232,8 +232,8 @@ namespace
 		const auto written = w.notes();
 		const bool loaded = w.preset("Bansuri");
 		const auto asLong = [&] { return w.data().phrases.edit(w.data().shown(0)).length == w.data().trackGrid(0).sceneQuarters(); };
-		check(loaded && w.roll() == RollKind::Piano && w.notes() == written && asLong(), "the notes that are written stay, as long, in the roll of the new sound");
-		check(w.undo() && w.roll() == RollKind::Steps && w.notes() == written && w.processor->getPresetManager().currentName() != "Factory / Bansuri" && w.redo() && w.roll() == RollKind::Piano && w.notes() == written, "undone and done again with the sound");
+		check(loaded && w.roll() == RollKind::Flute && w.notes() == written && asLong(), "the notes that are written stay, as long, in the roll of the new sound");
+		check(w.undo() && w.roll() == RollKind::Steps && w.notes() == written && w.processor->getPresetManager().currentName() != "Factory / Bansuri" && w.redo() && w.roll() == RollKind::Flute && w.notes() == written, "undone and done again with the sound");
 		const auto id = w.data().shown(0);
 		auto phrase = w.data().phrases.edit(id);
 		phrase.notes[1].start += 0.07;
@@ -241,7 +241,7 @@ namespace
 		phrase.notes.back().note = 72;
 		w.data().phrases.set(id, phrase);
 		const auto fine = w.notes();
-		check(w.preset("Tabla") && w.roll() == RollKind::Piano && w.notes() == fine, "steps cannot say a chord off the grid: the track keeps its roll, and its notes");
+		check(w.preset("Tabla") && w.roll() == RollKind::Flute && w.notes() == fine, "steps cannot say a chord off the grid: the track keeps its roll, and its notes");
 		check(w.preset("Didgeridoo") && w.roll() == RollKind::Drone && w.notes() == fine, "a line can");
 
 		// An instrument alone, on one track.

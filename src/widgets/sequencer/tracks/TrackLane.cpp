@@ -11,6 +11,7 @@
 #include "core/rolls/PhraseEdit.h"
 #include "core/modules/PlayerLinks.h"
 #include "core/gestures/StepCurves.h"
+#include "core/gestures/PhraseLane.h"
 #include "core/tuning/Tuning.h"
 #include "style/MenuPlace.h"
 #include "style/Theme.hpp"
@@ -101,7 +102,7 @@ void TrackLane::edit(Change change)
 	repaint();
 }
 
-instrument::ControlView TrackLane::control(int target) const { return watcher.view(instrument::StepCurves::suffix(target)); }
+instrument::ControlView TrackLane::control(int target) const { return watcher.view(instrument::ofMouth(target) ? instrument::PhraseLane::id(target) : instrument::StepCurves::suffix(target)); }
 
 // What is in sight, or everything, whatever is selected.
 void TrackLane::actOn(instrument::ClipAct wanted, bool all)

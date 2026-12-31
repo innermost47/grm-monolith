@@ -16,5 +16,6 @@ namespace instrument
 		virtual double pitchOf(int, int, double) const { return 0.0; }
 		virtual double waveOf(int, int, double) const { return 0.0; } // what moves it around that pitch, in semitones
 		virtual double untilRest(int, double) const { return -1.0; }
+		virtual double breathAt(int) const { return -1.0; } // what the note that starts now is blown with, 0 to 1; negative when nothing says it
 	};
 }

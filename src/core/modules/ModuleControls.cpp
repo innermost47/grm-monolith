@@ -19,6 +19,7 @@
 #include "core/bodies/topologies/TopologyRegistry.h"
 #include "models/bodies/ExciterType.hpp"
 #include "models/gestures/LfoTarget.hpp"
+#include "core/gestures/PhraseLane.h"
 #include "models/bodies/ModuleGeom.hpp"
 
 namespace instrument
@@ -53,7 +54,7 @@ namespace instrument
 		// The icon of each knob that is an LFO target, when its meaning does not change.
 		const std::map<std::string, std::string> &meanings()
 		{
-			static const std::map<std::string, std::string> m = {{"pos", "position"}, {LIPS_VOWEL_ID, "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {LIPS_AMOUNT_ID, "force"},
+			static const std::map<std::string, std::string> m = {{"pos", "position"}, {flutes::LIPS_ID, "lips"}, {LIPS_VOWEL_ID, "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {LIPS_AMOUNT_ID, "force"},
 				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"}, {LIPS_SHUT_ID, "burst"},
 				{vocal::HARMONIC_ID, "harmonic"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
 				{mouth::ORGANS[2].id, mouth::ORGANS[2].meaning}, {mouth::ORGANS[3].id, mouth::ORGANS[3].meaning},
@@ -110,6 +111,8 @@ namespace instrument
 			return v;
 		}
 		const int e = std::clamp(exciter, 0, EXCITER_TYPE_COUNT - 1);
+		if (suffix == PhraseLane::BREATH) // the knob called Breath is how strong the player is
+			return {"Blowing", "overblow", e == ExciterLips || Flutes::is(geom, e, context.flute) || Reeds::is(geom, e, context.reed)};
 		if (suffix == bridge::CURVE_ID)
 			return {"Jawari", "shape", geom == GEOM_STRING && keytrack && (!context.piano || stands(context)) &&
 				bridge::topOf(context.stringBridge, context.stringSet, context.body, context.carrier).jawari};

@@ -76,6 +76,8 @@ target_sources(GrmMonolithTests PRIVATE
     cases/strings/GuzhengTest.cpp
     cases/strings/SarodTest.cpp
     cases/winds/BreathPlayTest.cpp
+    cases/winds/BreathStagesTest.cpp
+    cases/rolls/BreathCurveTest.cpp
     cases/winds/BreathingTest.cpp
     cases/winds/FingerSlideTest.cpp
     cases/winds/LipWheelsTest.cpp
@@ -242,6 +244,7 @@ grm_add_editor_test(sequencer/PatternUi)
 grm_add_editor_test(feel/LiveUi)
 grm_add_editor_test(sequencer/RollUi)
 grm_add_editor_test(sequencer/RollFitUi)
+grm_add_editor_test(sequencer/FluteRollUi)
 grm_add_editor_test(sequencer/AnimateUi)
 grm_add_editor_test(dice/DiceUi)
 grm_add_editor_test(dice/DiceFeelUi)

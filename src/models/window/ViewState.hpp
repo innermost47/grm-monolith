@@ -11,7 +11,7 @@
 #include "models/dice/TakeRules.hpp"
 #include "core/engine/CoreConstants.hpp"
 #include "core/modules/PlaceConstants.hpp"
-#include "models/gestures/LfoTarget.hpp"
+#include "models/rolls/PhraseLanes.hpp"
 #include "models/window/Look.hpp"
 #include "models/room/RoomFraming.hpp"
 
@@ -57,9 +57,9 @@ namespace instrument
 		FocusPlace &focusOf(int index) { return focus[static_cast<size_t>(index)]; }
 
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module
-		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a knob (LfoTarget)
-		static_assert(LfoRateBase < 31);
-		std::array<std::array<std::atomic<int>, LfoRateBase>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
+		std::array<std::atomic<int>, NUM_MODULES> foldedCurves{}; // of its phrases, one bit a lane (PhraseLanes)
+		static_assert(PHRASE_LANES <= 31);
+		std::array<std::array<std::atomic<int>, PHRASE_LANES>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
 		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
 		std::atomic<int> openTracks{0}; // of the sequencer (OpenTracks)
 		std::array<std::atomic<int>, NUM_MODULES> laneCurveHeights{}; // embedded automation, px per track, zero for automatic

@@ -6,6 +6,7 @@
 #include "core/feel/AttackField.h"
 #include "core/projects/AppFolders.h"
 #include "core/feel/FeelMigration.h"
+#include "core/gestures/PhraseLane.h"
 #include "core/bodies/NetworkSolver.h"
 #include "core/modules/InstrumentKnobs.h"
 #include "core/modules/ParameterRegistry.h"
@@ -135,13 +136,16 @@ instrument::OutputBuses GrmMonolithAudioProcessor::outputBuses(juce::AudioBuffer
 namespace
 {
 	// Every knob a gesture can record, by module and target.
-	instrument::PhraseRecorder::Knobs gestureKnobs(juce::AudioProcessorValueTreeState &state)
+	instrument::PhraseRecorder::Knobs gestureKnobs(juce::AudioProcessorValueTreeState &state, const instrument::HeldBreath &breath)
 	{
 		instrument::PhraseRecorder::Knobs knobs{};
 		for (int m = 0; m < instrument::SEQ_TRACKS; ++m)
-			for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
+		{
+			for (int t = instrument::LfoNone + 1; t < instrument::PHRASE_LANES; ++t)
 				knobs[static_cast<size_t>(m)][static_cast<size_t>(t)] =
-					state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(m) + instrument::ParameterRegistry::lfoTargetSuffix(t));
+					state.getRawParameterValue(instrument::ParameterRegistry::modulePrefix(m) + instrument::PhraseLane::id(t));
+			knobs[static_cast<size_t>(m)][instrument::BREATH_LANE] = &breath.of(m);
+		}
 		return knobs;
 	}
 
@@ -168,7 +172,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
 	choices(presetFolder),
 	presets(apvts, names, rests, std::move(presetFolder)),
-	phraseRecorder(gestureKnobs(apvts)),
+	phraseRecorder(gestureKnobs(apvts, heldBreath)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
 {
 	solver = std::make_unique<instrument::SolverThread>(parameterSource, modelExchange, &sequencer, &sceneModelExchange, &shownBodies, &levelExchange);
@@ -603,9 +607,15 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		else if (msg.isPitchWheel())
 			engine.setPitchWheel(msg.getPitchWheelValue(), modules);
 		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(instrument::wheels::MODULATION))
+		{
 			engine.setModulationWheel(msg.getControllerValue() / 127.0, modules);
+			heldBreath.turn(msg.getControllerValue() / 127.0, modules, engine.parts());
+		}
 		else if (msg.isControllerOfType(instrument::wheels::BREATH) && !midiLearn.isLearned(instrument::wheels::BREATH))
+		{
 			engine.setBreath(msg.getControllerValue() / 127.0, modules);
+			heldBreath.blow(msg.getControllerValue() / 127.0, modules);
+		}
 		else if (msg.isChannelPressure())
 			engine.setPressure(msg.getChannelPressureValue() / 127.0, modules);
 		else if (msg.isAftertouch())

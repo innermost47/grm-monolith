@@ -66,6 +66,8 @@ namespace instrument
 		bool body = false;
 		if (frame.moved.none())
 			return body;
+		if (frame.moved[LIPS_LANE])
+			params.blow.lips = frame.travel[LIPS_LANE];
 		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
@@ -102,6 +104,7 @@ namespace instrument
 		}
 	}
 
-	float GestureTargets::value(int target, float travel) { return knob(target).valueAt(travel); }
-	float GestureTargets::travel(int target, float value) { return knob(target).travelOf(value); }
+	// A mouth counts from 0 to 1.
+	float GestureTargets::value(int target, float travel) { return ofMouth(target) ? travel : knob(target).valueAt(travel); }
+	float GestureTargets::travel(int target, float value) { return ofMouth(target) ? value : knob(target).travelOf(value); }
 }

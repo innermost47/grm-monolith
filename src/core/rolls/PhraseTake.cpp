@@ -236,7 +236,7 @@ namespace instrument
 
 	void PhraseTake::finish(Phrase &phrase, double beat)
 	{
-		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 			close(t, phrase);
 		for (int n = 0; n < 128; ++n)
 			if (const auto &held = keys[static_cast<std::size_t>(n)])

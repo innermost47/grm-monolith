@@ -34,7 +34,7 @@ namespace instrument::flutes
 		{"blow_leap", "Hard Keys Leap", "%", &BreathPlay::leap, 1e2, 0.0f, 100.0f, false},
 	};
 	constexpr Knob<BreathPlay> SLIDE = {"blow_slide", "Finger Slide", "ms", &BreathPlay::slide, 1e3, 10.0f, 1000.0f, true}; // registered after the others
-	constexpr const char *VIBRATO_ID = PLAY[1].id, *LEAP_ID = PLAY[4].id, *FILM_ID = JET[7].id;
+	constexpr const char *LIPS_ID = PLAY[0].id, *VIBRATO_ID = PLAY[1].id, *LEAP_ID = PLAY[4].id, *FILM_ID = JET[7].id;
 	constexpr const char *JET_PREFIX = "jet_", *PLAY_PREFIX = "blow_";
 	constexpr const char *PIPES_ID = "jet_pipes", *NATURAL_ID = "jet_natural", *WHEEL_ID = "blow_wheel", *PITCH_WHEEL_ID = "blow_bend";
 	constexpr const char *WHEELS[] = {"Pitch vibrato", "Breath"}, *PITCH_WHEELS[] = {"Pitch", "Lip opening"};

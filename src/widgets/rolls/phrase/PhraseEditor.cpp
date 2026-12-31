@@ -216,6 +216,12 @@ void PhraseEditor::showKind()
 		rack.add(instrument::LfoForce); // what a drone lives by; taken off, it stays off
 		offered = true;
 	}
+	if (now == RollKind::Flute && !offered)
+	{
+		rack.add(instrument::LIPS_LANE);
+		rack.add(instrument::BREATH_LANE);
+		offered = true;
+	}
 }
 
 void PhraseEditor::remember()

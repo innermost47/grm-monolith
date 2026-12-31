@@ -358,7 +358,7 @@ namespace instrument
 			ask(i, (asked >> i & 1u) != 0);
 			moduleVelocity[i] = feltBy(i, vel, m);
 			moduleHasNote[i] = true;
-			takeBreath(i);
+			readBreath(i, m);
 			strokeKey[i] = note;
 			strokes[i] = Drums::stroke(m.modules[i], note);
 			setTouch(i, {});
@@ -493,6 +493,19 @@ namespace instrument
 		hand.swept = hand.vibrato;
 	}
 
+	// A stroke whose breath is written starts with it.
+	void ModularVoice::readBreath(int i, const Model &m)
+	{
+		takeBreath(i);
+		auto &hand = handsNow[static_cast<std::size_t>(i)];
+		scoredBreath[i] = gestureSource != nullptr ? gestureSource->breathAt(i) : -1.0;
+		if (scoredBreath[i] < 0.0)
+			return;
+		hand.blown = scoredBreath[i];
+		if (BreathHand::byWheel(m.modules[i]))
+			hand.vibrato = hand.swept = 0.0;
+	}
+
 	void ModularVoice::playKey(int i, int key, double vel, const Model &m, bool connect)
 	{
 		vel = feltBy(i, vel, m);
@@ -561,7 +574,7 @@ namespace instrument
 		moduleKeyboardPosition[moduleIdx] = keyboardPosition(noteNum);
 		gliding[moduleIdx] = false;
 		moduleVelocity[moduleIdx] = vel;
-		takeBreath(moduleIdx);
+		readBreath(moduleIdx, m);
 		setTouch(moduleIdx, touch);
 		fingerPosition[moduleIdx] = 0.0;
 		landKnobs(moduleIdx, m);
@@ -989,7 +1002,7 @@ namespace instrument
 		return params;
 	}
 
-	void ModularVoice::moveWheels(double elapsed)
+	void ModularVoice::moveWheels(double elapsed, const Model &m)
 	{
 		const double turn = 1.0 - std::exp(-elapsed / wheels::SMOOTHING_SECONDS), press = 1.0 - std::exp(-elapsed / touch::SMOOTHING_SECONDS);
 		for (std::size_t i = 0; i < hands.size(); ++i)
@@ -1000,9 +1013,10 @@ namespace instrument
 			if (std::abs(to.wheel - now.wheel) < wheels::SETTLED)
 				now.wheel = to.wheel;
 			now.pressure += (to.pressure - now.pressure) * press;
-			now.vibrato += (to.vibrato - now.vibrato) * press;
-			now.swept = std::max(now.swept, now.vibrato);
-			now.blown = now.blown < 0.0 || to.blown < 0.0 ? to.blown : now.blown + (to.blown - now.blown) * press;
+			const bool scored = scoredBreath[i] >= 0.0, wheelLies = scored && BreathHand::byWheel(m.modules[i]); // a written breath is not pushed twice
+			now.vibrato += ((wheelLies ? 0.0 : to.vibrato) - now.vibrato) * press;
+			now.swept = wheelLies ? now.vibrato : std::max(now.swept, now.vibrato);
+			now.blown = BreathHand::follow(now.blown, scored ? scoredBreath[i] : to.blown, press);
 		}
 		vibratoPhase = std::fmod(vibratoPhase + elapsed * wheels::VIBRATO_HZ, 1.0);
 	}
@@ -1055,7 +1069,7 @@ namespace instrument
 	void ModularVoice::updateModulation(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin)
 	{
 		const double elapsed = dt * LFO_CONTROL_INTERVAL_SAMPLES;
-		moveWheels(elapsed);
+		moveWheels(elapsed, m);
 		// Whether or not their module sounds here: they may move another one, and the next attack finds them where they should be.
 		moving.advance(m.gestures, [&m](int gesture) -> const LfoParams & { return m.modules[gesture / LFOS_PER_MODULE].lfoAt(gesture % LFOS_PER_MODULE); },
 			elapsed, transportPpq, bpm, barQuarters);
@@ -1107,6 +1121,7 @@ namespace instrument
 				GestureFrame frame;
 				gestureSource->gestures(i, transportPpq, frame);
 				bodyChanged = GestureTargets::apply(frame, params);
+				scoredBreath[i] = frame.moved[BREATH_LANE] ? static_cast<double>(frame.travel[BREATH_LANE]) : -1.0;
 			}
 			if (routedFrom(i, params))
 				for (int k = 0; k < m.gestures.moved[static_cast<std::size_t>(i)]; ++k)

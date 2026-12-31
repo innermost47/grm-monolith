@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <optional>
+#include "models/rolls/LaneLevel.hpp"
 #include "widgets/rolls/phrase/PhraseBoard.h"
 
 // Draw a knob's movement, drag a point, Shift-select a stretch or Alt-bend a segment.
@@ -20,6 +21,7 @@ public:
 
 	std::function<juce::String(int target, float travel)> value; // a knob's travel in words
 	std::function<juce::PopupMenu()> shapesMenu;
+	std::function<std::vector<instrument::LaneLevel>(int target)> levels; // the heights that mean something
 
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseDrag(const juce::MouseEvent &e) override;
@@ -34,6 +36,7 @@ private:
 	const Place place;
 	enum class Drag { None, Pan, Draw, Stretch, Point, Bend };
 	void paintUnder(juce::Graphics &g) override;
+	void paintLevels(juce::Graphics &g) const;
 	void paintBoard(juce::Graphics &g) override;
 	juce::String describe(juce::Point<float> position) const override;
 	bool isSwitch() const;

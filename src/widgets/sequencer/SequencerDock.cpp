@@ -8,6 +8,7 @@
 #include "widgets/rolls/RollChoice.h"
 #include "PluginProcessor.h"
 #include "core/modules/ParameterRegistry.h"
+#include "core/gestures/PhraseLane.h"
 
 namespace
 {
@@ -198,8 +199,8 @@ void SequencerDock::touched(const juce::String &parameterId)
 	const auto prefix = juce::String(instrument::ParameterRegistry::modulePrefix(phraseEditor.openedTrack()));
 	if (!parameterId.startsWith(prefix))
 		return;
-	for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-		if (parameterId == prefix + juce::String(instrument::ParameterRegistry::lfoTargetSuffix(t)))
+	for (int t = instrument::LfoNone + 1; t < instrument::PHRASE_LANES; ++t)
+		if (parameterId == prefix + juce::String(instrument::PhraseLane::id(t)))
 			return phraseEditor.showCurve(t);
 }
 

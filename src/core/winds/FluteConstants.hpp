@@ -49,6 +49,9 @@ namespace instrument::flutes
 	// From the usual opening of the lips to the widest, or to the smallest: octaves of air (estimate).
 	constexpr double LIP_OCTAVES = 1.5;
 	constexpr double LEAPS_FROM[] = {0.65, 0.85}, LEAPS_TO[] = {0.75, 1.0}; // shares of that way where a struck leap starts and ends, to the octave of an open pipe and the twelfth of a closed one (measured)
+	// Of a written breath, where a pipe leaves for its next register, and where it comes back from there, open at both ends or stopped:
+	// the same for every flute, key and velocity, within an eighth (measured, BreathStages).
+	constexpr double CLIMBS_AT[] = {0.72, 0.75}, FALLS_AT[] = {0.62, 0.70};
 	constexpr double BREATH_GLIDE = 0.004; // s, over the steps of the controls
 	constexpr double FAINTEST = 1e-4;	   // of what a note is blown with
 	// A player without holes aims at one harmonic among its neighbours: lips forward, a thinner and faster jet. How narrow a band of the pipe

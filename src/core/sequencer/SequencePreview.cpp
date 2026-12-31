@@ -3,6 +3,7 @@
 #include "core/sequencer/SequencePreview.h"
 #include "core/gestures/GestureTargets.h"
 #include "core/modules/ParameterRegistry.h"
+#include "core/gestures/PhraseLane.h"
 #include "core/gestures/StepCurves.h"
 
 namespace instrument
@@ -41,9 +42,9 @@ namespace instrument
 		curved.clear();
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			if (const auto &phrase = listed[static_cast<std::size_t>(t)]; phrase != nullptr && phrase->moves())
-				for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+				for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 					if (!phrase->curve(target).empty())
-						curved.insert(ParameterRegistry::modulePrefix(t) + ParameterRegistry::lfoTargetSuffix(target));
+						curved.insert(ParameterRegistry::modulePrefix(t) + PhraseLane::id(target));
 	}
 
 	void SequencePreview::readPhrase(int t)
@@ -53,9 +54,9 @@ namespace instrument
 		if (phrase == nullptr)
 			return;
 		const double position = data.phrasePositions[static_cast<std::size_t>(t)].load();
-		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 			if (const auto &curve = phrase->curve(target); !curve.empty())
-				positions[ParameterRegistry::modulePrefix(t) + ParameterRegistry::lfoTargetSuffix(target)] = Phrase::valueAt(curve, position, GestureTargets::isSwitch(target));
+				positions[ParameterRegistry::modulePrefix(t) + PhraseLane::id(target)] = Phrase::valueAt(curve, position, GestureTargets::isSwitch(target));
 	}
 
 	void SequencePreview::readSteps(int t)

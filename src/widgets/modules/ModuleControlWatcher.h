@@ -42,6 +42,7 @@ public:
 	bool playsItself() const; // a tanpura alone does
 	bool blows() const;		  // its player has lungs
 	bool isPipe() const;	  // a flute or an organ pipe
+	bool isFlute() const;	  // blown by a mouth
 	bool isReed() const;	  // a pipe or a cone blown through a reed
 	// Whether its keys play notes: a drum answers each of them with a stroke, and a tanpura alone plays itself.
 	bool choosesVoicing() const;

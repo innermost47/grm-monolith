@@ -181,7 +181,7 @@ namespace instrument
 		double vibratoPhase = 0.0;
 		double strokeHold[NUM_MODULES]{}; // seconds before a stroke of a lifted key is released
 		bool pedalDown[NUM_MODULES]{};
-		void moveWheels(double elapsed);
+		void moveWheels(double elapsed, const Model &model);
 		double bendOf(int moduleIdx, const BodyModuleParams &params) const;
 		int keyboardKey[NUM_MODULES]{};
 		double drawnPitch[NUM_MODULES]{}, wavePitch[NUM_MODULES]{};
@@ -263,6 +263,8 @@ namespace instrument
 		bool gliding[NUM_MODULES] = {false, false, false, false};
 		FingerSlide fingers[NUM_MODULES]; // of a flute, which does not glide as the others
 		void takeBreath(int i);
+		void readBreath(int i, const Model &m);
+		double scoredBreath[NUM_MODULES] = {-1.0, -1.0, -1.0, -1.0}; // of the roll, negative when it says nothing
 		double feltBy(int i, double struck, const Model &m) const;
 		double moduleVelocity[NUM_MODULES] = {1.0, 1.0, 1.0, 1.0};
 		unsigned bellCollisions[NUM_MODULES] = {};

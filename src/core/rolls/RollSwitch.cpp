@@ -27,6 +27,7 @@ namespace instrument
 		phrase.automates = !phrase.enabled;
 		phrase.paint = kind == RollKind::Paint;
 		phrase.drone = kind == RollKind::Drone;
+		phrase.flute = kind == RollKind::Flute;
 		phrase.arrange();
 		return phrase;
 	}
@@ -54,7 +55,7 @@ namespace instrument
 		const bool drone = kind == RollKind::Drone;
 		const auto &aside = phrase.asides[asideOf(kind)];
 		const auto told = PhraseEdit::notesOf(steps, grid, phrase.length);
-		if (!aside.empty() && (kind != RollKind::Piano || aside.steps == told))
+		if (!aside.empty() && ((kind != RollKind::Piano && kind != RollKind::Flute) || aside.steps == told))
 		{
 			phrase.notes = aside.notes;
 			phrase.chords = aside.chords;

@@ -48,6 +48,7 @@ CurveRack::Lane CurveRack::makeLane()
 	auto &head = *lane.head;
 	board.onReadout = [this](const juce::String &text) { if (onReadout) onReadout(text); };
 	board.value = [this](int target, float travel) { return knobs.describe(target, travel); };
+	board.levels = [this](int target) { return knobs.levels(target); };
 	head.onRemove = [this, &board] { remove(board.getTarget()); };
 	head.onLock = [this, &board](bool on) { sheet.lock(board.getTarget(), on); };
 	head.onFold = [this, &board] { fold(board.getTarget(), !isFolded(board.getTarget())); };
@@ -105,7 +106,7 @@ void CurveRack::list()
 	const int front = sheet.view().lane;
 	const auto belongs = [&](int t) { return t == front || asked[static_cast<std::size_t>(t)] || (!phrase.curve(t).empty() && !(phrase.enabled && phrase.drone && phrase.legacyLine && t == instrument::LfoPitch)); }; // the line of a drone is that curve
 	shown.erase(std::remove_if(shown.begin(), shown.end(), [&](int t) { return !belongs(t); }), shown.end());
-	for (int t = instrument::NOTE_LANE + 1; t < instrument::LfoRateBase; ++t)
+	for (int t = instrument::NOTE_LANE + 1; t < instrument::PHRASE_LANES; ++t)
 		if (belongs(t) && std::find(shown.begin(), shown.end(), t) == shown.end())
 			shown.push_back(t);
 }
@@ -133,7 +134,7 @@ void CurveRack::advance()
 		if (lane.board->isVisible())
 			lane.board->movePlayhead();
 	bool renamed = false;
-	for (int t = instrument::NOTE_LANE + 1; t < instrument::LfoRateBase; ++t)
+	for (int t = instrument::NOTE_LANE + 1; t < instrument::PHRASE_LANES; ++t)
 	{
 		auto &was = known[static_cast<std::size_t>(t)];
 		const auto now = knobs.control(t);

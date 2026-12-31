@@ -2,7 +2,11 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "core/winds/BreathHand.h"
 #include <algorithm>
+#include <cmath>
 #include "core/winds/BreathHandConstants.hpp"
+#include "core/winds/Flutes.h"
+#include "core/winds/LipWheels.hpp"
+#include "core/winds/Reeds.h"
 
 namespace instrument
 {
@@ -27,4 +31,17 @@ namespace instrument
 	}
 
 	double BreathHand::let(const HandControls &hand) { return hand.blown < 0.0 ? 1.0 : std::min(1.0, 2.0 * hand.blown); }
+
+	bool BreathHand::byWheel(const BodyModuleParams &params)
+	{
+		return params.exciter == ExciterLips ? params.lips.wheel == lipwheels::Breath : (Flutes::is(params) || Reeds::is(params)) && params.blow.wheelBlows;
+	}
+
+	double BreathHand::follow(double blown, double asked, double share)
+	{
+		if (blown < 0.0 && asked < 0.0)
+			return -1.0;
+		const double from = blown < 0.0 ? breathhand::ASKED : blown, to = asked < 0.0 ? breathhand::ASKED : asked, now = from + (to - from) * share;
+		return std::abs(now - to) < breathhand::ARRIVED ? asked : now; // a reed is only silent without any breath at all
+	}
 }

@@ -12,7 +12,8 @@ HALL = {"coup_room": 50.0, "coup_walls": 0, "coup_floor": 0, "coup_ceiling": 0, 
 
 
 def roll_of(module):
-    """The roll the track of a module opens in: strokes on steps, one breath without end on a line, notes on keys."""
+    """The roll the track of a module opens in: strokes on steps, one breath without end on a line, the fingers and the breath
+    of a flute, notes on keys."""
     def says(suffix, default):
         return float(module.get(suffix, default))
     played = says("keyboard", 1) or says("sequencer", 1)
@@ -22,6 +23,8 @@ def roll_of(module):
         return "steps"
     if says("exciter", 0) == 7 or (says("exciter", 0) == 5 and says("voice_throat", 0)):  # lips on a tube, throat singing
         return "drone"
+    if says("exciter", 0) == 3 and says("flute", 0) > 0:
+        return "flute"
     return "piano"
 
 

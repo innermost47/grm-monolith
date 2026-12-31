@@ -35,7 +35,7 @@ namespace instrument
 			for (int m = 0; m < NUM_MODULES; ++m)
 				number(("gesture" + juce::String(m + 1)).toRawUTF8(), s.gesture[static_cast<size_t>(m)], LFOS_PER_MODULE);
 			for (int m = 0; m < NUM_MODULES; ++m)
-				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], 1 << LfoRateBase);
+				number(("folded" + juce::String(m + 1)).toRawUTF8(), s.foldedCurves[static_cast<size_t>(m)], std::numeric_limits<int>::max());
 			for (int m = 0; m < NUM_MODULES; ++m)
 				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);
 			row("laneCurveHeights", s.laneCurveHeights, TALLEST);

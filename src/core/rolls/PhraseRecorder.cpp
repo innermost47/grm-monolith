@@ -113,7 +113,7 @@ namespace instrument
 		track.song = song;
 		if (told && track.paint.step > 0.0)
 			beats[place].store(song, std::memory_order_relaxed);
-		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
 			if (knobs[place][i] == nullptr)

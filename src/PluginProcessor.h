@@ -21,6 +21,7 @@
 #include "models/drums/PadStrokes.hpp"
 #include "models/mix/MixLevels.hpp"
 #include "models/sequencer/TransportState.hpp"
+#include "core/winds/HeldBreath.h"
 #include "models/winds/BreathReading.hpp"
 #if GRM_LOAD_TRACE
 #include "core/engine/LoadTrace.h"
@@ -199,6 +200,7 @@ private:
 	instrument::PresetManager presets;
 	instrument::PatternCue cue{sequencer};
 	instrument::SequencerPlayer sequencerPlayer{cue};
+	instrument::HeldBreath heldBreath;
 	instrument::PhraseRecorder phraseRecorder;
 	instrument::PhrasePlayer phrasePlayer{sequencer, cue, &phraseRecorder};
 	instrument::LiveStrokes liveStrokes{sequencer, cue, phrasePlayer};

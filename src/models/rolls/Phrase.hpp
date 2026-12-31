@@ -3,22 +3,18 @@
 #pragma once
 #include <algorithm>
 #include <array>
-#include <bitset>
 #include <map>
 #include <memory>
 #include <vector>
 #include "models/gestures/GesturePoint.hpp"
 #include "models/gestures/LfoTarget.hpp"
 #include "models/rolls/PhraseAside.hpp"
+#include "models/rolls/PhraseLanes.hpp"
 #include "models/rolls/PhraseNote.hpp"
 #include "models/sequencer/Quantize.hpp"
 
 namespace instrument
 {
-	// The lanes of a phrase: the notes (NOTE_LANE), then a curve for each knob, by LfoTarget.
-	using PhraseLanes = std::bitset<LfoRateBase>;
-	constexpr int NOTE_LANE = LfoNone;
-
 	// What a sequencer track plays instead of its steps: notes held at any moment and continuous curves of the
 	// module's knobs. Its length has nothing to do with the scene's bar, and an empty stretch costs nothing.
 	// Shared between threads as an immutable object (PhraseBank): edit a copy, arrange() it, publish it.
@@ -32,7 +28,7 @@ namespace instrument
 		bool loop = true;
 		double loopStart = 0.0, loopEnd = PHRASE_DEFAULT_QUARTERS;
 		Notes notes;							// by start
-		std::array<Curve, LfoRateBase> curves;	// by time, one per knob an LFO can move
+		std::array<Curve, PHRASE_LANES> curves;	// by time, one a lane
 		std::vector<double> reach;				// latest end among notes 0..i (arrange)
 		bool automates = false;					// its curves play even over the steps
 		PhraseLanes locked;						// what no hand and no take changes any more
@@ -48,6 +44,7 @@ namespace instrument
 		std::map<int, Curve> hiddenCurves;
 		double savedLoopStart = 0.0, savedLoopEnd = 0.0; // custom loop cut by the edge
 
+		bool flute = false; // written as a flute is played: its fingers, then its breath and its lips
 		bool paint = false, detached = false, legacyLine = false;
 		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar
 		// Prepared on publication. Two independent strokes can start on the same key.

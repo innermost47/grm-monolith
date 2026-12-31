@@ -37,6 +37,7 @@ namespace instrument
 		double pitchOf(int module, int key, double ppq) const override;
 		double waveOf(int module, int key, double ppq) const override;
 		double untilRest(int module, double ppq) const override;
+		double breathAt(int module) const override;
 
 	private:
 		static constexpr double NOTHING = -1.0;
@@ -54,6 +55,7 @@ namespace instrument
 			double sentence = 0.0; // where what it plays leaves time to breathe, past the end of the loop when it goes on there
 			double struck = NOTHING; // up to where the strokes on the open strings have been played
 		};
+		bool inHand(int module, int target) const { return recorder != nullptr && recorder->touched(module, target); }
 		void play(int track, double elapsed, Engine &engine, double perSample = 0.0);
 		void slide(int track, const PhraseNote *note, bool turned, Engine &engine); // the one voice of a line
 		void readSentence(int track, double position);

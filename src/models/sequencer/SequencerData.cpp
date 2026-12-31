@@ -7,6 +7,7 @@
 #include "core/modules/InstrumentKnobs.h"
 #include "core/modules/InstrumentNames.h"
 #include "core/gestures/KnobRests.h"
+#include "core/gestures/PhraseLane.h"
 #include "core/tuning/MusicalScales.h"
 #include "core/modules/ParameterRegistry.h"
 #include "core/sequencer/PatternInstruments.h"
@@ -524,7 +525,7 @@ namespace instrument
 		return curve;
 	}
 
-	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : juce::String(ParameterRegistry::lfoTargetSuffix(lane)); }
+	static juce::String laneId(int lane) { return lane == NOTE_LANE ? juce::String("notes") : juce::String(PhraseLane::id(lane)); }
 
 	static void writeCurve(juce::XmlElement &xml, int target, const Phrase::Curve &curve)
 	{
@@ -537,8 +538,8 @@ namespace instrument
 	static void readCurves(const juce::XmlElement &xml, Lane lane)
 	{
 		for (auto *child : xml.getChildWithTagNameIterator("CURVE"))
-			for (int target = LfoNone + 1; target < LfoRateBase; ++target)
-				if (child->getStringAttribute("knob") == laneId(target))
+			for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
+				if (hasCurve(target) && child->getStringAttribute("knob") == laneId(target))
 				{
 					lane(target) = readPoints(child->getAllSubText());
 					break;
@@ -553,6 +554,8 @@ namespace instrument
 		xml->setAttribute("moves", phrase.automates);
 		if (phrase.paint)
 			xml->setAttribute("paint", true);
+		if (phrase.flute)
+			xml->setAttribute("flute", true);
 		if (!phrase.legacyLine && (phrase.drone || !phrase.asides[1].pitch.empty()))
 			xml->setAttribute("strokePitch", true);
 		if (phrase.detached)
@@ -572,7 +575,7 @@ namespace instrument
 		xml->setAttribute("from", phrase.loopStart);
 		xml->setAttribute("to", phrase.loopEnd);
 		juce::StringArray locked;
-		for (int lane = NOTE_LANE; lane < LfoRateBase; ++lane)
+		for (int lane = NOTE_LANE; lane < PHRASE_LANES; ++lane)
 			if (phrase.locked[static_cast<size_t>(lane)])
 				locked.add(laneId(lane));
 		if (!locked.isEmpty())
@@ -587,7 +590,7 @@ namespace instrument
 			grid->setAttribute("ends", phrase.quantize.ends);
 		}
 		writeNotes(*xml, phrase.notes);
-		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 			if (!phrase.curve(target).empty())
 				writeCurve(*xml, target, phrase.curve(target));
 		if (!phrase.hiddenNotes.empty() || !phrase.hiddenCurves.empty() || phrase.savedLoopEnd > 0.0)
@@ -623,6 +626,7 @@ namespace instrument
 		phrase.automates = xml.getBoolAttribute("moves");
 		phrase.drone = xml.getBoolAttribute("drone");
 		phrase.paint = !phrase.drone && xml.getBoolAttribute("paint");
+		phrase.flute = !phrase.drone && !phrase.paint && xml.getBoolAttribute("flute");
 		phrase.detached = xml.getBoolAttribute("detached");
 		const double step = xml.getDoubleAttribute("paintStep", SEQ_STEP_IN_QUARTERS);
 		if (step == -1.0 || (step >= 0.125 && step <= 2.0))
@@ -633,7 +637,7 @@ namespace instrument
 		phrase.loopStart = xml.getDoubleAttribute("from", 0.0);
 		phrase.loopEnd = xml.getDoubleAttribute("to", phrase.length);
 		const auto locked = juce::StringArray::fromTokens(xml.getStringAttribute("locked"), " ", "");
-		for (int lane = NOTE_LANE; lane < LfoRateBase; ++lane)
+		for (int lane = NOTE_LANE; lane < PHRASE_LANES; ++lane)
 			phrase.locked[static_cast<size_t>(lane)] = locked.contains(laneId(lane));
 		if (const auto *grid = xml.getChildByName("QUANTIZE"))
 		{

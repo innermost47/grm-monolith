@@ -60,7 +60,7 @@ namespace instrument
 		static double paintEnd(const Waiting &stroke);
 		void paint(const Waiting &stroke, Phrase &phrase);
 		void write(const Waiting &stroke, Phrase &phrase);
-		std::array<Stroke, LfoRateBase> strokes;
+		std::array<Stroke, PHRASE_LANES> strokes;
 		std::array<std::optional<Key>, 128> keys;
 		std::vector<Played> played;
 		TakeRules rules;

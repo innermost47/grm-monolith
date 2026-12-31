@@ -183,7 +183,7 @@ namespace instrument
 	{
 		if (lanes[NOTE_LANE])
 			phrase.notes.erase(std::remove_if(phrase.notes.begin(), phrase.notes.end(), [&](const auto &n) { return n.start >= from && n.start < to; }), phrase.notes.end());
-		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 			if (lanes[static_cast<std::size_t>(t)])
 			{
 				auto &c = phrase.curve(t);
@@ -205,7 +205,7 @@ namespace instrument
 				if (n.length > 0.0)
 					clip.notes.push_back(n);
 			}
-		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			if (!lanes[static_cast<std::size_t>(t)] || phrase.curve(t).empty())
 				continue;
@@ -243,7 +243,7 @@ namespace instrument
 					phrase.notes.push_back(n);
 			}
 		}
-		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			auto points = clip.curves[static_cast<std::size_t>(t)];
 			if (!clip.lanes[static_cast<std::size_t>(t)] || points.empty())
@@ -298,7 +298,7 @@ namespace instrument
 			curve.insert(curve.end(), points.begin(), points.end());
 		}
 		phrase.hiddenCurves.clear();
-		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
+		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 			for (const auto &point : phrase.curve(target))
 				if (point.time > length)
 					phrase.hiddenCurves[target].push_back(point);
@@ -330,7 +330,7 @@ namespace instrument
 		{
 			if (kept[NOTE_LANE])
 				after.notes = source.notes;
-			for (int target = NOTE_LANE + 1; target < LfoRateBase; ++target)
+			for (int target = NOTE_LANE + 1; target < PHRASE_LANES; ++target)
 				if (kept[static_cast<std::size_t>(target)])
 					after.curve(target) = source.curve(target);
 		};
@@ -463,7 +463,7 @@ namespace instrument
 						n.forgetDegrees();
 					n.note += semitones;
 				}
-		for (int t = LfoNone + 1; t < LfoRateBase; ++t)
+		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			if (!lanes[static_cast<std::size_t>(t)])
 				continue;

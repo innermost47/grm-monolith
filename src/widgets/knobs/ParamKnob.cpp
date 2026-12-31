@@ -5,6 +5,7 @@
 #include "PluginProcessor.h"
 #include "core/feel/AttackField.h"
 #include "core/modules/ParameterRegistry.h"
+#include "core/gestures/PhraseLane.h"
 #include "style/Theme.hpp"
 #include "widgets/knobs/BoundSlider.h"
 #include "widgets/keys/TuneSlider.h"
@@ -58,8 +59,8 @@ void ParamKnob::hold(bool on)
 		return;
 	const auto &id = getParameterId();
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
-		for (int t = instrument::LfoNone + 1; t < instrument::LfoRateBase; ++t)
-			if (id == juce::String(instrument::ParameterRegistry::modulePrefix(m) + instrument::ParameterRegistry::lfoTargetSuffix(t)))
+		for (int t = instrument::LfoNone + 1; t < instrument::PHRASE_LANES; ++t)
+			if (id == juce::String(instrument::ParameterRegistry::modulePrefix(m) + instrument::PhraseLane::id(t)))
 				ui.processor.getPhraseRecorder().hold(m, t, on);
 }
 

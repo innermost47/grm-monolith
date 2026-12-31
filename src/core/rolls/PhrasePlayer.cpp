@@ -214,6 +214,14 @@ namespace instrument
 		return track.phrase != nullptr && track.holds() ? std::max(0.0, track.sentence - track.phrase->fold(ppq - cue.origin(module))) : -1.0;
 	}
 
+	double PhrasePlayer::breathAt(int module) const
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		if (track.phrase == nullptr || track.phrase->curve(BREATH_LANE).empty() || inHand(module, BREATH_LANE))
+			return -1.0;
+		return Phrase::valueAt(track.phrase->curve(BREATH_LANE), std::max(0.0, track.position), false);
+	}
+
 	void PhrasePlayer::gestures(int module, double ppq, GestureFrame &frame) const
 	{
 		const auto *phrase = tracks[static_cast<std::size_t>(module)].phrase;
@@ -222,8 +230,8 @@ namespace instrument
 		// Past the end, a phrase that does not loop rests on its last values.
 		const double elapsed = std::max(0.0, ppq - cue.origin(module)), folded = phrase->fold(elapsed);
 		const double position = folded < 0.0 ? phrase->length : folded;
-		for (int target = LfoNone + 1; target < LfoRateBase; ++target)
-			if (const auto &curve = phrase->curve(target); !curve.empty() && !(recorder != nullptr && recorder->touched(module, target)))
+		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
+			if (const auto &curve = phrase->curve(target); !curve.empty() && !inHand(module, target))
 				frame.set(target, Phrase::valueAt(curve, position, GestureTargets::isSwitch(target)));
 	}
 }

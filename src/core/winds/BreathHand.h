@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/bodies/BodyModuleParams.hpp"
 #include "models/midi/HandControls.hpp"
 
 namespace instrument
@@ -18,5 +19,8 @@ namespace instrument
 		static double pushed(const HandControls &hand, double struck);
 		// The breath of the note that a breath controller lets through, 0 to 1. Its half is the breath the note asks for.
 		static double let(const HandControls &hand);
+		static bool byWheel(const BodyModuleParams &params); // the modulation wheel pushes the breath there
+		// The breath in the hand comes nearer to `asked` by `share` of the way, without a jump when a controller or a roll starts or stops.
+		static double follow(double blown, double asked, double share);
 	};
 }

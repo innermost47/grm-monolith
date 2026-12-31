@@ -515,7 +515,7 @@ void PhraseRoll::paintBoard(juce::Graphics &g)
 	const auto &palette = ui::palette();
 	const auto &p = sheet.drawn();
 	if (sheet.ghosts)
-		for (int t = NOTE_LANE + 1; t < instrument::LfoRateBase; ++t)
+		for (int t = NOTE_LANE + 1; t < instrument::PHRASE_LANES; ++t)
 			if (!sings() || !instrument::PhraseEvents::shows(t)) // the line and its events are those curves
 				PhrasePainter::curve(g, frame, p, t, juce::Colour(palette.warmWhite).withAlpha(0.14f), 1.0f, false);
 	PhrasePainter::notes(g, frame, p, sheet.getVoice(), p.enabled ? sheet.ink() : sheet.ink().withMultipliedAlpha(0.6f), true);

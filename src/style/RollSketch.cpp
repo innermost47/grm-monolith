@@ -10,8 +10,8 @@ namespace
 	constexpr int LOW = 60, KEYS = 12; // an octave
 	constexpr float KEYBOARD = 0.17f, NOTES = 0.74f, BLACK_LENGTH = 0.6f; // shares of the picture, and of a key
 	constexpr float CORNER = 8.0f;
-	struct Line { float from, to; int note; };
-	constexpr Line MELODY[] = {{0.02f, 0.22f, 62}, {0.24f, 0.36f, 65}, {0.37f, 0.62f, 69}, {0.64f, 0.74f, 67}, {0.75f, 0.98f, 64}};
+	struct Held { float from, to; int note; };
+	constexpr Held MELODY[] = {{0.02f, 0.22f, 62}, {0.24f, 0.36f, 65}, {0.37f, 0.62f, 69}, {0.64f, 0.74f, 67}, {0.75f, 0.98f, 64}};
 }
 
 void RollSketch::draw(juce::Graphics &g, juce::Rectangle<float> area, instrument::RollKind kind, juce::Colour ink)
@@ -33,6 +33,7 @@ void RollSketch::draw(juce::Graphics &g, juce::Rectangle<float> area, instrument
 		break;
 	case instrument::RollKind::Drone: drone(g, area, ink); break;
 	case instrument::RollKind::Strings: strings(g, area, ink); break;
+	case instrument::RollKind::Flute: flute(g, area, ink); break;
 	default: piano(g, area, ink); break;
 	}
 }
@@ -85,6 +86,40 @@ void RollSketch::drone(juce::Graphics &g, juce::Rectangle<float> area, juce::Col
 	g.setColour(juce::Colour(ui::palette().warmWhite));
 	for (const float x : {0.22f, 0.5f, 0.84f})
 		g.fillRoundedRectangle(area.getX() + x * area.getWidth(), area.getY() + 8.0f, 16.0f, 4.0f, 2.0f);
+}
+
+// The fingers on their holes, then the breath: over the line, the pipe is an octave higher.
+void RollSketch::flute(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink)
+{
+	constexpr int HOLES = 6;
+	constexpr float FINGERS = 0.46f, CLIMBS = 0.42f, HEIGHTS[] = {0.72f, 0.62f, 0.66f, 0.2f, 0.16f, 0.24f, 0.66f, 0.7f, 0.95f};
+	constexpr Held FINGERING[] = {{0.02f, 0.24f, 1}, {0.25f, 0.4f, 3}, {0.41f, 0.7f, 4}, {0.71f, 0.94f, 2}};
+	const auto fingers = area.removeFromTop(area.getHeight() * FINGERS);
+	const float row = fingers.getHeight() / HOLES;
+	for (int hole = 0; hole < HOLES; ++hole)
+	{
+		g.setColour(juce::Colour(hole % 2 == 0 ? ui::palette().charcoalDark : ui::palette().charcoal));
+		g.fillRect(fingers.withHeight(row).translated(0.0f, static_cast<float>(hole) * row));
+	}
+	g.setColour(ink);
+	for (const auto &held : FINGERING)
+	{
+		const float y = fingers.getY() + (static_cast<float>(held.note) + 0.5f) * row;
+		g.fillPath(BrushStroke::line({fingers.getX() + held.from * fingers.getWidth(), y}, {fingers.getX() + held.to * fingers.getWidth(), y}, 0.8f * row));
+	}
+	area.removeFromTop(4.0f);
+	const float line = area.getY() + CLIMBS * area.getHeight();
+	g.setColour(ink.withAlpha(0.12f));
+	g.fillRect(area.withBottom(line));
+	g.setColour(ink.withAlpha(0.5f));
+	g.fillRect(area.getX(), line, area.getWidth(), 1.0f);
+	juce::Path breath;
+	const auto at = [&](std::size_t i) { return juce::Point<float>(area.getX() + area.getWidth() * static_cast<float>(i) / 8.0f, area.getY() + HEIGHTS[i] * area.getHeight()); };
+	breath.startNewSubPath(at(0));
+	for (std::size_t i = 1; i < std::size(HEIGHTS); ++i)
+		breath.cubicTo(0.5f * (at(i - 1).x + at(i).x), at(i - 1).y, 0.5f * (at(i - 1).x + at(i).x), at(i).y, at(i).x, at(i).y);
+	g.setColour(juce::Colour(ui::palette().warmWhite));
+	g.fillPath(BrushStroke::along(breath, 3.0f));
 }
 
 void RollSketch::strings(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour ink)

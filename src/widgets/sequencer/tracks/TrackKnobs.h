@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <functional>
+#include <vector>
 #include "models/modules/ControlView.hpp"
+#include "models/rolls/LaneLevel.hpp"
 #include "models/rolls/NoteVoice.hpp"
 #include "models/rolls/Phrase.hpp"
 #include "widgets/shell/UiContext.h"
@@ -18,6 +20,7 @@ public:
 	void setTrack(int newTrack) { track = newTrack; }
 	instrument::ControlView control(int target) const { return controlOf(track, target); }
 	float travel(int target) const; // where the knob stands
+	std::vector<instrument::LaneLevel> levels(int target) const; // from the bottom
 	juce::String describe(int target, float travel) const;
 	juce::String valueText(int target, float travel) const; // without its name
 	instrument::NoteVoice voice() const; // what the notes of the track depend on

@@ -5,7 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <juce_audio_basics/juce_audio_basics.h>
-#include "models/gestures/LfoTarget.hpp"
+#include "models/rolls/PhraseLanes.hpp"
 #include "models/rolls/PhraseTouch.hpp"
 #include "models/sequencer/PatternId.hpp"
 #include "models/sequencer/SequencerGrid.hpp"
@@ -23,7 +23,7 @@ namespace instrument
 	class PhraseRecorder
 	{
 	public:
-		using Knobs = std::array<std::array<const std::atomic<float> *, LfoRateBase>, SEQ_TRACKS>;
+		using Knobs = std::array<std::array<const std::atomic<float> *, PHRASE_LANES>, SEQ_TRACKS>;
 		explicit PhraseRecorder(const Knobs &parameters = {}) : knobs(parameters) {}
 
 		// Interface: a take begins or ends, and what happened since the last call.
@@ -56,8 +56,8 @@ namespace instrument
 		{
 			bool rolling = false;
 			double position = 0.0, song = 0.0;
-			std::array<float, LfoRateBase> seen{};
-			std::array<double, LfoRateBase> moved{}, told{};
+			std::array<float, PHRASE_LANES> seen{};
+			std::array<double, PHRASE_LANES> moved{}, told{};
 			std::uint32_t writes = 0;
 			RewriteTurns turns;
 			Quantize grid;
@@ -76,7 +76,7 @@ namespace instrument
 		std::atomic<bool> taking{false};
 		std::atomic<unsigned> listening{0u};
 		std::array<unsigned, 128> down{}; // the tracks where each key was pressed: it is let go there, whoever listens then
-		std::array<std::array<std::atomic<bool>, LfoRateBase>, SEQ_TRACKS> held{};
+		std::array<std::array<std::atomic<bool>, PHRASE_LANES>, SEQ_TRACKS> held{};
 		juce::AbstractFifo fifo{CAPACITY};
 		std::array<PhraseTouch, CAPACITY> queue;
 		std::array<std::atomic<double>, SEQ_TRACKS> beats{};
