@@ -24,6 +24,7 @@ namespace instrument
 		virtual void stop() = 0;
 		virtual double nasalSound() const { return 0.0; } // Pa, what the player's nose sends out
 		virtual void playedBy(Musician &) {} // whose air it takes, where it is blown or sung
+		virtual int singer() const { return -1; } // whose mouth it is while they sing: they end their breath before others who were asked for
 		virtual bool sniffing() const { return false; } // a singer closes the mouth to breathe in by the nose
 	};
 }

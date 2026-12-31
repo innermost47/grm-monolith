@@ -44,6 +44,7 @@ namespace instrument
 			for (Exciter *one : std::initializer_list<Exciter *>{&jet, &reed, &lips, &voice})
 				one->playedBy(who);
 		}
+		int singer() const { return current != nullptr ? current->singer() : -1; }
 		bool sniffing() const { return current != nullptr && current->sniffing(); }
 
 	private:

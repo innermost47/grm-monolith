@@ -105,6 +105,7 @@
 #include "cases/winds/HarmonicFluteTest.h"
 #include "cases/winds/FluteTest.h"
 #include "cases/winds/ReedInstrumentsTest.h"
+#include "cases/winds/SungNotesTest.h"
 #include "cases/drones/DronePresetsTest.h"
 #include "cases/drones/DroneTest.h"
 #include "cases/winds/ReedBrightnessTest.h"
@@ -277,6 +278,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<BreathStagesTest>());
 		runner.add(std::make_unique<AirForecastTest>());
 		runner.add(std::make_unique<FluteFingersTest>());
+		runner.add(std::make_unique<SungNotesTest>());
 		runner.add(std::make_unique<BreathCurveTest>());
 		runner.add(std::make_unique<BreathingTest>());
 		runner.add(std::make_unique<FingerSlideTest>());

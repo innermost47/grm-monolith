@@ -87,6 +87,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/winds/HarmonicFluteTest.cpp
     cases/winds/FluteTest.cpp
     cases/winds/ReedInstrumentsTest.cpp
+    cases/winds/SungNotesTest.cpp
     cases/winds/ReedBrightnessTest.cpp
     cases/winds/WindLeapTest.cpp
     cases/room/PresetRoomTest.cpp

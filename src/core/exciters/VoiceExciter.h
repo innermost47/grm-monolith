@@ -26,7 +26,7 @@ namespace instrument
 			for (int v = 0; v < CHOIR_VOICES; ++v)
 				singers[v].share(who.chest(v));
 		}
-		bool isActive() const override { return envelope.isActive() || settling > 0; }
+		bool isActive() const override { return sounds(); }
 		void stop() override
 		{
 			envelope.stop();
@@ -39,6 +39,7 @@ namespace instrument
 		double nasalFlow() const { return throughNose; }
 		double nasalSound() const override { return fromNose; }
 		bool sniffing() const override;
+		int singer() const override { return sounds() && plan.style != vocal::Legacy ? who : -1; }
 
 		static double glottalFlow(double phase, double closing);
 
@@ -46,6 +47,10 @@ namespace instrument
 		double legacyPulse(double vibrato);
 		double sing(double support);
 		void gather();
+		void goOn();
+		double vibrato() const; // cents
+		bool sounds() const { return envelope.isActive() || settling > 0; }
+		bool stirs() const; // the air of those who leave
 		void still(); // no air moves any more
 		int section() const { return plan.style == vocal::Choir ? CHOIR_VOICES : 1; }
 		SustainEnvelope envelope;
@@ -54,7 +59,7 @@ namespace instrument
 		Player singers[CHOIR_VOICES];
 		int who = 0;
 		double presence = 1.0; // of these singers, who end their breath before others take their place
-		bool leaving = false;
+		bool leaving = false, coming = false; // coming: the mouth is already theirs, not a sound yet
 		bool drivenByFlow = false, intoNose = false;
 		double flowScale = 0.0, scaleBefore = 0.0; // before others took their place, 0 once theirs is known
 		double throughNose = 0.0, fromNose = 0.0;
@@ -66,6 +71,7 @@ namespace instrument
 		double vibratoPhase = 0.0;
 		double previousFlow = 0.0; // m^3/s, the last one, of all the singers
 		double frequency = 110.0;
+		double stretched[CHOIR_VOICES] = {110.0, 110.0, 110.0}; // Hz, what the folds of each are stretched for
 		double sampleRate = 48000.0;
 		double closing = 0.16;
 		double drive = 0.0;

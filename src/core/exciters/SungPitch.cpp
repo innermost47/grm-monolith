@@ -8,6 +8,8 @@
 
 namespace instrument
 {
+	namespace { constexpr double ARRIVED = 1e-3; } // octaves: a cent or so
+
 	void SungPitch::start(int singer, double hz, double depth, double sampleRate)
 	{
 		step = vocal::PITCH_REFRESH_SAMPLES / sampleRate;
@@ -16,10 +18,17 @@ namespace instrument
 		vibratoRate = VIBRATO_RATE_HZ * (1.0 + vocal::VIBRATO_RATE_SPREAD * singer);
 		vibratoCents = depth;
 		offset = vocal::DRIFT_SINGER_OFFSET * singer;
-		seconds = 0.0;
+		seconds = began = swing = 0.0;
 		target = std::log2(hz);
 		current = target - vocal::SCOOP_CENTS / CENTS_PER_OCTAVE;
 		countdown = 0;
+	}
+
+	void SungPitch::join(double hz, double depth)
+	{
+		vibratoCents = depth;
+		began = seconds;
+		aim(hz);
 	}
 
 	void SungPitch::aim(double hz)
@@ -34,10 +43,14 @@ namespace instrument
 		double drift = 0.0;
 		for (double rate : vocal::DRIFT_RATES_HZ)
 			drift += std::sin(2.0 * PI * rate * (seconds + offset));
-		const double settled = std::clamp((seconds - vocal::VIBRATO_DELAY_SECONDS) / vocal::VIBRATO_GROWTH_SECONDS, 0.0, 1.0);
-		const double cents = settled * vibratoCents * std::sin(2.0 * PI * vibratoRate * (seconds + offset));
+		const double settled = std::clamp((seconds - began - vocal::VIBRATO_DELAY_SECONDS) / vocal::VIBRATO_GROWTH_SECONDS, 0.0, 1.0);
+		const double wanted = settled * vibratoCents;
+		swing = wanted > swing ? wanted : wanted + (swing - wanted) * slideKeep; // it goes out with the slide
+		const double cents = swing * std::sin(2.0 * PI * vibratoRate * (seconds + offset));
 		hertz = std::exp2(current + cents / CENTS_PER_OCTAVE) * (1.0 + vocal::DRIFT_DEPTH * drift);
 	}
+
+	double SungPitch::muscles() const { return std::exp2(std::abs(current - target) < ARRIVED ? target : current); }
 
 	double SungPitch::next()
 	{

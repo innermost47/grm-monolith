@@ -11,9 +11,12 @@ namespace instrument
 	public:
 		// `singer` sets this one apart from the rest of the section. `vibratoCents` 0 keeps the note straight.
 		void start(int singer, double hz, double vibratoCents, double sampleRate);
+		// Another note on the same breath: the pitch slides there from where it is, and the vibrato comes again.
+		void join(double hz, double vibratoCents);
 		void aim(double hz);
 		// Frequency of the coming sample, Hz.
 		double next();
+		double muscles() const; // Hz, what the folds are stretched for now: the slide, without the vibrato around it
 
 	private:
 		void refresh();
@@ -21,7 +24,9 @@ namespace instrument
 		double target = 0.0;  // log2 Hz
 		double current = 0.0; // log2 Hz, sliding to the target
 		double slideKeep = 0.0;
-		double seconds = 0.0; // since the note began
+		double seconds = 0.0; // since the singer began
+		double began = 0.0;	  // s, when the note did
+		double swing = 0.0;	  // cents, of the vibrato now
 		double step = 0.0;	  // s between two refreshes
 		double offset = 0.0;  // s, where this singer is in the drift
 		double vibratoRate = 0.0;

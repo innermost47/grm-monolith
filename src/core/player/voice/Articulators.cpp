@@ -102,7 +102,7 @@ namespace instrument
 	void Articulators::solve(const BodyModuleParams &p)
 	{
 		AirwayAcoustics::follow(shape(now), own);
-		heard = stretched(own, lengthened);
+		heard = stretched(own, longNow);
 		++count;
 		velar = p.geom == GEOM_VOCAL_TRACT ? Mouth::velarOpening(who, now) : 0.0;
 	}
@@ -118,11 +118,11 @@ namespace instrument
 			own = SingerAirways::get().rest(who, pressed);
 			askedNote = 0.0; // nothing of the last one's holds
 		}
-		const double before = lengthened;
 		const MouthGesture goal = asked(p, note);
-		if (other || goal != now || before != lengthened)
+		if (other || goal != now || longNow != lengthened)
 		{
 			now = goal;
+			longNow = lengthened;
 			solve(p);
 		}
 		return heard;
@@ -132,16 +132,17 @@ namespace instrument
 	{
 		if (who != std::clamp(p.singer, 0, SINGER_COUNT - 1) || pressed != p.pressesMouth())
 			return place(p, note);
-		const double before = lengthened;
 		const MouthGesture goal = asked(p, note);
-		if (now == goal && before == lengthened)
+		if (now == goal && longNow == lengthened)
 			return heard;
 		// Flesh is slow: its air is worked out again every millisecond or so.
 		waited += seconds;
 		if (waited < SOLVE_SECONDS)
 			return heard;
 		seconds = std::exchange(waited, 0.0);
-		now = arrived(now, goal) ? goal : now.towards(goal, -std::expm1(-seconds / anatomy::ORGAN_SECONDS));
+		const double way = -std::expm1(-seconds / anatomy::ORGAN_SECONDS);
+		now = arrived(now, goal) ? goal : now.towards(goal, way);
+		longNow = std::abs(longNow / lengthened - 1.0) < ARRIVED ? lengthened : longNow * std::pow(lengthened / longNow, way);
 		solve(p);
 		return heard;
 	}

@@ -14,6 +14,7 @@ namespace instrument
 	{
 		constexpr double SLOWEST_HZ = 30.0; // of what a mouth sends out
 		constexpr double LEAVING_SECONDS = 0.03; // for a singer to end a breath (estimate)
+		constexpr double STILL_FLOW = 2e-7;		// m^3/s, a thousandth of a sung puff
 		constexpr double SETTLING = 10.0;	// time constants of that, until the air is still: -87 dB
 	}
 
@@ -34,18 +35,34 @@ namespace instrument
 			detune[v] = std::pow(2.0, spread * CHOIR_SPREAD_CENTS / CENTS_PER_OCTAVE);
 		}
 		vibratoPhase = 0.0;
+		// Whoever still sings begins the next note from where they are: their folds and the air of their mouth keep moving.
+		const bool same = sounds() && !leaving && !coming && plan.style != vocal::Legacy && plan.style == c.vocal.style && who == c.singer && sampleRate == c.sampleRate;
 		plan = c.vocal;
 		who = c.singer;
-		presence = 1.0;
-		leaving = false;
 		sampleRate = c.sampleRate;
 		frequency = c.frequency;
-		gather();
+		if (same)
+			goOn();
+		else
+		{
+			presence = 1.0;
+			leaving = coming = false;
+			gather();
+		}
 		update(c);
 		envelope.start(VOICE_ATTACK_SECONDS, VOICE_RELEASE_SECONDS, c.sampleRate);
 	}
 
-	// The singers take their places, or begin another note.
+	void VoiceExciter::goOn()
+	{
+		for (int v = 0; v < CHOIR_VOICES; ++v)
+		{
+			pitch[v].join(frequency, vibrato());
+			singers[v].goOn();
+		}
+	}
+
+	// The singers take their places.
 	void VoiceExciter::gather()
 	{
 		// The folds begin from rest: the stream they cut sounds no more than any other steady one.
@@ -53,14 +70,18 @@ namespace instrument
 		steadyNose -= noseFlow;
 		previousFlow = noseFlow = 0.0;
 		scaleBefore = flowScale;
-		// Throat singers hold a straight note.
-		const double vibrato = plan.throat != vocal::ClearThroat || plan.style == vocal::Overtone ? 0.0
-			: plan.style == vocal::Choir ? VIBRATO_DEPTH_CENTS : vocal::SOLO_VIBRATO_CENTS;
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
-			pitch[v].start(v, frequency, vibrato, sampleRate);
+			pitch[v].start(v, frequency, vibrato(), sampleRate);
 			singers[v].take(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
 		}
+	}
+
+	// Throat singers hold a straight note.
+	double VoiceExciter::vibrato() const
+	{
+		return plan.throat != vocal::ClearThroat || plan.style == vocal::Overtone ? 0.0
+			: plan.style == vocal::Choir ? VIBRATO_DEPTH_CENTS : vocal::SOLO_VIBRATO_CENTS;
 	}
 
 	void VoiceExciter::still()
@@ -78,7 +99,15 @@ namespace instrument
 		const double hardness = std::clamp(c.hardness, 0.0, 1.0);
 		closing = GLOTTAL_CLOSING_BREATHY + (GLOTTAL_CLOSING_PRESSED - GLOTTAL_CLOSING_BREATHY) * hardness;
 		const bool changed = plan.style != c.vocal.style || who != c.singer;
-		leaving = changed && presence > 0.0 && plan.style != vocal::Legacy && c.vocal.style != vocal::Legacy;
+		// Those who sing end their breath, the next ones take the mouth once nothing moves in it, then begin.
+		const bool relay = changed && !coming && plan.style != vocal::Legacy && c.vocal.style != vocal::Legacy;
+		leaving = relay && (presence > 0.0 || stirs());
+		if (relay && !leaving)
+		{
+			coming = true;
+			who = c.singer;
+			return;
+		}
 		if (leaving)
 		{
 			plan.throat = c.vocal.throat;
@@ -96,7 +125,7 @@ namespace instrument
 				previousFlow = 0.0;
 			return;
 		}
-		if (changed && !leaving)
+		if (std::exchange(coming, false) || (changed && !leaving))
 			gather();
 		flowScale = plan.weight * (drivenByFlow ? c.modalMass * vocal::FLOW_COUPLING * vocal::LIP_COUPLING * vocal::PRESSURE_LEVEL : drive * sampleRate / (vocal::TYPICAL_FLOW * frequency));
 		if (const double before = std::exchange(scaleBefore, 0.0); before > 0.0 && flowScale > 0.0) // what is left of the stream before sounds as it did
@@ -115,7 +144,8 @@ namespace instrument
 			pitch[v].aim(frequency);
 			singers[v].breathe(c.breathing, c.bars, false);
 			singers[v].shape(c.mouth, c.velum);
-			singers[v].sing(frequency, effort, gap, plan.leak);
+			stretched[v] = pitch[v].muscles();
+			singers[v].sing(stretched[v], effort, gap, plan.leak);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
 		}
 	}
@@ -158,14 +188,16 @@ namespace instrument
 		return intoNose && std::any_of(singers, singers + section(), [](const Player &singer) { return singer.chest().inhaling(); });
 	}
 
+	bool VoiceExciter::stirs() const { return drivenByFlow && std::abs(previousFlow - steady) > STILL_FLOW; }
+
 	double VoiceExciter::sing(double support)
 	{
-		presence = leaving ? std::max(0.0, presence - 1.0 / (LEAVING_SECONDS * sampleRate)) : std::min(1.0, presence + 1.0 / (VOICE_ATTACK_SECONDS * sampleRate));
+		presence = leaving || coming ? std::max(0.0, presence - 1.0 / (LEAVING_SECONDS * sampleRate)) : std::min(1.0, presence + 1.0 / (VOICE_ATTACK_SECONDS * sampleRate));
 		support *= presence;
 		const bool choir = plan.style == vocal::Choir;
 		double flow = 0.0;
 		for (int v = 0; v < section(); ++v)
-			flow += singers[v].sung(pitch[v].next() / frequency * (choir ? detune[v] : 1.0), support);
+			flow += singers[v].sung(pitch[v].next() / stretched[v] * (choir ? detune[v] : 1.0), support);
 		if (drivenByFlow)
 		{
 			for (int v = 0; v < section(); ++v)

@@ -17,6 +17,7 @@ namespace instrument
 		// A note begins. The same person goes on with the air they have; someone else arrives with `air` in the lungs (share
 		// of the vital capacity).
 		void take(int person, double air, double sampleRate);
+		void goOn() { lungs.hurry(); } // another note while the last one still sounds: only the breath is pushed again
 		void leave() { here = false; }
 		void share(Chest &whose) { lungs.share(&whose); } // the air of a musician whose other notes are played elsewhere
 		// Singers have no cheeks to blow with.

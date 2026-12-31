@@ -33,7 +33,7 @@ namespace instrument
 		int who = -1;
 		bool pressed = false; // on an instrument
 		unsigned count = 0;
-		double lengthened = 1.0, velar = 0.0, waited = 0.0;
+		double lengthened = 1.0, longNow = 1.0, velar = 0.0, waited = 0.0;
 		// What the last answer was worked out from.
 		MouthGesture knobs, target, now;
 		double askedNote = 0.0, askedHarmonic = 0.0;

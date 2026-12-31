@@ -162,7 +162,11 @@ namespace instrument
 			p.mouth.height = std::min(p.mouth.height, anatomy::TOOTING_HEIGHT);
 		const unsigned before = mouths[i].moves();
 		const bool sounding = exciters[i].isActive() || awake[i];
+		const int asked = p.singer, singing = exciters[i].singer();
+		if (singing >= 0)
+			p.singer = singing; // they keep their mouth to the end of their breath
 		p.airway = sounding ? &mouths[i].move(p, playedNote(i, p), seconds) : &mouths[i].place(p, playedNote(i, p));
+		p.singer = asked;
 		return mouths[i].moves() != before;
 	}
 
