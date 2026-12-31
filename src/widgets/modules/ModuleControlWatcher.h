@@ -5,7 +5,9 @@
 #include <atomic>
 #include <functional>
 #include <string>
+#include <vector>
 #include "models/modules/ControlView.hpp"
+#include "models/midi/KeyMeaning.hpp"
 #include "models/midi/Voicing.hpp"
 
 // Watches what decides a module's knobs (its body, exciter, keytrack and voice style) and tells, on the message thread, when
@@ -45,6 +47,9 @@ public:
 	bool choosesVoicing() const;
 	// What is heard of a way to share its notes: the strings that some ask for may not be there, or take one note each.
 	instrument::Voicing heardVoicing(instrument::Voicing asked) const;
+	// What its keys can be, none where its body leaves no choice, and what they are.
+	std::vector<instrument::KeyMeaning> keyMeanings() const;
+	instrument::KeyMeaning keyMeaning() const;
 	juce::String instrument() const;   // what it is called by itself, "Off" while the module is silent
 	juce::String asleep() const;	   // the same whether it is switched on or not, empty without a body
 	juce::String instrumentId() const; // ModuleInstrument::id, empty then

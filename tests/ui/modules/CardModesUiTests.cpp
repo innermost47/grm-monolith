@@ -16,7 +16,13 @@
 #include "widgets/modules/ModuleCard.h"
 #include "widgets/knobs/ParamKnob.h"
 #include "widgets/knobs/ParamMenu.h"
+#include "widgets/keys/KeysColumn.h"
 #include "widgets/keys/VoicingColumn.h"
+#include "widgets/bodies/DrumKeys.h"
+#include "widgets/knobs/ParamSwitch.h"
+#include "widgets/knobs/Segments.h"
+#include "core/winds/BreathKnobs.hpp"
+#include "core/winds/FluteConstants.hpp"
 #include <cstdio>
 #include <memory>
 
@@ -24,7 +30,7 @@ using namespace grmtest::editor;
 using namespace instrument;
 
 // What an artist reaches for on the card of a module without opening it: its level and its place first, how many notes it plays
-// at once and what its player does of their breath, on its drawing.
+// at once, what its player does of their breath and what its keys are, on its drawing.
 namespace
 {
 	struct Bench
@@ -88,6 +94,8 @@ namespace
 	using Values = std::vector<int>;
 	constexpr int ONE = static_cast<int>(Voicing::Mono), LEGATO = static_cast<int>(Voicing::MonoLegato), CHORD = static_cast<int>(Voicing::Poly),
 				  STRINGS = static_cast<int>(Voicing::PerWire), STRING_LEGATO = static_cast<int>(Voicing::WireLegato);
+	constexpr int NOTES = static_cast<int>(KeyMeaning::Notes), PADS = static_cast<int>(KeyMeaning::Pads), HOLES = static_cast<int>(KeyMeaning::Holes), PIPES = static_cast<int>(KeyMeaning::Pipes),
+				  HARMONICS = static_cast<int>(KeyMeaning::Harmonics);
 	const Values PLAIN{CHORD, ONE, LEGATO}, STRUNG{CHORD, ONE, LEGATO, STRINGS, STRING_LEGATO}, SITAR{ONE, LEGATO, STRINGS, STRING_LEGATO};
 
 	// Its first three knobs, on one line, in this order.
@@ -182,6 +190,63 @@ int main()
 	frames(b.editor);
 	check(undone && b.value("voicing") == LEGATO && b.says<VoicingColumn>().second == LEGATO, "undone, and done again");
 
+	// What the keys are: on a flute, holes, pipes or harmonics, as on its page.
+	b.play({{"voicing", CHORD}, {flutes::PARAMETER, 1}, {flutes::PIPES_ID, 0}, {flutes::NATURAL_ID, 0}});
+	bool fingered = held(b.says<KeysColumn>() == std::pair(Values{HOLES, PIPES, HARMONICS}, HOLES), __LINE__);
+	for (const auto &[choice, pipes, natural] : {std::tuple{PIPES, 1, 0}, {HARMONICS, 1, 1}, {HOLES, 0, 0}, {HARMONICS, 0, 1}, {PIPES, 1, 0}})
+		fingered &= held(b.click<KeysColumn>(choice) && b.says<KeysColumn>().second == choice && b.value(flutes::PIPES_ID) == pipes && b.value(flutes::NATURAL_ID) == natural, __LINE__);
+	preview(b.editor, "build/claude/cap/keys-flute.png");
+	b.processor->viewState().focusOf(0).topic.store(static_cast<int>(FocusTopic::Source));
+	showView(*b.processor, b.editor, MainView::Focus);
+	const auto *single = control<ParamSwitch>(b.editor, juce::String("m1_") + flutes::NATURAL_ID);
+	fingered &= held(single != nullptr, __LINE__);
+	b.play({{flutes::NATURAL_ID, 1}});
+	showView(*b.processor, b.editor, MainView::Overview);
+	fingered &= held(b.says<KeysColumn>().second == HARMONICS, __LINE__);
+	b.play({{flutes::NATURAL_ID, 0}, {"keytrack", 0}});
+	fingered &= held(b.column<KeysColumn>() == nullptr, __LINE__); // no key moves a finger there
+	b.play({{"keytrack", 1}, {flutes::PARAMETER, 0}});
+	fingered &= held(b.column<KeysColumn>() == nullptr, __LINE__); // an organ pipe
+	check(fingered, "the keys of a flute are holes, pipes or harmonics, on its card and on its page");
+
+	// On a head: notes or pads. A plain head is given its zones, in one step.
+	b.play({{"geom", GEOM_MEMBRANE}, {"exciter", ExciterStrike}, {"drum", DrumFree}});
+	set(b.state, "m1_pos", 0.15f);
+	frames(b.editor, 40);
+	const auto place = [&b] { return b.state.getRawParameterValue("m1_pos")->load(); };
+	bool struck = held(b.says<KeysColumn>() == std::pair(Values{NOTES, PADS}, NOTES), __LINE__);
+	struck &= held(b.click<KeysColumn>(PADS) && b.says<KeysColumn>().second == PADS && b.value("keytrack") == 0 && b.value("drum") == DrumZones && b.column<VoicingColumn>() == nullptr, __LINE__);
+	preview(b.editor, "build/claude/cap/keys-head.png");
+	b.processor->viewState().focusOf(0).topic.store(static_cast<int>(FocusTopic::Drum));
+	showView(*b.processor, b.editor, MainView::Focus);
+	auto *page = named<DrumKeys>(b.editor, "m1_drum_keys");
+	auto *said = page != nullptr ? named<Segments>(*page, "Keys") : nullptr;
+	struck &= held(said != nullptr && said->button(1).getToggleState(), __LINE__);
+	struck &= held(said != nullptr && clickWindow(said->button(0), said->button(0).getLocalBounds().toFloat().getCentre(), 1), __LINE__);
+	frames(b.editor, 40);
+	showView(*b.processor, b.editor, MainView::Overview);
+	struck &= held(b.says<KeysColumn>().second == NOTES && b.value("keytrack") == 1, __LINE__);
+	press(b.editor, "Undo"); // the page
+	press(b.editor, "Undo"); // the card
+	frames(b.editor);
+	struck &= held(b.says<KeysColumn>().second == NOTES && b.value("drum") == DrumFree && std::abs(place() - 0.15f) < 1e-4f, __LINE__);
+	press(b.editor, "Redo");
+	frames(b.editor);
+	struck &= held(b.says<KeysColumn>().second == PADS && b.value("drum") == DrumZones, __LINE__);
+	check(struck, "the keys of a head are notes or pads, on its card and on its page, undone in one step");
+
+	// A right click there asks for a controller too.
+	{
+		auto *one = named<IconButton>(b.editor, "m1_keys_" + juce::String(NOTES));
+		bool open = false;
+		const auto look = [&open] { open = juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0; };
+		const bool hit = one != nullptr && clickWindow(*one, one->getLocalBounds().getCentre().toFloat(), 1, juce::ModifierKeys::rightButtonModifier, look);
+		juce::PopupMenu::dismissAllActiveMenus();
+		frames(b.editor);
+		check(hit && open && b.says<KeysColumn>().second == PADS, "a controller can choose what the keys are");
+	}
+	b.play({{"geom", GEOM_OPEN_TUBE}, {"exciter", ExciterBlow}, {"keytrack", 1}, {"drum", DrumFree}, {"voicing", LEGATO}});
+
 	// Whoever blows has lungs, nobody else.
 	bool lungs = true;
 	for (int exciter = 0; exciter < EXCITER_TYPE_COUNT; ++exciter)
@@ -196,6 +261,7 @@ int main()
 
 	// Strings: a note on each of them too; a sitar has no chords on one string.
 	b.play({{"geom", GEOM_STRING}, {"exciter", ExciterPluck}, {"string_set", ClassicalGuitar}, {"voicing", CHORD}});
+	check(b.column<KeysColumn>() == nullptr, "the keys of a string are its notes: nothing to choose");
 	const bool guitar = b.says<VoicingColumn>() == std::pair(STRUNG, CHORD) && b.click<VoicingColumn>(STRING_LEGATO) && b.value("voicing") == STRING_LEGATO;
 	b.play({{"string_set", Sitar}, {"voicing", CHORD}});
 	const bool sitar = b.says<VoicingColumn>() == std::pair(SITAR, STRINGS); // what is heard
@@ -237,7 +303,7 @@ int main()
 					{
 						const juce::String prefix = "m" + juce::String(m) + "_";
 						set(b.state, prefix + "power", m <= open ? 1.0f : 0.0f);
-						for (const auto &[suffix, to] : {std::pair<const char *, int>{"geom", geom}, {"exciter", exciter}, {"string_set", set_}, {"keytrack", 1}})
+						for (const auto &[suffix, to] : {std::pair<const char *, int>{"geom", geom}, {"exciter", exciter}, {"string_set", set_}, {"keytrack", 1}, {flutes::PARAMETER, 1}, {"drum", 2}})
 							set(b.state, prefix + suffix, static_cast<float>(to));
 					}
 					showView(*b.processor, b.editor, MainView::Focus);

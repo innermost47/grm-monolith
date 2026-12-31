@@ -19,6 +19,7 @@
 #include "widgets/knobs/ParamMenu.h"
 #include "widgets/modules/PlayerButton.h"
 #include "widgets/bodies/TarabBadge.h"
+#include "widgets/keys/KeysColumn.h"
 #include "widgets/keys/VoicingColumn.h"
 
 // A module at a glance, in Overview: its body, what it is made of, the knobs that are heard, and its gestures.
@@ -56,6 +57,7 @@ private:
 	PlayerButton player;
 	VoicingColumn voicing; // how it is played, under its switch
 	BreathColumn breath;
+	KeysColumn meaning; // what its keys are
 	ParamMenu geom;
 	MaterialMenu material;
 	ParamMenu exciter;

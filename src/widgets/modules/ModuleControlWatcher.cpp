@@ -25,7 +25,7 @@
 namespace
 {
 	constexpr const char *SNARES = "snares"; // how hard they are pressed on the head
-	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, instrument::reeds::PARAMETER, instrument::flutes::NATURAL_ID, SNARES, instrument::flutes::VIBRATO_ID};
+	constexpr const char *WATCHED[] = {"geom", instrument::power::ID, "exciter", "keytrack", "keyboard", instrument::SEQ_ROUTE_ID, instrument::AUTO_TANPURA_ID, instrument::vocal::STYLE_ID, "string_set", "string_bridge", instrument::tarab::ENABLE_ID, instrument::body::KIND_ID, instrument::body::WOOD_ID, instrument::body::CARRIER_ID, instrument::courses::MATTER_ID, "material", instrument::body::LISTEN_ID, "shape", instrument::drums::PARAMETER, instrument::jingles::PARAMETER, instrument::flutes::PARAMETER, instrument::reeds::PARAMETER, instrument::flutes::NATURAL_ID, instrument::flutes::PIPES_ID, SNARES, instrument::flutes::VIBRATO_ID};
 }
 
 ModuleControlWatcher::ModuleControlWatcher(juce::AudioProcessorValueTreeState &state, const juce::String &modulePrefix, std::function<void()> changed)
@@ -157,8 +157,27 @@ bool ModuleControlWatcher::isReed() const
 
 bool ModuleControlWatcher::choosesVoicing() const
 {
-	const bool strokes = body() == instrument::GEOM_MEMBRANE && drum() != instrument::DrumFree && !followsNotes();
-	return module && !bodyOff() && !strokes && !playsItself();
+	return module && !bodyOff() && keyMeaning() != instrument::KeyMeaning::Pads && !playsItself();
+}
+
+std::vector<instrument::KeyMeaning> ModuleControlWatcher::keyMeanings() const
+{
+	using instrument::KeyMeaning;
+	if (module && body() == instrument::GEOM_MEMBRANE && (exciter() == instrument::ExciterStrike || drum() != instrument::DrumFree))
+		return {KeyMeaning::Notes, KeyMeaning::Pads};
+	if (isPipe() && view(instrument::flutes::NATURAL_ID).heard)
+		return {KeyMeaning::Holes, KeyMeaning::Pipes, KeyMeaning::Harmonics};
+	return {};
+}
+
+instrument::KeyMeaning ModuleControlWatcher::keyMeaning() const
+{
+	using instrument::KeyMeaning;
+	if (body() == instrument::GEOM_MEMBRANE && drum() != instrument::DrumFree && !followsNotes())
+		return KeyMeaning::Pads;
+	if (!isPipe() || !view(instrument::flutes::NATURAL_ID).heard)
+		return KeyMeaning::Notes;
+	return read(instrument::flutes::NATURAL_ID) != 0 ? KeyMeaning::Harmonics : read(instrument::flutes::PIPES_ID) != 0 ? KeyMeaning::Pipes : KeyMeaning::Holes;
 }
 
 instrument::Voicing ModuleControlWatcher::heardVoicing(instrument::Voicing asked) const

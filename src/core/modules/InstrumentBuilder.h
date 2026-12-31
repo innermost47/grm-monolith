@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/midi/KeyMeaning.hpp"
 #include <string>
 #include "core/gestures/KnobWriter.h"
 #include "models/dice/Assembly.hpp"
@@ -18,6 +19,7 @@ namespace instrument
 		static void assemble(const KnobWriter &knobs, const Assembly &parts);
 		// The keys of a head are its strokes, or notes. What each pad was given stays.
 		static void strike(const KnobWriter &knobs, bool strokes);
+		static void keys(const KnobWriter &knobs, KeyMeaning meaning);
 		static void pads(const KnobWriter &knobs); // of a drum, each as it was built
 		static void pad(const KnobWriter &knobs, int index, const DrumPad &pad);
 

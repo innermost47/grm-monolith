@@ -639,7 +639,9 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/LaneDrone.cpp
     src/widgets/knobs/ParamIcon.cpp
     src/widgets/knobs/ChoiceColumn.cpp
+    src/widgets/knobs/IconWell.cpp
     src/widgets/keys/VoicingColumn.cpp
+    src/widgets/keys/KeysColumn.cpp
     src/widgets/bodies/BreathColumn.cpp
     src/widgets/modules/SoundBrowser.cpp
     src/widgets/projects/SongStart.cpp

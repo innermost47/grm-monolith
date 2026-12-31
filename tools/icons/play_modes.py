@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""Icons of the ways a module is played: how many notes at once, and what its player does of their breath. Written to
+"""Icons of the ways a module is played: how many notes at once, what its keys are, and what its player does of their breath. Written to
 assets/icons.
 
 Usage: python tools/icons/play_modes.py
@@ -96,8 +96,48 @@ def circular():
     return icon
 
 
+def key_notes():
+    """The bars of a xylophone, each at its pitch."""
+    icon = Icon()
+    for x, half in ((44, 92), (100, 74), (156, 56), (212, 38)):
+        icon.line(x, 128 - half, x, 128 + half, 34)
+    return icon
+
+
+def key_pads():
+    """Four pads."""
+    icon = Icon()
+    for x in (40, 140):
+        for y in (40, 140):
+            icon.rect(x, y, 76, 76)
+    return icon
+
+
+def key_holes():
+    """A flute across, and its holes."""
+    icon = Icon().line(20, 72, 236, 72, 20).line(20, 184, 236, 184, 20).line(20, 72, 20, 184, 20)
+    for x in (76, 138, 200):
+        icon.circle(x, 128, 24)
+    return icon
+
+
+def key_pipes():
+    """A panpipe."""
+    icon = Icon().line(40, 88, 216, 88, 16)
+    for x, foot in ((56, 220), (104, 188), (152, 156), (200, 124)):
+        icon.line(x, 44, x, foot, 28)
+    return icon
+
+
+def key_harmonics():
+    """A long pipe, and the air that swings in it, three times."""
+    icon = Icon().line(20, 44, 236, 44, 20).line(20, 212, 236, 212, 20)
+    return icon.wave(24, 232, 128, 48, 1.5, 18).wave(24, 232, 128, -48, 1.5, 18)
+
+
 ICONS = {"play-one": one_note, "play-legato": legato, "play-chord": chord, "play-by-string": by_string, "play-string-legato": string_legato,
-         "breath-endless": endless, "breath-runs-out": runs_out, "breath-circular": circular}
+         "breath-endless": endless, "breath-runs-out": runs_out, "breath-circular": circular,
+         "keys-notes": key_notes, "keys-pads": key_pads, "keys-holes": key_holes, "keys-pipes": key_pipes, "keys-harmonics": key_harmonics}
 
 
 if __name__ == "__main__":

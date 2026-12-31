@@ -16,7 +16,7 @@ DrumKeys::DrumKeys(UiContext &context, ModuleControlWatcher &watched, int m) : u
 	refresh();
 }
 
-void DrumKeys::refresh() { choice.choose(watcher.drum() != instrument::DrumFree && !watcher.followsNotes() ? Pads : Notes, false); }
+void DrumKeys::refresh() { choice.choose(watcher.keyMeaning() == instrument::KeyMeaning::Pads ? Pads : Notes, false); }
 
 void DrumKeys::choose(int meaning)
 {

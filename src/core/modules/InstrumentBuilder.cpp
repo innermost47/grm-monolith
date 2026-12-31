@@ -184,6 +184,15 @@ namespace instrument
 		knobs.set("hardness", drums::NEUTRAL);
 	}
 
+	void InstrumentBuilder::keys(const KnobWriter &knobs, KeyMeaning meaning)
+	{
+		if (meaning == KeyMeaning::Notes || meaning == KeyMeaning::Pads)
+			return strike(knobs, meaning == KeyMeaning::Pads);
+		knobs.set(flutes::NATURAL_ID, meaning == KeyMeaning::Harmonics);
+		if (meaning != KeyMeaning::Harmonics) // which leaves the pipes as they were
+			knobs.set(flutes::PIPES_ID, meaning == KeyMeaning::Pipes);
+	}
+
 	void InstrumentBuilder::pads(const KnobWriter &knobs)
 	{
 		for (int pad = 0; pad < DRUM_PADS; ++pad)

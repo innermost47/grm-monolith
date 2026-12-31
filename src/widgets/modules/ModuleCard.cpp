@@ -47,7 +47,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	  steps(context, prefix + instrument::SEQ_ROUTE_ID, ui::moduleColour(m), ui::IconId::routeSteps, "Its track of the sequencer plays it"),
 	  pitch(context, prefix + "keytrack", ui::moduleColour(m), ui::IconId::routePitch, "Follows the notes: its body is tuned to each key; off, every key plays the body as it is"),
 	  feel(context, prefix + instrument::feel::ON, ui::moduleColour(m), ui::IconId::feel, "Feel: while the song plays, its written part follows what is played on the other modules and the inputs. Never what is played on this one."),
-	  player(context, m), voicing(context, watcher, m), breath(context, watcher, m),
+	  player(context, m), voicing(context, watcher, m), breath(context, watcher, m), meaning(context, watcher, m),
 	  geom(context, prefix + "geom", ui::moduleColour(m), instrument::GEOM_OFF + 1),
 	  material(context, m), exciter(context, prefix + "exciter", ui::moduleColour(m)),
 	  gestures(context, m, GestureSlot::Layout::Card)
@@ -86,6 +86,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	addChildComponent(tarab);
 	addChildComponent(voicing);
 	addChildComponent(breath);
+	addChildComponent(meaning);
 	suffixes = knobSuffixes();
 	for (const auto &suffix : suffixes)
 	{
@@ -108,6 +109,7 @@ void ModuleCard::refresh()
 	tarab.setVisible(!off && watcher.hasTarab());
 	voicing.refresh();
 	breath.refresh();
+	meaning.refresh();
 	material.refresh(watcher);
 	geom.setAlpha(off ? 0.5f : 1.0f);
 	exciter.setEnabled(!off);
@@ -232,11 +234,12 @@ void ModuleCard::layModes()
 {
 	const auto area = body.getBounds().withTrimmedTop(MODES_TOP).withTrimmedBottom(FOOT);
 	int x = PAD;
-	for (auto *column : std::initializer_list<ChoiceColumn *>{&voicing, &breath})
+	const std::pair<juce::Component *, const IconWell *> columns[] = {{&voicing, &voicing.icons()}, {&breath, &breath.icons()}, {&meaning, &meaning.icons()}};
+	for (const auto &[column, icons] : columns)
 	{
-		const int width = column->widthIn(area.getHeight());
+		const int width = icons->widthIn(area.getHeight());
 		column->setVisible(width > 0);
-		column->setBounds(x, area.getY(), width, column->heightIn(area.getHeight()));
+		column->setBounds(x, area.getY(), width, icons->heightIn(area.getHeight()));
 		x += width > 0 ? width + MODES_GAP : 0;
 	}
 	body.keepLeft(x > PAD ? x : 0);
