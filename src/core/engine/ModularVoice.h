@@ -144,6 +144,7 @@ namespace instrument
 		unsigned takeAttacks(int module) { return std::exchange(attacks[module], 0u); } // how many since the last call
 		// Adds what each of its bodies sounds. `string`: the one a tanpura that plays by itself has under its finger.
 		void shine(SoundLight &light, const Model &model, int string = -1) const;
+		const MouthGesture *mouth(int module) const; // of whoever sounds there by the mouth, none otherwise
 		double getModuleNote(int moduleIdx) const { return (moduleKeyboardPosition[moduleIdx] + 1.0) * 0.5 * MIDI_NOTE_NUMBER_MAX; }
 
 	private:

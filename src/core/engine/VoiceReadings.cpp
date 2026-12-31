@@ -31,6 +31,23 @@ namespace instrument
 		endless[module].store(now.endless, std::memory_order_relaxed);
 	}
 
+	void VoiceReadings::speaks(int module, const MouthGesture *mouth)
+	{
+		if (mouth != nullptr)
+		{
+			const double now[ORGANS] = {mouth->jaw, mouth->tongue, mouth->height, mouth->lips, mouth->larynx, mouth->velum, mouth->ring};
+			for (int i = 0; i < ORGANS; ++i)
+				organs[module][i].store(static_cast<float>(now[i]), std::memory_order_relaxed);
+		}
+		speaking[module].store(mouth != nullptr, std::memory_order_relaxed);
+	}
+
+	MouthReading VoiceReadings::mouth(int module) const
+	{
+		const auto at = [&](int organ) { return static_cast<double>(organs[module][organ].load(std::memory_order_relaxed)); };
+		return {{at(0), at(1), at(2), at(3), at(4), at(5), at(6)}, speaking[module].load(std::memory_order_relaxed)};
+	}
+
 	PadStrokes VoiceReadings::strokes(int module) const
 	{
 		PadStrokes counts;

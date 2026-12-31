@@ -715,6 +715,7 @@ target_sources(GrmMonolith PRIVATE
     src/style/bodies/Strand.cpp
     src/style/bodies/TableVeins.cpp
     src/style/bodies/MembraneDrawing.cpp
+    src/style/bodies/HeadPlan.cpp
     src/style/bodies/MouthDrawing.cpp
     src/style/bodies/PlateDrawing.cpp
     src/style/bodies/StringDrawing.cpp

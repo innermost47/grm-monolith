@@ -23,6 +23,7 @@
 #include "models/sequencer/TransportState.hpp"
 #include "core/winds/HeldBreath.h"
 #include "models/winds/BreathReading.hpp"
+#include "models/winds/MouthReading.hpp"
 #if GRM_LOAD_TRACE
 #include "core/engine/LoadTrace.h"
 #endif
@@ -142,6 +143,7 @@ public:
 	float getMasterPeakL() const;
 	float getMasterPeakR() const;
 	instrument::BreathReading breath(int module) const;
+	instrument::MouthReading mouth(int module) const;
 	instrument::LiveKeeper &getLiveKeeper() { return liveKeeper; }
 	instrument::PadStrokes padStrokes(int module) const;
 	float roomNote(int module, int voice) const;

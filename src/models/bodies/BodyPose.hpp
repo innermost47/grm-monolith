@@ -15,6 +15,8 @@ namespace ui
 		int geom = instrument::GEOM_OFF, material = 0;
 		float size = 0.5f, thickness = 0.4f, tension = 0.5f, shape = 0.0f, strike = 0.25f, listen = 0.8f;
 		std::array<float, 6> organs{0.5f, 0.5f, 0.5f, 0.6f, 0.5f, 0.1f}; // in the order of mouth::ORGANS
+		int singer = 0; // whose mouth it is
+		bool inhales = false;
 		float ring = 0.0f, folds = 0.5f; // of a voice: the tube above its folds drawn in, and their size
 		float energy = 0.0f; // 0 still, 1 a strong stroke
 		double time = 0.0;	 // s

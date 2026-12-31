@@ -46,6 +46,13 @@ void BodyMotion::read()
 	const bool sings = juce::roundToInt(choice("exciter")) == instrument::ExciterVoice && juce::roundToInt(choice(instrument::vocal::STYLE_ID)) != instrument::vocal::Legacy;
 	now.ring = sings ? share(instrument::vocal::RING_ID) : 0.0f;
 	now.folds = sings ? share(instrument::vocal::FOLDS_ID) : 0.5f;
+	now.singer = juce::roundToInt(choice(instrument::vocal::SINGER_ID));
+	if (const auto mouth = ui.processor.mouth(module); mouth.sounds) // what is sung is not always what the knobs say: a high note opens the mouth
+	{
+		const auto &g = mouth.gesture;
+		now.organs = {static_cast<float>(g.jaw), static_cast<float>(g.tongue), static_cast<float>(g.height), static_cast<float>(g.lips), static_cast<float>(g.larynx), static_cast<float>(g.velum)};
+		now.ring = static_cast<float>(g.ring);
+	}
 	now.struck = instrument::isImpulsive(juce::roundToInt(choice("exciter")));
 	now.colour = ui::moduleColour(module);
 	readTable();
@@ -93,7 +100,7 @@ bool BodyMotion::advance(double elapsed)
 	const float before = std::exchange(now.energy, Swing::follow(now.energy, peak, step));
 	strings.advance(peak, step);
 	read();
-	std::vector<float> seen{static_cast<float>(now.geom), static_cast<float>(now.material), now.size, now.thickness, now.tension, now.shape, now.strike, now.listen};
+	std::vector<float> seen{static_cast<float>(now.geom), static_cast<float>(now.material), now.size, now.thickness, now.tension, now.shape, now.strike, now.listen, static_cast<float>(now.singer), now.ring, now.folds};
 	seen.insert(seen.end(), now.organs.begin(), now.organs.end());
 	const auto &table = now.table;
 	seen.insert(seen.end(), {static_cast<float>(table.kind), static_cast<float>(table.wood), table.width, table.thickness, table.arch, table.tension, table.depth, table.hole,
@@ -101,7 +108,8 @@ bool BodyMotion::advance(double elapsed)
 	ripple.follow(figure.get(), light(), now.time);
 	now.table.relief = ripple.relief();
 	const auto lungs = ui.processor.breath(module);
-	bool changed = std::exchange(relaid, false) || now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling != drawing || lungs.blowing != sounding;
+	now.inhales = lungs.inhaling;
+	bool changed = std::exchange(relaid, false) || now.energy > 0.0f || before > 0.0f || seen != shown || std::abs(lungs.air - breath) > 0.003f || lungs.inhaling || lungs.inhaling != drawing || lungs.blowing != sounding;
 	changed |= std::exchange(lit, instrument::light::WellLight::moves(light())) || lit;
 	changed |= std::exchange(solved, ui.light.solves()) != ui.light.solves();
 	shown = std::move(seen);

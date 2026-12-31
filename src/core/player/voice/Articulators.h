@@ -18,6 +18,7 @@ namespace instrument
 		const AirwayModes &place(const BodyModuleParams &module, double note);
 		const AirwayModes &move(const BodyModuleParams &module, double note, double seconds);
 		const AirwayModes *air() const { return who < 0 ? nullptr : &heard; }
+		const MouthGesture &stands() const { return now; }
 		double opening() const { return velar; } // m^2, of the soft palate
 		unsigned moves() const { return count; } // how many times the air was solved
 		static AirwayModes settled(const BodyModuleParams &module, double note);

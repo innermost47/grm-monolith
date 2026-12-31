@@ -246,6 +246,7 @@ float GrmMonolithAudioProcessor::getModulePeakR(int i) const { return engine.get
 float GrmMonolithAudioProcessor::getMasterPeakL() const { return engine.getMasterPeakL(); }
 float GrmMonolithAudioProcessor::getMasterPeakR() const { return engine.getMasterPeakR(); }
 instrument::BreathReading GrmMonolithAudioProcessor::breath(int module) const { return engine.shown().breath(module); }
+instrument::MouthReading GrmMonolithAudioProcessor::mouth(int module) const { return engine.shown().mouth(module); }
 instrument::PadStrokes GrmMonolithAudioProcessor::padStrokes(int module) const { return engine.shown().strokes(module); }
 float GrmMonolithAudioProcessor::roomNote(int module, int voice) const { return engine.shown().note(module, voice); }
 unsigned GrmMonolithAudioProcessor::dronesOf(int module) const { return engine.shown().drones(module); }

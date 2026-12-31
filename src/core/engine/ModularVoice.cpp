@@ -173,6 +173,8 @@ namespace instrument
 		return mouths[i].moves() != before;
 	}
 
+	const MouthGesture *ModularVoice::mouth(int i) const { return active && exciters[i].isActive() && mouths[i].air() != nullptr ? &mouths[i].stands() : nullptr; }
+
 	// Whoever blows or sings hesitates with their breath, whoever bows or shakes with their arm, whoever strikes with each stroke.
 	bool ModularVoice::breathes(int i, const BodyModuleParams &p) const
 	{

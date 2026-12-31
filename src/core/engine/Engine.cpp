@@ -623,6 +623,7 @@ namespace instrument
 			keys->collect();
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
+			const MouthGesture *held = nullptr, *left = nullptr; // the mouth of a held note is seen before one that ends
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
 				auto &voice = voiceAt(i);
@@ -633,7 +634,10 @@ namespace instrument
 					light.struck(m, attacks);
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				readings.holds(m, i, playing, voice.getModuleNote(m));
+				if (const auto *mouth = voice.mouth(m); mouth != nullptr && (playing ? held : left) == nullptr)
+					(playing ? held : left) = mouth;
 			}
+			readings.speaks(m, held != nullptr ? held : left);
 			readings.breathes(m, musicians[static_cast<std::size_t>(m)].reading());
 			readings.drones(m, droners[static_cast<std::size_t>(m)].sounding());
 		}
