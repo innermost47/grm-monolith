@@ -76,6 +76,7 @@ namespace instrument
 		Routes route(const Model &model, int key, double velocity, unsigned struck, Stroke stroke);
 		unsigned restrike(const Model &model, int key, double velocity, unsigned waiting, unsigned struck, unsigned asked);
 		void makeRoom(int key, double sampleRate);
+		void makeRoomToSpeak(const Model &model, double sampleRate); // MAX_SPEAKERS
 		bool awaits(const Model &model, const ModularVoice &voice, int module, int key, Stroke stroke) const;
 		int open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked);
 		const std::shared_ptr<VoiceBank> bank;

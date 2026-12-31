@@ -16,6 +16,7 @@ namespace instrument
 		constexpr double RELAXED_BODY = 0.35, STRETCHED_BODY = 0.14; // thyroarytenoid from low to high notes, estimates
 		constexpr double SLACKEST = 0.12; // least cricothyroid effort that still sings, estimate
 		constexpr double BODY_OVER_COVER = 20.0, LINK = 5.0;				 // of cushions, and of the ventricular folds, that move as one: estimates
+		constexpr double CUSHION_STRING = 0.3; // of a cushion's spring: fat and glands, hardly a string (estimate)
 		constexpr double CUSHION_DAMPING = 0.2, CUSHION_TOP_DAMPING = 1.2; // softer and wetter than the vocal folds, estimates
 		constexpr int HALVINGS = 24;
 
@@ -51,7 +52,10 @@ namespace instrument
 		f.bodyMass = DENSITY * face * body;
 		f.lowerSpring = 2.0 * COVER_SHEAR * face / cover * share + pull * f.lowerHeight;
 		f.upperSpring = 2.0 * COVER_SHEAR * face / cover * (1.0 - share) + pull * upper;
-		f.bodySpring = 2.0 * BODY_SHEAR * face / body + PI * PI * bodyStress / f.length * body * f.height;
+		f.bodyString = PI * PI * bodyStress / f.length * body * f.height;
+		f.lowerString = pull * f.lowerHeight;
+		f.upperString = pull * upper;
+		f.bodySpring = 2.0 * BODY_SHEAR * face / body + f.bodyString;
 		const double split = share * (1.0 - share);
 		f.link = (0.5 * COVER_SHEAR * f.length * cover / f.height / (1.0 / 3.0 - split) - 2.0 * COVER_SHEAR * face / cover) * split;
 		return f;
@@ -71,7 +75,7 @@ namespace instrument
 		const double beyond = hz / folds.frequency();
 		for (double *mass : {&folds.lowerMass, &folds.upperMass, &folds.bodyMass})
 			*mass /= beyond;
-		for (double *spring : {&folds.lowerSpring, &folds.upperSpring, &folds.bodySpring, &folds.link})
+		for (double *spring : {&folds.lowerSpring, &folds.upperSpring, &folds.bodySpring, &folds.link, &folds.lowerString, &folds.upperString, &folds.bodyString})
 			*spring *= beyond;
 		return folds;
 	}
@@ -91,6 +95,9 @@ namespace instrument
 		f.upperSpring = spring(f.upperMass);
 		f.link = link * 0.5 * (f.lowerSpring + f.upperSpring);
 		f.bodySpring = BODY_OVER_COVER * spring(f.bodyMass);
+		f.lowerString = CUSHION_STRING * f.lowerSpring;
+		f.upperString = CUSHION_STRING * f.upperSpring;
+		f.bodyString = CUSHION_STRING * f.bodySpring;
 		return f;
 	}
 

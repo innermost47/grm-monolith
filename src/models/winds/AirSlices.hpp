@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "models/winds/AirwayShape.hpp"
+
+namespace instrument
+{
+	// The air of a mouth, slice after slice from the folds to the lips, and the flesh around each. Flows cross from slice i - 1 to slice i.
+	// Four more than there are slices: they are worked out four at a time, and the last flow, that of the lips, has its own law.
+	struct MouthSlices
+	{
+		static constexpr int COUNT = AIRWAY_SECTIONS, ROOM = COUNT + 4;
+		static_assert(COUNT % 4 == 0);
+		double area[ROOM] = {}, narrow[ROOM] = {};					 // m^2, and one over it
+		double goal[ROOM] = {}, toward[ROOM] = {}, growth[ROOM] = {}; // where the walls are asked to be, what one sample adds to that, how fast they go
+		double pressure[ROOM] = {}, flow[ROOM] = {}, slow[ROOM] = {}; // Pa, m^3/s, and the flow as the slow part of the friction knows it
+		double drive[ROOM] = {};									 // Pa, what else pushes there: the noise of a jet
+		double wall[ROOM] = {}, moved[ROOM] = {}, given[ROOM] = {};	 // m/s, m: how the flesh yields; m^3/s, what it takes
+	};
+
+	// The nose does not move: all that depends on its shape is known beforehand.
+	struct NoseSlices
+	{
+		static constexpr int COUNT = 22, LANES = 24, ROOM = LANES + 4;
+		double inertia[ROOM] = {}, still[ROOM] = {}, shed[ROOM] = {}, jet[ROOM] = {}, spring[ROOM] = {};
+		double pressure[ROOM] = {}, flow[ROOM] = {}, slow[ROOM] = {};
+	};
+
+	// What one sample of a mouth is worked out with.
+	struct MouthStep
+	{
+		double inertia, laminar, friction, shedding, jet, lag; // of what crosses between two slices
+		double spring, around, length, heaped;				   // of what each holds
+		double dt, soft, sliding;							   // sliding: 1 on the way from one order to the next, 0 there
+	};
+	struct MouthSums { double given, growth, area; }; // over all the slices
+}

@@ -10,13 +10,14 @@ namespace instrument
 {
 	namespace { constexpr double ARRIVED = 1e-3; } // octaves: a cent or so
 
-	void SungPitch::start(int singer, double hz, double depth, double sampleRate)
+	void SungPitch::start(int singer, double hz, double depth, double sampleRate, double drifts)
 	{
 		step = vocal::PITCH_REFRESH_SAMPLES / sampleRate;
 		slideKeep = std::exp(-step / vocal::SLIDE_SECONDS);
 		// The section takes neither its vibrato nor its drift from one another.
 		vibratoRate = VIBRATO_RATE_HZ * (1.0 + vocal::VIBRATO_RATE_SPREAD * singer);
 		vibratoCents = depth;
+		drifting = drifts;
 		offset = vocal::DRIFT_SINGER_OFFSET * singer;
 		seconds = began = swing = 0.0;
 		target = std::log2(hz);
@@ -47,7 +48,7 @@ namespace instrument
 		const double wanted = settled * vibratoCents;
 		swing = wanted > swing ? wanted : wanted + (swing - wanted) * slideKeep; // it goes out with the slide
 		const double cents = swing * std::sin(2.0 * PI * vibratoRate * (seconds + offset));
-		hertz = std::exp2(current + cents / CENTS_PER_OCTAVE) * (1.0 + vocal::DRIFT_DEPTH * drift);
+		hertz = std::exp2(current + cents / CENTS_PER_OCTAVE) * (1.0 + vocal::DRIFT_DEPTH * drifting * drift);
 	}
 
 	double SungPitch::muscles() const { return std::exp2(std::abs(current - target) < ARRIVED ? target : current); }

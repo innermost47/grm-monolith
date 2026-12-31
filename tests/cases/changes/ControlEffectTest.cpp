@@ -48,6 +48,7 @@ namespace grmtest
 		// The only voice whose tract follows the harmonic knob, on a throat singer's low drone: over a high note the
 		// harmonics soon pass the highest second resonance a tongue can shape.
 		constexpr Played OVERTONE{"overtone", ExciterVoice, GEOM_VOCAL_TRACT, vocal::Overtone, 45};
+		constexpr Played WORDS{"words", ExciterVoice, GEOM_VOCAL_TRACT, vocal::Words};
 
 		// About the smallest change of level a listener hears (Zwicker & Fastl, Psychoacoustics, 2007, ch. 7).
 		constexpr double JUST_AUDIBLE_DB = 1.0;
@@ -188,6 +189,12 @@ namespace grmtest
 		checks.push_back({OVERTONE, vocal::HARMONIC_ID, true});
 		for (const char *knob : {vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID, vocal::BELLY_ID})
 			checks.push_back({PLAYED[ExciterVoice], knob, true});
+
+		for (const char *knob : KNOBS) // a mouth that says words is another way to be heard
+			if (const bool heard = ModuleControls::view(knob, {WORDS.geom, WORDS.exciter, true, WORDS.voiceStyle}).heard; !heard)
+				checks.push_back({WORDS, knob, false});
+		for (const char *knob : {"force", "hardness", "size", vocal::RING_ID, vocal::FOLDS_ID, vocal::FADE_ID, vocal::BELLY_ID, "mouth_jaw", "mouth_tongue", "mouth_height", "mouth_lips", "mouth_larynx", "mouth_velum"})
+			checks.push_back({WORDS, knob, true});
 
 		std::vector<std::future<double>> effects;
 		for (const auto &c : checks)

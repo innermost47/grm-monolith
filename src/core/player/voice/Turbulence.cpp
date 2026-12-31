@@ -17,12 +17,13 @@ namespace instrument
 		constexpr double STROUHAL = 0.14; // most of the noise lies under this many times speed over width: 2200 Hz for that whisper
 	}
 
-	double Turbulence::next(double flow, double area, double dt, double slim)
+	double Turbulence::next(double flow, double area, double dt, double slim, double thin)
 	{
 		const double reynolds = 2.0 * std::abs(flow) * anatomy::AIR_DENSITY / (std::sqrt(area * PI) * slim * anatomy::AIR_VISCOSITY);
 		const double calm = CRITICAL_REYNOLDS / std::max(reynolds, CRITICAL_REYNOLDS), speed = std::min(std::abs(flow) / area, FASTEST), width = std::sqrt(area);
-		const double hiss = calm < 1.0 ? (1.0 - calm * calm) * LEVEL * speed * speed * speed * width * gauss(random) / std::sqrt(RATE * dt) : 0.0;
-		const double turn = 2.0 * PI * STROUHAL * speed * slim / width * dt;
+		const double hiss = calm < 1.0 ? (1.0 - calm * calm) * LEVEL * speed * speed * speed * width * gauss(random) / std::sqrt(RATE * dt * thin) : 0.0;
+		// Eddies `thin` times smaller than the passage turn that much faster; they hold no more power, it is spread wider.
+		const double turn = 2.0 * PI * STROUHAL * speed * slim * thin / width * dt;
 		pressure += turn / (1.0 + turn) * (hiss - pressure);
 		return pressure;
 	}

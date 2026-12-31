@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "models/winds/AirwayShape.hpp"
+#include "models/winds/MouthBuild.hpp"
 #include "models/winds/MouthGesture.hpp"
 
 namespace instrument
@@ -11,6 +12,7 @@ namespace instrument
 	{
 	public:
 		static AirwayShape airway(int person, const MouthGesture &gesture);
+		static AirwayShape airway(const MouthBuild &build, const MouthGesture &gesture); // of anyone
 		// The same, its lips pressed on an instrument: sealed there, just behind them.
 		static AirwayShape blowing(int person, const MouthGesture &gesture);
 		static AirwayShape nose(int person, double narrowed = 1.0);

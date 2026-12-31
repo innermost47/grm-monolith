@@ -41,6 +41,7 @@ namespace instrument
 	class ModularVoice
 	{
 	public:
+		ModularVoice();
 		// Immediately clears every resonator, exciter and modulation state in this voice.
 		void reset();
 
@@ -86,6 +87,7 @@ namespace instrument
 		void fadeOut(double sampleRate);
 		bool isFading() const { return fadeStep > 0.0; }
 		int work() const; // what it asks of the processor, in modes a sample
+		int speakers() const; // how many of its modules say words
 		// Which of two notes gives way when there is no time for both: a key that is held stays, then what is heard most.
 		bool givesWayTo(const ModularVoice &other) const { return keyDown != other.keyDown ? !keyDown : loudness() < other.loudness(); }
 		// Whether one of these modules (one bit each) still sounds the note of the voice.
@@ -95,6 +97,9 @@ namespace instrument
 		// The held note of one module slides to `noteNum` (SLIDE_TIME_CONSTANT_SECONDS, or the fingers of a flute), its exciter keeps driving it
 		// and its body follows the network's note map on the way. Returns false when the module holds no note.
 		bool glideModule(const Model &m, int moduleIdx, int noteNum, const StepTouch &touch = {}, double velocity = -1.0); // negative: as hard as the note it leaves
+		// What the latest note of that module says, for whoever sings words; `lead`: see Utterance.
+		void say(int moduleIdx, const Syllable &words, double lead = Utterance::AT_ONCE);
+		const Speaker *speaker(int moduleIdx) const { return active ? exciters[moduleIdx].speaker() : nullptr; }
 		void leapRegister(int i, const Model &m); // of a pipe, towards the note it glides to
 		void releaseModule(int moduleIdx);
 		void release();
@@ -244,7 +249,12 @@ namespace instrument
 		int answerKey[NUM_MODULES] = {ANSWER_KEY, ANSWER_KEY, ANSWER_KEY, ANSWER_KEY};
 		SnareBed snareBeds[NUM_MODULES];
 		StrokeScale strokeScales[NUM_MODULES];
+		double bodyHeard(int i, int geom);
 		ExciterRack exciters[NUM_MODULES];
+		OrganNetwork organs; // where the movements of their mouths are worked out, one after the other
+		Syllable said[NUM_MODULES];
+		double saidLead[NUM_MODULES] = {};
+		double throughAir[NUM_MODULES] = {}; // 0 to 1, how much of what is heard is the air of a mouth that says words
 		Articulators mouths[NUM_MODULES];
 		// The note a module plays, bends and tuning included (Hz).
 		double playedNote(int module, const BodyModuleParams &params) const;

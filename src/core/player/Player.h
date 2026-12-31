@@ -4,6 +4,7 @@
 #include "core/player/Embouchure.h"
 #include "core/player/voice/Larynx.h"
 #include "core/player/Lungs.h"
+#include "core/player/speech/Speaker.h"
 #include "models/winds/AirAsked.hpp"
 
 namespace instrument
@@ -39,6 +40,9 @@ namespace instrument
 		void lean(double more) { lungs.lean(more); } // see Lungs
 		void constrict(double rate, double apart) { larynx.constrict(rate, apart); }
 		double sung(double bend, double support); // the flow into the mouth, m^3/s
+		// The same with a mouth that says words. `hold` and `length`: see Speaker.
+		void say(Speaker &mouth, const ThroatHold &hold, double breath, double length);
+		double said(Speaker &mouth, double bend, double support); // Pa, a metre away
 		const HeadAirways &head() const { return larynx.above(); }
 		// Blows into an instrument: `flow` (m^3/s) at `pressure` (Pa), what the note asks for.
 		void blow(const AirAsked &note);

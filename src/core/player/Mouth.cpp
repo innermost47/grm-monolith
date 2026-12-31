@@ -24,23 +24,25 @@ namespace instrument
 
 		double areaOf(double width) { return 0.25 * PI * width * width; }
 
-		// Each region of the man's airway takes the woman's length.
-		AirwayShape womans(const AirwayShape &man)
+		constexpr MouthBuild WOMAN{WOMAN_EPILARYNX, WOMAN_PHARYNX, WOMAN_MOUTH, WOMAN_AREA};
+
+		// Each region of the man's airway takes the length of theirs.
+		AirwayShape built(const AirwayShape &man, const MouthBuild &theirs)
 		{
 			const double pharynx = man.step * AIRWAY_SECTIONS - EPILARYNX - MOUTH;
-			const double throat = EPILARYNX * WOMAN_EPILARYNX, neck = pharynx * WOMAN_PHARYNX;
-			AirwayShape woman;
-			woman.step = (throat + neck + MOUTH * WOMAN_MOUTH) / AIRWAY_SECTIONS;
+			const double throat = EPILARYNX * theirs.larynx, neck = pharynx * theirs.throat;
+			AirwayShape other;
+			other.step = (throat + neck + MOUTH * theirs.mouth) / AIRWAY_SECTIONS;
 			for (int i = 0; i < AIRWAY_SECTIONS; ++i)
 			{
-				const double x = (i + 0.5) * woman.step;
-				const double place = x < throat ? x / WOMAN_EPILARYNX
-					: x < throat + neck ? EPILARYNX + (x - throat) / WOMAN_PHARYNX : EPILARYNX + pharynx + (x - throat - neck) / WOMAN_MOUTH;
-				woman.area[i] = interpolated(man.area, place / man.step) * WOMAN_AREA;
+				const double x = (i + 0.5) * other.step;
+				const double place = x < throat ? x / theirs.larynx
+					: x < throat + neck ? EPILARYNX + (x - throat) / theirs.throat : EPILARYNX + pharynx + (x - throat - neck) / theirs.mouth;
+				other.area[i] = interpolated(man.area, place / man.step) * theirs.area;
 			}
-			woman.velum = man.velum < EPILARYNX + pharynx ? throat + (man.velum - EPILARYNX) * WOMAN_PHARYNX
-				: throat + neck + (man.velum - EPILARYNX - pharynx) * WOMAN_MOUTH;
-			return woman;
+			other.velum = man.velum < EPILARYNX + pharynx ? throat + (man.velum - EPILARYNX) * theirs.throat
+				: throat + neck + (man.velum - EPILARYNX - pharynx) * theirs.mouth;
+			return other;
 		}
 
 		// The tube above the folds, to that share of its section.
@@ -63,6 +65,14 @@ namespace instrument
 	}
 
 	AirwayShape Mouth::airway(int person, const MouthGesture &g)
+	{
+		auto shape = airway(person == SingerMan ? MouthBuild{} : WOMAN, g);
+		if (person == SingerChild)
+			resize(shape, CHILD_LENGTH, CHILD_AREA);
+		return shape;
+	}
+
+	AirwayShape Mouth::airway(const MouthBuild &build, const MouthGesture &g)
 	{
 		const double jaw = JAW.at(g.jaw), top = TONGUE.at(g.tongue), height = TONGUE_HEIGHT.at(g.height), lips = LIPS.at(g.lips) + jaw, sunk = LARYNX.at(g.larynx);
 
@@ -97,11 +107,8 @@ namespace instrument
 		}
 		if (g.ring > 0.0)
 			narrow(shape, std::pow(NARROWEST_TUBE, g.ring));
-		if (person != SingerMan)
-			shape = womans(shape);
-		if (person == SingerChild)
-			resize(shape, CHILD_LENGTH, CHILD_AREA);
-		return shape;
+		const bool man = build.larynx == 1.0 && build.throat == 1.0 && build.mouth == 1.0 && build.area == 1.0;
+		return man ? shape : built(shape, build);
 	}
 
 	AirwayShape Mouth::blowing(int person, const MouthGesture &g)

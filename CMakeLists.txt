@@ -148,6 +148,11 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/KeyboardVoices.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/ModalKernels.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/AirKernels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/AirKernelsWide.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/FoldKernels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/FoldKernelsWide.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/WideProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/projects/AppFolders.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/bodies/Bessel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/drums/SnareBed.cpp
@@ -372,6 +377,18 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/AirwayAcoustics.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/AirwayLoad.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Articulators.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/AirTube.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/SlicedFolds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Throat.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Decimator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Diction.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Nerves.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/OpenMouth.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Speaker.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/OrganNetwork.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SpokenSounds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Utterance.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Teeth.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/FoldMuscles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/HeadAirways.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Larynx.cpp
@@ -411,11 +428,11 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/light/PitchColour.cpp
 )
 
-# One file is compiled for processors that take four doubles at once, and only runs on them (src/core/simd). A property of a
+# These files are compiled for processors that take four doubles at once, and only run on them (src/core/simd). A property of a
 # source belongs to a folder: each folder that compiles the core calls this.
 function(grm_widen)
     if(MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
-        set_source_files_properties("${PROJECT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp" PROPERTIES COMPILE_OPTIONS "/arch:AVX")
+        set_source_files_properties("${PROJECT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp" "${PROJECT_SOURCE_DIR}/src/core/simd/AirKernelsWide.cpp" "${PROJECT_SOURCE_DIR}/src/core/simd/FoldKernelsWide.cpp" PROPERTIES COMPILE_OPTIONS "/arch:AVX")
     endif()
 endfunction()
 grm_widen()
@@ -749,7 +766,7 @@ if(GRM_PRECOMPILE)
     target_precompile_headers(GrmMonolith PRIVATE $<$<COMPILE_LANGUAGE:CXX>:<JuceHeader.h$<ANGLE-R>>)
     file(GLOB GRM_JUCE_SOURCES "${JUCE_SOURCE_DIR}/modules/*/*.cpp") # they set JUCE up for themselves
     set_source_files_properties(${GRM_JUCE_SOURCES}
-        "${PROJECT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp" # for another processor
+        "${PROJECT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp" "${PROJECT_SOURCE_DIR}/src/core/simd/AirKernelsWide.cpp" "${PROJECT_SOURCE_DIR}/src/core/simd/FoldKernelsWide.cpp" # for another processor
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 

@@ -12,6 +12,7 @@ namespace instrument
 	public:
 		static bool is(int exciter, int style); // the drawn pulses of 0.6.0 have no lungs
 		static bool is(const BodyModuleParams &params) { return is(params.exciter, params.vocal.style); }
+		static bool speaks(const BodyModuleParams &params); // words, and not vowels alone
 		// How hard the singer pushes: that effort, 0 to 1, as the hand leaves it.
 		static double effort(const BodyModuleParams &params, const HandControls &hand, double struck, double velocity);
 	};

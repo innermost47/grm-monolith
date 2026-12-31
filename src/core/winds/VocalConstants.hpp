@@ -5,7 +5,7 @@
 
 namespace instrument::vocal
 {
-	enum Style { Choir, Solo, Overtone, Legacy, StyleCount };
+	enum Style { Choir, Solo, Overtone, Legacy, Words, StyleCount };
 	constexpr const char *STYLE_ID = "voice_style";
 	// The ventricular folds, above the vocal folds. Squeezed (khoomii): brought near, they narrow the way out.
 	// Kargyraa: nearer still and slack, they are thrown apart by every other puff, hence the octave below (Sakakibara et
@@ -14,6 +14,9 @@ namespace instrument::vocal
 	enum Throat { ClearThroat, Squeezed, Kargyraa, ThroatCount };
 	struct Squeeze { double rate, apart; }; // -, m
 	constexpr Squeeze SQUEEZES[ThroatCount] = {{0.0, 0.0}, {1.0, 4e-4}, {0.36, 1.2e-4}};
+	// The same for folds in slices, which meet little by little and hold each other less: pressed together and slacker still, both pairs keep to
+	// every other puff from 82 to 196 Hz, whatever the breath (measured on the model, ThroatTest).
+	constexpr Squeeze WORDS_SQUEEZES[ThroatCount] = {{0.0, 0.0}, {1.0, 4e-4}, {0.23, -0.25e-4}};
 	constexpr const char *THROAT_ID = "voice_throat";
 	constexpr const char *THROATS[ThroatCount] = {"Clear throat", "Squeezed throat", "Kargyraa - octave below"};
 	constexpr const char *SINGER_ID = "voice_singer";
@@ -25,7 +28,7 @@ namespace instrument::vocal
 	// A sound without this knob predates it, and its LFO targets with it.
 	constexpr const char *HARMONIC_ID = "voice_overtone";
 	constexpr const char *HARMONIC_NAME = "Harmonic";
-	constexpr const char *STYLES[StyleCount] = {"Choir", "Solo", "Overtone", "Legacy (0.6.0)"};
+	constexpr const char *STYLES[StyleCount] = {"Choir", "Solo", "Overtone", "Legacy (0.6.0)", "Singing words"};
 
 	// Pitch of a singer. The drift is the flutter of Klatt & Klatt ("Analysis, synthesis, and perception of voice
 	// quality variations among female and male talkers", JASA 87, 1990): three slow sines, here at their 25 % setting.
@@ -46,9 +49,12 @@ namespace instrument::vocal
 	constexpr double CHOIR_BREATH_STAGGER = 0.2; // each singer of a section starts with that much less air than the one before
 	constexpr double OVERTONE_BREATH = 1.6; // times a plain voice's: throat singers push
 	constexpr double GAP_BREATHY = 1e-4, GAP_PRESSED = 1e-5; // m
+	constexpr double GAP_EASY = 4e-5; // m, half the gap of a man who sings at ease, neither breathy nor pressed: folds in slices hold theirs against it
 	// From the airway's units to the engine's: what the strongest resonances take from a flow and give the lips, so that
 	// their shapes stay near 1 there, where the springs between bodies attach; and the level of a pressure.
 	constexpr double FLOW_COUPLING = 1e5, LIP_COUPLING = 200.0, PRESSURE_LEVEL = 120.0;
+	// Whoever says words speaks as loud as anyone does, about 60 dB a metre away (ISO 9921): they are heard from as near as a singer's microphone.
+	constexpr double WORDS_DISTANCE = 0.33; // m (estimate)
 	constexpr double TYPICAL_FLOW = 2e-4; // m^3/s, a sung puff, for a body that is not a mouth
 
 	// What leaks between the arytenoids: the air of the voice. Estimates; the first closes them. A woman's leak is no

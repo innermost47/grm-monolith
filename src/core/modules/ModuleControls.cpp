@@ -156,6 +156,11 @@ namespace instrument
 			v.heard = e == ExciterVoice && (suffix == vocal::FADE_ID || context.voiceStyle != vocal::Legacy) && (suffix != vocal::RING_ID || vocal);
 			return v;
 		}
+		if (vocal && e == ExciterVoice && context.voiceStyle == vocal::Words && (suffix == "loss" || suffix == "release")) // of a body: what is heard there is the air
+		{
+			v.heard = false;
+			return v;
+		}
 		if (suffix.rfind(mouth::PREFIX, 0) == 0)
 		{
 			// The ear of an overtone singer holds the mouth; only a voice sends air through the nose, and

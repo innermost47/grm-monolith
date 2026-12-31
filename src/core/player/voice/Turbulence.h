@@ -14,7 +14,7 @@ namespace instrument
 		explicit Turbulence(unsigned seed) : random(seed) {}
 		void reset() { pressure = 0.0; }
 		// Pa, for m^3/s through m^2. A slit is `slim` times narrower than a round hole of its area.
-		double next(double flow, double area, double dt, double slim = 1.0);
+		double next(double flow, double area, double dt, double slim = 1.0, double thin = 1.0);
 
 	private:
 		double pressure = 0.0;

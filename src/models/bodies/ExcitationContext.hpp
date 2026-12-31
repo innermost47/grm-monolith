@@ -9,6 +9,8 @@
 #include "models/winds/JetDesign.hpp"
 #include "models/winds/ReedDesign.hpp"
 #include "models/winds/LipGesture.hpp"
+#include "models/speech/Syllable.hpp"
+#include "models/winds/MouthGesture.hpp"
 #include "models/drums/ShakeCadence.hpp"
 #include "models/winds/VocalPlan.hpp"
 #include "models/strings/PluckPlan.hpp"
@@ -81,6 +83,10 @@ namespace instrument
 		// default force is a medium effort, as it is a medium strike.
 		double effort() const { return effortOf(force, velocity); }
 		static double effortOf(double force, double velocity);
+		MouthGesture organs;	   // of a mouth that says words, as the player holds it
+		double tractLength = 1.0; // over what that person was born with
+		Syllable words;			   // what this note says
+		double wordsLead = -1.0;   // s, before its vowel is wanted; negative: as soon as it can
 		double sureness = 1.0; // of whoever blows a reed: times what the lungs give over the least that makes it speak (HesitantHand)
 	};
 }

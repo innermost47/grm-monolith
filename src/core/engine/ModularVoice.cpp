@@ -87,7 +87,7 @@ namespace instrument
 		for (int i = 0; i < NUM_MODULES; ++i)
 		{
 			moduleHeld[i] = awake[i] = roused[i] = dropped[i] = turning[i] = audition[i] = broken[i] = false;
-			moduleSilence[i] = 0.0;
+			moduleSilence[i] = throughAir[i] = 0.0;
 			moduleGain[i] = 1.0;
 			moduleHasNote[i] = false;
 			moduleF0[i] = glideTargetF0[i] = 440.0;
@@ -110,6 +110,12 @@ namespace instrument
 		}
 	}
 
+	ModularVoice::ModularVoice()
+	{
+		for (auto &exciter : exciters)
+			exciter.thinkWith(organs);
+	}
+
 	void ModularVoice::setTiming(double sr)
 	{
 		sampleRate = sr;
@@ -120,11 +126,19 @@ namespace instrument
 
 	int ModularVoice::work() const
 	{
-		int modes = VOICE_OVERHEAD;
+		int modes = VOICE_OVERHEAD + SPEAKER_WORK * speakers();
 		for (int i = 0; i < NUM_MODULES; ++i)
 			if (!asleep(i))
 				modes += bodies[i].getModeCount() * bodies[i].getSteps();
 		return modes;
+	}
+
+	int ModularVoice::speakers() const
+	{
+		int count = 0;
+		for (int i = 0; i < NUM_MODULES; ++i)
+			count += speaker(i) != nullptr ? 1 : 0;
+		return count;
 	}
 
 	bool ModularVoice::sounds(unsigned modules) const
@@ -173,7 +187,20 @@ namespace instrument
 		return mouths[i].moves() != before;
 	}
 
-	const MouthGesture *ModularVoice::mouth(int i) const { return active && exciters[i].isActive() && mouths[i].air() != nullptr ? &mouths[i].stands() : nullptr; }
+	void ModularVoice::say(int i, const Syllable &words, double lead)
+	{
+		said[i] = words;
+		saidLead[i] = lead;
+		if (!pendingAttack[i])
+			exciters[i].utter(words, lead);
+	}
+
+	const MouthGesture *ModularVoice::mouth(int i) const
+	{
+		if (const auto *who = speaker(i))
+			return &who->stands();
+		return active && exciters[i].isActive() && mouths[i].air() != nullptr ? &mouths[i].stands() : nullptr;
+	}
 
 	// Whoever blows or sings hesitates with their breath, whoever bows or shakes with their arm, whoever strikes with each stroke.
 	bool ModularVoice::breathes(int i, const BodyModuleParams &p) const
@@ -234,6 +261,13 @@ namespace instrument
 		{
 			c.mouth = VocalTractTopology::airway(p, c.frequency);
 			c.velum = mouths[i].opening();
+			if (p.vocal.style == vocal::Words)
+			{
+				c.organs = p.geom == GEOM_VOCAL_TRACT ? p.mouth : anatomy::VOWEL_GESTURES[anatomy::VowelE];
+				c.tractLength = p.geom == GEOM_VOCAL_TRACT ? p.size / vocal::TRACT_LENGTHS[p.singer] : 1.0;
+				c.words = said[i];
+				c.wordsLead = saidLead[i];
+			}
 		}
 		if (const auto *set = bodies[i].hasBells() ? JingleCluster::of(p.jingles) : nullptr)
 		{
@@ -674,6 +708,8 @@ namespace instrument
 		moduleGain[i] = leaning[i] = 1.0;
 		moduleSilence[i] = 0.0;
 		pendingAttack[i] = m.modules[i].geom != GEOM_OFF;
+		said[i] = {};
+		saidLead[i] = Utterance::AT_ONCE;
 		drawnPitch[i] = wavePitch[i] = 0.0;
 		moduleHeld[i] = true;
 		strokeHold[i] = 0.0;
@@ -792,7 +828,7 @@ namespace instrument
 		stillBody(moduleIdx);
 		pendingAttack[moduleIdx] = false;
 		moduleHeld[moduleIdx] = awake[moduleIdx] = roused[moduleIdx] = dropped[moduleIdx] = turning[moduleIdx] = false;
-		moduleSilence[moduleIdx] = 0.0;
+		moduleSilence[moduleIdx] = throughAir[moduleIdx] = 0.0;
 		moduleGain[moduleIdx] = 1.0;
 		bodyStale[moduleIdx] = false;
 		moduleHasNote[moduleIdx] = false;
@@ -1411,6 +1447,18 @@ namespace instrument
 			light.played[static_cast<std::size_t>(string)].add(power, note.open > 0.0 ? std::min(1.0, note.open / hz) : 1.0);
 	}
 
+	// Whoever says words is heard by the air of the mouth: its body only carries them to the others.
+	double ModularVoice::bodyHeard(int i, int geom)
+	{
+		auto &air = throughAir[i];
+		const bool speaks = geom == GEOM_VOCAL_TRACT && exciters[i].speaker() != nullptr;
+		if (speaks)
+			air = std::min(1.0, air + dt / BODY_TURN_SECONDS);
+		else if (air > 0.0 && exciters[i].isActive()) // another voice took its place
+			air = std::max(0.0, air - dt / BODY_TURN_SECONDS);
+		return 1.0 - air;
+	}
+
 	StereoOutput ModularVoice::tick(const Model &m, double transportPpq, double bpm, double barQuarters, double barOrigin, bool playing)
 	{
 		musicPlays = playing;
@@ -1469,6 +1517,7 @@ namespace instrument
 				v[i] = bells[i].radiated(v[i] / bodies[i].getOutputGain()) * vocal::PRESSURE_LEVEL * VocalTractTopology::outputGain();
 			if (film[i].enabled())
 				v[i] += film[i].tick(SPEED_OF_SOUND * bodies[i].airSqueeze()) * bodies[i].getOutputGain();
+			v[i] *= bodyHeard(i, m.modules[i].geom);
 			if (const double nose = exciters[i].nasalSound(); nose != 0.0)
 				v[i] += nose * vocal::PRESSURE_LEVEL * (m.modules[i].geom == GEOM_VOCAL_TRACT ? bodies[i].getOutputGain() : VocalTractTopology::outputGain());
 			// the snare unit under the body, driven by the air the body has just pushed, before any gain of the mix

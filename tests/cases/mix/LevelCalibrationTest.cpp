@@ -98,6 +98,7 @@ namespace grmtest
 								  {"closed tube reed", GEOM_CLOSED_TUBE, ExciterReed}, {"cone reed", GEOM_CONE, ExciterReed},
 								  {"vocal tract voice", GEOM_VOCAL_TRACT, ExciterVoice},
 								  {"solo voice", GEOM_VOCAL_TRACT, ExciterVoice, 0.0f, {{"m1_voice_style", static_cast<float>(vocal::Solo)}, {"m1_size", 0.17f}}},
+								  {"voice that says words", GEOM_VOCAL_TRACT, ExciterVoice, 0.0f, {{"m1_voice_style", static_cast<float>(vocal::Words)}, {"m1_size", 0.17f}}},
 								  {"overtone voice", GEOM_VOCAL_TRACT, ExciterVoice, 0.0f, {{"m1_voice_style", static_cast<float>(vocal::Overtone)}, {"m1_size", 0.17f}}},
 								  {"closed tube lips", GEOM_CLOSED_TUBE, ExciterLips}, {"cone lips", GEOM_CONE, ExciterLips},
 								  // the snare unit at full strainer tension (its level and air coupling at their maximum), under a

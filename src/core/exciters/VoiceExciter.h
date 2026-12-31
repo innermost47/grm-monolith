@@ -7,23 +7,26 @@
 #include "core/exciters/SungPitch.h"
 #include "core/exciters/SustainEnvelope.h"
 #include "core/player/Player.h"
+#include "core/player/speech/Speaker.h"
+#include "core/player/speech/Utterance.h"
 
 namespace instrument
 {
 	// One singer or a section, each a Player of their own. They give a vocal tract the flow of their
 	// glottis, and any other body the pressure it would make. Hardness goes from a breathy to a pressed voice.
-	// The Legacy style keeps the drawn pulses of 0.6.0.
+	// The Legacy style keeps the drawn pulses of 0.6.0. The Words style sings with a whole mouth, which says a syllable on each note: what is
+	// heard then comes from its air, and the body only follows.
 	class VoiceExciter final : public Exciter
 	{
 	public:
 		VoiceExciter();
 		void noteOn(const ExcitationContext &context) override;
-		void noteOff() override
-		{
-			envelope.release();
-			for (auto &singer : singers)
-				singer.let();
-		}
+		void noteOff() override;
+		// The next syllable, on a breath that goes on. See Utterance.
+		void utter(const Syllable &syllable, double lead);
+		void thinkWith(OrganNetwork &shared) { network = &shared; }
+		// Who says words now, nobody otherwise.
+		const Speaker *speaker() const { return sounds() && plan.style == vocal::Words ? &mouth : nullptr; }
 		void slur() override
 		{
 			for (auto &singer : singers)
@@ -56,6 +59,8 @@ namespace instrument
 	private:
 		double legacyPulse(double vibrato);
 		double sing(double support);
+		double speak(double support);
+		void letGo();
 		void gather();
 		void goOn();
 		double vibrato() const; // cents
@@ -67,6 +72,10 @@ namespace instrument
 		VocalPlan plan;
 		SungPitch pitch[CHOIR_VOICES];
 		Player singers[CHOIR_VOICES];
+		Speaker mouth{EXCITER_NOISE_SEED + 5};
+		Utterance utterance;
+		OrganNetwork *network = nullptr;
+		int shutting = 0; // samples, until the note is over and the breath with it: the end of a syllable is said first
 		int who = 0;
 		double late[CHOIR_VOICES] = {};		// s, before each begins: a section is never quite together
 		double entering[CHOIR_VOICES] = {}; // how far into their attack each of them is

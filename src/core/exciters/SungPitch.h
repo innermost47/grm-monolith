@@ -10,7 +10,7 @@ namespace instrument
 	{
 	public:
 		// `singer` sets this one apart from the rest of the section. `vibratoCents` 0 keeps the note straight.
-		void start(int singer, double hz, double vibratoCents, double sampleRate);
+		void start(int singer, double hz, double vibratoCents, double sampleRate, double drifts = 1.0); // `drifts` 0: the nerves of that person already waver
 		// Another note on the same breath: the pitch slides there from where it is, and the vibrato comes again.
 		void join(double hz, double vibratoCents);
 		void aim(double hz);
@@ -31,6 +31,7 @@ namespace instrument
 		double offset = 0.0;  // s, where this singer is in the drift
 		double vibratoRate = 0.0;
 		double vibratoCents = 0.0;
+		double drifting = 1.0;
 		double hertz = 0.0;
 		int countdown = 0;
 	};

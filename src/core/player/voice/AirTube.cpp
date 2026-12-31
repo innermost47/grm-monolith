@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#include "core/player/voice/AirTube.h"
+#include <algorithm>
+#include <cmath>
+#include "core/engine/CoreConstants.hpp"
+#include "core/player/Mouth.h"
+#include "core/player/MouthAnatomy.hpp"
+#include "core/player/voice/AirwayConstants.hpp"
+#include "core/simd/AirKernels.h"
+
+namespace instrument
+{
+	namespace
+	{
+		using namespace airway;
+		using anatomy::SOUND_SPEED; using anatomy::AIR_VISCOSITY;
+		constexpr double AIR = anatomy::AIR_DENSITY;
+		constexpr int LIPS = MouthSlices::COUNT, NOSTRILS = NoseSlices::COUNT, FIRST_NARROWING = 10; // the tube over the folds is always narrow
+
+		constexpr double VELAR_LENGTH = anatomy::VELAR_LENGTH, ALONG[] = {0.5, 0.3, 0.2};
+		double friction(double hz) { return HEAT * std::sqrt(PI * hz * AIR * AIR_VISCOSITY); }
+		const double LOW_FRICTION = 2.0 * std::sqrt(PI) * friction(LOW), HIGH_FRICTION = 2.0 * std::sqrt(PI) * friction(HIGH) - LOW_FRICTION; // over a length and the root of a width
+		constexpr double jet(double area) { return 0.5 * AIR / (area * area); }
+
+		// One edge between two slices, as AirKernels works out all the others.
+		struct Edge
+		{
+			double mass, still, shed, widening;
+			Edge(double a, double b, double step, double folds, double dt)
+			{
+				const double mean = 0.5 * (a + b), share = step * folds * std::sqrt(mean) / (mean * mean);
+				mass = 0.5 * AIR * step * (1.0 / a + 1.0 / b) / dt;
+				still = 8.0 * PI * AIR_VISCOSITY * step / (std::min(a, b) * mean) + LOW_FRICTION * share;
+				shed = HIGH_FRICTION * share;
+				widening = jet(a) - jet(b);
+			}
+		};
+		double lagOf(double dt) { return dt * 2.0 * PI * BETWEEN; }
+	}
+
+	int AirTube::steps(double hostRate) { return static_cast<int>(std::ceil(SOUND_SPEED / (SHORTEST * hostRate))); }
+
+	void AirTube::start(int person, double sampleRate)
+	{
+		dt = 1.0 / sampleRate;
+		mouth = {};
+		nose = {};
+		lips = nostrils = {};
+		fresh = true;
+		out = hushed = heaped = answer = 0.0;
+		sliding = 0;
+		hiss.reset();
+		sniff.reset();
+
+		const auto shape = Mouth::nose(person);
+		noseLength = shape.step * AIRWAY_SECTIONS / NOSTRILS;
+		const auto from = [](int i) { return i * AIRWAY_SECTIONS / NOSTRILS; };
+		for (int i = 0; i < NOSTRILS; ++i)
+		{
+			const double area = 1e-4 * shape.area[from(i)], folded = 1.0 + shape.folded[from(i)];
+			nose.spring[i] = dt * SPRING / (area * noseLength);
+			nostrilArea = area;
+			if (i == 0)
+				continue;
+			const Edge edge(1e-4 * shape.area[from(i - 1)], area, noseLength, 0.5 * (1.0 + shape.folded[from(i - 1)] + folded), dt);
+			nose.inertia[i] = edge.mass;
+			nose.still[i] = edge.still;
+			nose.shed[i] = edge.shed;
+			nose.jet[i] = edge.widening;
+		}
+		std::fill(nose.inertia + NOSTRILS, nose.inertia + NoseSlices::ROOM, 1.0); // nothing there: it stays still
+	}
+
+	void AirTube::shape(const AirwayShape &m, double velum, double obstacle, double piston)
+	{
+		const double share = dt / ORDERS;
+		narrowest = FIRST_NARROWING;
+		for (int i = 0; i < LIPS; ++i)
+		{
+			const double next = std::max(SHUT, 1e-4 * m.area[i]);
+			if (fresh)
+			{
+				mouth.area[i] = mouth.goal[i] = next;
+				mouth.narrow[i] = 1.0 / next;
+			}
+			mouth.toward[i] = (next - mouth.goal[i]) * share;
+			if (i > FIRST_NARROWING && mouth.area[i] <= mouth.area[narrowest])
+				narrowest = i;
+		}
+		const double way = std::max(SHUT, velum);
+		if (fresh)
+		{
+			std::fill(mouth.area + LIPS, mouth.area + MouthSlices::ROOM, 1e-4); // no slice: the flow there is that of the lips
+			std::fill(mouth.narrow + LIPS, mouth.narrow + MouthSlices::ROOM, 1e4);
+			length = lengthens.now = m.step;
+			door = opens.now = way;
+			obstructs.now = obstacle;
+			pushes.now = piston;
+			softPalate = std::clamp(static_cast<int>(m.velum / m.step), 1, LIPS - 2); // it is flesh: it stays on its slice when the larynx moves
+			fresh = false;
+		}
+		lengthens.aim(m.step, share);
+		opens.aim(way, share);
+		obstructs.aim(obstacle, share);
+		pushes.aim(piston, share);
+		sliding = static_cast<int>(std::lround(ORDERS / dt));
+		// The jet of the narrowest place strikes what stands in front of it: the teeth if they are near, else the walls just after.
+		struck = std::min(LIPS, narrowest >= FRONT ? std::max(TEETH + 1, narrowest + 1) : narrowest + 2);
+		std::fill(mouth.drive, mouth.drive + MouthSlices::ROOM, 0.0);
+		answer = dt * SPRING / (mouth.area[0] * length);
+	}
+
+	double AirTube::above() const
+	{
+		const double swelling = (mouth.growth[0] - heaped * mouth.area[0]) * length * mouth.area[0] / (mouth.area[0] + SLIPS);
+		return mouth.pressure[0] - answer * (mouth.flow[1] + swelling + mouth.given[0] - pushes.now);
+	}
+
+	// A piston in a sphere (Flanagan 1972).
+	double AirTube::Outlet::release(double u, double drive, double a, double step, double dt)
+	{
+		const double mass = 0.5 * AIR * step / a, sound = 128.0 * AIR * SOUND_SPEED / (9.0 * PI * PI * a), load = 8.0 * AIR / (3.0 * PI * std::sqrt(PI * a));
+		const double still = 4.0 * PI * AIR_VISCOSITY * step / (a * a), lost = u > 0.0 ? jet(a) * u : 0.0, way = dt * sound / load;
+		u = (u * mass / dt + drive + sound * air) / (mass / dt + still + lost + sound);
+		air = (air + way * u) / (1.0 + way);
+		return u;
+	}
+
+	// The noise of the narrowest place; returns what of it is made in front of the lips.
+	double AirTube::hissing()
+	{
+		const double *area = mouth.area, *flow = mouth.flow;
+		const double pushed = mouth.pressure[narrowest - 3] - (narrowest + 3 < LIPS ? mouth.pressure[narrowest + 3] : 0.0);
+		const double through = std::min({std::abs(flow[narrowest]), std::abs(flow[narrowest + 1]), area[narrowest] * std::sqrt(2.0 * std::abs(pushed) / AIR)}); // a jet is no faster than what pushes it
+		// What a jet strikes in front is an edge, not a tube: its eddies are as thin as the slit between the teeth, or between a lip and them (Shadle 1990; how thin, an estimate).
+		const double slit = (narrowest < TEETH + 2 ? std::min(area[TEETH], area[TEETH + 1]) : area[narrowest]) / (0.01 * TEETH_ROW);
+		const double thin = narrowest >= FRONT ? std::clamp(std::sqrt(area[narrowest]) / slit, 1.0, THINNEST) : 1.0;
+		const double follows = 2.0 * PI * EDDIES * dt / (1.0 + 2.0 * PI * EDDIES * dt);
+		hushed += follows * (obstructs.now * hiss.next(through, area[narrowest], dt, 1.0, thin) - hushed);
+		// It is made over some way; what the lips cut short is made in front of them.
+		double rest = 1.0;
+		for (int k = 0; k < 3 && struck + k < LIPS; ++k)
+		{
+			mouth.drive[struck + k] = ALONG[k] * hushed;
+			rest -= ALONG[k];
+		}
+		return rest * hushed;
+	}
+
+	double AirTube::next(double glottis)
+	{
+		mouth.flow[0] = glottis + pushes.now;
+		const double onTheWay = sliding > 0 ? 1.0 : 0.0;
+		if (sliding > 0)
+		{
+			--sliding;
+			for (Muscle *muscle : {&lengthens, &opens, &obstructs, &pushes})
+				muscle->now += muscle->toward;
+		}
+		const double soft = dt / FLESH;
+		length += soft * (lengthens.now - length);
+		door += soft * (opens.now - door);
+		const double before = hissing();
+
+		const auto &kernels = AirKernels::get();
+		const double crossed = mouth.flow[LIPS], breathed = nose.flow[NOSTRILS], push = dt * SPRING / length;
+		const MouthStep step{0.5 * AIR * length / dt, 8.0 * PI * AIR_VISCOSITY * length, LOW_FRICTION * length, HIGH_FRICTION * length, 0.5 * AIR, lagOf(dt),
+							 push, 2.0 * std::sqrt(PI) * length, length, heaped, dt, soft, onTheWay};
+		kernels.crossMouth(mouth, step);
+		mouth.flow[LIPS] = lips.release(crossed, mouth.pressure[LIPS - 1] + before, mouth.area[LIPS - 1], length, dt);
+
+		const Edge way(door, door, VELAR_LENGTH, 1.0, dt);
+		double &entering = nose.flow[0], &lazy = nose.slow[0];
+		entering = (entering * way.mass + mouth.pressure[softPalate] - nose.pressure[0] + way.shed * lazy) / (way.mass + way.still + way.shed);
+		lazy += lagOf(dt) * (entering - lazy);
+		kernels.crossNose(nose, lagOf(dt));
+		nose.flow[NOSTRILS] = nostrils.release(breathed, nose.pressure[NOSTRILS - 1] + sniff.next(breathed, nostrilArea, dt), nostrilArea, noseLength, dt);
+
+		const double held = mouth.pressure[softPalate], wide = mouth.area[softPalate], open = 1.0 / (wide + door);
+		const auto sums = kernels.yieldMouth(mouth, step);
+		double &palate = mouth.pressure[softPalate]; // that slice opens into the nose too
+		palate = held + ((palate - held) * wide - push * entering) * open;
+		kernels.fillNose(nose);
+		heaped = sums.growth / sums.area; // flesh is water: what it takes here, it leaves elsewhere
+		answer = push * mouth.narrow[0];
+		// What leaves, by the lips, the nostrils, or the skin the air pushes out.
+		const double now = mouth.flow[LIPS] + nose.flow[NOSTRILS] + sums.given, heard = AIR / (4.0 * PI) * (now - out) / dt;
+		out = now;
+		return heard;
+	}
+}

@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Anthony Charretier
+#pragma once
+#include "core/player/voice/Turbulence.h"
+#include "models/winds/AirSlices.hpp"
+
+namespace instrument
+{
+	// The air of a mouth and of its nose, slice after slice from the folds to the lips: how it is pushed from one to the next, what the
+	// flesh around it gives way, the noise it makes where it is squeezed. Nothing here knows what a consonant is: shut the
+	// mouth somewhere and the pressure climbs behind, open it and it bursts.
+	class AirTube
+	{
+	public:
+		explicit AirTube(unsigned seed) : hiss(seed), sniff(seed + 1) {}
+		void start(int person, double sampleRate);
+		// Where the walls go, once a millisecond; `velum` in m^2; `obstacle` is how much louder a jet is there than a free one;
+		// `piston` the flow a moving larynx pushes (m^3/s).
+		void shape(const AirwayShape &mouth, double velum, double obstacle, double piston);
+		double above() const; // Pa over the glottis, for no flow out of it
+		double impedance() const { return answer; }
+		double next(double glottis); // m^3/s in; Pa, a metre away, out
+		double behind() const { return mouth.pressure[THROAT]; } // Pa, under whatever shuts the mouth
+		// How many samples it needs for one of a host: sound must not cross a slice in one of them.
+		static int steps(double hostRate);
+
+	private:
+		static constexpr int THROAT = 8;
+		// Something that slides from one order to the next.
+		struct Muscle
+		{
+			double now = 0.0, toward = 0.0;
+			void aim(double goal, double share) { toward = (goal - now) * share; }
+		};
+		// Air let go into the room, by the lips or by the nostrils.
+		struct Outlet
+		{
+			double air = 0.0;
+			double release(double flow, double drive, double area, double step, double dt);
+		};
+		double hissing();
+
+		MouthSlices mouth;
+		NoseSlices nose;
+		Outlet lips, nostrils;
+		Muscle lengthens, opens, obstructs, pushes;
+		double dt = 1.0 / 192000.0, length = 0.0039, door = 0.0, answer = 0.0, heaped = 0.0;
+		double noseLength = 0.005, nostrilArea = 1e-4, out = 0.0, hushed = 0.0;
+		int sliding = 0, narrowest = 30, softPalate = 22, struck = 0;
+		bool fresh = true;
+		Turbulence hiss, sniff;
+	};
+}

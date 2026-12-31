@@ -39,6 +39,20 @@ namespace instrument
 		return flow;
 	}
 
+	void Player::say(Speaker &mouth, const ThroatHold &hold, double breath, double length)
+	{
+		mouth.sing(hold, length);
+		lungs.aim(breath * mouth.threshold());
+	}
+
+	double Player::said(Speaker &mouth, double bend, double support)
+	{
+		const double push = lungs.push(mouth.closed());
+		const double heard = mouth.next(bend, push * support, lungs.inhaling());
+		lungs.spend(mouth.flow());
+		return heard;
+	}
+
 	void Player::blow(const AirAsked &note)
 	{
 		wantedPressure = note.pressure;

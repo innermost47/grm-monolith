@@ -14,6 +14,7 @@ namespace instrument
 		double hardening = 1e6;						   // 1/m^2, cubic part of the springs (Story & Titze 1995)
 		double contact = 3.0, contactDamping = 1.0;	   // of a spring, and of critical, added where they touch
 		bool tethered = false; // at both ends, as lips are: their middle opens first, and the most
+		double lowerString = 0.0, upperString = 0.0, bodyString = 0.0; // N/m: the part of each spring that is a string stretched from front to back (SlicedFolds)
 
 		// Hz, of the cover moving over the body: near the pitch they will sing.
 		double frequency() const;

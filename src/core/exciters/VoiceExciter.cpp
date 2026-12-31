@@ -6,6 +6,7 @@
 #include <utility>
 #include "core/player/BreathConstants.hpp"
 #include "core/player/Physiques.hpp"
+#include "core/player/voice/VocalAnatomy.hpp"
 #include "core/player/voice/SingerAirways.h"
 
 namespace instrument
@@ -48,6 +49,7 @@ namespace instrument
 		who = c.singer;
 		sampleRate = c.sampleRate;
 		frequency = c.frequency;
+		shutting = 0;
 		if (same)
 			goOn();
 		else
@@ -58,7 +60,32 @@ namespace instrument
 		}
 		punch = vocal::BELLY_PUSH * c.vocal.belly * std::clamp(c.velocity, 0.0, 1.0);
 		update(c);
+		if (plan.style == vocal::Words && !coming)
+			utterance.begin(mouth.says(), c.words, c.wordsLead);
 		envelope.start(VOICE_ATTACK_SECONDS, plan.fade, c.sampleRate);
+	}
+
+	void VoiceExciter::utter(const Syllable &syllable, double lead)
+	{
+		if (speaker() == nullptr || coming)
+			return;
+		shutting = 0;
+		utterance.begin(mouth.says(), syllable, lead);
+	}
+
+	void VoiceExciter::noteOff()
+	{
+		if (speaker() != nullptr && !coming)
+			shutting = static_cast<int>(utterance.finish(mouth.says()) * sampleRate);
+		if (shutting == 0)
+			letGo();
+	}
+
+	void VoiceExciter::letGo()
+	{
+		envelope.release();
+		for (auto &singer : singers)
+			singer.let();
 	}
 
 	void VoiceExciter::goOn()
@@ -81,10 +108,16 @@ namespace instrument
 		large = plan.folds;
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
-			pitch[v].start(v, frequency, vibrato(), sampleRate);
+			pitch[v].start(v, frequency, vibrato(), sampleRate, plan.style == vocal::Words ? 0.0 : 1.0);
 			singers[v].take(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
 			entering[v] = 0.0;
 			late[v] = plan.style == vocal::Choir ? TOGETHER_SECONDS * beat(starts) : 0.0;
+		}
+		if (plan.style == vocal::Words)
+		{
+			mouth.start(who, sampleRate, *network);
+			utterance.reset();
+			utterance.begin(mouth.says(), {}, Utterance::AT_ONCE);
 		}
 		const auto fullest = std::max_element(singers, singers + section(), [](const Player &a, const Player &b) { return a.chest().air() < b.chest().air(); });
 		std::iter_swap(late + (fullest - singers), std::min_element(late, late + section()));
@@ -154,15 +187,21 @@ namespace instrument
 		const double effort = (soft + (loud - soft) * (c.sungEffort < 0.0 ? c.effort() : c.sungEffort)) * c.sungBreath * (plan.style == vocal::Overtone && !growl ? vocal::OVERTONE_BREATH : 1.0);
 		const double smaller = physique::smaller(who) * large;
 		const double gap = smaller * vocal::GAP_BREATHY * std::pow(vocal::GAP_PRESSED / vocal::GAP_BREATHY, hardness);
-		const auto &squeeze = vocal::SQUEEZES[plan.throat];
+		const auto &squeeze = (plan.style == vocal::Words ? vocal::WORDS_SQUEEZES : vocal::SQUEEZES)[plan.throat];
 		for (int v = 0; v < section(); ++v)
 		{
 			pitch[v].aim(frequency);
-			singers[v].breathe(c.breathing, c.bars, false);
-			singers[v].shape(c.mouth, c.velum);
 			stretched[v] = pitch[v].muscles();
-			singers[v].sing(stretched[v], effort, gap, plan.leak, large);
+			singers[v].breathe(c.breathing, c.bars, false);
 			singers[v].lean(punch);
+			if (plan.style == vocal::Words)
+			{
+				mouth.says().hold(c.organs);
+				singers[v].say(mouth, {stretched[v], gap / (smaller * vocal::GAP_EASY), plan.leak, large, 0.0, squeeze.rate, squeeze.apart * smaller}, effort, c.tractLength);
+				continue;
+			}
+			singers[v].shape(c.mouth, c.velum);
+			singers[v].sing(stretched[v], effort, gap, plan.leak, large);
 			singers[v].constrict(squeeze.rate, squeeze.apart * smaller);
 		}
 	}
@@ -179,6 +218,8 @@ namespace instrument
 
 	double VoiceExciter::next(const DrivePoint &)
 	{
+		if (shutting > 0 && --shutting == 0)
+			letGo();
 		const double gain = envelope.next();
 		throughNose = fromNose = 0.0;
 		if (gain > 0.0)
@@ -214,6 +255,8 @@ namespace instrument
 		punch -= punch / (vocal::BELLY_SECONDS * sampleRate);
 		if (large != plan.folds)
 			large = std::abs(large / plan.folds - 1.0) < SAME_FOLDS ? plan.folds : large + (plan.folds - large) / (vocal::FOLDS_SECONDS * sampleRate);
+		if (plan.style == vocal::Words)
+			return speak(support);
 		const bool choir = plan.style == vocal::Choir;
 		double flow = 0.0;
 		for (int v = 0; v < section(); ++v)
@@ -243,6 +286,19 @@ namespace instrument
 		const double change = flow - previousFlow;
 		previousFlow = flow;
 		return flowScale * change;
+	}
+
+	double VoiceExciter::speak(double support)
+	{
+		entering[0] = std::min(1.0, entering[0] + 1.0 / (VOICE_ATTACK_SECONDS * sampleRate));
+		const double heard = plan.weight * singers[0].said(mouth, pitch[0].next() / stretched[0], pushed(std::min(support, entering[0])));
+		const double flow = mouth.flow();
+		previousFlow = flow;
+		if (!drivenByFlow) // a body is pushed by what leaves the lips: how fast their flow changes is what makes that pressure
+			return flowScale * heard * 4.0 * PI / (anatomy::AIR_DENSITY * sampleRate);
+		steady += 2.0 * PI * SLOWEST_HZ / sampleRate * (flow - steady);
+		fromNose = heard / vocal::WORDS_DISTANCE;
+		return flowScale * (flow - steady);
 	}
 
 	// Retain the former operation and RNG order for saved sounds.

@@ -33,6 +33,8 @@ namespace instrument
 	// Beyond those, a note rings to its end as long as there is time to compute it: what the ringing notes may ask of the
 	// processor together, in modes a sample. Measured (VoiceBudget): a mode takes about 0.005 % of a core, the rest of a voice as long as sixty.
 	constexpr int VOICE_WORK = 5500, VOICE_OVERHEAD = 60;
+	// Someone who says words asks for as much as so many modes: 15 % of a core (SaidWords). Five of them at once would leave no time for the rest.
+	constexpr int SPEAKER_WORK = 3000, MAX_SPEAKERS = 4;
 	constexpr double EASY_LOAD = 0.7, LEAST_VOICE_WORK = 0.25; // of the time of a block: past it, a slower machine keeps fewer ringing notes
 
 	// ---- Sequencer -----------------------------------------------------------------

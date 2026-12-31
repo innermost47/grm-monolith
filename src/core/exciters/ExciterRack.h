@@ -45,6 +45,14 @@ namespace instrument
 			for (Exciter *one : std::initializer_list<Exciter *>{&jet, &reed, &lips, &voice})
 				one->playedBy(who);
 		}
+		void thinkWith(OrganNetwork &shared) { voice.thinkWith(shared); }
+		// See VoiceExciter.
+		void utter(const Syllable &syllable, double lead)
+		{
+			if (current == &voice)
+				voice.utter(syllable, lead);
+		}
+		const Speaker *speaker() const { return current == &voice ? voice.speaker() : nullptr; }
 		int singer() const { return current != nullptr ? current->singer() : -1; }
 		bool sniffing() const { return current != nullptr && current->sniffing(); }
 

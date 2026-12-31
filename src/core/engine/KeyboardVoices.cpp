@@ -5,6 +5,7 @@
 #include "core/drums/Drums.h"
 #include "core/strings/StringSetSolver.h"
 #include "core/tuning/Tuning.h"
+#include "core/winds/SungBreath.h"
 #include <algorithm>
 #include <utility>
 
@@ -318,9 +319,30 @@ namespace instrument
 		}
 	}
 
+	void KeyboardVoices::makeRoomToSpeak(const Model &model, double sampleRate)
+	{
+		if (std::none_of(std::begin(model.modules), std::end(model.modules), [](const auto &module) { return SungBreath::speaks(module); }))
+			return;
+		for (;;)
+		{
+			int speakers = 0, least = -1;
+			for (int i : *this)
+				if (const int more = slots[i].isFading() ? 0 : slots[i].speakers(); more > 0)
+				{
+					speakers += more;
+					if (least < 0 || slots[i].givesWayTo(slots[least]))
+						least = i;
+				}
+			if (speakers < MAX_SPEAKERS)
+				return;
+			slots[least].fadeOut(sampleRate);
+		}
+	}
+
 	int KeyboardVoices::open(const Model &model, int note, double velocity, double sampleRate, unsigned routed, unsigned struck, unsigned asked)
 	{
 		makeRoom(note, sampleRate);
+		makeRoomToSpeak(model, sampleRate);
 		const int slot = slots.take();
 		if (slot < 0) // the others hold them all
 			return -1;
