@@ -167,12 +167,14 @@ namespace instrument
 			return;
 		normal &= modules;
 		record &= modules;
+		const unsigned spoken = engine.parts().spoken(note); // the keys of a mouth are no notes
+		record &= ~spoken;
 		for (std::size_t t = 0; t < tracks.size(); ++t)
 		{
 			const unsigned bit = 1u << t;
 			auto &track = tracks[t];
 			auto &held = track.sounding[raw];
-			if ((modules & bit) == 0)
+			if ((modules & ~spoken & bit) == 0)
 				continue;
 			const bool paint = on && (takingNow & bit) && track.rolling && track.paint.step > 0.0;
 			if (!paint && !held)

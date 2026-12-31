@@ -16,7 +16,7 @@ namespace
 	constexpr const char *KEYBOARD_ID = "keyboard", *BODY_ID = "geom";
 }
 
-PianoKeys::PianoKeys(UiContext &context) : ui(context), hand(context), heard(context.state), drones(context)
+PianoKeys::PianoKeys(UiContext &context) : ui(context), hand(context), heard(context.state), drones(context), mouths(context)
 {
 	setName("Keys");
 	lit.fill(-1);
@@ -58,12 +58,13 @@ void PianoKeys::frame(double)
 	bool changed = heard.moved() || starts;
 	if (changed)
 		listen();
+	changed |= mouths.moved();
 	changed |= lettersMoved();
 	std::array<int, 128> now;
 	now.fill(-1);
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		for (int voice = 0; voice < instrument::RENDER_VOICES; ++voice)
-			if (const int key = juce::roundToInt(ui.processor.roomNote(m, voice)); key >= 0 && key < static_cast<int>(now.size()))
+			if (const int key = juce::roundToInt(ui.processor.roomNote(m, voice)); key >= 0 && key < static_cast<int>(now.size()) && !mouths.takes(m, key))
 				now[static_cast<std::size_t>(key)] = m;
 	changed |= std::exchange(lit, now) != now;
 	if (changed)
@@ -117,7 +118,7 @@ void PianoKeys::paint(juce::Graphics &g)
 			const int module = lit[static_cast<std::size_t>(note)];
 			const auto still = black ? dark : light.withMultipliedBrightness(answered[static_cast<std::size_t>(note)] ? 1.0f : SILENT);
 			const int droner = drones.moduleOfKey(note);
-			g.setColour(module >= 0 ? ui::moduleColour(module) : drones.sounds(note) ? ui::moduleColour(droner) : note == hand.note() ? juce::Colour(p.gold) : still);
+			g.setColour(module >= 0 ? ui::moduleColour(module) : drones.sounds(note) ? ui::moduleColour(droner) : mouths.sounds(note) ? ui::moduleColour(mouths.moduleOf(note)) : note == hand.note() ? juce::Colour(p.gold) : still);
 			g.fillRoundedRectangle(key, CORNER);
 			if (droner != DroneMarks::NOBODY)
 			{
@@ -135,6 +136,7 @@ void PianoKeys::paint(juce::Graphics &g)
 				g.setFont(juce::FontOptions(12.0f));
 				g.drawFittedText(juce::String(instrument::Tuning::noteName(note)), key.withTop(key.getBottom() - 17.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
 			}
+			mouths.paint(g, note, key);
 			paintLetter(g, note, key);
 		}
 }

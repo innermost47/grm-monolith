@@ -146,6 +146,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/midi/KeyDelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/gestures/KnobGlide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/KeyboardVoices.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/engine/SpeakingKeys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/ModalKernels.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/ModalKernelsWide.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/simd/AirKernels.cpp
@@ -387,6 +388,9 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Speaker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/OrganNetwork.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SpokenSounds.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthTable.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthHand.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/VowelMap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Utterance.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Teeth.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/FoldMuscles.cpp
@@ -563,6 +567,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/keys/KeyRangeSettings.cpp
     src/widgets/keys/KeyRanges.cpp
     src/widgets/keys/DroneMarks.cpp
+    src/widgets/keys/MouthMarks.cpp
     src/widgets/keys/PianoKeys.cpp
     src/widgets/knobs/KnobSheet.cpp
     src/widgets/mix/Fader.cpp
@@ -705,6 +710,10 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/pages/DrumPage.cpp
     src/widgets/pages/DronesPage.cpp
     src/widgets/pages/KeysPage.cpp
+    src/widgets/pages/MouthPage.cpp
+    src/widgets/speech/ConsonantTable.cpp
+    src/widgets/speech/MouthFingers.cpp
+    src/widgets/speech/VowelBoard.cpp
     src/widgets/pages/ModulePages.cpp
     src/widgets/pages/SettingsPage.cpp
     src/widgets/pages/PageParts.cpp

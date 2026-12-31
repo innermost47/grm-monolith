@@ -16,6 +16,10 @@ namespace instrument::people
 	// 0 to 10 mm^2), usual in children (Patel 2012). Within these, estimates.
 	constexpr double CHINKS[SINGER_COUNT] = {2e-7, 3.0e-6, 2.0e-6};
 	constexpr double EASY_GAPS[SINGER_COUNT] = {8e-6, 1.5e-5, 1.2e-5}; // m, half the gap behind the folds of a voice at ease (estimates)
+	// The note of a word said alone, so stressed: 131, 220 and 237 Hz (Hillenbrand et al., JASA 97, 1995). In a sentence the others are lower, by about a
+	// third for a plain key (estimate).
+	constexpr int STRESSED[SINGER_COUNT] = {48, 57, 58};
+	constexpr double PLAIN_BELOW = 3.0; // semitones
 	constexpr double UNSURE[SINGER_COUNT] = {1.0, 1.0, 1.7}; // a child settles late, at 12 to 15 years (Lee, Potamianos & Narayanan 1999; how much, an estimate)
 
 	// Where a place of the man's mouth is in theirs, in slices from the folds, and how much larger what spreads there is in theirs.

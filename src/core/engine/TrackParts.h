@@ -25,6 +25,7 @@ namespace instrument
 
 		unsigned drones() const; // the modules that play by themselves, one bit each
 		unsigned hearing(int note) const; // the places that this key plays, one bit each
+		unsigned spoken(int note) const;  // those whose mouth this key moves: it is no note
 		unsigned sounding() const;		  // the places that have something to sound: a module switched off or an empty input is nobody
 		bool hasBody(int place) const;
 		bool acceptsStep(int i) const;

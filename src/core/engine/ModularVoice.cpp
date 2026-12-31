@@ -611,6 +611,16 @@ namespace instrument
 		refreshKeys();
 	}
 
+	void ModularVoice::raise(int i, int key, double vel, const Model &m)
+	{
+		if (!keyHeld(i))
+			return playKey(i, key, vel, m, false);
+		if (key != keyboardKey[i])
+			playKey(i, key, vel, m, true);
+		if (vel > 0.0)
+			moduleVelocity[i] = feltBy(i, vel, m);
+	}
+
 	void ModularVoice::refreshKeys()
 	{
 		keyDown = pedalSustained = false;

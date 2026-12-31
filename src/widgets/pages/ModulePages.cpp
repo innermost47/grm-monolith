@@ -9,6 +9,7 @@
 #include "widgets/pages/DronesPage.h"
 #include "widgets/pages/DrumPage.h"
 #include "widgets/pages/KeysPage.h"
+#include "widgets/pages/MouthPage.h"
 #include "widgets/pages/SourcePage.h"
 #include "widgets/pages/StringsPage.h"
 #include "widgets/pages/TarabPage.h"
@@ -32,6 +33,8 @@ std::vector<FocusTopic> ModulePages::of(const ModuleControlWatcher &watcher)
 	}
 	if (watcher.body() == instrument::GEOM_MEMBRANE)
 		topics.push_back(FocusTopic::Drum);
+	if (watcher.saysWords())
+		topics.push_back(FocusTopic::Mouth);
 	topics.push_back(FocusTopic::Keys);
 	if (!watcher.isTanpura()) // it has its own turn
 		topics.push_back(FocusTopic::Drones);
@@ -50,6 +53,7 @@ juce::String ModulePages::nameOf(FocusTopic topic, const ModuleControlWatcher &w
 	case FocusTopic::Drum: return "Drum";
 	case FocusTopic::Keys: return "Keys";
 	case FocusTopic::Drones: return "Drones";
+	case FocusTopic::Mouth: return "Mouth";
 	default: return "Sound";
 	}
 }
@@ -66,13 +70,14 @@ std::unique_ptr<ModulePage> ModulePages::make(FocusTopic topic, UiContext &conte
 	case FocusTopic::Drum: return std::make_unique<DrumPage>(context, watcher, module);
 	case FocusTopic::Keys: return std::make_unique<KeysPage>(context, watcher, module);
 	case FocusTopic::Drones: return std::make_unique<DronesPage>(context, watcher, module);
+	case FocusTopic::Mouth: return std::make_unique<MouthPage>(context, watcher, module);
 	default: return std::make_unique<KnobSheet>(context, watcher, module);
 	}
 }
 
 FocusTopic ModulePages::instrumentOf(const ModuleControlWatcher &watcher)
 {
-	return watcher.hasStringOptions() ? FocusTopic::Strings : watcher.body() == instrument::GEOM_MEMBRANE ? FocusTopic::Drum : FocusTopic::Keys;
+	return watcher.hasStringOptions() ? FocusTopic::Strings : watcher.body() == instrument::GEOM_MEMBRANE ? FocusTopic::Drum : watcher.saysWords() ? FocusTopic::Mouth : FocusTopic::Keys;
 }
 
 void ModulePages::open(UiContext &context, int module, FocusTopic topic)

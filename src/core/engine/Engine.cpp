@@ -72,6 +72,7 @@ namespace instrument
 		tanpura.reset();
 		for (auto &hand : droners)
 			hand.forget();
+		speaking.forget();
 		for (auto &one : musicians)
 			one.arrive();
 		for (auto &compressor : voiceCompressors)
@@ -126,6 +127,7 @@ namespace instrument
 		configureRigs(turned & ~off, ended, quiet);
 		mixdown.configure(model);
 
+		speaking.follow(m, ended);
 		for (auto *keys : played)
 			keys->update(m, sampleRate, replaced, turned);
 		for (int i = 0; feel && i < NUM_MODULES; ++i)
@@ -353,6 +355,12 @@ namespace instrument
 	{
 		if (note < MIDI_NOTE_MIN || note > MIDI_NOTE_MAX)
 			return;
+		if (touch.byMouth)
+		{
+			if (place::isModule(module) && SpeakingKeys::can(model, module))
+				openVoice(speaking.press(model, module, note, std::clamp<double>(velocity, 0.0, 1.0), sampleRate, touch.placed ? &touch.vowel : nullptr));
+			return;
+		}
 		if (feel)
 			feel->touch(note, velocity, 1u << module, false, who.pitched(module, note));
 		const auto strength = std::clamp<double>(velocity, 0.0, 1.0);
@@ -368,6 +376,8 @@ namespace instrument
 	{
 		if (!place::isModule(module))
 			seatOf(module).lift(Seat::Player::Hand, note);
+		else if (speaking.holds(module, note))
+			speaking.lift(model, module, note);
 		else
 			voices.releaseKey(model, note, pedals, 1u << module);
 	}
@@ -392,7 +402,7 @@ namespace instrument
 			}
 			if (drone)
 				continue;
-			if (place.hearsKey(note))
+			if (place.hearsKey(note) && (who.spoken(note) >> p & 1u) == 0)
 				playGestures(note, place.strengthOf(strength), 1u << p);
 			if (!delays.press(p, note, velocity, std::llround(place.waitFor(strength) * sampleRate)))
 				now |= 1u << p;
@@ -408,6 +418,13 @@ namespace instrument
 				if (const auto &place = model.place(p); place.hearsKey(note))
 					seat.press(Seat::Player::Hand, note, place.strengthOf(std::clamp<double>(velocity, 0.0, 1.0)));
 			});
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if ((places >> m & 1u) != 0 && SpeakingKeys::are(model, m))
+			{
+				places &= ~(1u << m);
+				if (model.place(m).hearsKey(note))
+					openVoice(speaking.press(model, m, note, std::clamp<double>(velocity, 0.0, 1.0), sampleRate));
+			}
 		if (const unsigned modules = places & KeyboardVoices::ALL_MODULES)
 			openVoice(voices.attack(model, note, velocity, sampleRate, modules, stroke));
 	}
@@ -427,6 +444,12 @@ namespace instrument
 	{
 		eachSeat(modules, [&](Seat &seat, int) { seat.lift(Seat::Player::Hand, note, velocity); });
 		modules &= KeyboardVoices::ALL_MODULES;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			if ((modules >> m & 1u) != 0 && speaking.holds(m, note))
+			{
+				modules &= ~(1u << m);
+				speaking.lift(model, m, note);
+			}
 		if (modules != 0 && voices.releaseKey(model, note, pedals, modules))
 			openVoice(voices.attackOnRelease(model, note, velocity, sampleRate, pedals, modules));
 	}
@@ -624,6 +647,7 @@ namespace instrument
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const MouthGesture *held = nullptr, *left = nullptr; // the mouth of a held note is seen before one that ends
+			int sound = MouthTable::NONE;
 			for (int i = 0; i < RENDER_VOICES; ++i)
 			{
 				auto &voice = voiceAt(i);
@@ -634,10 +658,13 @@ namespace instrument
 					light.struck(m, attacks);
 				const bool playing = model.modules[m].geom != GEOM_OFF && voice.holdsModule(m);
 				readings.holds(m, i, playing, voice.getModuleNote(m));
+				if (const auto *speaker = voice.speaker(m); speaker != nullptr && playing)
+					sound = std::max(sound, speaker->sound());
 				if (const auto *mouth = voice.mouth(m); mouth != nullptr && (playing ? held : left) == nullptr)
 					(playing ? held : left) = mouth;
 			}
 			readings.speaks(m, held != nullptr ? held : left);
+			readings.says(m, sound);
 			readings.breathes(m, musicians[static_cast<std::size_t>(m)].reading());
 			readings.drones(m, droners[static_cast<std::size_t>(m)].sounding());
 		}
@@ -842,6 +869,7 @@ namespace instrument
 	void Engine::breathe()
 	{
 		breathClock = LFO_CONTROL_INTERVAL_SAMPLES;
+		speaking.advance(LFO_CONTROL_INTERVAL_SAMPLES / sampleRate);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const auto &now = model.modules[m];

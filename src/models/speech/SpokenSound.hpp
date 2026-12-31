@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/speech/VowelSpot.hpp"
 
 namespace instrument
 {
@@ -43,5 +44,7 @@ namespace instrument
 		int sound = -1;		 // of SpokenSounds; none: silence
 		double from = 0.0, to = 0.0; // s
 		bool puffed = false; // it lets go with a breath
+		bool placed = false; // a vowel, there on the map
+		VowelSpot spot;
 	};
 }

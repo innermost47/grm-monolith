@@ -80,6 +80,7 @@ namespace instrument
 		bool preparePull(int i, int key, double velocity, const Model &model);
 		void playKey(int i, int key, double velocity, const Model &model, bool connect);
 		void liftKey(int i, bool pedal);
+		void raise(int i, int key, double velocity, const Model &model); // whoever says words goes there without beginning again
 		void liftPedal(unsigned modules);
 		// Sets up silent bodies, ready for triggerModule (the sequencer's voice).
 		void arm(const Model &model, double sampleRate, bool automatic = false);

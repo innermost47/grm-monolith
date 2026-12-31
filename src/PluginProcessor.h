@@ -144,6 +144,7 @@ public:
 	float getMasterPeakR() const;
 	instrument::BreathReading breath(int module) const;
 	instrument::MouthReading mouth(int module) const;
+	int says(int module) const; // the sound its mouth makes now, of SpokenSounds, or -1
 	instrument::LiveKeeper &getLiveKeeper() { return liveKeeper; }
 	instrument::PadStrokes padStrokes(int module) const;
 	float roomNote(int module, int voice) const;

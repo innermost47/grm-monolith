@@ -28,6 +28,7 @@ namespace instrument
 		// One sample of the host, pushed by so many Pa: Pa, a metre away.
 		double next(double bend, double push, bool inhaling);
 		double flow() const { return passed; } // m^3/s, through the throat over that sample
+		int sound() const { return diction.sound(); } // the one it makes now, or -1
 		const MouthOrder &does() const { return *order; }
 		const MouthGesture &stands() const { return opened; }
 

@@ -16,6 +16,7 @@
 #include "core/modules/ModuleRig.h"
 #include "core/player/HesitantHand.h"
 #include "core/engine/Seat.h"
+#include "core/engine/SpeakingKeys.h"
 #include "core/mix/VoiceCompressor.h"
 #include "core/engine/TanpuraHand.h"
 #include "core/drones/DroneHand.h"
@@ -207,6 +208,7 @@ namespace instrument
 		void rememberKeys(const ModularVoice &voice);
 		TanpuraHand tanpura;
 		std::array<DroneHand, NUM_MODULES> droners;
+		SpeakingKeys speaking{voices};
 		int droneClock = 0; // samples
 		std::array<Musician, NUM_MODULES> musicians; // who blows or sings each module, whatever notes they play
 		int breathClock = 0; // samples

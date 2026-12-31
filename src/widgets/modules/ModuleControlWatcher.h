@@ -51,6 +51,7 @@ public:
 	// What its keys can be, none where its body leaves no choice, and what they are.
 	std::vector<instrument::KeyMeaning> keyMeanings() const;
 	instrument::KeyMeaning keyMeaning() const;
+	bool saysWords() const; // a mouth that has consonants too
 	juce::String instrument() const;   // what it is called by itself, "Off" while the module is silent
 	juce::String asleep() const;	   // the same whether it is switched on or not, empty without a body
 	juce::String instrumentId() const; // ModuleInstrument::id, empty then

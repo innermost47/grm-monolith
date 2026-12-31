@@ -292,6 +292,12 @@ namespace instrument
 			}
 		}
 
+		void addMouthKeys(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+				p.push_back(ParamDef::Bool(ParameterRegistry::modulePrefix(i) + vocal::MOUTH_KEYS_ID, "Mouth Keys", false));
+		}
+
 		// How unsure of itself the player of a module is when they play softly.
 		void addHesitation(std::vector<ParamDef> &p)
 		{
@@ -812,6 +818,7 @@ namespace instrument
 			addVoice(p);
 			addVoicePush(p);
 			addHesitation(p);
+			addMouthKeys(p);
 			return p;
 		}();
 

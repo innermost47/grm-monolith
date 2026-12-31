@@ -4,6 +4,7 @@
 #include <array>
 #include "widgets/keys/DroneMarks.h"
 #include "widgets/keys/HeldKey.h"
+#include "widgets/keys/MouthMarks.h"
 #include "widgets/knobs/ParamWatch.h"
 #include "widgets/keys/PianoLayout.h"
 #include "widgets/shell/UiContext.h"
@@ -37,6 +38,7 @@ private:
 	PianoLayout layout;
 	ParamWatch heard;
 	DroneMarks drones; // the keys that start one wear the colour of its module
+	MouthMarks mouths; // and those that are one, what they are
 	std::array<int, 128> lit;	   // the module that sounds each key, -1 for none
 	std::array<bool, 128> answered{}; // by a module at least
 	HeldKey hand;

@@ -20,10 +20,12 @@ namespace instrument
 		void struck(int module, unsigned pads); // one bit each
 		void breathes(int module, const BreathReading &now);
 		void speaks(int module, const MouthGesture *mouth); // none: nobody sings
+		void says(int module, int sound) { said[module].store(sound, std::memory_order_relaxed); } // of SpokenSounds, or -1
 		void drones(int module, unsigned sounding) { held[module].store(sounding, std::memory_order_relaxed); } // one bit each
 
 		float note(int module, int voice) const { return notes[module][voice].load(std::memory_order_relaxed) - 1.0f; } // -1: none
 		PadStrokes strokes(int module) const;
+		int says(int module) const { return said[module].load(std::memory_order_relaxed); }
 		unsigned drones(int module) const { return held[module].load(std::memory_order_relaxed); }
 		BreathReading breath(int module) const { return {air[module].load(std::memory_order_relaxed), inhales[module].load(std::memory_order_relaxed), blows[module].load(std::memory_order_relaxed), endless[module].load(std::memory_order_relaxed)}; }
 
@@ -39,5 +41,6 @@ namespace instrument
 		std::atomic<float> air[NUM_MODULES]{-1.0f, -1.0f, -1.0f, -1.0f}; // see BreathReading
 		std::atomic<bool> inhales[NUM_MODULES]{}, blows[NUM_MODULES]{}, endless[NUM_MODULES]{};
 		std::atomic<unsigned> held[NUM_MODULES]{};
+		std::atomic<int> said[NUM_MODULES]{-1, -1, -1, -1};
 	};
 }

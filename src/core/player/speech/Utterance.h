@@ -14,7 +14,8 @@ namespace instrument
 	{
 	public:
 		static constexpr double AT_ONCE = -1.0;
-		void reset() { left = {}; ending = false; }
+		static constexpr double INSTEAD = -2.0; // at once, in place of what was begun last: fingers that correct themselves
+		void reset() { *this = {}; }
 		// `lead`: s, until the vowel is wanted.
 		void begin(Diction &mouth, const Syllable &syllable, double lead);
 		// The note is left: s, until all of it is said.
@@ -24,8 +25,11 @@ namespace instrument
 		static double after(const Syllable &syllable); // and those that shut it
 
 	private:
+		void follow(Diction &mouth, const Syllable &next, double at, double share); // the last one, from then
 		double close(Diction &mouth, double at, double share); // the end of the last one, from then: when it is over
 		Syllable left;		  // what is said now
 		bool ending = false;  // and its end already
+		bool holding = false; // a consonant that waits for its vowel
+		double since = 0.0;	  // s, when the last one was begun
 	};
 }

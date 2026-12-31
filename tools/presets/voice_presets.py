@@ -11,7 +11,7 @@ import re
 from preset_file import HALL, ROOT, write
 
 VOCAL_TRACT, VOICE, LEGATO = 9, 5, 2
-CHOIR, SOLO, OVERTONE = 0, 1, 2
+CHOIR, SOLO, OVERTONE, WORDS = 0, 1, 2, 4
 SQUEEZED, KARGYRAA = 1, 2
 IN_TIME = 2  # Breathing
 HARMONIC = 19  # LfoTarget
@@ -41,8 +41,10 @@ if __name__ == "__main__":
     write("Man Singer", [singer("Man", "eh", SOLO, voicing=LEGATO, voice_ring=40.0, voice_fade=350.0, voice_belly=35.0, voice_wheel=1)], ROOM)
     write("Woman Singer", [singer("Woman", "eh", SOLO, distance=0.8, voicing=LEGATO, voice_ring=25.0, voice_fade=350.0, voice_belly=35.0, voice_wheel=1)], ROOM)
     write("Children Choir", [singer("Child", "a", CHOIR, distance=0.8, pan=-0.3, voice_fade=600.0), singer("Child", "o", CHOIR, distance=0.8, pan=0.3, voice_fade=600.0)], {**ROOM, "coup_level": 8.0})
+    # The piano is the mouth: from C1 its consonants, from C2 its vowels, from C3 the melody, sung an octave lower. A small room lets the words through.
+    write("Speaking Voice", [singer("Man", "a", WORDS, voice_mouth_keys=1, key_octave=3, voice_fade=60.0, breathing=IN_TIME)], {"coup_room": 5.0, "coup_furnish": 1.0, "coup_level": 0.0})
     # The tongue walks over the harmonics while the note holds.
     walk = {"lfo_target": HARMONIC, "lfo_rate": 0.12, "lfo_depth": 0.35}
     write("Mongolian Throat", [singer("Man", "eh", OVERTONE, voice_throat=SQUEEZED, hardness=0.8, voice_overtone=9.0, voicing=LEGATO, **walk)], ROOM)
     write("Kargyraa", [singer("Man", "eh", SOLO, voice_throat=KARGYRAA, hardness=0.8, voicing=LEGATO)], ROOM)
-    print("5 presets written")
+    print("6 presets written")

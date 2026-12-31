@@ -5,6 +5,7 @@
 #include "core/drums/Drums.h"
 #include "core/feel/AttackField.h"
 #include "core/modules/PlayerPairs.h"
+#include "core/player/speech/MouthTable.h"
 #include "models/sequencer/SequencerData.h"
 
 namespace instrument
@@ -28,6 +29,15 @@ namespace instrument
 	bool TrackParts::hasBody(int p) const
 	{
 		return place::isModule(p) ? model.modules[p].geom != GEOM_OFF : seat(p).taken() && model.seat(p).count > 0;
+	}
+
+	unsigned TrackParts::spoken(int note) const
+	{
+		unsigned found = 0;
+		if (MouthTable::keyOf(note).role != MouthKey::Role::Note)
+			for (int m = 0; m < NUM_MODULES; ++m)
+				found |= model.place(m).mouthKeys ? 1u << m : 0u;
+		return found;
 	}
 
 	unsigned TrackParts::hearing(int note) const

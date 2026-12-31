@@ -43,6 +43,12 @@ namespace instrument
 		void touchKey(int module, int key, const StepTouch &touch); // the stroke this key has just given, before it sounds
 		// False when the key was not down.
 		bool releaseKey(const Model &model, int key, const PedalLifts &lifts, unsigned modules = ALL_MODULES);
+		// For the keys that are a mouth (SpeakingKeys). The voice of that module on that key goes to another one in the same breath, with
+		// that strength, 0 for the one it has; from EVERY_KEY, the one that was left last, if it still sounds. False when there is none.
+		static constexpr int EVERY_KEY = -1;
+		bool raise(const Model &model, int module, int from, int to, double velocity);
+		void say(int module, int key, const Syllable &words, double lead);
+		void leaveMouth(int module, int key);
 		void collect();
 		// The wheel pulls only the notes whose key is held, and a new note starts with the wheel where it is.
 		// A released note keeps the pull it had, so its release never bends.
@@ -87,7 +93,6 @@ namespace instrument
 		std::array<HeldKeys, NUM_MODULES> held;
 		std::array<int, VOICE_POOL_SIZE> sounding{};
 		int count = 0;
-		static constexpr int EVERY_KEY = -1;
 		// On the notes whose key is held, or on this one alone.
 		void setHand(double HandControls::*control, double value, unsigned modules, int key);
 		Hands hands{};

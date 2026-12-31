@@ -50,6 +50,7 @@ namespace
 		{"reed", {{"geom", GEOM_CLOSED_TUBE}, {"exciter", ExciterReed}, {"reed", ReedDuduk}, {"blow_vibrato", 10.0f}}},
 		{"horn", {{"geom", GEOM_CONE}, {"exciter", ExciterLips}}},
 		{"singer", {{"geom", GEOM_VOCAL_TRACT}, {"exciter", ExciterVoice}, {"voice_style", 2.0f}}},
+		{"singer with words", {{"voice_style", 4.0f}}},
 	};
 
 	bool allGoBack = true; // a double-click on any slider gives its usual value
@@ -57,9 +58,9 @@ namespace
 
 	void checkSwitch(const juce::Component &parent, const ParamSwitch &lever)
 	{
-		const auto complain = [&lever](const char *how)
+		const auto complain = [&](const char *how)
 		{
-			std::printf("  %s %s\n", lever.getParameterId().toRawUTF8(), how);
+			std::printf("  %s %s: %s of %d in %s\n", lever.getParameterId().toRawUTF8(), how, lever.getBounds().toString().toRawUTF8(), lever.preferredWidth(), parent.getLocalBounds().toString().toRawUTF8());
 			gathered = false;
 		};
 		if (lever.getWidth() < lever.preferredWidth() || !parent.getLocalBounds().contains(lever.getBounds()))

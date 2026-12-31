@@ -304,7 +304,8 @@ void SettingsPage::lay(std::vector<Group> &groups, juce::Rectangle<int> area)
 			}
 			if (row.kind == Kind::Fill)
 			{
-				row.items.front()->part->setBounds(area.removeFromTop(row.items.front()->least + grown));
+				const auto &item = *row.items.front(); // each takes its share of what is left
+				item.part->setBounds(area.removeFromTop(item.least + (most > least ? grown * (item.most - item.least) / (most - least) : 0)));
 				area.removeFromTop(GAP);
 				continue;
 			}

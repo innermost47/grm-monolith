@@ -11,6 +11,7 @@
 #include "core/midi/TouchConstants.hpp"
 #include "core/midi/WheelConstants.hpp"
 #include "core/player/HesitationConstants.hpp"
+#include "core/winds/VocalConstants.hpp"
 #include "PluginProcessor.h"
 #include "models/drums/DrumId.hpp"
 #include "models/bodies/ModuleGeom.hpp"
@@ -40,6 +41,7 @@ KeysPage::KeysPage(UiContext &context, ModuleControlWatcher &watched, int m) : S
 	menu(keyrange::HIGH_ID, "To", "Last key that plays this module").setPitches(0);
 	menu(keyrange::OCTAVE_ID, "Octave", "Octave the keys sound on a module that follows the notes");
 	menu(wheels::RANGE_ID, "Pitch wheel", "How far the pitch wheel bends held notes. A sitar and a guzheng bend by their own reach.");
+	mouth = &toggle(vocal::MOUTH_KEYS_ID, "Mouth keys", "From C1 the places where the mouth shuts, from C2 the vowels that open it, from C3 the melody. Off, every key is a note.");
 	section("Touch");
 	voicing = &menu("voicing", "Notes at once", "Mono plays the last held key. Legato connects overlapping keys. Per-string modes need a string set.");
 	menu(touch::TRIGGER_ID, "Sounds", "Plays the module as the key goes down, or as it comes back up");
@@ -70,6 +72,7 @@ void KeysPage::refreshMeend()
 
 void KeysPage::refresh()
 {
+	show(*mouth, watcher.saysWords());
 	voicing->setEnabled(watcher.choosesVoicing());
 	voicing->refresh();
 	following->setEnabled(!watcher.isTanpura()); // a tanpura keeps its own turn

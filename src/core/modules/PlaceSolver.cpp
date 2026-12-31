@@ -56,6 +56,7 @@ namespace instrument
 		place.outMix = mixer::levelOf(s, p);
 		place.pan = s[p + "pan"];
 		place.distance = s[p + "distance"];
+		place.mouthKeys = whole(s, p + vocal::MOUTH_KEYS_ID) != 0 && whole(s, p + "exciter") == ExciterVoice && whole(s, p + vocal::STYLE_ID) == vocal::Words;
 	}
 
 	SeatPlan PlaceSolver::readSeat(const Settings &s, int place)

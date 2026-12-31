@@ -144,9 +144,16 @@ def key_harmonics():
     return icon.wave(24, 232, 128, 48, 1.5, 18).wave(24, 232, 128, -48, 1.5, 18)
 
 
+def key_mouth():
+    """Two lips that open."""
+    icon = arc(arc(Icon(), 84, 118, 60, 56, 190, 330), 172, 118, 60, 56, 210, 350)
+    return arc(arc(icon, 128, 112, 104, 96, 8, 172), 128, 112, 70, 34, 0, 360, 16)
+
+
 ICONS = {"play-one": one_note, "play-legato": legato, "play-chord": chord, "play-by-string": by_string, "play-string-legato": string_legato,
          "breath-endless": endless, "breath-runs-out": runs_out, "breath-circular": circular, "breath-find": find,
-         "keys-notes": key_notes, "keys-pads": key_pads, "keys-holes": key_holes, "keys-pipes": key_pipes, "keys-harmonics": key_harmonics}
+         "keys-notes": key_notes, "keys-pads": key_pads, "keys-holes": key_holes, "keys-pipes": key_pipes, "keys-harmonics": key_harmonics,
+         "keys-mouth": key_mouth}
 
 
 if __name__ == "__main__":

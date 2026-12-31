@@ -186,6 +186,13 @@ namespace instrument
 
 	void InstrumentBuilder::keys(const KnobWriter &knobs, KeyMeaning meaning)
 	{
+		if (choiceOf(knobs, "exciter") == ExciterVoice)
+		{
+			knobs.set(vocal::MOUTH_KEYS_ID, meaning == KeyMeaning::Mouth);
+			if (meaning == KeyMeaning::Mouth) // only that style has consonants
+				knobs.set(vocal::STYLE_ID, vocal::Words);
+			return;
+		}
 		if (meaning == KeyMeaning::Notes || meaning == KeyMeaning::Pads)
 			return strike(knobs, meaning == KeyMeaning::Pads);
 		knobs.set(flutes::NATURAL_ID, meaning == KeyMeaning::Harmonics);

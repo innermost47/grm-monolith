@@ -208,6 +208,39 @@ namespace instrument
 				voice.landAs(module, touch);
 	}
 
+	bool KeyboardVoices::raise(const Model &model, int module, int from, int to, double velocity)
+	{
+		int found = -1;
+		for (int slot : *this)
+		{
+			const auto &voice = slots[slot];
+			// One that has just been struck has no mouth before its first sample.
+			if (voice.isFading() || (from == EVERY_KEY ? voice.keyHeld(module) || voice.speaker(module) == nullptr : voice.assignedKey(module) != from || !voice.keyHeld(module)))
+				continue;
+			if (found < 0 || voice.getAge() < slots[found].getAge())
+				found = slot;
+		}
+		if (found < 0)
+			return false;
+		slots[found].raise(module, to, velocity, model);
+		return true;
+	}
+
+	void KeyboardVoices::say(int module, int key, const Syllable &words, double lead)
+	{
+		for (int slot : *this)
+			if (auto &voice = slots[slot]; !voice.isFading() && voice.keyHeld(module) && (key == EVERY_KEY || voice.assignedKey(module) == key))
+				voice.say(module, words, lead);
+	}
+
+	void KeyboardVoices::leaveMouth(int module, int key)
+	{
+		held[module].clear(); // its hand remembers them itself
+		for (int slot : *this)
+			if (auto &voice = slots[slot]; !voice.isFading() && voice.keyHeld(module) && (key == EVERY_KEY || voice.assignedKey(module) == key))
+				voice.liftKey(module, false);
+	}
+
 	int KeyboardVoices::attackOnRelease(const Model &model, int key, double velocity, double sampleRate, const PedalLifts &lifts, unsigned modules)
 	{
 		modules &= waitingForLift(model);

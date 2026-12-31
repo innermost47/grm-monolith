@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/engine/CoreConstants.hpp"
+#include "models/speech/VowelSpot.hpp"
 
 namespace instrument
 {
@@ -20,5 +21,8 @@ namespace instrument
 		double hardness = SEQ_ARTICULATION_INHERIT;
 		std::array<Knob, SEQ_CURVES> knobs{};
 		bool onBody = false; // a hand is on the body itself, even when this key has another use
+		bool byMouth = false; // the key is what it is to a mouth (MouthKey), and not a note
+		bool placed = false;  // then, a vowel anywhere on the map
+		VowelSpot vowel;
 	};
 }

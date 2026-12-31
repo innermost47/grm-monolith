@@ -91,6 +91,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/winds/VoiceBodyTest.cpp
     cases/winds/VoiceAttackTest.cpp
     cases/winds/voice/AirTubeTest.cpp
+    cases/winds/voice/MouthKeysTest.cpp
     cases/winds/voice/SaidWordsTest.cpp
     cases/winds/voice/ThroatTest.cpp
     cases/winds/VoicePushTest.cpp
@@ -300,6 +301,7 @@ grm_add_link(GrmLinkUiTests)
 grm_add_editor_test(shell/VisitUi)
 grm_add_editor_test(keys/KeysUi)
 grm_add_editor_test(keys/ComputerKeysUi)
+grm_add_editor_test(keys/MouthUi)
 grm_add_editor_test(shell/PagesUi)
 grm_add_editor_test(sequencer/PreviewUi)
 grm_add_editor_test(bodies/BodyPlayUi)

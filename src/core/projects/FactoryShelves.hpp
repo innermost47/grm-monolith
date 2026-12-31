@@ -58,6 +58,7 @@ namespace instrument::factoryShelves
 		{"Manjira", BELLS},
 		{"Woman Singer", VOICES},
 		{"Man Singer", VOICES},
+		{"Speaking Voice", VOICES},
 		{"Children Choir", VOICES},
 		{"Voice Organ", VOICES},
 		{"Mongolian Throat", VOICES},

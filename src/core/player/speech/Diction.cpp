@@ -6,6 +6,7 @@
 #include "core/engine/CoreConstants.hpp"
 #include "core/player/speech/People.hpp"
 #include "core/player/speech/SpokenSounds.h"
+#include "core/player/speech/VowelMap.h"
 
 namespace instrument
 {
@@ -125,14 +126,18 @@ namespace instrument
 		if (!itself)
 		{
 			const auto &s = SpokenSounds::at(line.sound.sound);
+			double there[SpokenSound::ORGANS + 1];
+			std::copy(s.stands[who], s.stands[who] + SpokenSound::ORGANS + 1, there);
+			if (line.sound.placed)
+				VowelMap::stand(who, line.sound.spot, there);
 			const double hurry = std::min(1.0, 90.0 / std::max(1.0, lasts));
 			for (int q = 0; q < SpokenSound::ORGANS; ++q)
 			{
-				goal[q] = s.stands[who][q];
+				goal[q] = there[q];
 				firm[q] = s.firm[q];
 				past[q] = hurry * hurry * s.past[q]; // in a hurry they aim past the place and do not reach it; on a held note they are there
 			}
-			goal[4] = std::clamp(s.stands[who][4] + knobs.larynx - MouthGesture{}.larynx, 0.0, 1.0);
+			goal[4] = std::clamp(there[4] + knobs.larynx - MouthGesture{}.larynx, 0.0, 1.0);
 		}
 		goal[3] = std::clamp(goal[3], 0.02, 1.0);
 		constexpr double GROWS[] = {0.45, 1.0, 0.4};
@@ -314,7 +319,7 @@ namespace instrument
 			stroke.width = std::max(0.0, go(shape[with][3]));
 			if (with == ShutBack && place < 31.0) // the back of a tongue shuts where the tongue is
 				place += 25.5 + 5.0 * std::clamp((top - 0.25) / 0.55, 0.0, 1.0) - 27.0;
-			if (with == ShutTip && said && said->beats > 0.0)
+			if (said && said->with == with && said->beats > 0.0)
 				amount *= 0.55 + 0.45 * std::cos(2.0 * PI * said->beats * 0.001 * (clock - line->from));
 			const auto [slice, larger] = people::sliceOf(who, place);
 			stroke.place = slice;
@@ -337,7 +342,11 @@ namespace instrument
 				order.obstacle = SpokenSounds::at(sound).obstacle * QUIETER[who];
 		order.piston = 0.0;
 		if (said && said->widens > 0.0) // the throat widens, so the folds keep beating
-			order.piston = -said->widens * SMALLER[who] * std::pow(1.0 - static_cast<double>(clock - line->from) / (line->to - line->from), 0.7);
+		{
+			// It grows only so far: held longer than it is said, the cords fall silent behind a mouth that is shut.
+			const double lasts = line->to >= msOf(UNKNOWN) ? 1000.0 * said->seconds : line->to - line->from;
+			order.piston = -said->widens * SMALLER[who] * std::pow(std::max(0.0, 1.0 - (clock - line->from) / lasts), 0.7);
+		}
 		order.piston = flow.next(order.piston, FLOW_SLOW);
 		++clock;
 		return order;

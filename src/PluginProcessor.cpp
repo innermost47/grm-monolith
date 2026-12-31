@@ -247,6 +247,7 @@ float GrmMonolithAudioProcessor::getMasterPeakL() const { return engine.getMaste
 float GrmMonolithAudioProcessor::getMasterPeakR() const { return engine.getMasterPeakR(); }
 instrument::BreathReading GrmMonolithAudioProcessor::breath(int module) const { return engine.shown().breath(module); }
 instrument::MouthReading GrmMonolithAudioProcessor::mouth(int module) const { return engine.shown().mouth(module); }
+int GrmMonolithAudioProcessor::says(int module) const { return engine.shown().says(module); }
 instrument::PadStrokes GrmMonolithAudioProcessor::padStrokes(int module) const { return engine.shown().strokes(module); }
 float GrmMonolithAudioProcessor::roomNote(int module, int voice) const { return engine.shown().note(module, voice); }
 unsigned GrmMonolithAudioProcessor::dronesOf(int module) const { return engine.shown().drones(module); }
@@ -655,7 +656,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());
 		// Observe the physical key once, before an armed Paint roll maps it to the scale.
-		const auto heard = msg.isNoteOn() ? played & engine.parts().hearing(msg.getNoteNumber()) & engine.parts().sounding() : played;
+		const auto heard = msg.isNoteOn() ? played & engine.parts().hearing(msg.getNoteNumber()) & ~engine.parts().spoken(msg.getNoteNumber()) & engine.parts().sounding() : played;
 		bool pitched = false;
 		for (int t = 0; t < instrument::SEQ_TRACKS && msg.isNoteOn() && !pitched; ++t)
 			pitched = (heard & (1u << t)) && engine.parts().pitched(t, msg.getNoteNumber());
