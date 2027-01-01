@@ -7,9 +7,10 @@
 #include "models/winds/Singer.hpp"
 
 // The mouths of three people who speak, each found with the places of their vowels from the resonances measured on people of their kind (SpokenSounds.cpp).
+// At rest, 17.2, 14.4 and 12.4 cm from the folds to the lips.
 namespace instrument::people
 {
-	constexpr MouthBuild BUILDS[SINGER_COUNT] = {{}, {0.840, 0.831, 0.927, 0.862}, {0.737, 0.712, 0.802, 0.620}};
+	constexpr MouthBuild BUILDS[SINGER_COUNT] = {{}, {0.756, 0.748, 0.927, 0.862}, {0.663, 0.641, 0.802, 0.620}};
 	constexpr double TEETH[SINGER_COUNT] = {1.0, 0.929, 0.788}; // how much smaller the way between theirs is
 
 	// m^2, what stays open between the cartilages behind the folds, whoever sings or speaks: a slit most women have and few men (Hanson & Chuang 1999:

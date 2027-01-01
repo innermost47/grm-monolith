@@ -36,7 +36,7 @@ namespace grmtest
 			auto throat = std::make_unique<Throat>(5u);
 			throat->start(who, RATE);
 			auto air = std::make_unique<AirTube>(6u); // folds lean on the air of a mouth
-			air->start(who, RATE);
+			air->start(who, Mouth::pockets(who, people::BUILDS[who]), RATE);
 			air->shape(Mouth::airway(people::BUILDS[who], anatomy::VOWEL_GESTURES[anatomy::VowelE]), 0.0, 1.0, 0.0);
 			hold.gap = people::EASY_GAPS[who];
 			hold.leak = people::CHINKS[who];

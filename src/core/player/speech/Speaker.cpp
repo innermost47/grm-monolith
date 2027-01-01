@@ -29,9 +29,10 @@ namespace instrument
 		nerve = 1.0;
 		nerves.start(people::UNSURE[who]);
 		diction.start(who, shared);
-		opener.reset();
+		const auto beside = Mouth::pockets(who, people::BUILDS[who]);
+		opener.start(beside);
 		throat.start(who, rate);
-		air.start(who, rate);
+		air.start(who, beside, rate);
 		decimator.start(steps);
 		rest = {};
 		order = &rest;

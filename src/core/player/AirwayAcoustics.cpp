@@ -44,16 +44,47 @@ namespace instrument
 			link[i] = mobility[i] * mobility[i];
 			stiffness[i] += (i > 0 ? mobility[i - 1] : 0.0) + mobility[i];
 		}
+		if (const auto &pockets = shape.pockets; pockets.open())
+		{
+			side.at = pockets.at;
+			double before = 0.0;
+			for (int j = 0; j < Branch::PARTS; ++j)
+			{
+				const double wide = pockets.area[j] * SQUARE_METRES, length = pockets.step;
+				side.wall[j] = 2.0 * std::sqrt(PI * AirwayPockets::SIDES * wide) * length;
+				side.compliance[j] = wide * length / (anatomy::AIR_DENSITY * SOUND_SPEED * SOUND_SPEED);
+				side.friction[j] = side.wall[j] / (wide * wide) * std::sqrt(0.5 * anatomy::AIR_DENSITY * AIR_VISCOSITY);
+				side.heating[j] = side.wall[j] * HEAT_RATIO_EXCESS / (anatomy::AIR_DENSITY * SOUND_SPEED * SOUND_SPEED) * std::sqrt(0.5 * THERMAL_DIFFUSION);
+				const double half = 0.5 * length / wide;
+				side.mobility[j] = 1.0 / (anatomy::AIR_DENSITY * (half + (j > 0 ? before : pockets.reach / (pockets.opening * SQUARE_METRES))));
+				before = half;
+			}
+			for (int j = 0; j < Branch::PARTS; ++j)
+				side.stiffness[j] = side.wall[j] / WALL_MASS + side.mobility[j] + (j + 1 < Branch::PARTS ? side.mobility[j + 1] : 0.0);
+			stiffness[side.at] += side.mobility[0];
+		}
 	}
 
 	int AirwayAcoustics::below(double square)
 	{
 		int negative = 0;
+		double hanging = 0.0; // what the branch takes from the section it hangs on
+		if (side.at >= 0)
+			for (int j = Branch::PARTS - 1; j >= 0; --j)
+			{
+				side.pivot[j] = side.stiffness[j] - square * side.compliance[j] - hanging;
+				if (side.pivot[j] == 0.0)
+					side.pivot[j] = -1e-30;
+				negative += side.pivot[j] < 0.0;
+				hanging = side.mobility[j] * side.mobility[j] / side.pivot[j];
+			}
 		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
 		{
 			pivot[i] = stiffness[i] - square * compliance[i];
 			if (i > 0)
 				pivot[i] -= link[i - 1] / pivot[i - 1];
+			if (i == side.at)
+				pivot[i] -= hanging;
 			if (pivot[i] == 0.0)
 				pivot[i] = -1e-30;
 			negative += pivot[i] < 0.0;
@@ -70,8 +101,16 @@ namespace instrument
 		double energy = 0.0;
 		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
 			energy += compliance[i] * pressure[i] * pressure[i];
+		if (side.at >= 0)
+			for (int j = 0; j < Branch::PARTS; ++j)
+			{
+				side.pressure[j] = (j > 0 ? side.pressure[j - 1] : pressure[side.at]) * side.mobility[j] / side.pivot[j];
+				energy += side.compliance[j] * side.pressure[j] * side.pressure[j];
+			}
 		const double scale = std::copysign(1.0 / std::sqrt(energy), pressure[0]);
 		for (double &p : pressure)
+			p *= scale;
+		for (double &p : side.pressure)
 			p *= scale;
 		missed = std::abs(pivot[AIRWAY_SECTIONS - 1]) / std::sqrt(compliance[AIRWAY_SECTIONS - 1] * energy);
 		return square + pivot[AIRWAY_SECTIONS - 1] / energy;
@@ -118,6 +157,13 @@ namespace instrument
 			lost += rubbing * (friction[i] + (i < LAST ? friction[i + 1] : 0.0)) * drop * drop
 				+ (heating[i] * root + wall[i] * yielding) * pressure[i] * pressure[i];
 		}
+		if (side.at >= 0)
+			for (int j = 0; j < Branch::PARTS; ++j)
+			{
+				const double drop = ((j > 0 ? side.pressure[j - 1] : pressure[side.at]) - side.pressure[j]) * side.mobility[j];
+				lost += rubbing * (side.friction[j] + (j > 0 ? side.friction[j - 1] : 0.0)) * drop * drop
+					+ (side.heating[j] * root + side.wall[j] * yielding) * side.pressure[j] * side.pressure[j];
+			}
 		const double leaving = pressure[LAST] * mobility[LAST];
 		return 0.5 * (lost + anatomy::AIR_DENSITY / (2.0 * PI * SOUND_SPEED) * leaving * leaving);
 	}

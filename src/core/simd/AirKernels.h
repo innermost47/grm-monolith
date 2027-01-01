@@ -9,9 +9,9 @@ namespace instrument
 	struct AirKernels
 	{
 		void (*crossMouth)(MouthSlices &mouth, const MouthStep &step); // every flow but the first and the last; the last is left to be put right
-		void (*crossNose)(NoseSlices &nose, double lag);
+		void (*crossStill)(StillSlices &still, double lag);
 		MouthSums (*yieldMouth)(MouthSlices &mouth, const MouthStep &step); // the walls, then the pressures, then where the walls go
-		void (*fillNose)(NoseSlices &nose);
+		void (*fillStill)(StillSlices &still, double dt);
 
 		static const AirKernels &get() { return *best; }
 		static const AirKernels &narrow();

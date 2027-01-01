@@ -26,7 +26,12 @@ namespace instrument
 		if (count++ % EVERY == 0)
 		{
 			const double wanted = hz * ABOVE;
-			const auto first = [&](double way, double guess) { return AirwayAcoustics::resonance(Mouth::airway(build, g.towards(wide, way)), 0, guess); };
+			const auto first = [&](double way, double guess)
+			{
+				auto shape = Mouth::airway(build, g.towards(wide, way));
+				shape.pockets = beside;
+				return AirwayAcoustics::resonance(shape, 0, guess);
+			};
 			goal = 0.0;
 			if (double heard = wanted > SPOKEN ? first(0.0, 500.0) : wanted; heard < wanted)
 			{

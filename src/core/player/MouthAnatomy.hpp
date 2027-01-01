@@ -57,6 +57,14 @@ namespace instrument::anatomy
 	constexpr int NASAL_SHAPES = 6; // from open wings to wings sucked in halfway, solved beforehand
 	// The way through the soft palate, wide open: estimates.
 	constexpr double VELAR_OPENING = 1e-4, VELAR_LENGTH = 0.01; // m^2, m
+	// The piriform fossae, beside the larynx: means of both sides, over three vowels, of three men, then of a woman. Dang & Honda, "Acoustic
+	// characteristics of the piriform fossa in models and humans", ATR report TR-H-0189, 1996 (JASA 101, 1997), table I and figure 2. They hardly
+	// move in speech. A child's follow the size of their throat (estimate).
+	struct Pocket { double depth, volume; }; // cm, cm^3, of each
+	constexpr Pocket MAN_POCKET{1.83, 1.33}, WOMAN_POCKET{1.73, 1.03};
+	constexpr double POCKET_PLACE = 0.020;						// m over the folds of the man, where they open
+	constexpr double POCKET_FUNNEL[] = {0.37, 0.28, 0.23, 0.12}; // of its volume, from the opening down
+	constexpr double POCKET_LIP = 1.3, POCKET_END = 0.75;		// their mouth is cut aslant: on one side, 1.3 cm^2 over its width higher; then the air that follows, of its radius
 	// Where a tongue shuts the mouth off the throat while the cheeks blow: heaped up under the soft palate.
 	constexpr double SHUTTING_TONGUE = (VELUM_PLACE - 14.0) / 22.0, SHUTTING_HEIGHT = 1.0;
 	constexpr double TOOTING_HEIGHT = 0.35; // and how high at most it stays while the lips overblow (estimate)

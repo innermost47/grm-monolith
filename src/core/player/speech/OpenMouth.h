@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/winds/AirwayPockets.hpp"
 #include "models/winds/MouthBuild.hpp"
 #include "models/winds/MouthGesture.hpp"
 
@@ -11,12 +12,13 @@ namespace instrument
 	class OpenMouth
 	{
 	public:
-		void reset() { share = goal = 0.0; count = 0; }
+		void start(const AirwayPockets &theirs) { *this = {}; beside = theirs; }
 		// Once a millisecond: that mouth, opened for a note (Hz).
 		MouthGesture open(const MouthBuild &build, const MouthGesture &gesture, double hz);
 
 	private:
 		double share = 0.0, goal = 0.0;
 		int count = 0;
+		AirwayPockets beside;
 	};
 }

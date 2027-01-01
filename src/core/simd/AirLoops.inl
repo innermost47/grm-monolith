@@ -20,10 +20,10 @@ void crossMouth(MouthSlices &m, const MouthStep &s)
 	}
 }
 
-void crossNose(NoseSlices &n, double slower)
+void crossStill(StillSlices &n, double slower)
 {
 	const Four none = Four::of(0.0), lag = Four::of(slower);
-	for (int i = 1; i <= NoseSlices::LANES; i += 4)
+	for (int i = 1; i <= StillSlices::LANES; i += 4)
 	{
 		const Four u = Four::load(n.flow + i), lazy = Four::load(n.slow + i), mass = Four::load(n.inertia + i), shed = Four::load(n.shed + i);
 		const Four drive = Four::load(n.pressure + i - 1) - Four::load(n.pressure + i), lost = larger(none, Four::load(n.jet + i) * u);
@@ -66,10 +66,21 @@ MouthSums yieldMouth(MouthSlices &m, const MouthStep &s)
 	return {given.gather(), growths.gather(), areas.gather()};
 }
 
-void fillNose(NoseSlices &n)
+void fillStill(StillSlices &n, double step)
 {
-	for (int i = 0; i < NoseSlices::LANES; i += 4)
+	for (int i = 0; i < StillSlices::POCKETS; i += 4)
 		(Four::load(n.pressure + i) + Four::load(n.spring + i) * (Four::load(n.flow + i) - Four::load(n.flow + i + 1))).store(n.pressure + i);
+	const Four dt = Four::of(step), push = Four::of(step / anatomy::WALL_MASS), resistance = Four::of(anatomy::WALL_RESISTANCE), stiffness = Four::of(airway::WALL_STIFFNESS);
+	for (int i = StillSlices::POCKETS, k = 0; i < StillSlices::LANES; i += 4, k += 4)
+	{
+		const Four pressure = Four::load(n.pressure + i);
+		Four wall = Four::load(n.wall + k), moved = Four::load(n.moved + k);
+		wall = wall + push * (pressure - resistance * wall - stiffness * moved);
+		moved = moved + dt * wall;
+		wall.store(n.wall + k);
+		moved.store(n.moved + k);
+		(pressure + Four::load(n.spring + i) * (Four::load(n.flow + i) - Four::load(n.flow + i + 1) - Four::load(n.skin + k) * wall)).store(n.pressure + i);
+	}
 }
 
-constexpr AirKernels KERNELS{crossMouth, crossNose, yieldMouth, fillNose};
+constexpr AirKernels KERNELS{crossMouth, crossStill, yieldMouth, fillStill};

@@ -35,6 +35,14 @@ namespace instrument
 		double mobility[AIRWAY_SECTIONS], link[AIRWAY_SECTIONS]; // one over the inertance, and its square
 		double friction[AIRWAY_SECTIONS], heating[AIRWAY_SECTIONS]; // losses of the walls, over the root of the pulsation
 		double pivot[AIRWAY_SECTIONS] = {};
+		// What hangs on one section: the pockets beside the larynx, from their opening down. The first link is their way into the airway.
+		struct Branch
+		{
+			static constexpr int PARTS = AirwayPockets::PARTS;
+			int at = -1;
+			double compliance[PARTS] = {}, stiffness[PARTS] = {}, mobility[PARTS] = {}, friction[PARTS] = {}, heating[PARTS] = {}, wall[PARTS] = {};
+			double pivot[PARTS] = {}, pressure[PARTS] = {};
+		} side;
 		double missed = 0.0; // how far, at most, the last pulsation tried was from a resonance (squared pulsation)
 	};
 }

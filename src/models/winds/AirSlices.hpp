@@ -18,12 +18,14 @@ namespace instrument
 		double wall[ROOM] = {}, moved[ROOM] = {}, given[ROOM] = {};	 // m/s, m: how the flesh yields; m^3/s, what it takes
 	};
 
-	// The nose does not move: all that depends on its shape is known beforehand.
-	struct NoseSlices
+	// What does not move: all that depends on its shape is known beforehand. The nose, then, from POCKETS on, the pockets beside the larynx.
+	struct StillSlices
 	{
-		static constexpr int COUNT = 22, LANES = 24, ROOM = LANES + 4;
+		static constexpr int COUNT = 22, POCKETS = 24, LANES = POCKETS + AirwayPockets::PARTS, ROOM = LANES + 4; // COUNT: of the nose
+		static_assert(POCKETS % 4 == 0 && LANES % 4 == 0);
 		double inertia[ROOM] = {}, still[ROOM] = {}, shed[ROOM] = {}, jet[ROOM] = {}, spring[ROOM] = {};
 		double pressure[ROOM] = {}, flow[ROOM] = {}, slow[ROOM] = {};
+		double skin[AirwayPockets::PARTS] = {}, wall[AirwayPockets::PARTS] = {}, moved[AirwayPockets::PARTS] = {}; // m^2, m/s, m: the flesh of the pockets
 	};
 
 	// What one sample of a mouth is worked out with.

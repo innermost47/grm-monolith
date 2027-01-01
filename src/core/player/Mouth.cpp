@@ -143,6 +143,25 @@ namespace instrument
 		return shape;
 	}
 
+	AirwayPockets Mouth::pockets(int person, const MouthBuild &build)
+	{
+		const double smaller = person == SingerChild ? CHILD_LENGTH : 1.0;
+		auto one = person == SingerMan ? MAN_POCKET : WOMAN_POCKET;
+		one.depth *= smaller;
+		one.volume *= smaller * smaller * smaller;
+		AirwayPockets both;
+		MouthGesture rest;
+		rest.larynx = LARYNX.from / (LARYNX.from - LARYNX.to);
+		both.at = static_cast<int>(POCKET_PLACE * build.larynx / airway(build, rest).step);
+		both.step = 0.01 * one.depth / AirwayPockets::PARTS;
+		for (int i = 0; i < AirwayPockets::PARTS; ++i)
+			both.area[i] = AirwayPockets::SIDES * one.volume * POCKET_FUNNEL[i] / (100.0 * both.step);
+		both.opening = 1.5 * both.area[0] - 0.5 * both.area[1];
+		const double wide = 2.0 * std::sqrt(both.opening / (AirwayPockets::SIDES * PI)); // cm
+		both.reach = 0.01 * (0.5 * POCKET_LIP / wide * smaller * smaller + POCKET_END * 0.5 * wide);
+		return both;
+	}
+
 	double Mouth::velarOpening(int person, const MouthGesture &g)
 	{
 		const double open = std::max(0.0, g.velum);

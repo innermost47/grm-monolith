@@ -36,6 +36,8 @@ namespace grmtest
 			return condition;
 		}
 
+		AirwayPockets beside(int who) { return Mouth::pockets(who, people::BUILDS[who]); }
+
 		// A mouth with teeth, pinched to that many cm^2 around one slice.
 		AirwayShape pinched(int who, const MouthGesture &g, double place, double left, double reach = 1.6)
 		{
@@ -76,10 +78,11 @@ namespace grmtest
 			for (int who = 0; who < SINGER_COUNT; ++who)
 				for (const int vowel : {anatomy::VowelA, anatomy::VowelI, anatomy::VowelU})
 				{
-					const auto shape = Mouth::airway(who, anatomy::VOWEL_GESTURES[vowel]);
+					auto shape = Mouth::airway(who, anatomy::VOWEL_GESTURES[vowel]);
+					shape.pockets = beside(who);
 					const auto known = AirwayAcoustics::solve(shape, 3);
 					auto air = std::make_unique<AirTube>(1u);
-					air->start(who, RATE);
+					air->start(who, beside(who), RATE);
 					air->shape(shape, 0.0, 1.0, 0.0);
 					std::vector<double> heard(static_cast<std::size_t>(0.08 * RATE));
 					for (std::size_t n = 0; n < heard.size(); ++n)
@@ -108,12 +111,60 @@ namespace grmtest
 			return expect(ok, "it rings where its resonances were solved");
 		}
 
+		// The pockets beside the larynx swallow what has their own pitch: a hollow between 4 and 5.5 kHz, at the same place whatever the vowel, higher
+		// in a woman (Dang & Honda 1997: 4054 to 4359 Hz in the mouth of one man, 5200 in that of another).
+		bool hollow()
+		{
+			constexpr double LOW = 3900.0, HIGH = 5500.0, SAME = 0.05;
+			bool ok = true;
+			double where[SINGER_COUNT] = {};
+			for (int who = 0; who < SINGER_COUNT; ++who)
+			{
+				double least = 1e9, most = 0.0;
+				for (const int vowel : {anatomy::VowelA, anatomy::VowelE, anatomy::VowelI, anatomy::VowelO})
+				{
+					std::vector<double> loud[2];
+					for (int with = 0; with < 2; ++with)
+					{
+						auto air = std::make_unique<AirTube>(1u);
+						air->start(who, with ? beside(who) : AirwayPockets{}, RATE);
+						air->shape(Mouth::airway(people::BUILDS[who], anatomy::VOWEL_GESTURES[vowel]), 0.0, 1.0, 0.0);
+						std::vector<double> heard(static_cast<std::size_t>(0.04 * RATE));
+						for (std::size_t n = 0; n < heard.size(); ++n)
+							heard[n] = air->next(n == 1 ? 1e-7 : 0.0);
+						for (double hz = 3000.0; hz < 8000.0; hz += 20.0)
+						{
+							double re = 0.0, im = 0.0;
+							for (std::size_t n = 0; n < heard.size(); ++n)
+							{
+								re += heard[n] * std::cos(2.0 * PI * hz * n / RATE);
+								im += heard[n] * std::sin(2.0 * PI * hz * n / RATE);
+							}
+							loud[with].push_back(re * re + im * im);
+						}
+					}
+					std::size_t deepest = 0;
+					for (std::size_t i = 0; i < loud[0].size(); ++i)
+						if (loud[1][i] / loud[0][i] < loud[1][deepest] / loud[0][deepest])
+							deepest = i;
+					const double at = 3000.0 + 20.0 * deepest, lost = 10.0 * std::log10(loud[0][deepest] / loud[1][deepest]);
+					std::printf("    %s, vowel %d: %.0f dB less at %.0f Hz\n", PEOPLE[who], vowel, lost, at);
+					ok &= lost > 15.0;
+					least = std::min(least, at);
+					most = std::max(most, at);
+				}
+				ok &= least * (1.0 + SAME) > most && (who == SingerChild || (least > LOW && most < HIGH));
+				where[who] = 0.5 * (least + most);
+			}
+			return expect(ok && where[SingerMan] < where[SingerWoman] && where[SingerWoman] < where[SingerChild], "the pockets beside the larynx leave their hollow, the same in every vowel");
+		}
+
 		// The breath of someone who says a sound: a vowel, then the mouth pinched there from 0.1 to 0.2 s, then the vowel again.
 		struct Said { std::vector<double> heard; double behind = 0.0; };
 		Said said(int who, const MouthGesture &g, double place, double left, double obstacle)
 		{
 			auto air = std::make_unique<AirTube>(5u);
-			air->start(who, RATE);
+			air->start(who, beside(who), RATE);
 			Said s;
 			for (int ms = 0; ms < 300; ++ms)
 			{
@@ -181,7 +232,7 @@ namespace grmtest
 		bool movesQuietly()
 		{
 			auto air = std::make_unique<AirTube>(5u);
-			air->start(SingerMan, RATE);
+			air->start(SingerMan, beside(SingerMan), RATE);
 			std::vector<double> heard;
 			for (int ms = 0; ms < 400; ++ms)
 			{
@@ -210,7 +261,7 @@ namespace grmtest
 			std::mt19937 dice(11u);
 			std::uniform_real_distribution<double> any(0.0, 1.0);
 			MouthSlices mouth[2];
-			NoseSlices nose[2];
+			StillSlices nose[2];
 			for (int i = 0; i < MouthSlices::ROOM; ++i)
 			{
 				mouth[0].area[i] = 1e-4 * any(dice);
@@ -221,7 +272,7 @@ namespace grmtest
 				mouth[0].flow[i] = 1e-4 * (any(dice) - 0.5);
 				mouth[0].drive[i] = any(dice);
 			}
-			for (int i = 0; i < NoseSlices::ROOM; ++i)
+			for (int i = 0; i < StillSlices::ROOM; ++i)
 			{
 				nose[0].inertia[i] = 1e6 * (1.0 + any(dice));
 				nose[0].still[i] = 1e4 * any(dice);
@@ -230,6 +281,8 @@ namespace grmtest
 				nose[0].spring[i] = 1e5 * any(dice);
 				nose[0].flow[i] = 1e-4 * (any(dice) - 0.5);
 			}
+			for (double &skin : nose[0].skin)
+				skin = 1e-4 * any(dice);
 			mouth[1] = mouth[0];
 			nose[1] = nose[0];
 			const MouthStep step{4.2e2, 1.8e-6, 1.7e-4, 5e-4, 0.57, 0.06, 1.9e2, 0.0138, 0.0039, 0.02, 5.2e-6, 2e-3, 1.0};
@@ -240,8 +293,8 @@ namespace grmtest
 				{
 					widths[k]->crossMouth(mouth[k], step);
 					sums[k] = widths[k]->yieldMouth(mouth[k], step);
-					widths[k]->crossNose(nose[k], 0.06);
-					widths[k]->fillNose(nose[k]);
+					widths[k]->crossStill(nose[k], 0.06);
+					widths[k]->fillStill(nose[k], 5.2e-6);
 				}
 			return expect(std::memcmp(mouth, mouth + 1, sizeof mouth[0]) == 0 && std::memcmp(nose, nose + 1, sizeof nose[0]) == 0 && std::memcmp(sums, sums + 1, sizeof sums[0]) == 0,
 						  "two or four at once, the same bits");
@@ -259,7 +312,7 @@ namespace grmtest
 					std::mt19937 dice(static_cast<unsigned>(host) + static_cast<unsigned>(who));
 					std::uniform_real_distribution<double> any(0.0, 1.0);
 					auto air = std::make_unique<AirTube>(3u);
-					air->start(who, rate);
+					air->start(who, beside(who), rate);
 					MouthGesture g{};
 					double place = 40.0, left = 1.0, velum = 0.0, piston = 0.0, push = LUNGS;
 					for (int ms = 0; ms < 1500; ++ms)
@@ -289,6 +342,7 @@ namespace grmtest
 	bool AirTubeTest::run()
 	{
 		bool ok = rings();
+		ok &= hollow();
 		ok &= shuts();
 		ok &= hisses();
 		ok &= movesQuietly();

@@ -6,14 +6,14 @@
 
 namespace instrument
 {
-	// The air of a mouth and of its nose, slice after slice from the folds to the lips: how it is pushed from one to the next, what the
+	// The air of a mouth, of its nose and of the pockets beside its larynx, slice after slice from the folds to the lips: how it is pushed from one to the next, what the
 	// flesh around it gives way, the noise it makes where it is squeezed. Nothing here knows what a consonant is: shut the
 	// mouth somewhere and the pressure climbs behind, open it and it bursts.
 	class AirTube
 	{
 	public:
 		explicit AirTube(unsigned seed) : hiss(seed), sniff(seed + 1) {}
-		void start(int person, double sampleRate);
+		void start(int person, const AirwayPockets &beside, double sampleRate);
 		// Where the walls go, once a millisecond; `velum` in m^2; `obstacle` is how much louder a jet is there than a free one;
 		// `piston` the flow a moving larynx pushes (m^3/s).
 		void shape(const AirwayShape &mouth, double velum, double obstacle, double piston);
@@ -41,12 +41,12 @@ namespace instrument
 		double hissing();
 
 		MouthSlices mouth;
-		NoseSlices nose;
+		StillSlices still;
 		Outlet lips, nostrils;
 		Muscle lengthens, opens, obstructs, pushes;
 		double dt = 1.0 / 192000.0, length = 0.0039, door = 0.0, answer = 0.0, heaped = 0.0;
-		double noseLength = 0.005, nostrilArea = 1e-4, out = 0.0, hushed = 0.0;
-		int sliding = 0, narrowest = 30, softPalate = 22, struck = 0;
+		double noseLength = 0.005, mouthful = 0.0, nostrilArea = 1e-4, out = 0.0, hushed = 0.0;
+		int sliding = 0, narrowest = 30, softPalate = 22, struck = 0, pockets = 0;
 		bool fresh = true;
 		Turbulence hiss, sniff;
 	};
