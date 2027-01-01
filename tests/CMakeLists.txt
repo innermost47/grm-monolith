@@ -92,6 +92,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/winds/VoiceAttackTest.cpp
     cases/winds/voice/AirTubeTest.cpp
     cases/winds/voice/MouthKeysTest.cpp
+    cases/winds/voice/SongDiceTest.cpp
     cases/winds/voice/SungWordsTest.cpp
     cases/winds/voice/WordKeysTest.cpp
     cases/winds/voice/SaidWordsTest.cpp

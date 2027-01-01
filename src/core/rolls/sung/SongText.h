@@ -33,6 +33,8 @@ namespace instrument
 
 		// Another line, on the notes of that one: too many syllables wait, and the last vowel goes on over the notes that are left.
 		static void setLine(Phrase &phrase, double bar, int line, const std::vector<SungWord> &words);
+		// Other notes came under the song: each line goes on those of its bar.
+		static void carry(const Phrase &from, Phrase &to, double bar);
 		// The whole page as it was typed. The lines and the words that were there already keep the sounds that were chosen for them.
 		static void setPage(Phrase &phrase, double bar, const juce::StringArray &typed);
 

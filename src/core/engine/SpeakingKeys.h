@@ -31,7 +31,7 @@ namespace instrument
 			bool tied = false;
 		};
 		Sung sung(int module, int key) const;
-		void advance(double seconds); // now and then
+		void advance(const Model &model, double seconds); // now and then
 		void follow(const Model &model, unsigned ended); // of the modules whose keys are no longer that
 		void forget() { mouths = {}; } // whatever sounded is gone already
 

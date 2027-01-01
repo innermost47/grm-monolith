@@ -43,6 +43,7 @@ namespace instrument
 	void KeyTexts::tell(int module, int now, int next)
 	{
 		said[static_cast<std::size_t>(module)].store(now, std::memory_order_relaxed);
-		coming[static_cast<std::size_t>(module)].store(next, std::memory_order_relaxed);
+		if (coming[static_cast<std::size_t>(module)].exchange(next, std::memory_order_relaxed) > 0 && next == 0)
+			rounds[static_cast<std::size_t>(module)].fetch_add(1, std::memory_order_relaxed);
 	}
 }

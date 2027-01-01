@@ -102,7 +102,7 @@ namespace instrument
 	{
 		auto &hand = at(module).words;
 		const auto &place = model.modules[module];
-		const WordHand::Rules rules{place.tiesWords, place.restsWords, place.voicing == Voicing::Poly};
+		const WordHand::Rules rules{place.tiesWords, place.voicing == Voicing::Poly};
 		if (texts == nullptr)
 			return hand.press(key, velocity, nullptr, rules);
 		if (const int wanted = texts->wanted(module); wanted != KeyTexts::NONE)
@@ -130,12 +130,17 @@ namespace instrument
 		mouth.alone = mouth.key != NONE && !mouth.speaks && mouth.note() == NONE;
 	}
 
-	void SpeakingKeys::advance(double seconds)
+	void SpeakingKeys::advance(const Model &model, double seconds)
 	{
-		for (auto &mouth : mouths)
+		for (int m = 0; m < NUM_MODULES; ++m)
 		{
+			auto &mouth = at(m);
 			mouth.hand.advance(seconds);
-			mouth.words.advance(seconds);
+			if (!mouth.words.advance(seconds) || texts == nullptr || !model.modules[m].restsWords)
+				continue;
+			mouth.words.rest(texts->acquire(m));
+			texts->release(m);
+			texts->tell(m, WordHand::NONE, mouth.words.coming()); // the page shows where the next key begins
 		}
 	}
 

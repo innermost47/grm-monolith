@@ -18,6 +18,7 @@
 #include "core/feel/answer/LiveStrokes.h"
 #include "core/rolls/PhrasePlayer.h"
 #include "core/rolls/sung/KeyTextKeeper.h"
+#include "core/rolls/tongue/SongRenewer.h"
 #include "core/sequencer/SequencerPlayer.h"
 #include "models/drums/PadStrokes.hpp"
 #include "models/mix/MixLevels.hpp"
@@ -209,6 +210,7 @@ private:
 	instrument::PhraseRecorder phraseRecorder;
 	instrument::KeyTexts texts; // what the keys of a singer say
 	instrument::KeyTextKeeper songs{sequencer, texts};
+	instrument::SongRenewer verses{sequencer, texts};
 	instrument::PhrasePlayer phrasePlayer{sequencer, cue, &phraseRecorder};
 	instrument::LiveStrokes liveStrokes{sequencer, cue, phrasePlayer};
 	void gather(const juce::MidiBuffer &fromHost, int numSamples);

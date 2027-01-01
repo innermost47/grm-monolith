@@ -5,6 +5,7 @@
 #include <vector>
 #include "core/rolls/sung/SongText.h"
 #include "widgets/rolls/phrase/PhraseSheet.h"
+#include "widgets/rolls/voice/SongDicePanel.h"
 #include "widgets/rolls/voice/SongField.h"
 #include "widgets/rolls/voice/SongKeys.h"
 #include "widgets/rolls/voice/SongLine.h"
@@ -34,6 +35,9 @@ private:
 	void away();
 	void keep(const juce::StringArray &typed);
 	void choose(int place);
+	void roll(bool newTongue, int line, const std::function<void(instrument::SongDice &)> &before = {}); // other words, on one line or on every one
+	void choose(const std::function<void(instrument::SongDice &)> &change, bool thrown); // a setting of the dice, and another verse with it
+	std::shared_ptr<const instrument::Tongue> nearestTongue() const; // that this track already speaks elsewhere
 	double bar() const { return sheet.grid().barQuarters(); }
 
 	UiContext &ui;
@@ -48,6 +52,7 @@ private:
 	SongField field;
 	juce::TextButton pen{"Write"};
 	std::unique_ptr<SongKeys> keys;
+	std::unique_ptr<SongDicePanel> dice;
 	juce::Rectangle<int> hint;
 	int lit = -1, coming = -1;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SongPage)

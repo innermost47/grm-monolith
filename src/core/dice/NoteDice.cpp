@@ -17,6 +17,7 @@
 #include "core/tuning/MusicalScales.h"
 #include "core/modules/ParameterRegistry.h"
 #include "core/rolls/PhraseEdit.h"
+#include "core/rolls/sung/SongText.h"
 #include "core/modules/PlayerHands.h"
 #include "core/modules/PlayerLinks.h"
 #include "core/strings/StringSetConstants.hpp"
@@ -283,6 +284,7 @@ namespace instrument
 				for (auto &one : drawn)
 					one.slide = false;
 			TrackPattern::write(sheet.pattern->steps, drawn);
+			const auto sung = phrase.voice ? phrase : Phrase{};
 			phrase.notes = PhraseEdit::notesOf(sheet.pattern->steps, sheet.grid, phrase.length);
 			const double step = sheet.grid.quarters();
 			for (double start = 0.0; start < phrase.length && !between.empty(); start += sheet.grid.sceneQuarters())
@@ -297,6 +299,8 @@ namespace instrument
 						phrase.notes.push_back(note);
 					}
 			std::stable_sort(phrase.notes.begin(), phrase.notes.end(), [](const PhraseNote &a, const PhraseNote &b) { return a.start < b.start; });
+			if (phrase.voice)
+				SongText::carry(sung, phrase, sheet.grid.barQuarters());
 		}
 		data.phrases.draw(sheet.id, std::move(phrase));
 	}

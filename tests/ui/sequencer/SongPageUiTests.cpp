@@ -3,9 +3,11 @@
 // The words of a song as a page, in the real window: read, clicked, written, pasted, corrected line by line, and followed while it plays.
 #include "support/stage/SongStudio.hpp"
 #include "support/stage/VirtualKeyboard.hpp"
+#include "core/dice/NoteDice.h"
 #include "core/rolls/sung/SongText.h"
 #include "core/rolls/sung/SungSheet.h"
 #include "widgets/rolls/voice/SingerPanel.h"
+#include "widgets/rolls/voice/SongDicePanel.h"
 #include "widgets/rolls/voice/SongPage.h"
 
 using namespace grmtest;
@@ -213,6 +215,77 @@ namespace
 		hands.wait(0.2);
 	}
 
+	// The dice, by their buttons: nobody has to have words.
+	void diced()
+	{
+		Page s;
+		auto *panel = s.shown<SongDicePanel>();
+		check(panel != nullptr, "the dice are under the words");
+		press(*s.editor, "Verse");
+		frames(*s.editor);
+		const auto tongue = s.phrase().dice.tongue;
+		const auto first = s.text(0), second = s.text(1);
+		check(tongue != nullptr && first.isNotEmpty() && second.isNotEmpty() && s.phrase().waiting.empty(), "one click, a tongue and a verse on the notes: " + first + " / " + second);
+		preview(*s.editor, "song-dice.png");
+		press(*s.editor, "Keep line 1");
+		press(*s.editor, "Verse");
+		frames(*s.editor);
+		check(s.text(0) == first && s.text(1) != second && s.phrase().dice.tongue == tongue, "a line that is locked stays: " + s.text(1));
+		const auto third = s.text(1);
+		press(*s.editor, "Dice line 1");
+		frames(*s.editor);
+		check(s.text(0) == first, "its own dice too are shut");
+		press(*s.editor, "Keep line 1");
+		frames(*s.editor);
+		press(*s.editor, "Dice line 1");
+		frames(*s.editor);
+		check(s.text(0) != first && s.text(1) == third, "one line alone: " + s.text(0));
+		s.undo();
+		check(s.text(0) == first && s.text(1) == third, "undone, the line is back");
+		press(*s.editor, "Tongue");
+		frames(*s.editor);
+		check(!(*s.phrase().dice.tongue == *tongue) && s.text(0) != first, "another tongue, and a verse in it: " + s.text(0) + " / " + s.text(1));
+		s.undo();
+		check(*s.phrase().dice.tongue == *tongue && s.text(0) == first, "undone, the tongue is back with its words");
+
+		auto *rhymes = named<Segments>(*s.editor, "Rhymes");
+		rhymes->button(2).onClick();
+		frames(*s.editor);
+		check(s.phrase().dice.scheme == RhymeScheme::AABA && s.text(0) != first, "another way to rhyme is another verse");
+		s.undo();
+		check(s.phrase().dice.scheme == RhymeScheme::AABB && s.text(0) == first && rhymes->getChosen() == 0, "undone in one step");
+
+		// They change as the song goes round, and what a hand writes is not theirs.
+		press(*s.editor, "New words each turn");
+		frames(*s.editor);
+		press(*s.editor, "Write the song");
+		frames(*s.editor);
+		s.keep(first + "\nma mi mo mu");
+		check(s.phrase().dice.renews && s.phrase().dice.kept.count(1) == 1 && s.phrase().dice.kept.count(0) == 0, "a line written by hand is locked at once");
+		Hands hands(s);
+		press(*s.editor, "Play");
+		hands.wait(4.2); // two bars at 120
+		check(s.text(0) != first && s.text(1).startsWith("ma mi mo mu"), "once round, the other line has changed: " + s.text(0) + " / " + s.text(1));
+		press(*s.editor, "Play");
+		hands.wait(0.1);
+		const auto stopped = s.text(0);
+		hands.wait(0.3);
+		check(s.text(0) == stopped, "stopped, nothing turns");
+
+		// The dice of the notes, under a song: the words stay on their bars.
+		juce::String all = s.text(0).removeCharacters("_ ") + "|" + s.text(1).removeCharacters("_ ");
+		NoteDice(*s.processor).roll(NoteDice(*s.processor).one(0));
+		frames(*s.editor);
+		check(s.text(0).removeCharacters("_ ") + "|" + s.text(1).removeCharacters("_ ") == all, "another melody under the song leaves its words: " + s.text(0) + " / " + s.text(1));
+
+		auto locked = s.phrase();
+		locked.locked[NOTE_LANE] = true;
+		s.write(locked);
+		press(*s.editor, "Verse");
+		frames(*s.editor);
+		check(s.text(0).removeCharacters("_ ") + "|" + s.text(1).removeCharacters("_ ") == all, "a roll that is locked is not drawn over");
+	}
+
 	// The same settings among those of the keys of the module, and who hears whom.
 	void inFocus()
 	{
@@ -281,6 +354,7 @@ int main()
 	written();
 	bare();
 	keyed();
+	diced();
 	inFocus();
 	followed();
 	std::printf("%d failures\n", failures);

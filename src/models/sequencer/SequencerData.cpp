@@ -15,6 +15,7 @@
 #include "core/player/speech/SyllableSigns.h"
 #include "core/projects/PresetState.h"
 #include "core/rolls/RollSwitch.h"
+#include "core/rolls/tongue/TongueStore.h"
 #include "core/scenes/SavedParameters.h"
 #include "core/gestures/StepCurves.h"
 #include "models/gestures/LfoTarget.hpp"
@@ -645,6 +646,7 @@ namespace instrument
 		writeNotes(*xml, phrase.notes);
 		for (const auto &word : phrase.waiting)
 			writeWord(*xml->createNewChildElement("WORD"), word);
+		TongueStore::write(*xml, phrase.dice);
 		writeBreaths(*xml, phrase.breaths);
 		for (int target = LfoNone + 1; target < PHRASE_LANES; ++target)
 			if (!phrase.curve(target).empty())
@@ -708,6 +710,7 @@ namespace instrument
 		phrase.notes = readNotes(xml);
 		for (const auto *word : xml.getChildWithTagNameIterator("WORD"))
 			phrase.waiting.push_back(readWord(*word));
+		phrase.dice = TongueStore::read(xml);
 		phrase.breaths = readBreaths(xml);
 		readCurves(xml, [&](int target) -> auto & { return phrase.curve(target); });
 		if (const auto *hidden = xml.getChildByName("HIDDEN"))

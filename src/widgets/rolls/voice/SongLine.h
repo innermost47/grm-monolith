@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "widgets/shell/IconButton.h"
 
 // One line of a song, to read: its number, its syllables, the one that is sung and the one the keys say next. A click chooses a syllable, two write.
 class SongLine final : public juce::Component, public juce::SettableTooltipClient
@@ -21,13 +22,15 @@ public:
 
 	void show(std::vector<Piece> pieces);
 	void light(int now, int next); // places, or -1
+	void keep(bool isKept, bool locked); // the dice leave it alone; nothing can be changed
 	bool holds(int place) const;
 	int heightFor(int width) const;
 	int number() const { return line; }
 
 	std::function<void(int place)> onChoose;
-	std::function<void()> onWrite;
+	std::function<void()> onWrite, onKeep, onDice;
 
+	void resized() override;
 	void paint(juce::Graphics &g) override;
 	void mouseMove(const juce::MouseEvent &e) override;
 	void mouseUp(const juce::MouseEvent &e) override;
@@ -48,5 +51,6 @@ private:
 	juce::Colour ink;
 	std::vector<Piece> said;
 	int sung = -1, coming = -1;
+	IconButton kept, dice;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SongLine)
 };

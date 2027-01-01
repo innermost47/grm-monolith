@@ -12,6 +12,7 @@
 #include "models/rolls/PhraseAside.hpp"
 #include "models/rolls/PhraseLanes.hpp"
 #include "models/rolls/PhraseNote.hpp"
+#include "models/rolls/SongDice.hpp"
 #include "models/sequencer/Quantize.hpp"
 
 namespace instrument
@@ -50,6 +51,7 @@ namespace instrument
 		bool flute = false; // written as a flute is played: its fingers, then its breath and its lips
 		bool voice = false; // written as a voice sings: a syllable on each note, one after the other, notes that touch on one breath
 		std::vector<SungWord> waiting{}; // words that have no note yet, in their order
+		SongDice dice{}; // what its words were drawn with
 		bool paint = false, detached = false, legacyLine = false;
 		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar
 		// Prepared on publication. Two independent strokes can start on the same key.

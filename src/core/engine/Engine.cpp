@@ -875,7 +875,7 @@ namespace instrument
 	void Engine::breathe()
 	{
 		breathClock = LFO_CONTROL_INTERVAL_SAMPLES;
-		speaking.advance(LFO_CONTROL_INTERVAL_SAMPLES / sampleRate);
+		speaking.advance(model, LFO_CONTROL_INTERVAL_SAMPLES / sampleRate);
 		for (int m = 0; m < NUM_MODULES; ++m)
 		{
 			const auto &now = model.modules[m];

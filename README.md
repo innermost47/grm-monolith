@@ -271,6 +271,8 @@ Words stay with their notes when these are moved, copied or cut in two, and when
 
 **Keys that sing the words.** Press **Keys sing the words** on that page, or **Words** beside the drawing of a singer: each key sings the next syllable at its own height, so that a song can be improvised on any keyboard while its words stay in order. The page underlines the one that comes next, and a click on a syllable chooses where to go on from. A chord is one syllable, said by every note. Keys that overlap hold the vowel, and a rest begins the next line; both can be turned off, there or in **Focus → Keys**. Record a take in the Voice roll, and each note keeps the syllable it sang.
 
+**No words yet? Throw the dice.** Under the page, **Tongue** draws a language that nobody speaks, and a verse in it: a syllable on each note, or on each half beat when no note is written. Its sounds are as common or as rare as they are among the languages of the world, its syllables open and shut as theirs do, its words come back, and they are struck where the music leans. **Verse** says something else in the same tongue, and **AABB**, **ABAB** or **AABA** choose which lines rhyme. Each line has its own dice, and a lock that leaves it alone: the others still answer it, even when it was written by hand. With **New each turn**, every syllable is replaced once it has been sung, so that the loop never says the same verse twice; a line that is typed meanwhile is locked at once. Everything can be undone, and the project keeps the tongue as well as the words.
+
 ### Splitting the keyboard
 
 The settings button at the top of each module sets its **First Key**, its **Last Key** and its **Octave**. Give the left hand to a tabla and the right hand to a sitar, or stack two modules an octave apart. The sequencer keeps its own notes.
@@ -665,6 +667,8 @@ The title is set in a SemiBold cut of [Quicksand](https://github.com/andrew-pagl
 This project is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0-or-later), matching the licensing of [cppgrm](https://github.com/innermost47/cppgrm) and [GRM Guitar](https://github.com/innermost47/grm-guitar-vst). See [LICENSE](LICENSE) for details.
 
 Where the organs of the mouth go on some of its sounds (`src/core/player/speech/SpokenSounds.cpp`) was worked out from [BY2014](https://zenodo.org/records/154083), recordings of a speaker's articulators by Bocquelet, Hueber, Girin, Savariaux and Yvert (2016), under CC BY-SA 4.0, which allows such work to be released under the GPL version 3. That file is therefore under both the AGPL and the GPL version 3. None of the recordings are part of the program: it holds numbers, and no voice of anybody.
+
+How common each sound of an invented tongue is (`src/core/rolls/tongue/SoundShares.cpp`) was counted in [PHOIBLE 2.0](https://phoible.org) (Moran and McCloy, 2019), and the shapes of its syllables and the place of its stress come from the counts of the [World Atlas of Language Structures](https://wals.info).
 
 JUCE is subject to its own licensing terms (GPLv3 or commercial license from Raw Material Software).
 

@@ -29,12 +29,6 @@ namespace instrument
 			next = 0;
 		if (another)
 		{
-			if (first && rules.rests && sinceQuiet > REST && count > 0 && next > 0 && !at(next).begins) // the end of the line is left unsaid
-			{
-				while (next < count && !at(next).begins)
-					++next;
-				next = next < count ? next : 0;
-			}
 			saying = count > 0 ? next : NONE;
 			words = count > 0 ? at(next).word.sounds : Syllable{};
 			next = count > 0 ? (next + 1) % count : 0;
@@ -50,6 +44,22 @@ namespace instrument
 		if (another && !first && !rules.several) // the voice is there already: it goes to its key, then says what follows
 			moves.add({MouthMove::What::Say, words, false, -1, 0.0});
 		return moves;
+	}
+
+	bool WordHand::advance(double seconds)
+	{
+		sincePressed += seconds;
+		const bool before = sinceQuiet > REST;
+		sinceQuiet += seconds;
+		return notes.size() == 0 && !before && sinceQuiet > REST;
+	}
+
+	void WordHand::rest(const KeyText *text)
+	{
+		const int count = text != nullptr ? static_cast<int>(text->syllables.size()) : 0;
+		while (next > 0 && next < count && !text->syllables[static_cast<std::size_t>(next)].begins)
+			++next;
+		next = next < count ? next : 0;
 	}
 
 	void WordHand::drop()

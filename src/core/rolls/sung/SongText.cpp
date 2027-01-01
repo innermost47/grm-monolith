@@ -122,6 +122,17 @@ namespace instrument
 		}
 	}
 
+	void SongText::carry(const Phrase &from, Phrase &to, double bar)
+	{
+		const SongText song(from, bar);
+		for (auto &note : to.notes)
+			note.word = {};
+		to.waiting.clear();
+		for (int line = 0; line < song.lines(); ++line)
+			if (const auto words = song.words(line); !words.empty())
+				setLine(to, bar, line, words);
+	}
+
 	void SongText::setPage(Phrase &phrase, double bar, const juce::StringArray &typed)
 	{
 		const SongText before(phrase, bar);

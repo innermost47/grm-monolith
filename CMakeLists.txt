@@ -171,6 +171,14 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungSheet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungTimes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/VoiceBrush.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/SongDicer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/SongRenewer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/SoundShares.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/TongueMaker.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/TongueSpelling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/TongueStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/VerseMaker.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/WordCoiner.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/feel/answer/LiveStrokes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/Quantizer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/sequencer/tracks/TrackKeys.cpp
@@ -654,6 +662,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/phrase/PhraseRollWords.cpp
     src/widgets/rolls/voice/SingerPanel.cpp
     src/widgets/rolls/voice/SongField.cpp
+    src/widgets/rolls/voice/SongDicePanel.cpp
     src/widgets/rolls/voice/SongKeys.cpp
     src/widgets/rolls/voice/SongLine.cpp
     src/widgets/rolls/voice/SongPage.cpp

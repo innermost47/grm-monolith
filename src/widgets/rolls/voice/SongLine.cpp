@@ -8,13 +8,25 @@
 namespace
 {
 	constexpr float NUMBER = 22.0f, SPACE = 6.0f, ROW = 22.0f, EDGE = 4.0f, NOTE = 14.0f, MARK = 2.0f; // px
+	constexpr int TOOL = 22; // px
 	constexpr float PALE = 0.5f;
 	juce::Font words() { return juce::FontOptions(ui::Typography{}.regular); }
 	juce::Font small() { return juce::FontOptions(ui::Typography{}.sm); }
 }
 
-SongLine::SongLine(int number, juce::Colour colour) : line(number), ink(colour)
+SongLine::SongLine(int number, juce::Colour colour) : line(number), ink(colour), kept(ui::IconId::lockOpen, "The dice leave this line alone", IconButton::Behaviour::toggle, ui::IconId::lockClosed), dice(ui::IconId::stepsDice, "Another line, that still rhymes")
 {
+	kept.setName("Keep line " + juce::String(number + 1));
+	dice.setName("Dice line " + juce::String(number + 1));
+	kept.setClickingTogglesState(false);
+	kept.onClick = [this] { if (onKeep) onKeep(); };
+	dice.onClick = [this] { if (onDice) onDice(); };
+	for (auto *button : {&kept, &dice})
+	{
+		button->setFaint(true);
+		button->setMouseClickGrabsKeyboardFocus(false);
+		addAndMakeVisible(button);
+	}
 	setName("Line " + juce::String(number + 1));
 	setTooltip("Click a syllable: the keys go on from there. Double-click: write.");
 }
@@ -25,6 +37,20 @@ void SongLine::show(std::vector<Piece> pieces)
 		return;
 	said = std::move(pieces);
 	repaint();
+}
+
+void SongLine::keep(bool isKept, bool locked)
+{
+	kept.setToggleState(isKept, juce::dontSendNotification);
+	kept.setEnabled(!locked);
+	dice.setEnabled(!locked && !isKept);
+}
+
+void SongLine::resized()
+{
+	auto tools = getLocalBounds().removeFromTop(static_cast<int>(EDGE + ROW + EDGE)).removeFromRight(2 * TOOL);
+	kept.setBounds(tools.removeFromLeft(TOOL).withSizeKeepingCentre(TOOL, TOOL));
+	dice.setBounds(tools.withSizeKeepingCentre(TOOL, TOOL));
 }
 
 void SongLine::light(int now, int next)
@@ -48,7 +74,7 @@ int SongLine::waiting() const
 std::vector<SongLine::Laid> SongLine::laid(int width) const
 {
 	std::vector<Laid> all;
-	const float right = static_cast<float>(width) - EDGE;
+	const float right = static_cast<float>(width - 2 * TOOL) - EDGE;
 	float x = NUMBER, y = EDGE;
 	for (std::size_t from = 0; from < said.size();)
 	{

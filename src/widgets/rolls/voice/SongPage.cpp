@@ -2,10 +2,13 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/rolls/voice/SongPage.h"
 #include "PluginProcessor.h"
+#include "core/rolls/tongue/SongDicer.h"
 #include "models/window/ui.hpp"
 
 using instrument::NOTE_LANE;
 using instrument::Phrase;
+using instrument::SongDice;
+using instrument::SongDicer;
 using instrument::SongText;
 using Touched = PhraseSheet::Touched;
 
@@ -42,10 +45,15 @@ void SongPage::setModule(int wanted)
 	lines.clear();
 	told = nullptr;
 	keys = std::make_unique<SongKeys>(ui, module);
+	dice = std::make_unique<SongDicePanel>(ui::moduleColour(module));
+	dice->onVerse = [this] { roll(false, SongDicer::EVERY); };
+	dice->onTongue = [this] { roll(true, SongDicer::EVERY); };
+	dice->onScheme = [this](instrument::RhymeScheme scheme) { choose([scheme](SongDice &d) { d.scheme = scheme; }, sheet.drawn().dice.tongue != nullptr); };
+	dice->onRenew = [this](bool on) { choose([on](SongDice &d) { d.renews = on; }, on && sheet.drawn().dice.tongue == nullptr); };
 	resized();
 }
 
-bool SongPage::fits() const { return getHeight() >= LIST_LEAST + BUTTON + SongKeys::HEIGHT + 2 * GAP; }
+bool SongPage::fits() const { return getHeight() >= LIST_LEAST + BUTTON + SongDicePanel::HEIGHT + SongKeys::HEIGHT + 3 * GAP; }
 
 void SongPage::rebuild()
 {
@@ -59,6 +67,8 @@ void SongPage::rebuild()
 		auto one = std::make_unique<SongLine>(line, ui::moduleColour(module));
 		one->onChoose = [this](int place) { choose(place); };
 		one->onWrite = [this, line] { write(line); };
+		one->onDice = [this, line] { roll(false, line); };
+		one->onKeep = [this, line] { choose([line](SongDice &d) { if (d.kept.erase(line) == 0) d.kept.insert(line); }, false); };
 		page.addAndMakeVisible(*one);
 		lines.push_back(std::move(one));
 	}
@@ -66,8 +76,13 @@ void SongPage::rebuild()
 	int place = 0;
 	for (const auto &one : text.written())
 		pieces[static_cast<std::size_t>(one.line)].push_back({one.word.text, one.word.joins, one.word.holds, one.note == SongText::WAITS, one.word.holds ? -1 : place++});
+	const bool locked = sheet.isLocked(NOTE_LANE);
 	for (std::size_t i = 0; i < count; ++i)
+	{
 		lines[i]->show(std::move(pieces[i]));
+		lines[i]->keep(sheet.drawn().dice.kept.count(static_cast<int>(i)) != 0, locked);
+	}
+	dice->show(sheet.drawn().dice, locked);
 	lit = coming = -2; // to be lit again
 	this->place();
 }
@@ -84,6 +99,8 @@ void SongPage::place()
 	}
 	if (keys != nullptr && !fits())
 	{
+		dice->setBounds(0, y + GAP, width, SongDicePanel::HEIGHT);
+		y += GAP + SongDicePanel::HEIGHT;
 		keys->setBounds(0, y + GAP, width, SongKeys::HEIGHT);
 		y += GAP + SongKeys::HEIGHT;
 	}
@@ -126,6 +143,48 @@ void SongPage::choose(int place)
 		onNote(static_cast<std::size_t>(all[static_cast<std::size_t>(place)].note));
 }
 
+std::shared_ptr<const instrument::Tongue> SongPage::nearestTongue() const
+{
+	const auto own = sheet.getPattern();
+	std::shared_ptr<const instrument::Tongue> found;
+	for (int i = 0; i < instrument::PatternId::COUNT; ++i)
+	{
+		const auto id = instrument::PatternId::at(i);
+		if (id.track != own.track || (found != nullptr && id.scene != own.scene))
+			continue;
+		if (const auto other = sheet.data().phrases.get(id); other != nullptr && other->dice.tongue != nullptr)
+			found = other->dice.tongue;
+	}
+	return found;
+}
+
+void SongPage::roll(bool newTongue, int line, const std::function<void(SongDice &)> &before)
+{
+	if (sheet.isLocked(NOTE_LANE) || isWriting())
+		return;
+	auto &random = juce::Random::getSystemRandom();
+	const auto tongue = static_cast<std::uint32_t>(random.nextInt()), verse = static_cast<std::uint32_t>(random.nextInt());
+	const SongDicer::Time time{sheet.grid(), juce::jmax(1.0, static_cast<double>(sheet.data().bpm.load())) / 60.0};
+	sheet.edit(Touched::Notes, [&](Phrase &phrase)
+	{
+		if (before)
+			before(phrase.dice);
+		if (!newTongue && phrase.dice.tongue == nullptr)
+			phrase.dice.tongue = nearestTongue(); // the verses of a song speak the same one
+		if (newTongue)
+			SongDicer::tongue(phrase, tongue);
+		SongDicer::roll(phrase, time, verse, line);
+	});
+}
+
+void SongPage::choose(const std::function<void(SongDice &)> &change, bool thrown)
+{
+	if (thrown)
+		roll(false, SongDicer::EVERY, change);
+	else if (!sheet.isLocked(NOTE_LANE))
+		sheet.edit(Touched::Notes, [&](Phrase &phrase) { change(phrase.dice); });
+}
+
 void SongPage::write(int line)
 {
 	if (sheet.isLocked(NOTE_LANE) || isWriting())
@@ -156,10 +215,20 @@ void SongPage::away()
 
 void SongPage::keep(const juce::StringArray &typed)
 {
+	const auto write = [&](Phrase &phrase)
+	{
+		const SongText before(phrase, bar());
+		SongText::setPage(phrase, bar(), typed);
+		const SongText after(phrase, bar());
+		if (phrase.dice.renews) // what a hand writes is not for the dice to take away
+			for (int line = 0; line < after.lines(); ++line)
+				if (after.text(line).isNotEmpty() && (line >= before.lines() || after.text(line) != before.text(line)))
+					phrase.dice.kept.insert(line);
+	};
 	auto wanted = sheet.phrase();
-	SongText::setPage(wanted, bar(), typed);
+	write(wanted);
 	if (!(wanted == sheet.phrase()))
-		sheet.edit(Touched::Notes, [&](Phrase &phrase) { SongText::setPage(phrase, bar(), typed); });
+		sheet.edit(Touched::Notes, write);
 	away();
 }
 
@@ -168,10 +237,13 @@ void SongPage::resized()
 	auto area = getLocalBounds();
 	if (keys != nullptr)
 	{
-		(fits() ? static_cast<juce::Component &>(*this) : page).addAndMakeVisible(*keys);
+		for (auto *part : {static_cast<juce::Component *>(dice.get()), static_cast<juce::Component *>(keys.get())})
+			(fits() ? static_cast<juce::Component &>(*this) : page).addAndMakeVisible(part);
 		if (fits())
 		{
 			keys->setBounds(area.removeFromBottom(SongKeys::HEIGHT));
+			area.removeFromBottom(GAP);
+			dice->setBounds(area.removeFromBottom(SongDicePanel::HEIGHT));
 			area.removeFromBottom(GAP);
 		}
 	}

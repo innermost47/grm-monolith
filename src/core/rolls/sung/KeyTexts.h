@@ -24,6 +24,7 @@ namespace instrument
 		void go(int module, int syllable) { asked[static_cast<std::size_t>(module)].store(syllable); } // the next key says that one
 		int now(int module) const { return said[static_cast<std::size_t>(module)].load(std::memory_order_relaxed); } // that a key holds, or NONE
 		int next(int module) const;
+		unsigned turns(int module) const { return rounds[static_cast<std::size_t>(module)].load(std::memory_order_relaxed); } // how many times the text has come to its end
 
 		// Audio thread.
 		const KeyText *acquire(int module); // until release()
@@ -36,5 +37,6 @@ namespace instrument
 		std::vector<Shared> retired;
 		std::array<std::atomic<const KeyText *>, NUM_MODULES> live{}, announced{};
 		std::array<std::atomic<int>, NUM_MODULES> asked{NONE, NONE, NONE, NONE}, said{NONE, NONE, NONE, NONE}, coming{};
+		std::array<std::atomic<unsigned>, NUM_MODULES> rounds{};
 	};
 }

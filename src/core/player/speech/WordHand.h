@@ -15,14 +15,14 @@ namespace instrument
 		struct Rules
 		{
 			bool ties = true;	 // a key taken before the other is left holds its vowel
-			bool rests = true;	 // after a silence, the next line
 			bool several = false; // each key has a voice of its own
 		};
 		MouthHand::Moves press(int key, double velocity, const KeyText *text, const Rules &rules);
 		MouthHand::Moves lift(int key);
 		bool holds(int key) const;
 		int note() const { return notes.size() != 0 ? notes[notes.size() - 1] : NONE; } // the last one held
-		void advance(double seconds) { sincePressed += seconds; sinceQuiet += seconds; }
+		bool advance(double seconds); // true once, when a silence has lasted long enough to end the line
+		void rest(const KeyText *text); // the end of the line is left unsaid
 		void go(int syllable) { next = syllable; }
 		void drop(); // every key; the song and the silence go on
 

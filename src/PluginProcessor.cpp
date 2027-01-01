@@ -281,6 +281,7 @@ void GrmMonolithAudioProcessor::followTake()
 	const juce::ScopedLock guard(sessionLock);
 	recordPad.advance(midiLearn.buttons().triggers(instrument::midibutton::Record));
 	sequencerTake.advance();
+	verses.follow(sequencerTake.isOn());
 	songs.follow(sequencerTake.isOn());
 }
 
